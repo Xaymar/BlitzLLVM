@@ -27,55 +27,54 @@
 using blitz::types::type;
 using namespace blitz::compiler_detail;
 
-blitz::compiler::compiler() : _counter(0), _warnings(0), _return_type(type::UNKNOWN), _in_main(false), _terminated(false) {}
+blitz::compiler::compiler()
+	: _counter(0),
+	  _warnings(0),
+	  _return_type(type::UNKNOWN),
+	  _in_main(false),
+	  _terminated(false) {}
 
 blitz::compiler::~compiler() {}
 
-size_t blitz::compiler::warnings() const
-{
+size_t blitz::compiler::warnings() const {
 	return _warnings;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Errors and warnings
 ////////////////////////////////////////////////////////////////////////////////
-blitz::error blitz::compiler::err(ast::location const& where, std::string const& reason) const
-{
-	std::pair<uint64_t, uint64_t> at{ where.line, where.column };
+blitz::error blitz::compiler::err(ast::location const & where, std::string const & reason) const {
+	std::pair<uint64_t, uint64_t> at{where.line, where.column};
 	return blitz::error(where.file ? *where.file : std::filesystem::path(), at, at, reason);
 }
 
-size_t blitz::compiler::warning_errors() const
-{
+size_t blitz::compiler::warning_errors() const {
 	return _warning_errors;
 }
 
-size_t blitz::compiler::forbidden() const
-{
+size_t blitz::compiler::forbidden() const {
 	return _forbidden;
 }
 
 // A modern feature that turns the warning `name` into an error, which no -W option or warning pragma can turn off or down. Unlike err()
 // the compilation goes on, so that every one is reported at once and blitz-tidy and the language server still get the fixes of the
 // warning; blitzcc fails once everything was checked.
-void blitz::compiler::forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
-{
+void blitz::compiler::forbid(ast::location const & where, const char* name, const char* feature, std::string const & reason, std::string const & notice, std::vector<edit> edits, std::string const & detail) {
 	_forbidden++;
-	findings.push_back(finding{ name, where, reason, notice, std::move(edits), detail, true });
+	findings.push_back(finding{name, where, reason, notice, std::move(edits), detail, true});
 	if (silent) {
 		return;
 	}
 	std::cerr << blitz::diagnostic(where.file ? *where.file : std::filesystem::path("<unknown>"), where.line, where.column, "error", reason + " [" + feature + "]", where.length, notice) << std::endl;
 }
 
-void blitz::compiler::warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice, std::vector<edit> edits, std::string const& detail)
-{
-	auto const& settings = warnings_at(where);
+void blitz::compiler::warn(ast::location const & where, const char* name, std::string const & reason, std::string const & notice, std::vector<edit> edits, std::string const & detail) {
+	auto const & settings = warnings_at(where);
 	if (!settings.enabled(name)) {
 		return;
 	}
 	_warnings++;
-	findings.push_back(finding{ name, where, reason, notice, std::move(edits), detail });
+	findings.push_back(finding{name, where, reason, notice, std::move(edits), detail});
 	// With -Werror the warning is an error: It is printed as one, even with -q, and fails the compilation after everything was checked.
 	bool as_error = settings.is_error(name);
 	if (as_error) {
@@ -92,20 +91,17 @@ void blitz::compiler::warn(ast::location const& where, const char* name, std::st
 ////////////////////////////////////////////////////////////////////////////////
 // Emission
 ////////////////////////////////////////////////////////////////////////////////
-std::string blitz::compiler::tmp()
-{
+std::string blitz::compiler::tmp() {
 	return "%t" + std::to_string(_counter++);
 }
 
-std::string blitz::compiler::label(const char* prefix)
-{
+std::string blitz::compiler::label(const char* prefix) {
 	return std::string(prefix) + "." + std::to_string(_counter++);
 }
 
 // Two unrelated scalar types, so that stores to the elements of a Dim array can't change the descriptor (data pointer and sizes) of an array,
 // which lets loops keep these in registers. Anything without a tag still aliases all of them.
-std::string blitz::compiler::tbaa_metadata()
-{
+std::string blitz::compiler::tbaa_metadata() {
 	return "\n!900001 = !{!\"BlitzLLVM TBAA\"}\n"
 		   "!900002 = !{!\"descriptor\", !900001, i64 0}\n"
 		   "!900003 = !{!900002, !900002, i64 0}\n"
@@ -113,8 +109,7 @@ std::string blitz::compiler::tbaa_metadata()
 		   "!900004 = !{!900005, !900005, i64 0}\n";
 }
 
-void blitz::compiler::emit(std::string const& line)
-{
+void blitz::compiler::emit(std::string const & line) {
 	if (_terminated) {
 		// Code after a terminator (Exit, Return, End) is unreachable, but the IR still needs a block for it.
 		_body << label("dead") << ":\n";
@@ -123,14 +118,12 @@ void blitz::compiler::emit(std::string const& line)
 	_body << "  " << line << dbg() << "\n";
 }
 
-void blitz::compiler::emit_terminator(std::string const& line)
-{
+void blitz::compiler::emit_terminator(std::string const & line) {
 	emit(line);
 	_terminated = true;
 }
 
-void blitz::compiler::begin_label(std::string const& name)
-{
+void blitz::compiler::begin_label(std::string const & name) {
 	if (!_terminated) {
 		_body << "  br label %" << name << dbg() << "\n";
 	}
@@ -138,15 +131,13 @@ void blitz::compiler::begin_label(std::string const& name)
 	_terminated = false;
 }
 
-void blitz::compiler::declare(std::string const& symbol, std::string const& line)
-{
+void blitz::compiler::declare(std::string const & symbol, std::string const & line) {
 	if (_declared.insert(symbol).second) {
 		_declarations << line << "\n";
 	}
 }
 
-std::string blitz::compiler::string_constant(std::string const& text)
-{
+std::string blitz::compiler::string_constant(std::string const & text) {
 	auto it = _strings.find(text);
 	if (it != _strings.end()) {
 		return it->second;
@@ -164,47 +155,45 @@ std::string blitz::compiler::string_constant(std::string const& text)
 	}
 	// The length is in front of the characters, like in the strings the runtime makes, and the value is where the characters begin.
 	// Bit 31 of the length marks a string that is all ASCII (BB_STRING_ASCII of the runtime), whose characters are bytes.
-	bool ascii = std::all_of(text.begin(), text.end(), [](char c) { return !(static_cast<unsigned char>(c) & 0x80); });
-	uint32_t    stored = uint32_t(text.size()) | (ascii ? 0x80000000u : 0u);
+	bool ascii = std::all_of(text.begin(), text.end(), [](char c) {
+		return !(static_cast<unsigned char>(c) & 0x80);
+	});
+	uint32_t stored = uint32_t(text.size()) | (ascii ? 0x80000000u : 0u);
 	std::string layout = "<{ i32, [" + std::to_string(text.size() + 1) + " x i8] }>";
-	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << int32_t(stored) << ", [" << (text.size() + 1) << " x i8] c\"" << escaped
-			   << "\\00\" }>\n";
+	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << int32_t(stored) << ", [" << (text.size() + 1) << " x i8] c\"" << escaped << "\\00\" }>\n";
 	std::string value = "getelementptr inbounds (" + layout + ", ptr " + name + ", i32 0, i32 1)";
-	_strings[text]    = value;
+	_strings[text] = value;
 	return value;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Types and values
 ////////////////////////////////////////////////////////////////////////////////
-blitz::compiler::value blitz::compiler::zero(type t)
-{
+blitz::compiler::value blitz::compiler::zero(type t) {
 	if ((t == type::STRING) || (t == type::STRUCT) || (t == type::HANDLE)) {
-		return { "null", t };
+		return {"null", t};
 	} else if (blitz::types::is_real(t)) {
-		return { "0.0", t };
+		return {"0.0", t};
 	}
-	return { "0", t };
+	return {"0", t};
 }
 
-blitz::compiler::value blitz::compiler::constant(type t, double number)
-{
+blitz::compiler::value blitz::compiler::constant(type t, double number) {
 	if (blitz::types::is_integer(t)) {
-		return { std::to_string((long long)number), t };
+		return {std::to_string((long long)number), t};
 	} else if (t == type::FLOAT16) {
 		auto base = constant(type::FLOAT32, number);
-		auto r    = tmp();
+		auto r = tmp();
 		emit(r + " = fptrunc float " + base.repr + " to half");
-		return { r, t };
+		return {r, t};
 	}
 
 	double rounded = (t == type::FLOAT32) ? double(float(number)) : number;
 	uint64_t bits = std::bit_cast<uint64_t>(rounded);
-	return { blitz::format("0x%016llX", (unsigned long long)bits), t };
+	return {blitz::format("0x%016llX", (unsigned long long)bits), t};
 }
 
-blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const& args)
-{
+blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const & args) {
 	std::string params, list;
 	for (size_t idx = 0; idx < args.size(); idx++) {
 		auto llvm_type = blitz::types::to_llvm(args[idx].type);
@@ -215,7 +204,7 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 
 	if (ret == type::UNKNOWN) {
 		emit(std::string("call void @") + symbol + "(" + list + ")");
-		return { "", type::UNKNOWN };
+		return {"", type::UNKNOWN};
 	}
 	auto r = tmp();
 	emit(r + " = call " + blitz::types::to_llvm(ret) + " @" + symbol + "(" + list + ")");
@@ -226,9 +215,9 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 		emit(t + " = call ptr @bb_str_temp(ptr " + r + ")");
 		_string_temps++;
 		_uses_strings = true;
-		return { t, ret };
+		return {t, ret};
 	}
-	return { r, ret };
+	return {r, ret};
 }
 
 // Temporary strings that only live until the end of their statement (the text of a Text, the parts of a concatenation, a
@@ -242,25 +231,24 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 namespace blitz::frontend::compiling {
 	static constexpr uint32_t STRBUF_LIMIT = 256;
 } // namespace blitz::frontend::compiling
+
 using namespace blitz::frontend::compiling;
 
 // A buffer of the given size for a temporary string, or "" when the function has no room left for it.
-std::string blitz::compiler::stack_string(uint32_t size)
-{
+std::string blitz::compiler::stack_string(uint32_t size) {
 	if (debug || (_strbuf_top + size > STRBUF_LIMIT)) {
 		return std::string();
 	}
 	auto offset = _strbuf_top;
 	_strbuf_top += size;
 	_strbuf_max = std::max(_strbuf_max, _strbuf_top);
-	auto r      = tmp();
+	auto r = tmp();
 	emit(r + " = getelementptr inbounds i8, ptr %strbuf, i64 " + std::to_string(offset));
 	return r;
 }
 
 // The buffer of the temporary strings, for the entry block of the function.
-std::string blitz::compiler::stack_string_alloca()
-{
+std::string blitz::compiler::stack_string_alloca() {
 	if (!_strbuf_max) {
 		return std::string();
 	}
@@ -269,8 +257,7 @@ std::string blitz::compiler::stack_string_alloca()
 
 // Raises a runtime error when the i1 condition holds. The check is part of the program, not a call into the runtime, so that
 // LLVM can see it, hoist it out of loops and drop it where it can prove it can't fail.
-void blitz::compiler::guard(std::string const& failed, const char* message)
-{
+void blitz::compiler::guard(std::string const & failed, const char* message) {
 	auto fail_l = label("guard.fail"), ok_l = label("guard.ok");
 	emit_terminator("br i1 " + failed + ", label %" + fail_l + ", label %" + ok_l + "");
 	begin_label(fail_l);
@@ -280,8 +267,7 @@ void blitz::compiler::guard(std::string const& failed, const char* message)
 	begin_label(ok_l);
 }
 
-bool blitz::compiler::known_integer(type from, std::string const& literal, ast::expression const* source, int64_t& known)
-{
+bool blitz::compiler::known_integer(type from, std::string const & literal, ast::expression const * source, int64_t& known) {
 	namespace t = blitz::types;
 	if (!t::is_integer(from)) {
 		return false;
@@ -304,18 +290,17 @@ bool blitz::compiler::known_integer(type from, std::string const& literal, ast::
 	return false;
 }
 
-bool blitz::compiler::is_lossy(type from, type to, std::string const& literal, ast::expression const* source)
-{
+bool blitz::compiler::is_lossy(type from, type to, std::string const & literal, ast::expression const * source) {
 	namespace t = blitz::types;
 	// A number that is known while compiling (written in the program, a Const, or something made only of them, like -30) is
 	// fine if it fits, because nothing is lost for it.
 	int64_t known = 0;
-	bool    fixed = known_integer(from, literal, source, known);
+	bool fixed = known_integer(from, literal, source, known);
 	if (t::is_integer(from) && t::is_integer(to)) {
 		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		if (fixed) {
 			long double value = (long double)known;
-			long double low = t::is_signed(to) ? -std::ldexp(1.0L, int(bits)) : 0, high = std::ldexp(1.0L, int(bits)) - 1;
+			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int(bits)) : 0, high = std::ldexp(1.0l, int(bits)) - 1;
 			return (value < low) || (value > high);
 		}
 		// All values of the source have to fit, which for a source with a sign needs a target with a sign.
@@ -341,19 +326,20 @@ bool blitz::compiler::is_lossy(type from, type to, std::string const& literal, a
 
 namespace blitz::frontend::compiling {
 	// Puts the expression in a call of the function: `2.5` becomes `Int(2.5)`.
-	static std::vector<blitz::edit> wrap_in(blitz::ast::location const& where, blitz::ast::range const* covers, std::string const& function)
-	{
+	static std::vector<blitz::edit> wrap_in(blitz::ast::location const & where, blitz::ast::range const * covers, std::string const & function) {
 		if (!covers || function.empty() || !where.file || (covers->line == 0)) {
 			return {};
 		}
-		blitz::ast::range begin{ covers->line, covers->column, covers->line, covers->column };
-		blitz::ast::range end{ covers->end_line, covers->end_column, covers->end_line, covers->end_column };
-		return { blitz::edit{ *where.file, begin, function + "(" }, blitz::edit{ *where.file, end, ")" } };
+		blitz::ast::range begin{covers->line, covers->column, covers->line, covers->column};
+		blitz::ast::range end{covers->end_line, covers->end_column, covers->end_line, covers->end_column};
+		return {
+			blitz::edit{*where.file, begin, function + "("},
+            blitz::edit{*where.file,   end,            ")"}
+		};
 	}
 } // namespace blitz::frontend::compiling
 
-blitz::compiler::value blitz::compiler::convert(value from, type to, ast::location const& where, bool warn_lossy, std::string const& to_sname, ast::range const* covers)
-{
+blitz::compiler::value blitz::compiler::convert(value from, type to, ast::location const & where, bool warn_lossy, std::string const & to_sname, ast::range const * covers) {
 	if (!from.shape.empty()) {
 		throw err(where, "A " + shape_name(from.type, from.shape) + " can't be used where " + ((to == type::STRING) ? "a String" : (is_number(to) ? "a single " + blitz::types::display(to) : "this")) + " is needed.");
 	}
@@ -375,17 +361,17 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	} else if ((from.type == type::STRUCT) && from.sname.empty() && (from.repr == "null")) {
 		// Null
 		if (blitz::types::is_integer(to)) {
-			return { "0", to };
+			return {"0", to};
 		} else if (blitz::types::is_real(to)) {
-			return { "0.0", to };
+			return {"0.0", to};
 		} else if (to == type::STRING) {
-			return { "null", to };
+			return {"null", to};
 		}
 	}
 
-	namespace t    = blitz::types;
-	bool from_int  = t::is_integer(from.type), from_real = t::is_real(from.type), from_str = (from.type == type::STRING);
-	bool to_int    = t::is_integer(to), to_real = t::is_real(to), to_str = (to == type::STRING);
+	namespace t = blitz::types;
+	bool from_int = t::is_integer(from.type), from_real = t::is_real(from.type), from_str = (from.type == type::STRING);
+	bool to_int = t::is_integer(to), to_real = t::is_real(to), to_str = (to == type::STRING);
 	auto from_llvm = t::to_llvm(from.type), to_llvm = t::to_llvm(to);
 
 	if (warn_lossy && ((from_int && to_int) || (from_int && to_real) || (from_real && to_real)) && is_lossy(from.type, to, from.repr, from.source)) {
@@ -400,7 +386,7 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	if (from_int && to_int) {
 		auto bf = t::bits(from.type), bt = t::bits(to);
 		if (bf == bt) {
-			return { from.repr, to };
+			return {from.repr, to};
 		}
 		auto r = tmp();
 		if (bt < bf) {
@@ -408,11 +394,11 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		} else {
 			emit(r + " = " + (t::is_signed(from.type) ? "sext " : "zext ") + from_llvm + " " + from.repr + " to " + to_llvm);
 		}
-		return { r, to };
+		return {r, to};
 	} else if (from_int && to_real) {
 		auto r = tmp();
 		emit(r + " = " + (t::is_signed(from.type) ? "sitofp " : "uitofp ") + from_llvm + " " + from.repr + " to " + to_llvm);
-		return { r, to };
+		return {r, to};
 	} else if (from_real && to_int) {
 		if (warn_lossy) {
 			warn(where, "implicit-lossy-real-to-int", "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + ", the fractional part is lost.", "Use " + conversion_name(to) + "(value) to convert on purpose, or Sat" + conversion_name(to) + "(value) to stop at the limits of " + t::long_name(to) + ".", wrap_in(where, covers, conversion_name(to)));
@@ -423,26 +409,26 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	} else if (from_real && to_real) {
 		auto r = tmp();
 		emit(r + (t::bits(to) > t::bits(from.type) ? " = fpext " : " = fptrunc ") + from_llvm + " " + from.repr + " to " + to_llvm);
-		return { r, to };
+		return {r, to};
 	} else if (to_str && (from_int || from_real)) {
 		if (warn_lossy) {
 			warn(where, "implicit-number-to-string", "Implicit conversion from " + t::long_name(from.type) + " to String.", "Use Str(value) to convert on purpose.", wrap_in(where, covers, "Str"));
 		}
 		// A number never needs more than 32 bytes (the length, "-9223372036854775808" or "-1.23457e+308", and the NUL), so it is
 		// made on the stack when there is room. The stack string is no temporary of the pool, a variable that is given it copies it.
-		bool        sign   = t::is_signed(from.type);
-		auto        wide   = from_int ? convert(from, sign ? type::INT64 : type::UINT64, where, false) : convert(from, type::FLOAT64, where, false);
+		bool sign = t::is_signed(from.type);
+		auto wide = from_int ? convert(from, sign ? type::INT64 : type::UINT64, where, false) : convert(from, type::FLOAT64, where, false);
 		const char* symbol = from_int ? (sign ? "bb_str_from_i64" : "bb_str_from_u64") : "bb_str_from_f64";
-		auto        buffer = stack_string(32);
+		auto buffer = stack_string(32);
 		if (buffer.empty()) {
-			return call_runtime(symbol, type::STRING, { wide });
+			return call_runtime(symbol, type::STRING, {wide});
 		}
-		std::string into   = std::string(symbol) + "_into";
-		std::string llvm   = t::to_llvm(wide.type);
+		std::string into = std::string(symbol) + "_into";
+		std::string llvm = t::to_llvm(wide.type);
 		declare(into, "declare ptr @" + into + "(" + llvm + ", ptr)");
 		auto r = tmp();
 		emit(r + " = call ptr @" + into + "(" + llvm + " " + wide.repr + ", ptr " + buffer + ")");
-		return { r, type::STRING };
+		return {r, type::STRING};
 	} else if (from_str && (to_int || to_real)) {
 		if (warn_lossy) {
 			warn(where, "implicit-string-to-number", "Implicit conversion from String to " + t::long_name(to) + ".", "Use " + conversion_name(to) + "(value) to convert on purpose.", wrap_in(where, covers, conversion_name(to)));
@@ -452,14 +438,14 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 			// have room for the whole positive range.
 			if (!t::is_signed(to)) {
 				bool wide = t::bits(to) > 32;
-				return convert(call_runtime(wide ? "bb_str_to_u64" : "bb_str_to_u32", wide ? type::UINT64 : type::UINT32, { from }), to, where, false);
+				return convert(call_runtime(wide ? "bb_str_to_u64" : "bb_str_to_u32", wide ? type::UINT64 : type::UINT32, {from}), to, where, false);
 			}
 			if (t::bits(to) > 32) {
-				return convert(call_runtime("bb_str_to_i64", type::INT64, { from }), to, where, false);
+				return convert(call_runtime("bb_str_to_i64", type::INT64, {from}), to, where, false);
 			}
-			return convert(call_runtime("bb_str_to_i32", type::INT32, { from }), to, where, false);
+			return convert(call_runtime("bb_str_to_i32", type::INT32, {from}), to, where, false);
 		}
-		auto wide = call_runtime("bb_str_to_f64", type::FLOAT64, { from });
+		auto wide = call_runtime("bb_str_to_f64", type::FLOAT64, {from});
 		return convert(wide, to, where, false);
 	}
 
@@ -468,11 +454,10 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 
 // With typed handles a handle only goes where its type or one of its parents is expected, and Null goes everywhere. Nothing else
 // converts to or from a handle: it is not a number.
-blitz::compiler::value blitz::compiler::convert_handle(value from, type to, ast::location const& where, std::string const& to_sname)
-{
+blitz::compiler::value blitz::compiler::convert_handle(value from, type to, ast::location const & where, std::string const & to_sname) {
 	auto wanted = lower(to_sname);
 	if ((from.type == type::STRUCT) && from.sname.empty() && (from.repr == "null")) {
-		return { "null", type::HANDLE, wanted };
+		return {"null", type::HANDLE, wanted};
 	}
 	if ((from.type == type::HANDLE) && (to == type::HANDLE)) {
 		if (!wanted.empty() && !blitz::types::handle_accepts(wanted, from.sname)) {
@@ -484,16 +469,13 @@ blitz::compiler::value blitz::compiler::convert_handle(value from, type to, ast:
 		return from;
 	}
 	if (from.type == type::HANDLE) {
-		throw err(where, "The value is " + blitz::types::a_handle(from.sname) + ", a handle, not a number: it can't be used where " + describe_type(to, to_sname) +
-		                     " is needed. Handles only go into variables, parameters and fields of their own type (typed-handles, part of modern).");
+		throw err(where, "The value is " + blitz::types::a_handle(from.sname) + ", a handle, not a number: it can't be used where " + describe_type(to, to_sname) + " is needed. Handles only go into variables, parameters and fields of their own type (typed-handles, part of modern).");
 	}
-	throw err(where, describe_type(from.type, from.sname) + " can't be used where " + blitz::types::a_handle(wanted) +
-	                     " is needed: only a handle of that type, or Null, can (typed-handles, part of modern).");
+	throw err(where, describe_type(from.type, from.sname) + " can't be used where " + blitz::types::a_handle(wanted) + " is needed: only a handle of that type, or Null, can (typed-handles, part of modern).");
 }
 
 // What an error message calls a type: "a Float32", "a String", "an object of type 'enemy'", "a CameraEntity".
-std::string blitz::compiler::describe_type(type t, std::string const& sname)
-{
+std::string blitz::compiler::describe_type(type t, std::string const & sname) {
 	if (t == type::HANDLE) {
 		return blitz::types::a_handle(sname);
 	} else if (t == type::STRUCT) {
@@ -503,8 +485,7 @@ std::string blitz::compiler::describe_type(type t, std::string const& sname)
 	return ((!name.empty() && (name[0] == 'I' || name[0] == 'U')) ? "an " : "a ") + name;
 }
 
-type blitz::compiler::common_type(type lhs, type rhs, ast::location const& where)
-{
+type blitz::compiler::common_type(type lhs, type rhs, ast::location const & where) {
 	namespace t = blitz::types;
 	if (!is_number(lhs) || !is_number(rhs)) {
 		throw err(where, "Operation requires numbers.");
@@ -512,21 +493,20 @@ type blitz::compiler::common_type(type lhs, type rhs, ast::location const& where
 
 	if (t::is_real(lhs) || t::is_real(rhs)) {
 		unsigned bits = std::max(t::is_real(lhs) ? t::bits(lhs) : 0u, t::is_real(rhs) ? t::bits(rhs) : 0u);
-		bits          = std::max(bits, 32u);
+		bits = std::max(bits, 32u);
 		return (bits == 64) ? type::FLOAT64 : type::FLOAT32;
 	}
 
 	// Integers are promoted to at least 32 bits. The wider type wins, unsigned wins if the widths are equal.
-	unsigned bits = std::max({ t::bits(lhs), t::bits(rhs), 32u });
-	bool     uns  = (!t::is_signed(lhs) && t::bits(lhs) >= bits) || (!t::is_signed(rhs) && t::bits(rhs) >= bits);
+	unsigned bits = std::max({t::bits(lhs), t::bits(rhs), 32u});
+	bool uns = (!t::is_signed(lhs) && t::bits(lhs) >= bits) || (!t::is_signed(rhs) && t::bits(rhs) >= bits);
 	if (bits == 64) {
 		return uns ? type::UINT64 : type::INT64;
 	}
 	return uns ? type::UINT32 : type::INT32;
 }
 
-std::string blitz::compiler::truthy(value v, ast::location const& where)
-{
+std::string blitz::compiler::truthy(value v, ast::location const & where) {
 	if (!v.shape.empty()) {
 		throw err(where, "A " + shape_name(v.type, v.shape) + " has no truth value, compare it with = or <>.");
 	}
@@ -552,20 +532,18 @@ std::string blitz::compiler::truthy(value v, ast::location const& where)
 	return r;
 }
 
-blitz::compiler::value blitz::compiler::from_bool(std::string const& i1)
-{
+blitz::compiler::value blitz::compiler::from_bool(std::string const & i1) {
 	auto r = tmp();
 	emit(r + " = zext i1 " + i1 + " to i32");
-	return { r, type::INT32 };
+	return {r, type::INT32};
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Variables
 ////////////////////////////////////////////////////////////////////////////////
-blitz::compiler::variable* blitz::compiler::find(std::string const& name)
-{
+blitz::compiler::variable* blitz::compiler::find(std::string const & name) {
 	auto key = lower(name);
-	auto it  = _locals.find(key);
+	auto it = _locals.find(key);
 	if (!_in_field_default && (it != _locals.end())) {
 		return &it->second;
 	}
@@ -578,26 +556,23 @@ blitz::compiler::variable* blitz::compiler::find(std::string const& name)
 
 // Sets the memory of an array to 0. A store of the whole array as a constant takes clang minutes and gigabytes for a big array (1 million
 // elements take 21 seconds, 5 million more than 7 GB), a memset takes no time.
-std::string blitz::compiler::zero_memory(std::string const& pointer, std::string const& array_type)
-{
+std::string blitz::compiler::zero_memory(std::string const & pointer, std::string const & array_type) {
 	declare("llvm.memset.p0.i64", "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)");
 	return "call void @llvm.memset.p0.i64(ptr " + pointer + ", i8 0, i64 ptrtoint (ptr getelementptr (" + array_type + ", ptr null, i32 1) to i64), i1 false)";
 }
 
 // The size of one element of an array: numbers as wide as their type, everything else (strings, objects) is a pointer.
-uint64_t blitz::compiler::array_element_size(blitz::types::type t)
-{
+uint64_t blitz::compiler::array_element_size(blitz::types::type t) {
 	return is_number(t) ? std::max<unsigned>(blitz::types::bits(t) / 8, 1) : 8;
 }
 
 // A variable named like a function: a bare name without parentheses is then the variable or a call of the function, depending on
 // whether the variable is known there, which is easily a mistake. The original allows it.
-void blitz::compiler::warn_name_collision(ast::location const& where, std::string const& name)
-{
+void blitz::compiler::warn_name_collision(ast::location const & where, std::string const & name) {
 	if (!where.line) {
 		return;
 	}
-	auto        key = lower(name);
+	auto key = lower(name);
 	std::string what;
 	if (auto fn = _functions.find(key); fn != _functions.end()) {
 		what = "the Function '" + fn->second.declaration->name + "'";
@@ -608,19 +583,15 @@ void blitz::compiler::warn_name_collision(ast::location const& where, std::strin
 	} else {
 		return;
 	}
-	warn(where, "name-collision", "'" + name + "' has the name of " + what + ", so a use of the name without parentheses may be read as the other one.",
-	     "Give the variable another name, or turn this off with -Wno-name-collision.");
+	warn(where, "name-collision", "'" + name + "' has the name of " + what + ", so a use of the name without parentheses may be read as the other one.", "Give the variable another name, or turn this off with -Wno-name-collision.");
 }
 
 // A variable that hides another one of the same name: the other one can't be reached until the name is free again.
-void blitz::compiler::warn_shadowed(ast::location const& where, std::string const& name, std::string const& hidden)
-{
-	warn(where, "shadowed-variable", "'" + name + "' hides the " + hidden + " of the same name, which can't be used while it is there.",
-	     "Give one of them another name, or turn this off with -Wno-shadowed-variable.");
+void blitz::compiler::warn_shadowed(ast::location const & where, std::string const & name, std::string const & hidden) {
+	warn(where, "shadowed-variable", "'" + name + "' hides the " + hidden + " of the same name, which can't be used while it is there.", "Give one of them another name, or turn this off with -Wno-shadowed-variable.");
 }
 
-blitz::compiler::variable blitz::compiler::create_local(std::string const& name, type t, bool is_constant, ast::location const& where, std::string const& sname, uint32_t count, shape_t const& shape, bool shadows)
-{
+blitz::compiler::variable blitz::compiler::create_local(std::string const & name, type t, bool is_constant, ast::location const & where, std::string const & sname, uint32_t count, shape_t const & shape, bool shadows) {
 	auto key = lower(name);
 	if (t == type::STRUCT) {
 		need_type(sname, where);
@@ -639,7 +610,7 @@ blitz::compiler::variable blitz::compiler::create_local(std::string const& name,
 	warn_name_collision(where, name);
 
 	// Allocas live in the entry block, so that loops don't grow the stack.
-	auto ptr  = "%v" + std::to_string(_counter++);
+	auto ptr = "%v" + std::to_string(_counter++);
 	auto llvm = blitz::types::to_llvm(t);
 	if (!shape.empty()) {
 		// A vector or matrix is the same as an array of its elements in memory, but it is no array to the program.
@@ -665,24 +636,23 @@ blitz::compiler::variable blitz::compiler::create_local(std::string const& name,
 		_allocas << "  store " << llvm << " " << zero(t).repr << ", ptr " << ptr << "\n";
 	}
 
-	variable var{ ptr, t, is_constant, lower(sname), shape.empty() ? count : 0 };
-	var.shape    = shape;
+	variable var{ptr, t, is_constant, lower(sname), shape.empty() ? count : 0};
+	var.shape = shape;
 	_locals[key] = var;
 	di_declare_local(name, ptr, t, lower(sname), count, where, _arg);
 	if ((t == type::STRING) && !_in_main) {
-		_string_locals.push_back({ ptr, count });
+		_string_locals.push_back({ptr, count});
 		_uses_strings = true;
 	}
 	if ((t == type::STRUCT) && !sname.empty() && !_in_main) {
-		_object_locals.push_back({ ptr, count, lower(sname) });
+		_object_locals.push_back({ptr, count, lower(sname)});
 	} else if ((t == type::HANDLE) && !_in_main) {
-		_object_locals.push_back({ ptr, count, lower(sname), true });
+		_object_locals.push_back({ptr, count, lower(sname), true});
 	}
 	return var;
 }
 
-blitz::compiler::variable& blitz::compiler::lookup(std::string const& name, type hint, ast::location const& where, std::string const& sname)
-{
+blitz::compiler::variable& blitz::compiler::lookup(std::string const & name, type hint, ast::location const & where, std::string const & sname) {
 	if (auto var = find(name)) {
 		var->used = true;
 		warn_function_global(name, var, where);
@@ -700,8 +670,7 @@ blitz::compiler::variable& blitz::compiler::lookup(std::string const& name, type
 }
 
 // In modern mode a Function gets its data from its parameters and from objects, not from Global variables. Deprecated in 2.1, an error later.
-void blitz::compiler::warn_function_global(std::string const& name, variable const* var, ast::location const& where)
-{
+void blitz::compiler::warn_function_global(std::string const & name, variable const * var, ast::location const & where) {
 	if (!forbid_function_globals || _in_main || _in_field_default || !var || var->constant) {
 		return;
 	}
@@ -713,14 +682,11 @@ void blitz::compiler::warn_function_global(std::string const& name, variable con
 	if (!_function_globals.insert(at).second) {
 		return;
 	}
-	warn(where, "deprecated-function-global",
-	     "The Function uses the Global variable '" + name + "', which is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
-	     "Pass it to the Function as a parameter (In, Out or InOut), or keep it in an object of a Type that is passed. Turn this off with ;#pragma no-forbid-function-globals.");
+	warn(where, "deprecated-function-global", "The Function uses the Global variable '" + name + "', which is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.", "Pass it to the Function as a parameter (In, Out or InOut), or keep it in an object of a Type that is passed. Turn this off with ;#pragma no-forbid-function-globals.");
 }
 
 // Dim arrays are global too. A Function gets a Bank instead, which is passed like any other value.
-void blitz::compiler::warn_function_dim(std::string const& name, ast::location const& where, bool declares)
-{
+void blitz::compiler::warn_function_dim(std::string const & name, ast::location const & where, bool declares) {
 	if (!forbid_function_globals || _in_main || _in_field_default) {
 		return;
 	}
@@ -728,16 +694,13 @@ void blitz::compiler::warn_function_dim(std::string const& name, ast::location c
 	if (!_function_globals.insert(at).second) {
 		return;
 	}
-	warn(where, "deprecated-function-global",
-	     "The Function " + std::string(declares ? "dimensions" : "uses") + " the Dim array '" + name +
-	         "', which is global; this is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
-	     "Keep the data in a Bank (CreateBank, PeekInt, PokeInt, ...) and pass the Bank to the Function as a parameter, or use an array Field of a Type. Turn this off "
-	     "with ;#pragma no-forbid-function-globals.");
+	warn(where, "deprecated-function-global", "The Function " + std::string(declares ? "dimensions" : "uses") + " the Dim array '" + name + "', which is global; this is deprecated in modern mode (forbid-function-globals) and will be an error in BlitzLLVM 2.2.",
+		 "Keep the data in a Bank (CreateBank, PeekInt, PokeInt, ...) and pass the Bank to the Function as a parameter, or use an array Field of a Type. Turn this off "
+		 "with ;#pragma no-forbid-function-globals.");
 }
 
 // A name that belongs to an array is not a new variable, and neither is one in the default value of a field.
-void blitz::compiler::refuse_array(std::string const& name, ast::location const& where)
-{
+void blitz::compiler::refuse_array(std::string const & name, ast::location const & where) {
 	if (_in_field_default) {
 		throw err(where, "'" + name + "' is not a Global or Const: the default value of a field can only use those, as New can be anywhere.");
 	}
@@ -747,20 +710,22 @@ void blitz::compiler::refuse_array(std::string const& name, ast::location const&
 }
 
 // What goes behind the name of a variable to give it the type.
-std::string blitz::compiler::declaration_suffix(type t, std::string const& sname)
-{
+std::string blitz::compiler::declaration_suffix(type t, std::string const & sname) {
 	switch (t) {
-	case type::UNKNOWN: return ":" + blitz::types::long_name(type::INT32);
-	case type::STRUCT: return "." + sname;
-	case type::HANDLE: return ":" + blitz::types::handle_name(sname);
-	default: return ":" + blitz::types::long_name(t);
+	case type::UNKNOWN:
+		return ":" + blitz::types::long_name(type::INT32);
+	case type::STRUCT:
+		return "." + sname;
+	case type::HANDLE:
+		return ":" + blitz::types::handle_name(sname);
+	default:
+		return ":" + blitz::types::long_name(t);
 	}
 }
 
 // A variable that was never declared becomes a new local one, like in the original. In modern mode it is an error, so a typo in a name
 // can't be a new variable that is 0. Either way the finding carries the declaration that blitz-tidy puts in front of the first use.
-void blitz::compiler::warn_implicit(ast::location const& where, std::string const& name, std::string const& suffix)
-{
+void blitz::compiler::warn_implicit(ast::location const & where, std::string const & name, std::string const & suffix) {
 	if (forbid_implicit_variables) {
 		forbid(where, "implicit-variable", "forbid-implicit-variables", "'" + name + "' was not declared, and every variable has to be declared in modern mode.", "Declare it first with Local or Global, such as 'Local " + name + suffix + "', or turn this off with ;#pragma no-forbid-implicit-variables.", {}, suffix);
 		return;
@@ -768,20 +733,21 @@ void blitz::compiler::warn_implicit(ast::location const& where, std::string cons
 	warn(where, "implicit-variable", "'" + name + "' was not declared, it is a new local variable.", "Declare it first, such as 'Local " + name + "'.", {}, suffix);
 }
 
-void blitz::compiler::warn_typeless(ast::location const& where, std::string const& name, std::string const& kind)
-{
+void blitz::compiler::warn_typeless(ast::location const & where, std::string const & name, std::string const & kind) {
 	// Only the declarations of variables have a fix: the location of the others is not known to be at the name.
 	std::vector<edit> edits;
 	if (kind.empty() && where.file && (where.line != 0)) {
 		uint64_t at = where.column + name.size();
-		edits.push_back(edit{ *where.file, ast::range{ where.line, at, where.line, at }, ":Int32" });
+		edits.push_back(edit{
+			*where.file, ast::range{where.line, at, where.line, at},
+             ":Int32"
+		});
 	}
-	auto        before = findings.size();
+	auto before = findings.size();
 	std::string notice = "Add the type to the name: '" + name + ":Int32', '" + name + ":Float32', '" + name + ":String' or '" + name + ".TypeName' (object).";
 	if (forbid_typeless_declarations) {
 		// In modern mode every declaration says its type, also the result of a Function (':Void' if it gives none).
-		forbid(where, "typeless-declaration", "forbid-typeless-declarations", kind + "'" + name + "' has no type, and every declaration needs one in modern mode.",
-		       notice + ((kind == "Function ") ? " A Function that gives no value is ':Void'." : "") + " Or turn this off with ;#pragma no-forbid-typeless-declarations.", std::move(edits));
+		forbid(where, "typeless-declaration", "forbid-typeless-declarations", kind + "'" + name + "' has no type, and every declaration needs one in modern mode.", notice + ((kind == "Function ") ? " A Function that gives no value is ':Void'." : "") + " Or turn this off with ;#pragma no-forbid-typeless-declarations.", std::move(edits));
 	} else {
 		warn(where, "typeless-declaration", kind + "'" + name + "' has no type, it is an Int.", notice, std::move(edits));
 	}
@@ -791,24 +757,24 @@ void blitz::compiler::warn_typeless(ast::location const& where, std::string cons
 	}
 }
 
-void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> const& notations)
-{
+void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> const & notations) {
 	std::set<std::string> seen;
-	for (auto const& notation : notations) {
-		auto const& where = notation.where;
+	for (auto const & notation : notations) {
+		auto const & where = notation.where;
 		if (!seen.insert((where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)).second) {
 			continue;
 		}
 		std::vector<edit> edits;
 		if (where.file && (where.line != 0)) {
-			edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + where.length }, notation.replacement });
+			edits.push_back(edit{
+				*where.file, ast::range{where.line, where.column, where.line, where.column + where.length},
+                 notation.replacement
+			});
 		}
 		// A call has the type of its function, so its character just goes; a declaration or variable gets the long form instead.
-		std::string notice = notation.replacement.empty() ? std::string("Leave out the character: the function already has that type.")
-		                                                  : "Write the long form instead: '" + notation.replacement + "'.";
+		std::string notice = notation.replacement.empty() ? std::string("Leave out the character: the function already has that type.") : "Write the long form instead: '" + notation.replacement + "'.";
 		if (forbid_type_suffixes) {
-			forbid(where, "short-type-notation", "forbid-type-suffixes", "The type is written as a character behind the name, which modern mode forbids.",
-			       notice + " Or turn this off with ;#pragma no-forbid-type-suffixes.", std::move(edits));
+			forbid(where, "short-type-notation", "forbid-type-suffixes", "The type is written as a character behind the name, which modern mode forbids.", notice + " Or turn this off with ;#pragma no-forbid-type-suffixes.", std::move(edits));
 			continue;
 		}
 		warn(where, "short-type-notation", "The type is written in the short form.", notice, std::move(edits));
@@ -819,8 +785,7 @@ void blitz::compiler::warn_short_notations(std::vector<ast::short_notation> cons
 // correct notation that modern mode requires and the warning short-type-name asks for; Str for String. Compatibility mode names the
 // original ones (Int, Float), as the original knows no others, and so does sized_conversion_names = false (blitz-tidy with the rule
 // short-type-name turned off), unless modern mode forbids them.
-std::string blitz::compiler::conversion_name(type to) const
-{
+std::string blitz::compiler::conversion_name(type to) const {
 	if ((to != type::STRING) && !compatibility && (sized_conversion_names || forbid_short_type_names)) {
 		return blitz::types::long_name(to);
 	}
@@ -828,17 +793,19 @@ std::string blitz::compiler::conversion_name(type to) const
 }
 
 // `x:Int`, `x:Float`, `x:Byte`: a type name that doesn't say its size. Modern mode wants the sized one, which says what the type holds.
-void blitz::compiler::warn_short_type_names(std::vector<ast::short_type_name> const& names)
-{
+void blitz::compiler::warn_short_type_names(std::vector<ast::short_type_name> const & names) {
 	std::set<std::string> seen;
-	for (auto const& name : names) {
-		auto const& where = name.where;
+	for (auto const & name : names) {
+		auto const & where = name.where;
 		if (!seen.insert((where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)).second) {
 			continue;
 		}
 		std::vector<edit> edits;
 		if (where.file && (where.line != 0)) {
-			edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + where.length }, name.replacement });
+			edits.push_back(edit{
+				*where.file, ast::range{where.line, where.column, where.line, where.column + where.length},
+                 name.replacement
+			});
 		}
 		std::string notice = "Write the name with its size instead: '" + name.replacement + "'.";
 		if (forbid_short_type_names) {
@@ -851,25 +818,43 @@ void blitz::compiler::warn_short_type_names(std::vector<ast::short_type_name> co
 
 // Int(x), Float(x), Byte(x), SatInt(x): the conversions named after a type name without its size. Int32(x), Float32(x), Int8(x) and
 // SatInt32(x) do the same.
-void blitz::compiler::warn_short_conversion(ast::call const* node)
-{
+void blitz::compiler::warn_short_conversion(ast::call const * node) {
 	static const std::map<std::string, std::string> sized = {
-		{ "int", "Int32" },         { "float", "Float32" },       { "single", "Float32" },     { "byte", "Int8" },          { "ubyte", "UInt8" },
-		{ "short", "Int16" },       { "ushort", "UInt16" },       { "uint", "UInt32" },        { "long", "Int64" },         { "ulong", "UInt64" },
-		{ "half", "Float16" },      { "double", "Float64" },      { "satbyte", "SatInt8" },    { "satubyte", "SatUInt8" },  { "satshort", "SatInt16" },
-		{ "satushort", "SatUInt16" }, { "satint", "SatInt32" },   { "satuint", "SatUInt32" },  { "satlong", "SatInt64" },   { "satulong", "SatUInt64" },
+		{      "int",     "Int32"},
+        {    "float",   "Float32"},
+        {   "single",   "Float32"},
+        {     "byte",      "Int8"},
+        {    "ubyte",     "UInt8"},
+        {    "short",     "Int16"},
+        {   "ushort",    "UInt16"},
+        {     "uint",    "UInt32"},
+        {     "long",     "Int64"},
+        {    "ulong",    "UInt64"},
+        {     "half",   "Float16"},
+        {   "double",   "Float64"},
+        {  "satbyte",   "SatInt8"},
+        { "satubyte",  "SatUInt8"},
+        { "satshort",  "SatInt16"},
+        {"satushort", "SatUInt16"},
+        {   "satint",  "SatInt32"},
+        {  "satuint", "SatUInt32"},
+        {  "satlong",  "SatInt64"},
+        { "satulong", "SatUInt64"},
 	};
 	auto it = sized.find(lower(node->name));
 	if (compatibility || (it == sized.end())) { // The original has only Int and Float, and no way to write the others.
 		return;
 	}
-	auto const& where = node->where;
+	auto const & where = node->where;
 	if (!_short_conversions.insert((where.file ? where.file->generic_string() : std::string()) + ":" + std::to_string(where.line) + ":" + std::to_string(where.column)).second) {
 		return;
 	}
 	std::vector<edit> edits;
 	if (where.file && (where.line != 0)) {
-		edits.push_back(edit{ *where.file, ast::range{ where.line, where.column, where.line, where.column + node->name.size() }, it->second });
+		edits.push_back(edit{
+			*where.file, ast::range{where.line, where.column, where.line, where.column + node->name.size()},
+             it->second
+		});
 	}
 	std::string notice = "Call the one with the size of the type instead: '" + it->second + "'.";
 	if (forbid_short_type_names) {
@@ -879,9 +864,8 @@ void blitz::compiler::warn_short_conversion(ast::call const* node)
 	warn(where, "short-type-name", "'" + node->name + "' is named after a type name without its size.", notice, std::move(edits));
 }
 
-void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> const& calls)
-{
-	for (auto const& call : calls) {
+void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> const & calls) {
+	for (auto const & call : calls) {
 		// The original only takes the parentheses as the ones of the call when a line break or ':' follows them. Before Else (or ElseIf) it reads
 		// them as an expression in parentheses: "Foo(1, 2)" stops at the comma with "')' expected", "Foo()" with "Expecting expression".
 		std::string expected = (call.arguments == 0) ? "Expecting expression" : "')' expected";
@@ -889,8 +873,14 @@ void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> c
 		if (call.open.file && call.close.file && (call.open.line != 0) && (call.close.line != 0)) {
 			// Foo(1, 2) Else becomes Foo 1, 2 Else, and Foo() Else becomes Foo Else.
 			std::string space = (call.spaced || (call.arguments == 0)) ? "" : " ";
-			edits.push_back(edit{ *call.open.file, ast::range{ call.open.line, call.open.column, call.open.line, call.open.column + 1 }, space });
-			edits.push_back(edit{ *call.close.file, ast::range{ call.close.line, call.close.column, call.close.line, call.close.column + 1 }, "" });
+			edits.push_back(edit{
+				*call.open.file, ast::range{call.open.line, call.open.column, call.open.line, call.open.column + 1},
+                 space
+			});
+			edits.push_back(edit{
+				*call.close.file, ast::range{call.close.line, call.close.column, call.close.line, call.close.column + 1},
+                 ""
+			});
 		}
 		std::string fixed = (call.arguments == 0) ? call.name + " Else" : call.name + " a, b Else";
 		if (compatibility) {
@@ -900,22 +890,20 @@ void blitz::compiler::warn_call_parentheses(std::vector<ast::call_parentheses> c
 	}
 }
 
-void blitz::compiler::report_unused(std::map<std::string, variable>& variables)
-{
-	for (auto const& entry : variables) {
-		auto const& var = entry.second;
+void blitz::compiler::report_unused(std::map<std::string, variable>& variables) {
+	for (auto const & entry : variables) {
+		auto const & var = entry.second;
 		if (var.check_unused && !var.used) {
 			warn(var.where, "unused-variable", "'" + var.name + "' is never read, it is optimized away.", "Remove the variable, or use its value.");
 		}
 	}
 }
 
-void blitz::compiler::collect_constants(ast::block const& block)
-{
-	for (auto const& stmt : block) {
-		if (auto d = dynamic_cast<ast::declare const*>(stmt.get())) {
+void blitz::compiler::collect_constants(ast::block const & block) {
+	for (auto const & stmt : block) {
+		if (auto d = dynamic_cast<ast::declare const *>(stmt.get())) {
 			if (d->constant) {
-				for (auto const& decl : d->variables) {
+				for (auto const & decl : d->variables) {
 					auto key = lower(decl.name);
 					if (!_const_decls.count(key)) { // collect_globals reports the duplicate.
 						_const_order.push_back(key);
@@ -923,34 +911,33 @@ void blitz::compiler::collect_constants(ast::block const& block)
 					}
 				}
 			}
-		} else if (auto i = dynamic_cast<ast::if_statement const*>(stmt.get())) {
-			for (auto const& b : i->branches) {
+		} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt.get())) {
+			for (auto const & b : i->branches) {
 				collect_constants(b.body);
 			}
-		} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
+		} else if (auto w = dynamic_cast<ast::while_statement const *>(stmt.get())) {
 			collect_constants(w->body);
-		} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+		} else if (auto l = dynamic_cast<ast::lock_statement const *>(stmt.get())) {
 			collect_constants(l->body);
-		} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
+		} else if (auto r = dynamic_cast<ast::repeat_statement const *>(stmt.get())) {
 			collect_constants(r->body);
-		} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {
+		} else if (auto f = dynamic_cast<ast::for_statement const *>(stmt.get())) {
 			collect_constants(f->body);
-		} else if (auto s = dynamic_cast<ast::select_statement const*>(stmt.get())) {
-			for (auto const& c : s->cases) {
+		} else if (auto s = dynamic_cast<ast::select_statement const *>(stmt.get())) {
+			for (auto const & c : s->cases) {
 				collect_constants(c.body);
 			}
 		}
 	}
 }
 
-void blitz::compiler::collect_globals(ast::block const& block)
-{
-	for (auto const& stmt : block) {
-		if (auto d = dynamic_cast<ast::declare const*>(stmt.get())) {
+void blitz::compiler::collect_globals(ast::block const & block) {
+	for (auto const & stmt : block) {
+		if (auto d = dynamic_cast<ast::declare const *>(stmt.get())) {
 			if (!d->global && !d->constant) {
 				continue;
 			}
-			for (auto const& decl : d->variables) {
+			for (auto const & decl : d->variables) {
 				auto key = lower(decl.name);
 				if (_global_variables.count(key) || _arrays.count(key)) {
 					throw err(decl.where, "'" + decl.name + "' has already been declared.");
@@ -964,8 +951,8 @@ void blitz::compiler::collect_globals(ast::block const& block)
 					warn_typeless(decl.where, decl.name);
 					t = type::INT32; // Also for a Const, so `Const Half = 0.5` is 0 like in the original.
 				}
-				auto     symbol = "@bb.g" + std::to_string(_counter++);
-				uint32_t count  = decl.array_size ? array_count(decl.array_size.get(), decl.where) : 0;
+				auto symbol = "@bb.g" + std::to_string(_counter++);
+				uint32_t count = decl.array_size ? array_count(decl.array_size.get(), decl.where) : 0;
 				if (!decl.shape.empty()) {
 					if (d->constant) {
 						throw err(decl.where, "A vector or matrix can't be a Const, use Global.");
@@ -978,17 +965,17 @@ void blitz::compiler::collect_globals(ast::block const& block)
 				} else {
 					_globals << symbol << " = internal global " << blitz::types::to_llvm(t) << " " << zero(t).repr << debug_attachment << "\n";
 				}
-				_global_variables[key] = variable{ symbol, t, d->constant, lower(decl.struct_name), decl.shape.empty() ? count : 0 };
+				_global_variables[key] = variable{symbol, t, d->constant, lower(decl.struct_name), decl.shape.empty() ? count : 0};
 				_global_variables[key].shape = decl.shape;
 				if (!d->constant) {
-					auto& declared        = _global_variables[key];
-					declared.where        = decl.where;
-					declared.name         = decl.name;
+					auto& declared = _global_variables[key];
+					declared.where = decl.where;
+					declared.name = decl.name;
 					declared.check_unused = true;
 				}
 			}
-		} else if (auto dim = dynamic_cast<ast::dim_statement const*>(stmt.get())) {
-			for (auto const& decl : dim->arrays) {
+		} else if (auto dim = dynamic_cast<ast::dim_statement const *>(stmt.get())) {
+			for (auto const & decl : dim->arrays) {
 				auto key = lower(decl.name);
 				if (_collecting_function) {
 					_redim_in_function.insert(key);
@@ -1013,23 +1000,23 @@ void blitz::compiler::collect_globals(ast::block const& block)
 				auto symbol = "@bb.d" + std::to_string(_counter++);
 				auto element = (decl.type == type::UNKNOWN) ? type::INT32 : decl.type;
 				_globals << symbol << " = internal global { ptr, i32, i32, i32, i32, i32 } zeroinitializer" << di_global_dim(decl.name, element, decl.struct_name, uint32_t(decl.sizes.size()), decl.where) << "\n";
-				variable var{ symbol, (decl.type == type::UNKNOWN) ? type::INT32 : decl.type, false, lower(decl.struct_name), 0, uint32_t(decl.sizes.size()) };
+				variable var{symbol, (decl.type == type::UNKNOWN) ? type::INT32 : decl.type, false, lower(decl.struct_name), 0, uint32_t(decl.sizes.size())};
 				_arrays[key] = var;
 			}
-		} else if (auto i = dynamic_cast<ast::if_statement const*>(stmt.get())) {
-			for (auto const& b : i->branches) {
+		} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt.get())) {
+			for (auto const & b : i->branches) {
 				collect_globals(b.body);
 			}
-		} else if (auto w = dynamic_cast<ast::while_statement const*>(stmt.get())) {
+		} else if (auto w = dynamic_cast<ast::while_statement const *>(stmt.get())) {
 			collect_globals(w->body);
-		} else if (auto l = dynamic_cast<ast::lock_statement const*>(stmt.get())) {
+		} else if (auto l = dynamic_cast<ast::lock_statement const *>(stmt.get())) {
 			collect_globals(l->body);
-		} else if (auto r = dynamic_cast<ast::repeat_statement const*>(stmt.get())) {
+		} else if (auto r = dynamic_cast<ast::repeat_statement const *>(stmt.get())) {
 			collect_globals(r->body);
-		} else if (auto f = dynamic_cast<ast::for_statement const*>(stmt.get())) {
+		} else if (auto f = dynamic_cast<ast::for_statement const *>(stmt.get())) {
 			collect_globals(f->body);
-		} else if (auto s = dynamic_cast<ast::select_statement const*>(stmt.get())) {
-			for (auto const& c : s->cases) {
+		} else if (auto s = dynamic_cast<ast::select_statement const *>(stmt.get())) {
+			for (auto const & c : s->cases) {
 				collect_globals(c.body);
 			}
 		}
@@ -1046,37 +1033,36 @@ void blitz::compiler::collect_globals(ast::block const& block)
 
 namespace blitz::frontend::compiling {
 	struct feature {
-		const char*             name;
+		const char* name;
 		bool blitz::compiler::* flag;
-		const char*             when_on;  // What the program does with the feature, for pragma-mismatch.
-		const char*             when_off; // ... and without it.
+		const char* when_on; // What the program does with the feature, for pragma-mismatch.
+		const char* when_off; // ... and without it.
 	};
 
 	// Every feature that `modern` turns on. Each has a CLI option --<name> and --no-<name> as well.
 	static feature const features[] = {
-		{ "sane-evaluation-order", &blitz::compiler::sane_evaluation_order, "evaluates from left to right", "evaluates in the order of the original" },
-		{ "field-defaults", &blitz::compiler::field_defaults, "lets New apply the default values of fields", "ignores the default values of fields like the original" },
-		{ "entity-overrides", &blitz::compiler::entity_overrides, "lets EntityColor, EntityAlpha, EntityFX and EntityShininess replace the brushes of a model", "combines them with the brushes like the original" },
-		{ "forbid-gosub", &blitz::compiler::forbid_gosub, "forbids Gosub, so subroutines are Functions", "allows Gosub like the original" },
-		{ "forbid-main-return", &blitz::compiler::forbid_main_return, "forbids Return outside of Functions", "lets Return end the main program like the original" },
-		{ "forbid-loop-goto", &blitz::compiler::forbid_loop_goto, "forbids Goto into or out of a loop", "lets Goto jump into and out of loops like the original" },
-		{ "forbid-function-globals", &blitz::compiler::forbid_function_globals, "deprecates Global variables inside of Functions", "lets Functions use Global variables like the original" },
-		{ "forbid-real-loop-counters", &blitz::compiler::forbid_real_loop_counters, "forbids For loops that count with a real number", "lets For loops count with a real number like the original" },
-		{ "forbid-implicit-variables", &blitz::compiler::forbid_implicit_variables, "forbids variables that were never declared", "makes a variable that was never declared a new local one like the original" },
-		{ "forbid-typeless-declarations", &blitz::compiler::forbid_typeless_declarations, "forbids declarations without a type", "makes a declaration without a type an Int like the original" },
-		{ "forbid-short-type-names", &blitz::compiler::forbid_short_type_names, "forbids type names without their size, such as Int and Float", "allows type names without their size, such as Int and Float" },
-		{ "forbid-type-suffixes", &blitz::compiler::forbid_type_suffixes, "forbids the type characters %, %%, #, ## and $ behind names", "allows the type characters %, # and $ behind names like the original" },
-		{ "forbid-loop-type-mismatch", &blitz::compiler::forbid_loop_type_mismatch, "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original" },
-		{ "forbid-deprecated-commands", &blitz::compiler::forbid_deprecated_commands, "forbids commands that are deprecated, such as CameraCulling", "allows commands that are deprecated, with the warning deprecated-command" },
-		{ "forbid-implicit-rest-pose", &blitz::compiler::forbid_implicit_rest_pose, "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh", "takes the rest pose of a mesh of CreateAnimMesh when it is first animated" },
-		{ "lock-blocks", &blitz::compiler::lock_blocks, "replaces LockBuffer and UnlockBuffer with the block Lock Buffer ... End Lock", "has LockBuffer and UnlockBuffer like the original" },
-		{ "typed-handles", &blitz::compiler::typed_handles, "gives handles types of their own (:Entity, :Image, ...) that are checked", "treats handles as Int32 like the original" },
-		{ "forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds", "reads and writes the stream of CreateProcess like the original" },
+		{        "sane-evaluation-order",         &blitz::compiler::sane_evaluation_order,                                                                      "evaluates from left to right",                                                     "evaluates in the order of the original"},
+        {               "field-defaults",                &blitz::compiler::field_defaults,                                                       "lets New apply the default values of fields",                                     "ignores the default values of fields like the original"},
+        {             "entity-overrides",              &blitz::compiler::entity_overrides,        "lets EntityColor, EntityAlpha, EntityFX and EntityShininess replace the brushes of a model",                                           "combines them with the brushes like the original"},
+        {                 "forbid-gosub",                  &blitz::compiler::forbid_gosub,                                                       "forbids Gosub, so subroutines are Functions",                                                             "allows Gosub like the original"},
+        {           "forbid-main-return",            &blitz::compiler::forbid_main_return,                                                               "forbids Return outside of Functions",                                         "lets Return end the main program like the original"},
+        {             "forbid-loop-goto",              &blitz::compiler::forbid_loop_goto,                                                                "forbids Goto into or out of a loop",                                     "lets Goto jump into and out of loops like the original"},
+        {      "forbid-function-globals",       &blitz::compiler::forbid_function_globals,                                                   "deprecates Global variables inside of Functions",                                      "lets Functions use Global variables like the original"},
+        {    "forbid-real-loop-counters",     &blitz::compiler::forbid_real_loop_counters,                                                   "forbids For loops that count with a real number",                                  "lets For loops count with a real number like the original"},
+        {    "forbid-implicit-variables",     &blitz::compiler::forbid_implicit_variables,                                                        "forbids variables that were never declared",                 "makes a variable that was never declared a new local one like the original"},
+        { "forbid-typeless-declarations",  &blitz::compiler::forbid_typeless_declarations,                                                               "forbids declarations without a type",                                "makes a declaration without a type an Int like the original"},
+        {      "forbid-short-type-names",       &blitz::compiler::forbid_short_type_names,                                      "forbids type names without their size, such as Int and Float",                                "allows type names without their size, such as Int and Float"},
+        {         "forbid-type-suffixes",          &blitz::compiler::forbid_type_suffixes,                                       "forbids the type characters %, %%, #, ## and $ behind names",                       "allows the type characters %, # and $ behind names like the original"},
+        {    "forbid-loop-type-mismatch",     &blitz::compiler::forbid_loop_type_mismatch,                     "forbids a For loop whose start, end or step has another type than its counter", "turns the start, end and step of a For loop into the type of its counter like the original"},
+        {   "forbid-deprecated-commands",    &blitz::compiler::forbid_deprecated_commands,                                       "forbids commands that are deprecated, such as CameraCulling",                   "allows commands that are deprecated, with the warning deprecated-command"},
+        {    "forbid-implicit-rest-pose",     &blitz::compiler::forbid_implicit_rest_pose,                          "lets only CaptureRestPose take the rest pose of a mesh of CreateAnimMesh",                  "takes the rest pose of a mesh of CreateAnimMesh when it is first animated"},
+        {                  "lock-blocks",                   &blitz::compiler::lock_blocks,                      "replaces LockBuffer and UnlockBuffer with the block Lock Buffer ... End Lock",                                          "has LockBuffer and UnlockBuffer like the original"},
+        {                "typed-handles",                 &blitz::compiler::typed_handles,                          "gives handles types of their own (:Entity, :Image, ...) that are checked",                                                  "treats handles as Int32 like the original"},
+        {"forbid-direct-process-streams", &blitz::compiler::forbid_direct_process_streams, "deprecates reading and writing the stream of CreateProcess itself, with a warning in debug builds",                             "reads and writes the stream of CreateProcess like the original"},
 	};
 
-	static feature const* find_feature(std::string const& name)
-	{
-		for (auto const& f : features) {
+	static feature const * find_feature(std::string const & name) {
+		for (auto const & f : features) {
 			if (name == f.name) {
 				return &f;
 			}
@@ -1085,11 +1071,10 @@ namespace blitz::frontend::compiling {
 	}
 } // namespace blitz::frontend::compiling
 
-std::vector<blitz::compiler::pragma_feature> blitz::compiler::pragma_features()
-{
+std::vector<blitz::compiler::pragma_feature> blitz::compiler::pragma_features() {
 	std::vector<pragma_feature> out;
-	for (auto const& f : features) {
-		out.push_back({ f.name, f.when_on });
+	for (auto const & f : features) {
+		out.push_back({f.name, f.when_on});
 	}
 	return out;
 }
@@ -1097,21 +1082,18 @@ std::vector<blitz::compiler::pragma_feature> blitz::compiler::pragma_features()
 namespace blitz::frontend::compiling {
 	// `Wno-x`, `warning(push)` and the like, which go to apply_warning_pragmas. The parser turns the C forms into the -W form, or into
 	// `#push`, `#pop` and `#?`.
-	static bool is_warning_pragma(blitz::ast::pragma const& p)
-	{
+	static bool is_warning_pragma(blitz::ast::pragma const & p) {
 		return !p.name.empty() && ((p.name[0] == '#') || ((p.name[0] == 'w') && !find_feature(p.name)));
 	}
 
 	// `encoding` says what the strings of its own file are written in, which the parser already used. It switches no feature, so it
 	// works in compatibility mode too, and doesn't count as the first pragma there.
-	static bool is_encoding_pragma(blitz::ast::pragma const& p)
-	{
+	static bool is_encoding_pragma(blitz::ast::pragma const & p) {
 		return p.name == "encoding";
 	}
 } // namespace blitz::frontend::compiling
 
-blitz::warning_settings const& blitz::compiler::warnings_at(ast::location const& where) const
-{
+blitz::warning_settings const & blitz::compiler::warnings_at(ast::location const & where) const {
 	if (_warning_points.empty() || !where.file) {
 		return warning_options;
 	}
@@ -1119,21 +1101,22 @@ blitz::warning_settings const& blitz::compiler::warnings_at(ast::location const&
 	if (file == _warning_points.end()) {
 		return warning_options;
 	}
-	auto const& points = file->second;
-	auto        after  = std::upper_bound(points.begin(), points.end(), std::make_pair(where.line, where.column), [](auto const& at, auto const& point) { return at < point.first; });
+	auto const & points = file->second;
+	auto after = std::upper_bound(points.begin(), points.end(), std::make_pair(where.line, where.column), [](auto const & at, auto const & point) {
+		return at < point.first;
+	});
 	return (after == points.begin()) ? warning_options : std::prev(after)->second;
 }
 
 // Warning pragmas work like in C: from their place on, through the Include'd files in the order they are read, and out of them again.
-void blitz::compiler::apply_warning_pragmas(ast::program const& program)
-{
+void blitz::compiler::apply_warning_pragmas(ast::program const & program) {
 	if (std::none_of(program.pragmas.begin(), program.pragmas.end(), is_warning_pragma)) {
 		return;
 	}
 	std::vector<warning_settings> saved;
-	warning_settings              current = warning_options;
-	std::set<std::string>         walked;
-	std::function<void(std::filesystem::path const&)> walk = [&](std::filesystem::path const& file) {
+	warning_settings current = warning_options;
+	std::set<std::string> walked;
+	std::function<void(std::filesystem::path const &)> walk = [&](std::filesystem::path const & file) {
 		auto key = file.generic_string();
 		if (!walked.insert(key).second) {
 			return;
@@ -1141,27 +1124,29 @@ void blitz::compiler::apply_warning_pragmas(ast::program const& program)
 		auto& points = _warning_points[key];
 		points.emplace_back(std::make_pair(uint64_t(0), uint64_t(0)), current);
 		// The pragmas and Includes of this file, by place.
-		std::vector<std::pair<std::pair<uint64_t, uint64_t>, std::variant<ast::pragma const*, ast::include const*>>> steps;
-		for (auto const& p : program.pragmas) {
+		std::vector<std::pair<std::pair<uint64_t, uint64_t>, std::variant<ast::pragma const *, ast::include const *>>> steps;
+		for (auto const & p : program.pragmas) {
 			if (p.where.file && (*p.where.file == file) && is_warning_pragma(p)) {
 				steps.emplace_back(std::make_pair(p.where.line, p.where.column), &p);
 			}
 		}
-		for (auto const& inc : program.includes) {
+		for (auto const & inc : program.includes) {
 			if (inc.where.file && (*inc.where.file == file)) {
 				steps.emplace_back(std::make_pair(inc.where.line, inc.where.column), &inc);
 			}
 		}
-		std::stable_sort(steps.begin(), steps.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+		std::stable_sort(steps.begin(), steps.end(), [](auto const & a, auto const & b) {
+			return a.first < b.first;
+		});
 		for (auto const& [at, step] : steps) {
-			if (auto const* inc = std::get_if<ast::include const*>(&step)) {
+			if (auto const * inc = std::get_if<ast::include const *>(&step)) {
 				walk((*inc)->file);
 				// What the Include'd file changed goes on after the Include, from the next line.
 				_warning_points[key].emplace_back(std::make_pair(at.first, std::numeric_limits<uint64_t>::max()), current);
 				continue;
 			}
-			auto const& p     = *std::get<ast::pragma const*>(step);
-			bool        known = true;
+			auto const & p = *std::get<ast::pragma const *>(step);
+			bool known = true;
 			if (p.name == "#push") {
 				saved.push_back(current);
 			} else if (p.name == "#pop") {
@@ -1177,36 +1162,32 @@ void blitz::compiler::apply_warning_pragmas(ast::program const& program)
 			} else {
 				try {
 					known = current.parse("-" + p.name);
-				} catch (std::exception const&) {
+				} catch (std::exception const &) {
 					known = false;
 				}
 			}
 			_warning_points[key].emplace_back(at, current);
 			if (!known) {
-				warn(p.where, "pragma-unknown", "'" + p.text + "' is not a warning pragma that this BlitzLLVM knows, it does nothing.",
-				     "Use the name of a warning, as in Wno-<name> or warning(disable: <name>), see the list of warnings.");
+				warn(p.where, "pragma-unknown", "'" + p.text + "' is not a warning pragma that this BlitzLLVM knows, it does nothing.", "Use the name of a warning, as in Wno-<name> or warning(disable: <name>), see the list of warnings.");
 			}
 		}
 	};
 	walk(program.file);
 }
 
-void blitz::compiler::apply_pragmas(ast::program const& program)
-{
-	auto const& pragmas = program.pragmas;
+void blitz::compiler::apply_pragmas(ast::program const & program) {
+	auto const & pragmas = program.pragmas;
 	apply_warning_pragmas(program);
 	// `encoding` belongs to its own file, which the parser already read in it. Only what it can't do is left to tell.
-	for (auto const& p : pragmas) {
+	for (auto const & p : pragmas) {
 		if (!is_encoding_pragma(p)) {
 			continue;
 		}
 		blitz::source_encoding encoding;
 		if (!p.on || !blitz::parse_source_encoding(p.value, encoding)) {
-			warn(p.where, "pragma-unknown", "'" + p.text + "' is not an encoding that this BlitzLLVM knows, it does nothing.",
-			     "Write ;#pragma encoding with auto, utf-8, windows-1252 or amiga.");
+			warn(p.where, "pragma-unknown", "'" + p.text + "' is not an encoding that this BlitzLLVM knows, it does nothing.", "Write ;#pragma encoding with auto, utf-8, windows-1252 or amiga.");
 		} else if (!p.before_code) {
-			warn(p.where, "pragma-misplaced", "The pragma '" + p.text + "' comes after the first statement of the file, so it does nothing.",
-			     "Move it into the comments at the top of the file.");
+			warn(p.where, "pragma-misplaced", "The pragma '" + p.text + "' comes after the first statement of the file, so it does nothing.", "Move it into the comments at the top of the file.");
 		}
 	}
 
@@ -1215,12 +1196,12 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 	}
 
 	// Checks a name, and calls `set` for every feature it stands for.
-	auto each = [&](ast::pragma const& p, auto const& set) {
+	auto each = [&](ast::pragma const & p, auto const & set) {
 		if (p.name == "modern") {
-			for (auto const& f : features) {
+			for (auto const & f : features) {
 				set(f);
 			}
-		} else if (auto const* f = find_feature(p.name)) {
+		} else if (auto const * f = find_feature(p.name)) {
 			set(*f);
 		} else {
 			warn(p.where, "pragma-unknown", "'" + p.name + "' is not a pragma that this BlitzLLVM knows, it does nothing.", "Check the name, or build with a newer BlitzLLVM.");
@@ -1228,70 +1209,76 @@ void blitz::compiler::apply_pragmas(ast::program const& program)
 		}
 		return true;
 	};
-	auto too_late = [&](ast::pragma const& p) {
+	auto too_late = [&](ast::pragma const & p) {
 		if (p.before_code || ((p.name != "modern") && !find_feature(p.name))) {
 			return false;
 		}
-		warn(p.where, "pragma-misplaced", "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' comes after the first statement of the file, so it does nothing.",
-		     "Move it into the comments at the top of the file.");
+		warn(p.where, "pragma-misplaced", "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' comes after the first statement of the file, so it does nothing.", "Move it into the comments at the top of the file.");
 		return true;
 	};
 
 	// The main file decides, the last name for a feature wins.
-	for (auto const& p : pragmas) {
+	for (auto const & p : pragmas) {
 		if (is_warning_pragma(p) || is_encoding_pragma(p)) {
 			continue;
 		}
 		if (p.main_file && !too_late(p)) {
-			each(p, [&](feature const& f) { this->*f.flag = p.on; });
+			each(p, [&](feature const & f) {
+				this->*f.flag = p.on;
+			});
 		}
 	}
 
 	// An Include'd file only says what it expects: Its last name for a feature, checked against what the program does.
 	struct expectation {
-		bool          on;
+		bool on;
 		ast::location where;
 	};
+
 	std::vector<std::pair<std::shared_ptr<const std::filesystem::path>, std::map<std::string, expectation>>> files;
-	for (auto const& p : pragmas) {
+	for (auto const & p : pragmas) {
 		if (p.main_file || is_warning_pragma(p) || is_encoding_pragma(p) || too_late(p)) {
 			continue;
 		}
-		auto found = std::find_if(files.begin(), files.end(), [&](auto const& entry) { return entry.first == p.where.file; });
+		auto found = std::find_if(files.begin(), files.end(), [&](auto const & entry) {
+			return entry.first == p.where.file;
+		});
 		if (found == files.end()) {
 			files.emplace_back(p.where.file, std::map<std::string, expectation>());
 			found = std::prev(files.end());
 		}
-		each(p, [&](feature const& f) { found->second[f.name] = expectation{ p.on, p.where }; });
+		each(p, [&](feature const & f) {
+			found->second[f.name] = expectation{p.on, p.where};
+		});
 	}
 	for (auto const& [file, expected] : files) {
 		std::string name = file ? file->filename().generic_string() : std::string("<unknown>");
-		for (auto const& f : features) {
+		for (auto const & f : features) {
 			auto it = expected.find(f.name);
 			if ((it == expected.end()) || (it->second.on == this->*f.flag)) {
 				continue;
 			}
-			warn(it->second.where, "pragma-mismatch",
-			     "'" + name + "' was written for a program that " + (it->second.on ? f.when_on : f.when_off) + ", but this one " + (this->*f.flag ? f.when_on : f.when_off) + ".",
-			     std::string("The main file decides for the whole program: ;#pragma ") + (it->second.on ? "" : "no-") + f.name + " in it, or --" + (it->second.on ? "" : "no-") + f.name + ".");
+			warn(it->second.where, "pragma-mismatch", "'" + name + "' was written for a program that " + (it->second.on ? f.when_on : f.when_off) + ", but this one " + (this->*f.flag ? f.when_on : f.when_off) + ".", std::string("The main file decides for the whole program: ;#pragma ") + (it->second.on ? "" : "no-") + f.name + " in it, or --" + (it->second.on ? "" : "no-") + f.name + ".");
 		}
 	}
 }
 
 // Compatibility mode builds the program like the original: it is either the first pragma of the main file or --compatibility, and then
 // no other feature pragma may switch anything. Returns whether the program is in compatibility mode, which leaves no features to apply.
-bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
-{
-	auto const& pragmas = program.pragmas;
-	auto        first   = std::find_if(pragmas.begin(), pragmas.end(), [](ast::pragma const& p) { return p.main_file && !is_encoding_pragma(p); });
-	ast::pragma const* asked = nullptr;
-	for (auto const& p : pragmas) {
+bool blitz::compiler::apply_compatibility_pragma(ast::program const & program) {
+	auto const & pragmas = program.pragmas;
+	auto first = std::find_if(pragmas.begin(), pragmas.end(), [](ast::pragma const & p) {
+		return p.main_file && !is_encoding_pragma(p);
+	});
+	ast::pragma const * asked = nullptr;
+	for (auto const & p : pragmas) {
 		if (p.name != "compatibility") {
 			continue;
 		}
 		if (!p.on) {
-			throw err(p.where, "'no-compatibility' is not a pragma: a program is not in compatibility mode unless its main file starts with ;#pragma compatibility, "
-			                   "or it is built with --compatibility.");
+			throw err(p.where,
+					  "'no-compatibility' is not a pragma: a program is not in compatibility mode unless its main file starts with ;#pragma compatibility, "
+					  "or it is built with --compatibility.");
 		}
 		if (!p.main_file) {
 			throw err(p.where, "';#pragma compatibility' can only be in the main file, as the first pragma: an Include'd file can't put the program into compatibility mode.");
@@ -1310,19 +1297,16 @@ bool blitz::compiler::apply_compatibility_pragma(ast::program const& program)
 
 	// The original reads every other pragma as a comment, so a file that asks for another behaviour was not written for it. Warning
 	// and error pragmas don't change what the program does, and stay.
-	for (auto const& p : pragmas) {
+	for (auto const & p : pragmas) {
 		if (is_warning_pragma(p) || is_encoding_pragma(p) || (&p == asked)) {
 			continue;
 		}
-		throw err(p.where, "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' can't be used in compatibility mode (" +
-		                       (asked ? std::string(";#pragma compatibility in the main file") : std::string("--compatibility")) +
-		                       "), which builds the program like the original.");
+		throw err(p.where, "The pragma '" + std::string(p.on ? "" : "no-") + p.name + "' can't be used in compatibility mode (" + (asked ? std::string(";#pragma compatibility in the main file") : std::string("--compatibility")) + "), which builds the program like the original.");
 	}
 	// Options of the build that turn on a modern feature ask for the opposite of what the main file asks for.
-	for (auto const& f : features) {
+	for (auto const & f : features) {
 		if ((this->*f.flag) && asked) { // Both on the command line is an error of main.cpp already.
-			throw err(asked->where, "The main file asks for compatibility mode, which can't be combined with the modern feature '" + std::string(f.name) +
-			                            "' that the build turns on (--" + f.name + " or --modern).");
+			throw err(asked->where, "The main file asks for compatibility mode, which can't be combined with the modern feature '" + std::string(f.name) + "' that the build turns on (--" + f.name + " or --modern).");
 		}
 	}
 	return true;
@@ -1337,15 +1321,14 @@ namespace blitz::frontend::compiling {
 	};
 
 	static deprecated_command const deprecated_commands[] = {
-		{ "cameraculling", "does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything" },
+		{"cameraculling", "does nothing since BlitzLLVM 2.2: frustum culling is always on, as it was never slower than drawing everything"},
 	};
 } // namespace blitz::frontend::compiling
 
 // A call of a deprecated command. It still does what it does now (often nothing), but will be removed.
-void blitz::compiler::warn_deprecated_command(ast::location const& where, std::string const& name)
-{
+void blitz::compiler::warn_deprecated_command(ast::location const & where, std::string const & name) {
 	auto key = lower(name);
-	for (auto const& entry : deprecated_commands) {
+	for (auto const & entry : deprecated_commands) {
 		if (key != entry.name) {
 			continue;
 		}
@@ -1361,36 +1344,31 @@ void blitz::compiler::warn_deprecated_command(ast::location const& where, std::s
 }
 
 // In compatibility mode the language is the original's: the parser collected what only BlitzLLVM has, and the first one is the error.
-void blitz::compiler::check_original_language(ast::program const& program) const
-{
+void blitz::compiler::check_original_language(ast::program const & program) const {
 	if (!program.language_extensions.empty()) {
-		auto const& first = program.language_extensions.front();
+		auto const & first = program.language_extensions.front();
 		throw err(first.where, first.what + " is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");
 	}
 }
 
 // In compatibility mode a program may only call the commands that the original it is checked against has (Blitz3D, or BlitzPlus with
 // --blitzplus), with no more arguments than that original takes.
-void blitz::compiler::check_original_command(ast::location const& where, std::string const& name, size_t args) const
-{
-	auto const* origin = find_builtin_origin(name);
-	char const* target = blitzplus ? "BlitzPlus" : "Blitz3D";
-	int         count  = origin ? (blitzplus ? origin->blitzplus : origin->blitz3d) : -1;
+void blitz::compiler::check_original_command(ast::location const & where, std::string const & name, size_t args) const {
+	auto const * origin = find_builtin_origin(name);
+	char const * target = blitzplus ? "BlitzPlus" : "Blitz3D";
+	int count = origin ? (blitzplus ? origin->blitzplus : origin->blitz3d) : -1;
 	if (!origin) {
 		throw err(where, "'" + name + "' is a BlitzLLVM extension, the original " + target + " doesn't have it (compatibility mode).");
 	}
 	if (count < 0) {
-		throw err(where, "'" + name + "' is a command of " + (blitzplus ? "Blitz3D" : "BlitzPlus") + ", the original " + target + " doesn't have it (compatibility mode checks against " + target +
-		                     (blitzplus ? ")." : ", --blitzplus checks against BlitzPlus)."));
+		throw err(where, "'" + name + "' is a command of " + (blitzplus ? "Blitz3D" : "BlitzPlus") + ", the original " + target + " doesn't have it (compatibility mode checks against " + target + (blitzplus ? ")." : ", --blitzplus checks against BlitzPlus)."));
 	}
 	if (args > size_t(count)) {
-		throw err(where, "'" + name + "' takes " + std::to_string(count) + (count == 1 ? " argument" : " arguments") + " in the original " + target +
-		                     ", the others are a BlitzLLVM extension (compatibility mode).");
+		throw err(where, "'" + name + "' takes " + std::to_string(count) + (count == 1 ? " argument" : " arguments") + " in the original " + target + ", the others are a BlitzLLVM extension (compatibility mode).");
 	}
 }
 
-std::string blitz::compiler::generate(ast::program const& program)
-{
+std::string blitz::compiler::generate(ast::program const & program) {
 	di_begin_module();
 
 	apply_pragmas(program);
@@ -1403,16 +1381,16 @@ std::string blitz::compiler::generate(ast::program const& program)
 	warn_call_parentheses(program.call_parentheses_before_else);
 
 	// Make all functions known first, so they can be used before they are defined.
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		auto key = lower(fn->name);
 		if (_functions.count(key)) {
 			throw err(fn->where, "Function '" + fn->name + "' has already been defined.");
 		}
-		_functions[key] = function_info{ "@\"bb.f." + std::to_string(_counter++) + "\"", fn.get() };
+		_functions[key] = function_info{"@\"bb.f." + std::to_string(_counter++) + "\"", fn.get()};
 		if (!fn->typed) {
 			warn_typeless(fn->where, fn->name, "Function ");
 		}
-		for (auto const& param : fn->parameters) {
+		for (auto const & param : fn->parameters) {
 			if (!param.typed) {
 				warn_typeless(param.where, param.name, "Parameter ");
 			}
@@ -1422,17 +1400,17 @@ std::string blitz::compiler::generate(ast::program const& program)
 	// Like in the original, a Const is known everywhere, no matter where it is declared. One Const can use another that comes later, so
 	// fold them until nothing changes.
 	collect_constants(program.main);
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		collect_constants(fn->body);
 	}
 	for (bool changed = true; changed;) {
 		changed = false;
-		for (auto const& key : _const_order) {
+		for (auto const & key : _const_order) {
 			int64_t folded;
-			auto    decl = _const_decls.at(key);
+			auto decl = _const_decls.at(key);
 			if (!_const_values.count(key) && decl->initial && fold_int(decl->initial.get(), folded)) {
 				_const_values[key] = folded;
-				changed            = true;
+				changed = true;
 			}
 		}
 	}
@@ -1440,35 +1418,35 @@ std::string blitz::compiler::generate(ast::program const& program)
 	// Same for global variables and constants.
 	collect_globals(program.main);
 	_collecting_function = true;
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		collect_globals(fn->body);
 	}
 	_collecting_function = false;
 	register_types(program);
-	for (auto const& use : _struct_uses) {
+	for (auto const & use : _struct_uses) {
 		need_type(use.first, use.second);
 	}
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		if (fn->type == type::STRUCT) {
 			need_type(fn->struct_name, fn->where);
 		}
-		for (auto const& param : fn->parameters) {
+		for (auto const & param : fn->parameters) {
 			if (param.type == type::STRUCT) {
 				need_type(param.struct_name, param.where);
 			}
 		}
 	}
 	collect_data("", program.main);
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		collect_data(lower(fn->name), fn->body);
 	}
 
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		gen_function(*fn);
 	}
 	gen_main(program);
 	report_unused(_global_variables);
-	for (auto const& fn : program.functions) {
+	for (auto const & fn : program.functions) {
 		if (!_called.count(lower(fn->name))) {
 			warn(fn->where, "unused-function", "Function '" + fn->name + "' is never called, it is optimized away.", "Remove the function, or call it.");
 		}
@@ -1488,10 +1466,10 @@ std::string blitz::compiler::generate(ast::program const& program)
 
 	if (!_unknown.empty()) {
 		std::string names;
-		for (auto const& entry : _unknown) {
+		for (auto const & entry : _unknown) {
 			names += (names.empty() ? "" : ", ") + entry.second.first;
 		}
-		auto const& first = _unknown.begin()->second;
+		auto const & first = _unknown.begin()->second;
 		throw err(first.second, std::to_string(_unknown.size()) + " functions don't exist: " + names + ".");
 	}
 
@@ -1503,14 +1481,13 @@ std::string blitz::compiler::generate(ast::program const& program)
 // Builtins that are a single instruction or a libm call become LLVM intrinsics, so that they can be folded, hoisted and selected
 // as instructions, where a call into the runtime library would stop the optimizer at its boundary. A debug build is the code as it is
 // written: every command stays a call of the runtime, whose functions do the same.
-blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol, std::vector<value> const& args, bool& handled)
-{
+blitz::compiler::value blitz::compiler::inline_builtin(std::string const & symbol, std::vector<value> const & args, bool& handled) {
 	if (debug) {
 		handled = false;
 		return {};
 	}
 	handled = true;
-	auto intrinsic = [&](const char* name, const char* t, std::vector<std::string> const& operands) {
+	auto intrinsic = [&](const char* name, const char* t, std::vector<std::string> const & operands) {
 		std::string params, list;
 		for (size_t idx = 0; idx < operands.size(); idx++) {
 			params += std::string(idx ? ", " : "") + t;
@@ -1523,11 +1500,15 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 	};
 
 	static const std::map<std::string, const char*> single = {
-		{ "bb_sqr", "llvm.sqrt.f32" },   { "bb_floor", "llvm.floor.f32" }, { "bb_ceil", "llvm.ceil.f32" },
-		{ "bb_exp", "llvm.exp.f32" },    { "bb_log", "llvm.log.f32" },     { "bb_log10", "llvm.log10.f32" },
+		{  "bb_sqr",  "llvm.sqrt.f32"},
+        {"bb_floor", "llvm.floor.f32"},
+        { "bb_ceil",  "llvm.ceil.f32"},
+        {  "bb_exp",   "llvm.exp.f32"},
+        {  "bb_log",   "llvm.log.f32"},
+        {"bb_log10", "llvm.log10.f32"},
 	};
 	if (auto it = single.find(symbol); it != single.end()) {
-		return { intrinsic(it->second, "float", { args[0].repr }), type::FLOAT32 };
+		return {intrinsic(it->second, "float", {args[0].repr}), type::FLOAT32};
 	}
 
 	// Sin and Cos stay calls of bb_sin and bb_cos: the runtime has its own version without the C library (core/runtime_system.c), which the
@@ -1539,18 +1520,23 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 	struct bank_access {
 		const char* symbol;
 		const char* llvm; // The type in memory.
-		bool        poke;
+		bool poke;
 	};
+
 	static const std::map<std::string, bank_access> banks = {
-		{ "bb_peek_byte", { "bb_peek_byte", "i8", false } },    { "bb_peek_short", { "bb_peek_short", "i16", false } },
-		{ "bb_peek_int", { "bb_peek_int", "i32", false } },     { "bb_peek_float", { "bb_peek_float", "float", false } },
-		{ "bb_poke_byte", { "bb_poke_byte", "i8", true } },     { "bb_poke_short", { "bb_poke_short", "i16", true } },
-		{ "bb_poke_int", { "bb_poke_int", "i32", true } },      { "bb_poke_float", { "bb_poke_float", "float", true } },
+		{ "bb_peek_byte",     {"bb_peek_byte", "i8", false}},
+        {"bb_peek_short",   {"bb_peek_short", "i16", false}},
+        {  "bb_peek_int",     {"bb_peek_int", "i32", false}},
+        {"bb_peek_float", {"bb_peek_float", "float", false}},
+        { "bb_poke_byte",      {"bb_poke_byte", "i8", true}},
+        {"bb_poke_short",    {"bb_poke_short", "i16", true}},
+        {  "bb_poke_int",      {"bb_poke_int", "i32", true}},
+        {"bb_poke_float",  {"bb_poke_float", "float", true}},
 	};
 	if (auto it = banks.find(symbol); it != banks.end()) {
-		auto const& access = it->second;
-		std::string mem    = access.llvm;
-		int         width  = (mem == "i8") ? 1 : (mem == "i16") ? 2 : 4;
+		auto const & access = it->second;
+		std::string mem = access.llvm;
+		int width = (mem == "i8") ? 1 : (mem == "i16") ? 2 : 4;
 		std::string handle = args[0].repr, offset = args[1].repr;
 
 		declare("bb_banks", "@bb_banks = external global ptr");
@@ -1617,17 +1603,16 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 
 		begin_label(done_l);
 		if (access.poke) {
-			return { "", type::UNKNOWN };
+			return {"", type::UNKNOWN};
 		}
-		return { result, (mem == "float") ? type::FLOAT32 : type::INT32 };
+		return {result, (mem == "float") ? type::FLOAT32 : type::INT32};
 	}
 
 	// Rnd and Rand step the generator of the runtime (see bb_rng_unit there) inside the program, without a call. The operations are the
 	// same and carry no fast-math flags, so that a seeded program gets the same numbers as before.
 	if ((symbol == "bb_rnd") || (symbol == "bb_rand")) {
 		declare("bb_rng", "@bb_rng = external global i32");
-		auto state = tmp(), quot = tmp(), rem = tmp(), hi_part = tmp(), lo_part = tmp(), next = tmp(), neg = tmp(), wrapped = tmp(), fixed = tmp(),
-			 bits = tmp(), whole = tmp(), unit = tmp(), unit_biased = tmp();
+		auto state = tmp(), quot = tmp(), rem = tmp(), hi_part = tmp(), lo_part = tmp(), next = tmp(), neg = tmp(), wrapped = tmp(), fixed = tmp(), bits = tmp(), whole = tmp(), unit = tmp(), unit_biased = tmp();
 		emit(state + " = load i32, ptr @bb_rng");
 		emit(quot + " = sdiv i32 " + state + ", 44488");
 		emit(rem + " = srem i32 " + state + ", 44488");
@@ -1647,7 +1632,7 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 			emit(span + " = fsub float " + args[1].repr + ", " + args[0].repr);
 			emit(scaled + " = fmul float " + unit_biased + ", " + span);
 			emit(r + " = fadd float " + scaled + ", " + args[0].repr);
-			return { r, type::FLOAT32 };
+			return {r, type::FLOAT32};
 		}
 		auto swap = tmp(), lo = tmp(), hi = tmp(), diff = tmp(), count = tmp(), count_f = tmp(), scaled = tmp(), whole_r = tmp(), r = tmp();
 		emit(swap + " = icmp slt i32 " + args[1].repr + ", " + args[0].repr);
@@ -1659,7 +1644,7 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol
 		emit(scaled + " = fmul float " + unit_biased + ", " + count_f);
 		emit(whole_r + " = fptosi float " + scaled + " to i32");
 		emit(r + " = add i32 " + whole_r + ", " + lo);
-		return { r, type::INT32 };
+		return {r, type::INT32};
 	}
 
 	handled = false;

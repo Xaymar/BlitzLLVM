@@ -14,20 +14,19 @@
 #include <cstring>
 #include <system_error>
 #if defined(_WIN32)
-#include <windows.h>
-// After windows.h, which they need.
-#include <knownfolders.h>
-#include <shlobj.h>
+	#include <windows.h>
+	// After windows.h, which they need.
+	#include <knownfolders.h>
+	#include <shlobj.h>
 #else
-#include <pwd.h>
-#include <unistd.h>
+	#include <pwd.h>
+	#include <unistd.h>
 #endif
 
 namespace blitz::user_folders {
 	// A variable of the environment as a path, empty if it is not set or empty. On Windows it is read as UTF-16, so that a name of the
 	// user that the code page can't hold still works.
-	static std::filesystem::path env_path(const char* name)
-	{
+	static std::filesystem::path env_path(const char* name) {
 #if defined(_WIN32)
 		std::wstring wide(name, name + std::strlen(name));
 		if (const wchar_t* value = _wgetenv(wide.c_str()); value && *value) {
@@ -43,8 +42,7 @@ namespace blitz::user_folders {
 
 #if !defined(_WIN32)
 	// The home folder from $HOME, or from the user database if that is not set.
-	static std::filesystem::path home()
-	{
+	static std::filesystem::path home() {
 		if (auto path = env_path("HOME"); !path.empty()) {
 			return path;
 		}
@@ -55,10 +53,9 @@ namespace blitz::user_folders {
 
 #if defined(_WIN32)
 	// A known folder of the user, empty if Windows has none.
-	static std::filesystem::path known_folder(KNOWNFOLDERID const& id)
-	{
+	static std::filesystem::path known_folder(KNOWNFOLDERID const & id) {
 		std::filesystem::path path;
-		PWSTR                 wide = nullptr;
+		PWSTR wide = nullptr;
 		if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &wide)) && wide) {
 			path = wide;
 		}
@@ -68,8 +65,7 @@ namespace blitz::user_folders {
 #endif
 
 	// The cache folder of the system, which the folders of the applications go into. Empty if there is none.
-	static std::filesystem::path system_cache()
-	{
+	static std::filesystem::path system_cache() {
 #if defined(_WIN32)
 		// LocalLow (FOLDERID_LocalAppDataLow) is where Windows keeps caches; it has no variable of the environment.
 		return known_folder(FOLDERID_LocalAppDataLow);
@@ -86,8 +82,7 @@ namespace blitz::user_folders {
 #endif
 	}
 
-	std::filesystem::path cache()
-	{
+	std::filesystem::path cache() {
 		auto base = system_cache();
 		if (base.empty()) {
 			std::error_code ec;
@@ -96,8 +91,7 @@ namespace blitz::user_folders {
 		return base / publisher / application;
 	}
 
-	std::filesystem::path old_cache()
-	{
+	std::filesystem::path old_cache() {
 #if defined(_WIN32)
 		// Local AppData, from its variable as before 2.1, else from Windows.
 		auto base = env_path("LOCALAPPDATA");
@@ -110,11 +104,11 @@ namespace blitz::user_folders {
 		if (base.empty()) {
 			return base;
 		}
-#if defined(__APPLE__)
+	#if defined(__APPLE__)
 		return base / "BlitzLLVM";
-#else
+	#else
 		return base / "blitzllvm";
-#endif
+	#endif
 #endif
 	}
 } // namespace blitz::user_folders

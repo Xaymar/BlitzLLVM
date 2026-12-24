@@ -21,25 +21,25 @@
 namespace blitz::keywords {
 	// A parameter of a function of a user library. A pointer ('*', or ':Pointer') is a bank or an object, passed as the address of its memory.
 	struct user_param {
-		std::string        name;
-		blitz::types::type type    = blitz::types::type::INT32;
-		bool               pointer = false;
+		std::string name;
+		blitz::types::type type = blitz::types::type::INT32;
+		bool pointer = false;
 	};
 
 	// A function that a user library (userlibs/*.decls) declares.
 	struct user_function {
-		std::string                            name;
-		blitz::types::type                     ret = blitz::types::type::UNKNOWN; // UNKNOWN is nothing: The function is void.
-		std::vector<user_param>                params;
-		std::string                            lib;    // The library from the .lib directive, such as 'mylib.dll'.
-		std::string                            symbol; // The name in the library: the decorated name, or else the name above.
+		std::string name;
+		blitz::types::type ret = blitz::types::type::UNKNOWN; // UNKNOWN is nothing: The function is void.
+		std::vector<user_param> params;
+		std::string lib; // The library from the .lib directive, such as 'mylib.dll'.
+		std::string symbol; // The name in the library: the decorated name, or else the name above.
 	};
 
 	// The words that are part of the language itself, such as Dim or While, sorted. Words with a space (End If) are left out.
 	std::vector<std::string> language();
 
 	// Read all .decls files in the directory, sorted by file name. Throws on a malformed file or a duplicate name.
-	std::vector<user_function> load_userlibs(std::filesystem::path const& dir);
+	std::vector<user_function> load_userlibs(std::filesystem::path const & dir);
 
 	// A parameter of a function as --dump-keywords writes it: the type by its name (Int32, Float32, String, Pointer, ...), and the default as
 	// it is written in the source ("" for a string), empty when the parameter has to be given.
@@ -47,26 +47,26 @@ namespace blitz::keywords {
 		std::string name;
 		std::string type;
 		std::string fallback;
-		bool        optional = false;
-		bool        out      = false; // The function writes to the parameter (Out).
+		bool optional = false;
+		bool out = false; // The function writes to the parameter (Out).
 	};
 
 	// A function of the runtime or of a user library, with the result type by its name (empty for none).
 	struct signature {
-		std::string                  name;
-		std::string                  returns;
+		std::string name;
+		std::string returns;
 		std::vector<signature_param> params;
-		std::string                  lib; // The library of a user library function, empty for the runtime.
+		std::string lib; // The library of a user library function, empty for the runtime.
 	};
 
 	// The functions of the runtime, by the names and with the parameter names the manuals use.
 	std::vector<signature> runtime_functions();
 
 	// The functions of user libraries (see load_userlibs).
-	std::vector<signature> userlib_functions(std::vector<user_function> const& functions);
+	std::vector<signature> userlib_functions(std::vector<user_function> const & functions);
 
 	// A signature in the notation of --dump-keywords: 'Left:String string:String, count:Int32'.
-	std::string native_syntax(signature const& fn);
+	std::string native_syntax(signature const & fn);
 
 	// How dump writes the functions: Only the names, the syntax like Blitz3D lists it ('Left$ ( param1$,param2% )', every
 	// integer type is a '%'), or the syntax in our own notation ('Left:String param1:String, param2:Int32', every type by name).
@@ -78,5 +78,5 @@ namespace blitz::keywords {
 
 	// Write all keywords, one per line: The language, the runtime functions and the functions of the user libraries. The
 	// functions are followed by their parameters, depending on the mode.
-	void dump(std::ostream& out, dump_mode mode, std::filesystem::path const& userlibs);
+	void dump(std::ostream& out, dump_mode mode, std::filesystem::path const & userlibs);
 } // namespace blitz::keywords

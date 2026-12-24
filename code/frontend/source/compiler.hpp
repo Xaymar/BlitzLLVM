@@ -40,218 +40,227 @@ namespace blitz {
 		using shape_t = std::vector<uint32_t>;
 
 		struct value {
-			std::string        repr; // Operand without type, such as `%t1`, `42` or `@.str.0`. A pointer to the elements for a vector or matrix.
+			std::string repr; // Operand without type, such as `%t1`, `42` or `@.str.0`. A pointer to the elements for a vector or matrix.
 			blitz::types::type type = blitz::types::type::UNKNOWN; // UNKNOWN means "no value" (void). The type of the elements for a vector or matrix.
-			std::string        sname;                              // Lower case name of the Type if this is an object. Empty for Null.
-			int                need = 0;                           // Registers the original compiler needed for it, which decides the order of evaluation. 0 until gen() fills it in.
-			shape_t            shape;                              // Not empty for a vector or matrix, whose value lives in memory (repr) and is not changed by what is done with it.
-			ast::expression const* source = nullptr;               // The expression gen() made it from, so that a number known while compiling (a Const, -30) can be found.
+			std::string sname; // Lower case name of the Type if this is an object. Empty for Null.
+			int need = 0; // Registers the original compiler needed for it, which decides the order of evaluation. 0 until gen() fills it in.
+			shape_t shape; // Not empty for a vector or matrix, whose value lives in memory (repr) and is not changed by what is done with it.
+			ast::expression const * source = nullptr; // The expression gen() made it from, so that a number known while compiling (a Const, -30) can be found.
 		};
 
 		// An expression that was generated on its own, so that it can be put where the original evaluated it.
 		struct operand {
 			std::string code;
-			value       v;
+			value v;
 		};
 
 		struct variable {
-			std::string        pointer; // Operand for the storage location.
+			std::string pointer; // Operand for the storage location.
 			blitz::types::type type;
-			bool               constant;
-			std::string        sname;     // Lower case name of the Type for objects.
-			uint32_t           count = 0; // For fixed arrays: how many elements there are.
-			uint32_t           dims  = 0; // For Dim arrays: how many dimensions there are. The pointer is the descriptor.
-			ast::location      where;               // Where it was declared, if unused-variable is to be checked.
-			std::string        name;                // The name as written.
-			bool               check_unused = false;
-			bool               used         = false; // Whether its value is read.
-			shape_t            shape;                // For vectors and matrices: their sizes.
+			bool constant;
+			std::string sname; // Lower case name of the Type for objects.
+			uint32_t count = 0; // For fixed arrays: how many elements there are.
+			uint32_t dims = 0; // For Dim arrays: how many dimensions there are. The pointer is the descriptor.
+			ast::location where; // Where it was declared, if unused-variable is to be checked.
+			std::string name; // The name as written.
+			bool check_unused = false;
+			bool used = false; // Whether its value is read.
+			shape_t shape; // For vectors and matrices: their sizes.
 		};
 
 		struct field_info {
-			std::string        name;
+			std::string name;
 			blitz::types::type type;
-			std::string        sname;
-			uint32_t           count; // 0 if this is not an array.
-			uint32_t           index; // Index of the member in the LLVM structure.
-			shape_t            shape; // For vectors and matrices: their sizes.
-			ast::expression const* default_value = nullptr; // `Field x% = 5`, only used with field_defaults.
+			std::string sname;
+			uint32_t count; // 0 if this is not an array.
+			uint32_t index; // Index of the member in the LLVM structure.
+			shape_t shape; // For vectors and matrices: their sizes.
+			ast::expression const * default_value = nullptr; // `Field x% = 5`, only used with field_defaults.
 		};
 
 		struct type_info {
-			std::string             name;
-			std::string             llvm;  // Name of the LLVM structure.
-			std::string             list;  // Global that holds the first and last object.
+			std::string name;
+			std::string llvm; // Name of the LLVM structure.
+			std::string list; // Global that holds the first and last object.
 			std::vector<field_info> fields;
-			uint64_t                bytes = 24; // Size of an object with its header, for prefetching it (see prefetch_object).
+			uint64_t bytes = 24; // Size of an object with its header, for prefetching it (see prefetch_object).
 		};
 
 		// Where something lives in memory.
 		struct address {
-			std::string        pointer;
-			blitz::types::type type  = blitz::types::type::UNKNOWN;
-			std::string        sname;
-			uint32_t           count = 0; // Not 0 if this is an array and not an element.
-			bool               constant = false;
-			int                need = 1; // Registers the original compiler needed for the expression that finds it.
-			bool               element = false; // An element of a Dim array, which no descriptor aliases.
-			shape_t            shape;           // For vectors and matrices (and parts of them that are still vectors): their sizes.
+			std::string pointer;
+			blitz::types::type type = blitz::types::type::UNKNOWN;
+			std::string sname;
+			uint32_t count = 0; // Not 0 if this is an array and not an element.
+			bool constant = false;
+			int need = 1; // Registers the original compiler needed for the expression that finds it.
+			bool element = false; // An element of a Dim array, which no descriptor aliases.
+			shape_t shape; // For vectors and matrices (and parts of them that are still vectors): their sizes.
 		};
 
 		struct function_info {
-			std::string            symbol;
-			ast::function const*   declaration;
+			std::string symbol;
+			ast::function const * declaration;
 		};
 
 		// Module state
-		std::ostringstream                   _constants;
-		std::ostringstream                   _globals;
-		std::ostringstream                   _declarations;
-		std::ostringstream                   _definitions;
-		std::set<std::string>                _declared;
-		std::map<std::string, std::string>   _strings;
-		std::map<std::string, variable>      _global_variables;
-		std::set<std::string>                _defaulting_types; // The Types whose field defaults New is working out, to refuse a New of one in them.
-		bool                                 _in_field_default = false; // While New works out a field default: only Globals and Consts can be used.
-		std::map<std::string, variable>      _arrays; // Dim arrays, which have their own names.
+		std::ostringstream _constants;
+		std::ostringstream _globals;
+		std::ostringstream _declarations;
+		std::ostringstream _definitions;
+		std::set<std::string> _declared;
+		std::map<std::string, std::string> _strings;
+		std::map<std::string, variable> _global_variables;
+		std::set<std::string> _defaulting_types; // The Types whose field defaults New is working out, to refuse a New of one in them.
+		bool _in_field_default = false; // While New works out a field default: only Globals and Consts can be used.
+		std::map<std::string, variable> _arrays; // Dim arrays, which have their own names.
 		std::map<std::string, function_info> _functions;
-		std::map<std::string, type_info>     _types;
-		std::map<std::string, int64_t>       _const_values;
-		std::string                          _return_sname;
-		bool                                 _return_typed = false;
-		bool                                 _return_void  = false; // Inside of a `Name:Void` function.
-		shape_t                              _return_shape;         // Not empty inside of a function that returns a vector or matrix, which it writes to the memory its caller passes first.
-		std::set<std::string>                _return_kinds; // What the Return statements of the function without a type give: "void" (no value), "int", "float", "string" or "other".
+		std::map<std::string, type_info> _types;
+		std::map<std::string, int64_t> _const_values;
+		std::string _return_sname;
+		bool _return_typed = false;
+		bool _return_void = false; // Inside of a `Name:Void` function.
+		shape_t _return_shape; // Not empty inside of a function that returns a vector or matrix, which it writes to the memory its caller passes first.
+		std::set<std::string> _return_kinds; // What the Return statements of the function without a type give: "void" (no value), "int", "float", "string" or "other".
 		std::map<std::string, std::pair<std::string, ast::location>> _unknown; // Functions that were called but don't exist, so all can be reported at once.
 
 		// Data, in the order it appears in the program.
-		std::vector<std::string>             _data_items;  // LLVM constants, `{ i32, i64 }`.
-		std::map<std::string, size_t>        _data_labels; // Index of the first item after a label, keyed by scope and label.
-		std::string                          _scope;       // Which function is being generated, empty for the main program.
-		size_t                               _counter;
-		size_t                               _warnings;
-		size_t                               _warning_errors = 0;
-		size_t                               _forbidden      = 0;
-		std::set<std::string>                _called; // Lower case names of the functions that are called.
+		std::vector<std::string> _data_items; // LLVM constants, `{ i32, i64 }`.
+		std::map<std::string, size_t> _data_labels; // Index of the first item after a label, keyed by scope and label.
+		std::string _scope; // Which function is being generated, empty for the main program.
+		size_t _counter;
+		size_t _warnings;
+		size_t _warning_errors = 0;
+		size_t _forbidden = 0;
+		std::set<std::string> _called; // Lower case names of the functions that are called.
 
 		// The code of the function that is being made. Unlike a stream it can be taken and put back without copying, which keeps the
 		// code of long chains of operators (a + b + c + ...) linear instead of copying it again at every operator.
 		struct code_buffer {
 			std::string text;
 
-			code_buffer& operator<<(std::string const& add)
-			{
+			code_buffer& operator<<(std::string const & add) {
 				text += add;
 				return *this;
 			}
-			code_buffer& operator<<(char const* add)
-			{
+
+			code_buffer& operator<<(char const * add) {
 				text += add;
 				return *this;
 			}
-			std::string const& str() const
-			{
+
+			std::string const & str() const {
 				return text;
 			}
-			void str(char const* value)
-			{
+
+			void str(char const * value) {
 				text = value;
 			}
-			void swap(code_buffer& other)
-			{
+
+			void swap(code_buffer& other) {
 				text.swap(other.text);
 			}
 		};
 
 		// Function state
-		code_buffer                     _body;
-		std::ostringstream              _allocas;
+		code_buffer _body;
+		std::ostringstream _allocas;
 		std::map<std::string, variable> _locals;
-		std::vector<std::string>        _exits;
+		std::vector<std::string> _exits;
+
 		struct active_lock {
-			std::string slot;   // The alloca that holds the locked buffer.
-			bool        handle; // A :Buffer (typed-handles) or a number.
-			size_t      exits;  // _exits.size() when the block started: Exit leaves the blocks that started inside of the innermost loop.
+			std::string slot; // The alloca that holds the locked buffer.
+			bool handle; // A :Buffer (typed-handles) or a number.
+			size_t exits; // _exits.size() when the block started: Exit leaves the blocks that started inside of the innermost loop.
 		};
-		std::vector<active_lock>        _locks; // The Lock Buffer blocks around the statement, outermost first.
-		int                             _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
+
+		std::vector<active_lock> _locks; // The Lock Buffer blocks around the statement, outermost first.
+		int _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
 		std::vector<std::pair<std::string, std::string>> _each_flags; // Per For Each in the function: the flag of its claim and the list.
-		blitz::types::type              _return_type;
-		bool                            _in_main;
-		bool                            _terminated;
+		blitz::types::type _return_type;
+		bool _in_main;
+		bool _terminated;
 
 		// Strings: temporaries are freed by the statement that made them, variables own what they are given.
-		size_t                                           _string_temps = 0;   // How many temporaries have been made so far.
-		bool                                             _uses_strings = false; // Whether the function that is generated has any.
+		size_t _string_temps = 0; // How many temporaries have been made so far.
+		bool _uses_strings = false; // Whether the function that is generated has any.
 		// Temporary strings on the stack (see stack_string): the bytes in use by the statements being generated, the most the function
 		// needs at once, the concatenations whose buffer the next one may append to (result -> buffer, size), and the concatenation
 		// whose result is stored, which is made on the heap so that the variable can take it over.
-		uint32_t                                         _strbuf_top = 0;
-		uint32_t                                         _strbuf_max = 0;
+		uint32_t _strbuf_top = 0;
+		uint32_t _strbuf_max = 0;
 		std::map<std::string, std::pair<std::string, uint32_t>> _strbuf_concats;
-		ast::expression const*                           _stored_string = nullptr;
-		std::string                                      _exit_label;
-		std::string                                      _ret_slot;
-		std::vector<std::string>                         _heap_locals;        // Arrays of the function that live on the heap and are freed when it ends.
+		ast::expression const * _stored_string = nullptr;
+		std::string _exit_label;
+		std::string _ret_slot;
+		std::vector<std::string> _heap_locals; // Arrays of the function that live on the heap and are freed when it ends.
+
 		struct object_local {
 			std::string pointer;
-			uint32_t    count;
+			uint32_t count;
 			std::string sname;
-			bool        handle = false; // A handle of a modern program, see core/handles.h of the runtime.
+			bool handle = false; // A handle of a modern program, see core/handles.h of the runtime.
 		};
-		std::vector<object_local>                        _object_locals;      // Where objects are held that are let go when the function ends.
-		std::vector<std::pair<std::string, uint32_t>>    _string_locals;      // Where strings live that are freed when the function ends.
+
+		std::vector<object_local> _object_locals; // Where objects are held that are let go when the function ends.
+		std::vector<std::pair<std::string, uint32_t>> _string_locals; // Where strings live that are freed when the function ends.
 
 		// Goto and Gosub, for the function that is being generated.
-		std::set<std::string>                                 _labels;
-		std::map<std::string, std::vector<ast::for_statement const*>> _label_loops; // The For Each loops that each label is inside of, outermost first.
+		std::set<std::string> _labels;
+		std::map<std::string, std::vector<ast::for_statement const *>> _label_loops; // The For Each loops that each label is inside of, outermost first.
+
 		struct each_active {
-			ast::for_statement const* node;
-			std::string               flag;
-			std::string               list;
+			ast::for_statement const * node;
+			std::string flag;
+			std::string list;
 		};
-		std::vector<each_active>                              _each_active; // The For Each loops that the statement being generated is inside of.
-		std::map<ast::gosub_statement const*, int>            _gosubs;
-		std::string                                           _gosub_stack; // Pointer to the return addresses, empty if there are no Gosubs.
-		std::string                                           _gosub_depth; // Pointer to how many there are.
-		bool                                                  _gosub_dispatch = false; // A Return jumps to gosub.dispatch, which has to be made.
-		bool                                                  _gosub_shared   = false; // Returns that can go back to several Gosubs share gosub.dispatch.
-		std::map<ast::return_statement const*, std::vector<int>> _return_targets; // The Gosubs that each Return can go back to, see resolve_gosub_returns.
+
+		std::vector<each_active> _each_active; // The For Each loops that the statement being generated is inside of.
+		std::map<ast::gosub_statement const *, int> _gosubs;
+		std::string _gosub_stack; // Pointer to the return addresses, empty if there are no Gosubs.
+		std::string _gosub_depth; // Pointer to how many there are.
+		bool _gosub_dispatch = false; // A Return jumps to gosub.dispatch, which has to be made.
+		bool _gosub_shared = false; // Returns that can go back to several Gosubs share gosub.dispatch.
+		std::map<ast::return_statement const *, std::vector<int>> _return_targets; // The Gosubs that each Return can go back to, see resolve_gosub_returns.
 
 		// Debug information, see compiler_debug.cpp.
-		std::vector<std::string>                     _md;       // Metadata nodes, the index is their number.
-		std::map<std::string, size_t>                _md_index; // Where the nodes that can be shared are.
-		std::map<std::string, std::string>           _di_blocks; // Per file other than the function's own: the block for it.
-		std::string                                  _di_cu;
-		std::vector<std::string>                     _di_globals;
-		std::map<std::string, std::string>           _di_objects; // Per Type: the metadata that describes its fields.
-		std::vector<std::string>                     _di_pending; // The Types in it that are not described yet.
-		std::string                                  _di_scope;
-		std::filesystem::path                        _di_sp_file;
-		ast::location                                _loc;       // Where the instructions that are emitted come from.
-		ast::location                                _marked_location; // What mark_source_location told the runtime last.
+		std::vector<std::string> _md; // Metadata nodes, the index is their number.
+		std::map<std::string, size_t> _md_index; // Where the nodes that can be shared are.
+		std::map<std::string, std::string> _di_blocks; // Per file other than the function's own: the block for it.
+		std::string _di_cu;
+		std::vector<std::string> _di_globals;
+		std::map<std::string, std::string> _di_objects; // Per Type: the metadata that describes its fields.
+		std::vector<std::string> _di_pending; // The Types in it that are not described yet.
+		std::string _di_scope;
+		std::filesystem::path _di_sp_file;
+		ast::location _loc; // Where the instructions that are emitted come from.
+		ast::location _marked_location; // What mark_source_location told the runtime last.
+
 		struct copy_out {
-			std::string        local;   // Where the function keeps the parameter.
-			std::string        target;  // The pointer that the caller passed.
+			std::string local; // Where the function keeps the parameter.
+			std::string target; // The pointer that the caller passed.
 			blitz::types::type type;
-			std::string        sname;
-			bool               optional; // The caller may have left it out, in which case the pointer is null.
+			std::string sname;
+			bool optional; // The caller may have left it out, in which case the pointer is null.
 		};
-		std::vector<copy_out>                        _copy_outs; // Out and InOut parameters of the function that is generated.
-		uint32_t                                     _arg = 0;   // Number of the parameter that is being declared, 0 for variables.
+
+		std::vector<copy_out> _copy_outs; // Out and InOut parameters of the function that is generated.
+		uint32_t _arg = 0; // Number of the parameter that is being declared, 0 for variables.
 
 		// Everything generated while it is alive belongs to the given location.
 		struct at {
-			compiler&     c;
+			compiler& c;
 			ast::location saved;
-			at(compiler& c, ast::location const& where) : c(c), saved(c._loc)
-			{
+
+			at(compiler& c, ast::location const & where)
+				: c(c),
+				  saved(c._loc) {
 				if (where.line) {
 					c._loc = where;
 				}
 			}
-			~at()
-			{
+
+			~at() {
 				c._loc = saved;
 			}
 		};
@@ -388,7 +397,7 @@ namespace blitz {
 		std::map<std::string, size_t> _typeless_functions; // Where the finding of a function without a type is, by the place of the function.
 
 		/** Generate LLVM IR for the given program. Throws blitz::error on failure. */
-		std::string generate(ast::program const& program);
+		std::string generate(ast::program const & program);
 
 		/** Number of warnings that were emitted while generating, the ones that are errors included. */
 		size_t warnings() const;
@@ -401,58 +410,58 @@ namespace blitz {
 
 		private:
 		// Errors and warnings
-		blitz::error err(ast::location const& where, std::string const& reason) const;
-		void         warn(ast::location const& where, const char* name, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
-		void         forbid(ast::location const& where, const char* name, const char* feature, std::string const& reason, std::string const& notice = std::string(), std::vector<edit> edits = {}, std::string const& detail = std::string());
-		void               refuse_array(std::string const& name, ast::location const& where);
-		static std::string declaration_suffix(blitz::types::type t, std::string const& sname);
-		void         warn_short_notations(std::vector<ast::short_notation> const& notations);
-		void         warn_short_type_names(std::vector<ast::short_type_name> const& names);
-		void         warn_short_conversion(ast::call const* node);
-		std::string  conversion_name(blitz::types::type to) const;
-		void         warn_call_parentheses(std::vector<ast::call_parentheses> const& calls);
-		void         warn_array_suffix(ast::reference const* r, ast::location const& bracket);
-		void         warn_lossy_string(ast::literal const* node);
-		void         warn_deprecated_command(ast::location const& where, std::string const& name);
-		void         warn_function_global(std::string const& name, variable const* var, ast::location const& where);
-		void         warn_function_dim(std::string const& name, ast::location const& where, bool declares);
+		blitz::error err(ast::location const & where, std::string const & reason) const;
+		void warn(ast::location const & where, const char* name, std::string const & reason, std::string const & notice = std::string(), std::vector<edit> edits = {}, std::string const & detail = std::string());
+		void forbid(ast::location const & where, const char* name, const char* feature, std::string const & reason, std::string const & notice = std::string(), std::vector<edit> edits = {}, std::string const & detail = std::string());
+		void refuse_array(std::string const & name, ast::location const & where);
+		static std::string declaration_suffix(blitz::types::type t, std::string const & sname);
+		void warn_short_notations(std::vector<ast::short_notation> const & notations);
+		void warn_short_type_names(std::vector<ast::short_type_name> const & names);
+		void warn_short_conversion(ast::call const * node);
+		std::string conversion_name(blitz::types::type to) const;
+		void warn_call_parentheses(std::vector<ast::call_parentheses> const & calls);
+		void warn_array_suffix(ast::reference const * r, ast::location const & bracket);
+		void warn_lossy_string(ast::literal const * node);
+		void warn_deprecated_command(ast::location const & where, std::string const & name);
+		void warn_function_global(std::string const & name, variable const * var, ast::location const & where);
+		void warn_function_dim(std::string const & name, ast::location const & where, bool declares);
 		std::set<std::string> _function_globals; // Where deprecated-function-global was reported, as file:line:column.
 		std::set<std::string> _short_conversions; // Where short-type-name was reported for a conversion, as file:line:column.
-		std::set<ast::literal const*> _lossy_strings; // The strings that lossy-string-literal was reported for, once each.
+		std::set<ast::literal const *> _lossy_strings; // The strings that lossy-string-literal was reported for, once each.
 		std::set<std::string> _array_suffixes; // Where compatibility-blitz-array-suffix was reported, as file:line:column.
-		void         apply_pragmas(ast::program const& program);
-		void         apply_warning_pragmas(ast::program const& program);
-		bool         apply_compatibility_pragma(ast::program const& program);
-		void         check_original_command(ast::location const& where, std::string const& name, size_t args) const;
-		void         check_original_language(ast::program const& program) const;
+		void apply_pragmas(ast::program const & program);
+		void apply_warning_pragmas(ast::program const & program);
+		bool apply_compatibility_pragma(ast::program const & program);
+		void check_original_command(ast::location const & where, std::string const & name, size_t args) const;
+		void check_original_language(ast::program const & program) const;
 		/** The warning settings at a place in the program: warning_options, with the warning pragmas before it on top. */
-		blitz::warning_settings const& warnings_at(ast::location const& where) const;
+		blitz::warning_settings const & warnings_at(ast::location const & where) const;
 		// Where the warning pragmas change the settings, per file: from (line, column) on, until the next entry. Empty without them.
 		std::map<std::string, std::vector<std::pair<std::pair<uint64_t, uint64_t>, blitz::warning_settings>>> _warning_points;
-		void         warn_typeless(ast::location const& where, std::string const& name, std::string const& kind = "");
-		void         warn_implicit(ast::location const& where, std::string const& name, std::string const& suffix);
-		void         report_unused(std::map<std::string, variable>& variables);
-		bool         is_lossy(blitz::types::type from, blitz::types::type to, std::string const& literal, ast::expression const* source = nullptr);
+		void warn_typeless(ast::location const & where, std::string const & name, std::string const & kind = "");
+		void warn_implicit(ast::location const & where, std::string const & name, std::string const & suffix);
+		void report_unused(std::map<std::string, variable>& variables);
+		bool is_lossy(blitz::types::type from, blitz::types::type to, std::string const & literal, ast::expression const * source = nullptr);
 		/** The value of an integer that is known while compiling: a number written in the program, a Const, or what is made of them. */
-		bool         known_integer(blitz::types::type from, std::string const& literal, ast::expression const* source, int64_t& known);
+		bool known_integer(blitz::types::type from, std::string const & literal, ast::expression const * source, int64_t& known);
 
 		// Debug information
-		std::string md(std::string const& node, bool distinct = false);
+		std::string md(std::string const & node, bool distinct = false);
 		std::string dbg();
-		std::string di_file(std::filesystem::path const& path);
-		std::string di_location(ast::location const& where);
-		std::string di_type(blitz::types::type t, std::string const& sname, uint32_t count);
+		std::string di_file(std::filesystem::path const & path);
+		std::string di_location(ast::location const & where);
+		std::string di_type(blitz::types::type t, std::string const & sname, uint32_t count);
 		std::string di_string_type();
-		std::string di_object_type(std::string const& sname);
-		std::string di_dim_type(blitz::types::type t, std::string const& sname, uint32_t dims);
-		void        di_finish_objects();
-		std::string di_begin_function(std::string const& name, std::string const& symbol, ast::location const& where, blitz::types::type ret, std::string const& ret_sname, std::vector<ast::parameter> const* params, bool local);
-		void        di_end_function();
-		void        di_declare_local(std::string const& name, std::string const& pointer, blitz::types::type t, std::string const& sname, uint32_t count, ast::location const& where, uint32_t arg);
-		std::string di_global(std::string const& name, blitz::types::type t, std::string const& sname, uint32_t count, ast::location const& where);
-		std::string di_global_dim(std::string const& name, blitz::types::type t, std::string const& sname, uint32_t dims, ast::location const& where);
-		std::string di_global_of(std::string const& name, std::string const& type_md, ast::location const& where);
-		void        di_begin_module();
+		std::string di_object_type(std::string const & sname);
+		std::string di_dim_type(blitz::types::type t, std::string const & sname, uint32_t dims);
+		void di_finish_objects();
+		std::string di_begin_function(std::string const & name, std::string const & symbol, ast::location const & where, blitz::types::type ret, std::string const & ret_sname, std::vector<ast::parameter> const * params, bool local);
+		void di_end_function();
+		void di_declare_local(std::string const & name, std::string const & pointer, blitz::types::type t, std::string const & sname, uint32_t count, ast::location const & where, uint32_t arg);
+		std::string di_global(std::string const & name, blitz::types::type t, std::string const & sname, uint32_t count, ast::location const & where);
+		std::string di_global_dim(std::string const & name, blitz::types::type t, std::string const & sname, uint32_t dims, ast::location const & where);
+		std::string di_global_of(std::string const & name, std::string const & type_md, ast::location const & where);
+		void di_begin_module();
 		std::string di_end_module();
 		std::string tbaa_metadata();
 
@@ -462,177 +471,181 @@ namespace blitz {
 		// What is generated between scope_begin and scope_end frees the temporary strings that it made when it is done.
 		struct scope {
 			code_buffer outer;
-			size_t      before = 0;
-			uint32_t    strbuf = 0; // The stack strings in use before the scope, given back at its end.
-			bool        active = false;
+			size_t before = 0;
+			uint32_t strbuf = 0; // The stack strings in use before the scope, given back at its end.
+			bool active = false;
 		};
-		void        scope_begin(scope& s);
-		void        scope_end(scope& s);
-		void        store_value(address const& target, value const& v);
+
+		void scope_begin(scope& s);
+		void scope_end(scope& s);
+		void store_value(address const & target, value const & v);
 		std::string label(const char* prefix);
-		void        emit(std::string const& line);
-		void        emit_terminator(std::string const& line);
-		void        begin_label(std::string const& name);
-		std::string zero_memory(std::string const& pointer, std::string const& array_type);
-		void        declare(std::string const& symbol, std::string const& line);
-		std::string string_constant(std::string const& text);
+		void emit(std::string const & line);
+		void emit_terminator(std::string const & line);
+		void begin_label(std::string const & name);
+		std::string zero_memory(std::string const & pointer, std::string const & array_type);
+		void declare(std::string const & symbol, std::string const & line);
+		std::string string_constant(std::string const & text);
 
 		// Types and values
-		value       zero(blitz::types::type type);
-		value       constant(blitz::types::type type, double number);
-		value       convert(value from, blitz::types::type to, ast::location const& where, bool warn, std::string const& to_sname = std::string(), ast::range const* covers = nullptr);
-		value       convert_handle(value from, blitz::types::type to, ast::location const& where, std::string const& to_sname);
-		static std::string describe_type(blitz::types::type t, std::string const& sname);
-		value       call_runtime(const char* symbol, blitz::types::type ret, std::vector<value> const& args);
+		value zero(blitz::types::type type);
+		value constant(blitz::types::type type, double number);
+		value convert(value from, blitz::types::type to, ast::location const & where, bool warn, std::string const & to_sname = std::string(), ast::range const * covers = nullptr);
+		value convert_handle(value from, blitz::types::type to, ast::location const & where, std::string const & to_sname);
+		static std::string describe_type(blitz::types::type t, std::string const & sname);
+		value call_runtime(const char* symbol, blitz::types::type ret, std::vector<value> const & args);
 		std::string stack_string(uint32_t size);
 		std::string stack_string_alloca();
-		void        guard(std::string const& failed, const char* message);
-		value       inline_builtin(std::string const& symbol, std::vector<value> const& args, bool& handled);
-		blitz::types::type common_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const& where);
-		blitz::types::type vector_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const& where);
-		std::string truthy(value v, ast::location const& where);
-		value       from_bool(std::string const& i1);
+		void guard(std::string const & failed, const char* message);
+		value inline_builtin(std::string const & symbol, std::vector<value> const & args, bool& handled);
+		blitz::types::type common_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const & where);
+		blitz::types::type vector_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const & where);
+		std::string truthy(value v, ast::location const & where);
+		value from_bool(std::string const & i1);
 
 		// Variables
-		variable&   lookup(std::string const& name, blitz::types::type hint, ast::location const& where, std::string const& sname = std::string());
-		variable*   find(std::string const& name);
-		void        warn_name_collision(ast::location const& where, std::string const& name);
-		void        warn_shadowed(ast::location const& where, std::string const& name, std::string const& hidden);
+		variable& lookup(std::string const & name, blitz::types::type hint, ast::location const & where, std::string const & sname = std::string());
+		variable* find(std::string const & name);
+		void warn_name_collision(ast::location const & where, std::string const & name);
+		void warn_shadowed(ast::location const & where, std::string const & name, std::string const & hidden);
 		// shadows: the variable may hide a Global in the main program too, and the caller already warned about what it hides (For Local).
-		variable    create_local(std::string const& name, blitz::types::type type, bool constant, ast::location const& where, std::string const& sname = std::string(), uint32_t count = 0, shape_t const& shape = shape_t(), bool shadows = false);
-		variable*   find_dim(std::string const& name);
-		address     gen_dim_address(ast::call const* node);
-		uint32_t    array_count(ast::expression const* size, ast::location const& where);
-		uint64_t    array_element_size(blitz::types::type t);
-		void        gen_dim(ast::dim_statement const* node);
-		bool        fold_int(ast::expression const* expr, int64_t& out);
+		variable create_local(std::string const & name, blitz::types::type type, bool constant, ast::location const & where, std::string const & sname = std::string(), uint32_t count = 0, shape_t const & shape = shape_t(), bool shadows = false);
+		variable* find_dim(std::string const & name);
+		address gen_dim_address(ast::call const * node);
+		uint32_t array_count(ast::expression const * size, ast::location const & where);
+		uint64_t array_element_size(blitz::types::type t);
+		void gen_dim(ast::dim_statement const * node);
+		bool fold_int(ast::expression const * expr, int64_t& out);
+
 		/** A constant of a Data statement: an integer, a float or a string. */
 		struct data_value {
 			enum { INTEGER, REAL, STRING } kind = INTEGER;
-			int64_t     i = 0;
-			double      f = 0.0;
+
+			int64_t i = 0;
+			double f = 0.0;
 			std::string s;
 		};
-		bool        fold_data(ast::expression const* expr, data_value& out);
-		type_info&  need_type(std::string const& name, ast::location const& where);
-		void        register_types(ast::program const& program);
-		address     gen_address(ast::expression const* expr, bool write = false);
-		value       load_address(address const& addr);
-		void        collect_constants(ast::block const& block);
-		void        collect_globals(ast::block const& block);
-		bool        is_constant_expression(ast::expression const* expr, std::set<std::string>& visiting);
-		void        hoist_constant(std::string const& key, std::set<std::string>& visiting);
-		void        gen_constants();
-		bool                  _collecting_function = false;
-		std::vector<std::string>                              _const_order;   // Lower case names of all Consts, in the order they appear.
-		std::map<std::string, ast::declaration const*>        _const_decls;   // The declaration of each Const.
-		std::map<std::string, bool>                           _const_known;   // Whether the value of a Const is known at compile time.
-		std::set<ast::declaration const*>                     _const_hoisted; // Consts that get their value at the start of the program.
+
+		bool fold_data(ast::expression const * expr, data_value& out);
+		type_info& need_type(std::string const & name, ast::location const & where);
+		void register_types(ast::program const & program);
+		address gen_address(ast::expression const * expr, bool write = false);
+		value load_address(address const & addr);
+		void collect_constants(ast::block const & block);
+		void collect_globals(ast::block const & block);
+		bool is_constant_expression(ast::expression const * expr, std::set<std::string>& visiting);
+		void hoist_constant(std::string const & key, std::set<std::string>& visiting);
+		void gen_constants();
+		bool _collecting_function = false;
+		std::vector<std::string> _const_order; // Lower case names of all Consts, in the order they appear.
+		std::map<std::string, ast::declaration const *> _const_decls; // The declaration of each Const.
+		std::map<std::string, bool> _const_known; // Whether the value of a Const is known at compile time.
+		std::set<ast::declaration const *> _const_hoisted; // Consts that get their value at the start of the program.
 		std::vector<std::pair<std::string, ast::location>> _struct_uses; // Types named by Global and Dim declarations, checked once all Types are known.
 		std::set<std::string> _redim_in_function; // Arrays that a function of the program makes again with Dim.
 
 		// Vectors and matrices, see compiler_vectors.cpp
-		static uint64_t    shape_total(shape_t const& shape);
-		static std::string shape_llvm(blitz::types::type t, shape_t const& shape);
-		static std::string shape_name(blitz::types::type t, shape_t const& shape);
-		std::string        aggregate_temp(blitz::types::type t, shape_t const& shape);
-		std::string        element_pointer(std::string const& pointer, blitz::types::type t, std::string const& index);
-		value              load_element(value const& aggregate, std::string const& index);
-		void               for_each_element(uint64_t count, std::function<void(std::string const&)> const& body);
-		value              elementwise(shape_t const& shape, std::vector<value> const& inputs, std::function<value(std::vector<value> const&)> const& op);
-		void               assign_aggregate(address const& target, value const& v, ast::location const& where, ast::range const* covers);
-		void               require_scalar(value const& v, ast::location const& where);
-		void               require_same_shape(value const& a, value const& b, ast::location const& where);
+		static uint64_t shape_total(shape_t const & shape);
+		static std::string shape_llvm(blitz::types::type t, shape_t const & shape);
+		static std::string shape_name(blitz::types::type t, shape_t const & shape);
+		std::string aggregate_temp(blitz::types::type t, shape_t const & shape);
+		std::string element_pointer(std::string const & pointer, blitz::types::type t, std::string const & index);
+		value load_element(value const & aggregate, std::string const & index);
+		void for_each_element(uint64_t count, std::function<void(std::string const &)> const & body);
+		value elementwise(shape_t const & shape, std::vector<value> const & inputs, std::function<value(std::vector<value> const &)> const & op);
+		void assign_aggregate(address const & target, value const & v, ast::location const & where, ast::range const * covers);
+		void require_scalar(value const & v, ast::location const & where);
+		void require_same_shape(value const & a, value const & b, ast::location const & where);
 
 		// Expressions
-		value gen(ast::expression const* expr);
-		value gen_node(ast::expression const* expr);
+		value gen(ast::expression const * expr);
+		value gen_node(ast::expression const * expr);
 
 		// Order of evaluation. The original compiler evaluates the operands of an operation, and the arguments of a call, in the order
 		// its code generator labels them with (the registers they need), not from left to right. See Evaluation-Order on the wiki.
-		std::map<ast::expression const*, int> _needs;
-		std::string capture_code(std::function<void()> const& generate);
-		operand     capture(ast::expression const* expr);
-		void        place(std::string const& code);
-		void        place(std::string&& code); // Takes the code over when nothing was made yet.
-		int         place_sequence(std::vector<operand> const& operands);
-		int         default_need(ast::expression const* expr);
-		int         direct_kind(ast::expression const* expr, value const& v);
-		void        plan_binary(ast::binary const* node, operand const& lhs, operand const& rhs, bool& rhs_first, int& need);
-		value       gen_binary_values(ast::binary const* node, value lhs, value rhs);
-		value gen_literal(ast::literal const* node);
-		value gen_reference(ast::reference const* node);
-		value gen_call(ast::call const* node);
-		value gen_builtin(ast::call const* node, bool& handled);
-		value limit_to_original(std::string const& command, size_t index, value v);
-		value gen_userlib(ast::call const* node, bool& handled);
-		value gen_numeric(ast::call const* node, bool& handled);
-		value convert_aggregate(value const& v, blitz::types::type to, ast::location const& where, ast::range const* covers);
-		address component_address(value const& object, ast::field_access const* node);
-		address field_address(value const& object, ast::field_access const* node);
-		value swizzle(value const& object, ast::field_access const* node);
-		value convert_explicit(value v, blitz::types::type to, bool saturate, ast::location const& where);
-		value saturate_real(value v, blitz::types::type to, ast::location const& where, bool indefinite = false);
-		value saturate_integer(value v, blitz::types::type to, ast::location const& where);
-		std::string round_real(std::string const& x, blitz::types::type t, const char* how);
-		blitz::keywords::user_function const* find_userlib(std::string const& key) const;
-		value gen_unary(ast::unary const* node);
-		value gen_unary_values(ast::unary const* node, value v);
-		value gen_construct(ast::call const* node, blitz::types::type t, shape_t const& shape);
-		value gen_aggregate_binary(ast::binary const* node, value const& lhs, value const& rhs);
-		value matrix_multiply(ast::binary const* node, value const& a, value const& b);
-		std::string aggregate_equal(value const& lhs, value const& rhs, ast::location const& where);
-		value gen_binary(ast::binary const* node);
-		value gen_field(ast::field_access const* node);
-		value gen_index(ast::index_access const* node);
-		value gen_new(ast::new_object const* node);
-		value gen_list_end(ast::list_end const* node);
-		value gen_neighbor(ast::list_neighbor const* node);
-		std::vector<std::string> prefetch_object(std::string const& object, type_info const& info);
-		value gen_insert_object(ast::expression const* object_expr, ast::expression const* other_expr, bool after, ast::location const& where);
-		value gen_from_handle(ast::object_from_handle const* node);
-		std::string compare(ast::binary::op kind, value lhs, value rhs, ast::location const& where);
+		std::map<ast::expression const *, int> _needs;
+		std::string capture_code(std::function<void()> const & generate);
+		operand capture(ast::expression const * expr);
+		void place(std::string const & code);
+		void place(std::string&& code); // Takes the code over when nothing was made yet.
+		int place_sequence(std::vector<operand> const & operands);
+		int default_need(ast::expression const * expr);
+		int direct_kind(ast::expression const * expr, value const & v);
+		void plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need);
+		value gen_binary_values(ast::binary const * node, value lhs, value rhs);
+		value gen_literal(ast::literal const * node);
+		value gen_reference(ast::reference const * node);
+		value gen_call(ast::call const * node);
+		value gen_builtin(ast::call const * node, bool& handled);
+		value limit_to_original(std::string const & command, size_t index, value v);
+		value gen_userlib(ast::call const * node, bool& handled);
+		value gen_numeric(ast::call const * node, bool& handled);
+		value convert_aggregate(value const & v, blitz::types::type to, ast::location const & where, ast::range const * covers);
+		address component_address(value const & object, ast::field_access const * node);
+		address field_address(value const & object, ast::field_access const * node);
+		value swizzle(value const & object, ast::field_access const * node);
+		value convert_explicit(value v, blitz::types::type to, bool saturate, ast::location const & where);
+		value saturate_real(value v, blitz::types::type to, ast::location const & where, bool indefinite = false);
+		value saturate_integer(value v, blitz::types::type to, ast::location const & where);
+		std::string round_real(std::string const & x, blitz::types::type t, const char* how);
+		blitz::keywords::user_function const * find_userlib(std::string const & key) const;
+		value gen_unary(ast::unary const * node);
+		value gen_unary_values(ast::unary const * node, value v);
+		value gen_construct(ast::call const * node, blitz::types::type t, shape_t const & shape);
+		value gen_aggregate_binary(ast::binary const * node, value const & lhs, value const & rhs);
+		value matrix_multiply(ast::binary const * node, value const & a, value const & b);
+		std::string aggregate_equal(value const & lhs, value const & rhs, ast::location const & where);
+		value gen_binary(ast::binary const * node);
+		value gen_field(ast::field_access const * node);
+		value gen_index(ast::index_access const * node);
+		value gen_new(ast::new_object const * node);
+		value gen_list_end(ast::list_end const * node);
+		value gen_neighbor(ast::list_neighbor const * node);
+		std::vector<std::string> prefetch_object(std::string const & object, type_info const & info);
+		value gen_insert_object(ast::expression const * object_expr, ast::expression const * other_expr, bool after, ast::location const & where);
+		value gen_from_handle(ast::object_from_handle const * node);
+		std::string compare(ast::binary::op kind, value lhs, value rhs, ast::location const & where);
 
 		// Statements
-		void gen_block(ast::block const& block);
-		void gen_statement(ast::statement const* node);
-		void mark_source_location(ast::location const& where);
-		void        gen_statement_inner(ast::statement const* node);
-		void gen_declare(ast::declare const* node);
-		void gen_assign(ast::assign const* node);
-		bool calls_function_of_program(ast::expression const* expr) const;
-		ast::expression const* compound_target_effect(ast::expression const* expr);
-		void gen_if(ast::if_statement const* node);
-		void gen_while(ast::while_statement const* node);
-		void gen_lock(ast::lock_statement const* node);
+		void gen_block(ast::block const & block);
+		void gen_statement(ast::statement const * node);
+		void mark_source_location(ast::location const & where);
+		void gen_statement_inner(ast::statement const * node);
+		void gen_declare(ast::declare const * node);
+		void gen_assign(ast::assign const * node);
+		bool calls_function_of_program(ast::expression const * expr) const;
+		ast::expression const * compound_target_effect(ast::expression const * expr);
+		void gen_if(ast::if_statement const * node);
+		void gen_while(ast::while_statement const * node);
+		void gen_lock(ast::lock_statement const * node);
 		void unlock_blocks(size_t from);
-		void gen_repeat(ast::repeat_statement const* node);
-		void warn_loop_type(ast::expression const* expr, std::string const& name, blitz::types::type counter, const char* part, blitz::types::type given);
-		void gen_for(ast::for_statement const* node);
-		void gen_for_range(ast::for_statement const* node);
-		void gen_for_each(ast::for_statement const* node);
-		void gen_delete(ast::delete_statement const* node);
-		void gen_insert(ast::insert_statement const* node);
-		void gen_select(ast::select_statement const* node);
-		void gen_return(ast::return_statement const* node);
-		void gen_function(ast::function const& fn);
-		void suggest_return_type(ast::function const& fn);
-		void gen_main(ast::program const& program);
+		void gen_repeat(ast::repeat_statement const * node);
+		void warn_loop_type(ast::expression const * expr, std::string const & name, blitz::types::type counter, const char* part, blitz::types::type given);
+		void gen_for(ast::for_statement const * node);
+		void gen_for_range(ast::for_statement const * node);
+		void gen_for_each(ast::for_statement const * node);
+		void gen_delete(ast::delete_statement const * node);
+		void gen_insert(ast::insert_statement const * node);
+		void gen_select(ast::select_statement const * node);
+		void gen_return(ast::return_statement const * node);
+		void gen_function(ast::function const & fn);
+		void suggest_return_type(ast::function const & fn);
+		void gen_main(ast::program const & program);
 		void begin_function();
-		void collect_data(std::string const& scope, ast::block const& block);
-		void gen_read(ast::read_statement const* node);
-		void gen_restore(ast::restore_statement const* node);
-		void prepare_flow(ast::block const& block);
-		void gen_label(ast::label_statement const* node);
-		void gen_goto(ast::goto_statement const* node);
-		void gen_gosub(ast::gosub_statement const* node);
-		void resolve_gosub_returns(ast::block const& block);
-		void gen_gosub_return(ast::return_statement const* node);
+		void collect_data(std::string const & scope, ast::block const & block);
+		void gen_read(ast::read_statement const * node);
+		void gen_restore(ast::restore_statement const * node);
+		void prepare_flow(ast::block const & block);
+		void gen_label(ast::label_statement const * node);
+		void gen_goto(ast::goto_statement const * node);
+		void gen_gosub(ast::gosub_statement const * node);
+		void resolve_gosub_returns(ast::block const & block);
+		void gen_gosub_return(ast::return_statement const * node);
 		void gen_gosub_dispatch();
 		std::string gosub_attributes() const;
 		void gen_copy_outs();
-		void check_written(ast::function const& fn);
-		void gen_reference_parameter(ast::parameter const& param, variable const& var, size_t idx);
-		address gen_reference_argument(ast::call const* node, size_t idx, ast::parameter const& param, ast::function const& fn);
+		void check_written(ast::function const & fn);
+		void gen_reference_parameter(ast::parameter const & param, variable const & var, size_t idx);
+		address gen_reference_argument(ast::call const * node, size_t idx, ast::parameter const & param, ast::function const & fn);
 	};
 } // namespace blitz

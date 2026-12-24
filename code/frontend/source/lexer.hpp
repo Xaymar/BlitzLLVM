@@ -10,7 +10,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-
 #include "error.hpp"
 
 // ToDo:
@@ -31,7 +30,7 @@ namespace blitz {
 
 	struct token {
 		std::pair<uint64_t, uint64_t> location;
-		std::string                   text;
+		std::string text;
 		enum class variant : uint64_t {
 			NONE, // There is no token here.
 			UNKNOWN, // We have absolutely no fucking clue.
@@ -51,16 +50,16 @@ namespace blitz {
 		std::string to_string() const;
 
 		bool operator==(blitz::token::variant rhs) const;
-		bool operator==(std::string const& rhs) const;
+		bool operator==(std::string const & rhs) const;
 	};
 
 	class lexer {
 		std::filesystem::path _file;
-		std::string           _data; // Entire file, so that saving and restoring state is trivial.
-		size_t                _offset;
-		size_t                _text_end; // Where the last name ended, to tell `Name$` apart from `$Hex`.
-		bool                  _utf8; // The file is saved as UTF-8 (it has a byte order mark, or other characters than ASCII that are all valid UTF-8).
-		source_encoding       _encoding; // What the strings of the file are in, `automatic` to let `_utf8` decide.
+		std::string _data; // Entire file, so that saving and restoring state is trivial.
+		size_t _offset;
+		size_t _text_end; // Where the last name ended, to tell `Name$` apart from `$Hex`.
+		bool _utf8; // The file is saved as UTF-8 (it has a byte order mark, or other characters than ASCII that are all valid UTF-8).
+		source_encoding _encoding; // What the strings of the file are in, `automatic` to let `_utf8` decide.
 
 		// Current location in the file.
 		std::pair<uint64_t, uint64_t> _location;
@@ -75,7 +74,7 @@ namespace blitz {
 		/** Where the text of a file comes from before the disk is asked: Tools that edit programs (the language server) keep
 		 * the unsaved text of the files they have open here. Gets the path as it is about to be read and fills in the text,
 		 * returns false to read the file from disk. Empty (the default) always reads from disk. */
-		static void set_source_override(std::function<bool(std::filesystem::path const&, std::string&)> provider);
+		static void set_source_override(std::function<bool(std::filesystem::path const &, std::string&)> provider);
 
 		/** The encoding of every file that doesn't name its own (--source-encoding). `automatic` by default. */
 		static void set_default_encoding(source_encoding encoding);
@@ -84,10 +83,10 @@ namespace blitz {
 		void set_encoding(source_encoding encoding);
 
 		struct state {
-			size_t                        offset;
+			size_t offset;
 			std::pair<uint64_t, uint64_t> location;
-			blitz::token                  current;
-			blitz::token                  next;
+			blitz::token current;
+			blitz::token next;
 		};
 
 		/** Save the current state for future failure recovery.

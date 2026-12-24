@@ -16,7 +16,7 @@
 // The folders that the tools of BlitzLLVM keep their own files in, below <Publisher>/<App> (Xaymar/BlitzLLVM) in the folder that the
 // system has for that kind of file, so that they are easy to find and delete.
 namespace blitz::user_folders {
-	inline constexpr const char* publisher   = "Xaymar";
+	inline constexpr const char* publisher = "Xaymar";
 	inline constexpr const char* application = "BlitzLLVM";
 
 	/** The cache of the user, below Xaymar/BlitzLLVM: LocalLow\Xaymar\BlitzLLVM (FOLDERID_LocalAppDataLow) on Windows,
