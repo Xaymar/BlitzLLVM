@@ -38,7 +38,7 @@ Check "HostIP of an address", HostIP(1), $7F000001
 
 ; TCP: a server, a client that connects, and the stream that the server accepts.
 TCPTimeouts 1000, 1000
-Local port:Int32 = 40731
+Local port:Int32 = 20731
 Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
 Local client:Int32 = OpenTCPStream("127.0.0.1", port)
@@ -91,11 +91,11 @@ Local failed:Int32 = OpenTCPStream("127.0.0.1", port)
 Check "OpenTCPStream without a server", failed, 0
 
 ; UDP: messages are kept together, and say where they came from.
-Local udp_a:Int32 = CreateUDPStream(40732)
-Local udp_b:Int32 = CreateUDPStream(40733)
+Local udp_a:Int32 = CreateUDPStream(20732)
+Local udp_b:Int32 = CreateUDPStream(20733)
 CheckTrue "CreateUDPStream", udp_a <> 0
-Check "UDPStreamPort", UDPStreamPort(udp_a), 40732
-Check "UDPStreamPort other", UDPStreamPort(udp_b), 40733
+Check "UDPStreamPort", UDPStreamPort(udp_a), 20732
+Check "UDPStreamPort other", UDPStreamPort(udp_b), 20733
 Local any:Int32 = CreateUDPStream()
 CheckTrue "CreateUDPStream without a port", UDPStreamPort(any) > 0
 CloseUDPStream any
@@ -103,7 +103,7 @@ CloseUDPStream any
 Check "RecvUDPMsg without a message", RecvUDPMsg(udp_b), 0
 WriteInt udp_a, 4242
 WriteString udp_a, "datagram"
-SendUDPMsg udp_a, $7F000001, 40733
+SendUDPMsg udp_a, $7F000001, 20733
 Local size:Int32 = 0
 For i = 1 To 50
 	size = RecvUDPMsg(udp_b)
@@ -112,7 +112,7 @@ For i = 1 To 50
 Next
 CheckTrue "RecvUDPMsg", size > 0
 CheckS "UDPMsgIP", DottedIP(UDPMsgIP(udp_b)), "127.0.0.1"
-Check "UDPMsgPort", UDPMsgPort(udp_b), 40732
+Check "UDPMsgPort", UDPMsgPort(udp_b), 20732
 Check "UDP int", ReadInt(udp_b), 4242
 CheckS "UDP string", ReadString(udp_b), "datagram"
 

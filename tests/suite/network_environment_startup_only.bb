@@ -7,7 +7,7 @@
 Include "check.bb"
 
 Const GAME:String = "startup game"
-Const PORT:Int32 = 40613
+Const PORT:Int32 = 20613
 
 SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str(PORT)
 CheckS "SetEnv is seen by GetEnv$", GetEnv("BLITZLLVM_TEST_NETGAME_PORT"), Str(PORT)

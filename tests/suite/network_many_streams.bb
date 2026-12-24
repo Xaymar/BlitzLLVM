@@ -18,7 +18,8 @@ For i = 0 To 1199
 Next
 
 TCPTimeouts 1000, 1000
-Local port:Int32 = 40732
+; The ports of the network tests are below 32768: Linux gives the ones above to outgoing connections, which may hold one.
+Local port:Int32 = 20732
 Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
 Local client:Int32 = OpenTCPStream("127.0.0.1", port)
