@@ -7,8 +7,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <vector>
 #include <stdexcept>
+#include <vector>
 #include "config.hpp"
 #include "diff.hpp"
 #include "edits.hpp"
@@ -20,50 +20,65 @@ using namespace blitz::tools;
 
 static int failures = 0;
 
-#define CHECK(expr)                                                                     \
-	do {                                                                                \
-		if (!(expr)) {                                                                  \
-			std::fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #expr);     \
-			failures++;                                                                 \
-		}                                                                               \
+#define CHECK(expr) \
+	do { \
+		if (!(expr)) { \
+			std::fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #expr); \
+			failures++; \
+		} \
 	} while (0)
 
-static std::string kinds(std::string const& source)
-{
+static std::string kinds(std::string const & source) {
 	std::string out;
-	for (auto const& t : tokenize(source)) {
+	for (auto const & t : tokenize(source)) {
 		switch (t.type) {
-		case kind::word:      out += 'w'; break;
-		case kind::number:    out += 'n'; break;
-		case kind::string:    out += 's'; break;
-		case kind::comment:   out += 'c'; break;
-		case kind::symbol:    out += 'y'; break;
-		case kind::separator: out += ':'; break;
-		case kind::newline:   out += '\n'; break;
-		case kind::space:     out += '_'; break;
-		case kind::other:     out += 'o'; break;
+		case kind::word:
+			out += 'w';
+			break;
+		case kind::number:
+			out += 'n';
+			break;
+		case kind::string:
+			out += 's';
+			break;
+		case kind::comment:
+			out += 'c';
+			break;
+		case kind::symbol:
+			out += 'y';
+			break;
+		case kind::separator:
+			out += ':';
+			break;
+		case kind::newline:
+			out += '\n';
+			break;
+		case kind::space:
+			out += '_';
+			break;
+		case kind::other:
+			out += 'o';
+			break;
 		}
 	}
 	return out;
 }
 
-static void test_tokens()
-{
+static void test_tokens() {
 	CHECK(kinds("a%=1.5;x") == "wync");
 	CHECK(kinds("Print \"hi\" ; c") == "w_s_c");
-	CHECK(kinds("x=>y") == "wyw");                 // => is one symbol
-	CHECK(tokenize("x=>y")[1].text == "=>");        // and keeps its spelling
-	CHECK(kinds("a$ $FF") == "w_n");                // a$ is a name, $FF a number
+	CHECK(kinds("x=>y") == "wyw"); // => is one symbol
+	CHECK(tokenize("x=>y")[1].text == "=>"); // and keeps its spelling
+	CHECK(kinds("a$ $FF") == "w_n"); // a$ is a name, $FF a number
 	CHECK(kinds("a:b") == "w:w");
-	CHECK(kinds("\"open") == "s");                  // A string may end with the line
+	CHECK(kinds("\"open") == "s"); // A string may end with the line
 	CHECK(join(tokenize("a\r\nb\rc\n")) == "a\r\nb\rc\n");
 	CHECK(tokenize("a\r\nb")[1].text == "\r\n");
 	CHECK(kinds(".5 0xFF 0b11 %101 1.") == "n_n_n_n_n");
 	CHECK(lower("EndIf") == "endif");
 }
 
-static void test_keywords()
-{
+static void test_keywords() {
 	CHECK(keyword_spelling("ENDIF") == "EndIf");
 	CHECK(keyword_spelling("wend") == "Wend");
 	CHECK(keyword_spelling("ENDSELECT") == "EndSelect");
@@ -77,8 +92,7 @@ static void test_keywords()
 	CHECK(keyword_is_function("int"));
 }
 
-static void test_config()
-{
+static void test_config() {
 	auto a = parse_config("# comment\nIndent-Style = space\n; also\nindent_width=2\nname = \"quoted\"\n", "test");
 	CHECK(a.size() == 3);
 	CHECK(a[0].first == "indent_style" && a[0].second == "space");
@@ -93,11 +107,11 @@ static void test_config()
 	CHECK(parse_config("{}", "test").empty());
 	CHECK(parse_config("", "test").empty());
 
-	for (const char* bad : { "no equals sign", "{ \"a\": [1] }", "{ \"a\": 1", "{ \"a\" 1 }", "= 1" }) {
+	for (const char* bad : {"no equals sign", "{ \"a\": [1] }", "{ \"a\": 1", "{ \"a\" 1 }", "= 1"}) {
 		bool threw = false;
 		try {
 			parse_config(bad, "test");
-		} catch (std::runtime_error const&) {
+		} catch (std::runtime_error const &) {
 			threw = true;
 		}
 		CHECK(threw);
@@ -109,16 +123,15 @@ static void test_config()
 	std::filesystem::create_directories(root / "a" / "b");
 	write_file(root / "blitz-format.json", "{}");
 	write_file(root / "a" / ".blitz-format", "x = 1");
-	auto inner = find_config(root / "a" / "b", { ".blitz-format", "blitz-format.json" });
+	auto inner = find_config(root / "a" / "b", {".blitz-format", "blitz-format.json"});
 	CHECK(inner && (*inner == (root / "a" / ".blitz-format").lexically_normal()));
-	auto outer = find_config(root, { ".blitz-format", "blitz-format.json" });
+	auto outer = find_config(root, {".blitz-format", "blitz-format.json"});
 	CHECK(outer && (*outer == (root / "blitz-format.json").lexically_normal()));
-	CHECK(!find_config(root / "a" / "b", { ".blitz-nothing-like-this" }));
+	CHECK(!find_config(root / "a" / "b", {".blitz-nothing-like-this"}));
 	std::filesystem::remove_all(root);
 }
 
-static void test_edits()
-{
+static void test_edits() {
 	std::string text = "ab\ncd\r\nef";
 	CHECK(offset_of(text, 1, 1) == 0);
 	CHECK(offset_of(text, 2, 2) == 4);
@@ -126,31 +139,62 @@ static void test_edits()
 	CHECK(offset_of(text, 2, 99) == 5); // Clamped to the end of the line
 	CHECK(offset_of(text, 99, 1) == text.size());
 
-	CHECK(apply_edits(text, { { 0, 2, "X" }, { 7, 9, "Y" } }) == "X\ncd\r\nY");
-	CHECK(apply_edits(text, { { 7, 9, "Y" }, { 0, 2, "X" } }) == "X\ncd\r\nY"); // Any order
-	CHECK(apply_edits("abc", { { 1, 1, "1" }, { 1, 1, "2" } }) == "a12bc");       // Inserts keep their order
-	CHECK(apply_edits("abc", { { 0, 1, "x" }, { 1, 2, "y" } }) == "xyc");         // Touching is fine
-	CHECK(apply_edits(text, { make_edit(text, 2, 1, 2, 3, "--") }) == "ab\n--\r\nef");
+	CHECK(apply_edits(text,
+					  {
+						  {0, 2, "X"},
+                          {7, 9, "Y"}
+	})
+		  == "X\ncd\r\nY");
+	CHECK(apply_edits(text,
+					  {
+						  {7, 9, "Y"},
+                          {0, 2, "X"}
+	})
+		  == "X\ncd\r\nY"); // Any order
+	CHECK(apply_edits("abc",
+					  {
+						  {1, 1, "1"},
+                          {1, 1, "2"}
+	})
+		  == "a12bc"); // Inserts keep their order
+	CHECK(apply_edits("abc",
+					  {
+						  {0, 1, "x"},
+                          {1, 2, "y"}
+	})
+		  == "xyc"); // Touching is fine
+	CHECK(apply_edits(text, {make_edit(text, 2, 1, 2, 3, "--")}) == "ab\n--\r\nef");
 
 	std::string error;
-	CHECK(!check_edits("abc", { { 0, 2, "" }, { 1, 3, "" } }, error));
+	CHECK(!check_edits("abc",
+					   {
+						   {0, 2, ""},
+                           {1, 3, ""}
+	},
+					   error));
 	CHECK(!error.empty());
-	CHECK(!check_edits("abc", { { 2, 9, "" } }, error));
+	CHECK(!check_edits("abc",
+					   {
+						   {2, 9, ""}
+	},
+					   error));
 	bool threw = false;
 	try {
-		apply_edits("abc", { { 0, 2, "" }, { 1, 3, "" } });
-	} catch (std::runtime_error const&) {
+		apply_edits("abc", {
+							   {0, 2, ""},
+                               {1, 3, ""}
+		});
+	} catch (std::runtime_error const &) {
 		threw = true;
 	}
 	CHECK(threw);
 }
 
-static void test_sources()
-{
+static void test_sources() {
 	auto root = std::filesystem::temp_directory_path() / "blitz_tools_test_sources";
 	std::filesystem::remove_all(root);
 	std::filesystem::create_directories(root / "sub" / "deep");
-	for (const char* name : { "a.bb", "sub/B.B3D", "sub/c.bp", "sub/d.txt", "sub/deep/e.Bb", "f.bbx" }) {
+	for (const char* name : {"a.bb", "sub/B.B3D", "sub/c.bp", "sub/d.txt", "sub/deep/e.Bb", "f.bbx"}) {
 		write_file(root / name, "");
 	}
 	auto found = find_sources(root);
@@ -158,15 +202,14 @@ static void test_sources()
 	bool threw = false;
 	try {
 		find_sources(root / "missing");
-	} catch (std::runtime_error const&) {
+	} catch (std::runtime_error const &) {
 		threw = true;
 	}
 	CHECK(threw);
 	std::filesystem::remove_all(root);
 }
 
-static void test_diff()
-{
+static void test_diff() {
 	CHECK(unified_diff("a\nb\n", "a\nb\n", "x", "y").empty());
 	std::string d = unified_diff("a\nb\nc\n", "a\nB\nc\n", "x", "y");
 	CHECK(d == "--- x\n+++ y\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n");
@@ -189,8 +232,7 @@ static void test_diff()
 	CHECK(hunks == 2);
 }
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	test_tokens();
 	test_keywords();
 	test_config();
@@ -201,7 +243,7 @@ int main(int argc, char** argv)
 	for (int i = 1; i < argc; i++) {
 		std::vector<std::filesystem::path> files;
 		if (std::filesystem::is_directory(argv[i])) {
-			for (auto const& entry : std::filesystem::recursive_directory_iterator(argv[i])) {
+			for (auto const & entry : std::filesystem::recursive_directory_iterator(argv[i])) {
 				if (entry.is_regular_file() && (entry.path().extension() == ".bb")) {
 					files.push_back(entry.path());
 				}
@@ -209,7 +251,7 @@ int main(int argc, char** argv)
 		} else {
 			files.push_back(argv[i]);
 		}
-		for (auto const& file : files) {
+		for (auto const & file : files) {
 			std::string source = read_file(file);
 			if (join(tokenize(source)) != source) {
 				std::fprintf(stderr, "%s: the tokens do not join back to the source\n", file.generic_string().c_str());

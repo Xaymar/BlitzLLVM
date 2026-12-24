@@ -5,27 +5,26 @@
 #include "tokens.hpp"
 
 namespace blitz::tools::tokens {
-	static bool is_digit(int c)
-	{
+	static bool is_digit(int c) {
 		return (c >= '0') && (c <= '9');
 	}
-	static bool is_hex(int c)
-	{
+
+	static bool is_hex(int c) {
 		return is_digit(c) || ((c >= 'a') && (c <= 'f')) || ((c >= 'A') && (c <= 'F'));
 	}
-	static bool is_ident_start(int c)
-	{
+
+	static bool is_ident_start(int c) {
 		return ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || (c == '_') || (c >= 0x80);
 	}
-	static bool is_ident(int c)
-	{
+
+	static bool is_ident(int c) {
 		return is_ident_start(c) || is_digit(c);
 	}
 } // namespace blitz::tools::tokens
+
 using namespace blitz::tools::tokens;
 
-std::string blitz::tools::lower(std::string_view text)
-{
+std::string blitz::tools::lower(std::string_view text) {
 	std::string out(text);
 	for (auto& c : out) {
 		if ((c >= 'A') && (c <= 'Z')) {
@@ -35,10 +34,9 @@ std::string blitz::tools::lower(std::string_view text)
 	return out;
 }
 
-std::string blitz::tools::join(std::vector<token> const& tokens)
-{
+std::string blitz::tools::join(std::vector<token> const & tokens) {
 	std::string out;
-	for (auto const& token : tokens) {
+	for (auto const & token : tokens) {
 		out += token.text;
 	}
 	return out;
@@ -46,17 +44,20 @@ std::string blitz::tools::join(std::vector<token> const& tokens)
 
 // The rules for numbers, names and the two-character symbols are the compiler's (code/frontend/source/lexer.cpp), so that
 // both split a program into the same pieces. Only white space, comments and the exact spelling are kept here.
-std::vector<blitz::tools::token> blitz::tools::tokenize(std::string_view data)
-{
+std::vector<blitz::tools::token> blitz::tools::tokenize(std::string_view data) {
 	std::vector<token> tokens;
-	size_t             at       = 0;
-	size_t             text_end = size_t(-1); // Where the last name ended, to tell `Name$` apart from `$Hex`.
+	size_t at = 0;
+	size_t text_end = size_t(-1); // Where the last name ended, to tell `Name$` apart from `$Hex`.
 
-	auto chr = [&](size_t off = 0) -> int { return (at + off < data.size()) ? (unsigned char)data[at + off] : -1; };
-	auto emit = [&](kind type, size_t start) { tokens.push_back(token{ type, std::string(data.substr(start, at - start)) }); };
+	auto chr = [&](size_t off = 0) -> int {
+		return (at + off < data.size()) ? (unsigned char)data[at + off] : -1;
+	};
+	auto emit = [&](kind type, size_t start) {
+		tokens.push_back(token{type, std::string(data.substr(start, at - start))});
+	};
 
 	while (at < data.size()) {
-		int    c     = chr();
+		int c = chr();
 		size_t start = at;
 
 		if ((c == ' ') || (c == '\t')) {
@@ -141,8 +142,7 @@ std::vector<blitz::tools::token> blitz::tools::tokenize(std::string_view data)
 			emit(kind::other, start);
 		} else {
 			int next = chr(1);
-			if (((c == '=') && ((next == '>') || (next == '<') || (next == '='))) || ((c == '>') && ((next == '<') || (next == '='))) || ((c == '<') && ((next == '>') || (next == '='))) || ((c == '%') && (next == '%')) || ((c == '#') && (next == '#')) ||
-			    ((next == '=') && ((c == '+') || (c == '-') || (c == '*') || (c == '/') || (c == '^')))) {
+			if (((c == '=') && ((next == '>') || (next == '<') || (next == '='))) || ((c == '>') && ((next == '<') || (next == '='))) || ((c == '<') && ((next == '>') || (next == '='))) || ((c == '%') && (next == '%')) || ((c == '#') && (next == '#')) || ((next == '=') && ((c == '+') || (c == '-') || (c == '*') || (c == '/') || (c == '^')))) {
 				at += 2;
 			} else {
 				at++;

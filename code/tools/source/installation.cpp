@@ -9,19 +9,18 @@
 #include <system_error>
 
 #if defined(_WIN32)
-#include <windows.h>
+	#include <windows.h>
 #elif defined(__APPLE__)
-#include <mach-o/dyld.h>
+	#include <mach-o/dyld.h>
 #endif
 
-std::filesystem::path blitz::tools::executable_path()
-{
+std::filesystem::path blitz::tools::executable_path() {
 #if defined(_WIN32)
 	wchar_t buffer[32768];
-	DWORD   length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
+	DWORD length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
 	return std::filesystem::path(std::wstring(buffer, length));
 #elif defined(__APPLE__)
-	char     buffer[4096];
+	char buffer[4096];
 	uint32_t size = sizeof(buffer);
 	if (_NSGetExecutablePath(buffer, &size) == 0) {
 		return std::filesystem::weakly_canonical(buffer);
@@ -33,8 +32,7 @@ std::filesystem::path blitz::tools::executable_path()
 #endif
 }
 
-std::filesystem::path blitz::tools::find_userlibs(std::filesystem::path const& given)
-{
+std::filesystem::path blitz::tools::find_userlibs(std::filesystem::path const & given) {
 	if (!given.empty()) {
 		return given;
 	}
@@ -42,7 +40,7 @@ std::filesystem::path blitz::tools::find_userlibs(std::filesystem::path const& g
 		return env;
 	}
 	auto bin_dir = executable_path().parent_path();
-	for (auto const& candidate : { bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs" }) {
+	for (auto const & candidate : {bin_dir / ".." / "userlibs", bin_dir / "userlibs", bin_dir / ".." / "share" / "blitzllvm" / "userlibs"}) {
 		if (std::filesystem::is_directory(candidate)) {
 			return std::filesystem::weakly_canonical(candidate);
 		}

@@ -12,12 +12,11 @@
 #include <stdexcept>
 
 #ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
+	#include <fcntl.h>
+	#include <io.h>
 #endif
 
-std::string blitz::tools::read_file(std::filesystem::path const& file)
-{
+std::string blitz::tools::read_file(std::filesystem::path const & file) {
 	std::ifstream stream(file, std::ios_base::binary);
 	if (!stream.good()) {
 		throw std::runtime_error("Reading '" + file.generic_string() + "' failed.");
@@ -25,20 +24,18 @@ std::string blitz::tools::read_file(std::filesystem::path const& file)
 	return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 }
 
-std::string blitz::tools::read_stdin()
-{
+std::string blitz::tools::read_stdin() {
 #ifdef _WIN32
 	_setmode(_fileno(stdin), _O_BINARY);
 #endif
 	return std::string(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
 }
 
-void blitz::tools::write_file(std::filesystem::path const& file, std::string const& data)
-{
+void blitz::tools::write_file(std::filesystem::path const & file, std::string const & data) {
 	// The new contents are written to a file of their own that then takes the place of the old one, so that a file that can't be written
 	// completely (a full disk, a program that is stopped) is the old one and not half of the new one. A link is followed to its file first,
 	// as it is the file and not the link that is meant, and the file keeps the permissions that it had.
-	std::error_code       ec;
+	std::error_code ec;
 	std::filesystem::path target = file;
 	if (std::filesystem::is_symlink(file, ec)) {
 		target = std::filesystem::canonical(file, ec);
@@ -47,8 +44,8 @@ void blitz::tools::write_file(std::filesystem::path const& file, std::string con
 		}
 	}
 	ec.clear(); // A file that is not there yet is fine.
-	static std::atomic<unsigned> counter{ 0 };
-	std::filesystem::path        temporary = target.parent_path() / ("." + target.filename().generic_string() + "." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" + std::to_string(counter++) + ".tmp");
+	static std::atomic<unsigned> counter{0};
+	std::filesystem::path temporary = target.parent_path() / ("." + target.filename().generic_string() + "." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" + std::to_string(counter++) + ".tmp");
 	{
 		std::ofstream stream(temporary, std::ios_base::binary | std::ios_base::trunc);
 		if (!stream.is_open()) {
@@ -81,10 +78,9 @@ void blitz::tools::write_file(std::filesystem::path const& file, std::string con
 	}
 }
 
-std::vector<std::filesystem::path> blitz::tools::find_sources(std::filesystem::path const& directory)
-{
+std::vector<std::filesystem::path> blitz::tools::find_sources(std::filesystem::path const & directory) {
 	std::vector<std::filesystem::path> found;
-	std::error_code                    ec;
+	std::error_code ec;
 	std::filesystem::recursive_directory_iterator it(directory, ec), end;
 	if (ec) {
 		throw std::runtime_error("Reading the directory '" + directory.generic_string() + "' failed: " + ec.message());

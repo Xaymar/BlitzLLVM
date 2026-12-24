@@ -20,15 +20,15 @@ namespace blitz::tools {
 	/** The nearest of the files in the directory or in one of its parents. In every directory the names are tried in the
 	 * order they are given.
 	 */
-	std::optional<std::filesystem::path> find_config(std::filesystem::path directory, std::vector<std::string> const& names);
+	std::optional<std::filesystem::path> find_config(std::filesystem::path directory, std::vector<std::string> const & names);
 
 	/** Read the settings out of a file. Throws std::runtime_error with the file and line on a malformed file.
 	 */
-	settings load_config(std::filesystem::path const& file);
+	settings load_config(std::filesystem::path const & file);
 
 	/** Parse the text of a configuration file. The name is only used for error messages.
 	 */
-	settings parse_config(std::string const& text, std::string const& name);
+	settings parse_config(std::string const & text, std::string const & name);
 
 	/** The key as the tools compare it: lower case, with _ for -.
 	 */

@@ -11,13 +11,12 @@
 #include "files.hpp"
 
 #ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
+	#include <fcntl.h>
+	#include <io.h>
 #endif
 
 namespace blitz::tools::driver_output {
-	static void write_out(std::string const& text)
-	{
+	static void write_out(std::string const & text) {
 #ifdef _WIN32
 		_setmode(_fileno(stdout), _O_BINARY);
 #endif
@@ -25,13 +24,11 @@ namespace blitz::tools::driver_output {
 		std::fflush(stdout);
 	}
 
-	static void merge(blitz::tools::settings& into, blitz::tools::settings const& from)
-	{
+	static void merge(blitz::tools::settings& into, blitz::tools::settings const & from) {
 		into.insert(into.end(), from.begin(), from.end()); // Later entries win, the tools apply them in order.
 	}
 
-	static void print_help(blitz::tools::driver const& tool)
-	{
+	static void print_help(blitz::tools::driver const & tool) {
 		std::cout << tool.name << " - " << tool.summary << "\n\n"
 				  << "Usage: " << tool.name << " [options] [file...]\n\n"
 				  << "The files are rewritten in place, and the name of each is written to the standard output. Without files, or with -,\n"
@@ -51,19 +48,18 @@ namespace blitz::tools::driver_output {
 		for (size_t n = 1; n < tool.config_names.size(); n++) {
 			std::cout << " or " << tool.config_names[n];
 		}
-		std::cout << " in the directory of the file or the nearest parent directory.\n\n"
-				  << tool.options_help;
+		std::cout << " in the directory of the file or the nearest parent directory.\n\n" << tool.options_help;
 	}
 } // namespace blitz::tools::driver_output
+
 using namespace blitz::tools::driver_output;
 
-int blitz::tools::run(driver const& tool, int argc, char** argv)
-{
-	bool                     recursive = false, check = false, diff = false, quiet = false, no_config = false, print_config = false;
-	std::filesystem::path    config_file;
-	std::string              stdin_name = "<stdin>";
-	bool                     stdin_named = false;
-	settings                 cli;
+int blitz::tools::run(driver const & tool, int argc, char** argv) {
+	bool recursive = false, check = false, diff = false, quiet = false, no_config = false, print_config = false;
+	std::filesystem::path config_file;
+	std::string stdin_name = "<stdin>";
+	bool stdin_named = false;
+	settings cli;
 	std::vector<std::string> files;
 
 	// --help and --version answer before anything else is looked at, so a bad option, a missing file or a configuration
@@ -100,13 +96,13 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 		} else if (arg.rfind("--config=", 0) == 0) {
 			config_file = arg.substr(9);
 		} else if (arg.rfind("--stdin-filepath=", 0) == 0) {
-			stdin_name  = arg.substr(17);
+			stdin_name = arg.substr(17);
 			stdin_named = true;
 		} else if (arg == "-") {
 			files.push_back(arg);
 		} else if (arg.rfind("--", 0) == 0) {
 			std::string body = arg.substr(2);
-			size_t      eq   = body.find('=');
+			size_t eq = body.find('=');
 			if (eq != std::string::npos) {
 				cli.emplace_back(normalize_key(body.substr(0, eq)), body.substr(eq + 1));
 			} else if (body.rfind("no-", 0) == 0) {
@@ -129,7 +125,7 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 	// A directory is every source file beneath it with -r, and a mistake without.
 	{
 		std::vector<std::string> expanded;
-		for (auto const& file : files) {
+		for (auto const & file : files) {
 			std::error_code ec;
 			if ((file != "-") && std::filesystem::is_directory(file, ec)) {
 				if (!recursive) {
@@ -137,10 +133,10 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 					return 2;
 				}
 				try {
-					for (auto const& found : find_sources(file)) {
+					for (auto const & found : find_sources(file)) {
 						expanded.push_back(found.generic_string());
 					}
-				} catch (std::exception const& ex) {
+				} catch (std::exception const & ex) {
 					std::cerr << tool.name << ": " << ex.what() << "\n";
 					return 2;
 				}
@@ -155,7 +151,7 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 	}
 
 	std::map<std::filesystem::path, settings> cache;
-	auto settings_for = [&](std::filesystem::path const& directory) -> settings {
+	auto settings_for = [&](std::filesystem::path const & directory) -> settings {
 		settings out;
 		if (no_config) {
 			merge(out, cli);
@@ -179,11 +175,11 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 		return out;
 	};
 
-	int  exit_code = 0;
-	bool changed   = false;
-	for (auto const& file : files) {
-		bool        is_stdin = (file == "-");
-		std::string name     = is_stdin ? stdin_name : file;
+	int exit_code = 0;
+	bool changed = false;
+	for (auto const & file : files) {
+		bool is_stdin = (file == "-");
+		std::string name = is_stdin ? stdin_name : file;
 		try {
 			std::filesystem::path directory = is_stdin ? (stdin_named ? std::filesystem::path(stdin_name).parent_path() : std::filesystem::path()) : std::filesystem::path(file).parent_path();
 			if (directory.empty()) {
@@ -195,9 +191,9 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 				return 0;
 			}
 
-			std::string text   = is_stdin ? read_stdin() : read_file(file);
+			std::string text = is_stdin ? read_stdin() : read_file(file);
 			std::string result = tool.process(text, values, name);
-			bool        differs = (result != text);
+			bool differs = (result != text);
 			changed |= differs;
 
 			if (diff) {
@@ -216,7 +212,7 @@ int blitz::tools::run(driver const& tool, int argc, char** argv)
 					write_out(name + "\n");
 				}
 			}
-		} catch (std::exception const& ex) {
+		} catch (std::exception const & ex) {
 			std::cerr << tool.name << ": " << name << ": " << ex.what() << "\n";
 			exit_code = 2;
 		}
