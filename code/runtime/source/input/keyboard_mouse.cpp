@@ -235,7 +235,8 @@ namespace bb::gfx {
 		SDL_WindowID window = graphics_window;
 		Uint32 which = 0; // dN: the device that the next events say they came from.
 		static SDL_WindowID placed_window = 0; // Where p put the mouse last, for m in a window besides the one of Graphics.
-		static float placed_x = 0, placed_y = 0;
+		static float placed_x = 0;
+		static float placed_y = 0;
 		char* rest = nullptr;
 		for (char* item = SDL_strtok_r(copy, ",", &rest); item; item = SDL_strtok_r(nullptr, ",", &rest)) {
 			SDL_Event event = {};
@@ -446,7 +447,9 @@ namespace bb::gfx {
 		while (bb::wnd::poll_event(&event)) {
 			// What happens to a window besides the one of Graphics is that window's. A window of the GUI tells its gadget; the mouse
 			// and keys in one are the program's as well, at the place of the window on the desktop of the GUI.
-			int32_t gui_window = 0, gui_x = 0, gui_y = 0;
+			int32_t gui_window = 0;
+			int32_t gui_x = 0;
+			int32_t gui_y = 0;
 			if ((event.type >= SDL_EVENT_WINDOW_FIRST) && (event.type <= SDL_EVENT_WINDOW_LAST)) {
 				if (surface_state* other = extra_surface_of_window(event.window.windowID)) {
 					presenter_window_event(*other, event);
@@ -704,9 +707,11 @@ namespace bb::gfx {
 			}
 			case SDL_EVENT_MOUSE_MOTION: {
 				// Mouse position is reported in window coordinates, programs expect buffer coordinates.
-				float px = 1, py = 1;
+				float px = 1;
+				float py = 1;
 				buffer_pixel_size(&px, &py);
-				float dx = event.motion.xrel / px, dy = event.motion.yrel / py;
+				float dx = event.motion.xrel / px;
+				float dy = event.motion.yrel / py;
 				device_used(true, event.motion.which);
 				if (device_input* device = mouse_device_input(event.motion.which)) {
 					if (!device->placed) {
@@ -776,7 +781,8 @@ namespace bb::gfx {
 		if (g.input.mouse_relative && (SDL_GetTicks() - g.input.mouse_move_tick > 300)) {
 			g.input.mouse_relative = false;
 			bb::wnd::set_relative_mouse_mode(surface().window, false);
-			float wx = 0, wy = 0;
+			float wx = 0;
+			float wy = 0;
 			buffer_to_window(float(g.input.mouse_position.x), float(g.input.mouse_position.y), &wx, &wy);
 			SDL_WarpMouseInWindow(surface().window, wx, wy);
 			g.input.mouse_dx = g.input.mouse_dy = 0;
@@ -796,7 +802,11 @@ namespace bb::gfx {
 		if (g.input.mouse_locked && g.created && !g.headless) {
 			window = surface().window;
 			if (g.input.mouse_lock_window) {
-				int32_t area, x, y, w, h;
+				int32_t area;
+				int32_t x;
+				int32_t y;
+				int32_t w;
+				int32_t h;
 				if (!bb_gui_area(g.input.mouse_lock_window, &area, &x, &y, &w, &h)) {
 					g.input.mouse_locked = false; // The window is gone, so is the lock.
 					g.input.mouse_lock_window = 0;
@@ -807,7 +817,10 @@ namespace bb::gfx {
 						float units = bb_gui_window_units(area); // The gadget is in the units of the program, the mouse in those of SDL.
 						rect = {int(floorf(float(x) * units)), int(floorf(float(y) * units)), std::max(1, int(ceilf(float(w) * units))), std::max(1, int(ceilf(float(h) * units)))};
 					} else {
-						float x0, y0, x1, y1;
+						float x0;
+						float y0;
+						float x1;
+						float y1;
 						buffer_to_window(float(x), float(y), &x0, &y0);
 						buffer_to_window(float(x + w), float(y + h), &x1, &y1);
 						rect = {int(floorf(x0)), int(floorf(y0)), std::max(1, int(ceilf(x1 - x0))), std::max(1, int(ceilf(y1 - y0)))};
@@ -1063,7 +1076,8 @@ extern "C" {
 
 	void bb_move_mouse(int32_t x, int32_t y, int32_t canvas) {
 		if (canvas) {
-			int32_t ox = 0, oy = 0;
+			int32_t ox = 0;
+			int32_t oy = 0;
 			bb_gui_mouse_in(canvas, &ox, &oy);
 			x -= ox;
 			y -= oy;
@@ -1089,7 +1103,11 @@ extern "C" {
 	// A BlitzLLVM extension: keeps the pointer in the window of Graphics (window 0) or in the window or gadget given, until
 	// UnlockMouse. Without a Graphics window the lock is remembered and applies as soon as there is one.
 	void bb_lock_mouse(int32_t window) {
-		int32_t area, x, y, w, h;
+		int32_t area;
+		int32_t x;
+		int32_t y;
+		int32_t w;
+		int32_t h;
 		if (window && !bb_gui_area(window, &area, &x, &y, &w, &h)) {
 			bb_runtime_error("LockMouse: the window does not exist.");
 			return;
@@ -1209,7 +1227,8 @@ extern "C" {
 		if (active()) {
 			pump();
 		}
-		int32_t x = g.input.mouse_position.x, y = g.input.mouse_position.y;
+		int32_t x = g.input.mouse_position.x;
+		int32_t y = g.input.mouse_position.y;
 		if (device >= 0) {
 			x = device_mouse_pos(device, false);
 			y = device_mouse_pos(device, true);
@@ -1224,7 +1243,8 @@ extern "C" {
 		if (active()) {
 			pump();
 		}
-		int32_t x = g.input.mouse_position.x, y = g.input.mouse_position.y;
+		int32_t x = g.input.mouse_position.x;
+		int32_t y = g.input.mouse_position.y;
 		if (device >= 0) {
 			x = device_mouse_pos(device, false);
 			y = device_mouse_pos(device, true);

@@ -33,7 +33,8 @@ namespace bb::input::joystick {
 		bool down[buttons + 1] = {};
 		int hits[buttons + 1] = {};
 		int queue[buttons + 1] = {};
-		int head = 0, tail = 0;
+		int head = 0;
+		int tail = 0;
 		Sint16 axis_last[16] = {}; // Triggers report their resting place when first looked at, that isn't use.
 		bool changed = false; // Used since JoyChanged asked for this joystick.
 		char guid[40] = {}; // Who the joystick is, to give it its port back when it comes back.
@@ -71,7 +72,9 @@ namespace bb::input::joystick {
 		if (!handle) {
 			return;
 		}
-		char guid[40] = {}, serial[64] = {}, path[256] = {};
+		char guid[40] = {};
+		char serial[64] = {};
+		char path[256] = {};
 		SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof(guid));
 		if (const char* text = SDL_GetJoystickSerial(handle)) { // Not every driver has one.
 			SDL_strlcpy(serial, text, sizeof(serial));
