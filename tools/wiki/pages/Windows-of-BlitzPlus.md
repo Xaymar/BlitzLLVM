@@ -45,7 +45,7 @@ A canvas that is new, was hidden or changed size shows its buffer without `FlipC
 
 `RequestFile`, `RequestDir`, `Notify`, `Confirm` and `Proceed` are the dialogs and message boxes of the operating system, in front of the active window of the program.
 
-`RequestColor` and `RequestFont` are simpler. The runtime draws them inside the active window of the program, or in a window of their own in the middle of the desktop where none is active. They answer to the mouse in that window and the keys from anywhere. See [RequestColor](RequestColor) and [RequestFont](RequestFont).
+`RequestColor` and `RequestFont` are simpler. The runtime draws them inside the active window of the program, or in a window of their own in the middle of the desktop where none is active or it is too small for them. The program gets no events for that window, and its close box cancels. They answer to the mouse in that window and the keys from anywhere. See [RequestColor](RequestColor) and [RequestFont](RequestFont).
 
 ## Displays with a high density of pixels
 
