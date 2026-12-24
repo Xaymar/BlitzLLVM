@@ -79,12 +79,21 @@ jobs:
       - name: Install LLVM (Linux)
         # The latest release of LLVM, from the packages of the LLVM project through their script (apt.llvm.org), instead of the older one
         # of Ubuntu: blitzcc compiles the programs of the tests with the 'clang' on the PATH, and the test source-format needs clang-format
-        # 23 or newer. Its bin folder comes first on the PATH of the later steps (clang, clang-format, ld.lld, llvm-ar).
+        # 23 or newer. llvm.sh defaults to the branch that apt.llvm.org calls stable, which stays one major behind the latest release for
+        # months (22 while 23.1 was out); the release branch after it (its "qualification" branch) has the builds of the latest release,
+        # so that one is taken when apt.llvm.org has it. Its bin folder comes first on the PATH of the later steps (clang, clang-format,
+        # ld.lld, llvm-ar).
         if: env.RUN == 'true' && inputs.platform == 'Linux'
         run: |
           wget -qO "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
-          version="$(sed -n 's/^CURRENT_LLVM_STABLE=\([0-9]*\).*/\1/p' "$RUNNER_TEMP/llvm.sh")"
-          [ -n "$version" ] || { echo "::error::llvm.sh names no CURRENT_LLVM_STABLE"; exit 1; }
+          stable="$(sed -n 's/^CURRENT_LLVM_STABLE=\([0-9]*\).*/\1/p' "$RUNNER_TEMP/llvm.sh")"
+          [ -n "$stable" ] || { echo "::error::llvm.sh names no CURRENT_LLVM_STABLE"; exit 1; }
+          codename="$(lsb_release -cs)"
+          version="$stable"
+          if wget -q --spider "https://apt.llvm.org/$codename/dists/llvm-toolchain-$codename-$((stable + 1))/Release"; then
+            version=$((stable + 1))
+          fi
+          echo "LLVM $version (apt.llvm.org's stable branch: $stable)"
           sudo bash "$RUNNER_TEMP/llvm.sh" "$version"
           sudo apt-get install -y --no-install-recommends "clang-format-$version"
           echo "/usr/lib/llvm-$version/bin" >> "$GITHUB_PATH"
