@@ -1715,11 +1715,13 @@ static int compiler_main(int argc, char** argv)
 				copy_shared(family::ffmpeg, "opens movies (needs the libraries of FFmpeg)");
 				copy_shared(family::audio, "opens movies (needs libopus to play Opus sound)");
 			}
+			// A window comes from Graphics or, in programs like those of BlitzPlus, from CreateWindow alone.
+			bool opens_window = (ir.find("@bb_graphics") != std::string::npos) || (ir.find("@bb_create_window") != std::string::npos);
 			// macOS has no Vulkan driver: the runtime ships MoltenVK, which programs that open a window load from their directory.
-			if (apple_target && (ir.find("@bb_graphics") != std::string::npos)) {
+			if (apple_target && opens_window) {
 				copy_shared(family::vulkan, "opens a window (needs MoltenVK, the Vulkan driver of macOS, which a build with BLITZLLVM_BUNDLE_MOLTENVK=OFF lacks)");
 			}
-			if (ir.find("@bb_graphics") != std::string::npos) {
+			if (opens_window) {
 				copy_shared(family::image, "loads images (needs the codec libraries of SDL_image to open AVIF, JPEG XL, TIFF and WebP files)");
 			}
 			if ((ir.find("@bb_compress_bank") != std::string::npos) || (ir.find("@bb_decompress_bank") != std::string::npos)) {

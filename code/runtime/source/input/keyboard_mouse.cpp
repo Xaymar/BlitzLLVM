@@ -115,7 +115,7 @@ namespace bb::gfx {
 #if defined(BB_TEST_HOOKS)
 	// Test programs can't press anything, so BLITZLLVM_TEST_EVENTS (set with SetEnv) does it for them the next time events are
 	// looked at: a list separated by commas of kN (key N, a scancode, goes down and up), mN (mouse button N goes down and
-	// up), wN (the wheel turns by N), fN (the wheel turns by N tenths), rX:Y (the mouse moves by X and Y) and tTEXT (TEXT is typed). dN says that the events after it come from the device with the ID N. +mID and -mID plug in and remove the mouse with that ID, +kID and -kID the same for
+	// up), wN (the wheel turns by N), fN (the wheel turns by N tenths), rX:Y (the mouse moves by X and Y), tTEXT (TEXT is typed) and c (the close box of the window is pressed). dN says that the events after it come from the device with the ID N. +mID and -mID plug in and remove the mouse with that ID, +kID and -kID the same for
 	// keyboards, and +j and -j attach and detach a virtual joystick. It is used up by being read.
 	static void push_test_events()
 	{
@@ -199,6 +199,11 @@ namespace bb::gfx {
 					const char* colon = strchr(item, ':');
 					bb_joy_virtual_input(1, atoi(item + 2), colon ? atoi(colon + 1) : 0);
 				}
+				break;
+			case 'c':
+				event.type            = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+				event.window.windowID = window;
+				SDL_PushEvent(&event);
 				break;
 			case 'w':
 				event.type           = SDL_EVENT_MOUSE_WHEEL;

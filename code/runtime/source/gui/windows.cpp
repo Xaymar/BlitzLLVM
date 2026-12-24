@@ -377,6 +377,14 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 	if (!g) {
 		return;
 	}
+	// The window of a requester is not the program's, which gets no events for it and keeps its active window. Its close box cancels.
+	bool own = requester_window(handle);
+	if (own && ((kind == 3) || (kind == 4))) {
+		if (kind == 3) {
+			cancel_requester();
+		}
+		return;
+	}
 	switch (kind) {
 	case 1:
 		if ((g->shape.x != a) || (g->shape.y != b)) {
@@ -385,7 +393,7 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 			if (!g->minimized && !g->maximized) {
 				lock_layout(*g);
 			}
-			if (g->visible) {
+			if (g->visible && !own) {
 				post_to(event_window_move, handle, 0, a, b);
 			}
 			dirty();
@@ -399,7 +407,7 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 			if (!g->minimized && !g->maximized) {
 				lock_layout(*g);
 			}
-			if (g->visible) {
+			if (g->visible && !own) {
 				post_to(event_window_size, handle, 0, g->shape.w, g->shape.h);
 			}
 			dirty();
@@ -438,7 +446,7 @@ void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
 		if (!g->minimized && !g->maximized) {
 			bb_gui_window_set_shape(g->surface, g->shape.x, g->shape.y, g->shape.w, g->shape.h);
 		}
-		if (g->visible) {
+		if (g->visible && !own) {
 			post_to(event_window_scale, handle, int(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
 		}
 		dirty();

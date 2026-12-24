@@ -40,6 +40,7 @@ int32_t bb_image_height(int32_t handle);
 int32_t bb_millisecs(void);
 int32_t bb_gui_live(void);
 int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
+void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
 }
 
 using blitzllvm::int32_rect_t;
@@ -73,7 +74,9 @@ namespace bb::gui {
 			~drawing_guard()
 			{
 				bb::gfx::state& s = bb::gfx::g;
-				bb_set_buffer(target);
+				// Not with bb_set_buffer, which stops the program when the buffer is gone: a program may free the canvas or image
+				// that it draws into and only choose another buffer later. The original does not look at it until then either.
+				s.target          = target;
 				s.draw2d.color    = color;
 				s.draw2d.clscolor = clscolor;
 				s.draw2d.origin   = origin;
@@ -1223,6 +1226,28 @@ namespace bb::gui {
 			}
 			bb_gui_window_show_picture(g->surface, wait ? 1 : 0);
 		}
+
+		// What was drawn to a canvas is also seen without FlipCanvas when the canvas appears or changes size: the original shows its
+		// buffer whenever Windows asks for the canvas to be painted, which it does then, the next time the program looks at events.
+		// What is drawn after that waits for FlipCanvas.
+		static void paint_canvases(int handle, bool seen)
+		{
+			gadget* g = gadget_of(handle);
+			if (!g) {
+				return;
+			}
+			seen = seen && g->visible && !g->minimized;
+			if (g->kind == K_CANVAS) {
+				int32_vector2_t size = seen ? g->shape.size() : int32_vector2_t{};
+				if (seen && (g->painted_size != size) && g->canvas_image) {
+					bb_copy_rect(0, 0, g->canvas_size.x, g->canvas_size.y, 0, 0, bb_image_buffer(g->canvas_image, 0), bb_image_buffer(g->image, 0));
+				}
+				g->painted_size = size;
+			}
+			for (uint32_t i = 0; i < g->kids.size; i++) {
+				paint_canvases(g->kids[i], seen);
+			}
+		}
 } // namespace drawing
 
 	// The window of the computer that a window is in is drawn and shown right away, for FlipCanvas; wait returns once it was shown.
@@ -1252,6 +1277,7 @@ namespace bb::gui {
 		for (uint32_t i = 0; desk && (i < desk->kids.size); i++) {
 			gadget* k = gadget_of(desk->kids[i]);
 			if (k && k->surface) {
+				drawing::paint_canvases(desk->kids[i], true);
 				drawing::draw_native_window(desk->kids[i], false);
 			}
 		}

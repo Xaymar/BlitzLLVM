@@ -257,6 +257,7 @@ namespace bb::gui {
 		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_size).
 		int canvas_image = 0;
 		int32_vector2_t canvas_size = {};
+		int32_vector2_t painted_size = {}; // The size of the canvas when the window system asked for it last (paint_canvases), 0 by 0 while it is not seen.
 	};
 
 	struct menu {
@@ -388,6 +389,8 @@ namespace bb::gui {
 	extern thread_local bool (*modal_handler)(void const* sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.
 	extern thread_local void (*overlay_draw)(int window, int w, int h);           // What is drawn on top of the gadgets of a window of this size, before they are shown.
 	void render();
+	bool requester_window(int handle); // Whether the window was made for a requester (gui/dialogs.cpp), so that the program is told nothing about it.
+	void cancel_requester();
 	void show_window(int window, bool wait); // Draws one window and shows it now (FlipCanvas); wait returns once it was shown.
 	// Drawing into the window that is being drawn, at its scale, for the requesters: positions are in the units of the program.
 	void gui_fill(int x, int y, int w, int h);

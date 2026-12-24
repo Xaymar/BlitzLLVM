@@ -37,13 +37,15 @@ The buffer of a canvas has 32 bits of color (RGBA8) whatever depth `Graphics` ha
 * A program that flips faster than the display shows the newest picture and never waits.
 * `FlipCanvas c, 1` returns once the window has shown the picture.
 
+A canvas that is new, was hidden or changed size shows its buffer without `FlipCanvas`, the next time the program looks at events (`WaitEvent`, `PeekEvent`). What is drawn after that waits for `FlipCanvas`.
+
 `Flip` shows the window of `Graphics` and leaves canvases alone.
 
 ## Requesters and message boxes
 
 `RequestFile`, `RequestDir`, `Notify`, `Confirm` and `Proceed` are the dialogs and message boxes of the operating system, in front of the active window of the program.
 
-`RequestColor` and `RequestFont` are simpler. The runtime draws them inside the active window of the program, or in a window of their own in the middle of the desktop where none is active. They answer to the mouse in that window and the keys from anywhere. See [RequestColor](RequestColor) and [RequestFont](RequestFont).
+`RequestColor` and `RequestFont` are simpler. The runtime draws them inside the active window of the program, or in a window of their own in the middle of the desktop where none is active or it is too small for them. The program gets no events for that window, and its close box cancels. They answer to the mouse in that window and the keys from anywhere. See [RequestColor](RequestColor) and [RequestFont](RequestFont).
 
 ## Displays with a high density of pixels
 
