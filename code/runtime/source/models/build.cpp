@@ -122,7 +122,9 @@ namespace bb::models {
 	// A normal that goes through a matrix the way the original does it: by the cofactor matrix, whose columns are the cross products
 	// of the other two columns, and without making it one long again. For a turn it is the same, and for a scale of s it is s * s.
 	static vector3 transform_normal(matrix4x4 const & m, vector3 n) {
-		vector3 i = {m[0], m[1], m[2]}, j = {m[4], m[5], m[6]}, k = {m[8], m[9], m[10]};
+		vector3 i = {m[0], m[1], m[2]};
+		vector3 j = {m[4], m[5], m[6]};
+		vector3 k = {m[8], m[9], m[10]};
 		return cross(j, k) * n.x + cross(k, i) * n.y + cross(i, j) * n.z;
 	}
 
@@ -202,7 +204,8 @@ namespace bb::models {
 					vertex_info const & v = node.vertices[original];
 					vertex3d out = {};
 					if (matrix) {
-						vector3 p = transform_point(*matrix, v.pos), n = transform_normal(*matrix, v.normal);
+						vector3 p = transform_point(*matrix, v.pos);
+						vector3 n = transform_normal(*matrix, v.normal);
 						out.x = p[0];
 						out.y = p[1];
 						out.z = p[2];
@@ -514,7 +517,9 @@ namespace bb::models {
 		}
 		// The parts are put together the way the original does it: below a node before the node, which decides in what order the
 		// surfaces are made.
-		buffer<int> first_child, next_sibling, order;
+		buffer<int> first_child;
+		buffer<int> next_sibling;
+		buffer<int> order;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			first_child.push(-1);
 			next_sibling.push(-1);
