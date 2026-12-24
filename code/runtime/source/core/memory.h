@@ -41,34 +41,35 @@
 extern "C" {
 #endif
 
-void*  bb_malloc(size_t size);
-void*  bb_calloc(size_t count, size_t size);
-void*  bb_realloc(void* ptr, size_t size);
-void   bb_free(void* ptr);
-void*  bb_aligned_alloc(size_t alignment, size_t size);           // A power of two; up to 64 from the classes, beyond from the system.
-void*  bb_aligned_realloc(void* ptr, size_t alignment, size_t size); // For blocks of bb_aligned_alloc with the same alignment.
-void   bb_aligned_free(void* ptr);                                  // The same as bb_free.
-size_t bb_malloc_size(void* ptr);        // Usable size of a block of ours; 0 for blocks of the system.
-size_t bb_system_usable_size(void* ptr); // The same for the system allocator (where it can tell).
+	void* bb_malloc(size_t size);
+	void* bb_calloc(size_t count, size_t size);
+	void* bb_realloc(void* ptr, size_t size);
+	void bb_free(void* ptr);
+	void* bb_aligned_alloc(size_t alignment, size_t size); // A power of two; up to 64 from the classes, beyond from the system.
+	void* bb_aligned_realloc(void* ptr, size_t alignment, size_t size); // For blocks of bb_aligned_alloc with the same alignment.
+	void bb_aligned_free(void* ptr); // The same as bb_free.
+	size_t bb_malloc_size(void* ptr); // Usable size of a block of ours; 0 for blocks of the system.
+	size_t bb_system_usable_size(void* ptr); // The same for the system allocator (where it can tell).
 
-// Counters, only kept when BLITZLLVM_DEBUG_ALLOC or BLITZLLVM_DEBUG_ALLOC_STATS is set (see the wiki page Memory).
-typedef struct bb_mem_stats {
-	size_t tiny_spans;
-	size_t small_spans;
-	size_t live_blocks; // Blocks of ours that were not freed (needs BLITZLLVM_DEBUG_ALLOC_STATS).
-	size_t live_bytes;
-	size_t system_blocks; // Blocks passed to the system (needs BLITZLLVM_DEBUG_ALLOC_STATS).
-	size_t released_spans; // Spans that were given back to the system so far.
-	size_t reused_spans;   // Of those, the ones that were taken again.
-	size_t spare_spans;    // Spans that are given back right now.
-} bb_mem_stats;
-void bb_mem_get_stats(bb_mem_stats* out);
+	// Counters, only kept when BLITZLLVM_DEBUG_ALLOC or BLITZLLVM_DEBUG_ALLOC_STATS is set (see the wiki page Memory).
+	typedef struct bb_mem_stats {
+		size_t tiny_spans;
+		size_t small_spans;
+		size_t live_blocks; // Blocks of ours that were not freed (needs BLITZLLVM_DEBUG_ALLOC_STATS).
+		size_t live_bytes;
+		size_t system_blocks; // Blocks passed to the system (needs BLITZLLVM_DEBUG_ALLOC_STATS).
+		size_t released_spans; // Spans that were given back to the system so far.
+		size_t reused_spans; // Of those, the ones that were taken again.
+		size_t spare_spans; // Spans that are given back right now.
+	} bb_mem_stats;
 
-// Gives back the spans that stayed empty for a second. Cheap when called often (it only reads the clock); the work is done at most
-// every 250 ms. Called from Flip and from the places where a program waits.
-void bb_mem_tick(void);
-// The same with a clock of the caller (milliseconds), looking right now. Returns the number of spans that were given back. For tests.
-size_t bb_mem_release_idle(uint32_t now_ms);
+	void bb_mem_get_stats(bb_mem_stats* out);
+
+	// Gives back the spans that stayed empty for a second. Cheap when called often (it only reads the clock); the work is done at most
+	// every 250 ms. Called from Flip and from the places where a program waits.
+	void bb_mem_tick(void);
+	// The same with a clock of the caller (milliseconds), looking right now. Returns the number of spans that were given back. For tests.
+	size_t bb_mem_release_idle(uint32_t now_ms);
 
 #ifdef __cplusplus
 }

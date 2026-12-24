@@ -19,9 +19,6 @@
 // Strings are NUL-terminated UTF-8, where NULL is the empty string. Strings are immutable and currently never freed.
 
 #include <ctype.h>
-#include "core/memory.h"
-#include "core/environment.h"
-#include "core/affinity.h"
 #include <math.h>
 #include <signal.h>
 #include <stdint.h>
@@ -29,6 +26,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "core/affinity.h"
+#include "core/environment.h"
+#include "core/memory.h"
 
 #if defined(_WIN32)
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
@@ -39,19 +39,17 @@ __declspec(dllimport) int __stdcall AttachConsole(unsigned long);
 __declspec(dllimport) int __stdcall IsDebuggerPresent(void);
 __declspec(dllimport) void __stdcall DebugBreak(void);
 #else
-#include <unistd.h>
+	#include <unistd.h>
 #endif
 
-#include "core/internal.h"
 #include "core/handle_check.h"
+#include "core/internal.h"
 
-const char* bb_s(const char* s)
-{
+const char* bb_s(const char* s) {
 	return s ? s : "";
 }
 
-size_t bb_slen(const char* s)
-{
+size_t bb_slen(const char* s) {
 	uint32_t length = 0;
 	if (s) {
 		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
@@ -59,8 +57,7 @@ size_t bb_slen(const char* s)
 	return length & ~BB_STRING_ASCII;
 }
 
-int bb_sascii(const char* s)
-{
+int bb_sascii(const char* s) {
 	uint32_t length = BB_STRING_ASCII;
 	if (s) {
 		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
@@ -68,8 +65,7 @@ int bb_sascii(const char* s)
 	return (length & BB_STRING_ASCII) != 0;
 }
 
-char* bb_set_ascii(char* s)
-{
+char* bb_set_ascii(char* s) {
 	if (s) {
 		uint32_t length;
 		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
@@ -80,8 +76,7 @@ char* bb_set_ascii(char* s)
 }
 
 // A string of the given length (the characters are the caller's to fill in), with the length in front and a NUL after it.
-char* bb_alloc(size_t length)
-{
+char* bb_alloc(size_t length) {
 	if (length > INT32_MAX) {
 		bb_runtime_error("String is too long.");
 	}
@@ -97,15 +92,13 @@ char* bb_alloc(size_t length)
 	return mem;
 }
 
-char* bb_copy(const char* data, size_t length)
-{
+char* bb_copy(const char* data, size_t length) {
 	char* mem = bb_alloc(length);
 	memcpy(mem, data, length);
 	return mem;
 }
 
-void* bb_malloc_or_fail(size_t size)
-{
+void* bb_malloc_or_fail(size_t size) {
 	void* mem = bb_malloc(size);
 	if (!mem) {
 		bb_runtime_error("Out of memory.");
@@ -113,8 +106,7 @@ void* bb_malloc_or_fail(size_t size)
 	return mem;
 }
 
-void* bb_calloc_or_fail(size_t count, size_t size)
-{
+void* bb_calloc_or_fail(size_t count, size_t size) {
 	void* mem = bb_calloc(count, size);
 	if (!mem) {
 		bb_runtime_error("Out of memory.");
@@ -122,8 +114,7 @@ void* bb_calloc_or_fail(size_t count, size_t size)
 	return mem;
 }
 
-void* bb_realloc_or_fail(void* ptr, size_t size)
-{
+void* bb_realloc_or_fail(void* ptr, size_t size) {
 	void* mem = bb_realloc(ptr, size);
 	if (!mem) {
 		bb_runtime_error("Out of memory.");
@@ -132,8 +123,7 @@ void* bb_realloc_or_fail(void* ptr, size_t size)
 }
 
 // The zeroed memory of an array of a function that is too big for the stack. The function frees it with bb_free when it ends.
-void* bb_array_alloc(int64_t count, int64_t size)
-{
+void* bb_array_alloc(int64_t count, int64_t size) {
 	void* mem = bb_calloc((size_t)count, (size_t)size);
 	if (!mem) {
 		bb_runtime_error("Out of memory.");
@@ -141,8 +131,7 @@ void* bb_array_alloc(int64_t count, int64_t size)
 	return mem;
 }
 
-void bb_str_free(const char* s)
-{
+void bb_str_free(const char* s) {
 	if (s) {
 		uint32_t word;
 		memcpy(&word, s - BB_STRING_HEADER, sizeof(word));
@@ -160,12 +149,11 @@ void bb_str_free(const char* s)
 // statement that made them is done. Variables, fields and array elements own a copy of what they were given, which is
 // freed when they are given something else, or when what they are in goes away.
 ////////////////////////////////////////////////////////////////////////////////
-static char** bb_pool      = NULL;
+static char** bb_pool = NULL;
 static size_t bb_pool_size = 0;
-static size_t bb_pool_cap  = 0;
+static size_t bb_pool_cap = 0;
 
-char* bb_own(const char* s)
-{
+char* bb_own(const char* s) {
 	size_t length = bb_slen(s);
 	if (!length) {
 		return NULL; // The empty string needs no memory.
@@ -174,11 +162,10 @@ char* bb_own(const char* s)
 	return bb_sascii(s) ? bb_set_ascii(own) : own;
 }
 
-void bb_pool_push(char* s)
-{
+void bb_pool_push(char* s) {
 	if (bb_pool_size == bb_pool_cap) {
 		bb_pool_cap = bb_pool_cap ? bb_pool_cap * 2 : 256;
-		bb_pool     = (char**)bb_realloc(bb_pool, bb_pool_cap * sizeof(char*));
+		bb_pool = (char**)bb_realloc(bb_pool, bb_pool_cap * sizeof(char*));
 		if (!bb_pool) {
 			fputs("Out of memory.\n", stderr);
 			exit(1);
@@ -188,30 +175,26 @@ void bb_pool_push(char* s)
 }
 
 // Makes a string that a function returned a temporary.
-const char* bb_str_temp(const char* s)
-{
+const char* bb_str_temp(const char* s) {
 	if (s) {
 		bb_pool_push((char*)s);
 	}
 	return s;
 }
 
-int32_t bb_str_mark(void)
-{
+int32_t bb_str_mark(void) {
 	return (int32_t)bb_pool_size;
 }
 
 // Frees the temporaries that were made since the mark.
-void bb_str_release(int32_t mark)
-{
+void bb_str_release(int32_t mark) {
 	while (bb_pool_size > (size_t)mark) {
 		bb_str_free(bb_pool[--bb_pool_size]);
 	}
 }
 
 // For what a variable, field or element gets: its own copy, and the old one is freed.
-const char* bb_str_assign(const char* old, const char* value)
-{
+const char* bb_str_assign(const char* old, const char* value) {
 	// A temporary that was just made (s = s + "x" gives the concatenation) is not copied, the variable takes it over.
 	if (bb_slen(value) && bb_pool_size && (bb_pool[bb_pool_size - 1] == value)) {
 		bb_pool_size--;
@@ -224,18 +207,15 @@ const char* bb_str_assign(const char* old, const char* value)
 }
 
 // For what a userlib gives back: a C string, which is copied into a string of the program.
-const char* bb_str_from_c(const char* value)
-{
+const char* bb_str_from_c(const char* value) {
 	return (value && *value) ? bb_copy(value, strlen(value)) : NULL;
 }
 
-const char* bb_str_dup(const char* value)
-{
+const char* bb_str_dup(const char* value) {
 	return bb_own(value);
 }
 
-void bb_str_free_array(const char** elements, int32_t count)
-{
+void bb_str_free_array(const char** elements, int32_t count) {
 	for (int32_t i = 0; i < count; i++) {
 		bb_str_free(elements[i]);
 		elements[i] = NULL;
@@ -243,8 +223,7 @@ void bb_str_free_array(const char** elements, int32_t count)
 }
 
 // What a function gives back: a copy that lives on as a temporary of whoever called, after those of the function are freed.
-const char* bb_str_return(const char* value, int32_t mark)
-{
+const char* bb_str_return(const char* value, int32_t mark) {
 	char* copy = bb_own(value);
 	bb_str_release(mark);
 	if (copy) {
@@ -262,14 +241,12 @@ extern void bb_set_arguments(int32_t argc, char** argv);
 // Programs are built for the GUI subsystem, which has no console of its own and so no standard handles. If the program was
 // started from a terminal, use that console for the handles that were not redirected; if it was not, there is none and
 // Print, DebugLog and friends go nowhere, like in the originals.
-static int bb_valid_handle(unsigned long which)
-{
+static int bb_valid_handle(unsigned long which) {
 	void* handle = GetStdHandle(which);
 	return handle && handle != (void*)(intptr_t)-1;
 }
 
-static void bb_attach_console(void)
-{
+static void bb_attach_console(void) {
 	int in = bb_valid_handle((unsigned long)-10), out = bb_valid_handle((unsigned long)-11), err = bb_valid_handle((unsigned long)-12);
 	if (in && out && err) {
 		return;
@@ -293,20 +270,17 @@ static void bb_attach_console(void)
 static int32_t bb_debug_build = 0;
 
 // A program compiled with -d says so, which is what the checks of the runtime that only a debug build has look at.
-void bb_set_debug(int32_t debug)
-{
+void bb_set_debug(int32_t debug) {
 	bb_debug_build = debug;
 }
 
-int32_t bb_is_debug(void)
-{
+int32_t bb_is_debug(void) {
 	return bb_debug_build;
 }
 
 void bb_process_watch_parent(void);
 
-void bb_init(int32_t argc, char** argv)
-{
+void bb_init(int32_t argc, char** argv) {
 	bb_time_start(); // The count of Microseconds starts here.
 	bb_env_snapshot();
 	bb_process_watch_parent();
@@ -337,8 +311,7 @@ static __declspec(thread) bb_runtime bb_the_runtime;
 static _Thread_local bb_runtime bb_the_runtime;
 #endif
 
-void bb_on_exit(void (*hook)(void))
-{
+void bb_on_exit(void (*hook)(void)) {
 	bb_runtime* rt = &bb_the_runtime;
 	for (int i = 0; i < rt->exit_hook_count; i++) {
 		if (rt->exit_hooks[i] == hook) {
@@ -346,20 +319,19 @@ void bb_on_exit(void (*hook)(void))
 		}
 	}
 	if (rt->exit_hook_count == rt->exit_hook_capacity) {
-		int   capacity = rt->exit_hook_capacity ? rt->exit_hook_capacity * 2 : 16;
-		void* grown    = bb_realloc((void*)rt->exit_hooks, (size_t)capacity * sizeof(rt->exit_hooks[0]));
+		int capacity = rt->exit_hook_capacity ? rt->exit_hook_capacity * 2 : 16;
+		void* grown = bb_realloc((void*)rt->exit_hooks, (size_t)capacity * sizeof(rt->exit_hooks[0]));
 		if (!grown) {
 			fputs("Out of memory.\n", stderr);
 			exit(1);
 		}
-		rt->exit_hooks         = (void (**)(void))grown;
+		rt->exit_hooks = (void (**)(void))grown;
 		rt->exit_hook_capacity = capacity;
 	}
 	rt->exit_hooks[rt->exit_hook_count++] = hook;
 }
 
-void bb_shutdown(void)
-{
+void bb_shutdown(void) {
 	bb_runtime* rt = &bb_the_runtime;
 	if (rt->shutting_down) {
 		return; // A teardown that fails must not start another one.
@@ -371,20 +343,17 @@ void bb_shutdown(void)
 	}
 }
 
-void bb_exit(void)
-{
+void bb_exit(void) {
 	bb_shutdown();
 	exit(0);
 }
 
-void bb_end(void)
-{
+void bb_end(void) {
 	bb_exit();
 }
 
 // `End code`: ends the program like End, with that exit code. Linux and macOS only keep its lowest 8 bits (0 to 255).
-void bb_end_code(int32_t code)
-{
+void bb_end_code(int32_t code) {
 	bb_shutdown();
 	exit(code);
 }
@@ -393,8 +362,7 @@ void bb_end_code(int32_t code)
 // runs, and the runtime is taken down in one place again, however the program ends.
 int32_t bb_program(void);
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	bb_init(argc, argv);
 	int32_t result = bb_program();
 	bb_shutdown();
@@ -404,8 +372,7 @@ int main(int argc, char** argv)
 // A runtime error of a program built with -d is a breakpoint: with a debugger attached, it stops there, with the call stack of the
 // error, and the program ends when the debugger lets it go on. Without a debugger nothing is raised, as the signal would kill the
 // program before it could show its message.
-static void bb_debug_break(void)
-{
+static void bb_debug_break(void) {
 	if (!bb_debug_build) {
 		return;
 	}
@@ -417,7 +384,7 @@ static void bb_debug_break(void)
 	FILE* status = fopen("/proc/self/status", "r");
 	if (status) {
 		char line[128];
-		int  traced = 0;
+		int traced = 0;
 		while (fgets(line, sizeof(line), status)) {
 			if (strncmp(line, "TracerPid:", 10) == 0) {
 				traced = atoi(line + 10) != 0;
@@ -440,8 +407,7 @@ const char* bb_source_location = NULL;
 // noreturn and cold, here and where the other files declare it: the compiler then puts the error paths of every check behind
 // the end of the function, keeps the checked path straight (branches not taken, which cost nothing), and does not save registers
 // for a call that never comes back.
-__attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
-{
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message) {
 	fflush(stdout);
 	fputs("Runtime Error: ", stderr);
 	bb_console_write(stderr, bb_s(message), strlen(bb_s(message)));
@@ -457,8 +423,7 @@ __attribute__((noreturn, cold)) void bb_runtime_error(const char* message)
 	exit(1);
 }
 
-__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle)
-{
+__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle) {
 	char message[160];
 	if (handle == 0) {
 		snprintf(message, sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
@@ -468,8 +433,7 @@ __attribute__((noreturn, cold)) void bb_handle_error(const char* what, const cha
 	bb_runtime_error(message);
 }
 
-void bb_check_div(int64_t divisor)
-{
+void bb_check_div(int64_t divisor) {
 	if (divisor == 0) {
 		bb_runtime_error("Integer divide by zero");
 	}

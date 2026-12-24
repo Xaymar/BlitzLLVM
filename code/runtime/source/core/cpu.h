@@ -27,59 +27,59 @@
 extern "C" {
 #endif
 
-enum {
-	// x86 and x86-64
-	BB_CPU_SSE3     = 1ull << 0,
-	BB_CPU_SSSE3    = 1ull << 1,
-	BB_CPU_SSE41    = 1ull << 2,
-	BB_CPU_SSE42    = 1ull << 3,
-	BB_CPU_POPCNT   = 1ull << 4,
-	BB_CPU_AVX      = 1ull << 5,
-	BB_CPU_AVX2     = 1ull << 6,
-	BB_CPU_FMA      = 1ull << 7,
-	BB_CPU_F16C     = 1ull << 8,
-	BB_CPU_BMI1     = 1ull << 9,
-	BB_CPU_BMI2     = 1ull << 10,
-	BB_CPU_LZCNT    = 1ull << 11,
-	BB_CPU_PCLMUL   = 1ull << 12,
-	BB_CPU_AES      = 1ull << 13,
-	BB_CPU_AVX512F  = 1ull << 14,
-	BB_CPU_AVX512BW = 1ull << 15,
-	BB_CPU_AVX512CD = 1ull << 16,
-	BB_CPU_AVX512DQ = 1ull << 17,
-	BB_CPU_AVX512VL = 1ull << 18,
+	enum {
+		// x86 and x86-64
+		BB_CPU_SSE3 = 1ull << 0,
+		BB_CPU_SSSE3 = 1ull << 1,
+		BB_CPU_SSE41 = 1ull << 2,
+		BB_CPU_SSE42 = 1ull << 3,
+		BB_CPU_POPCNT = 1ull << 4,
+		BB_CPU_AVX = 1ull << 5,
+		BB_CPU_AVX2 = 1ull << 6,
+		BB_CPU_FMA = 1ull << 7,
+		BB_CPU_F16C = 1ull << 8,
+		BB_CPU_BMI1 = 1ull << 9,
+		BB_CPU_BMI2 = 1ull << 10,
+		BB_CPU_LZCNT = 1ull << 11,
+		BB_CPU_PCLMUL = 1ull << 12,
+		BB_CPU_AES = 1ull << 13,
+		BB_CPU_AVX512F = 1ull << 14,
+		BB_CPU_AVX512BW = 1ull << 15,
+		BB_CPU_AVX512CD = 1ull << 16,
+		BB_CPU_AVX512DQ = 1ull << 17,
+		BB_CPU_AVX512VL = 1ull << 18,
 
-	// arm64 (NEON is always there, it is part of AArch64)
-	BB_CPU_NEON     = 1ull << 32,
-	BB_CPU_CRC32    = 1ull << 33,
-	BB_CPU_ARM_AES  = 1ull << 34,
-	BB_CPU_PMULL    = 1ull << 35,
-	BB_CPU_DOTPROD  = 1ull << 36,
-	BB_CPU_FP16     = 1ull << 37,
-	BB_CPU_I8MM     = 1ull << 38,
-	BB_CPU_BF16     = 1ull << 39,
-	BB_CPU_LSE      = 1ull << 40,
-	BB_CPU_SVE      = 1ull << 41,
-	BB_CPU_SVE2     = 1ull << 42,
-};
+		// arm64 (NEON is always there, it is part of AArch64)
+		BB_CPU_NEON = 1ull << 32,
+		BB_CPU_CRC32 = 1ull << 33,
+		BB_CPU_ARM_AES = 1ull << 34,
+		BB_CPU_PMULL = 1ull << 35,
+		BB_CPU_DOTPROD = 1ull << 36,
+		BB_CPU_FP16 = 1ull << 37,
+		BB_CPU_I8MM = 1ull << 38,
+		BB_CPU_BF16 = 1ull << 39,
+		BB_CPU_LSE = 1ull << 40,
+		BB_CPU_SVE = 1ull << 41,
+		BB_CPU_SVE2 = 1ull << 42,
+	};
 
-/** The features the program may use: what the CPU has, lowered by BLITZLLVM_TEST_CPU. */
-uint64_t bb_cpu_features(void);
+	/** The features the program may use: what the CPU has, lowered by BLITZLLVM_TEST_CPU. */
+	uint64_t bb_cpu_features(void);
 
-/** Whether all of the features in mask (BB_CPU_*) can be used. */
-int bb_cpu_has(uint64_t mask);
+	/** Whether all of the features in mask (BB_CPU_*) can be used. */
+	int bb_cpu_has(uint64_t mask);
 
-/** "x86_64", "x86", "arm64" or "unknown". */
-const char* bb_cpu_architecture(void);
+	/** "x86_64", "x86", "arm64" or "unknown". */
+	const char* bb_cpu_architecture(void);
 
-/** x86-64: "baseline", "v2", "v3" or "v4", the highest x86-64 microarchitecture level whose features are all usable. Other CPUs: "baseline". */
-const char* bb_cpu_level(void);
+	/** x86-64: "baseline", "v2", "v3" or "v4", the highest x86-64 microarchitecture level whose features are all usable. Other CPUs: "baseline". */
+	const char* bb_cpu_level(void);
 
-/** Writes the architecture, level and the names of the usable features to buffer (always terminated), such as "x86_64 v3: sse3 ssse3 ...". Returns the length it needs. */
-size_t bb_cpu_describe(char* buffer, size_t size);
+	/** Writes the architecture, level and the names of the usable features to buffer (always terminated), such as "x86_64 v3: sse3 ssse3 ...". Returns the length it needs. */
+	size_t bb_cpu_describe(char* buffer, size_t size);
 
-/** Which features are usable if the CPU had exactly the given ones and the given BLITZLLVM_TEST_CPU value (NULL for none). Exposed to test the rules without that CPU. */
-uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int* unknown);
+	/** Which features are usable if the CPU had exactly the given ones and the given BLITZLLVM_TEST_CPU value (NULL for none). Exposed to test the rules without that CPU. */
+	uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int* unknown);
 
 #ifdef __cplusplus
 }

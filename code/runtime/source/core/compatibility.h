@@ -10,7 +10,7 @@
 #pragma once
 
 #if defined(BLITZLLVM_COMPATIBILITY)
-#define BB_COMPATIBILITY 1
+	#define BB_COMPATIBILITY 1
 #else
-#define BB_COMPATIBILITY 0
+	#define BB_COMPATIBILITY 0
 #endif

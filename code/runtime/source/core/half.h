@@ -20,8 +20,7 @@
 
 // Every case is computed and the right one picked, which compiles to selects instead of branches: values that change between ranges
 // (as in pixel data) then cost no mispredicted branch.
-static inline uint16_t bb_float_to_half(float value)
-{
+static inline uint16_t bb_float_to_half(float value) {
 	uint32_t bits;
 	memcpy(&bits, &value, 4);
 	uint32_t abs = bits & 0x7FFFFFFFu;
@@ -30,21 +29,20 @@ static inline uint16_t bb_float_to_half(float value)
 	uint32_t normal = (abs - 0x38000000u + 0xFFFu + ((abs >> 13) & 1u)) >> 13;
 	// Subnormal half and zero: adding 0.5 lines the half's mantissa up with the low bits of the float, and the FPU rounds to nearest
 	// even. A float below 2^-25 becomes 0.5, which is a zero half.
-	float    shifted;
+	float shifted;
 	uint32_t small;
 	memcpy(&shifted, &abs, 4);
 	shifted += 0.5f;
 	memcpy(&small, &shifted, 4);
 	small -= 0x3F000000u;
 	uint32_t result = (abs < 0x38800000u) ? small : normal;
-	result          = (abs >= 0x47800000u) ? 0x7C00u : result;                              // 65536 or more, and infinity.
-	result          = (abs > 0x7F800000u) ? (0x7E00u | ((abs >> 13) & 0x1FFu)) : result; // NaN keeps the top of its payload.
+	result = (abs >= 0x47800000u) ? 0x7C00u : result; // 65536 or more, and infinity.
+	result = (abs > 0x7F800000u) ? (0x7E00u | ((abs >> 13) & 0x1FFu)) : result; // NaN keeps the top of its payload.
 	return (uint16_t)(result | ((bits >> 16) & 0x8000u));
 }
 
-static inline float bb_half_to_float(uint16_t half)
-{
-	uint32_t sign     = ((uint32_t)half & 0x8000u) << 16;
+static inline float bb_half_to_float(uint16_t half) {
+	uint32_t sign = ((uint32_t)half & 0x8000u) << 16;
 	uint32_t exponent = (half >> 10) & 0x1Fu;
 	uint32_t mantissa = half & 0x3FFu;
 	uint32_t bits;

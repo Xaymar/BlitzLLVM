@@ -31,36 +31,36 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-const char* bb_s(const char* s);
-size_t      bb_slen(const char* s);
-int         bb_sascii(const char* s);  // 1 if the string is known to be ASCII (the empty string is).
-char*       bb_set_ascii(char* s);     // Marks a string that was just made as ASCII, and returns it.
-char*       bb_alloc(size_t length);
-char*       bb_copy(const char* data, size_t length);
-char*       bb_own(const char* s);
-void        bb_str_forget(const char* s); // Forgets the places remembered for a string that is freed or written again.
-void        bb_pool_push(char* s);
-__attribute__((noreturn, cold)) void        bb_runtime_error(const char* message);
-// Allocation that ends the program with the runtime error "Out of memory." instead of returning NULL.
-void*       bb_malloc_or_fail(size_t size);
-void*       bb_calloc_or_fail(size_t count, size_t size);
-void*       bb_realloc_or_fail(void* ptr, size_t size);
-void        bb_debug_log(const char* text);
-// Writes length bytes of Windows-1252 text (a string of the program) to the console as UTF-8, which is what terminals and the
-// Windows console (set to code page 65001) show.
-void        bb_console_write(FILE* stream, const char* text, size_t length);
-// Windows-1252 text as NUL-terminated UTF-16 from bb_malloc, for the W functions of Windows (every character of Windows-1252
-// is one UTF-16 unit), so that what is shown does not depend on the code page the system is set to.
-uint16_t*   bb_text_to_utf16(const char* text, size_t length);
-void        bb_log_text(const char* text);
-void        bb_str_free(const char* s);
-// Starts the count of Microseconds (bb_init does, at the start of the program); without it the count starts at the first call.
-void        bb_time_start(void);
-// Print, Write and Input show their text in the window of Graphics when there is one. They reach the graphics part of the runtime
-// only through these, which Graphics sets: a program that never opens a window then links none of the renderer (SDL, Vulkan,
-// shaders, image loaders), which a direct call would pull in. They return 0 / NULL when there is no window to show it in.
-extern int32_t (*bb_screen_print_hook)(const char* s, int32_t newline);
-extern const char* (*bb_screen_input_hook)(const char* prompt);
+	const char* bb_s(const char* s);
+	size_t bb_slen(const char* s);
+	int bb_sascii(const char* s); // 1 if the string is known to be ASCII (the empty string is).
+	char* bb_set_ascii(char* s); // Marks a string that was just made as ASCII, and returns it.
+	char* bb_alloc(size_t length);
+	char* bb_copy(const char* data, size_t length);
+	char* bb_own(const char* s);
+	void bb_str_forget(const char* s); // Forgets the places remembered for a string that is freed or written again.
+	void bb_pool_push(char* s);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	// Allocation that ends the program with the runtime error "Out of memory." instead of returning NULL.
+	void* bb_malloc_or_fail(size_t size);
+	void* bb_calloc_or_fail(size_t count, size_t size);
+	void* bb_realloc_or_fail(void* ptr, size_t size);
+	void bb_debug_log(const char* text);
+	// Writes length bytes of Windows-1252 text (a string of the program) to the console as UTF-8, which is what terminals and the
+	// Windows console (set to code page 65001) show.
+	void bb_console_write(FILE* stream, const char* text, size_t length);
+	// Windows-1252 text as NUL-terminated UTF-16 from bb_malloc, for the W functions of Windows (every character of Windows-1252
+	// is one UTF-16 unit), so that what is shown does not depend on the code page the system is set to.
+	uint16_t* bb_text_to_utf16(const char* text, size_t length);
+	void bb_log_text(const char* text);
+	void bb_str_free(const char* s);
+	// Starts the count of Microseconds (bb_init does, at the start of the program); without it the count starts at the first call.
+	void bb_time_start(void);
+	// Print, Write and Input show their text in the window of Graphics when there is one. They reach the graphics part of the runtime
+	// only through these, which Graphics sets: a program that never opens a window then links none of the renderer (SDL, Vulkan,
+	// shaders, image loaders), which a direct call would pull in. They return 0 / NULL when there is no window to show it in.
+	extern int32_t (*bb_screen_print_hook)(const char* s, int32_t newline);
+	extern const char* (*bb_screen_input_hook)(const char* prompt);
 #ifdef __cplusplus
 }
 #endif

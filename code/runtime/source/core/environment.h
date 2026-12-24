@@ -13,18 +13,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// The variables are read once, when the program starts (bb_init calls this); SetEnv in the program does not change them.
-void bb_env_snapshot(void);
+	// The variables are read once, when the program starts (bb_init calls this); SetEnv in the program does not change them.
+	void bb_env_snapshot(void);
 
-// The value of the variable, or NULL if it is not set (or empty).
-const char* bb_env(const char* name);
+	// The value of the variable, or NULL if it is not set (or empty).
+	const char* bb_env(const char* name);
 
-// The variable as a switch; fallback is what is returned when it is not set.
-int32_t bb_env_bool(const char* name, int32_t fallback);
+	// The variable as a switch; fallback is what is returned when it is not set.
+	int32_t bb_env_bool(const char* name, int32_t fallback);
 
-// The variable as a number; fallback is what is returned when it is not set or not a number.
-double  bb_env_double(const char* name, double fallback);
-int32_t bb_env_int(const char* name, int32_t fallback);
+	// The variable as a number; fallback is what is returned when it is not set or not a number.
+	double bb_env_double(const char* name, double fallback);
+	int32_t bb_env_int(const char* name, int32_t fallback);
 #ifdef __cplusplus
 }
 #endif

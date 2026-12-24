@@ -18,18 +18,22 @@
 #include <atomic>
 #include <cstdint>
 
-namespace bb { struct surface; struct vertex3d; struct vertex3d_second; }
+namespace bb {
+	struct surface;
+	struct vertex3d;
+	struct vertex3d_second;
+} // namespace bb
 
 namespace bb::gfx {
 	// Work that a loader thread does, see graphics/async.cpp. run() only decodes (and, for models, makes the buffers of surfaces with
 	// surface_prebuild): it never touches the tables or the queues.
 	struct load_job {
 		virtual ~load_job() = default;
-		virtual void run()  = 0;
+		virtual void run() = 0;
 		// 0 waiting, 1 running, 2 done, 3 given up while it waited (the loader thread that takes it deletes it). A loader thread
 		// takes a job by changing 0 to 1, async_discard gives it up by changing 0 to 3: only one of them can.
-		std::atomic<uint32_t> state{ 0 };
-		bool                  ok = false; // Decoded without an error, set by run().
+		std::atomic<uint32_t> state{0};
+		bool ok = false; // Decoded without an error, set by run().
 	};
 
 	/** Loading on other threads. Off, LoadTexture, LoadImage, LoadMesh and LoadAnimMesh finish before they return. */
@@ -47,7 +51,7 @@ namespace bb::gfx {
 	 * which case the surface uploads as usual. A result has to be given to surface_adopt or surface_prebuild_drop.
 	 */
 	void* surface_prebuild(const bb::vertex3d* vertices, const bb::vertex3d_second* second, uint32_t vertex_count, const uint32_t* indices, uint32_t index_count);
-	void  surface_prebuild_drop(void* buffers);
+	void surface_prebuild_drop(void* buffers);
 	/** Main thread: the surface draws with the buffers, whose contents have to be what its vertices and indices say. False if they are gone (the window closed), then nothing changed. */
-	bool  surface_adopt(bb::surface& s, void* buffers);
+	bool surface_adopt(bb::surface& s, void* buffers);
 } // namespace bb::gfx

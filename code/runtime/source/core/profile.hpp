@@ -21,24 +21,24 @@
 namespace bb {
 	enum profile_slot { PROFILE_UPDATE_WORLD, PROFILE_ANIMATION, PROFILE_RENDER_WORLD, PROFILE_IN_VIEW, PROFILE_COPY_RECT, PROFILE_FLIP, PROFILE_DELAY, PROFILE_SCAN, PROFILE_COLLECT, PROFILE_DRAWS, PROFILE_GROUP, PROFILE_RECORD, PROFILE_COUNT };
 
-	inline bool              profile_compiled = false; // The program was compiled with --profile (or -d), so the commands of profiling work.
-	inline bool              profile_enabled = false;  // The timers run right now (profile_compiled, and not turned off by ProfileEnable).
-	inline double            profile_slow_ms = 0.0;    // Frames that take longer than this are listed (ProfileSlow), 0 is off.
-	inline bool              profile_report  = false;  // Flip prints the fps and the timers once a second (ProfileFPS).
-	inline bool              profile_symbols = false; // The program was built with -g or -d, so addresses can be turned into names.
-	inline volatile uint32_t profile_frame   = 0;     // How many Flips there were, which the call stacks of the sampler are tagged with.
-	inline uint64_t          profile_ticks[PROFILE_COUNT] = {};
-	inline const char* const profile_names[PROFILE_COUNT] = { "UpdateWorld", "animation", "RenderWorld", "EntityInView", "CopyRect", "Flip", "Delay", "  RenderWorld: lights+cameras", "  RenderWorld: collect", "  RenderWorld: draws", "  RenderWorld: sort+group", "  record commands" };
+	inline bool profile_compiled = false; // The program was compiled with --profile (or -d), so the commands of profiling work.
+	inline bool profile_enabled = false; // The timers run right now (profile_compiled, and not turned off by ProfileEnable).
+	inline double profile_slow_ms = 0.0; // Frames that take longer than this are listed (ProfileSlow), 0 is off.
+	inline bool profile_report = false; // Flip prints the fps and the timers once a second (ProfileFPS).
+	inline bool profile_symbols = false; // The program was built with -g or -d, so addresses can be turned into names.
+	inline volatile uint32_t profile_frame = 0; // How many Flips there were, which the call stacks of the sampler are tagged with.
+	inline uint64_t profile_ticks[PROFILE_COUNT] = {};
+	inline const char* const profile_names[PROFILE_COUNT] = {"UpdateWorld", "animation", "RenderWorld", "EntityInView", "CopyRect", "Flip", "Delay", "  RenderWorld: lights+cameras", "  RenderWorld: collect", "  RenderWorld: draws", "  RenderWorld: sort+group", "  record commands"};
 
 	// What is counted instead of timed, because it can make the GPU (not the CPU) late: the times the program waited until the GPU had done
 	// everything that was sent (a read back, a texture freed, a new swapchain), blocks of video memory that were taken from or given back to
 	// the driver, and pipelines that were built. Any thread can count them.
 	enum profile_event { PROFILE_GPU_DRAINS, PROFILE_MEMORY_BLOCKS, PROFILE_MEMORY_FREED, PROFILE_PIPELINES, PROFILE_EVENTS };
-	inline std::atomic<uint32_t> profile_events[PROFILE_EVENTS] = {};
-	inline const char* const     profile_event_names[PROFILE_EVENTS] = { "gpu drains", "memory blocks", "memory freed", "pipelines built" };
 
-	inline void profile_count(profile_event event)
-	{
+	inline std::atomic<uint32_t> profile_events[PROFILE_EVENTS] = {};
+	inline const char* const profile_event_names[PROFILE_EVENTS] = {"gpu drains", "memory blocks", "memory freed", "pipelines built"};
+
+	inline void profile_count(profile_event event) {
 		if (profile_enabled) {
 			profile_events[event].fetch_add(1, std::memory_order_relaxed);
 		}
@@ -52,25 +52,28 @@ namespace bb {
 	extern const char* const profile_item_names[PROFILE_ITEMS];
 
 	// Everything that profiling says goes through profile_print: to stderr, or to the file of ProfileOutput.
-	void        profile_print(const char* format, ...);
-	void        profile_set_output(const char* path);
-	void        profile_section_start(const char* key);
-	void        profile_section_end(const char* key);
-	int         profile_section_count();
+	void profile_print(const char* format, ...);
+	void profile_set_output(const char* path);
+	void profile_section_start(const char* key);
+	void profile_section_end(const char* key);
+	int profile_section_count();
 	const char* profile_section_key(int index);
-	double      profile_section_last(int index);
-	double      profile_section_total(int index);
+	double profile_section_last(int index);
+	double profile_section_total(int index);
 	const char* profile_item_name(int item); // The names of the runtime first, then the keys of the sections.
-	void        profile_set_last_frame(uint32_t number, const double* values);
-	int         profile_last_frame_number();
-	float       profile_last_frame_value(const char* key);
+	void profile_set_last_frame(uint32_t number, const double* values);
+	int profile_last_frame_number();
+	float profile_last_frame_value(const char* key);
 
 	struct profile_scope {
-		int      slot;
+		int slot;
 		uint64_t start;
-		explicit profile_scope(int s) : slot(s), start(profile_enabled ? SDL_GetPerformanceCounter() : 0) {}
-		~profile_scope()
-		{
+
+		explicit profile_scope(int s)
+			: slot(s),
+			  start(profile_enabled ? SDL_GetPerformanceCounter() : 0) {}
+
+		~profile_scope() {
 			if (profile_enabled) {
 				profile_ticks[slot] += SDL_GetPerformanceCounter() - start;
 			}
@@ -81,10 +84,10 @@ namespace bb {
 #define BB_PROFILE_NOW() (bb::profile_enabled ? SDL_GetPerformanceCounter() : uint64_t(0))
 
 #ifdef _WIN32
-#include <windows.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include "core/environment.h"
+	#include <stdio.h>
+	#include <stdlib.h>
+	#include <windows.h>
+	#include "core/environment.h"
 
 namespace bb {
 	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.
@@ -97,35 +100,38 @@ namespace bb {
 	// The call stacks (x64 only, and only when the program has symbols) go to <file>.stacks: a header, then one record per sample, in the order of <file>.
 	// All numbers are little endian. The first address of a record is where the sample was; the others are the return addresses of its callers.
 	constexpr int STACK_FRAMES = 8;
-#pragma pack(push, 1)
+	#pragma pack(push, 1)
+
 	struct stack_header {
-		char     magic[4];   // "BBST"
-		uint32_t version;    // 1
+		char magic[4]; // "BBST"
+		uint32_t version; // 1
 		uint32_t max_frames; // STACK_FRAMES: how many addresses a record has room for
-		uint64_t base;       // Where the program is loaded, like the first number of <file>
+		uint64_t base; // Where the program is loaded, like the first number of <file>
 	};
+
 	struct stack_sample {
-		uint32_t  frame;                // How many Flips there were before the sample
-		uint32_t  depth;                // How many of the addresses are used
-		uint64_t  microseconds;         // Since the sampler started
+		uint32_t frame; // How many Flips there were before the sample
+		uint32_t depth; // How many of the addresses are used
+		uint64_t microseconds; // Since the sampler started
 		uintptr_t frames[STACK_FRAMES]; // Addresses (pointer sized, 64 bit here)
 	};
-#pragma pack(pop)
 
-#if defined(_M_X64) || defined(__x86_64__)
+	#pragma pack(pop)
+
+	#if defined(_M_X64) || defined(__x86_64__)
 	inline bool stack_walking_supported = true;
+
 	// Unwinds with the tables of the program (RtlLookupFunctionEntry), so it needs no frame pointers.
-	inline uint32_t walk_stack(CONTEXT context, uintptr_t* frames)
-	{
+	inline uint32_t walk_stack(CONTEXT context, uintptr_t* frames) {
 		uint32_t depth = 0;
 		while (depth < STACK_FRAMES) {
 			frames[depth++] = uintptr_t(context.Rip);
-			DWORD64            image   = 0;
-			PRUNTIME_FUNCTION  entry   = RtlLookupFunctionEntry(context.Rip, &image, nullptr);
+			DWORD64 image = 0;
+			PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(context.Rip, &image, nullptr);
 			if (!entry) {
 				break;
 			}
-			PVOID  handler_data;
+			PVOID handler_data;
 			DWORD64 frame;
 			RtlVirtualUnwind(UNW_FLAG_NHANDLER, image, context.Rip, entry, &context, &handler_data, &frame, nullptr);
 			if (!context.Rip) {
@@ -134,19 +140,21 @@ namespace bb {
 		}
 		return depth;
 	}
-#else
+	#else
 	inline bool stack_walking_supported = false;
-	inline uint32_t walk_stack(CONTEXT&, uintptr_t*) { return 0; }
-#endif
+
+	inline uint32_t walk_stack(CONTEXT&, uintptr_t*) {
+		return 0;
+	}
+	#endif
 	inline bool stack_walking = false;
 
-	inline DWORD WINAPI sampler_main(LPVOID)
-	{
+	inline DWORD WINAPI sampler_main(LPVOID) {
 		static uintptr_t samples[1 << 20];
 		static stack_sample stacks[1 << 20];
-		size_t           count = 0;
-		size_t           stacks_written = 0;
-		LARGE_INTEGER    frequency, begin;
+		size_t count = 0;
+		size_t stacks_written = 0;
+		LARGE_INTEGER frequency, begin;
 		QueryPerformanceFrequency(&frequency);
 		QueryPerformanceCounter(&begin);
 		auto write_out = [&]() {
@@ -157,7 +165,10 @@ namespace bb {
 				FILE* g = fopen(stacks_path, stacks_written ? "ab" : "wb");
 				if (g) {
 					if (!stacks_written) {
-						stack_header header = { { 'B', 'B', 'S', 'T' }, 1, STACK_FRAMES, uint64_t(GetModuleHandleA(nullptr)) };
+						stack_header header = {
+							{'B', 'B', 'S', 'T'},
+                            1, STACK_FRAMES, uint64_t(GetModuleHandleA(nullptr))
+						};
 						fwrite(&header, sizeof(header), 1, g);
 					}
 					fwrite(stacks + stacks_written, sizeof(stack_sample), count - stacks_written, g);
@@ -177,16 +188,20 @@ namespace bb {
 			snprintf(path, sizeof(path), "%s.txt", sample_path);
 			FILE* text = fopen(path, "w");
 			if (text) {
-				struct entry { HMODULE module; uintptr_t offset; int count; };
+				struct entry {
+					HMODULE module;
+					uintptr_t offset;
+					int count;
+				};
 				static entry entries[4096];
-				int          used = 0;
+				int used = 0;
 				for (size_t i = 0; i < count; i++) {
 					HMODULE module = nullptr;
 					if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(samples[i]), &module) || (module == GetModuleHandleA(nullptr))) {
 						continue;
 					}
 					uintptr_t offset = (samples[i] - uintptr_t(module)) & ~uintptr_t(0xF);
-					int       j      = 0;
+					int j = 0;
 					while ((j < used) && !((entries[j].module == module) && (entries[j].offset == offset))) {
 						j++;
 					}
@@ -194,7 +209,7 @@ namespace bb {
 						if (used == 4096) {
 							continue;
 						}
-						entries[used++] = { module, offset, 0 };
+						entries[used++] = {module, offset, 0};
 					}
 					entries[j].count++;
 				}
@@ -206,7 +221,7 @@ namespace bb {
 				fclose(text);
 			}
 		};
-		DWORD            last  = GetTickCount();
+		DWORD last = GetTickCount();
 		while (!sampler_stop) {
 			Sleep(1);
 			if (SuspendThread(sampled_thread) == DWORD(-1)) {
@@ -219,17 +234,17 @@ namespace bb {
 					LARGE_INTEGER now;
 					QueryPerformanceCounter(&now);
 					stack_sample& entry = stacks[count];
-					entry.frame         = profile_frame;
-					entry.microseconds  = uint64_t(now.QuadPart - begin.QuadPart) * 1000000 / uint64_t(frequency.QuadPart);
-					entry.depth         = walk_stack(context, entry.frames);
+					entry.frame = profile_frame;
+					entry.microseconds = uint64_t(now.QuadPart - begin.QuadPart) * 1000000 / uint64_t(frequency.QuadPart);
+					entry.depth = walk_stack(context, entry.frames);
 				}
-#if defined(_M_ARM64) || defined(__aarch64__)
+	#if defined(_M_ARM64) || defined(__aarch64__)
 				samples[count++] = uintptr_t(context.Pc);
-#elif defined(_M_IX86) || defined(__i386__)
+	#elif defined(_M_IX86) || defined(__i386__)
 				samples[count++] = uintptr_t(context.Eip);
-#else
+	#else
 				samples[count++] = uintptr_t(context.Rip);
-#endif
+	#endif
 			}
 			ResumeThread(sampled_thread);
 			if (GetTickCount() - last > 4000) {
@@ -241,8 +256,7 @@ namespace bb {
 		return 0;
 	}
 
-	inline void profile_stop_sampler()
-	{
+	inline void profile_stop_sampler() {
 		if (!sampler_handle) {
 			return;
 		}
@@ -252,12 +266,11 @@ namespace bb {
 		CloseHandle(sampled_thread);
 		sampler_handle = nullptr;
 		sampled_thread = nullptr;
-		sample_path    = nullptr;
+		sample_path = nullptr;
 	}
 
 	// Starts sampling the thread that calls this into <path> (an empty path or nothing stops it).
-	inline void profile_start_sampler(const char* path)
-	{
+	inline void profile_start_sampler(const char* path) {
 		profile_stop_sampler();
 		if (!path || !*path) {
 			return;
@@ -274,6 +287,7 @@ namespace bb {
 #else
 namespace bb {
 	inline void profile_start_sampler(const char*) {}
+
 	inline void profile_stop_sampler() {}
-}
+} // namespace bb
 #endif
