@@ -97,7 +97,9 @@ namespace bp_shapes {
 		// A solid ellipsoid of density 1: the mass is the volume, the inertia is that of the three axes.
 		MassProperties GetMassProperties() const override {
 			MassProperties m;
-			float x = radii.GetX(), y = radii.GetY(), z = radii.GetZ();
+			float x = radii.GetX();
+			float y = radii.GetY();
+			float z = radii.GetZ();
 			m.mMass = GetVolume();
 			m.mInertia = Mat44::sScale(Vec3(m.mMass / 5.0f * (y * y + z * z), m.mMass / 5.0f * (x * x + z * z), m.mMass / 5.0f * (x * x + y * y)));
 			return m;

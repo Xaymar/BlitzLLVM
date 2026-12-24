@@ -37,12 +37,17 @@ extern "C" {
 
 	// A position, direction or size: x, y and z, like blitzllvm::vector3 of the runtime.
 	typedef struct bp_vector3 {
-		float x, y, z;
+		float x;
+		float y;
+		float z;
 	} bp_vector3;
 
 	// A rotation: x, y, z and w, like Jolt and blitzllvm::quaternion of the runtime.
 	typedef struct bp_quaternion {
-		float x, y, z, w;
+		float x;
+		float y;
+		float z;
+		float w;
 	} bp_quaternion;
 
 	typedef struct bp_world bp_world;
@@ -174,7 +179,9 @@ extern "C" {
 	// What a body is made of. Set every field: start from bp_body_desc_default.
 	typedef struct bp_body_desc {
 		uint32_t shape; // bp_shape_kind
-		float a, b, c;
+		float a;
+		float b;
+		float c;
 		const bp_vector3* points;
 		uint32_t point_count;
 		bp_mesh* mesh;
@@ -240,8 +247,10 @@ extern "C" {
 	// Contacts of the bodies that report them, one for each pair of bodies, in the order of the numbers of the bodies (the same on
 	// each run and for any number of threads).
 	typedef struct bp_contact {
-		bp_body body_a, body_b;
-		uint64_t user_a, user_b;
+		bp_body body_a;
+		bp_body body_b;
+		uint64_t user_a;
+		uint64_t user_b;
 		bp_vector3 point; // On the surface of a.
 		bp_vector3 normal; // From a towards b.
 		float depth; // How far they overlap, 0 if they only touch.
@@ -294,9 +303,13 @@ extern "C" {
 
 	typedef struct bp_constraint_desc {
 		uint32_t kind;
-		bp_body a, b;
-		bp_vector3 point, point2, axis;
-		float min, max;
+		bp_body a;
+		bp_body b;
+		bp_vector3 point;
+		bp_vector3 point2;
+		bp_vector3 axis;
+		float min;
+		float max;
 	} bp_constraint_desc;
 
 	// 0 if the description is not valid (a body that is not there, both bodies the same or both not able to move, an axis of length 0).
