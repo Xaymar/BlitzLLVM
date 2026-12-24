@@ -361,7 +361,7 @@ namespace blitz {
 		/** Whether the program runs like BlitzPlus did (--blitzplus): Graphics keeps the images and fonts. */
 		bool blitzplus = false;
 
-		/** Whether to describe the program to debuggers, with metadata that maps every instruction back to its file, line and column. */
+		/** Whether to describe the program to debuggers, with metadata that maps every instruction back to its file, line and column (CodeView: file and line). */
 		bool debug_info = false;
 
 		/** Whether that metadata is CodeView (for Windows with MSVC) instead of DWARF. */

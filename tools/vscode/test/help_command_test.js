@@ -84,7 +84,11 @@ const vscode = {
   debug: { registerDebugConfigurationProvider: () => ({ dispose() {} }) },
 };
 
+let server; // What the language server was started with
 class LanguageClient {
+  constructor(id, name, options) {
+    server = options.command;
+  }
   start() {
     return Promise.resolve();
   }
@@ -113,6 +117,16 @@ async function main() {
   const extension = require('../src/extension');
   const context = { subscriptions: [], workspaceState: { get: () => undefined, update: async () => {} } };
   extension.activate(context);
+  assert.strictEqual(server, 'blitz-lsp'); // Not in the installation: PATH
+
+  // The programs are in bin/ of an installation, and in bin/<architecture>/ of the unpacked Windows zip
+  const exe = process.platform === 'win32' ? 'blitz-lsp.exe' : 'blitz-lsp';
+  for (const folder of [path.join('bin', process.arch === 'arm64' ? 'arm64' : 'x86_64'), 'bin']) {
+    fs.mkdirSync(path.join(root, folder), { recursive: true });
+    fs.writeFileSync(path.join(root, folder, exe), '');
+    await commands.get('blitz.restartServer')();
+    assert.strictEqual(server, path.join(root, folder, exe));
+  }
 
   // F1 on a command: the built-in browser beside the code, on the local server
   await commands.get('blitz.help')();

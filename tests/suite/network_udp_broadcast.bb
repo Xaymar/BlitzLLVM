@@ -7,20 +7,20 @@
 Include "check.bb"
 
 UDPTimeouts 1000
-Local a:Int32 = CreateUDPStream(40772)
-Local b:Int32 = CreateUDPStream(40773)
+Local a:Int32 = CreateUDPStream(20772)
+Local b:Int32 = CreateUDPStream(20773)
 CheckTrue "CreateUDPStream", a <> 0 And b <> 0
 
 ; To everyone, as a number: 255.255.255.255.
 WriteString a, "number"
-SendUDPMsg a, $FFFFFFFF, 40773
+SendUDPMsg a, $FFFFFFFF, 20773
 CheckTrue "A broadcast by number arrives", RecvUDPMsg(b) > 0
 CheckS "A broadcast by number has its text", ReadString(b), "number"
-Check "A broadcast by number comes from the sender's port", UDPMsgPort(b), 40772
+Check "A broadcast by number comes from the sender's port", UDPMsgPort(b), 20772
 
 ; To everyone, as text.
 WriteString a, "text"
-SendUDPMsgTo a, "255.255.255.255", 40773
+SendUDPMsgTo a, "255.255.255.255", 20773
 CheckTrue "A broadcast by text arrives", RecvUDPMsg(b) > 0
 CheckS "A broadcast by text has its text", ReadString(b), "text"
 

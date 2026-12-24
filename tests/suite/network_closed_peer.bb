@@ -8,7 +8,7 @@
 Include "check.bb"
 
 TCPTimeouts 1000, 1000
-Local port:Int32 = 40733
+Local port:Int32 = 20733
 Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
 Local client:Int32 = OpenTCPStream("127.0.0.1", port)

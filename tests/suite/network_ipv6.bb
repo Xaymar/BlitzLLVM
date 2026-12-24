@@ -10,7 +10,7 @@ TCPTimeouts 1000, 1000
 UDPTimeouts 1000
 
 ; IPv4 keeps working through the same commands, and the text address matches the number.
-Local port:Int32 = 40741
+Local port:Int32 = 20741
 Local server:Int32 = CreateTCPServer(port)
 CheckTrue "CreateTCPServer", server <> 0
 Local client:Int32 = OpenTCPStream("127.0.0.1", port)
@@ -63,26 +63,26 @@ EndIf
 CloseTCPServer server
 
 ; UDP.
-Local a:Int32 = CreateUDPStream(40742)
-Local b:Int32 = CreateUDPStream(40743)
+Local a:Int32 = CreateUDPStream(20742)
+Local b:Int32 = CreateUDPStream(20743)
 CheckTrue "CreateUDPStream", a <> 0 And b <> 0
 WriteInt b, 1234
-SendUDPMsgTo b, "127.0.0.1", 40742
+SendUDPMsgTo b, "127.0.0.1", 20742
 CheckTrue "RecvUDPMsg over IPv4 with SendUDPMsgTo", RecvUDPMsg(a) <> 0
 Check "ReadInt", ReadInt(a), 1234
 CheckS "GetUDPMsgAddress$ of an IPv4 sender", GetUDPMsgAddress(a), "127.0.0.1"
 Check "UDPMsgIP of an IPv4 sender", UDPMsgIP(a), $7F000001
-Check "UDPMsgPort", UDPMsgPort(a), 40743
+Check "UDPMsgPort", UDPMsgPort(a), 20743
 
 WriteInt b, 5678
-SendUDPMsgTo b, "::1", 40742
+SendUDPMsgTo b, "::1", 20742
 If RecvUDPMsg(a) = 0 Then
 	Print "network_ipv6: no IPv6 here, UDP over ::1 skipped."
 Else
 	Check "ReadInt over IPv6", ReadInt(a), 5678
 	CheckS "GetUDPMsgAddress$ of an IPv6 sender", GetUDPMsgAddress(a), "::1"
 	Check "UDPMsgIP of an IPv6 sender has no number", UDPMsgIP(a), 0
-	Check "UDPMsgPort over IPv6", UDPMsgPort(a), 40743
+	Check "UDPMsgPort over IPv6", UDPMsgPort(a), 20743
 EndIf
 CheckTrue "GetUDPStreamAddress$", Len(GetUDPStreamAddress(a)) > 0
 CloseUDPStream a

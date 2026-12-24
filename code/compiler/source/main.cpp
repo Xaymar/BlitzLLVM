@@ -171,7 +171,7 @@ namespace blitz::blitzcc {
 				  << "  -c                    Compile only: Check the program and generate the code, but don't run it or create an\n"
 				  << "                        executable unless -o is given.\n"
 				  << "  -d                    Debug compile: Always -O0 and with debug information, which maps instructions back to the\n"
-				  << "                        file, line and column of the source (DWARF, or CodeView and a .pdb for Windows targets).\n"
+				  << "                        file, line and column of the source (DWARF), or file and line (CodeView and a .pdb, for Windows targets).\n"
 				  << "  -g                    Add the debug information to any build, such as an optimized one. Implied by -d.\n"
 				  << "  -k                    Dump all keywords: The language, the runtime and the functions of the userlibs.\n"
 				  << "  +k                    Dump all keywords, followed by their syntax, like Blitz3D: Every integer type is a '%' and every float type\n"
@@ -1227,6 +1227,9 @@ static int compiler_main(int argc, char** argv)
 			if (!windows_msvc) {
 				command.push_back("-fuse-ld=lld"); // The GNU linker of MinGW makes no .pdb.
 				command.push_back("-Wl,--pdb=" + std::filesystem::path(opt.output).replace_extension(".pdb").generic_string());
+				// The startup code and libraries of MinGW have DWARF, which lld would keep next to the .pdb. LLDB (CodeLLDB) then reads only
+				// that and shows the program without names and lines. The .pdb is not affected by leaving it out.
+				command.push_back("-Wl,--strip-debug");
 			}
 		}
 		// The Windows package ships the headers, libraries and runtime libraries of the MinGW target (llvm-mingw, <lib>/blitzllvm/mingw), so

@@ -8,7 +8,7 @@
 Include "check.bb"
 
 Const GAME:String = "limits game"
-Const PORT:Int32 = 40612
+Const PORT:Int32 = 20612
 
 SetEnv "BLITZLLVM_TEST_NETGAME_PORT", Str(PORT)
 Check "HostNetGame", HostNetGame(GAME), 2

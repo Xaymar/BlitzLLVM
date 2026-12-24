@@ -33,7 +33,7 @@
 	],
 	"scripts": {
 		"package": "vsce package",
-		"test": "node test/help_test.js && node test/help_command_test.js && node test/lsp_smoke.js"
+		"test": "node test/help_test.js && node test/help_command_test.js && node test/debug_command_test.js && node test/lsp_smoke.js"
 	},
 	"dependencies": {
 		"vscode-languageclient": "^9.0.1"
@@ -79,7 +79,7 @@
 					"order": 0,
 					"type": "string",
 					"default": "",
-					"markdownDescription": "The folder BlitzLLVM is installed in (the one that has `bin/blitzcc` and `bin/blitz-lsp`). Empty: the programs are looked for in `PATH`."
+					"markdownDescription": "The folder BlitzLLVM is installed in (the one that has the `bin` folder, installed or unpacked from the Windows zip). Empty: the programs are looked for in `PATH`."
 				},
 				"blitz.server.path": {
 					"order": 1,
@@ -148,7 +148,7 @@
 						"lldb"
 					],
 					"default": "auto",
-					"markdownDescription": "The debugger that runs a program built with debug information: `cppvsdbg` (C/C++ extension, Windows), `cppdbg` (C/C++ extension, GDB or LLDB) or `lldb` (CodeLLDB). `auto` picks one for the system."
+					"markdownDescription": "The debugger that runs a program built with debug information: `cppvsdbg` (C/C++ extension, Windows), `cppdbg` (C/C++ extension, GDB or LLDB) or `lldb` (CodeLLDB). `auto` picks an installed one that suits the system."
 				},
 				"blitz.build.outputDirectory": {
 					"order": 8,
@@ -192,7 +192,12 @@
 		"commands": [
 			{
 				"command": "blitz.run.debug",
-				"title": "Run the Program (Debug)",
+				"title": "Debug the Program",
+				"category": "Blitz"
+			},
+			{
+				"command": "blitz.run.withoutDebugger",
+				"title": "Run the Program (Debug) without a Debugger",
 				"category": "Blitz"
 			},
 			{
@@ -259,6 +264,11 @@
 					"command": "blitz.run.debug",
 					"when": "resourceLangId == blitzbasic",
 					"group": "navigation@2"
+				},
+				{
+					"command": "blitz.run.withoutDebugger",
+					"when": "resourceLangId == blitzbasic",
+					"group": "navigation@3"
 				}
 			]
 		},

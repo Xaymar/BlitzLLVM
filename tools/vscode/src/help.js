@@ -31,7 +31,10 @@ function whichProgram(name, env = process.env) {
   return undefined;
 }
 
-/** The installation folder of a program in <prefix>/bin, following links (Linux installs link bin/blitzcc into ~/.local/bin). */
+/** The folder of the programs of this computer in the bin/ of a package that has them for several architectures (the Windows zip). */
+const ARCHITECTURE = process.arch === 'arm64' ? 'arm64' : 'x86_64';
+
+/** The installation folder of a program in <prefix>/bin or <prefix>/bin/<architecture>, following links (Linux installs link bin/blitzcc into ~/.local/bin). */
 function prefixOfProgram(program) {
   const found = whichProgram(program);
   if (!found) return undefined;
@@ -41,7 +44,9 @@ function prefixOfProgram(program) {
   } catch (e) {
     // Keep the path as it is
   }
-  return path.dirname(path.dirname(real));
+  const bin = path.dirname(real);
+  const nested = ['x86_64', 'arm64'].includes(path.basename(bin)) && path.basename(path.dirname(bin)).toLowerCase() === 'bin';
+  return path.dirname(nested ? path.dirname(bin) : bin);
 }
 
 /** The first of the folders that has an index.html, or undefined. */
@@ -171,4 +176,4 @@ function serveHelp(helpFolder) {
   });
 }
 
-module.exports = { helpFoldersOf, whichProgram, prefixOfProgram, firstHelpFolder, pagesOf, clearPageCache, commandName, pageFor, serveHelp };
+module.exports = { ARCHITECTURE, helpFoldersOf, whichProgram, prefixOfProgram, firstHelpFolder, pagesOf, clearPageCache, commandName, pageFor, serveHelp };

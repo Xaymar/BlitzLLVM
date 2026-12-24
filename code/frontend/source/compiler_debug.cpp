@@ -75,7 +75,9 @@ std::string blitz::compiler::di_location(ast::location const& where)
 		}
 		scope = it->second;
 	}
-	return md("!DILocation(line: " + std::to_string(where.line) + ", column: " + std::to_string(where.column) + ", scope: " + scope + ")");
+	// A debugger that reads a .pdb takes every column of a line as a statement of its own, and stops at a breakpoint once for each. So
+	// Windows targets get no columns, like clang does it by default for CodeView.
+	return md("!DILocation(line: " + std::to_string(where.line) + ", column: " + std::to_string(codeview ? 0 : where.column) + ", scope: " + scope + ")");
 }
 
 std::string blitz::compiler::dbg()
