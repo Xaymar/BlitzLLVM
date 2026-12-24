@@ -84,14 +84,18 @@ namespace bb::gfx {
 	using namespace coverage;
 
 	bool coverage_mips_recorded(gpu_image& image) {
-		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
+		const uint32_t w = image.width;
+		const uint32_t h = image.height;
+		const uint32_t layers = image.layers ? image.layers : 1;
 		if (!g.can.compute_coverage || image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != rhi::format::rgba8) && (image.format != rhi::format::rgba8_srgb))) {
 			return false;
 		}
 		preload_coverage();
 
 		// Where each level starts in the buffer, in words, and where the words of the layers start after them.
-		std::vector<uint32_t> first(image.mips), widths(image.mips), heights(image.mips);
+		std::vector<uint32_t> first(image.mips);
+		std::vector<uint32_t> widths(image.mips);
+		std::vector<uint32_t> heights(image.mips);
 		uint64_t words = 0;
 		for (uint32_t level = 0, lw = w, lh = h; level < image.mips; level++) {
 			first[level] = uint32_t(words);

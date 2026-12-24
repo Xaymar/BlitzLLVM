@@ -554,7 +554,8 @@ namespace bb::collision {
 			bp_signature signature;
 			make_signature(signature, handle, method);
 			bp->signatures.push(signature);
-			bp_box was, now;
+			bp_box was;
+			bp_box now;
 			// Terrains are too big for a box to help, and what moves during the update is not where the tree has it.
 			if (!e || ((method == 2) && terrain_of(*e)) || moves_in_update(*e)) {
 				bp->always.push(int(k));
@@ -633,7 +634,8 @@ namespace bb::collision {
 		bp_box area;
 		float size = 0;
 		for (uint32_t k = 0; k < 3; k++) {
-			float a = line.o[k], b = a + line.d[k];
+			float a = line.o[k];
+			float b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
@@ -653,7 +655,8 @@ namespace bb::collision {
 			bp.found.push(bp.always[i]);
 		}
 		if (bp.nodes.size) {
-			int stack[128], top = 0;
+			int stack[128];
+			int top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = bp.nodes[uint32_t(stack[--top])];
@@ -872,7 +875,9 @@ namespace bb::collision {
 			if (node.left < 0) {
 				continue;
 			}
-			float dx = node.box.hi.x - node.box.lo.x, dy = node.box.hi.y - node.box.lo.y, dz = node.box.hi.z - node.box.lo.z;
+			float dx = node.box.hi.x - node.box.lo.x;
+			float dy = node.box.hi.y - node.box.lo.y;
+			float dz = node.box.hi.z - node.box.lo.z;
 			if ((dx >= 0) && (dy >= 0) && (dz >= 0)) {
 				cost += double(dx) * dy + double(dy) * dz + double(dz) * dx;
 			}
@@ -1123,7 +1128,8 @@ namespace bb::collision {
 		float size = 0;
 		line3 line = {origin, direction};
 		for (uint32_t k = 0; k < 3; k++) {
-			float a = line.o[k], b = a + line.d[k];
+			float a = line.o[k];
+			float b = a + line.d[k];
 			area.lo[k] = fminf(a, b) - radius;
 			area.hi[k] = fmaxf(a, b) + radius;
 			size = fmaxf(size, fmaxf(fabsf(area.lo[k]), fabsf(area.hi[k])));
@@ -1144,7 +1150,8 @@ namespace bb::collision {
 			pick_tree.found.push(pick_tree.loose_list[i]);
 		}
 		if (pick_tree.nodes.size) {
-			int stack[128], top = 0;
+			int stack[128];
+			int top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = pick_tree.nodes[uint32_t(stack[--top])];
@@ -1184,7 +1191,9 @@ namespace bb::collision {
 		vector3 panic = sv;
 
 		vector3 radii = radii_of(src);
-		float radius = radii.x, y_scale = 1, inv_y_scale = 1;
+		float radius = radii.x;
+		float y_scale = 1;
+		float inv_y_scale = 1;
 		if (radii.x != radii.y) {
 			y_scale = radius / radii.y;
 			inv_y_scale = 1 / y_scale;

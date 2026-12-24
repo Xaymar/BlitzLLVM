@@ -94,7 +94,8 @@ namespace bb::gfx {
 		}
 
 		static bool has_extension(const char* name, const char* extension) {
-			size_t a = strlen(name), b = strlen(extension);
+			size_t a = strlen(name);
+			size_t b = strlen(extension);
 			return (a > b) && (SDL_strcasecmp(name + a - b, extension) == 0);
 		}
 
@@ -233,9 +234,11 @@ namespace bb::gfx {
 
 		// The best file of a family for a style: the one with exactly that style, else the plain one.
 		static found_file find_file(const char* key, bool bold, bool italic) {
-			found_file plain, exact;
+			found_file plain;
+			found_file exact;
 			size_t key_length = strlen(key);
-			int plain_extra = 1000, exact_extra = 1000;
+			int plain_extra = 1000;
+			int exact_extra = 1000;
 			for (uint32_t i = 0; i < font_files.size; i++) {
 				const font_file& f = font_files[i];
 				if (strncmp(f.key, key, key_length) != 0) {
@@ -357,10 +360,14 @@ namespace bb::gfx {
 
 	// The bitmap and metrics of a glyph of the font file, in the style that is made from the plain one.
 	static void rasterize(ttf_font const * font, int glyph_index, raster& r, glyph& g_) {
-		int advance, bearing;
+		int advance;
+		int bearing;
 		stbtt_GetGlyphHMetrics(&font->info, glyph_index, &advance, &bearing);
 		g_.advance = int(floorf(float(advance) * font->scale + 0.5f));
-		int x0, y0, x1, y1;
+		int x0;
+		int y0;
+		int x1;
+		int y1;
 		stbtt_GetGlyphBitmapBox(&font->info, glyph_index, font->scale, font->scale, &x0, &y0, &x1, &y1);
 		r.w = x1 - x0;
 		r.h = y1 - y0;
@@ -401,7 +408,8 @@ namespace bb::gfx {
 		if (!name || (height < 1) || (height > max_font_height)) {
 			return nullptr;
 		}
-		bool bold = (style & 1) != 0, italic = (style & 2) != 0;
+		bool bold = (style & 1) != 0;
+		bool italic = (style & 2) != 0;
 		char* path = nullptr;
 		fonts::found_file found;
 		if (strchr(name, '.')) {
@@ -431,14 +439,17 @@ namespace bb::gfx {
 		font->style = style;
 		float scale = stbtt_ScaleForPixelHeight(&font->info, float(height));
 		font->scale = scale;
-		int ascent, descent, gap;
+		int ascent;
+		int descent;
+		int gap;
 		stbtt_GetFontVMetrics(&font->info, &ascent, &descent, &gap);
 		font->ascent = int(floorf(float(ascent) * scale + 0.5f));
 		font->ascent = font->ascent < 1 ? 1 : (font->ascent > height ? height : font->ascent);
 		font->descent = height - font->ascent;
 
 		// The font has the style itself if the name of the file says so, or it is made from the plain one.
-		bool make_bold = bold && !(found.file && found.style.bold), make_italic = italic && !(found.file && found.style.italic);
+		bool make_bold = bold && !(found.file && found.style.bold);
+		bool make_italic = italic && !(found.file && found.style.italic);
 		if (strchr(name, '.')) {
 			make_bold = make_italic = false;
 		}
@@ -465,7 +476,9 @@ namespace bb::gfx {
 		while ((width < 4096) && (width * width < area * 12 / 10)) {
 			width *= 2;
 		}
-		int x = 0, y = 0, row = 0;
+		int x = 0;
+		int y = 0;
+		int row = 0;
 		for (int i = 0; i < char_count; i++) {
 			raster& r = rasters[i];
 			if (!r.bitmap) {
@@ -556,7 +569,8 @@ namespace bb::gfx {
 			g_ = glyph();
 			rasterize(owner, glyph_index, r, g_);
 			if (r.bitmap) {
-				int x = 0, y = 0;
+				int x = 0;
+				int y = 0;
 				atlas_page& page = room_for(font, r.w, r.h, x, y);
 				g_.page = int(&page - font->pages.data());
 				g_.x = x, g_.y = y, g_.w = r.w, g_.h = r.h, g_.left = r.left, g_.top = r.top;
@@ -684,16 +698,22 @@ namespace bb::gfx {
 			}
 			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, count * 6, page.image);
 			uint32_t used = 0;
-			float aw = float(page.w), ah = float(page.h);
+			float aw = float(page.w);
+			float ah = float(page.h);
 			pen = x;
 			for (const glyph* g_ : glyphs) {
 				if (!g_) {
 					continue;
 				}
 				if ((g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) {
-					float x0 = pen + float(g_->left), y0 = y + float(font->ascent + g_->top);
-					float x1 = x0 + float(g_->w), y1 = y0 + float(g_->h);
-					float u0 = float(g_->x) / aw, v0 = float(g_->y) / ah, u1 = float(g_->x + g_->w) / aw, v1 = float(g_->y + g_->h) / ah;
+					float x0 = pen + float(g_->left);
+					float y0 = y + float(font->ascent + g_->top);
+					float x1 = x0 + float(g_->w);
+					float y1 = y0 + float(g_->h);
+					float u0 = float(g_->x) / aw;
+					float v0 = float(g_->y) / ah;
+					float u1 = float(g_->x + g_->w) / aw;
+					float v1 = float(g_->y + g_->h) / ah;
 					set_vertex(v[used + 0], x0, y0, u0, v0);
 					set_vertex(v[used + 1], x1, y0, u1, v0);
 					set_vertex(v[used + 2], x0, y1, u0, v1);

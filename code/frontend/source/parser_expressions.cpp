@@ -57,7 +57,8 @@ namespace blitz::frontend::parser_expressions {
 	}
 
 	static bool has_typed_suffix(blitz::token const & token) {
-		std::string body, suffix;
+		std::string body;
+		std::string suffix;
 		split_number(token.text, body, suffix);
 		return !suffix.empty() && (suffix != "u");
 	}
@@ -438,7 +439,8 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 	auto node = std::make_unique<ast::literal>();
 	node->where = here(token);
 
-	std::string text, suffix;
+	std::string text;
+	std::string suffix;
 	split_number(token.text, text, suffix);
 	if (!suffix.empty()) {
 		_program->language_extensions.push_back({here(token), "The number suffix '" + suffix + "' of '" + token.text + "'"});

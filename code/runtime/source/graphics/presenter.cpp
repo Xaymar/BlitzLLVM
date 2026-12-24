@@ -97,7 +97,8 @@ namespace bb::gfx {
 				bb::rhi::wait_presenter_idle(p.wp);
 				bb::rhi::destroy_swapchain(s.chain);
 			}
-			int w = 0, h = 0;
+			int w = 0;
+			int h = 0;
 			SDL_GetWindowSizeInPixels(s.window, &w, &h);
 			bb::rhi::swapchain_desc desc;
 			desc.surface = uint64_t(s.surface);
@@ -162,8 +163,10 @@ namespace bb::gfx {
 				uint64_t number = p.showing_number;
 				uint64_t swapchain = p.s->chain.handle;
 				uint64_t frame = p.frame_images[showing]; // Taken under the lock: presenter_resize replaces the pictures while the thread is not busy.
-				uint32_t frame_w = p.frame_w, frame_h = p.frame_h;
-				uint32_t chain_w = p.s->chain.width, chain_h = p.s->chain.height;
+				uint32_t frame_w = p.frame_w;
+				uint32_t frame_h = p.frame_h;
+				uint32_t chain_w = p.s->chain.width;
+				uint32_t chain_h = p.s->chain.height;
 				SDL_UnlockMutex(p.mutex);
 
 				if (swapchain == 0) {
@@ -333,7 +336,8 @@ namespace bb::gfx {
 		if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(s.window)); mode && (mode->refresh_rate > 1.0f)) {
 			p->period_ns = uint64_t(1000000000.0 / mode->refresh_rate);
 		}
-		int w = 1, h = 1;
+		int w = 1;
+		int h = 1;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
 		p->frame_w = uint32_t(w > 0 ? w : 1);
 		p->frame_h = uint32_t(h > 0 ? h : 1);
@@ -384,7 +388,8 @@ namespace bb::gfx {
 	// shows nothing until the next handover (the stretched old picture would only flicker before the new one).
 	void presenter_resize(surface_state& s, int width, int height) {
 		presenter* p = s.show;
-		uint32_t w = uint32_t(width > 0 ? width : 1), h = uint32_t(height > 0 ? height : 1);
+		uint32_t w = uint32_t(width > 0 ? width : 1);
+		uint32_t h = uint32_t(height > 0 ? height : 1);
 		if (!p || ((p->frame_w == w) && (p->frame_h == h))) {
 			return;
 		}
@@ -534,8 +539,10 @@ namespace bb::gfx {
 			}
 			return;
 		}
-		uint64_t frames_a = 0, frames_b = 0;
-		Uint64 start = SDL_GetTicks(), last_b = 0;
+		uint64_t frames_a = 0;
+		uint64_t frames_b = 0;
+		Uint64 start = SDL_GetTicks();
+		Uint64 last_b = 0;
 		while (SDL_GetTicks() - start < 600) {
 			float t = float(frames_a % 100) / 100.0f;
 			draw_color(*A, t, 1.0f - t, 0.5f);
@@ -551,8 +558,17 @@ namespace bb::gfx {
 		}
 		// A last picture for each, waited for: everything handed over was shown when the counts are taken. Counted are the new pictures
 		// shown (shows), not the times the window system asked for the picture again, which other windows passing over cause at will.
-		uint64_t handed_a, handed_b, shown_number;
-		uint32_t presents_a, presents_b, presents_resized, shows_a, shows_b, shows_a_idle, shows_b_idle, shows_resized;
+		uint64_t handed_a;
+		uint64_t handed_b;
+		uint64_t shown_number;
+		uint32_t presents_a;
+		uint32_t presents_b;
+		uint32_t presents_resized;
+		uint32_t shows_a;
+		uint32_t shows_b;
+		uint32_t shows_a_idle;
+		uint32_t shows_b_idle;
+		uint32_t shows_resized;
 		draw_color(*A, 1.0f, 1.0f, 1.0f);
 		presenter_handover(*A, true);
 		frames_a++;

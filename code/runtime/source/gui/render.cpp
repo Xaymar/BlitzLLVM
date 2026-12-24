@@ -186,8 +186,10 @@ namespace bb::gui {
 
 		// The edge that makes things look raised or sunken, two pixels thick.
 		static void edge(int x, int y, int w, int h, bool sunken) {
-			rgb outer_tl = sunken ? shadow : light, outer_br = sunken ? light : dark;
-			rgb inner_tl = sunken ? dark : pale, inner_br = sunken ? pale : shadow;
+			rgb outer_tl = sunken ? shadow : light;
+			rgb outer_br = sunken ? light : dark;
+			rgb inner_tl = sunken ? dark : pale;
+			rgb inner_br = sunken ? pale : shadow;
 			hline(x, y, w - 1, outer_tl);
 			vline(x, y, h - 1, outer_tl);
 			hline(x, y + h - 1, w, outer_br);
@@ -265,17 +267,22 @@ namespace bb::gui {
 			int length = vertical ? h : w;
 			// The arrows at both ends.
 			for (int end = 0; end < 2; end++) {
-				int bx = vertical ? x : (end ? x + w - bar_width : x), by = vertical ? (end ? y + h - bar_width : y) : y;
-				int bw = vertical ? w : bar_width, bh = vertical ? bar_width : h;
+				int bx = vertical ? x : (end ? x + w - bar_width : x);
+				int by = vertical ? (end ? y + h - bar_width : y) : y;
+				int bw = vertical ? w : bar_width;
+				int bh = vertical ? bar_width : h;
 				fill(bx, by, bw, bh, face);
 				edge(bx, by, bw, bh, false);
 				arrow(bx + bw / 2, by + bh / 2, vertical ? end : 2 + end, enabled ? black : grey_text);
 			}
 			if (enabled && (total > visible)) {
-				int start, size;
+				int start;
+				int size;
 				scroll_thumb(position, visible, total, length, &start, &size);
-				int tx = vertical ? x : x + start, ty = vertical ? y + start : y;
-				int tw = vertical ? w : size, th = vertical ? size : h;
+				int tx = vertical ? x : x + start;
+				int ty = vertical ? y + start : y;
+				int tw = vertical ? w : size;
+				int th = vertical ? size : h;
 				fill(tx, ty, tw, th, face);
 				edge(tx, ty, tw, th, false);
 			}
@@ -311,7 +318,9 @@ namespace bb::gui {
 			char text[1024];
 			shown_text(g.text, text, sizeof(text));
 			// Lines are broken where the text is longer than the label is wide.
-			int size = font_size(g), room = g.shape.w - 6, row = 0;
+			int size = font_size(g);
+			int room = g.shape.w - 6;
+			int row = 0;
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x, y, g.shape.w, g.shape.h}));
 			for (const char* p = text; *p;) {
@@ -349,12 +358,14 @@ namespace bb::gui {
 		static void draw_button(int handle, gadget const & g, int x, int y) {
 			char text[1024];
 			shown_text(g.text, text, sizeof(text));
-			int size = font_size(g), len = int(strlen(text));
+			int size = font_size(g);
+			int len = int(strlen(text));
 			bool pressed = (ui.pressed == handle) && (ui.hover == handle);
 			if ((g.style == 2) || (g.style == 3)) {
 				// Check boxes and radio buttons: the box, then the text next to it.
 				fill(x, y, g.shape.w, g.shape.h, face);
-				int bx = x, by = y + (g.shape.h - 13) / 2;
+				int bx = x;
+				int by = y + (g.shape.h - 13) / 2;
 				if (g.style == 2) {
 					fill(bx, by, 13, 13, g.enabled ? white : face);
 					edge(bx, by, 13, 13, true);
@@ -406,7 +417,9 @@ namespace bb::gui {
 		static void draw_text_field(int handle, gadget const & g, int x, int y) {
 			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
 			edge(x, y, g.shape.w, g.shape.h, true);
-			int size = font_size(g), tx = x + 3 - g.scroll_x, ty = y + (g.shape.h - size) / 2;
+			int size = font_size(g);
+			int tx = x + 3 - g.scroll_x;
+			int ty = y + (g.shape.h - size) / 2;
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x + 2, y + 2, g.shape.w - 4, g.shape.h - 4}));
 			int length = g.text ? int(strlen(g.text)) : 0;
@@ -415,7 +428,8 @@ namespace bb::gui {
 				shown[i] = (g.style & 1) ? '*' : g.text[i];
 			}
 			shown[length] = 0;
-			int lo = g.caret < g.anchor ? g.caret : g.anchor, hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int hi = g.caret < g.anchor ? g.anchor : g.caret;
 			if (lo > length) {
 				lo = length;
 			}
@@ -453,14 +467,19 @@ namespace bb::gui {
 			}
 			fill(x, y, g.shape.w, g.shape.h, back);
 			edge(x, y, g.shape.w, g.shape.h, true);
-			int cx, cy, cw, ch;
+			int cx;
+			int cy;
+			int cw;
+			int ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x + cx, y + cy, cw, ch}));
-			int size = font_size(g), rh = row_height(g);
+			int size = font_size(g);
+			int rh = row_height(g);
 			buffer<visual_line> lines;
 			build_lines(g, lines);
-			int lo = g.caret < g.anchor ? g.caret : g.anchor, hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int hi = g.caret < g.anchor ? g.anchor : g.caret;
 			int shown_x = (g.style & 1) ? 0 : g.scroll_x;
 			for (int row = g.scroll_y; (row < int(lines.size)) && ((row - g.scroll_y) * rh < ch); row++) {
 				visual_line const & line = lines[uint32_t(row)];
@@ -513,11 +532,17 @@ namespace bb::gui {
 			}
 			clip_to(saved);
 			// The scroll bar.
-			int sx, sy, sw, sh;
+			int sx;
+			int sy;
+			int sw;
+			int sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
 			scroll_bar(x + sx, y + sy, sw, sh, true, g.scroll_y, visible_rows(g), int(lines.size), g.enabled);
 			if (has_hbar(g)) {
-				int hx, hy, hw, hh;
+				int hx;
+				int hy;
+				int hw;
+				int hh;
 				hscroll_rect(g, &hx, &hy, &hw, &hh);
 				scroll_bar(x + hx, y + hy, hw, hh, false, g.scroll_x, hw, longest_line_width(g), g.enabled);
 				fill(x + sx, y + hy, sw, hh, face); // The corner between both bars.
@@ -536,11 +561,15 @@ namespace bb::gui {
 			(void)handle;
 			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
 			edge(x, y, g.shape.w, g.shape.h, true);
-			int cx, cy, cw, ch;
+			int cx;
+			int cy;
+			int cw;
+			int ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x + cx, y + cy, cw, ch}));
-			int rh = row_height(g), size = font_size(g);
+			int rh = row_height(g);
+			int size = font_size(g);
 			icon_strip* strip = strip_of(g.strip);
 			int indent = strip ? strip->size + 4 : 0;
 			for (int i = g.scroll; (i < int(g.items.size)) && ((i - g.scroll) * rh < ch); i++) {
@@ -554,7 +583,10 @@ namespace bb::gui {
 			}
 			clip_to(saved);
 			if (total_rows(g) > visible_rows(g)) {
-				int sx, sy, sw, sh;
+				int sx;
+				int sy;
+				int sw;
+				int sh;
 				scroll_rect(g, &sx, &sy, &sw, &sh);
 				scroll_bar(x + sx, y + sy, sw, sh, true, g.scroll, visible_rows(g), total_rows(g), g.enabled);
 			}
@@ -573,7 +605,9 @@ namespace bb::gui {
 				text_at(g, x + 4 + indent, y + (g.shape.h - size) / 2, g.items[uint32_t(g.selected)].text, text_color_of(g));
 				clip_to(saved);
 			}
-			int bx = x + g.shape.w - 2 - bar_width, by = y + 2, bh = g.shape.h - 4;
+			int bx = x + g.shape.w - 2 - bar_width;
+			int by = y + 2;
+			int bh = g.shape.h - 4;
 			fill(bx, by, bar_width, bh, face);
 			edge(bx, by, bar_width, bh, ui.combo == handle);
 			arrow(bx + bar_width / 2, by + bh / 2, 1, g.enabled ? black : grey_text);
@@ -589,10 +623,15 @@ namespace bb::gui {
 			if (!g) {
 				return;
 			}
-			int ax, ay;
+			int ax;
+			int ay;
 			absolute_position(handle, &ax, &ay);
-			int rh = row_height(*g), rows = int(g->items.size) < 8 ? int(g->items.size) : 8;
-			int lx = ax - dx, ly = ay + g->shape.h - dy, lw = g->shape.w, lh = rows * rh + 4;
+			int rh = row_height(*g);
+			int rows = int(g->items.size) < 8 ? int(g->items.size) : 8;
+			int lx = ax - dx;
+			int ly = ay + g->shape.h - dy;
+			int lw = g->shape.w;
+			int lh = rows * rh + 4;
 			fill(lx, ly, lw, lh, white);
 			frame_box(lx, ly, lw, lh, black);
 			icon_strip* strip = strip_of(g->strip);
@@ -608,14 +647,20 @@ namespace bb::gui {
 		}
 
 		static void draw_tabber(gadget const & g, int x, int y) {
-			int tx, ty, tw, th;
+			int tx;
+			int ty;
+			int tw;
+			int th;
 			tab_client_rect(g, &tx, &ty, &tw, &th);
 			fill(x, y + tab_height - 2, g.shape.w, g.shape.h - tab_height + 2, face);
 			edge(x, y + tab_height - 2, g.shape.w, g.shape.h - tab_height + 2, false);
 			int size = font_size(g);
 			icon_strip* strip = strip_of(g.strip);
 			for (int i = 0; i < int(g.items.size); i++) {
-				int rx, ry, rw, rh;
+				int rx;
+				int ry;
+				int rw;
+				int rh;
 				tab_rect(g, i, &rx, &ry, &rw, &rh);
 				bool on = (i == g.selected);
 				int lift = on ? 0 : 2;
@@ -640,13 +685,17 @@ namespace bb::gui {
 			(void)handle;
 			fill(x, y, g.shape.w, g.shape.h, g.enabled ? white : face);
 			edge(x, y, g.shape.w, g.shape.h, true);
-			int cx, cy, cw, ch;
+			int cx;
+			int cy;
+			int cw;
+			int ch;
 			content_rect(g, &cx, &cy, &cw, &ch);
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x + cx, y + cy, cw, ch}));
 			buffer<tree_row> rows;
 			build_tree_rows(g, rows);
-			int rh = row_height(g), size = font_size(g);
+			int rh = row_height(g);
+			int size = font_size(g);
 			icon_strip* strip = strip_of(g.strip);
 			for (int i = g.scroll; (i < int(rows.size)) && ((i - g.scroll) * rh < ch); i++) {
 				node* n = node_of(rows[uint32_t(i)].node);
@@ -678,7 +727,10 @@ namespace bb::gui {
 			}
 			clip_to(saved);
 			if (int(rows.size) > visible_rows(g)) {
-				int sx, sy, sw, sh;
+				int sx;
+				int sy;
+				int sw;
+				int sh;
 				scroll_rect(g, &sx, &sy, &sw, &sh);
 				scroll_bar(x + sx, y + sy, sw, sh, true, g.scroll, visible_rows(g), int(rows.size), g.enabled);
 			}
@@ -687,7 +739,8 @@ namespace bb::gui {
 
 		static void draw_slider(gadget const & g, int x, int y) {
 			bool horizontal = slider_horizontal(g);
-			int visible = g.range_visible > 0 ? g.range_visible : 1, limit = slider_limit(g);
+			int visible = g.range_visible > 0 ? g.range_visible : 1;
+			int limit = slider_limit(g);
 			scroll_bar(x, y, g.shape.w, g.shape.h, !horizontal, g.state, visible, limit + visible, g.enabled && (g.range_total > 1));
 		}
 
@@ -703,10 +756,12 @@ namespace bb::gui {
 			fill(x, y, g.shape.w, g.shape.h, c);
 			if (g.image) {
 				// Tiled over the panel, in the units of the program, from its top left.
-				int iw = bb_image_width(g.image), ih = bb_image_height(g.image);
+				int iw = bb_image_width(g.image);
+				int ih = bb_image_height(g.image);
 				for (int ty = 0; (iw > 0) && (ih > 0) && (ty < g.shape.h); ty += ih) {
 					for (int tx = 0; tx < g.shape.w; tx += iw) {
-						int w = tx + iw > g.shape.w ? g.shape.w - tx : iw, h = ty + ih > g.shape.h ? g.shape.h - ty : ih;
+						int w = tx + iw > g.shape.w ? g.shape.w - tx : iw;
+						int h = ty + ih > g.shape.h ? g.shape.h - ty : ih;
 						image_at(g.image, x + tx, y + ty, w, h, 0, 0, w, h);
 					}
 				}
@@ -735,7 +790,10 @@ namespace bb::gui {
 				if (index < 0) {
 					continue;
 				}
-				int bx, by, bw, bh;
+				int bx;
+				int by;
+				int bw;
+				int bh;
 				tool_button_rect(g, i, &bx, &by, &bw, &bh);
 				bool enabled = index < int(g.tool_enabled.size) ? g.tool_enabled[uint32_t(index)] != 0 : true;
 				bool hot = (ui.hover == handle) && (g.tool_hot == index) && enabled;
@@ -743,7 +801,8 @@ namespace bb::gui {
 				if (hot) {
 					edge(x + bx, y + by, bw, bh, down);
 				}
-				int dx = x + bx + 4 + (down ? 1 : 0), dy = y + by + 4 + (down ? 1 : 0);
+				int dx = x + bx + 4 + (down ? 1 : 0);
+				int dy = y + by + 4 + (down ? 1 : 0);
 				draw_icon(g, i, dx, dy);
 				if (!enabled) {
 					// A grid of the color of the bar over the icon makes it look dimmed.
@@ -793,13 +852,17 @@ namespace bb::gui {
 				shown_text(g.text, text, sizeof(text));
 				int size = 12;
 				int32_rect_t saved = clip;
-				int close_x, max_x, min_x, by;
+				int close_x;
+				int max_x;
+				int min_x;
+				int by;
 				int buttons = window_buttons(g, &close_x, &max_x, &min_x, &by);
 				clip_to(intersect(saved, {x + frame, y + frame, g.shape.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g)}));
 				text_run(x + frame + 4, y + frame + (title_bar_height(g) - size) / 2, text, int(strlen(text)), 0, size, white);
 				clip_to(saved);
 				if (buttons) {
-					int bw = title_box_width(g), bh = title_box_height(g);
+					int bw = title_box_width(g);
+					int bh = title_box_height(g);
 					title_box(x + close_x, y + by, 0, bw, bh);
 					if (buttons == 3) {
 						title_box(x + max_x, y + by, 1, bw, bh);
@@ -814,7 +877,10 @@ namespace bb::gui {
 			if (g.style & 4) {
 				// The bar is there with or without menus in it, as it is on Windows: a line under it sets it apart.
 				int handle = handle_of(&g);
-				int bx, by, bw, bh;
+				int bx;
+				int by;
+				int bw;
+				int bh;
 				menu_bar_rect(handle, 0, &bx, &by, &bw, &bh);
 				fill(x + bx, y + by, g.shape.w - 2 * bx, bh, face);
 				hline(x + bx, y + by + bh - 2, g.shape.w - 2 * bx, shadow);
@@ -896,7 +962,10 @@ namespace bb::gui {
 				break;
 			}
 			if ((g->kind == K_PANEL) || (g->kind == K_TABBER) || (g->kind == K_CANVAS)) {
-				int cx, cy, cw, ch;
+				int cx;
+				int cy;
+				int cw;
+				int ch;
 				client_rect(handle, &cx, &cy, &cw, &ch);
 				draw_children(handle, x + cx, y + cy, intersect(self, {x + cx, y + cy, cw, ch}));
 			}
@@ -920,9 +989,11 @@ namespace bb::gui {
 			if (!g || !g->visible) {
 				return;
 			}
-			int x = g->shape.x, y = g->shape.y;
+			int x = g->shape.x;
+			int y = g->shape.y;
 			if (g->minimized) {
-				int mw, mh;
+				int mw;
+				int mh;
 				minimized_rect(handle, &x, &y, &mw, &mh);
 				clip_to(screen);
 				fill(x, y, mw, mh, handle == active_window() ? highlight : shadow);
@@ -935,7 +1006,8 @@ namespace bb::gui {
 			}
 			// The window is drawn into a picture of its own, at its own origin, which is then put on the desktop where the window is.
 			// A native window (BlitzPlus) shows that picture by itself instead.
-			int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
+			int w = g->shape.w > 0 ? g->shape.w : 1;
+			int h = g->shape.h > 0 ? g->shape.h : 1;
 			if (g->picture && (g->picture_size != int32_vector2_t{w, h})) {
 				bb_free_image(g->picture);
 				g->picture = 0;
@@ -950,7 +1022,10 @@ namespace bb::gui {
 			int32_rect_t whole = {0, 0, w, h};
 			clip_to(whole);
 			draw_window_frame(*g, 0, 0, handle == active_window());
-			int cx, cy, cw, ch;
+			int cx;
+			int cy;
+			int cw;
+			int ch;
 			client_rect(handle, &cx, &cy, &cw, &ch);
 			draw_children(handle, cx, cy, intersect(whole, {cx, cy, cw, ch}));
 			bb_set_buffer(saved);
@@ -962,7 +1037,10 @@ namespace bb::gui {
 			clip_to(screen);
 			int window = ui.menu_window;
 			for (uint32_t level = 0; window && (level < ui.menu_path.size); level++) {
-				int px, py, pw, ph;
+				int px;
+				int py;
+				int pw;
+				int ph;
 				menu_popup_rect(window, int(level), &px, &py, &pw, &ph);
 				gadget* g = gadget_of(window);
 				menu* m = menu_of(ui.menu_path[level]);
@@ -1062,23 +1140,31 @@ namespace bb::gui {
 		}
 
 		static void draw_tool_tip(int screen_w, int dx, int dy) {
-			int handle, index;
+			int handle;
+			int index;
 			gadget* g = gadget_of(tip_gadget);
 			char text[256];
 			if (!tip_shown || !tip_wanted(&handle, &index) || (handle != tip_gadget) || (index != tip_index) || !g || !tip_text(*g, index, text, sizeof(text))) {
 				return;
 			}
-			int ax, ay;
+			int ax;
+			int ay;
 			absolute_position(handle, &ax, &ay);
 			icon_strip* strip = strip_of(g->strip);
 			for (int i = 0; strip && (i < strip->count); i++) {
 				if (tool_button_index(*g, i) != index) {
 					continue;
 				}
-				int bx, by, bw, bh;
+				int bx;
+				int by;
+				int bw;
+				int bh;
 				tool_button_rect(*g, i, &bx, &by, &bw, &bh);
-				int size = font_size(*g), w = text_width(*g, text, int(strlen(text))) + 8, h = size + 6;
-				int x = ax + bx - dx, y = ay + by + bh + 2 - dy;
+				int size = font_size(*g);
+				int w = text_width(*g, text, int(strlen(text))) + 8;
+				int h = size + 6;
+				int x = ax + bx - dx;
+				int y = ay + by + bh + 2 - dy;
 				x = x + w > screen_w ? screen_w - w : x;
 				x = x < 0 ? 0 : x;
 				fill(x, y, w, h, {255, 255, 225});
@@ -1089,7 +1175,8 @@ namespace bb::gui {
 
 		// Whether what is shown changed because of tips, which it did when one appears or goes.
 		static bool tips_changed() {
-			int handle = 0, index = -1;
+			int handle = 0;
+			int index = -1;
 			bool wanted = tip_wanted(&handle, &index);
 			if (!wanted || (handle != tip_gadget) || (index != tip_index)) {
 				bool was = tip_shown;
@@ -1153,10 +1240,12 @@ namespace bb::gui {
 				return;
 			}
 			// The picture has every pixel of the window; the gadgets are drawn in the units of the program, scaled into it.
-			int pw = 0, ph = 0;
+			int pw = 0;
+			int ph = 0;
 			bb_gui_window_pixel_size(g->surface, &pw, &ph);
 			scale_guard scale(bb_gui_window_scale(g->surface));
-			int lw = int(lroundf(float(pw) / draw_scale)), lh = int(lroundf(float(ph) / draw_scale));
+			int lw = int(lroundf(float(pw) / draw_scale));
+			int lh = int(lroundf(float(ph) / draw_scale));
 			int32_rect_t whole = {0, 0, lw > 0 ? lw : 1, lh > 0 ? lh : 1};
 			drawing_guard guard;
 			overlay_combo = 0;
@@ -1164,7 +1253,10 @@ namespace bb::gui {
 			bb_origin(0, 0);
 			clip_to(whole);
 			draw_window_frame(*g, 0, 0, handle == active_window());
-			int cx, cy, cw, ch;
+			int cx;
+			int cy;
+			int cw;
+			int ch;
 			client_rect(handle, &cx, &cy, &cw, &ch);
 			draw_children(handle, cx, cy, intersect(whole, {cx, cy, cw, ch}));
 			draw_overlays(handle, g->shape.x, g->shape.y, whole);

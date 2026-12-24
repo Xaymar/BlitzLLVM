@@ -58,7 +58,8 @@ namespace bb::gfx {
 		// The 4x4 block at (bx, by) of a picture, the edge repeated where the picture ends.
 		static void fetch_block(const uint8_t* rgba, uint32_t w, uint32_t h, uint32_t bx, uint32_t by, pixel* out) {
 			for (uint32_t i = 0; i < 16; i++) {
-				uint32_t x = std::min(bx * 4 + (i & 3), w - 1), y = std::min(by * 4 + (i >> 2), h - 1);
+				uint32_t x = std::min(bx * 4 + (i & 3), w - 1);
+				uint32_t y = std::min(by * 4 + (i >> 2), h - 1);
 				memcpy(out[i].c, rgba + (size_t(y) * w + x) * 4, 4);
 			}
 		}
@@ -68,7 +69,9 @@ namespace bb::gfx {
 		}
 
 		static void from565(uint16_t v, int* c) {
-			int r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
+			int r = (v >> 11) & 31;
+			int g = (v >> 5) & 63;
+			int b = v & 31;
 			c[0] = (r << 3) | (r >> 2);
 			c[1] = (g << 2) | (g >> 4);
 			c[2] = (b << 3) | (b >> 2);
@@ -107,7 +110,8 @@ namespace bb::gfx {
 			}
 			double axis[4] = {1, 1, 1, 1};
 			for (int step = 0; step < 6; step++) {
-				double next[4] = {}, length = 0;
+				double next[4] = {};
+				double length = 0;
 				for (int a = 0; a < channels; a++) {
 					for (int b = 0; b < channels; b++) {
 						next[a] += cov[a][b] * axis[b];
@@ -122,8 +126,10 @@ namespace bb::gfx {
 					axis[a] = next[a] / length;
 				}
 			}
-			double best_lo = 1e30, best_hi = -1e30;
-			int at_lo = -1, at_hi = -1;
+			double best_lo = 1e30;
+			double best_hi = -1e30;
+			int at_lo = -1;
+			int at_hi = -1;
 			for (int i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
@@ -151,7 +157,8 @@ namespace bb::gfx {
 		// Puts the colors lo and hi (the ends of the BC1 line) in a block, picks the closest of the colors between them for every pixel, and
 		// returns how far the result is from the pixels (squared, over red, green and blue).
 		static int bc1_try(const pixel* px, bool punch, const int* lo, const int* hi, uint8_t* out) {
-			uint16_t c0 = to565(hi), c1 = to565(lo);
+			uint16_t c0 = to565(hi);
+			uint16_t c1 = to565(lo);
 			bool four = !punch;
 			if (four ? (c0 < c1) : (c0 > c1)) {
 				std::swap(c0, c1);
@@ -204,7 +211,8 @@ namespace bb::gfx {
 		// Eight bytes of BC1 color: the two ends of the line the colors lie along (pulled in a little) and 2 bits for each pixel of where
 		// between. The ends are then fitted again a few times to the pixels that picked them (least squares), as long as that gets closer.
 		static void encode_bc1_color(const pixel* px, bool punch, uint8_t* out) {
-			int lo[3], hi[3];
+			int lo[3];
+			int hi[3];
 			if (!line_ends(px, 3, punch, lo, hi)) {
 				memset(out, 0, 8);
 				memset(out + 4, 0xFF, 4); // every pixel is transparent (index 3)
@@ -222,13 +230,18 @@ namespace bb::gfx {
 				static const double weight3[4] = {1.0, 0.0, 0.5, 0.0};
 				const double* weight = punch ? weight3 : weight4;
 				uint32_t bits = uint32_t(out[4]) | uint32_t(out[5]) << 8 | uint32_t(out[6]) << 16 | uint32_t(out[7]) << 24;
-				double aa = 0, ab = 0, bb = 0, ax[3] = {}, bx[3] = {};
+				double aa = 0;
+				double ab = 0;
+				double bb = 0;
+				double ax[3] = {};
+				double bx[3] = {};
 				for (int i = 0; i < 16; i++) {
 					int q = (bits >> (2 * i)) & 3;
 					if (punch && px[i].c[3] < 128) {
 						continue;
 					}
-					double a = weight[q], b = 1.0 - a;
+					double a = weight[q];
+					double b = 1.0 - a;
 					aa += a * a;
 					ab += a * b;
 					bb += b * b;
@@ -241,7 +254,8 @@ namespace bb::gfx {
 				if (det < 1e-6) {
 					break;
 				}
-				int nlo[3], nhi[3];
+				int nlo[3];
+				int nhi[3];
 				for (int k = 0; k < 3; k++) {
 					nhi[k] = std::clamp(int(std::lround((ax[k] * bb - bx[k] * ab) / det)), 0, 255);
 					nlo[k] = std::clamp(int(std::lround((bx[k] * aa - ax[k] * ab) / det)), 0, 255);
@@ -258,7 +272,8 @@ namespace bb::gfx {
 
 		// Eight bytes of a BC4 channel (also the alpha of BC3): the smallest and biggest value, and 3 bits for each pixel of where between.
 		static void encode_bc4_channel(const pixel* px, int channel, uint8_t* out) {
-			int lo = 255, hi = 0;
+			int lo = 255;
+			int hi = 0;
 			for (int i = 0; i < 16; i++) {
 				lo = std::min<int>(lo, px[i].c[channel]);
 				hi = std::max<int>(hi, px[i].c[channel]);
@@ -271,7 +286,8 @@ namespace bb::gfx {
 			}
 			uint64_t bits = uint64_t(uint8_t(hi)) | (uint64_t(uint8_t(lo)) << 8);
 			for (int i = 0; i < 16; i++) {
-				int best = 0, best_error = 1 << 30;
+				int best = 0;
+				int best_error = 1 << 30;
 				for (int p = 0; p < 8; p++) {
 					int d = int(px[i].c[channel]) - pal[p];
 					if (d * d < best_error) {
@@ -289,7 +305,8 @@ namespace bb::gfx {
 		// BC2: 4 bits of alpha for each pixel.
 		static void encode_bc2_alpha(const pixel* px, uint8_t* out) {
 			for (int i = 0; i < 8; i++) {
-				int a = (px[2 * i].c[3] * 15 + 127) / 255, b = (px[2 * i + 1].c[3] * 15 + 127) / 255;
+				int a = (px[2 * i].c[3] * 15 + 127) / 255;
+				int b = (px[2 * i + 1].c[3] * 15 + 127) / 255;
 				out[i] = uint8_t(a | (b << 4));
 			}
 		}
@@ -329,7 +346,9 @@ namespace bb::gfx {
 
 		// The stored value closest to the color t, and how far it is off.
 		static int bc7_quant(int t, int p, int qbits, int& q) {
-			int max_q = (1 << qbits) - 1, center = (t * max_q + 127) / 255, best = 1 << 30;
+			int max_q = (1 << qbits) - 1;
+			int center = (t * max_q + 127) / 255;
+			int best = 1 << 30;
 			for (int c = std::max(center - 2, 0); c <= std::min(center + 2, max_q); c++) {
 				int d = bc7_recon(c, p, qbits) - t;
 				if (d * d < best) {
@@ -365,14 +384,18 @@ namespace bb::gfx {
 
 		// Mode 6: one pair of RGBA ends of 7 bits and a lowest bit each, 4 bits for each pixel.
 		static void bc7_mode6(const pixel* px, bc7_candidate& result) {
-			int lo[4], hi[4];
+			int lo[4];
+			int hi[4];
 			line_ends(px, 4, false, lo, hi);
-			int quant[2][4], pbit[2], rec[2][4];
+			int quant[2][4];
+			int pbit[2];
+			int rec[2][4];
 			for (int e = 0; e < 2; e++) {
 				const int* v = e ? hi : lo;
 				int best_e = 1 << 30;
 				for (int p = 0; p < 2; p++) {
-					int q[4], err = 0;
+					int q[4];
+					int err = 0;
 					for (int k = 0; k < 4; k++) {
 						err += bc7_quant(v[k], p, 7, q[k]);
 					}
@@ -386,7 +409,8 @@ namespace bb::gfx {
 					}
 				}
 			}
-			int index[16], total = 0;
+			int index[16];
+			int total = 0;
 			for (int i = 0; i < 16; i++) {
 				int e;
 				index[i] = bc7_index(px[i], rec[0], rec[1], bc7_weights4, 16, 0, 4, e);
@@ -419,21 +443,26 @@ namespace bb::gfx {
 		// Mode 5: color ends of 7 bits and alpha ends of 8 bits, with 2 bits for each pixel for the color and 2 bits for the alpha apart
 		// from each other. Good where the alpha changes in another way than the color.
 		static void bc7_mode5(const pixel* px, bc7_candidate& result) {
-			int lo[3], hi[3];
+			int lo[3];
+			int hi[3];
 			line_ends(px, 3, false, lo, hi);
-			int alo = 255, ahi = 0;
+			int alo = 255;
+			int ahi = 0;
 			for (int i = 0; i < 16; i++) {
 				alo = std::min<int>(alo, px[i].c[3]);
 				ahi = std::max<int>(ahi, px[i].c[3]);
 			}
-			int quant[2][4], rec[2][4];
+			int quant[2][4];
+			int rec[2][4];
 			for (int k = 0; k < 3; k++) {
 				bc7_quant(lo[k], -1, 7, quant[0][k]);
 				bc7_quant(hi[k], -1, 7, quant[1][k]);
 			}
 			bc7_quant(alo, -1, 8, quant[0][3]);
 			bc7_quant(ahi, -1, 8, quant[1][3]);
-			int total = 0, color_index[16], alpha_index[16];
+			int total = 0;
+			int color_index[16];
+			int alpha_index[16];
 			auto reconstruct = [&]() {
 				for (int e = 0; e < 2; e++) {
 					for (int k = 0; k < 4; k++) {
@@ -494,17 +523,21 @@ namespace bb::gfx {
 				if (!count[0] || !count[1]) {
 					continue;
 				}
-				int quant[2][2][3], pbit[2], rec[2][2][3];
+				int quant[2][2][3];
+				int pbit[2];
+				int rec[2][2][3];
 				for (int s = 0; s < 2; s++) {
 					// line_ends wants 16 pixels, so the missing ones repeat the first.
 					for (int i = count[s]; i < 16; i++) {
 						subset_pixels[s][i] = subset_pixels[s][0];
 					}
-					int lo[4], hi[4];
+					int lo[4];
+					int hi[4];
 					line_ends(subset_pixels[s], 3, false, lo, hi);
 					int best_e = 1 << 30;
 					for (int p = 0; p < 2; p++) {
-						int q[2][3], err = 0;
+						int q[2][3];
+						int err = 0;
 						for (int k = 0; k < 3; k++) {
 							err += bc7_quant(lo[k], p, 6, q[0][k]);
 							err += bc7_quant(hi[k], p, 6, q[1][k]);
@@ -521,10 +554,13 @@ namespace bb::gfx {
 						}
 					}
 				}
-				int index[16], total = 0;
+				int index[16];
+				int total = 0;
 				for (int i = 0; i < 16 && total < result.error; i++) {
-					int s = (bc7_subsets2[partition] >> i) & 1, e;
-					int a[4] = {rec[s][0][0], rec[s][0][1], rec[s][0][2], 255}, b[4] = {rec[s][1][0], rec[s][1][1], rec[s][1][2], 255};
+					int s = (bc7_subsets2[partition] >> i) & 1;
+					int e;
+					int a[4] = {rec[s][0][0], rec[s][0][1], rec[s][0][2], 255};
+					int b[4] = {rec[s][1][0], rec[s][1][1], rec[s][1][2], 255};
 					index[i] = bc7_index(px[i], a, b, bc7_weights3, 8, 0, 3, e);
 					total += e;
 				}
@@ -566,7 +602,8 @@ namespace bb::gfx {
 
 		// BC7, with the modes 6, 5 and (for opaque blocks) 1: whichever is the closest to the pixels is written.
 		static void encode_bc7_block(const pixel* px, uint8_t* out) {
-			bc7_candidate best, other;
+			bc7_candidate best;
+			bc7_candidate other;
 			bc7_mode6(px, best);
 			bc7_mode5(px, other);
 			if (other.error < best.error) {
@@ -686,7 +723,10 @@ namespace bb::gfx {
 			out.resize(size_t(nw) * nh * 4);
 			for (uint32_t y = 0; y < nh; y++) {
 				for (uint32_t x = 0; x < nw; x++) {
-					uint32_t x0 = std::min(2 * x, w - 1), x1 = std::min(2 * x + 1, w - 1), y0 = std::min(2 * y, h - 1), y1 = std::min(2 * y + 1, h - 1);
+					uint32_t x0 = std::min(2 * x, w - 1);
+					uint32_t x1 = std::min(2 * x + 1, w - 1);
+					uint32_t y0 = std::min(2 * y, h - 1);
+					uint32_t y1 = std::min(2 * y + 1, h - 1);
 					for (uint32_t k = 0; k < 4; k++) {
 						int sum = src[(size_t(y0) * w + x0) * 4 + k] + src[(size_t(y0) * w + x1) * 4 + k] + src[(size_t(y1) * w + x0) * 4 + k] + src[(size_t(y1) * w + x1) * 4 + k];
 						out[(size_t(y) * nw + x) * 4 + k] = uint8_t((sum + 2) / 4);
@@ -743,7 +783,10 @@ namespace bb::gfx {
 		}
 		// The pixel format.
 		dds_write::put32(out, 32);
-		uint32_t fourcc = 0, pf_flags = 0, bits = 0, mask[4] = {0, 0, 0, 0};
+		uint32_t fourcc = 0;
+		uint32_t pf_flags = 0;
+		uint32_t bits = 0;
+		uint32_t mask[4] = {0, 0, 0, 0};
 		auto cc = [](char a, char b, char c, char d) {
 			return uint32_t(uint8_t(a)) | uint32_t(uint8_t(b)) << 8 | uint32_t(uint8_t(c)) << 16 | uint32_t(uint8_t(d)) << 24;
 		};
@@ -854,12 +897,15 @@ namespace bb::gfx {
 			dds_write::put32(out, 1);
 			dds_write::put32(out, 0);
 		}
-		std::vector<uint8_t> current(rgba, rgba + size_t(width) * height * 4), next;
-		uint32_t w = width, h = height;
+		std::vector<uint8_t> current(rgba, rgba + size_t(width) * height * 4);
+		std::vector<uint8_t> next;
+		uint32_t w = width;
+		uint32_t h = height;
 		for (int level = 0; level < levels; level++) {
 			dds_write::encode_level(current.data(), w, h, f, punch, out);
 			if (level + 1 < levels) {
-				uint32_t nw, nh;
+				uint32_t nw;
+				uint32_t nh;
 				dds_write::halve(current.data(), w, h, next, nw, nh);
 				current.swap(next);
 				w = nw;

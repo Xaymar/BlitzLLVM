@@ -155,7 +155,8 @@ namespace bb::collision {
 				r.geometry_of_mesh = geometry;
 			}
 			matrix4x4 m = world_matrix(handle);
-			vector3 position, scale;
+			vector3 position;
+			vector3 scale;
 			quaternion turn;
 			if (!decompose(m, position, turn, scale)) {
 				drop_body(r);

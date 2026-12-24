@@ -138,8 +138,10 @@ namespace bb::models::bsp {
 
 	static void add_vertex(surface& s, blend_vertex const & b) {
 		vertex3d v = {};
-		vector3 coordinates = {b.v[0], b.v[1], b.v[2]}, normal = {b.v[7], b.v[8], b.v[9]};
-		vector3 c = convert(coordinates), n = convert(normal);
+		vector3 coordinates = {b.v[0], b.v[1], b.v[2]};
+		vector3 normal = {b.v[7], b.v[8], b.v[9]};
+		vector3 c = convert(coordinates);
+		vector3 n = convert(normal);
 		v.x = c[0];
 		v.y = c[1];
 		v.z = c[2];
@@ -244,11 +246,16 @@ namespace bb::models::bsp {
 		int count = 0;
 		const char* p = text;
 		const char* end = text + length;
-		char key[64], value[256];
-		vector3 origin = {}, color = {1, 1, 1};
-		float intensity = 300, radius = 64;
-		bool is_light = false, has_origin = false;
-		std::string target, targetname;
+		char key[64];
+		char value[256];
+		vector3 origin = {};
+		vector3 color = {1, 1, 1};
+		float intensity = 300;
+		float radius = 64;
+		bool is_light = false;
+		bool has_origin = false;
+		std::string target;
+		std::string targetname;
 		std::vector<map_light> lights;
 		std::vector<std::pair<std::string, std::vector<float>>> named; // The origins of entities that a light can point at.
 		while (p < end) {
@@ -477,12 +484,14 @@ extern "C" {
 
 			if (face.type == 2) {
 				// A curved face: 3x3 control points for every piece, cut into many triangles.
-				int px = face.patch_size.x, py = face.patch_size.y;
+				int px = face.patch_size.x;
+				int py = face.patch_size.y;
 				if ((px < 3) || (py < 3) || (px > 33) || (py > 33) || (px % 2 == 0) || (py % 2 == 0) || (px * py != face.vertices)) {
 					continue;
 				}
 				int step = 1 << tessellation;
-				int sx = (px - 1) * step + 1, sy = (py - 1) * step + 1;
+				int sx = (px - 1) * step + 1;
+				int sy = (py - 1) * step + 1;
 				blend_vertex* grid = static_cast<blend_vertex*>(bb_calloc(size_t(sx) * size_t(sy), sizeof(blend_vertex)));
 				const level_vertex* control = vertices + face.vertex;
 				for (int y = 0; y < sy; y += step) {

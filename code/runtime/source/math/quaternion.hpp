@@ -83,7 +83,15 @@ namespace blitzllvm {
 	// The turn of a rotation matrix (3x3, columns) as a quaternion, and back.
 	[[gnu::always_inline]]
 	inline quaternion quaternion_from_rotation(matrix3x3 const & r) {
-		float m00 = r[0], m10 = r[1], m20 = r[2], m01 = r[3], m11 = r[4], m21 = r[5], m02 = r[6], m12 = r[7], m22 = r[8];
+		float m00 = r[0];
+		float m10 = r[1];
+		float m20 = r[2];
+		float m01 = r[3];
+		float m11 = r[4];
+		float m21 = r[5];
+		float m02 = r[6];
+		float m12 = r[7];
+		float m22 = r[8];
 		float trace = m00 + m11 + m22;
 		if (trace > 0) {
 			float s = sqrtf(trace + 1) * 2;
@@ -103,7 +111,10 @@ namespace blitzllvm {
 	[[gnu::always_inline]]
 	inline matrix3x3 rotation_from_quaternion(quaternion q) {
 		matrix3x3 r;
-		float w = q.w, x = q.x, y = q.y, z = q.z;
+		float w = q.w;
+		float x = q.x;
+		float y = q.y;
+		float z = q.z;
 		r[0] = 1 - 2 * (y * y + z * z);
 		r[1] = 2 * (x * y + w * z);
 		r[2] = 2 * (x * z - w * y);

@@ -62,15 +62,20 @@ namespace bb::gfx {
 
 	// The two triangles of a character of the built-in font, c being its Windows-1252 byte, scale times as big as its cell.
 	static void glyph_vertices(vertex* v, float x, float y, int c, float scale) {
-		float atlas_w = float(font_columns * BB_FONT_WIDTH), atlas_h = float(font_rows * BB_FONT_HEIGHT);
-		float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
+		float atlas_w = float(font_columns * BB_FONT_WIDTH);
+		float atlas_h = float(font_rows * BB_FONT_HEIGHT);
+		float u0 = 0;
+		float v0 = 0;
+		float u1 = 0;
+		float v1 = 0;
 		if ((c > 32) && (c < BB_FONT_GLYPHS)) {
 			u0 = float((uint32_t(c) % font_columns) * BB_FONT_WIDTH) / atlas_w;
 			v0 = float((uint32_t(c) / font_columns) * BB_FONT_HEIGHT) / atlas_h;
 			u1 = u0 + float(BB_FONT_WIDTH) / atlas_w;
 			v1 = v0 + float(BB_FONT_HEIGHT) / atlas_h;
 		}
-		float w = BB_FONT_WIDTH * scale, h = BB_FONT_HEIGHT * scale;
+		float w = BB_FONT_WIDTH * scale;
+		float h = BB_FONT_HEIGHT * scale;
 		set_vertex(v[0], x, y, u0, v0);
 		set_vertex(v[1], x + w, y, u1, v0);
 		set_vertex(v[2], x, y + h, u0, v1);
@@ -121,9 +126,11 @@ extern "C" {
 		if (!target.image) {
 			return;
 		}
-		int cx1 = target.area.w - 1, cy1 = target.area.h - 1;
+		int cx1 = target.area.w - 1;
+		int cy1 = target.area.h - 1;
 		for (;;) {
-			int clip0 = 0, clip1 = 0;
+			int clip0 = 0;
+			int clip1 = 0;
 			if (y1 > cy1)
 				clip0 |= 1;
 			else if (y1 < 0)
@@ -185,15 +192,20 @@ extern "C" {
 				continue;
 			}
 		}
-		int dx = x2 - x1, dy = y2 - y1;
+		int dx = x2 - x1;
+		int dy = y2 - y1;
 		if ((dx | dy) == 0) {
 			add_rect(float(x1), float(y1), 1, 1);
 			return;
 		}
-		int sx = dx >= 0 ? 1 : -1, ax = dx >= 0 ? dx : -dx;
-		int sy = dy >= 0 ? 1 : -1, ay = dy >= 0 ? dy : -dy;
+		int sx = dx >= 0 ? 1 : -1;
+		int ax = dx >= 0 ? dx : -dx;
+		int sy = dy >= 0 ? 1 : -1;
+		int ay = dy >= 0 ? dy : -dy;
 		if (ax > ay) {
-			int ddf = -ax, sadj = ax + ax, padj = ay + ay;
+			int ddf = -ax;
+			int sadj = ax + ax;
+			int padj = ay + ay;
 			while (ax-- >= 0) {
 				add_rect(float(x1), float(y1), 1, 1);
 				x1 += sx;
@@ -204,7 +216,9 @@ extern "C" {
 				}
 			}
 		} else {
-			int ddf = -ay, sadj = ay + ay, padj = ax + ax;
+			int ddf = -ay;
+			int sadj = ay + ay;
+			int padj = ax + ax;
 			while (ay-- >= 0) {
 				add_rect(float(x1), float(y1), 1, 1);
 				y1 += sy;
@@ -237,8 +251,10 @@ extern "C" {
 		if (!active() || (w <= 0) || (h <= 0)) {
 			return;
 		}
-		float cx = float(x) + float(w) / 2, cy = float(y) + float(h) / 2;
-		float rx = float(w) / 2, ry = float(h) / 2;
+		float cx = float(x) + float(w) / 2;
+		float cy = float(y) + float(h) / 2;
+		float rx = float(w) / 2;
+		float ry = float(h) / 2;
 		int segments = int(ceilf((rx + ry) * 1.5f));
 		if (segments < 12) {
 			segments = 12;
@@ -247,7 +263,8 @@ extern "C" {
 		if (solid) {
 			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, uint32_t(segments) * 3);
 			for (int i = 0; i < segments; i++) {
-				float a0 = tau * float(i) / float(segments), a1 = tau * float(i + 1) / float(segments);
+				float a0 = tau * float(i) / float(segments);
+				float a1 = tau * float(i + 1) / float(segments);
 				set_vertex(v[i * 3 + 0], cx, cy, 0.5f, 0.5f);
 				set_vertex(v[i * 3 + 1], cx + cosf(a0) * rx, cy + sinf(a0) * ry, 0.5f, 0.5f);
 				set_vertex(v[i * 3 + 2], cx + cosf(a1) * rx, cy + sinf(a1) * ry, 0.5f, 0.5f);
@@ -255,7 +272,8 @@ extern "C" {
 		} else {
 			vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, uint32_t(segments) * 2);
 			for (int i = 0; i < segments; i++) {
-				float a0 = tau * float(i) / float(segments), a1 = tau * float(i + 1) / float(segments);
+				float a0 = tau * float(i) / float(segments);
+				float a1 = tau * float(i + 1) / float(segments);
 				set_vertex(v[i * 2 + 0], cx + cosf(a0) * (rx - 0.5f), cy + sinf(a0) * (ry - 0.5f), 0.5f, 0.5f);
 				set_vertex(v[i * 2 + 1], cx + cosf(a1) * (rx - 0.5f), cy + sinf(a1) * (ry - 0.5f), 0.5f, 0.5f);
 			}
@@ -298,7 +316,8 @@ extern "C" {
 		}
 		size_t length = strlen(s);
 		float scale = font_scale();
-		float px = float(x), py = float(y);
+		float px = float(x);
+		float py = float(y);
 		if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 			if (center_x) {
 				px -= float(ttf_string_width(f->ttf, s)) / 2;
@@ -373,7 +392,8 @@ extern "C" {
 
 		static bb::buffer<scaled_font> scaled;
 		const char* name = "Tahoma";
-		int height = 12, style = 0;
+		int height = 12;
+		int style = 0;
 		if (font_entry* f = font_of(font)) {
 			if (!f->ttf) {
 				return nullptr; // A font that the system has not is the bitmap font at every scale.
@@ -410,7 +430,8 @@ extern "C" {
 		if (!active() || !s || !*s || (size < 1) || (scale <= 0.0f)) {
 			return;
 		}
-		float px = float(lroundf(float(x) * scale)), py = float(lroundf(float(y) * scale));
+		float px = float(lroundf(float(x) * scale));
+		float py = float(lroundf(float(y) * scale));
 		if (ttf_font* t = gui_ttf_scaled(font, scale)) {
 			ttf_draw(t, px, py, s);
 			return;
@@ -580,7 +601,8 @@ extern "C" {
 			return;
 		}
 		target_ref target = resolve_target(g.target);
-		int x1 = x + w, y1 = y + h;
+		int x1 = x + w;
+		int y1 = y + h;
 		x = x < 0 ? 0 : x;
 		y = y < 0 ? 0 : y;
 		x1 = x1 > target.area.w ? target.area.w : x1;
@@ -594,7 +616,8 @@ extern "C" {
 			return;
 		}
 		gpu_image& front = g.buffers[0];
-		int w = front.width ? int(front.width) : int(g.width), h = front.height ? int(front.height) : int(g.height);
+		int w = front.width ? int(front.width) : int(g.width);
+		int h = front.height ? int(front.height) : int(g.height);
 		g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
 	}
 
@@ -636,7 +659,8 @@ extern "C" {
 		}
 		int height = current_height();
 		gpu_image& front = g.buffers[0];
-		int width = int(front.width), screen = int(front.height);
+		int width = int(front.width);
+		int screen = int(front.height);
 
 		front_drawing drawing;
 		int scroll = g.draw2d.cursor.y + height - screen;
@@ -670,16 +694,20 @@ extern "C" {
 		constexpr int capacity = 1024;
 		int height = current_height();
 		int width = int(g.buffers[0].width);
-		int x = g.draw2d.cursor.x, y = g.draw2d.cursor.y;
+		int x = g.draw2d.cursor.x;
+		int y = g.draw2d.cursor.y;
 
 		// What is behind the line is kept, so that it can be put back whenever the line changes.
 		int behind = bb_create_image(width, height, 1);
 		bb_copy_rect(0, y, width, height, 0, 0, front_buffer, bb_image_buffer(behind, 0));
 
 		char line[capacity + 1] = {};
-		int length = 0, cursor = 0, phase = -1;
+		int length = 0;
+		int cursor = 0;
+		int phase = -1;
 		Uint64 start = SDL_GetTicks();
-		bool changed = true, done = false;
+		bool changed = true;
+		bool done = false;
 		front_drawing drawing;
 
 		while (!done) {

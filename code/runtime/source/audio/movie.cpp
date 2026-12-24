@@ -427,7 +427,8 @@ namespace bb::audio::movie {
 		int channels = head[9];
 		int family = head[18];
 		uint8_t mapping[255] = {0, 1};
-		int streams = 1, coupled = (channels > 1) ? 1 : 0;
+		int streams = 1;
+		int coupled = (channels > 1) ? 1 : 0;
 		if (family != 0) {
 			if ((size < 21 + channels) || (channels < 1)) {
 				return false;

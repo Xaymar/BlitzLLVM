@@ -592,7 +592,9 @@ namespace blitz::recompiler {
 			}
 			std::ostringstream o;
 			o << "define internal " << (d.ret == 'f' ? "float" : "i32") << " @" << name << "(ptr %mem, i32 %argp) {\n";
-			std::string args, decl, releases;
+			std::string args;
+			std::string decl;
+			std::string releases;
 			for (size_t n = 0; n < c.params.size(); n++) {
 				char k = c.params[n];
 				std::string v;
@@ -959,7 +961,8 @@ namespace blitz::recompiler {
 			std::ostringstream o;
 			o << "@ul.slot." << name << " = internal global ptr null\n";
 			o << "define internal " << (is_float ? "float" : "i32") << " @" << name << "(ptr %mem, i32 %argp) {\n";
-			std::string sig, list;
+			std::string sig;
+			std::string list;
 			for (size_t n = 0; n < fn.params.size(); n++) {
 				auto const & prm = fn.params[n];
 				std::string i = std::to_string(n);
@@ -967,7 +970,9 @@ namespace blitz::recompiler {
 				  << "  %z" << i << " = zext i32 %o" << i << " to i64\n"
 				  << "  %p" << i << " = getelementptr i8, ptr %mem, i64 %z" << i << "\n"
 				  << "  %a" << i << " = load i32, ptr %p" << i << ", align 1\n";
-				std::string llvm, attr, v = "%a" + i;
+				std::string llvm;
+				std::string attr;
+				std::string v = "%a" + i;
 				if (prm.pointer) {
 					// A bank is a handle in BlitzLLVM, and the library gets the address of its memory.
 					decls.insert("declare ptr @bb_bank_pointer(i32)");
@@ -1002,7 +1007,8 @@ namespace blitz::recompiler {
 			decls.insert("declare ptr @bb_userlib_function(ptr, ptr, ptr, ptr, ptr)");
 			// The function is looked up when the program first calls it: the library is loaded then, and the pointer is kept.
 			o << "  %fn = call ptr @bb_userlib_function(ptr @ul.slot." << name << ", ptr " << message(lib) << ", ptr " << message(proc) << ", ptr " << text(opt.userlibs_dir) << ", ptr " << text(opt.source_dir) << ")\n";
-			std::string llvm_ret = "void", ret_attr;
+			std::string llvm_ret = "void";
+			std::string ret_attr;
 			switch (ret_type) {
 			case type::INT32:
 			case type::UINT32:
@@ -1151,7 +1157,8 @@ namespace blitz::recompiler {
 				return ssa(n);
 			}
 			val v = reg(r - 4);
-			std::string s = t(), n = t();
+			std::string s = t();
+			std::string n = t();
 			e(s + " = lshr i32 " + str(v) + ", 8");
 			e(n + " = and i32 " + s + ", 255");
 			return ssa(n);
@@ -1161,7 +1168,9 @@ namespace blitz::recompiler {
 			int base = r < 4 ? r : r - 4;
 			int shift = r < 4 ? 0 : 8;
 			val old = reg(base);
-			std::string keep = t(), put = t(), res = t();
+			std::string keep = t();
+			std::string put = t();
+			std::string res = t();
 			e(keep + " = and i32 " + str(old) + ", " + std::to_string(int32_t(~(0xFFu << shift))));
 			if (shift) {
 				std::string sh = t();
@@ -1246,7 +1255,9 @@ namespace blitz::recompiler {
 			if (size == 4) {
 				return load_i32(ptr_of(address(o)));
 			}
-			std::string p = ptr_of(address(o)), n = t(), z = t();
+			std::string p = ptr_of(address(o));
+			std::string n = t();
+			std::string z = t();
 			e(n + " = load " + (size == 1 ? "i8" : "i16") + ", ptr " + p + ", align 1");
 			e(z + " = zext " + (size == 1 ? "i8" : "i16") + " " + n + " to i32");
 			return ssa(z);
@@ -1333,7 +1344,8 @@ namespace blitz::recompiler {
 				case cc::O:
 				case cc::NO: {
 					u.decls.insert("declare {i32, i1} @llvm.ssub.with.overflow.i32(i32, i32)");
-					std::string r = t(), o = t();
+					std::string r = t();
+					std::string o = t();
 					e(r + " = call {i32, i1} @llvm.ssub.with.overflow.i32(i32 " + fl.a + ", i32 " + fl.b + ")");
 					e(o + " = extractvalue {i32, i1} " + r + ", 1");
 					return c == cc::O ? o : inv(o);
@@ -1377,7 +1389,8 @@ namespace blitz::recompiler {
 				e(neg + " = icmp slt i32 " + fl.res + ", 0");
 				auto overflow = [&]() {
 					u.decls.insert("declare {i32, i1} @llvm.sadd.with.overflow.i32(i32, i32)");
-					std::string r = t(), o = t();
+					std::string r = t();
+					std::string o = t();
 					e(r + " = call {i32, i1} @llvm.sadd.with.overflow.i32(i32 " + fl.a + ", i32 " + fl.b + ")");
 					e(o + " = extractvalue {i32, i1} " + r + ", 1");
 					return o;
@@ -1562,7 +1575,8 @@ namespace blitz::recompiler {
 				return operand_value(i.b);
 			};
 			auto arith = [&](char const * name, bool is_add_sub) {
-				val x = A(), y = B();
+				val x = A();
+				val y = B();
 				val r;
 				bool to_esp = i.a.type == operand::kind::reg && i.a.r == ESP;
 				if (to_esp && y.k == val::kind::constant && (name[0] == 'a' || name == std::string("sub"))) {
@@ -1625,12 +1639,14 @@ namespace blitz::recompiler {
 				arith("xor", false);
 				break;
 			case op::CMP: {
-				val x = A(), y = B();
+				val x = A();
+				val y = B();
 				fl = {flags::kind::sub, str(x), str(y), ""};
 				break;
 			}
 			case op::TEST: {
-				val x = A(), y = B();
+				val x = A();
+				val y = B();
 				std::string n = t();
 				e(n + " = and i32 " + str(x) + ", " + str(y));
 				fl = {flags::kind::logic, "", "", n};
@@ -1674,9 +1690,11 @@ namespace blitz::recompiler {
 			}
 			case op::IDIV: {
 				val d = A();
-				std::string x = str(reg(EAX)), z = t();
+				std::string x = str(reg(EAX));
+				std::string z = t();
 				e(z + " = icmp eq i32 " + str(d) + ", 0");
-				std::string bad = "dz" + std::to_string(next_temp++), ok = "dv" + std::to_string(next_temp++);
+				std::string bad = "dz" + std::to_string(next_temp++);
+				std::string ok = "dv" + std::to_string(next_temp++);
 				e("br i1 " + z + ", label %" + bad + ", label %" + ok);
 				body += bad + ":\n";
 				u.decls.insert("declare void @bb_runtime_error(ptr)");
@@ -1684,7 +1702,10 @@ namespace blitz::recompiler {
 				e("unreachable");
 				body += ok + ":\n";
 				// The result of the smallest number divided by -1 does not fit, which the processor reports; here it wraps around.
-				std::string m1 = t(), dd = t(), q = t(), r = t();
+				std::string m1 = t();
+				std::string dd = t();
+				std::string q = t();
+				std::string r = t();
 				e(m1 + " = icmp eq i32 " + str(d) + ", -1");
 				e(dd + " = select i1 " + m1 + ", i32 1, i32 " + str(d));
 				e(q + " = sdiv i32 " + x + ", " + dd);
@@ -1709,7 +1730,8 @@ namespace blitz::recompiler {
 				break;
 			}
 			case op::XCHG: {
-				val x = A(), y = B();
+				val x = A();
+				val y = B();
 				store(i.a, y);
 				store(i.b, x);
 				break;
@@ -1729,7 +1751,8 @@ namespace blitz::recompiler {
 				}
 				if (i.code == op::MOVSX) {
 					int bits = i.b.size == 1 ? 24 : 16;
-					std::string s = t(), n = t();
+					std::string s = t();
+					std::string n = t();
 					e(s + " = shl i32 " + str(v) + ", " + std::to_string(bits));
 					e(n + " = ashr i32 " + s + ", " + std::to_string(bits));
 					v = ssa(n);
@@ -1738,7 +1761,8 @@ namespace blitz::recompiler {
 				break;
 			}
 			case op::SETCC: {
-				std::string c = condition(i.cond), z = t();
+				std::string c = condition(i.cond);
+				std::string z = t();
 				e(z + " = zext i1 " + c + " to i32");
 				write8(i.a.r, z);
 				break;
@@ -1746,7 +1770,9 @@ namespace blitz::recompiler {
 			case op::SAHF: {
 				std::string eax = str(reg(EAX));
 				auto bit = [&](int n) {
-					std::string s = t(), a = t(), c = t();
+					std::string s = t();
+					std::string a = t();
+					std::string c = t();
 					e(s + " = lshr i32 " + eax + ", " + std::to_string(n));
 					e(a + " = and i32 " + s + ", 1");
 					e(c + " = icmp ne i32 " + a + ", 0");
@@ -1760,7 +1786,8 @@ namespace blitz::recompiler {
 			}
 			case op::FLD:
 			case op::FILD: {
-				std::string p = ptr_of(address(i.a)), n = t();
+				std::string p = ptr_of(address(i.a));
+				std::string n = t();
 				if (i.code == op::FILD) {
 					std::string v = t();
 					e(v + " = load i32, ptr " + p + ", align 1");
@@ -1799,7 +1826,12 @@ namespace blitz::recompiler {
 				std::string v = (i.code == op::FISTP) ? fp_pop() : (fp.empty() ? throw unsupported("x87 stack underflow") : fp.back());
 				std::string p = ptr_of(address(i.a));
 				u.decls.insert("declare float @llvm.rint.f32(float)");
-				std::string r = t(), lo = t(), hi = t(), ok = t(), c = t(), s = t();
+				std::string r = t();
+				std::string lo = t();
+				std::string hi = t();
+				std::string ok = t();
+				std::string c = t();
+				std::string s = t();
 				e(r + " = call float @llvm.rint.f32(float " + v + ")");
 				e(lo + " = fcmp oge float " + r + ", -2147483648.0");
 				e(hi + " = fcmp olt float " + r + ", 2147483648.0");
@@ -1873,12 +1905,22 @@ namespace blitz::recompiler {
 			}
 			case op::FUCOMPP: {
 				// Sets the condition bits C0 (below or not comparable), C2 (not comparable) and C3 (equal or not comparable) of the x87 status word.
-				std::string st0 = fp_pop(), st1 = fp_pop();
-				std::string lt = t(), eq = t(), uno = t();
+				std::string st0 = fp_pop();
+				std::string st1 = fp_pop();
+				std::string lt = t();
+				std::string eq = t();
+				std::string uno = t();
 				e(lt + " = fcmp ult float " + st0 + ", " + st1);
 				e(eq + " = fcmp ueq float " + st0 + ", " + st1);
 				e(uno + " = fcmp uno float " + st0 + ", " + st1);
-				std::string c0 = t(), c2 = t(), c3 = t(), s0 = t(), s2 = t(), s3 = t(), o1 = t(), o2 = t();
+				std::string c0 = t();
+				std::string c2 = t();
+				std::string c3 = t();
+				std::string s0 = t();
+				std::string s2 = t();
+				std::string s3 = t();
+				std::string o1 = t();
+				std::string o2 = t();
 				e(c0 + " = zext i1 " + lt + " to i32");
 				e(c2 + " = zext i1 " + uno + " to i32");
 				e(c3 + " = zext i1 " + eq + " to i32");
@@ -1895,7 +1937,8 @@ namespace blitz::recompiler {
 					throw unsupported("fnstsw without a comparison");
 				}
 				val old = reg(EAX);
-				std::string keep = t(), res = t();
+				std::string keep = t();
+				std::string res = t();
 				e(keep + " = and i32 " + str(old) + ", -65536");
 				e(res + " = or i32 " + keep + ", " + fp_status);
 				set_reg(EAX, ssa(res));
@@ -2125,14 +2168,16 @@ namespace blitz::recompiler {
 					image[s.offset + size_t(k)] = uint8_t(v >> (8 * k));
 				}
 			}
-			std::ostringstream segs, init;
+			std::ostringstream segs;
+			std::ostringstream init;
 			size_t count = 0;
 			for (size_t p = 0; p < image.size();) {
 				if (image[p] == 0) {
 					p++;
 					continue;
 				}
-				size_t end = p, last = p;
+				size_t end = p;
+				size_t last = p;
 				while (end < image.size() && end - last < 32) {
 					if (image[end] != 0) {
 						last = end;

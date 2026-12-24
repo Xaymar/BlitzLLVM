@@ -266,7 +266,8 @@ static void bb_net_route(int from_connection, const uint8_t* payload, size_t len
 	if (length < 9) {
 		return;
 	}
-	int32_t from = get32(payload), to = get32(payload + 4);
+	int32_t from = get32(payload);
+	int32_t to = get32(payload + 4);
 	bb_player* sender = bb_net_find(from);
 	if (!sender || (sender->connection != from_connection)) {
 		return;

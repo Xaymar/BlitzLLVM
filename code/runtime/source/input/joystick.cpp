@@ -71,7 +71,9 @@ namespace bb::input::joystick {
 		if (!handle) {
 			return;
 		}
-		char guid[40] = {}, serial[64] = {}, path[256] = {};
+		char guid[40] = {};
+		char serial[64] = {};
+		char path[256] = {};
 		SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof(guid));
 		if (const char* text = SDL_GetJoystickSerial(handle)) { // Not every driver has one.
 			SDL_strlcpy(serial, text, sizeof(serial));

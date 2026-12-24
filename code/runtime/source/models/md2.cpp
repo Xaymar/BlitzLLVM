@@ -187,13 +187,16 @@ namespace bb {
 		edge = 0;
 		for (uint32_t t = 0; t + 2 < d.indices.size; t += 3) {
 			for (int k = 0; k < 3; k++) {
-				uint32_t a = d.indices[t + uint32_t(k)], b = d.indices[t + uint32_t((k + 1) % 3)];
+				uint32_t a = d.indices[t + uint32_t(k)];
+				uint32_t b = d.indices[t + uint32_t((k + 1) % 3)];
 				if ((a >= uint32_t(d.verts)) || (b >= uint32_t(d.verts))) {
 					continue;
 				}
 				const float* pa = positions + size_t(a) * 3;
 				const float* pb = positions + size_t(b) * 3;
-				float dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
+				float dx = pa[0] - pb[0];
+				float dy = pa[1] - pb[1];
+				float dz = pa[2] - pb[2];
 				float l = dx * dx + dy * dy + dz * dz;
 				edge = l > edge ? l : edge;
 			}
@@ -219,7 +222,10 @@ namespace bb {
 	// (and of two normals), which are two frames, or the pose that a change of animation started from and the first frame of the new one.
 	void md2_pose_vertices(surface& surf, md2_state& s) {
 		md2_data const & d = *s.data;
-		const float *pa, *pb, *na, *nb;
+		const float* pa;
+		const float* pb;
+		const float* na;
+		const float* nb;
 		shown_poses(s, pa, na, pb, nb);
 		const float blend = s.shown_blend;
 		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
@@ -482,11 +488,13 @@ namespace bb::models::md2 {
 				ok = false;
 				break;
 			}
-			vector3 scale, translate;
+			vector3 scale;
+			vector3 translate;
 			memcpy(scale.data(), block, 12);
 			memcpy(translate.data(), block + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
-			vector3 s = {scale[1], scale[2], scale[0]}, t = {translate[1], translate[2], translate[0]};
+			vector3 s = {scale[1], scale[2], scale[0]};
+			vector3 t = {translate[1], translate[2], translate[0]};
 
 			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
 			float* normals = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
@@ -502,8 +510,12 @@ namespace bb::models::md2 {
 			sums.reserve(uint32_t(h.vertices) * 3);
 			memset(sums.data, 0, size_t(h.vertices) * 3 * sizeof(float));
 			for (int t3 = 0; t3 < d->tris; t3++) {
-				uint32_t a = d->indices[uint32_t(t3) * 3], b = d->indices[uint32_t(t3) * 3 + 1], c = d->indices[uint32_t(t3) * 3 + 2];
-				const float *pa = positions + a * 3, *pb = positions + b * 3, *pc = positions + c * 3;
+				uint32_t a = d->indices[uint32_t(t3) * 3];
+				uint32_t b = d->indices[uint32_t(t3) * 3 + 1];
+				uint32_t c = d->indices[uint32_t(t3) * 3 + 2];
+				const float* pa = positions + a * 3;
+				const float* pb = positions + b * 3;
+				const float* pc = positions + c * 3;
 				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
 				uint32_t ids[3] = {a, b, c};
 				for (uint32_t id : ids) {
@@ -596,7 +608,8 @@ extern "C" {
 
 		if (transition > 0) {
 			uint32_t count = uint32_t(s.data->verts) * 3;
-			buffer<float> positions, normals;
+			buffer<float> positions;
+			buffer<float> normals;
 			positions.reserve(count);
 			normals.reserve(count);
 			current_pose(s, positions.data, normals.data);

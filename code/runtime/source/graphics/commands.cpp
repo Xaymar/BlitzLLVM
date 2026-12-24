@@ -589,8 +589,10 @@ namespace bb::gfx {
 			// Only the viewport of the buffer is drawn to.
 			int32_rect_t wanted = scissor;
 			if (op.clip.w >= 0) {
-				int x0 = op.clip.x < 0 ? 0 : op.clip.x, y0 = op.clip.y < 0 ? 0 : op.clip.y;
-				int x1 = op.clip.x + op.clip.w, y1 = op.clip.y + op.clip.h;
+				int x0 = op.clip.x < 0 ? 0 : op.clip.x;
+				int y0 = op.clip.y < 0 ? 0 : op.clip.y;
+				int x1 = op.clip.x + op.clip.w;
+				int y1 = op.clip.y + op.clip.h;
 				x1 = x1 > target.area.w ? target.area.w : x1;
 				y1 = y1 > target.area.h ? target.area.h : y1;
 				wanted = {target.area.x + x0, target.area.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0};

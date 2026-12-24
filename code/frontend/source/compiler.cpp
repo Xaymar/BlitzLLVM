@@ -194,7 +194,8 @@ blitz::compiler::value blitz::compiler::constant(type t, double number) {
 }
 
 blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const & args) {
-	std::string params, list;
+	std::string params;
+	std::string list;
 	for (size_t idx = 0; idx < args.size(); idx++) {
 		auto llvm_type = blitz::types::to_llvm(args[idx].type);
 		params += (idx ? ", " : "") + llvm_type;
@@ -258,7 +259,8 @@ std::string blitz::compiler::stack_string_alloca() {
 // Raises a runtime error when the i1 condition holds. The check is part of the program, not a call into the runtime, so that
 // LLVM can see it, hoist it out of loops and drop it where it can prove it can't fail.
 void blitz::compiler::guard(std::string const & failed, const char* message) {
-	auto fail_l = label("guard.fail"), ok_l = label("guard.ok");
+	auto fail_l = label("guard.fail");
+	auto ok_l = label("guard.ok");
 	emit_terminator("br i1 " + failed + ", label %" + fail_l + ", label %" + ok_l + "");
 	begin_label(fail_l);
 	declare("bb_runtime_error", "declare void @bb_runtime_error(ptr)");
@@ -300,7 +302,8 @@ bool blitz::compiler::is_lossy(type from, type to, std::string const & literal, 
 		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		if (fixed) {
 			long double value = (long double)known;
-			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int(bits)) : 0, high = std::ldexp(1.0l, int(bits)) - 1;
+			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int(bits)) : 0;
+			long double high = std::ldexp(1.0l, int(bits)) - 1;
 			return (value < low) || (value > high);
 		}
 		// All values of the source have to fit, which for a source with a sign needs a target with a sign.
@@ -370,9 +373,14 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 	}
 
 	namespace t = blitz::types;
-	bool from_int = t::is_integer(from.type), from_real = t::is_real(from.type), from_str = (from.type == type::STRING);
-	bool to_int = t::is_integer(to), to_real = t::is_real(to), to_str = (to == type::STRING);
-	auto from_llvm = t::to_llvm(from.type), to_llvm = t::to_llvm(to);
+	bool from_int = t::is_integer(from.type);
+	bool from_real = t::is_real(from.type);
+	bool from_str = (from.type == type::STRING);
+	bool to_int = t::is_integer(to);
+	bool to_real = t::is_real(to);
+	bool to_str = (to == type::STRING);
+	auto from_llvm = t::to_llvm(from.type);
+	auto to_llvm = t::to_llvm(to);
 
 	if (warn_lossy && ((from_int && to_int) || (from_int && to_real) || (from_real && to_real)) && is_lossy(from.type, to, from.repr, from.source)) {
 		const char* name = (from_int && to_int) ? "implicit-lossy-int-to-int" : (from_int ? "implicit-lossy-int-to-real" : "implicit-lossy-real-to-real");
@@ -384,7 +392,8 @@ blitz::compiler::value blitz::compiler::convert(value from, type to, ast::locati
 		warn(where, name, "Implicit conversion from " + t::long_name(from.type) + " to " + t::long_name(to) + " can change the value.", notice + ".", wrap_in(where, covers, conversion_name(to)));
 	}
 	if (from_int && to_int) {
-		auto bf = t::bits(from.type), bt = t::bits(to);
+		auto bf = t::bits(from.type);
+		auto bt = t::bits(to);
 		if (bf == bt) {
 			return {from.repr, to};
 		}
@@ -1488,7 +1497,8 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const & symbo
 	}
 	handled = true;
 	auto intrinsic = [&](const char* name, const char* t, std::vector<std::string> const & operands) {
-		std::string params, list;
+		std::string params;
+		std::string list;
 		for (size_t idx = 0; idx < operands.size(); idx++) {
 			params += std::string(idx ? ", " : "") + t;
 			list += std::string(idx ? ", " : "") + t + " " + operands[idx];
@@ -1537,22 +1547,39 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const & symbo
 		auto const & access = it->second;
 		std::string mem = access.llvm;
 		int width = (mem == "i8") ? 1 : (mem == "i16") ? 2 : 4;
-		std::string handle = args[0].repr, offset = args[1].repr;
+		std::string handle = args[0].repr;
+		std::string offset = args[1].repr;
 
 		declare("bb_banks", "@bb_banks = external global ptr");
 		declare("bb_bank_count", "@bb_bank_count = external global i32");
-		auto count = tmp(), table = tmp(), index = tmp(), limit = tmp(), valid = tmp();
+		auto count = tmp();
+		auto table = tmp();
+		auto index = tmp();
+		auto limit = tmp();
+		auto valid = tmp();
 		emit(count + " = load i32, ptr @bb_bank_count");
 		emit(table + " = load ptr, ptr @bb_banks");
 		// Handle 0 is no bank, which wraps to the largest number and fails the same comparison as a handle past the end.
 		emit(index + " = sub i32 " + handle + ", 1");
 		emit(limit + " = sub i32 " + count + ", 1");
 		emit(valid + " = icmp ult i32 " + index + ", " + limit);
-		auto check_l = label("bank.check"), fast_l = label("bank.fast"), slow_l = label("bank.slow"), done_l = label("bank.done");
+		auto check_l = label("bank.check");
+		auto fast_l = label("bank.fast");
+		auto slow_l = label("bank.slow");
+		auto done_l = label("bank.done");
 		emit_terminator("br i1 " + valid + ", label %" + check_l + ", label %" + slow_l);
 
 		begin_label(check_l);
-		auto slot = tmp(), data = tmp(), size_p = tmp(), size = tmp(), has = tmp(), last = tmp(), wide = tmp(), in = tmp(), fits = tmp(), ok = tmp();
+		auto slot = tmp();
+		auto data = tmp();
+		auto size_p = tmp();
+		auto size = tmp();
+		auto has = tmp();
+		auto last = tmp();
+		auto wide = tmp();
+		auto in = tmp();
+		auto fits = tmp();
+		auto ok = tmp();
 		emit(slot + " = getelementptr inbounds { ptr, i32 }, ptr " + table + ", i32 " + handle);
 		emit(data + " = load ptr, ptr " + slot);
 		emit(size_p + " = getelementptr inbounds { ptr, i32 }, ptr " + slot + ", i32 0, i32 1");
@@ -1612,7 +1639,19 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const & symbo
 	// same and carry no fast-math flags, so that a seeded program gets the same numbers as before.
 	if ((symbol == "bb_rnd") || (symbol == "bb_rand")) {
 		declare("bb_rng", "@bb_rng = external global i32");
-		auto state = tmp(), quot = tmp(), rem = tmp(), hi_part = tmp(), lo_part = tmp(), next = tmp(), neg = tmp(), wrapped = tmp(), fixed = tmp(), bits = tmp(), whole = tmp(), unit = tmp(), unit_biased = tmp();
+		auto state = tmp();
+		auto quot = tmp();
+		auto rem = tmp();
+		auto hi_part = tmp();
+		auto lo_part = tmp();
+		auto next = tmp();
+		auto neg = tmp();
+		auto wrapped = tmp();
+		auto fixed = tmp();
+		auto bits = tmp();
+		auto whole = tmp();
+		auto unit = tmp();
+		auto unit_biased = tmp();
 		emit(state + " = load i32, ptr @bb_rng");
 		emit(quot + " = sdiv i32 " + state + ", 44488");
 		emit(rem + " = srem i32 " + state + ", 44488");
@@ -1628,13 +1667,23 @@ blitz::compiler::value blitz::compiler::inline_builtin(std::string const & symbo
 		emit(unit + " = fdiv float " + whole + ", " + constant(type::FLOAT32, 65536.0).repr);
 		emit(unit_biased + " = fadd float " + unit + ", " + constant(type::FLOAT32, 0.5 / 65536.0).repr);
 		if (symbol == "bb_rnd") {
-			auto span = tmp(), scaled = tmp(), r = tmp();
+			auto span = tmp();
+			auto scaled = tmp();
+			auto r = tmp();
 			emit(span + " = fsub float " + args[1].repr + ", " + args[0].repr);
 			emit(scaled + " = fmul float " + unit_biased + ", " + span);
 			emit(r + " = fadd float " + scaled + ", " + args[0].repr);
 			return {r, type::FLOAT32};
 		}
-		auto swap = tmp(), lo = tmp(), hi = tmp(), diff = tmp(), count = tmp(), count_f = tmp(), scaled = tmp(), whole_r = tmp(), r = tmp();
+		auto swap = tmp();
+		auto lo = tmp();
+		auto hi = tmp();
+		auto diff = tmp();
+		auto count = tmp();
+		auto count_f = tmp();
+		auto scaled = tmp();
+		auto whole_r = tmp();
+		auto r = tmp();
 		emit(swap + " = icmp slt i32 " + args[1].repr + ", " + args[0].repr);
 		emit(lo + " = select i1 " + swap + ", i32 " + args[1].repr + ", i32 " + args[0].repr);
 		emit(hi + " = select i1 " + swap + ", i32 " + args[0].repr + ", i32 " + args[1].repr);

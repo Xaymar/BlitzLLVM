@@ -130,7 +130,8 @@ extern "C" {
 	}
 
 	int32_t bb_create_tool_bar(const char* icons, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int32_t size = 0, count = 0;
+		int32_t size = 0;
+		int32_t count = 0;
 		char blank[256];
 		memset(blank, 0, sizeof(blank));
 		int32_t image = bb_gui_load_strip(icons, &size, &count, blank, 256);
@@ -229,7 +230,8 @@ extern "C" {
 	// asked for, and made again (with what was drawn gone) when the canvas has changed size since, by SetGadgetShape or by the layout
 	// following its window. The buffer keeps its handle as long as the size stays.
 	static void canvas_pictures(gadget* g) {
-		int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
+		int w = g->shape.w > 0 ? g->shape.w : 1;
+		int h = g->shape.h > 0 ? g->shape.h : 1;
 		if (g->canvas_image && (g->canvas_size == int32_vector2_t{w, h})) {
 			return;
 		}
@@ -264,7 +266,8 @@ extern "C" {
 	// Icon strips and toolbars
 	////////////////////////////////////////////////////////////////////////////////
 	int32_t bb_load_icon_strip(const char* file) {
-		int32_t size = 0, count = 0;
+		int32_t size = 0;
+		int32_t count = 0;
 		char blank[256];
 		memset(blank, 0, sizeof(blank));
 		int32_t image = bb_gui_load_strip(file, &size, &count, blank, 256);

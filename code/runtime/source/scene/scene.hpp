@@ -173,7 +173,8 @@ namespace bb {
 			code[1] = 0;
 			return;
 		}
-		float px = x / l1, py = y / l1;
+		float px = x / l1;
+		float py = y / l1;
 		if (z < 0) {
 			float fx = (1.0f - fabsf(py)) * (px >= 0 ? 1.0f : -1.0f);
 			float fy = (1.0f - fabsf(px)) * (py >= 0 ? 1.0f : -1.0f);

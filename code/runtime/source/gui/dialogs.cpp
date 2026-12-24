@@ -169,7 +169,8 @@ namespace bb::gui {
 				if (!mine) {
 					return true;
 				}
-				int x, y;
+				int x;
+				int y;
 				mouse_position(e, &x, &y);
 				if (ok_box().contains(x, y)) {
 					dialog.done = dialog.accepted = true;
@@ -196,7 +197,8 @@ namespace bb::gui {
 			}
 			case SDL_EVENT_MOUSE_MOTION: {
 				if (mine && (dialog.dragging >= 0)) {
-					int x, y;
+					int x;
+					int y;
 					mouse_position(e, &x, &y);
 					set_bar(dialog.dragging, x);
 				}
@@ -226,8 +228,10 @@ namespace bb::gui {
 			if (fits_in(gadget_of(active_window()))) {
 				dialog.window = active_window();
 			} else {
-				int dw = box_size().x, dh = box_size().y;
-				int x = 0, y = 0;
+				int dw = box_size().x;
+				int dh = box_size().y;
+				int x = 0;
+				int y = 0;
 				if (gadget* desk = gadget_of(desktop_handle())) {
 					x = (desk->shape.w - dw) / 2;
 					y = (desk->shape.h - dh) / 2;

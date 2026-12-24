@@ -154,7 +154,8 @@ namespace bb {
 		static stack_sample stacks[1 << 20];
 		size_t count = 0;
 		size_t stacks_written = 0;
-		LARGE_INTEGER frequency, begin;
+		LARGE_INTEGER frequency;
+		LARGE_INTEGER begin;
 		QueryPerformanceFrequency(&frequency);
 		QueryPerformanceCounter(&begin);
 		auto write_out = [&]() {

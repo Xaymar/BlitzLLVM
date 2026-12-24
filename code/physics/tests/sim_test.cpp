@@ -81,7 +81,8 @@ static void test_settings() {
 	bp_sim_set_settings(sim, &s);
 	bp_sim_get_settings(sim, &got);
 	CHECK(got.velocity_steps == 1 && got.substeps == 1);
-	bp_vector3 g = {0, -3, 0}, gg;
+	bp_vector3 g = {0, -3, 0};
+	bp_vector3 gg;
 	bp_sim_set_gravity(sim, g);
 	bp_sim_get_gravity(sim, &gg);
 	CHECK(gg.y == -3.0f);
@@ -109,7 +110,8 @@ static void test_invalid() {
 	d.lock_angular = 7;
 	CHECK(bp_sim_body_create(sim, &d) == 0); // Nothing can move.
 	d.lock_linear = d.lock_angular = 0;
-	bp_body a = bp_sim_body_create(sim, &d), b = bp_sim_body_create(sim, &d);
+	bp_body a = bp_sim_body_create(sim, &d);
+	bp_body b = bp_sim_body_create(sim, &d);
 	CHECK(a && b && a != b);
 	CHECK(bp_sim_body_create(sim, &d) == 0); // Full (2 bodies).
 	CHECK(bp_sim_body_count(sim) == 2);
@@ -129,7 +131,8 @@ static void test_fall() {
 	// Semi-implicit Euler: y = y0 - g dt^2 n (n + 1) / 2 for n steps.
 	float expected = 100.0f - 9.81f * dt * dt * 60 * 61 / 2;
 	CHECK(near(p.y, expected, 0.05f));
-	bp_vector3 lin, ang;
+	bp_vector3 lin;
+	bp_vector3 ang;
 	bp_sim_body_get_velocity(sim, body, &lin, &ang);
 	CHECK(near(lin.y, -9.81f, 0.05f));
 	bp_sim_destroy(sim);
@@ -161,7 +164,9 @@ static float bounce_height(float restitution) {
 	bool hit = false;
 	for (int i = 0; i < 240; i++) {
 		bp_sim_step(sim, dt);
-		bp_vector3 p, lin, ang;
+		bp_vector3 p;
+		bp_vector3 lin;
+		bp_vector3 ang;
 		pos(sim, ball, &p);
 		bp_sim_body_get_velocity(sim, ball, &lin, &ang);
 		if (!hit && lin.y > 0) {
@@ -176,7 +181,9 @@ static float bounce_height(float restitution) {
 }
 
 static void test_restitution() {
-	float none = bounce_height(0.0f), full = bounce_height(1.0f), half = bounce_height(0.5f);
+	float none = bounce_height(0.0f);
+	float full = bounce_height(1.0f);
+	float half = bounce_height(0.5f);
 	CHECK(none < 1.0f); // Does not come back up.
 	CHECK(full > 4.2f && full < 5.8f); // Comes back (nearly) to where it fell from (5.5 high center, 0.5 radius).
 	CHECK(half > 0.5f + 5.0f * 0.25f * 0.7f && half < 0.5f + 5.0f * 0.25f * 1.3f); // A quarter of the fall height at 0.5.
@@ -198,7 +205,8 @@ static float slide(float friction) {
 	box.rotation.z = q.z;
 	box.rotation.w = q.w;
 	bp_body body = bp_sim_body_create(sim, &box);
-	bp_vector3 start, end;
+	bp_vector3 start;
+	bp_vector3 end;
 	pos(sim, body, &start);
 	steps(sim, 60);
 	pos(sim, body, &end);
@@ -236,7 +244,8 @@ static void test_forces() {
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 0, 0, 0);
 	d.mass = 2.0f;
 	bp_body body = bp_sim_body_create(sim, &d);
-	bp_vector3 lin, ang;
+	bp_vector3 lin;
+	bp_vector3 ang;
 
 	bp_vector3 impulse = {10, 0, 0};
 	bp_sim_body_add_impulse(sim, body, impulse, nullptr);
@@ -297,7 +306,8 @@ static void test_kinematic() {
 		bp_sim_body_set_transform(sim, wall, to, q, 0);
 		bp_sim_step(sim, dt);
 	}
-	bp_vector3 p, c;
+	bp_vector3 p;
+	bp_vector3 c;
 	pos(sim, wall, &p);
 	pos(sim, crate, &c);
 	CHECK(near(p.x, 6.0f, 1e-3f)); // It went where it was told, whatever was in the way.
@@ -374,7 +384,8 @@ static void test_layers() {
 	CHECK(near(p.y, 0.5f, 0.05f));
 	// Both have to want it.
 	bp_sim_body_set_layer(sim, lands, 3, ~(uint64_t(1) << 2));
-	bp_vector3 up = {0, 5, 0}, zero = {0, 0, 0};
+	bp_vector3 up = {0, 5, 0};
+	bp_vector3 zero = {0, 0, 0};
 	bp_vector3 to = {5, 3, 0};
 	bp_quaternion q = {0, 0, 0, 1};
 	bp_sim_body_set_transform(sim, lands, to, q, 1);
@@ -488,7 +499,10 @@ static void test_interpolation() {
 	bp_vector3 v = {6, 0, 0};
 	bp_sim_body_set_velocity(sim, body, v, zero);
 	bp_sim_step(sim, dt); // 0.1 meters.
-	bp_vector3 p, now, was, half;
+	bp_vector3 p;
+	bp_vector3 now;
+	bp_vector3 was;
+	bp_vector3 half;
 	bp_quaternion q;
 	bp_sim_body_get_transform_interpolated(sim, body, 1.0f, &now, &q);
 	bp_sim_body_get_transform_interpolated(sim, body, 0.0f, &was, &q);
@@ -543,7 +557,8 @@ static uint64_t pile(uint32_t threads, int step_count) {
 		d.rotation.w = std::cos(axis / 2);
 		bp_body body = bp_sim_body_create(sim, &d);
 		bodies.push_back(body);
-		bp_vector3 push = {next() * 4 - 1, 0, next() * 2 - 1}, zero = {0, 0, 0};
+		bp_vector3 push = {next() * 4 - 1, 0, next() * 2 - 1};
+		bp_vector3 zero = {0, 0, 0};
 		bp_sim_body_set_velocity(sim, body, push, zero);
 	}
 	uint64_t hash = 1469598103934665603ull;
@@ -581,7 +596,8 @@ static uint64_t pile(uint32_t threads, int step_count) {
 }
 
 static void test_determinism() {
-	uint64_t a = pile(0, 400), b = pile(0, 400);
+	uint64_t a = pile(0, 400);
+	uint64_t b = pile(0, 400);
 	CHECK(a == b);
 	CHECK(pile(0, 399) != a); // The hash does depend on the result.
 }
@@ -602,12 +618,14 @@ static void test_queries() {
 	bp_query_hit hit{};
 
 	// Rays.
-	bp_vector3 from = {0, 5, 0}, down = {0, -10, 0};
+	bp_vector3 from = {0, 5, 0};
+	bp_vector3 down = {0, -10, 0};
 	CHECK(bp_sim_ray_cast(sim, from, down, all, 0, &hit) == 1);
 	CHECK(hit.body == floor && near(hit.point.y, 0.0f, 1e-3f) && near(hit.normal.y, 1.0f, 1e-3f) && near(hit.distance, 5.0f, 1e-3f));
 	bp_vector3 shortened = {0, -2, 0};
 	CHECK(bp_sim_ray_cast(sim, from, shortened, all, 0, &hit) == 0); // Does not reach.
-	bp_vector3 side_from = {0, 1, 0}, side = {20, 0, 0};
+	bp_vector3 side_from = {0, 1, 0};
+	bp_vector3 side = {20, 0, 0};
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all, 0, &hit) == 1 && hit.body == box && near(hit.point.x, 4.0f, 1e-3f) && near(hit.normal.x, -1.0f, 1e-3f));
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all & ~(uint64_t(1) << 3), 0, &hit) == 0); // The box is on a layer that is left out; the sensor is skipped.
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all & ~(uint64_t(1) << 3), BP_QUERY_SENSORS, &hit) == 1 && hit.body == sensor);
@@ -615,7 +633,9 @@ static void test_queries() {
 	CHECK(bp_sim_ray_cast(sim, from, none, all, 0, &hit) == 0);
 
 	// Points.
-	bp_vector3 inside = {5.5f, 1, 0}, outside = {7, 1, 0}, in_sensor = {10, 1, 0};
+	bp_vector3 inside = {5.5f, 1, 0};
+	bp_vector3 outside = {7, 1, 0};
+	bp_vector3 in_sensor = {10, 1, 0};
 	CHECK(bp_sim_point_inside(sim, inside, all, 0, &hit) == 1 && hit.body == box);
 	CHECK(bp_sim_point_inside(sim, outside, all, 0, &hit) == 0);
 	CHECK(bp_sim_point_inside(sim, in_sensor, all, 0, &hit) == 0);
@@ -631,7 +651,8 @@ static void test_queries() {
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, 0, found, 4) == 1);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 4) == 2 && found[0] == 100 && found[1] == 101);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 1) == 2); // More than fit.
-	bp_vector3 half = {1, 1, 1}, at = {0, 0.5f, 0};
+	bp_vector3 half = {1, 1, 1};
+	bp_vector3 at = {0, 0.5f, 0};
 	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, all, 0, found, 4) == 1 && found[0] == 0);
 	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, uint64_t(1) << 3, 0, found, 4) == 0);
 	CHECK(bp_sim_overlap_sphere(sim, c, 0.0f, all, 0, found, 4) == 0);
@@ -659,7 +680,9 @@ static void test_shape_cast() {
 	bp_body_desc wd = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 2.0f, 5.0f, 4.0f, 2.0f, 0);
 	bp_body wall = bp_sim_body_create(sim, &wd);
 	bp_query_hit hit;
-	bp_vector3 size = {0.5f, 0.0f, 0.0f}, from = {0.0f, 3.0f, 0.0f}, down = {0.0f, -10.0f, 0.0f};
+	bp_vector3 size = {0.5f, 0.0f, 0.0f};
+	bp_vector3 from = {0.0f, 3.0f, 0.0f};
+	bp_vector3 down = {0.0f, -10.0f, 0.0f};
 	// A sphere of radius 0.5 dropped from y=3 stops when its bottom touches the floor at y=0: it moved 2.5.
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, size, from, nullptr, down, all, 0, &hit) == 1);
 	CHECK(hit.body == floor_ && near(hit.distance, 2.5f, 1e-2f) && near(hit.point.y, 0.0f, 1e-2f) && near(hit.normal.y, 1.0f, 1e-2f));
@@ -667,7 +690,9 @@ static void test_shape_cast() {
 	bp_vector3 shortened = {0.0f, -2.0f, 0.0f};
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, size, from, nullptr, shortened, all, 0, &hit) == 0);
 	// A box sweeping sideways stops at the wall (x = 3.5): half width 0.25 so it moves 3.25.
-	bp_vector3 bsize = {0.25f, 0.25f, 0.25f}, bfrom = {0.0f, 1.0f, 0.0f}, side = {10.0f, 0.0f, 0.0f};
+	bp_vector3 bsize = {0.25f, 0.25f, 0.25f};
+	bp_vector3 bfrom = {0.0f, 1.0f, 0.0f};
+	bp_vector3 side = {10.0f, 0.0f, 0.0f};
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_BOX, bsize, bfrom, nullptr, side, all, 0, &hit) == 1);
 	CHECK(hit.body == wall && near(hit.distance, 3.25f, 2e-2f) && near(hit.normal.x, -1.0f, 1e-2f));
 	// A capsule (radius 0.3, half height 0.5) from the side.
@@ -679,7 +704,8 @@ static void test_shape_cast() {
 	bp_vector3 inside = {0.0f, 0.0f, 0.0f};
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, size, inside, nullptr, down, all, 0, &hit) == 1 && near(hit.distance, 0.0f, 1e-3f));
 	// Invalid input.
-	bp_vector3 none = {0.0f, 0.0f, 0.0f}, zero = {0.0f, 0.0f, 0.0f};
+	bp_vector3 none = {0.0f, 0.0f, 0.0f};
+	bp_vector3 zero = {0.0f, 0.0f, 0.0f};
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, size, from, nullptr, none, all, 0, &hit) == 0);
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, zero, from, nullptr, down, all, 0, &hit) == 0);
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_ELLIPSOID, size, from, nullptr, down, all, 0, &hit) == 0);
@@ -688,7 +714,8 @@ static void test_shape_cast() {
 }
 
 static void test_constraints() {
-	bp_vector3 origin = {0, 0, 0}, p;
+	bp_vector3 origin = {0, 0, 0};
+	bp_vector3 p;
 	// A ball on a point constraint to the world swings and keeps its distance.
 	{
 		bp_sim* sim = bp_sim_create(0, 0);
@@ -744,12 +771,15 @@ static void test_constraints() {
 	{
 		bp_sim* sim = bp_sim_create(0, 0);
 		make_floor(sim);
-		bp_body_desc ad = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.25f, 0.25f, 0.25f, 0, 3, 0), bd = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.25f, 0.25f, 0.25f, 1, 3, 0);
-		bp_body a = bp_sim_body_create(sim, &ad), b = bp_sim_body_create(sim, &bd);
+		bp_body_desc ad = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.25f, 0.25f, 0.25f, 0, 3, 0);
+		bp_body_desc bd = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.25f, 0.25f, 0.25f, 1, 3, 0);
+		bp_body a = bp_sim_body_create(sim, &ad);
+		bp_body b = bp_sim_body_create(sim, &bd);
 		bp_constraint_desc d = cdesc(BP_CONSTRAINT_FIXED, a, b);
 		CHECK(bp_sim_constraint_create(sim, &d) != 0);
 		steps(sim, 240);
-		bp_vector3 pa, pb;
+		bp_vector3 pa;
+		bp_vector3 pb;
 		pos(sim, a, &pa);
 		pos(sim, b, &pb);
 		CHECK(near(dist3(pa, pb), 1.0f, 0.05f) && near(pa.y, pb.y, 0.05f));

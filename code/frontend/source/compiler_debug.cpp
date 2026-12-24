@@ -128,7 +128,8 @@ void blitz::compiler::di_finish_objects() {
 		member("__previous", self, 64, 64);
 		member("__handle", int32, 32, 128);
 		member("__flags", int32, 32, 160);
-		uint64_t offset = 192, align = 64;
+		uint64_t offset = 192;
+		uint64_t align = 64;
 		if (known != _types.end()) {
 			for (auto const & field : known->second.fields) {
 				uint64_t unit = di_bits(field.type);

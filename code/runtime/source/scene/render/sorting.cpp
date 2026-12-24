@@ -175,10 +175,14 @@ namespace bb::gfx {
 		std::unordered_map<state_key, int, state_hash> states;
 		// The screen is cut into cells; each remembers the layer and state of the last draw that touched it.
 		const int grid = 32;
-		std::vector<int> cell_layer(grid * grid, -1), cell_state(grid * grid, -1);
-		std::vector<int> layer(units.size()), state(units.size());
+		std::vector<int> cell_layer(grid * grid, -1);
+		std::vector<int> cell_state(grid * grid, -1);
+		std::vector<int> layer(units.size());
+		std::vector<int> state(units.size());
 		state_key recent_key[4] = {};
-		int recent_id[4] = {}, recent_count = 0, recent_next = 0;
+		int recent_id[4] = {};
+		int recent_count = 0;
+		int recent_next = 0;
 		auto cell = [&](float v) {
 			return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid))));
 		};
@@ -201,7 +205,10 @@ namespace bb::gfx {
 				recent_count = std::min(recent_count + 1, 4);
 			}
 			state[u] = found;
-			int x0 = cell(d.screen[0]), x1 = cell(d.screen[2]), y0 = cell(d.screen[1]), y1 = cell(d.screen[3]);
+			int x0 = cell(d.screen[0]);
+			int x1 = cell(d.screen[2]);
+			int y0 = cell(d.screen[1]);
+			int y1 = cell(d.screen[3]);
 			int at = 0;
 			for (int y = y0; y <= y1; y++) {
 				for (int x = x0; x <= x1; x++) {

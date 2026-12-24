@@ -42,7 +42,9 @@ namespace bb::models {
 				return;
 			}
 			if (!strcmp(tag, "VRTS")) {
-				int flags = r.read_int(), sets = r.read_int(), set_size = r.read_int();
+				int flags = r.read_int();
+				int sets = r.read_int();
+				int set_size = r.read_int();
 				if ((sets < 0) || (sets > max_sets) || (set_size < 0) || (set_size > max_set_size)) {
 					r.failed = true; // A count from the file that is read for every vertex.
 					return;

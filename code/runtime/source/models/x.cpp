@@ -103,7 +103,9 @@ namespace bb::models {
 		}
 
 		static int decode(inflater& z, huffman const & h) {
-			int code = 0, first = 0, index = 0;
+			int code = 0;
+			int first = 0;
+			int index = 0;
 			for (int len = 1; len < 16; len++) {
 				code |= z.bit();
 				int count = h.count[len];
@@ -216,7 +218,9 @@ namespace bb::models {
 					}
 				} else if (type == 2) {
 					static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
-					int nlen = int(z.bits(5)) + 257, ndist = int(z.bits(5)) + 1, ncode = int(z.bits(4)) + 4;
+					int nlen = int(z.bits(5)) + 257;
+					int ndist = int(z.bits(5)) + 1;
+					int ncode = int(z.bits(4)) + 4;
 					if ((nlen > 286) || (ndist > 30)) {
 						return -1;
 					}
@@ -259,7 +263,8 @@ namespace bb::models {
 							}
 						}
 					}
-					huffman l, d;
+					huffman l;
+					huffman d;
 					if (!build_huffman(l, lengths, nlen) || !build_huffman(d, lengths + nlen, ndist)) {
 						return -1;
 					}
@@ -1028,7 +1033,9 @@ namespace bb::models {
 
 		// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
 		static matrix3x3 cofactor3(matrix3x3 const & a) {
-			vector3 x = cross(a.column(1), a.column(2)), y = cross(a.column(2), a.column(0)), z = cross(a.column(0), a.column(1));
+			vector3 x = cross(a.column(1), a.column(2));
+			vector3 y = cross(a.column(2), a.column(0));
+			vector3 z = cross(a.column(0), a.column(1));
 			return {x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]};
 		}
 
@@ -1513,7 +1520,8 @@ namespace bb::models {
 		if ((size < 16) || memcmp(data, "xof ", 4)) {
 			return false;
 		}
-		bool binary = false, compressed = false;
+		bool binary = false;
+		bool compressed = false;
 		if (!memcmp(data + 8, "txt ", 4)) {
 		} else if (!memcmp(data + 8, "bin ", 4)) {
 			binary = true;

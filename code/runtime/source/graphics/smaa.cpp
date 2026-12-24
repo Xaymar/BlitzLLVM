@@ -138,7 +138,12 @@ namespace bb::gfx::smaa {
 	// of both looks at two different places in it, which is what the second sample is. Returns false if the matrix can
 	// not be inverted.
 	static bool reprojection(slot const & s, matrix4x4 const & vp, const double* origin, matrix4x4& out) {
-		double now[16], before[16], inverse[16], move[16], a[16], b[16];
+		double now[16];
+		double before[16];
+		double inverse[16];
+		double move[16];
+		double a[16];
+		double b[16];
 		for (uint32_t i = 0; i < 16; i++) {
 			now[i] = vp[i];
 			before[i] = s.vp[i];

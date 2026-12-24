@@ -564,7 +564,8 @@ namespace bb::gfx {
 			glc.program = program.id;
 			GLint count = 0;
 			char name[128];
-			uint32_t set = 0, place = 0;
+			uint32_t set = 0;
+			uint32_t place = 0;
 			gl::GetProgramiv(program.id, GL_ACTIVE_UNIFORMS, &count);
 			for (GLint i = 0; i < count; i++) {
 				GLint size = 0;
@@ -1038,9 +1039,11 @@ namespace bb::gfx {
 
 		// Fills every level below the first by halving the one above it with a linear filter, as the Vulkan backend does, so that the levels hold the same.
 		void generate_mips(gpu_image& image, bb::rhi::image_state) {
-			int32_t w = int32_t(image.width), h = int32_t(image.height);
+			int32_t w = int32_t(image.width);
+			int32_t h = int32_t(image.height);
 			for (uint32_t level = 1; level < image.mips; level++) {
-				int32_t next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
+				int32_t next_w = w > 1 ? w / 2 : 1;
+				int32_t next_h = h > 1 ? h / 2 : 1;
 				bb::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
@@ -1521,7 +1524,8 @@ namespace bb::rhi::opengl {
 				for (uint32_t layer = 0; layer < r.layers; layer++) {
 					bind_copy_framebuffer(GL_READ_FRAMEBUFFER, from, r.mip_src, r.layer_src + layer);
 					bind_copy_framebuffer(GL_DRAW_FRAMEBUFFER, to, r.mip_dst, r.layer_dst + layer);
-					GLint top = r.dst[1], bottom = r.dst[3];
+					GLint top = r.dst[1];
+					GLint bottom = r.dst[3];
 					if (to->window) {
 						// The window has its first row at the bottom: the picture is turned over here, and nowhere else.
 						top = GLint(to->height) - r.dst[1];
@@ -1615,10 +1619,12 @@ namespace bb::rhi::opengl {
 	} // namespace direct
 
 	uint32_t sample_counts() {
-		GLint color = 1, depth = 1;
+		GLint color = 1;
+		GLint depth = 1;
 		gl::GetIntegerv(GL_MAX_COLOR_TEXTURE_SAMPLES, &color);
 		gl::GetIntegerv(GL_MAX_DEPTH_TEXTURE_SAMPLES, &depth);
-		uint32_t most = uint32_t(color < depth ? color : depth), counts = 0;
+		uint32_t most = uint32_t(color < depth ? color : depth);
+		uint32_t counts = 0;
 		for (uint32_t count = 1; (count <= most) && (count <= 64); count *= 2) {
 			counts |= count;
 		}
@@ -2010,7 +2016,8 @@ namespace bb::rhi::opengl {
 	// The pictures of a window are its back buffer, which is one image as far as the shared code is concerned. The surface of a window is the window.
 	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		SDL_Window* window = reinterpret_cast<SDL_Window*>(uintptr_t(d.surface));
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		SDL_GetWindowSizeInPixels(window, &w, &h);
 		sc = swapchain();
 		sc.width = uint32_t(w);
@@ -2051,7 +2058,8 @@ namespace bb::rhi::opengl {
 		index = 0;
 		present_result result;
 		const gl_chain* own = reinterpret_cast<const gl_chain*>(uintptr_t(chain.handle));
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		SDL_GetWindowSizeInPixels(own->window, &w, &h);
 		if ((uint32_t(w) != chain.width) || (uint32_t(h) != chain.height)) {
 			result.status = present_status::out_of_date; // The window has another size now.
@@ -2107,7 +2115,8 @@ namespace bb::rhi::opengl {
 		gl_presenter* own = reinterpret_cast<gl_presenter*>(uintptr_t(presenter.device));
 		gl_timeline* timeline = reinterpret_cast<gl_timeline*>(uintptr_t(presenter.timeline));
 		const gl_chain* target = reinterpret_cast<const gl_chain*>(uintptr_t(chain.handle));
-		int now_w = 0, now_h = 0;
+		int now_w = 0;
+		int now_h = 0;
 		if (!own || !target) {
 			return shown;
 		}
@@ -2196,7 +2205,8 @@ namespace bb::rhi::opengl {
 	}
 		BB_GL_FUNCTIONS(BB_GL_LOAD)
 #undef BB_GL_LOAD
-		GLint major = 0, minor = 0;
+		GLint major = 0;
+		GLint minor = 0;
 		gl::GetIntegerv(GL_MAJOR_VERSION, &major);
 		gl::GetIntegerv(GL_MINOR_VERSION, &minor);
 		int version = major * 10 + minor;

@@ -35,7 +35,10 @@ namespace bb::simd {
 	};
 
 	BB_SIMD_SSE41 vertices4 load4(const vertex3d* v) {
-		__m128 a = _mm_loadu_ps(&v[0].x), b = _mm_loadu_ps(&v[1].x), c = _mm_loadu_ps(&v[2].x), d = _mm_loadu_ps(&v[3].x);
+		__m128 a = _mm_loadu_ps(&v[0].x);
+		__m128 b = _mm_loadu_ps(&v[1].x);
+		__m128 c = _mm_loadu_ps(&v[2].x);
+		__m128 d = _mm_loadu_ps(&v[3].x);
 		_MM_TRANSPOSE4_PS(a, b, c, d);
 		return {a, b, c, _mm_castps_si128(d)};
 	}
@@ -78,11 +81,14 @@ namespace bb::simd {
 		const __m128 zero = _mm_setzero_ps();
 		const __m128 one = _mm_set1_ps(1.0f);
 		const __m128 minus = _mm_set1_ps(-1.0f);
-		const __m128 ax = _mm_and_ps(x, abs_mask), ay = _mm_and_ps(y, abs_mask), az = _mm_and_ps(z, abs_mask);
+		const __m128 ax = _mm_and_ps(x, abs_mask);
+		const __m128 ay = _mm_and_ps(y, abs_mask);
+		const __m128 az = _mm_and_ps(z, abs_mask);
 		const __m128 l1 = _mm_add_ps(_mm_add_ps(ax, ay), az);
 		// Zero, or not a number: both comparisons are false for a NaN.
 		const __m128 valid = _mm_and_ps(_mm_cmpgt_ps(l1, _mm_set1_ps(1e-30f)), _mm_cmplt_ps(l1, _mm_set1_ps(3.4e38f)));
-		__m128 px = _mm_div_ps(x, l1), py = _mm_div_ps(y, l1);
+		__m128 px = _mm_div_ps(x, l1);
+		__m128 py = _mm_div_ps(y, l1);
 		// The lower half (z < 0) is folded over the edges of the square.
 		const __m128 fx = _mm_mul_ps(_mm_sub_ps(one, _mm_and_ps(py, abs_mask)), _mm_blendv_ps(minus, one, _mm_cmpge_ps(px, zero)));
 		const __m128 fy = _mm_mul_ps(_mm_sub_ps(one, _mm_and_ps(px, abs_mask)), _mm_blendv_ps(minus, one, _mm_cmpge_ps(py, zero)));
@@ -90,7 +96,8 @@ namespace bb::simd {
 		px = _mm_blendv_ps(px, fx, lower);
 		py = _mm_blendv_ps(py, fy, lower);
 		// Clamped to -1 to 1 (max and min keep px where it is neither below -1 nor above 1, -0 included), then round_small.
-		const __m128 range = _mm_set1_ps(32767.0f), rounding = _mm_set1_ps(12582912.0f);
+		const __m128 range = _mm_set1_ps(32767.0f);
+		const __m128 rounding = _mm_set1_ps(12582912.0f);
 		const __m128 cx = _mm_mul_ps(_mm_min_ps(_mm_max_ps(px, minus), one), range);
 		const __m128 cy = _mm_mul_ps(_mm_min_ps(_mm_max_ps(py, minus), one), range);
 		const __m128i ix = _mm_cvttps_epi32(_mm_sub_ps(_mm_add_ps(cx, rounding), rounding));
@@ -106,8 +113,10 @@ namespace bb::simd {
 	};
 
 	BB_SIMD_AVX2 void transpose8(__m256& a, __m256& b, __m256& c, __m256& d) {
-		const __m256 t0 = _mm256_unpacklo_ps(a, b), t1 = _mm256_unpacklo_ps(c, d);
-		const __m256 t2 = _mm256_unpackhi_ps(a, b), t3 = _mm256_unpackhi_ps(c, d);
+		const __m256 t0 = _mm256_unpacklo_ps(a, b);
+		const __m256 t1 = _mm256_unpacklo_ps(c, d);
+		const __m256 t2 = _mm256_unpackhi_ps(a, b);
+		const __m256 t3 = _mm256_unpackhi_ps(c, d);
 		a = _mm256_shuffle_ps(t0, t1, _MM_SHUFFLE(1, 0, 1, 0));
 		b = _mm256_shuffle_ps(t0, t1, _MM_SHUFFLE(3, 2, 3, 2));
 		c = _mm256_shuffle_ps(t2, t3, _MM_SHUFFLE(1, 0, 1, 0));
@@ -124,7 +133,10 @@ namespace bb::simd {
 	}
 
 	BB_SIMD_AVX2 vertices8 load8(const vertex3d* v) {
-		__m256 a = load_pair(v, 0), b = load_pair(v, 1), c = load_pair(v, 2), d = load_pair(v, 3);
+		__m256 a = load_pair(v, 0);
+		__m256 b = load_pair(v, 1);
+		__m256 c = load_pair(v, 2);
+		__m256 d = load_pair(v, 3);
 		transpose8(a, b, c, d);
 		return {a, b, c, _mm256_castps_si256(d)};
 	}
@@ -165,16 +177,20 @@ namespace bb::simd {
 		const __m256 zero = _mm256_setzero_ps();
 		const __m256 one = _mm256_set1_ps(1.0f);
 		const __m256 minus = _mm256_set1_ps(-1.0f);
-		const __m256 ax = _mm256_and_ps(x, abs_mask), ay = _mm256_and_ps(y, abs_mask), az = _mm256_and_ps(z, abs_mask);
+		const __m256 ax = _mm256_and_ps(x, abs_mask);
+		const __m256 ay = _mm256_and_ps(y, abs_mask);
+		const __m256 az = _mm256_and_ps(z, abs_mask);
 		const __m256 l1 = _mm256_add_ps(_mm256_add_ps(ax, ay), az);
 		const __m256 valid = _mm256_and_ps(_mm256_cmp_ps(l1, _mm256_set1_ps(1e-30f), _CMP_GT_OQ), _mm256_cmp_ps(l1, _mm256_set1_ps(3.4e38f), _CMP_LT_OQ));
-		__m256 px = _mm256_div_ps(x, l1), py = _mm256_div_ps(y, l1);
+		__m256 px = _mm256_div_ps(x, l1);
+		__m256 py = _mm256_div_ps(y, l1);
 		const __m256 fx = _mm256_mul_ps(_mm256_sub_ps(one, _mm256_and_ps(py, abs_mask)), _mm256_blendv_ps(minus, one, _mm256_cmp_ps(px, zero, _CMP_GE_OQ)));
 		const __m256 fy = _mm256_mul_ps(_mm256_sub_ps(one, _mm256_and_ps(px, abs_mask)), _mm256_blendv_ps(minus, one, _mm256_cmp_ps(py, zero, _CMP_GE_OQ)));
 		const __m256 lower = _mm256_cmp_ps(z, zero, _CMP_LT_OQ);
 		px = _mm256_blendv_ps(px, fx, lower);
 		py = _mm256_blendv_ps(py, fy, lower);
-		const __m256 range = _mm256_set1_ps(32767.0f), rounding = _mm256_set1_ps(12582912.0f);
+		const __m256 range = _mm256_set1_ps(32767.0f);
+		const __m256 rounding = _mm256_set1_ps(12582912.0f);
 		const __m256 cx = _mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(px, minus), one), range);
 		const __m256 cy = _mm256_mul_ps(_mm256_min_ps(_mm256_max_ps(py, minus), one), range);
 		const __m256i ix = _mm256_cvttps_epi32(_mm256_sub_ps(_mm256_add_ps(cx, rounding), rounding));
@@ -204,8 +220,10 @@ namespace bb::simd {
 	}
 
 	BB_SIMD_AVX512 void transpose16(__m512& a, __m512& b, __m512& c, __m512& d) {
-		const __m512 t0 = _mm512_unpacklo_ps(a, b), t1 = _mm512_unpacklo_ps(c, d);
-		const __m512 t2 = _mm512_unpackhi_ps(a, b), t3 = _mm512_unpackhi_ps(c, d);
+		const __m512 t0 = _mm512_unpacklo_ps(a, b);
+		const __m512 t1 = _mm512_unpacklo_ps(c, d);
+		const __m512 t2 = _mm512_unpackhi_ps(a, b);
+		const __m512 t3 = _mm512_unpackhi_ps(c, d);
 		a = _mm512_shuffle_ps(t0, t1, _MM_SHUFFLE(1, 0, 1, 0));
 		b = _mm512_shuffle_ps(t0, t1, _MM_SHUFFLE(3, 2, 3, 2));
 		c = _mm512_shuffle_ps(t2, t3, _MM_SHUFFLE(1, 0, 1, 0));
@@ -213,7 +231,10 @@ namespace bb::simd {
 	}
 
 	BB_SIMD_AVX512 vertices16 load16(const vertex3d* v) {
-		__m512 a = load_quad(v, 0), b = load_quad(v, 1), c = load_quad(v, 2), d = load_quad(v, 3);
+		__m512 a = load_quad(v, 0);
+		__m512 b = load_quad(v, 1);
+		__m512 c = load_quad(v, 2);
+		__m512 d = load_quad(v, 3);
 		transpose16(a, b, c, d);
 		return {a, b, c, _mm512_castps_si512(d)};
 	}
@@ -254,13 +275,15 @@ namespace bb::simd {
 		const __m512 minus = _mm512_set1_ps(-1.0f);
 		const __m512 l1 = _mm512_add_ps(_mm512_add_ps(_mm512_abs_ps(x), _mm512_abs_ps(y)), _mm512_abs_ps(z));
 		const __mmask16 valid = _mm512_cmp_ps_mask(l1, _mm512_set1_ps(1e-30f), _CMP_GT_OQ) & _mm512_cmp_ps_mask(l1, _mm512_set1_ps(3.4e38f), _CMP_LT_OQ);
-		__m512 px = _mm512_div_ps(x, l1), py = _mm512_div_ps(y, l1);
+		__m512 px = _mm512_div_ps(x, l1);
+		__m512 py = _mm512_div_ps(y, l1);
 		const __m512 fx = _mm512_mul_ps(_mm512_sub_ps(one, _mm512_abs_ps(py)), _mm512_mask_blend_ps(_mm512_cmp_ps_mask(px, zero, _CMP_GE_OQ), minus, one));
 		const __m512 fy = _mm512_mul_ps(_mm512_sub_ps(one, _mm512_abs_ps(px)), _mm512_mask_blend_ps(_mm512_cmp_ps_mask(py, zero, _CMP_GE_OQ), minus, one));
 		const __mmask16 lower = _mm512_cmp_ps_mask(z, zero, _CMP_LT_OQ);
 		px = _mm512_mask_blend_ps(lower, px, fx);
 		py = _mm512_mask_blend_ps(lower, py, fy);
-		const __m512 range = _mm512_set1_ps(32767.0f), rounding = _mm512_set1_ps(12582912.0f);
+		const __m512 range = _mm512_set1_ps(32767.0f);
+		const __m512 rounding = _mm512_set1_ps(12582912.0f);
 		const __m512 cx = _mm512_mul_ps(_mm512_min_ps(_mm512_max_ps(px, minus), one), range);
 		const __m512 cy = _mm512_mul_ps(_mm512_min_ps(_mm512_max_ps(py, minus), one), range);
 		const __m512i ix = _mm512_cvttps_epi32(_mm512_sub_ps(_mm512_add_ps(cx, rounding), rounding));

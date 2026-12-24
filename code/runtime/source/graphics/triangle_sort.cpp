@@ -148,7 +148,9 @@ namespace bb::gfx {
 				m.first_vertex = merged_vertices;
 				m.vertices = d.vertex_count;
 				// The distance of the entity, as the draws are sorted by: in space from the eye (the origin of this space), or along the view.
-				const float x = push.model[0][3], y = push.model[1][3], z = push.model[2][3];
+				const float x = push.model[0][3];
+				const float y = push.model[1][3];
+				const float z = push.model[2][3];
 				const float base = by_axis ? (x * ahead[0] + y * ahead[1] + z * ahead[2]) : sqrtf(x * x + y * y + z * z);
 				m.base = {base, 0, 0, std::bit_cast<float>(run)};
 				m.ahead = {ahead[0], ahead[1], ahead[2], std::bit_cast<float>(k | (shared_pixels ? (1u << 22) : 0u))};
@@ -198,14 +200,16 @@ namespace bb::gfx {
 		// or triangles, and the shaders copy it from there for each draw (BB_STAMP the vertices, BB_PREPARE the triangles), so that the
 		// copies the API is asked for are one per shape, not one per entity.
 		const uint32_t n = uint32_t(merged.size());
-		uint32_t shared_vertex_count = 0, shared_triangle_count = 0;
+		uint32_t shared_vertex_count = 0;
+		uint32_t shared_triangle_count = 0;
 		std::vector<uint32_t> order(n);
 
 		struct shared_copy {
 			uint32_t draw, at; // The first draw of the part, and where it is in the shared vertices or triangles.
 		};
 
-		std::vector<shared_copy> shared_vertex_copies, shared_triangle_copies;
+		std::vector<shared_copy> shared_vertex_copies;
+		std::vector<shared_copy> shared_triangle_copies;
 		auto share = [&](auto key_of, uint32_t merged_draw::* count, uint32_t& shared_count, std::vector<shared_copy>& copies, uint32_t component) {
 			for (uint32_t k = 0; k < n; k++) {
 				order[k] = k;
@@ -396,7 +400,8 @@ namespace bb::gfx {
 		for (uint64_t r = (uint64_t(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
 			passes.push_back({1, uint32_t(shift)});
 		}
-		uint64_t from = keys_a, to = keys_b;
+		uint64_t from = keys_a;
+		uint64_t to = keys_b;
 		for (pass_byte const & p : passes) {
 			uint32_t words[8] = {T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), p.word, p.shift, tiles, stride};
 			run_kernel(HISTOGRAM);

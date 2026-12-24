@@ -131,7 +131,8 @@ namespace bb::gfx {
 	}
 
 	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]) {
-		int channels, kind;
+		int channels;
+		int kind;
 		ex_layout(format, channels, kind);
 		rgba[0] = rgba[1] = rgba[2] = 0.0f;
 		rgba[3] = 1.0f;
@@ -153,7 +154,8 @@ namespace bb::gfx {
 	}
 
 	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel) {
-		int channels, kind;
+		int channels;
+		int kind;
 		ex_layout(format, channels, kind);
 		for (int c = 0; c < channels; c++) {
 			float v = rgba[c];
@@ -658,7 +660,8 @@ namespace bb::gfx {
 		}
 		// Stretched to dw by dh where those are given (the GUI in a window that the display scales): what is cut off the part at the
 		// edges of the frame is cut off the stretched part in the same proportion.
-		float stretch_x = (dw > 0) && (rw > 0) ? float(dw) / float(rw) : 1.0f, stretch_y = (dh > 0) && (rh > 0) ? float(dh) / float(rh) : 1.0f;
+		float stretch_x = (dw > 0) && (rw > 0) ? float(dw) / float(rw) : 1.0f;
+		float stretch_y = (dh > 0) && (rh > 0) ? float(dh) / float(rh) : 1.0f;
 		if ((frame < 0) || (frame >= e->frames)) {
 			bb_runtime_error("DrawImage: the frame does not exist.");
 		}
@@ -679,12 +682,17 @@ namespace bb::gfx {
 			return;
 		}
 
-		int cx, cy;
+		int cx;
+		int cy;
 		frame_position(*e, frame, cx, cy);
-		float u0 = float(cx + rx) / float(e->sheet_size.x), v0 = float(cy + ry) / float(e->sheet_size.y);
-		float u1 = float(cx + rx + rw) / float(e->sheet_size.x), v1 = float(cy + ry + rh) / float(e->sheet_size.y);
-		float x0 = float(dx + g.draw2d.origin.x), y0 = float(dy + g.draw2d.origin.y);
-		float x1 = x0 + float(rw) * stretch_x, y1 = y0 + float(rh) * stretch_y;
+		float u0 = float(cx + rx) / float(e->sheet_size.x);
+		float v0 = float(cy + ry) / float(e->sheet_size.y);
+		float u1 = float(cx + rx + rw) / float(e->sheet_size.x);
+		float v1 = float(cy + ry + rh) / float(e->sheet_size.y);
+		float x0 = float(dx + g.draw2d.origin.x);
+		float y0 = float(dy + g.draw2d.origin.y);
+		float x1 = x0 + float(rw) * stretch_x;
+		float y1 = y0 + float(rh) * stretch_y;
 
 		vector4 mask = {0, 0, 0, 0};
 		if (masked && e->masked) {
@@ -708,8 +716,12 @@ namespace bb::gfx {
 		if (!e || !active() || (w <= 0) || (h <= 0)) {
 			return;
 		}
-		float x0 = float(x), y0 = float(y), x1 = float(x + w), y1 = float(y + h);
-		float u1 = float(e->frame_size.x) / float(e->sheet_size.x), v1 = float(e->frame_size.y) / float(e->sheet_size.y);
+		float x0 = float(x);
+		float y0 = float(y);
+		float x1 = float(x + w);
+		float y1 = float(y + h);
+		float u1 = float(e->frame_size.x) / float(e->sheet_size.x);
+		float v1 = float(e->frame_size.y) / float(e->sheet_size.y);
 		vector4 mask = {0, 0, 0, 0};
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0] = {x0, y0, 0, 0, 255, 255, 255, 255};
@@ -862,7 +874,8 @@ extern "C" {
 			free_picture(source);
 			return handle;
 		}
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		uint8_t* pixels = picture_pixels(source, w, h);
 		if (!pixels) {
 			return 0;
@@ -883,7 +896,8 @@ extern "C" {
 				return 0;
 			}
 			if (loaded > 0) {
-				int w = 0, h = 0;
+				int w = 0;
+				int h = 0;
 				uint8_t* pixels = picture_pixels(animation.sheet, w, h);
 				if (!pixels) {
 					bb_free(animation.delays);
@@ -911,7 +925,8 @@ extern "C" {
 			free_picture(source);
 			return handle;
 		}
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		uint8_t* pixels = picture_pixels(source, w, h);
 		if (!pixels) {
 			return 0;
@@ -928,12 +943,14 @@ extern "C" {
 	// For the GUI: a file of square icons next to each other, whose background is the color of the first pixel. Says how
 	// many icons there are and how big they are, and which of them are blank, which is how toolbars have spaces.
 	int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max) {
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		uint8_t* pixels = load_pixels(file, w, h);
 		if (!pixels) {
 			return 0;
 		}
-		int sz = h, n = w / sz;
+		int sz = h;
+		int n = w / sz;
 		if ((sz < 1) || (n < 1)) {
 			bb_free(pixels);
 			return 0;
@@ -1082,7 +1099,8 @@ extern "C" {
 		if (!target.image || (e->frame_size.x <= 0) || (e->frame_size.y <= 0)) {
 			return;
 		}
-		int start_x = x % e->frame_size.x, start_y = y % e->frame_size.y;
+		int start_x = x % e->frame_size.x;
+		int start_y = y % e->frame_size.y;
 		if (start_x > 0) {
 			start_x -= e->frame_size.x;
 		}
@@ -1105,12 +1123,14 @@ extern "C" {
 	}
 
 	void bb_resize_image(int32_t handle, float new_width, float new_height) {
-		int32_t width = int32_t(new_width + 0.5f), height = int32_t(new_height + 0.5f);
+		int32_t width = int32_t(new_width + 0.5f);
+		int32_t height = int32_t(new_height + 0.5f);
 		image_entry* e = need_image(handle, "ResizeImage");
 		if ((width <= 0) || (height <= 0)) {
 			bb_runtime_error("ResizeImage: needs a size.");
 		}
-		int sheet_w = int(int64_t(e->sheet_size.x) * width / e->frame_size.x), sheet_h = int(int64_t(e->sheet_size.y) * height / e->frame_size.y);
+		int sheet_w = int(int64_t(e->sheet_size.x) * width / e->frame_size.x);
+		int sheet_h = int(int64_t(e->sheet_size.y) * height / e->frame_size.y);
 		if (active() && e->set) {
 			flush();
 			ensure_color_image(e->image, e->set);
@@ -1165,7 +1185,12 @@ extern "C" {
 			return;
 		}
 		// In 64 bits, as x and y are the numbers of the program, and the sum of them and the size can be more than 32 bits hold.
-		int64_t sx = x, sy = y, dx = 0, dy = 0, w = e->frame_size.x, h = e->frame_size.y;
+		int64_t sx = x;
+		int64_t sy = y;
+		int64_t dx = 0;
+		int64_t dy = 0;
+		int64_t w = e->frame_size.x;
+		int64_t h = e->frame_size.y;
 		if (sx < 0) {
 			dx -= sx;
 			w += sx;
@@ -1188,7 +1213,8 @@ extern "C" {
 		if ((frame < 0) || (frame >= e->frames)) {
 			bb_runtime_error("GrabImage: the frame does not exist.");
 		}
-		int fx, fy;
+		int fx;
+		int fy;
 		frame_position(*e, frame, fx, fy);
 
 		ensure_color_image(e->image, e->set);
@@ -1219,7 +1245,10 @@ extern "C" {
 		if (t->atlas) {
 			bb_runtime_error("TextureBuffer: a view made by AtlasTexture has no buffer, use the atlas.");
 		}
-		int x, y, w, h;
+		int x;
+		int y;
+		int w;
+		int h;
 		if ((frame < 0) || (frame > 1023) || !texture_frame_rect(*t, frame, x, y, w, h)) {
 			return 0; // There is no buffer for a frame that the texture doesn't have.
 		}
@@ -1264,7 +1293,8 @@ extern "C" {
 			return 0;
 		}
 		flush();
-		int fx, fy;
+		int fx;
+		int fy;
 		frame_position(*e, frame, fx, fy);
 		ensure_color_image(e->image, e->set);
 		uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_size.x, e->frame_size.y);
@@ -1339,7 +1369,8 @@ extern "C" {
 	}
 
 	static bool frame_solid(image_entry* e, int frame, int x, int y) {
-		int fx, fy;
+		int fx;
+		int fy;
 		frame_position(*e, frame, fx, fy);
 		return solid_pixels(e)[size_t(fy + y) * size_t(e->sheet_size.x) + size_t(fx + x)] != 0;
 	}
@@ -1361,8 +1392,10 @@ extern "C" {
 		if (!pixels) {
 			return 1;
 		}
-		int left = x1 > x2 ? x1 : x2, right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
-		int top = y1 > y2 ? y1 : y2, bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
+		int left = x1 > x2 ? x1 : x2;
+		int right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
+		int top = y1 > y2 ? y1 : y2;
+		int bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
 		for (int y = top; y < bottom; y++) {
 			for (int x = left; x < right; x++) {
 				if (frame_solid(a, f1, x - x1, y - y1) && frame_solid(b, f2, x - x2, y - y2)) {
@@ -1394,8 +1427,10 @@ extern "C" {
 		if (!pixels) {
 			return 1;
 		}
-		int left = x > rx ? x : rx, right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
-		int top = y > ry ? y : ry, bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
+		int left = x > rx ? x : rx;
+		int right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
+		int top = y > ry ? y : ry;
+		int bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
 		for (int yy = top; yy < bottom; yy++) {
 			for (int xx = left; xx < right; xx++) {
 				if (frame_solid(e, frame, xx - x, yy - y)) {
@@ -1469,12 +1504,17 @@ extern "C" {
 		inverse[1][1] = dt * m[0][0];
 
 		// Where the corners of a frame go.
-		float ox = float(e->handle.x), oy = float(e->handle.y);
+		float ox = float(e->handle.x);
+		float oy = float(e->handle.y);
 		vector4 cx = {-ox, float(e->frame_size.x) - ox, float(e->frame_size.x) - ox, -ox};
 		vector4 cy = {-oy, -oy, float(e->frame_size.y) - oy, float(e->frame_size.y) - oy};
-		float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
+		float minx = 1e30f;
+		float miny = 1e30f;
+		float maxx = -1e30f;
+		float maxy = -1e30f;
 		for (uint32_t i = 0; i < 4; i++) {
-			float x = m[0][0] * cx[i] + m[0][1] * cy[i], y = m[1][0] * cx[i] + m[1][1] * cy[i];
+			float x = m[0][0] * cx[i] + m[0][1] * cy[i];
+			float y = m[1][0] * cx[i] + m[1][1] * cy[i];
 			minx = x < minx ? x : minx;
 			maxx = x > maxx ? x : maxx;
 			miny = y < miny ? y : miny;
@@ -1484,7 +1524,8 @@ extern "C" {
 		miny = floorf(miny);
 		maxx = ceilf(maxx);
 		maxy = ceilf(maxy);
-		int iw = int(maxx - minx), ih = int(maxy - miny);
+		int iw = int(maxx - minx);
+		int ih = int(maxy - miny);
 		if ((iw < 1) || (ih < 1) || (iw > 8192) || (ih > 8192)) {
 			bb_runtime_error("TFormImage: the result would be too big or too small.");
 		}
@@ -1501,7 +1542,8 @@ extern "C" {
 		uint8_t outside[3] = {e->masked ? e->mask[0] : uint8_t(0), e->masked ? e->mask[1] : uint8_t(0), e->masked ? e->mask[2] : uint8_t(0)};
 
 		for (int frame = 0; frame < frames; frame++) {
-			int fx, fy;
+			int fx;
+			int fy;
 			frame_position(*e, frame, fx, fy);
 			// A pixel of this frame, outside of it there is nothing.
 			auto fetch = [&](int px, int py, uint32_t channel) -> float {
@@ -1512,16 +1554,24 @@ extern "C" {
 			};
 			for (int y = 0; y < ih; y++) {
 				for (int x = 0; x < iw; x++) {
-					float vx = minx + float(x) + 0.5f, vy = miny + float(y) + 0.5f;
+					float vx = minx + float(x) + 0.5f;
+					float vy = miny + float(y) + 0.5f;
 					float qx = inverse[0][0] * vx + inverse[0][1] * vy + ox;
 					float qy = inverse[1][0] * vx + inverse[1][1] * vy + oy;
 					uint8_t* pixel = out + (size_t(y) * sheet_w + size_t(frame) * size_t(iw) + size_t(x)) * 4;
 					if (transform_filter) {
-						float sx = qx - 0.5f, sy = qy - 0.5f;
-						float flx = floorf(sx), fly = floorf(sy);
-						int ix = int(flx), iy = int(fly);
-						float tx = sx - flx, ty = sy - fly;
-						float w1 = (1 - tx) * (1 - ty), w2 = tx * (1 - ty), w3 = (1 - tx) * ty, w4 = tx * ty;
+						float sx = qx - 0.5f;
+						float sy = qy - 0.5f;
+						float flx = floorf(sx);
+						float fly = floorf(sy);
+						int ix = int(flx);
+						int iy = int(fly);
+						float tx = sx - flx;
+						float ty = sy - fly;
+						float w1 = (1 - tx) * (1 - ty);
+						float w2 = tx * (1 - ty);
+						float w3 = (1 - tx) * ty;
+						float w4 = tx * ty;
 						for (uint32_t ch = 0; ch < 3; ch++) {
 							float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
 							pixel[ch] = uint8_t(int(v + 0.5f));
@@ -1564,7 +1614,8 @@ extern "C" {
 
 	// The pixels of a picture file as RGBA, which are to be freed, or nothing if it can't be loaded.
 	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height) {
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		uint8_t* pixels = load_pixels(file, w, h);
 		*width = w;
 		*height = h;
@@ -1573,7 +1624,8 @@ extern "C" {
 
 	// Fills a buffer with a picture, stretched to the size of the buffer. Returns whether the file could be loaded.
 	int32_t bb_load_buffer(int32_t buffer, const char* file) {
-		int width = 0, height = 0;
+		int width = 0;
+		int height = 0;
 		uint8_t* pixels = load_pixels(file, width, height);
 		if (!pixels) {
 			return 0;

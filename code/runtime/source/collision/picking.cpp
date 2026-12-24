@@ -76,7 +76,8 @@ namespace bb::collision {
 					continue;
 				}
 				matrix4x4 m = world_matrix(handle);
-				int surface = hit.surface, triangle = hit.triangle;
+				int surface = hit.surface;
+				int triangle = hit.triangle;
 				if (hit_entity(hit, {origin, direction}, radius, *e, m, e->pick_mode)) {
 					if (e->pick_mode == 2) {
 						memory.entity = handle;
@@ -157,9 +158,12 @@ extern "C" {
 
 	// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
 	BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
-		const int32_t source = handle, destination = other_handle;
-		matrix4x4 a = world_matrix(source), b = world_matrix(destination);
-		vector3 from = {a[12], a[13], a[14]}, to = {b[12], b[13], b[14]};
+		const int32_t source = handle;
+		const int32_t destination = other_handle;
+		matrix4x4 a = world_matrix(source);
+		matrix4x4 b = world_matrix(destination);
+		vector3 from = {a[12], a[13], a[14]};
+		vector3 to = {b[12], b[13], b[14]};
 		pick p = find_pick(from, to - from, 0, source, destination, true);
 		return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
 	}

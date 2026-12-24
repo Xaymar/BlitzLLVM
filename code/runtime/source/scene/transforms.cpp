@@ -24,9 +24,12 @@ namespace bb::scene {
 	// Rotation matrix: roll (Z) first, then pitch (X), then yaw (Y). 3x3, column-major.
 	matrix3x3 rotation_matrix(vector3 rotation) {
 		matrix3x3 r;
-		float cp = cosf(rad(rotation[0])), sp = sinf(rad(rotation[0]));
-		float cy = cosf(rad(rotation[1])), sy = sinf(rad(rotation[1]));
-		float cr = cosf(rad(rotation[2])), sr = sinf(rad(rotation[2]));
+		float cp = cosf(rad(rotation[0]));
+		float sp = sinf(rad(rotation[0]));
+		float cy = cosf(rad(rotation[1]));
+		float sy = sinf(rad(rotation[1]));
+		float cr = cosf(rad(rotation[2]));
+		float sr = sinf(rad(rotation[2]));
 		// The columns of Ry * Rx * Rz are the images of +X, +Y and +Z. Start with those of Rz:
 		// +X -> (cr, sr, 0), +Y -> (-sr, cr, 0), +Z -> (0, 0, 1). A positive roll turns the top to the left, like a positive yaw.
 		vector3 in[3] = {
@@ -37,9 +40,13 @@ namespace bb::scene {
 		for (uint32_t c = 0; c < 3; c++) {
 			vector3 const & v = in[c];
 			// Rx: y' = y cp - z sp, z' = y sp + z cp
-			float x1 = v[0], y1 = v[1] * cp - v[2] * sp, z1 = v[1] * sp + v[2] * cp;
+			float x1 = v[0];
+			float y1 = v[1] * cp - v[2] * sp;
+			float z1 = v[1] * sp + v[2] * cp;
 			// Ry, turned the way Blitz does it (a positive yaw turns left): x' = x cy - z sy, z' = x sy + z cy
-			float x2 = x1 * cy - z1 * sy, y2 = y1, z2 = x1 * sy + z1 * cy;
+			float x2 = x1 * cy - z1 * sy;
+			float y2 = y1;
+			float z2 = x1 * sy + z1 * cy;
 			r[c * 3 + 0] = x2;
 			r[c * 3 + 1] = y2;
 			r[c * 3 + 2] = z2;
@@ -58,12 +65,14 @@ namespace bb::scene {
 				end[i] = -end[i];
 			}
 		}
-		float wa, wb;
+		float wa;
+		float wb;
 		if (dot > 0.9995f) {
 			wa = 1 - t;
 			wb = t;
 		} else {
-			float angle = acosf(dot), s = sinf(angle);
+			float angle = acosf(dot);
+			float s = sinf(angle);
 			wa = sinf((1 - t) * angle) / s;
 			wb = sinf(t * angle) / s;
 		}
@@ -190,7 +199,9 @@ namespace bb {
 
 // Pitch, yaw and roll that produce the given rotation matrix (columns are the entity's axes).
 vector3 bb::euler_from_matrix(matrix4x4 const & m) {
-	vector3 x = {m[0], m[1], m[2]}, y = {m[4], m[5], m[6]}, z = {m[8], m[9], m[10]};
+	vector3 x = {m[0], m[1], m[2]};
+	vector3 y = {m[4], m[5], m[6]};
+	vector3 z = {m[8], m[9], m[10]};
 	length_normalize(x);
 	length_normalize(y);
 	length_normalize(z);
@@ -204,7 +215,8 @@ extern "C" {
 	// How far entity would have to turn to look at the target.
 	BB_ENTITY_COMMAND_NUMBER(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target)) {
 		need(target, "DeltaYaw");
-		matrix4x4 me = world_matrix(handle), to = world_matrix(target);
+		matrix4x4 me = world_matrix(handle);
+		matrix4x4 to = world_matrix(target);
 		vector3 angles = euler_from_matrix(me);
 		return wrap_angle(deg(atan2f(me[12] - to[12], to[14] - me[14])) - angles[1]);
 	}
@@ -216,7 +228,8 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_NUMBER(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target)) {
 		need(target, "DeltaPitch");
-		matrix4x4 me = world_matrix(handle), to = world_matrix(target);
+		matrix4x4 me = world_matrix(handle);
+		matrix4x4 to = world_matrix(target);
 		vector3 angles = euler_from_matrix(me);
 		vector3 d = vector3::from(to.data() + 12) - vector3::from(me.data() + 12);
 		float len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
@@ -329,7 +342,8 @@ extern "C" {
 			length_normalize(about);
 			angle = acosf(dot) * rate;
 		}
-		float cs = cosf(angle), sn = sinf(angle);
+		float cs = cosf(angle);
+		float sn = sinf(angle);
 		matrix4x4 turned = {};
 		for (uint32_t col = 0; col < 3; col++) {
 			vector3 const & v = c[col];

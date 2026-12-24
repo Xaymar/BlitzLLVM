@@ -295,7 +295,8 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file) 
 	spec.channels = file->channels;
 	spec.freq = file->freq;
 
-	size_t capacity = 1 << 16, used = 0;
+	size_t capacity = 1 << 16;
+	size_t used = 0;
 	char* data = (char*)bb_malloc_or_fail(capacity);
 	for (;;) {
 		if (used + 8192 > capacity) {
@@ -751,7 +752,9 @@ static void bb_motion_update(bb_motion* motion, const float* position, Uint64 no
 		motion->known = 1;
 		return;
 	}
-	float dx = position[0] - motion->position[0], dy = position[1] - motion->position[1], dz = position[2] - motion->position[2];
+	float dx = position[0] - motion->position[0];
+	float dy = position[1] - motion->position[1];
+	float dz = position[2] - motion->position[2];
 	float seconds = (float)(now - motion->time) / 1e9f;
 	if (dx * dx + dy * dy + dz * dz > 1e-12f) {
 		if (seconds > 0.001f) {
@@ -1048,7 +1051,9 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 	bb_motion_update(&channel->motion, source + 12, now);
 	float meters_per_unit = bb_fade_value(&bb_audio.listener_distance, now);
 	float rolloff = bb_fade_value(&bb_audio.listener_rolloff, now);
-	float dx = source[12] - listener[12], dy = source[13] - listener[13], dz = source[14] - listener[14];
+	float dx = source[12] - listener[12];
+	float dy = source[13] - listener[13];
+	float dz = source[14] - listener[14];
 	float world = sqrtf(dx * dx + dy * dy + dz * dz); // In units of the world.
 	float distance = world * meters_per_unit; // In meters.
 	float gain = bb_range_gain(world, meters_per_unit, rolloff, channel->falloff, channel->range_near, channel->range_far);
@@ -1058,7 +1063,9 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 	float r = bb_fade_value(&bb_audio.listener_radius, now) + channel->radius;
 	float reach = (r > 0.0f) ? sqrtf(world * world + r * r) : world;
 	// The listener's right is the first column of its matrix.
-	float rx = listener[0], ry = listener[1], rz = listener[2];
+	float rx = listener[0];
+	float ry = listener[1];
+	float rz = listener[2];
 	float rl = sqrtf(rx * rx + ry * ry + rz * rz);
 	float pan = 0.0f;
 	if ((reach > 1e-3f) && (rl > 1e-6f)) {
@@ -1073,7 +1080,9 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 	// The pitch: what the source moves along the line to the listener, and what the listener does. Not for movies, whose sound would
 	// drift away from the picture.
 	if ((reach > 1e-3f) && !channel->movie) {
-		float ux = dx / reach, uy = dy / reach, uz = dz / reach;
+		float ux = dx / reach;
+		float uy = dy / reach;
+		float uz = dz / reach;
 		float* sv = channel->motion.speed;
 		float* lv = bb_audio.listener_motion.speed;
 		float source_away = (sv[0] * ux + sv[1] * uy + sv[2] * uz) * meters_per_unit;
@@ -1624,7 +1633,8 @@ static void bb_effect_param_check(const bb_effect* effect, int32_t param, const 
 }
 
 static void bb_effect_value_check(int32_t param, float value, const char* what) {
-	float low, high;
+	float low;
+	float high;
 	if (!bb_fx_in_range(param, value, &low, &high)) {
 		char message[256];
 		snprintf(message, sizeof(message), "%s: %s (%d) has to be %g to %g, not %g", what, bb_fx_param_name(param), (int)param, (double)low, (double)high, (double)value);
@@ -1769,7 +1779,8 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 		if (!bus) {
 			continue;
 		}
-		float from = send->last, to = send->level;
+		float from = send->last;
+		float to = send->level;
 		send->last = to;
 		if ((from == 0.0f) && (to == 0.0f)) {
 			continue;

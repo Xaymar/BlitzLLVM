@@ -247,7 +247,9 @@ static int bb_valid_handle(unsigned long which) {
 }
 
 static void bb_attach_console(void) {
-	int in = bb_valid_handle((unsigned long)-10), out = bb_valid_handle((unsigned long)-11), err = bb_valid_handle((unsigned long)-12);
+	int in = bb_valid_handle((unsigned long)-10);
+	int out = bb_valid_handle((unsigned long)-11);
+	int err = bb_valid_handle((unsigned long)-12);
 	if (in && out && err) {
 		return;
 	}

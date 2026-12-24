@@ -42,9 +42,12 @@ namespace bb::scene {
 		int n = e.look.terrain->size;
 		x = x < 0 ? 0 : (x > float(n) ? float(n) : x);
 		z = z < 0 ? 0 : (z > float(n) ? float(n) : z);
-		int x0 = int(x), z0 = int(z);
-		int x1 = x0 < n ? x0 + 1 : x0, z1 = z0 < n ? z0 + 1 : z0;
-		float fx = x - float(x0), fz = z - float(z0);
+		int x0 = int(x);
+		int z0 = int(z);
+		int x1 = x0 < n ? x0 + 1 : x0;
+		int z1 = z0 < n ? z0 + 1 : z0;
+		float fx = x - float(x0);
+		float fz = z - float(z0);
 		const float* h = e.look.terrain->heights;
 		float top = h[z0 * (n + 1) + x0] * (1 - fx) + h[z0 * (n + 1) + x1] * fx;
 		float bottom = h[z1 * (n + 1) + x0] * (1 - fx) + h[z1 * (n + 1) + x1] * fx;
@@ -82,7 +85,10 @@ void bb::update_terrain(entity& e) {
 		}
 		for (int z = 0; z < n; z++) {
 			for (int x = 0; x < n; x++) {
-				uint32_t a = uint32_t(z * (n + 1) + x), b = a + 1, c = a + uint32_t(n + 1), d = c + 1;
+				uint32_t a = uint32_t(z * (n + 1) + x);
+				uint32_t b = a + 1;
+				uint32_t c = a + uint32_t(n + 1);
+				uint32_t d = c + 1;
 				if (terrain_cell_splits_main(x, z)) {
 					add_oriented_triangle(s, a, b, d);
 					add_oriented_triangle(s, a, d, c);
@@ -102,11 +108,17 @@ void bb::update_terrain(entity& e) {
 	// With smooth shading, the normals follow the height around a vertex. Flat shading is not supported separately.
 	for (int z = 0; z <= n; z++) {
 		for (int x = 0; x <= n; x++) {
-			float hl = t.heights[z * (n + 1) + (x > 0 ? x - 1 : x)], hr = t.heights[z * (n + 1) + (x < n ? x + 1 : x)];
-			float hu = t.heights[(z > 0 ? z - 1 : z) * (n + 1) + x], hd = t.heights[(z < n ? z + 1 : z) * (n + 1) + x];
+			float hl = t.heights[z * (n + 1) + (x > 0 ? x - 1 : x)];
+			float hr = t.heights[z * (n + 1) + (x < n ? x + 1 : x)];
+			float hu = t.heights[(z > 0 ? z - 1 : z) * (n + 1) + x];
+			float hd = t.heights[(z < n ? z + 1 : z) * (n + 1) + x];
 			// The shader scales normals like the entity, so that is undone here to end up with the real slope.
-			float sx = e.scale[0] != 0 ? e.scale[0] : 1, sy = e.scale[1] != 0 ? e.scale[1] : 1, sz = e.scale[2] != 0 ? e.scale[2] : 1;
-			float nx = (hl - hr) / 2.0f * sy / sx / sx, nz = (hu - hd) / 2.0f * sy / sz / sz, ny = 1 / sy;
+			float sx = e.scale[0] != 0 ? e.scale[0] : 1;
+			float sy = e.scale[1] != 0 ? e.scale[1] : 1;
+			float sz = e.scale[2] != 0 ? e.scale[2] : 1;
+			float nx = (hl - hr) / 2.0f * sy / sx / sx;
+			float nz = (hu - hd) / 2.0f * sy / sz / sz;
+			float ny = 1 / sy;
 			float len = sqrtf(nx * nx + ny * ny + nz * nz);
 			vertex3d& v = s->vertices[uint32_t(z * (n + 1) + x)];
 			v.set_normal(nx / len, ny / len, nz / len);
@@ -190,7 +202,8 @@ extern "C" {
 		if (parent) {
 			need(parent, "LoadTerrain");
 		}
-		int32_t width = 0, height = 0;
+		int32_t width = 0;
+		int32_t height = 0;
 		uint8_t* pixels = bb_file_pixels(file, &width, &height);
 		if (!pixels) {
 			bb_runtime_error("Unable to load heightmap image");

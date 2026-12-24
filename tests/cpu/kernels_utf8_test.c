@@ -79,7 +79,8 @@ static void check(int tier, const unsigned char* text, size_t length, const char
 		failures++;
 	}
 
-	size_t count = 0, got_count = (size_t)-1;
+	size_t count = 0;
+	size_t got_count = (size_t)-1;
 	int valid = reference_count(text, length, &count);
 	int got = bb_kernel_utf8_count_with(tier, t, length, &got_count);
 	if ((got != valid) || (valid && (got_count != count))) {
@@ -97,8 +98,10 @@ static void check(int tier, const unsigned char* text, size_t length, const char
 	// The start of each character, and past the end.
 	size_t at = 0;
 	for (size_t k = 0; k <= count + 2; k++) {
-		size_t expected = at, expected_passed = (k < count) ? k : count;
-		size_t passed = (size_t)-1, got_at = bb_kernel_utf8_skip_with(tier, t, length, k, &passed);
+		size_t expected = at;
+		size_t expected_passed = (k < count) ? k : count;
+		size_t passed = (size_t)-1;
+		size_t got_at = bb_kernel_utf8_skip_with(tier, t, length, k, &passed);
 		if ((got_at != expected) || (passed != expected_passed)) {
 			fprintf(stderr, "%s: utf8_skip tier %d length %zu count %zu: %zu/%zu instead of %zu/%zu\n", what, tier, length, k, got_at, passed, expected, expected_passed);
 			failures++;
@@ -122,7 +125,8 @@ static uint32_t random32(void) {
 static size_t put_character(unsigned char* out) {
 	// Mostly ASCII and each length of UTF-8, with the edges of the ranges more often than the rest.
 	static const uint32_t edges[] = {0x7F, 0x80, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFD, 0xFFFF, 0x10000, 0x10FFFF, 0xE4, 0x20AC, 0x1F600};
-	uint32_t r = random32() % 10, c;
+	uint32_t r = random32() % 10;
+	uint32_t c;
 	if (r < 4) {
 		c = 0x20 + random32() % 0x5F;
 	} else if (r < 6) {
@@ -208,7 +212,8 @@ static void test_tier(int tier) {
 
 	// Random text of valid characters, as it is and with one or two bytes changed.
 	for (int round = 0; round < 20000; round++) {
-		size_t length = 0, target = random32() % MAX;
+		size_t length = 0;
+		size_t target = random32() % MAX;
 		while (length < target) {
 			length += put_character(buffer + length);
 		}

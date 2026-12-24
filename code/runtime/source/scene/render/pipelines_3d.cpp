@@ -390,7 +390,8 @@ namespace bb::gfx {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
 		layered_source from = source->second;
-		bb::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
+		bb::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs;
+		bb::rhi::shader fs = from.solid ? shader.fs_solid : shader.fs;
 		if (!vs) {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}

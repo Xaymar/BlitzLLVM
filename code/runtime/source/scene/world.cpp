@@ -37,9 +37,12 @@ extern "C" {
 		}
 		// A program that goes through the children one after the other asks for the next one of what it asked for last, so that is
 		// remembered until the children change. Otherwise the list is walked from the nearer end.
-		static int32_t last_parent = 0, last_index = 0, last_child = 0;
+		static int32_t last_parent = 0;
+		static int32_t last_index = 0;
+		static int32_t last_child = 0;
 		static uint32_t last_version = 0;
-		int32_t at = 0, number = 0;
+		int32_t at = 0;
+		int32_t number = 0;
 		if ((last_parent == handle) && (last_version == child_list_version) && (index >= last_index)) {
 			at = last_child;
 			number = last_index;

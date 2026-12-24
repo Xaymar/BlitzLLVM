@@ -202,11 +202,13 @@ namespace blitzphysics::library {
 	static void cast_one(bp_world* world, const bp_cast* cast, bp_hit* hit, cast_scratch& scratch) {
 		*hit = bp_hit{};
 		const NarrowPhaseQuery& query = world->system.GetNarrowPhaseQuery();
-		Vec3 origin = to_vec(cast->origin), displacement = to_vec(cast->displacement);
+		Vec3 origin = to_vec(cast->origin);
+		Vec3 displacement = to_vec(cast->displacement);
 		bool is_ray = (cast->radii.x == 0.0f) && (cast->radii.y == 0.0f) && (cast->radii.z == 0.0f);
 		BodyID body_id;
 		SubShapeID sub_shape;
-		Vec3 normal = Vec3::sAxisY(), point = origin;
+		Vec3 normal = Vec3::sAxisY();
+		Vec3 point = origin;
 		float fraction = 0.0f;
 
 		if (is_ray) {
@@ -365,7 +367,8 @@ extern "C" {
 		if (!mesh || (mesh->shape->GetSubType() != EShapeSubType::Mesh)) {
 			return 0;
 		}
-		Vec3 low = to_vec(lo), high = to_vec(hi);
+		Vec3 low = to_vec(lo);
+		Vec3 high = to_vec(hi);
 		Vec3 half = Vec3::sMax((high - low) * 0.5f, Vec3::sReplicate(1e-6f));
 		Vec3 center = (high + low) * 0.5f;
 		RefConst<Shape> box = new BoxShape(half, 0.0f);

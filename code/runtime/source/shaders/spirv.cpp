@@ -53,7 +53,8 @@ namespace bb::spirv {
 		options.spirv_version = what.spirv_version;
 		options.flags = what.flags;
 		options.name = what.name;
-		std::vector<const char*> defines, sources;
+		std::vector<const char*> defines;
+		std::vector<const char*> sources;
 		std::vector<int> lengths;
 		for (auto const & define : what.defines) {
 			defines.push_back(define.c_str());

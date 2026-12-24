@@ -217,7 +217,9 @@ namespace bb::gfx {
 						new_block(need);
 					}
 					pose_block& block = *blocks[b];
-					uint64_t at_vertices = 0, at_rest = 0, at_frames = 0;
+					uint64_t at_vertices = 0;
+					uint64_t at_rest = 0;
+					uint64_t at_frames = 0;
 					if (!take_range(block, vertices_size, at_vertices)) {
 						continue;
 					}
@@ -272,7 +274,8 @@ namespace bb::gfx {
 				uint32_t* out = &words[size_t(v - first) * skin_words];
 				memcpy(out, sk.posed_position[v].data(), 12);
 				memcpy(out + 3, sk.posed_normal[v].data(), 12);
-				uint32_t first = sk.start[v], bones = sk.start[v + 1] - first;
+				uint32_t first = sk.start[v];
+				uint32_t bones = sk.start[v + 1] - first;
 				float total = 0;
 				for (uint32_t w = first; w < first + bones; w++) {
 					total += sk.weight[w];
@@ -314,7 +317,8 @@ namespace bb::gfx {
 			return false;
 		}
 
-		const uint32_t geometry = bb::geometry_version(s), version = bb::vertex_version(s);
+		const uint32_t geometry = bb::geometry_version(s);
+		const uint32_t version = bb::vertex_version(s);
 		gpu = static_cast<surface_gpu*>(s.gpu);
 		surface_pose* p = gpu ? gpu->pose : nullptr;
 		// Two poses of the same surface in one flush (it was drawn, animated and drawn again before the frame was sent): the block has room

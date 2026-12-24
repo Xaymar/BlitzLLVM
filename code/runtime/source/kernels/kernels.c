@@ -34,7 +34,10 @@
 // The scalar version is the specification.
 static void swap_rb_scalar(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
 	for (size_t i = 0; i < count; i++) {
-		uint8_t r = src[i * 4 + 0], g = src[i * 4 + 1], b = src[i * 4 + 2], a = src[i * 4 + 3];
+		uint8_t r = src[i * 4 + 0];
+		uint8_t g = src[i * 4 + 1];
+		uint8_t b = src[i * 4 + 2];
+		uint8_t a = src[i * 4 + 3];
 		dst[i * 4 + 0] = b;
 		dst[i * 4 + 1] = g;
 		dst[i * 4 + 2] = r;
@@ -250,10 +253,12 @@ static inline int ascii_case_tail(char* dst, const char* src, size_t count, int 
 	if (count < 8) {
 		return ascii_case_scalar(dst, src, count, upper);
 	}
-	uint64_t a, b;
+	uint64_t a;
+	uint64_t b;
 	memcpy(&a, src, 8);
 	memcpy(&b, src + count - 8, 8);
-	uint64_t ca = ascii_case_8(a, upper), cb = ascii_case_8(b, upper);
+	uint64_t ca = ascii_case_8(a, upper);
+	uint64_t cb = ascii_case_8(b, upper);
 	memcpy(dst, &ca, 8);
 	memcpy(dst + count - 8, &cb, 8);
 	return !((a | b) & 0x8080808080808080ull);

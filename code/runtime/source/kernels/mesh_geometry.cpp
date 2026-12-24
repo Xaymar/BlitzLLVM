@@ -28,11 +28,13 @@ namespace bb {
 	}
 
 	BB_KERNEL_BODY void skin_body(skin_job* job) {
-		vector3 box_lo = {1e30f, 1e30f, 1e30f}, box_hi = {-1e30f, -1e30f, -1e30f};
+		vector3 box_lo = {1e30f, 1e30f, 1e30f};
+		vector3 box_hi = {-1e30f, -1e30f, -1e30f};
 		for (uint32_t v = 0; v < job->count; v++) {
 			vector3 const & p = job->position[v];
 			vector3 const & n3 = job->normal[v];
-			vector3 moved = {0, 0, 0}, moved_normal = {0, 0, 0};
+			vector3 moved = {0, 0, 0};
+			vector3 moved_normal = {0, 0, 0};
 			float total = 0;
 			for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
 				matrix4x4 const & m = job->bones[job->bone[w]];
@@ -40,7 +42,8 @@ namespace bb {
 				moved_normal += transform_direction(m, n3) * job->weight[w];
 				total += job->weight[w];
 			}
-			vector3 local, local_normal;
+			vector3 local;
+			vector3 local_normal;
 			if (total < 1e-6f) {
 				local = transform_point(*job->unbound, p);
 				local_normal = transform_direction(*job->unbound, n3);
@@ -76,13 +79,21 @@ namespace bb {
 	BB_SIMD_SSE41 void skin_vertex(skin_job const * job, uint32_t v, __m128& position, __m128& normal) {
 		const vector3& p = job->position[v];
 		const vector3& n3 = job->normal[v];
-		const __m128 px = _mm_set1_ps(p[0]), py = _mm_set1_ps(p[1]), pz = _mm_set1_ps(p[2]);
-		const __m128 nx = _mm_set1_ps(n3[0]), ny = _mm_set1_ps(n3[1]), nz = _mm_set1_ps(n3[2]);
-		__m128 moved = _mm_setzero_ps(), moved_normal = _mm_setzero_ps();
+		const __m128 px = _mm_set1_ps(p[0]);
+		const __m128 py = _mm_set1_ps(p[1]);
+		const __m128 pz = _mm_set1_ps(p[2]);
+		const __m128 nx = _mm_set1_ps(n3[0]);
+		const __m128 ny = _mm_set1_ps(n3[1]);
+		const __m128 nz = _mm_set1_ps(n3[2]);
+		__m128 moved = _mm_setzero_ps();
+		__m128 moved_normal = _mm_setzero_ps();
 		float total = 0;
 		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
 			const float* m = job->bones[job->bone[w]].values;
-			const __m128 c0 = _mm_load_ps(m), c1 = _mm_load_ps(m + 4), c2 = _mm_load_ps(m + 8), c3 = _mm_load_ps(m + 12);
+			const __m128 c0 = _mm_load_ps(m);
+			const __m128 c1 = _mm_load_ps(m + 4);
+			const __m128 c2 = _mm_load_ps(m + 8);
+			const __m128 c3 = _mm_load_ps(m + 12);
 			const __m128 weight = _mm_set1_ps(job->weight[w]);
 			const __m128 turned = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, px), _mm_mul_ps(c1, py)), _mm_mul_ps(c2, pz));
 			moved = _mm_add_ps(moved, _mm_mul_ps(_mm_add_ps(turned, c3), weight));
@@ -92,7 +103,10 @@ namespace bb {
 		}
 		if (total < 1e-6f) {
 			const float* m = job->unbound->values;
-			const __m128 c0 = _mm_load_ps(m), c1 = _mm_load_ps(m + 4), c2 = _mm_load_ps(m + 8), c3 = _mm_load_ps(m + 12);
+			const __m128 c0 = _mm_load_ps(m);
+			const __m128 c1 = _mm_load_ps(m + 4);
+			const __m128 c2 = _mm_load_ps(m + 8);
+			const __m128 c3 = _mm_load_ps(m + 12);
 			moved_normal = _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, nx), _mm_mul_ps(c1, ny)), _mm_mul_ps(c2, nz));
 			moved = _mm_add_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, px), _mm_mul_ps(c1, py)), _mm_mul_ps(c2, pz)), c3);
 		}
@@ -108,8 +122,10 @@ namespace bb {
 
 	BB_SIMD_SSE41 void skin_finish(skin_job* job, uint32_t v, __m128 lo, __m128 hi) {
 		// The vertices left over, then the box of both parts in the order of the vertices (all of these come after the ones above).
-		vector3 box_lo, box_hi;
-		alignas(16) float l[4], h[4];
+		vector3 box_lo;
+		vector3 box_hi;
+		alignas(16) float l[4];
+		alignas(16) float h[4];
 		_mm_store_ps(l, lo);
 		_mm_store_ps(h, hi);
 		skin_job rest = *job;
@@ -132,10 +148,12 @@ namespace bb {
 	}
 
 	BB_KERNEL_TARGET_SSE41 static void skin_sse41(skin_job* job) {
-		__m128 lo = _mm_set1_ps(1e30f), hi = _mm_set1_ps(-1e30f);
+		__m128 lo = _mm_set1_ps(1e30f);
+		__m128 hi = _mm_set1_ps(-1e30f);
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
-			__m128 p[4], n[4];
+			__m128 p[4];
+			__m128 n[4];
 			for (uint32_t i = 0; i < 4; i++) {
 				skin_vertex(job, v + i, p[i], n[i]);
 				skin_box(p[i], lo, hi);
@@ -148,20 +166,24 @@ namespace bb {
 	}
 
 	BB_KERNEL_TARGET_AVX2 static void skin_avx2(skin_job* job) {
-		__m128 lo = _mm_set1_ps(1e30f), hi = _mm_set1_ps(-1e30f);
+		__m128 lo = _mm_set1_ps(1e30f);
+		__m128 hi = _mm_set1_ps(-1e30f);
 		uint32_t v = 0;
 		for (; v + 8 <= job->count; v += 8) {
 			// Vertex v + i in the low half of register i, v + 4 + i in the high half: the layout that store8 takes.
-			__m256 p[4], n[4];
+			__m256 p[4];
+			__m256 n[4];
 			for (uint32_t i = 0; i < 4; i++) {
-				__m128 a, na;
+				__m128 a;
+				__m128 na;
 				skin_vertex(job, v + i, a, na);
 				skin_box(a, lo, hi);
 				p[i] = _mm256_castps128_ps256(a);
 				n[i] = _mm256_castps128_ps256(na);
 			}
 			for (uint32_t i = 0; i < 4; i++) {
-				__m128 b, nb;
+				__m128 b;
+				__m128 nb;
 				skin_vertex(job, v + 4 + i, b, nb);
 				skin_box(b, lo, hi);
 				p[i] = _mm256_insertf128_ps(p[i], b, 1);
@@ -266,8 +288,10 @@ namespace bb {
 	// anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%.
 	BB_KERNEL_TARGET_AVX static void multiply_matrices_avx(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
 		const float* l = left->values;
-		const __m256 l0 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l)), l1 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 4));
-		const __m256 l2 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 8)), l3 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 12));
+		const __m256 l0 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l));
+		const __m256 l1 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 4));
+		const __m256 l2 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 8));
+		const __m256 l3 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 12));
 		for (uint32_t i = 0; i < count; i++) {
 			const float* r = right[i].values;
 			float* o = out[i].values;
@@ -286,8 +310,10 @@ namespace bb {
 
 	BB_KERNEL_TARGET_AVX512 static void multiply_matrices_avx512(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
 		const float* l = left->values;
-		const __m512 l0 = _mm512_broadcast_f32x4(_mm_load_ps(l)), l1 = _mm512_broadcast_f32x4(_mm_load_ps(l + 4));
-		const __m512 l2 = _mm512_broadcast_f32x4(_mm_load_ps(l + 8)), l3 = _mm512_broadcast_f32x4(_mm_load_ps(l + 12));
+		const __m512 l0 = _mm512_broadcast_f32x4(_mm_load_ps(l));
+		const __m512 l1 = _mm512_broadcast_f32x4(_mm_load_ps(l + 4));
+		const __m512 l2 = _mm512_broadcast_f32x4(_mm_load_ps(l + 8));
+		const __m512 l3 = _mm512_broadcast_f32x4(_mm_load_ps(l + 12));
 		for (uint32_t i = 0; i < count; i++) {
 			// All four columns of r, one per 128-bit lane.
 			const __m512 rc = _mm512_loadu_ps(right[i].values);
@@ -331,7 +357,9 @@ namespace bb {
 		const matrix3x3 r = *matrix;
 		for (uint32_t v = 0; v < count; v++) {
 			vertex3d& vert = vertices[v];
-			vector3 p = {vert.x, vert.y, vert.z}, n, turned;
+			vector3 p = {vert.x, vert.y, vert.z};
+			vector3 n;
+			vector3 turned;
 			vert.get_normal(n.data());
 			for (uint32_t row = 0; row < 3; row++) {
 				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
@@ -356,9 +384,12 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const simd::vertices4 in = simd::load4(vertices + v);
-			__m128 nx, ny, nz;
+			__m128 nx;
+			__m128 ny;
+			__m128 nz;
 			simd::decode4(in.n, nx, ny, nz);
-			__m128 p[3], n[3];
+			__m128 p[3];
+			__m128 n[3];
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], in.x), _mm_mul_ps(m[3 + row], in.y)), _mm_mul_ps(m[6 + row], in.z));
 				n[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], nx), _mm_mul_ps(m[3 + row], ny)), _mm_mul_ps(m[6 + row], nz));
@@ -377,9 +408,12 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 8 <= count; v += 8) {
 			const simd::vertices8 in = simd::load8(vertices + v);
-			__m256 nx, ny, nz;
+			__m256 nx;
+			__m256 ny;
+			__m256 nz;
 			simd::decode8(in.n, nx, ny, nz);
-			__m256 p[3], n[3];
+			__m256 p[3];
+			__m256 n[3];
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], in.x), _mm256_mul_ps(m[3 + row], in.y)), _mm256_mul_ps(m[6 + row], in.z));
 				n[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], nx), _mm256_mul_ps(m[3 + row], ny)), _mm256_mul_ps(m[6 + row], nz));
@@ -398,9 +432,12 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 16 <= count; v += 16) {
 			const simd::vertices16 in = simd::load16(vertices + v);
-			__m512 nx, ny, nz;
+			__m512 nx;
+			__m512 ny;
+			__m512 nz;
 			simd::decode16(in.n, nx, ny, nz);
-			__m512 p[3], n[3];
+			__m512 p[3];
+			__m512 n[3];
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], in.x), _mm512_mul_ps(m[3 + row], in.y)), _mm512_mul_ps(m[6 + row], in.z));
 				n[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], nx), _mm512_mul_ps(m[3 + row], ny)), _mm512_mul_ps(m[6 + row], nz));
@@ -440,7 +477,9 @@ namespace bb {
 #endif
 
 	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale) {
-		const float sx = scale[0], sy = scale[1], sz = scale[2];
+		const float sx = scale[0];
+		const float sy = scale[1];
+		const float sz = scale[2];
 		for (uint32_t v = 0; v < count; v++) {
 			vertices[v].x *= sx;
 			vertices[v].y *= sy;
@@ -453,7 +492,9 @@ namespace bb {
 	BB_KERNEL_VERSIONS(scale_vertices, 0, (vertex3d * vertices, uint32_t count, const float* scale), (vertices, count, scale));
 
 	BB_KERNEL_BODY void move_vertices_body(vertex3d* vertices, uint32_t count, const float* move) {
-		const float mx = move[0], my = move[1], mz = move[2];
+		const float mx = move[0];
+		const float my = move[1];
+		const float mz = move[2];
 		for (uint32_t v = 0; v < count; v++) {
 			vertices[v].x += mx;
 			vertices[v].y += my;
@@ -489,7 +530,9 @@ namespace bb {
 	// Written by hand (#988) like rotate_vertices. The compiler-built versions of #973 measured on Areldir, mesh/fitmesh-grid64:
 	// SSE4.1 -8.2%, AVX2 -11.7%; AVX-512 +5.7% slower.
 	BB_KERNEL_TARGET_SSE41 static void fit_vertices_sse41(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m128 f[3], s[3], t[3];
+		__m128 f[3];
+		__m128 s[3];
+		__m128 t[3];
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm_set1_ps(from[k]);
 			s[k] = _mm_set1_ps(scale[k]);
@@ -502,7 +545,9 @@ namespace bb {
 			const __m128 px = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.x, f[0]), s[0]), t[0]);
 			const __m128 py = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.y, f[1]), s[1]), t[1]);
 			const __m128 pz = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(in.z, f[2]), s[2]), t[2]);
-			__m128 nx, ny, nz;
+			__m128 nx;
+			__m128 ny;
+			__m128 nz;
 			simd::decode4(in.n, nx, ny, nz);
 			nx = _mm_div_ps(nx, s[0]);
 			ny = _mm_div_ps(ny, s[1]);
@@ -519,7 +564,9 @@ namespace bb {
 	}
 
 	BB_KERNEL_TARGET_AVX2 static void fit_vertices_avx2(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m256 f[3], s[3], t[3];
+		__m256 f[3];
+		__m256 s[3];
+		__m256 t[3];
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm256_set1_ps(from[k]);
 			s[k] = _mm256_set1_ps(scale[k]);
@@ -532,7 +579,9 @@ namespace bb {
 			const __m256 px = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.x, f[0]), s[0]), t[0]);
 			const __m256 py = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.y, f[1]), s[1]), t[1]);
 			const __m256 pz = _mm256_add_ps(_mm256_mul_ps(_mm256_sub_ps(in.z, f[2]), s[2]), t[2]);
-			__m256 nx, ny, nz;
+			__m256 nx;
+			__m256 ny;
+			__m256 nz;
 			simd::decode8(in.n, nx, ny, nz);
 			nx = _mm256_div_ps(nx, s[0]);
 			ny = _mm256_div_ps(ny, s[1]);
@@ -548,7 +597,9 @@ namespace bb {
 	}
 
 	BB_KERNEL_TARGET_AVX512 static void fit_vertices_avx512(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m512 f[3], s[3], t[3];
+		__m512 f[3];
+		__m512 s[3];
+		__m512 t[3];
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm512_set1_ps(from[k]);
 			s[k] = _mm512_set1_ps(scale[k]);
@@ -561,7 +612,9 @@ namespace bb {
 			const __m512 px = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.x, f[0]), s[0]), t[0]);
 			const __m512 py = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.y, f[1]), s[1]), t[1]);
 			const __m512 pz = _mm512_add_ps(_mm512_mul_ps(_mm512_sub_ps(in.z, f[2]), s[2]), t[2]);
-			__m512 nx, ny, nz;
+			__m512 nx;
+			__m512 ny;
+			__m512 nz;
 			simd::decode16(in.n, nx, ny, nz);
 			nx = _mm512_div_ps(nx, s[0]);
 			ny = _mm512_div_ps(ny, s[1]);
@@ -621,8 +674,11 @@ namespace bb {
 		float* sums = job->sums;
 		char* hit = job->hit;
 		for (uint32_t i = 0; i + 2 < job->index_count; i += 3) {
-			vertex3d &a = vertices[indices[i]], &b = vertices[indices[i + 1]], &c = vertices[indices[i + 2]];
-			vector3 e1 = {b.x - a.x, b.y - a.y, b.z - a.z}, e2 = {c.x - a.x, c.y - a.y, c.z - a.z};
+			vertex3d& a = vertices[indices[i]];
+			vertex3d& b = vertices[indices[i + 1]];
+			vertex3d& c = vertices[indices[i + 2]];
+			vector3 e1 = {b.x - a.x, b.y - a.y, b.z - a.z};
+			vector3 e2 = {c.x - a.x, c.y - a.y, c.z - a.z};
 			vector3 n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
 			float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 			if (length <= 0.000001f) {
@@ -679,8 +735,10 @@ namespace bb {
 
 	BB_SIMD_SSE41 void smooth_corners4(smooth_normals_job const * job, uint32_t i, int corner, __m128& x, __m128& y, __m128& z) {
 		const uint32_t* idx = job->indices + i + corner;
-		__m128 a = _mm_loadu_ps(&job->vertices[idx[0]].x), b = _mm_loadu_ps(&job->vertices[idx[3]].x);
-		__m128 c = _mm_loadu_ps(&job->vertices[idx[6]].x), d = _mm_loadu_ps(&job->vertices[idx[9]].x);
+		__m128 a = _mm_loadu_ps(&job->vertices[idx[0]].x);
+		__m128 b = _mm_loadu_ps(&job->vertices[idx[3]].x);
+		__m128 c = _mm_loadu_ps(&job->vertices[idx[6]].x);
+		__m128 d = _mm_loadu_ps(&job->vertices[idx[9]].x);
 		_MM_TRANSPOSE4_PS(a, b, c, d);
 		x = a;
 		y = b;
@@ -707,17 +765,31 @@ namespace bb {
 		const __m128 eps = _mm_set1_ps(0.000001f);
 		uint32_t i = 0;
 		for (; i + 12 <= job->index_count; i += 12) {
-			__m128 ax, ay, az, bx, by, bz, cx, cy, cz;
+			__m128 ax;
+			__m128 ay;
+			__m128 az;
+			__m128 bx;
+			__m128 by;
+			__m128 bz;
+			__m128 cx;
+			__m128 cy;
+			__m128 cz;
 			smooth_corners4(job, i, 0, ax, ay, az);
 			smooth_corners4(job, i, 1, bx, by, bz);
 			smooth_corners4(job, i, 2, cx, cy, cz);
-			const __m128 e1x = _mm_sub_ps(bx, ax), e1y = _mm_sub_ps(by, ay), e1z = _mm_sub_ps(bz, az);
-			const __m128 e2x = _mm_sub_ps(cx, ax), e2y = _mm_sub_ps(cy, ay), e2z = _mm_sub_ps(cz, az);
+			const __m128 e1x = _mm_sub_ps(bx, ax);
+			const __m128 e1y = _mm_sub_ps(by, ay);
+			const __m128 e1z = _mm_sub_ps(bz, az);
+			const __m128 e2x = _mm_sub_ps(cx, ax);
+			const __m128 e2y = _mm_sub_ps(cy, ay);
+			const __m128 e2z = _mm_sub_ps(cz, az);
 			const __m128 nx = _mm_sub_ps(_mm_mul_ps(e1y, e2z), _mm_mul_ps(e1z, e2y));
 			const __m128 ny = _mm_sub_ps(_mm_mul_ps(e1z, e2x), _mm_mul_ps(e1x, e2z));
 			const __m128 nz = _mm_sub_ps(_mm_mul_ps(e1x, e2y), _mm_mul_ps(e1y, e2x));
 			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
-			alignas(16) float qx[4], qy[4], qz[4];
+			alignas(16) float qx[4];
+			alignas(16) float qy[4];
+			alignas(16) float qz[4];
 			alignas(16) uint32_t keep[4];
 			_mm_store_ps(qx, _mm_div_ps(nx, length));
 			_mm_store_ps(qy, _mm_div_ps(ny, length));
@@ -734,7 +806,9 @@ namespace bb {
 		const __m128 tiny = _mm_set1_ps(1e-12f);
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
-			alignas(16) float sx[4], sy[4], sz[4];
+			alignas(16) float sx[4];
+			alignas(16) float sy[4];
+			alignas(16) float sz[4];
 			for (uint32_t k = 0; k < 4; k++) {
 				const uint32_t g = job->group[v + uint32_t(k)];
 				const float* sum = job->sums + size_t(g) * 3;
@@ -743,7 +817,9 @@ namespace bb {
 				sy[k] = on ? sum[1] : 0.0f;
 				sz[k] = on ? sum[2] : 0.0f;
 			}
-			__m128 nx = _mm_load_ps(sx), ny = _mm_load_ps(sy), nz = _mm_load_ps(sz);
+			__m128 nx = _mm_load_ps(sx);
+			__m128 ny = _mm_load_ps(sy);
+			__m128 nz = _mm_load_ps(sz);
 			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
 			const __m128 big = _mm_cmpgt_ps(length, tiny);
 			nx = _mm_blendv_ps(nx, _mm_div_ps(nx, length), big);
@@ -758,8 +834,10 @@ namespace bb {
 	BB_SIMD_AVX2 void smooth_corners8(smooth_normals_job const * job, uint32_t i, int corner, __m256& x, __m256& y, __m256& z) {
 		const uint32_t* idx = job->indices + i + corner;
 		const vertex3d* vs = job->vertices;
-		__m256 a = _mm256_loadu2_m128(&vs[idx[12]].x, &vs[idx[0]].x), b = _mm256_loadu2_m128(&vs[idx[15]].x, &vs[idx[3]].x);
-		__m256 c = _mm256_loadu2_m128(&vs[idx[18]].x, &vs[idx[6]].x), d = _mm256_loadu2_m128(&vs[idx[21]].x, &vs[idx[9]].x);
+		__m256 a = _mm256_loadu2_m128(&vs[idx[12]].x, &vs[idx[0]].x);
+		__m256 b = _mm256_loadu2_m128(&vs[idx[15]].x, &vs[idx[3]].x);
+		__m256 c = _mm256_loadu2_m128(&vs[idx[18]].x, &vs[idx[6]].x);
+		__m256 d = _mm256_loadu2_m128(&vs[idx[21]].x, &vs[idx[9]].x);
 		simd::transpose8(a, b, c, d);
 		x = a;
 		y = b;
@@ -771,17 +849,31 @@ namespace bb {
 		uint32_t i = 0;
 		for (; i + 24 <= job->index_count; i += 24) {
 			// Lane t holds triangle t (0 to 3 in the low half, 4 to 7 in the high half, as transpose8 leaves them).
-			__m256 ax, ay, az, bx, by, bz, cx, cy, cz;
+			__m256 ax;
+			__m256 ay;
+			__m256 az;
+			__m256 bx;
+			__m256 by;
+			__m256 bz;
+			__m256 cx;
+			__m256 cy;
+			__m256 cz;
 			smooth_corners8(job, i, 0, ax, ay, az);
 			smooth_corners8(job, i, 1, bx, by, bz);
 			smooth_corners8(job, i, 2, cx, cy, cz);
-			const __m256 e1x = _mm256_sub_ps(bx, ax), e1y = _mm256_sub_ps(by, ay), e1z = _mm256_sub_ps(bz, az);
-			const __m256 e2x = _mm256_sub_ps(cx, ax), e2y = _mm256_sub_ps(cy, ay), e2z = _mm256_sub_ps(cz, az);
+			const __m256 e1x = _mm256_sub_ps(bx, ax);
+			const __m256 e1y = _mm256_sub_ps(by, ay);
+			const __m256 e1z = _mm256_sub_ps(bz, az);
+			const __m256 e2x = _mm256_sub_ps(cx, ax);
+			const __m256 e2y = _mm256_sub_ps(cy, ay);
+			const __m256 e2z = _mm256_sub_ps(cz, az);
 			const __m256 nx = _mm256_sub_ps(_mm256_mul_ps(e1y, e2z), _mm256_mul_ps(e1z, e2y));
 			const __m256 ny = _mm256_sub_ps(_mm256_mul_ps(e1z, e2x), _mm256_mul_ps(e1x, e2z));
 			const __m256 nz = _mm256_sub_ps(_mm256_mul_ps(e1x, e2y), _mm256_mul_ps(e1y, e2x));
 			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
-			alignas(32) float qx[8], qy[8], qz[8];
+			alignas(32) float qx[8];
+			alignas(32) float qy[8];
+			alignas(32) float qz[8];
 			alignas(32) uint32_t keep[8];
 			_mm256_store_ps(qx, _mm256_div_ps(nx, length));
 			_mm256_store_ps(qy, _mm256_div_ps(ny, length));
@@ -798,7 +890,9 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 8 <= job->count; v += 8) {
 			// In the order of load8: vertex v + k in lane k for k below 4, v + 4 + k in lane 4 + k.
-			alignas(32) float sx[8], sy[8], sz[8];
+			alignas(32) float sx[8];
+			alignas(32) float sy[8];
+			alignas(32) float sz[8];
 			for (uint32_t k = 0; k < 8; k++) {
 				const uint32_t g = job->group[v + uint32_t(k)];
 				const float* sum = job->sums + size_t(g) * 3;
@@ -807,7 +901,9 @@ namespace bb {
 				sy[k] = on ? sum[1] : 0.0f;
 				sz[k] = on ? sum[2] : 0.0f;
 			}
-			__m256 nx = _mm256_load_ps(sx), ny = _mm256_load_ps(sy), nz = _mm256_load_ps(sz);
+			__m256 nx = _mm256_load_ps(sx);
+			__m256 ny = _mm256_load_ps(sy);
+			__m256 nz = _mm256_load_ps(sz);
 			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
 			const __m256 big = _mm256_cmp_ps(length, tiny, _CMP_GT_OQ);
 			nx = _mm256_blendv_ps(nx, _mm256_div_ps(nx, length), big);

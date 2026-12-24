@@ -138,7 +138,8 @@ namespace bb::models {
 			for (cgltf_size i = 0; i < d.data->buffers_count; i++) {
 				cgltf_buffer& buffer = d.data->buffers[i];
 				if (buffer.uri && strncmp(buffer.uri, "data:", 5) && !strstr(buffer.uri, "://")) {
-					std::string name = program_name_of_uri(buffer.uri), escaped;
+					std::string name = program_name_of_uri(buffer.uri);
+					std::string escaped;
 					for (char c : name) {
 						escaped += (c == '%') ? std::string("%25") : std::string(1, c);
 					}
@@ -218,7 +219,9 @@ namespace bb::models {
 
 		// The position, scale and rotation of a node, from its matrix or its parts.
 		static void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot) {
-			float t[3] = {0, 0, 0}, s[3] = {1, 1, 1}, q[4] = {0, 0, 0, 1};
+			float t[3] = {0, 0, 0};
+			float s[3] = {1, 1, 1};
+			float q[4] = {0, 0, 0, 1};
 			if (node.has_matrix) {
 				const float* m = node.matrix;
 				t[0] = m[12];
@@ -239,9 +242,15 @@ namespace bb::models {
 						col[0][r] = -col[0][r];
 					}
 				}
-				float r00 = col[0][0], r10 = col[0][1], r20 = col[0][2];
-				float r01 = col[1][0], r11 = col[1][1], r21 = col[1][2];
-				float r02 = col[2][0], r12 = col[2][1], r22 = col[2][2];
+				float r00 = col[0][0];
+				float r10 = col[0][1];
+				float r20 = col[0][2];
+				float r01 = col[1][0];
+				float r11 = col[1][1];
+				float r21 = col[1][2];
+				float r02 = col[2][0];
+				float r12 = col[2][1];
+				float r22 = col[2][2];
 				float trace = r00 + r11 + r22;
 				if (trace > 0) {
 					float S = sqrtf(trace + 1) * 2;
@@ -523,10 +532,24 @@ namespace bb::models {
 				if ((prim.type != cgltf_primitive_type_triangles) && (prim.type != cgltf_primitive_type_triangle_strip) && (prim.type != cgltf_primitive_type_triangle_fan) && !lines) {
 					return false; // Points are not drawn.
 				}
-				std::vector<float> position, normal, uv[2], color, joints[2], weights[2];
-				int c_position = 0, c_normal = 0, c_uv[2] = {}, c_color = 0, c_joints[2] = {}, c_weights[2] = {};
-				uint32_t count = 0, other = 0;
-				bool has_position = false, has_normal = false, has_uv[2] = {}, has_color = false;
+				std::vector<float> position;
+				std::vector<float> normal;
+				std::vector<float> uv[2];
+				std::vector<float> color;
+				std::vector<float> joints[2];
+				std::vector<float> weights[2];
+				int c_position = 0;
+				int c_normal = 0;
+				int c_uv[2] = {};
+				int c_color = 0;
+				int c_joints[2] = {};
+				int c_weights[2] = {};
+				uint32_t count = 0;
+				uint32_t other = 0;
+				bool has_position = false;
+				bool has_normal = false;
+				bool has_uv[2] = {};
+				bool has_color = false;
 				for (size_t i = 0; i < prim.attributes_count; i++) {
 					const cgltf_attribute& a = prim.attributes[i];
 					if (a.index < 0 || a.index > 1) {
@@ -641,7 +664,9 @@ namespace bb::models {
 					}
 				}
 				for (size_t i = 0; i + 2 < corners.size(); i += 3) {
-					uint32_t a = corners[i], b = corners[i + 1], c = corners[i + 2];
+					uint32_t a = corners[i];
+					uint32_t b = corners[i + 1];
+					uint32_t c = corners[i + 2];
 					if ((a < count) && (b < count) && (c < count) && (a != b) && (b != c) && (a != c)) {
 						kept.push_back(a);
 						kept.push_back(b);
@@ -661,7 +686,9 @@ namespace bb::models {
 				} else if (!has_normal) {
 					normal.assign(size_t(count) * 3, 0.0f);
 					for (size_t i = 0; i < kept.size(); i += 3) {
-						const float *p0 = &position[kept[i] * 3], *p1 = &position[kept[i + 1] * 3], *p2 = &position[kept[i + 2] * 3];
+						const float* p0 = &position[kept[i] * 3];
+						const float* p1 = &position[kept[i + 1] * 3];
+						const float* p2 = &position[kept[i + 2] * 3];
 						vector3 f = cross(vector3::from(p1) - vector3::from(p0), vector3::from(p2) - vector3::from(p0));
 						for (uint32_t k = 0; k < 3; k++) {
 							for (uint32_t c = 0; c < 3; c++) {
@@ -691,7 +718,8 @@ namespace bb::models {
 				if (!primary) {
 					primary = set_of(0);
 				}
-				float cs = cosf(data.base.rotation), sn = sinf(data.base.rotation);
+				float cs = cosf(data.base.rotation);
+				float sn = sinf(data.base.rotation);
 
 				uint32_t base = n.vertices.size;
 				n.vertices.reserve(base + count);
@@ -708,11 +736,13 @@ namespace bb::models {
 							out.color[size_t(c)] = color[size_t(v) * size_t(c_color) + size_t(c)];
 					}
 					if (primary) {
-						float u = (*primary)[size_t(v) * 2], w = (*primary)[size_t(v) * 2 + 1];
+						float u = (*primary)[size_t(v) * 2];
+						float w = (*primary)[size_t(v) * 2 + 1];
 						out.uv2[0] = u;
 						out.uv2[1] = w;
 						if (data.base.transform && data.base.texture) {
-							float su = u * data.base.scale[0], sv = w * data.base.scale[1];
+							float su = u * data.base.scale[0];
+							float sv = w * data.base.scale[1];
 							u = cs * su - sn * sv + data.base.offset[0];
 							w = sn * su + cs * sv + data.base.offset[1];
 						}
@@ -973,8 +1003,10 @@ namespace bb::models {
 				ch.node = at->second;
 				ch.targets = node.morph_names.size();
 				ch.interpolation = info.sampler->interpolation == cgltf_interpolation_type_step ? 1 : (info.sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0);
-				int in_comps = 0, out_comps = 0;
-				uint32_t in_count = 0, out_count = 0;
+				int in_comps = 0;
+				int out_comps = 0;
+				uint32_t in_count = 0;
+				uint32_t out_count = 0;
 				if (!ch.targets || !floats(info.sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
 					return;
 				}
@@ -1035,11 +1067,16 @@ namespace bb::models {
 								if (ch->interpolation == 1 && (next - frame > 0.01f)) {
 									keys.push_back({next - 0.001f, value(i, 0)}); // The value stays until just before the next key.
 								} else if (ch->interpolation == 2 && (next - frame > 0.01f)) {
-									float p0 = value(i, 0), m0 = value(i, 2), p1 = value(i + 1, 0), m1 = value(i + 1, 1);
+									float p0 = value(i, 0);
+									float m0 = value(i, 2);
+									float p1 = value(i + 1, 0);
+									float m1 = value(i + 1, 1);
 									float dt = ch->times[i + 1] - ch->times[i];
 									const int steps = 8;
 									for (int k = 1; k < steps; k++) {
-										float s = float(k) / steps, s2 = s * s, s3 = s2 * s;
+										float s = float(k) / steps;
+										float s2 = s * s;
+										float s3 = s2 * s;
 										float v = (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 * dt + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1 * dt;
 										keys.push_back({frame + (next - frame) * s, v});
 									}
@@ -1084,8 +1121,10 @@ namespace bb::models {
 						ch.node = at->second;
 						ch.path = path;
 						ch.interpolation = sampler->interpolation == cgltf_interpolation_type_step ? 1 : (sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0);
-						int in_comps = 0, out_comps = 0;
-						uint32_t in_count = 0, out_count = 0;
+						int in_comps = 0;
+						int out_comps = 0;
+						uint32_t in_count = 0;
+						uint32_t out_count = 0;
 						if (!floats(sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
 							continue;
 						}
@@ -1187,7 +1226,10 @@ namespace bb::models {
 									hold.frame = next - 0.001f; // The value stays until just before the next key.
 									run.push_back(hold);
 								} else if (ch->interpolation == 2 && (next - s.frame > 0.01f)) {
-									float p0[4], m0[4], p1[4], m1[4];
+									float p0[4];
+									float m0[4];
+									float p1[4];
+									float m1[4];
 									value(i, 0, p0);
 									value(i, 2, m0);
 									value(i + 1, 0, p1);
@@ -1195,7 +1237,9 @@ namespace bb::models {
 									float dt = ch->times[i + 1] - ch->times[i];
 									const int steps = 8;
 									for (int k = 1; k < steps; k++) {
-										float t = float(k) / steps, t2 = t * t, t3 = t2 * t;
+										float t = float(k) / steps;
+										float t2 = t * t;
+										float t3 = t2 * t;
 										sample between = {};
 										between.frame = s.frame + (next - s.frame) * t;
 										for (int c = 0; c < comps; c++) {

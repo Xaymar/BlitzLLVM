@@ -219,7 +219,8 @@ static void test_diff() {
 	CHECK(d == "--- x\n+++ y\n@@ -0,0 +1,1 @@\n+a\n");
 
 	// Two changes far apart are two hunks.
-	std::string before, after;
+	std::string before;
+	std::string after;
 	for (int i = 0; i < 30; i++) {
 		before += std::to_string(i) + "\n";
 		after += ((i == 2) || (i == 27)) ? "changed\n" : std::to_string(i) + "\n";

@@ -185,7 +185,8 @@ namespace bb::gfx {
 		std::unordered_map<uint64_t, std::vector<std::pair<uint64_t, uint64_t>>> written;
 		std::vector<rhi::buffer_copy> regions;
 		for (size_t i = 0; i < writes.size();) {
-			const uint64_t source = writes[i].source, destination = writes[i].destination;
+			const uint64_t source = writes[i].source;
+			const uint64_t destination = writes[i].destination;
 			regions.clear();
 			for (; (i < writes.size()) && (writes[i].source == source) && (writes[i].destination == destination); i++) {
 				rhi::buffer_copy const & r = writes[i].region;
@@ -568,7 +569,10 @@ namespace bb::gfx {
 		// each of them goes on by half the width there.
 		const uint32_t* index = s.indices.data;
 		const uint32_t none = 0xFFFFFFFFu;
-		std::vector<uint32_t> uses(s.vertices.size, 0), first(s.vertices.size, none), second_line(s.vertices.size, none), pair(s.vertices.size, none);
+		std::vector<uint32_t> uses(s.vertices.size, 0);
+		std::vector<uint32_t> first(s.vertices.size, none);
+		std::vector<uint32_t> second_line(s.vertices.size, none);
+		std::vector<uint32_t> pair(s.vertices.size, none);
 		for (uint32_t i = 0; i < lines * 2; i++) {
 			const uint32_t v = index[i];
 			uses[v]++;
@@ -581,7 +585,8 @@ namespace bb::gfx {
 		auto joins = [&](uint32_t v) {
 			return (uses[v] == 2) && (second_line[v] != first[v]);
 		};
-		uint32_t count = 0, joints = 0;
+		uint32_t count = 0;
+		uint32_t joints = 0;
 		for (uint32_t v = 0; v < s.vertices.size; v++) {
 			if (joins(v)) {
 				pair[v] = count; // The pair of the first line, then the pair of the second.
@@ -671,7 +676,8 @@ namespace bb::gfx {
 		uint32_t* out = indices + lines * 6;
 		for (uint32_t v = 0; v < s.vertices.size; v++) {
 			if (joins(v)) {
-				const uint32_t a = pair[v], b = pair[v] + 2;
+				const uint32_t a = pair[v];
+				const uint32_t b = pair[v] + 2;
 				out[0] = a + 1, out[1] = b + 1, out[2] = a;
 				out[3] = a, out[4] = b, out[5] = a + 1;
 				out += 6;

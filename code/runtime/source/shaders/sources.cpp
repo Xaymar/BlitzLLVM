@@ -203,7 +203,8 @@ namespace bb::shader_text {
 				error = word.empty() ? "BB_PARAMETERS has no BB_END_PARAMETERS." : ("In BB_PARAMETERS, \"" + word + "\" is not a parameter: each is " + entry_macro + "(type, name).");
 				return false;
 			}
-			std::string type, name;
+			std::string type;
+			std::string name;
 			if ((read.next() != "(") || (type = read.next()).empty() || (read.next() != ",") || (name = read.next()).empty() || (read.next() != ")")) {
 				error = "In BB_PARAMETERS, each parameter is " + entry_macro + "(type, name).";
 				return false;
@@ -292,7 +293,8 @@ namespace bb::shader_text {
 			std::string inserted;
 			if (user) {
 				std::vector<parameter> list;
-				std::string code_text, wrong;
+				std::string code_text;
+				std::string wrong;
 				parameters(user->code ? user->code : "", list, wrong, &code_text); // A wrong list was refused when the shader was made.
 				user_defines += "#define BB_USER 1\n";
 				if (names(code_text, "bb_user_vertex")) {

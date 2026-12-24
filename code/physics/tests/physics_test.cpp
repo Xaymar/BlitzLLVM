@@ -115,9 +115,11 @@ static void test_line() {
 	CHECK(hit.hit == 0);
 
 	// Only from the front: the floor faces up or down, and the cast from above and the one from below do not both hit it.
-	bp_cast front_above = cast, front_below = below;
+	bp_cast front_above = cast;
+	bp_cast front_below = below;
 	front_above.front_faces_only = front_below.front_faces_only = 1;
-	bp_hit hit_above, hit_below;
+	bp_hit hit_above;
+	bp_hit hit_below;
 	bp_cast_closest(world, &front_above, &hit_above);
 	bp_cast_closest(world, &front_below, &hit_below);
 	CHECK(hit_above.hit != hit_below.hit);
@@ -169,7 +171,8 @@ static void test_mesh_query() {
 	bp_mesh* grid = bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 	CHECK(grid != nullptr);
 	uint32_t found[1024];
-	bp_vector3 lo = {1.2f, -0.1f, 2.2f}, hi = {2.8f, 0.1f, 3.8f};
+	bp_vector3 lo = {1.2f, -0.1f, 2.2f};
+	bp_vector3 hi = {2.8f, 0.1f, 3.8f};
 	uint32_t count = bp_mesh_query_box(grid, lo, hi, found, 1024);
 	// The cells x 11 to 12 and z 12 to 13 are touched: at most 3 by 3 cells.
 	CHECK(count >= 8);
@@ -177,7 +180,8 @@ static void test_mesh_query() {
 	for (uint32_t i = 1; i < count; i++) {
 		CHECK(found[i - 1] < found[i]);
 	}
-	bp_vector3 above_lo = {1.2f, 5.0f, 2.2f}, above_hi = {2.8f, 6.0f, 3.8f};
+	bp_vector3 above_lo = {1.2f, 5.0f, 2.2f};
+	bp_vector3 above_hi = {2.8f, 6.0f, 3.8f};
 	CHECK(bp_mesh_query_box(grid, above_lo, above_hi, found, 1024) == 0);
 	// A buffer that is too small still says how many there are.
 	uint32_t one[1];
@@ -287,7 +291,10 @@ static void test_batch() {
 	}
 	for (int z = 0; z < n; z++) {
 		for (int x = 0; x < n; x++) {
-			uint32_t a = uint32_t(z * (n + 1) + x), b = a + 1, c = a + uint32_t(n + 1), d = c + 1;
+			uint32_t a = uint32_t(z * (n + 1) + x);
+			uint32_t b = a + 1;
+			uint32_t c = a + uint32_t(n + 1);
+			uint32_t d = c + 1;
 			indices.insert(indices.end(), {a, c, b, b, c, d});
 		}
 	}
@@ -316,12 +323,14 @@ static void test_batch() {
 		}
 		casts.push_back(cast);
 	}
-	std::vector<bp_hit> single(casts.size()), batch(casts.size());
+	std::vector<bp_hit> single(casts.size());
+	std::vector<bp_hit> batch(casts.size());
 	for (size_t i = 0; i < casts.size(); i++) {
 		bp_cast_closest(world, &casts[i], &single[i]);
 	}
 	bp_cast_closest_batch(world, casts.data(), batch.data(), uint32_t(casts.size()));
-	int hits = 0, different = 0;
+	int hits = 0;
+	int different = 0;
 	for (size_t i = 0; i < casts.size(); i++) {
 		hits += single[i].hit;
 		if (single[i].hit != batch[i].hit || single[i].triangle != batch[i].triangle || single[i].fraction != batch[i].fraction) {

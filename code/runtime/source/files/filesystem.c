@@ -52,7 +52,8 @@ void bb_copy_file(const char* from, const char* to) {
 #if !defined(_WIN32)
 		// A file copied onto itself would be emptied while it is mapped, which crashes the copy. The original (Windows' CopyFile) leaves
 		// such a file as it is, and so does this. On Windows a file that is mapped can't be emptied, so opening it for writing fails.
-		struct stat a, b;
+		struct stat a;
+		struct stat b;
 		same = (stat(source, &a) == 0) && (stat(destination, &b) == 0) && (a.st_dev == b.st_dev) && (a.st_ino == b.st_ino);
 #endif
 		if (!same) {

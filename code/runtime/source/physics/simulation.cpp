@@ -368,7 +368,9 @@ namespace bb::physics::simulation {
 		const int directions = 120;
 		const float golden = 3.14159265358979323846f * (3.0f - sqrtf(5.0f));
 		for (int i = 0; i < directions; i++) {
-			float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(directions), radius = sqrtf(fmaxf(0.0f, 1.0f - y * y)), turn = golden * float(i);
+			float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(directions);
+			float radius = sqrtf(fmaxf(0.0f, 1.0f - y * y));
+			float turn = golden * float(i);
 			take(cosf(turn) * radius, y, sinf(turn) * radius);
 		}
 	}
@@ -628,7 +630,8 @@ extern "C" {
 		vector3 scale = source_pose.scale;
 
 		bool has_geometry = false;
-		vector3 lo = {1e30f, 1e30f, 1e30f}, hi = {-1e30f, -1e30f, -1e30f};
+		vector3 lo = {1e30f, 1e30f, 1e30f};
+		vector3 hi = {-1e30f, -1e30f, -1e30f};
 		realize_poses(*e);
 		for (uint32_t s = 0; s < e->surfaces.size; s++) {
 			for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
@@ -657,7 +660,9 @@ extern "C" {
 		vector3 body_position = {position[0], position[1], position[2]};
 		if (shape == 1 || shape == 3) {
 			// Around the middle of the box that holds the mesh, so the body is placed there and not at the origin of the entity.
-			vector3 centre, half, local_centre;
+			vector3 centre;
+			vector3 half;
+			vector3 local_centre;
 			for (uint32_t i = 0; i < 3; i++) {
 				centre[i] = (lo[i] + hi[i]) * 0.5f * scale[i];
 				half[i] = fmaxf((hi[i] - lo[i]) * 0.5f * scale[i], 1e-4f);
@@ -731,7 +736,8 @@ extern "C" {
 
 	// How fast a body moves and turns, as the runtime has it.
 	static void body_velocity(const bp_sim* sim, bp_body body, vector3& linear, vector3& angular) {
-		bp_vector3 l, a;
+		bp_vector3 l;
+		bp_vector3 a;
 		bp_sim_body_get_velocity(sim, body, &l, &a);
 		linear = physics::from_library(l);
 		angular = physics::from_library(a);
@@ -744,7 +750,8 @@ extern "C" {
 			return;
 		}
 		world_rec& from = world_of(r.world, "PhysicsBodyWorld");
-		vector3 linear, angular;
+		vector3 linear;
+		vector3 angular;
 		body_velocity(from.sim, r.body, linear, angular);
 		remove_from_world(entity, r, from);
 		if (!make_in_world(entity, r, to, &linear, &angular)) {
@@ -886,7 +893,9 @@ extern "C" {
 	void bb_physics_linear_velocity(int32_t entity, float x, float y, float z, int32_t global) {
 		body_rec& r = body_of(entity, "PhysicsLinearVelocity");
 		world_rec& w = world_of(r.world, "PhysicsLinearVelocity");
-		vector3 linear = {x, y, z}, current, angular;
+		vector3 linear = {x, y, z};
+		vector3 current;
+		vector3 angular;
 		to_world(entity, global != 0, linear);
 		body_velocity(w.sim, r.body, current, angular);
 		bp_sim_body_set_velocity(w.sim, r.body, physics::to_library(linear), physics::to_library(angular));
@@ -895,7 +904,9 @@ extern "C" {
 	void bb_physics_angular_velocity(int32_t entity, float x, float y, float z, int32_t global) {
 		body_rec& r = body_of(entity, "PhysicsAngularVelocity");
 		world_rec& w = world_of(r.world, "PhysicsAngularVelocity");
-		vector3 angular = {x * deg_to_rad, -y * deg_to_rad, z * deg_to_rad}, linear, current;
+		vector3 angular = {x * deg_to_rad, -y * deg_to_rad, z * deg_to_rad};
+		vector3 linear;
+		vector3 current;
 		to_world(entity, global != 0, angular);
 		body_velocity(w.sim, r.body, linear, current);
 		bp_sim_body_set_velocity(w.sim, r.body, physics::to_library(linear), physics::to_library(angular));
@@ -904,7 +915,8 @@ extern "C" {
 	static float velocity_axis(int32_t entity, uint32_t axis, bool angular, int32_t global, const char* what) {
 		body_rec& r = body_of(entity, what);
 		world_rec& w = world_of(r.world, what);
-		vector3 linear, spin;
+		vector3 linear;
+		vector3 spin;
 		body_velocity(w.sim, r.body, linear, spin);
 		if (!angular) {
 			from_world(entity, global != 0, linear);
@@ -945,7 +957,8 @@ extern "C" {
 		if (r.desc.motion != BP_DYNAMIC) {
 			die(what, "only a dynamic body takes forces and impulses.");
 		}
-		vector3 v = {x, y, z}, position = {px, py, pz};
+		vector3 v = {x, y, z};
+		vector3 position = {px, py, pz};
 		if (kind == 2 || kind == 5) {
 			v[1] = -v[1]; // Torque and turning impulse in the sense of TurnEntity.
 		}
@@ -1163,7 +1176,8 @@ extern "C" {
 
 	int32_t bb_physics_ray_cast(float x1, float y1, float z1, float x2, float y2, float z2, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world) {
 		world_rec& w = world_of(world, "PhysicsRayCast");
-		vector3 from = {x1, y1, z1}, along = {x2 - x1, y2 - y1, z2 - z1};
+		vector3 from = {x1, y1, z1};
+		vector3 along = {x2 - x1, y2 - y1, z2 - z1};
 		bp_query_hit hit{};
 		clear_hit();
 		if (!bp_sim_ray_cast(w.sim, physics::to_library(from), physics::to_library(along), layer_mask(mask_low, mask_high), sensors ? BP_QUERY_SENSORS : 0, &hit)) {
@@ -1180,7 +1194,8 @@ extern "C" {
 
 	static int32_t shape_cast(const char* name, uint32_t kind, vector3 size, quaternion const * rotation, float x1, float y1, float z1, float x2, float y2, float z2, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world) {
 		world_rec& w = world_of(world, name);
-		vector3 from = {x1, y1, z1}, along = {x2 - x1, y2 - y1, z2 - z1};
+		vector3 from = {x1, y1, z1};
+		vector3 along = {x2 - x1, y2 - y1, z2 - z1};
 		bp_quaternion library_rotation = {};
 		if (rotation) {
 			library_rotation = physics::to_library(*rotation);
@@ -1254,7 +1269,8 @@ extern "C" {
 
 	int32_t bb_physics_overlap_box(float x, float y, float z, float half_x, float half_y, float half_z, float pitch, float yaw, float roll, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world) {
 		world_rec& w = world_of(world, "PhysicsOverlapBox");
-		vector3 c = {x, y, z}, half = {half_x, half_y, half_z};
+		vector3 c = {x, y, z};
+		vector3 half = {half_x, half_y, half_z};
 		bp_quaternion library_rotation = physics::to_library(euler_quat(pitch, yaw, roll));
 		uint64_t mask = layer_mask(mask_low, mask_high);
 		uint32_t flags = sensors ? BP_QUERY_SENSORS : 0;

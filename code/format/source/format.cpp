@@ -615,7 +615,8 @@ namespace blitz::format::formatter {
 			}
 		}
 
-		source_line first, second;
+		source_line first;
+		source_line second;
 		first.items.assign(items.begin(), items.begin() + std::ptrdiff_t(at));
 		second.items.assign(items.begin() + std::ptrdiff_t(at) + 1, items.end());
 		second.items.front().space_before = false;
@@ -746,7 +747,8 @@ std::string blitz::format::format_source(std::string const & source_in, options 
 
 		ol.indent = indent.value_or(nest.depth());
 		(void)is_label;
-		std::vector<size_t> starts, begins;
+		std::vector<size_t> starts;
+		std::vector<size_t> begins;
 		std::string text = render_line(line, line.items, o, &starts, &begins);
 		bool has_code = !line.items.empty();
 		describe_alignment(line.items, starts, begins, ol);
@@ -889,7 +891,8 @@ bool blitz::format::same_program(std::string const & a, std::string const & b) {
 				t.text = "\n";
 			}
 			if (t.type == kind::comment) {
-				size_t begin = 1, end = t.text.size();
+				size_t begin = 1;
+				size_t end = t.text.size();
 				while ((begin < end) && ((t.text[begin] == ' ') || (t.text[begin] == '\t'))) {
 					begin++;
 				}
@@ -906,7 +909,8 @@ bool blitz::format::same_program(std::string const & a, std::string const & b) {
 		return out;
 	};
 
-	auto ta = reduce(a), tb = reduce(b);
+	auto ta = reduce(a);
+	auto tb = reduce(b);
 	if (ta.size() != tb.size()) {
 		return false;
 	}
