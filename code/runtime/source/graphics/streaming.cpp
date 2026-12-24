@@ -93,7 +93,8 @@ namespace bb::gfx {
 
 	// Bytes that the image of a texture takes when 'drop' of its biggest levels are left out (with all the smaller ones).
 	static uint64_t resident_bytes(image_recipe const & r, uint32_t drop) {
-		uint32_t w = (r.width >> drop) ? (r.width >> drop) : 1, h = (r.height >> drop) ? (r.height >> drop) : 1;
+		uint32_t w = (r.width >> drop) ? (r.width >> drop) : 1;
+		uint32_t h = (r.height >> drop) ? (r.height >> drop) : 1;
 		uint64_t first = (r.kind == image_recipe::content::blocks) ? uint64_t(block_bytes(r.block, int(w), int(h))) : uint64_t(w) * h * 4 * r.layers;
 		return r.mipmaps ? first + first / 3 : first;
 	}
@@ -132,7 +133,10 @@ namespace bb::gfx {
 		image_recipe* recipe = nullptr; // Only compared.
 		gpu_image next; // The image that will replace it, in the copy_dst state until it is whole.
 		bb::rhi::gpu_buffer staging; // The biggest level of the new image, on the CPU.
-		uint32_t top_w = 0, top_h = 0, rows_done = 0, new_drop = 0;
+		uint32_t top_w = 0;
+		uint32_t top_h = 0;
+		uint32_t rows_done = 0;
+		uint32_t new_drop = 0;
 		uint64_t bytes = 0; // What the new image takes.
 	};
 
@@ -234,7 +238,8 @@ namespace bb::gfx {
 				drop++;
 			}
 		}
-		uint64_t used, total;
+		uint64_t used;
+		uint64_t total;
 		budget_totals(used, total);
 		if (total) {
 			uint64_t free_bytes = total > used ? total - used : 0;
@@ -383,7 +388,8 @@ namespace bb::gfx {
 		texture_entry& t = texture_table[index];
 		image_recipe& r = *t.image.recipe;
 		uint32_t new_drop = r.drop - 1;
-		uint32_t w = (r.width >> new_drop) ? (r.width >> new_drop) : 1, h = (r.height >> new_drop) ? (r.height >> new_drop) : 1;
+		uint32_t w = (r.width >> new_drop) ? (r.width >> new_drop) : 1;
+		uint32_t h = (r.height >> new_drop) ? (r.height >> new_drop) : 1;
 		// The pictures of the level: from the data of the recipe, or from the file (which is read again, and not kept).
 		std::vector<uint8_t> level;
 		bool from_file = r.from_file;
@@ -422,7 +428,8 @@ namespace bb::gfx {
 		bb::rhi::create_buffer(fresh.staging, level.size(), bb::rhi::transfer_source, bb::rhi::memory::mapped);
 		memcpy(fresh.staging.mapped, level.data(), level.size());
 		// The levels that the image has become the smaller ones of the new image, on the GPU.
-		uint32_t old_w = (r.width >> r.drop) ? (r.width >> r.drop) : 1, old_h = (r.height >> r.drop) ? (r.height >> r.drop) : 1;
+		uint32_t old_w = (r.width >> r.drop) ? (r.width >> r.drop) : 1;
+		uint32_t old_h = (r.height >> r.drop) ? (r.height >> r.drop) : 1;
 		std::vector<bb::rhi::image_copy> copies;
 		for (uint32_t mip = 0; mip < t.image.mips; mip++) {
 			bb::rhi::image_copy c;
@@ -456,7 +463,8 @@ namespace bb::gfx {
 		if (frame_number & 7) {
 			return;
 		}
-		uint64_t used, total;
+		uint64_t used;
+		uint64_t total;
 		budget_totals(used, total);
 		if (total && (used > total)) {
 			// Over the budget: the biggest levels of what is not drawn go.

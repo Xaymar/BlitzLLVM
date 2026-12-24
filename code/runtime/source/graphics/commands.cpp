@@ -73,7 +73,8 @@ namespace bb::gfx {
 	static SDL_Mutex* gpu_mutex = nullptr;
 	static SDL_Condition* gpu_cond = nullptr;
 	static uint32_t gpu_queue[frame_slots] = {};
-	static uint32_t gpu_queue_head = 0, gpu_queue_count = 0;
+	static uint32_t gpu_queue_head = 0;
+	static uint32_t gpu_queue_count = 0;
 	static bool gpu_thread_busy = false; // The thread is sending a frame or presenting it.
 	static bool gpu_quit = false;
 	static SDL_Mutex* swapchain_mutex = nullptr; // vkAcquireNextImageKHR and vkQueuePresentKHR need the swapchain to be externally synchronized.
@@ -589,8 +590,10 @@ namespace bb::gfx {
 			// Only the viewport of the buffer is drawn to.
 			int32_rect_t wanted = scissor;
 			if (op.clip.w >= 0) {
-				int x0 = op.clip.x < 0 ? 0 : op.clip.x, y0 = op.clip.y < 0 ? 0 : op.clip.y;
-				int x1 = op.clip.x + op.clip.w, y1 = op.clip.y + op.clip.h;
+				int x0 = op.clip.x < 0 ? 0 : op.clip.x;
+				int y0 = op.clip.y < 0 ? 0 : op.clip.y;
+				int x1 = op.clip.x + op.clip.w;
+				int y1 = op.clip.y + op.clip.h;
 				x1 = x1 > target.area.w ? target.area.w : x1;
 				y1 = y1 > target.area.h ? target.area.h : y1;
 				wanted = {target.area.x + x0, target.area.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0};

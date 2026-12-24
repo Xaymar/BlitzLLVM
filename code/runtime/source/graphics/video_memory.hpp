@@ -20,7 +20,8 @@
 namespace bb::gfx {
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
 	struct image_spill_scope {
-		bool previous, previous_evict;
+		bool previous;
+		bool previous_evict;
 		/** With evict, a texture that has to be in video memory may push other textures out of it, see textures_evict. Only where nothing half done uses a texture: texture creation. */
 		explicit image_spill_scope(bool allow, bool evict = false);
 		~image_spill_scope();

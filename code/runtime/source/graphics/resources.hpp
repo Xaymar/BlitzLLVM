@@ -46,7 +46,8 @@ namespace bb::gfx {
 		bool freed = false; // FreeTexture was called while something still uses it, so it only goes once nothing does.
 		load_job* pending = nullptr; // Still being decoded: the picture is not here yet, see resolve_texture.
 		int flags = 0;
-		int width = 0, height = 0;
+		int width = 0;
+		int height = 0;
 		float rotation = 0; // RotateTexture, in radians.
 		vector4 uv = {1, 1, 0, 0}; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		int blend = 2; // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
@@ -71,11 +72,16 @@ namespace bb::gfx {
 	// something first uses it, and again when a setting changes.
 	struct sampler_entry {
 		bool used = false;
-		int filter_min = 1, filter_mag = 1, filter_mip = 1; // 0 nearest, 1 linear.
+		// 0 nearest, 1 linear.
+		int filter_min = 1;
+		int filter_mag = 1;
+		int filter_mip = 1;
 		int address[3] = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
 		float anisotropy = 1.0f;
 		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Where the address mode is border: red, green, blue, alpha.
-		float lod_bias = 0.0f, lod_min = 0.0f, lod_max = 1000.0f;
+		float lod_bias = 0.0f;
+		float lod_min = 0.0f;
+		float lod_max = 1000.0f;
 	};
 
 	// Images are what 2D drawing uses. They can have frames, which are cells of one sheet.

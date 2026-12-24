@@ -82,7 +82,10 @@ namespace bb::gfx {
 	// Where the buffer is shown in an area of the given size: all of it in a window, in a fullscreen window the largest
 	// part with the aspect ratio of the buffer, centered. The rest is black.
 	struct buffer_rect {
-		float x, y, w, h;
+		float x;
+		float y;
+		float w;
+		float h;
 	};
 
 	buffer_rect fit_buffer(float area_w, float area_h);

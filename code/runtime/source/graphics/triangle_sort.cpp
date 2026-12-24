@@ -51,11 +51,16 @@ namespace bb::gfx {
 		// A draw of a run, as the table of the shaders has it, and where its parts come from.
 		struct merged_draw {
 			vector4 model[3];
-			uint32_t first_triangle, triangles, first_vertex, vertices;
+			uint32_t first_triangle;
+			uint32_t triangles;
+			uint32_t first_vertex;
+			uint32_t vertices;
 			vector4 base; // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
 			// shared ones, or all bits set when they are copied to their place (as bits, set in record_sorts); w: the run, as its bits.
 			vector4 ahead; // w: the entity, as its bits, with bit 22 set when the pixels may read the entity of the first draw of the run.
-			uint64_t vertex_buffer, second, index_buffer;
+			uint64_t vertex_buffer;
+			uint64_t second;
+			uint64_t index_buffer;
 			int32_t base_vertex;
 		};
 
@@ -63,17 +68,22 @@ namespace bb::gfx {
 
 		// A run: the draw that draws it, and its triangles in the sorted index buffer.
 		struct merged_run {
-			uint32_t head, first_triangle, triangles;
+			uint32_t head;
+			uint32_t first_triangle;
+			uint32_t triangles;
 		};
 
 		static std::vector<merged_draw> merged;
 		static std::vector<merged_run> runs;
-		static uint32_t merged_triangles = 0, merged_vertices = 0;
+		static uint32_t merged_triangles = 0;
+		static uint32_t merged_vertices = 0;
 		static bool any_second = false;
 
-		static rhi::gpu_buffer work[frame_slots], tables[frame_slots];
+		static rhi::gpu_buffer work[frame_slots];
+		static rhi::gpu_buffer tables[frame_slots];
 		static rhi::binding_group groups[frame_slots];
-		static uint64_t group_work[frame_slots] = {}, group_table[frame_slots] = {};
+		static uint64_t group_work[frame_slots] = {};
+		static uint64_t group_table[frame_slots] = {};
 		static rhi::pipeline_layout layout;
 		static rhi::shader shaders[6];
 		static rhi::pipeline pipelines[6];
@@ -148,7 +158,9 @@ namespace bb::gfx {
 				m.first_vertex = merged_vertices;
 				m.vertices = d.vertex_count;
 				// The distance of the entity, as the draws are sorted by: in space from the eye (the origin of this space), or along the view.
-				const float x = push.model[0][3], y = push.model[1][3], z = push.model[2][3];
+				const float x = push.model[0][3];
+				const float y = push.model[1][3];
+				const float z = push.model[2][3];
 				const float base = by_axis ? (x * ahead[0] + y * ahead[1] + z * ahead[2]) : sqrtf(x * x + y * y + z * z);
 				m.base = {base, 0, 0, std::bit_cast<float>(run)};
 				m.ahead = {ahead[0], ahead[1], ahead[2], std::bit_cast<float>(k | (shared_pixels ? (1u << 22) : 0u))};
@@ -198,14 +210,18 @@ namespace bb::gfx {
 		// or triangles, and the shaders copy it from there for each draw (BB_STAMP the vertices, BB_PREPARE the triangles), so that the
 		// copies the API is asked for are one per shape, not one per entity.
 		const uint32_t n = uint32_t(merged.size());
-		uint32_t shared_vertex_count = 0, shared_triangle_count = 0;
+		uint32_t shared_vertex_count = 0;
+		uint32_t shared_triangle_count = 0;
 		std::vector<uint32_t> order(n);
 
 		struct shared_copy {
-			uint32_t draw, at; // The first draw of the part, and where it is in the shared vertices or triangles.
+			// The first draw of the part, and where it is in the shared vertices or triangles.
+			uint32_t draw;
+			uint32_t at;
 		};
 
-		std::vector<shared_copy> shared_vertex_copies, shared_triangle_copies;
+		std::vector<shared_copy> shared_vertex_copies;
+		std::vector<shared_copy> shared_triangle_copies;
 		auto share = [&](auto key_of, uint32_t merged_draw::* count, uint32_t& shared_count, std::vector<shared_copy>& copies, uint32_t component) {
 			for (uint32_t k = 0; k < n; k++) {
 				order[k] = k;
@@ -382,7 +398,8 @@ namespace bb::gfx {
 		// The sort, a byte at a time from the lowest: the three bytes of the distance, then the run (the high byte of the first word, then the
 		// bytes of the middle word), as far as there is more than one run. Each pass is a stable sort of its own.
 		struct pass_byte {
-			uint32_t word, shift;
+			uint32_t word;
+			uint32_t shift;
 		};
 
 		std::vector<pass_byte> passes = {
@@ -396,7 +413,8 @@ namespace bb::gfx {
 		for (uint64_t r = (uint64_t(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
 			passes.push_back({1, uint32_t(shift)});
 		}
-		uint64_t from = keys_a, to = keys_b;
+		uint64_t from = keys_a;
+		uint64_t to = keys_b;
 		for (pass_byte const & p : passes) {
 			uint32_t words[8] = {T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), p.word, p.shift, tiles, stride};
 			run_kernel(HISTOGRAM);

@@ -26,7 +26,9 @@ extern "C" int32_t bb_is_debug(void);
 
 namespace bb::gfx::info {
 	struct mode {
-		int width, height, depth;
+		int width;
+		int height;
+		int depth;
 	};
 
 	static bb::buffer<mode> modes;
