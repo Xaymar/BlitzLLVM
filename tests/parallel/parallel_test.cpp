@@ -10,39 +10,35 @@
 #include <cstdio>
 #include <thread>
 #include <vector>
-
 #include "core/parallel.hpp"
 
 // What the runtime has in core/runtime.c; core/environment.c asks it whether this is a debug build.
-extern "C" int32_t bb_is_debug(void)
-{
+extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
 static int failures = 0;
 
-static void check(bool ok, const char* what, uint32_t round)
-{
+static void check(bool ok, const char* what, uint32_t round) {
 	if (!ok && failures++ < 10) {
 		fprintf(stderr, "FAIL: %s (round %u)\n", what, round);
 	}
 }
 
-int main()
-{
+int main() {
 	bb::work_pool& pool = bb::pool();
 	printf("work pool with %u threads\n", pool.count());
 
 	std::vector<std::atomic<uint32_t>> hits(4096);
-	uint64_t                           state = 12345;
+	uint64_t state = 12345;
 	for (uint32_t round = 0; round < 20000; round++) {
-		state            = state * 6364136223846793005ull + 1442695040888963407ull;
+		state = state * 6364136223846793005ull + 1442695040888963407ull;
 		uint32_t elements = uint32_t(state >> 33) % 4096 + 1;
-		uint32_t parts    = pool.parts(elements, 1 + uint32_t(state >> 20) % 64);
+		uint32_t parts = pool.parts(elements, 1 + uint32_t(state >> 20) % 64);
 		for (uint32_t i = 0; i < elements; i++) {
 			hits[i].store(0, std::memory_order_relaxed);
 		}
-		std::atomic<uint32_t> calls{ 0 };
+		std::atomic<uint32_t> calls{0};
 		pool.split(parts, elements, [&](uint32_t part, uint32_t first, uint32_t last) {
 			check(part < parts, "part number in range", round);
 			check(first <= last && last <= elements, "range inside the elements", round);

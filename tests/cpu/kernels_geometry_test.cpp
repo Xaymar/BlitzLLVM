@@ -14,41 +14,37 @@
 // vertices, normals and matrices, with the awkward values mixed in (zero and negative zero, normals of length 0, tiny and huge
 // numbers), for vertex counts around every vector width. Run as `kernels_geometry_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the
 // tiers that bb_kernel_tiers reports, and every tier that is left is compared with the scalar version.
-#include "kernels/kernels.h"
-#include "kernels/mesh_geometry.hpp"
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include "kernels/kernels.h"
+#include "kernels/mesh_geometry.hpp"
 
-extern "C" int32_t bb_is_debug(void)
-{
+extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
 using namespace bb;
 
-static int      failures = 0;
-static uint32_t seed     = 12345u;
+static int failures = 0;
+static uint32_t seed = 12345u;
 
-static uint32_t next()
-{
+static uint32_t next() {
 	seed = seed * 1664525u + 1013904223u;
 	return seed >> 8;
 }
 
 // Mostly ordinary numbers, sometimes one of the awkward ones.
-static float number()
-{
-	static const float awkward[] = { 0.0f, -0.0f, 1.0f, -1.0f, 1e-20f, -1e-20f, 1e20f, 3.0e38f, 0.5f, 1e-7f };
-	uint32_t           r         = next();
+static float number() {
+	static const float awkward[] = {0.0f, -0.0f, 1.0f, -1.0f, 1e-20f, -1e-20f, 1e20f, 3.0e38f, 0.5f, 1e-7f};
+	uint32_t r = next();
 	if ((r & 15) == 0) {
 		return awkward[(r >> 4) % (sizeof(awkward) / sizeof(awkward[0]))];
 	}
 	return (float(r & 0xFFFF) / 65536.0f - 0.5f) * float(1 << ((r >> 16) & 7));
 }
 
-static std::vector<vertex3d> make_vertices(uint32_t count)
-{
+static std::vector<vertex3d> make_vertices(uint32_t count) {
 	std::vector<vertex3d> out(count);
 	for (vertex3d& v : out) {
 		v = vertex3d::make(number(), number(), number(), number(), number(), number(), number(), number());
@@ -64,8 +60,7 @@ static std::vector<vertex3d> make_vertices(uint32_t count)
 	return out;
 }
 
-static matrix4x4 make_matrix()
-{
+static matrix4x4 make_matrix() {
 	matrix4x4 m = {};
 	for (int k = 0; k < 16; k++) {
 		m[k] = number();
@@ -73,23 +68,20 @@ static matrix4x4 make_matrix()
 	return m;
 }
 
-static void check(bool same, const char* kernel, int tier, uint32_t count)
-{
+static void check(bool same, const char* kernel, int tier, uint32_t count) {
 	if (!same) {
 		std::fprintf(stderr, "%s: tier %s with %u items differs from the scalar version\n", kernel, bb_kernel_tier_name(tier), count);
 		failures++;
 	}
 }
 
-static bool same_vertices(std::vector<vertex3d> const& a, std::vector<vertex3d> const& b)
-{
+static bool same_vertices(std::vector<vertex3d> const & a, std::vector<vertex3d> const & b) {
 	return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(vertex3d)) == 0);
 }
 
-static void test_vertices(int tier, uint32_t count)
-{
+static void test_vertices(int tier, uint32_t count) {
 	const std::vector<vertex3d> source = make_vertices(count);
-	matrix3x3                   r      = {};
+	matrix3x3 r = {};
 	for (int k = 0; k < 9; k++) {
 		r[k] = number();
 	}
@@ -98,7 +90,7 @@ static void test_vertices(int tier, uint32_t count)
 	kernel_rotate_vertices_with(tier, actual.data(), count, r);
 	check(same_vertices(expected, actual), "rotate_vertices", tier, count);
 
-	const vector3 a = { number(), number(), number() };
+	const vector3 a = {number(), number(), number()};
 	expected = actual = source;
 	kernel_scale_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, a);
 	kernel_scale_vertices_with(tier, actual.data(), count, a);
@@ -109,7 +101,7 @@ static void test_vertices(int tier, uint32_t count)
 	kernel_move_vertices_with(tier, actual.data(), count, a);
 	check(same_vertices(expected, actual), "move_vertices", tier, count);
 
-	const vector3 from = { number(), number(), number() }, scale = { number() + 2.0f, number() - 3.0f, 0.25f }, to = { number(), number(), number() };
+	const vector3 from = {number(), number(), number()}, scale = {number() + 2.0f, number() - 3.0f, 0.25f}, to = {number(), number(), number()};
 	expected = actual = source;
 	kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, from, scale, to);
 	kernel_fit_vertices_with(tier, actual.data(), count, from, scale, to);
@@ -118,13 +110,12 @@ static void test_vertices(int tier, uint32_t count)
 
 // Every corner of the code square and a sweep through it, set directly (the hand-written versions decode the normal themselves), with
 // identity and turning matrices, so that each sign, fold and clamp of the octahedral code is reached.
-static void test_normal_codes(int tier)
-{
-	static const int16_t edges[] = { -32768, -32767, -32766, -1, 0, 1, 32766, 32767 };
+static void test_normal_codes(int tier) {
+	static const int16_t edges[] = {-32768, -32767, -32766, -1, 0, 1, 32766, 32767};
 	std::vector<vertex3d> source;
 	for (int16_t a : edges) {
 		for (int16_t b : edges) {
-			vertex3d v         = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
+			vertex3d v = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
 			v.stored_normal[0] = a;
 			v.stored_normal[1] = b;
 			source.push_back(v);
@@ -132,38 +123,41 @@ static void test_normal_codes(int tier)
 	}
 	for (int a = -32768; a < 32768; a += 257) {
 		for (int b = -32768; b < 32768; b += 1031) {
-			vertex3d v         = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
+			vertex3d v = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
 			v.stored_normal[0] = int16_t(a);
 			v.stored_normal[1] = int16_t(b);
 			source.push_back(v);
 		}
 	}
 	const uint32_t count = uint32_t(source.size());
-	matrix3x3      identity = {}, turn = {};
+	matrix3x3 identity = {}, turn = {};
 	identity[0] = identity[4] = identity[8] = 1.0f;
 	for (int k = 0; k < 9; k++) {
 		turn[k] = number();
 	}
-	for (matrix3x3 const& r : { identity, turn }) {
+	for (matrix3x3 const & r : {identity, turn}) {
 		std::vector<vertex3d> expected = source, actual = source;
 		kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
 		kernel_rotate_vertices_with(tier, actual.data(), count, r);
 		check(same_vertices(expected, actual), "rotate_vertices (normal codes)", tier, count);
 	}
-	for (vector3 scale : { vector3{ 1, 1, 1 }, vector3{ -2, 0.5f, 3 }, vector3{ 1e-20f, 1, -1e20f } }) {
+	for (vector3 scale : {
+			 vector3{     1,    1,      1},
+             vector3{    -2, 0.5f,      3},
+             vector3{1e-20f,    1, -1e20f}
+	}) {
 		std::vector<vertex3d> expected = source, actual = source;
-		kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, { 0, 0, 0 }, scale, { 1, 2, 3 });
-		kernel_fit_vertices_with(tier, actual.data(), count, { 0, 0, 0 }, scale, { 1, 2, 3 });
+		kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, {0, 0, 0}, scale, {1, 2, 3});
+		kernel_fit_vertices_with(tier, actual.data(), count, {0, 0, 0}, scale, {1, 2, 3});
 		check(same_vertices(expected, actual), "fit_vertices (normal codes)", tier, count);
 	}
 }
 
-static void test_smooth_normals(int tier, uint32_t count)
-{
+static void test_smooth_normals(int tier, uint32_t count) {
 	const std::vector<vertex3d> source = make_vertices(count);
 	// Groups as UpdateNormals makes them: the same number for the same position bits.
 	std::vector<uint32_t> group(count);
-	uint32_t              groups = 0;
+	uint32_t groups = 0;
 	for (uint32_t i = 0; i < count; i++) {
 		group[i] = groups;
 		for (uint32_t j = 0; j < i; j++) {
@@ -181,37 +175,36 @@ static void test_smooth_normals(int tier, uint32_t count)
 	std::vector<vertex3d> expected = source, actual = source;
 	for (int run = 0; run < 2; run++) {
 		std::vector<vertex3d>& vertices = run ? actual : expected;
-		std::vector<float>     sums(size_t(groups + 1) * 3, 0.0f);
-		std::vector<char>      hit(groups + 1, 0);
-		smooth_normals_job     job = {};
-		job.vertices               = vertices.data();
-		job.count                  = count;
-		job.indices                = indices.data();
-		job.index_count            = uint32_t(indices.size());
-		job.group                  = group.data();
-		job.sums                   = sums.data();
-		job.hit                    = hit.data();
+		std::vector<float> sums(size_t(groups + 1) * 3, 0.0f);
+		std::vector<char> hit(groups + 1, 0);
+		smooth_normals_job job = {};
+		job.vertices = vertices.data();
+		job.count = count;
+		job.indices = indices.data();
+		job.index_count = uint32_t(indices.size());
+		job.group = group.data();
+		job.sums = sums.data();
+		job.hit = hit.data();
 		kernel_smooth_normals_with(run ? tier : BB_KERNEL_SCALAR, job);
 	}
 	check(same_vertices(expected, actual), "smooth_normals", tier, count);
 }
 
-static void test_skin(int tier, uint32_t count)
-{
-	const uint32_t         bone_count = 1 + next() % 40;
+static void test_skin(int tier, uint32_t count) {
+	const uint32_t bone_count = 1 + next() % 40;
 	std::vector<matrix4x4> bones(bone_count);
 	for (matrix4x4& m : bones) {
 		m = make_matrix();
 	}
-	const matrix4x4      unbound = make_matrix();
+	const matrix4x4 unbound = make_matrix();
 	std::vector<vector3> position(count), normal(count);
 	std::vector<uint32_t> start(count + 1);
-	std::vector<int>      bone;
-	std::vector<float>    weight;
+	std::vector<int> bone;
+	std::vector<float> weight;
 	for (uint32_t v = 0; v < count; v++) {
-		position[v] = { number(), number(), number() };
-		normal[v]   = { number(), number(), number() };
-		start[v]    = uint32_t(bone.size());
+		position[v] = {number(), number(), number()};
+		normal[v] = {number(), number(), number()};
+		start[v] = uint32_t(bone.size());
 		// 0 to 4 weights, some of them 0 (and some vertices without any weight at all).
 		for (uint32_t w = next() % 5; w > 0; w--) {
 			bone.push_back(int(next() % bone_count));
@@ -220,29 +213,26 @@ static void test_skin(int tier, uint32_t count)
 	}
 	start[count] = uint32_t(bone.size());
 	std::vector<vertex3d> expected(count), actual(count);
-	skin_job              jobs[2];
+	skin_job jobs[2];
 	for (int run = 0; run < 2; run++) {
 		skin_job& job = jobs[run];
-		job           = {};
-		job.position  = position.data();
-		job.normal    = normal.data();
-		job.start     = start.data();
-		job.bone      = bone.data();
-		job.weight    = weight.data();
-		job.bones     = bones.data();
-		job.unbound   = &unbound;
-		job.out       = run ? actual.data() : expected.data();
-		job.count     = count;
+		job = {};
+		job.position = position.data();
+		job.normal = normal.data();
+		job.start = start.data();
+		job.bone = bone.data();
+		job.weight = weight.data();
+		job.bones = bones.data();
+		job.unbound = &unbound;
+		job.out = run ? actual.data() : expected.data();
+		job.count = count;
 		kernel_skin_with(run ? tier : BB_KERNEL_SCALAR, job);
 	}
-	check(same_vertices(expected, actual) && std::memcmp(&jobs[0].box_lo, &jobs[1].box_lo, sizeof(vector3)) == 0
-	          && std::memcmp(&jobs[0].box_hi, &jobs[1].box_hi, sizeof(vector3)) == 0,
-	      "skin", tier, count);
+	check(same_vertices(expected, actual) && std::memcmp(&jobs[0].box_lo, &jobs[1].box_lo, sizeof(vector3)) == 0 && std::memcmp(&jobs[0].box_hi, &jobs[1].box_hi, sizeof(vector3)) == 0, "skin", tier, count);
 }
 
-static void test_matrices(int tier, uint32_t count)
-{
-	const matrix4x4        left = make_matrix();
+static void test_matrices(int tier, uint32_t count) {
+	const matrix4x4 left = make_matrix();
 	std::vector<matrix4x4> right(count), expected(count), actual(count);
 	for (matrix4x4& m : right) {
 		m = make_matrix();
@@ -252,8 +242,7 @@ static void test_matrices(int tier, uint32_t count)
 	check(count == 0 || std::memcmp(expected.data(), actual.data(), count * sizeof(matrix4x4)) == 0, "multiply_matrices", tier, count);
 }
 
-int main()
-{
+int main() {
 	const uint32_t tiers = bb_kernel_tiers();
 	for (int tier = 1; tier < BB_KERNEL_TIERS; tier++) {
 		if (!(tiers & (1u << tier))) {
@@ -267,7 +256,7 @@ int main()
 			test_skin(tier, count);
 			test_matrices(tier, count);
 		}
-		for (uint32_t count : { 1000u, 4099u }) {
+		for (uint32_t count : {1000u, 4099u}) {
 			test_vertices(tier, count);
 			test_skin(tier, count);
 			test_matrices(tier, count);
