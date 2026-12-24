@@ -22,1123 +22,1104 @@
 // of each face change places. Rotations are conjugated by the same swap.
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
-#include "models/internal.hpp"
 #include "core/memory.h"
+#include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace studio3d {
-	static constexpr float pi = 3.14159265358979f;
+	namespace studio3d {
+		static constexpr float pi = 3.14159265358979f;
 
-	////////////////////////////////////////////////////////////////////////////
-	// What is in the file
-	////////////////////////////////////////////////////////////////////////////
-	static uint32_t u8(reader& r)
-	{
-		uint32_t v = 0;
-		if (r.have(1)) {
-			v = r.data[r.pos++];
+		////////////////////////////////////////////////////////////////////////////
+		// What is in the file
+		////////////////////////////////////////////////////////////////////////////
+		static uint32_t u8(reader& r) {
+			uint32_t v = 0;
+			if (r.have(1)) {
+				v = r.data[r.pos++];
+			}
+			return v;
 		}
-		return v;
-	}
 
-	static uint32_t u16(reader& r)
-	{
-		uint32_t v = 0;
-		if (r.have(2)) {
-			v = uint32_t(r.data[r.pos] | (r.data[r.pos + 1] << 8));
-			r.pos += 2;
+		static uint32_t u16(reader& r) {
+			uint32_t v = 0;
+			if (r.have(2)) {
+				v = uint32_t(r.data[r.pos] | (r.data[r.pos + 1] << 8));
+				r.pos += 2;
+			}
+			return v;
 		}
-		return v;
-	}
 
-	static uint32_t u32(reader& r)
-	{
-		uint32_t v = 0;
-		if (r.have(4)) {
-			v = uint32_t(r.data[r.pos]) | (uint32_t(r.data[r.pos + 1]) << 8) | (uint32_t(r.data[r.pos + 2]) << 16) | (uint32_t(r.data[r.pos + 3]) << 24);
-			r.pos += 4;
+		static uint32_t u32(reader& r) {
+			uint32_t v = 0;
+			if (r.have(4)) {
+				v = uint32_t(r.data[r.pos]) | (uint32_t(r.data[r.pos + 1]) << 8) | (uint32_t(r.data[r.pos + 2]) << 16) | (uint32_t(r.data[r.pos + 3]) << 24);
+				r.pos += 4;
+			}
+			return v;
 		}
-		return v;
-	}
 
-	// Calls the function with the id of each chunk from here to the end, and the reader at the start of its contents.
-	template<typename F>
-	static void each_chunk(reader& r, size_t end, F&& function)
-	{
-		while ((r.pos + 6 <= end) && !r.failed) {
-			size_t   start = r.pos;
-			uint32_t id    = u16(r);
-			uint32_t size  = u32(r);
-			if ((size < 6) || (start + size > end)) {
-				r.failed = true;
-				return;
-			}
-			function(id, start + size);
-			r.pos = start + size;
-		}
-	}
-
-	// A value over time: for each key its frame and then the numbers of the key.
-	struct track {
-		int           width = 0;
-		buffer<float> data;
-		uint32_t      count() const { return width ? data.size / uint32_t(width + 1) : 0; }
-		const float*  at(uint32_t key) const { return data.data + size_t(key) * size_t(width + 1); }
-	};
-
-	struct material3ds {
-		char* name = nullptr;
-		vector3 diffuse   = { 0.8f, 0.8f, 0.8f };
-		float shininess = 0, strength = 1;
-		float transparency = 0, self_illum = 0;
-		bool  two_sided = false, additive = false, flat = false;
-		char* map = nullptr;
-		int   map_flags = 0;
-		vector2 tile = { 1, 1 }, offset = { 0, 0 };
-		float   angle = 0;
-	};
-
-	struct mesh3ds {
-		buffer<float>    vertices; // 3 per vertex
-		buffer<float>    uvs;      // 2 per vertex, or none
-		buffer<uint16_t> faces;    // 3 per face
-		buffer<int>      face_material;
-	};
-
-	struct object3ds {
-		char*   name = nullptr;
-		int     kind = 0; // 0 = mesh, 1 = light, 2 = camera
-		mesh3ds mesh;
-		// Lights and cameras
-		vector3 position = { 0, 0, 0 }, target = { 0, 0, 0 };
-		bool    has_target = false, off = false;
-		vector3 color      = { 1, 1, 1 };
-		float   multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
-	};
-
-	struct node3ds {
-		matrix4x4 world;         // Where it is in the first frame. First, as it is aligned to 16.
-		uint32_t tag = 0;
-		int      id = -1, parent = -1; // The id of another node, or -1
-		uint32_t flags = 0;
-		char*    name = nullptr;
-		char*    instance = nullptr;
-		track    pos, rot, scale, roll, color, hot, fall;
-		int      object = -1;
-		int      target = -1; // The node that a light or camera looks at
-		int      made = -1;   // The node of the model
-		bool     placed = false;
-	};
-
-	struct scene3ds {
-		buffer<material3ds*> materials;
-		buffer<object3ds*>   objects;
-		buffer<node3ds*>     nodes;
-		float                first = 0, last = 0;
-		bool                 has_range = false;
-
-		~scene3ds() {}
-
-		void release()
-		{
-			for (uint32_t i = 0; i < materials.size; i++) {
-				bb_free(materials[i]->name);
-				bb_free(materials[i]->map);
-				delete materials[i];
-			}
-			for (uint32_t i = 0; i < objects.size; i++) {
-				object3ds* o = objects[i];
-				bb_free(o->name);
-				o->mesh.vertices.release();
-				o->mesh.uvs.release();
-				o->mesh.faces.release();
-				o->mesh.face_material.release();
-				delete o;
-			}
-			for (uint32_t i = 0; i < nodes.size; i++) {
-				node3ds* n = nodes[i];
-				bb_free(n->name);
-				bb_free(n->instance);
-				n->pos.data.release();
-				n->rot.data.release();
-				n->scale.data.release();
-				n->roll.data.release();
-				n->color.data.release();
-				n->hot.data.release();
-				n->fall.data.release();
-				delete n;
-			}
-			materials.release();
-			objects.release();
-			nodes.release();
-		}
-	};
-
-	////////////////////////////////////////////////////////////////////////////
-	// Reading
-	////////////////////////////////////////////////////////////////////////////
-	static bool read_color(reader& r, uint32_t id, vector3& out)
-	{
-		if ((id == 0x0010) || (id == 0x0013)) {
-			for (uint32_t i = 0; i < 3; i++) {
-				out[i] = r.read_float();
-			}
-			return true;
-		}
-		if ((id == 0x0011) || (id == 0x0012)) {
-			for (uint32_t i = 0; i < 3; i++) {
-				out[i] = float(u8(r)) / 255.0f;
-			}
-			return true;
-		}
-		return false;
-	}
-
-	// A percentage, as a whole number or a float.
-	static float read_percent(reader& r, size_t end)
-	{
-		float value = 0;
-		each_chunk(r, end, [&](uint32_t id, size_t) {
-			if (id == 0x0030) {
-				value = float(u16(r));
-			} else if (id == 0x0031) {
-				value = r.read_float();
-			}
-		});
-		return value;
-	}
-
-	static void read_material(reader& r, size_t end, material3ds& m)
-	{
-		each_chunk(r, end, [&](uint32_t id, size_t stop) {
-			switch (id) {
-			case 0xA000:
-				bb_free(m.name);
-				m.name = r.read_string();
-				break;
-			case 0xA020:
-				each_chunk(r, stop, [&](uint32_t sub, size_t) { read_color(r, sub, m.diffuse); });
-				break;
-			case 0xA040:
-				m.shininess = read_percent(r, stop) / 100.0f;
-				break;
-			case 0xA041:
-				m.strength = read_percent(r, stop) / 100.0f;
-				break;
-			case 0xA050:
-				m.transparency = read_percent(r, stop) / 100.0f;
-				break;
-			case 0xA081:
-				m.two_sided = true;
-				break;
-			case 0xA083:
-				m.additive = true;
-				break;
-			case 0xA084:
-				m.self_illum = read_percent(r, stop) / 100.0f;
-				break;
-			case 0xA100:
-				m.flat = u16(r) == 1;
-				break;
-			case 0xA200: // The first texture map
-				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
-					switch (sub) {
-					case 0xA300:
-						bb_free(m.map);
-						m.map = r.read_string();
-						break;
-					case 0xA351:
-						m.map_flags = int(u16(r));
-						break;
-					case 0xA354:
-						m.tile[0] = r.read_float();
-						break;
-					case 0xA356:
-						m.tile[1] = r.read_float();
-						break;
-					case 0xA358:
-						m.offset[0] = r.read_float();
-						break;
-					case 0xA35A:
-						m.offset[1] = r.read_float();
-						break;
-					case 0xA35C:
-						m.angle = r.read_float();
-						break;
-					}
-					(void)sub_stop;
-				});
-				break;
-			}
-		});
-	}
-
-	static void read_mesh(reader& r, size_t end, scene3ds& scene, mesh3ds& mesh)
-	{
-		each_chunk(r, end, [&](uint32_t id, size_t stop) {
-			if (id == 0x4110) {
-				uint32_t count = u16(r);
-				for (uint32_t i = 0; (i < count * 3) && !r.failed; i++) {
-					mesh.vertices.push(r.read_float());
+		// Calls the function with the id of each chunk from here to the end, and the reader at the start of its contents.
+		template<typename F>
+		static void each_chunk(reader& r, size_t end, F&& function) {
+			while ((r.pos + 6 <= end) && !r.failed) {
+				size_t start = r.pos;
+				uint32_t id = u16(r);
+				uint32_t size = u32(r);
+				if ((size < 6) || (start + size > end)) {
+					r.failed = true;
+					return;
 				}
-			} else if (id == 0x4120) {
-				uint32_t count = u16(r);
-				for (uint32_t i = 0; (i < count) && !r.failed; i++) {
-					for (int c = 0; c < 3; c++) {
-						mesh.faces.push(uint16_t(u16(r)));
-					}
-					u16(r); // The flags of the edges
-				}
-				mesh.face_material.reserve(count);
-				for (uint32_t i = 0; i < count; i++) {
-					mesh.face_material.push(-1);
-				}
-				// A face chunk holds the materials of the faces (the smoothing groups in it are not used, as the original does not use them).
-				each_chunk(r, stop, [&](uint32_t sub, size_t) {
-					if (sub == 0x4130) {
-						char*    name = r.read_string();
-						uint32_t used = u16(r);
-						int      found = -1;
-						for (uint32_t m = 0; name && (m < scene.materials.size); m++) {
-							if (scene.materials[m]->name && !strcmp(scene.materials[m]->name, name)) {
-								found = int(m);
-								break;
-							}
-						}
-						for (uint32_t i = 0; (i < used) && !r.failed; i++) {
-							uint32_t face = u16(r);
-							if ((face < count) && (mesh.face_material[face] < 0)) {
-								mesh.face_material[face] = found;
-							}
-						}
-						bb_free(name);
-					}
-				});
-			} else if (id == 0x4140) {
-				uint32_t count = u16(r);
-				for (uint32_t i = 0; (i < count * 2) && !r.failed; i++) {
-					mesh.uvs.push(r.read_float());
-				}
+				function(id, start + size);
+				r.pos = start + size;
 			}
-		});
-	}
+		}
 
-	static void read_object(reader& r, size_t end, scene3ds& scene, object3ds& o)
-	{
-		each_chunk(r, end, [&](uint32_t id, size_t stop) {
-			if (id == 0x4100) {
-				o.kind = 0;
-				read_mesh(r, stop, scene, o.mesh);
-			} else if (id == 0x4600) {
-				o.kind = 1;
+		// A value over time: for each key its frame and then the numbers of the key.
+		struct track {
+			int width = 0;
+			buffer<float> data;
+
+			uint32_t count() const {
+				return width ? data.size / uint32_t(width + 1) : 0;
+			}
+
+			const float* at(uint32_t key) const {
+				return data.data + size_t(key) * size_t(width + 1);
+			}
+		};
+
+		struct material3ds {
+			char* name = nullptr;
+			vector3 diffuse = {0.8f, 0.8f, 0.8f};
+			float shininess = 0, strength = 1;
+			float transparency = 0, self_illum = 0;
+			bool two_sided = false, additive = false, flat = false;
+			char* map = nullptr;
+			int map_flags = 0;
+			vector2 tile = {1, 1}, offset = {0, 0};
+			float angle = 0;
+		};
+
+		struct mesh3ds {
+			buffer<float> vertices; // 3 per vertex
+			buffer<float> uvs; // 2 per vertex, or none
+			buffer<uint16_t> faces; // 3 per face
+			buffer<int> face_material;
+		};
+
+		struct object3ds {
+			char* name = nullptr;
+			int kind = 0; // 0 = mesh, 1 = light, 2 = camera
+			mesh3ds mesh;
+			// Lights and cameras
+			vector3 position = {0, 0, 0}, target = {0, 0, 0};
+			bool has_target = false, off = false;
+			vector3 color = {1, 1, 1};
+			float multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
+		};
+
+		struct node3ds {
+			matrix4x4 world; // Where it is in the first frame. First, as it is aligned to 16.
+			uint32_t tag = 0;
+			int id = -1, parent = -1; // The id of another node, or -1
+			uint32_t flags = 0;
+			char* name = nullptr;
+			char* instance = nullptr;
+			track pos, rot, scale, roll, color, hot, fall;
+			int object = -1;
+			int target = -1; // The node that a light or camera looks at
+			int made = -1; // The node of the model
+			bool placed = false;
+		};
+
+		struct scene3ds {
+			buffer<material3ds*> materials;
+			buffer<object3ds*> objects;
+			buffer<node3ds*> nodes;
+			float first = 0, last = 0;
+			bool has_range = false;
+
+			~scene3ds() {}
+
+			void release() {
+				for (uint32_t i = 0; i < materials.size; i++) {
+					bb_free(materials[i]->name);
+					bb_free(materials[i]->map);
+					delete materials[i];
+				}
+				for (uint32_t i = 0; i < objects.size; i++) {
+					object3ds* o = objects[i];
+					bb_free(o->name);
+					o->mesh.vertices.release();
+					o->mesh.uvs.release();
+					o->mesh.faces.release();
+					o->mesh.face_material.release();
+					delete o;
+				}
+				for (uint32_t i = 0; i < nodes.size; i++) {
+					node3ds* n = nodes[i];
+					bb_free(n->name);
+					bb_free(n->instance);
+					n->pos.data.release();
+					n->rot.data.release();
+					n->scale.data.release();
+					n->roll.data.release();
+					n->color.data.release();
+					n->hot.data.release();
+					n->fall.data.release();
+					delete n;
+				}
+				materials.release();
+				objects.release();
+				nodes.release();
+			}
+		};
+
+		////////////////////////////////////////////////////////////////////////////
+		// Reading
+		////////////////////////////////////////////////////////////////////////////
+		static bool read_color(reader& r, uint32_t id, vector3& out) {
+			if ((id == 0x0010) || (id == 0x0013)) {
 				for (uint32_t i = 0; i < 3; i++) {
-					o.position[i] = r.read_float();
+					out[i] = r.read_float();
 				}
-				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
-					if (read_color(r, sub, o.color)) {
-						return;
-					}
-					switch (sub) {
-					case 0x4610:
-						for (uint32_t i = 0; i < 3; i++) {
-							o.target[i] = r.read_float();
-						}
-						o.has_target = true;
-						o.hotspot    = r.read_float();
-						o.falloff    = r.read_float();
-						break;
-					case 0x4620:
-						o.off = true;
-						break;
-					case 0x465A:
-						o.range = r.read_float();
-						break;
-					case 0x465B:
-						o.multiplier = r.read_float();
-						break;
-					}
-					(void)sub_stop;
-				});
-			} else if (id == 0x4700) {
-				o.kind = 2;
+				return true;
+			}
+			if ((id == 0x0011) || (id == 0x0012)) {
 				for (uint32_t i = 0; i < 3; i++) {
-					o.position[i] = r.read_float();
+					out[i] = float(u8(r)) / 255.0f;
 				}
-				for (uint32_t i = 0; i < 3; i++) {
-					o.target[i] = r.read_float();
-				}
-				o.has_target = true;
-				o.bank       = r.read_float();
-			}
-		});
-	}
-
-	// A track of numbers for each key, after the frame and the settings of the spline that is ignored.
-	static void read_track(reader& r, size_t end, track& t, int width)
-	{
-		t.width = width;
-		u16(r);
-		u32(r);
-		u32(r);
-		uint32_t keys = u32(r);
-		for (uint32_t k = 0; (k < keys) && (r.pos + 6 <= end) && !r.failed; k++) {
-			float frame = float(u32(r));
-			uint32_t flags = u16(r);
-			for (int bit = 0; bit < 5; bit++) {
-				if (flags & (1u << bit)) {
-					r.read_float(); // Tension, continuity, bias, ease in and ease out
-				}
-			}
-			t.data.push(frame);
-			for (int i = 0; i < width; i++) {
-				t.data.push(r.read_float());
-			}
-		}
-	}
-
-	static void read_node(reader& r, size_t end, uint32_t tag, scene3ds& scene)
-	{
-		node3ds* n = new node3ds();
-		n->tag     = tag;
-		n->id      = int(scene.nodes.size);
-		each_chunk(r, end, [&](uint32_t id, size_t stop) {
-			switch (id) {
-			case 0xB010: {
-				bb_free(n->name);
-				n->name         = r.read_string();
-				n->flags        = u16(r);
-				u16(r);
-				uint32_t parent = u16(r);
-				n->parent       = parent == 0xFFFF ? -1 : int(parent);
-				break;
-			}
-			case 0xB011:
-				bb_free(n->instance);
-				n->instance = r.read_string();
-				break;
-			case 0xB020:
-				read_track(r, stop, n->pos, 3);
-				break;
-			case 0xB021:
-				read_track(r, stop, n->rot, 4);
-				break;
-			case 0xB022:
-				read_track(r, stop, n->scale, 3);
-				break;
-			case 0xB024:
-				read_track(r, stop, n->roll, 1);
-				break;
-			case 0xB025:
-				read_track(r, stop, n->color, 3);
-				break;
-			case 0xB027:
-				read_track(r, stop, n->hot, 1);
-				break;
-			case 0xB028:
-				read_track(r, stop, n->fall, 1);
-				break;
-			case 0xB030:
-				n->id = int(u16(r));
-				break;
-			}
-		});
-		scene.nodes.push(n);
-	}
-
-	static void read_scene(reader& r, size_t end, scene3ds& scene)
-	{
-		each_chunk(r, end, [&](uint32_t id, size_t stop) {
-			if (id == 0x3D3D) {
-				// Materials come before the objects that use them.
-				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
-					if (sub == 0xAFFF) {
-						material3ds* m = new material3ds();
-						read_material(r, sub_stop, *m);
-						scene.materials.push(m);
-					} else if (sub == 0x4000) {
-						object3ds* o = new object3ds();
-						o->name      = r.read_string();
-						read_object(r, sub_stop, scene, *o);
-						scene.objects.push(o);
-					}
-				});
-			} else if (id == 0xB000) {
-				each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
-					if (sub == 0xB008) {
-						scene.first     = float(u32(r));
-						scene.last      = float(u32(r));
-						scene.has_range = true;
-					} else if ((sub >= 0xB002) && (sub <= 0xB007)) {
-						read_node(r, sub_stop, sub, scene);
-					}
-				});
-			}
-		});
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Math: 3x3 matrices are columns, 4x4 matrices are columns, both for column vectors
-	////////////////////////////////////////////////////////////////////////////
-	static uint32_t swapped(uint32_t axis)
-	{
-		return axis == 0 ? 0 : 3 - axis;
-	}
-
-	static matrix3x3 axis_angle(vector3 axis, float angle)
-	{
-		float length = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
-		float x = 0, y = 0, z = 1;
-		if (length > 1e-12f) {
-			x = axis[0] / length;
-			y = axis[1] / length;
-			z = axis[2] / length;
-		} else {
-			angle = 0;
-		}
-		float c = cosf(angle), s = sinf(angle), t = 1 - c;
-		return { t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c };
-	}
-
-	// The value of a track at a frame, between the two keys around it and the closest key outside of them.
-	static void evaluate(track const& t, float frame, float* out)
-	{
-		uint32_t count = t.count();
-		if (count == 0) {
-			return;
-		}
-		uint32_t next = 0;
-		while ((next < count) && (t.at(next)[0] < frame)) {
-			next++;
-		}
-		if (next == 0) {
-			memcpy(out, t.at(0) + 1, size_t(t.width) * sizeof(float));
-		} else if (next >= count) {
-			memcpy(out, t.at(count - 1) + 1, size_t(t.width) * sizeof(float));
-		} else {
-			const float* a = t.at(next - 1);
-			const float* b = t.at(next);
-			float        f = (b[0] > a[0]) ? (frame - a[0]) / (b[0] - a[0]) : 0;
-			for (int i = 0; i < t.width; i++) {
-				out[i] = a[1 + i] + (b[1 + i] - a[1 + i]) * f;
-			}
-		}
-	}
-
-	// The turns of the keys of a rotation track, each of which is a turn on top of the key before it.
-	// out gets a matrix for each key.
-	static void rotations(track const& t, buffer<matrix3x3>& out)
-	{
-		matrix3x3 total = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-		for (uint32_t k = 0; k < t.count(); k++) {
-			const float* key = t.at(k);
-			total            = total * axis_angle(vector3::from(key + 2), key[1]);
-			out.push(total);
-		}
-	}
-
-	// The rotation matrix of 3D Studio as the quaternion of the keys in Blitz3D.
-	static quaternion quaternion_of(matrix3x3 const& r)
-	{
-		matrix3x3 turned;
-		for (uint32_t col = 0; col < 3; col++) {
-			for (uint32_t row = 0; row < 3; row++) {
-				turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
-			}
-		}
-		return rotation_to_quaternion(turned);
-	}
-
-	static matrix4x4 matrix_of(vector3 pos, vector3 scale, matrix3x3 const& r)
-	{
-		matrix4x4 m = {};
-		for (uint32_t col = 0; col < 3; col++) {
-			for (uint32_t row = 0; row < 3; row++) {
-				m[col * 4 + row] = r[col * 3 + row] * scale[col];
-			}
-		}
-		m[12] = pos[0];
-		m[13] = pos[1];
-		m[14] = pos[2];
-		m[15] = 1;
-		return m;
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Building the model
-	////////////////////////////////////////////////////////////////////////////
-	static char* copy_string(const char* s)
-	{
-		if (!s) {
-			return nullptr;
-		}
-		char* out = static_cast<char*>(bb_malloc(strlen(s) + 1));
-		strcpy(out, s);
-		return out;
-	}
-
-	static void make_brushes(scene3ds& scene, model& m)
-	{
-		for (uint32_t i = 0; i < scene.materials.size; i++) {
-			material3ds& in = *scene.materials[i];
-			brush_info   b;
-			for (uint32_t c = 0; c < 3; c++) {
-				b.color[c] = in.diffuse[c];
-			}
-			b.color[3]   = 1 - in.transparency;
-			b.shininess  = in.shininess * in.strength;
-			b.blend      = in.additive ? 3 : 1;
-			b.fx         = (in.two_sided ? 16 : 0) | (in.flat ? 4 : 0) | (in.self_illum > 0.5f ? 1 : 0);
-			if (in.map && in.map[0]) {
-				tex_info t;
-				t.name  = copy_string(in.map);
-				t.flags = 1 | 8 | ((in.map_flags & 0x11) ? 16 | 32 : 0); // Color and mip maps, and no tiling if the map says so.
-				b.texture = int(m.textures.size);
-				m.textures.push(t);
-				// A material with a texture is not tinted by its diffuse colour: like Blitz3D, the texture shows as it is.
-				b.color[0] = b.color[1] = b.color[2] = 1;
-			}
-			m.brushes.push(b);
-		}
-	}
-
-	// Which corner of a face of 3D Studio is which of Blitz3D: the swap of y and z leaves a face looking the same from where it is
-	// seen, but the front of a face is where its corners go around counter-clockwise in 3D Studio and clockwise in Blitz3D.
-	static const int winding[3] = { 0, 2, 1 };
-
-	// The vertices, normals and triangles of a mesh, put through where the node of it is. Like the original does it, a vertex of the
-	// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
-	// has for it; neither smoothing groups nor the normal or the texture coordinates split it. The normal is the sum of the unit
-	// normals of every triangle of the group that touches a vertex at its position, so vertices at one position have one normal.
-	static void make_mesh(scene3ds& scene, mesh3ds& mesh, matrix4x4 const* inverse, node_info& node)
-	{
-		uint32_t count = mesh.vertices.size / 3;
-		uint32_t faces = mesh.faces.size / 3;
-		node.has_mesh    = true;
-		node.has_normals = true;
-
-		buffer<float> position;
-		for (uint32_t v = 0; v < count; v++) {
-			vector3 p = vector3::from(mesh.vertices.data + v * 3);
-			if (inverse) {
-				p = transform_point(*inverse, p);
-			}
-			position.push(p[0]);
-			position.push(p[2]);
-			position.push(p[1]);
-		}
-
-		// Sort the vertices by position (a merge sort by hand), so that those at one position get the same place.
-		buffer<uint32_t> order;
-		for (uint32_t v = 0; v < count; v++) {
-			order.push(v);
-		}
-		auto before = [&](uint32_t a, uint32_t b) {
-			for (uint32_t i = 0; i < 3; i++) {
-				float x = position[a * 3 + i], y = position[b * 3 + i];
-				if (x != y) {
-					return x < y;
-				}
+				return true;
 			}
 			return false;
-		};
-		{
-			buffer<uint32_t> spare;
+		}
+
+		// A percentage, as a whole number or a float.
+		static float read_percent(reader& r, size_t end) {
+			float value = 0;
+			each_chunk(r, end, [&](uint32_t id, size_t) {
+				if (id == 0x0030) {
+					value = float(u16(r));
+				} else if (id == 0x0031) {
+					value = r.read_float();
+				}
+			});
+			return value;
+		}
+
+		static void read_material(reader& r, size_t end, material3ds& m) {
+			each_chunk(r, end, [&](uint32_t id, size_t stop) {
+				switch (id) {
+				case 0xA000:
+					bb_free(m.name);
+					m.name = r.read_string();
+					break;
+				case 0xA020:
+					each_chunk(r, stop, [&](uint32_t sub, size_t) {
+						read_color(r, sub, m.diffuse);
+					});
+					break;
+				case 0xA040:
+					m.shininess = read_percent(r, stop) / 100.0f;
+					break;
+				case 0xA041:
+					m.strength = read_percent(r, stop) / 100.0f;
+					break;
+				case 0xA050:
+					m.transparency = read_percent(r, stop) / 100.0f;
+					break;
+				case 0xA081:
+					m.two_sided = true;
+					break;
+				case 0xA083:
+					m.additive = true;
+					break;
+				case 0xA084:
+					m.self_illum = read_percent(r, stop) / 100.0f;
+					break;
+				case 0xA100:
+					m.flat = u16(r) == 1;
+					break;
+				case 0xA200: // The first texture map
+					each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
+						switch (sub) {
+						case 0xA300:
+							bb_free(m.map);
+							m.map = r.read_string();
+							break;
+						case 0xA351:
+							m.map_flags = int(u16(r));
+							break;
+						case 0xA354:
+							m.tile[0] = r.read_float();
+							break;
+						case 0xA356:
+							m.tile[1] = r.read_float();
+							break;
+						case 0xA358:
+							m.offset[0] = r.read_float();
+							break;
+						case 0xA35A:
+							m.offset[1] = r.read_float();
+							break;
+						case 0xA35C:
+							m.angle = r.read_float();
+							break;
+						}
+						(void)sub_stop;
+					});
+					break;
+				}
+			});
+		}
+
+		static void read_mesh(reader& r, size_t end, scene3ds& scene, mesh3ds& mesh) {
+			each_chunk(r, end, [&](uint32_t id, size_t stop) {
+				if (id == 0x4110) {
+					uint32_t count = u16(r);
+					for (uint32_t i = 0; (i < count * 3) && !r.failed; i++) {
+						mesh.vertices.push(r.read_float());
+					}
+				} else if (id == 0x4120) {
+					uint32_t count = u16(r);
+					for (uint32_t i = 0; (i < count) && !r.failed; i++) {
+						for (int c = 0; c < 3; c++) {
+							mesh.faces.push(uint16_t(u16(r)));
+						}
+						u16(r); // The flags of the edges
+					}
+					mesh.face_material.reserve(count);
+					for (uint32_t i = 0; i < count; i++) {
+						mesh.face_material.push(-1);
+					}
+					// A face chunk holds the materials of the faces (the smoothing groups in it are not used, as the original does not use them).
+					each_chunk(r, stop, [&](uint32_t sub, size_t) {
+						if (sub == 0x4130) {
+							char* name = r.read_string();
+							uint32_t used = u16(r);
+							int found = -1;
+							for (uint32_t m = 0; name && (m < scene.materials.size); m++) {
+								if (scene.materials[m]->name && !strcmp(scene.materials[m]->name, name)) {
+									found = int(m);
+									break;
+								}
+							}
+							for (uint32_t i = 0; (i < used) && !r.failed; i++) {
+								uint32_t face = u16(r);
+								if ((face < count) && (mesh.face_material[face] < 0)) {
+									mesh.face_material[face] = found;
+								}
+							}
+							bb_free(name);
+						}
+					});
+				} else if (id == 0x4140) {
+					uint32_t count = u16(r);
+					for (uint32_t i = 0; (i < count * 2) && !r.failed; i++) {
+						mesh.uvs.push(r.read_float());
+					}
+				}
+			});
+		}
+
+		static void read_object(reader& r, size_t end, scene3ds& scene, object3ds& o) {
+			each_chunk(r, end, [&](uint32_t id, size_t stop) {
+				if (id == 0x4100) {
+					o.kind = 0;
+					read_mesh(r, stop, scene, o.mesh);
+				} else if (id == 0x4600) {
+					o.kind = 1;
+					for (uint32_t i = 0; i < 3; i++) {
+						o.position[i] = r.read_float();
+					}
+					each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
+						if (read_color(r, sub, o.color)) {
+							return;
+						}
+						switch (sub) {
+						case 0x4610:
+							for (uint32_t i = 0; i < 3; i++) {
+								o.target[i] = r.read_float();
+							}
+							o.has_target = true;
+							o.hotspot = r.read_float();
+							o.falloff = r.read_float();
+							break;
+						case 0x4620:
+							o.off = true;
+							break;
+						case 0x465A:
+							o.range = r.read_float();
+							break;
+						case 0x465B:
+							o.multiplier = r.read_float();
+							break;
+						}
+						(void)sub_stop;
+					});
+				} else if (id == 0x4700) {
+					o.kind = 2;
+					for (uint32_t i = 0; i < 3; i++) {
+						o.position[i] = r.read_float();
+					}
+					for (uint32_t i = 0; i < 3; i++) {
+						o.target[i] = r.read_float();
+					}
+					o.has_target = true;
+					o.bank = r.read_float();
+				}
+			});
+		}
+
+		// A track of numbers for each key, after the frame and the settings of the spline that is ignored.
+		static void read_track(reader& r, size_t end, track& t, int width) {
+			t.width = width;
+			u16(r);
+			u32(r);
+			u32(r);
+			uint32_t keys = u32(r);
+			for (uint32_t k = 0; (k < keys) && (r.pos + 6 <= end) && !r.failed; k++) {
+				float frame = float(u32(r));
+				uint32_t flags = u16(r);
+				for (int bit = 0; bit < 5; bit++) {
+					if (flags & (1u << bit)) {
+						r.read_float(); // Tension, continuity, bias, ease in and ease out
+					}
+				}
+				t.data.push(frame);
+				for (int i = 0; i < width; i++) {
+					t.data.push(r.read_float());
+				}
+			}
+		}
+
+		static void read_node(reader& r, size_t end, uint32_t tag, scene3ds& scene) {
+			node3ds* n = new node3ds();
+			n->tag = tag;
+			n->id = int(scene.nodes.size);
+			each_chunk(r, end, [&](uint32_t id, size_t stop) {
+				switch (id) {
+				case 0xB010: {
+					bb_free(n->name);
+					n->name = r.read_string();
+					n->flags = u16(r);
+					u16(r);
+					uint32_t parent = u16(r);
+					n->parent = parent == 0xFFFF ? -1 : int(parent);
+					break;
+				}
+				case 0xB011:
+					bb_free(n->instance);
+					n->instance = r.read_string();
+					break;
+				case 0xB020:
+					read_track(r, stop, n->pos, 3);
+					break;
+				case 0xB021:
+					read_track(r, stop, n->rot, 4);
+					break;
+				case 0xB022:
+					read_track(r, stop, n->scale, 3);
+					break;
+				case 0xB024:
+					read_track(r, stop, n->roll, 1);
+					break;
+				case 0xB025:
+					read_track(r, stop, n->color, 3);
+					break;
+				case 0xB027:
+					read_track(r, stop, n->hot, 1);
+					break;
+				case 0xB028:
+					read_track(r, stop, n->fall, 1);
+					break;
+				case 0xB030:
+					n->id = int(u16(r));
+					break;
+				}
+			});
+			scene.nodes.push(n);
+		}
+
+		static void read_scene(reader& r, size_t end, scene3ds& scene) {
+			each_chunk(r, end, [&](uint32_t id, size_t stop) {
+				if (id == 0x3D3D) {
+					// Materials come before the objects that use them.
+					each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
+						if (sub == 0xAFFF) {
+							material3ds* m = new material3ds();
+							read_material(r, sub_stop, *m);
+							scene.materials.push(m);
+						} else if (sub == 0x4000) {
+							object3ds* o = new object3ds();
+							o->name = r.read_string();
+							read_object(r, sub_stop, scene, *o);
+							scene.objects.push(o);
+						}
+					});
+				} else if (id == 0xB000) {
+					each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
+						if (sub == 0xB008) {
+							scene.first = float(u32(r));
+							scene.last = float(u32(r));
+							scene.has_range = true;
+						} else if ((sub >= 0xB002) && (sub <= 0xB007)) {
+							read_node(r, sub_stop, sub, scene);
+						}
+					});
+				}
+			});
+		}
+
+		////////////////////////////////////////////////////////////////////////////
+		// Math: 3x3 matrices are columns, 4x4 matrices are columns, both for column vectors
+		////////////////////////////////////////////////////////////////////////////
+		static uint32_t swapped(uint32_t axis) {
+			return axis == 0 ? 0 : 3 - axis;
+		}
+
+		static matrix3x3 axis_angle(vector3 axis, float angle) {
+			float length = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+			float x = 0, y = 0, z = 1;
+			if (length > 1e-12f) {
+				x = axis[0] / length;
+				y = axis[1] / length;
+				z = axis[2] / length;
+			} else {
+				angle = 0;
+			}
+			float c = cosf(angle), s = sinf(angle), t = 1 - c;
+			return {t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c};
+		}
+
+		// The value of a track at a frame, between the two keys around it and the closest key outside of them.
+		static void evaluate(track const & t, float frame, float* out) {
+			uint32_t count = t.count();
+			if (count == 0) {
+				return;
+			}
+			uint32_t next = 0;
+			while ((next < count) && (t.at(next)[0] < frame)) {
+				next++;
+			}
+			if (next == 0) {
+				memcpy(out, t.at(0) + 1, size_t(t.width) * sizeof(float));
+			} else if (next >= count) {
+				memcpy(out, t.at(count - 1) + 1, size_t(t.width) * sizeof(float));
+			} else {
+				const float* a = t.at(next - 1);
+				const float* b = t.at(next);
+				float f = (b[0] > a[0]) ? (frame - a[0]) / (b[0] - a[0]) : 0;
+				for (int i = 0; i < t.width; i++) {
+					out[i] = a[1 + i] + (b[1 + i] - a[1 + i]) * f;
+				}
+			}
+		}
+
+		// The turns of the keys of a rotation track, each of which is a turn on top of the key before it.
+		// out gets a matrix for each key.
+		static void rotations(track const & t, buffer<matrix3x3>& out) {
+			matrix3x3 total = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+			for (uint32_t k = 0; k < t.count(); k++) {
+				const float* key = t.at(k);
+				total = total * axis_angle(vector3::from(key + 2), key[1]);
+				out.push(total);
+			}
+		}
+
+		// The rotation matrix of 3D Studio as the quaternion of the keys in Blitz3D.
+		static quaternion quaternion_of(matrix3x3 const & r) {
+			matrix3x3 turned;
+			for (uint32_t col = 0; col < 3; col++) {
+				for (uint32_t row = 0; row < 3; row++) {
+					turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
+				}
+			}
+			return rotation_to_quaternion(turned);
+		}
+
+		static matrix4x4 matrix_of(vector3 pos, vector3 scale, matrix3x3 const & r) {
+			matrix4x4 m = {};
+			for (uint32_t col = 0; col < 3; col++) {
+				for (uint32_t row = 0; row < 3; row++) {
+					m[col * 4 + row] = r[col * 3 + row] * scale[col];
+				}
+			}
+			m[12] = pos[0];
+			m[13] = pos[1];
+			m[14] = pos[2];
+			m[15] = 1;
+			return m;
+		}
+
+		////////////////////////////////////////////////////////////////////////////
+		// Building the model
+		////////////////////////////////////////////////////////////////////////////
+		static char* copy_string(const char* s) {
+			if (!s) {
+				return nullptr;
+			}
+			char* out = static_cast<char*>(bb_malloc(strlen(s) + 1));
+			strcpy(out, s);
+			return out;
+		}
+
+		static void make_brushes(scene3ds& scene, model& m) {
+			for (uint32_t i = 0; i < scene.materials.size; i++) {
+				material3ds& in = *scene.materials[i];
+				brush_info b;
+				for (uint32_t c = 0; c < 3; c++) {
+					b.color[c] = in.diffuse[c];
+				}
+				b.color[3] = 1 - in.transparency;
+				b.shininess = in.shininess * in.strength;
+				b.blend = in.additive ? 3 : 1;
+				b.fx = (in.two_sided ? 16 : 0) | (in.flat ? 4 : 0) | (in.self_illum > 0.5f ? 1 : 0);
+				if (in.map && in.map[0]) {
+					tex_info t;
+					t.name = copy_string(in.map);
+					t.flags = 1 | 8 | ((in.map_flags & 0x11) ? 16 | 32 : 0); // Color and mip maps, and no tiling if the map says so.
+					b.texture = int(m.textures.size);
+					m.textures.push(t);
+					// A material with a texture is not tinted by its diffuse colour: like Blitz3D, the texture shows as it is.
+					b.color[0] = b.color[1] = b.color[2] = 1;
+				}
+				m.brushes.push(b);
+			}
+		}
+
+		// Which corner of a face of 3D Studio is which of Blitz3D: the swap of y and z leaves a face looking the same from where it is
+		// seen, but the front of a face is where its corners go around counter-clockwise in 3D Studio and clockwise in Blitz3D.
+		static const int winding[3] = {0, 2, 1};
+
+		// The vertices, normals and triangles of a mesh, put through where the node of it is. Like the original does it, a vertex of the
+		// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
+		// has for it; neither smoothing groups nor the normal or the texture coordinates split it. The normal is the sum of the unit
+		// normals of every triangle of the group that touches a vertex at its position, so vertices at one position have one normal.
+		static void make_mesh(scene3ds& scene, mesh3ds& mesh, matrix4x4 const * inverse, node_info& node) {
+			uint32_t count = mesh.vertices.size / 3;
+			uint32_t faces = mesh.faces.size / 3;
+			node.has_mesh = true;
+			node.has_normals = true;
+
+			buffer<float> position;
 			for (uint32_t v = 0; v < count; v++) {
-				spare.push(0);
+				vector3 p = vector3::from(mesh.vertices.data + v * 3);
+				if (inverse) {
+					p = transform_point(*inverse, p);
+				}
+				position.push(p[0]);
+				position.push(p[2]);
+				position.push(p[1]);
 			}
-			for (uint32_t width = 1; width < count; width *= 2) {
-				for (uint32_t low = 0; low < count; low += 2 * width) {
-					uint32_t mid  = (low + width < count) ? low + width : count;
-					uint32_t high = (low + 2 * width < count) ? low + 2 * width : count;
-					uint32_t a = low, b = mid, o = low;
-					while ((a < mid) && (b < high)) {
-						spare[o++] = before(order[b], order[a]) ? order[b++] : order[a++];
-					}
-					while (a < mid) {
-						spare[o++] = order[a++];
-					}
-					while (b < high) {
-						spare[o++] = order[b++];
+
+			// Sort the vertices by position (a merge sort by hand), so that those at one position get the same place.
+			buffer<uint32_t> order;
+			for (uint32_t v = 0; v < count; v++) {
+				order.push(v);
+			}
+			auto before = [&](uint32_t a, uint32_t b) {
+				for (uint32_t i = 0; i < 3; i++) {
+					float x = position[a * 3 + i], y = position[b * 3 + i];
+					if (x != y) {
+						return x < y;
 					}
 				}
-				for (uint32_t i = 0; i < count; i++) {
-					order[i] = spare[i];
-				}
-			}
-			spare.release();
-		}
-		buffer<uint32_t> place; // The first place in the sorted order of the position of a vertex.
-		for (uint32_t v = 0; v < count; v++) {
-			place.push(0);
-		}
-		for (uint32_t i = 0, p = 0; i < count; i++) {
-			if ((i > 0) && before(order[i - 1], order[i])) {
-				p = i;
-			}
-			place[order[i]] = p;
-		}
-
-		buffer<int> group_of_material;
-		for (uint32_t m = 0; m < scene.materials.size; m++) {
-			group_of_material.push(-1);
-		}
-		int                    default_group = -1;
-		buffer<buffer<float>*> sums; // For each group, the sum of the normals at each place.
-		buffer<buffer<int>*>   made; // For each group, the vertex that each vertex of the file is in it (or -1).
-
-		auto corners_of = [&](uint32_t f, uint32_t* corner) {
-			bool valid = true;
-			for (int c = 0; c < 3; c++) {
-				corner[c] = mesh.faces[f * 3 + uint32_t(winding[c])];
-				valid     = valid && (corner[c] < count);
-			}
-			return valid;
-		};
-
-		for (uint32_t f = 0; f < faces; f++) {
-			uint32_t corner[3];
-			if (!corners_of(f, corner)) {
-				continue;
-			}
-			int  material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
-			int* slot     = (material >= 0) ? &group_of_material[uint32_t(material)] : &default_group;
-			if (*slot < 0) {
-				triangle_group* group = new triangle_group();
-				group->brush          = material;
-				*slot                 = int(node.groups.size);
-				node.groups.push(group);
-				buffer<float>* sum = new buffer<float>();
-				buffer<int>*   map = new buffer<int>();
+				return false;
+			};
+			{
+				buffer<uint32_t> spare;
 				for (uint32_t v = 0; v < count; v++) {
-					sum->push(0);
-					sum->push(0);
-					sum->push(0);
-					map->push(-1);
+					spare.push(0);
 				}
-				sums.push(sum);
-				made.push(map);
-			}
-			uint32_t g = uint32_t(*slot);
-
-			const float *a = position.data + corner[0] * 3, *b = position.data + corner[1] * 3, *c = position.data + corner[2] * 3;
-			vector3      n      = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
-			float        length = blitzllvm::length(n);
-			if (length > 1e-6f) { // A triangle without an area has no direction to add.
-				for (uint32_t c2 = 0; c2 < 3; c2++) {
-					for (uint32_t i = 0; i < 3; i++) {
-						(*sums[g])[place[corner[c2]] * 3 + uint32_t(i)] += n[i] / length;
-					}
-				}
-			}
-		}
-
-		for (uint32_t f = 0; f < faces; f++) {
-			uint32_t corner[3];
-			if (!corners_of(f, corner)) {
-				continue;
-			}
-			int             material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
-			uint32_t        g        = uint32_t((material >= 0) ? group_of_material[uint32_t(material)] : default_group);
-			triangle_group& group    = *node.groups[g];
-			material3ds*    paint    = material >= 0 ? scene.materials[uint32_t(material)] : nullptr;
-
-			for (int c = 0; c < 3; c++) {
-				uint32_t v    = corner[c];
-				int&     slot = (*made[g])[v];
-				if (slot < 0) {
-					vertex_info out;
-					vector3     n      = { (*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2] };
-					float       length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-					if (length > 1e-20f) {
-						for (uint32_t i = 0; i < 3; i++) {
-							n[i] /= length;
+				for (uint32_t width = 1; width < count; width *= 2) {
+					for (uint32_t low = 0; low < count; low += 2 * width) {
+						uint32_t mid = (low + width < count) ? low + width : count;
+						uint32_t high = (low + 2 * width < count) ? low + 2 * width : count;
+						uint32_t a = low, b = mid, o = low;
+						while ((a < mid) && (b < high)) {
+							spare[o++] = before(order[b], order[a]) ? order[b++] : order[a++];
 						}
-					} else {
-						n[0] = 0;
-						n[1] = 1;
-						n[2] = 0;
-					}
-					vector2 uv = { 0, 0 };
-					if (v * 2 + 1 < mesh.uvs.size) {
-						uv[0] = mesh.uvs[v * 2];
-						uv[1] = mesh.uvs[v * 2 + 1];
-						if (paint) {
-							// The tiling and the turn of the material, which move the picture over the faces.
-							float u = uv[0] * paint->tile[0], w = uv[1] * paint->tile[1];
-							float a = paint->angle * pi / 180.0f, cs = cosf(a), sn = sinf(a);
-							uv[0] = u * cs - w * sn + paint->offset[0];
-							uv[1] = u * sn + w * cs + paint->offset[1];
+						while (a < mid) {
+							spare[o++] = order[a++];
 						}
-						uv[1] = 1 - uv[1]; // Pictures in 3D Studio start at the bottom.
+						while (b < high) {
+							spare[o++] = order[b++];
+						}
 					}
-					for (uint32_t i = 0; i < 3; i++) {
-						out.pos[i]    = position[v * 3 + uint32_t(i)];
-						out.normal[i] = n[i];
+					for (uint32_t i = 0; i < count; i++) {
+						order[i] = spare[i];
 					}
-					out.uv[0] = out.uv2[0] = uv[0];
-					out.uv[1] = out.uv2[1] = uv[1];
-					slot      = int(node.vertices.size);
-					node.vertices.push(out);
 				}
-				group.indices.push(uint32_t(slot));
+				spare.release();
 			}
-		}
-		for (uint32_t g = 0; g < sums.size; g++) {
-			sums[g]->release();
-			delete sums[g];
-			made[g]->release();
-			delete made[g];
-		}
-		sums.release();
-		made.release();
-		position.release();
-		order.release();
-		place.release();
-		group_of_material.release();
-	}
-
-	static void set_rotation_keys(node_info& out, track const& rot)
-	{
-		buffer<matrix3x3> turns;
-		rotations(rot, turns);
-		for (uint32_t k = 0; k < rot.count(); k++) {
-			key4 key = {};
-			key.frame = rot.at(k)[0];
-			key.q     = quaternion_of(turns[k]);
-			out.rot_keys.push(key);
-		}
-		turns.release();
-	}
-
-	// The turn of something that looks at a target, from where it is, and rolled around the way that it looks (in degrees).
-	static quaternion look_at(vector3 from, vector3 to, float roll)
-	{
-		float dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
-		float flat = sqrtf(dx * dx + dz * dz);
-		vector3 euler = { 0, 0, -roll };
-		if (flat > 1e-9f || fabsf(dy) > 1e-9f) {
-			euler[0] = atan2f(-dy, flat) * 180.0f / pi;
-			euler[1] = flat > 1e-9f ? atan2f(-dx, dz) * 180.0f / pi : 0;
-		}
-		return rotation_to_quaternion(euler_to_rotation(euler));
-	}
-
-	static vector3 swap_point(vector3 in)
-	{
-		return { in[0], in[2], in[1] };
-	}
-
-	static node_info* add_node(model& m, int parent, const char* name)
-	{
-		node_info* n = new node_info();
-		n->parent    = parent;
-		n->name      = copy_string(name);
-		m.nodes.push(n);
-		return n;
-	}
-
-	// The keys and the first pose of a node, from the tracks of a tag.
-	static void set_pose(node_info& out, node3ds& tag, float shift, vector3 pos, vector3 scale, matrix3x3 const& rotation)
-	{
-		out.pos   = swap_point(pos);
-		out.scale = swap_point(scale);
-		out.rot = quaternion_of(rotation);
-		for (uint32_t k = 0; k < tag.pos.count(); k++) {
-			key3 key = { tag.pos.at(k)[0] - shift, swap_point(vector3::from(tag.pos.at(k) + 1)) };
-			out.pos_keys.push(key);
-		}
-		for (uint32_t k = 0; k < tag.scale.count(); k++) {
-			key3 key = { tag.scale.at(k)[0] - shift, swap_point(vector3::from(tag.scale.at(k) + 1)) };
-			out.scale_keys.push(key);
-		}
-		set_rotation_keys(out, tag.rot);
-		for (uint32_t k = 0; k < out.rot_keys.size; k++) {
-			out.rot_keys[k].frame -= shift;
-		}
-	}
-
-	// Lights and cameras that look at a target are turned at it, in the frames where the light or the target move.
-	static void aim(node_info& out, node3ds& tag, node3ds* target, object3ds* definition, float shift)
-	{
-		vector3 pos = { 0, 0, 0 }, at = { 0, 0, 0 };
-		float   roll = 0;
-		if (definition) {
-			pos  = definition->position;
-			at   = definition->target;
-			roll = definition->bank;
-		}
-		buffer<float> frames;
-		for (uint32_t k = 0; k < tag.pos.count(); k++) frames.push(tag.pos.at(k)[0]);
-		if (target) {
-			for (uint32_t k = 0; k < target->pos.count(); k++) frames.push(target->pos.at(k)[0]);
-		}
-		for (uint32_t k = 0; k < tag.roll.count(); k++) frames.push(tag.roll.at(k)[0]);
-
-		auto turn = [&](float frame, quaternion& q) {
-			vector3 p, t;
-			float   r = roll;
-			p         = pos;
-			t         = at;
-			evaluate(tag.pos, frame, p.data());
-			if (target) {
-				evaluate(target->pos, frame, t.data());
+			buffer<uint32_t> place; // The first place in the sorted order of the position of a vertex.
+			for (uint32_t v = 0; v < count; v++) {
+				place.push(0);
 			}
-			evaluate(tag.roll, frame, &r);
-			q = look_at({ p.x, p.z, p.y }, { t.x, t.z, t.y }, r);
-		};
-
-		if (tag.pos.count() <= 1 && (!target || target->pos.count() <= 1) && tag.roll.count() <= 1) {
-			turn(0, out.rot);
-		} else {
-			// Keys at each frame that something moves, sorted.
-			for (uint32_t i = 1; i < frames.size; i++) {
-				for (uint32_t j = i; (j > 0) && (frames[j - 1] > frames[j]); j--) {
-					float t = frames[j];
-					frames[j] = frames[j - 1];
-					frames[j - 1] = t;
+			for (uint32_t i = 0, p = 0; i < count; i++) {
+				if ((i > 0) && before(order[i - 1], order[i])) {
+					p = i;
 				}
+				place[order[i]] = p;
 			}
-			for (uint32_t i = 0; i < frames.size; i++) {
-				if ((i > 0) && (frames[i] == frames[i - 1])) {
+
+			buffer<int> group_of_material;
+			for (uint32_t m = 0; m < scene.materials.size; m++) {
+				group_of_material.push(-1);
+			}
+			int default_group = -1;
+			buffer<buffer<float>*> sums; // For each group, the sum of the normals at each place.
+			buffer<buffer<int>*> made; // For each group, the vertex that each vertex of the file is in it (or -1).
+
+			auto corners_of = [&](uint32_t f, uint32_t* corner) {
+				bool valid = true;
+				for (int c = 0; c < 3; c++) {
+					corner[c] = mesh.faces[f * 3 + uint32_t(winding[c])];
+					valid = valid && (corner[c] < count);
+				}
+				return valid;
+			};
+
+			for (uint32_t f = 0; f < faces; f++) {
+				uint32_t corner[3];
+				if (!corners_of(f, corner)) {
 					continue;
 				}
+				int material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
+				int* slot = (material >= 0) ? &group_of_material[uint32_t(material)] : &default_group;
+				if (*slot < 0) {
+					triangle_group* group = new triangle_group();
+					group->brush = material;
+					*slot = int(node.groups.size);
+					node.groups.push(group);
+					buffer<float>* sum = new buffer<float>();
+					buffer<int>* map = new buffer<int>();
+					for (uint32_t v = 0; v < count; v++) {
+						sum->push(0);
+						sum->push(0);
+						sum->push(0);
+						map->push(-1);
+					}
+					sums.push(sum);
+					made.push(map);
+				}
+				uint32_t g = uint32_t(*slot);
+
+				const float *a = position.data + corner[0] * 3, *b = position.data + corner[1] * 3, *c = position.data + corner[2] * 3;
+				vector3 n = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
+				float length = blitzllvm::length(n);
+				if (length > 1e-6f) { // A triangle without an area has no direction to add.
+					for (uint32_t c2 = 0; c2 < 3; c2++) {
+						for (uint32_t i = 0; i < 3; i++) {
+							(*sums[g])[place[corner[c2]] * 3 + uint32_t(i)] += n[i] / length;
+						}
+					}
+				}
+			}
+
+			for (uint32_t f = 0; f < faces; f++) {
+				uint32_t corner[3];
+				if (!corners_of(f, corner)) {
+					continue;
+				}
+				int material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
+				uint32_t g = uint32_t((material >= 0) ? group_of_material[uint32_t(material)] : default_group);
+				triangle_group& group = *node.groups[g];
+				material3ds* paint = material >= 0 ? scene.materials[uint32_t(material)] : nullptr;
+
+				for (int c = 0; c < 3; c++) {
+					uint32_t v = corner[c];
+					int& slot = (*made[g])[v];
+					if (slot < 0) {
+						vertex_info out;
+						vector3 n = {(*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2]};
+						float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+						if (length > 1e-20f) {
+							for (uint32_t i = 0; i < 3; i++) {
+								n[i] /= length;
+							}
+						} else {
+							n[0] = 0;
+							n[1] = 1;
+							n[2] = 0;
+						}
+						vector2 uv = {0, 0};
+						if (v * 2 + 1 < mesh.uvs.size) {
+							uv[0] = mesh.uvs[v * 2];
+							uv[1] = mesh.uvs[v * 2 + 1];
+							if (paint) {
+								// The tiling and the turn of the material, which move the picture over the faces.
+								float u = uv[0] * paint->tile[0], w = uv[1] * paint->tile[1];
+								float a = paint->angle * pi / 180.0f, cs = cosf(a), sn = sinf(a);
+								uv[0] = u * cs - w * sn + paint->offset[0];
+								uv[1] = u * sn + w * cs + paint->offset[1];
+							}
+							uv[1] = 1 - uv[1]; // Pictures in 3D Studio start at the bottom.
+						}
+						for (uint32_t i = 0; i < 3; i++) {
+							out.pos[i] = position[v * 3 + uint32_t(i)];
+							out.normal[i] = n[i];
+						}
+						out.uv[0] = out.uv2[0] = uv[0];
+						out.uv[1] = out.uv2[1] = uv[1];
+						slot = int(node.vertices.size);
+						node.vertices.push(out);
+					}
+					group.indices.push(uint32_t(slot));
+				}
+			}
+			for (uint32_t g = 0; g < sums.size; g++) {
+				sums[g]->release();
+				delete sums[g];
+				made[g]->release();
+				delete made[g];
+			}
+			sums.release();
+			made.release();
+			position.release();
+			order.release();
+			place.release();
+			group_of_material.release();
+		}
+
+		static void set_rotation_keys(node_info& out, track const & rot) {
+			buffer<matrix3x3> turns;
+			rotations(rot, turns);
+			for (uint32_t k = 0; k < rot.count(); k++) {
 				key4 key = {};
-				key.frame = frames[i] - shift;
-				turn(frames[i], key.q);
+				key.frame = rot.at(k)[0];
+				key.q = quaternion_of(turns[k]);
 				out.rot_keys.push(key);
 			}
-			if (out.rot_keys.size) {
-				out.rot = out.rot_keys[0].q;
-			}
-		}
-		frames.release();
-	}
-
-	static void set_light(node_info& out, object3ds const& light, node3ds* tag)
-	{
-		out.light = light.has_target ? 3 : 2;
-		vector3 color;
-		color = light.color;
-		if (tag && tag->color.count()) {
-			evaluate(tag->color, tag->color.at(0)[0], color.data());
-		}
-		for (uint32_t c = 0; c < 3; c++) {
-			float v = color[c] * light.multiplier;
-			out.light_color[c] = v < 0 ? 0 : (v > 1 ? 1 : v);
-		}
-		if (light.range > 0) {
-			out.light_range = light.range;
-		}
-		float hot = light.hotspot, fall = light.falloff;
-		if (tag && tag->hot.count()) {
-			hot = tag->hot.at(0)[1];
-		}
-		if (tag && tag->fall.count()) {
-			fall = tag->fall.at(0)[1];
-		}
-		out.light_cone[0] = hot;
-		out.light_cone[1] = fall > hot ? fall : hot;
-		out.hidden        = light.off;
-	}
-
-	static int find_object(scene3ds& scene, const char* name, int kind)
-	{
-		for (uint32_t i = 0; name && (i < scene.objects.size); i++) {
-			if (scene.objects[i]->name && !strcmp(scene.objects[i]->name, name) && (scene.objects[i]->kind == kind)) {
-				return int(i);
-			}
-		}
-		return -1;
-	}
-
-	static int find_node(scene3ds& scene, int id)
-	{
-		for (uint32_t i = 0; i < scene.nodes.size; i++) {
-			if (scene.nodes[i]->id == id) {
-				return int(i);
-			}
-		}
-		return -1;
-	}
-
-	// A light or camera that is not in the keyframes stays where it is.
-	static void add_loose(model& m, object3ds& o)
-	{
-		node_info* n = add_node(m, 0, o.name);
-		n->pos = swap_point(o.position);
-		if (o.kind == 1) {
-			set_light(*n, o, nullptr);
-		}
-		if (o.has_target) {
-			node3ds empty;
-			aim(*n, empty, nullptr, &o, 0);
-		}
-	}
-} // namespace studio3d
-
-bool read_3ds(const uint8_t* data, size_t size, model& m)
-{
-	reader r = { data, size, 0, false };
-	if (studio3d::u16(r) != 0x4D4D) {
-		return false;
-	}
-	uint32_t length = studio3d::u32(r);
-	size_t   end    = (length >= 6 && length <= size) ? length : size;
-
-	studio3d::scene3ds scene;
-	read_scene(r, end, scene);
-	if (r.failed) {
-		scene.release();
-		return false;
-	}
-
-	make_brushes(scene, m);
-	studio3d::add_node(m, -1, nullptr); // What everything hangs from.
-	float shift = scene.has_range ? scene.first : 0;
-
-	// Nodes of the keyframes whose parents are in the file, with the parents first.
-	buffer<int> order;
-	for (uint32_t i = 0; i < scene.nodes.size; i++) {
-		studio3d::node3ds& n = *scene.nodes[i];
-		n.parent   = (n.parent >= 0 && find_node(scene, n.parent) >= 0 && n.parent != n.id) ? n.parent : -1;
-		// Targets of lights and cameras are not nodes of their own.
-		if ((n.tag == 0xB004) || (n.tag == 0xB006)) {
-			continue;
-		}
-		if (n.tag == 0xB003 || n.tag == 0xB005 || n.tag == 0xB007) {
-			for (uint32_t t = 0; t < scene.nodes.size; t++) {
-				studio3d::node3ds& other = *scene.nodes[t];
-				if (((other.tag == 0xB004 && n.tag == 0xB003) || (other.tag == 0xB006 && n.tag != 0xB003)) && other.name && n.name && !strcmp(other.name, n.name)) {
-					n.target = int(t);
-				}
-			}
-		}
-	}
-	for (bool progress = true; progress;) {
-		progress = false;
-		for (uint32_t i = 0; i < scene.nodes.size; i++) {
-			studio3d::node3ds& n = *scene.nodes[i];
-			if (n.placed || n.tag == 0xB004 || n.tag == 0xB006) {
-				continue;
-			}
-			int parent = n.parent >= 0 ? find_node(scene, n.parent) : -1;
-			if (parent >= 0 && (scene.nodes[uint32_t(parent)]->tag == 0xB004 || scene.nodes[uint32_t(parent)]->tag == 0xB006)) {
-				parent = -1;
-			}
-			if ((parent >= 0) && !scene.nodes[uint32_t(parent)]->placed) {
-				continue;
-			}
-			n.placed = true;
-			order.push(int(i));
-			progress = true;
-		}
-	}
-	// A loop of parents has no first: they hang from the model instead.
-	for (uint32_t i = 0; i < scene.nodes.size; i++) {
-		studio3d::node3ds& n = *scene.nodes[i];
-		if (!n.placed && n.tag != 0xB004 && n.tag != 0xB006) {
-			n.parent = -1;
-			n.placed = true;
-			order.push(int(i));
-		}
-	}
-
-	buffer<char> mesh_used;
-	for (uint32_t i = 0; i < scene.objects.size; i++) {
-		mesh_used.push(0);
-	}
-
-	for (uint32_t o = 0; o < order.size; o++) {
-		studio3d::node3ds& tag = *scene.nodes[uint32_t(order[o])];
-		int      parent_tag = tag.parent >= 0 ? find_node(scene, tag.parent) : -1;
-		studio3d::node3ds* up         = parent_tag >= 0 ? scene.nodes[uint32_t(parent_tag)] : nullptr;
-		bool     dummy      = tag.name && !strcmp(tag.name, "$$$DUMMY");
-		const char* name    = dummy ? tag.instance : tag.name;
-
-		// Where the node is in the first frame, which is also how it is for what hangs from it.
-		vector3   pos = { 0, 0, 0 }, scale = { 1, 1, 1 };
-		matrix3x3 turn   = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-		int   kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
-		int   object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
-		tag.object   = object;
-		if (tag.pos.count()) {
-			pos = vector3::from(tag.pos.at(0) + 1);
-		} else if ((object >= 0) && kind) {
-			pos = scene.objects[uint32_t(object)]->position;
-		}
-		if (tag.scale.count()) {
-			scale = vector3::from(tag.scale.at(0) + 1);
-		}
-		if (tag.rot.count()) {
-			buffer<matrix3x3> turns;
-			rotations(tag.rot, turns);
-			turn = turns[0];
 			turns.release();
 		}
-		matrix4x4 local = studio3d::matrix_of(pos, scale, turn);
-		tag.world = up ? up->world * local : local;
 
-		node_info* out = studio3d::add_node(m, up ? up->made : 0, name);
-		tag.made       = int(m.nodes.size) - 1;
-		out->hidden    = (tag.flags & 0x800) != 0;
-		set_pose(*out, tag, shift, pos, scale, turn);
-
-		if (kind == 0 && object >= 0) {
-			matrix4x4 inverse = affine_inverse(tag.world);
-			make_mesh(scene, scene.objects[uint32_t(object)]->mesh, &inverse, *out);
-			mesh_used[uint32_t(object)] = 1;
-		} else if (kind) {
-			if (kind == 1 && object >= 0) {
-				set_light(*out, *scene.objects[uint32_t(object)], &tag);
+		// The turn of something that looks at a target, from where it is, and rolled around the way that it looks (in degrees).
+		static quaternion look_at(vector3 from, vector3 to, float roll) {
+			float dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+			float flat = sqrtf(dx * dx + dz * dz);
+			vector3 euler = {0, 0, -roll};
+			if (flat > 1e-9f || fabsf(dy) > 1e-9f) {
+				euler[0] = atan2f(-dy, flat) * 180.0f / pi;
+				euler[1] = flat > 1e-9f ? atan2f(-dx, dz) * 180.0f / pi : 0;
 			}
-			// Cameras and lights keep their turn from the target, not from the rotation of the tag.
-			bool looks = kind == 2 || (object >= 0 && scene.objects[uint32_t(object)]->has_target) || tag.tag == 0xB007;
-			if (looks) {
-				out->rot_keys.release();
-				aim(*out, tag, tag.target >= 0 ? scene.nodes[uint32_t(tag.target)] : nullptr, object >= 0 ? scene.objects[uint32_t(object)] : nullptr, shift);
-				if (tag.tag == 0xB007 && out->light == 2) {
-					out->light = 3;
+			return rotation_to_quaternion(euler_to_rotation(euler));
+		}
+
+		static vector3 swap_point(vector3 in) {
+			return {in[0], in[2], in[1]};
+		}
+
+		static node_info* add_node(model& m, int parent, const char* name) {
+			node_info* n = new node_info();
+			n->parent = parent;
+			n->name = copy_string(name);
+			m.nodes.push(n);
+			return n;
+		}
+
+		// The keys and the first pose of a node, from the tracks of a tag.
+		static void set_pose(node_info& out, node3ds& tag, float shift, vector3 pos, vector3 scale, matrix3x3 const & rotation) {
+			out.pos = swap_point(pos);
+			out.scale = swap_point(scale);
+			out.rot = quaternion_of(rotation);
+			for (uint32_t k = 0; k < tag.pos.count(); k++) {
+				key3 key = {tag.pos.at(k)[0] - shift, swap_point(vector3::from(tag.pos.at(k) + 1))};
+				out.pos_keys.push(key);
+			}
+			for (uint32_t k = 0; k < tag.scale.count(); k++) {
+				key3 key = {tag.scale.at(k)[0] - shift, swap_point(vector3::from(tag.scale.at(k) + 1))};
+				out.scale_keys.push(key);
+			}
+			set_rotation_keys(out, tag.rot);
+			for (uint32_t k = 0; k < out.rot_keys.size; k++) {
+				out.rot_keys[k].frame -= shift;
+			}
+		}
+
+		// Lights and cameras that look at a target are turned at it, in the frames where the light or the target move.
+		static void aim(node_info& out, node3ds& tag, node3ds* target, object3ds* definition, float shift) {
+			vector3 pos = {0, 0, 0}, at = {0, 0, 0};
+			float roll = 0;
+			if (definition) {
+				pos = definition->position;
+				at = definition->target;
+				roll = definition->bank;
+			}
+			buffer<float> frames;
+			for (uint32_t k = 0; k < tag.pos.count(); k++)
+				frames.push(tag.pos.at(k)[0]);
+			if (target) {
+				for (uint32_t k = 0; k < target->pos.count(); k++)
+					frames.push(target->pos.at(k)[0]);
+			}
+			for (uint32_t k = 0; k < tag.roll.count(); k++)
+				frames.push(tag.roll.at(k)[0]);
+
+			auto turn = [&](float frame, quaternion& q) {
+				vector3 p, t;
+				float r = roll;
+				p = pos;
+				t = at;
+				evaluate(tag.pos, frame, p.data());
+				if (target) {
+					evaluate(target->pos, frame, t.data());
+				}
+				evaluate(tag.roll, frame, &r);
+				q = look_at({p.x, p.z, p.y}, {t.x, t.z, t.y}, r);
+			};
+
+			if (tag.pos.count() <= 1 && (!target || target->pos.count() <= 1) && tag.roll.count() <= 1) {
+				turn(0, out.rot);
+			} else {
+				// Keys at each frame that something moves, sorted.
+				for (uint32_t i = 1; i < frames.size; i++) {
+					for (uint32_t j = i; (j > 0) && (frames[j - 1] > frames[j]); j--) {
+						float t = frames[j];
+						frames[j] = frames[j - 1];
+						frames[j - 1] = t;
+					}
+				}
+				for (uint32_t i = 0; i < frames.size; i++) {
+					if ((i > 0) && (frames[i] == frames[i - 1])) {
+						continue;
+					}
+					key4 key = {};
+					key.frame = frames[i] - shift;
+					turn(frames[i], key.q);
+					out.rot_keys.push(key);
+				}
+				if (out.rot_keys.size) {
+					out.rot = out.rot_keys[0].q;
 				}
 			}
-			if (object >= 0) {
+			frames.release();
+		}
+
+		static void set_light(node_info& out, object3ds const & light, node3ds* tag) {
+			out.light = light.has_target ? 3 : 2;
+			vector3 color;
+			color = light.color;
+			if (tag && tag->color.count()) {
+				evaluate(tag->color, tag->color.at(0)[0], color.data());
+			}
+			for (uint32_t c = 0; c < 3; c++) {
+				float v = color[c] * light.multiplier;
+				out.light_color[c] = v < 0 ? 0 : (v > 1 ? 1 : v);
+			}
+			if (light.range > 0) {
+				out.light_range = light.range;
+			}
+			float hot = light.hotspot, fall = light.falloff;
+			if (tag && tag->hot.count()) {
+				hot = tag->hot.at(0)[1];
+			}
+			if (tag && tag->fall.count()) {
+				fall = tag->fall.at(0)[1];
+			}
+			out.light_cone[0] = hot;
+			out.light_cone[1] = fall > hot ? fall : hot;
+			out.hidden = light.off;
+		}
+
+		static int find_object(scene3ds& scene, const char* name, int kind) {
+			for (uint32_t i = 0; name && (i < scene.objects.size); i++) {
+				if (scene.objects[i]->name && !strcmp(scene.objects[i]->name, name) && (scene.objects[i]->kind == kind)) {
+					return int(i);
+				}
+			}
+			return -1;
+		}
+
+		static int find_node(scene3ds& scene, int id) {
+			for (uint32_t i = 0; i < scene.nodes.size; i++) {
+				if (scene.nodes[i]->id == id) {
+					return int(i);
+				}
+			}
+			return -1;
+		}
+
+		// A light or camera that is not in the keyframes stays where it is.
+		static void add_loose(model& m, object3ds& o) {
+			node_info* n = add_node(m, 0, o.name);
+			n->pos = swap_point(o.position);
+			if (o.kind == 1) {
+				set_light(*n, o, nullptr);
+			}
+			if (o.has_target) {
+				node3ds empty;
+				aim(*n, empty, nullptr, &o, 0);
+			}
+		}
+	} // namespace studio3d
+
+	bool read_3ds(const uint8_t* data, size_t size, model& m) {
+		reader r = {data, size, 0, false};
+		if (studio3d::u16(r) != 0x4D4D) {
+			return false;
+		}
+		uint32_t length = studio3d::u32(r);
+		size_t end = (length >= 6 && length <= size) ? length : size;
+
+		studio3d::scene3ds scene;
+		read_scene(r, end, scene);
+		if (r.failed) {
+			scene.release();
+			return false;
+		}
+
+		make_brushes(scene, m);
+		studio3d::add_node(m, -1, nullptr); // What everything hangs from.
+		float shift = scene.has_range ? scene.first : 0;
+
+		// Nodes of the keyframes whose parents are in the file, with the parents first.
+		buffer<int> order;
+		for (uint32_t i = 0; i < scene.nodes.size; i++) {
+			studio3d::node3ds& n = *scene.nodes[i];
+			n.parent = (n.parent >= 0 && find_node(scene, n.parent) >= 0 && n.parent != n.id) ? n.parent : -1;
+			// Targets of lights and cameras are not nodes of their own.
+			if ((n.tag == 0xB004) || (n.tag == 0xB006)) {
+				continue;
+			}
+			if (n.tag == 0xB003 || n.tag == 0xB005 || n.tag == 0xB007) {
+				for (uint32_t t = 0; t < scene.nodes.size; t++) {
+					studio3d::node3ds& other = *scene.nodes[t];
+					if (((other.tag == 0xB004 && n.tag == 0xB003) || (other.tag == 0xB006 && n.tag != 0xB003)) && other.name && n.name && !strcmp(other.name, n.name)) {
+						n.target = int(t);
+					}
+				}
+			}
+		}
+		for (bool progress = true; progress;) {
+			progress = false;
+			for (uint32_t i = 0; i < scene.nodes.size; i++) {
+				studio3d::node3ds& n = *scene.nodes[i];
+				if (n.placed || n.tag == 0xB004 || n.tag == 0xB006) {
+					continue;
+				}
+				int parent = n.parent >= 0 ? find_node(scene, n.parent) : -1;
+				if (parent >= 0 && (scene.nodes[uint32_t(parent)]->tag == 0xB004 || scene.nodes[uint32_t(parent)]->tag == 0xB006)) {
+					parent = -1;
+				}
+				if ((parent >= 0) && !scene.nodes[uint32_t(parent)]->placed) {
+					continue;
+				}
+				n.placed = true;
+				order.push(int(i));
+				progress = true;
+			}
+		}
+		// A loop of parents has no first: they hang from the model instead.
+		for (uint32_t i = 0; i < scene.nodes.size; i++) {
+			studio3d::node3ds& n = *scene.nodes[i];
+			if (!n.placed && n.tag != 0xB004 && n.tag != 0xB006) {
+				n.parent = -1;
+				n.placed = true;
+				order.push(int(i));
+			}
+		}
+
+		buffer<char> mesh_used;
+		for (uint32_t i = 0; i < scene.objects.size; i++) {
+			mesh_used.push(0);
+		}
+
+		for (uint32_t o = 0; o < order.size; o++) {
+			studio3d::node3ds& tag = *scene.nodes[uint32_t(order[o])];
+			int parent_tag = tag.parent >= 0 ? find_node(scene, tag.parent) : -1;
+			studio3d::node3ds* up = parent_tag >= 0 ? scene.nodes[uint32_t(parent_tag)] : nullptr;
+			bool dummy = tag.name && !strcmp(tag.name, "$$$DUMMY");
+			const char* name = dummy ? tag.instance : tag.name;
+
+			// Where the node is in the first frame, which is also how it is for what hangs from it.
+			vector3 pos = {0, 0, 0}, scale = {1, 1, 1};
+			matrix3x3 turn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+			int kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
+			int object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
+			tag.object = object;
+			if (tag.pos.count()) {
+				pos = vector3::from(tag.pos.at(0) + 1);
+			} else if ((object >= 0) && kind) {
+				pos = scene.objects[uint32_t(object)]->position;
+			}
+			if (tag.scale.count()) {
+				scale = vector3::from(tag.scale.at(0) + 1);
+			}
+			if (tag.rot.count()) {
+				buffer<matrix3x3> turns;
+				rotations(tag.rot, turns);
+				turn = turns[0];
+				turns.release();
+			}
+			matrix4x4 local = studio3d::matrix_of(pos, scale, turn);
+			tag.world = up ? up->world * local : local;
+
+			node_info* out = studio3d::add_node(m, up ? up->made : 0, name);
+			tag.made = int(m.nodes.size) - 1;
+			out->hidden = (tag.flags & 0x800) != 0;
+			set_pose(*out, tag, shift, pos, scale, turn);
+
+			if (kind == 0 && object >= 0) {
+				matrix4x4 inverse = affine_inverse(tag.world);
+				make_mesh(scene, scene.objects[uint32_t(object)]->mesh, &inverse, *out);
 				mesh_used[uint32_t(object)] = 1;
+			} else if (kind) {
+				if (kind == 1 && object >= 0) {
+					set_light(*out, *scene.objects[uint32_t(object)], &tag);
+				}
+				// Cameras and lights keep their turn from the target, not from the rotation of the tag.
+				bool looks = kind == 2 || (object >= 0 && scene.objects[uint32_t(object)]->has_target) || tag.tag == 0xB007;
+				if (looks) {
+					out->rot_keys.release();
+					aim(*out, tag, tag.target >= 0 ? scene.nodes[uint32_t(tag.target)] : nullptr, object >= 0 ? scene.objects[uint32_t(object)] : nullptr, shift);
+					if (tag.tag == 0xB007 && out->light == 2) {
+						out->light = 3;
+					}
+				}
+				if (object >= 0) {
+					mesh_used[uint32_t(object)] = 1;
+				}
 			}
 		}
-	}
 
-	// Whatever has no tag stays where the file has it.
-	for (uint32_t i = 0; i < scene.objects.size; i++) {
-		if (mesh_used[i]) {
-			continue;
-		}
-		studio3d::object3ds& o = *scene.objects[i];
-		if (o.kind == 0) {
-			if (o.mesh.faces.size) {
-				node_info* n = studio3d::add_node(m, 0, o.name);
-				make_mesh(scene, o.mesh, nullptr, *n);
+		// Whatever has no tag stays where the file has it.
+		for (uint32_t i = 0; i < scene.objects.size; i++) {
+			if (mesh_used[i]) {
+				continue;
 			}
-		} else {
-			add_loose(m, o);
+			studio3d::object3ds& o = *scene.objects[i];
+			if (o.kind == 0) {
+				if (o.mesh.faces.size) {
+					node_info* n = studio3d::add_node(m, 0, o.name);
+					make_mesh(scene, o.mesh, nullptr, *n);
+				}
+			} else {
+				add_loose(m, o);
+			}
 		}
-	}
 
-	// How long it plays, in frames.
-	float last = 0;
-	for (uint32_t i = 1; i < m.nodes.size; i++) {
-		node_info& n = *m.nodes[i];
-		for (uint32_t k = 0; k < n.pos_keys.size; k++) last = fmaxf(last, n.pos_keys[k].frame);
-		for (uint32_t k = 0; k < n.scale_keys.size; k++) last = fmaxf(last, n.scale_keys[k].frame);
-		for (uint32_t k = 0; k < n.rot_keys.size; k++) last = fmaxf(last, n.rot_keys[k].frame);
-	}
-	m.frames = scene.has_range ? scene.last - scene.first : last;
-	m.fps    = 30;
+		// How long it plays, in frames.
+		float last = 0;
+		for (uint32_t i = 1; i < m.nodes.size; i++) {
+			node_info& n = *m.nodes[i];
+			for (uint32_t k = 0; k < n.pos_keys.size; k++)
+				last = fmaxf(last, n.pos_keys[k].frame);
+			for (uint32_t k = 0; k < n.scale_keys.size; k++)
+				last = fmaxf(last, n.scale_keys[k].frame);
+			for (uint32_t k = 0; k < n.rot_keys.size; k++)
+				last = fmaxf(last, n.rot_keys[k].frame);
+		}
+		m.frames = scene.has_range ? scene.last - scene.first : last;
+		m.fps = 30;
 
-	mesh_used.release();
-	order.release();
-	scene.release();
-	return m.nodes.size > 1;
-}
+		mesh_used.release();
+		order.release();
+		scene.release();
+		return m.nodes.size > 1;
+	}
 } // namespace bb::models

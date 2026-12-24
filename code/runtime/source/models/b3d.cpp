@@ -14,10 +14,9 @@
 // The .b3d files of Blitz3D: a tree of chunks (textures, brushes, then nested nodes with their meshes, bones and keys) that is read into a
 // model (models/internal.hpp), which models/build.cpp makes into entities.
 
-#include "models/internal.hpp"
-#include "core/memory.h"
-
 #include <string.h>
+#include "core/memory.h"
+#include "models/internal.hpp"
 
 namespace bb::models {
 	// How many nodes can hang from each other. A file says how its nodes are nested, and a file that is nothing but nested nodes has
@@ -27,19 +26,17 @@ namespace bb::models {
 	// The most that Blitz3D makes: 8 sets of texture coordinates, with up to 4 numbers each, and 8 textures for a brush.
 	constexpr int max_sets = 8, max_set_size = 4, max_brush_textures = 8;
 
-
 	static void read_node(reader& r, size_t end, model& m, int parent, int depth);
 
-	static void read_mesh(reader& r, size_t end, node_info& node)
-	{
-		node.has_mesh   = true;
+	static void read_mesh(reader& r, size_t end, node_info& node) {
+		node.has_mesh = true;
 		node.mesh_brush = r.read_int();
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char    tag[5] = { 0, 0, 0, 0, 0 };
+			char tag[5] = {0, 0, 0, 0, 0};
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
-			int32_t size  = r.read_int();
-			size_t  stop  = r.pos + size_t(size);
+			int32_t size = r.read_int();
+			size_t stop = r.pos + size_t(size);
 			if ((size < 0) || (stop > end)) {
 				r.failed = true;
 				return;
@@ -85,7 +82,7 @@ namespace bb::models {
 				}
 			} else if (!strcmp(tag, "TRIS")) {
 				triangle_group* group = new triangle_group();
-				group->brush          = r.read_int();
+				group->brush = r.read_int();
 				while ((r.pos + 12 <= stop) && !r.failed) {
 					for (uint32_t i = 0; i < 3; i++) {
 						group->indices.push(uint32_t(r.read_int()));
@@ -97,29 +94,31 @@ namespace bb::models {
 		}
 	}
 
-	static void read_node(reader& r, size_t end, model& m, int parent, int depth)
-	{
+	static void read_node(reader& r, size_t end, model& m, int parent, int depth) {
 		if (depth > max_depth) {
 			r.failed = true;
 			return;
 		}
 		node_info* node = new node_info();
-		node->parent    = parent;
-		node->name      = r.read_string();
-		for (uint32_t i = 0; i < 3; i++) node->pos[i] = r.read_float();
-		for (uint32_t i = 0; i < 3; i++) node->scale[i] = r.read_float();
+		node->parent = parent;
+		node->name = r.read_string();
+		for (uint32_t i = 0; i < 3; i++)
+			node->pos[i] = r.read_float();
+		for (uint32_t i = 0; i < 3; i++)
+			node->scale[i] = r.read_float();
 		float wxyz[4];
-		for (uint32_t i = 0; i < 4; i++) wxyz[i] = r.read_float();
+		for (uint32_t i = 0; i < 4; i++)
+			wxyz[i] = r.read_float();
 		node->rot = quaternion::from_wxyz(wxyz);
 		int index = int(m.nodes.size);
 		m.nodes.push(node);
 
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char tag[5] = { 0, 0, 0, 0, 0 };
+			char tag[5] = {0, 0, 0, 0, 0};
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t size = r.read_int();
-			size_t  stop = r.pos + size_t(size);
+			size_t stop = r.pos + size_t(size);
 			if ((size < 0) || (stop > end)) {
 				r.failed = true;
 				return;
@@ -137,26 +136,30 @@ namespace bb::models {
 				while ((r.pos + 4 <= stop) && !r.failed) {
 					float frame = float(r.read_int());
 					if (flags & 1) {
-						key3 k = { frame, { r.read_float(), r.read_float(), r.read_float() } };
+						key3 k = {
+							frame, {r.read_float(), r.read_float(), r.read_float()}
+						};
 						node->pos_keys.push(k);
 					}
 					if (flags & 2) {
-						key3 k = { frame, { r.read_float(), r.read_float(), r.read_float() } };
+						key3 k = {
+							frame, {r.read_float(), r.read_float(), r.read_float()}
+						};
 						node->scale_keys.push(k);
 					}
 					if (flags & 4) {
-						float wxyz[4] = { r.read_float(), r.read_float(), r.read_float(), r.read_float() };
-						key4  k       = { frame, quaternion::from_wxyz(wxyz) };
+						float wxyz[4] = {r.read_float(), r.read_float(), r.read_float(), r.read_float()};
+						key4 k = {frame, quaternion::from_wxyz(wxyz)};
 						node->rot_keys.push(k);
 					}
 				}
 			} else if (!strcmp(tag, "ANIM")) {
 				r.read_int(); // Flags
 				float frames = float(r.read_int());
-				float fps    = r.read_float();
+				float fps = r.read_float();
 				if (index == 0) {
 					m.frames = frames;
-					m.fps    = fps > 0 ? fps : 60;
+					m.fps = fps > 0 ? fps : 60;
 				}
 			} else if (!strcmp(tag, "NODE")) {
 				read_node(r, stop, m, index, depth + 1);
@@ -165,22 +168,21 @@ namespace bb::models {
 		}
 	}
 
-	bool read_b3d(const uint8_t* data, size_t got, model& m)
-	{
-		reader r = { data, got, 0, false };
+	bool read_b3d(const uint8_t* data, size_t got, model& m) {
+		reader r = {data, got, 0, false};
 		r.pos = 4;
 		int32_t size = r.read_int();
-		size_t  end  = 8 + size_t(size);
+		size_t end = 8 + size_t(size);
 		if (end > got) {
 			end = got;
 		}
 		r.read_int(); // Version
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char tag[5] = { 0, 0, 0, 0, 0 };
+			char tag[5] = {0, 0, 0, 0, 0};
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t chunk = r.read_int();
-			size_t  stop  = r.pos + size_t(chunk);
+			size_t stop = r.pos + size_t(chunk);
 			if ((chunk < 0) || (stop > end)) {
 				r.failed = true;
 				break;
@@ -188,7 +190,7 @@ namespace bb::models {
 			if (!strcmp(tag, "TEXS")) {
 				while ((r.pos < stop) && !r.failed) {
 					tex_info t;
-					t.name  = r.read_string();
+					t.name = r.read_string();
 					t.flags = r.read_int();
 					r.read_int(); // Blend
 					for (uint32_t i = 0; i < 5; i++) {
@@ -205,10 +207,11 @@ namespace bb::models {
 				while ((r.pos < stop) && !r.failed) {
 					brush_info b;
 					bb_free(r.read_string());
-					for (uint32_t i = 0; i < 4; i++) b.color[i] = r.read_float();
+					for (uint32_t i = 0; i < 4; i++)
+						b.color[i] = r.read_float();
 					b.shininess = r.read_float();
-					b.blend     = r.read_int();
-					b.fx        = r.read_int();
+					b.blend = r.read_int();
+					b.fx = r.read_int();
 					for (int i = 0; i < textures; i++) {
 						int t = r.read_int();
 						if (i == 0) {

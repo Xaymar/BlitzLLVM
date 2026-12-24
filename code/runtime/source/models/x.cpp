@@ -22,1580 +22,1590 @@
 // triangles with the same material share a surface, and only the animation keys of the frames are used (there are no bones, a mesh
 // moves with its frame). LoaderMatrix is applied to the vertices, normals, frames and keys.
 
-#include "models/internal.hpp"
-
 #include <ctype.h>
+#include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
 namespace bb::models {
-namespace x {
-	////////////////////////////////////////////////////////////////////////////
-	// Compressed files: raw deflate in blocks, where a block can refer to what the blocks before it gave.
-	////////////////////////////////////////////////////////////////////////////
-	struct huffman {
-		uint16_t count[16];
-		uint16_t symbol[288];
-	};
+	namespace x {
+		////////////////////////////////////////////////////////////////////////////
+		// Compressed files: raw deflate in blocks, where a block can refer to what the blocks before it gave.
+		////////////////////////////////////////////////////////////////////////////
+		struct huffman {
+			uint16_t count[16];
+			uint16_t symbol[288];
+		};
 
-	struct inflater {
-		const uint8_t*   source;
-		size_t           size, pos = 0;
-		uint32_t         bit_buffer = 0;
-		int              bit_count  = 0;
-		bool             failed     = false;
-		buffer<uint8_t>* out;
+		struct inflater {
+			const uint8_t* source;
+			size_t size, pos = 0;
+			uint32_t bit_buffer = 0;
+			int bit_count = 0;
+			bool failed = false;
+			buffer<uint8_t>* out;
 
-		int bit()
-		{
-			if (!bit_count) {
-				if (pos >= size) {
-					failed = true;
-					return 0;
-				}
-				bit_buffer = source[pos++];
-				bit_count  = 8;
-			}
-			int b = int(bit_buffer & 1);
-			bit_buffer >>= 1;
-			bit_count--;
-			return b;
-		}
-
-		uint32_t bits(int count)
-		{
-			uint32_t v = 0;
-			for (int i = 0; i < count; i++) {
-				v |= uint32_t(bit()) << i;
-			}
-			return v;
-		}
-	};
-
-	static const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-	static const uint16_t length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-	static const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-	static const uint16_t dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
-
-	// False if the lengths give more codes than there can be.
-	static bool build_huffman(huffman& h, const uint16_t* length, int n)
-	{
-		memset(h.count, 0, sizeof(h.count));
-		for (int s = 0; s < n; s++) {
-			h.count[length[s]]++;
-		}
-		int left = 1;
-		for (int len = 1; len < 16; len++) {
-			left <<= 1;
-			left -= h.count[len];
-			if (left < 0) {
-				return false;
-			}
-		}
-		uint16_t offset[16];
-		offset[1] = 0;
-		for (int len = 1; len < 15; len++) {
-			offset[len + 1] = uint16_t(offset[len] + h.count[len]);
-		}
-		for (int s = 0; s < n; s++) {
-			if (length[s]) {
-				h.symbol[offset[length[s]]++] = uint16_t(s);
-			}
-		}
-		return true;
-	}
-
-	static int decode(inflater& z, huffman const& h)
-	{
-		int code = 0, first = 0, index = 0;
-		for (int len = 1; len < 16; len++) {
-			code |= z.bit();
-			int count = h.count[len];
-			if (code - count < first) {
-				return h.symbol[index + (code - first)];
-			}
-			index += count;
-			first += count;
-			first <<= 1;
-			code <<= 1;
-			if (z.failed) {
-				return -1;
-			}
-		}
-		return -1;
-	}
-
-	// What a compressed file may give: a few bytes can say that a thousand times as much is to be repeated, which is how a file that is a
-	// few hundred KiB takes all of the memory. Models are far from this size.
-	static constexpr size_t max_inflated = size_t(256) * 1024 * 1024;
-
-	static bool inflate_codes(inflater& z, huffman const& lengths, huffman const& distances)
-	{
-		for (;;) {
-			int symbol = decode(z, lengths);
-			if (symbol < 0) {
-				return false;
-			}
-			if (symbol < 256) {
-				if (z.out->size >= max_inflated) {
-					return false;
-				}
-				z.out->push(uint8_t(symbol));
-			} else if (symbol == 256) {
-				return true;
-			} else {
-				symbol -= 257;
-				if (symbol >= 29) {
-					return false;
-				}
-				uint32_t length = length_base[symbol] + z.bits(length_extra[symbol]);
-				int      d      = decode(z, distances);
-				if ((d < 0) || (d >= 30)) {
-					return false;
-				}
-				uint32_t distance = dist_base[d] + z.bits(dist_extra[d]);
-				if ((distance > z.out->size) || z.failed || (length > max_inflated - z.out->size)) {
-					return false;
-				}
-				for (uint32_t i = 0; i < length; i++) {
-					uint8_t copy = (*z.out)[z.out->size - distance]; // push can move the buffer, so this is not a reference
-					z.out->push(copy);
-				}
-			}
-		}
-	}
-
-	// Inflates a stream of deflate blocks, adding to what is in out. Gives how many bytes of the source it used, or -1.
-	static long inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out)
-	{
-		inflater z;
-		z.source = source;
-		z.size   = size;
-		z.out    = &out;
-		int last;
-		do {
-			last     = z.bit();
-			int type = int(z.bits(2));
-			if (z.failed) {
-				return -1;
-			}
-			if (type == 0) {
-				z.bit_count = 0;
-				if (z.pos + 4 > size) {
-					return -1;
-				}
-				uint32_t length = uint32_t(source[z.pos] | (source[z.pos + 1] << 8));
-				z.pos += 4;
-				if ((z.pos + length > size) || (length > max_inflated - out.size)) {
-					return -1;
-				}
-				for (uint32_t i = 0; i < length; i++) {
-					out.push(source[z.pos + i]);
-				}
-				z.pos += length;
-			} else if (type == 1) {
-				// The tables are made once, also when loaders on several threads need them at the same time.
-				struct fixed_tables {
-					huffman lengths, distances;
-					fixed_tables()
-					{
-						uint16_t l[288];
-						int      s = 0;
-						for (; s < 144; s++) l[s] = 8;
-						for (; s < 256; s++) l[s] = 9;
-						for (; s < 280; s++) l[s] = 7;
-						for (; s < 288; s++) l[s] = 8;
-						build_huffman(lengths, l, 288);
-						for (s = 0; s < 30; s++) l[s] = 5;
-						build_huffman(distances, l, 30);
-					}
-				};
-				static const fixed_tables fixed;
-				if (!inflate_codes(z, fixed.lengths, fixed.distances)) {
-					return -1;
-				}
-			} else if (type == 2) {
-				static const uint8_t order[19] = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
-				int                  nlen = int(z.bits(5)) + 257, ndist = int(z.bits(5)) + 1, ncode = int(z.bits(4)) + 4;
-				if ((nlen > 286) || (ndist > 30)) {
-					return -1;
-				}
-				uint16_t lengths[320] = {};
-				for (int i = 0; i < ncode; i++) {
-					lengths[order[i]] = uint16_t(z.bits(3));
-				}
-				huffman code;
-				if (z.failed || !build_huffman(code, lengths, 19)) {
-					return -1;
-				}
-				int index = 0;
-				memset(lengths, 0, sizeof(lengths));
-				while (index < nlen + ndist) {
-					int symbol = decode(z, code);
-					if (symbol < 0) {
-						return -1;
-					}
-					if (symbol < 16) {
-						lengths[index++] = uint16_t(symbol);
-					} else {
-						int      repeat = 0;
-						uint16_t value  = 0;
-						if (symbol == 16) {
-							if (index == 0) {
-								return -1;
-							}
-							value  = lengths[index - 1];
-							repeat = 3 + int(z.bits(2));
-						} else if (symbol == 17) {
-							repeat = 3 + int(z.bits(3));
-						} else {
-							repeat = 11 + int(z.bits(7));
-						}
-						if (index + repeat > nlen + ndist) {
-							return -1;
-						}
-						while (repeat--) {
-							lengths[index++] = value;
-						}
-					}
-				}
-				huffman l, d;
-				if (!build_huffman(l, lengths, nlen) || !build_huffman(d, lengths + nlen, ndist)) {
-					return -1;
-				}
-				if (!inflate_codes(z, l, d)) {
-					return -1;
-				}
-			} else {
-				return -1;
-			}
-		} while (!last && !z.failed);
-		return z.failed ? -1 : long(z.pos);
-	}
-
-	// The MSZip blocks of a compressed file, which come after the 16 bytes of the header: the size of all of it, and then for each
-	// block its size (or two), the letters CK and the deflate data. The sizes are not trusted: where the data of a block ends is
-	// where its deflate stream ends.
-	static bool decompress(const uint8_t* data, size_t size, buffer<uint8_t>& out)
-	{
-		size_t start = 0;
-		for (size_t p = 18; (p <= 26) && (p + 2 <= size); p += 2) {
-			if ((data[p] == 'C') && (data[p + 1] == 'K')) {
-				start = p;
-				break;
-			}
-		}
-		if (!start) {
-			return false;
-		}
-		// Eight or four bytes before the CK mean two sizes for each block, six or two mean one.
-		size_t head  = start - 16;
-		size_t block = (head == 8 || head == 4) ? 4 : 2;
-		size_t pos   = start;
-		while (pos + 2 <= size) {
-			if ((data[pos] != 'C') || (data[pos + 1] != 'K')) {
-				return false;
-			}
-			long used = inflate_stream(data + pos + 2, size - pos - 2, out);
-			if (used < 0) {
-				return false;
-			}
-			pos += 2 + size_t(used) + block;
-		}
-		return out.size > 0;
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Tokens
-	////////////////////////////////////////////////////////////////////////////
-	enum {
-		t_end,
-		t_name,
-		t_int,
-		t_float,
-		t_string,
-		t_guid,
-		t_punct,
-	};
-
-	struct token {
-		int         type   = t_end;
-		char        punct  = 0;
-		double      number = 0;
-		const char* text   = nullptr; // Of names and strings, and of numbers in text files, because a name can also look like a number.
-		uint32_t    length = 0;
-	};
-
-	// Commas and semicolons are only there to separate what the templates already say, so they are never given.
-	struct lexer {
-		const uint8_t* d;
-		size_t         n, p;
-		bool           binary;
-		int            float_bits;
-		bool           failed = false;
-		int            list_kind = 0; // 1 = integers, 2 = floats
-		uint32_t       list_left = 0;
-		token          peeked;
-		bool           has_peeked = false;
-
-		static bool is_space(int c) { return (c == ' ') || (c == '\t') || (c == '\r') || (c == '\n') || (c == '\f') || (c == '\v'); }
-		static bool is_edge(int c) { return is_space(c) || (c == '{') || (c == '}') || (c == '(') || (c == ')') || (c == '[') || (c == ']') || (c == '<') || (c == '>') || (c == ',') || (c == ';') || (c == '"'); }
-
-		uint32_t u32()
-		{
-			if (p + 4 > n) {
-				failed = true;
-				return 0;
-			}
-			uint32_t v = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8) | (uint32_t(d[p + 2]) << 16) | (uint32_t(d[p + 3]) << 24);
-			p += 4;
-			return v;
-		}
-
-		token read_text()
-		{
-			token t;
-			for (;;) {
-				while ((p < n) && (is_space(d[p]) || (d[p] == ',') || (d[p] == ';'))) {
-					p++;
-				}
-				if ((p < n) && ((d[p] == '#') || ((d[p] == '/') && (p + 1 < n) && (d[p + 1] == '/')))) {
-					while ((p < n) && (d[p] != '\n') && (d[p] != '\r')) {
-						p++;
-					}
-					continue;
-				}
-				break;
-			}
-			if (p >= n) {
-				return t;
-			}
-			char c = char(d[p]);
-			if ((c == '{') || (c == '}') || (c == '(') || (c == ')') || (c == '[') || (c == ']')) {
-				t.type  = t_punct;
-				t.punct = c;
-				p++;
-				return t;
-			}
-			if (c == '"') {
-				size_t s = ++p;
-				while ((p < n) && (d[p] != '"')) {
-					p++;
-				}
-				t.type   = t_string;
-				t.text   = reinterpret_cast<const char*>(d + s);
-				t.length = uint32_t(p - s);
-				if (p < n) {
-					p++;
-				}
-				return t;
-			}
-			if (c == '<') {
-				size_t s = ++p;
-				while ((p < n) && (d[p] != '>')) {
-					p++;
-				}
-				t.type   = t_guid;
-				t.text   = reinterpret_cast<const char*>(d + s);
-				t.length = uint32_t(p - s);
-				if (p < n) {
-					p++;
-				}
-				return t;
-			}
-			size_t s = p;
-			while ((p < n) && !is_edge(d[p])) {
-				p++;
-			}
-			if (p == s) {
-				p++; // Something that has no meaning here, like a lone >.
-				t.type  = t_punct;
-				t.punct = c;
-				return t;
-			}
-			t.text   = reinterpret_cast<const char*>(d + s);
-			t.length = uint32_t(p - s);
-			t.type   = t_name;
-			bool starts_number = ((c >= '0') && (c <= '9')) || (((c == '-') || (c == '+') || (c == '.')) && (t.length > 1));
-			if (starts_number && (t.length < 64)) {
-				char buf[64];
-				memcpy(buf, t.text, t.length);
-				buf[t.length] = 0;
-				char* end     = nullptr;
-				double v      = strtod(buf, &end);
-				bool   real   = false;
-				for (uint32_t i = 0; i < t.length; i++) {
-					real = real || (buf[i] == '.') || (buf[i] == 'e') || (buf[i] == 'E');
-				}
-				if (end && !*end) {
-					t.type   = real ? t_float : t_int;
-					t.number = v;
-				} else if (memchr(buf, '#', t.length)) {
-					t.type   = t_float; // 1.#QNAN0 and the like
-					t.number = 0;
-				}
-			}
-			return t;
-		}
-
-		token read_binary()
-		{
-			token t;
-			if (list_left) {
-				list_left--;
-				if (list_kind == 1) {
-					t.type   = t_int;
-					t.number = double(u32());
-				} else if (float_bits == 64) {
-					if (p + 8 > n) {
+			int bit() {
+				if (!bit_count) {
+					if (pos >= size) {
 						failed = true;
-						return t;
+						return 0;
 					}
-					double v;
-					memcpy(&v, d + p, 8);
-					p += 8;
-					t.type   = t_float;
-					t.number = v;
-				} else {
-					if (p + 4 > n) {
-						failed = true;
-						return t;
-					}
-					float v;
-					memcpy(&v, d + p, 4);
-					p += 4;
-					t.type   = t_float;
-					t.number = double(v);
+					bit_buffer = source[pos++];
+					bit_count = 8;
 				}
-				return t;
+				int b = int(bit_buffer & 1);
+				bit_buffer >>= 1;
+				bit_count--;
+				return b;
 			}
-			for (;;) {
-				if (p + 2 > n) {
-					return t;
+
+			uint32_t bits(int count) {
+				uint32_t v = 0;
+				for (int i = 0; i < count; i++) {
+					v |= uint32_t(bit()) << i;
 				}
-				uint32_t id = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8);
-				p += 2;
-				static const char* const keywords[] = { "WORD", "DWORD", "FLOAT", "DOUBLE", "CHAR", "UCHAR", "SWORD", "SDWORD", "VOID", "LPSTR", "UNICODE", "CSTRING", "array" };
-				switch (id) {
-				case 1:
-				case 2: {
-					uint32_t length = u32();
-					if (failed || (p + length > n)) {
-						failed = true;
-						return token();
-					}
-					t.type   = (id == 1) ? t_name : t_string;
-					t.text   = reinterpret_cast<const char*>(d + p);
-					t.length = length;
-					p += length;
-					if (id == 2 && (p + 2 <= n) && ((d[p] == 19 || d[p] == 20) && d[p + 1] == 0)) {
-						p += 2; // The comma or semicolon that ends a string.
-					}
-					return t;
-				}
-				case 3:
-					t.type   = t_int;
-					t.number = double(u32());
-					return t;
-				case 5:
-					if (p + 16 > n) {
-						failed = true;
-						return token();
-					}
-					p += 16;
-					t.type = t_guid;
-					return t;
-				case 6:
-				case 7:
-					list_kind = (id == 6) ? 1 : 2;
-					list_left = u32();
-					if (failed || (list_left > n)) {
-						failed = true;
-						return token();
-					}
-					if (!list_left) {
-						continue;
-					}
-					return read_binary();
-				case 10: case 11: case 12: case 13: case 14: case 15: {
-					static const char punct[] = "{}()[]";
-					t.type                    = t_punct;
-					t.punct                   = punct[id - 10];
-					return t;
-				}
-				case 16: case 17: case 18: case 19: case 20:
-					continue; // < > . , ;
-				case 31:
-					t.type   = t_name;
-					t.text   = "template";
-					t.length = 8;
-					return t;
-				case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47: case 48: case 49: case 50: case 51: case 52:
-					t.type   = t_name;
-					t.text   = keywords[id - 40];
-					t.length = uint32_t(strlen(t.text));
-					return t;
-				default:
-					failed = true;
-					return token();
-				}
+				return v;
 			}
-		}
+		};
 
-		// True if an opening bracket comes next without a separator before it: the sizes of an array come right after its name,
-		// while the objects that can be below a template are in a bracket of their own after the semicolon.
-		bool bracket_follows()
-		{
-			if (has_peeked || list_left) {
-				return false;
+		static const uint16_t length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+		static const uint16_t length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+		static const uint16_t dist_base[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+		static const uint16_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+
+		// False if the lengths give more codes than there can be.
+		static bool build_huffman(huffman& h, const uint16_t* length, int n) {
+			memset(h.count, 0, sizeof(h.count));
+			for (int s = 0; s < n; s++) {
+				h.count[length[s]]++;
 			}
-			if (binary) {
-				return (p + 2 <= n) && (d[p] == 14) && (d[p + 1] == 0);
-			}
-			size_t q = p;
-			while ((q < n) && is_space(d[q])) {
-				q++;
-			}
-			return (q < n) && (d[q] == '[');
-		}
-
-		token next()
-		{
-			if (has_peeked) {
-				has_peeked = false;
-				return peeked;
-			}
-			return binary ? read_binary() : read_text();
-		}
-
-		token const& peek()
-		{
-			if (!has_peeked) {
-				peeked     = binary ? read_binary() : read_text();
-				has_peeked = true;
-			}
-			return peeked;
-		}
-	};
-
-	// DirectX does not care about the case of names: a file with TextureFileName is a TextureFilename.
-	static bool same_name(const char* a, const char* b)
-	{
-		for (; *a && *b; a++, b++) {
-			if (tolower(static_cast<unsigned char>(*a)) != tolower(static_cast<unsigned char>(*b))) {
-				return false;
-			}
-		}
-		return *a == *b;
-	}
-
-	static bool is_punct(token const& t, char c) { return (t.type == t_punct) && (t.punct == c); }
-
-	static bool same(token const& t, const char* s) { return (strlen(s) == t.length) && !memcmp(t.text, s, t.length); }
-
-	static char* copy_token(token const& t)
-	{
-		uint32_t length = t.text ? t.length : 0; // The numbers of a binary file have no text.
-		char*    out    = static_cast<char*>(malloc(length + 1));
-		if (length) {
-			memcpy(out, t.text, length);
-		}
-		out[length] = 0;
-		return out;
-	}
-
-	////////////////////////////////////////////////////////////////////////////
-	// Templates and objects
-	////////////////////////////////////////////////////////////////////////////
-	enum member_kind {
-		k_number,
-		k_string,
-		k_template,
-	};
-
-	struct dimension {
-		int   fixed = 0;
-		char* name  = nullptr; // Another member that says how many.
-	};
-
-	struct member {
-		int       kind = k_number;
-		char*     type = nullptr; // Of a member that is a template.
-		char*     name = nullptr;
-		int       dims = 0;
-		dimension dim[4];
-	};
-
-	struct template_info {
-		char*          name = nullptr;
-		buffer<member> members;
-	};
-
-	// What an object has: all numbers in order (arrays and templates inside templates are flattened), all strings, and the objects
-	// below it. A reference to an object is such an object with only a name.
-	struct object {
-		char*            type = nullptr;
-		char*            name = nullptr;
-		bool             reference = false;
-		buffer<double>   numbers;
-		buffer<char*>    strings;
-		buffer<object*>  children;
-	};
-
-	static void release_object(object* o)
-	{
-		free(o->type);
-		free(o->name);
-		o->numbers.release();
-		for (uint32_t i = 0; i < o->strings.size; i++) {
-			free(o->strings[i]);
-		}
-		o->strings.release();
-		for (uint32_t i = 0; i < o->children.size; i++) {
-			release_object(o->children[i]);
-		}
-		o->children.release();
-		delete o;
-	}
-
-	static const char* const standard_templates =
-		"template Header { WORD major; WORD minor; DWORD flags; }\n"
-		"template Vector { FLOAT x; FLOAT y; FLOAT z; }\n"
-		"template Coords2d { FLOAT u; FLOAT v; }\n"
-		"template Matrix4x4 { array FLOAT matrix[16]; }\n"
-		"template ColorRGBA { FLOAT red; FLOAT green; FLOAT blue; FLOAT alpha; }\n"
-		"template ColorRGB { FLOAT red; FLOAT green; FLOAT blue; }\n"
-		"template IndexedColor { DWORD index; ColorRGBA indexColor; }\n"
-		"template Boolean { DWORD truefalse; }\n"
-		"template Boolean2d { Boolean u; Boolean v; }\n"
-		"template MaterialWrap { Boolean u; Boolean v; }\n"
-		"template TextureFilename { STRING filename; }\n"
-		"template Material { ColorRGBA faceColor; FLOAT power; ColorRGB specularColor; ColorRGB emissiveColor; [...] }\n"
-		"template MeshFace { DWORD nFaceVertexIndices; array DWORD faceVertexIndices[nFaceVertexIndices]; }\n"
-		"template MeshFaceWraps { DWORD nFaceWrapValues; array Boolean2d faceWrapValues[nFaceWrapValues]; }\n"
-		"template MeshTextureCoords { DWORD nTextureCoords; array Coords2d textureCoords[nTextureCoords]; }\n"
-		"template MeshMaterialList { DWORD nMaterials; DWORD nFaceIndexes; array DWORD faceIndexes[nFaceIndexes]; [Material] }\n"
-		"template MeshNormals { DWORD nNormals; array Vector normals[nNormals]; DWORD nFaceNormals; array MeshFace faceNormals[nFaceNormals]; }\n"
-		"template MeshVertexColors { DWORD nVertexColors; array IndexedColor vertexColors[nVertexColors]; }\n"
-		"template Mesh { DWORD nVertices; array Vector vertices[nVertices]; DWORD nFaces; array MeshFace faces[nFaces]; [...] }\n"
-		"template FrameTransformMatrix { Matrix4x4 frameMatrix; }\n"
-		"template Frame { [...] }\n"
-		"template FloatKeys { DWORD nValues; array FLOAT values[nValues]; }\n"
-		"template TimedFloatKeys { DWORD time; FloatKeys tfkeys; }\n"
-		"template AnimationKey { DWORD keyType; DWORD nKeys; array TimedFloatKeys keys[nKeys]; }\n"
-		"template AnimationOptions { DWORD openclosed; DWORD positionquality; }\n"
-		"template Animation { [...] }\n"
-		"template AnimationSet { [Animation] }\n"
-		"template AnimTicksPerSecond { DWORD AnimTicksPerSecond; }\n"
-		"template XSkinMeshHeader { WORD nMaxSkinWeightsPerVertex; WORD nMaxSkinWeightsPerFace; WORD nBones; }\n"
-		"template SkinWeights { STRING transformNodeName; DWORD nWeights; array DWORD vertexIndices[nWeights]; array FLOAT weights[nWeights]; Matrix4x4 matrixOffset; }\n";
-
-	struct parser {
-		lexer                 lex;
-		buffer<template_info*> templates;
-		buffer<object*>       roots;
-		double                budget     = 0; // How many more member values may be read in the whole file; set on first use.
-		bool                  budget_set = false;
-
-		~parser()
-		{
-			for (uint32_t i = 0; i < templates.size; i++) {
-				template_info* t = templates[i];
-				free(t->name);
-				for (uint32_t j = 0; j < t->members.size; j++) {
-					free(t->members[j].type);
-					free(t->members[j].name);
-					for (int k = 0; k < t->members[j].dims; k++) {
-						free(t->members[j].dim[k].name);
-					}
-				}
-				t->members.release();
-				delete t;
-			}
-			templates.release();
-			for (uint32_t i = 0; i < roots.size; i++) {
-				release_object(roots[i]);
-			}
-			roots.release();
-		}
-
-		template_info* find_template(const char* name)
-		{
-			for (uint32_t i = templates.size; i > 0; i--) {
-				if (same_name(templates[i - 1]->name, name)) {
-					return templates[i - 1];
-				}
-			}
-			return nullptr;
-		}
-
-		// After the word template: the name, and everything between the braces.
-		bool read_template()
-		{
-			token name = lex.next();
-			if ((name.type != t_name) || !is_punct(lex.next(), '{')) {
-				return false;
-			}
-			if (lex.peek().type == t_guid) {
-				lex.next();
-			}
-			template_info* t = new template_info();
-			t->name          = copy_token(name);
-			for (;;) {
-				token w = lex.next();
-				if (is_punct(w, '}')) {
-					break;
-				}
-				if (is_punct(w, '[')) { // Which objects can be below this one, which does not matter here.
-					for (token s = lex.next(); !is_punct(s, ']'); s = lex.next()) {
-						if (s.type == t_end) {
-							templates.push(t);
-							return false;
-						}
-					}
-					continue;
-				}
-				if (w.type != t_name) {
-					templates.push(t);
+			int left = 1;
+			for (int len = 1; len < 16; len++) {
+				left <<= 1;
+				left -= h.count[len];
+				if (left < 0) {
 					return false;
 				}
-				member m;
-				bool   array = same(w, "array");
-				if (array) {
-					w = lex.next();
-					if (w.type != t_name) {
-						templates.push(t);
-						return false;
-					}
-				}
-				if (same(w, "STRING") || same(w, "LPSTR") || same(w, "CSTRING") || same(w, "UNICODE")) {
-					m.kind = k_string;
-				} else if (same(w, "WORD") || same(w, "DWORD") || same(w, "FLOAT") || same(w, "DOUBLE") || same(w, "CHAR") || same(w, "UCHAR") || same(w, "BYTE") || same(w, "SWORD") || same(w, "SDWORD")) {
-					m.kind = k_number;
-				} else {
-					m.kind = k_template;
-					m.type = copy_token(w);
-				}
-				token field = lex.next();
-				if (field.type != t_name) {
-					free(m.type);
-					templates.push(t);
-					return false;
-				}
-				m.name = copy_token(field);
-				t->members.push(m); // From here the template owns the member, also if the rest of the file is damaged.
-				member& added = t->members[t->members.size - 1];
-				while (array && lex.bracket_follows() && (added.dims < 4)) {
-					lex.next(); // The bracket
-					token size = lex.next();
-					if (size.type == t_int) {
-						added.dim[added.dims].fixed = int(size.number);
-					} else if (size.type == t_name) {
-						added.dim[added.dims].name = copy_token(size);
-					} else {
-						templates.push(t);
-						return false;
-					}
-					added.dims++;
-					if (!is_punct(lex.next(), ']')) {
-						templates.push(t);
-						return false;
-					}
-				}
 			}
-			templates.push(t);
-			return !lex.failed;
-		}
-
-		bool read_members(template_info* t, object& o, int depth)
-		{
-			if (depth > 16) {
-				return false;
+			uint16_t offset[16];
+			offset[1] = 0;
+			for (int len = 1; len < 15; len++) {
+				offset[len + 1] = uint16_t(offset[len] + h.count[len]);
 			}
-			if (!budget_set) {
-				budget_set = true;
-				// Every value takes at least one token, so a real file never needs more than its size. Templates that have no members take none,
-				// which is what this stops: arrays of arrays of them multiply into a hang without ever reading anything.
-				budget = double(lex.n) + 1024;
-			}
-			buffer<double> values; // The last number of each member, for the ones that say how many there are.
-			for (uint32_t i = 0; i < t->members.size; i++) {
-				values.push(0);
-			}
-			bool ok = true;
-			for (uint32_t i = 0; ok && (i < t->members.size); i++) {
-				member const& m     = t->members[i];
-				double        total = 1;
-				for (int d = 0; d < m.dims; d++) {
-					double count = m.dim[d].fixed;
-					if (m.dim[d].name) {
-						count = -1;
-						for (uint32_t j = 0; j < i; j++) {
-							if (!strcmp(t->members[j].name, m.dim[d].name)) {
-								count = values[j];
-							}
-						}
-					}
-					if ((count < 0) || (count > double(lex.n))) {
-						ok = false;
-						break;
-					}
-					total *= count;
-				}
-				if (!ok || (total > double(lex.n))) {
-					ok = false;
-					break;
-				}
-				for (uint32_t e = 0; ok && (e < uint32_t(total)); e++) {
-					if (--budget < 0) {
-						ok = false;
-						break;
-					}
-					if (m.kind == k_number) {
-						token v = lex.next();
-						if ((v.type != t_int) && (v.type != t_float)) {
-							ok = false;
-							break;
-						}
-						o.numbers.push(v.number);
-						values[i] = v.number;
-					} else if (m.kind == k_string) {
-						token v = lex.next();
-						if (v.type != t_string) {
-							ok = false;
-							break;
-						}
-						o.strings.push(copy_token(v));
-					} else {
-						template_info* sub = find_template(m.type);
-						ok                 = sub && read_members(sub, o, depth + 1);
-					}
-				}
-			}
-			values.release();
-			return ok && !lex.failed;
-		}
-
-		// Skips to the end of the braces that were opened, for objects that have no template.
-		bool skip_block()
-		{
-			for (int depth = 1; depth > 0;) {
-				token t = lex.next();
-				if (t.type == t_end) {
-					return false;
-				}
-				if (is_punct(t, '{')) {
-					depth++;
-				} else if (is_punct(t, '}')) {
-					depth--;
+			for (int s = 0; s < n; s++) {
+				if (length[s]) {
+					h.symbol[offset[length[s]]++] = uint16_t(s);
 				}
 			}
 			return true;
 		}
 
-		// An object that starts after its type (which is the token that was given). Null if the file is damaged.
-		object* read_object(token const& type, int depth)
-		{
-			if (depth > 64) {
-				return nullptr;
-			}
-			object* o = new object();
-			o->type   = copy_token(type);
-			token t   = lex.next();
-			if ((t.type == t_name) || (t.type == t_int) || (t.type == t_float)) {
-				o->name = copy_token(t);
-				t       = lex.next();
-			}
-			if (!is_punct(t, '{')) {
-				release_object(o);
-				return nullptr;
-			}
-			if (lex.peek().type == t_guid) {
-				lex.next();
-			}
-			template_info* info = find_template(o->type);
-			if (!info) {
-				if (!skip_block()) {
-					release_object(o);
-					return nullptr;
+		static int decode(inflater& z, huffman const & h) {
+			int code = 0, first = 0, index = 0;
+			for (int len = 1; len < 16; len++) {
+				code |= z.bit();
+				int count = h.count[len];
+				if (code - count < first) {
+					return h.symbol[index + (code - first)];
 				}
-				free(o->type);
-				o->type = nullptr; // Not something that is known.
-				return o;
-			}
-			if (!read_members(info, *o, 0)) {
-				release_object(o);
-				return nullptr;
-			}
-			for (;;) {
-				token c = lex.next();
-				if (is_punct(c, '}')) {
-					break;
-				}
-				object* child = nullptr;
-				if (is_punct(c, '{')) {
-					token name = lex.next();
-					if ((name.type != t_name) && (name.type != t_int) && (name.type != t_float)) {
-						release_object(o);
-						return nullptr;
-					}
-					if (lex.peek().type == t_guid) {
-						lex.next();
-					}
-					if (!is_punct(lex.next(), '}')) {
-						release_object(o);
-						return nullptr;
-					}
-					child            = new object();
-					child->reference = true;
-					child->name      = copy_token(name);
-				} else if (c.type == t_name) {
-					child = read_object(c, depth + 1);
-				}
-				if (!child) {
-					release_object(o);
-					return nullptr;
-				}
-				o->children.push(child);
-			}
-			return o;
-		}
-
-		// Reads everything. False if there was nothing to read; a file that is damaged after some objects keeps those objects.
-		bool read_all(bool& damaged)
-		{
-			damaged = false;
-			for (;;) {
-				token t = lex.next();
-				if (t.type == t_end) {
-					break;
-				}
-				if (is_punct(t, '}')) {
-					continue; // Some exporters close one object too many.
-				}
-				if (t.type != t_name) {
-					damaged = true;
-					break;
-				}
-				if (same(t, "template")) {
-					if (!read_template()) {
-						damaged = true;
-						break;
-					}
-					continue;
-				}
-				object* o = read_object(t, 0);
-				if (!o) {
-					damaged = true;
-					break;
-				}
-				if (o->type) {
-					roots.push(o);
-				} else {
-					release_object(o);
-				}
-			}
-			return roots.size > 0;
-		}
-	};
-
-	////////////////////////////////////////////////////////////////////////////
-	// Building the model
-	////////////////////////////////////////////////////////////////////////////
-	static const float epsilon = 0.000001f;
-
-	static void normalize3(vector3& v)
-	{
-		float l = length(v);
-		if (l > 0) {
-			v[0] /= l;
-			v[1] /= l;
-			v[2] /= l;
-		}
-	}
-
-	// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
-	static matrix3x3 cofactor3(matrix3x3 const& a)
-	{
-		vector3   x = cross(a.column(1), a.column(2)), y = cross(a.column(2), a.column(0)), z = cross(a.column(0), a.column(1));
-		return { x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2] };
-	}
-
-	static bool inverse3(matrix3x3 const& a, matrix3x3& out)
-	{
-		matrix3x3 c   = cofactor3(a);
-		float     det = dot(a.column(0), c.column(0));
-		if (fabsf(det) < 1e-20f) {
-			return false;
-		}
-		for (uint32_t col = 0; col < 3; col++) {
-			for (uint32_t row = 0; row < 3; row++) {
-				out[col * 3 + row] = c[row * 3 + col] / det;
-			}
-		}
-		return true;
-	}
-
-	static char* copy_string(const char* s)
-	{
-		if (!s) {
-			return nullptr;
-		}
-		char* out = static_cast<char*>(bb_malloc(strlen(s) + 1));
-		strcpy(out, s);
-		return out;
-	}
-
-	struct frame_name {
-		char* name;
-		int   node;
-	};
-
-	struct material_made {
-		object* material;
-		int     brush;
-	};
-
-	struct builder {
-		model&                 m;
-		bool                   convert = false, flip = false;
-		matrix3x3              conv = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-		matrix3x3              conv_inverse;
-		matrix3x3              conv_cofactor;
-		buffer<frame_name>     frames;
-		buffer<material_made>  made;
-		float                  length = 0;
-
-		explicit builder(model& model_) : m(model_) {}
-
-		~builder()
-		{
-			for (uint32_t i = 0; i < frames.size; i++) {
-				bb_free(frames[i].name);
-			}
-			frames.release();
-			made.release();
-		}
-
-		void set_matrix(matrix3x3 const* matrix)
-		{
-			if (!matrix) {
-				return;
-			}
-			matrix3x3 identity = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-			if (!memcmp(matrix->data(), identity.data(), sizeof(identity))) {
-				return;
-			}
-			conv          = *matrix;
-			conv_cofactor = cofactor3(conv);
-			if (!inverse3(conv, conv_inverse)) {
-				return;
-			}
-			convert = true;
-			flip    = dot(conv.column(0), conv_cofactor.column(0)) < 0;
-		}
-
-		int add_node(int parent, const char* name)
-		{
-			node_info* n = new node_info();
-			n->parent    = parent;
-			n->name      = copy_string(name);
-			n->has_mesh  = true; // Each frame is a mesh entity in the original.
-			m.nodes.push(n);
-			return int(m.nodes.size) - 1;
-		}
-
-		int find_frame(const char* name)
-		{
-			for (uint32_t i = frames.size; i > 0; i--) {
-				if (!strcmp(frames[i - 1].name, name)) {
-					return frames[i - 1].node;
+				index += count;
+				first += count;
+				first <<= 1;
+				code <<= 1;
+				if (z.failed) {
+					return -1;
 				}
 			}
 			return -1;
 		}
 
-		// The numbers of an object as floats, from where it is. Missing numbers are 0.
-		static float number(object const& o, uint32_t index) { return index < o.numbers.size ? float(o.numbers[index]) : 0.0f; }
+		// What a compressed file may give: a few bytes can say that a thousand times as much is to be repeated, which is how a file that is a
+		// few hundred KiB takes all of the memory. Models are far from this size.
+		static constexpr size_t max_inflated = size_t(256) * 1024 * 1024;
 
-		// The object that a reference means: names are for each type, so a frame and a material can have the same one.
-		object* resolve(object* o, buffer<object*> const& named, const char* type)
-		{
-			if (!o->reference) {
-				return o;
-			}
-			for (uint32_t i = 0; i < named.size; i++) {
-				if (named[i]->name && named[i]->type && !strcmp(named[i]->name, o->name) && same_name(named[i]->type, type)) {
-					return named[i];
+		static bool inflate_codes(inflater& z, huffman const & lengths, huffman const & distances) {
+			for (;;) {
+				int symbol = decode(z, lengths);
+				if (symbol < 0) {
+					return false;
 				}
-			}
-			return nullptr;
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		int texture_of(const char* file)
-		{
-			for (uint32_t i = 0; i < m.textures.size; i++) {
-				if (m.textures[i].name && !strcmp(m.textures[i].name, file)) {
-					return int(i);
-				}
-			}
-			tex_info t;
-			t.name  = copy_string(file);
-			t.flags = 0;
-			m.textures.push(t);
-			return int(m.textures.size) - 1;
-		}
-
-		// The brush of a material, which is the same brush for materials that look the same, as surfaces are for each brush.
-		int brush_of(object& material)
-		{
-			for (uint32_t i = 0; i < made.size; i++) {
-				if (made[i].material == &material) {
-					return made[i].brush;
-				}
-			}
-			brush_info b;
-			b.color[0] = number(material, 0);
-			b.color[1] = number(material, 1);
-			b.color[2] = number(material, 2);
-			if (number(material, 3) != 0) {
-				b.color[3] = number(material, 3);
-			}
-			for (uint32_t c = 0; c < material.children.size; c++) {
-				object& child = *material.children[c];
-				if (!child.reference && child.type && same_name(child.type, "TextureFilename") && child.strings.size) {
-					b.texture = texture_of(child.strings[0]);
-					b.color[0] = b.color[1] = b.color[2] = 1;
-				}
-			}
-			int found = -1;
-			for (uint32_t i = 0; (i < m.brushes.size) && (found < 0); i++) {
-				brush_info const& o = m.brushes[i];
-				if (!memcmp(o.color.data(), b.color.data(), sizeof(b.color)) && (o.texture == b.texture)) {
-					found = int(i);
-				}
-			}
-			if (found < 0) {
-				m.brushes.push(b);
-				found = int(m.brushes.size) - 1;
-			}
-			material_made entry = { &material, found };
-			made.push(entry);
-			return found;
-		}
-
-		triangle_group* group_of(node_info& node, int brush)
-		{
-			for (uint32_t g = 0; g < node.groups.size; g++) {
-				if (node.groups[g]->brush == brush) {
-					return node.groups[g];
-				}
-			}
-			triangle_group* group = new triangle_group();
-			group->brush          = brush;
-			node.groups.push(group);
-			return group;
-		}
-
-		// A mesh is added to what the frame has already.
-		void read_mesh(object& mesh, node_info& node, buffer<object*> const& named)
-		{
-			const uint32_t base     = node.vertices.size;
-			uint32_t       at       = 0;
-			uint32_t       vertices = uint32_t(number(mesh, at++));
-			if (vertices > mesh.numbers.size / 3) {
-				return;
-			}
-			for (uint32_t v = 0; v < vertices; v++) {
-				vertex_info info;
-				vector3     p = { number(mesh, at), number(mesh, at + 1), number(mesh, at + 2) };
-				at += 3;
-				if (convert) {
-					info.pos = conv * p;
+				if (symbol < 256) {
+					if (z.out->size >= max_inflated) {
+						return false;
+					}
+					z.out->push(uint8_t(symbol));
+				} else if (symbol == 256) {
+					return true;
 				} else {
-					info.pos = p;
+					symbol -= 257;
+					if (symbol >= 29) {
+						return false;
+					}
+					uint32_t length = length_base[symbol] + z.bits(length_extra[symbol]);
+					int d = decode(z, distances);
+					if ((d < 0) || (d >= 30)) {
+						return false;
+					}
+					uint32_t distance = dist_base[d] + z.bits(dist_extra[d]);
+					if ((distance > z.out->size) || z.failed || (length > max_inflated - z.out->size)) {
+						return false;
+					}
+					for (uint32_t i = 0; i < length; i++) {
+						uint8_t copy = (*z.out)[z.out->size - distance]; // push can move the buffer, so this is not a reference
+						z.out->push(copy);
+					}
 				}
-				node.vertices.push(info);
 			}
-			uint32_t faces = uint32_t(number(mesh, at++));
-			buffer<uint32_t> face_at;
-			for (uint32_t f = 0; f < faces; f++) {
-				if (at >= mesh.numbers.size) {
-					break;
-				}
-				face_at.push(at);
-				uint32_t count = uint32_t(number(mesh, at));
-				if (count > mesh.numbers.size) {
-					break;
-				}
-				at += count + 1;
-			}
-			buffer<int> face_material;
-			for (uint32_t f = 0; f < face_at.size; f++) {
-				face_material.push(0);
-			}
+		}
 
-			buffer<int> brushes; // Of the materials of the list.
-			bool        normals = false;
-			for (uint32_t c = 0; c < mesh.children.size; c++) {
-				object* child = mesh.children[c];
-				if (child->reference || !child->type) {
-					continue;
+		// Inflates a stream of deflate blocks, adding to what is in out. Gives how many bytes of the source it used, or -1.
+		static long inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out) {
+			inflater z;
+			z.source = source;
+			z.size = size;
+			z.out = &out;
+			int last;
+			do {
+				last = z.bit();
+				int type = int(z.bits(2));
+				if (z.failed) {
+					return -1;
 				}
-				if (same_name(child->type, "MeshMaterialList")) {
-					uint32_t listed = uint32_t(number(*child, 1));
-					for (uint32_t f = 0; (f < listed) && (f < face_material.size) && (2 + f < child->numbers.size); f++) {
-						face_material[f] = int(number(*child, 2 + f));
+				if (type == 0) {
+					z.bit_count = 0;
+					if (z.pos + 4 > size) {
+						return -1;
 					}
-					for (uint32_t k = 0; k < child->children.size; k++) {
-						object* material = resolve(child->children[k], named, "Material");
-						if (material && material->type && same_name(material->type, "Material")) {
-							brushes.push(brush_of(*material));
+					uint32_t length = uint32_t(source[z.pos] | (source[z.pos + 1] << 8));
+					z.pos += 4;
+					if ((z.pos + length > size) || (length > max_inflated - out.size)) {
+						return -1;
+					}
+					for (uint32_t i = 0; i < length; i++) {
+						out.push(source[z.pos + i]);
+					}
+					z.pos += length;
+				} else if (type == 1) {
+					// The tables are made once, also when loaders on several threads need them at the same time.
+					struct fixed_tables {
+						huffman lengths, distances;
+
+						fixed_tables() {
+							uint16_t l[288];
+							int s = 0;
+							for (; s < 144; s++)
+								l[s] = 8;
+							for (; s < 256; s++)
+								l[s] = 9;
+							for (; s < 280; s++)
+								l[s] = 7;
+							for (; s < 288; s++)
+								l[s] = 8;
+							build_huffman(lengths, l, 288);
+							for (s = 0; s < 30; s++)
+								l[s] = 5;
+							build_huffman(distances, l, 30);
 						}
+					};
+
+					static const fixed_tables fixed;
+					if (!inflate_codes(z, fixed.lengths, fixed.distances)) {
+						return -1;
 					}
-				} else if (same_name(child->type, "MeshTextureCoords")) {
-					if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 2) {
-						for (uint32_t v = 0; v < vertices; v++) {
-							vertex_info& info = node.vertices[base + v];
-							info.uv[0] = info.uv2[0] = number(*child, 1 + v * 2);
-							info.uv[1] = info.uv2[1] = number(*child, 2 + v * 2);
+				} else if (type == 2) {
+					static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+					int nlen = int(z.bits(5)) + 257, ndist = int(z.bits(5)) + 1, ncode = int(z.bits(4)) + 4;
+					if ((nlen > 286) || (ndist > 30)) {
+						return -1;
+					}
+					uint16_t lengths[320] = {};
+					for (int i = 0; i < ncode; i++) {
+						lengths[order[i]] = uint16_t(z.bits(3));
+					}
+					huffman code;
+					if (z.failed || !build_huffman(code, lengths, 19)) {
+						return -1;
+					}
+					int index = 0;
+					memset(lengths, 0, sizeof(lengths));
+					while (index < nlen + ndist) {
+						int symbol = decode(z, code);
+						if (symbol < 0) {
+							return -1;
 						}
-					}
-				} else if (same_name(child->type, "MeshVertexColors")) {
-					uint32_t count = uint32_t(number(*child, 0));
-					if (count == vertices && child->numbers.size >= 1 + count * 5) {
-						for (uint32_t k = 0; k < count; k++) {
-							uint32_t index = uint32_t(number(*child, 1 + k * 5));
-							if (index < vertices) {
-								vertex_info& info = node.vertices[base + index];
-								info.color[0] = number(*child, 2 + k * 5);
-								info.color[1] = number(*child, 3 + k * 5);
-								info.color[2] = number(*child, 4 + k * 5);
+						if (symbol < 16) {
+							lengths[index++] = uint16_t(symbol);
+						} else {
+							int repeat = 0;
+							uint16_t value = 0;
+							if (symbol == 16) {
+								if (index == 0) {
+									return -1;
+								}
+								value = lengths[index - 1];
+								repeat = 3 + int(z.bits(2));
+							} else if (symbol == 17) {
+								repeat = 3 + int(z.bits(3));
+							} else {
+								repeat = 11 + int(z.bits(7));
+							}
+							if (index + repeat > nlen + ndist) {
+								return -1;
+							}
+							while (repeat--) {
+								lengths[index++] = value;
 							}
 						}
 					}
-				} else if (same_name(child->type, "MeshNormals")) {
-					if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
-						for (uint32_t v = 0; v < vertices; v++) {
-							vector3 n = { number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3) };
-							if (convert) {
-								n = conv_cofactor * n;
-							}
-							normalize3(n);
-							node.vertices[base + v].normal = n;
-						}
-						normals = true;
+					huffman l, d;
+					if (!build_huffman(l, lengths, nlen) || !build_huffman(d, lengths + nlen, ndist)) {
+						return -1;
 					}
+					if (!inflate_codes(z, l, d)) {
+						return -1;
+					}
+				} else {
+					return -1;
+				}
+			} while (!last && !z.failed);
+			return z.failed ? -1 : long(z.pos);
+		}
+
+		// The MSZip blocks of a compressed file, which come after the 16 bytes of the header: the size of all of it, and then for each
+		// block its size (or two), the letters CK and the deflate data. The sizes are not trusted: where the data of a block ends is
+		// where its deflate stream ends.
+		static bool decompress(const uint8_t* data, size_t size, buffer<uint8_t>& out) {
+			size_t start = 0;
+			for (size_t p = 18; (p <= 26) && (p + 2 <= size); p += 2) {
+				if ((data[p] == 'C') && (data[p + 1] == 'K')) {
+					start = p;
+					break;
 				}
 			}
-			if (!normals) {
-				node.has_normals = false;
+			if (!start) {
+				return false;
+			}
+			// Eight or four bytes before the CK mean two sizes for each block, six or two mean one.
+			size_t head = start - 16;
+			size_t block = (head == 8 || head == 4) ? 4 : 2;
+			size_t pos = start;
+			while (pos + 2 <= size) {
+				if ((data[pos] != 'C') || (data[pos + 1] != 'K')) {
+					return false;
+				}
+				long used = inflate_stream(data + pos + 2, size - pos - 2, out);
+				if (used < 0) {
+					return false;
+				}
+				pos += 2 + size_t(used) + block;
+			}
+			return out.size > 0;
+		}
+
+		////////////////////////////////////////////////////////////////////////////
+		// Tokens
+		////////////////////////////////////////////////////////////////////////////
+		enum {
+			t_end,
+			t_name,
+			t_int,
+			t_float,
+			t_string,
+			t_guid,
+			t_punct,
+		};
+
+		struct token {
+			int type = t_end;
+			char punct = 0;
+			double number = 0;
+			const char* text = nullptr; // Of names and strings, and of numbers in text files, because a name can also look like a number.
+			uint32_t length = 0;
+		};
+
+		// Commas and semicolons are only there to separate what the templates already say, so they are never given.
+		struct lexer {
+			const uint8_t* d;
+			size_t n, p;
+			bool binary;
+			int float_bits;
+			bool failed = false;
+			int list_kind = 0; // 1 = integers, 2 = floats
+			uint32_t list_left = 0;
+			token peeked;
+			bool has_peeked = false;
+
+			static bool is_space(int c) {
+				return (c == ' ') || (c == '\t') || (c == '\r') || (c == '\n') || (c == '\f') || (c == '\v');
 			}
 
-			for (uint32_t f = 0; f < face_at.size; f++) {
-				uint32_t        start = face_at[f];
-				uint32_t        count = uint32_t(number(mesh, start));
-				if ((count < 3) || (start + 1 + count > mesh.numbers.size)) {
-					continue;
+			static bool is_edge(int c) {
+				return is_space(c) || (c == '{') || (c == '}') || (c == '(') || (c == ')') || (c == '[') || (c == ']') || (c == '<') || (c == '>') || (c == ',') || (c == ';') || (c == '"');
+			}
+
+			uint32_t u32() {
+				if (p + 4 > n) {
+					failed = true;
+					return 0;
 				}
-				int             index = face_material[f];
-				int             brush = (index >= 0 && uint32_t(index) < brushes.size) ? brushes[uint32_t(index)] : -1;
-				triangle_group* group = group_of(node, brush);
-				auto corner = [&](uint32_t j) { return uint32_t(number(mesh, start + 1 + j)); };
-				for (uint32_t j = 2; j < count; j++) {
-					uint32_t tri[3] = { corner(0), corner(j - 1 + (flip ? 1 : 0)), corner(j - (flip ? 1 : 0)) };
-					if ((tri[0] >= vertices) || (tri[1] >= vertices) || (tri[2] >= vertices)) {
+				uint32_t v = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8) | (uint32_t(d[p + 2]) << 16) | (uint32_t(d[p + 3]) << 24);
+				p += 4;
+				return v;
+			}
+
+			token read_text() {
+				token t;
+				for (;;) {
+					while ((p < n) && (is_space(d[p]) || (d[p] == ',') || (d[p] == ';'))) {
+						p++;
+					}
+					if ((p < n) && ((d[p] == '#') || ((d[p] == '/') && (p + 1 < n) && (d[p + 1] == '/')))) {
+						while ((p < n) && (d[p] != '\n') && (d[p] != '\r')) {
+							p++;
+						}
 						continue;
 					}
-					group->indices.push(base + tri[0]);
-					group->indices.push(base + tri[1]);
-					group->indices.push(base + tri[2]);
-				}
-			}
-			brushes.release();
-			face_material.release();
-			face_at.release();
-		}
-
-		// The matrix of a frame goes into the position, scale and rotation of the node.
-		void set_matrix_of(node_info& node, object& matrix)
-		{
-			matrix4x4 m4;
-			for (uint32_t i = 0; i < 16; i++) {
-				m4[i] = number(matrix, uint32_t(i));
-			}
-			if (convert) {
-				// conv * frame * inverse(conv)
-				matrix3x3 a = { m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10] };
-				a = conv * a * conv_inverse;
-				vector3 t = { m4[12], m4[13], m4[14] };
-				t = conv * t;
-				m4[0] = a[0]; m4[1] = a[1]; m4[2] = a[2];
-				m4[4] = a[3]; m4[5] = a[4]; m4[6] = a[5];
-				m4[8] = a[6]; m4[9] = a[7]; m4[10] = a[8];
-				m4[12] = t[0]; m4[13] = t[1]; m4[14] = t[2];
-			}
-			matrix3x3 r;
-			for (uint32_t col = 0; col < 3; col++) {
-				const float* c  = m4.data() + col * 4;
-				float        s = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
-				node.scale[col] = s;
-				for (uint32_t row = 0; row < 3; row++) {
-					r[col * 3 + row] = s > epsilon ? c[row] / s : (row == col ? 1.0f : 0.0f);
-				}
-			}
-			node.rot    = rotation_to_quaternion(r);
-			node.pos[0] = m4[12];
-			node.pos[1] = m4[13];
-			node.pos[2] = m4[14];
-		}
-
-		void read_frame(object& frame, int parent, buffer<object*> const& named)
-		{
-			int node_index = add_node(parent, frame.name ? frame.name : "");
-			{
-				frame_name f = { copy_string(frame.name ? frame.name : ""), node_index };
-				frames.push(f);
-			}
-			for (uint32_t c = 0; c < frame.children.size; c++) {
-				object& child = *frame.children[c];
-				if (child.reference || !child.type) {
-					continue;
-				}
-				if (same_name(child.type, "FrameTransformMatrix")) {
-					set_matrix_of(*m.nodes[uint32_t(node_index)], child);
-				} else if (same_name(child.type, "Mesh")) {
-					read_mesh(child, *m.nodes[uint32_t(node_index)], named);
-				} else if (same_name(child.type, "Frame")) {
-					read_frame(child, node_index, named);
-				}
-			}
-		}
-
-		////////////////////////////////////////////////////////////////////////
-		template<typename K>
-		static void put_key(buffer<K>& keys, K const& key)
-		{
-			uint32_t i = 0;
-			while ((i < keys.size) && (keys[i].frame < key.frame)) {
-				i++;
-			}
-			if ((i < keys.size) && (keys[i].frame == key.frame)) {
-				keys[i] = key;
-				return;
-			}
-			keys.push(key);
-			for (uint32_t j = keys.size - 1; j > i; j--) {
-				keys[j] = keys[j - 1];
-			}
-			keys[i] = key;
-		}
-
-		void read_key(object& key, node_info& node)
-		{
-			uint32_t at   = 0;
-			int      type = int(number(key, at++));
-			uint32_t count = uint32_t(number(key, at++));
-			for (uint32_t k = 0; k < count; k++) {
-				if (at + 2 > key.numbers.size) {
 					break;
 				}
-				float    time = number(key, at++);
-				uint32_t n    = uint32_t(number(key, at++));
-				if (at + n > key.numbers.size) {
-					break;
+				if (p >= n) {
+					return t;
 				}
-				if (time > length) {
-					length = time;
+				char c = char(d[p]);
+				if ((c == '{') || (c == '}') || (c == '(') || (c == ')') || (c == '[') || (c == ']')) {
+					t.type = t_punct;
+					t.punct = c;
+					p++;
+					return t;
 				}
-				if ((type == 0) && (n == 4)) {
-					float wxyz[4] = { number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3) };
-					key4  q       = { time, quaternion::from_wxyz(wxyz) };
-					if (convert) {
-						float w = q.q.w;
-						if (fabsf(w) < 1 - epsilon) {
-							float l = sqrtf(q.q.w * q.q.w + q.q.x * q.q.x + q.q.y * q.q.y + q.q.z * q.q.z);
-							if (l > 0) {
-								for (uint32_t i = 0; i < 4; i++) q.q[i] /= l;
-							}
-							float half = acosf(fminf(1.0f, fmaxf(-1.0f, q.q.w)));
-							if (flip) {
-								half = -half;
-							}
-							vector3 axis = { q.q.x, q.q.y, q.q.z };
-							axis = conv * axis;
-							normalize3(axis);
-							float s = sinf(half);
-							q.q     = { .x = axis[0] * s, .y = axis[1] * s, .z = axis[2] * s, .w = cosf(half) };
-						} else {
-							q.q = quaternion::identity();
+				if (c == '"') {
+					size_t s = ++p;
+					while ((p < n) && (d[p] != '"')) {
+						p++;
+					}
+					t.type = t_string;
+					t.text = reinterpret_cast<const char*>(d + s);
+					t.length = uint32_t(p - s);
+					if (p < n) {
+						p++;
+					}
+					return t;
+				}
+				if (c == '<') {
+					size_t s = ++p;
+					while ((p < n) && (d[p] != '>')) {
+						p++;
+					}
+					t.type = t_guid;
+					t.text = reinterpret_cast<const char*>(d + s);
+					t.length = uint32_t(p - s);
+					if (p < n) {
+						p++;
+					}
+					return t;
+				}
+				size_t s = p;
+				while ((p < n) && !is_edge(d[p])) {
+					p++;
+				}
+				if (p == s) {
+					p++; // Something that has no meaning here, like a lone >.
+					t.type = t_punct;
+					t.punct = c;
+					return t;
+				}
+				t.text = reinterpret_cast<const char*>(d + s);
+				t.length = uint32_t(p - s);
+				t.type = t_name;
+				bool starts_number = ((c >= '0') && (c <= '9')) || (((c == '-') || (c == '+') || (c == '.')) && (t.length > 1));
+				if (starts_number && (t.length < 64)) {
+					char buf[64];
+					memcpy(buf, t.text, t.length);
+					buf[t.length] = 0;
+					char* end = nullptr;
+					double v = strtod(buf, &end);
+					bool real = false;
+					for (uint32_t i = 0; i < t.length; i++) {
+						real = real || (buf[i] == '.') || (buf[i] == 'e') || (buf[i] == 'E');
+					}
+					if (end && !*end) {
+						t.type = real ? t_float : t_int;
+						t.number = v;
+					} else if (memchr(buf, '#', t.length)) {
+						t.type = t_float; // 1.#QNAN0 and the like
+						t.number = 0;
+					}
+				}
+				return t;
+			}
+
+			token read_binary() {
+				token t;
+				if (list_left) {
+					list_left--;
+					if (list_kind == 1) {
+						t.type = t_int;
+						t.number = double(u32());
+					} else if (float_bits == 64) {
+						if (p + 8 > n) {
+							failed = true;
+							return t;
+						}
+						double v;
+						memcpy(&v, d + p, 8);
+						p += 8;
+						t.type = t_float;
+						t.number = v;
+					} else {
+						if (p + 4 > n) {
+							failed = true;
+							return t;
+						}
+						float v;
+						memcpy(&v, d + p, 4);
+						p += 4;
+						t.type = t_float;
+						t.number = double(v);
+					}
+					return t;
+				}
+				for (;;) {
+					if (p + 2 > n) {
+						return t;
+					}
+					uint32_t id = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8);
+					p += 2;
+					static const char* const keywords[] = {"WORD", "DWORD", "FLOAT", "DOUBLE", "CHAR", "UCHAR", "SWORD", "SDWORD", "VOID", "LPSTR", "UNICODE", "CSTRING", "array"};
+					switch (id) {
+					case 1:
+					case 2: {
+						uint32_t length = u32();
+						if (failed || (p + length > n)) {
+							failed = true;
+							return token();
+						}
+						t.type = (id == 1) ? t_name : t_string;
+						t.text = reinterpret_cast<const char*>(d + p);
+						t.length = length;
+						p += length;
+						if (id == 2 && (p + 2 <= n) && ((d[p] == 19 || d[p] == 20) && d[p + 1] == 0)) {
+							p += 2; // The comma or semicolon that ends a string.
+						}
+						return t;
+					}
+					case 3:
+						t.type = t_int;
+						t.number = double(u32());
+						return t;
+					case 5:
+						if (p + 16 > n) {
+							failed = true;
+							return token();
+						}
+						p += 16;
+						t.type = t_guid;
+						return t;
+					case 6:
+					case 7:
+						list_kind = (id == 6) ? 1 : 2;
+						list_left = u32();
+						if (failed || (list_left > n)) {
+							failed = true;
+							return token();
+						}
+						if (!list_left) {
+							continue;
+						}
+						return read_binary();
+					case 10:
+					case 11:
+					case 12:
+					case 13:
+					case 14:
+					case 15: {
+						static const char punct[] = "{}()[]";
+						t.type = t_punct;
+						t.punct = punct[id - 10];
+						return t;
+					}
+					case 16:
+					case 17:
+					case 18:
+					case 19:
+					case 20:
+						continue; // < > . , ;
+					case 31:
+						t.type = t_name;
+						t.text = "template";
+						t.length = 8;
+						return t;
+					case 40:
+					case 41:
+					case 42:
+					case 43:
+					case 44:
+					case 45:
+					case 46:
+					case 47:
+					case 48:
+					case 49:
+					case 50:
+					case 51:
+					case 52:
+						t.type = t_name;
+						t.text = keywords[id - 40];
+						t.length = uint32_t(strlen(t.text));
+						return t;
+					default:
+						failed = true;
+						return token();
+					}
+				}
+			}
+
+			// True if an opening bracket comes next without a separator before it: the sizes of an array come right after its name,
+			// while the objects that can be below a template are in a bracket of their own after the semicolon.
+			bool bracket_follows() {
+				if (has_peeked || list_left) {
+					return false;
+				}
+				if (binary) {
+					return (p + 2 <= n) && (d[p] == 14) && (d[p + 1] == 0);
+				}
+				size_t q = p;
+				while ((q < n) && is_space(d[q])) {
+					q++;
+				}
+				return (q < n) && (d[q] == '[');
+			}
+
+			token next() {
+				if (has_peeked) {
+					has_peeked = false;
+					return peeked;
+				}
+				return binary ? read_binary() : read_text();
+			}
+
+			token const & peek() {
+				if (!has_peeked) {
+					peeked = binary ? read_binary() : read_text();
+					has_peeked = true;
+				}
+				return peeked;
+			}
+		};
+
+		// DirectX does not care about the case of names: a file with TextureFileName is a TextureFilename.
+		static bool same_name(const char* a, const char* b) {
+			for (; *a && *b; a++, b++) {
+				if (tolower(static_cast<unsigned char>(*a)) != tolower(static_cast<unsigned char>(*b))) {
+					return false;
+				}
+			}
+			return *a == *b;
+		}
+
+		static bool is_punct(token const & t, char c) {
+			return (t.type == t_punct) && (t.punct == c);
+		}
+
+		static bool same(token const & t, const char* s) {
+			return (strlen(s) == t.length) && !memcmp(t.text, s, t.length);
+		}
+
+		static char* copy_token(token const & t) {
+			uint32_t length = t.text ? t.length : 0; // The numbers of a binary file have no text.
+			char* out = static_cast<char*>(malloc(length + 1));
+			if (length) {
+				memcpy(out, t.text, length);
+			}
+			out[length] = 0;
+			return out;
+		}
+
+		////////////////////////////////////////////////////////////////////////////
+		// Templates and objects
+		////////////////////////////////////////////////////////////////////////////
+		enum member_kind {
+			k_number,
+			k_string,
+			k_template,
+		};
+
+		struct dimension {
+			int fixed = 0;
+			char* name = nullptr; // Another member that says how many.
+		};
+
+		struct member {
+			int kind = k_number;
+			char* type = nullptr; // Of a member that is a template.
+			char* name = nullptr;
+			int dims = 0;
+			dimension dim[4];
+		};
+
+		struct template_info {
+			char* name = nullptr;
+			buffer<member> members;
+		};
+
+		// What an object has: all numbers in order (arrays and templates inside templates are flattened), all strings, and the objects
+		// below it. A reference to an object is such an object with only a name.
+		struct object {
+			char* type = nullptr;
+			char* name = nullptr;
+			bool reference = false;
+			buffer<double> numbers;
+			buffer<char*> strings;
+			buffer<object*> children;
+		};
+
+		static void release_object(object* o) {
+			free(o->type);
+			free(o->name);
+			o->numbers.release();
+			for (uint32_t i = 0; i < o->strings.size; i++) {
+				free(o->strings[i]);
+			}
+			o->strings.release();
+			for (uint32_t i = 0; i < o->children.size; i++) {
+				release_object(o->children[i]);
+			}
+			o->children.release();
+			delete o;
+		}
+
+		static const char* const standard_templates =
+			"template Header { WORD major; WORD minor; DWORD flags; }\n"
+			"template Vector { FLOAT x; FLOAT y; FLOAT z; }\n"
+			"template Coords2d { FLOAT u; FLOAT v; }\n"
+			"template Matrix4x4 { array FLOAT matrix[16]; }\n"
+			"template ColorRGBA { FLOAT red; FLOAT green; FLOAT blue; FLOAT alpha; }\n"
+			"template ColorRGB { FLOAT red; FLOAT green; FLOAT blue; }\n"
+			"template IndexedColor { DWORD index; ColorRGBA indexColor; }\n"
+			"template Boolean { DWORD truefalse; }\n"
+			"template Boolean2d { Boolean u; Boolean v; }\n"
+			"template MaterialWrap { Boolean u; Boolean v; }\n"
+			"template TextureFilename { STRING filename; }\n"
+			"template Material { ColorRGBA faceColor; FLOAT power; ColorRGB specularColor; ColorRGB emissiveColor; [...] }\n"
+			"template MeshFace { DWORD nFaceVertexIndices; array DWORD faceVertexIndices[nFaceVertexIndices]; }\n"
+			"template MeshFaceWraps { DWORD nFaceWrapValues; array Boolean2d faceWrapValues[nFaceWrapValues]; }\n"
+			"template MeshTextureCoords { DWORD nTextureCoords; array Coords2d textureCoords[nTextureCoords]; }\n"
+			"template MeshMaterialList { DWORD nMaterials; DWORD nFaceIndexes; array DWORD faceIndexes[nFaceIndexes]; [Material] }\n"
+			"template MeshNormals { DWORD nNormals; array Vector normals[nNormals]; DWORD nFaceNormals; array MeshFace faceNormals[nFaceNormals]; }\n"
+			"template MeshVertexColors { DWORD nVertexColors; array IndexedColor vertexColors[nVertexColors]; }\n"
+			"template Mesh { DWORD nVertices; array Vector vertices[nVertices]; DWORD nFaces; array MeshFace faces[nFaces]; [...] }\n"
+			"template FrameTransformMatrix { Matrix4x4 frameMatrix; }\n"
+			"template Frame { [...] }\n"
+			"template FloatKeys { DWORD nValues; array FLOAT values[nValues]; }\n"
+			"template TimedFloatKeys { DWORD time; FloatKeys tfkeys; }\n"
+			"template AnimationKey { DWORD keyType; DWORD nKeys; array TimedFloatKeys keys[nKeys]; }\n"
+			"template AnimationOptions { DWORD openclosed; DWORD positionquality; }\n"
+			"template Animation { [...] }\n"
+			"template AnimationSet { [Animation] }\n"
+			"template AnimTicksPerSecond { DWORD AnimTicksPerSecond; }\n"
+			"template XSkinMeshHeader { WORD nMaxSkinWeightsPerVertex; WORD nMaxSkinWeightsPerFace; WORD nBones; }\n"
+			"template SkinWeights { STRING transformNodeName; DWORD nWeights; array DWORD vertexIndices[nWeights]; array FLOAT weights[nWeights]; Matrix4x4 matrixOffset; }\n";
+
+		struct parser {
+			lexer lex;
+			buffer<template_info*> templates;
+			buffer<object*> roots;
+			double budget = 0; // How many more member values may be read in the whole file; set on first use.
+			bool budget_set = false;
+
+			~parser() {
+				for (uint32_t i = 0; i < templates.size; i++) {
+					template_info* t = templates[i];
+					free(t->name);
+					for (uint32_t j = 0; j < t->members.size; j++) {
+						free(t->members[j].type);
+						free(t->members[j].name);
+						for (int k = 0; k < t->members[j].dims; k++) {
+							free(t->members[j].dim[k].name);
 						}
 					}
-					put_key(node.rot_keys, q);
-				} else if ((type == 1) && (n == 3)) {
-					key3 s = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
+					t->members.release();
+					delete t;
+				}
+				templates.release();
+				for (uint32_t i = 0; i < roots.size; i++) {
+					release_object(roots[i]);
+				}
+				roots.release();
+			}
+
+			template_info* find_template(const char* name) {
+				for (uint32_t i = templates.size; i > 0; i--) {
+					if (same_name(templates[i - 1]->name, name)) {
+						return templates[i - 1];
+					}
+				}
+				return nullptr;
+			}
+
+			// After the word template: the name, and everything between the braces.
+			bool read_template() {
+				token name = lex.next();
+				if ((name.type != t_name) || !is_punct(lex.next(), '{')) {
+					return false;
+				}
+				if (lex.peek().type == t_guid) {
+					lex.next();
+				}
+				template_info* t = new template_info();
+				t->name = copy_token(name);
+				for (;;) {
+					token w = lex.next();
+					if (is_punct(w, '}')) {
+						break;
+					}
+					if (is_punct(w, '[')) { // Which objects can be below this one, which does not matter here.
+						for (token s = lex.next(); !is_punct(s, ']'); s = lex.next()) {
+							if (s.type == t_end) {
+								templates.push(t);
+								return false;
+							}
+						}
+						continue;
+					}
+					if (w.type != t_name) {
+						templates.push(t);
+						return false;
+					}
+					member m;
+					bool array = same(w, "array");
+					if (array) {
+						w = lex.next();
+						if (w.type != t_name) {
+							templates.push(t);
+							return false;
+						}
+					}
+					if (same(w, "STRING") || same(w, "LPSTR") || same(w, "CSTRING") || same(w, "UNICODE")) {
+						m.kind = k_string;
+					} else if (same(w, "WORD") || same(w, "DWORD") || same(w, "FLOAT") || same(w, "DOUBLE") || same(w, "CHAR") || same(w, "UCHAR") || same(w, "BYTE") || same(w, "SWORD") || same(w, "SDWORD")) {
+						m.kind = k_number;
+					} else {
+						m.kind = k_template;
+						m.type = copy_token(w);
+					}
+					token field = lex.next();
+					if (field.type != t_name) {
+						free(m.type);
+						templates.push(t);
+						return false;
+					}
+					m.name = copy_token(field);
+					t->members.push(m); // From here the template owns the member, also if the rest of the file is damaged.
+					member& added = t->members[t->members.size - 1];
+					while (array && lex.bracket_follows() && (added.dims < 4)) {
+						lex.next(); // The bracket
+						token size = lex.next();
+						if (size.type == t_int) {
+							added.dim[added.dims].fixed = int(size.number);
+						} else if (size.type == t_name) {
+							added.dim[added.dims].name = copy_token(size);
+						} else {
+							templates.push(t);
+							return false;
+						}
+						added.dims++;
+						if (!is_punct(lex.next(), ']')) {
+							templates.push(t);
+							return false;
+						}
+					}
+				}
+				templates.push(t);
+				return !lex.failed;
+			}
+
+			bool read_members(template_info* t, object& o, int depth) {
+				if (depth > 16) {
+					return false;
+				}
+				if (!budget_set) {
+					budget_set = true;
+					// Every value takes at least one token, so a real file never needs more than its size. Templates that have no members take none,
+					// which is what this stops: arrays of arrays of them multiply into a hang without ever reading anything.
+					budget = double(lex.n) + 1024;
+				}
+				buffer<double> values; // The last number of each member, for the ones that say how many there are.
+				for (uint32_t i = 0; i < t->members.size; i++) {
+					values.push(0);
+				}
+				bool ok = true;
+				for (uint32_t i = 0; ok && (i < t->members.size); i++) {
+					member const & m = t->members[i];
+					double total = 1;
+					for (int d = 0; d < m.dims; d++) {
+						double count = m.dim[d].fixed;
+						if (m.dim[d].name) {
+							count = -1;
+							for (uint32_t j = 0; j < i; j++) {
+								if (!strcmp(t->members[j].name, m.dim[d].name)) {
+									count = values[j];
+								}
+							}
+						}
+						if ((count < 0) || (count > double(lex.n))) {
+							ok = false;
+							break;
+						}
+						total *= count;
+					}
+					if (!ok || (total > double(lex.n))) {
+						ok = false;
+						break;
+					}
+					for (uint32_t e = 0; ok && (e < uint32_t(total)); e++) {
+						if (--budget < 0) {
+							ok = false;
+							break;
+						}
+						if (m.kind == k_number) {
+							token v = lex.next();
+							if ((v.type != t_int) && (v.type != t_float)) {
+								ok = false;
+								break;
+							}
+							o.numbers.push(v.number);
+							values[i] = v.number;
+						} else if (m.kind == k_string) {
+							token v = lex.next();
+							if (v.type != t_string) {
+								ok = false;
+								break;
+							}
+							o.strings.push(copy_token(v));
+						} else {
+							template_info* sub = find_template(m.type);
+							ok = sub && read_members(sub, o, depth + 1);
+						}
+					}
+				}
+				values.release();
+				return ok && !lex.failed;
+			}
+
+			// Skips to the end of the braces that were opened, for objects that have no template.
+			bool skip_block() {
+				for (int depth = 1; depth > 0;) {
+					token t = lex.next();
+					if (t.type == t_end) {
+						return false;
+					}
+					if (is_punct(t, '{')) {
+						depth++;
+					} else if (is_punct(t, '}')) {
+						depth--;
+					}
+				}
+				return true;
+			}
+
+			// An object that starts after its type (which is the token that was given). Null if the file is damaged.
+			object* read_object(token const & type, int depth) {
+				if (depth > 64) {
+					return nullptr;
+				}
+				object* o = new object();
+				o->type = copy_token(type);
+				token t = lex.next();
+				if ((t.type == t_name) || (t.type == t_int) || (t.type == t_float)) {
+					o->name = copy_token(t);
+					t = lex.next();
+				}
+				if (!is_punct(t, '{')) {
+					release_object(o);
+					return nullptr;
+				}
+				if (lex.peek().type == t_guid) {
+					lex.next();
+				}
+				template_info* info = find_template(o->type);
+				if (!info) {
+					if (!skip_block()) {
+						release_object(o);
+						return nullptr;
+					}
+					free(o->type);
+					o->type = nullptr; // Not something that is known.
+					return o;
+				}
+				if (!read_members(info, *o, 0)) {
+					release_object(o);
+					return nullptr;
+				}
+				for (;;) {
+					token c = lex.next();
+					if (is_punct(c, '}')) {
+						break;
+					}
+					object* child = nullptr;
+					if (is_punct(c, '{')) {
+						token name = lex.next();
+						if ((name.type != t_name) && (name.type != t_int) && (name.type != t_float)) {
+							release_object(o);
+							return nullptr;
+						}
+						if (lex.peek().type == t_guid) {
+							lex.next();
+						}
+						if (!is_punct(lex.next(), '}')) {
+							release_object(o);
+							return nullptr;
+						}
+						child = new object();
+						child->reference = true;
+						child->name = copy_token(name);
+					} else if (c.type == t_name) {
+						child = read_object(c, depth + 1);
+					}
+					if (!child) {
+						release_object(o);
+						return nullptr;
+					}
+					o->children.push(child);
+				}
+				return o;
+			}
+
+			// Reads everything. False if there was nothing to read; a file that is damaged after some objects keeps those objects.
+			bool read_all(bool& damaged) {
+				damaged = false;
+				for (;;) {
+					token t = lex.next();
+					if (t.type == t_end) {
+						break;
+					}
+					if (is_punct(t, '}')) {
+						continue; // Some exporters close one object too many.
+					}
+					if (t.type != t_name) {
+						damaged = true;
+						break;
+					}
+					if (same(t, "template")) {
+						if (!read_template()) {
+							damaged = true;
+							break;
+						}
+						continue;
+					}
+					object* o = read_object(t, 0);
+					if (!o) {
+						damaged = true;
+						break;
+					}
+					if (o->type) {
+						roots.push(o);
+					} else {
+						release_object(o);
+					}
+				}
+				return roots.size > 0;
+			}
+		};
+
+		////////////////////////////////////////////////////////////////////////////
+		// Building the model
+		////////////////////////////////////////////////////////////////////////////
+		static const float epsilon = 0.000001f;
+
+		static void normalize3(vector3& v) {
+			float l = length(v);
+			if (l > 0) {
+				v[0] /= l;
+				v[1] /= l;
+				v[2] /= l;
+			}
+		}
+
+		// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
+		static matrix3x3 cofactor3(matrix3x3 const & a) {
+			vector3 x = cross(a.column(1), a.column(2)), y = cross(a.column(2), a.column(0)), z = cross(a.column(0), a.column(1));
+			return {x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]};
+		}
+
+		static bool inverse3(matrix3x3 const & a, matrix3x3& out) {
+			matrix3x3 c = cofactor3(a);
+			float det = dot(a.column(0), c.column(0));
+			if (fabsf(det) < 1e-20f) {
+				return false;
+			}
+			for (uint32_t col = 0; col < 3; col++) {
+				for (uint32_t row = 0; row < 3; row++) {
+					out[col * 3 + row] = c[row * 3 + col] / det;
+				}
+			}
+			return true;
+		}
+
+		static char* copy_string(const char* s) {
+			if (!s) {
+				return nullptr;
+			}
+			char* out = static_cast<char*>(bb_malloc(strlen(s) + 1));
+			strcpy(out, s);
+			return out;
+		}
+
+		struct frame_name {
+			char* name;
+			int node;
+		};
+
+		struct material_made {
+			object* material;
+			int brush;
+		};
+
+		struct builder {
+			model& m;
+			bool convert = false, flip = false;
+			matrix3x3 conv = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+			matrix3x3 conv_inverse;
+			matrix3x3 conv_cofactor;
+			buffer<frame_name> frames;
+			buffer<material_made> made;
+			float length = 0;
+
+			explicit builder(model& model_)
+				: m(model_) {}
+
+			~builder() {
+				for (uint32_t i = 0; i < frames.size; i++) {
+					bb_free(frames[i].name);
+				}
+				frames.release();
+				made.release();
+			}
+
+			void set_matrix(matrix3x3 const * matrix) {
+				if (!matrix) {
+					return;
+				}
+				matrix3x3 identity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+				if (!memcmp(matrix->data(), identity.data(), sizeof(identity))) {
+					return;
+				}
+				conv = *matrix;
+				conv_cofactor = cofactor3(conv);
+				if (!inverse3(conv, conv_inverse)) {
+					return;
+				}
+				convert = true;
+				flip = dot(conv.column(0), conv_cofactor.column(0)) < 0;
+			}
+
+			int add_node(int parent, const char* name) {
+				node_info* n = new node_info();
+				n->parent = parent;
+				n->name = copy_string(name);
+				n->has_mesh = true; // Each frame is a mesh entity in the original.
+				m.nodes.push(n);
+				return int(m.nodes.size) - 1;
+			}
+
+			int find_frame(const char* name) {
+				for (uint32_t i = frames.size; i > 0; i--) {
+					if (!strcmp(frames[i - 1].name, name)) {
+						return frames[i - 1].node;
+					}
+				}
+				return -1;
+			}
+
+			// The numbers of an object as floats, from where it is. Missing numbers are 0.
+			static float number(object const & o, uint32_t index) {
+				return index < o.numbers.size ? float(o.numbers[index]) : 0.0f;
+			}
+
+			// The object that a reference means: names are for each type, so a frame and a material can have the same one.
+			object* resolve(object* o, buffer<object*> const & named, const char* type) {
+				if (!o->reference) {
+					return o;
+				}
+				for (uint32_t i = 0; i < named.size; i++) {
+					if (named[i]->name && named[i]->type && !strcmp(named[i]->name, o->name) && same_name(named[i]->type, type)) {
+						return named[i];
+					}
+				}
+				return nullptr;
+			}
+
+			////////////////////////////////////////////////////////////////////////
+			int texture_of(const char* file) {
+				for (uint32_t i = 0; i < m.textures.size; i++) {
+					if (m.textures[i].name && !strcmp(m.textures[i].name, file)) {
+						return int(i);
+					}
+				}
+				tex_info t;
+				t.name = copy_string(file);
+				t.flags = 0;
+				m.textures.push(t);
+				return int(m.textures.size) - 1;
+			}
+
+			// The brush of a material, which is the same brush for materials that look the same, as surfaces are for each brush.
+			int brush_of(object& material) {
+				for (uint32_t i = 0; i < made.size; i++) {
+					if (made[i].material == &material) {
+						return made[i].brush;
+					}
+				}
+				brush_info b;
+				b.color[0] = number(material, 0);
+				b.color[1] = number(material, 1);
+				b.color[2] = number(material, 2);
+				if (number(material, 3) != 0) {
+					b.color[3] = number(material, 3);
+				}
+				for (uint32_t c = 0; c < material.children.size; c++) {
+					object& child = *material.children[c];
+					if (!child.reference && child.type && same_name(child.type, "TextureFilename") && child.strings.size) {
+						b.texture = texture_of(child.strings[0]);
+						b.color[0] = b.color[1] = b.color[2] = 1;
+					}
+				}
+				int found = -1;
+				for (uint32_t i = 0; (i < m.brushes.size) && (found < 0); i++) {
+					brush_info const & o = m.brushes[i];
+					if (!memcmp(o.color.data(), b.color.data(), sizeof(b.color)) && (o.texture == b.texture)) {
+						found = int(i);
+					}
+				}
+				if (found < 0) {
+					m.brushes.push(b);
+					found = int(m.brushes.size) - 1;
+				}
+				material_made entry = {&material, found};
+				made.push(entry);
+				return found;
+			}
+
+			triangle_group* group_of(node_info& node, int brush) {
+				for (uint32_t g = 0; g < node.groups.size; g++) {
+					if (node.groups[g]->brush == brush) {
+						return node.groups[g];
+					}
+				}
+				triangle_group* group = new triangle_group();
+				group->brush = brush;
+				node.groups.push(group);
+				return group;
+			}
+
+			// A mesh is added to what the frame has already.
+			void read_mesh(object& mesh, node_info& node, buffer<object*> const & named) {
+				const uint32_t base = node.vertices.size;
+				uint32_t at = 0;
+				uint32_t vertices = uint32_t(number(mesh, at++));
+				if (vertices > mesh.numbers.size / 3) {
+					return;
+				}
+				for (uint32_t v = 0; v < vertices; v++) {
+					vertex_info info;
+					vector3 p = {number(mesh, at), number(mesh, at + 1), number(mesh, at + 2)};
+					at += 3;
 					if (convert) {
-						s.v = conv * s.v;
+						info.pos = conv * p;
+					} else {
+						info.pos = p;
 					}
-					for (uint32_t i = 0; i < 3; i++) s.v[i] = fabsf(s.v[i]);
-					put_key(node.scale_keys, s);
-				} else if ((type == 2) && (n == 3)) {
-					key3 p = { time, { number(key, at), number(key, at + 1), number(key, at + 2) } };
-					if (convert) {
-						p.v = conv * p.v;
-					}
-					put_key(node.pos_keys, p);
+					node.vertices.push(info);
 				}
-				at += n;
+				uint32_t faces = uint32_t(number(mesh, at++));
+				buffer<uint32_t> face_at;
+				for (uint32_t f = 0; f < faces; f++) {
+					if (at >= mesh.numbers.size) {
+						break;
+					}
+					face_at.push(at);
+					uint32_t count = uint32_t(number(mesh, at));
+					if (count > mesh.numbers.size) {
+						break;
+					}
+					at += count + 1;
+				}
+				buffer<int> face_material;
+				for (uint32_t f = 0; f < face_at.size; f++) {
+					face_material.push(0);
+				}
+
+				buffer<int> brushes; // Of the materials of the list.
+				bool normals = false;
+				for (uint32_t c = 0; c < mesh.children.size; c++) {
+					object* child = mesh.children[c];
+					if (child->reference || !child->type) {
+						continue;
+					}
+					if (same_name(child->type, "MeshMaterialList")) {
+						uint32_t listed = uint32_t(number(*child, 1));
+						for (uint32_t f = 0; (f < listed) && (f < face_material.size) && (2 + f < child->numbers.size); f++) {
+							face_material[f] = int(number(*child, 2 + f));
+						}
+						for (uint32_t k = 0; k < child->children.size; k++) {
+							object* material = resolve(child->children[k], named, "Material");
+							if (material && material->type && same_name(material->type, "Material")) {
+								brushes.push(brush_of(*material));
+							}
+						}
+					} else if (same_name(child->type, "MeshTextureCoords")) {
+						if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 2) {
+							for (uint32_t v = 0; v < vertices; v++) {
+								vertex_info& info = node.vertices[base + v];
+								info.uv[0] = info.uv2[0] = number(*child, 1 + v * 2);
+								info.uv[1] = info.uv2[1] = number(*child, 2 + v * 2);
+							}
+						}
+					} else if (same_name(child->type, "MeshVertexColors")) {
+						uint32_t count = uint32_t(number(*child, 0));
+						if (count == vertices && child->numbers.size >= 1 + count * 5) {
+							for (uint32_t k = 0; k < count; k++) {
+								uint32_t index = uint32_t(number(*child, 1 + k * 5));
+								if (index < vertices) {
+									vertex_info& info = node.vertices[base + index];
+									info.color[0] = number(*child, 2 + k * 5);
+									info.color[1] = number(*child, 3 + k * 5);
+									info.color[2] = number(*child, 4 + k * 5);
+								}
+							}
+						}
+					} else if (same_name(child->type, "MeshNormals")) {
+						if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
+							for (uint32_t v = 0; v < vertices; v++) {
+								vector3 n = {number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3)};
+								if (convert) {
+									n = conv_cofactor * n;
+								}
+								normalize3(n);
+								node.vertices[base + v].normal = n;
+							}
+							normals = true;
+						}
+					}
+				}
+				if (!normals) {
+					node.has_normals = false;
+				}
+
+				for (uint32_t f = 0; f < face_at.size; f++) {
+					uint32_t start = face_at[f];
+					uint32_t count = uint32_t(number(mesh, start));
+					if ((count < 3) || (start + 1 + count > mesh.numbers.size)) {
+						continue;
+					}
+					int index = face_material[f];
+					int brush = (index >= 0 && uint32_t(index) < brushes.size) ? brushes[uint32_t(index)] : -1;
+					triangle_group* group = group_of(node, brush);
+					auto corner = [&](uint32_t j) {
+						return uint32_t(number(mesh, start + 1 + j));
+					};
+					for (uint32_t j = 2; j < count; j++) {
+						uint32_t tri[3] = {corner(0), corner(j - 1 + (flip ? 1 : 0)), corner(j - (flip ? 1 : 0))};
+						if ((tri[0] >= vertices) || (tri[1] >= vertices) || (tri[2] >= vertices)) {
+							continue;
+						}
+						group->indices.push(base + tri[0]);
+						group->indices.push(base + tri[1]);
+						group->indices.push(base + tri[2]);
+					}
+				}
+				brushes.release();
+				face_material.release();
+				face_at.release();
+			}
+
+			// The matrix of a frame goes into the position, scale and rotation of the node.
+			void set_matrix_of(node_info& node, object& matrix) {
+				matrix4x4 m4;
+				for (uint32_t i = 0; i < 16; i++) {
+					m4[i] = number(matrix, uint32_t(i));
+				}
+				if (convert) {
+					// conv * frame * inverse(conv)
+					matrix3x3 a = {m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10]};
+					a = conv * a * conv_inverse;
+					vector3 t = {m4[12], m4[13], m4[14]};
+					t = conv * t;
+					m4[0] = a[0];
+					m4[1] = a[1];
+					m4[2] = a[2];
+					m4[4] = a[3];
+					m4[5] = a[4];
+					m4[6] = a[5];
+					m4[8] = a[6];
+					m4[9] = a[7];
+					m4[10] = a[8];
+					m4[12] = t[0];
+					m4[13] = t[1];
+					m4[14] = t[2];
+				}
+				matrix3x3 r;
+				for (uint32_t col = 0; col < 3; col++) {
+					const float* c = m4.data() + col * 4;
+					float s = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+					node.scale[col] = s;
+					for (uint32_t row = 0; row < 3; row++) {
+						r[col * 3 + row] = s > epsilon ? c[row] / s : (row == col ? 1.0f : 0.0f);
+					}
+				}
+				node.rot = rotation_to_quaternion(r);
+				node.pos[0] = m4[12];
+				node.pos[1] = m4[13];
+				node.pos[2] = m4[14];
+			}
+
+			void read_frame(object& frame, int parent, buffer<object*> const & named) {
+				int node_index = add_node(parent, frame.name ? frame.name : "");
+				{
+					frame_name f = {copy_string(frame.name ? frame.name : ""), node_index};
+					frames.push(f);
+				}
+				for (uint32_t c = 0; c < frame.children.size; c++) {
+					object& child = *frame.children[c];
+					if (child.reference || !child.type) {
+						continue;
+					}
+					if (same_name(child.type, "FrameTransformMatrix")) {
+						set_matrix_of(*m.nodes[uint32_t(node_index)], child);
+					} else if (same_name(child.type, "Mesh")) {
+						read_mesh(child, *m.nodes[uint32_t(node_index)], named);
+					} else if (same_name(child.type, "Frame")) {
+						read_frame(child, node_index, named);
+					}
+				}
+			}
+
+			////////////////////////////////////////////////////////////////////////
+			template<typename K>
+			static void put_key(buffer<K>& keys, K const & key) {
+				uint32_t i = 0;
+				while ((i < keys.size) && (keys[i].frame < key.frame)) {
+					i++;
+				}
+				if ((i < keys.size) && (keys[i].frame == key.frame)) {
+					keys[i] = key;
+					return;
+				}
+				keys.push(key);
+				for (uint32_t j = keys.size - 1; j > i; j--) {
+					keys[j] = keys[j - 1];
+				}
+				keys[i] = key;
+			}
+
+			void read_key(object& key, node_info& node) {
+				uint32_t at = 0;
+				int type = int(number(key, at++));
+				uint32_t count = uint32_t(number(key, at++));
+				for (uint32_t k = 0; k < count; k++) {
+					if (at + 2 > key.numbers.size) {
+						break;
+					}
+					float time = number(key, at++);
+					uint32_t n = uint32_t(number(key, at++));
+					if (at + n > key.numbers.size) {
+						break;
+					}
+					if (time > length) {
+						length = time;
+					}
+					if ((type == 0) && (n == 4)) {
+						float wxyz[4] = {number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3)};
+						key4 q = {time, quaternion::from_wxyz(wxyz)};
+						if (convert) {
+							float w = q.q.w;
+							if (fabsf(w) < 1 - epsilon) {
+								float l = sqrtf(q.q.w * q.q.w + q.q.x * q.q.x + q.q.y * q.q.y + q.q.z * q.q.z);
+								if (l > 0) {
+									for (uint32_t i = 0; i < 4; i++)
+										q.q[i] /= l;
+								}
+								float half = acosf(fminf(1.0f, fmaxf(-1.0f, q.q.w)));
+								if (flip) {
+									half = -half;
+								}
+								vector3 axis = {q.q.x, q.q.y, q.q.z};
+								axis = conv * axis;
+								normalize3(axis);
+								float s = sinf(half);
+								q.q = {.x = axis[0] * s, .y = axis[1] * s, .z = axis[2] * s, .w = cosf(half)};
+							} else {
+								q.q = quaternion::identity();
+							}
+						}
+						put_key(node.rot_keys, q);
+					} else if ((type == 1) && (n == 3)) {
+						key3 s = {
+							time, {number(key, at), number(key, at + 1), number(key, at + 2)}
+						};
+						if (convert) {
+							s.v = conv * s.v;
+						}
+						for (uint32_t i = 0; i < 3; i++)
+							s.v[i] = fabsf(s.v[i]);
+						put_key(node.scale_keys, s);
+					} else if ((type == 2) && (n == 3)) {
+						key3 p = {
+							time, {number(key, at), number(key, at + 1), number(key, at + 2)}
+						};
+						if (convert) {
+							p.v = conv * p.v;
+						}
+						put_key(node.pos_keys, p);
+					}
+					at += n;
+				}
+			}
+
+			void read_animation(object& animation) {
+				int frame = -1;
+				buffer<object*> keys;
+				for (uint32_t c = 0; c < animation.children.size; c++) {
+					object& child = *animation.children[c];
+					if (child.reference) {
+						int f = find_frame(child.name);
+						if (f >= 0) {
+							frame = f;
+						}
+					} else if (child.type && same_name(child.type, "AnimationKey")) {
+						keys.push(&child);
+					}
+				}
+				if (frame >= 0) {
+					for (uint32_t k = 0; k < keys.size; k++) {
+						read_key(*keys[k], *m.nodes[uint32_t(frame)]);
+					}
+				}
+				keys.release();
+			}
+
+			void read_animation_set(object& set) {
+				for (uint32_t c = 0; c < set.children.size; c++) {
+					object& child = *set.children[c];
+					if (!child.reference && child.type && same_name(child.type, "Animation")) {
+						read_animation(child);
+					}
+				}
+			}
+		};
+
+		// Every named object, also the ones below another, for references.
+		static void collect(object* o, buffer<object*>& named) {
+			if (!o->reference && o->name) {
+				named.push(o);
+			}
+			for (uint32_t i = 0; i < o->children.size; i++) {
+				collect(o->children[i], named);
+			}
+		}
+	} // namespace x
+
+	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const * matrix) {
+		if ((size < 16) || memcmp(data, "xof ", 4)) {
+			return false;
+		}
+		bool binary = false, compressed = false;
+		if (!memcmp(data + 8, "txt ", 4)) {
+		} else if (!memcmp(data + 8, "bin ", 4)) {
+			binary = true;
+		} else if (!memcmp(data + 8, "tzip", 4)) {
+			compressed = true;
+		} else if (!memcmp(data + 8, "bzip", 4)) {
+			binary = true;
+			compressed = true;
+		} else {
+			return false;
+		}
+		int float_bits = (!memcmp(data + 12, "0064", 4)) ? 64 : 32;
+
+		buffer<uint8_t> inflated;
+		const uint8_t* body = data + 16;
+		size_t body_size = size - 16;
+		if (compressed) {
+			if (!x::decompress(data, size, inflated)) {
+				inflated.release();
+				return false;
+			}
+			body = inflated.data;
+			body_size = inflated.size;
+			if ((body_size >= 16) && !memcmp(body, "xof ", 4)) {
+				body += 16;
+				body_size -= 16;
 			}
 		}
 
-		void read_animation(object& animation)
+		x::parser p;
+		p.lex.d = body;
+		p.lex.n = body_size;
+		p.lex.p = 0;
+		p.lex.binary = binary;
+		p.lex.float_bits = float_bits;
+
+		// The templates that Direct3D knows come first, so that the ones in the file replace them.
 		{
-			int                 frame = -1;
-			buffer<object*>     keys;
-			for (uint32_t c = 0; c < animation.children.size; c++) {
-				object& child = *animation.children[c];
-				if (child.reference) {
-					int f = find_frame(child.name);
-					if (f >= 0) {
-						frame = f;
-					}
-				} else if (child.type && same_name(child.type, "AnimationKey")) {
-					keys.push(&child);
-				}
+			x::parser builtin;
+			const char* text = x::standard_templates;
+			builtin.lex.d = reinterpret_cast<const uint8_t*>(text);
+			builtin.lex.n = strlen(text);
+			builtin.lex.p = 0;
+			builtin.lex.binary = false;
+			builtin.lex.float_bits = 32;
+			for (x::token t = builtin.lex.next(); t.type == x::t_name; t = builtin.lex.next()) {
+				builtin.read_template();
 			}
-			if (frame >= 0) {
-				for (uint32_t k = 0; k < keys.size; k++) {
-					read_key(*keys[k], *m.nodes[uint32_t(frame)]);
-				}
+			for (uint32_t i = 0; i < builtin.templates.size; i++) {
+				p.templates.push(builtin.templates[i]);
 			}
-			keys.release();
+			builtin.templates.release(); // The templates are now the ones of p, which frees them.
 		}
 
-		void read_animation_set(object& set)
-		{
-			for (uint32_t c = 0; c < set.children.size; c++) {
-				object& child = *set.children[c];
-				if (!child.reference && child.type && same_name(child.type, "Animation")) {
-					read_animation(child);
-				}
-			}
+		bool damaged = false;
+		bool any = p.read_all(damaged);
+		if (damaged) {
+			fprintf(stderr, "Warning: a DirectX .x model is damaged%s.\n", any ? ", what was before the damage is used" : "");
 		}
-	};
-
-	// Every named object, also the ones below another, for references.
-	static void collect(object* o, buffer<object*>& named)
-	{
-		if (!o->reference && o->name) {
-			named.push(o);
-		}
-		for (uint32_t i = 0; i < o->children.size; i++) {
-			collect(o->children[i], named);
-		}
-	}
-} // namespace x
-
-bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const* matrix)
-{
-	if ((size < 16) || memcmp(data, "xof ", 4)) {
-		return false;
-	}
-	bool binary = false, compressed = false;
-	if (!memcmp(data + 8, "txt ", 4)) {
-	} else if (!memcmp(data + 8, "bin ", 4)) {
-		binary = true;
-	} else if (!memcmp(data + 8, "tzip", 4)) {
-		compressed = true;
-	} else if (!memcmp(data + 8, "bzip", 4)) {
-		binary     = true;
-		compressed = true;
-	} else {
-		return false;
-	}
-	int float_bits = (!memcmp(data + 12, "0064", 4)) ? 64 : 32;
-
-	buffer<uint8_t> inflated;
-	const uint8_t*  body      = data + 16;
-	size_t          body_size = size - 16;
-	if (compressed) {
-		if (!x::decompress(data, size, inflated)) {
+		if (!any) {
 			inflated.release();
 			return false;
 		}
-		body      = inflated.data;
-		body_size = inflated.size;
-		if ((body_size >= 16) && !memcmp(body, "xof ", 4)) {
-			body += 16;
-			body_size -= 16;
-		}
-	}
 
-	x::parser p;
-	p.lex.d          = body;
-	p.lex.n          = body_size;
-	p.lex.p          = 0;
-	p.lex.binary     = binary;
-	p.lex.float_bits = float_bits;
-
-	// The templates that Direct3D knows come first, so that the ones in the file replace them.
-	{
-		x::parser     builtin;
-		const char* text = x::standard_templates;
-		builtin.lex.d          = reinterpret_cast<const uint8_t*>(text);
-		builtin.lex.n          = strlen(text);
-		builtin.lex.p          = 0;
-		builtin.lex.binary     = false;
-		builtin.lex.float_bits = 32;
-		for (x::token t = builtin.lex.next(); t.type == x::t_name; t = builtin.lex.next()) {
-			builtin.read_template();
+		buffer<x::object*> named;
+		for (uint32_t i = 0; i < p.roots.size; i++) {
+			collect(p.roots[i], named);
 		}
-		for (uint32_t i = 0; i < builtin.templates.size; i++) {
-			p.templates.push(builtin.templates[i]);
-		}
-		builtin.templates.release(); // The templates are now the ones of p, which frees them.
-	}
 
-	bool damaged = false;
-	bool any     = p.read_all(damaged);
-	if (damaged) {
-		fprintf(stderr, "Warning: a DirectX .x model is damaged%s.\n", any ? ", what was before the damage is used" : "");
-	}
-	if (!any) {
+		x::builder b(m);
+		b.set_matrix(matrix);
+		b.add_node(-1, nullptr); // What everything hangs from; its meshes are the ones outside of any frame.
+		for (uint32_t i = 0; i < p.roots.size; i++) {
+			x::object& root = *p.roots[i];
+			if (x::same_name(root.type, "Mesh")) {
+				b.read_mesh(root, *m.nodes[0], named);
+			} else if (x::same_name(root.type, "Frame")) {
+				b.read_frame(root, 0, named);
+			}
+		}
+		for (uint32_t i = 0; i < p.roots.size; i++) {
+			x::object& root = *p.roots[i];
+			if (x::same_name(root.type, "AnimationSet")) {
+				b.read_animation_set(root);
+			}
+		}
+		m.frames = b.length;
+		m.fps = 60;
+		m.animated = true;
+
+		named.release();
 		inflated.release();
-		return false;
+		return true;
 	}
-
-	buffer<x::object*> named;
-	for (uint32_t i = 0; i < p.roots.size; i++) {
-		collect(p.roots[i], named);
-	}
-
-	x::builder b(m);
-	b.set_matrix(matrix);
-	b.add_node(-1, nullptr); // What everything hangs from; its meshes are the ones outside of any frame.
-	for (uint32_t i = 0; i < p.roots.size; i++) {
-		x::object& root = *p.roots[i];
-		if (x::same_name(root.type, "Mesh")) {
-			b.read_mesh(root, *m.nodes[0], named);
-		} else if (x::same_name(root.type, "Frame")) {
-			b.read_frame(root, 0, named);
-		}
-	}
-	for (uint32_t i = 0; i < p.roots.size; i++) {
-		x::object& root = *p.roots[i];
-		if (x::same_name(root.type, "AnimationSet")) {
-			b.read_animation_set(root);
-		}
-	}
-	m.frames   = b.length;
-	m.fps      = 60;
-	m.animated = true;
-
-	named.release();
-	inflated.release();
-	return true;
-}
 } // namespace bb::models

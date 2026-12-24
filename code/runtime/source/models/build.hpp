@@ -13,19 +13,19 @@
 // What models/load.cpp and models/build.cpp share: a model made ready to be built (on a loader thread too), and the building of it.
 #pragma once
 
-#include "models/internal.hpp"
 #include "core/load_pool.hpp"
+#include "models/internal.hpp"
 #include "scene/scene.hpp"
 
 namespace bb::models {
 	// The vertices and indices of one surface, made from a triangle group without touching the scene.
 	struct prepared_group {
-		vertex_array     vertices;
-		second_array     second;             // The second set of texture coordinates, if has_second.
-		bool             has_second = false; // Only when a vertex has a second set that is not its first.
+		vertex_array vertices;
+		second_array second; // The second set of texture coordinates, if has_second.
+		bool has_second = false; // Only when a vertex has a second set that is not its first.
 		buffer<uint32_t> indices;
 		buffer<uint32_t> source; // Which vertex of the node each vertex came from.
-		void*            gpu = nullptr; // The buffers for the graphics card, if a loader thread made them.
+		void* gpu = nullptr; // The buffers for the graphics card, if a loader thread made them.
 	};
 
 	struct prepared_node {
@@ -36,8 +36,7 @@ namespace bb::models {
 	struct prepared_model {
 		buffer<prepared_node> nodes; // One for each node of the model, empty for those that are not built.
 
-		void release()
-		{
+		void release() {
 			for (uint32_t i = 0; i < nodes.size; i++) {
 				for (uint32_t g = 0; g < nodes[i].groups.size; g++) {
 					nodes[i].groups[g].vertices.release();

@@ -15,22 +15,21 @@
 // either a tree of entities with the animation (LoadAnimMesh) or one mesh (LoadMesh).
 
 #include "models/build.hpp"
-#include "graphics/offscreen_hold.hpp"
+#include <algorithm>
 #include "core/memory.h"
 #include "files/path.h"
-#include "system/names.h"
+#include "graphics/offscreen_hold.hpp"
 #include "models/gltf.hpp"
 #include "scene/blend_shapes.hpp"
-#include <algorithm>
+#include "system/names.h"
 
 using namespace bb::anim;
 
 namespace bb::models {
-	static bool file_exists(const char* path)
-	{
+	static bool file_exists(const char* path) {
 		// A picture inside a glTF file is named by the file and its number ("model.glb#2"): what has to be there is the file.
 		std::string inside;
-		int         number = 0;
+		int number = 0;
 		if (gltf_split(path, inside, number)) {
 			path = inside.c_str();
 		}
@@ -43,8 +42,7 @@ namespace bb::models {
 	}
 
 	// The texture of the model, loaded the first time it is needed. 0 if it could not be found.
-	static int texture_of_model(model& m, int index)
-	{
+	static int texture_of_model(model& m, int index) {
 		if ((index < 0) || (uint32_t(index) >= m.textures.size)) {
 			return 0;
 		}
@@ -65,14 +63,14 @@ namespace bb::models {
 			}
 		}
 		const char* base = strrchr(name, '/');
-		base             = base ? base + 1 : name;
+		base = base ? base + 1 : name;
 		const char* plain = (name[0] == '.' && name[1] == '/') ? name + 2 : name;
 
 		size_t dir_length = strlen(m.directory);
-		char*  path       = static_cast<char*>(bb_malloc(dir_length + strlen(name) + 2));
+		char* path = static_cast<char*>(bb_malloc(dir_length + strlen(name) + 2));
 		// The filters of TextureFilter look at the name that the model has for it.
-		int32_t     flags         = bb_filter_texture_flags(t.name, t.flags ? t.flags : 1);
-		const char* candidates[2] = { plain, base };
+		int32_t flags = bb_filter_texture_flags(t.name, t.flags ? t.flags : 1);
+		const char* candidates[2] = {plain, base};
 		for (const char* candidate : candidates) {
 			sprintf(path, "%s%s", m.directory, candidate);
 			if (file_exists(path)) {
@@ -97,54 +95,51 @@ namespace bb::models {
 		return t.handle;
 	}
 
-	static bool material_of(model& m, int brush, material& out)
-	{
+	static bool material_of(model& m, int brush, material& out) {
 		if ((brush < 0) || (uint32_t(brush) >= m.brushes.size)) {
 			return false;
 		}
-		brush_info const& b = m.brushes[uint32_t(brush)];
-		out.color[0]  = b.color[0];
-		out.color[1]  = b.color[1];
-		out.color[2]  = b.color[2];
-		out.color.w   = b.color[3];
+		brush_info const & b = m.brushes[uint32_t(brush)];
+		out.color[0] = b.color[0];
+		out.color[1] = b.color[1];
+		out.color[2] = b.color[2];
+		out.color.w = b.color[3];
 		out.shininess = b.shininess;
-		out.texture   = texture_of_model(m, b.texture);
+		out.texture = texture_of_model(m, b.texture);
 		if (b.normal >= 0) {
 			// A normal map is the first layer and the picture the second, which is how it works with Dot3 too.
 			int map = texture_of_model(m, b.normal);
 			if (map > 0) {
 				out.layers[0] = out.texture;
-				out.texture   = map;
+				out.texture = map;
 			}
 		}
-		out.blend     = (b.blend == 3 || b.blend == 2) ? b.blend : 0;
-		out.fx        = uint8_t(b.fx);
+		out.blend = (b.blend == 3 || b.blend == 2) ? b.blend : 0;
+		out.fx = uint8_t(b.fx);
 		return true;
 	}
 
 	// A normal that goes through a matrix the way the original does it: by the cofactor matrix, whose columns are the cross products
 	// of the other two columns, and without making it one long again. For a turn it is the same, and for a scale of s it is s * s.
-	static vector3 transform_normal(matrix4x4 const& m, vector3 n)
-	{
-		vector3 i = { m[0], m[1], m[2] }, j = { m[4], m[5], m[6] }, k = { m[8], m[9], m[10] };
+	static vector3 transform_normal(matrix4x4 const & m, vector3 n) {
+		vector3 i = {m[0], m[1], m[2]}, j = {m[4], m[5], m[6]}, k = {m[8], m[9], m[10]};
 		return cross(j, k) * n.x + cross(k, i) * n.y + cross(i, j) * n.z;
 	}
 
 	// The blend shapes of a node (morph targets) for the vertices of a surface from base on, which came from the vertices of the node in
 	// source, passed through the matrix (or as they are) like the vertices. Shapes of the same name become one; their weight is the node's.
-	static void add_shapes(node_info const& node, surface& s, buffer<uint32_t> const& source, uint32_t base, matrix4x4 const* matrix)
-	{
+	static void add_shapes(node_info const & node, surface& s, buffer<uint32_t> const & source, uint32_t base, matrix4x4 const * matrix) {
 		for (size_t t = 0; t < node.morph_position.size() && t < node.morph_names.size(); t++) {
-			std::vector<vector3> const& moves   = node.morph_position[t];
-			std::vector<vector3> const& turns   = node.morph_normal[t];
-			int                         shape   = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
+			std::vector<vector3> const & moves = node.morph_position[t];
+			std::vector<vector3> const & turns = node.morph_normal[t];
+			int shape = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
 			if (shape < 0) {
 				shape = blend_add(s, node.morph_names[t].c_str());
 			}
 			for (uint32_t i = 0; i < source.size; i++) {
 				uint32_t from = source[i];
-				vector3  move = from < moves.size() ? moves[from] : vector3 { 0, 0, 0 };
-				vector3  turn = from < turns.size() ? turns[from] : vector3 { 0, 0, 0 };
+				vector3 move = from < moves.size() ? moves[from] : vector3{0, 0, 0};
+				vector3 turn = from < turns.size() ? turns[from] : vector3{0, 0, 0};
 				if ((move.x == 0) && (move.y == 0) && (move.z == 0) && (turn.x == 0) && (turn.y == 0) && (turn.z == 0)) {
 					continue; // Sparse: only the vertices that the shape moves.
 				}
@@ -152,7 +147,7 @@ namespace bb::models {
 					move = transform_direction(*matrix, move);
 					turn = transform_normal(*matrix, turn);
 				}
-				uint32_t      slot   = blend_slot(s, base + i);
+				uint32_t slot = blend_slot(s, base + i);
 				blend_target& target = s.blend->shapes->targets[size_t(shape)];
 				target.slot.push_back(slot); // The slots of new vertices come after all others, so they stay in order.
 				target.position.push_back(move);
@@ -165,7 +160,9 @@ namespace bb::models {
 				for (size_t k = 0; k < order.size(); k++) {
 					order[k] = k;
 				}
-				std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return target.slot[a] < target.slot[b]; });
+				std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+					return target.slot[a] < target.slot[b];
+				});
 				blend_target sorted;
 				sorted.name = target.name;
 				for (size_t k : order) {
@@ -185,11 +182,10 @@ namespace bb::models {
 
 	// Vertices and indices for the triangle groups of a node, with vertices passed through the matrix (or as they are).
 	// A node that has no normals gets them made like UpdateNormals does.
-	static void prepare_surfaces(node_info& node, matrix4x4 const* matrix, bool upload, prepared_node& into)
-	{
+	static void prepare_surfaces(node_info& node, matrix4x4 const * matrix, bool upload, prepared_node& into) {
 		for (uint32_t g = 0; g < node.groups.size; g++) {
 			triangle_group& group = *node.groups[g];
-			prepared_group  made  = {};
+			prepared_group made = {};
 
 			// Only the vertices that this group uses.
 			buffer<int> remap;
@@ -203,14 +199,18 @@ namespace bb::models {
 					continue;
 				}
 				if (remap[original] < 0) {
-					vertex_info const& v = node.vertices[original];
-					vertex3d out         = {};
+					vertex_info const & v = node.vertices[original];
+					vertex3d out = {};
 					if (matrix) {
 						vector3 p = transform_point(*matrix, v.pos), n = transform_normal(*matrix, v.normal);
-						out.x = p[0]; out.y = p[1]; out.z = p[2];
+						out.x = p[0];
+						out.y = p[1];
+						out.z = p[2];
 						out.set_normal(n);
 					} else {
-						out.x = v.pos[0]; out.y = v.pos[1]; out.z = v.pos[2];
+						out.x = v.pos[0];
+						out.y = v.pos[1];
+						out.z = v.pos[2];
 						out.set_normal(v.normal.data());
 					}
 					out.u = v.uv[0];
@@ -218,7 +218,7 @@ namespace bb::models {
 					out.set_color(v.color[0], v.color[1], v.color[2], v.color[3]);
 					remap[original] = int(made.vertices.size);
 					made.vertices.push(out);
-					made.second.push({ v.uv2[0], v.uv2[1], 0, 0 });
+					made.second.push({v.uv2[0], v.uv2[1], 0, 0});
 					made.has_second = made.has_second || (v.uv2[0] != v.uv[0]) || (v.uv2[1] != v.uv[1]);
 					made.source.push(original);
 				}
@@ -239,16 +239,15 @@ namespace bb::models {
 	}
 
 	// Do two brushes of a model paint the same? Surfaces of a mesh that was merged are made for each one that does not.
-	static bool same_brush(model& m, int a, int b)
-	{
+	static bool same_brush(model& m, int a, int b) {
 		if (a == b) {
 			return true;
 		}
 		if ((a < 0) || (b < 0) || (uint32_t(a) >= m.brushes.size) || (uint32_t(b) >= m.brushes.size)) {
 			return false;
 		}
-		brush_info const& x = m.brushes[uint32_t(a)];
-		brush_info const& y = m.brushes[uint32_t(b)];
+		brush_info const & x = m.brushes[uint32_t(a)];
+		brush_info const & y = m.brushes[uint32_t(b)];
 		if (memcmp(x.color.data(), y.color.data(), sizeof(x.color)) || (x.shininess != y.shininess) || (x.blend != y.blend) || (x.fx != y.fx) || (x.normal != y.normal)) {
 			return false;
 		}
@@ -262,20 +261,19 @@ namespace bb::models {
 
 	// Makes the surfaces of a node in the scene from what prepare_surfaces made, which they take over.
 	// If sources is given, what each vertex came from is remembered in order to find out which bones belong to it.
-	static void build_surfaces(model& m, node_info& node, int entity_handle, prepared_node& prepared, buffer<uint32_t>* sources, buffer<surface*>* made)
-	{
+	static void build_surfaces(model& m, node_info& node, int entity_handle, prepared_node& prepared, buffer<uint32_t>* sources, buffer<surface*>* made) {
 		for (uint32_t g = 0; g < node.groups.size; g++) {
 			triangle_group& group = *node.groups[g];
-			prepared_group& from  = prepared.groups[g];
-			surface*        s     = create_surface(entity_handle);
-			s->vertices           = from.vertices;
-			s->second             = from.second;
-			s->has_second         = from.has_second;
-			s->indices            = from.indices;
-			s->lines              = group.lines;
-			from.vertices         = {};
-			from.second           = {};
-			from.indices          = {};
+			prepared_group& from = prepared.groups[g];
+			surface* s = create_surface(entity_handle);
+			s->vertices = from.vertices;
+			s->second = from.second;
+			s->has_second = from.has_second;
+			s->indices = from.indices;
+			s->lines = group.lines;
+			from.vertices = {};
+			from.second = {};
+			from.indices = {};
 			s->dirty = true;
 			bb::surface_changed(*s);
 			if (from.gpu) {
@@ -283,10 +281,10 @@ namespace bb::models {
 				from.gpu = nullptr;
 			}
 
-			int       brush = group.brush >= 0 ? group.brush : node.mesh_brush;
-			material  paint;
+			int brush = group.brush >= 0 ? group.brush : node.mesh_brush;
+			material paint;
 			if (material_of(m, brush, paint)) {
-				s->paint   = paint;
+				s->paint = paint;
 				s->painted = true;
 			}
 			add_shapes(node, *s, from.source, 0, nullptr);
@@ -304,8 +302,7 @@ namespace bb::models {
 	}
 
 	// The world matrices of the nodes of a model, which are the same as long as it is not changed.
-	void prepare_model(model& m, bool hierarchy, bool upload, prepared_model& out)
-	{
+	void prepare_model(model& m, bool hierarchy, bool upload, prepared_model& out) {
 		// The world matrix of every node, when the model is flattened into one mesh.
 		buffer<matrix4x4> models;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
@@ -323,8 +320,7 @@ namespace bb::models {
 		models.release();
 	}
 
-	static void set_transform(entity& e, node_info const& n)
-	{
+	static void set_transform(entity& e, node_info const & n) {
 		e.position = n.pos;
 		e.scale = n.scale;
 		e.rotation = turn::normalized(n.rot);
@@ -332,12 +328,11 @@ namespace bb::models {
 
 	// The whole model as entities, with its animation.
 	// reuse is the handle of an entity that is made the top of the model, or 0 to make a new one.
-	int build_hierarchy(model& m, prepared_model& prepared, int parent, int reuse)
-	{
+	int build_hierarchy(model& m, prepared_model& prepared, int parent, int reuse) {
 		animation* anim = new animation();
-		anim->frames    = (m.frames > 0 || m.animated) ? m.frames : 1;
-		anim->fps       = m.fps;
-		anim->sequences.push({ 0, anim->frames });
+		anim->frames = (m.frames > 0 || m.animated) ? m.frames : 1;
+		anim->fps = m.fps;
+		anim->sequences.push({0, anim->frames});
 		for (uint32_t i = 0; i < m.sequences.size; i++) {
 			anim->sequences.push(m.sequences[i]);
 		}
@@ -346,26 +341,26 @@ namespace bb::models {
 		buffer<int> handles;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
-			int        up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
-			entity_type type  = n.has_mesh ? entity_type::MESH : (n.light ? entity_type::LIGHT : (n.camera ? entity_type::CAMERA : entity_type::PIVOT));
-			int        handle = i == 0 && reuse ? reuse : create_entity(type, up);
+			int up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
+			entity_type type = n.has_mesh ? entity_type::MESH : (n.light ? entity_type::LIGHT : (n.camera ? entity_type::CAMERA : entity_type::PIVOT));
+			int handle = i == 0 && reuse ? reuse : create_entity(type, up);
 			if (reuse && (handle == reuse)) {
 				set_entity_type(handle, type);
 			}
 			handles.push(handle);
 			set_transform(*get_entity(handle), n);
 			if (n.light) {
-				entity* light     = get_entity(handle);
-				light->light.type  = light_type_of(n.light);
+				entity* light = get_entity(handle);
+				light->light.type = light_type_of(n.light);
 				light->light.color = n.light_color;
 				light->light.range = n.light_range;
-				light->light.cone  = n.light_cone;
+				light->light.cone = n.light_cone;
 			}
 			if (n.camera) {
-				entity* camera       = get_entity(handle);
-				camera->cam->cam_zoom     = n.cam_zoom;
-				camera->cam->cam_near     = n.cam_near;
-				camera->cam->cam_far      = n.cam_far;
+				entity* camera = get_entity(handle);
+				camera->cam->cam_zoom = n.cam_zoom;
+				camera->cam->cam_near = n.cam_near;
+				camera->cam->cam_far = n.cam_far;
 				camera->cam->cam_projection = 0; // Switched on by CameraProjMode, so that it does not draw over the camera of the program.
 			}
 			if (n.hidden) {
@@ -376,13 +371,13 @@ namespace bb::models {
 			}
 
 			anim_node* node = new anim_node();
-			node->parent    = n.parent;
-			node->handle    = handle;
-			node->has_mesh  = n.has_mesh;
-			node->is_bone   = n.is_bone;
+			node->parent = n.parent;
+			node->handle = handle;
+			node->has_mesh = n.has_mesh;
+			node->is_bone = n.is_bone;
 			node->pos = n.pos;
 			node->scale = n.scale;
-			node->rot       = n.rot;
+			node->rot = n.rot;
 			copy_buffer(node->pos_keys, n.pos_keys);
 			copy_buffer(node->scale_keys, n.scale_keys);
 			copy_buffer(node->rot_keys, n.rot_keys);
@@ -394,7 +389,7 @@ namespace bb::models {
 			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone || node->weights;
 
 			// Where the node is in the model when nothing moves.
-			matrix4x4 local  = compose(n.pos, n.scale, n.rot);
+			matrix4x4 local = compose(n.pos, n.scale, n.rot);
 			node->bind_model = (n.parent >= 0) ? anim->nodes[uint32_t(n.parent)]->bind_model * local : local;
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
@@ -444,14 +439,14 @@ namespace bb::models {
 				}
 				cursor++;
 
-				surface*   surf = surfaces[s];
+				surface* surf = surfaces[s];
 				skin_data* skin = new skin_data();
 				skin->mesh_node = i;
 				for (uint32_t v = 0; v < ids.size; v++) {
-					vertex_info const& original = n.vertices[ids[v]];
+					vertex_info const & original = n.vertices[ids[v]];
 					skin->bind_position.push(original.pos);
-					vertex3d const& built = surf->vertices[v];
-					vector3         built_normal;
+					vertex3d const & built = surf->vertices[v];
+					vector3 built_normal;
 					built.get_normal(built_normal.data());
 					skin->bind_normal.push(built_normal);
 				}
@@ -461,7 +456,7 @@ namespace bb::models {
 						// The vertex says itself which joints pull on it.
 						for (uint32_t k = 0; k < 8; k++) {
 							float weight = n.skin_weight[ids[v] * 8 + k];
-							int   joint  = n.skin_joint[ids[v] * 8 + k];
+							int joint = n.skin_joint[ids[v] * 8 + k];
 							if ((weight > 0) && (joint >= 0) && (uint32_t(joint) < n.skin_nodes.size) && (n.skin_nodes[uint32_t(joint)] >= 0)) {
 								skin->bone.push(n.skin_nodes[uint32_t(joint)]);
 								skin->weight.push(weight);
@@ -512,8 +507,7 @@ namespace bb::models {
 	}
 
 	// The whole model as one mesh, as it looks without animation.
-	int build_static(model& m, prepared_model& prepared, int parent, int reuse)
-	{
+	int build_static(model& m, prepared_model& prepared, int parent, int reuse) {
 		int mesh = reuse ? reuse : create_entity(entity_type::MESH, parent);
 		if (m.nodes[0]->name) {
 			name_entity(*get_entity(mesh), m.nodes[0]->name, strlen(m.nodes[0]->name));
@@ -528,7 +522,7 @@ namespace bb::models {
 		for (uint32_t i = m.nodes.size; i > 0; i--) {
 			int p = m.nodes[i - 1]->parent;
 			if (p >= 0) {
-				next_sibling[i - 1]      = first_child[uint32_t(p)];
+				next_sibling[i - 1] = first_child[uint32_t(p)];
 				first_child[uint32_t(p)] = int(i - 1);
 			}
 		}
@@ -562,12 +556,13 @@ namespace bb::models {
 		// Which surface each group goes into: the first one made for a brush that paints the same. Surfaces that only one group
 		// goes into keep the buffers that a loader thread made for them.
 		struct target {
-			int      brush;
+			int brush;
 			uint32_t groups;
 			surface* s;
-			bool     lines; // Lines and triangles go to surfaces of their own.
+			bool lines; // Lines and triangles go to surfaces of their own.
 		};
-		buffer<target>   targets;
+
+		buffer<target> targets;
 		buffer<uint32_t> choice; // For each (node, group) in the order, the target.
 		for (uint32_t k = 0; k < order.size; k++) {
 			node_info& n = *m.nodes[uint32_t(order[k])];
@@ -575,14 +570,14 @@ namespace bb::models {
 				continue;
 			}
 			for (uint32_t g = 0; g < n.groups.size; g++) {
-				int      brush = n.groups[g]->brush >= 0 ? n.groups[g]->brush : n.mesh_brush;
-				uint32_t t     = 0;
+				int brush = n.groups[g]->brush >= 0 ? n.groups[g]->brush : n.mesh_brush;
+				uint32_t t = 0;
 				const bool lines = n.groups[g]->lines;
 				while ((t < targets.size) && (!same_brush(m, targets[t].brush, brush) || (targets[t].lines != lines))) {
 					t++;
 				}
 				if (t == targets.size) {
-					target made = { brush, 0, nullptr, lines };
+					target made = {brush, 0, nullptr, lines};
 					targets.push(made);
 				}
 				targets[t].groups++;
@@ -597,31 +592,31 @@ namespace bb::models {
 			}
 			prepared_node& from = prepared.nodes[uint32_t(order[k])];
 			for (uint32_t g = 0; g < n.groups.size; g++) {
-				target&         t    = targets[choice[at_group++]];
+				target& t = targets[choice[at_group++]];
 				prepared_group& part = from.groups[g];
 				if (!t.s) {
-					t.s        = create_surface(mesh);
+					t.s = create_surface(mesh);
 					t.s->lines = t.lines;
 					material paint;
 					if (material_of(m, t.brush, paint)) {
-						t.s->paint   = paint;
+						t.s->paint = paint;
 						t.s->painted = true;
 					}
 				}
-				surface* s    = t.s;
+				surface* s = t.s;
 				uint32_t base = t.groups == 1 ? 0 : s->vertices.size;
 				if (t.groups == 1) {
-					s->vertices   = part.vertices;
-					s->second     = part.second;
+					s->vertices = part.vertices;
+					s->second = part.second;
 					s->has_second = part.has_second;
-					s->indices    = part.indices;
+					s->indices = part.indices;
 					part.vertices = {};
-					part.second   = {};
-					part.indices  = {};
+					part.second = {};
+					part.indices = {};
 				} else {
 					for (uint32_t i = 0; i < part.vertices.size; i++) {
-						vertex3d const& v = part.vertices[i];
-						push_vertex(*s, v, part.has_second ? part.second[i] : vertex3d_second{ v.u, v.v, v.w, 0 });
+						vertex3d const & v = part.vertices[i];
+						push_vertex(*s, v, part.has_second ? part.second[i] : vertex3d_second{v.u, v.v, v.w, 0});
 					}
 					for (uint32_t i = 0; i < part.indices.size; i++) {
 						s->indices.push(base + part.indices[i]);
@@ -631,8 +626,8 @@ namespace bb::models {
 					// The shapes go through the same matrix as the vertices did (prepare_model).
 					matrix4x4 world = compose(n.pos, n.scale, n.rot);
 					for (int up = n.parent; up >= 0; up = m.nodes[uint32_t(up)]->parent) {
-						node_info const& above = *m.nodes[uint32_t(up)];
-						world                  = compose(above.pos, above.scale, above.rot) * world;
+						node_info const & above = *m.nodes[uint32_t(up)];
+						world = compose(above.pos, above.scale, above.rot) * world;
 					}
 					add_shapes(n, *s, part.source, base, &world);
 				}
