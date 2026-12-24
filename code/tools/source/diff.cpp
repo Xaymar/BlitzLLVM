@@ -7,10 +7,9 @@
 #include <vector>
 
 namespace blitz::tools::diff {
-	static std::vector<std::string> lines_of(std::string const& text)
-	{
+	static std::vector<std::string> lines_of(std::string const & text) {
 		std::vector<std::string> lines;
-		size_t                   start = 0;
+		size_t start = 0;
 		for (size_t at = 0; at < text.size(); at++) {
 			if ((text[at] == '\n') || ((text[at] == '\r') && !((at + 1 < text.size()) && (text[at + 1] == '\n')))) {
 				lines.push_back(text.substr(start, at + 1 - start));
@@ -23,8 +22,7 @@ namespace blitz::tools::diff {
 		return lines;
 	}
 
-	static std::string body(std::string line)
-	{
+	static std::string body(std::string line) {
 		while (!line.empty() && ((line.back() == '\n') || (line.back() == '\r'))) {
 			line.pop_back();
 		}
@@ -32,13 +30,12 @@ namespace blitz::tools::diff {
 	}
 
 	struct edit {
-		char   op; // ' ' kept, '-' removed, '+' added
+		char op; // ' ' kept, '-' removed, '+' added
 		size_t line;
 	};
 
 	// Myers' O(ND) difference. The kept lines at both ends are cut off first, which is most of a file.
-	static std::vector<edit> diff_lines(std::vector<std::string> const& a, std::vector<std::string> const& b)
-	{
+	static std::vector<edit> diff_lines(std::vector<std::string> const & a, std::vector<std::string> const & b) {
 		size_t head = 0;
 		while ((head < a.size()) && (head < b.size()) && (a[head] == b[head])) {
 			head++;
@@ -50,28 +47,34 @@ namespace blitz::tools::diff {
 
 		std::vector<edit> out;
 		for (size_t i = 0; i < head; i++) {
-			out.push_back({ ' ', i });
+			out.push_back({' ', i});
 		}
 
 		int n = int(a.size() - head - tail);
 		int m = int(b.size() - head - tail);
-		auto A = [&](int i) -> std::string const& { return a[head + size_t(i)]; };
-		auto B = [&](int i) -> std::string const& { return b[head + size_t(i)]; };
+		auto A = [&](int i) -> std::string const & {
+			return a[head + size_t(i)];
+		};
+		auto B = [&](int i) -> std::string const & {
+			return b[head + size_t(i)];
+		};
 
 		std::vector<edit> middle;
 		if ((n == 0) || (m == 0)) {
 			for (int i = 0; i < n; i++) {
-				middle.push_back({ '-', head + size_t(i) });
+				middle.push_back({'-', head + size_t(i)});
 			}
 			for (int j = 0; j < m; j++) {
-				middle.push_back({ '+', head + size_t(j) });
+				middle.push_back({'+', head + size_t(j)});
 			}
 		} else {
-			int                           max = n + m;
-			std::vector<int>              v(size_t(2 * max + 2), 0);
+			int max = n + m;
+			std::vector<int> v(size_t(2 * max + 2), 0);
 			std::vector<std::vector<int>> trace;
-			auto                          idx = [&](int k) { return size_t(k + max); };
-			int                           found = -1;
+			auto idx = [&](int k) {
+				return size_t(k + max);
+			};
+			int found = -1;
 			for (int d = 0; d <= max && found < 0; d++) {
 				trace.push_back(v);
 				for (int k = -d; k <= d; k += 2) {
@@ -96,42 +99,42 @@ namespace blitz::tools::diff {
 			// Walk back through the trace.
 			int x = n, y = m;
 			for (int d = found; d > 0; d--) {
-				auto const& pv = trace[size_t(d)];
-				int         k  = x - y;
-				int         pk = ((k == -d) || ((k != d) && (pv[idx(k - 1)] < pv[idx(k + 1)]))) ? k + 1 : k - 1;
-				int         px = pv[idx(pk)];
-				int         py = px - pk;
+				auto const & pv = trace[size_t(d)];
+				int k = x - y;
+				int pk = ((k == -d) || ((k != d) && (pv[idx(k - 1)] < pv[idx(k + 1)]))) ? k + 1 : k - 1;
+				int px = pv[idx(pk)];
+				int py = px - pk;
 				while ((x > px) && (y > py)) {
 					x--;
 					y--;
-					middle.push_back({ ' ', head + size_t(x) });
+					middle.push_back({' ', head + size_t(x)});
 				}
 				if (x == px) {
 					y--;
-					middle.push_back({ '+', head + size_t(y) });
+					middle.push_back({'+', head + size_t(y)});
 				} else {
 					x--;
-					middle.push_back({ '-', head + size_t(x) });
+					middle.push_back({'-', head + size_t(x)});
 				}
 			}
 			while ((x > 0) && (y > 0)) {
 				x--;
 				y--;
-				middle.push_back({ ' ', head + size_t(x) });
+				middle.push_back({' ', head + size_t(x)});
 			}
 			std::reverse(middle.begin(), middle.end());
 		}
 		out.insert(out.end(), middle.begin(), middle.end());
 		for (size_t i = 0; i < tail; i++) {
-			out.push_back({ ' ', a.size() - tail + i });
+			out.push_back({' ', a.size() - tail + i});
 		}
 		return out;
 	}
 } // namespace blitz::tools::diff
+
 using namespace blitz::tools::diff;
 
-std::string blitz::tools::unified_diff(std::string const& old_text, std::string const& new_text, std::string const& old_name, std::string const& new_name)
-{
+std::string blitz::tools::unified_diff(std::string const & old_text, std::string const & new_text, std::string const & old_name, std::string const & new_name) {
 	if (old_text == new_text) {
 		return {};
 	}
@@ -140,16 +143,18 @@ std::string blitz::tools::unified_diff(std::string const& old_text, std::string 
 
 	// Give every edit both line numbers: for kept lines the old one maps to the new one by counting.
 	auto edits = diff_lines(a, b);
+
 	struct entry {
-		char        op;
-		size_t      old_no, new_no; // 0 based position of the next line
+		char op;
+		size_t old_no, new_no; // 0 based position of the next line
 		std::string text;
 	};
+
 	std::vector<entry> entries;
-	size_t             oi = 0, ni = 0;
-	for (auto const& e : edits) {
+	size_t oi = 0, ni = 0;
+	for (auto const & e : edits) {
 		std::string text = (e.op == '+') ? body(b[e.line]) : body(a[e.line]);
-		entries.push_back({ e.op, oi, ni, text });
+		entries.push_back({e.op, oi, ni, text});
 		if (e.op != '+') {
 			oi++;
 		}
@@ -159,8 +164,8 @@ std::string blitz::tools::unified_diff(std::string const& old_text, std::string 
 	}
 
 	constexpr size_t context = 3;
-	std::string      out     = "--- " + old_name + "\n+++ " + new_name + "\n";
-	size_t           i       = 0;
+	std::string out = "--- " + old_name + "\n+++ " + new_name + "\n";
+	size_t i = 0;
 	while (i < entries.size()) {
 		while ((i < entries.size()) && (entries[i].op == ' ')) {
 			i++;
@@ -170,7 +175,7 @@ std::string blitz::tools::unified_diff(std::string const& old_text, std::string 
 		}
 		size_t begin = (i > context) ? i - context : 0;
 		// Extend the hunk until three kept lines in a row.
-		size_t end  = i;
+		size_t end = i;
 		size_t kept = 0;
 		for (size_t j = i; j < entries.size(); j++) {
 			if (entries[j].op == ' ') {
@@ -180,7 +185,7 @@ std::string blitz::tools::unified_diff(std::string const& old_text, std::string 
 				}
 			} else {
 				kept = 0;
-				end  = j;
+				end = j;
 			}
 		}
 		size_t stop = std::min(entries.size(), end + 1 + context);

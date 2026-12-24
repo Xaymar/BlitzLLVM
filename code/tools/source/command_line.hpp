@@ -9,5 +9,5 @@ namespace blitz::tools {
 	 *  anything with, else in double quotes on Windows and in single quotes elsewhere. For command lines that are printed (blitzcc
 	 *  --verbose) or given to std::system (blitz-recompiler).
 	 */
-	std::string shell_quote(std::string const& argument);
+	std::string shell_quote(std::string const & argument);
 } // namespace blitz::tools

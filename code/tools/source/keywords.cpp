@@ -12,50 +12,36 @@ namespace blitz::tools::keywords {
 	// Sorted by the lower case spelling. Must have every word of blitz::keywords::language() in code/compiler (the test
 	// format-keywords compares both).
 	static constexpr std::string_view spellings[] = {
-		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else",
-		"ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "Float16", "Float32",
-		"Float64", "For", "Forever", "Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int",
-		"Int16", "Int32", "Int64", "Int8", "Last", "LeadingZeros", "Local", "Long", "Mod", "New", "Next", "Not", "Null", "Object", "Or", "Out",
-		"Pi", "PopCount", "Read", "Repeat", "Restore", "Return", "RotL", "RotR", "SampleRandom", "Sar", "SatByte", "SatInt", "SatInt16",
-		"SatInt32", "SatInt64", "SatInt8", "SatLong", "SatShort", "SatUByte", "SatUInt", "SatUInt16", "SatUInt32", "SatUInt64", "SatUInt8",
-		"SatULong", "SatUShort", "Select", "Sgn", "Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True",
-		"Type", "UByte", "UInt", "UInt16", "UInt32", "UInt64", "UInt8", "ULong", "Until", "UShort", "Wend", "While", "Xor",
+		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else", "ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "Float16", "Float32", "Float64", "For", "Forever", "Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int", "Int16", "Int32", "Int64", "Int8", "Last", "LeadingZeros", "Local", "Long", "Mod", "New", "Next", "Not", "Null", "Object", "Or", "Out", "Pi", "PopCount", "Read", "Repeat", "Restore", "Return", "RotL", "RotR", "SampleRandom", "Sar", "SatByte", "SatInt", "SatInt16", "SatInt32", "SatInt64", "SatInt8", "SatLong", "SatShort", "SatUByte", "SatUInt", "SatUInt16", "SatUInt32", "SatUInt64", "SatUInt8", "SatULong", "SatUShort", "Select", "Sgn", "Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True", "Type", "UByte", "UInt", "UInt16", "UInt32", "UInt64", "UInt8", "ULong", "Until", "UShort", "Wend", "While", "Xor",
 	};
 } // namespace blitz::tools::keywords
+
 using namespace blitz::tools::keywords;
 
-std::string_view blitz::tools::keyword_spelling(std::string_view word)
-{
+std::string_view blitz::tools::keyword_spelling(std::string_view word) {
 	std::string key = lower(word);
-	auto        it  = std::lower_bound(std::begin(spellings), std::end(spellings), key, [](std::string_view a, std::string const& b) { return lower(a) < b; });
+	auto it = std::lower_bound(std::begin(spellings), std::end(spellings), key, [](std::string_view a, std::string const & b) {
+		return lower(a) < b;
+	});
 	if ((it != std::end(spellings)) && (lower(*it) == key)) {
 		return *it;
 	}
 	return {};
 }
 
-bool blitz::tools::keyword_takes_value(std::string_view w)
-{
-	static constexpr std::string_view words[] = { "after", "and", "before", "case", "else", "if", "mod", "not", "or", "return", "sar", "shl", "shr", "step", "then", "to", "until", "while", "xor" };
+bool blitz::tools::keyword_takes_value(std::string_view w) {
+	static constexpr std::string_view words[] = {"after", "and", "before", "case", "else", "if", "mod", "not", "or", "return", "sar", "shl", "shr", "step", "then", "to", "until", "while", "xor"};
 	return std::find(std::begin(words), std::end(words), w) != std::end(words);
 }
 
-bool blitz::tools::keyword_is_function(std::string_view w)
-{
-	static constexpr std::string_view words[] = { "abs", "byte", "byteswap", "double", "float", "float16", "float32", "float64", "half", "handle", "int", "int16", "int32", "int64",
-		"int8", "leadingzeros", "long", "object", "popcount", "rotl", "rotr", "satbyte", "satint", "satint16", "satint32", "satint64",
-		"satint8", "satlong", "satshort", "satubyte", "satuint", "satuint16", "satuint32", "satuint64", "satuint8", "satulong",
-		"satushort", "sgn", "short", "single", "str", "trailingzeros", "ubyte", "uint", "uint16", "uint32", "uint64", "uint8", "ulong",
-		"ushort" };
+bool blitz::tools::keyword_is_function(std::string_view w) {
+	static constexpr std::string_view words[] = {"abs", "byte", "byteswap", "double", "float", "float16", "float32", "float64", "half", "handle", "int", "int16", "int32", "int64", "int8", "leadingzeros", "long", "object", "popcount", "rotl", "rotr", "satbyte", "satint", "satint16", "satint32", "satint64", "satint8", "satlong", "satshort", "satubyte", "satuint", "satuint16", "satuint32", "satuint64", "satuint8", "satulong", "satushort", "sgn", "short", "single", "str", "trailingzeros", "ubyte", "uint", "uint16", "uint32", "uint64", "uint8", "ulong", "ushort"};
 	return std::find(std::begin(words), std::end(words), w) != std::end(words);
 }
 
-bool blitz::tools::is_type_name(std::string_view word)
-{
-	static constexpr std::string_view names[] = { "byte",   "double", "float",  "float16", "float32", "float64", "half",   "int",    "int16", "int32",
-												  "int64",  "int8",   "long",   "real",    "real16",  "real32",  "real64", "short",  "single", "string",
-												  "ubyte",  "uint",   "uint16", "uint32",  "uint64",  "uint8",   "ulong",  "ushort", "void" };
-	std::string                      key   = lower(word);
+bool blitz::tools::is_type_name(std::string_view word) {
+	static constexpr std::string_view names[] = {"byte", "double", "float", "float16", "float32", "float64", "half", "int", "int16", "int32", "int64", "int8", "long", "real", "real16", "real32", "real64", "short", "single", "string", "ubyte", "uint", "uint16", "uint32", "uint64", "uint8", "ulong", "ushort", "void"};
+	std::string key = lower(word);
 	if (std::find(std::begin(names), std::end(names), key) != std::end(names)) {
 		return true;
 	}
@@ -73,7 +59,7 @@ bool blitz::tools::is_type_name(std::string_view word)
 	if ((base == "string") || (base == "void") || (std::find(std::begin(names), std::end(names), base) == std::end(names))) {
 		return false;
 	}
-	auto   sizes  = key.substr(kind + 6);
+	auto sizes = key.substr(kind + 6);
 	size_t digits = 0, xs = 0;
 	for (size_t idx = 0; idx < sizes.size(); idx++) {
 		if (std::isdigit((unsigned char)sizes[idx])) {

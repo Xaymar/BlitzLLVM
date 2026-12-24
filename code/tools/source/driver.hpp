@@ -29,22 +29,22 @@
 
 namespace blitz::tools {
 	struct driver {
-		std::string              name;         // blitz-format
-		std::string              version;      // For --version
-		std::string              summary;      // One line for --help
+		std::string name; // blitz-format
+		std::string version; // For --version
+		std::string summary; // One line for --help
 		std::vector<std::string> config_names; // Files looked for in every directory: { ".blitz-format", "blitz-format.json" }
-		std::string              options_help; // The part of --help that lists the settings
+		std::string options_help; // The part of --help that lists the settings
 
 		/** Process one file. Gets the text, the settings from the configuration file overridden by the command line, and the
 		 * name of the file: The path as it was given on the command line, the --stdin-filepath value or "<stdin>". Throws
 		 * std::runtime_error to refuse a file or a setting (the message is printed, and the exit code is 2).
 		 */
-		std::function<std::string(std::string const& text, settings const& values, std::string const& name)> process;
+		std::function<std::string(std::string const & text, settings const & values, std::string const & name)> process;
 
 		/** Writes the settings as they would be used, for --print-config. Optional.
 		 */
-		std::function<std::string(settings const& values)> print_config;
+		std::function<std::string(settings const & values)> print_config;
 	};
 
-	int run(driver const& tool, int argc, char** argv);
+	int run(driver const & tool, int argc, char** argv);
 } // namespace blitz::tools

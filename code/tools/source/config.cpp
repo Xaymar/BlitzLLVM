@@ -9,13 +9,12 @@
 #include "files.hpp"
 
 namespace blitz::tools::config {
-	[[noreturn]] static void fail(std::string const& name, size_t line, std::string const& what)
-	{
+	[[noreturn]]
+	static void fail(std::string const & name, size_t line, std::string const & what) {
 		throw std::runtime_error(name + ":" + std::to_string(line) + ": " + what);
 	}
 
-	static std::string trim(std::string text)
-	{
+	static std::string trim(std::string text) {
 		size_t begin = 0;
 		while ((begin < text.size()) && std::isspace((unsigned char)text[begin])) {
 			begin++;
@@ -28,13 +27,12 @@ namespace blitz::tools::config {
 	}
 
 	struct json_reader {
-		std::string const& text;
-		std::string const& name;
-		size_t             at   = 0;
-		size_t             line = 1;
+		std::string const & text;
+		std::string const & name;
+		size_t at = 0;
+		size_t line = 1;
 
-		void skip()
-		{
+		void skip() {
 			while (at < text.size()) {
 				if (text[at] == '\n') {
 					line++;
@@ -45,8 +43,7 @@ namespace blitz::tools::config {
 			}
 		}
 
-		bool eat(char c)
-		{
+		bool eat(char c) {
 			skip();
 			if ((at < text.size()) && (text[at] == c)) {
 				at++;
@@ -55,8 +52,7 @@ namespace blitz::tools::config {
 			return false;
 		}
 
-		std::string string()
-		{
+		std::string string() {
 			skip();
 			if ((at >= text.size()) || (text[at] != '"')) {
 				fail(name, line, "expected a string");
@@ -117,22 +113,21 @@ namespace blitz::tools::config {
 		}
 	};
 } // namespace blitz::tools::config
+
 using namespace blitz::tools::config;
 
-std::string blitz::tools::normalize_key(std::string key)
-{
+std::string blitz::tools::normalize_key(std::string key) {
 	for (auto& c : key) {
 		c = (c == '-') ? '_' : char(std::tolower((unsigned char)c));
 	}
 	return key;
 }
 
-std::optional<std::filesystem::path> blitz::tools::find_config(std::filesystem::path directory, std::vector<std::string> const& names)
-{
+std::optional<std::filesystem::path> blitz::tools::find_config(std::filesystem::path directory, std::vector<std::string> const & names) {
 	std::error_code ec;
 	directory = std::filesystem::absolute(directory, ec).lexically_normal();
 	while (!directory.empty()) {
-		for (auto const& name : names) {
+		for (auto const & name : names) {
 			auto candidate = directory / name;
 			if (std::filesystem::is_regular_file(candidate, ec)) {
 				return candidate;
@@ -147,13 +142,11 @@ std::optional<std::filesystem::path> blitz::tools::find_config(std::filesystem::
 	return std::nullopt;
 }
 
-blitz::tools::settings blitz::tools::load_config(std::filesystem::path const& file)
-{
+blitz::tools::settings blitz::tools::load_config(std::filesystem::path const & file) {
 	return parse_config(read_file(file), file.generic_string());
 }
 
-blitz::tools::settings blitz::tools::parse_config(std::string const& raw, std::string const& name)
-{
+blitz::tools::settings blitz::tools::parse_config(std::string const & raw, std::string const & name) {
 	std::string text = raw;
 	if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) {
 		text.erase(0, 3);
@@ -165,7 +158,7 @@ blitz::tools::settings blitz::tools::parse_config(std::string const& raw, std::s
 	}
 
 	if (trim(text)[0] == '{') {
-		json_reader json{ text, name };
+		json_reader json{text, name};
 		json.eat('{');
 		if (!json.eat('}')) {
 			do {
@@ -202,8 +195,8 @@ blitz::tools::settings blitz::tools::parse_config(std::string const& raw, std::s
 	}
 
 	std::istringstream stream(text);
-	std::string        line;
-	size_t             number = 0;
+	std::string line;
+	size_t number = 0;
 	while (std::getline(stream, line)) {
 		number++;
 		line = trim(line);
@@ -214,7 +207,7 @@ blitz::tools::settings blitz::tools::parse_config(std::string const& raw, std::s
 		if (eq == std::string::npos) {
 			fail(name, number, "expected 'key = value'");
 		}
-		std::string key   = trim(line.substr(0, eq));
+		std::string key = trim(line.substr(0, eq));
 		std::string value = trim(line.substr(eq + 1));
 		if (key.empty()) {
 			fail(name, number, "expected a key before '='");
