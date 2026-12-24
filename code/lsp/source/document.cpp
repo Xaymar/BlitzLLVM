@@ -8,42 +8,42 @@
 #include "bridge.hpp"
 
 namespace blitz::lsp {
-	std::string lower(std::string_view text)
-	{
+	std::string lower(std::string_view text) {
 		return tools::lower(text);
 	}
 
 	namespace document_parsing {
 		// The UTF-16 length of the UTF-8 sequence that starts with this byte.
-		static size_t sequence_length(unsigned char lead)
-		{
-			if (lead < 0x80) return 1;
-			if ((lead >> 5) == 0x6) return 2;
-			if ((lead >> 4) == 0xE) return 3;
-			if ((lead >> 3) == 0x1E) return 4;
+		static size_t sequence_length(unsigned char lead) {
+			if (lead < 0x80)
+				return 1;
+			if ((lead >> 5) == 0x6)
+				return 2;
+			if ((lead >> 4) == 0xE)
+				return 3;
+			if ((lead >> 3) == 0x1E)
+				return 4;
 			return 1;
 		}
-} // namespace document_parsing
+	} // namespace document_parsing
 
-	document::document(std::string source)
-	{
+	document::document(std::string source) {
 		set_text(std::move(source));
 	}
 
-	void document::set_text(std::string source)
-	{
+	void document::set_text(std::string source) {
 		text = std::move(source);
 		build();
 	}
 
-	void document::build()
-	{
+	void document::build() {
 		_starts.assign(1, 0);
 		for (size_t i = 0; i < text.size(); i++) {
 			if (text[i] == '\n') {
 				_starts.push_back(i + 1);
 			} else if (text[i] == '\r') {
-				if (i + 1 < text.size() && text[i + 1] == '\n') i++;
+				if (i + 1 < text.size() && text[i + 1] == '\n')
+					i++;
 				_starts.push_back(i + 1);
 			}
 		}
@@ -54,13 +54,14 @@ namespace blitz::lsp {
 		size_t at = 0;
 		for (size_t i = 0; i < _tokens.size(); i++) {
 			_offsets.push_back(at);
-			auto const& t = _tokens[i];
+			auto const & t = _tokens[i];
 			if (t.is(tools::kind::word)) {
 				word w;
 				w.begin = at;
 				w.end = at + t.text.size();
 				size_t core = t.text.size();
-				while (core > 1 && (t.text[core - 1] == '%' || t.text[core - 1] == '#' || t.text[core - 1] == '$')) core--;
+				while (core > 1 && (t.text[core - 1] == '%' || t.text[core - 1] == '#' || t.text[core - 1] == '$'))
+					core--;
 				w.core_end = at + core;
 				w.text = t.text;
 				w.name = lower(t.text.substr(0, core));
@@ -73,14 +74,15 @@ namespace blitz::lsp {
 		find_functions();
 	}
 
-	size_t document::to_offset(position p) const
-	{
-		if (p.line >= _starts.size()) return text.size();
-		size_t at  = _starts[p.line];
+	size_t document::to_offset(position p) const {
+		if (p.line >= _starts.size())
+			return text.size();
+		size_t at = _starts[p.line];
 		size_t end = (p.line + 1 < _starts.size()) ? _starts[p.line + 1] : text.size();
 		uint32_t units = 0;
 		while (at < end && units < p.character) {
-			if (text[at] == '\n' || text[at] == '\r') break;
+			if (text[at] == '\n' || text[at] == '\r')
+				break;
 			size_t len = document_parsing::sequence_length(static_cast<unsigned char>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
@@ -88,10 +90,9 @@ namespace blitz::lsp {
 		return std::min(at, text.size());
 	}
 
-	position document::to_position(size_t offset) const
-	{
+	position document::to_position(size_t offset) const {
 		offset = std::min(offset, text.size());
-		auto it   = std::upper_bound(_starts.begin(), _starts.end(), offset);
+		auto it = std::upper_bound(_starts.begin(), _starts.end(), offset);
 		size_t line = size_t(it - _starts.begin()) - 1;
 		uint32_t units = 0;
 		for (size_t at = _starts[line]; at < offset;) {
@@ -99,77 +100,79 @@ namespace blitz::lsp {
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
-		return position{ uint32_t(line), units };
+		return position{uint32_t(line), units};
 	}
 
-	size_t document::offset_of(uint64_t line, uint64_t column) const
-	{
-		if (line == 0) return 0;
-		if (line > _starts.size()) return text.size();
+	size_t document::offset_of(uint64_t line, uint64_t column) const {
+		if (line == 0)
+			return 0;
+		if (line > _starts.size())
+			return text.size();
 		size_t at = _starts[line - 1] + (column > 0 ? size_t(column - 1) : 0);
 		size_t end = (line < _starts.size()) ? _starts[line] : text.size();
 		return std::min(at, end);
 	}
 
-	range document::to_range(size_t begin, size_t end) const
-	{
-		return range{ to_position(begin), to_position(end) };
+	range document::to_range(size_t begin, size_t end) const {
+		return range{to_position(begin), to_position(end)};
 	}
 
-	word const* document::word_at(size_t offset) const
-	{
-		for (auto const& w : _words) {
-			if (offset >= w.begin && offset <= w.end) return &w;
-			if (w.begin > offset) break;
+	word const * document::word_at(size_t offset) const {
+		for (auto const & w : _words) {
+			if (offset >= w.begin && offset <= w.end)
+				return &w;
+			if (w.begin > offset)
+				break;
 		}
 		return nullptr;
 	}
 
-	size_t document::previous_token(size_t token) const
-	{
+	size_t document::previous_token(size_t token) const {
 		while (token-- > 0) {
-			if (!_tokens[token].is(tools::kind::space)) return token;
+			if (!_tokens[token].is(tools::kind::space))
+				return token;
 		}
 		return size_t(-1);
 	}
 
-	size_t document::next_token(size_t token) const
-	{
+	size_t document::next_token(size_t token) const {
 		for (size_t i = token + 1; i < _tokens.size(); i++) {
-			if (!_tokens[i].is(tools::kind::space)) return i;
+			if (!_tokens[i].is(tools::kind::space))
+				return i;
 		}
 		return size_t(-1);
 	}
 
 	namespace document_parsing {
-		static bool is_word(tools::token const& t, const char* keyword)
-		{
+		static bool is_word(tools::token const & t, const char* keyword) {
 			return t.is(tools::kind::word) && lower(t.text) == keyword;
 		}
-} // namespace document_parsing
+	} // namespace document_parsing
 
-	void document::find_functions()
-	{
+	void document::find_functions() {
 		_functions.clear();
 		bool inside = false;
 		function_range current;
 		for (size_t i = 0; i < _tokens.size(); i++) {
-			if (!_tokens[i].is(tools::kind::word)) continue;
+			if (!_tokens[i].is(tools::kind::word))
+				continue;
 			auto l = lower(_tokens[i].text);
 			if (l == "function") {
 				// A line that starts with Function (the word may also be a `Function` field name, which a backslash would precede).
 				size_t p = previous_token(i);
-				if (p != size_t(-1) && _tokens[p].is_symbol("\\")) continue;
+				if (p != size_t(-1) && _tokens[p].is_symbol("\\"))
+					continue;
 				if (inside) {
 					current.end = _offsets[i]; // Not closed: it ends where the next one starts
 					_functions.push_back(current);
 				}
-				current       = function_range();
+				current = function_range();
 				current.begin = _offsets[i];
-				current.end   = text.size();
-				size_t n      = next_token(i);
-				current.name  = (n != size_t(-1)) ? lower(_tokens[n].text) : std::string();
-				while (!current.name.empty() && (current.name.back() == '%' || current.name.back() == '#' || current.name.back() == '$')) current.name.pop_back();
+				current.end = text.size();
+				size_t n = next_token(i);
+				current.name = (n != size_t(-1)) ? lower(_tokens[n].text) : std::string();
+				while (!current.name.empty() && (current.name.back() == '%' || current.name.back() == '#' || current.name.back() == '$'))
+					current.name.pop_back();
 				inside = true;
 			} else if ((l == "end" || l == "endfunction") && inside) {
 				bool closes = (l == "endfunction");
@@ -184,104 +187,134 @@ namespace blitz::lsp {
 				}
 			}
 		}
-		if (inside) _functions.push_back(current);
+		if (inside)
+			_functions.push_back(current);
 	}
 
-	bool document::function_at(size_t offset, size_t& begin, size_t& end, std::string* name) const
-	{
+	bool document::function_at(size_t offset, size_t& begin, size_t& end, std::string* name) const {
 		// The last function that starts at or before the offset
-		auto it = std::upper_bound(_functions.begin(), _functions.end(), offset, [](size_t o, function_range const& f) { return o < f.begin; });
-		if (it == _functions.begin()) return false;
+		auto it = std::upper_bound(_functions.begin(), _functions.end(), offset, [](size_t o, function_range const & f) {
+			return o < f.begin;
+		});
+		if (it == _functions.begin())
+			return false;
 		--it;
-		if (offset > it->end) return false;
+		if (offset > it->end)
+			return false;
 		begin = it->begin;
-		end   = it->end;
-		if (name) *name = it->name;
+		end = it->end;
+		if (name)
+			*name = it->name;
 		return true;
 	}
 
-	std::vector<document::declaration> document::declarations_of(std::string const& name) const
-	{
+	std::vector<document::declaration> document::declarations_of(std::string const & name) const {
 		return collect(&name);
 	}
 
-	std::vector<document::declaration> document::collect(std::string const* filter) const
-	{
+	std::vector<document::declaration> document::collect(std::string const * filter) const {
 		std::vector<declaration> found;
 		// Names that follow these words are declared by them; `Local a, b` and `Dim a(1), b(2)` are handled by the list below.
-		for (auto const& w : _words) {
-			if (filter && w.name != *filter) continue;
+		for (auto const & w : _words) {
+			if (filter && w.name != *filter)
+				continue;
 			size_t p = previous_token(w.token);
-			if (p == size_t(-1)) continue;
-			auto const& before = _tokens[p];
+			if (p == size_t(-1))
+				continue;
+			auto const & before = _tokens[p];
 			declaration d;
-			d.name  = w.name;
+			d.name = w.name;
 			d.begin = w.begin;
-			d.end   = w.core_end;
+			d.end = w.core_end;
 			d.scope_begin = 0;
-			d.scope_end   = text.size();
+			d.scope_end = text.size();
 			if (before.is(tools::kind::word)) {
 				auto l = lower(before.text);
-				if (l == "function") d.what = declaration::kind::function;
-				else if (l == "type") d.what = declaration::kind::type;
-				else if (l == "field") d.what = declaration::kind::field;
-				else if (l == "dim") d.what = declaration::kind::dim;
-				else if (l == "const") d.what = declaration::kind::constant;
-				else if (l == "global") d.what = declaration::kind::variable;
+				if (l == "function")
+					d.what = declaration::kind::function;
+				else if (l == "type")
+					d.what = declaration::kind::type;
+				else if (l == "field")
+					d.what = declaration::kind::field;
+				else if (l == "dim")
+					d.what = declaration::kind::dim;
+				else if (l == "const")
+					d.what = declaration::kind::constant;
+				else if (l == "global")
+					d.what = declaration::kind::variable;
 				else if (l == "local") {
 					d.what = declaration::kind::variable;
 					size_t b, e;
-					if (function_at(w.begin, b, e)) { d.scope_begin = b; d.scope_end = e; }
+					if (function_at(w.begin, b, e)) {
+						d.scope_begin = b;
+						d.scope_end = e;
+					}
 				}
 			} else if (before.is_symbol(".")) {
 				// A label is `.name` at the start of a line.
 				size_t pp = previous_token(p);
 				bool start = (pp == size_t(-1)) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator);
-				if (start) d.what = declaration::kind::label;
+				if (start)
+					d.what = declaration::kind::label;
 			} else if (before.is(tools::kind::separator) || before.is_symbol(",")) {
 				// `Local a, b`, `Global x, y`, `Const a = 1, b = 2`: walk back over the list to the keyword on the same statement.
 				size_t i = p;
 				int depth = 0;
 				while (i != size_t(-1)) {
-					auto const& t = _tokens[i];
-					if (t.is(tools::kind::newline)) break;
-					if (t.is_symbol(")")) depth++;
-					if (t.is_symbol("(")) depth--;
-					if (t.is(tools::kind::separator) && depth == 0) break;
+					auto const & t = _tokens[i];
+					if (t.is(tools::kind::newline))
+						break;
+					if (t.is_symbol(")"))
+						depth++;
+					if (t.is_symbol("("))
+						depth--;
+					if (t.is(tools::kind::separator) && depth == 0)
+						break;
 					if (t.is(tools::kind::word) && depth == 0) {
 						auto l = lower(t.text);
 						if (before.is_symbol(",") && (l == "local" || l == "global" || l == "const" || l == "dim")) {
 							d.what = (l == "const") ? declaration::kind::constant : (l == "dim" ? declaration::kind::dim : declaration::kind::variable);
 							if (l == "local") {
 								size_t b, e;
-								if (function_at(w.begin, b, e)) { d.scope_begin = b; d.scope_end = e; }
+								if (function_at(w.begin, b, e)) {
+									d.scope_begin = b;
+									d.scope_end = e;
+								}
 							}
 							break;
 						}
-						if (l == "function") break;
+						if (l == "function")
+							break;
 					}
 					i = previous_token(i);
 				}
 			}
-			if (d.what != declaration::kind::none) found.push_back(d);
+			if (d.what != declaration::kind::none)
+				found.push_back(d);
 		}
 		// Parameters: names inside the parentheses of the Function line.
 		for (size_t i = 0; i < _tokens.size(); i++) {
-			if (!document_parsing::is_word(_tokens[i], "function")) continue;
+			if (!document_parsing::is_word(_tokens[i], "function"))
+				continue;
 			size_t p = previous_token(i);
-			if (p != size_t(-1) && _tokens[p].is_symbol("\\")) continue;
+			if (p != size_t(-1) && _tokens[p].is_symbol("\\"))
+				continue;
 			size_t open = i;
-			while (open < _tokens.size() && !_tokens[open].is_symbol("(") && !_tokens[open].is(tools::kind::newline)) open++;
-			if (open >= _tokens.size() || !_tokens[open].is_symbol("(")) continue;
+			while (open < _tokens.size() && !_tokens[open].is_symbol("(") && !_tokens[open].is(tools::kind::newline))
+				open++;
+			if (open >= _tokens.size() || !_tokens[open].is_symbol("("))
+				continue;
 			size_t b = _offsets[i], e = text.size();
 			function_at(b, b, e);
 			for (size_t k = open + 1; k < _tokens.size() && !_tokens[k].is(tools::kind::newline) && !_tokens[k].is_symbol(")"); k++) {
-				if (!_tokens[k].is(tools::kind::word)) continue;
+				if (!_tokens[k].is(tools::kind::word))
+					continue;
 				size_t pk = previous_token(k);
 				bool name_position = (pk == open) || _tokens[pk].is_symbol(",");
-				if (!name_position) continue;
+				if (!name_position)
+					continue;
 				if (_word_of[k] != size_t(-1)) {
-					auto const& w = _words[_word_of[k]];
+					auto const & w = _words[_word_of[k]];
 					if (!filter || w.name == *filter) {
 						declaration d;
 						d.name = w.name;
@@ -295,12 +328,13 @@ namespace blitz::lsp {
 				}
 			}
 		}
-		std::sort(found.begin(), found.end(), [](declaration const& a, declaration const& b) { return a.begin < b.begin; });
+		std::sort(found.begin(), found.end(), [](declaration const & a, declaration const & b) {
+			return a.begin < b.begin;
+		});
 		return found;
 	}
 
-	document::rename_plan document::plan_rename(size_t offset, std::string const& builtin_hint, bool global_known, bool function_known) const
-	{
+	document::rename_plan document::plan_rename(size_t offset, std::string const & builtin_hint, bool global_known, bool function_known) const {
 		rename_plan plan;
 		std::string& why = plan.why;
 		auto* at = word_at(offset);
@@ -325,26 +359,31 @@ namespace blitz::lsp {
 		auto decls = declarations_of(name);
 
 		auto has = [&](declaration::kind k) {
-			return std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.what == k; });
+			return std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+				return d.what == k;
+			});
 		};
 		auto previous_is = [&](size_t token, std::initializer_list<const char*> keywords) {
 			size_t q = previous_token(token);
-			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word)) return false;
+			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word))
+				return false;
 			auto l = lower(_tokens[q].text);
-			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) { return l == k; });
+			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
+				return l == k;
+			});
 		};
 
 		what role;
-		if (after_backslash || previous_is(at->token, { "field" })) {
+		if (after_backslash || previous_is(at->token, {"field"})) {
 			role = what::field;
-		} else if (previous_is(at->token, { "type", "new", "each", "first", "last" }) || (after_dot && !called)) {
+		} else if (previous_is(at->token, {"type", "new", "each", "first", "last"}) || (after_dot && !called)) {
 			// `Type Name`, `New Name`, `Each Name`, and `x.Name`; but `.name` at the start of a line is a label.
 			size_t pp = (p != size_t(-1)) ? previous_token(p) : size_t(-1);
 			bool label = after_dot && (pp == size_t(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
 			role = label ? what::label : what::type;
-		} else if (previous_is(at->token, { "function" }) || (called && (has(declaration::kind::function) || (function_known && !has(declaration::kind::dim))))) {
+		} else if (previous_is(at->token, {"function"}) || (called && (has(declaration::kind::function) || (function_known && !has(declaration::kind::dim))))) {
 			role = what::function;
-		} else if (previous_is(at->token, { "goto", "gosub", "restore" })) {
+		} else if (previous_is(at->token, {"goto", "gosub", "restore"})) {
 			role = what::label;
 		} else if ((has(declaration::kind::function) || (function_known && !global_known)) && !has(declaration::kind::variable) && !has(declaration::kind::parameter) && !has(declaration::kind::dim) && !has(declaration::kind::constant)) {
 			role = what::function;
@@ -360,12 +399,15 @@ namespace blitz::lsp {
 		// A variable is local to the function if one of the declarations in the function is a Local or parameter; otherwise it is global.
 		bool local = false;
 		if (role == what::variable && in_function) {
-			for (auto const& d : decls) {
-				if ((d.what == declaration::kind::parameter || (d.what == declaration::kind::variable && d.scope_begin != 0)) && d.scope_begin == fb) local = true;
+			for (auto const & d : decls) {
+				if ((d.what == declaration::kind::parameter || (d.what == declaration::kind::variable && d.scope_begin != 0)) && d.scope_begin == fb)
+					local = true;
 			}
 			if (!local) {
 				// Without any declaration the name is a local of this function unless some Global of that name exists.
-				bool global = global_known || std::any_of(decls.begin(), decls.end(), [](declaration const& d) { return d.scope_begin == 0 && (d.what == declaration::kind::variable || d.what == declaration::kind::constant || d.what == declaration::kind::dim); });
+				bool global = global_known || std::any_of(decls.begin(), decls.end(), [](declaration const & d) {
+								  return d.scope_begin == 0 && (d.what == declaration::kind::variable || d.what == declaration::kind::constant || d.what == declaration::kind::dim);
+							  });
 				local = !global;
 			}
 		}
@@ -373,35 +415,41 @@ namespace blitz::lsp {
 			// Main program: functions' own locals are not the same variable.
 		}
 
-		plan.ok    = true;
-		plan.role  = role;
+		plan.ok = true;
+		plan.role = role;
 		plan.local = local;
 		plan.scope = fb;
-		plan.name  = name;
+		plan.name = name;
 		return plan;
 	}
 
-	std::vector<std::pair<size_t, size_t>> document::apply_rename(rename_plan const& plan, bool origin, size_t origin_offset) const
-	{
+	std::vector<std::pair<size_t, size_t>> document::apply_rename(rename_plan const & plan, bool origin, size_t origin_offset) const {
 		std::vector<std::pair<size_t, size_t>> out;
 		const std::string& name = plan.name;
 		const what role = plan.role;
 		const bool local = plan.local;
-		if (local && !origin) return out;
+		if (local && !origin)
+			return out;
 		size_t fb = plan.scope;
 		auto decls = declarations_of(name);
 		auto has = [&](declaration::kind k) {
-			return std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.what == k; });
+			return std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+				return d.what == k;
+			});
 		};
 		auto previous_is = [&](size_t token, std::initializer_list<const char*> keywords) {
 			size_t q = previous_token(token);
-			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word)) return false;
+			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word))
+				return false;
 			auto l = lower(_tokens[q].text);
-			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) { return l == k; });
+			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
+				return l == k;
+			});
 		};
 		(void)origin_offset;
-		for (auto const& w : _words) {
-			if (w.name != name) continue;
+		for (auto const & w : _words) {
+			if (w.name != name)
+				continue;
 			size_t wp = previous_token(w.token);
 			size_t wn = next_token(w.token);
 			bool w_backslash = (wp != size_t(-1)) && _tokens[wp].is_symbol("\\");
@@ -410,38 +458,43 @@ namespace blitz::lsp {
 			bool match = false;
 			switch (role) {
 			case what::field:
-				match = w_backslash || previous_is(w.token, { "field" });
+				match = w_backslash || previous_is(w.token, {"field"});
 				break;
 			case what::type: {
 				size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
 				bool label = w_dot && (wpp == size_t(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
-				match = previous_is(w.token, { "type", "new", "each", "first", "last" }) || (w_dot && !label);
+				match = previous_is(w.token, {"type", "new", "each", "first", "last"}) || (w_dot && !label);
 				break;
 			}
 			case what::function:
 				// Commands can be called without parentheses (`Draw 1, 2`), so every use of the name counts that is not another kind of name.
-				match = previous_is(w.token, { "function" }) || (!w_backslash && !w_dot && !previous_is(w.token, { "type", "new", "each", "first", "last", "field", "goto", "gosub", "restore" }));
+				match = previous_is(w.token, {"function"}) || (!w_backslash && !w_dot && !previous_is(w.token, {"type", "new", "each", "first", "last", "field", "goto", "gosub", "restore"}));
 				break;
 			case what::label: {
 				size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
 				bool decl = w_dot && (wpp == size_t(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
-				match = decl || previous_is(w.token, { "goto", "gosub", "restore" });
+				match = decl || previous_is(w.token, {"goto", "gosub", "restore"});
 				break;
 			}
 			case what::variable: {
-				if (w_backslash) break; // a field with the same name
-				if (previous_is(w.token, { "function", "type", "field", "new", "each", "first", "last", "goto", "gosub", "restore" })) break;
+				if (w_backslash)
+					break; // a field with the same name
+				if (previous_is(w.token, {"function", "type", "field", "new", "each", "first", "last", "goto", "gosub", "restore"}))
+					break;
 				if (w_dot) {
 					size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
 					bool label = (wpp == size_t(-1)) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator);
-					if (!label) break; // `x.TypeName`
+					if (!label)
+						break; // `x.TypeName`
 					break;
 				}
-				if (w_called && !has(declaration::kind::dim) && has(declaration::kind::function)) break;
+				if (w_called && !has(declaration::kind::dim) && has(declaration::kind::function))
+					break;
 				// A type after a colon (x:Name) is a type name, not a variable.
 				if (wp != size_t(-1) && _tokens[wp].is(tools::kind::separator) && _tokens[wp].text == ":") {
 					size_t adjacent_before = w.begin;
-					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<unsigned char>(text[adjacent_before - 2]))) break;
+					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<unsigned char>(text[adjacent_before - 2])))
+						break;
 				}
 				size_t b2 = 0, e2 = text.size();
 				bool w_in_function = function_at(w.begin, b2, e2);
@@ -452,92 +505,111 @@ namespace blitz::lsp {
 					if (!w_in_function) {
 						match = true;
 					} else {
-						bool shadowed = std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.scope_begin == b2 && (d.what == declaration::kind::parameter || d.what == declaration::kind::variable); });
+						bool shadowed = std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+							return d.scope_begin == b2 && (d.what == declaration::kind::parameter || d.what == declaration::kind::variable);
+						});
 						match = !shadowed;
 					}
 				}
 				break;
 			}
 			}
-			if (match) out.emplace_back(w.begin, w.core_end);
+			if (match)
+				out.emplace_back(w.begin, w.core_end);
 		}
 		return out;
 	}
 
-	std::vector<document::semantic_word> document::semantic_words(std::function<bool(std::string const&)> const& is_command, std::function<int(std::string const&)> const& external) const
-	{
+	std::vector<document::semantic_word> document::semantic_words(std::function<bool(std::string const &)> const & is_command, std::function<int(std::string const &)> const & external) const {
 		std::map<std::string, std::vector<declaration>> by_name;
-		for (auto const& d : collect(nullptr)) by_name[d.name].push_back(d);
+		for (auto const & d : collect(nullptr))
+			by_name[d.name].push_back(d);
 		static const std::vector<declaration> none;
 
 		std::vector<semantic_word> out;
-		for (auto const& w : _words) {
-			if (bridge::is_keyword(w.name)) continue;
-			auto                       found = by_name.find(w.name);
-			std::vector<declaration> const& decls = (found == by_name.end()) ? none : found->second;
+		for (auto const & w : _words) {
+			if (bridge::is_keyword(w.name))
+				continue;
+			auto found = by_name.find(w.name);
+			std::vector<declaration> const & decls = (found == by_name.end()) ? none : found->second;
 			auto has = [&](declaration::kind k) {
-				return std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.what == k; });
+				return std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+					return d.what == k;
+				});
 			};
 			size_t p = previous_token(w.token);
 			size_t n = next_token(w.token);
-			bool   after_backslash = (p != size_t(-1)) && _tokens[p].is_symbol("\\");
-			bool   after_dot       = (p != size_t(-1)) && _tokens[p].is_symbol(".");
-			bool   called          = (n != size_t(-1)) && _tokens[n].is_symbol("(");
-			auto   previous_is     = [&](std::initializer_list<const char*> keywords) {
-                if (p == size_t(-1) || !_tokens[p].is(tools::kind::word)) return false;
-                auto l = lower(_tokens[p].text);
-                return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) { return l == k; });
+			bool after_backslash = (p != size_t(-1)) && _tokens[p].is_symbol("\\");
+			bool after_dot = (p != size_t(-1)) && _tokens[p].is_symbol(".");
+			bool called = (n != size_t(-1)) && _tokens[n].is_symbol("(");
+			auto previous_is = [&](std::initializer_list<const char*> keywords) {
+				if (p == size_t(-1) || !_tokens[p].is(tools::kind::word))
+					return false;
+				auto l = lower(_tokens[p].text);
+				return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
+					return l == k;
+				});
 			};
 
 			const int outside = external ? external(w.name) : 0;
 			const bool outside_function = (outside & external_function) != 0;
-			const bool outside_global   = (outside & (external_variable | external_constant)) != 0;
+			const bool outside_global = (outside & (external_variable | external_constant)) != 0;
 			semantic_word r;
 			r.begin = w.begin;
-			r.end   = w.core_end;
-			bool declared_here = std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.begin == w.begin; });
-			if (declared_here) r.modifiers |= semantic_declaration;
+			r.end = w.core_end;
+			bool declared_here = std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+				return d.begin == w.begin;
+			});
+			if (declared_here)
+				r.modifiers |= semantic_declaration;
 
-			if (after_backslash || previous_is({ "field" })) {
+			if (after_backslash || previous_is({"field"})) {
 				r.type = semantic_type::property;
-			} else if (previous_is({ "type", "new", "each", "first", "last" }) || (after_dot && !called)) {
-				size_t pp    = (p != size_t(-1)) ? previous_token(p) : size_t(-1);
-				bool   label = after_dot && (pp == size_t(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
-				r.type       = label ? semantic_type::label : semantic_type::type;
+			} else if (previous_is({"type", "new", "each", "first", "last"}) || (after_dot && !called)) {
+				size_t pp = (p != size_t(-1)) ? previous_token(p) : size_t(-1);
+				bool label = after_dot && (pp == size_t(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
+				r.type = label ? semantic_type::label : semantic_type::type;
 				// `.Type` after a name and `Local x.Type`: the dot is part of the declaration
-			} else if (previous_is({ "function" }) || (called && (has(declaration::kind::function) || (outside_function && !has(declaration::kind::dim))))) {
+			} else if (previous_is({"function"}) || (called && (has(declaration::kind::function) || (outside_function && !has(declaration::kind::dim))))) {
 				r.type = semantic_type::function;
-			} else if (previous_is({ "goto", "gosub", "restore" })) {
+			} else if (previous_is({"goto", "gosub", "restore"})) {
 				r.type = semantic_type::label;
 			} else if ((has(declaration::kind::function) || (outside_function && !outside_global)) && !has(declaration::kind::variable) && !has(declaration::kind::parameter) && !has(declaration::kind::dim) && !has(declaration::kind::constant)) {
 				r.type = semantic_type::function;
 			} else if (decls.empty() && is_command && is_command(w.name)) {
-				r.type      = semantic_type::function;
+				r.type = semantic_type::function;
 				r.modifiers |= semantic_library;
 			} else {
 				size_t b = 0, e = 0;
-				bool   in_function = function_at(w.begin, b, e);
-				bool   parameter   = in_function && std::any_of(decls.begin(), decls.end(), [&](declaration const& d) { return d.what == declaration::kind::parameter && d.scope_begin == b; });
-				r.type             = parameter ? semantic_type::parameter : semantic_type::variable;
-				if (has(declaration::kind::constant) || (outside & external_constant)) r.modifiers |= semantic_readonly;
+				bool in_function = function_at(w.begin, b, e);
+				bool parameter = in_function && std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
+									 return d.what == declaration::kind::parameter && d.scope_begin == b;
+								 });
+				r.type = parameter ? semantic_type::parameter : semantic_type::variable;
+				if (has(declaration::kind::constant) || (outside & external_constant))
+					r.modifiers |= semantic_readonly;
 			}
 			out.push_back(r);
 		}
 		return out;
 	}
 
-	text_change minimal_change(std::string const& from, std::string const& to)
-	{
+	text_change minimal_change(std::string const & from, std::string const & to) {
 		text_change c;
-		if (from == to) return c;
+		if (from == to)
+			return c;
 		size_t start = 0;
 		size_t limit = std::min(from.size(), to.size());
-		while (start < limit && from[start] == to[start]) start++;
+		while (start < limit && from[start] == to[start])
+			start++;
 		size_t tail = 0;
-		while (tail < limit - start && from[from.size() - 1 - tail] == to[to.size() - 1 - tail]) tail++;
+		while (tail < limit - start && from[from.size() - 1 - tail] == to[to.size() - 1 - tail])
+			tail++;
 		// Do not cut a UTF-8 sequence in half, at either end.
-		while (start > 0 && (start < from.size()) && (static_cast<unsigned char>(from[start]) & 0xC0) == 0x80) start--;
-		while (tail > 0 && (from.size() - tail < from.size()) && (static_cast<unsigned char>(from[from.size() - tail]) & 0xC0) == 0x80) tail--;
+		while (start > 0 && (start < from.size()) && (static_cast<unsigned char>(from[start]) & 0xC0) == 0x80)
+			start--;
+		while (tail > 0 && (from.size() - tail < from.size()) && (static_cast<unsigned char>(from[from.size() - tail]) & 0xC0) == 0x80)
+			tail--;
 		c.any = true;
 		c.begin = start;
 		c.end = from.size() - tail;
@@ -547,41 +619,43 @@ namespace blitz::lsp {
 } // namespace blitz::lsp
 
 namespace blitz::lsp {
-	std::vector<std::pair<size_t, size_t>> document::rename_targets(size_t offset, std::string& why, std::string const& builtin_hint) const
-	{
+	std::vector<std::pair<size_t, size_t>> document::rename_targets(size_t offset, std::string& why, std::string const & builtin_hint) const {
 		auto plan = plan_rename(offset, builtin_hint, false);
 		if (!plan.ok) {
 			why = plan.why;
 			return {};
 		}
 		auto out = apply_rename(plan, true, offset);
-		if (out.empty()) why = "Nothing to rename.";
+		if (out.empty())
+			why = "Nothing to rename.";
 		return out;
 	}
 
-	std::vector<std::string> document::includes() const
-	{
+	std::vector<std::string> document::includes() const {
 		std::vector<std::string> out;
-		for (auto const& include : include_names()) out.push_back(include.name);
+		for (auto const & include : include_names())
+			out.push_back(include.name);
 		return out;
 	}
 
-	std::vector<document::include_name> document::include_names() const
-	{
+	std::vector<document::include_name> document::include_names() const {
 		std::vector<include_name> out;
-		std::vector<size_t>       offsets(_tokens.size() + 1, 0); // The tokens are the text, so the offset of each is the length of those before it
-		for (size_t i = 0; i < _tokens.size(); i++) offsets[i + 1] = offsets[i] + _tokens[i].text.size();
+		std::vector<size_t> offsets(_tokens.size() + 1, 0); // The tokens are the text, so the offset of each is the length of those before it
+		for (size_t i = 0; i < _tokens.size(); i++)
+			offsets[i + 1] = offsets[i] + _tokens[i].text.size();
 		for (size_t i = 0; i < _tokens.size(); i++) {
-			if (!document_parsing::is_word(_tokens[i], "include")) continue;
+			if (!document_parsing::is_word(_tokens[i], "include"))
+				continue;
 			size_t n = next_token(i);
-			if (n == size_t(-1) || !_tokens[n].is(tools::kind::string)) continue;
-			std::string const& t      = _tokens[n].text;
-			size_t             open   = (!t.empty() && t.front() == '"') ? 1 : 0;
-			size_t             close  = (t.size() > open && t.back() == '"') ? 1 : 0;
-			include_name       name;
-			name.name  = t.substr(open, t.size() - open - close);
+			if (n == size_t(-1) || !_tokens[n].is(tools::kind::string))
+				continue;
+			std::string const & t = _tokens[n].text;
+			size_t open = (!t.empty() && t.front() == '"') ? 1 : 0;
+			size_t close = (t.size() > open && t.back() == '"') ? 1 : 0;
+			include_name name;
+			name.name = t.substr(open, t.size() - open - close);
 			name.begin = offsets[n] + open;
-			name.end   = name.begin + name.name.size();
+			name.end = name.begin + name.name.size();
 			out.push_back(std::move(name));
 		}
 		return out;

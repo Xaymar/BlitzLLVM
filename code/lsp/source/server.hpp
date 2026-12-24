@@ -20,28 +20,33 @@
 namespace blitz::lsp {
 	class server {
 		public:
-		using sender = std::function<void(json const&)>;
+		using sender = std::function<void(json const &)>;
 
 		server(sender send, std::filesystem::path userlibs_dir, std::filesystem::path help_file = std::filesystem::path());
 		~server();
 
 		/** Handles one message. Returns false after `exit`. */
-		bool handle(json const& message);
+		bool handle(json const & message);
 
 		/** Analyses the documents that changed since the last time. The caller does this when no message is waiting. */
 		void idle();
 
-		bool has_pending_work() const { return !_dirty.empty(); }
-		int  exit_code() const { return _shutdown ? 0 : 1; }
+		bool has_pending_work() const {
+			return !_dirty.empty();
+		}
+
+		int exit_code() const {
+			return _shutdown ? 0 : 1;
+		}
 
 		private:
 		struct diagnostic {
 			std::filesystem::path file;
 			uint64_t line = 0, column = 0, length = 0; // 1-based, bytes
-			int                   severity = 1;
-			std::string           code;
-			std::string           message;
-			std::string           notice;
+			int severity = 1;
+			std::string code;
+			std::string message;
+			std::string notice;
 			std::vector<std::pair<std::pair<uint64_t, uint64_t>, std::pair<uint64_t, uint64_t>>> edit_ranges;
 			std::vector<std::string> edit_texts;
 			std::vector<std::filesystem::path> edit_files;
@@ -49,104 +54,108 @@ namespace blitz::lsp {
 
 		struct symbol {
 			enum class kind { function, type, field, variable, constant, label } what;
-			std::string           name; // As written
-			std::string           lower;
+			std::string name; // As written
+			std::string lower;
 			std::filesystem::path file;
-			uint64_t              line = 0, column = 0;       // Of the name
-			uint64_t              end_line = 0, end_column = 0; // Of the whole declaration, 0 if not known
-			std::string           container; // The type of a field
+			uint64_t line = 0, column = 0; // Of the name
+			uint64_t end_line = 0, end_column = 0; // Of the whole declaration, 0 if not known
+			std::string container; // The type of a field
 		};
 
 		struct state {
-			std::string                                    uri;
-			std::string                                    key;
-			std::filesystem::path                          path;
-			std::unique_ptr<document>                      doc;
-			std::vector<symbol>                            symbols; // Of the main file and what it includes, from the last time that it parsed
-			std::vector<diagnostic>                        diagnostics;
-			std::set<std::string>                          published; // URIs that we sent diagnostics for
+			std::string uri;
+			std::string key;
+			std::filesystem::path path;
+			std::unique_ptr<document> doc;
+			std::vector<symbol> symbols; // Of the main file and what it includes, from the last time that it parsed
+			std::vector<diagnostic> diagnostics;
+			std::set<std::string> published; // URIs that we sent diagnostics for
 		};
 
-		void reply(json const& id, json result);
-		void fail(json const& id, int code, std::string const& message);
-		void notify(std::string const& method, json params);
+		void reply(json const & id, json result);
+		void fail(json const & id, int code, std::string const & message);
+		void notify(std::string const & method, json params);
 
-		json initialize(json const& params);
-		void open(json const& params);
-		void change(json const& params);
-		void close(json const& params);
-		void configuration(json const& settings);
+		json initialize(json const & params);
+		void open(json const & params);
+		void change(json const & params);
+		void close(json const & params);
+		void configuration(json const & settings);
 
 		void analyze(state& s);
-		void publish(state& s, std::vector<state*> const& members);
+		void publish(state& s, std::vector<state*> const & members);
 
-		document*      document_for(std::filesystem::path const& file);
-		state*         find(std::string const& uri);
-		json           location_of(symbol const& s);
-		json           symbols_of(state& s);
-		json           definition(json const& params);
-		json           hover(json const& params);
-		json           semantic_tokens(json const& params);
-		json           signature_help(json const& params);
+		document* document_for(std::filesystem::path const & file);
+		state* find(std::string const & uri);
+		json location_of(symbol const & s);
+		json symbols_of(state& s);
+		json definition(json const & params);
+		json hover(json const & params);
+		json semantic_tokens(json const & params);
+		json signature_help(json const & params);
 		/** The short help of a command or keyword (help.json), formatted for the editor; empty if there is none. */
-		std::string    help_text(std::string const& lower_name, bool with_parameters) const;
+		std::string help_text(std::string const & lower_name, bool with_parameters) const;
+
 		struct help_entry {
-			std::string                        summary;
+			std::string summary;
 			std::map<std::string, std::string> params;
-			std::string                        returns;
+			std::string returns;
 		};
+
 		std::map<std::string, help_entry> _help;
-		json           completion(json const& params);
-		json           format(json const& params);
-		json           rename(json const& params);
-		json           prepare_rename(json const& params);
+		json completion(json const & params);
+		json format(json const & params);
+		json rename(json const & params);
+		json prepare_rename(json const & params);
 		std::vector<std::filesystem::path> program_files(state& s);
 		/** The file whose program is analysed for this one: the file that includes it (directly or not) and is not included itself. The
 		 * same for every file of a program, so that the problems of a file do not depend on which file is open at the moment. */
 		std::filesystem::path analysis_root(state& s);
-		void                  ensure_graph(bool force);
-		json           references(json const& params);
-		json           code_actions(json const& params);
-		json           document_links(json const& params);
-		json           shipped_completion(state& s, size_t offset);
-		json                  pragma_completion(state& s, size_t offset);
-		json           edit_to(state& s, std::string const& result);
-		std::string    tidy(state& s, bool& ok);
-		json           range_json(range r) const;
-		json           range_of(std::filesystem::path const& file, uint64_t line, uint64_t column, uint64_t length);
-		std::string    describe(word const& w, state& s, size_t offset);
+		void ensure_graph(bool force);
+		json references(json const & params);
+		json code_actions(json const & params);
+		json document_links(json const & params);
+		json shipped_completion(state& s, size_t offset);
+		json pragma_completion(state& s, size_t offset);
+		json edit_to(state& s, std::string const & result);
+		std::string tidy(state& s, bool& ok);
+		json range_json(range r) const;
+		json range_of(std::filesystem::path const & file, uint64_t line, uint64_t column, uint64_t length);
+		std::string describe(word const & w, state& s, size_t offset);
 
-		sender                          _send;
-		command_table                   _commands;
-		std::filesystem::path           _userlibs_dir;
+		sender _send;
+		command_table _commands;
+		std::filesystem::path _userlibs_dir;
 		std::vector<keywords::user_function> _userlibs;
 		std::map<std::string, std::unique_ptr<state>> _states; // By uri
-		std::set<std::string>           _dirty;
+		std::set<std::string> _dirty;
+
 		struct include_graph {
-			std::map<std::string, std::filesystem::path>   known;     // By key
-			std::map<std::string, std::set<std::string>>   edges;     // Included or including
-			std::map<std::string, std::set<std::string>>   includers; // Who includes the key
-			std::map<std::string, std::set<std::string>>   included;  // What the key includes
-			std::chrono::steady_clock::time_point          built;
-			bool                                           valid = false;
+			std::map<std::string, std::filesystem::path> known; // By key
+			std::map<std::string, std::set<std::string>> edges; // Included or including
+			std::map<std::string, std::set<std::string>> includers; // Who includes the key
+			std::map<std::string, std::set<std::string>> included; // What the key includes
+			std::chrono::steady_clock::time_point built;
+			bool valid = false;
 		} _graph;
+
 		std::map<std::string, std::unique_ptr<document>> _files; // Files read for symbols, by path
 		std::vector<std::filesystem::path> _workspace; // The folders that are open, empty if the editor has only files
-		int                             _warning_level = 2;
-		std::vector<std::filesystem::path> _projects;    // The entry files of the projects (blitz.projects)
-		std::filesystem::path           _active_project; // The one that is selected, empty if none
-		std::vector<std::string>        _warning_options; // -W... of blitz.compiler.arguments
-		std::vector<std::filesystem::path> _include_dirs;           // blitz.includeDirectories
-		std::vector<std::filesystem::path> _argument_include_dirs;  // -I and --include-dir of blitz.compiler.arguments
+		int _warning_level = 2;
+		std::vector<std::filesystem::path> _projects; // The entry files of the projects (blitz.projects)
+		std::filesystem::path _active_project; // The one that is selected, empty if none
+		std::vector<std::string> _warning_options; // -W... of blitz.compiler.arguments
+		std::vector<std::filesystem::path> _include_dirs; // blitz.includeDirectories
+		std::vector<std::filesystem::path> _argument_include_dirs; // -I and --include-dir of blitz.compiler.arguments
 		std::vector<std::filesystem::path> _installed_include_dirs; // The installation's, found at the start
-		bool                            _installed_include_known = false;
-		bool                            _refresh_semantic = false; // The editor can be told to ask for the colours again
-		int                             _requests      = 0;
-		bool                            _shutdown      = false;
-		bool                            _exit          = false;
+		bool _installed_include_known = false;
+		bool _refresh_semantic = false; // The editor can be told to ask for the colours again
+		int _requests = 0;
+		bool _shutdown = false;
+		bool _exit = false;
 	};
 
-	std::string path_from_uri(std::string const& uri);
-	std::string uri_from_path(std::string const& path);
-	std::string path_key(std::filesystem::path const& path);
+	std::string path_from_uri(std::string const & uri);
+	std::string uri_from_path(std::string const & path);
+	std::string path_key(std::filesystem::path const & path);
 } // namespace blitz::lsp
