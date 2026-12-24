@@ -60,7 +60,8 @@ bool blitz::tools::is_type_name(std::string_view word) {
 		return false;
 	}
 	auto sizes = key.substr(kind + 6);
-	size_t digits = 0, xs = 0;
+	size_t digits = 0;
+	size_t xs = 0;
 	for (size_t idx = 0; idx < sizes.size(); idx++) {
 		if (std::isdigit((unsigned char)sizes[idx])) {
 			digits++;

@@ -105,7 +105,8 @@ namespace blitz::tidy::engine {
 			if ((line == 0) || (line > starts.size())) {
 				return {};
 			}
-			size_t begin = starts[line - 1], end = begin;
+			size_t begin = starts[line - 1];
+			size_t end = begin;
 			while ((end < text.size()) && (text[end] != '\n') && (text[end] != '\r')) {
 				end++;
 			}
@@ -325,7 +326,8 @@ namespace blitz::tidy::engine {
 
 	// Whole lines from the first to the last line of the range, if nothing else is on them but white space and comments.
 	static bool delete_lines(lines const & ln, ast::range const & first, ast::range const & last, std::vector<text_edit>& out) {
-		size_t begin = ln.offset(first.line, first.column), end = ln.offset(last.end_line, last.end_column);
+		size_t begin = ln.offset(first.line, first.column);
+		size_t end = ln.offset(last.end_line, last.end_column);
 		if (!ln.only_blank_before(begin) || !ln.only_blank_after(end)) {
 			return false;
 		}
@@ -655,7 +657,9 @@ namespace blitz::tidy::engine {
 					continue;
 				}
 				// The condition: up to the Then at the top level, the next separator, or the end of the line.
-				size_t first = t + 1, last = t, depth = 0;
+				size_t first = t + 1;
+				size_t last = t;
+				size_t depth = 0;
 				for (size_t u = t + 1; u < tokens.size(); u++) {
 					auto const & tk = tokens[u];
 					if (tk.is(kind::newline) || tk.is(kind::comment) || (tk.is(kind::separator) && depth == 0)) {
@@ -711,7 +715,8 @@ namespace blitz::tidy::engine {
 		}
 
 		if (want_raii || want_split || want_parens) {
-			std::set<std::string> variables, functions;
+			std::set<std::string> variables;
+			std::set<std::string> functions;
 			for (auto const & fn : a.program->functions) {
 				functions.insert(lower(fn->name));
 				for (auto const & param : fn->parameters) {
@@ -754,7 +759,8 @@ namespace blitz::tidy::engine {
 									if (v > 0) {
 										joined += between + prefix;
 									}
-									size_t vb = ln.offset(var.covers.line, var.covers.column), ve = ln.offset(var.covers.end_line, var.covers.end_column);
+									size_t vb = ln.offset(var.covers.line, var.covers.column);
+									size_t ve = ln.offset(var.covers.end_line, var.covers.end_column);
 									joined += text.substr(vb, ve - vb);
 								}
 								offer("one-declare-per-variable", d->where, "More than one variable is declared in one statement.",
@@ -779,7 +785,8 @@ namespace blitz::tidy::engine {
 								std::string name = lower(var.name);
 								for (size_t next = idx + 1; next < list.size() && next <= idx + 8; next++) {
 									auto* other = list[next].get();
-									std::set<std::string> reads, writes;
+									std::set<std::string> reads;
+									std::set<std::string> writes;
 									if (auto* as = dynamic_cast<ast::assign const *>(other)) {
 										auto* target = dynamic_cast<ast::reference const *>(as->target.get());
 										if (!target || !free_of_effects(as->value.get(), variables, reads) || !variables.count(lower(target->name))) {
@@ -789,7 +796,8 @@ namespace blitz::tidy::engine {
 											// Whatever was declared or set in between must not be something this value reads.
 											bool clash = false;
 											for (size_t between = idx + 1; between < next; between++) {
-												std::set<std::string> mentioned, ignored;
+												std::set<std::string> mentioned;
+												std::set<std::string> ignored;
 												auto* mid = list[between].get();
 												if (auto* mid_as = dynamic_cast<ast::assign const *>(mid)) {
 													free_of_effects(mid_as->value.get(), variables, mentioned);
@@ -806,7 +814,8 @@ namespace blitz::tidy::engine {
 													clash = clash || reads.count(written);
 												}
 											}
-											size_t vb = ln.offset(as->value->covers.line, as->value->covers.column), ve = ln.offset(as->value->covers.end_line, as->value->covers.end_column);
+											size_t vb = ln.offset(as->value->covers.line, as->value->covers.column);
+											size_t ve = ln.offset(as->value->covers.end_line, as->value->covers.end_column);
 											std::vector<text_edit> merged;
 											if (!clash && (ve > vb) && delete_lines(ln, as->covers, as->covers, merged)) {
 												edits.push_back({at, at, " = " + text.substr(vb, ve - vb)});
@@ -841,7 +850,8 @@ namespace blitz::tidy::engine {
 						if (first_arg->covers.line == 0) {
 							continue;
 						}
-						size_t begin = ln.offset(call->covers.line, call->covers.column), end = ln.offset(call->covers.end_line, call->covers.end_column);
+						size_t begin = ln.offset(call->covers.line, call->covers.column);
+						size_t end = ln.offset(call->covers.end_line, call->covers.end_column);
 						size_t arg = ln.offset(first_arg->covers.line, first_arg->covers.column);
 						if ((end <= begin) || (arg <= begin) || (arg >= end)) {
 							continue;

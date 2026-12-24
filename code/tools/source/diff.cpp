@@ -97,7 +97,8 @@ namespace blitz::tools::diff {
 				}
 			}
 			// Walk back through the trace.
-			int x = n, y = m;
+			int x = n;
+			int y = m;
 			for (int d = found; d > 0; d--) {
 				auto const & pv = trace[size_t(d)];
 				int k = x - y;
@@ -146,12 +147,15 @@ std::string blitz::tools::unified_diff(std::string const & old_text, std::string
 
 	struct entry {
 		char op;
-		size_t old_no, new_no; // 0 based position of the next line
+		// 0 based position of the next line
+		size_t old_no;
+		size_t new_no;
 		std::string text;
 	};
 
 	std::vector<entry> entries;
-	size_t oi = 0, ni = 0;
+	size_t oi = 0;
+	size_t ni = 0;
 	for (auto const & e : edits) {
 		std::string text = (e.op == '+') ? body(b[e.line]) : body(a[e.line]);
 		entries.push_back({e.op, oi, ni, text});
@@ -190,7 +194,8 @@ std::string blitz::tools::unified_diff(std::string const & old_text, std::string
 		}
 		size_t stop = std::min(entries.size(), end + 1 + context);
 
-		size_t old_count = 0, new_count = 0;
+		size_t old_count = 0;
+		size_t new_count = 0;
 		for (size_t j = begin; j < stop; j++) {
 			old_count += (entries[j].op != '+');
 			new_count += (entries[j].op != '-');

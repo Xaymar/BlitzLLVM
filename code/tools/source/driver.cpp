@@ -55,7 +55,12 @@ namespace blitz::tools::driver_output {
 using namespace blitz::tools::driver_output;
 
 int blitz::tools::run(driver const & tool, int argc, char** argv) {
-	bool recursive = false, check = false, diff = false, quiet = false, no_config = false, print_config = false;
+	bool recursive = false;
+	bool check = false;
+	bool diff = false;
+	bool quiet = false;
+	bool no_config = false;
+	bool print_config = false;
 	std::filesystem::path config_file;
 	std::string stdin_name = "<stdin>";
 	bool stdin_named = false;
