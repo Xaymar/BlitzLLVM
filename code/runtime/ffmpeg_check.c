@@ -10,8 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static int each(const char* list, int (*check)(const char*))
-{
+static int each(const char* list, int (*check)(const char*)) {
 	char buffer[2048];
 	strncpy(buffer, list, sizeof(buffer) - 1);
 	buffer[sizeof(buffer) - 1] = 0;
@@ -25,18 +24,15 @@ static int each(const char* list, int (*check)(const char*))
 	return missing;
 }
 
-static int has_decoder(const char* name)
-{
+static int has_decoder(const char* name) {
 	return avcodec_find_decoder_by_name(name) != NULL;
 }
 
-static int has_demuxer(const char* name)
-{
+static int has_demuxer(const char* name) {
 	return av_find_input_format(name) != NULL;
 }
 
-int main(void)
-{
+int main(void) {
 	// "LGPL version 2.1 or later" for LGPL builds, "GPL version 2 or later" for the builds with GPL parts (the ones of Debian and Ubuntu).
 	const char* license = avcodec_license();
 	if (strncmp(license, "LGPL", 4) != 0) {
