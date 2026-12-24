@@ -21,40 +21,42 @@
 // A program must not stop because of what the allocator checks: allocations that were not freed are reported when profiling (see
 // destroy_allocator), and the checks of its own use of Vulkan are for its developers.
 #define VMA_ASSERT(expr)
-#include "rhi/vulkan/vulkan.hpp"
-#include "core/environment.h"
-#include "scene/scene.hpp"
 #include <atomic>
 #include <mutex>
 #include <unordered_map>
+#include "core/environment.h"
+#include "rhi/vulkan/vulkan.hpp"
+#include "scene/scene.hpp"
 
 namespace bb::gfx {
 	// The loader threads make the buffers of the surfaces of models (surface_prebuild), and the graphics state belongs to the thread of the
 	// program, so they are handed the allocator here: it is there between create_allocator and close_prebuild, and close_prebuild
 	// waits for the threads that are making a buffer, so none is left when the allocator goes.
-	std::shared_mutex prebuild_gate;                      // Not for use outside this file: the buffers made on any thread (rhi::create_buffer_any_thread) hold it.
-	VmaAllocator      prebuild_allocator = VK_NULL_HANDLE;
+	std::shared_mutex prebuild_gate; // Not for use outside this file: the buffers made on any thread (rhi::create_buffer_any_thread) hold it.
+	VmaAllocator prebuild_allocator = VK_NULL_HANDLE;
 
 	namespace vulkan {
-	void close_prebuild()
-	{
-		std::unique_lock<std::shared_mutex> guard(prebuild_gate);
-		prebuild_allocator = VK_NULL_HANDLE;
-	}
+		void close_prebuild() {
+			std::unique_lock<std::shared_mutex> guard(prebuild_gate);
+			prebuild_allocator = VK_NULL_HANDLE;
+		}
 	} // namespace vulkan
 
-	void create_allocator()
-	{
+	void create_allocator() {
 		VmaAllocatorCreateInfo info = {};
-		info.vulkanApiVersion       = VK_API_VERSION_1_3;
-		info.instance               = vkd.instance;
-		info.physicalDevice         = vkd.physical;
-		info.device                 = vkd.device;
+		info.vulkanApiVersion = VK_API_VERSION_1_3;
+		info.instance = vkd.instance;
+		info.physicalDevice = vkd.physical;
+		info.device = vkd.device;
 		// Blocks of memory taken from the driver or given back are counted by the profiling: on some systems the GPU waits for the
 		// operating system to page them in or out before it runs the frame that uses them.
 		static const VmaDeviceMemoryCallbacks memory_callbacks = {
-			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) { bb::profile_count(bb::PROFILE_MEMORY_BLOCKS); },
-			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) { bb::profile_count(bb::PROFILE_MEMORY_FREED); },
+			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) {
+				bb::profile_count(bb::PROFILE_MEMORY_BLOCKS);
+			},
+			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) {
+				bb::profile_count(bb::PROFILE_MEMORY_FREED);
+			},
 			nullptr,
 		};
 		info.pDeviceMemoryCallbacks = &memory_callbacks;
@@ -70,8 +72,7 @@ namespace bb::gfx {
 		prebuild_allocator = vkd.allocator;
 	}
 
-	void destroy_allocator()
-	{
+	void destroy_allocator() {
 		close_prebuild();
 		if (!vkd.allocator) {
 			return;
@@ -88,41 +89,36 @@ namespace bb::gfx {
 		vkd.allocator = VK_NULL_HANDLE;
 	}
 
-
-
-
 	// With a limit pretended, the images in system memory are only known by this list, as the memory of the GPU is one heap.
-	static std::mutex                                 system_mutex;
+	static std::mutex system_mutex;
 	static std::unordered_map<VmaAllocation, uint64_t> system_allocations;
-	static void note_system_allocation(VmaAllocation allocation, uint64_t size)
-	{
+
+	static void note_system_allocation(VmaAllocation allocation, uint64_t size) {
 		std::lock_guard<std::mutex> guard(system_mutex);
 		system_allocations[allocation] = size;
 	}
-	void forget_system_allocation(VmaAllocation allocation)
-	{
+
+	void forget_system_allocation(VmaAllocation allocation) {
 		std::lock_guard<std::mutex> guard(system_mutex);
 		system_allocations.erase(allocation);
 	}
-	static uint64_t system_bytes()
-	{
+
+	static uint64_t system_bytes() {
 		std::lock_guard<std::mutex> guard(system_mutex);
 		uint64_t total = 0;
-		for (auto const& entry : system_allocations) {
+		for (auto const & entry : system_allocations) {
 			total += entry.second;
 		}
 		return total;
 	}
 
-	bool is_out_of_memory(VkResult result)
-	{
+	bool is_out_of_memory(VkResult result) {
 		return (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) || (result == VK_ERROR_OUT_OF_HOST_MEMORY);
 	}
 
 	// BLITZLLVM_TEST_VRAM_LIMIT_MB (only in the runtime of the tests) pretends that video memory is that big: what does not fit is treated as
 	// if the driver had refused it. It tests the code that runs when video memory is full, which a machine with plenty of it never gets to.
-	static uint64_t vram_limit()
-	{
+	static uint64_t vram_limit() {
 #if defined(BB_TEST_HOOKS)
 		static const uint64_t limit = uint64_t(bb_env_int("BLITZLLVM_TEST_VRAM_LIMIT_MB", 0)) * 1024 * 1024;
 		return limit;
@@ -131,9 +127,8 @@ namespace bb::gfx {
 #endif
 	}
 
-	void video_memory_budget(uint64_t& used, uint64_t& total)
-	{
-		used  = 0;
+	void video_memory_budget(uint64_t& used, uint64_t& total) {
+		used = 0;
 		total = 0;
 		if (!vkd.allocator) {
 			return;
@@ -152,12 +147,11 @@ namespace bb::gfx {
 				total = vram_limit();
 			}
 			uint64_t moved = system_bytes();
-			used           = used > moved ? used - moved : 0;
+			used = used > moved ? used - moved : 0;
 		}
 	}
 
-	static bool over_vram_limit(VkDeviceSize size)
-	{
+	static bool over_vram_limit(VkDeviceSize size) {
 		if (!vram_limit()) {
 			return false;
 		}
@@ -166,31 +160,27 @@ namespace bb::gfx {
 		return (used + size) > vram_limit();
 	}
 
-
-	static void note_spill()
-	{
+	static void note_spill() {
 		static std::atomic<bool> noted(false);
 		if (!noted.exchange(true)) {
 			fprintf(stderr, "Video memory is full: some memory is taken from system memory now, which is slower. Texture flag 256 keeps a texture in video memory.\n");
 		}
 	}
 
-	static VkDeviceSize image_size_estimate(const VkImageCreateInfo& info)
-	{
+	static VkDeviceSize image_size_estimate(const VkImageCreateInfo& info) {
 		VkDeviceSize size = VkDeviceSize(info.extent.width) * info.extent.height * 4 * info.arrayLayers * VkDeviceSize(info.samples);
 		return (info.mipLevels > 1) ? size + size / 3 : size;
 	}
 
-	VkResult create_image_memory(const VkImageCreateInfo& info, VkImage& image, VmaAllocation& allocation)
-	{
+	VkResult create_image_memory(const VkImageCreateInfo& info, VkImage& image, VmaAllocation& allocation) {
 		VmaAllocationCreateInfo alloc = {};
-		alloc.usage                   = VMA_MEMORY_USAGE_AUTO;
-		VkDeviceSize size             = image_size_estimate(info);
-		VkResult     created;
+		alloc.usage = VMA_MEMORY_USAGE_AUTO;
+		VkDeviceSize size = image_size_estimate(info);
+		VkResult created;
 		if (image_system_forced()) {
 			// Moved out of video memory to make room: it is read from system memory from now on.
 			alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
-			created     = vmaCreateImage(vkd.allocator, &info, &alloc, &image, &allocation, nullptr);
+			created = vmaCreateImage(vkd.allocator, &info, &alloc, &image, &allocation, nullptr);
 			if (created == VK_SUCCESS) {
 				note_system_allocation(allocation, size);
 			}
@@ -212,7 +202,7 @@ namespace bb::gfx {
 				// The video memory may be in pieces that are too small: the allocator moves the images of textures together first.
 				defragmented = true;
 				set_image_evicting(true);
-				bool moved   = defragment_images();
+				bool moved = defragment_images();
 				set_image_evicting(false);
 				if (moved) {
 					continue;
@@ -224,7 +214,7 @@ namespace bb::gfx {
 			// It has to be in video memory (flag 256): textures that may use system memory make room.
 			set_image_evicting(true);
 			uint64_t dropped = textures_drop_mips(size); // Smaller pictures first, then whole textures.
-			bool     moved   = dropped > 0;
+			bool moved = dropped > 0;
 			if (dropped < size) {
 				moved |= textures_evict(size - dropped);
 			}
@@ -235,9 +225,9 @@ namespace bb::gfx {
 		}
 		if ((created == VK_ERROR_OUT_OF_DEVICE_MEMORY) && image_spill_allowed()) {
 			// Only what the program allowed (no flag 256): system memory does it, slower.
-			alloc.requiredFlags  = 0;
+			alloc.requiredFlags = 0;
 			alloc.preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-			created              = vmaCreateImage(vkd.allocator, &info, &alloc, &image, &allocation, nullptr);
+			created = vmaCreateImage(vkd.allocator, &info, &alloc, &image, &allocation, nullptr);
 			if (created == VK_SUCCESS) {
 				note_spill();
 				if (vram_limit()) {
@@ -251,21 +241,17 @@ namespace bb::gfx {
 		return created;
 	}
 
-
-
-
-	static void create_vk_buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, VkBuffer& buffer, VmaAllocation& allocation, void** mapped)
-	{
-		VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
-		info.size               = size;
-		info.usage              = usage;
-		info.sharingMode        = VK_SHARING_MODE_EXCLUSIVE;
+	static void create_vk_buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, VkBuffer& buffer, VmaAllocation& allocation, void** mapped) {
+		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+		info.size = size;
+		info.usage = usage;
+		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
 		VmaAllocationCreateInfo alloc = {};
-		alloc.usage                   = VMA_MEMORY_USAGE_AUTO;
+		alloc.usage = VMA_MEMORY_USAGE_AUTO;
 		if (host) {
 			// Mapped for as long as the buffer lives, and coherent so that writes and reads need no flush or invalidate.
-			alloc.flags         = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+			alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 			alloc.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 		} else {
 			alloc.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
@@ -274,9 +260,9 @@ namespace bb::gfx {
 		VkResult created = (!host && over_vram_limit(size)) ? VK_ERROR_OUT_OF_DEVICE_MEMORY : vmaCreateBuffer(vkd.allocator, &info, &alloc, &buffer, &allocation, &result);
 		if ((created == VK_ERROR_OUT_OF_DEVICE_MEMORY) && !host) {
 			// The GPU reads buffers in system memory too, over PCIe.
-			alloc.requiredFlags  = 0;
+			alloc.requiredFlags = 0;
 			alloc.preferredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-			created              = vmaCreateBuffer(vkd.allocator, &info, &alloc, &buffer, &allocation, &result);
+			created = vmaCreateBuffer(vkd.allocator, &info, &alloc, &buffer, &allocation, &result);
 			if (created == VK_SUCCESS) {
 				note_spill();
 			}
@@ -287,7 +273,7 @@ namespace bb::gfx {
 		check(created, "vmaCreateBuffer");
 		if (created != VK_SUCCESS) {
 			// Only a lost device gets here. The code that goes on writes to the mapping, so it gets memory that is no buffer.
-			buffer     = VK_NULL_HANDLE;
+			buffer = VK_NULL_HANDLE;
 			allocation = VK_NULL_HANDLE;
 			if (mapped) {
 				*mapped = lost_dummy_memory(size_t(size));
@@ -299,36 +285,33 @@ namespace bb::gfx {
 		}
 	}
 
-
-	void mesh_allocation_info(VmaAllocationCreateInfo& alloc)
-	{
-		alloc                = {};
-		alloc.requiredFlags  = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	void mesh_allocation_info(VmaAllocationCreateInfo& alloc) {
+		alloc = {};
+		alloc.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 		// The CPU only writes these in order (memcpy) and never reads them, so the memory the GPU reads from, in video memory when the
 		// host can reach it (resizable BAR), is the one to ask for. Random access asks for cached memory in RAM, which the GPU reads over PCIe.
 		alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
 		alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 	}
 
-	static void create_vk_mesh_buffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VmaAllocation& allocation, void** mapped)
-	{
-		VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
-		info.size               = size;
-		info.usage              = usage;
-		info.sharingMode        = VK_SHARING_MODE_EXCLUSIVE;
+	static void create_vk_mesh_buffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buffer, VmaAllocation& allocation, void** mapped) {
+		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+		info.size = size;
+		info.usage = usage;
+		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		VmaAllocationCreateInfo alloc;
 		mesh_allocation_info(alloc);
 		VmaAllocationInfo result;
 		// At least vertex_alignment, so the mapped memory that the vertices are copied into starts on a cache line as they do.
-		VkResult          created = vmaCreateBufferWithAlignment(vkd.allocator, &info, &alloc, bb::vertex_alignment, &buffer, &allocation, &result);
+		VkResult created = vmaCreateBufferWithAlignment(vkd.allocator, &info, &alloc, bb::vertex_alignment, &buffer, &allocation, &result);
 		if (is_out_of_memory(created)) {
 			video_memory_exhausted("a mesh buffer", size);
 		}
 		check(created, "vmaCreateBuffer");
 		if (created != VK_SUCCESS) {
-			buffer     = VK_NULL_HANDLE;
+			buffer = VK_NULL_HANDLE;
 			allocation = VK_NULL_HANDLE;
-			*mapped    = lost_dummy_memory(size_t(size));
+			*mapped = lost_dummy_memory(size_t(size));
 			return;
 		}
 		if (bb_env_bool("BLITZLLVM_MESH_REPORT", false)) {
@@ -342,19 +325,17 @@ namespace bb::gfx {
 		*mapped = result.pMappedData;
 	}
 
-	static void destroy_vk_buffer(VkBuffer& buffer, VmaAllocation& allocation)
-	{
+	static void destroy_vk_buffer(VkBuffer& buffer, VmaAllocation& allocation) {
 		if (buffer) {
 			vmaDestroyBuffer(vkd.allocator, buffer, allocation);
 		}
-		buffer     = VK_NULL_HANDLE;
+		buffer = VK_NULL_HANDLE;
 		allocation = VK_NULL_HANDLE;
 	}
 } // namespace bb::gfx
 
 namespace bb::rhi::vulkan {
-	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where)
-	{
+	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
 		VkBufferUsageFlags flags = 0;
 		flags |= (usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0;
 		flags |= (usage & index_data) ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : 0;
@@ -363,29 +344,26 @@ namespace bb::rhi::vulkan {
 		flags |= (usage & transfer_source) ? VK_BUFFER_USAGE_TRANSFER_SRC_BIT : 0;
 		flags |= (usage & transfer_destination) ? VK_BUFFER_USAGE_TRANSFER_DST_BIT : 0;
 		buffer.mapped = nullptr;
-		buffer.size   = size;
-		buffer.usage  = flags;
+		buffer.size = size;
+		buffer.usage = flags;
 		if (where == memory::mesh) {
-			bb::gfx::create_vk_mesh_buffer(size, flags, bb::gfx::vk_out<VkBuffer>{ buffer.vk }, bb::gfx::vk_out<VmaAllocation>{ buffer.allocation }, &buffer.mapped);
+			bb::gfx::create_vk_mesh_buffer(size, flags, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, &buffer.mapped);
 		} else {
-			bb::gfx::create_vk_buffer(size, flags, where == memory::mapped, bb::gfx::vk_out<VkBuffer>{ buffer.vk }, bb::gfx::vk_out<VmaAllocation>{ buffer.allocation }, (where == memory::mapped) ? &buffer.mapped : nullptr);
+			bb::gfx::create_vk_buffer(size, flags, where == memory::mapped, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, (where == memory::mapped) ? &buffer.mapped : nullptr);
 		}
 	}
 
-	void destroy_buffer(gpu_buffer& buffer)
-	{
-		bb::gfx::destroy_vk_buffer(bb::gfx::vk_out<VkBuffer>{ buffer.vk }, bb::gfx::vk_out<VmaAllocation>{ buffer.allocation });
+	void destroy_buffer(gpu_buffer& buffer) {
+		bb::gfx::destroy_vk_buffer(bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation});
 		buffer.mapped = nullptr;
-		buffer.size   = 0;
+		buffer.size = 0;
 	}
 
-	bool can_defragment()
-	{
+	bool can_defragment() {
 		return bb::gfx::vkd.allocator != VK_NULL_HANDLE;
 	}
 
-	bool mesh_staging()
-	{
+	bool mesh_staging() {
 		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time.
 		if (!bb::gfx::vkd.allocator) {
 			return false;
@@ -395,10 +373,9 @@ namespace bb::rhi::vulkan {
 		return props && (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
 	}
 
-	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one)
-	{
-		VmaAllocator              allocator = bb::gfx::vkd.allocator;
-		VmaDefragmentationInfo    info      = {};
+	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one) {
+		VmaAllocator allocator = bb::gfx::vkd.allocator;
+		VmaDefragmentationInfo info = {};
 		VmaDefragmentationContext context;
 		if (vmaBeginDefragmentation(allocator, &info, &context) != VK_SUCCESS) {
 			return false;
@@ -424,13 +401,11 @@ namespace bb::rhi::vulkan {
 		return true;
 	}
 
-	void destroy_retired_buffer(uint64_t buffer, uint64_t allocation)
-	{
+	void destroy_retired_buffer(uint64_t buffer, uint64_t allocation) {
 		vmaDestroyBuffer(bb::gfx::vkd.allocator, VkBuffer(buffer), VmaAllocation(allocation));
 	}
 
-	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where)
-	{
+	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
 		// The allocator is the one that the program's thread handed over (see close_prebuild), held for as long as this runs.
 		std::shared_lock<std::shared_mutex> gate(bb::gfx::prebuild_gate);
 		VmaAllocator allocator = bb::gfx::prebuild_allocator;
@@ -439,36 +414,34 @@ namespace bb::rhi::vulkan {
 		}
 		VmaAllocationCreateInfo alloc;
 		bb::gfx::mesh_allocation_info(alloc);
-		VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
-		info.sharingMode        = VK_SHARING_MODE_EXCLUSIVE;
-		info.size               = size;
-		info.usage              = ((usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0) | ((usage & index_data) ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : 0);
+		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		info.size = size;
+		info.usage = ((usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0) | ((usage & index_data) ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : 0);
 		VmaAllocationInfo result;
-		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, bb::vertex_alignment, bb::gfx::vk_out<VkBuffer>{ buffer.vk }, bb::gfx::vk_out<VmaAllocation>{ buffer.allocation }, &result) != VK_SUCCESS) {
-			buffer.vk         = 0;
+		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, bb::vertex_alignment, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, &result) != VK_SUCCESS) {
+			buffer.vk = 0;
 			buffer.allocation = 0;
 			return false;
 		}
 		buffer.mapped = result.pMappedData;
-		buffer.size   = size;
-		buffer.usage  = info.usage;
+		buffer.size = size;
+		buffer.usage = info.usage;
 		return true;
 	}
 
-	bool move_buffer(gpu_buffer& buffer, uint64_t destination_handle)
-	{
+	bool move_buffer(gpu_buffer& buffer, uint64_t destination_handle) {
 		VmaAllocation destination = VmaAllocation(destination_handle);
 		if (!buffer.vk || !buffer.mapped || !buffer.size) {
 			return false;
 		}
-		VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
-		info.size               = buffer.size;
-		info.usage              = buffer.usage;
-		info.sharingMode        = VK_SHARING_MODE_EXCLUSIVE;
-		VkBuffer fresh          = VK_NULL_HANDLE;
-		void*    to             = nullptr;
-		if ((vkCreateBuffer(bb::gfx::vkd.device, &info, nullptr, &fresh) != VK_SUCCESS) || (vmaBindBufferMemory(bb::gfx::vkd.allocator, destination, fresh) != VK_SUCCESS)
-			|| (vmaMapMemory(bb::gfx::vkd.allocator, destination, &to) != VK_SUCCESS)) {
+		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+		info.size = buffer.size;
+		info.usage = buffer.usage;
+		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		VkBuffer fresh = VK_NULL_HANDLE;
+		void* to = nullptr;
+		if ((vkCreateBuffer(bb::gfx::vkd.device, &info, nullptr, &fresh) != VK_SUCCESS) || (vmaBindBufferMemory(bb::gfx::vkd.allocator, destination, fresh) != VK_SUCCESS) || (vmaMapMemory(bb::gfx::vkd.allocator, destination, &to) != VK_SUCCESS)) {
 			if (fresh) {
 				vkDestroyBuffer(bb::gfx::vkd.device, fresh, nullptr);
 			}
@@ -482,20 +455,17 @@ namespace bb::rhi::vulkan {
 	}
 
 	// The GPU reads mesh buffers where the CPU writes them.
-	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t)
-	{
+	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t) {
 		return static_cast<uint8_t*>(buffer.mapped) + offset;
 	}
 
-	void buffer_moved(gpu_buffer& buffer)
-	{
+	void buffer_moved(gpu_buffer& buffer) {
 		VmaAllocationInfo now;
 		vmaGetAllocationInfo(bb::gfx::vkd.allocator, VmaAllocation(buffer.allocation), &now);
 		buffer.mapped = now.pMappedData;
 	}
 
-	void destroy_buffer_any_thread(gpu_buffer& buffer)
-	{
+	void destroy_buffer_any_thread(gpu_buffer& buffer) {
 		std::shared_lock<std::shared_mutex> gate(bb::gfx::prebuild_gate);
 		if (buffer.vk && bb::gfx::prebuild_allocator) {
 			vmaDestroyBuffer(bb::gfx::prebuild_allocator, VkBuffer(buffer.vk), VmaAllocation(buffer.allocation));
@@ -503,8 +473,7 @@ namespace bb::rhi::vulkan {
 		buffer = gpu_buffer();
 	}
 
-	void memory_budget(uint64_t& used, uint64_t& total)
-	{
+	void memory_budget(uint64_t& used, uint64_t& total) {
 		gfx::video_memory_budget(used, total);
 	}
 } // namespace bb::rhi::vulkan

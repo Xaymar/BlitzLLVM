@@ -19,8 +19,8 @@
 
 namespace bb::rhi {
 	struct backend_table {
-#define BB_RHI_CALL(result, name, parameters, arguments) result (*name) parameters;
-#define BB_GFX_CALL(result, name, parameters, arguments) result (*gfx_##name) parameters;
+#define BB_RHI_CALL(result, name, parameters, arguments) result(*name) parameters;
+#define BB_GFX_CALL(result, name, parameters, arguments) result(*gfx_##name) parameters;
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

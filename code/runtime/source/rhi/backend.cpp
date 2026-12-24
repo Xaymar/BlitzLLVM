@@ -20,24 +20,26 @@
 
 namespace bb::rhi {
 	namespace backend_selection {
-		static const char* name_of(backend which)
-		{
+		static const char* name_of(backend which) {
 			switch (which) {
-			case backend::vulkan: return "vulkan";
-			case backend::d3d11: return "d3d11";
-			case backend::opengl: return "opengl";
-			default: return "";
+			case backend::vulkan:
+				return "vulkan";
+			case backend::d3d11:
+				return "d3d11";
+			case backend::opengl:
+				return "opengl";
+			default:
+				return "";
 			}
 		}
 
 		// What the name of BLITZLLVM_RENDERER stands for; none for "auto", for nothing and for a name that is not known.
-		static backend asked_backend()
-		{
+		static backend asked_backend() {
 			const char* wanted = bb_env("BLITZLLVM_RENDERER");
 			if (!wanted || !wanted[0] || !SDL_strcasecmp(wanted, "auto")) {
 				return backend::none;
 			}
-			for (backend which : { backend::vulkan, backend::d3d11, backend::opengl }) {
+			for (backend which : {backend::vulkan, backend::d3d11, backend::opengl}) {
 				if (!SDL_strcasecmp(wanted, name_of(which))) {
 					return which;
 				}
@@ -45,37 +47,38 @@ namespace bb::rhi {
 			fprintf(stderr, "warning: BLITZLLVM_RENDERER=%s is not a renderer (auto, vulkan, d3d11, opengl); the renderer is picked as for auto.\n", wanted);
 			return backend::none;
 		}
-} // namespace backend_selection
+	} // namespace backend_selection
 
 	namespace backend_selection {
 		// The table of a backend, null for one that this build does not have.
-		static const backend_table* table_of(backend which)
-		{
+		static const backend_table* table_of(backend which) {
 			switch (which) {
-			case backend::vulkan: return &vulkan_backend;
+			case backend::vulkan:
+				return &vulkan_backend;
 #ifdef BB_OPENGL
-			case backend::opengl: return &opengl_backend;
+			case backend::opengl:
+				return &opengl_backend;
 #endif
 #ifdef BB_D3D11
-			case backend::d3d11: return &d3d11_backend;
+			case backend::d3d11:
+				return &d3d11_backend;
 #endif
-			default: return nullptr;
+			default:
+				return nullptr;
 			}
 		}
-} // namespace backend_selection
+	} // namespace backend_selection
 
-	bool backend_built(backend which)
-	{
+	bool backend_built(backend which) {
 		return backend_selection::table_of(which) != nullptr;
 	}
 
-	backend selected_backend()
-	{
+	backend selected_backend() {
 		static const backend selected = [] {
 			backend asked = backend_selection::asked_backend();
 			if (asked == backend::none) {
 				backend first = backend::none;
-				for (backend which : { backend::vulkan, backend::d3d11, backend::opengl }) { // The order of auto.
+				for (backend which : {backend::vulkan, backend::d3d11, backend::opengl}) { // The order of auto.
 					const backend_table* table = backend_selection::table_of(which);
 					if (!table) {
 						continue;
@@ -103,10 +106,10 @@ namespace bb::rhi {
 		return selected;
 	}
 
-	uint64_t window_flags()
-	{
+	uint64_t window_flags() {
 		switch (selected_backend()) {
-		case backend::vulkan: return SDL_WINDOW_VULKAN;
+		case backend::vulkan:
+			return SDL_WINDOW_VULKAN;
 		case backend::opengl:
 			// The context that the backend makes has to fit the windows, so what it asks for is set before any window is made.
 			SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -116,18 +119,17 @@ namespace bb::rhi {
 			SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
 			SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 			return SDL_WINDOW_OPENGL;
-		default: return 0;
+		default:
+			return 0;
 		}
 	}
 
-	const char* backend_name()
-	{
+	const char* backend_name() {
 		return backend_selection::name_of(selected_backend());
 	}
 } // namespace bb::rhi
 
-extern "C" const char* bb_renderer_name(void)
-{
+extern "C" const char* bb_renderer_name(void) {
 	return bb::rhi::backend_name();
 }
 
@@ -136,7 +138,9 @@ namespace bb::rhi {
 	const backend_table* active_backend = &vulkan_backend;
 
 #define BB_RHI_CALL(result, name, parameters, arguments) \
-	result name parameters { return active_backend->name arguments; }
+	result name parameters { \
+		return active_backend->name arguments; \
+	}
 #define BB_GFX_CALL(result, name, parameters, arguments)
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
@@ -146,7 +150,9 @@ namespace bb::rhi {
 namespace bb::gfx {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) \
-	result name parameters { return bb::rhi::active_backend->gfx_##name arguments; }
+	result name parameters { \
+		return bb::rhi::active_backend->gfx_##name arguments; \
+	}
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
