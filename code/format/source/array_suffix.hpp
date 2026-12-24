@@ -10,5 +10,5 @@ namespace blitz::format {
 	 * and behind a \ (a field, `t\v#[1]`) the type stays. `[` only follows the name of a Blitz array, so this never changes the
 	 * program.
 	 */
-	std::string remove_array_suffixes(std::string const& source);
+	std::string remove_array_suffixes(std::string const & source);
 } // namespace blitz::format

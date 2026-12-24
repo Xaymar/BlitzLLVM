@@ -14,18 +14,17 @@ namespace blitz::format::if_splitting {
 	// A line of the source: its tokens without the line break, and the line break.
 	struct raw_line {
 		std::vector<token> tokens;
-		std::string        newline;
+		std::string newline;
 	};
 
 	// A token that is not white space or a comment, and what it is.
 	struct sig {
-		size_t      at; // In raw_line::tokens
+		size_t at; // In raw_line::tokens
 		std::string lower;
-		bool        separator = false; // A : between statements (not the one of x:Int32)
+		bool separator = false; // A : between statements (not the one of x:Int32)
 	};
 
-	static std::vector<raw_line> split_raw(std::string const& source)
-	{
+	static std::vector<raw_line> split_raw(std::string const & source) {
 		std::vector<raw_line> lines(1);
 		for (auto& t : blitz::tools::tokenize(source)) {
 			if (t.is(kind::newline)) {
@@ -38,43 +37,39 @@ namespace blitz::format::if_splitting {
 		return lines;
 	}
 
-	static std::vector<sig> significant(raw_line const& line)
-	{
+	static std::vector<sig> significant(raw_line const & line) {
 		std::vector<sig> out;
-		auto const&      t = line.tokens;
+		auto const & t = line.tokens;
 		for (size_t i = 0; i < t.size(); i++) {
 			if (t[i].is(kind::space) || t[i].is(kind::comment)) {
 				continue;
 			}
-			sig s{ i, blitz::tools::lower(t[i].text) };
+			sig s{i, blitz::tools::lower(t[i].text)};
 			if (t[i].is(kind::separator)) {
 				// x:Int32 has a : that touches a name and a type name, which is no separator.
 				bool type_colon = (i > 0) && (i + 1 < t.size()) && t[i - 1].is(kind::word) && t[i + 1].is(kind::word) && blitz::tools::is_type_name(t[i + 1].text);
-				s.separator     = !type_colon;
+				s.separator = !type_colon;
 			}
 			out.push_back(std::move(s));
 		}
 		return out;
 	}
 
-	static bool is_word(raw_line const& line, sig const& s, const char* lower)
-	{
+	static bool is_word(raw_line const & line, sig const & s, const char* lower) {
 		return line.tokens[s.at].is(kind::word) && (s.lower == lower);
 	}
 
-	static bool is_keyword(raw_line const& line, sig const& s)
-	{
-		auto const& text = line.tokens[s.at].text;
-		char        last = text.empty() ? 0 : text.back();
+	static bool is_keyword(raw_line const & line, sig const & s) {
+		auto const & text = line.tokens[s.at].text;
+		char last = text.empty() ? 0 : text.back();
 		return line.tokens[s.at].is(kind::word) && (last != '%') && (last != '#') && (last != '$') && !blitz::tools::keyword_spelling(text).empty();
 	}
 
 	// Where the Then of the If at 'at' is (at the top level of parentheses), or 0 if it has none.
-	static size_t find_then(raw_line const& line, std::vector<sig> const& s, size_t at)
-	{
+	static size_t find_then(raw_line const & line, std::vector<sig> const & s, size_t at) {
 		int depth = 0;
 		for (size_t i = at + 1; i < s.size(); i++) {
-			auto const& t = line.tokens[s[i].at];
+			auto const & t = line.tokens[s[i].at];
 			depth += t.is_symbol("(") ? 1 : (t.is_symbol(")") ? -1 : 0);
 			if (s[i].separator && (depth <= 0)) {
 				return 0;
@@ -88,19 +83,18 @@ namespace blitz::format::if_splitting {
 
 	// A call statement Name(...) whose ) is right in front of an Else, with no or more than one argument: the original reads the
 	// parentheses as an expression there and rejects the line.
-	static bool rejected_call(raw_line const& line, std::vector<sig> const& s)
-	{
+	static bool rejected_call(raw_line const & line, std::vector<sig> const & s) {
 		bool start = true;
 		for (size_t i = 0; i < s.size(); i++) {
 			bool was_start = start;
-			start          = s[i].separator || is_word(line, s[i], "then") || is_word(line, s[i], "else");
+			start = s[i].separator || is_word(line, s[i], "then") || is_word(line, s[i], "else");
 			if (!was_start || !line.tokens[s[i].at].is(kind::word) || is_keyword(line, s[i]) || (i + 1 >= s.size()) || !line.tokens[s[i + 1].at].is_symbol("(")) {
 				continue;
 			}
-			int    depth = 0;
+			int depth = 0;
 			size_t commas = 0, close = 0;
 			for (size_t j = i + 1; j < s.size(); j++) {
-				auto const& t = line.tokens[s[j].at];
+				auto const & t = line.tokens[s[j].at];
 				depth += t.is_symbol("(") ? 1 : (t.is_symbol(")") ? -1 : 0);
 				if ((depth == 1) && t.is_symbol(",")) {
 					commas++;
@@ -122,8 +116,7 @@ namespace blitz::format::if_splitting {
 	}
 
 	// The tokens from s[first] up to s[last] (exclusive), without white space at either end.
-	static raw_line piece(raw_line const& line, std::vector<sig> const& s, size_t first, size_t last)
-	{
+	static raw_line piece(raw_line const & line, std::vector<sig> const & s, size_t first, size_t last) {
 		raw_line out;
 		if (first >= last) {
 			return out;
@@ -135,10 +128,9 @@ namespace blitz::format::if_splitting {
 
 	// Splits the first one-line If of the line into an If block. Returns the lines that take its place, or nothing if it has none
 	// (or one that can't be split safely).
-	static std::vector<raw_line> split(raw_line const& line, blitz::format::split_if mode)
-	{
+	static std::vector<raw_line> split(raw_line const & line, blitz::format::split_if mode) {
 		auto s = significant(line);
-		for (auto const& x : s) {
+		for (auto const & x : s) {
 			// One-line If with ElseIf or a closing EndIf: rare, and left alone.
 			if (is_word(line, x, "elseif") || is_word(line, x, "endif")) {
 				return {};
@@ -155,7 +147,7 @@ namespace blitz::format::if_splitting {
 
 		// The first If that starts a statement.
 		size_t at = s.size();
-		bool   start = true;
+		bool start = true;
 		for (size_t i = 0; i < s.size(); i++) {
 			if (start && is_word(line, s[i], "if")) {
 				at = i;
@@ -174,11 +166,11 @@ namespace blitz::format::if_splitting {
 
 		// Its Else: the first one that no If behind the Then takes. An If behind the Then takes the first Else, and ends at the next.
 		std::vector<bool> inner; // Whether each If inside has its Else.
-		size_t            other = s.size();
-		start                   = true;
+		size_t other = s.size();
+		start = true;
 		for (size_t i = then + 1; i < s.size(); i++) {
 			bool was_start = start;
-			start          = s[i].separator || is_word(line, s[i], "then") || is_word(line, s[i], "else");
+			start = s[i].separator || is_word(line, s[i], "then") || is_word(line, s[i], "else");
 			if (was_start && is_word(line, s[i], "if")) {
 				size_t t = find_then(line, s, i);
 				if ((t == 0) || (t + 1 >= s.size()) || s[t + 1].separator) {
@@ -207,9 +199,9 @@ namespace blitz::format::if_splitting {
 		}
 		auto head = piece(line, s, at, then + 1);
 		// A comment stays on the line of the If.
-		for (auto const& t : line.tokens) {
+		for (auto const & t : line.tokens) {
 			if (t.is(kind::comment)) {
-				head.tokens.push_back(token{ kind::space, " " });
+				head.tokens.push_back(token{kind::space, " "});
 				head.tokens.push_back(t);
 			}
 		}
@@ -225,20 +217,20 @@ namespace blitz::format::if_splitting {
 				out.push_back(std::move(alt));
 			}
 		}
-		out.push_back(raw_line{ { token{ kind::word, "EndIf" } }, "" });
+		out.push_back(raw_line{{token{kind::word, "EndIf"}}, ""});
 		return out;
 	}
 } // namespace blitz::format::if_splitting
+
 using namespace blitz::format::if_splitting;
 
-std::string blitz::format::split_one_line_ifs(std::string const& source, split_if mode)
-{
+std::string blitz::format::split_one_line_ifs(std::string const & source, split_if mode) {
 	if (mode == split_if::never) {
 		return source;
 	}
-	auto        lines = split_raw(source);
+	auto lines = split_raw(source);
 	std::string newline;
-	for (auto const& l : lines) {
+	for (auto const & l : lines) {
 		if (!l.newline.empty()) {
 			newline = l.newline;
 			break;
@@ -265,8 +257,8 @@ std::string blitz::format::split_one_line_ifs(std::string const& source, split_i
 	}
 
 	std::string out;
-	for (auto const& l : lines) {
-		for (auto const& t : l.tokens) {
+	for (auto const & l : lines) {
+		for (auto const & t : l.tokens) {
 			out += t.text;
 		}
 		out += l.newline;
