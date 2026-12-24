@@ -1227,6 +1227,9 @@ static int compiler_main(int argc, char** argv)
 			if (!windows_msvc) {
 				command.push_back("-fuse-ld=lld"); // The GNU linker of MinGW makes no .pdb.
 				command.push_back("-Wl,--pdb=" + std::filesystem::path(opt.output).replace_extension(".pdb").generic_string());
+				// The startup code and libraries of MinGW have DWARF, which lld would keep next to the .pdb. LLDB (CodeLLDB) then reads only
+				// that and shows the program without names and lines. The .pdb is not affected by leaving it out.
+				command.push_back("-Wl,--strip-debug");
 			}
 		}
 		// The Windows package ships the headers, libraries and runtime libraries of the MinGW target (llvm-mingw, <lib>/blitzllvm/mingw), so
