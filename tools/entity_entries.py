@@ -14,7 +14,7 @@ src=''
 for f in sorted(glob.glob(ROOT+'/code/runtime/source/**/*.cpp', recursive=True)+glob.glob(ROOT+'/code/runtime/source/**/*.c', recursive=True)):
     if f.endswith('scene/entity_entries.cpp'): continue
     src+=open(f).read()+'\n'
-have_p=set(re.findall(r'\b(bb_[a-z_0-9]+)_p\(',src))|set(re.findall(r'BB_ENTITY_COMMAND(?:_KIND|_PAIR)?\([^,]+, (bb_[a-z_0-9]+),',src))
+have_p=set(re.findall(r'\b(bb_[a-z_0-9]+)_p\(',src))|set(re.findall(r'BB_ENTITY_COMMAND(?:_[A-Z]+)?\([^,]+, (bb_[a-z_0-9]+),',src))
 out=[];todo=[];seen=set()
 for m in re.finditer(r'\{ "([^"]+)", "(bb_[a-z_0-9]+)", \'(.)\', "([^"]*)",.*"([^"]*\|[^"]*)" \}',inc):
     name,sym,ret,codes,h=m.groups()

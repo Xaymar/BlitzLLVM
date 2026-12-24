@@ -661,76 +661,76 @@ void bb_physics_angular_velocity_p(bb_handle_header* entity, float x, float y, f
 	bb_physics_angular_velocity(bb_entity_need(entity, "PhysicsAngularVelocity"), x, y, z, global);
 }
 
-float bb_get_physics_linear_velocity_x(int32_t e, int32_t g);
-float bb_get_physics_linear_velocity_x_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_linear_velocity_x(int32_t entity_handle, int32_t global);
+float bb_get_physics_linear_velocity_x_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_linear_velocity_x(bb_entity_need(e, "GetPhysicsLinearVelocityX"), g);
+	return bb_get_physics_linear_velocity_x(bb_entity_need(entity_handle, "GetPhysicsLinearVelocityX"), global);
 }
 
-float bb_get_physics_linear_velocity_y(int32_t e, int32_t g);
-float bb_get_physics_linear_velocity_y_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_linear_velocity_y(int32_t entity_handle, int32_t global);
+float bb_get_physics_linear_velocity_y_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_linear_velocity_y(bb_entity_need(e, "GetPhysicsLinearVelocityY"), g);
+	return bb_get_physics_linear_velocity_y(bb_entity_need(entity_handle, "GetPhysicsLinearVelocityY"), global);
 }
 
-float bb_get_physics_linear_velocity_z(int32_t e, int32_t g);
-float bb_get_physics_linear_velocity_z_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_linear_velocity_z(int32_t entity_handle, int32_t global);
+float bb_get_physics_linear_velocity_z_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_linear_velocity_z(bb_entity_need(e, "GetPhysicsLinearVelocityZ"), g);
+	return bb_get_physics_linear_velocity_z(bb_entity_need(entity_handle, "GetPhysicsLinearVelocityZ"), global);
 }
 
-float bb_get_physics_angular_velocity_x(int32_t e, int32_t g);
-float bb_get_physics_angular_velocity_x_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_angular_velocity_x(int32_t entity_handle, int32_t global);
+float bb_get_physics_angular_velocity_x_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_angular_velocity_x(bb_entity_need(e, "GetPhysicsAngularVelocityX"), g);
+	return bb_get_physics_angular_velocity_x(bb_entity_need(entity_handle, "GetPhysicsAngularVelocityX"), global);
 }
 
-float bb_get_physics_angular_velocity_y(int32_t e, int32_t g);
-float bb_get_physics_angular_velocity_y_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_angular_velocity_y(int32_t entity_handle, int32_t global);
+float bb_get_physics_angular_velocity_y_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_angular_velocity_y(bb_entity_need(e, "GetPhysicsAngularVelocityY"), g);
+	return bb_get_physics_angular_velocity_y(bb_entity_need(entity_handle, "GetPhysicsAngularVelocityY"), global);
 }
 
-float bb_get_physics_angular_velocity_z(int32_t e, int32_t g);
-float bb_get_physics_angular_velocity_z_p(bb_handle_header* e, int32_t g)
+float bb_get_physics_angular_velocity_z(int32_t entity_handle, int32_t global);
+float bb_get_physics_angular_velocity_z_p(bb_handle_header* entity_handle, int32_t global)
 {
-	return bb_get_physics_angular_velocity_z(bb_entity_need(e, "GetPhysicsAngularVelocityZ"), g);
+	return bb_get_physics_angular_velocity_z(bb_entity_need(entity_handle, "GetPhysicsAngularVelocityZ"), global);
 }
 
-void bb_physics_apply_force(int32_t e, float x, float y, float z, int32_t g);
-void bb_physics_apply_force_p(bb_handle_header* e, float x, float y, float z, int32_t g)
+void bb_physics_apply_force(int32_t entity_handle, float x, float y, float z, int32_t global);
+void bb_physics_apply_force_p(bb_handle_header* entity_handle, float x, float y, float z, int32_t global)
 {
-	bb_physics_apply_force(bb_entity_need(e, "PhysicsApplyForce"), x, y, z, g);
+	bb_physics_apply_force(bb_entity_need(entity_handle, "PhysicsApplyForce"), x, y, z, global);
 }
 
-void bb_physics_apply_force_at(int32_t e, float x, float y, float z, float px, float py, float pz, int32_t g);
-void bb_physics_apply_force_at_p(bb_handle_header* e, float x, float y, float z, float px, float py, float pz, int32_t g)
+void bb_physics_apply_force_at(int32_t entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global);
+void bb_physics_apply_force_at_p(bb_handle_header* entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global)
 {
-	bb_physics_apply_force_at(bb_entity_need(e, "PhysicsApplyForceAt"), x, y, z, px, py, pz, g);
+	bb_physics_apply_force_at(bb_entity_need(entity_handle, "PhysicsApplyForceAt"), x, y, z, px, py, pz, global);
 }
 
-void bb_physics_apply_torque(int32_t e, float x, float y, float z, int32_t g);
-void bb_physics_apply_torque_p(bb_handle_header* e, float x, float y, float z, int32_t g)
+void bb_physics_apply_torque(int32_t entity_handle, float x, float y, float z, int32_t global);
+void bb_physics_apply_torque_p(bb_handle_header* entity_handle, float x, float y, float z, int32_t global)
 {
-	bb_physics_apply_torque(bb_entity_need(e, "PhysicsApplyTorque"), x, y, z, g);
+	bb_physics_apply_torque(bb_entity_need(entity_handle, "PhysicsApplyTorque"), x, y, z, global);
 }
 
-void bb_physics_apply_impulse(int32_t e, float x, float y, float z, int32_t g);
-void bb_physics_apply_impulse_p(bb_handle_header* e, float x, float y, float z, int32_t g)
+void bb_physics_apply_impulse(int32_t entity_handle, float x, float y, float z, int32_t global);
+void bb_physics_apply_impulse_p(bb_handle_header* entity_handle, float x, float y, float z, int32_t global)
 {
-	bb_physics_apply_impulse(bb_entity_need(e, "PhysicsApplyImpulse"), x, y, z, g);
+	bb_physics_apply_impulse(bb_entity_need(entity_handle, "PhysicsApplyImpulse"), x, y, z, global);
 }
 
-void bb_physics_apply_impulse_at(int32_t e, float x, float y, float z, float px, float py, float pz, int32_t g);
-void bb_physics_apply_impulse_at_p(bb_handle_header* e, float x, float y, float z, float px, float py, float pz, int32_t g)
+void bb_physics_apply_impulse_at(int32_t entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global);
+void bb_physics_apply_impulse_at_p(bb_handle_header* entity_handle, float x, float y, float z, float px, float py, float pz, int32_t global)
 {
-	bb_physics_apply_impulse_at(bb_entity_need(e, "PhysicsApplyImpulseAt"), x, y, z, px, py, pz, g);
+	bb_physics_apply_impulse_at(bb_entity_need(entity_handle, "PhysicsApplyImpulseAt"), x, y, z, px, py, pz, global);
 }
 
-void bb_physics_apply_angular_impulse(int32_t e, float x, float y, float z, int32_t g);
-void bb_physics_apply_angular_impulse_p(bb_handle_header* e, float x, float y, float z, int32_t g)
+void bb_physics_apply_angular_impulse(int32_t entity_handle, float x, float y, float z, int32_t global);
+void bb_physics_apply_angular_impulse_p(bb_handle_header* entity_handle, float x, float y, float z, int32_t global)
 {
-	bb_physics_apply_angular_impulse(bb_entity_need(e, "PhysicsApplyAngularImpulse"), x, y, z, g);
+	bb_physics_apply_angular_impulse(bb_entity_need(entity_handle, "PhysicsApplyAngularImpulse"), x, y, z, global);
 }
 
 int32_t bb_camera_pick(int32_t camera, float x, float y);
