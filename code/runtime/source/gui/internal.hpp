@@ -11,53 +11,51 @@
 // written with the functions that programs have for 2D drawing, so that it is drawn wherever the renderer draws.
 #pragma once
 #include <math.h>
+#include <new>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <new>
-
 #include "math/int_vector.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
-__attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
-void    bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
-int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
-int32_t bb_create_image(int32_t width, int32_t height, int32_t frames);
-void    bb_free_image(int32_t handle);
-int32_t bb_image_width(int32_t handle);
-int32_t bb_image_height(int32_t handle);
-int32_t bb_image_buffer(int32_t handle, int32_t frame);
-int32_t bb_load_image(const char* file);
+	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
+	int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
+	int32_t bb_create_image(int32_t width, int32_t height, int32_t frames);
+	void bb_free_image(int32_t handle);
+	int32_t bb_image_width(int32_t handle);
+	int32_t bb_image_height(int32_t handle);
+	int32_t bb_image_buffer(int32_t handle, int32_t frame);
+	int32_t bb_load_image(const char* file);
 
-// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
-// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
-int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
-void    bb_gui_window_close(int32_t handle);
-void    bb_gui_window_set_title(int32_t handle, const char* title);
-void    bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
-void    bb_gui_window_show(int32_t handle, int32_t show);
-void    bb_gui_window_raise(int32_t handle);
-void    bb_gui_window_state(int32_t handle, int32_t state);
-void    bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h);
-void    bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h);
-void    bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h);
-int32_t bb_gui_window_buffer(int32_t handle);
-void    bb_gui_window_show_picture(int32_t handle, int32_t wait);
-void*   bb_gui_window_sdl(int32_t handle);
-float   bb_gui_window_scale(int32_t handle); // How many pixels a unit of the program is in the window, which its gadgets are drawn with.
-float   bb_gui_desktop_scale(void);
-float   bb_gui_window_display_scale(int32_t handle); // The scale of the display the window is on, whether or not the window is scaled by it.
-void    bb_gui_scaling(int32_t on);                  // Whether the runtime scales the windows by their display (WindowScaling).
-// Drawing for the GUI at a scale (graphics/draw2d.cpp, graphics/images.cpp): text in a font that is as many times bigger, and an image
-// stretched to w by h pixels.
-void    bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale);
-void    bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh);
-void*   bb_gui_dialog_window(void); // The window of SDL that a requester of the system is put in front of: the active window, else the one of Graphics, else null.
-int32_t bb_internal_target(int32_t width, int32_t height); // An RGBA8 picture of the runtime's own to draw into (the canvases), no image of the program's.
-void    bb_free_internal_image(int32_t handle);
+	// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
+	// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
+	int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
+	void bb_gui_window_close(int32_t handle);
+	void bb_gui_window_set_title(int32_t handle, const char* title);
+	void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
+	void bb_gui_window_show(int32_t handle, int32_t show);
+	void bb_gui_window_raise(int32_t handle);
+	void bb_gui_window_state(int32_t handle, int32_t state);
+	void bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h);
+	void bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h);
+	void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h);
+	int32_t bb_gui_window_buffer(int32_t handle);
+	void bb_gui_window_show_picture(int32_t handle, int32_t wait);
+	void* bb_gui_window_sdl(int32_t handle);
+	float bb_gui_window_scale(int32_t handle); // How many pixels a unit of the program is in the window, which its gadgets are drawn with.
+	float bb_gui_desktop_scale(void);
+	float bb_gui_window_display_scale(int32_t handle); // The scale of the display the window is on, whether or not the window is scaled by it.
+	void bb_gui_scaling(int32_t on); // Whether the runtime scales the windows by their display (WindowScaling).
+	// Drawing for the GUI at a scale (graphics/draw2d.cpp, graphics/images.cpp): text in a font that is as many times bigger, and an image
+	// stretched to w by h pixels.
+	void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale);
+	void bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh);
+	void* bb_gui_dialog_window(void); // The window of SDL that a requester of the system is put in front of: the active window, else the one of Graphics, else null.
+	int32_t bb_internal_target(int32_t width, int32_t height); // An RGBA8 picture of the runtime's own to draw into (the canvases), no image of the program's.
+	void bb_free_internal_image(int32_t handle);
 }
 
 namespace bb::gui {
@@ -68,24 +66,24 @@ namespace bb::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Event kinds, the numbers that BlitzPlus uses
 	////////////////////////////////////////////////////////////////////////////
-	constexpr int event_key_down      = 0x101;
-	constexpr int event_key_up        = 0x102;
-	constexpr int event_key_char      = 0x103;
-	constexpr int event_mouse_down    = 0x201;
-	constexpr int event_mouse_up      = 0x202;
-	constexpr int event_mouse_move    = 0x203;
-	constexpr int event_mouse_wheel   = 0x204;
-	constexpr int event_mouse_enter   = 0x205;
-	constexpr int event_mouse_leave   = 0x206;
+	constexpr int event_key_down = 0x101;
+	constexpr int event_key_up = 0x102;
+	constexpr int event_key_char = 0x103;
+	constexpr int event_mouse_down = 0x201;
+	constexpr int event_mouse_up = 0x202;
+	constexpr int event_mouse_move = 0x203;
+	constexpr int event_mouse_wheel = 0x204;
+	constexpr int event_mouse_enter = 0x205;
+	constexpr int event_mouse_leave = 0x206;
 	constexpr int event_gadget_action = 0x401;
-	constexpr int event_window_move   = 0x801;
-	constexpr int event_window_size   = 0x802;
-	constexpr int event_window_close  = 0x803;
+	constexpr int event_window_move = 0x801;
+	constexpr int event_window_size = 0x802;
+	constexpr int event_window_close = 0x803;
 	constexpr int event_window_active = 0x804;
-	constexpr int event_window_scale  = 0x805; // A BlitzLLVM addition: the scale of the display of a window changed, the percent in the data.
-	constexpr int event_menu_action   = 0x1001;
-	constexpr int event_begin_modal   = 0x2004;
-	constexpr int event_end_modal     = 0x2005;
+	constexpr int event_window_scale = 0x805; // A BlitzLLVM addition: the scale of the display of a window changed, the percent in the data.
+	constexpr int event_menu_action = 0x1001;
+	constexpr int event_begin_modal = 0x2004;
+	constexpr int event_end_modal = 0x2005;
 
 	////////////////////////////////////////////////////////////////////////////
 	// What there is
@@ -110,9 +108,9 @@ namespace bb::gui {
 
 	// Handles tell what they are for, so that a gadget can't be taken for a timer or a menu.
 	constexpr int gadget_base = 0x04000000;
-	constexpr int menu_base   = 0x05000000;
-	constexpr int node_base   = 0x06000000;
-	constexpr int strip_base  = 0x07000000;
+	constexpr int menu_base = 0x05000000;
+	constexpr int node_base = 0x06000000;
+	constexpr int strip_base = 0x07000000;
 	constexpr uint32_t max_handles = 0x00FFFFFF; // Of each kind at once, so that the handles of one kind don't run into the next.
 
 	void gui_error(const char* message);
@@ -122,10 +120,9 @@ namespace bb::gui {
 	template<typename T, int Base>
 	struct handle_table {
 		buffer<T*> slots;
-		uint32_t   first_free = 0, last_free = 0; // The freed ones as a list through T::next_free, by index + 1; 0 is none.
+		uint32_t first_free = 0, last_free = 0; // The freed ones as a list through T::next_free, by index + 1; 0 is none.
 
-		T* find(int handle) const
-		{
+		T* find(int handle) const {
 			int index = handle - Base - 1;
 			if ((index < 0) || (uint32_t(index) >= slots.size) || !slots[uint32_t(index)]->used) {
 				return nullptr;
@@ -135,15 +132,14 @@ namespace bb::gui {
 
 		// Makes one that is as new. held says whether something still refers to the handle of a freed one, which then has to wait.
 		template<typename Held>
-		T* add(int* handle, Held const& held)
-		{
+		T* add(int* handle, Held const & held) {
 			uint32_t previous = 0;
 			for (uint32_t at = first_free; at; at = slots[at - 1]->next_free) {
 				if (held(int(at) + Base)) {
 					previous = at;
 					continue;
 				}
-				T*       item = slots[at - 1];
+				T* item = slots[at - 1];
 				uint32_t next = item->next_free;
 				(previous ? slots[previous - 1]->next_free : first_free) = next;
 				if (last_free == at) {
@@ -152,13 +148,13 @@ namespace bb::gui {
 				item->~T();
 				new (item) T();
 				item->used = true;
-				*handle    = int(at) + Base;
+				*handle = int(at) + Base;
 				return item;
 			}
 			if (slots.size >= max_handles) {
 				gui_error("Too many gadgets, menus, tree view nodes or icon strips at once.");
 			}
-			T* item    = new T();
+			T* item = new T();
 			item->used = true;
 			slots.push(item);
 			*handle = int(slots.size) + Base;
@@ -166,10 +162,9 @@ namespace bb::gui {
 		}
 
 		// The item has let go of all that it had.
-		void remove(int handle)
-		{
+		void remove(int handle) {
 			uint32_t at = uint32_t(handle - Base);
-			slots[at - 1]->used      = false;
+			slots[at - 1]->used = false;
 			slots[at - 1]->next_free = 0;
 			(last_free ? slots[last_free - 1]->next_free : first_free) = at;
 			last_free = at;
@@ -178,7 +173,7 @@ namespace bb::gui {
 
 	struct list_item {
 		char* text = nullptr;
-		int   icon = -1;
+		int icon = -1;
 	};
 
 	// How a part of a text area looks: colors, and bold and italic.
@@ -190,63 +185,63 @@ namespace bb::gui {
 	struct gadget {
 		bool used = false;
 		uint32_t next_free = 0; // See handle_table.
-		int  kind = K_PANEL, style = 0;
-		int  parent = 0; // The group that it is in.
-		int32_rect_t shape   = {}; // In the client area of the group, for windows on the desktop.
+		int kind = K_PANEL, style = 0;
+		int parent = 0; // The group that it is in.
+		int32_rect_t shape = {}; // In the client area of the group, for windows on the desktop.
 		bool visible = false, enabled = true;
-		int  font = 0;
+		int font = 0;
 		char* text = nullptr;
-		int  strip = 0; // Icon strip.
+		int strip = 0; // Icon strip.
 		buffer<int> kids;
 
 		// The layout, which says how the gadget follows its group when that changes size.
 		int left = 0, right = 0, top = 0, bottom = 0;
-		int32_rect_t    layout_shape = {};       // The shape when the layout was set,
-		int32_vector2_t layout_group = { 1, 1 }; // and the size of the client area of the group then.
+		int32_rect_t layout_shape = {}; // The shape when the layout was set,
+		int32_vector2_t layout_group = {1, 1}; // and the size of the client area of the group then.
 
 		// The size of the client area, for gadgets that have children.
 		int32_vector2_t client_size = {};
 
 		// Buttons, sliders and progress bars
-		int   state = 0; // Button state, slider value
-		int   range_visible = 0, range_total = 0;
+		int state = 0; // Button state, slider value
+		int range_visible = 0, range_total = 0;
 		float progress = 0;
 
 		// Lists (list boxes, combo boxes and tabbers)
 		buffer<list_item> items;
-		int               selected = -1;
-		int               scroll   = 0; // First row that is seen.
-		bool              open     = false; // Combo box: the list is shown.
+		int selected = -1;
+		int scroll = 0; // First row that is seen.
+		bool open = false; // Combo box: the list is shown.
 
 		// Panels
 		bool has_color = false;
-		int  color[3]  = { 0, 0, 0 };
-		int  image     = 0;
+		int color[3] = {0, 0, 0};
+		int image = 0;
 
 		// Text fields and text areas
-		int         caret = 0, anchor = 0; // Where the cursor is, and where the selection started.
-		int         scroll_x = 0, scroll_y = 0;
-		int         tabs = 4, locked = 0;
-		int         text_color[3] = { 0, 0, 0 }, back_color[3] = { 255, 255, 255 };
-		bool        has_back = false, has_text_color = false;
+		int caret = 0, anchor = 0; // Where the cursor is, and where the selection started.
+		int scroll_x = 0, scroll_y = 0;
+		int tabs = 4, locked = 0;
+		int text_color[3] = {0, 0, 0}, back_color[3] = {255, 255, 255};
+		bool has_back = false, has_text_color = false;
 		buffer<text_format> formats;
-		bool        changed_by_program = false;
+		bool changed_by_program = false;
 
 		// Tree views
 		int root = 0, selected_node = 0;
 
 		// Toolbars
 		buffer<char> tool_enabled; // For each button.
-		buffer<char> tool_blank;   // For each icon: whether it is a space between buttons.
-		char*        tips = nullptr;
-		int          tool_hot = -1;
+		buffer<char> tool_blank; // For each icon: whether it is a space between buttons.
+		char* tips = nullptr;
+		int tool_hot = -1;
 
 		// Windows: the window of the computer that the window is (0 for a window in another window, or without a window system), and the picture
 		// that the window is drawn into (an image as big as the window), which the desktop shows for one without a window of its own.
-		int  surface = 0;
-		int  picture = 0;
+		int surface = 0;
+		int picture = 0;
 		int32_vector2_t picture_size = {};
-		int  menu = 0;
+		int menu = 0;
 		char* status = nullptr;
 		int32_vector2_t min_size = {};
 		int32_vector2_t max_size = {}; // SetWindowSizeLimit; 0 is no limit.
@@ -263,9 +258,9 @@ namespace bb::gui {
 	struct menu {
 		bool used = false;
 		uint32_t next_free = 0;
-		int  parent = 0;
+		int parent = 0;
 		char* text = nullptr;
-		int  tag = 0;
+		int tag = 0;
 		bool checked = false, enabled = true;
 		buffer<int> kids;
 	};
@@ -273,10 +268,10 @@ namespace bb::gui {
 	struct node {
 		bool used = false;
 		uint32_t next_free = 0;
-		int  tree = 0;   // Gadget that it is in.
-		int  parent = 0; // Node, 0 for the root of the tree.
+		int tree = 0; // Gadget that it is in.
+		int parent = 0; // Node, 0 for the root of the tree.
 		char* text = nullptr;
-		int  icon = -1;
+		int icon = -1;
 		bool expanded = false;
 		buffer<int> kids;
 	};
@@ -284,8 +279,8 @@ namespace bb::gui {
 	struct icon_strip {
 		bool used = false;
 		uint32_t next_free = 0;
-		int  image = 0;
-		int  count = 0, size = 0;
+		int image = 0;
+		int count = 0, size = 0;
 	};
 
 	////////////////////////////////////////////////////////////////////////////
@@ -293,66 +288,78 @@ namespace bb::gui {
 	////////////////////////////////////////////////////////////////////////////
 	extern thread_local bool gui_used; // Whether a program has made a gadget, which is when this takes over the window.
 
-	char*   copy_string(const char* s);
-	char*   string_result(const char* s); // A string for the program, which has its length in front.
-	void    set_string(char*& field, const char* value);
+	char* copy_string(const char* s);
+	char* string_result(const char* s); // A string for the program, which has its length in front.
+	void set_string(char*& field, const char* value);
 	gadget* gadget_of(int handle);
 	gadget* need_gadget(int handle, const char* what);
 	gadget* need_kind(int handle, int kind, const char* what);
-	int     gadget_of_surface(int surface); // The window that has a window of the computer, or 0.
-	int     handle_of(gadget const* g);
-	int     create_gadget(int kind, int style, int group, const char* what);
-	int     make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what);
-	int     make_window(const char* text, int x, int y, int w, int h, int group, int style); // CreateWindow without activating it: 0 where no window of the computer can be made.
-	void    lock_layout(gadget& g);
-	void    perform_layout(gadget& g);
-	void    set_shape(int handle, int x, int y, int w, int h);
-	void    update_client(int handle);
-	int     desktop_handle();
-	int     desktop_buffer();
-	void    screen_size(int* w, int* h); // Of the display that the program is on, the graphics size without one.
-	void    client_rect(int handle, int* x, int* y, int* w, int* h); // Relative to the gadget.
-	void    absolute_position(int handle, int* x, int* y);           // Of the top left of the gadget, on the screen.
-	void    absolute_client(int handle, int* x, int* y);             // Of the top left of its client area.
-	bool    shown(int handle);                                       // Whether it and everything it is in is visible.
-	int     window_of(int handle);
-	int     active_window();
-	void    set_active_window(int handle, bool post);
-	void    dirty();
+	int gadget_of_surface(int surface); // The window that has a window of the computer, or 0.
+	int handle_of(gadget const * g);
+	int create_gadget(int kind, int style, int group, const char* what);
+	int make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what);
+	int make_window(const char* text, int x, int y, int w, int h, int group, int style); // CreateWindow without activating it: 0 where no window of the computer can be made.
+	void lock_layout(gadget& g);
+	void perform_layout(gadget& g);
+	void set_shape(int handle, int x, int y, int w, int h);
+	void update_client(int handle);
+	int desktop_handle();
+	int desktop_buffer();
+	void screen_size(int* w, int* h); // Of the display that the program is on, the graphics size without one.
+	void client_rect(int handle, int* x, int* y, int* w, int* h); // Relative to the gadget.
+	void absolute_position(int handle, int* x, int* y); // Of the top left of the gadget, on the screen.
+	void absolute_client(int handle, int* x, int* y); // Of the top left of its client area.
+	bool shown(int handle); // Whether it and everything it is in is visible.
+	int window_of(int handle);
+	int active_window();
+	void set_active_window(int handle, bool post);
+	void dirty();
 
-	menu*   menu_of(int handle);
-	node*   node_of(int handle);
+	menu* menu_of(int handle);
+	node* node_of(int handle);
 	icon_strip* strip_of(int handle);
-	void    free_gadget_tree(int handle);
-	menu*   new_menu(int* handle);
-	node*   new_node_slot(int* handle);
-	int     new_strip(int image, int count, int size);
-	void    free_strip(int handle);
+	void free_gadget_tree(int handle);
+	menu* new_menu(int* handle);
+	node* new_node_slot(int* handle);
+	int new_strip(int image, int count, int size);
+	void free_strip(int handle);
 	extern thread_local handle_table<gadget, gadget_base> gadgets;
-	extern thread_local handle_table<menu, menu_base>     menus;
-	extern thread_local handle_table<node, node_base>     nodes;
+	extern thread_local handle_table<menu, menu_base> menus;
+	extern thread_local handle_table<node, node_base> nodes;
 	extern thread_local handle_table<icon_strip, strip_base> strips;
 
-	int     window_menu_root(int window);
-	void    free_node(int handle);
-	void    free_menu_tree(int handle);
+	int window_menu_root(int window);
+	void free_node(int handle);
+	void free_menu_tree(int handle);
 
 	// The sizes that windows have around the client area.
-	constexpr int title_height  = 24;
-	constexpr int menu_height   = 22;
+	constexpr int title_height = 24;
+	constexpr int menu_height = 22;
 	constexpr int status_height = 22;
-	constexpr int frame_width   = 4;
-	constexpr int tab_height    = 26;
+	constexpr int frame_width = 4;
+	constexpr int tab_height = 26;
 
 	// Tool windows (style 16) have a thinner title with a close box only, like the small caption of Windows. A window that is a
 	// window of the computer has the title and the frame of the computer, so none of its own.
 	constexpr int tool_title_height = 16;
-	inline int    title_bar_height(gadget const& g) { return g.surface ? 0 : ((g.style & 16) ? tool_title_height : title_height); }
-	inline int    window_frame(gadget const& g) { return g.surface ? 0 : ((g.style & 1) ? ((g.style & 2) ? frame_width : 3) : 1); }
-	inline int    title_box_width(gadget const& g) { return (g.style & 16) ? 14 : 18; }
-	inline int    title_box_height(gadget const& g) { return (g.style & 16) ? 12 : 16; }
 
-	void window_decoration(gadget const& g, int* left, int* top, int* right, int* bottom);
+	inline int title_bar_height(gadget const & g) {
+		return g.surface ? 0 : ((g.style & 16) ? tool_title_height : title_height);
+	}
+
+	inline int window_frame(gadget const & g) {
+		return g.surface ? 0 : ((g.style & 1) ? ((g.style & 2) ? frame_width : 3) : 1);
+	}
+
+	inline int title_box_width(gadget const & g) {
+		return (g.style & 16) ? 14 : 18;
+	}
+
+	inline int title_box_height(gadget const & g) {
+		return (g.style & 16) ? 12 : 16;
+	}
+
+	void window_decoration(gadget const & g, int* left, int* top, int* right, int* bottom);
 
 	////////////////////////////////////////////////////////////////////////////
 	// Drawing and handling (gui/render.cpp and gui/input.cpp)
@@ -370,24 +377,25 @@ namespace bb::gui {
 
 	// What the person using the program is doing right now.
 	struct ui_state {
-		int         focus = 0;   // The gadget that typing goes to.
-		int         pressed = 0; // The gadget that a mouse button is held on.
-		int         hover = 0;   // The gadget that the mouse is over.
-		int         combo = 0;   // The combo box whose list is open.
-		int         menu_window = 0;
+		int focus = 0; // The gadget that typing goes to.
+		int pressed = 0; // The gadget that a mouse button is held on.
+		int hover = 0; // The gadget that the mouse is over.
+		int combo = 0; // The combo box whose list is open.
+		int menu_window = 0;
 		buffer<int> menu_path; // The menus that are open, from the bar to the deepest.
-		int         modal = 0; // Whether a requester is shown, which is when nothing else can be used.
-		int         event_window = 0; // The window that the event being handled came from: 0 is the window of Graphics, whose desktop
-		                              // has the windows that are no window of the computer; another is the one window it is.
+		int modal = 0; // Whether a requester is shown, which is when nothing else can be used.
+		int event_window = 0; // The window that the event being handled came from: 0 is the window of Graphics, whose desktop
+		// has the windows that are no window of the computer; another is the one window it is.
 	};
+
 	extern thread_local ui_state ui;
 
 	void update();
 	bool input_refers_to(int gadget); // Whether what the person using the program is doing still knows a gadget, also one that is gone.
-	bool handle_event(void const* sdl_event, int window); // Says whether the gadgets used it. The window is the one of the computer it came from, 0 for the one of Graphics.
+	bool handle_event(void const * sdl_event, int window); // Says whether the gadgets used it. The window is the one of the computer it came from, 0 for the one of Graphics.
 	bool translate(int kind, int* x, int* y, int* source);
-	extern thread_local bool (*modal_handler)(void const* sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.
-	extern thread_local void (*overlay_draw)(int window, int w, int h);           // What is drawn on top of the gadgets of a window of this size, before they are shown.
+	extern thread_local bool (*modal_handler)(void const * sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.
+	extern thread_local void (*overlay_draw)(int window, int w, int h); // What is drawn on top of the gadgets of a window of this size, before they are shown.
 	void render();
 	bool requester_window(int handle); // Whether the window was made for a requester (gui/dialogs.cpp), so that the program is told nothing about it.
 	void cancel_requester();
@@ -397,50 +405,50 @@ namespace bb::gui {
 	void gui_clip(int x, int y, int w, int h);
 	void gui_text(int x, int y, const char* text, int font, int size);
 	void ensure_graphics();
-	int  font_size(gadget const& g);
-	int  row_height(gadget const& g);
-	int  text_width(gadget const& g, const char* text, int length);
-	int  text_height(gadget const& g);
-	int  field_x(gadget const& g, int index);                              // Where the cursor of a text field is, in pixels from the start of its text.
-	int  char_at(gadget const& g, const char* text, int length, int x);   // Which boundary between characters is closest to a position.
-	int  fit_chars(gadget const& g, const char* text, int length, int width); // How many characters fit in a width.
+	int font_size(gadget const & g);
+	int row_height(gadget const & g);
+	int text_width(gadget const & g, const char* text, int length);
+	int text_height(gadget const & g);
+	int field_x(gadget const & g, int index); // Where the cursor of a text field is, in pixels from the start of its text.
+	int char_at(gadget const & g, const char* text, int length, int x); // Which boundary between characters is closest to a position.
+	int fit_chars(gadget const & g, const char* text, int length, int width); // How many characters fit in a width.
 	void clamp_scroll(gadget& g);
 	void caret_to_view(gadget& g);
 	void post_action(int handle, int data, int x = 0, int y = 0);
 	void post_to(int kind, int handle, int data, int x = 0, int y = 0, int z = 0);
-	int  count_visible_nodes(gadget const& g);
+	int count_visible_nodes(gadget const & g);
 	void select_item(int handle, int index, bool user);
 	void select_tree_node(int handle, bool user);
 	void expand_node(int handle, bool expand);
-	int  tab_client_rect(gadget const& g, int* x, int* y, int* w, int* h);
+	int tab_client_rect(gadget const & g, int* x, int* y, int* w, int* h);
 	void set_text_field(gadget& g, const char* text);
 	void text_area_insert(gadget& g, int pos, int len, const char* text);
-	int  text_area_length(gadget const& g);
-	int  line_start(gadget const& g, int line);
-	int  line_count(gadget const& g);
-	int  line_of(gadget const& g, int pos);
+	int text_area_length(gadget const & g);
+	int line_start(gadget const & g, int line);
+	int line_count(gadget const & g);
+	int line_of(gadget const & g, int pos);
 	void normalize_text(const char* text, char** out, int* length);
 
 	// Where things are, which drawing and handling the mouse both need. Positions are in the window of the program.
-	void content_rect(gadget const& g, int* x, int* y, int* w, int* h);   // Where the rows or the text of a gadget are.
-	void scroll_rect(gadget const& g, int* x, int* y, int* w, int* h);    // The scroll bar of a list, text area or tree.
-	void hscroll_rect(gadget const& g, int* x, int* y, int* w, int* h);   // The bar along the bottom of a text area whose lines are longer than it is wide.
-	bool has_hbar(gadget const& g);
-	int  longest_line_width(gadget const& g); // In pixels, of the lines of a text area.
+	void content_rect(gadget const & g, int* x, int* y, int* w, int* h); // Where the rows or the text of a gadget are.
+	void scroll_rect(gadget const & g, int* x, int* y, int* w, int* h); // The scroll bar of a list, text area or tree.
+	void hscroll_rect(gadget const & g, int* x, int* y, int* w, int* h); // The bar along the bottom of a text area whose lines are longer than it is wide.
+	bool has_hbar(gadget const & g);
+	int longest_line_width(gadget const & g); // In pixels, of the lines of a text area.
 	void scroll_thumb(int position, int visible, int total, int length, int* start, int* size);
-	int  visible_rows(gadget const& g);
-	int  total_rows(gadget const& g);
-	void build_lines(gadget const& g, buffer<visual_line>& out);
-	void build_tree_rows(gadget const& g, buffer<tree_row>& out);
-	int  slider_limit(gadget const& g);
-	bool slider_horizontal(gadget const& g);
-	void tab_rect(gadget const& g, int index, int* x, int* y, int* w, int* h);
-	void tool_button_rect(gadget const& g, int icon, int* x, int* y, int* w, int* h);
-	int  tool_button_index(gadget const& g, int icon); // The number that events say, -1 for a space.
+	int visible_rows(gadget const & g);
+	int total_rows(gadget const & g);
+	void build_lines(gadget const & g, buffer<visual_line>& out);
+	void build_tree_rows(gadget const & g, buffer<tree_row>& out);
+	int slider_limit(gadget const & g);
+	bool slider_horizontal(gadget const & g);
+	void tab_rect(gadget const & g, int index, int* x, int* y, int* w, int* h);
+	void tool_button_rect(gadget const & g, int icon, int* x, int* y, int* w, int* h);
+	int tool_button_index(gadget const & g, int icon); // The number that events say, -1 for a space.
 	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h); // Relative to the window.
 	void menu_popup_rect(int window, int level, int* x, int* y, int* w, int* h);
-	int  menu_row_height();
-	int  window_buttons(gadget const& g, int* close_x, int* max_x, int* min_x, int* y); // Relative to the window.
+	int menu_row_height();
+	int window_buttons(gadget const & g, int* close_x, int* max_x, int* min_x, int* y); // Relative to the window.
 	void minimized_rect(int window, int* x, int* y, int* w, int* h);
 	void text_changed(int handle, int key);
 } // namespace bb::gui

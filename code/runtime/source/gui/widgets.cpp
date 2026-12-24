@@ -6,59 +6,53 @@
 // Labels, buttons, panels, sliders, progress bars, canvases, toolbars and the lists that list boxes, combo boxes and
 // tabbers have.
 
-#include "gui/internal.hpp"
-#include "graphics/offscreen_hold.hpp"
-#include "core/memory.h"
 #include <string>
 #include <vector>
 #include "core/internal.h"
+#include "core/memory.h"
+#include "graphics/offscreen_hold.hpp"
+#include "gui/internal.hpp"
 
 extern "C" {
-int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max);
-void    bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
+	int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max);
+	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
 }
 
 namespace bb::gui {
-	static int make(int kind, int style, int group, int x, int y, int w, int h, const char* what)
-	{
-		int     handle = create_gadget(kind, style, group, what);
-		gadget* g      = gadget_of(handle);
-		g->shape       = { x, y, w, h };
+	static int make(int kind, int style, int group, int x, int y, int w, int h, const char* what) {
+		int handle = create_gadget(kind, style, group, what);
+		gadget* g = gadget_of(handle);
+		g->shape = {x, y, w, h};
 		update_client(handle);
 		g->visible = true;
 		lock_layout(*g);
 		return handle;
 	}
 
-	int make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what)
-	{
+	int make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what) {
 		return make(kind, style, group, x, y, w, h, what);
 	}
 
 	// How many icons the strip has, or the number that a list could use.
-	static bool has_icons(gadget const& g)
-	{
+	static bool has_icons(gadget const & g) {
 		return strip_of(g.strip) != nullptr;
 	}
 
 	// Lists have items that are counted from 0.
-	static void need_list(gadget* g, const char* what)
-	{
+	static void need_list(gadget* g, const char* what) {
 		if ((g->kind != K_LISTBOX) && (g->kind != K_COMBOBOX) && (g->kind != K_TABBER)) {
 			(void)what;
 			gui_error("Invalid Gadget type");
 		}
 	}
 
-	static void check_index(gadget* g, int index, int extra)
-	{
+	static void check_index(gadget* g, int index, int extra) {
 		if ((index < 0) || (index >= int(g->items.size) + extra)) {
 			gui_error("Gadget item list index out of range");
 		}
 	}
 
-	void select_item(int handle, int index, bool user)
-	{
+	void select_item(int handle, int index, bool user) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -74,14 +68,12 @@ namespace bb::gui {
 	}
 
 	// The most that a slider can have as its value: the whole range, but not what is seen.
-	int slider_limit(gadget const& g)
-	{
+	int slider_limit(gadget const & g) {
 		int limit = (g.range_visible <= 0) ? g.range_total - 1 : g.range_total - g.range_visible;
 		return limit < 0 ? 0 : limit;
 	}
 
-	bool slider_horizontal(gadget const& g)
-	{
+	bool slider_horizontal(gadget const & g) {
 		return (g.style & 3) == 1;
 	}
 } // namespace bb::gui
@@ -90,501 +82,455 @@ using namespace bb::gui;
 
 extern "C" {
 
-////////////////////////////////////////////////////////////////////////////////
-// Making gadgets
-////////////////////////////////////////////////////////////////////////////////
-int32_t bb_create_label(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	int handle = make(K_LABEL, style, group, x, y, w, h, "CreateLabel");
-	set_string(gadget_of(handle)->text, text);
-	return handle;
-}
-
-int32_t bb_create_button(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	int handle = make(K_BUTTON, style, group, x, y, w, h, "CreateButton");
-	set_string(gadget_of(handle)->text, text);
-	return handle;
-}
-
-int32_t bb_create_text_field(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_TEXTFIELD, style, group, x, y, w, h, "CreateTextField");
-}
-
-int32_t bb_create_combo_box(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_COMBOBOX, style, group, x, y, w, h, "CreateComboBox");
-}
-
-int32_t bb_create_list_box(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_LISTBOX, style, group, x, y, w, h, "CreateListBox");
-}
-
-int32_t bb_create_prog_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_PROGBAR, style, group, x, y, w, h, "CreateProgBar");
-}
-
-int32_t bb_create_slider(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_SLIDER, style, group, x, y, w, h, "CreateSlider");
-}
-
-int32_t bb_create_tabber(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_TABBER, style, group, x, y, w, h, "CreateTabber");
-}
-
-int32_t bb_create_panel(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_PANEL, style, group, x, y, w, h, "CreatePanel");
-}
-
-int32_t bb_create_canvas(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	return make(K_CANVAS, style, group, x, y, w, h, "CreateCanvas");
-}
-
-int32_t bb_create_tool_bar(const char* icons, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	int32_t size = 0, count = 0;
-	char    blank[256];
-	memset(blank, 0, sizeof(blank));
-	int32_t image = bb_gui_load_strip(icons, &size, &count, blank, 256);
-	if (!image) {
-		gui_error("CreateToolBar: the icons could not be loaded.");
+	////////////////////////////////////////////////////////////////////////////////
+	// Making gadgets
+	////////////////////////////////////////////////////////////////////////////////
+	int32_t bb_create_label(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		int handle = make(K_LABEL, style, group, x, y, w, h, "CreateLabel");
+		set_string(gadget_of(handle)->text, text);
+		return handle;
 	}
-	int handle = make(K_TOOLBAR, style, group, x, y, w, h, "CreateToolBar");
-	// The strip belongs to the toolbar, and the blank icons are the spaces between its buttons.
-	gadget* g = gadget_of(handle);
-	g->strip  = new_strip(image, count, size);
-	for (int i = 0; i < count; i++) {
-		bool space = (i < 256) && blank[i];
-		g->tool_blank.push(space ? 1 : 0);
-		if (!space) {
-			g->tool_enabled.push(1);
+
+	int32_t bb_create_button(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		int handle = make(K_BUTTON, style, group, x, y, w, h, "CreateButton");
+		set_string(gadget_of(handle)->text, text);
+		return handle;
+	}
+
+	int32_t bb_create_text_field(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_TEXTFIELD, style, group, x, y, w, h, "CreateTextField");
+	}
+
+	int32_t bb_create_combo_box(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_COMBOBOX, style, group, x, y, w, h, "CreateComboBox");
+	}
+
+	int32_t bb_create_list_box(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_LISTBOX, style, group, x, y, w, h, "CreateListBox");
+	}
+
+	int32_t bb_create_prog_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_PROGBAR, style, group, x, y, w, h, "CreateProgBar");
+	}
+
+	int32_t bb_create_slider(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_SLIDER, style, group, x, y, w, h, "CreateSlider");
+	}
+
+	int32_t bb_create_tabber(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_TABBER, style, group, x, y, w, h, "CreateTabber");
+	}
+
+	int32_t bb_create_panel(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_PANEL, style, group, x, y, w, h, "CreatePanel");
+	}
+
+	int32_t bb_create_canvas(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		return make(K_CANVAS, style, group, x, y, w, h, "CreateCanvas");
+	}
+
+	int32_t bb_create_tool_bar(const char* icons, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		int32_t size = 0, count = 0;
+		char blank[256];
+		memset(blank, 0, sizeof(blank));
+		int32_t image = bb_gui_load_strip(icons, &size, &count, blank, 256);
+		if (!image) {
+			gui_error("CreateToolBar: the icons could not be loaded.");
 		}
-	}
-	return handle;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Buttons, sliders and progress bars
-////////////////////////////////////////////////////////////////////////////////
-void bb_set_button_state(int32_t handle, int32_t state)
-{
-	gadget* g = need_kind(handle, K_BUTTON, "SetButtonState");
-	g->state  = state ? 1 : 0;
-	dirty();
-}
-
-int32_t bb_button_state(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_BUTTON, "ButtonState");
-	return ((g->style == 2) || (g->style == 3)) ? g->state : 0;
-}
-
-void bb_update_prog_bar(int32_t handle, float progress)
-{
-	gadget* g   = need_kind(handle, K_PROGBAR, "UpdateProgBar");
-	g->progress = progress < 0 ? 0 : (progress > 1 ? 1 : progress);
-	dirty();
-}
-
-void bb_set_slider_range(int32_t handle, int32_t visible, int32_t total)
-{
-	gadget* g        = need_kind(handle, K_SLIDER, "SetSliderRange");
-	g->range_visible = visible;
-	g->range_total   = total;
-	int limit        = slider_limit(*g);
-	g->state         = g->state > limit ? limit : g->state;
-	dirty();
-}
-
-void bb_set_slider_value(int32_t handle, int32_t value)
-{
-	gadget* g = need_kind(handle, K_SLIDER, "SetSliderValue");
-	int limit = slider_limit(*g);
-	g->state  = value < 0 ? 0 : (value > limit ? limit : value);
-	dirty();
-}
-
-int32_t bb_slider_value(int32_t handle)
-{
-	return need_kind(handle, K_SLIDER, "SliderValue")->state;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Panels
-////////////////////////////////////////////////////////////////////////////////
-void bb_set_panel_image(int32_t handle, const char* file)
-{
-	gadget* g     = need_kind(handle, K_PANEL, "SetPanelImage");
-	offscreen_hold hold;
-	int32_t image = bb_load_image(file);
-	if (!image) {
-		return;
-	}
-	if (g->image) {
-		bb_free_image(g->image);
-	}
-	g->image     = image;
-	g->has_color = false;
-	dirty();
-}
-
-void bb_set_panel_color(int32_t handle, int32_t r, int32_t green, int32_t b)
-{
-	gadget* g = need_kind(handle, K_PANEL, "SetPanelColor");
-	if (g->image) {
-		bb_free_image(g->image);
-		g->image = 0;
-	}
-	g->has_color = true;
-	g->color[0]  = r & 255;
-	g->color[1]  = green & 255;
-	g->color[2]  = b & 255;
-	dirty();
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Canvases
-////////////////////////////////////////////////////////////////////////////////
-// The pictures of a canvas are RGBA8, whatever the depth of Graphics, and as big as the canvas: made when its buffer is first
-// asked for, and made again (with what was drawn gone) when the canvas has changed size since, by SetGadgetShape or by the layout
-// following its window. The buffer keeps its handle as long as the size stays.
-static void canvas_pictures(gadget* g)
-{
-	int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
-	if (g->canvas_image && (g->canvas_size == int32_vector2_t{ w, h })) {
-		return;
-	}
-	offscreen_hold hold;
-	bb_free_internal_image(g->canvas_image);
-	bb_free_internal_image(g->image);
-	g->canvas_image = bb_internal_target(w, h);
-	g->image        = bb_internal_target(w, h);
-	g->canvas_size  = { w, h };
-}
-
-int32_t bb_canvas_buffer(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_CANVAS, "CanvasBuffer");
-	canvas_pictures(g);
-	return bb_image_buffer(g->canvas_image, 0);
-}
-
-// Shows what was drawn to the buffer of the canvas: it is copied into the picture that the canvas shows (on the GPU, the
-// program does not wait for it), and the window of the canvas is drawn and handed to its thread right away. Flip has nothing to
-// do with canvases, and this nothing with the window of Graphics. vwait returns once the window has shown the picture, which is
-// at the pace of its display, as Flip 1 does for the window of Graphics; 0 returns at once.
-void bb_flip_canvas(int32_t handle, int32_t vwait)
-{
-	gadget* g = need_kind(handle, K_CANVAS, "FlipCanvas");
-	if (!g->canvas_image) {
-		return;
-	}
-	bb_copy_rect(0, 0, g->canvas_size.x, g->canvas_size.y, 0, 0, bb_image_buffer(g->canvas_image, 0), bb_image_buffer(g->image, 0));
-	show_window(window_of(handle), vwait != 0);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Icon strips and toolbars
-////////////////////////////////////////////////////////////////////////////////
-int32_t bb_load_icon_strip(const char* file)
-{
-	int32_t size = 0, count = 0;
-	char    blank[256];
-	memset(blank, 0, sizeof(blank));
-	int32_t image = bb_gui_load_strip(file, &size, &count, blank, 256);
-	if (!image) {
-		return 0;
-	}
-	return new_strip(image, count, size);
-}
-
-void bb_free_icon_strip(int32_t handle)
-{
-	if (!strip_of(handle)) {
-		gui_error("FreeIconStrip: the icon strip does not exist.");
-	}
-	// Gadgets that use it stop doing so.
-	for (uint32_t i = 0; i < gadgets.slots.size; i++) {
-		gadget* g = gadgets.slots[i];
-		if (g->used && (g->strip == handle) && (g->kind != K_TOOLBAR)) {
-			g->strip = 0;
+		int handle = make(K_TOOLBAR, style, group, x, y, w, h, "CreateToolBar");
+		// The strip belongs to the toolbar, and the blank icons are the spaces between its buttons.
+		gadget* g = gadget_of(handle);
+		g->strip = new_strip(image, count, size);
+		for (int i = 0; i < count; i++) {
+			bool space = (i < 256) && blank[i];
+			g->tool_blank.push(space ? 1 : 0);
+			if (!space) {
+				g->tool_enabled.push(1);
+			}
 		}
+		return handle;
 	}
-	free_strip(handle);
-	dirty();
-}
 
-void bb_set_gadget_icon_strip(int32_t handle, int32_t strip)
-{
-	gadget* g = need_gadget(handle, "SetGadgetIconStrip");
-	if (!strip_of(strip)) {
-		gui_error("SetGadgetIconStrip: the icon strip does not exist.");
-	}
-	if (g->kind == K_TOOLBAR) {
-		return; // A toolbar has the icons that it was made with.
-	}
-	g->strip = strip;
-	dirty();
-}
-
-void bb_enable_tool_bar_item(int32_t handle, int32_t index)
-{
-	gadget* g = need_kind(handle, K_TOOLBAR, "EnableToolBarItem");
-	if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
-		g->tool_enabled[uint32_t(index)] = 1;
+	////////////////////////////////////////////////////////////////////////////////
+	// Buttons, sliders and progress bars
+	////////////////////////////////////////////////////////////////////////////////
+	void bb_set_button_state(int32_t handle, int32_t state) {
+		gadget* g = need_kind(handle, K_BUTTON, "SetButtonState");
+		g->state = state ? 1 : 0;
 		dirty();
 	}
-}
 
-void bb_disable_tool_bar_item(int32_t handle, int32_t index)
-{
-	gadget* g = need_kind(handle, K_TOOLBAR, "DisableToolBarItem");
-	if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
-		g->tool_enabled[uint32_t(index)] = 0;
+	int32_t bb_button_state(int32_t handle) {
+		gadget* g = need_kind(handle, K_BUTTON, "ButtonState");
+		return ((g->style == 2) || (g->style == 3)) ? g->state : 0;
+	}
+
+	void bb_update_prog_bar(int32_t handle, float progress) {
+		gadget* g = need_kind(handle, K_PROGBAR, "UpdateProgBar");
+		g->progress = progress < 0 ? 0 : (progress > 1 ? 1 : progress);
 		dirty();
 	}
-}
 
-void bb_set_tool_bar_tips(int32_t handle, const char* tips)
-{
-	gadget* g = need_kind(handle, K_TOOLBAR, "SetToolBarTips");
-	set_string(g->tips, tips);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// What list boxes, combo boxes and tabbers have: items
-////////////////////////////////////////////////////////////////////////////////
-void bb_clear_gadget_items(int32_t handle)
-{
-	gadget* g = need_gadget(handle, "ClearGadgetItems");
-	need_list(g, "ClearGadgetItems");
-	for (uint32_t i = 0; i < g->items.size; i++) {
-		bb_free(g->items[i].text);
+	void bb_set_slider_range(int32_t handle, int32_t visible, int32_t total) {
+		gadget* g = need_kind(handle, K_SLIDER, "SetSliderRange");
+		g->range_visible = visible;
+		g->range_total = total;
+		int limit = slider_limit(*g);
+		g->state = g->state > limit ? limit : g->state;
+		dirty();
 	}
-	g->items.clear();
-	g->selected = -1;
-	g->scroll   = 0;
-	dirty();
-}
 
-static void insert_item(gadget* g, int index, const char* text, int icon)
-{
-	list_item item;
-	item.text = copy_string(text);
-	item.icon = has_icons(*g) ? icon : -1;
-	g->items.push(item);
-	for (int k = int(g->items.size) - 1; k > index; k--) {
-		g->items[uint32_t(k)] = g->items[uint32_t(k - 1)];
+	void bb_set_slider_value(int32_t handle, int32_t value) {
+		gadget* g = need_kind(handle, K_SLIDER, "SetSliderValue");
+		int limit = slider_limit(*g);
+		g->state = value < 0 ? 0 : (value > limit ? limit : value);
+		dirty();
 	}
-	g->items[uint32_t(index)] = item;
-}
 
-void bb_add_gadget_item(int32_t handle, const char* text, int32_t select, int32_t icon)
-{
-	gadget* g = need_gadget(handle, "AddGadgetItem");
-	need_list(g, "AddGadgetItem");
-	insert_item(g, int(g->items.size), text, icon);
-	// The first tab is the one that is shown.
-	if ((g->kind == K_TABBER) && (g->items.size == 1)) {
-		g->selected = 0;
+	int32_t bb_slider_value(int32_t handle) {
+		return need_kind(handle, K_SLIDER, "SliderValue")->state;
 	}
-	if (select) {
-		select_item(handle, int(g->items.size) - 1, false);
-	}
-	dirty();
-}
 
-void bb_insert_gadget_item(int32_t handle, int32_t index, const char* text, int32_t icon)
-{
-	gadget* g = need_gadget(handle, "InsertGadgetItem");
-	need_list(g, "InsertGadgetItem");
-	check_index(g, index, 1);
-	insert_item(g, index, text, icon);
-	if ((g->kind == K_TABBER) && (g->items.size == 1)) {
-		g->selected = 0;
-	} else if ((g->selected >= index) && (g->selected >= 0)) {
-		g->selected++; // Still the same item.
+	////////////////////////////////////////////////////////////////////////////////
+	// Panels
+	////////////////////////////////////////////////////////////////////////////////
+	void bb_set_panel_image(int32_t handle, const char* file) {
+		gadget* g = need_kind(handle, K_PANEL, "SetPanelImage");
+		offscreen_hold hold;
+		int32_t image = bb_load_image(file);
+		if (!image) {
+			return;
+		}
+		if (g->image) {
+			bb_free_image(g->image);
+		}
+		g->image = image;
+		g->has_color = false;
+		dirty();
 	}
-	dirty();
-}
 
-void bb_modify_gadget_item(int32_t handle, int32_t index, const char* text, int32_t icon)
-{
-	gadget* g = need_gadget(handle, "ModifyGadgetItem");
-	need_list(g, "ModifyGadgetItem");
-	check_index(g, index, 0);
-	set_string(g->items[uint32_t(index)].text, text);
-	g->items[uint32_t(index)].icon = has_icons(*g) ? icon : -1;
-	dirty();
-}
-
-void bb_remove_gadget_item(int32_t handle, int32_t index)
-{
-	gadget* g = need_gadget(handle, "RemoveGadgetItem");
-	need_list(g, "RemoveGadgetItem");
-	check_index(g, index, 0);
-	bb_free(g->items[uint32_t(index)].text);
-	for (uint32_t k = uint32_t(index) + 1; k < g->items.size; k++) {
-		g->items[k - 1] = g->items[k];
+	void bb_set_panel_color(int32_t handle, int32_t r, int32_t green, int32_t b) {
+		gadget* g = need_kind(handle, K_PANEL, "SetPanelColor");
+		if (g->image) {
+			bb_free_image(g->image);
+			g->image = 0;
+		}
+		g->has_color = true;
+		g->color[0] = r & 255;
+		g->color[1] = green & 255;
+		g->color[2] = b & 255;
+		dirty();
 	}
-	g->items.size--;
-	if (g->kind == K_TABBER) {
-		if (!g->items.size) {
-			g->selected = -1;
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Canvases
+	////////////////////////////////////////////////////////////////////////////////
+	// The pictures of a canvas are RGBA8, whatever the depth of Graphics, and as big as the canvas: made when its buffer is first
+	// asked for, and made again (with what was drawn gone) when the canvas has changed size since, by SetGadgetShape or by the layout
+	// following its window. The buffer keeps its handle as long as the size stays.
+	static void canvas_pictures(gadget* g) {
+		int w = g->shape.w > 0 ? g->shape.w : 1, h = g->shape.h > 0 ? g->shape.h : 1;
+		if (g->canvas_image && (g->canvas_size == int32_vector2_t{w, h})) {
+			return;
+		}
+		offscreen_hold hold;
+		bb_free_internal_image(g->canvas_image);
+		bb_free_internal_image(g->image);
+		g->canvas_image = bb_internal_target(w, h);
+		g->image = bb_internal_target(w, h);
+		g->canvas_size = {w, h};
+	}
+
+	int32_t bb_canvas_buffer(int32_t handle) {
+		gadget* g = need_kind(handle, K_CANVAS, "CanvasBuffer");
+		canvas_pictures(g);
+		return bb_image_buffer(g->canvas_image, 0);
+	}
+
+	// Shows what was drawn to the buffer of the canvas: it is copied into the picture that the canvas shows (on the GPU, the
+	// program does not wait for it), and the window of the canvas is drawn and handed to its thread right away. Flip has nothing to
+	// do with canvases, and this nothing with the window of Graphics. vwait returns once the window has shown the picture, which is
+	// at the pace of its display, as Flip 1 does for the window of Graphics; 0 returns at once.
+	void bb_flip_canvas(int32_t handle, int32_t vwait) {
+		gadget* g = need_kind(handle, K_CANVAS, "FlipCanvas");
+		if (!g->canvas_image) {
+			return;
+		}
+		bb_copy_rect(0, 0, g->canvas_size.x, g->canvas_size.y, 0, 0, bb_image_buffer(g->canvas_image, 0), bb_image_buffer(g->image, 0));
+		show_window(window_of(handle), vwait != 0);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Icon strips and toolbars
+	////////////////////////////////////////////////////////////////////////////////
+	int32_t bb_load_icon_strip(const char* file) {
+		int32_t size = 0, count = 0;
+		char blank[256];
+		memset(blank, 0, sizeof(blank));
+		int32_t image = bb_gui_load_strip(file, &size, &count, blank, 256);
+		if (!image) {
+			return 0;
+		}
+		return new_strip(image, count, size);
+	}
+
+	void bb_free_icon_strip(int32_t handle) {
+		if (!strip_of(handle)) {
+			gui_error("FreeIconStrip: the icon strip does not exist.");
+		}
+		// Gadgets that use it stop doing so.
+		for (uint32_t i = 0; i < gadgets.slots.size; i++) {
+			gadget* g = gadgets.slots[i];
+			if (g->used && (g->strip == handle) && (g->kind != K_TOOLBAR)) {
+				g->strip = 0;
+			}
+		}
+		free_strip(handle);
+		dirty();
+	}
+
+	void bb_set_gadget_icon_strip(int32_t handle, int32_t strip) {
+		gadget* g = need_gadget(handle, "SetGadgetIconStrip");
+		if (!strip_of(strip)) {
+			gui_error("SetGadgetIconStrip: the icon strip does not exist.");
+		}
+		if (g->kind == K_TOOLBAR) {
+			return; // A toolbar has the icons that it was made with.
+		}
+		g->strip = strip;
+		dirty();
+	}
+
+	void bb_enable_tool_bar_item(int32_t handle, int32_t index) {
+		gadget* g = need_kind(handle, K_TOOLBAR, "EnableToolBarItem");
+		if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
+			g->tool_enabled[uint32_t(index)] = 1;
+			dirty();
+		}
+	}
+
+	void bb_disable_tool_bar_item(int32_t handle, int32_t index) {
+		gadget* g = need_kind(handle, K_TOOLBAR, "DisableToolBarItem");
+		if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
+			g->tool_enabled[uint32_t(index)] = 0;
+			dirty();
+		}
+	}
+
+	void bb_set_tool_bar_tips(int32_t handle, const char* tips) {
+		gadget* g = need_kind(handle, K_TOOLBAR, "SetToolBarTips");
+		set_string(g->tips, tips);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// What list boxes, combo boxes and tabbers have: items
+	////////////////////////////////////////////////////////////////////////////////
+	void bb_clear_gadget_items(int32_t handle) {
+		gadget* g = need_gadget(handle, "ClearGadgetItems");
+		need_list(g, "ClearGadgetItems");
+		for (uint32_t i = 0; i < g->items.size; i++) {
+			bb_free(g->items[i].text);
+		}
+		g->items.clear();
+		g->selected = -1;
+		g->scroll = 0;
+		dirty();
+	}
+
+	static void insert_item(gadget* g, int index, const char* text, int icon) {
+		list_item item;
+		item.text = copy_string(text);
+		item.icon = has_icons(*g) ? icon : -1;
+		g->items.push(item);
+		for (int k = int(g->items.size) - 1; k > index; k--) {
+			g->items[uint32_t(k)] = g->items[uint32_t(k - 1)];
+		}
+		g->items[uint32_t(index)] = item;
+	}
+
+	void bb_add_gadget_item(int32_t handle, const char* text, int32_t select, int32_t icon) {
+		gadget* g = need_gadget(handle, "AddGadgetItem");
+		need_list(g, "AddGadgetItem");
+		insert_item(g, int(g->items.size), text, icon);
+		// The first tab is the one that is shown.
+		if ((g->kind == K_TABBER) && (g->items.size == 1)) {
+			g->selected = 0;
+		}
+		if (select) {
+			select_item(handle, int(g->items.size) - 1, false);
+		}
+		dirty();
+	}
+
+	void bb_insert_gadget_item(int32_t handle, int32_t index, const char* text, int32_t icon) {
+		gadget* g = need_gadget(handle, "InsertGadgetItem");
+		need_list(g, "InsertGadgetItem");
+		check_index(g, index, 1);
+		insert_item(g, index, text, icon);
+		if ((g->kind == K_TABBER) && (g->items.size == 1)) {
+			g->selected = 0;
+		} else if ((g->selected >= index) && (g->selected >= 0)) {
+			g->selected++; // Still the same item.
+		}
+		dirty();
+	}
+
+	void bb_modify_gadget_item(int32_t handle, int32_t index, const char* text, int32_t icon) {
+		gadget* g = need_gadget(handle, "ModifyGadgetItem");
+		need_list(g, "ModifyGadgetItem");
+		check_index(g, index, 0);
+		set_string(g->items[uint32_t(index)].text, text);
+		g->items[uint32_t(index)].icon = has_icons(*g) ? icon : -1;
+		dirty();
+	}
+
+	void bb_remove_gadget_item(int32_t handle, int32_t index) {
+		gadget* g = need_gadget(handle, "RemoveGadgetItem");
+		need_list(g, "RemoveGadgetItem");
+		check_index(g, index, 0);
+		bb_free(g->items[uint32_t(index)].text);
+		for (uint32_t k = uint32_t(index) + 1; k < g->items.size; k++) {
+			g->items[k - 1] = g->items[k];
+		}
+		g->items.size--;
+		if (g->kind == K_TABBER) {
+			if (!g->items.size) {
+				g->selected = -1;
+			} else if (g->selected == index) {
+				g->selected = index >= int(g->items.size) ? int(g->items.size) - 1 : index;
+			} else if (g->selected > index) {
+				g->selected--;
+			}
 		} else if (g->selected == index) {
-			g->selected = index >= int(g->items.size) ? int(g->items.size) - 1 : index;
+			g->selected = -1;
 		} else if (g->selected > index) {
 			g->selected--;
 		}
-	} else if (g->selected == index) {
-		g->selected = -1;
-	} else if (g->selected > index) {
-		g->selected--;
+		clamp_scroll(*g);
+		dirty();
 	}
-	clamp_scroll(*g);
-	dirty();
-}
 
-void bb_select_gadget_item(int32_t handle, int32_t index)
-{
-	gadget* g = need_gadget(handle, "SelectGadgetItem");
-	need_list(g, "SelectGadgetItem");
-	if (index >= 0) {
+	void bb_select_gadget_item(int32_t handle, int32_t index) {
+		gadget* g = need_gadget(handle, "SelectGadgetItem");
+		need_list(g, "SelectGadgetItem");
+		if (index >= 0) {
+			check_index(g, index, 0);
+		} else {
+			index = -1;
+		}
+		select_item(handle, index, false);
+	}
+
+	const char* bb_gadget_item_text(int32_t handle, int32_t index) {
+		gadget* g = need_gadget(handle, "GadgetItemText");
+		need_list(g, "GadgetItemText");
 		check_index(g, index, 0);
-	} else {
-		index = -1;
+		return string_result(g->items[uint32_t(index)].text);
 	}
-	select_item(handle, index, false);
-}
 
-const char* bb_gadget_item_text(int32_t handle, int32_t index)
-{
-	gadget* g = need_gadget(handle, "GadgetItemText");
-	need_list(g, "GadgetItemText");
-	check_index(g, index, 0);
-	return string_result(g->items[uint32_t(index)].text);
-}
+	int32_t bb_count_gadget_items(int32_t handle) {
+		gadget* g = need_gadget(handle, "CountGadgetItems");
+		need_list(g, "CountGadgetItems");
+		return int32_t(g->items.size);
+	}
 
-int32_t bb_count_gadget_items(int32_t handle)
-{
-	gadget* g = need_gadget(handle, "CountGadgetItems");
-	need_list(g, "CountGadgetItems");
-	return int32_t(g->items.size);
-}
+	int32_t bb_selected_gadget_item(int32_t handle) {
+		gadget* g = need_gadget(handle, "SelectedGadgetItem");
+		need_list(g, "SelectedGadgetItem");
+		return g->selected;
+	}
 
-int32_t bb_selected_gadget_item(int32_t handle)
-{
-	gadget* g = need_gadget(handle, "SelectedGadgetItem");
-	need_list(g, "SelectedGadgetItem");
-	return g->selected;
-}
+	////////////////////////////////////////////////////////////////////////////////
+	// HTML views
+	////////////////////////////////////////////////////////////////////////////////
+	// There is no browser to embed yet, so an HTML view is a label that shows the address it was sent to. The pages are not loaded, but
+	// Go, Back and Forward keep their history and the events of the original are posted, so that programs which build a browser around
+	// the gadget keep working.
+	namespace bb::gui::widgets {
+		struct html_state {
+			int handle = 0;
+			std::vector<std::string> history;
+			int position = -1;
+		};
 
-////////////////////////////////////////////////////////////////////////////////
-// HTML views
-////////////////////////////////////////////////////////////////////////////////
-// There is no browser to embed yet, so an HTML view is a label that shows the address it was sent to. The pages are not loaded, but
-// Go, Back and Forward keep their history and the events of the original are posted, so that programs which build a browser around
-// the gadget keep working.
-namespace bb::gui::widgets {
-struct html_state {
-	int                      handle = 0;
-	std::vector<std::string> history;
-	int                      position = -1;
-};
-static thread_local std::vector<html_state> html_views;
+		static thread_local std::vector<html_state> html_views;
 
-static html_state& html_of(int32_t handle, const char* what)
-{
-	bb::gui::need_kind(handle, bb::gui::K_LABEL, what);
-	for (auto& view : html_views) {
-		if (view.handle == handle) {
-			return view;
+		static html_state& html_of(int32_t handle, const char* what) {
+			bb::gui::need_kind(handle, bb::gui::K_LABEL, what);
+			for (auto& view : html_views) {
+				if (view.handle == handle) {
+					return view;
+				}
+			}
+			html_views.emplace_back();
+			html_views.back().handle = handle;
+			return html_views.back();
+		}
+
+		static void html_show(html_state& view) {
+			std::string shown = view.position >= 0 ? view.history[size_t(view.position)] : std::string();
+			bb::gui::set_string(bb::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
+		}
+	} // namespace bb::gui::widgets
+
+	using namespace bb::gui::widgets;
+
+	int32_t bb_create_html_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		(void)style; // The style only changes how the browser reacts to the user.
+		int handle = bb::gui::make_gadget(bb::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
+		for (auto it = html_views.begin(); it != html_views.end(); ++it) {
+			if (it->handle == handle) {
+				html_views.erase(it); // A freed gadget leaves its handle to the next one.
+				break;
+			}
+		}
+		html_state& view = html_of(handle, "CreateHtmlView");
+		html_show(view);
+		return handle;
+	}
+
+	void bb_html_view_go(int32_t handle, const char* url) {
+		html_state& view = html_of(handle, "HtmlViewGo");
+		view.history.resize(size_t(view.position + 1));
+		view.history.push_back(url ? url : "");
+		view.position = int(view.history.size()) - 1;
+		html_show(view);
+		bb::gui::post_to(bb::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
+	}
+
+	void bb_html_view_run(int32_t handle, const char* script) {
+		(void)script;
+		html_of(handle, "HtmlViewRun");
+	}
+
+	void bb_html_view_back(int32_t handle) {
+		html_state& view = html_of(handle, "HtmlViewBack");
+		if (view.position > 0) {
+			view.position--;
+			html_show(view);
 		}
 	}
-	html_views.emplace_back();
-	html_views.back().handle = handle;
-	return html_views.back();
-}
 
-static void html_show(html_state& view)
-{
-	std::string shown = view.position >= 0 ? view.history[size_t(view.position)] : std::string();
-	bb::gui::set_string(bb::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
-}
-} // namespace bb::gui::widgets
-using namespace bb::gui::widgets;
-
-int32_t bb_create_html_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	(void)style; // The style only changes how the browser reacts to the user.
-	int handle = bb::gui::make_gadget(bb::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
-	for (auto it = html_views.begin(); it != html_views.end(); ++it) {
-		if (it->handle == handle) {
-			html_views.erase(it); // A freed gadget leaves its handle to the next one.
-			break;
+	void bb_html_view_forward(int32_t handle) {
+		html_state& view = html_of(handle, "HtmlViewForward");
+		if (view.position + 1 < int(view.history.size())) {
+			view.position++;
+			html_show(view);
 		}
 	}
-	html_state& view = html_of(handle, "CreateHtmlView");
-	html_show(view);
-	return handle;
-}
 
-void bb_html_view_go(int32_t handle, const char* url)
-{
-	html_state& view = html_of(handle, "HtmlViewGo");
-	view.history.resize(size_t(view.position + 1));
-	view.history.push_back(url ? url : "");
-	view.position = int(view.history.size()) - 1;
-	html_show(view);
-	bb::gui::post_to(bb::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
-}
-
-void bb_html_view_run(int32_t handle, const char* script)
-{
-	(void)script;
-	html_of(handle, "HtmlViewRun");
-}
-
-void bb_html_view_back(int32_t handle)
-{
-	html_state& view = html_of(handle, "HtmlViewBack");
-	if (view.position > 0) {
-		view.position--;
-		html_show(view);
+	int32_t bb_html_view_status(int32_t handle) {
+		html_of(handle, "HtmlViewStatus");
+		return 0; // Pages are never loading.
 	}
-}
 
-void bb_html_view_forward(int32_t handle)
-{
-	html_state& view = html_of(handle, "HtmlViewForward");
-	if (view.position + 1 < int(view.history.size())) {
-		view.position++;
-		html_show(view);
+	const char* bb_html_view_current_url(int32_t handle) {
+		html_state& view = html_of(handle, "HtmlViewCurrentURL");
+		return bb::gui::string_result(view.position >= 0 ? view.history[size_t(view.position)].c_str() : "");
 	}
-}
 
-int32_t bb_html_view_status(int32_t handle)
-{
-	html_of(handle, "HtmlViewStatus");
-	return 0; // Pages are never loading.
-}
-
-const char* bb_html_view_current_url(int32_t handle)
-{
-	html_state& view = html_of(handle, "HtmlViewCurrentURL");
-	return bb::gui::string_result(view.position >= 0 ? view.history[size_t(view.position)].c_str() : "");
-}
-
-const char* bb_html_view_event_url(int32_t handle)
-{
-	html_of(handle, "HtmlViewEventURL");
-	return bb::gui::string_result("");
-}
+	const char* bb_html_view_event_url(int32_t handle) {
+		html_of(handle, "HtmlViewEventURL");
+		return bb::gui::string_result("");
+	}
 }
