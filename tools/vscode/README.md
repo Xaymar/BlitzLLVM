@@ -16,7 +16,7 @@ so what the editor reports is what the compiler reports.
 - **Rename.** F2 renames a Function, Type, field, label, Global, Const, Local or parameter in every file of the program.
 - **Formatting and tidying.** Format Document uses `blitz-format` and your `.blitz-format` file. *Blitz: Tidy the File* uses `blitz-tidy` to fix what the warnings point out.
 - **Run, Build and Check.** Commands, tasks and the Run button of the editor, in Debug or Release. Errors land in the Problems view.
-- **Debugging.** F5 builds the program with debug information and starts a native debugger on it.
+- **Debugging.** The Debug button of the editor and F5 build the program with debug information and start a native debugger on it. A runtime error stops in the debugger instead of ending the program (Windows and Linux).
 - **Help on F1.** F1 in a `.bb` file opens the page of the command under the cursor in the HTML help of your installation, in a tab beside the code. Everywhere else F1 is still the Command Palette, which `Ctrl+Shift+P` also opens in `.bb` files.
 - **Projects.** List the main files of your workspace in `blitz.projects` and pick one in the status bar. Every file is then checked, run and built as part of that program.
 
@@ -24,8 +24,9 @@ so what the editor reports is what the compiler reports.
 
 1. Open a folder with your `.bb` files.
 2. Open a `.bb` file. Highlighting, errors and completion start right away.
-3. Use the Run button in the editor title, or the commands *Blitz: Run the Program (Release)* and *Blitz: Run the Program (Debug)* from the Command Palette.
-4. Press F5 to debug the open program. A `launch.json` is optional; the configuration type is `blitz`.
+3. Use the Run button in the editor title, or the commands *Blitz: Run the Program (Release)* and *Blitz: Debug the Program* from the Command Palette.
+4. Press F5, or pick *Debug the Program* from the arrow next to the Run button, to debug the open program. F5 uses your `launch.json` if there is one (the configuration type is `blitz`); the button does not need or read it.
+5. To run a debug build without a debugger, use *Blitz: Run the Program (Debug) without a Debugger*. A runtime error then shows its message and ends the program.
 
 Press F1 on a command, such as `CreateCube` or `Str$`, to read its help. A word that is not a command opens the help's search with that word, and *Blitz: Open the Help* opens its home page. The help is the `help` folder of your BlitzLLVM installation (`share/doc/blitzllvm/help` in the packages), found next to `blitzcc`; set `blitz.help.path` if it is somewhere else. It opens in the browser that is built into VS Code; set `blitz.help.openIn` to `browser` to use the browser of your system instead.
 
@@ -42,7 +43,7 @@ Every setting and command is listed on the *Feature Contributions* tab of this e
 ## Requirements
 
 - [BlitzLLVM](https://github.com/Xaymar/BlitzLLVM/releases), with its `bin` folder in `PATH`, or `blitz.installPath` set to the BlitzLLVM folder.
-- For debugging: the [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) extension or [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb).
+- For debugging: the [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) extension or [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb). Without one, debugging says which is missing and offers to run the program without a debugger. `blitz.debug.adapter` picks one if you have both.
 
 ## Known limitations
 

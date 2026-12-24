@@ -31,6 +31,8 @@ CI packages it in the `vscode` job of `.github/workflows/build-platforms.yml`, w
 
 `node test/lsp_smoke.js <path of blitz-lsp> [functions.txt]` starts the server and talks to it like the editor does (ctest runs it as `lsp-smoke`). The optional list of functions is written by `python3 tools/suite_functions.py list functions.txt`.
 
+`node test/debug_command_test.js` checks what the Debug button and F5 start, with a stand-in for VS Code. It does not start a debugger.
+
 ## Keeping README.md honest
 
 `README.md` is what the Extensions view and the marketplace show. When a setting, command, task property or debug property is added to or removed from `package.json`, update the tables in `README.md` in the same commit.

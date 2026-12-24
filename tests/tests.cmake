@@ -630,7 +630,9 @@ if(NODE_EXECUTABLE)
 	# F1 in the extension: the help lookup, its local server, and what the command opens (with a stand-in for VS Code).
 	add_test(NAME vscode-help COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/help_test.js")
 	add_test(NAME vscode-help-command COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/help_command_test.js")
-	set_tests_properties(vscode-help vscode-help-command PROPERTIES LABELS "tools" TIMEOUT 60)
+	# The Debug button and F5: which debugger they start, and what they say without one.
+	add_test(NAME vscode-debug-command COMMAND ${NODE_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/vscode/test/debug_command_test.js")
+	set_tests_properties(vscode-help vscode-help-command vscode-debug-command PROPERTIES LABELS "tools" TIMEOUT 60)
 endif()
 if(Python3_FOUND)
 	add_test(NAME vscode-grammar COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/../../tools/generate_vscode_grammar.py" --output "${CMAKE_CURRENT_BINARY_DIR}/vscode/blitzbasic.tmLanguage.json")
