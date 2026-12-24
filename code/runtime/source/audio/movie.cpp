@@ -15,7 +15,6 @@
 // passed, the picture that DrawMovie shows is the newest one whose time has come, and the sound is queued on an audio stream of its own
 // a bit ahead of the clock. Everything is decoded on the thread of the program, when DrawMovie, MoviePlaying or Delay is called.
 #include <SDL3/SDL.h>
-
 #include <cstring>
 #include <deque>
 #include <string>
@@ -32,45 +31,37 @@ extern "C" {
 }
 
 #include <opus_multistream.h>
-
+#include "core/handle_check.h"
+#include "files/path.h"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
-#include "files/path.h"
-#include "core/handle_check.h"
 
 // The sound of a movie plays on a channel of the mixer (audio/sound.c), so that it goes through the buses and can come from an entity.
 extern "C" {
-int32_t bb_movie_channel_open(SDL_AudioStream* stream);
-void    bb_movie_channel_close(int32_t channel);
-void    bb_movie_channel_run(int32_t channel, int running);
-void    bb_movie_channel_keep(int32_t channel);
-void    bb_movie_channel_volume(int32_t channel, float volume);
-void    bb_movie_channel_emit(int32_t channel, int32_t entity);
+	int32_t bb_movie_channel_open(SDL_AudioStream* stream);
+	void bb_movie_channel_close(int32_t channel);
+	void bb_movie_channel_run(int32_t channel, int running);
+	void bb_movie_channel_keep(int32_t channel);
+	void bb_movie_channel_volume(int32_t channel, float volume);
+	void bb_movie_channel_emit(int32_t channel, int32_t entity);
 }
 
 namespace bb::audio::movie {
 	// The functions of FFmpeg that are used. Each is a pointer that is filled in when the libraries are loaded.
-#define BB_FFMPEG_FUNCTIONS(X)                                                                                                                                  \
-	X(avutil, av_log_set_level) X(avutil, av_frame_alloc) X(avutil, av_frame_free) X(avutil, av_frame_unref) X(avutil, av_rescale_q)                            \
-	X(avutil, av_channel_layout_channel_from_index) X(avutil, av_sample_fmt_is_planar)                                                                                                             \
-	X(swscale, sws_getCachedContext) X(swscale, sws_scale) X(swscale, sws_freeContext)                                                                          \
-	X(avcodec, avcodec_find_decoder) X(avcodec, avcodec_alloc_context3) X(avcodec, avcodec_free_context) X(avcodec, avcodec_parameters_to_context)             \
-	X(avcodec, avcodec_open2) X(avcodec, avcodec_send_packet) X(avcodec, avcodec_receive_frame) X(avcodec, av_packet_alloc) X(avcodec, av_packet_free)         \
-	X(avcodec, av_packet_unref) X(avcodec, avcodec_flush_buffers)                                                                                                                                 \
-	X(avformat, avformat_open_input) X(avformat, avformat_close_input) X(avformat, avformat_find_stream_info) X(avformat, av_read_frame) X(avformat, av_seek_frame)
+#define BB_FFMPEG_FUNCTIONS(X) X(avutil, av_log_set_level) X(avutil, av_frame_alloc) X(avutil, av_frame_free) X(avutil, av_frame_unref) X(avutil, av_rescale_q) X(avutil, av_channel_layout_channel_from_index) X(avutil, av_sample_fmt_is_planar) X(swscale, sws_getCachedContext) X(swscale, sws_scale) X(swscale, sws_freeContext) X(avcodec, avcodec_find_decoder) X(avcodec, avcodec_alloc_context3) X(avcodec, avcodec_free_context) X(avcodec, avcodec_parameters_to_context) X(avcodec, avcodec_open2) X(avcodec, avcodec_send_packet) X(avcodec, avcodec_receive_frame) X(avcodec, av_packet_alloc) X(avcodec, av_packet_free) X(avcodec, av_packet_unref) X(avcodec, avcodec_flush_buffers) X(avformat, avformat_open_input) X(avformat, avformat_close_input) X(avformat, avformat_find_stream_info) X(avformat, av_read_frame) X(avformat, av_seek_frame)
 
 	struct ffmpeg {
 #define X(library, name) decltype(&::name) name = nullptr;
 		BB_FFMPEG_FUNCTIONS(X)
 #undef X
 	};
-	static ffmpeg    ff;
-	static bool      ff_tried  = false;
-	static bool      ff_loaded = false;
+
+	static ffmpeg ff;
+	static bool ff_tried = false;
+	static bool ff_loaded = false;
 
 	// The name that a program opens a library of FFmpeg by: libavcodec.so.61, libavcodec.61.dylib and avcodec-61.dll.
-	static std::string library_name(const char* name, int major)
-	{
+	static std::string library_name(const char* name, int major) {
 #if defined(_WIN32)
 		return std::string(name) + "-" + std::to_string(major) + ".dll";
 #elif defined(__APPLE__)
@@ -80,8 +71,7 @@ namespace bb::audio::movie {
 #endif
 	}
 
-	static SDL_SharedObject* open_file(const std::string& file)
-	{
+	static SDL_SharedObject* open_file(const std::string& file) {
 		// Next to the program first. FFmpeg's libraries depend on each other, which the system finds by the name that is already loaded.
 		if (const char* base = SDL_GetBasePath()) {
 			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
@@ -95,26 +85,28 @@ namespace bb::audio::movie {
 #endif
 	}
 
-	static SDL_SharedObject* open_library(const char* name, int major)
-	{
+	static SDL_SharedObject* open_library(const char* name, int major) {
 		return open_file(library_name(name, major));
 	}
 
-	static bool load_ffmpeg()
-	{
+	static bool load_ffmpeg() {
 		if (ff_tried) {
 			return ff_loaded;
 		}
 		ff_tried = true;
+
 		// In the order that they depend on each other.
 		struct entry {
-			const char*       name;
-			int               major;
+			const char* name;
+			int major;
 			SDL_SharedObject* object;
 		} libraries[] = {
-			{ "avutil", LIBAVUTIL_VERSION_MAJOR, nullptr },       { "swscale", LIBSWSCALE_VERSION_MAJOR, nullptr },
-			{ "avcodec", LIBAVCODEC_VERSION_MAJOR, nullptr },     { "avformat", LIBAVFORMAT_VERSION_MAJOR, nullptr },
+			{  "avutil",   LIBAVUTIL_VERSION_MAJOR, nullptr},
+			{ "swscale",  LIBSWSCALE_VERSION_MAJOR, nullptr},
+			{ "avcodec",  LIBAVCODEC_VERSION_MAJOR, nullptr},
+			{"avformat", LIBAVFORMAT_VERSION_MAJOR, nullptr},
 		};
+
 		for (auto& library : libraries) {
 			library.object = open_library(library.name, library.major);
 			if (!library.object) {
@@ -130,8 +122,8 @@ namespace bb::audio::movie {
 			return nullptr;
 		};
 		bool complete = true;
-#define X(library, name)                                                                                                                                        \
-	ff.name = reinterpret_cast<decltype(ff.name)>(find(#library, #name));                                                                                       \
+#define X(library, name) \
+	ff.name = reinterpret_cast<decltype(ff.name)>(find(#library, #name)); \
 	complete = complete && ff.name;
 		BB_FFMPEG_FUNCTIONS(X)
 #undef X
@@ -150,17 +142,17 @@ namespace bb::audio::movie {
 		decltype(&::opus_multistream_decode_float) decode_float = nullptr;
 		decltype(&::opus_multistream_decoder_ctl) ctl = nullptr;
 	} opus_fn;
+
 	static bool opus_tried = false, opus_loaded = false;
 
-	static bool load_opus()
-	{
+	static bool load_opus() {
 		if (opus_tried) {
 			return opus_loaded;
 		}
 		opus_tried = true;
 		// The name depends on how libopus was built: libopus.so.0, libopus.0.dylib, and opus-0.dll on Windows (or opus.dll, libopus-0.dll).
-		static const char* const names[] = { "libopus.so.0", "libopus.0.dylib", "opus-0.dll", "opus.dll", "libopus-0.dll", "libopus.so", "libopus.dylib" };
-		SDL_SharedObject*        object  = nullptr;
+		static const char* const names[] = {"libopus.so.0", "libopus.0.dylib", "opus-0.dll", "opus.dll", "libopus-0.dll", "libopus.so", "libopus.dylib"};
+		SDL_SharedObject* object = nullptr;
 		for (const char* name : names) {
 			if ((object = open_file(name)) != nullptr) {
 				break;
@@ -170,27 +162,26 @@ namespace bb::audio::movie {
 			fprintf(stderr, "warning: Can't play the Opus sound of a movie: the opus library was not found next to the program. Copy it from the runtime directory of BlitzLLVM next to the program.\n");
 			return false;
 		}
-		opus_fn.create       = reinterpret_cast<decltype(opus_fn.create)>(SDL_LoadFunction(object, "opus_multistream_decoder_create"));
-		opus_fn.destroy      = reinterpret_cast<decltype(opus_fn.destroy)>(SDL_LoadFunction(object, "opus_multistream_decoder_destroy"));
+		opus_fn.create = reinterpret_cast<decltype(opus_fn.create)>(SDL_LoadFunction(object, "opus_multistream_decoder_create"));
+		opus_fn.destroy = reinterpret_cast<decltype(opus_fn.destroy)>(SDL_LoadFunction(object, "opus_multistream_decoder_destroy"));
 		opus_fn.decode_float = reinterpret_cast<decltype(opus_fn.decode_float)>(SDL_LoadFunction(object, "opus_multistream_decode_float"));
-		opus_fn.ctl          = reinterpret_cast<decltype(opus_fn.ctl)>(SDL_LoadFunction(object, "opus_multistream_decoder_ctl"));
-		opus_loaded          = opus_fn.create && opus_fn.destroy && opus_fn.decode_float && opus_fn.ctl;
+		opus_fn.ctl = reinterpret_cast<decltype(opus_fn.ctl)>(SDL_LoadFunction(object, "opus_multistream_decoder_ctl"));
+		opus_loaded = opus_fn.create && opus_fn.destroy && opus_fn.decode_float && opus_fn.ctl;
 		return opus_loaded;
 	}
 
 	// The bytes of one sample of a format. SDL_AUDIO_BYTESIZE mixes an int with an unsigned mask, which -Wsign-conversion reports.
-	static size_t sample_bytes(SDL_AudioFormat format)
-	{
+	static size_t sample_bytes(SDL_AudioFormat format) {
 		return size_t(Uint16(format) & Uint16(SDL_AUDIO_MASK_BITSIZE)) / 8;
 	}
 
-	static constexpr int    audio_rate     = 44100;
-	static constexpr double audio_ahead    = 0.6; // How many seconds of sound are queued in front of the clock.
-	static constexpr size_t frames_ahead   = 12;  // How many pictures are decoded in front of the clock normally.
+	static constexpr int audio_rate = 44100;
+	static constexpr double audio_ahead = 0.6; // How many seconds of sound are queued in front of the clock.
+	static constexpr size_t frames_ahead = 12; // How many pictures are decoded in front of the clock normally.
 	static constexpr size_t pictures_bytes = 96u << 20; // How many bytes of pictures are kept when the sound is behind them (the file puts it later than the pictures).
 
 	struct picture {
-		double               time;
+		double time;
 		std::vector<uint8_t> rgba;
 	};
 
@@ -198,61 +189,59 @@ namespace bb::audio::movie {
 		bool used = false;
 
 		AVFormatContext* format = nullptr;
-		AVPacket*        packet = nullptr;
-		AVFrame*         frame  = nullptr;
+		AVPacket* packet = nullptr;
+		AVFrame* frame = nullptr;
 
-		int            video_index = -1;
-		AVCodecContext* video      = nullptr;
-		SwsContext*    scaler      = nullptr;
-		double         video_base  = 0.0; // Seconds in a tick of the video stream.
-		int            width = 0, height = 0;
-		double         frame_time = 0.04; // How long a picture lasts, for ones that don't say.
-		double         last_time = -1.0, end_time = 0.0;
-		bool           origin_set = false; // Whether `origin` is the time of the first picture yet.
-		double         floor = 0.0;        // After a seek, the position that the pictures and the sound before it are not kept for.
-		double         origin = 0.0; // When the file starts, which some formats put a while in (MPEG programs start at 0.5 s).
+		int video_index = -1;
+		AVCodecContext* video = nullptr;
+		SwsContext* scaler = nullptr;
+		double video_base = 0.0; // Seconds in a tick of the video stream.
+		int width = 0, height = 0;
+		double frame_time = 0.04; // How long a picture lasts, for ones that don't say.
+		double last_time = -1.0, end_time = 0.0;
+		bool origin_set = false; // Whether `origin` is the time of the first picture yet.
+		double floor = 0.0; // After a seek, the position that the pictures and the sound before it are not kept for.
+		double origin = 0.0; // When the file starts, which some formats put a while in (MPEG programs start at 0.5 s).
 
-		int             audio_index = -1;
-		AVCodecContext* audio       = nullptr;
-		double          audio_base  = 0.0;
-		SDL_AudioStream* stream     = nullptr;
-		SDL_AudioSpec    input      = { SDL_AUDIO_S16, 2, audio_rate }; // What the stream is fed, which SDL converts for the mixer.
-		int32_t          channel    = 0; // The channel of the mixer that plays the stream (MovieChannel).
+		int audio_index = -1;
+		AVCodecContext* audio = nullptr;
+		double audio_base = 0.0;
+		SDL_AudioStream* stream = nullptr;
+		SDL_AudioSpec input = {SDL_AUDIO_S16, 2, audio_rate}; // What the stream is fed, which SDL converts for the mixer.
+		int32_t channel = 0; // The channel of the mixer that plays the stream (MovieChannel).
 		std::vector<uint8_t> samples;
-		OpusMSDecoder*       opus      = nullptr; // Opus sound is decoded by libopus (a shared library that is loaded when it is needed), as FFmpeg's decoder for it needs libswresample.
-		int                  opus_channels = 0, opus_played = 0, opus_skip = 0;
-		uint8_t              opus_order[8] = {};
-		std::vector<float>   opus_pcm;
+		OpusMSDecoder* opus = nullptr; // Opus sound is decoded by libopus (a shared library that is loaded when it is needed), as FFmpeg's decoder for it needs libswresample.
+		int opus_channels = 0, opus_played = 0, opus_skip = 0;
+		uint8_t opus_order[8] = {};
+		std::vector<float> opus_pcm;
 
 		int32_t image = 0; // The picture as an image of the program, which DrawMovie draws.
 		int32_t texture = 0; // The picture as a texture, from GetMovieTexture, which is kept up to date.
-		bool    texture_changed = false; // Whether `current` has to be put in the texture.
+		bool texture_changed = false; // Whether `current` has to be put in the texture.
 
-		std::deque<picture> pictures;       // Decoded, but not yet time to show.
-		std::vector<uint8_t> current;       // What is shown.
-		bool                 changed = false; // Whether `current` has to be put in the image.
-		bool                 ended_input = false;
-		bool                 started = false;  // Whether the movie was used, which is when it begins to play unless it was paused before.
-		bool                 finished = false;
-		bool                 paused = false;   // PauseMovie: the clock stands still until PlayMovie.
-		float                volume = 1.0f;    // MovieVolume, from 0 to 1.
-		bool                 loop = false;     // LoopMovie: at the end the movie goes back to its start.
-		bool                 stopped = false;  // StopMovie: paused at the start, and not playing for MoviePlaying either.
-		bool                 running = false;  // Whether the clock is going.
-		double               base = 0.0;       // The position of the movie, in seconds, when the clock was last started.
-		Uint64               resumed = 0;      // The time of the program when the clock was last started.
+		std::deque<picture> pictures; // Decoded, but not yet time to show.
+		std::vector<uint8_t> current; // What is shown.
+		bool changed = false; // Whether `current` has to be put in the image.
+		bool ended_input = false;
+		bool started = false; // Whether the movie was used, which is when it begins to play unless it was paused before.
+		bool finished = false;
+		bool paused = false; // PauseMovie: the clock stands still until PlayMovie.
+		float volume = 1.0f; // MovieVolume, from 0 to 1.
+		bool loop = false; // LoopMovie: at the end the movie goes back to its start.
+		bool stopped = false; // StopMovie: paused at the start, and not playing for MoviePlaying either.
+		bool running = false; // Whether the clock is going.
+		double base = 0.0; // The position of the movie, in seconds, when the clock was last started.
+		Uint64 resumed = 0; // The time of the program when the clock was last started.
 	};
 
 	static std::vector<movie> movies(1); // Handle 0 is not a movie.
 
-	static movie* movie_of(int32_t handle)
-	{
+	static movie* movie_of(int32_t handle) {
 		return ((handle > 0) && (size_t(handle) < movies.size()) && movies[size_t(handle)].used) ? &movies[size_t(handle)] : nullptr;
 	}
 
 	// The movie of a command. A handle that names none gives nothing in any build but a debug one (-d), which stops at the command.
-	static movie* need_movie(int32_t handle, const char* what)
-	{
+	static movie* need_movie(int32_t handle, const char* what) {
 		movie* clip = movie_of(handle);
 		if (!clip) {
 			BB_DEBUG_HANDLE_MISSING(what, "movie", handle);
@@ -260,8 +249,7 @@ namespace bb::audio::movie {
 		return clip;
 	}
 
-	static void release(movie& clip)
-	{
+	static void release(movie& clip) {
 		bb_movie_channel_close(clip.channel); // Before the stream that it plays goes.
 		if (clip.stream) {
 			SDL_DestroyAudioStream(clip.stream);
@@ -297,8 +285,7 @@ namespace bb::audio::movie {
 	}
 
 	// Closes the movies that the program left open: their sound streams, pictures and decoders go before the libraries do.
-	static void release_all()
-	{
+	static void release_all() {
 		for (movie& clip : movies) {
 			if (clip.used) {
 				release(clip);
@@ -306,10 +293,9 @@ namespace bb::audio::movie {
 		}
 	}
 
-	static bool open_decoder(AVFormatContext* format, int index, AVCodecContext*& context)
-	{
+	static bool open_decoder(AVFormatContext* format, int index, AVCodecContext*& context) {
 		AVCodecParameters* parameters = format->streams[index]->codecpar;
-		const AVCodec*     codec      = ff.avcodec_find_decoder(parameters->codec_id);
+		const AVCodec* codec = ff.avcodec_find_decoder(parameters->codec_id);
 		if (!codec) {
 			return false;
 		}
@@ -324,8 +310,7 @@ namespace bb::audio::movie {
 	}
 
 	// The format that SDL plays a sample format of FFmpeg as, if it does.
-	static bool sdl_format(int format, SDL_AudioFormat& sdl)
-	{
+	static bool sdl_format(int format, SDL_AudioFormat& sdl) {
 		switch (format) {
 		case AV_SAMPLE_FMT_U8:
 		case AV_SAMPLE_FMT_U8P:
@@ -350,18 +335,17 @@ namespace bb::audio::movie {
 
 	// How many channels of the frame are played. SDL orders 1 to 8 channels like FFmpeg does for mono, stereo, 2.1, quad, 5.1, 6.1 and 7.1, and mixes
 	// them for the device. Any other layout (3.0, 4.0, 5.0, ...) has its first two channels played instead.
-	static int playable_channels(AVFrame* frame)
-	{
+	static int playable_channels(AVFrame* frame) {
 		static const AVChannel orders[9][8] = {
 			{},
-			{ AV_CHAN_FRONT_CENTER },
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT },
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_LOW_FREQUENCY },
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT },
-			{},
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT },
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_CENTER, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT },
-			{ AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT },
+            {AV_CHAN_FRONT_CENTER},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_LOW_FREQUENCY},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
+            {},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_CENTER, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
+            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
 		};
 		int count = frame->ch_layout.nb_channels;
 		if (count < 1) {
@@ -384,8 +368,7 @@ namespace bb::audio::movie {
 	}
 
 	// The stream is fed in this format from now on.
-	static bool set_input(movie& clip, SDL_AudioSpec const& spec)
-	{
+	static bool set_input(movie& clip, SDL_AudioSpec const & spec) {
 		if ((spec.format != clip.input.format) || (spec.channels != clip.input.channels) || (spec.freq != clip.input.freq)) {
 			if (!SDL_SetAudioStreamFormat(clip.stream, &spec, nullptr)) {
 				return false;
@@ -397,8 +380,7 @@ namespace bb::audio::movie {
 
 	// The sound of the movie goes into the stream as it was decoded. SDL converts the rate, the sample format and the channels to what the device
 	// plays, so this only interleaves it, as SDL has no planar formats.
-	static void queue_audio(movie& clip, AVFrame* frame)
-	{
+	static void queue_audio(movie& clip, AVFrame* frame) {
 		SDL_AudioFormat format;
 		if (!clip.stream || !sdl_format(frame->format, format) || (frame->sample_rate <= 0) || (frame->nb_samples <= 0)) {
 			return;
@@ -413,14 +395,14 @@ namespace bb::audio::movie {
 		if (channels < 1) {
 			return;
 		}
-		SDL_AudioSpec spec = { format, channels, frame->sample_rate };
+		SDL_AudioSpec spec = {format, channels, frame->sample_rate};
 		if (!set_input(clip, spec)) {
 			return;
 		}
-		size_t width   = sample_bytes(format);
-		size_t total   = size_t(frame->nb_samples);
-		bool   planar  = ff.av_sample_fmt_is_planar(AVSampleFormat(frame->format)) != 0;
-		size_t source  = size_t(frame->ch_layout.nb_channels);
+		size_t width = sample_bytes(format);
+		size_t total = size_t(frame->nb_samples);
+		bool planar = ff.av_sample_fmt_is_planar(AVSampleFormat(frame->format)) != 0;
+		size_t source = size_t(frame->ch_layout.nb_channels);
 		clip.samples.resize(total * size_t(channels) * width);
 		for (size_t i = 0; i < total; i++) {
 			for (size_t c = 0; c < size_t(channels); c++) {
@@ -433,20 +415,19 @@ namespace bb::audio::movie {
 
 	// Opus sound: the headers of the stream (OpusHead) tell the channels and how libopus puts them together. The order of 3 to 8 channels is
 	// the one of Vorbis, which is put in the order that SDL plays them in. Layouts that SDL has no order for play their front left and right.
-	static bool open_opus(movie& clip, AVCodecParameters* parameters)
-	{
+	static bool open_opus(movie& clip, AVCodecParameters* parameters) {
 		const uint8_t* head = parameters->extradata;
-		int            size = parameters->extradata_size;
+		int size = parameters->extradata_size;
 		if (!head || (size < 19) || SDL_memcmp(head, "OpusHead", 8)) {
 			return false;
 		}
 		if (!load_opus()) {
 			return false;
 		}
-		int     channels = head[9];
-		int     family   = head[18];
-		uint8_t mapping[255] = { 0, 1 };
-		int     streams = 1, coupled = (channels > 1) ? 1 : 0;
+		int channels = head[9];
+		int family = head[18];
+		uint8_t mapping[255] = {0, 1};
+		int streams = 1, coupled = (channels > 1) ? 1 : 0;
 		if (family != 0) {
 			if ((size < 21 + channels) || (channels < 1)) {
 				return false;
@@ -458,7 +439,15 @@ namespace bb::audio::movie {
 			return false;
 		}
 		static const uint8_t vorbis[9][8] = {
-			{}, { 0 }, { 0, 1 }, { 0, 2 }, { 0, 1, 2, 3 }, { 0, 2 }, { 0, 2, 1, 5, 3, 4 }, { 0, 2, 1, 6, 5, 3, 4 }, { 0, 2, 1, 7, 5, 6, 3, 4 },
+			{},
+            {0},
+            {0, 1},
+            {0, 2},
+            {0, 1, 2, 3},
+            {0, 2},
+            {0, 2, 1, 5, 3, 4},
+            {0, 2, 1, 6, 5, 3, 4},
+            {0, 2, 1, 7, 5, 6, 3, 4},
 		};
 		int played = (channels <= 8) ? channels : 2;
 		if ((family == 1) && (channels >= 3) && (channels <= 8)) {
@@ -481,13 +470,12 @@ namespace bb::audio::movie {
 			opus_fn.ctl(clip.opus, OPUS_SET_GAIN(gain));
 		}
 		clip.opus_channels = channels;
-		clip.opus_played   = played;
-		clip.opus_skip     = head[10] | (head[11] << 8);
+		clip.opus_played = played;
+		clip.opus_skip = head[10] | (head[11] << 8);
 		return true;
 	}
 
-	static void queue_opus(movie& clip, AVPacket* packet)
-	{
+	static void queue_opus(movie& clip, AVPacket* packet) {
 		// Up to 120 ms at 48 kHz in a packet.
 		clip.opus_pcm.resize(size_t(5760) * size_t(clip.opus_channels));
 		int count = opus_fn.decode_float(clip.opus, packet->data, packet->size, clip.opus_pcm.data(), 5760, 0);
@@ -503,7 +491,7 @@ namespace bb::audio::movie {
 		if ((clip.floor > 0.0) && (packet->pts != AV_NOPTS_VALUE) && (double(packet->pts) * clip.audio_base - clip.origin + double(count) / 48000.0 <= clip.floor)) {
 			return;
 		}
-		SDL_AudioSpec spec = { SDL_AUDIO_F32, clip.opus_played, 48000 };
+		SDL_AudioSpec spec = {SDL_AUDIO_F32, clip.opus_played, 48000};
 		if (!set_input(clip, spec)) {
 			return;
 		}
@@ -518,8 +506,7 @@ namespace bb::audio::movie {
 	}
 
 	// A picture that was decoded: its time and its pixels as RGBA.
-	static void queue_picture(movie& clip, AVFrame* frame)
-	{
+	static void queue_picture(movie& clip, AVFrame* frame) {
 		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (clip.last_time + clip.frame_time) : double(frame->best_effort_timestamp) * clip.video_base - clip.origin;
 		// The first picture is there from the start.
 		if (!clip.origin_set) {
@@ -531,16 +518,16 @@ namespace bb::audio::movie {
 			time = clip.last_time + clip.frame_time;
 		}
 		clip.last_time = time;
-		clip.end_time  = time + clip.frame_time;
-		clip.scaler    = ff.sws_getCachedContext(clip.scaler, frame->width, frame->height, AVPixelFormat(frame->format), clip.width, clip.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+		clip.end_time = time + clip.frame_time;
+		clip.scaler = ff.sws_getCachedContext(clip.scaler, frame->width, frame->height, AVPixelFormat(frame->format), clip.width, clip.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
 		if (!clip.scaler) {
 			return;
 		}
 		picture queued;
 		queued.time = time;
 		queued.rgba.resize(size_t(clip.width) * size_t(clip.height) * 4);
-		uint8_t* planes[4]  = { queued.rgba.data(), nullptr, nullptr, nullptr };
-		int      strides[4] = { clip.width * 4, 0, 0, 0 };
+		uint8_t* planes[4] = {queued.rgba.data(), nullptr, nullptr, nullptr};
+		int strides[4] = {clip.width * 4, 0, 0, 0};
 		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
 		// A picture from before a seek is only there to be shown, as the newest picture whose time has come.
 		if (time < clip.floor) {
@@ -552,8 +539,7 @@ namespace bb::audio::movie {
 		clip.pictures.push_back(std::move(queued));
 	}
 
-	static void receive(movie& clip, AVCodecContext* context, bool video)
-	{
+	static void receive(movie& clip, AVCodecContext* context, bool video) {
 		while (ff.avcodec_receive_frame(context, clip.frame) >= 0) {
 			if (video) {
 				queue_picture(clip, clip.frame);
@@ -565,8 +551,7 @@ namespace bb::audio::movie {
 	}
 
 	// Reads the next packet of the file and decodes it. Returns false at the end of the file.
-	static bool read_packet(movie& clip)
-	{
+	static bool read_packet(movie& clip) {
 		if (ff.av_read_frame(clip.format, clip.packet) < 0) {
 			// The end: the decoders hand over what they still hold.
 			if (clip.video) {
@@ -600,13 +585,11 @@ namespace bb::audio::movie {
 	}
 
 	// The position of the movie in seconds.
-	static double clock_of(movie const& clip)
-	{
+	static double clock_of(movie const & clip) {
 		return clip.running ? clip.base + double(SDL_GetTicksNS() - clip.resumed) / 1e9 : clip.base;
 	}
 
-	static void start_clock(movie& clip)
-	{
+	static void start_clock(movie& clip) {
 		if (!clip.running) {
 			clip.running = true;
 			clip.resumed = SDL_GetTicksNS();
@@ -614,24 +597,21 @@ namespace bb::audio::movie {
 		}
 	}
 
-	static void stop_clock(movie& clip)
-	{
+	static void stop_clock(movie& clip) {
 		if (clip.running) {
-			clip.base    = clock_of(clip);
+			clip.base = clock_of(clip);
 			clip.running = false;
 			bb_movie_channel_run(clip.channel, 0);
 		}
 	}
 
-	static double queued_seconds(movie& clip)
-	{
+	static double queued_seconds(movie& clip) {
 		return clip.stream ? double(SDL_GetAudioStreamQueued(clip.stream)) / (double(sample_bytes(clip.input.format)) * double(clip.input.channels) * double(clip.input.freq)) : 0.0;
 	}
 
 	// Puts the movie at a position in seconds. The decoders start from the picture before it that stands on its own, so what they decode
 	// up to the position is thrown away, except for the last picture that is shown.
-	static void seek(movie& clip, double seconds)
-	{
+	static void seek(movie& clip, double seconds) {
 		// The time of the first picture is not known before it was decoded, which positions are counted from.
 		while (!clip.origin_set && !clip.ended_input) {
 			read_packet(clip);
@@ -640,7 +620,7 @@ namespace bb::audio::movie {
 			seconds = 0.0;
 		}
 		clip.floor = seconds;
-		clip.base  = seconds;
+		clip.base = seconds;
 
 		// Up to the first picture that is at the position or after it. Some files (MPEG programs) put the pictures that stand on their own so
 		// far apart that the seek lands after the position, and those are decoded from their start instead.
@@ -660,8 +640,8 @@ namespace bb::audio::movie {
 			}
 			clip.pictures.clear();
 			clip.ended_input = false;
-			clip.last_time   = -1.0;
-			clip.end_time    = 0.0;
+			clip.last_time = -1.0;
+			clip.end_time = 0.0;
 			while (clip.pictures.empty() && !clip.ended_input) {
 				read_packet(clip);
 			}
@@ -670,11 +650,10 @@ namespace bb::audio::movie {
 			}
 		}
 		clip.finished = false;
-		clip.resumed  = SDL_GetTicksNS();
+		clip.resumed = SDL_GetTicksNS();
 	}
 
-	static void update(movie& clip)
-	{
+	static void update(movie& clip) {
 		if (clip.finished) {
 			return;
 		}
@@ -691,7 +670,7 @@ namespace bb::audio::movie {
 		size_t picture_bytes = size_t(clip.width) * size_t(clip.height) * 4;
 		while (!clip.ended_input) {
 			bool sound_wanted = clip.stream && (queued_seconds(clip) < audio_ahead) && ((clip.pictures.size() + 1) * picture_bytes < pictures_bytes);
-			bool room         = clip.pictures.size() < frames_ahead;
+			bool room = clip.pictures.size() < frames_ahead;
 			if (!sound_wanted && !(room && (clip.pictures.empty() || (clip.pictures.back().time < clock + 0.2)))) {
 				break;
 			}
@@ -721,270 +700,252 @@ namespace bb::audio::movie {
 		}
 	}
 } // namespace bb::audio::movie
+
 using namespace bb::audio::movie;
 
 extern "C" {
 
-// The movie is opened, which needs the libraries of FFmpeg and a file that has a picture they can decode. 0 if either is not there.
-int32_t bb_open_movie(const char* file)
-{
-	if (!file || !load_ffmpeg()) {
-		return 0;
-	}
-	bb_on_exit(release_all);
-	size_t slot = 1;
-	while ((slot < movies.size()) && movies[slot].used) {
-		slot++;
-	}
-	if (slot == movies.size()) {
-		movies.emplace_back();
-	}
-	movie& clip = movies[slot];
-	clip        = movie();
-	clip.used   = true;
-
-	bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
-	for (unsigned i = 0; opened && (i < clip.format->nb_streams); i++) {
-		AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
-		if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-			clip.video_index = int(i);
-		} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
-			clip.audio_index = int(i);
+	// The movie is opened, which needs the libraries of FFmpeg and a file that has a picture they can decode. 0 if either is not there.
+	int32_t bb_open_movie(const char* file) {
+		if (!file || !load_ffmpeg()) {
+			return 0;
 		}
-	}
-	if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
-		release(clip);
-		return 0;
-	}
-	AVStream* stream = clip.format->streams[clip.video_index];
-	clip.width       = clip.video->width;
-	clip.height      = clip.video->height;
-	clip.video_base  = double(stream->time_base.num) / double(stream->time_base.den);
-	clip.origin      = (clip.format->start_time != AV_NOPTS_VALUE) ? double(clip.format->start_time) / double(AV_TIME_BASE) : 0.0;
-	if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
-		clip.frame_time = double(stream->avg_frame_rate.den) / double(stream->avg_frame_rate.num);
-	}
-	if ((clip.width <= 0) || (clip.height <= 0)) {
-		release(clip);
-		return 0;
-	}
-	clip.packet = ff.av_packet_alloc();
-	clip.frame  = ff.av_frame_alloc();
-
-	// The sound is optional: without a device or a decoder the movie plays without it.
-	bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && open_opus(clip, clip.format->streams[clip.audio_index]->codecpar);
-	if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
-		clip.audio_base = double(clip.format->streams[clip.audio_index]->time_base.num) / double(clip.format->streams[clip.audio_index]->time_base.den);
-		clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
-		if (clip.stream) {
-			// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
-			SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(clip.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
+		bb_on_exit(release_all);
+		size_t slot = 1;
+		while ((slot < movies.size()) && movies[slot].used) {
+			slot++;
 		}
-		clip.channel = bb_movie_channel_open(clip.stream);
-		if (!clip.channel && clip.stream) {
-			SDL_DestroyAudioStream(clip.stream); // No sound device: the movie plays without its sound.
-			clip.stream = nullptr;
+		if (slot == movies.size()) {
+			movies.emplace_back();
 		}
-	}
+		movie& clip = movies[slot];
+		clip = movie();
+		clip.used = true;
 
-	clip.current.assign(size_t(clip.width) * size_t(clip.height) * 4, 0);
-	{
-		offscreen_hold hold;
-		clip.image = bb_create_image(clip.width, clip.height, 1);
-	}
-	return int32_t(slot);
-}
-
-void bb_close_movie(int32_t handle)
-{
-	if (movie* clip = movie_of(handle)) {
-		release(*clip);
-	} else {
-		BB_DEBUG_HANDLE_MISSING("CloseMovie", "movie", handle);
-	}
-}
-
-// Graphics and EndGraphics close every movie, as the original did.
-void bb_close_movies(void)
-{
-	release_all();
-}
-
-// Gives 1 while the movie is still playing and 0 once it has ended or was stopped, like MoviePlaying.
-int32_t bb_draw_movie(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h)
-{
-	movie* clip = need_movie(handle, "DrawMovie");
-	if (!clip) {
-		return 0;
-	}
-	update(*clip);
-	if (clip->changed) {
-		bb::gfx::replace_pixels(clip->image, clip->current.data());
-		clip->changed = false;
-	}
-	bb::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
-	return (clip->finished || clip->stopped) ? 0 : 1;
-}
-
-int32_t bb_movie_width(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MovieWidth");
-	return clip ? clip->width : 0;
-}
-
-int32_t bb_movie_height(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MovieHeight");
-	return clip ? clip->height : 0;
-}
-
-int32_t bb_movie_playing(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MoviePlaying");
-	if (!clip) {
-		return 0;
-	}
-	update(*clip);
-	return (clip->finished || clip->stopped) ? 0 : 1;
-}
-
-// How long the movie is in seconds. The file says how long it is, which some formats estimate from their bit rate. Once the end has
-// been decoded the time of the last picture is known, and the longer of the two is used.
-float bb_movie_length(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MovieLength");
-	if (!clip) {
-		return 0.0f;
-	}
-	double length = (clip->format->duration > 0) ? double(clip->format->duration) / double(AV_TIME_BASE) : 0.0;
-	if (clip->ended_input && (clip->end_time > length)) {
-		length = clip->end_time;
-	}
-	return float(length);
-}
-
-// Where the movie is in seconds, which is the clock that the pictures and the sound follow.
-float bb_movie_position(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MoviePosition");
-	if (!clip) {
-		return 0.0f;
-	}
-	update(*clip);
-	double position = clock_of(*clip);
-	if (clip->finished && (position > clip->end_time)) {
-		position = clip->end_time;
-	}
-	return float(position);
-}
-
-void bb_seek_movie(int32_t handle, float seconds)
-{
-	if (movie* clip = need_movie(handle, "SeekMovie")) {
-		seek(*clip, double(seconds));
-		clip->started = true;
-		if (!clip->paused) {
-			start_clock(*clip);
+		bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
+		for (unsigned i = 0; opened && (i < clip.format->nb_streams); i++) {
+			AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
+			if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+				clip.video_index = int(i);
+			} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
+				clip.audio_index = int(i);
+			}
 		}
-		update(*clip);
-	}
-}
+		if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
+			release(clip);
+			return 0;
+		}
+		AVStream* stream = clip.format->streams[clip.video_index];
+		clip.width = clip.video->width;
+		clip.height = clip.video->height;
+		clip.video_base = double(stream->time_base.num) / double(stream->time_base.den);
+		clip.origin = (clip.format->start_time != AV_NOPTS_VALUE) ? double(clip.format->start_time) / double(AV_TIME_BASE) : 0.0;
+		if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
+			clip.frame_time = double(stream->avg_frame_rate.den) / double(stream->avg_frame_rate.num);
+		}
+		if ((clip.width <= 0) || (clip.height <= 0)) {
+			release(clip);
+			return 0;
+		}
+		clip.packet = ff.av_packet_alloc();
+		clip.frame = ff.av_frame_alloc();
 
-// The picture of the movie as a texture of its size, which shows the movie while the program draws it, renders the world or waits.
-// The movie owns the texture: it is freed with the movie.
-int32_t bb_get_movie_texture(int32_t handle)
-{
-	movie* clip = need_movie(handle, "GetMovieTexture");
-	if (!clip) {
-		return 0;
-	}
-	if (!clip->texture) {
+		// The sound is optional: without a device or a decoder the movie plays without it.
+		bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && open_opus(clip, clip.format->streams[clip.audio_index]->codecpar);
+		if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
+			clip.audio_base = double(clip.format->streams[clip.audio_index]->time_base.num) / double(clip.format->streams[clip.audio_index]->time_base.den);
+			clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
+			if (clip.stream) {
+				// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
+				SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(clip.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
+			}
+			clip.channel = bb_movie_channel_open(clip.stream);
+			if (!clip.channel && clip.stream) {
+				SDL_DestroyAudioStream(clip.stream); // No sound device: the movie plays without its sound.
+				clip.stream = nullptr;
+			}
+		}
+
+		clip.current.assign(size_t(clip.width) * size_t(clip.height) * 4, 0);
 		{
 			offscreen_hold hold;
-			clip->texture = bb_create_texture(clip->width, clip->height, 1, 1, 0);
+			clip.image = bb_create_image(clip.width, clip.height, 1);
 		}
-		clip->texture_changed = true;
+		return int32_t(slot);
 	}
-	if (!clip->started) {
-		clip->started = true;
-		if (!clip->paused) {
+
+	void bb_close_movie(int32_t handle) {
+		if (movie* clip = movie_of(handle)) {
+			release(*clip);
+		} else {
+			BB_DEBUG_HANDLE_MISSING("CloseMovie", "movie", handle);
+		}
+	}
+
+	// Graphics and EndGraphics close every movie, as the original did.
+	void bb_close_movies(void) {
+		release_all();
+	}
+
+	// Gives 1 while the movie is still playing and 0 once it has ended or was stopped, like MoviePlaying.
+	int32_t bb_draw_movie(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
+		movie* clip = need_movie(handle, "DrawMovie");
+		if (!clip) {
+			return 0;
+		}
+		update(*clip);
+		if (clip->changed) {
+			bb::gfx::replace_pixels(clip->image, clip->current.data());
+			clip->changed = false;
+		}
+		bb::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
+		return (clip->finished || clip->stopped) ? 0 : 1;
+	}
+
+	int32_t bb_movie_width(int32_t handle) {
+		movie* clip = need_movie(handle, "MovieWidth");
+		return clip ? clip->width : 0;
+	}
+
+	int32_t bb_movie_height(int32_t handle) {
+		movie* clip = need_movie(handle, "MovieHeight");
+		return clip ? clip->height : 0;
+	}
+
+	int32_t bb_movie_playing(int32_t handle) {
+		movie* clip = need_movie(handle, "MoviePlaying");
+		if (!clip) {
+			return 0;
+		}
+		update(*clip);
+		return (clip->finished || clip->stopped) ? 0 : 1;
+	}
+
+	// How long the movie is in seconds. The file says how long it is, which some formats estimate from their bit rate. Once the end has
+	// been decoded the time of the last picture is known, and the longer of the two is used.
+	float bb_movie_length(int32_t handle) {
+		movie* clip = need_movie(handle, "MovieLength");
+		if (!clip) {
+			return 0.0f;
+		}
+		double length = (clip->format->duration > 0) ? double(clip->format->duration) / double(AV_TIME_BASE) : 0.0;
+		if (clip->ended_input && (clip->end_time > length)) {
+			length = clip->end_time;
+		}
+		return float(length);
+	}
+
+	// Where the movie is in seconds, which is the clock that the pictures and the sound follow.
+	float bb_movie_position(int32_t handle) {
+		movie* clip = need_movie(handle, "MoviePosition");
+		if (!clip) {
+			return 0.0f;
+		}
+		update(*clip);
+		double position = clock_of(*clip);
+		if (clip->finished && (position > clip->end_time)) {
+			position = clip->end_time;
+		}
+		return float(position);
+	}
+
+	void bb_seek_movie(int32_t handle, float seconds) {
+		if (movie* clip = need_movie(handle, "SeekMovie")) {
+			seek(*clip, double(seconds));
+			clip->started = true;
+			if (!clip->paused) {
+				start_clock(*clip);
+			}
+			update(*clip);
+		}
+	}
+
+	// The picture of the movie as a texture of its size, which shows the movie while the program draws it, renders the world or waits.
+	// The movie owns the texture: it is freed with the movie.
+	int32_t bb_get_movie_texture(int32_t handle) {
+		movie* clip = need_movie(handle, "GetMovieTexture");
+		if (!clip) {
+			return 0;
+		}
+		if (!clip->texture) {
+			{
+				offscreen_hold hold;
+				clip->texture = bb_create_texture(clip->width, clip->height, 1, 1, 0);
+			}
+			clip->texture_changed = true;
+		}
+		if (!clip->started) {
+			clip->started = true;
+			if (!clip->paused) {
+				start_clock(*clip);
+			}
+		}
+		update(*clip);
+		return clip->texture;
+	}
+
+	void bb_movie_volume(int32_t handle, float volume) {
+		if (movie* clip = need_movie(handle, "MovieVolume")) {
+			clip->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
+			bb_movie_channel_volume(clip->channel, clip->volume); // The same as ChannelVolume on MovieChannel.
+		}
+	}
+
+	void bb_loop_movie(int32_t handle, int32_t loop) {
+		if (movie* clip = need_movie(handle, "LoopMovie")) {
+			clip->loop = (loop != 0);
+		}
+	}
+
+	void bb_stop_movie(int32_t handle) {
+		if (movie* clip = need_movie(handle, "StopMovie")) {
+			seek(*clip, 0.0);
+			clip->started = true;
+			clip->paused = true;
+			clip->stopped = true;
+			stop_clock(*clip);
+			update(*clip);
+		}
+	}
+
+	void bb_play_movie(int32_t handle) {
+		if (movie* clip = need_movie(handle, "PlayMovie")) {
+			if (clip->finished) {
+				seek(*clip, 0.0);
+			}
+			clip->paused = false;
+			clip->stopped = false;
+			clip->started = true;
 			start_clock(*clip);
 		}
 	}
-	update(*clip);
-	return clip->texture;
-}
 
-void bb_movie_volume(int32_t handle, float volume)
-{
-	if (movie* clip = need_movie(handle, "MovieVolume")) {
-		clip->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
-		bb_movie_channel_volume(clip->channel, clip->volume); // The same as ChannelVolume on MovieChannel.
-	}
-}
-
-void bb_loop_movie(int32_t handle, int32_t loop)
-{
-	if (movie* clip = need_movie(handle, "LoopMovie")) {
-		clip->loop = (loop != 0);
-	}
-}
-
-void bb_stop_movie(int32_t handle)
-{
-	if (movie* clip = need_movie(handle, "StopMovie")) {
-		seek(*clip, 0.0);
-		clip->started = true;
-		clip->paused  = true;
-		clip->stopped = true;
-		stop_clock(*clip);
-		update(*clip);
-	}
-}
-
-void bb_play_movie(int32_t handle)
-{
-	if (movie* clip = need_movie(handle, "PlayMovie")) {
-		if (clip->finished) {
-			seek(*clip, 0.0);
-		}
-		clip->paused  = false;
-		clip->stopped = false;
-		clip->started = true;
-		start_clock(*clip);
-	}
-}
-
-void bb_pause_movie(int32_t handle)
-{
-	if (movie* clip = need_movie(handle, "PauseMovie")) {
-		clip->paused = true;
-		stop_clock(*clip);
-	}
-}
-
-// The channel that the sound of the movie plays on, for ChannelVolume, ChannelPan, ChannelBus and the 3D sound commands. 0 without sound.
-int32_t bb_movie_channel_of(int32_t handle)
-{
-	movie* clip = need_movie(handle, "MovieChannel");
-	return clip ? clip->channel : 0;
-}
-
-// The sound of the movie comes from an entity, or from the speakers again with 0.
-void bb_emit_movie(int32_t handle, int32_t entity)
-{
-	if (movie* clip = need_movie(handle, "EmitMovie")) {
-		bb_movie_channel_emit(clip->channel, entity);
-	}
-}
-
-// Keeps the sound of the movies going while the program waits.
-void bb_movie_update(void)
-{
-	for (size_t i = 1; i < movies.size(); i++) {
-		if (movies[i].used && movies[i].started) {
-			update(movies[i]);
+	void bb_pause_movie(int32_t handle) {
+		if (movie* clip = need_movie(handle, "PauseMovie")) {
+			clip->paused = true;
+			stop_clock(*clip);
 		}
 	}
-}
+
+	// The channel that the sound of the movie plays on, for ChannelVolume, ChannelPan, ChannelBus and the 3D sound commands. 0 without sound.
+	int32_t bb_movie_channel_of(int32_t handle) {
+		movie* clip = need_movie(handle, "MovieChannel");
+		return clip ? clip->channel : 0;
+	}
+
+	// The sound of the movie comes from an entity, or from the speakers again with 0.
+	void bb_emit_movie(int32_t handle, int32_t entity) {
+		if (movie* clip = need_movie(handle, "EmitMovie")) {
+			bb_movie_channel_emit(clip->channel, entity);
+		}
+	}
+
+	// Keeps the sound of the movies going while the program waits.
+	void bb_movie_update(void) {
+		for (size_t i = 1; i < movies.size(); i++) {
+			if (movies[i].used && movies[i].started) {
+				update(movies[i]);
+			}
+		}
+	}
 }

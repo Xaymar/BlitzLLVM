@@ -16,81 +16,79 @@
 //
 // Without a sound device (or with BLITZLLVM_HEADLESS set) all of this still works, it just stays silent.
 
+#include <SDL3/SDL.h>
+#include <SDL3_mixer/SDL_mixer.h>
 #include <math.h>
-#include "core/compatibility.h"
-#include "core/memory.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL.h>
-#include <SDL3_mixer/SDL_mixer.h>
-
-#include "files/path.h"
-#include "core/mapped_file.h"
-#include "core/handle_check.h"
-#include "core/environment.h"
 #include "audio/effects.h"
+#include "core/compatibility.h"
+#include "core/environment.h"
+#include "core/handle_check.h"
+#include "core/mapped_file.h"
+#include "core/memory.h"
+#include "files/path.h"
 
 extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 extern void* bb_malloc_or_fail(size_t size);
 extern void* bb_realloc_or_fail(void* ptr, size_t size);
-extern int  bb_entity_world_matrix(int32_t handle, float* matrix);
+extern int bb_entity_world_matrix(int32_t handle, float* matrix);
 extern int32_t bb_create_listener_entity(int32_t parent);
 
 typedef struct bb_sound {
 	MIX_Audio* audio;
-	int        frequency; // Of the file, for pitch changes.
-	int        used;
-	int        loop;
-	float      volume;
-	float      pan;
-	int        pitch; // In Hz, 0 for what the file has.
-	int        is_3d;
-	int32_t    bus; // SoundBus: the bus that its channels start on (0 for the master bus).
-	float      range_near; // SoundRange: what its channels start with, in units of the world (0 and 0 for no range).
-	float      range_far;
+	int frequency; // Of the file, for pitch changes.
+	int used;
+	int loop;
+	float volume;
+	float pan;
+	int pitch; // In Hz, 0 for what the file has.
+	int is_3d;
+	int32_t bus; // SoundBus: the bus that its channels start on (0 for the master bus).
+	float range_near; // SoundRange: what its channels start with, in units of the world (0 and 0 for no range).
+	float range_far;
 } bb_sound;
 
 // Where something was the last time it moved, which its speed is worked out from.
 typedef struct bb_motion {
-	int    known;
-	float  position[3];
-	float  speed[3]; // In units of the world per second.
+	int known;
+	float position[3];
+	float speed[3]; // In units of the world per second.
 	Uint64 time;
 } bb_motion;
 
 typedef struct bb_channel {
 	MIX_Track* track;
-	int        used;
-	int        sound;
-	int32_t    entity; // For sounds that come from somewhere in the world, 0 otherwise.
-	float      volume;
-	float      pan;
-	int        falloff; // The curve of distance (BB_FALLOFF_*), taken from the default when the channel starts.
-	float      gain3d; // What distance does to the volume of a sound that comes from an entity (1 for others).
-	float      pan3d;  // Where the entity is, from the listener's left (-1) to right (1).
-	int        frequency;
-	float      ratio; // What the sound itself is played at, the doppler shift comes on top.
-	bb_motion  motion;
-	float      shift;      // The doppler shift that is being played, which follows the wanted one smoothly.
-	Uint64     shift_time; // When it was last moved toward it, 0 while it has not started.
-	float      doppler;    // ChannelDoppler: how much of the listener's doppler scale this channel gets (1 for all of it).
-	float      radius;     // ChannelRadius: how big the source is, in units of the world (0 for a point).
-	float      range_near; // ChannelRange: full volume up to here, in units of the world.
-	float      range_far;  // ChannelRange: silent from here on, in units of the world (0 for no end).
-	int32_t    bus;        // ChannelBus: the bus it plays on (0 for the master bus).
-	int        paused;     // PauseChannel: paused on its own, so that it stays paused when its bus resumes.
-	int        movie;      // The sound of a movie, which the movie plays, pauses and stops (MovieChannel).
+	int used;
+	int sound;
+	int32_t entity; // For sounds that come from somewhere in the world, 0 otherwise.
+	float volume;
+	float pan;
+	int falloff; // The curve of distance (BB_FALLOFF_*), taken from the default when the channel starts.
+	float gain3d; // What distance does to the volume of a sound that comes from an entity (1 for others).
+	float pan3d; // Where the entity is, from the listener's left (-1) to right (1).
+	int frequency;
+	float ratio; // What the sound itself is played at, the doppler shift comes on top.
+	bb_motion motion;
+	float shift; // The doppler shift that is being played, which follows the wanted one smoothly.
+	Uint64 shift_time; // When it was last moved toward it, 0 while it has not started.
+	float doppler; // ChannelDoppler: how much of the listener's doppler scale this channel gets (1 for all of it).
+	float radius; // ChannelRadius: how big the source is, in units of the world (0 for a point).
+	float range_near; // ChannelRange: full volume up to here, in units of the world.
+	float range_far; // ChannelRange: silent from here on, in units of the world (0 for no end).
+	int32_t bus; // ChannelBus: the bus it plays on (0 for the master bus).
+	int paused; // PauseChannel: paused on its own, so that it stays paused when its bus resumes.
+	int movie; // The sound of a movie, which the movie plays, pauses and stops (MovieChannel).
 	struct bb_channel_mix* mix; // Its effects, sends and air absorption, made when the first of them is set (NULL until then).
-	float      meters;     // How far the entity is from the listener, in meters, as of the last update.
+	float meters; // How far the entity is from the listener, in meters, as of the last update.
 } bb_channel;
 
 // A setting of the listener that can glide to a new value: it goes from `from` to `to` over `length` nanoseconds from `start`.
 typedef struct bb_fade {
-	float  from;
-	float  to;
+	float from;
+	float to;
 	Uint64 start;
 	Uint64 length;
 } bb_fade;
@@ -100,29 +98,29 @@ typedef struct bb_fade {
 typedef struct bb_bus_mix {
 	struct bb_bus_mix* parent; // NULL for the master bus, whose volume is put on the final mix.
 	struct bb_bus_mix* others; // The list of every bus but master, which starts at master.
-	bb_fade            volume;
-	float              last; // The volume at the end of the last block, which the next block starts from.
-	int                known;
-	bb_fx*             chain; // Its effects, in the order they run.
+	bb_fade volume;
+	float last; // The volume at the end of the last block, which the next block starts from.
+	int known;
+	bb_fx* chain; // Its effects, in the order they run.
 	// Only the audio thread touches these.
-	float*  buffer; // What its channels and the buses that feed it mixed into this block.
-	int     buffer_cap;
-	int     got;   // Whether its group filled the buffer in this block.
-	int     depth; // How many buses there are between it and master, in this block.
-	Uint64  still; // How long its input and output were silent, in nanoseconds.
+	float* buffer; // What its channels and the buses that feed it mixed into this block.
+	int buffer_cap;
+	int got; // Whether its group filled the buffer in this block.
+	int depth; // How many buses there are between it and master, in this block.
+	Uint64 still; // How long its input and output were silent, in nanoseconds.
 	// What channels send to it (ChannelSend), added by their tracks while the block is mixed and taken in before its effects run.
-	float*  send;
-	int     send_cap;
-	int     sent;          // How many frames of `send` hold something.
-	int     send_channels; // How many channels a frame of `send` has.
-	int     channels;      // Master only: how many channels the device has, as of the last block.
+	float* send;
+	int send_cap;
+	int sent; // How many frames of `send` hold something.
+	int send_channels; // How many channels a frame of `send` has.
+	int channels; // Master only: how many channels the device has, as of the last block.
 } bb_bus_mix;
 
 // What a channel sends to another bus.
 typedef struct bb_send {
 	bb_bus_mix* bus; // NULL for a free one.
-	float       level;
-	float       last; // The level at the end of the last block, which the next block starts from.
+	float level;
+	float last; // The level at the end of the last block, which the next block starts from.
 } bb_send;
 
 #define BB_CHANNEL_SENDS 4
@@ -130,93 +128,98 @@ typedef struct bb_send {
 // The part of a channel that its track's callback reads while it mixes: its effects, air absorption and sends, and its pan. Like
 // bb_bus_mix it is changed only with the mixer locked.
 typedef struct bb_channel_mix {
-	bb_fx*      air;   // The low-pass of ListenerAirAbsorption, in front of the chain (NULL while it has none).
-	bb_fx*      chain; // Its effects, in the order they run.
-	bb_send     sends[BB_CHANNEL_SENDS];
-	float       left, right; // What the track puts on the left and right speakers, for the sends.
+	bb_fx* air; // The low-pass of ListenerAirAbsorption, in front of the chain (NULL while it has none).
+	bb_fx* chain; // Its effects, in the order they run.
+	bb_send sends[BB_CHANNEL_SENDS];
+	float left, right; // What the track puts on the left and right speakers, for the sends.
 	bb_bus_mix* master;
 } bb_channel_mix;
 
 // A bus: a group of channels with its own volume and pause state, that feeds another bus. Bus 0 is the master bus.
 typedef struct bb_bus {
-	int         used;
-	int32_t     parent;
-	int         paused;
-	MIX_Group*  group; // Made when a channel is first put on the bus while there is a sound device. The master bus has none.
+	int used;
+	int32_t parent;
+	int paused;
+	MIX_Group* group; // Made when a channel is first put on the bus while there is a sound device. The master bus has none.
 	bb_bus_mix* mix;
 } bb_bus;
 
 // An effect on a bus, made by AddAudioEffect, or on a channel, made by AddChannelEffect.
 typedef struct bb_effect {
-	int     used;
-	int32_t bus;     // -1 for an effect on a channel.
+	int used;
+	int32_t bus; // -1 for an effect on a channel.
 	int32_t channel; // The channel it is on, 0 for an effect on a bus.
-	int     ended;   // Its channel ended: it is in no chain any more, and its handle works on until the slot is used again.
-	bb_fx*  fx;
+	int ended; // Its channel ended: it is in no chain any more, and its handle works on until the slot is used again.
+	bb_fx* fx;
 } bb_effect;
 
 // One value that an audio scene holds: the volume of a bus, a parameter or the bypass of an effect, or a setting of the listener.
 typedef struct bb_scene_value {
-	int     kind;   // BB_SCENE_*
+	int kind; // BB_SCENE_*
 	int32_t target; // The bus, the effect, or the setting of the listener (BB_LISTENER_*).
-	int32_t param;  // The parameter of an effect (BB_EFFECTPARAM_*), 0 for the others.
-	float   value;
+	int32_t param; // The parameter of an effect (BB_EFFECTPARAM_*), 0 for the others.
+	float value;
 } bb_scene_value;
 
 typedef struct bb_scene {
-	int             used;
+	int used;
 	bb_scene_value* values;
-	int32_t         count;
-	int32_t         cap;
+	int32_t count;
+	int32_t cap;
 } bb_scene;
 
 // Everything the sound system keeps for the running program, in one place. It is thread_local, as the program runs on one
 // thread and nothing else may touch the device.
 typedef struct bb_audio_state {
-	MIX_Mixer*  mixer;
-	int         tried;
-	bb_sound*   sounds;
-	uint32_t    sound_count;
-	uint32_t    sound_cap;
+	MIX_Mixer* mixer;
+	int tried;
+	bb_sound* sounds;
+	uint32_t sound_count;
+	uint32_t sound_cap;
 	bb_channel* channels;
-	uint32_t    channel_count;
-	uint32_t    channel_cap;
+	uint32_t channel_count;
+	uint32_t channel_cap;
 	// The listener, who 3D sounds are heard from.
-	int32_t   listener_entity;
-	bb_fade   listener_rolloff;
-	bb_fade   listener_doppler;
-	bb_fade   listener_distance; // Meters in a unit of the world.
-	bb_fade   listener_radius;   // How big the listener is, in units of the world.
-	bb_fade   speed_of_sound;    // In meters per second.
+	int32_t listener_entity;
+	bb_fade listener_rolloff;
+	bb_fade listener_doppler;
+	bb_fade listener_distance; // Meters in a unit of the world.
+	bb_fade listener_radius; // How big the listener is, in units of the world.
+	bb_fade speed_of_sound; // In meters per second.
 	bb_motion listener_motion;
-	int       falloff_default; // The curve that new channels start with (BB_FALLOFF_*).
-	int       falloff_known;   // 0 until SetFalloff set falloff_default.
+	int falloff_default; // The curve that new channels start with (BB_FALLOFF_*).
+	int falloff_known; // 0 until SetFalloff set falloff_default.
 	// Buses, made by CreateAudioBus. The first one is the master bus, made with the first bus command.
 	bb_bus* buses;
 	uint32_t bus_count;
 	uint32_t bus_cap;
-	int32_t music_bus;     // MusicBus: the bus that PlayMusic channels start on.
-	int     master_hooked; // Whether the volume of the master bus is put on the final mix.
-	int32_t movie_bus;     // MovieBus: the bus that the sound of movies starts on.
+	int32_t music_bus; // MusicBus: the bus that PlayMusic channels start on.
+	int master_hooked; // Whether the volume of the master bus is put on the final mix.
+	int32_t movie_bus; // MovieBus: the bus that the sound of movies starts on.
 	// Effects, made by AddAudioEffect. Their handles start at BB_EFFECT_HANDLES, so that they are never the handle of a bus.
 	bb_effect* effects;
-	uint32_t   effect_count;
-	uint32_t   effect_cap;
+	uint32_t effect_count;
+	uint32_t effect_cap;
 	// Audio scenes, made by CreateAudioScene.
 	bb_scene* scenes;
-	uint32_t  scene_count;
-	uint32_t  scene_cap;
-	int       listener_created;     // Whether CreateListener was called, and so listener_defaults is known.
-	float     listener_defaults[3]; // What CreateListener was last given (rolloff, doppler, distance), which BlendAudioScene blends with.
-	float     air_absorption;       // ListenerAirAbsorption, 0 for none.
+	uint32_t scene_count;
+	uint32_t scene_cap;
+	int listener_created; // Whether CreateListener was called, and so listener_defaults is known.
+	float listener_defaults[3]; // What CreateListener was last given (rolloff, doppler, distance), which BlendAudioScene blends with.
+	float air_absorption; // ListenerAirAbsorption, 0 for none.
 } bb_audio_state;
 
 // How fast sound moves, in meters per second, until SpeedOfSound changes it.
 #define BB_SPEED_OF_SOUND 340.0f
 
 #define BB_AUDIO_STATE_INIT \
-	{ NULL, 0, NULL, 1, 0, NULL, 1, 0, 0, { 1.0f, 1.0f, 0, 0 }, { 1.0f, 1.0f, 0, 0 }, { 1.0f, 1.0f, 0, 0 }, { 0.0f, 0.0f, 0, 0 }, \
-	  { BB_SPEED_OF_SOUND, BB_SPEED_OF_SOUND, 0, 0 } }
+	{ \
+		NULL, 0, NULL, 1, 0, NULL, 1, 0, 0, {             1.0f,              1.0f, 0, 0}, \
+                 {             1.0f,              1.0f, 0, 0}, \
+                 {             1.0f,              1.0f, 0, 0}, \
+                 {             0.0f,              0.0f, 0, 0}, \
+                 {BB_SPEED_OF_SOUND, BB_SPEED_OF_SOUND, 0, 0} \
+}
 
 #if defined(_MSC_VER)
 static __declspec(thread) bb_audio_state bb_audio = BB_AUDIO_STATE_INIT;
@@ -237,8 +240,7 @@ void bb_report_missing_audio_codec(const char* file);
 void bb_on_exit(void (*hook)(void));
 
 // Takes the sound device down before the program ends, as its thread would run on while the libraries unwind.
-static void bb_audio_shutdown(void)
-{
+static void bb_audio_shutdown(void) {
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used) {
 			MIX_DestroyTrack(bb_audio.channels[i].track);
@@ -258,8 +260,7 @@ static void bb_audio_shutdown(void)
 	SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
-static int bb_audio_ready(void)
-{
+static int bb_audio_ready(void) {
 	if (bb_audio.tried) {
 		return bb_audio.mixer != NULL;
 	}
@@ -280,8 +281,7 @@ static int bb_audio_ready(void)
 // (the mirror images of the sound above its own rate) and rolls off the top a little, which is what people remember. SDL_mixer resamples cleanly
 // instead, so sounds with a low rate seem muffled next to the original. Compatibility mode does the original's resampling here, once,
 // when the sound is loaded.
-static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
-{
+static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file) {
 	SDL_AudioSpec device;
 	if (!MIX_GetMixerFormat(bb_audio.mixer, &device) || (device.freq <= 0) || (file->channels <= 0) || (file->freq <= 0)) {
 		return NULL;
@@ -291,12 +291,12 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 		return NULL;
 	}
 	SDL_AudioSpec spec;
-	spec.format   = SDL_AUDIO_F32;
+	spec.format = SDL_AUDIO_F32;
 	spec.channels = file->channels;
-	spec.freq     = file->freq;
+	spec.freq = file->freq;
 
 	size_t capacity = 1 << 16, used = 0;
-	char*  data     = (char*)bb_malloc_or_fail(capacity);
+	char* data = (char*)bb_malloc_or_fail(capacity);
 	for (;;) {
 		if (used + 8192 > capacity) {
 			capacity *= 2;
@@ -310,27 +310,27 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 	}
 	MIX_DestroyAudioDecoder(decoder);
 
-	int      channels = file->channels;
-	size_t   frames   = used / (sizeof(float) * (size_t)channels);
-	size_t   out      = (size_t)((double)frames * device.freq / file->freq);
-	MIX_Audio* audio  = NULL;
+	int channels = file->channels;
+	size_t frames = used / (sizeof(float) * (size_t)channels);
+	size_t out = (size_t)((double)frames * device.freq / file->freq);
+	MIX_Audio* audio = NULL;
 	if (frames > 1 && out > 1) {
-		float* in  = (float*)data;
+		float* in = (float*)data;
 		float* res = (float*)bb_malloc_or_fail(out * (size_t)channels * sizeof(float));
 		double step = (double)file->freq / device.freq;
 		for (size_t i = 0; i < out; i++) {
-			double  at          = (double)i * step;
-			size_t  source      = (size_t)at;
-			size_t  next_source = (source + 1 < frames) ? source + 1 : source;
-			float   fraction    = (float)(at - (double)source);
+			double at = (double)i * step;
+			size_t source = (size_t)at;
+			size_t next_source = (source + 1 < frames) ? source + 1 : source;
+			float fraction = (float)(at - (double)source);
 			for (size_t channel_index = 0; channel_index < (size_t)channels; channel_index++) {
 				res[i * (size_t)channels + channel_index] = in[source * (size_t)channels + channel_index] * (1.0f - fraction) + in[next_source * (size_t)channels + channel_index] * fraction;
 			}
 		}
 		SDL_AudioSpec result;
-		result.format   = SDL_AUDIO_F32;
+		result.format = SDL_AUDIO_F32;
 		result.channels = channels;
-		result.freq     = device.freq;
+		result.freq = device.freq;
 		audio = MIX_LoadRawAudio(bb_audio.mixer, res, out * (size_t)channels * sizeof(float), &result);
 		bb_free(res);
 	}
@@ -338,13 +338,11 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file)
 	return audio;
 }
 
-static float bb_clamp(float value, float lo, float hi)
-{
+static float bb_clamp(float value, float lo, float hi) {
 	return value < lo ? lo : (value > hi ? hi : value);
 }
 
-static bb_sound* bb_sound_get(int32_t handle, const char* what)
-{
+static bb_sound* bb_sound_get(int32_t handle, const char* what) {
 	static bb_sound none; // Programs pass the 0 of a sound that failed to load, which Blitz ignores (also in a debug build).
 	if (handle == 0) {
 		memset(&none, 0, sizeof(none));
@@ -356,8 +354,7 @@ static bb_sound* bb_sound_get(int32_t handle, const char* what)
 	return &bb_audio.sounds[handle];
 }
 
-static bb_channel* bb_channel_get(int32_t handle, const char* what)
-{
+static bb_channel* bb_channel_get(int32_t handle, const char* what) {
 	if (((handle < 0) || ((uint32_t)handle >= bb_audio.channel_count)) && bb_audio.channel_count > 0) {
 		BB_DEBUG_HANDLE_MISSING(what, "channel", handle); // A channel that was never given out. The ones that are over are fine to ask about.
 	}
@@ -372,8 +369,7 @@ static void bb_channel_air(bb_channel* channel, float meters, Uint64 now);
 static void bb_channel_air_start(bb_channel* channel);
 
 // Lets go of a channel: its track, and its effects, sends and air absorption.
-static void bb_channel_release(int32_t slot)
-{
+static void bb_channel_release(int32_t slot) {
 	bb_channel* channel = &bb_audio.channels[slot];
 	if (channel->track) {
 		MIX_DestroyTrack(channel->track); // After this its callback no longer runs, so what it read can go.
@@ -388,17 +384,16 @@ static void bb_channel_release(int32_t slot)
 
 // MIX_LoadAudio, but the decoder reads the file where it is mapped (see core/mapped_file.h) instead of through buffered reads. SDL_mixer
 // keeps a copy of what it needs (the decoded samples, or the file), so the mapping is closed again right after.
-static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path)
-{
+static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path) {
 	bb_mapped_file file;
-	char*          native = bb_path(path);
-	int32_t        opened = bb_map_file(native, &file);
+	char* native = bb_path(path);
+	int32_t opened = bb_map_file(native, &file);
 	bb_free(native);
 	if (!opened) {
 		return NULL;
 	}
-	MIX_Audio*    audio = NULL;
-	SDL_IOStream* io    = SDL_IOFromConstMem(file.data, file.size);
+	MIX_Audio* audio = NULL;
+	SDL_IOStream* io = SDL_IOFromConstMem(file.data, file.size);
 	if (io) {
 		SDL_PropertiesID props = SDL_CreateProperties();
 		SDL_SetPointerProperty(props, MIX_PROP_AUDIO_LOAD_PREFERRED_MIXER_POINTER, bb_audio.mixer);
@@ -413,8 +408,7 @@ static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path)
 	return audio;
 }
 
-static int32_t bb_load(const char* path, int is_3d)
-{
+static int32_t bb_load(const char* path, int is_3d) {
 	if (!path) {
 		return 0;
 	}
@@ -422,9 +416,9 @@ static int32_t bb_load(const char* path, int is_3d)
 
 	bb_sound sound;
 	memset(&sound, 0, sizeof(sound));
-	sound.used   = 1;
+	sound.used = 1;
 	sound.volume = 1.0f;
-	sound.is_3d  = is_3d;
+	sound.is_3d = is_3d;
 
 	if (bb_audio_ready()) {
 		sound.audio = bb_load_audio_mapped(path, real);
@@ -465,14 +459,13 @@ static int32_t bb_load(const char* path, int is_3d)
 	}
 	if (bb_audio.sound_count >= bb_audio.sound_cap) {
 		bb_audio.sound_cap = bb_audio.sound_cap ? bb_audio.sound_cap * 2 : 64;
-		bb_audio.sounds    = (bb_sound*)bb_realloc_or_fail(bb_audio.sounds, (size_t)bb_audio.sound_cap * sizeof(bb_sound));
+		bb_audio.sounds = (bb_sound*)bb_realloc_or_fail(bb_audio.sounds, (size_t)bb_audio.sound_cap * sizeof(bb_sound));
 	}
 	bb_audio.sounds[bb_audio.sound_count] = sound;
 	return (int32_t)bb_audio.sound_count++;
 }
 
-int32_t bb_live_sounds(void)
-{
+int32_t bb_live_sounds(void) {
 	int32_t count = 0;
 	for (uint32_t i = 1; i < bb_audio.sound_count; i++) {
 		count += bb_audio.sounds[i].used ? 1 : 0;
@@ -480,18 +473,15 @@ int32_t bb_live_sounds(void)
 	return count;
 }
 
-int32_t bb_load_sound(const char* path)
-{
+int32_t bb_load_sound(const char* path) {
 	return bb_load(path, 0);
 }
 
-int32_t bb_load_3d_sound(const char* path)
-{
+int32_t bb_load_3d_sound(const char* path) {
 	return bb_load(path, 1);
 }
 
-void bb_free_sound(int32_t handle)
-{
+void bb_free_sound(int32_t handle) {
 	if ((handle > 0) && ((uint32_t)handle < bb_audio.sound_count) && !bb_audio.sounds[handle].used) {
 		BB_DEBUG_HANDLE_MISSING("FreeSound", "sound", handle); // Freed already: only a debug build stops, like FreeImage.
 		return;
@@ -508,40 +498,35 @@ void bb_free_sound(int32_t handle)
 	memset(sound, 0, sizeof(*sound));
 }
 
-void bb_loop_sound(int32_t handle)
-{
+void bb_loop_sound(int32_t handle) {
 	bb_sound_get(handle, "LoopSound")->loop = 1;
 }
 
-void bb_sound_volume(int32_t handle, float volume)
-{
+void bb_sound_volume(int32_t handle, float volume) {
 	bb_sound_get(handle, "SoundVolume")->volume = bb_clamp(volume, 0.0f, 1.0f);
 }
 
-void bb_sound_pan(int32_t handle, float pan)
-{
+void bb_sound_pan(int32_t handle, float pan) {
 	bb_sound_get(handle, "SoundPan")->pan = bb_clamp(pan, -1.0f, 1.0f);
 }
 
-void bb_sound_pitch(int32_t handle, int32_t hertz)
-{
+void bb_sound_pitch(int32_t handle, int32_t hertz) {
 	bb_sound_get(handle, "SoundPitch")->pitch = hertz;
 }
 
 // Sets the track to what the channel says. Gains are 0 to 1, and the pan from left (-1) to right (1).
 // ChannelVolume and ChannelPan set what the program wants, the position of the entity is on top of that.
-static void bb_channel_apply(bb_channel* channel)
-{
+static void bb_channel_apply(bb_channel* channel) {
 	float volume = channel->volume * channel->gain3d;
-	float pan    = bb_clamp(channel->pan + channel->pan3d, -1.0f, 1.0f);
+	float pan = bb_clamp(channel->pan + channel->pan3d, -1.0f, 1.0f);
 	MIX_SetTrackGain(channel->track, bb_clamp(volume, 0.0f, 1.0f));
 	MIX_StereoGains gains;
-	gains.left  = pan > 0 ? 1.0f - pan : 1.0f;
+	gains.left = pan > 0 ? 1.0f - pan : 1.0f;
 	gains.right = pan < 0 ? 1.0f + pan : 1.0f;
 	MIX_SetTrackStereo(channel->track, &gains);
 	if (channel->mix) { // Its sends are panned the same way.
 		MIX_LockMixer(bb_audio.mixer);
-		channel->mix->left  = gains.left;
+		channel->mix->left = gains.left;
 		channel->mix->right = gains.right;
 		MIX_UnlockMixer(bb_audio.mixer);
 	}
@@ -550,29 +535,28 @@ static void bb_channel_apply(bb_channel* channel)
 static void bb_channel_start_3d(bb_channel* channel);
 
 // The channel of a movie is played, paused and stopped by the movie, and its pitch would play the sound apart from the picture.
-static void bb_movie_owns(const bb_channel* channel, const char* what)
-{
+static void bb_movie_owns(const bb_channel* channel, const char* what) {
 	if (channel && channel->movie) {
 		char message[160];
 		snprintf(message, sizeof(message), "%s: the channel is the sound of a movie, which the movie commands play, pause and stop", what);
 		bb_runtime_error(message);
 	}
 }
-static int  bb_falloff_default(void);
-static int  bb_bus_valid(int32_t bus);
-static int  bb_bus_paused(int32_t bus);
+
+static int bb_falloff_default(void);
+static int bb_bus_valid(int32_t bus);
+static int bb_bus_paused(int32_t bus);
 static MIX_Group* bb_bus_group(int32_t bus);
 static void bb_bus_hook_master(void);
-#define BB_SCENE_BUS_VOLUME   1
-#define BB_SCENE_LISTENER     2
+#define BB_SCENE_BUS_VOLUME 1
+#define BB_SCENE_LISTENER 2
 #define BB_SCENE_EFFECT_PARAM 3
 #define BB_SCENE_EFFECT_BYPASS 4
-#define BB_EFFECT_HANDLES      65536 // The first handle of an effect: buses have smaller ones.
+#define BB_EFFECT_HANDLES 65536 // The first handle of an effect: buses have smaller ones.
 static void bb_effect_forget(int32_t slot);
 static void bb_scenes_forget(int kind, int32_t target);
 
-static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
-{
+static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 	bb_sound* sound = bb_sound_get(handle, what);
 	if (!bb_audio.mixer || !sound->audio) {
 		return 0;
@@ -581,8 +565,7 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 	// Reuse the slot of a channel that is over.
 	int32_t slot = 0;
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
-		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && !MIX_TrackPlaying(bb_audio.channels[i].track) &&
-		    !MIX_TrackPaused(bb_audio.channels[i].track)) {
+		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && !MIX_TrackPlaying(bb_audio.channels[i].track) && !MIX_TrackPaused(bb_audio.channels[i].track)) {
 			bb_channel_release((int32_t)i);
 		}
 		if (!slot && !bb_audio.channels[i].used) {
@@ -592,7 +575,7 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 	if (!slot) {
 		if (bb_audio.channel_count >= bb_audio.channel_cap) {
 			bb_audio.channel_cap = bb_audio.channel_cap ? bb_audio.channel_cap * 2 : 64;
-			bb_audio.channels    = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
+			bb_audio.channels = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
 		}
 		slot = (int32_t)bb_audio.channel_count++;
 	}
@@ -603,19 +586,19 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 	if (!channel->track) {
 		return 0;
 	}
-	channel->used      = 1;
-	channel->sound     = handle;
-	channel->entity    = entity;
-	channel->volume    = sound->volume;
-	channel->pan       = sound->pan;
+	channel->used = 1;
+	channel->sound = handle;
+	channel->entity = entity;
+	channel->volume = sound->volume;
+	channel->pan = sound->pan;
 	channel->frequency = sound->pitch;
-	channel->ratio     = 1.0f;
-	channel->gain3d    = 1.0f;
-	channel->falloff   = bb_falloff_default();
-	channel->doppler   = 1.0f;
+	channel->ratio = 1.0f;
+	channel->gain3d = 1.0f;
+	channel->falloff = bb_falloff_default();
+	channel->doppler = 1.0f;
 	channel->range_near = sound->range_near;
-	channel->range_far  = sound->range_far;
-	channel->bus       = bb_bus_valid(sound->bus) ? sound->bus : 0;
+	channel->range_far = sound->range_far;
+	channel->bus = bb_bus_valid(sound->bus) ? sound->bus : 0;
 	bb_bus_hook_master();
 	if (channel->bus) {
 		MIX_SetTrackGroup(channel->track, bb_bus_group(channel->bus));
@@ -642,8 +625,7 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what)
 	return slot;
 }
 
-int32_t bb_play_sound(int32_t handle)
-{
+int32_t bb_play_sound(int32_t handle) {
 	return bb_play(handle, 0, "PlaySound");
 }
 
@@ -651,8 +633,7 @@ void bb_pause_channel(int32_t handle);
 
 // Music is a sound that is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can
 // be loaded from, MIDI is not supported.
-int32_t bb_play_music(const char* path, int32_t flags)
-{
+int32_t bb_play_music(const char* path, int32_t flags) {
 	int32_t sound = bb_load(path, 0);
 	if (!sound) {
 		return 0;
@@ -669,20 +650,17 @@ int32_t bb_play_music(const char* path, int32_t flags)
 }
 
 // There is no CD to play from, which the original reports with no channel.
-int32_t bb_play_cd_track(int32_t track, int32_t mode)
-{
+int32_t bb_play_cd_track(int32_t track, int32_t mode) {
 	(void)track;
 	(void)mode;
 	return 0;
 }
 
-int32_t bb_emit_sound(int32_t handle, int32_t entity)
-{
+int32_t bb_emit_sound(int32_t handle, int32_t entity) {
 	return bb_play(handle, entity, "EmitSound");
 }
 
-void bb_stop_channel(int32_t handle)
-{
+void bb_stop_channel(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "StopChannel");
 	bb_movie_owns(channel, "StopChannel");
 	if (channel) {
@@ -691,8 +669,7 @@ void bb_stop_channel(int32_t handle)
 	}
 }
 
-void bb_pause_channel(int32_t handle)
-{
+void bb_pause_channel(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "PauseChannel");
 	bb_movie_owns(channel, "PauseChannel");
 	if (channel) {
@@ -701,8 +678,7 @@ void bb_pause_channel(int32_t handle)
 	}
 }
 
-void bb_resume_channel(int32_t handle)
-{
+void bb_resume_channel(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "ResumeChannel");
 	bb_movie_owns(channel, "ResumeChannel");
 	if (channel) {
@@ -713,14 +689,12 @@ void bb_resume_channel(int32_t handle)
 	}
 }
 
-int32_t bb_channel_playing(int32_t handle)
-{
+int32_t bb_channel_playing(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelPlaying");
 	return (channel && (MIX_TrackPlaying(channel->track) || MIX_TrackPaused(channel->track))) ? 1 : 0;
 }
 
-void bb_channel_volume(int32_t handle, float volume)
-{
+void bb_channel_volume(int32_t handle, float volume) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelVolume");
 	if (channel) {
 		channel->volume = bb_clamp(volume, 0.0f, 1.0f);
@@ -728,8 +702,7 @@ void bb_channel_volume(int32_t handle, float volume)
 	}
 }
 
-void bb_channel_pan(int32_t handle, float pan)
-{
+void bb_channel_pan(int32_t handle, float pan) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelPan");
 	if (channel) {
 		channel->pan = bb_clamp(pan, -1.0f, 1.0f);
@@ -737,8 +710,7 @@ void bb_channel_pan(int32_t handle, float pan)
 	}
 }
 
-void bb_channel_pitch(int32_t handle, int32_t hertz)
-{
+void bb_channel_pitch(int32_t handle, int32_t hertz) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelPitch");
 	bb_movie_owns(channel, "ChannelPitch");
 	if (channel && (hertz > 0)) {
@@ -756,28 +728,26 @@ void bb_channel_pitch(int32_t handle, int32_t hertz)
 // How much higher a sound is heard than it is made, for a source that moves away from a listener at speed_away and a listener
 // that moves toward the source at speed_toward (in meters per second, negative for the other way). The doppler scale makes the
 // shift stronger or weaker, and none of it is there for a scale of 0.
-float bb_doppler_ratio(float speed_toward, float speed_away, float scale, float sound_speed)
-{
+float bb_doppler_ratio(float speed_toward, float speed_away, float scale, float sound_speed) {
 	if ((scale <= 0.0f) || (sound_speed <= 0.0f)) {
 		return 1.0f;
 	}
 	// Nothing moves faster than the sound does, which would turn the shift around or make it infinite.
 	float limit = sound_speed * 0.9f;
 	speed_toward = bb_clamp(speed_toward, -limit, limit);
-	speed_away   = bb_clamp(speed_away, -limit, limit);
-	float ratio  = (sound_speed + speed_toward) / (sound_speed + speed_away);
-	ratio        = 1.0f + (ratio - 1.0f) * scale;
+	speed_away = bb_clamp(speed_away, -limit, limit);
+	float ratio = (sound_speed + speed_toward) / (sound_speed + speed_away);
+	ratio = 1.0f + (ratio - 1.0f) * scale;
 	return bb_clamp(ratio, 0.25f, 4.0f);
 }
 
 // Programs move things in steps, and this is called more often than that (every time that Delay waits), so the speed is the
 // distance of the last step over the time that it took. Something that stays where it is for a while has stopped.
-static void bb_motion_update(bb_motion* motion, const float* position, Uint64 now)
-{
+static void bb_motion_update(bb_motion* motion, const float* position, Uint64 now) {
 	if (!motion->known) {
 		memcpy(motion->position, position, sizeof(motion->position));
 		memset(motion->speed, 0, sizeof(motion->speed));
-		motion->time  = now;
+		motion->time = now;
 		motion->known = 1;
 		return;
 	}
@@ -800,41 +770,35 @@ static void bb_motion_update(bb_motion* motion, const float* position, Uint64 no
 enum { BB_FALLOFF_NEW = 0, BB_FALLOFF_LEGACY = 1, BB_FALLOFF_SOLOUD = 2 };
 
 // What new channels start with: SetFalloff if it was called, else the curve of this runtime.
-static int bb_falloff_default(void)
-{
+static int bb_falloff_default(void) {
 	return bb_audio.falloff_known ? bb_audio.falloff_default : BB_FALLOFF_NEW;
 }
 
-static int bb_falloff_check(int32_t mode, const char* message)
-{
+static int bb_falloff_check(int32_t mode, const char* message) {
 	if (mode < BB_FALLOFF_NEW || mode > BB_FALLOFF_SOLOUD) {
 		bb_runtime_error(message);
 	}
 	return (int)mode;
 }
 
-void bb_set_falloff(int32_t mode)
-{
+void bb_set_falloff(int32_t mode) {
 	bb_audio.falloff_default = bb_falloff_check(mode, "SetFalloff: the mode has to be 0 (new), 1 (legacy) or 2 (soloud)");
-	bb_audio.falloff_known   = 1;
+	bb_audio.falloff_known = 1;
 }
 
-int32_t bb_get_falloff(void)
-{
+int32_t bb_get_falloff(void) {
 	return bb_falloff_default();
 }
 
-void bb_set_channel_falloff(int32_t handle, int32_t mode)
-{
-	int         checked = bb_falloff_check(mode, "SetChannelFalloff: the mode has to be 0 (new), 1 (legacy) or 2 (soloud)");
+void bb_set_channel_falloff(int32_t handle, int32_t mode) {
+	int checked = bb_falloff_check(mode, "SetChannelFalloff: the mode has to be 0 (new), 1 (legacy) or 2 (soloud)");
 	bb_channel* channel = bb_channel_get(handle, "SetChannelFalloff");
 	if (channel) {
 		channel->falloff = checked; // Heard from the next update of the sounds.
 	}
 }
 
-int32_t bb_get_channel_falloff(int32_t handle)
-{
+int32_t bb_get_channel_falloff(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelFalloff");
 	return channel ? channel->falloff : bb_falloff_default();
 }
@@ -842,8 +806,7 @@ int32_t bb_get_channel_falloff(int32_t handle)
 // How loud a sound is at a distance (in meters) from the listener, by the curve of its channel: "new" is the curve of this runtime,
 // "soloud" is the inverse distance model of SoLoud (minimum distance of a meter), and "legacy" is the curve of the original, which FMOD 3
 // mixed like DirectSound3D does: full volume up to a meter, then the rolloff is the exponent of the inverse of the distance.
-static float bb_distance_gain(float meters, float rolloff, int model)
-{
+static float bb_distance_gain(float meters, float rolloff, int model) {
 	if (model == BB_FALLOFF_SOLOUD) {
 		return meters <= 1.0f ? 1.0f : 1.0f / (1.0f + rolloff * (meters - 1.0f));
 	}
@@ -856,8 +819,7 @@ static float bb_distance_gain(float meters, float rolloff, int model)
 // The distance gain with the range of a channel (SoundRange, ChannelRange), from the distance in units of the world: full volume up to
 // `inner`, silent from `outer` on, and the curve in between. The curve starts at `inner`, and is scaled so that it reaches 0 at `outer` instead
 // of jumping there. A curve that is flat over the range (rolloff 0) fades linearly. Without a range it is the curve itself.
-static float bb_range_gain(float world, float meters_per_unit, float rolloff, int model, float inner, float outer)
-{
+static float bb_range_gain(float world, float meters_per_unit, float rolloff, int model, float inner, float outer) {
 	if (world <= inner) {
 		return 1.0f;
 	}
@@ -877,8 +839,7 @@ static float bb_range_gain(float world, float meters_per_unit, float rolloff, in
 }
 
 // What a setting of the listener is at the time `now`.
-static float bb_fade_value(const bb_fade* fade, Uint64 now)
-{
+static float bb_fade_value(const bb_fade* fade, Uint64 now) {
 	if ((fade->length == 0) || (now >= fade->start + fade->length)) {
 		return fade->to;
 	}
@@ -887,36 +848,32 @@ static float bb_fade_value(const bb_fade* fade, Uint64 now)
 }
 
 // Lets a setting glide from what it is now to `value` over `milliseconds` (0 changes it at once).
-static void bb_fade_to(bb_fade* fade, float value, int32_t milliseconds)
-{
-	Uint64 now   = SDL_GetTicksNS();
-	fade->from   = bb_fade_value(fade, now);
-	fade->to     = value;
-	fade->start  = now;
+static void bb_fade_to(bb_fade* fade, float value, int32_t milliseconds) {
+	Uint64 now = SDL_GetTicksNS();
+	fade->from = bb_fade_value(fade, now);
+	fade->to = value;
+	fade->start = now;
 	fade->length = milliseconds > 0 ? (Uint64)milliseconds * UINT64_C(1000000) : 0;
 }
 
-static void bb_fade_set(bb_fade* fade, float value)
-{
+static void bb_fade_set(bb_fade* fade, float value) {
 	fade->from = fade->to = value;
 	fade->start = fade->length = 0;
 }
 
-static int32_t bb_fade_check(int32_t milliseconds, const char* message)
-{
+static int32_t bb_fade_check(int32_t milliseconds, const char* message) {
 	if (milliseconds < 0) {
 		bb_runtime_error(message);
 	}
 	return milliseconds;
 }
 
-int32_t bb_create_listener(int32_t entity, float rolloff, float doppler, float distance)
-{
+int32_t bb_create_listener(int32_t entity, float rolloff, float doppler, float distance) {
 	bb_audio.listener_entity = bb_create_listener_entity(entity);
 	bb_fade_set(&bb_audio.listener_rolloff, rolloff);
 	bb_fade_set(&bb_audio.listener_doppler, doppler);
 	bb_fade_set(&bb_audio.listener_distance, distance > 0.0f ? distance : 1.0f);
-	bb_audio.listener_created     = 1;
+	bb_audio.listener_created = 1;
 	bb_audio.listener_defaults[0] = rolloff;
 	bb_audio.listener_defaults[1] = doppler;
 	bb_audio.listener_defaults[2] = distance > 0.0f ? distance : 1.0f;
@@ -926,74 +883,63 @@ int32_t bb_create_listener(int32_t entity, float rolloff, float doppler, float d
 
 // The settings of CreateListener, changed afterwards on the listener that there is (or the default one at the origin). Each can glide to
 // the new value, so that leaving a planet for space does not change how everything sounds in one step.
-void bb_listener_rolloff(float rolloff, int32_t milliseconds)
-{
+void bb_listener_rolloff(float rolloff, int32_t milliseconds) {
 	if (rolloff < 0.0f) {
 		bb_runtime_error("ListenerRolloff: the rolloff can't be below 0");
 	}
 	bb_fade_to(&bb_audio.listener_rolloff, rolloff, bb_fade_check(milliseconds, "ListenerRolloff: the fade time can't be below 0"));
 }
 
-void bb_listener_doppler(float scale, int32_t milliseconds)
-{
+void bb_listener_doppler(float scale, int32_t milliseconds) {
 	if (scale < 0.0f) {
 		bb_runtime_error("ListenerDoppler: the doppler scale can't be below 0");
 	}
 	bb_fade_to(&bb_audio.listener_doppler, scale, bb_fade_check(milliseconds, "ListenerDoppler: the fade time can't be below 0"));
 }
 
-void bb_listener_distance(float scale, int32_t milliseconds)
-{
+void bb_listener_distance(float scale, int32_t milliseconds) {
 	if (!(scale > 0.0f)) {
 		bb_runtime_error("ListenerDistance: the distance scale has to be above 0");
 	}
 	bb_fade_to(&bb_audio.listener_distance, scale, bb_fade_check(milliseconds, "ListenerDistance: the fade time can't be below 0"));
 }
 
-void bb_listener_radius(float radius, int32_t milliseconds)
-{
+void bb_listener_radius(float radius, int32_t milliseconds) {
 	if (radius < 0.0f) {
 		bb_runtime_error("ListenerRadius: the radius can't be below 0");
 	}
 	bb_fade_to(&bb_audio.listener_radius, radius, bb_fade_check(milliseconds, "ListenerRadius: the fade time can't be below 0"));
 }
 
-void bb_speed_of_sound(float meters, int32_t milliseconds)
-{
+void bb_speed_of_sound(float meters, int32_t milliseconds) {
 	if (!(meters > 0.0f)) {
 		bb_runtime_error("SpeedOfSound: the speed has to be above 0");
 	}
 	bb_fade_to(&bb_audio.speed_of_sound, meters, bb_fade_check(milliseconds, "SpeedOfSound: the fade time can't be below 0"));
 }
 
-float bb_get_listener_rolloff(void)
-{
+float bb_get_listener_rolloff(void) {
 	return bb_fade_value(&bb_audio.listener_rolloff, SDL_GetTicksNS());
 }
 
-float bb_get_listener_doppler(void)
-{
+float bb_get_listener_doppler(void) {
 	return bb_fade_value(&bb_audio.listener_doppler, SDL_GetTicksNS());
 }
 
-float bb_get_listener_distance(void)
-{
+float bb_get_listener_distance(void) {
 	return bb_fade_value(&bb_audio.listener_distance, SDL_GetTicksNS());
 }
 
-float bb_get_listener_radius(void)
-{
+float bb_get_listener_radius(void) {
 	return bb_fade_value(&bb_audio.listener_radius, SDL_GetTicksNS());
 }
 
-float bb_get_speed_of_sound(void)
-{
+float bb_get_speed_of_sound(void) {
 	return bb_fade_value(&bb_audio.speed_of_sound, SDL_GetTicksNS());
 }
 
 // The falloff curve for every 3D sound: the default for the channels that start later (as SetFalloff) and the ones that play now.
-void bb_listener_falloff(int32_t mode)
-{
+void bb_listener_falloff(int32_t mode) {
 	bb_set_falloff(mode);
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used) {
@@ -1003,8 +949,7 @@ void bb_listener_falloff(int32_t mode)
 }
 
 // How much of the listener's doppler scale a channel gets: 0 for none (a radio that the player carries), 1 for all of it.
-void bb_channel_doppler(int32_t handle, float scale)
-{
+void bb_channel_doppler(int32_t handle, float scale) {
 	if (scale < 0.0f) {
 		bb_runtime_error("ChannelDoppler: the doppler scale can't be below 0");
 	}
@@ -1014,15 +959,13 @@ void bb_channel_doppler(int32_t handle, float scale)
 	}
 }
 
-float bb_get_channel_doppler(int32_t handle)
-{
+float bb_get_channel_doppler(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelDoppler");
 	return channel ? channel->doppler : 1.0f;
 }
 
 // How big the source of an emitted channel is, in units of the world. Together with ListenerRadius it softens what happens close by.
-void bb_channel_radius(int32_t handle, float radius)
-{
+void bb_channel_radius(int32_t handle, float radius) {
 	if (radius < 0.0f) {
 		bb_runtime_error("ChannelRadius: the radius can't be below 0");
 	}
@@ -1032,15 +975,13 @@ void bb_channel_radius(int32_t handle, float radius)
 	}
 }
 
-float bb_get_channel_radius(int32_t handle)
-{
+float bb_get_channel_radius(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelRadius");
 	return channel ? channel->radius : 0.0f;
 }
 
 // Checks a range: both at least 0, and the far end past the near one unless it is 0 (no end).
-static void bb_range_check(float inner, float outer, const char* negative, const char* order)
-{
+static void bb_range_check(float inner, float outer, const char* negative, const char* order) {
 	if ((inner < 0.0f) || (outer < 0.0f)) {
 		bb_runtime_error(negative);
 	}
@@ -1050,53 +991,44 @@ static void bb_range_check(float inner, float outer, const char* negative, const
 }
 
 // The range of the channels that a sound starts later: full volume up to `inner`, silent from `outer` on (units of the world).
-void bb_sound_range(int32_t handle, float inner, float outer)
-{
-	bb_range_check(inner, outer, "SoundRange: the distances can't be below 0",
-	               "SoundRange: the far distance has to be past the near one, or 0 for no end");
-	bb_sound* sound   = bb_sound_get(handle, "SoundRange");
+void bb_sound_range(int32_t handle, float inner, float outer) {
+	bb_range_check(inner, outer, "SoundRange: the distances can't be below 0", "SoundRange: the far distance has to be past the near one, or 0 for no end");
+	bb_sound* sound = bb_sound_get(handle, "SoundRange");
 	sound->range_near = inner;
-	sound->range_far  = outer;
+	sound->range_far = outer;
 }
 
-float bb_get_sound_range_near(int32_t handle)
-{
+float bb_get_sound_range_near(int32_t handle) {
 	return bb_sound_get(handle, "GetSoundRangeNear")->range_near;
 }
 
-float bb_get_sound_range_far(int32_t handle)
-{
+float bb_get_sound_range_far(int32_t handle) {
 	return bb_sound_get(handle, "GetSoundRangeFar")->range_far;
 }
 
 // The range of one channel, heard from the next update of the sounds.
-void bb_channel_range(int32_t handle, float inner, float outer)
-{
-	bb_range_check(inner, outer, "ChannelRange: the distances can't be below 0",
-	               "ChannelRange: the far distance has to be past the near one, or 0 for no end");
+void bb_channel_range(int32_t handle, float inner, float outer) {
+	bb_range_check(inner, outer, "ChannelRange: the distances can't be below 0", "ChannelRange: the far distance has to be past the near one, or 0 for no end");
 	bb_channel* channel = bb_channel_get(handle, "ChannelRange");
 	if (channel) {
 		channel->range_near = inner;
-		channel->range_far  = outer;
+		channel->range_far = outer;
 	}
 }
 
-float bb_get_channel_range_near(int32_t handle)
-{
+float bb_get_channel_range_near(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelRangeNear");
 	return channel ? channel->range_near : 0.0f;
 }
 
-float bb_get_channel_range_far(int32_t handle)
-{
+float bb_get_channel_range_far(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelRangeFar");
 	return channel ? channel->range_far : 0.0f;
 }
 
 // Where the listener is. Without one (never created, or its entity was freed) it is at the origin, looking down Z, with the options
 // that FMOD starts with (rolloff 1, doppler 1, distance 1), as in the original: sounds of entities still get quieter with distance.
-static void bb_listener_matrix(float* matrix)
-{
+static void bb_listener_matrix(float* matrix) {
 	if (!bb_audio.listener_entity || !bb_entity_world_matrix(bb_audio.listener_entity, matrix)) {
 		memset(matrix, 0, 16 * sizeof(float));
 		matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1.0f;
@@ -1105,8 +1037,7 @@ static void bb_listener_matrix(float* matrix)
 
 // Puts the channel of an entity where the listener hears it: the volume by the distance, the speakers by the side and the pitch by
 // the movement of both.
-static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64 now)
-{
+static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64 now) {
 	float source[16];
 	if (!bb_entity_world_matrix(channel->entity, source)) {
 		// The entity was freed (programs emit from a pivot that they free at once): the sound stays where it started, and the handle is let go
@@ -1116,15 +1047,15 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 	}
 	bb_motion_update(&channel->motion, source + 12, now);
 	float meters_per_unit = bb_fade_value(&bb_audio.listener_distance, now);
-	float rolloff         = bb_fade_value(&bb_audio.listener_rolloff, now);
+	float rolloff = bb_fade_value(&bb_audio.listener_rolloff, now);
 	float dx = source[12] - listener[12], dy = source[13] - listener[13], dz = source[14] - listener[14];
-	float world    = sqrtf(dx * dx + dy * dy + dz * dz); // In units of the world.
-	float distance = world * meters_per_unit;            // In meters.
-	float gain     = bb_range_gain(world, meters_per_unit, rolloff, channel->falloff, channel->range_near, channel->range_far);
+	float world = sqrtf(dx * dx + dy * dy + dz * dz); // In units of the world.
+	float distance = world * meters_per_unit; // In meters.
+	float gain = bb_range_gain(world, meters_per_unit, rolloff, channel->falloff, channel->range_near, channel->range_far);
 	// Listeners and sources are not points: with a radius, the direction to the source is divided by more than the distance, so that
 	// close by it shrinks toward nothing and turns around smoothly as the source passes, instead of flipping within a step.
 	// With no radius this is the distance itself, as before.
-	float r     = bb_fade_value(&bb_audio.listener_radius, now) + channel->radius;
+	float r = bb_fade_value(&bb_audio.listener_radius, now) + channel->radius;
 	float reach = (r > 0.0f) ? sqrtf(world * world + r * r) : world;
 	// The listener's right is the first column of its matrix.
 	float rx = listener[0], ry = listener[1], rz = listener[2];
@@ -1134,7 +1065,7 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 		pan = (dx * rx + dy * ry + dz * rz) / (reach * rl);
 	}
 	channel->gain3d = gain;
-	channel->pan3d  = pan;
+	channel->pan3d = pan;
 	channel->meters = distance;
 	bb_channel_apply(channel);
 	bb_channel_air(channel, distance, now);
@@ -1145,9 +1076,9 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 		float ux = dx / reach, uy = dy / reach, uz = dz / reach;
 		float* sv = channel->motion.speed;
 		float* lv = bb_audio.listener_motion.speed;
-		float  source_away      = (sv[0] * ux + sv[1] * uy + sv[2] * uz) * meters_per_unit;
-		float  listener_toward  = (lv[0] * ux + lv[1] * uy + lv[2] * uz) * meters_per_unit;
-		float  scale            = bb_fade_value(&bb_audio.listener_doppler, now) * channel->doppler;
+		float source_away = (sv[0] * ux + sv[1] * uy + sv[2] * uz) * meters_per_unit;
+		float listener_toward = (lv[0] * ux + lv[1] * uy + lv[2] * uz) * meters_per_unit;
+		float scale = bb_fade_value(&bb_audio.listener_doppler, now) * channel->doppler;
 		float wanted = bb_doppler_ratio(listener_toward, source_away, scale, bb_fade_value(&bb_audio.speed_of_sound, now));
 		if (!channel->shift_time) {
 			channel->shift = 1.0f;
@@ -1161,8 +1092,7 @@ static void bb_channel_follow(bb_channel* channel, const float* listener, Uint64
 }
 
 // The first volume of a sound that is emitted: it is quiet from the first sample, not after the next frame.
-static void bb_channel_start_3d(bb_channel* channel)
-{
+static void bb_channel_start_3d(bb_channel* channel) {
 	float listener[16];
 	bb_listener_matrix(listener);
 	Uint64 now = SDL_GetTicksNS();
@@ -1172,8 +1102,7 @@ static void bb_channel_start_3d(bb_channel* channel)
 
 // Sounds that come from an entity get quieter with distance, move between the speakers and are shifted in pitch when they or
 // the listener move. Called by every frame (RenderWorld, UpdateWorld, Flip) and Delay, at most every 2 ms.
-void bb_sound_update(void)
-{
+void bb_sound_update(void) {
 	if (!bb_audio.mixer) {
 		return;
 	}
@@ -1209,10 +1138,9 @@ void bb_sound_update(void)
 #define BB_BUS_TAIL_NS 5500000000ull
 
 // Puts a volume on a block of interleaved samples, gliding from the volume the last block ended at.
-static void bb_bus_ramp(bb_bus_mix* mix, float gain, float* pcm, int samples, int channels)
-{
+static void bb_bus_ramp(bb_bus_mix* mix, float gain, float* pcm, int samples, int channels) {
 	float from = mix->known ? mix->last : gain;
-	mix->last  = gain;
+	mix->last = gain;
 	mix->known = 1;
 	if ((from == 1.0f) && (gain == 1.0f)) {
 		return;
@@ -1226,21 +1154,19 @@ static void bb_bus_ramp(bb_bus_mix* mix, float gain, float* pcm, int samples, in
 	}
 }
 
-static int bb_bus_room(bb_bus_mix* mix, int samples)
-{
+static int bb_bus_room(bb_bus_mix* mix, int samples) {
 	if (mix->buffer_cap < samples) {
 		float* grown = (float*)SDL_realloc(mix->buffer, (size_t)samples * sizeof(float));
 		if (!grown) {
 			return 0;
 		}
-		mix->buffer     = grown;
+		mix->buffer = grown;
 		mix->buffer_cap = samples;
 	}
 	return 1;
 }
 
-static void SDLCALL bb_bus_group_mixed(void* userdata, MIX_Group* group, const SDL_AudioSpec* spec, float* pcm, int samples)
-{
+static void SDLCALL bb_bus_group_mixed(void* userdata, MIX_Group* group, const SDL_AudioSpec* spec, float* pcm, int samples) {
 	(void)group;
 	(void)spec;
 	bb_bus_mix* mix = (bb_bus_mix*)userdata;
@@ -1251,19 +1177,17 @@ static void SDLCALL bb_bus_group_mixed(void* userdata, MIX_Group* group, const S
 	memset(pcm, 0, (size_t)samples * sizeof(float));
 }
 
-static float bb_bus_peak(const float* pcm, int samples)
-{
+static float bb_bus_peak(const float* pcm, int samples) {
 	float peak = 0.0f;
 	for (int i = 0; i < samples; i++) {
 		float level = fabsf(pcm[i]);
-		peak        = level > peak ? level : peak;
+		peak = level > peak ? level : peak;
 	}
 	return peak;
 }
 
 // Runs the effects of a bus on a block, unless it and they were silent for long enough.
-static void bb_bus_effects(bb_bus_mix* mix, float* pcm, int samples, const SDL_AudioSpec* spec, Uint64 now, Uint64 length)
-{
+static void bb_bus_effects(bb_bus_mix* mix, float* pcm, int samples, const SDL_AudioSpec* spec, Uint64 now, Uint64 length) {
 	if (!mix->chain) {
 		return;
 	}
@@ -1283,8 +1207,7 @@ static void bb_bus_effects(bb_bus_mix* mix, float* pcm, int samples, const SDL_A
 }
 
 // Adds what channels sent to a bus in this block to its buffer, and empties what they sent.
-static void bb_bus_take_sends(bb_bus_mix* mix, float* pcm, int samples, int channels)
-{
+static void bb_bus_take_sends(bb_bus_mix* mix, float* pcm, int samples, int channels) {
 	if (!mix->sent) {
 		return;
 	}
@@ -1299,15 +1222,14 @@ static void bb_bus_take_sends(bb_bus_mix* mix, float* pcm, int samples, int chan
 	mix->sent = 0;
 }
 
-static void SDLCALL bb_bus_master_mixed(void* userdata, MIX_Mixer* mixer, const SDL_AudioSpec* spec, float* pcm, int samples)
-{
+static void SDLCALL bb_bus_master_mixed(void* userdata, MIX_Mixer* mixer, const SDL_AudioSpec* spec, float* pcm, int samples) {
 	(void)mixer;
 	bb_bus_mix* master = (bb_bus_mix*)userdata;
-	Uint64      now    = SDL_GetTicksNS();
-	int         frames = spec->channels > 0 ? samples / spec->channels : 0;
-	Uint64      length = (spec->freq > 0) ? (Uint64)frames * UINT64_C(1000000000) / (Uint64)spec->freq : 0;
-	int         deepest = 0;
-	master->channels    = spec->channels;
+	Uint64 now = SDL_GetTicksNS();
+	int frames = spec->channels > 0 ? samples / spec->channels : 0;
+	Uint64 length = (spec->freq > 0) ? (Uint64)frames * UINT64_C(1000000000) / (Uint64)spec->freq : 0;
+	int deepest = 0;
+	master->channels = spec->channels;
 	for (bb_bus_mix* mix = master->others; mix; mix = mix->others) {
 		mix->depth = 0;
 		for (bb_bus_mix* up = mix; up->parent; up = up->parent) {
@@ -1350,44 +1272,39 @@ static void SDLCALL bb_bus_master_mixed(void* userdata, MIX_Mixer* mixer, const 
 	}
 }
 
-static void bb_bus_lock(void)
-{
+static void bb_bus_lock(void) {
 	if (bb_audio.mixer) {
 		MIX_LockMixer(bb_audio.mixer);
 	}
 }
 
-static void bb_bus_unlock(void)
-{
+static void bb_bus_unlock(void) {
 	if (bb_audio.mixer) {
 		MIX_UnlockMixer(bb_audio.mixer);
 	}
 }
 
 // The table of buses, with the master bus in it, made the first time a bus command is used.
-static void bb_bus_table(void)
-{
+static void bb_bus_table(void) {
 	if (bb_audio.bus_count) {
 		return;
 	}
-	bb_audio.bus_cap   = 8;
-	bb_audio.buses     = (bb_bus*)bb_malloc_or_fail((size_t)bb_audio.bus_cap * sizeof(bb_bus));
+	bb_audio.bus_cap = 8;
+	bb_audio.buses = (bb_bus*)bb_malloc_or_fail((size_t)bb_audio.bus_cap * sizeof(bb_bus));
 	memset(bb_audio.buses, 0, (size_t)bb_audio.bus_cap * sizeof(bb_bus));
 	bb_audio.bus_count = 1;
-	bb_bus* master     = &bb_audio.buses[0];
-	master->used       = 1;
-	master->mix        = (bb_bus_mix*)bb_malloc_or_fail(sizeof(bb_bus_mix));
+	bb_bus* master = &bb_audio.buses[0];
+	master->used = 1;
+	master->mix = (bb_bus_mix*)bb_malloc_or_fail(sizeof(bb_bus_mix));
 	memset(master->mix, 0, sizeof(bb_bus_mix));
 	bb_fade_set(&master->mix->volume, 1.0f);
 }
 
-static int bb_bus_valid(int32_t bus)
-{
+static int bb_bus_valid(int32_t bus) {
 	return (bus >= 0) && ((uint32_t)bus < bb_audio.bus_count) && bb_audio.buses[bus].used;
 }
 
-static bb_bus* bb_bus_get(int32_t bus, const char* what)
-{
+static bb_bus* bb_bus_get(int32_t bus, const char* what) {
 	bb_bus_table();
 	if (!bb_bus_valid(bus)) {
 		bb_handle_error(what, "audio bus", bus);
@@ -1395,8 +1312,7 @@ static bb_bus* bb_bus_get(int32_t bus, const char* what)
 	return &bb_audio.buses[bus];
 }
 
-static int bb_bus_paused(int32_t bus)
-{
+static int bb_bus_paused(int32_t bus) {
 	for (uint32_t guard = 0; bb_bus_valid(bus) && guard < bb_audio.bus_count; guard++) {
 		if (bb_audio.buses[bus].paused) {
 			return 1;
@@ -1410,8 +1326,7 @@ static int bb_bus_paused(int32_t bus)
 }
 
 // Whether `bus` is `ancestor` or feeds into it, through any number of buses.
-static int bb_bus_under(int32_t bus, int32_t ancestor)
-{
+static int bb_bus_under(int32_t bus, int32_t ancestor) {
 	for (uint32_t guard = 0; bb_bus_valid(bus) && guard <= bb_audio.bus_count; guard++) {
 		if (bus == ancestor) {
 			return 1;
@@ -1425,8 +1340,7 @@ static int bb_bus_under(int32_t bus, int32_t ancestor)
 }
 
 // The buses are mixed in the callback of the final mix, once any bus was used, also when the sound device is opened after that.
-static void bb_bus_hook_master(void)
-{
+static void bb_bus_hook_master(void) {
 	if (bb_audio.mixer && bb_audio.bus_count && !bb_audio.master_hooked) {
 		SDL_AudioSpec spec;
 		if (MIX_GetMixerFormat(bb_audio.mixer, &spec)) {
@@ -1437,8 +1351,7 @@ static void bb_bus_hook_master(void)
 	}
 }
 
-static MIX_Group* bb_bus_group(int32_t handle)
-{
+static MIX_Group* bb_bus_group(int32_t handle) {
 	if (!bb_audio.mixer || (handle == 0) || !bb_bus_valid(handle)) {
 		return NULL;
 	}
@@ -1453,8 +1366,7 @@ static MIX_Group* bb_bus_group(int32_t handle)
 	return bus->group;
 }
 
-int32_t bb_create_audio_bus(int32_t parent)
-{
+int32_t bb_create_audio_bus(int32_t parent) {
 	bb_bus_get(parent, "CreateAudioBus");
 	int32_t slot = 0;
 	for (uint32_t i = 1; i < bb_audio.bus_count; i++) {
@@ -1478,21 +1390,20 @@ int32_t bb_create_audio_bus(int32_t parent)
 	bb_fade_set(&mix->volume, 1.0f);
 	bb_bus_mix* master = bb_audio.buses[0].mix;
 	bb_bus_lock();
-	mix->parent    = bb_audio.buses[parent].mix;
-	mix->others    = master->others;
+	mix->parent = bb_audio.buses[parent].mix;
+	mix->others = master->others;
 	master->others = mix;
 	bb_bus_unlock();
 	bb_bus* bus = &bb_audio.buses[slot];
 	memset(bus, 0, sizeof(*bus));
-	bus->used   = 1;
+	bus->used = 1;
 	bus->parent = parent;
-	bus->mix    = mix;
+	bus->mix = mix;
 	return slot;
 }
 
 // Pauses or resumes the tracks of every channel on a bus and the buses that feed it, as their buses and they themselves say.
-static void bb_bus_update_pause(int32_t handle)
-{
+static void bb_bus_update_pause(int32_t handle) {
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		bb_channel* channel = &bb_audio.channels[i];
 		if (!channel->used || !bb_bus_under(channel->bus, handle)) {
@@ -1507,12 +1418,11 @@ static void bb_bus_update_pause(int32_t handle)
 }
 
 // Its channels, child buses and sounds go to its parent, which also takes over playing them without a gap.
-void bb_free_audio_bus(int32_t handle)
-{
+void bb_free_audio_bus(int32_t handle) {
 	if (handle == 0) {
 		return;
 	}
-	bb_bus* bus    = bb_bus_get(handle, "FreeAudioBus");
+	bb_bus* bus = bb_bus_get(handle, "FreeAudioBus");
 	int32_t parent = bus->parent;
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && (bb_audio.channels[i].bus == handle)) {
@@ -1524,7 +1434,7 @@ void bb_free_audio_bus(int32_t handle)
 	bb_bus_lock();
 	for (uint32_t i = 1; i < bb_audio.bus_count; i++) {
 		if (bb_audio.buses[i].used && (bb_audio.buses[i].parent == handle)) {
-			bb_audio.buses[i].parent      = parent;
+			bb_audio.buses[i].parent = parent;
 			bb_audio.buses[i].mix->parent = bb_audio.buses[parent].mix;
 		}
 	}
@@ -1583,8 +1493,7 @@ void bb_free_audio_bus(int32_t handle)
 	bb_bus_update_pause(parent);
 }
 
-void bb_audio_bus_parent(int32_t handle, int32_t parent)
-{
+void bb_audio_bus_parent(int32_t handle, int32_t parent) {
 	if (handle == 0) {
 		bb_runtime_error("AudioBusParent: the master bus feeds nothing");
 	}
@@ -1600,13 +1509,11 @@ void bb_audio_bus_parent(int32_t handle, int32_t parent)
 	bb_bus_update_pause(handle);
 }
 
-int32_t bb_get_audio_bus_parent(int32_t handle)
-{
+int32_t bb_get_audio_bus_parent(int32_t handle) {
 	return bb_bus_get(handle, "GetAudioBusParent")->parent;
 }
 
-void bb_audio_bus_volume(int32_t handle, float volume, int32_t milliseconds)
-{
+void bb_audio_bus_volume(int32_t handle, float volume, int32_t milliseconds) {
 	bb_bus* bus = bb_bus_get(handle, "AudioBusVolume");
 	if (!(volume >= 0.0f)) {
 		bb_runtime_error("AudioBusVolume: the volume can't be below 0");
@@ -1620,26 +1527,22 @@ void bb_audio_bus_volume(int32_t handle, float volume, int32_t milliseconds)
 	bb_bus_unlock();
 }
 
-float bb_get_audio_bus_volume(int32_t handle)
-{
+float bb_get_audio_bus_volume(int32_t handle) {
 	bb_bus* bus = bb_bus_get(handle, "GetAudioBusVolume");
 	return bb_fade_value(&bus->mix->volume, SDL_GetTicksNS());
 }
 
-void bb_pause_audio_bus(int32_t handle)
-{
+void bb_pause_audio_bus(int32_t handle) {
 	bb_bus_get(handle, "PauseAudioBus")->paused = 1;
 	bb_bus_update_pause(handle);
 }
 
-void bb_resume_audio_bus(int32_t handle)
-{
+void bb_resume_audio_bus(int32_t handle) {
 	bb_bus_get(handle, "ResumeAudioBus")->paused = 0;
 	bb_bus_update_pause(handle);
 }
 
-void bb_stop_audio_bus(int32_t handle)
-{
+void bb_stop_audio_bus(int32_t handle) {
 	bb_bus_get(handle, "StopAudioBus");
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
 		if (bb_audio.channels[i].used && !bb_audio.channels[i].movie && bb_bus_under(bb_audio.channels[i].bus, handle)) {
@@ -1648,8 +1551,7 @@ void bb_stop_audio_bus(int32_t handle)
 	}
 }
 
-void bb_channel_bus(int32_t handle, int32_t bus)
-{
+void bb_channel_bus(int32_t handle, int32_t bus) {
 	bb_bus_get(bus, "ChannelBus");
 	bb_channel* channel = bb_channel_get(handle, "ChannelBus");
 	if (channel) {
@@ -1663,14 +1565,12 @@ void bb_channel_bus(int32_t handle, int32_t bus)
 	}
 }
 
-int32_t bb_get_channel_bus(int32_t handle)
-{
+int32_t bb_get_channel_bus(int32_t handle) {
 	bb_channel* channel = bb_channel_get(handle, "GetChannelBus");
 	return channel ? channel->bus : 0;
 }
 
-void bb_sound_bus(int32_t handle, int32_t bus)
-{
+void bb_sound_bus(int32_t handle, int32_t bus) {
 	bb_bus_get(bus, "SoundBus");
 	bb_sound* sound = bb_sound_get(handle, "SoundBus");
 	if (handle) {
@@ -1678,8 +1578,7 @@ void bb_sound_bus(int32_t handle, int32_t bus)
 	}
 }
 
-void bb_music_bus(int32_t bus)
-{
+void bb_music_bus(int32_t bus) {
 	bb_bus_get(bus, "MusicBus");
 	bb_audio.music_bus = bus;
 }
@@ -1690,14 +1589,12 @@ void bb_music_bus(int32_t bus)
 // An effect sits in the chain of a bus and runs on everything the bus mixes (audio/effects.c). Its parameters are numbered constants
 // (BB_EFFECTPARAM_* in audio.bb), shared by all types, and each type takes only its own.
 
-static int32_t bb_effect_slot(int32_t handle)
-{
+static int32_t bb_effect_slot(int32_t handle) {
 	int32_t slot = handle - BB_EFFECT_HANDLES;
 	return ((handle >= BB_EFFECT_HANDLES) && ((uint32_t)slot < bb_audio.effect_count) && bb_audio.effects[slot].used) ? slot : -1;
 }
 
-static bb_effect* bb_effect_get(int32_t handle, const char* what)
-{
+static bb_effect* bb_effect_get(int32_t handle, const char* what) {
 	int32_t slot = bb_effect_slot(handle);
 	if (slot < 0) {
 		bb_handle_error(what, "audio effect", handle);
@@ -1706,20 +1603,18 @@ static bb_effect* bb_effect_get(int32_t handle, const char* what)
 }
 
 // The checks of a parameter number, for the effect it is meant for.
-static void bb_effect_param_check(const bb_effect* effect, int32_t param, const char* what)
-{
+static void bb_effect_param_check(const bb_effect* effect, int32_t param, const char* what) {
 	char message[256];
-	int  type = bb_fx_type(effect->fx);
+	int type = bb_fx_type(effect->fx);
 	if (param == 0) {
 		snprintf(message, sizeof(message),
-		         "%s: the parameter is 0, which is none. The parameters are BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS (1 to 18), from "
-		         "Include \"<audio.bb>\"; a name that is not included is a new variable that is 0",
-		         what);
+				 "%s: the parameter is 0, which is none. The parameters are BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS (1 to 18), from "
+				 "Include \"<audio.bb>\"; a name that is not included is a new variable that is 0",
+				 what);
 		bb_runtime_error(message);
 	}
 	if ((param < 1) || (param > BB_FXP_COUNT)) {
-		snprintf(message, sizeof(message), "%s: the parameter has to be 1 to 18 (BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS), not %d", what,
-		         (int)param);
+		snprintf(message, sizeof(message), "%s: the parameter has to be 1 to 18 (BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS), not %d", what, (int)param);
 		bb_runtime_error(message);
 	}
 	if (!bb_fx_has(type, param)) {
@@ -1728,32 +1623,28 @@ static void bb_effect_param_check(const bb_effect* effect, int32_t param, const 
 	}
 }
 
-static void bb_effect_value_check(int32_t param, float value, const char* what)
-{
+static void bb_effect_value_check(int32_t param, float value, const char* what) {
 	float low, high;
 	if (!bb_fx_in_range(param, value, &low, &high)) {
 		char message[256];
-		snprintf(message, sizeof(message), "%s: %s (%d) has to be %g to %g, not %g", what, bb_fx_param_name(param), (int)param, (double)low,
-		         (double)high, (double)value);
+		snprintf(message, sizeof(message), "%s: %s (%d) has to be %g to %g, not %g", what, bb_fx_param_name(param), (int)param, (double)low, (double)high, (double)value);
 		bb_runtime_error(message);
 	}
 }
 
 // The checks of AddAudioEffect and AddChannelEffect, and a slot for the new effect. A slot whose channel ended is used again, like the
 // slot of a channel that ended is.
-static int32_t bb_effect_new(int32_t type, int32_t position, const char* what)
-{
+static int32_t bb_effect_new(int32_t type, int32_t position, const char* what) {
 	char message[256];
 	if (type == 0) {
 		snprintf(message, sizeof(message),
-		         "%s: the effect type is 0, which is none. The types are BB_EFFECT_LOWPASS to BB_EFFECT_LOFI (1 to 12), from Include "
-		         "\"<audio.bb>\"; a name that is not included is a new variable that is 0",
-		         what);
+				 "%s: the effect type is 0, which is none. The types are BB_EFFECT_LOWPASS to BB_EFFECT_LOFI (1 to 12), from Include "
+				 "\"<audio.bb>\"; a name that is not included is a new variable that is 0",
+				 what);
 		bb_runtime_error(message);
 	}
 	if ((type < 1) || (type > BB_FX_TYPES)) {
-		snprintf(message, sizeof(message), "%s: the effect type has to be 1 to 12 (BB_EFFECT_LOWPASS to BB_EFFECT_LOFI), not %d", what,
-		         (int)type);
+		snprintf(message, sizeof(message), "%s: the effect type has to be 1 to 12 (BB_EFFECT_LOWPASS to BB_EFFECT_LOFI), not %d", what, (int)type);
 		bb_runtime_error(message);
 	}
 	if (position < -1) {
@@ -1776,31 +1667,29 @@ static int32_t bb_effect_new(int32_t type, int32_t position, const char* what)
 	if (slot < 0) {
 		if (bb_audio.effect_count >= bb_audio.effect_cap) {
 			bb_audio.effect_cap = bb_audio.effect_cap ? bb_audio.effect_cap * 2 : 16;
-			bb_audio.effects    = (bb_effect*)bb_realloc_or_fail(bb_audio.effects, (size_t)bb_audio.effect_cap * sizeof(bb_effect));
+			bb_audio.effects = (bb_effect*)bb_realloc_or_fail(bb_audio.effects, (size_t)bb_audio.effect_cap * sizeof(bb_effect));
 		}
 		slot = (int32_t)bb_audio.effect_count++;
 	}
 	bb_effect* effect = &bb_audio.effects[slot];
 	memset(effect, 0, sizeof(*effect));
 	effect->used = 1;
-	effect->fx   = bb_fx_create(type);
+	effect->fx = bb_fx_create(type);
 	return slot;
 }
 
 // Puts an effect into a chain, at the end or before `position`. With the mixer locked.
-static void bb_effect_link(bb_fx** chain, bb_fx* fx, int32_t position)
-{
+static void bb_effect_link(bb_fx** chain, bb_fx* fx, int32_t position) {
 	bb_fx** link = chain;
 	for (int32_t i = 0; *link && ((position < 0) || (i < position)); i++) {
 		link = bb_fx_next(*link);
 	}
 	*bb_fx_next(fx) = *link;
-	*link           = fx;
+	*link = fx;
 }
 
 // Takes an effect out of a chain. With the mixer locked.
-static void bb_effect_unlink(bb_fx** chain, bb_fx* fx)
-{
+static void bb_effect_unlink(bb_fx** chain, bb_fx* fx) {
 	for (bb_fx** link = chain; *link; link = bb_fx_next(*link)) {
 		if (*link == fx) {
 			*link = *bb_fx_next(fx);
@@ -1810,9 +1699,8 @@ static void bb_effect_unlink(bb_fx** chain, bb_fx* fx)
 	*bb_fx_next(fx) = NULL;
 }
 
-int32_t bb_add_audio_effect(int32_t handle, int32_t type, int32_t position)
-{
-	bb_bus* bus  = bb_bus_get(handle, "AddAudioEffect");
+int32_t bb_add_audio_effect(int32_t handle, int32_t type, int32_t position) {
+	bb_bus* bus = bb_bus_get(handle, "AddAudioEffect");
 	int32_t slot = bb_effect_new(type, position, "AddAudioEffect");
 	bb_audio.effects[slot].bus = handle;
 	bb_bus_hook_master();
@@ -1823,8 +1711,7 @@ int32_t bb_add_audio_effect(int32_t handle, int32_t type, int32_t position)
 }
 
 // Lets go of an effect that is no longer in a chain.
-static void bb_effect_forget(int32_t slot)
-{
+static void bb_effect_forget(int32_t slot) {
 	int32_t handle = BB_EFFECT_HANDLES + slot;
 	bb_scenes_forget(BB_SCENE_EFFECT_PARAM, handle);
 	bb_scenes_forget(BB_SCENE_EFFECT_BYPASS, handle);
@@ -1832,8 +1719,7 @@ static void bb_effect_forget(int32_t slot)
 	memset(&bb_audio.effects[slot], 0, sizeof(bb_effect));
 }
 
-void bb_free_audio_effect(int32_t handle)
-{
+void bb_free_audio_effect(int32_t handle) {
 	if (handle == 0) {
 		return;
 	}
@@ -1860,16 +1746,15 @@ void bb_free_audio_effect(int32_t handle)
 // How far the cutoff of air absorption falls: at an amount of 1 it is 20 kHz at 100 meters, 2 kHz at 1 km, 200 Hz at 10 km.
 #define BB_AIR_CUTOFF_METERS 2000000.0f
 
-static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SDL_AudioSpec* spec, float* pcm, int samples)
-{
+static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SDL_AudioSpec* spec, float* pcm, int samples) {
 	(void)track;
-	bb_channel_mix* mix      = (bb_channel_mix*)userdata;
-	int             channels = spec->channels;
+	bb_channel_mix* mix = (bb_channel_mix*)userdata;
+	int channels = spec->channels;
 	if ((channels <= 0) || (spec->freq <= 0)) {
 		return;
 	}
-	int    frames = samples / channels;
-	Uint64 now    = SDL_GetTicksNS();
+	int frames = samples / channels;
+	Uint64 now = SDL_GetTicksNS();
 	Uint64 length = (Uint64)frames * UINT64_C(1000000000) / (Uint64)spec->freq;
 	if (mix->air) {
 		bb_fx_run(mix->air, pcm, frames, channels, spec->freq, now, length);
@@ -1879,8 +1764,8 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 	}
 	int device = mix->master ? mix->master->channels : 0;
 	for (int slot = 0; (slot < BB_CHANNEL_SENDS) && (device > 0); slot++) {
-		bb_send*    send = &mix->sends[slot];
-		bb_bus_mix* bus  = send->bus;
+		bb_send* send = &mix->sends[slot];
+		bb_bus_mix* bus = send->bus;
 		if (!bus) {
 			continue;
 		}
@@ -1899,12 +1784,12 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 				continue;
 			}
 			memset(grown + bus->send_cap, 0, (size_t)(need - bus->send_cap) * sizeof(float));
-			bus->send     = grown;
+			bus->send = grown;
 			bus->send_cap = need;
 		}
 		// The same panning as SDL3_mixer's: a stereo track goes to the front pair, a mono one (on a mono device) gets half of each side.
 		for (int frame = 0; frame < frames; frame++) {
-			float  gain_now   = (frames > 1) ? from + (to - from) * (float)frame / (float)(frames - 1) : to;
+			float gain_now = (frames > 1) ? from + (to - from) * (float)frame / (float)(frames - 1) : to;
 			float* dst = bus->send + frame * device;
 			if (channels >= 2) {
 				dst[0] += pcm[frame * channels] * mix->left * gain_now;
@@ -1916,19 +1801,18 @@ static void SDLCALL bb_channel_cooked(void* userdata, MIX_Track* track, const SD
 			}
 		}
 		bus->send_channels = device;
-		bus->sent          = frames > bus->sent ? frames : bus->sent;
+		bus->sent = frames > bus->sent ? frames : bus->sent;
 	}
 }
 
 // The part of the channel that its track's callback reads, made with the first effect, send or air absorption.
-static bb_channel_mix* bb_channel_mix_get(bb_channel* channel)
-{
+static bb_channel_mix* bb_channel_mix_get(bb_channel* channel) {
 	if (!channel->mix) {
 		bb_bus_table();
 		bb_channel_mix* mix = (bb_channel_mix*)bb_malloc_or_fail(sizeof(bb_channel_mix));
 		memset(mix, 0, sizeof(*mix));
-		mix->left   = 1.0f;
-		mix->right  = 1.0f;
+		mix->left = 1.0f;
+		mix->right = 1.0f;
 		mix->master = bb_audio.buses[0].mix;
 		channel->mix = mix;
 		bb_channel_apply(channel); // Its pan.
@@ -1938,8 +1822,7 @@ static bb_channel_mix* bb_channel_mix_get(bb_channel* channel)
 }
 
 // The effects of a channel that is let go of end, and what it holds goes with it. The track is gone already.
-static void bb_channel_mix_free(int32_t slot)
-{
+static void bb_channel_mix_free(int32_t slot) {
 	bb_channel* channel = &bb_audio.channels[slot];
 	if (!channel->mix) {
 		return;
@@ -1948,7 +1831,7 @@ static void bb_channel_mix_free(int32_t slot)
 		bb_effect* effect = &bb_audio.effects[i];
 		if (effect->used && !effect->ended && (effect->channel == slot)) {
 			*bb_fx_next(effect->fx) = NULL;
-			effect->ended           = 1;
+			effect->ended = 1;
 		}
 	}
 	bb_fx_free(channel->mix->air);
@@ -1958,17 +1841,16 @@ static void bb_channel_mix_free(int32_t slot)
 
 // The channel of an effect handle: an effect on a channel that ended, or on none (no sound device), still takes its commands, which then
 // change nothing that is heard, like channel commands on a channel that ended.
-int32_t bb_add_channel_effect(int32_t handle, int32_t type, int32_t position)
-{
+int32_t bb_add_channel_effect(int32_t handle, int32_t type, int32_t position) {
 	bb_channel* channel = bb_channel_get(handle, "AddChannelEffect");
-	int32_t     slot    = bb_effect_new(type, position, "AddChannelEffect");
-	bb_effect*  effect  = &bb_audio.effects[slot];
-	effect->bus         = -1;
+	int32_t slot = bb_effect_new(type, position, "AddChannelEffect");
+	bb_effect* effect = &bb_audio.effects[slot];
+	effect->bus = -1;
 	if (!channel) {
 		effect->ended = 1;
 		return BB_EFFECT_HANDLES + slot;
 	}
-	effect->channel     = handle;
+	effect->channel = handle;
 	bb_channel_mix* mix = bb_channel_mix_get(channel);
 	bb_bus_lock();
 	bb_effect_link(&mix->chain, effect->fx, position);
@@ -1976,8 +1858,7 @@ int32_t bb_add_channel_effect(int32_t handle, int32_t type, int32_t position)
 	return BB_EFFECT_HANDLES + slot;
 }
 
-void bb_channel_send(int32_t handle, int32_t bus, float level)
-{
+void bb_channel_send(int32_t handle, int32_t bus, float level) {
 	bb_bus_get(bus, "ChannelSend");
 	if (!(level >= 0.0f)) {
 		bb_runtime_error("ChannelSend: the level can't be below 0");
@@ -1989,9 +1870,9 @@ void bb_channel_send(int32_t handle, int32_t bus, float level)
 	if (!channel->mix && (level == 0.0f)) {
 		return;
 	}
-	bb_channel_mix* mix    = bb_channel_mix_get(channel);
-	bb_bus_mix*     target = bb_audio.buses[bus].mix;
-	bb_send*        send   = NULL;
+	bb_channel_mix* mix = bb_channel_mix_get(channel);
+	bb_bus_mix* target = bb_audio.buses[bus].mix;
+	bb_send* send = NULL;
 	for (int slot = 0; slot < BB_CHANNEL_SENDS; slot++) {
 		send = (mix->sends[slot].bus == target) ? &mix->sends[slot] : send;
 	}
@@ -2007,15 +1888,14 @@ void bb_channel_send(int32_t handle, int32_t bus, float level)
 	bb_bus_hook_master();
 	bb_bus_lock();
 	if (send->bus != target) {
-		send->bus  = target;
+		send->bus = target;
 		send->last = 0.0f; // It fades in over the next block, and a removed one fades out, so neither clicks.
 	}
 	send->level = level;
 	bb_bus_unlock();
 }
 
-float bb_get_channel_send(int32_t handle, int32_t bus)
-{
+float bb_get_channel_send(int32_t handle, int32_t bus) {
 	bb_bus_get(bus, "GetChannelSend");
 	bb_channel* channel = bb_channel_get(handle, "GetChannelSend");
 	if (!channel || !channel->mix) {
@@ -2029,22 +1909,20 @@ float bb_get_channel_send(int32_t handle, int32_t bus)
 }
 
 // Moves the cutoff of a channel's air absorption to where its distance puts it.
-static void bb_channel_air(bb_channel* channel, float meters, Uint64 now)
-{
+static void bb_channel_air(bb_channel* channel, float meters, Uint64 now) {
 	if (!channel->mix || !channel->mix->air) {
 		return;
 	}
 	float amount = bb_audio.air_absorption;
 	float cutoff = (amount * meters > 0.0f) ? BB_AIR_CUTOFF_METERS / (amount * meters) : 100000.0f;
-	cutoff       = bb_clamp(cutoff, 20.0f, 100000.0f);
+	cutoff = bb_clamp(cutoff, 20.0f, 100000.0f);
 	bb_bus_lock();
 	bb_fx_set(channel->mix->air, BB_FXP_FREQUENCY, cutoff, now, 0);
 	bb_bus_unlock();
 }
 
 // Gives an emitted channel the low-pass of air absorption when there is some, or turns it off.
-static void bb_channel_air_start(bb_channel* channel)
-{
+static void bb_channel_air_start(bb_channel* channel) {
 	if (!channel->track) {
 		return;
 	}
@@ -2067,8 +1945,7 @@ static void bb_channel_air_start(bb_channel* channel)
 	}
 }
 
-void bb_listener_air_absorption(float amount)
-{
+void bb_listener_air_absorption(float amount) {
 	if (!(amount >= 0.0f)) {
 		bb_runtime_error("ListenerAirAbsorption: the amount can't be below 0");
 	}
@@ -2086,13 +1963,11 @@ void bb_listener_air_absorption(float amount)
 	}
 }
 
-float bb_get_listener_air_absorption(void)
-{
+float bb_get_listener_air_absorption(void) {
 	return bb_audio.air_absorption;
 }
 
-void bb_audio_effect_param(int32_t handle, int32_t param, float value, int32_t milliseconds)
-{
+void bb_audio_effect_param(int32_t handle, int32_t param, float value, int32_t milliseconds) {
 	bb_effect* effect = bb_effect_get(handle, "AudioEffectParam");
 	bb_effect_param_check(effect, param, "AudioEffectParam");
 	bb_effect_value_check(param, value, "AudioEffectParam");
@@ -2102,15 +1977,13 @@ void bb_audio_effect_param(int32_t handle, int32_t param, float value, int32_t m
 	bb_bus_unlock();
 }
 
-float bb_get_audio_effect_param(int32_t handle, int32_t param)
-{
+float bb_get_audio_effect_param(int32_t handle, int32_t param) {
 	bb_effect* effect = bb_effect_get(handle, "GetAudioEffectParam");
 	bb_effect_param_check(effect, param, "GetAudioEffectParam");
 	return bb_fx_get(effect->fx, param, SDL_GetTicksNS());
 }
 
-void bb_audio_effect_bypass(int32_t handle, int32_t bypass)
-{
+void bb_audio_effect_bypass(int32_t handle, int32_t bypass) {
 	bb_effect* effect = bb_effect_get(handle, "AudioEffectBypass");
 	bb_bus_lock();
 	bb_fx_bypass(effect->fx, bypass != 0);
@@ -2123,22 +1996,20 @@ void bb_audio_effect_bypass(int32_t handle, int32_t bypass)
 // A scene holds values for buses, bus effects and the listener, and sets them (with a fade) when it is applied. It holds only what was set
 // in it, so applying one leaves everything else alone.
 
-#define BB_LISTENER_ROLLOFF      1
-#define BB_LISTENER_DOPPLER      2
-#define BB_LISTENER_DISTANCE     3
+#define BB_LISTENER_ROLLOFF 1
+#define BB_LISTENER_DOPPLER 2
+#define BB_LISTENER_DISTANCE 3
 #define BB_LISTENER_SPEEDOFSOUND 4
-#define BB_LISTENER_RADIUS       5
+#define BB_LISTENER_RADIUS 5
 
-static bb_scene* bb_scene_get(int32_t handle, const char* what)
-{
+static bb_scene* bb_scene_get(int32_t handle, const char* what) {
 	if ((handle <= 0) || ((uint32_t)handle >= bb_audio.scene_count) || !bb_audio.scenes[handle].used) {
 		bb_handle_error(what, "audio scene", handle);
 	}
 	return &bb_audio.scenes[handle];
 }
 
-static bb_scene_value* bb_scene_find(bb_scene* scene, int kind, int32_t target, int32_t param)
-{
+static bb_scene_value* bb_scene_find(bb_scene* scene, int kind, int32_t target, int32_t param) {
 	for (int32_t i = 0; i < scene->count; i++) {
 		if ((scene->values[i].kind == kind) && (scene->values[i].target == target) && (scene->values[i].param == param)) {
 			return &scene->values[i];
@@ -2147,25 +2018,23 @@ static bb_scene_value* bb_scene_find(bb_scene* scene, int kind, int32_t target, 
 	return NULL;
 }
 
-static void bb_scene_set(bb_scene* scene, int kind, int32_t target, int32_t param, float value)
-{
+static void bb_scene_set(bb_scene* scene, int kind, int32_t target, int32_t param, float value) {
 	bb_scene_value* known = bb_scene_find(scene, kind, target, param);
 	if (!known) {
 		if (scene->count >= scene->cap) {
-			scene->cap    = scene->cap ? scene->cap * 2 : 8;
+			scene->cap = scene->cap ? scene->cap * 2 : 8;
 			scene->values = (bb_scene_value*)bb_realloc_or_fail(scene->values, (size_t)scene->cap * sizeof(bb_scene_value));
 		}
-		known         = &scene->values[scene->count++];
-		known->kind   = kind;
+		known = &scene->values[scene->count++];
+		known->kind = kind;
 		known->target = target;
-		known->param  = param;
+		known->param = param;
 	}
 	known->value = value;
 }
 
 // Forgets every value of the kind for the target (every parameter, for an effect).
-static void bb_scene_remove(bb_scene* scene, int kind, int32_t target)
-{
+static void bb_scene_remove(bb_scene* scene, int kind, int32_t target) {
 	for (int32_t i = 0; i < scene->count;) {
 		if ((scene->values[i].kind == kind) && (scene->values[i].target == target)) {
 			scene->values[i] = scene->values[--scene->count];
@@ -2176,8 +2045,7 @@ static void bb_scene_remove(bb_scene* scene, int kind, int32_t target)
 }
 
 // A bus or effect that is freed drops out of every scene, so that an old scene never touches the one that gets its handle next.
-static void bb_scenes_forget(int kind, int32_t target)
-{
+static void bb_scenes_forget(int kind, int32_t target) {
 	for (uint32_t i = 1; i < bb_audio.scene_count; i++) {
 		if (bb_audio.scenes[i].used) {
 			bb_scene_remove(&bb_audio.scenes[i], kind, target);
@@ -2185,8 +2053,7 @@ static void bb_scenes_forget(int kind, int32_t target)
 	}
 }
 
-int32_t bb_create_audio_scene(void)
-{
+int32_t bb_create_audio_scene(void) {
 	if (!bb_audio.scene_count) {
 		bb_audio.scene_count = 1; // 0 is no scene.
 	}
@@ -2200,7 +2067,7 @@ int32_t bb_create_audio_scene(void)
 	if (!slot) {
 		if (bb_audio.scene_count >= bb_audio.scene_cap) {
 			bb_audio.scene_cap = bb_audio.scene_cap ? bb_audio.scene_cap * 2 : 8;
-			bb_audio.scenes    = (bb_scene*)bb_realloc_or_fail(bb_audio.scenes, (size_t)bb_audio.scene_cap * sizeof(bb_scene));
+			bb_audio.scenes = (bb_scene*)bb_realloc_or_fail(bb_audio.scenes, (size_t)bb_audio.scene_cap * sizeof(bb_scene));
 		}
 		slot = (int32_t)bb_audio.scene_count++;
 	}
@@ -2209,8 +2076,7 @@ int32_t bb_create_audio_scene(void)
 	return slot;
 }
 
-void bb_free_audio_scene(int32_t handle)
-{
+void bb_free_audio_scene(int32_t handle) {
 	if (handle == 0) {
 		return;
 	}
@@ -2219,20 +2085,18 @@ void bb_free_audio_scene(int32_t handle)
 	memset(scene, 0, sizeof(*scene));
 }
 
-int32_t bb_copy_audio_scene(int32_t handle)
-{
+int32_t bb_copy_audio_scene(int32_t handle) {
 	bb_scene_get(handle, "CopyAudioScene");
-	int32_t   copy = bb_create_audio_scene();
+	int32_t copy = bb_create_audio_scene();
 	bb_scene* from = &bb_audio.scenes[handle]; // After the create, which can move the scenes.
-	bb_scene* to   = &bb_audio.scenes[copy];
+	bb_scene* to = &bb_audio.scenes[copy];
 	for (int32_t i = 0; i < from->count; i++) {
 		bb_scene_set(to, from->values[i].kind, from->values[i].target, from->values[i].param, from->values[i].value);
 	}
 	return copy;
 }
 
-void bb_audio_scene_volume(int32_t handle, int32_t bus, float volume)
-{
+void bb_audio_scene_volume(int32_t handle, int32_t bus, float volume) {
 	bb_scene* scene = bb_scene_get(handle, "AudioSceneVolume");
 	bb_bus_get(bus, "AudioSceneVolume");
 	if (!(volume >= 0.0f)) {
@@ -2241,25 +2105,22 @@ void bb_audio_scene_volume(int32_t handle, int32_t bus, float volume)
 	bb_scene_set(scene, BB_SCENE_BUS_VOLUME, bus, 0, volume);
 }
 
-void bb_audio_scene_param(int32_t handle, int32_t target, int32_t param, float value)
-{
-	bb_scene*  scene  = bb_scene_get(handle, "AudioSceneParam");
+void bb_audio_scene_param(int32_t handle, int32_t target, int32_t param, float value) {
+	bb_scene* scene = bb_scene_get(handle, "AudioSceneParam");
 	bb_effect* effect = bb_effect_get(target, "AudioSceneParam");
 	bb_effect_param_check(effect, param, "AudioSceneParam");
 	bb_effect_value_check(param, value, "AudioSceneParam");
 	bb_scene_set(scene, BB_SCENE_EFFECT_PARAM, target, param, value);
 }
 
-void bb_audio_scene_bypass(int32_t handle, int32_t target, int32_t bypass)
-{
+void bb_audio_scene_bypass(int32_t handle, int32_t target, int32_t bypass) {
 	bb_scene* scene = bb_scene_get(handle, "AudioSceneBypass");
 	bb_effect_get(target, "AudioSceneBypass");
 	bb_scene_set(scene, BB_SCENE_EFFECT_BYPASS, target, 0, bypass ? 1.0f : 0.0f);
 }
 
 // The same checks as the setters of the listener make.
-static void bb_listener_setting_check(int32_t setting, float value, const char* what)
-{
+static void bb_listener_setting_check(int32_t setting, float value, const char* what) {
 	char message[192];
 	switch (setting) {
 	case BB_LISTENER_ROLLOFF:
@@ -2278,21 +2139,18 @@ static void bb_listener_setting_check(int32_t setting, float value, const char* 
 		}
 		break;
 	default:
-		snprintf(message, sizeof(message), "%s: the listener setting has to be 1 to 5 (BB_LISTENER_ROLLOFF to BB_LISTENER_RADIUS), not %d", what,
-		         (int)setting);
+		snprintf(message, sizeof(message), "%s: the listener setting has to be 1 to 5 (BB_LISTENER_ROLLOFF to BB_LISTENER_RADIUS), not %d", what, (int)setting);
 		bb_runtime_error(message);
 	}
 }
 
-void bb_audio_scene_listener(int32_t handle, int32_t setting, float value)
-{
+void bb_audio_scene_listener(int32_t handle, int32_t setting, float value) {
 	bb_scene* scene = bb_scene_get(handle, "AudioSceneListener");
 	bb_listener_setting_check(setting, value, "AudioSceneListener");
 	bb_scene_set(scene, BB_SCENE_LISTENER, setting, 0, value);
 }
 
-void bb_clear_audio_scene(int32_t handle, int32_t target)
-{
+void bb_clear_audio_scene(int32_t handle, int32_t target) {
 	bb_scene* scene = bb_scene_get(handle, "ClearAudioScene");
 	if (target == 0) {
 		scene->count = 0;
@@ -2308,21 +2166,24 @@ void bb_clear_audio_scene(int32_t handle, int32_t target)
 	bb_scene_remove(scene, BB_SCENE_BUS_VOLUME, target);
 }
 
-static bb_fade* bb_listener_fade(int32_t setting)
-{
+static bb_fade* bb_listener_fade(int32_t setting) {
 	switch (setting) {
-	case BB_LISTENER_ROLLOFF: return &bb_audio.listener_rolloff;
-	case BB_LISTENER_DOPPLER: return &bb_audio.listener_doppler;
-	case BB_LISTENER_DISTANCE: return &bb_audio.listener_distance;
-	case BB_LISTENER_SPEEDOFSOUND: return &bb_audio.speed_of_sound;
-	default: return &bb_audio.listener_radius;
+	case BB_LISTENER_ROLLOFF:
+		return &bb_audio.listener_rolloff;
+	case BB_LISTENER_DOPPLER:
+		return &bb_audio.listener_doppler;
+	case BB_LISTENER_DISTANCE:
+		return &bb_audio.listener_distance;
+	case BB_LISTENER_SPEEDOFSOUND:
+		return &bb_audio.speed_of_sound;
+	default:
+		return &bb_audio.listener_radius;
 	}
 }
 
 // What a value is when no scene holds it: what a new bus or effect starts with, and what CreateListener set for the listener (FMOD's 1, 1,
 // 1 before).
-static float bb_scene_default(int kind, int32_t target, int32_t param)
-{
+static float bb_scene_default(int kind, int32_t target, int32_t param) {
 	if (kind == BB_SCENE_BUS_VOLUME) {
 		return 1.0f;
 	}
@@ -2334,19 +2195,23 @@ static float bb_scene_default(int kind, int32_t target, int32_t param)
 		return 0.0f;
 	}
 	switch (target) {
-	case BB_LISTENER_ROLLOFF: return bb_audio.listener_created ? bb_audio.listener_defaults[0] : 1.0f;
-	case BB_LISTENER_DOPPLER: return bb_audio.listener_created ? bb_audio.listener_defaults[1] : 1.0f;
-	case BB_LISTENER_DISTANCE: return bb_audio.listener_created ? bb_audio.listener_defaults[2] : 1.0f;
-	case BB_LISTENER_SPEEDOFSOUND: return BB_SPEED_OF_SOUND;
-	default: return 0.0f;
+	case BB_LISTENER_ROLLOFF:
+		return bb_audio.listener_created ? bb_audio.listener_defaults[0] : 1.0f;
+	case BB_LISTENER_DOPPLER:
+		return bb_audio.listener_created ? bb_audio.listener_defaults[1] : 1.0f;
+	case BB_LISTENER_DISTANCE:
+		return bb_audio.listener_created ? bb_audio.listener_defaults[2] : 1.0f;
+	case BB_LISTENER_SPEEDOFSOUND:
+		return BB_SPEED_OF_SOUND;
+	default:
+		return 0.0f;
 	}
 }
 
-void bb_capture_audio_scene(int32_t handle)
-{
+void bb_capture_audio_scene(int32_t handle) {
 	bb_scene* scene = bb_scene_get(handle, "CaptureAudioScene");
-	scene->count    = 0;
-	Uint64 now      = SDL_GetTicksNS();
+	scene->count = 0;
+	Uint64 now = SDL_GetTicksNS();
 	bb_bus_table();
 	for (uint32_t i = 0; i < bb_audio.bus_count; i++) {
 		if (bb_audio.buses[i].used) {
@@ -2370,8 +2235,7 @@ void bb_capture_audio_scene(int32_t handle)
 	}
 }
 
-static void bb_scene_value_apply(int kind, int32_t target, int32_t param, float value, int32_t milliseconds)
-{
+static void bb_scene_value_apply(int kind, int32_t target, int32_t param, float value, int32_t milliseconds) {
 	if (kind == BB_SCENE_BUS_VOLUME) {
 		if (bb_bus_valid(target)) {
 			bb_audio_bus_volume(target, value, milliseconds);
@@ -2395,8 +2259,7 @@ static void bb_scene_value_apply(int kind, int32_t target, int32_t param, float 
 	}
 }
 
-void bb_apply_audio_scene(int32_t handle, int32_t milliseconds)
-{
+void bb_apply_audio_scene(int32_t handle, int32_t milliseconds) {
 	bb_scene* scene = bb_scene_get(handle, "ApplyAudioScene");
 	bb_fade_check(milliseconds, "ApplyAudioScene: the fade time can't be below 0");
 	for (int32_t i = 0; i < scene->count; i++) {
@@ -2405,8 +2268,7 @@ void bb_apply_audio_scene(int32_t handle, int32_t milliseconds)
 }
 
 // Every value that either scene holds, mixed by the weight. A value that only one of them holds is mixed with its default.
-void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int32_t milliseconds)
-{
+void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int32_t milliseconds) {
 	bb_scene* a = bb_scene_get(handle_a, "BlendAudioScene");
 	bb_scene* b = bb_scene_get(handle_b, "BlendAudioScene");
 	bb_fade_check(milliseconds, "BlendAudioScene: the fade time can't be below 0");
@@ -2414,7 +2276,7 @@ void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int3
 	for (int32_t i = 0; i < a->count; i++) {
 		bb_scene_value* value = &a->values[i];
 		bb_scene_value* other = bb_scene_find(b, value->kind, value->target, value->param);
-		float           to    = other ? other->value : bb_scene_default(value->kind, value->target, value->param);
+		float to = other ? other->value : bb_scene_default(value->kind, value->target, value->param);
 		bb_scene_value_apply(value->kind, value->target, value->param, value->value + (to - value->value) * w, milliseconds);
 	}
 	for (int32_t i = 0; i < b->count; i++) {
@@ -2432,8 +2294,7 @@ void bb_blend_audio_scene(int32_t handle_a, int32_t handle_b, float weight, int3
 // A movie queues its sound on an audio stream (audio/movie.cpp), which a channel of the mixer plays. So its sound goes through the buses like
 // every other channel, and can come from an entity in the world. The movie plays, pauses and stops it.
 
-int32_t bb_movie_channel_open(SDL_AudioStream* stream)
-{
+int32_t bb_movie_channel_open(SDL_AudioStream* stream) {
 	if (!stream || !bb_audio_ready()) {
 		return 0;
 	}
@@ -2447,7 +2308,7 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 	if (!slot) {
 		if (bb_audio.channel_count >= bb_audio.channel_cap) {
 			bb_audio.channel_cap = bb_audio.channel_cap ? bb_audio.channel_cap * 2 : 64;
-			bb_audio.channels    = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
+			bb_audio.channels = (bb_channel*)bb_realloc_or_fail(bb_audio.channels, (size_t)bb_audio.channel_cap * sizeof(bb_channel));
 		}
 		slot = (int32_t)bb_audio.channel_count++;
 	}
@@ -2461,15 +2322,15 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 		memset(channel, 0, sizeof(*channel));
 		return 0;
 	}
-	channel->used    = 1;
-	channel->movie   = 1;
-	channel->paused  = 1; // Until the clock of the movie starts.
-	channel->volume  = 1.0f;
-	channel->ratio   = 1.0f;
-	channel->gain3d  = 1.0f;
+	channel->used = 1;
+	channel->movie = 1;
+	channel->paused = 1; // Until the clock of the movie starts.
+	channel->volume = 1.0f;
+	channel->ratio = 1.0f;
+	channel->gain3d = 1.0f;
 	channel->falloff = bb_falloff_default();
 	channel->doppler = 1.0f;
-	channel->bus     = bb_bus_valid(bb_audio.movie_bus) ? bb_audio.movie_bus : 0;
+	channel->bus = bb_bus_valid(bb_audio.movie_bus) ? bb_audio.movie_bus : 0;
 	bb_bus_hook_master();
 	if (channel->bus) {
 		MIX_SetTrackGroup(channel->track, bb_bus_group(channel->bus));
@@ -2478,8 +2339,7 @@ int32_t bb_movie_channel_open(SDL_AudioStream* stream)
 	return slot;
 }
 
-static bb_channel* bb_movie_channel(int32_t handle)
-{
+static bb_channel* bb_movie_channel(int32_t handle) {
 	if ((handle <= 0) || ((uint32_t)handle >= bb_audio.channel_count) || !bb_audio.channels[handle].used || !bb_audio.channels[handle].movie) {
 		return NULL;
 	}
@@ -2487,8 +2347,7 @@ static bb_channel* bb_movie_channel(int32_t handle)
 }
 
 // Before the movie lets go of its stream.
-void bb_movie_channel_close(int32_t handle)
-{
+void bb_movie_channel_close(int32_t handle) {
 	bb_channel* channel = bb_movie_channel(handle);
 	if (channel) {
 		bb_channel_release(handle);
@@ -2496,8 +2355,7 @@ void bb_movie_channel_close(int32_t handle)
 }
 
 // The clock of the movie started (running) or stood still.
-void bb_movie_channel_run(int32_t handle, int running)
-{
+void bb_movie_channel_run(int32_t handle, int running) {
 	bb_channel* channel = bb_movie_channel(handle);
 	if (!channel) {
 		return;
@@ -2516,16 +2374,14 @@ void bb_movie_channel_run(int32_t handle, int running)
 
 // A track that plays a stream stops when the stream runs dry (at the start, after a seek, or when decoding fell behind), so the movie starts
 // it again once there is sound queued.
-void bb_movie_channel_keep(int32_t handle)
-{
+void bb_movie_channel_keep(int32_t handle) {
 	bb_channel* channel = bb_movie_channel(handle);
 	if (channel && !channel->paused && !bb_bus_paused(channel->bus) && !MIX_TrackPlaying(channel->track) && !MIX_TrackPaused(channel->track)) {
 		MIX_PlayTrack(channel->track, 0);
 	}
 }
 
-void bb_movie_channel_volume(int32_t handle, float volume)
-{
+void bb_movie_channel_volume(int32_t handle, float volume) {
 	bb_channel* channel = bb_movie_channel(handle);
 	if (channel) {
 		channel->volume = bb_clamp(volume, 0.0f, 1.0f);
@@ -2535,8 +2391,7 @@ void bb_movie_channel_volume(int32_t handle, float volume)
 
 // EmitMovie: the sound of the movie comes from an entity, with distance, panning and radius but no doppler shift. 0 puts it back on the
 // speakers.
-void bb_movie_channel_emit(int32_t handle, int32_t entity)
-{
+void bb_movie_channel_emit(int32_t handle, int32_t entity) {
 	bb_channel* channel = bb_movie_channel(handle);
 	if (!channel) {
 		return;
@@ -2548,13 +2403,12 @@ void bb_movie_channel_emit(int32_t handle, int32_t entity)
 		bb_channel_start_3d(channel);
 	} else {
 		channel->gain3d = 1.0f;
-		channel->pan3d  = 0.0f;
+		channel->pan3d = 0.0f;
 		bb_channel_apply(channel);
 	}
 }
 
-void bb_movie_bus(int32_t bus)
-{
+void bb_movie_bus(int32_t bus) {
 	bb_bus_get(bus, "MovieBus");
 	bb_audio.movie_bus = bus;
 }
