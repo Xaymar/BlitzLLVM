@@ -30,7 +30,8 @@ namespace bb::collision {
 		};
 
 		static buffer<cache*> caches; // By entity number - 1.
-		static bool tried = false, enabled = false;
+		static bool tried = false;
+		static bool enabled = false;
 		static std::vector<uint32_t> found;
 
 		static void drop(cache& c) {

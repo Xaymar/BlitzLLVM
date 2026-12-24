@@ -79,7 +79,9 @@ namespace bb::collision {
 	inline triangle world_triangle(entity const & e, uint32_t s, uint32_t number, matrix4x4 const & m) {
 		surface const & surf = *e.surfaces[s];
 		uint32_t i = number * 3;
-		vertex3d const &a = surf.vertices[surf.indices[i]], &b = surf.vertices[surf.indices[i + 1]], &c = surf.vertices[surf.indices[i + 2]];
+		vertex3d const & a = surf.vertices[surf.indices[i]];
+		vertex3d const & b = surf.vertices[surf.indices[i + 1]];
+		vertex3d const & c = surf.vertices[surf.indices[i + 2]];
 		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), int(s) + 1, int(i / 3)};
 	}
 
@@ -95,8 +97,10 @@ namespace bb::collision {
 				local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 			}
 			int n = e.look.terrain->size;
-			int x0 = int(floorf(local.lo.x)) - 1, x1 = int(ceilf(local.hi.x)) + 1;
-			int z0 = int(floorf(local.lo.z)) - 1, z1 = int(ceilf(local.hi.z)) + 1;
+			int x0 = int(floorf(local.lo.x)) - 1;
+			int x1 = int(ceilf(local.hi.x)) + 1;
+			int z0 = int(floorf(local.lo.z)) - 1;
+			int z1 = int(ceilf(local.hi.z)) + 1;
 			x0 = x0 < 0 ? 0 : x0;
 			z0 = z0 < 0 ? 0 : z0;
 			x1 = x1 > n - 1 ? n - 1 : x1;
@@ -229,7 +233,8 @@ namespace bb::collision {
 	struct hit_info {
 		float time = 1;
 		vector3 normal = {};
-		int surface = 0, triangle = 0;
+		int surface = 0;
+		int triangle = 0;
 	};
 
 	// Whether the entity and everything that it is below is shown.
@@ -250,7 +255,8 @@ namespace bb::collision {
 	// Which triangles of the entity can be hit by something in the world box (the entity is at the matrix): false if the runtime is to look at
 	// all of them. The triangles are the surface (from 0) and the number of the triangle in it, in the order of the entity.
 	struct candidate_triangle {
-		uint32_t surface, index;
+		uint32_t surface;
+		uint32_t index;
 	};
 
 	bool collision_triangles(int handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out);
@@ -264,7 +270,12 @@ namespace bb::collision {
 		vector2 radius;
 		vector3 box[2]; // The corner and the size, as in the entity.
 		vector3 mesh[2]; // The lowest and the highest corner of the box around the mesh.
-		uint8_t mode, hidden, has_box, has_mesh, terrain, deep;
+		uint8_t mode;
+		uint8_t hidden;
+		uint8_t has_box;
+		uint8_t has_mesh;
+		uint8_t terrain;
+		uint8_t deep;
 
 		struct ancestor {
 			int handle;
