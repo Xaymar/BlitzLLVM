@@ -1,0 +1,34 @@
+# Commits that only reformat code. GitHub's blame skips them by itself; for git blame, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# 24 Dec 2026: .clang-format over every source (docs/Source-Cleanup.md, rule 15), one commit per area.
+e2ef9a6a3a5b69d5a2c76f9dfc679dd5910370d6 # Format code/runtime/source/files/ with .clang-format
+e6de8234a8d4b2b2ed1dfe4837628c95871e908a # Format code/runtime/source/audio/ with .clang-format
+d48aedf29ec564ffaca450c3e528bf876e124757 # Format code/runtime/source/codecs/ with .clang-format
+ae8b66bbae5526b6d984b7f3160599d506f6972a # Format code/runtime/source/collision/ with .clang-format
+6fc36af3df5a20da6d82f7d98583dc5bf36c269e # Format code/runtime/source/core/ with .clang-format
+6056e19c387b52a724fd1bb3f71f2b420ef415bc # Format code/runtime/source/graphics/ with .clang-format
+17728c7452c776853963c17e8b79ac6b3d493428 # Format code/runtime/source/gui/ with .clang-format
+c34d38e3af2074ec36faccabf71d413be1471b4c # Format code/runtime/source/input/ with .clang-format
+9a38b559588bbfd0d68d9cebfd5dc1eb864aea01 # Format code/runtime/source/math/ with .clang-format
+4ef33491fb5bcec9b2db0c5e40cbe527ac1ccc65 # Format code/runtime/source/models/ with .clang-format
+b282404884068579b01f494cd8062c8371b955dc # Format code/runtime/source/network/ with .clang-format
+ce5a6897e384d81acab973dd169cd1df3507bb88 # Format code/runtime/source/physics/ with .clang-format
+91ce5a1238178cace205e9a096ed5c86389d3a2e # Format code/runtime/source/recompiler/ with .clang-format
+dd0291534fcbef15ee8a49bf311635620e7a96bf # Format code/runtime/source/rhi/ with .clang-format
+1cac5185683b4ab222d27d41e6efe3f5e7ae81af # Format code/runtime/source/scene/ with .clang-format
+03151c313f5c79df6ab28fa82804677d8af25a6d # Format code/runtime/source/shaders/ with .clang-format
+3f028f2d2513548e9851ceb568b1b9c1c9b5ccba # Format code/runtime/source/system/ with .clang-format
+153d89839ac39b965de9b203086685ad8ae96c30 # Format code/runtime/source/text/ with .clang-format
+b4e2e5e88ee370206453e863b3945fb280f99c64 # Format code/runtime/source/kernels/ with .clang-format
+06111b3c43476b398540e066147af254cedea86c # Format code/compiler/ with .clang-format
+2247089b808fc767d27dcd4166351f0cd6385610 # Format code/format/ with .clang-format
+954fddd59cb3a46d5e3b5f5cb67837cef39f9775 # Format code/frontend/ with .clang-format
+f514e0926b463023214db70ba47e0c3c35a3be16 # Format code/lsp/ with .clang-format
+2a8a66090bb122e383b0c8cfdbdbc8ad2b6b92d9 # Format code/physics/ with .clang-format
+5a9fa9171e3c2369e413949ccf2e1039d1ad0cf0 # Format code/recompiler/ with .clang-format
+679c4bffd461a7c2318fd91f3f8cc9e9559aef81 # Format code/shaders/ with .clang-format
+7127a2c6528767f1ae6ff66c805e1be610dc48fc # Format code/tidy/ with .clang-format
+21f449e7e19f2f29447bd1d6f892e37866d8ec1e # Format code/tools/ with .clang-format
+fd0785ce6ff0862870da49d658326c870a718bb1 # Format tests/ with .clang-format
+87121f94db9347f1f3e6d2811f339232cf371ab6 # Format the remaining sources with .clang-format
