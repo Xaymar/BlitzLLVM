@@ -15,22 +15,21 @@
 #include <random>
 #include <string>
 #include <vector>
-#include "commands.hpp"
 #include "command_line.hpp"
+#include "commands.hpp"
 #include "installation.hpp"
 #include "keywords.hpp"
 #include "lift.hpp"
 #include "module.hpp"
 
 #ifndef BLITZLLVM_VERSION
-#define BLITZLLVM_VERSION "0"
+	#define BLITZLLVM_VERSION "0"
 #endif
 
 namespace blitz::recompiler::program {
 	namespace fs = std::filesystem;
 
-	static void usage(char const* self)
-	{
+	static void usage(char const * self) {
 		std::cout << "blitz-recompiler V" << BLITZLLVM_VERSION << "\n"
 				  << "Usage: " << self << " [options] <program.exe|module> [-- <blitzcc options>]\n"
 				  << "\n"
@@ -55,8 +54,7 @@ namespace blitz::recompiler::program {
 				  << "Everything after a lone '--' is passed to blitzcc as-is (-O3, --target, ...).\n";
 	}
 
-	static std::vector<uint8_t> read_file(fs::path const& p)
-	{
+	static std::vector<uint8_t> read_file(fs::path const & p) {
 		std::ifstream in(p, std::ios::binary);
 		if (!in) {
 			throw std::runtime_error("Opening '" + p.generic_string() + "' failed.");
@@ -64,22 +62,22 @@ namespace blitz::recompiler::program {
 		return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 	}
 } // namespace blitz::recompiler::program
+
 using namespace blitz::recompiler::program;
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	using namespace blitz::recompiler;
-	fs::path                 input, output, blitzcc, userlibs;
-	bool                     emit_ir = false, info = false, list_commands = false, strict = false, verbose = false, quiet = false, compatibility = true;
+	fs::path input, output, blitzcc, userlibs;
+	bool emit_ir = false, info = false, list_commands = false, strict = false, verbose = false, quiet = false, compatibility = true;
 	std::vector<std::string> passthrough;
 	try {
 		for (int k = 1; k < argc; k++) {
 			std::string a = argv[k];
-			auto        value = [&]() -> std::string {
-                if (k + 1 >= argc) {
-                    throw std::runtime_error("Option " + a + " requires a value.");
-                }
-                return argv[++k];
+			auto value = [&]() -> std::string {
+				if (k + 1 >= argc) {
+					throw std::runtime_error("Option " + a + " requires a value.");
+				}
+				return argv[++k];
 			};
 			if (a == "--") {
 				for (k++; k < argc; k++) {
@@ -122,20 +120,19 @@ int main(int argc, char** argv)
 		}
 
 		// The module alone (the resource 1111 of an executable, without the runtime of the original) is accepted too, which is what the tests keep.
-		auto bytes   = read_file(input);
+		auto bytes = read_file(input);
 		auto program = (bytes.size() >= 2 && bytes[0] == 'M' && bytes[1] == 'Z') ? load_module(bytes) : parse_module(bytes.data(), bytes.size());
 
 		if (info) {
 			std::map<symbol_kind, size_t> kinds;
-			for (auto const& l : program.labels) {
+			for (auto const & l : program.labels) {
 				kinds[blitz_module::kind(l.name)]++;
 			}
 			std::cout << input.generic_string() << ": Blitz program\n"
 					  << "  code and data: " << program.code.size() << " bytes (x86, 32 bit)\n"
-					  << "  functions " << kinds[symbol_kind::function] << ", globals " << kinds[symbol_kind::global] << ", arrays " << kinds[symbol_kind::array]
-					  << ", types " << kinds[symbol_kind::type] << ", labels " << kinds[symbol_kind::label] << "\n";
+					  << "  functions " << kinds[symbol_kind::function] << ", globals " << kinds[symbol_kind::global] << ", arrays " << kinds[symbol_kind::array] << ", types " << kinds[symbol_kind::type] << ", labels " << kinds[symbol_kind::label] << "\n";
 			std::map<std::string, size_t> external;
-			for (auto const& r : program.relative) {
+			for (auto const & r : program.relative) {
 				if (!program.defined.count(r.name)) {
 					external[r.name]++;
 				}
@@ -158,7 +155,7 @@ int main(int argc, char** argv)
 				}
 			}
 			std::cout << "  support functions: " << support.size() << ", commands: " << total << " (" << known << " in BlitzLLVM)\n";
-			for (auto const& n : missing) {
+			for (auto const & n : missing) {
 				std::cout << "    missing in BlitzLLVM: " << n << "\n";
 			}
 			return missing.empty() ? 0 : 1;
@@ -169,15 +166,15 @@ int main(int argc, char** argv)
 		}
 		lift_options options;
 		options.keep_going = !strict;
-		options.verbose    = verbose;
+		options.verbose = verbose;
 		// The user libraries are declared in the .decls files, where blitzcc looks for them too.
 		userlibs = blitz::tools::find_userlibs(userlibs);
 		if (!userlibs.empty()) {
-			options.userlibs     = blitz::keywords::load_userlibs(userlibs);
+			options.userlibs = blitz::keywords::load_userlibs(userlibs);
 			options.userlibs_dir = fs::absolute(userlibs).generic_string();
 		}
 		options.source_dir = fs::absolute(input).parent_path().generic_string();
-		auto result        = lift(program, options);
+		auto result = lift(program, options);
 		if (!quiet) {
 			std::cout << result.functions << " functions, " << result.instructions << " instructions";
 			if (result.failed_functions) {
@@ -185,7 +182,7 @@ int main(int argc, char** argv)
 			}
 			std::cout << std::endl;
 		}
-		for (auto const& p : result.problems) {
+		for (auto const & p : result.problems) {
 			std::cerr << "warning: " << p << std::endl;
 		}
 
@@ -219,10 +216,10 @@ int main(int argc, char** argv)
 		// A folder of its own for the IR. std::rand() is never seeded, so every run would pick the same name, and runs at the same
 		// time (the tests run in parallel) would write and delete each other's files: the name is random, and a folder that exists
 		// already is never used.
-		std::error_code    ec;
+		std::error_code ec;
 		std::random_device random;
-		fs::path           base = fs::temp_directory_path(ec);
-		fs::path           temp;
+		fs::path base = fs::temp_directory_path(ec);
+		fs::path temp;
 		for (int attempt = 0;; attempt++) {
 			temp = base / ("blitz-recompiler-" + std::to_string(random()) + "-" + std::to_string(random()));
 			if (fs::create_directory(temp, ec)) {
@@ -244,7 +241,7 @@ int main(int argc, char** argv)
 		if (compatibility) {
 			command += " --compatibility"; // What makes the program run like the original: the runtime built for it (docs/Compatibility-Mode.md).
 		}
-		for (auto const& p : passthrough) {
+		for (auto const & p : passthrough) {
 			command += " " + blitz::tools::shell_quote(p);
 		}
 		command += " -o " + blitz::tools::shell_quote(output.string()) + " " + blitz::tools::shell_quote(ir_file.string());
@@ -264,7 +261,7 @@ int main(int argc, char** argv)
 			std::cout << "Created \"" << output.generic_string() << "\"." << std::endl;
 		}
 		return 0;
-	} catch (std::exception const& ex) {
+	} catch (std::exception const & ex) {
 		std::cerr << "error: " << ex.what() << std::endl;
 		return 1;
 	}

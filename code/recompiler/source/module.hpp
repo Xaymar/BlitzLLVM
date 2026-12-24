@@ -24,7 +24,7 @@ namespace blitz::recompiler {
 
 	struct symbol {
 		std::string name;
-		uint32_t    offset;
+		uint32_t offset;
 	};
 
 	// Names the original compiler gave:
@@ -37,28 +37,28 @@ namespace blitz::recompiler {
 	// How the original declares a command of its runtime: "#EntityX%entity%global=0" (return type, name, the type and name of each parameter).
 	// The original compiler always passes all parameters, so this is also how many arguments are on the stack.
 	struct declaration {
-		std::string name;   // As written: EntityX
-		char        ret = 'v'; // v nothing, i Int32, f Float32, s String
+		std::string name; // As written: EntityX
+		char ret = 'v'; // v nothing, i Int32, f Float32, s String
 		std::string params; // One of i, f, s for each parameter
 	};
 
 	struct blitz_module {
-		std::vector<uint8_t>             code;
-		std::vector<symbol>              labels;
-		std::vector<symbol>              relative; // Names the program uses with a distance (calls and jumps)
-		std::vector<symbol>              absolute; // Names the program uses with an address
-		std::map<std::string, uint32_t>  defined;  // Name -> offset of labels
+		std::vector<uint8_t> code;
+		std::vector<symbol> labels;
+		std::vector<symbol> relative; // Names the program uses with a distance (calls and jumps)
+		std::vector<symbol> absolute; // Names the program uses with an address
+		std::map<std::string, uint32_t> defined; // Name -> offset of labels
 		std::map<std::string, declaration> declarations; // The commands of the runtime in the executable, by lowercase name. Empty if loaded as module alone
 
-		static symbol_kind kind(std::string const& name);
+		static symbol_kind kind(std::string const & name);
 	};
 
 	/** Finds the program in an executable (the file, as bytes). Throws not_blitz if there is none. */
-	blitz_module load_module(std::vector<uint8_t> const& executable);
+	blitz_module load_module(std::vector<uint8_t> const & executable);
 
 	/** Reads the declaration of a command ("#EntityX%entity%global=0"), if the text is one. */
-	bool parse_declaration(std::string const& text, declaration& out);
+	bool parse_declaration(std::string const & text, declaration& out);
 
 	/** The same for the resource alone. */
-	blitz_module parse_module(uint8_t const* data, size_t size);
+	blitz_module parse_module(uint8_t const * data, size_t size);
 } // namespace blitz::recompiler
