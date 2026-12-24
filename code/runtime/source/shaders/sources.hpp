@@ -35,12 +35,13 @@ namespace bb::shader_text {
 	// float4x4 takes four of them (its rows, as BB_MUL(m, v) uses them).
 	struct parameter {
 		std::string name;
-		std::string type;       // float, float2, float3, float4, int, int2, int3, int4 or float4x4.
-		uint32_t    offset = 0; // Its first float4 in the block.
-		uint32_t    vectors = 1; // How many float4 it takes.
-		uint32_t    components = 1; // How many values: 1 to 4, or 16 for the matrix.
-		bool        integer = false; // Ints are kept as their bits in the floats of the block.
+		std::string type; // float, float2, float3, float4, int, int2, int3, int4 or float4x4.
+		uint32_t offset = 0; // Its first float4 in the block.
+		uint32_t vectors = 1; // How many float4 it takes.
+		uint32_t components = 1; // How many values: 1 to 4, or 16 for the matrix.
+		bool integer = false; // Ints are kept as their bits in the floats of the block.
 	};
+
 	// The most float4 a block of parameters holds (256 bytes per draw).
 	constexpr uint32_t parameter_block_vectors = 16;
 
@@ -63,6 +64,6 @@ namespace bb::shader_text {
 	// Whether the register is in the table; set and binding are what it stands for.
 	bool place_of(char kind, int reg, uint32_t& set, uint32_t& binding);
 	// The constant buffers of the push constants and of the specialization constants of Vulkan, in every Direct3D 11 shader made from source.
-	constexpr int push_register      = 13;
+	constexpr int push_register = 13;
 	constexpr int constants_register = 12;
 } // namespace bb::shader_text

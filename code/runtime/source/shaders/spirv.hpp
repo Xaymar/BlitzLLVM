@@ -11,31 +11,30 @@
 // Nothing here needs SDL, so the tests build it on their own.
 #pragma once
 
-#include "blitzshaders.h"
-
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "blitzshaders.h"
 
 namespace bb::spirv {
 	struct request {
-		bs_stage                 stage  = BS_STAGE_VERTEX;
-		bs_client                client = BS_CLIENT_VULKAN;
-		uint32_t                 spirv_version = 0x00010000;
-		uint32_t                 flags         = 0;
-		const char*              name          = nullptr; // In messages.
-		std::vector<std::string> defines;                 // "NAME" or "NAME=VALUE".
-		std::vector<std::string> sources;                 // Joined in order: the prelude, then the shader.
-		bool                     use_cache = true;
+		bs_stage stage = BS_STAGE_VERTEX;
+		bs_client client = BS_CLIENT_VULKAN;
+		uint32_t spirv_version = 0x00010000;
+		uint32_t flags = 0;
+		const char* name = nullptr; // In messages.
+		std::vector<std::string> defines; // "NAME" or "NAME=VALUE".
+		std::vector<std::string> sources; // Joined in order: the prelude, then the shader.
+		bool use_cache = true;
 	};
 
 	struct result {
-		bool                  ok         = false;
-		bool                  from_cache = false;
+		bool ok = false;
+		bool from_cache = false;
 		std::vector<uint32_t> words;
-		std::string           log; // The messages of the compiler, or that it ran out of memory.
+		std::string log; // The messages of the compiler, or that it ran out of memory.
 	};
 
 	// Compiles the sources, or finds the words in the cache. Thread safe.
-	result compile(request const& what);
+	result compile(request const & what);
 } // namespace bb::spirv
