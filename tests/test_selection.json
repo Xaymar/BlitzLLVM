@@ -116,6 +116,7 @@
 		{"match": "^code/runtime/source/input/|^code/runtime/source/system/clipboard\\.cpp$", "areas": ["graphics", "gui"]},
 		{"match": "^code/runtime/source/codecs/.*\\.cpp$", "areas": "gpu", "note": "The picture formats are read and written by the image and texture commands"},
 		{"match": "^code/runtime/source/(graphics|shaders|rhi)/.*\\.(cpp|c)$|^code/runtime/source/graphics_[a-z0-9]+\\.cpp$", "areas": "gpu", "note": "Everything that draws shares the window and Vulkan code"},
-		{"match": "^code/runtime/source/shaders\\.inc$", "areas": "gpu"}
+		{"match": "^code/runtime/source/shaders\\.inc$", "areas": "gpu"},
+		{"match": "^\\.git-blame-ignore-revs$", "areas": "none", "note": "Only read by git blame"}
 	]
 }
