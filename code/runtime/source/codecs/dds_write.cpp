@@ -13,53 +13,61 @@
 // Writes DDS files for the save commands: uncompressed pictures, the block compressed formats BC1 to BC5 and BC7 (mode 6 only), and
 // a chain of mip maps. Nothing in here uses the graphics device, so it can run on a loader thread.
 
-#include "codecs/save.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include "codecs/save.hpp"
 
 namespace bb::gfx {
 
 	namespace dds_write {
 		struct format_info {
 			const char* name;
-			dds_format  id;
+			dds_format id;
 		};
+
 		static const format_info formats[] = {
-			{ "rgba8", dds_format::rgba8 }, { "bgra8", dds_format::bgra8 }, { "bgr8", dds_format::bgr8 },   { "rgb565", dds_format::rgb565 }, { "r8", dds_format::r8 },
-			{ "rg8", dds_format::rg8 },     { "bc1", dds_format::bc1 },     { "dxt1", dds_format::bc1 },     { "bc2", dds_format::bc2 },       { "dxt3", dds_format::bc2 },
-			{ "bc3", dds_format::bc3 },     { "dxt5", dds_format::bc3 },    { "bc4", dds_format::bc4 },      { "bc5", dds_format::bc5 },       { "bc7", dds_format::bc7 },
+			{ "rgba8",  dds_format::rgba8},
+            { "bgra8",  dds_format::bgra8},
+            {  "bgr8",   dds_format::bgr8},
+            {"rgb565", dds_format::rgb565},
+            {    "r8",     dds_format::r8},
+            {   "rg8",    dds_format::rg8},
+            {   "bc1",    dds_format::bc1},
+            {  "dxt1",    dds_format::bc1},
+            {   "bc2",    dds_format::bc2},
+            {  "dxt3",    dds_format::bc2},
+            {   "bc3",    dds_format::bc3},
+            {  "dxt5",    dds_format::bc3},
+            {   "bc4",    dds_format::bc4},
+            {   "bc5",    dds_format::bc5},
+            {   "bc7",    dds_format::bc7},
 		};
 
 		struct pixel {
 			uint8_t c[4];
 		};
 
-		static void put32(std::vector<uint8_t>& v, uint32_t x)
-		{
+		static void put32(std::vector<uint8_t>& v, uint32_t x) {
 			for (int i = 0; i < 4; i++) {
 				v.push_back(uint8_t(x >> (8 * i)));
 			}
 		}
 
 		// The 4x4 block at (bx, by) of a picture, the edge repeated where the picture ends.
-		static void fetch_block(const uint8_t* rgba, uint32_t w, uint32_t h, uint32_t bx, uint32_t by, pixel* out)
-		{
+		static void fetch_block(const uint8_t* rgba, uint32_t w, uint32_t h, uint32_t bx, uint32_t by, pixel* out) {
 			for (uint32_t i = 0; i < 16; i++) {
 				uint32_t x = std::min(bx * 4 + (i & 3), w - 1), y = std::min(by * 4 + (i >> 2), h - 1);
 				memcpy(out[i].c, rgba + (size_t(y) * w + x) * 4, 4);
 			}
 		}
 
-		static uint16_t to565(const int* c)
-		{
+		static uint16_t to565(const int* c) {
 			return uint16_t(((c[0] * 31 + 127) / 255) << 11 | ((c[1] * 63 + 127) / 255) << 5 | ((c[2] * 31 + 127) / 255));
 		}
 
-		static void from565(uint16_t v, int* c)
-		{
+		static void from565(uint16_t v, int* c) {
 			int r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
 			c[0] = (r << 3) | (r >> 2);
 			c[1] = (g << 2) | (g >> 4);
@@ -68,10 +76,9 @@ namespace bb::gfx {
 
 		// The two colors of the block that are the furthest apart along the direction the colors vary in the most (found with a few steps
 		// of the power method on the covariance), as lo and hi. Channels from `channels` on are not looked at. Skipped pixels are ignored.
-		static bool line_ends(const pixel* px, int channels, bool skip_see_through, int* lo, int* hi)
-		{
-			double mean[4] = { 0, 0, 0, 0 };
-			int    count   = 0;
+		static bool line_ends(const pixel* px, int channels, bool skip_see_through, int* lo, int* hi) {
+			double mean[4] = {0, 0, 0, 0};
+			int count = 0;
 			for (int i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
@@ -98,7 +105,7 @@ namespace bb::gfx {
 					}
 				}
 			}
-			double axis[4] = { 1, 1, 1, 1 };
+			double axis[4] = {1, 1, 1, 1};
 			for (int step = 0; step < 6; step++) {
 				double next[4] = {}, length = 0;
 				for (int a = 0; a < channels; a++) {
@@ -116,7 +123,7 @@ namespace bb::gfx {
 				}
 			}
 			double best_lo = 1e30, best_hi = -1e30;
-			int    at_lo = -1, at_hi = -1;
+			int at_lo = -1, at_hi = -1;
 			for (int i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
@@ -127,11 +134,11 @@ namespace bb::gfx {
 				}
 				if (t < best_lo) {
 					best_lo = t;
-					at_lo   = i;
+					at_lo = i;
 				}
 				if (t > best_hi) {
 					best_hi = t;
-					at_hi   = i;
+					at_hi = i;
 				}
 			}
 			for (int k = 0; k < channels; k++) {
@@ -143,10 +150,9 @@ namespace bb::gfx {
 
 		// Puts the colors lo and hi (the ends of the BC1 line) in a block, picks the closest of the colors between them for every pixel, and
 		// returns how far the result is from the pixels (squared, over red, green and blue).
-		static int bc1_try(const pixel* px, bool punch, const int* lo, const int* hi, uint8_t* out)
-		{
+		static int bc1_try(const pixel* px, bool punch, const int* lo, const int* hi, uint8_t* out) {
 			uint16_t c0 = to565(hi), c1 = to565(lo);
-			bool     four = !punch;
+			bool four = !punch;
 			if (four ? (c0 < c1) : (c0 > c1)) {
 				std::swap(c0, c1);
 			}
@@ -166,8 +172,8 @@ namespace bb::gfx {
 			out[1] = uint8_t(c0 >> 8);
 			out[2] = uint8_t(c1);
 			out[3] = uint8_t(c1 >> 8);
-			uint32_t bits  = 0;
-			int      total = 0;
+			uint32_t bits = 0;
+			int total = 0;
 			for (int i = 0; i < 16; i++) {
 				int best = 0;
 				if (punch && px[i].c[3] < 128) {
@@ -182,7 +188,7 @@ namespace bb::gfx {
 						}
 						if (e < best_error) {
 							best_error = e;
-							best       = q;
+							best = q;
 						}
 					}
 					total += best_error;
@@ -197,12 +203,11 @@ namespace bb::gfx {
 
 		// Eight bytes of BC1 color: the two ends of the line the colors lie along (pulled in a little) and 2 bits for each pixel of where
 		// between. The ends are then fitted again a few times to the pixels that picked them (least squares), as long as that gets closer.
-		static void encode_bc1_color(const pixel* px, bool punch, uint8_t* out)
-		{
+		static void encode_bc1_color(const pixel* px, bool punch, uint8_t* out) {
 			int lo[3], hi[3];
 			if (!line_ends(px, 3, punch, lo, hi)) {
 				memset(out, 0, 8);
-				memset(out + 4, 0xff, 4); // every pixel is transparent (index 3)
+				memset(out + 4, 0xFF, 4); // every pixel is transparent (index 3)
 				return;
 			}
 			for (int k = 0; k < 3; k++) {
@@ -213,11 +218,11 @@ namespace bb::gfx {
 			int best = bc1_try(px, punch, lo, hi, out);
 			for (int round = 0; round < 3 && best > 0; round++) {
 				// The weight of the first end for each of the four indices.
-				static const double weight4[4] = { 1.0, 0.0, 2.0 / 3.0, 1.0 / 3.0 };
-				static const double weight3[4] = { 1.0, 0.0, 0.5, 0.0 };
-				const double*       weight = punch ? weight3 : weight4;
-				uint32_t            bits   = uint32_t(out[4]) | uint32_t(out[5]) << 8 | uint32_t(out[6]) << 16 | uint32_t(out[7]) << 24;
-				double              aa = 0, ab = 0, bb = 0, ax[3] = {}, bx[3] = {};
+				static const double weight4[4] = {1.0, 0.0, 2.0 / 3.0, 1.0 / 3.0};
+				static const double weight3[4] = {1.0, 0.0, 0.5, 0.0};
+				const double* weight = punch ? weight3 : weight4;
+				uint32_t bits = uint32_t(out[4]) | uint32_t(out[5]) << 8 | uint32_t(out[6]) << 16 | uint32_t(out[7]) << 24;
+				double aa = 0, ab = 0, bb = 0, ax[3] = {}, bx[3] = {};
 				for (int i = 0; i < 16; i++) {
 					int q = (bits >> (2 * i)) & 3;
 					if (punch && px[i].c[3] < 128) {
@@ -242,7 +247,7 @@ namespace bb::gfx {
 					nlo[k] = std::clamp(int(std::lround((bx[k] * aa - ax[k] * ab) / det)), 0, 255);
 				}
 				uint8_t trial[8];
-				int     e = bc1_try(px, punch, nlo, nhi, trial);
+				int e = bc1_try(px, punch, nlo, nhi, trial);
 				if (e >= best) {
 					break;
 				}
@@ -252,8 +257,7 @@ namespace bb::gfx {
 		}
 
 		// Eight bytes of a BC4 channel (also the alpha of BC3): the smallest and biggest value, and 3 bits for each pixel of where between.
-		static void encode_bc4_channel(const pixel* px, int channel, uint8_t* out)
-		{
+		static void encode_bc4_channel(const pixel* px, int channel, uint8_t* out) {
 			int lo = 255, hi = 0;
 			for (int i = 0; i < 16; i++) {
 				lo = std::min<int>(lo, px[i].c[channel]);
@@ -272,7 +276,7 @@ namespace bb::gfx {
 					int d = int(px[i].c[channel]) - pal[p];
 					if (d * d < best_error) {
 						best_error = d * d;
-						best       = p;
+						best = p;
 					}
 				}
 				bits |= uint64_t(best) << (16 + 3 * i);
@@ -283,8 +287,7 @@ namespace bb::gfx {
 		}
 
 		// BC2: 4 bits of alpha for each pixel.
-		static void encode_bc2_alpha(const pixel* px, uint8_t* out)
-		{
+		static void encode_bc2_alpha(const pixel* px, uint8_t* out) {
 			for (int i = 0; i < 8; i++) {
 				int a = (px[2 * i].c[3] * 15 + 127) / 255, b = (px[2 * i + 1].c[3] * 15 + 127) / 255;
 				out[i] = uint8_t(a | (b << 4));
@@ -293,9 +296,9 @@ namespace bb::gfx {
 
 		struct bit_writer {
 			uint8_t* out;
-			int      position = 0;
-			void     put(uint32_t value, int count)
-			{
+			int position = 0;
+
+			void put(uint32_t value, int count) {
 				for (int i = 0; i < count; i++) {
 					if ((value >> i) & 1) {
 						out[position >> 3] |= uint8_t(1 << (position & 7));
@@ -305,49 +308,42 @@ namespace bb::gfx {
 			}
 		};
 
-		static const int bc7_weights2[4]  = { 0, 21, 43, 64 };
-		static const int bc7_weights3[8]  = { 0, 9, 18, 27, 37, 46, 55, 64 };
-		static const int bc7_weights4[16] = { 0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64 };
+		static const int bc7_weights2[4] = {0, 21, 43, 64};
+		static const int bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
+		static const int bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
 		// The partitions of the pixels into two subsets (mode 1), and the pixel of the second subset that has one index bit less.
 		static const uint16_t bc7_subsets2[64] = {
-			0xcccc, 0x8888, 0xeeee, 0xecc8, 0xc880, 0xfeec, 0xfec8, 0xec80, 0xc800, 0xffec, 0xfe80, 0xe800, 0xffe8, 0xff00, 0xfff0, 0xf000,
-			0xf710, 0x008e, 0x7100, 0x08ce, 0x008c, 0x7310, 0x3100, 0x8cce, 0x088c, 0x3110, 0x6666, 0x366c, 0x17e8, 0x0ff0, 0x718e, 0x399c,
-			0xaaaa, 0xf0f0, 0x5a5a, 0x33cc, 0x3c3c, 0x55aa, 0x9696, 0xa55a, 0x73ce, 0x13c8, 0x324c, 0x3bdc, 0x6996, 0xc33c, 0x9966, 0x0660,
-			0x0272, 0x04e4, 0x4e40, 0x2720, 0xc936, 0x936c, 0x39c6, 0x639c, 0x9336, 0x9cc6, 0x817e, 0xe718, 0xccf0, 0x0fcc, 0x7744, 0xee22,
+			0xCCCC, 0x8888, 0xEEEE, 0xECC8, 0xC880, 0xFEEC, 0xFEC8, 0xEC80, 0xC800, 0xFFEC, 0xFE80, 0xE800, 0xFFE8, 0xFF00, 0xFFF0, 0xF000, 0xF710, 0x008E, 0x7100, 0x08CE, 0x008C, 0x7310, 0x3100, 0x8CCE, 0x088C, 0x3110, 0x6666, 0x366C, 0x17E8, 0x0FF0, 0x718E, 0x399C, 0xAAAA, 0xF0F0, 0x5A5A, 0x33CC, 0x3C3C, 0x55AA, 0x9696, 0xA55A, 0x73CE, 0x13C8, 0x324C, 0x3BDC, 0x6996, 0xC33C, 0x9966, 0x0660, 0x0272, 0x04E4, 0x4E40, 0x2720, 0xC936, 0x936C, 0x39C6, 0x639C, 0x9336, 0x9CC6, 0x817E, 0xE718, 0xCCF0, 0x0FCC, 0x7744, 0xEE22,
 		};
 		static const uint8_t bc7_anchor2[64] = {
-			15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2,
-			15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2, 2, 15, 15, 15, 15, 15, 2, 2, 15,
+			15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2, 15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2, 2, 15, 15, 15, 15, 15, 2, 2, 15,
 		};
 
 		// What a stored value of qbits bits (and a shared lowest bit p, or -1 for none) is as a color of 8 bits.
-		static int bc7_recon(int q, int p, int qbits)
-		{
+		static int bc7_recon(int q, int p, int qbits) {
 			int n = qbits + (p >= 0 ? 1 : 0);
 			int v = p >= 0 ? ((q << 1) | p) : q;
 			return n >= 8 ? v : ((v << (8 - n)) | (v >> (2 * n - 8)));
 		}
 
 		// The stored value closest to the color t, and how far it is off.
-		static int bc7_quant(int t, int p, int qbits, int& q)
-		{
+		static int bc7_quant(int t, int p, int qbits, int& q) {
 			int max_q = (1 << qbits) - 1, center = (t * max_q + 127) / 255, best = 1 << 30;
 			for (int c = std::max(center - 2, 0); c <= std::min(center + 2, max_q); c++) {
 				int d = bc7_recon(c, p, qbits) - t;
 				if (d * d < best) {
 					best = d * d;
-					q    = c;
+					q = c;
 				}
 			}
 			return best;
 		}
 
 		// The weight of the closest step between the ends a and b for channels [c0, c1) of a pixel, and the error of it.
-		static int bc7_index(const pixel& px, const int* a, const int* b, const int* weights, int count, int c0, int c1, int& error)
-		{
+		static int bc7_index(const pixel& px, const int* a, const int* b, const int* weights, int count, int c0, int c1, int& error) {
 			int best = 0;
-			error    = 1 << 30;
+			error = 1 << 30;
 			for (int w = 0; w < count; w++) {
 				int e = 0;
 				for (int k = c0; k < c1; k++) {
@@ -356,37 +352,36 @@ namespace bb::gfx {
 				}
 				if (e < error) {
 					error = e;
-					best  = w;
+					best = w;
 				}
 			}
 			return best;
 		}
 
 		struct bc7_candidate {
-			int     error = 1 << 30;
+			int error = 1 << 30;
 			uint8_t data[16];
 		};
 
 		// Mode 6: one pair of RGBA ends of 7 bits and a lowest bit each, 4 bits for each pixel.
-		static void bc7_mode6(const pixel* px, bc7_candidate& result)
-		{
+		static void bc7_mode6(const pixel* px, bc7_candidate& result) {
 			int lo[4], hi[4];
 			line_ends(px, 4, false, lo, hi);
 			int quant[2][4], pbit[2], rec[2][4];
 			for (int e = 0; e < 2; e++) {
-				const int* v      = e ? hi : lo;
-				int        best_e = 1 << 30;
+				const int* v = e ? hi : lo;
+				int best_e = 1 << 30;
 				for (int p = 0; p < 2; p++) {
 					int q[4], err = 0;
 					for (int k = 0; k < 4; k++) {
 						err += bc7_quant(v[k], p, 7, q[k]);
 					}
 					if (err < best_e) {
-						best_e  = err;
+						best_e = err;
 						pbit[e] = p;
 						for (int k = 0; k < 4; k++) {
 							quant[e][k] = q[k];
-							rec[e][k]   = bc7_recon(q[k], p, 7);
+							rec[e][k] = bc7_recon(q[k], p, 7);
 						}
 					}
 				}
@@ -408,7 +403,7 @@ namespace bb::gfx {
 			}
 			result.error = total;
 			memset(result.data, 0, 16);
-			bit_writer w{ result.data };
+			bit_writer w{result.data};
 			w.put(1 << 6, 7);
 			for (int k = 0; k < 4; k++) {
 				w.put(uint32_t(quant[0][k]), 7);
@@ -423,8 +418,7 @@ namespace bb::gfx {
 
 		// Mode 5: color ends of 7 bits and alpha ends of 8 bits, with 2 bits for each pixel for the color and 2 bits for the alpha apart
 		// from each other. Good where the alpha changes in another way than the color.
-		static void bc7_mode5(const pixel* px, bc7_candidate& result)
-		{
+		static void bc7_mode5(const pixel* px, bc7_candidate& result) {
 			int lo[3], hi[3];
 			line_ends(px, 3, false, lo, hi);
 			int alo = 255, ahi = 0;
@@ -471,9 +465,9 @@ namespace bb::gfx {
 			}
 			result.error = total;
 			memset(result.data, 0, 16);
-			bit_writer w{ result.data };
+			bit_writer w{result.data};
 			w.put(1 << 5, 6); // Mode 5.
-			w.put(0, 2);      // No rotation.
+			w.put(0, 2); // No rotation.
 			for (int k = 0; k < 3; k++) {
 				w.put(uint32_t(quant[0][k]), 7);
 				w.put(uint32_t(quant[1][k]), 7);
@@ -489,13 +483,12 @@ namespace bb::gfx {
 		}
 
 		// Mode 1 for opaque blocks: two subsets (one of 64 partitions), each with its own RGB ends of 6 bits and a shared lowest bit.
-		static void bc7_mode1(const pixel* px, bc7_candidate& result)
-		{
+		static void bc7_mode1(const pixel* px, bc7_candidate& result) {
 			for (int partition = 0; partition < 64; partition++) {
 				pixel subset_pixels[2][16];
-				int   count[2] = { 0, 0 };
+				int count[2] = {0, 0};
 				for (int i = 0; i < 16; i++) {
-					int s                              = (bc7_subsets2[partition] >> i) & 1;
+					int s = (bc7_subsets2[partition] >> i) & 1;
 					subset_pixels[s][count[s]++] = px[i];
 				}
 				if (!count[0] || !count[1]) {
@@ -517,12 +510,12 @@ namespace bb::gfx {
 							err += bc7_quant(hi[k], p, 6, q[1][k]);
 						}
 						if (err < best_e) {
-							best_e  = err;
+							best_e = err;
 							pbit[s] = p;
 							for (int e = 0; e < 2; e++) {
 								for (int k = 0; k < 3; k++) {
 									quant[s][e][k] = q[e][k];
-									rec[s][e][k]   = bc7_recon(q[e][k], p, 6);
+									rec[s][e][k] = bc7_recon(q[e][k], p, 6);
 								}
 							}
 						}
@@ -531,7 +524,7 @@ namespace bb::gfx {
 				int index[16], total = 0;
 				for (int i = 0; i < 16 && total < result.error; i++) {
 					int s = (bc7_subsets2[partition] >> i) & 1, e;
-					int a[4] = { rec[s][0][0], rec[s][0][1], rec[s][0][2], 255 }, b[4] = { rec[s][1][0], rec[s][1][1], rec[s][1][2], 255 };
+					int a[4] = {rec[s][0][0], rec[s][0][1], rec[s][0][2], 255}, b[4] = {rec[s][1][0], rec[s][1][1], rec[s][1][2], 255};
 					index[i] = bc7_index(px[i], a, b, bc7_weights3, 8, 0, 3, e);
 					total += e;
 				}
@@ -539,7 +532,7 @@ namespace bb::gfx {
 					continue;
 				}
 				// The first pixel of each subset has one index bit less, so its index has to be below 4.
-				int anchor[2] = { 0, bc7_anchor2[partition] };
+				int anchor[2] = {0, bc7_anchor2[partition]};
 				for (int s = 0; s < 2; s++) {
 					if (index[anchor[s]] >= 4) {
 						for (int k = 0; k < 3; k++) {
@@ -554,7 +547,7 @@ namespace bb::gfx {
 				}
 				result.error = total;
 				memset(result.data, 0, 16);
-				bit_writer w{ result.data };
+				bit_writer w{result.data};
 				w.put(1 << 1, 2); // Mode 1.
 				w.put(uint32_t(partition), 6);
 				for (int k = 0; k < 3; k++) {
@@ -572,8 +565,7 @@ namespace bb::gfx {
 		}
 
 		// BC7, with the modes 6, 5 and (for opaque blocks) 1: whichever is the closest to the pixels is written.
-		static void encode_bc7_block(const pixel* px, uint8_t* out)
-		{
+		static void encode_bc7_block(const pixel* px, uint8_t* out) {
 			bc7_candidate best, other;
 			bc7_mode6(px, best);
 			bc7_mode5(px, other);
@@ -590,18 +582,15 @@ namespace bb::gfx {
 			memcpy(out, best.data, 16);
 		}
 
-		static bool is_block(dds_format f)
-		{
+		static bool is_block(dds_format f) {
 			return f >= dds_format::bc1;
 		}
 
-		static size_t block_bytes(dds_format f)
-		{
+		static size_t block_bytes(dds_format f) {
 			return (f == dds_format::bc1 || f == dds_format::bc4) ? 8 : 16;
 		}
 
-		static size_t pixel_bytes(dds_format f)
-		{
+		static size_t pixel_bytes(dds_format f) {
 			switch (f) {
 			case dds_format::rgba8:
 			case dds_format::bgra8:
@@ -616,8 +605,7 @@ namespace bb::gfx {
 			}
 		}
 
-		static size_t level_bytes(dds_format f, uint32_t w, uint32_t h)
-		{
+		static size_t level_bytes(dds_format f, uint32_t w, uint32_t h) {
 			if (is_block(f)) {
 				return size_t((w + 3) / 4) * size_t((h + 3) / 4) * block_bytes(f);
 			}
@@ -625,8 +613,7 @@ namespace bb::gfx {
 		}
 
 		// One level of the picture in the format, appended to out.
-		static void encode_level(const uint8_t* rgba, uint32_t w, uint32_t h, dds_format f, bool punch, std::vector<uint8_t>& out)
-		{
+		static void encode_level(const uint8_t* rgba, uint32_t w, uint32_t h, dds_format f, bool punch, std::vector<uint8_t>& out) {
 			size_t at = out.size();
 			out.resize(at + level_bytes(f, w, h));
 			uint8_t* dst = out.data() + at;
@@ -677,9 +664,9 @@ namespace bb::gfx {
 					*dst++ = p[2], *dst++ = p[1], *dst++ = p[0];
 					break;
 				case dds_format::rgb565: {
-					int      c[3] = { p[0], p[1], p[2] };
-					uint16_t v    = to565(c);
-					*dst++        = uint8_t(v), *dst++ = uint8_t(v >> 8);
+					int c[3] = {p[0], p[1], p[2]};
+					uint16_t v = to565(c);
+					*dst++ = uint8_t(v), *dst++ = uint8_t(v >> 8);
 					break;
 				}
 				case dds_format::rg8:
@@ -693,8 +680,7 @@ namespace bb::gfx {
 		}
 
 		// The next smaller level: every pixel is the average of 4 (fewer at an odd edge, where the last row or column is repeated).
-		static void halve(const uint8_t* src, uint32_t w, uint32_t h, std::vector<uint8_t>& out, uint32_t& nw, uint32_t& nh)
-		{
+		static void halve(const uint8_t* src, uint32_t w, uint32_t h, std::vector<uint8_t>& out, uint32_t& nw, uint32_t& nh) {
 			nw = std::max(w / 2, 1u);
 			nh = std::max(h / 2, 1u);
 			out.resize(size_t(nw) * nh * 4);
@@ -708,10 +694,9 @@ namespace bb::gfx {
 				}
 			}
 		}
-} // namespace dds_write
+	} // namespace dds_write
 
-	bool parse_dds_format(const char* name, dds_format& out)
-	{
+	bool parse_dds_format(const char* name, dds_format& out) {
 		for (const auto& f : dds_write::formats) {
 			if (strcmp(f.name, name) == 0) {
 				out = f.id;
@@ -721,16 +706,15 @@ namespace bb::gfx {
 		return false;
 	}
 
-	bool dds_encode(const uint8_t* rgba, uint32_t width, uint32_t height, const dds_options& options, std::vector<uint8_t>& out)
-	{
+	bool dds_encode(const uint8_t* rgba, uint32_t width, uint32_t height, const dds_options& options, std::vector<uint8_t>& out) {
 		dds_format f = options.format;
 		if (options.srgb && f == dds_format::bgr8) {
 			f = dds_format::bgra8; // There is no DXGI format with 3 bytes, so the 4th byte is added.
 		}
 		// A DX10 header is needed for what the old header has no name for: sRGB, BC7 and two channels.
-		bool dx10  = options.srgb || f == dds_format::bc7 || f == dds_format::rg8;
+		bool dx10 = options.srgb || f == dds_format::bc7 || f == dds_format::rg8;
 		bool block = dds_write::is_block(f);
-		int  levels = 1;
+		int levels = 1;
 		if (options.levels != 1) {
 			int full = 1;
 			for (uint32_t s = std::max(width, height); s > 1; s >>= 1) {
@@ -759,23 +743,60 @@ namespace bb::gfx {
 		}
 		// The pixel format.
 		dds_write::put32(out, 32);
-		uint32_t fourcc = 0, pf_flags = 0, bits = 0, mask[4] = { 0, 0, 0, 0 };
-		auto     cc = [](char a, char b, char c, char d) { return uint32_t(uint8_t(a)) | uint32_t(uint8_t(b)) << 8 | uint32_t(uint8_t(c)) << 16 | uint32_t(uint8_t(d)) << 24; };
+		uint32_t fourcc = 0, pf_flags = 0, bits = 0, mask[4] = {0, 0, 0, 0};
+		auto cc = [](char a, char b, char c, char d) {
+			return uint32_t(uint8_t(a)) | uint32_t(uint8_t(b)) << 8 | uint32_t(uint8_t(c)) << 16 | uint32_t(uint8_t(d)) << 24;
+		};
 		if (dx10) {
 			pf_flags = 0x4;
-			fourcc   = cc('D', 'X', '1', '0');
+			fourcc = cc('D', 'X', '1', '0');
 		} else {
 			switch (f) {
-			case dds_format::bc1: pf_flags = 0x4; fourcc = cc('D', 'X', 'T', '1'); break;
-			case dds_format::bc2: pf_flags = 0x4; fourcc = cc('D', 'X', 'T', '3'); break;
-			case dds_format::bc3: pf_flags = 0x4; fourcc = cc('D', 'X', 'T', '5'); break;
-			case dds_format::bc4: pf_flags = 0x4; fourcc = cc('B', 'C', '4', 'U'); break;
-			case dds_format::bc5: pf_flags = 0x4; fourcc = cc('B', 'C', '5', 'U'); break;
-			case dds_format::rgba8: pf_flags = 0x41; bits = 32; mask[0] = 0xff, mask[1] = 0xff00, mask[2] = 0xff0000, mask[3] = 0xff000000; break;
-			case dds_format::bgra8: pf_flags = 0x41; bits = 32; mask[0] = 0xff0000, mask[1] = 0xff00, mask[2] = 0xff, mask[3] = 0xff000000; break;
-			case dds_format::bgr8: pf_flags = 0x40; bits = 24; mask[0] = 0xff0000, mask[1] = 0xff00, mask[2] = 0xff; break;
-			case dds_format::rgb565: pf_flags = 0x40; bits = 16; mask[0] = 0xf800, mask[1] = 0x7e0, mask[2] = 0x1f; break;
-			default: pf_flags = 0x20000; bits = 8; mask[0] = 0xff; break; // r8: luminance
+			case dds_format::bc1:
+				pf_flags = 0x4;
+				fourcc = cc('D', 'X', 'T', '1');
+				break;
+			case dds_format::bc2:
+				pf_flags = 0x4;
+				fourcc = cc('D', 'X', 'T', '3');
+				break;
+			case dds_format::bc3:
+				pf_flags = 0x4;
+				fourcc = cc('D', 'X', 'T', '5');
+				break;
+			case dds_format::bc4:
+				pf_flags = 0x4;
+				fourcc = cc('B', 'C', '4', 'U');
+				break;
+			case dds_format::bc5:
+				pf_flags = 0x4;
+				fourcc = cc('B', 'C', '5', 'U');
+				break;
+			case dds_format::rgba8:
+				pf_flags = 0x41;
+				bits = 32;
+				mask[0] = 0xFF, mask[1] = 0xFF00, mask[2] = 0xFF0000, mask[3] = 0xFF000000;
+				break;
+			case dds_format::bgra8:
+				pf_flags = 0x41;
+				bits = 32;
+				mask[0] = 0xFF0000, mask[1] = 0xFF00, mask[2] = 0xFF, mask[3] = 0xFF000000;
+				break;
+			case dds_format::bgr8:
+				pf_flags = 0x40;
+				bits = 24;
+				mask[0] = 0xFF0000, mask[1] = 0xFF00, mask[2] = 0xFF;
+				break;
+			case dds_format::rgb565:
+				pf_flags = 0x40;
+				bits = 16;
+				mask[0] = 0xF800, mask[1] = 0x7E0, mask[2] = 0x1F;
+				break;
+			default:
+				pf_flags = 0x20000;
+				bits = 8;
+				mask[0] = 0xFF;
+				break; // r8: luminance
 			}
 		}
 		dds_write::put32(out, pf_flags);
@@ -790,19 +811,41 @@ namespace bb::gfx {
 		}
 		if (dx10) {
 			uint32_t dxgi = 0;
-			bool     s    = options.srgb;
+			bool s = options.srgb;
 			switch (f) {
-			case dds_format::rgba8: dxgi = s ? 29 : 28; break;
-			case dds_format::bgra8: dxgi = s ? 91 : 87; break;
-						case dds_format::rgb565: dxgi = 85; break;
-			case dds_format::r8: dxgi = 61; break;
-			case dds_format::rg8: dxgi = 49; break;
-			case dds_format::bc1: dxgi = s ? 72 : 71; break;
-			case dds_format::bc2: dxgi = s ? 75 : 74; break;
-			case dds_format::bc3: dxgi = s ? 78 : 77; break;
-			case dds_format::bc4: dxgi = 80; break;
-			case dds_format::bc5: dxgi = 83; break;
-			case dds_format::bc7: dxgi = s ? 99 : 98; break;
+			case dds_format::rgba8:
+				dxgi = s ? 29 : 28;
+				break;
+			case dds_format::bgra8:
+				dxgi = s ? 91 : 87;
+				break;
+			case dds_format::rgb565:
+				dxgi = 85;
+				break;
+			case dds_format::r8:
+				dxgi = 61;
+				break;
+			case dds_format::rg8:
+				dxgi = 49;
+				break;
+			case dds_format::bc1:
+				dxgi = s ? 72 : 71;
+				break;
+			case dds_format::bc2:
+				dxgi = s ? 75 : 74;
+				break;
+			case dds_format::bc3:
+				dxgi = s ? 78 : 77;
+				break;
+			case dds_format::bc4:
+				dxgi = 80;
+				break;
+			case dds_format::bc5:
+				dxgi = 83;
+				break;
+			case dds_format::bc7:
+				dxgi = s ? 99 : 98;
+				break;
 			}
 			dds_write::put32(out, dxgi);
 			dds_write::put32(out, 3); // D3D10_RESOURCE_DIMENSION_TEXTURE2D
@@ -811,7 +854,7 @@ namespace bb::gfx {
 			dds_write::put32(out, 0);
 		}
 		std::vector<uint8_t> current(rgba, rgba + size_t(width) * height * 4), next;
-		uint32_t             w = width, h = height;
+		uint32_t w = width, h = height;
 		for (int level = 0; level < levels; level++) {
 			dds_write::encode_level(current.data(), w, h, f, punch, out);
 			if (level + 1 < levels) {

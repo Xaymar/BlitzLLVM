@@ -23,8 +23,8 @@
 namespace bb::gfx {
 
 	struct jpeg_options {
-		int  quality     = 90;
-		int  subsampling = 420; // 444, 422 or 420.
+		int quality = 90;
+		int subsampling = 420; // 444, 422 or 420.
 		bool progressive = false;
 	};
 
@@ -36,11 +36,13 @@ namespace bb::gfx {
 
 	/** What a DDS file holds. The block formats are last. */
 	enum class dds_format { rgba8, bgra8, bgr8, rgb565, r8, rg8, bc1, bc2, bc3, bc4, bc5, bc7 };
+
 	struct dds_options {
 		dds_format format = dds_format::rgba8;
-		int        levels = 1;     // 1 is the picture alone, 0 all the mip maps down to 1x1, otherwise at most that many.
-		bool       srgb   = false; // The colors are sRGB (a DX10 header says so).
+		int levels = 1; // 1 is the picture alone, 0 all the mip maps down to 1x1, otherwise at most that many.
+		bool srgb = false; // The colors are sRGB (a DX10 header says so).
 	};
+
 	/** The format a name says ("bc3", "rgba8"...). False if there is no such format. */
 	bool parse_dds_format(const char* name, dds_format& out);
 	/** Encodes RGBA pixels (without row padding) to a DDS file in memory. */
@@ -48,16 +50,16 @@ namespace bb::gfx {
 
 	/** What the settings string of the save commands says. A value that is -1 (or unset) was not given and the format picks. */
 	struct save_settings {
-		int   quality     = -1;    // 0 to 100: JPEG, WebP and JPEG XL.
-		int   subsampling = 420;   // JPEG: 444, 422 or 420.
-		bool  progressive = false; // JPEG.
-		int   lossless    = -1;    // WebP and JPEG XL: 1 lossless, 0 lossy.
-		float distance    = -1;    // JPEG XL: the distance of lossy compression, 0 is lossless (instead of quality).
-		int   effort      = -1;    // JPEG XL: 1 (fast) to 9 (small).
-		int   compression = -1;    // PNG: 0 (stored) to 9 (smallest), like zlib.
-		bool  rle         = true;  // TGA.
-		bool  metadata    = true;  // Whether the file says which program made it.
-		dds_options dds;           // DDS: format, mipmaps and levels.
+		int quality = -1; // 0 to 100: JPEG, WebP and JPEG XL.
+		int subsampling = 420; // JPEG: 444, 422 or 420.
+		bool progressive = false; // JPEG.
+		int lossless = -1; // WebP and JPEG XL: 1 lossless, 0 lossy.
+		float distance = -1; // JPEG XL: the distance of lossy compression, 0 is lossless (instead of quality).
+		int effort = -1; // JPEG XL: 1 (fast) to 9 (small).
+		int compression = -1; // PNG: 0 (stored) to 9 (smallest), like zlib.
+		bool rle = true; // TGA.
+		bool metadata = true; // Whether the file says which program made it.
+		dds_options dds; // DDS: format, mipmaps and levels.
 	};
 
 	/** Reads "key=value, key=value" (separated by commas, semicolons or spaces). Returns the text of the first problem, or an empty string. */
@@ -71,7 +73,7 @@ namespace bb::gfx {
 	std::vector<uint8_t> make_exif(const std::string& title);
 
 	/** The title that exported pictures name (AppTitle), BlitzLLVM until the program sets one. */
-	void        save_set_title(const char* title);
+	void save_set_title(const char* title);
 	std::string save_title();
 
 	/** Encodes and writes. Returns false with a reason in error if it could not. The pixels are RGBA and rows have no padding. */

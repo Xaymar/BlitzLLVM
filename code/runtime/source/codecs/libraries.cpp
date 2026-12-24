@@ -13,20 +13,19 @@
 // The shared libraries of the picture and sound codecs: found next to the program, opened by their path, and looked up by the encoders. Used by
 // the picture loader (codecs/dds_read.cpp), the picture writers (codecs/save.cpp), the loading thread (graphics/async.cpp) and SDL_mixer (audio/sound.c).
 
-#include "graphics/internal.hpp"
-
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
+#include "graphics/internal.hpp"
 #ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+	#ifndef WIN32_LEAN_AND_MEAN
+		#define WIN32_LEAN_AND_MEAN
+	#endif
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
+	#include <windows.h>
 #endif
 
 namespace bb::gfx {
@@ -35,24 +34,27 @@ namespace bb::gfx {
 	// opens them by their name, which only finds them next to the program on Windows. So they are opened here by their path first, which makes the
 	// system find them by the name that they are loaded under. A format whose library is missing is reported once instead of silently not loading.
 	struct codec_family {
-		const char* name;       // In the file name of the library.
+		const char* name; // In the file name of the library.
 		const char* extensions; // Of the files that need it, each in lower case and between spaces.
-		bool        found;
+		bool found;
 	};
-	codec_family codec_families[] = { { "avif", " avif ", false }, { "jxl", " jxl ", false },
-#ifndef __APPLE__ // ImageIO reads TIFF files there, so there is no library.
-									 { "tiff", " tif tiff ", false },
+
+	codec_family codec_families[] = {
+		{    "avif",     " avif ", false},
+		{     "jxl",      " jxl ", false},
+#ifndef __APPLE__  // ImageIO reads TIFF files there, so there is no library.
+		{    "tiff", " tif tiff ", false},
 #endif
-									 { "webp", " webp ", false }, { "opusfile", " opus ogg ", false } };
+		{    "webp",     " webp ", false},
+		{"opusfile", " opus ogg ", false}
+	};
 	std::vector<SDL_SharedObject*> codec_objects; // Every library that was opened, for the functions that the encoders look up.
 
 	// Only the libraries that the build ships for the codecs are opened, never whatever else is next to the program (a library that was put there
 	// would run its initializer inside the program). A name is the name of the library, which may start with 'lib', followed only by a version
 	// and the ending of a shared library: libavif-16.dll, libavif.so.16.1.0, libavif.16.dylib, jxl.dll.
-	bool is_codec_library_name(std::string name)
-	{
-		static const char* const stems[] = { "avif",   "dav1d",       "jxl",     "jxl_cms",  "jxl_threads", "brotlicommon", "brotlidec", "brotlienc", "hwy",
-											 "lcms2",  "tiff",        "webp",    "webpdemux", "webpmux",     "sharpyuv",     "opus",      "opusfile",  "ogg" };
+	bool is_codec_library_name(std::string name) {
+		static const char* const stems[] = {"avif", "dav1d", "jxl", "jxl_cms", "jxl_threads", "brotlicommon", "brotlidec", "brotlienc", "hwy", "lcms2", "tiff", "webp", "webpdemux", "webpmux", "sharpyuv", "opus", "opusfile", "ogg"};
 		if (name.find('/') != std::string::npos || name.find('\\') != std::string::npos) {
 			return false; // Not directly next to the program.
 		}
@@ -68,7 +70,7 @@ namespace bb::gfx {
 				continue;
 			}
 			// What follows is split at '.', '-' and '_': numbers (the version) and the ending of a shared library, which must be there.
-			bool   ending = false, valid = true;
+			bool ending = false, valid = true;
 			size_t i = length;
 			while (valid && i < name.size()) {
 				if (name[i] == '.' || name[i] == '-' || name[i] == '_') {
@@ -98,8 +100,7 @@ namespace bb::gfx {
 	// library nor what it depends on is looked for in the current directory or in PATH: only the folder of the library, the system folder and the folders
 	// that the program has added itself. Elsewhere a path with a directory is not searched for at all (the dependencies are found by the RUNPATH of the
 	// library). Libraries that are opened here stay loaded, so the codecs that SDL_image and SDL_mixer open by name afterwards get these.
-	SDL_SharedObject* open_codec_file(const std::string& path)
-	{
+	SDL_SharedObject* open_codec_file(const std::string& path) {
 #ifdef _WIN32
 		int length = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
 		if (length <= 0) {
@@ -113,16 +114,15 @@ namespace bb::gfx {
 #endif
 	}
 
-	void open_codec_libraries()
-	{
+	void open_codec_libraries() {
 		static bool opened = false;
 		if (opened) {
 			return;
 		}
-		opened            = true;
+		opened = true;
 		const char* base = SDL_GetBasePath();
-		int         count = 0;
-		char**      names = base ? SDL_GlobDirectory(base, nullptr, 0, &count) : nullptr;
+		int count = 0;
+		char** names = base ? SDL_GlobDirectory(base, nullptr, 0, &count) : nullptr;
 		for (int i = 0; i < count; i++) {
 			std::string name = names[i];
 			if (!is_codec_library_name(name)) {
@@ -141,9 +141,7 @@ namespace bb::gfx {
 		// With the system's codecs (BLITZ_SYSTEM_IMAGE_CODECS) nothing is next to the program, so the encoders are looked up in the libraries of the system.
 		// Not on Windows: a name without a folder is also searched for in the current directory and in PATH there, and no system provides these.
 #ifndef _WIN32
-		static const char* const system_names[] = { "libwebp.so.7", "libwebp.so.6", "libwebp.so", "libwebp.7.dylib", "libwebp.dylib", "libwebp.dll", "libwebp-7.dll",
-													"libjxl.so.0.11", "libjxl.so.0.10", "libjxl.so.0.9", "libjxl.so.0.8", "libjxl.so.0.7", "libjxl.so", "libjxl.dylib", "libjxl.0.11.dylib", "jxl.dll", "libjxl.dll",
-													"libtiff.so.6", "libtiff.so.5", "libtiff.so", "libtiff.6.dylib", "libtiff.dylib", "libtiff.dll", "tiff.dll" };
+		static const char* const system_names[] = {"libwebp.so.7", "libwebp.so.6", "libwebp.so", "libwebp.7.dylib", "libwebp.dylib", "libwebp.dll", "libwebp-7.dll", "libjxl.so.0.11", "libjxl.so.0.10", "libjxl.so.0.9", "libjxl.so.0.8", "libjxl.so.0.7", "libjxl.so", "libjxl.dylib", "libjxl.0.11.dylib", "jxl.dll", "libjxl.dll", "libtiff.so.6", "libtiff.so.5", "libtiff.so", "libtiff.6.dylib", "libtiff.dylib", "libtiff.dll", "tiff.dll"};
 		for (const char* name : system_names) {
 			if (SDL_SharedObject* object = SDL_LoadObject(name)) {
 				codec_objects.push_back(object);
@@ -152,8 +150,7 @@ namespace bb::gfx {
 #endif
 	}
 
-	void* codec_symbol(const char* name)
-	{
+	void* codec_symbol(const char* name) {
 		for (SDL_SharedObject* object : codec_objects) {
 			if (SDL_FunctionPointer function = SDL_LoadFunction(object, name)) {
 				return reinterpret_cast<void*>(function);
@@ -162,8 +159,7 @@ namespace bb::gfx {
 		return nullptr;
 	}
 
-	void report_missing_codec(const char* file)
-	{
+	void report_missing_codec(const char* file) {
 		const char* dot = strrchr(file, '.');
 		if (!dot) {
 			return;
@@ -183,12 +179,10 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 // Opus sounds are loaded by SDL_mixer (audio/sound.c), whose libopusfile is next to the program like the codecs of SDL_image and has to be opened by its path first.
-extern "C" void bb_open_audio_codecs(void)
-{
+extern "C" void bb_open_audio_codecs(void) {
 	bb::gfx::open_codec_libraries();
 }
 
-extern "C" void bb_report_missing_audio_codec(const char* file)
-{
+extern "C" void bb_report_missing_audio_codec(const char* file) {
 	bb::gfx::report_missing_codec(file);
 }

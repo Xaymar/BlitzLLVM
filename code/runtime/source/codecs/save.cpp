@@ -25,86 +25,79 @@
 // zlib_compress returns memory of bb_malloc, and stb_image_write frees it with STBIW_FREE. Where malloc and free are not replaced (everything
 // but glibc) the default free() would be handed a block that it never allocated, which corrupts the heap.
 #include "core/memory.h"
-#define STBIW_MALLOC(size)          bb_malloc(size)
-#define STBIW_REALLOC(ptr, size)    bb_realloc(ptr, size)
-#define STBIW_FREE(ptr)             bb_free(ptr)
-#include <stb_image_write.h>
-
-#include "graphics/internal.hpp"
-#include "core/handle_check.h"
-#include "files/path.h"
-#include "core/mapped_file.h"
-
+#define STBIW_MALLOC(size) bb_malloc(size)
+#define STBIW_REALLOC(ptr, size) bb_realloc(ptr, size)
+#define STBIW_FREE(ptr) bb_free(ptr)
 #include <cctype>
 #include <cmath>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <stb_image_write.h>
 #include "core/environment.h"
+#include "core/handle_check.h"
+#include "core/mapped_file.h"
+#include "files/path.h"
+#include "graphics/internal.hpp"
 
 namespace bb::gfx {
 
 	namespace save {
-		static std::mutex  title_mutex;
+		static std::mutex title_mutex;
 		static std::string title_text = "BlitzLLVM";
 
-		static std::mutex            warned_mutex;
+		static std::mutex warned_mutex;
 		static std::set<std::string> warned;
 
 		// Problems are reported once each, because a program that saves a picture every frame would otherwise fill the console.
-		static void warn_once(const std::string& text)
-		{
+		static void warn_once(const std::string& text) {
 			std::lock_guard<std::mutex> lock(warned_mutex);
 			if (warned.insert(text).second) {
 				fprintf(stderr, "warning: %s\n", text.c_str());
 			}
 		}
 
-		static void put16le(std::vector<uint8_t>& v, uint32_t x)
-		{
+		static void put16le(std::vector<uint8_t>& v, uint32_t x) {
 			v.push_back(uint8_t(x));
 			v.push_back(uint8_t(x >> 8));
 		}
 
-		static void put32le(std::vector<uint8_t>& v, uint32_t x)
-		{
+		static void put32le(std::vector<uint8_t>& v, uint32_t x) {
 			put16le(v, x);
 			put16le(v, x >> 16);
 		}
 
-		static void put32be(std::vector<uint8_t>& v, uint32_t x)
-		{
+		static void put32be(std::vector<uint8_t>& v, uint32_t x) {
 			v.push_back(uint8_t(x >> 24));
 			v.push_back(uint8_t(x >> 16));
 			v.push_back(uint8_t(x >> 8));
 			v.push_back(uint8_t(x));
 		}
 
-		static uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc = 0)
-		{
+		static uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc = 0) {
 			// Made once and thread safe, as this is also called by the threads that save in the background.
 			static const struct crc_table {
 				uint32_t entry[256];
-				crc_table()
-				{
+
+				crc_table() {
 					for (uint32_t i = 0; i < 256; i++) {
 						uint32_t c = i;
 						for (int k = 0; k < 8; k++) {
-							c = (c & 1) ? (0xedb88320u ^ (c >> 1)) : (c >> 1);
+							c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
 						}
 						entry[i] = c;
 					}
 				}
 			} table;
+
 			crc = ~crc;
 			for (size_t i = 0; i < size; i++) {
-				crc = table.entry[(crc ^ data[i]) & 0xff] ^ (crc >> 8);
+				crc = table.entry[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
 			}
 			return ~crc;
 		}
 
-		static std::string lower(const char* text)
-		{
+		static std::string lower(const char* text) {
 			std::string out = text ? text : "";
 			for (auto& c : out) {
 				c = char(tolower(static_cast<unsigned char>(c)));
@@ -112,8 +105,7 @@ namespace bb::gfx {
 			return out;
 		}
 
-		static bool parse_bool(const std::string& value, bool& out)
-		{
+		static bool parse_bool(const std::string& value, bool& out) {
 			if (value.empty() || value == "1" || value == "true" || value == "yes" || value == "on") {
 				out = true;
 				return true;
@@ -125,37 +117,33 @@ namespace bb::gfx {
 			return false;
 		}
 
-		static bool parse_number(const std::string& value, double& out)
-		{
+		static bool parse_number(const std::string& value, double& out) {
 			if (value.empty()) {
 				return false;
 			}
 			char* end = nullptr;
-			out       = strtod(value.c_str(), &end);
+			out = strtod(value.c_str(), &end);
 			return end && !*end && std::isfinite(out);
 		}
-} // namespace save
+	} // namespace save
 
-	void save_set_title(const char* title)
-	{
+	void save_set_title(const char* title) {
 		std::lock_guard<std::mutex> lock(save::title_mutex);
 		save::title_text = (title && *title) ? title : "BlitzLLVM";
 	}
 
-	std::string save_title()
-	{
+	std::string save_title() {
 		std::lock_guard<std::mutex> lock(save::title_mutex);
 		return save::title_text;
 	}
 
-	std::string parse_save_settings(const char* text, save_settings& out)
-	{
+	std::string parse_save_settings(const char* text, save_settings& out) {
 		std::string problem;
 		if (!text) {
 			return problem;
 		}
 		std::string s = text;
-		size_t      pos = 0;
+		size_t pos = 0;
 		while (pos < s.size()) {
 			while (pos < s.size() && (s[pos] == ',' || s[pos] == ';' || isspace(static_cast<unsigned char>(s[pos])))) {
 				pos++;
@@ -167,18 +155,18 @@ namespace bb::gfx {
 			if (end == pos) {
 				break;
 			}
-			std::string item  = save::lower(s.substr(pos, end - pos).c_str());
-			pos               = end;
-			size_t      equals = item.find('=');
-			std::string key   = item.substr(0, equals);
+			std::string item = save::lower(s.substr(pos, end - pos).c_str());
+			pos = end;
+			size_t equals = item.find('=');
+			std::string key = item.substr(0, equals);
 			std::string value = (equals == std::string::npos) ? "" : item.substr(equals + 1);
-			auto        bad   = [&](const char* what) {
-                if (problem.empty()) {
-                    problem = std::string("Save settings: '") + item + "' " + what;
-                }
+			auto bad = [&](const char* what) {
+				if (problem.empty()) {
+					problem = std::string("Save settings: '") + item + "' " + what;
+				}
 			};
 			double number = 0;
-			bool   flag   = true;
+			bool flag = true;
 			if (key == "quality" || key == "q") {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 100");
@@ -268,8 +256,7 @@ namespace bb::gfx {
 		return problem;
 	}
 
-	save_format save_format_of(const char* file)
-	{
+	save_format save_format_of(const char* file) {
 		const char* dot = file ? strrchr(file, '.') : nullptr;
 		if (!dot || strpbrk(dot, "/\\")) {
 			return save_format::bmp;
@@ -300,17 +287,16 @@ namespace bb::gfx {
 	}
 
 	// The Exif structure is a little endian TIFF file with one directory: ImageDescription and Software, both "Generated by <title>".
-	std::vector<uint8_t> make_exif(const std::string& title)
-	{
+	std::vector<uint8_t> make_exif(const std::string& title) {
 		std::string text = "Generated by " + title;
 		if (text.size() > 200) {
 			text.resize(200);
 		}
-		std::vector<uint8_t> v = { 'I', 'I', 42, 0 };
+		std::vector<uint8_t> v = {'I', 'I', 42, 0};
 		save::put32le(v, 8);
 		save::put16le(v, 2);
 		uint32_t data = 8 + 2 + 2 * 12 + 4; // Where the strings are: after the directory.
-		for (uint32_t tag : { 0x010eu, 0x0131u }) {
+		for (uint32_t tag : {0x010Eu, 0x0131u}) {
 			save::put16le(v, tag);
 			save::put16le(v, 2); // ASCII.
 			save::put32le(v, uint32_t(text.size() + 1));
@@ -332,8 +318,7 @@ namespace bb::gfx {
 	}
 
 	namespace save {
-		static void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_t>& data)
-		{
+		static void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_t>& data) {
 			put32be(out, uint32_t(data.size()));
 			size_t start = out.size();
 			out.insert(out.end(), type, type + 4);
@@ -341,54 +326,49 @@ namespace bb::gfx {
 			put32be(out, crc32(out.data() + start, out.size() - start));
 		}
 
-		static void png_add_metadata(std::vector<uint8_t>& png, const std::string& title, const std::vector<uint8_t>& exif)
-		{
+		static void png_add_metadata(std::vector<uint8_t>& png, const std::string& title, const std::vector<uint8_t>& exif) {
 			// Chunks go after the header chunk (8 bytes of signature, then 4 + 4 + 13 + 4).
 			const size_t after_header = 33;
 			if (png.size() < after_header) {
 				return;
 			}
 			std::vector<uint8_t> chunks;
-			std::string          software = std::string("Software") + '\0' + "Generated by " + title;
+			std::string software = std::string("Software") + '\0' + "Generated by " + title;
 			png_chunk(chunks, "tEXt", std::vector<uint8_t>(software.begin(), software.end()));
 			png_chunk(chunks, "eXIf", exif);
 			png.insert(png.begin() + after_header, chunks.begin(), chunks.end());
 		}
 
-		static void write_to_vector(void* context, void* data, int size)
-		{
+		static void write_to_vector(void* context, void* data, int size) {
 			auto* v = static_cast<std::vector<uint8_t>*>(context);
 			v->insert(v->end(), static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
 		}
 
 		static std::mutex stb_mutex; // stb_image_write keeps its settings in variables.
 
-		static bool encode_png(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out)
-		{
+		static bool encode_png(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out) {
 			std::lock_guard<std::mutex> lock(stb_mutex);
 			stbi_write_png_compression_level = s.compression < 0 ? 6 : s.compression;
 			return stbi_write_png_to_func(write_to_vector, &out, w, h, comp, pixels, w * comp) != 0;
 		}
 
-		static bool encode_tga(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out)
-		{
+		static bool encode_tga(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out) {
 			std::lock_guard<std::mutex> lock(stb_mutex);
 			stbi_write_tga_with_rle = s.rle ? 1 : 0;
 			return stbi_write_tga_to_func(write_to_vector, &out, w, h, comp, pixels) != 0;
 		}
 
-		static bool encode_bmp(const uint8_t* rgba, int w, int h, std::vector<uint8_t>& out)
-		{
+		static bool encode_bmp(const uint8_t* rgba, int w, int h, std::vector<uint8_t>& out) {
 			SDL_Surface* surface = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, const_cast<uint8_t*>(rgba), w * 4);
 			if (!surface) {
 				return false;
 			}
 			SDL_IOStream* io = SDL_IOFromDynamicMem();
-			bool          done = io && SDL_SaveBMP_IO(surface, io, false);
+			bool done = io && SDL_SaveBMP_IO(surface, io, false);
 			if (done) {
 				auto* data = static_cast<uint8_t*>(SDL_GetPointerProperty(SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr));
 				int64_t size = SDL_TellIO(io);
-				done         = data && (size > 0);
+				done = data && (size > 0);
 				if (done) {
 					out.assign(data, data + size);
 				}
@@ -404,19 +384,17 @@ namespace bb::gfx {
 		static void* codec_function(const char* name);
 
 		// RGB(A) without the rows' padding to the 3 or 4 bytes per pixel of the encoder.
-		static std::vector<uint8_t> packed_rgb(const uint8_t* rgba, size_t count)
-		{
+		static std::vector<uint8_t> packed_rgb(const uint8_t* rgba, size_t count) {
 			std::vector<uint8_t> rgb(count * 3);
 			for (size_t i = 0; i < count; i++) {
-				rgb[i * 3]     = rgba[i * 4];
+				rgb[i * 3] = rgba[i * 4];
 				rgb[i * 3 + 1] = rgba[i * 4 + 1];
 				rgb[i * 3 + 2] = rgba[i * 4 + 2];
 			}
 			return rgb;
 		}
 
-		static bool encode_webp(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out)
-		{
+		static bool encode_webp(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
 			typedef size_t (*lossy_fn)(const uint8_t*, int, int, int, float, uint8_t**);
 			typedef size_t (*lossless_fn)(const uint8_t*, int, int, int, uint8_t**);
 			typedef void (*free_fn)(void*);
@@ -425,23 +403,23 @@ namespace bb::gfx {
 				return false;
 			}
 			bool lossless = (s.lossless == 1);
-			auto lossy_encode    = reinterpret_cast<lossy_fn>(codec_function(alpha ? "WebPEncodeRGBA" : "WebPEncodeRGB"));
+			auto lossy_encode = reinterpret_cast<lossy_fn>(codec_function(alpha ? "WebPEncodeRGBA" : "WebPEncodeRGB"));
 			auto lossless_encode = reinterpret_cast<lossless_fn>(codec_function(alpha ? "WebPEncodeLosslessRGBA" : "WebPEncodeLosslessRGB"));
-			auto release         = reinterpret_cast<free_fn>(codec_function("WebPFree"));
+			auto release = reinterpret_cast<free_fn>(codec_function("WebPFree"));
 			if (!release || !(lossless ? (lossless_encode != nullptr) : (lossy_encode != nullptr))) {
 				warn_once("Can't write WebP files: the webp library next to the program does not have an encoder, or was not found.");
 				return false;
 			}
 			std::vector<uint8_t> rgb;
-			const uint8_t*       pixels = rgba;
-			int                  stride = w * 4;
+			const uint8_t* pixels = rgba;
+			int stride = w * 4;
 			if (!alpha) {
-				rgb    = packed_rgb(rgba, size_t(w) * size_t(h));
+				rgb = packed_rgb(rgba, size_t(w) * size_t(h));
 				pixels = rgb.data();
 				stride = w * 3;
 			}
 			uint8_t* data = nullptr;
-			size_t   size = lossless ? lossless_encode(pixels, w, h, stride, &data) : lossy_encode(pixels, w, h, stride, float(s.quality < 0 ? 90 : s.quality), &data);
+			size_t size = lossless ? lossless_encode(pixels, w, h, stride, &data) : lossy_encode(pixels, w, h, stride, float(s.quality < 0 ? 90 : s.quality), &data);
 			if (!size || !data) {
 				return false;
 			}
@@ -454,64 +432,62 @@ namespace bb::gfx {
 			if (!memcmp(out.data() + 12, "VP8X", 4)) {
 				out[20] |= 0x08;
 			} else {
-				std::vector<uint8_t> header = { 'V', 'P', '8', 'X' };
+				std::vector<uint8_t> header = {'V', 'P', '8', 'X'};
 				put32le(header, 10);
 				header.push_back(uint8_t(0x08 | (alpha ? 0x10 : 0)));
 				header.push_back(0);
 				header.push_back(0);
 				header.push_back(0);
-				for (uint32_t d : { uint32_t(w - 1), uint32_t(h - 1) }) {
+				for (uint32_t d : {uint32_t(w - 1), uint32_t(h - 1)}) {
 					header.push_back(uint8_t(d));
 					header.push_back(uint8_t(d >> 8));
 					header.push_back(uint8_t(d >> 16));
 				}
 				out.insert(out.begin() + 12, header.begin(), header.end());
 			}
-			out.insert(out.end(), { 'E', 'X', 'I', 'F' });
+			out.insert(out.end(), {'E', 'X', 'I', 'F'});
 			put32le(out, uint32_t(exif.size()));
 			out.insert(out.end(), exif.begin(), exif.end());
 			if (exif.size() & 1) {
 				out.push_back(0);
 			}
 			uint32_t riff = uint32_t(out.size() - 8);
-			out[4]        = uint8_t(riff);
-			out[5]        = uint8_t(riff >> 8);
-			out[6]        = uint8_t(riff >> 16);
-			out[7]        = uint8_t(riff >> 24);
+			out[4] = uint8_t(riff);
+			out[5] = uint8_t(riff >> 8);
+			out[6] = uint8_t(riff >> 16);
+			out[7] = uint8_t(riff >> 24);
 			return true;
 		}
 
 		// The parts of libjxl's encoder interface that are used, declared here because its headers are not part of what the runtime is built with.
 		struct jxl_pixel_format {
 			uint32_t num_channels;
-			int32_t  data_type; // 2 is uint8.
-			int32_t  endianness;
-			size_t   align;
+			int32_t data_type; // 2 is uint8.
+			int32_t endianness;
+			size_t align;
 		};
 
-		static bool encode_jxl(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out)
-		{
+		static bool encode_jxl(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
 			typedef void* (*create_fn)(const void*);
 			typedef void (*void_fn)(void*);
-			auto create   = reinterpret_cast<create_fn>(codec_function("JxlEncoderCreate"));
-			auto destroy  = reinterpret_cast<void_fn>(codec_function("JxlEncoderDestroy"));
-			auto init     = reinterpret_cast<void (*)(jxl_basic_info*)>(codec_function("JxlEncoderInitBasicInfo"));
+			auto create = reinterpret_cast<create_fn>(codec_function("JxlEncoderCreate"));
+			auto destroy = reinterpret_cast<void_fn>(codec_function("JxlEncoderDestroy"));
+			auto init = reinterpret_cast<void (*)(jxl_basic_info*)>(codec_function("JxlEncoderInitBasicInfo"));
 			auto set_info = reinterpret_cast<int (*)(void*, const jxl_basic_info*)>(codec_function("JxlEncoderSetBasicInfo"));
-			auto srgb     = reinterpret_cast<void (*)(void*, int)>(codec_function("JxlColorEncodingSetToSRGB"));
+			auto srgb = reinterpret_cast<void (*)(void*, int)>(codec_function("JxlColorEncodingSetToSRGB"));
 			auto set_color = reinterpret_cast<int (*)(void*, const void*)>(codec_function("JxlEncoderSetColorEncoding"));
 			auto settings_create = reinterpret_cast<void* (*)(void*, const void*)>(codec_function("JxlEncoderFrameSettingsCreate"));
-			auto set_lossless    = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderSetFrameLossless"));
-			auto set_distance    = reinterpret_cast<int (*)(void*, float)>(codec_function("JxlEncoderSetFrameDistance"));
-			auto set_option      = reinterpret_cast<int (*)(void*, int, int64_t)>(codec_function("JxlEncoderFrameSettingsSetOption"));
-			auto add_frame       = reinterpret_cast<int (*)(const void*, const jxl_pixel_format*, const void*, size_t)>(codec_function("JxlEncoderAddImageFrame"));
-			auto use_container   = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderUseContainer"));
-			auto use_boxes       = reinterpret_cast<int (*)(void*)>(codec_function("JxlEncoderUseBoxes"));
-			auto add_box         = reinterpret_cast<int (*)(void*, const char*, const uint8_t*, size_t, int)>(codec_function("JxlEncoderAddBox"));
-			auto close_boxes     = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseBoxes"));
-			auto close_input     = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseInput"));
-			auto process         = reinterpret_cast<int (*)(void*, uint8_t**, size_t*)>(codec_function("JxlEncoderProcessOutput"));
-			if (!create || !destroy || !init || !set_info || !srgb || !set_color || !settings_create || !set_lossless || !set_distance || !set_option || !add_frame || !use_container
-				|| !use_boxes || !add_box || !close_boxes || !close_input || !process) {
+			auto set_lossless = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderSetFrameLossless"));
+			auto set_distance = reinterpret_cast<int (*)(void*, float)>(codec_function("JxlEncoderSetFrameDistance"));
+			auto set_option = reinterpret_cast<int (*)(void*, int, int64_t)>(codec_function("JxlEncoderFrameSettingsSetOption"));
+			auto add_frame = reinterpret_cast<int (*)(const void*, const jxl_pixel_format*, const void*, size_t)>(codec_function("JxlEncoderAddImageFrame"));
+			auto use_container = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderUseContainer"));
+			auto use_boxes = reinterpret_cast<int (*)(void*)>(codec_function("JxlEncoderUseBoxes"));
+			auto add_box = reinterpret_cast<int (*)(void*, const char*, const uint8_t*, size_t, int)>(codec_function("JxlEncoderAddBox"));
+			auto close_boxes = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseBoxes"));
+			auto close_input = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseInput"));
+			auto process = reinterpret_cast<int (*)(void*, uint8_t**, size_t*)>(codec_function("JxlEncoderProcessOutput"));
+			if (!create || !destroy || !init || !set_info || !srgb || !set_color || !settings_create || !set_lossless || !set_distance || !set_option || !add_frame || !use_container || !use_boxes || !add_box || !close_boxes || !close_input || !process) {
 				warn_once("Can't write JPEG XL files: the jxl library next to the program does not have an encoder, or was not found.");
 				return false;
 			}
@@ -522,7 +498,7 @@ namespace bb::gfx {
 			// Lossy quality is measured as a distance in JPEG XL. The quality of 0 to 100 that the other formats use is turned into one the way cjxl does it.
 			float distance = s.distance;
 			if (distance < 0) {
-				int q    = s.quality < 0 ? 90 : s.quality;
+				int q = s.quality < 0 ? 90 : s.quality;
 				distance = (q >= 100) ? 0.0f : ((q >= 30) ? 0.1f + float(100 - q) * 0.09f : 53.0f / 3000.0f * float(q * q) - 23.0f / 20.0f * float(q) + 25.0f);
 			}
 			bool lossless = (s.lossless == 1) || ((s.lossless == -1) && (distance == 0.0f));
@@ -536,27 +512,27 @@ namespace bb::gfx {
 			jxl_basic_info info;
 			memset(&info, 0, sizeof(info));
 			init(&info);
-			info.xsize                  = uint32_t(w);
-			info.ysize                  = uint32_t(h);
-			info.bits_per_sample        = 8;
+			info.xsize = uint32_t(w);
+			info.ysize = uint32_t(h);
+			info.bits_per_sample = 8;
 			info.exponent_bits_per_sample = 0;
-			info.uses_original_profile  = lossless ? 1 : 0;
-			info.num_color_channels     = 3;
-			info.alpha_bits             = alpha ? 8 : 0;
-			info.num_extra_channels     = alpha ? 1 : 0;
-			ok                          = ok && (set_info(enc, &info) == 0);
+			info.uses_original_profile = lossless ? 1 : 0;
+			info.num_color_channels = 3;
+			info.alpha_bits = alpha ? 8 : 0;
+			info.num_extra_channels = alpha ? 1 : 0;
+			ok = ok && (set_info(enc, &info) == 0);
 			uint8_t color[256];
 			memset(color, 0, sizeof(color));
 			srgb(color, 0);
 			ok = ok && (set_color(enc, color) == 0);
 			void* frame = ok ? settings_create(enc, nullptr) : nullptr;
-			ok          = ok && frame;
+			ok = ok && frame;
 			if (ok) {
 				ok = ok && (lossless ? (set_lossless(frame, 1) == 0) : (set_distance(frame, distance) == 0));
 				ok = ok && (set_option(frame, 0, s.effort < 0 ? 5 : s.effort) == 0); // JXL_ENC_FRAME_SETTING_EFFORT.
 			}
 			std::vector<uint8_t> rgb;
-			jxl_pixel_format     format = { alpha ? 4u : 3u, 2, 0, 0 };
+			jxl_pixel_format format = {alpha ? 4u : 3u, 2, 0, 0};
 			if (ok) {
 				if (!alpha) {
 					rgb = packed_rgb(rgba, size_t(w) * size_t(h));
@@ -564,7 +540,7 @@ namespace bb::gfx {
 				ok = add_frame(frame, &format, alpha ? static_cast<const void*>(rgba) : rgb.data(), size_t(w) * size_t(h) * (alpha ? 4 : 3)) == 0;
 			}
 			if (ok && metadata) {
-				std::vector<uint8_t> box = { 0, 0, 0, 0 }; // The offset of the TIFF header within the data: none.
+				std::vector<uint8_t> box = {0, 0, 0, 0}; // The offset of the TIFF header within the data: none.
 				box.insert(box.end(), exif.begin(), exif.end());
 				ok = add_box(enc, "Exif", box.data(), box.size(), 0) == 0;
 				close_boxes(enc);
@@ -574,10 +550,10 @@ namespace bb::gfx {
 				out.resize(1 << 16);
 				size_t used = 0;
 				for (;;) {
-					uint8_t* next  = out.data() + used;
-					size_t   avail = out.size() - used;
-					int      state = process(enc, &next, &avail);
-					used          = out.size() - avail;
+					uint8_t* next = out.data() + used;
+					size_t avail = out.size() - used;
+					int state = process(enc, &next, &avail);
+					used = out.size() - avail;
 					if (state == 2) {
 						out.resize(out.size() * 2);
 						continue;
@@ -591,13 +567,11 @@ namespace bb::gfx {
 			return ok;
 		}
 
-		static void* codec_function(const char* name)
-		{
+		static void* codec_function(const char* name) {
 			return codec_symbol(name);
 		}
 
-		static bool all_opaque(const uint8_t* rgba, size_t count)
-		{
+		static bool all_opaque(const uint8_t* rgba, size_t count) {
 			for (size_t i = 0; i < count; i++) {
 				if (rgba[i * 4 + 3] != 255) {
 					return false;
@@ -605,20 +579,19 @@ namespace bb::gfx {
 			}
 			return true;
 		}
-} // namespace save
+	} // namespace save
 
-	bool save_picture_file(const uint8_t* rgba, int width, int height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error)
-	{
+	bool save_picture_file(const uint8_t* rgba, int width, int height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error) {
 		if (!rgba || (width <= 0) || (height <= 0)) {
 			error = "there is nothing to save";
 			return false;
 		}
-		size_t count   = size_t(width) * size_t(height);
-		bool   alpha   = !save::all_opaque(rgba, count);
-		bool   meta    = settings.metadata;
+		size_t count = size_t(width) * size_t(height);
+		bool alpha = !save::all_opaque(rgba, count);
+		bool meta = settings.metadata;
 		std::vector<uint8_t> exif = meta ? make_exif(title) : std::vector<uint8_t>();
 		std::vector<uint8_t> out;
-		bool                 done = false;
+		bool done = false;
 		switch (format) {
 		case save_format::bmp:
 			done = save::encode_bmp(rgba, width, height, out);
@@ -628,7 +601,7 @@ namespace bb::gfx {
 				done = save::encode_png(rgba, width, height, 4, settings, out);
 			} else {
 				std::vector<uint8_t> rgb = save::packed_rgb(rgba, count);
-				done                     = save::encode_png(rgb.data(), width, height, 3, settings, out);
+				done = save::encode_png(rgb.data(), width, height, 3, settings, out);
 			}
 			if (done && meta) {
 				save::png_add_metadata(out, title, exif);
@@ -639,15 +612,15 @@ namespace bb::gfx {
 				done = save::encode_tga(rgba, width, height, 4, settings, out);
 			} else {
 				std::vector<uint8_t> rgb = save::packed_rgb(rgba, count);
-				done                     = save::encode_tga(rgb.data(), width, height, 3, settings, out);
+				done = save::encode_tga(rgb.data(), width, height, 3, settings, out);
 			}
 			break;
 		case save_format::jpeg: {
 			jpeg_options options;
-			options.quality     = settings.quality < 0 ? 90 : settings.quality;
+			options.quality = settings.quality < 0 ? 90 : settings.quality;
 			options.subsampling = settings.subsampling;
 			options.progressive = settings.progressive;
-			done                = jpeg_encode(rgba, width, height, options, exif, out);
+			done = jpeg_encode(rgba, width, height, options, exif, out);
 			break;
 		}
 		case save_format::webp:
@@ -680,15 +653,14 @@ namespace bb::gfx {
 
 		struct save_job : load_job {
 			std::vector<uint8_t> pixels;
-			int                  width = 0, height = 0;
-			std::string          path; // Of this system (bb_native_path).
-			std::string          name; // The program's name of the file, for messages.
-			save_format          format = save_format::bmp;
-			save_settings        settings;
-			std::string          title;
+			int width = 0, height = 0;
+			std::string path; // Of this system (bb_native_path).
+			std::string name; // The program's name of the file, for messages.
+			save_format format = save_format::bmp;
+			save_settings settings;
+			std::string title;
 
-			void run() override
-			{
+			void run() override {
 				std::string error;
 				ok = save_picture_file(pixels.data(), width, height, path, format, settings, title, error);
 				if (!ok) {
@@ -699,10 +671,9 @@ namespace bb::gfx {
 		};
 
 		static std::vector<save_job*> jobs; // Only the program's thread looks at these.
-		static int                    failed = 0;
+		static int failed = 0;
 
-		static void finish_job(save_job* job)
-		{
+		static void finish_job(save_job* job) {
 			async_wait(job);
 			if (!job->ok) {
 				failed++;
@@ -710,8 +681,7 @@ namespace bb::gfx {
 			delete job;
 		}
 
-		static void prune_jobs()
-		{
+		static void prune_jobs() {
 			size_t kept = 0;
 			for (size_t i = 0; i < jobs.size(); i++) {
 				if (async_finished(jobs[i])) {
@@ -722,29 +692,26 @@ namespace bb::gfx {
 			}
 			jobs.resize(kept);
 		}
-} // namespace save
+	} // namespace save
 
-	bool save_async_enabled()
-	{
+	bool save_async_enabled() {
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build saves on the spot, so that a failing save is reported by the call that asked for it.
 		}
 		return save::async_setting;
 	}
 
-	void save_async_set(bool enabled)
-	{
+	void save_async_set(bool enabled) {
 		save::async_setting = enabled;
 	}
 
-	int32_t save_submit(uint8_t* rgba, int width, int height, const char* file, const char* settings_text)
-	{
+	int32_t save_submit(uint8_t* rgba, int width, int height, const char* file, const char* settings_text) {
 		std::unique_ptr<uint8_t, void (*)(void*)> pixels(rgba, bb_free);
 		if (!rgba || !file || !*file) {
 			return 0;
 		}
 		save_settings settings;
-		std::string   problem = parse_save_settings(settings_text, settings);
+		std::string problem = parse_save_settings(settings_text, settings);
 		if (!problem.empty()) {
 			save::warn_once(problem + ".");
 		}
@@ -759,14 +726,16 @@ namespace bb::gfx {
 		std::string title = save_title();
 		if (!save_async_enabled()) {
 			std::string error;
-			bool        done = save_picture_file(pixels.get(), width, height, path, format, settings, title, error);
+			bool done = save_picture_file(pixels.get(), width, height, path, format, settings, title, error);
 			if (!done) {
 				save::warn_once("Can't save '" + name + "': " + error + ".");
 			}
 			return done ? 1 : 0;
 		}
 		// A program that ends (End, running out of lines, a runtime error) still gets the pictures it saved.
-		bb_on_exit([] { save_finish_all(); });
+		bb_on_exit([] {
+			save_finish_all();
+		});
 		save::prune_jobs();
 		for (size_t i = 0; i < save::jobs.size(); i++) {
 			if (save::jobs[i]->path == path) {
@@ -778,32 +747,29 @@ namespace bb::gfx {
 		}
 		save::save_job* job = new save::save_job();
 		job->pixels.assign(pixels.get(), pixels.get() + size_t(width) * size_t(height) * 4);
-		job->width    = width;
-		job->height   = height;
-		job->path     = path;
-		job->name     = name;
-		job->format   = format;
+		job->width = width;
+		job->height = height;
+		job->path = path;
+		job->name = name;
+		job->format = format;
 		job->settings = settings;
-		job->title    = title;
+		job->title = title;
 		save::jobs.push_back(job);
 		async_submit(job);
 		return 1;
 	}
 
-	int32_t save_pending_count()
-	{
+	int32_t save_pending_count() {
 		save::prune_jobs();
 		return int32_t(save::jobs.size());
 	}
 
-	int32_t save_failed_count()
-	{
+	int32_t save_failed_count() {
 		save::prune_jobs();
 		return save::failed;
 	}
 
-	void save_finish_all()
-	{
+	void save_finish_all() {
 		for (save::save_job* job : save::jobs) {
 			finish_job(job);
 		}

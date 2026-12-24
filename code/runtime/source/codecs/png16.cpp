@@ -6,10 +6,8 @@
 // PNG files of 16 bits per channel. SDL_image reads PNG with its own stb_image, which cuts such files down to 8 bits while loading, so
 // they are read here with the whole 16 bits, for textures that can keep more than 8 of them.
 
-#include <cstring>
-
 #include <SDL3/SDL.h>
-
+#include <cstring>
 #include "graphics/internal.hpp"
 
 #define STB_IMAGE_STATIC
@@ -23,8 +21,7 @@
 
 namespace bb::gfx {
 
-	bool png_has_16_bits(const uint8_t* data, size_t size)
-	{
+	bool png_has_16_bits(const uint8_t* data, size_t size) {
 		// The signature, then the IHDR chunk: length, type, width, height, bit depth, color type.
 		if ((size < 26) || memcmp(data, "\x89PNG\r\n\x1a\n", 8) || memcmp(data + 12, "IHDR", 4)) {
 			return false;
@@ -32,10 +29,9 @@ namespace bb::gfx {
 		return (data[24] == 16) && (data[25] != 3);
 	}
 
-	SDL_Surface* load_png_16(const uint8_t* data, size_t size, bool& has_alpha)
-	{
-		int       w = 0, h = 0, channels = 0;
-		stbi_us*  pixels = stbi_load_16_from_memory(data, int(size), &w, &h, &channels, 4);
+	SDL_Surface* load_png_16(const uint8_t* data, size_t size, bool& has_alpha) {
+		int w = 0, h = 0, channels = 0;
+		stbi_us* pixels = stbi_load_16_from_memory(data, int(size), &w, &h, &channels, 4);
 		if (!pixels) {
 			return nullptr;
 		}
