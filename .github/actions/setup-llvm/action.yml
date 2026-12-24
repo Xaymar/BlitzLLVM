@@ -12,8 +12,9 @@ description: >
 inputs:
   compilers:
     description: >
-      "true": also sets CC and CXX for the later steps, to wrappers of this clang that always link with lld. Jolt is built with LTO, which
-      GNU ld can't read from clang, and the dependencies (libtiff, ...) are built by their own CMake, which doesn't see LDFLAGS.
+      "true": also makes this clang the system's cc and c++ (update-alternatives), and makes it link with lld (a clang.cfg next to it).
+      Jolt is built with LTO, which GNU ld can't read from clang, and the dependencies (libtiff, ...) are built by their own CMake, which
+      doesn't see LDFLAGS.
     default: "false"
 
 outputs:
@@ -48,11 +49,13 @@ runs:
       env:
         VERSION: ${{ steps.install.outputs.version }}
       run: |
-        mkdir -p "$RUNNER_TEMP/cc"
-        for tool in clang clang++; do
-          printf '#!/bin/sh\nexec /usr/lib/llvm-%s/bin/%s -fuse-ld=lld -Wno-unused-command-line-argument "$@"\n' "$VERSION" "$tool" > "$RUNNER_TEMP/cc/$tool"
-          chmod +x "$RUNNER_TEMP/cc/$tool"
-        done
-        # CMake looks for llvm-ar and llvm-ranlib (for the LTO archives) next to the compiler.
-        ln -sf "/usr/lib/llvm-$VERSION/bin/llvm-ar" "/usr/lib/llvm-$VERSION/bin/llvm-ranlib" "$RUNNER_TEMP/cc/"
-        { echo "CC=$RUNNER_TEMP/cc/clang"; echo "CXX=$RUNNER_TEMP/cc/clang++"; } >> "$GITHUB_ENV"
+        # cc and c++ are what CMake looks for first, here and in the CMake of the dependencies.
+        sudo update-alternatives --install /usr/bin/cc cc "/usr/bin/clang-$VERSION" 100
+        sudo update-alternatives --install /usr/bin/c++ c++ "/usr/bin/clang++-$VERSION" 100
+        sudo update-alternatives --set cc "/usr/bin/clang-$VERSION"
+        sudo update-alternatives --set c++ "/usr/bin/clang++-$VERSION"
+        # clang reads clang.cfg and clang++.cfg next to itself: everything it links goes through lld.
+        echo "-fuse-ld=lld" | sudo tee "/usr/lib/llvm-$VERSION/bin/clang.cfg" > /dev/null
+        echo "@clang.cfg" | sudo tee "/usr/lib/llvm-$VERSION/bin/clang++.cfg" > /dev/null
+        cc --version
+        c++ -### -x c++ /dev/null -o /dev/null 2>&1 | grep -q ld.lld || { echo "::error::clang++ does not link with lld"; exit 1; }
