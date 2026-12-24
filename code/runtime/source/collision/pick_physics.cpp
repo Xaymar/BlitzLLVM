@@ -12,336 +12,331 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
-
 #include "collision/internal.hpp"
 #include "core/environment.h"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-namespace pick_physics {
-	static constexpr uint64_t obscure_bit = 1ull << 40;
+	namespace pick_physics {
+		static constexpr uint64_t obscure_bit = 1ull << 40;
 
-	enum class state : uint8_t { none, legacy, body };
+		enum class state : uint8_t { none, legacy, body };
 
-	struct record {
-		state           mode = state::none;
-		bool            kinematic = false; // The body was made to be moved, as its place changed once.
-		bool            obscure = false;
-		uint16_t        rebuilds = 0; // How often the mesh was made again: a mesh that changes all the time is not worth it.
-		pick_signature  signature;
-		bool            churn = false; // Its mesh changes all the time, so it is never given to the library.
-		uint64_t        geometry = 0, geometry_of_mesh = 0;
-		bp_mesh*        mesh = nullptr;
-		bp_body         body = 0;
-		buffer<int>     first_triangle; // Of each surface, as the mesh numbers them.
-	};
+		struct record {
+			state mode = state::none;
+			bool kinematic = false; // The body was made to be moved, as its place changed once.
+			bool obscure = false;
+			uint16_t rebuilds = 0; // How often the mesh was made again: a mesh that changes all the time is not worth it.
+			pick_signature signature;
+			bool churn = false; // Its mesh changes all the time, so it is never given to the library.
+			uint64_t geometry = 0, geometry_of_mesh = 0;
+			bp_mesh* mesh = nullptr;
+			bp_body body = 0;
+			buffer<int> first_triangle; // Of each surface, as the mesh numbers them.
+		};
 
-	static bp_world*           world = nullptr;
-	static buffer<record*>     records; // By entity number - 1.
-	static bool                tried = false, enabled = false;
-	static uint32_t            seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
-	static buffer<int>         walk; // The touched entities and their children still to be looked at.
-	static uint64_t            stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
-	static constexpr uint32_t  min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
+		static bp_world* world = nullptr;
+		static buffer<record*> records; // By entity number - 1.
+		static bool tried = false, enabled = false;
+		static uint32_t seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
+		static buffer<int> walk; // The touched entities and their children still to be looked at.
+		static uint64_t stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
+		static constexpr uint32_t min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
 
-	static void drop_body(record& r)
-	{
-		if (r.body) {
-			bp_body_remove(world, r.body);
-			r.body = 0;
+		static void drop_body(record& r) {
+			if (r.body) {
+				bp_body_remove(world, r.body);
+				r.body = 0;
+			}
 		}
-	}
 
-	static void drop_mesh(record& r)
-	{
-		drop_body(r);
-		if (r.mesh) {
-			bp_mesh_destroy(r.mesh);
-			r.mesh = nullptr;
+		static void drop_mesh(record& r) {
+			drop_body(r);
+			if (r.mesh) {
+				bp_mesh_destroy(r.mesh);
+				r.mesh = nullptr;
+			}
+			r.first_triangle.clear();
 		}
-		r.first_triangle.clear();
-	}
 
-	static uint64_t geometry_of(entity const& e) { return physics_mesh_geometry(e); }
-
-	static bool can_take(entity const& e) { return physics_mesh_usable(e, min_triangles); }
-
-	static bool make_mesh(entity const& e, record& r)
-	{
-		r.mesh = physics_mesh_build(e, r.first_triangle);
-		if (r.mesh) {
-			stat_meshes++;
+		static uint64_t geometry_of(entity const & e) {
+			return physics_mesh_geometry(e);
 		}
-		return r.mesh != nullptr;
-	}
 
-	// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
-	static bool decompose(matrix4x4 const& m, vector3& position, quaternion& rotation, vector3& scale)
-	{
-		vector3  axis[3] = { { m[0], m[1], m[2] }, { m[4], m[5], m[6] }, { m[8], m[9], m[10] } };
-		vector3 s;
-		for (uint32_t k = 0; k < 3; k++) {
-			s[k] = length(axis[k]);
-			if (!(s[k] > 1e-6f) || !isfinite(s[k])) {
+		static bool can_take(entity const & e) {
+			return physics_mesh_usable(e, min_triangles);
+		}
+
+		static bool make_mesh(entity const & e, record& r) {
+			r.mesh = physics_mesh_build(e, r.first_triangle);
+			if (r.mesh) {
+				stat_meshes++;
+			}
+			return r.mesh != nullptr;
+		}
+
+		// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
+		static bool decompose(matrix4x4 const & m, vector3& position, quaternion& rotation, vector3& scale) {
+			vector3 axis[3] = {
+				{m[0], m[1],  m[2]},
+                {m[4], m[5],  m[6]},
+                {m[8], m[9], m[10]}
+			};
+			vector3 s;
+			for (uint32_t k = 0; k < 3; k++) {
+				s[k] = length(axis[k]);
+				if (!(s[k] > 1e-6f) || !isfinite(s[k])) {
+					return false;
+				}
+				axis[k] = axis[k] * (1.0f / s[k]);
+			}
+			if ((fabsf(dot(axis[0], axis[1])) > 1e-4f) || (fabsf(dot(axis[0], axis[2])) > 1e-4f) || (fabsf(dot(axis[1], axis[2])) > 1e-4f)) {
 				return false;
 			}
-			axis[k] = axis[k] * (1.0f / s[k]);
+			if (!(dot(axis[0], cross(axis[1], axis[2])) > 0)) {
+				return false;
+			}
+			// A rotation matrix with these columns, as a quaternion.
+			matrix3x3 turn = {axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z};
+			quaternion q = quaternion_from_rotation(turn);
+			float n = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+			rotation = {.x = q.x / n, .y = q.y / n, .z = q.z / n, .w = q.w / n};
+			position = {m[12], m[13], m[14]};
+			scale = s;
+			return true;
 		}
-		if ((fabsf(dot(axis[0], axis[1])) > 1e-4f) || (fabsf(dot(axis[0], axis[2])) > 1e-4f) || (fabsf(dot(axis[1], axis[2])) > 1e-4f)) {
-			return false;
-		}
-		if (!(dot(axis[0], cross(axis[1], axis[2])) > 0)) {
-			return false;
-		}
-		// A rotation matrix with these columns, as a quaternion.
-		matrix3x3  turn = { axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z };
-		quaternion q    = quaternion_from_rotation(turn);
-		float      n    = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-		rotation        = { .x = q.x / n, .y = q.y / n, .z = q.z / n, .w = q.w / n };
-		position        = { m[12], m[13], m[14] };
-		scale           = s;
-		return true;
-	}
 
-	static void update_entity(int handle, entity* e, record& r)
-	{
-		if (!e || (e->pick_mode != 2) || r.churn || !can_take(*e)) {
-			if (!r.churn || !e) {
+		static void update_entity(int handle, entity* e, record& r) {
+			if (!e || (e->pick_mode != 2) || r.churn || !can_take(*e)) {
+				if (!r.churn || !e) {
+					drop_mesh(r);
+					r.mode = state::none;
+				}
+				return;
+			}
+			pick_signature now;
+			make_pick_signature(now, handle, e, false);
+			if (now.deep) {
 				drop_mesh(r);
 				r.mode = state::none;
+				return;
 			}
-			return;
-		}
-		pick_signature now;
-		make_pick_signature(now, handle, e, false);
-		if (now.deep) {
-			drop_mesh(r);
-			r.mode = state::none;
-			return;
-		}
-		uint64_t geometry = geometry_of(*e);
-		bool     obscure  = !e->pick_ignored;
-		bool     same     = (memcmp(&now, &r.signature, sizeof(now)) == 0) && (geometry == r.geometry) && (obscure == r.obscure);
-		if (same && (r.mode != state::none)) {
-			return; // Nothing changed since it was looked at, whether it is a body or nothing for the library.
-		}
-		bool moved = (memcmp(&now, &r.signature, sizeof(now)) != 0);
-		r.signature = now;
-		r.geometry  = geometry;
-		bool changed_mesh = (r.mesh != nullptr) && (geometry != r.geometry_of_mesh);
-		if (!is_enabled(handle)) {
-			drop_body(r); // The mesh stays for when it is shown again. Nothing is to be picked, as the runtime skips it too.
-			r.obscure = obscure;
-			r.mode    = state::body;
-			return;
-		}
-		if (changed_mesh) {
-			if (++r.rebuilds > 16) {
+			uint64_t geometry = geometry_of(*e);
+			bool obscure = !e->pick_ignored;
+			bool same = (memcmp(&now, &r.signature, sizeof(now)) == 0) && (geometry == r.geometry) && (obscure == r.obscure);
+			if (same && (r.mode != state::none)) {
+				return; // Nothing changed since it was looked at, whether it is a body or nothing for the library.
+			}
+			bool moved = (memcmp(&now, &r.signature, sizeof(now)) != 0);
+			r.signature = now;
+			r.geometry = geometry;
+			bool changed_mesh = (r.mesh != nullptr) && (geometry != r.geometry_of_mesh);
+			if (!is_enabled(handle)) {
+				drop_body(r); // The mesh stays for when it is shown again. Nothing is to be picked, as the runtime skips it too.
+				r.obscure = obscure;
+				r.mode = state::body;
+				return;
+			}
+			if (changed_mesh) {
+				if (++r.rebuilds > 16) {
+					drop_mesh(r);
+					r.churn = true; // It changes all the time, so the runtime picks it.
+					r.mode = state::none;
+					return;
+				}
 				drop_mesh(r);
-				r.churn = true; // It changes all the time, so the runtime picks it.
-				r.mode  = state::none;
-				return;
 			}
-			drop_mesh(r);
-		}
-		if (!r.mesh) {
-			if (!make_mesh(*e, r)) {
+			if (!r.mesh) {
+				if (!make_mesh(*e, r)) {
+					r.mode = state::legacy;
+					return;
+				}
+				r.geometry_of_mesh = geometry;
+			}
+			matrix4x4 m = world_matrix(handle);
+			vector3 position, scale;
+			quaternion turn;
+			if (!decompose(m, position, turn, scale)) {
+				drop_body(r);
 				r.mode = state::legacy;
 				return;
 			}
-			r.geometry_of_mesh = geometry;
-		}
-		matrix4x4 m = world_matrix(handle);
-		vector3    position, scale;
-		quaternion turn;
-		if (!decompose(m, position, turn, scale)) {
-			drop_body(r);
-			r.mode = state::legacy;
-			return;
-		}
-		bp_quaternion rotation = physics::to_library(turn);
-		if (r.body && r.kinematic && (obscure == r.obscure)) {
-			if (moved) {
-				stat_moves++;
-				bp_body_set_transform(world, r.body, physics::to_library(position), rotation, physics::to_library(scale));
+			bp_quaternion rotation = physics::to_library(turn);
+			if (r.body && r.kinematic && (obscure == r.obscure)) {
+				if (moved) {
+					stat_moves++;
+					bp_body_set_transform(world, r.body, physics::to_library(position), rotation, physics::to_library(scale));
+				}
+			} else {
+				// A body that was there and has to change is moved from now on, which is cheaper than making it again every time.
+				bool kinematic = (r.body != 0);
+				drop_body(r);
+				stat_adds++;
+				r.body = bp_body_add_mesh(world, r.mesh, physics::to_library(position), rotation, physics::to_library(scale), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
+				if (!r.body) {
+					r.mode = state::legacy;
+					return;
+				}
+				r.kinematic = kinematic;
 			}
-		} else {
-			// A body that was there and has to change is moved from now on, which is cheaper than making it again every time.
-			bool kinematic = (r.body != 0);
-			drop_body(r);
-			stat_adds++;
-			r.body = bp_body_add_mesh(world, r.mesh, physics::to_library(position), rotation, physics::to_library(scale), uint64_t(handle) | (obscure ? obscure_bit : 0), kinematic ? 1 : 0);
-			if (!r.body) {
-				r.mode = state::legacy;
+			r.obscure = obscure;
+			r.mode = state::body;
+		}
+
+		// Makes the record of an entity match it, starting one for an entity that the library may take.
+		static void look_at(int handle, entity* e) {
+			record* r = records[uint32_t(handle) - 1];
+			if (!r) {
+				if (!e || (e->pick_mode != 2) || !can_take(*e)) {
+					return;
+				}
+				r = records[uint32_t(handle) - 1] = new record();
+			}
+			stat_looks++;
+			update_entity(handle, e, *r);
+		}
+
+		static void forget(int handle) {
+			if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
 				return;
 			}
-			r.kinematic = kinematic;
+			record*& r = records[uint32_t(handle) - 1];
+			drop_mesh(*r);
+			delete r;
+			r = nullptr;
 		}
-		r.obscure = obscure;
-		r.mode    = state::body;
-	}
+	} // namespace pick_physics
 
-	// Makes the record of an entity match it, starting one for an entity that the library may take.
-	static void look_at(int handle, entity* e)
-	{
-		record* r = records[uint32_t(handle) - 1];
-		if (!r) {
-			if (!e || (e->pick_mode != 2) || !can_take(*e)) {
-				return;
-			}
-			r = records[uint32_t(handle) - 1] = new record();
-		}
-		stat_looks++;
-		update_entity(handle, e, *r);
-	}
+	using namespace pick_physics;
 
-	static void forget(int handle)
-	{
-		if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
-			return;
-		}
-		record*& r = records[uint32_t(handle) - 1];
-		drop_mesh(*r);
-		delete r;
-		r = nullptr;
-	}
-} // namespace pick_physics
-using namespace pick_physics;
+	void (*pick_physics_forget)(int handle) = nullptr;
 
-void (*pick_physics_forget)(int handle) = nullptr;
-
-bool pick_physics_begin()
-{
-	if (!tried) {
-		tried = true;
+	bool pick_physics_begin() {
+		if (!tried) {
+			tried = true;
 #if defined(BB_TEST_HOOKS)
-		const char* backend = bb_env("BLITZLLVM_TEST_PICK_BACKEND"); // The tests compare with the runtime finding everything itself.
+			const char* backend = bb_env("BLITZLLVM_TEST_PICK_BACKEND"); // The tests compare with the runtime finding everything itself.
 #else
-		const char* backend = nullptr;
+			const char* backend = nullptr;
 #endif
-		// The physics library is the default, "legacy" (or 0) makes the runtime test every entity itself.
-		if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
-			world               = bp_world_create(0);
-			enabled             = world != nullptr;
-			pick_physics_forget = &forget;
+			// The physics library is the default, "legacy" (or 0) makes the runtime test every entity itself.
+			if (!backend || ((strcmp(backend, "legacy") != 0) && (strcmp(backend, "0") != 0))) {
+				world = bp_world_create(0);
+				enabled = world != nullptr;
+				pick_physics_forget = &forget;
+			}
 		}
-	}
-	if (!enabled) {
-		return false;
-	}
-	uint32_t count    = uint32_t(entity_count());
-	uint32_t surfaces = bb::surface_epoch_now();
-	// Whatever changes an entity says so (entity_moved, which puts it on body_touched_list, as making and freeing it do), so only
-	// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface_changed) is not on the
-	// list, as a surface can be in many entities: then every entity is.
-	bool everything = !body_touch_tracking || (surfaces != seen_surfaces) || (count < seen_entities);
-	if (!everything && !body_touched_list.size) {
-		return true;
-	}
-	while (records.size < count) {
-		records.push(nullptr);
-	}
-	if (!everything) {
-		stat_touched_syncs++;
-		// More looks than there are entities (a parent of most of them was touched): every entity once is cheaper.
-		uint32_t looks = 0;
-		for (uint32_t i = 0; (i < body_touched_list.size) && !everything; i++) {
-			walk.clear();
-			walk.push(body_touched_list[i]);
-			while (walk.size) {
-				int handle = walk[--walk.size];
-				if (uint32_t(handle) - 1 >= count) {
-					continue;
-				}
-				if (++looks > count) {
-					everything = true;
-					break;
-				}
-				entity* e = get_entity_raw(handle);
-				look_at(handle, e);
-				for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
-					if (get_entity_raw(c)->pick_count) { // Bodies are only made for what can be picked.
-						walk.push(c);
+		if (!enabled) {
+			return false;
+		}
+		uint32_t count = uint32_t(entity_count());
+		uint32_t surfaces = bb::surface_epoch_now();
+		// Whatever changes an entity says so (entity_moved, which puts it on body_touched_list, as making and freeing it do), so only
+		// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface_changed) is not on the
+		// list, as a surface can be in many entities: then every entity is.
+		bool everything = !body_touch_tracking || (surfaces != seen_surfaces) || (count < seen_entities);
+		if (!everything && !body_touched_list.size) {
+			return true;
+		}
+		while (records.size < count) {
+			records.push(nullptr);
+		}
+		if (!everything) {
+			stat_touched_syncs++;
+			// More looks than there are entities (a parent of most of them was touched): every entity once is cheaper.
+			uint32_t looks = 0;
+			for (uint32_t i = 0; (i < body_touched_list.size) && !everything; i++) {
+				walk.clear();
+				walk.push(body_touched_list[i]);
+				while (walk.size) {
+					int handle = walk[--walk.size];
+					if (uint32_t(handle) - 1 >= count) {
+						continue;
+					}
+					if (++looks > count) {
+						everything = true;
+						break;
+					}
+					entity* e = get_entity_raw(handle);
+					look_at(handle, e);
+					for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
+						if (get_entity_raw(c)->pick_count) { // Bodies are only made for what can be picked.
+							walk.push(c);
+						}
 					}
 				}
 			}
 		}
-	}
-	if (everything) {
-		stat_syncs++;
-		for (uint32_t n = 0; n < count; n++) {
-			int handle = int(n) + 1;
-			look_at(handle, get_entity_raw(handle));
+		if (everything) {
+			stat_syncs++;
+			for (uint32_t n = 0; n < count; n++) {
+				int handle = int(n) + 1;
+				look_at(handle, get_entity_raw(handle));
+			}
 		}
-	}
-	for (uint32_t i = 0; i < body_touched_list.size; i++) {
-		body_touched_flags[uint32_t(body_touched_list[i]) - 1] = 0;
-	}
-	body_touched_list.clear();
-	body_touch_tracking = true;
-	seen_entities       = count;
-	seen_surfaces       = surfaces;
-	return true;
-}
-
-void pick_physics_stats(FILE* f)
-{
-	fprintf(f, "physics enabled %d syncs %llu touched syncs %llu looks %llu meshes %llu body adds %llu moves %llu casts %llu\n", enabled ? 1 : 0, (unsigned long long)stat_syncs,
-	        (unsigned long long)stat_touched_syncs, (unsigned long long)stat_looks, (unsigned long long)stat_meshes, (unsigned long long)stat_adds, (unsigned long long)stat_moves,
-	        (unsigned long long)stat_casts);
-}
-
-bool pick_physics_serves(int handle)
-{
-	return enabled && (uint32_t(handle) - 1 < records.size) && records[uint32_t(handle) - 1] && (records[uint32_t(handle) - 1]->mode == state::body);
-}
-
-int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring, hit_info& hit)
-{
-	if (!(length(direction) > 1e-9f) || !isfinite(length(direction))) {
-		return 0;
-	}
-	bp_cast  cast = {};
-	uint64_t ignored[4];
-	cast.origin           = physics::to_library(origin);
-	cast.displacement     = physics::to_library(direction);
-	cast.radii            = { radius, radius, radius };
-	cast.front_faces_only = 1; // The picks of the original only hit a triangle that the line goes against...
-	cast.ignore_overlaps  = 1; // ... and not one that the sphere has started inside of.
-	// The user value of a body is the entity, and a bit for whether it obscures, so an entity is ignored with and without it.
-	for (int entity : { ignore, ignore2 }) {
-		if (entity) {
-			ignored[cast.ignore_count++] = uint64_t(entity);
-			ignored[cast.ignore_count++] = uint64_t(entity) | obscure_bit;
+		for (uint32_t i = 0; i < body_touched_list.size; i++) {
+			body_touched_flags[uint32_t(body_touched_list[i]) - 1] = 0;
 		}
+		body_touched_list.clear();
+		body_touch_tracking = true;
+		seen_entities = count;
+		seen_surfaces = surfaces;
+		return true;
 	}
-	cast.ignore = ignored;
-	if (only_obscuring) {
-		cast.user_mask  = obscure_bit;
-		cast.user_value = obscure_bit;
+
+	void pick_physics_stats(FILE* f) {
+		fprintf(f, "physics enabled %d syncs %llu touched syncs %llu looks %llu meshes %llu body adds %llu moves %llu casts %llu\n", enabled ? 1 : 0, (unsigned long long)stat_syncs, (unsigned long long)stat_touched_syncs, (unsigned long long)stat_looks, (unsigned long long)stat_meshes, (unsigned long long)stat_adds, (unsigned long long)stat_moves, (unsigned long long)stat_casts);
 	}
-	stat_casts++;
-	bp_hit result;
-	bp_cast_closest(world, &cast, &result);
-	if (!result.hit || !(result.fraction < hit.time)) {
-		return 0;
+
+	bool pick_physics_serves(int handle) {
+		return enabled && (uint32_t(handle) - 1 < records.size) && records[uint32_t(handle) - 1] && (records[uint32_t(handle) - 1]->mode == state::body);
 	}
-	int     handle = int(result.user & (obscure_bit - 1));
-	record* r      = (uint32_t(handle) - 1 < records.size) ? records[uint32_t(handle) - 1] : nullptr;
-	if (!r || (r->mode != state::body)) {
-		return 0;
-	}
-	int surface = 0;
-	for (uint32_t s = 0; s < r->first_triangle.size; s++) {
-		if (int(result.triangle) >= r->first_triangle[s]) {
-			surface = int(s);
+
+	int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring, hit_info& hit) {
+		if (!(length(direction) > 1e-9f) || !isfinite(length(direction))) {
+			return 0;
 		}
+		bp_cast cast = {};
+		uint64_t ignored[4];
+		cast.origin = physics::to_library(origin);
+		cast.displacement = physics::to_library(direction);
+		cast.radii = {radius, radius, radius};
+		cast.front_faces_only = 1; // The picks of the original only hit a triangle that the line goes against...
+		cast.ignore_overlaps = 1; // ... and not one that the sphere has started inside of.
+		// The user value of a body is the entity, and a bit for whether it obscures, so an entity is ignored with and without it.
+		for (int entity : {ignore, ignore2}) {
+			if (entity) {
+				ignored[cast.ignore_count++] = uint64_t(entity);
+				ignored[cast.ignore_count++] = uint64_t(entity) | obscure_bit;
+			}
+		}
+		cast.ignore = ignored;
+		if (only_obscuring) {
+			cast.user_mask = obscure_bit;
+			cast.user_value = obscure_bit;
+		}
+		stat_casts++;
+		bp_hit result;
+		bp_cast_closest(world, &cast, &result);
+		if (!result.hit || !(result.fraction < hit.time)) {
+			return 0;
+		}
+		int handle = int(result.user & (obscure_bit - 1));
+		record* r = (uint32_t(handle) - 1 < records.size) ? records[uint32_t(handle) - 1] : nullptr;
+		if (!r || (r->mode != state::body)) {
+			return 0;
+		}
+		int surface = 0;
+		for (uint32_t s = 0; s < r->first_triangle.size; s++) {
+			if (int(result.triangle) >= r->first_triangle[s]) {
+				surface = int(s);
+			}
+		}
+		hit.time = result.fraction;
+		hit.normal = physics::from_library(result.normal);
+		hit.surface = surface + 1;
+		hit.triangle = int(result.triangle) - r->first_triangle[uint32_t(surface)];
+		return handle;
 	}
-	hit.time     = result.fraction;
-	hit.normal   = physics::from_library(result.normal);
-	hit.surface  = surface + 1;
-	hit.triangle = int(result.triangle) - r->first_triangle[uint32_t(surface)];
-	return handle;
-}
 } // namespace bb::collision
