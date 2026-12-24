@@ -32,72 +32,72 @@
 extern "C" {
 #endif
 
-// The Unicode code point of a byte.
-uint32_t bb_1252_to_codepoint(unsigned char byte);
-// The byte of a Unicode code point, or -1 when Windows-1252 has none.
-int bb_1252_from_codepoint(uint32_t codepoint);
+	// The Unicode code point of a byte.
+	uint32_t bb_1252_to_codepoint(unsigned char byte);
+	// The byte of a Unicode code point, or -1 when Windows-1252 has none.
+	int bb_1252_from_codepoint(uint32_t codepoint);
 
-// Converts length bytes, which may contain NUL, and gives a NUL-terminated string from bb_malloc (free it with bb_free).
-// The _n forms also tell the length of the result without the NUL, for text that contains NUL.
-char* bb_1252_to_utf8(const char* text, size_t length);
-char* bb_1252_to_utf8_n(const char* text, size_t length, size_t* result_length);
-char* bb_utf8_to_1252(const char* text, size_t length);
-char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
+	// Converts length bytes, which may contain NUL, and gives a NUL-terminated string from bb_malloc (free it with bb_free).
+	// The _n forms also tell the length of the result without the NUL, for text that contains NUL.
+	char* bb_1252_to_utf8(const char* text, size_t length);
+	char* bb_1252_to_utf8_n(const char* text, size_t length, size_t* result_length);
+	char* bb_utf8_to_1252(const char* text, size_t length);
+	char* bb_utf8_to_1252_n(const char* text, size_t length, size_t* result_length);
 
-// Names: the names of files, folders, libraries and environment variables, the command line and commands for the shell.
-// The program has them in UTF-8 like the rest of its text. In compatibility mode it has them in its own code page:
-// Windows-1252 off Windows, and on Windows the code page of the system for programs that are not Unicode (1251 in Russia,
-// 932 in Japan), as the original passed them to the ANSI functions of Windows. Where the system is set to UTF-8 for those,
-// Windows-1252.
-//
-// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system/names.h), so
-// every character works whatever the code page of the process is. A character that the code page of the program can't spell
-// (compatibility mode) becomes '?'.
-char* bb_program_to_system(const char* text, size_t length);
-char* bb_system_to_program(const char* text, size_t length);
-// The same for libraries that take UTF-8 on every system (SDL, SDL_mixer, FFmpeg), whatever the code page of the process.
-char* bb_program_to_utf8(const char* text, size_t length);
-char* bb_utf8_to_program(const char* text, size_t length);
+	// Names: the names of files, folders, libraries and environment variables, the command line and commands for the shell.
+	// The program has them in UTF-8 like the rest of its text. In compatibility mode it has them in its own code page:
+	// Windows-1252 off Windows, and on Windows the code page of the system for programs that are not Unicode (1251 in Russia,
+	// 932 in Japan), as the original passed them to the ANSI functions of Windows. Where the system is set to UTF-8 for those,
+	// Windows-1252.
+	//
+	// The runtime hands them to the system as UTF-8 everywhere: on Windows through the wide (W) functions (system/names.h), so
+	// every character works whatever the code page of the process is. A character that the code page of the program can't spell
+	// (compatibility mode) becomes '?'.
+	char* bb_program_to_system(const char* text, size_t length);
+	char* bb_system_to_program(const char* text, size_t length);
+	// The same for libraries that take UTF-8 on every system (SDL, SDL_mixer, FFmpeg), whatever the code page of the process.
+	char* bb_program_to_utf8(const char* text, size_t length);
+	char* bb_utf8_to_program(const char* text, size_t length);
 
-// The code point of the UTF-8 character at *text in NUL-terminated text, and moves *text past it: 0 at the end, and 0xFFFD
-// (the replacement character) for a byte that is not valid UTF-8, of which only that byte is used up.
-uint32_t bb_utf8_next(const char** text);
+	// The code point of the UTF-8 character at *text in NUL-terminated text, and moves *text past it: 0 at the end, and 0xFFFD
+	// (the replacement character) for a byte that is not valid UTF-8, of which only that byte is used up.
+	uint32_t bb_utf8_next(const char** text);
 
-// UTF-8 that old programs can read: a byte that is not part of a valid sequence (text from a file in Windows-1252, like the
-// original wrote it) is a character of its own, the one Windows-1252 has for it. ReadLine and ReadString turn such bytes into
-// UTF-8; where one still gets into a string, the byte stays as it is, and only what the character is, for Asc, the fonts and
-// the system, comes from Windows-1252. Decodes the character at text, of at
-// most length bytes (at least 1), and tells how many bytes it took (1 to 4).
-uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used);
-// 1 when every byte of the text is part of valid UTF-8 (ASCII is), 0 when one is read as Windows-1252 by bb_utf8_decode.
-int bb_utf8_valid(const char* text, size_t length);
-// Writes the character into out (room for 4 bytes) and gives the number of bytes. U+DC80 to U+DCFF are written as the single
-// byte U+DC00 less (like the "surrogateescape" of Python), so Chr($DC00 + byte) can still put any byte into a string. Other
-// surrogates, negative numbers and what is past U+10FFFF become U+FFFD.
-size_t bb_utf8_encode(uint32_t codepoint, char* out);
+	// UTF-8 that old programs can read: a byte that is not part of a valid sequence (text from a file in Windows-1252, like the
+	// original wrote it) is a character of its own, the one Windows-1252 has for it. ReadLine and ReadString turn such bytes into
+	// UTF-8; where one still gets into a string, the byte stays as it is, and only what the character is, for Asc, the fonts and
+	// the system, comes from Windows-1252. Decodes the character at text, of at
+	// most length bytes (at least 1), and tells how many bytes it took (1 to 4).
+	uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used);
+	// 1 when every byte of the text is part of valid UTF-8 (ASCII is), 0 when one is read as Windows-1252 by bb_utf8_decode.
+	int bb_utf8_valid(const char* text, size_t length);
+	// Writes the character into out (room for 4 bytes) and gives the number of bytes. U+DC80 to U+DCFF are written as the single
+	// byte U+DC00 less (like the "surrogateescape" of Python), so Chr($DC00 + byte) can still put any byte into a string. Other
+	// surrogates, negative numbers and what is past U+10FFFF become U+FFFD.
+	size_t bb_utf8_encode(uint32_t codepoint, char* out);
 
-// The text of the program: what a String ($) holds. In BlitzLLVM that is UTF-8. In compatibility mode (the runtime built with
-// BLITZLLVM_COMPATIBILITY) it is Windows-1252, one byte for each character, like in the original. These convert it to and
-// from UTF-8 for the system (window titles, the clipboard, the console, message boxes), give its characters as code points
-// (and back), and find the glyph of a character in the fonts, which have the 256 characters of Windows-1252.
-char*    bb_text_to_utf8(const char* text, size_t length);
-char*    bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length);
-char*    bb_utf8_to_text(const char* text, size_t length);
-char*    bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length);
-uint32_t bb_text_decode(const char* text, size_t length, size_t* used);
-size_t   bb_text_encode(uint32_t codepoint, char* out); // Compatibility mode: the byte, or '?' where Windows-1252 has none.
-int      bb_text_glyph(uint32_t codepoint);              // The Windows-1252 byte of the font for the character, or '?'.
-// Where the character after (or before) the byte offset pos starts, and the start of the character that pos is in, for
-// moving through text a character at a time.
-size_t bb_text_next(const char* text, size_t length, size_t pos);
-size_t bb_text_prev(const char* text, size_t pos);
-size_t bb_text_start(const char* text, size_t length, size_t pos);
-// The simple (one character to one character) upper and lower case of a code point, from the Unicode tables (text/unicode.c).
-uint32_t bb_unicode_upper(uint32_t codepoint);
-uint32_t bb_unicode_lower(uint32_t codepoint);
-// ConvertString(text, from, to): the bytes of text in the encoding from, in the encoding to. Names: utf-8, windows-1252 (cp1252),
-// iso-8859-1 (latin-1), utf-16le, utf-16be, system (the code page of Windows for programs that are not Unicode, UTF-8 elsewhere).
-const char* bb_convert_string(const char* text, const char* from, const char* to);
+	// The text of the program: what a String ($) holds. In BlitzLLVM that is UTF-8. In compatibility mode (the runtime built with
+	// BLITZLLVM_COMPATIBILITY) it is Windows-1252, one byte for each character, like in the original. These convert it to and
+	// from UTF-8 for the system (window titles, the clipboard, the console, message boxes), give its characters as code points
+	// (and back), and find the glyph of a character in the fonts, which have the 256 characters of Windows-1252.
+	char* bb_text_to_utf8(const char* text, size_t length);
+	char* bb_text_to_utf8_n(const char* text, size_t length, size_t* result_length);
+	char* bb_utf8_to_text(const char* text, size_t length);
+	char* bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length);
+	uint32_t bb_text_decode(const char* text, size_t length, size_t* used);
+	size_t bb_text_encode(uint32_t codepoint, char* out); // Compatibility mode: the byte, or '?' where Windows-1252 has none.
+	int bb_text_glyph(uint32_t codepoint); // The Windows-1252 byte of the font for the character, or '?'.
+	// Where the character after (or before) the byte offset pos starts, and the start of the character that pos is in, for
+	// moving through text a character at a time.
+	size_t bb_text_next(const char* text, size_t length, size_t pos);
+	size_t bb_text_prev(const char* text, size_t pos);
+	size_t bb_text_start(const char* text, size_t length, size_t pos);
+	// The simple (one character to one character) upper and lower case of a code point, from the Unicode tables (text/unicode.c).
+	uint32_t bb_unicode_upper(uint32_t codepoint);
+	uint32_t bb_unicode_lower(uint32_t codepoint);
+	// ConvertString(text, from, to): the bytes of text in the encoding from, in the encoding to. Names: utf-8, windows-1252 (cp1252),
+	// iso-8859-1 (latin-1), utf-16le, utf-16be, system (the code page of Windows for programs that are not Unicode, UTF-8 elsewhere).
+	const char* bb_convert_string(const char* text, const char* from, const char* to);
 
 #ifdef __cplusplus
 }

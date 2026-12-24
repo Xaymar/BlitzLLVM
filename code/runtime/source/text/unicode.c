@@ -6,41 +6,36 @@
 // text/cp1252.h declares is used by the rest of the runtime.
 
 #define UTF8PROC_STATIC
+#include "text/cp1252.h"
 #include "utf8proc.c"
 
-#include "text/cp1252.h"
-
 // A byte that was not UTF-8 (U+DC80 to U+DCFF, see text/cp1252.h) and every other surrogate stay as they are.
-uint32_t bb_unicode_upper(uint32_t codepoint)
-{
+uint32_t bb_unicode_upper(uint32_t codepoint) {
 	return (codepoint > 0x10FFFF) ? codepoint : (uint32_t)utf8proc_toupper((utf8proc_int32_t)codepoint);
 }
 
-uint32_t bb_unicode_lower(uint32_t codepoint)
-{
+uint32_t bb_unicode_lower(uint32_t codepoint) {
 	return (codepoint > 0x10FFFF) ? codepoint : (uint32_t)utf8proc_tolower((utf8proc_int32_t)codepoint);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // NormalizeString and FoldCase
 ////////////////////////////////////////////////////////////////////////////////
-#include "core/memory.h"
-#include "core/internal.h"
-
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/internal.h"
+#include "core/memory.h"
 
 // The text through utf8proc_map with the options. The runs of valid UTF-8 are mapped one at a time; a byte that is not part
 // of valid UTF-8 (an old Windows-1252 byte, see text/cp1252.h) stays that byte, like Upper and Lower keep it.
-static const char* bb_unicode_map(const char* string, utf8proc_option_t options)
-{
-	const char* text   = bb_s(string);
-	size_t      length = bb_slen(string);
-	size_t      cap    = length + 16;
-	size_t      used   = 0;
-	char*       out    = (char*)bb_malloc_or_fail(cap);
+static const char* bb_unicode_map(const char* string, utf8proc_option_t options) {
+	const char* text = bb_s(string);
+	size_t length = bb_slen(string);
+	size_t cap = length + 16;
+	size_t used = 0;
+	char* out = (char*)bb_malloc_or_fail(cap);
 	for (size_t at = 0; at < length;) {
 		size_t start = at;
 		while (at < length) {
@@ -52,12 +47,12 @@ static const char* bb_unicode_map(const char* string, utf8proc_option_t options)
 			at += size;
 		}
 		utf8proc_uint8_t* mapped = NULL;
-		size_t            piece  = 0;
-		const char*       from   = text + start;
+		size_t piece = 0;
+		const char* from = text + start;
 		if (at > start) {
 			utf8proc_ssize_t got = utf8proc_map((const utf8proc_uint8_t*)from, (utf8proc_ssize_t)(at - start), &mapped, options);
 			if (got >= 0) {
-				from  = (const char*)mapped;
+				from = (const char*)mapped;
 				piece = (size_t)got;
 			} else {
 				piece = at - start; // Can't happen for valid UTF-8; keep the text as it is.
@@ -83,11 +78,10 @@ static const char* bb_unicode_map(const char* string, utf8proc_option_t options)
 // NormalizeString$(string, form$ = "NFC"): the text in one of the normalization forms of Unicode, so that text that looks the
 // same is the same bytes: "e" followed by the combining acute accent (NFD) and the single character "é" (NFC) are equal after
 // both are normalized. NFKC and NFKD also replace compatibility characters, such as the ligature "ﬁ" with "fi".
-const char* bb_normalize_string(const char* string, const char* form)
-{
+const char* bb_normalize_string(const char* string, const char* form) {
 	const char* name = bb_s(form);
-	char        upper[8];
-	size_t      index = 0;
+	char upper[8];
+	size_t index = 0;
 	for (; name[index] && (index + 1 < sizeof(upper)); index++) {
 		upper[index] = (char)toupper((unsigned char)name[index]);
 	}
@@ -114,11 +108,10 @@ const char* bb_normalize_string(const char* string, const char* form)
 
 // FoldCase$(string): the text with the case folding of Unicode, in NFC, for comparing text without regard to case:
 // FoldCase(a) = FoldCase(b). Unlike Lower it also folds characters that turn into more than one ("ß" into "ss").
-const char* bb_fold_case(const char* string)
-{
+const char* bb_fold_case(const char* string) {
 	if (bb_sascii(string)) {
 		size_t length = bb_slen(string);
-		char*  copy   = bb_copy(bb_s(string), length);
+		char* copy = bb_copy(bb_s(string), length);
 		for (size_t i = 0; i < length; i++) {
 			copy[i] = (char)tolower((unsigned char)copy[i]);
 		}
@@ -134,9 +127,8 @@ const char* bb_fold_case(const char* string)
 // or a family of emoji joined with U+200D, a flag of two regional indicators) that starts at the byte offset at ends. The
 // rules are those of Unicode (UAX #29, extended grapheme clusters) as utf8proc has them. A byte that is not valid UTF-8 is a
 // grapheme of its own.
-static size_t bb_grapheme_end(const char* text, size_t length, size_t at)
-{
-	size_t   used      = 1;
+static size_t bb_grapheme_end(const char* text, size_t length, size_t at) {
+	size_t used = 1;
 	uint32_t codepoint = bb_utf8_decode(text + at, length - at, &used);
 	if ((used == 1) && ((unsigned char)text[at] & 0x80)) {
 		return at + 1;
@@ -144,10 +136,9 @@ static size_t bb_grapheme_end(const char* text, size_t length, size_t at)
 	utf8proc_int32_t state = 0;
 	at += used;
 	while (at < length) {
-		size_t   next_used = 1;
-		uint32_t next      = bb_utf8_decode(text + at, length - at, &next_used);
-		if (((next_used == 1) && ((unsigned char)text[at] & 0x80)) ||
-			utf8proc_grapheme_break_stateful((utf8proc_int32_t)codepoint, (utf8proc_int32_t)next, &state)) {
+		size_t next_used = 1;
+		uint32_t next = bb_utf8_decode(text + at, length - at, &next_used);
+		if (((next_used == 1) && ((unsigned char)text[at] & 0x80)) || utf8proc_grapheme_break_stateful((utf8proc_int32_t)codepoint, (utf8proc_int32_t)next, &state)) {
 			break;
 		}
 		codepoint = next;
@@ -157,11 +148,10 @@ static size_t bb_grapheme_end(const char* text, size_t length, size_t at)
 }
 
 // GraphemeLength(string): how many graphemes the text has. "e" with a combining accent is 1, StringLength counts 2.
-int32_t bb_grapheme_length(const char* string)
-{
-	const char* text   = bb_s(string);
-	size_t      length = bb_slen(string);
-	int32_t     count  = 0;
+int32_t bb_grapheme_length(const char* string) {
+	const char* text = bb_s(string);
+	size_t length = bb_slen(string);
+	int32_t count = 0;
 	if (bb_sascii(string)) {
 		// Each ASCII character is a grapheme, except CR LF, which is one.
 		for (size_t at = 0; at < length; at++) {
@@ -177,10 +167,9 @@ int32_t bb_grapheme_length(const char* string)
 
 // GraphemeMid$(string, start, count = -1): count graphemes from the grapheme number start (the first is 1), or all that are
 // left with a count below zero.
-const char* bb_grapheme_mid(const char* string, int32_t start, int32_t count)
-{
-	const char* text   = bb_s(string);
-	size_t      length = bb_slen(string);
+const char* bb_grapheme_mid(const char* string, int32_t start, int32_t count) {
+	const char* text = bb_s(string);
+	size_t length = bb_slen(string);
 	if (start < 1) {
 		start = 1;
 	}
