@@ -816,6 +816,7 @@ namespace bb::gfx {
 			case dds_format::rgba8:
 				dxgi = s ? 29 : 28;
 				break;
+			case dds_format::bgr8: // Never: sRGB bgr8 became bgra8 above, and only sRGB gives bgr8 a DX10 header.
 			case dds_format::bgra8:
 				dxgi = s ? 91 : 87;
 				break;
