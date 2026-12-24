@@ -57,7 +57,8 @@
 #include <windows.h>
 
 struct bb_d3d11_register {
-	int set, binding;
+	int set;
+	int binding;
 	char kind;
 	int reg;
 };
@@ -101,7 +102,11 @@ namespace bb::gfx {
 		struct d3d_image {
 			ID3D11Texture2D* texture = nullptr;
 			bb::rhi::format format = bb::rhi::format::undefined;
-			uint32_t width = 0, height = 0, mips = 1, layers = 1, samples = 1;
+			uint32_t width = 0;
+			uint32_t height = 0;
+			uint32_t mips = 1;
+			uint32_t layers = 1;
+			uint32_t samples = 1;
 			bool depth = false;
 			bool expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
 			bb::gfx::block_format block = bb::gfx::block_format::none; // What the blocks of an expanded image are.
@@ -127,7 +132,9 @@ namespace bb::gfx {
 			bb::rhi::buffer_usage usage = bb::rhi::buffer_usage(0);
 			bool constant = false;
 			bool mesh = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
-			uint64_t written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
+			// For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
+			uint64_t written_from = 0;
+			uint64_t written_to = UINT64_MAX;
 			uint64_t synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView* srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
@@ -206,7 +213,8 @@ namespace bb::gfx {
 			bool tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
 			IDXGIAdapter1* adapter = nullptr;
 			IDXGIAdapter3* adapter3 = nullptr;
-			HMODULE d3d11_library = nullptr, dxgi_library = nullptr;
+			HMODULE d3d11_library = nullptr;
+			HMODULE dxgi_library = nullptr;
 			SDL_ThreadID thread = 0;
 			uint32_t feature_level = 0;
 			ID3D11BlendState* clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.
@@ -241,9 +249,12 @@ namespace bb::gfx {
 			d3d_buffer* index_buffer = nullptr;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
 			vector4 blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
-			bool depth_test = true, depth_write = true;
+			bool depth_test = true;
+			bool depth_write = true;
 			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
-			float bias_constant = 0.0f, bias_slope = 0.0f; // set_depth_bias.
+			// set_depth_bias.
+			float bias_constant = 0.0f;
+			float bias_slope = 0.0f;
 			uint8_t color_mask = 15; // set_color_mask.
 			bb::rhi::stencil_state stencil;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
@@ -254,7 +265,8 @@ namespace bb::gfx {
 			d3d_view* depth_view = nullptr;
 			bool depth_read_only = false;
 			bool pass_depth = false;
-			uint32_t pass_w = 0, pass_h = 0;
+			uint32_t pass_w = 0;
+			uint32_t pass_h = 0;
 
 			uint64_t cmd = 0;
 			d3d_fence* fence = nullptr;
@@ -289,11 +301,15 @@ namespace bb::gfx {
 		}
 
 		// HRESULT codes of a device that is gone.
-		static constexpr int32_t hr_removed = int32_t(0x887A0005), hr_hung = int32_t(0x887A0006), hr_reset = int32_t(0x887A0007);
+		static constexpr int32_t hr_removed = int32_t(0x887A0005);
+		static constexpr int32_t hr_hung = int32_t(0x887A0006);
+		static constexpr int32_t hr_reset = int32_t(0x887A0007);
 
 		struct format_info {
 			bb::rhi::format neutral;
-			DXGI_FORMAT texture, sampled, target;
+			DXGI_FORMAT texture;
+			DXGI_FORMAT sampled;
+			DXGI_FORMAT target;
 			uint32_t bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones.
 			bool block;
 			bool supported;
@@ -406,7 +422,10 @@ namespace bb::gfx {
 			// A shader with switches (BB_SWITCH in the source) is compiled once for each set of their values, when a pipeline
 			// first needs it: this one keeps what the versions are made from and the versions made so far.
 			std::string defines;
-			std::string user, user_name, user_defines; // The code of a custom shader (LoadShader) in it, its name and defines.
+			// The code of a custom shader (LoadShader) in it, its name and defines.
+			std::string user;
+			std::string user_name;
+			std::string user_defines;
 			bool has_user = false;
 			std::vector<std::pair<int, bool>> switches; // The number of each and its default.
 			std::map<uint32_t, bb::rhi::shader> versions; // By the bits of the values of the switches.
@@ -428,7 +447,8 @@ namespace bb::gfx {
 				if (text.find_first_not_of(" \t", line) != at) {
 					continue; // Not a declaration (the definition of the macro in the prelude, or a comment).
 				}
-				size_t first = text.find(',', at), second = (first == std::string::npos) ? first : text.find(',', first + 1);
+				size_t first = text.find(',', at);
+				size_t second = (first == std::string::npos) ? first : text.find(',', first + 1);
 				size_t end = (second == std::string::npos) ? second : text.find(')', second);
 				if (end == std::string::npos) {
 					continue;
@@ -489,9 +509,11 @@ namespace bb::gfx {
 			made.text = std::move(text);
 			made.name = name;
 			made.dxbc = std::move(compiled.bytecode);
-			int push = -1, constants = -1;
+			int push = -1;
+			int constants = -1;
 			for (const bb::d3dcompile::binding& entry : bound) {
-				uint32_t set = 0, binding = 0;
+				uint32_t set = 0;
+				uint32_t binding = 0;
 				if ((entry.kind == 'b') && (entry.reg == bb::shader_text::push_register)) {
 					push = entry.reg;
 				} else if ((entry.kind == 'b') && (entry.reg == bb::shader_text::constants_register)) {
@@ -565,7 +587,9 @@ namespace bb::gfx {
 		// The writes of mesh_write that wait for the next play, in order: bytes in the upload ring (at), or in the copy of the buffer (shadow, for big writes).
 		struct ring_copy {
 			struct d3d_buffer* to;
-			uint64_t offset, size, at;
+			uint64_t offset;
+			uint64_t size;
+			uint64_t at;
 			bool shadow;
 		};
 
@@ -659,7 +683,8 @@ namespace bb::gfx {
 			// A mesh gets what the CPU wrote to it since it was last sent, as it is. Most meshes are never written again after they are made, and one that is
 			// is mostly written whole (a surface that changed is copied over), where a compare reads everything twice to send all of it anyway.
 			if (b->mesh) {
-				uint64_t from, to;
+				uint64_t from;
+				uint64_t to;
 				{
 					std::lock_guard<std::mutex> guard(written_lock);
 					from = b->written_from;
@@ -677,7 +702,8 @@ namespace bb::gfx {
 			}
 			constexpr uint64_t chunk = 4096;
 			bool first = true;
-			uint64_t from = 0, to = 0; // The run of chunks that differs.
+			uint64_t from = 0;
+			uint64_t to = 0; // The run of chunks that differs.
 			auto flush = [&] {
 				if (to > from) {
 					if (b->constant) {
@@ -1606,9 +1632,11 @@ namespace bb::gfx {
 
 		// Fills every level below the first by halving the one above it with a linear filter, as the Vulkan backend does, so that the levels hold the same.
 		void generate_mips(gpu_image& image, bb::rhi::image_state) {
-			int32_t w = int32_t(image.width), h = int32_t(image.height);
+			int32_t w = int32_t(image.width);
+			int32_t h = int32_t(image.height);
 			for (uint32_t level = 1; level < image.mips; level++) {
-				int32_t next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
+				int32_t next_w = w > 1 ? w / 2 : 1;
+				int32_t next_h = h > 1 ? h / 2 : 1;
 				bb::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
@@ -1988,8 +2016,10 @@ namespace bb::rhi::d3d11 {
 		// What is sampled is a single level of a single layer: a texture of one layer when the image has more.
 		ID3D11Texture2D* temporary = nullptr;
 		ID3D11ShaderResourceView* srv = nullptr;
-		uint32_t src_mip = r.mip_src, src_layer = r.layer_src + layer;
-		uint32_t src_w = mip_dimension(from->width, src_mip), src_h = mip_dimension(from->height, src_mip);
+		uint32_t src_mip = r.mip_src;
+		uint32_t src_layer = r.layer_src + layer;
+		uint32_t src_w = mip_dimension(from->width, src_mip);
+		uint32_t src_h = mip_dimension(from->height, src_mip);
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
 			sd.Format = from_info->sampled;
@@ -2018,7 +2048,8 @@ namespace bb::rhi::d3d11 {
 		}
 		bool srgb_target = (to->format == format::rgba8_srgb);
 		ID3D11RenderTargetView* rtv = make_rtv(to, to_info, r.mip_dst, r.layer_dst + layer, srgb_target);
-		uint32_t dst_w = mip_dimension(to->width, r.mip_dst), dst_h = mip_dimension(to->height, r.mip_dst);
+		uint32_t dst_w = mip_dimension(to->width, r.mip_dst);
+		uint32_t dst_h = mip_dimension(to->height, r.mip_dst);
 
 		sampler_desc sd;
 		sd.min = sd.mag = sd.mip = mode;
@@ -2045,8 +2076,14 @@ namespace bb::rhi::d3d11 {
 		auto put = [&](vertex& v, float px, float py, float sx, float sy) {
 			v = {px, py, sx / float(src_w), sy / float(src_h), 255, 255, 255, 255};
 		};
-		float x0 = float(r.dst[0]), y0 = float(r.dst[1]), x1 = float(r.dst[2]), y1 = float(r.dst[3]);
-		float u0 = float(r.src[0]), v0 = float(r.src[1]), u1 = float(r.src[2]), v1 = float(r.src[3]);
+		float x0 = float(r.dst[0]);
+		float y0 = float(r.dst[1]);
+		float x1 = float(r.dst[2]);
+		float y1 = float(r.dst[3]);
+		float u0 = float(r.src[0]);
+		float v0 = float(r.src[1]);
+		float u1 = float(r.src[2]);
+		float v1 = float(r.src[3]);
 		put(corners[0], x0, y0, u0, v0);
 		put(corners[1], x1, y0, u1, v0);
 		put(corners[2], x0, y1, u0, v1);
@@ -2088,7 +2125,10 @@ namespace bb::rhi::d3d11 {
 	struct staging_texture {
 		ID3D11Texture2D* texture = nullptr;
 		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-		uint32_t width = 0, height = 0, mips = 1, layers = 1;
+		uint32_t width = 0;
+		uint32_t height = 0;
+		uint32_t mips = 1;
+		uint32_t layers = 1;
 	};
 
 	static std::vector<staging_texture> staging_textures;
@@ -2385,7 +2425,10 @@ namespace bb::rhi::d3d11 {
 			const d3d_image* to = image_of(dst);
 			for (uint32_t i = 0; i < count; i++) {
 				const image_blit& r = regions[i];
-				int32_t sw = r.src[2] - r.src[0], sh = r.src[3] - r.src[1], dw = r.dst[2] - r.dst[0], dh = r.dst[3] - r.dst[1];
+				int32_t sw = r.src[2] - r.src[0];
+				int32_t sh = r.src[3] - r.src[1];
+				int32_t dw = r.dst[2] - r.dst[0];
+				int32_t dh = r.dst[3] - r.dst[1];
 				// The same size, the same format and no flip: a copy, which is exact and does not need the shaders.
 				bool plain = (sw > 0) && (sh > 0) && (sw == dw) && (sh == dh) && (from->format == to->format) && (from->samples == to->samples) && !from->depth;
 				for (uint32_t layer = 0; layer < r.layers; layer++) {
@@ -2442,11 +2485,14 @@ namespace bb::rhi::d3d11 {
 			const format_info* info = info_of(to->format);
 			for (uint32_t i = 0; i < count; i++) {
 				const buffer_image_copy& r = regions[i];
-				uint32_t mip_w = mip_dimension(to->width, r.image.mip), mip_h = mip_dimension(to->height, r.image.mip);
-				uint32_t pitch, layer_bytes;
+				uint32_t mip_w = mip_dimension(to->width, r.image.mip);
+				uint32_t mip_h = mip_dimension(to->height, r.image.mip);
+				uint32_t pitch;
+				uint32_t layer_bytes;
 				if (to->expanded) {
 					// The blocks of the file, decoded to RGBA8 and with the channels changed as the image was asked to show them.
-					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4;
+					uint32_t blocks_x = (r.w + 3) / 4;
+					uint32_t blocks_y = (r.h + 3) / 4;
 					size_t block_bytes = (to->block == bb::gfx::block_format::bc1 || to->block == bb::gfx::block_format::bc4) ? 8 : 16;
 					std::vector<uint8_t> decoded(size_t(r.w) * r.h * 4);
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
@@ -2495,7 +2541,8 @@ namespace bb::rhi::d3d11 {
 					continue;
 				}
 				if (info->block) {
-					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4;
+					uint32_t blocks_x = (r.w + 3) / 4;
+					uint32_t blocks_y = (r.h + 3) / 4;
 					pitch = blocks_x * info->bytes;
 					layer_bytes = pitch * blocks_y;
 				} else {
@@ -2541,7 +2588,9 @@ namespace bb::rhi::d3d11 {
 						fail("internal error: a part of a compressed image was asked to be read back, which the Direct3D 11 backend cannot do.");
 					}
 					ID3D11Texture2D* staging = staging_for(info->texture, source->width, source->height, source->mips, source->layers);
-					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4, row_bytes = blocks_x * info->bytes;
+					uint32_t blocks_x = (r.w + 3) / 4;
+					uint32_t blocks_y = (r.h + 3) / 4;
+					uint32_t row_bytes = blocks_x * info->bytes;
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 						UINT sub = subresource(r.image.mip, r.image.layer + layer, source->mips);
 						dx.context->CopySubresourceRegion(staging, sub, 0, 0, 0, source->texture, sub, nullptr);
@@ -2590,7 +2639,8 @@ namespace bb::rhi::d3d11 {
 	uint32_t sample_counts() {
 		uint32_t counts = 0;
 		for (uint32_t count = 1; count <= 16; count *= 2) {
-			UINT color = 0, depth = 0;
+			UINT color = 0;
+			UINT depth = 0;
 			if ((dx.device->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, count, &color) >= 0) && (dx.device->CheckMultisampleQualityLevels(DXGI_FORMAT_D32_FLOAT, count, &depth) >= 0) && color && depth) {
 				counts |= count;
 			}
@@ -3075,7 +3125,8 @@ namespace bb::rhi::d3d11 {
 	// The pictures of a window are its back buffer, which is one image as far as the shared code is concerned. The surface of a window is the window.
 	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		SDL_Window* window = reinterpret_cast<SDL_Window*>(uintptr_t(d.surface));
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		SDL_GetWindowSizeInPixels(window, &w, &h);
 		sc = swapchain();
 		sc.width = uint32_t(w);
@@ -3226,7 +3277,8 @@ namespace bb::rhi::d3d11 {
 		index = 0;
 		present_result result;
 		const d3d_chain* own = reinterpret_cast<const d3d_chain*>(uintptr_t(chain.handle));
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		SDL_GetWindowSizeInPixels(own->window, &w, &h);
 		if ((uint32_t(w) != chain.width) || (uint32_t(h) != chain.height)) {
 			result.status = present_status::out_of_date; // The window has another size now.
@@ -3267,7 +3319,8 @@ namespace bb::rhi::d3d11 {
 		show_result shown;
 		d3d_timeline* timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
 		d3d_chain* target = reinterpret_cast<d3d_chain*>(uintptr_t(chain.handle));
-		int now_w = 0, now_h = 0;
+		int now_w = 0;
+		int now_h = 0;
 		if (!target || !timeline) {
 			return shown;
 		}

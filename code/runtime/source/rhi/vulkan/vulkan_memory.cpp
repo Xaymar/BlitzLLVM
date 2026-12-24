@@ -155,7 +155,8 @@ namespace bb::gfx {
 		if (!vram_limit()) {
 			return false;
 		}
-		uint64_t used, total;
+		uint64_t used;
+		uint64_t total;
 		video_memory_budget(used, total);
 		return (used + size) > vram_limit();
 	}
