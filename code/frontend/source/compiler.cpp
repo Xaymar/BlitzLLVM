@@ -237,7 +237,8 @@ blitz::compiler::value blitz::compiler::call_runtime(const char* symbol, type re
 // after it use the buffer again, so a function needs as much as its biggest statement and loops don't grow the stack. Strings
 // stored in a variable, field or element are copied out of it (bb_str_assign), and Return copies too (bb_str_return), so nothing
 // keeps a pointer into it after the statement. The stack is finite (1 MB on Windows) and a recursive function has this in every
-// frame, so a function gets at most STRBUF_LIMIT bytes, and what doesn't fit is made on the heap like before.
+// frame, so a function gets at most STRBUF_LIMIT bytes, and what doesn't fit is made on the heap like before. A debug build makes
+// all of them on the heap, as nothing is optimized there.
 namespace blitz::frontend::compiling {
 	static constexpr uint32_t STRBUF_LIMIT = 256;
 } // namespace blitz::frontend::compiling
@@ -246,7 +247,7 @@ using namespace blitz::frontend::compiling;
 // A buffer of the given size for a temporary string, or "" when the function has no room left for it.
 std::string blitz::compiler::stack_string(uint32_t size)
 {
-	if (_strbuf_top + size > STRBUF_LIMIT) {
+	if (debug || (_strbuf_top + size > STRBUF_LIMIT)) {
 		return std::string();
 	}
 	auto offset = _strbuf_top;
@@ -1500,9 +1501,14 @@ std::string blitz::compiler::generate(ast::program const& program)
 }
 
 // Builtins that are a single instruction or a libm call become LLVM intrinsics, so that they can be folded, hoisted and selected
-// as instructions, where a call into the runtime library would stop the optimizer at its boundary.
+// as instructions, where a call into the runtime library would stop the optimizer at its boundary. A debug build is the code as it is
+// written: every command stays a call of the runtime, whose functions do the same.
 blitz::compiler::value blitz::compiler::inline_builtin(std::string const& symbol, std::vector<value> const& args, bool& handled)
 {
+	if (debug) {
+		handled = false;
+		return {};
+	}
 	handled = true;
 	auto intrinsic = [&](const char* name, const char* t, std::vector<std::string> const& operands) {
 		std::string params, list;

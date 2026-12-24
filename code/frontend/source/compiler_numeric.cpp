@@ -83,7 +83,8 @@ bool blitz::compiler_detail::is_numeric_conversion(std::string const& key)
 // With sse2_rounding that is done with additions: adding and taking away 2^23 (2^52 for a Float64) leaves the nearest whole number,
 // rounded by the processor like any other addition, as long as x is smaller than that (larger ones are whole already, as is NaN).
 // Floor and Ceil then go one down or up where that went the other way, and take the sign of x, so that Floor(-0.0) and Ceil(-0.5)
-// are -0.0 like the intrinsics give. The additions have no fast-math flags, which would let LLVM take them out again.
+// are -0.0 like the intrinsics give. The additions have no fast-math flags, which would let LLVM take them out again. A debug build uses
+// the intrinsic, which is one call or instruction to step over.
 std::string blitz::compiler::round_real(std::string const& x, type t, const char* how)
 {
 	auto llvm   = t::to_llvm(t);
@@ -100,7 +101,7 @@ std::string blitz::compiler::round_real(std::string const& x, type t, const char
 		emit(r + " = call " + llvm + " @" + full + "(" + list + ")");
 		return r;
 	};
-	if (!sse2_rounding) {
+	if (debug || !sse2_rounding) {
 		return call(how, { x });
 	}
 	// 2^23 and 2^52 as hexadecimal doubles, which is how LLVM wants a constant that is not a short decimal.
@@ -229,7 +230,7 @@ blitz::compiler::value blitz::compiler::gen_numeric(ast::call const* node, bool&
 		for (auto& v : values) {
 			v = convert(v, wide ? type::FLOAT64 : type::FLOAT32, node->where, true);
 		}
-		if ((key == "floor") || (key == "ceil")) {
+		if (!debug && ((key == "floor") || (key == "ceil"))) {
 			auto t = wide ? type::FLOAT64 : type::FLOAT32;
 			return { round_real(values[0].repr, t, key.c_str()), t };
 		}
