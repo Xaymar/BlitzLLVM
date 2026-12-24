@@ -14,62 +14,59 @@
 #include <algorithm>
 #include <stdexcept>
 
-std::vector<blitz::warning_info> const& blitz::all_warnings()
-{
+std::vector<blitz::warning_info> const & blitz::all_warnings() {
 	static const std::vector<warning_info> list{
-		{ "compatibility-blitz-array-suffix", 0, false, "A Blitz array is used with a type behind its name (a#[1] after Local a#[5]), which the original rejects with \"Variable type mismatch\"." },
-		{ "compatibility-one-line-if-else", 0, false, "A command or function called with its arguments in parentheses right before Else or ElseIf (If a Then Foo(1, 2) Else ...), which the original rejects with \"')' expected\"." },
-		{ "pragma-unknown", 1, false, "A ;#pragma line names something that this BlitzLLVM doesn't know, which does nothing." },
-		{ "pragma-misplaced", 1, false, "A ;#pragma that changes how the program is compiled comes after the first statement of its file, where it does nothing." },
-		{ "pragma-pop-unmatched", 1, false, "A ;#pragma warning(pop) has no warning(push) before it, so there are no warning settings to go back to." },
-		{ "pragma-mismatch", 1, false, "An Include'd file asks for a feature (;#pragma) differently than the program, whose main file decides." },
-		{ "deprecated-command", 1, false, "A command that is deprecated is called, such as CameraCulling, which does nothing anymore and will be removed (forbid-deprecated-commands makes it an error)." },
-		{ "deprecated-function-global", 1, false, "A Function uses or declares a Global variable or Dim array in modern mode (forbid-function-globals), which will be an error in BlitzLLVM 2.2." },
-		{ "literal-out-of-range", 1, false, "A whole number without a suffix does not fit into an Int, so it is clamped to the Int range like in the original." },
-		{ "lossy-string-literal", 1, false, "In compatibility mode, a string has characters that a String (Windows-1252 there) can't hold, which become '?'." },
-		{ "implicit-lossy-int-to-int", 1, false, "An integer is turned into one that is smaller or has another sign, which can change the number." },
-		{ "loop-iterator-type-unsafe", 1, false, "A For loop counts with a real number, which can't count exactly, so it may run once more or less than expected or never end." },
-		{ "large-local-array", 1, false, "A Local array in a function is bigger than 4 KiB, so every call has to make it again." },
-		{ "loop-type-mismatch", 1, false, "The start, end or step of a For loop has another type than the counter, so values may not fit in it and the loop may never end." },
-		{ "implicit-lossy-real-to-int", 1, false, "A Float is turned into an integer, which rounds it and loses the fractional part." },
-		{ "implicit-lossy-real-to-real", 1, false, "A real number is turned into a smaller one, such as a Double into a Float." },
-		{ "implicit-string-to-number", 1, false, "A String is turned into a number, which is 0 if it isn't one." },
-		{ "implicit-lossy-int-to-real", 2, false, "An integer is turned into a real number that can't hold all of its values." },
-		{ "shadowed-variable", 2, false, "A Local, parameter or For Local counter has the name of a Global, Const or a variable of an outer loop, which it hides." },
-		{ "field-default-ignored", 2, false, "A Field has a default value (Field x% = 5), which is never used: like in the original, New sets the field to 0, 0.0, \"\" or Null (--field-defaults uses it)." },
-		{ "name-collision", 2, false, "A variable has the name of a Function, a userlib function or a command, so a use of the name without parentheses may be read as the other one." },
-		{ "implicit-variable", 2, false, "A variable that was never declared is used and becomes a local one." },
-		{ "return-missing-value", 2, false, "Return has no value in a function that was declared with a type." },
-		{ "return-type-mismatch", 2, false, "Return gives back a value of another type than the function was declared with." },
-		{ "implicit-number-to-string", 3, false, "A number is turned into a String." },
-		{ "inout-parameter-unwritten", 3, false, "A function returns without having written to an InOut parameter, so the caller's variable is not changed." },
-		{ "short-type-name", 3, false, "A type name doesn't say its size (Int, Float, Byte, Single, Double, Int(x), ...) instead of the sized one (Int32, Float32, Int8, Float64, Int32(x))." },
-		{ "short-type-notation", 3, false, "A type is written as a character behind the name (x%, x#, x$) instead of the long form (x:Int32, x:Float32, x:String)." },
-		{ "unreachable-code", 3, true, "A statement follows a Return, End, Goto or Exit and can never run (unless a label makes it reachable)." },
-		{ "unused-variable", 3, true, "A variable is never read, so it is optimized away." },
-		{ "typeless-declaration", 4, false, "Local, Global, Const, Dim, Function, parameter or Field has no type (like 'Local x' instead of 'Local x%')." },
-		{ "loop-unroll-requires-constant", 4, false, "The step of a For loop is not a constant, so the loop can't be unrolled." },
-		{ "unused-result", 4, true, "The result of a function is thrown away." },
-		{ "unused-function", 4, true, "A function is never called, so it is optimized away." },
+		{"compatibility-blitz-array-suffix", 0, false,                                     "A Blitz array is used with a type behind its name (a#[1] after Local a#[5]), which the original rejects with \"Variable type mismatch\"."},
+        {  "compatibility-one-line-if-else", 0, false, "A command or function called with its arguments in parentheses right before Else or ElseIf (If a Then Foo(1, 2) Else ...), which the original rejects with \"')' expected\"."},
+        {                  "pragma-unknown", 1, false,                                                                                        "A ;#pragma line names something that this BlitzLLVM doesn't know, which does nothing."},
+        {                "pragma-misplaced", 1, false,                                                      "A ;#pragma that changes how the program is compiled comes after the first statement of its file, where it does nothing."},
+        {            "pragma-pop-unmatched", 1, false,                                                                      "A ;#pragma warning(pop) has no warning(push) before it, so there are no warning settings to go back to."},
+        {                 "pragma-mismatch", 1, false,                                                                       "An Include'd file asks for a feature (;#pragma) differently than the program, whose main file decides."},
+        {              "deprecated-command", 1, false,                "A command that is deprecated is called, such as CameraCulling, which does nothing anymore and will be removed (forbid-deprecated-commands makes it an error)."},
+        {      "deprecated-function-global", 1, false,                                "A Function uses or declares a Global variable or Dim array in modern mode (forbid-function-globals), which will be an error in BlitzLLVM 2.2."},
+        {            "literal-out-of-range", 1, false,                                                            "A whole number without a suffix does not fit into an Int, so it is clamped to the Int range like in the original."},
+        {            "lossy-string-literal", 1, false,                                                              "In compatibility mode, a string has characters that a String (Windows-1252 there) can't hold, which become '?'."},
+        {       "implicit-lossy-int-to-int", 1, false,                                                                              "An integer is turned into one that is smaller or has another sign, which can change the number."},
+        {       "loop-iterator-type-unsafe", 1, false,                                                 "A For loop counts with a real number, which can't count exactly, so it may run once more or less than expected or never end."},
+        {               "large-local-array", 1, false,                                                                                        "A Local array in a function is bigger than 4 KiB, so every call has to make it again."},
+        {              "loop-type-mismatch", 1, false,                                              "The start, end or step of a For loop has another type than the counter, so values may not fit in it and the loop may never end."},
+        {      "implicit-lossy-real-to-int", 1, false,                                                                                            "A Float is turned into an integer, which rounds it and loses the fractional part."},
+        {     "implicit-lossy-real-to-real", 1, false,                                                                                                   "A real number is turned into a smaller one, such as a Double into a Float."},
+        {       "implicit-string-to-number", 1, false,                                                                                                                "A String is turned into a number, which is 0 if it isn't one."},
+        {      "implicit-lossy-int-to-real", 2, false,                                                                                                   "An integer is turned into a real number that can't hold all of its values."},
+        {               "shadowed-variable", 2, false,                                                      "A Local, parameter or For Local counter has the name of a Global, Const or a variable of an outer loop, which it hides."},
+        {           "field-default-ignored", 2, false,                "A Field has a default value (Field x% = 5), which is never used: like in the original, New sets the field to 0, 0.0, \"\" or Null (--field-defaults uses it)."},
+        {                  "name-collision", 2, false,                               "A variable has the name of a Function, a userlib function or a command, so a use of the name without parentheses may be read as the other one."},
+        {               "implicit-variable", 2, false,                                                                                                          "A variable that was never declared is used and becomes a local one."},
+        {            "return-missing-value", 2, false,                                                                                                             "Return has no value in a function that was declared with a type."},
+        {            "return-type-mismatch", 2, false,                                                                                               "Return gives back a value of another type than the function was declared with."},
+        {       "implicit-number-to-string", 3, false,                                                                                                                                            "A number is turned into a String."},
+        {       "inout-parameter-unwritten", 3, false,                                                                    "A function returns without having written to an InOut parameter, so the caller's variable is not changed."},
+        {                 "short-type-name", 3, false,                         "A type name doesn't say its size (Int, Float, Byte, Single, Double, Int(x), ...) instead of the sized one (Int32, Float32, Int8, Float64, Int32(x))."},
+        {             "short-type-notation", 3, false,                                                       "A type is written as a character behind the name (x%, x#, x$) instead of the long form (x:Int32, x:Float32, x:String)."},
+        {                "unreachable-code", 3,  true,                                                                       "A statement follows a Return, End, Goto or Exit and can never run (unless a label makes it reachable)."},
+        {                 "unused-variable", 3,  true,                                                                                                                           "A variable is never read, so it is optimized away."},
+        {            "typeless-declaration", 4, false,                                                                  "Local, Global, Const, Dim, Function, parameter or Field has no type (like 'Local x' instead of 'Local x%')."},
+        {   "loop-unroll-requires-constant", 4, false,                                                                                                     "The step of a For loop is not a constant, so the loop can't be unrolled."},
+        {                   "unused-result", 4,  true,                                                                                                                                     "The result of a function is thrown away."},
+        {                 "unused-function", 4,  true,                                                                                                                         "A function is never called, so it is optimized away."},
 	};
 	return list;
 }
 
-std::vector<blitz::warning_group> const& blitz::warning_groups()
-{
+std::vector<blitz::warning_group> const & blitz::warning_groups() {
 	static const std::vector<warning_group> list{
-		{ "compatibility", "Code that BlitzLLVM compiles, but the original Blitz3D and BlitzPlus reject." },
+		{"compatibility", "Code that BlitzLLVM compiles, but the original Blitz3D and BlitzPlus reject."},
 	};
 	return list;
 }
 
-std::vector<std::string> blitz::warnings_named(std::string const& name)
-{
+std::vector<std::string> blitz::warnings_named(std::string const & name) {
 	std::vector<std::string> names;
-	for (auto const& group : warning_groups()) {
+	for (auto const & group : warning_groups()) {
 		if (name == group.name) {
 			std::string prefix = name + "-";
-			for (auto const& info : all_warnings()) {
+			for (auto const & info : all_warnings()) {
 				if (std::string(info.name).compare(0, prefix.size(), prefix) == 0) {
 					names.push_back(info.name);
 				}
@@ -81,9 +78,8 @@ std::vector<std::string> blitz::warnings_named(std::string const& name)
 	return names;
 }
 
-blitz::warning_info const& blitz::find_warning(std::string const& name)
-{
-	for (auto const& info : all_warnings()) {
+blitz::warning_info const & blitz::find_warning(std::string const & name) {
+	for (auto const & info : all_warnings()) {
 		if (name == info.name) {
 			return info;
 		}
@@ -91,8 +87,7 @@ blitz::warning_info const& blitz::find_warning(std::string const& name)
 	throw std::runtime_error("Unknown warning '" + name + "', see --help.");
 }
 
-bool blitz::warning_settings::parse(std::string const& option)
-{
+bool blitz::warning_settings::parse(std::string const & option) {
 	if (option.compare(0, 2, "-w") != 0 || option.size() < 3) {
 		return false;
 	}
@@ -104,28 +99,27 @@ bool blitz::warning_settings::parse(std::string const& option)
 	} else if (text == "no-error") {
 		_error = false;
 	} else if (text.compare(0, 6, "error=") == 0) {
-		for (auto const& name : warnings_named(text.substr(6))) {
+		for (auto const & name : warnings_named(text.substr(6))) {
 			_errors[name] = true;
 			_enabled.emplace(name, true); // An error is on, unless it was turned off with -Wno-<name>.
 		}
 	} else if (text.compare(0, 9, "no-error=") == 0) {
-		for (auto const& name : warnings_named(text.substr(9))) {
+		for (auto const & name : warnings_named(text.substr(9))) {
 			_errors[name] = false;
 		}
 	} else if (text.compare(0, 3, "no-") == 0) {
-		for (auto const& name : warnings_named(text.substr(3))) {
+		for (auto const & name : warnings_named(text.substr(3))) {
 			_enabled[name] = false;
 		}
 	} else {
-		for (auto const& name : warnings_named(text)) {
+		for (auto const & name : warnings_named(text)) {
 			_enabled[name] = true;
 		}
 	}
 	return true;
 }
 
-bool blitz::warning_settings::enabled(std::string const& name) const
-{
+bool blitz::warning_settings::enabled(std::string const & name) const {
 	auto it = _enabled.find(name);
 	if (it != _enabled.end()) {
 		return it->second;
@@ -134,8 +128,7 @@ bool blitz::warning_settings::enabled(std::string const& name) const
 	return (level > 0) && (level <= _level);
 }
 
-bool blitz::warning_settings::is_error(std::string const& name) const
-{
+bool blitz::warning_settings::is_error(std::string const & name) const {
 	auto it = _errors.find(name);
 	if (it != _errors.end()) {
 		return it->second;

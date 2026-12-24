@@ -19,8 +19,7 @@ using namespace blitz::compiler_detail;
 // right to left" comes from.
 ////////////////////////////////////////////////////////////////////////////////
 
-std::string blitz::compiler::capture_code(std::function<void()> const& generate)
-{
+std::string blitz::compiler::capture_code(std::function<void()> const & generate) {
 	if (_terminated) {
 		_body << label("dead") << ":\n";
 		_terminated = false;
@@ -39,20 +38,19 @@ std::string blitz::compiler::capture_code(std::function<void()> const& generate)
 	return code;
 }
 
-blitz::compiler::operand blitz::compiler::capture(ast::expression const* expr)
-{
+blitz::compiler::operand blitz::compiler::capture(ast::expression const * expr) {
 	operand o;
-	o.code = capture_code([&] { o.v = gen(expr); });
+	o.code = capture_code([&] {
+		o.v = gen(expr);
+	});
 	return o;
 }
 
-void blitz::compiler::place(std::string const& code)
-{
+void blitz::compiler::place(std::string const & code) {
 	_body << code;
 }
 
-void blitz::compiler::place(std::string&& code)
-{
+void blitz::compiler::place(std::string&& code) {
 	if (_body.text.empty()) {
 		_body.text = std::move(code);
 	} else {
@@ -61,8 +59,7 @@ void blitz::compiler::place(std::string&& code)
 }
 
 // Puts the code of the arguments of a call in the order the original evaluated them. Returns the registers the call needs.
-int blitz::compiler::place_sequence(std::vector<operand> const& operands)
-{
+int blitz::compiler::place_sequence(std::vector<operand> const & operands) {
 	if (operands.empty()) {
 		return 1;
 	}
@@ -71,14 +68,14 @@ int blitz::compiler::place_sequence(std::vector<operand> const& operands)
 		for (size_t idx = operands.size() - 1; idx-- > 0;) {
 			need = pair_need(operands[idx].v.need, need);
 		}
-		for (auto const& o : operands) {
+		for (auto const & o : operands) {
 			place(o.code);
 		}
 		return need;
 	}
-	size_t              last  = operands.size() - 1;
-	std::vector<size_t> order = { last };
-	int                 need  = operands[last].v.need;
+	size_t last = operands.size() - 1;
+	std::vector<size_t> order = {last};
+	int need = operands[last].v.need;
 	for (size_t idx = last; idx-- > 0;) {
 		int mine = operands[idx].v.need;
 		if (right_first(mine, need)) {
@@ -95,13 +92,12 @@ int blitz::compiler::place_sequence(std::vector<operand> const& operands)
 }
 
 // The registers an expression needs when nothing above set it: calls and operators take it from what they work on.
-int blitz::compiler::default_need(ast::expression const* expr)
-{
-	auto known = [&](ast::expression const* e) {
+int blitz::compiler::default_need(ast::expression const * expr) {
+	auto known = [&](ast::expression const * e) {
 		auto it = _needs.find(e);
 		return (it == _needs.end()) ? 1 : it->second;
 	};
-	if (auto c = dynamic_cast<ast::call const*>(expr)) {
+	if (auto c = dynamic_cast<ast::call const *>(expr)) {
 		if (c->arguments.empty()) {
 			return 1;
 		}
@@ -110,11 +106,11 @@ int blitz::compiler::default_need(ast::expression const* expr)
 			need = pair_need(known(c->arguments[idx].get()), need);
 		}
 		return need;
-	} else if (auto u = dynamic_cast<ast::unary const*>(expr)) {
+	} else if (auto u = dynamic_cast<ast::unary const *>(expr)) {
 		return known(u->operand.get());
-	} else if (auto f = dynamic_cast<ast::field_access const*>(expr)) {
+	} else if (auto f = dynamic_cast<ast::field_access const *>(expr)) {
 		return known(f->object.get());
-	} else if (auto i = dynamic_cast<ast::index_access const*>(expr)) {
+	} else if (auto i = dynamic_cast<ast::index_access const *>(expr)) {
 		return known(i->index.get());
 	}
 	return 1;
@@ -122,18 +118,17 @@ int blitz::compiler::default_need(ast::expression const* expr)
 
 // 0 for something that is evaluated, 1 for a constant and 2 for a number read from a variable. The original folds the last two
 // into the instruction when they are the right operand (and for some operators the left), so they cost no register.
-int blitz::compiler::direct_kind(ast::expression const* expr, value const& v)
-{
+int blitz::compiler::direct_kind(ast::expression const * expr, value const & v) {
 	if ((!is_number(v.type) && (v.type != type::STRUCT)) || !v.shape.empty()) {
 		return 0;
 	}
 	if (is_zero_constant(v.repr) || is_nonzero_constant(v.repr)) {
 		return 1;
 	}
-	if (auto l = dynamic_cast<ast::literal const*>(expr)) {
+	if (auto l = dynamic_cast<ast::literal const *>(expr)) {
 		return (l->kind == ast::literal::variant::STRING) ? 0 : 1;
 	}
-	if (auto r = dynamic_cast<ast::reference const*>(expr)) {
+	if (auto r = dynamic_cast<ast::reference const *>(expr)) {
 		if (auto var = find(r->name)) {
 			if (var->dims || var->count) {
 				return 0;
@@ -145,15 +140,14 @@ int blitz::compiler::direct_kind(ast::expression const* expr, value const& v)
 }
 
 // Which operand of a binary operation goes first, and how many registers it needs.
-void blitz::compiler::plan_binary(ast::binary const* node, operand const& lhs, operand const& rhs, bool& rhs_first, int& need)
-{
-	using op    = ast::binary::op;
+void blitz::compiler::plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need) {
+	using op = ast::binary::op;
 	namespace t = blitz::types;
 
-	int  ln = lhs.v.need, rn = rhs.v.need;
+	int ln = lhs.v.need, rn = rhs.v.need;
 	auto generic = [&] {
 		rhs_first = right_first(ln, rn);
-		need      = pair_need(ln, rn);
+		need = pair_need(ln, rn);
 	};
 	rhs_first = false;
 	generic();
@@ -171,15 +165,15 @@ void blitz::compiler::plan_binary(ast::binary const* node, operand const& lhs, o
 	// Folds `x op y` into one instruction that works on the left part, `ld`/`rd` being the part that is folded.
 	auto left_only = [&] {
 		rhs_first = false;
-		need      = ln;
+		need = ln;
 	};
 	// The variable is read by the instruction after the other part was evaluated.
 	auto right_only = [&] {
 		rhs_first = (ld == 2);
-		need      = rn;
+		need = rn;
 	};
 
-	auto power_of_two = [](std::string const& repr) {
+	auto power_of_two = [](std::string const & repr) {
 		if (!is_nonzero_constant(repr)) {
 			return false;
 		}
@@ -222,7 +216,7 @@ void blitz::compiler::plan_binary(ast::binary const* node, operand const& lhs, o
 		if (ld == 2) {
 			if (rd == 1) {
 				rhs_first = false;
-				need      = 1;
+				need = 1;
 			} else {
 				right_only();
 			}

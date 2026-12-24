@@ -53,22 +53,22 @@ namespace blitz {
 		/** Where in which file a node originates from. */
 		struct location {
 			std::shared_ptr<const std::filesystem::path> file;
-			uint64_t                                     line   = 0;
-			uint64_t                                     column = 0;
-			uint64_t                                     length = 0; // In bytes from the column, 0 if the end is not known.
+			uint64_t line = 0;
+			uint64_t column = 0;
+			uint64_t length = 0; // In bytes from the column, 0 if the end is not known.
 		};
 
 		/** The part of a file that a node covers, from the first character of its first token up to the end of its last token (exclusive). All 0 if unknown. */
 		struct range {
-			uint64_t line       = 0;
-			uint64_t column     = 0;
-			uint64_t end_line   = 0;
+			uint64_t line = 0;
+			uint64_t column = 0;
+			uint64_t end_line = 0;
 			uint64_t end_column = 0;
 		};
 
 		struct node {
 			location where;
-			range    covers;
+			range covers;
 
 			virtual ~node() = default;
 		};
@@ -77,42 +77,43 @@ namespace blitz {
 		// Expressions
 		////////////////////////////////////////////////////////////////////////
 		struct expression : public node {};
+
 		using expression_ptr = std::unique_ptr<expression>;
 
 		/** Integer, Real and String literals. True, False and Null are Integer literals. */
 		struct literal : public expression {
 			enum class variant { INTEGER, UNSIGNED_INTEGER, REAL, STRING, NULLPTR } kind = variant::INTEGER;
-			intmax_t    i                                                       = 0;
-			uintmax_t   u                                                       = 0;
-			double      f                                                       = 0;
+			intmax_t i = 0;
+			uintmax_t u = 0;
+			double f = 0;
 			std::string text;
 			blitz::types::type suffix = blitz::types::type::UNKNOWN; // The type a suffix like `i8` or `h` asks for.
-			bool               clamped = false; // A whole number without a suffix that did not fit an Int and was clamped to it, the number as written is in `text`.
+			bool clamped = false; // A whole number without a suffix that did not fit an Int and was clamped to it, the number as written is in `text`.
 			// A string is in `text` as UTF-8, the text of a String. Compatibility mode has Windows-1252 instead, like the original:
 			// `windows1252`, where the characters that it has no byte for became '?' and are in `lost`.
-			std::string           windows1252;
+			std::string windows1252;
 			std::vector<char32_t> lost;
 		};
 
 		/** A name, with optional type information: `Name`, `Name%`, `Name:Float`. Might also be a function called without parenthesis. */
 		struct reference : public expression {
-			std::string        name;
+			std::string name;
 			blitz::types::type type = blitz::types::type::UNKNOWN; // UNKNOWN if there is no explicit type.
-			std::string        struct_name;                         // For `Name.TypeName`.
+			std::string struct_name; // For `Name.TypeName`.
 		};
 
 		/** A function call: `Name(Arg, ...)`. */
 		struct call : public expression {
-			std::string                 name;
-			blitz::types::type          type = blitz::types::type::UNKNOWN;
-			std::string                 struct_name;
+			std::string name;
+			blitz::types::type type = blitz::types::type::UNKNOWN;
+			std::string struct_name;
 			std::vector<expression_ptr> arguments;
 		};
 
 		/** `Object\Field`. */
 		struct field_access : public expression {
 			expression_ptr object;
-			std::string    name;
+			std::string name;
 		};
 
 		/** `Array[Index]`, for arrays that are not Dim arrays (fields and local/global arrays). */
@@ -129,25 +130,25 @@ namespace blitz {
 		/** `First TypeName`, `Last TypeName` */
 		struct list_end : public expression {
 			std::string type_name;
-			bool        last = false;
+			bool last = false;
 		};
 
 		/** `Before Object`, `After Object` */
 		struct list_neighbor : public expression {
 			expression_ptr object;
-			bool           after = false;
+			bool after = false;
 		};
 
 		/** `Insert Object Before Other` / `Insert Object After Other` as an expression: moves the object and gives it back. */
 		struct insert_expression : public expression {
 			expression_ptr object;
 			expression_ptr other;
-			bool           after = false;
+			bool after = false;
 		};
 
 		/** `Object.TypeName(Handle)` */
 		struct object_from_handle : public expression {
-			std::string    type_name;
+			std::string type_name;
 			expression_ptr handle;
 		};
 
@@ -185,34 +186,35 @@ namespace blitz {
 		// Statements
 		////////////////////////////////////////////////////////////////////////
 		struct statement : public node {};
+
 		using statement_ptr = std::unique_ptr<statement>;
-		using block         = std::vector<statement_ptr>;
+		using block = std::vector<statement_ptr>;
 
 		/** One declared variable in `Local a, b% = 1, c$ = "Hello"`. */
 		struct declaration {
-			location           where;
-			range              covers; // From the name to the end of the type, size and initial value.
-			std::string        name;
+			location where;
+			range covers; // From the name to the end of the type, size and initial value.
+			std::string name;
 			blitz::types::type type = blitz::types::type::UNKNOWN;
-			std::string        struct_name;
-			expression_ptr     array_size; // `Name[Size]`
-			std::vector<uint32_t> shape;   // `Name:Float4x3`: the sizes of a vector or matrix that is held by value, empty for a single value.
-			expression_ptr     initial;
+			std::string struct_name;
+			expression_ptr array_size; // `Name[Size]`
+			std::vector<uint32_t> shape; // `Name:Float4x3`: the sizes of a vector or matrix that is held by value, empty for a single value.
+			expression_ptr initial;
 		};
 
 		/** `Local`, `Global` and `Const`. */
 		struct declare : public statement {
-			bool                     global   = false;
-			bool                     constant = false;
+			bool global = false;
+			bool constant = false;
 			std::vector<declaration> variables;
 		};
 
 		/** One array in `Dim Name(Size, Size), Name2$(Size)`. */
 		struct dim_declaration {
-			location                    where;
-			std::string                 name;
-			blitz::types::type          type = blitz::types::type::UNKNOWN; // Without a suffix: Int, or what the array already was.
-			std::string                 struct_name;
+			location where;
+			std::string name;
+			blitz::types::type type = blitz::types::type::UNKNOWN; // Without a suffix: Int, or what the array already was.
+			std::string struct_name;
 			std::vector<expression_ptr> sizes; // The highest valid index of each dimension.
 		};
 
@@ -226,7 +228,7 @@ namespace blitz {
 		struct assign : public statement {
 			expression_ptr target; // A reference, field, or array element.
 			expression_ptr value;
-			bool           compound = false; // Written as `+=` and so on, see above.
+			bool compound = false; // Written as `+=` and so on, see above.
 		};
 
 		/** `Name Arg, Arg` or `Name(Arg, Arg)` as a statement. */
@@ -236,7 +238,7 @@ namespace blitz {
 
 		struct branch {
 			expression_ptr condition; // Empty for the final Else.
-			block          body;
+			block body;
 		};
 
 		/** `If`, `ElseIf`, `Else` */
@@ -246,7 +248,7 @@ namespace blitz {
 
 		struct while_statement : public statement {
 			expression_ptr condition;
-			block          body;
+			block body;
 		};
 
 		/** `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks, modern): the buffer is locked for the body and unlocked on every
@@ -254,45 +256,45 @@ namespace blitz {
 		struct lock_statement : public statement {
 			expression_ptr buffer;
 			expression_ptr readback;
-			block          body;
+			block body;
 		};
 
 		/** `Repeat ... Until Cond` or `Repeat ... Forever` (no condition). */
 		struct repeat_statement : public statement {
 			expression_ptr condition;
-			block          body;
+			block body;
 		};
 
 		struct for_statement : public statement {
 			std::unique_ptr<reference> variable;
-			expression_ptr             from;
-			expression_ptr             to;
-			expression_ptr             step;      // Optional
-			std::string                each_type; // For `For v = Each TypeName`, which has no from, to and step.
-			block                      body;
-			bool                       declares = false; // `For Local v = ...`: the counter is a Local of the loop alone.
+			expression_ptr from;
+			expression_ptr to;
+			expression_ptr step; // Optional
+			std::string each_type; // For `For v = Each TypeName`, which has no from, to and step.
+			block body;
+			bool declares = false; // `For Local v = ...`: the counter is a Local of the loop alone.
 		};
 
 		/** `Delete Object` or `Delete Each TypeName` */
 		struct delete_statement : public statement {
 			expression_ptr object;
-			std::string    each_type;
+			std::string each_type;
 		};
 
 		/** `Insert Object Before Other` / `Insert Object After Other` */
 		struct insert_statement : public statement {
 			expression_ptr object;
 			expression_ptr other;
-			bool           after = false;
+			bool after = false;
 		};
 
 		struct select_case {
 			std::vector<expression_ptr> values; // Empty for Default.
-			block                       body;
+			block body;
 		};
 
 		struct select_statement : public statement {
-			expression_ptr           subject;
+			expression_ptr subject;
 			std::vector<select_case> cases;
 		};
 
@@ -331,6 +333,7 @@ namespace blitz {
 		struct end_statement : public statement {
 			expression_ptr value; // Optional
 		};
+
 		struct stop_statement : public statement {};
 
 		struct return_statement : public statement {
@@ -344,101 +347,101 @@ namespace blitz {
 		enum class direction { IN, OUT, INOUT };
 
 		struct parameter {
-			location           where;
-			direction          mode = direction::IN;
-			std::string        name;
-			std::string        struct_name;
+			location where;
+			direction mode = direction::IN;
+			std::string name;
+			std::string struct_name;
 			blitz::types::type type = blitz::types::type::INT32;
-			bool               typed = false; // If the program gave it a type, instead of the default Int.
+			bool typed = false; // If the program gave it a type, instead of the default Int.
 			std::vector<uint32_t> shape; // The sizes of a vector or matrix, empty for a single value.
-			expression_ptr     initial; // Optional default value
+			expression_ptr initial; // Optional default value
 		};
 
 		/** A field of a Type: `Field Name`, `Field Name#`, `Field Name.OtherType`, `Field Name[Size]`. */
 		struct field_decl {
-			location           where;
-			std::string        name;
+			location where;
+			std::string name;
 			blitz::types::type type = blitz::types::type::INT32;
-			bool               typed = false; // If the program gave it a type, instead of the default Int.
-			std::string        struct_name;
-			expression_ptr     array_size;
+			bool typed = false; // If the program gave it a type, instead of the default Int.
+			std::string struct_name;
+			expression_ptr array_size;
 			std::vector<uint32_t> shape; // The sizes of a vector or matrix, empty for a single value.
-			expression_ptr     default_value; // `Field x% = 5`: accepted like in the original, which never applies it (New still clears the field).
-			location           default_where; // The `=` of the default value.
+			expression_ptr default_value; // `Field x% = 5`: accepted like in the original, which never applies it (New still clears the field).
+			location default_where; // The `=` of the default value.
 		};
 
 		struct type_decl : public node {
-			std::string             name;
+			std::string name;
 			std::vector<field_decl> fields;
 		};
 
 		struct function : public node {
-			std::string            name;
-			location               name_where;  // Where the name is, which `where` (the keyword) does not say.
-			std::string            struct_name; // If it returns an object.
-			blitz::types::type     type = blitz::types::type::INT32;
-			bool                   typed = false; // If the program gave it a type, instead of the default Int.
-			bool                   is_void = false; // `Name:Void`: returns no data. The type is Unknown then.
-			std::vector<uint32_t>  shape;   // The sizes of the vector or matrix that is returned, empty for a single value.
+			std::string name;
+			location name_where; // Where the name is, which `where` (the keyword) does not say.
+			std::string struct_name; // If it returns an object.
+			blitz::types::type type = blitz::types::type::INT32;
+			bool typed = false; // If the program gave it a type, instead of the default Int.
+			bool is_void = false; // `Name:Void`: returns no data. The type is Unknown then.
+			std::vector<uint32_t> shape; // The sizes of the vector or matrix that is returned, empty for a single value.
 			std::vector<parameter> parameters;
-			block                  body;
+			block body;
 		};
 
 		/** Language that only BlitzLLVM has (`x:Int`, `Out` parameters, `255ui8`, ...), which compatibility mode rejects. */
 		struct language_extension {
-			location    where;
+			location where;
 			std::string what; // Such as "The type name ':Int'", the start of the error.
 		};
 
 		/** A type written as a character behind a name (`x%`, `x#`, `x##`, `x%%`, `x$`) instead of as `x:Int32`. */
 		struct short_notation {
-			location    where;        // The character(s) of the suffix.
-			std::string replacement;  // The long form that takes its place, such as ":Int32".
+			location where; // The character(s) of the suffix.
+			std::string replacement; // The long form that takes its place, such as ":Int32".
 		};
 
 		/** A type written with a name that has no size (`x:Int`, `x:Float`, `x:Byte`, `x:Single`) instead of the sized one (`x:Int32`). */
 		struct short_type_name {
-			location    where;        // The name of the type.
-			std::string replacement;  // The sized name that takes its place, such as "Int32".
+			location where; // The name of the type.
+			std::string replacement; // The sized name that takes its place, such as "Int32".
 		};
 
 		/** A call statement with its arguments in parentheses that is followed by `Else` on the same line (`Then Foo(1, 2) Else ...`), which the original rejects. */
 		struct call_parentheses {
-			location    where;     // The name of the function.
+			location where; // The name of the function.
 			std::string name;
-			size_t      arguments = 0;
-			location    open;      // The `(`.
-			location    close;     // The `)`.
-			bool        spaced = false; // If there is a space between the name and the `(`.
+			size_t arguments = 0;
+			location open; // The `(`.
+			location close; // The `)`.
+			bool spaced = false; // If there is a space between the name and the `(`.
 		};
 
 		/** One name of a `;#pragma` line, such as `modern` in `;#pragma modern` or `field-defaults` in `;#pragma no-field-defaults`. */
 		struct pragma {
-			location    where;              // The name, `no-` included.
-			std::string name;               // In lower case, without `no-`.
-			bool        on          = true; // False for `no-<name>`.
-			bool        main_file   = false; // In the file the program was started from, not in an Include.
-			bool        before_code = true; // Before the first statement of its file.
-			std::string text;               // As written, such as `warning(disable: x)` for each of the names it has.
-			std::string value;              // What follows a name that takes one, such as `utf-8` in `encoding utf-8`, as written.
+			location where; // The name, `no-` included.
+			std::string name; // In lower case, without `no-`.
+			bool on = true; // False for `no-<name>`.
+			bool main_file = false; // In the file the program was started from, not in an Include.
+			bool before_code = true; // Before the first statement of its file.
+			std::string text; // As written, such as `warning(disable: x)` for each of the names it has.
+			std::string value; // What follows a name that takes one, such as `utf-8` in `encoding utf-8`, as written.
 		};
 
 		/** Where an `Include` read a file, for the pragmas that go on into it. Only for files that were read, not for a second Include of one. */
 		struct include {
-			location              where; // The `Include` in the including file.
-			std::filesystem::path file;  // The file that was read, as the `location` of its nodes has it.
+			location where; // The `Include` in the including file.
+			std::filesystem::path file; // The file that was read, as the `location` of its nodes has it.
 		};
 
 		struct program {
-			std::filesystem::path                  file;     // The main file.
-			std::vector<pragma>                    pragmas;  // In the order of each file; the files in the order they were read.
-			std::vector<include>                   includes; // In the order they were read.
-			std::vector<short_notation>            short_notations;
-			std::vector<short_type_name>           short_type_names;
-			std::vector<language_extension>        language_extensions; // In the order they were read.
-			std::vector<call_parentheses>          call_parentheses_before_else;
+			std::filesystem::path file; // The main file.
+			std::vector<pragma> pragmas; // In the order of each file; the files in the order they were read.
+			std::vector<include> includes; // In the order they were read.
+			std::vector<short_notation> short_notations;
+			std::vector<short_type_name> short_type_names;
+			std::vector<language_extension> language_extensions; // In the order they were read.
+			std::vector<call_parentheses> call_parentheses_before_else;
 			std::vector<std::unique_ptr<type_decl>> types;
-			block                                  main;
+			block main;
 			std::vector<std::unique_ptr<function>> functions;
 		};
 	} // namespace ast

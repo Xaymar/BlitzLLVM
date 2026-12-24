@@ -13,12 +13,12 @@
 #include "stack.hpp"
 
 #if defined(_WIN32)
-#include <windows.h>
-#ifndef STACK_SIZE_PARAM_IS_A_RESOURCE
-#define STACK_SIZE_PARAM_IS_A_RESOURCE 0x00010000
-#endif
+	#include <windows.h>
+	#ifndef STACK_SIZE_PARAM_IS_A_RESOURCE
+		#define STACK_SIZE_PARAM_IS_A_RESOURCE 0x00010000
+	#endif
 #else
-#include <pthread.h>
+	#include <pthread.h>
 #endif
 
 namespace blitz::frontend::stack {
@@ -27,24 +27,23 @@ namespace blitz::frontend::stack {
 
 	struct job {
 		int (*entry)(int, char**);
-		int    argc;
+		int argc;
 		char** argv;
-		int    result;
+		int result;
 	};
 } // namespace blitz::frontend::stack
+
 using namespace blitz::frontend::stack;
 
 #if defined(_WIN32)
-static DWORD WINAPI run_job(LPVOID data)
-{
-	auto* j   = static_cast<job*>(data);
+static DWORD WINAPI run_job(LPVOID data) {
+	auto* j = static_cast<job*>(data);
 	j->result = j->entry(j->argc, j->argv);
 	return 0;
 }
 
-int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv)
-{
-	job    j{ entry, argc, argv, 1 };
+int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
+	job j{entry, argc, argv, 1};
 	HANDLE thread = CreateThread(nullptr, stack_size, run_job, &j, STACK_SIZE_PARAM_IS_A_RESOURCE, nullptr);
 	if (!thread) {
 		return entry(argc, argv); // No room for the large stack, the small one is what there is.
@@ -54,18 +53,16 @@ int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv
 	return j.result;
 }
 #else
-static void* run_job(void* data)
-{
-	auto* j   = static_cast<job*>(data);
+static void* run_job(void* data) {
+	auto* j = static_cast<job*>(data);
 	j->result = j->entry(j->argc, j->argv);
 	return nullptr;
 }
 
-int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv)
-{
-	job            j{ entry, argc, argv, 1 };
+int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
+	job j{entry, argc, argv, 1};
 	pthread_attr_t attributes;
-	pthread_t      thread;
+	pthread_t thread;
 	if (pthread_attr_init(&attributes) != 0) {
 		return entry(argc, argv);
 	}

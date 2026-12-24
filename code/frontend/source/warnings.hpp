@@ -22,34 +22,34 @@ namespace blitz {
 	 * A warning of level 0 is off at every level, and only on with -W<name>, -Werror=<name> or -W<group>. */
 	struct warning_info {
 		const char* name;
-		int         level;
-		bool        hint; // A hint is printed as a notice, and isn't made an error by -Werror (only by -Werror=<name>).
+		int level;
+		bool hint; // A hint is printed as a notice, and isn't made an error by -Werror (only by -Werror=<name>).
 		const char* description;
 	};
 
 	/** A change to a source file: the text from the start of the range up to its end (exclusive) is replaced with the text. Nothing is replaced if the range is empty, which inserts. */
 	struct edit {
 		std::filesystem::path file;
-		ast::range            at;
-		std::string           text;
+		ast::range at;
+		std::string text;
 	};
 
 	/** A warning that was emitted, and what would fix it. */
 	struct finding {
-		std::string   warning; // The name, such as "implicit-lossy-real-to-int".
+		std::string warning; // The name, such as "implicit-lossy-real-to-int".
 		ast::location where;
-		std::string   reason;
-		std::string   notice; // What the compiler suggests.
+		std::string reason;
+		std::string notice; // What the compiler suggests.
 		std::vector<edit> edits; // Empty if the compiler doesn't know the fix.
-		std::string       detail; // Extra data for the fix, such as the declaration for implicit-variable.
-		bool              error = false; // A modern feature (such as forbid-real-loop-counters) makes it an error, whatever the warning settings say.
+		std::string detail; // Extra data for the fix, such as the declaration for implicit-variable.
+		bool error = false; // A modern feature (such as forbid-real-loop-counters) makes it an error, whatever the warning settings say.
 	};
 
 	/** The warning with this name, throws std::runtime_error if there is none. */
-	warning_info const& find_warning(std::string const& name);
+	warning_info const & find_warning(std::string const & name);
 
 	/** All warnings, ordered by level and then by name. */
-	std::vector<warning_info> const& all_warnings();
+	std::vector<warning_info> const & all_warnings();
 
 	/** A group of warnings (like "compatibility"): -W<group> stands for every warning whose name starts with "<group>-". */
 	struct warning_group {
@@ -58,15 +58,15 @@ namespace blitz {
 	};
 
 	/** All groups of warnings. */
-	std::vector<warning_group> const& warning_groups();
+	std::vector<warning_group> const & warning_groups();
 
 	/** The names of the warnings that a name in a -W option stands for: the warning, or all warnings of the group. Throws std::runtime_error if there are none. */
-	std::vector<std::string> warnings_named(std::string const& name);
+	std::vector<std::string> warnings_named(std::string const & name);
 
 	/** Which warnings are on, and which of them are errors. Set from the -W options of the command line. */
 	class warning_settings {
-		int                   _level = 2; // -W2 is the default.
-		bool                  _error = false;
+		int _level = 2; // -W2 is the default.
+		bool _error = false;
 		std::map<std::string, bool> _enabled; // -W<name> and -Wno-<name>, which win over the level.
 		std::map<std::string, bool> _errors; // -Werror=<name> and -Wno-error=<name>, which win over -Werror.
 
@@ -74,9 +74,9 @@ namespace blitz {
 		/** Handles the option (like "-W3", "-Wreal-to-int", "-Wno-real-to-int", "-Werror", "-Werror=real-to-int" or "-Wno-error=real-to-int"), in lower case.
 		 * A group (-Wcompatibility) stands for each of its warnings.
 		 * Returns false if it isn't a -W option, throws std::runtime_error if it is one but names a warning that doesn't exist. */
-		bool parse(std::string const& option);
+		bool parse(std::string const & option);
 
-		bool enabled(std::string const& name) const;
-		bool is_error(std::string const& name) const;
+		bool enabled(std::string const & name) const;
+		bool is_error(std::string const & name) const;
 	};
 } // namespace blitz

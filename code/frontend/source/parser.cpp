@@ -21,18 +21,26 @@
 
 using namespace blitz::parser_detail;
 
-
 blitz::parser::~parser() {}
 
 std::vector<std::filesystem::path> blitz::parser::default_include_dirs;
 
-blitz::parser::parser() : _file(), _file_ptr(), _tokens(), _pos(0), _include_stack(), _included(), _program(), _depth(0), _in_function(false), include_dirs(default_include_dirs) {}
+blitz::parser::parser()
+	: _file(),
+	  _file_ptr(),
+	  _tokens(),
+	  _pos(0),
+	  _include_stack(),
+	  _included(),
+	  _program(),
+	  _depth(0),
+	  _in_function(false),
+	  include_dirs(default_include_dirs) {}
 
-std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path file)
-{
+std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path file) {
 	_program = std::make_unique<ast::program>();
 	_include_stack.clear();
-	_depth    = 0;
+	_depth = 0;
 	_root_dir = file.parent_path();
 	_global_slots.clear();
 	_main_slots.clear();
@@ -41,7 +49,7 @@ std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path 
 	_global_uses.clear();
 	_function_uses.clear();
 	_implicit_uses.clear();
-	_scope_id    = 0;
+	_scope_id = 0;
 	_scope_count = 0;
 	_in_function = false;
 	_suffix_error.reset();
@@ -54,21 +62,20 @@ std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path 
 ////////////////////////////////////////////////////////////////////////////////
 // Suffix checks
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::parser::note_variable_use(blitz::token const& name, blitz::types::type type, std::string const& struct_name)
-{
+void blitz::parser::note_variable_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name) {
 	// A name without a suffix only matters as a first use when it is assigned: `a = 1` makes an Int, `a# = 1` after it is the error.
 	bool defines = (type != blitz::types::type::UNKNOWN) || is_symbol(tk(), "=");
 	if ((type == blitz::types::type::UNKNOWN) && !defines) {
 		return;
 	}
-	use by{ name, type, struct_name, _file };
+	use by{name, type, struct_name, _file};
 	auto& scope = _in_function ? _function_slots : _main_slots;
 	if (auto found = scope.find(lower(name.text)); found != scope.end()) {
 		if (type != blitz::types::type::UNKNOWN) {
 			apply_suffix(found->second, by);
 		}
 	} else {
-		_implicit_uses.push_back(implicit_use{ _scope_id, by });
+		_implicit_uses.push_back(implicit_use{_scope_id, by});
 		if (type != blitz::types::type::UNKNOWN) {
 			// Maybe a Global, which can be declared further down.
 			_global_uses.push_back(std::move(by));
@@ -76,45 +83,40 @@ void blitz::parser::note_variable_use(blitz::token const& name, blitz::types::ty
 	}
 }
 
-void blitz::parser::note_function_use(blitz::token const& name, blitz::types::type type, std::string const& struct_name)
-{
+void blitz::parser::note_function_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name) {
 	if (type != blitz::types::type::UNKNOWN) {
-		_function_uses.push_back(use{ name, type, struct_name, _file });
+		_function_uses.push_back(use{name, type, struct_name, _file});
 	}
 }
 
-void blitz::parser::apply_suffix(slot& target, use const& by)
-{
+void blitz::parser::apply_suffix(slot& target, use const & by) {
 	// A name declared without a type is an Int, a later use does not change that (the original reports "Variable type mismatch").
 	auto type = (*target.type == blitz::types::type::UNKNOWN) ? blitz::types::type::INT32 : *target.type;
 	if ((type == by.type) && ((by.type != blitz::types::type::STRUCT) || (lower(*target.struct_name) == lower(by.struct_name)))) {
 		return;
 	}
 	if (!_suffix_error) {
-		auto describe = [](blitz::types::type type, std::string const& struct_name) {
+		auto describe = [](blitz::types::type type, std::string const & struct_name) {
 			return (type == blitz::types::type::STRUCT) ? ("Object of type '" + struct_name + "'") : ("'" + blitz::types::to_string(type) + "'");
 		};
-		_suffix_error = std::make_unique<blitz::error>(blitz::error(by.file, by.name.location, by.name.location,
-			blitz::format("Type mismatch: '%s' is used as %s, but was defined as %s.", by.name.text.c_str(), describe(by.type, by.struct_name).c_str(),
-						  describe(type, *target.struct_name).c_str())));
+		_suffix_error = std::make_unique<blitz::error>(blitz::error(by.file, by.name.location, by.name.location, blitz::format("Type mismatch: '%s' is used as %s, but was defined as %s.", by.name.text.c_str(), describe(by.type, by.struct_name).c_str(), describe(type, *target.struct_name).c_str())));
 	}
 }
 
-void blitz::parser::resolve_suffixes()
-{
-	for (auto const& by : _global_uses) {
+void blitz::parser::resolve_suffixes() {
+	for (auto const & by : _global_uses) {
 		if (auto found = _global_slots.find(lower(by.name.text)); found != _global_slots.end()) {
 			apply_suffix(found->second, by);
 		}
 	}
-	for (auto const& by : _function_uses) {
+	for (auto const & by : _function_uses) {
 		if (auto found = _functions.find(lower(by.name.text)); found != _functions.end()) {
 			apply_suffix(found->second, by);
 		}
 	}
 	// A name that is not declared is a new variable, and the first use gives it the type. Names of Globals and of functions are no new variables.
 	std::map<std::pair<size_t, std::string>, std::pair<blitz::types::type, std::string>> first;
-	for (auto const& entry : _implicit_uses) {
+	for (auto const & entry : _implicit_uses) {
 		auto key = lower(entry.by.name.text);
 		if (_global_slots.count(key) || _functions.count(key)) {
 			continue;
@@ -122,7 +124,7 @@ void blitz::parser::resolve_suffixes()
 		auto type = (entry.by.type == blitz::types::type::UNKNOWN) ? blitz::types::type::INT32 : entry.by.type;
 		auto [found, inserted] = first.emplace(std::make_pair(entry.scope, key), std::make_pair(type, entry.by.struct_name));
 		if (!inserted && (entry.by.type != blitz::types::type::UNKNOWN)) {
-			slot target{ &found->second.first, &found->second.second };
+			slot target{&found->second.first, &found->second.second};
 			apply_suffix(target, entry.by);
 		}
 	}
@@ -134,93 +136,79 @@ void blitz::parser::resolve_suffixes()
 ////////////////////////////////////////////////////////////////////////////////
 // Token handling
 ////////////////////////////////////////////////////////////////////////////////
-blitz::token const& blitz::parser::tk(size_t offset) const
-{
+blitz::token const & blitz::parser::tk(size_t offset) const {
 	size_t idx = std::min(_pos + offset, _tokens.size() - 1); // The last token is always EndOfFile.
 	return _tokens[idx];
 }
 
-void blitz::parser::advance()
-{
+void blitz::parser::advance() {
 	if (_pos < _tokens.size() - 1) {
 		_pos++;
 	}
 }
 
-blitz::ast::location blitz::parser::here(blitz::token const& token) const
-{
-	return ast::location{ _file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitz::token::variant::STRING) ? 2 : 0) };
+blitz::ast::location blitz::parser::here(blitz::token const & token) const {
+	return ast::location{_file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitz::token::variant::STRING) ? 2 : 0)};
 }
 
 // From the start of the first token to the end of the last one that was read, which is not a line break.
-blitz::ast::range blitz::parser::covering(blitz::token const& first) const
-{
+blitz::ast::range blitz::parser::covering(blitz::token const & first) const {
 	size_t last = _pos;
 	while ((last > 0) && ((_tokens[last - 1].type == blitz::token::variant::NEWLINE) || (_tokens[last - 1].type == blitz::token::variant::SEPARATOR))) {
 		last--;
 	}
 	ast::range range;
-	range.line   = first.location.first;
+	range.line = first.location.first;
 	range.column = first.location.second;
 	if (last == 0) {
-		range.end_line   = range.line;
+		range.end_line = range.line;
 		range.end_column = range.column + first.text.size();
 		return range;
 	}
-	auto const& end  = _tokens[last - 1];
-	range.end_line   = end.location.first;
+	auto const & end = _tokens[last - 1];
+	range.end_line = end.location.first;
 	range.end_column = end.location.second + end.text.size() + ((end.type == blitz::token::variant::STRING) ? 2 : 0);
 	return range;
 }
 
-void blitz::parser::finish(ast::node& node, blitz::token const& first) const
-{
+void blitz::parser::finish(ast::node& node, blitz::token const & first) const {
 	node.covers = covering(first);
 }
 
-blitz::error blitz::parser::error(blitz::token const& token, std::string const& reason) const
-{
+blitz::error blitz::parser::error(blitz::token const & token, std::string const & reason) const {
 	return blitz::error(_file, token.location, token.location, reason);
 }
 
-bool blitz::parser::is_keyword(blitz::token const& token, const char* keyword) const
-{
+bool blitz::parser::is_keyword(blitz::token const & token, const char* keyword) const {
 	return (token.type == blitz::token::variant::TEXT) && (lower(token.text) == keyword);
 }
 
-bool blitz::parser::is_symbol(blitz::token const& token, const char* symbol) const
-{
+bool blitz::parser::is_symbol(blitz::token const & token, const char* symbol) const {
 	return (token.type == blitz::token::variant::SYMBOL) && (token.text == symbol);
 }
 
-bool blitz::parser::is_terminator(blitz::token const& token) const
-{
-	return (token.type == blitz::token::variant::NEWLINE) || (token.type == blitz::token::variant::SEPARATOR) || (token.type == blitz::token::variant::ENDOFFILE) || is_keyword(token, "else")
-	       || is_keyword(token, "elseif");
+bool blitz::parser::is_terminator(blitz::token const & token) const {
+	return (token.type == blitz::token::variant::NEWLINE) || (token.type == blitz::token::variant::SEPARATOR) || (token.type == blitz::token::variant::ENDOFFILE) || is_keyword(token, "else") || is_keyword(token, "elseif");
 }
 
-bool blitz::parser::adjacent(blitz::token const& lhs, blitz::token const& rhs) const
-{
+bool blitz::parser::adjacent(blitz::token const & lhs, blitz::token const & rhs) const {
 	return (lhs.location.first == rhs.location.first) && ((lhs.location.second + lhs.text.length()) == rhs.location.second);
 }
 
-void blitz::parser::skip_empty()
-{
+void blitz::parser::skip_empty() {
 	while ((tk().type == blitz::token::variant::NEWLINE) || (tk().type == blitz::token::variant::SEPARATOR)) {
 		advance();
 	}
 }
 
-void blitz::parser::expect_keyword(const char* keyword)
-{
+void blitz::parser::expect_keyword(const char* keyword) {
 	if (!is_keyword(tk(), keyword)) {
 		throw error(tk(), blitz::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), keyword));
 	}
 	advance();
 }
 
-void blitz::parser::expect_symbol(const char* symbol)
-{
+void blitz::parser::expect_symbol(const char* symbol) {
 	if (!is_symbol(tk(), symbol)) {
 		throw error(tk(), blitz::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), symbol));
 	}
@@ -230,15 +218,14 @@ void blitz::parser::expect_symbol(const char* symbol)
 ////////////////////////////////////////////////////////////////////////////////
 // Files
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::parser::load(std::filesystem::path file)
-{
-	_file     = file;
+void blitz::parser::load(std::filesystem::path file) {
+	_file = file;
 	_file_ptr = std::make_shared<const std::filesystem::path>(file);
 	_tokens.clear();
 	_pos = 0;
 
 	blitz::lexer lex(file);
-	bool         code_seen = false; // A statement came before, so a pragma is too late for the features.
+	bool code_seen = false; // A statement came before, so a pragma is too late for the features.
 	while (true) {
 		auto token = lex.next();
 		if (token.type == blitz::token::variant::COMMENT) {
@@ -247,7 +234,7 @@ void blitz::parser::load(std::filesystem::path file)
 			// `encoding` changes how the strings after it are read, so the lexer has to know it right away. Too late or an unknown name
 			// does nothing here, the compiler warns about it.
 			for (size_t idx = known; idx < _program->pragmas.size(); idx++) {
-				auto const&           p = _program->pragmas[idx];
+				auto const & p = _program->pragmas[idx];
 				blitz::source_encoding encoding;
 				if ((p.name == "encoding") && p.on && p.before_code && blitz::parse_source_encoding(p.value, encoding)) {
 					lex.set_encoding(encoding);
@@ -267,10 +254,9 @@ void blitz::parser::load(std::filesystem::path file)
 
 // A comment `;#pragma name no-name, name ; comment` (the lexer drops the `;`). `;#` followed by anything else is an ordinary
 // comment, so `;#1` or `;#Region` stay comments. The names are only collected here, the compiler decides what they mean.
-void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
-{
+void blitz::parser::read_pragma(blitz::token const & comment, bool before_code) {
 	static const std::string directive = "#pragma";
-	std::string const&       text      = comment.text;
+	std::string const & text = comment.text;
 	if ((text.size() < directive.size()) || (lower(text.substr(0, directive.size())) != directive)) {
 		return;
 	}
@@ -281,20 +267,22 @@ void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
 	if (end == std::string::npos) {
 		end = text.size();
 	}
-	auto is_space = [](char c) { return (c == ' ') || (c == '\t') || (c == ','); };
-	auto add      = [&](size_t start, size_t length, std::string name) {
-        ast::pragma pragma;
-        // The comment token starts at the `;`, its text after it.
-        pragma.where       = ast::location{ _file_ptr, comment.location.first, comment.location.second + 1 + start, length };
-        pragma.text        = text.substr(start, length);
-        pragma.name        = std::move(name);
-        pragma.main_file   = (_include_stack.size() == 1);
-        pragma.before_code = before_code;
-        if (pragma.name.rfind("no-", 0) == 0) {
-            pragma.on   = false;
-            pragma.name = pragma.name.substr(3);
-        }
-        _program->pragmas.push_back(std::move(pragma));
+	auto is_space = [](char c) {
+		return (c == ' ') || (c == '\t') || (c == ',');
+	};
+	auto add = [&](size_t start, size_t length, std::string name) {
+		ast::pragma pragma;
+		// The comment token starts at the `;`, its text after it.
+		pragma.where = ast::location{_file_ptr, comment.location.first, comment.location.second + 1 + start, length};
+		pragma.text = text.substr(start, length);
+		pragma.name = std::move(name);
+		pragma.main_file = (_include_stack.size() == 1);
+		pragma.before_code = before_code;
+		if (pragma.name.rfind("no-", 0) == 0) {
+			pragma.on = false;
+			pragma.name = pragma.name.substr(3);
+		}
+		_program->pragmas.push_back(std::move(pragma));
 	};
 	size_t pos = directive.size();
 	while (pos < end) {
@@ -303,23 +291,23 @@ void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
 		}
 		size_t start = pos;
 		std::string rest = lower(text.substr(pos, end - pos));
-		bool        call = (rest.rfind("warning(", 0) == 0) || (rest.rfind("error(", 0) == 0);
+		bool call = (rest.rfind("warning(", 0) == 0) || (rest.rfind("error(", 0) == 0);
 		if (call) {
 			// The C form `warning(disable: a b)`, `error(enable: a)`, `warning(push)`: turned into the names of the -W form, `#push`
 			// and `#pop`, or `#?` if it makes no sense.
-			bool   is_error = (rest[0] == 'e');
-			size_t open     = text.find('(', pos);
-			size_t close    = text.find(')', open);
+			bool is_error = (rest[0] == 'e');
+			size_t open = text.find('(', pos);
+			size_t close = text.find(')', open);
 			if ((close == std::string::npos) || (close > end)) {
 				add(start, end - start, "#?");
 				break;
 			}
-			pos               = close + 1;
+			pos = close + 1;
 			std::string inner = lower(text.substr(open + 1, close - open - 1));
-			auto        trim  = [&](std::string s) {
-                size_t a = s.find_first_not_of(" \t");
-                size_t b = s.find_last_not_of(" \t");
-                return (a == std::string::npos) ? std::string() : s.substr(a, b - a + 1);
+			auto trim = [&](std::string s) {
+				size_t a = s.find_first_not_of(" \t");
+				size_t b = s.find_last_not_of(" \t");
+				return (a == std::string::npos) ? std::string() : s.substr(a, b - a + 1);
 			};
 			size_t colon = inner.find(':');
 			if (colon == std::string::npos) {
@@ -337,7 +325,7 @@ void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
 				prefix = "werror=";
 			}
 			std::string names = inner.substr(colon + 1);
-			bool        any   = false;
+			bool any = false;
 			for (size_t at = 0; at < names.size();) {
 				while ((at < names.size()) && is_space(names[at])) {
 					at++;
@@ -381,42 +369,41 @@ void blitz::parser::read_pragma(blitz::token const& comment, bool before_code)
 	}
 }
 
-void blitz::parser::parse_file(std::filesystem::path file, ast::block& into)
-{
+void blitz::parser::parse_file(std::filesystem::path file, ast::block& into) {
 	std::error_code ec;
-	auto            canonical = std::filesystem::weakly_canonical(file, ec);
+	auto canonical = std::filesystem::weakly_canonical(file, ec);
 	if (std::find(_include_stack.begin(), _include_stack.end(), canonical) != _include_stack.end()) {
-		throw blitz::error(_file, { 0, 0 }, { 0, 0 }, blitz::format("Recursive include of '%s'.", file.lexically_normal().generic_string().c_str()));
+		throw blitz::error(_file, {0, 0}, {0, 0}, blitz::format("Recursive include of '%s'.", file.lexically_normal().generic_string().c_str()));
 	}
 	_include_stack.push_back(canonical);
 	_included.insert(canonical);
 
 	// Includes interrupt the parsing of the current file, so we have to restore it afterwards.
-	auto saved_file   = _file;
-	auto saved_ptr    = _file_ptr;
+	auto saved_file = _file;
+	auto saved_ptr = _file_ptr;
 	auto saved_tokens = std::move(_tokens);
-	auto saved_pos    = _pos;
+	auto saved_pos = _pos;
 
 	load(file);
 	if (_include_stack.size() == 1) {
 		// The main file decides about the features before its first statement, which are all known now that it is read. Like the
 		// compiler (apply_pragmas), each later name wins, and compatibility mode has none of the modern features.
 		_typed_handles = typed_handles;
-		_lock_blocks   = lock_blocks;
-		for (auto const& p : _program->pragmas) {
+		_lock_blocks = lock_blocks;
+		for (auto const & p : _program->pragmas) {
 			if (!p.main_file || !p.before_code) {
 				continue;
 			}
 			if (p.name == "modern") {
 				_typed_handles = p.on;
-				_lock_blocks   = p.on;
+				_lock_blocks = p.on;
 			} else if (p.name == "typed-handles") {
 				_typed_handles = p.on;
 			} else if (p.name == "lock-blocks") {
 				_lock_blocks = p.on;
 			} else if (p.name == "compatibility") {
 				_typed_handles = false;
-				_lock_blocks   = false;
+				_lock_blocks = false;
 			}
 		}
 	}
@@ -436,9 +423,9 @@ void blitz::parser::parse_file(std::filesystem::path file, ast::block& into)
 		}
 	}
 
-	_file     = saved_file;
+	_file = saved_file;
 	_file_ptr = saved_ptr;
-	_tokens   = std::move(saved_tokens);
-	_pos      = saved_pos;
+	_tokens = std::move(saved_tokens);
+	_pos = saved_pos;
 	_include_stack.pop_back();
 }

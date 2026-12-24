@@ -77,36 +77,36 @@ namespace blitz {
 		std::string long_name(blitz::types::type type);
 
 		/** If the name of a type (in any case) says its size, or is String: Int32, UInt8, Float64. Not Int, Float, Byte, Single, Real32. */
-		bool is_sized_name(std::string const& text);
+		bool is_sized_name(std::string const & text);
 
 		/** The function that converts to the type, such as Int for Int32 and Float for Float32. Empty for types without one. */
 		std::string converter(blitz::types::type type);
 
-		bool     is_integer(blitz::types::type type);
-		bool     is_real(blitz::types::type type);
-		bool     is_signed(blitz::types::type type);
+		bool is_integer(blitz::types::type type);
+		bool is_real(blitz::types::type type);
+		bool is_signed(blitz::types::type type);
 		unsigned bits(blitz::types::type type);
 
 		/** The name of a handle type as it is written (CameraEntity) for its name in any case, empty if it isn't one. */
-		std::string handle_name(std::string const& text);
+		std::string handle_name(std::string const & text);
 
 		/** For a handle type whose commands the runtime keeps taking as numbers (the entities): the name of its conversions, such as
 		 * "entity" for bb_entity_need. Empty for one whose commands take the runtime's objects (_p entry points). */
-		std::string handle_numbers(std::string const& text);
+		std::string handle_numbers(std::string const & text);
 
 		/** The parents of a handle type, separated by commas: "Entity" for MeshEntity, empty for a type of its own. */
-		std::string handle_parent(std::string const& text);
+		std::string handle_parent(std::string const & text);
 
 		/** The name of a handle type with "a" or "an" in front: "an Entity", "a Buffer". */
-		std::string a_handle(std::string const& text);
+		std::string a_handle(std::string const & text);
 
 		/** If a handle of type `given` can go where `wanted` is expected: the same type or one of its children. Names in any case. */
-		bool handle_accepts(std::string const& wanted, std::string const& given);
+		bool handle_accepts(std::string const & wanted, std::string const & given);
 
 		/** If two handle types can be compared: one of them is the other one or one of its children. Names in any case. */
-		bool handles_related(std::string const& a, std::string const& b);
+		bool handles_related(std::string const & a, std::string const & b);
 
 		/** LLVM IR type name for the given type. */
 		std::string to_llvm(blitz::types::type type);
-	};
+	}; // namespace types
 } // namespace blitz

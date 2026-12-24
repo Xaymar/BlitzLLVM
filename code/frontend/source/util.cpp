@@ -13,34 +13,33 @@
 #include <cctype>
 #include <cstdlib>
 #if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+	#ifndef WIN32_LEAN_AND_MEAN
+		#define WIN32_LEAN_AND_MEAN
+	#endif
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
+	#include <windows.h>
 #endif
 
-bool blitz::utility::is_symbol(int code)
-{
+bool blitz::utility::is_symbol(int code) {
 	switch (code) {
-	case ';':  // Comment
-	case ':':  // Command Separator
-	case '=':  // Equal
-	case '<':  // Less Than
-	case '>':  // Greater Than
-	case '~':  // Bitwise Not
-	case '^':  // Exponential (X ^ Y = pow(X, Y))
-	case '+':  // Plus
-	case '-':  // Minus
-	case '*':  // Multiply
-	case '/':  // Divide
-	case ',':  // Parameter Separation
-	case '%':  // Integer Type
-	case '#':  // Real Type
-	case '$':  // String Type
-	case '.':  // Structured Type
+	case ';': // Comment
+	case ':': // Command Separator
+	case '=': // Equal
+	case '<': // Less Than
+	case '>': // Greater Than
+	case '~': // Bitwise Not
+	case '^': // Exponential (X ^ Y = pow(X, Y))
+	case '+': // Plus
+	case '-': // Minus
+	case '*': // Multiply
+	case '/': // Divide
+	case ',': // Parameter Separation
+	case '%': // Integer Type
+	case '#': // Real Type
+	case '$': // String Type
+	case '.': // Structured Type
 	case '\\': // Structured Type Access
 
 	case '[': // Blitz Arrays
@@ -55,8 +54,7 @@ bool blitz::utility::is_symbol(int code)
 	return false;
 }
 
-bool blitz::utility::is_white_space(int code)
-{
+bool blitz::utility::is_white_space(int code) {
 	switch (code) {
 	case ' ':
 	case '\t':
@@ -67,8 +65,7 @@ bool blitz::utility::is_white_space(int code)
 	return false;
 }
 
-bool blitz::utility::is_digit(int code)
-{
+bool blitz::utility::is_digit(int code) {
 	return isdigit(code);
 }
 
@@ -76,16 +73,14 @@ bool blitz::utility::is_alpha(int code) {
 	return isalpha(code);
 }
 
-char blitz::utility::utf8_safe_tolower(char code)
-{
+char blitz::utility::utf8_safe_tolower(char code) {
 	if (code & 0b10000000) { // Exclude Unicode
 		return code;
 	}
 	return (char)std::tolower(code);
 }
 
-bool blitz::utility::is_ascii(std::string_view text)
-{
+bool blitz::utility::is_ascii(std::string_view text) {
 	for (char chr : text) {
 		if (static_cast<unsigned char>(chr) >= 0x80) {
 			return false;
@@ -96,11 +91,12 @@ bool blitz::utility::is_ascii(std::string_view text)
 
 namespace blitz::frontend::util {
 	/** Decodes one UTF-8 character at `at`: Returns its length and sets `code`, or returns 0 if the bytes there aren't valid UTF-8. */
-	static size_t decode_utf8(std::string_view text, size_t at, char32_t& code)
-	{
-		auto byte = [&](size_t off) -> unsigned { return (at + off < text.size()) ? static_cast<unsigned char>(text[at + off]) : 0u; };
+	static size_t decode_utf8(std::string_view text, size_t at, char32_t& code) {
+		auto byte = [&](size_t off) -> unsigned {
+			return (at + off < text.size()) ? static_cast<unsigned char>(text[at + off]) : 0u;
+		};
 		unsigned lead = byte(0);
-		size_t   length;
+		size_t length;
 		char32_t min;
 		if (lead < 0x80) {
 			code = lead;
@@ -135,8 +131,7 @@ namespace blitz::frontend::util {
 	};
 
 	/** The Windows-1252 byte for the character, or -1 if it has none. */
-	static int to_windows1252(char32_t code)
-	{
+	static int to_windows1252(char32_t code) {
 		if ((code < 0x80) || ((code >= 0xA0) && (code <= 0xFF))) {
 			return int(code);
 		}
@@ -148,13 +143,13 @@ namespace blitz::frontend::util {
 		return -1;
 	}
 } // namespace blitz::frontend::util
+
 using namespace blitz::frontend::util;
 
-bool blitz::utility::is_utf8(std::string_view text)
-{
+bool blitz::utility::is_utf8(std::string_view text) {
 	for (size_t at = 0; at < text.size();) {
 		char32_t code;
-		size_t   length = decode_utf8(text, at, code);
+		size_t length = decode_utf8(text, at, code);
 		if (length == 0) {
 			return false;
 		}
@@ -163,8 +158,7 @@ bool blitz::utility::is_utf8(std::string_view text)
 	return true;
 }
 
-std::string blitz::utility::windows1252_to_utf8(std::string_view text)
-{
+std::string blitz::utility::windows1252_to_utf8(std::string_view text) {
 	std::string out;
 	out.reserve(text.size());
 	for (unsigned char c : text) {
@@ -173,8 +167,7 @@ std::string blitz::utility::windows1252_to_utf8(std::string_view text)
 	return out;
 }
 
-std::string blitz::utility::amiga_to_utf8(std::string_view text)
-{
+std::string blitz::utility::amiga_to_utf8(std::string_view text) {
 	std::string out;
 	out.reserve(text.size());
 	for (unsigned char c : text) {
@@ -183,14 +176,12 @@ std::string blitz::utility::amiga_to_utf8(std::string_view text)
 	return out;
 }
 
-std::string blitz::utility::program_name_to_utf8(std::string_view text)
-{
+std::string blitz::utility::program_name_to_utf8(std::string_view text) {
 #if defined(_WIN32)
 	// The same choice as bb_program_code_page in the runtime (text/cp1252.c), without the code page that the tests can pick there.
 	static UINT const code_page = [] {
 		DWORD found = 0;
-		if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, reinterpret_cast<LPWSTR>(&found), sizeof(found) / sizeof(WCHAR)) ||
-		    (found == 0) || (found == CP_UTF8) || (found == CP_UTF7)) {
+		if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, reinterpret_cast<LPWSTR>(&found), sizeof(found) / sizeof(WCHAR)) || (found == 0) || (found == CP_UTF8) || (found == CP_UTF7)) {
 			found = 1252;
 		}
 		return UINT(found);
@@ -200,7 +191,7 @@ std::string blitz::utility::program_name_to_utf8(std::string_view text)
 		if (count > 0) {
 			std::wstring wide(size_t(count), L'\0');
 			MultiByteToWideChar(code_page, 0, text.data(), int(text.size()), wide.data(), count);
-			int         size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), count, nullptr, 0, nullptr, nullptr);
+			int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), count, nullptr, 0, nullptr, nullptr);
 			std::string out(size_t(size > 0 ? size : 0), '\0');
 			if (size > 0) {
 				WideCharToMultiByte(CP_UTF8, 0, wide.data(), count, out.data(), size, nullptr, nullptr);
@@ -212,13 +203,12 @@ std::string blitz::utility::program_name_to_utf8(std::string_view text)
 	return windows1252_to_utf8(text);
 }
 
-std::string blitz::utility::utf8_to_windows1252(std::string_view text, std::vector<char32_t>& lost)
-{
+std::string blitz::utility::utf8_to_windows1252(std::string_view text, std::vector<char32_t>& lost) {
 	std::string out;
 	out.reserve(text.size());
 	for (size_t at = 0; at < text.size();) {
 		char32_t code;
-		size_t   length = decode_utf8(text, at, code);
+		size_t length = decode_utf8(text, at, code);
 		if (length == 0) {
 			out.push_back(text[at]); // Not UTF-8, so most likely already Windows-1252.
 			at++;
@@ -235,8 +225,7 @@ std::string blitz::utility::utf8_to_windows1252(std::string_view text, std::vect
 	return out;
 }
 
-std::string blitz::utility::utf8_encode(char32_t code)
-{
+std::string blitz::utility::utf8_encode(char32_t code) {
 	std::string out;
 	if (code < 0x80) {
 		out.push_back(static_cast<char>(code));

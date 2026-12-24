@@ -15,34 +15,34 @@
 #include <cctype>
 
 const std::pair<const char*, blitz::types::type> _map_to[] = {
-	{ "byte", blitz::types::type::INT8 },       //
-	{ "int8", blitz::types::type::INT8 },       //
-	{ "ubyte", blitz::types::type::UINT8 },     //
-	{ "uint8", blitz::types::type::UINT8 },     //
-	{ "short", blitz::types::type::INT16 },     //
-	{ "int16", blitz::types::type::INT16 },     //
-	{ "ushort", blitz::types::type::UINT16 },   //
-	{ "uint16", blitz::types::type::UINT16 },   //
-	{ "int", blitz::types::type::INT32 },       //
-	{ "int32", blitz::types::type::INT32 },     //
-	{ "uint", blitz::types::type::UINT32 },     //
-	{ "uint32", blitz::types::type::UINT32 },   //
-	{ "long", blitz::types::type::INT64 },      //
-	{ "int64", blitz::types::type::INT64 },     //
-	{ "ulong", blitz::types::type::UINT64 },    //
-	{ "uint64", blitz::types::type::UINT64 },   //
-	{ "half", blitz::types::type::FLOAT16 },    //
-	{ "float16", blitz::types::type::FLOAT16 }, //
-	{ "real16", blitz::types::type::FLOAT16 },  //
-	{ "single", blitz::types::type::FLOAT32 },  //
-	{ "float", blitz::types::type::FLOAT32 },   //
-	{ "float32", blitz::types::type::FLOAT32 }, //
-	{ "real", blitz::types::type::FLOAT32 },    //
-	{ "real32", blitz::types::type::FLOAT32 },  //
-	{ "double", blitz::types::type::DOUBLE },   //
-	{ "float64", blitz::types::type::DOUBLE },  //
-	{ "real64", blitz::types::type::DOUBLE },   //
-	{ "string", blitz::types::type::STRING },   //
+	{   "byte",    blitz::types::type::INT8}, //
+	{   "int8",    blitz::types::type::INT8}, //
+	{  "ubyte",   blitz::types::type::UINT8}, //
+	{  "uint8",   blitz::types::type::UINT8}, //
+	{  "short",   blitz::types::type::INT16}, //
+	{  "int16",   blitz::types::type::INT16}, //
+	{ "ushort",  blitz::types::type::UINT16}, //
+	{ "uint16",  blitz::types::type::UINT16}, //
+	{    "int",   blitz::types::type::INT32}, //
+	{  "int32",   blitz::types::type::INT32}, //
+	{   "uint",  blitz::types::type::UINT32}, //
+	{ "uint32",  blitz::types::type::UINT32}, //
+	{   "long",   blitz::types::type::INT64}, //
+	{  "int64",   blitz::types::type::INT64}, //
+	{  "ulong",  blitz::types::type::UINT64}, //
+	{ "uint64",  blitz::types::type::UINT64}, //
+	{   "half", blitz::types::type::FLOAT16}, //
+	{"float16", blitz::types::type::FLOAT16}, //
+	{ "real16", blitz::types::type::FLOAT16}, //
+	{ "single", blitz::types::type::FLOAT32}, //
+	{  "float", blitz::types::type::FLOAT32}, //
+	{"float32", blitz::types::type::FLOAT32}, //
+	{   "real", blitz::types::type::FLOAT32}, //
+	{ "real32", blitz::types::type::FLOAT32}, //
+	{ "double",  blitz::types::type::DOUBLE}, //
+	{"float64",  blitz::types::type::DOUBLE}, //
+	{ "real64",  blitz::types::type::DOUBLE}, //
+	{ "string",  blitz::types::type::STRING}, //
 };
 
 namespace blitz::frontend::type_rules {
@@ -59,80 +59,80 @@ namespace blitz::frontend::type_rules {
 	// The handle types of modern programs (docs/Typed-Handles.md) and their parents. A trait (the streams) is a parent that
 	// nothing is created as; a type can have several.
 	static const handle_type _handles[] = {
-		{ "ReadableStream", "" },
-		{ "WritableStream", "" },
-		{ "SeekableStream", "" },
-		{ "FileReader", "ReadableStream,SeekableStream" },
-		{ "FileWriter", "WritableStream,SeekableStream" },
-		{ "File", "ReadableStream,WritableStream,SeekableStream" },
-		{ "Clipboard", "ReadableStream,WritableStream" },
-		{ "TCPSocket", "ReadableStream,WritableStream" },
-		{ "UDPSocket", "ReadableStream,WritableStream" },
-		{ "TCPServer", "" },
-		{ "Process", "" },
-		{ "Directory", "" },
-		{ "Bank", "" },
-		{ "Timer", "" },
-		{ "Random", "" },
-		{ "Entity", "", "entity" },
-		{ "CameraEntity", "Entity", "entity" },
-		{ "LightEntity", "Entity", "entity" },
-		{ "MeshEntity", "Entity", "entity" },
-		{ "SpriteEntity", "Entity", "entity" },
-		{ "TerrainEntity", "Entity", "entity" },
-		{ "MD2Entity", "Entity", "entity" },
-		{ "BSPEntity", "Entity", "entity" },
-		{ "Surface", "" },
-		{ "Brush", "" },
-		{ "Texture", "" },
-		{ "Image", "" },
-		{ "Buffer", "" },
-		{ "Font", "" },
-		{ "Movie", "" },
-		{ "Sound", "" },
-		{ "Channel", "" },
-		{ "AudioBus", "" },
-		{ "AudioEffect", "" },
-		{ "AudioScene", "" },
-		{ "Shader", "" },
-		{ "ShaderInstance", "" },
-		{ "Sampler", "" },
-		{ "Atlas", "" },
-		{ "PhysicsWorld", "" },
-		{ "PhysicsBody", "" },
-		{ "PhysicsConstraint", "" },
-		{ "Gadget", "" },
-		{ "WindowGadget", "Gadget" },
-		{ "ButtonGadget", "Gadget" },
-		{ "CanvasGadget", "Gadget" },
-		{ "PanelGadget", "Gadget" },
-		{ "LabelGadget", "Gadget" },
-		{ "TextFieldGadget", "Gadget" },
-		{ "TextAreaGadget", "Gadget" },
-		{ "ListBoxGadget", "Gadget" },
-		{ "ComboBoxGadget", "Gadget" },
-		{ "TabberGadget", "Gadget" },
-		{ "TreeViewGadget", "Gadget" },
-		{ "ToolBarGadget", "Gadget" },
-		{ "SliderGadget", "Gadget" },
-		{ "ProgBarGadget", "Gadget" },
-		{ "HtmlViewGadget", "Gadget" },
-		{ "DesktopGadget", "Gadget" },
-		{ "Menu", "" },
-		{ "IconStrip", "" },
-		{ "TreeViewNode", "" },
+		{"ReadableStream", ""},
+        {"WritableStream", ""},
+        {"SeekableStream", ""},
+        {"FileReader", "ReadableStream,SeekableStream"},
+        {"FileWriter", "WritableStream,SeekableStream"},
+        {"File", "ReadableStream,WritableStream,SeekableStream"},
+        {"Clipboard", "ReadableStream,WritableStream"},
+        {"TCPSocket", "ReadableStream,WritableStream"},
+        {"UDPSocket", "ReadableStream,WritableStream"},
+        {"TCPServer", ""},
+        {"Process", ""},
+        {"Directory", ""},
+        {"Bank", ""},
+        {"Timer", ""},
+        {"Random", ""},
+        {"Entity", "", "entity"},
+        {"CameraEntity", "Entity", "entity"},
+        {"LightEntity", "Entity", "entity"},
+        {"MeshEntity", "Entity", "entity"},
+        {"SpriteEntity", "Entity", "entity"},
+        {"TerrainEntity", "Entity", "entity"},
+        {"MD2Entity", "Entity", "entity"},
+        {"BSPEntity", "Entity", "entity"},
+        {"Surface", ""},
+        {"Brush", ""},
+        {"Texture", ""},
+        {"Image", ""},
+        {"Buffer", ""},
+        {"Font", ""},
+        {"Movie", ""},
+        {"Sound", ""},
+        {"Channel", ""},
+        {"AudioBus", ""},
+        {"AudioEffect", ""},
+        {"AudioScene", ""},
+        {"Shader", ""},
+        {"ShaderInstance", ""},
+        {"Sampler", ""},
+        {"Atlas", ""},
+        {"PhysicsWorld", ""},
+        {"PhysicsBody", ""},
+        {"PhysicsConstraint", ""},
+        {"Gadget", ""},
+        {"WindowGadget", "Gadget"},
+        {"ButtonGadget", "Gadget"},
+        {"CanvasGadget", "Gadget"},
+        {"PanelGadget", "Gadget"},
+        {"LabelGadget", "Gadget"},
+        {"TextFieldGadget", "Gadget"},
+        {"TextAreaGadget", "Gadget"},
+        {"ListBoxGadget", "Gadget"},
+        {"ComboBoxGadget", "Gadget"},
+        {"TabberGadget", "Gadget"},
+        {"TreeViewGadget", "Gadget"},
+        {"ToolBarGadget", "Gadget"},
+        {"SliderGadget", "Gadget"},
+        {"ProgBarGadget", "Gadget"},
+        {"HtmlViewGadget", "Gadget"},
+        {"DesktopGadget", "Gadget"},
+        {"Menu", ""},
+        {"IconStrip", ""},
+        {"TreeViewNode", ""},
 	};
 
-	static std::string lower_ascii(std::string text)
-	{
-		std::transform(text.begin(), text.end(), text.begin(), [](char c) { return (c & 0b10000000) ? c : (char)std::tolower(c); });
+	static std::string lower_ascii(std::string text) {
+		std::transform(text.begin(), text.end(), text.begin(), [](char c) {
+			return (c & 0b10000000) ? c : (char)std::tolower(c);
+		});
 		return text;
 	}
 
-	static handle_type const* find_handle(std::string const& text)
-	{
+	static handle_type const * find_handle(std::string const & text) {
 		auto key = lower_ascii(text);
-		for (auto const& h : _handles) {
+		for (auto const & h : _handles) {
 			if (lower_ascii(h.name) == key) {
 				return &h;
 			}
@@ -141,8 +141,7 @@ namespace blitz::frontend::type_rules {
 	}
 
 	// Whether `given` is `wanted` or one of its children, following every parent.
-	static bool descends(handle_type const* given, std::string const& wanted)
-	{
+	static bool descends(handle_type const * given, std::string const & wanted) {
 		if (!given) {
 			return false;
 		}
@@ -150,7 +149,7 @@ namespace blitz::frontend::type_rules {
 			return true;
 		}
 		std::string parents = given->parents;
-		size_t      start   = 0;
+		size_t start = 0;
 		while (start < parents.size()) {
 			auto end = parents.find(',', start);
 			if (end == std::string::npos) {
@@ -164,53 +163,48 @@ namespace blitz::frontend::type_rules {
 		return false;
 	}
 } // namespace blitz::frontend::type_rules
+
 using namespace blitz::frontend::type_rules;
 
-std::string blitz::types::handle_name(std::string const& text)
-{
+std::string blitz::types::handle_name(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->name : std::string();
 }
 
-std::string blitz::types::handle_numbers(std::string const& text)
-{
+std::string blitz::types::handle_numbers(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->numbers : std::string();
 }
 
-std::string blitz::types::handle_parent(std::string const& text)
-{
+std::string blitz::types::handle_parent(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->parents : std::string();
 }
 
-std::string blitz::types::a_handle(std::string const& text)
-{
+std::string blitz::types::a_handle(std::string const & text) {
 	auto name = handle_name(text);
 	return ((!name.empty() && std::string("AEIOU").find(name[0]) != std::string::npos) ? "an " : "a ") + name;
 }
 
-bool blitz::types::handle_accepts(std::string const& wanted, std::string const& given)
-{
+bool blitz::types::handle_accepts(std::string const & wanted, std::string const & given) {
 	return find_handle(wanted) && descends(find_handle(given), lower_ascii(wanted));
 }
 
-bool blitz::types::handles_related(std::string const& a, std::string const& b)
-{
+bool blitz::types::handles_related(std::string const & a, std::string const & b) {
 	return handle_accepts(a, b) || handle_accepts(b, a);
 }
 
 namespace blitz::frontend::type_rules {
-	static std::string lower_long_name(blitz::types::type type)
-	{
+	static std::string lower_long_name(blitz::types::type type) {
 		std::string name = blitz::types::long_name(type);
-		std::transform(name.begin(), name.end(), name.begin(), [](char c) { return (char)std::tolower(c); });
+		std::transform(name.begin(), name.end(), name.begin(), [](char c) {
+			return (char)std::tolower(c);
+		});
 		return name;
 	}
 } // namespace blitz::frontend::type_rules
 
-std::string blitz::types::to_string(blitz::types::type type)
-{
+std::string blitz::types::to_string(blitz::types::type type) {
 	if (type == type::STRUCT) {
 		return "struct";
 	} else if (type == type::HANDLE) {
@@ -226,8 +220,7 @@ std::string blitz::types::to_string(blitz::types::type type)
 	return "Unknown";
 }
 
-std::string blitz::types::display(blitz::types::type type)
-{
+std::string blitz::types::display(blitz::types::type type) {
 	switch (type) {
 	case type::INT8:
 		return "Byte";
@@ -258,8 +251,7 @@ std::string blitz::types::display(blitz::types::type type)
 	}
 }
 
-std::string blitz::types::long_name(blitz::types::type type)
-{
+std::string blitz::types::long_name(blitz::types::type type) {
 	switch (type) {
 	case type::INT8:
 		return "Int8";
@@ -290,21 +282,20 @@ std::string blitz::types::long_name(blitz::types::type type)
 	}
 }
 
-bool blitz::types::is_sized_name(std::string const& text)
-{
+bool blitz::types::is_sized_name(std::string const & text) {
 	std::string name = text;
-	std::transform(name.begin(), name.end(), name.begin(), [](char c) { return (c & 0b10000000) ? c : (char)std::tolower(c); });
+	std::transform(name.begin(), name.end(), name.begin(), [](char c) {
+		return (c & 0b10000000) ? c : (char)std::tolower(c);
+	});
 	auto type = from_string(name);
 	return (type != type::UNKNOWN) && (name == lower_long_name(type));
 }
 
-std::string blitz::types::converter(blitz::types::type type)
-{
+std::string blitz::types::converter(blitz::types::type type) {
 	return (type == type::STRING) ? "Str" : display(type);
 }
 
-blitz::types::type blitz::types::from_string(std::string text)
-{
+blitz::types::type blitz::types::from_string(std::string text) {
 	std::transform(text.cbegin(), text.cend(), text.begin(), [](char from) {
 		if (from & 0b10000000) { // Exclude Unicode
 			return from;
@@ -321,8 +312,7 @@ blitz::types::type blitz::types::from_string(std::string text)
 	return blitz::types::type::UNKNOWN;
 }
 
-bool blitz::types::is_integer(blitz::types::type type)
-{
+bool blitz::types::is_integer(blitz::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::UINT8:
@@ -338,13 +328,11 @@ bool blitz::types::is_integer(blitz::types::type type)
 	}
 }
 
-bool blitz::types::is_real(blitz::types::type type)
-{
+bool blitz::types::is_real(blitz::types::type type) {
 	return (type == type::FLOAT16) || (type == type::FLOAT32) || (type == type::FLOAT64);
 }
 
-bool blitz::types::is_signed(blitz::types::type type)
-{
+bool blitz::types::is_signed(blitz::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::INT16:
@@ -356,8 +344,7 @@ bool blitz::types::is_signed(blitz::types::type type)
 	}
 }
 
-unsigned blitz::types::bits(blitz::types::type type)
-{
+unsigned blitz::types::bits(blitz::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::UINT8:
@@ -380,8 +367,7 @@ unsigned blitz::types::bits(blitz::types::type type)
 	}
 }
 
-std::string blitz::types::to_llvm(blitz::types::type type)
-{
+std::string blitz::types::to_llvm(blitz::types::type type) {
 	switch (type) {
 	case type::FLOAT16:
 		return "half";
@@ -400,8 +386,7 @@ std::string blitz::types::to_llvm(blitz::types::type type)
 	}
 }
 
-bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, std::vector<uint32_t>& shape)
-{
+bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, std::vector<uint32_t>& shape) {
 	if (from_string(text) != type::UNKNOWN) {
 		return false;
 	}
@@ -411,8 +396,8 @@ bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, st
 		c = char(std::tolower((unsigned char)c));
 	}
 	size_t axes = 1;
-	auto   kind = key.rfind("vector");
-	size_t len  = 6;
+	auto kind = key.rfind("vector");
+	size_t len = 6;
 	if (kind == std::string::npos) {
 		kind = key.rfind("matrix");
 		axes = 2;
@@ -426,7 +411,7 @@ bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, st
 	}
 	// What follows is `N` for a vector, `CxR` for a matrix: columns, then rows.
 	std::vector<uint32_t> dims;
-	size_t                at = kind + len;
+	size_t at = kind + len;
 	while (true) {
 		size_t end = at;
 		while ((end < text.size()) && std::isdigit((unsigned char)text[end])) {
@@ -447,7 +432,7 @@ bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, st
 	if (dims.size() != axes) {
 		return false;
 	}
-	out   = base;
+	out = base;
 	shape = dims;
 	return true;
 }

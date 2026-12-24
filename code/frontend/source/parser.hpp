@@ -19,47 +19,51 @@ namespace blitz {
 	 */
 	class parser {
 		// State of the file that is currently being parsed. Includes push/pop this.
-		std::filesystem::path                        _file;
+		std::filesystem::path _file;
 		std::shared_ptr<const std::filesystem::path> _file_ptr;
-		std::vector<blitz::token>                    _tokens;
-		size_t                                       _pos;
+		std::vector<blitz::token> _tokens;
+		size_t _pos;
 
 		std::vector<std::filesystem::path> _include_stack;
-		std::set<std::filesystem::path>    _included; // Every file read so far, which Include does not read again.
-		std::filesystem::path              _root_dir; // Where the main program is.
-		std::unique_ptr<ast::program>      _program;
-		int                                _depth; // Block nesting depth, functions may only exist at depth 0.
-		std::string                        _struct_name; // Type name found by the last parse_type_suffix, for `Name.TypeName`.
-		std::vector<uint32_t>              _shape;       // Sizes found by the last parse_type_suffix(.., true), for `Name:Float4x3`.
-		bool                               _typed_handles = false; // typed_handles with the pragmas of the main file applied.
-		bool                               _lock_blocks   = false; // lock_blocks with the pragmas of the main file applied.
+		std::set<std::filesystem::path> _included; // Every file read so far, which Include does not read again.
+		std::filesystem::path _root_dir; // Where the main program is.
+		std::unique_ptr<ast::program> _program;
+		int _depth; // Block nesting depth, functions may only exist at depth 0.
+		std::string _struct_name; // Type name found by the last parse_type_suffix, for `Name.TypeName`.
+		std::vector<uint32_t> _shape; // Sizes found by the last parse_type_suffix(.., true), for `Name:Float4x3`.
+		bool _typed_handles = false; // typed_handles with the pragmas of the main file applied.
+		bool _lock_blocks = false; // lock_blocks with the pragmas of the main file applied.
 
 		// A type suffix on a use of a name (`msg$`) has to match the Local, Global, parameter or function it refers to. Like in the
 		// original, a name declared without a type is an Int and is never given the type of a later use.
 		struct slot {
 			blitz::types::type* type;
-			std::string*        struct_name;
+			std::string* struct_name;
 		};
+
 		struct use {
-			blitz::token          name;
-			blitz::types::type    type;
-			std::string           struct_name;
+			blitz::token name;
+			blitz::types::type type;
+			std::string struct_name;
 			std::filesystem::path file;
 		};
+
 		std::map<std::string, slot> _global_slots;
 		std::map<std::string, slot> _main_slots;
 		std::map<std::string, slot> _function_slots; // Parameters and Locals of the function that is being parsed.
 		std::map<std::string, slot> _functions;
-		std::vector<use>            _global_uses;
-		std::vector<use>            _function_uses;
+		std::vector<use> _global_uses;
+		std::vector<use> _function_uses;
+
 		struct implicit_use {
 			size_t scope; // 0 for the main program, then one for each function.
-			use    by;
+			use by;
 		};
-		std::vector<implicit_use>   _implicit_uses; // Names that no declaration has been seen for: the first one gives the name its type.
-		size_t                      _scope_id    = 0;
-		size_t                      _scope_count = 0;
-		bool                        _in_function;
+
+		std::vector<implicit_use> _implicit_uses; // Names that no declaration has been seen for: the first one gives the name its type.
+		size_t _scope_id = 0;
+		size_t _scope_count = 0;
+		bool _in_function;
 		std::unique_ptr<blitz::error> _suffix_error; // The first suffix that contradicts a declaration, reported once everything is parsed.
 
 		public:
@@ -81,38 +85,37 @@ namespace blitz {
 		/** The include directory of the installation for a tool in `bin_dir`: $BLITZLLVM_INCLUDE, else <prefix>/include (Windows
 		 * installer and zips, also with the tool in bin/<architecture>), else 'include' next to the tool (build tree), else
 		 * <prefix>/share/blitzllvm/include (the system layout of the macOS package). Empty if there is none. */
-		static std::filesystem::path installed_include_dir(std::filesystem::path const& bin_dir);
+		static std::filesystem::path installed_include_dir(std::filesystem::path const & bin_dir);
 
 		/** The file that `Include "name"` reads (`name` without the quotes): relative to `from_dir` (the folder of the including
 		 * file), then to `root_dir` (the folder of the main program), or for `<name>` from `include_dirs`. Empty, with the reason in
 		 * `why`, if there is none or the name is not allowed. `utf8` says that the name comes from a file saved as UTF-8 instead
 		 * of Windows-1252. */
-		static std::filesystem::path find_include(std::string const& name, std::filesystem::path const& from_dir, std::filesystem::path const& root_dir,
-		                                          std::vector<std::filesystem::path> const& include_dirs, std::string& why, bool utf8 = false);
+		static std::filesystem::path find_include(std::string const & name, std::filesystem::path const & from_dir, std::filesystem::path const & root_dir, std::vector<std::filesystem::path> const & include_dirs, std::string& why, bool utf8 = false);
 
 		std::unique_ptr<ast::program> parse(std::filesystem::path file);
 
 		private:
 		/** Adds the names of a `;#pragma` comment to the program. */
-		void read_pragma(blitz::token const& comment, bool before_code);
+		void read_pragma(blitz::token const & comment, bool before_code);
 
 		// Token handling
-		blitz::token const& tk(size_t offset = 0) const;
-		void                advance();
-		ast::location       here(blitz::token const& token) const;
-		ast::range          covering(blitz::token const& first) const;
-		void                finish(ast::node& node, blitz::token const& first) const;
-		blitz::error        error(blitz::token const& token, std::string const& reason) const;
-		bool                is_keyword(blitz::token const& token, const char* keyword) const;
-		bool                is_symbol(blitz::token const& token, const char* symbol) const;
-		bool                is_terminator(blitz::token const& token) const;
-		bool                adjacent(blitz::token const& lhs, blitz::token const& rhs) const;
-		void                skip_empty();
-		void                expect_keyword(const char* keyword);
-		void                expect_symbol(const char* symbol);
+		blitz::token const & tk(size_t offset = 0) const;
+		void advance();
+		ast::location here(blitz::token const & token) const;
+		ast::range covering(blitz::token const & first) const;
+		void finish(ast::node& node, blitz::token const & first) const;
+		blitz::error error(blitz::token const & token, std::string const & reason) const;
+		bool is_keyword(blitz::token const & token, const char* keyword) const;
+		bool is_symbol(blitz::token const & token, const char* symbol) const;
+		bool is_terminator(blitz::token const & token) const;
+		bool adjacent(blitz::token const & lhs, blitz::token const & rhs) const;
+		void skip_empty();
+		void expect_keyword(const char* keyword);
+		void expect_symbol(const char* symbol);
 
 		/** A copy of an expression, for the target of a compound assignment that is also the left side of its operation. */
-		static ast::expression_ptr copy_expression(ast::expression const& expr);
+		static ast::expression_ptr copy_expression(ast::expression const & expr);
 
 		// Files
 		void load(std::filesystem::path file);
@@ -120,7 +123,7 @@ namespace blitz {
 
 		// Statements
 		bool at_block_end() const;
-		bool starts_statement(blitz::token const& token) const;
+		bool starts_statement(blitz::token const & token) const;
 		void parse_block(ast::block& into);
 		void parse_line(ast::block& into);
 		void parse_statement(ast::block& into);
@@ -145,30 +148,30 @@ namespace blitz {
 		void expect_block_end(const char* single, const char* first, const char* second);
 
 		// Suffix checks
-		void note_variable_use(blitz::token const& name, blitz::types::type type, std::string const& struct_name);
-		void note_function_use(blitz::token const& name, blitz::types::type type, std::string const& struct_name);
-		void apply_suffix(slot& target, use const& by);
+		void note_variable_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name);
+		void note_function_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name);
+		void apply_suffix(slot& target, use const & by);
 		void resolve_suffixes();
 
 		// Expressions
-		blitz::types::type                 parse_type_suffix(blitz::token const& name, bool shaped = false);
+		blitz::types::type parse_type_suffix(blitz::token const & name, bool shaped = false);
 		/** If the tokens after the name are `:Void`. */
-		bool                               is_void_suffix(blitz::token const& name) const;
-		std::vector<ast::expression_ptr>   parse_arguments();
-		ast::expression_ptr                parse_expression();
-		ast::expression_ptr                parse_or();
-		ast::expression_ptr                parse_not();
-		ast::expression_ptr                parse_comparison();
-		ast::expression_ptr                parse_shift();
-		ast::expression_ptr                parse_additive();
-		ast::expression_ptr                parse_multiplicative();
-		ast::expression_ptr                parse_power();
-		ast::expression_ptr                parse_unary();
-		ast::expression_ptr                parse_unary_inner();
-		ast::expression_ptr                parse_primary();
-		ast::expression_ptr                parse_primary_inner();
-		ast::expression_ptr                parse_postfix(ast::expression_ptr base, blitz::token const& first);
-		ast::expression_ptr                parse_number(blitz::token const& token, bool negate);
-		ast::expression_ptr                make_binary(blitz::token const& at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs);
+		bool is_void_suffix(blitz::token const & name) const;
+		std::vector<ast::expression_ptr> parse_arguments();
+		ast::expression_ptr parse_expression();
+		ast::expression_ptr parse_or();
+		ast::expression_ptr parse_not();
+		ast::expression_ptr parse_comparison();
+		ast::expression_ptr parse_shift();
+		ast::expression_ptr parse_additive();
+		ast::expression_ptr parse_multiplicative();
+		ast::expression_ptr parse_power();
+		ast::expression_ptr parse_unary();
+		ast::expression_ptr parse_unary_inner();
+		ast::expression_ptr parse_primary();
+		ast::expression_ptr parse_primary_inner();
+		ast::expression_ptr parse_postfix(ast::expression_ptr base, blitz::token const & first);
+		ast::expression_ptr parse_number(blitz::token const & token, bool negate);
+		ast::expression_ptr make_binary(blitz::token const & at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs);
 	};
 } // namespace blitz
