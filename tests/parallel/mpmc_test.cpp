@@ -9,22 +9,19 @@
 #include <cstdio>
 #include <thread>
 #include <vector>
-
 #include "core/mpmc_queue.hpp"
 
 static int failures = 0;
 
-static void check(bool ok, const char* what)
-{
+static void check(bool ok, const char* what) {
 	if (!ok && failures++ < 10) {
 		fprintf(stderr, "FAIL: %s\n", what);
 	}
 }
 
-static void test_single_thread()
-{
+static void test_single_thread() {
 	bb::mpmc_queue<int> q(4);
-	int                 v = 0;
+	int v = 0;
 	check(!q.try_pop(v), "empty queue gives nothing");
 	for (int round = 0; round < 1000; round++) { // Many rounds through the slots, so that the turns wrap a few times.
 		for (int i = 0; i < 4; i++) {
@@ -40,14 +37,13 @@ static void test_single_thread()
 	}
 }
 
-static void test_threads(int producers, int consumers, size_t capacity, bool use_try)
-{
-	bb::mpmc_queue<uint32_t>           q(capacity);
-	const uint32_t                     per_producer = 100000;
-	const uint32_t                     total        = per_producer * uint32_t(producers);
-	std::vector<std::atomic<uint8_t>>  seen(total);
-	std::atomic<uint32_t>              taken{ 0 };
-	std::vector<std::thread>           threads;
+static void test_threads(int producers, int consumers, size_t capacity, bool use_try) {
+	bb::mpmc_queue<uint32_t> q(capacity);
+	const uint32_t per_producer = 100000;
+	const uint32_t total = per_producer * uint32_t(producers);
+	std::vector<std::atomic<uint8_t>> seen(total);
+	std::atomic<uint32_t> taken{0};
+	std::vector<std::thread> threads;
 	for (int c = 0; c < consumers; c++) {
 		threads.emplace_back([&] {
 			for (;;) {
@@ -101,8 +97,7 @@ static void test_threads(int producers, int consumers, size_t capacity, bool use
 	printf("%d producers, %d consumers, capacity %zu%s: ok\n", producers, consumers, capacity, use_try ? " (try)" : "");
 }
 
-int main()
-{
+int main() {
 	test_single_thread();
 	test_threads(1, 1, 2, false);
 	test_threads(1, 4, 8, false);

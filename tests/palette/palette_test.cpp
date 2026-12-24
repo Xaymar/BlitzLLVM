@@ -12,48 +12,64 @@
 #include "graphics/palette_search.hpp"
 
 static uint8_t palette[256][3];
-static int     failures = 0;
+static int failures = 0;
 
 // The specification: the first of the nearest colors.
-static int nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue)
-{
-	int      best     = 0;
+static int nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
+	int best = 0;
 	uint32_t best_gap = ~0u;
 	for (int i = 0; i < 256; i++) {
-		int      dr  = int(palette[i][0]) - int(red), dg = int(palette[i][1]) - int(green), db = int(palette[i][2]) - int(blue);
+		int dr = int(palette[i][0]) - int(red), dg = int(palette[i][1]) - int(green), db = int(palette[i][2]) - int(blue);
 		uint32_t gap = uint32_t(dr * dr + dg * dg + db * db);
 		if (gap < best_gap) {
 			best_gap = gap;
-			best     = i;
+			best = i;
 		}
 	}
 	return best;
 }
 
-static void make_palette(int shape, std::mt19937& rng)
-{
-	static const uint8_t four[4][3] = { { 15, 56, 15 }, { 48, 98, 48 }, { 139, 172, 15 }, { 155, 188, 15 } };
-	int                  base       = int(rng() & 255);
+static void make_palette(int shape, std::mt19937& rng) {
+	static const uint8_t four[4][3] = {
+		{ 15,  56, 15},
+        { 48,  98, 48},
+        {139, 172, 15},
+        {155, 188, 15}
+	};
+	int base = int(rng() & 255);
 	for (int i = 0; i < 256; i++) {
 		for (int c = 0; c < 3; c++) {
 			int v = 0;
 			switch (shape) {
-			case 0: v = (c == 0) ? ((i >> 5) * 255 + 3) / 7 : ((c == 1) ? (((i >> 2) & 7) * 255 + 3) / 7 : ((i & 3) * 255 + 1) / 3); break;
-			case 1: v = int(rng() & 255); break;
-			case 2: v = (c == 0) ? i : ((c == 1) ? (i * i) >> 8 : 255 - i); break;
-			case 3: v = base + int(rng() % 41) - 20; break;
-			case 4: v = int(rng() % 4) * 85; break;
-			case 5: v = four[i & 3][c]; break;
-			default: v = 77; break;
+			case 0:
+				v = (c == 0) ? ((i >> 5) * 255 + 3) / 7 : ((c == 1) ? (((i >> 2) & 7) * 255 + 3) / 7 : ((i & 3) * 255 + 1) / 3);
+				break;
+			case 1:
+				v = int(rng() & 255);
+				break;
+			case 2:
+				v = (c == 0) ? i : ((c == 1) ? (i * i) >> 8 : 255 - i);
+				break;
+			case 3:
+				v = base + int(rng() % 41) - 20;
+				break;
+			case 4:
+				v = int(rng() % 4) * 85;
+				break;
+			case 5:
+				v = four[i & 3][c];
+				break;
+			default:
+				v = 77;
+				break;
 			}
 			palette[i][c] = uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
 		}
 	}
 }
 
-int main()
-{
-	const char*  shapes[] = { "default grid", "random", "ramp", "clustered", "repeats", "four colors", "one color" };
+int main() {
+	const char* shapes[] = {"default grid", "random", "ramp", "clustered", "repeats", "four colors", "one color"};
 	std::mt19937 rng(20261206);
 	for (int round = 0; round < 3; round++) {
 		for (int shape = 0; shape < 7; shape++) {
