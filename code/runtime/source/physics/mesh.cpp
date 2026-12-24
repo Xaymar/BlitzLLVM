@@ -6,64 +6,62 @@
 
 #include <stdint.h>
 #include <vector>
-
 #include "collision/internal.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-bool physics_mesh_usable(entity const& e, uint32_t min_triangles)
-{
-	if (terrain_of(e) || !e.surfaces.size) {
-		return false;
-	}
-	uint32_t triangles = 0;
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		if (e.surfaces[s]->skin) {
-			return false; // The bones move its vertices.
+	bool physics_mesh_usable(entity const & e, uint32_t min_triangles) {
+		if (terrain_of(e) || !e.surfaces.size) {
+			return false;
 		}
-		triangles += e.surfaces[s]->lines ? 0 : e.surfaces[s]->indices.size / 3; // Lines are no shape.
-	}
-	return triangles >= min_triangles;
-}
-
-uint64_t physics_mesh_geometry(entity const& e)
-{
-	uint64_t h = 1469598103934665603ull;
-	auto     mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
-	mix(e.surfaces.size);
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		surface const& surf = *e.surfaces[s];
-		mix(reinterpret_cast<uintptr_t>(&surf));
-		mix(bb::geometry_version(surf));
-		mix(surf.vertices.size);
-		mix(surf.indices.size);
-	}
-	return h;
-}
-
-bp_mesh* physics_mesh_build(entity const& e, buffer<int>& first_triangle)
-{
-	std::vector<bp_vector3> positions;
-	std::vector<uint32_t>   indices;
-	first_triangle.clear();
-	uint32_t base = 0;
-	for (uint32_t s = 0; s < e.surfaces.size; s++) {
-		surface const& surf = *e.surfaces[s];
-		first_triangle.push(int(indices.size() / 3));
-		for (uint32_t v = 0; v < surf.vertices.size; v++) {
-			positions.push_back({ surf.vertices[v].x, surf.vertices[v].y, surf.vertices[v].z });
-		}
-		for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
-			for (uint32_t k = 0; k < 3; k++) {
-				indices.push_back(surf.indices[i + k] + base);
+		uint32_t triangles = 0;
+		for (uint32_t s = 0; s < e.surfaces.size; s++) {
+			if (e.surfaces[s]->skin) {
+				return false; // The bones move its vertices.
 			}
+			triangles += e.surfaces[s]->lines ? 0 : e.surfaces[s]->indices.size / 3; // Lines are no shape.
 		}
-		base += surf.vertices.size;
+		return triangles >= min_triangles;
 	}
-	if (indices.empty()) {
-		return nullptr;
+
+	uint64_t physics_mesh_geometry(entity const & e) {
+		uint64_t h = 1469598103934665603ull;
+		auto mix = [&](uint64_t v) {
+			h = (h ^ v) * 1099511628211ull;
+		};
+		mix(e.surfaces.size);
+		for (uint32_t s = 0; s < e.surfaces.size; s++) {
+			surface const & surf = *e.surfaces[s];
+			mix(reinterpret_cast<uintptr_t>(&surf));
+			mix(bb::geometry_version(surf));
+			mix(surf.vertices.size);
+			mix(surf.indices.size);
+		}
+		return h;
 	}
-	return bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
-}
+
+	bp_mesh* physics_mesh_build(entity const & e, buffer<int>& first_triangle) {
+		std::vector<bp_vector3> positions;
+		std::vector<uint32_t> indices;
+		first_triangle.clear();
+		uint32_t base = 0;
+		for (uint32_t s = 0; s < e.surfaces.size; s++) {
+			surface const & surf = *e.surfaces[s];
+			first_triangle.push(int(indices.size() / 3));
+			for (uint32_t v = 0; v < surf.vertices.size; v++) {
+				positions.push_back({surf.vertices[v].x, surf.vertices[v].y, surf.vertices[v].z});
+			}
+			for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
+				for (uint32_t k = 0; k < 3; k++) {
+					indices.push_back(surf.indices[i + k] + base);
+				}
+			}
+			base += surf.vertices.size;
+		}
+		if (indices.empty()) {
+			return nullptr;
+		}
+		return bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
+	}
 } // namespace bb::collision

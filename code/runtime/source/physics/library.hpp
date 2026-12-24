@@ -13,20 +13,23 @@
 namespace bb::physics {
 	// The vectors and quaternions of the library are plain C structs with the same members, in the same order, as the ones of the
 	// runtime: these copy one where it goes into or comes out of the library.
-	[[gnu::always_inline]] inline bp_vector3 to_library(blitzllvm::vector3 v)
-	{
-		return { v.x, v.y, v.z };
+	[[gnu::always_inline]]
+	inline bp_vector3 to_library(blitzllvm::vector3 v) {
+		return {v.x, v.y, v.z};
 	}
-	[[gnu::always_inline]] inline bp_quaternion to_library(blitzllvm::quaternion q)
-	{
-		return { q.x, q.y, q.z, q.w };
+
+	[[gnu::always_inline]]
+	inline bp_quaternion to_library(blitzllvm::quaternion q) {
+		return {q.x, q.y, q.z, q.w};
 	}
-	[[gnu::always_inline]] inline blitzllvm::vector3 from_library(bp_vector3 v)
-	{
-		return { v.x, v.y, v.z };
+
+	[[gnu::always_inline]]
+	inline blitzllvm::vector3 from_library(bp_vector3 v) {
+		return {v.x, v.y, v.z};
 	}
-	[[gnu::always_inline]] inline blitzllvm::quaternion from_library(bp_quaternion q)
-	{
-		return { .x = q.x, .y = q.y, .z = q.z, .w = q.w };
+
+	[[gnu::always_inline]]
+	inline blitzllvm::quaternion from_library(bp_quaternion q) {
+		return {.x = q.x, .y = q.y, .z = q.z, .w = q.w};
 	}
 } // namespace bb::physics
