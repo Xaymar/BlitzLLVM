@@ -20,7 +20,6 @@
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
-
 #include "math/vector.hpp"
 
 namespace blitzllvm {
@@ -37,34 +36,37 @@ namespace blitzllvm {
 	struct matrix3x3 {
 		float values[9];
 
-		[[gnu::always_inline]] static matrix3x3 from(const float* m)
-		{
+		[[gnu::always_inline]]
+		static matrix3x3 from(const float* m) {
 			matrix3x3 r;
 			memcpy(r.values, m, sizeof(r.values));
 			return r;
 		}
 
-		[[gnu::always_inline]] float* data()
-		{
+		[[gnu::always_inline]]
+		float* data() {
 			return values;
 		}
-		[[gnu::always_inline]] const float* data() const
-		{
+
+		[[gnu::always_inline]]
+		const float* data() const {
 			return values;
 		}
-		[[gnu::always_inline]] float& operator[](size_t i)
-		{
+
+		[[gnu::always_inline]]
+		float& operator[](size_t i) {
 			return values[i];
 		}
-		[[gnu::always_inline]] float operator[](size_t i) const
-		{
+
+		[[gnu::always_inline]]
+		float operator[](size_t i) const {
 			return values[i];
 		}
 
 		// One column: one axis of the space.
-		[[gnu::always_inline]] vector3 column(size_t c) const
-		{
-			return { values[c * 3], values[c * 3 + 1], values[c * 3 + 2] };
+		[[gnu::always_inline]]
+		vector3 column(size_t c) const {
+			return {values[c * 3], values[c * 3 + 1], values[c * 3 + 2]};
 		}
 	};
 
@@ -72,44 +74,47 @@ namespace blitzllvm {
 	// memory as 16 floats, the first member so that `matrix4x4 m = { 16 floats };` sets them.
 	struct alignas(16) matrix4x4 {
 		union {
-			float  values[16];
+			float values[16];
 			float4 columns[4];
 		};
 
-		[[gnu::always_inline]] static matrix4x4 from(const float* m)
-		{
+		[[gnu::always_inline]]
+		static matrix4x4 from(const float* m) {
 			matrix4x4 r;
 			memcpy(r.values, m, sizeof(r.values));
 			return r;
 		}
 
 		// The matrix with these axes and this position as its columns, and 0 0 0 1 as its last row.
-		[[gnu::always_inline]] static matrix4x4 from_axes(vector3 x, vector3 y, vector3 z, vector3 position)
-		{
-			return { x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, position.x, position.y, position.z, 1 };
+		[[gnu::always_inline]]
+		static matrix4x4 from_axes(vector3 x, vector3 y, vector3 z, vector3 position) {
+			return {x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, position.x, position.y, position.z, 1};
 		}
 
-		[[gnu::always_inline]] static matrix4x4 identity()
-		{
+		[[gnu::always_inline]]
+		static matrix4x4 identity() {
 			matrix4x4 r = {};
 			r[0] = r[5] = r[10] = r[15] = 1;
 			return r;
 		}
 
-		[[gnu::always_inline]] float* data()
-		{
+		[[gnu::always_inline]]
+		float* data() {
 			return values;
 		}
-		[[gnu::always_inline]] const float* data() const
-		{
+
+		[[gnu::always_inline]]
+		const float* data() const {
 			return values;
 		}
-		[[gnu::always_inline]] float& operator[](size_t i)
-		{
+
+		[[gnu::always_inline]]
+		float& operator[](size_t i) {
 			return values[i];
 		}
-		[[gnu::always_inline]] float operator[](size_t i) const
-		{
+
+		[[gnu::always_inline]]
+		float operator[](size_t i) const {
 			return values[i];
 		}
 	};
@@ -124,16 +129,16 @@ namespace blitzllvm {
 
 	// The three columns of a 3x3. The first two are read 4 floats wide (their fourth is the first of the next column,
 	// which is never stored), the last only 3 so nothing past the matrix is read.
-	[[gnu::always_inline]] inline void columns_of(matrix3x3 const& a, float4& c0, float4& c1, float4& c2)
-	{
+	[[gnu::always_inline]]
+	inline void columns_of(matrix3x3 const & a, float4& c0, float4& c1, float4& c2) {
 		c0 = simd::load4(a.values);
 		c1 = simd::load4(a.values + 3);
 		c2 = simd::load3(a.values + 6);
 	}
 
 	// a * b: b first, then a.
-	[[gnu::always_inline]] inline matrix3x3 operator*(matrix3x3 const& a, matrix3x3 const& b)
-	{
+	[[gnu::always_inline]]
+	inline matrix3x3 operator*(matrix3x3 const & a, matrix3x3 const & b) {
 		float4 c0, c1, c2;
 		columns_of(a, c0, c1, c2);
 		float4 r[3];
@@ -147,20 +152,20 @@ namespace blitzllvm {
 		return out;
 	}
 
-	[[gnu::always_inline]] inline vector3 operator*(matrix3x3 const& a, vector3 v)
-	{
+	[[gnu::always_inline]]
+	inline vector3 operator*(matrix3x3 const & a, vector3 v) {
 		float4 c0, c1, c2;
 		columns_of(a, c0, c1, c2);
-		float4  r = c0 * simd::splat(v.x) + c1 * simd::splat(v.y) + c2 * simd::splat(v.z);
+		float4 r = c0 * simd::splat(v.x) + c1 * simd::splat(v.y) + c2 * simd::splat(v.z);
 		vector3 out;
 		simd::store3(out.data(), r);
 		return out;
 	}
 
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
-	[[gnu::always_inline]] inline matrix4x4 operator*(matrix4x4 const& a, matrix4x4 const& b)
-	{
-		float4    c0 = a.columns[0], c1 = a.columns[1], c2 = a.columns[2], c3 = a.columns[3];
+	[[gnu::always_inline]]
+	inline matrix4x4 operator*(matrix4x4 const & a, matrix4x4 const & b) {
+		float4 c0 = a.columns[0], c1 = a.columns[1], c2 = a.columns[2], c3 = a.columns[3];
 		matrix4x4 r;
 		for (uint32_t c = 0; c < 4; c++) {
 			float4 sum = {};
@@ -174,18 +179,18 @@ namespace blitzllvm {
 	}
 
 	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
-	[[gnu::always_inline]] inline vector3 transform_point(matrix4x4 const& m, vector3 p)
-	{
-		float4  r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z) + m.columns[3];
+	[[gnu::always_inline]]
+	inline vector3 transform_point(matrix4x4 const & m, vector3 p) {
+		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z) + m.columns[3];
 		vector3 out;
 		simd::store3(out.data(), r);
 		return out;
 	}
 
 	// A direction through the matrix: turned and scaled, not moved.
-	[[gnu::always_inline]] inline vector3 transform_direction(matrix4x4 const& m, vector3 p)
-	{
-		float4  r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z);
+	[[gnu::always_inline]]
+	inline vector3 transform_direction(matrix4x4 const & m, vector3 p) {
+		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z);
 		vector3 out;
 		simd::store3(out.data(), r);
 		return out;
@@ -193,11 +198,11 @@ namespace blitzllvm {
 
 	// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
 	// everything (determinant 1e-12 or less) gives a 3x3 part of zeros.
-	[[gnu::always_inline]] inline matrix4x4 affine_inverse(matrix4x4 const& m)
-	{
+	[[gnu::always_inline]]
+	inline matrix4x4 affine_inverse(matrix4x4 const & m) {
 		float a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
-		float det  = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-		float inv  = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
+		float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+		float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
 		float r[9] = {
 			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
 		};
