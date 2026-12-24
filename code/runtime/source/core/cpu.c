@@ -127,7 +127,8 @@ static uint64_t read_xcr0(void) {
 	#if defined(BB_CPU_MSVC)
 	return _xgetbv(0);
 	#else
-	unsigned lo, hi;
+	unsigned lo;
+	unsigned hi;
 	__asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
 	return ((uint64_t)hi << 32) | lo;
 	#endif
@@ -262,7 +263,8 @@ static uint64_t architecture_mask(void) {
 
 static int equal_nocase(const char* a, const char* b, size_t length) {
 	for (size_t i = 0; i < length; i++) {
-		char x = a[i], y = b[i];
+		char x = a[i];
+		char y = b[i];
 		x = (x >= 'A' && x <= 'Z') ? (char)(x + 32) : x;
 		y = (y >= 'A' && y <= 'Z') ? (char)(y + 32) : y;
 		if (x != y || !y) {

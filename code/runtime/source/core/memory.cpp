@@ -306,7 +306,8 @@ namespace bb::core::memory {
 	}
 
 	// Poison for freed memory in debug mode.
-	static constexpr unsigned char DEAD = 0xDD, FRESH = 0xCD;
+	static constexpr unsigned char DEAD = 0xDD;
+	static constexpr unsigned char FRESH = 0xCD;
 
 	static void spare_lock() {
 		while (g_spare_lock.exchange(true, std::memory_order_acquire)) {

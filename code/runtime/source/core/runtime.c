@@ -247,7 +247,9 @@ static int bb_valid_handle(unsigned long which) {
 }
 
 static void bb_attach_console(void) {
-	int in = bb_valid_handle((unsigned long)-10), out = bb_valid_handle((unsigned long)-11), err = bb_valid_handle((unsigned long)-12);
+	int in = bb_valid_handle((unsigned long)-10);
+	int out = bb_valid_handle((unsigned long)-11);
+	int err = bb_valid_handle((unsigned long)-12);
 	if (in && out && err) {
 		return;
 	}
@@ -301,7 +303,8 @@ void bb_init(int32_t argc, char** argv) {
 // parts of the runtime that today keep file-level state move in here one by one.
 typedef struct bb_runtime {
 	void (**exit_hooks)(void); // As many as the parts of the runtime ask for: it grows, and a hook is never dropped.
-	int exit_hook_count, exit_hook_capacity;
+	int exit_hook_count;
+	int exit_hook_capacity;
 	int shutting_down;
 } bb_runtime;
 

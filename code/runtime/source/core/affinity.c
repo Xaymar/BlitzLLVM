@@ -24,7 +24,8 @@ static DWORD_PTR avoid_mask = 0; // The CPU of the main thread and the CPUs that
 static DWORD_PTR allowed = 0;
 
 void bb_affinity_main(void) {
-	DWORD_PTR process = 0, system = 0;
+	DWORD_PTR process = 0;
+	DWORD_PTR system = 0;
 	if (!GetProcessAffinityMask(GetCurrentProcess(), &process, &system) || !process) {
 		return;
 	}
