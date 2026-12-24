@@ -22,7 +22,7 @@ FlipCanvas:Void canvas:Int32, verticalSync:Int32=0
 
 ## Description
 
-Shows what was drawn to the buffer of a canvas, like `Flip` does for a window opened with `Graphics`. Until it is called the canvas keeps showing what it showed before, and `Flip` has nothing to do with canvases.
+Shows what was drawn to the buffer of a canvas, like `Flip` does for a window opened with `Graphics`. Until it is called the canvas keeps showing what it showed before, and `Flip` has nothing to do with canvases. Only a canvas that just appeared (it is new, was hidden, or changed size) shows its buffer by itself, the next time the program looks at events, such as with [WaitEvent](WaitEvent).
 
 ## Differences
 

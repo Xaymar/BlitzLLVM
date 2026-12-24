@@ -37,6 +37,8 @@ The buffer of a canvas has 32 bits of color (RGBA8) whatever depth `Graphics` ha
 * A program that flips faster than the display shows the newest picture and never waits.
 * `FlipCanvas c, 1` returns once the window has shown the picture.
 
+A canvas that is new, was hidden or changed size shows its buffer without `FlipCanvas`, the next time the program looks at events (`WaitEvent`, `PeekEvent`). What is drawn after that waits for `FlipCanvas`.
+
 `Flip` shows the window of `Graphics` and leaves canvases alone.
 
 ## Requesters and message boxes
