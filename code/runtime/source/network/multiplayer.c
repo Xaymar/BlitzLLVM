@@ -20,23 +20,22 @@
 // The port is 40500 (the tests pick others with BLITZLLVM_TEST_NETGAME_PORT).
 
 #include <stdint.h>
-#include "core/memory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "files/streams.h"
-#include "core/internal.h"
 #include "core/environment.h"
+#include "core/internal.h"
+#include "core/memory.h"
+#include "files/streams.h"
 
-extern __attribute__((noreturn, cold)) void    bb_runtime_error(const char* message);
+extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 extern int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port);
-extern void    bb_close_tcp_stream(int32_t handle);
+extern void bb_close_tcp_stream(int32_t handle);
 extern int32_t bb_create_tcp_server(int32_t port);
-extern void    bb_close_tcp_server(int32_t handle);
+extern void bb_close_tcp_server(int32_t handle);
 extern int32_t bb_accept_tcp_stream(int32_t server);
 extern int32_t bb_millisecs(void);
-extern void    bb_delay(int32_t ms);
+extern void bb_delay(int32_t ms);
 extern int32_t bb_ask_net_game(void);
 
 enum {
@@ -53,8 +52,8 @@ enum {
 };
 
 enum {
-	MESSAGE_NEW_PLAYER   = 100,
-	MESSAGE_PLAYER_GONE  = 101,
+	MESSAGE_NEW_PLAYER = 100,
+	MESSAGE_PLAYER_GONE = 101,
 	MESSAGE_SESSION_LOST = 200,
 };
 
@@ -71,54 +70,53 @@ enum {
 #define RING_SIZE ((size_t)MAX_FRAME + 4)
 // What one program that joined may have in the game, and how long the name of a player is.
 #define MAX_PLAYERS_PER_CONNECTION 64
-#define MAX_PLAYER_NAME            255
+#define MAX_PLAYER_NAME 255
 
 typedef struct bb_player {
 	int32_t id;
-	char*   name;
-	int     remote;
-	int     connection; // Which connection a remote player is behind, -1 for the players of this program.
-	size_t  pending;    // What this player sent that RecvNetMsg has not taken yet, in bytes.
+	char* name;
+	int remote;
+	int connection; // Which connection a remote player is behind, -1 for the players of this program.
+	size_t pending; // What this player sent that RecvNetMsg has not taken yet, in bytes.
 } bb_player;
 
 typedef struct bb_connection {
-	int32_t  stream; // 0 if not used
-	uint8_t* buffer;     // A ring of RING_SIZE bytes, allocated when the first bytes arrive and never resized.
-	size_t   head, size; // Where the oldest byte is, and how many bytes are in the ring.
-	int      greeted;
-	int      overflow; // It delivered more than MAX_FRAME while the program did not take it.
+	int32_t stream; // 0 if not used
+	uint8_t* buffer; // A ring of RING_SIZE bytes, allocated when the first bytes arrive and never resized.
+	size_t head, size; // Where the oldest byte is, and how many bytes are in the ring.
+	int greeted;
+	int overflow; // It delivered more than MAX_FRAME while the program did not take it.
 } bb_connection;
 
 typedef struct bb_message {
-	int     type;
+	int type;
 	int32_t from, to;
-	char*   data;
-	size_t  length;
+	char* data;
+	size_t length;
 } bb_message;
 
 #define MAX_CONNECTIONS 32
 
-static int           bb_net_started = 0, bb_net_host = 0;
-static int32_t       bb_net_server = 0;
-static char*         bb_net_game   = NULL;
+static int bb_net_started = 0, bb_net_host = 0;
+static int32_t bb_net_server = 0;
+static char* bb_net_game = NULL;
 static bb_connection bb_net_connections[MAX_CONNECTIONS];
-static bb_player*    bb_net_players      = NULL;
-static uint32_t      bb_net_player_count = 0;
-static int32_t       bb_net_next_id      = 1;
-static int32_t*      bb_net_new          = NULL; // Players that appeared, which RecvNetMsg tells about.
-static uint32_t      bb_net_new_count    = 0;
-static bb_message*   bb_net_inbox        = NULL;
-static uint32_t      bb_net_inbox_count  = 0;
-static int           bb_net_lost         = 0;
-static int32_t       bb_net_created      = -1; // The reply to CreateNetPlayer.
-static int32_t       bb_net_refused      = 0;
+static bb_player* bb_net_players = NULL;
+static uint32_t bb_net_player_count = 0;
+static int32_t bb_net_next_id = 1;
+static int32_t* bb_net_new = NULL; // Players that appeared, which RecvNetMsg tells about.
+static uint32_t bb_net_new_count = 0;
+static bb_message* bb_net_inbox = NULL;
+static uint32_t bb_net_inbox_count = 0;
+static int bb_net_lost = 0;
+static int32_t bb_net_created = -1; // The reply to CreateNetPlayer.
+static int32_t bb_net_refused = 0;
 
-static int          bb_msg_type = 0;
-static int32_t      bb_msg_from = 0, bb_msg_to = 0;
-static char*        bb_msg_data = NULL;
+static int bb_msg_type = 0;
+static int32_t bb_msg_from = 0, bb_msg_to = 0;
+static char* bb_msg_data = NULL;
 
-static char* bb_net_copy(const char* data, size_t length)
-{
+static char* bb_net_copy(const char* data, size_t length) {
 	char* copy = (char*)bb_malloc(length + 1);
 	if (!copy) {
 		bb_runtime_error("Out of memory.");
@@ -128,15 +126,13 @@ static char* bb_net_copy(const char* data, size_t length)
 	return copy;
 }
 
-static void bb_net_check(void)
-{
+static void bb_net_check(void) {
 	if (!bb_net_started) {
 		bb_runtime_error("Multiplayer game not started");
 	}
 }
 
-static bb_player* bb_net_find(int32_t id)
-{
+static bb_player* bb_net_find(int32_t id) {
 	for (uint32_t i = 0; i < bb_net_player_count; i++) {
 		if (bb_net_players[i].id == id) {
 			return &bb_net_players[i];
@@ -145,15 +141,14 @@ static bb_player* bb_net_find(int32_t id)
 	return NULL;
 }
 
-static bb_player* bb_net_add_player(int32_t id, const char* name, size_t length, int remote, int connection)
-{
-	bb_net_players     = (bb_player*)bb_realloc_or_fail(bb_net_players, (size_t)(bb_net_player_count + 1) * sizeof(bb_player));
-	bb_player* player  = &bb_net_players[bb_net_player_count++];
-	player->id         = id;
-	player->name       = bb_net_copy(name, length);
-	player->remote     = remote;
+static bb_player* bb_net_add_player(int32_t id, const char* name, size_t length, int remote, int connection) {
+	bb_net_players = (bb_player*)bb_realloc_or_fail(bb_net_players, (size_t)(bb_net_player_count + 1) * sizeof(bb_player));
+	bb_player* player = &bb_net_players[bb_net_player_count++];
+	player->id = id;
+	player->name = bb_net_copy(name, length);
+	player->remote = remote;
 	player->connection = connection;
-	player->pending    = 0;
+	player->pending = 0;
 	if (remote) {
 		bb_net_new = (int32_t*)bb_realloc_or_fail(bb_net_new, (size_t)(bb_net_new_count + 1) * sizeof(int32_t));
 		bb_net_new[bb_net_new_count++] = id;
@@ -161,8 +156,7 @@ static bb_player* bb_net_add_player(int32_t id, const char* name, size_t length,
 	return player;
 }
 
-static void bb_net_remove_player(int32_t id)
-{
+static void bb_net_remove_player(int32_t id) {
 	for (uint32_t i = 0; i < bb_net_player_count; i++) {
 		if (bb_net_players[i].id == id) {
 			bb_free(bb_net_players[i].name);
@@ -181,11 +175,10 @@ static void bb_net_remove_player(int32_t id)
 
 // Puts a message in front of the program. A player can have at most MAX_FRAME bytes waiting while the program has not called RecvNetMsg to
 // take them. When it sends more, the connection it is behind is closed: it is either not one of us, or a program that this one can not keep up with.
-static void bb_net_push_from(int connection, int type, int32_t from, int32_t to, const char* data, size_t length)
-{
+static void bb_net_push_from(int connection, int type, int32_t from, int32_t to, const char* data, size_t length) {
 	if (connection >= 0) {
-		bb_connection* peer   = &bb_net_connections[connection];
-		bb_player*     sender = bb_net_find(from);
+		bb_connection* peer = &bb_net_connections[connection];
+		bb_player* sender = bb_net_find(from);
 		if (peer->overflow || (sender && (sender->pending + length + 1 > MAX_FRAME))) {
 			peer->overflow = 1;
 			return;
@@ -194,35 +187,31 @@ static void bb_net_push_from(int connection, int type, int32_t from, int32_t to,
 			sender->pending += length + 1;
 		}
 	}
-	bb_net_inbox        = (bb_message*)bb_realloc_or_fail(bb_net_inbox, (size_t)(bb_net_inbox_count + 1) * sizeof(bb_message));
+	bb_net_inbox = (bb_message*)bb_realloc_or_fail(bb_net_inbox, (size_t)(bb_net_inbox_count + 1) * sizeof(bb_message));
 	bb_message* message = &bb_net_inbox[bb_net_inbox_count++];
-	message->type       = type;
-	message->from       = from;
-	message->to         = to;
-	message->data       = bb_net_copy(data ? data : "", length);
-	message->length     = length;
+	message->type = type;
+	message->from = from;
+	message->to = to;
+	message->data = bb_net_copy(data ? data : "", length);
+	message->length = length;
 }
 
-static void bb_net_push(int type, int32_t from, int32_t to, const char* data, size_t length)
-{
+static void bb_net_push(int type, int32_t from, int32_t to, const char* data, size_t length) {
 	bb_net_push_from(-1, type, from, to, data, length);
 }
 
-static void put32(uint8_t* at, int32_t value)
-{
+static void put32(uint8_t* at, int32_t value) {
 	at[0] = (uint8_t)value;
 	at[1] = (uint8_t)(value >> 8);
 	at[2] = (uint8_t)(value >> 16);
 	at[3] = (uint8_t)(value >> 24);
 }
 
-static int32_t get32(const uint8_t* at)
-{
+static int32_t get32(const uint8_t* at) {
 	return (int32_t)((uint32_t)at[0] | ((uint32_t)at[1] << 8) | ((uint32_t)at[2] << 16) | ((uint32_t)at[3] << 24));
 }
 
-static void bb_net_send(int connection, uint8_t kind, const uint8_t* payload, size_t length)
-{
+static void bb_net_send(int connection, uint8_t kind, const uint8_t* payload, size_t length) {
 	bb_connection* peer = &bb_net_connections[connection];
 	if (!peer->stream) {
 		return;
@@ -237,8 +226,7 @@ static void bb_net_send(int connection, uint8_t kind, const uint8_t* payload, si
 	bb_free(frame);
 }
 
-static void bb_net_close_connection(int connection)
-{
+static void bb_net_close_connection(int connection) {
 	bb_connection* peer = &bb_net_connections[connection];
 	if (peer->stream) {
 		bb_close_tcp_stream(peer->stream);
@@ -247,10 +235,9 @@ static void bb_net_close_connection(int connection)
 	memset(peer, 0, sizeof(*peer));
 }
 
-static void bb_net_send_player(int connection, bb_player const* player)
-{
-	size_t   length = strlen(player->name);
-	uint8_t* frame  = (uint8_t*)bb_malloc_or_fail(length + 4);
+static void bb_net_send_player(int connection, bb_player const * player) {
+	size_t length = strlen(player->name);
+	uint8_t* frame = (uint8_t*)bb_malloc_or_fail(length + 4);
 	put32(frame, player->id);
 	memcpy(frame + 4, player->name, length);
 	bb_net_send(connection, FRAME_PLAYER_NEW, frame, length + 4);
@@ -258,8 +245,7 @@ static void bb_net_send_player(int connection, bb_player const* player)
 }
 
 // Frames go to every connection that has said hello, except the one that is named.
-static void bb_net_broadcast(int except, uint8_t kind, const uint8_t* payload, size_t length)
-{
+static void bb_net_broadcast(int except, uint8_t kind, const uint8_t* payload, size_t length) {
 	for (int i = 0; i < MAX_CONNECTIONS; i++) {
 		if ((i != except) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
 			bb_net_send(i, kind, payload, length);
@@ -267,8 +253,7 @@ static void bb_net_broadcast(int except, uint8_t kind, const uint8_t* payload, s
 	}
 }
 
-static void bb_net_gone(int32_t id, int except)
-{
+static void bb_net_gone(int32_t id, int except) {
 	uint8_t frame[4];
 	put32(frame, id);
 	bb_net_remove_player(id);
@@ -277,13 +262,12 @@ static void bb_net_gone(int32_t id, int except)
 }
 
 // A message that came from a player behind a connection, which goes on to who it is for.
-static void bb_net_route(int from_connection, const uint8_t* payload, size_t length)
-{
+static void bb_net_route(int from_connection, const uint8_t* payload, size_t length) {
 	if (length < 9) {
 		return;
 	}
-	int32_t     from = get32(payload), to = get32(payload + 4);
-	bb_player*  sender = bb_net_find(from);
+	int32_t from = get32(payload), to = get32(payload + 4);
+	bb_player* sender = bb_net_find(from);
 	if (!sender || (sender->connection != from_connection)) {
 		return;
 	}
@@ -308,8 +292,7 @@ static void bb_net_route(int from_connection, const uint8_t* payload, size_t len
 }
 
 // What the host does with a frame from one of the programs that joined.
-static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* payload, size_t length)
-{
+static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* payload, size_t length) {
 	bb_connection* peer = &bb_net_connections[connection];
 	if (!peer->greeted) {
 		if ((kind == FRAME_HELLO) && bb_net_game && (length == strlen(bb_net_game)) && !memcmp(payload, bb_net_game, length)) {
@@ -336,9 +319,9 @@ static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* paylo
 			bb_net_send(connection, FRAME_CREATED, none, 4);
 			break;
 		}
-		int32_t    id     = bb_net_next_id++;
+		int32_t id = bb_net_next_id++;
 		bb_player* player = bb_net_add_player(id, (const char*)payload, length, 1, connection);
-		uint8_t    reply[4];
+		uint8_t reply[4];
 		put32(reply, id);
 		bb_net_send(connection, FRAME_CREATED, reply, 4);
 		for (int i = 0; i < MAX_CONNECTIONS; i++) {
@@ -366,8 +349,7 @@ static void bb_net_host_frame(int connection, uint8_t kind, const uint8_t* paylo
 }
 
 // What a program that joined does with a frame from the host.
-static void bb_net_client_frame(uint8_t kind, const uint8_t* payload, size_t length)
-{
+static void bb_net_client_frame(uint8_t kind, const uint8_t* payload, size_t length) {
 	switch (kind) {
 	case FRAME_WELCOME:
 		bb_net_connections[0].greeted = 1;
@@ -403,9 +385,8 @@ static void bb_net_client_frame(uint8_t kind, const uint8_t* payload, size_t len
 }
 
 // Copies length bytes that are offset bytes behind the oldest byte of the ring.
-static void ring_peek(const bb_connection* peer, size_t offset, uint8_t* to, size_t length)
-{
-	size_t at    = (peer->head + offset) % RING_SIZE;
+static void ring_peek(const bb_connection* peer, size_t offset, uint8_t* to, size_t length) {
+	size_t at = (peer->head + offset) % RING_SIZE;
 	size_t first = RING_SIZE - at;
 	if (first > length) {
 		first = length;
@@ -417,11 +398,10 @@ static void ring_peek(const bb_connection* peer, size_t offset, uint8_t* to, siz
 }
 
 // Takes in what arrived, and does something about it. Gives 0 if the connection was closed.
-static int bb_net_read(int connection)
-{
-	bb_connection* peer   = &bb_net_connections[connection];
-	bb_stream*     stream = bb_stream_get(peer->stream, "RecvNetMsg");
-	int            alive  = 1;
+static int bb_net_read(int connection) {
+	bb_connection* peer = &bb_net_connections[connection];
+	bb_stream* stream = bb_stream_get(peer->stream, "RecvNetMsg");
+	int alive = 1;
 	for (;;) {
 		int32_t available = bb_stream_available(stream);
 		if (available <= 0) {
@@ -445,7 +425,7 @@ static int bb_net_read(int connection)
 			peer->buffer = (uint8_t*)bb_malloc_or_fail(RING_SIZE);
 		}
 		// The free room can wrap around the end of the ring, which takes two reads.
-		size_t tail  = (peer->head + peer->size) % RING_SIZE;
+		size_t tail = (peer->head + peer->size) % RING_SIZE;
 		size_t first = RING_SIZE - tail;
 		if ((size_t)available < first) {
 			first = (size_t)available;
@@ -479,8 +459,8 @@ static int bb_net_read(int connection)
 		}
 		uint8_t kind = header[4];
 		// The frame is copied out of the ring: handling it can close the connection and its buffer.
-		size_t   payload_length = (size_t)length - 1;
-		uint8_t* payload        = (uint8_t*)bb_malloc_or_fail(payload_length + 1);
+		size_t payload_length = (size_t)length - 1;
+		uint8_t* payload = (uint8_t*)bb_malloc_or_fail(payload_length + 1);
 		ring_peek(peer, 5, payload, payload_length);
 		peer->head = (peer->head + (size_t)length + 4) % RING_SIZE;
 		peer->size -= (size_t)length + 4;
@@ -502,8 +482,7 @@ static int bb_net_read(int connection)
 }
 
 // Everything that can happen without the program asking: new programs, frames, and programs that are gone.
-static void bb_net_poll(void)
-{
+static void bb_net_poll(void) {
 	if (!bb_net_started) {
 		return;
 	}
@@ -545,8 +524,7 @@ static void bb_net_poll(void)
 	}
 }
 
-static void bb_net_reset(void)
-{
+static void bb_net_reset(void) {
 	for (int i = 0; i < MAX_CONNECTIONS; i++) {
 		if (bb_net_connections[i].stream) {
 			bb_net_close_connection(i);
@@ -566,21 +544,20 @@ static void bb_net_reset(void)
 	bb_free(bb_net_inbox);
 	bb_free(bb_net_game);
 	bb_net_players = NULL;
-	bb_net_new     = NULL;
-	bb_net_inbox   = NULL;
-	bb_net_game    = NULL;
+	bb_net_new = NULL;
+	bb_net_inbox = NULL;
+	bb_net_game = NULL;
 	bb_net_player_count = bb_net_new_count = bb_net_inbox_count = 0;
-	bb_net_server  = 0;
+	bb_net_server = 0;
 	bb_net_started = bb_net_host = 0;
-	bb_net_lost    = 0;
+	bb_net_lost = 0;
 	bb_net_next_id = 1;
 	bb_str_free(bb_msg_data);
 	bb_msg_data = NULL;
 	bb_msg_type = 0;
 }
 
-static int32_t bb_net_port(void)
-{
+static int32_t bb_net_port(void) {
 #if defined(BB_TEST_HOOKS)
 	// The tests use ports of their own, so that runs at the same time do not meet.
 	int32_t port = bb_env_int("BLITZLLVM_TEST_NETGAME_PORT", 0);
@@ -591,8 +568,7 @@ static int32_t bb_net_port(void)
 }
 
 // Starts a game as the one that hosts it. Gives 2 if that worked and 0 if not.
-int32_t bb_host_net_game(const char* name)
-{
+int32_t bb_host_net_game(const char* name) {
 	if (bb_net_started) {
 		bb_runtime_error("Multiplayer game already started");
 	}
@@ -600,15 +576,14 @@ int32_t bb_host_net_game(const char* name)
 	if (!bb_net_server) {
 		return 0;
 	}
-	bb_net_game    = bb_net_copy(name ? name : "", name ? strlen(name) : 0);
+	bb_net_game = bb_net_copy(name ? name : "", name ? strlen(name) : 0);
 	bb_net_started = 1;
-	bb_net_host    = 1;
+	bb_net_host = 1;
 	return 2;
 }
 
 // Joins a game that is hosted by the program at an address. Gives 1 if that worked and 0 if not.
-int32_t bb_join_net_game(const char* name, const char* address)
-{
+int32_t bb_join_net_game(const char* name, const char* address) {
 	if (bb_net_started) {
 		bb_runtime_error("Multiplayer game already started");
 	}
@@ -618,10 +593,10 @@ int32_t bb_join_net_game(const char* name, const char* address)
 	}
 	memset(&bb_net_connections[0], 0, sizeof(bb_connection));
 	bb_net_connections[0].stream = stream;
-	bb_net_started               = 1;
-	bb_net_host                  = 0;
-	bb_net_refused               = 0;
-	bb_net_game                  = bb_net_copy(name ? name : "", name ? strlen(name) : 0);
+	bb_net_started = 1;
+	bb_net_host = 0;
+	bb_net_refused = 0;
+	bb_net_game = bb_net_copy(name ? name : "", name ? strlen(name) : 0);
 	bb_net_send(0, FRAME_HELLO, (const uint8_t*)bb_net_game, strlen(bb_net_game));
 
 	int32_t start = bb_millisecs();
@@ -639,8 +614,7 @@ int32_t bb_join_net_game(const char* name, const char* address)
 }
 
 // Asks whether to host or to join, and does it. 0 if nothing was started.
-int32_t bb_start_net_game(void)
-{
+int32_t bb_start_net_game(void) {
 	if (bb_net_started) {
 		bb_runtime_error("Multiplayer game already started");
 	}
@@ -661,17 +635,15 @@ int32_t bb_start_net_game(void)
 	return 0;
 }
 
-void bb_stop_net_game(void)
-{
+void bb_stop_net_game(void) {
 	bb_net_reset();
 }
 
 // A player of this program: it is told to the others, who find out about it with RecvNetMsg. Gives its number, or 0.
-int32_t bb_create_net_player(const char* name)
-{
+int32_t bb_create_net_player(const char* name) {
 	bb_net_check();
-	const char* text   = name ? name : "";
-	size_t      length = strlen(text);
+	const char* text = name ? name : "";
+	size_t length = strlen(text);
 	if (bb_net_host) {
 		int32_t id = bb_net_next_id++;
 		bb_player* player = bb_net_add_player(id, text, length, 0, -1);
@@ -698,8 +670,7 @@ int32_t bb_create_net_player(const char* name)
 	return bb_net_created;
 }
 
-void bb_delete_net_player(int32_t id)
-{
+void bb_delete_net_player(int32_t id) {
 	bb_net_check();
 	bb_player* player = bb_net_find(id);
 	if (!player || player->remote) {
@@ -718,36 +689,33 @@ void bb_delete_net_player(int32_t id)
 	}
 }
 
-const char* bb_net_player_name(int32_t id)
-{
+const char* bb_net_player_name(int32_t id) {
 	const char* text = "<all>";
 	if (id) {
 		bb_player* player = bb_net_find(id);
-		text              = player ? player->name : "<unknown>";
+		text = player ? player->name : "<unknown>";
 	}
 	return bb_copy(text, strlen(text));
 }
 
-int32_t bb_net_player_local(int32_t id)
-{
+int32_t bb_net_player_local(int32_t id) {
 	bb_player* player = bb_net_find(id);
 	return (player && !player->remote) ? 1 : 0;
 }
 
 // Sends a message from a player of this program to another player, or to all of them with 0. Reliable or not, it arrives.
-int32_t bb_send_net_msg(int32_t type, const char* data, int32_t from, int32_t to, int32_t reliable)
-{
+int32_t bb_send_net_msg(int32_t type, const char* data, int32_t from, int32_t to, int32_t reliable) {
 	(void)reliable;
 	bb_net_check();
 	bb_player* sender = bb_net_find(from);
 	if (!sender || sender->remote) {
 		return 0;
 	}
-	size_t   length = bb_slen(data);
+	size_t length = bb_slen(data);
 	if (length > MAX_MESSAGE_DATA) {
 		return 0; // Too big for one frame, and the other side would drop the connection for it.
 	}
-	uint8_t* frame  = (uint8_t*)bb_malloc_or_fail(length + 9);
+	uint8_t* frame = (uint8_t*)bb_malloc_or_fail(length + 9);
 	put32(frame, from);
 	put32(frame + 4, to);
 	frame[8] = (uint8_t)type;
@@ -769,14 +737,13 @@ int32_t bb_send_net_msg(int32_t type, const char* data, int32_t from, int32_t to
 }
 
 // Takes the next message: players that appeared (100) or went (101), the game being lost (200), or what players sent.
-int32_t bb_recv_net_msg(void)
-{
+int32_t bb_recv_net_msg(void) {
 	bb_net_check();
 	bb_str_free(bb_msg_data);
 	bb_msg_data = NULL;
 	bb_msg_type = 0;
 	bb_msg_from = 0;
-	bb_msg_to   = 0;
+	bb_msg_to = 0;
 	bb_net_poll();
 
 	if (bb_net_new_count) {
@@ -794,7 +761,7 @@ int32_t bb_recv_net_msg(void)
 		memmove(bb_net_inbox, bb_net_inbox + 1, (size_t)(--bb_net_inbox_count) * sizeof(bb_message));
 		bb_msg_type = message.type;
 		bb_msg_from = message.from;
-		bb_msg_to   = message.to;
+		bb_msg_to = message.to;
 		bb_str_free(bb_msg_data);
 		bb_msg_data = bb_copy(message.data, message.length); // Messages can contain NUL.
 		bb_free(message.data);
@@ -808,22 +775,18 @@ int32_t bb_recv_net_msg(void)
 	return 0;
 }
 
-int32_t bb_net_msg_type(void)
-{
+int32_t bb_net_msg_type(void) {
 	return bb_msg_type;
 }
 
-int32_t bb_net_msg_from(void)
-{
+int32_t bb_net_msg_from(void) {
 	return bb_msg_from;
 }
 
-int32_t bb_net_msg_to(void)
-{
+int32_t bb_net_msg_to(void) {
 	return bb_msg_to;
 }
 
-const char* bb_net_msg_data(void)
-{
+const char* bb_net_msg_data(void) {
 	return bb_copy(bb_s(bb_msg_data), bb_slen(bb_msg_data));
 }
