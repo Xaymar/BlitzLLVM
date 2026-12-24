@@ -25,61 +25,62 @@
 // - Direct3D 11 has no swizzle of a view, so a texture of blocks that the shared code asks to see with its channels changed (BC4 as grey, alpha forced to 1) shows them as they are.
 // - Images are not in states: transition_image does nothing but show the picture of a window when it changes to present.
 // - The Present of a window that has a thread of its own (the presenter) is done by that thread, under the lock of the context.
+#include "core/environment.h"
+#include "core/memory.h"
 #include "rhi/backend.hpp"
 #include "rhi/call_tape.hpp"
 #include "scene/scene.hpp"
-#include "core/memory.h"
-#include "core/environment.h"
 #include "shaders/d3dcompile.hpp"
 #include "shaders/sources.hpp"
 
 #ifndef NOMINMAX
-#define NOMINMAX
+	#define NOMINMAX
 #endif
 #define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <d3d11_4.h>
-#include <dxgi1_4.h>
-#include <dxgi1_5.h>
-
 #include <algorithm>
-#include <bit>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <d3d11_4.h>
 #include <deque>
+#include <dxgi1_4.h>
+#include <dxgi1_5.h>
 #include <map>
 #include <mutex>
 #include <new>
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <windows.h>
 
 struct bb_d3d11_register {
-	int  set, binding;
+	int set, binding;
 	char kind;
-	int  reg;
+	int reg;
 };
+
 struct bb_d3d11_constant {
-	int      id;
-	char     type;
-	int      offset;
+	int id;
+	char type;
+	int offset;
 	uint32_t bits;
 };
+
 struct bb_d3d11_shader {
-	const char*              name;
-	char                     stage;
-	const unsigned char*     dxbc;
-	size_t                   dxbc_size;
+	const char* name;
+	char stage;
+	const unsigned char* dxbc;
+	size_t dxbc_size;
 	const bb_d3d11_register* registers;
-	int                      register_count;
+	int register_count;
 	const bb_d3d11_constant* constants;
-	int                      constant_count;
-	int                      constants_register;
-	int                      push_register;
-	bool                     uses_instance;
+	int constant_count;
+	int constants_register;
+	int push_register;
+	bool uses_instance;
 };
 
 using namespace bb::gfx;
@@ -87,8 +88,7 @@ using namespace bb::gfx;
 namespace bb::gfx {
 	namespace d3d11_device {
 		template<class T>
-		static void release(T*& object)
-		{
+		static void release(T*& object) {
 			if (object) {
 				object->Release();
 				object = nullptr;
@@ -97,174 +97,179 @@ namespace bb::gfx {
 
 		// An image: a texture, or the picture of a window (chain is set, the texture is its back buffer).
 		struct d3d_chain;
+
 		struct d3d_image {
 			ID3D11Texture2D* texture = nullptr;
-			bb::rhi::format  format  = bb::rhi::format::undefined;
-			uint32_t         width = 0, height = 0, mips = 1, layers = 1, samples = 1;
-			bool             depth = false;
-			bool             expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
+			bb::rhi::format format = bb::rhi::format::undefined;
+			uint32_t width = 0, height = 0, mips = 1, layers = 1, samples = 1;
+			bool depth = false;
+			bool expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
 			bb::gfx::block_format block = bb::gfx::block_format::none; // What the blocks of an expanded image are.
 			std::vector<std::vector<uint8_t>> blocks; // The blocks of an expanded image as they were uploaded, by mip * layers + layer, for the readback that makes a converted texture.
-			bb::rhi::channel swizzle[4] = { bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity };
-			d3d_chain*       chain = nullptr;
+			bb::rhi::channel swizzle[4] = {bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity};
+			d3d_chain* chain = nullptr;
 		};
 
 		// What the shared code calls a view: how an image is sampled and drawn to.
 		struct d3d_view {
-			d3d_image*                 image = nullptr;
-			ID3D11ShaderResourceView*  srv   = nullptr;
-			ID3D11RenderTargetView*    rtv   = nullptr;
-			ID3D11DepthStencilView*    dsv   = nullptr;
-			ID3D11DepthStencilView*    dsv_read = nullptr; // Depth that the pass reads and does not write.
+			d3d_image* image = nullptr;
+			ID3D11ShaderResourceView* srv = nullptr;
+			ID3D11RenderTargetView* rtv = nullptr;
+			ID3D11DepthStencilView* dsv = nullptr;
+			ID3D11DepthStencilView* dsv_read = nullptr; // Depth that the pass reads and does not write.
 		};
 
 		struct d3d_buffer {
-			ID3D11Buffer*              gpu    = nullptr; // Null for buffers that are only copied to and from images.
-			uint8_t*                   shadow = nullptr; // The memory that the CPU sees.
-			uint8_t*                   sent   = nullptr; // What the buffer of the device holds of the shadow.
-			uint64_t                   size   = 0;
-			bb::rhi::buffer_usage      usage  = bb::rhi::buffer_usage(0);
-			bool                       constant = false;
-			bool                       mesh     = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
-			uint64_t                   written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
-			uint64_t                   synced = 0; // The play that last sent it.
-			ID3D11ShaderResourceView*  srv = nullptr;
+			ID3D11Buffer* gpu = nullptr; // Null for buffers that are only copied to and from images.
+			uint8_t* shadow = nullptr; // The memory that the CPU sees.
+			uint8_t* sent = nullptr; // What the buffer of the device holds of the shadow.
+			uint64_t size = 0;
+			bb::rhi::buffer_usage usage = bb::rhi::buffer_usage(0);
+			bool constant = false;
+			bool mesh = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
+			uint64_t written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
+			uint64_t synced = 0; // The play that last sent it.
+			ID3D11ShaderResourceView* srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
 		};
 
 		struct d3d_slot {
-			ID3D11ShaderResourceView* srv     = nullptr;
-			ID3D11SamplerState*       sampler = nullptr;
-			d3d_buffer*               buffer  = nullptr;
-			uint64_t                  size    = 0;
+			ID3D11ShaderResourceView* srv = nullptr;
+			ID3D11SamplerState* sampler = nullptr;
+			d3d_buffer* buffer = nullptr;
+			uint64_t size = 0;
 		};
+
 		struct d3d_group {
 			d3d_slot slots[texture_layer_bindings];
 		};
 
 		struct d3d_pipeline {
-			bb::rhi::pipeline_desc     desc;
-			bool                       compute  = false;
-			const bb_d3d11_shader*     vsi = nullptr;
-			const bb_d3d11_shader*     psi = nullptr;
-			const bb_d3d11_shader*     csi = nullptr;
-			ID3D11VertexShader*        vs = nullptr;
-			ID3D11PixelShader*         ps = nullptr;
-			ID3D11ComputeShader*       cs = nullptr;
-			ID3D11InputLayout*         layout = nullptr;
-			ID3D11Buffer*              vs_constants = nullptr;
-			ID3D11Buffer*              ps_constants = nullptr;
-			ID3D11BlendState*          blend = nullptr;
-			ID3D11DepthStencilState*   depth[4] = {}; // By test (bit 0) and write (bit 1).
-			ID3D11RasterizerState*     raster[6] = {}; // By cull_mode and wire.
-			mutable ID3D11BlendState*  masked[15] = {}; // A 3D pipeline: the blend state with the color masks of set_color_mask (0 to 14), made when first used.
+			bb::rhi::pipeline_desc desc;
+			bool compute = false;
+			const bb_d3d11_shader* vsi = nullptr;
+			const bb_d3d11_shader* psi = nullptr;
+			const bb_d3d11_shader* csi = nullptr;
+			ID3D11VertexShader* vs = nullptr;
+			ID3D11PixelShader* ps = nullptr;
+			ID3D11ComputeShader* cs = nullptr;
+			ID3D11InputLayout* layout = nullptr;
+			ID3D11Buffer* vs_constants = nullptr;
+			ID3D11Buffer* ps_constants = nullptr;
+			ID3D11BlendState* blend = nullptr;
+			ID3D11DepthStencilState* depth[4] = {}; // By test (bit 0) and write (bit 1).
+			ID3D11RasterizerState* raster[6] = {}; // By cull_mode and wire.
+			mutable ID3D11BlendState* masked[15] = {}; // A 3D pipeline: the blend state with the color masks of set_color_mask (0 to 14), made when first used.
 		};
+
 		struct pipeline_object {
-			bb::rhi::pipeline_recipe                        recipe;
+			bb::rhi::pipeline_recipe recipe;
 			std::unordered_map<bb::rhi::format, d3d_pipeline> built;
-			bool                                            alive = false;
-			bool                                            fixed = false;
+			bool alive = false;
+			bool fixed = false;
 		};
 
 		struct d3d_fence {
-			ID3D11Query* query   = nullptr;
-			bool         pending = false;
+			ID3D11Query* query = nullptr;
+			bool pending = false;
 		};
-		static std::mutex             fence_lock;
+
+		static std::mutex fence_lock;
 		static std::vector<d3d_fence*> spare_fences;
 
 		struct d3d_timeline {
-			std::mutex              lock;
+			std::mutex lock;
 			std::condition_variable changed;
-			uint64_t                value = 0;
-			d3d_fence*              fence = nullptr;
+			uint64_t value = 0;
+			d3d_fence* fence = nullptr;
 		};
 
 		struct d3d_chain {
-			SDL_Window*     window = nullptr;
-			IDXGISwapChain* swap   = nullptr;
-			d3d_image*      image  = nullptr;
-			UINT            interval = 0;
-			UINT            present_flags = 0; // DXGI_PRESENT_ALLOW_TEARING for Flip 0, so that it does not wait for the display.
-			HANDLE          latency = nullptr; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
-			bool            hdr      = false; // The buffers are scRGB (16-bit floats, 1.0 = 80 nits).
+			SDL_Window* window = nullptr;
+			IDXGISwapChain* swap = nullptr;
+			d3d_image* image = nullptr;
+			UINT interval = 0;
+			UINT present_flags = 0; // DXGI_PRESENT_ALLOW_TEARING for Flip 0, so that it does not wait for the display.
+			HANDLE latency = nullptr; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
+			bool hdr = false; // The buffers are scRGB (16-bit floats, 1.0 = 80 nits).
 		};
 
 		static constexpr uint32_t push_bytes = 256;
-		static constexpr uint32_t ramp_size  = 1u << 22; // Instances that a draw can start at, at first: it grows for a draw that goes further (draws to several views have views times as many).
+		static constexpr uint32_t ramp_size = 1u << 22; // Instances that a draw can start at, at first: it grows for a draw that goes further (draws to several views have views times as many).
 
 		struct d3d_state {
-			ID3D11Device*            device  = nullptr;
-			ID3D11DeviceContext*     context = nullptr;
-			ID3D11Device1*           device1 = nullptr;
-			ID3D11DeviceContext1*    context1 = nullptr;
-			IDXGIFactory2*           factory = nullptr;
-			bool                     tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
-			IDXGIAdapter1*           adapter = nullptr;
-			IDXGIAdapter3*           adapter3 = nullptr;
-			HMODULE                  d3d11_library = nullptr, dxgi_library = nullptr;
-			SDL_ThreadID             thread = 0;
-			uint32_t                 feature_level = 0;
-			ID3D11BlendState*        clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.
+			ID3D11Device* device = nullptr;
+			ID3D11DeviceContext* context = nullptr;
+			ID3D11Device1* device1 = nullptr;
+			ID3D11DeviceContext1* context1 = nullptr;
+			IDXGIFactory2* factory = nullptr;
+			bool tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
+			IDXGIAdapter1* adapter = nullptr;
+			IDXGIAdapter3* adapter3 = nullptr;
+			HMODULE d3d11_library = nullptr, dxgi_library = nullptr;
+			SDL_ThreadID thread = 0;
+			uint32_t feature_level = 0;
+			ID3D11BlendState* clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.
 			ID3D11DepthStencilState* clear_depth_state = nullptr;
 			ID3D11DepthStencilState* clear_stencil_state = nullptr; // The draw that clears a part of the stencil.
 			std::unordered_map<uint64_t, ID3D11DepthStencilState*> stencil_states; // The depth and stencil states of 3D draws, by the key of depth_state_for.
-			std::unordered_map<uint64_t, ID3D11RasterizerState*>   raster_states[6]; // The rasterizer states of 3D draws, by cull_mode and wire, then by the key of raster_state_for.
-			ID3D11RasterizerState*   clear_raster = nullptr;
+			std::unordered_map<uint64_t, ID3D11RasterizerState*> raster_states[6]; // The rasterizer states of 3D draws, by cull_mode and wire, then by the key of raster_state_for.
+			ID3D11RasterizerState* clear_raster = nullptr;
 
-			ID3D11Buffer*            push_buffer = nullptr;
-			ID3D11Buffer*            ramp = nullptr;
-			uint32_t                 ramp_count = 0; // How many numbers it has.
+			ID3D11Buffer* push_buffer = nullptr;
+			ID3D11Buffer* ramp = nullptr;
+			uint32_t ramp_count = 0; // How many numbers it has.
 			// The viewports of a draw to several views (set_viewports), with their scissors; viewport and scissor are the first. 1 otherwise.
-			UINT                     view_count = 1;
-			D3D11_VIEWPORT           views[bb::gfx::max_views] = {};
-			D3D11_RECT               view_rects[bb::gfx::max_views] = {};
-			ID3D11Buffer*            blit_vertices = nullptr;
-			ID3D11Buffer*            upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
-			uint64_t                 upload_at   = 0;       // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
-			uint8_t*                 upload_data = nullptr; // What upload_ring is mapped to, while it is (mesh_write keeps it mapped until the next play).
-			uint8_t                  push_data[push_bytes] = {};
-			bool                     push_dirty = true;
+			UINT view_count = 1;
+			D3D11_VIEWPORT views[bb::gfx::max_views] = {};
+			D3D11_RECT view_rects[bb::gfx::max_views] = {};
+			ID3D11Buffer* blit_vertices = nullptr;
+			ID3D11Buffer* upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
+			uint64_t upload_at = 0; // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
+			uint8_t* upload_data = nullptr; // What upload_ring is mapped to, while it is (mesh_write keeps it mapped until the next play).
+			uint8_t push_data[push_bytes] = {};
+			bool push_dirty = true;
 
 			// What is bound (the tape sets these, apply_state sends them).
-			const d3d_pipeline*      pipeline = nullptr;
-			const d3d_pipeline*      compute  = nullptr;
-			d3d_group*               groups[5] = {};
-			uint32_t                 offsets[5] = {};
-			d3d_group*               compute_groups[5] = {};
-			d3d_buffer*              vertex_buffer = nullptr;
-			uint64_t                 vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
-			d3d_buffer*              index_buffer  = nullptr;
-			bb::rhi::cull_mode       cull = bb::rhi::cull_mode::back;
-			vector4                  blend_constants = { 1, 1, 1, 1 }; // set_blend_constants, for the pipelines that blend with the constant.
-			bool                     depth_test = true, depth_write = true;
-			bb::rhi::compare         depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
-			float                    bias_constant = 0.0f, bias_slope = 0.0f;         // set_depth_bias.
-			uint8_t                  color_mask    = 15;                               // set_color_mask.
-			bb::rhi::stencil_state   stencil;
-			bool                     pass_stencil = false; // The depth attachment of the pass has stencil.
-			D3D11_VIEWPORT           viewport = {};
-			D3D11_RECT               scissor  = {};
-			d3d_view*                colors[4] = {};
-			uint32_t                 color_count = 0;
-			d3d_view*                depth_view = nullptr;
-			bool                     depth_read_only = false;
-			bool                     pass_depth = false;
-			uint32_t                 pass_w = 0, pass_h = 0;
+			const d3d_pipeline* pipeline = nullptr;
+			const d3d_pipeline* compute = nullptr;
+			d3d_group* groups[5] = {};
+			uint32_t offsets[5] = {};
+			d3d_group* compute_groups[5] = {};
+			d3d_buffer* vertex_buffer = nullptr;
+			uint64_t vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
+			d3d_buffer* index_buffer = nullptr;
+			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
+			vector4 blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
+			bool depth_test = true, depth_write = true;
+			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
+			float bias_constant = 0.0f, bias_slope = 0.0f; // set_depth_bias.
+			uint8_t color_mask = 15; // set_color_mask.
+			bb::rhi::stencil_state stencil;
+			bool pass_stencil = false; // The depth attachment of the pass has stencil.
+			D3D11_VIEWPORT viewport = {};
+			D3D11_RECT scissor = {};
+			d3d_view* colors[4] = {};
+			uint32_t color_count = 0;
+			d3d_view* depth_view = nullptr;
+			bool depth_read_only = false;
+			bool pass_depth = false;
+			uint32_t pass_w = 0, pass_h = 0;
 
-			uint64_t                 cmd = 0;
-			d3d_fence*               fence = nullptr;
-			uint64_t                 play_number = 1;
+			uint64_t cmd = 0;
+			d3d_fence* fence = nullptr;
+			uint64_t play_number = 1;
 			std::vector<std::pair<d3d_buffer*, int>> unused; // Reserved.
 		};
+
 		static d3d_state dx;
 		static std::recursive_mutex context_lock; // The context is one, and the thread of a window's presenter uses it for the copy of a picture.
 
-		static std::vector<pipeline_object>            pipeline_objects;
-		static std::vector<bb::rhi::layout_desc>       layouts;
+		static std::vector<pipeline_object> pipeline_objects;
+		static std::vector<bb::rhi::layout_desc> layouts;
 		static std::unordered_map<uint64_t, ID3D11DeviceChild*> shader_objects; // By shader id and kind of object.
-		static std::mutex                              buffer_lock;
-		static std::vector<d3d_buffer*>                orphans; // Buffers that another thread gave back.
+		static std::mutex buffer_lock;
+		static std::vector<d3d_buffer*> orphans; // Buffers that another thread gave back.
 
 		// The calls that wait for the end of the recording (see rhi/call_tape.hpp).
 		static bb::rhi::call_tape calls;
@@ -272,16 +277,14 @@ namespace bb::gfx {
 		static void copy_ring_writes(); // Sends what mesh_write gave out (below, with the upload ring).
 
 		// Does everything that was recorded, in order, on the immediate context.
-		static void play()
-		{
+		static void play() {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
 			copy_ring_writes(); // What mesh_write gave out was written (by the thread of the context, before it played), and no draw that waits reads those buffers.
 			dx.play_number++;
 			calls.play();
 		}
 
-		static bool on_context_thread()
-		{
+		static bool on_context_thread() {
 			return dx.context && (SDL_GetCurrentThreadID() == dx.thread);
 		}
 
@@ -290,51 +293,51 @@ namespace bb::gfx {
 
 		struct format_info {
 			bb::rhi::format neutral;
-			DXGI_FORMAT     texture, sampled, target;
-			uint32_t        bytes;  // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones.
-			bool            block;
-			bool            supported;
-		};
-		static const format_info format_infos[] = {
-			{ bb::rhi::format::rgba8, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, 4, false, true },
-			// An sRGB image is drawn to and read back through a view that does not convert, so the bytes in it stay as they were written: its texture is typeless.
-			{ bb::rhi::format::rgba8_srgb, DXGI_FORMAT_R8G8B8A8_TYPELESS, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_R8G8B8A8_UNORM, 4, false, true },
-			{ bb::rhi::format::a2bgr10, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, 4, false, true },
-			{ bb::rhi::format::rgba16f, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_R16G16B16A16_FLOAT, 8, false, true },
-			{ bb::rhi::format::rgba32f, DXGI_FORMAT_R32G32B32A32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT, 16, false, true },
-			{ bb::rhi::format::rg8, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8_UNORM, 2, false, true },
-			{ bb::rhi::format::r8, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8_UNORM, 1, false, true },
-			{ bb::rhi::format::r32f, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32_FLOAT, 4, false, true },
-			{ bb::rhi::format::d32f, DXGI_FORMAT_R32_TYPELESS, DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_D32_FLOAT, 4, false, true },
-			// The packed 16 bit formats have the bits where Vulkan has them (checked against the DXGI layouts); the two that Direct3D 11 has no layout for are not supported.
-			{ bb::rhi::format::r5g6b5, DXGI_FORMAT_B5G6R5_UNORM, DXGI_FORMAT_B5G6R5_UNORM, DXGI_FORMAT_B5G6R5_UNORM, 2, false, true },
-			{ bb::rhi::format::a1r5g5b5, DXGI_FORMAT_B5G5R5A1_UNORM, DXGI_FORMAT_B5G5R5A1_UNORM, DXGI_FORMAT_B5G5R5A1_UNORM, 2, false, true },
-			{ bb::rhi::format::r5g5b5a1, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, 2, false, false },
-			{ bb::rhi::format::r4g4b4a4, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, 2, false, false },
-			{ bb::rhi::format::b4g4r4a4, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, DXGI_FORMAT_UNKNOWN, 2, false, false },
-			{ bb::rhi::format::bc1, DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_UNKNOWN, 8, true, true },
-			{ bb::rhi::format::bc1_srgb, DXGI_FORMAT_BC1_UNORM_SRGB, DXGI_FORMAT_BC1_UNORM_SRGB, DXGI_FORMAT_UNKNOWN, 8, true, true },
-			{ bb::rhi::format::bc2, DXGI_FORMAT_BC2_UNORM, DXGI_FORMAT_BC2_UNORM, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc2_srgb, DXGI_FORMAT_BC2_UNORM_SRGB, DXGI_FORMAT_BC2_UNORM_SRGB, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc3, DXGI_FORMAT_BC3_UNORM, DXGI_FORMAT_BC3_UNORM, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc3_srgb, DXGI_FORMAT_BC3_UNORM_SRGB, DXGI_FORMAT_BC3_UNORM_SRGB, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc4, DXGI_FORMAT_BC4_UNORM, DXGI_FORMAT_BC4_UNORM, DXGI_FORMAT_UNKNOWN, 8, true, true },
-			{ bb::rhi::format::bc5, DXGI_FORMAT_BC5_UNORM, DXGI_FORMAT_BC5_UNORM, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc7, DXGI_FORMAT_BC7_UNORM, DXGI_FORMAT_BC7_UNORM, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			{ bb::rhi::format::bc7_srgb, DXGI_FORMAT_BC7_UNORM_SRGB, DXGI_FORMAT_BC7_UNORM_SRGB, DXGI_FORMAT_UNKNOWN, 16, true, true },
-			// Depth with stencil: the depth is sampled, the stencil is not.
-			{ bb::rhi::format::d32f_s8, DXGI_FORMAT_R32G8X24_TYPELESS, DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS, DXGI_FORMAT_D32_FLOAT_S8X24_UINT, 8, false, true },
-			{ bb::rhi::format::d24s8, DXGI_FORMAT_R24G8_TYPELESS, DXGI_FORMAT_R24_UNORM_X8_TYPELESS, DXGI_FORMAT_D24_UNORM_S8_UINT, 4, false, true },
-			{ bb::rhi::format::rg16f, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16G16_FLOAT, 4, false, true },
-			{ bb::rhi::format::r16f, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, 2, false, true },
-			{ bb::rhi::format::rg32f, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, DXGI_FORMAT_R32G32_FLOAT, 8, false, true },
-			{ bb::rhi::format::r16, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16_UNORM, 2, false, true },
-			{ bb::rhi::format::rg16, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16G16_UNORM, 4, false, true },
-			{ bb::rhi::format::rgba16, DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM, 8, false, true },
+			DXGI_FORMAT texture, sampled, target;
+			uint32_t bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones.
+			bool block;
+			bool supported;
 		};
 
-		static const format_info* info_of(bb::rhi::format format)
-		{
+		static const format_info format_infos[] = {
+			{     bb::rhi::format::rgba8,     DXGI_FORMAT_R8G8B8A8_UNORM,           DXGI_FORMAT_R8G8B8A8_UNORM,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
+			// An sRGB image is drawn to and read back through a view that does not convert, so the bytes in it stay as they were written: its texture is typeless.
+			{bb::rhi::format::rgba8_srgb,  DXGI_FORMAT_R8G8B8A8_TYPELESS,      DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
+			{   bb::rhi::format::a2bgr10,  DXGI_FORMAT_R10G10B10A2_UNORM,        DXGI_FORMAT_R10G10B10A2_UNORM,    DXGI_FORMAT_R10G10B10A2_UNORM,  4, false,  true},
+			{   bb::rhi::format::rgba16f, DXGI_FORMAT_R16G16B16A16_FLOAT,       DXGI_FORMAT_R16G16B16A16_FLOAT,   DXGI_FORMAT_R16G16B16A16_FLOAT,  8, false,  true},
+			{   bb::rhi::format::rgba32f, DXGI_FORMAT_R32G32B32A32_FLOAT,       DXGI_FORMAT_R32G32B32A32_FLOAT,   DXGI_FORMAT_R32G32B32A32_FLOAT, 16, false,  true},
+			{       bb::rhi::format::rg8,         DXGI_FORMAT_R8G8_UNORM,               DXGI_FORMAT_R8G8_UNORM,           DXGI_FORMAT_R8G8_UNORM,  2, false,  true},
+			{        bb::rhi::format::r8,           DXGI_FORMAT_R8_UNORM,                 DXGI_FORMAT_R8_UNORM,             DXGI_FORMAT_R8_UNORM,  1, false,  true},
+			{      bb::rhi::format::r32f,          DXGI_FORMAT_R32_FLOAT,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_R32_FLOAT,  4, false,  true},
+			{      bb::rhi::format::d32f,       DXGI_FORMAT_R32_TYPELESS,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_D32_FLOAT,  4, false,  true},
+			// The packed 16 bit formats have the bits where Vulkan has them (checked against the DXGI layouts); the two that Direct3D 11 has no layout for are not supported.
+			{    bb::rhi::format::r5g6b5,       DXGI_FORMAT_B5G6R5_UNORM,             DXGI_FORMAT_B5G6R5_UNORM,         DXGI_FORMAT_B5G6R5_UNORM,  2, false,  true},
+			{  bb::rhi::format::a1r5g5b5,     DXGI_FORMAT_B5G5R5A1_UNORM,           DXGI_FORMAT_B5G5R5A1_UNORM,       DXGI_FORMAT_B5G5R5A1_UNORM,  2, false,  true},
+			{  bb::rhi::format::r5g5b5a1,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{  bb::rhi::format::r4g4b4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{  bb::rhi::format::b4g4r4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{       bb::rhi::format::bc1,          DXGI_FORMAT_BC1_UNORM,                DXGI_FORMAT_BC1_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{  bb::rhi::format::bc1_srgb,     DXGI_FORMAT_BC1_UNORM_SRGB,           DXGI_FORMAT_BC1_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{       bb::rhi::format::bc2,          DXGI_FORMAT_BC2_UNORM,                DXGI_FORMAT_BC2_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  bb::rhi::format::bc2_srgb,     DXGI_FORMAT_BC2_UNORM_SRGB,           DXGI_FORMAT_BC2_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       bb::rhi::format::bc3,          DXGI_FORMAT_BC3_UNORM,                DXGI_FORMAT_BC3_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  bb::rhi::format::bc3_srgb,     DXGI_FORMAT_BC3_UNORM_SRGB,           DXGI_FORMAT_BC3_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       bb::rhi::format::bc4,          DXGI_FORMAT_BC4_UNORM,                DXGI_FORMAT_BC4_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{       bb::rhi::format::bc5,          DXGI_FORMAT_BC5_UNORM,                DXGI_FORMAT_BC5_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       bb::rhi::format::bc7,          DXGI_FORMAT_BC7_UNORM,                DXGI_FORMAT_BC7_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  bb::rhi::format::bc7_srgb,     DXGI_FORMAT_BC7_UNORM_SRGB,           DXGI_FORMAT_BC7_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			// Depth with stencil: the depth is sampled, the stencil is not.
+			{   bb::rhi::format::d32f_s8,  DXGI_FORMAT_R32G8X24_TYPELESS, DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS, DXGI_FORMAT_D32_FLOAT_S8X24_UINT,  8, false,  true},
+			{     bb::rhi::format::d24s8,     DXGI_FORMAT_R24G8_TYPELESS,    DXGI_FORMAT_R24_UNORM_X8_TYPELESS,    DXGI_FORMAT_D24_UNORM_S8_UINT,  4, false,  true},
+			{     bb::rhi::format::rg16f,       DXGI_FORMAT_R16G16_FLOAT,             DXGI_FORMAT_R16G16_FLOAT,         DXGI_FORMAT_R16G16_FLOAT,  4, false,  true},
+			{      bb::rhi::format::r16f,          DXGI_FORMAT_R16_FLOAT,                DXGI_FORMAT_R16_FLOAT,            DXGI_FORMAT_R16_FLOAT,  2, false,  true},
+			{     bb::rhi::format::rg32f,       DXGI_FORMAT_R32G32_FLOAT,             DXGI_FORMAT_R32G32_FLOAT,         DXGI_FORMAT_R32G32_FLOAT,  8, false,  true},
+			{       bb::rhi::format::r16,          DXGI_FORMAT_R16_UNORM,                DXGI_FORMAT_R16_UNORM,            DXGI_FORMAT_R16_UNORM,  2, false,  true},
+			{      bb::rhi::format::rg16,       DXGI_FORMAT_R16G16_UNORM,             DXGI_FORMAT_R16G16_UNORM,         DXGI_FORMAT_R16G16_UNORM,  4, false,  true},
+			{    bb::rhi::format::rgba16, DXGI_FORMAT_R16G16B16A16_UNORM,       DXGI_FORMAT_R16G16B16A16_UNORM,   DXGI_FORMAT_R16G16B16A16_UNORM,  8, false,  true},
+		};
+
+		static const format_info* info_of(bb::rhi::format format) {
 			for (const format_info& info : format_infos) {
 				if (info.neutral == format) {
 					return &info;
@@ -343,19 +346,28 @@ namespace bb::gfx {
 			return nullptr;
 		}
 
-		static bool is_srgb(bb::rhi::format f)
-		{
+		static bool is_srgb(bb::rhi::format f) {
 			return (f == bb::rhi::format::rgba8_srgb) || (f == bb::rhi::format::bc1_srgb) || (f == bb::rhi::format::bc2_srgb) || (f == bb::rhi::format::bc3_srgb) || (f == bb::rhi::format::bc7_srgb);
 		}
 
-		static d3d_image* image_of(uint64_t handle) { return reinterpret_cast<d3d_image*>(uintptr_t(handle)); }
-		static d3d_view*  view_of(uint64_t handle) { return reinterpret_cast<d3d_view*>(uintptr_t(handle)); }
-		static d3d_group* group_of(bb::rhi::binding_group g_) { return reinterpret_cast<d3d_group*>(uintptr_t(g_.id)); }
-		static d3d_buffer* buffer_of(uint64_t handle) { return reinterpret_cast<d3d_buffer*>(uintptr_t(handle)); }
+		static d3d_image* image_of(uint64_t handle) {
+			return reinterpret_cast<d3d_image*>(uintptr_t(handle));
+		}
+
+		static d3d_view* view_of(uint64_t handle) {
+			return reinterpret_cast<d3d_view*>(uintptr_t(handle));
+		}
+
+		static d3d_group* group_of(bb::rhi::binding_group g_) {
+			return reinterpret_cast<d3d_group*>(uintptr_t(g_.id));
+		}
+
+		static d3d_buffer* buffer_of(uint64_t handle) {
+			return reinterpret_cast<d3d_buffer*>(uintptr_t(handle));
+		}
 
 		// What a HRESULT that is not good does: a device that is gone is noted (the graphics are made again where a frame begins), anything else ends the program.
-		static void check(HRESULT result, const char* what)
-		{
+		static void check(HRESULT result, const char* what) {
 			if (result >= 0) {
 				return;
 			}
@@ -373,12 +385,12 @@ namespace bb::gfx {
 			fail(buffer);
 		}
 
-		static UINT subresource(uint32_t mip, uint32_t layer, uint32_t mips)
-		{
+		static UINT subresource(uint32_t mip, uint32_t layer, uint32_t mips) {
 			return D3D11CalcSubresource(mip, layer, mips);
 		}
-} // namespace d3d11_device
-using namespace d3d11_device;
+	} // namespace d3d11_device
+
+	using namespace d3d11_device;
 } // namespace bb::gfx
 
 namespace bb::gfx {
@@ -386,39 +398,38 @@ namespace bb::gfx {
 		// A shader made from the sources of code/runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
 		// has the registers that its reflection names (the fixed table of shaders/sources.hpp says what each stands for).
 		struct made_shader {
-			std::string                    text; // What it was compiled from, so that the same source and defines give the same shader.
-			std::string                    name;
-			std::vector<uint8_t>           dxbc;
+			std::string text; // What it was compiled from, so that the same source and defines give the same shader.
+			std::string name;
+			std::vector<uint8_t> dxbc;
 			std::vector<bb_d3d11_register> registers;
-			bb_d3d11_shader                info = {};
+			bb_d3d11_shader info = {};
 			// A shader with switches (BB_SWITCH in the source) is compiled once for each set of their values, when a pipeline
 			// first needs it: this one keeps what the versions are made from and the versions made so far.
-			std::string                            defines;
-			std::string                            user, user_name, user_defines; // The code of a custom shader (LoadShader) in it, its name and defines.
-			bool                                   has_user = false;
-			std::vector<std::pair<int, bool>>      switches; // The number of each and its default.
-			std::map<uint32_t, bb::rhi::shader>    versions; // By the bits of the values of the switches.
+			std::string defines;
+			std::string user, user_name, user_defines; // The code of a custom shader (LoadShader) in it, its name and defines.
+			bool has_user = false;
+			std::vector<std::pair<int, bool>> switches; // The number of each and its default.
+			std::map<uint32_t, bb::rhi::shader> versions; // By the bits of the values of the switches.
 		};
+
 		static std::deque<made_shader> made_shaders;
 
-		static const bb_d3d11_shader* shader_info(bb::rhi::shader s)
-		{
+		static const bb_d3d11_shader* shader_info(bb::rhi::shader s) {
 			size_t index = size_t(s.id - 1);
 			return &made_shaders[index].info;
 		}
 
 		// The switches that a shader declares (BB_SWITCH(name, id, default) at the start of a line, see bb_d3d11.h): their numbers and defaults.
-		static std::vector<std::pair<int, bool>> switches_of(const std::string& text)
-		{
+		static std::vector<std::pair<int, bool>> switches_of(const std::string& text) {
 			std::vector<std::pair<int, bool>> found;
 			for (size_t at = text.find("BB_SWITCH("); at != std::string::npos; at = text.find("BB_SWITCH(", at + 1)) {
 				size_t line = text.rfind('\n', at);
-				line        = (line == std::string::npos) ? 0 : line + 1;
+				line = (line == std::string::npos) ? 0 : line + 1;
 				if (text.find_first_not_of(" \t", line) != at) {
 					continue; // Not a declaration (the definition of the macro in the prelude, or a comment).
 				}
 				size_t first = text.find(',', at), second = (first == std::string::npos) ? first : text.find(',', first + 1);
-				size_t end   = (second == std::string::npos) ? second : text.find(')', second);
+				size_t end = (second == std::string::npos) ? second : text.find(')', second);
 				if (end == std::string::npos) {
 					continue;
 				}
@@ -431,34 +442,33 @@ namespace bb::gfx {
 
 		// A shader of code/runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
 		// pipeline (switched_version), unless compile_now. With log, a shader that does not compile gives 0 and the messages there.
-		static bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const bb::shader_text::user_code* user = nullptr, std::string* log = nullptr)
-		{
+		static bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const bb::shader_text::user_code* user = nullptr, std::string* log = nullptr) {
 			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, user);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
-					return bb::rhi::shader{ uint64_t(i + 1) };
+					return bb::rhi::shader{uint64_t(i + 1)};
 				}
 			}
 			std::vector<std::pair<int, bool>> switches = compile_now ? std::vector<std::pair<int, bool>>() : switches_of(text);
 			if (!switches.empty()) {
-				made_shader& made   = made_shaders.emplace_back();
-				made.text           = std::move(text);
-				made.name           = name;
-				made.defines        = defines ? defines : "";
-				made.has_user       = (user != nullptr);
-				made.user           = (user && user->code) ? user->code : "";
-				made.user_name      = (user && user->name) ? user->name : "";
-				made.user_defines   = (user && user->defines) ? user->defines : "";
-				made.switches       = std::move(switches);
-				made.info           = {};
-				made.info.name      = made.name.c_str();
-				made.info.stage     = stage;
-				return bb::rhi::shader{ uint64_t(made_shaders.size()) };
+				made_shader& made = made_shaders.emplace_back();
+				made.text = std::move(text);
+				made.name = name;
+				made.defines = defines ? defines : "";
+				made.has_user = (user != nullptr);
+				made.user = (user && user->code) ? user->code : "";
+				made.user_name = (user && user->name) ? user->name : "";
+				made.user_defines = (user && user->defines) ? user->defines : "";
+				made.switches = std::move(switches);
+				made.info = {};
+				made.info.name = made.name.c_str();
+				made.info.stage = stage;
+				return bb::rhi::shader{uint64_t(made_shaders.size())};
 			}
 			bb::d3dcompile::request request;
-			request.name    = name;
+			request.name = name;
 			request.profile = (stage == 'v') ? "vs_5_0" : ((stage == 'f') ? "ps_5_0" : "cs_5_0");
-			request.source  = text;
+			request.source = text;
 			bb::d3dcompile::result compiled = bb::d3dcompile::compile(request);
 			if (!compiled.ok && log) {
 				*log = compiled.log;
@@ -469,16 +479,16 @@ namespace bb::gfx {
 				fail("internal error: a shader of the runtime does not compile.");
 			}
 			std::vector<bb::d3dcompile::binding> bound;
-			std::vector<std::string>             inputs;
-			std::string                          why;
+			std::vector<std::string> inputs;
+			std::string why;
 			if (!bb::d3dcompile::bindings(compiled.bytecode, bound, &why, &inputs)) {
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				fail("internal error: what a shader reads is not known.");
 			}
 			made_shader& made = made_shaders.emplace_back();
-			made.text         = std::move(text);
-			made.name         = name;
-			made.dxbc         = std::move(compiled.bytecode);
+			made.text = std::move(text);
+			made.name = name;
+			made.dxbc = std::move(compiled.bytecode);
 			int push = -1, constants = -1;
 			for (const bb::d3dcompile::binding& entry : bound) {
 				uint32_t set = 0, binding = 0;
@@ -487,39 +497,58 @@ namespace bb::gfx {
 				} else if ((entry.kind == 'b') && (entry.reg == bb::shader_text::constants_register)) {
 					constants = entry.reg;
 				} else if (bb::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
-					made.registers.push_back({ int(set), int(binding), entry.kind, entry.reg });
+					made.registers.push_back({int(set), int(binding), entry.kind, entry.reg});
 				} else {
 					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shaders/sources.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
 					fail("internal error: a shader reads a register that the backend does not know.");
 				}
 			}
-			made.info                    = {};
-			made.info.name               = made.name.c_str();
-			made.info.stage              = stage;
-			made.info.dxbc               = made.dxbc.data();
-			made.info.dxbc_size          = made.dxbc.size();
-			made.info.registers          = made.registers.data();
-			made.info.register_count     = int(made.registers.size());
+			made.info = {};
+			made.info.name = made.name.c_str();
+			made.info.stage = stage;
+			made.info.dxbc = made.dxbc.data();
+			made.info.dxbc_size = made.dxbc.size();
+			made.info.registers = made.registers.data();
+			made.info.register_count = int(made.registers.size());
 			// The constants of the prelude (BB_CONSTANT) have the 4 bytes at 4 * id of b12: all that it has room for are filled, which
 			// gives the ones that the shader does not have values that nothing reads.
 			static const bb_d3d11_constant every_constant[] = {
-				{ 0, 'f', 0, 0 }, { 1, 'f', 4, 0 }, { 2, 'f', 8, 0 }, { 3, 'f', 12, 0 }, { 4, 'f', 16, 0 }, { 5, 'f', 20, 0 },
-				{ 6, 'f', 24, 0 }, { 7, 'f', 28, 0 }, { 8, 'f', 32, 0 }, { 9, 'f', 36, 0 }, { 10, 'f', 40, 0 }, { 11, 'f', 44, 0 },
-				{ 12, 'f', 48, 0 }, { 13, 'f', 52, 0 }, { 14, 'f', 56, 0 }, { 15, 'f', 60, 0 }, { 16, 'f', 64, 0 }, { 17, 'f', 68, 0 },
-				{ 18, 'f', 72, 0 }, { 19, 'f', 76, 0 }, { 20, 'f', 80, 0 }, { 21, 'f', 84, 0 }, { 22, 'f', 88, 0 }, { 23, 'f', 92, 0 },
+				{ 0, 'f',  0, 0},
+                { 1, 'f',  4, 0},
+                { 2, 'f',  8, 0},
+                { 3, 'f', 12, 0},
+                { 4, 'f', 16, 0},
+                { 5, 'f', 20, 0},
+                { 6, 'f', 24, 0},
+                { 7, 'f', 28, 0},
+                { 8, 'f', 32, 0},
+                { 9, 'f', 36, 0},
+                {10, 'f', 40, 0},
+                {11, 'f', 44, 0},
+                {12, 'f', 48, 0},
+                {13, 'f', 52, 0},
+                {14, 'f', 56, 0},
+                {15, 'f', 60, 0},
+                {16, 'f', 64, 0},
+                {17, 'f', 68, 0},
+                {18, 'f', 72, 0},
+                {19, 'f', 76, 0},
+                {20, 'f', 80, 0},
+                {21, 'f', 84, 0},
+                {22, 'f', 88, 0},
+                {23, 'f', 92, 0},
 			};
-			made.info.constants          = (constants >= 0) ? every_constant : nullptr;
-			made.info.constant_count     = (constants >= 0) ? int(std::size(every_constant)) : 0;
+			made.info.constants = (constants >= 0) ? every_constant : nullptr;
+			made.info.constant_count = (constants >= 0) ? int(std::size(every_constant)) : 0;
 			made.info.constants_register = constants;
-			made.info.push_register      = push;
+			made.info.push_register = push;
 			// A vertex shader that reads the number of its instance has the input BBINSTANCE (bb_d3d11.h), which the input layout fills.
 			made.info.uses_instance = std::find(inputs.begin(), inputs.end(), std::string("BBINSTANCE")) != inputs.end();
-			return bb::rhi::shader{ uint64_t(made_shaders.size()) };
+			return bb::rhi::shader{uint64_t(made_shaders.size())};
 		}
 
 		// The copy in system memory of a buffer (and of what was last sent of it), which starts at bb::vertex_alignment like the vertices copied into it.
-		static uint8_t* zeroed_aligned(size_t size)
-		{
+		static uint8_t* zeroed_aligned(size_t size) {
 			uint8_t* made = static_cast<uint8_t*>(bb_aligned_alloc(bb::vertex_alignment, size));
 			if (made) {
 				memset(made, 0, size);
@@ -536,13 +565,13 @@ namespace bb::gfx {
 		// The writes of mesh_write that wait for the next play, in order: bytes in the upload ring (at), or in the copy of the buffer (shadow, for big writes).
 		struct ring_copy {
 			struct d3d_buffer* to;
-			uint64_t           offset, size, at;
-			bool               shadow;
+			uint64_t offset, size, at;
+			bool shadow;
 		};
+
 		static std::vector<ring_copy> ring_copies;
 
-		static void ring_unmap()
-		{
+		static void ring_unmap() {
 			if (dx.upload_data) {
 				dx.context->Unmap(dx.upload_ring, 0);
 				dx.upload_data = nullptr;
@@ -550,14 +579,13 @@ namespace bb::gfx {
 		}
 
 		// A place for size bytes in the upload ring, which stays mapped (null if there is no ring). A full ring sends the writes that wait first, then is discarded.
-		static uint8_t* ring_take(uint64_t size, uint64_t& at)
-		{
+		static uint8_t* ring_take(uint64_t size, uint64_t& at) {
 			if (!dx.upload_ring) {
 				D3D11_BUFFER_DESC bd = {};
-				bd.ByteWidth         = UINT(upload_ring_bytes);
-				bd.Usage             = D3D11_USAGE_DYNAMIC;
-				bd.BindFlags         = D3D11_BIND_VERTEX_BUFFER; // A dynamic buffer needs one; it is never bound, only copied from.
-				bd.CPUAccessFlags    = D3D11_CPU_ACCESS_WRITE;
+				bd.ByteWidth = UINT(upload_ring_bytes);
+				bd.Usage = D3D11_USAGE_DYNAMIC;
+				bd.BindFlags = D3D11_BIND_VERTEX_BUFFER; // A dynamic buffer needs one; it is never bound, only copied from.
+				bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 				if (dx.device->CreateBuffer(&bd, nullptr, &dx.upload_ring) < 0) {
 					dx.upload_ring = nullptr;
 				}
@@ -586,36 +614,34 @@ namespace bb::gfx {
 			return dx.upload_data + at;
 		}
 
-		static void send_bytes(ID3D11Buffer* to, uint64_t offset, const uint8_t* data, uint64_t size)
-		{
+		static void send_bytes(ID3D11Buffer* to, uint64_t offset, const uint8_t* data, uint64_t size) {
 			if (!size) {
 				return;
 			}
-			uint64_t at    = 0;
+			uint64_t at = 0;
 			uint8_t* place = (size <= upload_ring_bytes / 4) ? ring_take(size, at) : nullptr;
 			if (!place) {
-				D3D11_BOX box = { UINT(offset), 0, 0, UINT(offset + size), 1, 1 };
+				D3D11_BOX box = {UINT(offset), 0, 0, UINT(offset + size), 1, 1};
 				dx.context->UpdateSubresource(to, 0, &box, data, 0, 0);
 				return;
 			}
 			memcpy(place, data, size_t(size));
 			ring_unmap();
-			D3D11_BOX box = { UINT(at), 0, 0, UINT(at + size), 1, 1 };
+			D3D11_BOX box = {UINT(at), 0, 0, UINT(at + size), 1, 1};
 			dx.context->CopySubresourceRegion(to, 0, UINT(offset), 0, 0, dx.upload_ring, 0, &box);
 		}
 
-		static void copy_ring_writes()
-		{
+		static void copy_ring_writes() {
 			ring_unmap();
 			for (const ring_copy& c : ring_copies) {
 				if (!c.to->gpu) {
 					continue;
 				}
 				if (c.shadow) {
-					D3D11_BOX box = { UINT(c.offset), 0, 0, UINT(c.offset + c.size), 1, 1 };
+					D3D11_BOX box = {UINT(c.offset), 0, 0, UINT(c.offset + c.size), 1, 1};
 					dx.context->UpdateSubresource(c.to->gpu, 0, &box, c.to->shadow + c.offset, 0, 0);
 				} else {
-					D3D11_BOX box = { UINT(c.at), 0, 0, UINT(c.at + c.size), 1, 1 };
+					D3D11_BOX box = {UINT(c.at), 0, 0, UINT(c.at + c.size), 1, 1};
 					dx.context->CopySubresourceRegion(c.to->gpu, 0, UINT(c.offset), 0, 0, dx.upload_ring, 0, &box);
 				}
 			}
@@ -625,8 +651,7 @@ namespace bb::gfx {
 		// Sends what changed of a buffer that the CPU writes to the buffer of the device, once per play: what the shadow holds is what the GPU reads. Where the tape binds the buffer is where this is called.
 		static std::mutex written_lock; // For d3d_buffer::written_from and written_to, which mesh_write changes from any thread.
 
-		static void sync_buffer(d3d_buffer* b)
-		{
+		static void sync_buffer(d3d_buffer* b) {
 			if (!b || !b->gpu || !b->shadow || (b->synced == dx.play_number)) {
 				return;
 			}
@@ -637,10 +662,10 @@ namespace bb::gfx {
 				uint64_t from, to;
 				{
 					std::lock_guard<std::mutex> guard(written_lock);
-					from            = b->written_from;
-					to              = std::min(b->written_to, b->size);
+					from = b->written_from;
+					to = std::min(b->written_to, b->size);
 					b->written_from = UINT64_MAX;
-					b->written_to   = 0;
+					b->written_to = 0;
 				}
 				if (to > from) {
 					send_bytes(b->gpu, from, b->shadow + from, to - from);
@@ -651,9 +676,9 @@ namespace bb::gfx {
 				b->sent = zeroed_aligned(size_t(b->size) + 1);
 			}
 			constexpr uint64_t chunk = 4096;
-			bool               first = true;
-			uint64_t           from = 0, to = 0; // The run of chunks that differs.
-			auto               flush = [&] {
+			bool first = true;
+			uint64_t from = 0, to = 0; // The run of chunks that differs.
+			auto flush = [&] {
 				if (to > from) {
 					if (b->constant) {
 						dx.context->UpdateSubresource(b->gpu, 0, nullptr, b->shadow, 0, 0);
@@ -675,36 +700,34 @@ namespace bb::gfx {
 					} else {
 						flush();
 						from = at;
-						to   = at + n;
+						to = at + n;
 					}
 				}
 			}
 			flush();
 		}
 
-		static ID3D11ShaderResourceView* buffer_srv(d3d_buffer* b)
-		{
+		static ID3D11ShaderResourceView* buffer_srv(d3d_buffer* b) {
 			if (!b->srv && b->gpu) {
 				D3D11_SHADER_RESOURCE_VIEW_DESC desc = {};
-				desc.Format                          = DXGI_FORMAT_R32_TYPELESS;
-				desc.ViewDimension                   = D3D11_SRV_DIMENSION_BUFFEREX;
-				desc.BufferEx.FirstElement           = 0;
-				desc.BufferEx.NumElements            = UINT(b->size / 4);
-				desc.BufferEx.Flags                  = D3D11_BUFFEREX_SRV_FLAG_RAW;
+				desc.Format = DXGI_FORMAT_R32_TYPELESS;
+				desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+				desc.BufferEx.FirstElement = 0;
+				desc.BufferEx.NumElements = UINT(b->size / 4);
+				desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
 				check(dx.device->CreateShaderResourceView(b->gpu, &desc, &b->srv), "CreateShaderResourceView (buffer)");
 			}
 			return b->srv;
 		}
 
-		static ID3D11UnorderedAccessView* buffer_uav(d3d_buffer* b)
-		{
+		static ID3D11UnorderedAccessView* buffer_uav(d3d_buffer* b) {
 			if (!b->uav && b->gpu) {
 				D3D11_UNORDERED_ACCESS_VIEW_DESC desc = {};
-				desc.Format                           = DXGI_FORMAT_R32_TYPELESS;
-				desc.ViewDimension                    = D3D11_UAV_DIMENSION_BUFFER;
-				desc.Buffer.FirstElement              = 0;
-				desc.Buffer.NumElements               = UINT(b->size / 4);
-				desc.Buffer.Flags                     = D3D11_BUFFER_UAV_FLAG_RAW;
+				desc.Format = DXGI_FORMAT_R32_TYPELESS;
+				desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+				desc.Buffer.FirstElement = 0;
+				desc.Buffer.NumElements = UINT(b->size / 4);
+				desc.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
 				check(dx.device->CreateUnorderedAccessView(b->gpu, &desc, &b->uav), "CreateUnorderedAccessView (buffer)");
 			}
 			return b->uav;
@@ -712,47 +735,67 @@ namespace bb::gfx {
 
 		enum class stage_kind { vertex, pixel, compute };
 
-		static void set_cbuffer(stage_kind stage, UINT reg, ID3D11Buffer* buffer, UINT first, UINT count)
-		{
+		static void set_cbuffer(stage_kind stage, UINT reg, ID3D11Buffer* buffer, UINT first, UINT count) {
 			ID3D11DeviceContext1* c1 = dx.context1;
 			switch (stage) {
 			case stage_kind::vertex:
-				if (c1 && count) { c1->VSSetConstantBuffers1(reg, 1, &buffer, &first, &count); } else { dx.context->VSSetConstantBuffers(reg, 1, &buffer); }
+				if (c1 && count) {
+					c1->VSSetConstantBuffers1(reg, 1, &buffer, &first, &count);
+				} else {
+					dx.context->VSSetConstantBuffers(reg, 1, &buffer);
+				}
 				break;
 			case stage_kind::pixel:
-				if (c1 && count) { c1->PSSetConstantBuffers1(reg, 1, &buffer, &first, &count); } else { dx.context->PSSetConstantBuffers(reg, 1, &buffer); }
+				if (c1 && count) {
+					c1->PSSetConstantBuffers1(reg, 1, &buffer, &first, &count);
+				} else {
+					dx.context->PSSetConstantBuffers(reg, 1, &buffer);
+				}
 				break;
 			case stage_kind::compute:
-				if (c1 && count) { c1->CSSetConstantBuffers1(reg, 1, &buffer, &first, &count); } else { dx.context->CSSetConstantBuffers(reg, 1, &buffer); }
+				if (c1 && count) {
+					c1->CSSetConstantBuffers1(reg, 1, &buffer, &first, &count);
+				} else {
+					dx.context->CSSetConstantBuffers(reg, 1, &buffer);
+				}
 				break;
 			}
 		}
 
-		static void set_srv(stage_kind stage, UINT reg, ID3D11ShaderResourceView* srv)
-		{
+		static void set_srv(stage_kind stage, UINT reg, ID3D11ShaderResourceView* srv) {
 			switch (stage) {
-			case stage_kind::vertex: dx.context->VSSetShaderResources(reg, 1, &srv); break;
-			case stage_kind::pixel: dx.context->PSSetShaderResources(reg, 1, &srv); break;
-			case stage_kind::compute: dx.context->CSSetShaderResources(reg, 1, &srv); break;
+			case stage_kind::vertex:
+				dx.context->VSSetShaderResources(reg, 1, &srv);
+				break;
+			case stage_kind::pixel:
+				dx.context->PSSetShaderResources(reg, 1, &srv);
+				break;
+			case stage_kind::compute:
+				dx.context->CSSetShaderResources(reg, 1, &srv);
+				break;
 			}
 		}
 
-		static void set_sampler(stage_kind stage, UINT reg, ID3D11SamplerState* sampler)
-		{
+		static void set_sampler(stage_kind stage, UINT reg, ID3D11SamplerState* sampler) {
 			switch (stage) {
-			case stage_kind::vertex: dx.context->VSSetSamplers(reg, 1, &sampler); break;
-			case stage_kind::pixel: dx.context->PSSetSamplers(reg, 1, &sampler); break;
-			case stage_kind::compute: dx.context->CSSetSamplers(reg, 1, &sampler); break;
+			case stage_kind::vertex:
+				dx.context->VSSetSamplers(reg, 1, &sampler);
+				break;
+			case stage_kind::pixel:
+				dx.context->PSSetSamplers(reg, 1, &sampler);
+				break;
+			case stage_kind::compute:
+				dx.context->CSSetSamplers(reg, 1, &sampler);
+				break;
 			}
 		}
 
 		// Binds what a shader reads from the groups, through the registers of its table: textures and buffers as SRVs, samplers, constant buffers (a scene's uniform block from its offset), UAVs.
-		static void apply_bindings(stage_kind stage, const bb_d3d11_shader* info, ID3D11Buffer* own_constants, d3d_group** groups, const uint32_t* offsets)
-		{
+		static void apply_bindings(stage_kind stage, const bb_d3d11_shader* info, ID3D11Buffer* own_constants, d3d_group** groups, const uint32_t* offsets) {
 			static const d3d_slot nothing;
 			for (int i = 0; i < info->register_count; i++) {
-				const bb_d3d11_register& r    = info->registers[i];
-				const d3d_slot&          slot = ((r.set < 5) && groups[r.set]) ? groups[r.set]->slots[r.binding] : nothing;
+				const bb_d3d11_register& r = info->registers[i];
+				const d3d_slot& slot = ((r.set < 5) && groups[r.set]) ? groups[r.set]->slots[r.binding] : nothing;
 				switch (r.kind) {
 				case 't':
 					if (slot.buffer) {
@@ -762,14 +805,16 @@ namespace bb::gfx {
 						set_srv(stage, UINT(r.reg), slot.srv);
 					}
 					break;
-				case 's': set_sampler(stage, UINT(r.reg), slot.sampler); break;
+				case 's':
+					set_sampler(stage, UINT(r.reg), slot.sampler);
+					break;
 				case 'b':
 					if (slot.buffer) {
 						sync_buffer(slot.buffer);
 						uint64_t offset = offsets ? offsets[r.set] : 0;
-						uint64_t bytes  = slot.size ? slot.size : (slot.buffer->size - offset);
-						bytes           = std::min<uint64_t>((bytes + 255) & ~uint64_t(255), slot.buffer->size - offset);
-						bytes           = std::min<uint64_t>(bytes, 65536);
+						uint64_t bytes = slot.size ? slot.size : (slot.buffer->size - offset);
+						bytes = std::min<uint64_t>((bytes + 255) & ~uint64_t(255), slot.buffer->size - offset);
+						bytes = std::min<uint64_t>(bytes, 65536);
 						set_cbuffer(stage, UINT(r.reg), slot.buffer->gpu, UINT(offset / 16), UINT(bytes / 16));
 					} else {
 						set_cbuffer(stage, UINT(r.reg), nullptr, 0, 0);
@@ -792,8 +837,7 @@ namespace bb::gfx {
 			}
 		}
 
-		static void upload_push_constants()
-		{
+		static void upload_push_constants() {
 			if (dx.push_dirty) {
 				D3D11_MAPPED_SUBRESOURCE mapped;
 				check(dx.context->Map(dx.push_buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map (push constants)");
@@ -804,11 +848,12 @@ namespace bb::gfx {
 		}
 
 		// The depth and stencil state of a 3D draw (the stencil only in a pass with stencil), made the first time that it is needed. The reference is not part of it.
-		static ID3D11DepthStencilState* depth_state_for()
-		{
-			const bool                    stencil = dx.pass_stencil && dx.stencil.enable;
-			const bb::rhi::stencil_state& st      = dx.stencil;
-			auto face_bits = [](const bb::rhi::stencil_face& f) { return uint64_t(f.compare) | (uint64_t(f.fail) << 3) | (uint64_t(f.depth_fail) << 6) | (uint64_t(f.pass) << 9); };
+		static ID3D11DepthStencilState* depth_state_for() {
+			const bool stencil = dx.pass_stencil && dx.stencil.enable;
+			const bb::rhi::stencil_state& st = dx.stencil;
+			auto face_bits = [](const bb::rhi::stencil_face& f) {
+				return uint64_t(f.compare) | (uint64_t(f.fail) << 3) | (uint64_t(f.depth_fail) << 6) | (uint64_t(f.pass) << 9);
+			};
 			uint64_t key = (dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u) | (uint64_t(dx.depth_compare) << 2) | (stencil ? 32u : 0u);
 			if (stencil) {
 				key |= face_bits(st.front) << 6;
@@ -822,56 +867,54 @@ namespace bb::gfx {
 			}
 			auto face = [](const bb::rhi::stencil_face& f) {
 				D3D11_DEPTH_STENCILOP_DESC out = {};
-				out.StencilFailOp      = D3D11_STENCIL_OP(int(f.fail) + 1); // The same order, from 1.
+				out.StencilFailOp = D3D11_STENCIL_OP(int(f.fail) + 1); // The same order, from 1.
 				out.StencilDepthFailOp = D3D11_STENCIL_OP(int(f.depth_fail) + 1);
-				out.StencilPassOp      = D3D11_STENCIL_OP(int(f.pass) + 1);
-				out.StencilFunc        = D3D11_COMPARISON_FUNC(int(f.compare) + 1);
+				out.StencilPassOp = D3D11_STENCIL_OP(int(f.pass) + 1);
+				out.StencilFunc = D3D11_COMPARISON_FUNC(int(f.compare) + 1);
 				return out;
 			};
 			D3D11_DEPTH_STENCIL_DESC ds = {};
-			ds.DepthEnable              = dx.depth_test ? TRUE : FALSE;
-			ds.DepthWriteMask           = dx.depth_write ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+			ds.DepthEnable = dx.depth_test ? TRUE : FALSE;
+			ds.DepthWriteMask = dx.depth_write ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
 			// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. The comparisons are in the same order, from 1.
-			ds.DepthFunc                = D3D11_COMPARISON_FUNC(int(dx.depth_compare) + 1);
-			ds.StencilEnable            = stencil ? TRUE : FALSE;
-			ds.StencilReadMask          = stencil ? st.read_mask : 0xFF;
-			ds.StencilWriteMask         = stencil ? st.write_mask : 0xFF;
-			ds.FrontFace                = face(stencil ? st.front : bb::rhi::stencil_face());
-			ds.BackFace                 = face(stencil ? st.back : bb::rhi::stencil_face());
+			ds.DepthFunc = D3D11_COMPARISON_FUNC(int(dx.depth_compare) + 1);
+			ds.StencilEnable = stencil ? TRUE : FALSE;
+			ds.StencilReadMask = stencil ? st.read_mask : 0xFF;
+			ds.StencilWriteMask = stencil ? st.write_mask : 0xFF;
+			ds.FrontFace = face(stencil ? st.front : bb::rhi::stencil_face());
+			ds.BackFace = face(stencil ? st.back : bb::rhi::stencil_face());
 			ID3D11DepthStencilState* made = nullptr;
 			check(dx.device->CreateDepthStencilState(&ds, &made), "CreateDepthStencilState (3D)");
 			return dx.stencil_states[key] = made;
 		}
 
 		// The rasterizer state of a 3D draw: its culling, wireframe and depth bias (the constant in whole steps, as Direct3D 11 takes it), made the first time that it is needed.
-		static ID3D11RasterizerState* raster_state_for(bool wire)
-		{
-			const INT bias  = INT(lroundf(dx.bias_constant));
-			float     slope = dx.bias_slope;
-			uint32_t  slope_bits;
+		static ID3D11RasterizerState* raster_state_for(bool wire) {
+			const INT bias = INT(lroundf(dx.bias_constant));
+			float slope = dx.bias_slope;
+			uint32_t slope_bits;
 			memcpy(&slope_bits, &slope, sizeof(slope_bits));
-			const uint64_t key    = (uint64_t(uint32_t(bias)) << 32) | slope_bits;
-			auto&          states = dx.raster_states[uint32_t(dx.cull) + (wire ? 3 : 0)];
-			auto           found  = states.find(key);
+			const uint64_t key = (uint64_t(uint32_t(bias)) << 32) | slope_bits;
+			auto& states = dx.raster_states[uint32_t(dx.cull) + (wire ? 3 : 0)];
+			auto found = states.find(key);
 			if (found != states.end()) {
 				return found->second;
 			}
 			D3D11_RASTERIZER_DESC rs = {};
-			rs.FillMode              = wire ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
-			rs.CullMode              = (dx.cull == bb::rhi::cull_mode::none) ? D3D11_CULL_NONE : ((dx.cull == bb::rhi::cull_mode::front) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
+			rs.FillMode = wire ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
+			rs.CullMode = (dx.cull == bb::rhi::cull_mode::none) ? D3D11_CULL_NONE : ((dx.cull == bb::rhi::cull_mode::front) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
 			rs.FrontCounterClockwise = FALSE; // As in build_pipeline.
-			rs.DepthBias             = bias;
-			rs.SlopeScaledDepthBias  = slope;
-			rs.DepthClipEnable       = TRUE;
-			rs.ScissorEnable         = TRUE;
+			rs.DepthBias = bias;
+			rs.SlopeScaledDepthBias = slope;
+			rs.DepthClipEnable = TRUE;
+			rs.ScissorEnable = TRUE;
 			ID3D11RasterizerState* made = nullptr;
 			check(dx.device->CreateRasterizerState(&rs, &made), "CreateRasterizerState (3D)");
 			return states[key] = made;
 		}
 
 		// The blend state of a pipeline with the color mask of set_color_mask on its colour attachment 0 (a 3D pipeline), made the first time that it is needed.
-		static ID3D11BlendState* blend_state_for(const d3d_pipeline* p)
-		{
+		static ID3D11BlendState* blend_state_for(const d3d_pipeline* p) {
 			const uint8_t mask = dx.color_mask & 15;
 			if (!p->desc.depth || (mask == 15)) {
 				return p->blend;
@@ -886,8 +929,7 @@ namespace bb::gfx {
 		}
 
 		// Readies everything for a draw of the pipeline that is bound.
-		static void apply_draw_state(bool indexed, uint32_t instance_end)
-		{
+		static void apply_draw_state(bool indexed, uint32_t instance_end) {
 			const d3d_pipeline* p = dx.pipeline;
 			ID3D11DeviceContext* c = dx.context;
 			upload_push_constants();
@@ -904,8 +946,8 @@ namespace bb::gfx {
 				c->RSSetState(p->raster[p->desc.wire ? 3 : 0]);
 			}
 			if (p->desc.vertices != bb::rhi::vertex_layout::none) {
-				const bool lines  = p->desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
-				UINT       stride = (p->desc.vertices == bb::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(bb::vertex3d_wide)) : UINT(sizeof(bb::vertex3d)));
+				const bool lines = p->desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
+				UINT stride = (p->desc.vertices == bb::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(bb::vertex3d_wide)) : UINT(sizeof(bb::vertex3d)));
 				UINT offset = 0;
 				sync_buffer(dx.vertex_buffer);
 				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu : nullptr;
@@ -923,17 +965,17 @@ namespace bb::gfx {
 							size *= 2;
 						}
 						release(dx.ramp);
-			dx.ramp_count = 0;
+						dx.ramp_count = 0;
 						std::vector<uint32_t> numbers(size);
 						for (uint32_t i = 0; i < size; i++) {
 							numbers[i] = i;
 						}
-						dx.ramp_count               = size;
-						D3D11_BUFFER_DESC bd        = {};
-						bd.ByteWidth                = size * 4;
-						bd.Usage                    = D3D11_USAGE_IMMUTABLE;
-						bd.BindFlags                = D3D11_BIND_VERTEX_BUFFER;
-						D3D11_SUBRESOURCE_DATA init = { numbers.data(), 0, 0 };
+						dx.ramp_count = size;
+						D3D11_BUFFER_DESC bd = {};
+						bd.ByteWidth = size * 4;
+						bd.Usage = D3D11_USAGE_IMMUTABLE;
+						bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+						D3D11_SUBRESOURCE_DATA init = {numbers.data(), 0, 0};
 						check(dx.device->CreateBuffer(&bd, &init, &dx.ramp), "CreateBuffer (instance numbers)");
 					}
 					UINT ramp_stride = 4;
@@ -948,8 +990,7 @@ namespace bb::gfx {
 			apply_bindings(stage_kind::pixel, p->psi, p->ps_constants, dx.groups, dx.offsets);
 		}
 
-		static void restore_viewports()
-		{
+		static void restore_viewports() {
 			if (dx.view_count > 1) {
 				dx.context->RSSetViewports(dx.view_count, dx.views);
 				dx.context->RSSetScissorRects(dx.view_count, dx.view_rects);
@@ -960,8 +1001,7 @@ namespace bb::gfx {
 		}
 
 		// The viewport, scissor and render targets of the pass, sent again (a draw that the backend made itself, such as the copy of a picture, changed them).
-		static void apply_pass_state()
-		{
+		static void apply_pass_state() {
 			ID3D11RenderTargetView* rtvs[4] = {};
 			for (uint32_t i = 0; i < dx.color_count; i++) {
 				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv : nullptr;
@@ -971,8 +1011,7 @@ namespace bb::gfx {
 			restore_viewports();
 		}
 
-		static void unbind_resources()
-		{
+		static void unbind_resources() {
 			ID3D11ShaderResourceView* none[16] = {};
 			dx.context->VSSetShaderResources(0, 16, none);
 			dx.context->PSSetShaderResources(0, 16, none);
@@ -980,106 +1019,142 @@ namespace bb::gfx {
 		}
 
 		static D3D11_BLEND d3d_blend(bb::rhi::blend_factor f);
+
 		// The factors of the alpha channel may not be the "color" ones in Direct3D 11: the alpha of the source or of the destination is what they mean for alpha anyway.
-		static D3D11_BLEND d3d_blend_alpha(bb::rhi::blend_factor f)
-		{
+		static D3D11_BLEND d3d_blend_alpha(bb::rhi::blend_factor f) {
 			switch (f) {
-			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_ALPHA;
-			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_ALPHA;
-			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_ONE; // The factor (f, f, f, 1) is 1 for alpha.
-			default: break;
+			case bb::rhi::blend_factor::src_color:
+				return D3D11_BLEND_SRC_ALPHA;
+			case bb::rhi::blend_factor::dst_color:
+				return D3D11_BLEND_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_src_color:
+				return D3D11_BLEND_INV_SRC_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color:
+				return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::src_alpha_saturate:
+				return D3D11_BLEND_ONE; // The factor (f, f, f, 1) is 1 for alpha.
+			default:
+				break;
 			}
 			return d3d_blend(f);
 		}
 
-		static D3D11_BLEND d3d_blend(bb::rhi::blend_factor f)
-		{
+		static D3D11_BLEND d3d_blend(bb::rhi::blend_factor f) {
 			switch (f) {
-			case bb::rhi::blend_factor::zero: return D3D11_BLEND_ZERO;
-			case bb::rhi::blend_factor::one: return D3D11_BLEND_ONE;
-			case bb::rhi::blend_factor::src_alpha: return D3D11_BLEND_SRC_ALPHA;
-			case bb::rhi::blend_factor::one_minus_src_alpha: return D3D11_BLEND_INV_SRC_ALPHA;
-			case bb::rhi::blend_factor::src_color: return D3D11_BLEND_SRC_COLOR;
-			case bb::rhi::blend_factor::dst_color: return D3D11_BLEND_DEST_COLOR;
-			case bb::rhi::blend_factor::one_minus_src_color: return D3D11_BLEND_INV_SRC_COLOR;
-			case bb::rhi::blend_factor::dst_alpha: return D3D11_BLEND_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_alpha: return D3D11_BLEND_INV_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_color: return D3D11_BLEND_INV_DEST_COLOR;
-			case bb::rhi::blend_factor::src_alpha_saturate: return D3D11_BLEND_SRC_ALPHA_SAT;
-			case bb::rhi::blend_factor::constant: return D3D11_BLEND_BLEND_FACTOR;
-			case bb::rhi::blend_factor::one_minus_constant: return D3D11_BLEND_INV_BLEND_FACTOR;
+			case bb::rhi::blend_factor::zero:
+				return D3D11_BLEND_ZERO;
+			case bb::rhi::blend_factor::one:
+				return D3D11_BLEND_ONE;
+			case bb::rhi::blend_factor::src_alpha:
+				return D3D11_BLEND_SRC_ALPHA;
+			case bb::rhi::blend_factor::one_minus_src_alpha:
+				return D3D11_BLEND_INV_SRC_ALPHA;
+			case bb::rhi::blend_factor::src_color:
+				return D3D11_BLEND_SRC_COLOR;
+			case bb::rhi::blend_factor::dst_color:
+				return D3D11_BLEND_DEST_COLOR;
+			case bb::rhi::blend_factor::one_minus_src_color:
+				return D3D11_BLEND_INV_SRC_COLOR;
+			case bb::rhi::blend_factor::dst_alpha:
+				return D3D11_BLEND_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_alpha:
+				return D3D11_BLEND_INV_DEST_ALPHA;
+			case bb::rhi::blend_factor::one_minus_dst_color:
+				return D3D11_BLEND_INV_DEST_COLOR;
+			case bb::rhi::blend_factor::src_alpha_saturate:
+				return D3D11_BLEND_SRC_ALPHA_SAT;
+			case bb::rhi::blend_factor::constant:
+				return D3D11_BLEND_BLEND_FACTOR;
+			case bb::rhi::blend_factor::one_minus_constant:
+				return D3D11_BLEND_INV_BLEND_FACTOR;
 			}
 			return D3D11_BLEND_ZERO;
 		}
 
-		static D3D11_BLEND_OP d3d_blend_op(bb::rhi::blend_op op)
-		{
+		static D3D11_BLEND_OP d3d_blend_op(bb::rhi::blend_op op) {
 			switch (op) {
-			case bb::rhi::blend_op::add: return D3D11_BLEND_OP_ADD;
-			case bb::rhi::blend_op::subtract: return D3D11_BLEND_OP_SUBTRACT;
-			case bb::rhi::blend_op::reverse_subtract: return D3D11_BLEND_OP_REV_SUBTRACT;
-			case bb::rhi::blend_op::min: return D3D11_BLEND_OP_MIN;
-			case bb::rhi::blend_op::max: return D3D11_BLEND_OP_MAX;
+			case bb::rhi::blend_op::add:
+				return D3D11_BLEND_OP_ADD;
+			case bb::rhi::blend_op::subtract:
+				return D3D11_BLEND_OP_SUBTRACT;
+			case bb::rhi::blend_op::reverse_subtract:
+				return D3D11_BLEND_OP_REV_SUBTRACT;
+			case bb::rhi::blend_op::min:
+				return D3D11_BLEND_OP_MIN;
+			case bb::rhi::blend_op::max:
+				return D3D11_BLEND_OP_MAX;
 			}
 			return D3D11_BLEND_OP_ADD;
 		}
 
-		static ID3D11DeviceChild* shader_object(bb::rhi::shader s, stage_kind kind)
-		{
-			uint64_t key   = (s.id << 2) | uint64_t(kind);
-			auto     found = shader_objects.find(key);
+		static ID3D11DeviceChild* shader_object(bb::rhi::shader s, stage_kind kind) {
+			uint64_t key = (s.id << 2) | uint64_t(kind);
+			auto found = shader_objects.find(key);
 			if (found != shader_objects.end()) {
 				return found->second;
 			}
-			const bb_d3d11_shader* info   = shader_info(s);
-			ID3D11DeviceChild*     object = nullptr;
+			const bb_d3d11_shader* info = shader_info(s);
+			ID3D11DeviceChild* object = nullptr;
 			switch (kind) {
-			case stage_kind::vertex: check(dx.device->CreateVertexShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11VertexShader**>(&object)), "CreateVertexShader"); break;
-			case stage_kind::pixel: check(dx.device->CreatePixelShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11PixelShader**>(&object)), "CreatePixelShader"); break;
-			case stage_kind::compute: check(dx.device->CreateComputeShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11ComputeShader**>(&object)), "CreateComputeShader"); break;
+			case stage_kind::vertex:
+				check(dx.device->CreateVertexShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11VertexShader**>(&object)), "CreateVertexShader");
+				break;
+			case stage_kind::pixel:
+				check(dx.device->CreatePixelShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11PixelShader**>(&object)), "CreatePixelShader");
+				break;
+			case stage_kind::compute:
+				check(dx.device->CreateComputeShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11ComputeShader**>(&object)), "CreateComputeShader");
+				break;
 			}
 			shader_objects[key] = object;
 			return object;
 		}
 
 		// The value of a constant of a shader (the numbers of BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs: the vertex shader has the limits, the fragment shader the rest), as the bits of a 4 byte member of bb_constants.
-		static uint32_t constant_bits(const bb::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback)
-		{
-			auto bits_f = [](float f) { return std::bit_cast<uint32_t>(f); };
+		static uint32_t constant_bits(const bb::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback) {
+			auto bits_f = [](float f) {
+				return std::bit_cast<uint32_t>(f);
+			};
 			if (!fragment) {
 				return (id == 0) ? bits_f(k.limit[0]) : ((id == 1) ? bits_f(k.limit[1]) : ((id == 22) ? (k.merged ? 1u : 0u) : fallback));
 			}
-			if (id == 0) return k.dither ? 1u : 0u;
-			if ((id >= 1) && (id <= 5)) return bits_f(k.factor[id - 1]);
-			if (id == 6) return bits_f(k.limit[0]);
-			if (id == 7) return bits_f(k.limit[1]);
-			if ((id >= 8) && (id <= 10)) return bits_f(k.scale[size_t(id - 8)]);
-			if (id == 11) return k.palette ? 1u : 0u;
-			if (id == 12) return bits_f(k.bayer_levels);
-			if (id == 20) return bits_f(k.multiply);
-			if (id == 21) return k.layers ? 1u : 0u;
+			if (id == 0)
+				return k.dither ? 1u : 0u;
+			if ((id >= 1) && (id <= 5))
+				return bits_f(k.factor[id - 1]);
+			if (id == 6)
+				return bits_f(k.limit[0]);
+			if (id == 7)
+				return bits_f(k.limit[1]);
+			if ((id >= 8) && (id <= 10))
+				return bits_f(k.scale[size_t(id - 8)]);
+			if (id == 11)
+				return k.palette ? 1u : 0u;
+			if (id == 12)
+				return bits_f(k.bayer_levels);
+			if (id == 20)
+				return bits_f(k.multiply);
+			if (id == 21)
+				return k.layers ? 1u : 0u;
 			return fallback;
 		}
 
-		static ID3D11Buffer* make_constants(const bb_d3d11_shader* info, const bb::rhi::pipeline_desc& desc, bool fragment)
-		{
+		static ID3D11Buffer* make_constants(const bb_d3d11_shader* info, const bb::rhi::pipeline_desc& desc, bool fragment) {
 			if (info->constants_register < 0 || info->constant_count == 0) {
 				return nullptr;
 			}
 			uint32_t data[64] = {};
-			uint32_t bytes    = 16;
+			uint32_t bytes = 16;
 			for (int i = 0; i < info->constant_count; i++) {
 				const bb_d3d11_constant& c = info->constants[i];
-				data[c.offset / 4]         = desc.has_constants ? constant_bits(desc.constants, c.id, fragment, c.bits) : c.bits;
-				bytes                      = std::max<uint32_t>(bytes, (uint32_t(c.offset) + 4 + 15) & ~15u);
+				data[c.offset / 4] = desc.has_constants ? constant_bits(desc.constants, c.id, fragment, c.bits) : c.bits;
+				bytes = std::max<uint32_t>(bytes, (uint32_t(c.offset) + 4 + 15) & ~15u);
 			}
-			D3D11_BUFFER_DESC bd  = {};
-			bd.ByteWidth          = bytes;
-			bd.Usage              = D3D11_USAGE_IMMUTABLE;
-			bd.BindFlags          = D3D11_BIND_CONSTANT_BUFFER;
-			D3D11_SUBRESOURCE_DATA init = { data, 0, 0 };
+			D3D11_BUFFER_DESC bd = {};
+			bd.ByteWidth = bytes;
+			bd.Usage = D3D11_USAGE_IMMUTABLE;
+			bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+			D3D11_SUBRESOURCE_DATA init = {data, 0, 0};
 			ID3D11Buffer* buffer = nullptr;
 			check(dx.device->CreateBuffer(&bd, &init, &buffer), "CreateBuffer (constants)");
 			return buffer;
@@ -1087,15 +1162,14 @@ namespace bb::gfx {
 
 		// The version of a shader with switches for the constants of a pipeline: compiled with a define for each switch (BB_SWITCH_<id>,
 		// see bb_d3d11.h) the first time it is needed. A shader without switches is itself.
-		static bb::rhi::shader switched_version(bb::rhi::shader s, const bb::rhi::pipeline_desc& desc, bool fragment)
-		{
+		static bb::rhi::shader switched_version(bb::rhi::shader s, const bb::rhi::pipeline_desc& desc, bool fragment) {
 			size_t index = size_t(s.id - 1);
 			if (made_shaders[index].switches.empty()) {
 				return s;
 			}
 			made_shader& made = made_shaders[index];
-			uint32_t     bits = 0;
-			std::string  defines = made.defines;
+			uint32_t bits = 0;
+			std::string defines = made.defines;
 			for (size_t i = 0; i < made.switches.size(); i++) {
 				auto [id, fallback] = made.switches[i];
 				bool on = desc.has_constants ? (constant_bits(desc.constants, id, fragment, fallback ? 1u : 0u) != 0) : fallback;
@@ -1106,32 +1180,31 @@ namespace bb::gfx {
 			if (found != made.versions.end()) {
 				return found->second;
 			}
-			std::string     name    = made.name; // made_shaders grows, but a deque keeps its entries where they are.
-			char            stage   = made.info.stage;
-			bb::shader_text::user_code user = { made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str() };
+			std::string name = made.name; // made_shaders grows, but a deque keeps its entries where they are.
+			char stage = made.info.stage;
+			bb::shader_text::user_code user = {made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str()};
 			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true, made.has_user ? &user : nullptr);
-			made.versions[bits]     = version;
+			made.versions[bits] = version;
 			return version;
 		}
 
-		static d3d_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc)
-		{
-			d3d_pipeline    p;
+		static d3d_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc) {
+			d3d_pipeline p;
 			bb::rhi::shader vs = switched_version(desc.vs, desc, false);
 			bb::rhi::shader fs = switched_version(desc.fs, desc, true);
 			p.desc = desc;
-			p.vsi  = shader_info(vs);
-			p.psi  = shader_info(fs);
-			p.vs   = static_cast<ID3D11VertexShader*>(shader_object(vs, stage_kind::vertex));
-			p.ps   = static_cast<ID3D11PixelShader*>(shader_object(fs, stage_kind::pixel));
+			p.vsi = shader_info(vs);
+			p.psi = shader_info(fs);
+			p.vs = static_cast<ID3D11VertexShader*>(shader_object(vs, stage_kind::vertex));
+			p.ps = static_cast<ID3D11PixelShader*>(shader_object(fs, stage_kind::pixel));
 			p.vs_constants = make_constants(p.vsi, desc, false);
 			p.ps_constants = make_constants(p.psi, desc, true);
 
 			if (desc.vertices != bb::rhi::vertex_layout::none) {
 				D3D11_INPUT_ELEMENT_DESC elements[9] = {};
-				UINT                     count       = 0;
+				UINT count = 0;
 				auto add = [&](const char* name, UINT index, DXGI_FORMAT format, UINT offset, UINT slot = 0) {
-					elements[count++] = { name, index, format, slot, offset, D3D11_INPUT_PER_VERTEX_DATA, 0 };
+					elements[count++] = {name, index, format, slot, offset, D3D11_INPUT_PER_VERTEX_DATA, 0};
 				};
 				if (desc.vertices == bb::rhi::vertex_layout::flat) {
 					add("TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, offsetof(vertex, x));
@@ -1153,24 +1226,24 @@ namespace bb::gfx {
 					}
 				}
 				if (p.vsi->uses_instance) {
-					elements[count++] = { "BBINSTANCE", 0, DXGI_FORMAT_R32_UINT, 1, 0, D3D11_INPUT_PER_INSTANCE_DATA, 1 };
+					elements[count++] = {"BBINSTANCE", 0, DXGI_FORMAT_R32_UINT, 1, 0, D3D11_INPUT_PER_INSTANCE_DATA, 1};
 				}
 				check(dx.device->CreateInputLayout(elements, count, p.vsi->dxbc, p.vsi->dxbc_size, &p.layout), "CreateInputLayout");
 			}
 
-			D3D11_BLEND_DESC bd   = {};
+			D3D11_BLEND_DESC bd = {};
 			bd.IndependentBlendEnable = TRUE;
 			for (uint32_t i = 0; i < 4; i++) {
 				D3D11_RENDER_TARGET_BLEND_DESC& t = bd.RenderTarget[i];
 				if (i < desc.attachment_count) {
 					const bb::rhi::blend_state& b = desc.attachments[i].blend;
-					t.BlendEnable           = b.enable ? TRUE : FALSE;
-					t.SrcBlend              = d3d_blend(b.src_color);
-					t.DestBlend             = d3d_blend(b.dst_color);
-					t.BlendOp               = d3d_blend_op(b.color_op);
-					t.SrcBlendAlpha         = d3d_blend_alpha(b.src_alpha);
-					t.DestBlendAlpha        = d3d_blend_alpha(b.dst_alpha);
-					t.BlendOpAlpha          = d3d_blend_op(b.alpha_op);
+					t.BlendEnable = b.enable ? TRUE : FALSE;
+					t.SrcBlend = d3d_blend(b.src_color);
+					t.DestBlend = d3d_blend(b.dst_color);
+					t.BlendOp = d3d_blend_op(b.color_op);
+					t.SrcBlendAlpha = d3d_blend_alpha(b.src_alpha);
+					t.DestBlendAlpha = d3d_blend_alpha(b.dst_alpha);
+					t.BlendOpAlpha = d3d_blend_op(b.alpha_op);
 					t.RenderTargetWriteMask = b.write_mask;
 				} else {
 					t.SrcBlend = t.SrcBlendAlpha = D3D11_BLEND_ONE;
@@ -1184,27 +1257,26 @@ namespace bb::gfx {
 			for (uint32_t i = 0; i < 4; i++) {
 				D3D11_DEPTH_STENCIL_DESC ds = {};
 				if (desc.depth) {
-					ds.DepthEnable    = (i & 1) ? TRUE : FALSE;
+					ds.DepthEnable = (i & 1) ? TRUE : FALSE;
 					ds.DepthWriteMask = (i & 2) ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
 					// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. 3D draws use depth_state_for.
-					ds.DepthFunc      = D3D11_COMPARISON_GREATER_EQUAL;
+					ds.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
 				}
 				check(dx.device->CreateDepthStencilState(&ds, &p.depth[i]), "CreateDepthStencilState");
 			}
 			for (uint32_t i = 0; i < 6; i++) {
 				D3D11_RASTERIZER_DESC rs = {};
-				rs.FillMode              = (i >= 3) ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
-				rs.CullMode              = (i % 3 == 0) ? D3D11_CULL_NONE : ((i % 3 == 1) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
+				rs.FillMode = (i >= 3) ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
+				rs.CullMode = (i % 3 == 0) ? D3D11_CULL_NONE : ((i % 3 == 1) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
 				rs.FrontCounterClockwise = FALSE; // Clockwise is the front on Vulkan as well, in framebuffer coordinates, which are the same (clip Y is negated in the vertex shaders).
-				rs.DepthClipEnable       = TRUE;
-				rs.ScissorEnable         = TRUE;
+				rs.DepthClipEnable = TRUE;
+				rs.ScissorEnable = TRUE;
 				check(dx.device->CreateRasterizerState(&rs, &p.raster[i]), "CreateRasterizerState");
 			}
 			return p;
 		}
 
-		static void drop_pipeline(d3d_pipeline& p)
-		{
+		static void drop_pipeline(d3d_pipeline& p) {
 			// The shader objects belong to the cache, the layouts and states to the pipeline.
 			release(p.layout);
 			release(p.vs_constants);
@@ -1221,41 +1293,39 @@ namespace bb::gfx {
 			}
 		}
 
-		static const d3d_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format)
-		{
+		static const d3d_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format) {
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key   = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
-			auto            found = object.built.find(key);
+			bb::rhi::format key = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
+			auto found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;
 			}
 			return object.built[key] = build_pipeline(object.recipe(key));
 		}
-} // namespace d3d11_device
-using namespace d3d11_device;
+	} // namespace d3d11_device
+
+	using namespace d3d11_device;
 } // namespace bb::gfx
 
 namespace bb::gfx {
 	namespace d3d11_device {
-		static uint32_t mip_dimension(uint32_t size, uint32_t mip)
-		{
+		static uint32_t mip_dimension(uint32_t size, uint32_t mip) {
 			uint32_t d = size >> mip;
 			return d ? d : 1;
 		}
 
 		// Direct3D 11 has no swizzle of a view: the swizzle that the shared code asks for blocks (one channel shown as grey, alpha forced to 1) is not done, see the notes at the top of the file.
-		static ID3D11RenderTargetView* make_rtv(const d3d_image* image, const format_info* info, uint32_t mip, uint32_t layer, bool srgb_view = false)
-		{
+		static ID3D11RenderTargetView* make_rtv(const d3d_image* image, const format_info* info, uint32_t mip, uint32_t layer, bool srgb_view = false) {
 			D3D11_RENDER_TARGET_VIEW_DESC desc = {};
-			desc.Format                        = srgb_view ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : info->target;
+			desc.Format = srgb_view ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : info->target;
 			if (image->samples > 1) {
 				desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMS;
 			} else {
-				desc.ViewDimension                  = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
-				desc.Texture2DArray.MipSlice        = mip;
+				desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+				desc.Texture2DArray.MipSlice = mip;
 				desc.Texture2DArray.FirstArraySlice = layer;
-				desc.Texture2DArray.ArraySize       = 1;
+				desc.Texture2DArray.ArraySize = 1;
 			}
 			ID3D11RenderTargetView* rtv = nullptr;
 			check(dx.device->CreateRenderTargetView(image->texture, &desc, &rtv), "CreateRenderTargetView");
@@ -1263,25 +1333,23 @@ namespace bb::gfx {
 		}
 
 		// The image of the window's back buffer, which a swap chain made: a texture of the device that already exists.
-		static void wrap_texture_views(d3d_image* image, gpu_image& img)
-		{
+		static void wrap_texture_views(d3d_image* image, gpu_image& img) {
 			const format_info* info = info_of(image->format);
-			d3d_view*          whole = new d3d_view();
-			whole->image             = image;
-			whole->rtv               = make_rtv(image, info, 0, 0);
-			img.view                 = uint64_t(uintptr_t(whole));
+			d3d_view* whole = new d3d_view();
+			whole->image = image;
+			whole->rtv = make_rtv(image, info, 0, 0);
+			img.view = uint64_t(uintptr_t(whole));
 		}
-} // namespace d3d11_device
-using namespace d3d11_device;
+	} // namespace d3d11_device
+
+	using namespace d3d11_device;
 
 	namespace d3d11 {
-		void free_group(bb::rhi::binding_group group)
-		{
+		void free_group(bb::rhi::binding_group group) {
 			delete group_of(group);
 		}
 
-		gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples)
-		{
+		gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
 			const format_info* info = info_of(format);
 			if (!info) {
 				fail("internal error: an image was asked for in a format that is not known");
@@ -1294,38 +1362,53 @@ using namespace d3d11_device;
 			bool expanded = false;
 			bb::gfx::block_format block_kind = bb::gfx::block_format::none;
 			if (info->block && components) {
-				for (bb::rhi::channel c : { components->r, components->g, components->b, components->a }) {
+				for (bb::rhi::channel c : {components->r, components->g, components->b, components->a}) {
 					expanded = expanded || (c != bb::rhi::channel::identity);
 				}
 			}
 			if (expanded) {
 				switch (format) {
-				case bb::rhi::format::bc1: case bb::rhi::format::bc1_srgb: block_kind = bb::gfx::block_format::bc1; break;
-				case bb::rhi::format::bc2: case bb::rhi::format::bc2_srgb: block_kind = bb::gfx::block_format::bc2; break;
-				case bb::rhi::format::bc3: case bb::rhi::format::bc3_srgb: block_kind = bb::gfx::block_format::bc3; break;
-				case bb::rhi::format::bc4: block_kind = bb::gfx::block_format::bc4; break;
-				case bb::rhi::format::bc5: block_kind = bb::gfx::block_format::bc5; break;
-				default: block_kind = bb::gfx::block_format::bc7; break;
+				case bb::rhi::format::bc1:
+				case bb::rhi::format::bc1_srgb:
+					block_kind = bb::gfx::block_format::bc1;
+					break;
+				case bb::rhi::format::bc2:
+				case bb::rhi::format::bc2_srgb:
+					block_kind = bb::gfx::block_format::bc2;
+					break;
+				case bb::rhi::format::bc3:
+				case bb::rhi::format::bc3_srgb:
+					block_kind = bb::gfx::block_format::bc3;
+					break;
+				case bb::rhi::format::bc4:
+					block_kind = bb::gfx::block_format::bc4;
+					break;
+				case bb::rhi::format::bc5:
+					block_kind = bb::gfx::block_format::bc5;
+					break;
+				default:
+					block_kind = bb::gfx::block_format::bc7;
+					break;
 				}
 				info = info_of(is_srgb(format) ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8);
 			}
 			gpu_image img;
-			img.format          = format;
-			img.mips            = mips;
-			img.layers          = layers;
-			img.width           = width;
-			img.height          = height;
-			img.recipe          = new image_recipe();
-			img.recipe->width   = width;
-			img.recipe->height  = height;
-			img.recipe->mips    = mips;
-			img.recipe->layers  = layers;
+			img.format = format;
+			img.mips = mips;
+			img.layers = layers;
+			img.width = width;
+			img.height = height;
+			img.recipe = new image_recipe();
+			img.recipe->width = width;
+			img.recipe->height = height;
+			img.recipe->mips = mips;
+			img.recipe->layers = layers;
 			img.recipe->samples = samples;
-			img.recipe->usage   = usage;
-			img.recipe->format  = format;
-			img.recipe->aspect  = bb::rhi::is_depth(format) ? 2 : 1;
+			img.recipe->usage = usage;
+			img.recipe->format = format;
+			img.recipe->aspect = bb::rhi::is_depth(format) ? 2 : 1;
 			if (components) {
-				const bb::rhi::channel channels[4] = { components->r, components->g, components->b, components->a };
+				const bb::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
 				for (int i = 0; i < 4; i++) {
 					img.recipe->mapping[i] = uint32_t(channels[i]);
 				}
@@ -1334,30 +1417,30 @@ using namespace d3d11_device;
 			img.recipe->may_spill = image_spill_allowed();
 
 			d3d_image* image = new d3d_image();
-			image->format    = expanded ? info->neutral : format;
-			image->expanded  = expanded;
-			image->block     = block_kind;
+			image->format = expanded ? info->neutral : format;
+			image->expanded = expanded;
+			image->block = block_kind;
 			if (expanded) {
 				image->swizzle[0] = components->r;
 				image->swizzle[1] = components->g;
 				image->swizzle[2] = components->b;
 				image->swizzle[3] = components->a;
 			}
-			image->width     = width;
-			image->height    = height;
-			image->mips      = mips;
-			image->layers    = layers;
-			image->samples   = samples;
-			image->depth     = bb::rhi::is_depth(format);
+			image->width = width;
+			image->height = height;
+			image->mips = mips;
+			image->layers = layers;
+			image->samples = samples;
+			image->depth = bb::rhi::is_depth(format);
 
 			D3D11_TEXTURE2D_DESC desc = {};
-			desc.Width                = width;
-			desc.Height               = height;
-			desc.MipLevels            = mips;
-			desc.ArraySize            = layers;
-			desc.Format               = info->texture;
-			desc.SampleDesc.Count     = samples;
-			desc.Usage                = D3D11_USAGE_DEFAULT;
+			desc.Width = width;
+			desc.Height = height;
+			desc.MipLevels = mips;
+			desc.ArraySize = layers;
+			desc.Format = info->texture;
+			desc.SampleDesc.Count = samples;
+			desc.Usage = D3D11_USAGE_DEFAULT;
 			if (image->depth) {
 				desc.BindFlags = D3D11_BIND_DEPTH_STENCIL | ((usage & bb::rhi::image_sampled) ? D3D11_BIND_SHADER_RESOURCE : 0);
 			} else {
@@ -1374,19 +1457,19 @@ using namespace d3d11_device;
 			bool sampled = (usage & bb::rhi::image_sampled) != 0;
 			auto make_srv = [&](bool array) {
 				D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
-				sd.Format                          = info->sampled;
+				sd.Format = info->sampled;
 				if (samples > 1) {
 					sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMS;
 				} else if (array) {
-					sd.ViewDimension                  = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+					sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
 					sd.Texture2DArray.MostDetailedMip = 0;
-					sd.Texture2DArray.MipLevels       = mips;
+					sd.Texture2DArray.MipLevels = mips;
 					sd.Texture2DArray.FirstArraySlice = 0;
-					sd.Texture2DArray.ArraySize       = layers;
+					sd.Texture2DArray.ArraySize = layers;
 				} else {
-					sd.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
+					sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
 					sd.Texture2D.MostDetailedMip = 0;
-					sd.Texture2D.MipLevels       = mips;
+					sd.Texture2D.MipLevels = mips;
 				}
 				ID3D11ShaderResourceView* srv = nullptr;
 				check(dx.device->CreateShaderResourceView(image->texture, &sd, &srv), "CreateShaderResourceView");
@@ -1394,13 +1477,13 @@ using namespace d3d11_device;
 			};
 
 			d3d_view* whole = new d3d_view();
-			whole->image    = image;
+			whole->image = image;
 			if (sampled) {
 				whole->srv = make_srv(false);
 			}
 			if (image->depth) {
 				D3D11_DEPTH_STENCIL_VIEW_DESC dd = {};
-				dd.Format                        = info->target;
+				dd.Format = info->target;
 				// A view of a multisampled texture has its own dimension, Direct3D refuses the other one (E_INVALIDARG).
 				dd.ViewDimension = (samples > 1) ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D;
 				check(dx.device->CreateDepthStencilView(image->texture, &dd, &whole->dsv), "CreateDepthStencilView");
@@ -1412,22 +1495,22 @@ using namespace d3d11_device;
 			img.view = uint64_t(uintptr_t(whole));
 			if (sampled && (!image->depth || !bb::rhi::has_stencil(format)) && (samples == 1)) { // Depth textures (D32F) are sampled as arrays too.
 				d3d_view* array = new d3d_view();
-				array->image    = image;
-				array->srv      = make_srv(true);
-				img.array_view  = uint64_t(uintptr_t(array));
+				array->image = image;
+				array->srv = make_srv(true);
+				img.array_view = uint64_t(uintptr_t(array));
 			}
 			if (!image->depth && !info->block && ((mips > 1) || (format == bb::rhi::format::rgba8_srgb) || (layers > 1))) {
 				d3d_view* target = new d3d_view();
-				target->image    = image;
-				target->rtv      = make_rtv(image, info, 0, 0);
-				img.target_view  = uint64_t(uintptr_t(target));
+				target->image = image;
+				target->rtv = make_rtv(image, info, 0, 0);
+				img.target_view = uint64_t(uintptr_t(target));
 				if (layers > 1) {
-					img.layer_targets    = static_cast<uint64_t*>(bb_calloc(layers, sizeof(uint64_t)));
+					img.layer_targets = static_cast<uint64_t*>(bb_calloc(layers, sizeof(uint64_t)));
 					img.layer_targets[0] = img.target_view;
 					for (uint32_t layer = 1; layer < layers; layer++) {
 						d3d_view* each = new d3d_view();
-						each->image    = image;
-						each->rtv      = make_rtv(image, info, 0, layer);
+						each->image = image;
+						each->rtv = make_rtv(image, info, 0, layer);
 						img.layer_targets[layer] = uint64_t(uintptr_t(each));
 					}
 				}
@@ -1435,8 +1518,7 @@ using namespace d3d11_device;
 			return img;
 		}
 
-		static void delete_view(uint64_t handle)
-		{
+		static void delete_view(uint64_t handle) {
 			if (d3d_view* v = view_of(handle)) {
 				release(v->srv);
 				release(v->rtv);
@@ -1446,20 +1528,18 @@ using namespace d3d11_device;
 			}
 		}
 
-		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level)
-		{
+		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level) {
 			d3d_image* image = image_of(img.image);
 			if (!image) {
 				return 0;
 			}
 			d3d_view* view = new d3d_view();
-			view->image    = image;
-			view->rtv      = make_rtv(image, info_of(image->format), level, layer); // sRGB images are drawn to as UNORM, as their first level is.
+			view->image = image;
+			view->rtv = make_rtv(image, info_of(image->format), level, layer); // sRGB images are drawn to as UNORM, as their first level is.
 			return uint64_t(uintptr_t(view));
 		}
 
-		void release_image(gpu_image& img)
-		{
+		void release_image(gpu_image& img) {
 			for (uint32_t layer = 1; img.layer_targets && (layer < img.layers); layer++) {
 				delete_view(img.layer_targets[layer]);
 			}
@@ -1470,7 +1550,7 @@ using namespace d3d11_device;
 			}
 			bb_free(img.level_targets);
 			img.level_targets = nullptr;
-			for (uint64_t* handle : { &img.array_view, &img.view, &img.target_view }) {
+			for (uint64_t* handle : {&img.array_view, &img.view, &img.target_view}) {
 				delete_view(*handle);
 				*handle = 0;
 			}
@@ -1480,12 +1560,11 @@ using namespace d3d11_device;
 				}
 				delete image;
 			}
-			img.image      = 0;
+			img.image = 0;
 			img.allocation = 0;
 		}
 
-		gpu_image create_image_again(const image_recipe& recipe)
-		{
+		gpu_image create_image_again(const image_recipe& recipe) {
 			bb::rhi::swizzle components;
 			components.r = bb::rhi::channel(recipe.mapping[0]);
 			components.g = bb::rhi::channel(recipe.mapping[1]);
@@ -1495,26 +1574,22 @@ using namespace d3d11_device;
 		}
 
 		// Direct3D 11 gives no say over where an image lives.
-		bool image_can_move(const gpu_image&)
-		{
+		bool image_can_move(const gpu_image&) {
 			return false;
 		}
 
-		bool move_image(gpu_image&, uint64_t)
-		{
+		bool move_image(gpu_image&, uint64_t) {
 			return false;
 		}
 
 		// A shader of code/runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.
-		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines)
-		{
+		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
 			return made_from_source(name, stage, defines);
 		}
 
 		// A custom shader is compiled once with the switches at their defaults to find out whether it compiles at all: the versions that the
 		// pipelines need are compiled when they are first used, where a mistake can only end the program.
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log)
-		{
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log) {
 			std::string probe = defines ? defines : "";
 			for (auto [id, fallback] : switches_of(bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, &user))) {
 				probe += "#define BB_SWITCH_" + std::to_string(id) + (fallback ? " true\n" : " false\n");
@@ -1525,67 +1600,62 @@ using namespace d3d11_device;
 			return made_from_source(name, stage, defines, false, &user);
 		}
 
-		void destroy_shader(bb::rhi::shader)
-		{
+		void destroy_shader(bb::rhi::shader) {
 			// A shader is a place in the table. The objects made from it belong to the cache.
 		}
 
 		// Fills every level below the first by halving the one above it with a linear filter, as the Vulkan backend does, so that the levels hold the same.
-		void generate_mips(gpu_image& image, bb::rhi::image_state)
-		{
+		void generate_mips(gpu_image& image, bb::rhi::image_state) {
 			int32_t w = int32_t(image.width), h = int32_t(image.height);
 			for (uint32_t level = 1; level < image.mips; level++) {
-				int32_t             next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
+				int32_t next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
 				bb::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
-				blit.layers  = image.layers;
-				blit.src[2]  = w;
-				blit.src[3]  = h;
-				blit.dst[2]  = next_w;
-				blit.dst[3]  = next_h;
+				blit.layers = image.layers;
+				blit.src[2] = w;
+				blit.src[3] = h;
+				blit.dst[2] = next_w;
+				blit.dst[3] = next_h;
 				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
 					bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
 				}
 				w = next_w;
 				h = next_h;
 			}
-			image.layout     = bb::rhi::image_state::sampled;
+			image.layout = bb::rhi::image_state::sampled;
 			image.mips_stale = false;
 		}
 
-		bool compressed_supported(block_format format)
-		{
+		bool compressed_supported(block_format format) {
 			return (format != block_format::none) && dx.device; // Every feature level of Direct3D 11 has the block formats.
 		}
 
 		static std::vector<uint32_t> adapter_of_gpu; // The index of the adapter of DXGI for each entry of gpus.
 
 		// The index of the adapter of DXGI that an entry of the list of GPUs is.
-		uint32_t adapter_for(uint32_t gpu)
-		{
+		uint32_t adapter_for(uint32_t gpu) {
 			return gpu < adapter_of_gpu.size() ? adapter_of_gpu[gpu] : 0;
 		}
 
 		// What a GPU of the list is: an adapter of DXGI. Software adapters (WARP) rank below real ones.
-		void list_gpus()
-		{
+		void list_gpus() {
 			static bool listed = false;
 			if (listed) {
 				return;
 			}
-			listed    = true;
+			listed = true;
 			gpu_total = 0; // "auto" may have listed the GPUs of another backend before.
 			auto none = [] {
-				gpus[0]          = {};
+				gpus[0] = {};
 				gpus[0].fallback = true;
-				gpus[0].usable   = true;
+				gpus[0].usable = true;
 				strcpy(gpus[0].name, "Default");
 				gpu_total = 1;
 				adapter_of_gpu.assign(1, 0);
 			};
 			HMODULE library = LoadLibraryA("dxgi.dll");
-			auto    create  = library ? reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(library, "CreateDXGIFactory1")) : nullptr;
+			auto create = library ? reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(library, "CreateDXGIFactory1")) : nullptr;
 			IDXGIFactory1* factory = nullptr;
 			if (!create || (create(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory)) < 0)) {
 				none();
@@ -1601,7 +1671,7 @@ using namespace d3d11_device;
 				adapter->GetDesc1(&desc);
 				adapter->Release();
 				gpu_entry& entry = gpus[gpu_total];
-				entry            = {};
+				entry = {};
 				WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, entry.name, int(sizeof(entry.name)) - 1, nullptr, nullptr);
 				entry.vendor = desc.VendorId;
 				entry.device = desc.DeviceId;
@@ -1612,7 +1682,7 @@ using namespace d3d11_device;
 				}
 				entry.usable = true;
 				bool software = (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
-				entry.rank    = software ? 1 : (desc.DedicatedVideoMemory >= (512ull << 20) ? 4 : 3);
+				entry.rank = software ? 1 : (desc.DedicatedVideoMemory >= (512ull << 20) ? 4 : 3);
 				adapter_of_gpu.resize(gpu_total + 1);
 				adapter_of_gpu[gpu_total] = a;
 				gpu_total++;
@@ -1623,22 +1693,21 @@ using namespace d3d11_device;
 				return;
 			}
 			for (uint32_t i = 1; i < gpu_total; i++) { // Insertion sort, which keeps GPUs of the same kind in the order of DXGI.
-				gpu_entry entry   = gpus[i];
-				uint32_t  adapter = adapter_of_gpu[i];
-				uint32_t  j       = i;
+				gpu_entry entry = gpus[i];
+				uint32_t adapter = adapter_of_gpu[i];
+				uint32_t j = i;
 				for (; (j > 0) && (gpus[j - 1].rank < entry.rank); j--) {
-					gpus[j]            = gpus[j - 1];
-					adapter_of_gpu[j]  = adapter_of_gpu[j - 1];
+					gpus[j] = gpus[j - 1];
+					adapter_of_gpu[j] = adapter_of_gpu[j - 1];
 				}
-				gpus[j]           = entry;
+				gpus[j] = entry;
 				adapter_of_gpu[j] = adapter;
 			}
 		}
 
 		// Whether d3d11.dll is there and DXGI lists an adapter (which may be the software one, WARP). Whether the adapter does feature level
 		// 11_0 is only known when the device is made.
-		bool can_start()
-		{
+		bool can_start() {
 			if (bb_env_bool("BLITZLLVM_HEADLESS", 0)) {
 				return true;
 			}
@@ -1663,8 +1732,7 @@ using namespace d3d11_device;
 			return false;
 		}
 
-		void close_prebuild()
-		{
+		void close_prebuild() {
 			// Buffers of the device can be made by any thread, and what a thread is making is finished before it is given to the program.
 		}
 	} // namespace d3d11
@@ -1672,23 +1740,23 @@ using namespace d3d11_device;
 
 namespace bb::rhi::d3d11 {
 	struct sampler_cache_entry {
-		sampler_desc        desc;
+		sampler_desc desc;
 		ID3D11SamplerState* state;
 	};
+
 	static std::vector<sampler_cache_entry> sampler_cache;
 
 	static d3d_pipeline blit_pipeline; // The copy of a picture that stretches or converts: the 2D pipeline, drawing a quad.
-	static bool         blit_pipeline_made = false;
-	static d3d_buffer   blit_vertex_buffer;
+	static bool blit_pipeline_made = false;
+	static d3d_buffer blit_vertex_buffer;
 
-	sampler get_sampler(const sampler_desc& s)
-	{
+	sampler get_sampler(const sampler_desc& s) {
 		for (const sampler_cache_entry& e : sampler_cache) {
 			if (e.desc == s) {
-				return sampler{ uint64_t(uintptr_t(e.state)) };
+				return sampler{uint64_t(uintptr_t(e.state))};
 			}
 		}
-		static const D3D11_TEXTURE_ADDRESS_MODE modes[4] = { D3D11_TEXTURE_ADDRESS_WRAP, D3D11_TEXTURE_ADDRESS_MIRROR, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_BORDER };
+		static const D3D11_TEXTURE_ADDRESS_MODE modes[4] = {D3D11_TEXTURE_ADDRESS_WRAP, D3D11_TEXTURE_ADDRESS_MIRROR, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE_ADDRESS_BORDER};
 		D3D11_SAMPLER_DESC desc = {};
 		bool anisotropic = (s.anisotropy > 1.0f);
 		if (anisotropic) {
@@ -1697,98 +1765,88 @@ namespace bb::rhi::d3d11 {
 			// The bits of the filter: mip in bit 0, mag in bit 2, min in bit 4.
 			desc.Filter = D3D11_FILTER(((s.mip == filter::linear) ? 1 : 0) | ((s.mag == filter::linear) ? 4 : 0) | ((s.min == filter::linear) ? 16 : 0));
 		}
-		desc.AddressU       = modes[int(s.address[0])];
-		desc.AddressV       = modes[int(s.address[1])];
-		desc.AddressW       = modes[int(s.address[2])];
-		desc.MipLODBias     = s.lod_bias;
-		desc.MaxAnisotropy  = anisotropic ? UINT(std::min(std::max(s.anisotropy, 1.0f), 16.0f)) : 1;
+		desc.AddressU = modes[int(s.address[0])];
+		desc.AddressV = modes[int(s.address[1])];
+		desc.AddressW = modes[int(s.address[2])];
+		desc.MipLODBias = s.lod_bias;
+		desc.MaxAnisotropy = anisotropic ? UINT(std::min(std::max(s.anisotropy, 1.0f), 16.0f)) : 1;
 		desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
 		memcpy(desc.BorderColor, s.border.data(), sizeof(desc.BorderColor));
 		desc.MinLOD = s.lod_min;
 		desc.MaxLOD = (s.lod_max < s.lod_min) ? s.lod_min : s.lod_max; // lod_max 0 is the first level only.
 		ID3D11SamplerState* state = nullptr;
 		check(dx.device->CreateSamplerState(&desc, &state), "CreateSamplerState");
-		sampler_cache.push_back({ s, state });
-		return sampler{ uint64_t(uintptr_t(state)) };
+		sampler_cache.push_back({s, state});
+		return sampler{uint64_t(uintptr_t(state))};
 	}
 
-	void destroy_samplers()
-	{
+	void destroy_samplers() {
 		for (sampler_cache_entry& e : sampler_cache) {
 			release(e.state);
 		}
 		sampler_cache.clear();
 	}
 
-	void forget_samplers()
-	{
+	void forget_samplers() {
 		sampler_cache.clear();
 	}
 
 	// A layout only says which kinds of group a pipeline reads, which the tables of the shaders say for Direct3D 11. It is kept to tell layouts apart.
-	pipeline_layout get_layout(layout_desc const& desc)
-	{
+	pipeline_layout get_layout(layout_desc const & desc) {
 		for (size_t i = 0; i < layouts.size(); i++) {
 			if (layouts[i] == desc) {
-				return pipeline_layout{ uint64_t(i + 1) };
+				return pipeline_layout{uint64_t(i + 1)};
 			}
 		}
 		layouts.push_back(desc);
-		return pipeline_layout{ uint64_t(layouts.size()) };
+		return pipeline_layout{uint64_t(layouts.size())};
 	}
 
-	void destroy_layouts()
-	{
+	void destroy_layouts() {
 		layouts.clear();
 	}
 
-	void forget_layouts()
-	{
+	void forget_layouts() {
 		layouts.clear();
 	}
 
-	static pipeline new_pipeline(pipeline_object&& object)
-	{
+	static pipeline new_pipeline(pipeline_object&& object) {
 		object.alive = true;
 		for (size_t i = 0; i < pipeline_objects.size(); i++) {
 			if (!pipeline_objects[i].alive) {
 				pipeline_objects[i] = std::move(object);
-				return pipeline{ uint64_t(i + 1) };
+				return pipeline{uint64_t(i + 1)};
 			}
 		}
 		pipeline_objects.push_back(std::move(object));
-		return pipeline{ uint64_t(pipeline_objects.size()) };
+		return pipeline{uint64_t(pipeline_objects.size())};
 	}
 
-	pipeline create_pipeline(pipeline_recipe recipe)
-	{
+	pipeline create_pipeline(pipeline_recipe recipe) {
 		pipeline_object object;
 		object.recipe = std::move(recipe);
 		return new_pipeline(std::move(object));
 	}
 
-	pipeline create_fixed_pipeline(const pipeline_desc& desc)
-	{
+	pipeline create_fixed_pipeline(const pipeline_desc& desc) {
 		pipeline_object object;
-		object.fixed                    = true;
+		object.fixed = true;
 		object.built[format::undefined] = build_pipeline(desc);
 		return new_pipeline(std::move(object));
 	}
 
-	pipeline create_compute_pipeline(shader compute, pipeline_layout)
-	{
+	pipeline create_compute_pipeline(shader compute, pipeline_layout) {
 		pipeline_object object;
 		object.fixed = true;
 		d3d_pipeline built;
 		built.compute = true;
-		built.csi     = shader_info(compute);
-		built.cs      = static_cast<ID3D11ComputeShader*>(shader_object(compute, stage_kind::compute));
+		built.csi = shader_info(compute);
+		built.cs = static_cast<ID3D11ComputeShader*>(shader_object(compute, stage_kind::compute));
 		object.built[format::undefined] = built;
 		return new_pipeline(std::move(object));
 	}
 
-	void destroy_pipeline(pipeline p)
-	{
+	void destroy_pipeline(pipeline p) {
 		if (!p) {
 			return;
 		}
@@ -1805,8 +1863,7 @@ namespace bb::rhi::d3d11 {
 		object = pipeline_object();
 	}
 
-	static void drop_pipelines(bool free)
-	{
+	static void drop_pipelines(bool free) {
 		for (pipeline_object& object : pipeline_objects) {
 			if (free) {
 				for (auto& built : object.built) {
@@ -1824,28 +1881,24 @@ namespace bb::rhi::d3d11 {
 		if (free && blit_pipeline_made) {
 			drop_pipeline(blit_pipeline);
 		}
-		blit_pipeline      = d3d_pipeline();
+		blit_pipeline = d3d_pipeline();
 		blit_pipeline_made = false;
 		dx.pipeline = dx.compute = nullptr;
 	}
 
-	void destroy_pipelines()
-	{
+	void destroy_pipelines() {
 		drop_pipelines(true);
 	}
 
-	void forget_pipelines()
-	{
+	void forget_pipelines() {
 		drop_pipelines(false);
 	}
 
-	binding_group create_group(group_kind)
-	{
-		return binding_group{ uint64_t(uintptr_t(new d3d_group())) };
+	binding_group create_group(group_kind) {
+		return binding_group{uint64_t(uintptr_t(new d3d_group()))};
 	}
 
-	binding_group combine_texture_groups(frame_groups& groups, const binding_group* sources, uint32_t count)
-	{
+	binding_group combine_texture_groups(frame_groups& groups, const binding_group* sources, uint32_t count) {
 		// The pools hold the groups themselves here, and used counts the ones that the frame has taken.
 		if (groups.used == groups.pools.size()) {
 			groups.pools.push_back(uint64_t(uintptr_t(new d3d_group())));
@@ -1854,24 +1907,21 @@ namespace bb::rhi::d3d11 {
 		for (uint32_t k = 0; k < count; k++) {
 			group->slots[k] = group_of(sources[k])->slots[0];
 		}
-		return binding_group{ uint64_t(uintptr_t(group)) };
+		return binding_group{uint64_t(uintptr_t(group))};
 	}
 
-	void reset_frame_groups(frame_groups& groups)
-	{
+	void reset_frame_groups(frame_groups& groups) {
 		groups.used = 0;
 	}
 
-	void destroy_frame_groups(frame_groups& groups)
-	{
+	void destroy_frame_groups(frame_groups& groups) {
 		for (uint64_t group : groups.pools) {
 			delete reinterpret_cast<d3d_group*>(uintptr_t(group));
 		}
 		groups = frame_groups();
 	}
 
-	void destroy_group(binding_group group)
-	{
+	void destroy_group(binding_group group) {
 		if (group) {
 			for (d3d_group*& bound : dx.groups) {
 				bound = (bound == group_of(group)) ? nullptr : bound;
@@ -1883,98 +1933,92 @@ namespace bb::rhi::d3d11 {
 		}
 	}
 
-	void set_group_buffer(binding_group group, uint32_t place, uint64_t buffer, uint64_t size, bool)
-	{
+	void set_group_buffer(binding_group group, uint32_t place, uint64_t buffer, uint64_t size, bool) {
 		d3d_slot& slot = group_of(group)->slots[place];
-		slot           = d3d_slot();
-		slot.buffer    = buffer_of(buffer);
-		slot.size      = size;
+		slot = d3d_slot();
+		slot.buffer = buffer_of(buffer);
+		slot.size = size;
 	}
 
-	void set_group_image(binding_group group, uint32_t place, uint64_t view, sampler s, bool)
-	{
+	void set_group_image(binding_group group, uint32_t place, uint64_t view, sampler s, bool) {
 		d3d_slot& slot = group_of(group)->slots[place];
-		slot           = d3d_slot();
+		slot = d3d_slot();
 		if (const d3d_view* v = view_of(view)) {
 			slot.srv = v->srv;
 		}
 		slot.sampler = reinterpret_cast<ID3D11SamplerState*>(uintptr_t(s.id));
 	}
 
-	void copy_group_images(binding_group from, uint32_t from_place, binding_group to, uint32_t to_place, uint32_t count)
-	{
+	void copy_group_images(binding_group from, uint32_t from_place, binding_group to, uint32_t to_place, uint32_t count) {
 		for (uint32_t i = 0; i < count; i++) {
 			group_of(to)->slots[to_place + i] = group_of(from)->slots[from_place + i];
 		}
 	}
 
-	void destroy_group_pool()
-	{
+	void destroy_group_pool() {
 		// Groups are freed one by one.
 	}
 } // namespace bb::rhi::d3d11
 
 namespace bb::rhi::d3d11 {
-	static const d3d_pipeline* blit_state()
-	{
+	static const d3d_pipeline* blit_state() {
 		if (!blit_pipeline_made) {
 			pipeline_desc desc;
-			desc.vs               = made_from_source("draw2d.bbs", 'v', nullptr);
-			desc.fs               = made_from_source("draw2d.bbs", 'f', nullptr);
-			desc.vertices         = vertex_layout::flat;
+			desc.vs = made_from_source("draw2d.bbs", 'v', nullptr);
+			desc.fs = made_from_source("draw2d.bbs", 'f', nullptr);
+			desc.vertices = vertex_layout::flat;
 			desc.attachment_count = 1;
 			desc.attachments[0].fmt = format::rgba8;
 			desc.attachments[0].blend.enable = false;
-			blit_pipeline      = build_pipeline(desc);
+			blit_pipeline = build_pipeline(desc);
 			blit_pipeline_made = true;
-			blit_vertex_buffer.gpu  = dx.blit_vertices;
+			blit_vertex_buffer.gpu = dx.blit_vertices;
 			blit_vertex_buffer.size = 6 * sizeof(vertex);
 		}
 		return &blit_pipeline;
 	}
 
 	// Draws a box of one image over a box of another (filtered and stretched, with the conversions of the formats): the 2D shaders of the program draw a quad into the target.
-	static void blit_by_drawing(const d3d_image* from, const d3d_image* to, const image_blit& r, uint32_t layer, filter mode)
-	{
+	static void blit_by_drawing(const d3d_image* from, const d3d_image* to, const image_blit& r, uint32_t layer, filter mode) {
 		const format_info* from_info = info_of(from->format);
-		const format_info* to_info   = info_of(to->format);
+		const format_info* to_info = info_of(to->format);
 		if (!to_info->target || to->depth || from->depth) {
 			fail("internal error: a blit to or from a depth image or a compressed image, which the Direct3D 11 renderer cannot do.");
 		}
 		// What is sampled is a single level of a single layer: a texture of one layer when the image has more.
-		ID3D11Texture2D*          temporary = nullptr;
-		ID3D11ShaderResourceView* srv       = nullptr;
-		uint32_t                  src_mip   = r.mip_src, src_layer = r.layer_src + layer;
-		uint32_t                  src_w = mip_dimension(from->width, src_mip), src_h = mip_dimension(from->height, src_mip);
+		ID3D11Texture2D* temporary = nullptr;
+		ID3D11ShaderResourceView* srv = nullptr;
+		uint32_t src_mip = r.mip_src, src_layer = r.layer_src + layer;
+		uint32_t src_w = mip_dimension(from->width, src_mip), src_h = mip_dimension(from->height, src_mip);
 		{
 			D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
-			sd.Format                          = from_info->sampled;
-			sd.ViewDimension                   = D3D11_SRV_DIMENSION_TEXTURE2D;
-			ID3D11Texture2D* source            = from->texture;
+			sd.Format = from_info->sampled;
+			sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+			ID3D11Texture2D* source = from->texture;
 			if ((from->layers > 1) || from->chain) {
 				D3D11_TEXTURE2D_DESC td = {};
-				td.Width                = src_w;
-				td.Height               = src_h;
-				td.MipLevels            = 1;
-				td.ArraySize            = 1;
-				td.Format               = from_info->texture;
-				td.SampleDesc.Count     = 1;
-				td.Usage                = D3D11_USAGE_DEFAULT;
-				td.BindFlags            = D3D11_BIND_SHADER_RESOURCE;
+				td.Width = src_w;
+				td.Height = src_h;
+				td.MipLevels = 1;
+				td.ArraySize = 1;
+				td.Format = from_info->texture;
+				td.SampleDesc.Count = 1;
+				td.Usage = D3D11_USAGE_DEFAULT;
+				td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 				check(dx.device->CreateTexture2D(&td, nullptr, &temporary), "CreateTexture2D (blit source)");
 				dx.context->CopySubresourceRegion(temporary, 0, 0, 0, 0, from->texture, subresource(src_mip, src_layer, from->mips), nullptr);
 				source = temporary;
 				sd.Texture2D.MostDetailedMip = 0;
-				sd.Texture2D.MipLevels       = 1;
+				sd.Texture2D.MipLevels = 1;
 			} else {
 				sd.Texture2D.MostDetailedMip = src_mip;
-				sd.Texture2D.MipLevels       = 1;
+				sd.Texture2D.MipLevels = 1;
 			}
 			check(dx.device->CreateShaderResourceView(source, &sd, &srv), "CreateShaderResourceView (blit)");
 		}
-		bool                    srgb_target = (to->format == format::rgba8_srgb);
-		ID3D11RenderTargetView* rtv         = make_rtv(to, to_info, r.mip_dst, r.layer_dst + layer, srgb_target);
-		uint32_t                dst_w = mip_dimension(to->width, r.mip_dst), dst_h = mip_dimension(to->height, r.mip_dst);
+		bool srgb_target = (to->format == format::rgba8_srgb);
+		ID3D11RenderTargetView* rtv = make_rtv(to, to_info, r.mip_dst, r.layer_dst + layer, srgb_target);
+		uint32_t dst_w = mip_dimension(to->width, r.mip_dst), dst_h = mip_dimension(to->height, r.mip_dst);
 
 		sampler_desc sd;
 		sd.min = sd.mag = sd.mip = mode;
@@ -1982,24 +2026,24 @@ namespace bb::rhi::d3d11 {
 		sampler smp = bb::rhi::d3d11::get_sampler(sd);
 
 		d3d_group group;
-		group.slots[0].srv     = srv;
+		group.slots[0].srv = srv;
 		group.slots[0].sampler = reinterpret_cast<ID3D11SamplerState*>(uintptr_t(smp.id));
 
 		const d3d_pipeline* saved_pipeline = dx.pipeline;
-		d3d_group*          saved_group    = dx.groups[0];
-		d3d_buffer*         saved_vb       = dx.vertex_buffer;
-		uint8_t             saved_push[32];
+		d3d_group* saved_group = dx.groups[0];
+		d3d_buffer* saved_vb = dx.vertex_buffer;
+		uint8_t saved_push[32];
 		memcpy(saved_push, dx.push_data, sizeof(saved_push));
 
-		vector2 scale = { 1.0f / float(dst_w), 1.0f / float(dst_h) };
-		vector4 mask = { -1, -1, -1, 0 }; // Nothing is made see-through.
+		vector2 scale = {1.0f / float(dst_w), 1.0f / float(dst_h)};
+		vector4 mask = {-1, -1, -1, 0}; // Nothing is made see-through.
 		memcpy(dx.push_data, scale.data(), sizeof(scale));
 		memcpy(dx.push_data + 16, mask.data(), sizeof(mask));
 		dx.push_dirty = true;
 
 		vertex corners[6];
-		auto   put = [&](vertex& v, float px, float py, float sx, float sy) {
-			v   = { px, py, sx / float(src_w), sy / float(src_h), 255, 255, 255, 255 };
+		auto put = [&](vertex& v, float px, float py, float sx, float sy) {
+			v = {px, py, sx / float(src_w), sy / float(src_h), 255, 255, 255, 255};
 		};
 		float x0 = float(r.dst[0]), y0 = float(r.dst[1]), x1 = float(r.dst[2]), y1 = float(r.dst[3]);
 		float u0 = float(r.src[0]), v0 = float(r.src[1]), u1 = float(r.src[2]), v1 = float(r.src[3]);
@@ -2016,12 +2060,12 @@ namespace bb::rhi::d3d11 {
 
 		unbind_resources();
 		dx.context->OMSetRenderTargets(1, &rtv, nullptr);
-		D3D11_VIEWPORT viewport = { 0, 0, float(dst_w), float(dst_h), 0, 1 };
-		D3D11_RECT     scissor  = { LONG(std::min(r.dst[0], r.dst[2])), LONG(std::min(r.dst[1], r.dst[3])), LONG(std::max(r.dst[0], r.dst[2])), LONG(std::max(r.dst[1], r.dst[3])) };
+		D3D11_VIEWPORT viewport = {0, 0, float(dst_w), float(dst_h), 0, 1};
+		D3D11_RECT scissor = {LONG(std::min(r.dst[0], r.dst[2])), LONG(std::min(r.dst[1], r.dst[3])), LONG(std::max(r.dst[0], r.dst[2])), LONG(std::max(r.dst[1], r.dst[3]))};
 		dx.context->RSSetViewports(1, &viewport);
 		dx.context->RSSetScissorRects(1, &scissor);
-		dx.pipeline      = blit_state();
-		dx.groups[0]     = &group;
+		dx.pipeline = blit_state();
+		dx.groups[0] = &group;
 		dx.vertex_buffer = &blit_vertex_buffer;
 		apply_draw_state(false, 0);
 		dx.context->Draw(6, 0);
@@ -2029,9 +2073,9 @@ namespace bb::rhi::d3d11 {
 		dx.context->OMSetRenderTargets(0, nullptr, nullptr);
 		unbind_resources();
 		dx.color_count = 0;
-		dx.depth_view  = nullptr;
-		dx.pipeline      = saved_pipeline;
-		dx.groups[0]     = saved_group;
+		dx.depth_view = nullptr;
+		dx.pipeline = saved_pipeline;
+		dx.groups[0] = saved_group;
 		dx.vertex_buffer = saved_vb;
 		memcpy(dx.push_data, saved_push, sizeof(saved_push));
 		dx.push_dirty = true;
@@ -2043,86 +2087,82 @@ namespace bb::rhi::d3d11 {
 	// The cache of the staging textures that readbacks go through.
 	struct staging_texture {
 		ID3D11Texture2D* texture = nullptr;
-		DXGI_FORMAT      format  = DXGI_FORMAT_UNKNOWN;
-		uint32_t         width = 0, height = 0, mips = 1, layers = 1;
+		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+		uint32_t width = 0, height = 0, mips = 1, layers = 1;
 	};
+
 	static std::vector<staging_texture> staging_textures;
 
-	static ID3D11Texture2D* staging_for(DXGI_FORMAT format, uint32_t w, uint32_t h, uint32_t mips = 1, uint32_t layers = 1)
-	{
+	static ID3D11Texture2D* staging_for(DXGI_FORMAT format, uint32_t w, uint32_t h, uint32_t mips = 1, uint32_t layers = 1) {
 		for (staging_texture& s : staging_textures) {
 			if ((s.format == format) && (s.width == w) && (s.height == h) && (s.mips == mips) && (s.layers == layers)) {
 				return s.texture;
 			}
 		}
 		D3D11_TEXTURE2D_DESC td = {};
-		td.Width                = w;
-		td.Height               = h;
-		td.MipLevels            = mips;
-		td.ArraySize            = layers;
-		td.Format               = format;
-		td.SampleDesc.Count     = 1;
-		td.Usage                = D3D11_USAGE_STAGING;
-		td.CPUAccessFlags       = D3D11_CPU_ACCESS_READ;
+		td.Width = w;
+		td.Height = h;
+		td.MipLevels = mips;
+		td.ArraySize = layers;
+		td.Format = format;
+		td.SampleDesc.Count = 1;
+		td.Usage = D3D11_USAGE_STAGING;
+		td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
 		ID3D11Texture2D* texture = nullptr;
 		check(dx.device->CreateTexture2D(&td, nullptr, &texture), "CreateTexture2D (staging)");
 		if (staging_textures.size() >= 8) {
 			release(staging_textures.front().texture);
 			staging_textures.erase(staging_textures.begin());
 		}
-		staging_textures.push_back({ texture, format, w, h, mips, layers });
+		staging_textures.push_back({texture, format, w, h, mips, layers});
 		return texture;
 	}
 
 	// The calls that are recorded, as they are done when the recording ends.
 	namespace direct {
-		void set_viewport(float x, float y, float w, float h)
-		{
-			dx.viewport   = { x, y, w, h, 0.0f, 1.0f };
+		void set_viewport(float x, float y, float w, float h) {
+			dx.viewport = {x, y, w, h, 0.0f, 1.0f};
 			dx.view_count = 1;
 			dx.context->RSSetViewports(1, &dx.viewport);
 		}
 
-		void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h)
-		{
-			dx.scissor    = { LONG(x), LONG(y), LONG(x + w), LONG(y + h) };
+		void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) {
+			dx.scissor = {LONG(x), LONG(y), LONG(x + w), LONG(y + h)};
 			dx.view_count = 1;
 			dx.context->RSSetScissorRects(1, &dx.scissor);
 		}
 
-		void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
-		{
+		void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
 			count = std::min<uint32_t>(count, bb::gfx::max_views);
 			for (uint32_t i = 0; i < count; i++) {
-				dx.views[i]      = { list[i].x, list[i].y, list[i].w, list[i].h, 0.0f, 1.0f };
-				dx.view_rects[i] = { LONG(scissors[i].x), LONG(scissors[i].y), LONG(scissors[i].x + scissors[i].w), LONG(scissors[i].y + scissors[i].h) };
+				dx.views[i] = {list[i].x, list[i].y, list[i].w, list[i].h, 0.0f, 1.0f};
+				dx.view_rects[i] = {LONG(scissors[i].x), LONG(scissors[i].y), LONG(scissors[i].x + scissors[i].w), LONG(scissors[i].y + scissors[i].h)};
 			}
 			if (count) {
 				dx.viewport = dx.views[0];
-				dx.scissor  = dx.view_rects[0];
+				dx.scissor = dx.view_rects[0];
 			}
 			dx.view_count = count ? count : 1;
 			restore_viewports();
 		}
 
-		void begin_pass(const pass_desc& desc)
-		{
+		void begin_pass(const pass_desc& desc) {
 			unbind_resources();
 			dx.color_count = desc.color_count;
 			for (uint32_t i = 0; i < 4; i++) {
 				dx.colors[i] = (i < desc.color_count) ? view_of(desc.colors[i].view) : nullptr;
 			}
-			dx.depth_view      = desc.has_depth ? view_of(desc.depth.view) : nullptr;
+			dx.depth_view = desc.has_depth ? view_of(desc.depth.view) : nullptr;
 			dx.depth_read_only = desc.has_depth && desc.depth.read_only;
-			dx.pass_depth      = desc.has_depth;
-			dx.pass_stencil    = dx.depth_view && dx.depth_view->image && bb::rhi::has_stencil(dx.depth_view->image->format);
-			dx.stencil         = bb::rhi::stencil_state();
-			dx.color_mask      = 15;
-			dx.pass_w          = desc.width;
-			dx.pass_h          = desc.height;
-			dx.view_count      = 1;
-			dx.viewport        = { desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3], 0.0f, 1.0f };
-			dx.scissor         = { LONG(desc.scissor.x), LONG(desc.scissor.y), LONG(desc.scissor.x + desc.scissor.w), LONG(desc.scissor.y + desc.scissor.h) };
+			dx.pass_depth = desc.has_depth;
+			dx.pass_stencil = dx.depth_view && dx.depth_view->image && bb::rhi::has_stencil(dx.depth_view->image->format);
+			dx.stencil = bb::rhi::stencil_state();
+			dx.color_mask = 15;
+			dx.pass_w = desc.width;
+			dx.pass_h = desc.height;
+			dx.view_count = 1;
+			dx.viewport = {desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3], 0.0f, 1.0f};
+			dx.scissor = {LONG(desc.scissor.x), LONG(desc.scissor.y), LONG(desc.scissor.x + desc.scissor.w), LONG(desc.scissor.y + desc.scissor.h)};
 			apply_pass_state();
 			for (uint32_t i = 0; i < desc.color_count; i++) {
 				if (dx.colors[i] && dx.colors[i]->rtv && (desc.colors[i].load == load_op::clear)) {
@@ -2134,61 +2174,78 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		static void bind_pipeline(const d3d_pipeline* built)
-		{
+		static void bind_pipeline(const d3d_pipeline* built) {
 			dx.pipeline = built;
 		}
 
-		static void bind_compute_pipeline(const d3d_pipeline* built)
-		{
+		static void bind_compute_pipeline(const d3d_pipeline* built) {
 			dx.compute = built;
 		}
 
-		static void bind_compute_group(uint32_t index, d3d_group* group)
-		{
+		static void bind_compute_group(uint32_t index, d3d_group* group) {
 			dx.compute_groups[index] = group;
 		}
 
-		static void bind_group_at(uint32_t index, d3d_group* group, uint32_t offset)
-		{
-			dx.groups[index]  = group;
+		static void bind_group_at(uint32_t index, d3d_group* group, uint32_t offset) {
+			dx.groups[index] = group;
 			dx.offsets[index] = offset;
 		}
 
-		void push_constants(uint32_t offset, uint32_t size, const void* data)
-		{
+		void push_constants(uint32_t offset, uint32_t size, const void* data) {
 			memcpy(dx.push_data + offset, data, size);
 			dx.push_dirty = true;
 		}
 
-		void bind_vertex_buffer(uint64_t buffer, uint64_t second)
-		{
+		void bind_vertex_buffer(uint64_t buffer, uint64_t second) {
 			dx.vertex_buffer = buffer_of(buffer);
 			dx.vertex_second = second;
 		}
-		void bind_index_buffer(uint64_t buffer) { dx.index_buffer = buffer_of(buffer); }
-		void set_cull(cull_mode mode) { dx.cull = mode; }
-		void set_blend_constants(blitzllvm::vector4 const& rgba) { dx.blend_constants = rgba; }
-		void set_depth_test(bool enable) { dx.depth_test = enable; }
-		void set_depth_write(bool enable) { dx.depth_write = enable; }
-		void set_depth_compare(compare c) { dx.depth_compare = c; }
-		void set_depth_bias(float constant, float slope)
-		{
-			dx.bias_constant = constant;
-			dx.bias_slope    = slope;
-		}
-		void set_color_mask(uint8_t mask) { dx.color_mask = mask & 15; }
-		void set_stencil(const bb::rhi::stencil_state& state) { dx.stencil = state; }
 
-		void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
-		{
+		void bind_index_buffer(uint64_t buffer) {
+			dx.index_buffer = buffer_of(buffer);
+		}
+
+		void set_cull(cull_mode mode) {
+			dx.cull = mode;
+		}
+
+		void set_blend_constants(blitzllvm::vector4 const & rgba) {
+			dx.blend_constants = rgba;
+		}
+
+		void set_depth_test(bool enable) {
+			dx.depth_test = enable;
+		}
+
+		void set_depth_write(bool enable) {
+			dx.depth_write = enable;
+		}
+
+		void set_depth_compare(compare c) {
+			dx.depth_compare = c;
+		}
+
+		void set_depth_bias(float constant, float slope) {
+			dx.bias_constant = constant;
+			dx.bias_slope = slope;
+		}
+
+		void set_color_mask(uint8_t mask) {
+			dx.color_mask = mask & 15;
+		}
+
+		void set_stencil(const bb::rhi::stencil_state& state) {
+			dx.stencil = state;
+		}
+
+		void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
 			if (!dx.colors[0] || !dx.colors[0]->rtv) {
 				return;
 			}
 			if ((x <= 0) && (y <= 0) && (uint32_t(x + w) >= dx.pass_w) && (uint32_t(y + h) >= dx.pass_h)) {
 				dx.context->ClearRenderTargetView(dx.colors[0]->rtv, rgba.data());
 			} else if (dx.context1) {
-				D3D11_RECT rect = { LONG(x), LONG(y), LONG(x + w), LONG(y + h) };
+				D3D11_RECT rect = {LONG(x), LONG(y), LONG(x + w), LONG(y + h)};
 				dx.context1->ClearView(dx.colors[0]->rtv, rgba.data(), &rect, 1);
 			} else {
 				fail("internal error: a part of a colour attachment was asked to be cleared, which this Direct3D 11 device cannot do (it has no ClearView).");
@@ -2196,12 +2253,11 @@ namespace bb::rhi::d3d11 {
 		}
 
 		// The states of the draws that clear a part of the depth or the stencil attachment, made when the first one is needed.
-		void make_clear_states()
-		{
+		void make_clear_states() {
 			if (dx.clear_blend) {
 				return;
 			}
-			D3D11_BLEND_DESC bd       = {};
+			D3D11_BLEND_DESC bd = {};
 			bd.IndependentBlendEnable = TRUE;
 			for (auto& t : bd.RenderTarget) {
 				t.SrcBlend = t.SrcBlendAlpha = D3D11_BLEND_ONE;
@@ -2211,27 +2267,27 @@ namespace bb::rhi::d3d11 {
 			}
 			check(dx.device->CreateBlendState(&bd, &dx.clear_blend), "CreateBlendState (depth clear)");
 			D3D11_DEPTH_STENCIL_DESC ds = {};
-			ds.DepthEnable    = TRUE;
+			ds.DepthEnable = TRUE;
 			ds.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
-			ds.DepthFunc      = D3D11_COMPARISON_ALWAYS;
+			ds.DepthFunc = D3D11_COMPARISON_ALWAYS;
 			check(dx.device->CreateDepthStencilState(&ds, &dx.clear_depth_state), "CreateDepthStencilState (depth clear)");
 			// The stencil clear writes the reference (the value) to every stencil it covers, and leaves the depth.
 			D3D11_DEPTH_STENCIL_DESC ss = {};
-			ss.DepthEnable              = FALSE;
-			ss.DepthWriteMask           = D3D11_DEPTH_WRITE_MASK_ZERO;
-			ss.DepthFunc                = D3D11_COMPARISON_ALWAYS;
-			ss.StencilEnable            = TRUE;
-			ss.StencilReadMask          = 0xFF;
-			ss.StencilWriteMask         = 0xFF;
+			ss.DepthEnable = FALSE;
+			ss.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+			ss.DepthFunc = D3D11_COMPARISON_ALWAYS;
+			ss.StencilEnable = TRUE;
+			ss.StencilReadMask = 0xFF;
+			ss.StencilWriteMask = 0xFF;
 			ss.FrontFace.StencilFailOp = ss.FrontFace.StencilDepthFailOp = ss.FrontFace.StencilPassOp = D3D11_STENCIL_OP_REPLACE;
-			ss.FrontFace.StencilFunc    = D3D11_COMPARISON_ALWAYS;
-			ss.BackFace                 = ss.FrontFace;
+			ss.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+			ss.BackFace = ss.FrontFace;
 			check(dx.device->CreateDepthStencilState(&ss, &dx.clear_stencil_state), "CreateDepthStencilState (stencil clear)");
 			D3D11_RASTERIZER_DESC rs = {};
-			rs.FillMode        = D3D11_FILL_SOLID;
-			rs.CullMode        = D3D11_CULL_NONE;
+			rs.FillMode = D3D11_FILL_SOLID;
+			rs.CullMode = D3D11_CULL_NONE;
 			rs.DepthClipEnable = FALSE;
-			rs.ScissorEnable   = TRUE;
+			rs.ScissorEnable = TRUE;
 			check(dx.device->CreateRasterizerState(&rs, &dx.clear_raster), "CreateRasterizerState (depth clear)");
 		}
 
@@ -2239,8 +2295,7 @@ namespace bb::rhi::d3d11 {
 		// a triangle over the pass with the fullscreen vertex shader (which writes depth 0 at every vertex), no pixel shader and no color written, with the depth
 		// and stencil state given. The viewport maps that 0 to the depth (MinDepth = MaxDepth = depth), and the scissor is the rectangle. What a draw sets again
 		// is not restored here, only the viewport and scissor of the tape.
-		void clear_part(ID3D11DepthStencilState* state, UINT reference, float depth, int32_t x, int32_t y, int32_t w, int32_t h)
-		{
+		void clear_part(ID3D11DepthStencilState* state, UINT reference, float depth, int32_t x, int32_t y, int32_t w, int32_t h) {
 			ID3D11DeviceContext* c = dx.context;
 			make_clear_states();
 			ID3D11DepthStencilView* dsv = dx.depth_view->dsv;
@@ -2251,8 +2306,8 @@ namespace bb::rhi::d3d11 {
 			c->OMSetRenderTargets(dx.color_count, rtvs, dsv); // The pass may have bound its depth read only.
 			// The triangle covers the part that is cleared, which need not be inside the viewport of the pass (a scene of several views clears
 			// each view while the first viewport is set).
-			D3D11_RECT rect         = { LONG(std::max<int32_t>(x, 0)), LONG(std::max<int32_t>(y, 0)), LONG(x + w), LONG(y + h) };
-			D3D11_VIEWPORT viewport = { float(rect.left), float(rect.top), float(rect.right - rect.left), float(rect.bottom - rect.top), depth, depth };
+			D3D11_RECT rect = {LONG(std::max<int32_t>(x, 0)), LONG(std::max<int32_t>(y, 0)), LONG(x + w), LONG(y + h)};
+			D3D11_VIEWPORT viewport = {float(rect.left), float(rect.top), float(rect.right - rect.left), float(rect.bottom - rect.top), depth, depth};
 			c->RSSetViewports(1, &viewport);
 			c->RSSetScissorRects(1, &rect);
 			static const bb::rhi::shader fullscreen = made_from_source("fullscreen.bbs", 'v', nullptr); // Made once: it outlives the device.
@@ -2260,7 +2315,7 @@ namespace bb::rhi::d3d11 {
 			c->PSSetShader(nullptr, nullptr, 0);
 			c->IASetInputLayout(nullptr);
 			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			static const vector4 factor = { 1, 1, 1, 1 };
+			static const vector4 factor = {1, 1, 1, 1};
 			c->OMSetBlendState(dx.clear_blend, factor.data(), 0xFFFFFFFFu);
 			c->OMSetDepthStencilState(state, reference);
 			c->RSSetState(dx.clear_raster);
@@ -2268,8 +2323,7 @@ namespace bb::rhi::d3d11 {
 			apply_pass_state(); // Its viewports and scissors too. // The render targets of the pass again, with the depth as the pass has it (read only or not).
 		}
 
-		void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h)
-		{
+		void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h) {
 			if (!dx.depth_view || !dx.depth_view->dsv) {
 				return;
 			}
@@ -2281,8 +2335,7 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h)
-		{
+		void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) {
 			if (!dx.pass_stencil || !dx.depth_view->dsv) {
 				return;
 			}
@@ -2294,20 +2347,17 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance)
-		{
+		void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) {
 			apply_draw_state(false, first_instance + instances);
 			dx.context->DrawInstanced(vertices, instances, first_vertex, first_instance);
 		}
 
-		void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance)
-		{
+		void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) {
 			apply_draw_state(true, first_instance + instances);
 			dx.context->DrawIndexedInstanced(indices, instances, first_index, base_vertex, first_instance);
 		}
 
-		void dispatch(uint32_t x, uint32_t y, uint32_t z)
-		{
+		void dispatch(uint32_t x, uint32_t y, uint32_t z) {
 			upload_push_constants();
 			dx.context->CSSetShader(dx.compute->cs, nullptr, 0);
 			apply_bindings(stage_kind::compute, dx.compute->csi, nullptr, dx.compute_groups, nullptr);
@@ -2318,23 +2368,21 @@ namespace bb::rhi::d3d11 {
 			dx.context->CSSetShaderResources(0, 16, no_srv);
 		}
 
-		void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
-		{
+		void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count) {
 			const d3d_image* from = image_of(src);
-			const d3d_image* to   = image_of(dst);
+			const d3d_image* to = image_of(dst);
 			for (uint32_t i = 0; i < count; i++) {
 				const image_copy& r = regions[i];
-				D3D11_BOX box = { UINT(r.src.x), UINT(r.src.y), 0, UINT(r.src.x) + r.w, UINT(r.src.y) + r.h, 1 };
+				D3D11_BOX box = {UINT(r.src.x), UINT(r.src.y), 0, UINT(r.src.x) + r.w, UINT(r.src.y) + r.h, 1};
 				for (uint32_t layer = 0; layer < r.src.layers; layer++) {
 					dx.context->CopySubresourceRegion(to->texture, subresource(r.dst.mip, r.dst.layer + layer, to->mips), UINT(r.dst.x), UINT(r.dst.y), 0, from->texture, subresource(r.src.mip, r.src.layer + layer, from->mips), &box);
 				}
 			}
 		}
 
-		void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode)
-		{
+		void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode) {
 			const d3d_image* from = image_of(src);
-			const d3d_image* to   = image_of(dst);
+			const d3d_image* to = image_of(dst);
 			for (uint32_t i = 0; i < count; i++) {
 				const image_blit& r = regions[i];
 				int32_t sw = r.src[2] - r.src[0], sh = r.src[3] - r.src[1], dw = r.dst[2] - r.dst[0], dh = r.dst[3] - r.dst[1];
@@ -2342,7 +2390,7 @@ namespace bb::rhi::d3d11 {
 				bool plain = (sw > 0) && (sh > 0) && (sw == dw) && (sh == dh) && (from->format == to->format) && (from->samples == to->samples) && !from->depth;
 				for (uint32_t layer = 0; layer < r.layers; layer++) {
 					if (plain) {
-						D3D11_BOX box = { UINT(r.src[0]), UINT(r.src[1]), 0, UINT(r.src[2]), UINT(r.src[3]), 1 };
+						D3D11_BOX box = {UINT(r.src[0]), UINT(r.src[1]), 0, UINT(r.src[2]), UINT(r.src[3]), 1};
 						dx.context->CopySubresourceRegion(to->texture, subresource(r.mip_dst, r.layer_dst + layer, to->mips), UINT(r.dst[0]), UINT(r.dst[1]), 0, from->texture, subresource(r.mip_src, r.layer_src + layer, from->mips), &box);
 					} else {
 						blit_by_drawing(from, to, r, layer, mode);
@@ -2351,10 +2399,9 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
-		{
-			const d3d_image*   target = image_of(image);
-			const format_info* info   = info_of(target->format);
+		void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
+			const d3d_image* target = image_of(image);
+			const format_info* info = info_of(target->format);
 			for (uint32_t mip = 0; mip < mips; mip++) {
 				for (uint32_t layer = 0; layer < layers; layer++) {
 					ID3D11RenderTargetView* rtv = make_rtv(target, info, mip, layer);
@@ -2365,22 +2412,21 @@ namespace bb::rhi::d3d11 {
 		}
 
 		// A buffer that the GPU has gets what the CPU wrote to it first, and is copied by the GPU. One that only the CPU has (staging) is sent from its memory.
-		void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
-		{
+		void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count) {
 			d3d_buffer* from = buffer_of(src);
-			d3d_buffer* to   = buffer_of(dst);
+			d3d_buffer* to = buffer_of(dst);
 			if (!from || !to || !to->gpu) {
 				return;
 			}
 			sync_buffer(from);
 			for (uint32_t i = 0; i < count; i++) {
-				const buffer_copy& r   = regions[i];
-				D3D11_BOX          box = { UINT(r.src_offset), 0, 0, UINT(r.src_offset + r.size), 1, 1 };
+				const buffer_copy& r = regions[i];
+				D3D11_BOX box = {UINT(r.src_offset), 0, 0, UINT(r.src_offset + r.size), 1, 1};
 				if (from->gpu) {
 					dx.context->CopySubresourceRegion(to->gpu, 0, UINT(r.dst_offset), 0, 0, from->gpu, 0, &box);
 				} else if (from->shadow) {
 					if (to->constant) {
-						D3D11_BOX part = { UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1 };
+						D3D11_BOX part = {UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1};
 						dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
 					} else {
 						send_bytes(to->gpu, r.dst_offset, from->shadow + r.src_offset, r.size);
@@ -2390,24 +2436,23 @@ namespace bb::rhi::d3d11 {
 		}
 
 		// The bytes of a staging buffer are in system memory here, so a copy to an image is an update of the texture from that memory.
-		void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
-		{
-			const d3d_buffer*  from = buffer_of(buffer);
-			const d3d_image*   to   = image_of(image);
+		void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count) {
+			const d3d_buffer* from = buffer_of(buffer);
+			const d3d_image* to = image_of(image);
 			const format_info* info = info_of(to->format);
 			for (uint32_t i = 0; i < count; i++) {
 				const buffer_image_copy& r = regions[i];
-				uint32_t                 mip_w = mip_dimension(to->width, r.image.mip), mip_h = mip_dimension(to->height, r.image.mip);
-				uint32_t                 pitch, layer_bytes;
+				uint32_t mip_w = mip_dimension(to->width, r.image.mip), mip_h = mip_dimension(to->height, r.image.mip);
+				uint32_t pitch, layer_bytes;
 				if (to->expanded) {
 					// The blocks of the file, decoded to RGBA8 and with the channels changed as the image was asked to show them.
 					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4;
-					size_t   block_bytes = (to->block == bb::gfx::block_format::bc1 || to->block == bb::gfx::block_format::bc4) ? 8 : 16;
+					size_t block_bytes = (to->block == bb::gfx::block_format::bc1 || to->block == bb::gfx::block_format::bc4) ? 8 : 16;
 					std::vector<uint8_t> decoded(size_t(r.w) * r.h * 4);
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 						{
-							d3d_image*   kept = const_cast<d3d_image*>(to);
-							size_t       slot = size_t(r.image.mip) * to->layers + r.image.layer + layer;
+							d3d_image* kept = const_cast<d3d_image*>(to);
+							size_t slot = size_t(r.image.mip) * to->layers + r.image.layer + layer;
 							const uint8_t* at = from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes;
 							if (kept->blocks.size() <= slot) {
 								kept->blocks.resize(size_t(to->mips) * to->layers);
@@ -2417,35 +2462,48 @@ namespace bb::rhi::d3d11 {
 						bb::gfx::decode_blocks(to->block, int(r.w), int(r.h), from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes, decoded.data());
 						for (size_t i = 0; i < size_t(r.w) * r.h; i++) {
 							uint8_t* px = &decoded[i * 4];
-							uint8_t  source[4] = { px[0], px[1], px[2], px[3] };
+							uint8_t source[4] = {px[0], px[1], px[2], px[3]};
 							for (int k = 0; k < 4; k++) {
 								switch (to->swizzle[k]) {
-								case bb::rhi::channel::zero: px[k] = 0; break;
-								case bb::rhi::channel::one: px[k] = 255; break;
-								case bb::rhi::channel::r: px[k] = source[0]; break;
-								case bb::rhi::channel::g: px[k] = source[1]; break;
-								case bb::rhi::channel::b: px[k] = source[2]; break;
-								case bb::rhi::channel::a: px[k] = source[3]; break;
-								default: break;
+								case bb::rhi::channel::zero:
+									px[k] = 0;
+									break;
+								case bb::rhi::channel::one:
+									px[k] = 255;
+									break;
+								case bb::rhi::channel::r:
+									px[k] = source[0];
+									break;
+								case bb::rhi::channel::g:
+									px[k] = source[1];
+									break;
+								case bb::rhi::channel::b:
+									px[k] = source[2];
+									break;
+								case bb::rhi::channel::a:
+									px[k] = source[3];
+									break;
+								default:
+									break;
 								}
 							}
 						}
-						D3D11_BOX part = { UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1 };
-						bool      all  = (r.image.x == 0) && (r.image.y == 0) && (r.w == mip_w) && (r.h == mip_h);
+						D3D11_BOX part = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
+						bool all = (r.image.x == 0) && (r.image.y == 0) && (r.w == mip_w) && (r.h == mip_h);
 						dx.context->UpdateSubresource(to->texture, subresource(r.image.mip, r.image.layer + layer, to->mips), all ? nullptr : &part, decoded.data(), r.w * 4, r.w * r.h * 4);
 					}
 					continue;
 				}
 				if (info->block) {
 					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4;
-					pitch       = blocks_x * info->bytes;
+					pitch = blocks_x * info->bytes;
 					layer_bytes = pitch * blocks_y;
 				} else {
-					pitch       = (r.row_length ? r.row_length : r.w) * info->bytes;
+					pitch = (r.row_length ? r.row_length : r.w) * info->bytes;
 					layer_bytes = pitch * r.h;
 				}
-				bool          whole = (r.image.x == 0) && (r.image.y == 0) && (r.w == mip_w) && (r.h == mip_h);
-				D3D11_BOX     box   = { UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1 };
+				bool whole = (r.image.x == 0) && (r.image.y == 0) && (r.w == mip_w) && (r.h == mip_h);
+				D3D11_BOX box = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
 				for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 					const uint8_t* data = from->shadow + r.buffer_offset + uint64_t(layer) * layer_bytes;
 					dx.context->UpdateSubresource(to->texture, subresource(r.image.mip, r.image.layer + layer, to->mips), whole ? nullptr : &box, data, pitch, layer_bytes);
@@ -2453,11 +2511,10 @@ namespace bb::rhi::d3d11 {
 			}
 		}
 
-		void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count)
-		{
-			const d3d_image*   source = image_of(image);
-			const format_info* info   = info_of(source->format);
-			d3d_buffer*        to     = buffer_of(buffer);
+		void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count) {
+			const d3d_image* source = image_of(image);
+			const format_info* info = info_of(source->format);
+			d3d_buffer* to = buffer_of(buffer);
 			if (source->expanded) {
 				// The blocks it was made from (a converted texture is made from these).
 				for (uint32_t i = 0; i < count; i++) {
@@ -2484,7 +2541,7 @@ namespace bb::rhi::d3d11 {
 						fail("internal error: a part of a compressed image was asked to be read back, which the Direct3D 11 backend cannot do.");
 					}
 					ID3D11Texture2D* staging = staging_for(info->texture, source->width, source->height, source->mips, source->layers);
-					uint32_t         blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4, row_bytes = blocks_x * info->bytes;
+					uint32_t blocks_x = (r.w + 3) / 4, blocks_y = (r.h + 3) / 4, row_bytes = blocks_x * info->bytes;
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 						UINT sub = subresource(r.image.mip, r.image.layer + layer, source->mips);
 						dx.context->CopySubresourceRegion(staging, sub, 0, 0, 0, source->texture, sub, nullptr);
@@ -2501,10 +2558,10 @@ namespace bb::rhi::d3d11 {
 			}
 			for (uint32_t i = 0; i < count; i++) {
 				const buffer_image_copy& r = regions[i];
-				uint32_t                 pitch = (r.row_length ? r.row_length : r.w) * info->bytes;
+				uint32_t pitch = (r.row_length ? r.row_length : r.w) * info->bytes;
 				for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 					ID3D11Texture2D* staging = staging_for(info->texture, r.w, r.h);
-					D3D11_BOX        box     = { UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1 };
+					D3D11_BOX box = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
 					dx.context->CopySubresourceRegion(staging, 0, 0, 0, 0, source->texture, subresource(r.image.mip, r.image.layer + layer, source->mips), &box);
 					D3D11_MAPPED_SUBRESOURCE mapped;
 					check(dx.context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped), "Map (readback)");
@@ -2518,8 +2575,7 @@ namespace bb::rhi::d3d11 {
 		}
 
 		// The picture of a window is shown when its image changes to present.
-		static void show_window(d3d_chain* chain)
-		{
+		static void show_window(d3d_chain* chain) {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
 			if (chain->latency && (WaitForSingleObject(chain->latency, 0) != WAIT_OBJECT_0)) {
 				return; // Flip 2: the display still has a picture waiting, so this one is not shown and the program goes on drawing.
@@ -2531,8 +2587,7 @@ namespace bb::rhi::d3d11 {
 		}
 	} // namespace direct
 
-	uint32_t sample_counts()
-	{
+	uint32_t sample_counts() {
 		uint32_t counts = 0;
 		for (uint32_t count = 1; count <= 16; count *= 2) {
 			UINT color = 0, depth = 0;
@@ -2543,152 +2598,256 @@ namespace bb::rhi::d3d11 {
 		return counts ? counts : 1;
 	}
 
-	void sync_copy_writes()
-	{
-	}
+	void sync_copy_writes() {}
 
 	// The states of images mean nothing to Direct3D 11, apart from the one that says the picture of a window is ready: it is shown then.
-	void transition_image(uint64_t image, image_state, image_state to, bool)
-	{
+	void transition_image(uint64_t image, image_state, image_state to, bool) {
 		d3d_image* target = image_of(image);
 		if ((to == image_state::present) && target && target->chain) {
 			d3d_chain* chain = target->chain;
-			calls.record([=] { direct::show_window(chain); });
+			calls.record([=] {
+				direct::show_window(chain);
+			});
 		}
 	}
 
 	// What the shared code calls while it records: the call is written down with what it was given (arrays are copied).
-	void set_viewport(float x, float y, float w, float h) { calls.record([=] { direct::set_viewport(x, y, w, h); }); }
-	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::set_scissor(x, y, w, h); }); }
-	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count)
-	{
+	void set_viewport(float x, float y, float w, float h) {
+		calls.record([=] {
+			direct::set_viewport(x, y, w, h);
+		});
+	}
+
+	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) {
+		calls.record([=] {
+			direct::set_scissor(x, y, w, h);
+		});
+	}
+
+	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
 		const bb::rhi::viewport* kept_list = calls.keep(list, count);
 		const int32_rect_t* kept_scissors = calls.keep(scissors, count);
-		calls.record([=] { direct::set_viewports(kept_list, kept_scissors, count); });
+		calls.record([=] {
+			direct::set_viewports(kept_list, kept_scissors, count);
+		});
 	}
-	void begin_pass(const pass_desc& desc) { calls.record([=] { direct::begin_pass(desc); }); }
+
+	void begin_pass(const pass_desc& desc) {
+		calls.record([=] {
+			direct::begin_pass(desc);
+		});
+	}
+
 	void end_pass() {}
 
 	// The objects of the pipeline are made here and not when the recording is played, so that prebuild_pipeline and this take the same time as on Vulkan.
-	void bind_pipeline(pipeline p, format target)
-	{
+	void bind_pipeline(pipeline p, format target) {
 		const d3d_pipeline* built = &pipeline_for(p, target);
-		calls.record([=] { direct::bind_pipeline(built); });
+		calls.record([=] {
+			direct::bind_pipeline(built);
+		});
 	}
 
-	void bind_compute_pipeline(pipeline p)
-	{
+	void bind_compute_pipeline(pipeline p) {
 		const d3d_pipeline* built = &pipeline_objects[p.id - 1].built[format::undefined];
-		calls.record([=] { direct::bind_compute_pipeline(built); });
+		calls.record([=] {
+			direct::bind_compute_pipeline(built);
+		});
 	}
 
-	void bind_compute_group(pipeline_layout, uint32_t index, binding_group group)
-	{
+	void bind_compute_group(pipeline_layout, uint32_t index, binding_group group) {
 		d3d_group* bound = group_of(group);
-		calls.record([=] { direct::bind_compute_group(index, bound); });
+		calls.record([=] {
+			direct::bind_compute_group(index, bound);
+		});
 	}
 
-	void bind_group(pipeline_layout, uint32_t index, binding_group group)
-	{
+	void bind_group(pipeline_layout, uint32_t index, binding_group group) {
 		d3d_group* bound = group_of(group);
-		calls.record([=] { direct::bind_group_at(index, bound, 0); });
+		calls.record([=] {
+			direct::bind_group_at(index, bound, 0);
+		});
 	}
 
-	void bind_group_at(pipeline_layout, uint32_t index, binding_group group, uint32_t offset)
-	{
+	void bind_group_at(pipeline_layout, uint32_t index, binding_group group, uint32_t offset) {
 		d3d_group* bound = group_of(group);
-		calls.record([=] { direct::bind_group_at(index, bound, offset); });
+		calls.record([=] {
+			direct::bind_group_at(index, bound, offset);
+		});
 	}
 
-	void push_constants(pipeline_layout, uint32_t, uint32_t offset, uint32_t size, const void* data)
-	{
+	void push_constants(pipeline_layout, uint32_t, uint32_t offset, uint32_t size, const void* data) {
 		if (offset + size <= push_bytes) {
 			const uint8_t* bytes = calls.keep(static_cast<const uint8_t*>(data), size);
-			calls.record([=] { direct::push_constants(offset, size, bytes); });
+			calls.record([=] {
+				direct::push_constants(offset, size, bytes);
+			});
 		}
 	}
 
-	void bind_vertex_buffer(uint64_t buffer, uint64_t second) { calls.record([=] { direct::bind_vertex_buffer(buffer, second); }); }
-	void bind_index_buffer(uint64_t buffer) { calls.record([=] { direct::bind_index_buffer(buffer); }); }
-	void set_cull(cull_mode mode) { calls.record([=] { direct::set_cull(mode); }); }
-	void set_blend_constants(blitzllvm::vector4 const& rgba) { calls.record([=] { direct::set_blend_constants(rgba); }); }
-	void set_depth_test(bool enable) { calls.record([=] { direct::set_depth_test(enable); }); }
-	void set_depth_write(bool enable) { calls.record([=] { direct::set_depth_write(enable); }); }
-	void set_depth_compare(compare c) { calls.record([=] { direct::set_depth_compare(c); }); }
-	void set_depth_bias(float constant, float slope) { calls.record([=] { direct::set_depth_bias(constant, slope); }); }
-	void set_color_mask(uint8_t mask) { calls.record([=] { direct::set_color_mask(mask); }); }
-	void set_stencil(const stencil_state& state) { calls.record([=] { direct::set_stencil(state); }); }
-	format depth_stencil_format() { return format::d32f_s8; } // Every Direct3D 11 device has it.
-
-	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h)
-	{
-		vector4 color = rgba;
-		calls.record([=] { direct::clear_color(color, x, y, w, h); });
+	void bind_vertex_buffer(uint64_t buffer, uint64_t second) {
+		calls.record([=] {
+			direct::bind_vertex_buffer(buffer, second);
+		});
 	}
 
-	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::clear_depth(depth, x, y, w, h); }); }
-	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) { calls.record([=] { direct::clear_stencil(value, x, y, w, h); }); }
-	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) { calls.record([=] { direct::draw(vertices, instances, first_vertex, first_instance); }); }
-	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) { calls.record([=] { direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance); }); }
-	void dispatch(uint32_t x, uint32_t y, uint32_t z) { calls.record([=] { direct::dispatch(x, y, z); }); }
+	void bind_index_buffer(uint64_t buffer) {
+		calls.record([=] {
+			direct::bind_index_buffer(buffer);
+		});
+	}
+
+	void set_cull(cull_mode mode) {
+		calls.record([=] {
+			direct::set_cull(mode);
+		});
+	}
+
+	void set_blend_constants(blitzllvm::vector4 const & rgba) {
+		calls.record([=] {
+			direct::set_blend_constants(rgba);
+		});
+	}
+
+	void set_depth_test(bool enable) {
+		calls.record([=] {
+			direct::set_depth_test(enable);
+		});
+	}
+
+	void set_depth_write(bool enable) {
+		calls.record([=] {
+			direct::set_depth_write(enable);
+		});
+	}
+
+	void set_depth_compare(compare c) {
+		calls.record([=] {
+			direct::set_depth_compare(c);
+		});
+	}
+
+	void set_depth_bias(float constant, float slope) {
+		calls.record([=] {
+			direct::set_depth_bias(constant, slope);
+		});
+	}
+
+	void set_color_mask(uint8_t mask) {
+		calls.record([=] {
+			direct::set_color_mask(mask);
+		});
+	}
+
+	void set_stencil(const stencil_state& state) {
+		calls.record([=] {
+			direct::set_stencil(state);
+		});
+	}
+
+	format depth_stencil_format() {
+		return format::d32f_s8;
+	} // Every Direct3D 11 device has it.
+
+	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+		vector4 color = rgba;
+		calls.record([=] {
+			direct::clear_color(color, x, y, w, h);
+		});
+	}
+
+	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h) {
+		calls.record([=] {
+			direct::clear_depth(depth, x, y, w, h);
+		});
+	}
+
+	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h) {
+		calls.record([=] {
+			direct::clear_stencil(value, x, y, w, h);
+		});
+	}
+
+	void draw(uint32_t vertices, uint32_t instances, uint32_t first_vertex, uint32_t first_instance) {
+		calls.record([=] {
+			direct::draw(vertices, instances, first_vertex, first_instance);
+		});
+	}
+
+	void draw_indexed(uint32_t indices, uint32_t instances, uint32_t first_index, int32_t base_vertex, uint32_t first_instance) {
+		calls.record([=] {
+			direct::draw_indexed(indices, instances, first_index, base_vertex, first_instance);
+		});
+	}
+
+	void dispatch(uint32_t x, uint32_t y, uint32_t z) {
+		calls.record([=] {
+			direct::dispatch(x, y, z);
+		});
+	}
+
 	void sync_compute_writes() {} // Direct3D 11 makes what a dispatch wrote visible to what follows by itself.
 
-	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count)
-	{
+	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count) {
 		const image_copy* copies = calls.keep(regions, count);
-		calls.record([=] { direct::copy_image(src, dst, copies, count); });
+		calls.record([=] {
+			direct::copy_image(src, dst, copies, count);
+		});
 	}
 
-	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode)
-	{
+	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode) {
 		const image_blit* copies = calls.keep(regions, count);
-		calls.record([=] { direct::blit_image(src, dst, copies, count, mode); });
+		calls.record([=] {
+			direct::blit_image(src, dst, copies, count, mode);
+		});
 	}
 
-	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers)
-	{
+	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
 		vector4 color = rgba;
-		calls.record([=] { direct::clear_image(image, color, mips, layers); });
+		calls.record([=] {
+			direct::clear_image(image, color, mips, layers);
+		});
 	}
 
-	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count)
-	{
+	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count) {
 		const buffer_copy* copies = calls.keep(regions, count);
-		calls.record([=] { direct::copy_buffer(src, dst, copies, count); });
+		calls.record([=] {
+			direct::copy_buffer(src, dst, copies, count);
+		});
 	}
 
-	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count)
-	{
+	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count) {
 		const buffer_image_copy* copies = calls.keep(regions, count);
-		calls.record([=] { direct::copy_buffer_to_image(buffer, image, copies, count); });
+		calls.record([=] {
+			direct::copy_buffer_to_image(buffer, image, copies, count);
+		});
 	}
 
-	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count)
-	{
+	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count) {
 		const buffer_image_copy* copies = calls.keep(regions, count);
-		calls.record([=] { direct::copy_image_to_buffer(image, buffer, copies, count); });
+		calls.record([=] {
+			direct::copy_image_to_buffer(image, buffer, copies, count);
+		});
 	}
 
 	// GPU timestamps (ProfileFPS): a timestamp query per slot. Direct3D 11 only says how fast its clock ticks, and whether it ticked evenly, through a
 	// disjoint query around them: reset_timestamps begins one for the group of slots that it resets (a frame), and the next reset ends it, or the
 	// read when nothing was reset since. The calls go on the tape like the draws, so the timestamps fall between the passes they mark.
-	static std::vector<ID3D11Query*>                  timestamp_queries;
+	static std::vector<ID3D11Query*> timestamp_queries;
 	static std::unordered_map<uint32_t, ID3D11Query*> timestamp_disjoint; // By the first slot of the group.
-	static ID3D11Query*                               timestamp_open = nullptr; // The disjoint query that has begun and not ended (as played).
+	static ID3D11Query* timestamp_open = nullptr; // The disjoint query that has begun and not ended (as played).
 
-	static void end_open_disjoint()
-	{
+	static void end_open_disjoint() {
 		if (timestamp_open) {
 			dx.context->End(timestamp_open);
 			timestamp_open = nullptr;
 		}
 	}
 
-	bool create_timestamps(uint32_t count)
-	{
+	bool create_timestamps(uint32_t count) {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		timestamp_queries.assign(count, nullptr);
-		D3D11_QUERY_DESC qd = { D3D11_QUERY_TIMESTAMP, 0 };
+		D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP, 0};
 		for (auto& q : timestamp_queries) {
 			if (dx.device->CreateQuery(&qd, &q) < 0) {
 				q = nullptr;
@@ -2699,8 +2858,7 @@ namespace bb::rhi::d3d11 {
 		return true;
 	}
 
-	void destroy_timestamps()
-	{
+	void destroy_timestamps() {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		if (timestamp_open && dx.context) {
 			end_open_disjoint();
@@ -2716,11 +2874,10 @@ namespace bb::rhi::d3d11 {
 		timestamp_disjoint.clear();
 	}
 
-	void reset_timestamps(uint32_t first, uint32_t)
-	{
+	void reset_timestamps(uint32_t first, uint32_t) {
 		ID3D11Query*& disjoint = timestamp_disjoint[first];
 		if (!disjoint) {
-			D3D11_QUERY_DESC qd = { D3D11_QUERY_TIMESTAMP_DISJOINT, 0 };
+			D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
 			if (dx.device->CreateQuery(&qd, &disjoint) < 0) {
 				disjoint = nullptr;
 				return;
@@ -2734,17 +2891,17 @@ namespace bb::rhi::d3d11 {
 		});
 	}
 
-	void write_timestamp(uint32_t index)
-	{
+	void write_timestamp(uint32_t index) {
 		if (index >= timestamp_queries.size() || !timestamp_queries[index]) {
 			return;
 		}
 		ID3D11Query* q = timestamp_queries[index];
-		calls.record([=] { dx.context->End(q); });
+		calls.record([=] {
+			dx.context->End(q);
+		});
 	}
 
-	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds)
-	{
+	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds) {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		auto found = timestamp_disjoint.find(first);
 		if (found == timestamp_disjoint.end() || !found->second || (uint64_t(first) + count > timestamp_queries.size())) {
@@ -2771,11 +2928,10 @@ namespace bb::rhi::d3d11 {
 
 namespace bb::rhi::d3d11 {
 	// Waits until the GPU has done everything that was sent (a query that ends the commands so far).
-	static void finish()
-	{
+	static void finish() {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
-		D3D11_QUERY_DESC qd = { D3D11_QUERY_EVENT, 0 };
-		ID3D11Query*     q  = nullptr;
+		D3D11_QUERY_DESC qd = {D3D11_QUERY_EVENT, 0};
+		ID3D11Query* q = nullptr;
 		if (dx.device->CreateQuery(&qd, &q) < 0) {
 			dx.context->Flush();
 			return;
@@ -2795,13 +2951,12 @@ namespace bb::rhi::d3d11 {
 		q->Release();
 	}
 
-	static bool fence_done(d3d_fence* fence)
-	{
+	static bool fence_done(d3d_fence* fence) {
 		if (!fence || !fence->pending) {
 			return true;
 		}
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
-		BOOL    done   = FALSE;
+		BOOL done = FALSE;
 		HRESULT result = dx.context->GetData(fence->query, &done, sizeof(done), 0);
 		if ((result == S_OK) && done) {
 			fence->pending = false;
@@ -2811,12 +2966,9 @@ namespace bb::rhi::d3d11 {
 		return !fence->pending;
 	}
 
-	static void delete_orphans()
-	{
-	}
+	static void delete_orphans() {}
 
-	bool submit_and_wait(uint64_t, uint64_t)
-	{
+	bool submit_and_wait(uint64_t, uint64_t) {
 		play();
 		if (dx.fence) {
 			dx.fence->pending = false;
@@ -2825,20 +2977,18 @@ namespace bb::rhi::d3d11 {
 		return true;
 	}
 
-	void begin_commands()
-	{
+	void begin_commands() {
 		calls.clear();
 		delete_orphans();
 	}
 
 	// The end of the recording is where its calls are done, here on the thread of the context. The fence of the slot tells when the GPU is done with them.
-	void end_commands()
-	{
+	void end_commands() {
 		play();
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		if (dx.fence) {
 			if (!dx.fence->query) {
-				D3D11_QUERY_DESC qd = { D3D11_QUERY_EVENT, 0 };
+				D3D11_QUERY_DESC qd = {D3D11_QUERY_EVENT, 0};
 				check(dx.device->CreateQuery(&qd, &dx.fence->query), "CreateQuery");
 			}
 			if (dx.fence->query) {
@@ -2849,33 +2999,28 @@ namespace bb::rhi::d3d11 {
 		dx.context->Flush();
 	}
 
-	void check_result(int32_t native, const char* what)
-	{
+	void check_result(int32_t native, const char* what) {
 		if (native < 0) {
 			gfx::check(HRESULT(native), what);
 		}
 	}
 
-	void use_frame_sync(const frame_sync& sync)
-	{
-		dx.cmd   = sync.cmd;
+	void use_frame_sync(const frame_sync& sync) {
+		dx.cmd = sync.cmd;
 		dx.fence = reinterpret_cast<d3d_fence*>(uintptr_t(sync.fence));
 	}
 
-	void store_frame_sync(frame_sync& sync)
-	{
-		sync.cmd   = dx.cmd;
+	void store_frame_sync(frame_sync& sync) {
+		sync.cmd = dx.cmd;
 		sync.fence = uint64_t(uintptr_t(dx.fence));
 	}
 
-	uint64_t main_queue()
-	{
+	uint64_t main_queue() {
 		return 1;
 	}
 
 	// For the submission thread, which has nothing to send (see end_commands). A handover of a picture to the thread of a window is told to it here.
-	int32_t submit_frame(uint64_t, const frame_sync& sync, const submission& what)
-	{
+	int32_t submit_frame(uint64_t, const frame_sync& sync, const submission& what) {
 		if (d3d_timeline* timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(what.timeline))) {
 			std::lock_guard<std::mutex> guard(timeline->lock);
 			timeline->value = what.timeline_value;
@@ -2885,10 +3030,9 @@ namespace bb::rhi::d3d11 {
 		return 0;
 	}
 
-	frame_sync create_frame_sync()
-	{
-		frame_sync  sync;
-		d3d_fence*  fence = nullptr;
+	frame_sync create_frame_sync() {
+		frame_sync sync;
+		d3d_fence* fence = nullptr;
 		{
 			std::lock_guard<std::mutex> guard(fence_lock);
 			if (!spare_fences.empty()) {
@@ -2896,14 +3040,13 @@ namespace bb::rhi::d3d11 {
 				spare_fences.pop_back();
 			}
 		}
-		sync.cmd      = 1;
-		sync.fence    = uint64_t(uintptr_t(fence ? fence : new d3d_fence()));
+		sync.cmd = 1;
+		sync.fence = uint64_t(uintptr_t(fence ? fence : new d3d_fence()));
 		sync.acquired = 1;
 		return sync;
 	}
 
-	void destroy_frame_sync(frame_sync& sync)
-	{
+	void destroy_frame_sync(frame_sync& sync) {
 		d3d_fence* fence = reinterpret_cast<d3d_fence*>(uintptr_t(sync.fence));
 		if (dx.fence == fence) {
 			dx.fence = nullptr;
@@ -2916,29 +3059,26 @@ namespace bb::rhi::d3d11 {
 		sync = frame_sync();
 	}
 
-	void wait_frame_sync(const frame_sync& sync)
-	{
+	void wait_frame_sync(const frame_sync& sync) {
 		d3d_fence* fence = reinterpret_cast<d3d_fence*>(uintptr_t(sync.fence));
 		while (!fence_done(fence)) {
 			Sleep(0);
 		}
 	}
 
-	void wait_idle()
-	{
+	void wait_idle() {
 		if (on_context_thread()) {
 			finish();
 		}
 	}
 
 	// The pictures of a window are its back buffer, which is one image as far as the shared code is concerned. The surface of a window is the window.
-	bool create_swapchain(swapchain& sc, const swapchain_desc& d)
-	{
+	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		SDL_Window* window = reinterpret_cast<SDL_Window*>(uintptr_t(d.surface));
-		int         w = 0, h = 0;
+		int w = 0, h = 0;
 		SDL_GetWindowSizeInPixels(window, &w, &h);
-		sc        = swapchain();
-		sc.width  = uint32_t(w);
+		sc = swapchain();
+		sc.width = uint32_t(w);
 		sc.height = uint32_t(h);
 		if ((w <= 0) || (h <= 0)) {
 			return true; // Minimized.
@@ -2948,29 +3088,29 @@ namespace bb::rhi::d3d11 {
 			gfx::fail("The window has no Win32 window handle, which Direct3D 11 needs to show pictures in it.");
 		}
 		DXGI_SWAP_CHAIN_DESC1 desc = {};
-		desc.Width                 = UINT(w);
-		desc.Height                = UINT(h);
-		desc.Format                = DXGI_FORMAT_R8G8B8A8_UNORM;
-		desc.SampleDesc.Count      = 1;
-		desc.BufferUsage           = DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT;
+		desc.Width = UINT(w);
+		desc.Height = UINT(h);
+		desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		desc.SampleDesc.Count = 1;
+		desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT;
 		// The flip model: Windows 11 turns the old blit model into it for windowed games anyway, and then a present with interval 0 still waits for
 		// the display once the window gets its own plane (focused, independent flip or an overlay), unless tearing is allowed. Flip 0 allows it;
 		// Flip 2 waits for the display but draws unbounded: it presents with interval 1 only when the waitable object of the swapchain says that
 		// the display took the last picture, and skips the present otherwise (the newest picture is shown, like triple buffering). The thread of a
 		// window presents with interval 0 and no tearing.
-		bool flip_now  = (d.vsync == 0) && !d.own_thread;
+		bool flip_now = (d.vsync == 0) && !d.own_thread;
 		bool flip_sync = (d.vsync == 2) && !d.own_thread;
-		UINT flags     = (dx.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) | (flip_sync ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0);
-		desc.BufferCount           = (d.vsync == 1) && !d.own_thread ? 2 : 3;
-		desc.SwapEffect            = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-		desc.Flags                 = flags;
-		IDXGISwapChain1* swap1     = nullptr;
+		UINT flags = (dx.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) | (flip_sync ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0);
+		desc.BufferCount = (d.vsync == 1) && !d.own_thread ? 2 : 3;
+		desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+		desc.Flags = flags;
+		IDXGISwapChain1* swap1 = nullptr;
 		if (FAILED(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1)) || !swap1) {
 			// The blit model is the one that every version of Windows has.
 			release(swap1);
 			desc.BufferCount = 1;
-			desc.SwapEffect  = DXGI_SWAP_EFFECT_DISCARD;
-			desc.Flags       = 0;
+			desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+			desc.Flags = 0;
 			check(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
 			if (!swap1) {
 				return false;
@@ -2979,26 +3119,23 @@ namespace bb::rhi::d3d11 {
 		// AutoHDR: scRGB needs a swapchain of 16-bit floats in the flip model, with its color space set. Windows 10 has both for every device that
 		// does Direct3D 11, so it is always offered (HWHDRSupported also asks whether the display has HDR on). The color space is not asked of the
 		// 8-bit swapchain that exists: it has no scRGB, whatever the display does.
-		bool           hdr    = false;
+		bool hdr = false;
 		constexpr DXGI_COLOR_SPACE_TYPE scrgb = DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
 		sc.hdr_offered = true;
 		if (d.hdr) {
 			// One window has one swapchain: the 8-bit one goes, and comes back if the HDR one is refused.
-			IDXGISwapChain1* hdr_swap  = nullptr;
+			IDXGISwapChain1* hdr_swap = nullptr;
 			IDXGISwapChain3* hdr_swap3 = nullptr;
-			UINT             support   = 0;
+			UINT support = 0;
 			release(swap1);
 			DXGI_SWAP_CHAIN_DESC1 hdr_desc = desc;
-			hdr_desc.Format                = DXGI_FORMAT_R16G16B16A16_FLOAT;
-			hdr_desc.BufferCount           = (desc.BufferCount > 1) ? desc.BufferCount : 2;
-			hdr_desc.SwapEffect            = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-			hdr_desc.Flags                 = flags;
-			if (SUCCEEDED(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &hdr_desc, nullptr, nullptr, &hdr_swap)) && hdr_swap
-				&& SUCCEEDED(hdr_swap->QueryInterface(__uuidof(IDXGISwapChain3), reinterpret_cast<void**>(&hdr_swap3))) && hdr_swap3
-				&& SUCCEEDED(hdr_swap3->CheckColorSpaceSupport(scrgb, &support)) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)
-				&& SUCCEEDED(hdr_swap3->SetColorSpace1(scrgb))) {
+			hdr_desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+			hdr_desc.BufferCount = (desc.BufferCount > 1) ? desc.BufferCount : 2;
+			hdr_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+			hdr_desc.Flags = flags;
+			if (SUCCEEDED(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &hdr_desc, nullptr, nullptr, &hdr_swap)) && hdr_swap && SUCCEEDED(hdr_swap->QueryInterface(__uuidof(IDXGISwapChain3), reinterpret_cast<void**>(&hdr_swap3))) && hdr_swap3 && SUCCEEDED(hdr_swap3->CheckColorSpaceSupport(scrgb, &support)) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) && SUCCEEDED(hdr_swap3->SetColorSpace1(scrgb))) {
 				swap1 = hdr_swap;
-				hdr   = true;
+				hdr = true;
 			} else {
 				release(hdr_swap);
 				check(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
@@ -3011,36 +3148,34 @@ namespace bb::rhi::d3d11 {
 		}
 		sc.hdr = hdr;
 		dx.factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_WINDOW_CHANGES | DXGI_MWA_NO_ALT_ENTER);
-		d3d_chain* chain  = new d3d_chain();
-		chain->window     = window;
-		chain->swap       = swap1;
-		chain->interval   = ((d.vsync == 1) && !d.own_thread) ? 1 : 0;
+		d3d_chain* chain = new d3d_chain();
+		chain->window = window;
+		chain->swap = swap1;
+		chain->interval = ((d.vsync == 1) && !d.own_thread) ? 1 : 0;
 		DXGI_SWAP_CHAIN_DESC1 made = {};
 		swap1->GetDesc1(&made);
 		chain->present_flags = (flip_now && (made.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING)) ? DXGI_PRESENT_ALLOW_TEARING : 0;
 		IDXGISwapChain2* swap2 = nullptr;
-		if (flip_sync && (made.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)
-			&& SUCCEEDED(swap1->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(&swap2))) && swap2) {
+		if (flip_sync && (made.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT) && SUCCEEDED(swap1->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(&swap2))) && swap2) {
 			swap2->SetMaximumFrameLatency(1);
-			chain->latency  = swap2->GetFrameLatencyWaitableObject();
+			chain->latency = swap2->GetFrameLatencyWaitableObject();
 			chain->interval = 1;
 		}
 		release(swap2);
-		chain->image      = new d3d_image();
+		chain->image = new d3d_image();
 		check(swap1->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&chain->image->texture)), "IDXGISwapChain::GetBuffer");
-		chain->image->width  = uint32_t(w);
+		chain->image->width = uint32_t(w);
 		chain->image->height = uint32_t(h);
 		chain->image->format = hdr ? format::rgba16f : format::rgba8;
-		chain->hdr           = hdr;
-		chain->image->chain  = chain;
-		sc.handle    = uint64_t(uintptr_t(chain));
-		sc.count     = 1;
+		chain->hdr = hdr;
+		chain->image->chain = chain;
+		sc.handle = uint64_t(uintptr_t(chain));
+		sc.count = 1;
 		sc.images[0] = uint64_t(uintptr_t(chain->image));
 		return true;
 	}
 
-	void set_hdr_metadata(swapchain& sc, const hdr_metadata& m)
-	{
+	void set_hdr_metadata(swapchain& sc, const hdr_metadata& m) {
 		d3d_chain* chain = reinterpret_cast<d3d_chain*>(uintptr_t(sc.handle));
 		if (!chain || !chain->hdr) {
 			return;
@@ -3048,25 +3183,24 @@ namespace bb::rhi::d3d11 {
 		IDXGISwapChain4* swap4 = nullptr;
 		if (SUCCEEDED(chain->swap->QueryInterface(__uuidof(IDXGISwapChain4), reinterpret_cast<void**>(&swap4))) && swap4) {
 			DXGI_HDR_METADATA_HDR10 data = {};
-			data.RedPrimary[0]           = UINT16(0.640f / 0.00002f);
-			data.RedPrimary[1]           = UINT16(0.330f / 0.00002f);
-			data.GreenPrimary[0]         = UINT16(0.300f / 0.00002f);
-			data.GreenPrimary[1]         = UINT16(0.600f / 0.00002f);
-			data.BluePrimary[0]          = UINT16(0.150f / 0.00002f);
-			data.BluePrimary[1]          = UINT16(0.060f / 0.00002f);
-			data.WhitePoint[0]           = UINT16(0.3127f / 0.00002f);
-			data.WhitePoint[1]           = UINT16(0.3290f / 0.00002f);
-			data.MaxMasteringLuminance   = UINT(m.max_luminance);
-			data.MinMasteringLuminance   = UINT(m.min_luminance / 0.0001f);
-			data.MaxContentLightLevel    = UINT16(m.max_content_light);
+			data.RedPrimary[0] = UINT16(0.640f / 0.00002f);
+			data.RedPrimary[1] = UINT16(0.330f / 0.00002f);
+			data.GreenPrimary[0] = UINT16(0.300f / 0.00002f);
+			data.GreenPrimary[1] = UINT16(0.600f / 0.00002f);
+			data.BluePrimary[0] = UINT16(0.150f / 0.00002f);
+			data.BluePrimary[1] = UINT16(0.060f / 0.00002f);
+			data.WhitePoint[0] = UINT16(0.3127f / 0.00002f);
+			data.WhitePoint[1] = UINT16(0.3290f / 0.00002f);
+			data.MaxMasteringLuminance = UINT(m.max_luminance);
+			data.MinMasteringLuminance = UINT(m.min_luminance / 0.0001f);
+			data.MaxContentLightLevel = UINT16(m.max_content_light);
 			data.MaxFrameAverageLightLevel = UINT16(m.max_frame_average);
 			swap4->SetHDRMetaData(DXGI_HDR_METADATA_TYPE_HDR10, sizeof(data), &data);
 			release(swap4);
 		}
 	}
 
-	void destroy_swapchain(swapchain& sc)
-	{
+	void destroy_swapchain(swapchain& sc) {
 		if (d3d_chain* chain = reinterpret_cast<d3d_chain*>(uintptr_t(sc.handle))) {
 			// The thread of a window makes its swapchain again itself, while the program's thread may play its recording.
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
@@ -3085,15 +3219,14 @@ namespace bb::rhi::d3d11 {
 			delete chain;
 		}
 		sc.handle = 0;
-		sc.count  = 0;
+		sc.count = 0;
 	}
 
-	present_result acquire_image(swapchain& chain, uint64_t, uint64_t, bool, uint32_t& index)
-	{
+	present_result acquire_image(swapchain& chain, uint64_t, uint64_t, bool, uint32_t& index) {
 		index = 0;
 		present_result result;
 		const d3d_chain* own = reinterpret_cast<const d3d_chain*>(uintptr_t(chain.handle));
-		int              w = 0, h = 0;
+		int w = 0, h = 0;
 		SDL_GetWindowSizeInPixels(own->window, &w, &h);
 		if ((uint32_t(w) != chain.width) || (uint32_t(h) != chain.height)) {
 			result.status = present_status::out_of_date; // The window has another size now.
@@ -3102,42 +3235,39 @@ namespace bb::rhi::d3d11 {
 	}
 
 	// The picture was shown when its image changed to the state present (transition_image), on the thread of the context.
-	present_result present_image(swapchain&, uint64_t, uint64_t, uint32_t, bool, bool)
-	{
+	present_result present_image(swapchain&, uint64_t, uint64_t, uint32_t, bool, bool) {
 		return present_result();
 	}
 
-	void create_window_presenter(window_presenter& presenter, uint32_t queue_index)
-	{
-		presenter.device       = 1;
-		presenter.timeline     = uint64_t(uintptr_t(new d3d_timeline()));
-		presenter.queue        = 1;
-		presenter.queue_index  = queue_index;
-		presenter.acquired     = 1;
+	void create_window_presenter(window_presenter& presenter, uint32_t queue_index) {
+		presenter.device = 1;
+		presenter.timeline = uint64_t(uintptr_t(new d3d_timeline()));
+		presenter.queue = 1;
+		presenter.queue_index = queue_index;
+		presenter.acquired = 1;
 		presenter.present_wait = false;
 	}
 
-	void destroy_window_presenter(window_presenter& presenter)
-	{
+	void destroy_window_presenter(window_presenter& presenter) {
 		delete reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
 		presenter = window_presenter();
 	}
 
 	// Waits until the handover with that number was sent. Whether the GPU is done with its drawing is waited for by show_picture.
-	wait_status wait_timeline(const window_presenter& presenter, uint64_t value, uint64_t timeout_ns)
-	{
-		d3d_timeline*                timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
+	wait_status wait_timeline(const window_presenter& presenter, uint64_t value, uint64_t timeout_ns) {
+		d3d_timeline* timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
 		std::unique_lock<std::mutex> guard(timeline->lock);
-		bool reached = timeline->changed.wait_for(guard, std::chrono::nanoseconds(timeout_ns), [&] { return timeline->value >= value; });
+		bool reached = timeline->changed.wait_for(guard, std::chrono::nanoseconds(timeout_ns), [&] {
+			return timeline->value >= value;
+		});
 		return reached ? wait_status::reached : wait_status::timeout;
 	}
 
-	show_result show_picture(window_presenter& presenter, swapchain& chain, uint64_t picture, uint32_t w, uint32_t h)
-	{
-		show_result      shown;
-		d3d_timeline*    timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
-		d3d_chain*       target   = reinterpret_cast<d3d_chain*>(uintptr_t(chain.handle));
-		int              now_w = 0, now_h = 0;
+	show_result show_picture(window_presenter& presenter, swapchain& chain, uint64_t picture, uint32_t w, uint32_t h) {
+		show_result shown;
+		d3d_timeline* timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
+		d3d_chain* target = reinterpret_cast<d3d_chain*>(uintptr_t(chain.handle));
+		int now_w = 0, now_h = 0;
 		if (!target || !timeline) {
 			return shown;
 		}
@@ -3174,7 +3304,7 @@ namespace bb::rhi::d3d11 {
 			}
 			dx.context->Flush();
 		}
-		shown.stage     = show_result::stage::submitted;
+		shown.stage = show_result::stage::submitted;
 		shown.presented = present_status::ok;
 		return shown;
 	}
@@ -3182,34 +3312,28 @@ namespace bb::rhi::d3d11 {
 	// The picture was presented on the thread of the window before its show returned: nothing is left to wait for.
 	void wait_presenter_idle(window_presenter&) {}
 
-	bool wait_present(const window_presenter&, const swapchain&, uint64_t)
-	{
+	bool wait_present(const window_presenter&, const swapchain&, uint64_t) {
 		return false;
 	}
 
-	bool create_surface(void* window, uint64_t& surface)
-	{
+	bool create_surface(void* window, uint64_t& surface) {
 		surface = uint64_t(uintptr_t(window));
 		return true;
 	}
 
-	void destroy_surface(uint64_t& surface)
-	{
+	void destroy_surface(uint64_t& surface) {
 		surface = 0;
 	}
 
-	bool can_present_to(uint64_t)
-	{
+	bool can_present_to(uint64_t) {
 		return true;
 	}
 
-	uint64_t create_semaphore()
-	{
+	uint64_t create_semaphore() {
 		return 1; // Nothing waits for a window image.
 	}
 
-	void destroy_semaphore(uint64_t& semaphore)
-	{
+	void destroy_semaphore(uint64_t& semaphore) {
 		semaphore = 0;
 	}
 
@@ -3217,17 +3341,16 @@ namespace bb::rhi::d3d11 {
 
 namespace bb::gfx::d3d11 {
 	uint32_t adapter_for(uint32_t gpu);
-}
+} // namespace bb::gfx::d3d11
 
 namespace bb::rhi::d3d11 {
-	static void create_context()
-	{
+	static void create_context() {
 		using namespace gfx;
 		gfx::d3d11::list_gpus();
 		dx.d3d11_library = LoadLibraryA("d3d11.dll");
-		dx.dxgi_library  = LoadLibraryA("dxgi.dll");
+		dx.dxgi_library = LoadLibraryA("dxgi.dll");
 		auto create_device_function = dx.d3d11_library ? reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(GetProcAddress(dx.d3d11_library, "D3D11CreateDevice")) : nullptr;
-		auto create_factory         = dx.dxgi_library ? reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(dx.dxgi_library, "CreateDXGIFactory1")) : nullptr;
+		auto create_factory = dx.dxgi_library ? reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(dx.dxgi_library, "CreateDXGIFactory1")) : nullptr;
 		if (!create_device_function || !create_factory) {
 			fail("No Direct3D 11 found (d3d11.dll or dxgi.dll is missing).");
 		}
@@ -3240,7 +3363,7 @@ namespace bb::rhi::d3d11 {
 		IDXGIFactory5* factory5 = nullptr;
 		if (SUCCEEDED(dx.factory->QueryInterface(__uuidof(IDXGIFactory5), reinterpret_cast<void**>(&factory5))) && factory5) {
 			BOOL allowed = FALSE;
-			dx.tearing   = SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) && allowed;
+			dx.tearing = SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) && allowed;
 			factory5->Release();
 		}
 
@@ -3254,13 +3377,13 @@ namespace bb::rhi::d3d11 {
 				dx.adapter = nullptr;
 			}
 		}
-		static const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
+		static const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
 		UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
 		if (bb_env_bool("BLITZLLVM_DEBUG_D3D11", 0)) {
 			flags |= D3D11_CREATE_DEVICE_DEBUG;
 		}
 		D3D_FEATURE_LEVEL got = D3D_FEATURE_LEVEL_11_0;
-		HRESULT           made = create_device_function(dx.adapter, dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels, 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
+		HRESULT made = create_device_function(dx.adapter, dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels, 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
 		if ((made < 0) && (flags & D3D11_CREATE_DEVICE_DEBUG)) {
 			made = create_device_function(dx.adapter, dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags & ~UINT(D3D11_CREATE_DEVICE_DEBUG), levels, 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
 		}
@@ -3270,7 +3393,7 @@ namespace bb::rhi::d3d11 {
 			fail(message);
 		}
 		dx.feature_level = uint32_t(got);
-		dx.thread        = SDL_GetCurrentThreadID();
+		dx.thread = SDL_GetCurrentThreadID();
 		dx.device->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void**>(&dx.device1));
 		dx.context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&dx.context1));
 		{
@@ -3282,7 +3405,7 @@ namespace bb::rhi::d3d11 {
 		}
 		if (!dx.adapter) {
 			IDXGIDevice* dxgi_device = nullptr;
-			IDXGIAdapter* adapter    = nullptr;
+			IDXGIAdapter* adapter = nullptr;
 			if ((dx.device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&dxgi_device)) >= 0) && (dxgi_device->GetAdapter(&adapter) >= 0)) {
 				adapter->QueryInterface(__uuidof(IDXGIAdapter1), reinterpret_cast<void**>(&dx.adapter));
 				adapter->Release();
@@ -3303,59 +3426,53 @@ namespace bb::rhi::d3d11 {
 		}
 
 		D3D11_BUFFER_DESC bd = {};
-		bd.ByteWidth         = push_bytes;
-		bd.Usage             = D3D11_USAGE_DYNAMIC;
-		bd.BindFlags         = D3D11_BIND_CONSTANT_BUFFER;
-		bd.CPUAccessFlags    = D3D11_CPU_ACCESS_WRITE;
+		bd.ByteWidth = push_bytes;
+		bd.Usage = D3D11_USAGE_DYNAMIC;
+		bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+		bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 		check(dx.device->CreateBuffer(&bd, nullptr, &dx.push_buffer), "CreateBuffer (push constants)");
-		bd.ByteWidth         = 6 * sizeof(vertex);
-		bd.BindFlags         = D3D11_BIND_VERTEX_BUFFER;
+		bd.ByteWidth = 6 * sizeof(vertex);
+		bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
 		check(dx.device->CreateBuffer(&bd, nullptr, &dx.blit_vertices), "CreateBuffer (blit vertices)");
 
-		g.family            = 0;
-		g.queue_count       = 1;
-		g.driver_used       = int(chosen) + 1;
-		g.can.wireframe     = true;
-		g.can.anisotropy    = true;
+		g.family = 0;
+		g.queue_count = 1;
+		g.driver_used = int(chosen) + 1;
+		g.can.wireframe = true;
+		g.can.anisotropy = true;
 		g.can.custom_border = true;
 		g.can.memory_budget = dx.adapter3 != nullptr;
-		g.can.present_wait  = false;
+		g.can.present_wait = false;
 		// The cameras of a shared pass draw their solid entities in one draw when a vertex shader can pick the viewport (Direct3D 11.3,
 		// optional): SV_ViewportArrayIndex of shaders/bb_d3d11.h.
 		D3D11_FEATURE_DATA_D3D11_OPTIONS3 options3 = {};
-		g.can.view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) &&
-			options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer;
+		g.can.view_viewports = SUCCEEDED(dx.device->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS3, &options3, sizeof(options3))) && options3.VPAndRTArrayIndexFromAnyShaderFeedingRasterizer;
 		devices_made++;
 		// The fences of the frame slots, which keep the program from writing to what the GPU still reads (see acquire_frame).
 		create_frame_slots();
 	}
 
-	void create_device()
-	{
+	void create_device() {
 		create_context();
 		create_surface(gfx::surface().window, gfx::surface().surface);
 		gfx::create_device_resources();
 	}
 
-	void create_device_for(void*)
-	{
+	void create_device_for(void*) {
 		create_context();
 		gfx::create_device_resources();
 	}
 
-	void prebuild_pipeline(pipeline p, format target)
-	{
+	void prebuild_pipeline(pipeline p, format target) {
 		pipeline_for(p, target);
 	}
 
-	bool format_fits_buffers(format f)
-	{
+	bool format_fits_buffers(format f) {
 		const format_info* info = info_of(f);
 		return info && info->supported && !info->block && !is_depth(f);
 	}
 
-	uint32_t format_features(format f)
-	{
+	uint32_t format_features(format f) {
 		const format_info* info = info_of(f);
 		if (!info || !info->supported || info->block || is_depth(f) || !dx.device) {
 			return 0;
@@ -3371,20 +3488,17 @@ namespace bb::rhi::d3d11 {
 		return out;
 	}
 
-	void forget_backend_state()
-	{
+	void forget_backend_state() {
 		if (!dx.context) {
 			dx = d3d_state();
 		}
 	}
 
-	bool has_device()
-	{
+	bool has_device() {
 		return dx.device != nullptr;
 	}
 
-	uint64_t total_video_memory()
-	{
+	uint64_t total_video_memory() {
 		if (!dx.adapter) {
 			return 0;
 		}
@@ -3393,43 +3507,43 @@ namespace bb::rhi::d3d11 {
 		return uint64_t(desc.DedicatedVideoMemory);
 	}
 
-	void memory_budget(uint64_t& used, uint64_t& total)
-	{
+	void memory_budget(uint64_t& used, uint64_t& total) {
 		used = total = 0;
 		if (dx.adapter3) {
 			DXGI_QUERY_VIDEO_MEMORY_INFO info = {};
 			if (dx.adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info) >= 0) {
-				used  = info.CurrentUsage;
+				used = info.CurrentUsage;
 				total = info.Budget;
 			}
 		}
 	}
 
 	// A device is lost the way DXGI says: removed, hung or reset.
-	int32_t device_lost_result()
-	{
+	int32_t device_lost_result() {
 		return hr_removed;
 	}
 
-	bool is_device_loss(int32_t native)
-	{
+	bool is_device_loss(int32_t native) {
 		return (native == hr_removed) || (native == hr_hung) || (native == hr_reset);
 	}
 
-	const char* native_result_name(int32_t native)
-	{
+	const char* native_result_name(int32_t native) {
 		switch (native) {
-		case hr_removed: return "DXGI_ERROR_DEVICE_REMOVED";
-		case hr_hung: return "DXGI_ERROR_DEVICE_HUNG";
-		case hr_reset: return "DXGI_ERROR_DEVICE_RESET";
-		case int32_t(0x8007000E): return "E_OUTOFMEMORY";
-		default: return "an unknown error";
+		case hr_removed:
+			return "DXGI_ERROR_DEVICE_REMOVED";
+		case hr_hung:
+			return "DXGI_ERROR_DEVICE_HUNG";
+		case hr_reset:
+			return "DXGI_ERROR_DEVICE_RESET";
+		case int32_t(0x8007000E):
+			return "E_OUTOFMEMORY";
+		default:
+			return "an unknown error";
 		}
 	}
 
 	// Everything that was made with the device goes with it.
-	static void drop_device(bool free)
-	{
+	static void drop_device(bool free) {
 		calls.clear();
 		if (free && dx.context) {
 			dx.context->ClearState();
@@ -3477,14 +3591,12 @@ namespace bb::rhi::d3d11 {
 		dx = d3d_state();
 	}
 
-	void destroy_device()
-	{
+	void destroy_device() {
 		gfx::surface().surface = 0;
 		drop_device(true);
 	}
 
-	void forget_device()
-	{
+	void forget_device() {
 		drop_pipelines(false);
 		sampler_cache.clear();
 		layouts.clear();
@@ -3492,22 +3604,21 @@ namespace bb::rhi::d3d11 {
 		drop_device(false);
 	}
 
-	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where)
-	{
-		d3d_buffer* b   = new d3d_buffer();
-		uint64_t    padded = (size + 15) & ~uint64_t(15);
-		b->size  = padded;
+	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
+		d3d_buffer* b = new d3d_buffer();
+		uint64_t padded = (size + 15) & ~uint64_t(15);
+		b->size = padded;
 		b->usage = usage;
-		b->mesh  = where == memory::mesh;
+		b->mesh = where == memory::mesh;
 		bool read_by_gpu = (usage & (vertex_data | index_data | uniform_data | storage_data)) != 0;
-		bool host        = (where != memory::device) || !read_by_gpu; // Staging and readback are system memory for good, whatever they are asked to be.
+		bool host = (where != memory::device) || !read_by_gpu; // Staging and readback are system memory for good, whatever they are asked to be.
 		if (read_by_gpu) {
 			D3D11_BUFFER_DESC bd = {};
-			bd.ByteWidth         = UINT(padded);
-			bd.Usage             = D3D11_USAGE_DEFAULT;
+			bd.ByteWidth = UINT(padded);
+			bd.Usage = D3D11_USAGE_DEFAULT;
 			if (usage & uniform_data) {
 				bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-				b->constant  = true;
+				b->constant = true;
 			} else {
 				if (usage & vertex_data) {
 					bd.BindFlags |= D3D11_BIND_VERTEX_BUFFER;
@@ -3532,8 +3643,8 @@ namespace bb::rhi::d3d11 {
 				}
 				check(created, "CreateBuffer");
 				delete b; // A lost device: the buffer is empty, and mapped points to memory that is no buffer.
-				buffer        = gpu_buffer();
-				buffer.size   = size;
+				buffer = gpu_buffer();
+				buffer.size = size;
 				buffer.mapped = (where != memory::device) ? gfx::lost_dummy_memory(size_t(size)) : nullptr;
 				return;
 			}
@@ -3544,21 +3655,24 @@ namespace bb::rhi::d3d11 {
 				gfx::fail("Out of memory.");
 			}
 		}
-		buffer.vk         = uint64_t(uintptr_t(b));
+		buffer.vk = uint64_t(uintptr_t(b));
 		buffer.allocation = 0;
-		buffer.mapped     = (where != memory::device) ? b->shadow : nullptr;
-		buffer.size       = size;
+		buffer.mapped = (where != memory::device) ? b->shadow : nullptr;
+		buffer.size = size;
 	}
 
-	void destroy_retired_buffer(uint64_t buffer, uint64_t)
-	{
+	void destroy_retired_buffer(uint64_t buffer, uint64_t) {
 		d3d_buffer* b = buffer_of(buffer);
 		if (!b) {
 			return;
 		}
 		if (b->mesh) {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
-			ring_copies.erase(std::remove_if(ring_copies.begin(), ring_copies.end(), [b](const ring_copy& c) { return c.to == b; }), ring_copies.end());
+			ring_copies.erase(std::remove_if(ring_copies.begin(), ring_copies.end(),
+											 [b](const ring_copy& c) {
+												 return c.to == b;
+											 }),
+							  ring_copies.end());
 		}
 		if (dx.vertex_buffer == b) {
 			dx.vertex_buffer = nullptr;
@@ -3574,37 +3688,31 @@ namespace bb::rhi::d3d11 {
 		delete b;
 	}
 
-	void destroy_buffer(gpu_buffer& buffer)
-	{
+	void destroy_buffer(gpu_buffer& buffer) {
 		destroy_retired_buffer(buffer.vk, buffer.allocation);
 		buffer = gpu_buffer();
 	}
 
-	bool move_buffer(gpu_buffer&, uint64_t)
-	{
+	bool move_buffer(gpu_buffer&, uint64_t) {
 		return false;
 	}
 
 	void buffer_moved(gpu_buffer&) {}
 
-	bool can_defragment()
-	{
+	bool can_defragment() {
 		return false;
 	}
 
-	bool mesh_staging()
-	{
+	bool mesh_staging() {
 		return false; // The driver chooses where buffers are kept.
 	}
 
-	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>&)
-	{
+	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>&) {
 		return false;
 	}
 
 	// Buffers are made by any thread: the device of Direct3D 11 can create resources from several threads at once.
-	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where)
-	{
+	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
 		if (!dx.device) {
 			return false;
 		}
@@ -3612,15 +3720,13 @@ namespace bb::rhi::d3d11 {
 		return buffer.vk != 0;
 	}
 
-	void destroy_buffer_any_thread(gpu_buffer& buffer)
-	{
+	void destroy_buffer_any_thread(gpu_buffer& buffer) {
 		d3d11::destroy_buffer(buffer);
 	}
 
-	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t size)
-	{
-		uint8_t*    copy = static_cast<uint8_t*>(buffer.mapped) + offset;
-		d3d_buffer* b    = buffer_of(buffer.vk);
+	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t size) {
+		uint8_t* copy = static_cast<uint8_t*>(buffer.mapped) + offset;
+		d3d_buffer* b = buffer_of(buffer.vk);
 		if (!b || !b->mesh || !size) {
 			return copy;
 		}
@@ -3630,18 +3736,18 @@ namespace bb::rhi::d3d11 {
 			std::lock_guard<std::mutex> guard(written_lock);
 			if (!b->gpu || (b->written_to > b->written_from) || !on_context_thread()) {
 				b->written_from = std::min(b->written_from, offset);
-				b->written_to   = std::max(b->written_to, offset + size);
+				b->written_to = std::max(b->written_to, offset + size);
 				return copy;
 			}
 		}
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
-		uint64_t at    = 0;
+		uint64_t at = 0;
 		uint8_t* place = (size <= upload_ring_bytes / 4) ? ring_take(size, at) : nullptr;
 		if (!place) {
-			ring_copies.push_back({ b, offset, size, 0, true }); // Too big for the ring: its copy, which the caller writes now, is sent with the others.
+			ring_copies.push_back({b, offset, size, 0, true}); // Too big for the ring: its copy, which the caller writes now, is sent with the others.
 			return copy;
 		}
-		ring_copies.push_back({ b, offset, size, at, false });
+		ring_copies.push_back({b, offset, size, at, false});
 		return place;
 	}
 } // namespace bb::rhi::d3d11

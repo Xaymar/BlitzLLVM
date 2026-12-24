@@ -13,56 +13,58 @@
 // What the files of the Vulkan backend share: Vulkan itself, its functions, the state of the device, and the helpers that
 // speak in Vulkan types. The shared graphics code does not include this.
 #pragma once
-#include "rhi/backend.hpp"
 #include <atomic>
 #include <bit>
 #include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (rhi/vulkan/volk_loader.c).
-#include <vk_mem_alloc.h>
+#include "rhi/backend.hpp"
+// After volk.h, which defines VK_NO_PROTOTYPES: with Vulkan's own prototypes these two would clash with volk's pointers.
 #include <SDL3/SDL_vulkan.h>
+#include <vk_mem_alloc.h>
 
 namespace bb::gfx {
 	/** What a frame slot (or a presenter) waits for: a timeline semaphore and the value its last submission signals. The GPU-CPU
 	 *  sync uses these instead of fences, which made NVIDIA's swapchain stutter more (nvpro-samples/vk_minimal_latest does the same).
 	 *  Each slot has its own, so the values that are signalled always grow, whichever thread submits. */
 	struct vk_timeline {
-		VkSemaphore           semaphore = VK_NULL_HANDLE;
-		std::atomic<uint64_t> submitted { 0 }; // The value of the last submission that was made, 0 for none.
+		VkSemaphore semaphore = VK_NULL_HANDLE;
+		std::atomic<uint64_t> submitted{0}; // The value of the last submission that was made, 0 for none.
 	};
 
 	/** What the Vulkan backend keeps of the device. Like the graphics state it belongs to the thread that runs the program. */
 	struct vk_state {
-		VkInstance       instance = VK_NULL_HANDLE;
+		VkInstance instance = VK_NULL_HANDLE;
 		VkPhysicalDevice physical = VK_NULL_HANDLE;
-		VkDevice         device   = VK_NULL_HANDLE;
-		VmaAllocator     allocator = VK_NULL_HANDLE; // Where all the memory of buffers and images comes from. Destroyed before the device.
-		VkQueue          queue    = VK_NULL_HANDLE; // queues[0]: the one of Graphics, the program's thread and the submission thread.
-		VkQueue          queues[8] = {};
+		VkDevice device = VK_NULL_HANDLE;
+		VmaAllocator allocator = VK_NULL_HANDLE; // Where all the memory of buffers and images comes from. Destroyed before the device.
+		VkQueue queue = VK_NULL_HANDLE; // queues[0]: the one of Graphics, the program's thread and the submission thread.
+		VkQueue queues[8] = {};
 		VkPhysicalDeviceMemoryProperties memory = {};
 
-		VkCommandPool   pool  = VK_NULL_HANDLE;
-		VkCommandBuffer cmd      = VK_NULL_HANDLE;
-		vk_timeline*    timeline = nullptr; // Of the slot that is recorded into (frame_sync::fence).
+		VkCommandPool pool = VK_NULL_HANDLE;
+		VkCommandBuffer cmd = VK_NULL_HANDLE;
+		vk_timeline* timeline = nullptr; // Of the slot that is recorded into (frame_sync::fence).
 
 		VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
-		VkDescriptorPool      set_pool   = VK_NULL_HANDLE;
+		VkDescriptorPool set_pool = VK_NULL_HANDLE;
 	};
+
 	extern constinit thread_local vk_state vkd;
 
 	/** The parts of a recipe that are kept in the backend's own terms (see image_recipe). */
 	static_assert(sizeof(VkImageCreateInfo) <= sizeof(image_recipe::native_info));
 	static_assert(sizeof(VkComponentMapping) == sizeof(image_recipe::mapping));
-	inline VkImageCreateInfo vk_create_info(const image_recipe& recipe)
-	{
+
+	inline VkImageCreateInfo vk_create_info(const image_recipe& recipe) {
 		VkImageCreateInfo info;
 		memcpy(&info, recipe.native_info, sizeof(info));
 		return info;
 	}
-	inline void set_vk_create_info(image_recipe& recipe, const VkImageCreateInfo& info)
-	{
+
+	inline void set_vk_create_info(image_recipe& recipe, const VkImageCreateInfo& info) {
 		memcpy(recipe.native_info, &info, sizeof(info));
 	}
-	inline VkComponentMapping vk_mapping(const image_recipe& recipe)
-	{
+
+	inline VkComponentMapping vk_mapping(const image_recipe& recipe) {
 		return std::bit_cast<VkComponentMapping>(recipe.mapping);
 	}
 
@@ -70,28 +72,49 @@ namespace bb::gfx {
 	template<typename T>
 	struct vk_out {
 		uint64_t& field;
-		T         handle;
-		explicit vk_out(uint64_t& f) : field(f), handle(T(f)) {}
+		T handle;
+
+		explicit vk_out(uint64_t& f)
+			: field(f),
+			  handle(T(f)) {}
+
 		vk_out(const vk_out&) = delete;
-		~vk_out() { field = uint64_t(handle); }
-		operator T*() { return &handle; }
-		operator T&() { return handle; }
+
+		~vk_out() {
+			field = uint64_t(handle);
+		}
+
+		operator T*() {
+			return &handle;
+		}
+
+		operator T&() {
+			return handle;
+		}
 	};
 
 	/** The Vulkan layout that an image is in while it has the use. */
-	inline VkImageLayout vk_layout_of(bb::rhi::image_state usage)
-	{
+	inline VkImageLayout vk_layout_of(bb::rhi::image_state usage) {
 		switch (usage) {
-		case bb::rhi::image_state::sampled: return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-		case bb::rhi::image_state::color_target: return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-		case bb::rhi::image_state::depth_target: return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-		case bb::rhi::image_state::depth_read: return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
-		case bb::rhi::image_state::copy_src: return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-		case bb::rhi::image_state::copy_dst: return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-		case bb::rhi::image_state::present: return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-		default: return VK_IMAGE_LAYOUT_UNDEFINED;
+		case bb::rhi::image_state::sampled:
+			return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		case bb::rhi::image_state::color_target:
+			return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		case bb::rhi::image_state::depth_target:
+			return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+		case bb::rhi::image_state::depth_read:
+			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+		case bb::rhi::image_state::copy_src:
+			return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		case bb::rhi::image_state::copy_dst:
+			return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		case bb::rhi::image_state::present:
+			return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+		default:
+			return VK_IMAGE_LAYOUT_UNDEFINED;
 		}
 	}
+
 	void check(VkResult result, const char* what);
 	/** The memory of buffers and images comes from VulkanMemoryAllocator, which is made once the device exists and has to be destroyed before it. */
 	void create_allocator();
@@ -104,7 +127,11 @@ namespace bb::gfx {
 	VkResult create_image_memory(const VkImageCreateInfo& info, VkImage& image, VmaAllocation& allocation);
 	VkFormat vk_format(bb::rhi::format format);
 	bb::rhi::format rhi_format(VkFormat format);
-	inline VkShaderModule vk_shader(bb::rhi::shader shader) { return VkShaderModule(shader.id); }
+
+	inline VkShaderModule vk_shader(bb::rhi::shader shader) {
+		return VkShaderModule(shader.id);
+	}
+
 	/** Makes the pipeline of a description: the one translation to Vulkan state, see rhi/rhi.hpp. */
 	VkPipeline build_pipeline(const bb::rhi::pipeline_desc& desc);
 	/** The pipeline to draw to an image of that format, built the first time. */
@@ -114,28 +141,29 @@ namespace bb::gfx {
 	void create_device(VkSurfaceKHR present_to);
 	/** The same with the Vulkan types, for what still has them (the recipe of an image). */
 	gpu_image create_image_vk(uint32_t width, uint32_t height, VkImageUsageFlags usage, VkFormat format, VkImageAspectFlags aspect, const VkComponentMapping* components, uint32_t mips, uint32_t layers, uint32_t samples);
-	inline VkDescriptorSet vk_set(bb::rhi::binding_group g)
-	{
+
+	inline VkDescriptorSet vk_set(bb::rhi::binding_group g) {
 		return VkDescriptorSet(g.id);
 	}
-	inline bb::rhi::binding_group make_group(VkDescriptorSet s)
-	{
-		return bb::rhi::binding_group{ uint64_t(s) };
+
+	inline bb::rhi::binding_group make_group(VkDescriptorSet s) {
+		return bb::rhi::binding_group{uint64_t(s)};
 	}
-	inline VkPipelineLayout vk_layout(bb::rhi::pipeline_layout layout)
-	{
+
+	inline VkPipelineLayout vk_layout(bb::rhi::pipeline_layout layout) {
 		return VkPipelineLayout(layout.id);
 	}
+
 	/** The set layout that a kind of group has on Vulkan. */
 	VkDescriptorSetLayout vk_set_layout(bb::rhi::group_kind kind);
-	inline void allocate_group(VkDescriptorSetAllocateInfo const& alloc, bb::rhi::binding_group& group, const char* what)
-	{
+
+	inline void allocate_group(VkDescriptorSetAllocateInfo const & alloc, bb::rhi::binding_group& group, const char* what) {
 		VkDescriptorSet set;
 		check(vkAllocateDescriptorSets(vkd.device, &alloc, &set), what);
 		group = make_group(set);
 	}
-	inline VkSampler vk_sampler(bb::rhi::sampler s)
-	{
+
+	inline VkSampler vk_sampler(bb::rhi::sampler s) {
 		return VkSampler(s.id);
 	}
 } // namespace bb::gfx
@@ -148,6 +176,7 @@ namespace bb::rhi::vulkan {
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
 } // namespace bb::rhi::vulkan
+
 namespace bb::gfx::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) result name parameters;

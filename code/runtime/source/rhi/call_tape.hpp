@@ -15,32 +15,32 @@
 
 #pragma once
 
-#include "core/memory.h"
-#include "graphics/device.hpp"
-
 #include <cstdint>
 #include <cstring>
 #include <new>
 #include <type_traits>
 #include <vector>
+#include "core/memory.h"
+#include "graphics/device.hpp"
 
 namespace bb::rhi {
 	// Each call is a function and what it was called with, one after the other in the tape. kept holds copies of the arrays that calls
 	// were given, until the calls are done.
 	class call_tape {
 		std::vector<uint64_t> tape;
-		std::vector<void*>    kept;
+		std::vector<void*> kept;
 
 		public:
 		// Writes the call down: a lambda that holds plain values only.
-		template <class F>
-		void record(F&& call)
-		{
+		template<class F>
+		void record(F&& call) {
 			using T = std::decay_t<F>;
 			static_assert(std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>, "a recorded call holds plain values only");
 			void (*run)(const void*);
 			if constexpr (alignof(T) <= alignof(uint64_t)) {
-				run = [](const void* what) { (*static_cast<const T*>(what))(); };
+				run = [](const void* what) {
+					(*static_cast<const T*>(what))();
+				};
 			} else {
 				// A call that holds a vector4 or matrix4x4 (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
 				run = [](const void* what) {
@@ -50,17 +50,16 @@ namespace bb::rhi {
 				};
 			}
 			size_t words = 2 + (sizeof(T) + 7) / 8;
-			size_t at    = tape.size();
+			size_t at = tape.size();
 			tape.resize(at + words);
-			tape[at]     = uint64_t(reinterpret_cast<uintptr_t>(run));
+			tape[at] = uint64_t(reinterpret_cast<uintptr_t>(run));
 			tape[at + 1] = words;
 			memcpy(&tape[at + 2], &call, sizeof(T));
 		}
 
 		// A copy of an array that a call is given, which lives until the calls are done or forgotten.
-		template <class T>
-		const T* keep(const T* data, size_t count)
-		{
+		template<class T>
+		const T* keep(const T* data, size_t count) {
 			T* copy = static_cast<T*>(bb_malloc(count * sizeof(T) + 1));
 			if (!copy) {
 				bb::gfx::fail("Out of memory.");
@@ -71,8 +70,7 @@ namespace bb::rhi {
 		}
 
 		// Forgets the calls without doing them, and frees the copies.
-		void clear()
-		{
+		void clear() {
 			tape.clear();
 			for (void* copy : kept) {
 				bb_free(copy);
@@ -81,8 +79,7 @@ namespace bb::rhi {
 		}
 
 		// Does everything that was recorded, in order, and then forgets it.
-		void play()
-		{
+		void play() {
 			for (size_t at = 0; at < tape.size(); at += size_t(tape[at + 1])) {
 				reinterpret_cast<void (*)(const void*)>(uintptr_t(tape[at]))(&tape[at + 2]);
 			}

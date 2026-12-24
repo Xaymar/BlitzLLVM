@@ -17,10 +17,9 @@
 // A function here that a backend answers is listed in rhi/backend.inc and calls through the table of the backend that draws
 // (rhi/backend.hpp, rhi/backend.cpp); a new one has to be added to that list as well.
 #pragma once
-#include <stdint.h>
 #include <functional>
+#include <stdint.h>
 #include <vector>
-
 #include "math/int_vector.hpp"
 #include "math/vector.hpp"
 
@@ -32,16 +31,15 @@ namespace bb::rhi {
 
 	/** What a buffer is used for, any of them together. */
 	enum buffer_usage : uint32_t {
-		vertex_data          = 1u << 0,
-		index_data           = 1u << 1,
-		uniform_data         = 1u << 2,
-		storage_data         = 1u << 3,
-		transfer_source      = 1u << 4, // The GPU copies from it (upload).
+		vertex_data = 1u << 0,
+		index_data = 1u << 1,
+		uniform_data = 1u << 2,
+		storage_data = 1u << 3,
+		transfer_source = 1u << 4, // The GPU copies from it (upload).
 		transfer_destination = 1u << 5, // The GPU copies to it (readback).
 	};
 
-	constexpr buffer_usage operator|(buffer_usage a, buffer_usage b)
-	{
+	constexpr buffer_usage operator|(buffer_usage a, buffer_usage b) {
 		return buffer_usage(uint32_t(a) | uint32_t(b));
 	}
 
@@ -49,21 +47,22 @@ namespace bb::rhi {
 	enum class memory {
 		device, // Only the GPU reaches it (video memory), or system memory over the bus when video memory is full.
 		mapped, // The CPU keeps it mapped, reads and writes it at random, no flush needed: staging, readback, uniforms and storage written every frame.
-		mesh,   // The CPU only writes it in order (resizable BAR memory if there is some), for the vertices and indices of surfaces.
+		mesh, // The CPU only writes it in order (resizable BAR memory if there is some), for the vertices and indices of surfaces.
 	};
 
 	/** A buffer. The Vulkan objects are visible for now, see the top of the file. If creating it failed because the device is lost, vk is null and
-	    mapped points to memory that is no buffer, so that the code that goes on writing has somewhere to write. */
+		mapped points to memory that is no buffer, so that the code that goes on writing has somewhere to write. */
 	struct gpu_buffer {
-		uint64_t      vk         = 0;       // The buffer of the backend (a VkBuffer on Vulkan).
-		uint64_t      allocation = 0;       // Its memory, as the backend knows it.
-		void*         mapped     = nullptr; // For memory::mapped and memory::mesh: where the CPU reads and writes.
-		uint64_t      size       = 0;
-		uint32_t      usage      = 0;       // As Vulkan (VkBufferUsageFlags) has it, to make the buffer again when the allocator moves it (move_buffer).
+		uint64_t vk = 0; // The buffer of the backend (a VkBuffer on Vulkan).
+		uint64_t allocation = 0; // Its memory, as the backend knows it.
+		void* mapped = nullptr; // For memory::mapped and memory::mesh: where the CPU reads and writes.
+		uint64_t size = 0;
+		uint32_t usage = 0; // As Vulkan (VkBufferUsageFlags) has it, to make the buffer again when the allocator moves it (move_buffer).
 
-		explicit operator bool() const { return vk != 0; }
+		explicit operator bool() const {
+			return vk != 0;
+		}
 	};
-
 
 	/** The pixel formats the program uses for images. Formats that only a pipeline cares about (vertex formats) are not here. */
 	enum class format : uint8_t {
@@ -93,8 +92,8 @@ namespace bb::rhi {
 		bc7,
 		bc7_srgb,
 		d32f_s8, // Depth with stencil (opt-in per camera, SetCameraStencil): 32 bit float depth and 8 bit stencil.
-		d24s8,   // The same with 24 bit depth, for Vulkan devices that have no D32_SFLOAT_S8_UINT.
-		rg16f,   // The formats that only CreateTexture with a format asks for: two or one channels of half floats, floats or 16 bit numbers from 0 to 1.
+		d24s8, // The same with 24 bit depth, for Vulkan devices that have no D32_SFLOAT_S8_UINT.
+		rg16f, // The formats that only CreateTexture with a format asks for: two or one channels of half floats, floats or 16 bit numbers from 0 to 1.
 		r16f,
 		rg32f,
 		r16,
@@ -103,26 +102,24 @@ namespace bb::rhi {
 	};
 
 	/** Whether images of the format are depth images (drawn to as the depth attachment), and whether they have stencil as well. */
-	constexpr bool is_depth(format f)
-	{
+	constexpr bool is_depth(format f) {
 		return (f == format::d32f) || (f == format::d32f_s8) || (f == format::d24s8);
 	}
-	constexpr bool has_stencil(format f)
-	{
+
+	constexpr bool has_stencil(format f) {
 		return (f == format::d32f_s8) || (f == format::d24s8);
 	}
 
 	/** What an image is used for, any of them together. */
 	enum image_usage : uint32_t {
-		image_sampled          = 1u << 0,
-		image_color_target     = 1u << 1,
-		image_depth_target     = 1u << 2,
-		image_copy_source      = 1u << 3,
+		image_sampled = 1u << 0,
+		image_color_target = 1u << 1,
+		image_depth_target = 1u << 2,
+		image_copy_source = 1u << 3,
 		image_copy_destination = 1u << 4,
 	};
 
-	constexpr image_usage operator|(image_usage a, image_usage b)
-	{
+	constexpr image_usage operator|(image_usage a, image_usage b) {
 		return image_usage(uint32_t(a) | uint32_t(b));
 	}
 
@@ -136,12 +133,12 @@ namespace bb::rhi {
 	enum class topology : uint8_t { triangles, lines };
 
 	/** How the vertices of a pipeline are laid out in its buffer. none: no vertex buffer (the shader makes the vertices); flat: the 2D vertex of the program (position, texture coordinate, colour);
-	    scene3d: bb::vertex3d. scene3d_lines: bb::vertex3d_wide, whose previous and next point are inputs 5 and 6 and whose w (how it joins)
-	    is input 7, which the vertex shader of wide lines (BB_WIDE_LINES) moves the corners of the lines with. */
+		scene3d: bb::vertex3d. scene3d_lines: bb::vertex3d_wide, whose previous and next point are inputs 5 and 6 and whose w (how it joins)
+		is input 7, which the vertex shader of wide lines (BB_WIDE_LINES) moves the corners of the lines with. */
 	enum class vertex_layout : uint8_t { none, flat, scene3d, scene3d_lines };
+
 	/** Whether the layout reads bb::vertex3d (and the second set of texture coordinates as binding 1). */
-	inline bool reads_vertex3d(vertex_layout v)
-	{
+	inline bool reads_vertex3d(vertex_layout v) {
 		return (v == vertex_layout::scene3d) || (v == vertex_layout::scene3d_lines);
 	}
 
@@ -153,23 +150,23 @@ namespace bb::rhi {
 
 	/** Blending of one colour attachment. */
 	struct blend_state {
-		bool         enable       = false;
-		blend_factor src_color    = blend_factor::src_alpha;
-		blend_factor dst_color    = blend_factor::one_minus_src_alpha;
-		blend_factor src_alpha    = blend_factor::one;
-		blend_factor dst_alpha    = blend_factor::one_minus_src_alpha;
-		blend_op     color_op     = blend_op::add;
-		blend_op     alpha_op     = blend_op::add;
-		uint8_t      write_mask   = 15; // Bits 0 to 3: r, g, b, a.
+		bool enable = false;
+		blend_factor src_color = blend_factor::src_alpha;
+		blend_factor dst_color = blend_factor::one_minus_src_alpha;
+		blend_factor src_alpha = blend_factor::one;
+		blend_factor dst_alpha = blend_factor::one_minus_src_alpha;
+		blend_op color_op = blend_op::add;
+		blend_op alpha_op = blend_op::add;
+		uint8_t write_mask = 15; // Bits 0 to 3: r, g, b, a.
 	};
 
 	struct attachment_desc {
-		format      fmt = format::rgba8;
+		format fmt = format::rgba8;
 		blend_state blend;
 	};
 
 	/** A comparison of the depth test (the depth of the fragment with the one in the buffer, see set_depth_compare) or of the stencil test, in the
-	    order of Vulkan, OpenGL and Direct3D. The depth of the renderer is reversed (1 at the near plane), so greater is nearer. */
+		order of Vulkan, OpenGL and Direct3D. The depth of the renderer is reversed (1 at the near plane), so greater is nearer. */
 	enum class compare : uint8_t { never, less, equal, less_equal, greater, not_equal, greater_equal, always };
 
 	/** The stencil test: the comparison of (reference & read_mask) with (stencil & read_mask), and what happens to the stencil after it. */
@@ -178,68 +175,89 @@ namespace bb::rhi {
 
 	/** The test and the operations for one side of the triangles: fail when the stencil test fails, depth_fail when it passes and the depth test fails, pass when both pass. */
 	struct stencil_face {
-		stencil_compare compare    = stencil_compare::always;
-		stencil_op      fail       = stencil_op::keep;
-		stencil_op      depth_fail = stencil_op::keep;
-		stencil_op      pass       = stencil_op::keep;
-		bool operator==(stencil_face const& o) const { return (compare == o.compare) && (fail == o.fail) && (depth_fail == o.depth_fail) && (pass == o.pass); }
-		bool operator!=(stencil_face const& o) const { return !(*this == o); }
+		stencil_compare compare = stencil_compare::always;
+		stencil_op fail = stencil_op::keep;
+		stencil_op depth_fail = stencil_op::keep;
+		stencil_op pass = stencil_op::keep;
+
+		bool operator==(stencil_face const & o) const {
+			return (compare == o.compare) && (fail == o.fail) && (depth_fail == o.depth_fail) && (pass == o.pass);
+		}
+
+		bool operator!=(stencil_face const & o) const {
+			return !(*this == o);
+		}
 	};
 
 	/** The stencil state of draws, set with set_stencil. It only works in a pass whose depth attachment has stencil (has_stencil of its format), and only for
-	    3D pipelines (pipeline_desc.depth); everything else ignores it. Front faces are the ones that cull_mode::front culls. */
+		3D pipelines (pipeline_desc.depth); everything else ignores it. Front faces are the ones that cull_mode::front culls. */
 	struct stencil_state {
-		bool         enable = false;
+		bool enable = false;
 		stencil_face front, back;
-		uint8_t      read_mask = 0xFF, write_mask = 0xFF, reference = 0;
-		bool operator==(stencil_state const& o) const
-		{
+		uint8_t read_mask = 0xFF, write_mask = 0xFF, reference = 0;
+
+		bool operator==(stencil_state const & o) const {
 			return (enable == o.enable) && (!enable || ((front == o.front) && (back == o.back) && (read_mask == o.read_mask) && (write_mask == o.write_mask) && (reference == o.reference)));
 		}
-		bool operator!=(stencil_state const& o) const { return !(*this == o); }
+
+		bool operator!=(stencil_state const & o) const {
+			return !(*this == o);
+		}
 	};
 
 	/** The constants of the 3D fragment shader (numbers 0 to 21 of BB_CONSTANT in shaders/fragment_3d.bbs) and of the vertex shader (limit). */
 	struct shader_constants {
-		bool  dither = false;
+		bool dither = false;
 		float factor[5]{};
 		vector2 limit{};
 		vector3 scale{};
-		bool  palette = false;
+		bool palette = false;
 		float bayer_levels = 0;
-		float multiply     = 1;
-		bool  layers       = false;
-		bool  merged       = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics/triangle_sort.cpp).
+		float multiply = 1;
+		bool layers = false;
+		bool merged = false; // The vertex shader reads the entity of each vertex (constant 22 of vertex_3d.bbs, see graphics/triangle_sort.cpp).
 	};
 
 	/** A compiled shader stage. Made from a source of code/runtime/shaders (create_shader_source); destroyed with destroy_shader. A VkShaderModule on Vulkan. */
 	struct shader {
 		uint64_t id = 0;
-		explicit operator bool() const { return id != 0; }
-		bool operator==(shader const& o) const { return id == o.id; }
-		bool operator!=(shader const& o) const { return id != o.id; }
-		bool operator<(shader const& o) const { return id < o.id; }
+
+		explicit operator bool() const {
+			return id != 0;
+		}
+
+		bool operator==(shader const & o) const {
+			return id == o.id;
+		}
+
+		bool operator!=(shader const & o) const {
+			return id != o.id;
+		}
+
+		bool operator<(shader const & o) const {
+			return id < o.id;
+		}
 	};
 
 	/** The kinds of binding group that shaders read. Every group is made for one of them, and the backend knows what each one holds. */
 	enum class group_kind : uint8_t {
-		texture,  // The textures of a draw: one image with its sampler, and the layers of it.
-		scene,    // The uniform buffer of the scene, bound with a dynamic offset.
+		texture, // The textures of a draw: one image with its sampler, and the layers of it.
+		scene, // The uniform buffer of the scene, bound with a dynamic offset.
 		entities, // The per-entity buffers.
-		images3,  // Three sampled images (SMAA).
-		images8,  // Eight sampled images (order independent transparency).
-		pose,     // Two storage buffers for compute shaders: one they read and write, one they only read (posing animated meshes).
+		images3, // Three sampled images (SMAA).
+		images8, // Eight sampled images (order independent transparency).
+		pose, // Two storage buffers for compute shaders: one they read and write, one they only read (posing animated meshes).
 	};
 	constexpr uint8_t stage_vertex = 1, stage_fragment = 2, stage_compute = 4;
 
 	/** What a pipeline reads: up to five groups in order, and the push constants (a size, and the stages that read them). */
 	struct layout_desc {
 		group_kind sets[5]{};
-		uint32_t   set_count    = 0;
-		uint32_t   push_size    = 0;
-		uint8_t    push_stages  = 0;
-		bool operator==(layout_desc const& o) const
-		{
+		uint32_t set_count = 0;
+		uint32_t push_size = 0;
+		uint8_t push_stages = 0;
+
+		bool operator==(layout_desc const & o) const {
 			if ((set_count != o.set_count) || (push_size != o.push_size) || (push_stages != o.push_stages)) {
 				return false;
 			}
@@ -255,45 +273,68 @@ namespace bb::rhi {
 	/** A pipeline layout, made by get_layout. Equal descriptions give the same layout; the device frees them. A VkPipelineLayout on Vulkan. */
 	struct pipeline_layout {
 		uint64_t id = 0;
-		explicit operator bool() const { return id != 0; }
-		bool operator==(pipeline_layout const& o) const { return id == o.id; }
-		bool operator!=(pipeline_layout const& o) const { return id != o.id; }
+
+		explicit operator bool() const {
+			return id != 0;
+		}
+
+		bool operator==(pipeline_layout const & o) const {
+			return id == o.id;
+		}
+
+		bool operator!=(pipeline_layout const & o) const {
+			return id != o.id;
+		}
 	};
-	pipeline_layout get_layout(layout_desc const& desc);
-	void            destroy_layouts();
+
+	pipeline_layout get_layout(layout_desc const & desc);
+	void destroy_layouts();
 	/** For a lost device: the layouts went with it. */
-	void            forget_layouts();
+	void forget_layouts();
 
 	/** What a pipeline is made of. */
 	struct pipeline_desc {
-		shader           vs, fs;
-		pipeline_layout  layout;
-		topology         primitives = topology::triangles;
-		vertex_layout    vertices   = vertex_layout::none;
-		bool             wire       = false;
-		bool             depth      = false; // A 3D pipeline: depth tested, culling and depth state set on the command.
-		bool             depth_unused = false; // Not a 3D pipeline, but the pass it draws in has a depth attachment (of depth_format) that it neither tests nor writes.
-		uint32_t         samples    = 1;
-		uint32_t         attachment_count = 1;
-		attachment_desc  attachments[4];
-		format           depth_format = format::d32f;
-		bool             has_constants = false;
+		shader vs, fs;
+		pipeline_layout layout;
+		topology primitives = topology::triangles;
+		vertex_layout vertices = vertex_layout::none;
+		bool wire = false;
+		bool depth = false; // A 3D pipeline: depth tested, culling and depth state set on the command.
+		bool depth_unused = false; // Not a 3D pipeline, but the pass it draws in has a depth attachment (of depth_format) that it neither tests nor writes.
+		uint32_t samples = 1;
+		uint32_t attachment_count = 1;
+		attachment_desc attachments[4];
+		format depth_format = format::d32f;
+		bool has_constants = false;
 		shader_constants constants;
 	};
 
 	/** What a pipeline is, for a target format. The description may depend on the format it draws to (a 3D shader has the limits and the dither of the target
-	    as constants), so a pipeline is made from a function that gives the description for a format and the backend asks it when the pipeline is first used
-	    with the format. */
+		as constants), so a pipeline is made from a function that gives the description for a format and the backend asks it when the pipeline is first used
+		with the format. */
 	using pipeline_recipe = std::function<pipeline_desc(format target)>;
 
 	/** A pipeline object. The backend builds the real pipeline for each target format when it is first drawn to, and keeps it until the pipeline is destroyed. */
 	struct pipeline {
 		uint64_t id = 0;
-		explicit operator bool() const { return id != 0; }
-		bool operator==(pipeline const& o) const { return id == o.id; }
-		bool operator!=(pipeline const& o) const { return id != o.id; }
-		bool operator<(pipeline const& o) const { return id < o.id; }
+
+		explicit operator bool() const {
+			return id != 0;
+		}
+
+		bool operator==(pipeline const & o) const {
+			return id == o.id;
+		}
+
+		bool operator!=(pipeline const & o) const {
+			return id != o.id;
+		}
+
+		bool operator<(pipeline const & o) const {
+			return id < o.id;
+		}
 	};
+
 	pipeline create_pipeline(pipeline_recipe recipe);
 	/** A pipeline of one description, whose target format is the one of the description whatever it is bound with (the passes over a picture: SMAA, gamma, the transparency composites). Built at once. */
 	pipeline create_fixed_pipeline(const pipeline_desc& desc);
@@ -301,22 +342,24 @@ namespace bb::rhi {
 	void prebuild_pipeline(pipeline p, format target);
 	/** Whether images of the format can be the buffers of Graphics: drawn to with blending, sampled with a linear filter, copied and scaled from and to. */
 	bool format_fits_buffers(format f);
+
 	/** What images of a format can do on the device (any of format_feature together): CreateTexture with a format asks before it makes a texture. */
 	enum format_feature : uint32_t {
 		format_sampled = 1, // Sampled by shaders.
-		format_linear  = 2, // Sampled with a linear filter (and scaled with one, which making mip maps does).
-		format_target  = 4, // Drawn to.
-		format_blend   = 8, // Drawn to with blending.
+		format_linear = 2, // Sampled with a linear filter (and scaled with one, which making mip maps does).
+		format_target = 4, // Drawn to.
+		format_blend = 8, // Drawn to with blending.
 	};
+
 	uint32_t format_features(format f);
 
 	/** A pipeline of one compute shader, for dispatch. Built at once. Bound with bind_compute_pipeline, not bind_pipeline. */
 	pipeline create_compute_pipeline(shader compute, pipeline_layout layout);
 	/** Frees a pipeline and what was built for it. The GPU must be done with it. */
-	void     destroy_pipeline(pipeline p);
-	void     destroy_pipelines();
+	void destroy_pipeline(pipeline p);
+	void destroy_pipelines();
 	/** For a lost device: the pipelines went with it. */
-	void     forget_pipelines();
+	void forget_pipelines();
 
 	enum class filter : uint8_t { nearest, linear };
 
@@ -327,10 +370,10 @@ namespace bb::rhi {
 	/** How an image is read by a shader. Equal descriptions give the same sampler. */
 	struct sampler_desc {
 		filter min = filter::nearest, mag = filter::nearest, mip = filter::nearest;
-		wrap   address[3] = { wrap::clamp, wrap::clamp, wrap::clamp }; // U, V, W.
-		float  anisotropy = 1.0f;
-		vector4 border = { 0.0f, 0.0f, 0.0f, 1.0f }; // Red, green, blue, alpha where the address mode is border.
-		float  lod_bias = 0.0f, lod_min = 0.0f, lod_max = 0.0f; // lod_max 0 is the first level only.
+		wrap address[3] = {wrap::clamp, wrap::clamp, wrap::clamp}; // U, V, W.
+		float anisotropy = 1.0f;
+		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Red, green, blue, alpha where the address mode is border.
+		float lod_bias = 0.0f, lod_min = 0.0f, lod_max = 0.0f; // lod_max 0 is the first level only.
 
 		bool operator==(const sampler_desc& o) const;
 	};
@@ -338,8 +381,14 @@ namespace bb::rhi {
 	/** A sampler of the cache, valid until the device is destroyed. Backend handle for now (a VkSampler on Vulkan). */
 	struct sampler {
 		uint64_t id = 0;
-		explicit operator bool() const { return id != 0; }
-		bool operator==(const sampler& o) const { return id == o.id; }
+
+		explicit operator bool() const {
+			return id != 0;
+		}
+
+		bool operator==(const sampler& o) const {
+			return id == o.id;
+		}
 	};
 
 	/** The sampler for a description: made when first asked, then the same one every time. Lives until destroy_samplers. */
@@ -352,42 +401,56 @@ namespace bb::rhi {
 	/** What shaders read as a bundle (images with samplers, buffer ranges), made for a layout kind and bound with one call. Backend handle for now (a VkDescriptorSet on Vulkan). */
 	struct binding_group {
 		uint64_t id = 0;
-		explicit operator bool() const { return id != 0; }
-		bool operator==(const binding_group& o) const { return id == o.id; }
-		bool operator!=(const binding_group& o) const { return id != o.id; }
-		bool operator<(const binding_group& o) const { return id < o.id; }
+
+		explicit operator bool() const {
+			return id != 0;
+		}
+
+		bool operator==(const binding_group& o) const {
+			return id == o.id;
+		}
+
+		bool operator!=(const binding_group& o) const {
+			return id != o.id;
+		}
+
+		bool operator<(const binding_group& o) const {
+			return id < o.id;
+		}
 	};
 
 	/** Makes an empty group of a kind. What it holds is written to it afterwards. */
 	binding_group create_group(group_kind kind);
 	/** Gives a group back. The GPU must be done with it. */
-	void          destroy_group(binding_group group);
+	void destroy_group(binding_group group);
+
 	/** Groups that are only used by the draws of one frame. They are all given back at once with reset_frame_groups when the GPU is done with the frame. */
 	struct frame_groups {
-		std::vector<uint64_t> pools;    // Of the backend.
-		uint32_t              used = 0; // Groups taken from the last pool.
+		std::vector<uint64_t> pools; // Of the backend.
+		uint32_t used = 0; // Groups taken from the last pool.
 	};
+
 	/** Makes a group of the kind texture in the frame's groups: its place k holds what place 0 of sources[k] holds. count is the number of places of the kind. */
 	binding_group combine_texture_groups(frame_groups& groups, const binding_group* sources, uint32_t count);
 	/** Gives every group of the frame back. The GPU must be done with them. */
-	void          reset_frame_groups(frame_groups& groups);
+	void reset_frame_groups(frame_groups& groups);
 	/** Frees what the groups of a frame were made from, and leaves them empty. */
-	void          destroy_frame_groups(frame_groups& groups);
+	void destroy_frame_groups(frame_groups& groups);
 	/** Puts an image with a sampler at a place of a group (the image is a view, a backend handle for now). depth_read: a depth image that the pass reads while the shader samples it. The GPU must be done with what was there. */
-	void          set_group_image(binding_group group, uint32_t place, uint64_t view, sampler s, bool depth_read = false);
+	void set_group_image(binding_group group, uint32_t place, uint64_t view, sampler s, bool depth_read = false);
 	/** Makes count places of a group of images hold what places of another one (or of the same one) hold. */
-	void          copy_group_images(binding_group from, uint32_t from_place, binding_group to, uint32_t to_place, uint32_t count);
+	void copy_group_images(binding_group from, uint32_t from_place, binding_group to, uint32_t to_place, uint32_t count);
 	/** Puts a buffer (a backend handle for now) at a place of a group. uniform: the shader reads size bytes of it as a uniform block, from the offset the group is bound with (size 0: all of it); otherwise it is storage that the shader reads or
-	    writes all of. The GPU must be done with what was there. */
-	void          set_group_buffer(binding_group group, uint32_t place, uint64_t buffer, uint64_t size, bool uniform);
+		writes all of. The GPU must be done with what was there. */
+	void set_group_buffer(binding_group group, uint32_t place, uint64_t buffer, uint64_t size, bool uniform);
 
 	/** How an image is used next. The backend turns a change of use into whatever the API needs (a layout change and barrier on Vulkan, nothing on Direct3D 11 and OpenGL). */
 	enum class image_state : uint8_t {
-		undefined,    // Contents do not matter (first use, or about to be overwritten).
-		sampled,      // Read by shaders.
+		undefined, // Contents do not matter (first use, or about to be overwritten).
+		sampled, // Read by shaders.
 		color_target, // Drawn to as a colour attachment.
 		depth_target, // Drawn to as the depth attachment.
-		depth_read,   // Depth read by the pass and sampled by shaders, not written.
+		depth_read, // Depth read by the pass and sampled by shaders, not written.
 		copy_src,
 		copy_dst,
 		present,
@@ -399,29 +462,29 @@ namespace bb::rhi {
 	/** A box inside one image: which level and layers, and where. Images are backend handles for now. depth: the depth aspect of a depth image. */
 	struct image_region {
 		uint32_t mip = 0, layer = 0, layers = 1;
-		int32_t  x = 0, y = 0;
-		bool     depth = false;
+		int32_t x = 0, y = 0;
+		bool depth = false;
 	};
 
 	/** Copy of a w x h box from one image to another (the images must be in the copy_src and copy_dst state). */
 	struct image_copy {
 		image_region src, dst;
-		uint32_t     w = 0, h = 0;
+		uint32_t w = 0, h = 0;
 	};
 
 	/** A stretched copy: boxes x0, y0, x1, y1 in each image; same level and layer counts. */
 	struct image_blit {
 		uint32_t mip_src = 0, layer_src = 0, mip_dst = 0, layer_dst = 0, layers = 1;
-		int32_t  src[4] = { 0, 0, 0, 0 };
-		int32_t  dst[4] = { 0, 0, 0, 0 };
+		int32_t src[4] = {0, 0, 0, 0};
+		int32_t dst[4] = {0, 0, 0, 0};
 	};
 
 	/** Bytes of a buffer to or from a box of an image: row_length in pixels (0 = tight). */
 	struct buffer_image_copy {
-		uint64_t     buffer_offset = 0;
-		uint32_t     row_length    = 0;
+		uint64_t buffer_offset = 0;
+		uint32_t row_length = 0;
 		image_region image;
-		uint32_t     w = 0, h = 0;
+		uint32_t w = 0, h = 0;
 	};
 
 	/** Bytes of one buffer to another. */
@@ -434,7 +497,7 @@ namespace bb::rhi {
 	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count);
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode);
 	/** Clears the levels and layers of a colour image (in the copy_dst state) to a colour. */
-	void clear_image(uint64_t image, vector4 const& rgba, uint32_t mips, uint32_t layers);
+	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers);
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count);
 	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count);
 
@@ -442,7 +505,7 @@ namespace bb::rhi {
 	bool create_timestamps(uint32_t count);
 	void destroy_timestamps();
 	void reset_timestamps(uint32_t first, uint32_t count); // Before the slots are written again.
-	void write_timestamp(uint32_t index);                    // When all earlier work is done.
+	void write_timestamp(uint32_t index); // When all earlier work is done.
 	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds); // False if the GPU has not written them yet.
 
 	/** Ends the open command buffer, sends it and waits until the GPU is done with it (the one-shot work of uploads and readbacks). wait / signal are backend semaphores of presentation (0 for none). False if the device is lost: nothing is sent. */
@@ -459,8 +522,9 @@ namespace bb::rhi {
 	struct frame_sync {
 		uint64_t cmd = 0, fence = 0, acquired = 0;
 	};
+
 	frame_sync create_frame_sync();
-	void       destroy_frame_sync(frame_sync& sync); // Leaves it empty.
+	void destroy_frame_sync(frame_sync& sync); // Leaves it empty.
 	/** Waits until the GPU is done with what was sent with the slot, and readies the fence for the next send. */
 	void wait_frame_sync(const frame_sync& sync);
 	/** Makes the command buffer and the fence of the slot the ones that are recorded into and sent, and writes the ones in use back to a slot. An empty slot stands for none. */
@@ -472,6 +536,7 @@ namespace bb::rhi {
 		uint64_t wait = 0, signal = 0;
 		uint64_t timeline = 0, timeline_value = 0;
 	};
+
 	/** The backend's own handle of queue 0, for the submission thread: the graphics state belongs to the program's thread and is not there to look at. */
 	uint64_t main_queue();
 	/** Sends the commands of the slot to the queue and returns at once; the fence of the slot tells when the GPU is done. For the submission thread: uses nothing of the graphics state. Answers the backend's result code, 0 when they were sent. */
@@ -485,11 +550,11 @@ namespace bb::rhi {
 
 	/** One attachment of a pass: the image view (backend handle for now, a VkImageView on Vulkan) and what happens to it. Depth uses clear[0]. */
 	struct pass_attachment {
-		uint64_t view  = 0;
-		load_op  load  = load_op::load;
-		bool     store = true;
-		bool     read_only = false; // Depth only: the pass reads it (a depth fade) and does not write.
-		vector4 clear = { 0, 0, 0, 0 };
+		uint64_t view = 0;
+		load_op load = load_op::load;
+		bool store = true;
+		bool read_only = false; // Depth only: the pass reads it (a depth fade) and does not write.
+		vector4 clear = {0, 0, 0, 0};
 	};
 
 	/** A pass: the attachments it draws to, the area it covers, and the first viewport and scissor (the viewport is in pixels as floats, the scissor in whole pixels). */
@@ -497,12 +562,12 @@ namespace bb::rhi {
 	struct pass_desc {
 		pass_attachment colors[4];
 		pass_attachment depth;
-		vector4         viewport = { 0, 0, 0, 0 }; // x, y, width, height.
-		int32_rect_t    scissor     = {};
-		uint32_t        color_count = 0;
-		uint32_t        width = 0, height = 0;      // The area of the images.
-		bool            has_depth = false;
-		uint8_t         stencil_clear = 0; // When the depth attachment has stencil and is cleared (depth.load), what the stencil is cleared to; loaded and stored like the depth otherwise.
+		vector4 viewport = {0, 0, 0, 0}; // x, y, width, height.
+		int32_rect_t scissor = {};
+		uint32_t color_count = 0;
+		uint32_t width = 0, height = 0; // The area of the images.
+		bool has_depth = false;
+		uint8_t stencil_clear = 0; // When the depth attachment has stencil and is cleared (depth.load), what the stencil is cleared to; loaded and stored like the depth otherwise.
 	};
 
 	/** Starts a pass with the viewport and scissor of the description. The images must already be in the right state. Draws go between this and end_pass. */
@@ -518,7 +583,7 @@ namespace bb::rhi {
 	void set_viewport(float x, float y, float w, float h);
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h);
 	/** Several viewports, each with its scissor, for draws whose vertex shader picks one (the views of a shared camera pass, see
-	    gfx::device_capabilities::view_viewports); set_viewport goes back to one. count is at most gfx::max_views. */
+		gfx::device_capabilities::view_viewports); set_viewport goes back to one. count is at most gfx::max_views. */
 	void set_viewports(const viewport* list, const int32_rect_t* scissors, uint32_t count);
 
 	/** Draw state, recorded inside a pass (or, for dispatch, outside one). Buffers are backend handles for now (a VkBuffer on Vulkan, 0 for none). */
@@ -539,19 +604,19 @@ namespace bb::rhi {
 	void bind_index_buffer(uint64_t buffer); // 32-bit indices.
 	void set_cull(cull_mode mode);
 	/** The blend constant of the draws that follow, for pipelines whose blend uses blend_factor::constant or one_minus_constant. Set it after binding such a pipeline. */
-	void set_blend_constants(blitzllvm::vector4 const& rgba);
+	void set_blend_constants(blitzllvm::vector4 const & rgba);
 	void set_depth_test(bool enable);
 	void set_depth_write(bool enable);
 	/** The depth test of the 3D draws that follow: a fragment is drawn where its depth compares so with the one in the buffer (the 3D draws
-	    use compare::greater_equal, nearer or as near, as the depth is reversed). Like the culling, the depth test and the depth write, it has
-	    to be set in a pass before its first 3D draw, and again after a pipeline that is not 3D was bound. */
+		use compare::greater_equal, nearer or as near, as the depth is reversed). Like the culling, the depth test and the depth write, it has
+		to be set in a pass before its first 3D draw, and again after a pipeline that is not 3D was bound. */
 	void set_depth_compare(compare c);
 	/** The depth bias of the 3D draws that follow: constant steps of the depth buffer plus slope times how fast the depth changes across a
-	    pixel are added to the depth of the fragments (positive is nearer, as the depth is reversed). Set like set_depth_compare. */
+		pixel are added to the depth of the fragments (positive is nearer, as the depth is reversed). Set like set_depth_compare. */
 	void set_depth_bias(float constant, float slope);
 	/** Which colors the 3D pipelines that are bound after this write to their colour attachment 0 (bits 0 to 3: red, green, blue, alpha),
-	    on top of the write mask of the pipeline. Starts as 15 (all) with every pass; the other attachments (order-independent transparency)
-	    and pipelines that are not 3D are not changed by it. */
+		on top of the write mask of the pipeline. Starts as 15 (all) with every pass; the other attachments (order-independent transparency)
+		and pipelines that are not 3D are not changed by it. */
 	void set_color_mask(uint8_t mask);
 	/** The stencil state of the 3D draws that follow (see stencil_state). Starts as disabled with every pass. */
 	void set_stencil(const stencil_state& state);
@@ -559,7 +624,7 @@ namespace bb::rhi {
 	format depth_stencil_format();
 
 	/** Clears the colour attachment 0 of the pass (within the rectangle x, y, w, h) or its depth. */
-	void clear_color(vector4 const& rgba, int32_t x, int32_t y, int32_t w, int32_t h);
+	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h);
 	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h);
 	/** Clears the stencil of the depth attachment of the pass within the rectangle, if it has stencil. */
 	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h);
@@ -582,33 +647,33 @@ namespace bb::rhi {
 	void destroy_retired_buffer(uint64_t buffer, uint64_t allocation);
 
 	/** The same for any thread (the loaders of models), for memory::mesh buffers only. False if the device is gone or there is no memory left, with nothing made. These wait
-	    for each other and for close_prebuild, which the thread of the program calls before the device goes. */
+		for each other and for close_prebuild, which the thread of the program calls before the device goes. */
 	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where);
 	void destroy_buffer_any_thread(gpu_buffer& buffer);
 
 	/** Where the CPU writes size bytes that go to offset of a memory::mesh buffer (that has gpu_buffer::mapped), at once and in full, before the next draw that reads
-	    the buffer is recorded. Every write to a mesh buffer after it was made goes through this; a new buffer counts as written whole. Vulkan and OpenGL give
-	    mapped + offset. Direct3D 11 gives a place in its upload ring that the GPU copies over before the next play (on the thread of the context; elsewhere
-	    and for big writes its own copy of the buffer, of which it sends exactly these bytes). The buffer must not be read by draws that wait or run. */
+		the buffer is recorded. Every write to a mesh buffer after it was made goes through this; a new buffer counts as written whole. Vulkan and OpenGL give
+		mapped + offset. Direct3D 11 gives a place in its upload ring that the GPU copies over before the next play (on the thread of the context; elsewhere
+		and for big writes its own copy of the buffer, of which it sends exactly these bytes). The buffer must not be read by draws that wait or run. */
 	void* mesh_write(gpu_buffer& buffer, uint64_t offset, uint64_t size);
 
 	/** How much video memory is in use and how much there is for this program, in bytes (0 and 0 without a device). On Vulkan this is the memory budget of the driver, or the pretended size of BLITZLLVM_TEST_VRAM_LIMIT_MB; Direct3D 11 answers from DXGI,
-	    OpenGL can't and says 0 and 0. */
+		OpenGL can't and says 0 and 0. */
 	void memory_budget(uint64_t& used, uint64_t& total);
 
 	constexpr uint32_t max_swapchain_images = 8;
 
 	/** The pictures a window shows, as the backend made them. The handles are the backend's, passed as numbers. */
 	struct swapchain {
-		uint64_t handle = 0;                   // Zero while there is none (minimized, or the device is lost).
-		uint32_t count  = 0;                   // How many images there are.
+		uint64_t handle = 0; // Zero while there is none (minimized, or the device is lost).
+		uint32_t count = 0; // How many images there are.
 		uint64_t images[max_swapchain_images] = {};
-		uint64_t done[max_swapchain_images]   = {}; // Signalled when the work on an image is done and it can be shown.
-		uint32_t width  = 0;                   // The size of the images in pixels.
+		uint64_t done[max_swapchain_images] = {}; // Signalled when the work on an image is done and it can be shown.
+		uint32_t width = 0; // The size of the images in pixels.
 		uint32_t height = 0;
-		bool     hdr_offered = false;          // The window system offers scRGB (linear, 1.0 = 80 nits) in 16-bit floats, and the images can be blitted to.
-		bool     hdr         = false;          // The images are scRGB: the picture shown has to be linear, in 16-bit floats.
-		uint64_t device = 0;                   // The device it was made with, which destroys it (on any thread).
+		bool hdr_offered = false; // The window system offers scRGB (linear, 1.0 = 80 nits) in 16-bit floats, and the images can be blitted to.
+		bool hdr = false; // The images are scRGB: the picture shown has to be linear, in 16-bit floats.
+		uint64_t device = 0; // The device it was made with, which destroys it (on any thread).
 	};
 
 	/** The luminance of the display, in nits, for the window system's tone mapping. */
@@ -620,14 +685,14 @@ namespace bb::rhi {
 	};
 
 	struct swapchain_desc {
-		uint64_t surface    = 0; // The window surface.
-		uint32_t width      = 0; // The size of the window in pixels, which the surface may overrule.
-		uint32_t height     = 0;
-		int      vsync      = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
-		bool     own_thread = false; // A thread of its own shows the pictures, so a present must never wait for the display.
-		bool     hdr        = false; // Wants scRGB images (see swapchain::hdr), used if hdr_offered comes back true.
-		uint64_t device     = 0;     // For a thread that has no graphics state to look at (a window's, which has copies in its
-		uint64_t physical   = 0;     // window_presenter): the device to make it with, and its GPU. Zero: those of the graphics.
+		uint64_t surface = 0; // The window surface.
+		uint32_t width = 0; // The size of the window in pixels, which the surface may overrule.
+		uint32_t height = 0;
+		int vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
+		bool own_thread = false; // A thread of its own shows the pictures, so a present must never wait for the display.
+		bool hdr = false; // Wants scRGB images (see swapchain::hdr), used if hdr_offered comes back true.
+		uint64_t device = 0; // For a thread that has no graphics state to look at (a window's, which has copies in its
+		uint64_t physical = 0; // window_presenter): the device to make it with, and its GPU. Zero: those of the graphics.
 	};
 
 	/** Makes the swapchain (replacing nothing: destroy_swapchain it first). Sets the size even if no images are made because the window is minimized (size 0). False if the device is lost, with nothing set. */
@@ -644,31 +709,31 @@ namespace bb::rhi {
 	/** What acquire_image and present_image found. native is the backend's own code (a VkResult), for the error message and nothing else. */
 	struct present_result {
 		present_status status = present_status::ok;
-		int32_t        native = 0;
-		bool           immediate = false; // not_ready was answered at once and not after the timeout (drivers are known to).
+		int32_t native = 0;
+		bool immediate = false; // not_ready was answered at once and not after the timeout (drivers are known to).
 	};
 
 	/** Takes the next image of the swapchain, to be drawn into once the semaphore is signalled; its number is index. Waits up to timeout_ns for one, and says not_ready if there is none yet (nothing was acquired then). serialize: the
-	    swapchain is also used by the submission thread's present, so the two take turns. out_of_date: the swapchain has to be made again, nothing was acquired. suboptimal: it was acquired, but the swapchain should be made again soon. */
+		swapchain is also used by the submission thread's present, so the two take turns. out_of_date: the swapchain has to be made again, nothing was acquired. suboptimal: it was acquired, but the swapchain should be made again soon. */
 	present_result acquire_image(swapchain& chain, uint64_t signal_semaphore, uint64_t timeout_ns, bool serialize, uint32_t& index);
 
 	/** Shows the image once the semaphore is signalled, on the queue (the backend's own handle of queue 0, which the thread that calls this was given: the graphics state belongs to the program's thread and is not there to look at). serialize as for
-	    acquire_image. wait_queue: wait for the queue to go idle afterwards (windows that show one colour for a test). */
+		acquire_image. wait_queue: wait for the queue to go idle afterwards (windows that show one colour for a test). */
 	present_result present_image(swapchain& chain, uint64_t queue, uint64_t wait_semaphore, uint32_t index, bool serialize, bool wait_queue);
 
 	/** What a window with a thread of its own shows pictures with: a recording of its own, a fence, the semaphores, and a queue. The thread uses these and nothing of the program's frame. */
 	struct window_presenter {
-		uint64_t device       = 0; // The thread has no graphics state to look at, so it has these copies.
-		uint64_t physical     = 0; // The GPU of the device, which the thread makes its swapchain again with.
-		uint64_t pool         = 0;
-		uint64_t cmd          = 0;
-		uint64_t fence        = 0;
-		uint64_t acquired     = 0; // The swapchain image is ours.
-		uint64_t timeline     = 0; // Reaches the number of a handover once its drawing is done on the GPU (a timeline semaphore); the thread waits for it with wait_timeline.
-		uint64_t queue        = 0;
-		uint32_t queue_index  = 0; // Which queue of the device: its own where there are enough, else 0, which it shares under the lock.
-		bool     present_wait = false; // The device can wait for a present to be shown (wait_present).
-		uint64_t present_id   = 0;     // Of the last present, which grows with every one.
+		uint64_t device = 0; // The thread has no graphics state to look at, so it has these copies.
+		uint64_t physical = 0; // The GPU of the device, which the thread makes its swapchain again with.
+		uint64_t pool = 0;
+		uint64_t cmd = 0;
+		uint64_t fence = 0;
+		uint64_t acquired = 0; // The swapchain image is ours.
+		uint64_t timeline = 0; // Reaches the number of a handover once its drawing is done on the GPU (a timeline semaphore); the thread waits for it with wait_timeline.
+		uint64_t queue = 0;
+		uint32_t queue_index = 0; // Which queue of the device: its own where there are enough, else 0, which it shares under the lock.
+		bool present_wait = false; // The device can wait for a present to be shown (wait_present).
+		uint64_t present_id = 0; // Of the last present, which grows with every one.
 	};
 
 	/** Makes the objects of the presenter on the queue with that index. */
@@ -682,15 +747,15 @@ namespace bb::rhi {
 
 	struct show_result {
 		enum class stage { acquire_failed, submit_failed, submitted } stage = stage::acquire_failed; // acquire_failed: nothing was done, the swapchain needs to be made again (or the device is lost).
-		present_status presented = present_status::ok;                                              // How the present went, once submitted.
+		present_status presented = present_status::ok; // How the present went, once submitted.
 	};
 
 	/** Shows the picture (an image, w by h pixels) in the window: takes an image of the swapchain, stretches the picture over it, submits and presents, and waits for the blit to be done, so the picture can be drawn into again. Neither
-	    call waits for the display: the swapchain of such a window never does. The queue lock is held for the submit and the present only. */
+		call waits for the display: the swapchain of such a window never does. The queue lock is held for the submit and the present only. */
 	show_result show_picture(window_presenter& presenter, swapchain& chain, uint64_t picture, uint32_t w, uint32_t h);
 
 	/** Waits until the queue of the thread of the window has done everything it was given, its presents too: its swapchain can
-	    then be destroyed. For that thread only; nothing else waits. */
+		then be destroyed. For that thread only; nothing else waits. */
 	void wait_presenter_idle(window_presenter& presenter);
 
 	/** Waits up to timeout_ns for the last present to be shown by the display. False without doing so if the device cannot. */
@@ -705,7 +770,7 @@ namespace bb::rhi {
 	/** The backends there are. Which one draws is decided once, the first time it is asked: the one that BLITZLLVM_RENDERER names, or with "auto" (and without the variable) the first of Vulkan, Direct3D 11 and OpenGL that this build has and that can start on this machine. Asking for one that the build does not have ends the program with a message. */
 	enum class backend { none, vulkan, d3d11, opengl };
 	backend selected_backend();
-	bool    backend_built(backend which);
+	bool backend_built(backend which);
 	/** "vulkan", "d3d11" or "opengl": what SystemProperty$("renderer") answers. */
 	const char* backend_name();
 	/** The flags that a window (SDL_CreateWindow) needs for the backend to show pictures in it. */
@@ -734,7 +799,7 @@ namespace bb::rhi {
 
 	/** A semaphore that an acquired window image signals (frame_sync::acquired is one), for a window that has no frame slots. destroy_semaphore leaves 0. */
 	uint64_t create_semaphore();
-	void     destroy_semaphore(uint64_t& semaphore);
+	void destroy_semaphore(uint64_t& semaphore);
 
 	/** Frees the pool that the groups of pictures come from and its layout, once all of them are gone. */
 	void destroy_group_pool();
@@ -745,10 +810,10 @@ namespace bb::rhi {
 	/** Whether images get their memory from an allocator that can pack them (see defragment_memory). */
 	bool can_defragment();
 	/** Whether vertex and index buffers that change while the program runs are better in video memory (memory::device), filled by copies
-	    from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see scene/render/surface_gpu.cpp (mesh_target). */
+		from a staging buffer, than in memory::mesh. True for discrete GPUs on Vulkan: see scene/render/surface_gpu.cpp (mesh_target). */
 	bool mesh_staging();
 	/** Packs the memory of images. For every allocation that should move, move(allocation, destination) is asked to make the image again at the destination (gfx::move_image); it answers false to leave that one where it is.
-	    False if nothing was started. The caller has waited for the GPU. */
+		False if nothing was started. The caller has waited for the GPU. */
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move);
 
 	/** The last frees of the device, once everything made with it is gone: the command pool, the allocator, the device, the window surface and the instance. */
@@ -757,8 +822,8 @@ namespace bb::rhi {
 	/** Clears every handle of the device and of what hangs directly from it without freeing anything, for a device that is gone (lost) and whose objects were freed or are forgotten. */
 	void forget_device();
 	/** Defragmentation by the allocator (Vulkan only, memory::mesh and memory::mapped buffers). move_buffer makes the buffer again in the memory that the allocator
-	    chose, copies what it holds there with the CPU, and destroys the old handle; false (and nothing changed) if it can not. The GPU must be idle, and not use the
-	    buffer afterwards without having been given the new handle. buffer_moved follows when the allocator has finished its pass: that is when mapped changes. */
+		chose, copies what it holds there with the CPU, and destroys the old handle; false (and nothing changed) if it can not. The GPU must be idle, and not use the
+		buffer afterwards without having been given the new handle. buffer_moved follows when the allocator has finished its pass: that is when mapped changes. */
 	bool move_buffer(gpu_buffer& buffer, uint64_t destination);
 	void buffer_moved(gpu_buffer& buffer);
 } // namespace bb::rhi
