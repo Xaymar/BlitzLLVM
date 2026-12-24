@@ -257,8 +257,7 @@ namespace bb::gfx {
 				spare = surface_gpu::spare_vertices();
 			}
 			// The blocks of the poses go with the device (destroy_poses): what was in them is sent again.
-			delete gpu->pose;
-			gpu->pose = nullptr;
+			pose_delete(gpu->pose);
 			if (gpu->wide) {
 				rhi::destroy_buffer(gpu->wide->vertices);
 				rhi::destroy_buffer(gpu->wide->indices);
