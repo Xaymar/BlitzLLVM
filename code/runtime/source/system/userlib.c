@@ -16,20 +16,20 @@
 // Userlibs: the libraries that .decls files name are loaded when the program calls one of their functions, with LoadLibrary
 // or dlopen like the original does, and the functions are looked up with GetProcAddress or dlsym.
 
-#include "core/memory.h"
-#include "core/internal.h"
-#include "system/names.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/internal.h"
+#include "core/memory.h"
+#include "system/names.h"
 #if defined(_WIN32)
-#include <windows.h>
+	#include <windows.h>
 #else
-#include <dlfcn.h>
-#include <unistd.h>
-#if defined(__APPLE__)
-#include <mach-o/dyld.h>
-#endif
+	#include <dlfcn.h>
+	#include <unistd.h>
+	#if defined(__APPLE__)
+		#include <mach-o/dyld.h>
+	#endif
 #endif
 
 #define BB_USERLIB_MAX 64
@@ -40,10 +40,9 @@ typedef struct bb_userlib {
 } bb_userlib;
 
 static bb_userlib bb_userlibs[BB_USERLIB_MAX];
-static int        bb_userlib_count = 0;
+static int bb_userlib_count = 0;
 
-static void* bb_userlib_open(const char* path)
-{
+static void* bb_userlib_open(const char* path) {
 #if defined(_WIN32)
 	return bb_name_load_library(path); // Names are UTF-8: the W function takes every character.
 #else
@@ -51,8 +50,7 @@ static void* bb_userlib_open(const char* path)
 #endif
 }
 
-static int bb_userlib_exists(const char* path)
-{
+static int bb_userlib_exists(const char* path) {
 #if defined(_WIN32)
 	return bb_name_type(path, NULL) != 0;
 #else
@@ -61,8 +59,7 @@ static int bb_userlib_exists(const char* path)
 }
 
 // The directory of the program that is running, without a slash at the end. Empty if it is not known.
-static void bb_userlib_program_dir(char* out, size_t size)
-{
+static void bb_userlib_program_dir(char* out, size_t size) {
 	out[0] = 0;
 #if defined(_WIN32)
 	char* path = bb_name_app_path();
@@ -101,10 +98,9 @@ static void bb_userlib_program_dir(char* out, size_t size)
 
 // Open the library in one directory. The name is tried as it is written, which is a .dll for the original, and with the
 // extension and the prefix of the platform, so that one .decls file works everywhere.
-static void* bb_userlib_open_in(const char* dir, const char* name)
-{
-	char        stem[256];
-	const char* base  = name;
+static void* bb_userlib_open_in(const char* dir, const char* name) {
+	char stem[256];
+	const char* base = name;
 	for (const char* cursor = name; *cursor; cursor++) {
 		if (*cursor == '/' || *cursor == '\\') {
 			base = cursor + 1;
@@ -116,11 +112,11 @@ static void* bb_userlib_open_in(const char* dir, const char* name)
 		*dot = 0;
 	}
 #if defined(_WIN32)
-	const char* extensions[] = { ".dll" };
+	const char* extensions[] = {".dll"};
 #elif defined(__APPLE__)
-	const char* extensions[] = { ".dylib", ".so", ".dll" };
+	const char* extensions[] = {".dylib", ".so", ".dll"};
 #else
-	const char* extensions[] = { ".so", ".dll" };
+	const char* extensions[] = {".so", ".dll"};
 #endif
 	char path[1024];
 	for (int variant = 0; variant < 1 + 2 * (int)(sizeof(extensions) / sizeof(extensions[0])); variant++) {
@@ -140,8 +136,7 @@ static void* bb_userlib_open_in(const char* dir, const char* name)
 	return NULL;
 }
 
-static void* bb_userlib_load(const char* name, const char* userlibs_dir, const char* source_dir)
-{
+static void* bb_userlib_load(const char* name, const char* userlibs_dir, const char* source_dir) {
 	for (int idx = 0; idx < bb_userlib_count; idx++) {
 		if (strcmp(bb_userlibs[idx].name, name) == 0) {
 			return bb_userlibs[idx].handle;
@@ -151,8 +146,8 @@ static void* bb_userlib_load(const char* name, const char* userlibs_dir, const c
 	// The userlibs directory, where the program is, where the source is, and then what the system finds.
 	char program_dir[1024];
 	bb_userlib_program_dir(program_dir, sizeof(program_dir));
-	const char* directories[] = { userlibs_dir, program_dir, source_dir, "" };
-	void*       handle        = NULL;
+	const char* directories[] = {userlibs_dir, program_dir, source_dir, ""};
+	void* handle = NULL;
 	for (size_t idx = 0; !handle && idx < sizeof(directories) / sizeof(directories[0]); idx++) {
 		if (directories[idx] && (idx == 3 || *directories[idx])) {
 			handle = bb_userlib_open_in(directories[idx], name);
@@ -164,15 +159,14 @@ static void* bb_userlib_load(const char* name, const char* userlibs_dir, const c
 		bb_runtime_error(message);
 	}
 	if (bb_userlib_count < BB_USERLIB_MAX) {
-		bb_userlibs[bb_userlib_count].name   = strdup(name);
+		bb_userlibs[bb_userlib_count].name = strdup(name);
 		bb_userlibs[bb_userlib_count].handle = handle;
 		bb_userlib_count++;
 	}
 	return handle;
 }
 
-static void* bb_userlib_symbol(void* handle, const char* symbol)
-{
+static void* bb_userlib_symbol(void* handle, const char* symbol) {
 #if defined(_WIN32)
 	return (void*)GetProcAddress((HMODULE)handle, symbol);
 #else
@@ -182,15 +176,14 @@ static void* bb_userlib_symbol(void* handle, const char* symbol)
 
 // The function of a library, loaded on the first call. The slot is where the program keeps it. A decorated stdcall name (_Name@8) is
 // looked for as it is written, and then as the undecorated name that the C calling convention exports.
-void* bb_userlib_function(void** slot, const char* lib, const char* symbol, const char* userlibs_dir, const char* source_dir)
-{
+void* bb_userlib_function(void** slot, const char* lib, const char* symbol, const char* userlibs_dir, const char* source_dir) {
 	if (*slot) {
 		return *slot;
 	}
 	void* handle = bb_userlib_load(lib, userlibs_dir, source_dir);
-	void* found  = bb_userlib_symbol(handle, symbol);
+	void* found = bb_userlib_symbol(handle, symbol);
 	if (!found) {
-		char        plain[256];
+		char plain[256];
 		const char* start = (symbol[0] == '_') ? symbol + 1 : symbol;
 		snprintf(plain, sizeof(plain), "%s", start);
 		char* at = strrchr(plain, '@');

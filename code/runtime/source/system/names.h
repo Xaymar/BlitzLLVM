@@ -22,33 +22,33 @@
 extern "C" {
 #endif
 
-FILE* bb_name_fopen(const char* name, const char* mode);
-// 0 if there is nothing, 1 for a file and 2 for a folder. *size gets the size of a file, when size is not NULL.
-int   bb_name_type(const char* name, int64_t* size);
-int   bb_name_remove(const char* name); // These four give 0 when it worked, like their C counterparts.
-int   bb_name_mkdir(const char* name);
-int   bb_name_rmdir(const char* name);
-int   bb_name_chdir(const char* name);
-char* bb_name_getcwd(void); // NULL if the system can't tell.
-char* bb_name_getenv(const char* name); // NULL if there is no such variable.
-int   bb_name_setenv(const char* name, const char* value);
-int   bb_name_system(const char* command); // system(): runs the command in the shell.
-void* bb_name_load_library(const char* name);
+	FILE* bb_name_fopen(const char* name, const char* mode);
+	// 0 if there is nothing, 1 for a file and 2 for a folder. *size gets the size of a file, when size is not NULL.
+	int bb_name_type(const char* name, int64_t* size);
+	int bb_name_remove(const char* name); // These four give 0 when it worked, like their C counterparts.
+	int bb_name_mkdir(const char* name);
+	int bb_name_rmdir(const char* name);
+	int bb_name_chdir(const char* name);
+	char* bb_name_getcwd(void); // NULL if the system can't tell.
+	char* bb_name_getenv(const char* name); // NULL if there is no such variable.
+	int bb_name_setenv(const char* name, const char* value);
+	int bb_name_system(const char* command); // system(): runs the command in the shell.
+	void* bb_name_load_library(const char* name);
 
-// Lists the names in a folder, "." and ".." included. NULL if the folder can't be read.
-typedef struct bb_name_dir bb_name_dir;
-bb_name_dir* bb_name_dir_open(const char* name);
-char*        bb_name_dir_next(bb_name_dir* dir); // NULL after the last one.
-void         bb_name_dir_close(bb_name_dir* dir);
+	// Lists the names in a folder, "." and ".." included. NULL if the folder can't be read.
+	typedef struct bb_name_dir bb_name_dir;
+	bb_name_dir* bb_name_dir_open(const char* name);
+	char* bb_name_dir_next(bb_name_dir* dir); // NULL after the last one.
+	void bb_name_dir_close(bb_name_dir* dir);
 
 #if defined(_WIN32)
-void* bb_name_find_library(const char* name); // A library this process has loaded already, or NULL.
-char* bb_name_app_path(void);                 // The executable of the process, NULL if the system can't tell.
+	void* bb_name_find_library(const char* name); // A library this process has loaded already, or NULL.
+	char* bb_name_app_path(void); // The executable of the process, NULL if the system can't tell.
 
-// UTF-8 to and from UTF-16 for the W functions. bb_name_to_wide reads a NUL-terminated name; bb_name_from_wide takes length
-// units of UTF-16, or up to the NUL with length -1. Both give memory from bb_malloc (NULL when that fails).
-wchar_t* bb_name_to_wide(const char* name);
-char*    bb_name_from_wide(const wchar_t* wide, int length);
+	// UTF-8 to and from UTF-16 for the W functions. bb_name_to_wide reads a NUL-terminated name; bb_name_from_wide takes length
+	// units of UTF-16, or up to the NUL with length -1. Both give memory from bb_malloc (NULL when that fails).
+	wchar_t* bb_name_to_wide(const char* name);
+	char* bb_name_from_wide(const wchar_t* wide, int length);
 #endif
 
 #ifdef __cplusplus

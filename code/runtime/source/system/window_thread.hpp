@@ -35,9 +35,13 @@ namespace bb::wnd {
 	void run(void (*function)(void*), void* data);
 
 	template<typename F>
-	void run(F&& function)
-	{
-		run([](void* f) { (*static_cast<std::remove_reference_t<F>*>(f))(); }, &function);
+	void run(F&& function) {
+		run(
+			[](void* f) {
+				(*static_cast<std::remove_reference_t<F>*>(f))();
+			},
+			&function
+		);
 	}
 
 	// True on the thread of the window system itself.
@@ -56,7 +60,7 @@ namespace bb::wnd {
 
 	// SDL_CreateWindow and SDL_DestroyWindow, likewise: a window handles its messages on the thread that made it.
 	SDL_Window* create_window(const char* title, int width, int height, SDL_WindowFlags flags);
-	void        destroy_window(SDL_Window* window);
+	void destroy_window(SDL_Window* window);
 
 	// SDL_SetWindowSize and SDL_SyncWindow: on the window system's thread, where the size is applied and the events it makes are queued
 	// before the call returns, as they were when the program's thread did the window system's work itself.
