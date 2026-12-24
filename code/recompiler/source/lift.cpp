@@ -27,71 +27,76 @@ namespace blitz::recompiler {
 		// The functions that the original compiler expects from its runtime, and the ones of recompiler/blitz32.h that take their place.
 		// sig: the return type, then the arguments: v nothing, i Int32, f Float32.
 		struct support_fn {
-			char const* symbol;
-			char const* function;
-			char const* sig;
+			char const * symbol;
+			char const * function;
+			char const * sig;
 		};
+
 		static const support_fn supports[] = {
-			{ "__bbStrLoad", "bb32_str_load", "ii" },
-			{ "__bbStrRelease", "bb32_str_release", "vi" },
-			{ "__bbStrStore", "bb32_str_store", "vii" },
-			{ "__bbStrCompare", "bb32_str_compare", "iii" },
-			{ "__bbStrConcat", "bb32_str_concat", "iii" },
-			{ "__bbStrToInt", "bb32_str_to_int", "ii" },
-			{ "__bbStrFromInt", "bb32_str_from_int", "ii" },
-			{ "__bbStrToFloat", "bb32_str_to_float", "fi" },
-			{ "__bbStrFromFloat", "bb32_str_from_float", "if" },
-			{ "__bbStrConst", "bb32_str_const", "ii" },
-			{ "__bbStrToCStr", "bb32_str_to_cstr", "ii" },
-			{ "__bbCStrToStr", "bb32_cstr_to_str", "ii" },
-			{ "__bbDimArray", "bb32_dim_array", "vi" },
-			{ "__bbUndimArray", "bb32_undim_array", "vi" },
-			{ "__bbArrayBoundsEx", "bb32_array_bounds_ex", "v" },
-			{ "__bbVecAlloc", "bb32_vec_alloc", "ii" },
-			{ "__bbVecFree", "bb32_vec_free", "vii" },
-			{ "__bbVecBoundsEx", "bb32_vec_bounds_ex", "v" },
-			{ "__bbObjNew", "bb32_obj_new", "ii" },
-			{ "__bbObjDelete", "bb32_obj_delete", "vi" },
-			{ "__bbObjDeleteEach", "bb32_obj_delete_each", "vi" },
-			{ "__bbObjRelease", "bb32_obj_release", "vi" },
-			{ "__bbObjStore", "bb32_obj_store", "vii" },
-			{ "__bbObjCompare", "bb32_obj_compare", "iii" },
-			{ "__bbObjNext", "bb32_obj_next", "ii" },
-			{ "__bbObjPrev", "bb32_obj_prev", "ii" },
-			{ "__bbObjFirst", "bb32_obj_first", "ii" },
-			{ "__bbObjLast", "bb32_obj_last", "ii" },
-			{ "__bbObjInsBefore", "bb32_obj_ins_before", "vii" },
-			{ "__bbObjInsAfter", "bb32_obj_ins_after", "vii" },
-			{ "__bbObjEachFirst", "bb32_obj_each_first", "iii" },
-			{ "__bbObjEachNext", "bb32_obj_each_next", "ii" },
-			{ "__bbObjEachFirst2", "bb32_obj_each_first2", "iii" },
-			{ "__bbObjEachNext2", "bb32_obj_each_next2", "ii" },
-			{ "__bbObjToStr", "bb32_obj_to_str", "ii" },
-			{ "__bbObjToHandle", "bb32_obj_to_handle", "ii" },
-			{ "__bbObjFromHandle", "bb32_obj_from_handle", "iii" },
-			{ "__bbNullObjEx", "bb32_null_obj_ex", "v" },
-			{ "__bbRestore", "bb32_restore", "vi" },
-			{ "__bbReadInt", "bb32_read_int", "i" },
-			{ "__bbReadFloat", "bb32_read_float", "f" },
-			{ "__bbReadStr", "bb32_read_str", "i" },
-			{ "__bbAbs", "bb32_abs", "ii" },
-			{ "__bbSgn", "bb32_sgn", "ii" },
-			{ "__bbMod", "bb32_mod", "iii" },
-			{ "__bbFAbs", "bb32_fabs", "ff" },
-			{ "__bbFSgn", "bb32_fsgn", "ff" },
-			{ "__bbFMod", "bb32_fmod", "fff" },
-			{ "__bbFPow", "bb32_fpow", "fff" },
-			{ "__bbLoadLibs", "bb32_load_libs", "vi" },
+			{      "__bbStrLoad",        "bb32_str_load",  "ii"},
+            {   "__bbStrRelease",     "bb32_str_release",  "vi"},
+            {     "__bbStrStore",       "bb32_str_store", "vii"},
+            {   "__bbStrCompare",     "bb32_str_compare", "iii"},
+            {    "__bbStrConcat",      "bb32_str_concat", "iii"},
+            {     "__bbStrToInt",      "bb32_str_to_int",  "ii"},
+            {   "__bbStrFromInt",    "bb32_str_from_int",  "ii"},
+            {   "__bbStrToFloat",    "bb32_str_to_float",  "fi"},
+            { "__bbStrFromFloat",  "bb32_str_from_float",  "if"},
+            {     "__bbStrConst",       "bb32_str_const",  "ii"},
+            {    "__bbStrToCStr",     "bb32_str_to_cstr",  "ii"},
+            {    "__bbCStrToStr",     "bb32_cstr_to_str",  "ii"},
+            {     "__bbDimArray",       "bb32_dim_array",  "vi"},
+            {   "__bbUndimArray",     "bb32_undim_array",  "vi"},
+            {"__bbArrayBoundsEx", "bb32_array_bounds_ex",   "v"},
+            {     "__bbVecAlloc",       "bb32_vec_alloc",  "ii"},
+            {      "__bbVecFree",        "bb32_vec_free", "vii"},
+            {  "__bbVecBoundsEx",   "bb32_vec_bounds_ex",   "v"},
+            {       "__bbObjNew",         "bb32_obj_new",  "ii"},
+            {    "__bbObjDelete",      "bb32_obj_delete",  "vi"},
+            {"__bbObjDeleteEach", "bb32_obj_delete_each",  "vi"},
+            {   "__bbObjRelease",     "bb32_obj_release",  "vi"},
+            {     "__bbObjStore",       "bb32_obj_store", "vii"},
+            {   "__bbObjCompare",     "bb32_obj_compare", "iii"},
+            {      "__bbObjNext",        "bb32_obj_next",  "ii"},
+            {      "__bbObjPrev",        "bb32_obj_prev",  "ii"},
+            {     "__bbObjFirst",       "bb32_obj_first",  "ii"},
+            {      "__bbObjLast",        "bb32_obj_last",  "ii"},
+            { "__bbObjInsBefore",  "bb32_obj_ins_before", "vii"},
+            {  "__bbObjInsAfter",   "bb32_obj_ins_after", "vii"},
+            { "__bbObjEachFirst",  "bb32_obj_each_first", "iii"},
+            {  "__bbObjEachNext",   "bb32_obj_each_next",  "ii"},
+            {"__bbObjEachFirst2", "bb32_obj_each_first2", "iii"},
+            { "__bbObjEachNext2",  "bb32_obj_each_next2",  "ii"},
+            {     "__bbObjToStr",      "bb32_obj_to_str",  "ii"},
+            {  "__bbObjToHandle",   "bb32_obj_to_handle",  "ii"},
+            {"__bbObjFromHandle", "bb32_obj_from_handle", "iii"},
+            {    "__bbNullObjEx",     "bb32_null_obj_ex",   "v"},
+            {      "__bbRestore",         "bb32_restore",  "vi"},
+            {      "__bbReadInt",        "bb32_read_int",   "i"},
+            {    "__bbReadFloat",      "bb32_read_float",   "f"},
+            {      "__bbReadStr",        "bb32_read_str",   "i"},
+            {          "__bbAbs",             "bb32_abs",  "ii"},
+            {          "__bbSgn",             "bb32_sgn",  "ii"},
+            {          "__bbMod",             "bb32_mod", "iii"},
+            {         "__bbFAbs",            "bb32_fabs",  "ff"},
+            {         "__bbFSgn",            "bb32_fsgn",  "ff"},
+            {         "__bbFMod",            "bb32_fmod", "fff"},
+            {         "__bbFPow",            "bb32_fpow", "fff"},
+            {     "__bbLoadLibs",       "bb32_load_libs",  "vi"},
 		};
 
 		// The tags of BBType that the program refers to: BBTYPE_INT, FLT, STR, CSTR.
 		static const struct {
-			char const* symbol;
-			uint32_t    tag;
-		} type_tags[] = { { "__bbIntType", 1 }, { "__bbFltType", 2 }, { "__bbStrType", 3 }, { "__bbCStrType", 4 } };
+			char const * symbol;
+			uint32_t tag;
+		} type_tags[] = {
+			{ "__bbIntType", 1},
+            { "__bbFltType", 2},
+            { "__bbStrType", 3},
+            {"__bbCStrType", 4}
+		};
 
-		static char const* ll_type(char c)
-		{
+		static char const * ll_type(char c) {
 			switch (c) {
 			case 'i':
 				return "i32";
@@ -118,30 +123,30 @@ namespace blitz::recompiler {
 		// What a call goes to.
 		struct callee {
 			enum class kind { user, local, thunk } type = kind::thunk;
-			std::string name;       // IR name of the function or thunk
-			uint32_t    target = 0; // local: the label of the subroutine
-			int         pop    = 0; // How many bytes of arguments the callee takes off the stack
-			char        ret    = 'i'; // i or f
+			std::string name; // IR name of the function or thunk
+			uint32_t target = 0; // local: the label of the subroutine
+			int pop = 0; // How many bytes of arguments the callee takes off the stack
+			char ret = 'i'; // i or f
 		};
 
 		struct block {
-			uint32_t          start = 0;
+			uint32_t start = 0;
 			std::vector<insn> ins;
 			std::vector<uint32_t> succ; // Blocks it can continue in, not counting returns from subroutines
 		};
 
 		struct function {
-			std::string                name; // _fname
-			uint32_t                   entry = 0;
-			std::string                ir_name;
-			std::map<uint32_t, block>  blocks;
-			std::map<uint32_t, insn>   code;      // All instructions, by address
-			std::set<uint32_t>         subroutines; // Targets of local calls (Gosub)
+			std::string name; // _fname
+			uint32_t entry = 0;
+			std::string ir_name;
+			std::map<uint32_t, block> blocks;
+			std::map<uint32_t, insn> code; // All instructions, by address
+			std::set<uint32_t> subroutines; // Targets of local calls (Gosub)
 			std::vector<std::pair<uint32_t, uint32_t>> call_sites; // (subroutine, continuation)
 			std::map<uint32_t, std::vector<uint32_t>> ret_targets; // plain ret block -> continuations it can return to
-			int                        pop = 0;
-			bool                       returns_float = false;
-			std::string                error;
+			int pop = 0;
+			bool returns_float = false;
+			std::string error;
 			std::map<uint32_t, callee> userlib_calls; // Calls through a register or a slot, by address: the user library functions they reach
 		};
 
@@ -151,25 +156,24 @@ namespace blitz::recompiler {
 		// ---------------------------------------------------------------------------------------------------------------------
 		struct val {
 			enum class kind { constant, ssa, stack } k = kind::constant;
-			int32_t     c = 0;
+			int32_t c = 0;
 			std::string s;
 		};
 
-		static val konst(int32_t c)
-		{
+		static val konst(int32_t c) {
 			val v;
 			v.c = c;
 			return v;
 		}
-		static val ssa(std::string s)
-		{
+
+		static val ssa(std::string s) {
 			val v;
 			v.k = val::kind::ssa;
 			v.s = std::move(s);
 			return v;
 		}
-		static val stack_at(int32_t offset)
-		{
+
+		static val stack_at(int32_t offset) {
 			val v;
 			v.k = val::kind::stack;
 			v.c = offset;
@@ -195,117 +199,140 @@ namespace blitz::recompiler {
 		// Emits the IR of one function.
 		// ---------------------------------------------------------------------------------------------------------------------
 		class emitter {
-		public:
-			emitter(unit& u, function& f) : u(u), f(f) {}
+			public:
+			emitter(unit& u, function& f)
+				: u(u),
+				  f(f) {}
+
 			std::string run();
 
-		private:
-			unit&     u;
+			private:
+			unit& u;
 			function& f;
 
-			std::string out;     // IR of the blocks
-			std::string body;    // IR of the current block
-			int         next_temp = 0;
+			std::string out; // IR of the blocks
+			std::string body; // IR of the current block
+			int next_temp = 0;
 			std::map<uint32_t, state> entry;
 			std::map<uint32_t, uint32_t> entry_from;
 			uint32_t cur_block = 0;
-			val         regs[8];
-			bool        loaded[8] = {};
-			bool        dirty[8]  = {};
-			int         esp_off   = 0;
+			val regs[8];
+			bool loaded[8] = {};
+			bool dirty[8] = {};
+			int esp_off = 0;
 			std::optional<int> ebp_off;
 			std::vector<std::string> fp;
-			flags       fl;
+			flags fl;
 			std::string fp_status;
 			std::map<int, std::string> stack_cache;
-			bool        used_unreachable = false;
+			bool used_unreachable = false;
 			std::string current_label;
 
-			std::string t() { return "%t" + std::to_string(next_temp++); }
-			void        e(std::string const& line) { body += "  " + line + "\n"; }
-			std::string label(uint32_t a) const { char b[16]; std::snprintf(b, sizeof(b), "L%x", a); return b; }
+			std::string t() {
+				return "%t" + std::to_string(next_temp++);
+			}
+
+			void e(std::string const & line) {
+				body += "  " + line + "\n";
+			}
+
+			std::string label(uint32_t a) const {
+				char b[16];
+				std::snprintf(b, sizeof(b), "L%x", a);
+				return b;
+			}
 
 			// registers and values
-			std::string str(val const& v);
-			val         add(val a, val b);
-			val         mul(val a, int scale);
-			val         reg(int r);
-			void        set_reg(int r, val v);
-			std::string reg_ptr(int r) const { static const char* n[] = { "eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi" }; return std::string("%r.") + n[r]; }
-			val         read8(int r);
-			void        write8(int r, std::string const& v);
-			void        flush();
+			std::string str(val const & v);
+			val add(val a, val b);
+			val mul(val a, int scale);
+			val reg(int r);
+			void set_reg(int r, val v);
+
+			std::string reg_ptr(int r) const {
+				static const char* n[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
+				return std::string("%r.") + n[r];
+			}
+
+			val read8(int r);
+			void write8(int r, std::string const & v);
+			void flush();
 
 			// memory
-			std::string ptr_of(val const& a);
+			std::string ptr_of(val const & a);
 			std::string stack_ptr(int offset);
-			val         address(operand const& o);
-			int32_t     with_reloc(operand const& o);
-			val         load(operand const& o, int size = 4);
-			void        store(operand const& o, val const& v);
-			val         operand_value(operand const& o);
-			val         load_i32(std::string const& ptr);
-			void        store_i32(std::string const& ptr, std::string const& v);
+			val address(operand const & o);
+			int32_t with_reloc(operand const & o);
+			val load(operand const & o, int size = 4);
+			void store(operand const & o, val const & v);
+			val operand_value(operand const & o);
+			val load_i32(std::string const & ptr);
+			void store_i32(std::string const & ptr, std::string const & v);
 
 			// flags
 			std::string condition(cc c);
-			std::string inv(std::string const& i1);
+			std::string inv(std::string const & i1);
 
 			// x87
 			std::string fp_pop();
-			void        fp_push(std::string const& v);
+			void fp_push(std::string const & v);
 			std::string fp_constant(double v);
 
 			void check_state(uint32_t target, int esp, std::optional<int> ebp);
 			void goto_block(uint32_t target);
-			void instruction(insn const& i, block const& b);
-			void call(insn const& i);
-			void ret(insn const& i, block const& b);
+			void instruction(insn const & i, block const & b);
+			void call(insn const & i);
+			void ret(insn const & i, block const & b);
 		};
 
 		// ---------------------------------------------------------------------------------------------------------------------
 		// The whole program.
 		// ---------------------------------------------------------------------------------------------------------------------
 		class unit {
-		public:
-			unit(blitz_module const& m, lift_options const& opt) : m(m), opt(opt) {}
+			public:
+			unit(blitz_module const & m, lift_options const & opt)
+				: m(m),
+				  opt(opt) {}
+
 			lift_result run();
 
-			blitz_module const&       m;
-			lift_options const& opt;
+			blitz_module const & m;
+			lift_options const & opt;
 
-			std::unordered_map<uint32_t, symbol const*> rel_at, abs_at;
-			std::map<std::string, function>             functions; // by label name
-			std::map<uint32_t, function*>               by_entry;
-			std::set<std::string>                       decls;
-			std::map<std::string, std::string>          thunks; // name -> definition
-			std::vector<std::string>                    strings; // constants for messages
-			std::map<std::string, uint32_t>             extras;  // external data symbols -> address in the arena
+			std::unordered_map<uint32_t, symbol const *> rel_at, abs_at;
+			std::map<std::string, function> functions; // by label name
+			std::map<uint32_t, function*> by_entry;
+			std::set<std::string> decls;
+			std::map<std::string, std::string> thunks; // name -> definition
+			std::vector<std::string> strings; // constants for messages
+			std::map<std::string, uint32_t> extras; // external data symbols -> address in the arena
 			std::map<std::string, std::pair<std::string, std::string>> lib_slots; // slot label (_fname) -> library and name of the function in it (__LIBS)
 
-			uint32_t   address_of(symbol const& s, int32_t addend) const;
-			uint32_t   extra_address(std::string const& name);
-			std::optional<callee> resolve(insn const& i, function const& f, bool& indirect);
-			std::string thunk(std::string const& name);
-			std::string message(std::string const& text);
+			uint32_t address_of(symbol const & s, int32_t addend) const;
+			uint32_t extra_address(std::string const & name);
+			std::optional<callee> resolve(insn const & i, function const & f, bool& indirect);
+			std::string thunk(std::string const & name);
+			std::string message(std::string const & text);
 
-		private:
+			private:
 			void decode(function& f);
 			void read_libs();
 			void tag_userlibs(function& f);
-			callee userlib_callee(std::string const& slot);
-			std::string thunk_userlib(blitz::keywords::user_function const& fn, std::string const& lib, std::string const& proc, std::string const& name);
+			callee userlib_callee(std::string const & slot);
+			std::string thunk_userlib(blitz::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name);
 			void fp_analysis();
-			std::string thunk_support(support_fn const& s, std::string const& name);
-			std::string thunk_command(command const& c, declaration const& d, std::string const& name);
-			uint32_t extras_base() const { return IMG + uint32_t((m.code.size() + 15) & ~size_t(15)); }
+			std::string thunk_support(support_fn const & s, std::string const & name);
+			std::string thunk_command(command const & c, declaration const & d, std::string const & name);
+
+			uint32_t extras_base() const {
+				return IMG + uint32_t((m.code.size() + 15) & ~size_t(15));
+			}
 		};
 
 		// ---------------------------------------------------------------------------------------------------------------------
 		// unit: decoding
 		// ---------------------------------------------------------------------------------------------------------------------
-		uint32_t unit::extra_address(std::string const& name)
-		{
+		uint32_t unit::extra_address(std::string const & name) {
 			for (size_t k = 0; k < 4; k++) {
 				if (name == type_tags[k].symbol) {
 					return extras_base() + uint32_t(k) * 16;
@@ -314,8 +341,7 @@ namespace blitz::recompiler {
 			throw unsupported("the program refers to '" + name + "', which is not known");
 		}
 
-		uint32_t unit::address_of(symbol const& s, int32_t addend) const
-		{
+		uint32_t unit::address_of(symbol const & s, int32_t addend) const {
 			auto it = m.defined.find(s.name);
 			if (it != m.defined.end()) {
 				return IMG + it->second + uint32_t(addend);
@@ -323,15 +349,13 @@ namespace blitz::recompiler {
 			return const_cast<unit*>(this)->extra_address(s.name) + uint32_t(addend);
 		}
 
-		std::string unit::message(std::string const& text)
-		{
+		std::string unit::message(std::string const & text) {
 			strings.push_back(text);
 			return "@.msg." + std::to_string(strings.size() - 1);
 		}
 
 		// Where a jump or call goes, if inside the program.
-		static std::optional<uint32_t> target_of(unit& u, insn const& i)
-		{
+		static std::optional<uint32_t> target_of(unit& u, insn const & i) {
 			if (i.a.type != operand::kind::imm) {
 				return std::nullopt;
 			}
@@ -348,10 +372,9 @@ namespace blitz::recompiler {
 			return uint32_t(int64_t(i.address) + i.size + i.a.value);
 		}
 
-		void unit::decode(function& f)
-		{
-			std::vector<uint32_t> work{ f.entry };
-			std::set<uint32_t>    starts{ f.entry };
+		void unit::decode(function& f) {
+			std::vector<uint32_t> work{f.entry};
+			std::set<uint32_t> starts{f.entry};
 			while (!work.empty()) {
 				uint32_t a = work.back();
 				work.pop_back();
@@ -403,35 +426,37 @@ namespace blitz::recompiler {
 				cur->ins.push_back(i);
 			}
 			for (auto& [addr, b] : f.blocks) {
-				auto const& last = b.ins.back();
+				auto const & last = b.ins.back();
 				if (last.code == op::JMP) {
-					b.succ = { *target_of(*this, last) };
+					b.succ = {*target_of(*this, last)};
 				} else if (last.code == op::JCC) {
-					b.succ = { *target_of(*this, last), last.address + last.size };
+					b.succ = {*target_of(*this, last), last.address + last.size};
 				} else if (last.code == op::RET) {
 					b.succ.clear();
 				} else if (last.code == op::CALL) {
 					// A Gosub continues in the subroutine, and comes back to the next instruction through the ret
 					auto t = target_of(*this, last);
-					bool local = t && std::any_of(f.call_sites.begin(), f.call_sites.end(), [&](auto const& cs) { return cs.second == last.address + last.size && cs.first == *t; });
-					b.succ = { local ? *t : last.address + last.size };
+					bool local = t && std::any_of(f.call_sites.begin(), f.call_sites.end(), [&](auto const & cs) {
+									 return cs.second == last.address + last.size && cs.first == *t;
+								 });
+					b.succ = {local ? *t : last.address + last.size};
 				} else {
-					b.succ = { last.address + last.size };
+					b.succ = {last.address + last.size};
 				}
 			}
 			// Which subroutine does a ret belong to? Everything reachable from its start without passing a ret.
 			for (uint32_t sub : f.subroutines) {
 				std::set<uint32_t> seen;
-				std::vector<uint32_t> stack{ sub };
+				std::vector<uint32_t> stack{sub};
 				while (!stack.empty()) {
 					uint32_t a = stack.back();
 					stack.pop_back();
 					if (!seen.insert(a).second || !f.blocks.count(a)) {
 						continue;
 					}
-					auto const& b = f.blocks[a];
+					auto const & b = f.blocks[a];
 					if (b.ins.back().code == op::RET && b.ins.back().a.value < 0) {
-						for (auto const& cs : f.call_sites) {
+						for (auto const & cs : f.call_sites) {
 							if (cs.first == sub) {
 								auto& v = f.ret_targets[a];
 								if (std::find(v.begin(), v.end(), cs.second) == v.end()) {
@@ -454,8 +479,7 @@ namespace blitz::recompiler {
 		}
 
 		// What the x87 stack looks like after an instruction.
-		static int fp_delta(unit& u, insn const& i, function const& f)
-		{
+		static int fp_delta(unit& u, insn const & i, function const & f) {
 			switch (i.code) {
 			case op::FLD:
 			case op::FILD:
@@ -483,8 +507,7 @@ namespace blitz::recompiler {
 			}
 		}
 
-		void unit::fp_analysis()
-		{
+		void unit::fp_analysis() {
 			// Whether a function leaves its result on the x87 stack depends on the functions it calls, so go until nothing changes.
 			for (bool changed = true; changed;) {
 				changed = false;
@@ -492,15 +515,17 @@ namespace blitz::recompiler {
 					if (!f.error.empty()) {
 						continue;
 					}
-					std::map<uint32_t, int> depth{ { f.entry, 0 } };
-					std::vector<uint32_t>   work{ f.entry };
-					int                     ret = 0;
+					std::map<uint32_t, int> depth{
+						{f.entry, 0}
+					};
+					std::vector<uint32_t> work{f.entry};
+					int ret = 0;
 					while (!work.empty()) {
 						uint32_t a = work.back();
 						work.pop_back();
-						auto const& b = f.blocks[a];
-						int         d = depth[a];
-						for (auto const& i : b.ins) {
+						auto const & b = f.blocks[a];
+						int d = depth[a];
+						for (auto const & i : b.ins) {
 							d += fp_delta(*this, i, f);
 							if (i.code == op::RET && i.a.value >= 0) {
 								ret = std::max(ret, d);
@@ -519,7 +544,7 @@ namespace blitz::recompiler {
 					bool rf = ret > 0;
 					if (rf != f.returns_float) {
 						f.returns_float = rf;
-						changed         = true;
+						changed = true;
 					}
 				}
 			}
@@ -528,11 +553,10 @@ namespace blitz::recompiler {
 		// ---------------------------------------------------------------------------------------------------------------------
 		// unit: calls and thunks
 		// ---------------------------------------------------------------------------------------------------------------------
-		std::string unit::thunk_support(support_fn const& s, std::string const& name)
-		{
+		std::string unit::thunk_support(support_fn const & s, std::string const & name) {
 			std::string sig = s.sig;
 			std::ostringstream o;
-			char               ret = sig[0];
+			char ret = sig[0];
 			o << "define internal " << (ret == 'f' ? "float" : "i32") << " @" << name << "(ptr %mem, i32 %argp) {\n";
 			std::string args;
 			for (size_t k = 1; k < sig.size(); k++) {
@@ -561,8 +585,7 @@ namespace blitz::recompiler {
 			return o.str();
 		}
 
-		std::string unit::thunk_command(command const& c, declaration const& d, std::string const& name)
-		{
+		std::string unit::thunk_command(command const & c, declaration const & d, std::string const & name) {
 			// The program passes the parameters of the original; BlitzLLVM may have more of them (with a default), but not fewer.
 			if (d.params.size() > c.params.size()) {
 				throw unsupported("the command '" + c.name + "' has more parameters in the original than in BlitzLLVM");
@@ -571,7 +594,7 @@ namespace blitz::recompiler {
 			o << "define internal " << (d.ret == 'f' ? "float" : "i32") << " @" << name << "(ptr %mem, i32 %argp) {\n";
 			std::string args, decl, releases;
 			for (size_t n = 0; n < c.params.size(); n++) {
-				char        k = c.params[n];
+				char k = c.params[n];
 				std::string v;
 				if (n < d.params.size()) {
 					char given = d.params[n]; // What the program passes; a number that BlitzLLVM takes as another number is converted.
@@ -585,7 +608,7 @@ namespace blitz::recompiler {
 					  << "  %a" << n << " = load i32, ptr %p" << n << ", align 1\n";
 					v = "%a" + std::to_string(n);
 					if (given == 'i' && k == 'i') {
-						if (original_limit const* l = find_original_limit(c.name, n)) {
+						if (original_limit const * l = find_original_limit(c.name, n)) {
 							std::string r = "%m" + std::to_string(n);
 							switch (l->kind) {
 							case original_limit::op::mask:
@@ -687,18 +710,17 @@ namespace blitz::recompiler {
 			return o.str();
 		}
 
-		std::optional<callee> unit::resolve(insn const& i, function const& f, bool& indirect)
-		{
+		std::optional<callee> unit::resolve(insn const & i, function const & f, bool& indirect) {
 			indirect = false;
 			if (i.a.type != operand::kind::imm) {
 				indirect = true;
-				auto it  = f.userlib_calls.find(i.address);
+				auto it = f.userlib_calls.find(i.address);
 				if (it == f.userlib_calls.end()) {
 					return std::nullopt;
 				}
 				return it->second;
 			}
-			symbol const* sym = nullptr;
+			symbol const * sym = nullptr;
 			if (i.a.pos >= 0) {
 				auto it = rel_at.find(uint32_t(i.a.pos));
 				if (it != rel_at.end()) {
@@ -708,13 +730,13 @@ namespace blitz::recompiler {
 			callee c;
 			if (sym && !m.defined.count(sym->name)) {
 				// The runtime
-				std::string const& n = sym->name;
+				std::string const & n = sym->name;
 				if (n.compare(0, 4, "__bb") == 0) {
-					for (auto const& s : supports) {
+					for (auto const & s : supports) {
 						if (n == s.symbol) {
 							c.name = "t." + n;
-							c.pop  = 4 * int(std::strlen(s.sig) - 1);
-							c.ret  = s.sig[0] == 'f' ? 'f' : 'i';
+							c.pop = 4 * int(std::strlen(s.sig) - 1);
+							c.ret = s.sig[0] == 'f' ? 'f' : 'i';
 							if (!thunks.count(c.name)) {
 								thunks[c.name] = thunk_support(s, c.name);
 							}
@@ -730,17 +752,17 @@ namespace blitz::recompiler {
 					}
 					// What the original declared is what the program passes; without that, assume it is what BlitzLLVM has.
 					declaration d;
-					auto        dit = m.declarations.find(cmd->name);
+					auto dit = m.declarations.find(cmd->name);
 					if (dit != m.declarations.end()) {
 						d = dit->second;
 					} else {
-						d.name   = cmd->name;
+						d.name = cmd->name;
 						d.params = cmd->params;
-						d.ret    = cmd->ret == 'u' ? 'i' : cmd->ret;
+						d.ret = cmd->ret == 'u' ? 'i' : cmd->ret;
 					}
 					c.name = "t.cmd." + cmd->name;
-					c.pop  = 4 * int(d.params.size());
-					c.ret  = d.ret == 'f' ? 'f' : 'i';
+					c.pop = 4 * int(d.params.size());
+					c.ret = d.ret == 'f' ? 'f' : 'i';
 					if (!thunks.count(c.name)) {
 						thunks[c.name] = thunk_command(*cmd, d, c.name);
 					}
@@ -755,7 +777,7 @@ namespace blitz::recompiler {
 				target = uint32_t(int64_t(i.address) + i.size + i.a.value);
 			}
 			if (f.subroutines.count(target) && !by_entry.count(target)) {
-				c.type   = callee::kind::local;
+				c.type = callee::kind::local;
 				c.target = target;
 				return c;
 			}
@@ -765,19 +787,17 @@ namespace blitz::recompiler {
 			}
 			c.type = callee::kind::user;
 			c.name = fn->second->ir_name;
-			c.pop  = fn->second->pop;
-			c.ret  = fn->second->returns_float ? 'f' : 'i';
+			c.pop = fn->second->pop;
+			c.ret = fn->second->returns_float ? 'f' : 'i';
 			return c;
 		}
-
 
 		// ---------------------------------------------------------------------------------------------------------------------
 		// unit: user libraries
 		// ---------------------------------------------------------------------------------------------------------------------
 		// The table __LIBS is { library\0 { function\0 slot } * \0 } * \0, where the slot is the 4 bytes that the loader fills with the address of
 		// the function. The program calls through the slot, so the table says which library function a call is, but not what its parameters are.
-		void unit::read_libs()
-		{
+		void unit::read_libs() {
 			if (!m.defined.count("__LIBS")) {
 				return;
 			}
@@ -794,9 +814,9 @@ namespace blitz::recompiler {
 				std::string lib = text(p);
 				while (p < m.code.size() && m.code[p]) {
 					std::string proc = text(p);
-					auto        it   = abs_at.find(uint32_t(p));
+					auto it = abs_at.find(uint32_t(p));
 					if (it != abs_at.end()) {
-						lib_slots[it->second->name] = { lib, proc };
+						lib_slots[it->second->name] = {lib, proc};
 					}
 					p += 4;
 				}
@@ -806,11 +826,10 @@ namespace blitz::recompiler {
 
 		// Which user library function does a call through a register or a slot go to? The original loads the address from the slot, keeps it in a
 		// register or a local variable while the arguments are made, and calls that, so this follows the address through those, in program order.
-		void unit::tag_userlibs(function& f)
-		{
-			std::string                  reg[8];
+		void unit::tag_userlibs(function& f) {
+			std::string reg[8];
 			std::map<int32_t, std::string> local;
-			auto slot_of = [&](operand const& o) -> std::string {
+			auto slot_of = [&](operand const & o) -> std::string {
 				if (o.type == operand::kind::mem && o.base == NONE && o.index == NONE && o.pos >= 0) {
 					auto it = abs_at.find(uint32_t(o.pos));
 					if (it != abs_at.end() && lib_slots.count(it->second->name)) {
@@ -819,7 +838,9 @@ namespace blitz::recompiler {
 				}
 				return {};
 			};
-			auto is_local = [](operand const& o) { return o.type == operand::kind::mem && o.base == EBP && o.index == NONE; };
+			auto is_local = [](operand const & o) {
+				return o.type == operand::kind::mem && o.base == EBP && o.index == NONE;
+			};
 			for (auto const& [addr, i] : f.code) {
 				if (f.blocks.count(addr)) {
 					for (auto& r : reg) {
@@ -877,25 +898,26 @@ namespace blitz::recompiler {
 
 		// The declaration for a slot is looked for in the .decls files by library and function name: Of the original, the table has the
 		// name in the library (the decorated name) and the name that the program uses.
-		callee unit::userlib_callee(std::string const& slot)
-		{
+		callee unit::userlib_callee(std::string const & slot) {
 			auto const& [lib, proc] = lib_slots.at(slot);
-			std::string ident       = slot.substr(2);
-			auto        low         = [](std::string t) {
-                std::transform(t.begin(), t.end(), t.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-                return t;
-            };
-			auto stem = [&](std::string const& t) {
+			std::string ident = slot.substr(2);
+			auto low = [](std::string t) {
+				std::transform(t.begin(), t.end(), t.begin(), [](unsigned char c) {
+					return char(std::tolower(c));
+				});
+				return t;
+			};
+			auto stem = [&](std::string const & t) {
 				std::string r = low(t);
-				auto        b = r.find_last_of("/\\");
+				auto b = r.find_last_of("/\\");
 				if (b != std::string::npos) {
 					r = r.substr(b + 1);
 				}
 				auto d = r.rfind('.');
 				return d == std::string::npos ? r : r.substr(0, d);
 			};
-			blitz::keywords::user_function const* found = nullptr;
-			for (auto const& fn : opt.userlibs) {
+			blitz::keywords::user_function const * found = nullptr;
+			for (auto const & fn : opt.userlibs) {
 				if (stem(fn.lib) != stem(lib)) {
 					continue;
 				}
@@ -908,13 +930,12 @@ namespace blitz::recompiler {
 				}
 			}
 			if (!found) {
-				throw userlib_error("the user library function '" + ident + "' (" + proc + " in '" + lib + "') has no declaration in the .decls files" +
-								  (opt.userlibs_dir.empty() ? ", and no userlibs directory was found (use --userlibs)" : " of '" + opt.userlibs_dir + "'"));
+				throw userlib_error("the user library function '" + ident + "' (" + proc + " in '" + lib + "') has no declaration in the .decls files" + (opt.userlibs_dir.empty() ? ", and no userlibs directory was found (use --userlibs)" : " of '" + opt.userlibs_dir + "'"));
 			}
 			callee c;
 			c.name = "t.ul." + ident;
-			c.pop  = 4 * int(found->params.size());
-			c.ret  = found->ret == blitz::types::type::FLOAT32 ? 'f' : 'i';
+			c.pop = 4 * int(found->params.size());
+			c.ret = found->ret == blitz::types::type::FLOAT32 ? 'f' : 'i';
 			if (!thunks.count(c.name)) {
 				thunks[c.name] = thunk_userlib(*found, lib, proc, c.name);
 			}
@@ -924,24 +945,24 @@ namespace blitz::recompiler {
 		// A thunk for one function of a user library. The program is a 32 bit program, so every argument is one 32 bit slot on its stack; the thunk
 		// makes them what the declaration says (a string is the address of its characters in the arena, a bank is a handle) and calls the library
 		// with the calling convention of this system. What it returns becomes the 32 bit result (a string is copied into the arena).
-		std::string unit::thunk_userlib(blitz::keywords::user_function const& fn, std::string const& lib, std::string const& proc, std::string const& name)
-		{
+		std::string unit::thunk_userlib(blitz::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name) {
 			using blitz::types::type;
-			auto fail = [&](std::string const& why) { return userlib_error("the user library function '" + fn.name + "' can't be called: " + why); };
+			auto fail = [&](std::string const & why) {
+				return userlib_error("the user library function '" + fn.name + "' can't be called: " + why);
+			};
 			// What the original can return or take: 32 bit numbers (smaller ones are fine too), floats and strings.
 			auto ret_type = fn.ret;
-			if (ret_type != type::UNKNOWN && ret_type != type::INT32 && ret_type != type::UINT32 && ret_type != type::INT8 && ret_type != type::UINT8 &&
-				ret_type != type::INT16 && ret_type != type::UINT16 && ret_type != type::FLOAT32 && ret_type != type::STRING) {
+			if (ret_type != type::UNKNOWN && ret_type != type::INT32 && ret_type != type::UINT32 && ret_type != type::INT8 && ret_type != type::UINT8 && ret_type != type::INT16 && ret_type != type::UINT16 && ret_type != type::FLOAT32 && ret_type != type::STRING) {
 				throw fail("it returns " + blitz::types::display(ret_type) + ", which a program of the original can't take");
 			}
-			bool        is_float = ret_type == type::FLOAT32;
+			bool is_float = ret_type == type::FLOAT32;
 			std::ostringstream o;
 			o << "@ul.slot." << name << " = internal global ptr null\n";
 			o << "define internal " << (is_float ? "float" : "i32") << " @" << name << "(ptr %mem, i32 %argp) {\n";
 			std::string sig, list;
 			for (size_t n = 0; n < fn.params.size(); n++) {
-				auto const& prm = fn.params[n];
-				std::string i   = std::to_string(n);
+				auto const & prm = fn.params[n];
+				std::string i = std::to_string(n);
 				o << "  %o" << i << " = add i32 %argp, " << 4 * n << "\n"
 				  << "  %z" << i << " = zext i32 %o" << i << " to i64\n"
 				  << "  %p" << i << " = getelementptr i8, ptr %mem, i64 %z" << i << "\n"
@@ -952,7 +973,7 @@ namespace blitz::recompiler {
 					decls.insert("declare ptr @bb_bank_pointer(i32)");
 					o << "  %c" << i << " = call ptr @bb_bank_pointer(i32 " << v << ")\n";
 					llvm = "ptr";
-					v    = "%c" + i;
+					v = "%c" + i;
 				} else if (prm.type == type::INT32 || prm.type == type::UINT32) {
 					llvm = "i32";
 				} else if (prm.type == type::INT8 || prm.type == type::UINT8 || prm.type == type::INT16 || prm.type == type::UINT16) {
@@ -975,11 +996,12 @@ namespace blitz::recompiler {
 				sig += (n ? ", " : "") + llvm;
 				list += (n ? ", " : "") + llvm + attr + " " + v;
 			}
-			auto text = [&](std::string const& t) { return t.empty() ? std::string("null") : message(t); };
+			auto text = [&](std::string const & t) {
+				return t.empty() ? std::string("null") : message(t);
+			};
 			decls.insert("declare ptr @bb_userlib_function(ptr, ptr, ptr, ptr, ptr)");
 			// The function is looked up when the program first calls it: the library is loaded then, and the pointer is kept.
-			o << "  %fn = call ptr @bb_userlib_function(ptr @ul.slot." << name << ", ptr " << message(lib) << ", ptr " << message(proc) << ", ptr " << text(opt.userlibs_dir)
-			  << ", ptr " << text(opt.source_dir) << ")\n";
+			o << "  %fn = call ptr @bb_userlib_function(ptr @ul.slot." << name << ", ptr " << message(lib) << ", ptr " << message(proc) << ", ptr " << text(opt.userlibs_dir) << ", ptr " << text(opt.source_dir) << ")\n";
 			std::string llvm_ret = "void", ret_attr;
 			switch (ret_type) {
 			case type::INT32:
@@ -1025,8 +1047,7 @@ namespace blitz::recompiler {
 		// ---------------------------------------------------------------------------------------------------------------------
 		// emitter
 		// ---------------------------------------------------------------------------------------------------------------------
-		std::string emitter::str(val const& v)
-		{
+		std::string emitter::str(val const & v) {
 			switch (v.k) {
 			case val::kind::constant:
 				return std::to_string(v.c);
@@ -1046,8 +1067,7 @@ namespace blitz::recompiler {
 			return "0";
 		}
 
-		val emitter::add(val a, val b)
-		{
+		val emitter::add(val a, val b) {
 			if (a.k == val::kind::constant && b.k == val::kind::constant) {
 				return konst(int32_t(uint32_t(a.c) + uint32_t(b.c)));
 			}
@@ -1068,8 +1088,7 @@ namespace blitz::recompiler {
 			return ssa(r);
 		}
 
-		val emitter::mul(val a, int scale)
-		{
+		val emitter::mul(val a, int scale) {
 			if (scale == 1) {
 				return a;
 			}
@@ -1081,8 +1100,7 @@ namespace blitz::recompiler {
 			return ssa(r);
 		}
 
-		val emitter::reg(int r)
-		{
+		val emitter::reg(int r) {
 			if (r == ESP) {
 				return stack_at(esp_off);
 			}
@@ -1095,14 +1113,13 @@ namespace blitz::recompiler {
 			if (!loaded[r]) {
 				std::string n = t();
 				e(n + " = load i32, ptr " + reg_ptr(r));
-				regs[r]   = ssa(n);
+				regs[r] = ssa(n);
 				loaded[r] = true;
 			}
 			return regs[r];
 		}
 
-		void emitter::set_reg(int r, val v)
-		{
+		void emitter::set_reg(int r, val v) {
 			if (r == ESP) {
 				if (v.k != val::kind::stack) {
 					throw unsupported("esp is set to a value that is not on the stack");
@@ -1118,13 +1135,12 @@ namespace blitz::recompiler {
 				}
 				return;
 			}
-			regs[r]   = v;
+			regs[r] = v;
 			loaded[r] = true;
-			dirty[r]  = true;
+			dirty[r] = true;
 		}
 
-		val emitter::read8(int r)
-		{
+		val emitter::read8(int r) {
 			if (r < 4) {
 				val v = reg(r);
 				if (v.k == val::kind::constant) {
@@ -1134,18 +1150,17 @@ namespace blitz::recompiler {
 				e(n + " = and i32 " + str(v) + ", 255");
 				return ssa(n);
 			}
-			val         v = reg(r - 4);
+			val v = reg(r - 4);
 			std::string s = t(), n = t();
 			e(s + " = lshr i32 " + str(v) + ", 8");
 			e(n + " = and i32 " + s + ", 255");
 			return ssa(n);
 		}
 
-		void emitter::write8(int r, std::string const& v)
-		{
-			int  base = r < 4 ? r : r - 4;
-			int  shift = r < 4 ? 0 : 8;
-			val  old   = reg(base);
+		void emitter::write8(int r, std::string const & v) {
+			int base = r < 4 ? r : r - 4;
+			int shift = r < 4 ? 0 : 8;
+			val old = reg(base);
 			std::string keep = t(), put = t(), res = t();
 			e(keep + " = and i32 " + str(old) + ", " + std::to_string(int32_t(~(0xFFu << shift))));
 			if (shift) {
@@ -1159,29 +1174,26 @@ namespace blitz::recompiler {
 			set_reg(base, ssa(res));
 		}
 
-		void emitter::flush()
-		{
+		void emitter::flush() {
 			for (size_t k = 0; k < fp.size(); k++) {
 				e("store float " + fp[k] + ", ptr %fp." + std::to_string(k));
 			}
-			for (int r : { EAX, ECX, EDX, EBX, ESI, EDI }) {
+			for (int r : {EAX, ECX, EDX, EBX, ESI, EDI}) {
 				if (dirty[r]) {
 					e("store i32 " + str(regs[r]) + ", ptr " + reg_ptr(r));
 				}
-				dirty[r]  = false;
+				dirty[r] = false;
 				loaded[r] = false;
 			}
 		}
 
-		std::string emitter::stack_ptr(int offset)
-		{
+		std::string emitter::stack_ptr(int offset) {
 			std::string p = t();
 			e(p + " = getelementptr i8, ptr %sp0, i64 " + std::to_string(offset));
 			return p;
 		}
 
-		std::string emitter::ptr_of(val const& a)
-		{
+		std::string emitter::ptr_of(val const & a) {
 			if (a.k == val::kind::stack) {
 				return stack_ptr(a.c);
 			}
@@ -1196,8 +1208,7 @@ namespace blitz::recompiler {
 			return p;
 		}
 
-		int32_t emitter::with_reloc(operand const& o)
-		{
+		int32_t emitter::with_reloc(operand const & o) {
 			if (o.pos >= 0) {
 				auto it = u.abs_at.find(uint32_t(o.pos));
 				if (it != u.abs_at.end()) {
@@ -1210,8 +1221,7 @@ namespace blitz::recompiler {
 			return o.type == operand::kind::mem ? o.disp : o.value;
 		}
 
-		val emitter::address(operand const& o)
-		{
+		val emitter::address(operand const & o) {
 			val a = konst(with_reloc(o));
 			if (o.base != NONE) {
 				a = add(a, reg(o.base));
@@ -1222,20 +1232,17 @@ namespace blitz::recompiler {
 			return a;
 		}
 
-		val emitter::load_i32(std::string const& p)
-		{
+		val emitter::load_i32(std::string const & p) {
 			std::string n = t();
 			e(n + " = load i32, ptr " + p + ", align 1");
 			return ssa(n);
 		}
 
-		void emitter::store_i32(std::string const& p, std::string const& v)
-		{
+		void emitter::store_i32(std::string const & p, std::string const & v) {
 			e("store i32 " + v + ", ptr " + p + ", align 1");
 		}
 
-		val emitter::load(operand const& o, int size)
-		{
+		val emitter::load(operand const & o, int size) {
 			if (size == 4) {
 				return load_i32(ptr_of(address(o)));
 			}
@@ -1245,8 +1252,7 @@ namespace blitz::recompiler {
 			return ssa(z);
 		}
 
-		void emitter::store(operand const& o, val const& v)
-		{
+		void emitter::store(operand const & o, val const & v) {
 			if (o.type == operand::kind::reg) {
 				if (o.size != 4) {
 					throw unsupported("store to a partial register");
@@ -1262,8 +1268,7 @@ namespace blitz::recompiler {
 			}
 		}
 
-		val emitter::operand_value(operand const& o)
-		{
+		val emitter::operand_value(operand const & o) {
 			switch (o.type) {
 			case operand::kind::reg:
 				return o.size == 1 ? read8(o.r) : reg(o.r);
@@ -1277,21 +1282,19 @@ namespace blitz::recompiler {
 			throw unsupported("operand missing");
 		}
 
-		std::string emitter::inv(std::string const& i1)
-		{
+		std::string emitter::inv(std::string const & i1) {
 			std::string n = t();
 			e(n + " = xor i1 " + i1 + ", true");
 			return n;
 		}
 
-		std::string emitter::condition(cc c)
-		{
-			auto cmp = [&](char const* pred, std::string const& a, std::string const& b) {
+		std::string emitter::condition(cc c) {
+			auto cmp = [&](char const * pred, std::string const & a, std::string const & b) {
 				std::string n = t();
 				e(n + " = icmp " + pred + " i32 " + a + ", " + b);
 				return n;
 			};
-			auto bin = [&](char const* o, std::string const& a, std::string const& b) {
+			auto bin = [&](char const * o, std::string const & a, std::string const & b) {
 				std::string n = t();
 				e(n + " = " + o + " i1 " + a + ", " + b);
 				return n;
@@ -1450,8 +1453,7 @@ namespace blitz::recompiler {
 			throw unsupported("unknown condition");
 		}
 
-		std::string emitter::fp_pop()
-		{
+		std::string emitter::fp_pop() {
 			if (fp.empty()) {
 				throw unsupported("x87 stack underflow");
 			}
@@ -1460,27 +1462,24 @@ namespace blitz::recompiler {
 			return v;
 		}
 
-		void emitter::fp_push(std::string const& v)
-		{
+		void emitter::fp_push(std::string const & v) {
 			if (fp.size() >= 8) {
 				throw unsupported("x87 stack overflow");
 			}
 			fp.push_back(v);
 		}
 
-		std::string emitter::fp_constant(double v)
-		{
+		std::string emitter::fp_constant(double v) {
 			uint64_t bits = std::bit_cast<uint64_t>(v);
 			char b[40];
 			std::snprintf(b, sizeof(b), "0x%016llX", static_cast<unsigned long long>(bits));
 			return b;
 		}
 
-		void emitter::check_state(uint32_t target, int esp, std::optional<int> ebp)
-		{
+		void emitter::check_state(uint32_t target, int esp, std::optional<int> ebp) {
 			auto it = entry.find(target);
 			if (it == entry.end()) {
-				entry[target] = { esp, ebp, true, fp.size() };
+				entry[target] = {esp, ebp, true, fp.size()};
 				entry_from[target] = cur_block;
 				return;
 			}
@@ -1489,15 +1488,13 @@ namespace blitz::recompiler {
 			}
 		}
 
-		void emitter::goto_block(uint32_t target)
-		{
+		void emitter::goto_block(uint32_t target) {
 			check_state(target, esp_off, ebp_off);
 			flush();
 			e("br label %" + label(target));
 		}
 
-		void emitter::call(insn const& i)
-		{
+		void emitter::call(insn const & i) {
 			bool indirect;
 			auto c = u.resolve(i, f, indirect);
 			if (!c) {
@@ -1506,7 +1503,7 @@ namespace blitz::recompiler {
 			if (c->type == callee::kind::local) {
 				// Gosub: remember where to come back to (as the number of the call), and carry on at the subroutine.
 				uint32_t next = i.address + i.size;
-				int      id   = 0;
+				int id = 0;
 				for (size_t k = 0; k < f.call_sites.size(); k++) {
 					if (f.call_sites[k].first == c->target && f.call_sites[k].second == next) {
 						id = int(k);
@@ -1518,7 +1515,7 @@ namespace blitz::recompiler {
 				return;
 			}
 			std::string arg = str(stack_at(c->type == callee::kind::user ? esp_off - 4 : esp_off));
-			std::string r   = t();
+			std::string r = t();
 			if (c->ret == 'f') {
 				e(r + " = call float @" + c->name + "(ptr %mem, i32 " + arg + ")");
 				fp_push(r);
@@ -1529,8 +1526,7 @@ namespace blitz::recompiler {
 			esp_off += c->pop;
 		}
 
-		void emitter::ret(insn const& i, block const& b)
-		{
+		void emitter::ret(insn const & i, block const & b) {
 			if (i.a.value >= 0) {
 				flush();
 				if (f.returns_float) {
@@ -1558,11 +1554,14 @@ namespace blitz::recompiler {
 			e("switch i32 " + idv + ", label %unreachable [" + cases + " ]");
 		}
 
-		void emitter::instruction(insn const& i, block const& b)
-		{
-			auto A = [&] { return operand_value(i.a); };
-			auto B = [&] { return operand_value(i.b); };
-			auto arith = [&](char const* name, bool is_add_sub) {
+		void emitter::instruction(insn const & i, block const & b) {
+			auto A = [&] {
+				return operand_value(i.a);
+			};
+			auto B = [&] {
+				return operand_value(i.b);
+			};
+			auto arith = [&](char const * name, bool is_add_sub) {
 				val x = A(), y = B();
 				val r;
 				bool to_esp = i.a.type == operand::kind::reg && i.a.r == ESP;
@@ -1581,11 +1580,11 @@ namespace blitz::recompiler {
 				if (to_esp) {
 					fl.k = flags::kind::none;
 				} else if (std::string(name) == "add") {
-					fl = { flags::kind::add, str(x), str(y), str(r) };
+					fl = {flags::kind::add, str(x), str(y), str(r)};
 				} else if (std::string(name) == "sub") {
-					fl = { flags::kind::sub, str(x), str(y), str(r) };
+					fl = {flags::kind::sub, str(x), str(y), str(r)};
 				} else {
-					fl = { flags::kind::logic, "", "", str(r) };
+					fl = {flags::kind::logic, "", "", str(r)};
 				}
 				(void)is_add_sub;
 			};
@@ -1627,14 +1626,14 @@ namespace blitz::recompiler {
 				break;
 			case op::CMP: {
 				val x = A(), y = B();
-				fl = { flags::kind::sub, str(x), str(y), "" };
+				fl = {flags::kind::sub, str(x), str(y), ""};
 				break;
 			}
 			case op::TEST: {
-				val         x = A(), y = B();
+				val x = A(), y = B();
 				std::string n = t();
 				e(n + " = and i32 " + str(x) + ", " + str(y));
-				fl = { flags::kind::logic, "", "", n };
+				fl = {flags::kind::logic, "", "", n};
 				break;
 			}
 			case op::INC:
@@ -1659,8 +1658,8 @@ namespace blitz::recompiler {
 				break;
 			}
 			case op::IMUL: {
-				val         x = (i.c.type == operand::kind::none) ? A() : operand_value(i.b);
-				val         y = (i.c.type == operand::kind::none) ? operand_value(i.b) : operand_value(i.c);
+				val x = (i.c.type == operand::kind::none) ? A() : operand_value(i.b);
+				val y = (i.c.type == operand::kind::none) ? operand_value(i.b) : operand_value(i.c);
 				std::string n = t();
 				e(n + " = mul i32 " + str(x) + ", " + str(y));
 				store(i.a, ssa(n));
@@ -1674,7 +1673,7 @@ namespace blitz::recompiler {
 				break;
 			}
 			case op::IDIV: {
-				val         d = A();
+				val d = A();
 				std::string x = str(reg(EAX)), z = t();
 				e(z + " = icmp eq i32 " + str(d) + ", 0");
 				std::string bad = "dz" + std::to_string(next_temp++), ok = "dv" + std::to_string(next_temp++);
@@ -1702,7 +1701,7 @@ namespace blitz::recompiler {
 			case op::SHL:
 			case op::SHR:
 			case op::SAR: {
-				val         x = A();
+				val x = A();
 				std::string n = t();
 				e(n + " = " + (i.code == op::SHL ? "shl" : (i.code == op::SHR ? "lshr" : "ashr")) + " i32 " + str(x) + ", " + std::to_string(i.b.value));
 				store(i.a, ssa(n));
@@ -1729,7 +1728,7 @@ namespace blitz::recompiler {
 					v = load(i.b, i.b.size);
 				}
 				if (i.code == op::MOVSX) {
-					int         bits = i.b.size == 1 ? 24 : 16;
+					int bits = i.b.size == 1 ? 24 : 16;
 					std::string s = t(), n = t();
 					e(s + " = shl i32 " + str(v) + ", " + std::to_string(bits));
 					e(n + " = ashr i32 " + s + ", " + std::to_string(bits));
@@ -1746,14 +1745,14 @@ namespace blitz::recompiler {
 			}
 			case op::SAHF: {
 				std::string eax = str(reg(EAX));
-				auto        bit = [&](int n) {
+				auto bit = [&](int n) {
 					std::string s = t(), a = t(), c = t();
 					e(s + " = lshr i32 " + eax + ", " + std::to_string(n));
 					e(a + " = and i32 " + s + ", 1");
 					e(c + " = icmp ne i32 " + a + ", 0");
 					return c;
 				};
-				fl.k  = flags::kind::raw;
+				fl.k = flags::kind::raw;
 				fl.cf = bit(8);
 				fl.pf = bit(10);
 				fl.zf = bit(14);
@@ -1911,22 +1910,21 @@ namespace blitz::recompiler {
 			(void)b;
 		}
 
-		std::string emitter::run()
-		{
+		std::string emitter::run() {
 			// Blocks in reverse post order, so that a block is emitted after the blocks that lead to it.
 			std::vector<uint32_t> order;
 			{
-				std::set<uint32_t>                                         seen;
-				std::vector<std::pair<uint32_t, std::vector<uint32_t>>>     stack;
+				std::set<uint32_t> seen;
+				std::vector<std::pair<uint32_t, std::vector<uint32_t>>> stack;
 				auto successors = [&](uint32_t a) {
-					auto const& b = f.blocks.at(a);
+					auto const & b = f.blocks.at(a);
 					if (b.ins.back().code == op::RET && b.ins.back().a.value < 0) {
 						return f.ret_targets[a];
 					}
 					return b.succ;
 				};
 				seen.insert(f.entry);
-				stack.push_back({ f.entry, successors(f.entry) });
+				stack.push_back({f.entry, successors(f.entry)});
 				while (!stack.empty()) {
 					auto& top = stack.back();
 					if (top.second.empty()) {
@@ -1937,17 +1935,17 @@ namespace blitz::recompiler {
 					uint32_t n = top.second.back();
 					top.second.pop_back();
 					if (f.blocks.count(n) && seen.insert(n).second) {
-						stack.push_back({ n, successors(n) });
+						stack.push_back({n, successors(n)});
 					}
 				}
 				std::reverse(order.begin(), order.end());
 			}
-			entry[f.entry] = { 0, std::nullopt, true, 0 };
+			entry[f.entry] = {0, std::nullopt, true, 0};
 
 			for (uint32_t a : order) {
-				auto const& b = f.blocks.at(a);
+				auto const & b = f.blocks.at(a);
 				cur_block = a;
-				auto        st = entry.find(a);
+				auto st = entry.find(a);
 				if (st == entry.end()) {
 					throw unsupported("a block is reached before the one that leads to it");
 				}
@@ -1967,7 +1965,7 @@ namespace blitz::recompiler {
 					loaded[r] = dirty[r] = false;
 				}
 				bool terminated = false;
-				for (auto const& i : b.ins) {
+				for (auto const & i : b.ins) {
 					switch (i.code) {
 					case op::JMP: {
 						auto t = target_of(u, i);
@@ -1976,9 +1974,9 @@ namespace blitz::recompiler {
 						break;
 					}
 					case op::JCC: {
-						auto        t    = target_of(u, i);
-						uint32_t    next = i.address + i.size;
-						std::string c    = condition(i.cond);
+						auto t = target_of(u, i);
+						uint32_t next = i.address + i.size;
+						std::string c = condition(i.cond);
 						check_state(*t, esp_off, ebp_off);
 						check_state(next, esp_off, ebp_off);
 						flush();
@@ -1995,7 +1993,7 @@ namespace blitz::recompiler {
 						if (i.code == op::CALL) {
 							bool indirect;
 							auto c = u.resolve(i, f, indirect);
-							local  = c && c->type == callee::kind::local;
+							local = c && c->type == callee::kind::local;
 						}
 						instruction(i, b);
 						if (local) {
@@ -2013,14 +2011,13 @@ namespace blitz::recompiler {
 			std::ostringstream o;
 			o << "define internal " << (f.returns_float ? "float" : "i32") << " @" << f.ir_name << "(ptr %mem, i32 %esp0) {\n"
 			  << "entry:\n";
-			for (char const* r : { "eax", "ecx", "edx", "ebx", "esi", "edi" }) {
+			for (char const * r : {"eax", "ecx", "edx", "ebx", "esi", "edi"}) {
 				o << "  %r." << r << " = alloca i32\n  store i32 0, ptr %r." << r << "\n";
 			}
 			for (int k = 0; k < 8; k++) {
 				o << "  %fp." << k << " = alloca float\n";
 			}
-			o << "  %esp64 = zext i32 %esp0 to i64\n  %sp0 = getelementptr i8, ptr %mem, i64 %esp64\n  br label %" << label(f.entry) << "\n"
-			  << out;
+			o << "  %esp64 = zext i32 %esp0 to i64\n  %sp0 = getelementptr i8, ptr %mem, i64 %esp64\n  br label %" << label(f.entry) << "\n" << out;
 			if (used_unreachable) {
 				o << "unreachable:\n  unreachable\n";
 			}
@@ -2031,33 +2028,32 @@ namespace blitz::recompiler {
 		// ---------------------------------------------------------------------------------------------------------------------
 		// unit: the whole program
 		// ---------------------------------------------------------------------------------------------------------------------
-		lift_result unit::run()
-		{
+		lift_result unit::run() {
 			lift_result res;
-			for (auto const& s : m.relative) {
+			for (auto const & s : m.relative) {
 				rel_at[s.offset] = &s;
 			}
-			for (auto const& s : m.absolute) {
+			for (auto const & s : m.absolute) {
 				abs_at[s.offset] = &s;
 			}
 			read_libs();
 			// The places for the addresses of user library functions have a label like a function, but are data in the table of the libraries.
 			uint32_t libs_start = m.defined.count("__LIBS") ? m.defined.at("__LIBS") : 0;
-			uint32_t libs_end   = m.defined.count("__DATA") ? m.defined.at("__DATA") : 0;
+			uint32_t libs_end = m.defined.count("__DATA") ? m.defined.at("__DATA") : 0;
 			std::set<std::string> slots;
-			for (auto const& s : m.absolute) {
+			for (auto const & s : m.absolute) {
 				if (libs_end && s.offset >= libs_start && s.offset < libs_end) {
 					slots.insert(s.name);
 				}
 			}
-			for (auto const& l : m.labels) {
+			for (auto const & l : m.labels) {
 				auto k = blitz_module::kind(l.name);
 				bool slot = slots.count(l.name) > 0;
 				if ((k == symbol_kind::function && !slot) || l.name == "__MAIN") {
 					function& f = functions[l.name];
-					f.name      = l.name;
-					f.entry     = l.offset;
-					f.ir_name   = "f." + l.name;
+					f.name = l.name;
+					f.entry = l.offset;
+					f.ir_name = "f." + l.name;
 					by_entry[l.offset] = &f;
 				}
 			}
@@ -2068,9 +2064,9 @@ namespace blitz::recompiler {
 				try {
 					decode(f);
 					tag_userlibs(f);
-				} catch (unsupported const& ex) {
+				} catch (unsupported const & ex) {
 					f.error = ex.what();
-				} catch (x86::bad_code const& ex) {
+				} catch (x86::bad_code const & ex) {
 					f.error = ex.what();
 				}
 				for (auto const& [a, i] : f.code) {
@@ -2088,7 +2084,7 @@ namespace blitz::recompiler {
 					try {
 						emitter em(*this, f);
 						text = em.run();
-					} catch (unsupported const& ex) {
+					} catch (unsupported const & ex) {
 						f.error = ex.what();
 					}
 				}
@@ -2106,7 +2102,7 @@ namespace blitz::recompiler {
 
 			// The data of the program: everything that is not code, with the references to addresses filled in.
 			std::vector<uint8_t> image = m.code;
-			std::vector<bool>    covered(image.size(), false);
+			std::vector<bool> covered(image.size(), false);
 			for (auto& [name, f] : functions) {
 				for (auto const& [a, i] : f.code) {
 					for (uint32_t k = 0; k < i.size; k++) {
@@ -2119,18 +2115,18 @@ namespace blitz::recompiler {
 					image[k] = 0;
 				}
 			}
-			for (auto const& s : m.absolute) {
+			for (auto const & s : m.absolute) {
 				if (covered[s.offset]) {
 					continue;
 				}
 				uint32_t v = uint32_t(image[s.offset]) | (uint32_t(image[s.offset + 1]) << 8) | (uint32_t(image[s.offset + 2]) << 16) | (uint32_t(image[s.offset + 3]) << 24);
-				v          = address_of(s, int32_t(v));
+				v = address_of(s, int32_t(v));
 				for (int k = 0; k < 4; k++) {
 					image[s.offset + size_t(k)] = uint8_t(v >> (8 * k));
 				}
 			}
 			std::ostringstream segs, init;
-			size_t             count = 0;
+			size_t count = 0;
 			for (size_t p = 0; p < image.size();) {
 				if (image[p] == 0) {
 					p++;
@@ -2169,7 +2165,7 @@ namespace blitz::recompiler {
 
 			std::ostringstream o;
 			o << "; Generated by blitz-recompiler\n";
-			for (auto const& d : decls) {
+			for (auto const & d : decls) {
 				o << d << "\n";
 			}
 			o << "\n";
@@ -2194,21 +2190,19 @@ namespace blitz::recompiler {
 			// The runtime sets itself up and takes itself down around bb_program, like for the programs of blitzcc.
 			o << "define i32 @bb_program() {\n";
 			o << "  %mem = call ptr @bb32_arena(i32 " << image_size << ")\n"
-			  << init.str() << tags.str()
-			  << "  %sp = call i32 @bb32_stack_top()\n"
+			  << init.str() << tags.str() << "  %sp = call i32 @bb32_stack_top()\n"
 			  << "  call i32 @f.__MAIN(ptr %mem, i32 %sp)\n"
 			  << "  ret i32 0\n}\n";
 			res.ir = o.str();
 			return res;
 		}
-} // namespace lifting
+	} // namespace lifting
 
-	lift_result lift(blitz_module const& program, lift_options const& options)
-	{
+	lift_result lift(blitz_module const & program, lift_options const & options) {
 		lifting::unit u(program, options);
 		try {
 			return u.run();
-		} catch (lifting::unsupported const& ex) {
+		} catch (lifting::unsupported const & ex) {
 			throw std::runtime_error(ex.what());
 		}
 	}

@@ -7,16 +7,14 @@
 #include <cstring>
 
 namespace blitz::recompiler::module_reading {
-	static uint16_t u16(std::vector<uint8_t> const& d, size_t o)
-	{
+	static uint16_t u16(std::vector<uint8_t> const & d, size_t o) {
 		if (o + 2 > d.size()) {
 			throw blitz::recompiler::not_blitz("truncated file");
 		}
 		return uint16_t(d[o] | (d[o + 1] << 8));
 	}
 
-	static uint32_t u32(std::vector<uint8_t> const& d, size_t o)
-	{
+	static uint32_t u32(std::vector<uint8_t> const & d, size_t o) {
 		if (o + 4 > d.size()) {
 			throw blitz::recompiler::not_blitz("truncated file");
 		}
@@ -24,14 +22,14 @@ namespace blitz::recompiler::module_reading {
 	}
 
 	static constexpr uint32_t RT_RCDATA = 10;
-	static constexpr uint32_t PROGRAM   = 1111;
+	static constexpr uint32_t PROGRAM = 1111;
 } // namespace blitz::recompiler::module_reading
+
 using namespace blitz::recompiler::module_reading;
 
 namespace blitz::recompiler {
 
-	symbol_kind blitz_module::kind(std::string const& name)
-	{
+	symbol_kind blitz_module::kind(std::string const & name) {
 		if (name.size() < 2 || name[0] != '_') {
 			return symbol_kind::other;
 		}
@@ -57,9 +55,10 @@ namespace blitz::recompiler {
 		return symbol_kind::other;
 	}
 
-	blitz_module parse_module(uint8_t const* data, size_t size)
-	{
-		auto fail = [](char const* why) { throw not_blitz(std::string("the program is not a Blitz module (") + why + ")"); };
+	blitz_module parse_module(uint8_t const * data, size_t size) {
+		auto fail = [](char const * why) {
+			throw not_blitz(std::string("the program is not a Blitz module (") + why + ")");
+		};
 		if (size < 4) {
 			fail("too small");
 		}
@@ -76,7 +75,7 @@ namespace blitz::recompiler {
 		}
 		m.code.assign(data + 4, data + 4 + code_size);
 		size_t p = 4 + size_t(code_size);
-		for (auto* table : { &m.labels, &m.relative, &m.absolute }) {
+		for (auto* table : {&m.labels, &m.relative, &m.absolute}) {
 			uint32_t n = rd32(p);
 			p += 4;
 			if (n > (size - p) / 6) {
@@ -84,12 +83,12 @@ namespace blitz::recompiler {
 			}
 			table->reserve(n);
 			for (uint32_t i = 0; i < n; i++) {
-				auto end = static_cast<uint8_t const*>(std::memchr(data + p, 0, size - p));
+				auto end = static_cast<uint8_t const *>(std::memchr(data + p, 0, size - p));
 				if (!end) {
 					fail("unterminated name");
 				}
-				size_t   len = size_t(end - (data + p));
-				symbol   s{ std::string(reinterpret_cast<char const*>(data + p), len), 0 };
+				size_t len = size_t(end - (data + p));
+				symbol s{std::string(reinterpret_cast<char const *>(data + p), len), 0};
 				p += len + 1;
 				s.offset = rd32(p);
 				p += 4;
@@ -102,16 +101,15 @@ namespace blitz::recompiler {
 		if (p != size) {
 			fail("data after the tables");
 		}
-		for (auto const& s : m.labels) {
+		for (auto const & s : m.labels) {
 			m.defined[s.name] = s.offset;
 		}
 		return m;
 	}
 
-	bool parse_declaration(std::string const& t, declaration& out)
-	{
+	bool parse_declaration(std::string const & t, declaration& out) {
 		size_t p = 0;
-		char   ret = 'v';
+		char ret = 'v';
 		if (p < t.size() && (t[p] == '%' || t[p] == '#' || t[p] == '$')) {
 			ret = (t[p] == '%') ? 'i' : (t[p] == '#' ? 'f' : 's');
 			p++;
@@ -160,14 +158,13 @@ namespace blitz::recompiler {
 				}
 			}
 		}
-		out.name   = name;
-		out.ret    = ret;
+		out.name = name;
+		out.ret = ret;
 		out.params = params;
 		return true;
 	}
 
-	blitz_module load_module(std::vector<uint8_t> const& d)
-	{
+	blitz_module load_module(std::vector<uint8_t> const & d) {
 		if (d.size() < 0x40 || d[0] != 'M' || d[1] != 'Z') {
 			throw not_blitz("not a PE file");
 		}
@@ -176,21 +173,23 @@ namespace blitz::recompiler {
 			throw not_blitz("not a PE file");
 		}
 		size_t sections = u16(d, pe + 6);
-		size_t opt      = pe + 24;
+		size_t opt = pe + 24;
 		if (u16(d, opt) != 0x10B) {
 			throw not_blitz("not a 32-bit PE file (Blitz programs are x86)");
 		}
 		size_t res_rva = u32(d, opt + 96 + 2 * 8);
+
 		struct section {
 			uint32_t va, size, raw;
 		};
+
 		std::vector<section> secs;
 		for (size_t i = 0; i < sections; i++) {
 			size_t s = opt + u16(d, pe + 20) + i * 40;
-			secs.push_back({ u32(d, s + 12), std::max(u32(d, s + 8), u32(d, s + 16)), u32(d, s + 20) });
+			secs.push_back({u32(d, s + 12), std::max(u32(d, s + 8), u32(d, s + 16)), u32(d, s + 20)});
 		}
 		auto offset = [&](size_t rva) {
-			for (auto const& s : secs) {
+			for (auto const & s : secs) {
 				if (rva >= s.va && rva < size_t(s.va) + s.size) {
 					return size_t(rva - s.va + s.raw);
 				}
@@ -201,7 +200,7 @@ namespace blitz::recompiler {
 			throw not_blitz("no resources");
 		}
 		size_t base = offset(res_rva);
-		auto   entries = [&](size_t dir) {
+		auto entries = [&](size_t dir) {
 			std::vector<std::pair<uint32_t, uint32_t>> list;
 			size_t n = size_t(u16(d, dir + 12)) + u16(d, dir + 14);
 			for (size_t i = 0; i < n; i++) {
@@ -218,9 +217,9 @@ namespace blitz::recompiler {
 					continue;
 				}
 				for (auto [lname, lptr] : entries(base + (iptr & 0x7FFFFFFF))) {
-					size_t rva  = u32(d, base + lptr);
+					size_t rva = u32(d, base + lptr);
 					size_t size = u32(d, base + lptr + 4);
-					size_t off  = offset(rva);
+					size_t off = offset(rva);
 					if (off + size > d.size()) {
 						throw not_blitz("truncated file");
 					}
@@ -237,7 +236,7 @@ namespace blitz::recompiler {
 						}
 						if (e < d.size() && d[e] == 0 && e - at >= 2 && (at == 0 || d[at - 1] == 0)) {
 							declaration decl;
-							std::string text(reinterpret_cast<char const*>(d.data()) + at, e - at);
+							std::string text(reinterpret_cast<char const *>(d.data()) + at, e - at);
 							if (parse_declaration(text, decl)) {
 								std::string key = decl.name;
 								for (auto& c : key) {
