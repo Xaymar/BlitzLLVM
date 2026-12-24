@@ -14,8 +14,8 @@
 // and texture streaming.
 #pragma once
 
-#include "graphics/state.hpp"
 #include <vector>
+#include "graphics/state.hpp"
 
 namespace bb::gfx {
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
@@ -25,12 +25,14 @@ namespace bb::gfx {
 		explicit image_spill_scope(bool allow, bool evict = false);
 		~image_spill_scope();
 	};
+
 	/** Images made while one of these lives are made in system memory. */
 	struct image_system_scope {
 		bool previous;
 		image_system_scope();
 		~image_system_scope();
 	};
+
 	/** Moves textures that may use system memory (no flag 256) out of video memory, biggest first, until 'needed' bytes are free or none is left. False if nothing was moved. */
 	bool textures_evict(uint64_t needed);
 	/** Texture streaming (graphics/streaming.cpp). Drops the biggest mip level of textures that may use system memory, least recently drawn first, one level of each at a time, until 'needed' bytes are freed or none can be made smaller. Returns what was freed. Cheaper for the picture than textures_evict, so it comes first. */
@@ -54,7 +56,8 @@ namespace bb::gfx {
 	bool image_evicting();
 	void set_image_evicting(bool on);
 	/** Ends the program with a message that says what did not fit into video memory. */
-	[[noreturn]] void video_memory_exhausted(const char* what, uint64_t size);
+	[[noreturn]]
+	void video_memory_exhausted(const char* what, uint64_t size);
 	/** Makes an image. The aspect follows from the format. */
 	gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format = bb::rhi::format::rgba8, const bb::rhi::swizzle* components = nullptr, uint32_t mips = 1, uint32_t layers = 1, uint32_t samples = 1);
 	void destroy_image(gpu_image& img);
@@ -71,9 +74,9 @@ namespace bb::gfx {
 	/** Defragmentation of the vertex and index buffers of surfaces, as part of defragment_images: the GPU is idle and nothing waits to be recorded.
 	 *  begin collects the buffers, move takes over a move of the allocator (false: it is not ours, or it failed, and is left where it is), pass_done
 	 *  follows every vmaEndDefragmentationPass, and end returns how many buffers moved over all passes. */
-	void     mesh_defrag_begin();
-	bool     mesh_defrag_move(uint64_t source, uint64_t destination);
-	void     mesh_defrag_pass_done();
+	void mesh_defrag_begin();
+	bool mesh_defrag_move(uint64_t source, uint64_t destination);
+	void mesh_defrag_pass_done();
 	uint32_t mesh_defrag_end();
 	/** Makes 'needed' bytes of video memory free if it can: the allocator moves allocations together, then textures that may use system memory go there. Only where the GPU may be waited for. */
 	bool make_room(uint64_t needed);
@@ -82,7 +85,7 @@ namespace bb::gfx {
 	/** The view that is drawn to for a layer and mip level of an image; layer 0, and any layer of an image with just one, is the first. The view of a level below the first is made when first asked for. */
 	uint64_t target_view_of(gpu_image& img, uint32_t layer, uint32_t level = 0);
 	/** Points a descriptor set at the view that the image is sampled through, with the sampler. */
-	void describe_image(bb::rhi::binding_group set, gpu_image const& img, bb::rhi::sampler sampler);
+	void describe_image(bb::rhi::binding_group set, gpu_image const & img, bb::rhi::sampler sampler);
 	/** Makes an image that release_image let go of again, with what it held. The layout is the one it had; an image that was only created is cleared. */
 	void rebuild_image(gpu_image& img);
 	/** Destroys the buffers of every surface that is still alive, which the window closing would otherwise leave behind. */

@@ -8,17 +8,16 @@
 // that picture. Other characters are drawn into more pictures the first time a text needs them, as long as the font
 // file has them. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
 
-#include "graphics/internal.hpp"
 #include "core/memory.h"
+#include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
 #define STBTT_assert(x) ((void)0)
 #define STB_TRUETYPE_IMPLEMENTATION
-#include "stb_truetype.h"
-#include "files/path.h"
-
 #include <unordered_map>
 #include <vector>
+#include "files/path.h"
+#include "stb_truetype.h"
 
 using namespace bb::gfx;
 
@@ -28,35 +27,35 @@ namespace bb::gfx {
 
 	struct glyph {
 		int advance = 0;
-		int x = 0, y = 0, w = 0, h = 0;     // Where it is in the picture.
-		int left = 0, top = 0;              // Where the picture starts, from the origin on the baseline (y points down).
-		int page = 0;                       // Which picture.
+		int x = 0, y = 0, w = 0, h = 0; // Where it is in the picture.
+		int left = 0, top = 0; // Where the picture starts, from the origin on the baseline (y points down).
+		int page = 0; // Which picture.
 	};
 
 	// A picture of glyphs. The first holds the characters of Windows-1252, the others the characters that texts needed since.
 	struct atlas_page {
-		int      w = 0, h = 0;
-		int      x = 0, y = 0, row = 0;  // Where the next glyph goes, and the height of the row it goes in.
-		uint8_t* pixels = nullptr;       // The picture as RGBA until it is on the GPU.
-		int      image = 0;              // The image that holds it, once there is a window.
+		int w = 0, h = 0;
+		int x = 0, y = 0, row = 0; // Where the next glyph goes, and the height of the row it goes in.
+		uint8_t* pixels = nullptr; // The picture as RGBA until it is on the GPU.
+		int image = 0; // The image that holds it, once there is a window.
 	};
 
 	// The size of the pictures for more characters: room for about 400 characters of a font 32 pixels high.
 	constexpr int page_size = 1024;
 
 	struct ttf_font {
-		int                     height = 0, ascent = 0, descent = 0, widest = 0;
-		int                     style = 0; // 1 bold, 2 italic, 4 underline
-		glyph                   glyphs[char_count];
+		int height = 0, ascent = 0, descent = 0, widest = 0;
+		int style = 0; // 1 bold, 2 italic, 4 underline
+		glyph glyphs[char_count];
 		std::vector<atlas_page> pages;
 		// The font file, kept to draw characters beyond Windows-1252 when a text first has them.
-		unsigned char*                    data = nullptr;
-		stbtt_fontinfo                    info{};
-		float                             scale     = 0;
-		bool                              make_bold = false, make_italic = false;
+		unsigned char* data = nullptr;
+		stbtt_fontinfo info{};
+		float scale = 0;
+		bool make_bold = false, make_italic = false;
 		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
-		bool                              lacks[char_count] = {}; // The file has no glyph for this character of Windows-1252.
-		ttf_font*                         fallback = nullptr;     // SetFontFallback: where the characters the file lacks come from.
+		bool lacks[char_count] = {}; // The file has no glyph for this character of Windows-1252.
+		ttf_font* fallback = nullptr; // SetFontFallback: where the characters the file lacks come from.
 	};
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -65,20 +64,20 @@ namespace bb::gfx {
 	namespace fonts {
 		struct font_file {
 			char* path = nullptr;
-			char* key  = nullptr; // The name of the file in lower case, without what is not a letter or a digit and without the extension.
+			char* key = nullptr; // The name of the file in lower case, without what is not a letter or a digit and without the extension.
 		};
+
 		static bb::buffer<font_file> font_files;
-		static bool                  scanned = false;
+		static bool scanned = false;
 
 		// What a file name says about the font, as in "arialbd" or "DejaVuSans-BoldOblique".
 		struct style_guess {
 			bool bold = false, italic = false;
-			int  extra = 0; // How much is left of the name after the style, which is how far from the plain font it is.
+			int extra = 0; // How much is left of the name after the style, which is how far from the plain font it is.
 		};
 
 		// Lower case letters and digits only.
-		static char* normalize(const char* text, size_t length)
-		{
+		static char* normalize(const char* text, size_t length) {
 			char* out = static_cast<char*>(bb_malloc(length + 1));
 			size_t n = 0;
 			for (size_t i = 0; i < length; i++) {
@@ -94,27 +93,24 @@ namespace bb::gfx {
 			return out;
 		}
 
-		static bool has_extension(const char* name, const char* extension)
-		{
+		static bool has_extension(const char* name, const char* extension) {
 			size_t a = strlen(name), b = strlen(extension);
 			return (a > b) && (SDL_strcasecmp(name + a - b, extension) == 0);
 		}
 
-		static bool is_font_file(const char* name)
-		{
+		static bool is_font_file(const char* name) {
 			return has_extension(name, ".ttf") || has_extension(name, ".otf") || has_extension(name, ".ttc");
 		}
 
 		static void scan_folder(const char* folder, int depth);
 
-		static SDL_EnumerationResult SDLCALL scan_entry(void* user, const char* directory, const char* name)
-		{
+		static SDL_EnumerationResult SDLCALL scan_entry(void* user, const char* directory, const char* name) {
 			(void)user;
 			if (font_files.size >= 8192) {
 				return SDL_ENUM_SUCCESS;
 			}
 			size_t length = strlen(directory) + strlen(name) + 2;
-			char*  full   = static_cast<char*>(bb_malloc(length));
+			char* full = static_cast<char*>(bb_malloc(length));
 			snprintf(full, length, "%s%s%s", directory, ((directory[0] && (directory[strlen(directory) - 1] != '/') && (directory[strlen(directory) - 1] != '\\')) ? "/" : ""), name);
 			SDL_PathInfo info;
 			if (SDL_GetPathInfo(full, &info) && (info.type == SDL_PATHTYPE_DIRECTORY)) {
@@ -128,7 +124,7 @@ namespace bb::gfx {
 				font_file entry;
 				entry.path = full;
 				const char* dot = strrchr(name, '.');
-				entry.key  = normalize(name, size_t(dot - name));
+				entry.key = normalize(name, size_t(dot - name));
 				font_files.push(entry);
 			} else {
 				bb_free(full);
@@ -136,20 +132,18 @@ namespace bb::gfx {
 			return SDL_ENUM_CONTINUE;
 		}
 
-		static void scan_folder(const char* folder, int depth)
-		{
+		static void scan_folder(const char* folder, int depth) {
 			SDL_EnumerateDirectory(folder, scan_entry, &depth);
 		}
 
-		static void scan_fonts()
-		{
+		static void scan_fonts() {
 			if (scanned) {
 				return;
 			}
 			scanned = true;
 #if defined(_WIN32)
 			const char* windir = SDL_getenv("SystemRoot");
-			char        folder[512];
+			char folder[512];
 			snprintf(folder, sizeof(folder), "%s/Fonts", windir ? windir : "C:/Windows");
 			scan_folder(folder, 0);
 			if (const char* local = SDL_getenv("LOCALAPPDATA")) {
@@ -178,10 +172,9 @@ namespace bb::gfx {
 		}
 
 		// Reads what the end of a file name (after the name of the family) says about bold and italic.
-		static style_guess guess_style(const char* rest)
-		{
+		static style_guess guess_style(const char* rest) {
 			style_guess guess;
-			char        left[64];
+			char left[64];
 			snprintf(left, sizeof(left), "%s", rest);
 			auto remove = [&](const char* word) {
 				char* at = strstr(left, word);
@@ -214,35 +207,35 @@ namespace bb::gfx {
 			const char* name;
 			const char* keys[7];
 		};
+
 		static const alias aliases[] = {
-			{ "arial", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
-			{ "helvetica", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
-			{ "mssansserif", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
-			{ "sansserif", { "arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr } },
-			{ "verdana", { "verdana", "dejavusans", "liberationsans", "freesans", nullptr } },
-			{ "tahoma", { "tahoma", "dejavusans", "liberationsans", "freesans", nullptr } },
-			{ "segoeui", { "segoeui", "dejavusans", "liberationsans", "freesans", nullptr } },
-			{ "timesnewroman", { "times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr } },
-			{ "times", { "times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr } },
-			{ "serif", { "times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr } },
-			{ "couriernew", { "cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr } },
-			{ "courier", { "cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr } },
-			{ "lucidaconsole", { "lucon", "consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr } },
-			{ "consolas", { "consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr } },
-			{ "monospace", { "liberationmono", "cousine", "dejavusansmono", "cour", "freemono", nullptr } },
+			{        "arial",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+            {    "helvetica",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+            {  "mssansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+            {    "sansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+            {      "verdana",                           {"verdana", "dejavusans", "liberationsans", "freesans", nullptr}},
+            {       "tahoma",                            {"tahoma", "dejavusans", "liberationsans", "freesans", nullptr}},
+            {      "segoeui",                           {"segoeui", "dejavusans", "liberationsans", "freesans", nullptr}},
+            {"timesnewroman",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+            {        "times",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+            {        "serif",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+            {   "couriernew", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+            {      "courier", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+            {"lucidaconsole",   {"lucon", "consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+            {     "consolas",            {"consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+            {    "monospace",               {"liberationmono", "cousine", "dejavusansmono", "cour", "freemono", nullptr}},
 		};
 
 		struct found_file {
 			const font_file* file = nullptr;
-			style_guess      style;
+			style_guess style;
 		};
 
 		// The best file of a family for a style: the one with exactly that style, else the plain one.
-		static found_file find_file(const char* key, bool bold, bool italic)
-		{
+		static found_file find_file(const char* key, bool bold, bool italic) {
 			found_file plain, exact;
-			size_t     key_length = strlen(key);
-			int        plain_extra = 1000, exact_extra = 1000;
+			size_t key_length = strlen(key);
+			int plain_extra = 1000, exact_extra = 1000;
 			for (uint32_t i = 0; i < font_files.size; i++) {
 				const font_file& f = font_files[i];
 				if (strncmp(f.key, key, key_length) != 0) {
@@ -250,19 +243,18 @@ namespace bb::gfx {
 				}
 				style_guess style = guess_style(f.key + key_length);
 				if ((style.bold == bold) && (style.italic == italic) && (style.extra < exact_extra)) {
-					exact       = { &f, style };
+					exact = {&f, style};
 					exact_extra = style.extra;
 				}
 				if (!style.bold && !style.italic && (style.extra < plain_extra)) {
-					plain       = { &f, style };
+					plain = {&f, style};
 					plain_extra = style.extra;
 				}
 			}
 			return exact.file ? exact : plain;
 		}
 
-		static found_file find_font(const char* name, bool bold, bool italic)
-		{
+		static found_file find_font(const char* name, bool bold, bool italic) {
 			scan_fonts();
 			char* key = normalize(name, strlen(name));
 			found_file result;
@@ -282,32 +274,29 @@ namespace bb::gfx {
 		}
 
 		// The Windows ANSI set, which is what the characters of a program are, as the characters of Unicode.
-		static int unicode_of(int c)
-		{
-			static const int windows_1252[32] = { 0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
-				                                  0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178 };
+		static int unicode_of(int c) {
+			static const int windows_1252[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
 			if ((c >= 128) && (c < 160)) {
 				return windows_1252[c - 128] ? windows_1252[c - 128] : '?';
 			}
 			return c;
 		}
-} // namespace fonts
+	} // namespace fonts
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Making a font
 	////////////////////////////////////////////////////////////////////////////////
 	struct raster {
 		uint8_t* bitmap = nullptr;
-		int      w = 0, h = 0, left = 0, top = 0;
+		int w = 0, h = 0, left = 0, top = 0;
 	};
 
 	// Makes the bitmap of a glyph bolder by a pixel, or slanted, when the font file has no bold or italic of its own.
-	static void embolden(raster& r)
-	{
+	static void embolden(raster& r) {
 		if (!r.bitmap) {
 			return;
 		}
-		int      w = r.w + 1;
+		int w = r.w + 1;
 		uint8_t* out = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(r.h), 1));
 		for (int y = 0; y < r.h; y++) {
 			for (int x = 0; x < r.w; x++) {
@@ -318,17 +307,16 @@ namespace bb::gfx {
 		}
 		bb_free(r.bitmap);
 		r.bitmap = out;
-		r.w      = w;
+		r.w = w;
 	}
 
-	static void slant(raster& r)
-	{
+	static void slant(raster& r) {
 		if (!r.bitmap) {
 			return;
 		}
 		// The top moves right, by a fifth of the height above the baseline.
 		int extra = (r.top < 0 ? -r.top : 0) / 5 + 1;
-		int w     = r.w + extra;
+		int w = r.w + extra;
 		uint8_t* out = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(r.h), 1));
 		for (int y = 0; y < r.h; y++) {
 			int above = -(r.top + y); // Rows above the baseline.
@@ -339,15 +327,18 @@ namespace bb::gfx {
 		}
 		bb_free(r.bitmap);
 		r.bitmap = out;
-		r.w      = w;
+		r.w = w;
 	}
 
 	// stb_truetype is given the font and not its size, and trusts every offset and length in it. The tables of the font have to be in the
 	// file at least, which leaves the tables themselves to the library.
-	static bool tables_fit(const unsigned char* data, size_t size, size_t offset)
-	{
-		auto be16 = [&](size_t at) { return size_t((data[at] << 8) | data[at + 1]); };
-		auto be32 = [&](size_t at) { return (size_t(data[at]) << 24) | (size_t(data[at + 1]) << 16) | (size_t(data[at + 2]) << 8) | size_t(data[at + 3]); };
+	static bool tables_fit(const unsigned char* data, size_t size, size_t offset) {
+		auto be16 = [&](size_t at) {
+			return size_t((data[at] << 8) | data[at + 1]);
+		};
+		auto be32 = [&](size_t at) {
+			return (size_t(data[at]) << 24) | (size_t(data[at + 1]) << 16) | (size_t(data[at + 2]) << 8) | size_t(data[at + 3]);
+		};
 		if ((offset > size) || (size - offset < 12)) {
 			return false;
 		}
@@ -365,8 +356,7 @@ namespace bb::gfx {
 	}
 
 	// The bitmap and metrics of a glyph of the font file, in the style that is made from the plain one.
-	static void rasterize(ttf_font const* font, int glyph_index, raster& r, glyph& g_)
-	{
+	static void rasterize(ttf_font const * font, int glyph_index, raster& r, glyph& g_) {
 		int advance, bearing;
 		stbtt_GetGlyphHMetrics(&font->info, glyph_index, &advance, &bearing);
 		g_.advance = int(floorf(float(advance) * font->scale + 0.5f));
@@ -383,7 +373,7 @@ namespace bb::gfx {
 			r.bitmap = static_cast<uint8_t*>(bb_calloc(size_t(r.w) * size_t(r.h), 1));
 			stbtt_MakeGlyphBitmap(&font->info, r.bitmap, r.w, r.h, r.w, font->scale, font->scale, glyph_index);
 			r.left = x0;
-			r.top  = y0; // From the baseline, which is above for negative numbers.
+			r.top = y0; // From the baseline, which is above for negative numbers.
 			if (font->make_bold) {
 				embolden(r);
 			}
@@ -397,8 +387,7 @@ namespace bb::gfx {
 	}
 
 	// The coverage of a glyph as white RGBA pixels with that alpha.
-	static void put_glyph(raster const& r, uint8_t* pixels, size_t stride)
-	{
+	static void put_glyph(raster const & r, uint8_t* pixels, size_t stride) {
 		for (int yy = 0; yy < r.h; yy++) {
 			for (int xx = 0; xx < r.w; xx++) {
 				uint8_t* px = pixels + size_t(yy) * stride + size_t(xx) * 4;
@@ -408,13 +397,12 @@ namespace bb::gfx {
 		}
 	}
 
-	ttf_font* ttf_open(const char* name, int height, int style)
-	{
+	ttf_font* ttf_open(const char* name, int height, int style) {
 		if (!name || (height < 1) || (height > max_font_height)) {
 			return nullptr;
 		}
-		bool       bold = (style & 1) != 0, italic = (style & 2) != 0;
-		char*      path = nullptr;
+		bool bold = (style & 1) != 0, italic = (style & 2) != 0;
+		char* path = nullptr;
 		fonts::found_file found;
 		if (strchr(name, '.')) {
 			path = SDL_strdup(bb_utf8_path(name)); // A font file of the program.
@@ -425,28 +413,28 @@ namespace bb::gfx {
 			}
 			path = SDL_strdup(found.file->path);
 		}
-		size_t         size = 0;
+		size_t size = 0;
 		unsigned char* data = static_cast<unsigned char*>(SDL_LoadFile(path, &size));
 		SDL_free(path);
 		if (!data) {
 			return nullptr;
 		}
 		ttf_font* font = new ttf_font();
-		int       offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
+		int offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
 		if ((offset < 0) || !tables_fit(data, size, size_t(offset)) || !stbtt_InitFont(&font->info, data, offset)) {
 			SDL_free(data);
 			delete font;
 			return nullptr;
 		}
-		font->data     = data;
-		font->height   = height;
-		font->style    = style;
-		float scale    = stbtt_ScaleForPixelHeight(&font->info, float(height));
-		font->scale    = scale;
-		int   ascent, descent, gap;
+		font->data = data;
+		font->height = height;
+		font->style = style;
+		float scale = stbtt_ScaleForPixelHeight(&font->info, float(height));
+		font->scale = scale;
+		int ascent, descent, gap;
 		stbtt_GetFontVMetrics(&font->info, &ascent, &descent, &gap);
-		font->ascent  = int(floorf(float(ascent) * scale + 0.5f));
-		font->ascent  = font->ascent < 1 ? 1 : (font->ascent > height ? height : font->ascent);
+		font->ascent = int(floorf(float(ascent) * scale + 0.5f));
+		font->ascent = font->ascent < 1 ? 1 : (font->ascent > height ? height : font->ascent);
 		font->descent = height - font->ascent;
 
 		// The font has the style itself if the name of the file says so, or it is made from the plain one.
@@ -454,19 +442,19 @@ namespace bb::gfx {
 		if (strchr(name, '.')) {
 			make_bold = make_italic = false;
 		}
-		font->make_bold   = make_bold;
+		font->make_bold = make_bold;
 		font->make_italic = make_italic;
 
 		raster rasters[char_count];
-		int    area = 0;
+		int area = 0;
 		for (int c = first_char; c <= last_char; c++) {
 			int glyph_index = stbtt_FindGlyphIndex(&font->info, fonts::unicode_of(c));
 			if (!glyph_index) {
 				font->lacks[c - first_char] = true;
-				glyph_index                 = stbtt_FindGlyphIndex(&font->info, '?');
+				glyph_index = stbtt_FindGlyphIndex(&font->info, '?');
 			}
-			glyph&  g_ = font->glyphs[c - first_char];
-			raster& r  = rasters[c - first_char];
+			glyph& g_ = font->glyphs[c - first_char];
+			raster& r = rasters[c - first_char];
 			rasterize(font, glyph_index, r, g_);
 			font->widest = g_.advance > font->widest ? g_.advance : font->widest;
 			area += (r.w + 1) * (r.h + 1);
@@ -494,16 +482,16 @@ namespace bb::gfx {
 			g_.w = r.w;
 			g_.h = r.h;
 			g_.left = r.left;
-			g_.top  = r.top;
+			g_.top = r.top;
 			x += r.w + 1;
 			row = r.h > row ? r.h : row;
 		}
 		atlas_page first;
-		first.w      = width;
-		first.h      = y + row + 1;
+		first.w = width;
+		first.h = y + row + 1;
 		first.pixels = static_cast<uint8_t*>(bb_calloc(size_t(first.w) * size_t(first.h), 4));
 		for (int i = 0; i < char_count; i++) {
-			raster&      r  = rasters[i];
+			raster& r = rasters[i];
 			const glyph& g_ = font->glyphs[i];
 			if (r.bitmap) {
 				put_glyph(r, first.pixels + (size_t(g_.y) * size_t(first.w) + size_t(g_.x)) * 4, size_t(first.w) * 4);
@@ -515,8 +503,7 @@ namespace bb::gfx {
 	}
 
 	// Finds room for a glyph of w by h pixels in the pictures for more characters, starting a new one where the last is full.
-	static atlas_page& room_for(ttf_font* font, int w, int h, int& x, int& y)
-	{
+	static atlas_page& room_for(ttf_font* font, int w, int h, int& x, int& y) {
 		atlas_page* page = (font->pages.size() > 1) ? &font->pages.back() : nullptr;
 		if (page && (page->x + w + 1 > page->w)) {
 			page->x = 0;
@@ -542,8 +529,7 @@ namespace bb::gfx {
 
 	// The font that has a glyph for the character: the font itself, or the first of its fallback fonts (SetFontFallback) that has
 	// one. Null if none has. A chain that loops back on itself ends after a few fonts.
-	static ttf_font const* font_with(ttf_font const* font, uint32_t c, int& glyph_index)
-	{
+	static ttf_font const * font_with(ttf_font const * font, uint32_t c, int& glyph_index) {
 		for (int depth = 0; font && (depth < 8); depth++, font = font->fallback) {
 			glyph_index = stbtt_FindGlyphIndex(&font->info, int(c));
 			if (glyph_index) {
@@ -557,23 +543,22 @@ namespace bb::gfx {
 	// The glyph of a character that Windows-1252 does not have, or that the font file lacks, drawn into a picture the first time it
 	// is needed. It comes from the font file, or else from a fallback font (in that font's size and style). One that none of them
 	// has is drawn as '?'.
-	static const glyph* more_glyph(ttf_font* font, uint32_t c)
-	{
+	static const glyph* more_glyph(ttf_font* font, uint32_t c) {
 		auto found = font->more.find(c);
 		if (found != font->more.end()) {
 			return &found->second;
 		}
-		glyph           g_          = font->glyphs['?' - first_char];
-		int             glyph_index = 0;
-		ttf_font const* owner       = font_with(font, c, glyph_index);
+		glyph g_ = font->glyphs['?' - first_char];
+		int glyph_index = 0;
+		ttf_font const * owner = font_with(font, c, glyph_index);
 		if (owner) {
 			raster r;
 			g_ = glyph();
 			rasterize(owner, glyph_index, r, g_);
 			if (r.bitmap) {
-				int         x = 0, y = 0;
+				int x = 0, y = 0;
 				atlas_page& page = room_for(font, r.w, r.h, x, y);
-				g_.page          = int(&page - font->pages.data());
+				g_.page = int(&page - font->pages.data());
 				g_.x = x, g_.y = y, g_.w = r.w, g_.h = r.h, g_.left = r.left, g_.top = r.top;
 				if (page.image) {
 					uint8_t* rgba = static_cast<uint8_t*>(bb_malloc(size_t(r.w) * size_t(r.h) * 4));
@@ -589,8 +574,7 @@ namespace bb::gfx {
 		return &font->more.emplace(c, g_).first->second;
 	}
 
-	void ttf_free(ttf_font* font)
-	{
+	void ttf_free(ttf_font* font) {
 		if (!font) {
 			return;
 		}
@@ -606,21 +590,30 @@ namespace bb::gfx {
 
 	// SetFontFallback: the characters that the font file lacks come from the fallback font (and its fallback) from now on. The
 	// glyphs that were looked up already are looked up again.
-	void ttf_set_fallback(ttf_font* font, ttf_font* fallback)
-	{
+	void ttf_set_fallback(ttf_font* font, ttf_font* fallback) {
 		if (font->fallback != fallback) {
 			font->fallback = fallback;
 			font->more.clear(); // The pictures keep what was drawn into them; new glyphs go after it.
 		}
 	}
 
-	int ttf_height(ttf_font const* font) { return font->height; }
-	int ttf_width(ttf_font const* font) { return font->widest; }
-	int ttf_ascent(ttf_font const* font) { return font->ascent; }
-	int ttf_descent(ttf_font const* font) { return font->descent; }
+	int ttf_height(ttf_font const * font) {
+		return font->height;
+	}
 
-	static const glyph* glyph_of(ttf_font const* font, int c)
-	{
+	int ttf_width(ttf_font const * font) {
+		return font->widest;
+	}
+
+	int ttf_ascent(ttf_font const * font) {
+		return font->ascent;
+	}
+
+	int ttf_descent(ttf_font const * font) {
+		return font->descent;
+	}
+
+	static const glyph* glyph_of(ttf_font const * font, int c) {
 		if ((c < first_char) || (c > last_char)) {
 			return nullptr;
 		}
@@ -628,10 +621,9 @@ namespace bb::gfx {
 	}
 
 	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. Control characters have none.
-	static const glyph* next_glyph(ttf_font* font, const char* text, size_t length, size_t* at)
-	{
-		size_t   used = 1;
-		uint32_t c    = bb_text_decode(text + *at, length - *at, &used);
+	static const glyph* next_glyph(ttf_font* font, const char* text, size_t length, size_t* at) {
+		size_t used = 1;
+		uint32_t c = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
 		int byte = bb_1252_from_codepoint(c);
 		if ((byte >= 0) && !((byte >= first_char) && font->lacks[byte - first_char] && font->fallback)) {
@@ -641,14 +633,13 @@ namespace bb::gfx {
 	}
 
 	// The width of the first bytes of a text, or of all of it if the length is negative.
-	int ttf_string_width_n(ttf_font* font, const char* text, int length)
-	{
+	int ttf_string_width_n(ttf_font* font, const char* text, int length) {
 		if (!text) {
 			return 0;
 		}
-		size_t end   = strlen(text);
-		end          = ((length >= 0) && (size_t(length) < end)) ? size_t(length) : end;
-		int    width = 0;
+		size_t end = strlen(text);
+		end = ((length >= 0) && (size_t(length) < end)) ? size_t(length) : end;
+		int width = 0;
 		for (size_t at = 0; at < end;) {
 			const glyph* g_ = next_glyph(font, text, end, &at);
 			width += g_ ? g_->advance : 0;
@@ -656,13 +647,11 @@ namespace bb::gfx {
 		return width;
 	}
 
-	int ttf_string_width(ttf_font* font, const char* text)
-	{
+	int ttf_string_width(ttf_font* font, const char* text) {
 		return ttf_string_width_n(font, text, -1);
 	}
 
-	void ttf_draw(ttf_font* font, float x, float y, const char* text)
-	{
+	void ttf_draw(ttf_font* font, float x, float y, const char* text) {
 		if (!text || !*text) {
 			return;
 		}
@@ -685,18 +674,18 @@ namespace bb::gfx {
 		// One run of vertices for each picture that the text uses, nearly always only the first.
 		float pen = x;
 		for (size_t p = 0; p < font->pages.size(); p++) {
-			atlas_page const& page  = font->pages[p];
-			uint32_t          count = 0;
+			atlas_page const & page = font->pages[p];
+			uint32_t count = 0;
 			for (const glyph* g_ : glyphs) {
 				count += (g_ && (g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) ? 1 : 0;
 			}
 			if (!count || !page.image) {
 				continue;
 			}
-			vertex*  v    = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, count * 6, page.image);
+			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, count * 6, page.image);
 			uint32_t used = 0;
-			float    aw = float(page.w), ah = float(page.h);
-			pen           = x;
+			float aw = float(page.w), ah = float(page.h);
+			pen = x;
 			for (const glyph* g_ : glyphs) {
 				if (!g_) {
 					continue;

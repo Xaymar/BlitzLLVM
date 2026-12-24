@@ -15,50 +15,50 @@
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
 #include "graphics/api.hpp"
-#include "graphics/state.hpp"
-#include "graphics/resources.hpp"
-#include "graphics/input.hpp"
-#include "graphics/scene_records.hpp"
-#include "graphics/pixels.hpp"
-#include "graphics/pictures.hpp"
-#include "graphics/video_memory.hpp"
-#include "graphics/effects.hpp"
 #include "graphics/device.hpp"
+#include "graphics/effects.hpp"
+#include "graphics/input.hpp"
+#include "graphics/pictures.hpp"
+#include "graphics/pixels.hpp"
+#include "graphics/resources.hpp"
+#include "graphics/scene_records.hpp"
+#include "graphics/state.hpp"
+#include "graphics/video_memory.hpp"
 
 namespace bb::gfx {
 	extern constinit thread_local state g; // Belongs to the thread that runs the program; the other threads (the GPU submission thread, the loaders) are handed what they need.
 
 	// The window that is drawn to and shown in right now.
-	inline surface_state& surface()
-	{
+	inline surface_state& surface() {
 		return g.surf;
 	}
+
 	extern bb::buffer<texture_entry> texture_table;
 	extern bb::buffer<image_entry> image_table;
 	extern bb::buffer<sampler_entry> sampler_table;
 	extern rhi::gpu_buffer scratch;
-	extern uint64_t       scratch_size;
+	extern uint64_t scratch_size;
 	extern bb::buffer<graveyard_entry> graveyard;
-	extern int    profile_submits;
+	extern int profile_submits;
 	extern Uint64 profile_wait;
 	extern Uint64 profile_gpu_submit;
 	extern Uint64 profile_gpu_present;
-	extern int    profile_overlap;
-	extern int    profile_mark_state; // -1 not tried, 0 not available, 1 available.
+	extern int profile_overlap;
+	extern int profile_mark_state; // -1 not tried, 0 not available, 1 available.
 	extern double profile_gpu_pass[5]; // GPU time in ns of the scenes, 2D runs, copies, the present and the whole frame.
-	extern double profile_gpu_idle;    // GPU time in ns between the end of one of our command buffers and the start of the next.
+	extern double profile_gpu_idle; // GPU time in ns between the end of one of our command buffers and the start of the next.
 	void profile_gpu_mark(int pass);
-	extern gpu_image          depth_cache[max_depths];
-	extern bb::buffer<draw_record>  draws;
+	extern gpu_image depth_cache[max_depths];
+	extern bb::buffer<draw_record> draws;
 	extern bb::buffer<scene_record> scenes;
 	extern bb::buffer<scene_view_record> scene_views;
-	extern bb::buffer<copy_record>  copies;
+	extern bb::buffer<copy_record> copies;
 	extern bb::buffer<upload_record> uploads;
 	extern bb::buffer<antialias_record> antialiases;
 
 	// Shared functions
 	image_entry* image_of(int handle);
-	void frame_position(image_entry const& e, int frame, int& x, int& y);
+	void frame_position(image_entry const & e, int frame, int& x, int& y);
 	// depth_ok: also depth textures (D32F), which only the 3D scene draws to; everything else sees them as no buffer.
 	target_ref resolve_target(int handle, bool depth_ok = false);
 
@@ -68,7 +68,7 @@ namespace bb::gfx {
 	/** create_shader_source with the code of a custom shader (LoadShader, CreateShader) where the shader takes it (shader_text::build): a
 	 * shader of 0 if it does not compile, and then log has what the compiler said. */
 	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log);
-	void            destroy_shader(bb::rhi::shader shader);
+	void destroy_shader(bb::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
 	bb::rhi::format pick_buffer_format(int depth, int& actual);
 	/** The pipeline of a pass over a whole image that replaces what is there (one triangle that covers the target, no vertices), drawing to an image of the format. */
@@ -84,6 +84,7 @@ namespace bb::gfx {
 	struct buffer_rect {
 		float x, y, w, h;
 	};
+
 	buffer_rect fit_buffer(float area_w, float area_h);
 	// Window coordinates (what SDL reports) to buffer coordinates and back, and the size of one buffer pixel in the window.
 	void window_to_buffer(float wx, float wy, int* x, int* y);
@@ -91,10 +92,10 @@ namespace bb::gfx {
 	void buffer_pixel_size(float* sx, float* sy);
 
 	// A size of SDL in units, of a display mode with the given pixel density, in pixels.
-	inline int pixels_of(int units, float density)
-	{
+	inline int pixels_of(int units, float density) {
 		return (density > 0.0f) ? int(float(units) * density + 0.5f) : units;
 	}
+
 	void flush();
 	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image = 0, const float* mask = nullptr);
 	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image = 0, const float* mask = nullptr);
@@ -113,7 +114,7 @@ namespace bb::gfx {
 	// The cameras that draw to a buffer of this texture (SetCameraBuffer) go back to the buffer of SetBuffer: the texture is gone.
 	void camera_buffers_forget(int texture);
 	/** Where a frame of the texture is in its sheet, or false if there is no such frame. */
-	bool texture_frame_rect(texture_entry const& texture, int frame, int& x, int& y, int& w, int& h, uint32_t* layer = nullptr);
+	bool texture_frame_rect(texture_entry const & texture, int frame, int& x, int& y, int& w, int& h, uint32_t* layer = nullptr);
 	/** The scale and offset of the texture coordinates for a texture, from the reference that has its frame. */
 	/** Finds the hull of a sprite from RGBA pixels (pitch in pixels) and the flags of the texture, or none if it is not worth it. */
 	void sprite_hull_compute(sprite_hull& hull, const uint8_t* rgba, int width, int height, size_t pitch, int flags);
@@ -121,12 +122,12 @@ namespace bb::gfx {
 	void sprite_hull_drop(sprite_hull& hull);
 	/** The geometry to draw a sprite with, or null for the square. */
 	bb::surface* sprite_hull_surface(sprite_hull& hull);
-	void texture_uv(texture_entry const* texture, int reference, float* uv);
+	void texture_uv(texture_entry const * texture, int reference, float* uv);
 	/** The layer of the image of the texture that the frame of the reference is, for the shaders of 3D (which take it from the second value of soft). */
-	float texture_layer(texture_entry const* texture, int reference);
+	float texture_layer(texture_entry const * texture, int reference);
 	void texture_into_layers(texture_entry& texture);
-	void texture_rotation(texture_entry const* texture, float* extra);
-	void texture_texgen(texture_entry const* texture, float* texgen);
+	void texture_rotation(texture_entry const * texture, float* extra);
+	void texture_texgen(texture_entry const * texture, float* texgen);
 	/** Copies the faces of a cube map into the sheet that 3D samples. */
 	void cube_refresh(texture_entry& texture);
 	/** Makes the image of a texture the face of the cube map that it shows at the moment. */
@@ -138,23 +139,23 @@ namespace bb::gfx {
 	void replace_pixels(int32_t handle, const uint8_t* rgba);
 	void replace_texture_pixels(int32_t handle, const uint8_t* rgba);
 	/** An image for the program's own use (the characters of a font), which no handle of a program means. */
-	int  make_internal_image(int width, int height, const uint8_t* rgba);
-	int  make_internal_target(int width, int height); // A black RGBA8 picture to draw to (SetBuffer ImageBuffer), not counted as one of the program's.
+	int make_internal_image(int width, int height, const uint8_t* rgba);
+	int make_internal_target(int width, int height); // A black RGBA8 picture to draw to (SetBuffer ImageBuffer), not counted as one of the program's.
 	void free_internal_image(int handle);
 	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba); // Part of an image of make_internal_image.
 
 	// TrueType fonts, see graphics/fonts.cpp. Null if the system has no font of that name.
 	struct ttf_font;
 	ttf_font* ttf_open(const char* name, int height, int style);
-	void      ttf_free(ttf_font* font);
-	void      ttf_set_fallback(ttf_font* font, ttf_font* fallback); // Null for none.
-	int       ttf_height(ttf_font const* font);
-	int       ttf_width(ttf_font const* font);
-	int       ttf_ascent(ttf_font const* font);
-	int       ttf_descent(ttf_font const* font);
-	int       ttf_string_width(ttf_font* font, const char* text);
-	int       ttf_string_width_n(ttf_font* font, const char* text, int length);
-	void      ttf_draw(ttf_font* font, float x, float y, const char* text);
+	void ttf_free(ttf_font* font);
+	void ttf_set_fallback(ttf_font* font, ttf_font* fallback); // Null for none.
+	int ttf_height(ttf_font const * font);
+	int ttf_width(ttf_font const * font);
+	int ttf_ascent(ttf_font const * font);
+	int ttf_descent(ttf_font const * font);
+	int ttf_string_width(ttf_font* font, const char* text);
+	int ttf_string_width_n(ttf_font* font, const char* text, int length);
+	void ttf_draw(ttf_font* font, float x, float y, const char* text);
 	void free_texture(texture_entry& t);
 	void create_3d();
 	void forget_recorded();
@@ -163,7 +164,7 @@ namespace bb::gfx {
 	bb::rhi::sampler texture_sampler(int flags);
 	/** The Vulkan sampler for the settings of a sampler of CreateSampler, with the values kept inside what the device can do. */
 	/** The description of a sampler of CreateSampler. */
-	bb::rhi::sampler_desc sampler_desc_of(sampler_entry const& s);
+	bb::rhi::sampler_desc sampler_desc_of(sampler_entry const & s);
 	/** Gives the group of an image or a texture back to the pool it came from. */
 	void free_group(bb::rhi::binding_group group);
 	/** Makes the set of an image read it through this sampler. Waits until the GPU is done with the old one. */

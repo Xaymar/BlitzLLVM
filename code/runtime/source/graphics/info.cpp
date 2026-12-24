@@ -14,12 +14,11 @@
 // What the graphics hardware and the display can do, and the settings of the original that were made for hardware of
 // the time: the graphics drivers are the GPUs, and the modes are the ones of the display.
 
-#include "graphics/internal.hpp"
-#include "core/memory.h"
-#include "core/internal.h"
-#include "core/environment.h"
-
 #include <algorithm>
+#include "core/environment.h"
+#include "core/internal.h"
+#include "core/memory.h"
+#include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
@@ -29,30 +28,29 @@ namespace bb::gfx::info {
 	struct mode {
 		int width, height, depth;
 	};
-	static bb::buffer<mode> modes;
-	static bool             modes_listed = false;
 
-	static void add_mode(int width, int height, int depth)
-	{
+	static bb::buffer<mode> modes;
+	static bool modes_listed = false;
+
+	static void add_mode(int width, int height, int depth) {
 		for (uint32_t i = 0; i < modes.size; i++) {
 			if ((modes[i].width == width) && (modes[i].height == height) && (modes[i].depth == depth)) {
 				return;
 			}
 		}
-		modes.push({ width, height, depth });
+		modes.push({width, height, depth});
 	}
 
 	// The fullscreen modes of the display. Without one (and without a window, as with BLITZLLVM_HEADLESS, which is looked at
 	// here because Graphics may not have been called yet) a few common sizes are listed.
-	static void list_modes()
-	{
+	static void list_modes() {
 		if (modes_listed) {
 			return;
 		}
 		modes_listed = true;
 		if (!g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && bb::wnd::init(SDL_INIT_VIDEO)) {
-			int                count   = 0;
-			SDL_DisplayMode**  display = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
+			int count = 0;
+			SDL_DisplayMode** display = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
 			for (int i = 0; display && (i < count); i++) {
 				// Palette and 16 bit modes are not supported, so every size is listed once with 32 bits. Sizes are in pixels, which
 				// a fullscreen Graphics has (SDL gives units, of which a Retina display on macOS has two pixels each way).
@@ -67,17 +65,34 @@ namespace bb::gfx::info {
 			}
 		}
 		if (modes.size == 0) {
-			static const int sizes[][2] = { { 640, 480 },  { 800, 600 },   { 1024, 768 }, { 1152, 864 }, { 1280, 720 }, { 1280, 768 }, { 1280, 800 },
-		                                      { 1280, 960 }, { 1280, 1024 }, { 1360, 768 }, { 1366, 768 }, { 1440, 900 }, { 1600, 900 }, { 1600, 1200 },
-		                                      { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 }, { 3840, 2160 } };
+			static const int sizes[][2] = {
+				{ 640,  480},
+                { 800,  600},
+                {1024,  768},
+                {1152,  864},
+                {1280,  720},
+                {1280,  768},
+                {1280,  800},
+                {1280,  960},
+                {1280, 1024},
+                {1360,  768},
+                {1366,  768},
+                {1440,  900},
+                {1600,  900},
+                {1600, 1200},
+                {1680, 1050},
+                {1920, 1080},
+                {1920, 1200},
+                {2560, 1440},
+                {3840, 2160}
+			};
 			for (const auto& size : sizes) {
 				add_mode(size[0], size[1], 32);
 			}
 		}
 	}
 
-	static mode& mode_at(int32_t index, const char* what)
-	{
+	static mode& mode_at(int32_t index, const char* what) {
 		list_modes();
 		if ((index < 1) || (uint32_t(index) > modes.size)) {
 			char message[96];
@@ -88,14 +103,12 @@ namespace bb::gfx::info {
 	}
 
 	// The GPUs of the backend that draws. Which backend that is has to be decided first, or the list would be the one of Vulkan.
-	static void list_drivers()
-	{
+	static void list_drivers() {
 		bb::rhi::selected_backend();
 		list_gpus();
 	}
 
-	static void need_driver(int32_t driver, const char* what)
-	{
+	static void need_driver(int32_t driver, const char* what) {
 		list_drivers();
 		if ((driver < 1) || (uint32_t(driver) > gpu_total)) {
 			char message[96];
@@ -105,8 +118,7 @@ namespace bb::gfx::info {
 	}
 
 	// Whether anything that needs the GPU was made, after which the GPU can not be chosen any more.
-	static bool gpu_in_use()
-	{
+	static bool gpu_in_use() {
 		if (g.created) {
 			return true;
 		}
@@ -123,202 +135,176 @@ namespace bb::gfx::info {
 		return false;
 	}
 } // namespace bb::gfx::info
+
 using namespace bb::gfx::info;
 
 extern "C" {
 
-int32_t bb_count_gfx_drivers(void)
-{
-	list_drivers();
-	return int32_t(gpu_total);
-}
+	int32_t bb_count_gfx_drivers(void) {
+		list_drivers();
+		return int32_t(gpu_total);
+	}
 
-const char* bb_gfx_driver_name(int32_t driver)
-{
-	need_driver(driver, "GfxDriverName");
-	const char* name = gpus[driver - 1].name;
-	return bb_copy(name, strlen(name));
-}
+	const char* bb_gfx_driver_name(int32_t driver) {
+		need_driver(driver, "GfxDriverName");
+		const char* name = gpus[driver - 1].name;
+		return bb_copy(name, strlen(name));
+	}
 
-// The GPU is chosen when the first graphics window is made, so this only works before that. Afterwards a debug build
-// stops with an error, because the program does not do what it says, and any other build carries on with the GPU in use.
-void bb_set_gfx_driver(int32_t driver)
-{
-	need_driver(driver, "SetGfxDriver");
-	if (gpu_in_use()) {
-		if (__builtin_expect(bb_is_debug() != 0, 0)) {
-			bb_runtime_error("SetGfxDriver: the graphics driver can only be chosen before the first graphics window, image or texture is made.");
+	// The GPU is chosen when the first graphics window is made, so this only works before that. Afterwards a debug build
+	// stops with an error, because the program does not do what it says, and any other build carries on with the GPU in use.
+	void bb_set_gfx_driver(int32_t driver) {
+		need_driver(driver, "SetGfxDriver");
+		if (gpu_in_use()) {
+			if (__builtin_expect(bb_is_debug() != 0, 0)) {
+				bb_runtime_error("SetGfxDriver: the graphics driver can only be chosen before the first graphics window, image or texture is made.");
+			}
+			return;
 		}
-		return;
+		driver_choice = driver;
 	}
-	driver_choice = driver;
-}
 
-// A BlitzLLVM extension: the driver that is in use, or the one that will be used if no graphics window is open yet.
-int32_t bb_gfx_driver(void)
-{
-	list_drivers();
-	if (g.created && (g.driver_used > 0)) {
-		return g.driver_used;
-	}
-	return driver_choice > 0 ? driver_choice : 1;
-}
-
-// A driver can draw 3D if it does Vulkan 1.3 with a queue that draws, which a GPU of the last years does.
-int32_t bb_gfx_driver_3d(int32_t driver)
-{
-	need_driver(driver, "GfxDriver3D");
-	return gpus[driver - 1].usable ? 1 : 0;
-}
-
-// 100 is what the original says for a driver with hardware transform and lighting, which a GPU always has. It says 110
-// for one that also does cube maps, which there are none of here.
-int32_t bb_gfx_driver_caps_3d(void)
-{
-	return 100;
-}
-
-int32_t bb_hw_tex_units(void)
-{
-	return 8;
-}
-
-// A BlitzLLVM extension: the highest value that Dither does something with, which is 1 (noise before the buffer) on every driver.
-// It was 2 on GPUs that could blend in the shader, until Dither 2 was removed; it stays so that programs that call it still run.
-int32_t bb_hw_dither(void)
-{
-	return 1;
-}
-
-int32_t bb_count_gfx_modes(void)
-{
-	list_modes();
-	return int32_t(modes.size);
-}
-
-int32_t bb_count_gfx_modes_3d(void)
-{
-	return bb_count_gfx_modes();
-}
-
-int32_t bb_gfx_mode_width(int32_t index)
-{
-	return mode_at(index, "GfxModeWidth").width;
-}
-
-int32_t bb_gfx_mode_height(int32_t index)
-{
-	return mode_at(index, "GfxModeHeight").height;
-}
-
-int32_t bb_gfx_mode_depth(int32_t index)
-{
-	return mode_at(index, "GfxModeDepth").depth;
-}
-
-// BlitzPlus says how the pixels of a mode are made: 4 is 32 bits with the alpha not used.
-int32_t bb_gfx_mode_format(int32_t index)
-{
-	mode_at(index, "GfxModeFormat");
-	return 4;
-}
-
-// BlitzLLVM extensions: the size of a mode from the list that GfxMode3D takes, which is the list of GfxModeWidth.
-int32_t bb_gfx_mode_3d_width(int32_t index)
-{
-	return mode_at(index, "GfxMode3DWidth").width;
-}
-
-int32_t bb_gfx_mode_3d_height(int32_t index)
-{
-	return mode_at(index, "GfxMode3DHeight").height;
-}
-
-int32_t bb_gfx_mode_3d(int32_t index)
-{
-	mode_at(index, "GfxMode3D");
-	return 1;
-}
-
-// With a width or height of 0 any will do, like in BlitzPlus. The depth is not looked at: Graphics gives 32 bits
-// whatever it is asked for.
-int32_t bb_gfx_mode_exists(int32_t width, int32_t height, int32_t depth)
-{
-	(void)depth;
-	list_modes();
-	for (uint32_t i = 0; i < modes.size; i++) {
-		if ((!width || (width == modes[i].width)) && (!height || (height == modes[i].height))) {
-			return 1;
+	// A BlitzLLVM extension: the driver that is in use, or the one that will be used if no graphics window is open yet.
+	int32_t bb_gfx_driver(void) {
+		list_drivers();
+		if (g.created && (g.driver_used > 0)) {
+			return g.driver_used;
 		}
+		return driver_choice > 0 ? driver_choice : 1;
 	}
-	return 0;
-}
 
-// Unlike GfxModeExists the size has to be a mode of the list, as it is in the original. The depth is not looked at.
-int32_t bb_gfx_mode_3d_exists(int32_t width, int32_t height, int32_t depth)
-{
-	(void)depth;
-	list_modes();
-	for (uint32_t i = 0; i < modes.size; i++) {
-		if ((width == modes[i].width) && (height == modes[i].height)) {
-			return 1;
+	// A driver can draw 3D if it does Vulkan 1.3 with a queue that draws, which a GPU of the last years does.
+	int32_t bb_gfx_driver_3d(int32_t driver) {
+		need_driver(driver, "GfxDriver3D");
+		return gpus[driver - 1].usable ? 1 : 0;
+	}
+
+	// 100 is what the original says for a driver with hardware transform and lighting, which a GPU always has. It says 110
+	// for one that also does cube maps, which there are none of here.
+	int32_t bb_gfx_driver_caps_3d(void) {
+		return 100;
+	}
+
+	int32_t bb_hw_tex_units(void) {
+		return 8;
+	}
+
+	// A BlitzLLVM extension: the highest value that Dither does something with, which is 1 (noise before the buffer) on every driver.
+	// It was 2 on GPUs that could blend in the shader, until Dither 2 was removed; it stays so that programs that call it still run.
+	int32_t bb_hw_dither(void) {
+		return 1;
+	}
+
+	int32_t bb_count_gfx_modes(void) {
+		list_modes();
+		return int32_t(modes.size);
+	}
+
+	int32_t bb_count_gfx_modes_3d(void) {
+		return bb_count_gfx_modes();
+	}
+
+	int32_t bb_gfx_mode_width(int32_t index) {
+		return mode_at(index, "GfxModeWidth").width;
+	}
+
+	int32_t bb_gfx_mode_height(int32_t index) {
+		return mode_at(index, "GfxModeHeight").height;
+	}
+
+	int32_t bb_gfx_mode_depth(int32_t index) {
+		return mode_at(index, "GfxModeDepth").depth;
+	}
+
+	// BlitzPlus says how the pixels of a mode are made: 4 is 32 bits with the alpha not used.
+	int32_t bb_gfx_mode_format(int32_t index) {
+		mode_at(index, "GfxModeFormat");
+		return 4;
+	}
+
+	// BlitzLLVM extensions: the size of a mode from the list that GfxMode3D takes, which is the list of GfxModeWidth.
+	int32_t bb_gfx_mode_3d_width(int32_t index) {
+		return mode_at(index, "GfxMode3DWidth").width;
+	}
+
+	int32_t bb_gfx_mode_3d_height(int32_t index) {
+		return mode_at(index, "GfxMode3DHeight").height;
+	}
+
+	int32_t bb_gfx_mode_3d(int32_t index) {
+		mode_at(index, "GfxMode3D");
+		return 1;
+	}
+
+	// With a width or height of 0 any will do, like in BlitzPlus. The depth is not looked at: Graphics gives 32 bits
+	// whatever it is asked for.
+	int32_t bb_gfx_mode_exists(int32_t width, int32_t height, int32_t depth) {
+		(void)depth;
+		list_modes();
+		for (uint32_t i = 0; i < modes.size; i++) {
+			if ((!width || (width == modes[i].width)) && (!height || (height == modes[i].height))) {
+				return 1;
+			}
+		}
+		return 0;
+	}
+
+	// Unlike GfxModeExists the size has to be a mode of the list, as it is in the original. The depth is not looked at.
+	int32_t bb_gfx_mode_3d_exists(int32_t width, int32_t height, int32_t depth) {
+		(void)depth;
+		list_modes();
+		for (uint32_t i = 0; i < modes.size; i++) {
+			if ((width == modes[i].width) && (height == modes[i].height)) {
+				return 1;
+			}
+		}
+		return 0;
+	}
+
+	// There is no retrace to wait for: the window is shown at the speed the display wants. This waits for the time of
+	// the frames at 60 Hz, and keeps the window alive meanwhile.
+	void bb_vwait(int32_t frames) {
+		for (int i = 0; i < (frames < 1 ? 1 : frames); i++) {
+			bb_graphics_idle();
+			SDL_Delay(16);
 		}
 	}
-	return 0;
-}
 
-// There is no retrace to wait for: the window is shown at the speed the display wants. This waits for the time of
-// the frames at 60 Hz, and keeps the window alive meanwhile.
-void bb_vwait(int32_t frames)
-{
-	for (int i = 0; i < (frames < 1 ? 1 : frames); i++) {
-		bb_graphics_idle();
-		SDL_Delay(16);
+	// Where the beam is on the screen, which there is no way to tell any more.
+	int32_t bb_scan_line(void) {
+		return 0;
 	}
-}
 
-// Where the beam is on the screen, which there is no way to tell any more.
-int32_t bb_scan_line(void)
-{
-	return 0;
-}
+	// The buffer that is drawn to at the moment.
+	int32_t bb_graphics_buffer(void) {
+		return g.target;
+	}
 
-// The buffer that is drawn to at the moment.
-int32_t bb_graphics_buffer(void)
-{
-	return g.target;
-}
+	// A buffer is never copied to a system memory backup, so there is nothing to tell it about.
+	void bb_buffer_dirty(int32_t buffer) {
+		(void)buffer;
+	}
 
-// A buffer is never copied to a system memory backup, so there is nothing to tell it about.
-void bb_buffer_dirty(int32_t buffer)
-{
-	(void)buffer;
-}
+	// How BlitzPlus names the format of the screen.
+	int32_t bb_graphics_format(void) {
+		return 4;
+	}
 
-// How BlitzPlus names the format of the screen.
-int32_t bb_graphics_format(void)
-{
-	return 4;
-}
+	// Settings for the graphics hardware of the time. A GPU does all of them as it sees fit. (Dither is in
+	// graphics/gamma.cpp, where the picture is shown, and AntiAlias in graphics/smaa.cpp.)
 
-// Settings for the graphics hardware of the time. A GPU does all of them as it sees fit. (Dither is in
-// graphics/gamma.cpp, where the picture is shown, and AntiAlias in graphics/smaa.cpp.)
+	// The depth buffer is always the same float one.
+	void bb_w_buffer(int32_t enable) {
+		(void)enable;
+	}
 
-// The depth buffer is always the same float one.
-void bb_w_buffer(int32_t enable)
-{
-	(void)enable;
-}
+	void bb_hw_multi_tex(int32_t enable) {
+		(void)enable;
+	}
 
-void bb_hw_multi_tex(int32_t enable)
-{
-	(void)enable;
-}
-
-// Whether the program waits while its window is not in front or is minimized. Programs that are fullscreen do by
-// default.
-void bb_auto_suspend(int32_t enable)
-{
-	g.auto_suspend = enable != 0;
-}
+	// Whether the program waits while its window is not in front or is minimized. Programs that are fullscreen do by
+	// default.
+	void bb_auto_suspend(int32_t enable) {
+		g.auto_suspend = enable != 0;
+	}
 }

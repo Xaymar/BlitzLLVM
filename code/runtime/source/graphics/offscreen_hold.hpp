@@ -10,8 +10,14 @@
 extern "C" void bb_offscreen_hold(int delta);
 
 struct offscreen_hold {
-	offscreen_hold() { bb_offscreen_hold(1); }
-	~offscreen_hold() { bb_offscreen_hold(-1); }
-	offscreen_hold(offscreen_hold const&)            = delete;
-	offscreen_hold& operator=(offscreen_hold const&) = delete;
+	offscreen_hold() {
+		bb_offscreen_hold(1);
+	}
+
+	~offscreen_hold() {
+		bb_offscreen_hold(-1);
+	}
+
+	offscreen_hold(offscreen_hold const &) = delete;
+	offscreen_hold& operator=(offscreen_hold const &) = delete;
 };

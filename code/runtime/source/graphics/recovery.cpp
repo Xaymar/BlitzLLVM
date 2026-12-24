@@ -28,11 +28,11 @@
 //   calls of Flip, by making all of it again on a device that is fine. With BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1 the loss is only noticed after the Flip, so the
 //   calls of the program before the next one run on a device that is lost.
 
-#include "graphics/internal.hpp"
+#include <chrono>
+#include "codecs/save.hpp"
 #include "core/environment.h"
 #include "core/memory.h"
-#include "codecs/save.hpp"
-#include <chrono>
+#include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
@@ -40,21 +40,20 @@ namespace bb::gfx::recovery {
 	static constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
 	static constexpr long long default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
 
-	static bool        lost          = false;       // A loss was noted, the graphics are made again at the next safe point.
-	static int32_t     lost_result   = 0;          // The backend's own result code.
-	static const char* lost_what     = "";
-	static bool        simulated     = false;       // The note is from the test hook.
-	static int         recoveries    = 0;           // How often the graphics were made again since the cooldown.
-	static bool        had_loss      = false;
+	static bool lost = false; // A loss was noted, the graphics are made again at the next safe point.
+	static int32_t lost_result = 0; // The backend's own result code.
+	static const char* lost_what = "";
+	static bool simulated = false; // The note is from the test hook.
+	static int recoveries = 0; // How often the graphics were made again since the cooldown.
+	static bool had_loss = false;
 	static std::chrono::steady_clock::time_point last_loss; // When the previous loss was noted.
-	static int         unreported    = 0;           // Losses that GraphicsLost did not tell the program about yet.
-	static bool        recovering    = false;
-	static uint32_t    flips         = 0;           // Calls of Flip that got as far as the safe point.
-	static std::vector<void*> dummies;              // Memory that stood in for buffers that could not be made.
+	static int unreported = 0; // Losses that GraphicsLost did not tell the program about yet.
+	static bool recovering = false;
+	static uint32_t flips = 0; // Calls of Flip that got as far as the safe point.
+	static std::vector<void*> dummies; // Memory that stood in for buffers that could not be made.
 
 	// How long without a loss makes the next one count as the first again. The tests shorten it with BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS.
-	static long long cooldown_ms()
-	{
+	static long long cooldown_ms() {
 #if defined(BB_TEST_HOOKS)
 		double ms = bb_env_double("BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS", double(default_cooldown_ms));
 		return ms >= 0 ? static_cast<long long>(ms) : default_cooldown_ms;
@@ -65,12 +64,12 @@ namespace bb::gfx::recovery {
 
 	// The Flip numbers of BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS, read once; none outside the runtime of the tests.
 	struct simulation {
-		bool     read = false;
+		bool read = false;
 		std::vector<uint32_t> at;
-		bool     late = false;
+		bool late = false;
 	};
-	static simulation& simulation_state()
-	{
+
+	static simulation& simulation_state() {
 		static simulation s;
 		if (!s.read) {
 			s.read = true;
@@ -93,8 +92,7 @@ namespace bb::gfx::recovery {
 		return s;
 	}
 
-	static bool simulation_due(uint32_t flip)
-	{
+	static bool simulation_due(uint32_t flip) {
 		for (uint32_t number : simulation_state().at) {
 			if (number == flip) {
 				return true;
@@ -105,40 +103,39 @@ namespace bb::gfx::recovery {
 
 	// Everything of the state that Vulkan made, after the device and its objects are gone. What the program set (the window, the
 	// buffers' size, drawing state, input) stays.
-	static void reset_device_state()
-	{
+	static void reset_device_state() {
 		bb::rhi::forget_device(); // The handles of the device, the instance and the surface, and the layouts and pipelines that hang from it.
 		surface().chain = {};
-		surface().acquired    = 0;
+		surface().acquired = 0;
 
-		g.layout     = bb::rhi::pipeline_layout();
-		g.triangles  = bb::rhi::pipeline();
-		g.lines      = bb::rhi::pipeline();
+		g.layout = bb::rhi::pipeline_layout();
+		g.triangles = bb::rhi::pipeline();
+		g.lines = bb::rhi::pipeline();
 		bb::rhi::forget_samplers(); // The samplers went with the device.
 		bb::rhi::forget_layouts();
 		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = bb::rhi::sampler();
 		g.sampler_point_repeat = g.sampler_point_clamp = g.sampler_point_repeat_mips = g.sampler_point_clamp_mips = bb::rhi::sampler();
 		for (int i = 0; i < TEXTURES; i++) {
 			g.textures[i] = gpu_image();
-			g.sets[i]     = bb::rhi::binding_group();
+			g.sets[i] = bb::rhi::binding_group();
 		}
 
 		g.vertex_buffer = g.vertex_buffer_alt = g.vertex_buffer_alt2 = bb::rhi::gpu_buffer();
 		g.vertices = g.vertices_alt = g.vertices_alt2 = nullptr;
-		g.vertex_count  = 0;
+		g.vertex_count = 0;
 		g.front_touched = false;
-		g.op_count      = 0;
-		g.buffers[0]    = gpu_image();
-		g.buffers[1]    = gpu_image();
+		g.op_count = 0;
+		g.buffers[0] = gpu_image();
+		g.buffers[1] = gpu_image();
 
-		g.scene_set    = bb::rhi::binding_group();
-		g.layout3d     = bb::rhi::pipeline_layout();
-		g.entity_set    = bb::rhi::binding_group();
+		g.scene_set = bb::rhi::binding_group();
+		g.layout3d = bb::rhi::pipeline_layout();
+		g.entity_set = bb::rhi::binding_group();
 		g.entity_buffer = bb::rhi::gpu_buffer();
 		g.entity_capacity = 0;
-		g.layer_buffer   = bb::rhi::gpu_buffer();
+		g.layer_buffer = bb::rhi::gpu_buffer();
 		g.layer_capacity = 0;
-		g.parameter_buffer   = bb::rhi::gpu_buffer();
+		g.parameter_buffer = bb::rhi::gpu_buffer();
 		g.parameter_capacity = 0;
 		forget_layered_pipelines();
 		bb::rhi::forget_pipelines();
@@ -153,14 +150,13 @@ namespace bb::gfx::recovery {
 			pipeline = bb::rhi::pipeline();
 		}
 		g.oit_moments3d = bb::rhi::pipeline();
-		g.oit_slots3d   = bb::rhi::pipeline();
-		g.oit_peel3d    = bb::rhi::pipeline();
+		g.oit_slots3d = bb::rhi::pipeline();
+		g.oit_peel3d = bb::rhi::pipeline();
 		g.can.wireframe = g.can.anisotropy = g.can.custom_border = g.can.compute_coverage = false;
 		g.scene_buffer = bb::rhi::gpu_buffer();
 	}
 
-	static void free_dummies()
-	{
+	static void free_dummies() {
 		for (void* memory : dummies) {
 			free(memory);
 		}
@@ -168,11 +164,10 @@ namespace bb::gfx::recovery {
 	}
 
 	// Gives back everything of the old device. Calls that fail because the device is lost note it again, which does not matter here.
-	static void teardown_graphics()
-	{
+	static void teardown_graphics() {
 		// What was recorded and not sent is not drawn: the frame is gone, the program draws the next one.
-		g.op_count      = 0;
-		g.vertex_count  = 0;
+		g.op_count = 0;
+		g.vertex_count = 0;
 		g.front_touched = false;
 		forget_recorded();
 		gpu_idle();
@@ -188,8 +183,7 @@ namespace bb::gfx::recovery {
 	}
 
 	// Makes everything again, on a device that is back (or that is fine, for the test hook).
-	static void create_graphics()
-	{
+	static void create_graphics() {
 		bb::rhi::create_device();
 		create_buffers(g.width, g.height);
 		create_swapchain();
@@ -197,47 +191,43 @@ namespace bb::gfx::recovery {
 		images_rebuild();
 	}
 } // namespace bb::gfx::recovery
+
 using namespace bb::gfx::recovery;
 
 namespace bb::gfx {
-	bool device_lost()
-	{
+	bool device_lost() {
 		return lost;
 	}
 
-	bool restoring_graphics()
-	{
+	bool restoring_graphics() {
 		return recovering;
 	}
 
-	void note_device_loss(int32_t native, const char* what)
-	{
+	void note_device_loss(int32_t native, const char* what) {
 		if (!lost) {
-			lost        = true;
+			lost = true;
 			lost_result = native;
-			lost_what   = what;
-			simulated   = false;
+			lost_what = what;
+			simulated = false;
 		}
 	}
 
-	void* lost_dummy_memory(size_t size)
-	{
+	void* lost_dummy_memory(size_t size) {
 		void* memory = calloc(1, size ? size : 1);
 		dummies.push_back(memory);
 		return memory;
 	}
 
 	// The program's own message for a device that can't be had back.
-	[[noreturn]] static void give_up(const char* why)
-	{
+	[[noreturn]]
+	static void give_up(const char* why) {
 		char message[512];
 		snprintf(message, sizeof(message), "The graphics device was lost %d times (%s): the graphics driver keeps failing, so the program can't go on. Update the graphics driver, or restart the computer if it was reset.", recoveries + 1, why);
 		bb_runtime_error(message);
 		exit(1);
 	}
 
-	void recover_if_lost()
-	{
+	void recover_if_lost() {
 		if (!lost || recovering || !g.created || g.headless) {
 			return;
 		}
@@ -252,7 +242,7 @@ namespace bb::gfx {
 			recoveries = 0;
 		}
 		last_loss = now;
-		had_loss  = true;
+		had_loss = true;
 		if (recoveries >= max_recoveries) {
 			give_up(why);
 		}
@@ -271,8 +261,7 @@ namespace bb::gfx {
 	}
 
 	// At the start of Flip: counts it for the test hook and makes the graphics again if they were lost.
-	void recovery_flip_begin()
-	{
+	void recovery_flip_begin() {
 		flips++;
 		if (!lost && simulation_due(flips) && !simulation_state().late) {
 			note_device_loss(bb::rhi::device_lost_result(), "Flip");
@@ -282,8 +271,7 @@ namespace bb::gfx {
 	}
 
 	// After the present: for the test hook that finds out about the loss one frame late.
-	void recovery_flip_end()
-	{
+	void recovery_flip_end() {
 		if (!lost && simulation_state().late && simulation_due(flips)) {
 			note_device_loss(bb::rhi::device_lost_result(), "Flip");
 			simulated = true;
@@ -293,15 +281,14 @@ namespace bb::gfx {
 
 extern "C" {
 
-// 1 once for each loss of the graphics device that was made good again since the last call, then 0. Programs that keep their own
-// copies of what they draw to images can draw it again then.
-int32_t bb_graphics_lost(void)
-{
-	recover_if_lost();
-	if (unreported > 0) {
-		unreported = 0;
-		return 1;
+	// 1 once for each loss of the graphics device that was made good again since the last call, then 0. Programs that keep their own
+	// copies of what they draw to images can draw it again then.
+	int32_t bb_graphics_lost(void) {
+		recover_if_lost();
+		if (unreported > 0) {
+			unreported = 0;
+			return 1;
+		}
+		return 0;
 	}
-	return 0;
-}
 }

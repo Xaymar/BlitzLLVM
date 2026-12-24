@@ -16,9 +16,9 @@
 // three on it (first alpha, then multiply, then add). The result is approximate: it is what many layers on top of each other
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
-#include "graphics/internal.hpp"
-#include "core/environment.h"
 #include <map>
+#include "core/environment.h"
+#include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
@@ -27,34 +27,33 @@ namespace bb::gfx::oit {
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
-		gpu_image       slot_color, slot_depth, slot_weight; // The slots of samples: multisampled color, depth and the weight of the fragment.
-	gpu_image       peel_color, peel_depth[2]; // The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
-	bb::rhi::image_state peel_depth_layout[2] = { bb::rhi::image_state::undefined, bb::rhi::image_state::undefined };
-	bb::rhi::binding_group peel_depth_set[2]    = {};
+		gpu_image slot_color, slot_depth, slot_weight; // The slots of samples: multisampled color, depth and the weight of the fragment.
+		gpu_image peel_color, peel_depth[2]; // The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
+		bb::rhi::image_state peel_depth_layout[2] = {bb::rhi::image_state::undefined, bb::rhi::image_state::undefined};
+		bb::rhi::binding_group peel_depth_set[2] = {};
 		bb::rhi::image_state slot_depth_layout = bb::rhi::image_state::undefined;
-		gpu_image       images[5]; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
+		gpu_image images[5]; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
 		bb::rhi::binding_group set;
-		uint32_t        width  = 0, height = 0;
+		uint32_t width = 0, height = 0;
 	};
+
 	static constexpr uint32_t max_sizes = 4;
-	static image_set        cache[max_sizes];
+	static image_set cache[max_sizes];
 	static bb::rhi::pipeline_layout layout;
 	static std::map<bb::rhi::format, bb::rhi::pipeline[7]> composites;
 	static bb::rhi::pipeline_layout layout3d_moments;
 
-	static constexpr bb::rhi::format formats[5] = { bb::rhi::format::rgba16f, bb::rhi::format::r32f, bb::rhi::format::rgba16f, bb::rhi::format::rgba16f, bb::rhi::format::rgba32f };
+	static constexpr bb::rhi::format formats[5] = {bb::rhi::format::rgba16f, bb::rhi::format::r32f, bb::rhi::format::rgba16f, bb::rhi::format::rgba16f, bb::rhi::format::rgba32f};
 
 	// The layout of the passes over the picture: they read the group of the sums.
-	static void create_set_layout()
-	{
+	static void create_set_layout() {
 		bb::rhi::layout_desc desc;
-		desc.sets[0]   = bb::rhi::group_kind::images8;
+		desc.sets[0] = bb::rhi::group_kind::images8;
 		desc.set_count = 1;
-		layout         = bb::rhi::get_layout(desc);
+		layout = bb::rhi::get_layout(desc);
 	}
 
-	static image_set& images_for(uint32_t width, uint32_t height)
-	{
+	static image_set& images_for(uint32_t width, uint32_t height) {
 		for (image_set& entry : cache) {
 			if (entry.images[0].image && (entry.width == width) && (entry.height == height)) {
 				return entry;
@@ -88,7 +87,7 @@ namespace bb::gfx::oit {
 					bb::rhi::set_group_image(entry.peel_depth_set[i], 0, uint64_t(entry.peel_depth[i].view), g.sampler_clamp, true);
 				}
 			}
-			entry.width  = width;
+			entry.width = width;
 			entry.height = height;
 			return entry;
 		}
@@ -96,8 +95,7 @@ namespace bb::gfx::oit {
 	}
 
 	// The passes over the picture for a target of the format: blend state is what makes each put its sums on it.
-	static bb::rhi::pipeline* composites_for(bb::rhi::format format)
-	{
+	static bb::rhi::pipeline* composites_for(bb::rhi::format format) {
 		auto found = composites.find(format);
 		if (found != composites.end()) {
 			return found->second;
@@ -105,25 +103,25 @@ namespace bb::gfx::oit {
 		create_set_layout();
 		bb::rhi::pipeline* made = composites[format];
 		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
-		const bool          eight    = (oit_slots() == 8);
+		const bool eight = (oit_slots() == 8);
 		// The shader of each mode: the four composites, the resolve of the slots, a layer of depth peeling and the accumulated layers.
-		const char* files[7]   = { "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs" };
-		const char* defines[7] = { "#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n" };
+		const char* files[7] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs"};
+		const char* defines[7] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n"};
 		for (int mode = 0; mode < 7; mode++) {
 			if (((mode == 4) && !oit_slots()) || ((mode >= 5) && !oit_peel())) {
 				continue;
 			}
-			bb::rhi::shader        fs = create_shader_source(files[mode], 'f', defines[mode]);
+			bb::rhi::shader fs = create_shader_source(files[mode], 'f', defines[mode]);
 			bb::rhi::pipeline_desc desc;
-			desc.vs                  = vs;
-			desc.fs                  = fs;
-			desc.layout              = layout;
-			desc.depth_unused        = true; // The pass of the scene has a depth attachment; it is not used here.
-			desc.attachments[0].fmt  = (format);
+			desc.vs = vs;
+			desc.fs = fs;
+			desc.layout = layout;
+			desc.depth_unused = true; // The pass of the scene has a depth attachment; it is not used here.
+			desc.attachments[0].fmt = (format);
 
 			// Alpha: the average color with the opacity as alpha. Multiply: what is there times the product. Add: what is there plus the sum.
 			bb::rhi::blend_state& blend = desc.attachments[0].blend;
-			blend.enable                = true;
+			blend.enable = true;
 			if ((mode == 3) || (mode == 0) || (mode == 4) || (mode == 5)) {
 				blend.src_color = bb::rhi::blend_factor::src_alpha;
 				blend.dst_color = bb::rhi::blend_factor::one_minus_src_alpha;
@@ -153,13 +151,13 @@ namespace bb::gfx::oit {
 		return made;
 	}
 } // namespace bb::gfx::oit
+
 using namespace bb::gfx::oit;
 
 namespace bb::gfx {
 	// PreloadShader 0: the passes that put the sums on the picture, for the targets of 3D (the buffers of Graphics, and RGBA8 textures),
 	// which are otherwise made at the first draw to a target of the format. With all, also the shaders of the other kinds.
-	void preload_oit(bool all)
-	{
+	void preload_oit(bool all) {
 		if (oit_active()) {
 			composites_for(bb::rhi::format::rgba8);
 			composites_for(g.buffer_format);
@@ -168,8 +166,8 @@ namespace bb::gfx {
 			}
 		}
 		if (all) {
-			static const char* const files[5]   = { "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs" };
-			static const char* const defines[5] = { "#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n" };
+			static const char* const files[5] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs"};
+			static const char* const defines[5] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n"};
 			for (int i = 0; i < 5; i++) {
 				destroy_shader(create_shader_source(files[i], 'f', defines[i]));
 			}
@@ -179,23 +177,22 @@ namespace bb::gfx {
 		}
 	}
 
-	bool oit_active()
-	{
+	bool oit_active() {
 		return asked != 0;
 	}
 
-	bool oit_moments()
-	{
+	bool oit_moments() {
 		return oit_active() && (asked == 2);
 	}
 
 	static void color_attachment(bb::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a);
 
 	// The samples per pixel that the slots use: 4 or 8 as asked, or what the driver can do for both color and depth, to sample and to draw to (0 if the kind is not asked for).
-	int oit_mode() { return asked; }
+	int oit_mode() {
+		return asked;
+	}
 
-	uint32_t oit_slots()
-	{
+	uint32_t oit_slots() {
 		if (!oit_active() || (asked < 3) || (asked > 4)) {
 			return 0;
 		}
@@ -208,21 +205,19 @@ namespace bb::gfx {
 	}
 
 	// The pass of the alpha-blended things for the slots: multisampled color (cleared to nothing) and depth (cleared to the far plane, which is 0).
-	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth)
-	{
+	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth) {
 		image_set& entry = images_for(width, height);
 		color_attachment(color[0], entry.slot_color, 0, 0, 0, 0);
 		color_attachment(color[1], entry.slot_weight, 0, 0, 0, 0);
 		barrier(entry.slot_depth.image, entry.slot_depth_layout, bb::rhi::image_state::depth_target, true);
 		entry.slot_depth_layout = bb::rhi::image_state::depth_target;
-		*depth                  = bb::rhi::pass_attachment();
-		depth->view             = uint64_t(entry.slot_depth.view);
-		depth->load             = bb::rhi::load_op::clear;
-		depth->clear[0]         = 0.0f;
+		*depth = bb::rhi::pass_attachment();
+		depth->view = uint64_t(entry.slot_depth.view);
+		depth->load = bb::rhi::load_op::clear;
+		depth->clear[0] = 0.0f;
 	}
 
-	void oit_slots_to_sampled(uint32_t width, uint32_t height)
-	{
+	void oit_slots_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
 		transition(entry.slot_color, bb::rhi::image_state::sampled);
 		transition(entry.slot_weight, bb::rhi::image_state::sampled);
@@ -230,44 +225,39 @@ namespace bb::gfx {
 		entry.slot_depth_layout = bb::rhi::image_state::depth_read;
 	}
 
-	bool oit_peel()
-	{
+	bool oit_peel() {
 		return oit_active() && (asked == 5);
 	}
 
-	uint32_t oit_peel_layers()
-	{
+	uint32_t oit_peel_layers() {
 		return 128;
 	}
 
 	// A layer of the peeling: the color is cleared to nothing and the depth to the nearest value, so that what no layer wrote to stays out of the next layers.
 	// The layers alternate between the two depth images; the first one is tested against the depth of the scene (the caller binds that).
-	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth)
-	{
-		image_set&     entry = images_for(width, height);
-		const uint32_t now   = layer & 1;
+	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth) {
+		image_set& entry = images_for(width, height);
+		const uint32_t now = layer & 1;
 		color_attachment(*color, entry.peel_color, 0, 0, 0, 0);
 		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], bb::rhi::image_state::depth_target, true);
-		entry.peel_depth_layout[now]   = bb::rhi::image_state::depth_target;
-		*depth                         = bb::rhi::pass_attachment();
-		depth->view                    = uint64_t(entry.peel_depth[now].view);
-		depth->load                    = bb::rhi::load_op::clear;
-		depth->clear[0]                = 1.0f;
+		entry.peel_depth_layout[now] = bb::rhi::image_state::depth_target;
+		*depth = bb::rhi::pass_attachment();
+		depth->view = uint64_t(entry.peel_depth[now].view);
+		depth->load = bb::rhi::load_op::clear;
+		depth->clear[0] = 1.0f;
 		return (layer > 0) ? entry.peel_depth_set[now ^ 1] : bb::rhi::binding_group();
 	}
 
-	void oit_peel_to_sampled(uint32_t width, uint32_t height, uint32_t layer)
-	{
-		image_set&     entry = images_for(width, height);
-		const uint32_t now   = layer & 1;
+	void oit_peel_to_sampled(uint32_t width, uint32_t height, uint32_t layer) {
+		image_set& entry = images_for(width, height);
+		const uint32_t now = layer & 1;
 		transition(entry.peel_color, bb::rhi::image_state::sampled);
 		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], bb::rhi::image_state::depth_read, true);
 		entry.peel_depth_layout[now] = bb::rhi::image_state::depth_read;
 	}
 
 	// The layers are blended, from the farthest to the nearest, into a float image of their own (the 8 bits of the picture would round every layer).
-	void oit_accumulate_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* out)
-	{
+	void oit_accumulate_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* out) {
 		image_set& entry = images_for(width, height);
 		color_attachment(*out, entry.images[0], 0, 0, 0, 0);
 		if (layer > 0) {
@@ -276,58 +266,52 @@ namespace bb::gfx {
 	}
 
 	// Blends the layer into the accumulated layers: inside a pass that draws to them.
-	void oit_composite_layer(uint32_t width, uint32_t height)
-	{
+	void oit_composite_layer(uint32_t width, uint32_t height) {
 		bb::rhi::pipeline* pipelines = composites_for(bb::rhi::format::rgba32f);
-		image_set&  entry     = images_for(width, height);
+		image_set& entry = images_for(width, height);
 		bb::rhi::bind_group(layout, 0, entry.set);
 		bb::rhi::bind_pipeline(pipelines[5], bb::rhi::format::undefined);
 		bb::rhi::draw(3, 1, 0, 0);
 	}
 
-	void oit_accumulated_to_sampled(uint32_t width, uint32_t height)
-	{
+	void oit_accumulated_to_sampled(uint32_t width, uint32_t height) {
 		transition(images_for(width, height).images[0], bb::rhi::image_state::sampled);
 	}
 
 	// Puts the accumulated layers on the picture, once: inside a pass that draws to a target of the format.
-	void oit_composite_accumulated(bb::rhi::format format, uint32_t width, uint32_t height)
-	{
+	void oit_composite_accumulated(bb::rhi::format format, uint32_t width, uint32_t height) {
 		bb::rhi::pipeline* pipelines = composites_for(format);
-		image_set&  entry     = images_for(width, height);
+		image_set& entry = images_for(width, height);
 		bb::rhi::bind_group(layout, 0, entry.set);
 		bb::rhi::bind_pipeline(pipelines[6], bb::rhi::format::undefined);
 		bb::rhi::draw(3, 1, 0, 0);
 	}
 
 	// The 3D pipelines of the second pass of the moment based kind: they read the sums of the first (set 4) next to what the other 3D pipelines read.
-	bb::rhi::pipeline_layout oit_layout3d()
-	{
+	bb::rhi::pipeline_layout oit_layout3d() {
 		if (!layout3d_moments) {
 			create_set_layout();
 			bb::rhi::layout_desc desc;
-			desc.sets[0]   = bb::rhi::group_kind::texture;
-			desc.sets[1]   = bb::rhi::group_kind::scene;
-			desc.sets[2]   = bb::rhi::group_kind::entities;
-			desc.sets[3]   = bb::rhi::group_kind::texture;
-			desc.sets[4]   = bb::rhi::group_kind::images8;
+			desc.sets[0] = bb::rhi::group_kind::texture;
+			desc.sets[1] = bb::rhi::group_kind::scene;
+			desc.sets[2] = bb::rhi::group_kind::entities;
+			desc.sets[3] = bb::rhi::group_kind::texture;
+			desc.sets[4] = bb::rhi::group_kind::images8;
 			desc.set_count = 5;
 			layout3d_moments = bb::rhi::get_layout(desc);
 		}
 		return layout3d_moments;
 	}
 
-	bb::rhi::binding_group oit_moment_set(uint32_t width, uint32_t height)
-	{
+	bb::rhi::binding_group oit_moment_set(uint32_t width, uint32_t height) {
 		return images_for(width, height).set;
 	}
 
-	static void color_attachment(bb::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a)
-	{
+	static void color_attachment(bb::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a) {
 		transition(image, bb::rhi::image_state::color_target);
-		out          = bb::rhi::pass_attachment();
-		out.view     = uint64_t(image.view);
-		out.load     = bb::rhi::load_op::clear;
+		out = bb::rhi::pass_attachment();
+		out.view = uint64_t(image.view);
+		out.load = bb::rhi::load_op::clear;
 		out.clear[0] = r;
 		out.clear[1] = g_;
 		out.clear[2] = b;
@@ -336,8 +320,7 @@ namespace bb::gfx {
 
 	// Starts the pass of the blended things: the images are cleared to what no blended thing changes (nothing summed, all light
 	// remains, nothing multiplied) and become the color attachments, with the depth of the scene to test against.
-	void oit_attachments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4])
-	{
+	void oit_attachments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[1], 1, 1, 1, 1);
@@ -346,23 +329,20 @@ namespace bb::gfx {
 	}
 
 	// The first pass of the moment based kind: the optical depth and the moments, both start at 0.
-	void oit_attachments_moments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[2])
-	{
+	void oit_attachments_moments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[2]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[1], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[4], 0, 0, 0, 0);
 	}
 
-	void oit_moments_to_sampled(uint32_t width, uint32_t height)
-	{
+	void oit_moments_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
 		transition(entry.images[1], bb::rhi::image_state::sampled);
 		transition(entry.images[4], bb::rhi::image_state::sampled);
 	}
 
 	// The second pass of the moment based kind: what the layers add up to, and the multiplied and added colors. The image of the optical depth is not an attachment.
-	void oit_attachments_color(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4])
-	{
+	void oit_attachments_color(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
 		out[1] = bb::rhi::pass_attachment(); // Not an attachment: no view.
@@ -370,8 +350,7 @@ namespace bb::gfx {
 		color_attachment(out[3], entry.images[3], 0, 0, 0, 0);
 	}
 
-	void oit_to_sampled(uint32_t width, uint32_t height)
-	{
+	void oit_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
 		for (uint32_t i = 0; i < 4; i++) {
 			transition(entry.images[i], bb::rhi::image_state::sampled);
@@ -380,10 +359,9 @@ namespace bb::gfx {
 
 	// Puts the sums on the picture: inside a pass that draws to a target of the format, with the viewport and scissor of the scene.
 	// modes: the bits 0 (alpha), 1 (multiply) and 2 (add) of what was drawn.
-	void oit_composite(bb::rhi::format format, uint32_t width, uint32_t height, uint32_t modes)
-	{
+	void oit_composite(bb::rhi::format format, uint32_t width, uint32_t height, uint32_t modes) {
 		bb::rhi::pipeline* pipelines = composites_for(format);
-		image_set&  entry     = images_for(width, height);
+		image_set& entry = images_for(width, height);
 		bb::rhi::bind_group(layout, 0, entry.set);
 		for (int mode = 0; mode < 3; mode++) {
 			if (modes & (1u << mode)) {
@@ -393,8 +371,7 @@ namespace bb::gfx {
 		}
 	}
 
-	void oit_destroy()
-	{
+	void oit_destroy() {
 		if (bb::rhi::has_device()) {
 			for (image_set& entry : cache) {
 				for (gpu_image& image : entry.images) {
@@ -403,7 +380,7 @@ namespace bb::gfx {
 						image = gpu_image();
 					}
 				}
-				for (gpu_image* image : { &entry.slot_color, &entry.slot_depth, &entry.slot_weight, &entry.peel_color, &entry.peel_depth[0], &entry.peel_depth[1] }) {
+				for (gpu_image* image : {&entry.slot_color, &entry.slot_depth, &entry.slot_weight, &entry.peel_color, &entry.peel_depth[0], &entry.peel_depth[1]}) {
 					if (image->image) {
 						destroy_image(*image);
 						*image = gpu_image();
@@ -411,7 +388,7 @@ namespace bb::gfx {
 				}
 				entry.slot_depth_layout = bb::rhi::image_state::undefined;
 				entry.peel_depth_layout[0] = entry.peel_depth_layout[1] = bb::rhi::image_state::undefined;
-				for (bb::rhi::binding_group* set : { &entry.peel_depth_set[0], &entry.peel_depth_set[1], &entry.set }) {
+				for (bb::rhi::binding_group* set : {&entry.peel_depth_set[0], &entry.peel_depth_set[1], &entry.set}) {
 					bb::rhi::destroy_group(*set);
 					*set = bb::rhi::binding_group();
 				}
@@ -428,31 +405,29 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 extern "C" {
-// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).
-// It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
-void bb_graphics_order_independent_transparency(int32_t enable)
-{
-	int now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
-	if (now != asked) {
-		bool live = g.created && !g.headless;
-		if (live) {
-			// What was drawn since the last flush (a RenderWorld before Flip) was set up for the kind in use: it is recorded with that
-			// kind and its pipelines before they change, as the recording looks at the kind to pick them (else a pipeline of the new
-			// kind that was never made is bound).
-			flush();
-		}
-		asked = now;
-		if (live) {
-			rebuild_pipelines_3d(); // Dither 2 and this do not blend the same way.
-			oit_destroy(); // The images and the passes over the picture depend on the kind (the device is idle after the rebuild).
+	// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).
+	// It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
+	void bb_graphics_order_independent_transparency(int32_t enable) {
+		int now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
+		if (now != asked) {
+			bool live = g.created && !g.headless;
+			if (live) {
+				// What was drawn since the last flush (a RenderWorld before Flip) was set up for the kind in use: it is recorded with that
+				// kind and its pipelines before they change, as the recording looks at the kind to pick them (else a pipeline of the new
+				// kind that was never made is bound).
+				flush();
+			}
+			asked = now;
+			if (live) {
+				rebuild_pipelines_3d(); // Dither 2 and this do not blend the same way.
+				oit_destroy(); // The images and the passes over the picture depend on the kind (the device is idle after the rebuild).
+			}
 		}
 	}
-}
 
-// 1 if the graphics driver in use can add up blended things without their order (needs 4 color attachments of half floats, which every driver
-// that is able to run the 3D drawing has), else 0.
-int32_t bb_hw_order_independent_transparency(void)
-{
-	return 1;
-}
+	// 1 if the graphics driver in use can add up blended things without their order (needs 4 color attachments of half floats, which every driver
+	// that is able to run the 3D drawing has), else 0.
+	int32_t bb_hw_order_independent_transparency(void) {
+		return 1;
+	}
 }

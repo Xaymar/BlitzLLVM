@@ -16,10 +16,10 @@
 // is not touched, so ReadPixel, SaveBuffer and the like see what was drawn.
 
 #include <algorithm>
+#include <vector>
+#include "core/environment.h"
 #include "graphics/internal.hpp"
 #include "graphics/palette_search.hpp"
-#include "core/environment.h"
-#include <vector>
 
 using namespace bb::gfx;
 using blitzllvm::matrix4x4;
@@ -30,43 +30,42 @@ using blitzllvm::vector4;
 namespace bb::gfx::gamma {
 	static float working[3][256]; // What SetGamma changes and GammaRed and the others read.
 	static float applied[3][256]; // What UpdateGamma copied, which is shown.
-	static bool  ready   = false;
-	static bool  changed = true;  // The applied tables are not yet in the buffer of the GPU.
-	static uint32_t presented = 0;  // Presented pictures, which move the noise.
-	static int   dither_moves = 1;  // Whether the noise moves from frame to frame (DitherTemporal).
-	static int   bayer   = 0;     // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
-	static int   dither  = 0;     // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
-	static bool  camera_dither = false; // CameraDither turned a camera on: the 3D pipelines keep the code of the noise from then on, whatever Dither is.
+	static bool ready = false;
+	static bool changed = true; // The applied tables are not yet in the buffer of the GPU.
+	static uint32_t presented = 0; // Presented pictures, which move the noise.
+	static int dither_moves = 1; // Whether the noise moves from frame to frame (DitherTemporal).
+	static int bayer = 0; // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
+	static int dither = 0; // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
+	static bool camera_dither = false; // CameraDither turned a camera on: the 3D pipelines keep the code of the noise from then on, whatever Dither is.
 
 	// The palette of a Graphics with a depth of 8: the colors that can be shown, and the nearest of them for every color of 6 bits per channel (the lookup texture).
-	static uint8_t         palette[256][3];
-	static bool            palette_ready   = false;
-	static bool            palette_changed = true; // The lookup texture does not have the palette yet.
-	static palette_search  palette_tree;           // Finds the nearest color of the palette; palette_prepare builds it.
-	static bool            palette_dirty = true;   // The palette changed since palette_prepare looked at it.
-	static vector3 palette_steps;       // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
+	static uint8_t palette[256][3];
+	static bool palette_ready = false;
+	static bool palette_changed = true; // The lookup texture does not have the palette yet.
+	static palette_search palette_tree; // Finds the nearest color of the palette; palette_prepare builds it.
+	static bool palette_dirty = true; // The palette changed since palette_prepare looked at it.
+	static vector3 palette_steps; // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
 	static bb::rhi::pipeline_layout palette_layout;
 	static bb::rhi::pipeline palette_pipeline;
-	static gpu_image        palette_lookup;
-	static bb::rhi::binding_group  palette_set;
+	static gpu_image palette_lookup;
+	static bb::rhi::binding_group palette_set;
 
 	static bb::rhi::pipeline_layout layout;
 	static bb::rhi::pipeline pipeline;
 	static bb::rhi::pipeline pipeline_float; // The same for a picture in 16 bit floating point, for a window in HDR.
-	static bool  noise_uploaded = false;     // Whether the first row of the table says that the noise is on.
+	static bool noise_uploaded = false; // Whether the first row of the table says that the noise is on.
 	static bb::rhi::gpu_buffer table_buffer;
-	static float*           table_mapped = nullptr;
-	static bb::rhi::binding_group  table_set;
-	static bb::rhi::binding_group  front_set;
-	static uint64_t         front_view   = 0; // What front_set samples.
-	static gpu_image        shown;                         // The front buffer through the tables.
+	static float* table_mapped = nullptr;
+	static bb::rhi::binding_group table_set;
+	static bb::rhi::binding_group front_set;
+	static uint64_t front_view = 0; // What front_set samples.
+	static gpu_image shown; // The front buffer through the tables.
 
 	static bb::rhi::gpu_buffer dump_buffer;
-	static uint8_t*       dump_mapped = nullptr;
-	static uint32_t       dump_size   = 0;
+	static uint8_t* dump_mapped = nullptr;
+	static uint32_t dump_size = 0;
 
-	static const char* dump_path()
-	{
+	static const char* dump_path() {
 #if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_PRESENT");
 		return (path && path[0]) ? path : nullptr;
@@ -75,8 +74,7 @@ namespace bb::gfx::gamma {
 #endif
 	}
 
-	static void need_gamma()
-	{
+	static void need_gamma() {
 		if (!ready) {
 			ready = true;
 			for (uint32_t c = 0; c < 3; c++) {
@@ -88,8 +86,7 @@ namespace bb::gfx::gamma {
 	}
 
 	// All the colors there are with 3 bits of red and green and 2 of blue, from 0,0,0 to 255,255,255, with the blue in the lowest 2 bits of the index.
-	static void default_palette()
-	{
+	static void default_palette() {
 		for (uint32_t i = 0; i < 256; i++) {
 			palette[i][0] = uint8_t(((i >> 5) * 255 + 3) / 7);
 			palette[i][1] = uint8_t((((i >> 2) & 7) * 255 + 3) / 7);
@@ -98,8 +95,7 @@ namespace bb::gfx::gamma {
 		palette_dirty = true;
 	}
 
-	static void palette_prepare()
-	{
+	static void palette_prepare() {
 		if (!palette_ready) {
 			palette_ready = true;
 			default_palette();
@@ -111,7 +107,7 @@ namespace bb::gfx::gamma {
 		// The noise of a channel is the average gap between the values it has: a palette with 8 values of red has gaps of 36.4.
 		for (uint32_t c = 0; c < 3; c++) {
 			bool seen[256] = {};
-			int  count     = 0;
+			int count = 0;
 			for (uint32_t i = 0; i < 256; i++) {
 				if (!seen[palette[i][c]]) {
 					seen[palette[i][c]] = true;
@@ -124,19 +120,18 @@ namespace bb::gfx::gamma {
 	}
 
 	// The lookup texture: for every color of 6 bits per channel, the color of the palette that is nearest to the middle of it.
-	static void update_palette_lookup()
-	{
+	static void update_palette_lookup() {
 		std::vector<uint8_t> pixels(size_t(4096) * 68 * 4);
 		for (uint32_t z = 0; z < 64; z++) {
 			for (uint32_t y = 0; y < 64; y++) {
 				for (uint32_t x = 0; x < 64; x++) {
-					uint8_t rgb[3] = { uint8_t((x * 255 + 31) / 63), uint8_t((y * 255 + 31) / 63), uint8_t((z * 255 + 31) / 63) };
-					int     index  = palette_nearest(rgb[0], rgb[1], rgb[2]);
-					uint8_t* out   = &pixels[(size_t(y) * 4096 + size_t(z) * 64 + size_t(x)) * 4];
-					out[0]         = palette[index][0];
-					out[1]         = palette[index][1];
-					out[2]         = palette[index][2];
-					out[3]         = 255;
+					uint8_t rgb[3] = {uint8_t((x * 255 + 31) / 63), uint8_t((y * 255 + 31) / 63), uint8_t((z * 255 + 31) / 63)};
+					int index = palette_nearest(rgb[0], rgb[1], rgb[2]);
+					uint8_t* out = &pixels[(size_t(y) * 4096 + size_t(z) * 64 + size_t(x)) * 4];
+					out[0] = palette[index][0];
+					out[1] = palette[index][1];
+					out[2] = palette[index][2];
+					out[3] = 255;
 				}
 			}
 		}
@@ -167,7 +162,7 @@ namespace bb::gfx::gamma {
 		}
 		std::sort(colors.begin(), colors.end());
 		size_t distinct = size_t(std::unique(colors.begin(), colors.end()) - colors.begin());
-		bool   grid     = (levels[0].size() * levels[1].size() * levels[2].size() == distinct);
+		bool grid = (levels[0].size() * levels[1].size() * levels[2].size() == distinct);
 		gap_row[4] = grid ? 255 : 0;
 		gap_row[7] = 255;
 		if (grid) {
@@ -194,13 +189,11 @@ namespace bb::gfx::gamma {
 		palette_changed = false;
 	}
 
-	static float clamp_gamma(float value)
-	{
+	static float clamp_gamma(float value) {
 		return value < 0 ? 0 : (value > 255 ? 255 : value);
 	}
 
-	static bool is_identity()
-	{
+	static bool is_identity() {
 		for (uint32_t c = 0; c < 3; c++) {
 			for (uint32_t i = 0; i < 256; i++) {
 				if (applied[c][i] != float(i)) {
@@ -212,38 +205,36 @@ namespace bb::gfx::gamma {
 	}
 
 	// The pipeline for a depth of 8: the same inputs as the other one, and the lookup texture of the palette as a third set.
-	static void create_palette_resources()
-	{
+	static void create_palette_resources() {
 		bb::rhi::layout_desc desc;
-		desc.sets[0]     = bb::rhi::group_kind::texture;
-		desc.sets[1]     = bb::rhi::group_kind::scene;
-		desc.sets[2]     = bb::rhi::group_kind::texture;
-		desc.set_count   = 3;
-		desc.push_size   = 5 * sizeof(float); // The noise, and the Bayer pattern.
+		desc.sets[0] = bb::rhi::group_kind::texture;
+		desc.sets[1] = bb::rhi::group_kind::scene;
+		desc.sets[2] = bb::rhi::group_kind::texture;
+		desc.set_count = 3;
+		desc.push_size = 5 * sizeof(float); // The noise, and the Bayer pattern.
 		desc.push_stages = bb::rhi::stage_fragment;
-		palette_layout   = bb::rhi::get_layout(desc);
+		palette_layout = bb::rhi::get_layout(desc);
 
 		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f', "#define BB_PALETTE 1\n");
-		palette_pipeline  = create_fullscreen_pipeline(vs, fs, palette_layout, bb::rhi::format::rgba8);
+		palette_pipeline = create_fullscreen_pipeline(vs, fs, palette_layout, bb::rhi::format::rgba8);
 		destroy_shader(vs);
 		destroy_shader(fs);
 	}
 
-	static void create_resources()
-	{
+	static void create_resources() {
 		bb::rhi::layout_desc desc; // A sampled image, and a uniform buffer.
-		desc.sets[0]     = bb::rhi::group_kind::texture;
-		desc.sets[1]     = bb::rhi::group_kind::scene;
-		desc.set_count   = 2;
-		desc.push_size   = 5 * sizeof(float); // Where the noise is this frame, and the Bayer pattern.
+		desc.sets[0] = bb::rhi::group_kind::texture;
+		desc.sets[1] = bb::rhi::group_kind::scene;
+		desc.set_count = 2;
+		desc.push_size = 5 * sizeof(float); // Where the noise is this frame, and the Bayer pattern.
 		desc.push_stages = bb::rhi::stage_fragment;
-		layout           = bb::rhi::get_layout(desc);
+		layout = bb::rhi::get_layout(desc);
 
 		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f');
-		pipeline          = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba8);
-		pipeline_float    = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
+		pipeline = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba8);
+		pipeline_float = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
 		destroy_shader(vs);
 		destroy_shader(fs);
 
@@ -258,71 +249,63 @@ namespace bb::gfx::gamma {
 		allocate_descriptor(front_set);
 	}
 } // namespace bb::gfx::gamma
+
 using namespace bb::gfx::gamma;
 
 namespace bb::gfx {
 	// Whether the noise of Dither moves from picture to picture (DitherTemporal), which it does by default.
-	bool dither_temporal()
-	{
+	bool dither_temporal() {
 		return dither_moves != 0;
 	}
 
 	// How far the noise is moved in the picture that is made now: 0 when it stays where it is.
-	static float dither_shift()
-	{
+	static float dither_shift() {
 		return dither_temporal() ? 5.588238f * float(presented % 64u) : 0.0f;
 	}
 
-	float dither_code()
-	{
+	float dither_code() {
 		return (dither > 0) ? 1.0f + dither_shift() : 0.0f;
 	}
 
-	float dither_code(int camera_mode)
-	{
+	float dither_code(int camera_mode) {
 		int level = (camera_mode < 0) ? dither : camera_mode;
 		return (level > 0) ? 1.0f + dither_shift() : 0.0f;
 	}
 
-	bool dither_pipelines()
-	{
+	bool dither_pipelines() {
 		return (dither > 0) || camera_dither;
 	}
 
-	void camera_dither_on()
-	{
+	void camera_dither_on() {
 		if (camera_dither) {
 			return;
 		}
-		bool was      = dither_pipelines();
+		bool was = dither_pipelines();
 		camera_dither = true;
 		if (!was && g.created && !g.headless) {
 			rebuild_pipelines_3d(); // The pipelines did not have the code of the noise.
 		}
 	}
 
-	int bayer_levels()
-	{
+	int bayer_levels() {
 		return bayer;
 	}
 
 	// The Bayer pattern is moved diagonally every frame and its ranks of thresholds rotate by one, which are made here as they
 	// are exact integers (see bb_bayer_offset in shaders/dither.bbs). Without DitherTemporal the picture stays.
-	void dither_steps(float out[3])
-	{
+	void dither_steps(float out[3]) {
 		if (bayer <= 0) {
 			return;
 		}
-		uint32_t frame  = dither_temporal() ? presented : 0;
+		uint32_t frame = dither_temporal() ? presented : 0;
 		uint32_t colors = 1u << (2 * bayer);
-		out[0]          = float(frame % uint32_t(bayer));
-		out[1]          = float(frame % uint32_t(bayer / 2 > 1 ? bayer / 2 : 1));
-		out[2]          = float(frame % colors);
+		out[0] = float(frame % uint32_t(bayer));
+		out[1] = float(frame % uint32_t(bayer / 2 > 1 ? bayer / 2 : 1));
+		out[2] = float(frame % colors);
 	}
 
 	// The 3D pipelines read the lookup texture, so a Graphics of depth 8 has it before the first one is made.
-	void ensure_palette_lookup()
-	{
+	void ensure_palette_lookup() {
 		if ((g.buffer_depth == 8) && !palette_lookup.image) {
 			palette_prepare();
 			update_palette_lookup();
@@ -330,18 +313,15 @@ namespace bb::gfx {
 	}
 
 	// The lookup texture, or the white one where there is no palette (the shaders of 3D still read it, but only use it with a palette).
-	uint64_t palette_lookup_view()
-	{
+	uint64_t palette_lookup_view() {
 		return palette_lookup.image ? palette_lookup.view : g.textures[TEXTURE_WHITE].view;
 	}
 
-	bool palette_mode()
-	{
+	bool palette_mode() {
 		return g.created && (g.buffer_depth == 8);
 	}
 
-	void prepare_palette()
-	{
+	void prepare_palette() {
 		if (palette_mode() && !g.headless && (palette_changed || !palette_lookup.image)) {
 			palette_prepare();
 			update_palette_lookup();
@@ -349,22 +329,20 @@ namespace bb::gfx {
 		}
 	}
 
-	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue)
-	{
+	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue) {
 		palette_prepare();
 		return palette_tree.nearest(red, green, blue);
 	}
 
-	void palette_snap(uint8_t* rgba, size_t count)
-	{
+	void palette_snap(uint8_t* rgba, size_t count) {
 		palette_prepare();
 		uint32_t last_in = 0xFFFFFFFFu, last_out = 0;
 		for (size_t i = 0; i < count; i++) {
 			uint32_t key = uint32_t(rgba[i * 4 + 0]) | (uint32_t(rgba[i * 4 + 1]) << 8) | (uint32_t(rgba[i * 4 + 2]) << 16);
 			if (key != last_in) {
 				int index = palette_nearest(rgba[i * 4 + 0], rgba[i * 4 + 1], rgba[i * 4 + 2]);
-				last_in   = key;
-				last_out  = uint32_t(palette[index][0]) | (uint32_t(palette[index][1]) << 8) | (uint32_t(palette[index][2]) << 16);
+				last_in = key;
+				last_out = uint32_t(palette[index][0]) | (uint32_t(palette[index][1]) << 8) | (uint32_t(palette[index][2]) << 16);
 			}
 			rgba[i * 4 + 0] = uint8_t(last_out);
 			rgba[i * 4 + 1] = uint8_t(last_out >> 8);
@@ -372,14 +350,12 @@ namespace bb::gfx {
 		}
 	}
 
-	bool gamma_plain()
-	{
+	bool gamma_plain() {
 		need_gamma();
 		return is_identity() && !palette_mode(); // Dither is no matter here: the HDR pass adds its own noise, for the bit depth of the display.
 	}
 
-	gpu_image* apply_gamma(gpu_image& front)
-	{
+	gpu_image* apply_gamma(gpu_image& front) {
 		need_gamma();
 		bool identity = is_identity();
 		// A buffer of more than 8 bits per channel is always converted here, so that the picture is RGBA8 and Dither has something to hide.
@@ -401,7 +377,7 @@ namespace bb::gfx {
 		bool noise = (dither > 0) && !packed_layout_of(front.format) && !palettized && !floating;
 		if (noise != noise_uploaded) {
 			noise_uploaded = noise;
-			changed        = true;
+			changed = true;
 		}
 		if (changed) {
 			changed = false;
@@ -432,13 +408,13 @@ namespace bb::gfx {
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(shown.view);
 		pass.colors[0].load = bb::rhi::load_op::dont_care;
-		pass.color_count    = 1;
-		pass.width          = shown.width;
-		pass.height         = shown.height;
-		pass.viewport[2]    = float(shown.width);
-		pass.viewport[3]    = float(shown.height);
-		pass.scissor.w      = int32_t(shown.width);
-		pass.scissor.h      = int32_t(shown.height);
+		pass.color_count = 1;
+		pass.width = shown.width;
+		pass.height = shown.height;
+		pass.viewport[2] = float(shown.width);
+		pass.viewport[3] = float(shown.height);
+		pass.scissor.w = int32_t(shown.width);
+		pass.scissor.h = int32_t(shown.height);
 		bb::rhi::begin_pass(pass);
 		bb::rhi::pipeline_layout used = palettized ? palette_layout : layout;
 		bb::rhi::bind_pipeline(palettized ? palette_pipeline : (floating ? pipeline_float : pipeline), bb::rhi::format::undefined);
@@ -449,7 +425,7 @@ namespace bb::gfx {
 			bb::rhi::bind_group(used, 2, palette_set);
 		}
 		// The noise moves every frame (and repeats after 64): the same offset is added to x and y. It stays with DitherTemporal 0.
-		float push[5] = { dither_shift(), 0, 0, 0, float(bayer) }; // Then the steps and levels of the Bayer pattern.
+		float push[5] = {dither_shift(), 0, 0, 0, float(bayer)}; // Then the steps and levels of the Bayer pattern.
 		dither_steps(push + 1);
 		presented++;
 		bb::rhi::push_constants(used, bb::rhi::stage_fragment, 0, sizeof(push), push);
@@ -468,7 +444,7 @@ namespace bb::gfx {
 				bb::rhi::create_buffer(dump_buffer, size, bb::rhi::transfer_destination, bb::rhi::memory::mapped);
 				mapped = dump_buffer.mapped;
 				dump_mapped = static_cast<uint8_t*>(mapped);
-				dump_size   = size;
+				dump_size = size;
 			}
 			bb::rhi::buffer_image_copy copy;
 			copy.w = shown.width;
@@ -479,8 +455,7 @@ namespace bb::gfx {
 	}
 
 	// For tests: what was shown, as a PPM, which is written before the program goes on.
-	void gamma_after_present()
-	{
+	void gamma_after_present() {
 		if (!dump_path() || !dump_mapped) {
 			return;
 		}
@@ -499,12 +474,11 @@ namespace bb::gfx {
 		rename(temporary, dump_path());
 	}
 
-	void destroy_gamma()
-	{
+	void destroy_gamma() {
 		destroy_image(shown);
 		if (dump_buffer) {
 			bb::rhi::destroy_buffer(dump_buffer);
-			dump_size   = 0;
+			dump_size = 0;
 		}
 		if (palette_lookup.image) {
 			wait_gpu();
@@ -516,8 +490,8 @@ namespace bb::gfx {
 			bb::rhi::destroy_pipeline(palette_pipeline);
 			palette_layout = bb::rhi::pipeline_layout();
 			palette_pipeline = bb::rhi::pipeline();
-			palette_set      = bb::rhi::binding_group();
-			palette_changed  = true;
+			palette_set = bb::rhi::binding_group();
+			palette_changed = true;
 		}
 		if (pipeline) {
 			bb::rhi::destroy_pipeline(pipeline);
@@ -525,145 +499,136 @@ namespace bb::gfx {
 			pipeline_float = bb::rhi::pipeline();
 			layout = bb::rhi::pipeline_layout();
 			bb::rhi::destroy_buffer(table_buffer);
-			pipeline   = bb::rhi::pipeline();
+			pipeline = bb::rhi::pipeline();
 			front_view = 0;
-			changed    = true;
+			changed = true;
 		}
 	}
 } // namespace bb::gfx
 
 extern "C" {
 
-// Rounded to what the picture can show only when it is shown, so that the tables keep what was set. The values are
-// the 0 to 255 of a color, but fractions count.
-void bb_set_gamma(int32_t source_red, int32_t source_green, int32_t source_blue, float red, float green, float blue)
-{
-	need_gamma();
-	working[0][source_red & 255]   = clamp_gamma(red);
-	working[1][source_green & 255] = clamp_gamma(green);
-	working[2][source_blue & 255]  = clamp_gamma(blue);
-}
-
-// Dither: the picture of the window gets temporal Interleaved Gradient Noise of half a step of 8 bits when it is shown, so that
-// what the gamma tables and rounding do to a gradient is not seen as bands. 3D drawing gets it before its colors are rounded
-// to the buffer. Any value above 1 is 1. Takes effect with the next picture that is shown.
-void bb_dither(int32_t enable)
-{
-	int level = (enable == 0) ? 0 : 1; // Every other value is on, as it was.
-	if (level != dither) {
-		bool was = dither_pipelines();
-		dither   = level;
-		changed  = true;
-		if ((was != dither_pipelines()) && g.created && !g.headless) {
-			rebuild_pipelines_3d(); // Whether the shader has the code of the noise is a constant of the pipelines.
-		}
+	// Rounded to what the picture can show only when it is shown, so that the tables keep what was set. The values are
+	// the 0 to 255 of a color, but fractions count.
+	void bb_set_gamma(int32_t source_red, int32_t source_green, int32_t source_blue, float red, float green, float blue) {
+		need_gamma();
+		working[0][source_red & 255] = clamp_gamma(red);
+		working[1][source_green & 255] = clamp_gamma(green);
+		working[2][source_blue & 255] = clamp_gamma(blue);
 	}
-}
 
-// A BlitzLLVM extension: whether the noise of Dither moves from picture to picture (the default), which averages out over time,
-// or is the same pattern every time, which does not flicker when a picture is looked at on its own (a screenshot, a still scene).
-// It applies to the shown picture and 3D drawing, and takes effect with the next picture.
-void bb_dither_temporal(int32_t enable)
-{
-	dither_moves = (enable != 0) ? 1 : 0;
-}
-
-// DitherMode: what the noise of Dither is. 0 is temporal Interleaved Gradient Noise (the level does not count), 1 is a Bayer matrix
-// of 2^level pixels on a side (levels 1 to max_bayer_levels; a level outside of that is moved into it with a warning).
-void bb_dither_mode(int32_t mode, int32_t level)
-{
-	int levels = 0;
-	if (mode != 0) {
-		levels = (level < 1) ? 1 : ((level > max_bayer_levels) ? max_bayer_levels : level);
-		if (levels != level) {
-			fprintf(stderr, "warning: DitherMode: the level %d is not from 1 to %d, using %d.\n", level, max_bayer_levels, levels);
-		}
-	}
-	if (levels != bayer) {
-		bayer   = levels;
-		changed = true;
-		if (g.created && !g.headless) {
-			rebuild_pipelines_3d(); // The level is a constant of the pipelines.
-		}
-	}
-}
-
-// GraphicsPalette imagefile: the 256 colors that a Graphics with a depth of 8 shows. The file is a picture of 16 by 16 pixels, read from the
-// top left to the right and then down, so that the pixel at x,y is the color with the number y * 16 + x. Without a file (an empty name)
-// the palette is the one of all colors with 3 bits of red and green and 2 of blue, from 0,0,0 to 255,255,255. It can be set before
-// Graphics, and takes effect with the next picture that is shown.
-void bb_graphics_palette(const char* file)
-{
-	palette_ready = true;
-	if (!file || !file[0]) {
-		default_palette();
-	} else {
-		SDL_Surface* loaded = load_surface(file);
-		if (!loaded) {
-			bb_runtime_error("GraphicsPalette: the picture could not be loaded.");
-			return;
-		}
-		SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
-		SDL_DestroySurface(loaded);
-		if (!rgba) {
-			bb_runtime_error("GraphicsPalette: the picture could not be read.");
-			return;
-		}
-		if ((rgba->w != 16) || (rgba->h != 16)) {
-			SDL_DestroySurface(rgba);
-			bb_runtime_error("GraphicsPalette: the picture has to be 16 by 16 pixels.");
-			return;
-		}
-		for (uint32_t y = 0; y < 16; y++) {
-			const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-			for (uint32_t x = 0; x < 16; x++) {
-				memcpy(palette[y * 16 + x], row + x * 4, 3);
+	// Dither: the picture of the window gets temporal Interleaved Gradient Noise of half a step of 8 bits when it is shown, so that
+	// what the gamma tables and rounding do to a gradient is not seen as bands. 3D drawing gets it before its colors are rounded
+	// to the buffer. Any value above 1 is 1. Takes effect with the next picture that is shown.
+	void bb_dither(int32_t enable) {
+		int level = (enable == 0) ? 0 : 1; // Every other value is on, as it was.
+		if (level != dither) {
+			bool was = dither_pipelines();
+			dither = level;
+			changed = true;
+			if ((was != dither_pipelines()) && g.created && !g.headless) {
+				rebuild_pipelines_3d(); // Whether the shader has the code of the noise is a constant of the pipelines.
 			}
 		}
-		palette_dirty = true;
-		SDL_DestroySurface(rgba);
 	}
-	palette_prepare();
-	palette_changed = true;
-	changed         = true;
-	if (g.created && !g.headless && palette_mode()) {
-		wait_gpu();
-		g.front_touched = true;
-		flush();
+
+	// A BlitzLLVM extension: whether the noise of Dither moves from picture to picture (the default), which averages out over time,
+	// or is the same pattern every time, which does not flicker when a picture is looked at on its own (a screenshot, a still scene).
+	// It applies to the shown picture and 3D drawing, and takes effect with the next picture.
+	void bb_dither_temporal(int32_t enable) {
+		dither_moves = (enable != 0) ? 1 : 0;
 	}
-}
 
-// Makes the tables count. The original also had them corrected for the calibration of the display, which a window
-// has no say in.
-void bb_update_gamma(int32_t calibrate)
-{
-	(void)calibrate;
-	need_gamma();
-	memcpy(applied, working, sizeof(applied));
-	changed = true;
-	if (g.created && !g.headless) {
-		// The window shows it at once, also if the program only draws to the front buffer.
-		wait_gpu();
-		g.front_touched = true;
-		flush();
+	// DitherMode: what the noise of Dither is. 0 is temporal Interleaved Gradient Noise (the level does not count), 1 is a Bayer matrix
+	// of 2^level pixels on a side (levels 1 to max_bayer_levels; a level outside of that is moved into it with a warning).
+	void bb_dither_mode(int32_t mode, int32_t level) {
+		int levels = 0;
+		if (mode != 0) {
+			levels = (level < 1) ? 1 : ((level > max_bayer_levels) ? max_bayer_levels : level);
+			if (levels != level) {
+				fprintf(stderr, "warning: DitherMode: the level %d is not from 1 to %d, using %d.\n", level, max_bayer_levels, levels);
+			}
+		}
+		if (levels != bayer) {
+			bayer = levels;
+			changed = true;
+			if (g.created && !g.headless) {
+				rebuild_pipelines_3d(); // The level is a constant of the pipelines.
+			}
+		}
 	}
-}
 
-float bb_gamma_red(int32_t index)
-{
-	need_gamma();
-	return working[0][index & 255];
-}
+	// GraphicsPalette imagefile: the 256 colors that a Graphics with a depth of 8 shows. The file is a picture of 16 by 16 pixels, read from the
+	// top left to the right and then down, so that the pixel at x,y is the color with the number y * 16 + x. Without a file (an empty name)
+	// the palette is the one of all colors with 3 bits of red and green and 2 of blue, from 0,0,0 to 255,255,255. It can be set before
+	// Graphics, and takes effect with the next picture that is shown.
+	void bb_graphics_palette(const char* file) {
+		palette_ready = true;
+		if (!file || !file[0]) {
+			default_palette();
+		} else {
+			SDL_Surface* loaded = load_surface(file);
+			if (!loaded) {
+				bb_runtime_error("GraphicsPalette: the picture could not be loaded.");
+				return;
+			}
+			SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
+			SDL_DestroySurface(loaded);
+			if (!rgba) {
+				bb_runtime_error("GraphicsPalette: the picture could not be read.");
+				return;
+			}
+			if ((rgba->w != 16) || (rgba->h != 16)) {
+				SDL_DestroySurface(rgba);
+				bb_runtime_error("GraphicsPalette: the picture has to be 16 by 16 pixels.");
+				return;
+			}
+			for (uint32_t y = 0; y < 16; y++) {
+				const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+				for (uint32_t x = 0; x < 16; x++) {
+					memcpy(palette[y * 16 + x], row + x * 4, 3);
+				}
+			}
+			palette_dirty = true;
+			SDL_DestroySurface(rgba);
+		}
+		palette_prepare();
+		palette_changed = true;
+		changed = true;
+		if (g.created && !g.headless && palette_mode()) {
+			wait_gpu();
+			g.front_touched = true;
+			flush();
+		}
+	}
 
-float bb_gamma_green(int32_t index)
-{
-	need_gamma();
-	return working[1][index & 255];
-}
+	// Makes the tables count. The original also had them corrected for the calibration of the display, which a window
+	// has no say in.
+	void bb_update_gamma(int32_t calibrate) {
+		(void)calibrate;
+		need_gamma();
+		memcpy(applied, working, sizeof(applied));
+		changed = true;
+		if (g.created && !g.headless) {
+			// The window shows it at once, also if the program only draws to the front buffer.
+			wait_gpu();
+			g.front_touched = true;
+			flush();
+		}
+	}
 
-float bb_gamma_blue(int32_t index)
-{
-	need_gamma();
-	return working[2][index & 255];
-}
+	float bb_gamma_red(int32_t index) {
+		need_gamma();
+		return working[0][index & 255];
+	}
+
+	float bb_gamma_green(int32_t index) {
+		need_gamma();
+		return working[1][index & 255];
+	}
+
+	float bb_gamma_blue(int32_t index) {
+		need_gamma();
+		return working[2][index & 255];
+	}
 }

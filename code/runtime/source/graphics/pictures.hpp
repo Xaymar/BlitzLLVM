@@ -13,9 +13,9 @@
 // Picture files: loading and decoding them, the codec libraries, loading on other threads, and compressed blocks.
 #pragma once
 
-#include "graphics/resources.hpp"
-#include "core/mapped_file.h"
 #include <string>
+#include "core/mapped_file.h"
+#include "graphics/resources.hpp"
 
 namespace bb::gfx {
 	/** Loads a picture file with SDL_image, and DDS files with our own decoder. The surface is for the caller to destroy. */
@@ -23,19 +23,20 @@ namespace bb::gfx {
 
 	/** A picture file that is either decoded (surface), or a DDS file whose blocks are kept as they are. */
 	struct picture {
-		SDL_Surface* surface   = nullptr;
-		block_format block     = block_format::none;
-		int          width     = 0, height = 0;
-		uint8_t*     blocks    = nullptr; // malloc'ed
-		size_t       size      = 0;       // All levels, one after the other, each of block_bytes(level size).
-		int          mips      = 1;       // How many levels of blocks the file has.
-		bool         has_alpha = false;   // Whether the picture has see-through pixels.
+		SDL_Surface* surface = nullptr;
+		block_format block = block_format::none;
+		int width = 0, height = 0;
+		uint8_t* blocks = nullptr; // malloc'ed
+		size_t size = 0; // All levels, one after the other, each of block_bytes(level size).
+		int mips = 1; // How many levels of blocks the file has.
+		bool has_alpha = false; // Whether the picture has see-through pixels.
 	};
+
 	/** Reads a file without decoding the blocks of a DDS file. Returns false if it cannot be read. */
 	bool load_picture(const char* file, picture& out);
 	/** The bytes of a picture file (to close with bb_unmap_file); the pictures inside glTF files are found as well. False if there are none.
-	    Mapped where it can be (see core/mapped_file.h); for a loader thread, copy = true reads it into memory, so the program may change or
-	    delete the file right after. */
+		Mapped where it can be (see core/mapped_file.h); for a loader thread, copy = true reads it into memory, so the program may change or
+		delete the file right after. */
 	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy);
 	/** PNG files of 16 bits per channel: SDL_image cuts them down to 8, so they are read with all of them (codecs/png16.cpp). */
 	bool png_has_16_bits(const uint8_t* data, size_t size);
@@ -50,19 +51,21 @@ namespace bb::gfx {
 	void report_missing_codec(const char* file);
 	/** A function of one of the opened codec libraries (WebP, JPEG XL, AVIF) by its name, or null. */
 	void* codec_symbol(const char* name);
+
 	/** The start of libjxl's JxlBasicInfo, declared here because its headers are not part of what the runtime is built with. The
 	 * structure is that of libjxl 0.x: it starts with the fields below, with room after them for the rest. */
 	struct jxl_basic_info {
-		int32_t  have_container;
+		int32_t have_container;
 		uint32_t xsize, ysize, bits_per_sample, exponent_bits_per_sample;
-		float    intensity_target, min_nits;
-		int32_t  relative_to_max_display;
-		float    linear_below;
-		int32_t  uses_original_profile, have_preview, have_animation, orientation;
+		float intensity_target, min_nits;
+		int32_t relative_to_max_display;
+		float linear_below;
+		int32_t uses_original_profile, have_preview, have_animation, orientation;
 		uint32_t num_color_channels, num_extra_channels, alpha_bits, alpha_exponent_bits;
-		int32_t  alpha_premultiplied;
-		uint8_t  rest[512];
+		int32_t alpha_premultiplied;
+		uint8_t rest[512];
 	};
+
 	/** Loading on other threads (graphics/async.cpp). Off, LoadTexture and LoadImage decode before they return. */
 	void async_set_loading(bool enabled);
 	/** Stops the loader threads, once nothing is waiting for them any more. */
@@ -79,15 +82,17 @@ namespace bb::gfx {
 	/** The decoded pixels of a picture. The surface is for the caller to destroy and the picture is empty afterwards. */
 	SDL_Surface* picture_surface(picture& p);
 	/** Finds the hull of sprites (see sprite_hull_compute) of a picture of compressed blocks, from its first level. */
-	void picture_sprite_hull(picture const& p, int flags, sprite_hull& hull);
+	void picture_sprite_hull(picture const & p, int flags, sprite_hull& hull);
 	void free_picture(picture& p);
+
 	/** An animated picture (GIF, animated WebP or AVIF) with its frames packed into a grid sheet. */
 	struct animation_sheet {
-		picture         sheet;
-		int             frames     = 0;
+		picture sheet;
+		int frames = 0;
 		int32_vector2_t frame_size = {};
-		int*            delays     = nullptr; // malloc'ed, one in milliseconds for each frame.
+		int* delays = nullptr; // malloc'ed, one in milliseconds for each frame.
 	};
+
 	/** Whether the file starts like a picture that can hold several frames. */
 	bool animation_possible(const uint8_t* data, size_t size);
 	/** Loads frames first..first+count-1 (count below 1 is all of the rest) of an animated file. 1 if it did, 0 if the file is not an animated picture, and -1 if it is but does not have those frames or they do not fit in a texture. */
@@ -102,5 +107,5 @@ namespace bb::gfx {
 	/** The format of an image of blocks. */
 	bb::rhi::format block_image_format(block_format format, bool srgb);
 	/** Uploads blocks into a new image and a descriptor set. With opaque the alpha is always 1. */
-	void upload_compressed(gpu_image& image, bb::rhi::binding_group& set, picture const& p, bb::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb = false, bool streamable = false);
+	void upload_compressed(gpu_image& image, bb::rhi::binding_group& set, picture const & p, bb::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb = false, bool streamable = false);
 } // namespace bb::gfx

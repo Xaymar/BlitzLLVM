@@ -23,21 +23,22 @@ namespace bb::gfx {
 	// which ReadPixelFast and WritePixelFast work on, and unlocking writes it back.
 	////////////////////////////////////////////////////////////////////////////////
 	struct locked_buffer {
-		bool       used    = false;
-		int        buffer  = 0;
+		bool used = false;
+		int buffer = 0;
 		target_ref region;
-		uint8_t*   pixels  = nullptr;
-		bool       changed = false;
-		int        bank    = 0; // The bank that LockedPixels made, which has the pixels the way BlitzPlus has them.
-		bb::rhi::format   format  = bb::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
+		uint8_t* pixels = nullptr;
+		bool changed = false;
+		int bank = 0; // The bank that LockedPixels made, which has the pixels the way BlitzPlus has them.
+		bb::rhi::format format = bb::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
 	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics/buffer_objects.cpp).
 	struct buffer_object {
 		bb_handle_header header{};
-		int32_t          buffer = 0;       // The number of the buffer.
-		locked_buffer*   lock   = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics/pixels.cpp).
+		int32_t buffer = 0; // The number of the buffer.
+		locked_buffer* lock = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics/pixels.cpp).
 	};
+
 	/** The object of a buffer number, made the first time it is asked for. Null for 0. */
 	buffer_object* buffer_object_for(int32_t buffer);
 	/** The number of the buffer of an object, 0 for Null; a runtime error if it was freed. `what` is the command. */
@@ -49,8 +50,7 @@ namespace bb::gfx {
 	// Shared state
 
 	/** A channel of R16G16B16A16 (half precision float) as 16 bits from 0 to 65535: values outside 0 to 1 (HDR) are clamped, as the integer views can't have them. */
-	inline uint16_t half_to_unorm16(uint16_t half)
-	{
+	inline uint16_t half_to_unorm16(uint16_t half) {
 		float value = bb_half_to_float(half);
 		if (!(value > 0.0f)) {
 			return 0; // Includes not a number.
@@ -59,35 +59,37 @@ namespace bb::gfx {
 	}
 
 	/** The other way around. */
-	inline uint16_t unorm16_to_half(uint16_t value)
-	{
+	inline uint16_t unorm16_to_half(uint16_t value) {
 		return bb_float_to_half(float(value) * (1.0f / 65535.0f));
 	}
 
 	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, 8 for R16G16B16A16 (half precision floats), and what the
-	    formats of CreateTexture with a format take (1 for R8 up to 16 for RGBA32F). */
+		formats of CreateTexture with a format take (1 for R8 up to 16 for RGBA32F). */
 	uint32_t pixel_bytes(bb::rhi::format format);
 	/** The formats that only CreateTexture with a format makes: fewer than four channels, or floats of 32 bits. Their pixels go through texel_to_float4 and float4_to_texel. */
 	bool is_ex_format(bb::rhi::format format);
 	/** Whether the channels of the format are floats (half or full precision), which are not limited to 0 to 1. */
 	bool is_float_format(bb::rhi::format format);
+
 	/** Whether pipelines are made for targets of the format itself: the buffers of Graphics (deeper or packed ones are only made for the format of the
-	    buffers that are open) and the formats of CreateTexture with a format. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
-	inline bool has_own_pipelines(bb::rhi::format format)
-	{
+		buffers that are open) and the formats of CreateTexture with a format. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
+	inline bool has_own_pipelines(bb::rhi::format format) {
 		// D32F: the 3D pipelines of a camera that draws only the depth (SetCameraDepthBuffer without SetCameraBuffer), without colour attachments.
 		return is_ex_format(format) || (format == bb::rhi::format::rgba16f) || (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::d32f);
 	}
+
 	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
 	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]);
 	/** The other way around: channels of 0 to 1 are limited to that and rounded, floats are stored as they are (half floats rounded to the nearest). */
 	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel);
+
 	/** How a buffer of 16, 15 or 12 bits keeps a pixel: the first bit and the number of bits of red, green, blue and alpha (0 bits is no alpha). Null for any other format. */
 	struct packed_layout {
 		bb::rhi::format format;
-		uint8_t  shift[4];
-		uint8_t  bits[4];
+		uint8_t shift[4];
+		uint8_t bits[4];
 	};
+
 	const packed_layout* packed_layout_of(bb::rhi::format format);
 	/** Reads pixels as RGBA8, or with native set as the image has them (R, G, B, A in the order of its format). */
 	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0, uint32_t level = 0);

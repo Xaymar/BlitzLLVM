@@ -15,11 +15,11 @@
 // worker threads. Whatever needs the picture waits for it, see texture_of and image_of.
 
 #include "core/affinity.h"
-#include "graphics/internal.hpp"
-#include "core/handle_check.h"
 #include "core/environment.h"
+#include "core/handle_check.h"
 #include "core/mpmc_queue.hpp"
 #include "core/wait_address.hpp"
+#include "graphics/internal.hpp"
 
 namespace bb::gfx {
 
@@ -27,13 +27,12 @@ namespace bb::gfx {
 		// The jobs, taken by the loader threads in order. A null job tells a loader thread to end. Waiting for a job happens on
 		// finished_count, which goes up with every job that is done, so nothing touches a job after it is done.
 		static bb::mpmc_queue<load_job*>* queue = nullptr;
-		static SDL_Thread*    workers[4]  = {};
-		static int            worker_count = 0;
-		static std::atomic<uint32_t> finished_count{ 0 };
-		static int            setting = 0; // AsyncLoading: 0 or 1.
+		static SDL_Thread* workers[4] = {};
+		static int worker_count = 0;
+		static std::atomic<uint32_t> finished_count{0};
+		static int setting = 0; // AsyncLoading: 0 or 1.
 
-		static int SDLCALL worker_main(void*)
-		{
+		static int SDLCALL worker_main(void*) {
 			bb_affinity_helper(1);
 			for (;;) {
 				load_job* job = queue->pop();
@@ -52,15 +51,14 @@ namespace bb::gfx {
 			}
 		}
 
-		static void start_workers()
-		{
+		static void start_workers() {
 			if (worker_count) {
 				return;
 			}
 			open_codec_libraries(); // The codecs are opened once, before more than one thread decodes.
 			// Programs that load a lot at once put in more than fits only after the threads got that far: push waits then.
-			queue       = new bb::mpmc_queue<load_job*>(4096);
-			int cores   = SDL_GetNumLogicalCPUCores() - 1;
+			queue = new bb::mpmc_queue<load_job*>(4096);
+			int cores = SDL_GetNumLogicalCPUCores() - 1;
 			worker_count = cores < 1 ? 1 : (cores > 4 ? 4 : cores);
 			for (int i = 0; i < worker_count; i++) {
 				workers[i] = SDL_CreateThread(worker_main, "BlitzLLVM loader", nullptr);
@@ -68,8 +66,7 @@ namespace bb::gfx {
 		}
 
 		// Sleeps until the job is done.
-		static void wait_done(load_job* job)
-		{
+		static void wait_done(load_job* job) {
 			for (;;) {
 				uint32_t seen = finished_count.load(std::memory_order_acquire);
 				if (job->state.load(std::memory_order_acquire) == 2) {
@@ -78,10 +75,9 @@ namespace bb::gfx {
 				address_wait(finished_count, seen);
 			}
 		}
-} // namespace async
+	} // namespace async
 
-	void async_shutdown()
-	{
+	void async_shutdown() {
 		if (!async::worker_count) {
 			return;
 		}
@@ -94,24 +90,23 @@ namespace bb::gfx {
 			async::workers[i] = nullptr;
 		}
 		delete async::queue;
-		async::queue        = nullptr;
+		async::queue = nullptr;
 		async::worker_count = 0;
 	}
 
-	void async_pump()
-	{
+	void async_pump() {
 		if (!async::worker_count) {
 			return;
 		}
 		// Nothing to do until a job is done, which most frames none is: the tables are not read for nothing. Jobs that failed stay in
 		// them (the error is for whoever uses the picture) and would be asked about every frame otherwise.
-		static uint32_t seen     = 0;
-		static bool     leftover = false;
-		uint32_t        done     = async::finished_count.load();
+		static uint32_t seen = 0;
+		static bool leftover = false;
+		uint32_t done = async::finished_count.load();
 		if ((done == seen) && !leftover) {
 			return;
 		}
-		seen     = done;
+		seen = done;
 		leftover = true; // Until the tables were read to their end.
 		// A frame spares about two milliseconds for uploads; what is left over is done by a later frame or by whatever needs it.
 		Uint64 limit = SDL_GetPerformanceCounter() + SDL_GetPerformanceFrequency() / 500;
@@ -141,8 +136,7 @@ namespace bb::gfx {
 		leftover = false;
 	}
 
-	const bool* async_block_support()
-	{
+	const bool* async_block_support() {
 		static bool known = false;
 		static bool ok[7] = {};
 		if (!known) {
@@ -154,42 +148,35 @@ namespace bb::gfx {
 		return ok;
 	}
 
-	bool async_loading()
-	{
+	bool async_loading() {
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
 			return false; // A debug build loads on the spot, so that a file that can't be loaded stops the program at the call that asked for it.
 		}
 		return async::setting == 1;
 	}
 
-	void async_set_loading(bool enabled)
-	{
+	void async_set_loading(bool enabled) {
 		async::setting = enabled ? 1 : 0;
 	}
 
-	void async_submit(load_job* job)
-	{
+	void async_submit(load_job* job) {
 		async::start_workers();
 		async::queue->push(job);
 	}
 
-	bool async_finished(load_job* job)
-	{
+	bool async_finished(load_job* job) {
 		return job->state.load(std::memory_order_acquire) == 2;
 	}
 
-	uint32_t async_finished_count()
-	{
+	uint32_t async_finished_count() {
 		return async::finished_count.load();
 	}
 
-	void async_wait(load_job* job)
-	{
+	void async_wait(load_job* job) {
 		async::wait_done(job);
 	}
 
-	void async_discard(load_job* job)
-	{
+	void async_discard(load_job* job) {
 		if (!job) {
 			return;
 		}

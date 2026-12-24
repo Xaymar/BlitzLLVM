@@ -83,8 +83,8 @@ namespace bb::gfx {
 	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
 	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth);
 	void oit_slots_to_sampled(uint32_t width, uint32_t height);
-	bool oit_peel();             // The exact reference (GraphicsOrderIndependentTransparency 5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
-	uint32_t oit_peel_layers();  // How many layers there are most (128).
+	bool oit_peel(); // The exact reference (GraphicsOrderIndependentTransparency 5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
+	uint32_t oit_peel_layers(); // How many layers there are most (128).
 	/** Starts layer `layer` of the peeling: a pass with the color of the layer (cleared to nothing) and the depth that the layer writes, and gives the set (for set 3) of the depth it has to be nearer than. */
 	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth);
 	void oit_peel_to_sampled(uint32_t width, uint32_t height, uint32_t layer);
