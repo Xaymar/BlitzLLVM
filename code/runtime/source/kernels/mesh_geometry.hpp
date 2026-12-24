@@ -19,28 +19,29 @@
 namespace bb {
 	/** Moves the vertices of a skinned surface to where its bones are (scene/animation.cpp, apply_pose). */
 	struct skin_job {
-		const vector3*   position; // The bind pose in the space of the model, one per vertex.
-		const vector3*   normal;
-		const uint32_t*  start;    // Where the weights of a vertex start, one more than there are vertices.
-		const int*       bone;     // Per weight: which of bones.
-		const float*     weight;
-		const matrix4x4* bones;    // From the bind pose into the space of the mesh, per bone.
-		const matrix4x4* unbound;  // For vertices without weight: from the space of the model into that of the mesh.
-		vertex3d*        out;
-		uint32_t         count;
-		vector3          box_lo;   // Set to the box around the moved vertices.
-		vector3          box_hi;
+		const vector3* position; // The bind pose in the space of the model, one per vertex.
+		const vector3* normal;
+		const uint32_t* start; // Where the weights of a vertex start, one more than there are vertices.
+		const int* bone; // Per weight: which of bones.
+		const float* weight;
+		const matrix4x4* bones; // From the bind pose into the space of the mesh, per bone.
+		const matrix4x4* unbound; // For vertices without weight: from the space of the model into that of the mesh.
+		vertex3d* out;
+		uint32_t count;
+		vector3 box_lo; // Set to the box around the moved vertices.
+		vector3 box_hi;
 	};
+
 	void kernel_skin(skin_job& job);
 	void kernel_skin_with(int tier, skin_job& job);
 
 	/** out[i] = left * right[i], for count matrices. */
-	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count);
-	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const& left, const matrix4x4* right, uint32_t count);
+	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
+	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
 
 	/** RotateMesh: turns the positions and the normals of count vertices by r. */
-	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const& r);
-	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const& r);
+	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const & r);
+	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r);
 
 	/** ScaleMesh: multiplies the positions by scale. PositionMesh: adds move. Normals are left as they are, as in the original. */
 	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale);
@@ -58,14 +59,15 @@ namespace bb {
 	 * (one per group, zero) are scratch space.
 	 */
 	struct smooth_normals_job {
-		vertex3d*       vertices;
-		uint32_t        count;
+		vertex3d* vertices;
+		uint32_t count;
 		const uint32_t* indices;
-		uint32_t        index_count;
+		uint32_t index_count;
 		const uint32_t* group;
-		float*          sums;
-		char*           hit;
+		float* sums;
+		char* hit;
 	};
-	void kernel_smooth_normals(smooth_normals_job const& job);
-	void kernel_smooth_normals_with(int tier, smooth_normals_job const& job);
-}
+
+	void kernel_smooth_normals(smooth_normals_job const & job);
+	void kernel_smooth_normals_with(int tier, smooth_normals_job const & job);
+} // namespace bb
