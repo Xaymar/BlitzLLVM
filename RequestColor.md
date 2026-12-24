@@ -29,7 +29,7 @@ Opens a color picker with three sliders and waits until the user presses OK or C
 
 ## Differences
 
-* The picker is drawn by the runtime inside the program's active window (in a window of its own where there is none) and is simpler than the Windows color dialog: three sliders and a preview, no palette and no custom colors. Return confirms and Escape cancels; the mouse counts in that window only.
+* The picker is drawn by the runtime inside the program's active window (in a window of its own where there is none or it is smaller than the picker, 340 by 190) and is simpler than the Windows color dialog: three sliders and a preview, no palette and no custom colors. Return confirms and Escape cancels; the mouse counts in that window only.
 
 ## Examples
 
