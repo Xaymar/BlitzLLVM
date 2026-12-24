@@ -13,30 +13,28 @@
 
 // Directories, copying and deleting, and what is in the file system.
 
-#include "files/internal.h"
+#include "core/mapped_file.h"
 #include "core/memory.h"
+#include "files/internal.h"
 #include "system/names.h"
 #include "text/cp1252.h"
-#include "core/mapped_file.h"
 
 #if !defined(_WIN32)
-#include <sys/stat.h>
+	#include <sys/stat.h>
 #endif
 
 // File system
 ////////////////////////////////////////////////////////////////////////////////
 // 0 if there is nothing, 1 for files and 2 for directories.
-int32_t bb_file_type(const char* path)
-{
-	char*   real   = bb_path(path);
+int32_t bb_file_type(const char* path) {
+	char* real = bb_path(path);
 	int32_t result = bb_name_type(real, NULL);
 	bb_free(real);
 	return result;
 }
 
-int32_t bb_file_size(const char* path)
-{
-	char*   real = bb_path(path);
+int32_t bb_file_size(const char* path) {
+	char* real = bb_path(path);
 	int64_t size = 0;
 	int32_t result = (bb_name_type(real, &size) == 1) ? (int32_t)size : 0;
 	bb_free(real);
@@ -45,10 +43,9 @@ int32_t bb_file_size(const char* path)
 
 // Copies through memory mappings (see core/mapped_file.h): a large file goes from the system's file cache into the new file's pages in one
 // copy, instead of 8 KiB reads and writes. The size of the new file is the size of the old one, so it is known before writing.
-void bb_copy_file(const char* from, const char* to)
-{
-	char*          source      = bb_path(from);
-	char*          destination = bb_path(to);
+void bb_copy_file(const char* from, const char* to) {
+	char* source = bb_path(from);
+	char* destination = bb_path(to);
 	bb_mapped_file in;
 	if (bb_map_file(source, &in)) {
 		int32_t same = 0;
@@ -67,20 +64,17 @@ void bb_copy_file(const char* from, const char* to)
 	bb_free(destination);
 }
 
-void bb_delete_file(const char* path)
-{
+void bb_delete_file(const char* path) {
 	char* real = bb_path(path);
 	bb_name_remove(real);
 	bb_free(real);
 }
 
-static void bb_make_one_dir(const char* real)
-{
+static void bb_make_one_dir(const char* real) {
 	bb_name_mkdir(real);
 }
 
-static int bb_is_dir_separator(char character)
-{
+static int bb_is_dir_separator(char character) {
 #if defined(_WIN32)
 	return (character == '/') || (character == '\\');
 #else
@@ -90,15 +84,14 @@ static int bb_is_dir_separator(char character)
 
 // Like the original, only the last folder is created: a missing parent makes it do nothing. With recursive set, the missing parents are
 // created first, from the outside in. Folders that exist (and the drive or root a path starts with) fail to be created and are skipped.
-void bb_create_dir(const char* path, int32_t recursive)
-{
+void bb_create_dir(const char* path, int32_t recursive) {
 	char* real = bb_path(path);
 	if (recursive) {
 		for (char* cursor = real; *cursor; cursor++) {
 			// A separator ends a parent, unless it ends the root (/ or C:\ ) or follows another one (a//b, or the start of \\server\share).
 			if (bb_is_dir_separator(*cursor) && (cursor != real) && !bb_is_dir_separator(cursor[-1]) && (cursor[-1] != ':') && cursor[1]) {
 				char separator = *cursor;
-				*cursor        = 0;
+				*cursor = 0;
 				bb_make_one_dir(real);
 				*cursor = separator;
 			}
@@ -108,15 +101,13 @@ void bb_create_dir(const char* path, int32_t recursive)
 	bb_free(real);
 }
 
-void bb_delete_dir(const char* path)
-{
+void bb_delete_dir(const char* path) {
 	char* real = bb_path(path);
 	bb_name_rmdir(real);
 	bb_free(real);
 }
 
-const char* bb_current_dir(void)
-{
+const char* bb_current_dir(void) {
 #if defined(_WIN32)
 	const char separator = '\\';
 #else
@@ -126,15 +117,15 @@ const char* bb_current_dir(void)
 	if (!current) {
 		return bb_copy("", 0);
 	}
-	size_t len    = strlen(current);
-	char*  buffer = (char*)bb_malloc_or_fail(len + 2);
+	size_t len = strlen(current);
+	char* buffer = (char*)bb_malloc_or_fail(len + 2);
 	memcpy(buffer, current, len);
 	bb_free(current);
 	if (len && (buffer[len - 1] != separator)) {
 		buffer[len++] = separator;
 	}
-	buffer[len]        = 0;
-	char*       name   = bb_system_to_program(buffer, len); // As the program knows names.
+	buffer[len] = 0;
+	char* name = bb_system_to_program(buffer, len); // As the program knows names.
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	bb_free(buffer);
@@ -147,10 +138,9 @@ void bb_shader_cache_use_folder(const char* folder);
 // ShaderCacheFolder path$: where the renderers keep the shaders they compiled, instead of the default folder.
 // A relative path counts from the current folder at the time of the call.
 // "" or "0" turns the cache off. Shaders compiled after the call use the new folder.
-void bb_shader_cache_folder(const char* path)
-{
-	const char* text   = bb_s(path);
-	size_t      length = strlen(text);
+void bb_shader_cache_folder(const char* path) {
+	const char* text = bb_s(path);
+	size_t length = strlen(text);
 	if (!length || !strcmp(text, "0")) {
 		bb_shader_cache_use_folder("");
 		return;
@@ -160,9 +150,9 @@ void bb_shader_cache_folder(const char* path)
 	if (absolute) {
 		folder = bb_path_utf8(text);
 	} else {
-		const char* dir      = bb_current_dir();
-		size_t      dir_size = strlen(dir);
-		char*       joined   = (char*)bb_malloc_or_fail(dir_size + length + 1);
+		const char* dir = bb_current_dir();
+		size_t dir_size = strlen(dir);
+		char* joined = (char*)bb_malloc_or_fail(dir_size + length + 1);
 		memcpy(joined, dir, dir_size);
 		memcpy(joined + dir_size, text, length + 1);
 		bb_str_free(dir);
@@ -173,8 +163,7 @@ void bb_shader_cache_folder(const char* path)
 	bb_free(folder);
 }
 
-void bb_change_dir(const char* path)
-{
+void bb_change_dir(const char* path) {
 	char* real = bb_path(path);
 	if (bb_name_chdir(real) != 0) {
 		// Nothing to do, like in Blitz.
@@ -183,12 +172,11 @@ void bb_change_dir(const char* path)
 }
 
 // Directories are listed one name at a time, starting with "." and "..", like Blitz does.
-int32_t bb_read_dir(const char* path)
-{
+int32_t bb_read_dir(const char* path) {
 	bb_stream stream;
 	memset(&stream, 0, sizeof(stream));
-	stream.kind       = BB_STREAM_DIR;
-	char* real        = bb_path(path);
+	stream.kind = BB_STREAM_DIR;
+	char* real = bb_path(path);
 	stream.dir_handle = bb_name_dir_open(real);
 	bb_free(real);
 	if (!stream.dir_handle) {
@@ -199,10 +187,9 @@ int32_t bb_read_dir(const char* path)
 
 // The name of the next entry of a directory, to be freed, or nothing if that was the last. MoreFiles looks at it before
 // NextFile gives it, so it waits in the user data of the stream until then.
-static char* bb_dir_advance(bb_stream* stream)
-{
+static char* bb_dir_advance(bb_stream* stream) {
 	if (stream->user) {
-		char* name   = (char*)stream->user;
+		char* name = (char*)stream->user;
 		stream->user = NULL;
 		return name;
 	}
@@ -215,8 +202,7 @@ static char* bb_dir_advance(bb_stream* stream)
 	return name;
 }
 
-const char* bb_next_file(int32_t handle)
-{
+const char* bb_next_file(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "NextFile");
 	if (stream->kind != BB_STREAM_DIR) {
 		bb_runtime_error("NextFile: this is not a directory.");
@@ -231,8 +217,7 @@ const char* bb_next_file(int32_t handle)
 }
 
 // Whether there is another entry in the directory for NextFile to give.
-int32_t bb_more_files(int32_t handle)
-{
+int32_t bb_more_files(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "MoreFiles");
 	if (stream->kind != BB_STREAM_DIR) {
 		bb_runtime_error("MoreFiles: this is not a directory.");
@@ -243,8 +228,7 @@ int32_t bb_more_files(int32_t handle)
 	return stream->user ? 1 : 0;
 }
 
-void bb_close_dir(int32_t handle)
-{
+void bb_close_dir(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "CloseDir");
 	bb_free(stream->user);
 	bb_name_dir_close((bb_name_dir*)stream->dir_handle);
