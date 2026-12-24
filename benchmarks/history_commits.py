@@ -10,7 +10,7 @@ set "quick" unless --set real is given).
                                           [--set quick|real] [--gpu N] [--depth N]
 
 --repo is a clone with the submodules (it is checked out and built in, so do not use a clone you are working in). A "code state" is the
-trees of code/compiler, code/runtime and third_party: commits that only change documentation, tests, CI or the wiki have the same state as the
+trees of code/compiler, code/runtime (code_compiler and code_runtime before #1211) and third_party: commits that only change documentation, tests, CI or the wiki have the same state as the
 commit before, and share its result. The result of every state is saved in commits/<commit>.json in the checkout of the performance-history branch, with the commits that
 share it; a build that fails is saved with the end of its log. Commits that already have a result are skipped, so it can be stopped and
 continued. The commits are taken in the order of `git rev-list --reverse --topo-order`, merge commits included.
@@ -40,9 +40,13 @@ def git(repo, *args, check=True):
 
 
 def code_key(repo, commit):
-    r = procutil.run(["git", "-C", repo, "rev-parse", commit + ":code/compiler", commit + ":code/runtime", commit + ":third_party",
-                        commit + ":cmake", commit + ":CMakeLists.txt"], capture_output=True, text=True)
-    return tuple(r.stdout.split()) if r.returncode == 0 else (commit,)
+    # The folders are code/compiler and code/runtime since #1211 and were code_compiler and code_runtime before.
+    for compiler, runtime in (("code/compiler", "code/runtime"), ("code_compiler", "code_runtime")):
+        r = procutil.run(["git", "-C", repo, "rev-parse", commit + ":" + compiler, commit + ":" + runtime, commit + ":third_party",
+                          commit + ":cmake", commit + ":CMakeLists.txt"], capture_output=True, text=True)
+        if r.returncode == 0:
+            return tuple(r.stdout.split())
+    return (commit,)
 
 
 NETWORK_ERRORS = ("Could not resolve host", "unable to access 'https://", "Failed to connect to", "SSL connect error", "Connection timed out",
