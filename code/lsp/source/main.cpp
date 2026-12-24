@@ -6,34 +6,37 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
-#include "parser.hpp"
 #include "installation.hpp"
+#include "parser.hpp"
 #include "server.hpp"
 #include "stack.hpp"
 #if defined(_WIN32)
-#include <fcntl.h>
-#include <io.h>
+	#include <fcntl.h>
+	#include <io.h>
 #else
-#include <unistd.h>
+	#include <unistd.h>
 #endif
 
 namespace blitz::lsp::program {
 	// BLITZLLVM_LSP_TRACE=1 writes what the server does to standard error (the editor shows that as the output of the server).
 	static bool tracing = false;
-	static void trace(const char* what, long long value = -1)
-	{
-		if (!tracing) return;
-		if (value < 0) std::fprintf(stderr, "blitz-lsp: %s\n", what);
-		else std::fprintf(stderr, "blitz-lsp: %s %lld\n", what, value);
+
+	static void trace(const char* what, long long value = -1) {
+		if (!tracing)
+			return;
+		if (value < 0)
+			std::fprintf(stderr, "blitz-lsp: %s\n", what);
+		else
+			std::fprintf(stderr, "blitz-lsp: %s %lld\n", what, value);
 		std::fflush(stderr);
 	}
 
 	// A file of the installation: next to the executable, or in share/blitzllvm of the prefix.
-	static std::filesystem::path find_data(const char* env, const char* name, bool directory)
-	{
-		if (const char* value = std::getenv(env); value && *value) return value;
+	static std::filesystem::path find_data(const char* env, const char* name, bool directory) {
+		if (const char* value = std::getenv(env); value && *value)
+			return value;
 		auto bin = blitz::tools::executable_path().parent_path();
-		for (auto const& candidate : { bin / name, bin / ".." / name, bin / ".." / "share" / "blitzllvm" / name }) {
+		for (auto const & candidate : {bin / name, bin / ".." / name, bin / ".." / "share" / "blitzllvm" / name}) {
 			std::error_code ec;
 			if (directory ? std::filesystem::is_directory(candidate, ec) : std::filesystem::is_regular_file(candidate, ec)) {
 				return std::filesystem::weakly_canonical(candidate, ec);
@@ -45,13 +48,14 @@ namespace blitz::lsp::program {
 	// Input with a buffer of our own, so that the server can tell when nothing is waiting and analyse then.
 	class input {
 		std::string _buffer;
-		size_t      _at = 0;
+		size_t _at = 0;
 
 		public:
-		bool pending() const { return _at < _buffer.size(); }
+		bool pending() const {
+			return _at < _buffer.size();
+		}
 
-		bool fill()
-		{
+		bool fill() {
 			char buffer[65536];
 #if defined(_WIN32)
 			int got = _read(0, buffer, sizeof(buffer));
@@ -59,7 +63,8 @@ namespace blitz::lsp::program {
 			ssize_t got = ::read(0, buffer, sizeof(buffer));
 #endif
 			trace("read", got);
-			if (got <= 0) return false;
+			if (got <= 0)
+				return false;
 			if (_at > 0) {
 				_buffer.erase(0, _at);
 				_at = 0;
@@ -68,24 +73,25 @@ namespace blitz::lsp::program {
 			return true;
 		}
 
-		bool read_line(std::string& line)
-		{
+		bool read_line(std::string& line) {
 			for (;;) {
 				auto end = _buffer.find('\n', _at);
 				if (end != std::string::npos) {
 					line.assign(_buffer, _at, end - _at);
-					if (!line.empty() && line.back() == '\r') line.pop_back();
+					if (!line.empty() && line.back() == '\r')
+						line.pop_back();
 					_at = end + 1;
 					return true;
 				}
-				if (!fill()) return false;
+				if (!fill())
+					return false;
 			}
 		}
 
-		bool read_bytes(size_t count, std::string& out)
-		{
+		bool read_bytes(size_t count, std::string& out) {
 			while (_buffer.size() - _at < count) {
-				if (!fill()) return false;
+				if (!fill())
+					return false;
 			}
 			out.assign(_buffer, _at, count);
 			_at += count;
@@ -93,22 +99,24 @@ namespace blitz::lsp::program {
 		}
 	};
 
-	static int lsp_main(int argc, char** argv)
-	{
+	static int lsp_main(int argc, char** argv) {
 		for (int i = 1; i < argc; i++) {
 			if (!std::strcmp(argv[i], "--version") || !std::strcmp(argv[i], "-v")) {
 				std::printf("blitz-lsp %s\n", BLITZLLVM_VERSION);
 				return 0;
 			}
 			if (!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h")) {
-				std::printf("blitz-lsp: language server for BlitzBasic, Blitz3D, BlitzPlus and BlitzLLVM programs.\n"
-							"Speaks the Language Server Protocol over standard input and output (--stdio, the default).\n"
-							"Environment: BLITZLLVM_USERLIBS (userlibs directory), BLITZLLVM_HELP (help.json)\n");
+				std::printf(
+					"blitz-lsp: language server for BlitzBasic, Blitz3D, BlitzPlus and BlitzLLVM programs.\n"
+					"Speaks the Language Server Protocol over standard input and output (--stdio, the default).\n"
+					"Environment: BLITZLLVM_USERLIBS (userlibs directory), BLITZLLVM_HELP (help.json)\n"
+				);
 				return 0;
 			}
 		}
 
-		if (const char* env = std::getenv("BLITZLLVM_LSP_TRACE"); env && *env && *env != '0') tracing = true;
+		if (const char* env = std::getenv("BLITZLLVM_LSP_TRACE"); env && *env && *env != '0')
+			tracing = true;
 		trace("start");
 		// The protocol owns standard output; whatever else writes to it would corrupt the stream, so the library code gets standard error.
 #if defined(_WIN32)
@@ -120,12 +128,13 @@ namespace blitz::lsp::program {
 		int out = dup(1);
 		dup2(2, 1);
 #endif
-		if (out < 0) return 2;
+		if (out < 0)
+			return 2;
 		trace("output ready");
 
 		blitz::lsp::server server(
-			[out](blitz::lsp::json const& message) {
-				std::string body   = message.dump();
+			[out](blitz::lsp::json const & message) {
+				std::string body = message.dump();
 				std::string packet = "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
 				// One unbuffered write of the whole packet to the duplicated standard output.
 				size_t done = 0;
@@ -136,11 +145,13 @@ namespace blitz::lsp::program {
 					ssize_t put = ::write(out, packet.data() + done, packet.size() - done);
 #endif
 					trace("written", (long long)put);
-					if (put <= 0) break;
+					if (put <= 0)
+						break;
 					done += size_t(put);
 				}
 			},
-			find_data("BLITZLLVM_USERLIBS", "userlibs", true), find_data("BLITZLLVM_HELP", "help.json", false));
+			find_data("BLITZLLVM_USERLIBS", "userlibs", true), find_data("BLITZLLVM_HELP", "help.json", false)
+		);
 
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
 		if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
@@ -150,35 +161,41 @@ namespace blitz::lsp::program {
 		input in;
 		for (;;) {
 			// Nothing waiting: the editor is idle, so this is when the changed files are checked.
-			if (!in.pending() && server.has_pending_work()) server.idle();
-			size_t      length = 0;
+			if (!in.pending() && server.has_pending_work())
+				server.idle();
+			size_t length = 0;
 			std::string line;
-			bool        have_length = false;
+			bool have_length = false;
 			for (;;) {
-				if (!in.read_line(line)) return server.exit_code();
-				if (line.empty()) break;
+				if (!in.read_line(line))
+					return server.exit_code();
+				if (line.empty())
+					break;
 				if (line.compare(0, 15, "Content-Length:") == 0) {
-					length      = size_t(std::strtoull(line.c_str() + 15, nullptr, 10));
+					length = size_t(std::strtoull(line.c_str() + 15, nullptr, 10));
 					have_length = true;
 				}
 			}
-			if (!have_length) continue;
+			if (!have_length)
+				continue;
 			trace("message of", (long long)length);
 			std::string body;
-			if (!in.read_bytes(length, body)) return server.exit_code();
+			if (!in.read_bytes(length, body))
+				return server.exit_code();
 			try {
 				auto message = blitz::lsp::json::parse(body);
 				trace(message["method"].as_string().c_str());
-				if (!server.handle(message)) return server.exit_code();
-			} catch (std::exception const& ex) {
+				if (!server.handle(message))
+					return server.exit_code();
+			} catch (std::exception const & ex) {
 				std::fprintf(stderr, "blitz-lsp: %s\n", ex.what());
 			}
 		}
 	}
 } // namespace blitz::lsp::program
+
 using namespace blitz::lsp::program;
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	return blitz::run_with_large_stack(lsp_main, argc, argv);
 }

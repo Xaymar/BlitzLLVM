@@ -5,41 +5,43 @@
 #include <cctype>
 
 namespace blitz::lsp {
-	std::string command::signature() const
-	{
+	std::string command::signature() const {
 		std::string out = name + "(";
 		bool first = true;
-		for (auto const& p : parameters) {
-			if (!first) out += ", ";
+		for (auto const & p : parameters) {
+			if (!first)
+				out += ", ";
 			first = false;
-			if (p.out) out += "Out ";
+			if (p.out)
+				out += "Out ";
 			out += p.name + ":" + p.type;
-			if (p.optional) out += " = " + (p.fallback.empty() ? std::string("0") : p.fallback);
+			if (p.optional)
+				out += " = " + (p.fallback.empty() ? std::string("0") : p.fallback);
 		}
 		out += ")";
-		if (!returns.empty()) out += ":" + returns;
+		if (!returns.empty())
+			out += ":" + returns;
 		return out;
 	}
 
-	size_t command_table::add(std::vector<keywords::signature> const& functions)
-	{
-		for (auto const& fn : functions) {
+	size_t command_table::add(std::vector<keywords::signature> const & functions) {
+		for (auto const & fn : functions) {
 			command c;
-			c.name    = fn.name;
-			c.lib     = fn.lib;
+			c.name = fn.name;
+			c.lib = fn.lib;
 			c.returns = fn.returns;
-			for (auto const& p : fn.params) {
-				c.parameters.push_back({ p.name, p.type, p.fallback, p.optional, p.out });
+			for (auto const & p : fn.params) {
+				c.parameters.push_back({p.name, p.type, p.fallback, p.optional, p.out});
 			}
 			std::string key;
-			for (char ch : c.name) key += char(std::tolower(static_cast<unsigned char>(ch)));
+			for (char ch : c.name)
+				key += char(std::tolower(static_cast<unsigned char>(ch)));
 			_by_name[key] = std::move(c);
 		}
 		return _by_name.size();
 	}
 
-	command const* command_table::find(std::string const& lower_name) const
-	{
+	command const * command_table::find(std::string const & lower_name) const {
 		auto it = _by_name.find(lower_name);
 		return (it == _by_name.end()) ? nullptr : &it->second;
 	}
