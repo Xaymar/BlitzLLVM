@@ -8,8 +8,8 @@
 #include <iterator>
 #include <optional>
 #include <stdexcept>
-#include "keywords.hpp"
 #include "array_suffix.hpp"
+#include "keywords.hpp"
 #include "split_if.hpp"
 #include "tokens.hpp"
 
@@ -21,9 +21,9 @@ namespace blitz::format::formatter {
 
 	struct item {
 		token tok;
-		bool  space_before = false; // There was white space in front of it in the source
-		bool  keyword      = false; // A keyword, as opposed to a name
-		bool  type_colon   = false; // The : of x:Int32, which gives a type and doesn't separate statements
+		bool space_before = false; // There was white space in front of it in the source
+		bool keyword = false; // A keyword, as opposed to a name
+		bool type_colon = false; // The : of x:Int32, which gives a type and doesn't separate statements
 		std::string lower;
 		enum class sign_kind { none, binary, unary, ambiguous };
 		sign_kind sign = sign_kind::none;
@@ -31,17 +31,16 @@ namespace blitz::format::formatter {
 
 	struct source_line {
 		std::vector<item> items;
-		std::string       comment;      // With the semicolon, empty if there is none
-		std::string       comment_gap;  // The white space in front of the comment
-		std::string       trailing;     // White space after the last item, when there is no comment
-		bool              has_comment = false;
+		std::string comment; // With the semicolon, empty if there is none
+		std::string comment_gap; // The white space in front of the comment
+		std::string trailing; // White space after the last item, when there is no comment
+		bool has_comment = false;
 	};
 
-	static std::vector<source_line> split_lines(std::vector<token> const& tokens, std::string& first_newline)
-	{
+	static std::vector<source_line> split_lines(std::vector<token> const & tokens, std::string& first_newline) {
 		std::vector<source_line> lines(1);
-		std::string              pending;
-		for (auto const& t : tokens) {
+		std::string pending;
+		for (auto const & t : tokens) {
 			auto& line = lines.back();
 			switch (t.type) {
 			case kind::space:
@@ -56,14 +55,14 @@ namespace blitz::format::formatter {
 				lines.emplace_back();
 				break;
 			case kind::comment:
-				line.comment     = t.text;
+				line.comment = t.text;
 				line.comment_gap = pending;
 				line.has_comment = true;
 				pending.clear();
 				break;
 			default: {
 				item it;
-				it.tok          = t;
+				it.tok = t;
 				it.space_before = !pending.empty();
 				pending.clear();
 				it.lower = blitz::tools::lower(t.text);
@@ -76,24 +75,23 @@ namespace blitz::format::formatter {
 		return lines;
 	}
 
-	static bool is_operator_symbol(std::string const& s)
-	{
-		static const char* ops[] = { "+", "-", "*", "/", "^", "=", "+=", "-=", "*=", "/=", "^=", "<", ">", "<=", ">=", "<>", "=>", "=<", "><", "==", "~", "|", "&" };
-		return std::any_of(std::begin(ops), std::end(ops), [&](const char* o) { return s == o; });
+	static bool is_operator_symbol(std::string const & s) {
+		static const char* ops[] = {"+", "-", "*", "/", "^", "=", "+=", "-=", "*=", "/=", "^=", "<", ">", "<=", ">=", "<>", "=>", "=<", "><", "==", "~", "|", "&"};
+		return std::any_of(std::begin(ops), std::end(ops), [&](const char* o) {
+			return s == o;
+		});
 	}
 
-	static bool is_open(item const& i)
-	{
+	static bool is_open(item const & i) {
 		return i.tok.is_symbol("(") || i.tok.is_symbol("[");
 	}
-	static bool is_close(item const& i)
-	{
+
+	static bool is_close(item const & i) {
 		return i.tok.is_symbol(")") || i.tok.is_symbol("]");
 	}
 
 	// Mark the keywords and decide for each + - ~ whether it is a sign or an operator.
-	static void classify_items(std::vector<item>& items)
-	{
+	static void classify_items(std::vector<item>& items) {
 		for (size_t i = 0; i < items.size(); i++) {
 			auto& it = items[i];
 			if (it.tok.is(kind::word)) {
@@ -116,7 +114,7 @@ namespace blitz::format::formatter {
 				continue;
 			}
 			bool maybe_sign = (it.tok.text == "-") || (it.tok.text == "+") || (it.tok.text == "~");
-			it.sign         = item::sign_kind::binary;
+			it.sign = item::sign_kind::binary;
 			if (!maybe_sign) {
 				continue;
 			}
@@ -125,7 +123,7 @@ namespace blitz::format::formatter {
 				it.sign = item::sign_kind::unary;
 				continue;
 			}
-			auto const& prev = items[i - 1];
+			auto const & prev = items[i - 1];
 			if (prev.tok.is(kind::separator) || is_open(prev) || prev.tok.is_symbol(",") || (prev.sign == item::sign_kind::binary) || (prev.sign == item::sign_kind::unary)) {
 				it.sign = item::sign_kind::unary;
 			} else if (prev.keyword && (blitz::tools::keyword_takes_value(prev.lower) || prev.lower == "data")) {
@@ -138,8 +136,7 @@ namespace blitz::format::formatter {
 		}
 	}
 
-	static std::string render_word(item const& it, options const& o)
-	{
+	static std::string render_word(item const & it, options const & o) {
 		if (!it.keyword || (o.keyword_case == keyword_style::preserve)) {
 			return it.tok.text;
 		}
@@ -158,13 +155,11 @@ namespace blitz::format::formatter {
 		}
 	}
 
-	static bool word_like(item const& i)
-	{
+	static bool word_like(item const & i) {
 		return i.tok.is(kind::word) || i.tok.is(kind::number) || i.tok.is(kind::string) || i.tok.is(kind::other);
 	}
 
-	static std::string spacing_gap(spacing s, bool original)
-	{
+	static std::string spacing_gap(spacing s, bool original) {
 		switch (s) {
 		case spacing::spaced:
 			return " ";
@@ -176,8 +171,7 @@ namespace blitz::format::formatter {
 	}
 
 	// The white space between two items on a line.
-	static std::string gap_between(item const& prev, item const& cur, options const& o)
-	{
+	static std::string gap_between(item const & prev, item const & cur, options const & o) {
 		bool orig = cur.space_before;
 
 		if (cur.tok.is_symbol(",")) {
@@ -243,40 +237,51 @@ namespace blitz::format::formatter {
 
 	struct frame {
 		block kind;
-		int   weight;
+		int weight;
 	};
 
 	struct role {
 		enum { plain, label, opener, closer, middle, branch } type = plain;
+
 		block kind = block::function;
 	};
 
-	static std::optional<block> opener_of(std::string const& word)
-	{
-		if (word == "function") return block::function;
-		if (word == "type") return block::type;
-		if (word == "for") return block::loop_for;
-		if (word == "while") return block::loop_while;
-		if (word == "repeat") return block::loop_repeat;
-		if (word == "select") return block::select;
+	static std::optional<block> opener_of(std::string const & word) {
+		if (word == "function")
+			return block::function;
+		if (word == "type")
+			return block::type;
+		if (word == "for")
+			return block::loop_for;
+		if (word == "while")
+			return block::loop_while;
+		if (word == "repeat")
+			return block::loop_repeat;
+		if (word == "select")
+			return block::select;
 		return std::nullopt;
 	}
 
-	static std::optional<block> closer_of(std::string const& word)
-	{
-		if (word == "next") return block::loop_for;
-		if (word == "wend") return block::loop_while;
-		if ((word == "until") || (word == "forever")) return block::loop_repeat;
-		if (word == "endif") return block::conditional;
-		if (word == "endselect") return block::select;
-		if (word == "endfunction") return block::function;
-		if (word == "endtype") return block::type;
+	static std::optional<block> closer_of(std::string const & word) {
+		if (word == "next")
+			return block::loop_for;
+		if (word == "wend")
+			return block::loop_while;
+		if ((word == "until") || (word == "forever"))
+			return block::loop_repeat;
+		if (word == "endif")
+			return block::conditional;
+		if (word == "endselect")
+			return block::select;
+		if (word == "endfunction")
+			return block::function;
+		if (word == "endtype")
+			return block::type;
 		return std::nullopt;
 	}
 
 	// 'statement' is the items of one statement, 'last' tells whether it is the last one on its line.
-	static role classify(std::vector<item> const& s, bool last)
-	{
+	static role classify(std::vector<item> const & s, bool last) {
 		role r;
 		if (s.empty()) {
 			return r;
@@ -288,14 +293,16 @@ namespace blitz::format::formatter {
 		if (!s[0].keyword) {
 			return r;
 		}
-		auto const& w = s[0].lower;
+		auto const & w = s[0].lower;
 		if (w == "if") {
 			// A block If has nothing behind its Then (or condition), and nothing behind it on the line.
 			size_t then = s.size();
-			int    depth = 0;
+			int depth = 0;
 			for (size_t i = 1; i < s.size(); i++) {
-				if (is_open(s[i])) depth++;
-				if (is_close(s[i])) depth--;
+				if (is_open(s[i]))
+					depth++;
+				if (is_close(s[i]))
+					depth--;
 				if ((depth == 0) && s[i].keyword && (s[i].lower == "then")) {
 					then = i;
 					break;
@@ -319,11 +326,23 @@ namespace blitz::format::formatter {
 			return r;
 		}
 		if ((w == "end") && (s.size() > 1) && s[1].keyword) {
-			auto const& n = s[1].lower;
-			if (n == "if") { r.type = role::closer; r.kind = block::conditional; }
-			if (n == "function") { r.type = role::closer; r.kind = block::function; }
-			if (n == "type") { r.type = role::closer; r.kind = block::type; }
-			if (n == "select") { r.type = role::closer; r.kind = block::select; }
+			auto const & n = s[1].lower;
+			if (n == "if") {
+				r.type = role::closer;
+				r.kind = block::conditional;
+			}
+			if (n == "function") {
+				r.type = role::closer;
+				r.kind = block::function;
+			}
+			if (n == "type") {
+				r.type = role::closer;
+				r.kind = block::type;
+			}
+			if (n == "select") {
+				r.type = role::closer;
+				r.kind = block::select;
+			}
 			return r;
 		}
 		if ((w == "else") || (w == "elseif")) {
@@ -340,49 +359,44 @@ namespace blitz::format::formatter {
 
 	struct out_line {
 		std::string text; // Without the indent
-		int         indent = 0;
-		bool        blank = true;
-		bool        comment_only = false;
-		bool        decl_start = false;
-		bool        decl_end = false;
+		int indent = 0;
+		bool blank = true;
+		bool comment_only = false;
+		bool decl_start = false;
+		bool decl_end = false;
 		// What align_assignments and align_declares work with.
 		enum class align_kind { none, assignment, declaration, data } align = align_kind::none;
 		size_t name_at = std::string::npos; // Declarations: where the white space in front of the name starts, which is behind the keyword
-		size_t eq_at   = std::string::npos; // Where the white space in front of the single = of the line starts
+		size_t eq_at = std::string::npos; // Where the white space in front of the single = of the line starts
 		std::vector<std::pair<size_t, size_t>> cells; // Data: where the values start and end
 	};
 
 	struct nesting {
 		std::vector<frame> stack;
-		options const&     o;
+		options const & o;
 
-		int depth() const
-		{
+		int depth() const {
 			int sum = 0;
-			for (auto const& f : stack) {
+			for (auto const & f : stack) {
 				sum += f.weight;
 			}
 			return sum;
 		}
 
-		int weight_of(block kind) const
-		{
+		int weight_of(block kind) const {
 			return (kind == block::select) ? (o.indent_case ? 1 : 0) : 1;
 		}
 
-		void push(block kind)
-		{
-			stack.push_back({ kind, weight_of(kind) });
+		void push(block kind) {
+			stack.push_back({kind, weight_of(kind)});
 		}
 
-		bool top_is(block kind) const
-		{
+		bool top_is(block kind) const {
 			return !stack.empty() && (stack.back().kind == kind);
 		}
 
 		// Remove everything down to and including the innermost frame of this kind. Does nothing if there is none.
-		bool pop_to(block kind)
-		{
+		bool pop_to(block kind) {
 			for (size_t i = stack.size(); i-- > 0;) {
 				if (stack[i].kind == kind) {
 					stack.resize(i);
@@ -394,8 +408,7 @@ namespace blitz::format::formatter {
 	};
 
 	// 'starts' gets the offset in the result at which the white space in front of each item starts.
-	static std::string render_line(source_line const& line, std::vector<item> const& items, options const& o, std::vector<size_t>* starts = nullptr, std::vector<size_t>* begins = nullptr)
-	{
+	static std::string render_line(source_line const & line, std::vector<item> const & items, options const & o, std::vector<size_t>* starts = nullptr, std::vector<size_t>* begins = nullptr) {
 		std::string out;
 		for (size_t i = 0; i < items.size(); i++) {
 			if (starts) {
@@ -413,8 +426,7 @@ namespace blitz::format::formatter {
 	}
 
 	// The index of the first item behind the target of an assignment (a name, with fields and indexes), or 0 if the line doesn't start with one.
-	static size_t end_of_target(std::vector<item> const& items)
-	{
+	static size_t end_of_target(std::vector<item> const & items) {
 		size_t i = 0;
 		if (items.empty() || !items[0].tok.is(kind::word) || items[0].keyword) {
 			return 0;
@@ -446,12 +458,11 @@ namespace blitz::format::formatter {
 
 	// Works out whether the line is one that align_assignments or align_declares lines up, and where its parts are. Lines with more than one
 	// statement are not: `a = 1 : b = 2` has two assignments, and lining up one of them says nothing.
-	static void describe_alignment(std::vector<item> const& items, std::vector<size_t> const& starts, std::vector<size_t> const& begins, out_line& ol)
-	{
+	static void describe_alignment(std::vector<item> const & items, std::vector<size_t> const & starts, std::vector<size_t> const & begins, out_line& ol) {
 		if (items.size() < 2) {
 			return;
 		}
-		for (auto const& it : items) {
+		for (auto const & it : items) {
 			if (it.tok.is(kind::separator) && !it.type_colon) {
 				return;
 			}
@@ -459,7 +470,7 @@ namespace blitz::format::formatter {
 
 		if (items[0].keyword && (items[0].lower == "data")) {
 			// The values, which are what is between the commas.
-			ol.align    = out_line::align_kind::data;
+			ol.align = out_line::align_kind::data;
 			size_t from = 1;
 			for (size_t i = 1; i <= items.size(); i++) {
 				if ((i == items.size()) || items[i].tok.is_symbol(",")) {
@@ -473,7 +484,7 @@ namespace blitz::format::formatter {
 		}
 
 		if (items[0].keyword && ((items[0].lower == "const") || (items[0].lower == "local") || (items[0].lower == "global") || (items[0].lower == "dim"))) {
-			ol.align   = out_line::align_kind::declaration;
+			ol.align = out_line::align_kind::declaration;
 			ol.name_at = starts[1];
 			// One variable per line, or there is no telling which = to line up.
 			int depth = 0;
@@ -505,8 +516,7 @@ namespace blitz::format::formatter {
 
 	// Lines that follow each other with the same indent and the same kind are lined up: the = of assignments and declarations, and the names
 	// of declarations (Const, Local, Global and Dim have different lengths).
-	static void align_lines(std::vector<out_line>& lines, options const& o)
-	{
+	static void align_lines(std::vector<out_line>& lines, options const & o) {
 		for (size_t first = 0; first < lines.size();) {
 			auto what = lines[first].align;
 			size_t last = first + 1;
@@ -566,21 +576,20 @@ namespace blitz::format::formatter {
 	// Breaks a line that is longer than wrap_after at a : between statements, which is the only place where the language allows it
 	// (there is no way to continue a statement on the next line). Statements after the start of an If stay where they are: in
 	// `If a Then b : c` the c is part of the If, and on a line of its own it would not be. Returns whether the line was split.
-	static bool wrap_line(std::vector<source_line>& lines, size_t n, int depth, options const& o)
-	{
+	static bool wrap_line(std::vector<source_line>& lines, size_t n, int depth, options const & o) {
 		auto& line = lines[n];
 		classify_items(line.items);
 		std::vector<size_t> starts;
-		std::string         text = render_line(line, line.items, o, &starts);
-		size_t              indent_cols = size_t(depth) * size_t(o.indent_width);
-		size_t              total       = indent_cols + text.size() + (line.has_comment ? (o.comment_gap > 0 ? size_t(o.comment_gap) : line.comment_gap.size()) + line.comment.size() : 0);
+		std::string text = render_line(line, line.items, o, &starts);
+		size_t indent_cols = size_t(depth) * size_t(o.indent_width);
+		size_t total = indent_cols + text.size() + (line.has_comment ? (o.comment_gap > 0 ? size_t(o.comment_gap) : line.comment_gap.size()) + line.comment.size() : 0);
 		if (total <= size_t(o.wrap_after)) {
 			return false;
 		}
 
-		auto const& items       = line.items;
-		size_t      limit       = items.size(); // Separators behind the start of an If are not safe
-		bool        statement_start = true;
+		auto const & items = line.items;
+		size_t limit = items.size(); // Separators behind the start of an If are not safe
+		bool statement_start = true;
 		for (size_t i = 0; i < items.size(); i++) {
 			if (statement_start && items[i].keyword && ((items[i].lower == "if") || (items[i].lower == "else") || (items[i].lower == "elseif"))) {
 				limit = i;
@@ -610,17 +619,16 @@ namespace blitz::format::formatter {
 		first.items.assign(items.begin(), items.begin() + std::ptrdiff_t(at));
 		second.items.assign(items.begin() + std::ptrdiff_t(at) + 1, items.end());
 		second.items.front().space_before = false;
-		second.comment     = line.comment;
+		second.comment = line.comment;
 		second.comment_gap = line.comment_gap;
 		second.has_comment = line.has_comment;
-		second.trailing    = line.trailing;
-		lines[n]           = std::move(first);
+		second.trailing = line.trailing;
+		lines[n] = std::move(first);
 		lines.insert(lines.begin() + std::ptrdiff_t(n) + 1, std::move(second));
 		return true;
 	}
 
-	static std::string render_comment(std::string text, options const& o)
-	{
+	static std::string render_comment(std::string text, options const & o) {
 		if (o.trim_trailing_space) {
 			while (!text.empty() && ((text.back() == ' ') || (text.back() == '\t'))) {
 				text.pop_back();
@@ -632,12 +640,12 @@ namespace blitz::format::formatter {
 		return text;
 	}
 } // namespace blitz::format::formatter
+
 using namespace blitz::format::formatter;
 
-std::string blitz::format::format_source(std::string const& source_in, options const& o)
-{
+std::string blitz::format::format_source(std::string const & source_in, options const & o) {
 	std::string source = source_in;
-	bool        bom    = source.compare(0, 3, "\xEF\xBB\xBF") == 0;
+	bool bom = source.compare(0, 3, "\xEF\xBB\xBF") == 0;
 	if (bom) {
 		source.erase(0, 3);
 	}
@@ -646,14 +654,14 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 	if (o.remove_array_suffix) {
 		source = remove_array_suffixes(source);
 	}
-	source                = split_one_line_ifs(source, o.split_one_line_if);
+	source = split_one_line_ifs(source, o.split_one_line_if);
 	std::string const split_source = source;
 
-	auto        tokens = blitz::tools::tokenize(source);
+	auto tokens = blitz::tools::tokenize(source);
 	std::string first_newline;
-	auto        lines = split_lines(tokens, first_newline);
+	auto lines = split_lines(tokens, first_newline);
 
-	nesting           nest{ {}, o };
+	nesting nest{{}, o};
 	std::vector<out_line> out;
 	out.reserve(lines.size());
 
@@ -661,13 +669,13 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 		if (o.wrap_after > 0) {
 			wrap_line(lines, n, nest.depth(), o);
 		}
-		auto&    line = lines[n];
+		auto& line = lines[n];
 		out_line ol;
 		classify_items(line.items);
 
 		// Split into statements at the separators.
 		std::vector<std::vector<item>> statements(1);
-		for (auto const& it : line.items) {
+		for (auto const & it : line.items) {
 			if (it.tok.is(kind::separator) && !it.type_colon) {
 				statements.emplace_back();
 			} else {
@@ -676,37 +684,42 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 		}
 
 		std::optional<int> indent;
-		bool               is_label = false;
+		bool is_label = false;
 		for (size_t s = 0; s < statements.size(); s++) {
 			auto& st = statements[s];
 			if (st.empty()) {
 				continue;
 			}
-			role r     = classify(st, s + 1 == statements.size());
+			role r = classify(st, s + 1 == statements.size());
 			bool first = !indent.has_value();
 			switch (r.type) {
 			case role::label:
 				if (first) {
 					is_label = true;
-					indent   = o.indent_labels ? nest.depth() : 0;
+					indent = o.indent_labels ? nest.depth() : 0;
 				}
 				break;
 			case role::opener:
-				if (first) indent = nest.depth();
-				if (first && nest.stack.empty() && ((r.kind == block::function) || (r.kind == block::type))) ol.decl_start = true;
+				if (first)
+					indent = nest.depth();
+				if (first && nest.stack.empty() && ((r.kind == block::function) || (r.kind == block::type)))
+					ol.decl_start = true;
 				nest.push(r.kind);
 				break;
 			case role::closer: {
 				bool was_top_level = !nest.stack.empty() && ((nest.stack.front().kind == block::function) || (nest.stack.front().kind == block::type));
 				nest.pop_to(r.kind);
-				if (first) indent = nest.depth();
-				if (was_top_level && nest.stack.empty()) ol.decl_end = true;
+				if (first)
+					indent = nest.depth();
+				if (was_top_level && nest.stack.empty())
+					ol.decl_end = true;
 				break;
 			}
 			case role::middle:
 				if (nest.top_is(block::conditional)) {
 					nest.stack.pop_back();
-					if (first) indent = nest.depth();
+					if (first)
+						indent = nest.depth();
 					nest.push(block::conditional);
 				} else if (first) {
 					indent = nest.depth();
@@ -717,14 +730,16 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 					nest.stack.pop_back();
 				}
 				if (nest.top_is(block::select)) {
-					if (first) indent = nest.depth();
-					nest.stack.push_back({ block::branch, 1 });
+					if (first)
+						indent = nest.depth();
+					nest.stack.push_back({block::branch, 1});
 				} else if (first) {
 					indent = nest.depth();
 				}
 				break;
 			default:
-				if (first) indent = nest.depth();
+				if (first)
+					indent = nest.depth();
 				break;
 			}
 		}
@@ -732,8 +747,8 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 		ol.indent = indent.value_or(nest.depth());
 		(void)is_label;
 		std::vector<size_t> starts, begins;
-		std::string         text     = render_line(line, line.items, o, &starts, &begins);
-		bool                has_code = !line.items.empty();
+		std::string text = render_line(line, line.items, o, &starts, &begins);
+		bool has_code = !line.items.empty();
 		describe_alignment(line.items, starts, begins, ol);
 		if (line.has_comment) {
 			std::string gap;
@@ -744,8 +759,8 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 		} else if (!o.trim_trailing_space) {
 			text += line.trailing;
 		}
-		ol.text         = text;
-		ol.blank        = !has_code && !line.has_comment;
+		ol.text = text;
+		ol.blank = !has_code && !line.has_comment;
 		ol.comment_only = !has_code && line.has_comment;
 		if (ol.blank && !o.trim_trailing_space) {
 			ol.text = line.trailing;
@@ -782,7 +797,7 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 	}
 
 	std::vector<out_line> result;
-	int                   blanks = 0;
+	int blanks = 0;
 	for (size_t i = 0; i < out.size(); i++) {
 		auto& l = out[i];
 		if (l.blank) {
@@ -831,7 +846,7 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 	std::string indent_unit = o.indent_with_tabs ? "\t" : std::string(size_t(o.indent_width), ' ');
 	std::string text;
 	for (size_t i = 0; i < result.size(); i++) {
-		auto const& l = result[i];
+		auto const & l = result[i];
 		if (!l.blank || !l.text.empty()) {
 			for (int k = 0; k < l.indent; k++) {
 				text += indent_unit;
@@ -852,9 +867,8 @@ std::string blitz::format::format_source(std::string const& source_in, options c
 	return text;
 }
 
-bool blitz::format::same_program(std::string const& a, std::string const& b)
-{
-	auto reduce = [](std::string const& text) {
+bool blitz::format::same_program(std::string const & a, std::string const & b) {
+	auto reduce = [](std::string const & text) {
 		std::string source = text;
 		if (source.compare(0, 3, "\xEF\xBB\xBF") == 0) {
 			source.erase(0, 3);

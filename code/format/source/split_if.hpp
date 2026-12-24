@@ -15,5 +15,5 @@ namespace blitz::format {
 	/** Turn the one-line Ifs of the source into If blocks (If a Then / b / Else / c / EndIf), as the mode says. A one-line If
 	 * without Then, or with ElseIf or EndIf on its line, is left alone. The indentation is left to the formatter.
 	 */
-	std::string split_one_line_ifs(std::string const& source, split_if mode);
+	std::string split_one_line_ifs(std::string const & source, split_if mode);
 } // namespace blitz::format

@@ -11,8 +11,7 @@
 namespace blitz::format::option_table {
 	using blitz::format::options;
 
-	static bool parse_bool(std::string const& value, bool& out)
-	{
+	static bool parse_bool(std::string const & value, bool& out) {
 		std::string v = blitz::tools::lower(value);
 		if ((v == "true") || (v == "yes") || (v == "on") || (v == "1")) {
 			out = true;
@@ -25,10 +24,9 @@ namespace blitz::format::option_table {
 		return false;
 	}
 
-	static bool parse_int(std::string const& value, int min, int max, int& out)
-	{
+	static bool parse_int(std::string const & value, int min, int max, int& out) {
 		char* end = nullptr;
-		long  v   = std::strtol(value.c_str(), &end, 10);
+		long v = std::strtol(value.c_str(), &end, 10);
 		if (value.empty() || (*end != 0) || (v < min) || (v > max)) {
 			return false;
 		}
@@ -37,8 +35,7 @@ namespace blitz::format::option_table {
 	}
 
 	template<typename T>
-	static bool parse_enum(std::string const& value, std::initializer_list<std::pair<const char*, T>> names, T& out)
-	{
+	static bool parse_enum(std::string const & value, std::initializer_list<std::pair<const char*, T>> names, T& out) {
 		std::string v = blitz::tools::lower(value);
 		for (auto const& [name, id] : names) {
 			if (v == name) {
@@ -49,104 +46,162 @@ namespace blitz::format::option_table {
 		return false;
 	}
 } // namespace blitz::format::option_table
+
 using namespace blitz::format::option_table;
 
-std::vector<blitz::format::option_info> const& blitz::format::option_list()
-{
+std::vector<blitz::format::option_info> const & blitz::format::option_list() {
 	static const std::vector<option_info> list = {
-		{ "indent-style", "tab | space", "tab", "Indent with one tab per level, or with indent_width spaces." },
-		{ "indent-width", "1 - 16", "4", "Spaces per level when indent_style is space." },
-		{ "indent-case", "true | false", "true", "Put Case and Default one level in from Select, so that the code under them is two levels in." },
-		{ "indent-labels", "true | false", "false", "Put .label lines at the indent of the code around them. Otherwise they start in the first column." },
-		{ "keyword-case", "preserve | lower | upper | capitalized", "capitalized", "How keywords are written: if, IF, If. Capitalized is the spelling of the manuals (If, EndIf, Wend). Names and commands are never changed." },
-		{ "operator-spacing", "preserve | spaced | compact", "spaced", "Spaces around + - * / ^ = < > <= >= <>. Compact removes them. Mod, And, Or, Xor, Shl, Shr and Sar always have spaces. A sign (-1) never has a space behind it." },
-		{ "separator-spacing", "preserve | spaced | compact", "spaced", "Spaces around the : between statements." },
-		{ "comma-space", "true | false", "true", "A space behind each comma, and none in front of it." },
-		{ "paren-inner-space", "true | false", "false", "A space behind ( and in front of )." },
-		{ "paren-space", "preserve | never", "preserve", "Never removes the space in Name (x) so that it reads Name(x). Keywords (If (x)) keep their space either way." },
-		{ "comment-gap", "0 - 16", "1", "Spaces between code and a comment behind it. 0 keeps the space that is there, which keeps comments that are lined up in a column." },
-		{ "comment-space", "true | false", "false", "Add a space after the ; when the comment starts with a letter or a digit. ;;; and ;---- are left alone." },
-		{ "max-blank-lines", "-1 - 100", "1", "The most blank lines in a row. More are removed. -1 allows any number." },
-		{ "blank-lines-around-declarations", "0 - 10", "1", "Blank lines to have before a Function or Type (above the comments that belong to it) and after its End. 0 leaves them alone." },
-		{ "align-assignments", "true | false", "false", "Line up the = of assignments on consecutive lines (same indent, no blank or comment line between). A line with more than one assignment (a = 1 : b = 2) is left alone and ends the group." },
-		{ "align-declares", "true | false", "false", "Line up the names and the = of Const, Dim, Local and Global on consecutive lines (same indent, no blank or comment line between). A line that declares more than one variable has its name lined up, but not its =." },
-		{ "align-data", "left | right | off", "off", "Line up the values of Data statements on consecutive lines (same indent, no blank or comment line between) in columns, as wide as the widest value in each. Left starts the values of a column in the same place, right ends them in the same place so that the commas line up. true is left and false is off." },
-		{ "remove-array-suffix", "true | false", "true", "Remove the type behind the name of a Blitz array where it is used: weights#[0] becomes weights[0], which the original Blitz3D and BlitzPlus reject (\"Variable type mismatch\"). The declaration (Local weights#[5]) and fields (t\\v#[1]) keep it. The program stays the same." },
-		{ "split-one-line-if", "never | incompatible | always", "incompatible", "Turn a one-line If (If a Then b Else c) into an If block with Then, Else and EndIf on lines of their own. Incompatible only splits the ones that the original Blitz3D and BlitzPlus reject: a call with its arguments in parentheses right before Else (If a Then Foo(1, 2) Else ...). An If without Then, or with ElseIf or EndIf on its line, is left alone." },
-		{ "wrap-after", "0 - 1000", "120", "Break a line that is longer than this many characters (a tab counts as indent_width) after a : between statements. Nothing else can be broken without changing the program: there is no way to continue a statement on the next line, and what follows an If on its line belongs to the If. 0 never breaks lines." },
-		{ "trim-trailing-space", "true | false", "true", "Remove spaces and tabs at the end of lines (also in comments)." },
-		{ "final-newline", "true | false", "true", "End the file with a line break, and remove blank lines at the end." },
-		{ "line-ending", "auto | lf | crlf | cr", "auto", "Auto uses what the first line break of the file is, or lf if there is none." },
+		{                   "indent-style",                            "tab | space",          "tab",                                                                                                                                                                                                                                                                                                    "Indent with one tab per level, or with indent_width spaces."},
+        {                   "indent-width",                                 "1 - 16",            "4",                                                                                                                                                                                                                                                                                                                   "Spaces per level when indent_style is space."},
+        {                    "indent-case",                           "true | false",         "true",                                                                                                                                                                                                                                                                   "Put Case and Default one level in from Select, so that the code under them is two levels in."},
+        {                  "indent-labels",                           "true | false",        "false",                                                                                                                                                                                                                                                              "Put .label lines at the indent of the code around them. Otherwise they start in the first column."},
+        {                   "keyword-case", "preserve | lower | upper | capitalized",  "capitalized",                                                                                                                                                                                                                      "How keywords are written: if, IF, If. Capitalized is the spelling of the manuals (If, EndIf, Wend). Names and commands are never changed."},
+        {               "operator-spacing",            "preserve | spaced | compact",       "spaced",                                                                                                                                                                                                 "Spaces around + - * / ^ = < > <= >= <>. Compact removes them. Mod, And, Or, Xor, Shl, Shr and Sar always have spaces. A sign (-1) never has a space behind it."},
+        {              "separator-spacing",            "preserve | spaced | compact",       "spaced",                                                                                                                                                                                                                                                                                                                        "Spaces around the : between statements."},
+        {                    "comma-space",                           "true | false",         "true",                                                                                                                                                                                                                                                                                                            "A space behind each comma, and none in front of it."},
+        {              "paren-inner-space",                           "true | false",        "false",                                                                                                                                                                                                                                                                                                                            "A space behind ( and in front of )."},
+        {                    "paren-space",                       "preserve | never",     "preserve",                                                                                                                                                                                                                                                   "Never removes the space in Name (x) so that it reads Name(x). Keywords (If (x)) keep their space either way."},
+        {                    "comment-gap",                                 "0 - 16",            "1",                                                                                                                                                                                                                              "Spaces between code and a comment behind it. 0 keeps the space that is there, which keeps comments that are lined up in a column."},
+        {                  "comment-space",                           "true | false",        "false",                                                                                                                                                                                                                                                        "Add a space after the ; when the comment starts with a letter or a digit. ;;; and ;---- are left alone."},
+        {                "max-blank-lines",                               "-1 - 100",            "1",                                                                                                                                                                                                                                                                                         "The most blank lines in a row. More are removed. -1 allows any number."},
+        {"blank-lines-around-declarations",                                 "0 - 10",            "1",                                                                                                                                                                                                                                   "Blank lines to have before a Function or Type (above the comments that belong to it) and after its End. 0 leaves them alone."},
+        {              "align-assignments",                           "true | false",        "false",                                                                                                                                                                      "Line up the = of assignments on consecutive lines (same indent, no blank or comment line between). A line with more than one assignment (a = 1 : b = 2) is left alone and ends the group."},
+        {                 "align-declares",                           "true | false",        "false",                                                                                                                                            "Line up the names and the = of Const, Dim, Local and Global on consecutive lines (same indent, no blank or comment line between). A line that declares more than one variable has its name lined up, but not its =."},
+        {                     "align-data",                     "left | right | off",          "off",                                                 "Line up the values of Data statements on consecutive lines (same indent, no blank or comment line between) in columns, as wide as the widest value in each. Left starts the values of a column in the same place, right ends them in the same place so that the commas line up. true is left and false is off."},
+        {            "remove-array-suffix",                           "true | false",         "true",                                                                                "Remove the type behind the name of a Blitz array where it is used: weights#[0] becomes weights[0], which the original Blitz3D and BlitzPlus reject (\"Variable type mismatch\"). The declaration (Local weights#[5]) and fields (t\\v#[1]) keep it. The program stays the same."},
+        {              "split-one-line-if",          "never | incompatible | always", "incompatible", "Turn a one-line If (If a Then b Else c) into an If block with Then, Else and EndIf on lines of their own. Incompatible only splits the ones that the original Blitz3D and BlitzPlus reject: a call with its arguments in parentheses right before Else (If a Then Foo(1, 2) Else ...). An If without Then, or with ElseIf or EndIf on its line, is left alone."},
+        {                     "wrap-after",                               "0 - 1000",          "120",                                              "Break a line that is longer than this many characters (a tab counts as indent_width) after a : between statements. Nothing else can be broken without changing the program: there is no way to continue a statement on the next line, and what follows an If on its line belongs to the If. 0 never breaks lines."},
+        {            "trim-trailing-space",                           "true | false",         "true",                                                                                                                                                                                                                                                                                                 "Remove spaces and tabs at the end of lines (also in comments)."},
+        {                  "final-newline",                           "true | false",         "true",                                                                                                                                                                                                                                                                                             "End the file with a line break, and remove blank lines at the end."},
+        {                    "line-ending",                  "auto | lf | crlf | cr",         "auto",                                                                                                                                                                                                                                                                                    "Auto uses what the first line break of the file is, or lf if there is none."},
 	};
 	return list;
 }
 
-bool blitz::format::set_option(options& o, std::string key, std::string const& value, std::string& error)
-{
+bool blitz::format::set_option(options& o, std::string key, std::string const & value, std::string& error) {
 	key = blitz::tools::normalize_key(key);
 	bool ok = true;
-	int  n  = 0;
+	int n = 0;
 
 	if (key == "indent_style") {
 		bool tab = true;
-		ok       = parse_enum<bool>(value, { { "tab", true }, { "tabs", true }, { "space", false }, { "spaces", false } }, tab);
+		ok = parse_enum<bool>(value,
+							  {
+								  {   "tab",  true},
+                                  {  "tabs",  true},
+                                  { "space", false},
+                                  {"spaces", false}
+		},
+							  tab);
 		o.indent_with_tabs = tab;
 	} else if (key == "indent_width") {
 		ok = parse_int(value, 1, 16, n);
-		if (ok) o.indent_width = n;
+		if (ok)
+			o.indent_width = n;
 	} else if (key == "indent_case") {
 		ok = parse_bool(value, o.indent_case);
 	} else if (key == "indent_labels") {
 		ok = parse_bool(value, o.indent_labels);
 	} else if (key == "keyword_case") {
-		ok = parse_enum<keyword_style>(value, { { "preserve", keyword_style::preserve }, { "lower", keyword_style::lower }, { "upper", keyword_style::upper }, { "capitalized", keyword_style::capitalized } }, o.keyword_case);
+		ok = parse_enum<keyword_style>(value,
+									   {
+										   {   "preserve",    keyword_style::preserve},
+                                           {      "lower",       keyword_style::lower},
+                                           {      "upper",       keyword_style::upper},
+                                           {"capitalized", keyword_style::capitalized}
+		},
+									   o.keyword_case);
 	} else if (key == "operator_spacing") {
-		ok = parse_enum<spacing>(value, { { "preserve", spacing::preserve }, { "spaced", spacing::spaced }, { "compact", spacing::compact } }, o.operator_spacing);
+		ok = parse_enum<spacing>(value,
+								 {
+									 {"preserve", spacing::preserve},
+                                     {  "spaced",   spacing::spaced},
+                                     { "compact",  spacing::compact}
+		},
+								 o.operator_spacing);
 	} else if (key == "separator_spacing") {
-		ok = parse_enum<spacing>(value, { { "preserve", spacing::preserve }, { "spaced", spacing::spaced }, { "compact", spacing::compact } }, o.separator_spacing);
+		ok = parse_enum<spacing>(value,
+								 {
+									 {"preserve", spacing::preserve},
+                                     {  "spaced",   spacing::spaced},
+                                     { "compact",  spacing::compact}
+		},
+								 o.separator_spacing);
 	} else if (key == "comma_space") {
 		ok = parse_bool(value, o.comma_space);
 	} else if (key == "paren_inner_space") {
 		ok = parse_bool(value, o.paren_inner_space);
 	} else if (key == "paren_space") {
-		ok = parse_enum<paren_spacing>(value, { { "preserve", paren_spacing::preserve }, { "never", paren_spacing::never } }, o.paren_space);
+		ok = parse_enum<paren_spacing>(value,
+									   {
+										   {"preserve", paren_spacing::preserve},
+                                           {   "never",    paren_spacing::never}
+		},
+									   o.paren_space);
 	} else if (key == "comment_gap") {
 		ok = parse_int(value, 0, 16, n);
-		if (ok) o.comment_gap = n;
+		if (ok)
+			o.comment_gap = n;
 	} else if (key == "comment_space") {
 		ok = parse_bool(value, o.comment_space);
 	} else if (key == "max_blank_lines") {
 		ok = parse_int(value, -1, 100, n);
-		if (ok) o.max_blank_lines = n;
+		if (ok)
+			o.max_blank_lines = n;
 	} else if (key == "blank_lines_around_declarations") {
 		ok = parse_int(value, 0, 10, n);
-		if (ok) o.blank_lines_around_declarations = n;
+		if (ok)
+			o.blank_lines_around_declarations = n;
 	} else if (key == "align_assignments") {
 		ok = parse_bool(value, o.align_assignments);
 	} else if (key == "align_declares") {
 		ok = parse_bool(value, o.align_declares);
 	} else if (key == "align_data") {
-		ok = parse_enum<data_alignment>(value, { { "off", data_alignment::off }, { "false", data_alignment::off }, { "left", data_alignment::left }, { "true", data_alignment::left }, { "right", data_alignment::right } }, o.align_data);
+		ok = parse_enum<data_alignment>(value,
+										{
+											{  "off",   data_alignment::off},
+                                            {"false",   data_alignment::off},
+                                            { "left",  data_alignment::left},
+                                            { "true",  data_alignment::left},
+                                            {"right", data_alignment::right}
+		},
+										o.align_data);
 	} else if (key == "remove_array_suffix") {
 		ok = parse_bool(value, o.remove_array_suffix);
 	} else if (key == "split_one_line_if") {
-		ok = parse_enum<split_if>(value, { { "never", split_if::never }, { "false", split_if::never }, { "incompatible", split_if::incompatible }, { "always", split_if::always }, { "true", split_if::always } }, o.split_one_line_if);
+		ok = parse_enum<split_if>(value,
+								  {
+									  {       "never",        split_if::never},
+                                      {       "false",        split_if::never},
+                                      {"incompatible", split_if::incompatible},
+                                      {      "always",       split_if::always},
+                                      {        "true",       split_if::always}
+		},
+								  o.split_one_line_if);
 	} else if (key == "wrap_after") {
 		ok = parse_int(value, 0, 1000, n);
-		if (ok) o.wrap_after = n;
+		if (ok)
+			o.wrap_after = n;
 	} else if (key == "trim_trailing_space") {
 		ok = parse_bool(value, o.trim_trailing_space);
 	} else if (key == "final_newline") {
 		ok = parse_bool(value, o.final_newline);
 	} else if (key == "line_ending") {
-		ok = parse_enum<ending_style>(value, { { "auto", ending_style::automatic }, { "lf", ending_style::lf }, { "crlf", ending_style::crlf }, { "cr", ending_style::cr } }, o.line_ending);
+		ok = parse_enum<ending_style>(value,
+									  {
+										  {"auto", ending_style::automatic},
+                                          {  "lf",        ending_style::lf},
+                                          {"crlf",      ending_style::crlf},
+                                          {  "cr",        ending_style::cr}
+		},
+									  o.line_ending);
 	} else {
 		error = "Unknown option '" + key + "'.";
 		return false;
 	}
 
 	if (!ok) {
-		for (auto const& info : option_list()) {
+		for (auto const & info : option_list()) {
 			if (key == blitz::tools::normalize_key(info.name)) {
 				error = "'" + value + "' is not valid for " + info.name + " (" + info.values + ").";
 				return false;
@@ -156,10 +211,13 @@ bool blitz::format::set_option(options& o, std::string key, std::string const& v
 	return ok;
 }
 
-std::string blitz::format::to_config(options const& o)
-{
-	auto b = [](bool v) { return v ? "true" : "false"; };
-	auto s = [](spacing v) { return v == spacing::preserve ? "preserve" : v == spacing::spaced ? "spaced" : "compact"; };
+std::string blitz::format::to_config(options const & o) {
+	auto b = [](bool v) {
+		return v ? "true" : "false";
+	};
+	auto s = [](spacing v) {
+		return v == spacing::preserve ? "preserve" : v == spacing::spaced ? "spaced" : "compact";
+	};
 	std::string out;
 	out += std::string("indent-style = ") + (o.indent_with_tabs ? "tab" : "space") + "\n";
 	out += "indent-width = " + std::to_string(o.indent_width) + "\n";

@@ -10,8 +10,7 @@
 using blitz::tools::kind;
 using blitz::tools::token;
 
-std::string blitz::format::remove_array_suffixes(std::string const& source)
-{
+std::string blitz::format::remove_array_suffixes(std::string const & source) {
 	auto tokens = blitz::tools::tokenize(source);
 
 	// The tokens that are not white space or comments, by their place in 'tokens'.
@@ -21,7 +20,9 @@ std::string blitz::format::remove_array_suffixes(std::string const& source)
 			sig.push_back(i);
 		}
 	}
-	auto word = [&](size_t s, const char* lower) { return tokens[sig[s]].is(kind::word) && (blitz::tools::lower(tokens[sig[s]].text) == lower); };
+	auto word = [&](size_t s, const char* lower) {
+		return tokens[sig[s]].is(kind::word) && (blitz::tools::lower(tokens[sig[s]].text) == lower);
+	};
 	auto type_colon = [&](size_t s) {
 		// x:Int32 has a : that touches a name and a type name, which is no separator.
 		size_t i = sig[s];
@@ -29,22 +30,22 @@ std::string blitz::format::remove_array_suffixes(std::string const& source)
 	};
 
 	std::vector<bool> drop(tokens.size(), false);
-	bool              declaring = false; // The statement is a Local, Global, Field, Const or Dim.
-	bool              start     = true;
-	int               depth     = 0;
+	bool declaring = false; // The statement is a Local, Global, Field, Const or Dim.
+	bool start = true;
+	int depth = 0;
 	for (size_t s = 0; s < sig.size(); s++) {
-		auto const& t = tokens[sig[s]];
+		auto const & t = tokens[sig[s]];
 		if (t.is(kind::newline) || (t.is(kind::separator) && !type_colon(s))) {
 			start = true;
 			declaring = false;
-			depth     = 0;
+			depth = 0;
 			continue;
 		}
 		if (start) {
 			declaring = word(s, "local") || word(s, "global") || word(s, "field") || word(s, "const") || word(s, "dim");
 		}
 		bool was_start = start;
-		start          = word(s, "then") || word(s, "else");
+		start = word(s, "then") || word(s, "else");
 		if (start) {
 			declaring = false;
 		}
@@ -54,9 +55,9 @@ std::string blitz::format::remove_array_suffixes(std::string const& source)
 		}
 		// A name in a declaration (behind the keyword, or a comma between the declared names), and a field (behind a \), keep it.
 		if (!was_start) {
-			auto const& prev          = tokens[sig[s - 1]];
-			bool        after_keyword = word(s - 1, "local") || word(s - 1, "global") || word(s - 1, "field") || word(s - 1, "const") || word(s - 1, "dim");
-			bool        named         = declaring && (depth == 0) && (prev.is_symbol(",") || after_keyword);
+			auto const & prev = tokens[sig[s - 1]];
+			bool after_keyword = word(s - 1, "local") || word(s - 1, "global") || word(s - 1, "field") || word(s - 1, "const") || word(s - 1, "dim");
+			bool named = declaring && (depth == 0) && (prev.is_symbol(",") || after_keyword);
 			if (named || prev.is_symbol("\\") || prev.is_symbol(".")) {
 				continue;
 			}
