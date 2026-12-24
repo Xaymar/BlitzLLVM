@@ -13,21 +13,19 @@
 // The timers of CreateTimer. They are not in core/runtime_system.c, as blitzcc compiles that together with the program, which
 // only has the headers of the C library.
 
-#include "core/handle_check.h"
-#include "core/memory.h"
+#include <SDL3/SDL_atomic.h>
+#include <SDL3/SDL_mutex.h>
+#include <SDL3/SDL_timer.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <SDL3/SDL_atomic.h>
-#include <SDL3/SDL_mutex.h>
-#include <SDL3/SDL_timer.h>
-
+#include "core/handle_check.h"
 #include "core/internal.h"
+#include "core/memory.h"
 
-void     bb_graphics_idle(void);
+void bb_graphics_idle(void);
 uint64_t bb_microseconds(void);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -46,14 +44,13 @@ uint64_t bb_microseconds(void);
 // a callback that is already running is done with it).
 typedef struct bb_timer_wake {
 	SDL_AtomicInt stop;
-	Uint64        origin; // The time of tick 0 on the clock of SDL, in nanoseconds.
-	double        period; // Nanoseconds between ticks.
+	Uint64 origin; // The time of tick 0 on the clock of SDL, in nanoseconds.
+	double period; // Nanoseconds between ticks.
 } bb_timer_wake;
 
 static SDL_Semaphore* bb_timer_signal = NULL;
 
-static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 interval)
-{
+static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 interval) {
 	(void)id;
 	(void)interval;
 	bb_timer_wake* wake = (bb_timer_wake*)userdata;
@@ -63,28 +60,27 @@ static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 
 	}
 	SDL_SignalSemaphore(bb_timer_signal);
 	// The next tick, from tick 0, so that the wakeups don't drift away from the ticks when SDL calls late.
-	Uint64 now  = SDL_GetTicksNS();
+	Uint64 now = SDL_GetTicksNS();
 	double next = floor((double)(now - wake->origin) / wake->period + 1.0) * wake->period;
-	Uint64 at   = wake->origin + (Uint64)ceil(next);
+	Uint64 at = wake->origin + (Uint64)ceil(next);
 	return (at > now) ? (at - now) : 1;
 }
 
 typedef struct bb_timer {
-	int            used;
-	double         frequency;
-	uint64_t       elapsed;   // Microseconds that it ran for, before it was last paused.
-	uint64_t       resumed;   // When it last started running, on the clock of Microseconds.
-	int            paused;
-	int64_t        delivered; // Ticks that WaitTimer has given out.
-	int64_t        announced; // Ticks that an event was made for.
-	bb_timer_wake* wake;      // While it runs and SDL could make a timer for it, NULL otherwise.
+	int used;
+	double frequency;
+	uint64_t elapsed; // Microseconds that it ran for, before it was last paused.
+	uint64_t resumed; // When it last started running, on the clock of Microseconds.
+	int paused;
+	int64_t delivered; // Ticks that WaitTimer has given out.
+	int64_t announced; // Ticks that an event was made for.
+	bb_timer_wake* wake; // While it runs and SDL could make a timer for it, NULL otherwise.
 } bb_timer;
 
-static bb_timer* bb_timers      = NULL;
-static uint32_t  bb_timer_count = 1; // The slots in use or free again, slot 0 included.
+static bb_timer* bb_timers = NULL;
+static uint32_t bb_timer_count = 1; // The slots in use or free again, slot 0 included.
 
-static bb_timer* bb_timer_get(int32_t handle, const char* what)
-{
+static bb_timer* bb_timer_get(int32_t handle, const char* what) {
 	// 0 and negative handles wrap past every slot.
 	if (((uint32_t)handle - 1u >= bb_timer_count - 1u) || !bb_timers[(uint32_t)handle].used) {
 		char message[96];
@@ -95,14 +91,12 @@ static bb_timer* bb_timer_get(int32_t handle, const char* what)
 }
 
 // When tick 0 was, on the clock of Microseconds. As if it had never been paused.
-static int64_t bb_timer_origin(bb_timer* timer)
-{
+static int64_t bb_timer_origin(bb_timer* timer) {
 	return (int64_t)timer->resumed - (int64_t)timer->elapsed;
 }
 
 // Starts the timer of SDL that wakes WaitTimer, at the ticks of the timer from where they are now.
-static void bb_timer_wake_start(bb_timer* timer)
-{
+static void bb_timer_wake_start(bb_timer* timer) {
 	if (!bb_timer_signal) {
 		bb_timer_signal = SDL_CreateSemaphore(0);
 		if (!bb_timer_signal) {
@@ -115,9 +109,9 @@ static void bb_timer_wake_start(bb_timer* timer)
 	}
 	SDL_SetAtomicInt(&wake->stop, 0);
 	int64_t since = (int64_t)bb_microseconds() - bb_timer_origin(timer);
-	wake->origin  = SDL_GetTicksNS() - (Uint64)since * 1000u;
-	wake->period  = 1e9 / timer->frequency;
-	double next   = floor((double)since * 1000.0 / wake->period + 1.0) * wake->period - (double)since * 1000.0;
+	wake->origin = SDL_GetTicksNS() - (Uint64)since * 1000u;
+	wake->period = 1e9 / timer->frequency;
+	double next = floor((double)since * 1000.0 / wake->period + 1.0) * wake->period - (double)since * 1000.0;
 	if (!SDL_AddTimerNS((Uint64)ceil(next) + 1, bb_timer_wake_tick, wake)) {
 		free(wake);
 		return;
@@ -125,23 +119,20 @@ static void bb_timer_wake_start(bb_timer* timer)
 	timer->wake = wake;
 }
 
-static void bb_timer_wake_stop(bb_timer* timer)
-{
+static void bb_timer_wake_stop(bb_timer* timer) {
 	if (timer->wake) {
 		SDL_SetAtomicInt(&timer->wake->stop, 1); // The callback frees it.
 		timer->wake = NULL;
 	}
 }
 
-static int64_t bb_timer_ticks(bb_timer* timer)
-{
+static int64_t bb_timer_ticks(bb_timer* timer) {
 	// The clock that only goes forward, so that changing the time of the system can't stop or rush a timer.
 	uint64_t us = timer->elapsed + (timer->paused ? 0u : bb_microseconds() - timer->resumed);
 	return (int64_t)((double)us * timer->frequency / 1e6);
 }
 
-int32_t bb_create_timer(float hertz)
-{
+int32_t bb_create_timer(float hertz) {
 	if (!(hertz > 0.0f)) {
 		bb_runtime_error("CreateTimer: the frequency has to be above 0.");
 	}
@@ -161,15 +152,14 @@ int32_t bb_create_timer(float hertz)
 	}
 	bb_timer* timer = &bb_timers[slot];
 	memset(timer, 0, sizeof(*timer));
-	timer->used      = 1;
+	timer->used = 1;
 	timer->frequency = hertz;
-	timer->resumed   = bb_microseconds();
+	timer->resumed = bb_microseconds();
 	bb_timer_wake_start(timer);
 	return (int32_t)slot;
 }
 
-void bb_free_timer(int32_t handle)
-{
+void bb_free_timer(int32_t handle) {
 	if (handle == 0) {
 		BB_DEBUG_HANDLE_MISSING("FreeTimer", "timer", handle); // Any other build leaves the 0 of a timer alone.
 		return;
@@ -179,8 +169,7 @@ void bb_free_timer(int32_t handle)
 	timer->used = 0;
 }
 
-int32_t bb_wait_timer(int32_t handle)
-{
+int32_t bb_wait_timer(int32_t handle) {
 	bb_timer* timer = bb_timer_get(handle, "WaitTimer");
 	if (timer->paused) {
 		bb_runtime_error("WaitTimer used with paused timer");
@@ -189,7 +178,7 @@ int32_t bb_wait_timer(int32_t handle)
 		int64_t ticks = bb_timer_ticks(timer);
 		if (ticks > timer->delivered) {
 			int32_t ticks_passed = (int32_t)(ticks - timer->delivered);
-			timer->delivered     = ticks;
+			timer->delivered = ticks;
 			return ticks_passed;
 		}
 		bb_graphics_idle();
@@ -215,16 +204,14 @@ int32_t bb_wait_timer(int32_t handle)
 	}
 }
 
-int32_t bb_timer_ticks_of(int32_t handle)
-{
+int32_t bb_timer_ticks_of(int32_t handle) {
 	return (int32_t)bb_timer_ticks(bb_timer_get(handle, "TimerTicks"));
 }
 
-void bb_reset_timer(int32_t handle)
-{
+void bb_reset_timer(int32_t handle) {
 	bb_timer* timer = bb_timer_get(handle, "ResetTimer");
-	timer->elapsed   = 0;
-	timer->resumed   = bb_microseconds();
+	timer->elapsed = 0;
+	timer->resumed = bb_microseconds();
 	timer->delivered = 0;
 	timer->announced = 0;
 	if (!timer->paused) {
@@ -234,8 +221,7 @@ void bb_reset_timer(int32_t handle)
 }
 
 // Tells the events about the timers that ticked since they were looked at last.
-void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks))
-{
+void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks)) {
 	for (uint32_t slot = 1; slot < bb_timer_count; slot++) {
 		bb_timer* timer = &bb_timers[slot];
 		if (!timer->used || timer->paused) {
@@ -249,8 +235,7 @@ void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks))
 	}
 }
 
-int32_t bb_live_timers(void)
-{
+int32_t bb_live_timers(void) {
 	uint32_t count = 0;
 	for (uint32_t slot = 1; slot < bb_timer_count; slot++) {
 		count += bb_timers[slot].used ? 1u : 0u;
@@ -258,8 +243,7 @@ int32_t bb_live_timers(void)
 	return (int32_t)count;
 }
 
-void bb_pause_timer(int32_t handle)
-{
+void bb_pause_timer(int32_t handle) {
 	bb_timer* timer = bb_timer_get(handle, "PauseTimer");
 	if (!timer->paused) {
 		timer->elapsed += bb_microseconds() - timer->resumed;
@@ -268,12 +252,11 @@ void bb_pause_timer(int32_t handle)
 	}
 }
 
-void bb_resume_timer(int32_t handle)
-{
+void bb_resume_timer(int32_t handle) {
 	bb_timer* timer = bb_timer_get(handle, "ResumeTimer");
 	if (timer->paused) {
 		timer->resumed = bb_microseconds();
-		timer->paused  = 0;
+		timer->paused = 0;
 		bb_timer_wake_start(timer);
 	}
 }

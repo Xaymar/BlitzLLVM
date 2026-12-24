@@ -13,30 +13,29 @@
 
 // The command line, environment and other things of the program and the system.
 
-#include "files/internal.h"
 #include "core/memory.h"
+#include "files/internal.h"
 #include "system/names.h"
 #include "text/cp1252.h"
 #if defined(_WIN32)
-#include <knownfolders.h>
-#include <shlobj.h>
+	#include <knownfolders.h>
+	#include <shlobj.h>
 #else
-#include <pwd.h>
+	#include <pwd.h>
 #endif
 #if defined(__APPLE__)
-#include <sys/sysctl.h>
-#include <sys/utsname.h>
+	#include <sys/sysctl.h>
+	#include <sys/utsname.h>
 #elif !defined(_WIN32)
-#include <sys/utsname.h>
+	#include <sys/utsname.h>
 #endif
 
 // System
 ////////////////////////////////////////////////////////////////////////////////
-static int    bb_argc = 0;
+static int bb_argc = 0;
 static char** bb_argv = NULL;
 
-void bb_set_arguments(int32_t argc, char** argv)
-{
+void bb_set_arguments(int32_t argc, char** argv) {
 	bb_argc = argc;
 	bb_argv = argv;
 }
@@ -44,13 +43,12 @@ void bb_set_arguments(int32_t argc, char** argv)
 // Everything after the program name, in the code page of the program: the arguments come from the system as UTF-8 (see
 // bb_program_to_system). On Windows they are taken from the wide command line, as the argv of main has them in the code page
 // of the process, which can't spell every character.
-const char* bb_command_line(void)
-{
-	int    argc = bb_argc;
+const char* bb_command_line(void) {
+	int argc = bb_argc;
 	char** argv = bb_argv;
 #if defined(_WIN32)
-	int       wide_count = 0;
-	wchar_t** wide       = CommandLineToArgvW(GetCommandLineW(), &wide_count);
+	int wide_count = 0;
+	wchar_t** wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
 	if (wide) {
 		argc = wide_count;
 		argv = (char**)bb_calloc((size_t)(argc > 0 ? argc : 1), sizeof(char*));
@@ -65,7 +63,7 @@ const char* bb_command_line(void)
 		length += strlen(argv[i]) + 1;
 	}
 	char* line = (char*)bb_malloc(length + 1);
-	line[0]    = 0;
+	line[0] = 0;
 	for (int i = 1; i < argc; i++) {
 		if (i > 1) {
 			strcat(line, " ");
@@ -78,17 +76,16 @@ const char* bb_command_line(void)
 		}
 		bb_free(argv);
 	}
-	char*       text = bb_system_to_program(line, strlen(line)); // Never longer.
-	const char* out  = bb_copy(text, strlen(text));
+	char* text = bb_system_to_program(line, strlen(line)); // Never longer.
+	const char* out = bb_copy(text, strlen(text));
 	bb_free(text);
 	bb_free(line);
 	return out;
 }
 
 // A path of the system as the program knows it, in its code page.
-static const char* bb_copy_system_path(const char* path, size_t length)
-{
-	char*       name   = bb_system_to_program(path, length);
+static const char* bb_copy_system_path(const char* path, size_t length) {
+	char* name = bb_system_to_program(path, length);
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	return result;
@@ -96,13 +93,13 @@ static const char* bb_copy_system_path(const char* path, size_t length)
 
 // The full path of the executable of the program as the system has it, to be freed. NULL if the system can't tell.
 #define BB_APP_PATH 4096
-static char* bb_app_path(void)
-{
+
+static char* bb_app_path(void) {
 #if defined(_WIN32)
 	return bb_name_app_path();
 #else
-	char    buffer[BB_APP_PATH];
-	size_t  length      = 0;
+	char buffer[BB_APP_PATH];
+	size_t length = 0;
 	ssize_t read_length = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
 	if (read_length > 0) {
 		length = (size_t)read_length;
@@ -119,8 +116,7 @@ static char* bb_app_path(void)
 }
 
 // The executable of the program, with its full path. Empty if the system can't tell.
-static const char* bb_app_file(void)
-{
+static const char* bb_app_file(void) {
 	char* path = bb_app_path();
 	if (!path) {
 		return bb_copy("", 0);
@@ -131,9 +127,8 @@ static const char* bb_app_file(void)
 }
 
 // The folder that the program is in, with a separator at the end.
-static const char* bb_app_dir(void)
-{
-	char*  path   = bb_app_path();
+static const char* bb_app_dir(void) {
+	char* path = bb_app_path();
 	size_t length = path ? strlen(path) : 0;
 	while (length && (path[length - 1] != '/') && (path[length - 1] != '\\')) {
 		path[--length] = 0;
@@ -158,8 +153,7 @@ enum bb_user_folder {
 
 #if defined(_WIN32)
 // The known folder of Windows, converted to the code page that the program has names in.
-static const char* bb_user_folder(enum bb_user_folder folder)
-{
+static const char* bb_user_folder(enum bb_user_folder folder) {
 	const KNOWNFOLDERID* id = &FOLDERID_Profile;
 	switch (folder) {
 	case BB_FOLDER_HOME:
@@ -176,8 +170,8 @@ static const char* bb_user_folder(enum bb_user_folder folder)
 		break;
 	}
 	PWSTR wide = NULL;
-	char  buffer[MAX_PATH * 4];
-	int   length = 0;
+	char buffer[MAX_PATH * 4];
+	int length = 0;
 	if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, NULL, &wide)) && wide) {
 		length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, (int)sizeof(buffer) - 1, NULL, NULL);
 	}
@@ -189,15 +183,14 @@ static const char* bb_user_folder(enum bb_user_folder folder)
 	if ((buffer[length - 1] != '\\') && (buffer[length - 1] != '/')) {
 		buffer[length++] = '\\';
 	}
-	char*       name   = bb_utf8_to_program(buffer, (size_t)length);
+	char* name = bb_utf8_to_program(buffer, (size_t)length);
 	const char* result = bb_copy(name, strlen(name));
 	bb_free(name);
 	return result;
 }
 #else
 // The home folder from $HOME, or from the user database if that is not set. NULL if neither says.
-static const char* bb_home_path(void)
-{
+static const char* bb_home_path(void) {
 	const char* home = getenv("HOME");
 	if (home && *home) {
 		return home;
@@ -207,14 +200,13 @@ static const char* bb_home_path(void)
 }
 
 // base (an absolute path) and then rest, with a separator at the end, as a name of the program. Empty if base is not absolute.
-static const char* bb_user_path(const char* base, const char* rest)
-{
+static const char* bb_user_path(const char* base, const char* rest) {
 	if (!base || (base[0] != '/')) {
 		return bb_copy("", 0);
 	}
 	size_t base_length = strlen(base);
 	size_t rest_length = rest ? strlen(rest) : 0;
-	char*  path        = (char*)bb_malloc(base_length + rest_length + 3);
+	char* path = (char*)bb_malloc(base_length + rest_length + 3);
 	memcpy(path, base, base_length);
 	size_t length = base_length;
 	if (rest_length) {
@@ -234,8 +226,7 @@ static const char* bb_user_path(const char* base, const char* rest)
 
 // An XDG base directory: the variable if it holds an absolute path (the specification says to ignore a relative one),
 // otherwise the default below the home folder.
-static const char* bb_xdg_path(const char* variable, const char* fallback)
-{
+static const char* bb_xdg_path(const char* variable, const char* fallback) {
 	const char* value = getenv(variable);
 	if (value && (value[0] == '/')) {
 		return bb_user_path(value, NULL);
@@ -243,36 +234,34 @@ static const char* bb_xdg_path(const char* variable, const char* fallback)
 	return bb_user_path(bb_home_path(), fallback);
 }
 
-static const char* bb_user_folder(enum bb_user_folder folder)
-{
+static const char* bb_user_folder(enum bb_user_folder folder) {
 	switch (folder) {
 	case BB_FOLDER_HOME:
 		return bb_user_path(bb_home_path(), NULL);
-#if defined(__APPLE__)
+	#if defined(__APPLE__)
 	case BB_FOLDER_CONFIG:
 	case BB_FOLDER_DATA:
 		return bb_user_path(bb_home_path(), "Library/Application Support");
 	case BB_FOLDER_CACHE:
 		return bb_user_path(bb_home_path(), "Library/Caches");
-#else
+	#else
 	case BB_FOLDER_CONFIG:
 		return bb_xdg_path("XDG_CONFIG_HOME", ".config");
 	case BB_FOLDER_DATA:
 		return bb_xdg_path("XDG_DATA_HOME", ".local/share");
 	case BB_FOLDER_CACHE:
 		return bb_xdg_path("XDG_CACHE_HOME", ".cache");
-#endif
+	#endif
 	}
 	return bb_copy("", 0);
 }
 #endif
 
 // The name of the processor, as the processor or the system gives it. Empty if there is none.
-static const char* bb_cpu_name(void)
-{
-	char   buffer[256];
+static const char* bb_cpu_name(void) {
+	char buffer[256];
 	size_t length = 0;
-	buffer[0]     = 0;
+	buffer[0] = 0;
 #if defined(_WIN32)
 	DWORD size = sizeof(buffer) - 1;
 	if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, NULL, buffer, &size) == ERROR_SUCCESS) {
@@ -287,7 +276,7 @@ static const char* bb_cpu_name(void)
 	FILE* file = fopen("/proc/cpuinfo", "r");
 	if (file) {
 		// x86 says "model name", ARM says "Model" or "Hardware", PowerPC says "cpu".
-		static const char* keys[] = { "model name", "Model", "Hardware", "cpu" };
+		static const char* keys[] = {"model name", "Model", "Hardware", "cpu"};
 		for (size_t k = 0; k < (sizeof(keys) / sizeof(keys[0])) && !length; k++) {
 			char line[512];
 			rewind(file);
@@ -309,7 +298,7 @@ static const char* bb_cpu_name(void)
 				}
 				strncpy(buffer, colon, sizeof(buffer) - 1);
 				buffer[sizeof(buffer) - 1] = 0;
-				length                     = strlen(buffer);
+				length = strlen(buffer);
 				break;
 			}
 		}
@@ -324,8 +313,7 @@ static const char* bb_cpu_name(void)
 }
 
 // The version and commit of the runtime, such as 2026.11.4.27883-b49e213, as the build tells (see code/runtime/CMakeLists.txt).
-static const char* bb_runtime_version(void)
-{
+static const char* bb_runtime_version(void) {
 #if defined(BLITZLLVM_VERSION)
 	const char* version = BLITZLLVM_VERSION;
 #else
@@ -337,15 +325,14 @@ static const char* bb_runtime_version(void)
 	const char* commit = "";
 #endif
 	char buffer[128];
-	int  written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
+	int written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
 	return bb_copy(buffer, (size_t)written);
 }
 
 // The time the program was compiled in UTC, as 2026-11-05T11:00:05Z. The compiler puts it into the start of every program.
 static char bb_build_time[32] = "";
 
-void bb_set_build_time(const char* stamp)
-{
+void bb_set_build_time(const char* stamp) {
 	size_t length = bb_slen(stamp);
 	if (length >= sizeof(bb_build_time)) {
 		length = sizeof(bb_build_time) - 1;
@@ -354,14 +341,12 @@ void bb_set_build_time(const char* stamp)
 	bb_build_time[length] = 0;
 }
 
-static const char* bb_build_timestamp(void)
-{
+static const char* bb_build_timestamp(void) {
 	return bb_copy(bb_build_time, strlen(bb_build_time));
 }
 
 // The name and version of the operating system.
-static const char* bb_os_name(void)
-{
+static const char* bb_os_name(void) {
 	char buffer[512];
 	buffer[0] = 0;
 #if defined(_WIN32)
@@ -370,8 +355,8 @@ static const char* bb_os_name(void)
 	OSVERSIONINFOW version;
 	memset(&version, 0, sizeof(version));
 	version.dwOSVersionInfoSize = sizeof(version);
-	HMODULE           ntdll     = GetModuleHandleA("ntdll.dll");
-	rtl_get_version_t rtl       = ntdll ? (rtl_get_version_t)(void*)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+	HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+	rtl_get_version_t rtl = ntdll ? (rtl_get_version_t)(void*)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
 	if (rtl && (rtl(&version) == 0)) {
 		const char* name = "Windows";
 		if (version.dwMajorVersion == 10) {
@@ -382,16 +367,16 @@ static const char* bb_os_name(void)
 		snprintf(buffer, sizeof(buffer), "Windows");
 	}
 #elif defined(__APPLE__)
-	char   product[64] = { 0 };
-	size_t size        = sizeof(product) - 1;
+	char product[64] = {0};
+	size_t size = sizeof(product) - 1;
 	if (sysctlbyname("kern.osproductversion", product, &size, NULL, 0) == 0) {
 		snprintf(buffer, sizeof(buffer), "macOS %s", product);
 	} else {
 		snprintf(buffer, sizeof(buffer), "macOS");
 	}
 #else
-	char  name[200] = { 0 };
-	FILE* file      = fopen("/etc/os-release", "r");
+	char name[200] = {0};
+	FILE* file = fopen("/etc/os-release", "r");
 	if (!file) {
 		file = fopen("/usr/lib/os-release", "r");
 	}
@@ -399,8 +384,8 @@ static const char* bb_os_name(void)
 		char line[400];
 		while (fgets(line, sizeof(line), file)) {
 			if (strncmp(line, "PRETTY_NAME=", 12) == 0) {
-				const char* value        = line + 12;
-				size_t      value_length = strlen(value);
+				const char* value = line + 12;
+				size_t value_length = strlen(value);
 				while (value_length && (value[value_length - 1] == '\n' || value[value_length - 1] == '\r')) {
 					value_length--;
 				}
@@ -429,8 +414,7 @@ static const char* bb_os_name(void)
 }
 
 // The physical memory of the machine, in bytes, as decimal digits (it does not fit into an Int). "0" if the system does not say.
-static const char* bb_ram_size(void)
-{
+static const char* bb_ram_size(void) {
 	unsigned long long total = 0;
 #if defined(_WIN32)
 	MEMORYSTATUSEX status;
@@ -440,27 +424,26 @@ static const char* bb_ram_size(void)
 	}
 #elif defined(__APPLE__)
 	uint64_t memory = 0;
-	size_t   size   = sizeof(memory);
+	size_t size = sizeof(memory);
 	if (sysctlbyname("hw.memsize", &memory, &size, NULL, 0) == 0) {
 		total = memory;
 	}
 #else
 	long pages = sysconf(_SC_PHYS_PAGES);
-	long page  = sysconf(_SC_PAGE_SIZE);
+	long page = sysconf(_SC_PAGE_SIZE);
 	if (pages > 0 && page > 0) {
 		total = (unsigned long long)pages * (unsigned long long)page;
 	}
 #endif
 	char buffer[32];
-	int  written = snprintf(buffer, sizeof(buffer), "%llu", total);
+	int written = snprintf(buffer, sizeof(buffer), "%llu", total);
 	return bb_copy(buffer, (size_t)written);
 }
 
 const char* bb_renderer_name(void); // rhi/backend.cpp
 
 // An environment variable that holds a path, as a name of the program. NULL if it is not set.
-static const char* bb_env_path(const char* variable)
-{
+static const char* bb_env_path(const char* variable) {
 	char* value = bb_name_getenv(variable);
 	if (!value) {
 		return NULL;
@@ -474,10 +457,9 @@ static const char* bb_env_path(const char* variable)
 // cachedir), cpu, os and ram for the machine, runtime and timestamp for the build, and renderer for what draws. Off Windows there is no such thing as the Windows
 // folder, so windowsdir is where the system keeps its configuration (/etc/ or /System/ on macOS) and systemdir is
 // where it keeps its libraries (/usr/lib/ or /System/Library/ on macOS). Anything else is an empty string.
-const char* bb_system_property(const char* name)
-{
+const char* bb_system_property(const char* name) {
 	const char* wanted = bb_s(name);
-	const char* value  = NULL;
+	const char* value = NULL;
 	if (!strcmp(wanted, "tempdir") || !strcmp(wanted, "TEMPDIR")) {
 		const char* found = bb_env_path("TEMP");
 		if (!found) {
@@ -522,9 +504,9 @@ const char* bb_system_property(const char* name)
 	} else if (!strcmp(wanted, "systemdir") || !strcmp(wanted, "SYSTEMDIR")) {
 #if defined(_WIN32)
 		wchar_t system[MAX_PATH];
-		UINT    length = GetSystemDirectoryW(system, MAX_PATH);
+		UINT length = GetSystemDirectoryW(system, MAX_PATH);
 		if (length && (length < MAX_PATH)) {
-			char*       path   = bb_name_from_wide(system, (int)length);
+			char* path = bb_name_from_wide(system, (int)length);
 			const char* result = bb_copy_system_path(path, strlen(path));
 			bb_free(path);
 			return result;
@@ -544,11 +526,10 @@ const char* bb_system_property(const char* name)
 
 // GetEnv$(name): the value of an environment variable, empty if there is none. The environment of the system is UTF-8 (see
 // bb_program_to_system), the names and values of the program are in its code page.
-const char* bb_get_env(const char* name)
-{
+const char* bb_get_env(const char* name) {
 	const char* wanted = bb_s(name);
-	char*       key    = bb_program_to_system(wanted, strlen(wanted));
-	char*       value  = bb_name_getenv(key);
+	char* key = bb_program_to_system(wanted, strlen(wanted));
+	char* value = bb_name_getenv(key);
 	bb_free(key);
 	const char* result = bb_copy_system_path(value ? value : "", value ? strlen(value) : 0);
 	bb_free(value);
@@ -561,8 +542,7 @@ const char* bb_get_env(const char* name)
 int bb_test_events_dirty = 1;
 #endif
 
-void bb_set_env(const char* name, const char* value)
-{
+void bb_set_env(const char* name, const char* value) {
 #if defined(BB_TEST_HOOKS)
 	int events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS");
 	if (events) {
@@ -572,7 +552,7 @@ void bb_set_env(const char* name, const char* value)
 	int events = 0;
 #endif
 	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
-	char* key  = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
+	char* key = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
 	char* text = events ? bb_dup(bb_s(value), strlen(bb_s(value))) : bb_program_to_system(bb_s(value), strlen(bb_s(value)));
 	bb_name_setenv(key, text);
 	bb_free(key);
@@ -586,8 +566,7 @@ __declspec(dllimport) void __stdcall OutputDebugStringA(const char*);
 // DebugLog text$: a line on the standard error output, which is the console the program was started from. On Windows it also
 // goes to the debugger, where the originals showed it.
 // For the runtime itself: a plain C string, which has no length in front of it.
-void bb_log_text(const char* text)
-{
+void bb_log_text(const char* text) {
 	fprintf(stderr, "%s\n", text);
 	fflush(stderr);
 #if defined(_WIN32)
@@ -597,8 +576,7 @@ void bb_log_text(const char* text)
 }
 
 // DebugLog: a string of the program, which can contain NUL.
-void bb_debug_log(const char* text)
-{
+void bb_debug_log(const char* text) {
 	bb_console_write(stderr, bb_s(text), bb_slen(text));
 	fputc('\n', stderr);
 	fflush(stderr);
@@ -610,53 +588,48 @@ void bb_debug_log(const char* text)
 #endif
 }
 
-const char* bb_current_date(void)
-{
-	static const char* months[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-	time_t             now      = time(NULL);
-	struct tm*         local    = localtime(&now);
-	char               buffer[32];
-	int                written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
-	return bb_copy(buffer, (size_t)written);
-}
-
-const char* bb_current_time(void)
-{
-	time_t     now   = time(NULL);
+const char* bb_current_date(void) {
+	static const char* months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+	time_t now = time(NULL);
 	struct tm* local = localtime(&now);
-	char       buffer[16];
-	int        written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
+	char buffer[32];
+	int written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
 	return bb_copy(buffer, (size_t)written);
 }
 
-int32_t bb_exec_file(const char* command)
-{
+const char* bb_current_time(void) {
+	time_t now = time(NULL);
+	struct tm* local = localtime(&now);
+	char buffer[16];
+	int written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
+	return bb_copy(buffer, (size_t)written);
+}
+
+int32_t bb_exec_file(const char* command) {
 	fflush(stdout);
-	char* line   = bb_program_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_program_to_system).
-	int   result = bb_name_system(line);
+	char* line = bb_program_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_program_to_system).
+	int result = bb_name_system(line);
 	bb_free(line);
 	return result == 0 ? 1 : 0;
 }
 
 // LSet$(text, width): text padded with spaces on the right, or cut short, to be exactly this many bytes long, like the
 // original (a character of UTF-8 is 1 to 4 bytes, see text/cp1252.h). RSet pads on the left and keeps the end.
-const char* bb_lset(const char* text, int32_t width)
-{
-	size_t len  = bb_slen(text);
+const char* bb_lset(const char* text, int32_t width) {
+	size_t len = bb_slen(text);
 	size_t want = (width < 0) ? 0 : (size_t)width;
 	size_t keep = (len < want) ? len : want;
-	char*  out  = bb_alloc(want);
+	char* out = bb_alloc(want);
 	memcpy(out, bb_s(text), keep);
 	memset(out + keep, ' ', want - keep);
 	return out;
 }
 
-const char* bb_rset(const char* text, int32_t width)
-{
-	size_t len  = bb_slen(text);
+const char* bb_rset(const char* text, int32_t width) {
+	size_t len = bb_slen(text);
 	size_t want = (width < 0) ? 0 : (size_t)width;
 	size_t keep = (len < want) ? len : want;
-	char*  out  = bb_alloc(want);
+	char* out = bb_alloc(want);
 	memset(out, ' ', want - keep);
 	memcpy(out + (want - keep), bb_s(text) + (len - keep), keep);
 	return out;

@@ -13,9 +13,9 @@
 
 // The clipboard.
 
-#include "graphics/internal.hpp"
-#include "core/memory.h"
 #include "core/internal.h"
+#include "core/memory.h"
+#include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
 using namespace bb::gfx;
@@ -36,63 +36,58 @@ namespace bb::gfx {
 
 extern "C" {
 
-int32_t bb_open_clipboard(int32_t window)
-{
-	(void)window;
-	return 1;
-}
-
-void bb_close_clipboard(void) {}
-
-void bb_empty_clipboard(void)
-{
-	bb_free(clipboard_fallback);
-	clipboard_fallback = nullptr;
-	if (active()) {
-		SDL_SetClipboardText("");
+	int32_t bb_open_clipboard(int32_t window) {
+		(void)window;
+		return 1;
 	}
-}
 
-int32_t bb_examine_clipboard(int32_t format)
-{
-	(void)format;
-	if (active()) {
-		return SDL_HasClipboardText() ? 1 : 0;
-	}
-	return (clipboard_fallback && *clipboard_fallback) ? 1 : 0;
-}
+	void bb_close_clipboard(void) {}
 
-const char* bb_get_clipboard_data(int32_t format)
-{
-	(void)format;
-	if (active()) {
-		char* text = SDL_GetClipboardText();
-		if (text) {
-			size_t length = 0;
-			char*  bytes  = bb_utf8_to_text_n(text, strlen(text), &length);
-			SDL_free(text);
-			char* copy = bb_copy(bytes, length);
-			bb_free(bytes);
-			return copy;
+	void bb_empty_clipboard(void) {
+		bb_free(clipboard_fallback);
+		clipboard_fallback = nullptr;
+		if (active()) {
+			SDL_SetClipboardText("");
 		}
 	}
-	const char* fallback = clipboard_fallback ? clipboard_fallback : "";
-	return bb_copy(fallback, strlen(fallback));
-}
 
-int32_t bb_set_clipboard_data(int32_t format, const char* text)
-{
-	(void)format;
-	bb_free(clipboard_fallback);
-	size_t length      = text ? strlen(text) : 0;
-	clipboard_fallback = static_cast<char*>(bb_malloc(length + 1));
-	memcpy(clipboard_fallback, text ? text : "", length + 1);
-	if (active()) {
-		char* utf8 = bb_text_to_utf8(clipboard_fallback, length);
-		bool  done = SDL_SetClipboardText(utf8);
-		bb_free(utf8);
-		return done ? 1 : 0;
+	int32_t bb_examine_clipboard(int32_t format) {
+		(void)format;
+		if (active()) {
+			return SDL_HasClipboardText() ? 1 : 0;
+		}
+		return (clipboard_fallback && *clipboard_fallback) ? 1 : 0;
 	}
-	return 1;
-}
+
+	const char* bb_get_clipboard_data(int32_t format) {
+		(void)format;
+		if (active()) {
+			char* text = SDL_GetClipboardText();
+			if (text) {
+				size_t length = 0;
+				char* bytes = bb_utf8_to_text_n(text, strlen(text), &length);
+				SDL_free(text);
+				char* copy = bb_copy(bytes, length);
+				bb_free(bytes);
+				return copy;
+			}
+		}
+		const char* fallback = clipboard_fallback ? clipboard_fallback : "";
+		return bb_copy(fallback, strlen(fallback));
+	}
+
+	int32_t bb_set_clipboard_data(int32_t format, const char* text) {
+		(void)format;
+		bb_free(clipboard_fallback);
+		size_t length = text ? strlen(text) : 0;
+		clipboard_fallback = static_cast<char*>(bb_malloc(length + 1));
+		memcpy(clipboard_fallback, text ? text : "", length + 1);
+		if (active()) {
+			char* utf8 = bb_text_to_utf8(clipboard_fallback, length);
+			bool done = SDL_SetClipboardText(utf8);
+			bb_free(utf8);
+			return done ? 1 : 0;
+		}
+		return 1;
+	}
 }

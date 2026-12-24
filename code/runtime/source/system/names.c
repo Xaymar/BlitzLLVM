@@ -5,31 +5,29 @@
 // Names for the system, see system/names.h.
 
 #include "system/names.h"
-#include "core/memory.h"
-
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include "core/memory.h"
 
 #if defined(_WIN32)
-#include <direct.h>
-#include <windows.h>
+	#include <direct.h>
+	#include <windows.h>
 #else
-#include <dirent.h>
-#include <dlfcn.h>
-#include <unistd.h>
+	#include <dirent.h>
+	#include <dlfcn.h>
+	#include <unistd.h>
 #endif
 
 #if defined(_WIN32)
 ////////////////////////////////////////////////////////////////////////////////
 // Windows: the W functions.
 ////////////////////////////////////////////////////////////////////////////////
-wchar_t* bb_name_to_wide(const char* name)
-{
+wchar_t* bb_name_to_wide(const char* name) {
 	// Invalid UTF-8 becomes U+FFFD (no MB_ERR_INVALID_CHARS): bb_program_to_system already read such names in the code page
 	// of the program, so only UTF-8 gets here.
-	int      units = MultiByteToWideChar(CP_UTF8, 0, name, -1, NULL, 0);
-	wchar_t* wide  = (wchar_t*)bb_malloc((size_t)(units > 0 ? units : 1) * sizeof(wchar_t));
+	int units = MultiByteToWideChar(CP_UTF8, 0, name, -1, NULL, 0);
+	wchar_t* wide = (wchar_t*)bb_malloc((size_t)(units > 0 ? units : 1) * sizeof(wchar_t));
 	if (!wide) {
 		return NULL;
 	}
@@ -39,9 +37,8 @@ wchar_t* bb_name_to_wide(const char* name)
 	return wide;
 }
 
-char* bb_name_from_wide(const wchar_t* wide, int length)
-{
-	int   size = length ? WideCharToMultiByte(CP_UTF8, 0, wide, length, NULL, 0, NULL, NULL) : 0;
+char* bb_name_from_wide(const wchar_t* wide, int length) {
+	int size = length ? WideCharToMultiByte(CP_UTF8, 0, wide, length, NULL, 0, NULL, NULL) : 0;
 	char* name = (char*)bb_malloc((size_t)(size > 0 ? size : 0) + 1);
 	if (!name) {
 		return NULL;
@@ -56,25 +53,23 @@ char* bb_name_from_wide(const wchar_t* wide, int length)
 	return name;
 }
 
-FILE* bb_name_fopen(const char* name, const char* mode)
-{
-	wchar_t  wide_mode[16];
+FILE* bb_name_fopen(const char* name, const char* mode) {
+	wchar_t wide_mode[16];
 	wchar_t* wide = bb_name_to_wide(name);
-	size_t   i    = 0;
+	size_t i = 0;
 	for (; mode[i] && (i + 1 < sizeof(wide_mode) / sizeof(wide_mode[0])); i++) {
 		wide_mode[i] = (wchar_t)(unsigned char)mode[i];
 	}
 	wide_mode[i] = 0;
-	FILE* file   = wide ? _wfopen(wide, wide_mode) : NULL;
+	FILE* file = wide ? _wfopen(wide, wide_mode) : NULL;
 	bb_free(wide);
 	return file;
 }
 
-int bb_name_type(const char* name, int64_t* size)
-{
-	wchar_t*                  wide = bb_name_to_wide(name);
+int bb_name_type(const char* name, int64_t* size) {
+	wchar_t* wide = bb_name_to_wide(name);
 	WIN32_FILE_ATTRIBUTE_DATA info;
-	int                       type = 0;
+	int type = 0;
 	if (wide && GetFileAttributesExW(wide, GetFileExInfoStandard, &info)) {
 		type = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? 2 : 1;
 		if (size) {
@@ -85,40 +80,35 @@ int bb_name_type(const char* name, int64_t* size)
 	return type;
 }
 
-int bb_name_remove(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	int      result = wide ? _wremove(wide) : -1;
+int bb_name_remove(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	int result = wide ? _wremove(wide) : -1;
 	bb_free(wide);
 	return result;
 }
 
-int bb_name_mkdir(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	int      result = wide ? _wmkdir(wide) : -1;
+int bb_name_mkdir(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	int result = wide ? _wmkdir(wide) : -1;
 	bb_free(wide);
 	return result;
 }
 
-int bb_name_rmdir(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	int      result = wide ? _wrmdir(wide) : -1;
+int bb_name_rmdir(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	int result = wide ? _wrmdir(wide) : -1;
 	bb_free(wide);
 	return result;
 }
 
-int bb_name_chdir(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	int      result = wide ? _wchdir(wide) : -1;
+int bb_name_chdir(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	int result = wide ? _wchdir(wide) : -1;
 	bb_free(wide);
 	return result;
 }
 
-char* bb_name_getcwd(void)
-{
+char* bb_name_getcwd(void) {
 	DWORD units = GetCurrentDirectoryW(0, NULL); // With the NUL.
 	if (!units) {
 		return NULL;
@@ -128,56 +118,50 @@ char* bb_name_getcwd(void)
 		return NULL;
 	}
 	DWORD length = GetCurrentDirectoryW(units, wide);
-	char* name   = ((length > 0) && (length < units)) ? bb_name_from_wide(wide, (int)length) : NULL;
+	char* name = ((length > 0) && (length < units)) ? bb_name_from_wide(wide, (int)length) : NULL;
 	bb_free(wide);
 	return name;
 }
 
-char* bb_name_getenv(const char* name)
-{
+char* bb_name_getenv(const char* name) {
 	// The wide environment of the C runtime, which it keeps in step with the narrow one that getenv reads.
-	wchar_t*       wide  = bb_name_to_wide(name);
+	wchar_t* wide = bb_name_to_wide(name);
 	const wchar_t* value = wide ? _wgetenv(wide) : NULL;
 	bb_free(wide);
 	return value ? bb_name_from_wide(value, -1) : NULL;
 }
 
-int bb_name_setenv(const char* name, const char* value)
-{
-	wchar_t* wide_name  = bb_name_to_wide(name);
+int bb_name_setenv(const char* name, const char* value) {
+	wchar_t* wide_name = bb_name_to_wide(name);
 	wchar_t* wide_value = bb_name_to_wide(value);
-	int      result     = (wide_name && wide_value) ? (int)_wputenv_s(wide_name, wide_value) : -1;
+	int result = (wide_name && wide_value) ? (int)_wputenv_s(wide_name, wide_value) : -1;
 	bb_free(wide_name);
 	bb_free(wide_value);
 	return result;
 }
 
-int bb_name_system(const char* command)
-{
-	wchar_t* wide   = bb_name_to_wide(command);
-	int      result = wide ? _wsystem(wide) : -1;
+int bb_name_system(const char* command) {
+	wchar_t* wide = bb_name_to_wide(command);
+	int result = wide ? _wsystem(wide) : -1;
 	bb_free(wide);
 	return result;
 }
 
-void* bb_name_load_library(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	void*    module = wide ? (void*)LoadLibraryW(wide) : NULL;
+void* bb_name_load_library(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	void* module = wide ? (void*)LoadLibraryW(wide) : NULL;
 	bb_free(wide);
 	return module;
 }
 
-void* bb_name_find_library(const char* name)
-{
-	wchar_t* wide   = bb_name_to_wide(name);
-	void*    module = wide ? (void*)GetModuleHandleW(wide) : NULL;
+void* bb_name_find_library(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	void* module = wide ? (void*)GetModuleHandleW(wide) : NULL;
 	bb_free(wide);
 	return module;
 }
 
-char* bb_name_app_path(void)
-{
+char* bb_name_app_path(void) {
 	// Paths can be longer than MAX_PATH; the buffer grows until the whole name fits.
 	for (DWORD units = MAX_PATH; units <= 32768; units *= 2) {
 		wchar_t* wide = (wchar_t*)bb_malloc((size_t)units * sizeof(wchar_t));
@@ -199,15 +183,14 @@ char* bb_name_app_path(void)
 }
 
 struct bb_name_dir {
-	HANDLE           find;
+	HANDLE find;
 	WIN32_FIND_DATAW data;
-	int              first; // data holds the first entry, which FindFirstFileW found, and NextFile has not given it yet.
+	int first; // data holds the first entry, which FindFirstFileW found, and NextFile has not given it yet.
 };
 
-bb_name_dir* bb_name_dir_open(const char* name)
-{
-	size_t length  = strlen(name);
-	char*  pattern = (char*)bb_malloc(length + 3);
+bb_name_dir* bb_name_dir_open(const char* name) {
+	size_t length = strlen(name);
+	char* pattern = (char*)bb_malloc(length + 3);
 	if (!pattern) {
 		return NULL;
 	}
@@ -216,8 +199,8 @@ bb_name_dir* bb_name_dir_open(const char* name)
 		pattern[length++] = '\\';
 	}
 	pattern[length++] = '*';
-	pattern[length]   = 0;
-	wchar_t* wide     = bb_name_to_wide(pattern);
+	pattern[length] = 0;
+	wchar_t* wide = bb_name_to_wide(pattern);
 	bb_free(pattern);
 	bb_name_dir* dir = (bb_name_dir*)bb_malloc(sizeof(bb_name_dir));
 	if (!wide || !dir) {
@@ -225,7 +208,7 @@ bb_name_dir* bb_name_dir_open(const char* name)
 		bb_free(dir);
 		return NULL;
 	}
-	dir->find  = FindFirstFileW(wide, &dir->data);
+	dir->find = FindFirstFileW(wide, &dir->data);
 	dir->first = 1;
 	bb_free(wide);
 	if (dir->find == INVALID_HANDLE_VALUE) {
@@ -235,8 +218,7 @@ bb_name_dir* bb_name_dir_open(const char* name)
 	return dir;
 }
 
-char* bb_name_dir_next(bb_name_dir* dir)
-{
+char* bb_name_dir_next(bb_name_dir* dir) {
 	if (dir->first) {
 		dir->first = 0;
 	} else if (!FindNextFileW(dir->find, &dir->data)) {
@@ -245,8 +227,7 @@ char* bb_name_dir_next(bb_name_dir* dir)
 	return bb_name_from_wide(dir->data.cFileName, -1);
 }
 
-void bb_name_dir_close(bb_name_dir* dir)
-{
+void bb_name_dir_close(bb_name_dir* dir) {
 	if (dir) {
 		FindClose(dir->find);
 		bb_free(dir);
@@ -257,23 +238,20 @@ void bb_name_dir_close(bb_name_dir* dir)
 ////////////////////////////////////////////////////////////////////////////////
 // Elsewhere names are UTF-8 for the system as they are.
 ////////////////////////////////////////////////////////////////////////////////
-static char* bb_name_copy(const char* text)
-{
+static char* bb_name_copy(const char* text) {
 	size_t length = strlen(text);
-	char*  copy   = (char*)bb_malloc(length + 1);
+	char* copy = (char*)bb_malloc(length + 1);
 	if (copy) {
 		memcpy(copy, text, length + 1);
 	}
 	return copy;
 }
 
-FILE* bb_name_fopen(const char* name, const char* mode)
-{
+FILE* bb_name_fopen(const char* name, const char* mode) {
 	return fopen(name, mode);
 }
 
-int bb_name_type(const char* name, int64_t* size)
-{
+int bb_name_type(const char* name, int64_t* size) {
 	struct stat info;
 	if (stat(name, &info) != 0) {
 		return 0;
@@ -284,50 +262,41 @@ int bb_name_type(const char* name, int64_t* size)
 	return S_ISDIR(info.st_mode) ? 2 : 1;
 }
 
-int bb_name_remove(const char* name)
-{
+int bb_name_remove(const char* name) {
 	return remove(name);
 }
 
-int bb_name_mkdir(const char* name)
-{
+int bb_name_mkdir(const char* name) {
 	return mkdir(name, 0777);
 }
 
-int bb_name_rmdir(const char* name)
-{
+int bb_name_rmdir(const char* name) {
 	return rmdir(name);
 }
 
-int bb_name_chdir(const char* name)
-{
+int bb_name_chdir(const char* name) {
 	return chdir(name);
 }
 
-char* bb_name_getcwd(void)
-{
+char* bb_name_getcwd(void) {
 	char buffer[4096];
 	return getcwd(buffer, sizeof(buffer)) ? bb_name_copy(buffer) : NULL;
 }
 
-char* bb_name_getenv(const char* name)
-{
+char* bb_name_getenv(const char* name) {
 	const char* value = getenv(name);
 	return value ? bb_name_copy(value) : NULL;
 }
 
-int bb_name_setenv(const char* name, const char* value)
-{
+int bb_name_setenv(const char* name, const char* value) {
 	return setenv(name, value, 1);
 }
 
-int bb_name_system(const char* command)
-{
+int bb_name_system(const char* command) {
 	return system(command);
 }
 
-void* bb_name_load_library(const char* name)
-{
+void* bb_name_load_library(const char* name) {
 	return dlopen(name, RTLD_NOW);
 }
 
@@ -335,8 +304,7 @@ struct bb_name_dir {
 	DIR* dir;
 };
 
-bb_name_dir* bb_name_dir_open(const char* name)
-{
+bb_name_dir* bb_name_dir_open(const char* name) {
 	DIR* handle = opendir(name);
 	if (!handle) {
 		return NULL;
@@ -350,14 +318,12 @@ bb_name_dir* bb_name_dir_open(const char* name)
 	return dir;
 }
 
-char* bb_name_dir_next(bb_name_dir* dir)
-{
+char* bb_name_dir_next(bb_name_dir* dir) {
 	struct dirent* entry = readdir(dir->dir);
 	return entry ? bb_name_copy(entry->d_name) : NULL;
 }
 
-void bb_name_dir_close(bb_name_dir* dir)
-{
+void bb_name_dir_close(bb_name_dir* dir) {
 	if (dir) {
 		closedir(dir->dir);
 		bb_free(dir);
