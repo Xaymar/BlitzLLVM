@@ -26,7 +26,7 @@ namespace blitz {
 	// into the .rsrc section of the program, so no resource compiler is needed.
 	// With the bytes of another .ico file (--icon) that icon is used instead of the icon of BlitzLLVM; the result is empty when those
 	// bytes are not an .ico file.
-	std::string windows_default_resources(std::string const& icon = std::string());
+	std::string windows_default_resources(std::string const & icon = std::string());
 
 	// The RT_GROUP_ICON and RT_ICON entries of an .ico file, to be appended to a resource file (empty when the data is not an .ico file).
 	std::string windows_icon_entries(const unsigned char* ico, unsigned long size);
