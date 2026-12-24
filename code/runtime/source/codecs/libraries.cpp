@@ -70,7 +70,8 @@ namespace bb::gfx {
 				continue;
 			}
 			// What follows is split at '.', '-' and '_': numbers (the version) and the ending of a shared library, which must be there.
-			bool ending = false, valid = true;
+			bool ending = false;
+			bool valid = true;
 			size_t i = length;
 			while (valid && i < name.size()) {
 				if (name[i] == '.' || name[i] == '-' || name[i] == '_') {

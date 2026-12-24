@@ -33,7 +33,11 @@ namespace bb::gfx::dds_read {
 		return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
 	}
 
-	static constexpr uint32_t PF_ALPHAPIXELS = 0x1, PF_ALPHA = 0x2, PF_FOURCC = 0x4, PF_RGB = 0x40, PF_LUMINANCE = 0x20000;
+	static constexpr uint32_t PF_ALPHAPIXELS = 0x1;
+	static constexpr uint32_t PF_ALPHA = 0x2;
+	static constexpr uint32_t PF_FOURCC = 0x4;
+	static constexpr uint32_t PF_RGB = 0x40;
+	static constexpr uint32_t PF_LUMINANCE = 0x20000;
 	static constexpr int max_size = 16384;
 
 	static uint32_t read32(const uint8_t* p) {
@@ -64,13 +68,17 @@ namespace bb::gfx::dds_read {
 	}
 
 	struct rgba {
-		uint8_t r, g, b, a;
+		uint8_t r;
+		uint8_t g;
+		uint8_t b;
+		uint8_t a;
 	};
 
 	// The colors of a block. With transparency (DXT1) the block has 4 colors when the first is bigger than the second and 3 and
 	// see-through black otherwise. BC2 and BC3 blocks always have 4.
 	static void decode_bc1_colors(const uint8_t* src, rgba* palette, bool transparency) {
-		uint32_t c0 = uint32_t(src[0] | (src[1] << 8)), c1 = uint32_t(src[2] | (src[3] << 8));
+		uint32_t c0 = uint32_t(src[0] | (src[1] << 8));
+		uint32_t c1 = uint32_t(src[2] | (src[3] << 8));
 		auto unpack = [](uint32_t c) {
 			return rgba{expand((c >> 11) & 31, 5), expand((c >> 5) & 63, 6), expand(c & 31, 5), 255};
 		};
@@ -154,11 +162,13 @@ namespace bb::gfx::dds_read {
 
 	// BC5 is two channels, and is used for normal maps: the third channel is rebuilt from the first two.
 	static void decode_bc5_block(const uint8_t* src, rgba* out) {
-		uint8_t x[16], y[16];
+		uint8_t x[16];
+		uint8_t y[16];
 		decode_bc4_block(src, x);
 		decode_bc4_block(src + 8, y);
 		for (int i = 0; i < 16; i++) {
-			float nx = float(x[i]) / 127.5f - 1.0f, ny = float(y[i]) / 127.5f - 1.0f;
+			float nx = float(x[i]) / 127.5f - 1.0f;
+			float ny = float(y[i]) / 127.5f - 1.0f;
 			float nz = 1.0f - nx * nx - ny * ny;
 			nz = (nz > 0.0f) ? sqrtf(nz) : 0.0f;
 			out[i] = {x[i], y[i], uint8_t(nz * 127.5f + 127.5f + 0.5f), 255};
@@ -168,7 +178,16 @@ namespace bb::gfx::dds_read {
 	// BC7, which has 8 modes. The tables are the partitions of the 16 pixels into subsets (1 bit or 2 bits for each pixel) and the
 	// pixel of each subset that has one index bit less.
 	struct bc7_mode {
-		uint8_t subsets, partition_bits, rotation_bits, index_select_bits, color_bits, alpha_bits, endpoint_pbits, shared_pbits, index_bits, index2_bits;
+		uint8_t subsets;
+		uint8_t partition_bits;
+		uint8_t rotation_bits;
+		uint8_t index_select_bits;
+		uint8_t color_bits;
+		uint8_t alpha_bits;
+		uint8_t endpoint_pbits;
+		uint8_t shared_pbits;
+		uint8_t index_bits;
+		uint8_t index2_bits;
 	};
 
 	static const bc7_mode bc7_modes[8] = {
@@ -286,7 +305,8 @@ namespace bb::gfx::dds_read {
 			return false;
 		};
 
-		uint8_t index[16], index2[16];
+		uint8_t index[16];
+		uint8_t index2[16];
 		for (int i = 0; i < 16; i++) {
 			index[i] = uint8_t(in.read(m.index_bits - (is_anchor(i) ? 1 : 0)));
 		}
@@ -300,8 +320,10 @@ namespace bb::gfx::dds_read {
 			int s = subset_of(i);
 			const uint8_t* a = color[s * 2];
 			const uint8_t* b = color[s * 2 + 1];
-			int ci = index[i], ai = index[i];
-			int cb = m.index_bits, ab = m.index_bits;
+			int ci = index[i];
+			int ai = index[i];
+			int cb = m.index_bits;
+			int ab = m.index_bits;
 			if (m.index2_bits) {
 				// Either the color or the alpha uses the second set of indices.
 				if (select) {
@@ -316,7 +338,8 @@ namespace bb::gfx::dds_read {
 					ab = m.index2_bits;
 				}
 			}
-			int wc = bc7_weights(cb)[ci], wa = bc7_weights(ab)[ai];
+			int wc = bc7_weights(cb)[ci];
+			int wa = bc7_weights(ab)[ai];
 			uint8_t px[4];
 			for (int channel = 0; channel < 3; channel++) {
 				px[channel] = uint8_t((a[channel] * (64 - wc) + b[channel] * wc + 32) >> 6);
@@ -522,7 +545,8 @@ namespace bb::gfx {
 					break;
 				}
 				for (int i = 0; i < 16; i++) {
-					int x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
+					int x = bx * 4 + (i & 3);
+					int y = by * 4 + (i >> 2);
 					if ((x < width) && (y < height)) {
 						memcpy(out + (size_t(y) * size_t(width) + size_t(x)) * 4, &tile[i], 4);
 					}
@@ -556,7 +580,8 @@ namespace bb::gfx {
 				return false;
 			}
 			const uint8_t* header = file + 4;
-			uint32_t height = read32(header + 8), width = read32(header + 12);
+			uint32_t height = read32(header + 8);
+			uint32_t width = read32(header + 12);
 			if ((width < 1) || (height < 1) || (width > max_size) || (height > max_size)) {
 				return false;
 			}
@@ -576,7 +601,8 @@ namespace bb::gfx {
 			if (f.type != block_format::none) {
 				// The levels of the first face follow each other, from the biggest to the smallest. A file that ends early
 				// keeps the ones that are whole.
-				uint32_t stored = (read32(header + 4) & 0x20000) ? read32(header + 24) : 1, levels = 1; // DDSD_MIPMAPCOUNT
+				uint32_t stored = (read32(header + 4) & 0x20000) ? read32(header + 24) : 1;
+				uint32_t levels = 1; // DDSD_MIPMAPCOUNT
 				stored = stored > 1 ? stored : 1;
 				size_t bytes = block_bytes(f.type, int(width), int(height));
 				if (available < bytes) {
@@ -627,7 +653,8 @@ namespace bb::gfx {
 				return false;
 			}
 			int bytes = int(f.bits / 8);
-			int shift[4], count[4];
+			int shift[4];
+			int count[4];
 			for (int c = 0; c < 4; c++) {
 				shift[c] = mask_shift(f.mask[c]);
 				count[c] = mask_bits(f.mask[c]);
@@ -884,7 +911,8 @@ namespace bb::gfx {
 		int done = -1;
 		if ((first >= 0) && (first < anim->count)) {
 			int n = (count < 1) ? (anim->count - first) : count;
-			int w = anim->w, h = anim->h;
+			int w = anim->w;
+			int h = anim->h;
 			if ((first + n) <= anim->count) {
 				int cols = 1;
 				while (cols * cols < n) {

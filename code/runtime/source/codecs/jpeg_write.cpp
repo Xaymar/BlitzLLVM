@@ -49,7 +49,8 @@ namespace bb::gfx {
 				values = v;
 				count = n;
 				memset(length, 0, sizeof(length));
-				int next = 0, index = 0;
+				int next = 0;
+				int index = 0;
 				for (int len = 1; len <= 16; len++) {
 					for (int i = 0; i < bits[len - 1]; i++) {
 						code[values[index]] = uint16_t(next++);
@@ -109,9 +110,15 @@ namespace bb::gfx {
 		}
 
 		struct component {
-			int h = 1, v = 1; // Sampling factors.
-			int blocks_w = 0, blocks_h = 0; // Blocks in the padded grid (a multiple of the MCU).
-			int real_w = 0, real_h = 0; // Blocks that the picture covers, which is what a scan of only this component runs over.
+			// Sampling factors.
+			int h = 1;
+			int v = 1;
+			// Blocks in the padded grid (a multiple of the MCU).
+			int blocks_w = 0;
+			int blocks_h = 0;
+			// Blocks that the picture covers, which is what a scan of only this component runs over.
+			int real_w = 0;
+			int real_h = 0;
 			std::vector<int16_t> coefficients; // blocks_w * blocks_h blocks of 64, in zigzag order.
 		};
 
@@ -235,7 +242,8 @@ namespace bb::gfx {
 		}
 
 		// The planes at full resolution with the edge repeated to the padded size, then the chroma is averaged down.
-		int pw = mcux * 8 * hmax, ph = mcuy * 8 * vmax;
+		int pw = mcux * 8 * hmax;
+		int ph = mcuy * 8 * vmax;
 		std::vector<float> plane[3];
 		for (auto& p : plane) {
 			p.resize(size_t(pw) * size_t(ph));
@@ -244,7 +252,9 @@ namespace bb::gfx {
 			const uint8_t* row = rgba + size_t(y < height ? y : height - 1) * size_t(width) * 4;
 			for (int x = 0; x < pw; x++) {
 				const uint8_t* px = row + size_t(x < width ? x : width - 1) * 4;
-				float r = px[0], g = px[1], b = px[2];
+				float r = px[0];
+				float g = px[1];
+				float b = px[2];
 				size_t i = size_t(y) * size_t(pw) + size_t(x);
 				plane[0][i] = 0.299f * r + 0.587f * g + 0.114f * b - 128.0f;
 				plane[1][i] = -0.168736f * r - 0.331264f * g + 0.5f * b;
@@ -253,10 +263,12 @@ namespace bb::gfx {
 		}
 		for (int c = 0; c < 3; c++) {
 			jpeg_write::component& comp = comps[c];
-			int fx = hmax / comp.h, fy = vmax / comp.v; // How many full resolution samples make one of this component.
+			int fx = hmax / comp.h;
+			int fy = vmax / comp.v; // How many full resolution samples make one of this component.
 			for (int by = 0; by < comp.blocks_h; by++) {
 				for (int bx = 0; bx < comp.blocks_w; bx++) {
-					float in[64], coeffs[64];
+					float in[64];
+					float coeffs[64];
 					for (int y = 0; y < 8; y++) {
 						for (int x = 0; x < 8; x++) {
 							float sum = 0;
@@ -279,7 +291,8 @@ namespace bb::gfx {
 			}
 		}
 
-		jpeg_write::huffman_table dc[2], ac[2];
+		jpeg_write::huffman_table dc[2];
+		jpeg_write::huffman_table ac[2];
 		dc[0].init(jpeg_write::dc_luma_bits, jpeg_write::dc_values, 12);
 		dc[1].init(jpeg_write::dc_chroma_bits, jpeg_write::dc_values, 12);
 		ac[0].init(jpeg_write::ac_luma_bits, jpeg_write::ac_luma_values, 162);
