@@ -506,7 +506,8 @@ void blitz::compiler::gen_if(ast::if_statement const * node) {
 			break;
 		}
 
-		auto then_l = label("if.then"), next_l = label("if.next");
+		auto then_l = label("if.then");
+		auto next_l = label("if.next");
 		scope sc;
 		scope_begin(sc);
 		if (idx > 0) {
@@ -526,7 +527,9 @@ void blitz::compiler::gen_if(ast::if_statement const * node) {
 }
 
 void blitz::compiler::gen_while(ast::while_statement const * node) {
-	auto cond_l = label("while.cond"), body_l = label("while.body"), end_l = label("while.end");
+	auto cond_l = label("while.cond");
+	auto body_l = label("while.body");
+	auto end_l = label("while.end");
 	begin_label(cond_l);
 	scope sc;
 	scope_begin(sc);
@@ -590,7 +593,8 @@ void blitz::compiler::unlock_blocks(size_t from) {
 }
 
 void blitz::compiler::gen_repeat(ast::repeat_statement const * node) {
-	auto body_l = label("repeat.body"), end_l = label("repeat.end");
+	auto body_l = label("repeat.body");
+	auto end_l = label("repeat.end");
 	begin_label(body_l);
 	_exits.push_back(end_l);
 	gen_block(node->body);
@@ -751,9 +755,16 @@ void blitz::compiler::gen_for_range(ast::for_statement const * node) {
 		emit("store " + llvm + " " + step.repr + ", ptr " + step_slot);
 	}
 
-	auto cond_l = label("for.cond"), body_l = label("for.body"), step_l = label("for.step"), end_l = label("for.end");
+	auto cond_l = label("for.cond");
+	auto body_l = label("for.body");
+	auto step_l = label("for.step");
+	auto end_l = label("for.end");
 	begin_label(cond_l);
-	auto cur = tmp(), neg = tmp(), up = tmp(), down = tmp(), cont = tmp();
+	auto cur = tmp();
+	auto neg = tmp();
+	auto up = tmp();
+	auto down = tmp();
+	auto cont = tmp();
 	if (!step_slot.empty()) {
 		auto loaded_step = tmp();
 		emit(loaded_step + " = load " + llvm + ", ptr " + step_slot);
@@ -786,7 +797,8 @@ void blitz::compiler::gen_for_range(ast::for_statement const * node) {
 	_exits.pop_back();
 
 	begin_label(step_l);
-	auto next = tmp(), after = tmp();
+	auto next = tmp();
+	auto after = tmp();
 	if (!step_slot.empty()) {
 		auto loaded_step = tmp();
 		emit(loaded_step + " = load " + llvm + ", ptr " + step_slot);

@@ -107,9 +107,12 @@ void blitz::compiler::for_each_element(uint64_t count, std::function<void(std::s
 	auto counter = "%loop" + std::to_string(_counter++);
 	_allocas << "  " << counter << " = alloca i64\n";
 	emit("store i64 0, ptr " + counter);
-	auto cond_l = label("vec.cond"), body_l = label("vec.body"), end_l = label("vec.end");
+	auto cond_l = label("vec.cond");
+	auto body_l = label("vec.body");
+	auto end_l = label("vec.end");
 	begin_label(cond_l);
-	auto idx = tmp(), more = tmp();
+	auto idx = tmp();
+	auto more = tmp();
 	emit(idx + " = load i64, ptr " + counter);
 	emit(more + " = icmp ult i64 " + idx + ", " + std::to_string(count));
 	emit_terminator("br i1 " + more + ", label %" + body_l + ", label %" + end_l);
@@ -269,7 +272,8 @@ std::string blitz::compiler::aggregate_equal(value const & lhs, value const & rh
 	emit("store i1 true, ptr " + accumulator);
 	for_each_element(shape_total(lhs.shape), [&](std::string const & index) {
 		auto same = compare(ast::binary::op::EQUAL, load_element(lhs, index), load_element(rhs, index), where);
-		auto held = tmp(), both = tmp();
+		auto held = tmp();
+		auto both = tmp();
 		emit(held + " = load i1, ptr " + accumulator);
 		emit(both + " = and i1 " + held + ", " + same);
 		emit("store i1 " + both + ", ptr " + accumulator);
@@ -284,7 +288,8 @@ blitz::compiler::value blitz::compiler::gen_aggregate_binary(ast::binary const *
 	if (!is_number(lhs.type) || !is_number(rhs.type)) {
 		throw err(node->where, "Vectors and matrices only work together with numbers and with each other.");
 	}
-	bool left = !lhs.shape.empty(), right = !rhs.shape.empty();
+	bool left = !lhs.shape.empty();
+	bool right = !rhs.shape.empty();
 
 	if (node->kind >= op::EQUAL) {
 		if ((node->kind != op::EQUAL) && (node->kind != op::NOT_EQUAL)) {
@@ -345,7 +350,8 @@ blitz::types::type blitz::compiler::vector_type(type a, type b, ast::location co
 blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node, value const & a, value const & b) {
 	// A vector on the left is a row: K numbers times K rows give a vector of N numbers (v * M).
 	bool row = (a.shape.size() == 1);
-	uint32_t K = a.shape[0], M = row ? 1 : a.shape[1];
+	uint32_t K = a.shape[0];
+	uint32_t M = row ? 1 : a.shape[1];
 	uint32_t N = (b.shape.size() == 2) ? b.shape[0] : 1;
 	uint32_t Kb = (b.shape.size() == 2) ? b.shape[1] : b.shape[0];
 	if (K != Kb) {
@@ -354,7 +360,8 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 	shape_t shape = row ? shape_t{N} : (b.shape.size() == 2) ? shape_t{N, M} : shape_t{M};
 	auto t = vector_type(a.type, b.type, node->where);
 
-	ast::binary multiply, add;
+	ast::binary multiply;
+	ast::binary add;
 	multiply.kind = ast::binary::op::MULTIPLY;
 	multiply.where = node->where;
 	add.kind = ast::binary::op::ADD;
@@ -365,7 +372,8 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 	std::string out = aggregate_temp(t, shape);
 	for_each_element(uint64_t(N) * M, [&](std::string const & index) {
 		// Which column of the result, and which row.
-		std::string column, row;
+		std::string column;
+		std::string row;
 		if (is_constant_index(index)) {
 			column = std::to_string(std::stoull(index) / M);
 			row = std::to_string(std::stoull(index) % M);
@@ -382,7 +390,8 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 				if (is_constant_index(major) && is_constant_index(minor)) {
 					return std::to_string(std::stoull(major) * stride + std::stoull(minor));
 				}
-				auto scaled = tmp(), sum = tmp();
+				auto scaled = tmp();
+				auto sum = tmp();
 				emit(scaled + " = mul i64 " + major + ", " + std::to_string(stride));
 				emit(sum + " = add i64 " + scaled + ", " + minor);
 				return sum;

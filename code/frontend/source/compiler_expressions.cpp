@@ -236,25 +236,32 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 		auto llvm = blitz::types::to_llvm(t);
 		bool real = blitz::types::is_real(t);
 		auto zero_v = zero(t);
-		auto one = constant(t, 1), minus_one = constant(t, -1);
+		auto one = constant(t, 1);
+		auto minus_one = constant(t, -1);
 		if (!real && !blitz::types::is_signed(t)) {
 			// An unsigned number is never below 0: it is its own absolute value, and its sign is 0 or 1.
 			if (key == "abs") {
 				return v;
 			}
-			auto nz = tmp(), r = tmp();
+			auto nz = tmp();
+			auto r = tmp();
 			emit(nz + " = icmp ne " + llvm + " " + v.repr + ", 0");
 			emit(r + " = zext i1 " + nz + " to " + llvm);
 			return {r, t};
 		}
 		if (key == "abs") {
-			auto neg = tmp(), is_neg = tmp(), r = tmp();
+			auto neg = tmp();
+			auto is_neg = tmp();
+			auto r = tmp();
 			emit(is_neg + (real ? " = fcmp olt " : " = icmp slt ") + llvm + " " + v.repr + ", " + zero_v.repr);
 			emit(neg + (real ? " = fneg " : " = sub ") + llvm + (real ? " " : " 0, ") + v.repr);
 			emit(r + " = select i1 " + is_neg + ", " + llvm + " " + neg + ", " + llvm + " " + v.repr);
 			return {r, t};
 		}
-		auto gt = tmp(), lt = tmp(), s1 = tmp(), r = tmp();
+		auto gt = tmp();
+		auto lt = tmp();
+		auto s1 = tmp();
+		auto r = tmp();
 		emit(gt + (real ? " = fcmp ogt " : " = icmp sgt ") + llvm + " " + v.repr + ", " + zero_v.repr);
 		emit(lt + (real ? " = fcmp olt " : " = icmp slt ") + llvm + " " + v.repr + ", " + zero_v.repr);
 		emit(s1 + " = select i1 " + lt + ", " + llvm + " " + minus_one.repr + ", " + llvm + " " + zero_v.repr);
@@ -292,7 +299,8 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 			if (args == 1) {
 				want = type::FLOAT32;
 			} else {
-				auto from = operands[1].v.type, to = operands[2].v.type;
+				auto from = operands[1].v.type;
+				auto to = operands[2].v.type;
 				if ((from == type::FLOAT64) || (to == type::FLOAT64)) {
 					want = type::FLOAT64;
 				} else if (blitz::types::is_real(from) || blitz::types::is_real(to)) {
@@ -458,7 +466,8 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 				for (size_t a = 0; a < accepted.size(); a++) {
 					wanted += (a ? " or " : "") + blitz::types::a_handle(accepted[a]);
 				}
-				std::string names = entry->names, name;
+				std::string names = entry->names;
+				std::string name;
 				for (size_t field = 0, start = 0; start <= names.size(); field++) {
 					auto end = names.find(',', start);
 					if (field == idx + offset) {
@@ -483,7 +492,8 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 		}
 		if (entry->params[idx + offset] == 'x') {
 			// A Float16 goes to the runtime as its 16 bits, in a 32 bit number, which every calling convention agrees on.
-			auto bits = tmp(), wide = tmp();
+			auto bits = tmp();
+			auto wide = tmp();
 			emit(bits + " = bitcast half " + values[idx + offset].repr + " to i16");
 			emit(wide + " = zext i16 " + bits + " to i32");
 			values[idx + offset] = value{wide, type::INT32};
@@ -614,7 +624,9 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const * node, bool
 				}
 				auto found = _types.find(v.sname);
 				bool fields = (found != _types.end()) && !found->second.fields.empty();
-				auto p = tmp(), missing = tmp(), r = tmp();
+				auto p = tmp();
+				auto missing = tmp();
+				auto r = tmp();
 				std::string gep = fields ? (found->second.llvm + ", ptr " + v.repr + ", i32 0, i32 4") : ("{ ptr, ptr, i32, i32 }, ptr " + v.repr + ", i32 1");
 				emit(p + " = getelementptr inbounds " + gep);
 				emit(missing + " = icmp eq ptr " + v.repr + ", null");
@@ -649,7 +661,8 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const * node, bool
 		}
 		return "";
 	};
-	std::string params, list;
+	std::string params;
+	std::string list;
 	for (size_t idx = 0; idx < values.size(); idx++) {
 		auto llvm_type = blitz::types::to_llvm(values[idx].type);
 		params += (idx ? ", " : "") + llvm_type;
@@ -923,7 +936,9 @@ blitz::compiler::value blitz::compiler::gen_unary_values(ast::unary const * node
 // Returns an i1 operand.
 std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs, ast::location const & where) {
 	using op = ast::binary::op;
-	std::string pred_s, pred_u, pred_f;
+	std::string pred_s;
+	std::string pred_u;
+	std::string pred_f;
 	switch (kind) {
 	case op::EQUAL:
 		pred_s = pred_u = "eq";
@@ -1176,14 +1191,17 @@ blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const * no
 			return {"0", result};
 		}
 		if (!is_nonzero_constant(b.repr)) {
-			auto minus_one = tmp(), safe = tmp(), r = tmp();
+			auto minus_one = tmp();
+			auto safe = tmp();
+			auto r = tmp();
 			emit(minus_one + " = icmp eq " + llvm + " " + b.repr + ", -1");
 			emit(safe + " = select i1 " + minus_one + ", " + llvm + " 1, " + llvm + " " + b.repr);
 			emit(r + " = " + name + " " + llvm + " " + a.repr + ", " + safe);
 			if (node->kind == op::MODULO) {
 				return {r, result}; // x Mod 1 is 0, as is x Mod -1.
 			}
-			auto negated = tmp(), picked = tmp();
+			auto negated = tmp();
+			auto picked = tmp();
 			emit(negated + " = sub " + llvm + " 0, " + a.repr);
 			emit(picked + " = select i1 " + minus_one + ", " + llvm + " " + negated + ", " + llvm + " " + r);
 			return {picked, result};

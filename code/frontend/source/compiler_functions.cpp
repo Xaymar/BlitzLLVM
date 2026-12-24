@@ -83,7 +83,8 @@ void blitz::compiler::scope_end(scope& sc) {
 		if ((text.rfind("gosub.back.", 0) == 0) || (text.find("\ngosub.back.") != std::string::npos)) {
 			// A Gosub inside of the statement: its Return comes back from elsewhere, where the mark was not made, so the mark
 			// has to be kept in memory instead of a value of the IR.
-			auto slot = tmp(), again = tmp();
+			auto slot = tmp();
+			auto again = tmp();
 			_allocas << "  " << slot << " = alloca i32\n";
 			_body << "  " << mark << " = call i32 @bb_str_mark()" << dbg() << "\n"
 				  << "  store i32 " << mark << ", ptr " << slot << "\n"
@@ -110,14 +111,21 @@ void blitz::compiler::store_value(address const & target, value const & v) {
 		emit(old + " = load ptr, ptr " + target.pointer + tbaa);
 		auto same = tmp();
 		emit(same + " = icmp eq ptr " + old + ", " + v.repr);
-		auto change_l = label("hold.change"), hold_l = label("hold.new"), after_hold_l = label("hold.old"), drop_l = label("hold.drop"), free_l = label("hold.free"), done_l = label("hold.done");
+		auto change_l = label("hold.change");
+		auto hold_l = label("hold.new");
+		auto after_hold_l = label("hold.old");
+		auto drop_l = label("hold.drop");
+		auto free_l = label("hold.free");
+		auto done_l = label("hold.done");
 		emit_terminator("br i1 " + same + ", label %" + done_l + ", label %" + change_l);
 		begin_label(change_l);
 		auto has_new = tmp();
 		emit(has_new + " = icmp ne ptr " + v.repr + ", null");
 		emit_terminator("br i1 " + has_new + ", label %" + hold_l + ", label %" + after_hold_l);
 		begin_label(hold_l);
-		auto new_p = tmp(), new_f = tmp(), new_n = tmp();
+		auto new_p = tmp();
+		auto new_f = tmp();
+		auto new_n = tmp();
 		emit(new_p + " = getelementptr inbounds { ptr, ptr, i32, i32 }, ptr " + v.repr + ", i32 0, i32 3");
 		emit(new_f + " = load i32, ptr " + new_p);
 		emit(new_n + " = add i32 " + new_f + ", 4");
@@ -128,14 +136,17 @@ void blitz::compiler::store_value(address const & target, value const & v) {
 		emit(has_old + " = icmp ne ptr " + old + ", null");
 		emit_terminator("br i1 " + has_old + ", label %" + drop_l + ", label %" + done_l + "_store");
 		begin_label(drop_l);
-		auto old_p = tmp(), old_f = tmp(), held = tmp();
+		auto old_p = tmp();
+		auto old_f = tmp();
+		auto held = tmp();
 		emit(old_p + " = getelementptr inbounds { ptr, ptr, i32, i32 }, ptr " + old + ", i32 0, i32 3");
 		emit(old_f + " = load i32, ptr " + old_p);
 		emit(held + " = icmp uge i32 " + old_f + ", 4");
 		auto sub_l = label("hold.sub");
 		emit_terminator("br i1 " + held + ", label %" + sub_l + ", label %" + done_l + "_store");
 		begin_label(sub_l);
-		auto old_n = tmp(), last = tmp();
+		auto old_n = tmp();
+		auto last = tmp();
 		emit(old_n + " = sub i32 " + old_f + ", 4");
 		emit("store i32 " + old_n + ", ptr " + old_p);
 		emit(last + " = icmp eq i32 " + old_n + ", 1");
@@ -160,7 +171,8 @@ void blitz::compiler::store_value(address const & target, value const & v) {
 		return;
 	}
 	declare("bb_str_assign", "declare ptr @bb_str_assign(ptr, ptr)");
-	auto old = tmp(), fresh = tmp();
+	auto old = tmp();
+	auto fresh = tmp();
 	emit(old + " = load ptr, ptr " + target.pointer + (target.element ? ", !tbaa !900004" : ""));
 	emit(fresh + " = call ptr @bb_str_assign(ptr " + old + ", ptr " + v.repr + ")");
 	emit("store ptr " + fresh + ", ptr " + target.pointer + (target.element ? ", !tbaa !900004" : ""));
@@ -471,8 +483,12 @@ void blitz::compiler::gen_gosub(ast::gosub_statement const * node) {
 	}
 	int id = _gosubs.at(node);
 
-	auto depth = tmp(), full = tmp(), slot = tmp(), next = tmp();
-	auto ok_l = label("gosub.ok"), overflow_l = label("gosub.overflow");
+	auto depth = tmp();
+	auto full = tmp();
+	auto slot = tmp();
+	auto next = tmp();
+	auto ok_l = label("gosub.ok");
+	auto overflow_l = label("gosub.overflow");
 	emit(depth + " = load i32, ptr " + _gosub_depth);
 	emit(full + " = icmp sge i32 " + depth + ", 256");
 	emit_terminator("br i1 " + full + ", label %" + overflow_l + ", label %" + ok_l);
@@ -495,8 +511,10 @@ void blitz::compiler::gen_gosub(ast::gosub_statement const * node) {
 
 // Return from a Gosub: jumps to the block behind the Gosub that was called last.
 void blitz::compiler::gen_gosub_return(ast::return_statement const * node) {
-	auto depth = tmp(), any = tmp();
-	auto pop_l = label("return.pop"), none_l = label("return.none");
+	auto depth = tmp();
+	auto any = tmp();
+	auto pop_l = label("return.pop");
+	auto none_l = label("return.none");
 	emit(depth + " = load i32, ptr " + _gosub_depth);
 	emit(any + " = icmp sgt i32 " + depth + ", 0");
 	emit_terminator("br i1 " + any + ", label %" + pop_l + ", label %" + none_l);
@@ -542,7 +560,8 @@ void blitz::compiler::gen_gosub_return(ast::return_statement const * node) {
 		emit_terminator("br label %gosub.dispatch");
 		return;
 	}
-	auto slot = tmp(), id = tmp();
+	auto slot = tmp();
+	auto id = tmp();
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + last);
 	emit(id + " = load i32, ptr " + slot);
 	std::string cases;
@@ -561,7 +580,9 @@ void blitz::compiler::gen_gosub_dispatch() {
 	}
 	_gosub_dispatch = false;
 	begin_label("gosub.dispatch");
-	auto depth = tmp(), slot = tmp(), id = tmp();
+	auto depth = tmp();
+	auto slot = tmp();
+	auto id = tmp();
 	emit(depth + " = load i32, ptr " + _gosub_depth);
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + depth);
 	emit(id + " = load i32, ptr " + slot);
@@ -718,14 +739,16 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 	gen_copy_outs();
 	if (!fn.is_void && (fn.type == type::STRUCT) && !fn.struct_name.empty()) {
 		// An object that was deleted is not given back: the locals are about to let go of it, which frees it. The caller gets Null.
-		auto held = tmp(), alive = tmp();
+		auto held = tmp();
+		auto alive = tmp();
 		declare("bb_object_alive", "declare ptr @bb_object_alive(ptr)");
 		emit(held + " = load ptr, ptr " + _ret_slot);
 		emit(alive + " = call ptr @bb_object_alive(ptr " + held + ")");
 		emit("store ptr " + alive + ", ptr " + _ret_slot);
 	} else if (!fn.is_void && (fn.type == type::HANDLE)) {
 		// The same for a handle that was freed (typed handles).
-		auto held = tmp(), alive = tmp();
+		auto held = tmp();
+		auto alive = tmp();
 		declare("bb_handle_alive", "declare ptr @bb_handle_alive(ptr)");
 		emit(held + " = load ptr, ptr " + _ret_slot);
 		emit(alive + " = call ptr @bb_handle_alive(ptr " + held + ")");
@@ -839,7 +862,9 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const & param, vari
 		if (optional) {
 			// The caller left it out, which means the default.
 			auto missing = tmp();
-			auto use_default = label("param.default"), use_given = label("param.given"), joined = label("param.ready");
+			auto use_default = label("param.default");
+			auto use_given = label("param.given");
+			auto joined = label("param.ready");
 			emit(missing + " = icmp eq ptr " + arg + ", null");
 			emit_terminator("br i1 " + missing + ", label %" + use_default + ", label %" + use_given);
 			begin_label(use_default);
