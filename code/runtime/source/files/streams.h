@@ -26,7 +26,7 @@ enum {
 };
 
 typedef struct bb_stream {
-	int   kind;
+	int kind;
 	FILE* file;
 
 	// Directories: a bb_name_dir (system/names.h).
@@ -41,9 +41,9 @@ typedef struct bb_stream {
 	void (*close)(struct bb_stream* stream);
 } bb_stream;
 
-int32_t    bb_stream_add(bb_stream stream);
+int32_t bb_stream_add(bb_stream stream);
 bb_stream* bb_stream_get(int32_t handle, const char* what);
-void       bb_stream_remove(int32_t handle);
+void bb_stream_remove(int32_t handle);
 
 // The program's standard input, output or error for the names std:in, std:out and std:err; -1 for any other name.
 int32_t bb_std_open(const char* path);
@@ -53,22 +53,18 @@ int32_t bb_std_open(const char* path);
 // names: there they are files (on Windows a data stream of the file std).
 int32_t bb_std_name(const char* path);
 
-static inline size_t bb_stream_read(bb_stream* stream, void* data, size_t size)
-{
+static inline size_t bb_stream_read(bb_stream* stream, void* data, size_t size) {
 	return stream->read ? stream->read(stream, data, size) : 0;
 }
 
-static inline size_t bb_stream_write(bb_stream* stream, const void* data, size_t size)
-{
+static inline size_t bb_stream_write(bb_stream* stream, const void* data, size_t size) {
 	return stream->write ? stream->write(stream, data, size) : 0;
 }
 
-static inline int32_t bb_stream_available(bb_stream* stream)
-{
+static inline int32_t bb_stream_available(bb_stream* stream) {
 	return stream->available ? stream->available(stream) : 0;
 }
 
-static inline int32_t bb_stream_eof(bb_stream* stream)
-{
+static inline int32_t bb_stream_eof(bb_stream* stream) {
 	return stream->at_end ? stream->at_end(stream) : 1;
 }

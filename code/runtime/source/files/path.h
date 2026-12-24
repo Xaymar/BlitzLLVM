@@ -11,9 +11,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-char* bb_path(const char* path);
-// The same path in UTF-8, for SDL, SDL_mixer and FFmpeg, which take UTF-8 on Windows as well (where bb_path gives the ANSI code page).
-char* bb_path_utf8(const char* path);
+	char* bb_path(const char* path);
+	// The same path in UTF-8, for SDL, SDL_mixer and FFmpeg, which take UTF-8 on Windows as well (where bb_path gives the ANSI code page).
+	char* bb_path_utf8(const char* path);
 #ifdef __cplusplus
 }
 
@@ -22,16 +22,17 @@ class bb_native_path {
 	char* value;
 
 	public:
-	explicit bb_native_path(const char* path) : value(bb_path(path)) {}
-	~bb_native_path()
-	{
+	explicit bb_native_path(const char* path)
+		: value(bb_path(path)) {}
+
+	~bb_native_path() {
 		bb_free(value);
 	}
-	bb_native_path(const bb_native_path&)            = delete;
+
+	bb_native_path(const bb_native_path&) = delete;
 	bb_native_path& operator=(const bb_native_path&) = delete;
 
-	operator const char*() const
-	{
+	operator const char*() const {
 		return value;
 	}
 };
@@ -41,16 +42,17 @@ class bb_utf8_path {
 	char* value;
 
 	public:
-	explicit bb_utf8_path(const char* path) : value(bb_path_utf8(path)) {}
-	~bb_utf8_path()
-	{
+	explicit bb_utf8_path(const char* path)
+		: value(bb_path_utf8(path)) {}
+
+	~bb_utf8_path() {
 		bb_free(value);
 	}
-	bb_utf8_path(const bb_utf8_path&)            = delete;
+
+	bb_utf8_path(const bb_utf8_path&) = delete;
 	bb_utf8_path& operator=(const bb_utf8_path&) = delete;
 
-	operator const char*() const
-	{
+	operator const char*() const {
 		return value;
 	}
 };
