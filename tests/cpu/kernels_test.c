@@ -28,7 +28,9 @@ static int failures = 0;
 static void test_swap_rb(int tier) {
 	enum { MAX = 70 };
 
-	static uint8_t source[MAX * 4 + 64], expected[MAX * 4 + 64], actual[MAX * 4 + 64];
+	static uint8_t source[MAX * 4 + 64];
+	static uint8_t expected[MAX * 4 + 64];
+	static uint8_t actual[MAX * 4 + 64];
 	uint32_t seed = 12345u;
 	for (size_t i = 0; i < sizeof(source); i++) {
 		seed = seed * 1664525u + 1013904223u;
@@ -66,7 +68,8 @@ static void test_swap_rb(int tier) {
 static void test_find(int tier) {
 	enum { MAX = 80 };
 
-	static char text[MAX + 64], find[MAX + 2];
+	static char text[MAX + 64];
+	static char find[MAX + 2];
 	uint32_t seed = 777u;
 	for (int round = 0; round < 40; round++) {
 		for (size_t i = 0; i < sizeof(text); i++) {
@@ -113,7 +116,9 @@ static void test_find(int tier) {
 static void test_ascii_case(int tier) {
 	enum { MAX = 80 };
 
-	static char source[MAX + 64], expected[MAX + 64], actual[MAX + 64];
+	static char source[MAX + 64];
+	static char expected[MAX + 64];
+	static char actual[MAX + 64];
 	for (int upper = 0; upper <= 1; upper++) {
 		for (int round = 0; round < 8; round++) {
 			for (size_t i = 0; i < sizeof(source); i++) {

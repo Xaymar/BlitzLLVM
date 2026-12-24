@@ -98,7 +98,9 @@ int main(void) {
 	bb_object* a = make(&things, THING_SIZE);
 	bb_object* b = make(&things, THING_SIZE);
 	bb_object* o = make(&others, THING_SIZE);
-	int32_t ha = bb_handle(a, &things), hb = bb_handle(b, &things), ho = bb_handle(o, &others);
+	int32_t ha = bb_handle(a, &things);
+	int32_t hb = bb_handle(b, &things);
+	int32_t ho = bb_handle(o, &others);
 	check(ha == (1 << BB_CHUNK_BITS), "the first handle is the first slot of chunk 1");
 	check(hb == ha + 1, "the next object has the next slot");
 	check(ho == (2 << BB_CHUNK_BITS), "another type has its own chunk");
