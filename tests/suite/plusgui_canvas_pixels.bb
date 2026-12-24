@@ -114,6 +114,37 @@ Show(a)
 Check "A canvas that changed size is drawn at its new size", Px(10 + 140, 10 + 90), WHITE
 Check "What is below a canvas that grew is gone", Px(10 + 140, 10 + 10), WHITE
 
+; The original paints a canvas when it appears, with what is in its buffer by then: a program that makes a canvas, draws into it and
+; waits needs no FlipCanvas (Bombfinder of BlitzPlus, #1309). What it draws later does.
+Local late:Int32 = CreateCanvas(200, 10, 50, 50, a)
+SetBuffer CanvasBuffer(late)
+ClsColor 170, 170, 170
+Cls
+Pump()
+Show(a)
+Check "A new canvas shows what was drawn before the program waited", Px(220, 30), $AAAAAA
+ClsColor 0, 0, 255
+Cls
+SetGadgetText a, "Drawn again"
+Pump()
+Show(a)
+Check "What is drawn later waits for FlipCanvas", Px(220, 30), $AAAAAA
+HideGadget late
+Pump()
+ShowGadget late
+Pump()
+Show(a)
+Check "A canvas that is shown again shows its buffer", Px(220, 30), BLUE
+SetGadgetShape late, 200, 10, 60, 60
+SetBuffer CanvasBuffer(late)
+ClsColor 0, 255, 0
+Cls
+Pump()
+Show(a)
+Check "A canvas that changed size shows its buffer", Px(250, 60), GREEN
+SetBuffer BackBuffer()
+FreeGadget late
+
 ; The color requester is drawn in the active window, and a press on its OK button in that window answers it: the requester is
 ; 340 by 190 in the middle of the 400 by 300 window, its OK button 76 by 24 at 170 from the right and 34 from the bottom.
 ActivateWindow a
