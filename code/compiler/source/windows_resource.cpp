@@ -14,8 +14,7 @@
 #include <cstdint>
 
 namespace blitz {
-	std::string windows_manifest()
-	{
+	std::string windows_manifest() {
 		// The programs draw their own pixels, so Windows must not scale them: per monitor v2 (Windows 10 1703 and later), with
 		// "true/pm" as what older systems understand. The compatibility entries keep Windows from applying the shims of old
 		// programs. The code page of the process is UTF-8 (Windows 10 1903 and later), so that the narrow functions of Windows and the
@@ -43,44 +42,44 @@ namespace blitz {
 	}
 
 	namespace windows_resource {
-		static void put32(std::string& out, uint32_t value)
-		{
+		static void put32(std::string& out, uint32_t value) {
 			for (int i = 0; i < 4; i++) {
 				out.push_back(char((value >> (8 * i)) & 0xFF));
 			}
 		}
 
-		static void put16(std::string& out, uint16_t value)
-		{
+		static void put16(std::string& out, uint16_t value) {
 			out.push_back(char(value & 0xFF));
 			out.push_back(char(value >> 8));
 		}
 
 		// One entry of a .res file with a numeric type and name, in the language neutral.
-		static void put_resource(std::string& out, uint16_t type, uint16_t name, std::string const& data, uint16_t flags)
-		{
+		static void put_resource(std::string& out, uint16_t type, uint16_t name, std::string const & data, uint16_t flags) {
 			put32(out, uint32_t(data.size()));
 			put32(out, 32); // Size of this header.
 			put16(out, 0xFFFF);
 			put16(out, type);
 			put16(out, 0xFFFF);
 			put16(out, name);
-			put32(out, 0);      // Data version
-			put16(out, flags);  // Memory flags
-			put16(out, 0);      // Language: neutral
-			put32(out, 0);      // Version
-			put32(out, 0);      // Characteristics
+			put32(out, 0); // Data version
+			put16(out, flags); // Memory flags
+			put16(out, 0); // Language: neutral
+			put32(out, 0); // Version
+			put32(out, 0); // Characteristics
 			out += data;
 			while (out.size() % 4) {
 				out.push_back('\0');
 			}
 		}
-} // namespace windows_resource
+	} // namespace windows_resource
 
-	std::string windows_icon_entries(const unsigned char* ico, unsigned long size)
-	{
-		auto get16 = [&](unsigned long at) { return uint16_t(ico[at] | (ico[at + 1] << 8)); };
-		auto get32 = [&](unsigned long at) { return uint32_t(ico[at]) | (uint32_t(ico[at + 1]) << 8) | (uint32_t(ico[at + 2]) << 16) | (uint32_t(ico[at + 3]) << 24); };
+	std::string windows_icon_entries(const unsigned char* ico, unsigned long size) {
+		auto get16 = [&](unsigned long at) {
+			return uint16_t(ico[at] | (ico[at + 1] << 8));
+		};
+		auto get32 = [&](unsigned long at) {
+			return uint32_t(ico[at]) | (uint32_t(ico[at + 1]) << 8) | (uint32_t(ico[at + 2]) << 16) | (uint32_t(ico[at + 3]) << 24);
+		};
 		// ICONDIR: reserved 0, type 1 (icon), count; then 16 bytes per image (width, height, colors, reserved, planes, bit count, size, offset).
 		if (size < 6 || get16(0) != 0 || get16(2) != 1) {
 			return std::string();
@@ -109,8 +108,7 @@ namespace blitz {
 		return out;
 	}
 
-	std::string windows_default_resources(std::string const& icon)
-	{
+	std::string windows_default_resources(std::string const & icon) {
 		std::string out;
 		windows_resource::put_resource(out, 0, 0, std::string(), 0); // The empty entry that marks the file as a 32-bit resource file.
 		windows_resource::put_resource(out, 24, 1, windows_manifest(), 0x1030); // RT_MANIFEST, CREATEPROCESS_MANIFEST_RESOURCE_ID, moveable, pure, discardable

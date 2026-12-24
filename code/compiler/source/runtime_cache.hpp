@@ -18,13 +18,13 @@
 // The runtime compiled by the user's clang, once, into a cache that programs are linked with through ThinLTO (docs/Runtime-LTO.md).
 namespace blitz::runtime_cache {
 	struct settings {
-		std::filesystem::path    lto_dir;   // <runtime>/lto: manifest.txt, source/ and include/.
-		std::filesystem::path    cache_dir; // The root of the cache, see default_cache_dir.
-		std::string              cc;        // clang, as blitzcc runs it.
-		std::vector<std::string> flags;     // Arguments of the program's command that change the code of the runtime too (see codegen_flags).
-		std::string              version;   // Of blitzcc.
-		bool                     verbose = false;
-		bool                     quiet   = false;
+		std::filesystem::path lto_dir; // <runtime>/lto: manifest.txt, source/ and include/.
+		std::filesystem::path cache_dir; // The root of the cache, see default_cache_dir.
+		std::string cc; // clang, as blitzcc runs it.
+		std::vector<std::string> flags; // Arguments of the program's command that change the code of the runtime too (see codegen_flags).
+		std::string version; // Of blitzcc.
+		bool verbose = false;
+		bool quiet = false;
 		// The objects are put into an archive (runtime.a, made with llvm-ar), for a linker that can't take them as lazy objects: the MinGW
 		// driver of lld has no --start-lib.
 		bool archive = false;
@@ -32,8 +32,8 @@ namespace blitz::runtime_cache {
 
 	struct prepared {
 		std::vector<std::string> objects; // What the program is linked with instead of the runtime library: the objects, or the archive.
-		std::filesystem::path    thinlto; // lld's own cache.
-		std::string              key;
+		std::filesystem::path thinlto; // lld's own cache.
+		std::string key;
 	};
 
 	/** $BLITZLLVM_CACHE_DIR, else the cache folder of the user: %USERPROFILE%\AppData\LocalLow\Xaymar\BlitzLLVM, ~/Library/Caches/Xaymar/BlitzLLVM, $XDG_CACHE_HOME/Xaymar/BlitzLLVM (see user_folders::cache). */
@@ -41,14 +41,14 @@ namespace blitz::runtime_cache {
 
 	/** Deletes the cache that blitzcc kept before 2.1 in the cache folder of the user itself (user_folders::old_cache), unless that is
 	 *  current: its runtime and thinlto folders, then the folder if nothing else is in it. Errors are ignored. */
-	void remove_old_cache(std::filesystem::path const& current);
+	void remove_old_cache(std::filesystem::path const & current);
 
 	/** The arguments of a command line for clang that change the code it makes for the runtime as well: the target, the sysroot, -march and the like, hardening. */
-	std::vector<std::string> codegen_flags(std::vector<std::string> const& command);
+	std::vector<std::string> codegen_flags(std::vector<std::string> const & command);
 
 	/** The objects of the runtime for these settings, made first when the cache has none. Empty with `error` set when they can't be made. */
-	std::optional<prepared> prepare(settings const& with, std::string& error);
+	std::optional<prepared> prepare(settings const & with, std::string& error);
 
 	/** Deletes the runtimes and lld's cache. Returns false and sets `error` when that failed. */
-	bool clear(std::filesystem::path const& cache_dir, std::string& error);
-}
+	bool clear(std::filesystem::path const & cache_dir, std::string& error);
+} // namespace blitz::runtime_cache
