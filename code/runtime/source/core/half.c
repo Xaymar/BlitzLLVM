@@ -18,29 +18,27 @@
 #include "core/half.h"
 
 #ifdef BLITZ_HALF_TEST
-#define HALF_TRUNC blitz_truncsfhf2
-#define HALF_EXTEND blitz_extendhfsf2
-#define HALF_ENABLED 1
+	#define HALF_TRUNC blitz_truncsfhf2
+	#define HALF_EXTEND blitz_extendhfsf2
+	#define HALF_ENABLED 1
 #elif defined(_WIN32) && !defined(__MINGW32__) // The MinGW target links the compiler-rt builtins of clang, which have them.
-#define HALF_TRUNC __truncsfhf2
-#define HALF_EXTEND __extendhfsf2
-#define HALF_ENABLED 1
+	#define HALF_TRUNC __truncsfhf2
+	#define HALF_EXTEND __extendhfsf2
+	#define HALF_ENABLED 1
 #endif
 
 #ifdef HALF_ENABLED
 
 // The half is in the lowest 16 bits of the result, the rest is zero.
-float HALF_TRUNC(float value)
-{
+float HALF_TRUNC(float value) {
 	uint32_t bits = bb_float_to_half(value);
-	float    result;
+	float result;
 	memcpy(&result, &bits, 4);
 	return result;
 }
 
 // The half is in the lowest 16 bits of the argument, the rest is ignored.
-float HALF_EXTEND(float half)
-{
+float HALF_EXTEND(float half) {
 	uint32_t bits;
 	memcpy(&bits, &half, 4);
 	return bb_half_to_float((uint16_t)(bits & 0xFFFFu));

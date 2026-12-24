@@ -23,15 +23,13 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
-
 #include "core/affinity.h"
 #include "core/wait_address.hpp"
 
 namespace bb {
 	class work_pool {
-	public:
-		work_pool()
-		{
+		public:
+		work_pool() {
 			count_ = bb_work_threads(std::thread::hardware_concurrency());
 			for (uint32_t i = 1; i < count_; i++) {
 				// They wait for work for as long as the program lives and are not joined: the pool is never destroyed.
@@ -42,18 +40,19 @@ namespace bb {
 			}
 		}
 
-		uint32_t count() const { return count_; }
+		uint32_t count() const {
+			return count_;
+		}
 
 		/** How many parts a range of that many elements is worth splitting into, with at least grain elements in each: 1 means do it yourself. */
-		uint32_t parts(uint32_t elements, uint32_t grain) const
-		{
+		uint32_t parts(uint32_t elements, uint32_t grain) const {
 			uint32_t most = grain ? elements / grain : elements;
 			return std::max(1u, std::min(count_, most));
 		}
 
 		/** Calls work(part, first, last) for every one of the parts of [0, elements), on all threads, and returns when all are done. */
-		template <class F> void split(uint32_t parts, uint32_t elements, F&& work)
-		{
+		template<class F>
+		void split(uint32_t parts, uint32_t elements, F&& work) {
 			if (parts <= 1) {
 				work(0u, 0u, elements);
 				return;
@@ -66,13 +65,15 @@ namespace bb {
 			run(&call<decltype(each)>, &each);
 		}
 
-	private:
-		template <class F> static void call(uint32_t thread, void* user) { (*static_cast<F*>(user))(thread); }
+		private:
+		template<class F>
+		static void call(uint32_t thread, void* user) {
+			(*static_cast<F*>(user))(thread);
+		}
 
-		void run(void (*job)(uint32_t, void*), void* user)
-		{
+		void run(void (*job)(uint32_t, void*), void* user) {
 			std::lock_guard<std::mutex> only(run_lock_);
-			job_  = job;
+			job_ = job;
 			user_ = user;
 			remaining_.store(count_ - 1, std::memory_order_relaxed);
 			generation_.fetch_add(1, std::memory_order_release); // Hands over job_ and user_ with it.
@@ -83,8 +84,7 @@ namespace bb {
 			}
 		}
 
-		void loop(uint32_t thread)
-		{
+		void loop(uint32_t thread) {
 			// A split waits for every helper before it returns, so a helper is never more than one split behind.
 			uint32_t seen = 0;
 			for (;;) {
@@ -100,17 +100,16 @@ namespace bb {
 			}
 		}
 
-		uint32_t   count_ = 1;
+		uint32_t count_ = 1;
 		std::mutex run_lock_; // Only one split at a time.
 		// What the helpers read when they wake, on a cache line of its own, apart from what they write when they are done.
-		alignas(64) std::atomic<uint32_t> generation_{ 0 };
+		alignas(64) std::atomic<uint32_t> generation_{0};
 		void (*job_)(uint32_t, void*) = nullptr;
-		void* user_                   = nullptr;
-		alignas(64) std::atomic<uint32_t> remaining_{ 0 };
+		void* user_ = nullptr;
+		alignas(64) std::atomic<uint32_t> remaining_{0};
 	};
 
-	inline work_pool& pool()
-	{
+	inline work_pool& pool() {
 		static work_pool* made = new work_pool();
 		return *made;
 	}

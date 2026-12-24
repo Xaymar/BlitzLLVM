@@ -21,10 +21,10 @@
 extern "C" {
 #endif
 
-int32_t bb_is_debug(void);
+	int32_t bb_is_debug(void);
 
-// Stops the program with "<what>: the <kind> <handle> does not exist (never made, already freed, or 0)." Does not return.
-__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle);
+	// Stops the program with "<what>: the <kind> <handle> does not exist (never made, already freed, or 0)." Does not return.
+	__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle);
 
 #ifdef __cplusplus
 }

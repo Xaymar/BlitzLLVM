@@ -30,21 +30,20 @@
 // each byte, LZ4 at most 255, zstd at most 32768, brotli practically any amount) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
 // anything, so a broken or hostile stream gives 0 instead of a bank, and never writes outside the bank it fills.
 
-#include "core/internal.h"
-#include "core/memory.h"
-
-#include <zlib-ng.h>
-#include <zstd.h>
 #include <lz4.h>
 #include <lz4hc.h>
+#include <zlib-ng.h>
+#include <zstd.h>
+#include "core/internal.h"
+#include "core/memory.h"
 #ifdef BB_COMPRESS_LINKED
-#include <brotli/decode.h>
-#include <brotli/encode.h>
+	#include <brotli/decode.h>
+	#include <brotli/encode.h>
 #endif
 
 #ifndef BB_COMPRESS_LINKED
-#include <SDL3/SDL.h>
-#include <string>
+	#include <SDL3/SDL.h>
+	#include <string>
 #endif
 
 #include <bit>
@@ -55,26 +54,26 @@
 #ifndef BB_COMPRESS_LINKED
 namespace bb::gfx {
 	SDL_SharedObject* open_codec_file(const std::string& path); // codecs/dds_read.cpp: by full path, on Windows without the current directory and PATH.
-}
+} // namespace bb::gfx
 #endif
 
 extern "C" {
-int32_t  bb_create_bank(int32_t size);
-uint8_t* bb_bank_data(int32_t handle, int32_t* size);
-void     bb_free_bank(int32_t handle);
+	int32_t bb_create_bank(int32_t size);
+	uint8_t* bb_bank_data(int32_t handle, int32_t* size);
+	void bb_free_bank(int32_t handle);
 }
 
 namespace bb::core::banks_compress {
-	static constexpr uint32_t header_size  = 4;
-	static constexpr uint32_t max_size     = 256u * 1024 * 1024; // Like the .x loader: far more than a program sends, far less than all memory.
-	static constexpr int      format_zlib  = 0;
-	static constexpr int      format_lz4   = 1;
-	static constexpr int      format_zstd  = 2;
-	static constexpr int      format_brotli = 3;
-	static constexpr int      format_count = 4;
+	static constexpr uint32_t header_size = 4;
+	static constexpr uint32_t max_size = 256u * 1024 * 1024; // Like the .x loader: far more than a program sends, far less than all memory.
+	static constexpr int format_zlib = 0;
+	static constexpr int format_lz4 = 1;
+	static constexpr int format_zstd = 2;
+	static constexpr int format_brotli = 3;
+	static constexpr int format_count = 4;
 
-	[[noreturn]] static void fail(const char* command, const char* what)
-	{
+	[[noreturn]]
+	static void fail(const char* command, const char* what) {
 		char message[192];
 		snprintf(message, sizeof(message), "%s: %s", command, what);
 		bb_runtime_error(message);
@@ -85,20 +84,20 @@ namespace bb::core::banks_compress {
 	////////////////////////////////////////////////////////////////////////////
 #define BB_ZLIB_NG_FUNCTIONS(X) X(zng_compressBound) X(zng_compress2) X(zng_inflateInit) X(zng_inflate) X(zng_inflateEnd)
 #define BB_LZ4_FUNCTIONS(X) X(LZ4_compressBound) X(LZ4_compress_fast) X(LZ4_compress_HC) X(LZ4_decompress_safe)
-#define BB_ZSTD_FUNCTIONS(X)                                                                                                                   \
-	X(ZSTD_compressBound) X(ZSTD_createCCtx) X(ZSTD_freeCCtx) X(ZSTD_CCtx_setParameter) X(ZSTD_compress2) X(ZSTD_isError)                     \
-	X(ZSTD_getFrameContentSize) X(ZSTD_decompress) X(ZSTD_minCLevel) X(ZSTD_maxCLevel)
+#define BB_ZSTD_FUNCTIONS(X) X(ZSTD_compressBound) X(ZSTD_createCCtx) X(ZSTD_freeCCtx) X(ZSTD_CCtx_setParameter) X(ZSTD_compress2) X(ZSTD_isError) X(ZSTD_getFrameContentSize) X(ZSTD_decompress) X(ZSTD_minCLevel) X(ZSTD_maxCLevel)
 
 	struct zlib_ng_api {
 #define X(name) decltype(&::name) name = nullptr;
 		BB_ZLIB_NG_FUNCTIONS(X)
 #undef X
 	};
+
 	struct lz4_api {
 #define X(name) decltype(&::name) name = nullptr;
 		BB_LZ4_FUNCTIONS(X)
 #undef X
 	};
+
 	struct zstd_api {
 #define X(name) decltype(&::name) name = nullptr;
 		BB_ZSTD_FUNCTIONS(X)
@@ -108,109 +107,107 @@ namespace bb::core::banks_compress {
 	// brotli's headers are not always there (SDL_image builds it inside of libjxl, and the system's copy may come without them), so its
 	// functions are declared here. Its BROTLI_BOOL and its enums are ints.
 	struct brotli_encoder_api {
-		size_t (*BrotliEncoderMaxCompressedSize)(size_t input_size)                                                                     = nullptr;
-		int (*BrotliEncoderCompress)(int quality, int lgwin, int mode, size_t input_size, const uint8_t* input, size_t* encoded_size,
-		                             uint8_t* encoded)                                                                                  = nullptr;
+		size_t (*BrotliEncoderMaxCompressedSize)(size_t input_size) = nullptr;
+		int (*BrotliEncoderCompress)(int quality, int lgwin, int mode, size_t input_size, const uint8_t* input, size_t* encoded_size, uint8_t* encoded) = nullptr;
 	};
+
 	struct brotli_decoder_api {
-		void* (*BrotliDecoderCreateInstance)(void* alloc, void* free, void* opaque)                                                     = nullptr;
-		int (*BrotliDecoderDecompressStream)(void* state, size_t* available_in, const uint8_t** next_in, size_t* available_out,
-		                                     uint8_t** next_out, size_t* total_out)                                                     = nullptr;
-		void (*BrotliDecoderDestroyInstance)(void* state)                                                                               = nullptr;
+		void* (*BrotliDecoderCreateInstance)(void* alloc, void* free, void* opaque) = nullptr;
+		int (*BrotliDecoderDecompressStream)(void* state, size_t* available_in, const uint8_t** next_in, size_t* available_out, uint8_t** next_out, size_t* total_out) = nullptr;
+		void (*BrotliDecoderDestroyInstance)(void* state) = nullptr;
 	};
+
 #define BB_BROTLI_ENCODER_FUNCTIONS(X) X(BrotliEncoderMaxCompressedSize) X(BrotliEncoderCompress)
 #define BB_BROTLI_DECODER_FUNCTIONS(X) X(BrotliDecoderCreateInstance) X(BrotliDecoderDecompressStream) X(BrotliDecoderDestroyInstance)
-	static constexpr int brotli_mode_generic     = 0; // BROTLI_MODE_GENERIC
-	static constexpr int brotli_window           = 22; // BROTLI_DEFAULT_WINDOW: 4 MiB
-	static constexpr int brotli_result_success   = 1; // BROTLI_DECODER_RESULT_SUCCESS
-	static constexpr int brotli_max_quality      = 11;
+	static constexpr int brotli_mode_generic = 0; // BROTLI_MODE_GENERIC
+	static constexpr int brotli_window = 22; // BROTLI_DEFAULT_WINDOW: 4 MiB
+	static constexpr int brotli_result_success = 1; // BROTLI_DECODER_RESULT_SUCCESS
+	static constexpr int brotli_max_quality = 11;
 
 #ifdef BB_COMPRESS_LINKED
 	// Linked into the program instead (benchmarks/codecs).
-	static const brotli_encoder_api* brotli_encoder(const char*)
-	{
+	static const brotli_encoder_api* brotli_encoder(const char*) {
 		static const brotli_encoder_api api = {
-#define X(name) reinterpret_cast<decltype(brotli_encoder_api::name)>(&::name),
+	#define X(name) reinterpret_cast<decltype(brotli_encoder_api::name)>(&::name),
 			BB_BROTLI_ENCODER_FUNCTIONS(X)
-#undef X
+	#undef X
 		};
 		return &api;
 	}
-	static const brotli_decoder_api* brotli_decoder(const char*)
-	{
+
+	static const brotli_decoder_api* brotli_decoder(const char*) {
 		static const brotli_decoder_api api = {
-#define X(name) reinterpret_cast<decltype(brotli_decoder_api::name)>(&::name),
+	#define X(name) reinterpret_cast<decltype(brotli_decoder_api::name)>(&::name),
 			BB_BROTLI_DECODER_FUNCTIONS(X)
-#undef X
+	#undef X
 		};
 		return &api;
 	}
-	static const zlib_ng_api* zlib_ng(const char*)
-	{
+
+	static const zlib_ng_api* zlib_ng(const char*) {
 		static const zlib_ng_api api = {
-#define X(name) &::name,
+	#define X(name) &::name,
 			BB_ZLIB_NG_FUNCTIONS(X)
-#undef X
+	#undef X
 		};
 		return &api;
 	}
-	static const lz4_api* lz4(const char*)
-	{
+
+	static const lz4_api* lz4(const char*) {
 		static const lz4_api api = {
-#define X(name) &::name,
+	#define X(name) &::name,
 			BB_LZ4_FUNCTIONS(X)
-#undef X
+	#undef X
 		};
 		return &api;
 	}
-	static const zstd_api* zstd(const char*)
-	{
+
+	static const zstd_api* zstd(const char*) {
 		static const zstd_api api = {
-#define X(name) &::name,
+	#define X(name) &::name,
 			BB_ZSTD_FUNCTIONS(X)
-#undef X
+	#undef X
 		};
 		return &api;
 	}
 #else
 	// The names the libraries are built and installed under (see code/runtime/dependencies.cmake), which on Linux are also the sonames of
 	// the system's copies.
-#if defined(_WIN32)
+	#if defined(_WIN32)
 	static constexpr const char* zlib_ng_file = "libzlib-ng2.dll";
-	static constexpr const char* zstd_file    = "libzstd.dll";
-	static constexpr const char* lz4_file     = "liblz4.dll";
+	static constexpr const char* zstd_file = "libzstd.dll";
+	static constexpr const char* lz4_file = "liblz4.dll";
 	static constexpr const char* brotli_encoder_file = "libbrotlienc.dll";
 	static constexpr const char* brotli_decoder_file = "libbrotlidec.dll";
-#elif defined(__APPLE__)
+	#elif defined(__APPLE__)
 	static constexpr const char* zlib_ng_file = "libz-ng.2.dylib";
-	static constexpr const char* zstd_file    = "libzstd.1.dylib";
-	static constexpr const char* lz4_file     = "liblz4.1.dylib";
+	static constexpr const char* zstd_file = "libzstd.1.dylib";
+	static constexpr const char* lz4_file = "liblz4.1.dylib";
 	static constexpr const char* brotli_encoder_file = "libbrotlienc.1.dylib";
 	static constexpr const char* brotli_decoder_file = "libbrotlidec.1.dylib";
-#else
+	#else
 	static constexpr const char* zlib_ng_file = "libz-ng.so.2";
-	static constexpr const char* zstd_file    = "libzstd.so.1";
-	static constexpr const char* lz4_file     = "liblz4.so.1";
+	static constexpr const char* zstd_file = "libzstd.so.1";
+	static constexpr const char* lz4_file = "liblz4.so.1";
 	static constexpr const char* brotli_encoder_file = "libbrotlienc.so.1";
 	static constexpr const char* brotli_decoder_file = "libbrotlidec.so.1";
-#endif
+	#endif
 
-	static SDL_SharedObject* open_library(const char* file)
-	{
+	static SDL_SharedObject* open_library(const char* file) {
 		if (const char* base = SDL_GetBasePath()) {
 			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
 				return object;
 			}
 		}
-#ifdef _WIN32
+	#ifdef _WIN32
 		return nullptr; // The name alone would also be looked for in the current directory and in PATH.
-#else
+	#else
 		return SDL_LoadObject(file); // The system's copy.
-#endif
+	#endif
 	}
 
-	[[noreturn]] static void missing(const char* command, const char* format, const char* file)
-	{
+	[[noreturn]]
+	static void missing(const char* command, const char* format, const char* file) {
 		char what[160];
 		snprintf(what, sizeof(what), "%s needs %s next to the program, and it is missing or broken.", format, file);
 		fail(command, what);
@@ -219,11 +216,10 @@ namespace bb::core::banks_compress {
 	// The functions of a library, loaded the first time a command needs them. A library that is missing ends the program with a runtime
 	// error naming it, every time it is needed, so that a program never thinks that broken data came in.
 	template<typename Api, typename Load>
-	static const Api* load(const char* command, const char* format, const char* file, int& state, Api& api, Load fill)
-	{
+	static const Api* load(const char* command, const char* format, const char* file, int& state, Api& api, Load fill) {
 		if (state == 0) {
 			SDL_SharedObject* object = open_library(file);
-			state                    = (object && fill(object)) ? 1 : -1;
+			state = (object && fill(object)) ? 1 : -1;
 		}
 		if (state < 0) {
 			missing(command, format, file);
@@ -231,86 +227,80 @@ namespace bb::core::banks_compress {
 		return &api;
 	}
 
-	static const zlib_ng_api* zlib_ng(const char* command)
-	{
+	static const zlib_ng_api* zlib_ng(const char* command) {
 		static zlib_ng_api api;
-		static int         state = 0;
+		static int state = 0;
 		return load(command, "zlib (format 0)", zlib_ng_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
-#define X(name)                                                                                                                                \
-	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
-	complete = complete && api.name;
+	#define X(name) \
+		api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name)); \
+		complete = complete && api.name;
 			BB_ZLIB_NG_FUNCTIONS(X)
-#undef X
+	#undef X
 			return complete;
 		});
 	}
 
-	static const lz4_api* lz4(const char* command)
-	{
+	static const lz4_api* lz4(const char* command) {
 		static lz4_api api;
-		static int     state = 0;
+		static int state = 0;
 		return load(command, "LZ4 (format 1)", lz4_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
-#define X(name)                                                                                                                                \
-	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
-	complete = complete && api.name;
+	#define X(name) \
+		api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name)); \
+		complete = complete && api.name;
 			BB_LZ4_FUNCTIONS(X)
-#undef X
+	#undef X
 			return complete;
 		});
 	}
 
-	static const zstd_api* zstd(const char* command)
-	{
+	static const zstd_api* zstd(const char* command) {
 		static zstd_api api;
-		static int      state = 0;
+		static int state = 0;
 		return load(command, "zstd (format 2)", zstd_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
-#define X(name)                                                                                                                                \
-	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
-	complete = complete && api.name;
+	#define X(name) \
+		api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name)); \
+		complete = complete && api.name;
 			BB_ZSTD_FUNCTIONS(X)
-#undef X
+	#undef X
 			return complete;
 		});
 	}
 
-	static const brotli_encoder_api* brotli_encoder(const char* command)
-	{
+	static const brotli_encoder_api* brotli_encoder(const char* command) {
 		static brotli_encoder_api api;
-		static int                state = 0;
+		static int state = 0;
 		return load(command, "brotli (format 3)", brotli_encoder_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
-#define X(name)                                                                                                                                \
-	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
-	complete = complete && api.name;
+	#define X(name) \
+		api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name)); \
+		complete = complete && api.name;
 			BB_BROTLI_ENCODER_FUNCTIONS(X)
-#undef X
+	#undef X
 			return complete;
 		});
 	}
 
-	static const brotli_decoder_api* brotli_decoder(const char* command)
-	{
+	static const brotli_decoder_api* brotli_decoder(const char* command) {
 		static brotli_decoder_api api;
-		static int                state = 0;
+		static int state = 0;
 		return load(command, "brotli (format 3)", brotli_decoder_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
-#define X(name)                                                                                                                                \
-	api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name));                                                          \
-	complete = complete && api.name;
+	#define X(name) \
+		api.name = reinterpret_cast<decltype(api.name)>(SDL_LoadFunction(object, #name)); \
+		complete = complete && api.name;
 			BB_BROTLI_DECODER_FUNCTIONS(X)
-#undef X
+	#undef X
 			return complete;
 		});
 	}
 #endif
 
 	// The part of the bank that offset and count say, where a count of -1 is everything from offset on.
-	static const uint8_t* bank_range(const char* command, int32_t bank, int32_t offset, int32_t& count)
-	{
-		int32_t  size = 0;
+	static const uint8_t* bank_range(const char* command, int32_t bank, int32_t offset, int32_t& count) {
+		int32_t size = 0;
 		uint8_t* data = bb_bank_data(bank, &size);
 		if ((offset < 0) || (offset > size)) {
 			fail(command, "the offset is outside of the bank.");
@@ -324,16 +314,14 @@ namespace bb::core::banks_compress {
 		return data + offset;
 	}
 
-	static void put32(uint8_t* p, uint32_t v)
-	{
+	static void put32(uint8_t* p, uint32_t v) {
 		p[0] = uint8_t(v);
 		p[1] = uint8_t(v >> 8);
 		p[2] = uint8_t(v >> 16);
 		p[3] = uint8_t(v >> 24);
 	}
 
-	static uint32_t get32(const uint8_t* p)
-	{
+	static uint32_t get32(const uint8_t* p) {
 		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 	}
 
@@ -342,24 +330,21 @@ namespace bb::core::banks_compress {
 	////////////////////////////////////////////////////////////////////////////
 	// LZ4's own levels, as its frame format and its command line take them: 2 to 12 are LZ4HC (2 is its middle mode, 9 its default, 12 the
 	// smallest), 0 and 1 the fast compressor, and negative levels the fast one with an acceleration of 1 - level (more speed, bigger data).
-	static constexpr int lz4_min_level  = -65536; // An acceleration of 65537, the most that LZ4 takes.
-	static constexpr int lz4_hc_level   = 2;      // LZ4HC_CLEVEL_MIN
-	static constexpr int lz4_max_level  = 12;     // LZ4HC_CLEVEL_MAX
+	static constexpr int lz4_min_level = -65536; // An acceleration of 65537, the most that LZ4 takes.
+	static constexpr int lz4_hc_level = 2; // LZ4HC_CLEVEL_MIN
+	static constexpr int lz4_max_level = 12; // LZ4HC_CLEVEL_MAX
 
 	// Compresses into out, which has room for LZ4_compressBound(size) bytes. Gives the length of the block, 0 on failure.
-	static size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
-	{
-		const char* in   = reinterpret_cast<const char*>(src);
-		char*       dest = reinterpret_cast<char*>(out);
-		int         length =
-			(level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int(size), int(capacity), level) : l->LZ4_compress_fast(in, dest, int(size), int(capacity), (level < 0) ? 1 - level : 1);
+	static size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level) {
+		const char* in = reinterpret_cast<const char*>(src);
+		char* dest = reinterpret_cast<char*>(out);
+		int length = (level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int(size), int(capacity), level) : l->LZ4_compress_fast(in, dest, int(size), int(capacity), (level < 0) ? 1 - level : 1);
 		return (length > 0) ? size_t(length) : 0;
 	}
 
 	// The block has to give exactly size bytes. LZ4_decompress_safe never writes past the bank and fails on anything broken, also on a
 	// block that does not end where the data ends.
-	static bool lz4_decompress(const lz4_api* l, const uint8_t* src, size_t length, uint8_t* out, size_t size)
-	{
+	static bool lz4_decompress(const lz4_api* l, const uint8_t* src, size_t length, uint8_t* out, size_t size) {
 		if (length > size_t(INT32_MAX)) {
 			return false;
 		}
@@ -370,17 +355,16 @@ namespace bb::core::banks_compress {
 	////////////////////////////////////////////////////////////////////////////
 	// zlib
 	////////////////////////////////////////////////////////////////////////////
-	static bool zlib_decompress(const zlib_ng_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size)
-	{
+	static bool zlib_decompress(const zlib_ng_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size) {
 		zng_stream stream = {};
 		if (z->zng_inflateInit(&stream) != Z_OK) {
 			return false;
 		}
-		stream.next_in   = src;
-		stream.avail_in  = uint32_t(length);
-		stream.next_out  = out;
+		stream.next_in = src;
+		stream.avail_in = uint32_t(length);
+		stream.next_out = out;
 		stream.avail_out = uint32_t(size);
-		int result       = z->zng_inflate(&stream, Z_FINISH);
+		int result = z->zng_inflate(&stream, Z_FINISH);
 		// The stream has to end (which checks its Adler-32), fill the bank exactly, and be all of the data.
 		bool ok = (result == Z_STREAM_END) && (stream.avail_out == 0) && (stream.avail_in == 0);
 		z->zng_inflateEnd(&stream);
@@ -391,8 +375,7 @@ namespace bb::core::banks_compress {
 	// zstd
 	////////////////////////////////////////////////////////////////////////////
 	// A frame with the size of the data and a checksum (XXH64, 4 bytes), so that a changed byte is found like with zlib. 0 on failure.
-	static size_t zstd_compress(const zstd_api* z, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level)
-	{
+	static size_t zstd_compress(const zstd_api* z, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level) {
 		ZSTD_CCtx* context = z->ZSTD_createCCtx();
 		if (!context) {
 			return 0;
@@ -408,8 +391,7 @@ namespace bb::core::banks_compress {
 		return z->ZSTD_isError(length) ? 0 : length;
 	}
 
-	static bool zstd_decompress(const zstd_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size)
-	{
+	static bool zstd_decompress(const zstd_api* z, const uint8_t* src, size_t length, uint8_t* out, size_t size) {
 		// The frame says its size too: it has to be the same, which also turns away anything that is not a single zstd frame.
 		if (z->ZSTD_getFrameContentSize(src, length) != size) {
 			return false;
@@ -421,33 +403,32 @@ namespace bb::core::banks_compress {
 	////////////////////////////////////////////////////////////////////////////
 	// brotli
 	////////////////////////////////////////////////////////////////////////////
-	static bool brotli_decompress(const brotli_decoder_api* b, const uint8_t* src, size_t length, uint8_t* out, size_t size)
-	{
+	static bool brotli_decompress(const brotli_decoder_api* b, const uint8_t* src, size_t length, uint8_t* out, size_t size) {
 		void* state = b->BrotliDecoderCreateInstance(nullptr, nullptr, nullptr);
 		if (!state) {
 			return false;
 		}
-		size_t available_in  = length;
+		size_t available_in = length;
 		size_t available_out = size;
-		size_t total         = 0;
-		int    result        = b->BrotliDecoderDecompressStream(state, &available_in, &src, &available_out, &out, &total);
+		size_t total = 0;
+		int result = b->BrotliDecoderDecompressStream(state, &available_in, &src, &available_out, &out, &total);
 		b->BrotliDecoderDestroyInstance(state);
 		// The stream has to end, fill the bank exactly, and be all of the data (brotli's own one-call decoder does not check that last part).
 		return (result == brotli_result_success) && (available_out == 0) && (available_in == 0) && (total == size);
 	}
 } // namespace bb::core::banks_compress
+
 using namespace bb::core::banks_compress;
 
-extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format)
-{
+extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format) {
 	const char* command = "CompressBank";
 	if ((format < 0) || (format >= format_count)) {
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4), 2 (zstd) or 3 (brotli).");
 	}
 	// Only the library of the format is loaded, so that a program that never uses a format does not need its library.
 	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
-	const lz4_api*     lz   = (format == format_lz4) ? lz4(command) : nullptr;
-	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
+	const lz4_api* lz = (format == format_lz4) ? lz4(command) : nullptr;
+	const zstd_api* zst = (format == format_zstd) ? zstd(command) : nullptr;
 	const brotli_encoder_api* bro = (format == format_brotli) ? brotli_encoder(command) : nullptr;
 	// zstd takes its own levels as they are: 1 to 22, 0 for its default (3), and negative levels that trade size for even more speed.
 	if (zst) {
@@ -473,14 +454,11 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	if (uint32_t(count) > max_size) {
 		fail(command, "the data is bigger than 256 MiB, which DecompressBank refuses.");
 	}
-	size_t bound = zlib  ? zlib->zng_compressBound(size_t(count))
-	               : zst ? zst->ZSTD_compressBound(size_t(count))
-	               : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count))
-	                     : size_t(lz->LZ4_compressBound(int(count)));
+	size_t bound = zlib ? zlib->zng_compressBound(size_t(count)) : zst ? zst->ZSTD_compressBound(size_t(count)) : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count)) : size_t(lz->LZ4_compressBound(int(count)));
 	if (bound == 0) { // brotli and LZ4 say 0 for sizes they can not bound, which 256 MiB is far from.
 		fail(command, "the data is too big for this format.");
 	}
-	auto*  work  = static_cast<uint8_t*>(bb_malloc(header_size + bound));
+	auto* work = static_cast<uint8_t*>(bb_malloc(header_size + bound));
 	if (!work) {
 		bb_runtime_error("Out of memory.");
 	}
@@ -513,16 +491,15 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 		bb_free(work);
 		fail(command, "the result is too big for a bank.");
 	}
-	int32_t  result = bb_create_bank(int32_t(header_size + length));
-	int32_t  size   = 0;
-	uint8_t* data   = bb_bank_data(result, &size);
+	int32_t result = bb_create_bank(int32_t(header_size + length));
+	int32_t size = 0;
+	uint8_t* data = bb_bank_data(result, &size);
 	memcpy(data, work, header_size + length);
 	bb_free(work);
 	return result;
 }
 
-extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t count, int32_t format)
-{
+extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t count, int32_t format) {
 	const char* command = "DecompressBank";
 	if ((format < 0) || (format >= format_count)) {
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4), 2 (zstd) or 3 (brotli).");
@@ -531,30 +508,24 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	if (uint32_t(count) < header_size + 1) {
 		return 0; // Not even a header and one byte of a stream.
 	}
-	uint32_t size   = get32(src);
-	size_t   length = size_t(count) - header_size;
+	uint32_t size = get32(src);
+	size_t length = size_t(count) - header_size;
 	// The most that the stream can give: deflate repeats at most 258 bytes for every 2 bits, LZ4 at most 255 bytes for every byte, and zstd
 	// at most a block of 128 KiB for every 4 bytes (an RLE block: 3 bytes of header and the byte to repeat). brotli has no such limit (14
 	// bytes of it give 16 MiB of zeros), so only the 256 MiB hold for it.
-	uint64_t most = (format == format_zlib)    ? uint64_t(length) * 1032
-	                : (format == format_zstd)  ? uint64_t(length) * 32768
-	                : (format == format_brotli) ? uint64_t(max_size)
-	                                            : uint64_t(length) * 255 + 16;
+	uint64_t most = (format == format_zlib) ? uint64_t(length) * 1032 : (format == format_zstd) ? uint64_t(length) * 32768 : (format == format_brotli) ? uint64_t(max_size) : uint64_t(length) * 255 + 16;
 	if ((size > max_size) || (size > most)) {
 		return 0;
 	}
 	const zlib_ng_api* zlib = (format == format_zlib) ? zlib_ng(command) : nullptr;
-	const lz4_api*     lz   = (format == format_lz4) ? lz4(command) : nullptr;
-	const zstd_api*    zst  = (format == format_zstd) ? zstd(command) : nullptr;
+	const lz4_api* lz = (format == format_lz4) ? lz4(command) : nullptr;
+	const zstd_api* zst = (format == format_zstd) ? zstd(command) : nullptr;
 	const brotli_decoder_api* bro = (format == format_brotli) ? brotli_decoder(command) : nullptr;
 	// Creating a bank never moves the data of the other banks, so src stays valid.
-	int32_t  result = bb_create_bank(int32_t(size));
-	int32_t  ignore = 0;
-	uint8_t* out    = bb_bank_data(result, &ignore);
-	bool     ok     = zlib  ? zlib_decompress(zlib, src + header_size, length, out, size)
-	                  : zst ? zstd_decompress(zst, src + header_size, length, out, size)
-	                  : bro ? brotli_decompress(bro, src + header_size, length, out, size)
-	                        : lz4_decompress(lz, src + header_size, length, out, size);
+	int32_t result = bb_create_bank(int32_t(size));
+	int32_t ignore = 0;
+	uint8_t* out = bb_bank_data(result, &ignore);
+	bool ok = zlib ? zlib_decompress(zlib, src + header_size, length, out, size) : zst ? zstd_decompress(zst, src + header_size, length, out, size) : bro ? brotli_decompress(bro, src + header_size, length, out, size) : lz4_decompress(lz, src + header_size, length, out, size);
 	if (!ok) {
 		bb_free_bank(result);
 		return 0;

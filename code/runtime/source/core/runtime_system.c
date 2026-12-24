@@ -14,14 +14,14 @@
 // The console, math, random numbers, time and timers.
 
 #include <ctype.h>
-#include "core/handle_check.h"
-#include "core/memory.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "core/handle_check.h"
+#include "core/memory.h"
 
 #if defined(_WIN32)
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
@@ -29,7 +29,7 @@ __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(int64_t*);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 #else
-#include <unistd.h>
+	#include <unistd.h>
 #endif
 
 #include "core/internal.h"
@@ -40,10 +40,9 @@ __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 // Console
 ////////////////////////////////////////////////////////////////////////////////
 int32_t (*bb_screen_print_hook)(const char* s, int32_t newline) = NULL;
-const char* (*bb_screen_input_hook)(const char* prompt)       = NULL;
+const char* (*bb_screen_input_hook)(const char* prompt) = NULL;
 
-void bb_console_write(FILE* stream, const char* text, size_t length)
-{
+void bb_console_write(FILE* stream, const char* text, size_t length) {
 	size_t i = 0;
 	while ((i < length) && ((unsigned char)text[i] < 0x80)) {
 		i++;
@@ -54,26 +53,25 @@ void bb_console_write(FILE* stream, const char* text, size_t length)
 	}
 #if defined(BLITZLLVM_COMPATIBILITY)
 	size_t utf8_length = 0;
-	char*  utf8        = bb_1252_to_utf8_n(text, length, &utf8_length);
+	char* utf8 = bb_1252_to_utf8_n(text, length, &utf8_length);
 	fwrite(utf8, 1, utf8_length, stream);
 	bb_free(utf8);
 #else
 	// The text of the program is UTF-8 like the console's; a byte that is not (Chr(128 to 255), an old file) is its
 	// Windows-1252 character, like for the system everywhere.
 	size_t utf8_length = 0;
-	char*  utf8        = bb_text_to_utf8_n(text, length, &utf8_length);
+	char* utf8 = bb_text_to_utf8_n(text, length, &utf8_length);
 	fwrite(utf8, 1, utf8_length, stream);
 	bb_free(utf8);
 #endif
 }
 
-uint16_t* bb_text_to_utf16(const char* text, size_t length)
-{
+uint16_t* bb_text_to_utf16(const char* text, size_t length) {
 	uint16_t* wide = (uint16_t*)bb_malloc_or_fail((length * 2 + 1) * sizeof(uint16_t)); // Up to two for each byte.
-	size_t    n    = 0;
+	size_t n = 0;
 	for (size_t i = 0; i < length;) {
-		size_t   used = 1;
-		uint32_t c    = bb_text_decode(text + i, length - i, &used);
+		size_t used = 1;
+		uint32_t c = bb_text_decode(text + i, length - i, &used);
 		i += used;
 		if (c >= 0x10000) {
 			c -= 0x10000;
@@ -87,8 +85,7 @@ uint16_t* bb_text_to_utf16(const char* text, size_t length)
 	return wide;
 }
 
-void bb_print(const char* s)
-{
+void bb_print(const char* s) {
 	if (bb_screen_print_hook && bb_screen_print_hook(s, 1)) {
 		return;
 	}
@@ -96,23 +93,21 @@ void bb_print(const char* s)
 	fputc('\n', stdout);
 }
 
-void bb_write(const char* s)
-{
+void bb_write(const char* s) {
 	if (bb_screen_print_hook && bb_screen_print_hook(s, 0)) {
 		return;
 	}
 	bb_console_write(stdout, bb_s(s), bb_slen(s));
 }
 
-const char* bb_input(const char* prompt)
-{
+const char* bb_input(const char* prompt) {
 	const char* typed = bb_screen_input_hook ? bb_screen_input_hook(prompt) : NULL;
 	if (typed) {
 		return typed;
 	}
 	bb_console_write(stdout, bb_s(prompt), bb_slen(prompt));
 	fflush(stdout);
-	char   buf[4096];
+	char buf[4096];
 	if (!fgets(buf, sizeof(buf), stdin)) {
 		return bb_copy("", 0);
 	}
@@ -122,7 +117,7 @@ const char* bb_input(const char* prompt)
 	}
 	// The console gives UTF-8 (the one of Windows is set to code page 65001 for input too).
 	size_t bytes_length = 0;
-	char*  bytes        = bb_utf8_to_text_n(buf, len, &bytes_length);
+	char* bytes = bb_utf8_to_text_n(buf, len, &bytes_length);
 	const char* typed_line = bb_copy(bytes, bytes_length);
 	bb_free(bytes);
 	return typed_line;
@@ -149,8 +144,7 @@ static const double bb_deg = 3.14159265358979323846 / 180.0;
 #if defined(__GNUC__)
 __attribute__((const, noinline, cold))
 #endif
-static double bb_degrees_reduce(double x)
-{
+static double bb_degrees_reduce(double x) {
 	if (!(x - x == 0.0)) {
 		return x - x;
 	}
@@ -166,32 +160,31 @@ static double bb_degrees_reduce(double x)
 }
 
 // cosine: 0 for the sine, 1 for the cosine (the sine 90 degrees further, one quadrant on). |x| has to be below 2^40.
-static inline float bb_sin_cos_near(double x, unsigned cosine)
-{
+static inline float bb_sin_cos_near(double x, unsigned cosine) {
 #if defined(__clang__)
-#pragma clang fp contract(off) // The inline runtime is compiled without -ffp-contract=off; a fused multiply-add would change the bits on some CPUs.
+	#pragma clang fp contract(off) // The inline runtime is compiled without -ffp-contract=off; a fused multiply-add would change the bits on some CPUs.
 #endif
 	// The nearest multiple of 90: adding 1.5 * 2^52 rounds to a whole number, and its low bits are that number (two's complement).
-	const double magic   = 6755399441055744.0;
-	double       rounded = x * (1.0 / 90.0) + magic;
-	double       k       = rounded - magic;
-	uint64_t     bits;
+	const double magic = 6755399441055744.0;
+	double rounded = x * (1.0 / 90.0) + magic;
+	double k = rounded - magic;
+	uint64_t bits;
 	memcpy(&bits, &rounded, sizeof(bits));
 	unsigned quadrant = (unsigned)bits + cosine;
-	double   t        = (x - k * 90.0) * bb_deg; // Exact up to the multiplication: at most 45 degrees in radians.
-	double   t2       = t * t;
+	double t = (x - k * 90.0) * bb_deg; // Exact up to the multiplication: at most 45 degrees in radians.
+	double t2 = t * t;
 	// sin t = t + t * t2 * S(t2) and cos t = 1 + 1 * t2 * C(t2), with the terms of their series up to t^15 and t^16 (the next ones are
 	// below 1e-16 for 45 degrees). Estrin's scheme keeps the chain of dependent steps short.
 	static const double terms[2][8] = {
-		{ -0.16666666666666666, 0.008333333333333333, -0.0001984126984126984, 2.7557319223985893e-06, -2.505210838544172e-08, 1.6059043836821613e-10, -7.647163731819816e-13, 0.0 },
-		{ -0.5, 0.041666666666666664, -0.001388888888888889, 2.48015873015873e-05, -2.755731922398589e-07, 2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14 },
+		{-0.16666666666666666, 0.008333333333333333, -0.0001984126984126984, 2.7557319223985893e-06, -2.505210838544172e-08, 1.6059043836821613e-10,  -7.647163731819816e-13,                   0.0},
+		{                -0.5, 0.041666666666666664,  -0.001388888888888889,   2.48015873015873e-05, -2.755731922398589e-07,   2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14},
 	};
-	const double* c  = terms[quadrant & 1];
-	double        t4 = t2 * t2, t8 = t4 * t4;
-	double        u  = (quadrant & 1) ? 1.0 : t;
-	double        p  = ((c[0] + t2 * c[1]) + t4 * (c[2] + t2 * c[3])) + t8 * ((c[4] + t2 * c[5]) + t4 * (c[6] + t2 * c[7]));
-	double        r  = u + u * t2 * p;
-	r                = (t2 == 0.0) ? u : r; // Keeps the sign of a sine of -0 (the product with the negative p is +0).
+	const double* c = terms[quadrant & 1];
+	double t4 = t2 * t2, t8 = t4 * t4;
+	double u = (quadrant & 1) ? 1.0 : t;
+	double p = ((c[0] + t2 * c[1]) + t4 * (c[2] + t2 * c[3])) + t8 * ((c[4] + t2 * c[5]) + t4 * (c[6] + t2 * c[7]));
+	double r = u + u * t2 * p;
+	r = (t2 == 0.0) ? u : r; // Keeps the sign of a sine of -0 (the product with the negative p is +0).
 	// 0 - r and not -r in the two negative quadrants, so that a result of 0 is +0 there (as sin and cos of the C library give).
 	return (float)((quadrant & 2) ? 0.0 - r : r);
 }
@@ -199,15 +192,13 @@ static inline float bb_sin_cos_near(double x, unsigned cosine)
 #if defined(__GNUC__)
 __attribute__((const, noinline, cold))
 #endif
-static float bb_sin_cos_far(float v, unsigned cosine)
-{
+static float bb_sin_cos_far(float v, unsigned cosine) {
 	return bb_sin_cos_near(bb_degrees_reduce((double)v), cosine);
 }
 
 // The polynomial is worked out before the check for big angles, so that it only depends on the angle: then a Sin and a Cos of the same
 // angle share it after inlining.
-static inline float bb_sin_cos(float v, unsigned cosine)
-{
+static inline float bb_sin_cos(float v, unsigned cosine) {
 	float r = bb_sin_cos_near((double)v, cosine);
 #if defined(__GNUC__)
 	if (__builtin_expect(!(fabsf(v) < 1099511627776.0f), 0)) {
@@ -220,34 +211,110 @@ static inline float bb_sin_cos(float v, unsigned cosine)
 }
 
 // Blitz trigonometry works in degrees.
-float bb_sin(float v)   { return bb_sin_cos(v, 0); }
-float bb_cos(float v)   { return bb_sin_cos(v, 1); }
-float bb_tan(float v)   { return (float)tan((double)v * bb_deg); }
-float bb_asin(float v)  { return (float)(asin((double)v) / bb_deg); }
-float bb_acos(float v)  { return (float)(acos((double)v) / bb_deg); }
-float bb_atan(float v)  { return (float)(atan((double)v) / bb_deg); }
-float bb_atan2(float y, float x) { return (float)(atan2((double)y, (double)x) / bb_deg); }
-float bb_sqr(float v)   { return sqrtf(v); }
-float bb_floor(float v) { return floorf(v); }
-float bb_ceil(float v)  { return ceilf(v); }
-float bb_exp(float v)   { return expf(v); }
-float bb_log(float v)   { return logf(v); }
-float bb_log10(float v) { return log10f(v); }
+float bb_sin(float v) {
+	return bb_sin_cos(v, 0);
+}
+
+float bb_cos(float v) {
+	return bb_sin_cos(v, 1);
+}
+
+float bb_tan(float v) {
+	return (float)tan((double)v * bb_deg);
+}
+
+float bb_asin(float v) {
+	return (float)(asin((double)v) / bb_deg);
+}
+
+float bb_acos(float v) {
+	return (float)(acos((double)v) / bb_deg);
+}
+
+float bb_atan(float v) {
+	return (float)(atan((double)v) / bb_deg);
+}
+
+float bb_atan2(float y, float x) {
+	return (float)(atan2((double)y, (double)x) / bb_deg);
+}
+
+float bb_sqr(float v) {
+	return sqrtf(v);
+}
+
+float bb_floor(float v) {
+	return floorf(v);
+}
+
+float bb_ceil(float v) {
+	return ceilf(v);
+}
+
+float bb_exp(float v) {
+	return expf(v);
+}
+
+float bb_log(float v) {
+	return logf(v);
+}
+
+float bb_log10(float v) {
+	return log10f(v);
+}
 
 // The same functions for a double, which Blitz does not have: they are used when an argument is one.
-double bb_sin_d(double v)   { return sin(v * bb_deg); }
-double bb_cos_d(double v)   { return cos(v * bb_deg); }
-double bb_tan_d(double v)   { return tan(v * bb_deg); }
-double bb_asin_d(double v)  { return asin(v) / bb_deg; }
-double bb_acos_d(double v)  { return acos(v) / bb_deg; }
-double bb_atan_d(double v)  { return atan(v) / bb_deg; }
-double bb_atan2_d(double y, double x) { return atan2(y, x) / bb_deg; }
-double bb_sqr_d(double v)   { return sqrt(v); }
-double bb_floor_d(double v) { return floor(v); }
-double bb_ceil_d(double v)  { return ceil(v); }
-double bb_exp_d(double v)   { return exp(v); }
-double bb_log_d(double v)   { return log(v); }
-double bb_log10_d(double v) { return log10(v); }
+double bb_sin_d(double v) {
+	return sin(v * bb_deg);
+}
+
+double bb_cos_d(double v) {
+	return cos(v * bb_deg);
+}
+
+double bb_tan_d(double v) {
+	return tan(v * bb_deg);
+}
+
+double bb_asin_d(double v) {
+	return asin(v) / bb_deg;
+}
+
+double bb_acos_d(double v) {
+	return acos(v) / bb_deg;
+}
+
+double bb_atan_d(double v) {
+	return atan(v) / bb_deg;
+}
+
+double bb_atan2_d(double y, double x) {
+	return atan2(y, x) / bb_deg;
+}
+
+double bb_sqr_d(double v) {
+	return sqrt(v);
+}
+
+double bb_floor_d(double v) {
+	return floor(v);
+}
+
+double bb_ceil_d(double v) {
+	return ceil(v);
+}
+
+double bb_exp_d(double v) {
+	return exp(v);
+}
+
+double bb_log_d(double v) {
+	return log(v);
+}
+
+double bb_log10_d(double v) {
+	return log10(v);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Random
@@ -256,8 +323,7 @@ double bb_log10_d(double v) { return log10(v); }
 // Not static: the compiler steps the generator inside the program for Rnd and Rand.
 int32_t bb_rng = 0x1234;
 
-static float bb_rng_unit(void)
-{
+static float bb_rng_unit(void) {
 	bb_rng = 48271 * (bb_rng % 44488) - 3399 * (bb_rng / 44488);
 	if (bb_rng < 0) {
 		bb_rng += 2147483647;
@@ -265,28 +331,24 @@ static float bb_rng_unit(void)
 	return (bb_rng & 65535) / 65536.0f + (0.5f / 65536.0f);
 }
 
-void bb_seed_rnd(int32_t seed)
-{
-	seed &= 0x7fffffff;
+void bb_seed_rnd(int32_t seed) {
+	seed &= 0x7FFFFFFF;
 	bb_rng = seed ? seed : 1;
 }
 
-int32_t bb_rnd_seed(void)
-{
+int32_t bb_rnd_seed(void) {
 	return bb_rng;
 }
 
-float bb_rnd(float lo, float hi)
-{
+float bb_rnd(float lo, float hi) {
 	return bb_rng_unit() * (hi - lo) + lo;
 }
 
-int32_t bb_rand(int32_t lo, int32_t hi)
-{
+int32_t bb_rand(int32_t lo, int32_t hi) {
 	if (hi < lo) {
 		int32_t t = lo;
-		lo        = hi;
-		hi        = t;
+		lo = hi;
+		hi = t;
 	}
 	return (int32_t)(bb_rng_unit() * (float)(hi - lo + 1)) + lo;
 }
@@ -296,11 +358,10 @@ int32_t bb_rand(int32_t lo, int32_t hi)
 ////////////////////////////////////////////////////////////////////////////////
 // A clock that only goes forward and does not follow the system time: the counter of the system that is started once (when
 // the program starts, or at the first call if nothing started it before), and Microseconds is what passed since.
-static uint64_t bb_clock_now(void)
-{
+static uint64_t bb_clock_now(void) {
 #if defined(_WIN32)
 	static int64_t frequency = 0;
-	int64_t        counter   = 0;
+	int64_t counter = 0;
 	if (frequency == 0) {
 		QueryPerformanceFrequency(&frequency);
 	}
@@ -315,34 +376,30 @@ static uint64_t bb_clock_now(void)
 }
 
 static uint64_t bb_clock_origin = 0;
-static int      bb_clock_started = 0;
+static int bb_clock_started = 0;
 
-void bb_time_start(void)
-{
+void bb_time_start(void) {
 	if (!bb_clock_started) {
-		bb_clock_origin  = bb_clock_now();
+		bb_clock_origin = bb_clock_now();
 		bb_clock_started = 1;
 	}
 }
 
-uint64_t bb_microseconds(void)
-{
+uint64_t bb_microseconds(void) {
 	bb_time_start();
 	return bb_clock_now() - bb_clock_origin;
 }
 
 // The same clock, but from its own start (the start of the system, like the original) and not from the start of the program,
 // so that SeedRnd MilliSecs() gives a different seed every run. Whole milliseconds, wrapping to 0 after 24.8 days.
-int32_t bb_millisecs(void)
-{
+int32_t bb_millisecs(void) {
 	return (int32_t)((bb_clock_now() / 1000u) & 0x7FFFFFFFu);
 }
 
 void bb_graphics_idle(void);
 void bb_debug_log(const char* text);
 
-void bb_delay(int32_t ms)
-{
+void bb_delay(int32_t ms) {
 	fflush(stdout);
 	// Wait in small steps, so that the window stays responsive and shows what was drawn.
 	do {
@@ -365,15 +422,14 @@ void bb_delay(int32_t ms)
 
 // Here and not in system/system.cpp, as this file is built with the program: blitzcc defines BLITZLLVM_COMPATIBILITY for a program in
 // compatibility mode, which has no such names, like the original.
-int32_t bb_std_name(const char* path)
-{
+int32_t bb_std_name(const char* path) {
 #ifdef BLITZLLVM_COMPATIBILITY
 	(void)path;
 	return -1;
 #else
-	static const char* const names[] = { "std:in", "std:out", "std:err" };
+	static const char* const names[] = {"std:in", "std:out", "std:err"};
 	for (int32_t which = 0; path && (which < 3); which++) {
-		const char* p    = path;
+		const char* p = path;
 		const char* name = names[which];
 		for (; *name; p++, name++) {
 			char c = ((*p >= 'A') && (*p <= 'Z')) ? (char)(*p - 'A' + 'a') : *p; // ASCII only, whatever the locale.

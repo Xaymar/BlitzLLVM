@@ -17,37 +17,35 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-
 #include "core/memory.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
-EXPORT void* malloc(size_t size)
-{
+EXPORT void* malloc(size_t size) {
 	return bb_malloc(size);
 }
-EXPORT void free(void* ptr)
-{
+
+EXPORT void free(void* ptr) {
 	bb_free(ptr);
 }
-EXPORT void* calloc(size_t count, size_t size)
-{
+
+EXPORT void* calloc(size_t count, size_t size) {
 	return bb_calloc(count, size);
 }
-EXPORT void* realloc(void* ptr, size_t size)
-{
+
+EXPORT void* realloc(void* ptr, size_t size) {
 	return bb_realloc(ptr, size);
 }
-EXPORT void* memalign(size_t alignment, size_t size)
-{
+
+EXPORT void* memalign(size_t alignment, size_t size) {
 	return bb_aligned_alloc(alignment, size);
 }
-EXPORT void* aligned_alloc(size_t alignment, size_t size)
-{
+
+EXPORT void* aligned_alloc(size_t alignment, size_t size) {
 	return bb_aligned_alloc(alignment, size);
 }
-EXPORT int posix_memalign(void** out, size_t alignment, size_t size)
-{
+
+EXPORT int posix_memalign(void** out, size_t alignment, size_t size) {
 	if (alignment < sizeof(void*) || (alignment & (alignment - 1))) {
 		return EINVAL;
 	}
@@ -58,16 +56,16 @@ EXPORT int posix_memalign(void** out, size_t alignment, size_t size)
 	*out = p;
 	return 0;
 }
-EXPORT void* valloc(size_t size)
-{
+
+EXPORT void* valloc(size_t size) {
 	return bb_aligned_alloc(4096, size);
 }
-EXPORT void* pvalloc(size_t size)
-{
+
+EXPORT void* pvalloc(size_t size) {
 	return bb_aligned_alloc(4096, (size + 4095) & ~(size_t)4095);
 }
-EXPORT size_t malloc_usable_size(void* ptr)
-{
+
+EXPORT size_t malloc_usable_size(void* ptr) {
 	size_t size = bb_malloc_size(ptr);
 	return size ? size : bb_system_usable_size(ptr);
 }
