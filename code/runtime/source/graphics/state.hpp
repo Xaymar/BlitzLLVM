@@ -45,9 +45,14 @@ namespace bb::gfx {
 	constexpr int key_count = key_extended + SDL_SCANCODE_COUNT;
 
 	struct vertex {
-		float x, y;
-		float u, v;
-		uint8_t r, g, b, a;
+		float x;
+		float y;
+		float u;
+		float v;
+		uint8_t r;
+		uint8_t g;
+		uint8_t b;
+		uint8_t a;
 	};
 
 	// The block compressed formats that DDS files can be uploaded as.
@@ -57,7 +62,11 @@ namespace bb::gfx {
 		by the program, the bytes that were uploaded to it. What the GPU draws or copies into an image is not part of this. Copies of an image share it. */
 	struct image_recipe {
 		enum class content { blank, pixels, blocks };
-		uint32_t width = 0, height = 0, mips = 1, layers = 1; // pixels: all layers one after the other.
+		// pixels: all layers one after the other.
+		uint32_t width = 0;
+		uint32_t height = 0;
+		uint32_t mips = 1;
+		uint32_t layers = 1;
 		uint32_t samples = 1; // Samples per pixel, for the images of order-independent transparency.
 		uint32_t usage = 0; // The backend's own bits of what the image is used for.
 		bb::rhi::format format = bb::rhi::format::rgba8;
@@ -70,7 +79,11 @@ namespace bb::gfx {
 		uint32_t drop = 0; // Texture streaming: how many of the biggest mip levels are not in video memory. The image holds the smaller ones; the data here is still the whole picture. width and height stay those of the whole picture.
 		bool gpu_written = false; // The GPU drew to the image, so the data here is not what it holds: it can not be made smaller (or again).
 		content kind = content::blank;
-		bool mipmaps = false, srgb = false, wide = false, opaque = false; // wide: pixels of RGBA16 (LoadTexture of a file with more than 8 bits per channel).
+		// wide: pixels of RGBA16 (LoadTexture of a file with more than 8 bits per channel).
+		bool mipmaps = false;
+		bool srgb = false;
+		bool wide = false;
+		bool opaque = false;
 		bool coverage = false; // pixels: the mip levels are made on the CPU with the alpha coverage of the first (masked textures, see keep_coverage).
 		bool premultiplied = false; // pixels: the color is times the alpha (texture flag 8192), which the levels that are made on the CPU keep.
 		block_format block = block_format::none;
@@ -109,7 +122,8 @@ namespace bb::gfx {
 		uint64_t* level_targets = nullptr; // Views to draw to each level of each layer (layer * mips + level), made when first drawn to (target_view_of). Owned like the recipe.
 		bool coverage = false; // A masked texture with mip maps whose levels were made on the CPU with the alpha coverage of the first one. After drawing to it, they are made again the same way: on the GPU when it is next drawn with or read (coverage_mips_recorded), otherwise by refresh_coverage_mips before the next scene.
 		bool premultiplied = false; // The color of the pixels is times their alpha (texture flag 8192): levels made on the CPU average them as they are, and keep_coverage scales the color with the alpha.
-		uint32_t width = 0, height = 0;
+		uint32_t width = 0;
+		uint32_t height = 0;
 		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
 		// Without a device (BLITZLLVM_HEADLESS): the pixels of an image or texture, RGBA8, layer after layer, which read_pixels and
 		// write_pixels use instead of the GPU, so that the pixel commands work. Owned by the image_entry or texture_entry; null otherwise.
@@ -130,7 +144,8 @@ namespace bb::gfx {
 		op_kind kind;
 		int target; // Buffer that this is for.
 		int texture;
-		uint32_t first, count;
+		uint32_t first;
+		uint32_t count;
 		int image; // If not 0, the image to draw instead of an internal texture.
 	};
 
@@ -173,17 +188,23 @@ namespace bb::gfx {
 		bool mouse[6] = {};
 		int mouse_hits[6] = {}; // The same for the mouse buttons.
 		int key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
-		int key_head = 0, key_tail = 0;
+		int key_head = 0;
+		int key_tail = 0;
 		int mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
-		int mouse_head = 0, mouse_tail = 0;
-		float mouse_dx = 0, mouse_dy = 0, mouse_dz = 0; // Movement since it was asked for last.
+		int mouse_head = 0;
+		int mouse_tail = 0;
+		// Movement since it was asked for last.
+		float mouse_dx = 0;
+		float mouse_dy = 0;
+		float mouse_dz = 0;
 		// While a program puts the mouse back in the middle every frame, the mouse is kept in the window, hidden, and only
 		// how far it moved is looked at, as DirectInput does for the original. The position is then made up from that.
 		bool mouse_locked = false; // LockMouse: the pointer stays in the window, or in mouse_lock_window if not 0.
 		int32_t mouse_lock_window = 0;
 		bool pointer_hidden = false; // HidePointer / SetPointer 0: kept here so it also holds for a window made later.
 		bool mouse_relative = false;
-		float mouse_px = 0, mouse_py = 0;
+		float mouse_px = 0;
+		float mouse_py = 0;
 		Uint64 mouse_move_tick = 0;
 		int mouse_z = 0;
 		bool raw_input = false; // RawInput: unaccelerated mouse motion and the fractions of the wheel.
@@ -291,7 +312,8 @@ namespace bb::gfx {
 		bool wireframe = false;
 		rhi::gpu_buffer scene_buffer; // One block of scene data for each scene that is waiting.
 		int target = back_buffer;
-		uint32_t width = 0, height = 0;
+		uint32_t width = 0;
+		uint32_t height = 0;
 
 		// Operations
 		operation* ops = nullptr;

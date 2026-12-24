@@ -57,7 +57,8 @@
 #include <windows.h>
 
 struct bb_d3d11_register {
-	int set, binding;
+	int set;
+	int binding;
 	char kind;
 	int reg;
 };
@@ -101,7 +102,11 @@ namespace bb::gfx {
 		struct d3d_image {
 			ID3D11Texture2D* texture = nullptr;
 			bb::rhi::format format = bb::rhi::format::undefined;
-			uint32_t width = 0, height = 0, mips = 1, layers = 1, samples = 1;
+			uint32_t width = 0;
+			uint32_t height = 0;
+			uint32_t mips = 1;
+			uint32_t layers = 1;
+			uint32_t samples = 1;
 			bool depth = false;
 			bool expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
 			bb::gfx::block_format block = bb::gfx::block_format::none; // What the blocks of an expanded image are.
@@ -127,7 +132,9 @@ namespace bb::gfx {
 			bb::rhi::buffer_usage usage = bb::rhi::buffer_usage(0);
 			bool constant = false;
 			bool mesh = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
-			uint64_t written_from = 0, written_to = UINT64_MAX; // For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
+			// For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
+			uint64_t written_from = 0;
+			uint64_t written_to = UINT64_MAX;
 			uint64_t synced = 0; // The play that last sent it.
 			ID3D11ShaderResourceView* srv = nullptr;
 			ID3D11UnorderedAccessView* uav = nullptr;
@@ -241,9 +248,12 @@ namespace bb::gfx {
 			d3d_buffer* index_buffer = nullptr;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
 			vector4 blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
-			bool depth_test = true, depth_write = true;
+			bool depth_test = true;
+			bool depth_write = true;
 			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
-			float bias_constant = 0.0f, bias_slope = 0.0f; // set_depth_bias.
+			// set_depth_bias.
+			float bias_constant = 0.0f;
+			float bias_slope = 0.0f;
 			uint8_t color_mask = 15; // set_color_mask.
 			bb::rhi::stencil_state stencil;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
@@ -254,7 +264,8 @@ namespace bb::gfx {
 			d3d_view* depth_view = nullptr;
 			bool depth_read_only = false;
 			bool pass_depth = false;
-			uint32_t pass_w = 0, pass_h = 0;
+			uint32_t pass_w = 0;
+			uint32_t pass_h = 0;
 
 			uint64_t cmd = 0;
 			d3d_fence* fence = nullptr;
@@ -289,11 +300,15 @@ namespace bb::gfx {
 		}
 
 		// HRESULT codes of a device that is gone.
-		static constexpr int32_t hr_removed = int32_t(0x887A0005), hr_hung = int32_t(0x887A0006), hr_reset = int32_t(0x887A0007);
+		static constexpr int32_t hr_removed = int32_t(0x887A0005);
+		static constexpr int32_t hr_hung = int32_t(0x887A0006);
+		static constexpr int32_t hr_reset = int32_t(0x887A0007);
 
 		struct format_info {
 			bb::rhi::format neutral;
-			DXGI_FORMAT texture, sampled, target;
+			DXGI_FORMAT texture;
+			DXGI_FORMAT sampled;
+			DXGI_FORMAT target;
 			uint32_t bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones.
 			bool block;
 			bool supported;
@@ -406,7 +421,10 @@ namespace bb::gfx {
 			// A shader with switches (BB_SWITCH in the source) is compiled once for each set of their values, when a pipeline
 			// first needs it: this one keeps what the versions are made from and the versions made so far.
 			std::string defines;
-			std::string user, user_name, user_defines; // The code of a custom shader (LoadShader) in it, its name and defines.
+			// The code of a custom shader (LoadShader) in it, its name and defines.
+			std::string user;
+			std::string user_name;
+			std::string user_defines;
 			bool has_user = false;
 			std::vector<std::pair<int, bool>> switches; // The number of each and its default.
 			std::map<uint32_t, bb::rhi::shader> versions; // By the bits of the values of the switches.
@@ -568,7 +586,9 @@ namespace bb::gfx {
 		// The writes of mesh_write that wait for the next play, in order: bytes in the upload ring (at), or in the copy of the buffer (shadow, for big writes).
 		struct ring_copy {
 			struct d3d_buffer* to;
-			uint64_t offset, size, at;
+			uint64_t offset;
+			uint64_t size;
+			uint64_t at;
 			bool shadow;
 		};
 
@@ -2104,7 +2124,10 @@ namespace bb::rhi::d3d11 {
 	struct staging_texture {
 		ID3D11Texture2D* texture = nullptr;
 		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-		uint32_t width = 0, height = 0, mips = 1, layers = 1;
+		uint32_t width = 0;
+		uint32_t height = 0;
+		uint32_t mips = 1;
+		uint32_t layers = 1;
 	};
 
 	static std::vector<staging_texture> staging_textures;

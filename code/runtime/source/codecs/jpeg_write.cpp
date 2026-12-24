@@ -110,9 +110,15 @@ namespace bb::gfx {
 		}
 
 		struct component {
-			int h = 1, v = 1; // Sampling factors.
-			int blocks_w = 0, blocks_h = 0; // Blocks in the padded grid (a multiple of the MCU).
-			int real_w = 0, real_h = 0; // Blocks that the picture covers, which is what a scan of only this component runs over.
+			// Sampling factors.
+			int h = 1;
+			int v = 1;
+			// Blocks in the padded grid (a multiple of the MCU).
+			int blocks_w = 0;
+			int blocks_h = 0;
+			// Blocks that the picture covers, which is what a scan of only this component runs over.
+			int real_w = 0;
+			int real_h = 0;
 			std::vector<int16_t> coefficients; // blocks_w * blocks_h blocks of 64, in zigzag order.
 		};
 

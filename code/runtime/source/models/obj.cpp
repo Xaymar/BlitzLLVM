@@ -209,7 +209,9 @@ namespace bb::models {
 			float exponent = 0; // Ns
 			int illum = 2;
 			bool has_ks = false;
-			map_info diffuse, alpha, normal;
+			map_info diffuse;
+			map_info alpha;
+			map_info normal;
 			int made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
 		};
 
@@ -337,13 +339,17 @@ namespace bb::models {
 		////////////////////////////////////////////////////////////////////////////
 		// A corner of a face: its position, texture coordinate and normal in the lists of the file (-1 for none).
 		struct corner {
-			int pos = -1, uv = -1, normal = -1;
+			int pos = -1;
+			int uv = -1;
+			int normal = -1;
 		};
 
 		// What tells the vertices of a part apart: corners with the same position, coordinates and normal (or the same smoothing, for those
 		// whose normals are made here) are one vertex.
 		struct vertex_key {
-			int pos, uv, normal;
+			int pos;
+			int uv;
+			int normal;
 			uint32_t smooth; // For a corner without a normal: its smoothing group (or a number of its own for a face that is flat).
 			uint32_t material;
 
@@ -393,7 +399,9 @@ namespace bb::models {
 			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
 			std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
 			std::vector<vector3> normals; // The normals that are made, added up from the faces.
-			std::vector<std::vector<uint32_t>> triangles, lines; // For each material.
+			// For each material.
+			std::vector<std::vector<uint32_t>> triangles;
+			std::vector<std::vector<uint32_t>> lines;
 		};
 
 		class builder {

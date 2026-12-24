@@ -69,7 +69,8 @@ namespace blitzphysics::library {
 		}
 	};
 
-	static constexpr ObjectLayer layer_static = 0, layer_moving = 0;
+	static constexpr ObjectLayer layer_static = 0;
+	static constexpr ObjectLayer layer_moving = 0;
 } // namespace blitzphysics::library
 
 using namespace blitzphysics::library;

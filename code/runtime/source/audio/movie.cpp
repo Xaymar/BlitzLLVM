@@ -143,7 +143,8 @@ namespace bb::audio::movie {
 		decltype(&::opus_multistream_decoder_ctl) ctl = nullptr;
 	} opus_fn;
 
-	static bool opus_tried = false, opus_loaded = false;
+	static bool opus_tried = false;
+	static bool opus_loaded = false;
 
 	static bool load_opus() {
 		if (opus_tried) {
@@ -196,9 +197,11 @@ namespace bb::audio::movie {
 		AVCodecContext* video = nullptr;
 		SwsContext* scaler = nullptr;
 		double video_base = 0.0; // Seconds in a tick of the video stream.
-		int width = 0, height = 0;
+		int width = 0;
+		int height = 0;
 		double frame_time = 0.04; // How long a picture lasts, for ones that don't say.
-		double last_time = -1.0, end_time = 0.0;
+		double last_time = -1.0;
+		double end_time = 0.0;
 		bool origin_set = false; // Whether `origin` is the time of the first picture yet.
 		double floor = 0.0; // After a seek, the position that the pictures and the sound before it are not kept for.
 		double origin = 0.0; // When the file starts, which some formats put a while in (MPEG programs start at 0.5 s).
@@ -211,7 +214,9 @@ namespace bb::audio::movie {
 		int32_t channel = 0; // The channel of the mixer that plays the stream (MovieChannel).
 		std::vector<uint8_t> samples;
 		OpusMSDecoder* opus = nullptr; // Opus sound is decoded by libopus (a shared library that is loaded when it is needed), as FFmpeg's decoder for it needs libswresample.
-		int opus_channels = 0, opus_played = 0, opus_skip = 0;
+		int opus_channels = 0;
+		int opus_played = 0;
+		int opus_skip = 0;
 		uint8_t opus_order[8] = {};
 		std::vector<float> opus_pcm;
 

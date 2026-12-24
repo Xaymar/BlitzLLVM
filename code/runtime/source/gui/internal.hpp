@@ -120,7 +120,9 @@ namespace bb::gui {
 	template<typename T, int Base>
 	struct handle_table {
 		buffer<T*> slots;
-		uint32_t first_free = 0, last_free = 0; // The freed ones as a list through T::next_free, by index + 1; 0 is none.
+		// The freed ones as a list through T::next_free, by index + 1; 0 is none.
+		uint32_t first_free = 0;
+		uint32_t last_free = 0;
 
 		T* find(int handle) const {
 			int index = handle - Base - 1;
@@ -178,24 +180,33 @@ namespace bb::gui {
 
 	// How a part of a text area looks: colors, and bold and italic.
 	struct text_format {
-		int pos = 0, len = 0;
-		int r = 0, g = 0, b = 0, flags = 0;
+		int pos = 0;
+		int len = 0;
+		int r = 0;
+		int g = 0;
+		int b = 0;
+		int flags = 0;
 	};
 
 	struct gadget {
 		bool used = false;
 		uint32_t next_free = 0; // See handle_table.
-		int kind = K_PANEL, style = 0;
+		int kind = K_PANEL;
+		int style = 0;
 		int parent = 0; // The group that it is in.
 		int32_rect_t shape = {}; // In the client area of the group, for windows on the desktop.
-		bool visible = false, enabled = true;
+		bool visible = false;
+		bool enabled = true;
 		int font = 0;
 		char* text = nullptr;
 		int strip = 0; // Icon strip.
 		buffer<int> kids;
 
 		// The layout, which says how the gadget follows its group when that changes size.
-		int left = 0, right = 0, top = 0, bottom = 0;
+		int left = 0;
+		int right = 0;
+		int top = 0;
+		int bottom = 0;
 		int32_rect_t layout_shape = {}; // The shape when the layout was set,
 		int32_vector2_t layout_group = {1, 1}; // and the size of the client area of the group then.
 
@@ -204,7 +215,8 @@ namespace bb::gui {
 
 		// Buttons, sliders and progress bars
 		int state = 0; // Button state, slider value
-		int range_visible = 0, range_total = 0;
+		int range_visible = 0;
+		int range_total = 0;
 		float progress = 0;
 
 		// Lists (list boxes, combo boxes and tabbers)
@@ -219,16 +231,23 @@ namespace bb::gui {
 		int image = 0;
 
 		// Text fields and text areas
-		int caret = 0, anchor = 0; // Where the cursor is, and where the selection started.
-		int scroll_x = 0, scroll_y = 0;
-		int tabs = 4, locked = 0;
-		int text_color[3] = {0, 0, 0}, back_color[3] = {255, 255, 255};
-		bool has_back = false, has_text_color = false;
+		// Where the cursor is, and where the selection started.
+		int caret = 0;
+		int anchor = 0;
+		int scroll_x = 0;
+		int scroll_y = 0;
+		int tabs = 4;
+		int locked = 0;
+		int text_color[3] = {0, 0, 0};
+		int back_color[3] = {255, 255, 255};
+		bool has_back = false;
+		bool has_text_color = false;
 		buffer<text_format> formats;
 		bool changed_by_program = false;
 
 		// Tree views
-		int root = 0, selected_node = 0;
+		int root = 0;
+		int selected_node = 0;
 
 		// Toolbars
 		buffer<char> tool_enabled; // For each button.
@@ -245,7 +264,8 @@ namespace bb::gui {
 		char* status = nullptr;
 		int32_vector2_t min_size = {};
 		int32_vector2_t max_size = {}; // SetWindowSizeLimit; 0 is no limit.
-		bool minimized = false, maximized = false;
+		bool minimized = false;
+		bool maximized = false;
 		int32_rect_t restore = {};
 
 		// Canvases: the picture that is drawn to (CanvasBuffer), which FlipCanvas copies into image, the one the window shows. Both
@@ -261,7 +281,8 @@ namespace bb::gui {
 		int parent = 0;
 		char* text = nullptr;
 		int tag = 0;
-		bool checked = false, enabled = true;
+		bool checked = false;
+		bool enabled = true;
 		buffer<int> kids;
 	};
 
@@ -280,7 +301,8 @@ namespace bb::gui {
 		bool used = false;
 		uint32_t next_free = 0;
 		int image = 0;
-		int count = 0, size = 0;
+		int count = 0;
+		int size = 0;
 	};
 
 	////////////////////////////////////////////////////////////////////////////
@@ -368,11 +390,13 @@ namespace bb::gui {
 
 	// A line of a text area as it is shown: wrapped text has more of them than it has lines.
 	struct visual_line {
-		int start = 0, length = 0;
+		int start = 0;
+		int length = 0;
 	};
 
 	struct tree_row {
-		int node = 0, depth = 0;
+		int node = 0;
+		int depth = 0;
 	};
 
 	// What the person using the program is doing right now.

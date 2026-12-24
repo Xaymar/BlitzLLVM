@@ -55,7 +55,8 @@ namespace bb::gui {
 		// into a canvas and waits in between would find its color changed.
 		struct drawing_guard {
 			int target;
-			std::array<uint8_t, 3> color, clscolor;
+			std::array<uint8_t, 3> color;
+			std::array<uint8_t, 3> clscolor;
 			int32_vector2_t origin;
 			int32_rect_t view;
 			int32_vector2_t cursor;
@@ -84,7 +85,9 @@ namespace bb::gui {
 		};
 
 		struct rgb {
-			int r, g, b;
+			int r;
+			int g;
+			int b;
 		};
 
 		static constexpr rgb face = {212, 208, 200};
@@ -1105,7 +1108,9 @@ namespace bb::gui {
 
 	namespace drawing {
 		// Tool tips show after the mouse rested on a button of a toolbar for a moment.
-		static int tip_gadget = 0, tip_index = -1, tip_since = 0;
+		static int tip_gadget = 0;
+		static int tip_index = -1;
+		static int tip_since = 0;
 		static bool tip_shown = false;
 
 		// Which button of which toolbar has a tip right now, or false.

@@ -30,7 +30,9 @@ namespace bb::simd {
 
 	/** The first 16 bytes (x, y, z, normal) of four vertices, one field per register. */
 	struct vertices4 {
-		__m128 x, y, z;
+		__m128 x;
+		__m128 y;
+		__m128 z;
 		__m128i n;
 	};
 
@@ -108,7 +110,9 @@ namespace bb::simd {
 
 	/** The same for eight vertices: vertices 0 to 3 in the low 128 bits of each register, 4 to 7 in the high ones. */
 	struct vertices8 {
-		__m256 x, y, z;
+		__m256 x;
+		__m256 y;
+		__m256 z;
 		__m256i n;
 	};
 
@@ -201,7 +205,9 @@ namespace bb::simd {
 
 	/** The same for sixteen vertices: the 128-bit lane j of each register holds vertices 4j to 4j + 3. */
 	struct vertices16 {
-		__m512 x, y, z;
+		__m512 x;
+		__m512 y;
+		__m512 z;
 		__m512i n;
 	};
 

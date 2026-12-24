@@ -147,7 +147,9 @@ std::string blitz::tools::unified_diff(std::string const & old_text, std::string
 
 	struct entry {
 		char op;
-		size_t old_no, new_no; // 0 based position of the next line
+		// 0 based position of the next line
+		size_t old_no;
+		size_t new_no;
 		std::string text;
 	};
 

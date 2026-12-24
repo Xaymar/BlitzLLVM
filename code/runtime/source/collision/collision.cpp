@@ -47,7 +47,10 @@ namespace bb::collision {
 	// What the program asked for
 	////////////////////////////////////////////////////////////////////////////
 	struct rule {
-		int source, destination, method, response;
+		int source;
+		int destination;
+		int method;
+		int response;
 	};
 
 	buffer<rule> rules;
@@ -58,7 +61,8 @@ namespace bb::collision {
 		vector3 point = {};
 		vector3 normal = {};
 		float time;
-		int surface, triangle;
+		int surface;
+		int triangle;
 	};
 
 	struct contact_list {
@@ -299,8 +303,12 @@ namespace bb::collision {
 
 	struct bp_node {
 		bp_box box;
-		uint32_t first, count; // Items of a leaf, which has no children.
-		int left, right; // Nodes, or -1.
+		// Items of a leaf, which has no children.
+		uint32_t first;
+		uint32_t count;
+		// Nodes, or -1.
+		int left;
+		int right;
 	};
 
 	struct bp_item {
@@ -311,7 +319,8 @@ namespace bb::collision {
 	// Everything that the box of an entity in the tree is made from. A tree is kept from one UpdateWorld to the next for as long as
 	// none of these changed. What moves in the update is always tested, and its numbers change all the time, so they are left out.
 	struct bp_signature {
-		int handle, parent;
+		int handle;
+		int parent;
 		entity_place state; // Rotation, position and scale.
 		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
 		matrix4x4 old_matrix;
@@ -319,11 +328,16 @@ namespace bb::collision {
 		vector3 box[2];
 		vector3 mesh_lo;
 		vector3 mesh_hi;
-		bool old_valid, moves, terrain, has_box, has_mesh;
+		bool old_valid;
+		bool moves;
+		bool terrain;
+		bool has_box;
+		bool has_mesh;
 	};
 
 	struct broad_phase {
-		int destination = 0, method = 0;
+		int destination = 0;
+		int method = 0;
 		uint32_t version = 0;
 		buffer<bp_signature> signatures; // Of the entities of the type, in their order.
 		float y_scale = 1;
@@ -712,9 +726,19 @@ namespace bb::collision {
 		float built_cost = 0; // Of the nodes as the tree was made (see pick_tree_cost), against which a refit is measured.
 		bool valid = false;
 		// For BLITZLLVM_PICK_STATS: what the tree did.
-		uint64_t calls = 0, used = 0, builds = 0, overflow = 0, count_changed = 0, cooled = 0, few = 0, found_total = 0;
-		uint64_t refits = 0, refit_items = 0, refit_worse = 0;
-		uint64_t full_checks = 0, touched_checks = 0;
+		uint64_t calls = 0;
+		uint64_t used = 0;
+		uint64_t builds = 0;
+		uint64_t overflow = 0;
+		uint64_t count_changed = 0;
+		uint64_t cooled = 0;
+		uint64_t few = 0;
+		uint64_t found_total = 0;
+		uint64_t refits = 0;
+		uint64_t refit_items = 0;
+		uint64_t refit_worse = 0;
+		uint64_t full_checks = 0;
+		uint64_t touched_checks = 0;
 	} pick_tree;
 
 	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds) {

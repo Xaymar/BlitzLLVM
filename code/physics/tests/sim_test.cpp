@@ -455,7 +455,9 @@ static void test_shapes() {
 
 	struct {
 		uint32_t shape;
-		float a, b, c;
+		float a;
+		float b;
+		float c;
 		float rest;
 	} cases[] = {
 		{            BP_SHAPE_BOX, 0.5f,  0.3f, 0.4f,  0.3f},

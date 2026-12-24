@@ -32,7 +32,9 @@ namespace bb {
 	// What is in the file, and is the same for all copies of the model.
 	struct md2_data {
 		int refs = 1;
-		int frames = 0, verts = 0, tris = 0;
+		int frames = 0;
+		int verts = 0;
+		int tris = 0;
 		buffer<float> positions; // For every frame, for every vertex: x, y, z.
 		buffer<float> normals; // The same.
 		buffer<float> uvs; // For every vertex: u, v.
@@ -47,17 +49,25 @@ namespace bb {
 	struct md2_state {
 		md2_data* data = nullptr;
 		int mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
-		float time = 0, speed = 0;
-		int first = 0, last = 0, length = 0;
-		int frame_a = 0, frame_b = 0;
+		float time = 0;
+		float speed = 0;
+		int first = 0;
+		int last = 0;
+		int length = 0;
+		int frame_a = 0;
+		int frame_b = 0;
 		float blend = 0;
-		float transition_time = 0, transition_speed = 0;
-		buffer<float> from_positions, from_normals; // How it looked when the animation was changed.
+		float transition_time = 0;
+		float transition_speed = 0;
+		// How it looked when the animation was changed.
+		buffer<float> from_positions;
+		buffer<float> from_normals;
 		uint32_t from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
 		// What show wrote into the surface last, for posing on the GPU (graphics/pose.cpp): the two poses (shown_from: the first is the
 		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
 		bool shown_from = false;
-		int shown_a = 0, shown_b = 0;
+		int shown_a = 0;
+		int shown_b = 0;
 		float shown_blend = 0;
 		uint32_t pose_version = UINT32_MAX;
 		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
@@ -373,26 +383,47 @@ namespace bb::models::md2 {
 #pragma pack(push, 1)
 
 	struct header {
-		int magic, version, skin_width, skin_height, frame_size, skins, vertices, texture_coordinates, triangles, commands, frames;
-		int skins_at, texture_coordinates_at, triangles_at, frames_at, commands_at, end_at;
+		int magic;
+		int version;
+		int skin_width;
+		int skin_height;
+		int frame_size;
+		int skins;
+		int vertices;
+		int texture_coordinates;
+		int triangles;
+		int commands;
+		int frames;
+		int skins_at;
+		int texture_coordinates_at;
+		int triangles_at;
+		int frames_at;
+		int commands_at;
+		int end_at;
 	};
 
 	struct texture_coordinate {
-		short u, v;
+		short u;
+		short v;
 	};
 
 	struct file_vertex {
-		unsigned char x, y, z, normal;
+		unsigned char x;
+		unsigned char y;
+		unsigned char z;
+		unsigned char normal;
 	};
 
 	struct file_triangle {
-		unsigned short vertices[3], texture_coordinates[3];
+		unsigned short vertices[3];
+		unsigned short texture_coordinates[3];
 	};
 
 #pragma pack(pop)
 
 	struct corner {
-		unsigned short vertex, texture_coordinate;
+		unsigned short vertex;
+		unsigned short texture_coordinate;
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.

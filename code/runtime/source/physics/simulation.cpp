@@ -48,7 +48,8 @@ void bb::physics_entity_placed(int handle) {
 }
 
 namespace bb::physics::simulation {
-	static constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f, rad_to_deg = 180.0f / 3.14159265358979323846f;
+	static constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f;
+	static constexpr float rad_to_deg = 180.0f / 3.14159265358979323846f;
 
 	struct body_rec {
 		int world = 0; // Number of the world, 0 for the default one.
@@ -73,8 +74,11 @@ namespace bb::physics::simulation {
 	};
 
 	struct contact_rec {
-		int a = 0, b = 0; // Entities.
-		vector3 point = {}, normal = {};
+		// Entities.
+		int a = 0;
+		int b = 0;
+		vector3 point = {};
+		vector3 normal = {};
 		float depth = 0;
 		int sensor = 0;
 	};
@@ -1153,7 +1157,8 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	static struct {
 		int entity = 0;
-		vector3 point = {}, normal = {};
+		vector3 point = {};
+		vector3 normal = {};
 		float distance = 0;
 	} last_hit;
 

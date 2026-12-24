@@ -24,7 +24,9 @@ namespace bb::models {
 	constexpr int max_depth = 256;
 
 	// The most that Blitz3D makes: 8 sets of texture coordinates, with up to 4 numbers each, and 8 textures for a brush.
-	constexpr int max_sets = 8, max_set_size = 4, max_brush_textures = 8;
+	constexpr int max_sets = 8;
+	constexpr int max_set_size = 4;
+	constexpr int max_brush_textures = 8;
 
 	static void read_node(reader& r, size_t end, model& m, int parent, int depth);
 

@@ -47,7 +47,8 @@ namespace bb::input::devices {
 		int last = -1;
 	};
 
-	static usage mouse_use, keyboard_use;
+	static usage mouse_use;
+	static usage keyboard_use;
 
 	static const char* name_of(bool mouse, Uint32 id) {
 		return mouse ? SDL_GetMouseNameForID(id) : SDL_GetKeyboardNameForID(id);

@@ -39,7 +39,14 @@ namespace bb::gfx {
 
 		// The push constants of the shaders, as their block has them.
 		struct push_block {
-			uint32_t from, to, width, height, layers, stats, row, flags;
+			uint32_t from;
+			uint32_t to;
+			uint32_t width;
+			uint32_t height;
+			uint32_t layers;
+			uint32_t stats;
+			uint32_t row;
+			uint32_t flags;
 		};
 
 		static rhi::gpu_buffer work;

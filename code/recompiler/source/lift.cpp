@@ -182,8 +182,14 @@ namespace blitz::recompiler {
 
 		struct flags {
 			enum class kind { none, sub, logic, add, raw } k = kind::none;
-			std::string a, b, res; // sub/add: the operands. logic/add: the result
-			std::string zf, cf, pf; // raw: i1 values
+			// sub/add: the operands. logic/add: the result
+			std::string a;
+			std::string b;
+			std::string res;
+			// raw: i1 values
+			std::string zf;
+			std::string cf;
+			std::string pf;
 		};
 
 		struct state {
@@ -299,7 +305,8 @@ namespace blitz::recompiler {
 			blitz_module const & m;
 			lift_options const & opt;
 
-			std::unordered_map<uint32_t, symbol const *> rel_at, abs_at;
+			std::unordered_map<uint32_t, symbol const *> rel_at;
+			std::unordered_map<uint32_t, symbol const *> abs_at;
 			std::map<std::string, function> functions; // by label name
 			std::map<uint32_t, function*> by_entry;
 			std::set<std::string> decls;

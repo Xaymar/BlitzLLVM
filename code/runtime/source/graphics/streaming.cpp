@@ -133,7 +133,10 @@ namespace bb::gfx {
 		image_recipe* recipe = nullptr; // Only compared.
 		gpu_image next; // The image that will replace it, in the copy_dst state until it is whole.
 		bb::rhi::gpu_buffer staging; // The biggest level of the new image, on the CPU.
-		uint32_t top_w = 0, top_h = 0, rows_done = 0, new_drop = 0;
+		uint32_t top_w = 0;
+		uint32_t top_h = 0;
+		uint32_t rows_done = 0;
+		uint32_t new_drop = 0;
 		uint64_t bytes = 0; // What the new image takes.
 	};
 

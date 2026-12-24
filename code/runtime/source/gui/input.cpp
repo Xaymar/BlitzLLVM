@@ -37,8 +37,12 @@ namespace bb::gui {
 		};
 
 		struct target {
-			int window = 0, handle = 0, part = PART_NONE;
-			int ax = 0, ay = 0; // Where the gadget is.
+			int window = 0;
+			int handle = 0;
+			int part = PART_NONE;
+			// Where the gadget is.
+			int ax = 0;
+			int ay = 0;
 			int edges = 0;
 			int index = -1; // Which menu of the bar.
 		};
@@ -54,7 +58,8 @@ namespace bb::gui {
 		};
 
 		struct drag_state {
-			int kind = D_NONE, handle = 0;
+			int kind = D_NONE;
+			int handle = 0;
 			int32_vector2_t grab_at = {}; // Where the grab was.
 			int edges = 0;
 			int32_rect_t start = {}; // The window when it started.

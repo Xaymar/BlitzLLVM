@@ -51,11 +51,16 @@ namespace bb::gfx {
 		// A draw of a run, as the table of the shaders has it, and where its parts come from.
 		struct merged_draw {
 			vector4 model[3];
-			uint32_t first_triangle, triangles, first_vertex, vertices;
+			uint32_t first_triangle;
+			uint32_t triangles;
+			uint32_t first_vertex;
+			uint32_t vertices;
 			vector4 base; // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
 			// shared ones, or all bits set when they are copied to their place (as bits, set in record_sorts); w: the run, as its bits.
 			vector4 ahead; // w: the entity, as its bits, with bit 22 set when the pixels may read the entity of the first draw of the run.
-			uint64_t vertex_buffer, second, index_buffer;
+			uint64_t vertex_buffer;
+			uint64_t second;
+			uint64_t index_buffer;
 			int32_t base_vertex;
 		};
 
@@ -63,17 +68,22 @@ namespace bb::gfx {
 
 		// A run: the draw that draws it, and its triangles in the sorted index buffer.
 		struct merged_run {
-			uint32_t head, first_triangle, triangles;
+			uint32_t head;
+			uint32_t first_triangle;
+			uint32_t triangles;
 		};
 
 		static std::vector<merged_draw> merged;
 		static std::vector<merged_run> runs;
-		static uint32_t merged_triangles = 0, merged_vertices = 0;
+		static uint32_t merged_triangles = 0;
+		static uint32_t merged_vertices = 0;
 		static bool any_second = false;
 
-		static rhi::gpu_buffer work[frame_slots], tables[frame_slots];
+		static rhi::gpu_buffer work[frame_slots];
+		static rhi::gpu_buffer tables[frame_slots];
 		static rhi::binding_group groups[frame_slots];
-		static uint64_t group_work[frame_slots] = {}, group_table[frame_slots] = {};
+		static uint64_t group_work[frame_slots] = {};
+		static uint64_t group_table[frame_slots] = {};
 		static rhi::pipeline_layout layout;
 		static rhi::shader shaders[6];
 		static rhi::pipeline pipelines[6];
@@ -205,7 +215,9 @@ namespace bb::gfx {
 		std::vector<uint32_t> order(n);
 
 		struct shared_copy {
-			uint32_t draw, at; // The first draw of the part, and where it is in the shared vertices or triangles.
+			// The first draw of the part, and where it is in the shared vertices or triangles.
+			uint32_t draw;
+			uint32_t at;
 		};
 
 		std::vector<shared_copy> shared_vertex_copies;
@@ -386,7 +398,8 @@ namespace bb::gfx {
 		// The sort, a byte at a time from the lowest: the three bytes of the distance, then the run (the high byte of the first word, then the
 		// bytes of the middle word), as far as there is more than one run. Each pass is a stable sort of its own.
 		struct pass_byte {
-			uint32_t word, shift;
+			uint32_t word;
+			uint32_t shift;
 		};
 
 		std::vector<pass_byte> passes = {

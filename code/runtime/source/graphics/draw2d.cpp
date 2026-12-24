@@ -386,7 +386,8 @@ extern "C" {
 	static ttf_font* gui_ttf_scaled(int32_t font, float scale) {
 		struct scaled_font {
 			char* name = nullptr;
-			int height = 0, style = 0;
+			int height = 0;
+			int style = 0;
 			ttf_font* ttf = nullptr;
 		};
 

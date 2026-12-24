@@ -46,7 +46,8 @@ namespace bb::models::bsp {
 #pragma pack(push, 1)
 
 	struct lump {
-		int offset, length;
+		int offset;
+		int length;
 	};
 
 	struct header {
@@ -57,7 +58,8 @@ namespace bb::models::bsp {
 
 	struct texture_info {
 		char name[64];
-		int flags, contents;
+		int flags;
+		int contents;
 	};
 
 	struct level_vertex {
@@ -68,9 +70,19 @@ namespace bb::models::bsp {
 	};
 
 	struct level_face {
-		int texture, effect, type, vertex, vertices, meshvert, meshverts, lightmap;
-		int32_vector2_t lightmap_start, lightmap_size;
-		vector3 lightmap_origin, lightmap_vectors[2], normal;
+		int texture;
+		int effect;
+		int type;
+		int vertex;
+		int vertices;
+		int meshvert;
+		int meshverts;
+		int lightmap;
+		int32_vector2_t lightmap_start;
+		int32_vector2_t lightmap_size;
+		vector3 lightmap_origin;
+		vector3 lightmap_vectors[2];
+		vector3 normal;
 		int32_vector2_t patch_size;
 	};
 
@@ -235,8 +247,10 @@ namespace bb::models::bsp {
 
 	// What a light entity of the map says.
 	struct map_light {
-		vector3 origin, color;
-		float intensity, radius;
+		vector3 origin;
+		vector3 color;
+		float intensity;
+		float radius;
 		std::string target;
 	};
 

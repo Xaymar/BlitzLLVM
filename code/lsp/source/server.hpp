@@ -42,7 +42,10 @@ namespace blitz::lsp {
 		private:
 		struct diagnostic {
 			std::filesystem::path file;
-			uint64_t line = 0, column = 0, length = 0; // 1-based, bytes
+			// 1-based, bytes
+			uint64_t line = 0;
+			uint64_t column = 0;
+			uint64_t length = 0;
 			int severity = 1;
 			std::string code;
 			std::string message;
@@ -57,8 +60,12 @@ namespace blitz::lsp {
 			std::string name; // As written
 			std::string lower;
 			std::filesystem::path file;
-			uint64_t line = 0, column = 0; // Of the name
-			uint64_t end_line = 0, end_column = 0; // Of the whole declaration, 0 if not known
+			// Of the name
+			uint64_t line = 0;
+			uint64_t column = 0;
+			// Of the whole declaration, 0 if not known
+			uint64_t end_line = 0;
+			uint64_t end_column = 0;
 			std::string container; // The type of a field
 		};
 

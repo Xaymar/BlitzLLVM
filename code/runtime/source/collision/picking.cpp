@@ -25,7 +25,8 @@ namespace bb::collision {
 			vector3 point = {};
 			vector3 normal = {};
 			float time = 0;
-			int surface = 0, triangle = 0;
+			int surface = 0;
+			int triangle = 0;
 			int surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
 		};
 
@@ -34,7 +35,9 @@ namespace bb::collision {
 		// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
 		// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
 		static struct polygon_memory {
-			int entity = 0, surface = 0, triangle = 65535;
+			int entity = 0;
+			int surface = 0;
+			int triangle = 65535;
 		} remembered;
 
 		// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.

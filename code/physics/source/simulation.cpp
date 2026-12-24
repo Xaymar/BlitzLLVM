@@ -71,8 +71,10 @@ namespace blitzphysics::simulation {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Two layers for Jolt: what does not move, and what does. Which bodies collide is decided by the masks of the bodies.
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-	static constexpr ObjectLayer layer_static = 0, layer_moving = 1;
-	static constexpr BroadPhaseLayer broad_static(0), broad_moving(1);
+	static constexpr ObjectLayer layer_static = 0;
+	static constexpr ObjectLayer layer_moving = 1;
+	static constexpr BroadPhaseLayer broad_static(0);
+	static constexpr BroadPhaseLayer broad_moving(1);
 
 	class broad_phase_layers final : public BroadPhaseLayerInterface {
 		public:
@@ -205,7 +207,8 @@ using namespace blitzphysics::simulation;
 struct sim_constraint {
 	Ref<TwoBodyConstraint> constraint;
 	uint32_t kind = 0;
-	bp_body a = 0, b = 0;
+	bp_body a = 0;
+	bp_body b = 0;
 	float break_force = 0.0f;
 	bool broken = false;
 };

@@ -21,7 +21,8 @@
 namespace bb::gfx {
 	namespace hull_clipping {
 		struct corner {
-			float x, y;
+			float x;
+			float y;
 		};
 
 		// Keeps the part of the polygon where a * x + b * y <= c.

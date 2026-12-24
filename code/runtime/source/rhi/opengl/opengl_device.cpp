@@ -105,7 +105,11 @@ namespace bb::gfx {
 			GLuint texture = 0;
 			GLenum target = 0; // GL_TEXTURE_2D_ARRAY for colour images of one sample, GL_TEXTURE_2D for depth, GL_TEXTURE_2D_MULTISAMPLE.
 			bb::rhi::format format = bb::rhi::format::undefined;
-			uint32_t width = 0, height = 0, mips = 1, layers = 1, samples = 1;
+			uint32_t width = 0;
+			uint32_t height = 0;
+			uint32_t mips = 1;
+			uint32_t layers = 1;
+			uint32_t samples = 1;
 			bool depth = false;
 			SDL_Window* window = nullptr;
 		};
@@ -134,13 +138,17 @@ namespace bb::gfx {
 
 		// Where a program reads something of a group: the set and the place in it, and the texture unit or the binding of buffers it was given.
 		struct gl_binding {
-			uint32_t set = 0, place = 0, point = 0;
+			uint32_t set = 0;
+			uint32_t place = 0;
+			uint32_t point = 0;
 			GLenum target = 0;
 		};
 
 		struct gl_program {
 			GLuint id = 0;
-			std::vector<gl_binding> textures, uniforms, storage;
+			std::vector<gl_binding> textures;
+			std::vector<gl_binding> uniforms;
+			std::vector<gl_binding> storage;
 			int push_point = -1; // The binding of the block of push constants.
 			GLint base_instance = -1; // The uniform that stands in for the first instance where the driver has no ARB_shader_draw_parameters.
 			int clip_distances = 0; // How many gl_ClipDistance the vertex shader writes, which have to be enabled while it draws.
@@ -196,7 +204,8 @@ namespace bb::gfx {
 
 		struct unit_state {
 			GLenum target = 0;
-			GLuint texture = 0, sampler = 0;
+			GLuint texture = 0;
+			GLuint sampler = 0;
 		};
 
 		static constexpr uint32_t unit_count = 32;
@@ -209,14 +218,23 @@ namespace bb::gfx {
 			SDL_Window* current = nullptr;
 			SDL_ThreadID thread = 0;
 			int interval = -100; // The swap interval that was last set, which belongs to the context.
-			bool draw_parameters = false, anisotropy = false, s3tc = false, view_viewports = false;
-			bool memory_nvx = false, memory_ati = false;
+			bool draw_parameters = false;
+			bool anisotropy = false;
+			bool s3tc = false;
+			bool view_viewports = false;
+			bool memory_nvx = false;
+			bool memory_ati = false;
 			uint64_t memory_total = 0;
 
 			GLuint vaos[4] = {}; // By vertex_layout.
-			GLuint vao_vertices[4] = {}, vao_indices[4] = {};
-			uint64_t vertex_second = 0, vao_second = 0; // Where the second set of texture coordinates is (see bind_vertex_buffer), as asked and as bound.
-			GLuint read_fbo = 0, draw_fbo = 0; // For copies.
+			GLuint vao_vertices[4] = {};
+			GLuint vao_indices[4] = {};
+			// Where the second set of texture coordinates is (see bind_vertex_buffer), as asked and as bound.
+			uint64_t vertex_second = 0;
+			uint64_t vao_second = 0;
+			// For copies.
+			GLuint read_fbo = 0;
+			GLuint draw_fbo = 0;
 			GLuint push_buffer = 0;
 			uint8_t push_data[push_bytes] = {};
 			bool push_dirty = true;
@@ -231,11 +249,15 @@ namespace bb::gfx {
 			gl_group* groups[5] = {};
 			uint32_t offsets[5] = {};
 			gl_group* compute_groups[5] = {};
-			GLuint vertex_buffer = 0, index_buffer = 0;
+			GLuint vertex_buffer = 0;
+			GLuint index_buffer = 0;
 			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
-			bool depth_test = true, depth_write = true;
+			bool depth_test = true;
+			bool depth_write = true;
 			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
-			float bias_constant = 0.0f, bias_slope = 0.0f; // set_depth_bias.
+			// set_depth_bias.
+			float bias_constant = 0.0f;
+			float bias_slope = 0.0f;
 			uint8_t color_mask = 15; // set_color_mask, for the colour attachment 0 of 3D pipelines.
 			int32_rect_t scissor = {};
 			// The viewports and scissors of a draw to several views (set_viewports), x, y, w, h each; 1 otherwise (viewport 0 and scissor).
@@ -289,7 +311,9 @@ namespace bb::gfx {
 
 		struct format_info {
 			bb::rhi::format neutral;
-			GLenum internal, format, type;
+			GLenum internal;
+			GLenum format;
+			GLenum type;
 			uint32_t bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones (type is 0 then).
 		};
 

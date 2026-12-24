@@ -166,12 +166,16 @@ namespace bb::gfx {
 	// needed, as most are not.
 	struct light_grid {
 		bool enabled;
-		float sx, sy, near_plane, log_range;
+		float sx;
+		float sy;
+		float near_plane;
+		float log_range;
 		vector3 axes[3]; // Right, up and forward of the camera.
 		bool built[64];
 		uint32_t counts[64];
 		uint8_t lists[64][max_lights];
-		vector3 lo[64], hi[64];
+		vector3 lo[64];
+		vector3 hi[64];
 	};
 
 	static light_grid grid;

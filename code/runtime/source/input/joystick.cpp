@@ -33,7 +33,8 @@ namespace bb::input::joystick {
 		bool down[buttons + 1] = {};
 		int hits[buttons + 1] = {};
 		int queue[buttons + 1] = {};
-		int head = 0, tail = 0;
+		int head = 0;
+		int tail = 0;
 		Sint16 axis_last[16] = {}; // Triggers report their resting place when first looked at, that isn't use.
 		bool changed = false; // Used since JoyChanged asked for this joystick.
 		char guid[40] = {}; // Who the joystick is, to give it its port back when it comes back.

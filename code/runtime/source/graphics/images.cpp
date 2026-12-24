@@ -587,7 +587,8 @@ namespace bb::gfx {
 		bool block_ok[7] = {};
 		picture blocks;
 		uint8_t* pixels = nullptr;
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 
 		~image_job() override {
 			bb_unmap_file(&file);

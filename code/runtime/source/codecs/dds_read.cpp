@@ -33,7 +33,11 @@ namespace bb::gfx::dds_read {
 		return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
 	}
 
-	static constexpr uint32_t PF_ALPHAPIXELS = 0x1, PF_ALPHA = 0x2, PF_FOURCC = 0x4, PF_RGB = 0x40, PF_LUMINANCE = 0x20000;
+	static constexpr uint32_t PF_ALPHAPIXELS = 0x1;
+	static constexpr uint32_t PF_ALPHA = 0x2;
+	static constexpr uint32_t PF_FOURCC = 0x4;
+	static constexpr uint32_t PF_RGB = 0x40;
+	static constexpr uint32_t PF_LUMINANCE = 0x20000;
 	static constexpr int max_size = 16384;
 
 	static uint32_t read32(const uint8_t* p) {
@@ -64,7 +68,10 @@ namespace bb::gfx::dds_read {
 	}
 
 	struct rgba {
-		uint8_t r, g, b, a;
+		uint8_t r;
+		uint8_t g;
+		uint8_t b;
+		uint8_t a;
 	};
 
 	// The colors of a block. With transparency (DXT1) the block has 4 colors when the first is bigger than the second and 3 and
@@ -171,7 +178,16 @@ namespace bb::gfx::dds_read {
 	// BC7, which has 8 modes. The tables are the partitions of the 16 pixels into subsets (1 bit or 2 bits for each pixel) and the
 	// pixel of each subset that has one index bit less.
 	struct bc7_mode {
-		uint8_t subsets, partition_bits, rotation_bits, index_select_bits, color_bits, alpha_bits, endpoint_pbits, shared_pbits, index_bits, index2_bits;
+		uint8_t subsets;
+		uint8_t partition_bits;
+		uint8_t rotation_bits;
+		uint8_t index_select_bits;
+		uint8_t color_bits;
+		uint8_t alpha_bits;
+		uint8_t endpoint_pbits;
+		uint8_t shared_pbits;
+		uint8_t index_bits;
+		uint8_t index2_bits;
 	};
 
 	static const bc7_mode bc7_modes[8] = {

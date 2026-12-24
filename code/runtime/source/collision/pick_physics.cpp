@@ -30,7 +30,8 @@ namespace bb::collision {
 			uint16_t rebuilds = 0; // How often the mesh was made again: a mesh that changes all the time is not worth it.
 			pick_signature signature;
 			bool churn = false; // Its mesh changes all the time, so it is never given to the library.
-			uint64_t geometry = 0, geometry_of_mesh = 0;
+			uint64_t geometry = 0;
+			uint64_t geometry_of_mesh = 0;
 			bp_mesh* mesh = nullptr;
 			bp_body body = 0;
 			buffer<int> first_triangle; // Of each surface, as the mesh numbers them.
@@ -38,10 +39,19 @@ namespace bb::collision {
 
 		static bp_world* world = nullptr;
 		static buffer<record*> records; // By entity number - 1.
-		static bool tried = false, enabled = false;
-		static uint32_t seen_entities = 0, seen_surfaces = 0; // How many entities there were and the surfaces when the bodies were last looked at.
+		static bool tried = false;
+		static bool enabled = false;
+		// How many entities there were and the surfaces when the bodies were last looked at.
+		static uint32_t seen_entities = 0;
+		static uint32_t seen_surfaces = 0;
 		static buffer<int> walk; // The touched entities and their children still to be looked at.
-		static uint64_t stat_syncs = 0, stat_touched_syncs = 0, stat_looks = 0, stat_meshes = 0, stat_adds = 0, stat_moves = 0, stat_casts = 0;
+		static uint64_t stat_syncs = 0;
+		static uint64_t stat_touched_syncs = 0;
+		static uint64_t stat_looks = 0;
+		static uint64_t stat_meshes = 0;
+		static uint64_t stat_adds = 0;
+		static uint64_t stat_moves = 0;
+		static uint64_t stat_casts = 0;
 		static constexpr uint32_t min_triangles = 32; // Fewer are tested faster one by one than by asking the library.
 
 		static void drop_body(record& r) {

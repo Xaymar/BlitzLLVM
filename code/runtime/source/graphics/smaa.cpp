@@ -50,14 +50,22 @@ namespace bb::gfx::smaa {
 		matrix4x4 vp; // View and projection without the shift of the last time.
 		double origin[3];
 		bool has_last = false;
-		uint32_t last_width = 0, last_height = 0;
+		uint32_t last_width = 0;
+		uint32_t last_height = 0;
 		// On the GPU, made when it is first recorded.
 		int owner = 0; // The camera that the images are for.
-		uint32_t width = 0, height = 0;
+		uint32_t width = 0;
+		uint32_t height = 0;
 		bb::rhi::format format = bb::rhi::format::undefined;
 		bool temporal = false;
-		gpu_image src, edges, blend, out[2];
-		bb::rhi::binding_group edges_set, weights_set, blend_set, resolve_set[2];
+		gpu_image src;
+		gpu_image edges;
+		gpu_image blend;
+		gpu_image out[2];
+		bb::rhi::binding_group edges_set;
+		bb::rhi::binding_group weights_set;
+		bb::rhi::binding_group blend_set;
+		bb::rhi::binding_group resolve_set[2];
 		uint64_t depth_view = 0;
 		int current = 0; // The one of out that this picture goes to.
 		bool history = false; // The other one has the picture before.
@@ -72,18 +80,26 @@ namespace bb::gfx::smaa {
 
 	static bool ready = false;
 	static bb::rhi::pipeline_layout layout;
-	static bb::rhi::sampler linear, nearest; // From the cache of samplers, which frees them.
-	static bb::rhi::shader vertex_modules[4], fragment_modules[4]; // Edges, weights, blend, resolve.
-	static bb::rhi::pipeline edges_pipeline, weights_pipeline;
+	// From the cache of samplers, which frees them.
+	static bb::rhi::sampler linear;
+	static bb::rhi::sampler nearest;
+	// Edges, weights, blend, resolve.
+	static bb::rhi::shader vertex_modules[4];
+	static bb::rhi::shader fragment_modules[4];
+	static bb::rhi::pipeline edges_pipeline;
+	static bb::rhi::pipeline weights_pipeline;
 
 	struct format_pipelines {
 		bb::rhi::format format = bb::rhi::format::undefined;
-		bb::rhi::pipeline blend, resolve;
+		bb::rhi::pipeline blend;
+		bb::rhi::pipeline resolve;
 	};
 
 	static format_pipelines pipelines[8];
-	static gpu_image area_texture, search_texture;
-	static bb::rhi::gpu_buffer area_staging, search_staging;
+	static gpu_image area_texture;
+	static gpu_image search_texture;
+	static bb::rhi::gpu_buffer area_staging;
+	static bb::rhi::gpu_buffer search_staging;
 
 	// Matrices are in the order of the rest of the runtime: columns first.
 	static void multiply(const double* a, const double* b, double* out) {

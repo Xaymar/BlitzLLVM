@@ -233,7 +233,8 @@ namespace bb::collision {
 	struct hit_info {
 		float time = 1;
 		vector3 normal = {};
-		int surface = 0, triangle = 0;
+		int surface = 0;
+		int triangle = 0;
 	};
 
 	// Whether the entity and everything that it is below is shown.
@@ -254,7 +255,8 @@ namespace bb::collision {
 	// Which triangles of the entity can be hit by something in the world box (the entity is at the matrix): false if the runtime is to look at
 	// all of them. The triangles are the surface (from 0) and the number of the triangle in it, in the order of the entity.
 	struct candidate_triangle {
-		uint32_t surface, index;
+		uint32_t surface;
+		uint32_t index;
 	};
 
 	bool collision_triangles(int handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out);
@@ -268,7 +270,12 @@ namespace bb::collision {
 		vector2 radius;
 		vector3 box[2]; // The corner and the size, as in the entity.
 		vector3 mesh[2]; // The lowest and the highest corner of the box around the mesh.
-		uint8_t mode, hidden, has_box, has_mesh, terrain, deep;
+		uint8_t mode;
+		uint8_t hidden;
+		uint8_t has_box;
+		uint8_t has_mesh;
+		uint8_t terrain;
+		uint8_t deep;
 
 		struct ancestor {
 			int handle;

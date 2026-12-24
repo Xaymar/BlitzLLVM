@@ -637,9 +637,13 @@ extern "C" {
 		struct profile_counters {
 			Uint64 time;
 			Uint64 ticks[bb::PROFILE_COUNT];
-			Uint64 wait, submit, present;
-			double pass[5], idle;
-			int submits, overlap;
+			Uint64 wait;
+			Uint64 submit;
+			Uint64 present;
+			double pass[5];
+			double idle;
+			int submits;
+			int overlap;
 			uint32_t events[bb::PROFILE_EVENTS];
 		};
 

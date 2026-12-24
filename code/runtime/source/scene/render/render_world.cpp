@@ -337,8 +337,12 @@ namespace bb::gfx {
 	// orthographic matrix, close for others. 'zoom' is then the smallest that sees all of what the matrix sees (a matrix for a tile of the
 	// picture sees off to one side), and 'pixels' the scale of the first column, which says how big sprites are.
 	struct camera_lens {
-		float near_plane, far_plane, zoom, pixels;
-		bool ortho, custom;
+		float near_plane;
+		float far_plane;
+		float zoom;
+		float pixels;
+		bool ortho;
+		bool custom;
 	};
 
 	static camera_lens lens_of(bb::entity const & cam, float width, float height) {
@@ -808,7 +812,10 @@ namespace bb::gfx {
 		bool clips = false; // Whether a camera of the pass cuts long triangles to its view (current_clip_ok).
 		bool together = false;
 		uint32_t serial = 0; // Of the pass: an entity whose stamp is this has its draws in records.
-		std::vector<uint32_t> stamp, first, count; // By entity handle.
+		// By entity handle.
+		std::vector<uint32_t> stamp;
+		std::vector<uint32_t> first;
+		std::vector<uint32_t> count;
 		std::vector<draw_record> records;
 
 		void begin(bool any_clips, bool all_at_once) {
@@ -1126,7 +1133,8 @@ namespace bb::gfx {
 	struct group_view {
 		int handle;
 		bb::entity* cam;
-		matrix4x4 world, view;
+		matrix4x4 world;
+		matrix4x4 view;
 		int32_rect_t viewport;
 		double corners[8][3]; // Of what it sees, in the world.
 		bool clips; // Whether it cuts long triangles to its view (see current_clip_ok).
@@ -1355,7 +1363,9 @@ namespace bb::gfx {
 		int handle;
 		bb::entity* mesh;
 		float alpha; // tweened_alpha, before EntityAutoFade.
-		bool has_solid, has_blended; // From that alpha (an entity that fades works it out again per camera).
+		// From that alpha (an entity that fades works it out again per camera).
+		bool has_solid;
+		bool has_blended;
 		bool record_ok; // Its cull record is up to date, so its sphere can be culled against (see collect_mesh).
 		bool boxed; // corners holds its box, which culls it (no box: never culled, like mesh_outside_view).
 		vector3 position; // Where it is in the world.

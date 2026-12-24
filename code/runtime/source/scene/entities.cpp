@@ -99,7 +99,8 @@ namespace bb::scene {
 
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
 	// among many other entities, so it reads these lists and not entity_types.
-	static buffer<int> camera_list, light_list;
+	static buffer<int> camera_list;
+	static buffer<int> light_list;
 
 	static buffer<int>* type_list(entity_type type) {
 		return (type == entity_type::CAMERA) ? &camera_list : ((type == entity_type::LIGHT) ? &light_list : nullptr);
@@ -546,7 +547,8 @@ namespace bb::scene {
 		return 0;
 	}
 
-	static buffer<int> copy_was, copy_now;
+	static buffer<int> copy_was;
+	static buffer<int> copy_now;
 
 	static int copy_entity(int source, int parent) {
 		entity* from = get_entity(source);

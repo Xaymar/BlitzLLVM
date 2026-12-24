@@ -305,7 +305,8 @@ namespace bb::models {
 			const cgltf_texture* texture = nullptr;
 			int coord = 0;
 			bool transform = false;
-			vector2 offset = {0, 0}, scale = {1, 1};
+			vector2 offset = {0, 0};
+			vector2 scale = {1, 1};
 			float rotation = 0;
 		};
 
@@ -329,7 +330,8 @@ namespace bb::models {
 			int node;
 			int path; // 0 translation, 1 rotation, 2 scale
 			int interpolation; // 0 linear, 1 step, 2 cubic spline
-			std::vector<float> times, values;
+			std::vector<float> times;
+			std::vector<float> values;
 		};
 
 		// The weights of the morph targets of a node over time: for each time, a weight for each target (with the two tangents around it
@@ -338,11 +340,14 @@ namespace bb::models {
 			int node;
 			int interpolation; // 0 linear, 1 step, 2 cubic spline
 			size_t targets;
-			std::vector<float> times, values;
+			std::vector<float> times;
+			std::vector<float> values;
 		};
 
 		struct animation_info {
-			float start = 0, end = 0, duration = 0;
+			float start = 0;
+			float end = 0;
+			float duration = 0;
 			std::vector<channel> channels;
 			std::vector<weight_channel> weight_channels;
 		};

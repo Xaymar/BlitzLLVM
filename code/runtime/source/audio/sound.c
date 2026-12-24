@@ -131,7 +131,9 @@ typedef struct bb_channel_mix {
 	bb_fx* air; // The low-pass of ListenerAirAbsorption, in front of the chain (NULL while it has none).
 	bb_fx* chain; // Its effects, in the order they run.
 	bb_send sends[BB_CHANNEL_SENDS];
-	float left, right; // What the track puts on the left and right speakers, for the sends.
+	// What the track puts on the left and right speakers, for the sends.
+	float left;
+	float right;
 	bb_bus_mix* master;
 } bb_channel_mix;
 

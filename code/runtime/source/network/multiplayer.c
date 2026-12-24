@@ -83,21 +83,25 @@ typedef struct bb_player {
 typedef struct bb_connection {
 	int32_t stream; // 0 if not used
 	uint8_t* buffer; // A ring of RING_SIZE bytes, allocated when the first bytes arrive and never resized.
-	size_t head, size; // Where the oldest byte is, and how many bytes are in the ring.
+	// Where the oldest byte is, and how many bytes are in the ring.
+	size_t head;
+	size_t size;
 	int greeted;
 	int overflow; // It delivered more than MAX_FRAME while the program did not take it.
 } bb_connection;
 
 typedef struct bb_message {
 	int type;
-	int32_t from, to;
+	int32_t from;
+	int32_t to;
 	char* data;
 	size_t length;
 } bb_message;
 
 #define MAX_CONNECTIONS 32
 
-static int bb_net_started = 0, bb_net_host = 0;
+static int bb_net_started = 0;
+static int bb_net_host = 0;
 static int32_t bb_net_server = 0;
 static char* bb_net_game = NULL;
 static bb_connection bb_net_connections[MAX_CONNECTIONS];
@@ -113,7 +117,8 @@ static int32_t bb_net_created = -1; // The reply to CreateNetPlayer.
 static int32_t bb_net_refused = 0;
 
 static int bb_msg_type = 0;
-static int32_t bb_msg_from = 0, bb_msg_to = 0;
+static int32_t bb_msg_from = 0;
+static int32_t bb_msg_to = 0;
 static char* bb_msg_data = NULL;
 
 static char* bb_net_copy(const char* data, size_t length) {

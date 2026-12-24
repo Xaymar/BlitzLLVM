@@ -32,8 +32,13 @@ namespace bb::gfx {
 		bool mouse[6] = {};
 		int mouse_hits[6] = {};
 		bool placed = false; // The made up pointer of this mouse is put in the middle when it is first needed.
-		float px = 0, py = 0; // Where the pointer of this mouse would be, moved only by this mouse.
-		float dx = 0, dy = 0, dz = 0; // Movement since it was asked for last.
+		// Where the pointer of this mouse would be, moved only by this mouse.
+		float px = 0;
+		float py = 0;
+		// Movement since it was asked for last.
+		float dx = 0;
+		float dy = 0;
+		float dz = 0;
 		float z_frac = 0;
 		int z = 0;
 		bool changed = false; // Used since MouseChanged or KeyboardChanged asked for this device.

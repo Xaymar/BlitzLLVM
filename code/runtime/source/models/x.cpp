@@ -40,7 +40,8 @@ namespace bb::models {
 
 		struct inflater {
 			const uint8_t* source;
-			size_t size, pos = 0;
+			size_t size;
+			size_t pos = 0;
 			uint32_t bit_buffer = 0;
 			int bit_count = 0;
 			bool failed = false;
@@ -192,7 +193,8 @@ namespace bb::models {
 				} else if (type == 1) {
 					// The tables are made once, also when loaders on several threads need them at the same time.
 					struct fixed_tables {
-						huffman lengths, distances;
+						huffman lengths;
+						huffman distances;
 
 						fixed_tables() {
 							uint16_t l[288];
@@ -333,7 +335,8 @@ namespace bb::models {
 		// Commas and semicolons are only there to separate what the templates already say, so they are never given.
 		struct lexer {
 			const uint8_t* d;
-			size_t n, p;
+			size_t n;
+			size_t p;
 			bool binary;
 			int float_bits;
 			bool failed = false;
@@ -1074,7 +1077,8 @@ namespace bb::models {
 
 		struct builder {
 			model& m;
-			bool convert = false, flip = false;
+			bool convert = false;
+			bool flip = false;
 			matrix3x3 conv = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 			matrix3x3 conv_inverse;
 			matrix3x3 conv_cofactor;

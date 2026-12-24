@@ -76,7 +76,11 @@ struct bb_fx {
 	double x2[BB_FX_CHANNELS];
 	double y1[BB_FX_CHANNELS];
 	double y2[BB_FX_CHANNELS];
-	float b0, b1, b2, a1, a2;
+	float b0;
+	float b1;
+	float b2;
+	float a1;
+	float a2;
 	float made[3]; // The frequency, resonance and gain the coefficients were made for.
 	int made_known;
 	// Echo and reverb.

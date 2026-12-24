@@ -30,14 +30,19 @@ namespace bb::gui {
 		static int requested[3] = {0, 0, 0};
 
 		struct modal_state {
-			bool done = false, accepted = false;
+			bool done = false;
+			bool accepted = false;
 			int value[3] = {0, 0, 0};
 			int choice = 0;
 			int kind = 0; // 0 color, 1 font
 			int dragging = -1;
-			int window = 0, surface = 0; // The window of the GUI that it is drawn in and the window of the computer that is.
+			// The window of the GUI that it is drawn in and the window of the computer that is.
+			int window = 0;
+			int surface = 0;
 			int own = 0; // The window that was made for it, 0 when it is in one of the program's.
-			int w = 0, h = 0; // How big that is, which it is drawn in the middle of.
+			// How big that is, which it is drawn in the middle of.
+			int w = 0;
+			int h = 0;
 		};
 
 		static modal_state dialog;

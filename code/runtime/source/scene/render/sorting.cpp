@@ -37,10 +37,13 @@ namespace bb::gfx {
 	}
 
 	struct radix_entry {
-		uint32_t key, index;
+		uint32_t key;
+		uint32_t index;
 	};
 
-	static bb::buffer<radix_entry> radix_keys, radix_other; // Kept from frame to frame, like the lists, so sorting allocates nothing once they are big enough.
+	// Kept from frame to frame, like the lists, so sorting allocates nothing once they are big enough.
+	static bb::buffer<radix_entry> radix_keys;
+	static bb::buffer<radix_entry> radix_other;
 	static bb::buffer<draw_item> radix_items;
 
 	// Far to near by the sort distance, in the order they came in where it is the same: an LSD radix sort of 8 bits at a time, which keeps
@@ -134,7 +137,9 @@ namespace bb::gfx {
 
 		// The draws that only differ in their data have the same state, which gets a number.
 		struct state_key {
-			uintptr_t pipeline, vertex_buffer, index_buffer;
+			uintptr_t pipeline;
+			uintptr_t vertex_buffer;
+			uintptr_t index_buffer;
 			uint32_t index_count;
 			uintptr_t texture_set;
 			uint32_t layer_group;
@@ -143,7 +148,8 @@ namespace bb::gfx {
 			bb::rhi::stencil_state stencil;
 			uint32_t blend_color;
 			bb::rhi::compare depth_compare;
-			float bias, slope;
+			float bias;
+			float slope;
 
 			bool operator==(state_key const & o) const {
 				return (pipeline == o.pipeline) && (vertex_buffer == o.vertex_buffer) && (index_buffer == o.index_buffer) && (index_count == o.index_count) && (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil) && (blend_color == o.blend_color) && (depth_compare == o.depth_compare) && (bias == o.bias) && (slope == o.slope);
@@ -272,11 +278,16 @@ namespace bb::gfx {
 		uint8_t cull;
 		bool depth_write;
 		uint32_t layer_group;
-		uintptr_t pipeline, texture_set;
-		float bias, slope;
-		uint64_t vertex_buffer, index_buffer;
+		uintptr_t pipeline;
+		uintptr_t texture_set;
+		float bias;
+		float slope;
+		uint64_t vertex_buffer;
+		uint64_t index_buffer;
 		uint32_t index_count;
-		uint32_t start, end; // The draws of the unit; start also keeps the order of units that are the same.
+		// The draws of the unit; start also keeps the order of units that are the same.
+		uint32_t start;
+		uint32_t end;
 
 		bool operator<(unit_key const & o) const {
 			if (opaque != o.opaque)

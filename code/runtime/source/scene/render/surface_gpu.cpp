@@ -120,7 +120,8 @@ namespace bb::gfx {
 		};
 
 		struct write {
-			uint64_t source, destination;
+			uint64_t source;
+			uint64_t destination;
 			rhi::buffer_copy region;
 		};
 

@@ -36,7 +36,8 @@ namespace bb::gfx {
 	constinit thread_local vk_state vkd{};
 
 	// The depth images with stencil, and their views: their layouts and barriers cover the stencil as well, and a pass that draws to one has pipelines that know it.
-	static std::unordered_set<uint64_t> stencil_images, stencil_views;
+	static std::unordered_set<uint64_t> stencil_images;
+	static std::unordered_set<uint64_t> stencil_views;
 	static std::mutex stencil_lock;
 
 	static bool is_stencil_image(uint64_t image) {
@@ -556,7 +557,11 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// The layouts of the kinds of group, apart from the one of the textures. Null until first asked for.
 	static struct {
-		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE, pose = VK_NULL_HANDLE;
+		VkDescriptorSetLayout scene = VK_NULL_HANDLE;
+		VkDescriptorSetLayout entity = VK_NULL_HANDLE;
+		VkDescriptorSetLayout images3 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout images8 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout pose = VK_NULL_HANDLE;
 	} kind_layouts;
 
 	// The layout of a kind of group, made when it is first asked for. (The one of the textures is made with the device.)
@@ -703,7 +708,9 @@ namespace bb::gfx {
 			std::unordered_map<uint32_t, built_pipeline> built;
 			bool alive = false;
 			bool fixed = false; // One description for whatever format it is bound with.
-			bool depth_known = false, has_depth = false; // Whether it draws in passes with depth, once it was first built.
+			// Whether it draws in passes with depth, once it was first built.
+			bool depth_known = false;
+			bool has_depth = false;
 			bool scene3d = false; // Reads vertex3d, whose strides are set with the buffers (see bind_vertex_buffer).
 			bool lines3d = false; // Reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool is3d = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.

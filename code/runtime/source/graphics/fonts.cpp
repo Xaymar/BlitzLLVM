@@ -22,20 +22,32 @@
 using namespace bb::gfx;
 
 namespace bb::gfx {
-	constexpr int first_char = 32, last_char = 255, char_count = last_char - first_char + 1;
+	constexpr int first_char = 32;
+	constexpr int last_char = 255;
+	constexpr int char_count = last_char - first_char + 1;
 	constexpr int max_font_height = 256;
 
 	struct glyph {
 		int advance = 0;
-		int x = 0, y = 0, w = 0, h = 0; // Where it is in the picture.
-		int left = 0, top = 0; // Where the picture starts, from the origin on the baseline (y points down).
+		// Where it is in the picture.
+		int x = 0;
+		int y = 0;
+		int w = 0;
+		int h = 0;
+		// Where the picture starts, from the origin on the baseline (y points down).
+		int left = 0;
+		int top = 0;
 		int page = 0; // Which picture.
 	};
 
 	// A picture of glyphs. The first holds the characters of Windows-1252, the others the characters that texts needed since.
 	struct atlas_page {
-		int w = 0, h = 0;
-		int x = 0, y = 0, row = 0; // Where the next glyph goes, and the height of the row it goes in.
+		int w = 0;
+		int h = 0;
+		// Where the next glyph goes, and the height of the row it goes in.
+		int x = 0;
+		int y = 0;
+		int row = 0;
 		uint8_t* pixels = nullptr; // The picture as RGBA until it is on the GPU.
 		int image = 0; // The image that holds it, once there is a window.
 	};
@@ -44,7 +56,10 @@ namespace bb::gfx {
 	constexpr int page_size = 1024;
 
 	struct ttf_font {
-		int height = 0, ascent = 0, descent = 0, widest = 0;
+		int height = 0;
+		int ascent = 0;
+		int descent = 0;
+		int widest = 0;
 		int style = 0; // 1 bold, 2 italic, 4 underline
 		glyph glyphs[char_count];
 		std::vector<atlas_page> pages;
@@ -52,7 +67,8 @@ namespace bb::gfx {
 		unsigned char* data = nullptr;
 		stbtt_fontinfo info{};
 		float scale = 0;
-		bool make_bold = false, make_italic = false;
+		bool make_bold = false;
+		bool make_italic = false;
 		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
 		bool lacks[char_count] = {}; // The file has no glyph for this character of Windows-1252.
 		ttf_font* fallback = nullptr; // SetFontFallback: where the characters the file lacks come from.
@@ -72,7 +88,8 @@ namespace bb::gfx {
 
 		// What a file name says about the font, as in "arialbd" or "DejaVuSans-BoldOblique".
 		struct style_guess {
-			bool bold = false, italic = false;
+			bool bold = false;
+			bool italic = false;
 			int extra = 0; // How much is left of the name after the style, which is how far from the plain font it is.
 		};
 
@@ -291,7 +308,10 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	struct raster {
 		uint8_t* bitmap = nullptr;
-		int w = 0, h = 0, left = 0, top = 0;
+		int w = 0;
+		int h = 0;
+		int left = 0;
+		int top = 0;
 	};
 
 	// Makes the bitmap of a glyph bolder by a pixel, or slanted, when the font file has no bold or italic of its own.

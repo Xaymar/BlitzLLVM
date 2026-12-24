@@ -46,7 +46,9 @@ namespace bb::scene::grid {
 	};
 
 	struct cell {
-		vector3 lo, hi; // The box around the centers of the meshes in it.
+		// The box around the centers of the meshes in it.
+		vector3 lo;
+		vector3 hi;
 		float radius; // The largest sphere of a mesh in it.
 		float sprite_radius; // The same for sprites, which grow with the camera.
 		uint32_t live; // How many entries count.

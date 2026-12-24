@@ -73,7 +73,8 @@ namespace bb::gfx {
 	static SDL_Mutex* gpu_mutex = nullptr;
 	static SDL_Condition* gpu_cond = nullptr;
 	static uint32_t gpu_queue[frame_slots] = {};
-	static uint32_t gpu_queue_head = 0, gpu_queue_count = 0;
+	static uint32_t gpu_queue_head = 0;
+	static uint32_t gpu_queue_count = 0;
 	static bool gpu_thread_busy = false; // The thread is sending a frame or presenting it.
 	static bool gpu_quit = false;
 	static SDL_Mutex* swapchain_mutex = nullptr; // vkAcquireNextImageKHR and vkQueuePresentKHR need the swapchain to be externally synchronized.

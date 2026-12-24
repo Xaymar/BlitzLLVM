@@ -38,7 +38,9 @@ namespace bb {
 		std::vector<vector3> rest_normal;
 		std::vector<uint32_t> rest_code; // The packed normal of the vertex at rest (vertex3d::stored_normal), so 0 weights give it back as it was.
 		std::vector<uint32_t> slot_of; // The slot of each vertex, UINT32_MAX for none; may be shorter than the vertices.
-		uint32_t vertex_lo = UINT32_MAX, vertex_hi = 0; // The lowest and highest vertex that has a slot.
+		// The lowest and highest vertex that has a slot.
+		uint32_t vertex_lo = UINT32_MAX;
+		uint32_t vertex_hi = 0;
 	};
 
 	// What a surface with blend shapes keeps (surface::blend).

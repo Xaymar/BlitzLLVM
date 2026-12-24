@@ -735,10 +735,13 @@ typedef struct bb_udp {
 	bb_socket sock;
 	int32_t port;
 	uint8_t* in; // BB_UDP_MAX_MESSAGE + 1 bytes: the one more tells a message that is too big from one that just fits.
-	size_t in_size, in_pos;
+	size_t in_size;
+	size_t in_pos;
 	uint8_t* out;
-	size_t out_size, out_cap;
-	int32_t from_ip, from_port;
+	size_t out_size;
+	size_t out_cap;
+	int32_t from_ip;
+	int32_t from_port;
 	int dual; // Whether the socket takes IPv4 and IPv6.
 	char from_text[64]; // Where the last message came from, as text.
 } bb_udp;

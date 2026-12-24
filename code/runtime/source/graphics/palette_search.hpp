@@ -94,8 +94,12 @@ namespace bb::gfx {
 			int c[3];
 			uint32_t gap; // The best gap so far.
 #ifdef BB_PALETTE_SSE2
-			__m128i rg, b; // The color, laid out like the leaves.
-			__m128i lane_gap, lane_index; // The best color of each of the 4 lanes.
+			// The color, laid out like the leaves.
+			__m128i rg;
+			__m128i b;
+			// The best color of each of the 4 lanes.
+			__m128i lane_gap;
+			__m128i lane_index;
 #else
 			int index;
 #endif

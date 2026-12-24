@@ -94,12 +94,17 @@ namespace bb::models {
 		struct material3ds {
 			char* name = nullptr;
 			vector3 diffuse = {0.8f, 0.8f, 0.8f};
-			float shininess = 0, strength = 1;
-			float transparency = 0, self_illum = 0;
-			bool two_sided = false, additive = false, flat = false;
+			float shininess = 0;
+			float strength = 1;
+			float transparency = 0;
+			float self_illum = 0;
+			bool two_sided = false;
+			bool additive = false;
+			bool flat = false;
 			char* map = nullptr;
 			int map_flags = 0;
-			vector2 tile = {1, 1}, offset = {0, 0};
+			vector2 tile = {1, 1};
+			vector2 offset = {0, 0};
 			float angle = 0;
 		};
 
@@ -115,20 +120,34 @@ namespace bb::models {
 			int kind = 0; // 0 = mesh, 1 = light, 2 = camera
 			mesh3ds mesh;
 			// Lights and cameras
-			vector3 position = {0, 0, 0}, target = {0, 0, 0};
-			bool has_target = false, off = false;
+			vector3 position = {0, 0, 0};
+			vector3 target = {0, 0, 0};
+			bool has_target = false;
+			bool off = false;
 			vector3 color = {1, 1, 1};
-			float multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
+			float multiplier = 1;
+			float range = 0;
+			float hotspot = 0;
+			float falloff = 0;
+			float bank = 0;
 		};
 
 		struct node3ds {
 			matrix4x4 world; // Where it is in the first frame. First, as it is aligned to 16.
 			uint32_t tag = 0;
-			int id = -1, parent = -1; // The id of another node, or -1
+			// The id of another node, or -1
+			int id = -1;
+			int parent = -1;
 			uint32_t flags = 0;
 			char* name = nullptr;
 			char* instance = nullptr;
-			track pos, rot, scale, roll, color, hot, fall;
+			track pos;
+			track rot;
+			track scale;
+			track roll;
+			track color;
+			track hot;
+			track fall;
 			int object = -1;
 			int target = -1; // The node that a light or camera looks at
 			int made = -1; // The node of the model
@@ -139,7 +158,8 @@ namespace bb::models {
 			buffer<material3ds*> materials;
 			buffer<object3ds*> objects;
 			buffer<node3ds*> nodes;
-			float first = 0, last = 0;
+			float first = 0;
+			float last = 0;
 			bool has_range = false;
 
 			~scene3ds() {}

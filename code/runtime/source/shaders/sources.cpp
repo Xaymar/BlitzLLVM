@@ -26,7 +26,8 @@ namespace bb::shader_text {
 	struct fixed_register {
 		char kind;
 		int reg;
-		uint32_t set, binding;
+		uint32_t set;
+		uint32_t binding;
 	};
 
 	// Keep in step with bb_d3d11.h and bb_opengl.h.
@@ -123,7 +124,8 @@ namespace bb::shader_text {
 
 	struct parameter_type {
 		const char* name;
-		uint32_t vectors, components;
+		uint32_t vectors;
+		uint32_t components;
 		bool integer;
 	};
 

@@ -303,7 +303,8 @@ void bb_init(int32_t argc, char** argv) {
 // parts of the runtime that today keep file-level state move in here one by one.
 typedef struct bb_runtime {
 	void (**exit_hooks)(void); // As many as the parts of the runtime ask for: it grows, and a hook is never dropped.
-	int exit_hook_count, exit_hook_capacity;
+	int exit_hook_count;
+	int exit_hook_capacity;
 	int shutting_down;
 } bb_runtime;
 

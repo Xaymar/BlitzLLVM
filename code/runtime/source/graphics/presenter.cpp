@@ -49,15 +49,28 @@ namespace bb::gfx {
 		uint64_t next_show_ns = 0; // When the next picture may be shown, by SDL_GetTicksNS.
 		int frames[3] = {0, 0, 0}; // The three pictures: images (make_internal_target), so that SetBuffer can draw to them.
 		uint64_t frame_images[3] = {}; // Copies for the thread, which looks at no table.
-		uint32_t frame_w = 1, frame_h = 1;
-		int drawing = 0, ready = -1, showing = -1; // Which of the three the program draws into, waits to be shown, is shown.
+		uint32_t frame_w = 1;
+		uint32_t frame_h = 1;
+		// Which of the three the program draws into, waits to be shown, is shown.
+		int drawing = 0;
+		int ready = -1;
+		int showing = -1;
 		uint64_t handovers = 0; // How many pictures the program handed over; the number of a picture is its handover.
-		uint64_t ready_number = 0, showing_number = 0, presented = 0; // presented: the number of the last picture that was shown.
+		// presented: the number of the last picture that was shown.
+		uint64_t ready_number = 0;
+		uint64_t showing_number = 0;
+		uint64_t presented = 0;
 		bool dirty = false; // The window wants its picture again (uncovered, moved, resized).
 		bool needs_swapchain = false; // The thread makes the swapchain again before it shows anything.
-		uint32_t chain_w = 0, chain_h = 0; // The size of the swapchain, and of the last picture that was shown in it (for the
-		uint32_t shown_w = 0, shown_h = 0; // other threads, under the lock: only this thread touches the swapchain).
-		uint32_t shown_picture_w = 0, shown_picture_h = 0; // The size the last picture shown was drawn at.
+		// The size of the swapchain, and of the last picture that was shown in it (for the
+		uint32_t chain_w = 0;
+		uint32_t chain_h = 0;
+		// other threads, under the lock: only this thread touches the swapchain).
+		uint32_t shown_w = 0;
+		uint32_t shown_h = 0;
+		// The size the last picture shown was drawn at.
+		uint32_t shown_picture_w = 0;
+		uint32_t shown_picture_h = 0;
 		bool busy = false; // The thread is showing a picture right now.
 		bool quit = false;
 		uint32_t presents = 0; // How many times a picture was shown, counting the times the window asked for it again.

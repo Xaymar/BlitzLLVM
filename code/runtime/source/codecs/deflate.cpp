@@ -34,7 +34,10 @@ namespace bb::gfx {
 		static const uint8_t clen_order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
 
 		struct level_config {
-			int good, lazy, nice, chain;
+			int good;
+			int lazy;
+			int nice;
+			int chain;
 		};
 
 		static const level_config levels[10] = {
@@ -256,7 +259,9 @@ namespace bb::gfx {
 			all.insert(all.end(), dist_len, dist_len + hdist);
 
 			struct clen_item {
-				uint8_t symbol, extra_bits, extra;
+				uint8_t symbol;
+				uint8_t extra_bits;
+				uint8_t extra;
 			};
 
 			std::vector<clen_item> items;
