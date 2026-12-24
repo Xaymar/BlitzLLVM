@@ -21,34 +21,34 @@ namespace bb::d3dcompile {
 	bool available(std::string* error = nullptr);
 
 	struct request {
-		const char*              name    = nullptr; // In messages.
-		const char*              entry   = "main";
-		const char*              profile = "ps_5_0"; // vs_5_0, ps_5_0, cs_5_0.
-		uint32_t                 flags   = 0;        // D3DCOMPILE_*; 0 is replaced by D3DCOMPILE_OPTIMIZATION_LEVEL3.
-		std::vector<std::string> defines;            // "NAME" or "NAME=VALUE".
-		std::string              source;             // The prelude and the shader.
-		bool                     use_cache = true;
+		const char* name = nullptr; // In messages.
+		const char* entry = "main";
+		const char* profile = "ps_5_0"; // vs_5_0, ps_5_0, cs_5_0.
+		uint32_t flags = 0; // D3DCOMPILE_*; 0 is replaced by D3DCOMPILE_OPTIMIZATION_LEVEL3.
+		std::vector<std::string> defines; // "NAME" or "NAME=VALUE".
+		std::string source; // The prelude and the shader.
+		bool use_cache = true;
 	};
 
 	struct result {
-		bool                 ok         = false;
-		bool                 from_cache = false;
+		bool ok = false;
+		bool from_cache = false;
 		std::vector<uint8_t> bytecode;
-		std::string          log; // The messages of the compiler (warnings too), or why it could not be loaded.
+		std::string log; // The messages of the compiler (warnings too), or why it could not be loaded.
 	};
 
 	// Compiles the source, or finds the bytecode in the cache. Thread safe.
-	result compile(request const& what);
+	result compile(request const & what);
 
 	// What a compiled shader reads (from its reflection): the name, the kind of register ('b' constant buffers, 't' textures and buffers,
 	// 's' samplers, 'u' unordered access views) and the register.
 	struct binding {
 		std::string name;
-		char        kind = 't';
-		int         reg  = 0;
+		char kind = 't';
+		int reg = 0;
 	};
 
 	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not. inputs, if given, gets the semantic names
 	// of the inputs of the shader (such as TEXCOORD or BBINSTANCE, without their index).
-	bool bindings(std::vector<uint8_t> const& bytecode, std::vector<binding>& out, std::string* error = nullptr, std::vector<std::string>* inputs = nullptr);
+	bool bindings(std::vector<uint8_t> const & bytecode, std::vector<binding>& out, std::string* error = nullptr, std::vector<std::string>* inputs = nullptr);
 } // namespace bb::d3dcompile

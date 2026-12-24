@@ -30,14 +30,14 @@ namespace bb::shader_cache {
 	std::string folder();
 
 	// What was stored under the key, or false when there is nothing (or the cache is off).
-	bool load(std::string const& key, std::vector<uint8_t>& data);
+	bool load(std::string const & key, std::vector<uint8_t>& data);
 
 	// Stores the data under the key. Errors are ignored: the next start compiles again.
-	void store(std::string const& key, const void* data, size_t size);
+	void store(std::string const & key, const void* data, size_t size);
 
 	// Uses this folder (UTF-8, absolute; empty: off) instead of the default one or the one from the environment, from the next
 	// load or store on. ShaderCacheFolder calls it (through bb_shader_cache_use_folder), and so do the tests.
-	void set_folder(std::string const& path);
+	void set_folder(std::string const & path);
 
 	// FNV-1a over bytes, 64 bits, continuing from hash. Names the entries; also used to make keys short where a whole source would be long.
 	uint64_t hash(const void* data, size_t size, uint64_t hash = 0xCBF29CE484222325ull);
