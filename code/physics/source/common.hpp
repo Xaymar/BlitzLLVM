@@ -5,9 +5,10 @@
 // ellipsoid, meshes and the conversions of the C interface.
 #pragma once
 
+#include <Jolt/Jolt.h>
+// Jolt.h comes first: every other Jolt header needs what it sets up.
 #include "blitzphysics.h"
 
-#include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyID.h>
