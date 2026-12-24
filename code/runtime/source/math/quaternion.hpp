@@ -18,7 +18,6 @@
 
 #include <cstddef>
 #include <type_traits>
-
 #include "math/matrix.hpp"
 
 namespace blitzllvm {
@@ -34,36 +33,39 @@ namespace blitzllvm {
 		float w;
 
 		// Four floats in the order of the type: x, y, z, w.
-		[[gnu::always_inline]] static quaternion from(const float* q)
-		{
-			return { .x = q[0], .y = q[1], .z = q[2], .w = q[3] };
+		[[gnu::always_inline]]
+		static quaternion from(const float* q) {
+			return {.x = q[0], .y = q[1], .z = q[2], .w = q[3]};
 		}
 
 		// Four floats in the order of the .b3d, .x and .3ds formats and of the original: w, x, y, z.
-		[[gnu::always_inline]] static quaternion from_wxyz(const float* q)
-		{
-			return { .x = q[1], .y = q[2], .z = q[3], .w = q[0] };
+		[[gnu::always_inline]]
+		static quaternion from_wxyz(const float* q) {
+			return {.x = q[1], .y = q[2], .z = q[3], .w = q[0]};
 		}
 
-		[[gnu::always_inline]] static quaternion identity()
-		{
-			return { .x = 0, .y = 0, .z = 0, .w = 1 };
+		[[gnu::always_inline]]
+		static quaternion identity() {
+			return {.x = 0, .y = 0, .z = 0, .w = 1};
 		}
 
-		[[gnu::always_inline]] float* data()
-		{
+		[[gnu::always_inline]]
+		float* data() {
 			return &x;
 		}
-		[[gnu::always_inline]] const float* data() const
-		{
+
+		[[gnu::always_inline]]
+		const float* data() const {
 			return &x;
 		}
-		[[gnu::always_inline]] float& operator[](size_t i)
-		{
+
+		[[gnu::always_inline]]
+		float& operator[](size_t i) {
 			return data()[i];
 		}
-		[[gnu::always_inline]] float operator[](size_t i) const
-		{
+
+		[[gnu::always_inline]]
+		float operator[](size_t i) const {
 			return data()[i];
 		}
 	};
@@ -73,35 +75,35 @@ namespace blitzllvm {
 	static_assert(offsetof(quaternion, w) == 3 * sizeof(float));
 
 	// The dot product, summed in the order w, x, y, z.
-	[[gnu::always_inline]] inline float dot(quaternion a, quaternion b)
-	{
+	[[gnu::always_inline]]
+	inline float dot(quaternion a, quaternion b) {
 		return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
 	}
 
 	// The turn of a rotation matrix (3x3, columns) as a quaternion, and back.
-	[[gnu::always_inline]] inline quaternion quaternion_from_rotation(matrix3x3 const& r)
-	{
+	[[gnu::always_inline]]
+	inline quaternion quaternion_from_rotation(matrix3x3 const & r) {
 		float m00 = r[0], m10 = r[1], m20 = r[2], m01 = r[3], m11 = r[4], m21 = r[5], m02 = r[6], m12 = r[7], m22 = r[8];
 		float trace = m00 + m11 + m22;
 		if (trace > 0) {
 			float s = sqrtf(trace + 1) * 2;
-			return { .x = (m21 - m12) / s, .y = (m02 - m20) / s, .z = (m10 - m01) / s, .w = s / 4 };
+			return {.x = (m21 - m12) / s, .y = (m02 - m20) / s, .z = (m10 - m01) / s, .w = s / 4};
 		} else if (m00 > m11 && m00 > m22) {
 			float s = sqrtf(1 + m00 - m11 - m22) * 2;
-			return { .x = s / 4, .y = (m01 + m10) / s, .z = (m02 + m20) / s, .w = (m21 - m12) / s };
+			return {.x = s / 4, .y = (m01 + m10) / s, .z = (m02 + m20) / s, .w = (m21 - m12) / s};
 		} else if (m11 > m22) {
 			float s = sqrtf(1 + m11 - m00 - m22) * 2;
-			return { .x = (m01 + m10) / s, .y = s / 4, .z = (m12 + m21) / s, .w = (m02 - m20) / s };
+			return {.x = (m01 + m10) / s, .y = s / 4, .z = (m12 + m21) / s, .w = (m02 - m20) / s};
 		} else {
 			float s = sqrtf(1 + m22 - m00 - m11) * 2;
-			return { .x = (m02 + m20) / s, .y = (m12 + m21) / s, .z = s / 4, .w = (m10 - m01) / s };
+			return {.x = (m02 + m20) / s, .y = (m12 + m21) / s, .z = s / 4, .w = (m10 - m01) / s};
 		}
 	}
 
-	[[gnu::always_inline]] inline matrix3x3 rotation_from_quaternion(quaternion q)
-	{
+	[[gnu::always_inline]]
+	inline matrix3x3 rotation_from_quaternion(quaternion q) {
 		matrix3x3 r;
-		float     w = q.w, x = q.x, y = q.y, z = q.z;
+		float w = q.w, x = q.x, y = q.y, z = q.z;
 		r[0] = 1 - 2 * (y * y + z * z);
 		r[1] = 2 * (x * y + w * z);
 		r[2] = 2 * (x * z - w * y);

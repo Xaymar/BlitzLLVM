@@ -32,25 +32,28 @@ namespace blitzllvm {
 		int32_t x;
 		int32_t y;
 
-		[[gnu::always_inline]] static int32_vector2_t from(const int32_t* v)
-		{
-			return { v[0], v[1] };
+		[[gnu::always_inline]]
+		static int32_vector2_t from(const int32_t* v) {
+			return {v[0], v[1]};
 		}
 
-		[[gnu::always_inline]] int32_t* data()
-		{
+		[[gnu::always_inline]]
+		int32_t* data() {
 			return &x;
 		}
-		[[gnu::always_inline]] const int32_t* data() const
-		{
+
+		[[gnu::always_inline]]
+		const int32_t* data() const {
 			return &x;
 		}
-		[[gnu::always_inline]] int32_t& operator[](size_t i)
-		{
+
+		[[gnu::always_inline]]
+		int32_t& operator[](size_t i) {
 			return data()[i];
 		}
-		[[gnu::always_inline]] int32_t operator[](size_t i) const
-		{
+
+		[[gnu::always_inline]]
+		int32_t operator[](size_t i) const {
 			return data()[i];
 		}
 	};
@@ -60,25 +63,28 @@ namespace blitzllvm {
 		int32_t y;
 		int32_t z;
 
-		[[gnu::always_inline]] static int32_vector3_t from(const int32_t* v)
-		{
-			return { v[0], v[1], v[2] };
+		[[gnu::always_inline]]
+		static int32_vector3_t from(const int32_t* v) {
+			return {v[0], v[1], v[2]};
 		}
 
-		[[gnu::always_inline]] int32_t* data()
-		{
+		[[gnu::always_inline]]
+		int32_t* data() {
 			return &x;
 		}
-		[[gnu::always_inline]] const int32_t* data() const
-		{
+
+		[[gnu::always_inline]]
+		const int32_t* data() const {
 			return &x;
 		}
-		[[gnu::always_inline]] int32_t& operator[](size_t i)
-		{
+
+		[[gnu::always_inline]]
+		int32_t& operator[](size_t i) {
 			return data()[i];
 		}
-		[[gnu::always_inline]] int32_t operator[](size_t i) const
-		{
+
+		[[gnu::always_inline]]
+		int32_t operator[](size_t i) const {
 			return data()[i];
 		}
 	};
@@ -88,45 +94,53 @@ namespace blitzllvm {
 	static_assert(std::is_standard_layout_v<int32_vector2_t> && std::is_trivial_v<int32_vector2_t>);
 	static_assert(std::is_standard_layout_v<int32_vector3_t> && std::is_trivial_v<int32_vector3_t>);
 
-	[[gnu::always_inline]] inline int32_vector2_t operator+(int32_vector2_t a, int32_vector2_t b)
-	{
-		return { a.x + b.x, a.y + b.y };
+	[[gnu::always_inline]]
+	inline int32_vector2_t operator+(int32_vector2_t a, int32_vector2_t b) {
+		return {a.x + b.x, a.y + b.y};
 	}
-	[[gnu::always_inline]] inline int32_vector2_t operator-(int32_vector2_t a, int32_vector2_t b)
-	{
-		return { a.x - b.x, a.y - b.y };
+
+	[[gnu::always_inline]]
+	inline int32_vector2_t operator-(int32_vector2_t a, int32_vector2_t b) {
+		return {a.x - b.x, a.y - b.y};
 	}
-	[[gnu::always_inline]] inline int32_vector2_t operator*(int32_vector2_t a, int32_t s)
-	{
-		return { a.x * s, a.y * s };
+
+	[[gnu::always_inline]]
+	inline int32_vector2_t operator*(int32_vector2_t a, int32_t s) {
+		return {a.x * s, a.y * s};
 	}
-	[[gnu::always_inline]] inline int32_vector2_t operator-(int32_vector2_t a)
-	{
-		return { -a.x, -a.y };
+
+	[[gnu::always_inline]]
+	inline int32_vector2_t operator-(int32_vector2_t a) {
+		return {-a.x, -a.y};
 	}
-	[[gnu::always_inline]] inline bool operator==(int32_vector2_t a, int32_vector2_t b)
-	{
+
+	[[gnu::always_inline]]
+	inline bool operator==(int32_vector2_t a, int32_vector2_t b) {
 		return a.x == b.x && a.y == b.y;
 	}
 
-	[[gnu::always_inline]] inline int32_vector3_t operator+(int32_vector3_t a, int32_vector3_t b)
-	{
-		return { a.x + b.x, a.y + b.y, a.z + b.z };
+	[[gnu::always_inline]]
+	inline int32_vector3_t operator+(int32_vector3_t a, int32_vector3_t b) {
+		return {a.x + b.x, a.y + b.y, a.z + b.z};
 	}
-	[[gnu::always_inline]] inline int32_vector3_t operator-(int32_vector3_t a, int32_vector3_t b)
-	{
-		return { a.x - b.x, a.y - b.y, a.z - b.z };
+
+	[[gnu::always_inline]]
+	inline int32_vector3_t operator-(int32_vector3_t a, int32_vector3_t b) {
+		return {a.x - b.x, a.y - b.y, a.z - b.z};
 	}
-	[[gnu::always_inline]] inline int32_vector3_t operator*(int32_vector3_t a, int32_t s)
-	{
-		return { a.x * s, a.y * s, a.z * s };
+
+	[[gnu::always_inline]]
+	inline int32_vector3_t operator*(int32_vector3_t a, int32_t s) {
+		return {a.x * s, a.y * s, a.z * s};
 	}
-	[[gnu::always_inline]] inline int32_vector3_t operator-(int32_vector3_t a)
-	{
-		return { -a.x, -a.y, -a.z };
+
+	[[gnu::always_inline]]
+	inline int32_vector3_t operator-(int32_vector3_t a) {
+		return {-a.x, -a.y, -a.z};
 	}
-	[[gnu::always_inline]] inline bool operator==(int32_vector3_t a, int32_vector3_t b)
-	{
+
+	[[gnu::always_inline]]
+	inline bool operator==(int32_vector3_t a, int32_vector3_t b) {
 		return a.x == b.x && a.y == b.y && a.z == b.z;
 	}
 
@@ -134,13 +148,14 @@ namespace blitzllvm {
 	concept any_int32_vector = std::is_same_v<V, int32_vector2_t> || std::is_same_v<V, int32_vector3_t>;
 
 	template<any_int32_vector V>
-	[[gnu::always_inline]] inline V& operator+=(V& a, V b)
-	{
+	[[gnu::always_inline]]
+	inline V& operator+=(V& a, V b) {
 		return a = a + b;
 	}
+
 	template<any_int32_vector V>
-	[[gnu::always_inline]] inline V& operator-=(V& a, V b)
-	{
+	[[gnu::always_inline]]
+	inline V& operator-=(V& a, V b) {
 		return a = a - b;
 	}
 
@@ -152,22 +167,24 @@ namespace blitzllvm {
 		int32_t w;
 		int32_t h;
 
-		[[gnu::always_inline]] int32_vector2_t position() const
-		{
-			return { x, y };
+		[[gnu::always_inline]]
+		int32_vector2_t position() const {
+			return {x, y};
 		}
-		[[gnu::always_inline]] int32_vector2_t size() const
-		{
-			return { w, h };
+
+		[[gnu::always_inline]]
+		int32_vector2_t size() const {
+			return {w, h};
 		}
 
 		// Whether the pixel at x, y is inside: the right and bottom edges are not.
-		[[gnu::always_inline]] bool contains(int32_t px, int32_t py) const
-		{
+		[[gnu::always_inline]]
+		bool contains(int32_t px, int32_t py) const {
 			return (px >= x) && (py >= y) && (px < x + w) && (py < y + h);
 		}
-		[[gnu::always_inline]] bool contains(int32_vector2_t p) const
-		{
+
+		[[gnu::always_inline]]
+		bool contains(int32_vector2_t p) const {
 			return contains(p.x, p.y);
 		}
 	};
@@ -176,12 +193,12 @@ namespace blitzllvm {
 	static_assert(std::is_standard_layout_v<int32_rect_t> && std::is_trivial_v<int32_rect_t>);
 
 	// The part that two rectangles share, with a width and height of 0 when they don't overlap.
-	[[gnu::always_inline]] inline int32_rect_t intersect(int32_rect_t a, int32_rect_t b)
-	{
+	[[gnu::always_inline]]
+	inline int32_rect_t intersect(int32_rect_t a, int32_rect_t b) {
 		int32_t x1 = a.x > b.x ? a.x : b.x;
 		int32_t y1 = a.y > b.y ? a.y : b.y;
 		int32_t x2 = (a.x + a.w < b.x + b.w) ? a.x + a.w : b.x + b.w;
 		int32_t y2 = (a.y + a.h < b.y + b.h) ? a.y + a.h : b.y + b.h;
-		return { x1, y1, x2 > x1 ? x2 - x1 : 0, y2 > y1 ? y2 - y1 : 0 };
+		return {x1, y1, x2 > x1 ? x2 - x1 : 0, y2 > y1 ? y2 - y1 : 0};
 	}
 } // namespace blitzllvm
