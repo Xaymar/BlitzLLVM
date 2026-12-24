@@ -266,7 +266,8 @@ extern "C" {
 
 	int32_t bb_text_area_sel_len(int32_t handle, int32_t units) {
 		gadget* g = area(handle, "TextAreaSelLen");
-		int lo = g->caret < g->anchor ? g->caret : g->anchor, hi = g->caret < g->anchor ? g->anchor : g->caret;
+		int lo = g->caret < g->anchor ? g->caret : g->anchor;
+		int hi = g->caret < g->anchor ? g->anchor : g->caret;
 		if (units == 2) {
 			return line_of(*g, hi) - line_of(*g, lo) + 1;
 		}

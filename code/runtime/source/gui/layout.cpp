@@ -105,7 +105,8 @@ namespace bb::gui {
 
 	int longest_line_width(gadget const & g) {
 		const char* text = g.text ? g.text : "";
-		int longest = 0, at = 0;
+		int longest = 0;
+		int at = 0;
 		for (int i = 0;; i++) {
 			if ((text[i] == '\r') || (text[i] == 0)) {
 				int width = text_width(g, text + at, i - at);
@@ -296,7 +297,8 @@ namespace bb::gui {
 	// The cursor of a text field or text area is in what is seen.
 	void caret_to_view(gadget& g) {
 		if (g.kind == K_TEXTFIELD) {
-			int x = field_x(g, g.caret), width = g.shape.w - 6;
+			int x = field_x(g, g.caret);
+			int width = g.shape.w - 6;
 			if (x - g.scroll_x > width) {
 				g.scroll_x = x - width;
 			}
@@ -323,7 +325,8 @@ namespace bb::gui {
 				g.scroll_y = row - visible + 1;
 			}
 			if (!(g.style & 1) && (row < int(lines.size))) {
-				int x = text_width(g, g.text + lines[uint32_t(row)].start, g.caret - lines[uint32_t(row)].start), width = g.shape.w - 4 - bar_width;
+				int x = text_width(g, g.text + lines[uint32_t(row)].start, g.caret - lines[uint32_t(row)].start);
+				int width = g.shape.w - 4 - bar_width;
 				if (x - g.scroll_x > width) {
 					g.scroll_x = x - width;
 				}
@@ -403,7 +406,10 @@ namespace bb::gui {
 	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h) {
 		gadget* g = gadget_of(window);
 		menu* root = g ? menu_of(g->menu) : nullptr;
-		int l, t, r, b;
+		int l;
+		int t;
+		int r;
+		int b;
 		if (g) {
 			window_decoration(*g, &l, &t, &r, &b);
 		} else {
@@ -436,7 +442,8 @@ namespace bb::gui {
 		if (!g || !m) {
 			return;
 		}
-		int rows = int(m->kids.size), width = 0;
+		int rows = int(m->kids.size);
+		int width = 0;
 		for (int i = 0; i < rows; i++) {
 			menu* kid = menu_of(m->kids[uint32_t(i)]);
 			int tw = menu_text_width(kid ? kid->text : "") + (kid && kid->kids.size ? 16 : 0);
@@ -452,12 +459,18 @@ namespace bb::gui {
 					index = int(i);
 				}
 			}
-			int bx, by, bw, bh;
+			int bx;
+			int by;
+			int bw;
+			int bh;
 			menu_bar_rect(window, index, &bx, &by, &bw, &bh);
 			*x = bx;
 			*y = by + bh;
 		} else {
-			int px, py, pw, ph;
+			int px;
+			int py;
+			int pw;
+			int ph;
 			menu_popup_rect(window, level - 1, &px, &py, &pw, &ph);
 			menu* parent = menu_of(ui.menu_path[uint32_t(level - 1)]);
 			int index = 0;

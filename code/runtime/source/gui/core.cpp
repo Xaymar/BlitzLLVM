@@ -172,7 +172,8 @@ namespace bb::gui {
 			gadget* g = new_gadget(&desktop);
 			g->kind = K_DESKTOP;
 			g->visible = true;
-			int width = 0, height = 0;
+			int width = 0;
+			int height = 0;
 			screen_size(&width, &height);
 			g->shape.w = g->client_size.x = width > 0 ? width : 1024;
 			g->shape.h = g->client_size.y = height > 0 ? height : 768;
@@ -240,7 +241,10 @@ namespace bb::gui {
 		}
 		switch (g->kind) {
 		case K_WINDOW: {
-			int l, t, r, b;
+			int l;
+			int t;
+			int r;
+			int b;
 			window_decoration(*g, &l, &t, &r, &b);
 			*x = l;
 			*y = t;
@@ -265,7 +269,8 @@ namespace bb::gui {
 	}
 
 	void absolute_position(int handle, int* x, int* y) {
-		int ax = 0, ay = 0;
+		int ax = 0;
+		int ay = 0;
 		for (int h = handle; h;) {
 			gadget* g = gadget_of(h);
 			if (!g) {
@@ -274,7 +279,10 @@ namespace bb::gui {
 			ax += g->shape.x;
 			ay += g->shape.y;
 			if (g->parent) {
-				int cx, cy, cw, ch;
+				int cx;
+				int cy;
+				int cw;
+				int ch;
 				client_rect(g->parent, &cx, &cy, &cw, &ch);
 				ax += cx;
 				ay += cy;
@@ -287,7 +295,10 @@ namespace bb::gui {
 
 	void absolute_client(int handle, int* x, int* y) {
 		absolute_position(handle, x, y);
-		int cx, cy, cw, ch;
+		int cx;
+		int cy;
+		int cw;
+		int ch;
 		client_rect(handle, &cx, &cy, &cw, &ch);
 		*x += cx;
 		*y += cy;
@@ -326,7 +337,10 @@ namespace bb::gui {
 		if (!g || !is_group(g->kind)) {
 			return;
 		}
-		int cx, cy, cw, ch;
+		int cx;
+		int cy;
+		int cw;
+		int ch;
 		client_rect(handle, &cx, &cy, &cw, &ch);
 		if (g->client_size == int32_vector2_t{cw, ch}) {
 			return;
@@ -344,7 +358,8 @@ namespace bb::gui {
 		g.layout_shape = g.shape;
 		gadget* parent = gadget_of(g.parent);
 		if (parent) {
-			int cx, cy;
+			int cx;
+			int cy;
 			client_rect(g.parent, &cx, &cy, &g.layout_group.x, &g.layout_group.y);
 			if (g.layout_group.x < 1) {
 				g.layout_group.x = 1;
@@ -361,7 +376,10 @@ namespace bb::gui {
 		if (!parent || (g.kind == K_WINDOW)) {
 			return;
 		}
-		int cx, cy, gw, gh;
+		int cx;
+		int cy;
+		int gw;
+		int gh;
 		client_rect(g.parent, &cx, &cy, &gw, &gh);
 		if (gw < 1) {
 			gw = 1;
@@ -369,7 +387,8 @@ namespace bb::gui {
 		if (gh < 1) {
 			gh = 1;
 		}
-		int x = g.shape.x, x2 = g.shape.x + g.shape.w;
+		int x = g.shape.x;
+		int x2 = g.shape.x + g.shape.w;
 		if (g.left || g.right) {
 			if (g.left == 1) {
 				x = g.layout_shape.x;
@@ -390,7 +409,8 @@ namespace bb::gui {
 			x = gw * (g.layout_shape.x + g.layout_shape.w / 2) / g.layout_group.x - g.layout_shape.w / 2;
 			x2 = x + g.layout_shape.w;
 		}
-		int y = g.shape.y, y2 = g.shape.y + g.shape.h;
+		int y = g.shape.y;
+		int y2 = g.shape.y + g.shape.h;
 		if (g.top || g.bottom) {
 			if (g.top == 1) {
 				y = g.layout_shape.y;
@@ -420,7 +440,8 @@ namespace bb::gui {
 		if (!g) {
 			return;
 		}
-		bool moved = g->shape.position() != int32_vector2_t{x, y}, sized = g->shape.size() != int32_vector2_t{w, h};
+		bool moved = g->shape.position() != int32_vector2_t{x, y};
+		bool sized = g->shape.size() != int32_vector2_t{w, h};
 		g->shape = {x, y, w, h};
 		if (sized) {
 			update_client(handle);
@@ -471,7 +492,8 @@ namespace bb::gui {
 		g->parent = group;
 		g->text = copy_string("");
 		parent->kids.push(handle);
-		int cx, cy;
+		int cx;
+		int cy;
 		client_rect(handle, &cx, &cy, &g->client_size.x, &g->client_size.y);
 		lock_layout(*g);
 		dirty();
@@ -597,7 +619,10 @@ extern "C" {
 		if (g->kind == K_WINDOW) {
 			// What was asked for is the size of the client area for windows with style 32.
 			if (g->style & 32) {
-				int l, t, r, b;
+				int l;
+				int t;
+				int r;
+				int b;
 				window_decoration(*g, &l, &t, &r, &b);
 				w += l + r;
 				h += t + b;
@@ -686,7 +711,8 @@ extern "C" {
 	int32_t bb_gadget_width(int32_t handle) {
 		gadget* g = need_gadget(handle, "GadgetWidth");
 		if (g->kind == K_DESKTOP) {
-			int w, h;
+			int w;
+			int h;
 			screen_size(&w, &h);
 			return w;
 		}
@@ -696,7 +722,8 @@ extern "C" {
 	int32_t bb_gadget_height(int32_t handle) {
 		gadget* g = need_gadget(handle, "GadgetHeight");
 		if (g->kind == K_DESKTOP) {
-			int w, h;
+			int w;
+			int h;
 			screen_size(&w, &h);
 			return h;
 		}
@@ -709,7 +736,10 @@ extern "C" {
 
 	int32_t bb_client_width(int32_t handle) {
 		gadget* g = need_gadget(handle, "ClientWidth");
-		int x, y, w, h;
+		int x;
+		int y;
+		int w;
+		int h;
 		if (g->kind == K_DESKTOP) {
 			screen_size(&w, &h);
 			return w;
@@ -720,7 +750,10 @@ extern "C" {
 
 	int32_t bb_client_height(int32_t handle) {
 		gadget* g = need_gadget(handle, "ClientHeight");
-		int x, y, w, h;
+		int x;
+		int y;
+		int w;
+		int h;
 		if (g->kind == K_DESKTOP) {
 			screen_size(&w, &h);
 			return h;
