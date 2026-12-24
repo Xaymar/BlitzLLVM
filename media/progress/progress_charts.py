@@ -22,7 +22,10 @@ its highest and lowest number differ by more than "noise_ms" (default 1 ms) or "
 4 %), whichever is larger, or at a tag with a different footnote. Both can be set for all charts at the top of the
 config or for one chart; setting both to 0 draws every tag.
 
-One chart is one machine: numbers of different machines are never put next to each other. The bars show milliseconds per
+One chart is one machine: numbers of different machines are never put next to each other. The chart names the hardware,
+CPU and GPU, from the "cpu" and "gpu" of the machine.json in the machine folder (a part folder such as shibela/vega takes
+the CPU of the folder above it), without the details in brackets; "cpu" and "gpu" of a chart replace them, for a GPU
+whose stored name says too little ("AMD Radeon Graphics"). The bars show milliseconds per
 frame (lower is better), the value is written on each bar and the name of the version along it, with a dashed grid line
 every 10 ms and a solid, numbered one every 50 ms on every chart ("grid_step" and "major_step" of a chart change them;
 "label_step" numbers more of the lines). A bar more than three times the next one runs out of the top of the picture,
@@ -34,6 +37,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 from xml.sax.saxutils import escape
 
@@ -84,6 +88,29 @@ def load_json(path):
 
 def tag_key(name):
     return tuple(int(p) if p.isdigit() else p for p in name.split("."))
+
+
+def hardware(history, chart):
+    """CPU and GPU of the chart's machine, as "CPU, GPU"."""
+    found = {}
+    folder = os.path.join(history, chart["machine"])
+    while True:
+        path = os.path.join(folder, "machine.json")
+        if os.path.exists(path):
+            info = load_json(path)
+            for key in ("cpu", "gpu"):
+                if not found.get(key):
+                    found[key] = info.get(key)
+        parent = os.path.dirname(folder)
+        if os.path.normpath(parent) == os.path.normpath(history) or parent == folder or all(found.get(k) for k in ("cpu", "gpu")):
+            break
+        folder = parent
+    names = []
+    for key in ("cpu", "gpu"):
+        name = chart.get(key) or re.sub(r"\s*\(.*\)\s*$", "", found.get(key) or "")
+        if name:
+            names.append(name)
+    return ", ".join(names)
 
 
 def collect(history, chart):
@@ -170,7 +197,7 @@ def draw(chart, bars, width, height, theme):
                                   f'<stop offset="0" class="{k}h"/><stop offset="1" class="{k}l"/></linearGradient>'
                                   for k in ("o", "l")) + '</defs>')
     desc = "; ".join(f"{b['label']} {fmt(b['value'])} ms" for b in bars)
-    out.append(f"<title>{escape(chart['title'])}, milliseconds per frame on {escape(chart['machine_name'])}</title>")
+    out.append(f"<title>{escape(chart['title'])}, milliseconds per frame on {escape(chart['hardware'])}</title>")
     out.append(f"<desc>{escape(desc)}</desc>")
 
     # Grid: solid and numbered at the major steps, dashed between.
@@ -189,10 +216,10 @@ def draw(chart, bars, width, height, theme):
         t += label_step
     out.append(f'<text class="m" x="{left - 4}" y="{top - 12}" font-size="{fs_axis}" text-anchor="end">ms</text>')
 
-    # Title, right-aligned so the tall bars of the original on the left keep their labels.
+    # Title, right-aligned so the tall bars of the original on the left keep their labels. The hardware goes on the
+    # line below, with the footnotes.
     out.append(f'<text class="t" x="{width - right}" y="11" font-size="11" text-anchor="end" font-weight="600">'
-               f'{escape(chart["title"])}<tspan class="m" font-weight="400"> · ms per frame, lower is better · '
-               f'{escape(chart["machine_name"])}</tspan></text>')
+               f'{escape(chart["title"])}<tspan class="m" font-weight="400"> · ms per frame, lower is better</tspan></text>')
 
     # Every bar gets an equal slot of the width, but no more than max_slot, so a chart with only a few bars keeps them
     # at the usual spacing on the left instead of spreading them across the picture.
@@ -242,8 +269,10 @@ def draw(chart, bars, width, height, theme):
             out.append(f'<text class="t" font-size="{fs_name}" letter-spacing="{NAME_SPACING}em" text-anchor="start" dominant-baseline="central" '
                        f'transform="translate({cx:.1f},{yt - 14:.1f}) rotate(-90)">{escape(b["label"])}</text>')
     out.append(f'<line class="a" x1="{left}" x2="{width - right}" y1="{base_y}" y2="{base_y}" stroke-width="1"/>')
+    text = chart["hardware"]
     if notes:
-        text = "  ".join("*" * (i + 1) + " " + n for i, n in enumerate(notes))
+        text += " · " + "  ".join("*" * (i + 1) + " " + n for i, n in enumerate(notes))
+    if text:
         out.append(f'<text class="m" x="{width - right}" y="22" font-size="8.5" text-anchor="end">{escape(text)}</text>')
     out.append("</svg>")
     svg = "\n".join(out) + "\n"
@@ -262,6 +291,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     for chart in cfg["charts"]:
         bars = collect(args.history, chart)
+        chart = dict(chart, hardware=hardware(args.history, chart))
         bars = merge_noise(bars, float(chart.get("noise_ms", cfg.get("noise_ms", 1.0))),
                            float(chart.get("noise_percent", cfg.get("noise_percent", 4.0))))
         if not bars:

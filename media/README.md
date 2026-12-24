@@ -33,12 +33,17 @@ The screenshots of the samples in `samples/` live in `samples/` here, in the sam
 ## Performance progress charts
 
 `progress/` holds bar charts of how the frame time of a benchmark went down over the releases, 550x200, one machine per chart,
-with the light or dark colors of whatever shows them:
+with the light or dark colors of whatever shows them.
 
-* `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360, on Shibela's Vega 8 iGPU.
-* `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360, on Shibela's Vega 8 iGPU. The native original is too slow to finish
-  the 3000 frames, so its bar is the average of the first 600 frames and is cut off. The releases before 2026.10.29.33585 rendered the
-  forest incorrectly, so their faster numbers are marked.
+All of them were measured on the same laptop: AMD Ryzen 7 5800H, 16 GB DDR4-3200, Windows 11 Pro 26H2. The GPU is in the name of the
+file: `vega` is the AMD Radeon Vega 8 (integrated), `6600m` the AMD Radeon RX 6600M:
+
+* `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360.
+* `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360. The native original is too slow to finish the 3000 frames, so its
+  bar is the average of the first 600 frames and is cut off. The releases before 2026.10.29.33585 rendered the forest incorrectly,
+  so their faster numbers are marked.
+* `progress/rpg-6600m.svg`, `progress/space-6600m.svg`, `progress/tornado-6600m.svg`, `progress/tornado-vega.svg`: the score of the
+  journeys, 1920x1080, one bar per release.
 
 `progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
 `progress/progress_charts.json`; run it again after a release has its results:
