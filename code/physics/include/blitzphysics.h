@@ -35,282 +35,284 @@ extern "C" {
 // Bumped when the interface changes.
 #define BP_VERSION 8
 
-// A position, direction or size: x, y and z, like blitzllvm::vector3 of the runtime.
-typedef struct bp_vector3 {
-	float x, y, z;
-} bp_vector3;
+	// A position, direction or size: x, y and z, like blitzllvm::vector3 of the runtime.
+	typedef struct bp_vector3 {
+		float x, y, z;
+	} bp_vector3;
 
-// A rotation: x, y, z and w, like Jolt and blitzllvm::quaternion of the runtime.
-typedef struct bp_quaternion {
-	float x, y, z, w;
-} bp_quaternion;
+	// A rotation: x, y, z and w, like Jolt and blitzllvm::quaternion of the runtime.
+	typedef struct bp_quaternion {
+		float x, y, z, w;
+	} bp_quaternion;
 
-typedef struct bp_world bp_world;
-typedef struct bp_mesh  bp_mesh;
+	typedef struct bp_world bp_world;
+	typedef struct bp_mesh bp_mesh;
 
-// What a body is in the world. 0 is never a body.
-typedef uint32_t bp_body;
+	// What a body is in the world. 0 is never a body.
+	typedef uint32_t bp_body;
 
-// What the world was built with, to check that the library is the one that the header is of.
-BP_API uint32_t bp_version(void);
+	// What the world was built with, to check that the library is the one that the header is of.
+	BP_API uint32_t bp_version(void);
 
-// threads: how many threads a batch of casts uses, 0 for one for each core (the thread that asks takes part in a batch as well).
-BP_API bp_world* bp_world_create(uint32_t threads);
-BP_API void      bp_world_destroy(bp_world* world);
+	// threads: how many threads a batch of casts uses, 0 for one for each core (the thread that asks takes part in a batch as well).
+	BP_API bp_world* bp_world_create(uint32_t threads);
+	BP_API void bp_world_destroy(bp_world* world);
 
-// The triangles of a mesh, one bp_vector3 per vertex and three indices per triangle. The index of a triangle is what a hit
-// reports for it. Null if the mesh is not valid (no triangles, an index past the vertices). A mesh may be shared by bodies of any
-// number of worlds and is freed once it was destroyed and no body has it any more.
-BP_API bp_mesh* bp_mesh_create(const bp_vector3* positions, uint32_t vertex_count, const uint32_t* indices, uint32_t triangle_count);
-BP_API void     bp_mesh_destroy(bp_mesh* mesh);
-// The numbers of the triangles of a mesh that touch the box (in the space of the mesh), in ascending order. At most capacity of them are
-// written, and the number of all is returned, so a larger buffer can be asked for. A triangle that does not touch the box is
-// never in it, one that does is always there.
-BP_API uint32_t bp_mesh_query_box(bp_mesh* mesh, bp_vector3 lo, bp_vector3 hi, uint32_t* out, uint32_t capacity);
+	// The triangles of a mesh, one bp_vector3 per vertex and three indices per triangle. The index of a triangle is what a hit
+	// reports for it. Null if the mesh is not valid (no triangles, an index past the vertices). A mesh may be shared by bodies of any
+	// number of worlds and is freed once it was destroyed and no body has it any more.
+	BP_API bp_mesh* bp_mesh_create(const bp_vector3* positions, uint32_t vertex_count, const uint32_t* indices, uint32_t triangle_count);
+	BP_API void bp_mesh_destroy(bp_mesh* mesh);
+	// The numbers of the triangles of a mesh that touch the box (in the space of the mesh), in ascending order. At most capacity of them are
+	// written, and the number of all is returned, so a larger buffer can be asked for. A triangle that does not touch the box is
+	// never in it, one that does is always there.
+	BP_API uint32_t bp_mesh_query_box(bp_mesh* mesh, bp_vector3 lo, bp_vector3 hi, uint32_t* out, uint32_t capacity);
 
-// Bodies, at a position, rotation and scale; user is given back by hits.
-// moves: 0 if it stays where it is (the cheapest), 1 if bp_body_set_transform is going to be called for it.
-// 0 is returned if no body could be made.
-BP_API bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
-// A box of the given half extents around the position.
-BP_API bp_body bp_body_add_box(bp_world* world, bp_vector3 half_extents, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
-// An ellipsoid of the given radii around the position.
-BP_API bp_body bp_body_add_ellipsoid(bp_world* world, bp_vector3 radii, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
-BP_API void    bp_body_remove(bp_world* world, bp_body body);
-BP_API void    bp_body_set_transform(bp_world* world, bp_body body, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale);
+	// Bodies, at a position, rotation and scale; user is given back by hits.
+	// moves: 0 if it stays where it is (the cheapest), 1 if bp_body_set_transform is going to be called for it.
+	// 0 is returned if no body could be made.
+	BP_API bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
+	// A box of the given half extents around the position.
+	BP_API bp_body bp_body_add_box(bp_world* world, bp_vector3 half_extents, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
+	// An ellipsoid of the given radii around the position.
+	BP_API bp_body bp_body_add_ellipsoid(bp_world* world, bp_vector3 radii, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves);
+	BP_API void bp_body_remove(bp_world* world, bp_body body);
+	BP_API void bp_body_set_transform(bp_world* world, bp_body body, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale);
 
-// Everything that was added or moved is ready to be queried after this.
-BP_API void bp_world_update(bp_world* world);
+	// Everything that was added or moved is ready to be queried after this.
+	BP_API void bp_world_update(bp_world* world);
 
-// A cast moves a shape along the displacement and finds where it touches something first. All radii 0: a line (a ray).
-// Otherwise the shape is an ellipsoid of these radii, around the origin, and not turned.
-// Bodies can be left out of a cast: the ones whose user value is in ignore (ignore_count of them), and, if user_mask is not 0,
-// the ones for which (user & user_mask) != user_value. All of it 0 leaves nothing out.
-typedef struct bp_cast {
-	bp_vector3      origin;
-	bp_vector3      displacement;
-	bp_vector3      radii;
-	const uint64_t* ignore;
-	uint32_t        ignore_count;
-	uint64_t        user_mask;
-	uint64_t        user_value;
-	// 0: triangles are hit from both sides. 1: only from the front: the side that the normal (v1 - v0) x (v2 - v0) of the triangle is on, so a cast that goes with the normal passes through.
-	uint32_t        front_faces_only;
-	// 1: a shape that already overlaps a triangle where it starts does not hit it (else that is a hit with fraction 0, which hides all others).
-	uint32_t        ignore_overlaps;
-} bp_cast;
+	// A cast moves a shape along the displacement and finds where it touches something first. All radii 0: a line (a ray).
+	// Otherwise the shape is an ellipsoid of these radii, around the origin, and not turned.
+	// Bodies can be left out of a cast: the ones whose user value is in ignore (ignore_count of them), and, if user_mask is not 0,
+	// the ones for which (user & user_mask) != user_value. All of it 0 leaves nothing out.
+	typedef struct bp_cast {
+		bp_vector3 origin;
+		bp_vector3 displacement;
+		bp_vector3 radii;
+		const uint64_t* ignore;
+		uint32_t ignore_count;
+		uint64_t user_mask;
+		uint64_t user_value;
+		// 0: triangles are hit from both sides. 1: only from the front: the side that the normal (v1 - v0) x (v2 - v0) of the triangle is on, so a cast that goes with the normal passes through.
+		uint32_t front_faces_only;
+		// 1: a shape that already overlaps a triangle where it starts does not hit it (else that is a hit with fraction 0, which hides all others).
+		uint32_t ignore_overlaps;
+	} bp_cast;
 
-typedef struct bp_hit {
-	uint32_t   hit;      // 0: nothing was hit, and nothing else is set.
-	bp_body    body;
-	uint64_t   user;
-	uint32_t   triangle; // For a mesh, the index of the triangle; else 0.
-	float      fraction; // 0 to 1: how far along the displacement.
-	bp_vector3 point;    // Where the shape touches.
-	bp_vector3 normal;   // Of the body that was hit, towards the shape.
-} bp_hit;
+	typedef struct bp_hit {
+		uint32_t hit; // 0: nothing was hit, and nothing else is set.
+		bp_body body;
+		uint64_t user;
+		uint32_t triangle; // For a mesh, the index of the triangle; else 0.
+		float fraction; // 0 to 1: how far along the displacement.
+		bp_vector3 point; // Where the shape touches.
+		bp_vector3 normal; // Of the body that was hit, towards the shape.
+	} bp_hit;
 
-BP_API void bp_cast_closest(bp_world* world, const bp_cast* cast, bp_hit* hit);
-// Many at once, each the same as bp_cast_closest would have answered, spread over the threads of the world.
-BP_API void bp_cast_closest_batch(bp_world* world, const bp_cast* casts, bp_hit* hits, uint32_t count);
+	BP_API void bp_cast_closest(bp_world* world, const bp_cast* cast, bp_hit* hit);
+	// Many at once, each the same as bp_cast_closest would have answered, spread over the threads of the world.
+	BP_API void bp_cast_closest_batch(bp_world* world, const bp_cast* casts, bp_hit* hits, uint32_t count);
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Simulations: rigid bodies.
-// ---------------------------------------------------------------------------------------------------------------------
-typedef struct bp_sim bp_sim;
+	// ---------------------------------------------------------------------------------------------------------------------
+	// Simulations: rigid bodies.
+	// ---------------------------------------------------------------------------------------------------------------------
+	typedef struct bp_sim bp_sim;
 
-// max_bodies: how many bodies the simulation can hold at most (Jolt reserves it when the simulation is made), 0 for 10240.
-// threads: the threads of the job system that all simulations share, set by the first one that is made (0: one for each core).
-// Null if it could not be made.
-BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads);
-BP_API void    bp_sim_destroy(bp_sim* sim);
-// How many bodies there are.
-BP_API uint32_t bp_sim_body_count(const bp_sim* sim);
+	// max_bodies: how many bodies the simulation can hold at most (Jolt reserves it when the simulation is made), 0 for 10240.
+	// threads: the threads of the job system that all simulations share, set by the first one that is made (0: one for each core).
+	// Null if it could not be made.
+	BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads);
+	BP_API void bp_sim_destroy(bp_sim* sim);
+	// How many bodies there are.
+	BP_API uint32_t bp_sim_body_count(const bp_sim* sim);
 
-// How the solver works. Fields as in Jolt: velocity_steps, position_steps and baumgarte decide how exact (and how expensive) contacts and
-// joints are, speculative_distance and penetration_slop how early a contact is seen and how much overlap is left alone, sleep_velocity
-// (point speed in meters per second) and sleep_time (seconds) when a resting body goes to sleep. deterministic: 1 for the same result
-// for the same input on every machine (a little slower).
-typedef struct bp_sim_settings {
-	uint32_t velocity_steps;
-	uint32_t position_steps;
-	float    baumgarte;
-	float    speculative_distance;
-	float    penetration_slop;
-	uint32_t allow_sleeping;
-	float    sleep_velocity;
-	float    sleep_time;
-	uint32_t deterministic;
-	// Collision steps for each step of the simulation (the step is split in this many equal parts), at least 1.
-	uint32_t substeps;
-	// 1: bodies that move fast are continuous (no passing through thin things) unless they say otherwise.
-	uint32_t continuous_default;
-} bp_sim_settings;
+	// How the solver works. Fields as in Jolt: velocity_steps, position_steps and baumgarte decide how exact (and how expensive) contacts and
+	// joints are, speculative_distance and penetration_slop how early a contact is seen and how much overlap is left alone, sleep_velocity
+	// (point speed in meters per second) and sleep_time (seconds) when a resting body goes to sleep. deterministic: 1 for the same result
+	// for the same input on every machine (a little slower).
+	typedef struct bp_sim_settings {
+		uint32_t velocity_steps;
+		uint32_t position_steps;
+		float baumgarte;
+		float speculative_distance;
+		float penetration_slop;
+		uint32_t allow_sleeping;
+		float sleep_velocity;
+		float sleep_time;
+		uint32_t deterministic;
+		// Collision steps for each step of the simulation (the step is split in this many equal parts), at least 1.
+		uint32_t substeps;
+		// 1: bodies that move fast are continuous (no passing through thin things) unless they say otherwise.
+		uint32_t continuous_default;
+	} bp_sim_settings;
 
-// The presets: 0 balanced (Jolt's defaults), 1 fast, 2 accurate. Anything else leaves the settings as they were and returns 0.
-BP_API uint32_t bp_sim_settings_preset(uint32_t preset, bp_sim_settings* settings);
-BP_API void     bp_sim_get_settings(const bp_sim* sim, bp_sim_settings* settings);
-BP_API void     bp_sim_set_settings(bp_sim* sim, const bp_sim_settings* settings);
-BP_API void     bp_sim_set_gravity(bp_sim* sim, bp_vector3 gravity);
-BP_API void     bp_sim_get_gravity(const bp_sim* sim, bp_vector3* gravity);
+	// The presets: 0 balanced (Jolt's defaults), 1 fast, 2 accurate. Anything else leaves the settings as they were and returns 0.
+	BP_API uint32_t bp_sim_settings_preset(uint32_t preset, bp_sim_settings* settings);
+	BP_API void bp_sim_get_settings(const bp_sim* sim, bp_sim_settings* settings);
+	BP_API void bp_sim_set_settings(bp_sim* sim, const bp_sim_settings* settings);
+	BP_API void bp_sim_set_gravity(bp_sim* sim, bp_vector3 gravity);
+	BP_API void bp_sim_get_gravity(const bp_sim* sim, bp_vector3* gravity);
 
-typedef enum bp_motion {
-	BP_STATIC    = 0, // Never moves, cheapest.
-	BP_KINEMATIC = 1, // Moved by the caller, pushes everything and is not pushed.
-	BP_DYNAMIC   = 2, // Moved by forces and contacts.
-} bp_motion;
+	typedef enum bp_motion {
+		BP_STATIC = 0, // Never moves, cheapest.
+		BP_KINEMATIC = 1, // Moved by the caller, pushes everything and is not pushed.
+		BP_DYNAMIC = 2, // Moved by forces and contacts.
+	} bp_motion;
 
-typedef enum bp_shape_kind {
-	BP_SHAPE_BOX             = 1, // a, b, c: half extents.
-	BP_SHAPE_SPHERE          = 2, // a: radius.
-	BP_SHAPE_ELLIPSOID       = 3, // a, b, c: radii.
-	BP_SHAPE_CAPSULE         = 4, // a: radius, b: half height of the straight part.
-	BP_SHAPE_CYLINDER        = 5, // a: radius, b: half height.
-	BP_SHAPE_TAPERED_CAPSULE = 6, // a: radius at the top, b: radius at the bottom, c: half height of the straight part.
-	BP_SHAPE_CONVEX_HULL     = 7, // points (point_count of them, at least 4, up to 256 are used); a, b, c unused.
-	BP_SHAPE_MESH            = 8, // mesh; only for static and kinematic bodies.
-} bp_shape_kind;
+	typedef enum bp_shape_kind {
+		BP_SHAPE_BOX = 1, // a, b, c: half extents.
+		BP_SHAPE_SPHERE = 2, // a: radius.
+		BP_SHAPE_ELLIPSOID = 3, // a, b, c: radii.
+		BP_SHAPE_CAPSULE = 4, // a: radius, b: half height of the straight part.
+		BP_SHAPE_CYLINDER = 5, // a: radius, b: half height.
+		BP_SHAPE_TAPERED_CAPSULE = 6, // a: radius at the top, b: radius at the bottom, c: half height of the straight part.
+		BP_SHAPE_CONVEX_HULL = 7, // points (point_count of them, at least 4, up to 256 are used); a, b, c unused.
+		BP_SHAPE_MESH = 8, // mesh; only for static and kinematic bodies.
+	} bp_shape_kind;
 
-// What a body is made of. Set every field: start from bp_body_desc_default.
-typedef struct bp_body_desc {
-	uint32_t          shape;           // bp_shape_kind
-	float             a, b, c;
-	const bp_vector3* points;
-	uint32_t          point_count;
-	bp_mesh*          mesh;
-	uint32_t          motion;          // bp_motion
-	bp_vector3        position;
-	bp_quaternion     rotation;
-	bp_vector3        scale;           // Box, sphere and ellipsoid, capsule, cylinder: scaled sizes. Others: the shape is scaled (dynamic bodies only uniformly).
-	float             mass;            // Dynamic only, in kilograms, more than 0.
-	float             friction;
-	float             restitution;
-	float             linear_damping;
-	float             angular_damping;
-	float             gravity_scale;
-	uint32_t          layer;           // 0 to 63.
-	uint64_t          mask;            // The layers that it collides with (bit n is layer n). A pair collides if both want it.
-	uint32_t          sensor;          // 1: reports contacts but is not pushed by or pushing anything.
-	uint32_t          continuous;      // 0 default of the simulation, 1 yes, 2 no.
-	uint32_t          allow_sleeping;
-	uint32_t          report_contacts; // 1: contacts of this body are listed by bp_sim_contact_get.
-	uint32_t          lock_linear;     // Bit 0, 1, 2: x, y, z cannot move.
-	uint32_t          lock_angular;    // Bit 0, 1, 2: cannot turn around x, y, z.
-	uint64_t          user;
-} bp_body_desc;
+	// What a body is made of. Set every field: start from bp_body_desc_default.
+	typedef struct bp_body_desc {
+		uint32_t shape; // bp_shape_kind
+		float a, b, c;
+		const bp_vector3* points;
+		uint32_t point_count;
+		bp_mesh* mesh;
+		uint32_t motion; // bp_motion
+		bp_vector3 position;
+		bp_quaternion rotation;
+		bp_vector3 scale; // Box, sphere and ellipsoid, capsule, cylinder: scaled sizes. Others: the shape is scaled (dynamic bodies only uniformly).
+		float mass; // Dynamic only, in kilograms, more than 0.
+		float friction;
+		float restitution;
+		float linear_damping;
+		float angular_damping;
+		float gravity_scale;
+		uint32_t layer; // 0 to 63.
+		uint64_t mask; // The layers that it collides with (bit n is layer n). A pair collides if both want it.
+		uint32_t sensor; // 1: reports contacts but is not pushed by or pushing anything.
+		uint32_t continuous; // 0 default of the simulation, 1 yes, 2 no.
+		uint32_t allow_sleeping;
+		uint32_t report_contacts; // 1: contacts of this body are listed by bp_sim_contact_get.
+		uint32_t lock_linear; // Bit 0, 1, 2: x, y, z cannot move.
+		uint32_t lock_angular; // Bit 0, 1, 2: cannot turn around x, y, z.
+		uint64_t user;
+	} bp_body_desc;
 
-BP_API void bp_body_desc_default(bp_body_desc* desc);
+	BP_API void bp_body_desc_default(bp_body_desc* desc);
 
-// 0 if the description is not valid (no mesh for a mesh, a dynamic mesh, no mass, a size of 0, too few points, too many bodies).
-BP_API bp_body bp_sim_body_create(bp_sim* sim, const bp_body_desc* desc);
-BP_API void    bp_sim_body_destroy(bp_sim* sim, bp_body body);
+	// 0 if the description is not valid (no mesh for a mesh, a dynamic mesh, no mass, a size of 0, too few points, too many bodies).
+	BP_API bp_body bp_sim_body_create(bp_sim* sim, const bp_body_desc* desc);
+	BP_API void bp_sim_body_destroy(bp_sim* sim, bp_body body);
 
-// Where a body is. The interpolated one is between where it was at the start of the last step and where it is now (alpha 0 to 1).
-BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, bp_vector3* position, bp_quaternion* rotation);
-BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, bp_vector3* position, bp_quaternion* rotation);
-// Static and dynamic bodies are put there at once. A kinematic body moves there during the next step (with the speed that it takes),
-// unless teleport is 1.
-BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport);
+	// Where a body is. The interpolated one is between where it was at the start of the last step and where it is now (alpha 0 to 1).
+	BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, bp_vector3* position, bp_quaternion* rotation);
+	BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, bp_vector3* position, bp_quaternion* rotation);
+	// Static and dynamic bodies are put there at once. A kinematic body moves there during the next step (with the speed that it takes),
+	// unless teleport is 1.
+	BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport);
 
-BP_API void bp_sim_body_set_motion(bp_sim* sim, bp_body body, uint32_t motion);
-BP_API void bp_sim_body_set_mass(bp_sim* sim, bp_body body, float mass);
-BP_API void bp_sim_body_set_material(bp_sim* sim, bp_body body, float friction, float restitution);
-BP_API void bp_sim_body_set_damping(bp_sim* sim, bp_body body, float linear, float angular);
-BP_API void bp_sim_body_set_gravity_scale(bp_sim* sim, bp_body body, float scale);
-BP_API void bp_sim_body_set_layer(bp_sim* sim, bp_body body, uint32_t layer, uint64_t mask);
-BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int sensor);
-BP_API void bp_sim_body_set_continuous(bp_sim* sim, bp_body body, uint32_t continuous);
-BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int allow);
-BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int report);
-BP_API void bp_sim_body_wake(bp_sim* sim, bp_body body);
-BP_API int  bp_sim_body_is_awake(const bp_sim* sim, bp_body body);
+	BP_API void bp_sim_body_set_motion(bp_sim* sim, bp_body body, uint32_t motion);
+	BP_API void bp_sim_body_set_mass(bp_sim* sim, bp_body body, float mass);
+	BP_API void bp_sim_body_set_material(bp_sim* sim, bp_body body, float friction, float restitution);
+	BP_API void bp_sim_body_set_damping(bp_sim* sim, bp_body body, float linear, float angular);
+	BP_API void bp_sim_body_set_gravity_scale(bp_sim* sim, bp_body body, float scale);
+	BP_API void bp_sim_body_set_layer(bp_sim* sim, bp_body body, uint32_t layer, uint64_t mask);
+	BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int sensor);
+	BP_API void bp_sim_body_set_continuous(bp_sim* sim, bp_body body, uint32_t continuous);
+	BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int allow);
+	BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int report);
+	BP_API void bp_sim_body_wake(bp_sim* sim, bp_body body);
+	BP_API int bp_sim_body_is_awake(const bp_sim* sim, bp_body body);
 
-// Velocities and forces are in the space of the world. A force lasts for the next step only.
-BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, bp_vector3 linear, bp_vector3 angular);
-BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular);
-BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, bp_vector3 force, const bp_vector3* point);
-BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, bp_vector3 torque);
-BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse, const bp_vector3* point);
-BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse);
+	// Velocities and forces are in the space of the world. A force lasts for the next step only.
+	BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, bp_vector3 linear, bp_vector3 angular);
+	BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular);
+	BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, bp_vector3 force, const bp_vector3* point);
+	BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, bp_vector3 torque);
+	BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse, const bp_vector3* point);
+	BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse);
 
-// One step of the simulation of exactly dt seconds (dt > 0), in settings.substeps collision steps. The state at the start of the
-// step is kept for the interpolated transform. Contacts are collected over the steps until bp_sim_contacts_clear.
-BP_API void bp_sim_step(bp_sim* sim, float dt);
+	// One step of the simulation of exactly dt seconds (dt > 0), in settings.substeps collision steps. The state at the start of the
+	// step is kept for the interpolated transform. Contacts are collected over the steps until bp_sim_contacts_clear.
+	BP_API void bp_sim_step(bp_sim* sim, float dt);
 
-// Contacts of the bodies that report them, one for each pair of bodies, in the order of the numbers of the bodies (the same on
-// each run and for any number of threads).
-typedef struct bp_contact {
-	bp_body    body_a, body_b;
-	uint64_t   user_a, user_b;
-	bp_vector3 point;  // On the surface of a.
-	bp_vector3 normal; // From a towards b.
-	float      depth;  // How far they overlap, 0 if they only touch.
-	uint32_t   sensor; // 1 if one of them is a sensor.
-} bp_contact;
+	// Contacts of the bodies that report them, one for each pair of bodies, in the order of the numbers of the bodies (the same on
+	// each run and for any number of threads).
+	typedef struct bp_contact {
+		bp_body body_a, body_b;
+		uint64_t user_a, user_b;
+		bp_vector3 point; // On the surface of a.
+		bp_vector3 normal; // From a towards b.
+		float depth; // How far they overlap, 0 if they only touch.
+		uint32_t sensor; // 1 if one of them is a sensor.
+	} bp_contact;
 
-BP_API uint32_t bp_sim_contact_count(const bp_sim* sim);
-BP_API void     bp_sim_contact_get(const bp_sim* sim, uint32_t index, bp_contact* contact);
-BP_API void     bp_sim_contacts_clear(bp_sim* sim);
+	BP_API uint32_t bp_sim_contact_count(const bp_sim* sim);
+	BP_API void bp_sim_contact_get(const bp_sim* sim, uint32_t index, bp_contact* contact);
+	BP_API void bp_sim_contacts_clear(bp_sim* sim);
 
 // Queries against the bodies of a simulation. They see the bodies where they are now (between steps) and only the layers whose bit
 // is set in mask (bit n = layer n). Sensors are left out unless flags has bit 0 set (BP_QUERY_SENSORS). They must not be called during
 // bp_sim_step.
 #define BP_QUERY_SENSORS 1u
-typedef struct bp_query_hit {
-	bp_body    body;
-	uint64_t   user;
-	bp_vector3 point;
-	bp_vector3 normal;   // Of the surface, pointing out of it.
-	float      distance; // Along the ray, in the units of its direction vector.
-} bp_query_hit;
 
-// The closest body that the ray from origin along direction (its length is how far the ray reaches) hits. Returns 1 and fills hit, or 0.
-BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit);
-// Moves a shape from origin along direction (its length is how far it moves) and returns the first body it touches. shape_kind is
-// BP_SHAPE_SPHERE (size[0] radius), BP_SHAPE_BOX (size: half extents, rotation a quaternion x y z w or null) or BP_SHAPE_CAPSULE (size[0]
-// radius, size[1] half height of the straight part). distance is how far the shape went, point where it touched, normal points out of
-// the body. A shape that starts inside a body hits it at distance 0. Returns 1 and fills hit, or 0.
-BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit);
-// The body with the lowest number that contains the point. Returns 1 and fills hit (point is the point, distance 0), or 0.
-BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit);
-// The bodies that touch a sphere or a box (axis aligned when rotation is null), in the order of their numbers. Returns how many there
-// are, which may be more than capacity; out gets the user values (bp_body_desc.user) of the first capacity of them.
-BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, bp_vector3 center, float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity);
-BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, bp_vector3 center, bp_vector3 half_extents, const bp_quaternion* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity);
+	typedef struct bp_query_hit {
+		bp_body body;
+		uint64_t user;
+		bp_vector3 point;
+		bp_vector3 normal; // Of the surface, pointing out of it.
+		float distance; // Along the ray, in the units of its direction vector.
+	} bp_query_hit;
 
-// Constraints between two bodies of a simulation (or one body and the world, with b = 0). All values are in the world, angles in radians.
-// Positions, angles, speeds and limits of a constraint are those of a relative to b. A constraint is gone when either of its bodies is destroyed.
-typedef uint32_t bp_constraint;
-typedef enum bp_constraint_kind {
-	BP_CONSTRAINT_FIXED    = 1, // Welds the two bodies in the pose they have.
-	BP_CONSTRAINT_POINT    = 2, // The two bodies share the point and turn freely around it (ball joint).
-	BP_CONSTRAINT_HINGE    = 3, // Share the point and turn around the axis only.
-	BP_CONSTRAINT_SLIDER   = 4, // Move along the axis only.
-	BP_CONSTRAINT_DISTANCE = 5, // The distance between point (on a) and point2 (on b) stays between min and max.
-	BP_CONSTRAINT_CONE     = 6, // Share the point; the axis of b stays within max (half angle) of the axis of a.
-} bp_constraint_kind;
+	// The closest body that the ray from origin along direction (its length is how far the ray reaches) hits. Returns 1 and fills hit, or 0.
+	BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit);
+	// Moves a shape from origin along direction (its length is how far it moves) and returns the first body it touches. shape_kind is
+	// BP_SHAPE_SPHERE (size[0] radius), BP_SHAPE_BOX (size: half extents, rotation a quaternion x y z w or null) or BP_SHAPE_CAPSULE (size[0]
+	// radius, size[1] half height of the straight part). distance is how far the shape went, point where it touched, normal points out of
+	// the body. A shape that starts inside a body hits it at distance 0. Returns 1 and fills hit, or 0.
+	BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit);
+	// The body with the lowest number that contains the point. Returns 1 and fills hit (point is the point, distance 0), or 0.
+	BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit);
+	// The bodies that touch a sphere or a box (axis aligned when rotation is null), in the order of their numbers. Returns how many there
+	// are, which may be more than capacity; out gets the user values (bp_body_desc.user) of the first capacity of them.
+	BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, bp_vector3 center, float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity);
+	BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, bp_vector3 center, bp_vector3 half_extents, const bp_quaternion* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity);
 
-typedef struct bp_constraint_desc {
-	uint32_t   kind;
-	bp_body    a, b;
-	bp_vector3 point, point2, axis;
-	float      min, max;
-} bp_constraint_desc;
+	// Constraints between two bodies of a simulation (or one body and the world, with b = 0). All values are in the world, angles in radians.
+	// Positions, angles, speeds and limits of a constraint are those of a relative to b. A constraint is gone when either of its bodies is destroyed.
+	typedef uint32_t bp_constraint;
 
-// 0 if the description is not valid (a body that is not there, both bodies the same or both not able to move, an axis of length 0).
-BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* desc);
-BP_API void          bp_sim_constraint_destroy(bp_sim* sim, bp_constraint constraint);
-// The next functions return 1 if they apply to the kind of constraint, 0 if not (or if the constraint is gone).
-// hinge: angle limits lo..hi (-pi to pi); slider: position limits; distance: min and max distance; cone: hi is the half angle.
-BP_API int bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi);
-// hinge and slider. mode 0 off, 1 drive to the target speed (rad/s, m/s), 2 drive to the target position (rad, m); at most max_force (torque, force).
-BP_API int bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force);
-// distance and slider: makes the limits soft. frequency in Hz (0 turns it off), damping ratio.
-BP_API int bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping);
-// The constraint is removed (state 2) in the step in which it carries more than this force; 0 turns it off. The force is estimated from the solver.
-BP_API int bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force);
-// 0 gone, 1 working, 2 broken.
-BP_API uint32_t bp_sim_constraint_state(const bp_sim* sim, bp_constraint constraint);
+	typedef enum bp_constraint_kind {
+		BP_CONSTRAINT_FIXED = 1, // Welds the two bodies in the pose they have.
+		BP_CONSTRAINT_POINT = 2, // The two bodies share the point and turn freely around it (ball joint).
+		BP_CONSTRAINT_HINGE = 3, // Share the point and turn around the axis only.
+		BP_CONSTRAINT_SLIDER = 4, // Move along the axis only.
+		BP_CONSTRAINT_DISTANCE = 5, // The distance between point (on a) and point2 (on b) stays between min and max.
+		BP_CONSTRAINT_CONE = 6, // Share the point; the axis of b stays within max (half angle) of the axis of a.
+	} bp_constraint_kind;
+
+	typedef struct bp_constraint_desc {
+		uint32_t kind;
+		bp_body a, b;
+		bp_vector3 point, point2, axis;
+		float min, max;
+	} bp_constraint_desc;
+
+	// 0 if the description is not valid (a body that is not there, both bodies the same or both not able to move, an axis of length 0).
+	BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* desc);
+	BP_API void bp_sim_constraint_destroy(bp_sim* sim, bp_constraint constraint);
+	// The next functions return 1 if they apply to the kind of constraint, 0 if not (or if the constraint is gone).
+	// hinge: angle limits lo..hi (-pi to pi); slider: position limits; distance: min and max distance; cone: hi is the half angle.
+	BP_API int bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi);
+	// hinge and slider. mode 0 off, 1 drive to the target speed (rad/s, m/s), 2 drive to the target position (rad, m); at most max_force (torque, force).
+	BP_API int bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force);
+	// distance and slider: makes the limits soft. frequency in Hz (0 turns it off), damping ratio.
+	BP_API int bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping);
+	// The constraint is removed (state 2) in the step in which it carries more than this force; 0 turns it off. The force is estimated from the solver.
+	BP_API int bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force);
+	// 0 gone, 1 working, 2 broken.
+	BP_API uint32_t bp_sim_constraint_state(const bp_sim* sim, bp_constraint constraint);
 
 #ifdef __cplusplus
 }

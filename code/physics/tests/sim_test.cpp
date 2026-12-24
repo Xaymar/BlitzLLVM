@@ -5,31 +5,31 @@
 // contacts, layers, interpolation, and that the same input gives the same bits on every run and with any number of threads.
 // "sim_test --threads N --hash" runs only the pile and prints a hash of where everything ended up (for the comparison of threads).
 
-#include "blitzphysics.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "blitzphysics.h"
 
 static int failures = 0;
 
-#define CHECK(condition)                                                              \
-	do {                                                                              \
-		if (!(condition)) {                                                           \
-			std::printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #condition);        \
-			failures++;                                                               \
-		}                                                                             \
+#define CHECK(condition) \
+	do { \
+		if (!(condition)) { \
+			std::printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #condition); \
+			failures++; \
+		} \
 	} while (0)
 
-static bool near(float a, float b, float epsilon) { return std::fabs(a - b) <= epsilon; }
+static bool near(float a, float b, float epsilon) {
+	return std::fabs(a - b) <= epsilon;
+}
 
 static const float dt = 1.0f / 60.0f;
 
-static bp_body_desc desc(uint32_t shape, uint32_t motion, float a, float b, float c, float x, float y, float z)
-{
+static bp_body_desc desc(uint32_t shape, uint32_t motion, float a, float b, float c, float x, float y, float z) {
 	bp_body_desc d;
 	bp_body_desc_default(&d);
 	d.shape = shape;
@@ -45,29 +45,25 @@ static bp_body_desc desc(uint32_t shape, uint32_t motion, float a, float b, floa
 	return d;
 }
 
-static void pos(bp_sim* sim, bp_body body, bp_vector3* p)
-{
+static void pos(bp_sim* sim, bp_body body, bp_vector3* p) {
 	bp_quaternion q;
 	bp_sim_body_get_transform(sim, body, p, &q);
 }
 
-static void steps(bp_sim* sim, int n)
-{
+static void steps(bp_sim* sim, int n) {
 	for (int i = 0; i < n; i++) {
 		bp_sim_step(sim, dt);
 	}
 }
 
-static bp_body make_floor(bp_sim* sim, float friction = 0.5f, float restitution = 0.0f)
-{
+static bp_body make_floor(bp_sim* sim, float friction = 0.5f, float restitution = 0.0f) {
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_STATIC, 50, 0.5f, 50, 0, -0.5f, 0); // The top is at y = 0.
 	d.friction = friction;
 	d.restitution = restitution;
 	return bp_sim_body_create(sim, &d);
 }
 
-static void test_settings()
-{
+static void test_settings() {
 	bp_sim_settings s;
 	CHECK(bp_sim_settings_preset(0, &s) == 1 && s.velocity_steps == 10 && s.position_steps == 2 && s.substeps == 1 && s.continuous_default == 0);
 	CHECK(bp_sim_settings_preset(1, &s) == 1 && s.velocity_steps == 4 && s.position_steps == 1 && near(s.sleep_velocity, 0.06f, 1e-6f));
@@ -85,15 +81,14 @@ static void test_settings()
 	bp_sim_set_settings(sim, &s);
 	bp_sim_get_settings(sim, &got);
 	CHECK(got.velocity_steps == 1 && got.substeps == 1);
-	bp_vector3 g = { 0, -3, 0 }, gg;
+	bp_vector3 g = {0, -3, 0}, gg;
 	bp_sim_set_gravity(sim, g);
 	bp_sim_get_gravity(sim, &gg);
 	CHECK(gg.y == -3.0f);
 	bp_sim_destroy(sim);
 }
 
-static void test_invalid()
-{
+static void test_invalid() {
 	bp_sim* sim = bp_sim_create(2, 0);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 1, 1, 1, 0, 0, 0);
 	d.mass = 0;
@@ -124,8 +119,7 @@ static void test_invalid()
 	bp_sim_destroy(sim);
 }
 
-static void test_fall()
-{
+static void test_fall() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 0, 100, 0);
 	bp_body body = bp_sim_body_create(sim, &d);
@@ -141,8 +135,7 @@ static void test_fall()
 	bp_sim_destroy(sim);
 }
 
-static void test_rest_and_sleep()
-{
+static void test_rest_and_sleep() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim);
 	bp_body_desc d = desc(BP_SHAPE_SPHERE, BP_DYNAMIC, 0.5f, 0, 0, 0, 3, 0);
@@ -158,15 +151,14 @@ static void test_rest_and_sleep()
 	bp_sim_destroy(sim);
 }
 
-static float bounce_height(float restitution)
-{
+static float bounce_height(float restitution) {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim, 0.5f, restitution);
 	bp_body_desc d = desc(BP_SHAPE_SPHERE, BP_DYNAMIC, 0.5f, 0, 0, 0, 5.5f, 0);
 	d.restitution = restitution;
 	bp_body ball = bp_sim_body_create(sim, &d);
 	float highest_after = 0;
-	bool  hit = false;
+	bool hit = false;
 	for (int i = 0; i < 240; i++) {
 		bp_sim_step(sim, dt);
 		bp_vector3 p, lin, ang;
@@ -183,26 +175,24 @@ static float bounce_height(float restitution)
 	return highest_after;
 }
 
-static void test_restitution()
-{
+static void test_restitution() {
 	float none = bounce_height(0.0f), full = bounce_height(1.0f), half = bounce_height(0.5f);
-	CHECK(none < 1.0f);                    // Does not come back up.
-	CHECK(full > 4.2f && full < 5.8f);     // Comes back (nearly) to where it fell from (5.5 high center, 0.5 radius).
+	CHECK(none < 1.0f); // Does not come back up.
+	CHECK(full > 4.2f && full < 5.8f); // Comes back (nearly) to where it fell from (5.5 high center, 0.5 radius).
 	CHECK(half > 0.5f + 5.0f * 0.25f * 0.7f && half < 0.5f + 5.0f * 0.25f * 1.3f); // A quarter of the fall height at 0.5.
 }
 
-static float slide(float friction)
-{
+static float slide(float friction) {
 	bp_sim* sim = bp_sim_create(0, 0);
 	float angle = 20.0f * 3.14159265f / 180.0f;
-	bp_quaternion q = { 0, 0, std::sin(angle / 2), std::cos(angle / 2) };
+	bp_quaternion q = {0, 0, std::sin(angle / 2), std::cos(angle / 2)};
 	bp_body_desc ramp = desc(BP_SHAPE_BOX, BP_STATIC, 20, 0.5f, 20, 0, 0, 0);
 	ramp.friction = friction;
 	ramp.rotation.z = q.z;
 	ramp.rotation.w = q.w;
 	bp_sim_body_create(sim, &ramp);
 	// The surface normal is (-sin, cos, 0); the box is put on it.
-	bp_vector3 n = { -std::sin(angle), std::cos(angle), 0 };
+	bp_vector3 n = {-std::sin(angle), std::cos(angle), 0};
 	bp_body_desc box = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, n.x * 1.01f, n.y * 1.01f, 0);
 	box.friction = friction;
 	box.rotation.z = q.z;
@@ -216,14 +206,12 @@ static float slide(float friction)
 	return std::sqrt((end.x - start.x) * (end.x - start.x) + (end.y - start.y) * (end.y - start.y));
 }
 
-static void test_friction()
-{
+static void test_friction() {
 	CHECK(slide(0.9f) < 0.1f); // tan(20 degrees) is 0.36: it stays.
 	CHECK(slide(0.0f) > 1.0f); // Slides about 1.7 meters in a second.
 }
 
-static void test_stack()
-{
+static void test_stack() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim);
 	std::vector<bp_body> boxes;
@@ -241,24 +229,23 @@ static void test_stack()
 	bp_sim_destroy(sim);
 }
 
-static void test_forces()
-{
+static void test_forces() {
 	bp_sim* sim = bp_sim_create(0, 0);
-	bp_vector3 zero = { 0, 0, 0 };
+	bp_vector3 zero = {0, 0, 0};
 	bp_sim_set_gravity(sim, zero);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 0, 0, 0);
 	d.mass = 2.0f;
 	bp_body body = bp_sim_body_create(sim, &d);
 	bp_vector3 lin, ang;
 
-	bp_vector3 impulse = { 10, 0, 0 };
+	bp_vector3 impulse = {10, 0, 0};
 	bp_sim_body_add_impulse(sim, body, impulse, nullptr);
 	bp_sim_body_get_velocity(sim, body, &lin, &ang);
 	CHECK(near(lin.x, 5.0f, 1e-3f)); // 10 N s on 2 kg.
 
-	bp_vector3 stop = { 0, 0, 0 };
+	bp_vector3 stop = {0, 0, 0};
 	bp_sim_body_set_velocity(sim, body, stop, stop);
-	bp_vector3 force = { 4, 0, 0 };
+	bp_vector3 force = {4, 0, 0};
 	for (int i = 0; i < 60; i++) { // A force lasts for one step.
 		bp_sim_body_add_force(sim, body, force, nullptr);
 		bp_sim_step(sim, dt);
@@ -267,7 +254,7 @@ static void test_forces()
 	CHECK(near(lin.x, 2.0f, 0.02f)); // 4 N / 2 kg for 1 s.
 
 	bp_sim_body_set_velocity(sim, body, stop, stop);
-	bp_vector3 torque = { 0, 1, 0 };
+	bp_vector3 torque = {0, 1, 0};
 	for (int i = 0; i < 30; i++) {
 		bp_sim_body_add_torque(sim, body, torque);
 		bp_sim_step(sim, dt);
@@ -287,7 +274,7 @@ static void test_forces()
 	l.lock_linear = 2 | 4;
 	l.lock_angular = 7;
 	bp_body locked = bp_sim_body_create(sim, &l);
-	bp_vector3 diagonal = { 3, 3, 3 };
+	bp_vector3 diagonal = {3, 3, 3};
 	bp_sim_body_set_velocity(sim, locked, diagonal, stop);
 	steps(sim, 30);
 	bp_vector3 p;
@@ -296,37 +283,35 @@ static void test_forces()
 	bp_sim_destroy(sim);
 }
 
-static void test_kinematic()
-{
+static void test_kinematic() {
 	bp_sim* sim = bp_sim_create(0, 0);
-	bp_vector3 zero = { 0, 0, 0 };
+	bp_vector3 zero = {0, 0, 0};
 	bp_sim_set_gravity(sim, zero);
 	bp_body_desc w = desc(BP_SHAPE_BOX, BP_KINEMATIC, 0.5f, 2, 5, 0, 0, 0);
 	bp_body wall = bp_sim_body_create(sim, &w);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 3, 0, 0);
 	bp_body crate = bp_sim_body_create(sim, &d);
-	bp_quaternion q = { 0, 0, 0, 1 };
+	bp_quaternion q = {0, 0, 0, 1};
 	for (int i = 1; i <= 120; i++) {
-		bp_vector3 to = { i * 0.05f, 0, 0 }; // 3 meters per second.
+		bp_vector3 to = {i * 0.05f, 0, 0}; // 3 meters per second.
 		bp_sim_body_set_transform(sim, wall, to, q, 0);
 		bp_sim_step(sim, dt);
 	}
 	bp_vector3 p, c;
 	pos(sim, wall, &p);
 	pos(sim, crate, &c);
-	CHECK(near(p.x, 6.0f, 1e-3f));  // It went where it was told, whatever was in the way.
-	CHECK(c.x > p.x + 0.5f);       // The crate was pushed along in front of it.
+	CHECK(near(p.x, 6.0f, 1e-3f)); // It went where it was told, whatever was in the way.
+	CHECK(c.x > p.x + 0.5f); // The crate was pushed along in front of it.
 
 	// Teleporting does not push by speed.
-	bp_vector3 far = { 100, 0, 0 };
+	bp_vector3 far = {100, 0, 0};
 	bp_sim_body_set_transform(sim, wall, far, q, 1);
 	pos(sim, wall, &p);
 	CHECK(near(p.x, 100.0f, 1e-3f));
 	bp_sim_destroy(sim);
 }
 
-static void test_contacts_and_sensors()
-{
+static void test_contacts_and_sensors() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	bp_body_desc f = desc(BP_SHAPE_BOX, BP_STATIC, 50, 0.5f, 50, 0, -0.5f, 0);
 	f.report_contacts = 1;
@@ -369,8 +354,7 @@ static void test_contacts_and_sensors()
 	bp_sim_destroy(sim);
 }
 
-static void test_layers()
-{
+static void test_layers() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	bp_body_desc f = desc(BP_SHAPE_BOX, BP_STATIC, 50, 0.5f, 50, 0, -0.5f, 0);
 	f.layer = 2;
@@ -390,9 +374,9 @@ static void test_layers()
 	CHECK(near(p.y, 0.5f, 0.05f));
 	// Both have to want it.
 	bp_sim_body_set_layer(sim, lands, 3, ~(uint64_t(1) << 2));
-	bp_vector3 up = { 0, 5, 0 }, zero = { 0, 0, 0 };
-	bp_vector3 to = { 5, 3, 0 };
-	bp_quaternion q = { 0, 0, 0, 1 };
+	bp_vector3 up = {0, 5, 0}, zero = {0, 0, 0};
+	bp_vector3 to = {5, 3, 0};
+	bp_quaternion q = {0, 0, 0, 1};
 	bp_sim_body_set_transform(sim, lands, to, q, 1);
 	bp_sim_body_set_velocity(sim, lands, zero, zero);
 	(void)up;
@@ -402,8 +386,7 @@ static void test_layers()
 	bp_sim_destroy(sim);
 }
 
-static void test_motion_change()
-{
+static void test_motion_change() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 0.5f, 0.5f, 0, 10, 0);
 	bp_body body = bp_sim_body_create(sim, &d);
@@ -421,10 +404,15 @@ static void test_motion_change()
 	pos(sim, body, &p);
 	CHECK(near(p.y, at, 1e-4f));
 	// A mesh can be static or kinematic, not dynamic.
-	const bp_vector3 positions[] = { { -1, 0, -1 }, { 1, 0, -1 }, { 1, 0, 1 }, { -1, 0, 1 } };
-	const uint32_t   indices[]   = { 0, 2, 1, 0, 3, 2 };
-	bp_mesh*         mesh        = bp_mesh_create(positions, 4, indices, 2);
-	bp_body_desc     m           = desc(BP_SHAPE_MESH, BP_STATIC, 0, 0, 0, 0, 0, 0);
+	const bp_vector3 positions[] = {
+		{-1, 0, -1},
+        { 1, 0, -1},
+        { 1, 0,  1},
+        {-1, 0,  1}
+	};
+	const uint32_t indices[] = {0, 2, 1, 0, 3, 2};
+	bp_mesh* mesh = bp_mesh_create(positions, 4, indices, 2);
+	bp_body_desc m = desc(BP_SHAPE_MESH, BP_STATIC, 0, 0, 0, 0, 0, 0);
 	m.mesh = mesh;
 	bp_body floor = bp_sim_body_create(sim, &m);
 	CHECK(floor != 0);
@@ -443,16 +431,31 @@ static void test_motion_change()
 	bp_sim_destroy(sim);
 }
 
-static void test_shapes()
-{
+static void test_shapes() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim);
-	const bp_vector3 hull[] = { { -0.5f, -0.5f, -0.5f }, { 0.5f, -0.5f, -0.5f }, { 0.5f, -0.5f, 0.5f }, { -0.5f, -0.5f, 0.5f }, { 0, 0.5f, 0 } }; // A pyramid.
-	struct { uint32_t shape; float a, b, c; float rest; } cases[] = {
-		{ BP_SHAPE_BOX, 0.5f, 0.3f, 0.4f, 0.3f }, { BP_SHAPE_SPHERE, 0.4f, 0, 0, 0.4f }, { BP_SHAPE_ELLIPSOID, 0.5f, 0.25f, 0.4f, 0.25f },
-		{ BP_SHAPE_CAPSULE, 0.3f, 0.5f, 0, 0.8f }, { BP_SHAPE_CYLINDER, 0.4f, 0.5f, 0, 0.5f }, { BP_SHAPE_TAPERED_CAPSULE, 0.3f, 0.5f, 0.5f, -1 },
-		{ BP_SHAPE_CONVEX_HULL, 0, 0, 0, 0.5f },
+	const bp_vector3 hull[] = {
+		{-0.5f, -0.5f, -0.5f},
+        { 0.5f, -0.5f, -0.5f},
+        { 0.5f, -0.5f,  0.5f},
+        {-0.5f, -0.5f,  0.5f},
+        {    0,  0.5f,     0}
+	}; // A pyramid.
+
+	struct {
+		uint32_t shape;
+		float a, b, c;
+		float rest;
+	} cases[] = {
+		{            BP_SHAPE_BOX, 0.5f,  0.3f, 0.4f,  0.3f},
+        {         BP_SHAPE_SPHERE, 0.4f,     0,    0,  0.4f},
+        {      BP_SHAPE_ELLIPSOID, 0.5f, 0.25f, 0.4f, 0.25f},
+        {        BP_SHAPE_CAPSULE, 0.3f,  0.5f,    0,  0.8f},
+        {       BP_SHAPE_CYLINDER, 0.4f,  0.5f,    0,  0.5f},
+        {BP_SHAPE_TAPERED_CAPSULE, 0.3f,  0.5f, 0.5f,    -1},
+        {    BP_SHAPE_CONVEX_HULL,    0,     0,    0,  0.5f},
 	};
+
 	std::vector<bp_body> bodies;
 	for (int i = 0; i < 7; i++) {
 		bp_body_desc d = desc(cases[i].shape, BP_DYNAMIC, cases[i].a, cases[i].b, cases[i].c, i * 3.0f - 9.0f, 2, 0);
@@ -476,14 +479,13 @@ static void test_shapes()
 	bp_sim_destroy(sim);
 }
 
-static void test_interpolation()
-{
+static void test_interpolation() {
 	bp_sim* sim = bp_sim_create(0, 0);
-	bp_vector3 zero = { 0, 0, 0 };
+	bp_vector3 zero = {0, 0, 0};
 	bp_sim_set_gravity(sim, zero);
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 0, 0, 0);
 	bp_body body = bp_sim_body_create(sim, &d);
-	bp_vector3 v = { 6, 0, 0 };
+	bp_vector3 v = {6, 0, 0};
 	bp_sim_body_set_velocity(sim, body, v, zero);
 	bp_sim_step(sim, dt); // 0.1 meters.
 	bp_vector3 p, now, was, half;
@@ -494,7 +496,7 @@ static void test_interpolation()
 	pos(sim, body, &p);
 	CHECK(near(now.x, p.x, 1e-6f) && near(was.x, 0.0f, 1e-5f) && near(half.x, p.x * 0.5f, 1e-4f));
 	// Putting a body somewhere does not smear it from where it was.
-	bp_vector3 to = { 50, 0, 0 };
+	bp_vector3 to = {50, 0, 0};
 	bp_sim_body_set_transform(sim, body, to, q, 0);
 	bp_sim_body_get_transform_interpolated(sim, body, 0.0f, &was, &q);
 	CHECK(near(was.x, 50.0f, 1e-4f));
@@ -502,19 +504,27 @@ static void test_interpolation()
 }
 
 // A pile of all kinds of bodies, the same way every time.
-static uint64_t pile(uint32_t threads, int step_count)
-{
+static uint64_t pile(uint32_t threads, int step_count) {
 	bp_sim* sim = bp_sim_create(0, threads);
 	make_floor(sim, 0.6f, 0.1f);
 	bp_body_desc wall = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 3, 10, 12, 3, 0);
 	wall.restitution = 0.3f;
 	bp_sim_body_create(sim, &wall);
-	const bp_vector3 hull[] = { { -0.5f, -0.5f, -0.5f }, { 0.5f, -0.5f, -0.5f }, { 0.5f, -0.5f, 0.5f }, { -0.5f, -0.5f, 0.5f }, { 0, 0.6f, 0 } };
+	const bp_vector3 hull[] = {
+		{-0.5f, -0.5f, -0.5f},
+        { 0.5f, -0.5f, -0.5f},
+        { 0.5f, -0.5f,  0.5f},
+        {-0.5f, -0.5f,  0.5f},
+        {    0,  0.6f,     0}
+	};
 	uint32_t seed = 12345;
-	auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return float((seed >> 8) & 0xFFFF) / 65535.0f; };
+	auto next = [&seed]() {
+		seed = seed * 1664525u + 1013904223u;
+		return float((seed >> 8) & 0xFFFF) / 65535.0f;
+	};
 	std::vector<bp_body> bodies;
 	for (int i = 0; i < 60; i++) {
-		uint32_t shape[] = { BP_SHAPE_BOX, BP_SHAPE_SPHERE, BP_SHAPE_ELLIPSOID, BP_SHAPE_CAPSULE, BP_SHAPE_CYLINDER, BP_SHAPE_CONVEX_HULL };
+		uint32_t shape[] = {BP_SHAPE_BOX, BP_SHAPE_SPHERE, BP_SHAPE_ELLIPSOID, BP_SHAPE_CAPSULE, BP_SHAPE_CYLINDER, BP_SHAPE_CONVEX_HULL};
 		bp_body_desc d = desc(shape[i % 6], BP_DYNAMIC, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, next() * 6 - 3, 1 + i * 0.7f, next() * 6 - 3);
 		d.mass = 0.5f + next() * 4;
 		d.friction = next();
@@ -533,7 +543,7 @@ static uint64_t pile(uint32_t threads, int step_count)
 		d.rotation.w = std::cos(axis / 2);
 		bp_body body = bp_sim_body_create(sim, &d);
 		bodies.push_back(body);
-		bp_vector3 push = { next() * 4 - 1, 0, next() * 2 - 1 }, zero = { 0, 0, 0 };
+		bp_vector3 push = {next() * 4 - 1, 0, next() * 2 - 1}, zero = {0, 0, 0};
 		bp_sim_body_set_velocity(sim, body, push, zero);
 	}
 	uint64_t hash = 1469598103934665603ull;
@@ -563,21 +573,20 @@ static uint64_t pile(uint32_t threads, int step_count)
 		bp_vector3 p;
 		bp_quaternion q;
 		bp_sim_body_get_transform(sim, body, &p, &q);
-		for (float f : { p.x, p.y, p.z, q.x, q.y, q.z, q.w }) mix(f);
+		for (float f : {p.x, p.y, p.z, q.x, q.y, q.z, q.w})
+			mix(f);
 	}
 	bp_sim_destroy(sim);
 	return hash;
 }
 
-static void test_determinism()
-{
+static void test_determinism() {
 	uint64_t a = pile(0, 400), b = pile(0, 400);
 	CHECK(a == b);
 	CHECK(pile(0, 399) != a); // The hash does depend on the result.
 }
 
-static void test_queries()
-{
+static void test_queries() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	bp_body floor = make_floor(sim); // Layer 0, the top is at y = 0.
 	bp_body_desc bd = desc(BP_SHAPE_BOX, BP_STATIC, 1, 1, 1, 5, 1, 0); // From x 4 to 6.
@@ -590,23 +599,23 @@ static void test_queries()
 	sd.sensor = 1;
 	bp_body sensor = bp_sim_body_create(sim, &sd);
 	const uint64_t all = ~uint64_t(0);
-	bp_query_hit   hit{};
+	bp_query_hit hit{};
 
 	// Rays.
-	bp_vector3 from = { 0, 5, 0 }, down = { 0, -10, 0 };
+	bp_vector3 from = {0, 5, 0}, down = {0, -10, 0};
 	CHECK(bp_sim_ray_cast(sim, from, down, all, 0, &hit) == 1);
 	CHECK(hit.body == floor && near(hit.point.y, 0.0f, 1e-3f) && near(hit.normal.y, 1.0f, 1e-3f) && near(hit.distance, 5.0f, 1e-3f));
-	bp_vector3 shortened = { 0, -2, 0 };
+	bp_vector3 shortened = {0, -2, 0};
 	CHECK(bp_sim_ray_cast(sim, from, shortened, all, 0, &hit) == 0); // Does not reach.
-	bp_vector3 side_from = { 0, 1, 0 }, side = { 20, 0, 0 };
+	bp_vector3 side_from = {0, 1, 0}, side = {20, 0, 0};
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all, 0, &hit) == 1 && hit.body == box && near(hit.point.x, 4.0f, 1e-3f) && near(hit.normal.x, -1.0f, 1e-3f));
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all & ~(uint64_t(1) << 3), 0, &hit) == 0); // The box is on a layer that is left out; the sensor is skipped.
 	CHECK(bp_sim_ray_cast(sim, side_from, side, all & ~(uint64_t(1) << 3), BP_QUERY_SENSORS, &hit) == 1 && hit.body == sensor);
-	bp_vector3 none = { 0, 0, 0 };
+	bp_vector3 none = {0, 0, 0};
 	CHECK(bp_sim_ray_cast(sim, from, none, all, 0, &hit) == 0);
 
 	// Points.
-	bp_vector3 inside = { 5.5f, 1, 0 }, outside = { 7, 1, 0 }, in_sensor = { 10, 1, 0 };
+	bp_vector3 inside = {5.5f, 1, 0}, outside = {7, 1, 0}, in_sensor = {10, 1, 0};
 	CHECK(bp_sim_point_inside(sim, inside, all, 0, &hit) == 1 && hit.body == box);
 	CHECK(bp_sim_point_inside(sim, outside, all, 0, &hit) == 0);
 	CHECK(bp_sim_point_inside(sim, in_sensor, all, 0, &hit) == 0);
@@ -614,25 +623,26 @@ static void test_queries()
 
 	// Overlaps.
 	uint64_t found[4] = {};
-	bp_vector3 c = { 5, 1, 0 };
+	bp_vector3 c = {5, 1, 0};
 	CHECK(bp_sim_overlap_sphere(sim, c, 0.5f, all, 0, found, 4) == 1 && found[0] == 100);
-	bp_vector3 wide = { 7.5f, 1, 0 };
+	bp_vector3 wide = {7.5f, 1, 0};
 	const uint64_t no_floor = all & ~uint64_t(1); // The floor is on layer 0, and the sphere reaches it.
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, all, 0, found, 4) == 2);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, 0, found, 4) == 1);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 4) == 2 && found[0] == 100 && found[1] == 101);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 1) == 2); // More than fit.
-	bp_vector3 half = { 1, 1, 1 }, at = { 0, 0.5f, 0 };
+	bp_vector3 half = {1, 1, 1}, at = {0, 0.5f, 0};
 	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, all, 0, found, 4) == 1 && found[0] == 0);
 	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, uint64_t(1) << 3, 0, found, 4) == 0);
 	CHECK(bp_sim_overlap_sphere(sim, c, 0.0f, all, 0, found, 4) == 0);
 	bp_sim_destroy(sim);
 }
 
-static float dist3(bp_vector3 a, bp_vector3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
+static float dist3(bp_vector3 a, bp_vector3 b) {
+	return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+}
 
-static bp_constraint_desc cdesc(uint32_t kind, bp_body a, bp_body b)
-{
+static bp_constraint_desc cdesc(uint32_t kind, bp_body a, bp_body b) {
 	bp_constraint_desc d{};
 	d.kind = kind;
 	d.a = a;
@@ -641,16 +651,15 @@ static bp_constraint_desc cdesc(uint32_t kind, bp_body a, bp_body b)
 	return d;
 }
 
-static void test_shape_cast()
-{
-	bp_sim*      sim  = bp_sim_create(0, 0);
-	uint64_t     all  = ~uint64_t(0);
-	bp_body_desc fd   = desc(BP_SHAPE_BOX, BP_STATIC, 10.0f, 0.5f, 10.0f, 0, -0.5f, 0);
-	bp_body      floor_ = bp_sim_body_create(sim, &fd);
-	bp_body_desc wd   = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 2.0f, 5.0f, 4.0f, 2.0f, 0);
-	bp_body      wall = bp_sim_body_create(sim, &wd);
+static void test_shape_cast() {
+	bp_sim* sim = bp_sim_create(0, 0);
+	uint64_t all = ~uint64_t(0);
+	bp_body_desc fd = desc(BP_SHAPE_BOX, BP_STATIC, 10.0f, 0.5f, 10.0f, 0, -0.5f, 0);
+	bp_body floor_ = bp_sim_body_create(sim, &fd);
+	bp_body_desc wd = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 2.0f, 5.0f, 4.0f, 2.0f, 0);
+	bp_body wall = bp_sim_body_create(sim, &wd);
 	bp_query_hit hit;
-	bp_vector3   size = {0.5f, 0.0f, 0.0f}, from = {0.0f, 3.0f, 0.0f}, down = {0.0f, -10.0f, 0.0f};
+	bp_vector3 size = {0.5f, 0.0f, 0.0f}, from = {0.0f, 3.0f, 0.0f}, down = {0.0f, -10.0f, 0.0f};
 	// A sphere of radius 0.5 dropped from y=3 stops when its bottom touches the floor at y=0: it moved 2.5.
 	CHECK(bp_sim_shape_cast(sim, BP_SHAPE_SPHERE, size, from, nullptr, down, all, 0, &hit) == 1);
 	CHECK(hit.body == floor_ && near(hit.distance, 2.5f, 1e-2f) && near(hit.point.y, 0.0f, 1e-2f) && near(hit.normal.y, 1.0f, 1e-2f));
@@ -678,9 +687,8 @@ static void test_shape_cast()
 	bp_sim_destroy(sim);
 }
 
-static void test_constraints()
-{
-	bp_vector3 origin = { 0, 0, 0 }, p;
+static void test_constraints() {
+	bp_vector3 origin = {0, 0, 0}, p;
 	// A ball on a point constraint to the world swings and keeps its distance.
 	{
 		bp_sim* sim = bp_sim_create(0, 0);
@@ -839,10 +847,9 @@ static void test_constraints()
 	}
 }
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	uint32_t threads = 0;
-	bool     hash    = false;
+	bool hash = false;
 	for (int i = 1; i < argc; i++) {
 		if (!std::strcmp(argv[i], "--threads") && i + 1 < argc) {
 			threads = uint32_t(std::atoi(argv[++i]));

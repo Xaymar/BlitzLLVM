@@ -5,20 +5,16 @@
 // of its own, apart from the query worlds of blitzphysics.cpp.
 #include <Jolt/Jolt.h>
 // Jolt.h comes first: every other Jolt header needs what it sets up.
-#include "blitzphysics.h"
-#include "common.hpp"
-
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollidePointResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/RayCast.h>
-#include <Jolt/Physics/Collision/CastResult.h>
-#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
@@ -26,6 +22,7 @@
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/TaperedCapsuleShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Constraints/ConeConstraint.h>
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
@@ -33,1226 +30,1214 @@
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 #include <Jolt/Physics/Constraints/SliderConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
-
 #include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+#include "blitzphysics.h"
+#include "common.hpp"
 
 using namespace JPH;
 using bp_shapes::ellipsoid_shape;
 
 namespace blitzphysics::simulation {
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// The job system is shared by all simulations: threads of one are not worth more than the cores of the machine.
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-static std::mutex                           jobs_lock;
-static std::unique_ptr<JobSystemThreadPool> jobs;
-static uint32_t                             jobs_users = 0;
+	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+	// The job system is shared by all simulations: threads of one are not worth more than the cores of the machine.
+	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+	static std::mutex jobs_lock;
+	static std::unique_ptr<JobSystemThreadPool> jobs;
+	static uint32_t jobs_users = 0;
 
-static JobSystemThreadPool* jobs_acquire(uint32_t threads)
-{
-	std::lock_guard<std::mutex> guard(jobs_lock);
-	if (jobs_users++ == 0) {
-		if (threads == 0) {
-			threads = std::max(1u, std::thread::hardware_concurrency());
+	static JobSystemThreadPool* jobs_acquire(uint32_t threads) {
+		std::lock_guard<std::mutex> guard(jobs_lock);
+		if (jobs_users++ == 0) {
+			if (threads == 0) {
+				threads = std::max(1u, std::thread::hardware_concurrency());
+			}
+			// The threads that are there on top of the one that asks.
+			jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int(threads) - 1);
 		}
-		// The threads that are there on top of the one that asks.
-		jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int(threads) - 1);
+		return jobs.get();
 	}
-	return jobs.get();
-}
 
-static void jobs_release()
-{
-	std::lock_guard<std::mutex> guard(jobs_lock);
-	if (--jobs_users == 0) {
-		jobs.reset();
+	static void jobs_release() {
+		std::lock_guard<std::mutex> guard(jobs_lock);
+		if (--jobs_users == 0) {
+			jobs.reset();
+		}
 	}
-}
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Two layers for Jolt: what does not move, and what does. Which bodies collide is decided by the masks of the bodies.
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-static constexpr ObjectLayer       layer_static = 0, layer_moving = 1;
-static constexpr BroadPhaseLayer   broad_static(0), broad_moving(1);
+	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+	// Two layers for Jolt: what does not move, and what does. Which bodies collide is decided by the masks of the bodies.
+	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+	static constexpr ObjectLayer layer_static = 0, layer_moving = 1;
+	static constexpr BroadPhaseLayer broad_static(0), broad_moving(1);
 
-class broad_phase_layers final : public BroadPhaseLayerInterface {
-	public:
-	uint            GetNumBroadPhaseLayers() const override { return 2; }
-	BroadPhaseLayer GetBroadPhaseLayer(ObjectLayer layer) const override { return (layer == layer_static) ? broad_static : broad_moving; }
+	class broad_phase_layers final : public BroadPhaseLayerInterface {
+		public:
+		uint GetNumBroadPhaseLayers() const override {
+			return 2;
+		}
+
+		BroadPhaseLayer GetBroadPhaseLayer(ObjectLayer layer) const override {
+			return (layer == layer_static) ? broad_static : broad_moving;
+		}
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
-	const char* GetBroadPhaseLayerName(BroadPhaseLayer layer) const override { return (layer == broad_static) ? "static" : "moving"; }
-#endif
-};
-class object_vs_broad_phase final : public ObjectVsBroadPhaseLayerFilter {
-	public:
-	bool ShouldCollide(ObjectLayer layer, BroadPhaseLayer broad) const override { return (layer != layer_static) || (broad != broad_static); }
-};
-class object_pair final : public ObjectLayerPairFilter {
-	public:
-	bool ShouldCollide(ObjectLayer a, ObjectLayer b) const override { return (a != layer_static) || (b != layer_static); }
-};
-
-// What the contact listener has to know of a body, by the index of the body. Only changed while no step runs.
-struct body_info {
-	uint64_t mask = ~uint64_t(0);
-	uint32_t layer = 0;
-	bool     report = false;
-	bool     used = false;
-};
-
-// Collects contacts of the bodies that report them, from all threads of a step, as one for each pair.
-class contacts final : public ContactListener {
-	public:
-	std::vector<body_info>* infos = nullptr;
-
-	ValidateResult OnContactValidate(const Body& a, const Body& b, RVec3Arg, const CollideShapeResult&) override
-	{
-		const body_info &ia = (*infos)[a.GetID().GetIndex()], &ib = (*infos)[b.GetID().GetIndex()];
-		bool            wanted = ((ia.mask >> ib.layer) & 1) && ((ib.mask >> ia.layer) & 1);
-		return wanted ? ValidateResult::AcceptAllContactsForThisBodyPair : ValidateResult::RejectAllContactsForThisBodyPair;
-	}
-	void OnContactAdded(const Body& a, const Body& b, const ContactManifold& manifold, ContactSettings&) override { record(a, b, manifold); }
-	void OnContactPersisted(const Body& a, const Body& b, const ContactManifold& manifold, ContactSettings&) override { record(a, b, manifold); }
-
-	// The order in which threads report must not change what is kept, so of one pair the deepest is, and of equal ones the first by position.
-	static bool better(const bp_contact& n, const bp_contact& o)
-	{
-		if (n.depth != o.depth) {
-			return n.depth > o.depth;
+		const char* GetBroadPhaseLayerName(BroadPhaseLayer layer) const override {
+			return (layer == broad_static) ? "static" : "moving";
 		}
-		const float left[6]  = { n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z };
-		const float right[6] = { o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z };
-		for (int i = 0; i < 6; i++) {
-			if (left[i] != right[i]) {
-				return left[i] < right[i];
+#endif
+	};
+
+	class object_vs_broad_phase final : public ObjectVsBroadPhaseLayerFilter {
+		public:
+		bool ShouldCollide(ObjectLayer layer, BroadPhaseLayer broad) const override {
+			return (layer != layer_static) || (broad != broad_static);
+		}
+	};
+
+	class object_pair final : public ObjectLayerPairFilter {
+		public:
+		bool ShouldCollide(ObjectLayer a, ObjectLayer b) const override {
+			return (a != layer_static) || (b != layer_static);
+		}
+	};
+
+	// What the contact listener has to know of a body, by the index of the body. Only changed while no step runs.
+	struct body_info {
+		uint64_t mask = ~uint64_t(0);
+		uint32_t layer = 0;
+		bool report = false;
+		bool used = false;
+	};
+
+	// Collects contacts of the bodies that report them, from all threads of a step, as one for each pair.
+	class contacts final : public ContactListener {
+		public:
+		std::vector<body_info>* infos = nullptr;
+
+		ValidateResult OnContactValidate(const Body& a, const Body& b, RVec3Arg, const CollideShapeResult&) override {
+			const body_info &ia = (*infos)[a.GetID().GetIndex()], &ib = (*infos)[b.GetID().GetIndex()];
+			bool wanted = ((ia.mask >> ib.layer) & 1) && ((ib.mask >> ia.layer) & 1);
+			return wanted ? ValidateResult::AcceptAllContactsForThisBodyPair : ValidateResult::RejectAllContactsForThisBodyPair;
+		}
+
+		void OnContactAdded(const Body& a, const Body& b, const ContactManifold& manifold, ContactSettings&) override {
+			record(a, b, manifold);
+		}
+
+		void OnContactPersisted(const Body& a, const Body& b, const ContactManifold& manifold, ContactSettings&) override {
+			record(a, b, manifold);
+		}
+
+		// The order in which threads report must not change what is kept, so of one pair the deepest is, and of equal ones the first by position.
+		static bool better(const bp_contact& n, const bp_contact& o) {
+			if (n.depth != o.depth) {
+				return n.depth > o.depth;
+			}
+			const float left[6] = {n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z};
+			const float right[6] = {o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z};
+			for (int i = 0; i < 6; i++) {
+				if (left[i] != right[i]) {
+					return left[i] < right[i];
+				}
+			}
+			return false;
+		}
+
+		void record(const Body& body1, const Body& body2, const ContactManifold& manifold) {
+			if (!(*infos)[body1.GetID().GetIndex()].report && !(*infos)[body2.GetID().GetIndex()].report) {
+				return;
+			}
+			bool swap = body2.GetID().GetIndexAndSequenceNumber() < body1.GetID().GetIndexAndSequenceNumber();
+			const Body &a = swap ? body2 : body1, &b = swap ? body1 : body2;
+			bp_contact c{};
+			c.body_a = a.GetID().GetIndexAndSequenceNumber();
+			c.body_b = b.GetID().GetIndexAndSequenceNumber();
+			c.user_a = a.GetUserData();
+			c.user_b = b.GetUserData();
+			RVec3 point = swap ? manifold.GetWorldSpaceContactPointOn2(0) : manifold.GetWorldSpaceContactPointOn1(0);
+			Vec3 normal = swap ? -manifold.mWorldSpaceNormal : manifold.mWorldSpaceNormal;
+			c.point = from_vec(Vec3(point));
+			c.normal = from_vec(normal);
+			c.depth = manifold.mPenetrationDepth;
+			c.sensor = (a.IsSensor() || b.IsSensor()) ? 1 : 0;
+
+			std::lock_guard<std::mutex> guard(lock);
+			auto key = std::make_pair(c.body_a, c.body_b);
+			auto found = pairs.find(key);
+			if (found == pairs.end()) {
+				pairs.emplace(key, c);
+			} else if (better(c, found->second)) {
+				found->second = c;
 			}
 		}
-		return false;
+
+		std::mutex lock;
+		std::map<std::pair<uint32_t, uint32_t>, bp_contact> pairs;
+		std::vector<bp_contact> list; // By number, made when asked.
+		bool listed = false;
+	};
+
+	struct sim_body {
+		BodyID id;
+		bp_mesh* mesh = nullptr;
+		bool is_mesh = false;
+		uint32_t motion = BP_STATIC;
+		float mass = 1.0f;
+		bool pending = false; // A kinematic body that is to be moved during the next step.
+		RVec3 prev_position = RVec3::sZero();
+		Quat prev_rotation = Quat::sIdentity();
+		RVec3 target_position = RVec3::sZero();
+		Quat target_rotation = Quat::sIdentity();
+	};
+
+	static EMotionType to_motion(uint32_t motion) {
+		return (motion == BP_DYNAMIC) ? EMotionType::Dynamic : (motion == BP_KINEMATIC) ? EMotionType::Kinematic : EMotionType::Static;
 	}
-
-	void record(const Body& body1, const Body& body2, const ContactManifold& manifold)
-	{
-		if (!(*infos)[body1.GetID().GetIndex()].report && !(*infos)[body2.GetID().GetIndex()].report) {
-			return;
-		}
-		bool       swap = body2.GetID().GetIndexAndSequenceNumber() < body1.GetID().GetIndexAndSequenceNumber();
-		const Body &a = swap ? body2 : body1, &b = swap ? body1 : body2;
-		bp_contact c{};
-		c.body_a = a.GetID().GetIndexAndSequenceNumber();
-		c.body_b = b.GetID().GetIndexAndSequenceNumber();
-		c.user_a = a.GetUserData();
-		c.user_b = b.GetUserData();
-		RVec3 point = swap ? manifold.GetWorldSpaceContactPointOn2(0) : manifold.GetWorldSpaceContactPointOn1(0);
-		Vec3  normal = swap ? -manifold.mWorldSpaceNormal : manifold.mWorldSpaceNormal;
-		c.point  = from_vec(Vec3(point));
-		c.normal = from_vec(normal);
-		c.depth  = manifold.mPenetrationDepth;
-		c.sensor = (a.IsSensor() || b.IsSensor()) ? 1 : 0;
-
-		std::lock_guard<std::mutex> guard(lock);
-		auto                        key = std::make_pair(c.body_a, c.body_b);
-		auto                        found = pairs.find(key);
-		if (found == pairs.end()) {
-			pairs.emplace(key, c);
-		} else if (better(c, found->second)) {
-			found->second = c;
-		}
-	}
-
-	std::mutex                                           lock;
-	std::map<std::pair<uint32_t, uint32_t>, bp_contact> pairs;
-	std::vector<bp_contact>                              list; // By number, made when asked.
-	bool                                                 listed = false;
-};
-
-struct sim_body {
-	BodyID    id;
-	bp_mesh*  mesh = nullptr;
-	bool      is_mesh = false;
-	uint32_t  motion = BP_STATIC;
-	float     mass = 1.0f;
-	bool      pending = false; // A kinematic body that is to be moved during the next step.
-	RVec3     prev_position = RVec3::sZero();
-	Quat      prev_rotation = Quat::sIdentity();
-	RVec3     target_position = RVec3::sZero();
-	Quat      target_rotation = Quat::sIdentity();
-};
-
-static EMotionType to_motion(uint32_t motion) { return (motion == BP_DYNAMIC) ? EMotionType::Dynamic : (motion == BP_KINEMATIC) ? EMotionType::Kinematic : EMotionType::Static; }
 } // namespace blitzphysics::simulation
+
 using namespace blitzphysics::simulation;
 
 struct sim_constraint {
 	Ref<TwoBodyConstraint> constraint;
-	uint32_t               kind = 0;
-	bp_body                a = 0, b = 0;
-	float                  break_force = 0.0f;
-	bool                   broken = false;
+	uint32_t kind = 0;
+	bp_body a = 0, b = 0;
+	float break_force = 0.0f;
+	bool broken = false;
 };
 
 struct bp_sim {
-	broad_phase_layers                layers;
-	object_vs_broad_phase             object_vs_broad;
-	object_pair                       pairs;
-	PhysicsSystem                     system;
+	broad_phase_layers layers;
+	object_vs_broad_phase object_vs_broad;
+	object_pair pairs;
+	PhysicsSystem system;
 	std::unique_ptr<TempAllocatorImplWithMallocFallback> temp;
-	JobSystemThreadPool*              jobs = nullptr;
-	contacts                          listener;
-	std::vector<body_info>            infos;
-	std::map<uint32_t, sim_body>      bodies; // By handle: the order is the same on each run.
+	JobSystemThreadPool* jobs = nullptr;
+	contacts listener;
+	std::vector<body_info> infos;
+	std::map<uint32_t, sim_body> bodies; // By handle: the order is the same on each run.
 	std::map<uint32_t, sim_constraint> constraints; // By number.
-	uint32_t                          next_constraint = 1;
-	bp_sim_settings                   settings{};
+	uint32_t next_constraint = 1;
+	bp_sim_settings settings{};
 };
 
 namespace blitzphysics::simulation {
-static void apply_settings(bp_sim* sim)
-{
-	const bp_sim_settings& s = sim->settings;
-	PhysicsSettings        p = sim->system.GetPhysicsSettings();
-	p.mNumVelocitySteps            = s.velocity_steps;
-	p.mNumPositionSteps            = s.position_steps;
-	p.mBaumgarte                   = s.baumgarte;
-	p.mSpeculativeContactDistance  = s.speculative_distance;
-	p.mPenetrationSlop             = s.penetration_slop;
-	p.mAllowSleeping               = s.allow_sleeping != 0;
-	p.mPointVelocitySleepThreshold = s.sleep_velocity;
-	p.mTimeBeforeSleep             = s.sleep_time;
-	p.mDeterministicSimulation     = s.deterministic != 0;
-	sim->system.SetPhysicsSettings(p);
-}
+	static void apply_settings(bp_sim* sim) {
+		const bp_sim_settings& s = sim->settings;
+		PhysicsSettings p = sim->system.GetPhysicsSettings();
+		p.mNumVelocitySteps = s.velocity_steps;
+		p.mNumPositionSteps = s.position_steps;
+		p.mBaumgarte = s.baumgarte;
+		p.mSpeculativeContactDistance = s.speculative_distance;
+		p.mPenetrationSlop = s.penetration_slop;
+		p.mAllowSleeping = s.allow_sleeping != 0;
+		p.mPointVelocitySleepThreshold = s.sleep_velocity;
+		p.mTimeBeforeSleep = s.sleep_time;
+		p.mDeterministicSimulation = s.deterministic != 0;
+		sim->system.SetPhysicsSettings(p);
+	}
 
-static sim_body* find(const bp_sim* sim, bp_body body)
-{
-	auto found = const_cast<bp_sim*>(sim)->bodies.find(body);
-	return (found == sim->bodies.end()) ? nullptr : &found->second;
-}
+	static sim_body* find(const bp_sim* sim, bp_body body) {
+		auto found = const_cast<bp_sim*>(sim)->bodies.find(body);
+		return (found == sim->bodies.end()) ? nullptr : &found->second;
+	}
 
-static bool finite(float v) { return std::isfinite(v); }
-static bool finite(bp_vector3 v) { return finite(v.x) && finite(v.y) && finite(v.z); }
+	static bool finite(float v) {
+		return std::isfinite(v);
+	}
 
-static RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh)
-{
-	is_mesh = false;
-	Vec3 scale = to_vec(d->scale);
-	Vec3 abs_scale = scale.Abs();
-	for (int i = 0; i < 3; i++) {
-		if (!(abs_scale[i] > 1e-6f) || !finite(abs_scale[i])) {
-			return nullptr;
-		}
+	static bool finite(bp_vector3 v) {
+		return finite(v.x) && finite(v.y) && finite(v.z);
 	}
-	float radial = abs_scale.GetX(); // Round shapes are scaled by x around and y along.
-	switch (d->shape) {
-	case BP_SHAPE_BOX: {
-		Vec3 half = Vec3(d->a, d->b, d->c) * abs_scale;
-		if (!(half.GetX() > 0.0f && half.GetY() > 0.0f && half.GetZ() > 0.0f)) {
-			return nullptr;
-		}
-		return new BoxShape(half, std::min(cDefaultConvexRadius, half.ReduceMin() * 0.5f));
-	}
-	case BP_SHAPE_SPHERE:
-		return (d->a * radial > 0.0f) ? RefConst<Shape>(new SphereShape(d->a * radial)) : nullptr;
-	case BP_SHAPE_ELLIPSOID: {
-		Vec3 radii = Vec3(d->a, d->b, d->c) * abs_scale;
-		if (!(radii.GetX() > 0.0f && radii.GetY() > 0.0f && radii.GetZ() > 0.0f)) {
-			return nullptr;
-		}
-		return new ellipsoid_shape(radii);
-	}
-	case BP_SHAPE_CAPSULE:
-		return (d->a * radial > 0.0f && d->b * abs_scale.GetY() > 0.0f) ? RefConst<Shape>(new CapsuleShape(d->b * abs_scale.GetY(), d->a * radial)) : nullptr;
-	case BP_SHAPE_CYLINDER: {
-		float half = d->b * abs_scale.GetY(), r = d->a * radial;
-		return (half > 0.0f && r > 0.0f) ? RefConst<Shape>(new CylinderShape(half, r, std::min(cDefaultConvexRadius, std::min(half, r) * 0.5f))) : nullptr;
-	}
-	case BP_SHAPE_TAPERED_CAPSULE: {
-		float top = d->a * radial, bottom = d->b * radial, half = d->c * abs_scale.GetY();
-		if (!(top > 0.0f && bottom > 0.0f && half > 0.0f)) {
-			return nullptr;
-		}
-		TaperedCapsuleShapeSettings settings(half, top, bottom);
-		auto                        result = settings.Create();
-		return result.HasError() ? nullptr : RefConst<Shape>(result.Get());
-	}
-	case BP_SHAPE_CONVEX_HULL: {
-		if (!d->points || d->point_count < 4) {
-			return nullptr;
-		}
-		// Jolt takes any number, but the hull of very many points is slow to make and no better for it.
-		uint32_t     count = std::min(d->point_count, 256u), step_count = d->point_count;
-		Array<Vec3>  points;
-		for (uint32_t i = 0; i < count; i++) {
-			uint32_t at = (uint64_t(i) * step_count) / count;
-			Vec3     p  = to_vec(d->points[at]) * scale;
-			if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
+
+	static RefConst<Shape> make_shape(const bp_body_desc* d, bool& is_mesh) {
+		is_mesh = false;
+		Vec3 scale = to_vec(d->scale);
+		Vec3 abs_scale = scale.Abs();
+		for (int i = 0; i < 3; i++) {
+			if (!(abs_scale[i] > 1e-6f) || !finite(abs_scale[i])) {
 				return nullptr;
 			}
-			points.push_back(p);
 		}
-		ConvexHullShapeSettings settings(points);
-		auto                    result = settings.Create();
-		return result.HasError() ? nullptr : RefConst<Shape>(result.Get());
-	}
-	case BP_SHAPE_MESH: {
-		if (!d->mesh) {
-			return nullptr;
+		float radial = abs_scale.GetX(); // Round shapes are scaled by x around and y along.
+		switch (d->shape) {
+		case BP_SHAPE_BOX: {
+			Vec3 half = Vec3(d->a, d->b, d->c) * abs_scale;
+			if (!(half.GetX() > 0.0f && half.GetY() > 0.0f && half.GetZ() > 0.0f)) {
+				return nullptr;
+			}
+			return new BoxShape(half, std::min(cDefaultConvexRadius, half.ReduceMin() * 0.5f));
 		}
-		is_mesh = true;
-		if (scale.IsClose(Vec3::sReplicate(1.0f), 1e-12f)) {
-			return d->mesh->shape;
+		case BP_SHAPE_SPHERE:
+			return (d->a * radial > 0.0f) ? RefConst<Shape>(new SphereShape(d->a * radial)) : nullptr;
+		case BP_SHAPE_ELLIPSOID: {
+			Vec3 radii = Vec3(d->a, d->b, d->c) * abs_scale;
+			if (!(radii.GetX() > 0.0f && radii.GetY() > 0.0f && radii.GetZ() > 0.0f)) {
+				return nullptr;
+			}
+			return new ellipsoid_shape(radii);
 		}
-		return new ScaledShape(d->mesh->shape, scale);
+		case BP_SHAPE_CAPSULE:
+			return (d->a * radial > 0.0f && d->b * abs_scale.GetY() > 0.0f) ? RefConst<Shape>(new CapsuleShape(d->b * abs_scale.GetY(), d->a * radial)) : nullptr;
+		case BP_SHAPE_CYLINDER: {
+			float half = d->b * abs_scale.GetY(), r = d->a * radial;
+			return (half > 0.0f && r > 0.0f) ? RefConst<Shape>(new CylinderShape(half, r, std::min(cDefaultConvexRadius, std::min(half, r) * 0.5f))) : nullptr;
+		}
+		case BP_SHAPE_TAPERED_CAPSULE: {
+			float top = d->a * radial, bottom = d->b * radial, half = d->c * abs_scale.GetY();
+			if (!(top > 0.0f && bottom > 0.0f && half > 0.0f)) {
+				return nullptr;
+			}
+			TaperedCapsuleShapeSettings settings(half, top, bottom);
+			auto result = settings.Create();
+			return result.HasError() ? nullptr : RefConst<Shape>(result.Get());
+		}
+		case BP_SHAPE_CONVEX_HULL: {
+			if (!d->points || d->point_count < 4) {
+				return nullptr;
+			}
+			// Jolt takes any number, but the hull of very many points is slow to make and no better for it.
+			uint32_t count = std::min(d->point_count, 256u), step_count = d->point_count;
+			Array<Vec3> points;
+			for (uint32_t i = 0; i < count; i++) {
+				uint32_t at = (uint64_t(i) * step_count) / count;
+				Vec3 p = to_vec(d->points[at]) * scale;
+				if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
+					return nullptr;
+				}
+				points.push_back(p);
+			}
+			ConvexHullShapeSettings settings(points);
+			auto result = settings.Create();
+			return result.HasError() ? nullptr : RefConst<Shape>(result.Get());
+		}
+		case BP_SHAPE_MESH: {
+			if (!d->mesh) {
+				return nullptr;
+			}
+			is_mesh = true;
+			if (scale.IsClose(Vec3::sReplicate(1.0f), 1e-12f)) {
+				return d->mesh->shape;
+			}
+			return new ScaledShape(d->mesh->shape, scale);
+		}
+		}
+		return nullptr;
 	}
-	}
-	return nullptr;
-}
 
-static EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular)
-{
-	uint8_t all = 0b111111, locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
-	return EAllowedDOFs(all & ~locked);
-}
+	static EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular) {
+		uint8_t all = 0b111111, locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
+		return EAllowedDOFs(all & ~locked);
+	}
 } // namespace blitzphysics::simulation
 
 extern "C" {
-BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads)
-{
-	if (max_bodies == 0) {
-		max_bodies = 10240;
-	}
-	max_bodies = std::min(max_bodies, 1u << 20);
-	jolt_acquire();
-	bp_sim* sim = new bp_sim();
-	sim->jobs   = jobs_acquire(threads);
-	sim->infos.assign(max_bodies, body_info{});
-	sim->listener.infos = &sim->infos;
-	// The pairs and constraints are what Jolt asks to be at least a few times the bodies.
-	uint32_t max_pairs = std::max(65536u, max_bodies * 4), max_contacts = std::max(10240u, max_bodies * 2);
-	// The scratch memory of a step. Jolt takes the whole contact constraint buffer out of it on every step, contacts or not: 480
-	// bytes and a 4 byte index per contact the world can hold. The islands and their splits add up to 20 bytes per contact, and each
-	// body its island, continuous collision and split data. A step that needs more than this (very many joints) takes the rest from
-	// the heap instead of aborting the program.
-	size_t scratch = (size_t(1) << 20) + size_t(max_contacts) * 512 + size_t(max_bodies) * 256;
-	sim->temp      = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(scratch));
-	sim->system.Init(max_bodies, 0, max_pairs, max_contacts, sim->layers, sim->object_vs_broad, sim->pairs);
-	sim->system.SetContactListener(&sim->listener);
-	bp_sim_settings_preset(0, &sim->settings);
-	apply_settings(sim);
-	sim->system.SetGravity(Vec3(0, -9.81f, 0));
-	return sim;
-}
-
-BP_API void bp_sim_destroy(bp_sim* sim)
-{
-	if (!sim) {
-		return;
-	}
-	for (auto& entry : sim->constraints) {
-		sim->system.RemoveConstraint(entry.second.constraint);
-	}
-	sim->constraints.clear();
-	for (auto& entry : sim->bodies) {
-		sim->system.GetBodyInterface().RemoveBody(entry.second.id);
-		sim->system.GetBodyInterface().DestroyBody(entry.second.id);
-		release_mesh(entry.second.mesh);
-	}
-	sim->bodies.clear();
-	delete sim;
-	jobs_release();
-	jolt_release();
-}
-
-BP_API uint32_t bp_sim_body_count(const bp_sim* sim) { return sim ? uint32_t(sim->bodies.size()) : 0; }
-
-BP_API uint32_t bp_sim_settings_preset(uint32_t preset, bp_sim_settings* s)
-{
-	if (!s || preset > 2) {
-		return 0;
-	}
-	s->velocity_steps       = 10;
-	s->position_steps       = 2;
-	s->baumgarte            = 0.2f;
-	s->speculative_distance = 0.02f;
-	s->penetration_slop     = 0.02f;
-	s->allow_sleeping       = 1;
-	s->sleep_velocity       = 0.03f;
-	s->sleep_time           = 0.5f;
-	s->deterministic        = 1;
-	s->substeps             = 1;
-	s->continuous_default   = 0;
-	if (preset == 1) {
-		s->velocity_steps = 4;
-		s->position_steps = 1;
-		s->sleep_velocity = 0.06f;
-	} else if (preset == 2) {
-		s->velocity_steps     = 16;
-		s->position_steps     = 4;
-		s->substeps           = 2;
-		s->continuous_default = 1;
-	}
-	return 1;
-}
-
-BP_API void bp_sim_get_settings(const bp_sim* sim, bp_sim_settings* settings)
-{
-	if (sim && settings) {
-		*settings = sim->settings;
-	}
-}
-
-BP_API void bp_sim_set_settings(bp_sim* sim, const bp_sim_settings* settings)
-{
-	if (!sim || !settings) {
-		return;
-	}
-	sim->settings = *settings;
-	// Nothing that Jolt asserts on: at least one step each, and positive distances.
-	sim->settings.velocity_steps = std::max(1u, sim->settings.velocity_steps);
-	sim->settings.position_steps = std::max(1u, sim->settings.position_steps);
-	sim->settings.substeps       = std::max(1u, std::min(sim->settings.substeps, 16u));
-	apply_settings(sim);
-}
-
-BP_API void bp_sim_set_gravity(bp_sim* sim, bp_vector3 gravity)
-{
-	if (sim) {
-		sim->system.SetGravity(to_vec(gravity));
-	}
-}
-
-BP_API void bp_sim_get_gravity(const bp_sim* sim, bp_vector3* gravity)
-{
-	if (sim) {
-		*gravity = from_vec(sim->system.GetGravity());
-	}
-}
-
-BP_API void bp_body_desc_default(bp_body_desc* d)
-{
-	*d = bp_body_desc{};
-	d->shape = BP_SHAPE_BOX;
-	d->a = d->b = d->c = 0.5f;
-	d->motion = BP_DYNAMIC;
-	d->rotation = { 0.0f, 0.0f, 0.0f, 1.0f };
-	d->scale    = { 1.0f, 1.0f, 1.0f };
-	d->mass = 1.0f;
-	d->friction = 0.2f;
-	d->restitution = 0.0f;
-	d->linear_damping = 0.05f;
-	d->angular_damping = 0.05f;
-	d->gravity_scale = 1.0f;
-	d->mask = ~uint64_t(0);
-	d->allow_sleeping = 1;
-}
-
-BP_API bp_body bp_sim_body_create(bp_sim* sim, const bp_body_desc* d)
-{
-	if (!sim || !d || (d->motion > BP_DYNAMIC) || (d->layer > 63) || (sim->bodies.size() >= sim->infos.size())) {
-		return 0;
-	}
-	bool            is_mesh = false;
-	RefConst<Shape> shape   = make_shape(d, is_mesh);
-	if (!shape || (is_mesh && d->motion == BP_DYNAMIC)) {
-		return 0;
-	}
-	if ((d->motion == BP_DYNAMIC) && !(d->mass > 0.0f && finite(d->mass))) {
-		return 0;
-	}
-	EAllowedDOFs dofs = allowed_dofs(d->lock_linear, d->lock_angular);
-	if (uint8_t(dofs) == 0) {
-		return 0;
-	}
-	Vec3 position = to_vec(d->position);
-	if (!finite(position.GetX()) || !finite(position.GetY()) || !finite(position.GetZ())) {
-		return 0;
+	BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads) {
+		if (max_bodies == 0) {
+			max_bodies = 10240;
+		}
+		max_bodies = std::min(max_bodies, 1u << 20);
+		jolt_acquire();
+		bp_sim* sim = new bp_sim();
+		sim->jobs = jobs_acquire(threads);
+		sim->infos.assign(max_bodies, body_info{});
+		sim->listener.infos = &sim->infos;
+		// The pairs and constraints are what Jolt asks to be at least a few times the bodies.
+		uint32_t max_pairs = std::max(65536u, max_bodies * 4), max_contacts = std::max(10240u, max_bodies * 2);
+		// The scratch memory of a step. Jolt takes the whole contact constraint buffer out of it on every step, contacts or not: 480
+		// bytes and a 4 byte index per contact the world can hold. The islands and their splits add up to 20 bytes per contact, and each
+		// body its island, continuous collision and split data. A step that needs more than this (very many joints) takes the rest from
+		// the heap instead of aborting the program.
+		size_t scratch = (size_t(1) << 20) + size_t(max_contacts) * 512 + size_t(max_bodies) * 256;
+		sim->temp = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(scratch));
+		sim->system.Init(max_bodies, 0, max_pairs, max_contacts, sim->layers, sim->object_vs_broad, sim->pairs);
+		sim->system.SetContactListener(&sim->listener);
+		bp_sim_settings_preset(0, &sim->settings);
+		apply_settings(sim);
+		sim->system.SetGravity(Vec3(0, -9.81f, 0));
+		return sim;
 	}
 
-	float mass = (d->mass > 0.0f && finite(d->mass)) ? d->mass : 1.0f;
-	BodyCreationSettings settings(shape, RVec3(position), to_quat(d->rotation), to_motion(d->motion), (d->motion == BP_STATIC) ? layer_static : layer_moving);
-	settings.mUserData = d->user;
-	settings.mFriction = d->friction;
-	settings.mRestitution = d->restitution;
-	settings.mLinearDamping = std::max(0.0f, d->linear_damping);
-	settings.mAngularDamping = std::max(0.0f, d->angular_damping);
-	settings.mGravityFactor = d->gravity_scale;
-	settings.mIsSensor = d->sensor != 0;
-	settings.mAllowSleeping = d->allow_sleeping != 0;
-	settings.mAllowedDOFs = dofs;
-	settings.mAllowDynamicOrKinematic = true; // So that the motion can be changed later (a mesh may become kinematic, never dynamic).
-	bool continuous = (d->continuous == 1) || ((d->continuous == 0) && sim->settings.continuous_default);
-	settings.mMotionQuality = (continuous && d->motion == BP_DYNAMIC) ? EMotionQuality::LinearCast : EMotionQuality::Discrete;
-	if (is_mesh) {
-		// A mesh has no mass of its own, and cannot be dynamic: the numbers are only asked for.
-		settings.mOverrideMassProperties          = EOverrideMassProperties::MassAndInertiaProvided;
-		settings.mMassPropertiesOverride.mMass    = 1.0f;
-		settings.mMassPropertiesOverride.mInertia = Mat44::sIdentity();
-	} else {
-		settings.mOverrideMassProperties       = EOverrideMassProperties::CalculateInertia;
-		settings.mMassPropertiesOverride.mMass = mass;
+	BP_API void bp_sim_destroy(bp_sim* sim) {
+		if (!sim) {
+			return;
+		}
+		for (auto& entry : sim->constraints) {
+			sim->system.RemoveConstraint(entry.second.constraint);
+		}
+		sim->constraints.clear();
+		for (auto& entry : sim->bodies) {
+			sim->system.GetBodyInterface().RemoveBody(entry.second.id);
+			sim->system.GetBodyInterface().DestroyBody(entry.second.id);
+			release_mesh(entry.second.mesh);
+		}
+		sim->bodies.clear();
+		delete sim;
+		jobs_release();
+		jolt_release();
 	}
 
-	BodyInterface& bodies = sim->system.GetBodyInterface();
-	Body*          body   = bodies.CreateBody(settings);
-	if (!body) {
-		return 0;
+	BP_API uint32_t bp_sim_body_count(const bp_sim* sim) {
+		return sim ? uint32_t(sim->bodies.size()) : 0;
 	}
-	bodies.AddBody(body->GetID(), (d->motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
 
-	sim_body entry;
-	entry.id      = body->GetID();
-	entry.mesh    = d->mesh;
-	entry.is_mesh = is_mesh;
-	entry.motion  = d->motion;
-	entry.mass    = mass;
-	entry.prev_position = RVec3(position);
-	entry.prev_rotation = to_quat(d->rotation);
-	if (entry.mesh) {
-		entry.mesh->users.fetch_add(1);
+	BP_API uint32_t bp_sim_settings_preset(uint32_t preset, bp_sim_settings* s) {
+		if (!s || preset > 2) {
+			return 0;
+		}
+		s->velocity_steps = 10;
+		s->position_steps = 2;
+		s->baumgarte = 0.2f;
+		s->speculative_distance = 0.02f;
+		s->penetration_slop = 0.02f;
+		s->allow_sleeping = 1;
+		s->sleep_velocity = 0.03f;
+		s->sleep_time = 0.5f;
+		s->deterministic = 1;
+		s->substeps = 1;
+		s->continuous_default = 0;
+		if (preset == 1) {
+			s->velocity_steps = 4;
+			s->position_steps = 1;
+			s->sleep_velocity = 0.06f;
+		} else if (preset == 2) {
+			s->velocity_steps = 16;
+			s->position_steps = 4;
+			s->substeps = 2;
+			s->continuous_default = 1;
+		}
+		return 1;
 	}
-	body_info& info = sim->infos[entry.id.GetIndex()];
-	info.mask       = d->mask;
-	info.layer      = d->layer;
-	info.report     = d->report_contacts != 0;
-	info.used       = true;
-	uint32_t handle = entry.id.GetIndexAndSequenceNumber();
-	sim->bodies.emplace(handle, entry);
-	return handle;
-}
 
-BP_API void bp_sim_body_destroy(bp_sim* sim, bp_body body)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	for (auto it = sim->constraints.begin(); it != sim->constraints.end();) { // A constraint must not outlive its bodies.
-		if (it->second.a == body || it->second.b == body) {
-			sim->system.RemoveConstraint(it->second.constraint);
-			it = sim->constraints.erase(it);
-		} else {
-			++it;
+	BP_API void bp_sim_get_settings(const bp_sim* sim, bp_sim_settings* settings) {
+		if (sim && settings) {
+			*settings = sim->settings;
 		}
 	}
-	sim->system.GetBodyInterface().RemoveBody(b->id);
-	sim->system.GetBodyInterface().DestroyBody(b->id);
-	sim->infos[b->id.GetIndex()] = body_info{};
-	release_mesh(b->mesh);
-	// The contacts that were collected do not name a body that is no longer there.
-	{
+
+	BP_API void bp_sim_set_settings(bp_sim* sim, const bp_sim_settings* settings) {
+		if (!sim || !settings) {
+			return;
+		}
+		sim->settings = *settings;
+		// Nothing that Jolt asserts on: at least one step each, and positive distances.
+		sim->settings.velocity_steps = std::max(1u, sim->settings.velocity_steps);
+		sim->settings.position_steps = std::max(1u, sim->settings.position_steps);
+		sim->settings.substeps = std::max(1u, std::min(sim->settings.substeps, 16u));
+		apply_settings(sim);
+	}
+
+	BP_API void bp_sim_set_gravity(bp_sim* sim, bp_vector3 gravity) {
+		if (sim) {
+			sim->system.SetGravity(to_vec(gravity));
+		}
+	}
+
+	BP_API void bp_sim_get_gravity(const bp_sim* sim, bp_vector3* gravity) {
+		if (sim) {
+			*gravity = from_vec(sim->system.GetGravity());
+		}
+	}
+
+	BP_API void bp_body_desc_default(bp_body_desc* d) {
+		*d = bp_body_desc{};
+		d->shape = BP_SHAPE_BOX;
+		d->a = d->b = d->c = 0.5f;
+		d->motion = BP_DYNAMIC;
+		d->rotation = {0.0f, 0.0f, 0.0f, 1.0f};
+		d->scale = {1.0f, 1.0f, 1.0f};
+		d->mass = 1.0f;
+		d->friction = 0.2f;
+		d->restitution = 0.0f;
+		d->linear_damping = 0.05f;
+		d->angular_damping = 0.05f;
+		d->gravity_scale = 1.0f;
+		d->mask = ~uint64_t(0);
+		d->allow_sleeping = 1;
+	}
+
+	BP_API bp_body bp_sim_body_create(bp_sim* sim, const bp_body_desc* d) {
+		if (!sim || !d || (d->motion > BP_DYNAMIC) || (d->layer > 63) || (sim->bodies.size() >= sim->infos.size())) {
+			return 0;
+		}
+		bool is_mesh = false;
+		RefConst<Shape> shape = make_shape(d, is_mesh);
+		if (!shape || (is_mesh && d->motion == BP_DYNAMIC)) {
+			return 0;
+		}
+		if ((d->motion == BP_DYNAMIC) && !(d->mass > 0.0f && finite(d->mass))) {
+			return 0;
+		}
+		EAllowedDOFs dofs = allowed_dofs(d->lock_linear, d->lock_angular);
+		if (uint8_t(dofs) == 0) {
+			return 0;
+		}
+		Vec3 position = to_vec(d->position);
+		if (!finite(position.GetX()) || !finite(position.GetY()) || !finite(position.GetZ())) {
+			return 0;
+		}
+
+		float mass = (d->mass > 0.0f && finite(d->mass)) ? d->mass : 1.0f;
+		BodyCreationSettings settings(shape, RVec3(position), to_quat(d->rotation), to_motion(d->motion), (d->motion == BP_STATIC) ? layer_static : layer_moving);
+		settings.mUserData = d->user;
+		settings.mFriction = d->friction;
+		settings.mRestitution = d->restitution;
+		settings.mLinearDamping = std::max(0.0f, d->linear_damping);
+		settings.mAngularDamping = std::max(0.0f, d->angular_damping);
+		settings.mGravityFactor = d->gravity_scale;
+		settings.mIsSensor = d->sensor != 0;
+		settings.mAllowSleeping = d->allow_sleeping != 0;
+		settings.mAllowedDOFs = dofs;
+		settings.mAllowDynamicOrKinematic = true; // So that the motion can be changed later (a mesh may become kinematic, never dynamic).
+		bool continuous = (d->continuous == 1) || ((d->continuous == 0) && sim->settings.continuous_default);
+		settings.mMotionQuality = (continuous && d->motion == BP_DYNAMIC) ? EMotionQuality::LinearCast : EMotionQuality::Discrete;
+		if (is_mesh) {
+			// A mesh has no mass of its own, and cannot be dynamic: the numbers are only asked for.
+			settings.mOverrideMassProperties = EOverrideMassProperties::MassAndInertiaProvided;
+			settings.mMassPropertiesOverride.mMass = 1.0f;
+			settings.mMassPropertiesOverride.mInertia = Mat44::sIdentity();
+		} else {
+			settings.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+			settings.mMassPropertiesOverride.mMass = mass;
+		}
+
+		BodyInterface& bodies = sim->system.GetBodyInterface();
+		Body* body = bodies.CreateBody(settings);
+		if (!body) {
+			return 0;
+		}
+		bodies.AddBody(body->GetID(), (d->motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
+
+		sim_body entry;
+		entry.id = body->GetID();
+		entry.mesh = d->mesh;
+		entry.is_mesh = is_mesh;
+		entry.motion = d->motion;
+		entry.mass = mass;
+		entry.prev_position = RVec3(position);
+		entry.prev_rotation = to_quat(d->rotation);
+		if (entry.mesh) {
+			entry.mesh->users.fetch_add(1);
+		}
+		body_info& info = sim->infos[entry.id.GetIndex()];
+		info.mask = d->mask;
+		info.layer = d->layer;
+		info.report = d->report_contacts != 0;
+		info.used = true;
+		uint32_t handle = entry.id.GetIndexAndSequenceNumber();
+		sim->bodies.emplace(handle, entry);
+		return handle;
+	}
+
+	BP_API void bp_sim_body_destroy(bp_sim* sim, bp_body body) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		for (auto it = sim->constraints.begin(); it != sim->constraints.end();) { // A constraint must not outlive its bodies.
+			if (it->second.a == body || it->second.b == body) {
+				sim->system.RemoveConstraint(it->second.constraint);
+				it = sim->constraints.erase(it);
+			} else {
+				++it;
+			}
+		}
+		sim->system.GetBodyInterface().RemoveBody(b->id);
+		sim->system.GetBodyInterface().DestroyBody(b->id);
+		sim->infos[b->id.GetIndex()] = body_info{};
+		release_mesh(b->mesh);
+		// The contacts that were collected do not name a body that is no longer there.
+		{
+			std::lock_guard<std::mutex> guard(sim->listener.lock);
+			for (auto it = sim->listener.pairs.begin(); it != sim->listener.pairs.end();) {
+				it = (it->first.first == body || it->first.second == body) ? sim->listener.pairs.erase(it) : std::next(it);
+			}
+			sim->listener.listed = false;
+		}
+		sim->bodies.erase(body);
+	}
+
+	BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, bp_vector3* position, bp_quaternion* rotation) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		RVec3 p;
+		Quat q;
+		sim->system.GetBodyInterface().GetPositionAndRotation(b->id, p, q);
+		*position = from_vec(Vec3(p));
+		*rotation = from_quat(q);
+	}
+
+	BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, bp_vector3* position, bp_quaternion* rotation) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		RVec3 p;
+		Quat q;
+		sim->system.GetBodyInterface().GetPositionAndRotation(b->id, p, q);
+		alpha = std::max(0.0f, std::min(1.0f, alpha));
+		if (b->motion != BP_STATIC && alpha < 1.0f) {
+			p = b->prev_position + (p - b->prev_position) * alpha;
+			q = b->prev_rotation.SLERP(q, alpha);
+		}
+		*position = from_vec(Vec3(p));
+		*rotation = from_quat(q);
+	}
+
+	BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		RVec3 p(to_vec(position));
+		Quat q = to_quat(rotation);
+		if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
+			return;
+		}
+		BodyInterface& bodies = sim->system.GetBodyInterface();
+		if ((b->motion == BP_KINEMATIC) && !teleport) {
+			b->pending = true;
+			b->target_position = p;
+			b->target_rotation = q;
+			return;
+		}
+		b->pending = false;
+		bodies.SetPositionAndRotation(b->id, p, q, (b->motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
+		b->prev_position = p;
+		b->prev_rotation = q;
+	}
+
+	BP_API void bp_sim_body_set_motion(bp_sim* sim, bp_body body, uint32_t motion) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b || (motion > BP_DYNAMIC) || (motion == b->motion) || (b->is_mesh && motion == BP_DYNAMIC)) {
+			return;
+		}
+		BodyInterface& bodies = sim->system.GetBodyInterface();
+		bodies.SetObjectLayer(b->id, (motion == BP_STATIC) ? layer_static : layer_moving);
+		bodies.SetMotionType(b->id, to_motion(motion), (motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
+		b->motion = motion;
+		b->pending = false;
+		RVec3 p;
+		Quat q;
+		bodies.GetPositionAndRotation(b->id, p, q);
+		b->prev_position = p;
+		b->prev_rotation = q;
+	}
+
+	BP_API void bp_sim_body_set_mass(bp_sim* sim, bp_body body, float mass) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b || b->is_mesh || !(mass > 0.0f) || !finite(mass)) {
+			return;
+		}
+		BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
+		if (lock.Succeeded() && lock.GetBody().GetMotionPropertiesUnchecked()) {
+			lock.GetBody().GetMotionPropertiesUnchecked()->ScaleToMass(mass);
+			b->mass = mass;
+		}
+	}
+
+	BP_API void bp_sim_body_set_material(bp_sim* sim, bp_body body, float friction, float restitution) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b) {
+			sim->system.GetBodyInterface().SetFriction(b->id, friction);
+			sim->system.GetBodyInterface().SetRestitution(b->id, restitution);
+		}
+	}
+
+	BP_API void bp_sim_body_set_damping(bp_sim* sim, bp_body body, float linear, float angular) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
+		if (lock.Succeeded() && lock.GetBody().GetMotionPropertiesUnchecked()) {
+			lock.GetBody().GetMotionPropertiesUnchecked()->SetLinearDamping(std::max(0.0f, linear));
+			lock.GetBody().GetMotionPropertiesUnchecked()->SetAngularDamping(std::max(0.0f, angular));
+		}
+	}
+
+	BP_API void bp_sim_body_set_gravity_scale(bp_sim* sim, bp_body body, float scale) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b) {
+			sim->system.GetBodyInterface().SetGravityFactor(b->id, scale);
+		}
+	}
+
+	BP_API void bp_sim_body_set_layer(bp_sim* sim, bp_body body, uint32_t layer, uint64_t mask) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && layer <= 63) {
+			body_info& info = sim->infos[b->id.GetIndex()];
+			info.layer = layer;
+			info.mask = mask;
+		}
+	}
+
+	BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int sensor) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b) {
+			sim->system.GetBodyInterface().SetIsSensor(b->id, sensor != 0);
+		}
+	}
+
+	BP_API void bp_sim_body_set_continuous(bp_sim* sim, bp_body body, uint32_t continuous) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b) {
+			bool on = (continuous == 1) || ((continuous == 0) && sim->settings.continuous_default);
+			sim->system.GetBodyInterface().SetMotionQuality(b->id, on ? EMotionQuality::LinearCast : EMotionQuality::Discrete);
+		}
+	}
+
+	BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int allow) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (!b) {
+			return;
+		}
+		BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
+		if (lock.Succeeded()) {
+			lock.GetBody().SetAllowSleeping(allow != 0);
+		}
+	}
+
+	BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int report) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b) {
+			sim->infos[b->id.GetIndex()].report = report != 0;
+		}
+	}
+
+	BP_API void bp_sim_body_wake(bp_sim* sim, bp_body body) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion != BP_STATIC) {
+			sim->system.GetBodyInterface().ActivateBody(b->id);
+		}
+	}
+
+	BP_API int bp_sim_body_is_awake(const bp_sim* sim, bp_body body) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		return (b && sim->system.GetBodyInterface().IsActive(b->id)) ? 1 : 0;
+	}
+
+	BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, bp_vector3 linear, bp_vector3 angular) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion != BP_STATIC) {
+			sim->system.GetBodyInterface().SetLinearAndAngularVelocity(b->id, to_vec(linear), to_vec(angular));
+		}
+	}
+
+	BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		Vec3 l = Vec3::sZero(), a = Vec3::sZero();
+		if (b && b->motion != BP_STATIC) {
+			l = sim->system.GetBodyInterface().GetLinearVelocity(b->id);
+			a = sim->system.GetBodyInterface().GetAngularVelocity(b->id);
+		}
+		*linear = from_vec(l);
+		*angular = from_vec(a);
+	}
+
+	BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, bp_vector3 force, const bp_vector3* point) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion == BP_DYNAMIC) {
+			if (point) {
+				sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), RVec3(to_vec(*point)));
+			} else {
+				sim->system.GetBodyInterface().AddForce(b->id, to_vec(force));
+			}
+		}
+	}
+
+	BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, bp_vector3 torque) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion == BP_DYNAMIC) {
+			sim->system.GetBodyInterface().AddTorque(b->id, to_vec(torque));
+		}
+	}
+
+	BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse, const bp_vector3* point) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion == BP_DYNAMIC) {
+			if (point) {
+				sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), RVec3(to_vec(*point)));
+			} else {
+				sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse));
+			}
+		}
+	}
+
+	BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse) {
+		sim_body* b = sim ? find(sim, body) : nullptr;
+		if (b && b->motion == BP_DYNAMIC) {
+			sim->system.GetBodyInterface().AddAngularImpulse(b->id, to_vec(impulse));
+		}
+	}
+
+	static float constraint_force(TwoBodyConstraint* c, uint32_t kind, float dt) {
+		float impulse = 0.0f;
+		switch (kind) {
+		case BP_CONSTRAINT_FIXED:
+			impulse = static_cast<FixedConstraint*>(c)->GetTotalLambdaPosition().Length();
+			break;
+		case BP_CONSTRAINT_POINT:
+			impulse = static_cast<PointConstraint*>(c)->GetTotalLambdaPosition().Length();
+			break;
+		case BP_CONSTRAINT_HINGE:
+			impulse = static_cast<HingeConstraint*>(c)->GetTotalLambdaPosition().Length();
+			break;
+		case BP_CONSTRAINT_SLIDER:
+			impulse = static_cast<SliderConstraint*>(c)->GetTotalLambdaPosition().Length();
+			break;
+		case BP_CONSTRAINT_DISTANCE:
+			impulse = std::fabs(static_cast<DistanceConstraint*>(c)->GetTotalLambdaPosition());
+			break;
+		case BP_CONSTRAINT_CONE:
+			impulse = static_cast<ConeConstraint*>(c)->GetTotalLambdaPosition().Length();
+			break;
+		}
+		return impulse / dt;
+	}
+
+	static void break_constraints(bp_sim* sim, float dt) {
+		for (auto& entry : sim->constraints) { // In the order of the numbers.
+			sim_constraint& c = entry.second;
+			if (c.break_force > 0.0f && !c.broken && c.constraint->GetEnabled() && constraint_force(c.constraint.GetPtr(), c.kind, dt) > c.break_force) {
+				c.constraint->SetEnabled(false);
+				c.broken = true;
+			}
+		}
+	}
+
+	BP_API void bp_sim_step(bp_sim* sim, float dt) {
+		if (!sim || !(dt > 0.0f) || !finite(dt)) {
+			return;
+		}
+		BodyInterface& bodies = sim->system.GetBodyInterface();
+		// Where everything is now is where it was at the start of this step, for the interpolated transform.
+		for (auto& entry : sim->bodies) {
+			sim_body& b = entry.second;
+			if (b.motion == BP_STATIC) {
+				continue;
+			}
+			bodies.GetPositionAndRotation(b.id, b.prev_position, b.prev_rotation);
+			if (b.pending) {
+				bodies.MoveKinematic(b.id, b.target_position, b.target_rotation, dt);
+				b.pending = false;
+			}
+		}
+		sim->system.Update(dt, int(sim->settings.substeps), sim->temp.get(), sim->jobs);
+		break_constraints(sim, dt / float(std::max<uint32_t>(1, sim->settings.substeps)));
+		{
+			std::lock_guard<std::mutex> guard(sim->listener.lock);
+			sim->listener.listed = false;
+		}
+	}
+
+	static void list_contacts(const bp_sim* const_sim) {
+		bp_sim* sim = const_cast<bp_sim*>(const_sim);
 		std::lock_guard<std::mutex> guard(sim->listener.lock);
-		for (auto it = sim->listener.pairs.begin(); it != sim->listener.pairs.end();) {
-			it = (it->first.first == body || it->first.second == body) ? sim->listener.pairs.erase(it) : std::next(it);
-		}
-		sim->listener.listed = false;
-	}
-	sim->bodies.erase(body);
-}
-
-BP_API void bp_sim_body_get_transform(const bp_sim* sim, bp_body body, bp_vector3* position, bp_quaternion* rotation)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	RVec3 p;
-	Quat  q;
-	sim->system.GetBodyInterface().GetPositionAndRotation(b->id, p, q);
-	*position = from_vec(Vec3(p));
-	*rotation = from_quat(q);
-}
-
-BP_API void bp_sim_body_get_transform_interpolated(const bp_sim* sim, bp_body body, float alpha, bp_vector3* position, bp_quaternion* rotation)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	RVec3 p;
-	Quat  q;
-	sim->system.GetBodyInterface().GetPositionAndRotation(b->id, p, q);
-	alpha = std::max(0.0f, std::min(1.0f, alpha));
-	if (b->motion != BP_STATIC && alpha < 1.0f) {
-		p = b->prev_position + (p - b->prev_position) * alpha;
-		q = b->prev_rotation.SLERP(q, alpha);
-	}
-	*position = from_vec(Vec3(p));
-	*rotation = from_quat(q);
-}
-
-BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	RVec3 p(to_vec(position));
-	Quat  q = to_quat(rotation);
-	if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
-		return;
-	}
-	BodyInterface& bodies = sim->system.GetBodyInterface();
-	if ((b->motion == BP_KINEMATIC) && !teleport) {
-		b->pending         = true;
-		b->target_position = p;
-		b->target_rotation = q;
-		return;
-	}
-	b->pending = false;
-	bodies.SetPositionAndRotation(b->id, p, q, (b->motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
-	b->prev_position = p;
-	b->prev_rotation = q;
-}
-
-BP_API void bp_sim_body_set_motion(bp_sim* sim, bp_body body, uint32_t motion)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b || (motion > BP_DYNAMIC) || (motion == b->motion) || (b->is_mesh && motion == BP_DYNAMIC)) {
-		return;
-	}
-	BodyInterface& bodies = sim->system.GetBodyInterface();
-	bodies.SetObjectLayer(b->id, (motion == BP_STATIC) ? layer_static : layer_moving);
-	bodies.SetMotionType(b->id, to_motion(motion), (motion == BP_STATIC) ? EActivation::DontActivate : EActivation::Activate);
-	b->motion  = motion;
-	b->pending = false;
-	RVec3 p;
-	Quat  q;
-	bodies.GetPositionAndRotation(b->id, p, q);
-	b->prev_position = p;
-	b->prev_rotation = q;
-}
-
-BP_API void bp_sim_body_set_mass(bp_sim* sim, bp_body body, float mass)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b || b->is_mesh || !(mass > 0.0f) || !finite(mass)) {
-		return;
-	}
-	BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
-	if (lock.Succeeded() && lock.GetBody().GetMotionPropertiesUnchecked()) {
-		lock.GetBody().GetMotionPropertiesUnchecked()->ScaleToMass(mass);
-		b->mass = mass;
-	}
-}
-
-BP_API void bp_sim_body_set_material(bp_sim* sim, bp_body body, float friction, float restitution)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b) {
-		sim->system.GetBodyInterface().SetFriction(b->id, friction);
-		sim->system.GetBodyInterface().SetRestitution(b->id, restitution);
-	}
-}
-
-BP_API void bp_sim_body_set_damping(bp_sim* sim, bp_body body, float linear, float angular)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
-	if (lock.Succeeded() && lock.GetBody().GetMotionPropertiesUnchecked()) {
-		lock.GetBody().GetMotionPropertiesUnchecked()->SetLinearDamping(std::max(0.0f, linear));
-		lock.GetBody().GetMotionPropertiesUnchecked()->SetAngularDamping(std::max(0.0f, angular));
-	}
-}
-
-BP_API void bp_sim_body_set_gravity_scale(bp_sim* sim, bp_body body, float scale)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b) {
-		sim->system.GetBodyInterface().SetGravityFactor(b->id, scale);
-	}
-}
-
-BP_API void bp_sim_body_set_layer(bp_sim* sim, bp_body body, uint32_t layer, uint64_t mask)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && layer <= 63) {
-		body_info& info = sim->infos[b->id.GetIndex()];
-		info.layer      = layer;
-		info.mask       = mask;
-	}
-}
-
-BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int sensor)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b) {
-		sim->system.GetBodyInterface().SetIsSensor(b->id, sensor != 0);
-	}
-}
-
-BP_API void bp_sim_body_set_continuous(bp_sim* sim, bp_body body, uint32_t continuous)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b) {
-		bool on = (continuous == 1) || ((continuous == 0) && sim->settings.continuous_default);
-		sim->system.GetBodyInterface().SetMotionQuality(b->id, on ? EMotionQuality::LinearCast : EMotionQuality::Discrete);
-	}
-}
-
-BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int allow)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (!b) {
-		return;
-	}
-	BodyLockWrite lock(sim->system.GetBodyLockInterfaceNoLock(), b->id);
-	if (lock.Succeeded()) {
-		lock.GetBody().SetAllowSleeping(allow != 0);
-	}
-}
-
-BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int report)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b) {
-		sim->infos[b->id.GetIndex()].report = report != 0;
-	}
-}
-
-BP_API void bp_sim_body_wake(bp_sim* sim, bp_body body)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion != BP_STATIC) {
-		sim->system.GetBodyInterface().ActivateBody(b->id);
-	}
-}
-
-BP_API int bp_sim_body_is_awake(const bp_sim* sim, bp_body body)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	return (b && sim->system.GetBodyInterface().IsActive(b->id)) ? 1 : 0;
-}
-
-BP_API void bp_sim_body_set_velocity(bp_sim* sim, bp_body body, bp_vector3 linear, bp_vector3 angular)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion != BP_STATIC) {
-		sim->system.GetBodyInterface().SetLinearAndAngularVelocity(b->id, to_vec(linear), to_vec(angular));
-	}
-}
-
-BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	Vec3      l = Vec3::sZero(), a = Vec3::sZero();
-	if (b && b->motion != BP_STATIC) {
-		l = sim->system.GetBodyInterface().GetLinearVelocity(b->id);
-		a = sim->system.GetBodyInterface().GetAngularVelocity(b->id);
-	}
-	*linear  = from_vec(l);
-	*angular = from_vec(a);
-}
-
-BP_API void bp_sim_body_add_force(bp_sim* sim, bp_body body, bp_vector3 force, const bp_vector3* point)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion == BP_DYNAMIC) {
-		if (point) {
-			sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), RVec3(to_vec(*point)));
-		} else {
-			sim->system.GetBodyInterface().AddForce(b->id, to_vec(force));
+		if (!sim->listener.listed) {
+			sim->listener.list.clear();
+			for (const auto& entry : sim->listener.pairs) { // Ordered by the numbers of the bodies.
+				sim->listener.list.push_back(entry.second);
+			}
+			sim->listener.listed = true;
 		}
 	}
-}
 
-BP_API void bp_sim_body_add_torque(bp_sim* sim, bp_body body, bp_vector3 torque)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion == BP_DYNAMIC) {
-		sim->system.GetBodyInterface().AddTorque(b->id, to_vec(torque));
-	}
-}
-
-BP_API void bp_sim_body_add_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse, const bp_vector3* point)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion == BP_DYNAMIC) {
-		if (point) {
-			sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), RVec3(to_vec(*point)));
-		} else {
-			sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse));
+	BP_API uint32_t bp_sim_contact_count(const bp_sim* sim) {
+		if (!sim) {
+			return 0;
 		}
+		list_contacts(sim);
+		return uint32_t(sim->listener.list.size());
 	}
-}
 
-BP_API void bp_sim_body_add_angular_impulse(bp_sim* sim, bp_body body, bp_vector3 impulse)
-{
-	sim_body* b = sim ? find(sim, body) : nullptr;
-	if (b && b->motion == BP_DYNAMIC) {
-		sim->system.GetBodyInterface().AddAngularImpulse(b->id, to_vec(impulse));
-	}
-}
-
-static float constraint_force(TwoBodyConstraint* c, uint32_t kind, float dt)
-{
-	float impulse = 0.0f;
-	switch (kind) {
-	case BP_CONSTRAINT_FIXED: impulse = static_cast<FixedConstraint*>(c)->GetTotalLambdaPosition().Length(); break;
-	case BP_CONSTRAINT_POINT: impulse = static_cast<PointConstraint*>(c)->GetTotalLambdaPosition().Length(); break;
-	case BP_CONSTRAINT_HINGE: impulse = static_cast<HingeConstraint*>(c)->GetTotalLambdaPosition().Length(); break;
-	case BP_CONSTRAINT_SLIDER: impulse = static_cast<SliderConstraint*>(c)->GetTotalLambdaPosition().Length(); break;
-	case BP_CONSTRAINT_DISTANCE: impulse = std::fabs(static_cast<DistanceConstraint*>(c)->GetTotalLambdaPosition()); break;
-	case BP_CONSTRAINT_CONE: impulse = static_cast<ConeConstraint*>(c)->GetTotalLambdaPosition().Length(); break;
-	}
-	return impulse / dt;
-}
-
-static void break_constraints(bp_sim* sim, float dt)
-{
-	for (auto& entry : sim->constraints) { // In the order of the numbers.
-		sim_constraint& c = entry.second;
-		if (c.break_force > 0.0f && !c.broken && c.constraint->GetEnabled() && constraint_force(c.constraint.GetPtr(), c.kind, dt) > c.break_force) {
-			c.constraint->SetEnabled(false);
-			c.broken = true;
+	BP_API void bp_sim_contact_get(const bp_sim* sim, uint32_t index, bp_contact* contact) {
+		if (!sim || !contact) {
+			return;
 		}
+		list_contacts(sim);
+		*contact = (index < sim->listener.list.size()) ? sim->listener.list[index] : bp_contact{};
 	}
-}
 
-BP_API void bp_sim_step(bp_sim* sim, float dt)
-{
-	if (!sim || !(dt > 0.0f) || !finite(dt)) {
-		return;
-	}
-	BodyInterface& bodies = sim->system.GetBodyInterface();
-	// Where everything is now is where it was at the start of this step, for the interpolated transform.
-	for (auto& entry : sim->bodies) {
-		sim_body& b = entry.second;
-		if (b.motion == BP_STATIC) {
-			continue;
+	BP_API void bp_sim_contacts_clear(bp_sim* sim) {
+		if (!sim) {
+			return;
 		}
-		bodies.GetPositionAndRotation(b.id, b.prev_position, b.prev_rotation);
-		if (b.pending) {
-			bodies.MoveKinematic(b.id, b.target_position, b.target_rotation, dt);
-			b.pending = false;
-		}
-	}
-	sim->system.Update(dt, int(sim->settings.substeps), sim->temp.get(), sim->jobs);
-	break_constraints(sim, dt / float(std::max<uint32_t>(1, sim->settings.substeps)));
-	{
 		std::lock_guard<std::mutex> guard(sim->listener.lock);
-		sim->listener.listed = false;
-	}
-}
-
-static void list_contacts(const bp_sim* const_sim)
-{
-	bp_sim*                     sim = const_cast<bp_sim*>(const_sim);
-	std::lock_guard<std::mutex> guard(sim->listener.lock);
-	if (!sim->listener.listed) {
+		sim->listener.pairs.clear();
 		sim->listener.list.clear();
-		for (const auto& entry : sim->listener.pairs) { // Ordered by the numbers of the bodies.
-			sim->listener.list.push_back(entry.second);
+		sim->listener.listed = false;
+	}
+
+	namespace blitzphysics::simulation {
+		// Lets through the bodies of the layers that a query asks for.
+		class query_filter final : public BodyFilter {
+			public:
+			query_filter(const bp_sim* s, uint64_t m, uint32_t f)
+				: sim(s),
+				  mask(m),
+				  flags(f) {}
+
+			bool ShouldCollide(const BodyID& id) const override {
+				return ((mask >> sim->infos[id.GetIndex()].layer) & 1) != 0;
+			}
+
+			bool ShouldCollideLocked(const Body& body) const override {
+				return (flags & BP_QUERY_SENSORS) || !body.IsSensor();
+			}
+
+			const bp_sim* sim;
+			uint64_t mask;
+			uint32_t flags;
+		};
+
+		static void fill_hit(const bp_sim* sim, const Body& body, bp_query_hit* hit) {
+			hit->body = body.GetID().GetIndexAndSequenceNumber();
+			hit->user = body.GetUserData();
+			(void)sim;
 		}
-		sim->listener.listed = true;
-	}
-}
 
-BP_API uint32_t bp_sim_contact_count(const bp_sim* sim)
-{
-	if (!sim) {
-		return 0;
-	}
-	list_contacts(sim);
-	return uint32_t(sim->listener.list.size());
-}
+		static uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uint64_t* out, uint32_t capacity) {
+			std::sort(found.begin(), found.end());
+			found.erase(std::unique(found.begin(), found.end()), found.end());
+			for (uint32_t i = 0; out && i < capacity && i < found.size(); i++) {
+				BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), BodyID(found[i]));
+				out[i] = lock.Succeeded() ? lock.GetBody().GetUserData() : 0;
+			}
+			return uint32_t(found.size());
+		}
+	} // namespace blitzphysics::simulation
 
-BP_API void bp_sim_contact_get(const bp_sim* sim, uint32_t index, bp_contact* contact)
-{
-	if (!sim || !contact) {
-		return;
-	}
-	list_contacts(sim);
-	*contact = (index < sim->listener.list.size()) ? sim->listener.list[index] : bp_contact{};
-}
-
-BP_API void bp_sim_contacts_clear(bp_sim* sim)
-{
-	if (!sim) {
-		return;
-	}
-	std::lock_guard<std::mutex> guard(sim->listener.lock);
-	sim->listener.pairs.clear();
-	sim->listener.list.clear();
-	sim->listener.listed = false;
-}
-
-namespace blitzphysics::simulation {
-// Lets through the bodies of the layers that a query asks for.
-class query_filter final : public BodyFilter {
-	public:
-	query_filter(const bp_sim* s, uint64_t m, uint32_t f) : sim(s), mask(m), flags(f) {}
-	bool ShouldCollide(const BodyID& id) const override { return ((mask >> sim->infos[id.GetIndex()].layer) & 1) != 0; }
-	bool ShouldCollideLocked(const Body& body) const override { return (flags & BP_QUERY_SENSORS) || !body.IsSensor(); }
-
-	const bp_sim* sim;
-	uint64_t      mask;
-	uint32_t      flags;
-};
-
-static void fill_hit(const bp_sim* sim, const Body& body, bp_query_hit* hit)
-{
-	hit->body = body.GetID().GetIndexAndSequenceNumber();
-	hit->user = body.GetUserData();
-	(void)sim;
-}
-
-static uint32_t finish_list(const bp_sim* sim, std::vector<uint32_t>& found, uint64_t* out, uint32_t capacity)
-{
-	std::sort(found.begin(), found.end());
-	found.erase(std::unique(found.begin(), found.end()), found.end());
-	for (uint32_t i = 0; out && i < capacity && i < found.size(); i++) {
-		BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), BodyID(found[i]));
-		out[i] = lock.Succeeded() ? lock.GetBody().GetUserData() : 0;
-	}
-	return uint32_t(found.size());
-}
-} // namespace blitzphysics::simulation
-
-BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit)
-{
-	if (!sim || !hit) {
-		return 0;
-	}
-	Vec3 dir = to_vec(direction);
-	if (!(dir.LengthSq() > 0.0f) || !finite(dir.LengthSq())) {
-		return 0;
-	}
-	RRayCast       ray(RVec3(to_vec(origin)), dir);
-	RayCastResult  result;
-	query_filter   filter(sim, mask, flags);
-	if (!sim->system.GetNarrowPhaseQueryNoLock().CastRay(ray, result, {}, {}, filter)) {
-		return 0;
-	}
-	BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), result.mBodyID);
-	if (!lock.Succeeded()) {
-		return 0;
-	}
-	const Body& body = lock.GetBody();
-	RVec3       point = ray.GetPointOnRay(result.mFraction);
-	Vec3        normal = body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point);
-	fill_hit(sim, body, hit);
-	hit->point    = from_vec(Vec3(point));
-	hit->normal   = from_vec(normal);
-	hit->distance = result.mFraction * dir.Length();
-	return 1;
-}
-
-BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit)
-{
-	if (!sim || !hit) {
-		return 0;
-	}
-	AllHitCollisionCollector<CollidePointCollector> collector;
-	query_filter                                    filter(sim, mask, flags);
-	sim->system.GetNarrowPhaseQueryNoLock().CollidePoint(RVec3(to_vec(point)), collector, {}, {}, filter);
-	if (collector.mHits.empty()) {
-		return 0;
-	}
-	uint32_t best = ~uint32_t(0);
-	for (const auto& h : collector.mHits) {
-		best = std::min(best, h.mBodyID.GetIndexAndSequenceNumber());
-	}
-	BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), BodyID(best));
-	if (!lock.Succeeded()) {
-		return 0;
-	}
-	fill_hit(sim, lock.GetBody(), hit);
-	hit->point    = point;
-	hit->normal   = {};
-	hit->distance = 0.0f;
-	return 1;
-}
-
-BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit)
-{
-	if (!sim || !hit || !finite(size) || !finite(origin) || !finite(direction)) {
-		return 0;
-	}
-	Vec3 dir = to_vec(direction);
-	if (!(dir.LengthSq() > 0.0f)) {
-		return 0;
-	}
-	Ref<Shape> shape;
-	switch (shape_kind) {
-	case BP_SHAPE_SPHERE:
-		if (!(size.x > 0.0f)) {
+	BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+		if (!sim || !hit) {
 			return 0;
 		}
-		shape = new SphereShape(size.x);
-		break;
-	case BP_SHAPE_BOX: {
-		if (!(size.x > 0.0f) || !(size.y > 0.0f) || !(size.z > 0.0f)) {
+		Vec3 dir = to_vec(direction);
+		if (!(dir.LengthSq() > 0.0f) || !finite(dir.LengthSq())) {
 			return 0;
 		}
-		float min_half = std::min(size.x, std::min(size.y, size.z));
-		shape          = new BoxShape(to_vec(size), std::min(cDefaultConvexRadius, min_half * 0.5f));
-		break;
-	}
-	case BP_SHAPE_CAPSULE:
-		if (!(size.x > 0.0f) || !(size.y > 0.0f)) {
+		RRayCast ray(RVec3(to_vec(origin)), dir);
+		RayCastResult result;
+		query_filter filter(sim, mask, flags);
+		if (!sim->system.GetNarrowPhaseQueryNoLock().CastRay(ray, result, {}, {}, filter)) {
 			return 0;
 		}
-		shape = new CapsuleShape(size.y, size.x);
-		break;
-	default:
-		return 0;
-	}
-	RShapeCast                                    cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(*rotation) : Quat::sIdentity(), RVec3(to_vec(origin))), dir);
-	ShapeCastSettings                             settings;
-	settings.mReturnDeepestPoint = false;
-	ClosestHitCollisionCollector<CastShapeCollector> collector;
-	query_filter                                  filter(sim, mask, flags);
-	sim->system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, RVec3::sZero(), collector, {}, {}, filter);
-	if (!collector.HadHit()) {
-		return 0;
-	}
-	const ShapeCastResult& result = collector.mHit;
-	BodyLockRead           lock(sim->system.GetBodyLockInterfaceNoLock(), result.mBodyID2);
-	if (!lock.Succeeded()) {
-		return 0;
-	}
-	fill_hit(sim, lock.GetBody(), hit);
-	Vec3 normal = -result.mPenetrationAxis;
-	normal      = normal.LengthSq() > 0.0f ? normal.Normalized() : Vec3::sZero();
-	hit->point    = from_vec(Vec3(result.mContactPointOn2));
-	hit->normal   = from_vec(normal);
-	hit->distance = result.mFraction * dir.Length();
-	return 1;
-}
-
-static uint32_t overlap(const bp_sim* sim, const Shape* shape, const Vec3& center, const Quat& rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
-{
-	AllHitCollisionCollector<CollideShapeCollector> collector;
-	CollideShapeSettings                            settings;
-	query_filter                                    filter(sim, mask, flags);
-	sim->system.GetNarrowPhaseQueryNoLock().CollideShape(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation, RVec3(center)), settings, RVec3::sZero(), collector, {}, {}, filter);
-	std::vector<uint32_t> found;
-	for (const auto& h : collector.mHits) {
-		found.push_back(h.mBodyID2.GetIndexAndSequenceNumber());
-	}
-	return finish_list(sim, found, out, capacity);
-}
-
-BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, bp_vector3 center, float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
-{
-	if (!sim || !(radius > 0.0f) || !finite(radius)) {
-		return 0;
-	}
-	Ref<Shape> shape = new SphereShape(radius);
-	return overlap(sim, shape, to_vec(center), Quat::sIdentity(), mask, flags, out, capacity);
-}
-
-BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, bp_vector3 center, bp_vector3 half_extents, const bp_quaternion* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity)
-{
-	if (!sim || !(half_extents.x > 0.0f) || !(half_extents.y > 0.0f) || !(half_extents.z > 0.0f)) {
-		return 0;
-	}
-	float min_half = std::min(half_extents.x, std::min(half_extents.y, half_extents.z));
-	Ref<Shape> shape = new BoxShape(to_vec(half_extents), std::min(cDefaultConvexRadius, min_half * 0.5f));
-	return overlap(sim, shape, to_vec(center), rotation ? to_quat(*rotation) : Quat::sIdentity(), mask, flags, out, capacity);
-}
-
-namespace blitzphysics::simulation {
-static sim_constraint* find_constraint(const bp_sim* sim, bp_constraint c)
-{
-	auto found = const_cast<bp_sim*>(sim)->constraints.find(c);
-	return (found == sim->constraints.end()) ? nullptr : &found->second;
-}
-} // namespace blitzphysics::simulation
-
-BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* d)
-{
-	if (!sim || !d || d->kind < BP_CONSTRAINT_FIXED || d->kind > BP_CONSTRAINT_CONE) {
-		return 0;
-	}
-	sim_body *ba = d->a ? find(sim, d->a) : nullptr, *bb = d->b ? find(sim, d->b) : nullptr;
-	if ((d->a && !ba) || (d->b && !bb) || (d->a == d->b)) {
-		return 0;
-	}
-	if ((!ba || ba->motion != BP_DYNAMIC) && (!bb || bb->motion != BP_DYNAMIC)) {
-		return 0; // Nothing would move.
-	}
-	if (!finite(d->point) || !finite(d->point2) || !finite(d->axis)) {
-		return 0;
-	}
-	Vec3 axis = to_vec(d->axis);
-	bool needs_axis = d->kind == BP_CONSTRAINT_HINGE || d->kind == BP_CONSTRAINT_SLIDER || d->kind == BP_CONSTRAINT_CONE;
-	if (needs_axis) {
-		if (!(axis.LengthSq() > 1e-12f)) {
+		BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), result.mBodyID);
+		if (!lock.Succeeded()) {
 			return 0;
 		}
-		axis = axis.Normalized();
+		const Body& body = lock.GetBody();
+		RVec3 point = ray.GetPointOnRay(result.mFraction);
+		Vec3 normal = body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point);
+		fill_hit(sim, body, hit);
+		hit->point = from_vec(Vec3(point));
+		hit->normal = from_vec(normal);
+		hit->distance = result.mFraction * dir.Length();
+		return 1;
 	}
-	RVec3 p1 = RVec3(to_vec(d->point)), p2 = RVec3(to_vec(d->point2));
-	Ref<TwoBodyConstraintSettings> settings;
-	switch (d->kind) {
-	case BP_CONSTRAINT_FIXED: {
-		auto* f = new FixedConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mAutoDetectPoint = true;
-		settings = f;
-		break;
-	}
-	case BP_CONSTRAINT_POINT: {
-		auto* f = new PointConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mPoint1 = f->mPoint2 = p1;
-		settings = f;
-		break;
-	}
-	case BP_CONSTRAINT_HINGE: {
-		auto* f = new HingeConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mPoint1 = f->mPoint2 = p1;
-		f->mHingeAxis1 = f->mHingeAxis2 = axis;
-		f->mNormalAxis1 = f->mNormalAxis2 = axis.GetNormalizedPerpendicular();
-		settings = f;
-		break;
-	}
-	case BP_CONSTRAINT_SLIDER: {
-		auto* f = new SliderConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mAutoDetectPoint = true;
-		f->SetSliderAxis(axis);
-		settings = f;
-		break;
-	}
-	case BP_CONSTRAINT_DISTANCE: {
-		auto* f = new DistanceConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mPoint1 = p2; // Jolt body 1 is b, body 2 is a: motors, limits and angles are those of a relative to b.
-		f->mPoint2 = p1;
-		float lo = std::max(0.0f, d->min), hi = std::max(lo, d->max);
-		f->mMinDistance = lo;
-		f->mMaxDistance = hi;
-		settings = f;
-		break;
-	}
-	default: {
-		auto* f = new ConeConstraintSettings();
-		f->mSpace = EConstraintSpace::WorldSpace;
-		f->mPoint1 = f->mPoint2 = p1;
-		f->mTwistAxis1 = f->mTwistAxis2 = axis;
-		f->mHalfConeAngle = std::min(std::max(d->max, 0.0f), JPH_PI);
-		settings = f;
-		break;
-	}
-	}
-	TwoBodyConstraint* made = sim->system.GetBodyInterface().CreateConstraint(settings, bb ? bb->id : BodyID(), ba ? ba->id : BodyID());
-	if (!made) {
-		return 0;
-	}
-	sim->system.AddConstraint(made);
-	uint32_t number = sim->next_constraint++;
-	sim_constraint c;
-	c.constraint = made;
-	c.kind       = d->kind;
-	c.a          = d->a;
-	c.b          = d->b;
-	sim->constraints.emplace(number, std::move(c));
-	return number;
-}
 
-BP_API void bp_sim_constraint_destroy(bp_sim* sim, bp_constraint constraint)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	if (c) {
-		sim->system.RemoveConstraint(c->constraint);
-		sim->constraints.erase(constraint);
-	}
-}
-
-BP_API int bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	if (!c || !finite(lo) || !finite(hi) || lo > hi) {
-		return 0;
-	}
-	switch (c->kind) {
-	case BP_CONSTRAINT_HINGE:
-		static_cast<HingeConstraint*>(c->constraint.GetPtr())->SetLimits(std::max(lo, -JPH_PI), std::min(hi, JPH_PI));
-		return 1;
-	case BP_CONSTRAINT_SLIDER:
-		static_cast<SliderConstraint*>(c->constraint.GetPtr())->SetLimits(lo, hi);
-		return 1;
-	case BP_CONSTRAINT_DISTANCE:
-		static_cast<DistanceConstraint*>(c->constraint.GetPtr())->SetDistance(std::max(0.0f, lo), std::max(std::max(0.0f, lo), hi));
-		return 1;
-	case BP_CONSTRAINT_CONE:
-		static_cast<ConeConstraint*>(c->constraint.GetPtr())->SetHalfConeAngle(std::min(std::max(hi, 0.0f), JPH_PI));
-		return 1;
-	}
-	return 0;
-}
-
-BP_API int bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	if (!c || mode > 2 || !finite(target) || !finite(max_force) || max_force < 0.0f) {
-		return 0;
-	}
-	EMotorState state = (mode == 0) ? EMotorState::Off : (mode == 1) ? EMotorState::Velocity : EMotorState::Position;
-	if (c->kind == BP_CONSTRAINT_HINGE) {
-		auto* h = static_cast<HingeConstraint*>(c->constraint.GetPtr());
-		h->GetMotorSettings().SetTorqueLimit(max_force);
-		if (mode == 1) {
-			h->SetTargetAngularVelocity(target);
-		} else if (mode == 2) {
-			h->SetTargetAngle(std::min(std::max(target, h->GetLimitsMin()), h->GetLimitsMax()));
+	BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+		if (!sim || !hit) {
+			return 0;
 		}
-		h->SetMotorState(state);
-		return 1;
-	}
-	if (c->kind == BP_CONSTRAINT_SLIDER) {
-		auto* h = static_cast<SliderConstraint*>(c->constraint.GetPtr());
-		h->GetMotorSettings().SetForceLimit(max_force);
-		if (mode == 1) {
-			h->SetTargetVelocity(target);
-		} else if (mode == 2) {
-			h->SetTargetPosition(std::min(std::max(target, h->GetLimitsMin()), h->GetLimitsMax()));
+		AllHitCollisionCollector<CollidePointCollector> collector;
+		query_filter filter(sim, mask, flags);
+		sim->system.GetNarrowPhaseQueryNoLock().CollidePoint(RVec3(to_vec(point)), collector, {}, {}, filter);
+		if (collector.mHits.empty()) {
+			return 0;
 		}
-		h->SetMotorState(state);
+		uint32_t best = ~uint32_t(0);
+		for (const auto& h : collector.mHits) {
+			best = std::min(best, h.mBodyID.GetIndexAndSequenceNumber());
+		}
+		BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), BodyID(best));
+		if (!lock.Succeeded()) {
+			return 0;
+		}
+		fill_hit(sim, lock.GetBody(), hit);
+		hit->point = point;
+		hit->normal = {};
+		hit->distance = 0.0f;
 		return 1;
 	}
-	return 0;
-}
 
-BP_API int bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	if (!c || !finite(frequency) || !finite(damping) || frequency < 0.0f || damping < 0.0f) {
+	BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+		if (!sim || !hit || !finite(size) || !finite(origin) || !finite(direction)) {
+			return 0;
+		}
+		Vec3 dir = to_vec(direction);
+		if (!(dir.LengthSq() > 0.0f)) {
+			return 0;
+		}
+		Ref<Shape> shape;
+		switch (shape_kind) {
+		case BP_SHAPE_SPHERE:
+			if (!(size.x > 0.0f)) {
+				return 0;
+			}
+			shape = new SphereShape(size.x);
+			break;
+		case BP_SHAPE_BOX: {
+			if (!(size.x > 0.0f) || !(size.y > 0.0f) || !(size.z > 0.0f)) {
+				return 0;
+			}
+			float min_half = std::min(size.x, std::min(size.y, size.z));
+			shape = new BoxShape(to_vec(size), std::min(cDefaultConvexRadius, min_half * 0.5f));
+			break;
+		}
+		case BP_SHAPE_CAPSULE:
+			if (!(size.x > 0.0f) || !(size.y > 0.0f)) {
+				return 0;
+			}
+			shape = new CapsuleShape(size.y, size.x);
+			break;
+		default:
+			return 0;
+		}
+		RShapeCast cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(*rotation) : Quat::sIdentity(), RVec3(to_vec(origin))), dir);
+		ShapeCastSettings settings;
+		settings.mReturnDeepestPoint = false;
+		ClosestHitCollisionCollector<CastShapeCollector> collector;
+		query_filter filter(sim, mask, flags);
+		sim->system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, RVec3::sZero(), collector, {}, {}, filter);
+		if (!collector.HadHit()) {
+			return 0;
+		}
+		const ShapeCastResult& result = collector.mHit;
+		BodyLockRead lock(sim->system.GetBodyLockInterfaceNoLock(), result.mBodyID2);
+		if (!lock.Succeeded()) {
+			return 0;
+		}
+		fill_hit(sim, lock.GetBody(), hit);
+		Vec3 normal = -result.mPenetrationAxis;
+		normal = normal.LengthSq() > 0.0f ? normal.Normalized() : Vec3::sZero();
+		hit->point = from_vec(Vec3(result.mContactPointOn2));
+		hit->normal = from_vec(normal);
+		hit->distance = result.mFraction * dir.Length();
+		return 1;
+	}
+
+	static uint32_t overlap(const bp_sim* sim, const Shape* shape, const Vec3& center, const Quat& rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity) {
+		AllHitCollisionCollector<CollideShapeCollector> collector;
+		CollideShapeSettings settings;
+		query_filter filter(sim, mask, flags);
+		sim->system.GetNarrowPhaseQueryNoLock().CollideShape(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation, RVec3(center)), settings, RVec3::sZero(), collector, {}, {}, filter);
+		std::vector<uint32_t> found;
+		for (const auto& h : collector.mHits) {
+			found.push_back(h.mBodyID2.GetIndexAndSequenceNumber());
+		}
+		return finish_list(sim, found, out, capacity);
+	}
+
+	BP_API uint32_t bp_sim_overlap_sphere(const bp_sim* sim, bp_vector3 center, float radius, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity) {
+		if (!sim || !(radius > 0.0f) || !finite(radius)) {
+			return 0;
+		}
+		Ref<Shape> shape = new SphereShape(radius);
+		return overlap(sim, shape, to_vec(center), Quat::sIdentity(), mask, flags, out, capacity);
+	}
+
+	BP_API uint32_t bp_sim_overlap_box(const bp_sim* sim, bp_vector3 center, bp_vector3 half_extents, const bp_quaternion* rotation, uint64_t mask, uint32_t flags, uint64_t* out, uint32_t capacity) {
+		if (!sim || !(half_extents.x > 0.0f) || !(half_extents.y > 0.0f) || !(half_extents.z > 0.0f)) {
+			return 0;
+		}
+		float min_half = std::min(half_extents.x, std::min(half_extents.y, half_extents.z));
+		Ref<Shape> shape = new BoxShape(to_vec(half_extents), std::min(cDefaultConvexRadius, min_half * 0.5f));
+		return overlap(sim, shape, to_vec(center), rotation ? to_quat(*rotation) : Quat::sIdentity(), mask, flags, out, capacity);
+	}
+
+	namespace blitzphysics::simulation {
+		static sim_constraint* find_constraint(const bp_sim* sim, bp_constraint c) {
+			auto found = const_cast<bp_sim*>(sim)->constraints.find(c);
+			return (found == sim->constraints.end()) ? nullptr : &found->second;
+		}
+	} // namespace blitzphysics::simulation
+
+	BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* d) {
+		if (!sim || !d || d->kind < BP_CONSTRAINT_FIXED || d->kind > BP_CONSTRAINT_CONE) {
+			return 0;
+		}
+		sim_body *ba = d->a ? find(sim, d->a) : nullptr, *bb = d->b ? find(sim, d->b) : nullptr;
+		if ((d->a && !ba) || (d->b && !bb) || (d->a == d->b)) {
+			return 0;
+		}
+		if ((!ba || ba->motion != BP_DYNAMIC) && (!bb || bb->motion != BP_DYNAMIC)) {
+			return 0; // Nothing would move.
+		}
+		if (!finite(d->point) || !finite(d->point2) || !finite(d->axis)) {
+			return 0;
+		}
+		Vec3 axis = to_vec(d->axis);
+		bool needs_axis = d->kind == BP_CONSTRAINT_HINGE || d->kind == BP_CONSTRAINT_SLIDER || d->kind == BP_CONSTRAINT_CONE;
+		if (needs_axis) {
+			if (!(axis.LengthSq() > 1e-12f)) {
+				return 0;
+			}
+			axis = axis.Normalized();
+		}
+		RVec3 p1 = RVec3(to_vec(d->point)), p2 = RVec3(to_vec(d->point2));
+		Ref<TwoBodyConstraintSettings> settings;
+		switch (d->kind) {
+		case BP_CONSTRAINT_FIXED: {
+			auto* f = new FixedConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mAutoDetectPoint = true;
+			settings = f;
+			break;
+		}
+		case BP_CONSTRAINT_POINT: {
+			auto* f = new PointConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mPoint1 = f->mPoint2 = p1;
+			settings = f;
+			break;
+		}
+		case BP_CONSTRAINT_HINGE: {
+			auto* f = new HingeConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mPoint1 = f->mPoint2 = p1;
+			f->mHingeAxis1 = f->mHingeAxis2 = axis;
+			f->mNormalAxis1 = f->mNormalAxis2 = axis.GetNormalizedPerpendicular();
+			settings = f;
+			break;
+		}
+		case BP_CONSTRAINT_SLIDER: {
+			auto* f = new SliderConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mAutoDetectPoint = true;
+			f->SetSliderAxis(axis);
+			settings = f;
+			break;
+		}
+		case BP_CONSTRAINT_DISTANCE: {
+			auto* f = new DistanceConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mPoint1 = p2; // Jolt body 1 is b, body 2 is a: motors, limits and angles are those of a relative to b.
+			f->mPoint2 = p1;
+			float lo = std::max(0.0f, d->min), hi = std::max(lo, d->max);
+			f->mMinDistance = lo;
+			f->mMaxDistance = hi;
+			settings = f;
+			break;
+		}
+		default: {
+			auto* f = new ConeConstraintSettings();
+			f->mSpace = EConstraintSpace::WorldSpace;
+			f->mPoint1 = f->mPoint2 = p1;
+			f->mTwistAxis1 = f->mTwistAxis2 = axis;
+			f->mHalfConeAngle = std::min(std::max(d->max, 0.0f), JPH_PI);
+			settings = f;
+			break;
+		}
+		}
+		TwoBodyConstraint* made = sim->system.GetBodyInterface().CreateConstraint(settings, bb ? bb->id : BodyID(), ba ? ba->id : BodyID());
+		if (!made) {
+			return 0;
+		}
+		sim->system.AddConstraint(made);
+		uint32_t number = sim->next_constraint++;
+		sim_constraint c;
+		c.constraint = made;
+		c.kind = d->kind;
+		c.a = d->a;
+		c.b = d->b;
+		sim->constraints.emplace(number, std::move(c));
+		return number;
+	}
+
+	BP_API void bp_sim_constraint_destroy(bp_sim* sim, bp_constraint constraint) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		if (c) {
+			sim->system.RemoveConstraint(c->constraint);
+			sim->constraints.erase(constraint);
+		}
+	}
+
+	BP_API int bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		if (!c || !finite(lo) || !finite(hi) || lo > hi) {
+			return 0;
+		}
+		switch (c->kind) {
+		case BP_CONSTRAINT_HINGE:
+			static_cast<HingeConstraint*>(c->constraint.GetPtr())->SetLimits(std::max(lo, -JPH_PI), std::min(hi, JPH_PI));
+			return 1;
+		case BP_CONSTRAINT_SLIDER:
+			static_cast<SliderConstraint*>(c->constraint.GetPtr())->SetLimits(lo, hi);
+			return 1;
+		case BP_CONSTRAINT_DISTANCE:
+			static_cast<DistanceConstraint*>(c->constraint.GetPtr())->SetDistance(std::max(0.0f, lo), std::max(std::max(0.0f, lo), hi));
+			return 1;
+		case BP_CONSTRAINT_CONE:
+			static_cast<ConeConstraint*>(c->constraint.GetPtr())->SetHalfConeAngle(std::min(std::max(hi, 0.0f), JPH_PI));
+			return 1;
+		}
 		return 0;
 	}
-	SpringSettings spring(ESpringMode::FrequencyAndDamping, frequency, damping);
-	if (c->kind == BP_CONSTRAINT_DISTANCE) {
-		static_cast<DistanceConstraint*>(c->constraint.GetPtr())->SetLimitsSpringSettings(spring);
-		return 1;
-	}
-	if (c->kind == BP_CONSTRAINT_SLIDER) {
-		static_cast<SliderConstraint*>(c->constraint.GetPtr())->SetLimitsSpringSettings(spring);
-		return 1;
-	}
-	return 0;
-}
 
-BP_API int bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	if (!c || !finite(force) || force < 0.0f) {
+	BP_API int bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		if (!c || mode > 2 || !finite(target) || !finite(max_force) || max_force < 0.0f) {
+			return 0;
+		}
+		EMotorState state = (mode == 0) ? EMotorState::Off : (mode == 1) ? EMotorState::Velocity : EMotorState::Position;
+		if (c->kind == BP_CONSTRAINT_HINGE) {
+			auto* h = static_cast<HingeConstraint*>(c->constraint.GetPtr());
+			h->GetMotorSettings().SetTorqueLimit(max_force);
+			if (mode == 1) {
+				h->SetTargetAngularVelocity(target);
+			} else if (mode == 2) {
+				h->SetTargetAngle(std::min(std::max(target, h->GetLimitsMin()), h->GetLimitsMax()));
+			}
+			h->SetMotorState(state);
+			return 1;
+		}
+		if (c->kind == BP_CONSTRAINT_SLIDER) {
+			auto* h = static_cast<SliderConstraint*>(c->constraint.GetPtr());
+			h->GetMotorSettings().SetForceLimit(max_force);
+			if (mode == 1) {
+				h->SetTargetVelocity(target);
+			} else if (mode == 2) {
+				h->SetTargetPosition(std::min(std::max(target, h->GetLimitsMin()), h->GetLimitsMax()));
+			}
+			h->SetMotorState(state);
+			return 1;
+		}
 		return 0;
 	}
-	c->break_force = force;
-	return 1;
-}
 
-BP_API uint32_t bp_sim_constraint_state(const bp_sim* sim, bp_constraint constraint)
-{
-	sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
-	return !c ? 0 : (c->broken ? 2 : 1);
-}
+	BP_API int bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		if (!c || !finite(frequency) || !finite(damping) || frequency < 0.0f || damping < 0.0f) {
+			return 0;
+		}
+		SpringSettings spring(ESpringMode::FrequencyAndDamping, frequency, damping);
+		if (c->kind == BP_CONSTRAINT_DISTANCE) {
+			static_cast<DistanceConstraint*>(c->constraint.GetPtr())->SetLimitsSpringSettings(spring);
+			return 1;
+		}
+		if (c->kind == BP_CONSTRAINT_SLIDER) {
+			static_cast<SliderConstraint*>(c->constraint.GetPtr())->SetLimitsSpringSettings(spring);
+			return 1;
+		}
+		return 0;
+	}
+
+	BP_API int bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		if (!c || !finite(force) || force < 0.0f) {
+			return 0;
+		}
+		c->break_force = force;
+		return 1;
+	}
+
+	BP_API uint32_t bp_sim_constraint_state(const bp_sim* sim, bp_constraint constraint) {
+		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
+		return !c ? 0 : (c->broken ? 2 : 1);
+	}
 } // extern "C"
