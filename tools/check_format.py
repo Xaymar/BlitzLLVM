@@ -11,7 +11,7 @@ Usage: check_format.py [--clang-format PATH] [repository root]  checks every sou
        check_format.py [--clang-format PATH] --files FILE...    checks the files given
 Prints each file that clang-format would change and returns 1 if there is one, 2 if there is no clang-format 22 or newer.
 """
-import os, re, shutil, subprocess, sys
+import concurrent.futures, os, re, shutil, subprocess, sys
 
 ENDINGS = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl", ".m", ".mm")
 SKIP = {"third_party", "third-party", "dist", ".git", ".tools", "node_modules"}  # and build* at the root: build folders
@@ -40,17 +40,18 @@ def find_clang_format(given):
             return program
     return None
 
+def formatted(program, root, path):
+    # Through stdin, with the line ends made LF first: Git checks the sources out with CRLF where core.autocrlf is on (Windows),
+    # and .clang-format asks for LF, which is what the repository holds.
+    with open(os.path.join(root, path), "rb") as f:
+        text = f.read().replace(b"\r\n", b"\n")
+    result = subprocess.run([program, "--assume-filename=" + path], input=text, cwd=root, capture_output=True)
+    return result.returncode == 0 and result.stdout == text
+
 def unformatted(program, root, files):
-    found = []
-    for start in range(0, len(files), 100):  # In groups, so that the command line stays short enough for Windows.
-        group = files[start:start + 100]
-        result = subprocess.run([program, "--dry-run", "--Werror", "--ferror-limit=1"] + group, cwd=root, capture_output=True, text=True)
-        if result.returncode == 0:
-            continue
-        for path in group:  # Each file again on its own, as the output names only the first difference of each file.
-            if subprocess.run([program, "--dry-run", "--Werror", "--ferror-limit=1", path], cwd=root, capture_output=True).returncode != 0:
-                found.append(path)
-    return found
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        results = list(pool.map(lambda path: formatted(program, root, path), files))
+    return [path for path, good in zip(files, results) if not good]
 
 def main(arguments):
     given = None
