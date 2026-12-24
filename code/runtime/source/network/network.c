@@ -256,7 +256,8 @@ static struct addrinfo* bb_resolve_all(const char* name, int socktype) {
 		stripped[length - 2] = 0;
 		name = stripped;
 	}
-	struct addrinfo hints, *result = NULL;
+	struct addrinfo hints;
+	struct addrinfo* result = NULL;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = bb_ipv6_enabled() ? AF_UNSPEC : AF_INET;
 	hints.ai_socktype = socktype;
@@ -268,7 +269,8 @@ static struct addrinfo* bb_resolve_all(const char* name, int socktype) {
 
 // Resolves a name or number to one IPv4 address, for the commands that only know them.
 static int bb_resolve(const char* name, struct in_addr* out) {
-	struct addrinfo hints, *result = NULL;
+	struct addrinfo hints;
+	struct addrinfo* result = NULL;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
@@ -536,7 +538,8 @@ static void bb_host_ip_add(int32_t* list, uint32_t* count, int32_t ip) {
 static uint32_t bb_local_ips(int32_t* list) {
 	uint32_t count = 0;
 #if !defined(_WIN32)
-	struct ifaddrs *interfaces = NULL, *entry;
+	struct ifaddrs* interfaces = NULL;
+	struct ifaddrs* entry;
 	if (getifaddrs(&interfaces) == 0) {
 		for (int pass = 0; pass < 2; pass++) {
 			for (entry = interfaces; entry; entry = entry->ifa_next) {
@@ -554,7 +557,9 @@ static uint32_t bb_local_ips(int32_t* list) {
 #else
 	char name[256];
 	if (gethostname(name, sizeof(name)) == 0) {
-		struct addrinfo hints, *result = NULL, *entry;
+		struct addrinfo hints;
+		struct addrinfo* result = NULL;
+		struct addrinfo* entry;
 		memset(&hints, 0, sizeof(hints));
 		hints.ai_family = AF_INET;
 		if (getaddrinfo(name, NULL, &hints, &result) == 0) {
@@ -582,7 +587,9 @@ int32_t bb_count_host_ips(const char* host) {
 		bb_net.host_ip_count = bb_local_ips(bb_net.host_ips);
 		return (int32_t)bb_net.host_ip_count;
 	}
-	struct addrinfo hints, *result = NULL, *entry;
+	struct addrinfo hints;
+	struct addrinfo* result = NULL;
+	struct addrinfo* entry;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
@@ -628,7 +635,8 @@ static void bb_host_addr_add(char (*list)[64], uint32_t* count, const struct soc
 static uint32_t bb_local_addresses(char (*list)[64]) {
 	uint32_t count = 0;
 #if !defined(_WIN32)
-	struct ifaddrs *interfaces = NULL, *entry;
+	struct ifaddrs* interfaces = NULL;
+	struct ifaddrs* entry;
 	if (getifaddrs(&interfaces) == 0) {
 		for (int pass = 0; pass < 3; pass++) {
 			for (entry = interfaces; entry; entry = entry->ifa_next) {
@@ -639,7 +647,8 @@ static uint32_t bb_local_addresses(char (*list)[64]) {
 				if (family != AF_INET && !(family == AF_INET6 && bb_ipv6_enabled())) {
 					continue;
 				}
-				int loopback = 0, link_local = 0;
+				int loopback = 0;
+				int link_local = 0;
 				if (family == AF_INET) {
 					loopback = ((uint32_t)bb_sockaddr_ip(entry->ifa_addr) >> 24) == 127;
 				} else {
@@ -726,10 +735,13 @@ typedef struct bb_udp {
 	bb_socket sock;
 	int32_t port;
 	uint8_t* in; // BB_UDP_MAX_MESSAGE + 1 bytes: the one more tells a message that is too big from one that just fits.
-	size_t in_size, in_pos;
+	size_t in_size;
+	size_t in_pos;
 	uint8_t* out;
-	size_t out_size, out_cap;
-	int32_t from_ip, from_port;
+	size_t out_size;
+	size_t out_cap;
+	int32_t from_ip;
+	int32_t from_port;
 	int dual; // Whether the socket takes IPv4 and IPv6.
 	char from_text[64]; // Where the last message came from, as text.
 } bb_udp;
