@@ -13,9 +13,9 @@
 
 // Reading and writing pixels, and copying them between buffers.
 
+#include "core/memory.h"
 #include "graphics/internal.hpp"
 #include "kernels/kernels.h"
-#include "core/memory.h"
 
 extern "C" int32_t bb_is_debug(void);
 
@@ -24,8 +24,7 @@ using namespace bb::gfx;
 namespace bb::gfx {
 	static locked_buffer locked[8];
 
-	static locked_buffer* find_lock(int buffer)
-	{
+	static locked_buffer* find_lock(int buffer) {
 		for (locked_buffer& l : locked) {
 			if (l.used && (l.buffer == buffer)) {
 				return &l;
@@ -35,31 +34,26 @@ namespace bb::gfx {
 	}
 
 	// 0 means whatever is being drawn to.
-	static int buffer_or_current(int32_t buffer)
-	{
+	static int buffer_or_current(int32_t buffer) {
 		return buffer ? buffer : g.target;
 	}
 
 	// Whether the pixel commands work on the buffer: all of them with Graphics, and without a device (headless) those of images and textures,
 	// whose pixels are in memory then (gpu_image::cpu). The front and back buffer have none there, so the commands do nothing with them.
-	static bool usable(int32_t buffer)
-	{
+	static bool usable(int32_t buffer) {
 		return active() || (!bb::rhi::has_device() && (buffer_or_current(buffer) >= image_buffer_base));
 	}
 
 	// Only textures have alpha of their own: the pixels of every other buffer are always opaque.
-	static bool buffer_has_alpha(int32_t buffer)
-	{
+	static bool buffer_has_alpha(int32_t buffer) {
 		return buffer >= texture_buffer_base;
 	}
 
-	static int32_t pack_pixel(const uint8_t* rgba)
-	{
+	static int32_t pack_pixel(const uint8_t* rgba) {
 		return int32_t((uint32_t(rgba[3]) << 24) | (uint32_t(rgba[0]) << 16) | (uint32_t(rgba[1]) << 8) | uint32_t(rgba[2]));
 	}
 
-	static void unpack_pixel(int32_t argb, uint8_t* rgba)
-	{
+	static void unpack_pixel(int32_t argb, uint8_t* rgba) {
 		rgba[0] = uint8_t(uint32_t(argb) >> 16);
 		rgba[1] = uint8_t(uint32_t(argb) >> 8);
 		rgba[2] = uint8_t(uint32_t(argb));
@@ -73,34 +67,28 @@ namespace bb::gfx {
 	//  - The Int has the alpha on top, then red, green and blue: 8 bits for each for RGBA8 and for R16G16B16A16 (which loses the
 	//    lower 8), and A2R10G10B10 for R10G10B10A2, which is the stored word with red and blue swapped.
 	// The formats of CreateTexture with a format (is_ex_format) are read and written natively too, and turned into the canonical value through floats: limited to 0 to 1.
-	static bool is_deep(bb::rhi::format format)
-	{
+	static bool is_deep(bb::rhi::format format) {
 		return (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::rgba16f) || is_ex_format(format);
 	}
 
-	static uint64_t make_canonical(uint64_t a, uint64_t r, uint64_t g, uint64_t b)
-	{
+	static uint64_t make_canonical(uint64_t a, uint64_t r, uint64_t g, uint64_t b) {
 		return (a << 48) | (r << 32) | (g << 16) | b;
 	}
 
-	static uint32_t narrow(uint64_t canonical, int shift, uint32_t max)
-	{
+	static uint32_t narrow(uint64_t canonical, int shift, uint32_t max) {
 		return uint32_t((((canonical >> shift) & 0xFFFF) * max + 32767) / 65535);
 	}
 
-	static uint64_t widen10(uint32_t x)
-	{
+	static uint64_t widen10(uint32_t x) {
 		return uint64_t((x << 6) | (x >> 4));
 	}
 
-	static uint64_t float_to_unorm16(float v)
-	{
+	static uint64_t float_to_unorm16(float v) {
 		v = (v > 0.0f) ? ((v < 1.0f) ? v : 1.0f) : 0.0f;
 		return uint64_t(v * 65535.0f + 0.5f);
 	}
 
-	static uint64_t raw_to_canonical(bb::rhi::format format, const uint8_t* p)
-	{
+	static uint64_t raw_to_canonical(bb::rhi::format format, const uint8_t* p) {
 		if (is_ex_format(format)) {
 			float f[4];
 			texel_to_float4(format, p, f);
@@ -119,16 +107,15 @@ namespace bb::gfx {
 		return make_canonical(uint64_t(p[3]) * 257, uint64_t(p[0]) * 257, uint64_t(p[1]) * 257, uint64_t(p[2]) * 257);
 	}
 
-	static void canonical_to_raw(bb::rhi::format format, uint8_t* p, uint64_t c)
-	{
+	static void canonical_to_raw(bb::rhi::format format, uint8_t* p, uint64_t c) {
 		if (is_ex_format(format)) {
-			const float f[4] = { float((c >> 32) & 0xFFFF) / 65535.0f, float((c >> 16) & 0xFFFF) / 65535.0f, float(c & 0xFFFF) / 65535.0f, float((c >> 48) & 0xFFFF) / 65535.0f };
+			const float f[4] = {float((c >> 32) & 0xFFFF) / 65535.0f, float((c >> 16) & 0xFFFF) / 65535.0f, float(c & 0xFFFF) / 65535.0f, float((c >> 48) & 0xFFFF) / 65535.0f};
 			float4_to_texel(format, f, p);
 		} else if (format == bb::rhi::format::a2bgr10) {
 			uint32_t v = narrow(c, 32, 1023) | (narrow(c, 16, 1023) << 10) | (narrow(c, 0, 1023) << 20) | (narrow(c, 48, 3) << 30);
 			memcpy(p, &v, 4);
 		} else if (format == bb::rhi::format::rgba16f) {
-			uint16_t w[4] = { unorm16_to_half(uint16_t(c >> 32)), unorm16_to_half(uint16_t(c >> 16)), unorm16_to_half(uint16_t(c)), unorm16_to_half(uint16_t(c >> 48)) };
+			uint16_t w[4] = {unorm16_to_half(uint16_t(c >> 32)), unorm16_to_half(uint16_t(c >> 16)), unorm16_to_half(uint16_t(c)), unorm16_to_half(uint16_t(c >> 48))};
 			memcpy(p, w, 8);
 		} else {
 			p[0] = uint8_t(narrow(c, 32, 255));
@@ -138,16 +125,14 @@ namespace bb::gfx {
 		}
 	}
 
-	static int32_t canonical_to_int(bb::rhi::format format, uint64_t c)
-	{
+	static int32_t canonical_to_int(bb::rhi::format format, uint64_t c) {
 		if (format == bb::rhi::format::a2bgr10) {
 			return int32_t((narrow(c, 48, 3) << 30) | (narrow(c, 32, 1023) << 20) | (narrow(c, 16, 1023) << 10) | narrow(c, 0, 1023));
 		}
 		return int32_t((narrow(c, 48, 255) << 24) | (narrow(c, 32, 255) << 16) | (narrow(c, 16, 255) << 8) | narrow(c, 0, 255));
 	}
 
-	static uint64_t int_to_canonical(bb::rhi::format format, int32_t value)
-	{
+	static uint64_t int_to_canonical(bb::rhi::format format, int32_t value) {
 		uint32_t v = uint32_t(value);
 		if (format == bb::rhi::format::a2bgr10) {
 			return make_canonical(uint64_t(v >> 30) * 21845, widen10((v >> 20) & 1023), widen10((v >> 10) & 1023), widen10(v & 1023));
@@ -156,8 +141,7 @@ namespace bb::gfx {
 	}
 
 	// A2B10G10R10 (the stored word) and A2R10G10B10 (the Int) differ in red and blue, which swap places: a few instructions.
-	static uint32_t swap_red_blue10(uint32_t v)
-	{
+	static uint32_t swap_red_blue10(uint32_t v) {
 		uint32_t t = (v ^ (v >> 20)) & 1023;
 		return v ^ (t | (t << 20));
 	}
@@ -167,790 +151,792 @@ namespace bb::gfx {
 
 extern "C" {
 
-void bb_lock_buffer(int32_t buffer, int32_t readback)
-{
-	if (!usable(buffer)) {
-		return;
-	}
-	buffer = buffer_or_current(buffer);
-	if (find_lock(buffer)) {
-		return;
-	}
-	target_ref target = resolve_target(buffer);
-	if (!target.image) {
-		bb_runtime_error("LockBuffer: the buffer does not exist.");
-	}
-	locked_buffer* slot = nullptr;
-	for (locked_buffer& l : locked) {
-		if (!l.used) {
-			slot = &l;
-			break;
-		}
-	}
-	if (!slot) {
-		bb_runtime_error("LockBuffer: too many buffers are locked.");
-	}
-	slot->used    = true;
-	slot->buffer  = buffer;
-	slot->region  = target;
-	slot->format  = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if (!readback) {
-		// Without the read-back (write only): the program sets the pixels, so what the buffer has is not read back, which would wait for the GPU.
-		// The lock starts as black, opaque where the buffer has no alpha, and all of it goes to the buffer on UnlockBuffer.
-		size_t count  = size_t(target.area.w) * size_t(target.area.h);
-		size_t bytes  = pixel_bytes(slot->format);
-		slot->pixels  = static_cast<uint8_t*>(bb_calloc(count, bytes));
-		if (!slot->pixels) {
-			*slot = locked_buffer();
-			bb_runtime_error("LockBuffer: out of memory.");
-		}
-		if (!buffer_has_alpha(buffer)) {
-			uint8_t black[16];
-			canonical_to_raw(slot->format, black, canonical_opaque);
-			for (size_t i = 0; i < count; i++) {
-				memcpy(slot->pixels + i * bytes, black, bytes);
-			}
-		}
-		slot->changed = true;
-		return;
-	}
-	flush();
-	slot->pixels  = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer, target.level);
-	slot->changed = false;
-}
-
-void bb_unlock_buffer(int32_t buffer)
-{
-	buffer           = buffer_or_current(buffer);
-	locked_buffer* l = find_lock(buffer);
-	if (!l) {
-		return;
-	}
-	if (l->bank) {
-		// What the program did to the bank is what the buffer gets.
-		int32_t  size;
-		uint8_t* data   = bb_bank_data(l->bank, &size);
-		size_t   count  = size_t(l->region.area.w) * size_t(l->region.area.h);
-		size_t   bytes  = pixel_bytes(l->format);
-		if (!is_deep(l->format)) {
-			// The channels of the bank are B, G, R, A and of the buffer R, G, B, A.
-			size_t fitting = size_t(size) / bytes;
-			bb_kernel_swap_rb(l->pixels, data, count < fitting ? count : fitting, buffer_has_alpha(buffer));
-		}
-		for (size_t i = 0; is_deep(l->format) && i < count && ((i + 1) * bytes <= size_t(size)); i++) {
-			uint64_t canonical;
-			if (l->format == bb::rhi::format::rgba16f) {
-				// The half floats are what the buffer stores, so the bank is the memory of the buffer (R, G, B, A).
-				uint8_t* pixel = l->pixels + i * bytes;
-				memcpy(pixel, data + i * 8, 8);
-				if (!buffer_has_alpha(buffer)) {
-					memcpy(pixel + 6, &bb::half_one, 2);
-				}
-				continue;
-			} else if (is_ex_format(l->format)) {
-				// The bank is the memory of the buffer as well. Only RGBA32F has an alpha channel to make opaque.
-				uint8_t* pixel = l->pixels + i * bytes;
-				memcpy(pixel, data + i * bytes, bytes);
-				if ((l->format == bb::rhi::format::rgba32f) && !buffer_has_alpha(buffer)) {
-					const float one = 1.0f;
-					memcpy(pixel + 12, &one, 4);
-				}
-				continue;
-			} else {
-				int32_t word;
-				memcpy(&word, data + i * 4, 4);
-				canonical = int_to_canonical(l->format, word);
-			}
-			if (!buffer_has_alpha(buffer)) {
-				canonical |= canonical_opaque;
-			}
-			canonical_to_raw(l->format, l->pixels + i * bytes, canonical);
-		}
-		bb_free_bank(l->bank);
-		l->changed = true;
-	}
-	if (l->changed) {
-		// The copy waits with what is drawn to the buffer, so the program does not wait for the GPU here.
-		target_ref target = resolve_target(buffer);
-		if (target.image) {
-			queue_pixels(buffer, *target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), target.layer, target.level);
-		}
-	}
-	if (texture_buffer_parts parts; texture_buffer_of(buffer, parts) && (parts.level == 0)) {
-		// The program knows what is in the whole texture now, which is what sprites need to be cut to size.
-		texture_entry* t = texture_of(parts.texture);
-		if (t && t->frames == 1 && t->frame_size.x == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
-			sprite_hull_compute(t->hull, l->pixels, l->region.area.w, l->region.area.h, size_t(l->region.area.w), t->flags);
-		}
-	}
-	bb_free(l->pixels);
-	*l = locked_buffer();
-}
-
-// The fast commands read and write the memory of a lock, so without one there is nothing to work on. A debug build stops with an error, as the
-// program does not do what it says, and any other build does nothing.
-// Gives 0 for the ones that return a pixel.
-static int32_t fast_without_lock(const char* command)
-{
-	if (__builtin_expect(bb_is_debug() != 0, 0)) {
-		char message[96];
-		snprintf(message, sizeof(message), "%s: the buffer has to be locked with LockBuffer.", command);
-		bb_runtime_error(message);
-	}
-	return 0;
-}
-
-// The pixel as the canonical 16 bits per channel value, from a locked buffer or a buffer that is not locked. Not there is 0.
-static bool fetch_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t& out, bb::rhi::format& format)
-{
-	out    = 0;
-	buffer = buffer_or_current(buffer);
-	if (locked_buffer* l = find_lock(buffer)) {
-		format = l->format;
-		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
-			return false;
-		}
-		out = raw_to_canonical(format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format));
-		return true;
-	}
-	target_ref target = resolve_target(buffer);
-	if (!target.image) {
-		return false;
-	}
-	format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
-		return false;
-	}
-	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
-	out            = raw_to_canonical(format, pixel);
-	bb_free(pixel);
-	return true;
-}
-
-static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canonical)
-{
-	buffer = buffer_or_current(buffer);
-	if (!buffer_has_alpha(buffer)) {
-		canonical |= canonical_opaque;
-	}
-	if (locked_buffer* l = find_lock(buffer)) {
-		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+	void bb_lock_buffer(int32_t buffer, int32_t readback) {
+		if (!usable(buffer)) {
 			return;
 		}
-		canonical_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), canonical);
-		l->changed = true;
-		return;
-	}
-	target_ref target = resolve_target(buffer);
-	if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
-		return;
-	}
-	flush();
-	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	uint8_t  pixel[16];
-	canonical_to_raw(format, pixel, canonical);
-	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
-}
-
-// The pixel of a locked buffer, for ReadPixelFast.
-static inline int32_t read_fast_locked(locked_buffer* l, int32_t x, int32_t y)
-{
-	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
-		return 0;
-	}
-	if (l->format == bb::rhi::format::a2bgr10) {
-		uint32_t word;
-		memcpy(&word, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, 4);
-		return int32_t(swap_red_blue10(word));
-	}
-	if (is_deep(l->format)) {
-		return canonical_to_int(l->format, raw_to_canonical(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format)));
-	}
-	return pack_pixel(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4);
-}
-
-// The pixel of a locked buffer, for WritePixelFast.
-static inline void write_fast_locked(locked_buffer* l, int32_t x, int32_t y, int32_t argb, int32_t buffer)
-{
-	if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
-		return;
-	}
-	if (l->format == bb::rhi::format::a2bgr10) {
-		uint32_t word = swap_red_blue10(uint32_t(argb));
-		if (!buffer_has_alpha(l->buffer)) {
-			word |= 3u << 30;
+		buffer = buffer_or_current(buffer);
+		if (find_lock(buffer)) {
+			return;
 		}
-		memcpy(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, &word, 4);
-		l->changed = true;
-		return;
-	}
-	if (is_deep(l->format)) {
-		store_canonical(x, y, buffer, int_to_canonical(l->format, argb));
-		return;
-	}
-	uint8_t* pixel = l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4;
-	unpack_pixel(argb, pixel);
-	if (!buffer_has_alpha(l->buffer)) {
-		pixel[3] = 255;
-	}
-	l->changed = true;
-}
-
-// The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
-int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return 0;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		return fast_without_lock("ReadPixelFast");
-	}
-	return read_fast_locked(l, x, y);
-}
-
-void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		fast_without_lock("WritePixelFast");
-		return;
-	}
-	write_fast_locked(l, x, y, argb, buffer);
-}
-
-// Without a lock this is slow, as the buffer has to be asked for every time.
-int32_t bb_read_pixel(int32_t x, int32_t y, int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return 0;
-	}
-	uint64_t canonical;
-	bb::rhi::format format;
-	if (!fetch_canonical(x, y, buffer, canonical, format)) {
-		return 0;
-	}
-	return canonical_to_int(format, canonical);
-}
-
-void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return;
-	}
-	buffer = buffer_or_current(buffer);
-	if (!find_lock(buffer)) {
 		target_ref target = resolve_target(buffer);
-		if (target.image && !is_deep(target.image->format)) {
-			if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
+		if (!target.image) {
+			bb_runtime_error("LockBuffer: the buffer does not exist.");
+		}
+		locked_buffer* slot = nullptr;
+		for (locked_buffer& l : locked) {
+			if (!l.used) {
+				slot = &l;
+				break;
+			}
+		}
+		if (!slot) {
+			bb_runtime_error("LockBuffer: too many buffers are locked.");
+		}
+		slot->used = true;
+		slot->buffer = buffer;
+		slot->region = target;
+		slot->format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+		if (!readback) {
+			// Without the read-back (write only): the program sets the pixels, so what the buffer has is not read back, which would wait for the GPU.
+			// The lock starts as black, opaque where the buffer has no alpha, and all of it goes to the buffer on UnlockBuffer.
+			size_t count = size_t(target.area.w) * size_t(target.area.h);
+			size_t bytes = pixel_bytes(slot->format);
+			slot->pixels = static_cast<uint8_t*>(bb_calloc(count, bytes));
+			if (!slot->pixels) {
+				*slot = locked_buffer();
+				bb_runtime_error("LockBuffer: out of memory.");
+			}
+			if (!buffer_has_alpha(buffer)) {
+				uint8_t black[16];
+				canonical_to_raw(slot->format, black, canonical_opaque);
+				for (size_t i = 0; i < count; i++) {
+					memcpy(slot->pixels + i * bytes, black, bytes);
+				}
+			}
+			slot->changed = true;
+			return;
+		}
+		flush();
+		slot->pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, is_deep(slot->format), target.layer, target.level);
+		slot->changed = false;
+	}
+
+	void bb_unlock_buffer(int32_t buffer) {
+		buffer = buffer_or_current(buffer);
+		locked_buffer* l = find_lock(buffer);
+		if (!l) {
+			return;
+		}
+		if (l->bank) {
+			// What the program did to the bank is what the buffer gets.
+			int32_t size;
+			uint8_t* data = bb_bank_data(l->bank, &size);
+			size_t count = size_t(l->region.area.w) * size_t(l->region.area.h);
+			size_t bytes = pixel_bytes(l->format);
+			if (!is_deep(l->format)) {
+				// The channels of the bank are B, G, R, A and of the buffer R, G, B, A.
+				size_t fitting = size_t(size) / bytes;
+				bb_kernel_swap_rb(l->pixels, data, count < fitting ? count : fitting, buffer_has_alpha(buffer));
+			}
+			for (size_t i = 0; is_deep(l->format) && i < count && ((i + 1) * bytes <= size_t(size)); i++) {
+				uint64_t canonical;
+				if (l->format == bb::rhi::format::rgba16f) {
+					// The half floats are what the buffer stores, so the bank is the memory of the buffer (R, G, B, A).
+					uint8_t* pixel = l->pixels + i * bytes;
+					memcpy(pixel, data + i * 8, 8);
+					if (!buffer_has_alpha(buffer)) {
+						memcpy(pixel + 6, &bb::half_one, 2);
+					}
+					continue;
+				} else if (is_ex_format(l->format)) {
+					// The bank is the memory of the buffer as well. Only RGBA32F has an alpha channel to make opaque.
+					uint8_t* pixel = l->pixels + i * bytes;
+					memcpy(pixel, data + i * bytes, bytes);
+					if ((l->format == bb::rhi::format::rgba32f) && !buffer_has_alpha(buffer)) {
+						const float one = 1.0f;
+						memcpy(pixel + 12, &one, 4);
+					}
+					continue;
+				} else {
+					int32_t word;
+					memcpy(&word, data + i * 4, 4);
+					canonical = int_to_canonical(l->format, word);
+				}
+				if (!buffer_has_alpha(buffer)) {
+					canonical |= canonical_opaque;
+				}
+				canonical_to_raw(l->format, l->pixels + i * bytes, canonical);
+			}
+			bb_free_bank(l->bank);
+			l->changed = true;
+		}
+		if (l->changed) {
+			// The copy waits with what is drawn to the buffer, so the program does not wait for the GPU here.
+			target_ref target = resolve_target(buffer);
+			if (target.image) {
+				queue_pixels(buffer, *target.image, target.area.x, target.area.y, target.area.w, target.area.h, l->pixels, is_deep(l->format), target.layer, target.level);
+			}
+		}
+		if (texture_buffer_parts parts; texture_buffer_of(buffer, parts) && (parts.level == 0)) {
+			// The program knows what is in the whole texture now, which is what sprites need to be cut to size.
+			texture_entry* t = texture_of(parts.texture);
+			if (t && t->frames == 1 && t->frame_size.x == 0 && !t->cube && l->region.area.x == 0 && l->region.area.y == 0 && l->region.area.w == t->width && l->region.area.h == t->height) {
+				sprite_hull_compute(t->hull, l->pixels, l->region.area.w, l->region.area.h, size_t(l->region.area.w), t->flags);
+			}
+		}
+		bb_free(l->pixels);
+		*l = locked_buffer();
+	}
+
+	// The fast commands read and write the memory of a lock, so without one there is nothing to work on. A debug build stops with an error, as the
+	// program does not do what it says, and any other build does nothing.
+	// Gives 0 for the ones that return a pixel.
+	static int32_t fast_without_lock(const char* command) {
+		if (__builtin_expect(bb_is_debug() != 0, 0)) {
+			char message[96];
+			snprintf(message, sizeof(message), "%s: the buffer has to be locked with LockBuffer.", command);
+			bb_runtime_error(message);
+		}
+		return 0;
+	}
+
+	// The pixel as the canonical 16 bits per channel value, from a locked buffer or a buffer that is not locked. Not there is 0.
+	static bool fetch_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t& out, bb::rhi::format& format) {
+		out = 0;
+		buffer = buffer_or_current(buffer);
+		if (locked_buffer* l = find_lock(buffer)) {
+			format = l->format;
+			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+				return false;
+			}
+			out = raw_to_canonical(format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format));
+			return true;
+		}
+		target_ref target = resolve_target(buffer);
+		if (!target.image) {
+			return false;
+		}
+		format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+		if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
+			return false;
+		}
+		flush();
+		uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
+		out = raw_to_canonical(format, pixel);
+		bb_free(pixel);
+		return true;
+	}
+
+	static void store_canonical(int32_t x, int32_t y, int32_t buffer, uint64_t canonical) {
+		buffer = buffer_or_current(buffer);
+		if (!buffer_has_alpha(buffer)) {
+			canonical |= canonical_opaque;
+		}
+		if (locked_buffer* l = find_lock(buffer)) {
+			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 				return;
 			}
-			flush();
-			uint8_t pixel[4];
-			unpack_pixel(argb, pixel);
-			if (!buffer_has_alpha(buffer)) {
-				pixel[3] = 255;
-			}
-			write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer, target.level);
+			canonical_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), canonical);
+			l->changed = true;
 			return;
 		}
-		if (!target.image) {
+		target_ref target = resolve_target(buffer);
+		if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
 			return;
 		}
-		store_canonical(x, y, buffer, int_to_canonical(target.image->format, argb));
-		return;
+		flush();
+		bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+		uint8_t pixel[16];
+		canonical_to_raw(format, pixel, canonical);
+		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 	}
-	bb_write_pixel_fast(x, y, argb, buffer);
-}
 
-// ReadPixel64 and the others work with the pixel as the buffer stores it. The Long that ReadPixel64 and ReadPixelFast64 give is the memory of
-// the pixel (R in the lowest bits), and the channels are half precision floats: for the depth 64 exactly what is stored, for the other depths the
-// value from 0 to 1 that the stored bits mean. WritePixel64 and WritePixelFast64 take the channels, which are clamped to 0 to 1 for the depths
-// that are not made of floats.
-static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[16], bb::rhi::format& format)
-{
-	memset(raw, 0, sizeof(raw));
-	buffer = buffer_or_current(buffer);
-	if (locked_buffer* l = find_lock(buffer)) {
-		format = l->format;
+	// The pixel of a locked buffer, for ReadPixelFast.
+	static inline int32_t read_fast_locked(locked_buffer* l, int32_t x, int32_t y) {
 		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+			return 0;
+		}
+		if (l->format == bb::rhi::format::a2bgr10) {
+			uint32_t word;
+			memcpy(&word, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, 4);
+			return int32_t(swap_red_blue10(word));
+		}
+		if (is_deep(l->format)) {
+			return canonical_to_int(l->format, raw_to_canonical(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format)));
+		}
+		return pack_pixel(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4);
+	}
+
+	// The pixel of a locked buffer, for WritePixelFast.
+	static inline void write_fast_locked(locked_buffer* l, int32_t x, int32_t y, int32_t argb, int32_t buffer) {
+		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+			return;
+		}
+		if (l->format == bb::rhi::format::a2bgr10) {
+			uint32_t word = swap_red_blue10(uint32_t(argb));
+			if (!buffer_has_alpha(l->buffer)) {
+				word |= 3u << 30;
+			}
+			memcpy(l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4, &word, 4);
+			l->changed = true;
+			return;
+		}
+		if (is_deep(l->format)) {
+			store_canonical(x, y, buffer, int_to_canonical(l->format, argb));
+			return;
+		}
+		uint8_t* pixel = l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * 4;
+		unpack_pixel(argb, pixel);
+		if (!buffer_has_alpha(l->buffer)) {
+			pixel[3] = 255;
+		}
+		l->changed = true;
+	}
+
+	// The color of the pixel with 8 bits for each of A, R, G and B, or A2R10G10B10 for a buffer that has 30 bits.
+	int32_t bb_read_pixel_fast(int32_t x, int32_t y, int32_t buffer) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		locked_buffer* l = find_lock(buffer_or_current(buffer));
+		if (!l) {
+			return fast_without_lock("ReadPixelFast");
+		}
+		return read_fast_locked(l, x, y);
+	}
+
+	void bb_write_pixel_fast(int32_t x, int32_t y, int32_t argb, int32_t buffer) {
+		if (!usable(buffer)) {
+			return;
+		}
+		locked_buffer* l = find_lock(buffer_or_current(buffer));
+		if (!l) {
+			fast_without_lock("WritePixelFast");
+			return;
+		}
+		write_fast_locked(l, x, y, argb, buffer);
+	}
+
+	// Without a lock this is slow, as the buffer has to be asked for every time.
+	int32_t bb_read_pixel(int32_t x, int32_t y, int32_t buffer) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		uint64_t canonical;
+		bb::rhi::format format;
+		if (!fetch_canonical(x, y, buffer, canonical, format)) {
+			return 0;
+		}
+		return canonical_to_int(format, canonical);
+	}
+
+	void bb_write_pixel(int32_t x, int32_t y, int32_t argb, int32_t buffer) {
+		if (!usable(buffer)) {
+			return;
+		}
+		buffer = buffer_or_current(buffer);
+		if (!find_lock(buffer)) {
+			target_ref target = resolve_target(buffer);
+			if (target.image && !is_deep(target.image->format)) {
+				if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
+					return;
+				}
+				flush();
+				uint8_t pixel[4];
+				unpack_pixel(argb, pixel);
+				if (!buffer_has_alpha(buffer)) {
+					pixel[3] = 255;
+				}
+				write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer, target.level);
+				return;
+			}
+			if (!target.image) {
+				return;
+			}
+			store_canonical(x, y, buffer, int_to_canonical(target.image->format, argb));
+			return;
+		}
+		bb_write_pixel_fast(x, y, argb, buffer);
+	}
+
+	// ReadPixel64 and the others work with the pixel as the buffer stores it. The Long that ReadPixel64 and ReadPixelFast64 give is the memory of
+	// the pixel (R in the lowest bits), and the channels are half precision floats: for the depth 64 exactly what is stored, for the other depths the
+	// value from 0 to 1 that the stored bits mean. WritePixel64 and WritePixelFast64 take the channels, which are clamped to 0 to 1 for the depths
+	// that are not made of floats.
+	static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[16], bb::rhi::format& format) {
+		memset(raw, 0, sizeof(raw));
+		buffer = buffer_or_current(buffer);
+		if (locked_buffer* l = find_lock(buffer)) {
+			format = l->format;
+			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+				return false;
+			}
+			memcpy(raw, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format), pixel_bytes(format));
+			return true;
+		}
+		target_ref target = resolve_target(buffer);
+		if (!target.image) {
 			return false;
 		}
-		memcpy(raw, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(format), pixel_bytes(format));
+		format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+		if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
+			return false;
+		}
+		flush();
+		uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
+		memcpy(raw, pixel, pixel_bytes(format));
+		bb_free(pixel);
 		return true;
 	}
-	target_ref target = resolve_target(buffer);
-	if (!target.image) {
-		return false;
-	}
-	format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	if ((x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
-		return false;
-	}
-	flush();
-	uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
-	memcpy(raw, pixel, pixel_bytes(format));
-	bb_free(pixel);
-	return true;
-}
 
-static void raw_to_halves(bb::rhi::format format, const uint8_t* raw, uint16_t (&halves)[4])
-{
-	if (format == bb::rhi::format::rgba16f) {
-		memcpy(halves, raw, 8);
-		return;
-	}
-	if (is_ex_format(format) && is_float_format(format)) {
-		// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
-		float f[4];
-		texel_to_float4(format, raw, f);
-		for (int c = 0; c < 4; c++) {
-			halves[c] = bb_float_to_half(f[c]);
-		}
-		return;
-	}
-	uint64_t canonical = raw_to_canonical(format, raw);
-	halves[0]          = unorm16_to_half(uint16_t(canonical >> 32));
-	halves[1]          = unorm16_to_half(uint16_t(canonical >> 16));
-	halves[2]          = unorm16_to_half(uint16_t(canonical));
-	halves[3]          = unorm16_to_half(uint16_t(canonical >> 48));
-}
-
-static void halves_to_raw(bb::rhi::format format, uint8_t* raw, const uint16_t (&halves)[4])
-{
-	if (format == bb::rhi::format::rgba16f) {
-		memcpy(raw, halves, 8);
-		return;
-	}
-	if (is_ex_format(format) && is_float_format(format)) {
-		const float f[4] = { bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3]) };
-		float4_to_texel(format, f, raw);
-		return;
-	}
-	uint64_t canonical = make_canonical(half_to_unorm16(halves[3]), half_to_unorm16(halves[0]), half_to_unorm16(halves[1]), half_to_unorm16(halves[2]));
-	canonical_to_raw(format, raw, canonical);
-}
-
-static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves)[4])
-{
-	buffer = buffer_or_current(buffer);
-	if (!buffer_has_alpha(buffer)) {
-		halves[3] = bb::half_one;
-	}
-	if (locked_buffer* l = find_lock(buffer)) {
-		if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+	static void raw_to_halves(bb::rhi::format format, const uint8_t* raw, uint16_t (&halves)[4]) {
+		if (format == bb::rhi::format::rgba16f) {
+			memcpy(halves, raw, 8);
 			return;
 		}
-		halves_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), halves);
-		l->changed = true;
-		return;
+		if (is_ex_format(format) && is_float_format(format)) {
+			// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
+			float f[4];
+			texel_to_float4(format, raw, f);
+			for (int c = 0; c < 4; c++) {
+				halves[c] = bb_float_to_half(f[c]);
+			}
+			return;
+		}
+		uint64_t canonical = raw_to_canonical(format, raw);
+		halves[0] = unorm16_to_half(uint16_t(canonical >> 32));
+		halves[1] = unorm16_to_half(uint16_t(canonical >> 16));
+		halves[2] = unorm16_to_half(uint16_t(canonical));
+		halves[3] = unorm16_to_half(uint16_t(canonical >> 48));
 	}
-	target_ref target = resolve_target(buffer);
-	if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
-		return;
-	}
-	flush();
-	bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
-	uint8_t  pixel[16];
-	halves_to_raw(format, pixel, halves);
-	write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
-}
 
-static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
-{
-	uint8_t  raw[16];
-	bb::rhi::format format;
-	if (!fetch_raw(x, y, buffer, raw, format)) {
-		return 0;
+	static void halves_to_raw(bb::rhi::format format, uint8_t* raw, const uint16_t (&halves)[4]) {
+		if (format == bb::rhi::format::rgba16f) {
+			memcpy(raw, halves, 8);
+			return;
+		}
+		if (is_ex_format(format) && is_float_format(format)) {
+			const float f[4] = {bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3])};
+			float4_to_texel(format, f, raw);
+			return;
+		}
+		uint64_t canonical = make_canonical(half_to_unorm16(halves[3]), half_to_unorm16(halves[0]), half_to_unorm16(halves[1]), half_to_unorm16(halves[2]));
+		canonical_to_raw(format, raw, canonical);
 	}
-	uint16_t halves[4];
-	raw_to_halves(format, raw, halves);
-	if (red) {
-		*red = halves[0];
-	}
-	if (green) {
-		*green = halves[1];
-	}
-	if (blue) {
-		*blue = halves[2];
-	}
-	if (alpha) {
-		*alpha = halves[3];
-	}
-	int64_t value;
-	// The formats of CreateTexture with a format give the four channels as half floats, as a buffer with the depth 64 stores them.
-	memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves) : static_cast<const void*>(raw), sizeof(value));
-	return value;
-}
 
-int64_t bb_read_pixel64(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
-{
-	if (!usable(buffer)) {
-		return 0;
+	static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves)[4]) {
+		buffer = buffer_or_current(buffer);
+		if (!buffer_has_alpha(buffer)) {
+			halves[3] = bb::half_one;
+		}
+		if (locked_buffer* l = find_lock(buffer)) {
+			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
+				return;
+			}
+			halves_to_raw(l->format, l->pixels + (size_t(y) * size_t(l->region.area.w) + size_t(x)) * pixel_bytes(l->format), halves);
+			l->changed = true;
+			return;
+		}
+		target_ref target = resolve_target(buffer);
+		if (!target.image || (x < 0) || (y < 0) || (x >= target.area.w) || (y >= target.area.h)) {
+			return;
+		}
+		flush();
+		bb::rhi::format format = is_deep(target.image->format) ? target.image->format : bb::rhi::format::rgba8;
+		uint8_t pixel[16];
+		halves_to_raw(format, pixel, halves);
+		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
 	}
-	return read_halves(x, y, buffer, red, green, blue, alpha);
-}
 
-void bb_write_pixel64(int32_t x, int32_t y, int32_t buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
-{
-	if (usable(buffer)) {
-		uint16_t halves[4] = { uint16_t(red), uint16_t(green), uint16_t(blue), uint16_t(alpha) };
-		store_halves(x, y, buffer, halves);
-	}
-}
-
-int64_t bb_read_pixel_fast64(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
-{
-	if (!usable(buffer)) {
-		return 0;
-	}
-	if (!find_lock(buffer_or_current(buffer))) {
-		return fast_without_lock("ReadPixelFast64");
-	}
-	return read_halves(x, y, buffer, red, green, blue, alpha);
-}
-
-void bb_write_pixel_fast64(int32_t x, int32_t y, int32_t buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
-{
-	if (!usable(buffer)) {
-		return;
-	}
-	if (!find_lock(buffer_or_current(buffer))) {
-		fast_without_lock("WritePixelFast64");
-		return;
-	}
-	uint16_t halves[4] = { uint16_t(red), uint16_t(green), uint16_t(blue), uint16_t(alpha) };
-	store_halves(x, y, buffer, halves);
-}
-
-// Through half floats, which keeps everything that a buffer with the depth 64 has (values above 1 included) and what any depth can show.
-static void copy_one_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination)
-{
-	uint8_t  raw[16];
-	bb::rhi::format format;
-	if (fetch_raw(sx, sy, source, raw, format)) {
+	static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
+		uint8_t raw[16];
+		bb::rhi::format format;
+		if (!fetch_raw(x, y, buffer, raw, format)) {
+			return 0;
+		}
 		uint16_t halves[4];
 		raw_to_halves(format, raw, halves);
-		store_halves(dx, dy, destination, halves);
+		if (red) {
+			*red = halves[0];
+		}
+		if (green) {
+			*green = halves[1];
+		}
+		if (blue) {
+			*blue = halves[2];
+		}
+		if (alpha) {
+			*alpha = halves[3];
+		}
+		int64_t value;
+		// The formats of CreateTexture with a format give the four channels as half floats, as a buffer with the depth 64 stores them.
+		memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves) : static_cast<const void*>(raw), sizeof(value));
+		return value;
 	}
-}
 
-// Copies at the depth that both buffers have: a buffer with 64 bits does not lose anything on the way.
-void bb_copy_pixel_fast(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination)
-{
-	if (!usable(source) || !usable(destination)) {
-		return;
+	int64_t bb_read_pixel64(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		return read_halves(x, y, buffer, red, green, blue, alpha);
 	}
-	if (!find_lock(buffer_or_current(source)) || !find_lock(buffer_or_current(destination))) {
-		fast_without_lock("CopyPixelFast");
-		return;
-	}
-	copy_one_pixel(sx, sy, source, dx, dy, destination);
-}
 
-void bb_copy_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination)
-{
-	if (!usable(source) || !usable(destination)) {
-		return;
-	}
-	copy_one_pixel(sx, sy, source, dx, dy, destination);
-}
-
-// Headless: CopyRect between buffers whose pixels are in memory, clipped like on the GPU. Through a copy, so a part of one buffer can go to
-// another part of it.
-static void copy_rect_in_memory(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination)
-{
-	if (!usable(source) || !usable(destination)) {
-		return;
-	}
-	target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
-	if (!from.image || !to.image) {
-		bb_runtime_error("CopyRect: the buffer does not exist.");
-	}
-	int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
-	if (x0 < 0) { x1 -= x0; cw += x0; x0 = 0; }
-	if (y0 < 0) { y1 -= y0; ch += y0; y0 = 0; }
-	if (x1 < 0) { x0 -= x1; cw += x1; x1 = 0; }
-	if (y1 < 0) { y0 -= y1; ch += y1; y1 = 0; }
-	if (x0 + cw > from.area.w) { cw = from.area.w - x0; }
-	if (y0 + ch > from.area.h) { ch = from.area.h - y0; }
-	if (x1 + cw > to.area.w) { cw = to.area.w - x1; }
-	if (y1 + ch > to.area.h) { ch = to.area.h - y1; }
-	if ((cw <= 0) || (ch <= 0)) {
-		return;
-	}
-	uint8_t* pixels = read_pixels(*from.image, from.area.x + int(x0), from.area.y + int(y0), int(cw), int(ch), false, from.layer, from.level);
-	if (!buffer_has_alpha(buffer_or_current(destination))) {
-		for (int64_t i = 0; i < cw * ch; i++) {
-			pixels[i * 4 + 3] = 255;
+	void bb_write_pixel64(int32_t x, int32_t y, int32_t buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
+		if (usable(buffer)) {
+			uint16_t halves[4] = {uint16_t(red), uint16_t(green), uint16_t(blue), uint16_t(alpha)};
+			store_halves(x, y, buffer, halves);
 		}
 	}
-	write_pixels(*to.image, to.area.x + int(x1), to.area.y + int(y1), int(cw), int(ch), pixels, false, true, to.layer, to.level);
-	bb_free(pixels);
-}
 
-// CopyRect source_x, source_y, width, height, destination_x, destination_y [, source buffer] [, destination buffer]
-void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination)
-{
-	bb::profile_scope timer(bb::PROFILE_COPY_RECT);
-	if (!active()) {
-		copy_rect_in_memory(sx, sy, w, h, dx, dy, source, destination);
-		return;
+	int64_t bb_read_pixel_fast64(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		if (!find_lock(buffer_or_current(buffer))) {
+			return fast_without_lock("ReadPixelFast64");
+		}
+		return read_halves(x, y, buffer, red, green, blue, alpha);
 	}
-	target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
-	if (!from.image || !to.image) {
-		bb_runtime_error("CopyRect: the buffer does not exist.");
-	}
-	// Clip against both buffers. The numbers are the ones of the program, and the sums of them are not always numbers that fit in 32 bits.
-	int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
-	if (x0 < 0) { x1 -= x0; cw += x0; x0 = 0; }
-	if (y0 < 0) { y1 -= y0; ch += y0; y0 = 0; }
-	if (x1 < 0) { x0 -= x1; cw += x1; x1 = 0; }
-	if (y1 < 0) { y0 -= y1; ch += y1; y1 = 0; }
-	if (x0 + cw > from.area.w) { cw = from.area.w - x0; }
-	if (y0 + ch > from.area.h) { ch = from.area.h - y0; }
-	if (x1 + cw > to.area.w) { cw = to.area.w - x1; }
-	if (y1 + ch > to.area.h) { ch = to.area.h - y1; }
-	if ((cw <= 0) || (ch <= 0)) {
-		return;
-	}
-	sx = int32_t(x0);
-	sy = int32_t(y0);
-	dx = int32_t(x1);
-	dy = int32_t(y1);
-	w  = int32_t(cw);
-	h  = int32_t(ch);
 
-	// The detour for parts of the same image goes through a buffer that is big enough.
-	if (from.image->image == to.image->image) {
-		uint64_t size = uint64_t(w) * uint64_t(h) * 4;
-		if (size > scratch_size) {
-			flush(); // What was recorded may use the old one.
-			gpu_idle();
-			bb::rhi::destroy_buffer(scratch);
-			scratch_size = size > (1u << 20) ? size : (1u << 20);
-			bb::rhi::create_buffer(scratch, scratch_size, bb::rhi::transfer_source | bb::rhi::transfer_destination, bb::rhi::memory::device);
+	void bb_write_pixel_fast64(int32_t x, int32_t y, int32_t buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
+		if (!usable(buffer)) {
+			return;
+		}
+		if (!find_lock(buffer_or_current(buffer))) {
+			fast_without_lock("WritePixelFast64");
+			return;
+		}
+		uint16_t halves[4] = {uint16_t(red), uint16_t(green), uint16_t(blue), uint16_t(alpha)};
+		store_halves(x, y, buffer, halves);
+	}
+
+	// Through half floats, which keeps everything that a buffer with the depth 64 has (values above 1 included) and what any depth can show.
+	static void copy_one_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination) {
+		uint8_t raw[16];
+		bb::rhi::format format;
+		if (fetch_raw(sx, sy, source, raw, format)) {
+			uint16_t halves[4];
+			raw_to_halves(format, raw, halves);
+			store_halves(dx, dy, destination, halves);
 		}
 	}
-	copies.push({ buffer_or_current(source), buffer_or_current(destination), { sx, sy, w, h }, { dx, dy } });
-	operation& op = add_operation(OP_COPY, 0, 0);
-	op.first      = copies.size - 1;
-}
 
-// Makes the pixel the color that is drawn with.
-void bb_get_color(int32_t x, int32_t y)
-{
-	uint64_t canonical;
-	bb::rhi::format format;
-	if (!usable(0) || !fetch_canonical(x, y, 0, canonical, format)) {
-		return;
+	// Copies at the depth that both buffers have: a buffer with 64 bits does not lose anything on the way.
+	void bb_copy_pixel_fast(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination) {
+		if (!usable(source) || !usable(destination)) {
+			return;
+		}
+		if (!find_lock(buffer_or_current(source)) || !find_lock(buffer_or_current(destination))) {
+			fast_without_lock("CopyPixelFast");
+			return;
+		}
+		copy_one_pixel(sx, sy, source, dx, dy, destination);
 	}
-	g.draw2d.color[0] = uint8_t(narrow(canonical, 32, 255));
-	g.draw2d.color[1] = uint8_t(narrow(canonical, 16, 255));
-	g.draw2d.color[2] = uint8_t(narrow(canonical, 0, 255));
-}
 
-int32_t bb_color_red(void)
-{
-	return g.draw2d.color[0];
-}
-
-int32_t bb_color_green(void)
-{
-	return g.draw2d.color[1];
-}
-
-int32_t bb_color_blue(void)
-{
-	return g.draw2d.color[2];
-}
-
-// BlitzPlus gives the pixels of a locked buffer as a bank: 4 bytes for each pixel, blue first, one row after the other.
-// What is done to the bank is written to the buffer when it is unlocked.
-int32_t bb_locked_pixels(int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return 0;
+	void bb_copy_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination) {
+		if (!usable(source) || !usable(destination)) {
+			return;
+		}
+		copy_one_pixel(sx, sy, source, dx, dy, destination);
 	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		bb_runtime_error("Buffer is not locked");
-	}
-	if (!l->bank) {
-		size_t  count = size_t(l->region.area.w) * size_t(l->region.area.h);
-		size_t  bytes = pixel_bytes(l->format);
-		int32_t bank  = bb_create_bank(int32_t(count * bytes));
-		int32_t size;
-		uint8_t* data = bb_bank_data(bank, &size);
-		for (size_t i = 0; is_deep(l->format) && (i < count); i++) {
-			// What a program reads is the Int of the pixel for 30 bits, and the 64 bits (A, R, G, B from the top) for 64.
-			uint64_t canonical = raw_to_canonical(l->format, l->pixels + i * bytes);
-			if ((l->format == bb::rhi::format::rgba16f) || is_ex_format(l->format)) {
-				memcpy(data + i * bytes, l->pixels + i * bytes, bytes); // The memory of the buffer: R, G, B, A as half floats, or the channels of a format of CreateTexture with a format.
-			} else {
-				int32_t word = canonical_to_int(l->format, canonical);
-				memcpy(data + i * 4, &word, 4);
+
+	// Headless: CopyRect between buffers whose pixels are in memory, clipped like on the GPU. Through a copy, so a part of one buffer can go to
+	// another part of it.
+	static void copy_rect_in_memory(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination) {
+		if (!usable(source) || !usable(destination)) {
+			return;
+		}
+		target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
+		if (!from.image || !to.image) {
+			bb_runtime_error("CopyRect: the buffer does not exist.");
+		}
+		int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
+		if (x0 < 0) {
+			x1 -= x0;
+			cw += x0;
+			x0 = 0;
+		}
+		if (y0 < 0) {
+			y1 -= y0;
+			ch += y0;
+			y0 = 0;
+		}
+		if (x1 < 0) {
+			x0 -= x1;
+			cw += x1;
+			x1 = 0;
+		}
+		if (y1 < 0) {
+			y0 -= y1;
+			ch += y1;
+			y1 = 0;
+		}
+		if (x0 + cw > from.area.w) {
+			cw = from.area.w - x0;
+		}
+		if (y0 + ch > from.area.h) {
+			ch = from.area.h - y0;
+		}
+		if (x1 + cw > to.area.w) {
+			cw = to.area.w - x1;
+		}
+		if (y1 + ch > to.area.h) {
+			ch = to.area.h - y1;
+		}
+		if ((cw <= 0) || (ch <= 0)) {
+			return;
+		}
+		uint8_t* pixels = read_pixels(*from.image, from.area.x + int(x0), from.area.y + int(y0), int(cw), int(ch), false, from.layer, from.level);
+		if (!buffer_has_alpha(buffer_or_current(destination))) {
+			for (int64_t i = 0; i < cw * ch; i++) {
+				pixels[i * 4 + 3] = 255;
 			}
 		}
-		if (!is_deep(l->format)) {
-			bb_kernel_swap_rb(data, l->pixels, count, 0);
-		}
-		l->bank = bank;
+		write_pixels(*to.image, to.area.x + int(x1), to.area.y + int(y1), int(cw), int(ch), pixels, false, true, to.layer, to.level);
+		bb_free(pixels);
 	}
-	return l->bank;
-}
 
-int32_t bb_locked_pitch(int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return 0;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		bb_runtime_error("Buffer is not locked");
-	}
-	return l->region.area.w * int32_t(pixel_bytes(l->format));
-}
-
-// 4 is what BlitzPlus calls 32 bits with nothing in the last byte. 5 (A2R10G10B10) and 6 (R16G16B16A16 as half precision floats, the memory of the buffer) are for the buffers that
-// Graphics3D made with the depth 30 and 64. 7 and up are the formats of CreateTexture with a format, whose bank is the memory of the buffer as well (see locked_format_codes).
-int32_t bb_locked_format(int32_t buffer)
-{
-	if (!usable(buffer)) {
-		return 0;
-	}
-	locked_buffer* l = find_lock(buffer_or_current(buffer));
-	if (!l) {
-		bb_runtime_error("Buffer is not locked");
-	}
-	static const bb::rhi::format locked_format_codes[] = { bb::rhi::format::rgba32f, bb::rhi::format::rg32f, bb::rhi::format::r32f, bb::rhi::format::rg16f, bb::rhi::format::r16f,
-		bb::rhi::format::rg16, bb::rhi::format::r16, bb::rhi::format::rg8, bb::rhi::format::r8, bb::rhi::format::rgba16 };
-	for (int32_t i = 0; i < int32_t(sizeof(locked_format_codes) / sizeof(locked_format_codes[0])); i++) {
-		if (l->format == locked_format_codes[i]) {
-			return 7 + i;
+	// CopyRect source_x, source_y, width, height, destination_x, destination_y [, source buffer] [, destination buffer]
+	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination) {
+		bb::profile_scope timer(bb::PROFILE_COPY_RECT);
+		if (!active()) {
+			copy_rect_in_memory(sx, sy, w, h, dx, dy, source, destination);
+			return;
 		}
+		target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
+		if (!from.image || !to.image) {
+			bb_runtime_error("CopyRect: the buffer does not exist.");
+		}
+		// Clip against both buffers. The numbers are the ones of the program, and the sums of them are not always numbers that fit in 32 bits.
+		int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
+		if (x0 < 0) {
+			x1 -= x0;
+			cw += x0;
+			x0 = 0;
+		}
+		if (y0 < 0) {
+			y1 -= y0;
+			ch += y0;
+			y0 = 0;
+		}
+		if (x1 < 0) {
+			x0 -= x1;
+			cw += x1;
+			x1 = 0;
+		}
+		if (y1 < 0) {
+			y0 -= y1;
+			ch += y1;
+			y1 = 0;
+		}
+		if (x0 + cw > from.area.w) {
+			cw = from.area.w - x0;
+		}
+		if (y0 + ch > from.area.h) {
+			ch = from.area.h - y0;
+		}
+		if (x1 + cw > to.area.w) {
+			cw = to.area.w - x1;
+		}
+		if (y1 + ch > to.area.h) {
+			ch = to.area.h - y1;
+		}
+		if ((cw <= 0) || (ch <= 0)) {
+			return;
+		}
+		sx = int32_t(x0);
+		sy = int32_t(y0);
+		dx = int32_t(x1);
+		dy = int32_t(y1);
+		w = int32_t(cw);
+		h = int32_t(ch);
+
+		// The detour for parts of the same image goes through a buffer that is big enough.
+		if (from.image->image == to.image->image) {
+			uint64_t size = uint64_t(w) * uint64_t(h) * 4;
+			if (size > scratch_size) {
+				flush(); // What was recorded may use the old one.
+				gpu_idle();
+				bb::rhi::destroy_buffer(scratch);
+				scratch_size = size > (1u << 20) ? size : (1u << 20);
+				bb::rhi::create_buffer(scratch, scratch_size, bb::rhi::transfer_source | bb::rhi::transfer_destination, bb::rhi::memory::device);
+			}
+		}
+		copies.push({
+			buffer_or_current(source), buffer_or_current(destination), {sx, sy, w, h},
+              {dx, dy}
+		});
+		operation& op = add_operation(OP_COPY, 0, 0);
+		op.first = copies.size - 1;
 	}
-	return l->format == bb::rhi::format::a2bgr10 ? 5 : (l->format == bb::rhi::format::rgba16f ? 6 : 4);
-}
+
+	// Makes the pixel the color that is drawn with.
+	void bb_get_color(int32_t x, int32_t y) {
+		uint64_t canonical;
+		bb::rhi::format format;
+		if (!usable(0) || !fetch_canonical(x, y, 0, canonical, format)) {
+			return;
+		}
+		g.draw2d.color[0] = uint8_t(narrow(canonical, 32, 255));
+		g.draw2d.color[1] = uint8_t(narrow(canonical, 16, 255));
+		g.draw2d.color[2] = uint8_t(narrow(canonical, 0, 255));
+	}
+
+	int32_t bb_color_red(void) {
+		return g.draw2d.color[0];
+	}
+
+	int32_t bb_color_green(void) {
+		return g.draw2d.color[1];
+	}
+
+	int32_t bb_color_blue(void) {
+		return g.draw2d.color[2];
+	}
+
+	// BlitzPlus gives the pixels of a locked buffer as a bank: 4 bytes for each pixel, blue first, one row after the other.
+	// What is done to the bank is written to the buffer when it is unlocked.
+	int32_t bb_locked_pixels(int32_t buffer) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		locked_buffer* l = find_lock(buffer_or_current(buffer));
+		if (!l) {
+			bb_runtime_error("Buffer is not locked");
+		}
+		if (!l->bank) {
+			size_t count = size_t(l->region.area.w) * size_t(l->region.area.h);
+			size_t bytes = pixel_bytes(l->format);
+			int32_t bank = bb_create_bank(int32_t(count * bytes));
+			int32_t size;
+			uint8_t* data = bb_bank_data(bank, &size);
+			for (size_t i = 0; is_deep(l->format) && (i < count); i++) {
+				// What a program reads is the Int of the pixel for 30 bits, and the 64 bits (A, R, G, B from the top) for 64.
+				uint64_t canonical = raw_to_canonical(l->format, l->pixels + i * bytes);
+				if ((l->format == bb::rhi::format::rgba16f) || is_ex_format(l->format)) {
+					memcpy(data + i * bytes, l->pixels + i * bytes, bytes); // The memory of the buffer: R, G, B, A as half floats, or the channels of a format of CreateTexture with a format.
+				} else {
+					int32_t word = canonical_to_int(l->format, canonical);
+					memcpy(data + i * 4, &word, 4);
+				}
+			}
+			if (!is_deep(l->format)) {
+				bb_kernel_swap_rb(data, l->pixels, count, 0);
+			}
+			l->bank = bank;
+		}
+		return l->bank;
+	}
+
+	int32_t bb_locked_pitch(int32_t buffer) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		locked_buffer* l = find_lock(buffer_or_current(buffer));
+		if (!l) {
+			bb_runtime_error("Buffer is not locked");
+		}
+		return l->region.area.w * int32_t(pixel_bytes(l->format));
+	}
+
+	// 4 is what BlitzPlus calls 32 bits with nothing in the last byte. 5 (A2R10G10B10) and 6 (R16G16B16A16 as half precision floats, the memory of the buffer) are for the buffers that
+	// Graphics3D made with the depth 30 and 64. 7 and up are the formats of CreateTexture with a format, whose bank is the memory of the buffer as well (see locked_format_codes).
+	int32_t bb_locked_format(int32_t buffer) {
+		if (!usable(buffer)) {
+			return 0;
+		}
+		locked_buffer* l = find_lock(buffer_or_current(buffer));
+		if (!l) {
+			bb_runtime_error("Buffer is not locked");
+		}
+		static const bb::rhi::format locked_format_codes[] = {bb::rhi::format::rgba32f, bb::rhi::format::rg32f, bb::rhi::format::r32f, bb::rhi::format::rg16f, bb::rhi::format::r16f, bb::rhi::format::rg16, bb::rhi::format::r16, bb::rhi::format::rg8, bb::rhi::format::r8, bb::rhi::format::rgba16};
+		for (int32_t i = 0; i < int32_t(sizeof(locked_format_codes) / sizeof(locked_format_codes[0])); i++) {
+			if (l->format == locked_format_codes[i]) {
+				return 7 + i;
+			}
+		}
+		return l->format == bb::rhi::format::a2bgr10 ? 5 : (l->format == bb::rhi::format::rgba16f ? 6 : 4);
+	}
 }
 
 // The pixel commands of modern programs, which hold buffer objects (typed handles, graphics/buffer_objects.cpp). Null is the current
 // buffer, like 0. The object remembers its lock, so the fast commands find it without searching the locks.
-static locked_buffer* lock_of(buffer_object* object)
-{
+static locked_buffer* lock_of(buffer_object* object) {
 	locked_buffer* l = object->lock;
 	if (l && l->used && (l->buffer == object->buffer)) {
 		return l;
 	}
-	l            = find_lock(object->buffer);
+	l = find_lock(object->buffer);
 	object->lock = l;
 	return l;
 }
 
 extern "C" {
 
-void bb_lock_buffer_p(buffer_object* buffer, int32_t readback)
-{
-	bb_lock_buffer(buffer_number(buffer, "LockBuffer"), readback);
-	if (buffer) {
-		buffer->lock = find_lock(buffer->buffer);
+	void bb_lock_buffer_p(buffer_object* buffer, int32_t readback) {
+		bb_lock_buffer(buffer_number(buffer, "LockBuffer"), readback);
+		if (buffer) {
+			buffer->lock = find_lock(buffer->buffer);
+		}
 	}
-}
 
-void bb_unlock_buffer_p(buffer_object* buffer)
-{
-	bb_unlock_buffer(buffer_number(buffer, "UnlockBuffer"));
-	if (buffer) {
-		buffer->lock = nullptr;
+	void bb_unlock_buffer_p(buffer_object* buffer) {
+		bb_unlock_buffer(buffer_number(buffer, "UnlockBuffer"));
+		if (buffer) {
+			buffer->lock = nullptr;
+		}
 	}
-}
 
-int32_t bb_read_pixel_fast_p(int32_t x, int32_t y, buffer_object* buffer)
-{
-	if (!buffer) {
-		return bb_read_pixel_fast(x, y, 0);
+	int32_t bb_read_pixel_fast_p(int32_t x, int32_t y, buffer_object* buffer) {
+		if (!buffer) {
+			return bb_read_pixel_fast(x, y, 0);
+		}
+		bb_handle_need(&buffer->header, "ReadPixelFast", "buffer");
+		locked_buffer* l = lock_of(buffer);
+		if (!l) {
+			return bb_read_pixel_fast(x, y, buffer->buffer); // Not locked: what the number command does then.
+		}
+		return read_fast_locked(l, x, y);
 	}
-	bb_handle_need(&buffer->header, "ReadPixelFast", "buffer");
-	locked_buffer* l = lock_of(buffer);
-	if (!l) {
-		return bb_read_pixel_fast(x, y, buffer->buffer); // Not locked: what the number command does then.
+
+	void bb_write_pixel_fast_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer) {
+		if (!buffer) {
+			bb_write_pixel_fast(x, y, argb, 0);
+			return;
+		}
+		bb_handle_need(&buffer->header, "WritePixelFast", "buffer");
+		locked_buffer* l = lock_of(buffer);
+		if (!l) {
+			bb_write_pixel_fast(x, y, argb, buffer->buffer);
+			return;
+		}
+		write_fast_locked(l, x, y, argb, buffer->buffer);
 	}
-	return read_fast_locked(l, x, y);
-}
 
-void bb_write_pixel_fast_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer)
-{
-	if (!buffer) {
-		bb_write_pixel_fast(x, y, argb, 0);
-		return;
+	int32_t bb_read_pixel_p(int32_t x, int32_t y, buffer_object* buffer) {
+		return bb_read_pixel(x, y, buffer_number(buffer, "ReadPixel"));
 	}
-	bb_handle_need(&buffer->header, "WritePixelFast", "buffer");
-	locked_buffer* l = lock_of(buffer);
-	if (!l) {
-		bb_write_pixel_fast(x, y, argb, buffer->buffer);
-		return;
+
+	void bb_write_pixel_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer) {
+		bb_write_pixel(x, y, argb, buffer_number(buffer, "WritePixel"));
 	}
-	write_fast_locked(l, x, y, argb, buffer->buffer);
-}
 
-int32_t bb_read_pixel_p(int32_t x, int32_t y, buffer_object* buffer)
-{
-	return bb_read_pixel(x, y, buffer_number(buffer, "ReadPixel"));
-}
+	int64_t bb_read_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
+		return bb_read_pixel64(x, y, buffer_number(buffer, "ReadPixel64"), red, green, blue, alpha);
+	}
 
-void bb_write_pixel_p(int32_t x, int32_t y, int32_t argb, buffer_object* buffer)
-{
-	bb_write_pixel(x, y, argb, buffer_number(buffer, "WritePixel"));
-}
+	void bb_write_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
+		bb_write_pixel64(x, y, buffer_number(buffer, "WritePixel64"), red, green, blue, alpha);
+	}
 
-int64_t bb_read_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
-{
-	return bb_read_pixel64(x, y, buffer_number(buffer, "ReadPixel64"), red, green, blue, alpha);
-}
+	int64_t bb_read_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
+		return bb_read_pixel_fast64(x, y, buffer_number(buffer, "ReadPixelFast64"), red, green, blue, alpha);
+	}
 
-void bb_write_pixel64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
-{
-	bb_write_pixel64(x, y, buffer_number(buffer, "WritePixel64"), red, green, blue, alpha);
-}
+	void bb_write_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
+		bb_write_pixel_fast64(x, y, buffer_number(buffer, "WritePixelFast64"), red, green, blue, alpha);
+	}
 
-int64_t bb_read_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha)
-{
-	return bb_read_pixel_fast64(x, y, buffer_number(buffer, "ReadPixelFast64"), red, green, blue, alpha);
-}
+	void bb_copy_pixel_fast_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination) {
+		bb_copy_pixel_fast(sx, sy, buffer_number(source, "CopyPixelFast"), dx, dy, buffer_number(destination, "CopyPixelFast"));
+	}
 
-void bb_write_pixel_fast64_p(int32_t x, int32_t y, buffer_object* buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha)
-{
-	bb_write_pixel_fast64(x, y, buffer_number(buffer, "WritePixelFast64"), red, green, blue, alpha);
-}
+	void bb_copy_pixel_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination) {
+		bb_copy_pixel(sx, sy, buffer_number(source, "CopyPixel"), dx, dy, buffer_number(destination, "CopyPixel"));
+	}
 
-void bb_copy_pixel_fast_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination)
-{
-	bb_copy_pixel_fast(sx, sy, buffer_number(source, "CopyPixelFast"), dx, dy, buffer_number(destination, "CopyPixelFast"));
-}
+	int32_t bb_locked_pixels_p(buffer_object* buffer) {
+		return bb_locked_pixels(buffer_number(buffer, "LockedPixels"));
+	}
 
-void bb_copy_pixel_p(int32_t sx, int32_t sy, buffer_object* source, int32_t dx, int32_t dy, buffer_object* destination)
-{
-	bb_copy_pixel(sx, sy, buffer_number(source, "CopyPixel"), dx, dy, buffer_number(destination, "CopyPixel"));
-}
+	int32_t bb_locked_pitch_p(buffer_object* buffer) {
+		return bb_locked_pitch(buffer_number(buffer, "LockedPitch"));
+	}
 
-int32_t bb_locked_pixels_p(buffer_object* buffer)
-{
-	return bb_locked_pixels(buffer_number(buffer, "LockedPixels"));
-}
-
-int32_t bb_locked_pitch_p(buffer_object* buffer)
-{
-	return bb_locked_pitch(buffer_number(buffer, "LockedPitch"));
-}
-
-int32_t bb_locked_format_p(buffer_object* buffer)
-{
-	return bb_locked_format(buffer_number(buffer, "LockedFormat"));
-}
+	int32_t bb_locked_format_p(buffer_object* buffer) {
+		return bb_locked_format(buffer_number(buffer, "LockedFormat"));
+	}
 
 } // extern "C"
 
@@ -959,44 +945,40 @@ int32_t bb_locked_format_p(buffer_object* buffer)
 // an outer block, or by LockBuffer (lock-blocks only turns LockBuffer off in the main file's code).
 extern "C" {
 
-int32_t bb_lock_block(int32_t buffer, int32_t readback)
-{
-	buffer = buffer_or_current(buffer);
-	if (find_lock(buffer)) {
-		bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
+	int32_t bb_lock_block(int32_t buffer, int32_t readback) {
+		buffer = buffer_or_current(buffer);
+		if (find_lock(buffer)) {
+			bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
+		}
+		bb_lock_buffer(buffer, readback);
+		return buffer;
 	}
-	bb_lock_buffer(buffer, readback);
-	return buffer;
-}
 
-void bb_unlock_block(int32_t buffer)
-{
-	bb_unlock_buffer(buffer);
-}
+	void bb_unlock_block(int32_t buffer) {
+		bb_unlock_buffer(buffer);
+	}
 
-buffer_object* bb_lock_block_p(buffer_object* buffer, int32_t readback)
-{
-	if (!buffer) {
-		buffer = buffer_object_for(buffer_or_current(0));
+	buffer_object* bb_lock_block_p(buffer_object* buffer, int32_t readback) {
+		if (!buffer) {
+			buffer = buffer_object_for(buffer_or_current(0));
+		}
+		bb_handle_need(&buffer->header, "Lock Buffer", "buffer");
+		if (find_lock(buffer->buffer)) {
+			bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
+		}
+		bb_lock_buffer_p(buffer, readback);
+		bb_handle_hold(&buffer->header); // The block holds the buffer until End Lock, even if its image is freed in it.
+		return buffer;
 	}
-	bb_handle_need(&buffer->header, "Lock Buffer", "buffer");
-	if (find_lock(buffer->buffer)) {
-		bb_runtime_error("Lock Buffer: the buffer is locked already, by an outer Lock Buffer block.");
-	}
-	bb_lock_buffer_p(buffer, readback);
-	bb_handle_hold(&buffer->header); // The block holds the buffer until End Lock, even if its image is freed in it.
-	return buffer;
-}
 
-void bb_unlock_block_p(buffer_object* buffer)
-{
-	if (!buffer) {
-		return;
+	void bb_unlock_block_p(buffer_object* buffer) {
+		if (!buffer) {
+			return;
+		}
+		if (!(buffer->header.flags & BB_HANDLE_FREED)) {
+			bb_unlock_buffer_p(buffer);
+		}
+		bb_handle_drop(&buffer->header);
 	}
-	if (!(buffer->header.flags & BB_HANDLE_FREED)) {
-		bb_unlock_buffer_p(buffer);
-	}
-	bb_handle_drop(&buffer->header);
-}
 
 } // extern "C"

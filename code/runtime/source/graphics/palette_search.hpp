@@ -18,26 +18,27 @@
 #include <algorithm>
 #include <cstdint>
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(BB_PALETTE_NO_SSE2) // The tests also try the plain version.
-#include <emmintrin.h>
-#define BB_PALETTE_SSE2 1
+	#include <emmintrin.h>
+	#define BB_PALETTE_SSE2 1
 #endif
 
 namespace bb::gfx {
 	class palette_search {
 		static constexpr int colors = 256;
-		static constexpr int leaf   = 16; // Most colors in a leaf.
-		static constexpr int nodes  = 63; // Nodes that can split, in the order of a heap: node n has n * 2 + 1 and n * 2 + 2 below it.
-		static constexpr int slots  = 32; // Leaves: 256 colors in halves down to 16 or fewer make at most 32.
+		static constexpr int leaf = 16; // Most colors in a leaf.
+		static constexpr int nodes = 63; // Nodes that can split, in the order of a heap: node n has n * 2 + 1 and n * 2 + 2 below it.
+		static constexpr int slots = 32; // Leaves: 256 colors in halves down to 16 or fewer make at most 32.
 
 		struct entry {
 			uint8_t c[3];
 			uint8_t index;
 		};
+
 		struct box {
-			uint8_t low[3];  // The lowest red, green and blue of the colors below a node.
-			uint8_t slot;    // The leaf, if the node is one.
+			uint8_t low[3]; // The lowest red, green and blue of the colors below a node.
+			uint8_t slot; // The leaf, if the node is one.
 			uint8_t high[3]; // The highest.
-			uint8_t groups;  // The groups of 4 colors of the leaf, 0 for a node that splits.
+			uint8_t groups; // The groups of 4 colors of the leaf, 0 for a node that splits.
 		};
 
 		// The colors of the leaves, room for 16 in each: red and green as two 16 bit numbers of a 32 bit lane, blue and 0, and
@@ -45,34 +46,33 @@ namespace bb::gfx {
 		alignas(64) int16_t slot_rg[slots * leaf * 2];
 		alignas(64) int16_t slot_b[slots * leaf * 2];
 		alignas(64) int32_t slot_index[slots * leaf];
-		box   boxes[nodes * 2 + 1];
+		box boxes[nodes * 2 + 1];
 		entry entries[colors]; // The distinct colors, while the tree is built.
-		int   used   = 0;
-		int   leaves = 0;
+		int used = 0;
+		int leaves = 0;
 
-		void build(int node, int first, int count)
-		{
+		void build(int node, int first, int count) {
 			box& b = boxes[node];
 			for (int c = 0; c < 3; c++) {
-				b.low[c]  = 255;
+				b.low[c] = 255;
 				b.high[c] = 0;
 				for (int i = first; i < first + count; i++) {
-					b.low[c]  = std::min(b.low[c], entries[i].c[c]);
+					b.low[c] = std::min(b.low[c], entries[i].c[c]);
 					b.high[c] = std::max(b.high[c], entries[i].c[c]);
 				}
 			}
 			if (count <= leaf) {
 				int slot = leaves++;
-				b.slot   = uint8_t(slot);
+				b.slot = uint8_t(slot);
 				b.groups = uint8_t((count + 3) / 4);
 				for (int i = 0; i < leaf; i++) {
-					const entry& e      = entries[first + ((i < count) ? i : 0)];
-					int          at     = slot * leaf + i;
-					slot_rg[at * 2]     = e.c[0];
+					const entry& e = entries[first + ((i < count) ? i : 0)];
+					int at = slot * leaf + i;
+					slot_rg[at * 2] = e.c[0];
 					slot_rg[at * 2 + 1] = e.c[1];
-					slot_b[at * 2]      = e.c[2];
-					slot_b[at * 2 + 1]  = 0;
-					slot_index[at]      = e.index;
+					slot_b[at * 2] = e.c[2];
+					slot_b[at * 2 + 1] = 0;
+					slot_index[at] = e.index;
 				}
 				return;
 			}
@@ -91,10 +91,10 @@ namespace bb::gfx {
 		}
 
 		struct query {
-			int      c[3];
+			int c[3];
 			uint32_t gap; // The best gap so far.
 #ifdef BB_PALETTE_SSE2
-			__m128i rg, b;                // The color, laid out like the leaves.
+			__m128i rg, b; // The color, laid out like the leaves.
 			__m128i lane_gap, lane_index; // The best color of each of the 4 lanes.
 #else
 			int index;
@@ -102,10 +102,9 @@ namespace bb::gfx {
 		};
 
 		// The smallest squared distance that a color in the box of a node can have from the color that is looked for.
-		uint32_t gap_to(const query& q, int node) const
-		{
-			const box& b   = boxes[node];
-			uint32_t   gap = 0;
+		uint32_t gap_to(const query& q, int node) const {
+			const box& b = boxes[node];
+			uint32_t gap = 0;
 			for (int c = 0; c < 3; c++) {
 				int d = (q.c[c] < b.low[c]) ? (b.low[c] - q.c[c]) : ((q.c[c] > b.high[c]) ? (q.c[c] - b.high[c]) : 0);
 				gap += uint32_t(d * d);
@@ -113,52 +112,50 @@ namespace bb::gfx {
 			return gap;
 		}
 
-		void scan(query& q, const box& b) const
-		{
+		void scan(query& q, const box& b) const {
 			int first = b.slot * leaf, end = first + b.groups * 4;
 #ifdef BB_PALETTE_SSE2
 			__m128i best = q.lane_gap, best_index = q.lane_index;
 			for (int at = first; at < end; at += 4) {
-				__m128i d0    = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_rg[at * 2])), q.rg);
-				__m128i d1    = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_b[at * 2])), q.b);
-				__m128i gap   = _mm_add_epi32(_mm_madd_epi16(d0, d0), _mm_madd_epi16(d1, d1));
+				__m128i d0 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_rg[at * 2])), q.rg);
+				__m128i d1 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_b[at * 2])), q.b);
+				__m128i gap = _mm_add_epi32(_mm_madd_epi16(d0, d0), _mm_madd_epi16(d1, d1));
 				__m128i index = _mm_load_si128(reinterpret_cast<const __m128i*>(&slot_index[at]));
 				// Nearer, or as near with a lower number. Gaps are below 2^18, so the signed compares are right.
 				__m128i take = _mm_or_si128(_mm_cmplt_epi32(gap, best), _mm_and_si128(_mm_cmpeq_epi32(gap, best), _mm_cmplt_epi32(index, best_index)));
-				best         = _mm_or_si128(_mm_and_si128(take, gap), _mm_andnot_si128(take, best));
-				best_index   = _mm_or_si128(_mm_and_si128(take, index), _mm_andnot_si128(take, best_index));
+				best = _mm_or_si128(_mm_and_si128(take, gap), _mm_andnot_si128(take, best));
+				best_index = _mm_or_si128(_mm_and_si128(take, index), _mm_andnot_si128(take, best_index));
 			}
 			q.lane_gap = best;
 			q.lane_index = best_index;
 			// The smallest of the 4 lanes, for the boxes that are left.
 			__m128i other = _mm_shuffle_epi32(best, _MM_SHUFFLE(1, 0, 3, 2));
-			__m128i less  = _mm_cmplt_epi32(other, best);
-			best          = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
-			other         = _mm_shuffle_epi32(best, _MM_SHUFFLE(2, 3, 0, 1));
-			less          = _mm_cmplt_epi32(other, best);
-			best          = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
-			q.gap         = uint32_t(_mm_cvtsi128_si32(best));
+			__m128i less = _mm_cmplt_epi32(other, best);
+			best = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
+			other = _mm_shuffle_epi32(best, _MM_SHUFFLE(2, 3, 0, 1));
+			less = _mm_cmplt_epi32(other, best);
+			best = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
+			q.gap = uint32_t(_mm_cvtsi128_si32(best));
 #else
 			for (int at = first; at < end; at++) {
-				int      d0  = slot_rg[at * 2] - q.c[0], d1 = slot_rg[at * 2 + 1] - q.c[1], d2 = slot_b[at * 2] - q.c[2];
+				int d0 = slot_rg[at * 2] - q.c[0], d1 = slot_rg[at * 2 + 1] - q.c[1], d2 = slot_b[at * 2] - q.c[2];
 				uint32_t gap = uint32_t(d0 * d0 + d1 * d1 + d2 * d2);
 				if ((gap < q.gap) || ((gap == q.gap) && (slot_index[at] < q.index))) {
-					q.gap   = gap;
+					q.gap = gap;
 					q.index = slot_index[at];
 				}
 			}
 #endif
 		}
 
-		void visit(query& q, int node) const
-		{
+		void visit(query& q, int node) const {
 			const box& b = boxes[node];
 			if (b.groups != 0) {
 				scan(q, b);
 				return;
 			}
 			uint32_t low_gap = gap_to(q, node * 2 + 1), high_gap = gap_to(q, node * 2 + 2);
-			bool     low_first = (low_gap <= high_gap);
+			bool low_first = (low_gap <= high_gap);
 			if (std::min(low_gap, high_gap) <= q.gap) {
 				visit(q, low_first ? (node * 2 + 1) : (node * 2 + 2));
 			}
@@ -169,8 +166,7 @@ namespace bb::gfx {
 
 		public:
 		/** Builds the tree of a palette of 256 colors of 3 bytes each (red, green, blue). Takes a few microseconds. */
-		void prepare(const uint8_t (*palette)[3])
-		{
+		void prepare(const uint8_t (*palette)[3]) {
 			used = 0;
 			for (int i = 0; i < colors; i++) {
 				bool again = false;
@@ -178,7 +174,10 @@ namespace bb::gfx {
 					again = (entries[j].c[0] == palette[i][0]) && (entries[j].c[1] == palette[i][1]) && (entries[j].c[2] == palette[i][2]);
 				}
 				if (!again) {
-					entries[used++] = { { palette[i][0], palette[i][1], palette[i][2] }, uint8_t(i) };
+					entries[used++] = {
+						{palette[i][0], palette[i][1], palette[i][2]},
+                        uint8_t(i)
+					};
 				}
 			}
 			for (box& b : boxes) {
@@ -189,17 +188,16 @@ namespace bb::gfx {
 		}
 
 		/** The number of the color of the palette that is nearest to a color: the same as trying all 256 in order. */
-		int nearest(uint8_t red, uint8_t green, uint8_t blue) const
-		{
+		int nearest(uint8_t red, uint8_t green, uint8_t blue) const {
 			query q;
 			q.c[0] = red;
 			q.c[1] = green;
 			q.c[2] = blue;
-			q.gap  = ~0u;
+			q.gap = ~0u;
 #ifdef BB_PALETTE_SSE2
-			q.rg         = _mm_set1_epi32(int(red) | (int(green) << 16));
-			q.b          = _mm_set1_epi32(int(blue));
-			q.lane_gap   = _mm_set1_epi32(0x7FFFFFFF);
+			q.rg = _mm_set1_epi32(int(red) | (int(green) << 16));
+			q.b = _mm_set1_epi32(int(blue));
+			q.lane_gap = _mm_set1_epi32(0x7FFFFFFF);
 			q.lane_index = _mm_setzero_si128();
 			visit(q, 0);
 			alignas(16) int32_t lane_gap[4], lane_index[4];
@@ -219,4 +217,4 @@ namespace bb::gfx {
 #endif
 		}
 	};
-}
+} // namespace bb::gfx

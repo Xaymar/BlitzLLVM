@@ -15,14 +15,13 @@
 // show. Displays and modes are numbered from 1, like the modes of GfxModeWidth, but a number that does not exist gives
 // 0 or an empty text instead of stopping the program, because displays can be unplugged while a program runs.
 
-#include "graphics/internal.hpp"
-#include "core/memory.h"
-
 #include <algorithm>
 #include <string>
 #include <vector>
-#include "core/internal.h"
 #include "core/environment.h"
+#include "core/internal.h"
+#include "core/memory.h"
+#include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
@@ -32,24 +31,22 @@ namespace bb::gfx::display_list {
 	};
 
 	struct display_info {
-		std::string               name;
-		int                       x = 0, y = 0;
-		display_mode              current{};
-		float                     scale = 1.0f;
+		std::string name;
+		int x = 0, y = 0;
+		display_mode current{};
+		float scale = 1.0f;
 		std::vector<display_mode> modes;
 	};
 
 	static std::vector<display_info> displays;
-	static int                       primary = 1;
-	static bool                      listed  = false;
+	static int primary = 1;
+	static bool listed = false;
 
-	static bool operator==(const display_mode& a, const display_mode& b)
-	{
+	static bool operator==(const display_mode& a, const display_mode& b) {
 		return (a.width == b.width) && (a.height == b.height) && (a.depth == b.depth) && (a.rate == b.rate);
 	}
 
-	static bool operator<(const display_mode& a, const display_mode& b)
-	{
+	static bool operator<(const display_mode& a, const display_mode& b) {
 		if (a.width != b.width) {
 			return a.width < b.width;
 		}
@@ -62,64 +59,67 @@ namespace bb::gfx::display_list {
 		return a.rate < b.rate;
 	}
 
-	static display_mode convert(const SDL_DisplayMode& mode)
-	{
+	static display_mode convert(const SDL_DisplayMode& mode) {
 		// A display that does not tell its rate, like the dummy driver, is taken to show 60 pictures per second.
 		int rate = int(mode.refresh_rate + 0.5f);
 		// Palette and 16 bit modes are not supported, so whatever the display does, it is said to have 32 bits. The size is in
 		// pixels: SDL gives it in units, of which a Retina display on macOS has two pixels each way.
-		return { pixels_of(mode.w, mode.pixel_density), pixels_of(mode.h, mode.pixel_density), 32, rate > 0 ? rate : 60 };
+		return {pixels_of(mode.w, mode.pixel_density), pixels_of(mode.h, mode.pixel_density), 32, rate > 0 ? rate : 60};
 	}
 
 	// Lists are sorted from small to large, and every mode is in one of them once, even when SDL has the same mode
 	// several times with different pixel densities or rates that only differ after the decimal point.
-	static void sort_modes(std::vector<display_mode>& modes)
-	{
+	static void sort_modes(std::vector<display_mode>& modes) {
 		std::sort(modes.begin(), modes.end());
 		modes.erase(std::unique(modes.begin(), modes.end()), modes.end());
 	}
 
 	// What there is when SDL does not know of a display: no display driver, or a program that never has a window.
-	static void list_fallback()
-	{
+	static void list_fallback() {
 		display_info info;
-		info.name    = "Default";
-		info.current = { 1920, 1080, 32, 60 };
-		static const int sizes[][2] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 720 }, { 1280, 1024 }, { 1920, 1080 } };
+		info.name = "Default";
+		info.current = {1920, 1080, 32, 60};
+		static const int sizes[][2] = {
+			{ 640,  480},
+            { 800,  600},
+            {1024,  768},
+            {1280,  720},
+            {1280, 1024},
+            {1920, 1080}
+		};
 		for (const auto& size : sizes) {
-			info.modes.push_back({ size[0], size[1], 32, 60 });
+			info.modes.push_back({size[0], size[1], 32, 60});
 		}
 		displays.push_back(info);
 	}
 
-	static void list_displays()
-	{
+	static void list_displays() {
 		displays.clear();
 		primary = 1;
-		listed  = true;
+		listed = true;
 
 		// Test programs run without a window, and have no display to ask: SDL's dummy driver is one display.
 		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) && !getenv("SDL_VIDEO_DRIVER")) {
 			SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
 		}
 		if (bb::wnd::init(SDL_INIT_VIDEO)) {
-			int            count = 0;
-			SDL_DisplayID* ids   = SDL_GetDisplays(&count);
-			SDL_DisplayID  main  = SDL_GetPrimaryDisplay();
+			int count = 0;
+			SDL_DisplayID* ids = SDL_GetDisplays(&count);
+			SDL_DisplayID main = SDL_GetPrimaryDisplay();
 			for (int i = 0; ids && (i < count); i++) {
 				display_info info;
-				const char*  name = SDL_GetDisplayName(ids[i]);
-				info.name         = name ? name : "";
+				const char* name = SDL_GetDisplayName(ids[i]);
+				info.name = name ? name : "";
 				SDL_Rect bounds{};
 				if (SDL_GetDisplayBounds(ids[i], &bounds)) {
 					info.x = bounds.x;
 					info.y = bounds.y;
 				}
 				float scale = SDL_GetDisplayContentScale(ids[i]);
-				info.scale  = scale > 0 ? scale : 1.0f;
+				info.scale = scale > 0 ? scale : 1.0f;
 
-				int                 mode_count = 0;
-				SDL_DisplayMode**   list       = SDL_GetFullscreenDisplayModes(ids[i], &mode_count);
+				int mode_count = 0;
+				SDL_DisplayMode** list = SDL_GetFullscreenDisplayModes(ids[i], &mode_count);
 				for (int m = 0; list && (m < mode_count); m++) {
 					info.modes.push_back(convert(*list[m]));
 				}
@@ -150,8 +150,7 @@ namespace bb::gfx::display_list {
 	}
 
 	// The display with the given number (from 1), or null.
-	static const display_info* display_at(int32_t number)
-	{
+	static const display_info* display_at(int32_t number) {
 		if (!listed) {
 			list_displays();
 		}
@@ -161,8 +160,7 @@ namespace bb::gfx::display_list {
 		return &displays[size_t(number) - 1];
 	}
 
-	static const display_mode* mode_of(int32_t display, int32_t number)
-	{
+	static const display_mode* mode_of(int32_t display, int32_t number) {
 		const display_info* info = display_at(display);
 		if (!info || (number < 1) || (size_t(number) > info->modes.size())) {
 			return nullptr;
@@ -171,9 +169,8 @@ namespace bb::gfx::display_list {
 	}
 
 	// The refresh rates that a display has for a size, from the lowest.
-	static std::vector<int> rates_of(int32_t display, int32_t width, int32_t height)
-	{
-		std::vector<int>    rates;
+	static std::vector<int> rates_of(int32_t display, int32_t width, int32_t height) {
+		std::vector<int> rates;
 		const display_info* info = display_at(display);
 		for (size_t i = 0; info && (i < info->modes.size()); i++) {
 			if ((info->modes[i].width == width) && (info->modes[i].height == height)) {
@@ -185,118 +182,101 @@ namespace bb::gfx::display_list {
 		return rates;
 	}
 
-	static const char* text(const std::string& value)
-	{
+	static const char* text(const std::string& value) {
 		return bb_copy(value.c_str(), value.size());
 	}
 } // namespace bb::gfx::display_list
+
 using namespace bb::gfx::display_list;
 
 extern "C" {
 
-// The displays are looked at again each time a program asks how many there are, so that it sees a display that was
-// plugged in or out. Numbers it got before may then be another display.
-int32_t bb_count_displays(void)
-{
-	list_displays();
-	return int32_t(displays.size());
-}
-
-int32_t bb_primary_display(void)
-{
-	if (!listed) {
+	// The displays are looked at again each time a program asks how many there are, so that it sees a display that was
+	// plugged in or out. Numbers it got before may then be another display.
+	int32_t bb_count_displays(void) {
 		list_displays();
+		return int32_t(displays.size());
 	}
-	return primary;
-}
 
-const char* bb_display_name(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return text(info ? info->name : std::string());
-}
+	int32_t bb_primary_display(void) {
+		if (!listed) {
+			list_displays();
+		}
+		return primary;
+	}
 
-// Where the display is on the desktop, which is where the display to the left of this one ends and can be negative.
-int32_t bb_display_x(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->x : 0;
-}
+	const char* bb_display_name(int32_t display) {
+		const display_info* info = display_at(display);
+		return text(info ? info->name : std::string());
+	}
 
-int32_t bb_display_y(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->y : 0;
-}
+	// Where the display is on the desktop, which is where the display to the left of this one ends and can be negative.
+	int32_t bb_display_x(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->x : 0;
+	}
 
-int32_t bb_display_width(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->current.width : 0;
-}
+	int32_t bb_display_y(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->y : 0;
+	}
 
-int32_t bb_display_height(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->current.height : 0;
-}
+	int32_t bb_display_width(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->current.width : 0;
+	}
 
-int32_t bb_display_depth(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->current.depth : 0;
-}
+	int32_t bb_display_height(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->current.height : 0;
+	}
 
-int32_t bb_display_refresh_rate(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->current.rate : 0;
-}
+	int32_t bb_display_depth(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->current.depth : 0;
+	}
 
-float bb_display_scale(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? info->scale : 0.0f;
-}
+	int32_t bb_display_refresh_rate(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->current.rate : 0;
+	}
 
-int32_t bb_count_display_modes(int32_t display)
-{
-	const display_info* info = display_at(display);
-	return info ? int32_t(info->modes.size()) : 0;
-}
+	float bb_display_scale(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? info->scale : 0.0f;
+	}
 
-int32_t bb_display_mode_width(int32_t display, int32_t mode)
-{
-	const display_mode* found = mode_of(display, mode);
-	return found ? found->width : 0;
-}
+	int32_t bb_count_display_modes(int32_t display) {
+		const display_info* info = display_at(display);
+		return info ? int32_t(info->modes.size()) : 0;
+	}
 
-int32_t bb_display_mode_height(int32_t display, int32_t mode)
-{
-	const display_mode* found = mode_of(display, mode);
-	return found ? found->height : 0;
-}
+	int32_t bb_display_mode_width(int32_t display, int32_t mode) {
+		const display_mode* found = mode_of(display, mode);
+		return found ? found->width : 0;
+	}
 
-int32_t bb_display_mode_depth(int32_t display, int32_t mode)
-{
-	const display_mode* found = mode_of(display, mode);
-	return found ? found->depth : 0;
-}
+	int32_t bb_display_mode_height(int32_t display, int32_t mode) {
+		const display_mode* found = mode_of(display, mode);
+		return found ? found->height : 0;
+	}
 
-int32_t bb_display_mode_refresh_rate(int32_t display, int32_t mode)
-{
-	const display_mode* found = mode_of(display, mode);
-	return found ? found->rate : 0;
-}
+	int32_t bb_display_mode_depth(int32_t display, int32_t mode) {
+		const display_mode* found = mode_of(display, mode);
+		return found ? found->depth : 0;
+	}
 
-int32_t bb_count_refresh_rates(int32_t display, int32_t width, int32_t height)
-{
-	return int32_t(rates_of(display, width, height).size());
-}
+	int32_t bb_display_mode_refresh_rate(int32_t display, int32_t mode) {
+		const display_mode* found = mode_of(display, mode);
+		return found ? found->rate : 0;
+	}
 
-int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index)
-{
-	std::vector<int> rates = rates_of(display, width, height);
-	return ((index < 1) || (size_t(index) > rates.size())) ? 0 : rates[size_t(index) - 1];
-}
+	int32_t bb_count_refresh_rates(int32_t display, int32_t width, int32_t height) {
+		return int32_t(rates_of(display, width, height).size());
+	}
+
+	int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index) {
+		std::vector<int> rates = rates_of(display, width, height);
+		return ((index < 1) || (size_t(index) > rates.size())) ? 0 : rates[size_t(index) - 1];
+	}
 }

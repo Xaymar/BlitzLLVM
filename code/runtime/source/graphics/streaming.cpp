@@ -25,10 +25,10 @@
 // The recipe of the texture keeps the whole picture (or the file), so nothing is lost; what reads or draws to a texture makes it whole first
 // (ensure_color_image).
 
-#include "graphics/internal.hpp"
-#include "core/environment.h"
 #include <algorithm>
 #include <vector>
+#include "core/environment.h"
+#include "graphics/internal.hpp"
 
 namespace bb::gfx {
 	// A level is never made smaller than this on its shorter side.
@@ -36,8 +36,7 @@ namespace bb::gfx {
 
 	static uint32_t frame_number = 0;
 
-	static bool report()
-	{
+	static bool report() {
 		static int known = -1;
 		if (known < 0) {
 			known = bb_env_bool("BLITZLLVM_STREAMING_REPORT", 0) ? 1 : 0;
@@ -45,11 +44,12 @@ namespace bb::gfx {
 		return known == 1;
 	}
 
-	uint32_t streaming_frame() { return frame_number; }
+	uint32_t streaming_frame() {
+		return frame_number;
+	}
 
 	// How many bytes of a level may be sent in one frame: 0 for as many as there are. The backends that stall on big blocks (Direct3D 11 and OpenGL) send pieces.
-	static uint64_t upload_budget()
-	{
+	static uint64_t upload_budget() {
 		static int64_t known = -1;
 		if (known < 0) {
 #if defined(BB_TEST_HOOKS)
@@ -67,8 +67,7 @@ namespace bb::gfx {
 		return uint64_t(known);
 	}
 
-	static uint64_t texture_budget()
-	{
+	static uint64_t texture_budget() {
 		static int64_t known = -1;
 		if (known < 0) {
 #if defined(BB_TEST_HOOKS)
@@ -83,10 +82,9 @@ namespace bb::gfx {
 	}
 
 	// How many of the biggest levels can be left out of a picture of this size.
-	static uint32_t droppable(uint32_t width, uint32_t height)
-	{
+	static uint32_t droppable(uint32_t width, uint32_t height) {
 		uint32_t shorter = width < height ? width : height;
-		uint32_t levels  = 0;
+		uint32_t levels = 0;
 		while ((shorter >> (levels + 1)) >= min_resident) {
 			levels++;
 		}
@@ -94,20 +92,18 @@ namespace bb::gfx {
 	}
 
 	// Bytes that the image of a texture takes when 'drop' of its biggest levels are left out (with all the smaller ones).
-	static uint64_t resident_bytes(image_recipe const& r, uint32_t drop)
-	{
+	static uint64_t resident_bytes(image_recipe const & r, uint32_t drop) {
 		uint32_t w = (r.width >> drop) ? (r.width >> drop) : 1, h = (r.height >> drop) ? (r.height >> drop) : 1;
 		uint64_t first = (r.kind == image_recipe::content::blocks) ? uint64_t(block_bytes(r.block, int(w), int(h))) : uint64_t(w) * h * 4 * r.layers;
 		return r.mipmaps ? first + first / 3 : first;
 	}
 
 	// Textures that can have levels left out: whole pictures that the recipe has (or the file), that nothing drew to, and that may use system memory.
-	static bool streamable(texture_entry const& t)
-	{
+	static bool streamable(texture_entry const & t) {
 		if (!t.used || t.atlas || t.is_atlas || t.cube || t.pending || t.alias || !t.set || (t.frames > 1) || !t.image.image) {
 			return false;
 		}
-		image_recipe const* r = t.image.recipe;
+		image_recipe const * r = t.image.recipe;
 		if (!r || !r->may_spill || r->in_system || r->gpu_written || !r->mipmaps || (r->layers != 1) || r->wide) {
 			return false;
 		}
@@ -117,9 +113,8 @@ namespace bb::gfx {
 		return (r->kind == image_recipe::content::blocks) && (r->block_mips > 1);
 	}
 
-	static bool can_drop_more(texture_entry const& t)
-	{
-		image_recipe const& r = *t.image.recipe;
+	static bool can_drop_more(texture_entry const & t) {
+		image_recipe const & r = *t.image.recipe;
 		uint32_t limit = droppable(r.width, r.height);
 		if (r.kind == image_recipe::content::blocks) {
 			limit = std::min<uint32_t>(limit, uint32_t(r.block_mips) - 1); // Only the levels that the file has.
@@ -131,26 +126,25 @@ namespace bb::gfx {
 	// The level that is being sent
 	////////////////////////////////////////////////////////////////////////////
 	struct stream_job {
-		bool                active = false;
-		uint32_t            index = 0;           // Of the texture in texture_table.
-		uint64_t            old_image = 0;       // What the texture had when this started: if it has another, the texture was freed, made again or moved, and this is over.
-		image_recipe*       recipe = nullptr;    // Only compared.
-		gpu_image           next;                // The image that will replace it, in the copy_dst state until it is whole.
-		bb::rhi::gpu_buffer staging;             // The biggest level of the new image, on the CPU.
-		uint32_t            top_w = 0, top_h = 0, rows_done = 0, new_drop = 0;
-		uint64_t            bytes = 0;           // What the new image takes.
+		bool active = false;
+		uint32_t index = 0; // Of the texture in texture_table.
+		uint64_t old_image = 0; // What the texture had when this started: if it has another, the texture was freed, made again or moved, and this is over.
+		image_recipe* recipe = nullptr; // Only compared.
+		gpu_image next; // The image that will replace it, in the copy_dst state until it is whole.
+		bb::rhi::gpu_buffer staging; // The biggest level of the new image, on the CPU.
+		uint32_t top_w = 0, top_h = 0, rows_done = 0, new_drop = 0;
+		uint64_t bytes = 0; // What the new image takes.
 	};
+
 	static stream_job job;
 
-	static void sync()
-	{
+	static void sync() {
 		// Nothing that was asked for may still use the image that goes.
 		flush();
 		wait_gpu();
 	}
 
-	static void cancel_job()
-	{
+	static void cancel_job() {
 		if (!job.active) {
 			return;
 		}
@@ -161,14 +155,12 @@ namespace bb::gfx {
 		job = stream_job();
 	}
 
-	void streaming_release()
-	{
+	void streaming_release() {
 		cancel_job();
 	}
 
 	// How much memory textures use and may use: the budget that BLITZLLVM_TEST_TEXTURE_BUDGET_MB sets in the tests (for every backend), or what the backend says (0 of 0 if it can't).
-	static void budget_totals(uint64_t& used, uint64_t& total)
-	{
+	static void budget_totals(uint64_t& used, uint64_t& total) {
 		uint64_t limit = texture_budget();
 		if (!limit) {
 			if (bb::rhi::selected_backend() == bb::rhi::backend::opengl) {
@@ -179,9 +171,9 @@ namespace bb::gfx {
 			return;
 		}
 		total = limit;
-		used  = job.active ? job.bytes : 0;
+		used = job.active ? job.bytes : 0;
 		for (uint32_t i = 0; i < texture_table.size; i++) {
-			texture_entry const& t = texture_table[i];
+			texture_entry const & t = texture_table[i];
 			if (!t.used || t.atlas || t.alias || t.pending || !t.image.image) {
 				continue;
 			}
@@ -194,8 +186,7 @@ namespace bb::gfx {
 	}
 
 	// Makes the image of the texture again with a different number of levels left out, from its recipe.
-	static void resize(texture_entry& t, uint32_t drop)
-	{
+	static void resize(texture_entry& t, uint32_t drop) {
 		bb::rhi::sampler sampler = t.image.sampler;
 		t.image.recipe->drop = drop;
 		release_image(t.image);
@@ -206,8 +197,7 @@ namespace bb::gfx {
 		t.image.sampler = sampler;
 	}
 
-	void restore_resident(gpu_image& img, bb::rhi::binding_group set)
-	{
+	void restore_resident(gpu_image& img, bb::rhi::binding_group set) {
 		if (!img.recipe || !img.recipe->drop || !img.image || !bb::rhi::has_device()) {
 			return;
 		}
@@ -216,7 +206,7 @@ namespace bb::gfx {
 		}
 		sync();
 		bb::rhi::sampler sampler = img.sampler;
-		img.recipe->drop  = 0;
+		img.recipe->drop = 0;
 		release_image(img);
 		rebuild_image(img);
 		if (img.view) {
@@ -228,8 +218,7 @@ namespace bb::gfx {
 		}
 	}
 
-	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes)
-	{
+	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes) {
 		if (!mipmaps || wide || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
 			return 0;
 		}
@@ -237,7 +226,7 @@ namespace bb::gfx {
 		if (!most) {
 			return 0;
 		}
-		uint32_t drop   = 0;
+		uint32_t drop = 0;
 		uint64_t budget = upload_budget();
 		if (budget) {
 			// What is sent first (the level and the smaller ones) has to fit in one frame.
@@ -249,7 +238,7 @@ namespace bb::gfx {
 		budget_totals(used, total);
 		if (total) {
 			uint64_t free_bytes = total > used ? total - used : 0;
-			uint64_t reserve    = total / 16; // Left for what is made next.
+			uint64_t reserve = total / 16; // Left for what is made next.
 			while ((drop < most) && ((((full_bytes >> (2 * drop)) + (full_bytes >> (2 * drop)) / 3)) + reserve > free_bytes)) {
 				drop++;
 			}
@@ -260,8 +249,7 @@ namespace bb::gfx {
 		return drop;
 	}
 
-	uint64_t textures_drop_mips(uint64_t needed)
-	{
+	uint64_t textures_drop_mips(uint64_t needed) {
 		if (!bb::rhi::has_device()) {
 			return 0;
 		}
@@ -270,7 +258,7 @@ namespace bb::gfx {
 		}
 		std::vector<uint32_t> order;
 		for (uint32_t i = 0; i < texture_table.size; i++) {
-			texture_entry const& t = texture_table[i];
+			texture_entry const & t = texture_table[i];
 			if (streamable(t) && can_drop_more(t)) {
 				order.push_back(i);
 			}
@@ -280,15 +268,15 @@ namespace bb::gfx {
 		}
 		// Not drawn for the longest time first, and the biggest of those.
 		std::sort(order.begin(), order.end(), [](uint32_t a, uint32_t b) {
-			texture_entry const& x = texture_table[a];
-			texture_entry const& y = texture_table[b];
+			texture_entry const & x = texture_table[a];
+			texture_entry const & y = texture_table[b];
 			if (x.last_used != y.last_used) {
 				return x.last_used < y.last_used;
 			}
 			return resident_bytes(*x.image.recipe, x.image.recipe->drop) > resident_bytes(*y.image.recipe, y.image.recipe->drop);
 		});
-		bool     synced = false;
-		uint64_t freed  = 0;
+		bool synced = false;
+		uint64_t freed = 0;
 		uint32_t levels = 0;
 		for (bool progress = true; progress && (freed < needed);) {
 			progress = false;
@@ -320,71 +308,68 @@ namespace bb::gfx {
 		return freed;
 	}
 
-	static bool job_valid()
-	{
+	static bool job_valid() {
 		if (!job.active || (job.index >= texture_table.size)) {
 			return false;
 		}
-		texture_entry const& t = texture_table[job.index];
+		texture_entry const & t = texture_table[job.index];
 		return t.used && t.image.image && (t.image.image == job.old_image) && (t.image.recipe == job.recipe) && job.recipe && !job.recipe->gpu_written && (job.recipe->drop == job.new_drop + 1) && job.next.image;
 	}
 
-	static void finish_job()
-	{
-		texture_entry&   t       = texture_table[job.index];
-		image_recipe*    recipe  = t.image.recipe;
+	static void finish_job() {
+		texture_entry& t = texture_table[job.index];
+		image_recipe* recipe = t.image.recipe;
 		bb::rhi::sampler sampler = t.image.sampler;
 		begin_commands();
 		barrier(job.next.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
 		submit_commands();
 		job.next.layout = bb::rhi::image_state::sampled;
 		sync(); // The images that were drawn may use the old one.
-		gpu_image fresh   = job.next;
-		fresh.block       = t.image.block;
-		fresh.opaque      = t.image.opaque;
-		fresh.sampler     = sampler;
-		fresh.coverage    = t.image.coverage;
+		gpu_image fresh = job.next;
+		fresh.block = t.image.block;
+		fresh.opaque = t.image.opaque;
+		fresh.sampler = sampler;
+		fresh.coverage = t.image.coverage;
 		fresh.premultiplied = t.image.premultiplied;
-		fresh.srgb        = t.image.srgb;
-		fresh.array_sets  = t.image.array_sets;
-		fresh.width       = t.image.width; // The size of the picture, whatever the image holds of it.
-		fresh.height      = t.image.height;
+		fresh.srgb = t.image.srgb;
+		fresh.array_sets = t.image.array_sets;
+		fresh.width = t.image.width; // The size of the picture, whatever the image holds of it.
+		fresh.height = t.image.height;
 		memcpy(recipe->native_info, job.next.recipe->native_info, sizeof(recipe->native_info));
 		delete fresh.recipe; // The one that create_image made.
-		fresh.recipe      = recipe;
+		fresh.recipe = recipe;
 		release_image(t.image);
-		t.image           = fresh;
-		recipe->drop      = job.new_drop;
+		t.image = fresh;
+		recipe->drop = job.new_drop;
 		if (t.image.view) {
 			describe_image(t.set, t.image, sampler);
 		}
 		t.image.sampler = sampler;
 		bb::rhi::destroy_buffer(job.staging);
 		uint32_t left = job.new_drop;
-		job           = stream_job();
+		job = stream_job();
 		if (report()) {
 			fprintf(stderr, "streaming: gave a texture a level back (%u left out)\n", left);
 		}
 	}
 
 	// Sends the next band of the biggest level, at most one budget of bytes of it (all of the rest if there is no budget).
-	static void advance_job()
-	{
+	static void advance_job() {
 		if (!job_valid()) {
 			cancel_job();
 			return;
 		}
 		uint64_t budget = upload_budget();
-		uint32_t rows   = budget ? uint32_t(std::max<uint64_t>(1, budget / (uint64_t(job.top_w) * 4))) : job.top_h;
-		rows            = std::min(rows, job.top_h - job.rows_done);
+		uint32_t rows = budget ? uint32_t(std::max<uint64_t>(1, budget / (uint64_t(job.top_w) * 4))) : job.top_h;
+		rows = std::min(rows, job.top_h - job.rows_done);
 		begin_commands();
 		bb::rhi::buffer_image_copy copy;
 		copy.buffer_offset = uint64_t(job.rows_done) * job.top_w * 4;
-		copy.image.mip     = 0;
-		copy.image.x       = 0;
-		copy.image.y       = int32_t(job.rows_done);
-		copy.w             = job.top_w;
-		copy.h             = rows;
+		copy.image.mip = 0;
+		copy.image.x = 0;
+		copy.image.y = int32_t(job.rows_done);
+		copy.w = job.top_w;
+		copy.h = rows;
 		bb::rhi::copy_buffer_to_image(uint64_t(job.staging.vk), uint64_t(job.next.image), &copy, 1);
 		submit_commands();
 		job.rows_done += rows;
@@ -394,15 +379,14 @@ namespace bb::gfx {
 	}
 
 	// Starts giving a texture of pixels one level back: makes the new image next to the old one, copies the smaller levels over on the GPU, and keeps the biggest level on the CPU to send in bands.
-	static bool start_job(uint32_t index)
-	{
-		texture_entry&   t = texture_table[index];
-		image_recipe&    r = *t.image.recipe;
-		uint32_t         new_drop = r.drop - 1;
-		uint32_t         w = (r.width >> new_drop) ? (r.width >> new_drop) : 1, h = (r.height >> new_drop) ? (r.height >> new_drop) : 1;
+	static bool start_job(uint32_t index) {
+		texture_entry& t = texture_table[index];
+		image_recipe& r = *t.image.recipe;
+		uint32_t new_drop = r.drop - 1;
+		uint32_t w = (r.width >> new_drop) ? (r.width >> new_drop) : 1, h = (r.height >> new_drop) ? (r.height >> new_drop) : 1;
 		// The pictures of the level: from the data of the recipe, or from the file (which is read again, and not kept).
 		std::vector<uint8_t> level;
-		bool                 from_file = r.from_file;
+		bool from_file = r.from_file;
 		if (from_file) {
 			reload_recipe_file(r);
 		}
@@ -418,13 +402,13 @@ namespace bb::gfx {
 		}
 		sync();
 		stream_job fresh;
-		fresh.index     = index;
+		fresh.index = index;
 		fresh.old_image = t.image.image;
-		fresh.recipe    = t.image.recipe;
-		fresh.top_w     = w;
-		fresh.top_h     = h;
-		fresh.new_drop  = new_drop;
-		fresh.bytes     = resident_bytes(r, new_drop);
+		fresh.recipe = t.image.recipe;
+		fresh.top_w = w;
+		fresh.top_h = h;
+		fresh.new_drop = new_drop;
+		fresh.bytes = resident_bytes(r, new_drop);
 		{
 			image_spill_scope spill(true);
 			bool srgb = t.image.srgb;
@@ -438,14 +422,14 @@ namespace bb::gfx {
 		bb::rhi::create_buffer(fresh.staging, level.size(), bb::rhi::transfer_source, bb::rhi::memory::mapped);
 		memcpy(fresh.staging.mapped, level.data(), level.size());
 		// The levels that the image has become the smaller ones of the new image, on the GPU.
-		uint32_t                     old_w = (r.width >> r.drop) ? (r.width >> r.drop) : 1, old_h = (r.height >> r.drop) ? (r.height >> r.drop) : 1;
+		uint32_t old_w = (r.width >> r.drop) ? (r.width >> r.drop) : 1, old_h = (r.height >> r.drop) ? (r.height >> r.drop) : 1;
 		std::vector<bb::rhi::image_copy> copies;
 		for (uint32_t mip = 0; mip < t.image.mips; mip++) {
 			bb::rhi::image_copy c;
 			c.src.mip = mip;
 			c.dst.mip = mip + 1;
-			c.w       = (old_w >> mip) ? (old_w >> mip) : 1;
-			c.h       = (old_h >> mip) ? (old_h >> mip) : 1;
+			c.w = (old_w >> mip) ? (old_w >> mip) : 1;
+			c.h = (old_h >> mip) ? (old_h >> mip) : 1;
 			copies.push_back(c);
 		}
 		begin_commands();
@@ -455,13 +439,12 @@ namespace bb::gfx {
 		barrier(t.image.image, bb::rhi::image_state::copy_src, t.image.layout);
 		submit_commands();
 		fresh.next.layout = bb::rhi::image_state::copy_dst;
-		fresh.active      = true;
-		job               = fresh;
+		fresh.active = true;
+		job = fresh;
 		return true;
 	}
 
-	void textures_stream_frame()
-	{
+	void textures_stream_frame() {
 		frame_number++;
 		if (!bb::rhi::has_device()) {
 			return;
@@ -492,8 +475,8 @@ namespace bb::gfx {
 			return;
 		}
 		texture_entry& t = texture_table[best];
-		uint32_t       drop = t.image.recipe->drop;
-		uint64_t       cost = resident_bytes(*t.image.recipe, drop - 1);
+		uint32_t drop = t.image.recipe->drop;
+		uint64_t cost = resident_bytes(*t.image.recipe, drop - 1);
 		if (total && (used + cost + total / 8 > total)) {
 			return; // Not enough to spare: the new image is made next to the old one.
 		}

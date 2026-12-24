@@ -17,7 +17,8 @@
 #include "graphics/resources.hpp"
 
 namespace bb::gfx {
-	[[noreturn]] void fail(const char* what);
+	[[noreturn]]
+	void fail(const char* what);
 	// A lost device (graphics/recovery.cpp)
 	/** A loss was noted and the graphics are not made again yet, so Vulkan calls fail meanwhile. */
 	bool device_lost();
@@ -50,7 +51,7 @@ namespace bb::gfx {
 	/** An empty texture of the format (CreateTexture with a format): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
 	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
 	/** The image of a depth texture (CreateTexture with D32F): a depth buffer that a camera draws into (SetCameraDepthBuffer) and that is sampled
-	    like the other textures, its depth in red (1 at the near plane, 0 at the far plane). It starts as the far plane everywhere. */
+		like the other textures, its depth in red (1 at the near plane, 0 at the far plane). It starts as the far plane everywhere. */
 	void create_depth_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::sampler sampler);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
@@ -69,59 +70,61 @@ namespace bb::gfx {
 	bool ensure_offscreen();
 
 	/** Windows besides the one of Graphics: a surface each, on the device that is shared. A handle is 1 or more, 0 is no window. */
-	constexpr int  max_extra_surfaces = 64;
+	constexpr int max_extra_surfaces = 64;
 	surface_state* extra_surface(int handle);
 	surface_state* extra_surface_of_window(SDL_WindowID window);
-	int            extra_surface_handle(surface_state const* s);
-	bool           extra_surface_focused(); // Whether one of them has the keyboard focus.
-	int            create_extra_surface(const char* title, int width, int height, int resizable, int borderless, int high_density = 0);
+	int extra_surface_handle(surface_state const * s);
+	bool extra_surface_focused(); // Whether one of them has the keyboard focus.
+	int create_extra_surface(const char* title, int width, int height, int resizable, int borderless, int high_density = 0);
 	/** The scale of a window of the GUI, from the display it is on unless BLITZLLVM_GUI_SCALE or WindowScaling 0 say: sets display, scale and
 	 *  units of the surface, and tells whether any of them changed. */
-	bool           update_gui_scale(surface_state& s);
+	bool update_gui_scale(surface_state& s);
 	/** How many units of SDL a unit of the desktop of the GUI is, which is where its windows are placed. */
-	float          gui_desktop_units();
-	void           destroy_extra_surface(int handle);
-	void           destroy_extra_surfaces();
-	bool           show_color_in_extra_surface(int handle, float r, float g, float b);
-	void           test_extra_surfaces(const char* path);
+	float gui_desktop_units();
+	void destroy_extra_surface(int handle);
+	void destroy_extra_surfaces();
+	bool show_color_in_extra_surface(int handle, float r, float g, float b);
+	void test_extra_surfaces(const char* path);
 	/** Test hook BLITZLLVM_TEST_LAZY_DEVICE: a device before the window of Graphics, used by a window of its own; then whether Graphics kept it. */
-	void           test_lazy_device(const char* path);
-	void           test_lazy_device_finish(const char* path);
+	void test_lazy_device(const char* path);
+	void test_lazy_device_finish(const char* path);
 
 	/** The thread of a window, which shows the newest of its three pictures whenever there is one or the window asks, at the pace of the display (graphics/presenter.cpp). */
-	bool       start_presenter(surface_state& s);
-	void       stop_presenter(surface_state& s);
+	bool start_presenter(surface_state& s);
+	void stop_presenter(surface_state& s);
 	/** The buffer (for SetBuffer) of the picture the program draws into now, and the handover of what was drawn: it is shown next
 	 * (with wait, the call returns once it was). The handover sends what was drawn and never waits for the GPU. */
-	int32_t    presenter_buffer(surface_state& s);
-	void       presenter_handover(surface_state& s, bool wait);
-	void       presenter_resize(surface_state& s, int width, int height); // The pictures take the size; nothing is shown until the next handover.
+	int32_t presenter_buffer(surface_state& s);
+	void presenter_handover(surface_state& s, bool wait);
+	void presenter_resize(surface_state& s, int width, int height); // The pictures take the size; nothing is shown until the next handover.
 	/** From the program's thread: an event of the window. */
-	void       presenter_window_event(surface_state& s, const SDL_Event& event);
-	void       presenter_counts(surface_state& s, uint64_t* handovers, uint64_t* presented, uint32_t* presents, uint32_t* shows);
-	void       test_presenters(const char* path);
+	void presenter_window_event(surface_state& s, const SDL_Event& event);
+	void presenter_counts(surface_state& s, uint64_t* handovers, uint64_t* presented, uint32_t* presents, uint32_t* shows);
+	void test_presenters(const char* path);
 	/** A queue is used by one thread at a time: queue 0 by the program's thread, the submission thread and the threads of windows
 	 * that have no queue of their own; the others each by one window's thread. Waiting for the whole device takes all of them. */
-	void       queue_lock(uint32_t queue = 0);
-	void       swapchain_lock();   // The program's thread and the submission thread take turns at acquiring and presenting.
-	void       swapchain_unlock();
-	void       queue_unlock(uint32_t queue = 0);
-	void       queue_lock_all();
-	void       queue_unlock_all();
+	void queue_lock(uint32_t queue = 0);
+	void swapchain_lock(); // The program's thread and the submission thread take turns at acquiring and presenting.
+	void swapchain_unlock();
+	void queue_unlock(uint32_t queue = 0);
+	void queue_lock_all();
+	void queue_unlock_all();
 
 	// The graphics drivers, which are the GPUs.
 	constexpr uint32_t max_gpus = 16;
+
 	struct gpu_entry {
-		char     name[256];
+		char name[256];
 		uint32_t vendor, device;
-		uint32_t twin;     // 0 for the first GPU of that name, 1 for the second, and so on.
-		int      rank;     // 4 discrete, 3 integrated, 2 virtual, 1 software or other, 0 cannot be used.
-		bool     usable;   // Does Vulkan 1.3 and can draw.
-		bool     fallback; // Not a real GPU: there is no window system or Vulkan driver to ask.
+		uint32_t twin; // 0 for the first GPU of that name, 1 for the second, and so on.
+		int rank; // 4 discrete, 3 integrated, 2 virtual, 1 software or other, 0 cannot be used.
+		bool usable; // Does Vulkan 1.3 and can draw.
+		bool fallback; // Not a real GPU: there is no window system or Vulkan driver to ask.
 	};
+
 	extern gpu_entry gpus[max_gpus];
-	extern uint32_t  gpu_total;
-	extern int       driver_choice; // What SetGfxDriver chose, 0 for the best one. Kept when the graphics window is closed.
+	extern uint32_t gpu_total;
+	extern int driver_choice; // What SetGfxDriver chose, 0 for the best one. Kept when the graphics window is closed.
 	void list_gpus();
 	void empty_graveyard();
 	void acquire_frame();
@@ -130,7 +133,7 @@ namespace bb::gfx {
 	/** The layers after the first texture that a draw can have. */
 	constexpr uint32_t max_texture_layers = texture_layer_bindings - 1;
 	/** A set that has the first texture at binding 0 and the layers after it at 1 and up: all sets are taken from the descriptors at binding 0 of the given sets, unused layers are white. Lives until the frame of the slot is done. */
-	bb::rhi::binding_group layered_texture_set(bb::rhi::binding_group first, bb::rhi::binding_group const* layers, uint32_t count);
+	bb::rhi::binding_group layered_texture_set(bb::rhi::binding_group first, bb::rhi::binding_group const * layers, uint32_t count);
 	bool flush_is_done(uint32_t flush);
 	void poll_resized();
 	void create_frame_slots();

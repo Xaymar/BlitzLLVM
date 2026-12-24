@@ -22,35 +22,36 @@ namespace bb::gfx {
 	// SDL scancode to the scancodes that Blitz uses (the old DirectInput ones).
 	struct key_map {
 		SDL_Scancode sdl;
-		int          blitz;
+		int blitz;
 	};
 
-// What one keyboard or mouse did, kept next to the combined state of all of them in g.
-struct device_input {
-	bool  keys[bb::gfx::key_count]     = {};
-	int   key_hits[bb::gfx::key_count] = {};
-	bool  mouse[6]       = {};
-	int   mouse_hits[6]  = {};
-	bool  placed         = false; // The made up pointer of this mouse is put in the middle when it is first needed.
-	float px = 0, py = 0;         // Where the pointer of this mouse would be, moved only by this mouse.
-	float dx = 0, dy = 0, dz = 0; // Movement since it was asked for last.
-	float z_frac = 0;
-	int   z      = 0;
-	bool  changed = false; // Used since MouseChanged or KeyboardChanged asked for this device.
-};
-void device_used(bool mouse, Uint32 which); // A mouse or keyboard did something.
-device_input* mouse_device_input(Uint32 which);    // Null for touch, pen and mice that are not known.
-device_input* keyboard_device_input(Uint32 which);
-// What the commands with a Device argument give. Without such a device they give 0.
-int32_t device_key_down(int32_t device, int32_t key);
-int32_t device_key_hit(int32_t device, int32_t key);
-int32_t device_mouse_down(int32_t device, int32_t button);
-int32_t device_mouse_hit(int32_t device, int32_t button);
-int32_t device_mouse_pos(int32_t device, bool y);
-int32_t device_mouse_speed(int32_t device, int axis); // 0 for X, 1 for Y, 2 for the wheel.
-int32_t device_mouse_z(int32_t device);
-void    device_flush_keys(int32_t device);
-void    device_flush_mouse(int32_t device);
-void device_event(const SDL_Event& event); // Mice and keyboards that were added or removed.
-void joystick_event(const SDL_Event& event); // The same for joysticks.
+	// What one keyboard or mouse did, kept next to the combined state of all of them in g.
+	struct device_input {
+		bool keys[bb::gfx::key_count] = {};
+		int key_hits[bb::gfx::key_count] = {};
+		bool mouse[6] = {};
+		int mouse_hits[6] = {};
+		bool placed = false; // The made up pointer of this mouse is put in the middle when it is first needed.
+		float px = 0, py = 0; // Where the pointer of this mouse would be, moved only by this mouse.
+		float dx = 0, dy = 0, dz = 0; // Movement since it was asked for last.
+		float z_frac = 0;
+		int z = 0;
+		bool changed = false; // Used since MouseChanged or KeyboardChanged asked for this device.
+	};
+
+	void device_used(bool mouse, Uint32 which); // A mouse or keyboard did something.
+	device_input* mouse_device_input(Uint32 which); // Null for touch, pen and mice that are not known.
+	device_input* keyboard_device_input(Uint32 which);
+	// What the commands with a Device argument give. Without such a device they give 0.
+	int32_t device_key_down(int32_t device, int32_t key);
+	int32_t device_key_hit(int32_t device, int32_t key);
+	int32_t device_mouse_down(int32_t device, int32_t button);
+	int32_t device_mouse_hit(int32_t device, int32_t button);
+	int32_t device_mouse_pos(int32_t device, bool y);
+	int32_t device_mouse_speed(int32_t device, int axis); // 0 for X, 1 for Y, 2 for the wheel.
+	int32_t device_mouse_z(int32_t device);
+	void device_flush_keys(int32_t device);
+	void device_flush_mouse(int32_t device);
+	void device_event(const SDL_Event& event); // Mice and keyboards that were added or removed.
+	void joystick_event(const SDL_Event& event); // The same for joysticks.
 } // namespace bb::gfx

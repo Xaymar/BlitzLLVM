@@ -18,17 +18,17 @@
 #include <bit>
 #include <string>
 #include <vector>
-#include "graphics/internal.hpp"
 #include "core/environment.h"
+#include "graphics/internal.hpp"
 
 #ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#if __has_include(<dxgi1_6.h>)
-#include <dxgi1_6.h>
-#define BB_HAVE_DXGI16 1
-#endif
+	#define WIN32_LEAN_AND_MEAN
+	#define NOMINMAX
+	#include <windows.h>
+	#if __has_include(<dxgi1_6.h>)
+		#include <dxgi1_6.h>
+		#define BB_HAVE_DXGI16 1
+	#endif
 #endif
 
 using namespace bb::gfx;
@@ -40,25 +40,24 @@ using blitzllvm::vector4;
 namespace bb::gfx::hdr {
 	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
 
-	static int   mode         = 1;     // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
-	static float white_nits   = 0.0f;  // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
-	static float meta_min     = 0.0f;  // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
-	static float meta_max     = 0.0f;
-	static bool  meta_dirty   = true;
+	static int mode = 1; // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
+	static float white_nits = 0.0f; // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
+	static float meta_min = 0.0f; // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
+	static float meta_max = 0.0f;
+	static bool meta_dirty = true;
 
 	static bb::rhi::pipeline_layout layout;
-	static bb::rhi::pipeline        pipeline;
-	static bb::rhi::binding_group   set;
-	static uint64_t                 set_view = 0;      // What set samples.
-	static gpu_image                scrgb;             // The picture in scRGB, which is what is blitted to the swapchain.
+	static bb::rhi::pipeline pipeline;
+	static bb::rhi::binding_group set;
+	static uint64_t set_view = 0; // What set samples.
+	static gpu_image scrgb; // The picture in scRGB, which is what is blitted to the swapchain.
 
 	static bb::rhi::gpu_buffer dump_buffer;
-	static uint8_t*      dump_mapped     = nullptr;
-	static uint32_t      dump_size       = 0;
-	static bool          dumped          = false; // The picture of this present was copied to the buffer.
+	static uint8_t* dump_mapped = nullptr;
+	static uint32_t dump_size = 0;
+	static bool dumped = false; // The picture of this present was copied to the buffer.
 
-	static const char* test_path()
-	{
+	static const char* test_path() {
 #if defined(BB_TEST_HOOKS)
 		static const char* path = bb_env("BLITZLLVM_TEST_HDR");
 		return (path && path[0]) ? path : nullptr;
@@ -69,10 +68,10 @@ namespace bb::gfx::hdr {
 
 	// What the system says about the window: the SDR white level in nits (0 if it does not say) and the room above it (1 for none).
 	struct system_levels {
-		bool  hdr      = false; // The window is on a display that has HDR switched on.
-		float white    = 0.0f;
+		bool hdr = false; // The window is on a display that has HDR switched on.
+		float white = 0.0f;
 		float headroom = 1.0f;
-		int   bits     = 0;    // The bit depth per channel that the system says the display is driven with (0 when it does not say).
+		int bits = 0; // The bit depth per channel that the system says the display is driven with (0 when it does not say).
 	};
 
 #ifdef _WIN32
@@ -81,32 +80,32 @@ namespace bb::gfx::hdr {
 	// level of its slider, and DXGI the peak luminance. The answer is kept for half a second as the questions are not cheap.
 	struct advanced_color_info {
 		DISPLAYCONFIG_DEVICE_INFO_HEADER header;
-		UINT32                           value; // Bit 0 supported, bit 1 enabled.
-		UINT32                           color_encoding;
-		UINT32                           bits_per_channel;
-	};
-	struct sdr_white_info {
-		DISPLAYCONFIG_DEVICE_INFO_HEADER header;
-		ULONG                            level; // 1000 is 80 nits.
+		UINT32 value; // Bit 0 supported, bit 1 enabled.
+		UINT32 color_encoding;
+		UINT32 bits_per_channel;
 	};
 
-	static bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int& bits_out)
-	{
-		hdr             = false;
-		bits_out        = 0;
-		white_nits_out  = 0.0f;
-		peak_nits_out   = 0.0f;
+	struct sdr_white_info {
+		DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+		ULONG level; // 1000 is 80 nits.
+	};
+
+	static bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int& bits_out) {
+		hdr = false;
+		bits_out = 0;
+		white_nits_out = 0.0f;
+		peak_nits_out = 0.0f;
 		HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
 		MONITORINFOEXW info = {};
-		info.cbSize         = sizeof(info);
+		info.cbSize = sizeof(info);
 		if (!monitor || !GetMonitorInfoW(monitor, reinterpret_cast<MONITORINFO*>(&info))) {
 			return false;
 		}
 
-		UINT32                  path_count = 0, mode_count = 0;
+		UINT32 path_count = 0, mode_count = 0;
 		std::vector<DISPLAYCONFIG_PATH_INFO> paths;
 		std::vector<DISPLAYCONFIG_MODE_INFO> modes;
-		LONG                    result;
+		LONG result;
 		do {
 			if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count, &mode_count) != ERROR_SUCCESS) {
 				return false;
@@ -121,38 +120,38 @@ namespace bb::gfx::hdr {
 
 		for (UINT32 i = 0; i < path_count; i++) {
 			DISPLAYCONFIG_SOURCE_DEVICE_NAME name = {};
-			name.header.type                      = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
-			name.header.size                      = sizeof(name);
-			name.header.adapterId                 = paths[i].sourceInfo.adapterId;
-			name.header.id                        = paths[i].sourceInfo.id;
+			name.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+			name.header.size = sizeof(name);
+			name.header.adapterId = paths[i].sourceInfo.adapterId;
+			name.header.id = paths[i].sourceInfo.id;
 			if ((DisplayConfigGetDeviceInfo(&name.header) != ERROR_SUCCESS) || (wcscmp(name.viewGdiDeviceName, info.szDevice) != 0)) {
 				continue;
 			}
 			advanced_color_info color = {};
-			color.header.type         = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(9); // DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
-			color.header.size         = sizeof(color);
-			color.header.adapterId    = paths[i].targetInfo.adapterId;
-			color.header.id           = paths[i].targetInfo.id;
+			color.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(9); // DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
+			color.header.size = sizeof(color);
+			color.header.adapterId = paths[i].targetInfo.adapterId;
+			color.header.id = paths[i].targetInfo.id;
 			if (DisplayConfigGetDeviceInfo(&color.header) == ERROR_SUCCESS) {
 				hdr = (color.value & 2u) != 0;
 				bits_out = int(color.bits_per_channel);
 			}
 			sdr_white_info level = {};
-			level.header.type    = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11); // DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL
-			level.header.size    = sizeof(level);
+			level.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11); // DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL
+			level.header.size = sizeof(level);
 			level.header.adapterId = paths[i].targetInfo.adapterId;
-			level.header.id        = paths[i].targetInfo.id;
+			level.header.id = paths[i].targetInfo.id;
 			if (DisplayConfigGetDeviceInfo(&level.header) == ERROR_SUCCESS && level.level > 0) {
 				white_nits_out = float(level.level) / 1000.0f * scrgb_white_nits;
 			}
 			break;
 		}
 
-#ifdef BB_HAVE_DXGI16
+	#ifdef BB_HAVE_DXGI16
 		if (hdr) {
 			using create_factory = HRESULT(WINAPI*)(REFIID, void**);
 			HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
-			auto    make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
+			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
 			IDXGIFactory1* factory = nullptr;
 			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory)))) {
 				IDXGIAdapter1* adapter = nullptr;
@@ -164,7 +163,7 @@ namespace bb::gfx::hdr {
 							DXGI_OUTPUT_DESC1 desc = {};
 							if (SUCCEEDED(output6->GetDesc1(&desc)) && (desc.Monitor == monitor)) {
 								// The desktop of ordinary color management ("advanced color" without HDR) is not in the HDR colorspace.
-								hdr            = (desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
+								hdr = (desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
 								peak_nits_out = hdr ? desc.MaxLuminance : 0.0f;
 							}
 							output6->Release();
@@ -179,29 +178,28 @@ namespace bb::gfx::hdr {
 				FreeLibrary(dxgi);
 			}
 		}
-#endif
+	#endif
 		return true;
 	}
 
 	// What windows_hdr said, kept for half a second.
-	static bool windows_levels(SDL_Window* window, system_levels& levels)
-	{
+	static bool windows_levels(SDL_Window* window, system_levels& levels) {
 		static Uint64 asked = 0;
-		static bool   hdr   = false;
-		static float  white = 0.0f, peak = 0.0f;
-		static int    bits  = 0;
-		Uint64        now   = SDL_GetTicks();
+		static bool hdr = false;
+		static float white = 0.0f, peak = 0.0f;
+		static int bits = 0;
+		Uint64 now = SDL_GetTicks();
 		if (!asked || (now - asked > 500)) {
 			asked = now ? now : 1;
 			HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 			if (!hwnd || !windows_hdr(hwnd, hdr, white, peak, bits)) {
-				hdr  = false;
+				hdr = false;
 				bits = 0;
 			}
 		}
 		if (hdr) {
-			levels.hdr   = true;
-			levels.bits  = bits;
+			levels.hdr = true;
+			levels.bits = bits;
 			levels.white = white; // 0 when Windows does not say, which is the usual 203 nits then.
 			if (peak > 0.0f && levels.white > 0.0f) {
 				levels.headroom = std::max(1.0f, peak / levels.white);
@@ -211,18 +209,17 @@ namespace bb::gfx::hdr {
 	}
 #endif
 
-	static system_levels ask_system()
-	{
+	static system_levels ask_system() {
 		system_levels levels;
 		if (!g.headless && surface().window) {
 			SDL_PropertiesID props = SDL_GetWindowProperties(surface().window);
-			levels.hdr             = SDL_GetBooleanProperty(props, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
-			levels.white           = SDL_GetFloatProperty(props, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) * scrgb_white_nits;
-			levels.headroom        = std::max(1.0f, SDL_GetFloatProperty(props, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f));
+			levels.hdr = SDL_GetBooleanProperty(props, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+			levels.white = SDL_GetFloatProperty(props, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) * scrgb_white_nits;
+			levels.headroom = std::max(1.0f, SDL_GetFloatProperty(props, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f));
 			if (!levels.hdr) {
 				// SDL sets what the window knows once, where the window was made, and does not follow the window to another display. Ask the display it is on now.
 				SDL_DisplayID display = SDL_GetDisplayForWindow(surface().window);
-				levels.hdr            = display && SDL_GetBooleanProperty(SDL_GetDisplayProperties(display), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false);
+				levels.hdr = display && SDL_GetBooleanProperty(SDL_GetDisplayProperties(display), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false);
 			}
 #ifdef _WIN32
 			if (!levels.hdr) {
@@ -244,86 +241,76 @@ namespace bb::gfx::hdr {
 	}
 
 	// SDR white in nits: asked for, else what the system has (it follows the slider of the system), else the usual 203.
-	static float effective_white(const system_levels& levels)
-	{
+	static float effective_white(const system_levels& levels) {
 		return (white_nits > 0.0f) ? white_nits : ((levels.white > 0.0f) ? levels.white : 203.0f);
 	}
 
 	// The brightest the display shows in nits: asked for, else what the system says, else 1000.
-	static float effective_peak(const system_levels& levels, float white)
-	{
+	static float effective_peak(const system_levels& levels, float white) {
 		float peak = (meta_max > 0.0f) ? meta_max : ((levels.hdr && (levels.headroom > 1.0f) && (levels.white > 0.0f)) ? levels.white * levels.headroom : 1000.0f);
 		return std::max(peak, white);
 	}
 
-	static void create_resources()
-	{
+	static void create_resources() {
 		bb::rhi::layout_desc desc; // A sampled image.
-		desc.sets[0]     = bb::rhi::group_kind::texture;
-		desc.set_count   = 1;
-		desc.push_size   = 4 * sizeof(float); // The SDR white, the peak, the step of Dither and its shift.
+		desc.sets[0] = bb::rhi::group_kind::texture;
+		desc.set_count = 1;
+		desc.push_size = 4 * sizeof(float); // The SDR white, the peak, the step of Dither and its shift.
 		desc.push_stages = bb::rhi::stage_fragment;
-		layout           = bb::rhi::get_layout(desc);
+		layout = bb::rhi::get_layout(desc);
 
 		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		bb::rhi::shader fs = create_shader_source("hdr.bbs", 'f');
-		pipeline           = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
+		pipeline = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
 		destroy_shader(vs);
 		destroy_shader(fs);
 		allocate_descriptor(set);
 	}
 
 	// Primaries of sRGB and BT.709, with the D65 white point: scRGB shares them.
-	static void tell_system(surface_state& s)
-	{
+	static void tell_system(surface_state& s) {
 		if (!s.chain.hdr) {
 			return;
 		}
 		system_levels levels = ask_system();
-		float         white  = effective_white(levels);
-		float         peak   = effective_peak(levels, white);
+		float white = effective_white(levels);
+		float peak = effective_peak(levels, white);
 		bb::rhi::hdr_metadata metadata;
-		metadata.max_luminance     = (meta_max > 0.0f) ? meta_max : peak;
-		metadata.min_luminance     = meta_min;
+		metadata.max_luminance = (meta_max > 0.0f) ? meta_max : peak;
+		metadata.min_luminance = meta_min;
 		metadata.max_content_light = (meta_max > 0.0f) ? meta_max : peak;
 		metadata.max_frame_average = white;
 		bb::rhi::set_hdr_metadata(s.chain, metadata);
 	}
 } // namespace bb::gfx::hdr
+
 using namespace bb::gfx::hdr;
 
 namespace bb::gfx {
-	int auto_hdr_mode()
-	{
+	int auto_hdr_mode() {
 		return mode;
 	}
 
-	bool hdr_test()
-	{
+	bool hdr_test() {
 		return test_path() && (auto_hdr_mode() > 0) && !g.headless;
 	}
 
 	// Only where the system has HDR switched on for the window: some drivers list scRGB for a display that has none, and the picture
 	// would then be scaled for a brightness the display does not have.
-	bool hdr_wanted(const surface_state& s)
-	{
+	bool hdr_wanted(const surface_state& s) {
 		return (&s == &surface()) && !g.headless && (auto_hdr_mode() > 0) && ask_system().hdr;
 	}
 
-	void hdr_swapchain_made(surface_state& s)
-	{
+	void hdr_swapchain_made(surface_state& s) {
 		if (bb_env_bool("BLITZLLVM_AUTOHDR_DEBUG", 0) && (&s == &surface())) {
 			// What AutoHDR knew when the swapchain was made, for finding out why a display is not shown in HDR.
-			SDL_Window* window  = surface().window;
+			SDL_Window* window = surface().window;
 			SDL_PropertiesID wp = window ? SDL_GetWindowProperties(window) : 0;
 			SDL_DisplayID shown = window ? SDL_GetDisplayForWindow(window) : 0;
 			SDL_DisplayID first = SDL_GetPrimaryDisplay();
 			system_levels seen = ask_system();
 			char line[640];
-			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode,
-					wp ? int(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f,
-					wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, unsigned(shown), shown ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1,
-					unsigned(first), first ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, int(s.chain.hdr_offered), int(s.chain.hdr), int(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
+			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? int(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, unsigned(shown), shown ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, unsigned(first), first ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, int(s.chain.hdr_offered), int(s.chain.hdr), int(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
 			fputs(line, stderr); // A program without a console shows nothing there, so the line is also appended to autohdr_debug.txt in the folder of the program.
 			// Next to the program, which is the same wherever it is started from (the working folder of a program started from an editor is not obvious).
 			std::string debug_path = "autohdr_debug.txt";
@@ -343,16 +330,14 @@ namespace bb::gfx {
 		}
 	}
 
-	bool hdr_reads_directly(const gpu_image& front)
-	{
+	bool hdr_reads_directly(const gpu_image& front) {
 		// Mode 2: a buffer of more than 8 bits goes to the HDR pass as it is, instead of through the 8 bit picture of the gamma pass, so that
 		// its precision, and values above 1, are kept. The gamma tables and a palette need that 8 bit picture.
 		bool deep = (front.format == bb::rhi::format::rgba16f) || (front.format == bb::rhi::format::a2bgr10);
 		return (mode == 2) && deep && (surface().chain.hdr || hdr_test()) && gamma_plain();
 	}
 
-	gpu_image* apply_hdr(gpu_image& picture)
-	{
+	gpu_image* apply_hdr(gpu_image& picture) {
 		if (!surface().chain.hdr && !hdr_test()) {
 			return &picture;
 		}
@@ -375,19 +360,19 @@ namespace bb::gfx {
 		}
 
 		system_levels levels = ask_system();
-		float         white  = effective_white(levels);
-		float         peak   = effective_peak(levels, white);
+		float white = effective_white(levels);
+		float peak = effective_peak(levels, white);
 		// Dither: the noise is one step of the bit depth that the display is driven with, in the PQ signal it is sent as. Only for a depth that the
 		// system names and that is no more than 12 bits (a display that can be driven with 10 or 12 bits depending on the refresh rate says one of
 		// them; anything else is not known well enough to dither for). The tests set one with BLITZLLVM_TEST_AUTOHDR_BITS.
 #if defined(BB_TEST_HOOKS)
-		int   bits  = bb_env_int("BLITZLLVM_TEST_AUTOHDR_BITS", levels.bits);
+		int bits = bb_env_int("BLITZLLVM_TEST_AUTOHDR_BITS", levels.bits);
 #else
-		int   bits  = levels.bits;
+		int bits = levels.bits;
 #endif
-		float code  = dither_code();
-		float step  = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
-		vector4 push = { white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f }; // Values above the peak are cut.
+		float code = dither_code();
+		float step = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
+		vector4 push = {white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f}; // Values above the peak are cut.
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
 			std::string info = std::string(test_path()) + ".info";
@@ -403,13 +388,13 @@ namespace bb::gfx {
 		bb::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(scrgb.view);
 		pass.colors[0].load = bb::rhi::load_op::dont_care;
-		pass.color_count    = 1;
-		pass.width          = scrgb.width;
-		pass.height         = scrgb.height;
-		pass.viewport[2]    = float(scrgb.width);
-		pass.viewport[3]    = float(scrgb.height);
-		pass.scissor.w      = int32_t(scrgb.width);
-		pass.scissor.h      = int32_t(scrgb.height);
+		pass.color_count = 1;
+		pass.width = scrgb.width;
+		pass.height = scrgb.height;
+		pass.viewport[2] = float(scrgb.width);
+		pass.viewport[3] = float(scrgb.height);
+		pass.scissor.w = int32_t(scrgb.width);
+		pass.scissor.h = int32_t(scrgb.height);
 		bb::rhi::begin_pass(pass);
 		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
 		bb::rhi::bind_group(layout, 0, set);
@@ -427,7 +412,7 @@ namespace bb::gfx {
 				bb::rhi::destroy_buffer(dump_buffer);
 				bb::rhi::create_buffer(dump_buffer, size, bb::rhi::transfer_destination, bb::rhi::memory::mapped);
 				dump_mapped = static_cast<uint8_t*>(dump_buffer.mapped);
-				dump_size   = size;
+				dump_size = size;
 			}
 			bb::rhi::buffer_image_copy copy;
 			copy.w = scrgb.width;
@@ -439,8 +424,7 @@ namespace bb::gfx {
 	}
 
 	// For tests: the scRGB picture as "HDR", the size and then red, green and blue of every pixel as 32 bit floats, written before the program goes on.
-	void hdr_after_present()
-	{
+	void hdr_after_present() {
 		if (!dumped) {
 			return;
 		}
@@ -455,15 +439,14 @@ namespace bb::gfx {
 		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
-			vector3 rgb = { bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2]) };
+			vector3 rgb = {bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2])};
 			fwrite(rgb.data(), sizeof(float), 3, file);
 		}
 		fclose(file);
 		rename(temporary, test_path());
 	}
 
-	void destroy_hdr()
-	{
+	void destroy_hdr() {
 		destroy_image(scrgb);
 		if (dump_buffer) {
 			bb::rhi::destroy_buffer(dump_buffer);
@@ -472,9 +455,9 @@ namespace bb::gfx {
 		if (pipeline) {
 			wait_gpu();
 			bb::rhi::destroy_pipeline(pipeline);
-			layout   = bb::rhi::pipeline_layout();
+			layout = bb::rhi::pipeline_layout();
 			pipeline = bb::rhi::pipeline();
-			set      = bb::rhi::binding_group();
+			set = bb::rhi::binding_group();
 			set_view = 0;
 		}
 		meta_dirty = true;
@@ -483,74 +466,69 @@ namespace bb::gfx {
 
 extern "C" {
 
-// SetGraphicsHDR mode, minimum, average, maximum
-// mode: 0 shows the window as it always was. 1 is the default: where the display has HDR switched on and the driver offers it
-// (HWHDRSupported) the window is shown in HDR, the same picture with SDR white at the brightness the system has set; elsewhere it does
-// nothing. 2 also shows 64 bit and 30 bit buffers directly. Can be set before Graphics.
-// minimum, average, maximum in nits: the black level, the SDR white and the peak. They are what the system is told about the picture,
-// and the average and the maximum are what the picture is scaled and cut at. 0 keeps the default of each (no black level, the SDR
-// white of the system, the peak of the display).
-void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum)
-{
-	int level = std::clamp(value, 0, 2);
-	if (level != mode) {
-		bool was = mode > 0;
-		mode     = level;
-		if (g.created && !g.headless && ((level > 0) != was)) {
-			surface().resized = true; // The swapchain changes format at the next Flip.
+	// SetGraphicsHDR mode, minimum, average, maximum
+	// mode: 0 shows the window as it always was. 1 is the default: where the display has HDR switched on and the driver offers it
+	// (HWHDRSupported) the window is shown in HDR, the same picture with SDR white at the brightness the system has set; elsewhere it does
+	// nothing. 2 also shows 64 bit and 30 bit buffers directly. Can be set before Graphics.
+	// minimum, average, maximum in nits: the black level, the SDR white and the peak. They are what the system is told about the picture,
+	// and the average and the maximum are what the picture is scaled and cut at. 0 keeps the default of each (no black level, the SDR
+	// white of the system, the peak of the display).
+	void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum) {
+		int level = std::clamp(value, 0, 2);
+		if (level != mode) {
+			bool was = mode > 0;
+			mode = level;
+			if (g.created && !g.headless && ((level > 0) != was)) {
+				surface().resized = true; // The swapchain changes format at the next Flip.
+			}
+		}
+		meta_min = std::clamp(minimum, 0.0f, 10000.0f);
+		white_nits = std::clamp(average, 0.0f, 10000.0f);
+		meta_max = std::clamp(maximum, 0.0f, 10000.0f);
+		meta_dirty = true;
+	}
+
+	// GetGraphicsHDR Out mode, Out minimum, Out average, Out maximum: the mode and the values in nits that are in use (the SDR white and the peak
+	// are the ones of the system when none were set). Arguments that are left out are not written.
+	void bb_get_graphics_hdr(int32_t* out_mode, float* out_minimum, float* out_average, float* out_maximum) {
+		system_levels levels = ask_system();
+		float white = effective_white(levels);
+		if (out_mode) {
+			*out_mode = mode;
+		}
+		if (out_minimum) {
+			*out_minimum = meta_min;
+		}
+		if (out_average) {
+			*out_average = white;
+		}
+		if (out_maximum) {
+			*out_maximum = effective_peak(levels, white);
 		}
 	}
-	meta_min   = std::clamp(minimum, 0.0f, 10000.0f);
-	white_nits = std::clamp(average, 0.0f, 10000.0f);
-	meta_max   = std::clamp(maximum, 0.0f, 10000.0f);
-	meta_dirty = true;
-}
 
-// GetGraphicsHDR Out mode, Out minimum, Out average, Out maximum: the mode and the values in nits that are in use (the SDR white and the peak
-// are the ones of the system when none were set). Arguments that are left out are not written.
-void bb_get_graphics_hdr(int32_t* out_mode, float* out_minimum, float* out_average, float* out_maximum)
-{
-	system_levels levels = ask_system();
-	float         white  = effective_white(levels);
-	if (out_mode) {
-		*out_mode = mode;
+	// HWHDRSupported: 1 if the display has HDR switched on (and, once there is a window, the driver offers an HDR swapchain for it). Checked every
+	// time: the display can be changed or switched while the program runs.
+	int32_t bb_hw_hdr_supported(void) {
+		system_levels levels = ask_system();
+		if (!levels.hdr) {
+			return 0;
+		}
+		if (g.created && !g.headless) {
+			return surface().chain.hdr_offered ? 1 : 0;
+		}
+		return 1;
 	}
-	if (out_minimum) {
-		*out_minimum = meta_min;
-	}
-	if (out_average) {
-		*out_average = white;
-	}
-	if (out_maximum) {
-		*out_maximum = effective_peak(levels, white);
-	}
-}
 
-// HWHDRSupported: 1 if the display has HDR switched on (and, once there is a window, the driver offers an HDR swapchain for it). Checked every
-// time: the display can be changed or switched while the program runs.
-int32_t bb_hw_hdr_supported(void)
-{
-	system_levels levels = ask_system();
-	if (!levels.hdr) {
-		return 0;
+	// HWHDRPeakNits: the brightest the display shows in nits as the system says (SDR white times the room above it), or 0 if it has no HDR or the
+	// system does not say, or there is no window yet.
+	float bb_hw_hdr_peak_nits(void) {
+		system_levels levels = ask_system();
+		return (levels.hdr && (levels.white > 0.0f) && (levels.headroom > 1.0f)) ? levels.white * levels.headroom : 0.0f;
 	}
-	if (g.created && !g.headless) {
-		return surface().chain.hdr_offered ? 1 : 0;
+
+	// HWHDRActive: 1 if the window is shown in HDR now (AutoHDR is on, and it was supported when the swapchain was made).
+	int32_t bb_hw_hdr_active(void) {
+		return (g.created && !g.headless && surface().chain.hdr) ? 1 : 0;
 	}
-	return 1;
-}
-
-// HWHDRPeakNits: the brightest the display shows in nits as the system says (SDR white times the room above it), or 0 if it has no HDR or the
-// system does not say, or there is no window yet.
-float bb_hw_hdr_peak_nits(void)
-{
-	system_levels levels = ask_system();
-	return (levels.hdr && (levels.white > 0.0f) && (levels.headroom > 1.0f)) ? levels.white * levels.headroom : 0.0f;
-}
-
-// HWHDRActive: 1 if the window is shown in HDR now (AutoHDR is on, and it was supported when the swapchain was made).
-int32_t bb_hw_hdr_active(void)
-{
-	return (g.created && !g.headless && surface().chain.hdr) ? 1 : 0;
-}
 }
