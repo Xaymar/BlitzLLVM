@@ -13,12 +13,13 @@
 // What the files of the Vulkan backend share: Vulkan itself, its functions, the state of the device, and the helpers that
 // speak in Vulkan types. The shared graphics code does not include this.
 #pragma once
-#include "rhi/backend.hpp"
 #include <atomic>
 #include <bit>
 #include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (rhi/vulkan/volk_loader.c).
-#include <vk_mem_alloc.h>
+#include "rhi/backend.hpp"
+// After volk.h, which defines VK_NO_PROTOTYPES: with Vulkan's own prototypes these two would clash with volk's pointers.
 #include <SDL3/SDL_vulkan.h>
+#include <vk_mem_alloc.h>
 
 namespace bb::gfx {
 	/** What a frame slot (or a presenter) waits for: a timeline semaphore and the value its last submission signals. The GPU-CPU
