@@ -13,7 +13,6 @@
 Checks:          '-*,clang-diagnostic-*,clang-analyzer-*,readability-*,performance-*,portability-*,-portability-simd-intrinsics'
 WarningsAsErrors: false
 HeaderFilterRegex: ''
-AnalyzeTemporaryDtors: false
 FormatStyle:     file
 User:            Xaymar
 CheckOptions:
