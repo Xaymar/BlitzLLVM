@@ -8,14 +8,14 @@
 #include <stdexcept>
 
 namespace blitz::tidy::config_file {
-	static std::string lower(std::string text)
-	{
-		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+	static std::string lower(std::string text) {
+		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
+			return char(std::tolower(c));
+		});
 		return text;
 	}
 
-	static bool boolean(std::string const& key, std::string const& value)
-	{
+	static bool boolean(std::string const & key, std::string const & value) {
 		auto text = lower(value);
 		if ((text == "true") || (text == "yes") || (text == "on") || (text == "1")) {
 			return true;
@@ -25,14 +25,14 @@ namespace blitz::tidy::config_file {
 		throw std::runtime_error("'" + key + "' is true or false, not '" + value + "'.");
 	}
 } // namespace blitz::tidy::config_file
+
 using namespace blitz::tidy::config_file;
 
-blitz::tidy::mode blitz::tidy::config::mode_of(std::string const& rule) const
-{
+blitz::tidy::mode blitz::tidy::config::mode_of(std::string const & rule) const {
 	if (auto it = rules.find(rule); it != rules.end()) {
 		return it->second;
 	}
-	auto const* info = find_rule(rule);
+	auto const * info = find_rule(rule);
 	if (everything) {
 		// "default" can not make a rule fix what it can not fix.
 		return ((*everything == mode::FIX) && info && !info->fixable) ? mode::REPORT : *everything;
@@ -40,8 +40,7 @@ blitz::tidy::mode blitz::tidy::config::mode_of(std::string const& rule) const
 	return info ? info->default_mode : mode::OFF;
 }
 
-void blitz::tidy::config::apply(std::vector<std::pair<std::string, std::string>> const& settings)
-{
+void blitz::tidy::config::apply(std::vector<std::pair<std::string, std::string>> const & settings) {
 	for (auto const& [name, value] : settings) {
 		std::string key = lower(name);
 		std::replace(key.begin(), key.end(), '_', '-');
@@ -81,7 +80,7 @@ void blitz::tidy::config::apply(std::vector<std::pair<std::string, std::string>>
 			}
 			everything = m;
 		} else {
-			auto const* info = find_rule(key);
+			auto const * info = find_rule(key);
 			if (!info) {
 				throw std::runtime_error("There is no setting or rule '" + name + "', see --rules.");
 			}
