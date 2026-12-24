@@ -22,17 +22,20 @@ using namespace bb::scene;
 namespace bb::scene {
 
 	// Rotation matrix: roll (Z) first, then pitch (X), then yaw (Y). 3x3, column-major.
-	matrix3x3 rotation_matrix(vector3 rotation)
-	{
+	matrix3x3 rotation_matrix(vector3 rotation) {
 		matrix3x3 r;
 		float cp = cosf(rad(rotation[0])), sp = sinf(rad(rotation[0]));
 		float cy = cosf(rad(rotation[1])), sy = sinf(rad(rotation[1]));
 		float cr = cosf(rad(rotation[2])), sr = sinf(rad(rotation[2]));
 		// The columns of Ry * Rx * Rz are the images of +X, +Y and +Z. Start with those of Rz:
 		// +X -> (cr, sr, 0), +Y -> (-sr, cr, 0), +Z -> (0, 0, 1). A positive roll turns the top to the left, like a positive yaw.
-		vector3 in[3] = { { cr, sr, 0 }, { -sr, cr, 0 }, { 0, 0, 1 } };
+		vector3 in[3] = {
+			{ cr, sr, 0},
+            {-sr, cr, 0},
+            {  0,  0, 1}
+		};
 		for (uint32_t c = 0; c < 3; c++) {
-			vector3 const& v = in[c];
+			vector3 const & v = in[c];
 			// Rx: y' = y cp - z sp, z' = y sp + z cp
 			float x1 = v[0], y1 = v[1] * cp - v[2] * sp, z1 = v[1] * sp + v[2] * cp;
 			// Ry, turned the way Blitz does it (a positive yaw turns left): x' = x cy - z sy, z' = x sy + z cy
@@ -45,9 +48,8 @@ namespace bb::scene {
 	}
 
 	// The way between two turns, along the shorter side.
-	static quaternion quaternion_slerp(quaternion a, quaternion b, float t)
-	{
-		float      dot = blitzllvm::dot(a, b);
+	static quaternion quaternion_slerp(quaternion a, quaternion b, float t) {
+		float dot = blitzllvm::dot(a, b);
 		quaternion end = b;
 		quaternion out;
 		if (dot < 0) {
@@ -75,8 +77,7 @@ namespace bb::scene {
 		return out;
 	}
 
-	bool local_tweened(entity const& e)
-	{
+	bool local_tweened(entity const & e) {
 		// Only a captured entity is ever between, and outside RenderWorld only render_tween counts: an entity that was not captured is
 		// told apart by its first cache line, without reading tween_alpha on another one.
 		if (!e.captured) {
@@ -86,8 +87,7 @@ namespace bb::scene {
 		return between != 1.0f;
 	}
 
-	matrix4x4 compose_local(matrix3x3 const& r, vector3 position, vector3 scale)
-	{
+	matrix4x4 compose_local(matrix3x3 const & r, vector3 position, vector3 scale) {
 		matrix4x4 m;
 		for (uint32_t c = 0; c < 3; c++) {
 			for (uint32_t row = 0; row < 3; row++) {
@@ -102,18 +102,17 @@ namespace bb::scene {
 		return m;
 	}
 
-	matrix4x4 local_matrix(entity const& e)
-	{
+	matrix4x4 local_matrix(entity const & e) {
 		matrix3x3 r;
-		vector3   position = e.position;
-		vector3   scale    = e.scale;
+		vector3 position = e.position;
+		vector3 scale = e.scale;
 		const float between = (e.tween_alpha >= 0.0f && rendering_world) ? e.tween_alpha : render_tween;
 		if (local_tweened(e)) {
 			// Between where it was at CaptureWorld (or at the step of the physics simulation before) and where it is.
 			r = turn::matrix(quaternion_slerp(e.capt_rot, e.rotation, between));
 			for (uint32_t i = 0; i < 3; i++) {
 				position[i] = (e.position[i] - e.capt_pos[i]) * between + e.capt_pos[i];
-				scale[i]    = (e.scale[i] - e.capt_scl[i]) * between + e.capt_scl[i];
+				scale[i] = (e.scale[i] - e.capt_scl[i]) * between + e.capt_scl[i];
 			}
 		} else {
 			r = turn::matrix(e.rotation);
@@ -121,19 +120,16 @@ namespace bb::scene {
 		return compose_local(r, position, scale);
 	}
 
-	matrix4x4 parent_matrix(entity const& e)
-	{
+	matrix4x4 parent_matrix(entity const & e) {
 		return e.parent ? world_matrix(e.parent) : matrix4x4::identity();
 	}
 
 	// Blitz offers "global" variants of many functions, which work in world space instead of the parent's.
-	vector3 world_to_local_point(entity const& e, vector3 world)
-	{
+	vector3 world_to_local_point(entity const & e, vector3 world) {
 		return transform_point(affine_inverse(parent_matrix(e)), world);
 	}
 
-	void length_normalize(vector3& v)
-	{
+	void length_normalize(vector3& v) {
 		float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (len > 1e-12f) {
 			v[0] /= len;
@@ -145,8 +141,7 @@ namespace bb::scene {
 	////////////////////////////////////////////////////////////////////////////////
 	// Angles and conversions between spaces
 	////////////////////////////////////////////////////////////////////////////////
-	static float wrap_angle(float angle)
-	{
+	static float wrap_angle(float angle) {
 		while (angle > 180.0f) {
 			angle -= 360.0f;
 		}
@@ -157,17 +152,16 @@ namespace bb::scene {
 	}
 
 	// Moves a point (or direction) from the space of one entity to that of another. 0 is the world.
-	static void transform_between(float x, float y, float z, int32_t source, int32_t destination, bool point, bool normalize)
-	{
-		vector3 p = { x, y, z };
+	static void transform_between(float x, float y, float z, int32_t source, int32_t destination, bool point, bool normalize) {
+		vector3 p = {x, y, z};
 		if (source) {
-			matrix4x4        scratch;
-			matrix4x4 const& from = world_matrix_of(source, scratch);
-			p                     = point ? transform_point(from, p) : transform_direction(from, p);
+			matrix4x4 scratch;
+			matrix4x4 const & from = world_matrix_of(source, scratch);
+			p = point ? transform_point(from, p) : transform_direction(from, p);
 		}
 		if (destination) {
 			matrix4x4 inverse = affine_inverse(world_matrix(destination));
-			p                 = point ? transform_point(inverse, p) : transform_direction(inverse, p);
+			p = point ? transform_point(inverse, p) : transform_direction(inverse, p);
 		}
 		if (normalize) {
 			length_normalize(p);
@@ -177,204 +171,194 @@ namespace bb::scene {
 } // namespace bb::scene
 
 namespace bb {
-	float tweened_alpha(entity const& e)
-	{
+	float tweened_alpha(entity const & e) {
 		if ((render_tween != 1.0f) && e.captured) {
 			return (e.look.color.w - e.capt_color.w) * render_tween + e.capt_color.w;
 		}
 		return e.look.color.w;
 	}
 
-	vector3 tweened_color(entity const& e)
-	{
-		bool    tween = (render_tween != 1.0f) && e.captured;
+	vector3 tweened_color(entity const & e) {
+		bool tween = (render_tween != 1.0f) && e.captured;
 		vector3 out;
 		for (uint32_t i = 0; i < 3; i++) {
 			out[i] = tween ? (e.look.color[i] - e.capt_color[i]) * render_tween + e.capt_color[i] : e.look.color[i];
 		}
 		return out;
 	}
-}
+} // namespace bb
 
 // Pitch, yaw and roll that produce the given rotation matrix (columns are the entity's axes).
-vector3 bb::euler_from_matrix(matrix4x4 const& m)
-{
-	vector3 x = { m[0], m[1], m[2] }, y = { m[4], m[5], m[6] }, z = { m[8], m[9], m[10] };
+vector3 bb::euler_from_matrix(matrix4x4 const & m) {
+	vector3 x = {m[0], m[1], m[2]}, y = {m[4], m[5], m[6]}, z = {m[8], m[9], m[10]};
 	length_normalize(x);
 	length_normalize(y);
 	length_normalize(z);
 	float s = -z[1];
-	s       = s > 1 ? 1 : (s < -1 ? -1 : s);
-	return { deg(asinf(s)), deg(atan2f(-z[0], z[2])), deg(atan2f(x[1], y[1])) };
+	s = s > 1 ? 1 : (s < -1 ? -1 : s);
+	return {deg(asinf(s)), deg(atan2f(-z[0], z[2])), deg(atan2f(x[1], y[1]))};
 }
 
 extern "C" {
 
-// How far entity would have to turn to look at the target.
-BB_ENTITY_COMMAND_NUMBER(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target))
-{
-	need(target, "DeltaYaw");
-	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
-	vector3   angles = euler_from_matrix(me);
-	return wrap_angle(deg(atan2f(me[12] - to[12], to[14] - me[14])) - angles[1]);
-}
-
-extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target)
-{
-	bb::entity* e = bb::scene::need_p(typed, "DeltaYaw");
-	return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
-}
-
-
-BB_ENTITY_COMMAND_NUMBER(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target))
-{
-	need(target, "DeltaPitch");
-	matrix4x4 me = world_matrix(handle), to = world_matrix(target);
-	vector3   angles = euler_from_matrix(me);
-	vector3 d   = vector3::from(to.data() + 12) - vector3::from(me.data() + 12);
-	float   len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-	if (len < 1e-9f) {
-		return 0;
+	// How far entity would have to turn to look at the target.
+	BB_ENTITY_COMMAND_NUMBER(float, bb_delta_yaw, "DeltaYaw", (int32_t target), (target)) {
+		need(target, "DeltaYaw");
+		matrix4x4 me = world_matrix(handle), to = world_matrix(target);
+		vector3 angles = euler_from_matrix(me);
+		return wrap_angle(deg(atan2f(me[12] - to[12], to[14] - me[14])) - angles[1]);
 	}
-	return wrap_angle(deg(asinf(-d.y / len)) - angles.x);
-}
 
-extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target)
-{
-	bb::entity* e = bb::scene::need_p(typed, "DeltaPitch");
-	return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
-}
-
-
-void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination)
-{
-	if (source) {
-		need(source, "TFormPoint");
+	extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target) {
+		bb::entity* e = bb::scene::need_p(typed, "DeltaYaw");
+		return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
 	}
-	if (destination) {
-		need(destination, "TFormPoint");
-	}
-	transform_between(x, y, z, source, destination, true, false);
-}
 
-void bb_tform_vector(float x, float y, float z, int32_t source, int32_t destination)
-{
-	if (source) {
-		need(source, "TFormVector");
+	BB_ENTITY_COMMAND_NUMBER(float, bb_delta_pitch, "DeltaPitch", (int32_t target), (target)) {
+		need(target, "DeltaPitch");
+		matrix4x4 me = world_matrix(handle), to = world_matrix(target);
+		vector3 angles = euler_from_matrix(me);
+		vector3 d = vector3::from(to.data() + 12) - vector3::from(me.data() + 12);
+		float len = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
+		if (len < 1e-9f) {
+			return 0;
+		}
+		return wrap_angle(deg(asinf(-d.y / len)) - angles.x);
 	}
-	if (destination) {
-		need(destination, "TFormVector");
+
+	extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target) {
+		bb::entity* e = bb::scene::need_p(typed, "DeltaPitch");
+		return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
 	}
-	transform_between(x, y, z, source, destination, false, false);
-}
 
-void bb_tform_normal(float x, float y, float z, int32_t source, int32_t destination)
-{
-	if (source) {
-		need(source, "TFormNormal");
+	void bb_tform_point(float x, float y, float z, int32_t source, int32_t destination) {
+		if (source) {
+			need(source, "TFormPoint");
+		}
+		if (destination) {
+			need(destination, "TFormPoint");
+		}
+		transform_between(x, y, z, source, destination, true, false);
 	}
-	if (destination) {
-		need(destination, "TFormNormal");
+
+	void bb_tform_vector(float x, float y, float z, int32_t source, int32_t destination) {
+		if (source) {
+			need(source, "TFormVector");
+		}
+		if (destination) {
+			need(destination, "TFormVector");
+		}
+		transform_between(x, y, z, source, destination, false, false);
 	}
-	transform_between(x, y, z, source, destination, false, true);
-}
 
-float bb_tformed_x(void) { return tformed[0]; }
-float bb_tformed_y(void) { return tformed[1]; }
-float bb_tformed_z(void) { return tformed[2]; }
-
-extern "C++" {
-matrix3x3 bb::euler_to_rotation(vector3 euler)
-{
-	return rotation_matrix(euler);
-}
-
-quaternion bb::rotation_to_quaternion(matrix3x3 const& rotation)
-{
-	quaternion q = quaternion_from_rotation(rotation);
-	// The quaternions of Blitz3D, and so of the animation keys, are the conjugates of the usual ones (see compose).
-	return { .x = -q.x, .y = -q.y, .z = -q.z, .w = q.w };
-}
-}
-
-// The turn that a direction has, as angles.
-float bb_vector_yaw(float x, float y, float z)
-{
-	(void)y;
-	return deg(-atan2f(x, z));
-}
-
-float bb_vector_pitch(float x, float y, float z)
-{
-	return deg(-atan2f(y, sqrtf(x * x + z * z)));
-}
-
-// Turns an entity, the shortest way, until the axis (1 for x, 2 for y, 3 for z) of it points the way of the vector. A
-// rate below 1 only goes part of the way.
-BB_ENTITY_COMMAND(void, bb_align_to_vector, "AlignToVector", (float nx, float ny, float nz, int32_t axis, float rate), (nx, ny, nz, axis, rate))
-{
-	float length = sqrtf(nx * nx + ny * ny + nz * nz);
-	if (length <= 1e-6f) {
-		return;
+	void bb_tform_normal(float x, float y, float z, int32_t source, int32_t destination) {
+		if (source) {
+			need(source, "TFormNormal");
+		}
+		if (destination) {
+			need(destination, "TFormNormal");
+		}
+		transform_between(x, y, z, source, destination, false, true);
 	}
-	vector3 ax = { nx / length, ny / length, nz / length };
 
-	matrix4x4 world = world_matrix(handle);
-	vector3   c[3];
-	for (uint32_t col = 0; col < 3; col++) {
-		c[col] = vector3::from(world.data() + col * 4);
-		length_normalize(c[col]);
+	float bb_tformed_x(void) {
+		return tformed[0];
 	}
-	int    index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
-	vector3 const& tv    = c[index];
-	float          dot   = ax[0] * tv[0] + ax[1] * tv[1] + ax[2] * tv[2];
-	if (dot >= 1 - 1e-6f) {
-		return;
+
+	float bb_tformed_y(void) {
+		return tformed[1];
 	}
-	vector3 about;
-	float   angle;
-	if (dot <= -1 + 1e-6f) {
-		// Straight away from it: any other axis of the entity will do.
-		about = c[axis == 1 ? 1 : (axis == 2 ? 2 : 0)];
-		angle = pi * rate;
-	} else {
-		about[0] = tv[1] * ax[2] - tv[2] * ax[1];
-		about[1] = tv[2] * ax[0] - tv[0] * ax[2];
-		about[2] = tv[0] * ax[1] - tv[1] * ax[0];
-		length_normalize(about);
-		angle = acosf(dot) * rate;
+
+	float bb_tformed_z(void) {
+		return tformed[2];
 	}
-	float cs = cosf(angle), sn = sinf(angle);
-	matrix4x4 turned = {};
-	for (uint32_t col = 0; col < 3; col++) {
-		vector3 const& v     = c[col];
-		vector3        cross = { about[1] * v[2] - about[2] * v[1], about[2] * v[0] - about[0] * v[2], about[0] * v[1] - about[1] * v[0] };
-		float along    = about[0] * v[0] + about[1] * v[1] + about[2] * v[2];
-		for (uint32_t k = 0; k < 3; k++) {
-			turned[col * 4 + k] = v[k] * cs + cross[k] * sn + about[k] * along * (1 - cs);
+
+	extern "C++" {
+		matrix3x3 bb::euler_to_rotation(vector3 euler) {
+			return rotation_matrix(euler);
+		}
+
+		quaternion bb::rotation_to_quaternion(matrix3x3 const & rotation) {
+			quaternion q = quaternion_from_rotation(rotation);
+			// The quaternions of Blitz3D, and so of the animation keys, are the conjugates of the usual ones (see compose).
+			return {.x = -q.x, .y = -q.y, .z = -q.z, .w = q.w};
 		}
 	}
-	turned[15] = 1;
-	vector3 angles = euler_from_matrix(turned);
-	bb_rotate_entity(handle, angles[0], angles[1], angles[2], 1);
-}
 
-// Remembers where everything is now, so that RenderWorld can draw things between there and where they are then.
-void bb_capture_world(void)
-{
-	for (int handle = 1; handle <= entity_count(); handle++) {
-		entity* e = get_entity(handle);
-		if (!e) {
-			continue;
-		}
-		e->capt_rot   = e->rotation;
-		e->capt_pos   = e->position;
-		e->capt_scl   = e->scale;
-		if (is_drawn(e->type)) {
-			e->capt_color = e->look.color;
-		}
-		e->captured = true;
-		entity_moved(handle);
+	// The turn that a direction has, as angles.
+	float bb_vector_yaw(float x, float y, float z) {
+		(void)y;
+		return deg(-atan2f(x, z));
 	}
-}
+
+	float bb_vector_pitch(float x, float y, float z) {
+		return deg(-atan2f(y, sqrtf(x * x + z * z)));
+	}
+
+	// Turns an entity, the shortest way, until the axis (1 for x, 2 for y, 3 for z) of it points the way of the vector. A
+	// rate below 1 only goes part of the way.
+	BB_ENTITY_COMMAND(void, bb_align_to_vector, "AlignToVector", (float nx, float ny, float nz, int32_t axis, float rate), (nx, ny, nz, axis, rate)) {
+		float length = sqrtf(nx * nx + ny * ny + nz * nz);
+		if (length <= 1e-6f) {
+			return;
+		}
+		vector3 ax = {nx / length, ny / length, nz / length};
+
+		matrix4x4 world = world_matrix(handle);
+		vector3 c[3];
+		for (uint32_t col = 0; col < 3; col++) {
+			c[col] = vector3::from(world.data() + col * 4);
+			length_normalize(c[col]);
+		}
+		int index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
+		vector3 const & tv = c[index];
+		float dot = ax[0] * tv[0] + ax[1] * tv[1] + ax[2] * tv[2];
+		if (dot >= 1 - 1e-6f) {
+			return;
+		}
+		vector3 about;
+		float angle;
+		if (dot <= -1 + 1e-6f) {
+			// Straight away from it: any other axis of the entity will do.
+			about = c[axis == 1 ? 1 : (axis == 2 ? 2 : 0)];
+			angle = pi * rate;
+		} else {
+			about[0] = tv[1] * ax[2] - tv[2] * ax[1];
+			about[1] = tv[2] * ax[0] - tv[0] * ax[2];
+			about[2] = tv[0] * ax[1] - tv[1] * ax[0];
+			length_normalize(about);
+			angle = acosf(dot) * rate;
+		}
+		float cs = cosf(angle), sn = sinf(angle);
+		matrix4x4 turned = {};
+		for (uint32_t col = 0; col < 3; col++) {
+			vector3 const & v = c[col];
+			vector3 cross = {about[1] * v[2] - about[2] * v[1], about[2] * v[0] - about[0] * v[2], about[0] * v[1] - about[1] * v[0]};
+			float along = about[0] * v[0] + about[1] * v[1] + about[2] * v[2];
+			for (uint32_t k = 0; k < 3; k++) {
+				turned[col * 4 + k] = v[k] * cs + cross[k] * sn + about[k] * along * (1 - cs);
+			}
+		}
+		turned[15] = 1;
+		vector3 angles = euler_from_matrix(turned);
+		bb_rotate_entity(handle, angles[0], angles[1], angles[2], 1);
+	}
+
+	// Remembers where everything is now, so that RenderWorld can draw things between there and where they are then.
+	void bb_capture_world(void) {
+		for (int handle = 1; handle <= entity_count(); handle++) {
+			entity* e = get_entity(handle);
+			if (!e) {
+				continue;
+			}
+			e->capt_rot = e->rotation;
+			e->capt_pos = e->position;
+			e->capt_scl = e->scale;
+			if (is_drawn(e->type)) {
+				e->capt_color = e->look.color;
+			}
+			e->captured = true;
+			entity_moved(handle);
+		}
+	}
 }

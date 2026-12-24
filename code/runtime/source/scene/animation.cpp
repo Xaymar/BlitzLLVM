@@ -17,16 +17,14 @@
 // how big they are and how they are turned at certain frames, and nodes can be bones: they pull the vertices of the
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
+#include <algorithm>
+#include "core/memory.h"
+#include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
-#include "kernels/mesh_geometry.hpp"
-#include "core/memory.h"
-
-#include <algorithm>
 
 namespace bb {
-	void destroy_skin(skin_data* s)
-	{
+	void destroy_skin(skin_data* s) {
 		s->bind_position.release();
 		s->bind_normal.release();
 		s->start.release();
@@ -39,8 +37,7 @@ namespace bb {
 		delete s;
 	}
 
-	skin_data* clone_skin(skin_data const& s)
-	{
+	skin_data* clone_skin(skin_data const & s) {
 		skin_data* copy = new skin_data();
 		copy->mesh_node = s.mesh_node;
 		copy_buffer(copy->bind_position, s.bind_position);
@@ -51,23 +48,20 @@ namespace bb {
 		return copy;
 	}
 
-	void destroy_weights(vertex_weights* w)
-	{
+	void destroy_weights(vertex_weights* w) {
 		w->vertices.release();
 		delete w;
 	}
 
-	vertex_weights* clone_weights(vertex_weights const& w)
-	{
+	vertex_weights* clone_weights(vertex_weights const & w) {
 		vertex_weights* copy = new vertex_weights();
 		copy_buffer(copy->vertices, w.vertices);
 		return copy;
 	}
 
-	void limit_skin_bones(skin_data& s)
-	{
+	void limit_skin_bones(skin_data& s) {
 		uint32_t vertices = s.start.size ? s.start.size - 1 : 0;
-		bool     over     = false;
+		bool over = false;
 		for (uint32_t v = 0; v < vertices; v++) {
 			over = over || (s.start[v + 1] - s.start[v] > max_vertex_bones);
 		}
@@ -75,8 +69,8 @@ namespace bb {
 			return;
 		}
 		buffer<uint32_t> start;
-		buffer<int>      bone;
-		buffer<float>    weight;
+		buffer<int> bone;
+		buffer<float> weight;
 		buffer<uint32_t> order;
 		for (uint32_t v = 0; v < vertices; v++) {
 			start.push(bone.size);
@@ -95,9 +89,9 @@ namespace bb {
 				total += s.weight[first + w];
 				order.push(w);
 				for (uint32_t at = order.size - 1; (at > 0) && (s.weight[first + order[at]] > s.weight[first + order[at - 1]]); at--) {
-					uint32_t swap  = order[at];
-					order[at]      = order[at - 1];
-					order[at - 1]  = swap;
+					uint32_t swap = order[at];
+					order[at] = order[at - 1];
+					order[at - 1] = swap;
 				}
 			}
 			uint32_t kept[max_vertex_bones];
@@ -116,20 +110,19 @@ namespace bb {
 		s.start.release();
 		s.bone.release();
 		s.weight.release();
-		s.start  = start;
-		s.bone   = bone;
+		s.start = start;
+		s.bone = bone;
 		s.weight = weight;
 	}
 
 	// Frees the keys of a node unless other nodes still use them.
-	static void release_keys(anim_node& n)
-	{
+	static void release_keys(anim_node& n) {
 		if (n.shared) {
 			if (__atomic_sub_fetch(&n.shared->users, 1, __ATOMIC_ACQ_REL) != 0) {
-				n.pos_keys   = {};
+				n.pos_keys = {};
 				n.scale_keys = {};
-				n.rot_keys   = {};
-				n.shared     = nullptr;
+				n.rot_keys = {};
+				n.shared = nullptr;
 				return;
 			}
 			delete n.shared;
@@ -140,8 +133,7 @@ namespace bb {
 		n.rot_keys.release();
 	}
 
-	void own_keys(anim_node& n)
-	{
+	void own_keys(anim_node& n) {
 		if (!n.shared) {
 			return;
 		}
@@ -151,28 +143,25 @@ namespace bb {
 		copy_buffer(scale, n.scale_keys);
 		copy_buffer(rot, n.rot_keys);
 		release_keys(n);
-		n.pos_keys   = pos;
+		n.pos_keys = pos;
 		n.scale_keys = scale;
-		n.rot_keys   = rot;
+		n.rot_keys = rot;
 	}
 
-	static void release_weights(weight_tracks*& w)
-	{
+	static void release_weights(weight_tracks*& w) {
 		if (w && (--w->refs == 0)) {
 			delete w;
 		}
 		w = nullptr;
 	}
 
-	static void destroy_node(anim_node* n)
-	{
+	static void destroy_node(anim_node* n) {
 		release_keys(*n);
 		release_weights(n->weights);
 		delete n;
 	}
 
-	float sample_weight(std::vector<key1> const& keys, float frame)
-	{
+	float sample_weight(std::vector<key1> const & keys, float frame) {
 		if (keys.empty()) {
 			return 0;
 		}
@@ -184,21 +173,24 @@ namespace bb {
 		}
 		// The first key that is not before the frame, like the other keys (find_keys): where two sequences meet, the frame belongs to
 		// the one before.
-		size_t high = size_t(std::lower_bound(keys.begin(), keys.end(), frame, [](key1 const& k, float f) { return k.frame < f; }) - keys.begin());
-		key1 const& a    = keys[high - 1];
-		key1 const& b    = keys[high];
-		float       span = b.frame - a.frame;
-		float       t    = span > 1e-6f ? (frame - a.frame) / span : 0;
+		size_t high = size_t(std::lower_bound(keys.begin(), keys.end(), frame,
+											  [](key1 const & k, float f) {
+												  return k.frame < f;
+											  })
+							 - keys.begin());
+		key1 const & a = keys[high - 1];
+		key1 const & b = keys[high];
+		float span = b.frame - a.frame;
+		float t = span > 1e-6f ? (frame - a.frame) / span : 0;
 		return a.v + (b.v - a.v) * t;
 	}
 
-	weight_track& weight_track_of(weight_tracks*& tracks, const char* name)
-	{
+	weight_track& weight_track_of(weight_tracks*& tracks, const char* name) {
 		if (!tracks) {
 			tracks = new weight_tracks();
 		} else if (tracks->refs > 1) {
 			tracks->refs--;
-			tracks       = new weight_tracks(*tracks);
+			tracks = new weight_tracks(*tracks);
 			tracks->refs = 1;
 		}
 		for (weight_track& t : tracks->tracks) {
@@ -211,24 +203,25 @@ namespace bb {
 		return tracks->tracks.back();
 	}
 
-	void set_weight_key(weight_track& track, float frame, float value)
-	{
-		auto at = std::lower_bound(track.keys.begin(), track.keys.end(), frame, [](key1 const& k, float f) { return k.frame < f; });
+	void set_weight_key(weight_track& track, float frame, float value) {
+		auto at = std::lower_bound(track.keys.begin(), track.keys.end(), frame, [](key1 const & k, float f) {
+			return k.frame < f;
+		});
 		if ((at != track.keys.end()) && (at->frame == frame)) {
 			at->v = value;
 			return;
 		}
-		track.keys.insert(at, key1 { frame, value });
+		track.keys.insert(at, key1{frame, value});
 	}
 
-	void append_weight_key(weight_track& track, float frame, float value)
-	{
-		auto at = std::upper_bound(track.keys.begin(), track.keys.end(), frame, [](float f, key1 const& k) { return f < k.frame; });
-		track.keys.insert(at, key1 { frame, value });
+	void append_weight_key(weight_track& track, float frame, float value) {
+		auto at = std::upper_bound(track.keys.begin(), track.keys.end(), frame, [](float f, key1 const & k) {
+			return f < k.frame;
+		});
+		track.keys.insert(at, key1{frame, value});
 	}
 
-	void destroy_pending_keys(anim_node* n)
-	{
+	void destroy_pending_keys(anim_node* n) {
 		destroy_node(n);
 	}
 
@@ -236,15 +229,15 @@ namespace bb {
 
 	// For each entity handle with pose_linked: the animation and node it is, and the pose_serial of the pose it last got.
 	struct pose_link {
-		animation* anim   = nullptr;
-		uint32_t   node   = 0;
-		uint32_t   serial = 0;
+		animation* anim = nullptr;
+		uint32_t node = 0;
+		uint32_t serial = 0;
 	};
+
 	static buffer<pose_link> pose_links;
 
 	// Writes the pose of a node into its entity: only what the animation moves, like apply_pose does for a node that is not lazy.
-	static void write_node_pose(anim_node const& n, node_pose const& p, entity& e)
-	{
+	static void write_node_pose(anim_node const & n, node_pose const & p, entity& e) {
 		if (n.pos_keys.size) {
 			e.position = p.pos;
 		}
@@ -256,15 +249,14 @@ namespace bb {
 		}
 	}
 
-	void pose_link_sync(int handle, entity& e)
-	{
+	void pose_link_sync(int handle, entity& e) {
 		uint32_t index = uint32_t(handle) - 1;
 		if ((index >= pose_links.size) || !pose_links[index].anim) {
 			e.pose_linked = false;
 			return;
 		}
-		pose_link&  l = pose_links[index];
-		animation&  a = *l.anim;
+		pose_link& l = pose_links[index];
+		animation& a = *l.anim;
 		if ((l.serial == a.pose_serial) || (l.node >= a.pose.size)) {
 			return;
 		}
@@ -272,8 +264,7 @@ namespace bb {
 		write_node_pose(*a.nodes[l.node], a.pose[l.node], e);
 	}
 
-	void pose_link_drop(int handle)
-	{
+	void pose_link_drop(int handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		if (index < pose_links.size) {
 			pose_links[index] = pose_link();
@@ -282,36 +273,32 @@ namespace bb {
 	}
 
 	// Whether an entity is linked to this node of this animation.
-	static bool linked_to(animation const& a, uint32_t node, int handle)
-	{
+	static bool linked_to(animation const & a, uint32_t node, int handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		return (index < pose_links.size) && (pose_links[index].anim == &a) && (pose_links[index].node == node);
 	}
 
 	// Makes an entity a lazy node: from now on it gets the pose of the node when it is read.
-	static void link_node(animation& a, uint32_t node, int handle, entity& e)
-	{
+	static void link_node(animation& a, uint32_t node, int handle, entity& e) {
 		uint32_t index = uint32_t(handle) - 1;
 		while (pose_links.size <= index) {
 			pose_links.push(pose_link());
 		}
-		pose_links[index] = { &a, node, 0 };
-		e.pose_linked     = true;
+		pose_links[index] = {&a, node, 0};
+		e.pose_linked = true;
 	}
 
 	// Writes the last pose into an entity that stops being a lazy node, so it is where the animation put it.
-	static void unlink_node(int handle, entity& e)
-	{
+	static void unlink_node(int handle, entity& e) {
 		pose_link_sync(handle, e);
 		pose_links[uint32_t(handle) - 1] = pose_link();
 		e.pose_linked = false;
 	}
 
-	void destroy_animation(animation* a)
-	{
+	void destroy_animation(animation* a) {
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
-			int     handle = a->nodes[i]->handle;
-			entity* e      = a->nodes[i]->lazy ? get_entity_raw(handle) : nullptr;
+			int handle = a->nodes[i]->handle;
+			entity* e = a->nodes[i]->lazy ? get_entity_raw(handle) : nullptr;
 			if (e && e->pose_linked && linked_to(*a, i, handle)) {
 				unlink_node(handle, *e);
 			}
@@ -326,25 +313,24 @@ namespace bb {
 		delete a;
 	}
 
-	animation* clone_animation(animation const& a, buffer<int> const& was, buffer<int> const& now)
-	{
+	animation* clone_animation(animation const & a, buffer<int> const & was, buffer<int> const & now) {
 		animation* copy = new animation();
-		copy->frames    = a.frames;
-		copy->fps       = a.fps;
-		copy->mode      = a.mode;
-		copy->speed     = a.speed;
-		copy->sequence  = a.sequence;
-		copy->time      = a.time;
+		copy->frames = a.frames;
+		copy->fps = a.fps;
+		copy->mode = a.mode;
+		copy->speed = a.speed;
+		copy->sequence = a.sequence;
+		copy->time = a.time;
 		copy->direction = a.direction;
 		copy_buffer(copy->trans_from, a.trans_from);
 		copy->trans_length = a.trans_length;
-		copy->trans_time   = a.trans_time;
+		copy->trans_time = a.trans_time;
 		copy_buffer(copy->sequences, a.sequences);
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			anim_node* from = a.nodes[i];
 			// The copy reads the same keys (see key_share); only the place where it last found them is its own.
 			if (!from->shared && (from->pos_keys.size || from->scale_keys.size || from->rot_keys.size)) {
-				from->shared = new key_share { 1 };
+				from->shared = new key_share{1};
 			}
 			if (from->shared) {
 				__atomic_add_fetch(&from->shared->users, 1, __ATOMIC_RELAXED);
@@ -366,38 +352,36 @@ namespace bb {
 
 	// Moves the vertices of a skinned surface by the bone matrices of its last pose (palette), as apply_pose did right away before the GPU
 	// posed what is drawn. The same arithmetic in the same order, so the vertices are the same as they were.
-	static void pose_skin_vertices(surface& surf)
-	{
+	static void pose_skin_vertices(surface& surf) {
 		skin_data* sk = surf.skin;
 		if (!sk || (sk->palette.size == 0) || !sk->posed) {
 			return;
 		}
-		matrix4x4 const& pose_inverse = sk->palette[0];
-		matrix4x4 const* local_skin   = sk->palette.data + 1;
-		uint32_t         vertices     = surf.vertices.size;
-		vertices                      = vertices < sk->posed_position.size ? vertices : sk->posed_position.size;
-		vertices                      = vertices + 1 < sk->start.size ? vertices : (sk->start.size ? sk->start.size - 1 : 0);
+		matrix4x4 const & pose_inverse = sk->palette[0];
+		matrix4x4 const * local_skin = sk->palette.data + 1;
+		uint32_t vertices = surf.vertices.size;
+		vertices = vertices < sk->posed_position.size ? vertices : sk->posed_position.size;
+		vertices = vertices + 1 < sk->start.size ? vertices : (sk->start.size ? sk->start.size - 1 : 0);
 		skin_job job = {};
 		job.position = sk->posed_position.data;
-		job.normal   = sk->posed_normal.data;
-		job.start    = sk->start.data;
-		job.bone     = sk->bone.data;
-		job.weight   = sk->weight.data;
-		job.bones    = local_skin;
-		job.unbound  = &pose_inverse;
-		job.out      = surf.vertices.data;
-		job.count    = vertices;
+		job.normal = sk->posed_normal.data;
+		job.start = sk->start.data;
+		job.bone = sk->bone.data;
+		job.weight = sk->weight.data;
+		job.bones = local_skin;
+		job.unbound = &pose_inverse;
+		job.out = surf.vertices.data;
+		job.count = vertices;
 		kernel_skin(job);
 		// The box is known now, so the renderer and the collisions do not have to go over all vertices again.
 		if (vertices == surf.vertices.size) {
-			surf.bound_min   = job.box_lo;
-			surf.bound_max   = job.box_hi;
+			surf.bound_min = job.box_lo;
+			surf.bound_max = job.box_hi;
 			surf.bound_valid = true;
 		}
 	}
 
-	void pose_pending_vertices(surface& surf)
-	{
+	void pose_pending_vertices(surface& surf) {
 		if (surf.blend_pending) {
 			blend_apply(surf); // The shapes go into what is posed. For a skin this leaves its pose pending.
 		}
@@ -414,8 +398,8 @@ namespace bb {
 } // namespace bb
 
 namespace bb::anim {
-	[[noreturn]] void fail(const char* what)
-	{
+	[[noreturn]]
+	void fail(const char* what) {
 		bb_runtime_error(what);
 		exit(1);
 	}
@@ -424,8 +408,7 @@ namespace bb::anim {
 	// Matrices and quaternions
 	////////////////////////////////////////////////////////////////////////////
 	// Matrix for a position, a scale and a rotation: scaled along the turned axes, then moved.
-	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q)
-	{
+	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q) {
 		float w = q.w, x = q.x, y = q.y, z = q.z;
 		float len = sqrtf(w * w + x * x + y * y + z * z);
 		if (len > 1e-12f) {
@@ -449,11 +432,10 @@ namespace bb::anim {
 	////////////////////////////////////////////////////////////////////////////
 	// Whether the keys are in the order of their frames. The keys that were looked at before are not looked at again.
 	template<typename K>
-	bool keys_sorted(buffer<K> const& keys, key_cache& cache)
-	{
+	bool keys_sorted(buffer<K> const & keys, key_cache& cache) {
 		if (cache.checked > keys.size) {
 			cache.checked = 0; // They were replaced by others.
-			cache.sorted  = true;
+			cache.sorted = true;
 		}
 		for (uint32_t i = cache.checked > 1 ? cache.checked : 1; cache.sorted && i < keys.size; i++) {
 			cache.sorted = !(keys[i].frame < keys[i - 1].frame);
@@ -465,11 +447,10 @@ namespace bb::anim {
 	// The first key (after the first one) that is not before the frame, and the one before it. Keys that are in order are found where
 	// the last frame was or next to it, or by halving; keys that are not in order are read one after the other, as they always were.
 	template<typename K>
-	void find_keys(buffer<K> const& keys, key_cache& cache, float frame, uint32_t& before, uint32_t& after, float& blend)
-	{
+	void find_keys(buffer<K> const & keys, key_cache& cache, float frame, uint32_t& before, uint32_t& after, float& blend) {
 		if (frame <= keys[0].frame) {
 			before = after = 0;
-			blend          = 0;
+			blend = 0;
 			return;
 		}
 		uint32_t n = keys.size;
@@ -502,37 +483,35 @@ namespace bb::anim {
 		}
 		if (i >= n) {
 			before = after = n - 1;
-			blend          = 0;
+			blend = 0;
 			return;
 		}
 		cache.hint = i;
-		before     = i - 1;
-		after      = i;
+		before = i - 1;
+		after = i;
 		float span = keys[i].frame - keys[i - 1].frame;
-		blend      = span > 1e-6f ? (frame - keys[i - 1].frame) / span : 0;
+		blend = span > 1e-6f ? (frame - keys[i - 1].frame) / span : 0;
 	}
 
-	void sample_vector(buffer<key3> const& keys, key_cache& cache, float frame, vector3& out)
-	{
+	void sample_vector(buffer<key3> const & keys, key_cache& cache, float frame, vector3& out) {
 		if (keys.size == 0) {
 			return;
 		}
 		uint32_t a, b;
-		float    t;
+		float t;
 		find_keys(keys, cache, frame, a, b, t);
 		out = keys[a].v + (keys[b].v - keys[a].v) * t;
 	}
 
-	void sample_rotation(buffer<key4> const& keys, key_cache& cache, float frame, quaternion& out)
-	{
+	void sample_rotation(buffer<key4> const & keys, key_cache& cache, float frame, quaternion& out) {
 		if (keys.size == 0) {
 			return;
 		}
 		uint32_t a, b;
-		float    t;
+		float t;
 		find_keys(keys, cache, frame, a, b, t);
 		float sign = 1;
-		float d    = dot(keys[a].q, keys[b].q);
+		float d = dot(keys[a].q, keys[b].q);
 		if (d < 0) {
 			sign = -1; // The short way around.
 		}
@@ -542,9 +521,8 @@ namespace bb::anim {
 	}
 
 	// The pose of one node at a frame: position, scale and rotation.
-	node_pose pose_at(anim_node const& n, float frame)
-	{
-		node_pose p = { n.pos, n.scale, n.rot };
+	node_pose pose_at(anim_node const & n, float frame) {
+		node_pose p = {n.pos, n.scale, n.rot};
 		sample_vector(n.pos_keys, n.pos_cache, frame, p.pos);
 		sample_vector(n.scale_keys, n.scale_cache, frame, p.scale);
 		sample_rotation(n.rot_keys, n.rot_cache, frame, p.rot);
@@ -553,14 +531,13 @@ namespace bb::anim {
 
 	// While an animation is changing into the next one, each channel of a node that has keys is part of the way (rotations on the
 	// short way around, like in the original) between where it was and where the animation puts it.
-	void transition_pose(animation const& a, uint32_t i, node_pose& p)
-	{
+	void transition_pose(animation const & a, uint32_t i, node_pose& p) {
 		if ((a.trans_length <= 0) || (a.trans_time >= a.trans_length) || (a.trans_from.size != a.nodes.size)) {
 			return;
 		}
-		anim_node const& n    = *a.nodes[i];
-		node_pose const& from = a.trans_from[i];
-		float            t    = a.trans_time / a.trans_length;
+		anim_node const & n = *a.nodes[i];
+		node_pose const & from = a.trans_from[i];
+		float t = a.trans_time / a.trans_length;
 		if (n.pos_keys.size) {
 			p.pos = from.pos + (p.pos - from.pos) * t;
 		}
@@ -568,16 +545,16 @@ namespace bb::anim {
 			p.scale = from.scale + (p.scale - from.scale) * t;
 		}
 		if (n.rot_keys.size) {
-			quaternion& rot  = p.rot;
-			float       d    = dot(from.rot, rot);
+			quaternion& rot = p.rot;
+			float d = dot(from.rot, rot);
 			float sign = d < 0 ? -1.0f : 1.0f;
 			d *= sign;
 			float w0 = 1 - t, w1 = t * sign;
 			if (d < 0.9995f) {
 				float angle = acosf(d);
-				float sine  = sinf(angle);
-				w0          = sinf((1 - t) * angle) / sine;
-				w1          = sinf(t * angle) / sine * sign;
+				float sine = sinf(angle);
+				w0 = sinf((1 - t) * angle) / sine;
+				w1 = sinf(t * angle) / sine * sign;
 			}
 			quaternion q;
 			for (uint32_t k = 0; k < 4; k++) {
@@ -592,8 +569,7 @@ namespace bb::anim {
 
 	// The boxes of the bind pose of the vertices that each matrix of the palette moves, and the range of the sums of the weights (see
 	// skin_data::bone_boxes). None if a weight is negative: then a vertex is not within the boxes of its bones.
-	void make_bone_boxes(skin_data& sk, uint32_t matrices)
-	{
+	void make_bone_boxes(skin_data& sk, uint32_t matrices) {
 		sk.bone_boxes.clear();
 		const uint32_t vertices = sk.start.size ? sk.start.size - 1 : 0;
 		for (uint32_t w = 0; w < sk.weight.size; w++) {
@@ -604,10 +580,13 @@ namespace bb::anim {
 		sk.bone_boxes.reserve(matrices);
 		sk.bone_boxes.size = matrices;
 		for (uint32_t b = 0; b < matrices; b++) {
-			sk.bone_boxes[b] = { { 1e30f, 1e30f, 1e30f }, { -1e30f, -1e30f, -1e30f } };
+			sk.bone_boxes[b] = {
+				{ 1e30f,  1e30f,  1e30f},
+                {-1e30f, -1e30f, -1e30f}
+			};
 		}
 		float lo = 1e30f, hi = 0;
-		auto  add = [&](uint32_t b, vector3 const& p) {
+		auto add = [&](uint32_t b, vector3 const & p) {
 			skin_data::bone_box& box = sk.bone_boxes[b];
 			for (uint32_t k = 0; k < 3; k++) {
 				box.lo[k] = p[k] < box.lo[k] ? p[k] : box.lo[k];
@@ -615,8 +594,8 @@ namespace bb::anim {
 			}
 		};
 		for (uint32_t v = 0; v < vertices && v < sk.posed_position.size; v++) {
-			vector3 const& p     = sk.posed_position[v];
-			float          total = 0;
+			vector3 const & p = sk.posed_position[v];
+			float total = 0;
 			for (uint32_t w = sk.start[v]; w < sk.start[v + 1]; w++) {
 				total += sk.weight[w];
 			}
@@ -637,29 +616,28 @@ namespace bb::anim {
 	}
 
 	// The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none.
-	bool skin_draw_box(skin_data& sk, vector3* box)
-	{
+	bool skin_draw_box(skin_data& sk, vector3* box) {
 		if (sk.bone_boxes.size != sk.palette.size) {
 			return false;
 		}
-		vector3 moved_lo = { 1e30f, 1e30f, 1e30f }, moved_hi = { -1e30f, -1e30f, -1e30f };
+		vector3 moved_lo = {1e30f, 1e30f, 1e30f}, moved_hi = {-1e30f, -1e30f, -1e30f};
 		vector3 still_lo = moved_lo, still_hi = moved_hi;
 		for (uint32_t b = 0; b < sk.bone_boxes.size; b++) {
-			skin_data::bone_box const& box = sk.bone_boxes[b];
+			skin_data::bone_box const & box = sk.bone_boxes[b];
 			if (box.lo[0] > box.hi[0]) {
 				continue;
 			}
 			// The box through the matrix: its center moved, and its half size along each axis out of the turned axes.
-			matrix4x4 const& m      = sk.palette[b];
-			vector3          center = transform_point(m, (box.lo + box.hi) * 0.5f);
-			vector3          half   = (box.hi - box.lo) * 0.5f;
-			vector3          axes[3] = { transform_direction(m, { 1, 0, 0 }), transform_direction(m, { 0, 1, 0 }), transform_direction(m, { 0, 0, 1 }) };
-			vector3&         lo     = b ? moved_lo : still_lo;
-			vector3&         hi     = b ? moved_hi : still_hi;
+			matrix4x4 const & m = sk.palette[b];
+			vector3 center = transform_point(m, (box.lo + box.hi) * 0.5f);
+			vector3 half = (box.hi - box.lo) * 0.5f;
+			vector3 axes[3] = {transform_direction(m, {1, 0, 0}), transform_direction(m, {0, 1, 0}), transform_direction(m, {0, 0, 1})};
+			vector3& lo = b ? moved_lo : still_lo;
+			vector3& hi = b ? moved_hi : still_hi;
 			for (uint32_t k = 0; k < 3; k++) {
 				float reach = fabsf(axes[0][k]) * half[0] + fabsf(axes[1][k]) * half[1] + fabsf(axes[2][k]) * half[2];
-				lo[k]       = center[k] - reach < lo[k] ? center[k] - reach : lo[k];
-				hi[k]       = center[k] + reach > hi[k] ? center[k] + reach : hi[k];
+				lo[k] = center[k] - reach < lo[k] ? center[k] - reach : lo[k];
+				hi[k] = center[k] + reach > hi[k] ? center[k] + reach : hi[k];
 			}
 		}
 		// The vertices that bones move are their weighted sum, which is the sum of the weights times a point in the box.
@@ -677,7 +655,7 @@ namespace bb::anim {
 		}
 		// A little bigger, for the rounding of the vertices that are worked out one by one.
 		for (uint32_t k = 0; k < 3; k++) {
-			float pad   = (still_hi[k] - still_lo[k]) * 1e-4f + (fabsf(still_lo[k]) + fabsf(still_hi[k])) * 1e-5f + 1e-6f;
+			float pad = (still_hi[k] - still_lo[k]) * 1e-4f + (fabsf(still_lo[k]) + fabsf(still_hi[k])) * 1e-5f + 1e-6f;
 			box[0][k] = still_lo[k] - pad;
 			box[1][k] = still_hi[k] + pad;
 		}
@@ -689,15 +667,14 @@ namespace bb::anim {
 	// Decides again which nodes of an animation are lazy, after something changed for one of their entities (pose_link_epoch). A
 	// node is lazy if its entity is a pivot below the top that collides with nothing and has nothing in its tree that can be picked:
 	// what the picks, the collisions and the renderer read without get_entity then never depends on where it is.
-	static void link_nodes(animation& a)
-	{
+	static void link_nodes(animation& a) {
 		a.link_epoch = pose_link_epoch;
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			anim_node& n = *a.nodes[i];
-			entity*    e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
-			bool       keyed = n.pos_keys.size || n.scale_keys.size || n.rot_keys.size;
-			bool       want = e && (i > 0) && keyed && is_place(e->type) && !e->pick_count && !e->coll_type && !e->unresolved;
-			bool       mine = e && e->pose_linked && linked_to(a, i, n.handle);
+			entity* e = ((i > 0) || n.user_keys) ? get_entity(n.handle) : nullptr;
+			bool keyed = n.pos_keys.size || n.scale_keys.size || n.rot_keys.size;
+			bool want = e && (i > 0) && keyed && is_place(e->type) && !e->pick_count && !e->coll_type && !e->unresolved;
+			bool mine = e && e->pose_linked && linked_to(a, i, n.handle);
 			if (want && !mine && !e->pose_linked) {
 				link_node(a, i, n.handle, *e);
 				mine = true;
@@ -709,24 +686,23 @@ namespace bb::anim {
 		}
 	}
 
-	void apply_pose(animation& a, float frame)
-	{
+	void apply_pose(animation& a, float frame) {
 		uint32_t count = a.nodes.size;
 		if (a.link_epoch != pose_link_epoch) {
 			link_nodes(a);
 		}
 		a.pose.reserve(count);
 		a.pose.size = count;
-		matrix4x4* models    = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
-		bool       any_bones = false;
+		matrix4x4* models = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+		bool any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
-			node_pose  p = pose_at(n, frame);
+			node_pose p = pose_at(n, frame);
 			if (i > 0) {
 				transition_pose(a, i, p);
 			}
 			matrix4x4 local = compose(p.pos, p.scale, p.rot);
-			models[i]       = (n.parent >= 0) ? models[n.parent] * local : local;
+			models[i] = (n.parent >= 0) ? models[n.parent] * local : local;
 			any_bones = any_bones || n.is_bone;
 			a.pose[i] = p;
 
@@ -734,7 +710,7 @@ namespace bb::anim {
 				// The weights of the blend shapes of the mesh, which are mixed in when it is next read or drawn.
 				entity* e = get_entity(n.handle);
 				for (size_t t = 0; e && (t < n.weights->tracks.size()); t++) {
-					weight_track const& track = n.weights->tracks[t];
+					weight_track const & track = n.weights->tracks[t];
 					blend_set_weight(*e, track.name.c_str(), sample_weight(track.keys, frame));
 				}
 			}
@@ -765,14 +741,14 @@ namespace bb::anim {
 
 		if (any_bones) {
 			// Bone matrices: from the bind pose to now.
-			matrix4x4* skin       = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+			matrix4x4* skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
 			matrix4x4* local_skin = nullptr; // Made for the first mesh that is skinned.
 			for (uint32_t i = 0; i < count; i++) {
 				skin[i] = models[i] * a.nodes[i]->inverse_bind;
 			}
 			for (uint32_t i = 0; i < count; i++) {
 				anim_node& n = *a.nodes[i];
-				entity*    e = n.has_mesh ? get_entity(n.handle) : nullptr;
+				entity* e = n.has_mesh ? get_entity(n.handle) : nullptr;
 				if (!e) {
 					continue;
 				}
@@ -784,19 +760,19 @@ namespace bb::anim {
 				}
 				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
-					surface*   surf = e->surfaces[s];
-					skin_data* sk   = surf->skin;
+					surface* surf = e->surfaces[s];
+					skin_data* sk = surf->skin;
 					if (!sk) {
 						continue;
 					}
 					if (!sk->posed) {
-						matrix4x4 const& bind = a.nodes[sk->mesh_node]->bind_model;
+						matrix4x4 const & bind = a.nodes[sk->mesh_node]->bind_model;
 						sk->posed_position.reserve(surf->vertices.size);
 						sk->posed_normal.reserve(surf->vertices.size);
 						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size;
 						for (uint32_t v = 0; v < surf->vertices.size; v++) {
 							sk->posed_position[v] = transform_point(bind, sk->bind_position[v]);
-							sk->posed_normal[v]   = transform_direction(bind, sk->bind_normal[v]);
+							sk->posed_normal[v] = transform_direction(bind, sk->bind_normal[v]);
 						}
 						sk->bind = bind;
 						if (surf->blend) {
@@ -809,7 +785,7 @@ namespace bb::anim {
 					// read (pose_pending_vertices): the matrices, the vertex without a bone first.
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;
-					sk->palette[0]   = pose_inverse;
+					sk->palette[0] = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version, n.handle);
@@ -827,9 +803,8 @@ namespace bb::anim {
 	}
 
 	// The model that an entity is part of: the closest entity above that has an animation.
-	animation* animation_of(int handle)
-	{
-		for (int h = handle; h; ) {
+	animation* animation_of(int handle) {
+		for (int h = handle; h;) {
 			entity* e = get_entity(h);
 			if (!e) {
 				return nullptr;
@@ -851,8 +826,7 @@ namespace bb {
 	static buffer<int> animated_entities;
 } // namespace bb
 
-void bb::note_animated(int handle)
-{
+void bb::note_animated(int handle) {
 	// Models are made one after the other, so their handles almost always go at the end.
 	uint32_t at = animated_entities.size;
 	while ((at > 0) && (animated_entities[at - 1] > handle)) {
@@ -875,436 +849,418 @@ using namespace bb::anim;
 // Updating animations
 ////////////////////////////////////////////////////////////////////////////////
 extern "C" {
-// Like in the original, an animation moves on by its speed in frames each time this is called, scaled by the
-// elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
-void bb_animation_update(float world_speed)
-{
-	blend_flush(); // Blend shapes whose weights changed go into the bind poses before the bones move them.
+	// Like in the original, an animation moves on by its speed in frames each time this is called, scaled by the
+	// elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
+	void bb_animation_update(float world_speed) {
+		blend_flush(); // Blend shapes whose weights changed go into the bind poses before the bones move them.
 
-	// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
-	uint32_t kept = 0;
-	for (uint32_t i = 0; i < animated_entities.size; i++) {
-		int     handle = animated_entities[i];
-		entity* e      = get_entity(handle);
-		if (!e || (!e->anim && !md2_of(*e))) {
-			continue;
-		}
-		animated_entities[kept++] = handle;
-		if (!e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
-			continue;
-		}
-		animation& a = *e->anim;
-		if ((a.trans_length > 0) && (a.trans_time < a.trans_length)) {
-			// Changing into the new animation: its first frame is not played until the change is done.
-			a.trans_time += world_speed;
-			if (a.trans_time < a.trans_length) {
-				apply_pose(a, a.time);
+		// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
+		uint32_t kept = 0;
+		for (uint32_t i = 0; i < animated_entities.size; i++) {
+			int handle = animated_entities[i];
+			entity* e = get_entity(handle);
+			if (!e || (!e->anim && !md2_of(*e))) {
 				continue;
 			}
-		}
-		if (a.mode == 0) {
-			continue;
-		}
-		seq_range range    = a.sequences[uint32_t(a.sequence)];
-		float      length   = range.last - range.first;
-		a.time += a.direction * a.speed * world_speed;
-
-		switch (a.mode) {
-		case 1: // Loop
-			if (length > 1e-6f) {
-				if (a.time > range.last) {
-					a.time = range.first + fmodf(a.time - range.first, length);
-				} else if (a.time < range.first) {
-					a.time = range.last - fmodf(range.first - a.time, length);
+			animated_entities[kept++] = handle;
+			if (!e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
+				continue;
+			}
+			animation& a = *e->anim;
+			if ((a.trans_length > 0) && (a.trans_time < a.trans_length)) {
+				// Changing into the new animation: its first frame is not played until the change is done.
+				a.trans_time += world_speed;
+				if (a.trans_time < a.trans_length) {
+					apply_pose(a, a.time);
+					continue;
 				}
 			}
-			break;
-		case 2: // Back and forth
-			if (a.time > range.last) {
-				a.time      = range.last - (a.time - range.last);
-				a.direction = -a.direction;
-			} else if (a.time < range.first) {
-				a.time      = range.first + (range.first - a.time);
-				a.direction = -a.direction;
+			if (a.mode == 0) {
+				continue;
 			}
-			a.time = a.time < range.first ? range.first : (a.time > range.last ? range.last : a.time);
-			break;
-		default: // Once
-			if ((a.direction * a.speed >= 0) && (a.time >= range.last)) {
-				a.time = range.last;
-				a.mode = 0;
-			} else if ((a.direction * a.speed < 0) && (a.time <= range.first)) {
-				a.time = range.first;
-				a.mode = 0;
+			seq_range range = a.sequences[uint32_t(a.sequence)];
+			float length = range.last - range.first;
+			a.time += a.direction * a.speed * world_speed;
+
+			switch (a.mode) {
+			case 1: // Loop
+				if (length > 1e-6f) {
+					if (a.time > range.last) {
+						a.time = range.first + fmodf(a.time - range.first, length);
+					} else if (a.time < range.first) {
+						a.time = range.last - fmodf(range.first - a.time, length);
+					}
+				}
+				break;
+			case 2: // Back and forth
+				if (a.time > range.last) {
+					a.time = range.last - (a.time - range.last);
+					a.direction = -a.direction;
+				} else if (a.time < range.first) {
+					a.time = range.first + (range.first - a.time);
+					a.direction = -a.direction;
+				}
+				a.time = a.time < range.first ? range.first : (a.time > range.last ? range.last : a.time);
+				break;
+			default: // Once
+				if ((a.direction * a.speed >= 0) && (a.time >= range.last)) {
+					a.time = range.last;
+					a.mode = 0;
+				} else if ((a.direction * a.speed < 0) && (a.time <= range.first)) {
+					a.time = range.first;
+					a.mode = 0;
+				}
+				break;
 			}
-			break;
+			apply_pose(a, a.time);
 		}
+		animated_entities.size = kept;
+
+		// Models from .md2 files are moved on in the same time.
+		for (uint32_t i = 0; i < animated_entities.size; i++) {
+			entity* e = get_entity(animated_entities[i]);
+			if (e && md2_of(*e)) {
+				md2_animate(animated_entities[i], world_speed);
+			}
+		}
+	}
+
+	static animation& need_animation(int32_t handle, const char* what) {
+		if (!get_entity(handle)) {
+			char message[96];
+			snprintf(message, sizeof(message), "%s: the entity does not exist.", what);
+			fail(message);
+		}
+		animation* a = animation_of(handle);
+		if (!a || (a->sequences.size == 0)) {
+			// Nothing to animate, or nodes without a sequence yet (CaptureRestPose before the first AddAnimSeq).
+			static animation none;
+			if (none.sequences.size == 0) {
+				none.sequences.push({0, 0});
+				none.mode = 0;
+			}
+			return none; // Entities that can not be animated just do nothing.
+		}
+		return *a;
+	}
+
+	// Animate(entity, mode, speed, sequence, transition): 0 stops, 1 loops, 2 goes back and forth, 3 plays once.
+	void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, float transition) {
+		implicit_rest_pose(handle, false, "Animate");
+		animation& a = need_animation(handle, "Animate");
+		if (a.nodes.size == 0) {
+			return;
+		}
+		if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
+			fail("Animate: that animation sequence does not exist.");
+		}
+		if ((mode < 0) || (mode > 3)) {
+			mode = 1;
+		}
+		bool restart = (a.sequence != sequence) || (a.mode == 0) || (a.mode != mode);
+		a.mode = mode;
+		a.speed = speed;
+		a.sequence = sequence;
+		if (restart && (mode != 0)) {
+			seq_range r = a.sequences[uint32_t(sequence)];
+			a.direction = 1;
+			// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
+			// new animation waits at its first frame.
+			if (transition > 0) {
+				buffer<node_pose> now;
+				now.reserve(a.nodes.size);
+				now.size = a.nodes.size;
+				for (uint32_t i = 0; i < a.nodes.size; i++) {
+					now[i] = pose_at(*a.nodes[i], a.time);
+					if (i > 0) {
+						transition_pose(a, i, now[i]); // A change that was not done yet.
+					}
+				}
+				a.trans_from.release();
+				a.trans_from = now;
+			}
+			a.trans_length = transition > 0 ? transition : 0;
+			a.trans_time = 0;
+			a.time = speed >= 0 ? r.first : r.last;
+		}
+	}
+
+	int32_t bb_animating(int32_t handle) {
+		animation& a = need_animation(handle, "Animating");
+		return (a.nodes.size && (a.mode != 0)) ? 1 : 0;
+	}
+
+	int32_t bb_anim_seq(int32_t handle) {
+		animation& a = need_animation(handle, "AnimSeq");
+		return a.nodes.size ? a.sequence : -1;
+	}
+
+	float bb_anim_length(int32_t handle) {
+		animation& a = need_animation(handle, "AnimLength");
+		if (a.nodes.size == 0) {
+			return -1;
+		}
+		seq_range r = a.sequences[uint32_t(a.sequence)];
+		return r.last - r.first;
+	}
+
+	float bb_anim_time(int32_t handle) {
+		animation& a = need_animation(handle, "AnimTime");
+		if (a.nodes.size == 0) {
+			return -1;
+		}
+		return a.time - a.sequences[uint32_t(a.sequence)].first;
+	}
+
+	// Shows the model as it is at a time of a sequence, without playing it.
+	void bb_set_anim_time(int32_t handle, float time, int32_t sequence) {
+		implicit_rest_pose(handle, false, "SetAnimTime");
+		animation& a = need_animation(handle, "SetAnimTime");
+		if (a.nodes.size == 0) {
+			return;
+		}
+		if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
+			fail("SetAnimTime: that animation sequence does not exist.");
+		}
+		a.sequence = sequence;
+		a.time = a.sequences[uint32_t(sequence)].first + time;
+		a.trans_length = 0; // Showing a time directly ends a change in progress.
 		apply_pose(a, a.time);
 	}
-	animated_entities.size = kept;
 
-	// Models from .md2 files are moved on in the same time.
-	for (uint32_t i = 0; i < animated_entities.size; i++) {
-		entity* e = get_entity(animated_entities[i]);
-		if (e && md2_of(*e)) {
-			md2_animate(animated_entities[i], world_speed);
+	// Makes a part of the frames a sequence of its own. Returns its number.
+	int32_t bb_extract_anim_seq(int32_t handle, int32_t first, int32_t last, int32_t source) {
+		animation& a = need_animation(handle, "ExtractAnimSeq");
+		if (a.nodes.size == 0) {
+			return -1; // Nothing there to take a part of.
 		}
-	}
-}
-
-
-
-static animation& need_animation(int32_t handle, const char* what)
-{
-	if (!get_entity(handle)) {
-		char message[96];
-		snprintf(message, sizeof(message), "%s: the entity does not exist.", what);
-		fail(message);
-	}
-	animation* a = animation_of(handle);
-	if (!a || (a->sequences.size == 0)) {
-		// Nothing to animate, or nodes without a sequence yet (CaptureRestPose before the first AddAnimSeq).
-		static animation none;
-		if (none.sequences.size == 0) {
-			none.sequences.push({ 0, 0 });
-			none.mode = 0;
+		if ((source < 0) || (uint32_t(source) >= a.sequences.size)) {
+			fail("ExtractAnimSeq: that animation sequence does not exist.");
 		}
-		return none; // Entities that can not be animated just do nothing.
+		float offset = a.sequences[uint32_t(source)].first;
+		a.sequences.push({offset + float(first), offset + float(last)});
+		return int32_t(a.sequences.size) - 1;
 	}
-	return *a;
-}
 
-// Animate(entity, mode, speed, sequence, transition): 0 stops, 1 loops, 2 goes back and forth, 3 plays once.
-void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, float transition)
-{
-	implicit_rest_pose(handle, false, "Animate");
-	animation& a = need_animation(handle, "Animate");
-	if (a.nodes.size == 0) {
-		return;
-	}
-	if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
-		fail("Animate: that animation sequence does not exist.");
-	}
-	if ((mode < 0) || (mode > 3)) {
-		mode = 1;
-	}
-	bool restart = (a.sequence != sequence) || (a.mode == 0) || (a.mode != mode);
-	a.mode       = mode;
-	a.speed      = speed;
-	a.sequence   = sequence;
-	if (restart && (mode != 0)) {
-		seq_range r = a.sequences[uint32_t(sequence)];
-		a.direction = 1;
-		// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
-		// new animation waits at its first frame.
-		if (transition > 0) {
-			buffer<node_pose> now;
-			now.reserve(a.nodes.size);
-			now.size = a.nodes.size;
-			for (uint32_t i = 0; i < a.nodes.size; i++) {
-				now[i] = pose_at(*a.nodes[i], a.time);
-				if (i > 0) {
-					transition_pose(a, i, now[i]); // A change that was not done yet.
-				}
-			}
-			a.trans_from.release();
-			a.trans_from = now;
+	static void set_key3(buffer<key3>& keys, int frame, vector3 v) {
+		uint32_t at = 0;
+		while ((at < keys.size) && (keys[at].frame < float(frame))) {
+			at++;
 		}
-		a.trans_length = transition > 0 ? transition : 0;
-		a.trans_time   = 0;
-		a.time = speed >= 0 ? r.first : r.last;
-	}
-}
-
-int32_t bb_animating(int32_t handle)
-{
-	animation& a = need_animation(handle, "Animating");
-	return (a.nodes.size && (a.mode != 0)) ? 1 : 0;
-}
-
-int32_t bb_anim_seq(int32_t handle)
-{
-	animation& a = need_animation(handle, "AnimSeq");
-	return a.nodes.size ? a.sequence : -1;
-}
-
-float bb_anim_length(int32_t handle)
-{
-	animation& a = need_animation(handle, "AnimLength");
-	if (a.nodes.size == 0) {
-		return -1;
-	}
-	seq_range  r = a.sequences[uint32_t(a.sequence)];
-	return r.last - r.first;
-}
-
-float bb_anim_time(int32_t handle)
-{
-	animation& a = need_animation(handle, "AnimTime");
-	if (a.nodes.size == 0) {
-		return -1;
-	}
-	return a.time - a.sequences[uint32_t(a.sequence)].first;
-}
-
-// Shows the model as it is at a time of a sequence, without playing it.
-void bb_set_anim_time(int32_t handle, float time, int32_t sequence)
-{
-	implicit_rest_pose(handle, false, "SetAnimTime");
-	animation& a = need_animation(handle, "SetAnimTime");
-	if (a.nodes.size == 0) {
-		return;
-	}
-	if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
-		fail("SetAnimTime: that animation sequence does not exist.");
-	}
-	a.sequence = sequence;
-	a.time     = a.sequences[uint32_t(sequence)].first + time;
-	a.trans_length = 0; // Showing a time directly ends a change in progress.
-	apply_pose(a, a.time);
-}
-
-// Makes a part of the frames a sequence of its own. Returns its number.
-int32_t bb_extract_anim_seq(int32_t handle, int32_t first, int32_t last, int32_t source)
-{
-	animation& a = need_animation(handle, "ExtractAnimSeq");
-	if (a.nodes.size == 0) {
-		return -1; // Nothing there to take a part of.
-	}
-	if ((source < 0) || (uint32_t(source) >= a.sequences.size)) {
-		fail("ExtractAnimSeq: that animation sequence does not exist.");
-	}
-	float offset = a.sequences[uint32_t(source)].first;
-	a.sequences.push({ offset + float(first), offset + float(last) });
-	return int32_t(a.sequences.size) - 1;
-}
-
-static void set_key3(buffer<key3>& keys, int frame, vector3 v)
-{
-	uint32_t at = 0;
-	while ((at < keys.size) && (keys[at].frame < float(frame))) {
-		at++;
-	}
-	if ((at < keys.size) && (keys[at].frame == float(frame))) {
-		keys[at].v = v;
-		return;
-	}
-	key3 key = { float(frame), v };
-	keys.push(key); // Makes room, the key is put where it belongs.
-	for (uint32_t i = keys.size - 1; i > at; i--) {
-		keys[i] = keys[i - 1];
-	}
-	keys[at] = key;
-}
-
-static void set_key4(buffer<key4>& keys, int frame, quaternion q)
-{
-	uint32_t at = 0;
-	while ((at < keys.size) && (keys[at].frame < float(frame))) {
-		at++;
-	}
-	if ((at < keys.size) && (keys[at].frame == float(frame))) {
-		keys[at].q = q;
-		return;
-	}
-	key4 key = { float(frame), q };
-	keys.push(key);
-	for (uint32_t i = keys.size - 1; i > at; i--) {
-		keys[i] = keys[i - 1];
-	}
-	keys[at] = key;
-}
-
-// SetAnimKey entity, frame, position key, rotation key, scale key, weight key: remembers how the entity is now as a key of a frame,
-// which AddAnimSeq makes the animation of a new sequence. The weight key (a BlitzLLVM extension) keys the weights of all blend shapes
-// of the mesh.
-void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale, int32_t weights)
-{
-	entity* e = get_entity(handle);
-	if (!e) {
-		fail("SetAnimKey: the entity does not exist.");
-	}
-	if (frame < 0) {
-		fail("SetAnimKey: the frame can't be negative.");
-	}
-	implicit_rest_pose(handle, true, "SetAnimKey");
-	if (!e->pending_keys) {
-		e->pending_keys = new anim_node();
-	}
-	anim_node& keys = *e->pending_keys;
-	if (position) {
-		set_key3(keys.pos_keys, frame, e->position);
-	}
-	if (scale) {
-		set_key3(keys.scale_keys, frame, e->scale);
-	}
-	if (rotation) {
-		set_key4(keys.rot_keys, frame, e->rotation);
-	}
-	if (weights) {
-		// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			surface const& s = *e->surfaces[i];
-			for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
-				const char* name  = s.blend->shapes->targets[t].name.c_str();
-				bool        first = true;
-				for (uint32_t k = 0; first && (k < i); k++) {
-					surface const& before = *e->surfaces[k];
-					first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
-				}
-				if (first) {
-					set_weight_key(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
-				}
-			}
+		if ((at < keys.size) && (keys[at].frame == float(frame))) {
+			keys[at].v = v;
+			return;
 		}
-	}
-}
-
-namespace bb::scene::animation_nodes {
-	// Nodes for an entity and everything below it, parents before the children.
-	static void add_nodes(animation& a, int handle, int parent)
-	{
-		entity*    e = get_entity(handle);
-		anim_node* n = new anim_node();
-		n->parent    = parent;
-		n->handle    = handle;
-		n->has_mesh  = is_drawn(e->type);
-		n->pos = e->position;
-		n->scale = e->scale;
-		n->rot          = e->rotation;
-		n->user_keys = true;
-		matrix4x4 local = compose(n->pos, n->scale, n->rot);
-		n->bind_model   = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
-		n->inverse_bind = affine_inverse(n->bind_model);
-		int index = int(a.nodes.size);
-		a.nodes.push(n);
-		buffer<int> kids;
-		children_of(handle, kids);
-		for (uint32_t i = 0; i < kids.size; i++) {
-			add_nodes(a, kids[i], index);
+		key3 key = {float(frame), v};
+		keys.push(key); // Makes room, the key is put where it belongs.
+		for (uint32_t i = keys.size - 1; i > at; i--) {
+			keys[i] = keys[i - 1];
 		}
-		kids.release();
+		keys[at] = key;
 	}
 
-	// Moves the keys of the entity of a node to the node, for the frames from an offset on, and forgets them.
-	static bool take_pending_keys(anim_node& n, float offset)
-	{
-		entity* e = get_entity(n.handle);
-		if (!e || !e->pending_keys) {
-			return false;
+	static void set_key4(buffer<key4>& keys, int frame, quaternion q) {
+		uint32_t at = 0;
+		while ((at < keys.size) && (keys[at].frame < float(frame))) {
+			at++;
+		}
+		if ((at < keys.size) && (keys[at].frame == float(frame))) {
+			keys[at].q = q;
+			return;
+		}
+		key4 key = {float(frame), q};
+		keys.push(key);
+		for (uint32_t i = keys.size - 1; i > at; i--) {
+			keys[i] = keys[i - 1];
+		}
+		keys[at] = key;
+	}
+
+	// SetAnimKey entity, frame, position key, rotation key, scale key, weight key: remembers how the entity is now as a key of a frame,
+	// which AddAnimSeq makes the animation of a new sequence. The weight key (a BlitzLLVM extension) keys the weights of all blend shapes
+	// of the mesh.
+	void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale, int32_t weights) {
+		entity* e = get_entity(handle);
+		if (!e) {
+			fail("SetAnimKey: the entity does not exist.");
+		}
+		if (frame < 0) {
+			fail("SetAnimKey: the frame can't be negative.");
+		}
+		implicit_rest_pose(handle, true, "SetAnimKey");
+		if (!e->pending_keys) {
+			e->pending_keys = new anim_node();
 		}
 		anim_node& keys = *e->pending_keys;
-		own_keys(n);
-		for (uint32_t i = 0; i < keys.pos_keys.size; i++) {
-			key3 k = keys.pos_keys[i];
-			k.frame += offset;
-			n.pos_keys.push(k);
+		if (position) {
+			set_key3(keys.pos_keys, frame, e->position);
 		}
-		for (uint32_t i = 0; i < keys.scale_keys.size; i++) {
-			key3 k = keys.scale_keys[i];
-			k.frame += offset;
-			n.scale_keys.push(k);
+		if (scale) {
+			set_key3(keys.scale_keys, frame, e->scale);
 		}
-		for (uint32_t i = 0; i < keys.rot_keys.size; i++) {
-			key4 k = keys.rot_keys[i];
-			k.frame += offset;
-			n.rot_keys.push(k);
+		if (rotation) {
+			set_key4(keys.rot_keys, frame, e->rotation);
 		}
-		for (size_t t = 0; keys.weights && (t < keys.weights->tracks.size()); t++) {
-			weight_track const& from = keys.weights->tracks[t];
-			weight_track&       into = weight_track_of(n.weights, from.name.c_str());
-			for (key1 k : from.keys) {
-				append_weight_key(into, k.frame + offset, k.v);
+		if (weights) {
+			// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
+			for (uint32_t i = 0; i < e->surfaces.size; i++) {
+				surface const & s = *e->surfaces[i];
+				for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
+					const char* name = s.blend->shapes->targets[t].name.c_str();
+					bool first = true;
+					for (uint32_t k = 0; first && (k < i); k++) {
+						surface const & before = *e->surfaces[k];
+						first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
+					}
+					if (first) {
+						set_weight_key(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
+					}
+				}
 			}
 		}
-		destroy_pending_keys(e->pending_keys);
-		e->pending_keys = nullptr;
-		return true;
 	}
-} // namespace bb::scene::animation_nodes
-using namespace bb::scene::animation_nodes;
 
-// AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
-// that has no animation yet gets one, for itself and everything below it.
-int32_t bb_add_anim_seq(int32_t handle, int32_t length)
-{
-	if (!get_entity(handle)) {
-		fail("AddAnimSeq: the entity does not exist.");
-	}
-	if (length < 0) {
-		fail("AddAnimSeq: the length can't be negative.");
-	}
-	implicit_rest_pose(handle, false, "AddAnimSeq");
-	animation* a = animation_of(handle);
-	if (!a) {
-		a         = new animation();
-		a->frames = 0;
-		a->fps    = 60;
-		add_nodes(*a, handle, -1);
-		get_entity(handle)->anim = a;
-		note_animated(handle);
-		a->sequences.push({ 0, float(length) });
+	namespace bb::scene::animation_nodes {
+		// Nodes for an entity and everything below it, parents before the children.
+		static void add_nodes(animation& a, int handle, int parent) {
+			entity* e = get_entity(handle);
+			anim_node* n = new anim_node();
+			n->parent = parent;
+			n->handle = handle;
+			n->has_mesh = is_drawn(e->type);
+			n->pos = e->position;
+			n->scale = e->scale;
+			n->rot = e->rotation;
+			n->user_keys = true;
+			matrix4x4 local = compose(n->pos, n->scale, n->rot);
+			n->bind_model = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
+			n->inverse_bind = affine_inverse(n->bind_model);
+			int index = int(a.nodes.size);
+			a.nodes.push(n);
+			buffer<int> kids;
+			children_of(handle, kids);
+			for (uint32_t i = 0; i < kids.size; i++) {
+				add_nodes(a, kids[i], index);
+			}
+			kids.release();
+		}
+
+		// Moves the keys of the entity of a node to the node, for the frames from an offset on, and forgets them.
+		static bool take_pending_keys(anim_node& n, float offset) {
+			entity* e = get_entity(n.handle);
+			if (!e || !e->pending_keys) {
+				return false;
+			}
+			anim_node& keys = *e->pending_keys;
+			own_keys(n);
+			for (uint32_t i = 0; i < keys.pos_keys.size; i++) {
+				key3 k = keys.pos_keys[i];
+				k.frame += offset;
+				n.pos_keys.push(k);
+			}
+			for (uint32_t i = 0; i < keys.scale_keys.size; i++) {
+				key3 k = keys.scale_keys[i];
+				k.frame += offset;
+				n.scale_keys.push(k);
+			}
+			for (uint32_t i = 0; i < keys.rot_keys.size; i++) {
+				key4 k = keys.rot_keys[i];
+				k.frame += offset;
+				n.rot_keys.push(k);
+			}
+			for (size_t t = 0; keys.weights && (t < keys.weights->tracks.size()); t++) {
+				weight_track const & from = keys.weights->tracks[t];
+				weight_track& into = weight_track_of(n.weights, from.name.c_str());
+				for (key1 k : from.keys) {
+					append_weight_key(into, k.frame + offset, k.v);
+				}
+			}
+			destroy_pending_keys(e->pending_keys);
+			e->pending_keys = nullptr;
+			return true;
+		}
+	} // namespace bb::scene::animation_nodes
+
+	using namespace bb::scene::animation_nodes;
+
+	// AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
+	// that has no animation yet gets one, for itself and everything below it.
+	int32_t bb_add_anim_seq(int32_t handle, int32_t length) {
+		if (!get_entity(handle)) {
+			fail("AddAnimSeq: the entity does not exist.");
+		}
+		if (length < 0) {
+			fail("AddAnimSeq: the length can't be negative.");
+		}
+		implicit_rest_pose(handle, false, "AddAnimSeq");
+		animation* a = animation_of(handle);
+		if (!a) {
+			a = new animation();
+			a->frames = 0;
+			a->fps = 60;
+			add_nodes(*a, handle, -1);
+			get_entity(handle)->anim = a;
+			note_animated(handle);
+			a->sequences.push({0, float(length)});
+			for (uint32_t i = 0; i < a->nodes.size; i++) {
+				take_pending_keys(*a->nodes[i], 0);
+			}
+			a->frames = float(length);
+			return 0;
+		}
+		if (a->nodes.size == 0) {
+			return 0;
+		}
+		float offset = a->frames;
+		a->sequences.push({offset, offset + float(length)});
+		a->frames += float(length);
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
-			take_pending_keys(*a->nodes[i], 0);
+			if (take_pending_keys(*a->nodes[i], offset)) {
+				a->nodes[i]->user_keys = true; // Even the first node moves by keys that the program made.
+			}
 		}
-		a->frames = float(length);
-		return 0;
+		return int32_t(a->sequences.size) - 1;
 	}
-	if (a->nodes.size == 0) {
-		return 0;
-	}
-	float offset = a->frames;
-	a->sequences.push({ offset, offset + float(length) });
-	a->frames += float(length);
-	for (uint32_t i = 0; i < a->nodes.size; i++) {
-		if (take_pending_keys(*a->nodes[i], offset)) {
-			a->nodes[i]->user_keys = true; // Even the first node moves by keys that the program made.
-		}
-	}
-	return int32_t(a->sequences.size) - 1;
-}
-
 }
 
 // Nodes again for an entity and everything below it, where they are now. The keys of an entity that was a node stay with its node.
-animation& bb::anim::capture_nodes(int handle)
-{
-	entity*    e = get_entity(handle);
+animation& bb::anim::capture_nodes(int handle) {
+	entity* e = get_entity(handle);
 	animation* a = e->anim;
 	if (!a) {
-		a         = new animation();
+		a = new animation();
 		a->frames = 0;
-		a->fps    = 60;
-		e->anim   = a;
+		a->fps = 60;
+		e->anim = a;
 		note_animated(handle);
 	}
 	// The lazy nodes are linked by their index, which changes: they get their last pose and are linked again by the next apply_pose.
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
-		int     node_handle = a->nodes[i]->handle;
-		entity* node        = a->nodes[i]->lazy ? get_entity_raw(node_handle) : nullptr;
+		int node_handle = a->nodes[i]->handle;
+		entity* node = a->nodes[i]->lazy ? get_entity_raw(node_handle) : nullptr;
 		if (node && node->pose_linked && linked_to(*a, i, node_handle)) {
 			unlink_node(node_handle, *node);
 		}
 	}
 	buffer<anim_node*> old = a->nodes;
-	a->nodes               = {};
+	a->nodes = {};
 	add_nodes(*a, handle, -1);
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
-		anim_node& n  = *a->nodes[i];
-		entity*    ne = get_entity(n.handle);
-		n.is_bone     = ne && is_bone(*ne);
+		anim_node& n = *a->nodes[i];
+		entity* ne = get_entity(n.handle);
+		n.is_bone = ne && is_bone(*ne);
 		for (uint32_t k = 0; k < old.size; k++) {
 			anim_node* o = old[k];
 			if (o && (o->handle == n.handle)) {
 				// The keys move over as they are (shared with copies or not); the node that had them is freed without them.
-				n.pos_keys   = o->pos_keys;
+				n.pos_keys = o->pos_keys;
 				n.scale_keys = o->scale_keys;
-				n.rot_keys   = o->rot_keys;
-				n.shared     = o->shared;
+				n.rot_keys = o->rot_keys;
+				n.shared = o->shared;
 				o->pos_keys = {};
 				o->scale_keys = {};
-				o->rot_keys   = {};
-				o->shared     = nullptr;
+				o->rot_keys = {};
+				o->shared = nullptr;
 				destroy_node(o);
 				old[k] = nullptr;
 				break;
@@ -1319,6 +1275,6 @@ animation& bb::anim::capture_nodes(int handle)
 	old.release();
 	a->trans_from.release();
 	a->trans_length = a->trans_time = 0;
-	a->link_epoch   = 0; // pose_link_epoch is never 0: the next apply_pose decides again which nodes are lazy.
+	a->link_epoch = 0; // pose_link_epoch is never 0: the next apply_pose decides again which nodes are lazy.
 	return *a;
 }

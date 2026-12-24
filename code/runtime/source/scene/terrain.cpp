@@ -13,8 +13,8 @@
 
 // Terrains.
 
-#include "scene/internal.hpp"
 #include "core/memory.h"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
@@ -24,8 +24,7 @@ namespace bb::scene {
 	////////////////////////////////////////////////////////////////////////////////
 	// Terrain
 	////////////////////////////////////////////////////////////////////////////////
-	static entity* need_terrain(int32_t handle, const char* what)
-	{
+	static entity* need_terrain(int32_t handle, const char* what) {
 		entity* e = need_type(handle, entity_type::MESH, what);
 		if (!terrain_of(*e)) {
 			char message[96];
@@ -39,41 +38,37 @@ namespace bb::scene {
 	// The height of the terrain at a point of the local x/z plane: the four corners of the cell blended along x and then along z, which is
 	// TerrainY of the original. It is not the triangles that are drawn and collided with (terrain_cell_splits_main), which the original's
 	// collisions did not match either; the wiki page of TerrainY says by how much.
-	static float terrain_local_height(entity const& e, float x, float z)
-	{
+	static float terrain_local_height(entity const & e, float x, float z) {
 		int n = e.look.terrain->size;
-		x     = x < 0 ? 0 : (x > float(n) ? float(n) : x);
-		z     = z < 0 ? 0 : (z > float(n) ? float(n) : z);
-		int   x0 = int(x), z0 = int(z);
-		int   x1 = x0 < n ? x0 + 1 : x0, z1 = z0 < n ? z0 + 1 : z0;
+		x = x < 0 ? 0 : (x > float(n) ? float(n) : x);
+		z = z < 0 ? 0 : (z > float(n) ? float(n) : z);
+		int x0 = int(x), z0 = int(z);
+		int x1 = x0 < n ? x0 + 1 : x0, z1 = z0 < n ? z0 + 1 : z0;
 		float fx = x - float(x0), fz = z - float(z0);
 		const float* h = e.look.terrain->heights;
-		float top    = h[z0 * (n + 1) + x0] * (1 - fx) + h[z0 * (n + 1) + x1] * fx;
+		float top = h[z0 * (n + 1) + x0] * (1 - fx) + h[z0 * (n + 1) + x1] * fx;
 		float bottom = h[z1 * (n + 1) + x0] * (1 - fx) + h[z1 * (n + 1) + x1] * fx;
 		return top * (1 - fz) + bottom * fz;
 	}
 
 	// The point of the terrain that is above or below a point in the world.
-	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what)
-	{
-		entity*   e          = need_terrain(handle, what);
-		matrix4x4 world      = world_matrix(handle);
-		vector3   local      = transform_point(affine_inverse(world), { x, y, z });
-		vector3   on_terrain = { local.x, terrain_local_height(*e, local.x, local.z), local.z };
-		vector3   r          = transform_point(world, on_terrain);
+	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what) {
+		entity* e = need_terrain(handle, what);
+		matrix4x4 world = world_matrix(handle);
+		vector3 local = transform_point(affine_inverse(world), {x, y, z});
+		vector3 on_terrain = {local.x, terrain_local_height(*e, local.x, local.z), local.z};
+		vector3 r = transform_point(world, on_terrain);
 		memcpy(out, r.data(), sizeof(r));
 	}
 } // namespace bb::scene
 
-
-void bb::update_terrain(entity& e)
-{
+void bb::update_terrain(entity& e) {
 	if (!terrain_of(e) || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
 		return;
 	}
 	terrain_data& t = *e.look.terrain;
-	surface*      s = e.surfaces[0];
-	int           n = t.size;
+	surface* s = e.surfaces[0];
+	int n = t.size;
 	e.look.terrain->dirty = false;
 
 	// One vertex for each height. The triangles stay the same, and are made only once.
@@ -101,7 +96,7 @@ void bb::update_terrain(entity& e)
 	for (int z = 0; z <= n; z++) {
 		for (int x = 0; x <= n; x++) {
 			vertex3d& v = s->vertices[uint32_t(z * (n + 1) + x)];
-			v.y         = t.heights[z * (n + 1) + x];
+			v.y = t.heights[z * (n + 1) + x];
 		}
 	}
 	// With smooth shading, the normals follow the height around a vertex. Flat shading is not supported separately.
@@ -123,114 +118,104 @@ void bb::update_terrain(entity& e)
 
 extern "C" {
 
-int32_t bb_create_terrain(int32_t size, int32_t parent)
-{
-	if ((size < 2) || (size > 4096)) {
-		bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
-	}
-	int     mesh = new_mesh(parent, entity_type::TERRAIN);
-	entity* e    = get_entity(mesh);
-	e->look.terrain          = new terrain_data();
-	e->look.terrain->size    = size;
-	e->look.terrain->heights = static_cast<float*>(bb_calloc(size_t(size + 1) * size_t(size + 1), sizeof(float)));
-	new_surface(mesh);
-	return mesh;
-}
-
-void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime)
-{
-	(void)realtime; // The terrain is always updated when it is drawn next.
-	entity* e = need_terrain(handle, "ModifyTerrain");
-	int     n = e->look.terrain->size;
-	if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
-		return;
-	}
-	e->look.terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
-	e->look.terrain->dirty                    = true;
-}
-
-float bb_terrain_height(int32_t handle, int32_t x, int32_t z)
-{
-	entity* e = need_terrain(handle, "TerrainHeight");
-	int     n = e->look.terrain->size;
-	x         = x < 0 ? 0 : (x > n ? n : x);
-	z         = z < 0 ? 0 : (z > n ? n : z);
-	return e->look.terrain->heights[z * (n + 1) + x];
-}
-
-int32_t bb_terrain_size(int32_t handle)
-{
-	return need_terrain(handle, "TerrainSize")->look.terrain->size;
-}
-
-void bb_terrain_shading(int32_t handle, int32_t smooth)
-{
-	entity* e         = need_terrain(handle, "TerrainShading");
-	e->look.terrain->smooth = smooth != 0;
-	e->look.terrain->dirty  = true;
-}
-
-// Terrains are always drawn in full detail, this is accepted for programs that set it.
-void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph)
-{
-	(void)detail;
-	(void)morph;
-	need_terrain(handle, "TerrainDetail");
-}
-
-float bb_terrain_x(int32_t handle, float x, float y, float z)
-{
-	vector3 p;
-	terrain_point(handle, x, y, z, p.data(), "TerrainX");
-	return p[0];
-}
-
-float bb_terrain_y(int32_t handle, float x, float y, float z)
-{
-	vector3 p;
-	terrain_point(handle, x, y, z, p.data(), "TerrainY");
-	return p[1];
-}
-
-float bb_terrain_z(int32_t handle, float x, float y, float z)
-{
-	vector3 p;
-	terrain_point(handle, x, y, z, p.data(), "TerrainZ");
-	return p[2];
-}
-
-// A terrain from a picture: how high each point is, is how bright its brightest color is.
-int32_t bb_load_terrain(const char* file, int32_t parent)
-{
-	if (parent) {
-		need(parent, "LoadTerrain");
-	}
-	int32_t  width = 0, height = 0;
-	uint8_t* pixels = bb_file_pixels(file, &width, &height);
-	if (!pixels) {
-		bb_runtime_error("Unable to load heightmap image");
-	}
-	int shift = 0;
-	while ((1 << shift) < width) {
-		shift++;
-	}
-	if (width != height) {
-		bb_free(pixels);
-		bb_runtime_error("Terrain must be square");
-	}
-	if ((1 << shift) != width) {
-		bb_free(pixels);
-		bb_runtime_error("Illegal terrain size");
-	}
-	int32_t terrain = bb_create_terrain(width, parent);
-	for (int y = 0; y < height; y++) {
-		for (int x = 0; x < width; x++) {
-			const uint8_t* p = pixels + (size_t(y) * size_t(width) + size_t(x)) * 4;
-			uint8_t        m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
-			bb_modify_terrain(terrain, x, height - 1 - y, float(m) / 255.0f, 0);
+	int32_t bb_create_terrain(int32_t size, int32_t parent) {
+		if ((size < 2) || (size > 4096)) {
+			bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
 		}
+		int mesh = new_mesh(parent, entity_type::TERRAIN);
+		entity* e = get_entity(mesh);
+		e->look.terrain = new terrain_data();
+		e->look.terrain->size = size;
+		e->look.terrain->heights = static_cast<float*>(bb_calloc(size_t(size + 1) * size_t(size + 1), sizeof(float)));
+		new_surface(mesh);
+		return mesh;
 	}
-	bb_free(pixels);
-	return terrain;
-}
+
+	void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime) {
+		(void)realtime; // The terrain is always updated when it is drawn next.
+		entity* e = need_terrain(handle, "ModifyTerrain");
+		int n = e->look.terrain->size;
+		if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
+			return;
+		}
+		e->look.terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
+		e->look.terrain->dirty = true;
+	}
+
+	float bb_terrain_height(int32_t handle, int32_t x, int32_t z) {
+		entity* e = need_terrain(handle, "TerrainHeight");
+		int n = e->look.terrain->size;
+		x = x < 0 ? 0 : (x > n ? n : x);
+		z = z < 0 ? 0 : (z > n ? n : z);
+		return e->look.terrain->heights[z * (n + 1) + x];
+	}
+
+	int32_t bb_terrain_size(int32_t handle) {
+		return need_terrain(handle, "TerrainSize")->look.terrain->size;
+	}
+
+	void bb_terrain_shading(int32_t handle, int32_t smooth) {
+		entity* e = need_terrain(handle, "TerrainShading");
+		e->look.terrain->smooth = smooth != 0;
+		e->look.terrain->dirty = true;
+	}
+
+	// Terrains are always drawn in full detail, this is accepted for programs that set it.
+	void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph) {
+		(void)detail;
+		(void)morph;
+		need_terrain(handle, "TerrainDetail");
+	}
+
+	float bb_terrain_x(int32_t handle, float x, float y, float z) {
+		vector3 p;
+		terrain_point(handle, x, y, z, p.data(), "TerrainX");
+		return p[0];
+	}
+
+	float bb_terrain_y(int32_t handle, float x, float y, float z) {
+		vector3 p;
+		terrain_point(handle, x, y, z, p.data(), "TerrainY");
+		return p[1];
+	}
+
+	float bb_terrain_z(int32_t handle, float x, float y, float z) {
+		vector3 p;
+		terrain_point(handle, x, y, z, p.data(), "TerrainZ");
+		return p[2];
+	}
+
+	// A terrain from a picture: how high each point is, is how bright its brightest color is.
+	int32_t bb_load_terrain(const char* file, int32_t parent) {
+		if (parent) {
+			need(parent, "LoadTerrain");
+		}
+		int32_t width = 0, height = 0;
+		uint8_t* pixels = bb_file_pixels(file, &width, &height);
+		if (!pixels) {
+			bb_runtime_error("Unable to load heightmap image");
+		}
+		int shift = 0;
+		while ((1 << shift) < width) {
+			shift++;
+		}
+		if (width != height) {
+			bb_free(pixels);
+			bb_runtime_error("Terrain must be square");
+		}
+		if ((1 << shift) != width) {
+			bb_free(pixels);
+			bb_runtime_error("Illegal terrain size");
+		}
+		int32_t terrain = bb_create_terrain(width, parent);
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				const uint8_t* p = pixels + (size_t(y) * size_t(width) + size_t(x)) * 4;
+				uint8_t m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
+				bb_modify_terrain(terrain, x, height - 1 - y, float(m) / 255.0f, 0);
+			}
+		}
+		bb_free(pixels);
+		return terrain;
+	}
 }

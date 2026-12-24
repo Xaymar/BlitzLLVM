@@ -14,21 +14,21 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <math.h>
 #include <stdint.h>
-#include <type_traits>
-#include <vector>
-#include "core/memory.h"
-#include "core/half.h"
-#include "core/handles.h"
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
+#include <type_traits>
+#include <vector>
+#include "core/half.h"
+#include "core/handles.h"
+#include "core/memory.h"
 #include "math/int_vector.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
 #include "scene/turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
-#include <xmmintrin.h>
+	#include <xmmintrin.h>
 #endif
 
 // The 3D world of a Blitz program: entities (pivots, cameras, lights and meshes) in a hierarchy.
@@ -50,8 +50,7 @@ namespace bb {
 	using blitzllvm::vector4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
-	inline void prefetch(const void* address)
-	{
+	inline void prefetch(const void* address) {
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 		_mm_prefetch(static_cast<const char*>(address), _MM_HINT_T0);
 #elif defined(__GNUC__) || defined(__clang__)
@@ -69,22 +68,26 @@ namespace bb {
 	// allocator gives anyway), the memory starts at a multiple of it; up to 64 it grows in place when it can, like any other buffer.
 	template<typename T, size_t Align = 0>
 	struct buffer {
-		T*       data = nullptr;
+		T* data = nullptr;
 		uint32_t size = 0;
-		uint32_t cap  = 0;
+		uint32_t cap = 0;
 
-		T& operator[](uint32_t index) { return data[index]; }
-		T const& operator[](uint32_t index) const { return data[index]; }
+		T& operator[](uint32_t index) {
+			return data[index];
+		}
 
-		void reserve(uint32_t count)
-		{
+		T const & operator[](uint32_t index) const {
+			return data[index];
+		}
+
+		void reserve(uint32_t count) {
 			if (count > cap) {
 				// In 64 bits: the doubling and the size in bytes can be more than 32 bits, and a failed allocation is not a buffer to write to.
 				uint64_t grown = cap ? uint64_t(cap) * 2 : 16;
-				grown          = grown > count ? grown : count;
-				grown          = grown > UINT32_MAX ? uint64_t(UINT32_MAX) : grown;
+				grown = grown > count ? grown : count;
+				grown = grown > UINT32_MAX ? uint64_t(UINT32_MAX) : grown;
 				uint64_t bytes = grown * sizeof(T);
-				void*    made  = nullptr;
+				void* made = nullptr;
 				if (bytes <= SIZE_MAX) {
 					if constexpr (Align > 16) {
 						made = bb_aligned_realloc(data, Align, size_t(bytes));
@@ -95,21 +98,21 @@ namespace bb {
 				if (!made) {
 					bb_runtime_error("Out of memory.");
 				}
-				cap  = uint32_t(grown);
+				cap = uint32_t(grown);
 				data = static_cast<T*>(made);
 			}
 		}
 
-		void push(T const& value)
-		{
+		void push(T const & value) {
 			reserve(size + 1);
 			data[size++] = value;
 		}
 
-		void clear() { size = 0; }
+		void clear() {
+			size = 0;
+		}
 
-		void release()
-		{
+		void release() {
 			if constexpr (Align > 16) {
 				bb_aligned_free(data);
 			} else {
@@ -136,21 +139,19 @@ namespace bb {
 	// 0, 0, 0 (what AddVertex gives), which lights only by the ambient light as it did in Direct3D 7.
 	constexpr int16_t normal_none = -32768;
 
-	inline void normal_unfold(float ex, float ey, float* out)
-	{
+	inline void normal_unfold(float ex, float ey, float* out) {
 		float z = 1.0f - fabsf(ex) - fabsf(ey);
 		float t = z < 0 ? -z : 0.0f;
-		out[0]  = ex >= 0 ? ex - t : ex + t;
-		out[1]  = ey >= 0 ? ey - t : ey + t;
-		out[2]  = z;
+		out[0] = ex >= 0 ? ex - t : ex + t;
+		out[1] = ey >= 0 ? ey - t : ey + t;
+		out[2] = z;
 		float length = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
 		out[0] /= length;
 		out[1] /= length;
 		out[2] /= length;
 	}
 
-	inline void normal_decode(const int16_t* code, float* out)
-	{
+	inline void normal_decode(const int16_t* code, float* out) {
 		if (code[0] == normal_none) {
 			out[0] = out[1] = out[2] = 0;
 			return;
@@ -161,13 +162,11 @@ namespace bb {
 	/** Rounds to the nearest whole number, ties to even, exactly like lrintf in the default rounding mode, for |v| below 2^22.
 	 *  Adding 1.5 * 2^23 leaves no bits below the point, so the FPU itself rounds. lrintf is no inline instruction with MinGW: the call
 	 *  into the UCRT saves and restores the floating point environment, which made it most of the time of skinned meshes. */
-	inline int32_t round_small(float v)
-	{
+	inline int32_t round_small(float v) {
 		return int32_t((v + 12582912.0f) - 12582912.0f);
 	}
 
-	inline void normal_encode(float x, float y, float z, int16_t* code)
-	{
+	inline void normal_encode(float x, float y, float z, int16_t* code) {
 		float l1 = fabsf(x) + fabsf(y) + fabsf(z);
 		if (!(l1 > 1e-30f) || !(l1 < 3.4e38f)) { // Zero, or not a number.
 			code[0] = normal_none;
@@ -191,53 +190,71 @@ namespace bb {
 	// only reached through the functions below (docs/Vertex-Format.md): the normal is octahedral (see normal_encode), the color 8 bits
 	// per channel like the D3DCOLOR of the original.
 	struct vertex3d {
-		float    x, y, z;
-		int16_t  stored_normal[2];
-		uint8_t  stored_color[4]; // Red, green, blue, alpha.
-		float    u, v, w;         // The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
+		float x, y, z;
+		int16_t stored_normal[2];
+		uint8_t stored_color[4]; // Red, green, blue, alpha.
+		float u, v, w; // The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
 
-		void set_normal(float nx, float ny, float nz) { normal_encode(nx, ny, nz, stored_normal); }
-		void set_normal(const float* n) { set_normal(n[0], n[1], n[2]); }
-		void set_normal(vector3 n) { set_normal(n.x, n.y, n.z); }
-		void get_normal(float* out) const { normal_decode(stored_normal, out); }
+		void set_normal(float nx, float ny, float nz) {
+			normal_encode(nx, ny, nz, stored_normal);
+		}
+
+		void set_normal(const float* n) {
+			set_normal(n[0], n[1], n[2]);
+		}
+
+		void set_normal(vector3 n) {
+			set_normal(n.x, n.y, n.z);
+		}
+
+		void get_normal(float* out) const {
+			normal_decode(stored_normal, out);
+		}
 
 		/** Red, green, blue and alpha from 0 to 1, rounded to the nearest of 256 steps. */
-		void set_color(float r, float g, float b, float a)
-		{
-			const vector4 in = { r, g, b, a };
+		void set_color(float r, float g, float b, float a) {
+			const vector4 in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
-				float value     = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
+				float value = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
 				stored_color[k] = uint8_t(value * 255.0f + 0.5f);
 			}
 		}
+
 		/** Red, green, blue and alpha from 0 to 255, cut to whole numbers as the original's VertexColor does. */
-		void set_color_255(float r, float g, float b, float a)
-		{
-			const vector4 in = { r, g, b, a };
+		void set_color_255(float r, float g, float b, float a) {
+			const vector4 in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
-				float value     = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
+				float value = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
 				stored_color[k] = uint8_t(value);
 			}
 		}
-		void set_white() { stored_color[0] = stored_color[1] = stored_color[2] = stored_color[3] = 255; }
-		void get_color(float* out) const
-		{
+
+		void set_white() {
+			stored_color[0] = stored_color[1] = stored_color[2] = stored_color[3] = 255;
+		}
+
+		void get_color(float* out) const {
 			for (int k = 0; k < 4; k++) {
 				out[k] = stored_color[k] * (1.0f / 255.0f);
 			}
 		}
+
 		/** One of red (0), green (1), blue (2) and alpha (3), from 0 to 1. */
-		float color(int channel) const { return stored_color[channel] * (1.0f / 255.0f); }
+		float color(int channel) const {
+			return stored_color[channel] * (1.0f / 255.0f);
+		}
+
 		/** The same from 0 to 255. */
-		int color_255(int channel) const { return stored_color[channel]; }
+		int color_255(int channel) const {
+			return stored_color[channel];
+		}
 
 		/** A white vertex whose second set of texture coordinates is the first, which is what AddVertex makes. */
-		static vertex3d make(float x, float y, float z, float nx, float ny, float nz, float u, float v)
-		{
+		static vertex3d make(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
 			vertex3d made = {};
-			made.x        = x;
-			made.y        = y;
-			made.z        = z;
+			made.x = x;
+			made.y = y;
+			made.z = z;
 			made.set_normal(nx, ny, nz);
 			made.u = u;
 			made.v = v;
@@ -245,6 +262,7 @@ namespace bb {
 			return made;
 		}
 	};
+
 	static_assert(sizeof(vertex3d) == 32 && (vertex_alignment % sizeof(vertex3d)) == 0, "A vertex has to stay within a cache line (docs/Vertex-Format.md).");
 
 	// The second set of texture coordinates of a vertex, which only surfaces that have one keep (surface::second), in an array of its own
@@ -253,6 +271,7 @@ namespace bb {
 		float u, v, w;
 		float unused; // So that the size divides a cache line.
 	};
+
 	static_assert(sizeof(vertex3d_second) == 16 && (vertex_alignment % sizeof(vertex3d_second)) == 0, "The second set has to stay within a cache line.");
 	using second_array = buffer<vertex3d_second, vertex_alignment>;
 
@@ -263,9 +282,10 @@ namespace bb {
 	 * is the other end; each line goes on by half its width there). */
 	struct vertex3d_wide {
 		vertex3d vertex;
-		float    previous[3];
-		float    next[3];
+		float previous[3];
+		float next[3];
 	};
+
 	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
 
 	// The vertices of a surface, in an array that starts at vertex_alignment.
@@ -277,36 +297,31 @@ namespace bb {
 	// it, 5 source alpha, 6 one minus it, 7 destination alpha, 8 one minus it, 9 destination color, 10 one minus it, 11 source alpha
 	// saturated, 14 the blend color, 15 one minus it (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13); the operations
 	// 1 add, 2 subtract, 3 reverse subtract, 4 min, 5 max (D3D11_BLEND_OP). The modes of the original (1 to 3) never have bit 30.
-	constexpr int32_t custom_blend_flag    = 1 << 30;
-	constexpr int     custom_blend_factors = 15; // The largest factor; 12 and 13 are not factors.
-	constexpr int     custom_blend_ops     = 5;
+	constexpr int32_t custom_blend_flag = 1 << 30;
+	constexpr int custom_blend_factors = 15; // The largest factor; 12 and 13 are not factors.
+	constexpr int custom_blend_ops = 5;
 
 	/** Whether a number names a factor of a custom blend (0, the default, does not). */
-	inline bool is_custom_blend_factor(int factor)
-	{
+	inline bool is_custom_blend_factor(int factor) {
 		return (factor >= 1) && (factor <= custom_blend_factors) && (factor != 12) && (factor != 13);
 	}
 
-	inline bool is_custom_blend(int32_t blend)
-	{
+	inline bool is_custom_blend(int32_t blend) {
 		return (blend & custom_blend_flag) != 0;
 	}
 
-	inline int32_t custom_blend(int source, int destination, int op, int source_alpha, int destination_alpha)
-	{
+	inline int32_t custom_blend(int source, int destination, int op, int source_alpha, int destination_alpha) {
 		return custom_blend_flag | source | (destination << 4) | (op << 8) | (source_alpha << 12) | (destination_alpha << 16);
 	}
 
 	/** One part of a custom blend: the factor or operation at that bit (0, 4, 8, 12 or 16, see custom_blend). */
-	inline int32_t custom_blend_part(int32_t blend, int shift)
-	{
+	inline int32_t custom_blend_part(int32_t blend, int shift) {
 		return (blend >> shift) & 15;
 	}
 
 	/** Whether a custom blend reads the blend color (factor 14 or 15) anywhere. */
-	inline bool custom_blend_uses_color(int32_t blend)
-	{
-		for (int shift : { 0, 4, 12, 16 }) {
+	inline bool custom_blend_uses_color(int32_t blend) {
+		for (int shift : {0, 4, 12, 16}) {
 			int factor = (blend >> shift) & 15;
 			if ((factor == 14) || (factor == 15)) {
 				return true;
@@ -322,14 +337,14 @@ namespace bb {
 	 */
 	struct stencil_setting {
 		// Bit 7 of compare[0] marks an entity's as unset (stencil_unset): its brush decides then. Brushes keep theirs in render_state with has_stencil.
-		uint8_t compare[2] = { 7, 7 }, fail[2] = { 0, 0 }, depth_fail[2] = { 0, 0 }, pass[2] = { 0, 0 };
+		uint8_t compare[2] = {7, 7}, fail[2] = {0, 0}, depth_fail[2] = {0, 0}, pass[2] = {0, 0};
 		uint8_t reference = 0, read_mask = 0xFF, write_mask = 0xFF;
 
-		bool operator==(stencil_setting const& o) const
-		{
+		bool operator==(stencil_setting const & o) const {
 			return !memcmp(this, &o, sizeof(*this));
 		}
 	};
+
 	static_assert(sizeof(stencil_setting) == 11, "stencil_setting is packed into the entity");
 	inline constexpr uint8_t stencil_unset = 0x80;
 
@@ -340,36 +355,35 @@ namespace bb {
 	 * as most never set any and the few that do share a handful of states, which keeps entity and material at their size.
 	 */
 	struct render_state {
-		int8_t depth_test  = -1; // The comparison, 0 never .. 7 always in the program's terms (less is nearer), -1 unset.
+		int8_t depth_test = -1; // The comparison, 0 never .. 7 always in the program's terms (less is nearer), -1 unset.
 		int8_t depth_write = -1; // 0 off, 1 on, -1 unset (the default: what is solid writes, what is see-through doesn't).
-		int8_t cull        = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
-		int8_t has_bias    = 0;  // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
-		int8_t fill        = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
-		int8_t has_stencil = 0;  // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
-		float  depth_bias = 0, depth_slope = 0;
-		float  line_width = -1; // SetEntityLineWidth, SetBrushLineWidth: how wide lines (AddLine) are in pixels, -1 unset (1 pixel).
+		int8_t cull = -1; // 0 none, 1 back faces, 2 front faces, -1 unset (the default: back, none with FX 16).
+		int8_t has_bias = 0; // 1 once the depth bias was set (SetEntityDepthBias), which then wins over the one below.
+		int8_t fill = -1; // 0 solid, 1 wireframe, -1 unset (the default: solid, wireframe with WireFrame 1, which always wins).
+		int8_t has_stencil = 0; // 1 once SetBrushStencil set the stencil below (brushes keep theirs here, as material has no room).
+		float depth_bias = 0, depth_slope = 0;
+		float line_width = -1; // SetEntityLineWidth, SetBrushLineWidth: how wide lines (AddLine) are in pixels, -1 unset (1 pixel).
 		int32_t shader = 0; // SetEntityShader, SetBrushShader: a custom shader (shaders/custom.cpp), 0 for none. Here as the material has no room left.
 		stencil_setting stencil;
 
-		bool operator==(render_state const& o) const
-		{
-			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope) && (line_width == o.line_width)
-			    && (shader == o.shader) && (has_stencil == o.has_stencil) && (stencil == o.stencil);
+		bool operator==(render_state const & o) const {
+			return (depth_test == o.depth_test) && (depth_write == o.depth_write) && (cull == o.cull) && (has_bias == o.has_bias) && (fill == o.fill) && (depth_bias == o.depth_bias) && (depth_slope == o.depth_slope) && (line_width == o.line_width) && (shader == o.shader) && (has_stencil == o.has_stencil) && (stencil == o.stencil);
 		}
+
 		/** Whether it changes the depth test, depth write, culling, depth bias, fill or stencil (and not just the shader). */
-		bool sets_depth() const
-		{
+		bool sets_depth() const {
 			return (depth_test >= 0) || (depth_write >= 0) || (cull >= 0) || (has_bias != 0) || (fill >= 0) || (has_stencil != 0);
 		}
 	};
+
 	/**
 	 * The number of a render state (the same for equal states), 0 for the one that sets nothing. A number stays the one of its state for as
 	 * long as an entity, a surface or a brush has it: a call can take back the numbers that none of them has any more and give them to other
 	 * states. So a number is put into one of those before the next call, and nothing else keeps one (see render_states_collect).
 	 */
-	uint32_t            render_state_id(render_state const& state);
+	uint32_t render_state_id(render_state const & state);
 	/** The render state of a number of render_state_id. */
-	render_state const& render_state_of(uint32_t id);
+	render_state const & render_state_of(uint32_t id);
 	// Marks the custom shaders of the states that an entity, surface or brush has, by handle, and says how many things it looked at.
 	size_t render_states_mark_shaders(std::vector<uint8_t>& used);
 	/** The bits that a material has for the number: more states at once than there is memory for the entities that would have them. */
@@ -377,22 +391,23 @@ namespace bb {
 
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
-		vector4 color     = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
+		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
 		float shininess = 0;
-		int   texture   = 0; // Handle, 0 for none.
+		int texture = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int   blend     = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
-		uint32_t fx     : 8 = 0; // The flags of BrushFX, which end at 32: 8 bits, so that render fits next to it and the material stays at 64 bytes.
-		uint32_t render : render_state_bits = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
+		int blend = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
+		uint32_t fx: 8 = 0; // The flags of BrushFX, which end at 32: 8 bits, so that render fits next to it and the material stays at 64 bytes.
+		uint32_t render: render_state_bits = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetBrushBlendColor, as red, green, blue and alpha bytes from the low bits.
 	};
+
 	static_assert(sizeof(material) == 64, "A material stays one cache line.");
 
 	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in scene/render/clipping.cpp).
 	struct long_triangle {
-		uint32_t first;     // The index of its first corner.
-		vector3  center; // Where its corners are around, in the space of the surface.
-		float    length;    // The longest of its edges.
+		uint32_t first; // The index of its first corner.
+		vector3 center; // Where its corners are around, in the space of the surface.
+		float length; // The longest of its edges.
 	};
 
 	struct surface {
@@ -400,18 +415,18 @@ namespace bb {
 		// The flags that the commands which change vertices write (bound_valid, pending_change, pending_topology, dirty) are 32 bits wide, not bool:
 		// a loop of VertexCoords or VertexNormal stores them on every call, and on Zen 3 a byte store costs much more than a dword store there.
 		uint32_t bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
-		vector3  bound_min = { 0, 0, 0 }, bound_max = { 0, 0, 0 };
+		vector3 bound_min = {0, 0, 0}, bound_max = {0, 0, 0};
 		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a vector4).
-		int      lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
-		bool     painted = false;
-		bool     has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
+		int lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
+		bool painted = false;
+		bool has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
 		// The indices are lines (pairs, AddLine) instead of triangles. The first AddTriangle or AddLine on a surface without indices decides it,
 		// and ClearSurface of the triangles makes it undecided again. Collisions, picks, normals and the physics leave line surfaces out.
-		bool     lines = false;
+		bool lines = false;
 		material paint;
 
-		vertex_array     vertices;
-		second_array     second;             // One for each vertex while has_second: see vertex3d_second.
+		vertex_array vertices;
+		second_array second; // One for each vertex while has_second: see vertex3d_second.
 		buffer<uint32_t> indices;
 
 		int refs = 1; // Copies of an entity share its surfaces.
@@ -425,12 +440,12 @@ namespace bb {
 		mutable uint32_t vertex_count = 0;
 		// The changes since the counts were read last. The commands that change a surface only set these (stores of constants, the same on every
 		// call), so a loop of VertexCoords or VertexNormal has no count that every call has to wait for; the counts go up once when they are read.
-		mutable uint32_t pending_change   = false;
+		mutable uint32_t pending_change = false;
 		mutable uint32_t pending_topology = false; // One of the pending changes was more than the vertices: how many there are, or the triangles.
 
 		// Set by the renderer for its own use, and cleared whenever the geometry changes.
 		uint32_t dirty = true;
-		void*    gpu   = nullptr;
+		void* gpu = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
 		// The surface was posed (by the bones of a skin, or the frames of an .md2 model) since its vertices were last worked out on the CPU: they are when something reads them
 		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
@@ -442,24 +457,24 @@ namespace bb {
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in scene/render/clipping.cpp), as the
 		// software clipping of Direct3D 7 does. These are for that: whether the surface has such triangles (for the geometry_version
 		// below), the cut copy that is drawn instead, and what it was cut for.
-		bool     long_edges        = false;
+		bool long_edges = false;
 		uint32_t long_edges_version = 0xFFFFFFFFu;
 		buffer<long_triangle> long_triangles; // The triangles that have a long edge, so only those are looked at per frame.
 		// For a surface whose vertices keep moving (VertexCoords every frame) and that had no long edge: where its vertices were at the last
 		// look at every triangle (x, y, z each), and the longest edge then. Until the vertices have moved far enough from there that an edge
 		// could have grown past the limit, the renderer only measures how far they moved instead of looking at every triangle again.
 		buffer<float> long_edges_from;
-		float         long_edges_longest  = 0;
-		uint32_t      long_edges_vertices = 0xFFFFFFFFu; // The vertex_version that long_edges_version was at.
-		surface* clip_draw         = nullptr;
-		bool     clip_key_valid    = false;
-		uint32_t clip_key_version  = 0;
-		float    clip_key[40]      = {};
+		float long_edges_longest = 0;
+		uint32_t long_edges_vertices = 0xFFFFFFFFu; // The vertex_version that long_edges_version was at.
+		surface* clip_draw = nullptr;
+		bool clip_key_valid = false;
+		uint32_t clip_key_version = 0;
+		float clip_key[40] = {};
 
 		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger), and the
 		// .md2 model that posed it, if it is one.
-		vector3    pose_box[2] = {};
-		md2_state* pose_md2    = nullptr;
+		vector3 pose_box[2] = {};
+		md2_state* pose_md2 = nullptr;
 
 		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (scene/blend_shapes.hpp).
 
@@ -468,50 +483,45 @@ namespace bb {
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
-	inline vertex3d_second second_of(surface const& s, uint32_t index)
-	{
+	inline vertex3d_second second_of(surface const & s, uint32_t index) {
 		if (s.has_second) {
 			return s.second[index];
 		}
-		vertex3d const& v = s.vertices[index];
-		return { v.u, v.v, v.w, 0 };
+		vertex3d const & v = s.vertices[index];
+		return {v.u, v.v, v.w, 0};
 	}
 
 	/** Gives the surface its own second set (a copy of the first) if it has none yet, so that it can be changed. */
-	inline void second_make(surface& s)
-	{
+	inline void second_make(surface& s) {
 		if (s.has_second) {
 			return;
 		}
 		s.second.clear();
 		s.second.reserve(s.vertices.size);
 		for (uint32_t i = 0; i < s.vertices.size; i++) {
-			vertex3d const& v = s.vertices[i];
-			s.second.data[i]  = { v.u, v.v, v.w, 0 };
+			vertex3d const & v = s.vertices[i];
+			s.second.data[i] = {v.u, v.v, v.w, 0};
 		}
 		s.second.size = s.vertices.size;
-		s.has_second  = true;
+		s.has_second = true;
 	}
 
 	/** Takes the second set off a surface, which then uses its first set for both. */
-	inline void second_drop(surface& s)
-	{
+	inline void second_drop(surface& s) {
 		s.second.release();
 		s.has_second = false;
 	}
 
 	/** Adds a vertex whose second set is its first, and keeps the second set of the surface as long as the vertices. */
-	inline void push_vertex(surface& s, vertex3d const& v)
-	{
+	inline void push_vertex(surface& s, vertex3d const & v) {
 		s.vertices.push(v);
 		if (s.has_second) {
-			s.second.push({ v.u, v.v, v.w, 0 });
+			s.second.push({v.u, v.v, v.w, 0});
 		}
 	}
 
 	/** Adds a vertex with a second set of its own. */
-	inline void push_vertex(surface& s, vertex3d const& v, vertex3d_second const& second)
-	{
+	inline void push_vertex(surface& s, vertex3d const & v, vertex3d_second const & second) {
 		if (!s.has_second && ((second.u != v.u) || (second.v != v.v) || (second.w != v.w))) {
 			second_make(s);
 		}
@@ -523,38 +533,38 @@ namespace bb {
 
 	// A texture that has frames is bound by a number that has the frame above the handle.
 	constexpr int texture_frame_shift = 20;
-	constexpr int texture_handle_mask  = (1 << texture_frame_shift) - 1;
+	constexpr int texture_handle_mask = (1 << texture_frame_shift) - 1;
 
 	/** What an entity is. It never changes while the entity lives, except for the stand-in of LoadAnimMesh with AsyncLoading (set_entity_type). */
 	enum class entity_type : uint8_t {
 		INVALID = 0, // A free slot.
 		// Not drawn:
-		PIVOT    = 1,
-		CAMERA   = 2,
-		LIGHT    = 3,
+		PIVOT = 1,
+		CAMERA = 2,
+		LIGHT = 3,
 		LISTENER = 4,
-		MIRROR   = 5,
+		MIRROR = 5,
 		// Drawn, all with bit 3 set (see is_drawn):
-		MESH    = 8, // Also the models of LoadMD2.
-		SPRITE  = 9,
-		PLANE   = 10,
+		MESH = 8, // Also the models of LoadMD2.
+		SPRITE = 9,
+		PLANE = 10,
 		TERRAIN = 11,
-		BSP     = 12,
+		BSP = 12,
 	};
 
 	/** Whether entities of the type have surfaces and a look. The mesh commands take all of them, not only MESH. */
-	constexpr bool is_drawn(entity_type type) { return (uint8_t(type) & 8) != 0; }
+	constexpr bool is_drawn(entity_type type) {
+		return (uint8_t(type) & 8) != 0;
+	}
 
 	/** Whether the type is one that was asked for. Asking for MESH means everything that is drawn: to a program sprites, planes, terrains
-	    and levels are meshes too. */
-	constexpr bool is_type(entity_type type, entity_type wanted)
-	{
+		and levels are meshes too. */
+	constexpr bool is_type(entity_type type, entity_type wanted) {
 		return (wanted == entity_type::MESH) ? is_drawn(type) : (type == wanted);
 	}
 
 	/** Whether the entity is only a place in the scene: nothing of it is drawn, and it is neither a camera nor a light. */
-	constexpr bool is_place(entity_type type)
-	{
+	constexpr bool is_place(entity_type type) {
 		return (type == entity_type::PIVOT) || (type == entity_type::LISTENER) || (type == entity_type::MIRROR);
 	}
 
@@ -570,40 +580,39 @@ namespace bb {
 
 	// A heightmap that is drawn as a mesh. Heights go from 0 to 1.
 	struct terrain_data {
-		int    size   = 0; // Cells along each side, there is one more row of heights.
+		int size = 0; // Cells along each side, there is one more row of heights.
 		float* heights = nullptr;
-		bool   dirty  = true;
-		bool   smooth = true;
+		bool dirty = true;
+		bool smooth = true;
 	};
 
 	/** The types of CreateLight, with the numbers that programs use. */
 	enum class light_type : int8_t { DIRECTIONAL = 1, POINT = 2, SPOT = 3 };
 
 	/** The type of a light from the number of a program or a model: everything that is none is DIRECTIONAL. */
-	constexpr light_type light_type_of(int type)
-	{
+	constexpr light_type light_type_of(int type) {
 		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : light_type(type);
 	}
 
 	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
 	struct light_data {
 		light_type type = light_type::DIRECTIONAL;
-		vector3 color = { 1, 1, 1 };
-		float   range = 1000;
-		vector2 cone  = { 0, 90 }; // Inner and outer angle of a spot light, in degrees.
+		vector3 color = {1, 1, 1};
+		float range = 1000;
+		vector2 cone = {0, 90}; // Inner and outer angle of a spot light, in degrees.
 	};
 
 	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
 	struct level_data {
-		vector3 ambient = { 0, 0, 0 }; // BSPAmbientLight, which is added to the light of the level.
-		int     lights  = 0;           // How many light entities of the map became point lights.
-		vector3 tint    = { 1, 1, 1 }; // BSPLightmapColor, which the whole level is multiplied with.
+		vector3 ambient = {0, 0, 0}; // BSPAmbientLight, which is added to the light of the level.
+		int lights = 0; // How many light entities of the map became point lights.
+		vector3 tint = {1, 1, 1}; // BSPLightmapColor, which the whole level is multiplied with.
 	};
 
 	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
 	struct plane_data {
-		int      divisions = 1;       // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
-		surface* draw      = nullptr; // Where that part is made for the renderer, as it depends on the camera.
+		int divisions = 1; // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
+		surface* draw = nullptr; // Where that part is made for the renderer, as it depends on the camera.
 	};
 
 	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
@@ -612,69 +621,76 @@ namespace bb {
 	// (a scene has one or two cameras, and thousands of other entities).
 	struct camera_data {
 		float cam_near = 1, cam_far = 1000, cam_zoom = 1;
-		vector4 cam_color = { 0, 0, 0, 1 }; // CameraClsColor: red, green, blue and alpha between 0 and 1.
-		bool  cam_clear_color = true, cam_clear_depth = true;
+		vector4 cam_color = {0, 0, 0, 1}; // CameraClsColor: red, green, blue and alpha between 0 and 1.
+		bool cam_clear_color = true, cam_clear_depth = true;
 		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
-		int8_t  cam_dither          = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
-		int8_t  cam_antialias       = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
-		int32_rect_t cam_viewport = { 0, 0, -1, -1 }; // Width and height of -1 use the whole buffer.
-		int   cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
-		int   cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
-		int   cam_buffer = 0;      // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
-		int   cam_depth_buffer = 0; // SetCameraDepthBuffer: the buffer of a D32F texture, 0 for none. Without a buffer of SetCameraBuffer the camera
-		                            // draws only the depth, into it; with one, it is not used yet.
-		int   cam_view_of = 0;     // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
-		bool  cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
-		bool  cam_custom_view       = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
-		bool  cam_stencil           = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
-		bool  cam_stencil_clear     = true;  // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
-		uint8_t cam_channels        = 15;    // SetCameraChannels: the colors that the camera draws and clears, bits 0 to 3 red, green, blue, alpha.
-		uint8_t cam_depth_test      = 3;     // SetCameraDepthTest: the comparison of the draws that set none, 0 never .. 7 always (3 less or equal, nearer or as near).
-		bool    cam_depth_write     = true;  // SetCameraDepthWrite: whether the draws that set nothing write depth.
-		float   cam_cls_depth       = 1.0f;  // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
+		int8_t cam_dither = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
+		int8_t cam_antialias = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
+		int32_rect_t cam_viewport = {0, 0, -1, -1}; // Width and height of -1 use the whole buffer.
+		int cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
+		int cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
+		int cam_buffer = 0; // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
+		int cam_depth_buffer = 0; // SetCameraDepthBuffer: the buffer of a D32F texture, 0 for none. Without a buffer of SetCameraBuffer the camera
+		// draws only the depth, into it; with one, it is not used yet.
+		int cam_view_of = 0; // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
+		bool cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
+		bool cam_custom_view = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
+		bool cam_stencil = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
+		bool cam_stencil_clear = true; // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
+		uint8_t cam_channels = 15; // SetCameraChannels: the colors that the camera draws and clears, bits 0 to 3 red, green, blue, alpha.
+		uint8_t cam_depth_test = 3; // SetCameraDepthTest: the comparison of the draws that set none, 0 never .. 7 always (3 less or equal, nearer or as near).
+		bool cam_depth_write = true; // SetCameraDepthWrite: whether the draws that set nothing write depth.
+		float cam_cls_depth = 1.0f; // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
-		matrix4x4 cam_view_matrix       = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
+		matrix4x4 cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
 		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
-		int   cam_clip_enabled      = 0;    // SetCameraClipPlaneEnabled: one bit for each plane.
-		uint8_t cam_stencil_value   = 0;
-		int   fog_mode = 0;       // 0 = off, 1 = linear, 2 = linear by the distance to the camera
+		int cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
+		uint8_t cam_stencil_value = 0;
+		int fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1, fog_far = 1000;
-		vector3 fog_color = { 0, 0, 0 };
+		vector3 fog_color = {0, 0, 0};
 	};
 
 	// What only a sprite has.
 	struct sprite_data {
-		vector2 scale  = { 1, 1 };
-		vector2 handle = { 0, 0 }; // Where the sprite is held, in half the size of it.
-		float   angle  = 0;
+		vector2 scale = {1, 1};
+		vector2 handle = {0, 0}; // Where the sprite is held, in half the size of it.
+		float angle = 0;
 	};
 
 	// How an entity looks: what only the types that are drawn have (is_drawn).
 	struct look_data {
-		vector4 color    = { 1, 1, 1, 1 }; // Red, green, blue and alpha.
-		int     texture  = 0; // Handle, 0 for none.
+		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
+		int texture = 0; // Handle, 0 for none.
 		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int      fx           = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
-		int      custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
-		uint32_t blend_color  = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
-		uint32_t render       = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
-		float    shininess    = 0;
-		float    depth_fade   = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
-		float    fade_near    = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
+		int fx = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
+		int custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
+		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
+		uint32_t render = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
+		float shininess = 0;
+		float depth_fade = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
+		float fade_near = 0, fade_far = 0; // Fades out between these distances to the camera, if far is not 0.
+
 		// What only one type of them has. Use terrain_of and the rest to ask an entity whose type is not known.
 		union {
-			sprite_data   sprite;  // SPRITE
+			sprite_data sprite; // SPRITE
 			terrain_data* terrain; // TERRAIN
-			plane_data*   plane;   // PLANE
-			level_data*   level;   // BSP
-			md2_state*    md2;     // MESH: null if it is not from an .md2 file, see models/md2.cpp
+			plane_data* plane; // PLANE
+			level_data* level; // BSP
+			md2_state* md2; // MESH: null if it is not from an .md2 file, see models/md2.cpp
 		};
+
 		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
-		stencil_setting stencil = { { 7 | stencil_unset, 7 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, 0, 0xFF, 0xFF };
+		stencil_setting stencil = {
+			{7 | stencil_unset, 7},
+            {                0, 0},
+            {                0, 0},
+            {                0, 0},
+            0, 0xFF, 0xFF
+		};
 
-		explicit look_data(entity_type type)
-		{
+		explicit look_data(entity_type type) {
 			if (type == entity_type::SPRITE) {
 				sprite = sprite_data();
 			} else {
@@ -688,61 +704,66 @@ namespace bb {
 		// from their group on purpose, which says so.
 
 		// Cache line 1: what nearly every command reads.
-		int         parent      = 0; // Handle, 0 for none.
+		int parent = 0; // Handle, 0 for none.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
 		// The first is here and not with the others below, as walks down the tree read it together with the flags.
-		int         first_child = 0;
+		int first_child = 0;
+
 		// The type and the flags share 32 bits. Everything in them starts as 0, so a new entity only has to be given its type.
 		// Only the thread of the program may write them: two threads that set different flags of one entity would undo each other.
 		union {
 			uint32_t flags_and_type = 0;
+
 			struct {
 				// The first 2 bytes mean the same for every type.
-				entity_type type        : 4; // INVALID is a free slot.
-				bool        hidden      : 1; // Changes only together with entity_links (see set_entity_hidden).
-				bool        unresolved  : 1; // The model of loading is not built yet; get_entity reads it every time.
+				entity_type type: 4; // INVALID is a free slot.
+				bool hidden: 1; // Changes only together with entity_links (see set_entity_hidden).
+				bool unresolved: 1; // The model of loading is not built yet; get_entity reads it every time.
 				// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
 				// get_entity writes the last pose into it when something reads it (see pose_link_sync). In the byte of type and
 				// unresolved, so that get_entity asks about all of them with one load.
-				bool        pose_linked : 1;
-				bool        captured    : 1; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
-				uint8_t     pick_mode   : 2; // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
-				bool        pick_ignored : 1; // EntityPickMode said that it does not obscure others.
-				bool        has_box     : 1; // EntityBox was called: see box.
-				bool        old_valid   : 1; // old_pos and old_matrix are of the last UpdateWorld.
-				uint8_t     unused      : 3;
+				bool pose_linked: 1;
+				bool captured: 1; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
+				uint8_t pick_mode: 2; // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
+				bool pick_ignored: 1; // EntityPickMode said that it does not obscure others.
+				bool has_box: 1; // EntityBox was called: see box.
+				bool old_valid: 1; // old_pos and old_matrix are of the last UpdateWorld.
+				uint8_t unused: 3;
+
 				// The other 2 bytes depend on the type: only read or write the ones of the type that the entity has. When the type changes
 				// they start at 0 again (set_entity_type, copy_entity).
 				union {
 					struct {
-						uint8_t overrides    : 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
-						uint8_t lighting     : 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
-						bool    blend_set    : 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-						uint8_t blend        : 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity_blend.
-						uint8_t sprite_mode  : 2; // Of a SPRITE: sprite_facing and the rest.
-						uint8_t skeleton     : 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
-						bool    has_cull_box : 1; // MeshCullBox: see cull_box.
+						uint8_t overrides: 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
+						uint8_t lighting: 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
+						bool blend_set: 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
+						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity_blend.
+						uint8_t sprite_mode: 2; // Of a SPRITE: sprite_facing and the rest.
+						uint8_t skeleton: 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
+						bool has_cull_box: 1; // MeshCullBox: see cull_box.
 					} drawn; // Of the types that are drawn (is_drawn).
+
 					struct {
-						bool is_bone : 1; // Made by CreateBone.
+						bool is_bone: 1; // Made by CreateBone.
 					} pivot; // Of a PIVOT.
 				};
 			};
 		};
-		int         children = 0; // How many entities have this one as their parent.
+
+		int children = 0; // How many entities have this one as their parent.
 		// Rotation, position and scale each start at a multiple of 16 bytes. The numbers after position and scale are not theirs: only
 		// ever write 12 bytes there. rotation to scale are compared in one piece to see whether an entity moved (entity_state_size).
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
 		// turn_matrix in scene/transforms.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
 		// EntityRoll read the angles back from it, like the original.
-		quaternion  rotation = quaternion::identity();
-		vector3     position = { 0, 0, 0 };
-		int         order    = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		vector3     scale    = { 1, 1, 1 };
+		quaternion rotation = quaternion::identity();
+		vector3 position = {0, 0, 0};
+		int order = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
+		vector3 scale = {1, 1, 1};
 		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
 		// that the arrays beside the entities are indexed by without working it out of the address.
-		int         self = 0;
+		int self = 0;
 
 		// Cache lines 2 to 4: its surfaces and what only its type has, which drawing reads for every mesh.
 		buffer<surface*> surfaces;
@@ -751,60 +772,70 @@ namespace bb {
 		uint64_t light_channel = ~uint64_t(0);
 		// Of the ellipsoid that collides, and of the sphere that is picked. Here and not with the rest of the collisions, as picks read it for
 		// everything that moved, and it needs no line of its own beside what drawing reads anyway.
-		vector2  radius        = { 1, 1 };
+		vector2 radius = {1, 1};
+
 		// What only some types have shares its place, so an entity is as big as the biggest of them and not as all of them together. Only
 		// read or write the member of the type that the entity has: start_type_data sets it up when the type is set.
 		union {
-			look_data    look;  // Everything that is drawn (is_drawn).
-			light_data   light; // LIGHT
-			camera_data* cam;   // CAMERA: made with it by start_type_data, freed with it. Outside of the entity, as it is much bigger than the rest.
+			look_data look; // Everything that is drawn (is_drawn).
+			light_data light; // LIGHT
+			camera_data* cam; // CAMERA: made with it by start_type_data, freed with it. Outside of the entity, as it is much bigger than the rest.
 		};
 
 		// What only the top of an animated model or a model that is loading has. The pivots of a model can have an animation as well.
-		animation*  anim         = nullptr; // Of the top of an animated model, see scene/animation.cpp
-		model_load* loading      = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
-		anim_node*  pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
+		animation* anim = nullptr; // Of the top of an animated model, see scene/animation.cpp
+		model_load* loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
+		anim_node* pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 		// Its name and the rest of the tree.
-		char*   name         = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
-		int     last_child   = 0;
-		int     prev_sibling = 0, next_sibling = 0;
+		char* name = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
+		int last_child = 0;
+		int prev_sibling = 0, next_sibling = 0;
 		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
 		// that have none, such as the skeleton of an animated model (see pick_count_add).
-		uint32_t pick_count  = 0;
+		uint32_t pick_count = 0;
 
 		// Where it was at CaptureWorld, to draw it between there and where it is now. Whether it was captured is a flag in the first line.
-		vector4 capt_color = { 1, 1, 1, 1 };
-		quaternion capt_rot   = quaternion::identity();
-		vector3    capt_pos   = { 0, 0, 0 };
-		float      tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
-		vector3    capt_scl   = { 1, 1, 1 };
+		vector4 capt_color = {1, 1, 1, 1};
+		quaternion capt_rot = quaternion::identity();
+		vector3 capt_pos = {0, 0, 0};
+		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
+		vector3 capt_scl = {1, 1, 1};
 
 		// Collisions and picking, see collision/collision.cpp.
 		matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
-		vector3 old_pos   = { 0, 0, 0 }; // Where it was at the last UpdateWorld.
-		int     coll_type = 0;           // 0 = does not collide
-		vector3 box[2]    = {};          // The corner (x, y, z) and the size (width, height, depth)
+		vector3 old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
+		int coll_type = 0; // 0 = does not collide
+		vector3 box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 
-		entity() : cam(nullptr) {}
+		entity()
+			: cam(nullptr) {}
 	};
 
 	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
-	    collisions and picks) can be told to be still right by comparing them at once. order lies between them, so EntityOrder looks like
-	    a move, which only works something out again. */
+		collisions and picks) can be told to be still right by comparing them at once. order lies between them, so EntityOrder looks like
+		a move, which only works something out again. */
 	constexpr size_t entity_state_size = offsetof(entity, scale) + 3 * sizeof(float) - offsetof(entity, rotation);
 	using entity_state = std::array<uint32_t, entity_state_size / sizeof(uint32_t)>;
+
 	/** Copies the state of an entity out, to compare it later. */
-	inline void keep_state(entity_state& state, entity const& e) { memcpy(state.data(), e.rotation.data(), entity_state_size); }
+	inline void keep_state(entity_state& state, entity const & e) {
+		memcpy(state.data(), e.rotation.data(), entity_state_size);
+	}
+
 	/** The same without the order, for the snapshots of collisions and picks: they are compared with each other and not with an entity, so
-	    they don't have to be one piece of it, and a pick compares one for everything that moved. */
+		they don't have to be one piece of it, and a pick compares one for everything that moved. */
 	using entity_place = std::array<float, 10>;
-	inline void keep_place(entity_place& place, entity const& e)
-	{
+
+	inline void keep_place(entity_place& place, entity const & e) {
 		memcpy(place.data(), e.rotation.data(), 7 * sizeof(float)); // And the position, which follows it.
 		memcpy(place.data() + 7, e.scale.data(), 3 * sizeof(float));
 	}
+
 	/** Whether the entity still has the state that was kept. */
-	inline bool same_state(entity_state const& state, entity const& e) { return memcmp(state.data(), e.rotation.data(), entity_state_size) == 0; }
+	inline bool same_state(entity_state const & state, entity const & e) {
+		return memcmp(state.data(), e.rotation.data(), entity_state_size) == 0;
+	}
+
 	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
 	static_assert(entity_state_size == 44, "only order lies between rotation, position and scale");
 	static_assert(offsetof(entity, self) + sizeof(int) == 64, "a command given the entity reads its handle from the first cache line");
@@ -813,16 +844,14 @@ namespace bb {
 	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
 	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
-	inline int entity_blend(entity const& e)
-	{
+	inline int entity_blend(entity const & e) {
 		return (e.drawn.blend == blend_is_custom) ? e.look.custom_blend : (e.drawn.blend + 1);
 	}
 
 	/** Gives a drawn entity a blend, in the numbers of entity_blend. */
-	inline void set_blend(entity& e, int blend)
-	{
+	inline void set_blend(entity& e, int blend) {
 		if (is_custom_blend(blend)) {
-			e.drawn.blend  = blend_is_custom;
+			e.drawn.blend = blend_is_custom;
 			e.look.custom_blend = blend;
 		} else {
 			e.drawn.blend = uint8_t(blend - 1);
@@ -830,8 +859,7 @@ namespace bb {
 	}
 
 	/** Gives an entity that has its type what only that type has, as it starts out. What it had before must have been let go of. */
-	inline void start_type_data(entity& e)
-	{
+	inline void start_type_data(entity& e) {
 		if (is_drawn(e.type)) {
 			new (&e.look) look_data(e.type);
 		} else if (e.type == entity_type::LIGHT) {
@@ -842,35 +870,59 @@ namespace bb {
 	}
 
 	/** What only one type has, for an entity that can be of any type: null if it is of another one. */
-	inline terrain_data* terrain_of(entity const& e) { return (e.type == entity_type::TERRAIN) ? e.look.terrain : nullptr; }
-	inline plane_data*   plane_of(entity const& e) { return (e.type == entity_type::PLANE) ? e.look.plane : nullptr; }
-	inline level_data*   level_of(entity const& e) { return (e.type == entity_type::BSP) ? e.look.level : nullptr; }
-	inline md2_state*    md2_of(entity const& e) { return (e.type == entity_type::MESH) ? e.look.md2 : nullptr; }
+	inline terrain_data* terrain_of(entity const & e) {
+		return (e.type == entity_type::TERRAIN) ? e.look.terrain : nullptr;
+	}
+
+	inline plane_data* plane_of(entity const & e) {
+		return (e.type == entity_type::PLANE) ? e.look.plane : nullptr;
+	}
+
+	inline level_data* level_of(entity const & e) {
+		return (e.type == entity_type::BSP) ? e.look.level : nullptr;
+	}
+
+	inline md2_state* md2_of(entity const & e) {
+		return (e.type == entity_type::MESH) ? e.look.md2 : nullptr;
+	}
 
 	/** Whether the entity is a mesh of CreateAnimMesh. */
-	inline bool is_anim_mesh(entity const& e) { return (e.type == entity_type::MESH) && (e.drawn.skeleton & skeleton_mesh); }
+	inline bool is_anim_mesh(entity const & e) {
+		return (e.type == entity_type::MESH) && (e.drawn.skeleton & skeleton_mesh);
+	}
+
 	/** Whether the entity is a bone of CreateBone. */
-	inline bool is_bone(entity const& e) { return (e.type == entity_type::PIVOT) && e.pivot.is_bone; }
+	inline bool is_bone(entity const & e) {
+		return (e.type == entity_type::PIVOT) && e.pivot.is_bone;
+	}
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
-	    without looking through every pivot (every bone of an animated model is one). */
-	void         mirror_added(int handle);
+		without looking through every pivot (every bone of an animated model is one). */
+	void mirror_added(int handle);
 	/** Calls visit for every mirror that can be seen (neither it nor any of its parents is hidden), in the order of their handles. */
-	void         for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user);
+	void for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user);
+
 	/** Whether an entity is of the class Mirror (CreateMirror). */
-	inline bool  is_mirror(entity const& e) { return e.type == entity_type::MIRROR; }
+	inline bool is_mirror(entity const & e) {
+		return e.type == entity_type::MIRROR;
+	}
+
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
-	extern int   crossfade_links;
+	extern int crossfade_links;
+
 	/** EntityCrossFade: whether the links of crossfades are there at all, so that draws without them don't look. Inline, as every drawn
-	    entity asks. */
-	inline bool  crossfade_any() { return crossfade_links != 0; }
+		entity asks. */
+	inline bool crossfade_any() {
+		return crossfade_links != 0;
+	}
+
 	/** The crossfade of an entity, from itself or the nearest of its parents that is linked: 0 if none, t (0 < t < 1) for the first of a
-	    pair, which keeps the pixels whose threshold is t or more, and -t for the second, which keeps the others. Returns false if the entity
-	    is not drawn at all (the first at t 1 or more, the second at t 0 or less). */
-	bool         crossfade_of(int handle, float& value);
+		pair, which keeps the pixels whose threshold is t or more, and -t for the second, which keeps the others. Returns false if the entity
+		is not drawn at all (the first at t 1 or more, the second at t 0 or less). */
+	bool crossfade_of(int handle, float& value);
 
 	/** Highest entity handle in use. Handles start at 1. */
-	int          entity_count();
+	int entity_count();
 	// Every entity lives in one range of addresses that is reserved when the first one is made, in a slot of entity_stride bytes:
 	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
 	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
@@ -881,7 +933,7 @@ namespace bb {
 	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.
 	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
 	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
-	constexpr size_t entity_lines  = (entity_header_offset + sizeof(bb_handle_header) + 63) / 64;
+	constexpr size_t entity_lines = (entity_header_offset + sizeof(bb_handle_header) + 63) / 64;
 	// It is never a power of two, but one line more: with 512 bytes the first lines of all entities share an eighth of the sets of the
 	// caches and push each other out, even when they would all fit. That made commands on many entities in a random order 27 to 79%
 	// slower than with 576 bytes (benchmarks of #1388 on a Ryzen 7 5800H).
@@ -889,28 +941,27 @@ namespace bb {
 	// An entity is never destroyed: freeing it only sets its type, and a new entity is made over it. So nothing may be left for a
 	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
 	static_assert(std::is_trivially_destructible_v<entity>, "entity slots are reused without destructors");
+
 	// Where the slots are and how many there are, together so that a lookup reads both from one line.
 	struct entity_slot_range {
-		char*    base  = nullptr; // The first slot, null until the first entity is made.
-		uint32_t count = 0;       // The slots in use or free again: the highest handle there was.
+		char* base = nullptr; // The first slot, null until the first entity is made.
+		uint32_t count = 0; // The slots in use or free again: the highest handle there was.
 	};
+
 	extern entity_slot_range entity_slots;
 
 	/** The slot of handle index + 1, whether or not it holds an entity. index must be below entity_slots.count. */
-	inline entity* entity_slot(uint32_t index)
-	{
+	inline entity* entity_slot(uint32_t index) {
 		return reinterpret_cast<entity*>(entity_slots.base + size_t(index) * entity_stride);
 	}
 
 	/** The header of the handle of the slot of handle index + 1, which a modern program holds (see entity_header_offset). */
-	inline bb_handle_header* entity_header(uint32_t index)
-	{
+	inline bb_handle_header* entity_header(uint32_t index) {
 		return reinterpret_cast<bb_handle_header*>(entity_slots.base + size_t(index) * entity_stride + entity_header_offset);
 	}
 
 	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
-	inline entity* get_entity_raw(int handle)
-	{
+	inline entity* get_entity_raw(int handle) {
 		const uint32_t index = uint32_t(handle) - 1; // 0 and negative handles wrap past every slot.
 		if (index >= entity_slots.count) {
 			return nullptr;
@@ -923,8 +974,7 @@ namespace bb {
 	entity* get_entity_finish(int handle, entity* e);
 
 	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
-	inline entity* get_entity(int handle)
-	{
+	inline entity* get_entity(int handle) {
 		entity* e = get_entity_raw(handle);
 		if (e) {
 			if (e->unresolved || e->pose_linked) [[unlikely]] {
@@ -933,33 +983,34 @@ namespace bb {
 		}
 		return e;
 	}
+
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/load.cpp). */
-	void         resolve_model(int handle, entity& e);
+	void resolve_model(int handle, entity& e);
 	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (scene/animation.cpp). */
-	void         pose_link_sync(int handle, entity& e);
+	void pose_link_sync(int handle, entity& e);
 	/** An entity with pose_linked is freed: its animation forgets it (scene/animation.cpp). */
-	void         pose_link_drop(int handle);
+	void pose_link_drop(int handle);
 	/** Changes whenever something that decides which nodes of an animation are written only when read (pose_linked) changes for an
-	    entity that is one: it can be picked, collides, changed its type or was freed. Then every animation looks at its nodes again. */
+		entity that is one: it can be picked, collides, changed its type or was freed. Then every animation looks at its nodes again. */
 	extern uint32_t pose_link_epoch;
 	/** Builds one model that is done being parsed, if there is one. */
-	bool         models_pump_one();
-	void         destroy_model_load(model_load* l, int handle);
+	bool models_pump_one();
+	void destroy_model_load(model_load* l, int handle);
 	/** For loading models: the type that an entity turned out to be. */
-	void         set_entity_type(int handle, entity_type type);
+	void set_entity_type(int handle, entity_type type);
 	/** Gives an entity a copy of the text as its name. The text of model files ends at its NUL, but that of a program can hold some. */
-	void         name_entity(entity& e, const char* text, size_t length);
-	matrix4x4    world_matrix(int handle);
+	void name_entity(entity& e, const char* text, size_t length);
+	matrix4x4 world_matrix(int handle);
 	/** The handles of the children of an entity, in the order they became its children. */
-	void         children_of(int handle, buffer<int>& out);
+	void children_of(int handle, buffer<int>& out);
 	/** Changes whenever the children of any entity change, so that what was found in them can be kept until then. */
 	extern uint32_t child_list_version;
 	/** Adds to pick_count of an entity and of every entity above it. */
-	void         pick_count_add(int handle, int delta);
+	void pick_count_add(int handle, int delta);
 	/** Makes an entity the last child of its parent (e.parent, which must not be 0). */
-	void         link_child(int handle);
+	void link_child(int handle);
 	/** Takes an entity out of the children of its parent (the entity keeps e.parent). */
-	void         unlink_child(int handle);
+	void unlink_child(int handle);
 
 	/** Counts the changes of surfaces that a cull_record was made from, which are all of the records that are not made again. */
 	extern uint32_t mesh_epoch;
@@ -970,12 +1021,12 @@ namespace bb {
 	 */
 	extern uint32_t surface_epoch_count;
 	extern uint32_t surface_epoch_pending; // 32 bits wide, not bool, like the flags of a surface.
-	inline void     surface_epoch_changed()
-	{
+
+	inline void surface_epoch_changed() {
 		surface_epoch_pending = true;
 	}
-	inline uint32_t surface_epoch_now()
-	{
+
+	inline uint32_t surface_epoch_now() {
 		if (surface_epoch_pending) {
 			surface_epoch_pending = false;
 			surface_epoch_count++;
@@ -991,43 +1042,42 @@ namespace bb {
 	 */
 	extern uint32_t surface_pose_count;
 	extern uint32_t surface_pose_pending;
-	inline uint32_t surface_pose_now()
-	{
+
+	inline uint32_t surface_pose_now() {
 		if (surface_pose_pending) {
 			surface_pose_pending = false;
 			surface_pose_count++;
 		}
 		return surface_pose_count;
 	}
+
 	inline void pick_touched(int handle);
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
-	inline void surface_settle(surface const& s)
-	{
+	inline void surface_settle(surface const & s) {
 		if (s.pending_change) {
 			s.geometry_count++;
 			if (!s.pending_topology) {
 				s.vertex_count++;
 			}
-			s.pending_change   = false;
+			s.pending_change = false;
 			s.pending_topology = false;
 		}
 	}
-	inline uint32_t geometry_version(surface const& s)
-	{
+
+	inline uint32_t geometry_version(surface const & s) {
 		surface_settle(s);
 		return s.geometry_count;
 	}
-	inline uint32_t vertex_version(surface const& s)
-	{
+
+	inline uint32_t vertex_version(surface const & s) {
 		surface_settle(s);
 		return s.vertex_count;
 	}
 
 	/** To be called instead of surface_changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
-	inline void surface_vertices_changed(surface& s)
-	{
-		s.bound_valid    = false;
+	inline void surface_vertices_changed(surface& s) {
+		s.bound_valid = false;
 		s.pending_change = true;
 		surface_epoch_changed();
 		// Records that were made from the box of the vertices are made again. Only the first change after one was made takes the branch.
@@ -1043,13 +1093,12 @@ namespace bb {
 	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics/pose.cpp, #959). Any
 	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
-	inline void track_pose(surface& s, uint32_t& pose_version, int handle)
-	{
+	inline void track_pose(surface& s, uint32_t& pose_version, int handle) {
 		const uint32_t before = vertex_version(s);
 		if ((s.refs == 1) && handle) {
 			// Only this entity shows the surface: the readers that keep something about it are told about the entity, as when it moves.
-			s.bound_valid        = false;
-			s.pending_change     = true;
+			s.bound_valid = false;
+			s.pending_change = true;
 			surface_pose_pending = true;
 			pick_touched(handle);
 			if (s.cull_cached) {
@@ -1079,22 +1128,20 @@ namespace bb {
 	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
 	 */
-	inline void realize_pose(surface const& s)
-	{
+	inline void realize_pose(surface const & s) {
 		if (s.pose_pending | s.blend_pending) [[unlikely]] {
 			pose_pending_vertices(const_cast<surface&>(s));
 		}
 	}
-	inline void realize_poses(entity const& e)
-	{
+
+	inline void realize_poses(entity const & e) {
 		for (uint32_t i = 0; i < e.surfaces.size; i++) {
 			realize_pose(*e.surfaces[i]);
 		}
 	}
 
 	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
-	inline void surface_changed(surface& s)
-	{
+	inline void surface_changed(surface& s) {
 		surface_vertices_changed(s);
 		s.pending_topology = true;
 	}
@@ -1107,26 +1154,27 @@ namespace bb {
 	struct cull_record {
 		entity_state state; // Rotation, position and scale of the entity.
 		uint32_t epoch;
-		vector3  center;
-		float    radius;
+		vector3 center;
+		float radius;
 		uint32_t sprite; // 1 for a sprite, whose size also depends on how big the camera is.
 		// The lights that were picked for the entity with more than eight in the scene: they are the same as long as the sphere
 		// around the entity (in the world) and the lights stay as they are, so they are not picked again.
-		vector3  light_center;
-		float    light_radius;
+		vector3 light_center;
+		float light_radius;
 		uint32_t light_hash; // Of the lights they were picked from, 0 if none were.
 		uint64_t light_channel; // The light channels of the entity that they were picked for.
-		float    light_places[4];
+		float light_places[4];
 	};
+
 	cull_record& cull_record_of(int handle);
 
 	/** The box around the vertices of the surfaces of an entity, in its own space. False if there are none. */
-	bool         mesh_bounds(entity& e, float* lo, float* hi);
+	bool mesh_bounds(entity& e, float* lo, float* hi);
 	/** Like mesh_bounds, but for the renderer only: a skinned surface whose vertices were not posed on the CPU yet gives a box from its bones
 	 *  that holds all of them (and may be bigger), instead of posing them. For culling, never for what a program can see. */
-	bool         mesh_draw_bounds(entity& e, float* lo, float* hi);
+	bool mesh_draw_bounds(entity& e, float* lo, float* hi);
 	/** Makes where an entity is now the place that it moves from for collisions, like ResetEntity. */
-	void         reset_movement(int handle);
+	void reset_movement(int handle);
 	extern vector3 ambient_light;
 	/** How far between CaptureWorld and now entities are drawn, 1 for where they are. Set by RenderWorld. */
 	extern float render_tween;
@@ -1135,61 +1183,62 @@ namespace bb {
 	 * and alphas multiplied, the FX OR'd, the shininess added. */
 	extern bool entity_overrides;
 	/** The look of a surface as the entity draws it: the brush of the surface, without what entity_overrides says the entity replaces. */
-	material     surface_look(entity const& e, surface const& s);
-	extern bool  rendering_world; // RenderWorld is drawing, which is the only time that the bodies of the physics simulation are shown between their steps (tween_alpha).
+	material surface_look(entity const & e, surface const & s);
+	extern bool rendering_world; // RenderWorld is drawing, which is the only time that the bodies of the physics simulation are shown between their steps (tween_alpha).
 	/** The alpha and color of an entity as RenderWorld draws them: between where they were at CaptureWorld and now. */
-	float        tweened_alpha(entity const& e);
-	vector3      tweened_color(entity const& e);
+	float tweened_alpha(entity const & e);
+	vector3 tweened_color(entity const & e);
 
 	// For loading models (scene/animation.cpp), which builds entities and surfaces itself.
-	int       create_entity(entity_type type, int parent);
-	surface*  create_surface(int mesh_handle);
-	void      recalculate_normals(surface* s);
+	int create_entity(entity_type type, int parent);
+	surface* create_surface(int mesh_handle);
+	void recalculate_normals(surface* s);
 	/** The normals of UpdateNormals for vertices that are not in a surface (yet), which loader threads may call. */
-	void      compute_normals(vertex_array& vertices, buffer<uint32_t> const& indices);
-	vector3   euler_from_matrix(matrix4x4 const& m);
-	void      destroy_animation(animation* a);
+	void compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices);
+	vector3 euler_from_matrix(matrix4x4 const & m);
+	void destroy_animation(animation* a);
 	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (scene/animation.cpp), so it is among those it moves on. */
-	void      note_animated(int handle);
+	void note_animated(int handle);
 	/** Set once a surface got a skin or an .md2 model was loaded: the next RenderWorld builds the pipelines that pose them on the GPU
 	 *  (graphics/pose.cpp), so that the frame that first draws one (often much later, such as a copy that walks into view) does not. */
-	inline std::atomic<bool> posed_models_made{ false };
-	void      destroy_md2(md2_state* s);
-	void      destroy_pending_keys(anim_node* n);
+	inline std::atomic<bool> posed_models_made{false};
+	void destroy_md2(md2_state* s);
+	void destroy_pending_keys(anim_node* n);
 	/** The turn of euler angles as a rotation matrix (3x3, columns), and of such a matrix as a quaternion of w, x, y and z. */
-	matrix3x3  euler_to_rotation(vector3 euler);
-	quaternion rotation_to_quaternion(matrix3x3 const& rotation);
-	md2_state* clone_md2(md2_state const& s);
+	matrix3x3 euler_to_rotation(vector3 euler);
+	quaternion rotation_to_quaternion(matrix3x3 const & rotation);
+	md2_state* clone_md2(md2_state const & s);
+
 	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics/pose.cpp). */
 	struct md2_pose {
-		const void*  data = nullptr; // The frames of the file, which the copies of the model share.
-		const float* positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.
-		uint32_t     frames = 0, vertices = 0;
-		bool         from = false; // The first pose is the one a change of animation started from (from_positions), not frame_a.
-		const float* from_positions = nullptr, *from_normals = nullptr;
-		uint32_t     from_serial = 0;
-		uint32_t     frame_a = 0, frame_b = 0;
-		float        blend = 0;
-		uint32_t*    pose_version = nullptr; // See track_pose.
+		const void* data = nullptr; // The frames of the file, which the copies of the model share.
+		const float *positions = nullptr, *normals = nullptr; // For every frame, for every vertex: x, y, z.
+		uint32_t frames = 0, vertices = 0;
+		bool from = false; // The first pose is the one a change of animation started from (from_positions), not frame_a.
+		const float *from_positions = nullptr, *from_normals = nullptr;
+		uint32_t from_serial = 0;
+		uint32_t frame_a = 0, frame_b = 0;
+		float blend = 0;
+		uint32_t* pose_version = nullptr; // See track_pose.
 	};
-	bool      md2_shown_pose(entity const& e, md2_pose& out);
+
+	bool md2_shown_pose(entity const & e, md2_pose& out);
 	/** Moves the animation of an .md2 model on by some frames. */
-	void      md2_animate(int handle, float elapsed);
+	void md2_animate(int handle, float elapsed);
 	/** Writes the pose that an .md2 model shows into its surface (see realize_pose). */
-	void      md2_pose_vertices(surface& s, md2_state& m);
+	void md2_pose_vertices(surface& s, md2_state& m);
 	/** Whether a triangle of the pose that the .md2 model of a surface shows (pose_pending) may have an edge longer than the square root of
 	 *  limit, from the longest edges of its two poses. False means none has. */
-	bool      md2_pose_may_have_long_edges(surface const& s, float limit);
-	void      destroy_skin(skin_data* s);
-	skin_data* clone_skin(skin_data const& s);
+	bool md2_pose_may_have_long_edges(surface const & s, float limit);
+	void destroy_skin(skin_data* s);
+	skin_data* clone_skin(skin_data const & s);
 	// A copy of the animation for a copy of the model: pairs of what an entity was and is now.
-	animation* clone_animation(animation const& a, buffer<int> const& was, buffer<int> const& now);
+	animation* clone_animation(animation const & a, buffer<int> const & was, buffer<int> const & now);
 
 	/** Whether the cell of a terrain at x, z is split into its two triangles from its corner at x, z to the one at x + 1, z + 1 (else from
 	 *  x + 1, z to x, z + 1). Like the original, whose terrains are a binary tree of triangles that halve at the middle of their long edge:
 	 *  at full detail that splits the cells in a checkerboard. Drawing, collisions and picks all use these triangles. */
-	inline bool terrain_cell_splits_main(int x, int z)
-	{
+	inline bool terrain_cell_splits_main(int x, int z) {
 		return ((x + z) & 1) == 0;
 	}
 
@@ -1197,20 +1246,20 @@ namespace bb {
 	void update_terrain(entity& e);
 
 	/** Calls the function for every visible entity of the given type (see is_type: MESH stands for everything that is drawn). */
-	void         for_each_visible(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
+	void for_each_visible(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
 	/** The same in the order of the tree, like the original walks it: an entity, then its children in the order they became
-	    children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
-	    original takes them in the order they were made or lost their parent. */
-	void         for_each_visible_in_tree(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
+		children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
+		original takes them in the order they were made or lost their parent. */
+	void for_each_visible_in_tree(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
 	/** Hides or shows an entity like HideEntity and ShowEntity, for the loaders. Whatever changes entity::hidden or entity::parent
-	    goes through here, HideEntity, ShowEntity or EntityParent, as the scans for visible entities keep their own copy of both. */
-	void         set_entity_hidden(int handle, bool hidden);
+		goes through here, HideEntity, ShowEntity or EntityParent, as the scans for visible entities keep their own copy of both. */
+	void set_entity_hidden(int handle, bool hidden);
 	/** For a scan of its own over visible entities (the spatial grid): a new scan number, and whether an entity and all of its parents
-	    are shown, which works out each parent once per scan. */
-	uint32_t     begin_visibility_scan();
-	bool         entity_shown(int handle, uint32_t scan);
+		are shown, which works out each parent once per scan. */
+	uint32_t begin_visibility_scan();
+	bool entity_shown(int handle, uint32_t scan);
 	/** Whether an entity has a parent, without reading the entity. */
-	bool         entity_has_parent(int handle);
+	bool entity_has_parent(int handle);
 
 	// The spatial grid (scene/grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
 	// It has to be told about everything that can change where a mesh is or what the renderer remembers about it.
@@ -1222,16 +1271,16 @@ namespace bb {
 	void grid_end_frame();
 	// The entities that were touched (entity_moved, made or freed) since the pick tree last looked, each once, so that a pick checks
 	// only those for changes instead of every entity. Only kept while the tree wants it (pick_touch_tracking).
-	extern bool            pick_touch_tracking;
-	extern buffer<int>     pick_touched_list;
+	extern bool pick_touch_tracking;
+	extern buffer<int> pick_touched_list;
 	extern buffer<uint8_t> pick_touched_flags;
 	// The same for the bodies of the physics library that picks polygons (collision/pick_physics.cpp), which look at other times than the tree and
 	// so keep a list of their own. Only kept once the bodies were made (body_touch_tracking).
-	extern bool            body_touch_tracking;
-	extern buffer<int>     body_touched_list;
+	extern bool body_touch_tracking;
+	extern buffer<int> body_touched_list;
 	extern buffer<uint8_t> body_touched_flags;
-	inline void touched_into(buffer<int>& list, buffer<uint8_t>& flags, int handle)
-	{
+
+	inline void touched_into(buffer<int>& list, buffer<uint8_t>& flags, int handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		while (flags.size <= index) {
 			flags.push(0);
@@ -1241,8 +1290,8 @@ namespace bb {
 			list.push(handle);
 		}
 	}
-	inline void pick_touched(int handle)
-	{
+
+	inline void pick_touched(int handle) {
 		if (pick_touch_tracking) {
 			touched_into(pick_touched_list, pick_touched_flags, handle);
 		}
@@ -1255,8 +1304,7 @@ namespace bb {
 	 * entity_moved without telling the picks: only for an entity with nothing in its tree that can be picked (pick_count 0), such as
 	 * the bones of an animated model (apply_pose).
 	 */
-	inline void entity_moved_unpicked(int handle)
-	{
+	inline void entity_moved_unpicked(int handle) {
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
 			if (flags & 1) {
@@ -1270,8 +1318,7 @@ namespace bb {
 	}
 
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
-	inline void entity_moved(int handle)
-	{
+	inline void entity_moved(int handle) {
 		pick_touched(handle);
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
@@ -1284,6 +1331,7 @@ namespace bb {
 			}
 		}
 	}
+
 	void grid_entity_added(int handle, entity_type type);
 	void grid_entity_removed(int handle, entity_type type);
 	void grid_type_changed(int handle, entity_type was, entity_type now);
@@ -1293,6 +1341,5 @@ namespace bb {
 	 * planes are those of the camera, relative to the origin. If outside is not null, it is asked about every mesh that was
 	 * skipped (in debug programs), and has to say whether it can really not be seen.
 	 */
-	bool         grid_visit(const vector4* planes, vector3 const& origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user,
-							bool (*outside)(int handle, entity& e, void* user));
+	bool grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user, bool (*outside)(int handle, entity& e, void* user));
 } // namespace bb

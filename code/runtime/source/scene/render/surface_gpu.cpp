@@ -13,14 +13,14 @@
 // The buffers of surfaces on the GPU: their vertices and indices, uploaded through staging buffers or written in place, the
 // buffers that loader threads make ahead, the buffers of wide lines, and the moves of defragmentation.
 
-#include "scene/render/internal.hpp"
-#include "core/memory.h"
-#include "core/parallel.hpp"
-#include <mutex>
-#include <vector>
 #include <algorithm>
+#include <mutex>
 #include <unordered_map>
 #include <utility>
+#include <vector>
+#include "core/memory.h"
+#include "core/parallel.hpp"
+#include "scene/render/internal.hpp"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
@@ -35,26 +35,24 @@ namespace bb::gfx {
 	static surface_gpu* surface_list = nullptr;
 
 	// Buffers that loader threads made and no surface has taken yet, which are destroyed with the others when the window closes.
-	static std::mutex   prebuilt_lock;
+	static std::mutex prebuilt_lock;
 	static surface_gpu* prebuilt_list = nullptr;
 
 	// Gives the buffers of the wide lines of a surface (wide_shape) to the graveyard, as the draws that wait can still use them.
-	static void release_wide(surface_gpu* gpu)
-	{
+	static void release_wide(surface_gpu* gpu) {
 		if (!gpu->wide) {
 			return;
 		}
-		for (rhi::gpu_buffer* buffer : { &gpu->wide->vertices, &gpu->wide->indices }) {
+		for (rhi::gpu_buffer* buffer : {&gpu->wide->vertices, &gpu->wide->indices}) {
 			if (*buffer) {
-				graveyard.push({ buffer->vk, buffer->allocation });
+				graveyard.push({buffer->vk, buffer->allocation});
 			}
 		}
 		delete gpu->wide;
 		gpu->wide = nullptr;
 	}
 
-	void release_surface_gpu(surface_gpu* gpu)
-	{
+	void release_surface_gpu(surface_gpu* gpu) {
 		if (!gpu) {
 			return;
 		}
@@ -68,14 +66,14 @@ namespace bb::gfx {
 		}
 		// Things that were asked to be drawn can still use it, so it is only destroyed once they have been drawn.
 		if (gpu->vertex_buffer) {
-			graveyard.push({ gpu->vertex_buffer.vk, gpu->vertex_buffer.allocation });
+			graveyard.push({gpu->vertex_buffer.vk, gpu->vertex_buffer.allocation});
 		}
 		if (gpu->index_buffer) {
-			graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
+			graveyard.push({gpu->index_buffer.vk, gpu->index_buffer.allocation});
 		}
 		for (surface_gpu::spare_vertices& spare : gpu->spares) {
 			if (spare.buffer) {
-				graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
+				graveyard.push({spare.buffer.vk, spare.buffer.allocation});
 			}
 		}
 		release_wide(gpu);
@@ -84,25 +82,22 @@ namespace bb::gfx {
 	}
 
 	// Whether the GPU is done with a buffer that draws of that flush used (no_flush: none did).
-	static bool buffer_is_free(uint32_t used_by_flush)
-	{
+	static bool buffer_is_free(uint32_t used_by_flush) {
 		return (used_by_flush == no_flush) || ((used_by_flush != flush_number) && flush_is_done(used_by_flush));
 	}
 
 	// Spares that were not taken again for this many flushes (a surface that stopped changing) are given back.
 	constexpr uint32_t spare_lifetime = 240;
 
-	static void drop_spare(surface_gpu::spare_vertices& spare)
-	{
+	static void drop_spare(surface_gpu::spare_vertices& spare) {
 		if (spare.buffer) {
-			graveyard.push({ spare.buffer.vk, spare.buffer.allocation });
+			graveyard.push({spare.buffer.vk, spare.buffer.allocation});
 		}
 		spare = surface_gpu::spare_vertices();
 	}
 
 	// Gives back the spares of the surfaces that stopped changing. Called now and then, not every flush: it walks every surface.
-	static void drop_old_spares()
-	{
+	static void drop_old_spares() {
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			for (surface_gpu::spare_vertices& spare : gpu->spares) {
 				if (spare.buffer && (flush_number - spare.parked > spare_lifetime)) {
@@ -120,21 +115,22 @@ namespace bb::gfx {
 	namespace mesh_staging_state {
 		struct chunk {
 			rhi::gpu_buffer buffer;
-			uint64_t        used          = 0;
-			uint32_t        used_by_flush = no_flush;
+			uint64_t used = 0;
+			uint32_t used_by_flush = no_flush;
 		};
+
 		struct write {
-			uint64_t         source, destination;
+			uint64_t source, destination;
 			rhi::buffer_copy region;
 		};
+
 		static std::vector<chunk> chunks;
 		static std::vector<write> writes; // In the order they were made: a later one to the same bytes wins.
-		constexpr uint64_t        chunk_size = 4u << 20;
+		constexpr uint64_t chunk_size = 4u << 20;
 	} // namespace mesh_staging_state
 
 	// Makes a vertex or index buffer of a surface on the thread of the program.
-	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage)
-	{
+	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage) {
 		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics/triangle_sort.cpp).
 		if (rhi::mesh_staging()) {
 			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
@@ -145,8 +141,7 @@ namespace bb::gfx {
 
 	// Where the CPU writes size bytes that go to offset in a mesh buffer: its mapping, or a place in a staging buffer that is copied over
 	// before the flush draws (the buffer is not read by the GPU now: it is new, a spare that the GPU is done with, or free, see upload_surface).
-	static void* mesh_target(rhi::gpu_buffer& buffer, uint64_t offset, uint64_t size)
-	{
+	static void* mesh_target(rhi::gpu_buffer& buffer, uint64_t offset, uint64_t size) {
 		using namespace mesh_staging_state;
 		if (buffer.mapped) {
 			return rhi::mesh_write(buffer, offset, size); // The mapping, or on Direct3D 11 a place that the GPU copies over before the draws read the buffer.
@@ -158,11 +153,11 @@ namespace bb::gfx {
 				const uint64_t at = (c.used + bb::vertex_alignment - 1) & ~uint64_t(bb::vertex_alignment - 1);
 				if (at + size <= c.buffer.size) {
 					c.used = at;
-					take   = &c;
+					take = &c;
 					break;
 				}
 			} else if (!take && (size <= c.buffer.size) && buffer_is_free(c.used_by_flush)) {
-				take       = &c; // Free, but one that this flush uses already and has room is better.
+				take = &c; // Free, but one that this flush uses already and has room is better.
 				take->used = 0;
 			}
 		}
@@ -172,14 +167,15 @@ namespace bb::gfx {
 			rhi::create_buffer(take->buffer, std::max(size, chunk_size), rhi::transfer_source, rhi::memory::mapped);
 		}
 		take->used_by_flush = flush_number;
-		const uint64_t at   = take->used;
+		const uint64_t at = take->used;
 		take->used += size;
-		writes.push_back({ take->buffer.vk, buffer.vk, { at, offset, size } });
+		writes.push_back({
+			take->buffer.vk, buffer.vk, {at, offset, size}
+		});
 		return static_cast<uint8_t*>(take->buffer.mapped) + at;
 	}
 
-	void record_mesh_writes()
-	{
+	void record_mesh_writes() {
 		using namespace mesh_staging_state;
 		if (writes.empty()) {
 			return;
@@ -192,9 +188,9 @@ namespace bb::gfx {
 			const uint64_t source = writes[i].source, destination = writes[i].destination;
 			regions.clear();
 			for (; (i < writes.size()) && (writes[i].source == source) && (writes[i].destination == destination); i++) {
-				rhi::buffer_copy const& r      = writes[i].region;
-				auto&                   ranges = written[destination];
-				for (auto const& range : ranges) {
+				rhi::buffer_copy const & r = writes[i].region;
+				auto& ranges = written[destination];
+				for (auto const & range : ranges) {
 					if ((r.dst_offset < range.second) && (range.first < r.dst_offset + r.size)) {
 						if (!regions.empty()) {
 							rhi::copy_buffer(source, destination, regions.data(), uint32_t(regions.size()));
@@ -205,7 +201,7 @@ namespace bb::gfx {
 						break;
 					}
 				}
-				written[destination].push_back({ r.dst_offset, r.dst_offset + r.size });
+				written[destination].push_back({r.dst_offset, r.dst_offset + r.size});
 				regions.push_back(r);
 			}
 			if (source && destination && !regions.empty()) {
@@ -216,13 +212,12 @@ namespace bb::gfx {
 	}
 
 	// Gives back the staging buffers that the flushes stopped using, and the big ones that a large upload made.
-	static void drop_old_staging()
-	{
+	static void drop_old_staging() {
 		using namespace mesh_staging_state;
 		for (size_t i = 0; i < chunks.size();) {
 			chunk& c = chunks[i];
 			if (buffer_is_free(c.used_by_flush) && ((c.buffer.size > chunk_size) || (flush_number - c.used_by_flush > spare_lifetime))) {
-				graveyard.push({ c.buffer.vk, c.buffer.allocation });
+				graveyard.push({c.buffer.vk, c.buffer.allocation});
 				chunks[i] = chunks.back();
 				chunks.pop_back();
 			} else {
@@ -231,8 +226,7 @@ namespace bb::gfx {
 		}
 	}
 
-	void surface_buffers_flushed()
-	{
+	void surface_buffers_flushed() {
 		flush_number = flush_after(flush_number); // What was recorded has been drawn, so its buffers can be filled again.
 		mesh_staging_state::writes.clear(); // Recorded, or dropped with the frame when the device was lost.
 		if ((flush_number % 64) == 0) {
@@ -241,8 +235,7 @@ namespace bb::gfx {
 		}
 	}
 
-	void destroy_surface_buffers()
-	{
+	void destroy_surface_buffers() {
 		for (mesh_staging_state::chunk& c : mesh_staging_state::chunks) {
 			rhi::destroy_buffer(c.buffer);
 		}
@@ -274,14 +267,13 @@ namespace bb::gfx {
 			}
 			// A surface that goes on (the device was lost) makes new buffers from its vertices when it is drawn next.
 			gpu->vertex_capacity = gpu->index_capacity = gpu->index_count = gpu->vertex_count = 0;
-			gpu->used_by_flush  = no_flush;
+			gpu->used_by_flush = no_flush;
 		}
 	}
 
 	// The size of a vertex buffer for that many vertices, and where the second set of texture coordinates goes in it: after the vertices,
 	// at a cache line (bb::vertex_alignment). Without a second set it is only the vertices.
-	static uint64_t vertex_buffer_size(uint32_t capacity, bool second, uint64_t& second_offset)
-	{
+	static uint64_t vertex_buffer_size(uint32_t capacity, bool second, uint64_t& second_offset) {
 		uint64_t main = uint64_t(capacity) * sizeof(bb::vertex3d);
 		if (!second) {
 			second_offset = 0;
@@ -292,18 +284,16 @@ namespace bb::gfx {
 	}
 
 	// Makes sure the GPU has the current geometry of the surface.
-	void* surface_prebuild(const bb::vertex3d* vertices, const bb::vertex3d_second* second, uint32_t vertex_count, const uint32_t* indices, uint32_t index_count)
-	{
+	void* surface_prebuild(const bb::vertex3d* vertices, const bb::vertex3d_second* second, uint32_t vertex_count, const uint32_t* indices, uint32_t index_count) {
 		// Any thread: the buffers are made by the backend, which holds what it needs for as long as this runs (see close_prebuild).
 		if (!vertex_count || !index_count) {
 			return nullptr;
 		}
-		surface_gpu* gpu     = new surface_gpu();
+		surface_gpu* gpu = new surface_gpu();
 		gpu->vertex_capacity = vertex_count + vertex_count / 4 + 16;
-		gpu->index_capacity  = index_count + index_count / 4 + 48;
+		gpu->index_capacity = index_count + index_count / 4 + 48;
 		uint64_t vertex_bytes = vertex_buffer_size(gpu->vertex_capacity, second != nullptr, gpu->second_offset);
-		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::buffer_usage(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh)
-			|| !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::buffer_usage(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
+		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::buffer_usage(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh) || !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::buffer_usage(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
 			rhi::destroy_buffer_any_thread(gpu->vertex_buffer);
 			delete gpu;
 			return nullptr;
@@ -326,8 +316,7 @@ namespace bb::gfx {
 	}
 
 	// Takes the buffers out of the list of those that nothing owns yet. False if the window closed in the meantime.
-	static bool prebuilt_detach(surface_gpu* gpu)
-	{
+	static bool prebuilt_detach(surface_gpu* gpu) {
 		std::lock_guard<std::mutex> guard(prebuilt_lock);
 		if (!gpu->vertex_buffer) {
 			return false;
@@ -344,8 +333,7 @@ namespace bb::gfx {
 		return true;
 	}
 
-	void surface_prebuild_drop(void* buffers)
-	{
+	void surface_prebuild_drop(void* buffers) {
 		surface_gpu* gpu = static_cast<surface_gpu*>(buffers);
 		if (!gpu) {
 			return;
@@ -357,8 +345,7 @@ namespace bb::gfx {
 		delete gpu;
 	}
 
-	bool surface_adopt(bb::surface& s, void* buffers)
-	{
+	bool surface_adopt(bb::surface& s, void* buffers) {
 		surface_gpu* gpu = static_cast<surface_gpu*>(buffers);
 		if (!gpu) {
 			return false;
@@ -371,11 +358,11 @@ namespace bb::gfx {
 		if (surface_list) {
 			surface_list->previous = gpu;
 		}
-		surface_list  = gpu;
-		s.gpu         = gpu;
-		s.dirty       = false;
+		surface_list = gpu;
+		s.gpu = gpu;
+		s.dirty = false;
 		s.bound_valid = false;
-		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->uploaded_geometry = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		return true;
 	}
@@ -384,14 +371,13 @@ namespace bb::gfx {
 	// least of all for video memory that the CPU writes over PCIe. Each thread gets at least 4 MiB, so copies below 8 MiB stay on this
 	// thread: a surface of 1.5 MB that a program fills again every frame (text drawn as quads) waited 0.7 ms per frame for the pool, for a
 	// copy that one thread does in a fraction of that.
-	static void copy_vertices(void* to, const void* from, size_t bytes)
-	{
+	static void copy_vertices(void* to, const void* from, size_t bytes) {
 		constexpr size_t grain = 256 * 1024;
-		bb::work_pool&   threads = bb::pool();
-		const uint32_t   chunks  = uint32_t((bytes + grain - 1) / grain);
+		bb::work_pool& threads = bb::pool();
+		const uint32_t chunks = uint32_t((bytes + grain - 1) / grain);
 		threads.split(threads.parts(chunks, 16), chunks, [&](uint32_t, uint32_t first, uint32_t last) {
 			const size_t begin = size_t(first) * grain;
-			const size_t end   = std::min(bytes, size_t(last) * grain);
+			const size_t end = std::min(bytes, size_t(last) * grain);
 			memcpy(static_cast<char*>(to) + begin, static_cast<const char*>(from) + begin, end - begin);
 		});
 	}
@@ -399,20 +385,19 @@ namespace bb::gfx {
 	// Fills a surface that has buffers already, but the GPU may still read them or they are too small. The vertices go to a spare
 	// that the GPU is done with and that is big enough, or to a new buffer, and the buffer that was in use becomes a spare. The index
 	// buffer is kept when the triangles are the same (nothing writes to it), otherwise it is replaced as before.
-	static surface_gpu* refill_surface(bb::surface& s, surface_gpu* gpu, bool unused, bool same_triangles, bool second)
-	{
+	static surface_gpu* refill_surface(bb::surface& s, surface_gpu* gpu, bool unused, bool same_triangles, bool second) {
 		const uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
-		const uint32_t busy  = gpu->used_by_flush;
+		const uint32_t busy = gpu->used_by_flush;
 
 		// The buffer in use becomes a spare, unless it is too small or of the other layout, which nothing would take again.
 		surface_gpu::spare_vertices current;
-		current.buffer        = gpu->vertex_buffer;
-		current.capacity      = gpu->vertex_capacity;
+		current.buffer = gpu->vertex_buffer;
+		current.capacity = gpu->vertex_capacity;
 		current.second_offset = gpu->second_offset;
 		current.used_by_flush = busy;
-		current.parked        = flush_number;
-		gpu->vertex_buffer    = rhi::gpu_buffer();
-		const auto fits = [&](surface_gpu::spare_vertices const& spare) {
+		current.parked = flush_number;
+		gpu->vertex_buffer = rhi::gpu_buffer();
+		const auto fits = [&](surface_gpu::spare_vertices const & spare) {
 			return spare.buffer && (s.vertices.size <= spare.capacity) && (second == (spare.second_offset != 0));
 		};
 
@@ -424,10 +409,10 @@ namespace bb::gfx {
 			}
 		}
 		if (take) {
-			gpu->vertex_buffer   = take->buffer;
+			gpu->vertex_buffer = take->buffer;
 			gpu->vertex_capacity = take->capacity;
-			gpu->second_offset   = take->second_offset;
-			*take                = surface_gpu::spare_vertices();
+			gpu->second_offset = take->second_offset;
+			*take = surface_gpu::spare_vertices();
 		} else {
 			gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
 			create_mesh_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data);
@@ -466,7 +451,7 @@ namespace bb::gfx {
 				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			} else {
 				if (gpu->index_buffer) {
-					graveyard.push({ gpu->index_buffer.vk, gpu->index_buffer.allocation });
+					graveyard.push({gpu->index_buffer.vk, gpu->index_buffer.allocation});
 				}
 				gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
 				create_mesh_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
@@ -475,15 +460,14 @@ namespace bb::gfx {
 		}
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
 		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
-		gpu->index_count             = s.indices.size;
-		gpu->vertex_count            = s.vertices.size;
-		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->index_count = s.indices.size;
+		gpu->vertex_count = s.vertices.size;
+		gpu->uploaded_geometry = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
 		return gpu;
 	}
 
-	surface_gpu* upload_surface(bb::surface& s)
-	{
+	surface_gpu* upload_surface(bb::surface& s) {
 		bb::realize_pose(s); // What is sent are the vertices of the last pose.
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
 			return static_cast<surface_gpu*>(s.gpu);
@@ -501,9 +485,8 @@ namespace bb::gfx {
 		uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
 		// When only what is in the vertices changed since the buffers were filled, the index buffer still has the right triangles. A surface
 		// that was made dirty without a new geometry_version (the renderer's own, see build_plane) is copied whole.
-		const uint32_t changes        = gpu ? bb::geometry_version(s) - gpu->uploaded_geometry : 0;
-		const bool     same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == bb::vertex_version(s) - gpu->uploaded_vertex_version)
-			&& (s.indices.size == gpu->index_count);
+		const uint32_t changes = gpu ? bb::geometry_version(s) - gpu->uploaded_geometry : 0;
+		const bool same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == bb::vertex_version(s) - gpu->uploaded_vertex_version) && (s.indices.size == gpu->index_count);
 		// The GPU may still read it for the flushes that were sent and are not done, and the draws that wait use it as well.
 		bool unused = gpu && buffer_is_free(gpu->used_by_flush);
 		// A surface that gets or loses its second set of texture coordinates gets a new buffer, so that draws of one buffer always read it the same way.
@@ -516,9 +499,9 @@ namespace bb::gfx {
 			if (!same_triangles) {
 				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 			}
-			gpu->index_count             = s.indices.size;
-		gpu->vertex_count            = s.vertices.size;
-			gpu->uploaded_geometry       = bb::geometry_version(s);
+			gpu->index_count = s.indices.size;
+			gpu->vertex_count = s.vertices.size;
+			gpu->uploaded_geometry = bb::geometry_version(s);
 			gpu->uploaded_vertex_version = bb::vertex_version(s);
 			return gpu;
 		}
@@ -534,9 +517,9 @@ namespace bb::gfx {
 		surface_list = gpu;
 		// So does the index buffer: the GPU may still read it for draws that wait, which is fine as nothing writes to it.
 		if (same_triangles) {
-			gpu->index_buffer   = old->index_buffer;
+			gpu->index_buffer = old->index_buffer;
 			gpu->index_capacity = old->index_capacity;
-			old->index_buffer   = rhi::gpu_buffer();
+			old->index_buffer = rhi::gpu_buffer();
 		}
 		release_surface_gpu(old);
 
@@ -554,11 +537,11 @@ namespace bb::gfx {
 			memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
 		}
 
-		gpu->index_count             = s.indices.size;
-		gpu->vertex_count            = s.vertices.size;
-		gpu->uploaded_geometry       = bb::geometry_version(s);
+		gpu->index_count = s.indices.size;
+		gpu->vertex_count = s.vertices.size;
+		gpu->uploaded_geometry = bb::geometry_version(s);
 		gpu->uploaded_vertex_version = bb::vertex_version(s);
-		s.gpu                        = gpu;
+		s.gpu = gpu;
 		return gpu;
 	}
 
@@ -567,8 +550,7 @@ namespace bb::gfx {
 	// by half the width, the first of each pair one way and the second the other (by the number of the vertex, which is why these buffers
 	// have no base vertex). They are made again when the surface's buffers were filled with other vertices since (gpu is what upload_surface
 	// gave for it), null without lines.
-	surface_gpu::wide_lines* wide_shape(bb::surface const& s, surface_gpu* gpu)
-	{
+	surface_gpu::wide_lines* wide_shape(bb::surface const & s, surface_gpu* gpu) {
 		surface_gpu::wide_lines* wide = gpu->wide;
 		if (wide && wide->vertices && (wide->geometry == gpu->uploaded_geometry) && (wide->vertex_version == gpu->uploaded_vertex_version)) {
 			return wide;
@@ -585,8 +567,8 @@ namespace bb::gfx {
 		// the outer ones unless the corner is so sharp that the miter would reach too far out. Then the outer corners stay at the side of
 		// their own line, and a triangle between both pairs fills the cut (a bevel). An end that more lines share can't be joined like that:
 		// each of them goes on by half the width there.
-		const uint32_t*       index = s.indices.data;
-		const uint32_t        none  = 0xFFFFFFFFu;
+		const uint32_t* index = s.indices.data;
+		const uint32_t none = 0xFFFFFFFFu;
 		std::vector<uint32_t> uses(s.vertices.size, 0), first(s.vertices.size, none), second_line(s.vertices.size, none), pair(s.vertices.size, none);
 		for (uint32_t i = 0; i < lines * 2; i++) {
 			const uint32_t v = index[i];
@@ -597,7 +579,9 @@ namespace bb::gfx {
 				second_line[v] = i / 2;
 			}
 		}
-		auto     joins = [&](uint32_t v) { return (uses[v] == 2) && (second_line[v] != first[v]); };
+		auto joins = [&](uint32_t v) {
+			return (uses[v] == 2) && (second_line[v] != first[v]);
+		};
 		uint32_t count = 0, joints = 0;
 		for (uint32_t v = 0; v < s.vertices.size; v++) {
 			if (joins(v)) {
@@ -618,23 +602,25 @@ namespace bb::gfx {
 		}
 
 		const bool has_second = s.has_second;
-		uint64_t   main_size  = uint64_t(count) * sizeof(bb::vertex3d_wide);
-		wide->second_offset   = has_second ? (main_size + bb::vertex_alignment - 1) / bb::vertex_alignment * bb::vertex_alignment : 0;
+		uint64_t main_size = uint64_t(count) * sizeof(bb::vertex3d_wide);
+		wide->second_offset = has_second ? (main_size + bb::vertex_alignment - 1) / bb::vertex_alignment * bb::vertex_alignment : 0;
 		rhi::create_buffer(wide->vertices, has_second ? wide->second_offset + uint64_t(count) * sizeof(bb::vertex3d_second) : main_size, rhi::vertex_data, rhi::memory::mesh);
 		const uint32_t index_count = (lines + joints) * 6;
 		rhi::create_buffer(wide->indices, uint64_t(index_count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
-		bb::vertex3d_wide*   vertices = static_cast<bb::vertex3d_wide*>(wide->vertices.mapped);
-		bb::vertex3d_second* seconds  = has_second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
-		uint32_t*            indices  = static_cast<uint32_t*>(wide->indices.mapped);
+		bb::vertex3d_wide* vertices = static_cast<bb::vertex3d_wide*>(wide->vertices.mapped);
+		bb::vertex3d_second* seconds = has_second ? reinterpret_cast<bb::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
+		uint32_t* indices = static_cast<uint32_t*>(wide->indices.mapped);
 
-		auto far_end = [&](uint32_t line, uint32_t v) { return (index[line * 2] == v) ? index[line * 2 + 1] : index[line * 2]; };
-		auto put     = [&](uint32_t at, uint32_t v, uint32_t previous, uint32_t next, float join) {
-			bb::vertex3d const& p = s.vertices.data[previous];
-			bb::vertex3d const& n = s.vertices.data[next];
+		auto far_end = [&](uint32_t line, uint32_t v) {
+			return (index[line * 2] == v) ? index[line * 2 + 1] : index[line * 2];
+		};
+		auto put = [&](uint32_t at, uint32_t v, uint32_t previous, uint32_t next, float join) {
+			bb::vertex3d const & p = s.vertices.data[previous];
+			bb::vertex3d const & n = s.vertices.data[next];
 			for (uint32_t k = 0; k < 2; k++) {
 				bb::vertex3d_wide& out = vertices[at + k];
-				out.vertex             = s.vertices.data[v];
-				out.vertex.w           = join;
+				out.vertex = s.vertices.data[v];
+				out.vertex.w = join;
 				out.previous[0] = p.x, out.previous[1] = p.y, out.previous[2] = p.z;
 				out.next[0] = n.x, out.next[1] = n.y, out.next[2] = n.z;
 				if (seconds) {
@@ -666,9 +652,9 @@ namespace bb::gfx {
 		for (uint32_t line = 0; line < lines; line++) {
 			uint32_t corners[2][2]; // [end][left, right] of the way from the first end to the second.
 			for (uint32_t e = 0; e < 2; e++) {
-				const uint32_t v      = index[line * 2 + e];
-				const bool     miter  = joins(v);
-				const uint32_t at     = (own_pairs[line * 2 + e] != none) ? own_pairs[line * 2 + e] : (pair[v] + ((miter && (first[v] != line)) ? 2 : 0));
+				const uint32_t v = index[line * 2 + e];
+				const bool miter = joins(v);
+				const uint32_t at = (own_pairs[line * 2 + e] != none) ? own_pairs[line * 2 + e] : (pair[v] + ((miter && (first[v] != line)) ? 2 : 0));
 				// Whether the second corner of the pair is to the left of the way from the first end to the second.
 				bool left = (e == 0);
 				if (miter) {
@@ -692,8 +678,8 @@ namespace bb::gfx {
 				out += 6;
 			}
 		}
-		wide->index_count    = index_count;
-		wide->geometry       = gpu->uploaded_geometry;
+		wide->index_count = index_count;
+		wide->geometry = gpu->uploaded_geometry;
 		wide->vertex_version = gpu->uploaded_vertex_version;
 		return wide;
 	}
@@ -704,20 +690,19 @@ namespace bb::gfx {
 	namespace mesh_defrag_state {
 		struct owner {
 			surface_gpu* gpu;
-			int          which; // 0 vertices, 1 indices.
+			int which; // 0 vertices, 1 indices.
 		};
-		static std::unordered_map<uint64_t, owner>      owners;
-		static std::vector<owner>                       moved_in_pass;
-		static uint32_t                                 moved = 0;
 
-		static rhi::gpu_buffer& buffer_of(owner const& o)
-		{
+		static std::unordered_map<uint64_t, owner> owners;
+		static std::vector<owner> moved_in_pass;
+		static uint32_t moved = 0;
+
+		static rhi::gpu_buffer& buffer_of(owner const & o) {
 			return (o.which == 0) ? o.gpu->vertex_buffer : o.gpu->index_buffer;
 		}
 	} // namespace mesh_defrag_state
 
-	void mesh_defrag_begin()
-	{
+	void mesh_defrag_begin() {
 		using namespace mesh_defrag_state;
 		owners.clear();
 		moved_in_pass.clear();
@@ -727,7 +712,7 @@ namespace bb::gfx {
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			// A buffer that the device lost has no handle.
 			for (int which = 0; which < 2; which++) {
-				owner o = { gpu, which };
+				owner o = {gpu, which};
 				rhi::gpu_buffer& buffer = buffer_of(o);
 				if (buffer && buffer.allocation && buffer.mapped) {
 					owners[buffer.allocation] = o;
@@ -736,8 +721,7 @@ namespace bb::gfx {
 		}
 	}
 
-	bool mesh_defrag_move(uint64_t source, uint64_t destination)
-	{
+	bool mesh_defrag_move(uint64_t source, uint64_t destination) {
 		using namespace mesh_defrag_state;
 		auto found = owners.find(source);
 		if (found == owners.end() || !rhi::move_buffer(buffer_of(found->second), destination)) {
@@ -748,18 +732,16 @@ namespace bb::gfx {
 	}
 
 	// The allocations have their new memory once the pass is over: that is where the surfaces write to from now on.
-	void mesh_defrag_pass_done()
-	{
+	void mesh_defrag_pass_done() {
 		using namespace mesh_defrag_state;
-		for (owner const& o : moved_in_pass) {
+		for (owner const & o : moved_in_pass) {
 			rhi::buffer_moved(buffer_of(o));
 			moved++;
 		}
 		moved_in_pass.clear();
 	}
 
-	uint32_t mesh_defrag_end()
-	{
+	uint32_t mesh_defrag_end() {
 		using namespace mesh_defrag_state;
 		uint32_t count = moved;
 		owners.clear();

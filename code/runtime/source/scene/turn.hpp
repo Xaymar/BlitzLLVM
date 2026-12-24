@@ -18,7 +18,6 @@
 #pragma once
 
 #include <math.h>
-
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
 #include "math/vector.hpp"
@@ -34,30 +33,30 @@ namespace bb {
 		constexpr float radians_to_degrees = 1 / degrees_to_radians;
 
 		/** Quat::operator*: a then b, both in the space of a (TurnEntity in the entity's space is current * by). */
-		[[gnu::always_inline]] inline quaternion product(quaternion a, quaternion b)
-		{
+		[[gnu::always_inline]]
+		inline quaternion product(quaternion a, quaternion b) {
 			// Quat( w*q.w-v.dot(q.v),q.v.cross(v)+q.v*w+v*q.w ) with this = a and q = b.
 			float dot = a.x * b.x + a.y * b.y + a.z * b.z;
 			float cx = b.y * a.z - b.z * a.y, cy = b.z * a.x - b.x * a.z, cz = b.x * a.y - b.y * a.x;
-			return { .x = cx + b.x * a.w + a.x * b.w, .y = cy + b.y * a.w + a.y * b.w, .z = cz + b.z * a.w + a.z * b.w, .w = a.w * b.w - dot };
+			return {.x = cx + b.x * a.w + a.x * b.w, .y = cy + b.y * a.w + a.y * b.w, .z = cz + b.z * a.w + a.z * b.w, .w = a.w * b.w - dot};
 		}
 
 		/** Quat::operator- (unary): the turn back. */
-		[[gnu::always_inline]] inline quaternion inverse(quaternion q)
-		{
-			return { .x = -q.x, .y = -q.y, .z = -q.z, .w = q.w };
+		[[gnu::always_inline]]
+		inline quaternion inverse(quaternion q) {
+			return {.x = -q.x, .y = -q.y, .z = -q.z, .w = q.w};
 		}
 
 		/** Quat::normalized: what Entity::setLocalRotation keeps. */
-		[[gnu::always_inline]] inline quaternion normalized(quaternion q)
-		{
+		[[gnu::always_inline]]
+		inline quaternion normalized(quaternion q) {
 			float length = sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
-			return { .x = q.x / length, .y = q.y / length, .z = q.z / length, .w = q.w / length };
+			return {.x = q.x / length, .y = q.y / length, .z = q.z / length, .w = q.w / length};
 		}
 
 		/** Matrix(const Quat&): the axes the turn gives +X, +Y and +Z as the columns of a 3x3 matrix. */
-		[[gnu::always_inline]] inline matrix3x3 matrix(quaternion q)
-		{
+		[[gnu::always_inline]]
+		inline matrix3x3 matrix(quaternion q) {
 			float xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
 			float xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
 			float wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
@@ -76,8 +75,8 @@ namespace bb {
 
 		// The cosine and sine of half an angle. A turn about a single axis (TurnEntity e, 0, 1, 0) has two angles of 0, which need no
 		// call: sinf(+-0) is +-0 and cosf(+-0) is 1, so the result is the same.
-		[[gnu::always_inline]] inline void half_angle(float half, float& c, float& s)
-		{
+		[[gnu::always_inline]]
+		inline void half_angle(float half, float& c, float& s) {
 			if (half == 0.0f) {
 				c = 1.0f;
 				s = half;
@@ -88,50 +87,45 @@ namespace bb {
 		}
 
 		/** rotationQuat of the original, from angles in degrees (as RotateEntity and TurnEntity take them): yaw * pitch * roll. */
-		inline quaternion from_angles(float pitch, float yaw, float roll)
-		{
+		inline quaternion from_angles(float pitch, float yaw, float roll) {
 			float p = pitch * degrees_to_radians, y = yaw * degrees_to_radians, r = roll * degrees_to_radians;
 			float cp, sp, cy, sy, cr, sr;
 			half_angle(p / -2, cp, sp); // pitchQuat
-			half_angle(y / 2, cy, sy);  // yawQuat
+			half_angle(y / 2, cy, sy); // yawQuat
 			half_angle(r / -2, cr, sr); // rollQuat
-			quaternion q = product({ .x = 0, .y = sy, .z = 0, .w = cy }, { .x = sp, .y = 0, .z = 0, .w = cp });
-			return product(q, { .x = 0, .y = 0, .z = sr, .w = cr });
+			quaternion q = product({.x = 0, .y = sy, .z = 0, .w = cy}, {.x = sp, .y = 0, .z = 0, .w = cp});
+			return product(q, {.x = 0, .y = 0, .z = sr, .w = cr});
 		}
 
 		/** quatPitch, quatYaw and quatRoll of the original, in degrees: the pitch and yaw of the turned +Z axis (Quat::k), and the roll
-		    of the matrix (matrixRoll). */
-		inline float pitch_of(quaternion q)
-		{
+			of the matrix (matrixRoll). */
+		inline float pitch_of(quaternion q) {
 			float xz = q.x * q.z, wy = q.w * q.y, yz = q.y * q.z, wx = q.w * q.x, xx = q.x * q.x, yy = q.y * q.y;
 			float kx = 2 * (xz - wy), ky = 2 * (yz + wx), kz = 1 - 2 * (xx + yy);
 			return -atan2f(ky, sqrtf(kx * kx + kz * kz)) * radians_to_degrees;
 		}
 
-		inline float yaw_of(quaternion q)
-		{
+		inline float yaw_of(quaternion q) {
 			float xz = q.x * q.z, wy = q.w * q.y, xx = q.x * q.x, yy = q.y * q.y;
 			float kx = 2 * (xz - wy), kz = 1 - 2 * (xx + yy);
 			return -atan2f(kx, kz) * radians_to_degrees;
 		}
 
-		inline float roll_of(quaternion q)
-		{
+		inline float roll_of(quaternion q) {
 			float xx = q.x * q.x, zz = q.z * q.z, xy = q.x * q.y, wz = q.w * q.z;
 			return atan2f(2 * (xy - wz), 1 - 2 * (xx + zz)) * radians_to_degrees;
 		}
 
 		/** matrixQuat of the original: the turn of a matrix whose columns are the axes, which may be scaled (made orthogonal first,
-		    like Matrix::orthogonalize). */
-		inline quaternion from_matrix(matrix3x3 const& m)
-		{
-			vector3 i, j = { m[3], m[4], m[5] }, k = { m[6], m[7], m[8] };
-			float   length = sqrtf(k.x * k.x + k.y * k.y + k.z * k.z);
-			k              = { k.x / length, k.y / length, k.z / length };
-			i              = { j.y * k.z - j.z * k.y, j.z * k.x - j.x * k.z, j.x * k.y - j.y * k.x };
-			length         = sqrtf(i.x * i.x + i.y * i.y + i.z * i.z);
-			i              = { i.x / length, i.y / length, i.z / length };
-			j              = { k.y * i.z - k.z * i.y, k.z * i.x - k.x * i.z, k.x * i.y - k.y * i.x };
+			like Matrix::orthogonalize). */
+		inline quaternion from_matrix(matrix3x3 const & m) {
+			vector3 i, j = {m[3], m[4], m[5]}, k = {m[6], m[7], m[8]};
+			float length = sqrtf(k.x * k.x + k.y * k.y + k.z * k.z);
+			k = {k.x / length, k.y / length, k.z / length};
+			i = {j.y * k.z - j.z * k.y, j.z * k.x - j.x * k.z, j.x * k.y - j.y * k.x};
+			length = sqrtf(i.x * i.x + i.y * i.y + i.z * i.z);
+			i = {i.x / length, i.y / length, i.z / length};
+			j = {k.y * i.z - k.z * i.y, k.z * i.x - k.x * i.z, k.x * i.y - k.y * i.x};
 			float t = i.x + j.y + k.z, w, x, y, z;
 			if (t > 0.000001f) {
 				t = sqrtf(t + 1) * 2;
@@ -158,17 +152,18 @@ namespace bb {
 				z = t / 4;
 				w = (j.x - i.y) / t;
 			}
-			return { .x = x, .y = y, .z = z, .w = w };
+			return {.x = x, .y = y, .z = z, .w = w};
 		}
 
 		/** The turn of the usual convention (quaternion_from_rotation, rotation_from_quaternion, the physics library) as one of the
-		    original's, and back: the conjugate. */
-		[[gnu::always_inline]] inline quaternion from_usual(quaternion q)
-		{
+			original's, and back: the conjugate. */
+		[[gnu::always_inline]]
+		inline quaternion from_usual(quaternion q) {
 			return inverse(q);
 		}
-		[[gnu::always_inline]] inline quaternion to_usual(quaternion q)
-		{
+
+		[[gnu::always_inline]]
+		inline quaternion to_usual(quaternion q) {
 			return inverse(q);
 		}
 	} // namespace turn

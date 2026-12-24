@@ -13,21 +13,21 @@
 
 // Meshes and surfaces: making them, changing them and looking at them.
 
-#include "core/compatibility.h"
-#include "core/environment.h"
-#include "scene/internal.hpp"
-#include "scene/animation_internal.hpp"
-#include "scene/blend_shapes.hpp"
-#include "kernels/mesh_geometry.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include "core/compatibility.h"
+#include "core/environment.h"
+#include "kernels/mesh_geometry.hpp"
+#include "scene/animation_internal.hpp"
+#include "scene/blend_shapes.hpp"
+#include "scene/internal.hpp"
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && (_M_IX86_FP >= 1))
-#include <xmmintrin.h>
+	#include <xmmintrin.h>
 #elif defined(__ARM_NEON) || defined(_M_ARM64)
-#include <arm_neon.h>
+	#include <arm_neon.h>
 #endif
 
 using namespace bb;
@@ -38,10 +38,9 @@ namespace bb::scene {
 	////////////////////////////////////////////////////////////////////////////
 	// Meshes
 	////////////////////////////////////////////////////////////////////////////
-	int new_surface(int mesh_handle)
-	{
+	int new_surface(int mesh_handle) {
 		entity* mesh = need_type(mesh_handle, entity_type::MESH, "CreateSurface");
-		surface* s   = new surface();
+		surface* s = new surface();
 		mesh->surfaces.push(s);
 		cull_record_of(mesh_handle).epoch = 0; // The box around the mesh is a different one now.
 
@@ -55,13 +54,11 @@ namespace bb::scene {
 		return int(surface_table.size);
 	}
 
-	surface* surface_of(int handle)
-	{
+	surface* surface_of(int handle) {
 		return surface_table[uint32_t(handle) - 1];
 	}
 
-	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v)
-	{
+	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v) {
 		push_vertex(*s, vertex3d::make(x, y, z, nx, ny, nz, u, v));
 		s->dirty = true;
 		bb::surface_changed(*s);
@@ -70,11 +67,10 @@ namespace bb::scene {
 
 	// Adds a triangle, flipping it if needed so that it is a front face (clockwise) when seen from the side its
 	// vertex normals point to.
-	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c)
-	{
+	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c) {
 		vertex3d const &va = s->vertices[a], &vb = s->vertices[b], &vc = s->vertices[c];
-		vector3 e1 = { vb.x - va.x, vb.y - va.y, vb.z - va.z }, e2 = { vc.x - va.x, vc.y - va.y, vc.z - va.z };
-		vector3 n = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+		vector3 e1 = {vb.x - va.x, vb.y - va.y, vb.z - va.z}, e2 = {vc.x - va.x, vc.y - va.y, vc.z - va.z};
+		vector3 n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
 		vector3 na, nb, nc;
 		va.get_normal(na.data());
 		vb.get_normal(nb.data());
@@ -82,8 +78,8 @@ namespace bb::scene {
 		float facing = n[0] * (na[0] + nb[0] + nc[0]) + n[1] * (na[1] + nb[1] + nc[1]) + n[2] * (na[2] + nb[2] + nc[2]);
 		if (facing < 0) {
 			uint32_t t = b;
-			b          = c;
-			c          = t;
+			b = c;
+			c = t;
 		}
 		s->indices.push(a);
 		s->indices.push(b);
@@ -94,8 +90,7 @@ namespace bb::scene {
 
 	// Adds a triangle as it is, the way the original adds the triangles of its primitives: the order of the triangles and of their
 	// corners is what TriangleVertex and CollisionTriangle show to programs.
-	static void add_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c)
-	{
+	static void add_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c) {
 		s->indices.push(a);
 		s->indices.push(b);
 		s->indices.push(c);
@@ -104,11 +99,22 @@ namespace bb::scene {
 	}
 
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
-	static void make_cube(surface* s)
-	{
-		static const vector3 normals[6] = { { 0, 0, -1 }, { 1, 0, 0 }, { 0, 0, 1 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 } };
-		static const vector2 uvs[4]     = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-		static const int   corners[24]   = { 2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4 };
+	static void make_cube(surface* s) {
+		static const vector3 normals[6] = {
+			{ 0,  0, -1},
+            { 1,  0,  0},
+            { 0,  0,  1},
+            {-1,  0,  0},
+            { 0,  1,  0},
+            { 0, -1,  0}
+		};
+		static const vector2 uvs[4] = {
+			{0, 0},
+            {1, 0},
+            {1, 1},
+            {0, 1}
+		};
+		static const int corners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
 		for (int k = 0; k < 24; k += 4) {
 			const float* n = normals[k / 4].data();
 			for (int j = 0; j < 4; j++) {
@@ -122,8 +128,7 @@ namespace bb::scene {
 
 	// Made the way the original does: a pole vertex for every segment (so a pole has no seam), rings of lon + 1 vertices with the
 	// seam vertex repeated, and the same triangles. That is 2 * lon + (lat - 1) * (lon + 1) vertices and 2 * lon * (lat - 1) triangles.
-	static void make_sphere(surface* s, int segments)
-	{
+	static void make_sphere(surface* s, int segments) {
 		int lon = segments * 2, lat = segments;
 		for (int i = 0; i < lon; i++) {
 			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(lon), 0);
@@ -159,8 +164,7 @@ namespace bb::scene {
 
 	// Cylinder (radius 1, height 2) and cone (base radius 1 at the bottom, tip at the top), made the way the original
 	// does: the sides are one surface, and the caps of a solid one are another with a corner less than triangles each.
-	static void make_cylinder(int mesh, int segments, bool solid)
-	{
+	static void make_cylinder(int mesh, int segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
 		for (int i = 0; i <= segments; i++) {
 			float theta = 2 * pi * float(i % segments) / float(segments);
@@ -190,8 +194,7 @@ namespace bb::scene {
 		}
 	}
 
-	static void make_cone(int mesh, int segments, bool solid)
-	{
+	static void make_cone(int mesh, int segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
 		for (int i = 0; i < segments; i++) {
 			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(segments), 0);
@@ -220,8 +223,7 @@ namespace bb::scene {
 
 	// The way the original does it: every triangle adds its unit normal (not weighted by its size) to all vertices that are at
 	// the same position, so that the corners of triangles that do not share indices are still smooth.
-	static void update_normals(surface* s)
-	{
+	static void update_normals(surface* s) {
 		if (s->lines) {
 			return; // Lines have no faces: they keep the normals that VertexNormal gave them.
 		}
@@ -230,8 +232,7 @@ namespace bb::scene {
 		bb::surface_vertices_changed(*s);
 	}
 
-	static void compute_normals_impl(vertex_array& vertices, buffer<uint32_t> const& indices)
-	{
+	static void compute_normals_impl(vertex_array& vertices, buffer<uint32_t> const & indices) {
 		// Vertices at the same position share one normal. They are found by sorting the vertices by position and not by
 		// hashing it: positions are mostly whole numbers (grids), whose float bits only differ in the high bits, which makes
 		// the buckets of a hash table that masks the low bits (MSVC) all the same one, and building a plane of 256x256 vertices
@@ -240,11 +241,12 @@ namespace bb::scene {
 			uint32_t bits[3];
 			uint32_t index;
 		};
-		const uint32_t        count = vertices.size;
-		std::vector<key>      keys(count);
+
+		const uint32_t count = vertices.size;
+		std::vector<key> keys(count);
 		for (uint32_t i = 0; i < count; i++) {
 			// Adding 0 turns -0 into 0, which is the same position.
-			const vector3 c = { vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f };
+			const vector3 c = {vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f};
 			std::memcpy(keys[i].bits, c.data(), sizeof(c));
 			keys[i].index = i;
 		}
@@ -258,7 +260,7 @@ namespace bb::scene {
 		});
 		// The number of the position each vertex is at.
 		std::vector<uint32_t> group(count);
-		uint32_t              groups = 0;
+		uint32_t groups = 0;
 		for (uint32_t i = 0; i < count; i++) {
 			if (i && (std::memcmp(keys[i].bits, keys[i - 1].bits, sizeof(keys[i].bits)) != 0)) {
 				groups++;
@@ -266,32 +268,29 @@ namespace bb::scene {
 			group[keys[i].index] = groups;
 		}
 		std::vector<float> sums(count ? size_t(groups + 1) * 3 : 0, 0.0f);
-		std::vector<char>  hit(count ? groups + 1 : 0, 0);
+		std::vector<char> hit(count ? groups + 1 : 0, 0);
 		smooth_normals_job job = {};
-		job.vertices    = vertices.data;
-		job.count       = count;
-		job.indices     = indices.data;
+		job.vertices = vertices.data;
+		job.count = count;
+		job.indices = indices.data;
 		job.index_count = indices.size;
-		job.group       = group.data();
-		job.sums        = sums.data();
-		job.hit         = hit.data();
+		job.group = group.data();
+		job.sums = sums.data();
+		job.hit = hit.data();
 		kernel_smooth_normals(job);
 	}
 
-	int new_mesh(int parent, entity_type type)
-	{
+	int new_mesh(int parent, entity_type type) {
 		return add_entity(type, parent);
 	}
 
 	// The original takes 2 to 100 segments for a sphere and 3 to 100 for a cylinder or a cone. There is no upper limit here, as
 	// indices are 32 bits wide: more segments only make a bigger mesh.
-	static int clamp_segments(int segments, int lowest)
-	{
+	static int clamp_segments(int segments, int lowest) {
 		return segments < lowest ? lowest : segments;
 	}
 
-	static vertex3d& vertex_of(int32_t handle, int32_t index, const char* what)
-	{
+	static vertex3d& vertex_of(int32_t handle, int32_t index, const char* what) {
 		surface* s = need_surface(handle, what);
 		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
@@ -303,8 +302,7 @@ namespace bb::scene {
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
-	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg)
-	{
+	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg) {
 		entity* e = need_type(mesh, entity_type::MESH, what);
 		realize_poses(*e);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
@@ -315,8 +313,7 @@ namespace bb::scene {
 		}
 	}
 
-	static vertex3d const& read_vertex(int32_t handle, int32_t index, const char* what)
-	{
+	static vertex3d const & read_vertex(int32_t handle, int32_t index, const char* what) {
 		surface* s = need_surface(handle, what);
 		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
@@ -324,8 +321,7 @@ namespace bb::scene {
 		return s->vertices[uint32_t(index)];
 	}
 
-	static void check_set(int32_t set)
-	{
+	static void check_set(int32_t set) {
 		if ((set < 0) || (set > 1)) {
 			bb_runtime_error("Texture coordinate set out of range");
 			exit(1);
@@ -334,8 +330,7 @@ namespace bb::scene {
 
 	// Like the original, which keeps the box of a mesh until it changes, this reads the boxes that mesh_bounds keeps for each surface
 	// instead of walking over every vertex: the smallest and largest coordinates are the same either way.
-	static float mesh_extent(entity* e, uint32_t axis)
-	{
+	static float mesh_extent(entity* e, uint32_t axis) {
 		vector3 lo, hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data())) {
 			return 0;
@@ -344,19 +339,15 @@ namespace bb::scene {
 	}
 } // namespace bb::scene
 
-
-bb::surface* bb::create_surface(int mesh_handle)
-{
+bb::surface* bb::create_surface(int mesh_handle) {
 	return surface_of(new_surface(mesh_handle));
 }
 
-void bb::compute_normals(vertex_array& vertices, buffer<uint32_t> const& indices)
-{
+void bb::compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices) {
 	compute_normals_impl(vertices, indices);
 }
 
-void bb::recalculate_normals(surface* s)
-{
+void bb::recalculate_normals(surface* s) {
 	update_normals(s);
 }
 
@@ -366,12 +357,11 @@ namespace bb::scene::meshes {
 	// is what the plain compare and select did, so the box is the same as before without the branches. Four boxes are kept
 	// side by side and joined at the end: one box makes every min and max wait for the one before it, which is 3 to 4 cycles
 	// on Intel and on Arm, so a surface that fits in the cache took about three times as long.
-	static void vertex_bounds(const vertex3d* vertices, uint32_t count, float* lo, float* hi)
-	{
+	static void vertex_bounds(const vertex3d* vertices, uint32_t count, float* lo, float* hi) {
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && (_M_IX86_FP >= 1))
-		__m128   lo0 = _mm_set1_ps(1e30f), hi0 = _mm_set1_ps(-1e30f);
-		__m128   lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
-		uint32_t v   = 0;
+		__m128 lo0 = _mm_set1_ps(1e30f), hi0 = _mm_set1_ps(-1e30f);
+		__m128 lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
+		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const __m128 c0 = _mm_loadu_ps(&vertices[v].x);
 			const __m128 c1 = _mm_loadu_ps(&vertices[v + 1].x);
@@ -402,7 +392,7 @@ namespace bb::scene::meshes {
 		// The same with compare and select instead of min and max: vminq_f32 would make the box NaN.
 		float32x4_t lo0 = vdupq_n_f32(1e30f), hi0 = vdupq_n_f32(-1e30f);
 		float32x4_t lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
-		uint32_t    v   = 0;
+		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const float32x4_t c0 = vld1q_f32(&vertices[v].x);
 			const float32x4_t c1 = vld1q_f32(&vertices[v + 1].x);
@@ -433,14 +423,14 @@ namespace bb::scene::meshes {
 #else
 		// The box is kept in locals: written straight to lo and hi, which might point into the vertices as far as the compiler
 		// knows, it was stored and loaded again for every vertex.
-		vector3 l0 = { 1e30f, 1e30f, 1e30f }, h0 = { -1e30f, -1e30f, -1e30f };
+		vector3 l0 = {1e30f, 1e30f, 1e30f}, h0 = {-1e30f, -1e30f, -1e30f};
 		vector3 l1 = l0, h1 = h0;
 		uint32_t v = 0;
 		for (; v + 2 <= count; v += 2) {
 			const vertex3d& a = vertices[v];
 			const vertex3d& b = vertices[v + 1];
-			const float     ca[3] = { a.x, a.y, a.z };
-			const float     cb[3] = { b.x, b.y, b.z };
+			const float ca[3] = {a.x, a.y, a.z};
+			const float cb[3] = {b.x, b.y, b.z};
 			for (uint32_t k = 0; k < 3; k++) {
 				l0[k] = ca[k] < l0[k] ? ca[k] : l0[k];
 				h0[k] = ca[k] > h0[k] ? ca[k] : h0[k];
@@ -449,7 +439,7 @@ namespace bb::scene::meshes {
 			}
 		}
 		for (; v < count; v++) {
-			const float c[3] = { vertices[v].x, vertices[v].y, vertices[v].z };
+			const float c[3] = {vertices[v].x, vertices[v].y, vertices[v].z};
 			for (uint32_t k = 0; k < 3; k++) {
 				l0[k] = c[k] < l0[k] ? c[k] : l0[k];
 				h0[k] = c[k] > h0[k] ? c[k] : h0[k];
@@ -462,11 +452,11 @@ namespace bb::scene::meshes {
 #endif
 	}
 } // namespace bb::scene::meshes
+
 using namespace bb::scene::meshes;
 
 // The box of the vertices of the surfaces of a mesh; while drawing, see mesh_draw_bounds.
-static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
-{
+static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
 	lo[0] = lo[1] = lo[2] = 1e30f;
 	hi[0] = hi[1] = hi[2] = -1e30f;
 	bool any = false;
@@ -502,489 +492,486 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing)
 	return any;
 }
 
-bool bb::mesh_bounds(entity& e, float* lo, float* hi)
-{
+bool bb::mesh_bounds(entity& e, float* lo, float* hi) {
 	return surfaces_bounds(e, lo, hi, false);
 }
 
-bool bb::mesh_draw_bounds(entity& e, float* lo, float* hi)
-{
+bool bb::mesh_draw_bounds(entity& e, float* lo, float* hi) {
 	return surfaces_bounds(e, lo, hi, true);
 }
 
 extern "C" {
 
-// Meshes
-int32_t bb_create_cube(int32_t parent)
-{
-	int mesh = new_mesh(parent);
-	make_cube(surface_of(new_surface(mesh)));
-	return mesh;
-}
-
-int32_t bb_create_sphere(int32_t segments, int32_t parent)
-{
-	int mesh = new_mesh(parent);
-	make_sphere(surface_of(new_surface(mesh)), clamp_segments(segments, 2));
-	return mesh;
-}
-
-int32_t bb_create_cylinder(int32_t segments, int32_t solid, int32_t parent)
-{
-	int mesh = new_mesh(parent);
-	make_cylinder(mesh, clamp_segments(segments, 3), solid != 0);
-	return mesh;
-}
-
-int32_t bb_create_cone(int32_t segments, int32_t solid, int32_t parent)
-{
-	int mesh = new_mesh(parent);
-	make_cone(mesh, clamp_segments(segments, 3), solid != 0);
-	return mesh;
-}
-
-int32_t bb_create_mesh(int32_t parent)
-{
-	return new_mesh(parent);
-}
-
-int32_t bb_create_surface(int32_t mesh, int32_t brush)
-{
-	int32_t handle = new_surface(mesh);
-	if (brush) {
-		bb_paint_surface(handle, brush);
+	// Meshes
+	int32_t bb_create_cube(int32_t parent) {
+		int mesh = new_mesh(parent);
+		make_cube(surface_of(new_surface(mesh)));
+		return mesh;
 	}
-	return handle;
-}
 
-// The original keeps the corners of triangles as 16-bit numbers and Direct3D 7 draws at most 65535 vertices at once, so a surface
-// with more draws the wrong triangles or crashes there. Compatibility mode stops the program with an error where the vertices are
-// added instead (copying that undefined behaviour is not the aim).
-constexpr uint32_t original_max_vertices = 65535;
-
-static void need_original_room(surface const& s, uint32_t more, const char* message)
-{
-	if (BB_COMPATIBILITY && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
-		bb_runtime_error(message);
+	int32_t bb_create_sphere(int32_t segments, int32_t parent) {
+		int mesh = new_mesh(parent);
+		make_sphere(surface_of(new_surface(mesh)), clamp_segments(segments, 2));
+		return mesh;
 	}
-}
 
-int32_t bb_add_vertex(int32_t handle, float x, float y, float z, float u, float v, float w)
-{
-	(void)w;
-	surface* s = need_surface(handle, "AddVertex");
-	need_original_room(*s, 1, "AddVertex: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
-	return int32_t(add_vertex(s, x, y, z, 0, 0, 0, u, v));
-}
-
-int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c)
-{
-	surface* s = need_surface(handle, "AddTriangle");
-	uint32_t n = s->vertices.size;
-	if ((a < 0) || (b < 0) || (c < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n) || (uint32_t(c) >= n)) {
-		bb_runtime_error("AddTriangle: vertex index out of range.");
-		exit(1);
+	int32_t bb_create_cylinder(int32_t segments, int32_t solid, int32_t parent) {
+		int mesh = new_mesh(parent);
+		make_cylinder(mesh, clamp_segments(segments, 3), solid != 0);
+		return mesh;
 	}
-	if (s->lines && s->indices.size) {
-		bb_runtime_error("AddTriangle: the surface has lines (AddLine); a surface holds triangles or lines, not both. ClearSurface its lines first, or use another surface.");
+
+	int32_t bb_create_cone(int32_t segments, int32_t solid, int32_t parent) {
+		int mesh = new_mesh(parent);
+		make_cone(mesh, clamp_segments(segments, 3), solid != 0);
+		return mesh;
 	}
-	s->lines = false;
-	s->indices.push(uint32_t(a));
-	s->indices.push(uint32_t(b));
-	s->indices.push(uint32_t(c));
-	s->dirty = true;
-	bb::surface_changed(*s);
-	return int32_t(s->indices.size / 3) - 1;
-}
 
-// AddLine surface, v0, v1: a line between two vertices of the surface, like AddTriangle. The first AddLine or AddTriangle decides what the
-// surface holds; it can't hold both.
-int32_t bb_add_line(int32_t handle, int32_t a, int32_t b)
-{
-	surface* s = need_surface(handle, "AddLine");
-	uint32_t n = s->vertices.size;
-	if ((a < 0) || (b < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n)) {
-		bb_runtime_error("AddLine: vertex index out of range.");
+	int32_t bb_create_mesh(int32_t parent) {
+		return new_mesh(parent);
 	}
-	if (!s->lines && s->indices.size) {
-		bb_runtime_error("AddLine: the surface has triangles; a surface holds triangles or lines, not both. Use another surface for the lines.");
-	}
-	s->lines = true;
-	s->indices.push(uint32_t(a));
-	s->indices.push(uint32_t(b));
-	s->dirty = true;
-	bb::surface_changed(*s);
-	return int32_t(s->indices.size / 2) - 1;
-}
 
-void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a)
-{
-	vertex3d& v = vertex_of(handle, index, "VertexColor");
-	v.set_color_255(r, g, b, a * 255.0f); // Cut to whole steps of 1/255, as the original does.
-}
-
-void bb_vertex_normal(int32_t handle, int32_t index, float x, float y, float z)
-{
-	vertex3d& v = vertex_of(handle, index, "VertexNormal");
-	v.set_normal(x, y, z);
-}
-
-void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float w, int32_t set)
-{
-	(void)w;
-	vertex3d& vert = vertex_of(handle, index, "VertexTexCoords");
-	check_set(set);
-	surface& s = *need_surface(handle, "VertexTexCoords");
-	if (set == 1) {
-		second_make(s); // Only now does the surface need a second set of its own.
-		s.second[uint32_t(index)].u = u;
-		s.second[uint32_t(index)].v = v;
-	} else {
-		if (!s.has_second && ((vert.u != u) || (vert.v != v))) {
-			second_make(s); // The second set keeps what the first was.
+	int32_t bb_create_surface(int32_t mesh, int32_t brush) {
+		int32_t handle = new_surface(mesh);
+		if (brush) {
+			bb_paint_surface(handle, brush);
 		}
-		vert.u = u;
-		vert.v = v;
+		return handle;
 	}
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_update_normals, "UpdateNormals", MESH, (), ())
-{
-	const int32_t mesh = handle;
-	realize_poses(*e);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		update_normals(e->surfaces[i]);
+	// The original keeps the corners of triangles as 16-bit numbers and Direct3D 7 draws at most 65535 vertices at once, so a surface
+	// with more draws the wrong triangles or crashes there. Compatibility mode stops the program with an error where the vertices are
+	// added instead (copying that undefined behaviour is not the aim).
+	constexpr uint32_t original_max_vertices = 65535;
+
+	static void need_original_room(surface const & s, uint32_t more, const char* message) {
+		if (BB_COMPATIBILITY && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
+			bb_runtime_error(message);
+		}
 	}
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_flip_mesh, "FlipMesh", MESH, (), ())
-{
-	const int32_t mesh = handle;
-	realize_poses(*e);
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
-		for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
-			uint32_t tmp       = s->indices[t + 1];
-			s->indices[t + 1]  = s->indices[t + 2];
-			s->indices[t + 2]  = tmp;
+	int32_t bb_add_vertex(int32_t handle, float x, float y, float z, float u, float v, float w) {
+		(void)w;
+		surface* s = need_surface(handle, "AddVertex");
+		need_original_room(*s, 1, "AddVertex: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
+		return int32_t(add_vertex(s, x, y, z, 0, 0, 0, u, v));
+	}
+
+	int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c) {
+		surface* s = need_surface(handle, "AddTriangle");
+		uint32_t n = s->vertices.size;
+		if ((a < 0) || (b < 0) || (c < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n) || (uint32_t(c) >= n)) {
+			bb_runtime_error("AddTriangle: vertex index out of range.");
+			exit(1);
 		}
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vector3 n;
-			s->vertices[v].get_normal(n.data());
-			s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
+		if (s->lines && s->indices.size) {
+			bb_runtime_error("AddTriangle: the surface has lines (AddLine); a surface holds triangles or lines, not both. ClearSurface its lines first, or use another surface.");
 		}
+		s->lines = false;
+		s->indices.push(uint32_t(a));
+		s->indices.push(uint32_t(b));
+		s->indices.push(uint32_t(c));
 		s->dirty = true;
 		bb::surface_changed(*s);
+		return int32_t(s->indices.size / 3) - 1;
 	}
-}
 
-void bb_scale_mesh(int32_t mesh, float x, float y, float z)
-{
-	transform_mesh(mesh, "ScaleMesh", kernel_scale_vertices, { x, y, z });
-}
-
-void bb_position_mesh(int32_t mesh, float x, float y, float z)
-{
-	transform_mesh(mesh, "PositionMesh", kernel_move_vertices, { x, y, z });
-}
-
-BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll))
-{
-	const int32_t mesh = handle;
-	realize_poses(*e);
-	matrix3x3 r = rotation_matrix({ pitch, yaw, roll });
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
-		kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
+	// AddLine surface, v0, v1: a line between two vertices of the surface, like AddTriangle. The first AddLine or AddTriangle decides what the
+	// surface holds; it can't hold both.
+	int32_t bb_add_line(int32_t handle, int32_t a, int32_t b) {
+		surface* s = need_surface(handle, "AddLine");
+		uint32_t n = s->vertices.size;
+		if ((a < 0) || (b < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n)) {
+			bb_runtime_error("AddLine: vertex index out of range.");
+		}
+		if (!s->lines && s->indices.size) {
+			bb_runtime_error("AddLine: the surface has triangles; a surface holds triangles or lines, not both. Use another surface for the lines.");
+		}
+		s->lines = true;
+		s->indices.push(uint32_t(a));
+		s->indices.push(uint32_t(b));
 		s->dirty = true;
 		bb::surface_changed(*s);
+		return int32_t(s->indices.size / 2) - 1;
 	}
-}
 
-////////////////////////////////////////////////////////////////////////////////
-// Looking at meshes
-////////////////////////////////////////////////////////////////////////////////
-BB_ENTITY_COMMAND_TYPE(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ())
-{
-	const int32_t mesh = handle;
-	return int32_t(e->surfaces.size);
-}
-
-// Surfaces are counted from 1 here, as they are in Blitz.
-BB_ENTITY_COMMAND_TYPE(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index))
-{
-	const int32_t mesh = handle;
-	if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
-		bb_runtime_error("GetSurface: the mesh does not have that surface.");
+	void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a) {
+		vertex3d& v = vertex_of(handle, index, "VertexColor");
+		v.set_color_255(r, g, b, a * 255.0f); // Cut to whole steps of 1/255, as the original does.
 	}
-	return surface_handle(e->surfaces[uint32_t(index) - 1]);
-}
 
-int32_t bb_count_vertices(int32_t surface)
-{
-	return int32_t(need_surface(surface, "CountVertices")->vertices.size);
-}
-
-int32_t bb_count_triangles(int32_t surface)
-{
-	bb::surface const* s = need_surface(surface, "CountTriangles");
-	return s->lines ? 0 : int32_t(s->indices.size / 3);
-}
-
-int32_t bb_count_lines(int32_t surface)
-{
-	bb::surface const* s = need_surface(surface, "CountLines");
-	return s->lines ? int32_t(s->indices.size / 2) : 0;
-}
-
-float bb_vertex_x(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexX").x; }
-float bb_vertex_y(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexY").y; }
-float bb_vertex_z(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexZ").z; }
-static float vertex_normal(int32_t surface, int32_t index, uint32_t axis, const char* what)
-{
-	vector3 n;
-	read_vertex(surface, index, what).get_normal(n.data());
-	return n[axis];
-}
-float bb_vertex_nx(int32_t surface, int32_t index) { return vertex_normal(surface, index, 0, "VertexNX"); }
-float bb_vertex_ny(int32_t surface, int32_t index) { return vertex_normal(surface, index, 1, "VertexNY"); }
-float bb_vertex_nz(int32_t surface, int32_t index) { return vertex_normal(surface, index, 2, "VertexNZ"); }
-float bb_vertex_u(int32_t surface, int32_t index, int32_t set)
-{
-	vertex3d const& v = read_vertex(surface, index, "VertexU");
-	check_set(set);
-	return set == 1 ? second_of(*need_surface(surface, "VertexU"), uint32_t(index)).u : v.u;
-}
-float bb_vertex_v(int32_t surface, int32_t index, int32_t set)
-{
-	vertex3d const& v = read_vertex(surface, index, "VertexV");
-	check_set(set);
-	return set == 1 ? second_of(*need_surface(surface, "VertexV"), uint32_t(index)).v : v.v;
-}
-float bb_vertex_red(int32_t surface, int32_t index) { return float(read_vertex(surface, index, "VertexRed").color_255(0)); }
-float bb_vertex_green(int32_t surface, int32_t index) { return float(read_vertex(surface, index, "VertexGreen").color_255(1)); }
-float bb_vertex_blue(int32_t surface, int32_t index) { return float(read_vertex(surface, index, "VertexBlue").color_255(2)); }
-float bb_vertex_alpha(int32_t surface, int32_t index) { return read_vertex(surface, index, "VertexAlpha").color(3); }
-
-// The vertex at a corner (0, 1 or 2) of a triangle.
-int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner)
-{
-	surface* s = need_surface(handle, "TriangleVertex");
-	if (s->lines || (triangle < 0) || (uint32_t(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
-		bb_runtime_error("TriangleVertex: there is no such triangle or corner.");
+	void bb_vertex_normal(int32_t handle, int32_t index, float x, float y, float z) {
+		vertex3d& v = vertex_of(handle, index, "VertexNormal");
+		v.set_normal(x, y, z);
 	}
-	return int32_t(s->indices[uint32_t(triangle) * 3 + uint32_t(corner)]);
-}
 
-// The vertex at an end (0 or 1) of a line.
-int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner)
-{
-	surface* s = need_surface(handle, "LineVertex");
-	if (!s->lines || (line < 0) || (uint32_t(line) * 2 + 1 >= s->indices.size) || (corner < 0) || (corner > 1)) {
-		bb_runtime_error("LineVertex: there is no such line or end.");
+	void bb_vertex_tex_coords(int32_t handle, int32_t index, float u, float v, float w, int32_t set) {
+		(void)w;
+		vertex3d& vert = vertex_of(handle, index, "VertexTexCoords");
+		check_set(set);
+		surface& s = *need_surface(handle, "VertexTexCoords");
+		if (set == 1) {
+			second_make(s); // Only now does the surface need a second set of its own.
+			s.second[uint32_t(index)].u = u;
+			s.second[uint32_t(index)].v = v;
+		} else {
+			if (!s.has_second && ((vert.u != u) || (vert.v != v))) {
+				second_make(s); // The second set keeps what the first was.
+			}
+			vert.u = u;
+			vert.v = v;
+		}
 	}
-	return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
-}
 
-BB_ENTITY_COMMAND_TYPE(float, bb_mesh_width, "MeshWidth", MESH, (), ()) { return mesh_extent(e, 0); }
-BB_ENTITY_COMMAND_TYPE(float, bb_mesh_height, "MeshHeight", MESH, (), ()) { return mesh_extent(e, 1); }
-BB_ENTITY_COMMAND_TYPE(float, bb_mesh_depth, "MeshDepth", MESH, (), ()) { return mesh_extent(e, 2); }
+	BB_ENTITY_COMMAND_TYPE(void, bb_update_normals, "UpdateNormals", MESH, (), ()) {
+		const int32_t mesh = handle;
+		realize_poses(*e);
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			update_normals(e->surfaces[i]);
+		}
+	}
 
-// Whether two surfaces look the same: they have the same brush.
-static bool same_paint(surface const& a, surface const& b)
-{
-	material none;
-	material const& x = a.painted ? a.paint : none;
-	material const& y = b.painted ? b.paint : none;
-	return !memcmp(x.color.data(), y.color.data(), 3 * sizeof(float)) && (x.color.w == y.color.w) && (x.shininess == y.shininess)
-	    && (x.texture == y.texture) && (x.layers == y.layers) && (x.blend == y.blend) && (x.fx == y.fx) && (x.blend_color == y.blend_color) && (x.render == y.render);
-}
+	BB_ENTITY_COMMAND_TYPE(void, bb_flip_mesh, "FlipMesh", MESH, (), ()) {
+		const int32_t mesh = handle;
+		realize_poses(*e);
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
+				uint32_t tmp = s->indices[t + 1];
+				s->indices[t + 1] = s->indices[t + 2];
+				s->indices[t + 2] = tmp;
+			}
+			for (uint32_t v = 0; v < s->vertices.size; v++) {
+				vector3 n;
+				s->vertices[v].get_normal(n.data());
+				s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
+			}
+			s->dirty = true;
+			bb::surface_changed(*s);
+		}
+	}
 
-// Puts the surfaces of a mesh into another, where surfaces that look the same become one.
-static void add_surfaces(int32_t destination, entity const& source, const char* limit_message = nullptr)
-{
-	entity* to = get_entity(destination);
-	realize_poses(source);
-	realize_poses(*to);
-	for (uint32_t i = 0; i < source.surfaces.size; i++) {
-		surface const& from = *source.surfaces[i];
-		surface*       into = nullptr;
-		for (uint32_t k = 0; k < to->surfaces.size && !into; k++) {
-			// Lines and triangles stay on surfaces of their own.
-			surface const& other = *to->surfaces[k];
-			if (same_paint(other, from) && (!other.indices.size || !from.indices.size || (other.lines == from.lines))) {
-				into = to->surfaces[k];
+	void bb_scale_mesh(int32_t mesh, float x, float y, float z) {
+		transform_mesh(mesh, "ScaleMesh", kernel_scale_vertices, {x, y, z});
+	}
+
+	void bb_position_mesh(int32_t mesh, float x, float y, float z) {
+		transform_mesh(mesh, "PositionMesh", kernel_move_vertices, {x, y, z});
+	}
+
+	BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll)) {
+		const int32_t mesh = handle;
+		realize_poses(*e);
+		matrix3x3 r = rotation_matrix({pitch, yaw, roll});
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
+			s->dirty = true;
+			bb::surface_changed(*s);
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Looking at meshes
+	////////////////////////////////////////////////////////////////////////////////
+	BB_ENTITY_COMMAND_TYPE(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ()) {
+		const int32_t mesh = handle;
+		return int32_t(e->surfaces.size);
+	}
+
+	// Surfaces are counted from 1 here, as they are in Blitz.
+	BB_ENTITY_COMMAND_TYPE(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index)) {
+		const int32_t mesh = handle;
+		if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
+			bb_runtime_error("GetSurface: the mesh does not have that surface.");
+		}
+		return surface_handle(e->surfaces[uint32_t(index) - 1]);
+	}
+
+	int32_t bb_count_vertices(int32_t surface) {
+		return int32_t(need_surface(surface, "CountVertices")->vertices.size);
+	}
+
+	int32_t bb_count_triangles(int32_t surface) {
+		bb::surface const * s = need_surface(surface, "CountTriangles");
+		return s->lines ? 0 : int32_t(s->indices.size / 3);
+	}
+
+	int32_t bb_count_lines(int32_t surface) {
+		bb::surface const * s = need_surface(surface, "CountLines");
+		return s->lines ? int32_t(s->indices.size / 2) : 0;
+	}
+
+	float bb_vertex_x(int32_t surface, int32_t index) {
+		return read_vertex(surface, index, "VertexX").x;
+	}
+
+	float bb_vertex_y(int32_t surface, int32_t index) {
+		return read_vertex(surface, index, "VertexY").y;
+	}
+
+	float bb_vertex_z(int32_t surface, int32_t index) {
+		return read_vertex(surface, index, "VertexZ").z;
+	}
+
+	static float vertex_normal(int32_t surface, int32_t index, uint32_t axis, const char* what) {
+		vector3 n;
+		read_vertex(surface, index, what).get_normal(n.data());
+		return n[axis];
+	}
+
+	float bb_vertex_nx(int32_t surface, int32_t index) {
+		return vertex_normal(surface, index, 0, "VertexNX");
+	}
+
+	float bb_vertex_ny(int32_t surface, int32_t index) {
+		return vertex_normal(surface, index, 1, "VertexNY");
+	}
+
+	float bb_vertex_nz(int32_t surface, int32_t index) {
+		return vertex_normal(surface, index, 2, "VertexNZ");
+	}
+
+	float bb_vertex_u(int32_t surface, int32_t index, int32_t set) {
+		vertex3d const & v = read_vertex(surface, index, "VertexU");
+		check_set(set);
+		return set == 1 ? second_of(*need_surface(surface, "VertexU"), uint32_t(index)).u : v.u;
+	}
+
+	float bb_vertex_v(int32_t surface, int32_t index, int32_t set) {
+		vertex3d const & v = read_vertex(surface, index, "VertexV");
+		check_set(set);
+		return set == 1 ? second_of(*need_surface(surface, "VertexV"), uint32_t(index)).v : v.v;
+	}
+
+	float bb_vertex_red(int32_t surface, int32_t index) {
+		return float(read_vertex(surface, index, "VertexRed").color_255(0));
+	}
+
+	float bb_vertex_green(int32_t surface, int32_t index) {
+		return float(read_vertex(surface, index, "VertexGreen").color_255(1));
+	}
+
+	float bb_vertex_blue(int32_t surface, int32_t index) {
+		return float(read_vertex(surface, index, "VertexBlue").color_255(2));
+	}
+
+	float bb_vertex_alpha(int32_t surface, int32_t index) {
+		return read_vertex(surface, index, "VertexAlpha").color(3);
+	}
+
+	// The vertex at a corner (0, 1 or 2) of a triangle.
+	int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner) {
+		surface* s = need_surface(handle, "TriangleVertex");
+		if (s->lines || (triangle < 0) || (uint32_t(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
+			bb_runtime_error("TriangleVertex: there is no such triangle or corner.");
+		}
+		return int32_t(s->indices[uint32_t(triangle) * 3 + uint32_t(corner)]);
+	}
+
+	// The vertex at an end (0 or 1) of a line.
+	int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner) {
+		surface* s = need_surface(handle, "LineVertex");
+		if (!s->lines || (line < 0) || (uint32_t(line) * 2 + 1 >= s->indices.size) || (corner < 0) || (corner > 1)) {
+			bb_runtime_error("LineVertex: there is no such line or end.");
+		}
+		return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
+	}
+
+	BB_ENTITY_COMMAND_TYPE(float, bb_mesh_width, "MeshWidth", MESH, (), ()) {
+		return mesh_extent(e, 0);
+	}
+
+	BB_ENTITY_COMMAND_TYPE(float, bb_mesh_height, "MeshHeight", MESH, (), ()) {
+		return mesh_extent(e, 1);
+	}
+
+	BB_ENTITY_COMMAND_TYPE(float, bb_mesh_depth, "MeshDepth", MESH, (), ()) {
+		return mesh_extent(e, 2);
+	}
+
+	// Whether two surfaces look the same: they have the same brush.
+	static bool same_paint(surface const & a, surface const & b) {
+		material none;
+		material const & x = a.painted ? a.paint : none;
+		material const & y = b.painted ? b.paint : none;
+		return !memcmp(x.color.data(), y.color.data(), 3 * sizeof(float)) && (x.color.w == y.color.w) && (x.shininess == y.shininess) && (x.texture == y.texture) && (x.layers == y.layers) && (x.blend == y.blend) && (x.fx == y.fx) && (x.blend_color == y.blend_color) && (x.render == y.render);
+	}
+
+	// Puts the surfaces of a mesh into another, where surfaces that look the same become one.
+	static void add_surfaces(int32_t destination, entity const & source, const char* limit_message = nullptr) {
+		entity* to = get_entity(destination);
+		realize_poses(source);
+		realize_poses(*to);
+		for (uint32_t i = 0; i < source.surfaces.size; i++) {
+			surface const & from = *source.surfaces[i];
+			surface* into = nullptr;
+			for (uint32_t k = 0; k < to->surfaces.size && !into; k++) {
+				// Lines and triangles stay on surfaces of their own.
+				surface const & other = *to->surfaces[k];
+				if (same_paint(other, from) && (!other.indices.size || !from.indices.size || (other.lines == from.lines))) {
+					into = to->surfaces[k];
+				}
+			}
+			if (!into) {
+				into = surface_of(new_surface(destination));
+				into->paint = from.paint;
+				into->painted = from.painted;
+				bb::surface_epoch_changed();
+			}
+			if (limit_message) {
+				need_original_room(*into, from.vertices.size, limit_message);
+			}
+			uint32_t base = into->vertices.size;
+			for (uint32_t v = 0; v < from.vertices.size; v++) {
+				push_vertex(*into, from.vertices[v], second_of(from, v));
+			}
+			if (from.indices.size) {
+				into->lines = from.lines;
+			}
+			for (uint32_t t = 0; t < from.indices.size; t++) {
+				into->indices.push(from.indices[t] + base);
+			}
+			into->dirty = true;
+			bb::surface_changed(*into);
+			into->bound_valid = false;
+		}
+	}
+
+	// AddMesh source, destination: what is in the first is put into the second, as it is in the mesh itself.
+	void bb_add_mesh(int32_t source, int32_t destination) {
+		entity* from = need_type(source, entity_type::MESH, "AddMesh");
+		need_type(destination, entity_type::MESH, "AddMesh");
+		if (source == destination) {
+			bb_runtime_error("A mesh cannot be added to itself");
+		}
+		add_surfaces(destination, *from, "AddMesh: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
+	}
+
+	// A mesh of its own that looks the same, without anything else the entity has.
+	BB_ENTITY_COMMAND_TYPE_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent)) {
+		const int32_t mesh = handle;
+		entity* from = e;
+		int copy = new_mesh(parent);
+		add_surfaces(copy, *from);
+		return copy;
+	}
+
+	extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent) {
+		bb::entity* e = bb::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
+		return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
+	}
+
+	// Scales and moves the mesh until its box is the one that was given.
+	BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform)) {
+		const int32_t mesh = handle;
+		realize_poses(*e);
+		vector3 lo, hi;
+		if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+			return;
+		}
+		vector3 scale, from, to;
+		vector3 target = {w, h, d}, origin = {x, y, z};
+		for (uint32_t k = 0; k < 3; k++) {
+			float size = hi[k] - lo[k];
+			scale[k] = size > 0 ? target[k] / size : 1.0f;
+			from[k] = (lo[k] + hi[k]) * 0.5f;
+			to[k] = origin[k] + target[k] * 0.5f;
+		}
+		if (uniform) {
+			if (scale[0] < scale[1] && scale[0] < scale[2]) {
+				scale[1] = scale[2] = scale[0];
+			} else if (scale[1] < scale[0] && scale[1] < scale[2]) {
+				scale[0] = scale[2] = scale[1];
+			} else {
+				scale[0] = scale[1] = scale[2];
 			}
 		}
-		if (!into) {
-			into          = surface_of(new_surface(destination));
-			into->paint   = from.paint;
-			into->painted = from.painted;
-			bb::surface_epoch_changed();
-		}
-		if (limit_message) {
-			need_original_room(*into, from.vertices.size, limit_message);
-		}
-		uint32_t base = into->vertices.size;
-		for (uint32_t v = 0; v < from.vertices.size; v++) {
-			push_vertex(*into, from.vertices[v], second_of(from, v));
-		}
-		if (from.indices.size) {
-			into->lines = from.lines;
-		}
-		for (uint32_t t = 0; t < from.indices.size; t++) {
-			into->indices.push(from.indices[t] + base);
-		}
-		into->dirty       = true;
-		bb::surface_changed(*into);
-		into->bound_valid = false;
-	}
-}
-
-// AddMesh source, destination: what is in the first is put into the second, as it is in the mesh itself.
-void bb_add_mesh(int32_t source, int32_t destination)
-{
-	entity* from = need_type(source, entity_type::MESH, "AddMesh");
-	need_type(destination, entity_type::MESH, "AddMesh");
-	if (source == destination) {
-		bb_runtime_error("A mesh cannot be added to itself");
-	}
-	add_surfaces(destination, *from, "AddMesh: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
-}
-
-// A mesh of its own that looks the same, without anything else the entity has.
-BB_ENTITY_COMMAND_TYPE_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent))
-{
-	const int32_t mesh = handle;
-	entity* from = e;
-	int     copy = new_mesh(parent);
-	add_surfaces(copy, *from);
-	return copy;
-}
-
-extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent)
-{
-	bb::entity* e = bb::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
-	return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
-}
-
-
-// Scales and moves the mesh until its box is the one that was given.
-BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform))
-{
-	const int32_t mesh = handle;
-	realize_poses(*e);
-	vector3 lo, hi;
-	if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
-		return;
-	}
-	vector3 scale, from, to;
-	vector3 target = { w, h, d }, origin = { x, y, z };
-	for (uint32_t k = 0; k < 3; k++) {
-		float size = hi[k] - lo[k];
-		scale[k]   = size > 0 ? target[k] / size : 1.0f;
-		from[k]    = (lo[k] + hi[k]) * 0.5f;
-		to[k]      = origin[k] + target[k] * 0.5f;
-	}
-	if (uniform) {
-		if (scale[0] < scale[1] && scale[0] < scale[2]) {
-			scale[1] = scale[2] = scale[0];
-		} else if (scale[1] < scale[0] && scale[1] < scale[2]) {
-			scale[0] = scale[2] = scale[1];
-		} else {
-			scale[0] = scale[1] = scale[2];
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
+			s->dirty = true;
+			bb::surface_vertices_changed(*s);
+			s->bound_valid = false;
 		}
 	}
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
-		kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
-		s->dirty       = true;
+
+	BB_ENTITY_COMMAND_TYPE(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth)) {
+		const int32_t mesh = handle;
+		e->drawn.has_cull_box = true;
+		e->look.cull_box[0] = {x, y, z};
+		e->look.cull_box[1] = {width, height, depth};
+	}
+
+	void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles) {
+		surface* s = need_surface(handle, "ClearSurface");
+		if (vertices) {
+			s->vertices.clear();
+			second_drop(*s);
+			destroy_blend(*s); // The vertices that the shapes move are gone.
+		}
+		if (triangles) {
+			s->indices.clear();
+			s->lines = false; // Undecided again: the next AddTriangle or AddLine decides.
+		}
+		s->dirty = true;
+		bb::surface_changed(*s);
+		s->bound_valid = false;
+	}
+
+	void bb_vertex_coords(int32_t handle, int32_t index, float x, float y, float z) {
+		surface* s = need_surface(handle, "VertexCoords");
+		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
+			bb_runtime_error("Vertex index out of range.");
+		}
+		vertex3d& v = s->vertices[uint32_t(index)];
+		v.x = x;
+		v.y = y;
+		v.z = z;
+		s->dirty = true;
 		bb::surface_vertices_changed(*s);
 		s->bound_valid = false;
 	}
-}
 
-BB_ENTITY_COMMAND_TYPE(void, bb_mesh_cull_box, "MeshCullBox", MESH, (float x, float y, float z, float width, float height, float depth), (x, y, z, width, height, depth))
-{
-	const int32_t mesh = handle;
-	e->drawn.has_cull_box = true;
-	e->look.cull_box[0]  = { x, y, z };
-	e->look.cull_box[1]  = { width, height, depth };
-}
-
-void bb_clear_surface(int32_t handle, int32_t vertices, int32_t triangles)
-{
-	surface* s = need_surface(handle, "ClearSurface");
-	if (vertices) {
-		s->vertices.clear();
-		second_drop(*s);
-		destroy_blend(*s); // The vertices that the shapes move are gone.
+	// The third texture coordinate of a vertex, which there is none of.
+	float bb_vertex_w(int32_t handle, int32_t index, int32_t set) {
+		(void)set;
+		read_vertex(handle, index, "VertexW");
+		return 1.0f;
 	}
-	if (triangles) {
-		s->indices.clear();
-		s->lines = false; // Undecided again: the next AddTriangle or AddLine decides.
-	}
-	s->dirty       = true;
-	bb::surface_changed(*s);
-	s->bound_valid = false;
-}
 
-void bb_vertex_coords(int32_t handle, int32_t index, float x, float y, float z)
-{
-	surface* s = need_surface(handle, "VertexCoords");
-	if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
-		bb_runtime_error("Vertex index out of range.");
-	}
-	vertex3d& v = s->vertices[uint32_t(index)];
-	v.x         = x;
-	v.y         = y;
-	v.z         = z;
-	s->dirty       = true;
-	bb::surface_vertices_changed(*s);
-	s->bound_valid = false;
-}
-
-// The third texture coordinate of a vertex, which there is none of.
-float bb_vertex_w(int32_t handle, int32_t index, int32_t set)
-{
-	(void)set;
-	read_vertex(handle, index, "VertexW");
-	return 1.0f;
-}
-
-// Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
-BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z))
-{
-	const int32_t mesh = handle;
-	realize_poses(*e);
-	vector3 light = { r / 255.0f, g / 255.0f, b / 255.0f };
-	for (uint32_t i = 0; i < e->surfaces.size; i++) {
-		surface* s = e->surfaces[i];
-		for (uint32_t v = 0; v < s->vertices.size; v++) {
-			vertex3d& vert = s->vertices[v];
-			float     amount = 1;
-			if (range != 0) {
-				vector3 lv = { x - vert.x, y - vert.y, z - vert.z };
-				vector3 n;
-				vert.get_normal(n.data());
-				length_normalize(n);
-				float dot = n[0] * lv[0] + n[1] * lv[1] + n[2] * lv[2];
-				if (dot <= 0) {
-					continue;
+	// Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
+	BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z)) {
+		const int32_t mesh = handle;
+		realize_poses(*e);
+		vector3 light = {r / 255.0f, g / 255.0f, b / 255.0f};
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface* s = e->surfaces[i];
+			for (uint32_t v = 0; v < s->vertices.size; v++) {
+				vertex3d& vert = s->vertices[v];
+				float amount = 1;
+				if (range != 0) {
+					vector3 lv = {x - vert.x, y - vert.y, z - vert.z};
+					vector3 n;
+					vert.get_normal(n.data());
+					length_normalize(n);
+					float dot = n[0] * lv[0] + n[1] * lv[1] + n[2] * lv[2];
+					if (dot <= 0) {
+						continue;
+					}
+					float distance = sqrtf(lv[0] * lv[0] + lv[1] * lv[1] + lv[2] * lv[2]);
+					amount = range / distance * (dot / distance);
 				}
-				float distance = sqrtf(lv[0] * lv[0] + lv[1] * lv[1] + lv[2] * lv[2]);
-				amount         = range / distance * (dot / distance);
+				vector4 color;
+				vert.get_color(color.data());
+				for (uint32_t k = 0; k < 3; k++) {
+					float value = color[k] + light[k] * amount;
+					color[k] = value < 0 ? 0 : (value > 1 ? 1 : value);
+				}
+				vert.set_color(color[0], color[1], color[2], color[3]);
 			}
-			vector4 color;
-			vert.get_color(color.data());
-			for (uint32_t k = 0; k < 3; k++) {
-				float value = color[k] + light[k] * amount;
-				color[k]    = value < 0 ? 0 : (value > 1 ? 1 : value);
-			}
-			vert.set_color(color[0], color[1], color[2], color[3]);
+			s->dirty = true;
+			bb::surface_vertices_changed(*s);
 		}
-		s->dirty = true;
-		bb::surface_vertices_changed(*s);
 	}
-}
 }

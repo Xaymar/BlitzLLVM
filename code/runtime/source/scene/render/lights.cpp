@@ -13,10 +13,10 @@
 // The lights of the camera that is drawn: collecting them, the grid over the view that tells which of them reach a place, and
 // picking the eight that light each draw.
 
-#include "core/compatibility.h"
-#include "scene/render/internal.hpp"
-#include "core/environment.h"
 #include <algorithm>
+#include "core/compatibility.h"
+#include "core/environment.h"
+#include "scene/render/internal.hpp"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
@@ -28,8 +28,7 @@ using blitzllvm::vector4;
 namespace bb::gfx {
 	uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
 
-	void collect_light(int handle, bb::entity& light, void* user)
-	{
+	void collect_light(int handle, bb::entity& light, void* user) {
 		light_collector* c = static_cast<light_collector*>(user);
 		if (c->count >= (BB_COMPATIBILITY ? original_lights : no_light)) {
 			return;
@@ -37,11 +36,11 @@ namespace bb::gfx {
 		light_channels[c->count] = light.light_channel;
 		matrix4x4 m = bb::world_matrix(handle);
 		float* position = c->data->light_position[c->count];
-		float* color    = c->data->light_color[c->count];
+		float* color = c->data->light_color[c->count];
 		if (light.light.type == bb::light_type::DIRECTIONAL) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
-			len       = len > 1e-9f ? len : 1.0f;
+			len = len > 1e-9f ? len : 1.0f;
 			position[0] = -m[8] / len;
 			position[1] = -m[9] / len;
 			position[2] = -m[10] / len;
@@ -57,33 +56,36 @@ namespace bb::gfx {
 		color[2] = light.light.color[2];
 		// The cosines of half the angles of the cone, which only spot lights have.
 		float* direction = c->data->light_direction[c->count];
-		direction[3]     = -2;
-		color[3]         = 1;
+		direction[3] = -2;
+		color[3] = 1;
 		if (light.light.type == bb::light_type::SPOT) {
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
-			len       = len > 1e-9f ? len : 1.0f;
+			len = len > 1e-9f ? len : 1.0f;
 			direction[0] = m[8] / len;
 			direction[1] = m[9] / len;
 			direction[2] = m[10] / len;
 			direction[3] = cosf(light.light.cone[1] * 0.5f * 3.14159265358979f / 180.0f);
-			color[3]     = cosf(light.light.cone[0] * 0.5f * 3.14159265358979f / 180.0f);
+			color[3] = cosf(light.light.cone[0] * 0.5f * 3.14159265358979f / 180.0f);
 		}
 		c->count++;
 	}
 
-	scene_data* current_lights;      // The lights of the camera that is being collected for, relative to it.
-	uint32_t    current_light_count; // How many of them there are.
-	uint32_t    current_light_hash;  // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
+	scene_data* current_lights; // The lights of the camera that is being collected for, relative to it.
+	uint32_t current_light_count; // How many of them there are.
+	uint32_t current_light_hash; // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
 
 	// For the channels of entities that were asked about so far in this frame, whether every light shares one with the entity,
 	// which is when nothing has to be left out (1 yes, 2 no). A program uses few different ones, and when there are more
 	// than fit, the answer is worked out again every time.
-	struct channel_answer { uint64_t channel; uint8_t answer; };
-	static channel_answer channel_answers[64];
-	uint32_t       channel_answer_count;
+	struct channel_answer {
+		uint64_t channel;
+		uint8_t answer;
+	};
 
-	static bool lights_all_share(uint64_t channel)
-	{
+	static channel_answer channel_answers[64];
+	uint32_t channel_answer_count;
+
+	static bool lights_all_share(uint64_t channel) {
 		for (uint32_t i = 0; i < channel_answer_count; i++) {
 			if (channel_answers[i].channel == channel) {
 				return channel_answers[i].answer == 1;
@@ -97,14 +99,13 @@ namespace bb::gfx {
 			}
 		}
 		if (channel_answer_count < 64) {
-			channel_answers[channel_answer_count++] = { channel, uint8_t(all ? 1 : 2) };
+			channel_answers[channel_answer_count++] = {channel, uint8_t(all ? 1 : 2)};
 		}
 		return all;
 	}
 
 	// Writes the places of lights in the table of the scene into what a draw sends: two to a float.
-	static void pack_lights(float* out, const uint32_t* places)
-	{
+	static void pack_lights(float* out, const uint32_t* places) {
 		for (uint32_t pair = 0; pair < draw_lights / 2; pair++) {
 			out[pair] = float(places[pair * 2] + 256 * places[pair * 2 + 1]);
 		}
@@ -116,8 +117,7 @@ namespace bb::gfx {
 
 	// How much a light does to a sphere (relative to the camera) at most: its brightness times its attenuation (range over
 	// distance, like the shader) at the closest point of the sphere. A direction reaches everything.
-	static inline float light_effect(const float* light, float weight, vector3 const& center, float radius)
-	{
+	static inline float light_effect(const float* light, float weight, vector3 const & center, float radius) {
 		if (light[3] <= 0) {
 			return weight;
 		}
@@ -132,13 +132,12 @@ namespace bb::gfx {
 	// The places of the (at most) eight lights that do the most to a sphere, in the order of the table: from the lights of the
 	// subset (all of them if it is null). Returns how many there are. The same lights are chosen from a subset that has all that
 	// could be chosen, which is what makes the cells of light_grid exact.
-	static uint32_t rate_lights(const uint8_t* subset, uint32_t subset_count, vector3 const& center, float radius, uint32_t* places)
-	{
-		float    effects[draw_lights];
+	static uint32_t rate_lights(const uint8_t* subset, uint32_t subset_count, vector3 const & center, float radius, uint32_t* places) {
+		float effects[draw_lights];
 		uint32_t found = 0;
 		for (uint32_t n = 0; n < subset_count; n++) {
-			uint32_t     i      = subset ? subset[n] : n;
-			float        effect = light_effect(current_lights->light_position[i], light_weight[i], center, radius);
+			uint32_t i = subset ? subset[n] : n;
+			float effect = light_effect(current_lights->light_position[i], light_weight[i], center, radius);
 			if (effect < light_least) {
 				continue; // Too little to see.
 			}
@@ -148,11 +147,11 @@ namespace bb::gfx {
 			uint32_t at = found < draw_lights ? found++ : found - 1;
 			while (at > 0 && effects[at - 1] < effect) {
 				effects[at] = effects[at - 1];
-				places[at]  = places[at - 1];
+				places[at] = places[at - 1];
 				at--;
 			}
 			effects[at] = effect;
-			places[at]  = i;
+			places[at] = i;
 		}
 		// In the order of the table, so that the same lights are always added in the same order.
 		std::sort(places, places + found);
@@ -164,28 +163,28 @@ namespace bb::gfx {
 	// the cell: the others are out-done by eight lights that do more, wherever the sphere is. That is made when the cell is first
 	// needed, as most are not.
 	struct light_grid {
-		bool     enabled;
-		float    sx, sy, near_plane, log_range;
+		bool enabled;
+		float sx, sy, near_plane, log_range;
 		vector3 axes[3]; // Right, up and forward of the camera.
-		bool     built[64];
+		bool built[64];
 		uint32_t counts[64];
-		uint8_t  lists[64][max_lights];
+		uint8_t lists[64][max_lights];
 		vector3 lo[64], hi[64];
 	};
+
 	static light_grid grid;
 
-	void prepare_light_grid(bb::entity const& cam, scene_data const& data, float width, float height)
-	{
+	void prepare_light_grid(bb::entity const & cam, scene_data const & data, float width, float height) {
 		grid.enabled = false;
 		// The grid follows a view that is the same on both sides, which a matrix of the program does not have to be.
 		if (current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {
 			return;
 		}
-		grid.enabled    = true;
-		grid.sx         = cam.cam->cam_zoom;
-		grid.sy         = cam.cam->cam_zoom * (width / height);
+		grid.enabled = true;
+		grid.sx = cam.cam->cam_zoom;
+		grid.sy = cam.cam->cam_zoom * (width / height);
 		grid.near_plane = cam.cam->cam_near;
-		grid.log_range  = logf(cam.cam->cam_far / cam.cam->cam_near);
+		grid.log_range = logf(cam.cam->cam_far / cam.cam->cam_near);
 		for (int axis = 0; axis < 3; axis++) {
 			grid.axes[axis] = vector3::from(data.camera[axis][0].data());
 		}
@@ -193,14 +192,13 @@ namespace bb::gfx {
 	}
 
 	// The box around a cell and the lights that can matter in it.
-	static void build_grid_cell(uint32_t cell)
-	{
+	static void build_grid_cell(uint32_t cell) {
 		uint32_t ui = cell & 3, vi = (cell >> 2) & 3, zi = cell >> 4;
-		vector2 z = { grid.near_plane * expf(grid.log_range * float(zi) / 4.0f), grid.near_plane * expf(grid.log_range * float(zi + 1) / 4.0f) };
-		vector2 u = { float(ui) * 0.5f - 1.0f, float(ui + 1) * 0.5f - 1.0f };
-		vector2 v = { float(vi) * 0.5f - 1.0f, float(vi + 1) * 0.5f - 1.0f };
-		vector3& lo   = grid.lo[cell];
-		vector3& hi   = grid.hi[cell];
+		vector2 z = {grid.near_plane * expf(grid.log_range * float(zi) / 4.0f), grid.near_plane * expf(grid.log_range * float(zi + 1) / 4.0f)};
+		vector2 u = {float(ui) * 0.5f - 1.0f, float(ui + 1) * 0.5f - 1.0f};
+		vector2 v = {float(vi) * 0.5f - 1.0f, float(vi + 1) * 0.5f - 1.0f};
+		vector3& lo = grid.lo[cell];
+		vector3& hi = grid.hi[cell];
 		for (uint32_t k = 0; k < 3; k++) {
 			lo[k] = 1e30f;
 			hi[k] = -1e30f;
@@ -209,8 +207,8 @@ namespace bb::gfx {
 			float zc = z[corner & 1], xc = u[(corner >> 1) & 1] * zc / grid.sx, yc = v[(corner >> 2) & 1] * zc / grid.sy;
 			for (uint32_t k = 0; k < 3; k++) {
 				float p = xc * grid.axes[0][k] + yc * grid.axes[1][k] + zc * grid.axes[2][k];
-				lo[k]   = fminf(lo[k], p);
-				hi[k]   = fmaxf(hi[k], p);
+				lo[k] = fminf(lo[k], p);
+				hi[k] = fmaxf(hi[k], p);
 			}
 		}
 		// What each light does at least and at most to a sphere that is inside the box.
@@ -223,18 +221,20 @@ namespace bb::gfx {
 				float nearest = 0, farthest = 0;
 				for (uint32_t k = 0; k < 3; k++) {
 					float below = lo[k] - light[k], above = light[k] - hi[k];
-					float d     = fmaxf(fmaxf(below, above), 0.0f);
+					float d = fmaxf(fmaxf(below, above), 0.0f);
 					nearest += d * d;
 					float f = fmaxf(fabsf(light[k] - lo[k]), fabsf(light[k] - hi[k]));
 					farthest += f * f;
 				}
-				most[i]  = light_weight[i] * (light[3] / fmaxf(sqrtf(nearest), 0.01f));
+				most[i] = light_weight[i] * (light[3] / fmaxf(sqrtf(nearest), 0.01f));
 				least[i] = light_weight[i] * (light[3] / fmaxf(sqrtf(farthest), 0.01f));
 			}
 			sorted[i] = least[i];
 		}
 		// Eight lights that do at least this much make a light that can do less than it not one of the eight.
-		std::nth_element(sorted, sorted + (draw_lights - 1), sorted + current_light_count, [](float a, float b) { return a > b; });
+		std::nth_element(sorted, sorted + (draw_lights - 1), sorted + current_light_count, [](float a, float b) {
+			return a > b;
+		});
 		float bar = sorted[draw_lights - 1] * 0.999f;
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < current_light_count; i++) {
@@ -247,8 +247,7 @@ namespace bb::gfx {
 	}
 
 	// The cell that a sphere (relative to the camera) is completely in, or false if it is not in one.
-	static bool grid_cell_of(vector3 const& center, float radius, uint32_t& cell)
-	{
+	static bool grid_cell_of(vector3 const & center, float radius, uint32_t& cell) {
 		vector3 c;
 		for (uint32_t axis = 0; axis < 3; axis++) {
 			c[axis] = center[0] * grid.axes[axis][0] + center[1] * grid.axes[axis][1] + center[2] * grid.axes[axis][2];
@@ -257,7 +256,7 @@ namespace bb::gfx {
 			return false;
 		}
 		float zr = logf(c[2] / grid.near_plane) / grid.log_range * 4.0f;
-		float u  = c[0] * grid.sx / c[2], v = c[1] * grid.sy / c[2];
+		float u = c[0] * grid.sx / c[2], v = c[1] * grid.sy / c[2];
 		if (zr >= 4.0f || u <= -1.0f || u >= 1.0f || v <= -1.0f || v >= 1.0f) {
 			return false;
 		}
@@ -277,12 +276,11 @@ namespace bb::gfx {
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
-	void choose_lights(float* out, bool have_sphere, vector3 const& center, float radius, uint64_t channel)
-	{
+	void choose_lights(float* out, bool have_sphere, vector3 const & center, float radius, uint64_t channel) {
 		uint32_t places[draw_lights];
 		if (!lights_all_share(channel)) {
 			// Only the lights that share a channel with the entity count, and they are picked as if there were no others.
-			uint8_t  shared[max_lights];
+			uint8_t shared[max_lights];
 			uint32_t shared_count = 0;
 			for (uint32_t i = 0; i < current_light_count; i++) {
 				if (light_channels[i] & channel) {

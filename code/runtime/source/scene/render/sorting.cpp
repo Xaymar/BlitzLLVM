@@ -13,12 +13,12 @@
 // Ordering the draws of a pass: see-through ones far to near (a radix sort of their distances), and grouping the draws of the same
 // state next to each other where the picture stays the same, so that they become instances of one call.
 
-#include "scene/render/internal.hpp"
 #include <algorithm>
-#include <vector>
 #include <bit>
 #include <unordered_map>
 #include <utility>
+#include <vector>
+#include "scene/render/internal.hpp"
 
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
@@ -30,52 +30,51 @@ using blitzllvm::vector4;
 namespace bb::gfx {
 	// The key of the radix sort of see-through draws: the bits of the float turned into an unsigned number that orders like the float,
 	// then flipped, so that the farthest comes first. -0 is made 0 first, as the comparison of the floats does not tell them apart.
-	static inline uint32_t far_first_key(float f)
-	{
+	static inline uint32_t far_first_key(float f) {
 		uint32_t u = (f == 0.0f) ? 0u : std::bit_cast<uint32_t>(f);
-		u          = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
+		u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
 		return ~u;
 	}
 
 	struct radix_entry {
 		uint32_t key, index;
 	};
+
 	static bb::buffer<radix_entry> radix_keys, radix_other; // Kept from frame to frame, like the lists, so sorting allocates nothing once they are big enough.
-	static bb::buffer<draw_item>   radix_items;
+	static bb::buffer<draw_item> radix_items;
 
 	// Far to near by the sort distance, in the order they came in where it is the same: an LSD radix sort of 8 bits at a time, which keeps
 	// that order by itself. It sorts the keys with the index of their draw (8 bytes, not the 20 of a draw), skips the bytes that all keys
 	// share (distances in one range often have the same top byte), and puts the draws in their place once at the end.
-	static void sort_items_far_first(bb::buffer<draw_item>& items)
-	{
+	static void sort_items_far_first(bb::buffer<draw_item>& items) {
 		uint32_t n = items.size;
 		radix_keys.reserve(n);
 		radix_other.reserve(n);
 		uint32_t counts[4][256] = {};
 		for (uint32_t i = 0; i < n; i++) {
-			uint32_t k    = far_first_key(items[i].sort);
-			radix_keys[i] = { k, i };
+			uint32_t k = far_first_key(items[i].sort);
+			radix_keys[i] = {k, i};
 			counts[0][k & 0xFF]++;
 			counts[1][(k >> 8) & 0xFF]++;
 			counts[2][(k >> 16) & 0xFF]++;
 			counts[3][k >> 24]++;
 		}
 		radix_entry* from = radix_keys.data;
-		radix_entry* to   = radix_other.data;
+		radix_entry* to = radix_other.data;
 		for (int pass = 0; pass < 4; pass++) {
 			uint32_t* count = counts[pass];
-			int       shift = pass * 8;
+			int shift = pass * 8;
 			if (count[(from[0].key >> shift) & 0xFF] == n) {
 				continue;
 			}
 			uint32_t at = 0;
 			for (int b = 0; b < 256; b++) {
 				uint32_t c = count[b];
-				count[b]   = at;
+				count[b] = at;
 				at += c;
 			}
 			for (uint32_t i = 0; i < n; i++) {
-				radix_entry e                       = from[i];
+				radix_entry e = from[i];
 				to[count[(e.key >> shift) & 0xFF]++] = e;
 			}
 			std::swap(from, to);
@@ -88,8 +87,7 @@ namespace bb::gfx {
 	}
 
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
-	void sort_items(bb::buffer<draw_item>& items, bool by_order)
-	{
+	void sort_items(bb::buffer<draw_item>& items, bool by_order) {
 		if (items.size < 2) {
 			return;
 		}
@@ -99,7 +97,9 @@ namespace bb::gfx {
 			sort_items_far_first(items);
 			return;
 		}
-		auto before = [by_order](draw_item const& a, draw_item const& b) { return by_order ? (a.order > b.order) : (a.sort > b.sort); };
+		auto before = [by_order](draw_item const & a, draw_item const & b) {
+			return by_order ? (a.order > b.order) : (a.sort > b.sort);
+		};
 		std::stable_sort(items.data, items.data + items.size, before);
 	}
 
@@ -110,8 +110,7 @@ namespace bb::gfx {
 	// of the screen give the same picture in either order. So each draw goes to the first layer after the draws it can overlap
 	// that are not of its state, and the layers are drawn one after the other with the draws of one state next to each other,
 	// which makes them instances of one call. Draws that can overlap stay in their order, so the picture does not change.
-	void group_blended(uint32_t first, uint32_t last)
-	{
+	void group_blended(uint32_t first, uint32_t last) {
 		if (last - first < 2) {
 			blended_bounds_wanted = true;
 			return;
@@ -132,58 +131,60 @@ namespace bb::gfx {
 				units.push_back(i);
 			}
 		}
+
 		// The draws that only differ in their data have the same state, which gets a number.
 		struct state_key {
 			uintptr_t pipeline, vertex_buffer, index_buffer;
-			uint32_t  index_count;
+			uint32_t index_count;
 			uintptr_t texture_set;
-			uint32_t  layer_group;
-			uint8_t   cull;
-			bool      depth_write;
+			uint32_t layer_group;
+			uint8_t cull;
+			bool depth_write;
 			bb::rhi::stencil_state stencil;
-			uint32_t  blend_color;
+			uint32_t blend_color;
 			bb::rhi::compare depth_compare;
-			float     bias, slope;
-			bool operator==(state_key const& o) const
-			{
-				return (pipeline == o.pipeline) && (vertex_buffer == o.vertex_buffer) && (index_buffer == o.index_buffer) && (index_count == o.index_count)
-					&& (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil)
-					&& (blend_color == o.blend_color) && (depth_compare == o.depth_compare) && (bias == o.bias) && (slope == o.slope);
+			float bias, slope;
+
+			bool operator==(state_key const & o) const {
+				return (pipeline == o.pipeline) && (vertex_buffer == o.vertex_buffer) && (index_buffer == o.index_buffer) && (index_count == o.index_count) && (texture_set == o.texture_set) && (layer_group == o.layer_group) && (cull == o.cull) && (depth_write == o.depth_write) && (stencil == o.stencil) && (blend_color == o.blend_color) && (depth_compare == o.depth_compare) && (bias == o.bias) && (slope == o.slope);
 			}
 		};
+
 		struct state_hash {
 			// The pointers are aligned and the table of some standard libraries only looks at the low bits of a hash, so every
 			// value is mixed on its own (draws that only differ in a pointer would otherwise all end up in a few buckets).
-			static size_t mix(uint64_t h, uint64_t v)
-			{
-				h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+			static size_t mix(uint64_t h, uint64_t v) {
+				h ^= v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2);
 				h ^= h >> 32;
-				h *= 0xd6e8feb86659fd93ull;
+				h *= 0xD6E8FEB86659FD93ull;
 				h ^= h >> 32;
 				return size_t(h);
 			}
-			size_t operator()(state_key const& k) const
-			{
+
+			size_t operator()(state_key const & k) const {
 				size_t h = mix(0, k.pipeline);
-				h        = mix(h, k.vertex_buffer);
-				h        = mix(h, k.index_buffer);
-				h        = mix(h, k.index_count);
-				h        = mix(h, k.texture_set);
-				h        = mix(h, k.layer_group);
+				h = mix(h, k.vertex_buffer);
+				h = mix(h, k.index_buffer);
+				h = mix(h, k.index_count);
+				h = mix(h, k.texture_set);
+				h = mix(h, k.layer_group);
 				return mix(h, k.cull + (k.depth_write ? 4u : 0u) + (k.stencil.enable ? 8u : 0u) + (uint32_t(k.depth_compare) << 4));
 			}
 		};
+
 		std::unordered_map<state_key, int, state_hash> states;
 		// The screen is cut into cells; each remembers the layer and state of the last draw that touched it.
-		const int           grid = 32;
-		std::vector<int>    cell_layer(grid * grid, -1), cell_state(grid * grid, -1);
-		std::vector<int>    layer(units.size()), state(units.size());
+		const int grid = 32;
+		std::vector<int> cell_layer(grid * grid, -1), cell_state(grid * grid, -1);
+		std::vector<int> layer(units.size()), state(units.size());
 		state_key recent_key[4] = {};
-		int       recent_id[4] = {}, recent_count = 0, recent_next = 0;
-		auto cell = [&](float v) { return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid)))); };
+		int recent_id[4] = {}, recent_count = 0, recent_next = 0;
+		auto cell = [&](float v) {
+			return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid))));
+		};
 		for (size_t u = 0; u < units.size(); u++) {
-			draw_record const& d = draws[units[u]];
-			state_key k = { pipeline_key(d), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope };
+			draw_record const & d = draws[units[u]];
+			state_key k = {pipeline_key(d), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope};
 			// The same few states come again and again, so the last ones are looked at before the table is.
 			int found = -1;
 			for (int r = 0; r < recent_count; r++) {
@@ -193,9 +194,9 @@ namespace bb::gfx {
 				}
 			}
 			if (found < 0) {
-				found                           = states.emplace(k, int(states.size())).first->second;
-				recent_key[recent_next % 4]     = k;
-				recent_id[recent_next % 4]      = found;
+				found = states.emplace(k, int(states.size())).first->second;
+				recent_key[recent_next % 4] = k;
+				recent_id[recent_next % 4] = found;
 				recent_next++;
 				recent_count = std::min(recent_count + 1, 4);
 			}
@@ -220,8 +221,8 @@ namespace bb::gfx {
 		}
 		// Layer by layer, and in each the same states together, with the order the draws had otherwise (a counting sort,
 		// which keeps the order of equal keys).
-		size_t                states_count = states.size();
-		int                   layers       = 0;
+		size_t states_count = states.size();
+		int layers = 0;
 		for (int l : layer) {
 			layers = std::max(layers, l + 1);
 		}
@@ -241,7 +242,9 @@ namespace bb::gfx {
 			for (size_t u = 0; u < order.size(); u++) {
 				order[u] = uint32_t(u);
 			}
-			std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return std::make_pair(layer[a], state[a]) < std::make_pair(layer[b], state[b]); });
+			std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+				return std::make_pair(layer[a], state[a]) < std::make_pair(layer[b], state[b]);
+			});
 		}
 		std::vector<draw_record> sorted;
 		sorted.reserve(last - first);
@@ -258,68 +261,78 @@ namespace bb::gfx {
 	// What a unit of draws (a surface and the layers over it) is grouped by, read once from its first draw into one place, so that the
 	// sort does not go back to the draws, which are far apart and big.
 	struct unit_key {
-		bool      opaque; // Draws that can discard go after those that cannot (see group_draws_between).
-		uint8_t   cull;
-		bool      depth_write;
-		uint32_t  layer_group;
+		bool opaque; // Draws that can discard go after those that cannot (see group_draws_between).
+		uint8_t cull;
+		bool depth_write;
+		uint32_t layer_group;
 		uintptr_t pipeline, texture_set;
-		float     bias, slope;
-		uint64_t  vertex_buffer, index_buffer;
-		uint32_t  index_count;
-		uint32_t  start, end; // The draws of the unit; start also keeps the order of units that are the same.
+		float bias, slope;
+		uint64_t vertex_buffer, index_buffer;
+		uint32_t index_count;
+		uint32_t start, end; // The draws of the unit; start also keeps the order of units that are the same.
 
-		bool operator<(unit_key const& o) const
-		{
-			if (opaque != o.opaque) return opaque < o.opaque;
-			if (pipeline != o.pipeline) return pipeline < o.pipeline;
-			if (cull != o.cull) return cull < o.cull;
-			if (depth_write != o.depth_write) return depth_write < o.depth_write;
-			if (bias != o.bias) return bias < o.bias;
-			if (slope != o.slope) return slope < o.slope;
-			if (texture_set != o.texture_set) return texture_set < o.texture_set;
-			if (layer_group != o.layer_group) return layer_group < o.layer_group;
-			if (vertex_buffer != o.vertex_buffer) return vertex_buffer < o.vertex_buffer;
-			if (index_buffer != o.index_buffer) return index_buffer < o.index_buffer;
-			if (index_count != o.index_count) return index_count < o.index_count;
+		bool operator<(unit_key const & o) const {
+			if (opaque != o.opaque)
+				return opaque < o.opaque;
+			if (pipeline != o.pipeline)
+				return pipeline < o.pipeline;
+			if (cull != o.cull)
+				return cull < o.cull;
+			if (depth_write != o.depth_write)
+				return depth_write < o.depth_write;
+			if (bias != o.bias)
+				return bias < o.bias;
+			if (slope != o.slope)
+				return slope < o.slope;
+			if (texture_set != o.texture_set)
+				return texture_set < o.texture_set;
+			if (layer_group != o.layer_group)
+				return layer_group < o.layer_group;
+			if (vertex_buffer != o.vertex_buffer)
+				return vertex_buffer < o.vertex_buffer;
+			if (index_buffer != o.index_buffer)
+				return index_buffer < o.index_buffer;
+			if (index_count != o.index_count)
+				return index_count < o.index_count;
 			return start < o.start;
 		}
 
 		// The same in everything but the draws, which is what operator< orders by before the start (-0 and 0 are the same there too).
-		bool same_state(unit_key const& o) const
-		{
-			return opaque == o.opaque && pipeline == o.pipeline && cull == o.cull && depth_write == o.depth_write && bias == o.bias && slope == o.slope &&
-			       texture_set == o.texture_set && layer_group == o.layer_group && vertex_buffer == o.vertex_buffer && index_buffer == o.index_buffer &&
-			       index_count == o.index_count;
+		bool same_state(unit_key const & o) const {
+			return opaque == o.opaque && pipeline == o.pipeline && cull == o.cull && depth_write == o.depth_write && bias == o.bias && slope == o.slope && texture_set == o.texture_set && layer_group == o.layer_group && vertex_buffer == o.vertex_buffer && index_buffer == o.index_buffer && index_count == o.index_count;
 		}
 
 		// A hash of what same_state compares, with -0 hashed as 0, so that units with the same state always have the same hash.
-		uint64_t state_hash() const
-		{
-			auto     mix  = [](uint64_t h, uint64_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull; };
-			auto     bits = [](float f) { return (f == 0.0f) ? uint64_t(0) : uint64_t(std::bit_cast<uint32_t>(f)); };
-			uint64_t h    = uint64_t(opaque) | (uint64_t(cull) << 8) | (uint64_t(depth_write) << 16) | (uint64_t(layer_group) << 32);
-			h             = mix(h, pipeline);
-			h             = mix(h, texture_set);
-			h             = mix(h, (bits(bias) << 32) | bits(slope));
-			h             = mix(h, vertex_buffer);
-			h             = mix(h, index_buffer);
-			h             = mix(h, index_count);
+		uint64_t state_hash() const {
+			auto mix = [](uint64_t h, uint64_t v) {
+				return (h ^ v) * 0x9E3779B97F4A7C15ull;
+			};
+			auto bits = [](float f) {
+				return (f == 0.0f) ? uint64_t(0) : uint64_t(std::bit_cast<uint32_t>(f));
+			};
+			uint64_t h = uint64_t(opaque) | (uint64_t(cull) << 8) | (uint64_t(depth_write) << 16) | (uint64_t(layer_group) << 32);
+			h = mix(h, pipeline);
+			h = mix(h, texture_set);
+			h = mix(h, (bits(bias) << 32) | bits(slope));
+			h = mix(h, vertex_buffer);
+			h = mix(h, index_buffer);
+			h = mix(h, index_count);
 			return h ^ (h >> 29);
 		}
 	};
-	static bb::buffer<unit_key>    group_keys;    // Kept from frame to frame, so that grouping allocates nothing once they are big enough.
+
+	static bb::buffer<unit_key> group_keys; // Kept from frame to frame, so that grouping allocates nothing once they are big enough.
 	static bb::buffer<draw_record> group_scratch;
-	static bb::buffer<uint32_t>    group_table;   // Open addressing: which distinct state is in a slot (~0 is empty), later where each state starts.
-	static bb::buffer<uint32_t>    group_first;   // Per distinct state: the first unit that has it.
-	static bb::buffer<uint32_t>    group_count;   // Per distinct state: how many units have it.
-	static bb::buffer<uint32_t>    group_state;   // Per unit: its distinct state.
-	static bb::buffer<uint32_t>    group_order;   // The distinct states in sorted order, later the units in the order they are drawn in.
+	static bb::buffer<uint32_t> group_table; // Open addressing: which distinct state is in a slot (~0 is empty), later where each state starts.
+	static bb::buffer<uint32_t> group_first; // Per distinct state: the first unit that has it.
+	static bb::buffer<uint32_t> group_count; // Per distinct state: how many units have it.
+	static bb::buffer<uint32_t> group_state; // Per unit: its distinct state.
+	static bb::buffer<uint32_t> group_order; // The distinct states in sorted order, later the units in the order they are drawn in.
 
 	// The units in the order of operator<, without sorting all of them: most share their state with many others (72 states for 1,832 units in
 	// the forest benchmark), so each distinct state is found once with a hash, only those are sorted, and the units go after them by counting,
 	// in the order they came in, which is the order of the start. That is the order a sort of all units gives, as the start breaks every tie.
-	static void group_order_units()
-	{
+	static void group_order_units() {
 		uint32_t n = group_keys.size;
 		group_order.clear();
 		group_order.reserve(n);
@@ -348,7 +361,7 @@ namespace bb::gfx {
 			for (;;) {
 				uint32_t s = group_table[slot];
 				if (s == UINT32_MAX) {
-					s                 = group_first.size;
+					s = group_first.size;
 					group_table[slot] = s;
 					group_first.push(u);
 					group_count.push(0);
@@ -361,14 +374,16 @@ namespace bb::gfx {
 				break;
 			}
 		}
-		uint32_t  states = group_first.size;
+		uint32_t states = group_first.size;
 		uint32_t* sorted = group_order.data; // The states are sorted in the front of group_order, before it holds the units.
 		for (uint32_t s = 0; s < states; s++) {
 			sorted[s] = s;
 		}
-		std::sort(sorted, sorted + states, [](uint32_t a, uint32_t b) { return group_keys[group_first[a]] < group_keys[group_first[b]]; });
+		std::sort(sorted, sorted + states, [](uint32_t a, uint32_t b) {
+			return group_keys[group_first[a]] < group_keys[group_first[b]];
+		});
 		uint32_t* start = group_table.data; // slots >= states, so the table has room for where each state starts.
-		uint32_t  at    = 0;
+		uint32_t at = 0;
 		for (uint32_t i = 0; i < states; i++) {
 			start[sorted[i]] = at;
 			at += group_count[sorted[i]];
@@ -381,8 +396,7 @@ namespace bb::gfx {
 	// What is solid does not depend on the order it is drawn in, so the draws that are the same in what the GPU has to be
 	// told are put next to each other, which makes the calls and changes of state fewer. A surface and the layers that are
 	// drawn over it stay together, in the order they were in.
-	static void group_draws_between(uint32_t first, uint32_t last)
-	{
+	static void group_draws_between(uint32_t first, uint32_t last) {
 		if (last - first < 2) {
 			return;
 		}
@@ -392,8 +406,8 @@ namespace bb::gfx {
 				if (group_keys.size) {
 					group_keys[group_keys.size - 1].end = i;
 				}
-				draw_record const& d = draws[i];
-				group_keys.push({ d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, pipeline_key(d), d.texture_set, d.bias, d.slope, d.vertex_buffer, d.index_buffer, d.index_count, i, last });
+				draw_record const & d = draws[i];
+				group_keys.push({d.pipeline == g.opaque3d, d.cull, d.depth_write, d.layer_group, pipeline_key(d), d.texture_set, d.bias, d.slope, d.vertex_buffer, d.index_buffer, d.index_count, i, last});
 			}
 		}
 		if (group_keys.size == 0) {
@@ -408,8 +422,8 @@ namespace bb::gfx {
 		memcpy(group_scratch.data, draws.data + begin, size_t(count) * sizeof(draw_record));
 		uint32_t at = begin;
 		for (uint32_t u = 0; u < group_keys.size; u++) {
-			unit_key const& k = group_keys[group_order[u]];
-			uint32_t        n = k.end - k.start;
+			unit_key const & k = group_keys[group_order[u]];
+			uint32_t n = k.end - k.start;
 			memcpy(draws.data + at, group_scratch.data + (k.start - begin), size_t(n) * sizeof(draw_record));
 			at += n;
 		}
@@ -418,8 +432,7 @@ namespace bb::gfx {
 	// Draws with stencil depend on the order they are drawn in (one marks the stencil, the next tests it), and so do draws with another depth
 	// test than the usual one (SetEntityDepthTest: equal, greater, always ...), so they stay where they were, and only the runs of draws
 	// between them are grouped.
-	void group_draws(uint32_t first, uint32_t last)
-	{
+	void group_draws(uint32_t first, uint32_t last) {
 		uint32_t run = first;
 		for (uint32_t i = first; i < last; i++) {
 			if (draws[i].unit_start && (draws[i].stencil.enable || (draws[i].depth_compare != bb::rhi::compare::greater_equal))) {
@@ -429,7 +442,7 @@ namespace bb::gfx {
 					next++;
 				}
 				run = next;
-				i   = next - 1;
+				i = next - 1;
 			}
 		}
 		group_draws_between(run, last);

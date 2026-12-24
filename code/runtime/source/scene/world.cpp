@@ -13,83 +13,75 @@
 
 // The tree that entities are in, what kind of entity something is, and the world as a whole.
 
-#include "scene/internal.hpp"
-#include "core/memory.h"
 #include "core/internal.h"
+#include "core/memory.h"
+#include "scene/internal.hpp"
 
 using namespace bb;
 using namespace bb::scene;
 
 extern "C" {
-void bb_clear_brushes(void);
-void bb_clear_textures(void);
-void bb_clear_collisions(void);
-void bb_reset_loader_matrix(void);
+	void bb_clear_brushes(void);
+	void bb_clear_textures(void);
+	void bb_clear_collisions(void);
+	void bb_reset_loader_matrix(void);
 
-BB_ENTITY_COMMAND(int32_t, bb_count_children, "CountChildren", (), ())
-{
-	return e->children;
-}
-
-// The children are numbered from 1, in the order they became children.
-BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_child, "GetChild", (int32_t index), (index))
-{
-	if ((index < 1) || (index > e->children)) {
-		return 0;
+	BB_ENTITY_COMMAND(int32_t, bb_count_children, "CountChildren", (), ()) {
+		return e->children;
 	}
-	// A program that goes through the children one after the other asks for the next one of what it asked for last, so that is
-	// remembered until the children change. Otherwise the list is walked from the nearer end.
-	static int32_t  last_parent = 0, last_index = 0, last_child = 0;
-	static uint32_t last_version = 0;
-	int32_t         at = 0, number = 0;
-	if ((last_parent == handle) && (last_version == child_list_version) && (index >= last_index)) {
-		at     = last_child;
-		number = last_index;
-	} else if (index <= (e->children + 1) / 2) {
-		at     = e->first_child;
-		number = 1;
-	} else {
-		at     = e->last_child;
-		number = e->children;
+
+	// The children are numbered from 1, in the order they became children.
+	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_child, "GetChild", (int32_t index), (index)) {
+		if ((index < 1) || (index > e->children)) {
+			return 0;
+		}
+		// A program that goes through the children one after the other asks for the next one of what it asked for last, so that is
+		// remembered until the children change. Otherwise the list is walked from the nearer end.
+		static int32_t last_parent = 0, last_index = 0, last_child = 0;
+		static uint32_t last_version = 0;
+		int32_t at = 0, number = 0;
+		if ((last_parent == handle) && (last_version == child_list_version) && (index >= last_index)) {
+			at = last_child;
+			number = last_index;
+		} else if (index <= (e->children + 1) / 2) {
+			at = e->first_child;
+			number = 1;
+		} else {
+			at = e->last_child;
+			number = e->children;
+		}
+		while (number < index) {
+			at = get_entity_raw(at)->next_sibling;
+			number++;
+		}
+		while (number > index) {
+			at = get_entity_raw(at)->prev_sibling;
+			number--;
+		}
+		last_parent = handle;
+		last_index = index;
+		last_child = at;
+		last_version = child_list_version;
+		return at;
 	}
-	while (number < index) {
-		at = get_entity_raw(at)->next_sibling;
-		number++;
+
+	extern "C" bb_handle_header* bb_get_child_p(bb_handle_header* typed, int32_t index) {
+		bb::entity* e = bb::scene::need_p(typed, "GetChild");
+		return bb_entity_handle(bb_get_child_of(e, e->self, index));
 	}
-	while (number > index) {
-		at = get_entity_raw(at)->prev_sibling;
-		number--;
+
+	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_parent, "GetParent", (), ()) {
+		return e->parent;
 	}
-	last_parent  = handle;
-	last_index   = index;
-	last_child   = at;
-	last_version = child_list_version;
-	return at;
-}
 
-extern "C" bb_handle_header* bb_get_child_p(bb_handle_header* typed, int32_t index)
-{
-	bb::entity* e = bb::scene::need_p(typed, "GetChild");
-	return bb_entity_handle(bb_get_child_of(e, e->self, index));
-}
+	extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed) {
+		bb::entity* e = bb::scene::need_p(typed, "GetParent");
+		return bb_entity_handle(bb_get_parent_of(e, e->self));
+	}
 
-
-BB_ENTITY_COMMAND_NUMBER(int32_t, bb_get_parent, "GetParent", (), ())
-{
-	return e->parent;
-}
-
-extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed)
-{
-	bb::entity* e = bb::scene::need_p(typed, "GetParent");
-	return bb_entity_handle(bb_get_parent_of(e, e->self));
-}
-
-
-// What EntityClass says about an entity.
-static const char* class_of(entity const& e)
-{
-	switch (e.type) {
+	// What EntityClass says about an entity.
+	static const char* class_of(entity const & e) {
+		switch (e.type) {
 		case entity_type::CAMERA:
 			return "Camera";
 		case entity_type::LIGHT:
@@ -111,76 +103,69 @@ static const char* class_of(entity const& e)
 		case entity_type::INVALID:
 		case entity_type::PIVOT:
 			break;
+		}
+		return "Pivot";
 	}
-	return "Pivot";
-}
 
-BB_ENTITY_COMMAND(const char*, bb_entity_class, "EntityClass", (), ())
-{
-	const char* name = class_of(*e);
-	return bb_copy(name, strlen(name));
-}
-
-// The checked conversion of typed handles (modern), such as MeshEntity(e): the handle if the entity is of the class `cls` (what
-// EntityClass says, "Mesh"), else Null. Null stays Null, a freed entity is a runtime error.
-bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const char* what)
-{
-	if (!handle) {
-		return nullptr;
+	BB_ENTITY_COMMAND(const char*, bb_entity_class, "EntityClass", (), ()) {
+		const char* name = class_of(*e);
+		return bb_copy(name, strlen(name));
 	}
-	entity* e = get_entity(bb_entity_need(handle, what));
-	return (strcmp(class_of(*e), cls) == 0) ? handle : nullptr;
-}
 
-BB_ENTITY_COMMAND(int32_t, bb_get_entity_type, "GetEntityType", (), ())
-{
-	return e->coll_type;
-}
-
-// An element of where the entity is in the world: rows 0 to 2 are the way its axes point, row 3 is the position.
-BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int32_t column), (row, column))
-{
-	if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
-		return 0;
+	// The checked conversion of typed handles (modern), such as MeshEntity(e): the handle if the entity is of the class `cls` (what
+	// EntityClass says, "Mesh"), else Null. Null stays Null, a freed entity is a runtime error.
+	bb_handle_header* bb_entity_as(bb_handle_header* handle, const char* cls, const char* what) {
+		if (!handle) {
+			return nullptr;
+		}
+		entity* e = get_entity(bb_entity_need(handle, what));
+		return (strcmp(class_of(*e), cls) == 0) ? handle : nullptr;
 	}
-	matrix4x4 world = world_matrix(handle);
-	return world[size_t(row * 4 + column)];
-}
 
-// A mirror is only an entity: there is no reflection drawn.
-int32_t bb_create_mirror(int32_t parent)
-{
-	int handle = add_entity(entity_type::MIRROR, parent);
-	mirror_added(handle);
-	return handle;
-}
+	BB_ENTITY_COMMAND(int32_t, bb_get_entity_type, "GetEntityType", (), ()) {
+		return e->coll_type;
+	}
 
-// Takes away everything that was made. Entities without a parent take their children with them.
-void bb_clear_world(int32_t entities, int32_t brushes, int32_t textures)
-{
-	if (entities) {
-		for (int handle = 1; handle <= entity_count(); handle++) {
-			entity* e = get_entity(handle);
-			if (e && !e->parent) {
-				bb_free_entity(handle);
+	// An element of where the entity is in the world: rows 0 to 2 are the way its axes point, row 3 is the position.
+	BB_ENTITY_COMMAND(float, bb_get_mat_element, "GetMatElement", (int32_t row, int32_t column), (row, column)) {
+		if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
+			return 0;
+		}
+		matrix4x4 world = world_matrix(handle);
+		return world[size_t(row * 4 + column)];
+	}
+
+	// A mirror is only an entity: there is no reflection drawn.
+	int32_t bb_create_mirror(int32_t parent) {
+		int handle = add_entity(entity_type::MIRROR, parent);
+		mirror_added(handle);
+		return handle;
+	}
+
+	// Takes away everything that was made. Entities without a parent take their children with them.
+	void bb_clear_world(int32_t entities, int32_t brushes, int32_t textures) {
+		if (entities) {
+			for (int handle = 1; handle <= entity_count(); handle++) {
+				entity* e = get_entity(handle);
+				if (e && !e->parent) {
+					bb_free_entity(handle);
+				}
 			}
 		}
+		if (brushes) {
+			bb_clear_brushes();
+		}
+		if (textures) {
+			bb_clear_textures();
+		}
 	}
-	if (brushes) {
-		bb_clear_brushes();
-	}
-	if (textures) {
-		bb_clear_textures();
-	}
-}
 
-// What Graphics and EndGraphics do to the 3D world, as the original did when it made a new world: every entity, brush and texture
-// is freed, and the collision rules, the ambient light and LoaderMatrix are back to what a program starts with.
-void bb_reset_world(void)
-{
-	bb_clear_world(1, 1, 1);
-	bb_clear_collisions();
-	bb_reset_loader_matrix();
-	ambient_light[0] = ambient_light[1] = ambient_light[2] = 0.5f;
-}
+	// What Graphics and EndGraphics do to the 3D world, as the original did when it made a new world: every entity, brush and texture
+	// is freed, and the collision rules, the ambient light and LoaderMatrix are back to what a program starts with.
+	void bb_reset_world(void) {
+		bb_clear_world(1, 1, 1);
+		bb_clear_collisions();
+		bb_reset_loader_matrix();
+		ambient_light[0] = ambient_light[1] = ambient_light[2] = 0.5f;
+	}
 }
