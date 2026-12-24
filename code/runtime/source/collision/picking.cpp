@@ -15,179 +15,197 @@
 
 #include <math.h>
 #include <stdint.h>
-
 #include "collision/internal.hpp"
 #include "scene/internal.hpp"
 
 namespace bb::collision {
-namespace picking {
-	struct pick {
-		int   entity = 0;
-		vector3  point = {};
-		vector3  normal = {};
-		float time = 0;
-		int   surface = 0, triangle = 0;
-		int   surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
-	};
-	static pick last_pick;
+	namespace picking {
+		struct pick {
+			int entity = 0;
+			vector3 point = {};
+			vector3 normal = {};
+			float time = 0;
+			int surface = 0, triangle = 0;
+			int surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
+		};
 
-	// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
-	// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
-	static struct polygon_memory {
-		int entity = 0, surface = 0, triangle = 65535;
-	} remembered;
+		static pick last_pick;
 
-	// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
-	// This is the same test that collisions use, as in the original: a sphere of the given radius moves along the line and is tested
-	// against the sphere, the polygons or the box of every entity that can be picked, so the numbers are the same as there.
-	static pick find_pick(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring)
-	{
-		pick     best;
-		hit_info hit;
-		// EntityVisible has a record of its own in the original, so it does not read or change the one of the picks.
-		polygon_memory memory = only_obscuring ? polygon_memory() : remembered;
-		hit.surface           = memory.surface;
-		hit.triangle          = memory.triangle;
-		// Only what is near the line is looked at, when there are enough entities for that to be worth it.
-		buffer<int> const* near_entities = nullptr;
-		if (!pick_candidates(origin, direction, radius, near_entities)) {
-			near_entities = nullptr;
-		}
-		// The polygons that the physics library takes are picked by it, and only the closest of them is looked at.
-		bool physics = pick_physics_begin();
-		if (physics) {
-			if (int handle = pick_physics_cast(origin, direction, radius, ignore, ignore2, only_obscuring, hit)) {
-				memory.entity = handle;
-				best.entity   = handle;
-			} else if (!(length(direction) > 1e-9f)) {
-				physics = false; // Nothing was asked of the library, so the runtime picks everything.
+		// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
+		// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
+		static struct polygon_memory {
+			int entity = 0, surface = 0, triangle = 65535;
+		} remembered;
+
+		// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
+		// This is the same test that collisions use, as in the original: a sphere of the given radius moves along the line and is tested
+		// against the sphere, the polygons or the box of every entity that can be picked, so the numbers are the same as there.
+		static pick find_pick(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring) {
+			pick best;
+			hit_info hit;
+			// EntityVisible has a record of its own in the original, so it does not read or change the one of the picks.
+			polygon_memory memory = only_obscuring ? polygon_memory() : remembered;
+			hit.surface = memory.surface;
+			hit.triangle = memory.triangle;
+			// Only what is near the line is looked at, when there are enough entities for that to be worth it.
+			buffer<int> const * near_entities = nullptr;
+			if (!pick_candidates(origin, direction, radius, near_entities)) {
+				near_entities = nullptr;
 			}
-		}
-		uint32_t count = near_entities ? near_entities->size : uint32_t(entity_count());
-		for (uint32_t n = 0; n < count; n++) {
-			int     handle = near_entities ? (*near_entities)[n] : int(n) + 1;
-			entity* e      = get_entity(handle);
-			if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
-				continue;
-			}
-			if (physics && pick_physics_serves(handle)) {
-				continue;
-			}
-			if (only_obscuring && e->pick_ignored) {
-				continue;
-			}
-			matrix4x4 m = world_matrix(handle);
-			int surface = hit.surface, triangle = hit.triangle;
-			if (hit_entity(hit, { origin, direction }, radius, *e, m, e->pick_mode)) {
-				if (e->pick_mode == 2) {
+			// The polygons that the physics library takes are picked by it, and only the closest of them is looked at.
+			bool physics = pick_physics_begin();
+			if (physics) {
+				if (int handle = pick_physics_cast(origin, direction, radius, ignore, ignore2, only_obscuring, hit)) {
 					memory.entity = handle;
-				} else {
-					// Only polygons say which triangle was hit: a sphere or a box leaves what was there before.
-					hit.surface  = surface;
-					hit.triangle = triangle;
+					best.entity = handle;
+				} else if (!(length(direction) > 1e-9f)) {
+					physics = false; // Nothing was asked of the library, so the runtime picks everything.
 				}
-				best.entity = handle;
 			}
+			uint32_t count = near_entities ? near_entities->size : uint32_t(entity_count());
+			for (uint32_t n = 0; n < count; n++) {
+				int handle = near_entities ? (*near_entities)[n] : int(n) + 1;
+				entity* e = get_entity(handle);
+				if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
+					continue;
+				}
+				if (physics && pick_physics_serves(handle)) {
+					continue;
+				}
+				if (only_obscuring && e->pick_ignored) {
+					continue;
+				}
+				matrix4x4 m = world_matrix(handle);
+				int surface = hit.surface, triangle = hit.triangle;
+				if (hit_entity(hit, {origin, direction}, radius, *e, m, e->pick_mode)) {
+					if (e->pick_mode == 2) {
+						memory.entity = handle;
+					} else {
+						// Only polygons say which triangle was hit: a sphere or a box leaves what was there before.
+						hit.surface = surface;
+						hit.triangle = triangle;
+					}
+					best.entity = handle;
+				}
+			}
+			if (best.entity) {
+				best.surface = hit.surface;
+				best.triangle = hit.triangle;
+				best.surface_entity = memory.entity;
+				best.time = hit.time;
+				best.normal = hit.normal;
+				best.point = origin + direction * hit.time - hit.normal * radius;
+			} else {
+				best.time = 2;
+			}
+			if (!only_obscuring) {
+				memory.surface = hit.surface;
+				memory.triangle = hit.triangle;
+				remembered = memory;
+			}
+			return best;
 		}
-		if (best.entity) {
-			best.surface        = hit.surface;
-			best.triangle       = hit.triangle;
-			best.surface_entity = memory.entity;
-			best.time           = hit.time;
-			best.normal         = hit.normal;
-			best.point          = origin + direction * hit.time - hit.normal * radius;
-		} else {
-			best.time = 2;
-		}
-		if (!only_obscuring) {
-			memory.surface  = hit.surface;
-			memory.triangle = hit.triangle;
-			remembered      = memory;
-		}
-		return best;
-	}
 
-	static int set_pick(pick const& p)
-	{
-		if ((p.entity == 0) || (p.time > 1)) {
-			// Like the original, a miss only says that nothing was hit, and that it took the whole line.
-			last_pick.entity = 0;
-			last_pick.time   = 1;
-			return 0;
+		static int set_pick(pick const & p) {
+			if ((p.entity == 0) || (p.time > 1)) {
+				// Like the original, a miss only says that nothing was hit, and that it took the whole line.
+				last_pick.entity = 0;
+				last_pick.time = 1;
+				return 0;
+			}
+			last_pick = p;
+			return p.entity;
 		}
-		last_pick = p;
-		return p.entity;
-	}
-} // namespace picking
-using namespace picking;
+	} // namespace picking
+
+	using namespace picking;
 } // namespace bb::collision
 
 using namespace bb::collision;
 
 extern "C" {
 
-BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer))
-{
-	if ((mode < 0) || (mode > 3)) {
-		fail("EntityPickMode: the mode has to be between 0 and 3.");
+	BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer)) {
+		if ((mode < 0) || (mode > 3)) {
+			fail("EntityPickMode: the mode has to be between 0 and 3.");
+		}
+		if ((e->pick_mode != 0) != (mode != 0)) {
+			pick_count_add(handle, mode ? 1 : -1);
+		}
+		e->pick_mode = uint8_t(mode);
+		e->pick_ignored = obscurer == 0;
+		entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
 	}
-	if ((e->pick_mode != 0) != (mode != 0)) {
-		pick_count_add(handle, mode ? 1 : -1);
+
+	// Collisions between type, and what it can hit. Method: 1 = sphere, 2 = polygons, 3 = box.
+
+	int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius) {
+		return set_pick(find_pick({x, y, z}, {dx, dy, dz}, radius, 0, 0, false));
 	}
-	e->pick_mode    = uint8_t(mode);
-	e->pick_ignored = obscurer == 0;
-	entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
-}
 
-// Collisions between type, and what it can hit. Method: 1 = sphere, 2 = polygons, 3 = box.
-
-int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius)
-{
-	return set_pick(find_pick({ x, y, z }, { dx, dy, dz }, radius, 0, 0, false));
-}
-
-// Looks along the Z axis of the entity, as far as the range.
-BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range))
-{
-	matrix4x4 m = world_matrix(handle);
-	vector3 forward = { m[8], m[9], m[10] }; // Not made one long, so a scaled entity looks further.
-	return set_pick(find_pick({ m[12], m[13], m[14] }, forward * range, 0, handle, 0, false));
-}
-
-extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range)
-{
-	bb::entity* e = bb::scene::need_p(typed, "EntityPick");
-	return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
-}
-
-
-// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
-BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ())
-{
-	const int32_t source = handle, destination = other_handle;
-	matrix4x4 a = world_matrix(source), b = world_matrix(destination);
-	vector3 from = { a[12], a[13], a[14] }, to = { b[12], b[13], b[14] };
-	pick p    = find_pick(from, to - from, 0, source, destination, true);
-	return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
-}
-
-int32_t bb_picked_entity(void) { return last_pick.entity; }
-float   bb_picked_x(void) { return last_pick.point.x; }
-float   bb_picked_y(void) { return last_pick.point.y; }
-float   bb_picked_z(void) { return last_pick.point.z; }
-float   bb_picked_nx(void) { return last_pick.normal.x; }
-float   bb_picked_ny(void) { return last_pick.normal.y; }
-float   bb_picked_nz(void) { return last_pick.normal.z; }
-float   bb_picked_time(void) { return last_pick.time; }
-// The same handle that GetSurface gives for the entity that was picked; 0 when there is none.
-int32_t bb_picked_surface(void)
-{
-	entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
-	if (!e || (uint32_t(last_pick.surface) > e->surfaces.size)) {
-		return 0;
+	// Looks along the Z axis of the entity, as far as the range.
+	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range)) {
+		matrix4x4 m = world_matrix(handle);
+		vector3 forward = {m[8], m[9], m[10]}; // Not made one long, so a scaled entity looks further.
+		return set_pick(find_pick({m[12], m[13], m[14]}, forward * range, 0, handle, 0, false));
 	}
-	return bb::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
-}
-int32_t bb_picked_triangle(void) { return last_pick.triangle; }
 
+	extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range) {
+		bb::entity* e = bb::scene::need_p(typed, "EntityPick");
+		return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
+	}
+
+	// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
+	BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
+		const int32_t source = handle, destination = other_handle;
+		matrix4x4 a = world_matrix(source), b = world_matrix(destination);
+		vector3 from = {a[12], a[13], a[14]}, to = {b[12], b[13], b[14]};
+		pick p = find_pick(from, to - from, 0, source, destination, true);
+		return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
+	}
+
+	int32_t bb_picked_entity(void) {
+		return last_pick.entity;
+	}
+
+	float bb_picked_x(void) {
+		return last_pick.point.x;
+	}
+
+	float bb_picked_y(void) {
+		return last_pick.point.y;
+	}
+
+	float bb_picked_z(void) {
+		return last_pick.point.z;
+	}
+
+	float bb_picked_nx(void) {
+		return last_pick.normal.x;
+	}
+
+	float bb_picked_ny(void) {
+		return last_pick.normal.y;
+	}
+
+	float bb_picked_nz(void) {
+		return last_pick.normal.z;
+	}
+
+	float bb_picked_time(void) {
+		return last_pick.time;
+	}
+
+	// The same handle that GetSurface gives for the entity that was picked; 0 when there is none.
+	int32_t bb_picked_surface(void) {
+		entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
+		if (!e || (uint32_t(last_pick.surface) > e->surfaces.size)) {
+			return 0;
+		}
+		return bb::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
+	}
+
+	int32_t bb_picked_triangle(void) {
+		return last_pick.triangle;
+	}
 }
