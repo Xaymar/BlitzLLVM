@@ -414,8 +414,14 @@ namespace bb::scene::meshes {
 		memcpy(hi, b.data(), 3 * sizeof(float));
 #elif defined(__ARM_NEON) || defined(_M_ARM64)
 		// The same with compare and select instead of min and max: vminq_f32 would make the box NaN.
-		float32x4_t lo0 = vdupq_n_f32(1e30f), hi0 = vdupq_n_f32(-1e30f);
-		float32x4_t lo1 = lo0, hi1 = hi0, lo2 = lo0, hi2 = hi0, lo3 = lo0, hi3 = hi0;
+		float32x4_t lo0 = vdupq_n_f32(1e30f);
+		float32x4_t hi0 = vdupq_n_f32(-1e30f);
+		float32x4_t lo1 = lo0;
+		float32x4_t hi1 = hi0;
+		float32x4_t lo2 = lo0;
+		float32x4_t hi2 = hi0;
+		float32x4_t lo3 = lo0;
+		float32x4_t hi3 = hi0;
 		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const float32x4_t c0 = vld1q_f32(&vertices[v].x);
@@ -439,7 +445,8 @@ namespace bb::scene::meshes {
 		// Neither box holds a NaN, so min and max are fine here.
 		lo0 = vminq_f32(vminq_f32(lo0, lo1), vminq_f32(lo2, lo3));
 		hi0 = vmaxq_f32(vmaxq_f32(hi0, hi1), vmaxq_f32(hi2, hi3));
-		vector4 a, b;
+		vector4 a;
+		vector4 b;
 		vst1q_f32(a.data(), lo0);
 		vst1q_f32(b.data(), hi0);
 		memcpy(lo, a.data(), 3 * sizeof(float));
@@ -448,7 +455,8 @@ namespace bb::scene::meshes {
 		// The box is kept in locals: written straight to lo and hi, which might point into the vertices as far as the compiler
 		// knows, it was stored and loaded again for every vertex.
 		vector3 l0 = {1e30f, 1e30f, 1e30f}, h0 = {-1e30f, -1e30f, -1e30f};
-		vector3 l1 = l0, h1 = h0;
+		vector3 l1 = l0;
+		vector3 h1 = h0;
 		uint32_t v = 0;
 		for (; v + 2 <= count; v += 2) {
 			const vertex3d& a = vertices[v];

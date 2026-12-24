@@ -213,7 +213,8 @@ namespace bb::gfx {
 			bool tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
 			IDXGIAdapter1* adapter = nullptr;
 			IDXGIAdapter3* adapter3 = nullptr;
-			HMODULE d3d11_library = nullptr, dxgi_library = nullptr;
+			HMODULE d3d11_library = nullptr;
+			HMODULE dxgi_library = nullptr;
 			SDL_ThreadID thread = 0;
 			uint32_t feature_level = 0;
 			ID3D11BlendState* clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.

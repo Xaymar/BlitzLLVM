@@ -222,7 +222,8 @@ static uint64_t bb_str_parse(const char* s, bool* prefixed, bool* negative) {
 }
 
 int64_t bb_str_to_i64(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	if (!prefixed) {
 		uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
@@ -233,7 +234,8 @@ int64_t bb_str_to_i64(const char* s) {
 
 // The same for 32 bits, which is what Int and the implicit conversion of the original give.
 int32_t bb_str_to_i32(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	int64_t v = (int64_t)bb_str_parse(s, &prefixed, &negative);
 	if (prefixed) {
 		v = (int64_t)(negative ? (0 - (uint64_t)v) : (uint64_t)v);
@@ -246,13 +248,15 @@ int32_t bb_str_to_i32(const char* s) {
 // For UInt and ULong targets, which have the whole range of positive numbers: "4294967295" is not cut off at the largest
 // Int. A negative number wraps around, like converting the negative Int would.
 uint64_t bb_str_to_u64(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	return negative ? (uint64_t)bb_str_to_i64(s) : v;
 }
 
 uint32_t bb_str_to_u32(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	if (prefixed) {
 		return (uint32_t)(negative ? (0 - v) : v);

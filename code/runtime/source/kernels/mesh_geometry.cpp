@@ -203,11 +203,15 @@ namespace bb {
 	static inline void skin_vertex_neon(skin_job const * job, uint32_t v, float32x4_t& position, float32x4_t& normal) {
 		const vector3& p = job->position[v];
 		const vector3& n3 = job->normal[v];
-		float32x4_t moved = vdupq_n_f32(0.0f), moved_normal = vdupq_n_f32(0.0f);
+		float32x4_t moved = vdupq_n_f32(0.0f);
+		float32x4_t moved_normal = vdupq_n_f32(0.0f);
 		float total = 0;
 		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
 			const float* m = job->bones[job->bone[w]].values;
-			const float32x4_t c0 = vld1q_f32(m), c1 = vld1q_f32(m + 4), c2 = vld1q_f32(m + 8), c3 = vld1q_f32(m + 12);
+			const float32x4_t c0 = vld1q_f32(m);
+			const float32x4_t c1 = vld1q_f32(m + 4);
+			const float32x4_t c2 = vld1q_f32(m + 8);
+			const float32x4_t c3 = vld1q_f32(m + 12);
 			const float32x4_t weight = vdupq_n_f32(job->weight[w]);
 			// vmulq_n_f32 and vaddq_f32, never vmlaq_f32 (which fuses on arm64).
 			const float32x4_t turned = vaddq_f32(vaddq_f32(vmulq_n_f32(c0, p[0]), vmulq_n_f32(c1, p[1])), vmulq_n_f32(c2, p[2]));
@@ -218,7 +222,10 @@ namespace bb {
 		}
 		if (total < 1e-6f) {
 			const float* m = job->unbound->values;
-			const float32x4_t c0 = vld1q_f32(m), c1 = vld1q_f32(m + 4), c2 = vld1q_f32(m + 8), c3 = vld1q_f32(m + 12);
+			const float32x4_t c0 = vld1q_f32(m);
+			const float32x4_t c1 = vld1q_f32(m + 4);
+			const float32x4_t c2 = vld1q_f32(m + 8);
+			const float32x4_t c3 = vld1q_f32(m + 12);
 			moved_normal = vaddq_f32(vaddq_f32(vmulq_n_f32(c0, n3[0]), vmulq_n_f32(c1, n3[1])), vmulq_n_f32(c2, n3[2]));
 			moved = vaddq_f32(vaddq_f32(vaddq_f32(vmulq_n_f32(c0, p[0]), vmulq_n_f32(c1, p[1])), vmulq_n_f32(c2, p[2])), c3);
 		}
@@ -228,14 +235,17 @@ namespace bb {
 
 	static void skin_neon(skin_job* job) {
 		vector3 box_lo = {1e30f, 1e30f, 1e30f}, box_hi = {-1e30f, -1e30f, -1e30f};
-		uint32x4_t lo = vreinterpretq_u32_f32(vdupq_n_f32(1e30f)), hi = vreinterpretq_u32_f32(vdupq_n_f32(-1e30f));
+		uint32x4_t lo = vreinterpretq_u32_f32(vdupq_n_f32(1e30f));
+		uint32x4_t hi = vreinterpretq_u32_f32(vdupq_n_f32(-1e30f));
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
-			float32x4_t p[4], n[4];
+			float32x4_t p[4];
+			float32x4_t n[4];
 			for (uint32_t i = 0; i < 4; i++) {
 				skin_vertex_neon(job, v + i, p[i], n[i]);
 				// local < lo ? local : lo, and local > hi ? local : hi, vertex by vertex as in skin_body.
-				const float32x4_t l = vreinterpretq_f32_u32(lo), h = vreinterpretq_f32_u32(hi);
+				const float32x4_t l = vreinterpretq_f32_u32(lo);
+				const float32x4_t h = vreinterpretq_f32_u32(hi);
 				lo = vreinterpretq_u32_f32(vbslq_f32(vcltq_f32(p[i], l), p[i], l));
 				hi = vreinterpretq_u32_f32(vbslq_f32(vcgtq_f32(p[i], h), p[i], h));
 			}
@@ -332,7 +342,10 @@ namespace bb {
 	// vfmaq_laneq_f32, which fuse on arm64), in the same order as operator*.
 	static void multiply_matrices_neon(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
 		const float* l = left->values;
-		const float32x4_t l0 = vld1q_f32(l), l1 = vld1q_f32(l + 4), l2 = vld1q_f32(l + 8), l3 = vld1q_f32(l + 12);
+		const float32x4_t l0 = vld1q_f32(l);
+		const float32x4_t l1 = vld1q_f32(l + 4);
+		const float32x4_t l2 = vld1q_f32(l + 8);
+		const float32x4_t l3 = vld1q_f32(l + 12);
 		for (uint32_t i = 0; i < count; i++) {
 			const float* r = right[i].values;
 			float* o = out[i].values;
@@ -459,9 +472,12 @@ namespace bb {
 		uint32_t v = 0;
 		for (; v + 4 <= count; v += 4) {
 			const simd::vertices4n in = simd::load4n(vertices + v);
-			float32x4_t nx, ny, nz;
+			float32x4_t nx;
+			float32x4_t ny;
+			float32x4_t nz;
 			simd::decode4n(in.n, nx, ny, nz);
-			float32x4_t p[3], n[3];
+			float32x4_t p[3];
+			float32x4_t n[3];
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], in.x), vmulq_f32(m[3 + row], in.y)), vmulq_f32(m[6 + row], in.z));
 				n[row] = vaddq_f32(vaddq_f32(vmulq_f32(m[0 + row], nx), vmulq_f32(m[3 + row], ny)), vmulq_f32(m[6 + row], nz));
@@ -634,7 +650,9 @@ namespace bb {
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): fit_vertices_sse41 with arm64 registers.
 	static void fit_vertices_neon(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		float32x4_t f[3], s[3], t[3];
+		float32x4_t f[3];
+		float32x4_t s[3];
+		float32x4_t t[3];
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = vdupq_n_f32(from[k]);
 			s[k] = vdupq_n_f32(scale[k]);
@@ -647,7 +665,9 @@ namespace bb {
 			const float32x4_t px = vaddq_f32(vmulq_f32(vsubq_f32(in.x, f[0]), s[0]), t[0]);
 			const float32x4_t py = vaddq_f32(vmulq_f32(vsubq_f32(in.y, f[1]), s[1]), t[1]);
 			const float32x4_t pz = vaddq_f32(vmulq_f32(vsubq_f32(in.z, f[2]), s[2]), t[2]);
-			float32x4_t nx, ny, nz;
+			float32x4_t nx;
+			float32x4_t ny;
+			float32x4_t nz;
 			simd::decode4n(in.n, nx, ny, nz);
 			nx = vdivq_f32(nx, s[0]);
 			ny = vdivq_f32(ny, s[1]);

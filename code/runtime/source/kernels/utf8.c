@@ -436,8 +436,11 @@ static inline uint8x16_t utf8_check_neon(uint8x16_t in, uint8x16_t prev) {
 static int utf8_count_neon(const char* text, size_t length, size_t* count) {
 	const uint8x16_t incomplete = vld1q_u8(utf8_incomplete + 16);
 	const int8x16_t not_cont = vdupq_n_s8(-65);
-	uint8x16_t prev = vdupq_n_u8(0), prev_incomplete = vdupq_n_u8(0), error = vdupq_n_u8(0);
-	size_t n = 0, i = 0;
+	uint8x16_t prev = vdupq_n_u8(0);
+	uint8x16_t prev_incomplete = vdupq_n_u8(0);
+	uint8x16_t error = vdupq_n_u8(0);
+	size_t n = 0;
+	size_t i = 0;
 	for (;; i += 16) {
 		uint8x16_t in;
 		if (i + 16 <= length) {
@@ -473,7 +476,8 @@ static int utf8_count_neon(const char* text, size_t length, size_t* count) {
 
 static size_t utf8_skip_neon(const char* text, size_t length, size_t count, size_t* passed) {
 	const int8x16_t not_cont = vdupq_n_s8(-65);
-	size_t n = 0, i = 0;
+	size_t n = 0;
+	size_t i = 0;
 	for (; i + 16 <= length; i += 16) {
 		uint8x16_t in = vld1q_u8((const uint8_t*)text + i);
 		size_t c = vaddvq_u8(vandq_u8(vcgtq_s8(vreinterpretq_s8_u8(in), not_cont), vdupq_n_u8(1)));

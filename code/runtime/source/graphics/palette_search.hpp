@@ -117,7 +117,8 @@ namespace bb::gfx {
 		}
 
 		void scan(query& q, const box& b) const {
-			int first = b.slot * leaf, end = first + b.groups * 4;
+			int first = b.slot * leaf;
+			int end = first + b.groups * 4;
 #ifdef BB_PALETTE_SSE2
 			__m128i best = q.lane_gap;
 			__m128i best_index = q.lane_index;

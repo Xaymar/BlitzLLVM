@@ -567,9 +567,11 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 			return 1;
 		}
 		for (int pass = 0; pass < 2; pass++) {
-			double total = 0, largest = 0;
+			double total = 0;
+			double largest = 0;
 			std::string largest_name;
-			int cached = 0, failed = 0;
+			int cached = 0;
+			int failed = 0;
 			for (variant const & v : variants) {
 				bb::d3dcompile::request what;
 				what.name = v.file;
