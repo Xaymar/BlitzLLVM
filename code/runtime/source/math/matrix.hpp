@@ -139,7 +139,9 @@ namespace blitzllvm {
 	// a * b: b first, then a.
 	[[gnu::always_inline]]
 	inline matrix3x3 operator*(matrix3x3 const & a, matrix3x3 const & b) {
-		float4 c0, c1, c2;
+		float4 c0;
+		float4 c1;
+		float4 c2;
 		columns_of(a, c0, c1, c2);
 		float4 r[3];
 		for (uint32_t col = 0; col < 3; col++) {
@@ -154,7 +156,9 @@ namespace blitzllvm {
 
 	[[gnu::always_inline]]
 	inline vector3 operator*(matrix3x3 const & a, vector3 v) {
-		float4 c0, c1, c2;
+		float4 c0;
+		float4 c1;
+		float4 c2;
 		columns_of(a, c0, c1, c2);
 		float4 r = c0 * simd::splat(v.x) + c1 * simd::splat(v.y) + c2 * simd::splat(v.z);
 		vector3 out;
@@ -165,7 +169,10 @@ namespace blitzllvm {
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
 	[[gnu::always_inline]]
 	inline matrix4x4 operator*(matrix4x4 const & a, matrix4x4 const & b) {
-		float4 c0 = a.columns[0], c1 = a.columns[1], c2 = a.columns[2], c3 = a.columns[3];
+		float4 c0 = a.columns[0];
+		float4 c1 = a.columns[1];
+		float4 c2 = a.columns[2];
+		float4 c3 = a.columns[3];
 		matrix4x4 r;
 		for (uint32_t c = 0; c < 4; c++) {
 			float4 sum = {};
@@ -200,7 +207,15 @@ namespace blitzllvm {
 	// everything (determinant 1e-12 or less) gives a 3x3 part of zeros.
 	[[gnu::always_inline]]
 	inline matrix4x4 affine_inverse(matrix4x4 const & m) {
-		float a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+		float a = m[0];
+		float b = m[4];
+		float c = m[8];
+		float d = m[1];
+		float e = m[5];
+		float f = m[9];
+		float g = m[2];
+		float h = m[6];
+		float i = m[10];
 		float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
 		float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
 		float r[9] = {
