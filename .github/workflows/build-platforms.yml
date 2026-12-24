@@ -193,6 +193,13 @@ jobs:
       # configures, builds and, for the packages, installs into dist. Windows is built with llvm-mingw's clang (Ninja, lld) for the MinGW target,
       # so that building and linking programs needs neither Visual Studio nor the Windows SDK; the script also puts llvm-mingw on the PATH of the
       # later steps. Linux builds every library from the submodules, as the .tar.gz has to bundle them.
+      - name: Install LLVM (Linux)
+        # The latest release of LLVM from apt.llvm.org (see the action), as the system's cc and c++, instead of Ubuntu's GCC: the same compiler as the
+        # Linux tests use. The tarball keeps clang 21 (next step), the oldest that users are told to install.
+        if: runner.os == 'Linux' && matrix.kind != 'tarball'
+        uses: ./.github/actions/setup-llvm
+        with:
+          compilers: "true"
       - name: Install clang 21 (Linux tarball)
         # Ubuntu 22.04's own compilers are too old for the build, and the tarball's smoke test needs the clang that users are told to install
         # (21 or newer). From the packages of the LLVM project, through their script, which adds apt.llvm.org for this Ubuntu.
