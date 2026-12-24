@@ -17,15 +17,15 @@ namespace blitz::tidy {
 
 	/** Which rules do what. */
 	struct config {
-		std::map<std::string, mode> rules;       // Rules that were set, the rest have their default.
-		std::optional<mode>         everything; // "default": the mode of every rule that was not set.
-		notation                    type_notation = notation::long_form; // "type-notation": keep, short or long
-		bool                        unsafe     = false;
-		int                         max_passes = 20;
-		std::filesystem::path       userlibs_dir;
-		std::filesystem::path       file;       // Where the file is, which is needed to find what it includes. Set by the caller.
+		std::map<std::string, mode> rules; // Rules that were set, the rest have their default.
+		std::optional<mode> everything; // "default": the mode of every rule that was not set.
+		notation type_notation = notation::long_form; // "type-notation": keep, short or long
+		bool unsafe = false;
+		int max_passes = 20;
+		std::filesystem::path userlibs_dir;
+		std::filesystem::path file; // Where the file is, which is needed to find what it includes. Set by the caller.
 
-		mode mode_of(std::string const& rule) const;
+		mode mode_of(std::string const & rule) const;
 
 		/** Applies settings as the tools library reads them from a configuration file and the command line, in order:
 		 *   <rule> = off | report | fix      (true is fix, false is off), with - or _ in the name
@@ -35,6 +35,6 @@ namespace blitz::tidy {
 		 *   max_passes = <n>                 how often the file is compiled and fixed again
 		 *   userlibs_dir = <directory>       where the userlibs are, defaults to what blitzcc uses
 		 * Throws std::runtime_error if a name or value makes no sense. */
-		void apply(std::vector<std::pair<std::string, std::string>> const& settings);
+		void apply(std::vector<std::pair<std::string, std::string>> const & settings);
 	};
 } // namespace blitz::tidy
