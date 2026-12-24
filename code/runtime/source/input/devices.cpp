@@ -15,9 +15,9 @@
 // removed. Devices get a number counted from 0 in the order they were seen, and keep it for as long as the program runs: a
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
-#include "graphics/internal.hpp"
-#include "core/memory.h"
 #include "core/internal.h"
+#include "core/memory.h"
+#include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
@@ -25,17 +25,17 @@ namespace bb::input::devices {
 	static constexpr int max_devices = 16;
 
 	struct device {
-		SDL_MouseID id        = 0; // Mouse and keyboard IDs are both Uint32 in SDL.
-		bool        connected = false;
-		char        name[128] = {};
+		SDL_MouseID id = 0; // Mouse and keyboard IDs are both Uint32 in SDL.
+		bool connected = false;
+		char name[128] = {};
 		device_input input;
 	};
 
 	struct device_list {
 		device list[max_devices];
-		uint32_t count  = 0;
-		bool   scanned  = false;
-		bool   implicit = false; // The only device is the one the system has when SDL can't tell.
+		uint32_t count = 0;
+		bool scanned = false;
+		bool implicit = false; // The only device is the one the system has when SDL can't tell.
 	};
 
 	static device_list mice;
@@ -43,18 +43,17 @@ namespace bb::input::devices {
 
 	// Which device did something last, and whether any did since it was asked for.
 	struct usage {
-		bool any  = false;
-		int  last = -1;
+		bool any = false;
+		int last = -1;
 	};
+
 	static usage mouse_use, keyboard_use;
 
-	static const char* name_of(bool mouse, Uint32 id)
-	{
+	static const char* name_of(bool mouse, Uint32 id) {
 		return mouse ? SDL_GetMouseNameForID(id) : SDL_GetKeyboardNameForID(id);
 	}
 
-	static device* find(device_list& devices, Uint32 id)
-	{
+	static device* find(device_list& devices, Uint32 id) {
 		for (uint32_t i = 0; i < devices.count; i++) {
 			if (devices.list[i].id == id) {
 				return &devices.list[i];
@@ -64,8 +63,7 @@ namespace bb::input::devices {
 	}
 
 	// Says if the device is one that was not known before.
-	static bool add(device_list& devices, bool mouse, Uint32 id)
-	{
+	static bool add(device_list& devices, bool mouse, Uint32 id) {
 		if (device* entry = find(devices, id)) {
 			entry->connected = true;
 			return false;
@@ -74,23 +72,23 @@ namespace bb::input::devices {
 		if (const char* name = name_of(mouse, id); name && *name) {
 			for (uint32_t i = 0; i < devices.count; i++) {
 				if (!devices.list[i].connected && !SDL_strcmp(devices.list[i].name, name)) {
-					devices.list[i].id        = id;
+					devices.list[i].id = id;
 					devices.list[i].connected = true;
-					devices.list[i].input     = device_input();
+					devices.list[i].input = device_input();
 					return true;
 				}
 			}
 		}
 		if (devices.implicit) { // The first real device takes the place of the made up one.
 			devices.implicit = false;
-			devices.count    = 0;
+			devices.count = 0;
 		}
 		if (devices.count >= max_devices) {
 			return false;
 		}
-		device& entry    = devices.list[devices.count++];
-		entry.id         = id;
-		entry.connected  = true;
+		device& entry = devices.list[devices.count++];
+		entry.id = id;
+		entry.connected = true;
 		const char* name = name_of(mouse, id);
 		if (name && *name) {
 			SDL_strlcpy(entry.name, name, sizeof(entry.name));
@@ -100,17 +98,15 @@ namespace bb::input::devices {
 		return true;
 	}
 
-	static void mark(device_list& devices, usage& use, device* entry)
-	{
-		use.any  = true;
+	static void mark(device_list& devices, usage& use, device* entry) {
+		use.any = true;
 		use.last = entry ? int(entry - devices.list) : -1;
 		if (entry) {
 			entry->input.changed = true;
 		}
 	}
 
-	static void scan(device_list& devices, bool mouse)
-	{
+	static void scan(device_list& devices, bool mouse) {
 		if (devices.scanned) {
 			return;
 		}
@@ -133,17 +129,16 @@ namespace bb::input::devices {
 		}
 		if (devices.count == 0) { // Without a window or a window system that tells, the system has one mouse and one keyboard.
 			devices.implicit = true;
-			devices.count    = 1;
-			device& entry    = devices.list[0];
-			entry.id         = 0;
-			entry.connected  = true;
+			devices.count = 1;
+			device& entry = devices.list[0];
+			entry.id = 0;
+			entry.connected = true;
 			SDL_strlcpy(entry.name, mouse ? "System mouse" : "System keyboard", sizeof(entry.name));
 		}
 	}
 
 	// The device an event came from. A device that SDL didn't announce yet is added.
-	static device* from_event(device_list& devices, bool mouse, Uint32 which)
-	{
+	static device* from_event(device_list& devices, bool mouse, Uint32 which) {
 		if (which == Uint32(SDL_TOUCH_MOUSEID) || which == Uint32(SDL_PEN_MOUSEID)) {
 			return nullptr;
 		}
@@ -158,24 +153,22 @@ namespace bb::input::devices {
 		return find(devices, which);
 	}
 
-	static device* get(device_list& devices, bool mouse, int32_t index)
-	{
+	static device* get(device_list& devices, bool mouse, int32_t index) {
 		scan(devices, mouse);
 		bb_input_pump();
 		return ((index >= 0) && ((uint32_t)index < devices.count)) ? &devices.list[index] : nullptr;
 	}
 
-	static const char* name_copy(const device* entry)
-	{
+	static const char* name_copy(const device* entry) {
 		const char* name = entry ? entry->name : "";
 		return bb_copy(name, strlen(name));
 	}
 } // namespace bb::input::devices
+
 using namespace bb::input::devices;
 
 namespace bb::gfx {
-	void device_used(bool mouse, Uint32 which)
-	{
+	void device_used(bool mouse, Uint32 which) {
 		if (mouse) {
 			mark(mice, mouse_use, from_event(mice, true, which));
 		} else {
@@ -183,76 +176,66 @@ namespace bb::gfx {
 		}
 	}
 
-	device_input* mouse_device_input(Uint32 which)
-	{
+	device_input* mouse_device_input(Uint32 which) {
 		device* entry = from_event(mice, true, which);
 		return entry ? &entry->input : nullptr;
 	}
 
-	device_input* keyboard_device_input(Uint32 which)
-	{
+	device_input* keyboard_device_input(Uint32 which) {
 		device* entry = from_event(keyboards, false, which);
 		return entry ? &entry->input : nullptr;
 	}
 
-	static device_input* mouse_at(int32_t index)
-	{
+	static device_input* mouse_at(int32_t index) {
 		device* entry = get(mice, true, index);
 		return entry ? &entry->input : nullptr;
 	}
 
-	static device_input* keyboard_at(int32_t index)
-	{
+	static device_input* keyboard_at(int32_t index) {
 		device* entry = get(keyboards, false, index);
 		return entry ? &entry->input : nullptr;
 	}
 
 	// A mouse that hasn't moved yet has its pointer in the middle.
-	static void place(device_input& input)
-	{
+	static void place(device_input& input) {
 		if (!input.placed) {
 			input.placed = true;
-			input.px     = float(g.width - 1) / 2;
-			input.py     = float(g.height - 1) / 2;
+			input.px = float(g.width - 1) / 2;
+			input.py = float(g.height - 1) / 2;
 		}
 	}
 
-	int32_t device_key_down(int32_t device, int32_t key)
-	{
+	int32_t device_key_down(int32_t device, int32_t key) {
 		device_input* keyboard_input = keyboard_at(device);
 		return (keyboard_input && (key > 0) && (key < bb::gfx::key_count) && keyboard_input->keys[key]) ? 1 : 0;
 	}
 
-	int32_t device_key_hit(int32_t device, int32_t key)
-	{
+	int32_t device_key_hit(int32_t device, int32_t key) {
 		device_input* keyboard_input = keyboard_at(device);
 		if (!keyboard_input || (key <= 0) || (key >= bb::gfx::key_count)) {
 			return 0;
 		}
-		int hits                      = keyboard_input->key_hits[key];
+		int hits = keyboard_input->key_hits[key];
 		keyboard_input->key_hits[key] = 0;
 		return hits;
 	}
 
-	int32_t device_mouse_down(int32_t device, int32_t button)
-	{
+	int32_t device_mouse_down(int32_t device, int32_t button) {
 		device_input* mouse_input = mouse_at(device);
 		return (mouse_input && (button > 0) && (button <= 5) && mouse_input->mouse[button]) ? 1 : 0;
 	}
 
-	int32_t device_mouse_hit(int32_t device, int32_t button)
-	{
+	int32_t device_mouse_hit(int32_t device, int32_t button) {
 		device_input* mouse_input = mouse_at(device);
 		if (!mouse_input || (button <= 0) || (button > 5)) {
 			return 0;
 		}
-		int hits                        = mouse_input->mouse_hits[button];
+		int hits = mouse_input->mouse_hits[button];
 		mouse_input->mouse_hits[button] = 0;
 		return hits;
 	}
 
-	int32_t device_mouse_pos(int32_t device, bool y)
-	{
+	int32_t device_mouse_pos(int32_t device, bool y) {
 		device_input* mouse_input = mouse_at(device);
 		if (!mouse_input) {
 			return 0;
@@ -261,8 +244,7 @@ namespace bb::gfx {
 		return int32_t(y ? mouse_input->py : mouse_input->px);
 	}
 
-	int32_t device_mouse_speed(int32_t device, int axis)
-	{
+	int32_t device_mouse_speed(int32_t device, int axis) {
 		device_input* mouse_input = mouse_at(device);
 		if (!mouse_input) {
 			return 0;
@@ -273,22 +255,19 @@ namespace bb::gfx {
 		return whole;
 	}
 
-	int32_t device_mouse_z(int32_t device)
-	{
+	int32_t device_mouse_z(int32_t device) {
 		device_input* mouse_input = mouse_at(device);
 		return mouse_input ? mouse_input->z : 0;
 	}
 
-	void device_flush_keys(int32_t device)
-	{
+	void device_flush_keys(int32_t device) {
 		if (device_input* keyboard_input = keyboard_at(device)) {
 			memset(keyboard_input->keys, 0, sizeof(keyboard_input->keys));
 			memset(keyboard_input->key_hits, 0, sizeof(keyboard_input->key_hits));
 		}
 	}
 
-	void device_flush_mouse(int32_t device)
-	{
+	void device_flush_mouse(int32_t device) {
 		if (device_input* mouse_input = mouse_at(device)) {
 			memset(mouse_input->mouse_hits, 0, sizeof(mouse_input->mouse_hits));
 			mouse_input->dx = mouse_input->dy = mouse_input->dz = 0;
@@ -296,8 +275,7 @@ namespace bb::gfx {
 	}
 
 	// Called for every SDL event while the program looks at what happened in the window.
-	void device_event(const SDL_Event& event)
-	{
+	void device_event(const SDL_Event& event) {
 		switch (event.type) {
 		case SDL_EVENT_MOUSE_ADDED:
 			scan(mice, true);
@@ -330,86 +308,76 @@ namespace bb::gfx {
 } // namespace bb::gfx
 
 extern "C" {
-// True if the mouse (or any mouse, for -1) did something since this was asked last.
-int32_t bb_mouse_changed(int32_t device_index)
-{
-	get(mice, true, 0);
-	if (device_index < 0) {
-		bool changed   = mouse_use.any;
-		mouse_use.any = false;
+	// True if the mouse (or any mouse, for -1) did something since this was asked last.
+	int32_t bb_mouse_changed(int32_t device_index) {
+		get(mice, true, 0);
+		if (device_index < 0) {
+			bool changed = mouse_use.any;
+			mouse_use.any = false;
+			return changed ? 1 : 0;
+		}
+		device* entry = get(mice, true, device_index);
+		if (!entry) {
+			return 0;
+		}
+		bool changed = entry->input.changed;
+		entry->input.changed = false;
 		return changed ? 1 : 0;
 	}
-	device* entry = get(mice, true, device_index);
-	if (!entry) {
-		return 0;
-	}
-	bool changed         = entry->input.changed;
-	entry->input.changed = false;
-	return changed ? 1 : 0;
-}
 
-int32_t bb_keyboard_changed(int32_t device_index)
-{
-	get(keyboards, false, 0);
-	if (device_index < 0) {
-		bool changed       = keyboard_use.any;
-		keyboard_use.any = false;
+	int32_t bb_keyboard_changed(int32_t device_index) {
+		get(keyboards, false, 0);
+		if (device_index < 0) {
+			bool changed = keyboard_use.any;
+			keyboard_use.any = false;
+			return changed ? 1 : 0;
+		}
+		device* entry = get(keyboards, false, device_index);
+		if (!entry) {
+			return 0;
+		}
+		bool changed = entry->input.changed;
+		entry->input.changed = false;
 		return changed ? 1 : 0;
 	}
-	device* entry = get(keyboards, false, device_index);
-	if (!entry) {
-		return 0;
+
+	// The device that did something last, or -1 if none did or the system doesn't say which it was.
+	int32_t bb_last_mouse_device(void) {
+		get(mice, true, 0);
+		return mouse_use.last;
 	}
-	bool changed         = entry->input.changed;
-	entry->input.changed = false;
-	return changed ? 1 : 0;
-}
 
-// The device that did something last, or -1 if none did or the system doesn't say which it was.
-int32_t bb_last_mouse_device(void)
-{
-	get(mice, true, 0);
-	return mouse_use.last;
-}
+	int32_t bb_last_keyboard_device(void) {
+		get(keyboards, false, 0);
+		return keyboard_use.last;
+	}
 
-int32_t bb_last_keyboard_device(void)
-{
-	get(keyboards, false, 0);
-	return keyboard_use.last;
-}
+	// How many mice there are, including the ones that were removed again. At least 1.
+	int32_t bb_mouse_device_count(void) {
+		get(mice, true, 0);
+		return (int32_t)mice.count;
+	}
 
-// How many mice there are, including the ones that were removed again. At least 1.
-int32_t bb_mouse_device_count(void)
-{
-	get(mice, true, 0);
-	return (int32_t)mice.count;
-}
+	int32_t bb_keyboard_device_count(void) {
+		get(keyboards, false, 0);
+		return (int32_t)keyboards.count;
+	}
 
-int32_t bb_keyboard_device_count(void)
-{
-	get(keyboards, false, 0);
-	return (int32_t)keyboards.count;
-}
+	const char* bb_mouse_device_name(int32_t device_index) {
+		return name_copy(get(mice, true, device_index));
+	}
 
-const char* bb_mouse_device_name(int32_t device_index)
-{
-	return name_copy(get(mice, true, device_index));
-}
+	const char* bb_keyboard_device_name(int32_t device_index) {
+		return name_copy(get(keyboards, false, device_index));
+	}
 
-const char* bb_keyboard_device_name(int32_t device_index)
-{
-	return name_copy(get(keyboards, false, device_index));
-}
+	int32_t bb_mouse_device_connected(int32_t device_index) {
+		device* entry = get(mice, true, device_index);
+		return (entry && entry->connected) ? 1 : 0;
+	}
 
-int32_t bb_mouse_device_connected(int32_t device_index)
-{
-	device* entry = get(mice, true, device_index);
-	return (entry && entry->connected) ? 1 : 0;
-}
-
-int32_t bb_keyboard_device_connected(int32_t device_index)
-{
-	device* entry = get(keyboards, false, device_index);
-	return (entry && entry->connected) ? 1 : 0;
-}
+	int32_t bb_keyboard_device_connected(int32_t device_index) {
+		device* entry = get(keyboards, false, device_index);
+		return (entry && entry->connected) ? 1 : 0;
+	}
 }
