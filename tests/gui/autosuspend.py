@@ -21,15 +21,19 @@ SKIP = 77
 
 
 def frames(path):
-    # The program replaces the file with CopyFile, which is not atomic: a read in the middle of it sees an empty file.
-    # That is retried, or a frame count of 0 would be mistaken for a program that stands still.
-    for _ in range(20):
+    # The program replaces the file with CopyFile, which is not atomic: a read in the middle of it sees an empty file, for as
+    # long as a busy disk holds up the copy. That is retried, or a frame count of 0 would be mistaken for a program that
+    # stands still.
+    end = time.time() + 5
+    while time.time() < end:
         try:
             with open(path) as f:
                 return int(f.read().strip())
+        except FileNotFoundError:
+            return 0  # The program did not write it yet
         except (OSError, ValueError):
             time.sleep(0.01)
-    return 0
+    raise AssertionError(f"{path} stayed empty")
 
 
 def wait_for(condition, seconds):
