@@ -25,44 +25,44 @@
 // tier; such a kernel builds its bb::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels/mesh_geometry.cpp).
 // Its scalar version stays the always-inline body, which the hand-written ones also run for the vertices left over at the end.
 #pragma once
-#include "kernels/kernels.h"
 #include <atomic>
+#include "kernels/kernels.h"
 
 #if defined(__x86_64__) || defined(_M_X64)
-#if defined(_MSC_VER) && !defined(__clang__)
-// MSVC has no target attribute: every tier would be the same code, so only the scalar version is made.
-#define BB_KERNEL_TARGETS 0
+	#if defined(_MSC_VER) && !defined(__clang__)
+		// MSVC has no target attribute: every tier would be the same code, so only the scalar version is made.
+		#define BB_KERNEL_TARGETS 0
+	#else
+		#define BB_KERNEL_TARGETS 1
+		// The features of each tier, as kernels/kernels.c checks them. Never "fma".
+		#define BB_KERNEL_TARGET_SSE41 __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt")))
+		#define BB_KERNEL_TARGET_AVX __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx")))
+		#define BB_KERNEL_TARGET_AVX2 __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c")))
+		#define BB_KERNEL_TARGET_AVX512 __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c,avx512f,avx512bw,avx512cd,avx512dq,avx512vl")))
+	#endif
 #else
-#define BB_KERNEL_TARGETS 1
-// The features of each tier, as kernels/kernels.c checks them. Never "fma".
-#define BB_KERNEL_TARGET_SSE41  __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt")))
-#define BB_KERNEL_TARGET_AVX    __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx")))
-#define BB_KERNEL_TARGET_AVX2   __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c")))
-#define BB_KERNEL_TARGET_AVX512 __attribute__((target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c,avx512f,avx512bw,avx512cd,avx512dq,avx512vl")))
-#endif
-#else
-#define BB_KERNEL_TARGETS 0
+	#define BB_KERNEL_TARGETS 0
 #endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
-#define BB_KERNEL_BODY static __forceinline
+	#define BB_KERNEL_BODY static __forceinline
 #else
-#define BB_KERNEL_BODY static inline __attribute__((always_inline))
+	#define BB_KERNEL_BODY static inline __attribute__((always_inline))
 #endif
 
 namespace bb {
 	/** The versions of one kernel, one per tier (nullptr where it has none), and the one that this CPU runs. */
 	template<typename Fn>
 	class kernel {
-		Fn*                       versions_[BB_KERNEL_TIERS];
-		uint32_t                  made_ = 0;
-		mutable std::atomic<Fn*> chosen_{ nullptr };
+		Fn* versions_[BB_KERNEL_TIERS];
+		uint32_t made_ = 0;
+		mutable std::atomic<Fn*> chosen_{nullptr};
 
 		public:
 		/** use: the tiers whose versions are used (bit n is tier n); the others are left out, so that the next lower version runs. */
 		template<typename... Versions>
-		constexpr explicit kernel(uint32_t use, Fn* scalar, Versions... by_tier) : versions_{ scalar, by_tier... }
-		{
+		constexpr explicit kernel(uint32_t use, Fn* scalar, Versions... by_tier)
+			: versions_{scalar, by_tier...} {
 			for (int tier = 1; tier < BB_KERNEL_TIERS; tier++) {
 				if (!(use & (1u << tier))) {
 					versions_[tier] = nullptr;
@@ -74,8 +74,7 @@ namespace bb {
 		}
 
 		/** The version for this CPU, picked at the first call. Two threads that pick at once pick the same one. */
-		Fn* best() const
-		{
+		Fn* best() const {
 			Fn* fn = chosen_.load(std::memory_order_relaxed);
 			if (!fn) {
 				fn = versions_[bb_kernel_resolve(made_, -1)];
@@ -85,16 +84,20 @@ namespace bb {
 		}
 
 		/** The version that runs at the given tier (for tests): the highest one there is that is not above it. */
-		Fn* with(int tier) const { return versions_[bb_kernel_resolve(made_, tier)]; }
+		Fn* with(int tier) const {
+			return versions_[bb_kernel_resolve(made_, tier)];
+		}
 
 		/** Which tiers have a version of their own (bit n is tier n). */
-		uint32_t made() const { return made_; }
+		uint32_t made() const {
+			return made_;
+		}
 	};
-}
+} // namespace bb
 
 // The tier masks for BB_KERNEL_VERSIONS.
 #define BB_KERNEL_USE(tier) (1u << BB_KERNEL_##tier)
-#define BB_KERNEL_USE_ALL   0xFFFFFFFFu
+#define BB_KERNEL_USE_ALL 0xFFFFFFFFu
 
 // The version of a tier that use lists, or nullptr. A version that no table holds is never referenced, so the optimizer drops it.
 #define BB_KERNEL_PICK(use, tier, fn) (((use) & BB_KERNEL_USE(tier)) ? &fn : nullptr)
@@ -105,17 +108,27 @@ namespace bb {
 // names as arguments, such as
 //   BB_KERNEL_VERSIONS(skin, BB_KERNEL_USE(AVX), (const float* in, float* out, size_t count), (in, out, count))
 #if BB_KERNEL_TARGETS
-#define BB_KERNEL_VERSIONS(name, use, params, args)                                                                                              \
-	static void                         name##_scalar params { name##_body args; }                                                           \
-	BB_KERNEL_TARGET_SSE41 static void  name##_sse41 params { name##_body args; }                                                            \
-	BB_KERNEL_TARGET_AVX static void    name##_avx params { name##_body args; }                                                              \
-	BB_KERNEL_TARGET_AVX2 static void   name##_avx2 params { name##_body args; }                                                             \
-	BB_KERNEL_TARGET_AVX512 static void name##_avx512 params { name##_body args; }                                                           \
-	static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, BB_KERNEL_PICK(use, SSE41, name##_sse41),                 \
-	                                                  BB_KERNEL_PICK(use, AVX, name##_avx), BB_KERNEL_PICK(use, AVX2, name##_avx2),             \
-	                                                  BB_KERNEL_PICK(use, AVX512, name##_avx512), nullptr)
+	#define BB_KERNEL_VERSIONS(name, use, params, args) \
+		static void name##_scalar params { \
+			name##_body args; \
+		} \
+		BB_KERNEL_TARGET_SSE41 static void name##_sse41 params { \
+			name##_body args; \
+		} \
+		BB_KERNEL_TARGET_AVX static void name##_avx params { \
+			name##_body args; \
+		} \
+		BB_KERNEL_TARGET_AVX2 static void name##_avx2 params { \
+			name##_body args; \
+		} \
+		BB_KERNEL_TARGET_AVX512 static void name##_avx512 params { \
+			name##_body args; \
+		} \
+		static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, BB_KERNEL_PICK(use, SSE41, name##_sse41), BB_KERNEL_PICK(use, AVX, name##_avx), BB_KERNEL_PICK(use, AVX2, name##_avx2), BB_KERNEL_PICK(use, AVX512, name##_avx512), nullptr)
 #else
-#define BB_KERNEL_VERSIONS(name, use, params, args)                                                                                              \
-	static void                          name##_scalar params { name##_body args; }                                                          \
-	static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
+	#define BB_KERNEL_VERSIONS(name, use, params, args) \
+		static void name##_scalar params { \
+			name##_body args; \
+		} \
+		static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
 #endif
