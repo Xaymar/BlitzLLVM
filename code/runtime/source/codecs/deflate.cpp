@@ -16,37 +16,49 @@
 // and picks for every block whichever of stored, fixed and dynamic Huffman codes is smallest. The levels are those of zlib: 0 stores the data as it is,
 // 1 is the fastest and 9 searches the longest.
 
-#include "codecs/save.hpp"
-#include "core/memory.h"
-
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "codecs/save.hpp"
+#include "core/memory.h"
 
 namespace bb::gfx {
 
 	namespace deflate {
-		static const uint16_t length_base[29]  = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-		static const uint8_t  length_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-		static const uint16_t dist_base[30]    = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-		static const uint8_t  dist_extra[30]   = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
-		static const uint8_t  clen_order[19]   = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
+		static const uint16_t length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+		static const uint8_t length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+		static const uint16_t dist_base[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+		static const uint8_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+		static const uint8_t clen_order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
 
 		struct level_config {
 			int good, lazy, nice, chain;
 		};
-		static const level_config levels[10] = { { 0, 0, 0, 0 },     { 4, 4, 8, 4 },     { 4, 5, 16, 8 },    { 4, 6, 32, 32 },    { 4, 4, 16, 16 },
-										  { 8, 16, 32, 32 }, { 8, 16, 128, 128 }, { 8, 32, 128, 256 }, { 32, 128, 258, 1024 }, { 32, 258, 258, 4096 } };
+
+		static const level_config levels[10] = {
+			{ 0,   0,   0,    0},
+            { 4,   4,   8,    4},
+            { 4,   5,  16,    8},
+            { 4,   6,  32,   32},
+            { 4,   4,  16,   16},
+            { 8,  16,  32,   32},
+            { 8,  16, 128,  128},
+            { 8,  32, 128,  256},
+            {32, 128, 258, 1024},
+            {32, 258, 258, 4096}
+		};
 
 		struct bits_out {
 			std::vector<uint8_t>& out;
-			uint64_t              buffer = 0;
-			int                   count  = 0;
-			explicit bits_out(std::vector<uint8_t>& o) : out(o) {}
-			void put(uint32_t value, int n)
-			{
+			uint64_t buffer = 0;
+			int count = 0;
+
+			explicit bits_out(std::vector<uint8_t>& o)
+				: out(o) {}
+
+			void put(uint32_t value, int n) {
 				buffer |= uint64_t(value) << count;
 				count += n;
 				while (count >= 8) {
@@ -55,16 +67,15 @@ namespace bb::gfx {
 					count -= 8;
 				}
 			}
-			void align()
-			{
+
+			void align() {
 				if (count > 0) {
 					put(0, 8 - count);
 				}
 			}
 		};
 
-		static int length_symbol(int length)
-		{
+		static int length_symbol(int length) {
 			int s = 28;
 			while (length_base[s] > length) {
 				s--;
@@ -72,8 +83,7 @@ namespace bb::gfx {
 			return s;
 		}
 
-		static int dist_symbol(int distance)
-		{
+		static int dist_symbol(int distance) {
 			int s = 29;
 			while (dist_base[s] > distance) {
 				s--;
@@ -81,8 +91,7 @@ namespace bb::gfx {
 			return s;
 		}
 
-		static uint32_t reverse_bits(uint32_t code, int n)
-		{
+		static uint32_t reverse_bits(uint32_t code, int n) {
 			uint32_t r = 0;
 			for (int i = 0; i < n; i++) {
 				r = (r << 1) | ((code >> i) & 1);
@@ -92,8 +101,7 @@ namespace bb::gfx {
 
 		// Code lengths of at most `limit` bits for the frequencies, the way zlib finds them: a Huffman tree, then the longest codes are shortened
 		// where it made some too long, which keeps the code complete.
-		static void code_lengths(const uint32_t* freq, int n, int limit, uint8_t* lengths)
-		{
+		static void code_lengths(const uint32_t* freq, int n, int limit, uint8_t* lengths) {
 			memset(lengths, 0, size_t(n));
 			std::vector<int> symbols;
 			for (int i = 0; i < n; i++) {
@@ -108,20 +116,22 @@ namespace bb::gfx {
 				lengths[symbols[0]] = 1;
 				return;
 			}
-			std::stable_sort(symbols.begin(), symbols.end(), [&](int a, int b) { return freq[a] < freq[b]; });
+			std::stable_sort(symbols.begin(), symbols.end(), [&](int a, int b) {
+				return freq[a] < freq[b];
+			});
 			// Two queues (the leaves in order, and the merged nodes, which are made in order) build the tree in linear time.
-			size_t              count = symbols.size();
+			size_t count = symbols.size();
 			std::vector<uint64_t> weight(count * 2);
-			std::vector<int>      parent(count * 2, -1);
+			std::vector<int> parent(count * 2, -1);
 			for (size_t i = 0; i < count; i++) {
 				weight[i] = freq[symbols[i]];
 			}
 			size_t leaf = 0, node = count, made = count;
-			auto   take = [&]() {
-                if (leaf < count && (node >= made || weight[leaf] <= weight[node])) {
-                    return leaf++;
-                }
-                return node++;
+			auto take = [&]() {
+				if (leaf < count && (node >= made || weight[leaf] <= weight[node])) {
+					return leaf++;
+				}
+				return node++;
 			};
 			while (made < count * 2 - 1) {
 				size_t a = take(), b = take();
@@ -131,7 +141,7 @@ namespace bb::gfx {
 			}
 			std::vector<int> depth(count * 2, 0);
 			std::vector<int> bl_count(size_t(limit) + 2, 0);
-			int              overflow = 0;
+			int overflow = 0;
 			for (size_t i = made - 1; i-- > 0;) {
 				depth[i] = depth[size_t(parent[i])] + 1;
 			}
@@ -164,17 +174,16 @@ namespace bb::gfx {
 			}
 		}
 
-		static void assign_codes(const uint8_t* lengths, int n, uint16_t* codes)
-		{
+		static void assign_codes(const uint8_t* lengths, int n, uint16_t* codes) {
 			int count[16] = {};
 			for (int i = 0; i < n; i++) {
 				count[lengths[i]]++;
 			}
-			count[0]     = 0;
+			count[0] = 0;
 			int next[16] = {};
-			int code     = 0;
+			int code = 0;
 			for (int bits = 1; bits <= 15; bits++) {
-				code        = (code + count[bits - 1]) << 1;
+				code = (code + count[bits - 1]) << 1;
 				next[bits] = code;
 			}
 			for (int i = 0; i < n; i++) {
@@ -186,11 +195,10 @@ namespace bb::gfx {
 
 		struct token {
 			uint16_t literal_or_length; // The byte, or the length of a match.
-			uint16_t distance;          // 0 for a byte.
+			uint16_t distance; // 0 for a byte.
 		};
 
-		static void fixed_lengths(uint8_t* lit, uint8_t* dist)
-		{
+		static void fixed_lengths(uint8_t* lit, uint8_t* dist) {
 			for (int i = 0; i < 144; i++) {
 				lit[i] = 8;
 			}
@@ -209,8 +217,7 @@ namespace bb::gfx {
 		}
 
 		// Writes the tokens of a block: the one of the three kinds that is the smallest. raw/raw_size is what the tokens stand for.
-		static void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last)
-		{
+		static void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last) {
 			uint32_t lit_freq[288] = {}, dist_freq[30] = {};
 			for (const token& t : tokens) {
 				if (t.distance) {
@@ -242,9 +249,11 @@ namespace bb::gfx {
 			// The lengths are sent as codes themselves, with runs shortened.
 			std::vector<uint8_t> all(lit_len, lit_len + hlit);
 			all.insert(all.end(), dist_len, dist_len + hdist);
+
 			struct clen_item {
 				uint8_t symbol, extra_bits, extra;
 			};
+
 			std::vector<clen_item> items;
 			for (size_t i = 0; i < all.size();) {
 				size_t run = 1;
@@ -253,15 +262,15 @@ namespace bb::gfx {
 				}
 				if (all[i] == 0 && run >= 3) {
 					size_t take = std::min<size_t>(run, 138);
-					items.push_back(take >= 11 ? clen_item { 18, 7, uint8_t(take - 11) } : clen_item { 17, 3, uint8_t(take - 3) });
+					items.push_back(take >= 11 ? clen_item{18, 7, uint8_t(take - 11)} : clen_item{17, 3, uint8_t(take - 3)});
 					i += take;
 				} else if (all[i] != 0 && run >= 4) {
-					items.push_back({ all[i], 0, 0 });
+					items.push_back({all[i], 0, 0});
 					size_t take = std::min<size_t>(run - 1, 6);
-					items.push_back({ 16, 2, uint8_t(take - 3) });
+					items.push_back({16, 2, uint8_t(take - 3)});
 					i += 1 + take;
 				} else {
-					items.push_back({ all[i], 0, 0 });
+					items.push_back({all[i], 0, 0});
 					i++;
 				}
 			}
@@ -270,7 +279,7 @@ namespace bb::gfx {
 				clen_freq[item.symbol]++;
 			}
 			uint8_t clen_len[19];
-			int     clen_used = 0;
+			int clen_used = 0;
 			for (int i = 0; i < 19; i++) {
 				clen_used += clen_freq[i] ? 1 : 0;
 			}
@@ -311,8 +320,8 @@ namespace bb::gfx {
 				out.put(last ? 1 : 0, 1);
 				out.put(0, 2);
 				out.align();
-				out.put(uint32_t(raw_size) & 0xffff, 16);
-				out.put(~uint32_t(raw_size) & 0xffff, 16);
+				out.put(uint32_t(raw_size) & 0xFFFF, 16);
+				out.put(~uint32_t(raw_size) & 0xFFFF, 16);
 				for (size_t i = 0; i < raw_size; i++) {
 					out.put(raw[i], 8);
 				}
@@ -321,7 +330,7 @@ namespace bb::gfx {
 			uint16_t lit_code[288], dist_code[30];
 			const uint8_t *use_lit = lit_len, *use_dist = dist_len;
 			if (fixed_bits <= dynamic_bits) {
-				use_lit  = fixed_lit;
+				use_lit = fixed_lit;
 				use_dist = fixed_dist;
 				out.put(last ? 1 : 0, 1);
 				out.put(1, 2);
@@ -364,8 +373,7 @@ namespace bb::gfx {
 			out.put(lit_code[256], use_lit[256]);
 		}
 
-		static uint32_t adler32(const uint8_t* data, size_t size)
-		{
+		static uint32_t adler32(const uint8_t* data, size_t size) {
 			uint32_t a = 1, b = 0;
 			while (size) {
 				size_t n = std::min<size_t>(size, 5552);
@@ -380,23 +388,22 @@ namespace bb::gfx {
 			}
 			return (b << 16) | a;
 		}
-} // namespace deflate
+	} // namespace deflate
 
-	unsigned char* zlib_compress(const unsigned char* data, int size_in, int* out_size, int level)
-	{
+	unsigned char* zlib_compress(const unsigned char* data, int size_in, int* out_size, int level) {
 		if (level < 0) {
 			level = 0;
 		}
 		if (level > 9) {
 			level = 9;
 		}
-		size_t               size = size_t(size_in);
+		size_t size = size_t(size_in);
 		std::vector<uint8_t> out;
 		out.reserve(size / 2 + 64);
 		out.push_back(0x78);
-		int     flevel = (level < 2) ? 0 : (level < 6 ? 1 : (level == 6 ? 2 : 3));
-		uint8_t flags  = uint8_t(flevel << 6);
-		flags         = uint8_t(flags + (31 - ((0x7800 + flags) % 31)) % 31);
+		int flevel = (level < 2) ? 0 : (level < 6 ? 1 : (level == 6 ? 2 : 3));
+		uint8_t flags = uint8_t(flevel << 6);
+		flags = uint8_t(flags + (31 - ((0x7800 + flags) % 31)) % 31);
 		out.push_back(flags);
 		deflate::bits_out bits(out);
 
@@ -404,32 +411,34 @@ namespace bb::gfx {
 			size_t pos = 0;
 			do {
 				size_t n = std::min<size_t>(size - pos, 65535);
-				bool   last = (pos + n >= size);
+				bool last = (pos + n >= size);
 				bits.put(last ? 1 : 0, 1);
 				bits.put(0, 2);
 				bits.align();
 				bits.put(uint32_t(n), 16);
-				bits.put(~uint32_t(n) & 0xffff, 16);
+				bits.put(~uint32_t(n) & 0xFFFF, 16);
 				for (size_t i = 0; i < n; i++) {
 					bits.put(data[pos + i], 8);
 				}
 				pos += n;
 			} while (pos < size);
 		} else {
-			const deflate::level_config& cfg     = deflate::levels[level];
-			const bool          lazy    = level >= 4;
-			const size_t        window  = 32768;
+			const deflate::level_config& cfg = deflate::levels[level];
+			const bool lazy = level >= 4;
+			const size_t window = 32768;
 			std::vector<int32_t> head(1 << 15, -1), previous(window, -1);
-			std::vector<deflate::token>   tokens;
+			std::vector<deflate::token> tokens;
 			tokens.reserve(1 << 15);
 			size_t block_start = 0;
 
-			auto hash = [&](size_t i) -> uint32_t { return ((uint32_t(data[i]) | (uint32_t(data[i + 1]) << 8) | (uint32_t(data[i + 2]) << 16)) * 2654435761u) >> 17; };
+			auto hash = [&](size_t i) -> uint32_t {
+				return ((uint32_t(data[i]) | (uint32_t(data[i + 1]) << 8) | (uint32_t(data[i + 2]) << 16)) * 2654435761u) >> 17;
+			};
 			auto insert = [&](size_t i) {
 				if (i + 2 < size) {
 					uint32_t h = hash(i);
 					previous[i & (window - 1)] = head[h];
-					head[h]                    = int32_t(i);
+					head[h] = int32_t(i);
 				}
 			};
 			// The longest match at i that is longer than `best`, found by following the chain of positions with the same hash.
@@ -437,13 +446,13 @@ namespace bb::gfx {
 				if (i + 2 >= size) {
 					return 0;
 				}
-				int    max_len = int(std::min<size_t>(258, size - i));
+				int max_len = int(std::min<size_t>(258, size - i));
 				if (best >= max_len) {
 					return 0;
 				}
-				int    chain   = (best >= cfg.good) ? cfg.chain >> 2 : cfg.chain;
-				int    found   = 0;
-				int32_t cand   = head[hash(i)];
+				int chain = (best >= cfg.good) ? cfg.chain >> 2 : cfg.chain;
+				int found = 0;
+				int32_t cand = head[hash(i)];
 				while (cand >= 0 && chain-- > 0 && (i - size_t(cand)) <= window - 1) {
 					const uint8_t* a = data + cand;
 					const uint8_t* b = data + i;
@@ -454,7 +463,7 @@ namespace bb::gfx {
 							len++;
 						}
 						if (len > best && len > found) {
-							found    = len;
+							found = len;
 							distance = int(i - size_t(cand));
 							if (len >= cfg.nice || len >= max_len) {
 								break;
@@ -474,12 +483,16 @@ namespace bb::gfx {
 				tokens.clear();
 				block_start = end;
 			};
-			auto emit_literal = [&](size_t i) { tokens.push_back({ data[i], 0 }); };
-			auto emit_match   = [&](int len, int dist) { tokens.push_back({ uint16_t(len), uint16_t(dist) }); };
+			auto emit_literal = [&](size_t i) {
+				tokens.push_back({data[i], 0});
+			};
+			auto emit_match = [&](int len, int dist) {
+				tokens.push_back({uint16_t(len), uint16_t(dist)});
+			};
 
 			size_t i = 0;
-			int    prev_len = 0, prev_dist = 0;
-			bool   have_prev = false;
+			int prev_len = 0, prev_dist = 0;
+			bool have_prev = false;
 			while (i < size) {
 				int len = 0, dist = 0;
 				if (i + 2 < size && (!have_prev || prev_len < cfg.lazy)) {
@@ -505,15 +518,15 @@ namespace bb::gfx {
 					for (size_t k = i + 1; k < i - 1 + size_t(prev_len); k++) {
 						insert(k);
 					}
-					i         = i - 1 + size_t(prev_len);
+					i = i - 1 + size_t(prev_len);
 					have_prev = false;
-					prev_len  = 0;
+					prev_len = 0;
 				} else {
 					if (have_prev) {
 						emit_literal(i - 1);
 					}
 					have_prev = true;
-					prev_len  = len;
+					prev_len = len;
 					prev_dist = dist;
 					i++;
 				}

@@ -16,64 +16,43 @@
 // It uses the standard quantization and Huffman tables of the JPEG specification (Annex K), and the progressive files are made by spectral selection
 // (the DC coefficients first, then the AC coefficients in bands), which every decoder reads.
 
-#include "codecs/save.hpp"
-
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include "codecs/save.hpp"
 
 namespace bb::gfx {
 
 	namespace jpeg_write {
-		static const uint8_t quant_luma[64] = { 16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
-										 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99 };
-		static const uint8_t quant_chroma[64] = { 17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99,
-										   99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99 };
-		static const uint8_t zigzag[64] = { 0,  1,  8,  16, 9,  2,  3,  10, 17, 24, 32, 25, 18, 11, 4,  5,  12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6,  7,  14, 21, 28,
-									 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63 };
+		static const uint8_t quant_luma[64] = {16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99};
+		static const uint8_t quant_chroma[64] = {17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99};
+		static const uint8_t zigzag[64] = {0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63};
 
 		// The tables of Annex K.3: the number of codes of each length 1 to 16, then the symbols.
-		static const uint8_t dc_luma_bits[16]   = { 0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0 };
-		static const uint8_t dc_chroma_bits[16] = { 0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 };
-		static const uint8_t dc_values[12]      = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
-		static const uint8_t ac_luma_bits[16]   = { 0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7d };
-		static const uint8_t ac_luma_values[162] = {
-			0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xa1, 0x08,
-			0x23, 0x42, 0xb1, 0xc1, 0x15, 0x52, 0xd1, 0xf0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0a, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x25, 0x26, 0x27, 0x28,
-			0x29, 0x2a, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
-			0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
-			0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
-			0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe1, 0xe2,
-			0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa
-		};
-		static const uint8_t ac_chroma_bits[16] = { 0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77 };
-		static const uint8_t ac_chroma_values[162] = {
-			0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91,
-			0xa1, 0xb1, 0xc1, 0x09, 0x23, 0x33, 0x52, 0xf0, 0x15, 0x62, 0x72, 0xd1, 0x0a, 0x16, 0x24, 0x34, 0xe1, 0x25, 0xf1, 0x17, 0x18, 0x19, 0x1a, 0x26,
-			0x27, 0x28, 0x29, 0x2a, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58,
-			0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87,
-			0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4,
-			0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda,
-			0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa
-		};
+		static const uint8_t dc_luma_bits[16] = {0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0};
+		static const uint8_t dc_chroma_bits[16] = {0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};
+		static const uint8_t dc_values[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+		static const uint8_t ac_luma_bits[16] = {0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7D};
+		static const uint8_t ac_luma_values[162] = {0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
+		static const uint8_t ac_chroma_bits[16] = {0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77};
+		static const uint8_t ac_chroma_values[162] = {0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33, 0x52, 0xF0, 0x15, 0x62, 0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1, 0x17, 0x18, 0x19, 0x1A, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
 
 		struct huffman_table {
 			const uint8_t* bits;
 			const uint8_t* values;
-			int            count;
-			uint16_t       code[256];
-			uint8_t        length[256];
+			int count;
+			uint16_t code[256];
+			uint8_t length[256];
 
-			void init(const uint8_t* b, const uint8_t* v, int n)
-			{
-				bits   = b;
+			void init(const uint8_t* b, const uint8_t* v, int n) {
+				bits = b;
 				values = v;
-				count  = n;
+				count = n;
 				memset(length, 0, sizeof(length));
 				int next = 0, index = 0;
 				for (int len = 1; len <= 16; len++) {
 					for (int i = 0; i < bits[len - 1]; i++) {
-						code[values[index]]   = uint16_t(next++);
+						code[values[index]] = uint16_t(next++);
 						length[values[index]] = uint8_t(len);
 						index++;
 					}
@@ -84,13 +63,13 @@ namespace bb::gfx {
 
 		struct bit_writer {
 			std::vector<uint8_t>& out;
-			uint32_t              buffer = 0;
-			int                   used   = 0;
+			uint32_t buffer = 0;
+			int used = 0;
 
-			explicit bit_writer(std::vector<uint8_t>& o) : out(o) {}
+			explicit bit_writer(std::vector<uint8_t>& o)
+				: out(o) {}
 
-			void put(uint32_t value, int count)
-			{
+			void put(uint32_t value, int count) {
 				if (!count) {
 					return;
 				}
@@ -99,31 +78,28 @@ namespace bb::gfx {
 				while (used >= 8) {
 					uint8_t byte = uint8_t(buffer >> (used - 8));
 					out.push_back(byte);
-					if (byte == 0xff) {
+					if (byte == 0xFF) {
 						out.push_back(0); // A 0xFF in the data is told from a marker by a 0 after it.
 					}
 					used -= 8;
 				}
 			}
 
-			void symbol(const huffman_table& table, int value)
-			{
+			void symbol(const huffman_table& table, int value) {
 				put(table.code[value], table.length[value]);
 			}
 
 			// Ends the scan: the last byte is filled up with 1 bits.
-			void flush()
-			{
+			void flush() {
 				if (used) {
-					put(0x7f, 8 - used);
+					put(0x7F, 8 - used);
 				}
 				buffer = 0;
-				used   = 0;
+				used = 0;
 			}
 		};
 
-		static int bit_length(int value)
-		{
+		static int bit_length(int value) {
 			int n = 0;
 			while (value) {
 				n++;
@@ -133,27 +109,24 @@ namespace bb::gfx {
 		}
 
 		struct component {
-			int                  h = 1, v = 1;       // Sampling factors.
-			int                  blocks_w = 0, blocks_h = 0; // Blocks in the padded grid (a multiple of the MCU).
-			int                  real_w = 0, real_h = 0;     // Blocks that the picture covers, which is what a scan of only this component runs over.
-			std::vector<int16_t> coefficients;               // blocks_w * blocks_h blocks of 64, in zigzag order.
+			int h = 1, v = 1; // Sampling factors.
+			int blocks_w = 0, blocks_h = 0; // Blocks in the padded grid (a multiple of the MCU).
+			int real_w = 0, real_h = 0; // Blocks that the picture covers, which is what a scan of only this component runs over.
+			std::vector<int16_t> coefficients; // blocks_w * blocks_h blocks of 64, in zigzag order.
 		};
 
-		static void put16(std::vector<uint8_t>& out, int value)
-		{
+		static void put16(std::vector<uint8_t>& out, int value) {
 			out.push_back(uint8_t(value >> 8));
 			out.push_back(uint8_t(value));
 		}
 
-		static void marker(std::vector<uint8_t>& out, int code)
-		{
-			out.push_back(0xff);
+		static void marker(std::vector<uint8_t>& out, int code) {
+			out.push_back(0xFF);
 			out.push_back(uint8_t(code));
 		}
 
-		static void define_huffman(std::vector<uint8_t>& out, int cls_and_id, const huffman_table& table)
-		{
-			marker(out, 0xc4);
+		static void define_huffman(std::vector<uint8_t>& out, int cls_and_id, const huffman_table& table) {
+			marker(out, 0xC4);
 			put16(out, 2 + 1 + 16 + table.count);
 			out.push_back(uint8_t(cls_and_id));
 			out.insert(out.end(), table.bits, table.bits + 16);
@@ -161,8 +134,7 @@ namespace bb::gfx {
 		}
 
 		// The coefficients of one block (in zigzag order) as bits: either the DC difference, or the AC coefficients first..last.
-		static void put_dc(bit_writer& w, const huffman_table& table, int value, int& previous)
-		{
+		static void put_dc(bit_writer& w, const huffman_table& table, int value, int& previous) {
 			int diff = value - previous;
 			previous = value;
 			int size = bit_length(diff < 0 ? -diff : diff);
@@ -170,8 +142,7 @@ namespace bb::gfx {
 			w.put(uint32_t(diff < 0 ? diff - 1 : diff), size);
 		}
 
-		static void put_ac(bit_writer& w, const huffman_table& table, const int16_t* block, int first, int last)
-		{
+		static void put_ac(bit_writer& w, const huffman_table& table, const int16_t* block, int first, int last) {
 			int run = 0;
 			for (int k = first; k <= last; k++) {
 				int value = block[k];
@@ -180,7 +151,7 @@ namespace bb::gfx {
 					continue;
 				}
 				while (run > 15) {
-					w.symbol(table, 0xf0);
+					w.symbol(table, 0xF0);
 					run -= 16;
 				}
 				int size = bit_length(value < 0 ? -value : value);
@@ -194,13 +165,12 @@ namespace bb::gfx {
 		}
 
 		// Forward DCT of 8x8 samples (already shifted to be around 0), separable and in floating point.
-		static void forward_dct(const float* in, float* out)
-		{
+		static void forward_dct(const float* in, float* out) {
 			// Made once and thread safe, as images are also saved by the threads that work in the background.
 			static const struct dct_table {
 				float entry[8][8];
-				dct_table()
-				{
+
+				dct_table() {
 					for (int u = 0; u < 8; u++) {
 						for (int x = 0; x < 8; x++) {
 							entry[u][x] = float(std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0) * (u == 0 ? std::sqrt(0.125) : 0.5));
@@ -208,6 +178,7 @@ namespace bb::gfx {
 					}
 				}
 			} dct;
+
 			const auto& table = dct.entry;
 			float tmp[64];
 			for (int y = 0; y < 8; y++) {
@@ -229,15 +200,14 @@ namespace bb::gfx {
 				}
 			}
 		}
-} // namespace jpeg_write
+	} // namespace jpeg_write
 
-	bool jpeg_encode(const uint8_t* rgba, int width, int height, const jpeg_options& options, const std::vector<uint8_t>& exif, std::vector<uint8_t>& out)
-	{
+	bool jpeg_encode(const uint8_t* rgba, int width, int height, const jpeg_options& options, const std::vector<uint8_t>& exif, std::vector<uint8_t>& out) {
 		if (!rgba || (width <= 0) || (height <= 0) || (width > 65535) || (height > 65535)) {
 			return false;
 		}
 		int quality = options.quality < 1 ? 1 : (options.quality > 100 ? 100 : options.quality);
-		int scale   = (quality < 50) ? (5000 / quality) : (200 - quality * 2);
+		int scale = (quality < 50) ? (5000 / quality) : (200 - quality * 2);
 		uint8_t quant[2][64]; // In zigzag order, for luma and chroma.
 		for (int i = 0; i < 64; i++) {
 			int l = (jpeg_write::quant_luma[jpeg_write::zigzag[i]] * scale + 50) / 100;
@@ -257,10 +227,10 @@ namespace bb::gfx {
 		for (int c = 0; c < 3; c++) {
 			comps[c].blocks_w = mcux * comps[c].h;
 			comps[c].blocks_h = mcuy * comps[c].v;
-			int plane_w       = (width * comps[c].h + hmax - 1) / hmax;
-			int plane_h       = (height * comps[c].v + vmax - 1) / vmax;
-			comps[c].real_w   = (plane_w + 7) / 8;
-			comps[c].real_h   = (plane_h + 7) / 8;
+			int plane_w = (width * comps[c].h + hmax - 1) / hmax;
+			int plane_h = (height * comps[c].v + vmax - 1) / vmax;
+			comps[c].real_w = (plane_w + 7) / 8;
+			comps[c].real_h = (plane_h + 7) / 8;
 			comps[c].coefficients.assign(size_t(comps[c].blocks_w) * size_t(comps[c].blocks_h) * 64, 0);
 		}
 
@@ -316,25 +286,25 @@ namespace bb::gfx {
 		ac[1].init(jpeg_write::ac_chroma_bits, jpeg_write::ac_chroma_values, 162);
 
 		out.clear();
-		jpeg_write::marker(out, 0xd8);
-		jpeg_write::marker(out, 0xe0); // JFIF.
+		jpeg_write::marker(out, 0xD8);
+		jpeg_write::marker(out, 0xE0); // JFIF.
 		jpeg_write::put16(out, 16);
-		static const uint8_t jfif[] = { 'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0 };
+		static const uint8_t jfif[] = {'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0};
 		out.insert(out.end(), jfif, jfif + sizeof(jfif));
 		if (!exif.empty() && (exif.size() + 8 <= 65535)) {
-			jpeg_write::marker(out, 0xe1);
+			jpeg_write::marker(out, 0xE1);
 			jpeg_write::put16(out, int(exif.size() + 8));
-			static const uint8_t header[] = { 'E', 'x', 'i', 'f', 0, 0 };
+			static const uint8_t header[] = {'E', 'x', 'i', 'f', 0, 0};
 			out.insert(out.end(), header, header + sizeof(header));
 			out.insert(out.end(), exif.begin(), exif.end());
 		}
 		for (int t = 0; t < 2; t++) {
-			jpeg_write::marker(out, 0xdb);
+			jpeg_write::marker(out, 0xDB);
 			jpeg_write::put16(out, 67);
 			out.push_back(uint8_t(t));
 			out.insert(out.end(), quant[t], quant[t] + 64);
 		}
-		jpeg_write::marker(out, options.progressive ? 0xc2 : 0xc0);
+		jpeg_write::marker(out, options.progressive ? 0xC2 : 0xC0);
 		jpeg_write::put16(out, 17);
 		out.push_back(8);
 		jpeg_write::put16(out, height);
@@ -351,7 +321,7 @@ namespace bb::gfx {
 		define_huffman(out, 0x11, ac[1]);
 
 		auto start_scan = [&](const int* ids, int count, int ss, int se) {
-			jpeg_write::marker(out, 0xda);
+			jpeg_write::marker(out, 0xDA);
 			jpeg_write::put16(out, 6 + 2 * count);
 			out.push_back(uint8_t(count));
 			for (int i = 0; i < count; i++) {
@@ -362,14 +332,16 @@ namespace bb::gfx {
 			out.push_back(uint8_t(se));
 			out.push_back(0);
 		};
-		auto block_of = [&](int c, int bx, int by) { return &comps[c].coefficients[(size_t(by) * size_t(comps[c].blocks_w) + size_t(bx)) * 64]; };
+		auto block_of = [&](int c, int bx, int by) {
+			return &comps[c].coefficients[(size_t(by) * size_t(comps[c].blocks_w) + size_t(bx)) * 64];
+		};
 
 		// The scan of the DC coefficients of all components, which the MCUs of a baseline file carry along with the AC coefficients.
 		auto interleaved = [&](bool with_ac) {
-			static const int all[3] = { 0, 1, 2 };
+			static const int all[3] = {0, 1, 2};
 			start_scan(all, 3, 0, with_ac ? 63 : 0);
 			jpeg_write::bit_writer w(out);
-			int previous[3] = { 0, 0, 0 };
+			int previous[3] = {0, 0, 0};
 			for (int my = 0; my < mcuy; my++) {
 				for (int mx = 0; mx < mcux; mx++) {
 					for (int c = 0; c < 3; c++) {
@@ -407,7 +379,7 @@ namespace bb::gfx {
 			band(1, 1, 63);
 			band(0, 6, 63);
 		}
-		jpeg_write::marker(out, 0xd9);
+		jpeg_write::marker(out, 0xD9);
 		return true;
 	}
 

@@ -16,44 +16,40 @@
 // after the first are skipped, the first picture is the one that is wanted. The mip maps of block compressed pictures are
 // kept with their blocks, for textures that use mip maps.
 
-#include "graphics/internal.hpp"
-#include "models/gltf.hpp"
-#include "core/memory.h"
-
 #include <algorithm>
-#include "files/path.h"
 #include <cstring>
 #include <string>
 #include <vector>
+#include "core/memory.h"
+#include "files/path.h"
+#include "graphics/internal.hpp"
+#include "models/gltf.hpp"
 
 using namespace bb::gfx;
 
 namespace bb::gfx::dds_read {
 
-	static constexpr uint32_t fourcc(char a, char b, char c, char d)
-	{
+	static constexpr uint32_t fourcc(char a, char b, char c, char d) {
 		return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
 	}
 
 	static constexpr uint32_t PF_ALPHAPIXELS = 0x1, PF_ALPHA = 0x2, PF_FOURCC = 0x4, PF_RGB = 0x40, PF_LUMINANCE = 0x20000;
-	static constexpr int      max_size       = 16384;
+	static constexpr int max_size = 16384;
 
-	static uint32_t read32(const uint8_t* p)
-	{
+	static uint32_t read32(const uint8_t* p) {
 		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 	}
 
 	struct format {
-		block_format type  = block_format::none;
-		uint32_t bits      = 0; // Bits per pixel, for masks.
-		uint32_t mask[4]   = { 0, 0, 0, 0 }; // Red, green, blue, alpha.
-		bool     luminance = false;
-		bool     alpha_only = false;
+		block_format type = block_format::none;
+		uint32_t bits = 0; // Bits per pixel, for masks.
+		uint32_t mask[4] = {0, 0, 0, 0}; // Red, green, blue, alpha.
+		bool luminance = false;
+		bool alpha_only = false;
 	};
 
 	// Converts a value of some bits to 8 bits by repeating its top bits.
-	static uint8_t expand(uint32_t value, int bits)
-	{
+	static uint8_t expand(uint32_t value, int bits) {
 		if (bits >= 8) {
 			return uint8_t(value >> (bits - 8));
 		}
@@ -73,24 +69,24 @@ namespace bb::gfx::dds_read {
 
 	// The colors of a block. With transparency (DXT1) the block has 4 colors when the first is bigger than the second and 3 and
 	// see-through black otherwise. BC2 and BC3 blocks always have 4.
-	static void decode_bc1_colors(const uint8_t* src, rgba* palette, bool transparency)
-	{
+	static void decode_bc1_colors(const uint8_t* src, rgba* palette, bool transparency) {
 		uint32_t c0 = uint32_t(src[0] | (src[1] << 8)), c1 = uint32_t(src[2] | (src[3] << 8));
-		auto     unpack = [](uint32_t c) { return rgba{ expand((c >> 11) & 31, 5), expand((c >> 5) & 63, 6), expand(c & 31, 5), 255 }; };
+		auto unpack = [](uint32_t c) {
+			return rgba{expand((c >> 11) & 31, 5), expand((c >> 5) & 63, 6), expand(c & 31, 5), 255};
+		};
 		palette[0] = unpack(c0);
 		palette[1] = unpack(c1);
 		if (!transparency || (c0 > c1)) {
-			palette[2] = { uint8_t((2 * palette[0].r + palette[1].r) / 3), uint8_t((2 * palette[0].g + palette[1].g) / 3), uint8_t((2 * palette[0].b + palette[1].b) / 3), 255 };
-			palette[3] = { uint8_t((palette[0].r + 2 * palette[1].r) / 3), uint8_t((palette[0].g + 2 * palette[1].g) / 3), uint8_t((palette[0].b + 2 * palette[1].b) / 3), 255 };
+			palette[2] = {uint8_t((2 * palette[0].r + palette[1].r) / 3), uint8_t((2 * palette[0].g + palette[1].g) / 3), uint8_t((2 * palette[0].b + palette[1].b) / 3), 255};
+			palette[3] = {uint8_t((palette[0].r + 2 * palette[1].r) / 3), uint8_t((palette[0].g + 2 * palette[1].g) / 3), uint8_t((palette[0].b + 2 * palette[1].b) / 3), 255};
 		} else {
-			palette[2] = { uint8_t((palette[0].r + palette[1].r) / 2), uint8_t((palette[0].g + palette[1].g) / 2), uint8_t((palette[0].b + palette[1].b) / 2), 255 };
-			palette[3] = { 0, 0, 0, 0 };
+			palette[2] = {uint8_t((palette[0].r + palette[1].r) / 2), uint8_t((palette[0].g + palette[1].g) / 2), uint8_t((palette[0].b + palette[1].b) / 2), 255};
+			palette[3] = {0, 0, 0, 0};
 		}
 	}
 
 	// The 16 values of a BC4 block, which is the alpha of a DXT5 block.
-	static void decode_bc4_block(const uint8_t* src, uint8_t* out)
-	{
+	static void decode_bc4_block(const uint8_t* src, uint8_t* out) {
 		uint8_t v[8];
 		v[0] = src[0];
 		v[1] = src[1];
@@ -114,8 +110,7 @@ namespace bb::gfx::dds_read {
 		}
 	}
 
-	static void decode_bc1_block(const uint8_t* src, rgba* out, bool& has_alpha)
-	{
+	static void decode_bc1_block(const uint8_t* src, rgba* out, bool& has_alpha) {
 		rgba palette[4];
 		decode_bc1_colors(src, palette, true);
 		uint32_t bits = read32(src + 4);
@@ -128,8 +123,7 @@ namespace bb::gfx::dds_read {
 	}
 
 	// A BC2 or BC3 block has the colors of a BC1 block, after 8 bytes of alpha.
-	static void decode_bc23_block(const uint8_t* src, rgba* out, bool bc3)
-	{
+	static void decode_bc23_block(const uint8_t* src, rgba* out, bool bc3) {
 		rgba palette[4];
 		decode_bc1_colors(src + 8, palette, false);
 		uint32_t bits = read32(src + 12);
@@ -150,26 +144,24 @@ namespace bb::gfx::dds_read {
 	}
 
 	// BC4 is one channel, which is shown as grey.
-	static void decode_bc4_block_grey(const uint8_t* src, rgba* out)
-	{
+	static void decode_bc4_block_grey(const uint8_t* src, rgba* out) {
 		uint8_t v[16];
 		decode_bc4_block(src, v);
 		for (int i = 0; i < 16; i++) {
-			out[i] = { v[i], v[i], v[i], 255 };
+			out[i] = {v[i], v[i], v[i], 255};
 		}
 	}
 
 	// BC5 is two channels, and is used for normal maps: the third channel is rebuilt from the first two.
-	static void decode_bc5_block(const uint8_t* src, rgba* out)
-	{
+	static void decode_bc5_block(const uint8_t* src, rgba* out) {
 		uint8_t x[16], y[16];
 		decode_bc4_block(src, x);
 		decode_bc4_block(src + 8, y);
 		for (int i = 0; i < 16; i++) {
 			float nx = float(x[i]) / 127.5f - 1.0f, ny = float(y[i]) / 127.5f - 1.0f;
 			float nz = 1.0f - nx * nx - ny * ny;
-			nz       = (nz > 0.0f) ? sqrtf(nz) : 0.0f;
-			out[i]   = { x[i], y[i], uint8_t(nz * 127.5f + 127.5f + 0.5f), 255 };
+			nz = (nz > 0.0f) ? sqrtf(nz) : 0.0f;
+			out[i] = {x[i], y[i], uint8_t(nz * 127.5f + 127.5f + 0.5f), 255};
 		}
 	}
 
@@ -178,50 +170,45 @@ namespace bb::gfx::dds_read {
 	struct bc7_mode {
 		uint8_t subsets, partition_bits, rotation_bits, index_select_bits, color_bits, alpha_bits, endpoint_pbits, shared_pbits, index_bits, index2_bits;
 	};
+
 	static const bc7_mode bc7_modes[8] = {
-		{ 3, 4, 0, 0, 4, 0, 1, 0, 3, 0 }, { 2, 6, 0, 0, 6, 0, 0, 1, 3, 0 }, { 3, 6, 0, 0, 5, 0, 0, 0, 2, 0 }, { 2, 6, 0, 0, 7, 0, 1, 0, 2, 0 },
-		{ 1, 0, 2, 1, 5, 6, 0, 0, 2, 3 }, { 1, 0, 2, 0, 7, 8, 0, 0, 2, 2 }, { 1, 0, 0, 0, 7, 7, 1, 0, 4, 0 }, { 2, 6, 0, 0, 5, 5, 1, 0, 2, 0 },
+		{3, 4, 0, 0, 4, 0, 1, 0, 3, 0},
+        {2, 6, 0, 0, 6, 0, 0, 1, 3, 0},
+        {3, 6, 0, 0, 5, 0, 0, 0, 2, 0},
+        {2, 6, 0, 0, 7, 0, 1, 0, 2, 0},
+        {1, 0, 2, 1, 5, 6, 0, 0, 2, 3},
+        {1, 0, 2, 0, 7, 8, 0, 0, 2, 2},
+        {1, 0, 0, 0, 7, 7, 1, 0, 4, 0},
+        {2, 6, 0, 0, 5, 5, 1, 0, 2, 0},
 	};
 	static const uint16_t bc7_subsets2[64] = {
-		0xcccc, 0x8888, 0xeeee, 0xecc8, 0xc880, 0xfeec, 0xfec8, 0xec80, 0xc800, 0xffec, 0xfe80, 0xe800, 0xffe8, 0xff00, 0xfff0, 0xf000,
-		0xf710, 0x008e, 0x7100, 0x08ce, 0x008c, 0x7310, 0x3100, 0x8cce, 0x088c, 0x3110, 0x6666, 0x366c, 0x17e8, 0x0ff0, 0x718e, 0x399c,
-		0xaaaa, 0xf0f0, 0x5a5a, 0x33cc, 0x3c3c, 0x55aa, 0x9696, 0xa55a, 0x73ce, 0x13c8, 0x324c, 0x3bdc, 0x6996, 0xc33c, 0x9966, 0x0660,
-		0x0272, 0x04e4, 0x4e40, 0x2720, 0xc936, 0x936c, 0x39c6, 0x639c, 0x9336, 0x9cc6, 0x817e, 0xe718, 0xccf0, 0x0fcc, 0x7744, 0xee22,
+		0xCCCC, 0x8888, 0xEEEE, 0xECC8, 0xC880, 0xFEEC, 0xFEC8, 0xEC80, 0xC800, 0xFFEC, 0xFE80, 0xE800, 0xFFE8, 0xFF00, 0xFFF0, 0xF000, 0xF710, 0x008E, 0x7100, 0x08CE, 0x008C, 0x7310, 0x3100, 0x8CCE, 0x088C, 0x3110, 0x6666, 0x366C, 0x17E8, 0x0FF0, 0x718E, 0x399C, 0xAAAA, 0xF0F0, 0x5A5A, 0x33CC, 0x3C3C, 0x55AA, 0x9696, 0xA55A, 0x73CE, 0x13C8, 0x324C, 0x3BDC, 0x6996, 0xC33C, 0x9966, 0x0660, 0x0272, 0x04E4, 0x4E40, 0x2720, 0xC936, 0x936C, 0x39C6, 0x639C, 0x9336, 0x9CC6, 0x817E, 0xE718, 0xCCF0, 0x0FCC, 0x7744, 0xEE22,
 	};
 	static const uint32_t bc7_subsets3[64] = {
-		0xaa685050, 0x6a5a5040, 0x5a5a4200, 0x5450a0a8, 0xa5a50000, 0xa0a05050, 0x5555a0a0, 0x5a5a5050, 0xaa550000, 0xaa555500, 0xaaaa5500,
-		0x90909090, 0x94949494, 0xa4a4a4a4, 0xa9a59450, 0x2a0a4250, 0xa5945040, 0x0a425054, 0xa5a5a500, 0x55a0a0a0, 0xa8a85454, 0x6a6a4040,
-		0xa4a45000, 0x1a1a0500, 0x0050a4a4, 0xaaa59090, 0x14696914, 0x69691400, 0xa08585a0, 0xaa821414, 0x50a4a450, 0x6a5a0200, 0xa9a58000,
-		0x5090a0a8, 0xa8a09050, 0x24242424, 0x00aa5500, 0x24924924, 0x24499224, 0x50a50a50, 0x500aa550, 0xaaaa4444, 0x66660000, 0xa5a0a5a0,
-		0x50a050a0, 0x69286928, 0x44aaaa44, 0x66666600, 0xaa444444, 0x54a854a8, 0x95809580, 0x96969600, 0xa85454a8, 0x80959580, 0xaa141414,
-		0x96960000, 0xaaaa1414, 0xa05050a0, 0xa0a5a5a0, 0x96000000, 0x40804080, 0xa9a8a9a8, 0xaaaaaa44, 0x2a4a5254,
+		0xAA685050, 0x6A5A5040, 0x5A5A4200, 0x5450A0A8, 0xA5A50000, 0xA0A05050, 0x5555A0A0, 0x5A5A5050, 0xAA550000, 0xAA555500, 0xAAAA5500, 0x90909090, 0x94949494, 0xA4A4A4A4, 0xA9A59450, 0x2A0A4250, 0xA5945040, 0x0A425054, 0xA5A5A500, 0x55A0A0A0, 0xA8A85454, 0x6A6A4040, 0xA4A45000, 0x1A1A0500, 0x0050A4A4, 0xAAA59090, 0x14696914, 0x69691400, 0xA08585A0, 0xAA821414, 0x50A4A450, 0x6A5A0200, 0xA9A58000, 0x5090A0A8, 0xA8A09050, 0x24242424, 0x00AA5500, 0x24924924, 0x24499224, 0x50A50A50, 0x500AA550, 0xAAAA4444, 0x66660000, 0xA5A0A5A0, 0x50A050A0, 0x69286928, 0x44AAAA44, 0x66666600, 0xAA444444, 0x54A854A8, 0x95809580, 0x96969600, 0xA85454A8, 0x80959580, 0xAA141414, 0x96960000, 0xAAAA1414, 0xA05050A0, 0xA0A5A5A0, 0x96000000, 0x40804080, 0xA9A8A9A8, 0xAAAAAA44, 0x2A4A5254,
 	};
 	static const uint8_t bc7_anchor2[64] = {
-		15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2,
-		15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2, 2, 15, 15, 15, 15, 15, 2, 2, 15,
+		15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2, 15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2, 2, 15, 15, 15, 15, 15, 2, 2, 15,
 	};
 	static const uint8_t bc7_anchor3a[64] = {
-		3, 3, 15, 15, 8, 3, 15, 15, 8, 8, 6, 6, 6, 5, 3, 3, 3, 3, 8, 15, 3, 3, 6, 10, 5, 8, 8, 6, 8, 5, 15, 15,
-		8, 15, 3, 5, 6, 10, 8, 15, 15, 3, 15, 5, 15, 15, 15, 15, 3, 15, 5, 5, 5, 8, 5, 10, 5, 10, 8, 13, 15, 12, 3, 3,
+		3, 3, 15, 15, 8, 3, 15, 15, 8, 8, 6, 6, 6, 5, 3, 3, 3, 3, 8, 15, 3, 3, 6, 10, 5, 8, 8, 6, 8, 5, 15, 15, 8, 15, 3, 5, 6, 10, 8, 15, 15, 3, 15, 5, 15, 15, 15, 15, 3, 15, 5, 5, 5, 8, 5, 10, 5, 10, 8, 13, 15, 12, 3, 3,
 	};
 	static const uint8_t bc7_anchor3b[64] = {
-		15, 8, 8, 3, 15, 15, 3, 8, 15, 15, 15, 15, 15, 15, 15, 8, 15, 8, 15, 3, 15, 8, 15, 8, 3, 15, 6, 10, 15, 15, 10, 8,
-		15, 3, 15, 10, 10, 8, 9, 10, 6, 15, 8, 15, 3, 6, 6, 8, 15, 3, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 3, 15, 15, 8,
+		15, 8, 8, 3, 15, 15, 3, 8, 15, 15, 15, 15, 15, 15, 15, 8, 15, 8, 15, 3, 15, 8, 15, 8, 3, 15, 6, 10, 15, 15, 10, 8, 15, 3, 15, 10, 10, 8, 9, 10, 6, 15, 8, 15, 3, 6, 6, 8, 15, 3, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 3, 15, 15, 8,
 	};
-	static const uint8_t bc7_weights2[4]  = { 0, 21, 43, 64 };
-	static const uint8_t bc7_weights3[8]  = { 0, 9, 18, 27, 37, 46, 55, 64 };
-	static const uint8_t bc7_weights4[16] = { 0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64 };
+	static const uint8_t bc7_weights2[4] = {0, 21, 43, 64};
+	static const uint8_t bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
+	static const uint8_t bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
-	static const uint8_t* bc7_weights(int bits)
-	{
+	static const uint8_t* bc7_weights(int bits) {
 		return (bits == 2) ? bc7_weights2 : (bits == 3) ? bc7_weights3 : bc7_weights4;
 	}
 
 	struct bit_reader {
 		const uint8_t* data;
-		int            position = 0;
-		uint32_t read(int count)
-		{
+		int position = 0;
+
+		uint32_t read(int count) {
 			uint32_t out = 0;
 			for (int i = 0; i < count; i++, position++) {
 				out |= uint32_t((data[position >> 3] >> (position & 7)) & 1) << i;
@@ -230,8 +217,7 @@ namespace bb::gfx::dds_read {
 		}
 	};
 
-	static void decode_bc7_block(const uint8_t* src, rgba* out)
-	{
+	static void decode_bc7_block(const uint8_t* src, rgba* out) {
 		int mode = 0;
 		while ((mode < 8) && !((src[0] >> mode) & 1)) {
 			mode++;
@@ -239,26 +225,26 @@ namespace bb::gfx::dds_read {
 		if (mode >= 8) {
 			// Not a mode: transparent black.
 			for (int i = 0; i < 16; i++) {
-				out[i] = { 0, 0, 0, 0 };
+				out[i] = {0, 0, 0, 0};
 			}
 			return;
 		}
 		const bc7_mode& m = bc7_modes[mode];
-		bit_reader      in{ src, mode + 1 };
-		uint32_t        partition = in.read(m.partition_bits);
-		uint32_t        rotation  = in.read(m.rotation_bits);
-		uint32_t        select    = in.read(m.index_select_bits);
+		bit_reader in{src, mode + 1};
+		uint32_t partition = in.read(m.partition_bits);
+		uint32_t rotation = in.read(m.rotation_bits);
+		uint32_t select = in.read(m.index_select_bits);
 
-		int     endpoints = m.subsets * 2;
+		int endpoints = m.subsets * 2;
 		uint8_t color[6][4]; // Endpoint, then red, green, blue, alpha.
-		int     bits[4] = { m.color_bits, m.color_bits, m.color_bits, m.alpha_bits };
+		int bits[4] = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
 		for (int channel = 0; channel < 4; channel++) {
 			for (int e = 0; e < endpoints; e++) {
 				color[e][channel] = uint8_t(in.read(bits[channel]));
 			}
 		}
 		int pbits = m.endpoint_pbits ? endpoints : (m.shared_pbits ? m.subsets : 0);
-		uint8_t pbit[6] = { 0, 0, 0, 0, 0, 0 };
+		uint8_t pbit[6] = {0, 0, 0, 0, 0, 0};
 		for (int p = 0; p < pbits; p++) {
 			pbit[p] = uint8_t(in.read(1));
 		}
@@ -311,11 +297,11 @@ namespace bb::gfx::dds_read {
 		}
 
 		for (int i = 0; i < 16; i++) {
-			int            s  = subset_of(i);
-			const uint8_t* a  = color[s * 2];
-			const uint8_t* b  = color[s * 2 + 1];
-			int            ci = index[i], ai = index[i];
-			int            cb = m.index_bits, ab = m.index_bits;
+			int s = subset_of(i);
+			const uint8_t* a = color[s * 2];
+			const uint8_t* b = color[s * 2 + 1];
+			int ci = index[i], ai = index[i];
+			int cb = m.index_bits, ab = m.index_bits;
 			if (m.index2_bits) {
 				// Either the color or the alpha uses the second set of indices.
 				if (select) {
@@ -341,58 +327,120 @@ namespace bb::gfx::dds_read {
 				px[3] = px[rotation - 1];
 				px[rotation - 1] = t;
 			}
-			out[i] = { px[0], px[1], px[2], px[3] };
+			out[i] = {px[0], px[1], px[2], px[3]};
 		}
 	}
 
-	static bool describe(const uint8_t* header, format& f, size_t& offset)
-	{
-		const uint8_t* pf     = header + 72; // The pixel format starts at offset 76 of the file, 72 after the magic.
-		uint32_t       flags  = read32(pf + 4);
-		uint32_t       code   = read32(pf + 8);
-		offset                = 124;
+	static bool describe(const uint8_t* header, format& f, size_t& offset) {
+		const uint8_t* pf = header + 72; // The pixel format starts at offset 76 of the file, 72 after the magic.
+		uint32_t flags = read32(pf + 4);
+		uint32_t code = read32(pf + 8);
+		offset = 124;
 		if (read32(pf) != 32) {
 			return false;
 		}
 		if (flags & PF_FOURCC) {
 			switch (code) {
-			case fourcc('D', 'X', 'T', '1'): f.type = block_format::bc1; return true;
+			case fourcc('D', 'X', 'T', '1'):
+				f.type = block_format::bc1;
+				return true;
 			case fourcc('D', 'X', 'T', '2'):
-			case fourcc('D', 'X', 'T', '3'): f.type = block_format::bc2; return true;
+			case fourcc('D', 'X', 'T', '3'):
+				f.type = block_format::bc2;
+				return true;
 			case fourcc('D', 'X', 'T', '4'):
-			case fourcc('D', 'X', 'T', '5'): f.type = block_format::bc3; return true;
+			case fourcc('D', 'X', 'T', '5'):
+				f.type = block_format::bc3;
+				return true;
 			case fourcc('A', 'T', 'I', '1'):
-			case fourcc('B', 'C', '4', 'U'): f.type = block_format::bc4; return true;
+			case fourcc('B', 'C', '4', 'U'):
+				f.type = block_format::bc4;
+				return true;
 			case fourcc('A', 'T', 'I', '2'):
-			case fourcc('B', 'C', '5', 'U'): f.type = block_format::bc5; return true;
-			case fourcc('D', 'X', '1', '0'): break;
-			default: return false;
+			case fourcc('B', 'C', '5', 'U'):
+				f.type = block_format::bc5;
+				return true;
+			case fourcc('D', 'X', '1', '0'):
+				break;
+			default:
+				return false;
 			}
 			// The DX10 header follows the normal one.
 			offset = 144;
 			uint32_t dxgi = read32(header + 124);
-			auto     set  = [&](uint32_t bits, uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
-                f.type = block_format::none;
-                f.bits = bits;
-                f.mask[0] = r; f.mask[1] = g; f.mask[2] = b; f.mask[3] = a;
+			auto set = [&](uint32_t bits, uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
+				f.type = block_format::none;
+				f.bits = bits;
+				f.mask[0] = r;
+				f.mask[1] = g;
+				f.mask[2] = b;
+				f.mask[3] = a;
 			};
 			switch (dxgi) {
-			case 70: case 71: case 72: f.type = block_format::bc1; return true;
-			case 73: case 74: case 75: f.type = block_format::bc2; return true;
-			case 76: case 77: case 78: f.type = block_format::bc3; return true;
-			case 79: case 80: case 81: f.type = block_format::bc4; return true;
-			case 82: case 83: case 84: f.type = block_format::bc5; return true;
-			case 97: case 98: case 99: f.type = block_format::bc7; return true;
-			case 27: case 28: case 29: set(32, 0xff, 0xff00, 0xff0000, 0xff000000); return true;   // R8G8B8A8
-			case 87: case 91: set(32, 0xff0000, 0xff00, 0xff, 0xff000000); return true;             // B8G8R8A8
-			case 88: case 93: set(32, 0xff0000, 0xff00, 0xff, 0); return true;                     // B8G8R8X8
-			case 85: set(16, 0xf800, 0x7e0, 0x1f, 0); return true;                                 // B5G6R5
-			case 86: set(16, 0x7c00, 0x3e0, 0x1f, 0x8000); return true;                            // B5G5R5A1
-			case 115: set(16, 0xf00, 0xf0, 0xf, 0xf000); return true;                              // B4G4R4A4
-			case 49: set(16, 0xff, 0xff00, 0, 0); return true;                                     // R8G8
-			case 61: set(8, 0xff, 0xff, 0xff, 0); return true;                                     // R8, shown as grey
-			case 65: set(8, 0, 0, 0, 0xff); f.alpha_only = true; return true;                      // A8
-			default: return false;
+			case 70:
+			case 71:
+			case 72:
+				f.type = block_format::bc1;
+				return true;
+			case 73:
+			case 74:
+			case 75:
+				f.type = block_format::bc2;
+				return true;
+			case 76:
+			case 77:
+			case 78:
+				f.type = block_format::bc3;
+				return true;
+			case 79:
+			case 80:
+			case 81:
+				f.type = block_format::bc4;
+				return true;
+			case 82:
+			case 83:
+			case 84:
+				f.type = block_format::bc5;
+				return true;
+			case 97:
+			case 98:
+			case 99:
+				f.type = block_format::bc7;
+				return true;
+			case 27:
+			case 28:
+			case 29:
+				set(32, 0xFF, 0xFF00, 0xFF0000, 0xFF000000);
+				return true; // R8G8B8A8
+			case 87:
+			case 91:
+				set(32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000);
+				return true; // B8G8R8A8
+			case 88:
+			case 93:
+				set(32, 0xFF0000, 0xFF00, 0xFF, 0);
+				return true; // B8G8R8X8
+			case 85:
+				set(16, 0xF800, 0x7E0, 0x1F, 0);
+				return true; // B5G6R5
+			case 86:
+				set(16, 0x7C00, 0x3E0, 0x1F, 0x8000);
+				return true; // B5G5R5A1
+			case 115:
+				set(16, 0xF00, 0xF0, 0xF, 0xF000);
+				return true; // B4G4R4A4
+			case 49:
+				set(16, 0xFF, 0xFF00, 0, 0);
+				return true; // R8G8
+			case 61:
+				set(8, 0xFF, 0xFF, 0xFF, 0);
+				return true; // R8, shown as grey
+			case 65:
+				set(8, 0, 0, 0, 0xFF);
+				f.alpha_only = true;
+				return true; // A8
+			default:
+				return false;
 			}
 		}
 		if (flags & (PF_RGB | PF_LUMINANCE | PF_ALPHA)) {
@@ -410,16 +458,15 @@ namespace bb::gfx::dds_read {
 			}
 			if (flags & PF_ALPHA) {
 				f.alpha_only = true;
-				f.mask[3]    = f.mask[3] ? f.mask[3] : f.mask[0];
-				f.mask[0]    = 0;
+				f.mask[3] = f.mask[3] ? f.mask[3] : f.mask[0];
+				f.mask[0] = 0;
 			}
 			return (f.bits == 8) || (f.bits == 16) || (f.bits == 24) || (f.bits == 32);
 		}
 		return false;
 	}
 
-	static int mask_bits(uint32_t mask)
-	{
+	static int mask_bits(uint32_t mask) {
 		int n = 0;
 		for (; mask; mask >>= 1) {
 			n += int(mask & 1);
@@ -427,8 +474,7 @@ namespace bb::gfx::dds_read {
 		return n;
 	}
 
-	static int mask_shift(uint32_t mask)
-	{
+	static int mask_shift(uint32_t mask) {
 		int n = 0;
 		while (mask && !(mask & 1)) {
 			mask >>= 1;
@@ -438,31 +484,42 @@ namespace bb::gfx::dds_read {
 	}
 
 } // namespace bb::gfx::dds_read
+
 using namespace bb::gfx::dds_read;
 
 namespace bb::gfx {
 
-	size_t block_bytes(block_format format, int width, int height)
-	{
+	size_t block_bytes(block_format format, int width, int height) {
 		size_t per_block = (format == block_format::bc1 || format == block_format::bc4) ? 8 : 16;
 		return size_t((width + 3) / 4) * size_t((height + 3) / 4) * per_block;
 	}
 
-	void decode_blocks(block_format format, int width, int height, const uint8_t* data, uint8_t* out)
-	{
+	void decode_blocks(block_format format, int width, int height, const uint8_t* data, uint8_t* out) {
 		size_t per_block = block_bytes(format, 4, 4);
-		bool   unused    = false;
-		rgba   tile[16];
+		bool unused = false;
+		rgba tile[16];
 		for (int by = 0; by < (height + 3) / 4; by++) {
 			for (int bx = 0; bx < (width + 3) / 4; bx++) {
 				const uint8_t* src = data + (size_t(by) * size_t((width + 3) / 4) + size_t(bx)) * per_block;
 				switch (format) {
-				case block_format::bc1: decode_bc1_block(src, tile, unused); break;
-				case block_format::bc2: decode_bc23_block(src, tile, false); break;
-				case block_format::bc3: decode_bc23_block(src, tile, true); break;
-				case block_format::bc4: decode_bc4_block_grey(src, tile); break;
-				case block_format::bc5: decode_bc5_block(src, tile); break;
-				default: decode_bc7_block(src, tile); break;
+				case block_format::bc1:
+					decode_bc1_block(src, tile, unused);
+					break;
+				case block_format::bc2:
+					decode_bc23_block(src, tile, false);
+					break;
+				case block_format::bc3:
+					decode_bc23_block(src, tile, true);
+					break;
+				case block_format::bc4:
+					decode_bc4_block_grey(src, tile);
+					break;
+				case block_format::bc5:
+					decode_bc5_block(src, tile);
+					break;
+				default:
+					decode_bc7_block(src, tile);
+					break;
 				}
 				for (int i = 0; i < 16; i++) {
 					int x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
@@ -476,8 +533,7 @@ namespace bb::gfx {
 
 	namespace dds_read {
 		// Makes the surface of RGBA pixels, without alpha if there is none.
-		static SDL_Surface* make_surface(const uint8_t* pixels, int width, int height, bool has_alpha)
-		{
+		static SDL_Surface* make_surface(const uint8_t* pixels, int width, int height, bool has_alpha) {
 			SDL_Surface* surface = SDL_CreateSurface(width, height, has_alpha ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGBX32);
 			if (!surface) {
 				return nullptr;
@@ -495,13 +551,12 @@ namespace bb::gfx {
 		}
 
 		// Reads the header, and then either keeps the blocks or decodes the pixels of an uncompressed picture.
-		static bool parse_dds(const uint8_t* file, size_t size, picture& out)
-		{
+		static bool parse_dds(const uint8_t* file, size_t size, picture& out) {
 			if ((size < 128) || (read32(file) != fourcc('D', 'D', 'S', ' ')) || (read32(file + 4) != 124)) {
 				return false;
 			}
 			const uint8_t* header = file + 4;
-			uint32_t       height = read32(header + 8), width = read32(header + 12);
+			uint32_t height = read32(header + 8), width = read32(header + 12);
 			if ((width < 1) || (height < 1) || (width > max_size) || (height > max_size)) {
 				return false;
 			}
@@ -515,15 +570,15 @@ namespace bb::gfx {
 				return false;
 			}
 			// The offset counts from after the magic.
-			const uint8_t* data      = file + 4 + offset;
-			size_t         available = size - (4 + offset);
+			const uint8_t* data = file + 4 + offset;
+			size_t available = size - (4 + offset);
 
 			if (f.type != block_format::none) {
 				// The levels of the first face follow each other, from the biggest to the smallest. A file that ends early
 				// keeps the ones that are whole.
 				uint32_t stored = (read32(header + 4) & 0x20000) ? read32(header + 24) : 1, levels = 1; // DDSD_MIPMAPCOUNT
-				stored          = stored > 1 ? stored : 1;
-				size_t bytes    = block_bytes(f.type, int(width), int(height));
+				stored = stored > 1 ? stored : 1;
+				size_t bytes = block_bytes(f.type, int(width), int(height));
 				if (available < bytes) {
 					return false;
 				}
@@ -535,11 +590,11 @@ namespace bb::gfx {
 					bytes += more;
 					levels++;
 				}
-				out.block  = f.type;
-				out.width  = int(width);
+				out.block = f.type;
+				out.width = int(width);
 				out.height = int(height);
-				out.size   = bytes;
-				out.mips   = int(levels);
+				out.size = bytes;
+				out.mips = int(levels);
 				out.blocks = static_cast<uint8_t*>(bb_malloc(bytes));
 				if (!out.blocks) {
 					return false;
@@ -581,7 +636,7 @@ namespace bb::gfx {
 			for (uint32_t y = 0; y < height; y++) {
 				for (uint32_t x = 0; x < width; x++) {
 					const uint8_t* src = data + (size_t(y) * width + x) * size_t(bytes);
-					uint32_t       v   = 0;
+					uint32_t v = 0;
 					for (int i = 0; i < bytes; i++) {
 						v |= uint32_t(src[i]) << (8 * i);
 					}
@@ -598,17 +653,16 @@ namespace bb::gfx {
 					}
 				}
 			}
-			out.surface   = make_surface(pixels, int(width), int(height), has_alpha);
-			out.width     = int(width);
-			out.height    = int(height);
+			out.surface = make_surface(pixels, int(width), int(height), has_alpha);
+			out.width = int(width);
+			out.height = int(height);
 			out.has_alpha = has_alpha;
 			bb_free(pixels);
 			return out.surface != nullptr;
 		}
-} // namespace dds_read
+	} // namespace dds_read
 
-	void free_picture(picture& p)
-	{
+	void free_picture(picture& p) {
 		if (p.surface) {
 			SDL_DestroySurface(p.surface);
 		}
@@ -616,8 +670,7 @@ namespace bb::gfx {
 		p = picture();
 	}
 
-	SDL_Surface* picture_surface(picture& p)
-	{
+	SDL_Surface* picture_surface(picture& p) {
 		SDL_Surface* surface = p.surface;
 		if (!surface && p.blocks) {
 			uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(p.width) * size_t(p.height) * 4));
@@ -633,8 +686,7 @@ namespace bb::gfx {
 	}
 
 	// Finds the hull of sprites for blocks that stay compressed on the GPU: the first level is decoded on the side for its alpha.
-	void picture_sprite_hull(picture const& p, int flags, sprite_hull& hull)
-	{
+	void picture_sprite_hull(picture const & p, int flags, sprite_hull& hull) {
 		if (!p.blocks || p.width <= 0 || p.height <= 0) {
 			return;
 		}
@@ -648,22 +700,20 @@ namespace bb::gfx {
 
 	namespace dds_read {
 		// Whether the bytes are a JPEG XL file: a bare codestream, or one in a container.
-		static bool is_jxl(const uint8_t* data, size_t size)
-		{
-			static const uint8_t container[12] = { 0, 0, 0, 12, 'J', 'X', 'L', ' ', 0x0D, 0x0A, 0x87, 0x0A };
+		static bool is_jxl(const uint8_t* data, size_t size) {
+			static const uint8_t container[12] = {0, 0, 0, 12, 'J', 'X', 'L', ' ', 0x0D, 0x0A, 0x87, 0x0A};
 			return ((size >= 2) && (data[0] == 0xFF) && (data[1] == 0x0A)) || ((size >= 12) && !memcmp(data, container, 12));
 		}
 
 		// Whether a JPEG XL file has an alpha channel, from its basic info: 1 if it has, 0 if not, -1 if libjxl can't say.
-		static int jxl_has_alpha(const uint8_t* data, size_t size)
-		{
-			auto create    = reinterpret_cast<void* (*)(const void*)>(codec_symbol("JxlDecoderCreate"));
-			auto destroy   = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderDestroy"));
+		static int jxl_has_alpha(const uint8_t* data, size_t size) {
+			auto create = reinterpret_cast<void* (*)(const void*)>(codec_symbol("JxlDecoderCreate"));
+			auto destroy = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderDestroy"));
 			auto subscribe = reinterpret_cast<int (*)(void*, int)>(codec_symbol("JxlDecoderSubscribeEvents"));
-			auto input     = reinterpret_cast<int (*)(void*, const uint8_t*, size_t)>(codec_symbol("JxlDecoderSetInput"));
-			auto close     = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderCloseInput"));
-			auto process   = reinterpret_cast<int (*)(void*)>(codec_symbol("JxlDecoderProcessInput"));
-			auto info      = reinterpret_cast<int (*)(const void*, jxl_basic_info*)>(codec_symbol("JxlDecoderGetBasicInfo"));
+			auto input = reinterpret_cast<int (*)(void*, const uint8_t*, size_t)>(codec_symbol("JxlDecoderSetInput"));
+			auto close = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderCloseInput"));
+			auto process = reinterpret_cast<int (*)(void*)>(codec_symbol("JxlDecoderProcessInput"));
+			auto info = reinterpret_cast<int (*)(const void*, jxl_basic_info*)>(codec_symbol("JxlDecoderGetBasicInfo"));
 			if (!create || !destroy || !subscribe || !input || !close || !process || !info) {
 				return -1;
 			}
@@ -672,7 +722,7 @@ namespace bb::gfx {
 				return -1;
 			}
 			const int basic_info = 0x40; // JXL_DEC_BASIC_INFO, which is also what JxlDecoderProcessInput says once it has it.
-			int       result     = -1;
+			int result = -1;
 			if ((subscribe(dec, basic_info) == 0) && (input(dec, data, size) == 0)) {
 				close(dec);
 				jxl_basic_info basic = {};
@@ -683,10 +733,9 @@ namespace bb::gfx {
 			destroy(dec);
 			return result;
 		}
-} // namespace dds_read
+	} // namespace dds_read
 
-	bool load_picture_memory(const char* name, const void* data, size_t size, picture& out)
-	{
+	bool load_picture_memory(const char* name, const void* data, size_t size, picture& out) {
 		if ((size >= 4) && (read32(static_cast<const uint8_t*>(data)) == fourcc('D', 'D', 'S', ' '))) {
 			bool done = parse_dds(static_cast<const uint8_t*>(data), size, out);
 			if (!done) {
@@ -696,10 +745,10 @@ namespace bb::gfx {
 		}
 		if (png_has_16_bits(static_cast<const uint8_t*>(data), size)) {
 			bool has_alpha = false;
-			out.surface    = load_png_16(static_cast<const uint8_t*>(data), size, has_alpha);
+			out.surface = load_png_16(static_cast<const uint8_t*>(data), size, has_alpha);
 			if (out.surface) {
-				out.width     = out.surface->w;
-				out.height    = out.surface->h;
+				out.width = out.surface->w;
+				out.height = out.surface->h;
 				out.has_alpha = has_alpha;
 				return true;
 			}
@@ -716,7 +765,7 @@ namespace bb::gfx {
 		if (kind && (!strncmp(kind, "glb", 3) || !strncmp(kind, "gltf", 4))) {
 			kind = nullptr; // A picture inside a glTF file ("model.glb#2"): it is told by what is in it.
 		}
-		out.surface     = IMG_LoadTyped_IO(io, true, kind);
+		out.surface = IMG_LoadTyped_IO(io, true, kind);
 		if (!out.surface) {
 			report_missing_codec(name);
 			return false;
@@ -746,21 +795,20 @@ namespace bb::gfx {
 				}
 			}
 		}
-		out.width     = out.surface->w;
-		out.height    = out.surface->h;
+		out.width = out.surface->w;
+		out.height = out.surface->h;
 		out.has_alpha = SDL_ISPIXELFORMAT_ALPHA(out.surface->format);
 		return true;
 	}
 
-	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy)
-	{
+	bool read_picture_file(const char* file, bb_mapped_file& out, bool copy) {
 		out = {};
 		// The pictures of a glTF file: "model.glb" is the first of them and "model.glb#2" the third.
 		std::string container;
-		int         index = 0;
+		int index = 0;
 		if (file && bb::models::gltf_split(file, container, index)) {
 			std::vector<uint8_t> bytes;
-			std::string          hint;
+			std::string hint;
 			if (bb::models::gltf_image_bytes(container, index, bytes, hint)) {
 				uint8_t* data = static_cast<uint8_t*>(bb_malloc(bytes.size()));
 				if (data) {
@@ -781,8 +829,7 @@ namespace bb::gfx {
 		return (copy ? bb_read_whole_file(path, &out) : bb_map_file(path, &out)) != 0;
 	}
 
-	bool load_picture(const char* file, picture& out)
-	{
+	bool load_picture(const char* file, picture& out) {
 		bb_mapped_file bytes;
 		if (!read_picture_file(file, bytes, false)) {
 			return false;
@@ -794,16 +841,14 @@ namespace bb::gfx {
 
 	// The formats that SDL_image and the DDS reader open, by the first bytes. Anything else is decoded by the caller, so that
 	// a file that is no picture still gives 0 from the Load command.
-	bool picture_recognized(const uint8_t* d, size_t n)
-	{
+	bool picture_recognized(const uint8_t* d, size_t n) {
 		if (n < 12) {
 			return false;
 		}
 		return !memcmp(d, "\x89PNG", 4) || ((d[0] == 0xFF) && (d[1] == 0xD8)) || !memcmp(d, "GIF8", 4) || !memcmp(d, "DDS ", 4) || ((d[0] == 'B') && (d[1] == 'M')) || (!memcmp(d, "RIFF", 4) && !memcmp(d + 8, "WEBP", 4)) || !memcmp(d + 4, "ftypavif", 8) || ((d[0] == 0xFF) && (d[1] == 0x0A)) || !memcmp(d, "\x00\x00\x00\x0cJXL ", 8) || !memcmp(d, "II*\x00", 4) || !memcmp(d, "MM\x00*", 4);
 	}
 
-	bool animation_possible(const uint8_t* d, size_t n)
-	{
+	bool animation_possible(const uint8_t* d, size_t n) {
 		if (n < 12) {
 			return false;
 		}
@@ -816,8 +861,7 @@ namespace bb::gfx {
 	// Textures can't be bigger than this on every device we care about (Vulkan only promises 4096).
 	static constexpr int animation_sheet_limit = 8192;
 
-	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out)
-	{
+	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out) {
 		bb_mapped_file_scope bytes; // Mapped where it can be, see core/mapped_file.h.
 		if (!bytes.open(bb_native_path(file))) {
 			return 0;
@@ -827,7 +871,7 @@ namespace bb::gfx {
 		}
 		SDL_IOStream* io = SDL_IOFromConstMem(bytes.data(), bytes.size());
 		open_codec_libraries();
-		const char*    dot = strrchr(file, '.');
+		const char* dot = strrchr(file, '.');
 		IMG_Animation* anim = io ? IMG_LoadAnimationTyped_IO(io, true, dot ? dot + 1 : nullptr) : nullptr;
 		if (!anim) {
 			report_missing_codec(file);
@@ -854,15 +898,15 @@ namespace bb::gfx {
 					fprintf(stderr, "warning: Can't load '%s': %d frames of %dx%d do not fit in a texture of %d pixels.\n", file, n, w, h, animation_sheet_limit);
 				} else {
 					SDL_Surface* sheet = SDL_CreateSurface(cols * w, rows * h, SDL_PIXELFORMAT_RGBA32);
-					out.delays         = static_cast<int*>(bb_malloc(sizeof(int) * size_t(n)));
-					bool alpha         = false;
+					out.delays = static_cast<int*>(bb_malloc(sizeof(int) * size_t(n)));
+					bool alpha = false;
 					for (int i = 0; sheet && (i < n); i++) {
 						SDL_Surface* frame = SDL_ConvertSurface(anim->frames[first + i], SDL_PIXELFORMAT_RGBA32);
 						if (!frame) {
 							continue;
 						}
 						SDL_SetSurfaceBlendMode(frame, SDL_BLENDMODE_NONE);
-						SDL_Rect dest = { (i % cols) * w, (i / cols) * h, w, h };
+						SDL_Rect dest = {(i % cols) * w, (i / cols) * h, w, h};
 						SDL_BlitSurface(frame, nullptr, sheet, &dest);
 						for (int y = 0; !alpha && (y < frame->h); y++) {
 							for (int x = 0; x < frame->w; x++) {
@@ -873,17 +917,17 @@ namespace bb::gfx {
 							}
 						}
 						SDL_DestroySurface(frame);
-						int delay     = anim->delays[first + i];
+						int delay = anim->delays[first + i];
 						out.delays[i] = (delay > 0) ? delay : 100; // Like browsers, a frame without a delay lasts 100 ms.
 					}
 					if (sheet) {
-						out.sheet.surface   = sheet;
-						out.sheet.width     = sheet->w;
-						out.sheet.height    = sheet->h;
+						out.sheet.surface = sheet;
+						out.sheet.width = sheet->w;
+						out.sheet.height = sheet->h;
 						out.sheet.has_alpha = alpha;
-						out.frames          = n;
-						out.frame_size      = { w, h };
-						done                = 1;
+						out.frames = n;
+						out.frame_size = {w, h};
+						done = 1;
 					} else {
 						bb_free(out.delays);
 						out.delays = nullptr;
@@ -895,8 +939,7 @@ namespace bb::gfx {
 		return done;
 	}
 
-	SDL_Surface* load_surface(const char* file)
-	{
+	SDL_Surface* load_surface(const char* file) {
 		picture p;
 		if (!load_picture(file, p)) {
 			return nullptr;
