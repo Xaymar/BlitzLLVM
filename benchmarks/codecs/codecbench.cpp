@@ -18,8 +18,9 @@
 //
 // The files in the corpus folder are grouped by the first folder below it (maps/, saves/, snapshots/, ...), see make_corpus.py.
 
+// The bank codecs of the runtime, built into this program (with the stand-ins of stub/ for what they need from the runtime).
 #include <core/banks_compress.cpp>
-
+// The libraries that it is compared with.
 #include <brotli/decode.h>
 #include <brotli/encode.h>
 #include <libdeflate.h>
@@ -29,7 +30,7 @@
 #include <snappy.h>
 #include <zstd.h>
 #if CODECBENCH_ISAL
-#include <igzip_lib.h>
+	#include <igzip_lib.h>
 #endif
 
 #include <algorithm>
@@ -44,36 +45,35 @@
 #include <vector>
 
 // What core/banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
-void bb_runtime_error(const char* message)
-{
+void bb_runtime_error(const char* message) {
 	fprintf(stderr, "runtime error: %s\n", message);
 	exit(1);
 }
-void* bb_malloc(size_t size)
-{
+
+void* bb_malloc(size_t size) {
 	return malloc(size);
 }
-void bb_free(void* ptr)
-{
+
+void bb_free(void* ptr) {
 	free(ptr);
 }
-extern "C" int32_t bb_create_bank(int32_t)
-{
+
+extern "C" int32_t bb_create_bank(int32_t) {
 	abort();
 }
-extern "C" uint8_t* bb_bank_data(int32_t, int32_t*)
-{
+
+extern "C" uint8_t* bb_bank_data(int32_t, int32_t*) {
 	abort();
 }
-extern "C" void bb_free_bank(int32_t)
-{
+
+extern "C" void bb_free_bank(int32_t) {
 	abort();
 }
 
 namespace codecbench::bench {
 	struct codec {
 		std::string name;
-		int         level = 0;
+		int level = 0;
 		virtual ~codec() = default;
 		virtual size_t bound(size_t size) = 0;
 		// Gives the length of the compressed data, 0 on failure.
@@ -85,17 +85,16 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// zlib-ng: what format 0 of CompressBank does today.
 	struct zlibng : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return zng_compressBound(size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			size_t length = capacity;
 			return (zng_compress2(dst, &length, src, size, level) == Z_OK) ? length : 0;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			return zlib_decompress(zlib_ng(""), src, length, dst, size); // The function that DecompressBank uses.
 		}
 	};
@@ -103,39 +102,39 @@ namespace codecbench::bench {
 	struct zlibng_ctx : zlibng {
 		zng_stream deflater = {};
 		zng_stream inflater = {};
-		bool       ready    = false;
-		~zlibng_ctx() override
-		{
+		bool ready = false;
+
+		~zlibng_ctx() override {
 			if (ready) {
 				zng_deflateEnd(&deflater);
 				zng_inflateEnd(&inflater);
 			}
 		}
-		void setup()
-		{
+
+		void setup() {
 			if (!ready) {
 				zng_deflateInit(&deflater, level);
 				zng_inflateInit(&inflater);
 				ready = true;
 			}
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			setup();
 			zng_deflateReset(&deflater);
-			deflater.next_in   = src;
-			deflater.avail_in  = uint32_t(size);
-			deflater.next_out  = dst;
+			deflater.next_in = src;
+			deflater.avail_in = uint32_t(size);
+			deflater.next_out = dst;
 			deflater.avail_out = uint32_t(capacity);
 			return (zng_deflate(&deflater, Z_FINISH) == Z_STREAM_END) ? size_t(deflater.total_out) : 0;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			setup();
 			zng_inflateReset(&inflater);
-			inflater.next_in   = src;
-			inflater.avail_in  = uint32_t(length);
-			inflater.next_out  = dst;
+			inflater.next_in = src;
+			inflater.avail_in = uint32_t(length);
+			inflater.next_out = dst;
 			inflater.avail_out = uint32_t(size);
 			return (zng_inflate(&inflater, Z_FINISH) == Z_STREAM_END) && (inflater.total_out == size);
 		}
@@ -144,19 +143,18 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// Reference LZ4, what format 1 of CompressBank calls (level = acceleration here) and LZ4HC (level = HC level). Both decompress with LZ4_decompress_safe.
 	struct lz4_ref : codec {
-		bool   hc = false;
-		size_t bound(size_t size) override
-		{
+		bool hc = false;
+
+		size_t bound(size_t size) override {
 			return size_t(LZ4_compressBound(int(size)));
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
-			int n = hc ? LZ4_compress_HC(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level)
-			           : LZ4_compress_fast(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level);
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
+			int n = hc ? LZ4_compress_HC(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level) : LZ4_compress_fast(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level);
 			return size_t(n > 0 ? n : 0);
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			return LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(length), int(size)) == int(size);
 		}
 	};
@@ -164,44 +162,43 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// libdeflate, zlib wrapper: the same stream as format 0, so it could replace zlib-ng without a new format.
 	struct libdeflate_zlib : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return libdeflate_zlib_compress_bound(nullptr, size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			libdeflate_compressor* c = libdeflate_alloc_compressor(level);
-			size_t                 n = libdeflate_zlib_compress(c, src, size, dst, capacity);
+			size_t n = libdeflate_zlib_compress(c, src, size, dst, capacity);
 			libdeflate_free_compressor(c);
 			return n;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			libdeflate_decompressor* d = libdeflate_alloc_decompressor();
-			size_t                   n = 0;
-			libdeflate_result        r = libdeflate_zlib_decompress(d, src, length, dst, size, &n);
+			size_t n = 0;
+			libdeflate_result r = libdeflate_zlib_decompress(d, src, length, dst, size, &n);
 			libdeflate_free_decompressor(d);
 			return (r == LIBDEFLATE_SUCCESS) && (n == size);
 		}
 	};
 
 	struct libdeflate_zlib_ctx : libdeflate_zlib {
-		libdeflate_compressor*   c = nullptr;
+		libdeflate_compressor* c = nullptr;
 		libdeflate_decompressor* d = nullptr;
-		~libdeflate_zlib_ctx() override
-		{
+
+		~libdeflate_zlib_ctx() override {
 			libdeflate_free_compressor(c);
 			libdeflate_free_decompressor(d);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			if (!c) {
 				c = libdeflate_alloc_compressor(level);
 			}
 			return libdeflate_zlib_compress(c, src, size, dst, capacity);
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			if (!d) {
 				d = libdeflate_alloc_decompressor();
 			}
@@ -213,17 +210,16 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// zstd (negative levels are its fast levels).
 	struct zstd_codec : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return ZSTD_compressBound(size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			size_t n = ZSTD_compress(dst, capacity, src, size, level);
 			return ZSTD_isError(n) ? 0 : n;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			return ZSTD_decompress(dst, size, src, length) == size;
 		}
 	};
@@ -231,21 +227,21 @@ namespace codecbench::bench {
 	struct zstd_ctx : zstd_codec {
 		ZSTD_CCtx* c = nullptr;
 		ZSTD_DCtx* d = nullptr;
-		~zstd_ctx() override
-		{
+
+		~zstd_ctx() override {
 			ZSTD_freeCCtx(c);
 			ZSTD_freeDCtx(d);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			if (!c) {
 				c = ZSTD_createCCtx();
 			}
 			size_t n = ZSTD_compressCCtx(c, dst, capacity, src, size, level);
 			return ZSTD_isError(n) ? 0 : n;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			if (!d) {
 				d = ZSTD_createDCtx();
 			}
@@ -256,17 +252,16 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// brotli (level = quality, default window).
 	struct brotli_codec : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return BrotliEncoderMaxCompressedSize(size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			size_t n = capacity;
 			return BrotliEncoderCompress(level, BROTLI_DEFAULT_WINDOW, BROTLI_MODE_GENERIC, size, src, &n, dst) ? n : 0;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			size_t n = size;
 			return (BrotliDecoderDecompress(length, src, &n, dst) == BROTLI_DECODER_RESULT_SUCCESS) && (n == size);
 		}
@@ -275,19 +270,18 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// xz / LZMA2 (level = preset), without an integrity check, like the other codecs.
 	struct xz_codec : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return lzma_stream_buffer_bound(size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			size_t n = 0;
 			return (lzma_easy_buffer_encode(uint32_t(level), LZMA_CHECK_NONE, nullptr, src, size, dst, &n, capacity) == LZMA_OK) ? n : 0;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			uint64_t memlimit = UINT64_MAX;
-			size_t   in = 0, out = 0;
+			size_t in = 0, out = 0;
 			return (lzma_stream_buffer_decode(&memlimit, 0, nullptr, src, &in, length, dst, &out, size) == LZMA_OK) && (out == size);
 		}
 	};
@@ -295,21 +289,19 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// snappy (no levels).
 	struct snappy_codec : codec {
-		size_t bound(size_t size) override
-		{
+		size_t bound(size_t size) override {
 			return snappy::MaxCompressedLength(size);
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t) override {
 			size_t n = 0;
 			snappy::RawCompress(reinterpret_cast<const char*>(src), size, reinterpret_cast<char*>(dst), &n);
 			return n;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			size_t n = 0;
-			return snappy::GetUncompressedLength(reinterpret_cast<const char*>(src), length, &n) && (n == size)
-			       && snappy::RawUncompress(reinterpret_cast<const char*>(src), length, reinterpret_cast<char*>(dst));
+			return snappy::GetUncompressedLength(reinterpret_cast<const char*>(src), length, &n) && (n == size) && snappy::RawUncompress(reinterpret_cast<const char*>(src), length, reinterpret_cast<char*>(dst));
 		}
 	};
 
@@ -317,8 +309,7 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// Intel ISA-L igzip, zlib wrapper (levels 0 to 3): the same stream as format 0.
 	struct isal_zlib : codec {
-		static uint32_t level_buffer_size(int level)
-		{
+		static uint32_t level_buffer_size(int level) {
 			switch (level) {
 			case 0:
 				return ISAL_DEF_LVL0_DEFAULT;
@@ -330,38 +321,38 @@ namespace codecbench::bench {
 				return ISAL_DEF_LVL3_DEFAULT;
 			}
 		}
-		size_t bound(size_t size) override
-		{
+
+		size_t bound(size_t size) override {
 			return size + size / 8 + 1024; // Stored blocks at worst, plus headers.
 		}
-		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override
-		{
+
+		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
 			isal_zstream stream;
 			isal_deflate_stateless_init(&stream);
 			uint32_t level_size = level_buffer_size(level);
-			auto*    level_buf  = static_cast<uint8_t*>(malloc(level_size));
-			stream.level        = uint32_t(level);
-			stream.level_buf    = level_buf;
+			auto* level_buf = static_cast<uint8_t*>(malloc(level_size));
+			stream.level = uint32_t(level);
+			stream.level_buf = level_buf;
 			stream.level_buf_size = level_size;
-			stream.gzip_flag    = IGZIP_ZLIB;
-			stream.flush        = NO_FLUSH;
+			stream.gzip_flag = IGZIP_ZLIB;
+			stream.flush = NO_FLUSH;
 			stream.end_of_stream = 1;
-			stream.next_in      = const_cast<uint8_t*>(src);
-			stream.avail_in     = uint32_t(size);
-			stream.next_out     = dst;
-			stream.avail_out    = uint32_t(capacity);
-			int result          = isal_deflate_stateless(&stream);
+			stream.next_in = const_cast<uint8_t*>(src);
+			stream.avail_in = uint32_t(size);
+			stream.next_out = dst;
+			stream.avail_out = uint32_t(capacity);
+			int result = isal_deflate_stateless(&stream);
 			free(level_buf);
 			return (result == COMP_OK) ? size_t(stream.total_out) : 0;
 		}
-		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override
-		{
+
+		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			auto state = std::make_unique<inflate_state>();
 			isal_inflate_init(state.get());
-			state->crc_flag  = ISAL_ZLIB;
-			state->next_in   = const_cast<uint8_t*>(src);
-			state->avail_in  = uint32_t(length);
-			state->next_out  = dst;
+			state->crc_flag = ISAL_ZLIB;
+			state->next_in = const_cast<uint8_t*>(src);
+			state->avail_in = uint32_t(length);
+			state->next_out = dst;
 			state->avail_out = uint32_t(size);
 			return (isal_inflate_stateless(state.get()) == ISAL_DECOMP_OK) && (state->total_out == size);
 		}
@@ -369,18 +360,16 @@ namespace codecbench::bench {
 #endif
 
 	template<typename T>
-	static void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int> levels)
-	{
+	static void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int> levels) {
 		for (int level : levels) {
-			auto c   = std::make_unique<T>();
-			c->name  = name;
+			auto c = std::make_unique<T>();
+			c->name = name;
 			c->level = level;
 			list.push_back(std::move(c));
 		}
 	}
 
-	static std::vector<std::unique_ptr<codec>> all_codecs()
-	{
+	static std::vector<std::unique_ptr<codec>> all_codecs() {
 		std::vector<std::unique_ptr<codec>> list;
 		add<zlibng>(list, "zlib-ng", {1, 3, 6, 9});
 		add<zlibng_ctx>(list, "zlib-ng-ctx", {1, 6});
@@ -407,34 +396,32 @@ namespace codecbench::bench {
 	}
 
 	struct input {
-		std::string          category;
-		std::string          name;
+		std::string category;
+		std::string name;
 		std::vector<uint8_t> data;
 	};
 
 	struct job {
-		input*               file;
-		codec*               c;
-		std::vector<uint8_t> packed;   // The compressed data, from the warm-up.
-		std::vector<uint8_t> scratch;  // Output buffer of compress.
+		input* file;
+		codec* c;
+		std::vector<uint8_t> packed; // The compressed data, from the warm-up.
+		std::vector<uint8_t> scratch; // Output buffer of compress.
 		std::vector<uint8_t> unpacked; // Output buffer of decompress.
-		size_t               length         = 0;
-		uint64_t             compress_reps  = 1;
-		uint64_t             decompress_reps = 1;
+		size_t length = 0;
+		uint64_t compress_reps = 1;
+		uint64_t decompress_reps = 1;
 	};
 
 	using clock_type = std::chrono::steady_clock;
 
-	static double elapsed_ns(clock_type::time_point start)
-	{
+	static double elapsed_ns(clock_type::time_point start) {
 		return double(std::chrono::duration_cast<std::chrono::nanoseconds>(clock_type::now() - start).count());
 	}
 
 	// Keeps the compiler from dropping calls whose results nothing reads.
 	static volatile size_t sink = 0;
 
-	static double time_compress(job& j, uint64_t reps)
-	{
+	static double time_compress(job& j, uint64_t reps) {
 		auto start = clock_type::now();
 		for (uint64_t i = 0; i < reps; i++) {
 			sink = sink + j.c->compress(j.file->data.data(), j.file->data.size(), j.scratch.data(), j.scratch.size());
@@ -442,8 +429,7 @@ namespace codecbench::bench {
 		return elapsed_ns(start) / double(reps);
 	}
 
-	static double time_decompress(job& j, uint64_t reps)
-	{
+	static double time_decompress(job& j, uint64_t reps) {
 		auto start = clock_type::now();
 		for (uint64_t i = 0; i < reps; i++) {
 			sink = sink + size_t(j.c->decompress(j.packed.data(), j.length, j.unpacked.data(), j.unpacked.size()));
@@ -452,13 +438,11 @@ namespace codecbench::bench {
 	}
 
 	// Enough calls to fill min_ns, from the time of one call; at least one.
-	static uint64_t reps_for(double one_ns, double min_ns)
-	{
+	static uint64_t reps_for(double one_ns, double min_ns) {
 		return std::max<uint64_t>(1, uint64_t(min_ns / std::max(one_ns, 1.0)) + 1);
 	}
 
-	static std::string csv_escape(const std::string& s)
-	{
+	static std::string csv_escape(const std::string& s) {
 		if (s.find_first_of(",\"\n") == std::string::npos) {
 			return s;
 		}
@@ -472,29 +456,29 @@ namespace codecbench::bench {
 		return out + "\"";
 	}
 
-	static void usage()
-	{
-		fprintf(stderr, "usage: codecbench --corpus <folder> [--rounds 30] [--min-ms 20] [--codecs a,b] [--machine name] [--seed 1]"
-		                " [--out results.csv]\n       codecbench --list\n");
+	static void usage() {
+		fprintf(stderr,
+				"usage: codecbench --corpus <folder> [--rounds 30] [--min-ms 20] [--codecs a,b] [--machine name] [--seed 1]"
+				" [--out results.csv]\n       codecbench --list\n");
 	}
 } // namespace codecbench::bench
+
 using namespace codecbench::bench;
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	std::string corpus, out_path = "results.csv", machine = "unknown", filter;
-	int         rounds = 30;
-	double      min_ms = 20;
-	uint32_t    seed   = 1;
-	bool        list   = false;
+	int rounds = 30;
+	double min_ms = 20;
+	uint32_t seed = 1;
+	bool list = false;
 	for (int i = 1; i < argc; i++) {
-		std::string arg  = argv[i];
-		auto        next = [&]() -> std::string {
-            if (i + 1 >= argc) {
-                usage();
-                exit(2);
-            }
-            return argv[++i];
+		std::string arg = argv[i];
+		auto next = [&]() -> std::string {
+			if (i + 1 >= argc) {
+				usage();
+				exit(2);
+			}
+			return argv[++i];
 		};
 		if (arg == "--corpus") {
 			corpus = next();
@@ -521,8 +505,7 @@ int main(int argc, char** argv)
 	auto codecs = all_codecs();
 	if (!filter.empty()) {
 		std::erase_if(codecs, [&](const std::unique_ptr<codec>& c) {
-			return filter.find("," + c->name + ",") == std::string::npos
-			       && filter.find("," + c->name + ":" + std::to_string(c->level) + ",") == std::string::npos;
+			return filter.find("," + c->name + ",") == std::string::npos && filter.find("," + c->name + ":" + std::to_string(c->level) + ",") == std::string::npos;
 		});
 	}
 	if (list) {
@@ -543,17 +526,19 @@ int main(int argc, char** argv)
 		if (!entry.is_regular_file()) {
 			continue;
 		}
-		fs::path    rel = fs::relative(entry.path(), corpus);
-		input       in;
-		in.category     = (rel.begin() != rel.end() && std::next(rel.begin()) != rel.end()) ? rel.begin()->string() : "other";
-		in.name         = rel.generic_string();
+		fs::path rel = fs::relative(entry.path(), corpus);
+		input in;
+		in.category = (rel.begin() != rel.end() && std::next(rel.begin()) != rel.end()) ? rel.begin()->string() : "other";
+		in.name = rel.generic_string();
 		std::ifstream f(entry.path(), std::ios::binary);
 		in.data.assign(std::istreambuf_iterator<char>(f), {});
 		if (!in.data.empty()) {
 			inputs.push_back(std::move(in));
 		}
 	}
-	std::sort(inputs.begin(), inputs.end(), [](const input& a, const input& b) { return a.name < b.name; });
+	std::sort(inputs.begin(), inputs.end(), [](const input& a, const input& b) {
+		return a.name < b.name;
+	});
 	if (inputs.empty()) {
 		fprintf(stderr, "codecbench: no files in %s\n", corpus.c_str());
 		return 1;
@@ -564,14 +549,14 @@ int main(int argc, char** argv)
 		for (auto& c : codecs) {
 			job j;
 			j.file = &in;
-			j.c    = c.get();
+			j.c = c.get();
 			jobs.push_back(std::move(j));
 		}
 	}
 
 	// Warm-up: compress, check the round trip, and find how many calls fill min_ms.
 	const double min_ns = min_ms * 1e6;
-	size_t       done   = 0;
+	size_t done = 0;
 	for (auto& j : jobs) {
 		size_t size = j.file->data.size();
 		j.scratch.resize(j.c->bound(size));
@@ -586,10 +571,10 @@ int main(int argc, char** argv)
 			fprintf(stderr, "codecbench: %s:%d did not give back %s\n", j.c->name.c_str(), j.c->level, j.file->name.c_str());
 			return 1;
 		}
-		j.compress_reps   = reps_for(time_compress(j, 1), min_ns);
+		j.compress_reps = reps_for(time_compress(j, 1), min_ns);
 		j.decompress_reps = reps_for(time_decompress(j, 1), min_ns);
 		// A second guess from a longer measurement, because the first call is often slow (cold caches, page faults).
-		j.compress_reps   = reps_for(time_compress(j, j.compress_reps), min_ns);
+		j.compress_reps = reps_for(time_compress(j, j.compress_reps), min_ns);
 		j.decompress_reps = reps_for(time_decompress(j, j.decompress_reps), min_ns);
 		if (++done % 50 == 0) {
 			fprintf(stderr, "warm-up %zu/%zu\n", done, jobs.size());
@@ -603,8 +588,8 @@ int main(int argc, char** argv)
 	}
 	fprintf(out, "machine,round,category,file,size,codec,level,compressed,compress_ns,decompress_ns,compress_reps,decompress_reps\n");
 
-	std::mt19937          rng(seed);
-	std::vector<size_t>   order(jobs.size());
+	std::mt19937 rng(seed);
+	std::vector<size_t> order(jobs.size());
 	for (size_t i = 0; i < order.size(); i++) {
 		order[i] = i;
 	}
@@ -612,7 +597,7 @@ int main(int argc, char** argv)
 		auto round_start = clock_type::now();
 		std::shuffle(order.begin(), order.end(), rng);
 		for (size_t index : order) {
-			job&   j = jobs[index];
+			job& j = jobs[index];
 			// Compress and decompress also alternate their order, so that neither always runs with the caches the other left.
 			double c_ns, d_ns;
 			if (rng() & 1) {
@@ -622,9 +607,7 @@ int main(int argc, char** argv)
 				d_ns = time_decompress(j, j.decompress_reps);
 				c_ns = time_compress(j, j.compress_reps);
 			}
-			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%llu,%llu\n", csv_escape(machine).c_str(), round,
-			        csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(),
-			        j.c->level, j.length, c_ns, d_ns, (unsigned long long)j.compress_reps, (unsigned long long)j.decompress_reps);
+			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%llu,%llu\n", csv_escape(machine).c_str(), round, csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(), j.c->level, j.length, c_ns, d_ns, (unsigned long long)j.compress_reps, (unsigned long long)j.decompress_reps);
 		}
 		fflush(out);
 		fprintf(stderr, "round %d/%d: %.1f s\n", round, rounds, elapsed_ns(round_start) / 1e9);

@@ -13,39 +13,37 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+// After windows.h: GL/gl.h of Windows uses its WINAPI and APIENTRY.
 #include <GL/gl.h>
 #define VK_NO_PROTOTYPES
 #define VK_USE_PLATFORM_WIN32_KHR
-#include <vulkan/vulkan.h>
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <vulkan/vulkan.h>
 
 // Hybrid laptops: ask for the dedicated GPU, as games do (the crash also happens on the integrated GPU without these).
 extern "C" {
-__declspec(dllexport) DWORD NvOptimusEnablement                  = 1;
-__declspec(dllexport) int   AmdPowerXpressRequestHighPerformance = 1;
+	__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+	__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 }
 
-#define CHECK(x)                                                     \
-	do {                                                             \
-		if (!(x)) {                                                  \
-			printf("FAILED: %s (line %d)\n", #x, __LINE__);          \
-			exit(2);                                                 \
-		}                                                            \
+#define CHECK(x) \
+	do { \
+		if (!(x)) { \
+			printf("FAILED: %s (line %d)\n", #x, __LINE__); \
+			exit(2); \
+		} \
 	} while (0)
 
-static LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
-{
+static LONG WINAPI on_crash(EXCEPTION_POINTERS* e) {
 	HMODULE module = nullptr;
-	char    name[MAX_PATH] = "?";
-	void*   at             = e->ExceptionRecord->ExceptionAddress;
+	char name[MAX_PATH] = "?";
+	void* at = e->ExceptionRecord->ExceptionAddress;
 	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)at, &module))
 		GetModuleFileNameA(module, name, MAX_PATH);
-	printf("CRASH: exception 0x%08lx at %s+0x%llx on thread %lu\n", e->ExceptionRecord->ExceptionCode, name,
-	       (unsigned long long)((uintptr_t)at - (uintptr_t)module), GetCurrentThreadId());
+	printf("CRASH: exception 0x%08lx at %s+0x%llx on thread %lu\n", e->ExceptionRecord->ExceptionCode, name, (unsigned long long)((uintptr_t)at - (uintptr_t)module), GetCurrentThreadId());
 	fflush(stdout);
 	return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -76,22 +74,20 @@ static void(APIENTRY* glFramebufferTexture2D_)(GLenum, GLenum, GLenum, GLuint, G
 static void(APIENTRY* glBlitFramebuffer_)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 
 template<typename T>
-static void gl(T& f, const char* name)
-{
+static void gl(T& f, const char* name) {
 	f = (T)(void*)wglGetProcAddress(name);
 	if (!f)
 		printf("FAILED: wglGetProcAddress(%s)\n", name), exit(2);
 }
 
 static PFN_vkGetInstanceProcAddr gipa;
-static PFN_vkGetDeviceProcAddr   gdpa;
-static VkInstance                instance;
-static VkDevice                  device;
+static PFN_vkGetDeviceProcAddr gdpa;
+static VkInstance instance;
+static VkDevice device;
 #define VKI(name) auto name = (PFN_##name)gipa(instance, #name)
 #define VKD(name) auto name = (PFN_##name)gdpa(device, #name)
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
 	setvbuf(stdout, nullptr, _IONBF, 0);
 	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 	SetUnhandledExceptionFilter(on_crash);
@@ -100,17 +96,17 @@ int main(int argc, char** argv)
 	printf("mode: %s\n", keep_handles ? "handles kept open until the OpenGL objects are deleted" : "handles closed right after import");
 
 	// OpenGL: a plain WGL context on a window.
-	WNDCLASSA wc     = {};
-	wc.style         = CS_OWNDC;
-	wc.lpfnWndProc   = DefWindowProcA;
-	wc.hInstance     = GetModuleHandleA(nullptr);
+	WNDCLASSA wc = {};
+	wc.style = CS_OWNDC;
+	wc.lpfnWndProc = DefWindowProcA;
+	wc.hInstance = GetModuleHandleA(nullptr);
 	wc.lpszClassName = "gl_interop_repro";
 	RegisterClassA(&wc);
-	RECT r = { 0, 0, LONG(W), LONG(H) };
+	RECT r = {0, 0, LONG(W), LONG(H)};
 	AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
 	HWND hwnd = CreateWindowA(wc.lpszClassName, "gl_interop_repro", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
-	HDC  dc   = GetDC(hwnd);
-	PIXELFORMATDESCRIPTOR pfd = { sizeof(pfd), 1, PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER, PFD_TYPE_RGBA, 32 };
+	HDC dc = GetDC(hwnd);
+	PIXELFORMATDESCRIPTOR pfd = {sizeof(pfd), 1, PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER, PFD_TYPE_RGBA, 32};
 	CHECK(SetPixelFormat(dc, ChoosePixelFormat(dc, &pfd), &pfd));
 	HGLRC ctx = wglCreateContext(dc);
 	CHECK(ctx && wglMakeCurrent(dc, ctx));
@@ -139,8 +135,8 @@ int main(int argc, char** argv)
 	HMODULE vulkan = LoadLibraryA("vulkan-1.dll");
 	CHECK(vulkan);
 	gipa = (PFN_vkGetInstanceProcAddr)(void*)GetProcAddress(vulkan, "vkGetInstanceProcAddr");
-	VkApplicationInfo    app = { VK_STRUCTURE_TYPE_APPLICATION_INFO, nullptr, "gl_interop_repro", 1, nullptr, 0, VK_API_VERSION_1_1 };
-	VkInstanceCreateInfo ici = { VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, &app };
+	VkApplicationInfo app = {VK_STRUCTURE_TYPE_APPLICATION_INFO, nullptr, "gl_interop_repro", 1, nullptr, 0, VK_API_VERSION_1_1};
+	VkInstanceCreateInfo ici = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, nullptr, 0, &app};
 	CHECK(((PFN_vkCreateInstance)gipa(nullptr, "vkCreateInstance"))(&ici, nullptr, &instance) == VK_SUCCESS);
 	VKI(vkEnumeratePhysicalDevices);
 	VKI(vkGetPhysicalDeviceProperties2);
@@ -154,8 +150,8 @@ int main(int argc, char** argv)
 	vkEnumeratePhysicalDevices(instance, &count, gpus.data());
 	VkPhysicalDevice gpu = VK_NULL_HANDLE;
 	for (VkPhysicalDevice g : gpus) {
-		VkPhysicalDeviceIDProperties id    = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
-		VkPhysicalDeviceProperties2  props = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id };
+		VkPhysicalDeviceIDProperties id = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+		VkPhysicalDeviceProperties2 props = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id};
 		vkGetPhysicalDeviceProperties2(g, &props);
 		if (id.deviceLUIDValid && !memcmp(id.deviceLUID, gl_luid, VK_LUID_SIZE)) {
 			printf("Vulkan      %s, driver 0x%08x (same LUID as the OpenGL context)\n", props.properties.deviceName, props.properties.driverVersion);
@@ -170,10 +166,10 @@ int main(int argc, char** argv)
 	vkGetPhysicalDeviceQueueFamilyProperties(gpu, &families, fams.data());
 	while (!(fams[family].queueFlags & VK_QUEUE_GRAPHICS_BIT))
 		family++;
-	float                   priority = 1.0f;
-	VkDeviceQueueCreateInfo qci      = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, family, 1, &priority };
-	const char*             exts[]   = { VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME };
-	VkDeviceCreateInfo      dci      = { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, nullptr, 0, 1, &qci, 0, nullptr, 2, exts };
+	float priority = 1.0f;
+	VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, family, 1, &priority};
+	const char* exts[] = {VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME};
+	VkDeviceCreateInfo dci = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, nullptr, 0, 1, &qci, 0, nullptr, 2, exts};
 	CHECK(vkCreateDevice(gpu, &dci, nullptr, &device) == VK_SUCCESS);
 	VKD(vkGetDeviceQueue);
 	VKD(vkCreateImage);
@@ -196,15 +192,15 @@ int main(int argc, char** argv)
 	vkGetDeviceQueue(device, family, 0, &queue);
 
 	// The image: dedicated, exportable OPAQUE_WIN32 memory, imported as a GL_RGBA8 texture.
-	VkExternalMemoryImageCreateInfo xi = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, nullptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT };
-	VkImageCreateInfo               ii = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &xi };
-	ii.flags                           = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
-	ii.imageType                       = VK_IMAGE_TYPE_2D;
-	ii.format                          = VK_FORMAT_R8G8B8A8_UNORM;
-	ii.extent                          = { W, H, 1 };
+	VkExternalMemoryImageCreateInfo xi = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, nullptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT};
+	VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, &xi};
+	ii.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+	ii.imageType = VK_IMAGE_TYPE_2D;
+	ii.format = VK_FORMAT_R8G8B8A8_UNORM;
+	ii.extent = {W, H, 1};
 	ii.mipLevels = ii.arrayLayers = 1;
-	ii.samples                         = VK_SAMPLE_COUNT_1_BIT;
-	ii.tiling                          = VK_IMAGE_TILING_OPTIMAL;
+	ii.samples = VK_SAMPLE_COUNT_1_BIT;
+	ii.tiling = VK_IMAGE_TILING_OPTIMAL;
 	ii.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 	VkImage image;
 	CHECK(vkCreateImage(device, &ii, nullptr, &image) == VK_SUCCESS);
@@ -215,18 +211,18 @@ int main(int argc, char** argv)
 	uint32_t type = 0;
 	while (!((need.memoryTypeBits & (1u << type)) && (mp.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)))
 		type++;
-	VkMemoryDedicatedAllocateInfo ded = { VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, nullptr, image };
-	VkExportMemoryAllocateInfo    xa  = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &ded, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT };
-	VkMemoryAllocateInfo          ai  = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &xa, need.size, type };
-	VkDeviceMemory                memory;
+	VkMemoryDedicatedAllocateInfo ded = {VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, nullptr, image};
+	VkExportMemoryAllocateInfo xa = {VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &ded, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT};
+	VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &xa, need.size, type};
+	VkDeviceMemory memory;
 	CHECK(vkAllocateMemory(device, &ai, nullptr, &memory) == VK_SUCCESS);
 	CHECK(vkBindImageMemory(device, image, memory, 0) == VK_SUCCESS);
-	VkMemoryGetWin32HandleInfoKHR mgi = { VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR, nullptr, memory, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT };
-	HANDLE                        memory_handle = nullptr;
+	VkMemoryGetWin32HandleInfoKHR mgi = {VK_STRUCTURE_TYPE_MEMORY_GET_WIN32_HANDLE_INFO_KHR, nullptr, memory, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT};
+	HANDLE memory_handle = nullptr;
 	CHECK(vkGetMemoryWin32HandleKHR(device, &mgi, &memory_handle) == VK_SUCCESS);
 
 	std::vector<HANDLE> kept;
-	auto                release = [&](HANDLE h) {
+	auto release = [&](HANDLE h) {
 		if (keep_handles)
 			kept.push_back(h);
 		else
@@ -234,7 +230,7 @@ int main(int argc, char** argv)
 	};
 
 	GLuint gl_memory, texture;
-	GLint  dedicated = GL_TRUE;
+	GLint dedicated = GL_TRUE;
 	glCreateMemoryObjectsEXT(1, &gl_memory);
 	glMemoryObjectParameterivEXT(gl_memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &dedicated);
 	glImportMemoryWin32HandleEXT(gl_memory, need.size, GL_HANDLE_TYPE_OPAQUE_WIN32_EXT, memory_handle);
@@ -247,13 +243,13 @@ int main(int argc, char** argv)
 
 	// Two binary semaphores: ready (Vulkan -> OpenGL) and done (OpenGL -> Vulkan).
 	VkSemaphore sems[2];
-	GLuint      gl_sems[2];
+	GLuint gl_sems[2];
 	for (int s = 0; s < 2; s++) {
-		VkExportSemaphoreCreateInfo xs  = { VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO, nullptr, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT };
-		VkSemaphoreCreateInfo       sci = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &xs };
+		VkExportSemaphoreCreateInfo xs = {VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO, nullptr, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT};
+		VkSemaphoreCreateInfo sci = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &xs};
 		CHECK(vkCreateSemaphore(device, &sci, nullptr, &sems[s]) == VK_SUCCESS);
-		VkSemaphoreGetWin32HandleInfoKHR sgi = { VK_STRUCTURE_TYPE_SEMAPHORE_GET_WIN32_HANDLE_INFO_KHR, nullptr, sems[s], VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT };
-		HANDLE                           h   = nullptr;
+		VkSemaphoreGetWin32HandleInfoKHR sgi = {VK_STRUCTURE_TYPE_SEMAPHORE_GET_WIN32_HANDLE_INFO_KHR, nullptr, sems[s], VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_WIN32_BIT};
+		HANDLE h = nullptr;
 		CHECK(vkGetSemaphoreWin32HandleKHR(device, &sgi, &h) == VK_SUCCESS);
 		glGenSemaphoresEXT(1, &gl_sems[s]);
 		glImportSemaphoreWin32HandleEXT(gl_sems[s], GL_HANDLE_TYPE_OPAQUE_WIN32_EXT, h);
@@ -263,22 +259,22 @@ int main(int argc, char** argv)
 
 	GLuint fbo;
 	glGenFramebuffers_(1, &fbo);
-	VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr, 0, family };
-	VkCommandPool           pool;
+	VkCommandPoolCreateInfo pci = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr, 0, family};
+	VkCommandPool pool;
 	CHECK(vkCreateCommandPool(device, &pci, nullptr, &pool) == VK_SUCCESS);
-	VkCommandBufferAllocateInfo cai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr, pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1 };
-	VkCommandBuffer             cmd;
+	VkCommandBufferAllocateInfo cai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr, pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+	VkCommandBuffer cmd;
 	CHECK(vkAllocateCommandBuffers(device, &cai, &cmd) == VK_SUCCESS);
-	VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, nullptr, VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT };
+	VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, nullptr, VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT};
 	vkBeginCommandBuffer(cmd, &bi);
-	VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-	VkImageMemoryBarrier    b     = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
-	                                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, image, range };
+	VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+	VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, image, range};
 	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
-	VkClearColorValue color = { { 0.2f, 0.4f, 0.8f, 1.0f } };
+	VkClearColorValue color = {
+		{0.2f, 0.4f, 0.8f, 1.0f}
+	};
 	vkCmdClearColorImage(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
-	b = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
-	      family, VK_QUEUE_FAMILY_EXTERNAL, image, range }; // released to OpenGL
+	b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, family, VK_QUEUE_FAMILY_EXTERNAL, image, range}; // released to OpenGL
 	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
 	vkEndCommandBuffer(cmd);
 
@@ -287,7 +283,7 @@ int main(int argc, char** argv)
 		if (frame < 2)
 			printf("frame %d\n", frame);
 		VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-		VkSubmitInfo         si    = { VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, frame ? 1u : 0u, &sems[1], &stage, 1, &cmd, 1, &sems[0] };
+		VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, frame ? 1u : 0u, &sems[1], &stage, 1, &cmd, 1, &sems[0]};
 		CHECK(vkQueueSubmit(queue, 1, &si, VK_NULL_HANDLE) == VK_SUCCESS);
 		glWaitSemaphoreEXT(gl_sems[0], 0, nullptr, 1, &texture, &layout);
 		glBindFramebuffer_(GL_READ_FRAMEBUFFER_, fbo);

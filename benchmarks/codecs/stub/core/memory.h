@@ -5,4 +5,4 @@
 #pragma once
 #include <cstddef>
 void* bb_malloc(size_t size);
-void  bb_free(void* ptr);
+void bb_free(void* ptr);
