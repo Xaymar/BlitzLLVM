@@ -92,7 +92,8 @@ int main(int argc, char** argv) {
 	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 	SetUnhandledExceptionFilter(on_crash);
 	const bool keep_handles = (argc > 1) && !strcmp(argv[1], "--keep-handles");
-	const uint32_t W = 640, H = 480;
+	const uint32_t W = 640;
+	const uint32_t H = 480;
 	printf("mode: %s\n", keep_handles ? "handles kept open until the OpenGL objects are deleted" : "handles closed right after import");
 
 	// OpenGL: a plain WGL context on a window.
@@ -160,7 +161,8 @@ int main(int argc, char** argv) {
 		}
 	}
 	CHECK(gpu);
-	uint32_t families = 0, family = 0;
+	uint32_t families = 0;
+	uint32_t family = 0;
 	vkGetPhysicalDeviceQueueFamilyProperties(gpu, &families, nullptr);
 	std::vector<VkQueueFamilyProperties> fams(families);
 	vkGetPhysicalDeviceQueueFamilyProperties(gpu, &families, fams.data());
@@ -229,7 +231,8 @@ int main(int argc, char** argv) {
 			CloseHandle(h); // EXT_external_objects_win32: import does not take ownership, the app closes the NT handle.
 	};
 
-	GLuint gl_memory, texture;
+	GLuint gl_memory;
+	GLuint texture;
 	GLint dedicated = GL_TRUE;
 	glCreateMemoryObjectsEXT(1, &gl_memory);
 	glMemoryObjectParameterivEXT(gl_memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &dedicated);
