@@ -95,7 +95,8 @@ namespace blitz {
 		windows_resource::put16(group, count);
 		for (uint16_t i = 0; i < count; i++) {
 			unsigned long entry = 6ul + 16ul * i;
-			uint32_t bytes = get32(entry + 8), offset = get32(entry + 12);
+			uint32_t bytes = get32(entry + 8);
+			uint32_t offset = get32(entry + 12);
 			if (uint64_t(offset) + bytes > size) {
 				return std::string();
 			}
