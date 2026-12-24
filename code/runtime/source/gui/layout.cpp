@@ -9,29 +9,26 @@
 #include "gui/internal.hpp"
 
 extern "C" {
-int32_t bb_gui_font_size(int32_t font);
-int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
+	int32_t bb_gui_font_size(int32_t font);
+	int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
 }
 
 namespace bb::gui {
 	thread_local ui_state ui;
 
 	constexpr int default_font_size = 12;
-	constexpr int menu_font_size    = 12;
+	constexpr int menu_font_size = 12;
 
-	int font_size(gadget const& g)
-	{
+	int font_size(gadget const & g) {
 		int size = g.font ? bb_gui_font_size(g.font) : 0;
 		return size > 0 ? size : default_font_size;
 	}
 
-	int row_height(gadget const& g)
-	{
+	int row_height(gadget const & g) {
 		return font_size(g) + 6;
 	}
 
-	int text_width(gadget const& g, const char* text, int length)
-	{
+	int text_width(gadget const & g, const char* text, int length) {
 		if (length < 0) {
 			length = text ? int(strlen(text)) : 0;
 		}
@@ -39,14 +36,12 @@ namespace bb::gui {
 	}
 
 	// How far into a text field the cursor is when it is before a character, which is stars for a password.
-	int field_x(gadget const& g, int index)
-	{
+	int field_x(gadget const & g, int index) {
 		return (g.style & 1) ? index * text_width(g, "*", 1) : text_width(g, g.text, index);
 	}
 
 	// Which boundary between characters of a text is closest to a position, in pixels from its start.
-	int char_at(gadget const& g, const char* text, int length, int x)
-	{
+	int char_at(gadget const & g, const char* text, int length, int x) {
 		int at = 0;
 		for (int i = 0; i < length; i++) {
 			int next = at + text_width(g, text + i, 1);
@@ -59,8 +54,7 @@ namespace bb::gui {
 	}
 
 	// How many characters of a text fit in a width.
-	int fit_chars(gadget const& g, const char* text, int length, int width)
-	{
+	int fit_chars(gadget const & g, const char* text, int length, int width) {
 		int at = 0;
 		for (int i = 0; i < length; i++) {
 			at += text_width(g, text + i, 1);
@@ -71,13 +65,11 @@ namespace bb::gui {
 		return length;
 	}
 
-	int text_height(gadget const& g)
-	{
+	int text_height(gadget const & g) {
 		return font_size(g);
 	}
 
-	int tab_client_rect(gadget const& g, int* x, int* y, int* w, int* h)
-	{
+	int tab_client_rect(gadget const & g, int* x, int* y, int* w, int* h) {
 		*x = 2;
 		*y = tab_height;
 		*w = g.shape.w - 4;
@@ -88,14 +80,12 @@ namespace bb::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Rows and scroll bars
 	////////////////////////////////////////////////////////////////////////////
-	int visible_rows(gadget const& g)
-	{
+	int visible_rows(gadget const & g) {
 		int rows = (g.shape.h - 4 - (has_hbar(g) ? bar_width : 0)) / row_height(g);
 		return rows < 1 ? 1 : rows;
 	}
 
-	int total_rows(gadget const& g)
-	{
+	int total_rows(gadget const & g) {
 		switch (g.kind) {
 		case K_LISTBOX:
 			return int(g.items.size);
@@ -113,15 +103,14 @@ namespace bb::gui {
 		}
 	}
 
-	int longest_line_width(gadget const& g)
-	{
-		const char* text    = g.text ? g.text : "";
-		int         longest = 0, at = 0;
+	int longest_line_width(gadget const & g) {
+		const char* text = g.text ? g.text : "";
+		int longest = 0, at = 0;
 		for (int i = 0;; i++) {
 			if ((text[i] == '\r') || (text[i] == 0)) {
 				int width = text_width(g, text + at, i - at);
-				longest   = width > longest ? width : longest;
-				at      = i + 1;
+				longest = width > longest ? width : longest;
+				at = i + 1;
 				if (!text[i]) {
 					break;
 				}
@@ -131,13 +120,11 @@ namespace bb::gui {
 	}
 
 	// Text areas that do not wrap get a bar along the bottom once a line does not fit.
-	bool has_hbar(gadget const& g)
-	{
+	bool has_hbar(gadget const & g) {
 		return (g.kind == K_TEXTAREA) && !(g.style & 1) && (longest_line_width(g) > g.shape.w - 4 - bar_width);
 	}
 
-	void hscroll_rect(gadget const& g, int* x, int* y, int* w, int* h)
-	{
+	void hscroll_rect(gadget const & g, int* x, int* y, int* w, int* h) {
 		*x = 2;
 		*y = g.shape.h - 2 - bar_width;
 		*w = g.shape.w - 4 - bar_width;
@@ -145,8 +132,7 @@ namespace bb::gui {
 	}
 
 	// Whether the scroll bar is there: text areas always have one.
-	static bool has_bar(gadget const& g)
-	{
+	static bool has_bar(gadget const & g) {
 		if (g.kind == K_TEXTAREA) {
 			return true;
 		}
@@ -156,18 +142,17 @@ namespace bb::gui {
 		return false;
 	}
 
-	void content_rect(gadget const& g, int* x, int* y, int* w, int* h)
-	{
+	void content_rect(gadget const & g, int* x, int* y, int* w, int* h) {
 		*x = *y = 0;
-		*w      = g.shape.w;
-		*h      = g.shape.h;
+		*w = g.shape.w;
+		*h = g.shape.h;
 		switch (g.kind) {
 		case K_LISTBOX:
 		case K_TREEVIEW:
 		case K_TEXTAREA:
 			*x = *y = 2;
-			*w      = g.shape.w - 4 - (has_bar(g) ? bar_width : 0);
-			*h      = g.shape.h - 4 - (has_hbar(g) ? bar_width : 0);
+			*w = g.shape.w - 4 - (has_bar(g) ? bar_width : 0);
+			*h = g.shape.h - 4 - (has_hbar(g) ? bar_width : 0);
 			break;
 		case K_TEXTFIELD:
 			*x = 3;
@@ -186,8 +171,7 @@ namespace bb::gui {
 		}
 	}
 
-	void scroll_rect(gadget const& g, int* x, int* y, int* w, int* h)
-	{
+	void scroll_rect(gadget const & g, int* x, int* y, int* w, int* h) {
 		*x = g.shape.w - 2 - bar_width;
 		*y = 2;
 		*w = bar_width;
@@ -195,8 +179,7 @@ namespace bb::gui {
 	}
 
 	// Where the thumb of a scroll bar is, from the arrow at the start: its distance and size.
-	void scroll_thumb(int position, int visible, int total, int length, int* start, int* size)
-	{
+	void scroll_thumb(int position, int visible, int total, int length, int* start, int* size) {
 		int track = length - 2 * bar_width;
 		if (track < 1) {
 			track = 1;
@@ -212,18 +195,17 @@ namespace bb::gui {
 			thumb = track < 12 ? track : 12;
 		}
 		int range = total - visible;
-		int at    = range > 0 ? int(int64_t(track - thumb) * position / range) : 0;
-		*start    = bar_width + at;
-		*size     = thumb;
+		int at = range > 0 ? int(int64_t(track - thumb) * position / range) : 0;
+		*start = bar_width + at;
+		*size = thumb;
 	}
 
-	void build_lines(gadget const& g, buffer<visual_line>& out)
-	{
-		int  room = g.shape.w - 4 - bar_width;
+	void build_lines(gadget const & g, buffer<visual_line>& out) {
+		int room = g.shape.w - 4 - bar_width;
 		bool wrap = (g.style & 1) != 0;
 		const char* text = g.text ? g.text : "";
-		int         n    = int(strlen(text));
-		int         at   = 0;
+		int n = int(strlen(text));
+		int at = 0;
 		for (;;) {
 			int end = at;
 			while ((end < n) && (text[end] != '\r')) {
@@ -231,7 +213,7 @@ namespace bb::gui {
 			}
 			if (!wrap) {
 				visual_line line;
-				line.start  = at;
+				line.start = at;
 				line.length = end - at;
 				out.push(line);
 			} else {
@@ -255,7 +237,7 @@ namespace bb::gui {
 						}
 					}
 					visual_line line;
-					line.start  = begin;
+					line.start = begin;
 					line.length = stop - begin;
 					out.push(line);
 					begin = stop;
@@ -268,15 +250,14 @@ namespace bb::gui {
 		}
 	}
 
-	static void add_rows(gadget const& g, int node_handle, int depth, buffer<tree_row>& out)
-	{
+	static void add_rows(gadget const & g, int node_handle, int depth, buffer<tree_row>& out) {
 		node* n = node_of(node_handle);
 		if (!n) {
 			return;
 		}
 		for (uint32_t i = 0; i < n->kids.size; i++) {
 			tree_row row;
-			row.node  = n->kids[i];
+			row.node = n->kids[i];
 			row.depth = depth;
 			out.push(row);
 			node* kid = node_of(n->kids[i]);
@@ -286,13 +267,11 @@ namespace bb::gui {
 		}
 	}
 
-	void build_tree_rows(gadget const& g, buffer<tree_row>& out)
-	{
+	void build_tree_rows(gadget const & g, buffer<tree_row>& out) {
 		add_rows(g, g.root, 0, out);
 	}
 
-	void clamp_scroll(gadget& g)
-	{
+	void clamp_scroll(gadget& g) {
 		int most = total_rows(g) - visible_rows(g);
 		if (most < 0) {
 			most = 0;
@@ -303,7 +282,7 @@ namespace bb::gui {
 			g.scroll_x = g.scroll_x > across ? across : g.scroll_x;
 			g.scroll_x = g.scroll_x < 0 ? 0 : g.scroll_x;
 		}
-		g.scroll   = g.scroll > most ? most : (g.scroll < 0 ? 0 : g.scroll);
+		g.scroll = g.scroll > most ? most : (g.scroll < 0 ? 0 : g.scroll);
 		// A list that has a selected row shows it, when what is selected is changed by the program.
 		if ((g.kind == K_LISTBOX) && (g.selected >= 0)) {
 			if (g.selected < g.scroll) {
@@ -315,8 +294,7 @@ namespace bb::gui {
 	}
 
 	// The cursor of a text field or text area is in what is seen.
-	void caret_to_view(gadget& g)
-	{
+	void caret_to_view(gadget& g) {
 		if (g.kind == K_TEXTFIELD) {
 			int x = field_x(g, g.caret), width = g.shape.w - 6;
 			if (x - g.scroll_x > width) {
@@ -333,8 +311,7 @@ namespace bb::gui {
 				if ((g.caret >= lines[i].start) && (g.caret <= lines[i].start + lines[i].length)) {
 					row = int(i);
 					// The end of a wrapped line is the start of the next one.
-					if ((g.caret < lines[i].start + lines[i].length) || (i + 1 == lines.size) || !(g.style & 1)
-					    || (g.text[g.caret] == '\r')) {
+					if ((g.caret < lines[i].start + lines[i].length) || (i + 1 == lines.size) || !(g.style & 1) || (g.text[g.caret] == '\r')) {
 						break;
 					}
 				}
@@ -363,8 +340,7 @@ namespace bb::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Tabs and toolbars
 	////////////////////////////////////////////////////////////////////////////
-	void tab_rect(gadget const& g, int index, int* x, int* y, int* w, int* h)
-	{
+	void tab_rect(gadget const & g, int index, int* x, int* y, int* w, int* h) {
 		int at = 2;
 		for (int i = 0; i <= index && i < int(g.items.size); i++) {
 			int width = text_width(g, g.items[uint32_t(i)].text, -1) + 20 + (strip_of(g.strip) && (g.items[uint32_t(i)].icon >= 0) ? strip_of(g.strip)->size + 4 : 0);
@@ -378,11 +354,10 @@ namespace bb::gui {
 		*h = tab_height;
 	}
 
-	void tool_button_rect(gadget const& g, int icon, int* x, int* y, int* w, int* h)
-	{
+	void tool_button_rect(gadget const & g, int icon, int* x, int* y, int* w, int* h) {
 		icon_strip* strip = strip_of(g.strip);
-		int         size  = strip ? strip->size : 16;
-		int         at    = 2;
+		int size = strip ? strip->size : 16;
+		int at = 2;
 		for (int i = 0; i < icon && i < int(g.tool_blank.size); i++) {
 			at += g.tool_blank[uint32_t(i)] ? 8 : size + 8;
 		}
@@ -395,8 +370,7 @@ namespace bb::gui {
 		}
 	}
 
-	int tool_button_index(gadget const& g, int icon)
-	{
+	int tool_button_index(gadget const & g, int icon) {
 		if ((icon < 0) || (icon >= int(g.tool_blank.size)) || g.tool_blank[uint32_t(icon)]) {
 			return -1;
 		}
@@ -412,13 +386,11 @@ namespace bb::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Windows and menus
 	////////////////////////////////////////////////////////////////////////////
-	int menu_row_height()
-	{
+	int menu_row_height() {
 		return menu_font_size + 8;
 	}
 
-	static int menu_text_width(const char* text)
-	{
+	static int menu_text_width(const char* text) {
 		int width = 0;
 		for (const char* p = text; p && *p; p++) {
 			if (*p != '&') {
@@ -428,11 +400,10 @@ namespace bb::gui {
 		return width;
 	}
 
-	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h)
-	{
+	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h) {
 		gadget* g = gadget_of(window);
-		menu*   root = g ? menu_of(g->menu) : nullptr;
-		int     l, t, r, b;
+		menu* root = g ? menu_of(g->menu) : nullptr;
+		int l, t, r, b;
 		if (g) {
 			window_decoration(*g, &l, &t, &r, &b);
 		} else {
@@ -443,7 +414,7 @@ namespace bb::gui {
 		*w = 0;
 		for (int i = 0; root && (i <= index) && (i < int(root->kids.size)); i++) {
 			menu* m = menu_of(root->kids[uint32_t(i)]);
-			int   width = menu_text_width(m ? m->text : "") + 16;
+			int width = menu_text_width(m ? m->text : "") + 16;
 			if (i == index) {
 				*x = at;
 				*w = width;
@@ -451,32 +422,31 @@ namespace bb::gui {
 			at += width;
 		}
 		int frame = g ? window_frame(*g) : 0;
-		*y        = frame + ((g && (g->style & 1)) ? title_bar_height(*g) : 0);
-		*h        = menu_height;
+		*y = frame + ((g && (g->style & 1)) ? title_bar_height(*g) : 0);
+		*h = menu_height;
 	}
 
-	void menu_popup_rect(int window, int level, int* x, int* y, int* w, int* h)
-	{
+	void menu_popup_rect(int window, int level, int* x, int* y, int* w, int* h) {
 		*x = *y = *w = *h = 0;
 		if ((ui.menu_window != window) || (level < 0) || (level >= int(ui.menu_path.size))) {
 			return;
 		}
 		gadget* g = gadget_of(window);
-		menu*   m = menu_of(ui.menu_path[uint32_t(level)]);
+		menu* m = menu_of(ui.menu_path[uint32_t(level)]);
 		if (!g || !m) {
 			return;
 		}
 		int rows = int(m->kids.size), width = 0;
 		for (int i = 0; i < rows; i++) {
 			menu* kid = menu_of(m->kids[uint32_t(i)]);
-			int   tw  = menu_text_width(kid ? kid->text : "") + (kid && kid->kids.size ? 16 : 0);
-			width     = tw > width ? tw : width;
+			int tw = menu_text_width(kid ? kid->text : "") + (kid && kid->kids.size ? 16 : 0);
+			width = tw > width ? tw : width;
 		}
 		*w = width + 44;
 		*h = rows * menu_row_height() + 4;
 		if (level == 0) {
 			menu* root = menu_of(g->menu);
-			int   index = 0;
+			int index = 0;
 			for (uint32_t i = 0; root && (i < root->kids.size); i++) {
 				if (root->kids[i] == ui.menu_path[0]) {
 					index = int(i);
@@ -490,7 +460,7 @@ namespace bb::gui {
 			int px, py, pw, ph;
 			menu_popup_rect(window, level - 1, &px, &py, &pw, &ph);
 			menu* parent = menu_of(ui.menu_path[uint32_t(level - 1)]);
-			int   index  = 0;
+			int index = 0;
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
 				if (parent->kids[i] == ui.menu_path[uint32_t(level)]) {
 					index = int(i);
@@ -502,26 +472,24 @@ namespace bb::gui {
 	}
 
 	// The boxes in the title of a window, and the height of that. Says how many there are.
-	int window_buttons(gadget const& g, int* close_x, int* max_x, int* min_x, int* y)
-	{
+	int window_buttons(gadget const & g, int* close_x, int* max_x, int* min_x, int* y) {
 		if (!(g.style & 1) || g.surface) {
 			return 0; // A window of the computer has the boxes of the computer.
 		}
 		int frame = (g.style & 2) ? frame_width : 3;
-		int bw    = title_box_width(g);
-		*y        = frame + (title_bar_height(g) - title_box_height(g)) / 2;
-		*close_x  = g.shape.w - frame - 2 - bw;
-		*max_x    = *close_x - bw;
-		*min_x    = *max_x - bw;
+		int bw = title_box_width(g);
+		*y = frame + (title_bar_height(g) - title_box_height(g)) / 2;
+		*close_x = g.shape.w - frame - 2 - bw;
+		*max_x = *close_x - bw;
+		*min_x = *max_x - bw;
 		// Tool windows can be sized, but have no boxes for maximizing and minimizing.
 		return ((g.style & 2) && !(g.style & 16)) ? 3 : 1;
 	}
 
 	// Windows that are minimized are bars at the bottom of the desktop, next to each other.
-	void minimized_rect(int window, int* x, int* y, int* w, int* h)
-	{
+	void minimized_rect(int window, int* x, int* y, int* w, int* h) {
 		gadget* desk = gadget_of(desktop_handle());
-		int     slot = 0;
+		int slot = 0;
 		for (uint32_t i = 0; desk && (i < desk->kids.size); i++) {
 			gadget* k = gadget_of(desk->kids[i]);
 			if (desk->kids[i] == window) {

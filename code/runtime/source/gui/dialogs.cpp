@@ -7,20 +7,19 @@
 // ones for colors and fonts are drawn in the active window of the program, over the gadgets, or in a window of their own where
 // there is none or it is too small for them, and nothing else can be used while they are shown.
 
-#include "graphics/internal.hpp"
-
-#include "gui/internal.hpp"
+#include "core/environment.h"
 #include "core/internal.h"
 #include "files/path.h"
-#include "text/cp1252.h"
-#include "core/environment.h"
+#include "graphics/internal.hpp"
+#include "gui/internal.hpp"
 #include "math/int_vector.hpp"
+#include "text/cp1252.h"
 
 extern "C" {
-void    bb_graphics_idle(void);
-void    bb_color(int32_t r, int32_t g, int32_t b);
-int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline);
-int32_t bb_gui_live(void);
+	void bb_graphics_idle(void);
+	void bb_color(int32_t r, int32_t g, int32_t b);
+	int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline);
+	int32_t bb_gui_live(void);
 }
 
 using blitzllvm::int32_rect_t;
@@ -28,60 +27,54 @@ using blitzllvm::int32_vector2_t;
 
 namespace bb::gui {
 	namespace dialogs {
-		static int requested[3] = { 0, 0, 0 };
+		static int requested[3] = {0, 0, 0};
 
 		struct modal_state {
 			bool done = false, accepted = false;
-			int  value[3] = { 0, 0, 0 };
-			int  choice = 0;
-			int  kind = 0; // 0 color, 1 font
-			int  dragging = -1;
-			int  window = 0, surface = 0; // The window of the GUI that it is drawn in and the window of the computer that is.
-			int  own = 0;                 // The window that was made for it, 0 when it is in one of the program's.
-			int  w = 0, h = 0;            // How big that is, which it is drawn in the middle of.
+			int value[3] = {0, 0, 0};
+			int choice = 0;
+			int kind = 0; // 0 color, 1 font
+			int dragging = -1;
+			int window = 0, surface = 0; // The window of the GUI that it is drawn in and the window of the computer that is.
+			int own = 0; // The window that was made for it, 0 when it is in one of the program's.
+			int w = 0, h = 0; // How big that is, which it is drawn in the middle of.
 		};
+
 		static modal_state dialog;
 
-		static constexpr int font_sizes[] = { 8, 10, 12, 14, 16, 18, 20, 24, 28, 32 };
-		static constexpr int font_count   = int(sizeof(font_sizes) / sizeof(font_sizes[0]));
+		static constexpr int font_sizes[] = {8, 10, 12, 14, 16, 18, 20, 24, 28, 32};
+		static constexpr int font_count = int(sizeof(font_sizes) / sizeof(font_sizes[0]));
 
-		static int32_vector2_t box_size()
-		{
-			return dialog.kind ? int32_vector2_t{ 260, 60 + font_count * 20 + 40 } : int32_vector2_t{ 340, 190 };
+		static int32_vector2_t box_size() {
+			return dialog.kind ? int32_vector2_t{260, 60 + font_count * 20 + 40} : int32_vector2_t{340, 190};
 		}
 
-		static int32_rect_t window_box()
-		{
+		static int32_rect_t window_box() {
 			int32_vector2_t size = box_size();
-			return { (dialog.w - size.x) / 2, (dialog.h - size.y) / 2, size.x, size.y };
+			return {(dialog.w - size.x) / 2, (dialog.h - size.y) / 2, size.x, size.y};
 		}
 
-		static int32_rect_t ok_box()
-		{
+		static int32_rect_t ok_box() {
 			int32_rect_t b = window_box();
-			return { b.x + b.w - 170, b.y + b.h - 34, 76, 24 };
+			return {b.x + b.w - 170, b.y + b.h - 34, 76, 24};
 		}
 
-		static int32_rect_t cancel_box()
-		{
+		static int32_rect_t cancel_box() {
 			int32_rect_t b = window_box();
-			return { b.x + b.w - 88, b.y + b.h - 34, 76, 24 };
+			return {b.x + b.w - 88, b.y + b.h - 34, 76, 24};
 		}
 
-		static int32_rect_t bar_box(int i)
-		{
+		static int32_rect_t bar_box(int i) {
 			int32_rect_t b = window_box();
-			return { b.x + 50, b.y + 44 + i * 30, 256, 16 };
+			return {b.x + 50, b.y + 44 + i * 30, 256, 16};
 		}
 
-		static void rectangle(int32_rect_t b, int r, int g, int bl)
-		{
+		static void rectangle(int32_rect_t b, int r, int g, int bl) {
 			bb_color(r, g, bl);
 			gui_fill(b.x, b.y, b.w, b.h);
 		}
 
-		static void draw_dialog(int window, int width, int height)
-		{
+		static void draw_dialog(int window, int width, int height) {
 			if (window != dialog.window) {
 				return; // Another window: the requester is not in it.
 			}
@@ -89,29 +82,29 @@ namespace bb::gui {
 			dialog.h = height;
 			int32_rect_t w = window_box();
 			gui_clip(0, 0, width, height);
-			rectangle({ w.x - 2, w.y - 2, w.w + 4, w.h + 4 }, 0, 0, 0);
+			rectangle({w.x - 2, w.y - 2, w.w + 4, w.h + 4}, 0, 0, 0);
 			rectangle(w, 212, 208, 200);
-			rectangle({ w.x, w.y, w.w, 24 }, 10, 36, 106);
+			rectangle({w.x, w.y, w.w, 24}, 10, 36, 106);
 			bb_color(255, 255, 255);
 			gui_text(w.x + 8, w.y + 6, dialog.kind ? "Font" : "Color", 0, 12);
 			if (!dialog.kind) {
-				static const char* names[3] = { "Red", "Green", "Blue" };
+				static const char* names[3] = {"Red", "Green", "Blue"};
 				for (int i = 0; i < 3; i++) {
 					int32_rect_t b = bar_box(i);
 					bb_color(0, 0, 0);
 					gui_text(w.x + 10, b.y + 2, names[i], 0, 12);
-					rectangle({ b.x - 1, b.y - 1, 258, 18 }, 128, 128, 128);
+					rectangle({b.x - 1, b.y - 1, 258, 18}, 128, 128, 128);
 					rectangle(b, 255, 255, 255);
-					rectangle({ b.x, b.y, dialog.value[i], b.h }, i == 0 ? 200 : 0, i == 1 ? 160 : 0, i == 2 ? 220 : 0);
+					rectangle({b.x, b.y, dialog.value[i], b.h}, i == 0 ? 200 : 0, i == 1 ? 160 : 0, i == 2 ? 220 : 0);
 					char text[8];
 					snprintf(text, sizeof(text), "%d", dialog.value[i]);
 					bb_color(0, 0, 0);
 					gui_text(b.x + 262, b.y + 2, text, 0, 12);
 				}
-				rectangle({ w.x + 10, w.y + 140, 54, 40 }, dialog.value[0], dialog.value[1], dialog.value[2]);
+				rectangle({w.x + 10, w.y + 140, 54, 40}, dialog.value[0], dialog.value[1], dialog.value[2]);
 			} else {
 				for (int i = 0; i < font_count; i++) {
-					int32_rect_t row = { w.x + 10, w.y + 34 + i * 20, w.w - 20, 20 };
+					int32_rect_t row = {w.x + 10, w.y + 34 + i * 20, w.w - 20, 20};
 					if (i == dialog.choice) {
 						rectangle(row, 10, 36, 106);
 					}
@@ -125,27 +118,25 @@ namespace bb::gui {
 					gui_text(row.x + 4, row.y + 4, text, 0, 12);
 				}
 			}
-			int32_rect_t ok     = ok_box();
+			int32_rect_t ok = ok_box();
 			int32_rect_t cancel = cancel_box();
 			rectangle(ok, 128, 128, 128);
-			rectangle({ ok.x + 1, ok.y + 1, ok.w - 2, ok.h - 2 }, 212, 208, 200);
+			rectangle({ok.x + 1, ok.y + 1, ok.w - 2, ok.h - 2}, 212, 208, 200);
 			rectangle(cancel, 128, 128, 128);
-			rectangle({ cancel.x + 1, cancel.y + 1, cancel.w - 2, cancel.h - 2 }, 212, 208, 200);
+			rectangle({cancel.x + 1, cancel.y + 1, cancel.w - 2, cancel.h - 2}, 212, 208, 200);
 			bb_color(0, 0, 0);
 			gui_text(ok.x + 28, ok.y + 6, "OK", 0, 12);
 			gui_text(cancel.x + 10, cancel.y + 6, "Cancel", 0, 12);
 		}
 
-		static void set_bar(int i, int x)
-		{
-			int32_rect_t b  = bar_box(i);
+		static void set_bar(int i, int x) {
+			int32_rect_t b = bar_box(i);
 			int v = x - b.x;
 			dialog.value[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
 			dirty();
 		}
 
-		static void mouse_position(SDL_Event const& e, int* x, int* y)
-		{
+		static void mouse_position(SDL_Event const & e, int* x, int* y) {
 			float ex = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.x : e.button.x;
 			float ey = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.y : e.button.y;
 			*x = int(floorf(ex)); // The requester is in a window of the computer: the mouse is where it is in that window.
@@ -154,10 +145,9 @@ namespace bb::gui {
 
 		// What the windows tell while the requester is shown, with the window of the computer it came from (0 for the one of
 		// Graphics). The mouse counts in the requester's window only; the keys count wherever they are pressed.
-		static bool on_event(void const* data, int window)
-		{
-			SDL_Event const& e = *static_cast<SDL_Event const*>(data);
-			bool             mine = window == dialog.surface;
+		static bool on_event(void const * data, int window) {
+			SDL_Event const & e = *static_cast<SDL_Event const *>(data);
+			bool mine = window == dialog.surface;
 			switch (e.type) {
 			case SDL_EVENT_QUIT:
 				dialog.done = true;
@@ -188,7 +178,7 @@ namespace bb::gui {
 				} else if (!dialog.kind) {
 					for (int i = 0; i < 3; i++) {
 						int32_rect_t b = bar_box(i);
-						if (int32_rect_t{ b.x - 4, b.y - 2, b.w + 8, b.h + 4 }.contains(x, y)) {
+						if (int32_rect_t{b.x - 4, b.y - 2, b.w + 8, b.h + 4}.contains(x, y)) {
 							dialog.dragging = i;
 							set_bar(i, x);
 						}
@@ -196,7 +186,7 @@ namespace bb::gui {
 				} else {
 					int32_rect_t w = window_box();
 					for (int i = 0; i < font_count; i++) {
-						if (int32_rect_t{ w.x + 10, w.y + 34 + i * 20, w.w - 20, 20 }.contains(x, y)) {
+						if (int32_rect_t{w.x + 10, w.y + 34 + i * 20, w.w - 20, 20}.contains(x, y)) {
 							dialog.choice = i;
 							dirty();
 						}
@@ -222,8 +212,7 @@ namespace bb::gui {
 		}
 
 		// Whether all of the requester can be seen in the window: one that is cut off can't be answered, and the program waits for it.
-		static bool fits_in(gadget const* g)
-		{
+		static bool fits_in(gadget const * g) {
 			int32_vector2_t size = box_size();
 			return g && g->surface && g->visible && !g->minimized && (g->shape.w >= size.x) && (g->shape.h >= size.y);
 		}
@@ -231,9 +220,8 @@ namespace bb::gui {
 		// Shows a requester and waits for the person to be done with it: in the active window of the GUI, or in a window of its own
 		// in the middle of the desktop when there is none or the requester does not fit in it (the window of Graphics is the
 		// program's alone). False where it can't be shown, which is taken as cancelled.
-		static bool run_modal()
-		{
-			ui.modal      = 1;
+		static bool run_modal() {
+			ui.modal = 1;
 			modal_handler = on_event; // Before a window of its own is made, so that what that window tells goes to the requester.
 			if (fits_in(gadget_of(active_window()))) {
 				dialog.window = active_window();
@@ -244,19 +232,19 @@ namespace bb::gui {
 					x = (desk->shape.w - dw) / 2;
 					y = (desk->shape.h - dh) / 2;
 				}
-				dialog.own    = make_window(dialog.kind ? "Font" : "Color", x, y, dw, dh, 0, 1 | 32);
+				dialog.own = make_window(dialog.kind ? "Font" : "Color", x, y, dw, dh, 0, 1 | 32);
 				dialog.window = dialog.own;
 			}
 			gadget* g = gadget_of(dialog.window);
 			if (!g || !g->surface) {
 				modal_handler = nullptr;
-				ui.modal      = 0;
+				ui.modal = 0;
 				return false;
 			}
 			dialog.surface = g->surface;
-			dialog.w       = g->shape.w; // In the units of the program, which the window is drawn in, whatever the display scales them by.
-			dialog.h       = g->shape.h;
-			overlay_draw   = draw_dialog;
+			dialog.w = g->shape.w; // In the units of the program, which the window is drawn in, whatever the display scales them by.
+			dialog.h = g->shape.h;
+			overlay_draw = draw_dialog;
 			dirty();
 			post_to(event_begin_modal, 0, 0);
 			while (!dialog.done) {
@@ -265,7 +253,7 @@ namespace bb::gui {
 			}
 			post_to(event_end_modal, 0, 0);
 			modal_handler = nullptr;
-			overlay_draw  = nullptr;
+			overlay_draw = nullptr;
 			if (dialog.own) {
 				free_gadget_tree(dialog.own);
 				dialog.own = 0;
@@ -281,8 +269,7 @@ namespace bb::gui {
 
 		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> answers a requester without showing it, for the tests: 0 accepts what it starts with, anything else
 		// cancels it. Without the hooks of the tests (BB_TEST_HOOKS) nothing answers in place of the user.
-		static bool answered(bool& accepted)
-		{
+		static bool answered(bool& accepted) {
 #if defined(BB_TEST_HOOKS)
 			const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER");
 			if (answer) {
@@ -297,11 +284,10 @@ namespace bb::gui {
 
 		struct file_result {
 			volatile bool done = false;
-			char*         path = nullptr;
+			char* path = nullptr;
 		};
 
-		static void SDLCALL file_done(void* userdata, const char* const* list, int filter)
-		{
+		static void SDLCALL file_done(void* userdata, const char* const * list, int filter) {
 			(void)filter;
 			file_result* r = static_cast<file_result*>(userdata);
 			if (list && list[0]) {
@@ -310,8 +296,7 @@ namespace bb::gui {
 			r->done = true;
 		}
 
-		static const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int count)
-		{
+		static const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int count) {
 			if (!bb_gui_live()) {
 				return string_result("");
 			}
@@ -340,21 +325,19 @@ namespace bb::gui {
 				SDL_Delay(10);
 			}
 			SDL_DestroyProperties(props);
-			char*       name = result.path ? bb_utf8_to_program(result.path, strlen(result.path)) : nullptr;
-			const char* out  = string_result(name ? name : "");
+			char* name = result.path ? bb_utf8_to_program(result.path, strlen(result.path)) : nullptr;
+			const char* out = string_result(name ? name : "");
 			bb_free(name);
 			bb_free(result.path);
 			return out;
 		}
-} // namespace dialogs
+	} // namespace dialogs
 
-	bool requester_window(int handle)
-	{
+	bool requester_window(int handle) {
 		return handle && (handle == dialogs::dialog.own);
 	}
 
-	void cancel_requester()
-	{
+	void cancel_requester() {
 		dialogs::dialog.done = true;
 	}
 } // namespace bb::gui
@@ -364,108 +347,100 @@ using namespace bb::gui::dialogs;
 
 extern "C" {
 
-// The window that a requester of the system is put in front of: the program's active window where that is a window of the
-// computer, else the window of Graphics, else none.
-void* bb_gui_dialog_window(void)
-{
-	if (gadget* g = gadget_of(active_window()); g && g->surface) {
-		return bb_gui_window_sdl(g->surface);
-	}
-	return bb::gfx::active() ? bb::gfx::surface().window : nullptr;
-}
-
-int32_t bb_request_color(int32_t r, int32_t g, int32_t b)
-{
-	bool accepted = false;
-	if (answered(accepted)) {
-		requested[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
-		requested[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-		requested[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
-		return accepted ? 1 : 0;
-	}
-	if (!bb_gui_live()) {
-		return 0;
-	}
-	ensure_graphics();
-	dialog          = modal_state();
-	dialog.kind     = 0;
-	dialog.value[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
-	dialog.value[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-	dialog.value[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
-	if (!run_modal()) {
-		return 0;
-	}
-	requested[0] = dialog.value[0];
-	requested[1] = dialog.value[1];
-	requested[2] = dialog.value[2];
-	return 1;
-}
-
-int32_t bb_requested_red(void)
-{
-	return requested[0];
-}
-
-int32_t bb_requested_green(void)
-{
-	return requested[1];
-}
-
-int32_t bb_requested_blue(void)
-{
-	return requested[2];
-}
-
-// The font that was picked, or 0 for none. Fonts here are the built-in one in a height.
-int32_t bb_request_font(void)
-{
-	bool accepted = false;
-	if (answered(accepted)) {
-		return accepted ? bb_load_font("Arial", font_sizes[2], 0, 0, 0) : 0;
-	}
-	if (!bb_gui_live()) {
-		return 0;
-	}
-	ensure_graphics();
-	dialog        = modal_state();
-	dialog.kind   = 1;
-	dialog.choice = 2;
-	if (!run_modal()) {
-		return 0;
-	}
-	return bb_load_font("Arial", font_sizes[dialog.choice], 0, 0, 0);
-}
-
-const char* bb_request_dir(const char* prompt, const char* path)
-{
-	return ask_file(SDL_FILEDIALOG_OPENFOLDER, prompt, path, nullptr, 0);
-}
-
-const char* bb_request_file(const char* prompt, const char* exts, int32_t save, const char* defname)
-{
-	// "png;*.jpg;*.bmp,*": the names of extensions in lists, with a star in front or not.
-	static char pattern[512];
-	pattern[0] = 0;
-	size_t n   = 0;
-	for (const char* p = exts ? exts : ""; *p;) {
-		while ((*p == ';') || (*p == ',') || (*p == ' ') || (*p == '*') || (*p == '.')) {
-			p++;
+	// The window that a requester of the system is put in front of: the program's active window where that is a window of the
+	// computer, else the window of Graphics, else none.
+	void* bb_gui_dialog_window(void) {
+		if (gadget* g = gadget_of(active_window()); g && g->surface) {
+			return bb_gui_window_sdl(g->surface);
 		}
-		const char* start = p;
-		while (*p && (*p != ';') && (*p != ',') && (*p != ' ')) {
-			p++;
+		return bb::gfx::active() ? bb::gfx::surface().window : nullptr;
+	}
+
+	int32_t bb_request_color(int32_t r, int32_t g, int32_t b) {
+		bool accepted = false;
+		if (answered(accepted)) {
+			requested[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
+			requested[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+			requested[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+			return accepted ? 1 : 0;
 		}
-		size_t length = size_t(p - start);
-		if (length && (n + length + 2 < sizeof(pattern))) {
-			if (n) {
-				pattern[n++] = ';';
+		if (!bb_gui_live()) {
+			return 0;
+		}
+		ensure_graphics();
+		dialog = modal_state();
+		dialog.kind = 0;
+		dialog.value[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
+		dialog.value[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+		dialog.value[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+		if (!run_modal()) {
+			return 0;
+		}
+		requested[0] = dialog.value[0];
+		requested[1] = dialog.value[1];
+		requested[2] = dialog.value[2];
+		return 1;
+	}
+
+	int32_t bb_requested_red(void) {
+		return requested[0];
+	}
+
+	int32_t bb_requested_green(void) {
+		return requested[1];
+	}
+
+	int32_t bb_requested_blue(void) {
+		return requested[2];
+	}
+
+	// The font that was picked, or 0 for none. Fonts here are the built-in one in a height.
+	int32_t bb_request_font(void) {
+		bool accepted = false;
+		if (answered(accepted)) {
+			return accepted ? bb_load_font("Arial", font_sizes[2], 0, 0, 0) : 0;
+		}
+		if (!bb_gui_live()) {
+			return 0;
+		}
+		ensure_graphics();
+		dialog = modal_state();
+		dialog.kind = 1;
+		dialog.choice = 2;
+		if (!run_modal()) {
+			return 0;
+		}
+		return bb_load_font("Arial", font_sizes[dialog.choice], 0, 0, 0);
+	}
+
+	const char* bb_request_dir(const char* prompt, const char* path) {
+		return ask_file(SDL_FILEDIALOG_OPENFOLDER, prompt, path, nullptr, 0);
+	}
+
+	const char* bb_request_file(const char* prompt, const char* exts, int32_t save, const char* defname) {
+		// "png;*.jpg;*.bmp,*": the names of extensions in lists, with a star in front or not.
+		static char pattern[512];
+		pattern[0] = 0;
+		size_t n = 0;
+		for (const char* p = exts ? exts : ""; *p;) {
+			while ((*p == ';') || (*p == ',') || (*p == ' ') || (*p == '*') || (*p == '.')) {
+				p++;
 			}
-			memcpy(pattern + n, start, length);
-			n += length;
-			pattern[n] = 0;
+			const char* start = p;
+			while (*p && (*p != ';') && (*p != ',') && (*p != ' ')) {
+				p++;
+			}
+			size_t length = size_t(p - start);
+			if (length && (n + length + 2 < sizeof(pattern))) {
+				if (n) {
+					pattern[n++] = ';';
+				}
+				memcpy(pattern + n, start, length);
+				n += length;
+				pattern[n] = 0;
+			}
 		}
+		SDL_DialogFileFilter filter = {"Files", pattern};
+		return ask_file(save ? SDL_FILEDIALOG_SAVEFILE : SDL_FILEDIALOG_OPENFILE, prompt, defname, &filter, n ? 1 : 0);
 	}
-	SDL_DialogFileFilter filter = { "Files", pattern };
-	return ask_file(save ? SDL_FILEDIALOG_SAVEFILE : SDL_FILEDIALOG_OPENFILE, prompt, defname, &filter, n ? 1 : 0);
-}
 }

@@ -9,31 +9,27 @@
 // activated last is on top.
 
 #include "core/environment.h"
-#include "gui/internal.hpp"
-#include "core/memory.h"
 #include "core/internal.h"
+#include "core/memory.h"
+#include "gui/internal.hpp"
 
 namespace bb::gui {
 	static thread_local int active = 0;
 
-	int active_window()
-	{
+	int active_window() {
 		return gadget_of(active) ? active : 0;
 	}
 
-	void post_to(int kind, int handle, int data, int x, int y, int z)
-	{
+	void post_to(int kind, int handle, int data, int x, int y, int z) {
 		bb_event_post(kind, data, x, y, z, handle);
 	}
 
-	void post_action(int handle, int data, int x, int y)
-	{
+	void post_action(int handle, int data, int x, int y) {
 		post_to(event_gadget_action, handle, data, x, y, 0);
 	}
 
 	// Puts the window on top of the ones next to it.
-	static void raise(int handle)
-	{
+	static void raise(int handle) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -53,8 +49,7 @@ namespace bb::gui {
 		}
 	}
 
-	void set_active_window(int handle, bool post)
-	{
+	void set_active_window(int handle, bool post) {
 		if (handle && !gadget_of(handle)) {
 			handle = 0;
 		}
@@ -71,8 +66,7 @@ namespace bb::gui {
 		dirty();
 	}
 
-	int window_menu_root(int window)
-	{
+	int window_menu_root(int window) {
 		gadget* g = gadget_of(window);
 		if (!g) {
 			return 0;
@@ -80,13 +74,12 @@ namespace bb::gui {
 		if (!g->menu) {
 			menu* m = new_menu(&g->menu);
 			m->text = copy_string("");
-			m->tag  = -1;
+			m->tag = -1;
 		}
 		return g->menu;
 	}
 
-	void free_menu_tree(int handle)
-	{
+	void free_menu_tree(int handle) {
 		menu* m = menu_of(handle);
 		if (!m) {
 			return;
@@ -113,8 +106,7 @@ namespace bb::gui {
 	}
 
 	// Windows of the computer are minimized, maximized and restored by it, which it then tells (bb_gui_window_event).
-	static bool native_state(gadget& g, int state)
-	{
+	static bool native_state(gadget& g, int state) {
 		if (!g.surface) {
 			return false;
 		}
@@ -124,13 +116,12 @@ namespace bb::gui {
 
 	// Opens the window of the computer for a window on the desktop, where one can be made: its style says what kind. The size
 	// of the gadget is the window's, which has the frame and the title of the computer outside of it.
-	static void open_native(int handle)
-	{
+	static void open_native(int handle) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
 		}
-		int flags  = ((g->style & 2) ? 1 : 0) | ((g->style & 1) ? 0 : 2) | ((g->style & 16) ? 4 : 0) | (g->visible ? 0 : 8);
+		int flags = ((g->style & 2) ? 1 : 0) | ((g->style & 1) ? 0 : 2) | ((g->style & 16) ? 4 : 0) | (g->visible ? 0 : 8);
 		g->surface = bb_gui_window_open(g->text, g->shape.x, g->shape.y, g->shape.w, g->shape.h, flags);
 		if (!g->surface) {
 			return;
@@ -148,8 +139,7 @@ namespace bb::gui {
 		}
 	}
 
-	static void maximize_window(gadget& g, int handle)
-	{
+	static void maximize_window(gadget& g, int handle) {
 		if (native_state(g, 2)) {
 			return;
 		}
@@ -159,7 +149,7 @@ namespace bb::gui {
 		g.minimized = false;
 		g.maximized = true;
 		gadget* parent = gadget_of(g.parent);
-		int     pw = parent ? parent->client_size.x : g.shape.w, ph = parent ? parent->client_size.y : g.shape.h;
+		int pw = parent ? parent->client_size.x : g.shape.w, ph = parent ? parent->client_size.y : g.shape.h;
 		set_shape(handle, 0, 0, pw, ph);
 	}
 
@@ -167,13 +157,12 @@ namespace bb::gui {
 	// drawn in that one. Without a window system (BLITZLLVM_HEADLESS, for tests of what is not drawn) a window on the desktop is
 	// only a gadget, which is shown nowhere. Its size is taken as if it had a window of the computer until it is known whether it
 	// does, as the frame and the title are the computer's then and not part of the size.
-	int make_window(const char* text, int x, int y, int w, int h, int group, int style)
-	{
+	int make_window(const char* text, int x, int y, int w, int h, int group, int style) {
 		int handle = create_gadget(K_WINDOW, style, group, "CreateWindow");
-		gadget* g  = gadget_of(handle);
+		gadget* g = gadget_of(handle);
 		set_string(g->text, text);
 		bool native = gadget_of(g->parent) && (gadget_of(g->parent)->kind == K_DESKTOP);
-		int  cw = w, ch = h;
+		int cw = w, ch = h;
 		g->surface = native ? -1 : 0;
 		if (style & 32) {
 			int l, t, r, b;
@@ -182,7 +171,7 @@ namespace bb::gui {
 			h += t + b;
 		}
 		g->surface = 0;
-		g->shape   = { x, y, w, h };
+		g->shape = {x, y, w, h};
 		g->visible = true;
 		if (native) {
 			open_native(handle);
@@ -209,322 +198,295 @@ using namespace bb::gui;
 
 extern "C" {
 
-int32_t bb_create_window(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style)
-{
-	int handle = make_window(text, x, y, w, h, group, style);
-	if (handle) {
+	int32_t bb_create_window(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		int handle = make_window(text, x, y, w, h, group, style);
+		if (handle) {
+			set_active_window(handle, true);
+		}
+		return handle;
+	}
+
+	// Graphics made the device again (a program that opened its windows first and calls Graphics after, or changes its
+	// resolution), and the windows of the computer went with the old one: every window on the desktop that had one gets a new one.
+	void bb_gui_windows_reopen(void) {
+		gadget* desk = gadget_of(desktop_handle());
+		for (uint32_t i = 0; desk && (i < desk->kids.size); i++) {
+			gadget* g = gadget_of(desk->kids[i]);
+			if (g && (g->kind == K_WINDOW) && g->surface) {
+				g->surface = 0;
+				open_native(desk->kids[i]);
+			}
+		}
+		dirty();
+	}
+
+	int32_t bb_active_window(void) {
+		return active_window();
+	}
+
+	void bb_activate_window(int32_t handle) {
+		gadget* g = need_kind(handle, K_WINDOW, "ActivateWindow");
+		if (g->surface) {
+			bb_gui_window_raise(g->surface);
+		}
 		set_active_window(handle, true);
 	}
-	return handle;
-}
 
-// Graphics made the device again (a program that opened its windows first and calls Graphics after, or changes its
-// resolution), and the windows of the computer went with the old one: every window on the desktop that had one gets a new one.
-void bb_gui_windows_reopen(void)
-{
-	gadget* desk = gadget_of(desktop_handle());
-	for (uint32_t i = 0; desk && (i < desk->kids.size); i++) {
-		gadget* g = gadget_of(desk->kids[i]);
-		if (g && (g->kind == K_WINDOW) && g->surface) {
-			g->surface = 0;
-			open_native(desk->kids[i]);
+	void bb_update_window_menu(int32_t handle) {
+		need_kind(handle, K_WINDOW, "UpdateWindowMenu");
+		dirty();
+	}
+
+	void bb_set_status_text(int32_t handle, const char* text) {
+		gadget* g = need_kind(handle, K_WINDOW, "SetStatusText");
+		set_string(g->status, text);
+		dirty();
+	}
+
+	// A BlitzLLVM extension: the smallest and the biggest size the user may make a window, which the window system holds to while an
+	// edge is dragged (a program that shrinks the window back itself would wait for the drag to end). 0 is no limit.
+	void bb_set_window_size_limit(int32_t handle, int32_t min_w, int32_t min_h, int32_t max_w, int32_t max_h) {
+		gadget* g = need_kind(handle, K_WINDOW, "SetWindowSizeLimit");
+		g->min_size.x = min_w > 0 ? min_w : 0;
+		g->min_size.y = min_h > 0 ? min_h : 0;
+		g->max_size.x = max_w > 0 ? max_w : 0;
+		g->max_size.y = max_h > 0 ? max_h : 0;
+		if (g->surface) {
+			bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
+			bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
+		}
+		int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
+		w = (g->max_size.x && (w > g->max_size.x)) ? g->max_size.x : w;
+		h = (g->max_size.y && (h > g->max_size.y)) ? g->max_size.y : h;
+		if ((w != g->shape.w) || (h != g->shape.h)) {
+			set_shape(handle, g->shape.x, g->shape.y, w, h);
 		}
 	}
-	dirty();
-}
 
-int32_t bb_active_window(void)
-{
-	return active_window();
-}
-
-void bb_activate_window(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "ActivateWindow");
-	if (g->surface) {
-		bb_gui_window_raise(g->surface);
-	}
-	set_active_window(handle, true);
-}
-
-void bb_update_window_menu(int32_t handle)
-{
-	need_kind(handle, K_WINDOW, "UpdateWindowMenu");
-	dirty();
-}
-
-void bb_set_status_text(int32_t handle, const char* text)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "SetStatusText");
-	set_string(g->status, text);
-	dirty();
-}
-
-// A BlitzLLVM extension: the smallest and the biggest size the user may make a window, which the window system holds to while an
-// edge is dragged (a program that shrinks the window back itself would wait for the drag to end). 0 is no limit.
-void bb_set_window_size_limit(int32_t handle, int32_t min_w, int32_t min_h, int32_t max_w, int32_t max_h)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "SetWindowSizeLimit");
-	g->min_size.x  = min_w > 0 ? min_w : 0;
-	g->min_size.y  = min_h > 0 ? min_h : 0;
-	g->max_size.x  = max_w > 0 ? max_w : 0;
-	g->max_size.y  = max_h > 0 ? max_h : 0;
-	if (g->surface) {
-		bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
-		bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
-	}
-	int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
-	w     = (g->max_size.x && (w > g->max_size.x)) ? g->max_size.x : w;
-	h     = (g->max_size.y && (h > g->max_size.y)) ? g->max_size.y : h;
-	if ((w != g->shape.w) || (h != g->shape.h)) {
-		set_shape(handle, g->shape.x, g->shape.y, w, h);
-	}
-}
-
-void bb_set_min_window_size(int32_t handle, int32_t w, int32_t h)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "SetMinWindowSize");
-	g->min_size.x  = w >= 0 ? w : g->shape.w;
-	g->min_size.y  = h >= 0 ? h : g->shape.h;
-	if (g->surface) {
-		bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
-	}
-	if ((g->shape.w < g->min_size.x) || (g->shape.h < g->min_size.y)) {
-		set_shape(handle, g->shape.x, g->shape.y, g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h);
-	}
-}
-
-void bb_minimize_window(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "MinimizeWindow");
-	if (native_state(*g, 1)) {
-		return;
-	}
-	if (!g->minimized && !g->maximized) {
-		g->restore = g->shape;
-	}
-	g->minimized = true;
-	g->maximized = false;
-	dirty();
-}
-
-void bb_maximize_window(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "MaximizeWindow");
-	if (g->style & 2) {
-		maximize_window(*g, handle);
-	} else if (!(g->style & 1)) {
-		maximize_window(*g, handle);
-	} else {
-		// Windows that can't be sized still become as big as the desktop when this is asked for.
-		maximize_window(*g, handle);
-	}
-	dirty();
-}
-
-void bb_restore_window(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "RestoreWindow");
-	if (native_state(*g, 0)) {
-		return;
-	}
-	if (g->minimized || g->maximized) {
-		g->minimized = g->maximized = false;
-		set_shape(handle, g->restore.x, g->restore.y, g->restore.w, g->restore.h);
-	}
-	dirty();
-}
-
-int32_t bb_window_minimized(int32_t handle)
-{
-	return need_kind(handle, K_WINDOW, "WindowMinimized")->minimized ? 1 : 0;
-}
-
-int32_t bb_window_maximized(int32_t handle)
-{
-	return need_kind(handle, K_WINDOW, "WindowMaximized")->maximized ? 1 : 0;
-}
-
-// WindowScale: the scale of the display that a window is on (1.5 for Windows at 150 %, 2 for a Retina display), which the
-// runtime scales the window by unless the program said it does that itself. 1 for a window drawn inside the window of Graphics.
-float bb_window_scale(int32_t handle)
-{
-	gadget* g = need_kind(handle, K_WINDOW, "WindowScale");
-	return g->surface ? bb_gui_window_display_scale(g->surface) : 1.0f;
-}
-
-// WindowScaling: 1 (the default) has the runtime scale the windows by their display, 0 leaves them as many pixels as the
-// program says and lets it scale by itself with WindowScale.
-void bb_window_scaling(int32_t mode)
-{
-	bb_gui_scaling(mode != 0 ? 1 : 0);
-}
-
-int32_t bb_window_menu(int32_t handle)
-{
-	need_kind(handle, K_WINDOW, "WindowMenu");
-	return window_menu_root(handle);
-}
-
-// What the computer did with a window of the GUI (input/keyboard_mouse.cpp): 1 moved it to a, b; 2 sized it to a by b; 3 was asked to
-// close it; 4 gave it the focus; 5 took the focus; 6 minimized it; 7 maximized it; 8 restored it; 9 the mouse came in; 10 it left;
-// 11 scales it differently now. The program is told the way BlitzPlus tells: $801 and $802 for the shape, $803 for the close box,
-// $804 for the focus. Places and sizes are in the units of the program, whatever the display scales them by.
-void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b)
-{
-	int     handle = gadget_of_surface(window);
-	gadget* g      = gadget_of(handle);
-	if (!g) {
-		return;
-	}
-	// The window of a requester is not the program's, which gets no events for it and keeps its active window. Its close box cancels.
-	bool own = requester_window(handle);
-	if (own && ((kind == 3) || (kind == 4))) {
-		if (kind == 3) {
-			cancel_requester();
+	void bb_set_min_window_size(int32_t handle, int32_t w, int32_t h) {
+		gadget* g = need_kind(handle, K_WINDOW, "SetMinWindowSize");
+		g->min_size.x = w >= 0 ? w : g->shape.w;
+		g->min_size.y = h >= 0 ? h : g->shape.h;
+		if (g->surface) {
+			bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
 		}
-		return;
+		if ((g->shape.w < g->min_size.x) || (g->shape.h < g->min_size.y)) {
+			set_shape(handle, g->shape.x, g->shape.y, g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h);
+		}
 	}
-	switch (kind) {
-	case 1:
-		if ((g->shape.x != a) || (g->shape.y != b)) {
-			g->shape.x = a;
-			g->shape.y = b;
-			if (!g->minimized && !g->maximized) {
-				lock_layout(*g);
-			}
-			if (g->visible && !own) {
-				post_to(event_window_move, handle, 0, a, b);
-			}
-			dirty();
+
+	void bb_minimize_window(int32_t handle) {
+		gadget* g = need_kind(handle, K_WINDOW, "MinimizeWindow");
+		if (native_state(*g, 1)) {
+			return;
 		}
-		break;
-	case 2:
-		if ((g->shape.w != a) || (g->shape.h != b)) {
-			g->shape.w = a > 0 ? a : 1;
-			g->shape.h = b > 0 ? b : 1;
-			update_client(handle);
-			if (!g->minimized && !g->maximized) {
-				lock_layout(*g);
-			}
-			if (g->visible && !own) {
-				post_to(event_window_size, handle, 0, g->shape.w, g->shape.h);
-			}
-			dirty();
-		}
-		break;
-	case 3:
-		post_to(event_window_close, handle, 0);
-		break;
-	case 4:
-		set_active_window(handle, true);
-		break;
-	case 6:
 		if (!g->minimized && !g->maximized) {
 			g->restore = g->shape;
 		}
 		g->minimized = true;
 		g->maximized = false;
 		dirty();
-		break;
-	case 7:
-		if (!g->minimized && !g->maximized) {
-			g->restore = g->shape;
-		}
-		g->minimized = false;
-		g->maximized = true;
-		dirty();
-		break;
-	case 8:
-		g->minimized = g->maximized = false;
-		dirty();
-		break;
-	case 11:
-		// Another display, another scale (or WindowScaling changed): the window keeps its size in the units of the program, so
-		// its size in those of the computer changes, and its gadgets are drawn again at the new scale. The program is told the
-		// scale of the display in percent, for when it scales by itself.
-		if (!g->minimized && !g->maximized) {
-			bb_gui_window_set_shape(g->surface, g->shape.x, g->shape.y, g->shape.w, g->shape.h);
-		}
-		if (g->visible && !own) {
-			post_to(event_window_scale, handle, int(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
-		}
-		dirty();
-		break;
-	default:
-		break;
 	}
-}
 
-////////////////////////////////////////////////////////////////////////////////
-// Menus
-////////////////////////////////////////////////////////////////////////////////
-static menu* need_menu(int32_t handle, const char* what)
-{
-	menu* m = menu_of(handle);
-	if (!m) {
-		char message[128];
-		snprintf(message, sizeof(message), "%s: the menu does not exist.", what);
-		gui_error(message);
+	void bb_maximize_window(int32_t handle) {
+		gadget* g = need_kind(handle, K_WINDOW, "MaximizeWindow");
+		if (g->style & 2) {
+			maximize_window(*g, handle);
+		} else if (!(g->style & 1)) {
+			maximize_window(*g, handle);
+		} else {
+			// Windows that can't be sized still become as big as the desktop when this is asked for.
+			maximize_window(*g, handle);
+		}
+		dirty();
 	}
-	return m;
-}
 
-int32_t bb_create_menu(const char* text, int32_t tag, int32_t parent)
-{
-	menu* p = need_menu(parent, "CreateMenu");
-	int   handle;
-	menu* m   = new_menu(&handle);
-	m->text   = copy_string(text);
-	m->tag    = tag;
-	m->parent = parent;
-	p->kids.push(handle);
-	dirty();
-	return handle;
-}
+	void bb_restore_window(int32_t handle) {
+		gadget* g = need_kind(handle, K_WINDOW, "RestoreWindow");
+		if (native_state(*g, 0)) {
+			return;
+		}
+		if (g->minimized || g->maximized) {
+			g->minimized = g->maximized = false;
+			set_shape(handle, g->restore.x, g->restore.y, g->restore.w, g->restore.h);
+		}
+		dirty();
+	}
 
-void bb_set_menu_text(int32_t handle, const char* text)
-{
-	set_string(need_menu(handle, "SetMenuText")->text, text);
-	dirty();
-}
+	int32_t bb_window_minimized(int32_t handle) {
+		return need_kind(handle, K_WINDOW, "WindowMinimized")->minimized ? 1 : 0;
+	}
 
-void bb_check_menu(int32_t handle)
-{
-	need_menu(handle, "CheckMenu")->checked = true;
-	dirty();
-}
+	int32_t bb_window_maximized(int32_t handle) {
+		return need_kind(handle, K_WINDOW, "WindowMaximized")->maximized ? 1 : 0;
+	}
 
-void bb_uncheck_menu(int32_t handle)
-{
-	need_menu(handle, "UncheckMenu")->checked = false;
-	dirty();
-}
+	// WindowScale: the scale of the display that a window is on (1.5 for Windows at 150 %, 2 for a Retina display), which the
+	// runtime scales the window by unless the program said it does that itself. 1 for a window drawn inside the window of Graphics.
+	float bb_window_scale(int32_t handle) {
+		gadget* g = need_kind(handle, K_WINDOW, "WindowScale");
+		return g->surface ? bb_gui_window_display_scale(g->surface) : 1.0f;
+	}
 
-void bb_enable_menu(int32_t handle)
-{
-	need_menu(handle, "EnableMenu")->enabled = true;
-	dirty();
-}
+	// WindowScaling: 1 (the default) has the runtime scale the windows by their display, 0 leaves them as many pixels as the
+	// program says and lets it scale by itself with WindowScale.
+	void bb_window_scaling(int32_t mode) {
+		bb_gui_scaling(mode != 0 ? 1 : 0);
+	}
 
-void bb_disable_menu(int32_t handle)
-{
-	need_menu(handle, "DisableMenu")->enabled = false;
-	dirty();
-}
+	int32_t bb_window_menu(int32_t handle) {
+		need_kind(handle, K_WINDOW, "WindowMenu");
+		return window_menu_root(handle);
+	}
 
-int32_t bb_menu_checked(int32_t handle)
-{
-	return need_menu(handle, "MenuChecked")->checked ? 1 : 0;
-}
+	// What the computer did with a window of the GUI (input/keyboard_mouse.cpp): 1 moved it to a, b; 2 sized it to a by b; 3 was asked to
+	// close it; 4 gave it the focus; 5 took the focus; 6 minimized it; 7 maximized it; 8 restored it; 9 the mouse came in; 10 it left;
+	// 11 scales it differently now. The program is told the way BlitzPlus tells: $801 and $802 for the shape, $803 for the close box,
+	// $804 for the focus. Places and sizes are in the units of the program, whatever the display scales them by.
+	void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b) {
+		int handle = gadget_of_surface(window);
+		gadget* g = gadget_of(handle);
+		if (!g) {
+			return;
+		}
+		// The window of a requester is not the program's, which gets no events for it and keeps its active window. Its close box cancels.
+		bool own = requester_window(handle);
+		if (own && ((kind == 3) || (kind == 4))) {
+			if (kind == 3) {
+				cancel_requester();
+			}
+			return;
+		}
+		switch (kind) {
+		case 1:
+			if ((g->shape.x != a) || (g->shape.y != b)) {
+				g->shape.x = a;
+				g->shape.y = b;
+				if (!g->minimized && !g->maximized) {
+					lock_layout(*g);
+				}
+				if (g->visible && !own) {
+					post_to(event_window_move, handle, 0, a, b);
+				}
+				dirty();
+			}
+			break;
+		case 2:
+			if ((g->shape.w != a) || (g->shape.h != b)) {
+				g->shape.w = a > 0 ? a : 1;
+				g->shape.h = b > 0 ? b : 1;
+				update_client(handle);
+				if (!g->minimized && !g->maximized) {
+					lock_layout(*g);
+				}
+				if (g->visible && !own) {
+					post_to(event_window_size, handle, 0, g->shape.w, g->shape.h);
+				}
+				dirty();
+			}
+			break;
+		case 3:
+			post_to(event_window_close, handle, 0);
+			break;
+		case 4:
+			set_active_window(handle, true);
+			break;
+		case 6:
+			if (!g->minimized && !g->maximized) {
+				g->restore = g->shape;
+			}
+			g->minimized = true;
+			g->maximized = false;
+			dirty();
+			break;
+		case 7:
+			if (!g->minimized && !g->maximized) {
+				g->restore = g->shape;
+			}
+			g->minimized = false;
+			g->maximized = true;
+			dirty();
+			break;
+		case 8:
+			g->minimized = g->maximized = false;
+			dirty();
+			break;
+		case 11:
+			// Another display, another scale (or WindowScaling changed): the window keeps its size in the units of the program, so
+			// its size in those of the computer changes, and its gadgets are drawn again at the new scale. The program is told the
+			// scale of the display in percent, for when it scales by itself.
+			if (!g->minimized && !g->maximized) {
+				bb_gui_window_set_shape(g->surface, g->shape.x, g->shape.y, g->shape.w, g->shape.h);
+			}
+			if (g->visible && !own) {
+				post_to(event_window_scale, handle, int(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
+			}
+			dirty();
+			break;
+		default:
+			break;
+		}
+	}
 
-int32_t bb_menu_enabled(int32_t handle)
-{
-	return need_menu(handle, "MenuEnabled")->enabled ? 1 : 0;
-}
+	////////////////////////////////////////////////////////////////////////////////
+	// Menus
+	////////////////////////////////////////////////////////////////////////////////
+	static menu* need_menu(int32_t handle, const char* what) {
+		menu* m = menu_of(handle);
+		if (!m) {
+			char message[128];
+			snprintf(message, sizeof(message), "%s: the menu does not exist.", what);
+			gui_error(message);
+		}
+		return m;
+	}
 
-const char* bb_menu_text(int32_t handle)
-{
-	return string_result(need_menu(handle, "MenuText")->text);
-}
+	int32_t bb_create_menu(const char* text, int32_t tag, int32_t parent) {
+		menu* p = need_menu(parent, "CreateMenu");
+		int handle;
+		menu* m = new_menu(&handle);
+		m->text = copy_string(text);
+		m->tag = tag;
+		m->parent = parent;
+		p->kids.push(handle);
+		dirty();
+		return handle;
+	}
+
+	void bb_set_menu_text(int32_t handle, const char* text) {
+		set_string(need_menu(handle, "SetMenuText")->text, text);
+		dirty();
+	}
+
+	void bb_check_menu(int32_t handle) {
+		need_menu(handle, "CheckMenu")->checked = true;
+		dirty();
+	}
+
+	void bb_uncheck_menu(int32_t handle) {
+		need_menu(handle, "UncheckMenu")->checked = false;
+		dirty();
+	}
+
+	void bb_enable_menu(int32_t handle) {
+		need_menu(handle, "EnableMenu")->enabled = true;
+		dirty();
+	}
+
+	void bb_disable_menu(int32_t handle) {
+		need_menu(handle, "DisableMenu")->enabled = false;
+		dirty();
+	}
+
+	int32_t bb_menu_checked(int32_t handle) {
+		return need_menu(handle, "MenuChecked")->checked ? 1 : 0;
+	}
+
+	int32_t bb_menu_enabled(int32_t handle) {
+		return need_menu(handle, "MenuEnabled")->enabled ? 1 : 0;
+	}
+
+	const char* bb_menu_text(int32_t handle) {
+		return string_result(need_menu(handle, "MenuText")->text);
+	}
 }
