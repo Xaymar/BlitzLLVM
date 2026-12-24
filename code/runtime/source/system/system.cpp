@@ -600,7 +600,10 @@ extern "C" {
 		process_pipes* pipes = new process_pipes();
 #if defined(_WIN32)
 		SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
-		HANDLE our_in = nullptr, program_out = nullptr, program_in = nullptr, our_out = nullptr;
+		HANDLE our_in = nullptr;
+		HANDLE program_out = nullptr;
+		HANDLE program_in = nullptr;
+		HANDLE our_out = nullptr;
 		if (!CreatePipe(&our_in, &program_out, &security, 0)) {
 			delete pipes;
 			return 0;
@@ -612,7 +615,8 @@ extern "C" {
 			return 0;
 		}
 		bool separate = (flags & process_separate_errors) != 0;
-		HANDLE our_errors = nullptr, program_errors = nullptr;
+		HANDLE our_errors = nullptr;
+		HANDLE program_errors = nullptr;
 		if (separate && !CreatePipe(&our_errors, &program_errors, &security, 0)) {
 			CloseHandle(our_in);
 			CloseHandle(program_out);
@@ -682,7 +686,8 @@ extern "C" {
 			delete pipes;
 			return 0;
 		}
-		int to_program[2], from_program[2];
+		int to_program[2];
+		int from_program[2];
 		if (pipe(to_program) < 0) {
 			delete pipes;
 			return 0;
@@ -1010,7 +1015,9 @@ extern "C" {
 			case FILE_TYPE_CHAR:
 				return std_console_available(state->system);
 			case FILE_TYPE_DISK: {
-				LARGE_INTEGER size = {}, here = {}, zero = {};
+				LARGE_INTEGER size = {};
+				LARGE_INTEGER here = {};
+				LARGE_INTEGER zero = {};
 				if (GetFileSizeEx(state->system, &size) && SetFilePointerEx(state->system, zero, &here, FILE_CURRENT)) {
 					int64_t left = size.QuadPart - here.QuadPart;
 					return int32_t(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));

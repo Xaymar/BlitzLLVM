@@ -33,7 +33,11 @@ namespace bb::system::events {
 	static constexpr int event_timer_tick = 0x4001;
 
 	struct event {
-		int kind = 0, data = 0, x = 0, y = 0, z = 0;
+		int kind = 0;
+		int data = 0;
+		int x = 0;
+		int y = 0;
+		int z = 0;
 		int source = 0;
 	};
 
@@ -41,7 +45,8 @@ namespace bb::system::events {
 
 	struct queue {
 		event items[queue_size];
-		unsigned put = 0, get = 0;
+		unsigned put = 0;
+		unsigned get = 0;
 
 		bool empty() const {
 			return put == get;
@@ -126,12 +131,15 @@ namespace bb::system::events {
 		}
 	};
 
-	static queue normal, idle; // The ticks of timers wait in the second, so that they don't hold anything else up.
+	// The ticks of timers wait in the second, so that they don't hold anything else up.
+	static queue normal;
+	static queue idle;
 	static event current;
 	static bool used = false; // Whether the program has asked for events, in which case closing the window is one.
 
 	struct hotkey {
-		int scan = 0, mod = 0;
+		int scan = 0;
+		int mod = 0;
 		event ev;
 	};
 
