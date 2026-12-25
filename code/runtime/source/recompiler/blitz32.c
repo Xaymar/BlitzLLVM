@@ -113,7 +113,8 @@ static uint32_t size_class(uint32_t size, uint32_t* capacity) {
 		*capacity = c * 8;
 		return c;
 	}
-	uint32_t c = 33, cap = 512;
+	uint32_t c = 33;
+	uint32_t cap = 512;
 	while (cap < size) {
 		cap <<= 1;
 		c++;
@@ -642,7 +643,8 @@ static void obj_text(uint32_t obj, char** text, size_t* length, size_t* cap) {
 
 uint32_t bb32_obj_to_str(uint32_t obj) {
 	char* text = NULL;
-	size_t length = 0, cap = 0;
+	size_t length = 0;
+	size_t cap = 0;
 	text_append(&text, &length, &cap, "", 0);
 	obj_text(obj, &text, &length, &cap);
 	uint32_t str = string_alloc(bb_copy(text, length), length);
