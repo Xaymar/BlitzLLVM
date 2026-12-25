@@ -444,7 +444,7 @@ namespace bb::gfx {
 #if defined(BB_TEST_HOOKS)
 		push_test_events();
 #endif
-		while (bb::wnd::poll_event(&event)) {
+		while (blitzllvm::runtime::wnd::poll_event(&event)) {
 			// What happens to a window besides the one of Graphics is that window's. A window of the GUI tells its gadget; the mouse
 			// and keys in one are the program's as well, at the place of the window on the desktop of the GUI.
 			int32_t gui_window = 0;
@@ -780,7 +780,7 @@ namespace bb::gfx {
 		// When the program stops putting the mouse back, it is let go and put where the program thinks it is.
 		if (g.input.mouse_relative && (SDL_GetTicks() - g.input.mouse_move_tick > 300)) {
 			g.input.mouse_relative = false;
-			bb::wnd::set_relative_mouse_mode(surface().window, false);
+			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, false);
 			float wx = 0;
 			float wy = 0;
 			buffer_to_window(float(g.input.mouse_position.x), float(g.input.mouse_position.y), &wx, &wy);
@@ -870,7 +870,7 @@ namespace bb::gfx {
 		apply_mouse_lock();
 		bb_apply_pointer();
 		while (g.auto_suspend && surface().suspended && surface().window && !g.offscreen && !extra_surface_focused()) {
-			bb::wnd::wait_event(50);
+			blitzllvm::runtime::wnd::wait_event(50);
 			drain();
 		}
 	}
@@ -983,7 +983,7 @@ extern "C" {
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "1"); // Asking for the speed does not hide the pointer.
-			bb::wnd::set_relative_mouse_mode(surface().window, true);
+			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
 		}
 	}
 
@@ -1055,12 +1055,12 @@ extern "C" {
 		if (g.created && g.headless) {
 			return 0;
 		}
-		if (!bb::wnd::init(SDL_INIT_VIDEO)) {
+		if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
 			return 0;
 		}
 		const char* driver = SDL_GetCurrentVideoDriver();
 		bool ok = driver && SDL_strcmp(driver, "dummy") && SDL_strcmp(driver, "offscreen") && SDL_HasMouse();
-		bb::wnd::quit(SDL_INIT_VIDEO);
+		blitzllvm::runtime::wnd::quit(SDL_INIT_VIDEO);
 		return ok ? 1 : 0;
 	}
 
@@ -1092,7 +1092,7 @@ extern "C" {
 			g.input.mouse_relative = true;
 			g.input.mouse_dx = g.input.mouse_dy = 0;
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "0");
-			bb::wnd::set_relative_mouse_mode(surface().window, true);
+			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
 		}
 		g.input.mouse_px = float(x);
 		g.input.mouse_py = float(y);
@@ -1137,13 +1137,13 @@ extern "C" {
 		if (want == SDL_CursorVisible()) {
 			return;
 		}
-		bb::wnd::set_cursor_visible(want);
+		blitzllvm::runtime::wnd::set_cursor_visible(want);
 #if defined(BB_TEST_HOOKS)
 		if (const char* path = bb_env("BLITZLLVM_TEST_POINTER")) {
 			// Test hook: if SDL shows the pointer, and if the thread that changed it owns the windows (on Windows the change is lost
 			// otherwise), as two numbers in the named file.
 			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "%d %d", SDL_CursorVisible() ? 1 : 0, bb::wnd::cursor_changed_by_owner() ? 1 : 0);
+				fprintf(file, "%d %d", SDL_CursorVisible() ? 1 : 0, blitzllvm::runtime::wnd::cursor_changed_by_owner() ? 1 : 0);
 				fclose(file);
 			}
 		}
@@ -1316,7 +1316,7 @@ extern "C" {
 			cursors[id] = SDL_CreateSystemCursor(kinds[id]);
 		}
 		if (cursors[id]) {
-			bb::wnd::set_cursor(cursors[id]);
+			blitzllvm::runtime::wnd::set_cursor(cursors[id]);
 		}
 		bb_apply_pointer();
 	}

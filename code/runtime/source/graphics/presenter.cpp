@@ -296,8 +296,8 @@ namespace bb::gfx {
 				SDL_BroadcastCondition(p->cond);
 			}
 			// Only where there is a picture to show at the new size.
-			bool wait = bb::wnd::on_thread() && (w > 0) && (h > 0) && ((p->showing >= 0) || (p->ready >= 0));
-			bool drawn = !bb::wnd::program_waiting(); // Whether the program can draw a picture of the new size meanwhile.
+			bool wait = blitzllvm::runtime::wnd::on_thread() && (w > 0) && (h > 0) && ((p->showing >= 0) || (p->ready >= 0));
+			bool drawn = !blitzllvm::runtime::wnd::program_waiting(); // Whether the program can draw a picture of the new size meanwhile.
 			uint64_t limit = 2 * p->period_ns;
 			limit = (limit < 20000000ull) ? 20000000ull : ((limit > 50000000ull) ? 50000000ull : limit);
 			uint64_t until = SDL_GetTicksNS() + limit;
@@ -309,7 +309,7 @@ namespace bb::gfx {
 				SDL_WaitConditionTimeout(p->cond, p->mutex, 1);
 				// Making a swapchain can send a message to the window (Direct3D does), which this thread has to take, or both would wait.
 				SDL_UnlockMutex(p->mutex);
-				bb::wnd::handle_sent_messages();
+				blitzllvm::runtime::wnd::handle_sent_messages();
 				SDL_LockMutex(p->mutex);
 			}
 			SDL_UnlockMutex(p->mutex);
@@ -609,7 +609,7 @@ namespace bb::gfx {
 
 		// Resized again the way a gadget is, and the program then does nothing at all: it does not look at the events. The thread
 		// of the window still shows the last picture at the new size (it used to wait for the program to make the swapchain).
-		bb::wnd::set_window_size(A->window, 320, 220);
+		blitzllvm::runtime::wnd::set_window_size(A->window, 320, 220);
 		resize_start = SDL_GetTicks();
 		while ((SDL_GetTicks() - resize_start < 3000) && (shown_width(*A) != 320)) {
 			SDL_Delay(1);

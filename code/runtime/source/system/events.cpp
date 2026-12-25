@@ -20,6 +20,7 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 #include <string.h>
+#include "core/namespace_bridge.hpp"
 
 extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -28,7 +29,7 @@ extern "C" {
 	void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks));
 }
 
-namespace bb::system::events {
+namespace blitzllvm::runtime::system::events {
 	// What kinds of events there are. The high digits say what group a kind is in, which FlushEvents can use.
 	static constexpr int event_timer_tick = 0x4001;
 
@@ -171,9 +172,9 @@ namespace bb::system::events {
 		}
 		return idle.next(out, remove);
 	}
-} // namespace bb::system::events
+} // namespace blitzllvm::runtime::system::events
 
-using namespace bb::system::events;
+using namespace blitzllvm::runtime::system::events;
 
 extern "C" {
 

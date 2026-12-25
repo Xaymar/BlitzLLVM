@@ -122,7 +122,7 @@ namespace blitzllvm::runtime::input::joystick {
 			return;
 		}
 		scanned = true;
-		if (!g.created || g.headless || !bb::wnd::init(SDL_INIT_JOYSTICK)) {
+		if (!g.created || g.headless || !blitzllvm::runtime::wnd::init(SDL_INIT_JOYSTICK)) {
 			return;
 		}
 		int count = 0;

@@ -18,6 +18,7 @@
 #include <mutex>
 #include <string>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 
 #if defined(_WIN32)
 	#ifndef WIN32_LEAN_AND_MEAN
@@ -29,7 +30,7 @@
 	#include <windows.h>
 #endif
 
-namespace bb::wnd {
+namespace blitzllvm::runtime::wnd {
 	struct job {
 		void (*function)(void*);
 		void* data;
@@ -236,4 +237,4 @@ namespace bb::wnd {
 		}
 		SDL_Delay(Uint32(milliseconds < 5 ? milliseconds : 5));
 	}
-} // namespace bb::wnd
+} // namespace blitzllvm::runtime::wnd

@@ -50,7 +50,7 @@ namespace bb::gfx::info {
 			return;
 		}
 		modes_listed = true;
-		if (!g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && bb::wnd::init(SDL_INIT_VIDEO)) {
+		if (!g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
 			int count = 0;
 			SDL_DisplayMode** display = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
 			for (int i = 0; display && (i < count); i++) {

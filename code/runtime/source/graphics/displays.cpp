@@ -106,7 +106,7 @@ namespace bb::gfx::display_list {
 		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) && !getenv("SDL_VIDEO_DRIVER")) {
 			SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
 		}
-		if (bb::wnd::init(SDL_INIT_VIDEO)) {
+		if (blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
 			int count = 0;
 			SDL_DisplayID* ids = SDL_GetDisplays(&count);
 			SDL_DisplayID main = SDL_GetPrimaryDisplay();

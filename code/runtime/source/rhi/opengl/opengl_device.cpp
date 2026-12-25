@@ -2213,7 +2213,7 @@ namespace bb::rhi::opengl {
 
 	static void create_context() {
 		using namespace gfx;
-		glc.helper = bb::wnd::create_window("", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+		glc.helper = blitzllvm::runtime::wnd::create_window("", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
 		glc.context = glc.helper ? SDL_GL_CreateContext(glc.helper) : nullptr;
 		if (!glc.context) {
 			char message[512];
@@ -2421,7 +2421,7 @@ namespace bb::rhi::opengl {
 			SDL_GL_DestroyContext(glc.context);
 		}
 		if (glc.helper) {
-			bb::wnd::destroy_window(glc.helper);
+			blitzllvm::runtime::wnd::destroy_window(glc.helper);
 		}
 		glc = gl_state();
 		buffer_sizes.clear();

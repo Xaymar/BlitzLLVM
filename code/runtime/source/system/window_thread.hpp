@@ -22,11 +22,11 @@
 // =0 turns it off on Windows.
 
 #pragma once
-
 #include <SDL3/SDL.h>
 #include <utility>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::wnd {
+namespace blitzllvm::runtime::wnd {
 	// True if the windows belong to the thread of the window system.
 	bool enabled();
 
@@ -84,4 +84,4 @@ namespace bb::wnd {
 	// The next event the thread of the window system has queued, like SDL_PollEvent, and a wait of up to the milliseconds for one to come.
 	bool poll_event(SDL_Event* event);
 	void wait_event(int milliseconds);
-} // namespace bb::wnd
+} // namespace blitzllvm::runtime::wnd
