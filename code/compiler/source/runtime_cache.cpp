@@ -111,7 +111,14 @@ namespace blitz::runtime_cache {
 				uint32_t s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
 				w[i] = w[i - 16] + s0 + w[i - 7] + s1;
 			}
-			uint32_t a = state[0], b = state[1], c = state[2], d = state[3], e = state[4], f = state[5], g = state[6], h = state[7];
+			uint32_t a = state[0];
+			uint32_t b = state[1];
+			uint32_t c = state[2];
+			uint32_t d = state[3];
+			uint32_t e = state[4];
+			uint32_t f = state[5];
+			uint32_t g = state[6];
+			uint32_t h = state[7];
 			for (int i = 0; i < 64; i++) {
 				uint32_t t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
 				uint32_t t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
