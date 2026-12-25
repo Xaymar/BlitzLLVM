@@ -39,7 +39,8 @@ namespace bb::collision {
 
 	// Box that is around the entity in the world.
 	box3 world_bounds(entity const & e, matrix4x4 const & m) {
-		box3 local = local_bounds(e), result;
+		box3 local = local_bounds(e);
+		box3 result;
 		if (local.empty) {
 			return result;
 		}
@@ -78,7 +79,8 @@ namespace bb::collision {
 		if (d < 0) {
 			return false;
 		}
-		float t1 = (-b + sqrtf(d)) / (2 * a), t2 = (-b - sqrtf(d)) / (2 * a);
+		float t1 = (-b + sqrtf(d)) / (2 * a);
+		float t2 = (-b - sqrtf(d)) / (2 * a);
 		float t = t1 < t2 ? t1 : t2;
 		if (t > c.time) {
 			return false;
@@ -98,7 +100,8 @@ namespace bb::collision {
 			return en * p.x + axis_j * p.y + pn * p.z;
 		};
 
-		vector3 sv = to_edge(line.o - v0), dv = to_edge(line.o + line.d - v0);
+		vector3 sv = to_edge(line.o - v0);
+		vector3 dv = to_edge(line.o + line.d - v0);
 		line3 l = {sv, dv - sv};
 		// The cylinder around the edge...
 		float a = l.d.x * l.d.x + l.d.z * l.d.z;
@@ -111,12 +114,14 @@ namespace bb::collision {
 		if (d < 0) {
 			return false;
 		}
-		float t1 = (-b + sqrtf(d)) / (2 * a), t2 = (-b - sqrtf(d)) / (2 * a);
+		float t1 = (-b + sqrtf(d)) / (2 * a);
+		float t2 = (-b - sqrtf(d)) / (2 * a);
 		float t = t1 < t2 ? t1 : t2;
 		if (t > c.time) {
 			return false;
 		}
-		vector3 i = at(l, t), p = {};
+		vector3 i = at(l, t);
+		vector3 p = {};
 		if (i.y > length(v1 - v0)) {
 			return false; // Above the cylinder.
 		}
@@ -155,7 +160,9 @@ namespace bb::collision {
 		if (t > c.time) {
 			return false;
 		}
-		plane3 p0 = plane_of(v0 + p.n, v1, v0), p1 = plane_of(v1 + p.n, v2, v1), p2 = plane_of(v2 + p.n, v0, v2);
+		plane3 p0 = plane_of(v0 + p.n, v1, v0);
+		plane3 p1 = plane_of(v1 + p.n, v2, v1);
+		plane3 p2 = plane_of(v2 + p.n, v0, v2);
 		vector3 i = at(line, t);
 		if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0)) {
 			return hit_update(c, line, t, p.n);
@@ -173,7 +180,10 @@ namespace bb::collision {
 		static const int quads[] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
 		bool hit = false;
 		for (int n = 0; n < 24; n += 4) {
-			vector3 v0 = corners[quads[n]], v1 = corners[quads[n + 1]], v2 = corners[quads[n + 2]], v3 = corners[quads[n + 3]];
+			vector3 v0 = corners[quads[n]];
+			vector3 v1 = corners[quads[n + 1]];
+			vector3 v2 = corners[quads[n + 2]];
+			vector3 v3 = corners[quads[n + 3]];
 			plane3 p = plane_of(v0, v1, v2);
 			if (dot(p.n, line.d) >= 0) {
 				continue;
@@ -183,7 +193,10 @@ namespace bb::collision {
 			if (t > c.time) {
 				return false;
 			}
-			plane3 p0 = plane_of(v0 + p.n, v1, v0), p1 = plane_of(v1 + p.n, v2, v1), p2 = plane_of(v2 + p.n, v3, v2), p3 = plane_of(v3 + p.n, v0, v3);
+			plane3 p0 = plane_of(v0 + p.n, v1, v0);
+			plane3 p1 = plane_of(v1 + p.n, v2, v1);
+			plane3 p2 = plane_of(v2 + p.n, v3, v2);
+			plane3 p3 = plane_of(v3 + p.n, v0, v3);
 			vector3 i = at(line, t);
 			if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0) && (p3.distance(i) >= 0)) {
 				hit |= hit_update(c, line, t, p.n);
@@ -207,7 +220,8 @@ namespace bb::collision {
 			return false;
 		}
 		float root = sqrtf(determinant);
-		float r1 = (-b - root) / (2 * a), r2 = (-b + root) / (2 * a);
+		float r1 = (-b - root) / (2 * a);
+		float r2 = (-b + root) / (2 * a);
 		if (r1 > r2) {
 			float t = r1;
 			r1 = r2;
@@ -226,7 +240,9 @@ namespace bb::collision {
 
 	// Ray against a triangle, with the length of the direction as the range. Returns the time in [0, 1].
 	bool ray_triangle(vector3 origin, vector3 direction, vector3 a, vector3 b, vector3 c, float& t) {
-		vector3 e1 = b - a, e2 = c - a, p = cross(direction, e2);
+		vector3 e1 = b - a;
+		vector3 e2 = c - a;
+		vector3 p = cross(direction, e2);
 		float det = dot(e1, p);
 		if (fabsf(det) < 1e-12f) {
 			return false;
@@ -249,7 +265,10 @@ namespace bb::collision {
 	// Ray (or sphere with a radius) against a sphere. Time in [0, 1].
 	bool ray_sphere(vector3 origin, vector3 direction, vector3 center, float radius, float& t) {
 		vector3 d = origin - center;
-		float a = dot(direction, direction), b = 2 * dot(direction, d), c = dot(d, d) - radius * radius, root;
+		float a = dot(direction, direction);
+		float b = 2 * dot(direction, d);
+		float c = dot(d, d) - radius * radius;
+		float root;
 		if (c <= 0) {
 			t = 0;
 			return true;
@@ -268,9 +287,12 @@ using namespace bb::collision;
 extern "C" {
 	// Do the polygons of the two meshes touch?
 	int32_t bb_meshes_intersect(int32_t first, int32_t second) {
-		entity *a = need(first, "MeshesIntersect"), *b = need(second, "MeshesIntersect");
-		matrix4x4 ma = world_matrix(first), mb = world_matrix(second);
-		box3 wa = world_bounds(*a, ma), wb = world_bounds(*b, mb);
+		entity* a = need(first, "MeshesIntersect");
+		entity* b = need(second, "MeshesIntersect");
+		matrix4x4 ma = world_matrix(first);
+		matrix4x4 mb = world_matrix(second);
+		box3 wa = world_bounds(*a, ma);
+		box3 wb = world_bounds(*b, mb);
 		if (!wa.overlaps(wb)) {
 			return 0;
 		}

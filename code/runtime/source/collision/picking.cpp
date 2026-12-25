@@ -25,7 +25,8 @@ namespace bb::collision {
 			vector3 point = {};
 			vector3 normal = {};
 			float time = 0;
-			int surface = 0, triangle = 0;
+			int surface = 0;
+			int triangle = 0;
 			int surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
 		};
 
@@ -34,7 +35,9 @@ namespace bb::collision {
 		// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
 		// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
 		static struct polygon_memory {
-			int entity = 0, surface = 0, triangle = 65535;
+			int entity = 0;
+			int surface = 0;
+			int triangle = 65535;
 		} remembered;
 
 		// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
@@ -76,7 +79,8 @@ namespace bb::collision {
 					continue;
 				}
 				matrix4x4 m = world_matrix(handle);
-				int surface = hit.surface, triangle = hit.triangle;
+				int surface = hit.surface;
+				int triangle = hit.triangle;
 				if (hit_entity(hit, {origin, direction}, radius, *e, m, e->pick_mode)) {
 					if (e->pick_mode == 2) {
 						memory.entity = handle;
@@ -157,9 +161,12 @@ extern "C" {
 
 	// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
 	BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
-		const int32_t source = handle, destination = other_handle;
-		matrix4x4 a = world_matrix(source), b = world_matrix(destination);
-		vector3 from = {a[12], a[13], a[14]}, to = {b[12], b[13], b[14]};
+		const int32_t source = handle;
+		const int32_t destination = other_handle;
+		matrix4x4 a = world_matrix(source);
+		matrix4x4 b = world_matrix(destination);
+		vector3 from = {a[12], a[13], a[14]};
+		vector3 to = {b[12], b[13], b[14]};
 		pick p = find_pick(from, to - from, 0, source, destination, true);
 		return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
 	}
