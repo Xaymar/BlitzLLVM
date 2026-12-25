@@ -8,7 +8,7 @@
 #include <vector>
 #include "config.hpp"
 
-namespace blitz::tidy {
+namespace blitzllvm::tools::tidy {
 	/** A finding that was left in the file, either because its rule only reports or because it can't be fixed safely. */
 	struct report {
 		std::string rule;
@@ -32,4 +32,4 @@ namespace blitz::tidy {
 
 	/** Fixes the program in `text`, which is the contents of cfg.file (used to find what it includes). */
 	result run(std::string const & text, config const & cfg);
-} // namespace blitz::tidy
+} // namespace blitzllvm::tools::tidy

@@ -29,8 +29,8 @@
 
 using namespace blitzllvm::frontend;
 
-namespace blitz::tidy::engine {
-	namespace tidy = blitz::tidy;
+namespace blitzllvm::tools::tidy::engine {
+	namespace tidy = blitzllvm::tools::tidy;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Text
@@ -926,11 +926,11 @@ namespace blitz::tidy::engine {
 		}
 		return all;
 	}
-} // namespace blitz::tidy::engine
+} // namespace blitzllvm::tools::tidy::engine
 
-using namespace blitz::tidy::engine;
+using namespace blitzllvm::tools::tidy::engine;
 
-blitz::tidy::result blitz::tidy::run(std::string const & text, config const & cfg) {
+blitzllvm::tools::tidy::result blitzllvm::tools::tidy::run(std::string const & text, config const & cfg) {
 	result res;
 	res.text = text;
 
