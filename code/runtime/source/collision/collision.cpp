@@ -1555,7 +1555,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index) {
-		bb::entity* e = bb::scene::need_p(typed, "CollisionEntity");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "CollisionEntity");
 		return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
 	}
 
@@ -1594,7 +1594,7 @@ extern "C" {
 		if (!hit || (uint32_t(c.surface) > hit->surfaces.size)) {
 			return 0;
 		}
-		return bb::scene::surface_handle(hit->surfaces[uint32_t(c.surface) - 1]);
+		return blitzllvm::runtime::scene::surface_handle(hit->surfaces[uint32_t(c.surface) - 1]);
 	}
 
 	BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) {
@@ -1617,7 +1617,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type) {
-		bb::entity* e = bb::scene::need_p(typed, "EntityCollided");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityCollided");
 		return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
 	}
 }

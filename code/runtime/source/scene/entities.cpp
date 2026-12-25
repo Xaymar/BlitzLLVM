@@ -30,12 +30,13 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uns
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
 extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
 
@@ -79,7 +80,7 @@ namespace bb {
 
 bb::entity_slot_range bb::entity_slots;
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 
 	static uint32_t first_free = 0; // No slot below this is free.
 	static buffer<cull_record> cull_records; // What the renderer remembers of each entity to cull it, see cull_record.
@@ -685,7 +686,7 @@ namespace bb::scene {
 		}
 		return handle;
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 ////////////////////////////////////////////////////////////////////////////////
 // Shared with the renderer
@@ -800,7 +801,7 @@ bb::cull_record& bb::cull_record_of(int handle) {
 	return cull_records[uint32_t(handle) - 1];
 }
 
-matrix3x3 const & bb::scene::entity_rotation(int handle, entity const & e) {
+matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int handle, entity const & e) {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		c.rotation = turn::matrix(e.rotation);
@@ -810,7 +811,7 @@ matrix3x3 const & bb::scene::entity_rotation(int handle, entity const & e) {
 	return c.rotation;
 }
 
-float bb::scene::entity_local_angle(int handle, entity const & e, int axis) {
+float blitzllvm::runtime::scene::entity_local_angle(int handle, entity const & e, int axis) {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		entity_rotation(handle, e);
@@ -823,7 +824,7 @@ float bb::scene::entity_local_angle(int handle, entity const & e, int axis) {
 	return angle;
 }
 
-quaternion bb::scene::world_turn(int handle) {
+quaternion blitzllvm::runtime::scene::world_turn(int handle) {
 	entity* e = get_entity(handle);
 	if (!e) {
 		return quaternion::identity();
@@ -831,11 +832,11 @@ quaternion bb::scene::world_turn(int handle) {
 	return e->parent ? turn::product(world_turn(e->parent), e->rotation) : e->rotation;
 }
 
-void bb::scene::set_world_turn(entity& e, quaternion q) {
+void blitzllvm::runtime::scene::set_world_turn(entity& e, quaternion q) {
 	e.rotation = turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
-namespace bb::scene::entities {
+namespace blitzllvm::runtime::scene::entities {
 	// The world matrix of an entity, from the cache if nothing it is made of changed. stamp is that of the matrix, or 0 if it can't be
 	// kept (the entity or one of its parents is between two captures, see local_tweened); then the matrix is in scratch.
 	static matrix4x4 const & cached_world(int handle, uint64_t& stamp, matrix4x4& scratch) {
@@ -873,9 +874,9 @@ namespace bb::scene::entities {
 		}
 		return out;
 	}
-} // namespace bb::scene::entities
+} // namespace blitzllvm::runtime::scene::entities
 
-using namespace bb::scene::entities;
+using namespace blitzllvm::runtime::scene::entities;
 
 matrix4x4 bb::world_matrix(int handle) {
 	uint64_t stamp;
@@ -883,12 +884,12 @@ matrix4x4 bb::world_matrix(int handle) {
 	return cached_world(handle, stamp, scratch);
 }
 
-matrix4x4 const & bb::scene::world_matrix_of(int handle, matrix4x4& scratch) {
+matrix4x4 const & blitzllvm::runtime::scene::world_matrix_of(int handle, matrix4x4& scratch) {
 	uint64_t stamp;
 	return cached_world(handle, stamp, scratch);
 }
 
-namespace bb::scene::entities {
+namespace blitzllvm::runtime::scene::entities {
 	// Whether an entity and all of its parents are shown, for each entity (handle - 1) that was a parent during a scan of
 	// for_each_visible: the number of that scan times two, plus 1 if shown. Usually everything hangs off a few parents (a scene pivot,
 	// a level, a model), so working this out again for every entity would read the same few parents over and over, each far from
@@ -937,9 +938,9 @@ namespace bb::scene::entities {
 		}
 		return shown;
 	}
-} // namespace bb::scene::entities
+} // namespace blitzllvm::runtime::scene::entities
 
-namespace bb::scene::entities {
+namespace blitzllvm::runtime::scene::entities {
 	// Whether the entity (handle - 1) and all of its parents are shown, from entity_links alone.
 	static __attribute__((always_inline)) inline bool links_shown(uint32_t index, uint32_t scan) {
 		const uint32_t link = entity_links[index];
@@ -964,7 +965,7 @@ namespace bb::scene::entities {
 			bb_runtime_error("Internal error: the parent or the visibility of an entity changed without the scene being told.");
 		}
 	}
-} // namespace bb::scene::entities
+} // namespace blitzllvm::runtime::scene::entities
 
 void bb::set_entity_hidden(int handle, bool hidden) {
 	entity_slot(uint32_t(handle) - 1)->hidden = hidden;
@@ -1297,7 +1298,7 @@ extern "C" {
 	}
 
 	extern "C" void bb_entity_parent_p(bb_handle_header* typed, bb_handle_header* parent, int32_t global) {
-		bb::entity* e = bb::scene::need_p(typed, "EntityParent");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityParent");
 		bb_entity_parent_of(e, e->self, bb_entity_maybe(parent, "EntityParent"), global);
 	}
 
@@ -1332,7 +1333,7 @@ extern "C" {
 		}
 	}
 
-	namespace bb::scene::entities {
+	namespace blitzllvm::runtime::scene::entities {
 		// turn::from_angles, remembering the angles it was last given: games turn many entities by the same angles each frame (TurnEntity e,
 		// 0, speed, 0), which then cost no sine or cosine. A frame often has a few such angles (the player turns by one, the camera is set to
 		// another), so the turns of the last angles are kept in a small table, one place for each set of angles (picked by their bits). The
@@ -1375,7 +1376,7 @@ extern "C" {
 			}
 			return entry;
 		}
-	} // namespace bb::scene::entities
+	} // namespace blitzllvm::runtime::scene::entities
 
 	// Like the original: the angles become a quaternion (rotationQuat), which is the entity's rotation, or its rotation in the world.
 	BB_ENTITY_COMMAND(void, bb_rotate_entity, "RotateEntity", (float pitch, float yaw, float roll, int32_t global), (pitch, yaw, roll, global)) {
@@ -1551,7 +1552,7 @@ extern "C" {
 	}
 
 	extern "C" void bb_point_entity_p(bb_handle_header* typed, bb_handle_header* target, float roll) {
-		bb::entity* e = bb::scene::need_p(typed, "PointEntity");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "PointEntity");
 		bb_point_entity_of(e, e->self, bb_entity_need(target, "PointEntity"), roll);
 	}
 
@@ -1595,7 +1596,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_copy_entity_p(bb_handle_header* typed, bb_handle_header* parent) {
-		bb::entity* e = bb::scene::need_p(typed, "CopyEntity");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "CopyEntity");
 		return bb_entity_handle(bb_copy_entity_of(e, e->self, bb_entity_maybe(parent, "CopyEntity")));
 	}
 

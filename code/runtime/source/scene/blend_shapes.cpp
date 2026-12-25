@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/internal.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 
@@ -270,9 +271,9 @@ namespace bb {
 } // namespace bb
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
-namespace bb::shape_blending {
+namespace blitzllvm::runtime::shape_blending {
 	static blend_target& need_target(surface& s, int32_t shape, const char* what) {
 		if (!s.blend || (shape < 0) || (size_t(shape) >= s.blend->shapes->targets.size())) {
 			char message[128];
@@ -313,9 +314,9 @@ namespace bb::shape_blending {
 			blend_changed(*s);
 		}
 	}
-} // namespace bb::shape_blending
+} // namespace blitzllvm::runtime::shape_blending
 
-using namespace bb::shape_blending;
+using namespace blitzllvm::runtime::shape_blending;
 
 extern "C" {
 	// AddBlendShape(surface, name$): a new blend shape of the surface, which does not move any vertex yet. Its index, from 0; the index of the

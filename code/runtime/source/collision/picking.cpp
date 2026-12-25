@@ -156,7 +156,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range) {
-		bb::entity* e = bb::scene::need_p(typed, "EntityPick");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityPick");
 		return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
 	}
 
@@ -210,7 +210,7 @@ extern "C" {
 		if (!e || (uint32_t(last_pick.surface) > e->surfaces.size)) {
 			return 0;
 		}
-		return bb::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
+		return blitzllvm::runtime::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
 	}
 
 	int32_t bb_picked_triangle(void) {

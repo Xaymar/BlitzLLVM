@@ -20,13 +20,14 @@
 
 #include <unordered_map>
 #include "core/internal.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
-namespace bb::scene::animation_build {
+namespace blitzllvm::runtime::scene::animation_build {
 	// Whether any mesh of CreateAnimMesh was made, so that the commands of animations don't look for one in programs that have none.
 	static bool anim_meshes_made = false;
 	// The program was built with the modern feature forbid-implicit-rest-pose: the rest pose is only ever taken by CaptureRestPose.
@@ -111,11 +112,11 @@ namespace bb::scene::animation_build {
 			build_skins(mesh, *a);
 		}
 	}
-} // namespace bb::scene::animation_build
+} // namespace blitzllvm::runtime::scene::animation_build
 
-using namespace bb::scene::animation_build;
+using namespace blitzllvm::runtime::scene::animation_build;
 
-void bb::anim::implicit_rest_pose(int handle, bool keys, const char* what) {
+void blitzllvm::runtime::anim::implicit_rest_pose(int handle, bool keys, const char* what) {
 	if (!anim_meshes_made) {
 		return;
 	}

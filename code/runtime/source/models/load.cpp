@@ -25,7 +25,7 @@
 #include "models/internal.hpp"
 
 using namespace bb;
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 using namespace blitzllvm::runtime::models;
 
 namespace blitzllvm::runtime::models::load {

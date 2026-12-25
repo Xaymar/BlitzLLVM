@@ -24,7 +24,7 @@
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
 namespace bb {
 	bool physics_bodies_exist = false;

@@ -20,7 +20,7 @@
 #include "scene/render/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 using namespace bb::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
@@ -93,7 +93,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_get_camera_view_of_p(bb_handle_header* typed) {
-		bb::entity* e = bb::scene::need_type_p(typed, entity_type::CAMERA, "GetCameraViewOf");
+		bb::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::CAMERA, "GetCameraViewOf");
 		return bb_entity_handle(bb_get_camera_view_of_of(e, e->self));
 	}
 

@@ -38,7 +38,7 @@
 #include "models/internal.hpp"
 
 using namespace bb;
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {
 	namespace obj {

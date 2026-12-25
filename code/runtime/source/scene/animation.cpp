@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
@@ -400,7 +401,7 @@ namespace bb {
 	}
 } // namespace bb
 
-namespace bb::anim {
+namespace blitzllvm::runtime::anim {
 	[[noreturn]]
 	void fail(const char* what) {
 		bb_runtime_error(what);
@@ -841,7 +842,7 @@ namespace bb::anim {
 		return nullptr;
 	}
 
-} // namespace bb::anim
+} // namespace blitzllvm::runtime::anim
 
 namespace bb {
 	// The handles of the entities that have an animation or an .md2 model, smallest first, so UpdateWorld does not read every entity of
@@ -867,7 +868,7 @@ void bb::note_animated(int handle) {
 }
 
 using namespace bb;
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Updating animations
@@ -1144,7 +1145,7 @@ extern "C" {
 		}
 	}
 
-	namespace bb::scene::animation_nodes {
+	namespace blitzllvm::runtime::scene::animation_nodes {
 		// Nodes for an entity and everything below it, parents before the children.
 		static void add_nodes(animation& a, int handle, int parent) {
 			entity* e = get_entity(handle);
@@ -1203,9 +1204,9 @@ extern "C" {
 			e->pending_keys = nullptr;
 			return true;
 		}
-	} // namespace bb::scene::animation_nodes
+	} // namespace blitzllvm::runtime::scene::animation_nodes
 
-	using namespace bb::scene::animation_nodes;
+	using namespace blitzllvm::runtime::scene::animation_nodes;
 
 	// AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
 	// that has no animation yet gets one, for itself and everything below it.
@@ -1248,7 +1249,7 @@ extern "C" {
 }
 
 // Nodes again for an entity and everything below it, where they are now. The keys of an entity that was a node stay with its node.
-animation& bb::anim::capture_nodes(int handle) {
+animation& blitzllvm::runtime::anim::capture_nodes(int handle) {
 	entity* e = get_entity(handle);
 	animation* a = e->anim;
 	if (!a) {

@@ -18,7 +18,7 @@
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
 extern "C" {
 	void bb_clear_brushes(void);
@@ -69,7 +69,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_get_child_p(bb_handle_header* typed, int32_t index) {
-		bb::entity* e = bb::scene::need_p(typed, "GetChild");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "GetChild");
 		return bb_entity_handle(bb_get_child_of(e, e->self, index));
 	}
 
@@ -78,7 +78,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_get_parent_p(bb_handle_header* typed) {
-		bb::entity* e = bb::scene::need_p(typed, "GetParent");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "GetParent");
 		return bb_entity_handle(bb_get_parent_of(e, e->self));
 	}
 

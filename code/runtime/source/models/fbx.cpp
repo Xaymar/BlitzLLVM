@@ -23,7 +23,7 @@
 #include "ufbx.h"
 
 using namespace bb;
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {
 	namespace fbx {
