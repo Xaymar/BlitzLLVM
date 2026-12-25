@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 #include "collision/internal.hpp"
+#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
@@ -30,14 +31,14 @@ namespace bb {
 	void (*physics_entity_destroyed)(int handle) = nullptr;
 } // namespace bb
 
-namespace bb::physics::simulation {
+namespace blitzllvm::runtime::physics::simulation {
 	// When PositionEntity or RotateEntity last put each entity somewhere (by handle - 1), counted by placed_serial: a kinematic body is put
 	// where it was placed if it or one of its parents was placed since its last step.
 	static std::vector<uint64_t> placed_at;
 	static uint64_t placed_serial = 0;
-} // namespace bb::physics::simulation
+} // namespace blitzllvm::runtime::physics::simulation
 
-using namespace bb::physics::simulation;
+using namespace blitzllvm::runtime::physics::simulation;
 
 void bb::physics_entity_placed(int handle) {
 	size_t index = size_t(uint32_t(handle) - 1);
@@ -47,7 +48,7 @@ void bb::physics_entity_placed(int handle) {
 	placed_at[index] = ++placed_serial;
 }
 
-namespace bb::physics::simulation {
+namespace blitzllvm::runtime::physics::simulation {
 	static constexpr float deg_to_rad = 3.14159265358979323846f / 180.0f;
 	static constexpr float rad_to_deg = 180.0f / 3.14159265358979323846f;
 
@@ -532,7 +533,7 @@ namespace bb::physics::simulation {
 		}
 		body_table.erase(handle);
 	}
-} // namespace bb::physics::simulation
+} // namespace blitzllvm::runtime::physics::simulation
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // The Blitz API

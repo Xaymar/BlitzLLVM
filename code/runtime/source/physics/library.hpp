@@ -7,10 +7,11 @@
 #pragma once
 
 #include "blitzphysics.h"
+#include "core/namespace_bridge.hpp"
 #include "math/quaternion.hpp"
 #include "math/vector.hpp"
 
-namespace bb::physics {
+namespace blitzllvm::runtime::physics {
 	// The vectors and quaternions of the library are plain C structs with the same members, in the same order, as the ones of the
 	// runtime: these copy one where it goes into or comes out of the library.
 	[[gnu::always_inline]]
@@ -32,4 +33,4 @@ namespace bb::physics {
 	inline blitzllvm::quaternion from_library(bp_quaternion q) {
 		return {.x = q.x, .y = q.y, .z = q.z, .w = q.w};
 	}
-} // namespace bb::physics
+} // namespace blitzllvm::runtime::physics
