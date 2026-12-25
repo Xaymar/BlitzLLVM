@@ -6,7 +6,6 @@
 #pragma once
 #include <string>
 #include <string_view>
-#include "blitz_alias.hpp"
 
 namespace blitzllvm::tools {
 	/** The spelling the manuals use for the keyword (If, EndIf, Wend), or an empty string if the word is not a keyword.

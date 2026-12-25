@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace blitz::lsp::bridge {
+namespace blitzllvm::tools::lsp::bridge {
 	/** Whether the word (any case) is a keyword of the language. */
 	bool is_keyword(std::string_view word);
 
@@ -26,4 +26,4 @@ namespace blitz::lsp::bridge {
 
 	/** The source after blitz-tidy. ok is false if the program does not compile, then nothing was changed. */
 	std::string tidy_text(std::string const & source, std::filesystem::path const & file, std::filesystem::path const & userlibs_dir, bool& ok);
-} // namespace blitz::lsp::bridge
+} // namespace blitzllvm::tools::lsp::bridge

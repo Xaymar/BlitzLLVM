@@ -9,7 +9,7 @@
 #include "keywords.hpp"
 #include "options.hpp"
 
-namespace blitz::lsp::bridge {
+namespace blitzllvm::tools::lsp::bridge {
 	bool is_keyword(std::string_view word) {
 		return !tools::keyword_spelling(word).empty();
 	}
@@ -43,4 +43,4 @@ namespace blitz::lsp::bridge {
 		}
 		return blitzllvm::tools::format::format_source(source, options);
 	}
-} // namespace blitz::lsp::bridge
+} // namespace blitzllvm::tools::lsp::bridge

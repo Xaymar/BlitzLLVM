@@ -17,7 +17,7 @@
 	#include <unistd.h>
 #endif
 
-namespace blitz::lsp::program {
+namespace blitzllvm::tools::lsp::program {
 	// BLITZLLVM_LSP_TRACE=1 writes what the server does to standard error (the editor shows that as the output of the server).
 	static bool tracing = false;
 
@@ -132,8 +132,8 @@ namespace blitz::lsp::program {
 			return 2;
 		trace("output ready");
 
-		blitz::lsp::server server(
-			[out](blitz::lsp::json const & message) {
+		blitzllvm::tools::lsp::server server(
+			[out](blitzllvm::tools::lsp::json const & message) {
 				std::string body = message.dump();
 				std::string packet = "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
 				// One unbuffered write of the whole packet to the duplicated standard output.
@@ -183,7 +183,7 @@ namespace blitz::lsp::program {
 			if (!in.read_bytes(length, body))
 				return server.exit_code();
 			try {
-				auto message = blitz::lsp::json::parse(body);
+				auto message = blitzllvm::tools::lsp::json::parse(body);
 				trace(message["method"].as_string().c_str());
 				if (!server.handle(message))
 					return server.exit_code();
@@ -192,9 +192,9 @@ namespace blitz::lsp::program {
 			}
 		}
 	}
-} // namespace blitz::lsp::program
+} // namespace blitzllvm::tools::lsp::program
 
-using namespace blitz::lsp::program;
+using namespace blitzllvm::tools::lsp::program;
 
 int main(int argc, char** argv) {
 	return blitzllvm::frontend::run_with_large_stack(lsp_main, argc, argv);

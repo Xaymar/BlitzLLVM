@@ -7,7 +7,7 @@
 #include <set>
 #include "bridge.hpp"
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	std::string lower(std::string_view text) {
 		return tools::lower(text);
 	}
@@ -622,9 +622,9 @@ namespace blitz::lsp {
 		c.replacement = to.substr(start, to.size() - tail - start);
 		return c;
 	}
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	std::vector<std::pair<size_t, size_t>> document::rename_targets(size_t offset, std::string& why, std::string const & builtin_hint) const {
 		auto plan = plan_rename(offset, builtin_hint, false);
 		if (!plan.ok) {
@@ -666,4 +666,4 @@ namespace blitz::lsp {
 		}
 		return out;
 	}
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

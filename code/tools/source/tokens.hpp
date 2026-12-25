@@ -9,7 +9,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "blitz_alias.hpp"
 
 namespace blitzllvm::tools {
 	enum class kind {

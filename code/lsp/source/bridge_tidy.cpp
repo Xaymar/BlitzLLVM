@@ -5,7 +5,7 @@
 #include "bridge.hpp"
 #include "engine.hpp"
 
-namespace blitz::lsp::bridge {
+namespace blitzllvm::tools::lsp::bridge {
 	std::string tidy_text(std::string const & source, std::filesystem::path const & file, std::filesystem::path const & userlibs_dir, bool& ok) {
 		ok = false;
 		blitzllvm::tools::tidy::config cfg;
@@ -20,4 +20,4 @@ namespace blitz::lsp::bridge {
 		ok = !result.failed;
 		return result.text;
 	}
-} // namespace blitz::lsp::bridge
+} // namespace blitzllvm::tools::lsp::bridge

@@ -13,7 +13,6 @@
 #include <optional>
 #include <string>
 #include <vector>
-#include "blitz_alias.hpp"
 
 namespace blitzllvm::tools {
 	using settings = std::vector<std::pair<std::string, std::string>>; // In the order they were written
