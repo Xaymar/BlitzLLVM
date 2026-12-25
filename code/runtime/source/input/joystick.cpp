@@ -16,11 +16,12 @@
 
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
-namespace bb::input::joystick {
+namespace blitzllvm::runtime::input::joystick {
 	static constexpr int max_joysticks = 4;
 	static constexpr int buttons = 32;
 	static constexpr float threshold = 1.0f / 3.0f; // How far a stick has to be pushed for the Dir functions.
@@ -173,9 +174,9 @@ namespace bb::input::joystick {
 		float value = axis(port, index);
 		return value < -threshold ? -1 : (value > threshold ? 1 : 0);
 	}
-} // namespace bb::input::joystick
+} // namespace blitzllvm::runtime::input::joystick
 
-using namespace bb::input::joystick;
+using namespace blitzllvm::runtime::input::joystick;
 
 namespace bb::gfx {
 	// A joystick was plugged in or removed. Ports are not handed out again: a removed joystick leaves its port not connected.

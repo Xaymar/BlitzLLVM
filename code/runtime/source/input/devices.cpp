@@ -17,11 +17,12 @@
 
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 using namespace bb::gfx;
 
-namespace bb::input::devices {
+namespace blitzllvm::runtime::input::devices {
 	static constexpr int max_devices = 16;
 
 	struct device {
@@ -164,9 +165,9 @@ namespace bb::input::devices {
 		const char* name = entry ? entry->name : "";
 		return bb_copy(name, strlen(name));
 	}
-} // namespace bb::input::devices
+} // namespace blitzllvm::runtime::input::devices
 
-using namespace bb::input::devices;
+using namespace blitzllvm::runtime::input::devices;
 
 namespace bb::gfx {
 	void device_used(bool mouse, Uint32 which) {
