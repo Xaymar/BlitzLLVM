@@ -653,7 +653,8 @@ namespace bb::gfx {
 
 		struct save_job : load_job {
 			std::vector<uint8_t> pixels;
-			int width = 0, height = 0;
+			int width = 0;
+			int height = 0;
 			std::string path; // Of this system (bb_native_path).
 			std::string name; // The program's name of the file, for messages.
 			save_format format = save_format::bmp;

@@ -34,7 +34,10 @@ namespace bb::gfx {
 		static const uint8_t clen_order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
 
 		struct level_config {
-			int good, lazy, nice, chain;
+			int good;
+			int lazy;
+			int nice;
+			int chain;
 		};
 
 		static const level_config levels[10] = {
@@ -126,7 +129,9 @@ namespace bb::gfx {
 			for (size_t i = 0; i < count; i++) {
 				weight[i] = freq[symbols[i]];
 			}
-			size_t leaf = 0, node = count, made = count;
+			size_t leaf = 0;
+			size_t node = count;
+			size_t made = count;
 			auto take = [&]() {
 				if (leaf < count && (node >= made || weight[leaf] <= weight[node])) {
 					return leaf++;
@@ -134,7 +139,8 @@ namespace bb::gfx {
 				return node++;
 			};
 			while (made < count * 2 - 1) {
-				size_t a = take(), b = take();
+				size_t a = take();
+				size_t b = take();
 				weight[made] = weight[a] + weight[b];
 				parent[a] = parent[b] = int(made);
 				made++;
@@ -218,7 +224,8 @@ namespace bb::gfx {
 
 		// Writes the tokens of a block: the one of the three kinds that is the smallest. raw/raw_size is what the tokens stand for.
 		static void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last) {
-			uint32_t lit_freq[288] = {}, dist_freq[30] = {};
+			uint32_t lit_freq[288] = {};
+			uint32_t dist_freq[30] = {};
 			for (const token& t : tokens) {
 				if (t.distance) {
 					lit_freq[257 + length_symbol(t.literal_or_length)]++;
@@ -228,7 +235,8 @@ namespace bb::gfx {
 				}
 			}
 			lit_freq[256] = 1;
-			uint8_t lit_len[288] = {}, dist_len[30];
+			uint8_t lit_len[288] = {};
+			uint8_t dist_len[30];
 			code_lengths(lit_freq, 286, 15, lit_len);
 			code_lengths(dist_freq, 30, 15, dist_len);
 			bool any_dist = false;
@@ -251,7 +259,9 @@ namespace bb::gfx {
 			all.insert(all.end(), dist_len, dist_len + hdist);
 
 			struct clen_item {
-				uint8_t symbol, extra_bits, extra;
+				uint8_t symbol;
+				uint8_t extra_bits;
+				uint8_t extra;
 			};
 
 			std::vector<clen_item> items;
@@ -292,9 +302,11 @@ namespace bb::gfx {
 				hclen--;
 			}
 
-			uint8_t fixed_lit[288], fixed_dist[30];
+			uint8_t fixed_lit[288];
+			uint8_t fixed_dist[30];
 			fixed_lengths(fixed_lit, fixed_dist);
-			uint64_t dynamic_bits = 3 + 14 + 3 * uint64_t(hclen), fixed_bits = 3;
+			uint64_t dynamic_bits = 3 + 14 + 3 * uint64_t(hclen);
+			uint64_t fixed_bits = 3;
 			for (auto& item : items) {
 				dynamic_bits += clen_len[item.symbol] + item.extra_bits;
 			}
@@ -327,8 +339,10 @@ namespace bb::gfx {
 				}
 				return;
 			}
-			uint16_t lit_code[288], dist_code[30];
-			const uint8_t *use_lit = lit_len, *use_dist = dist_len;
+			uint16_t lit_code[288];
+			uint16_t dist_code[30];
+			const uint8_t* use_lit = lit_len;
+			const uint8_t* use_dist = dist_len;
 			if (fixed_bits <= dynamic_bits) {
 				use_lit = fixed_lit;
 				use_dist = fixed_dist;
@@ -374,7 +388,8 @@ namespace bb::gfx {
 		}
 
 		static uint32_t adler32(const uint8_t* data, size_t size) {
-			uint32_t a = 1, b = 0;
+			uint32_t a = 1;
+			uint32_t b = 0;
 			while (size) {
 				size_t n = std::min<size_t>(size, 5552);
 				for (size_t i = 0; i < n; i++) {
@@ -426,7 +441,8 @@ namespace bb::gfx {
 			const deflate::level_config& cfg = deflate::levels[level];
 			const bool lazy = level >= 4;
 			const size_t window = 32768;
-			std::vector<int32_t> head(1 << 15, -1), previous(window, -1);
+			std::vector<int32_t> head(1 << 15, -1);
+			std::vector<int32_t> previous(window, -1);
 			std::vector<deflate::token> tokens;
 			tokens.reserve(1 << 15);
 			size_t block_start = 0;
@@ -491,10 +507,12 @@ namespace bb::gfx {
 			};
 
 			size_t i = 0;
-			int prev_len = 0, prev_dist = 0;
+			int prev_len = 0;
+			int prev_dist = 0;
 			bool have_prev = false;
 			while (i < size) {
-				int len = 0, dist = 0;
+				int len = 0;
+				int dist = 0;
 				if (i + 2 < size && (!have_prev || prev_len < cfg.lazy)) {
 					len = find(i, have_prev ? std::max(prev_len, 2) : 2, dist);
 					if (len == 3 && dist > 4096) {
