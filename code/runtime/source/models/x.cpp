@@ -23,12 +23,13 @@
 // moves with its frame). LoaderMatrix is applied to the vertices, normals, frames and keys.
 
 #include <ctype.h>
+#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	namespace x {
 		////////////////////////////////////////////////////////////////////////////
 		// Compressed files: raw deflate in blocks, where a block can refer to what the blocks before it gave.
@@ -1620,4 +1621,4 @@ namespace bb::models {
 		inflated.release();
 		return true;
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

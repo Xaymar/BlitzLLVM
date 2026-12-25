@@ -16,10 +16,11 @@
 #include <stdint.h>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	/** Whether the reference names a glTF file ("a.glb" or "a.gltf", with an optional "#3" that picks one of the images in it), and if so, the file and the index of the image (0 if none was named). */
 	bool gltf_split(const char* reference, std::string& file, int& index);
 	/** The bytes of one image of a glTF file (a PNG, JPEG or whatever the file has), and a file name for it that has the right extension. False if the file or the image does not exist. */
 	bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& bytes, std::string& name);
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

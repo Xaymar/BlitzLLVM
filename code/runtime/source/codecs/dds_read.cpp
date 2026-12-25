@@ -833,10 +833,10 @@ namespace bb::gfx {
 		// The pictures of a glTF file: "model.glb" is the first of them and "model.glb#2" the third.
 		std::string container;
 		int index = 0;
-		if (file && bb::models::gltf_split(file, container, index)) {
+		if (file && blitzllvm::runtime::models::gltf_split(file, container, index)) {
 			std::vector<uint8_t> bytes;
 			std::string hint;
-			if (bb::models::gltf_image_bytes(container, index, bytes, hint)) {
+			if (blitzllvm::runtime::models::gltf_image_bytes(container, index, bytes, hint)) {
 				uint8_t* data = static_cast<uint8_t*>(bb_malloc(bytes.size()));
 				if (data) {
 					memcpy(data, bytes.data(), bytes.size());

@@ -33,13 +33,14 @@
 #include <vector>
 #include "core/mapped_file.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	namespace obj {
 		// The most corners of one face (more is no face any tool writes, and would only make the triangulation slow).
 		static constexpr size_t max_face_corners = 4096;
@@ -975,4 +976,4 @@ namespace bb::models {
 		const char* ext = path + length - 4;
 		return (ext[0] == '.') && ((ext[1] | 0x20) == 'o') && ((ext[2] | 0x20) == 'b') && ((ext[3] | 0x20) == 'j');
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

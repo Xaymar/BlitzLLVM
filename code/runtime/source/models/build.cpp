@@ -17,6 +17,7 @@
 #include "models/build.hpp"
 #include <algorithm>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/offscreen_hold.hpp"
 #include "models/gltf.hpp"
@@ -25,7 +26,7 @@
 
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	static bool file_exists(const char* path) {
 		// A picture inside a glTF file is named by the file and its number ("model.glb#2"): what has to be there is the file.
 		std::string inside;
@@ -655,4 +656,4 @@ namespace bb::models {
 		choice.release();
 		return mesh;
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models
