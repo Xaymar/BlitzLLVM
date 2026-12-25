@@ -5,12 +5,12 @@
 // whole text of a shader as a backend compiles it: the version line of GLSL, the stage and the defines, the prelude of the backend, and
 // the shader. Each backend makes a shader from that its own way (glslang for Vulkan, the driver for OpenGL, D3DCompile for Direct3D 11).
 #pragma once
-
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::shader_text {
+namespace blitzllvm::runtime::shader_text {
 	enum class target { vulkan, opengl, d3d11 };
 
 	// The text of a file of code/runtime/shaders (with its includes), or null if there is no such file.
@@ -66,4 +66,4 @@ namespace bb::shader_text {
 	// The constant buffers of the push constants and of the specialization constants of Vulkan, in every Direct3D 11 shader made from source.
 	constexpr int push_register = 13;
 	constexpr int constants_register = 12;
-} // namespace bb::shader_text
+} // namespace blitzllvm::runtime::shader_text

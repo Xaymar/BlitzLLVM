@@ -177,7 +177,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 
 	static std::vector<constant> constants_of(const char* file) {
 		std::vector<constant> found;
-		std::string text = bb::shader_text::file(file);
+		std::string text = blitzllvm::runtime::shader_text::file(file);
 		for (const char* word : {"BB_CONSTANT(", "BB_SWITCH("}) {
 			for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
 				size_t line = text.rfind('\n', at);
@@ -221,18 +221,18 @@ float4 bb_user_fragment(BB_FragmentData f)
 
 	// The text that a backend compiles for a variant, with what the backend adds for the constants: on OpenGL a define of each value after
 	// the version line (their defaults here), on Direct3D 11 a define of each switch (all on, or all off).
-	static std::string text_of(variant const & v, bb::shader_text::target to, bool switches_on = false) {
+	static std::string text_of(variant const & v, blitzllvm::runtime::shader_text::target to, bool switches_on = false) {
 		std::string defines = v.defines ? v.defines : "";
-		if (to == bb::shader_text::target::d3d11) {
+		if (to == blitzllvm::runtime::shader_text::target::d3d11) {
 			for (constant const & c : constants_of(v.file)) {
 				if (c.is_switch) {
 					defines += "#define BB_SWITCH_" + std::to_string(c.id) + (switches_on ? " true\n" : " false\n");
 				}
 			}
 		}
-		bb::shader_text::user_code user = {v.user, "example.bbs", "#define EXAMPLE_SCALE 0.5\n"};
-		std::string text = bb::shader_text::build(to, v.stage, v.file, defines.c_str(), v.user ? &user : nullptr);
-		if (to == bb::shader_text::target::opengl) {
+		blitzllvm::runtime::shader_text::user_code user = {v.user, "example.bbs", "#define EXAMPLE_SCALE 0.5\n"};
+		std::string text = blitzllvm::runtime::shader_text::build(to, v.stage, v.file, defines.c_str(), v.user ? &user : nullptr);
+		if (to == blitzllvm::runtime::shader_text::target::opengl) {
 			std::string values;
 			for (constant const & c : constants_of(v.file)) {
 				values += "#define SPIRV_CROSS_CONSTANT_ID_" + std::to_string(c.id) + " " + c.value + "\n";
@@ -284,14 +284,14 @@ void main()
 )";
 	static const char* broken_source = "#version 450\nvoid main()\n{\n\tundefined_name = 1.0;\n}\n";
 
-	static bb::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false) {
-		bb::spirv::request what;
+	static blitzllvm::runtime::spirv::result compile(bs_stage stage, const char* source, std::vector<std::string> defines = {}, bool cache = false) {
+		blitzllvm::runtime::spirv::request what;
 		what.stage = stage;
 		what.name = "test";
 		what.defines = std::move(defines);
 		what.sources = {source};
 		what.use_cache = cache;
-		return bb::spirv::compile(what);
+		return blitzllvm::runtime::spirv::compile(what);
 	}
 
 	static void check_library() {
@@ -321,20 +321,20 @@ void main()
 		CHECK(broken.log.find("test:4") != std::string::npos, "the error does not name the line: %s", broken.log.c_str());
 
 		// SPIR-V 1.3 for Vulkan 1.3.
-		bb::spirv::request newer;
+		blitzllvm::runtime::spirv::request newer;
 		newer.stage = BS_STAGE_FRAGMENT;
 		newer.sources = {fragment_source};
 		newer.spirv_version = 0x00010300;
 		newer.use_cache = false;
-		auto v13 = bb::spirv::compile(newer);
+		auto v13 = blitzllvm::runtime::spirv::compile(newer);
 		CHECK(v13.ok && (v13.words[1] == 0x00010300u), "SPIR-V 1.3 was not made: %s", v13.log.c_str());
 
 		// Sources are joined in order: a prelude with a function, then the shader that calls it.
-		bb::spirv::request joined;
+		blitzllvm::runtime::spirv::request joined;
 		joined.stage = BS_STAGE_FRAGMENT;
 		joined.sources = {"#version 450\nvec4 bb_tint(vec4 c) { return c * 0.5; }\n", "layout(location = 0) out vec4 target;\nvoid main() { target = bb_tint(vec4(1.0)); }\n"};
 		joined.use_cache = false;
-		auto both = bb::spirv::compile(joined);
+		auto both = blitzllvm::runtime::spirv::compile(joined);
 		CHECK(both.ok, "%s", both.log.c_str());
 
 		// Many threads at once.
@@ -365,14 +365,14 @@ void main()
 				variant with = v;
 				std::string defines = std::string(subgroups ? "#define BB_SUBGROUPS 1\n" : "") + (v.defines ? v.defines : "");
 				with.defines = defines.empty() ? nullptr : defines.c_str();
-				bb::spirv::request what;
+				blitzllvm::runtime::spirv::request what;
 				what.stage = stage_of(v.stage);
 				what.client = client;
 				what.name = v.file;
 				what.spirv_version = subgroups ? 0x00010300 : 0x00010000;
-				what.sources = {text_of(with, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl)};
+				what.sources = {text_of(with, (client == BS_CLIENT_VULKAN) ? blitzllvm::runtime::shader_text::target::vulkan : blitzllvm::runtime::shader_text::target::opengl)};
 				what.use_cache = false;
-				auto r = bb::spirv::compile(what);
+				auto r = blitzllvm::runtime::spirv::compile(what);
 				CHECK(r.ok, "%s (%s): %s", label.c_str(), (client == BS_CLIENT_OPENGL) ? "OpenGL" : (subgroups ? "Vulkan with subgroups" : "Vulkan"), r.log.c_str());
 			}
 		}
@@ -393,30 +393,30 @@ void main()
 	static void check_cache(std::filesystem::path const & scratch) {
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
 
 		// The cache itself: a miss, a hit, another key, damage.
 		std::vector<uint8_t> data;
-		CHECK(!bb::shader_cache::load("key", data), "a hit in an empty cache");
+		CHECK(!blitzllvm::runtime::shader_cache::load("key", data), "a hit in an empty cache");
 		const char payload[] = "compiled";
-		bb::shader_cache::store("key", payload, sizeof(payload));
-		CHECK(bb::shader_cache::load("key", data) && (data.size() == sizeof(payload)) && !std::memcmp(data.data(), payload, sizeof(payload)), "what was stored is not found");
-		CHECK(!bb::shader_cache::load("other key", data), "another key finds the entry");
+		blitzllvm::runtime::shader_cache::store("key", payload, sizeof(payload));
+		CHECK(blitzllvm::runtime::shader_cache::load("key", data) && (data.size() == sizeof(payload)) && !std::memcmp(data.data(), payload, sizeof(payload)), "what was stored is not found");
+		CHECK(!blitzllvm::runtime::shader_cache::load("other key", data), "another key finds the entry");
 		auto entry = only_entry(dir);
 		CHECK(!entry.empty(), "not one entry in the cache");
 		if (!entry.empty()) {
 			auto size = std::filesystem::file_size(entry);
 			std::filesystem::resize_file(entry, size - 1); // Cut.
-			CHECK(!bb::shader_cache::load("key", data), "a cut entry was used");
+			CHECK(!blitzllvm::runtime::shader_cache::load("key", data), "a cut entry was used");
 			{
 				std::fstream file(entry, std::ios::in | std::ios::out | std::ios::binary);
 				file.seekp(-1, std::ios::end);
 				file.put('X'); // Damaged.
 			}
 			std::filesystem::resize_file(entry, size);
-			CHECK(!bb::shader_cache::load("key", data), "a damaged entry was used");
-			bb::shader_cache::store("key", payload, sizeof(payload));
-			CHECK(bb::shader_cache::load("key", data), "an entry was not written again");
+			CHECK(!blitzllvm::runtime::shader_cache::load("key", data), "a damaged entry was used");
+			blitzllvm::runtime::shader_cache::store("key", payload, sizeof(payload));
+			CHECK(blitzllvm::runtime::shader_cache::load("key", data), "an entry was not written again");
 		}
 		std::filesystem::remove_all(dir);
 
@@ -431,9 +431,9 @@ void main()
 		std::filesystem::remove_all(dir);
 
 		// Off.
-		bb::shader_cache::set_folder("");
-		bb::shader_cache::store("key", payload, sizeof(payload));
-		CHECK(!bb::shader_cache::load("key", data), "the cache is off but found something");
+		blitzllvm::runtime::shader_cache::set_folder("");
+		blitzllvm::runtime::shader_cache::store("key", payload, sizeof(payload));
+		CHECK(!blitzllvm::runtime::shader_cache::load("key", data), "the cache is off but found something");
 	}
 
 #if defined(_WIN32)
@@ -453,26 +453,26 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 
 	static void check_d3dcompile(std::filesystem::path const & scratch) {
 		std::string error;
-		CHECK(bb::d3dcompile::available(&error), "%s", error.c_str());
+		CHECK(blitzllvm::runtime::d3dcompile::available(&error), "%s", error.c_str());
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
-		bb::d3dcompile::request what;
+		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::d3dcompile::request what;
 		what.name = "test";
 		what.profile = "ps_5_0";
 		what.source = hlsl_source;
-		auto first = bb::d3dcompile::compile(what);
+		auto first = blitzllvm::runtime::d3dcompile::compile(what);
 		CHECK(first.ok && !first.from_cache && (first.bytecode.size() > 4) && !std::memcmp(first.bytecode.data(), "DXBC", 4), "%s", first.log.c_str());
-		auto second = bb::d3dcompile::compile(what);
+		auto second = blitzllvm::runtime::d3dcompile::compile(what);
 		CHECK(second.ok && second.from_cache && (second.bytecode == first.bytecode), "the second compile was not found in the cache");
 		what.defines = {"BB_TEST_RED"};
-		auto red = bb::d3dcompile::compile(what);
+		auto red = blitzllvm::runtime::d3dcompile::compile(what);
 		CHECK(red.ok && !red.from_cache && (red.bytecode != first.bytecode), "a define changed nothing: %s", red.log.c_str());
 		what.source = "float4 main() : SV_Target { return undefined_name; }";
-		auto broken = bb::d3dcompile::compile(what);
+		auto broken = blitzllvm::runtime::d3dcompile::compile(what);
 		CHECK(!broken.ok && (broken.log.find("undefined_name") != std::string::npos), "a broken shader: %s", broken.log.c_str());
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder("");
+		blitzllvm::runtime::shader_cache::set_folder("");
 	}
 
 	static const char* profile_of(char stage) {
@@ -493,12 +493,12 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		for (variant const & v : variants) {
 			std::string label = label_of(v);
 			for (int on = 0; on < (has_switches(v) ? 2 : 1); on++) {
-				bb::d3dcompile::request what;
+				blitzllvm::runtime::d3dcompile::request what;
 				what.name = v.file;
 				what.profile = profile_of(v.stage);
-				what.source = text_of(v, bb::shader_text::target::d3d11, on != 0);
+				what.source = text_of(v, blitzllvm::runtime::shader_text::target::d3d11, on != 0);
 				what.use_cache = false;
-				auto r = bb::d3dcompile::compile(what);
+				auto r = blitzllvm::runtime::d3dcompile::compile(what);
 				CHECK(r.ok, "%s (Direct3D 11%s): %s", label.c_str(), on ? ", switches on" : "", r.log.c_str());
 			}
 		}
@@ -514,15 +514,15 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	static int bench(std::filesystem::path const & scratch) {
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
-		bb::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
 		std::printf("glslang (blitzshaders), %zu variants of the shaders of the runtime:\n", std::size(variants));
 		auto start = std::chrono::steady_clock::now();
 		{
-			bb::spirv::request what;
+			blitzllvm::runtime::spirv::request what;
 			what.stage = BS_STAGE_VERTEX;
 			what.sources = {"#version 450\nvoid main() { gl_Position = vec4(0.0); }\n"};
 			what.use_cache = false;
-			bb::spirv::compile(what);
+			blitzllvm::runtime::spirv::compile(what);
 		}
 		std::printf("  first compile (tables)      %8.2f ms\n", milliseconds_since(start));
 		// Each line: the backend, compiled or found in the cache, the total, and the slowest variant.
@@ -537,13 +537,13 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 				int cached = 0;
 				int failed = 0;
 				for (variant const & v : variants) {
-					bb::spirv::request what;
+					blitzllvm::runtime::spirv::request what;
 					what.stage = stage_of(v.stage);
 					what.client = client;
 					what.name = v.file;
-					what.sources = {text_of(v, (client == BS_CLIENT_VULKAN) ? bb::shader_text::target::vulkan : bb::shader_text::target::opengl)};
+					what.sources = {text_of(v, (client == BS_CLIENT_VULKAN) ? blitzllvm::runtime::shader_text::target::vulkan : blitzllvm::runtime::shader_text::target::opengl)};
 					auto begin = std::chrono::steady_clock::now();
-					auto r = bb::spirv::compile(what);
+					auto r = blitzllvm::runtime::spirv::compile(what);
 					double ms = milliseconds_since(begin);
 					total += ms;
 					cached += r.from_cache ? 1 : 0;
@@ -560,7 +560,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		std::printf("D3DCompile (System32 d3dcompiler_47.dll), the same variants with their switches off:\n");
 		std::string error;
 		start = std::chrono::steady_clock::now();
-		bool loaded = bb::d3dcompile::available(&error);
+		bool loaded = blitzllvm::runtime::d3dcompile::available(&error);
 		std::printf("  load the DLL                %8.2f ms\n", milliseconds_since(start));
 		if (!loaded) {
 			std::printf("  %s\n", error.c_str());
@@ -573,12 +573,12 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 			int cached = 0;
 			int failed = 0;
 			for (variant const & v : variants) {
-				bb::d3dcompile::request what;
+				blitzllvm::runtime::d3dcompile::request what;
 				what.name = v.file;
 				what.profile = profile_of(v.stage);
-				what.source = text_of(v, bb::shader_text::target::d3d11);
+				what.source = text_of(v, blitzllvm::runtime::shader_text::target::d3d11);
 				auto begin = std::chrono::steady_clock::now();
-				auto r = bb::d3dcompile::compile(what);
+				auto r = blitzllvm::runtime::d3dcompile::compile(what);
 				double ms = milliseconds_since(begin);
 				total += ms;
 				cached += r.from_cache ? 1 : 0;

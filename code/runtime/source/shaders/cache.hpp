@@ -19,13 +19,13 @@
 //
 // Paths are UTF-8. Nothing here needs SDL, so the tests build it on its own.
 #pragma once
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::shader_cache {
+namespace blitzllvm::runtime::shader_cache {
 	// The folder (UTF-8, ending with a separator), empty when the cache is off or there is no cache folder. Worked out once.
 	std::string folder();
 
@@ -41,7 +41,7 @@ namespace bb::shader_cache {
 
 	// FNV-1a over bytes, 64 bits, continuing from hash. Names the entries; also used to make keys short where a whole source would be long.
 	uint64_t hash(const void* data, size_t size, uint64_t hash = 0xCBF29CE484222325ull);
-} // namespace bb::shader_cache
+} // namespace blitzllvm::runtime::shader_cache
 
 // For the runtime, which is C: shader_cache::set_folder (folder UTF-8, NULL or empty: off).
 extern "C" void bb_shader_cache_use_folder(const char* folder);

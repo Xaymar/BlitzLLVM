@@ -11,12 +11,12 @@
 //
 // Nothing here needs SDL, so the tests build it on their own.
 #pragma once
-
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::d3dcompile {
+namespace blitzllvm::runtime::d3dcompile {
 	// Whether D3DCompile is there. Loads the DLL, once. error says why not.
 	bool available(std::string* error = nullptr);
 
@@ -51,4 +51,4 @@ namespace bb::d3dcompile {
 	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not. inputs, if given, gets the semantic names
 	// of the inputs of the shader (such as TEXCOORD or BBINSTANCE, without their index).
 	bool bindings(std::vector<uint8_t> const & bytecode, std::vector<binding>& out, std::string* error = nullptr, std::vector<std::string>* inputs = nullptr);
-} // namespace bb::d3dcompile
+} // namespace blitzllvm::runtime::d3dcompile

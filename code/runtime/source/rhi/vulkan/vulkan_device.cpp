@@ -644,8 +644,8 @@ namespace bb::gfx {
 
 		// A shader of code/runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
 		// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
-		static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code* user, std::string* log) {
-			bb::spirv::request request;
+		static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code* user, std::string* log) {
+			blitzllvm::runtime::spirv::request request;
 			request.stage = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 			request.client = BS_CLIENT_VULKAN;
 			request.name = name;
@@ -664,8 +664,8 @@ namespace bb::gfx {
 					request.spirv_version = 0x00010300;
 				}
 			}
-			request.sources.push_back(bb::shader_text::build(bb::shader_text::target::vulkan, stage, name, defines, user));
-			bb::spirv::result compiled = bb::spirv::compile(request);
+			request.sources.push_back(blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::vulkan, stage, name, defines, user));
+			blitzllvm::runtime::spirv::result compiled = blitzllvm::runtime::spirv::compile(request);
 			if (!compiled.ok) {
 				if (log) {
 					*log = compiled.log;
@@ -681,7 +681,7 @@ namespace bb::gfx {
 			return compile_shader_source(name, stage, defines, nullptr, nullptr);
 		}
 
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log) {
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			return compile_shader_source(name, stage, defines, &user, &log);
 		}
 	} // namespace vulkan

@@ -15,8 +15,9 @@
 #include <string>
 #include <vector>
 #include "blitzshaders.h"
+#include "core/namespace_bridge.hpp"
 
-namespace bb::spirv {
+namespace blitzllvm::runtime::spirv {
 	struct request {
 		bs_stage stage = BS_STAGE_VERTEX;
 		bs_client client = BS_CLIENT_VULKAN;
@@ -37,4 +38,4 @@ namespace bb::spirv {
 
 	// Compiles the sources, or finds the words in the cache. Thread safe.
 	result compile(request const & what);
-} // namespace bb::spirv
+} // namespace blitzllvm::runtime::spirv

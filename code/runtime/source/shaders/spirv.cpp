@@ -4,9 +4,10 @@
 
 #include "shaders/spirv.hpp"
 #include <cstring>
+#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 
-namespace bb::spirv {
+namespace blitzllvm::runtime::spirv {
 	// Everything that the words depend on, in one string.
 	static std::string key_of(request const & what) {
 		std::string key = "spirv1";
@@ -83,4 +84,4 @@ namespace bb::spirv {
 		}
 		return out;
 	}
-} // namespace bb::spirv
+} // namespace blitzllvm::runtime::spirv

@@ -67,7 +67,7 @@ namespace bb::gfx {
 	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);
 	/** create_shader_source with the code of a custom shader (LoadShader, CreateShader) where the shader takes it (shader_text::build): a
 	 * shader of 0 if it does not compile, and then log has what the compiler said. */
-	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log);
+	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log);
 	void destroy_shader(bb::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
 	bb::rhi::format pick_buffer_format(int depth, int& actual);

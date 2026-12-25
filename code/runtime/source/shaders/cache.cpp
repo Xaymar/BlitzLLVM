@@ -9,6 +9,7 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
+#include "core/namespace_bridge.hpp"
 #if defined(_WIN32)
 	#include <windows.h>
 	// After windows.h, which they need.
@@ -22,7 +23,7 @@
 	#include <unistd.h>
 #endif
 
-namespace bb::shader_cache {
+namespace blitzllvm::runtime::shader_cache {
 	// The header of an entry, then the key, then the data.
 	struct header {
 		char magic[4]; // "BBSC"
@@ -321,8 +322,8 @@ namespace bb::shader_cache {
 			remove_file(partial);
 		}
 	}
-} // namespace bb::shader_cache
+} // namespace blitzllvm::runtime::shader_cache
 
 extern "C" void bb_shader_cache_use_folder(const char* folder) {
-	bb::shader_cache::set_folder(folder ? std::string(folder) : std::string());
+	blitzllvm::runtime::shader_cache::set_folder(folder ? std::string(folder) : std::string());
 }
