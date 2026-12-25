@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/namespace_bridge.hpp"
 #include "math/int_vector.hpp"
 #include "scene/scene.hpp"
 
@@ -58,7 +59,7 @@ extern "C" {
 	void bb_free_internal_image(int32_t handle);
 }
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	using bb::buffer;
 	using blitzllvm::int32_rect_t;
 	using blitzllvm::int32_vector2_t;
@@ -475,4 +476,4 @@ namespace bb::gui {
 	int window_buttons(gadget const & g, int* close_x, int* max_x, int* min_x, int* y); // Relative to the window.
 	void minimized_rect(int window, int* x, int* y, int* w, int* h);
 	void text_changed(int handle, int key);
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui

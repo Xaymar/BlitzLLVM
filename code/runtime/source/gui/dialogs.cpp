@@ -9,6 +9,7 @@
 
 #include "core/environment.h"
 #include "core/internal.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"
@@ -25,7 +26,7 @@ extern "C" {
 using blitzllvm::int32_rect_t;
 using blitzllvm::int32_vector2_t;
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	namespace dialogs {
 		static int requested[3] = {0, 0, 0};
 
@@ -349,10 +350,10 @@ namespace bb::gui {
 	void cancel_requester() {
 		dialogs::dialog.done = true;
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
-using namespace bb::gui::dialogs;
+using namespace blitzllvm::runtime::gui;
+using namespace blitzllvm::runtime::gui::dialogs;
 
 extern "C" {
 

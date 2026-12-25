@@ -8,6 +8,7 @@
 
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
@@ -46,7 +47,7 @@ extern "C" {
 using blitzllvm::int32_rect_t;
 using blitzllvm::int32_vector2_t;
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	thread_local void (*overlay_draw)(int window, int w, int h) = nullptr;
 
 	namespace drawing {
@@ -1366,8 +1367,8 @@ namespace bb::gui {
 			render();
 		}
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
 extern "C" void bb_gui_idle(void) {
-	bb::gui::update();
+	blitzllvm::runtime::gui::update();
 }

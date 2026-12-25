@@ -10,6 +10,7 @@
 #include <vector>
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 
@@ -18,7 +19,7 @@ extern "C" {
 	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
 }
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	static int make(int kind, int style, int group, int x, int y, int w, int h, const char* what) {
 		int handle = create_gadget(kind, style, group, what);
 		gadget* g = gadget_of(handle);
@@ -76,9 +77,9 @@ namespace bb::gui {
 	bool slider_horizontal(gadget const & g) {
 		return (g.style & 3) == 1;
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
+using namespace blitzllvm::runtime::gui;
 
 extern "C" {
 
@@ -449,7 +450,7 @@ extern "C" {
 	// There is no browser to embed yet, so an HTML view is a label that shows the address it was sent to. The pages are not loaded, but
 	// Go, Back and Forward keep their history and the events of the original are posted, so that programs which build a browser around
 	// the gadget keep working.
-	namespace bb::gui::widgets {
+	namespace blitzllvm::runtime::gui::widgets {
 		struct html_state {
 			int handle = 0;
 			std::vector<std::string> history;
@@ -459,7 +460,7 @@ extern "C" {
 		static thread_local std::vector<html_state> html_views;
 
 		static html_state& html_of(int32_t handle, const char* what) {
-			bb::gui::need_kind(handle, bb::gui::K_LABEL, what);
+			blitzllvm::runtime::gui::need_kind(handle, blitzllvm::runtime::gui::K_LABEL, what);
 			for (auto& view : html_views) {
 				if (view.handle == handle) {
 					return view;
@@ -472,15 +473,15 @@ extern "C" {
 
 		static void html_show(html_state& view) {
 			std::string shown = view.position >= 0 ? view.history[size_t(view.position)] : std::string();
-			bb::gui::set_string(bb::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
+			blitzllvm::runtime::gui::set_string(blitzllvm::runtime::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
 		}
-	} // namespace bb::gui::widgets
+	} // namespace blitzllvm::runtime::gui::widgets
 
-	using namespace bb::gui::widgets;
+	using namespace blitzllvm::runtime::gui::widgets;
 
 	int32_t bb_create_html_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
 		(void)style; // The style only changes how the browser reacts to the user.
-		int handle = bb::gui::make_gadget(bb::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
+		int handle = blitzllvm::runtime::gui::make_gadget(blitzllvm::runtime::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
 		for (auto it = html_views.begin(); it != html_views.end(); ++it) {
 			if (it->handle == handle) {
 				html_views.erase(it); // A freed gadget leaves its handle to the next one.
@@ -498,7 +499,7 @@ extern "C" {
 		view.history.push_back(url ? url : "");
 		view.position = int(view.history.size()) - 1;
 		html_show(view);
-		bb::gui::post_to(bb::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
+		blitzllvm::runtime::gui::post_to(blitzllvm::runtime::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
 	}
 
 	void bb_html_view_run(int32_t handle, const char* script) {
@@ -529,11 +530,11 @@ extern "C" {
 
 	const char* bb_html_view_current_url(int32_t handle) {
 		html_state& view = html_of(handle, "HtmlViewCurrentURL");
-		return bb::gui::string_result(view.position >= 0 ? view.history[size_t(view.position)].c_str() : "");
+		return blitzllvm::runtime::gui::string_result(view.position >= 0 ? view.history[size_t(view.position)].c_str() : "");
 	}
 
 	const char* bb_html_view_event_url(int32_t handle) {
 		html_of(handle, "HtmlViewEventURL");
-		return bb::gui::string_result("");
+		return blitzllvm::runtime::gui::string_result("");
 	}
 }

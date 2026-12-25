@@ -8,9 +8,10 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "gui/internal.hpp"
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	static node* need_node(int handle, const char* what) {
 		node* n = node_of(handle);
 		if (!n) {
@@ -121,9 +122,9 @@ namespace bb::gui {
 		}
 		dirty();
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
+using namespace blitzllvm::runtime::gui;
 
 extern "C" {
 
