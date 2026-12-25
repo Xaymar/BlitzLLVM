@@ -127,7 +127,10 @@ namespace bb::rhi {
 	enum class channel : uint8_t { identity, zero, one, r, g, b, a };
 
 	struct swizzle {
-		channel r = channel::identity, g = channel::identity, b = channel::identity, a = channel::identity;
+		channel r = channel::identity;
+		channel g = channel::identity;
+		channel b = channel::identity;
+		channel a = channel::identity;
 	};
 
 	enum class topology : uint8_t { triangles, lines };
@@ -193,8 +196,11 @@ namespace bb::rhi {
 		3D pipelines (pipeline_desc.depth); everything else ignores it. Front faces are the ones that cull_mode::front culls. */
 	struct stencil_state {
 		bool enable = false;
-		stencil_face front, back;
-		uint8_t read_mask = 0xFF, write_mask = 0xFF, reference = 0;
+		stencil_face front;
+		stencil_face back;
+		uint8_t read_mask = 0xFF;
+		uint8_t write_mask = 0xFF;
+		uint8_t reference = 0;
 
 		bool operator==(stencil_state const & o) const {
 			return (enable == o.enable) && (!enable || ((front == o.front) && (back == o.back) && (read_mask == o.read_mask) && (write_mask == o.write_mask) && (reference == o.reference)));
@@ -248,7 +254,9 @@ namespace bb::rhi {
 		images8, // Eight sampled images (order independent transparency).
 		pose, // Two storage buffers for compute shaders: one they read and write, one they only read (posing animated meshes).
 	};
-	constexpr uint8_t stage_vertex = 1, stage_fragment = 2, stage_compute = 4;
+	constexpr uint8_t stage_vertex = 1;
+	constexpr uint8_t stage_fragment = 2;
+	constexpr uint8_t stage_compute = 4;
 
 	/** What a pipeline reads: up to five groups in order, and the push constants (a size, and the stages that read them). */
 	struct layout_desc {
@@ -294,7 +302,8 @@ namespace bb::rhi {
 
 	/** What a pipeline is made of. */
 	struct pipeline_desc {
-		shader vs, fs;
+		shader vs;
+		shader fs;
 		pipeline_layout layout;
 		topology primitives = topology::triangles;
 		vertex_layout vertices = vertex_layout::none;
@@ -369,11 +378,16 @@ namespace bb::rhi {
 
 	/** How an image is read by a shader. Equal descriptions give the same sampler. */
 	struct sampler_desc {
-		filter min = filter::nearest, mag = filter::nearest, mip = filter::nearest;
+		filter min = filter::nearest;
+		filter mag = filter::nearest;
+		filter mip = filter::nearest;
 		wrap address[3] = {wrap::clamp, wrap::clamp, wrap::clamp}; // U, V, W.
 		float anisotropy = 1.0f;
 		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Red, green, blue, alpha where the address mode is border.
-		float lod_bias = 0.0f, lod_min = 0.0f, lod_max = 0.0f; // lod_max 0 is the first level only.
+		// lod_max 0 is the first level only.
+		float lod_bias = 0.0f;
+		float lod_min = 0.0f;
+		float lod_max = 0.0f;
 
 		bool operator==(const sampler_desc& o) const;
 	};
@@ -461,20 +475,29 @@ namespace bb::rhi {
 
 	/** A box inside one image: which level and layers, and where. Images are backend handles for now. depth: the depth aspect of a depth image. */
 	struct image_region {
-		uint32_t mip = 0, layer = 0, layers = 1;
-		int32_t x = 0, y = 0;
+		uint32_t mip = 0;
+		uint32_t layer = 0;
+		uint32_t layers = 1;
+		int32_t x = 0;
+		int32_t y = 0;
 		bool depth = false;
 	};
 
 	/** Copy of a w x h box from one image to another (the images must be in the copy_src and copy_dst state). */
 	struct image_copy {
-		image_region src, dst;
-		uint32_t w = 0, h = 0;
+		image_region src;
+		image_region dst;
+		uint32_t w = 0;
+		uint32_t h = 0;
 	};
 
 	/** A stretched copy: boxes x0, y0, x1, y1 in each image; same level and layer counts. */
 	struct image_blit {
-		uint32_t mip_src = 0, layer_src = 0, mip_dst = 0, layer_dst = 0, layers = 1;
+		uint32_t mip_src = 0;
+		uint32_t layer_src = 0;
+		uint32_t mip_dst = 0;
+		uint32_t layer_dst = 0;
+		uint32_t layers = 1;
 		int32_t src[4] = {0, 0, 0, 0};
 		int32_t dst[4] = {0, 0, 0, 0};
 	};
@@ -484,12 +507,15 @@ namespace bb::rhi {
 		uint64_t buffer_offset = 0;
 		uint32_t row_length = 0;
 		image_region image;
-		uint32_t w = 0, h = 0;
+		uint32_t w = 0;
+		uint32_t h = 0;
 	};
 
 	/** Bytes of one buffer to another. */
 	struct buffer_copy {
-		uint64_t src_offset = 0, dst_offset = 0, size = 0;
+		uint64_t src_offset = 0;
+		uint64_t dst_offset = 0;
+		uint64_t size = 0;
 	};
 
 	void copy_image(uint64_t src, uint64_t dst, const image_copy* regions, uint32_t count);
@@ -520,7 +546,9 @@ namespace bb::rhi {
 
 	/** What a frame slot needs to record, send and wait for its work: a command buffer, a fence that tells when the GPU is done, and a semaphore for the acquired window image. Backend handles for now. */
 	struct frame_sync {
-		uint64_t cmd = 0, fence = 0, acquired = 0;
+		uint64_t cmd = 0;
+		uint64_t fence = 0;
+		uint64_t acquired = 0;
 	};
 
 	frame_sync create_frame_sync();
@@ -533,8 +561,10 @@ namespace bb::rhi {
 
 	/** What goes along with the commands of a slot when they are sent: backend semaphores, 0 for none. timeline is signaled with timeline_value (the handover of a picture to the thread of a window). */
 	struct submission {
-		uint64_t wait = 0, signal = 0;
-		uint64_t timeline = 0, timeline_value = 0;
+		uint64_t wait = 0;
+		uint64_t signal = 0;
+		uint64_t timeline = 0;
+		uint64_t timeline_value = 0;
 	};
 
 	/** The backend's own handle of queue 0, for the submission thread: the graphics state belongs to the program's thread and is not there to look at. */
@@ -565,7 +595,9 @@ namespace bb::rhi {
 		vector4 viewport = {0, 0, 0, 0}; // x, y, width, height.
 		int32_rect_t scissor = {};
 		uint32_t color_count = 0;
-		uint32_t width = 0, height = 0; // The area of the images.
+		// The area of the images.
+		uint32_t width = 0;
+		uint32_t height = 0;
 		bool has_depth = false;
 		uint8_t stencil_clear = 0; // When the depth attachment has stencil and is cleared (depth.load), what the stencil is cleared to; loaded and stored like the depth otherwise.
 	};
@@ -576,7 +608,10 @@ namespace bb::rhi {
 
 	/** A rectangle of a viewport (in pixels, as floats); one of whole pixels is an int32_rect_t. */
 	struct viewport {
-		float x = 0, y = 0, w = 0, h = 0;
+		float x = 0;
+		float y = 0;
+		float w = 0;
+		float h = 0;
 	};
 
 	/** Changes the viewport / scissor inside a pass. */

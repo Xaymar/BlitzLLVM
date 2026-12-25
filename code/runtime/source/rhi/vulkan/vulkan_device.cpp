@@ -36,7 +36,8 @@ namespace bb::gfx {
 	constinit thread_local vk_state vkd{};
 
 	// The depth images with stencil, and their views: their layouts and barriers cover the stencil as well, and a pass that draws to one has pipelines that know it.
-	static std::unordered_set<uint64_t> stencil_images, stencil_views;
+	static std::unordered_set<uint64_t> stencil_images;
+	static std::unordered_set<uint64_t> stencil_views;
 	static std::mutex stencil_lock;
 
 	static bool is_stencil_image(uint64_t image) {
@@ -232,7 +233,8 @@ namespace bb::gfx {
 
 	// The views of an image: all levels for sampling, as an array for textures, and the first level (and each layer) for drawing.
 	static void create_views(gpu_image& img, const VkImageCreateInfo& info, VkImageAspectFlags aspect, const VkComponentMapping* components) {
-		uint32_t mips = info.mipLevels, layers = info.arrayLayers;
+		uint32_t mips = info.mipLevels;
+		uint32_t layers = info.arrayLayers;
 		bool srgb_rgba = (info.format == VK_FORMAT_R8G8B8A8_SRGB);
 		VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
 		view.image = VkImage(img.image);
@@ -555,7 +557,11 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// The layouts of the kinds of group, apart from the one of the textures. Null until first asked for.
 	static struct {
-		VkDescriptorSetLayout scene = VK_NULL_HANDLE, entity = VK_NULL_HANDLE, images3 = VK_NULL_HANDLE, images8 = VK_NULL_HANDLE, pose = VK_NULL_HANDLE;
+		VkDescriptorSetLayout scene = VK_NULL_HANDLE;
+		VkDescriptorSetLayout entity = VK_NULL_HANDLE;
+		VkDescriptorSetLayout images3 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout images8 = VK_NULL_HANDLE;
+		VkDescriptorSetLayout pose = VK_NULL_HANDLE;
 	} kind_layouts;
 
 	// The layout of a kind of group, made when it is first asked for. (The one of the textures is made with the device.)
@@ -702,7 +708,9 @@ namespace bb::gfx {
 			std::unordered_map<uint32_t, built_pipeline> built;
 			bool alive = false;
 			bool fixed = false; // One description for whatever format it is bound with.
-			bool depth_known = false, has_depth = false; // Whether it draws in passes with depth, once it was first built.
+			// Whether it draws in passes with depth, once it was first built.
+			bool depth_known = false;
+			bool has_depth = false;
 			bool scene3d = false; // Reads vertex3d, whose strides are set with the buffers (see bind_vertex_buffer).
 			bool lines3d = false; // Reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool is3d = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.
@@ -860,7 +868,8 @@ namespace bb::gfx {
 
 		VkVertexInputBindingDescription bindings[2] = {};
 		VkVertexInputAttributeDescription attributes[8] = {};
-		uint32_t attribute_count = 0, binding_count = 0;
+		uint32_t attribute_count = 0;
+		uint32_t binding_count = 0;
 		if (desc.vertices == bb::rhi::vertex_layout::flat) {
 			bindings[0] = {0, sizeof(vertex), VK_VERTEX_INPUT_RATE_VERTEX};
 			binding_count = 1;
@@ -1019,11 +1028,13 @@ namespace bb::gfx {
 			if (from != bb::rhi::image_state::copy_dst) {
 				level_barrier(VkImage(image.image), 1, image.mips - 1, from, bb::rhi::image_state::copy_dst);
 			}
-			int32_t w = int32_t(image.width), h = int32_t(image.height);
+			int32_t w = int32_t(image.width);
+			int32_t h = int32_t(image.height);
 			// A format without a linear filter (32 bit floats need not have one) takes the nearest texel instead.
 			const bb::rhi::filter scale = (bb::rhi::vulkan::format_features(image.format) & bb::rhi::format_linear) ? bb::rhi::filter::linear : bb::rhi::filter::nearest;
 			for (uint32_t level = 1; level < image.mips; level++) {
-				int32_t next_w = w > 1 ? w / 2 : 1, next_h = h > 1 ? h / 2 : 1;
+				int32_t next_w = w > 1 ? w / 2 : 1;
+				int32_t next_h = h > 1 ? h / 2 : 1;
 				bb::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
@@ -1234,7 +1245,8 @@ namespace bb::gfx {
 
 	// The same GPU twice has the same name: of those the n-th is the n-th.
 	uint32_t twin_of(VkPhysicalDevice* devices, uint32_t d) {
-		VkPhysicalDeviceProperties props, other;
+		VkPhysicalDeviceProperties props;
+		VkPhysicalDeviceProperties other;
 		vkGetPhysicalDeviceProperties(devices[d], &props);
 		uint32_t twin = 0;
 		for (uint32_t e = 0; e < d; e++) {
@@ -1439,7 +1451,8 @@ namespace bb::gfx {
 		queue_info.pQueuePriorities = priorities;
 
 		// Drawing edges only is an optional feature.
-		VkPhysicalDeviceFeatures supported = {}, enabled = {};
+		VkPhysicalDeviceFeatures supported = {};
+		VkPhysicalDeviceFeatures enabled = {};
 		vkGetPhysicalDeviceFeatures(vkd.physical, &supported);
 		g.can.wireframe = supported.fillModeNonSolid == VK_TRUE;
 		enabled.fillModeNonSolid = supported.fillModeNonSolid;
@@ -1456,7 +1469,10 @@ namespace bb::gfx {
 		std::vector<VkExtensionProperties> available(device_extension_count);
 		vkEnumerateDeviceExtensionProperties(vkd.physical, nullptr, &device_extension_count, available.data());
 		VkPhysicalDeviceCustomBorderColorFeaturesEXT border_features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT};
-		bool has_present_id = false, has_present_wait = false, has_hdr_metadata = false, has_portability_subset = false;
+		bool has_present_id = false;
+		bool has_present_wait = false;
+		bool has_hdr_metadata = false;
+		bool has_portability_subset = false;
 		g.can.memory_budget = false;
 		for (VkExtensionProperties const & e : available) {
 			has_hdr_metadata |= strcmp(e.extensionName, VK_EXT_HDR_METADATA_EXTENSION_NAME) == 0;
@@ -1882,7 +1898,8 @@ namespace bb::rhi::vulkan {
 		const stencil_state& s = current_stencil;
 		VkCommandBuffer cmd = gfx::vkd.cmd;
 		vkCmdSetStencilTestEnable(cmd, s.enable ? VK_TRUE : VK_FALSE);
-		const stencil_face front = s.enable ? s.front : stencil_face(), back = s.enable ? s.back : stencil_face();
+		const stencil_face front = s.enable ? s.front : stencil_face();
+		const stencil_face back = s.enable ? s.back : stencil_face();
 		vkCmdSetStencilOp(cmd, VK_STENCIL_FACE_FRONT_BIT, vk_stencil_op(front.fail), vk_stencil_op(front.pass), vk_stencil_op(front.depth_fail), vk_stencil_compare(front.compare));
 		vkCmdSetStencilOp(cmd, VK_STENCIL_FACE_BACK_BIT, vk_stencil_op(back.fail), vk_stencil_op(back.pass), vk_stencil_op(back.depth_fail), vk_stencil_compare(back.compare));
 		vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_AND_BACK, s.read_mask);
@@ -2540,7 +2557,8 @@ namespace bb::rhi::vulkan {
 			return false; // Made again with the rest of the graphics.
 		}
 
-		const int w = int(d.width), h = int(d.height);
+		const int w = int(d.width);
+		const int h = int(d.height);
 		VkExtent2D extent = caps.currentExtent;
 		if (extent.width == 0xFFFFFFFFu) {
 			extent.width = uint32_t(w) < caps.minImageExtent.width ? caps.minImageExtent.width : (uint32_t(w) > caps.maxImageExtent.width ? caps.maxImageExtent.width : uint32_t(w));
