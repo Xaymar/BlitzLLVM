@@ -25,9 +25,10 @@
 //   4. the levels that were made back to the image.
 
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace coverage {
 		static constexpr uint32_t group_size = 256; // local_size_x of the shaders.
 		static constexpr uint32_t max_row = 65535; // Groups in a row of a dispatch.
@@ -223,4 +224,4 @@ namespace bb::gfx {
 		}
 		layout = rhi::pipeline_layout();
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

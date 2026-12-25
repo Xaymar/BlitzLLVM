@@ -37,9 +37,10 @@
 #include <bit>
 #include <tuple>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace triangle_sort {
 		static constexpr uint32_t draw_vectors = 6; // Vectors of a draw in the table (BB_DRAW_VECTORS).
 		static constexpr uint32_t tile = 1024; // Keys a group of the sort works on (BB_TILE).
@@ -487,4 +488,4 @@ namespace bb::gfx {
 		}
 		layout = rhi::pipeline_layout();
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

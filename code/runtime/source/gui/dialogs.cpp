@@ -363,7 +363,7 @@ extern "C" {
 		if (gadget* g = gadget_of(active_window()); g && g->surface) {
 			return bb_gui_window_sdl(g->surface);
 		}
-		return bb::gfx::active() ? bb::gfx::surface().window : nullptr;
+		return blitzllvm::runtime::gfx::active() ? blitzllvm::runtime::gfx::surface().window : nullptr;
 	}
 
 	int32_t bb_request_color(int32_t r, int32_t g, int32_t b) {

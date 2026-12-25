@@ -29,7 +29,7 @@
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// The loader threads make the buffers of the surfaces of models (surface_prebuild), and the graphics state belongs to the thread of the
 	// program, so they are handed the allocator here: it is there between create_allocator and close_prebuild, and close_prebuild
 	// waits for the threads that are making a buffer, so none is left when the allocator goes.
@@ -334,7 +334,7 @@ namespace bb::gfx {
 		buffer = VK_NULL_HANDLE;
 		allocation = VK_NULL_HANDLE;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi::vulkan {
 	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
@@ -349,34 +349,34 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		buffer.size = size;
 		buffer.usage = flags;
 		if (where == memory::mesh) {
-			bb::gfx::create_vk_mesh_buffer(size, flags, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, &buffer.mapped);
+			blitzllvm::runtime::gfx::create_vk_mesh_buffer(size, flags, blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation}, &buffer.mapped);
 		} else {
-			bb::gfx::create_vk_buffer(size, flags, where == memory::mapped, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, (where == memory::mapped) ? &buffer.mapped : nullptr);
+			blitzllvm::runtime::gfx::create_vk_buffer(size, flags, where == memory::mapped, blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation}, (where == memory::mapped) ? &buffer.mapped : nullptr);
 		}
 	}
 
 	void destroy_buffer(gpu_buffer& buffer) {
-		bb::gfx::destroy_vk_buffer(bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation});
+		blitzllvm::runtime::gfx::destroy_vk_buffer(blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation});
 		buffer.mapped = nullptr;
 		buffer.size = 0;
 	}
 
 	bool can_defragment() {
-		return bb::gfx::vkd.allocator != VK_NULL_HANDLE;
+		return blitzllvm::runtime::gfx::vkd.allocator != VK_NULL_HANDLE;
 	}
 
 	bool mesh_staging() {
 		// Integrated GPUs (and the CPU drivers) have one memory, where a copy only costs time.
-		if (!bb::gfx::vkd.allocator) {
+		if (!blitzllvm::runtime::gfx::vkd.allocator) {
 			return false;
 		}
 		const VkPhysicalDeviceProperties* props = nullptr;
-		vmaGetPhysicalDeviceProperties(bb::gfx::vkd.allocator, &props);
+		vmaGetPhysicalDeviceProperties(blitzllvm::runtime::gfx::vkd.allocator, &props);
 		return props && (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
 	}
 
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one) {
-		VmaAllocator allocator = bb::gfx::vkd.allocator;
+		VmaAllocator allocator = blitzllvm::runtime::gfx::vkd.allocator;
 		VmaDefragmentationInfo info = {};
 		VmaDefragmentationContext context;
 		if (vmaBeginDefragmentation(allocator, &info, &context) != VK_SUCCESS) {
@@ -394,7 +394,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				}
 			}
 			VkResult more = vmaEndDefragmentationPass(allocator, context, &pass);
-			bb::gfx::mesh_defrag_pass_done(); // The buffers that moved have their new memory now.
+			blitzllvm::runtime::gfx::mesh_defrag_pass_done(); // The buffers that moved have their new memory now.
 			if (more != VK_INCOMPLETE) {
 				break;
 			}
@@ -404,24 +404,24 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void destroy_retired_buffer(uint64_t buffer, uint64_t allocation) {
-		vmaDestroyBuffer(bb::gfx::vkd.allocator, VkBuffer(buffer), VmaAllocation(allocation));
+		vmaDestroyBuffer(blitzllvm::runtime::gfx::vkd.allocator, VkBuffer(buffer), VmaAllocation(allocation));
 	}
 
 	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
 		// The allocator is the one that the program's thread handed over (see close_prebuild), held for as long as this runs.
-		std::shared_lock<std::shared_mutex> gate(bb::gfx::prebuild_gate);
-		VmaAllocator allocator = bb::gfx::prebuild_allocator;
+		std::shared_lock<std::shared_mutex> gate(blitzllvm::runtime::gfx::prebuild_gate);
+		VmaAllocator allocator = blitzllvm::runtime::gfx::prebuild_allocator;
 		if (!allocator || (where != memory::mesh)) {
 			return false;
 		}
 		VmaAllocationCreateInfo alloc;
-		bb::gfx::mesh_allocation_info(alloc);
+		blitzllvm::runtime::gfx::mesh_allocation_info(alloc);
 		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		info.size = size;
 		info.usage = ((usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0) | ((usage & index_data) ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : 0);
 		VmaAllocationInfo result;
-		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, bb::vertex_alignment, bb::gfx::vk_out<VkBuffer>{buffer.vk}, bb::gfx::vk_out<VmaAllocation>{buffer.allocation}, &result) != VK_SUCCESS) {
+		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, bb::vertex_alignment, blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation}, &result) != VK_SUCCESS) {
 			buffer.vk = 0;
 			buffer.allocation = 0;
 			return false;
@@ -443,15 +443,15 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		VkBuffer fresh = VK_NULL_HANDLE;
 		void* to = nullptr;
-		if ((vkCreateBuffer(bb::gfx::vkd.device, &info, nullptr, &fresh) != VK_SUCCESS) || (vmaBindBufferMemory(bb::gfx::vkd.allocator, destination, fresh) != VK_SUCCESS) || (vmaMapMemory(bb::gfx::vkd.allocator, destination, &to) != VK_SUCCESS)) {
+		if ((vkCreateBuffer(blitzllvm::runtime::gfx::vkd.device, &info, nullptr, &fresh) != VK_SUCCESS) || (vmaBindBufferMemory(blitzllvm::runtime::gfx::vkd.allocator, destination, fresh) != VK_SUCCESS) || (vmaMapMemory(blitzllvm::runtime::gfx::vkd.allocator, destination, &to) != VK_SUCCESS)) {
 			if (fresh) {
-				vkDestroyBuffer(bb::gfx::vkd.device, fresh, nullptr);
+				vkDestroyBuffer(blitzllvm::runtime::gfx::vkd.device, fresh, nullptr);
 			}
 			return false;
 		}
 		memcpy(to, buffer.mapped, size_t(buffer.size));
-		vmaUnmapMemory(bb::gfx::vkd.allocator, destination);
-		vkDestroyBuffer(bb::gfx::vkd.device, VkBuffer(buffer.vk), nullptr); // The allocation stays: the allocator hands it the memory that it was moved to.
+		vmaUnmapMemory(blitzllvm::runtime::gfx::vkd.allocator, destination);
+		vkDestroyBuffer(blitzllvm::runtime::gfx::vkd.device, VkBuffer(buffer.vk), nullptr); // The allocation stays: the allocator hands it the memory that it was moved to.
 		buffer.vk = uint64_t(fresh);
 		return true;
 	}
@@ -463,14 +463,14 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void buffer_moved(gpu_buffer& buffer) {
 		VmaAllocationInfo now;
-		vmaGetAllocationInfo(bb::gfx::vkd.allocator, VmaAllocation(buffer.allocation), &now);
+		vmaGetAllocationInfo(blitzllvm::runtime::gfx::vkd.allocator, VmaAllocation(buffer.allocation), &now);
 		buffer.mapped = now.pMappedData;
 	}
 
 	void destroy_buffer_any_thread(gpu_buffer& buffer) {
-		std::shared_lock<std::shared_mutex> gate(bb::gfx::prebuild_gate);
-		if (buffer.vk && bb::gfx::prebuild_allocator) {
-			vmaDestroyBuffer(bb::gfx::prebuild_allocator, VkBuffer(buffer.vk), VmaAllocation(buffer.allocation));
+		std::shared_lock<std::shared_mutex> gate(blitzllvm::runtime::gfx::prebuild_gate);
+		if (buffer.vk && blitzllvm::runtime::gfx::prebuild_allocator) {
+			vmaDestroyBuffer(blitzllvm::runtime::gfx::prebuild_allocator, VkBuffer(buffer.vk), VmaAllocation(buffer.allocation));
 		}
 		buffer = gpu_buffer();
 	}

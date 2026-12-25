@@ -21,7 +21,7 @@
 #include <SDL3/SDL_vulkan.h>
 #include <vk_mem_alloc.h>
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	/** What a frame slot (or a presenter) waits for: a timeline semaphore and the value its last submission signals. The GPU-CPU
 	 *  sync uses these instead of fences, which made NVIDIA's swapchain stutter more (nvpro-samples/vk_minimal_latest does the same).
 	 *  Each slot has its own, so the values that are signalled always grow, whichever thread submits. */
@@ -166,7 +166,7 @@ namespace bb::gfx {
 	inline VkSampler vk_sampler(blitzllvm::runtime::rhi::sampler s) {
 		return VkSampler(s.id);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 // The calls of rhi/backend.inc as this backend defines them.
 namespace blitzllvm::runtime::rhi::vulkan {
@@ -177,11 +177,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 #undef BB_GFX_CALL
 } // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::gfx::vulkan {
+namespace blitzllvm::runtime::gfx::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) result name parameters;
 #include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
-} // namespace bb::gfx::vulkan
+} // namespace blitzllvm::runtime::gfx::vulkan

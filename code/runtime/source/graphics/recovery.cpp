@@ -32,11 +32,12 @@
 #include "codecs/save.hpp"
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx::recovery {
+namespace blitzllvm::runtime::gfx::recovery {
 	static constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
 	static constexpr long long default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
 
@@ -190,11 +191,11 @@ namespace bb::gfx::recovery {
 		textures_rebuild();
 		images_rebuild();
 	}
-} // namespace bb::gfx::recovery
+} // namespace blitzllvm::runtime::gfx::recovery
 
-using namespace bb::gfx::recovery;
+using namespace blitzllvm::runtime::gfx::recovery;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	bool device_lost() {
 		return lost;
 	}
@@ -277,7 +278,7 @@ namespace bb::gfx {
 			simulated = true;
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

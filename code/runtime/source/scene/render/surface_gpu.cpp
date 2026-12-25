@@ -19,17 +19,18 @@
 #include <utility>
 #include <vector>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	uint32_t flush_number = 0;
 
 	static surface_gpu* surface_list = nullptr;
@@ -754,4 +755,4 @@ namespace bb::gfx {
 		moved = 0;
 		return count;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

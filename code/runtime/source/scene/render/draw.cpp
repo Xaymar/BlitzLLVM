@@ -15,16 +15,17 @@
 
 #include "core/compatibility.h"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// A sprite that covers fewer pixels than this keeps the square: two big triangles fill the 8x8 or so pixel blocks that the GPU works
 	// in better than six small ones, and the edges of an octagon are not worth it, nor are the faint halos it would cut off.
 	constexpr float sprite_hull_min_pixels = 128.0f;
@@ -816,4 +817,4 @@ namespace bb::gfx {
 	}
 
 	// Perspective projection for Blitz3D: looking down +Z, X to the right, Y up. The depth is reversed, 1 at the near plane
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

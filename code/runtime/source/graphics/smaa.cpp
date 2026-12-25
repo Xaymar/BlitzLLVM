@@ -22,16 +22,17 @@
 
 #include "graphics/generated/smaa.inc"
 #include <cmath>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx::smaa {
+namespace blitzllvm::runtime::gfx::smaa {
 	static constexpr int max_slots = 8; // Cameras that are smoothed at once.
 
 	struct constants {
@@ -350,11 +351,11 @@ namespace bb::gfx::smaa {
 		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
 		blitzllvm::runtime::rhi::end_pass();
 	}
-} // namespace bb::gfx::smaa
+} // namespace blitzllvm::runtime::gfx::smaa
 
-using namespace bb::gfx::smaa;
+using namespace blitzllvm::runtime::gfx::smaa;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// PreloadShader 0: the passes of SMAA, for the targets of 3D, which are otherwise made when a picture is first smoothed. Only if
 	// AntiAlias or CameraAntiAlias asks for it, or with all.
 	void preload_antialias(bool all) {
@@ -598,7 +599,7 @@ namespace bb::gfx {
 		blitzllvm::runtime::rhi::destroy_buffer(search_staging);
 		ready = false;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

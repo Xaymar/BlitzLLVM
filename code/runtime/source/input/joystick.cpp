@@ -19,7 +19,7 @@
 #include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::input::joystick {
 	static constexpr int max_joysticks = 4;
@@ -178,7 +178,7 @@ namespace blitzllvm::runtime::input::joystick {
 
 using namespace blitzllvm::runtime::input::joystick;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// A joystick was plugged in or removed. Ports are not handed out again: a removed joystick leaves its port not connected.
 	void joystick_event(const SDL_Event& event) {
 		if (!scanned) {
@@ -215,7 +215,7 @@ namespace bb::gfx {
 			}
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 	void bb_graphics_idle(void);

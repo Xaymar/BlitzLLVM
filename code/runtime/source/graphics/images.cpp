@@ -17,16 +17,17 @@
 #include "codecs/save.hpp"
 #include "core/handle_check.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Images
@@ -754,9 +755,9 @@ namespace bb::gfx {
 			write_pixels(e->image, 0, 0, e->frame_size.x, e->frame_size.y, rgba, false, false);
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// A black picture, which is what is masked by default.
 	static int32_t blank_image(int width, int height, int frames, bool internal) {
 		size_t sheet_w = size_t(width) * size_t(frames);
@@ -835,7 +836,7 @@ namespace bb::gfx {
 		}
 		return (t.flags & TEXTURE_MIPMAPS) ? mip_count(uint32_t(t.width > 0 ? t.width : 1), uint32_t(t.height > 0 ? t.height : 1)) : 1;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 
@@ -1682,7 +1683,7 @@ extern "C" {
 ////////////////////////////////////////////////////////////////////////////////
 // A lost device (see graphics/recovery.cpp)
 ////////////////////////////////////////////////////////////////////////////////
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// Lets go of what the images have on the GPU, and keeps the recipe of each.
 	void images_release() {
 		for (uint32_t i = 0; i < image_table.size; i++) {
@@ -1708,4 +1709,4 @@ namespace bb::gfx {
 			e.image.sampler = g.sampler;
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

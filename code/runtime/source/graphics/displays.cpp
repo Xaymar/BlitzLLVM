@@ -21,11 +21,12 @@
 #include "core/environment.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx::display_list {
+namespace blitzllvm::runtime::gfx::display_list {
 	struct display_mode {
 		int width;
 		int height;
@@ -189,9 +190,9 @@ namespace bb::gfx::display_list {
 	static const char* text(const std::string& value) {
 		return bb_copy(value.c_str(), value.size());
 	}
-} // namespace bb::gfx::display_list
+} // namespace blitzllvm::runtime::gfx::display_list
 
-using namespace bb::gfx::display_list;
+using namespace blitzllvm::runtime::gfx::display_list;
 
 extern "C" {
 

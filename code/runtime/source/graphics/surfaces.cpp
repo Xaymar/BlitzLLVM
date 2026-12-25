@@ -17,22 +17,23 @@
 
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx::surfaces {
+namespace blitzllvm::runtime::gfx::surfaces {
 	static surface_state* extras[max_extra_surfaces]; // Handle n is extras[n - 1].
-} // namespace bb::gfx::surfaces
+} // namespace blitzllvm::runtime::gfx::surfaces
 
-using namespace bb::gfx::surfaces;
+using namespace blitzllvm::runtime::gfx::surfaces;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	surface_state* extra_surface(int handle) {
 		return ((handle >= 1) && (handle <= max_extra_surfaces)) ? extras[handle - 1] : nullptr;
 	}
@@ -249,13 +250,13 @@ namespace bb::gfx {
 		}
 	}
 #endif
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 ////////////////////////////////////////////////////////////////////////////////
 // The windows of the BlitzPlus GUI (gui/windows.cpp): a top-level CreateWindow is one of these, with a thread that shows its
 // picture. The gadgets stay with the GUI; this is only the window, its picture and what SDL knows about it.
 ////////////////////////////////////////////////////////////////////////////////
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// The windows of the GUI are as big on a display with a high density of pixels as they would be on one with the usual density:
 	// a program's unit is as many pixels as the scale of the display says (1.5 for Windows at 150 %, 2 for a Retina display), and
 	// the GUI draws its gadgets with that many pixels, sharp. The program sees nothing of it: the sizes and places of gadgets, the
@@ -326,7 +327,7 @@ namespace bb::gfx {
 			blitzllvm::runtime::wnd::set_window_size(s.window, sw > 0 ? sw : 1, sh > 0 ? sh : 1);
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

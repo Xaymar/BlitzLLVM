@@ -17,16 +17,17 @@
 #include "core/affinity.h"
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	////////////////////////////////////////////////////////////////////////////
 	// Commands
@@ -895,4 +896,4 @@ namespace bb::gfx {
 		set_vertex(v[4], x + w, y + h, 0.5f, 0.5f);
 		set_vertex(v[5], x, y + h, 0.5f, 0.5f);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

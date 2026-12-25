@@ -6,10 +6,10 @@
 #include <cstring>
 #include <iterator>
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	[[noreturn]]
 	void fail(const char* what); // graphics/internal.hpp
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::shader_text {
 	struct embedded {
@@ -285,7 +285,7 @@ namespace blitzllvm::runtime::shader_text {
 	std::string build(target to, char stage, const char* name, const char* defines, const user_code* user) {
 		const char* body = file(name);
 		if (!body) {
-			bb::gfx::fail("internal error: a shader source is missing from the runtime.");
+			blitzllvm::runtime::gfx::fail("internal error: a shader source is missing from the runtime.");
 		}
 		std::string code = body;
 		std::string user_defines;

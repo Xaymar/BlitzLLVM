@@ -21,13 +21,14 @@
 #include <string>
 #include <vector>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "models/gltf.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx::dds_read {
+namespace blitzllvm::runtime::gfx::dds_read {
 
 	static constexpr uint32_t fourcc(char a, char b, char c, char d) {
 		return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
@@ -506,11 +507,11 @@ namespace bb::gfx::dds_read {
 		return n;
 	}
 
-} // namespace bb::gfx::dds_read
+} // namespace blitzllvm::runtime::gfx::dds_read
 
-using namespace bb::gfx::dds_read;
+using namespace blitzllvm::runtime::gfx::dds_read;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	size_t block_bytes(block_format format, int width, int height) {
 		size_t per_block = (format == block_format::bc1 || format == block_format::bc4) ? 8 : 16;
@@ -975,4 +976,4 @@ namespace bb::gfx {
 		return picture_surface(p);
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

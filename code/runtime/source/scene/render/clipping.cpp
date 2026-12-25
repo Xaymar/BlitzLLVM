@@ -16,16 +16,17 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// Triangles with very long edges are cut to the view before they are drawn, as the software clipping of Direct3D 7 does: a triangle
 	// of a plane that is 100000 units wide has corners so far from the camera that the rasterizer of some GPUs can no longer place its
 	// edges and its texture coordinates, which gives streaks of noise close to the camera. Cut to the part that can be seen (with a wide
@@ -446,4 +447,4 @@ namespace bb::gfx {
 		}
 		return &out;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

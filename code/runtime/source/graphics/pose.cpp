@@ -31,10 +31,11 @@
 #include <utility>
 #include <vector>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/animation_internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace pose {
 		static constexpr uint64_t block_size = uint64_t(8) << 20; // A block that one surface does not need more of.
 		static constexpr uint64_t block_alignment = 64; // Parts start on a cache line, so posed vertices are a whole number of them from the start.
@@ -571,4 +572,4 @@ namespace bb::gfx {
 		skin_shader = md2_shader = rhi::shader();
 		layout = rhi::pipeline_layout();
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

@@ -17,12 +17,13 @@
 #pragma once
 #include <algorithm>
 #include <cstdint>
+#include "core/namespace_bridge.hpp"
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(BB_PALETTE_NO_SSE2) // The tests also try the plain version.
 	#include <emmintrin.h>
 	#define BB_PALETTE_SSE2 1
 #endif
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	class palette_search {
 		static constexpr int colors = 256;
 		static constexpr int leaf = 16; // Most colors in a leaf.
@@ -227,4 +228,4 @@ namespace bb::gfx {
 #endif
 		}
 	};
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

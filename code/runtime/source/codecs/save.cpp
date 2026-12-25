@@ -21,7 +21,7 @@
 // The PNG files are compressed by codecs/deflate.cpp, whose levels are the ones of the "compression" setting.
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_STATIC
-#define STBIW_ZLIB_COMPRESS(data, length, out_length, level) bb::gfx::zlib_compress(data, length, out_length, level)
+#define STBIW_ZLIB_COMPRESS(data, length, out_length, level) blitzllvm::runtime::gfx::zlib_compress(data, length, out_length, level)
 // zlib_compress returns memory of bb_malloc, and stb_image_write frees it with STBIW_FREE. Where malloc and free are not replaced (everything
 // but glibc) the default free() would be handed a block that it never allocated, which corrupts the heap.
 #include "core/memory.h"
@@ -37,10 +37,11 @@
 #include "core/environment.h"
 #include "core/handle_check.h"
 #include "core/mapped_file.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	namespace save {
 		static std::mutex title_mutex;
@@ -777,4 +778,4 @@ namespace bb::gfx {
 		save::jobs.clear();
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

@@ -19,16 +19,17 @@
 #include "core/environment.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-uint32_t bb::gfx::flip_serial = 0;
+uint32_t blitzllvm::runtime::gfx::flip_serial = 0;
 
 static constexpr int offscreen_size = 64; // The buffers of Graphics that was never called; images and textures have sizes of their own.
 
@@ -338,7 +339,7 @@ extern "C" {
 
 // Gives back everything the device made and then the device, the surface and the instance, and not the window. The images of
 // textures and images are gone before this (freed, or released if they are made again), so are the buffers.
-void bb::gfx::destroy_device_objects() {
+void blitzllvm::runtime::gfx::destroy_device_objects() {
 	destroy_extra_surfaces(); // Their swapchains are of this device.
 	close_prebuild(); // Before the buffers of the surfaces go: no loader thread makes another one from here on.
 	for (int i = 0; i < 2; i++) {
@@ -383,7 +384,7 @@ void bb::gfx::destroy_device_objects() {
 // A device while there is no window of Graphics, for windows of their own (see graphics/surfaces.cpp). The GPU is picked by
 // what can show pictures in a window, so a hidden one stands in for the windows to come and goes away again at once. The
 // device draws with a depth of 32 until Graphics asks for another one, which makes it again.
-bool bb::gfx::ensure_device() {
+bool blitzllvm::runtime::gfx::ensure_device() {
 	if (blitzllvm::runtime::rhi::has_device()) {
 		return true;
 	}
@@ -414,7 +415,7 @@ extern "C" void bb_offscreen_hold(int delta) {
 	offscreen_held += delta;
 }
 
-bool bb::gfx::ensure_offscreen() {
+bool blitzllvm::runtime::gfx::ensure_offscreen() {
 	if (g.created) {
 		return !g.headless;
 	}
@@ -631,7 +632,7 @@ extern "C" {
 		return bb_copy(name, strlen(name));
 	}
 
-	namespace bb::gfx::window {
+	namespace blitzllvm::runtime::gfx::window {
 		// Everything the profiling counts only goes up (the reports take the difference to the last time), so that the report of a second, the list of the
 		// slow frames and the numbers of the last frame can all use the same counters.
 		struct profile_counters {
@@ -783,9 +784,9 @@ extern "C" {
 				}
 			}
 		}
-	} // namespace bb::gfx::window
+	} // namespace blitzllvm::runtime::gfx::window
 
-	using namespace bb::gfx::window;
+	using namespace blitzllvm::runtime::gfx::window;
 
 	// SetGraphicsRefreshRate: the most frames per second that Flip 1 and Flip 2 show. 0 is no limit. Flip 1 waits for the limit. Flip 2 never
 	// makes the program wait: a frame that is flipped before the next one may be shown is drawn and sent to the GPU but not presented (the

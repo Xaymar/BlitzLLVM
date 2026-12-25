@@ -13,9 +13,10 @@
 // Keyboards, mice and joysticks: the keys of Blitz, and what each device did.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// Input
 	////////////////////////////////////////////////////////////////////////////
@@ -27,8 +28,8 @@ namespace bb::gfx {
 
 	// What one keyboard or mouse did, kept next to the combined state of all of them in g.
 	struct device_input {
-		bool keys[bb::gfx::key_count] = {};
-		int key_hits[bb::gfx::key_count] = {};
+		bool keys[blitzllvm::runtime::gfx::key_count] = {};
+		int key_hits[blitzllvm::runtime::gfx::key_count] = {};
 		bool mouse[6] = {};
 		int mouse_hits[6] = {};
 		bool placed = false; // The made up pointer of this mouse is put in the middle when it is first needed.
@@ -59,4 +60,4 @@ namespace bb::gfx {
 	void device_flush_mouse(int32_t device);
 	void device_event(const SDL_Event& event); // Mice and keyboards that were added or removed.
 	void joystick_event(const SDL_Event& event); // The same for joysticks.
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

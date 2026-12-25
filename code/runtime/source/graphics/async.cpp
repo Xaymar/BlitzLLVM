@@ -18,10 +18,11 @@
 #include "core/environment.h"
 #include "core/handle_check.h"
 #include "core/mpmc_queue.hpp"
+#include "core/namespace_bridge.hpp"
 #include "core/wait_address.hpp"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	namespace async {
 		// The jobs, taken by the loader threads in order. A null job tells a loader thread to end. Waiting for a job happens on
@@ -187,4 +188,4 @@ namespace bb::gfx {
 		async::wait_done(job); // Running: the loader thread is still using it.
 		delete job;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

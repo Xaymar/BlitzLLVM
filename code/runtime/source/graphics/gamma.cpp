@@ -18,16 +18,17 @@
 #include <algorithm>
 #include <vector>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/palette_search.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx::gamma {
+namespace blitzllvm::runtime::gfx::gamma {
 	static float working[3][256]; // What SetGamma changes and GammaRed and the others read.
 	static float applied[3][256]; // What UpdateGamma copied, which is shown.
 	static bool ready = false;
@@ -248,11 +249,11 @@ namespace bb::gfx::gamma {
 
 		allocate_descriptor(front_set);
 	}
-} // namespace bb::gfx::gamma
+} // namespace blitzllvm::runtime::gfx::gamma
 
-using namespace bb::gfx::gamma;
+using namespace blitzllvm::runtime::gfx::gamma;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// Whether the noise of Dither moves from picture to picture (DitherTemporal), which it does by default.
 	bool dither_temporal() {
 		return dither_moves != 0;
@@ -505,7 +506,7 @@ namespace bb::gfx {
 			changed = true;
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

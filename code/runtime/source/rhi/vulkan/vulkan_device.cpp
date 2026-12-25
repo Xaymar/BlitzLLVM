@@ -29,9 +29,9 @@
 #include "shaders/spirv.hpp"
 #include "system/window_thread.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	constinit thread_local vk_state vkd{};
 
@@ -1056,7 +1056,7 @@ namespace bb::gfx {
 		}
 	} // namespace vulkan
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
@@ -1076,7 +1076,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				return sampler{uint64_t(e.vk)};
 			}
 		}
-		using namespace bb::gfx;
+		using namespace blitzllvm::runtime::gfx;
 		static const VkFilter filters[2] = {VK_FILTER_NEAREST, VK_FILTER_LINEAR};
 		static const VkSamplerAddressMode modes[4] = {VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER};
 		VkPhysicalDeviceProperties properties;
@@ -1120,7 +1120,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void destroy_samplers() {
 		for (const sampler_cache_entry& e : sampler_cache) {
-			vkDestroySampler(bb::gfx::vkd.device, e.vk, nullptr);
+			vkDestroySampler(blitzllvm::runtime::gfx::vkd.device, e.vk, nullptr);
 		}
 		sampler_cache.clear();
 	}
@@ -1130,7 +1130,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace vulkan {
 		bool compressed_supported(block_format format) {
 			if ((format == block_format::none) || !vkd.device || !vkd.physical) {
@@ -1630,7 +1630,7 @@ namespace bb::gfx {
 	}
 
 	// The instance, the surface of the window of Graphics and a device that shows pictures in that window.
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi::vulkan {
 	// The layouts that were made, so that equal descriptions share one.
@@ -1644,7 +1644,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		}
 		VkDescriptorSetLayout sets[5];
 		for (uint32_t i = 0; i < desc.set_count; i++) {
-			sets[i] = bb::gfx::vk_set_layout(desc.sets[i]);
+			sets[i] = blitzllvm::runtime::gfx::vk_set_layout(desc.sets[i]);
 		}
 		VkPushConstantRange range = {};
 		range.size = desc.push_size;
@@ -1663,7 +1663,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.pushConstantRangeCount = desc.push_size ? 1 : 0;
 		info.pPushConstantRanges = &range;
 		VkPipelineLayout layout;
-		bb::gfx::check(vkCreatePipelineLayout(bb::gfx::vkd.device, &info, nullptr, &layout), "vkCreatePipelineLayout");
+		blitzllvm::runtime::gfx::check(vkCreatePipelineLayout(blitzllvm::runtime::gfx::vkd.device, &info, nullptr, &layout), "vkCreatePipelineLayout");
 		pipeline_layout made{uint64_t(layout)};
 		made_layouts.push_back({desc, made});
 		return made;
@@ -1671,13 +1671,13 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void destroy_layouts() {
 		for (auto const & entry : made_layouts) {
-			vkDestroyPipelineLayout(bb::gfx::vkd.device, bb::gfx::vk_layout(entry.second), nullptr);
+			vkDestroyPipelineLayout(blitzllvm::runtime::gfx::vkd.device, blitzllvm::runtime::gfx::vk_layout(entry.second), nullptr);
 		}
 		made_layouts.clear();
 		// The layouts of the kinds of group, which vk_set_layout made when they were first asked for.
-		for (VkDescriptorSetLayout* layout : {&bb::gfx::kind_layouts.scene, &bb::gfx::kind_layouts.entity, &bb::gfx::kind_layouts.images3, &bb::gfx::kind_layouts.images8, &bb::gfx::kind_layouts.pose}) {
+		for (VkDescriptorSetLayout* layout : {&blitzllvm::runtime::gfx::kind_layouts.scene, &blitzllvm::runtime::gfx::kind_layouts.entity, &blitzllvm::runtime::gfx::kind_layouts.images3, &blitzllvm::runtime::gfx::kind_layouts.images8, &blitzllvm::runtime::gfx::kind_layouts.pose}) {
 			if (*layout) {
-				vkDestroyDescriptorSetLayout(bb::gfx::vkd.device, *layout, nullptr);
+				vkDestroyDescriptorSetLayout(blitzllvm::runtime::gfx::vkd.device, *layout, nullptr);
 				*layout = VK_NULL_HANDLE;
 			}
 		}
@@ -1685,7 +1685,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void forget_layouts() {
 		made_layouts.clear();
-		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = bb::gfx::kind_layouts.pose = VK_NULL_HANDLE;
+		blitzllvm::runtime::gfx::kind_layouts.scene = blitzllvm::runtime::gfx::kind_layouts.entity = blitzllvm::runtime::gfx::kind_layouts.images3 = blitzllvm::runtime::gfx::kind_layouts.images8 = blitzllvm::runtime::gfx::kind_layouts.pose = VK_NULL_HANDLE;
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
 
@@ -3153,7 +3153,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::vulkan_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::vulkan::name,
-#define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::vulkan::name,
+#define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::vulkan::name,
 #include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL

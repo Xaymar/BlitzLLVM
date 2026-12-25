@@ -63,7 +63,7 @@ namespace blitzllvm::runtime::gui {
 			int32_vector2_t cursor;
 
 			drawing_guard() {
-				bb::gfx::state& s = bb::gfx::g;
+				blitzllvm::runtime::gfx::state& s = blitzllvm::runtime::gfx::g;
 				target = s.target;
 				color = s.draw2d.color;
 				clscolor = s.draw2d.clscolor;
@@ -73,7 +73,7 @@ namespace blitzllvm::runtime::gui {
 			}
 
 			~drawing_guard() {
-				bb::gfx::state& s = bb::gfx::g;
+				blitzllvm::runtime::gfx::state& s = blitzllvm::runtime::gfx::g;
 				// Not with bb_set_buffer, which stops the program when the buffer is gone: a program may free the canvas or image
 				// that it draws into and only choose another buffer later. The original does not look at it until then either.
 				s.target = target;
@@ -1102,7 +1102,7 @@ namespace blitzllvm::runtime::gui {
 		if (bb_graphics_width()) {
 			return;
 		}
-		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !bb::gfx::ensure_offscreen()) {
+		if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !blitzllvm::runtime::gfx::ensure_offscreen()) {
 			bb_graphics(1024, 768, 32, 3, 1); // keep: what the program made before its first window stays.
 		}
 	}

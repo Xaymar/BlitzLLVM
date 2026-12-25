@@ -18,8 +18,9 @@
 #include <cstdint>
 #include <cstring>
 #include "codecs/save.hpp"
+#include "core/namespace_bridge.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	namespace dds_write {
 		struct format_info {
@@ -915,4 +916,4 @@ namespace bb::gfx {
 		return true;
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

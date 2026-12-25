@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::rhi {
 			if (!backend_built(asked)) {
 				char message[160];
 				snprintf(message, sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", backend_selection::name_of(asked), backend_selection::name_of(asked));
-				bb::gfx::fail(message);
+				blitzllvm::runtime::gfx::fail(message);
 			}
 			active_backend = backend_selection::table_of(asked); // From here on every call of rhi/backend.inc goes to it.
 			return asked;
@@ -147,7 +147,7 @@ namespace blitzllvm::runtime::rhi {
 #undef BB_GFX_CALL
 } // namespace blitzllvm::runtime::rhi
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) \
 	result name parameters { \
@@ -157,4 +157,4 @@ namespace bb::gfx {
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

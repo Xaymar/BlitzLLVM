@@ -21,7 +21,7 @@
 
 using namespace bb;
 using namespace blitzllvm::runtime::scene;
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 

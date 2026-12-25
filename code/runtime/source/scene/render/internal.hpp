@@ -15,9 +15,10 @@
 // graphics/internal.hpp.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// The buffers of surfaces on the GPU (scene/render/surface_gpu.cpp).
 	/** Gives the buffers of a surface to the graveyard, as the draws that wait can still use them. */
 	void release_surface_gpu(surface_gpu* gpu);
@@ -258,4 +259,4 @@ namespace bb::gfx {
 	void camera_view(int handle, bb::entity const & cam, matrix4x4& world, matrix4x4& view);
 	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
 	void projection(matrix4x4& p, bb::entity const & cam, float width, float height);
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

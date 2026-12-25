@@ -21,17 +21,18 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	// What a tile of an atlas reads through. With a gutter of g pixels the levels up to log2(g) only reach into the gutter (they are
 	// only used if the atlas has mip maps); without one it stays on the first level.
@@ -371,9 +372,9 @@ namespace bb::gfx {
 		bb_free(joined);
 		return out;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// Puts the RGBA pixels of a picture that is as big as the texture into it, for what a movie shows.
 	void replace_texture_pixels(int32_t handle, const uint8_t* rgba) {
 		texture_entry* t = live_texture_of(handle);
@@ -382,7 +383,7 @@ namespace bb::gfx {
 			write_pixels(t->image, 0, 0, t->width, t->height, rgba, false, false);
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 
@@ -584,7 +585,7 @@ extern "C" {
 	}
 
 	extern "C++" {
-		namespace bb::gfx {
+		namespace blitzllvm::runtime::gfx {
 			namespace textures {
 				// What the flags make of a decoded picture: either blocks that go to the GPU as they are, or RGBA pixels.
 				struct prepared_texture {
@@ -1049,10 +1050,10 @@ extern "C" {
 				}
 				return true;
 			}
-		} // namespace bb::gfx
+		} // namespace blitzllvm::runtime::gfx
 	}
 
-	extern "C++" namespace bb::gfx {
+	extern "C++" namespace blitzllvm::runtime::gfx {
 		bool cpu_texture_pixels(texture_entry & t) {
 			if (t.image.cpu) {
 				return true;
@@ -1096,7 +1097,7 @@ extern "C" {
 			t.image.format = blitzllvm::runtime::rhi::format::rgba8;
 			return true;
 		}
-	} // namespace bb::gfx
+	} // namespace blitzllvm::runtime::gfx
 
 	static int32_t texture_from_picture(const char* file, int32_t flags, picture& source);
 
@@ -1507,7 +1508,7 @@ extern "C" {
 ////////////////////////////////////////////////////////////////////////////////
 // Samplers (an extension): how a texture is read, set apart from the texture itself.
 ////////////////////////////////////////////////////////////////////////////////
-namespace bb::gfx::textures {
+namespace blitzllvm::runtime::gfx::textures {
 	static sampler_entry* need_sampler(int32_t handle, const char* what) {
 		if ((handle < 1) || (uint32_t(handle) > sampler_table.size) || !sampler_table[uint32_t(handle) - 1].used) {
 			char message[96];
@@ -1543,9 +1544,9 @@ namespace bb::gfx::textures {
 			bb_runtime_error(message);
 		}
 	}
-} // namespace bb::gfx::textures
+} // namespace blitzllvm::runtime::gfx::textures
 
-using namespace bb::gfx::textures;
+using namespace blitzllvm::runtime::gfx::textures;
 
 extern "C" {
 
@@ -1724,7 +1725,7 @@ extern "C" {
 ////////////////////////////////////////////////////////////////////////////////
 // A lost device (see graphics/recovery.cpp)
 ////////////////////////////////////////////////////////////////////////////////
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// The handles of a copy of an image (an atlas view has one, the image of a cube map has one of its face) that belongs to another.
 	static void forget_handles(gpu_image& image) {
 		image.image = 0;
@@ -1929,4 +1930,4 @@ namespace bb::gfx {
 			}
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

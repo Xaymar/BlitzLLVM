@@ -17,6 +17,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #ifdef _WIN32
 	#ifndef WIN32_LEAN_AND_MEAN
@@ -28,7 +29,7 @@
 	#include <windows.h>
 #endif
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	// The codecs for AVIF, JPEG XL, TIFF and WebP are shared libraries next to the program (blitzcc copies them there from the runtime directory). SDL_image
 	// opens them by their name, which only finds them next to the program on Windows. So they are opened here by their path first, which makes the
@@ -177,13 +178,13 @@ namespace bb::gfx {
 		}
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 // Opus sounds are loaded by SDL_mixer (audio/sound.c), whose libopusfile is next to the program like the codecs of SDL_image and has to be opened by its path first.
 extern "C" void bb_open_audio_codecs(void) {
-	bb::gfx::open_codec_libraries();
+	blitzllvm::runtime::gfx::open_codec_libraries();
 }
 
 extern "C" void bb_report_missing_audio_codec(const char* file) {
-	bb::gfx::report_missing_codec(file);
+	blitzllvm::runtime::gfx::report_missing_codec(file);
 }

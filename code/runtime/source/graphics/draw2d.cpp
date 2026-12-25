@@ -16,12 +16,13 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// Fonts that are loaded are a TrueType font of the system if there is one with that name, and otherwise the built-in
 	// bitmap font in the size that was asked for.
 	struct font_entry {
@@ -83,7 +84,7 @@ namespace bb::gfx {
 		set_vertex(v[4], x + w, y + h, u1, v1);
 		set_vertex(v[5], x, y + h, u0, v1);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 
@@ -622,7 +623,7 @@ extern "C" {
 		g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
 	}
 
-	namespace bb::gfx::draw2d {
+	namespace blitzllvm::runtime::gfx::draw2d {
 		// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
 		// it back when they are done.
 		struct front_drawing {
@@ -648,9 +649,9 @@ extern "C" {
 				g.draw2d.color = color;
 			}
 		};
-	} // namespace bb::gfx::draw2d
+	} // namespace blitzllvm::runtime::gfx::draw2d
 
-	using namespace bb::gfx::draw2d;
+	using namespace blitzllvm::runtime::gfx::draw2d;
 
 	// Print and Write show their text in the window, from where Locate put the cursor, on the front buffer. Returns 0 if
 	// there is no window to show it in.

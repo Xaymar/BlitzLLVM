@@ -16,12 +16,13 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <unordered_map>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "stb_truetype.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	constexpr int first_char = 32;
 	constexpr int last_char = 255;
 	constexpr int char_count = last_char - first_char + 1;
@@ -753,4 +754,4 @@ namespace bb::gfx {
 			add_rect(x, y + float(font->ascent + font->descent / 2), pen - x, font->height >= 24 ? 2.0f : 1.0f);
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

@@ -16,16 +16,17 @@
 #include <algorithm>
 #include "core/compatibility.h"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
 #if defined(BB_TEST_HOOKS)
 extern "C" int bb_test_events_dirty;
 #endif
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	static const key_map key_table[] = {
 		{              SDL_SCANCODE_ESCAPE,   1},
 		{                   SDL_SCANCODE_1,   2},
@@ -889,7 +890,7 @@ namespace bb::gfx {
 	}
 
 	static int32_vector2_t mouse_ref = {0, 0}; // Where the mouse was when its speed was asked for last.
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 
