@@ -19,7 +19,7 @@ struct bs_output {
 	std::string log;
 };
 
-namespace blitzshaders::library {
+namespace blitzllvm::shaders::library {
 	// glslang builds its tables of built-in functions once per process (about 100 ms), on the first compile and not when the library
 	// is loaded, so that a program that never compiles never pays for it. They are kept until the process ends.
 	static std::once_flag initialized;
@@ -90,9 +90,9 @@ namespace blitzshaders::library {
 			}
 		}
 	}
-} // namespace blitzshaders::library
+} // namespace blitzllvm::shaders::library
 
-using namespace blitzshaders::library;
+using namespace blitzllvm::shaders::library;
 
 extern "C" {
 	BS_API uint32_t bs_version(void) {
