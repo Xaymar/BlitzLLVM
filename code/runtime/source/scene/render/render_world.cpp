@@ -30,7 +30,6 @@
 #include "core/compatibility.h"
 #include "core/environment.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 extern "C" int32_t bb_is_debug(void);
@@ -86,12 +85,12 @@ namespace blitzllvm::runtime::gfx {
 		return false;
 	}
 
-	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes) {
+	bool mesh_outside_view(blitzllvm::runtime::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 lo;
 		vector3 hi;
-		if (!planes || plane_of(mesh) || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (!planes || plane_of(mesh) || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
 		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
@@ -125,7 +124,7 @@ namespace blitzllvm::runtime::gfx {
 	// Whether a sphere is completely outside of what the camera sees, which is also the case for the box inside of it (see
 	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats. All 6
 	// planes are tested at once, with the planes by component (the same operations in the same order as one plane at a time).
-	static bool sphere_outside_view(bb::cull_record const & r, vector3 const & origin, plane_lanes const & planes, float camera_growth) {
+	static bool sphere_outside_view(blitzllvm::runtime::cull_record const & r, vector3 const & origin, plane_lanes const & planes, float camera_growth) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::splat;
 		vector3 center;
@@ -143,11 +142,11 @@ namespace blitzllvm::runtime::gfx {
 
 	// Remembers the sphere around a mesh for as long as it stays where it is and its vertices do not change. Anything that
 	// can not be told from its place and vertices (planes, terrain, children) is drawn as before.
-	static void remember_mesh(int handle, bb::entity& mesh, matrix4x4 const & m) {
-		bb::cull_record& r = bb::cull_record_of(handle);
+	static void remember_mesh(int handle, blitzllvm::runtime::entity& mesh, matrix4x4 const & m) {
+		blitzllvm::runtime::cull_record& r = blitzllvm::runtime::cull_record_of(handle);
 		vector3 lo;
 		vector3 hi;
-		if (mesh.parent || plane_of(mesh) || terrain_of(mesh) || !bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (mesh.parent || plane_of(mesh) || terrain_of(mesh) || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			r.epoch = 0;
 			return;
 		}
@@ -159,7 +158,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// The length of a vector does not grow by more than the norm of the matrix, which the one over the entries is above.
 		float growth = sqrtf(norm);
-		if (mesh.type == bb::entity_type::SPRITE) {
+		if (mesh.type == blitzllvm::runtime::entity_type::SPRITE) {
 			// A sprite is turned towards the camera when it is drawn: its corners are around the position, at most as far as the
 			// corner of the square and where it is held are away, times the size it was given and the scale of the entity.
 			float reach = 0;
@@ -189,18 +188,18 @@ namespace blitzllvm::runtime::gfx {
 			float magnitude = fabsf(r.center[0]) + fabsf(r.center[1]) + fabsf(r.center[2]);
 			r.radius = growth * sqrtf(diagonal) * 1.001f + 1e-5f * magnitude + 1e-3f;
 		}
-		r.sprite = (mesh.type == bb::entity_type::SPRITE) ? 1 : 0;
-		bb::keep_state(r.state, mesh);
-		r.epoch = bb::mesh_epoch;
+		r.sprite = (mesh.type == blitzllvm::runtime::entity_type::SPRITE) ? 1 : 0;
+		blitzllvm::runtime::keep_state(r.state, mesh);
+		r.epoch = blitzllvm::runtime::mesh_epoch;
 		for (uint32_t i = 0; i < mesh.surfaces.size; i++) {
 			mesh.surfaces[i]->cull_cached = true;
 		}
 	}
 
 	// Whether a mesh that the spatial grid did not ask about is really outside of the view, which debug programs check.
-	static bool mesh_skippable(int handle, bb::entity&, void* user) {
+	static bool mesh_skippable(int handle, blitzllvm::runtime::entity&, void* user) {
 		mesh_collector* c = static_cast<mesh_collector*>(user);
-		return sphere_outside_view(bb::cull_record_of(handle), *c->origin, *c->lanes, c->camera_growth);
+		return sphere_outside_view(blitzllvm::runtime::cull_record_of(handle), *c->origin, *c->lanes, c->camera_growth);
 	}
 
 	matrix4x4 current_camera; // Where the camera is, for sprites that face it.
@@ -217,15 +216,15 @@ namespace blitzllvm::runtime::gfx {
 		return (sort_view & 2) != 0;
 	}
 
-	static void collect_mesh(int handle, bb::entity& mesh, void* user) {
+	static void collect_mesh(int handle, blitzllvm::runtime::entity& mesh, void* user) {
 		mesh_collector* c = static_cast<mesh_collector*>(user);
 		// What is outside of the view is found from the record, without reading the rest of the entity or making its matrix.
 		// The record's state is the entity's place, rotation and scale as one piece (see entity_state_size).
-		bb::cull_record& record = bb::cull_record_of(handle);
-		if (c->planes && !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh) && sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
+		blitzllvm::runtime::cull_record& record = blitzllvm::runtime::cull_record_of(handle);
+		if (c->planes && !mesh.parent && (record.epoch == blitzllvm::runtime::mesh_epoch) && blitzllvm::runtime::same_state(record.state, mesh) && sphere_outside_view(record, *c->origin, *c->lanes, c->camera_growth)) {
 			return;
 		}
-		matrix4x4 m = bb::world_matrix(handle);
+		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
 		// The distance is the one in space, not the one in front of the camera: it is what Blitz3D sorts and fades by.
 		vector3 const & origin = c->eye ? *c->eye : *c->origin;
 		float dx = float(double(m[12]) - double(origin[0]));
@@ -234,7 +233,7 @@ namespace blitzllvm::runtime::gfx {
 		float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 
 		// Things can fade out with distance.
-		float alpha = bb::tweened_alpha(mesh);
+		float alpha = blitzllvm::runtime::tweened_alpha(mesh);
 		if (mesh.look.fade_far > 0) {
 			if (depth >= mesh.look.fade_far) {
 				return;
@@ -248,20 +247,20 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// EntityCrossFade: the side of a pair that is all gone is skipped like a hidden entity.
 		float crossfade = 0;
-		if (bb::crossfade_any() && !bb::crossfade_of(handle, crossfade)) {
+		if (blitzllvm::runtime::crossfade_any() && !blitzllvm::runtime::crossfade_of(handle, crossfade)) {
 			return;
 		}
 
 		// Each surface is either solid or see-through, and a model can have both: the trunk of a tree and its leaves.
-		bb::update_terrain(mesh);
+		blitzllvm::runtime::update_terrain(mesh);
 		// Sprites turn towards the camera when they are drawn, so their box is checked then.
-		if ((mesh.type != bb::entity_type::SPRITE) && mesh_outside_view(mesh, m, *c->origin, c->planes)) {
-			if (record.epoch != bb::mesh_epoch) {
+		if ((mesh.type != blitzllvm::runtime::entity_type::SPRITE) && mesh_outside_view(mesh, m, *c->origin, c->planes)) {
+			if (record.epoch != blitzllvm::runtime::mesh_epoch) {
 				remember_mesh(handle, mesh, m);
 			}
 			return;
 		}
-		if (record.epoch != bb::mesh_epoch) {
+		if (record.epoch != blitzllvm::runtime::mesh_epoch) {
 			remember_mesh(handle, mesh, m);
 		}
 		bool has_solid = mesh.surfaces.size == 0;
@@ -297,7 +296,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// and 0 at the far plane, which together with the float depth buffer keeps the precision even over the whole range
 	// instead of using most of it close to the camera.
-	void projection(matrix4x4& p, bb::entity const & cam, float width, float height) {
+	void projection(matrix4x4& p, blitzllvm::runtime::entity const & cam, float width, float height) {
 		if (cam.cam->cam_custom_projection) {
 			// The matrix of the program has Y up and the depth from 0 at the near plane to 1 at the far plane. The renderer's Y points
 			// down and its depth is reversed: the second row is negated and the third becomes the fourth minus the third.
@@ -346,7 +345,7 @@ namespace blitzllvm::runtime::gfx {
 		bool custom;
 	};
 
-	static camera_lens lens_of(bb::entity const & cam, float width, float height) {
+	static camera_lens lens_of(blitzllvm::runtime::entity const & cam, float width, float height) {
 		camera_lens lens = {cam.cam->cam_near, cam.cam->cam_far, cam.cam->cam_zoom, cam.cam->cam_zoom, cam.cam->cam_projection == 2, false};
 		if (lens.ortho) {
 			lens.pixels = cam.cam->cam_zoom / cam.cam->cam_near;
@@ -387,18 +386,18 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix.
-	void camera_view(int handle, bb::entity const & cam, matrix4x4& world, matrix4x4& view) {
+	void camera_view(int handle, blitzllvm::runtime::entity const & cam, matrix4x4& world, matrix4x4& view) {
 		if (cam.cam->cam_custom_view) {
 			view = cam.cam->cam_view_matrix;
 			world = affine_inverse(view);
 			return;
 		}
-		world = bb::world_matrix(handle);
+		world = blitzllvm::runtime::world_matrix(handle);
 		view = affine_inverse(world);
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
-	bool camera_viewport(bb::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport) {
+	bool camera_viewport(blitzllvm::runtime::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport) {
 		viewport = cam.cam->cam_viewport;
 		if (viewport.w < 0) {
 			viewport.w = buffer_w;
@@ -424,7 +423,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Mirrors are pivots of the class Mirror, and show the world as it would be seen from the other side of their ground.
-	static void collect_mirror(int handle, bb::entity&, void* user) {
+	static void collect_mirror(int handle, blitzllvm::runtime::entity&, void* user) {
 		static_cast<camera_collector*>(user)->handles.push(handle);
 	}
 
@@ -460,7 +459,7 @@ namespace blitzllvm::runtime::gfx {
 		vector3 origin = {};
 	};
 
-	static void culling_planes_of(bb::entity const & cam, int handle, int target_w, int target_h, vector4* planes, vector3& origin) {
+	static void culling_planes_of(blitzllvm::runtime::entity const & cam, int handle, int target_w, int target_h, vector4* planes, vector3& origin) {
 		int32_rect_t viewport;
 		if (!camera_viewport(cam, target_w, target_h, viewport)) {
 			viewport.w = target_w;
@@ -480,21 +479,21 @@ namespace blitzllvm::runtime::gfx {
 
 	// Follows the chain of CameraCullingSource to the camera that does its own culling. A chain that is a loop, or ends in a
 	// camera that is gone, stops where it is. A camera that does not draw (CameraProjMode 0) can still be the one that decides.
-	static culling_choice choose_culling(int handle, bb::entity const & cam, int target_w, int target_h) {
+	static culling_choice choose_culling(int handle, blitzllvm::runtime::entity const & cam, int target_w, int target_h) {
 		culling_choice choice;
 		int seen[8];
 		int count = 0;
 		int current = handle;
-		bb::entity const * e = &cam;
+		blitzllvm::runtime::entity const * e = &cam;
 		while (e->cam->cam_cull_source && count < 8) {
 			seen[count++] = current;
 			int next = e->cam->cam_cull_source;
-			bb::entity const * n = bb::get_entity(next);
+			blitzllvm::runtime::entity const * n = blitzllvm::runtime::get_entity(next);
 			bool loops = false;
 			for (int i = 0; i < count; i++) {
 				loops = loops || (seen[i] == next);
 			}
-			if (!n || (n->type != bb::entity_type::CAMERA) || loops) {
+			if (!n || (n->type != blitzllvm::runtime::entity_type::CAMERA) || loops) {
 				break;
 			}
 			current = next;
@@ -643,7 +642,7 @@ namespace blitzllvm::runtime::gfx {
 	// Sets up what the draws of one camera's picture are made with: the camera state that draw_entity reads, the scene data of the picture
 	// (data, which the draws choose their lights from, so it has to live until they are made), and the planes it culls with. Positions are
 	// relative to origin, which is where the camera is, unless it shares the pass of other cameras (see render_group).
-	static void enter_pass(bb::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, int32_rect_t viewport, vector3 const & origin, scene_data& data, vector4* planes, float& camera_growth, mirror_view const * mirror) {
+	static void enter_pass(blitzllvm::runtime::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, int32_rect_t viewport, vector3 const & origin, scene_data& data, vector4* planes, float& camera_growth, mirror_view const * mirror) {
 		data = shared; // Each pass moves the lights by where its camera is.
 		matrix4x4 proj;
 		current_camera = cam_world;
@@ -829,15 +828,15 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 
-		bool shareable(bb::entity& e) const {
-			if ((e.type == bb::entity_type::SPRITE) || plane_of(e) || (e.look.fade_far > 0)) {
+		bool shareable(blitzllvm::runtime::entity& e) const {
+			if ((e.type == blitzllvm::runtime::entity_type::SPRITE) || plane_of(e) || (e.look.fade_far > 0)) {
 				return false;
 			}
-			if (!clips || !bb::is_drawn(e.type)) {
+			if (!clips || !blitzllvm::runtime::is_drawn(e.type)) {
 				return true;
 			}
 			for (uint32_t i = 0; i < e.surfaces.size; i++) {
-				bb::surface& surface = *e.surfaces[i];
+				blitzllvm::runtime::surface& surface = *e.surfaces[i];
 				if (surface.skin) {
 					continue; // Posed by the GPU and never cut.
 				}
@@ -849,7 +848,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Whether the entity of an item was drawn by a camera of the pass before (and is copied).
-		bool made(bb::buffer<draw_item> const & items, uint32_t index) const {
+		bool made(blitzllvm::runtime::buffer<draw_item> const & items, uint32_t index) const {
 			if (index >= items.size) {
 				return true;
 			}
@@ -885,7 +884,7 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 			stamp[h] = serial;
-			bb::entity* e = bb::get_entity(item.handle);
+			blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(item.handle);
 			if (!e || !shareable(*e)) {
 				count[h] = own;
 				draw_entity(item, 0, true);
@@ -909,7 +908,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		uint32_t opaque_first = draws.size;
 		{
-			bb::profile_scope timer(bb::PROFILE_DRAWS);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_DRAWS);
 			for (uint32_t i = 0; i < list.opaque.size; i++) {
 				// A camera that copies the draws of an entity does not read it.
 				if (!shared || !shared->made(list.opaque, i + 6)) {
@@ -923,12 +922,12 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		{
-			bb::profile_scope timer(bb::PROFILE_GROUP);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 			group_draws(opaque_first, draws.size);
 		}
 		uint32_t blended_first = draws.size;
 		{
-			bb::profile_scope timer(bb::PROFILE_DRAWS);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_DRAWS);
 			uint32_t rank_index = 0;
 			float span = (list.blended.size > 1) ? list.blended[0].depth - list.blended[list.blended.size - 1].depth : 0.0f;
 			blended_scale = (span > 1e-3f) ? 1.0f / span : 0.0f;
@@ -943,12 +942,12 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		{
-			bb::profile_scope timer(bb::PROFILE_GROUP);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 			group_blended(blended_first, draws.size);
 		}
 		if (sort_triangles()) {
 			// Runs of the same state among them become one draw each, whose triangles the GPU sorts together (graphics/triangle_sort.cpp).
-			bb::profile_scope timer(bb::PROFILE_GROUP);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 			vector3 ahead = {0, 0, 1};
 			float length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
 			if (length > 0) {
@@ -962,7 +961,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Puts what was drawn since first_draw on the list of pictures to draw, with the scene data of the camera.
-	static void finish_pass(bb::entity& cam, scene_data const & data, uint32_t first_draw, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
+	static void finish_pass(blitzllvm::runtime::entity& cam, scene_data const & data, uint32_t first_draw, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
 		scene_record scene = {};
 		scene.slot = scenes.size;
 		scene.reflected = reflected;
@@ -988,7 +987,7 @@ namespace blitzllvm::runtime::gfx {
 		op.first = scenes.size - 1;
 	}
 
-	static void render_pass(bb::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
+	static void render_pass(blitzllvm::runtime::entity& cam, culling_choice const & culling, scene_data const & shared, matrix4x4 const & cam_world, matrix4x4 const & view, bool reflected, bool clear_color, bool clear_depth, bool clear_stencil, int32_rect_t viewport, target_ref const & target, mirror_view const * mirror = nullptr) {
 		if (scenes.size >= max_scenes) {
 			flush();
 		}
@@ -1004,13 +1003,13 @@ namespace blitzllvm::runtime::gfx {
 		plane_lanes lanes = planes_by_lane(planes);
 		mesh_collector collector = {&list, &view, &current_origin, planes, &lanes, camera_growth};
 		{
-			bb::profile_scope timer(bb::PROFILE_COLLECT);
-			if (!bb::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
-				bb::for_each_visible(bb::entity_type::MESH, collect_mesh, &collector);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_COLLECT);
+			if (!blitzllvm::runtime::grid_visit(collector.planes, *collector.origin, collector.camera_growth, collect_mesh, &collector, mesh_skippable)) {
+				blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::MESH, collect_mesh, &collector);
 			}
 		}
 		{
-			bb::profile_scope timer(bb::PROFILE_GROUP);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 			sort_items(list.behind, true);
 			sort_items(list.blended, false);
 			sort_items(list.front, true);
@@ -1024,7 +1023,7 @@ namespace blitzllvm::runtime::gfx {
 	// The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. A texture that was freed is not drawn to,
 	// the camera goes back to the buffer of SetBuffer.
 	// A camera with only a depth texture (SetCameraDepthBuffer) draws to that, without colour.
-	int camera_target(bb::entity& cam) {
+	int camera_target(blitzllvm::runtime::entity& cam) {
 		if ((cam.cam->cam_buffer >= texture_buffer_base) && !live_texture_of(texture_of_buffer(cam.cam->cam_buffer))) {
 			cam.cam->cam_buffer = 0;
 		}
@@ -1058,7 +1057,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	};
 
-	static void render_camera(int handle, bb::entity& cam, scene_data& data, bb::buffer<int> const & mirrors) {
+	static void render_camera(int handle, blitzllvm::runtime::entity& cam, scene_data& data, blitzllvm::runtime::buffer<int> const & mirrors) {
 		camera_target_scope scope(camera_target(cam));
 		target_ref target = resolve_target(g.target, true);
 		if (!target.image) {
@@ -1096,7 +1095,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		for (uint32_t i = 0; i < mirrors.size; i++) {
 			// Where the camera would have to be to see what a mirror shows: on the other side of its ground.
-			matrix4x4 t = bb::world_matrix(mirrors[i]);
+			matrix4x4 t = blitzllvm::runtime::world_matrix(mirrors[i]);
 			mirror_view seen;
 			if (!whole_world && !mirror_in_view(t, world, vp, viewport, seen)) {
 				continue;
@@ -1133,7 +1132,7 @@ namespace blitzllvm::runtime::gfx {
 
 	struct group_view {
 		int handle;
-		bb::entity* cam;
+		blitzllvm::runtime::entity* cam;
 		matrix4x4 world;
 		matrix4x4 view;
 		int32_rect_t viewport;
@@ -1146,7 +1145,7 @@ namespace blitzllvm::runtime::gfx {
 	// Whether a camera can be part of a shared pass, and what it sees. Cameras that take their culling from another, and
 	// matrices whose frustum has no far end, can not. Neither can cameras with render state of their own (SetCameraChannels,
 	// SetCameraDepthTest, SetCameraDepthWrite, SetCameraClsDepth): the draws that are shared carry the depth state of the camera that made them.
-	static bool group_member(int handle, bb::entity& cam, target_ref const & target, group_view& out) {
+	static bool group_member(int handle, blitzllvm::runtime::entity& cam, target_ref const & target, group_view& out) {
 		auto const & c = *cam.cam;
 		if ((c.cam_channels != 15) || (c.cam_depth_test != 3) || !c.cam_depth_write || (c.cam_cls_depth != 1.0f)) {
 			return false;
@@ -1260,10 +1259,10 @@ namespace blitzllvm::runtime::gfx {
 	static int view_root(int handle) {
 		int current = handle;
 		for (int step = 0; step < 8; step++) {
-			bb::entity* e = bb::get_entity(current);
+			blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(current);
 			int next = e ? e->cam->cam_view_of : 0;
-			bb::entity* n = next ? bb::get_entity(next) : nullptr;
-			if (!n || (n->type != bb::entity_type::CAMERA) || (next == handle)) {
+			blitzllvm::runtime::entity* n = next ? blitzllvm::runtime::get_entity(next) : nullptr;
+			if (!n || (n->type != blitzllvm::runtime::entity_type::CAMERA) || (next == handle)) {
 				break;
 			}
 			current = next;
@@ -1273,11 +1272,11 @@ namespace blitzllvm::runtime::gfx {
 
 	// Cameras that SetCameraViewOf ties to another camera that RenderWorld draws are drawn right after it, in the order they had. roots gets the
 	// camera each one is tied to (itself if none).
-	static void order_views(bb::buffer<int>& handles, bb::buffer<int>& roots) {
+	static void order_views(blitzllvm::runtime::buffer<int>& handles, blitzllvm::runtime::buffer<int>& roots) {
 		roots.clear();
 		bool any = false;
 		for (uint32_t i = 0; i < handles.size; i++) {
-			bb::entity* e = bb::get_entity(handles[i]);
+			blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(handles[i]);
 			any = any || (e && e->cam->cam_view_of);
 		}
 		if (!any) {
@@ -1294,12 +1293,12 @@ namespace blitzllvm::runtime::gfx {
 			}
 			return false;
 		};
-		bb::buffer<int> found;
+		blitzllvm::runtime::buffer<int> found;
 		for (uint32_t i = 0; i < handles.size; i++) {
 			int root = view_root(handles[i]);
 			found.push(listed(root) ? root : handles[i]);
 		}
-		bb::buffer<int> ordered;
+		blitzllvm::runtime::buffer<int> ordered;
 		for (uint32_t i = 0; i < handles.size; i++) {
 			if (found[i] != handles[i]) {
 				continue; // Drawn after the camera it is tied to.
@@ -1321,9 +1320,9 @@ namespace blitzllvm::runtime::gfx {
 	// How many of the cameras from start on (in the order RenderWorld draws them) share a pass with the first, at least 1. views gets them,
 	// planes the frustum around them. Cameras tied together by SetCameraViewOf (the same root) always share it, as long as they draw to the
 	// same buffer and cull: then the frustum may be any size, and walk_all says when there is none and the walk looks at every mesh.
-	static uint32_t form_group(bb::buffer<int> const & handles, bb::buffer<int> const & roots, uint32_t start, group_view* views, vector4* planes, bool& walk_all) {
+	static uint32_t form_group(blitzllvm::runtime::buffer<int> const & handles, blitzllvm::runtime::buffer<int> const & roots, uint32_t start, group_view* views, vector4* planes, bool& walk_all) {
 		walk_all = false;
-		bb::entity* first = bb::get_entity(handles[start]);
+		blitzllvm::runtime::entity* first = blitzllvm::runtime::get_entity(handles[start]);
 		if (!first || (start + 1 >= handles.size)) {
 			return 1;
 		}
@@ -1334,7 +1333,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		uint32_t count = 1;
 		for (uint32_t i = start + 1; (i < handles.size) && (count < max_group); i++) {
-			bb::entity* e = bb::get_entity(handles[i]);
+			blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(handles[i]);
 			if (!e || (camera_target(*e) != buffer) || !group_member(handles[i], *e, target, views[count])) {
 				break;
 			}
@@ -1362,7 +1361,7 @@ namespace blitzllvm::runtime::gfx {
 	// A mesh that a camera of a shared pass may see, with what does not depend on the camera worked out once for all of them.
 	struct group_candidate {
 		int handle;
-		bb::entity* mesh;
+		blitzllvm::runtime::entity* mesh;
 		float alpha; // tweened_alpha, before EntityAutoFade.
 		// From that alpha (an entity that fades works it out again per camera).
 		bool has_solid;
@@ -1379,32 +1378,32 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	// The part of collect_mesh that is the same for every camera.
-	static void collect_candidate(int handle, bb::entity& mesh, void* user) {
+	static void collect_candidate(int handle, blitzllvm::runtime::entity& mesh, void* user) {
 		candidate_walk* walk = static_cast<candidate_walk*>(user);
 		vector3 const & origin = *walk->collector.origin;
-		bb::cull_record& record = bb::cull_record_of(handle);
+		blitzllvm::runtime::cull_record& record = blitzllvm::runtime::cull_record_of(handle);
 		group_candidate c;
 		c.handle = handle;
 		c.mesh = &mesh;
-		c.record_ok = !mesh.parent && (record.epoch == bb::mesh_epoch) && bb::same_state(record.state, mesh);
+		c.record_ok = !mesh.parent && (record.epoch == blitzllvm::runtime::mesh_epoch) && blitzllvm::runtime::same_state(record.state, mesh);
 		const vector4* planes = walk->collector.planes;
 		if (planes && c.record_ok && sphere_outside_view(record, origin, *walk->collector.lanes, walk->collector.camera_growth)) {
 			return; // Seen by none of the cameras.
 		}
-		matrix4x4 m = bb::world_matrix(handle);
-		c.alpha = bb::tweened_alpha(mesh);
+		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
+		c.alpha = blitzllvm::runtime::tweened_alpha(mesh);
 		float crossfade = 0;
-		if (bb::crossfade_any() && !bb::crossfade_of(handle, crossfade)) {
+		if (blitzllvm::runtime::crossfade_any() && !blitzllvm::runtime::crossfade_of(handle, crossfade)) {
 			return;
 		}
-		bb::update_terrain(mesh);
-		if (record.epoch != bb::mesh_epoch) {
+		blitzllvm::runtime::update_terrain(mesh);
+		if (record.epoch != blitzllvm::runtime::mesh_epoch) {
 			remember_mesh(handle, mesh, m);
 		}
 		c.position = {m[12], m[13], m[14]};
 		vector3 lo;
 		vector3 hi;
-		c.boxed = (mesh.type != bb::entity_type::SPRITE) && !plane_of(mesh) && bb::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+		c.boxed = (mesh.type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(mesh) && blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (uint32_t corner = 0; corner < 8; corner++) {
 				vector3 local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
@@ -1435,14 +1434,14 @@ namespace blitzllvm::runtime::gfx {
 		float length = sqrtf(current_camera[8] * current_camera[8] + current_camera[9] * current_camera[9] + current_camera[10] * current_camera[10]);
 		for (group_candidate const & c : candidates) {
 			if (view.planes) {
-				if (c.record_ok && sphere_outside_view(bb::cull_record_of(c.handle), *view.origin, *view.lanes, view.camera_growth)) {
+				if (c.record_ok && sphere_outside_view(blitzllvm::runtime::cull_record_of(c.handle), *view.origin, *view.lanes, view.camera_growth)) {
 					continue;
 				}
 				if (c.boxed && corners_outside_view(c.corners, view.planes)) {
 					continue;
 				}
 			}
-			bb::entity& mesh = *c.mesh;
+			blitzllvm::runtime::entity& mesh = *c.mesh;
 			float dx = float(double(c.position[0]) - double(eye[0]));
 			float dy = float(double(c.position[1]) - double(eye[1]));
 			float dz = float(double(c.position[2]) - double(eye[2]));
@@ -1554,9 +1553,9 @@ namespace blitzllvm::runtime::gfx {
             &group_candidates
 		};
 		{
-			bb::profile_scope timer(bb::PROFILE_COLLECT);
-			if (!bb::grid_visit(planes, origin, growth, collect_candidate, &walk, mesh_skippable)) {
-				bb::for_each_visible(bb::entity_type::MESH, collect_candidate, &walk);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_COLLECT);
+			if (!blitzllvm::runtime::grid_visit(planes, origin, growth, collect_candidate, &walk, mesh_skippable)) {
+				blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::MESH, collect_candidate, &walk);
 			}
 		}
 
@@ -1575,7 +1574,7 @@ namespace blitzllvm::runtime::gfx {
 		group_shared.begin(clips, together);
 		for (uint32_t v = 0; v < count; v++) {
 			group_view& view = views[v];
-			bb::entity& cam = *view.cam;
+			blitzllvm::runtime::entity& cam = *view.cam;
 			culling_choice culling = choose_culling(view.handle, cam, target.area.w, target.area.h);
 			aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), view.handle, int(g.target), target, view.viewport);
 
@@ -1588,11 +1587,11 @@ namespace blitzllvm::runtime::gfx {
 			plane_lanes lanes = planes_by_lane(view_planes_);
 			mesh_collector collector = {&list, &view.view, &current_origin, view_planes_, &lanes, camera_growth, &eye};
 			{
-				bb::profile_scope timer(bb::PROFILE_COLLECT);
+				blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_COLLECT);
 				collect_view(group_candidates, collector);
 			}
 			{
-				bb::profile_scope timer(bb::PROFILE_GROUP);
+				blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 				sort_items(list.behind, true);
 				sort_items(list.blended, false);
 				sort_items(list.front, true);
@@ -1641,7 +1640,7 @@ namespace blitzllvm::runtime::gfx {
 				draws.push(r);
 			}
 			{
-				bb::profile_scope timer(bb::PROFILE_GROUP);
+				blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_GROUP);
 				group_draws(first_draw, draws.size);
 			}
 			scene_record& scene = scenes[together_scene];
@@ -1657,7 +1656,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	static void collect_camera(int handle, bb::entity&, void* user) {
+	static void collect_camera(int handle, blitzllvm::runtime::entity&, void* user) {
 		static_cast<camera_collector*>(user)->handles.push(handle);
 	}
 
@@ -1667,7 +1666,7 @@ namespace blitzllvm::runtime::gfx {
 	static vector3 projected = {0, 0, 0};
 
 	// Where a point in the world ends up on the screen of the camera. Z is the distance in front of the camera.
-	static bool project_point(bb::entity const & cam, int cam_handle, float x, float y, float z, vector3& out) {
+	static bool project_point(blitzllvm::runtime::entity const & cam, int cam_handle, float x, float y, float z, vector3& out) {
 		int32_rect_t viewport;
 		if (!camera_viewport(cam, int(g.width), int(g.height), viewport)) {
 			return false;
@@ -1694,9 +1693,9 @@ namespace blitzllvm::runtime::gfx {
 		return true;
 	}
 
-	bb::entity* need_camera(int32_t handle, const char* what) {
-		bb::entity* e = bb::get_entity(handle);
-		if (!e || (e->type != bb::entity_type::CAMERA)) {
+	blitzllvm::runtime::entity* need_camera(int32_t handle, const char* what) {
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(handle);
+		if (!e || (e->type != blitzllvm::runtime::entity_type::CAMERA)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: this is not a camera.", what);
 			bb_runtime_error(message);
@@ -1746,16 +1745,16 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The size of what a camera draws to, for the matrices that depend on it: its own buffer, the current one, or the size of Graphics.
-	void camera_target_size(bb::entity& cam, int& w, int& h) {
+	void camera_target_size(blitzllvm::runtime::entity& cam, int& w, int& h) {
 		target_ref target = resolve_target(camera_target(cam), true);
 		w = target.image ? target.area.w : int(g.width);
 		h = target.image ? target.area.h : int(g.height);
 	}
 
 	void camera_buffers_forget(int texture) {
-		for (int h = 1; h <= bb::entity_count(); h++) {
-			bb::entity* e = bb::get_entity(h);
-			if (e && (e->type == bb::entity_type::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
+		for (int h = 1; h <= blitzllvm::runtime::entity_count(); h++) {
+			blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(h);
+			if (e && (e->type == blitzllvm::runtime::entity_type::CAMERA) && (texture_of_buffer(e->cam->cam_buffer) == texture)) {
 				e->cam->cam_buffer = 0;
 			}
 		}
@@ -1827,12 +1826,12 @@ extern "C" {
 
 	// Whether any part of the entity is in the picture of the camera. Meshes count with a sphere around them.
 	int32_t bb_entity_in_view(int32_t entity, int32_t camera) {
-		bb::profile_scope timer(bb::PROFILE_IN_VIEW);
-		bb::entity* e = bb::get_entity(entity);
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_IN_VIEW);
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(entity);
 		if (!e) {
 			bb_runtime_error("EntityInView: the entity does not exist.");
 		}
-		bb::entity* cam = need_camera(camera, "EntityInView");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "EntityInView");
 		int32_rect_t viewport;
 		if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
 			return 0;
@@ -1841,11 +1840,11 @@ extern "C" {
 		// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
 		vector3 lo = {0, 0, 0};
 		vector3 hi = {0, 0, 0};
-		if (bb::is_drawn(e->type)) {
-			bb::update_terrain(*e);
+		if (blitzllvm::runtime::is_drawn(e->type)) {
+			blitzllvm::runtime::update_terrain(*e);
 			vector3 mesh_lo;
 			vector3 mesh_hi;
-			bool any = bb::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
+			bool any = blitzllvm::runtime::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
 			if (e->drawn.has_cull_box) {
 				// MeshCullBox says what box decides.
 				for (uint32_t k = 0; k < 3; k++) {
@@ -1860,7 +1859,7 @@ extern "C" {
 			}
 		}
 
-		matrix4x4 m = bb::world_matrix(entity);
+		matrix4x4 m = blitzllvm::runtime::world_matrix(entity);
 		vector3 corners[8];
 		for (uint32_t corner = 0; corner < 8; corner++) {
 			vector3 local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
@@ -1941,7 +1940,7 @@ extern "C" {
 
 	// Picks what is under a pixel of the camera's view.
 	int32_t bb_camera_pick(int32_t camera, float x, float y) {
-		bb::entity* cam = need_camera(camera, "CameraPick");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraPick");
 		int32_rect_t viewport;
 		if (!camera_viewport(*cam, int(g.width), int(g.height), viewport)) {
 			return 0;
@@ -2015,7 +2014,7 @@ extern "C" {
 		if (!active()) {
 			return false;
 		}
-		bb::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
+		blitzllvm::runtime::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
 		bool new_frame = every_call || (prepared_flip != flip_serial);
 		prepared_flip = flip_serial;
 		if (new_frame) {
@@ -2030,23 +2029,23 @@ extern "C" {
 		}
 
 		data = {};
-		data.ambient[0] = bb::ambient_light[0];
-		data.ambient[1] = bb::ambient_light[1];
-		data.ambient[2] = bb::ambient_light[2];
+		data.ambient[0] = blitzllvm::runtime::ambient_light[0];
+		data.ambient[1] = blitzllvm::runtime::ambient_light[1];
+		data.ambient[2] = blitzllvm::runtime::ambient_light[2];
 		data.ambient[3] = 1;
 		// Things captured by CaptureWorld are drawn between where they were and where they are.
-		bb::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
-		bb::rendering_world = true;
-		bb::grid_begin_frame();
+		blitzllvm::runtime::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
+		blitzllvm::runtime::rendering_world = true;
+		blitzllvm::runtime::grid_begin_frame();
 		light_collector lights = {&data, 0};
 		{
-			bb::profile_scope scan(bb::PROFILE_SCAN);
+			blitzllvm::runtime::profile_scope scan(blitzllvm::runtime::PROFILE_SCAN);
 			// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
 			// original (gxScene::begin); the others light nothing.
 			if (BB_COMPATIBILITY) {
-				bb::for_each_visible_in_tree(bb::entity_type::LIGHT, collect_light, &lights);
+				blitzllvm::runtime::for_each_visible_in_tree(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
 			} else {
-				bb::for_each_visible(bb::entity_type::LIGHT, collect_light, &lights);
+				blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
 			}
 			current_light_count = lights.count;
 			channel_answer_count = 0;
@@ -2066,21 +2065,21 @@ extern "C" {
 				}
 				current_light_hash = hash | 1u;
 			}
-			bb::for_each_visible_mirror(collect_mirror, &mirrors);
+			blitzllvm::runtime::for_each_visible_mirror(collect_mirror, &mirrors);
 		}
 		return true;
 	}
 
 	static void world_end(camera_collector& mirrors) {
 		mirrors.handles.release();
-		bb::grid_end_frame();
-		bb::render_tween = 1.0f;
-		bb::rendering_world = false;
+		blitzllvm::runtime::grid_end_frame();
+		blitzllvm::runtime::render_tween = 1.0f;
+		blitzllvm::runtime::rendering_world = false;
 	}
 
 	// RenderWorld: draws everything the cameras see into the current buffer.
 	void bb_render_world(float tween) {
-		bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
 		check_world_target(g.target, "RenderWorld");
 		refresh_coverage_mips();
 		scene_data data;
@@ -2088,22 +2087,22 @@ extern "C" {
 		if (!world_begin(tween, true, data, mirrors)) {
 			return;
 		}
-		if (bb::posed_models_made.load(std::memory_order_relaxed)) {
+		if (blitzllvm::runtime::posed_models_made.load(std::memory_order_relaxed)) {
 			blitzllvm::runtime::gfx::preload_pose(); // Nothing once they are there.
 		}
 		camera_collector cameras;
-		bb::for_each_visible(bb::entity_type::CAMERA, collect_camera, &cameras);
+		blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::CAMERA, collect_camera, &cameras);
 		// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
 		// have the same order keep the order they were made in.
 		std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int a, int b) {
-			bb::entity* ea = bb::get_entity(a);
-			bb::entity* eb = bb::get_entity(b);
+			blitzllvm::runtime::entity* ea = blitzllvm::runtime::get_entity(a);
+			blitzllvm::runtime::entity* eb = blitzllvm::runtime::get_entity(b);
 			return (ea ? ea->order : 0) > (eb ? eb->order : 0);
 		});
-		bb::buffer<int> roots;
+		blitzllvm::runtime::buffer<int> roots;
 		order_views(cameras.handles, roots);
 		for (uint32_t i = 0; i < cameras.handles.size; i++) {
-			bb::entity* cam = bb::get_entity(cameras.handles[i]);
+			blitzllvm::runtime::entity* cam = blitzllvm::runtime::get_entity(cameras.handles[i]);
 			if (!cam) {
 				continue;
 			}
@@ -2129,8 +2128,8 @@ extern "C" {
 	// with CameraProjMode 0 draws nothing. Movies and the sounds of entities are brought up to date once a frame, by the first RenderWorld or
 	// RenderCamera after a Flip, and TrisRendered counts what all RenderCamera calls of a frame drew. A BlitzLLVM extension.
 	void bb_render_camera(int32_t camera, float tween) {
-		bb::profile_scope timer(bb::PROFILE_RENDER_WORLD);
-		bb::entity* cam = need_camera(camera, "RenderCamera");
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
+		blitzllvm::runtime::entity* cam = need_camera(camera, "RenderCamera");
 		check_world_target(cam->cam->cam_buffer ? cam->cam->cam_buffer : g.target, "RenderCamera");
 		if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
 			return;

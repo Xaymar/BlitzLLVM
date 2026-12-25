@@ -7,7 +7,6 @@
 #include <stdint.h>
 #include <vector>
 #include "collision/internal.hpp"
-#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
@@ -35,7 +34,7 @@ namespace blitzllvm::runtime::collision {
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface const & surf = *e.surfaces[s];
 			mix(reinterpret_cast<uintptr_t>(&surf));
-			mix(bb::geometry_version(surf));
+			mix(blitzllvm::runtime::geometry_version(surf));
 			mix(surf.vertices.size);
 			mix(surf.indices.size);
 		}

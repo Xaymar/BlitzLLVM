@@ -23,10 +23,9 @@
 // moves with its frame). LoaderMatrix is applied to the vertices, normals, frames and keys.
 
 #include <ctype.h>
-#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {

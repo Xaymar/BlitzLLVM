@@ -19,7 +19,7 @@
 #include "core/internal.h"
 
 // Where the text of the profiling goes (stderr, a file, a string the program can take) and the numbers of the last frame.
-namespace bb {
+namespace blitzllvm::runtime {
 	namespace profile {
 		static FILE* output_file = nullptr;
 
@@ -194,4 +194,4 @@ namespace bb {
 		}
 		return 0.0f;
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime

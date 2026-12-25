@@ -29,7 +29,6 @@
 #include "core/handles.h"
 #include "core/load_pool.hpp"
 #include "core/mapped_file.h"
-#include "core/namespace_bridge.hpp"
 #include "core/profile.hpp"
 #include "graphics/font8x13.inc"
 #include "rhi/rhi.hpp"

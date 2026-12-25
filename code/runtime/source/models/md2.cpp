@@ -20,7 +20,6 @@
 #include <string.h>
 #include <unordered_map>
 #include "core/mapped_file.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "math/vector.hpp"
 #include "scene/scene.hpp"
@@ -29,7 +28,7 @@ extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// What is in the file, and is the same for all copies of the model.
 	struct md2_data {
 		int refs = 1;
@@ -375,9 +374,9 @@ namespace bb {
 		s.blend = s.time - floorf(s.time);
 		show(*e, handle);
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using blitzllvm::vector3;
 
 namespace blitzllvm::runtime::models::md2 {

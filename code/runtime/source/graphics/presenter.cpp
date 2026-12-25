@@ -36,7 +36,6 @@
 #include <mutex>
 #include "core/affinity.h"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

@@ -24,7 +24,7 @@ extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 
 static int failures = 0;
 static uint32_t seed = 12345u;

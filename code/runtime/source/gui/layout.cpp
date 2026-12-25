@@ -6,7 +6,6 @@
 // Where the parts of gadgets are: rows, scroll bars, tabs, toolbar buttons and menus. Drawing a gadget and using it with
 // the mouse both go by what is in here, so that what is shown is what is hit.
 
-#include "core/namespace_bridge.hpp"
 #include "gui/internal.hpp"
 
 extern "C" {

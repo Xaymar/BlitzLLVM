@@ -15,7 +15,6 @@
 // scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar code of
 // scene/scene.hpp. Selects are bit selects on comparison masks, never vminq/vmaxq, whose NaN and -0 rules differ from the scalar a < b ? a : b.
 #pragma once
-#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 #if defined(__aarch64__) || defined(_M_ARM64)

@@ -12,7 +12,6 @@
 #include <vector>
 #include "collision/internal.hpp"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
@@ -45,7 +44,7 @@ namespace blitzllvm::runtime::collision {
 
 		// Changes when the vertices of any surface may have changed: a posed surface only moves the pose count (see track_pose).
 		static uint64_t epoch_now() {
-			return (uint64_t(bb::surface_epoch_now()) << 32) | bb::surface_pose_now();
+			return (uint64_t(blitzllvm::runtime::surface_epoch_now()) << 32) | blitzllvm::runtime::surface_pose_now();
 		}
 
 		// Makes the mesh current. False if the entity is not for the library.

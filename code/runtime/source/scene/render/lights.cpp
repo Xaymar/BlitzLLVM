@@ -16,7 +16,6 @@
 #include <algorithm>
 #include "core/compatibility.h"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -29,16 +28,16 @@ using blitzllvm::vector4;
 namespace blitzllvm::runtime::gfx {
 	uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
 
-	void collect_light(int handle, bb::entity& light, void* user) {
+	void collect_light(int handle, blitzllvm::runtime::entity& light, void* user) {
 		light_collector* c = static_cast<light_collector*>(user);
 		if (c->count >= (BB_COMPATIBILITY ? original_lights : no_light)) {
 			return;
 		}
 		light_channels[c->count] = light.light_channel;
-		matrix4x4 m = bb::world_matrix(handle);
+		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
 		float* position = c->data->light_position[c->count];
 		float* color = c->data->light_color[c->count];
-		if (light.light.type == bb::light_type::DIRECTIONAL) {
+		if (light.light.type == blitzllvm::runtime::light_type::DIRECTIONAL) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len = len > 1e-9f ? len : 1.0f;
@@ -59,7 +58,7 @@ namespace blitzllvm::runtime::gfx {
 		float* direction = c->data->light_direction[c->count];
 		direction[3] = -2;
 		color[3] = 1;
-		if (light.light.type == bb::light_type::SPOT) {
+		if (light.light.type == blitzllvm::runtime::light_type::SPOT) {
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
 			len = len > 1e-9f ? len : 1.0f;
 			direction[0] = m[8] / len;
@@ -181,7 +180,7 @@ namespace blitzllvm::runtime::gfx {
 
 	static light_grid grid;
 
-	void prepare_light_grid(bb::entity const & cam, scene_data const & data, float width, float height) {
+	void prepare_light_grid(blitzllvm::runtime::entity const & cam, scene_data const & data, float width, float height) {
 		grid.enabled = false;
 		// The grid follows a view that is the same on both sides, which a matrix of the program does not have to be.
 		if (current_light_count <= draw_lights || cam.cam->cam_projection != 1 || cam.cam->cam_custom_projection || cam.cam->cam_near <= 0 || cam.cam->cam_far <= cam.cam->cam_near * 1.5f) {

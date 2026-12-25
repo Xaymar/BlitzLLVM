@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -42,13 +41,13 @@ namespace blitzllvm::runtime::gfx {
 	// x, y and z of the 4 by register, and the largest squared distance is kept per lane. Each lane does the operations of one vertex in
 	// the same order, and the largest of a set does not depend on the order it is looked at in (a NaN is passed over in both), so the
 	// result is the same to the bit as one vertex at a time.
-	static float surface_moved_since(bb::surface const & s) {
+	static float surface_moved_since(blitzllvm::runtime::surface const & s) {
 		using blitzllvm::float4;
 		using blitzllvm::simd::load4;
 		float const * from = s.long_edges_from.data;
-		bb::vertex3d const * v = s.vertices.data;
+		blitzllvm::runtime::vertex3d const * v = s.vertices.data;
 		const uint32_t n = s.vertices.size;
-		static_assert(offsetof(bb::vertex3d, x) == 0 && offsetof(bb::vertex3d, y) == 4 && offsetof(bb::vertex3d, z) == 8 && sizeof(bb::vertex3d) >= 16, "The position has to be the first 3 floats of a vertex, with at least 4 bytes after it.");
+		static_assert(offsetof(blitzllvm::runtime::vertex3d, x) == 0 && offsetof(blitzllvm::runtime::vertex3d, y) == 4 && offsetof(blitzllvm::runtime::vertex3d, z) == 8 && sizeof(blitzllvm::runtime::vertex3d) >= 16, "The position has to be the first 3 floats of a vertex, with at least 4 bytes after it.");
 		float4 most4 = {0, 0, 0, 0};
 		uint32_t i = 0;
 		for (; i + 4 <= n; i += 4) {
@@ -90,15 +89,15 @@ namespace blitzllvm::runtime::gfx {
 	// only for them and not for every triangle of the surface. Kept until the geometry changes.
 	// When only the vertices moved (VertexCoords, the triangles stayed), an edge is at most the longest edge of the last look plus how far
 	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
-	bool surface_has_long_edges(bb::surface& s) {
+	bool surface_has_long_edges(blitzllvm::runtime::surface& s) {
 		if (s.lines) {
 			return false; // Lines are clipped to the view by the GPU however long they are.
 		}
-		const uint32_t version = bb::geometry_version(s);
+		const uint32_t version = blitzllvm::runtime::geometry_version(s);
 		if (s.long_edges_version == version) {
 			return s.long_edges;
 		}
-		const uint32_t vertices = bb::vertex_version(s);
+		const uint32_t vertices = blitzllvm::runtime::vertex_version(s);
 		const bool only_moved = (s.long_edges_version != 0xFFFFFFFFu) && (version - s.long_edges_version == vertices - s.long_edges_vertices);
 		const bool have_from = only_moved && !s.long_edges && (s.long_edges_from.size == s.vertices.size * 3);
 		s.long_edges_version = version;
@@ -117,8 +116,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 			float longest = 0;
 			for (int k = 0; k < 3; k++) {
-				bb::vertex3d const & a = s.vertices[ids[k]];
-				bb::vertex3d const & b = s.vertices[ids[(k + 1) % 3]];
+				blitzllvm::runtime::vertex3d const & a = s.vertices[ids[k]];
+				blitzllvm::runtime::vertex3d const & b = s.vertices[ids[(k + 1) % 3]];
 				float dx = a.x - b.x;
 				float dy = a.y - b.y;
 				float dz = a.z - b.z;
@@ -126,10 +125,10 @@ namespace blitzllvm::runtime::gfx {
 			}
 			all_most = std::max(all_most, longest);
 			if (longest > limit) {
-				bb::vertex3d const & a = s.vertices[ids[0]];
-				bb::vertex3d const & b = s.vertices[ids[1]];
-				bb::vertex3d const & c = s.vertices[ids[2]];
-				bb::long_triangle entry = {
+				blitzllvm::runtime::vertex3d const & a = s.vertices[ids[0]];
+				blitzllvm::runtime::vertex3d const & b = s.vertices[ids[1]];
+				blitzllvm::runtime::vertex3d const & c = s.vertices[ids[2]];
+				blitzllvm::runtime::long_triangle entry = {
 					i, {(a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f},
                      sqrtf(longest)
 				};
@@ -156,11 +155,11 @@ namespace blitzllvm::runtime::gfx {
 
 	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
 	// the frames of the pose tell that it has no long edges.
-	bool md2_has_long_edges(bb::surface& s) {
-		if (s.pose_pending && s.pose_md2 && !bb::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
+	bool md2_has_long_edges(blitzllvm::runtime::surface& s) {
+		if (s.pose_pending && s.pose_md2 && !blitzllvm::runtime::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
 			return false;
 		}
-		bb::realize_pose(s);
+		blitzllvm::runtime::realize_pose(s);
 		return surface_has_long_edges(s);
 	}
 
@@ -186,19 +185,19 @@ namespace blitzllvm::runtime::gfx {
 
 	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
 	// nothing to cut. 'm' is the matrix of the entity.
-	bb::surface* clip_surface(bb::surface& src, matrix4x4 const & m) {
+	blitzllvm::runtime::surface* clip_surface(blitzllvm::runtime::surface& src, matrix4x4 const & m) {
 		float key[40] = {};
 		memcpy(key, current_camera.data(), sizeof(float) * 16);
 		memcpy(key + 16, m.data(), sizeof(float) * 16);
 		memcpy(key + 32, current_view.data(), sizeof(float) * 3);
 		key[35] = current_near;
 		// The last value of the key is not compared: it says whether anything was cut.
-		if (src.clip_key_valid && (src.clip_key_version == bb::geometry_version(src)) && !memcmp(src.clip_key, key, sizeof(key) - sizeof(float))) {
+		if (src.clip_key_valid && (src.clip_key_version == blitzllvm::runtime::geometry_version(src)) && !memcmp(src.clip_key, key, sizeof(key) - sizeof(float))) {
 			return (src.clip_key[39] > 0.5f) ? src.clip_draw : nullptr;
 		}
 		memcpy(src.clip_key, key, sizeof(key));
 		src.clip_key_valid = true;
-		src.clip_key_version = bb::geometry_version(src);
+		src.clip_key_version = blitzllvm::runtime::geometry_version(src);
 		src.clip_key[39] = 0.0f;
 
 		const uint32_t count = src.vertices.size;
@@ -209,7 +208,7 @@ namespace blitzllvm::runtime::gfx {
 			t[r] = double(m[12 + r]) - double(current_origin[r]);
 		}
 		auto to_camera = [&](uint32_t id, clip_point& point) {
-			bb::vertex3d const & v = src.vertices[id];
+			blitzllvm::runtime::vertex3d const & v = src.vertices[id];
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = double(m[r]) * v.x + double(m[4 + r]) * v.y + double(m[8 + r]) * v.z + t[r];
@@ -250,7 +249,7 @@ namespace blitzllvm::runtime::gfx {
 		// longer than clip_reach times their distance to the camera. Others are left to the GPU, however long their edges are and wherever
 		// they are, which is what almost all of the triangles of a landscape are.
 		// 0 if the triangle is drawn as it is, 2 if it has to be cut. 'points' get where its corners are.
-		auto classify = [&](bb::long_triangle const & triangle, clip_point* points) {
+		auto classify = [&](blitzllvm::runtime::long_triangle const & triangle, clip_point* points) {
 			// Where the triangle is at least that near, and at most that long: if even that is no reason, there is no need to look further.
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
@@ -302,9 +301,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		if (!src.clip_draw) {
-			src.clip_draw = new bb::surface();
+			src.clip_draw = new blitzllvm::runtime::surface();
 		}
-		bb::surface& out = *src.clip_draw;
+		blitzllvm::runtime::surface& out = *src.clip_draw;
 		out.vertices.clear();
 		out.indices.clear();
 		out.dirty = true;
@@ -312,15 +311,15 @@ namespace blitzllvm::runtime::gfx {
 		out.painted = src.painted;
 		out.paint = src.paint;
 		out.vertices.reserve(count);
-		memcpy(out.vertices.data, src.vertices.data, size_t(count) * sizeof(bb::vertex3d));
+		memcpy(out.vertices.data, src.vertices.data, size_t(count) * sizeof(blitzllvm::runtime::vertex3d));
 		out.vertices.size = count;
 		if (src.has_second) {
 			out.second.clear();
 			out.second.reserve(count);
-			memcpy(out.second.data, src.second.data, size_t(count) * sizeof(bb::vertex3d_second));
+			memcpy(out.second.data, src.second.data, size_t(count) * sizeof(blitzllvm::runtime::vertex3d_second));
 			out.second.size = count;
 		} else {
-			bb::second_drop(out);
+			blitzllvm::runtime::second_drop(out);
 		}
 		out.has_second = src.has_second;
 		out.indices.reserve(src.indices.size);
@@ -357,13 +356,13 @@ namespace blitzllvm::runtime::gfx {
 			const uint32_t ids[3] = {src.indices[i], src.indices[i + 1], src.indices[i + 2]};
 			polygon.clear();
 			for (int k = 0; k < 3; k++) {
-				bb::vertex3d const & v = src.vertices[ids[k]];
+				blitzllvm::runtime::vertex3d const & v = src.vertices[ids[k]];
 				clip_point p = corners[k];
 				vector3 n;
 				vector4 color;
 				v.get_normal(n.data());
 				v.get_color(color.data());
-				bb::vertex3d_second second = bb::second_of(src, ids[k]);
+				blitzllvm::runtime::vertex3d_second second = blitzllvm::runtime::second_of(src, ids[k]);
 				const double values[10] = {v.x, v.y, v.z, n[0], n[1], n[2], v.u, v.v, second.u, second.v};
 				memcpy(p.v, values, sizeof(values));
 				for (uint32_t c = 0; c < 4; c++) {
@@ -432,7 +431,7 @@ namespace blitzllvm::runtime::gfx {
 				uint32_t first = out.vertices.size;
 				for (int k = 0; k < 3; k++) {
 					clip_point const & p = piece.p[k];
-					bb::vertex3d v = {};
+					blitzllvm::runtime::vertex3d v = {};
 					v.x = float(p.v[0]);
 					v.y = float(p.v[1]);
 					v.z = float(p.v[2]);
@@ -440,7 +439,7 @@ namespace blitzllvm::runtime::gfx {
 					v.u = float(p.v[6]);
 					v.v = float(p.v[7]);
 					v.set_color(float(p.color[0]), float(p.color[1]), float(p.color[2]), float(p.color[3]));
-					bb::push_vertex(out, v, {float(p.v[8]), float(p.v[9]), 0, 0});
+					blitzllvm::runtime::push_vertex(out, v, {float(p.v[8]), float(p.v[9]), 0, 0});
 					out.indices.push(first + uint32_t(k));
 				}
 			}

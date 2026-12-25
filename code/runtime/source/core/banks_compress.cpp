@@ -36,7 +36,6 @@
 #include <zstd.h>
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #ifdef BB_COMPRESS_LINKED
 	#include <brotli/decode.h>
 	#include <brotli/encode.h>

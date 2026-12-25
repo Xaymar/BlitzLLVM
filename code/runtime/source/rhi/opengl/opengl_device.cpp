@@ -786,11 +786,11 @@ namespace blitzllvm::runtime::gfx {
 			gl::BindVertexArray(glc.vaos[vao]);
 			bool scene3d = blitzllvm::runtime::rhi::reads_vertex3d(pipeline->desc.vertices);
 			if ((vao != 0) && ((glc.vao_vertices[vao] != glc.vertex_buffer) || (scene3d && (glc.vao_second != glc.vertex_second)))) {
-				const GLsizei stride = (pipeline->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines) ? GLsizei(sizeof(bb::vertex3d_wide)) : GLsizei(sizeof(bb::vertex3d));
+				const GLsizei stride = (pipeline->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines) ? GLsizei(sizeof(blitzllvm::runtime::vertex3d_wide)) : GLsizei(sizeof(blitzllvm::runtime::vertex3d));
 				gl::BindVertexBuffer(0, glc.vertex_buffer, 0, scene3d ? stride : GLsizei(sizeof(vertex)));
 				if (scene3d) { // The second set of texture coordinates: the block of the surface, or the first set.
 					uint64_t second = glc.vertex_second;
-					gl::BindVertexBuffer(1, glc.vertex_buffer, GLintptr(second ? second : offsetof(bb::vertex3d, u)), second ? GLsizei(sizeof(bb::vertex3d_second)) : stride);
+					gl::BindVertexBuffer(1, glc.vertex_buffer, GLintptr(second ? second : offsetof(blitzllvm::runtime::vertex3d, u)), second ? GLsizei(sizeof(blitzllvm::runtime::vertex3d_second)) : stride);
 					glc.vao_second = second;
 				}
 				glc.vao_vertices[vao] = glc.vertex_buffer;
@@ -2288,21 +2288,21 @@ namespace blitzllvm::runtime::rhi::opengl {
 		attribute(2, 4, GL_UNSIGNED_BYTE, true, offsetof(vertex, r));
 		for (vertex_layout layout : {vertex_layout::scene3d, vertex_layout::scene3d_lines}) {
 			gl::BindVertexArray(glc.vaos[int(layout)]);
-			attribute(0, 3, GL_FLOAT, false, offsetof(bb::vertex3d, x));
-			gl::EnableVertexAttribArray(1); // Octahedral, see bb::normal_encode: two integers, which the shader unfolds.
-			gl::VertexAttribIFormat(1, 2, GL_SHORT, GLuint(offsetof(bb::vertex3d, stored_normal)));
+			attribute(0, 3, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d, x));
+			gl::EnableVertexAttribArray(1); // Octahedral, see blitzllvm::runtime::normal_encode: two integers, which the shader unfolds.
+			gl::VertexAttribIFormat(1, 2, GL_SHORT, GLuint(offsetof(blitzllvm::runtime::vertex3d, stored_normal)));
 			gl::VertexAttribBinding(1, 0);
-			attribute(2, 2, GL_FLOAT, false, offsetof(bb::vertex3d, u));
-			attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(bb::vertex3d, stored_color));
+			attribute(2, 2, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d, u));
+			attribute(3, 4, GL_UNSIGNED_BYTE, true, offsetof(blitzllvm::runtime::vertex3d, stored_color));
 			attribute(4, 2, GL_FLOAT, false, 0);
 			gl::VertexAttribBinding(4, 1); // The second set has a buffer binding of its own, see prepare_draw.
-			if (layout == vertex_layout::scene3d_lines) { // The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
-				attribute(5, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, previous));
-				attribute(6, 3, GL_FLOAT, false, offsetof(bb::vertex3d_wide, next));
-				attribute(7, 1, GL_FLOAT, false, offsetof(bb::vertex3d, w));
+			if (layout == vertex_layout::scene3d_lines) { // The points that the corner of a wide line is moved with, and how it joins (blitzllvm::runtime::vertex3d_wide).
+				attribute(5, 3, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d_wide, previous));
+				attribute(6, 3, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d_wide, next));
+				attribute(7, 1, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d, w));
 			} else {
 				gl::EnableVertexAttribArray(5); // The draw of a merged vertex, see graphics/triangle_sort.cpp.
-				gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(bb::vertex3d, w)));
+				gl::VertexAttribIFormat(5, 1, GL_UNSIGNED_INT, GLuint(offsetof(blitzllvm::runtime::vertex3d, w)));
 				gl::VertexAttribBinding(5, 0);
 			}
 		}
@@ -2463,11 +2463,11 @@ namespace blitzllvm::runtime::rhi::opengl {
 				gfx::fail("Out of memory.");
 			}
 			// OpenGL 4.2 and later map at GL_MIN_MAP_BUFFER_ALIGNMENT, which is at least 64, so vertices copied here start on a cache line.
-			if ((uintptr_t(buffer.mapped) % bb::vertex_alignment) != 0) {
+			if ((uintptr_t(buffer.mapped) % blitzllvm::runtime::vertex_alignment) != 0) {
 				static bool told = false;
 				if (!told) {
 					told = true;
-					fprintf(stderr, "OpenGL: the driver mapped a buffer at %p, which is not on a %u-byte boundary.\n", buffer.mapped, unsigned(bb::vertex_alignment));
+					fprintf(stderr, "OpenGL: the driver mapped a buffer at %p, which is not on a %u-byte boundary.\n", buffer.mapped, unsigned(blitzllvm::runtime::vertex_alignment));
 				}
 			}
 		}
@@ -2533,7 +2533,6 @@ namespace blitzllvm::runtime::rhi::opengl {
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::opengl_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::opengl::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::opengl::name,
-#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

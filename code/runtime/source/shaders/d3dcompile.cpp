@@ -8,7 +8,6 @@
 #include <iterator>
 #include <mutex>
 #include <windows.h>
-#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 // After windows.h, which it needs.
 #include <d3d11shader.h>

@@ -19,7 +19,7 @@
 #include "scene/internal.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
@@ -93,7 +93,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_get_camera_view_of_p(bb_handle_header* typed) {
-		bb::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::CAMERA, "GetCameraViewOf");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::CAMERA, "GetCameraViewOf");
 		return bb_entity_handle(bb_get_camera_view_of_of(e, e->self));
 	}
 
@@ -101,7 +101,7 @@ extern "C" {
 	// TextureBuffer of a texture made with flag 4096; 0 makes the camera draw into the buffer of SetBuffer again. The viewport of the camera is
 	// in the buffer it draws to. A BlitzLLVM extension.
 	void bb_set_camera_buffer(int32_t camera, int32_t buffer) {
-		bb::entity* cam = need_camera(camera, "SetCameraBuffer");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraBuffer");
 		if ((buffer != 0) && (buffer != front_buffer) && (buffer != back_buffer)) {
 			if (buffer < image_buffer_base) {
 				bb_runtime_error("SetCameraBuffer: the buffer does not exist.");
@@ -130,12 +130,12 @@ extern "C" {
 
 	// GetCameraBuffer camera: the buffer of SetCameraBuffer, or 0 if the camera draws into the buffer of SetBuffer. A texture that was freed counts as 0.
 	int32_t bb_get_camera_buffer(int32_t camera) {
-		bb::entity* cam = need_camera(camera, "GetCameraBuffer");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraBuffer");
 		return (cam->cam->cam_buffer == 0) ? 0 : (camera_target(*cam) == cam->cam->cam_buffer ? cam->cam->cam_buffer : 0);
 	}
 
 	void bb_set_camera_depth_buffer(int32_t camera, int32_t buffer) {
-		bb::entity* cam = need_camera(camera, "SetCameraDepthBuffer");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraDepthBuffer");
 		if (buffer != 0) {
 			texture_entry* tex = (buffer >= texture_buffer_base) ? live_texture_of(texture_of_buffer(buffer)) : nullptr;
 			if (!tex) {
@@ -151,7 +151,7 @@ extern "C" {
 	}
 
 	int32_t bb_get_camera_depth_buffer(int32_t camera) {
-		bb::entity* cam = need_camera(camera, "GetCameraDepthBuffer");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraDepthBuffer");
 		if (cam->cam->cam_depth_buffer && !live_texture_of(texture_of_buffer(cam->cam->cam_depth_buffer))) {
 			cam->cam->cam_depth_buffer = 0;
 		}
@@ -162,7 +162,7 @@ extern "C" {
 	// The matrix is in the usual convention: the camera looks down +Z, X is right and Y up, and the depth goes from 0 at the near plane to 1 at the
 	// far plane. A BlitzLLVM extension.
 	void bb_set_camera_projection_matrix(int32_t camera, const float* matrix) {
-		bb::entity* cam = need_camera(camera, "SetCameraProjectionMatrix");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraProjectionMatrix");
 		cam->cam->cam_projection_matrix = blitzllvm::matrix4x4::from(matrix);
 		cam->cam->cam_custom_projection = true;
 	}
@@ -170,7 +170,7 @@ extern "C" {
 	// GetCameraProjectionMatrix(camera): the matrix of SetCameraProjectionMatrix, or the one CameraRange, CameraZoom and CameraProjMode make for
 	// the size of the camera's viewport, in the convention of SetCameraProjectionMatrix.
 	void bb_get_camera_projection_matrix(float* out, int32_t camera) {
-		bb::entity* cam = need_camera(camera, "GetCameraProjectionMatrix");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraProjectionMatrix");
 		if (cam->cam->cam_custom_projection) {
 			memcpy(out, cam->cam->cam_projection_matrix.data(), sizeof(cam->cam->cam_projection_matrix));
 			return;
@@ -203,7 +203,7 @@ extern "C" {
 	// SetCameraViewMatrix camera, matrix: the camera looks at the world through this FloatMatrix4x3 (from the world to the camera) instead of from
 	// where its entity is. A BlitzLLVM extension.
 	void bb_set_camera_view_matrix(int32_t camera, const float* matrix) {
-		bb::entity* cam = need_camera(camera, "SetCameraViewMatrix");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraViewMatrix");
 		cam->cam->cam_view_matrix = blitzllvm::matrix4x4::identity();
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t r = 0; r < 3; r++) {
@@ -215,7 +215,7 @@ extern "C" {
 
 	// GetCameraViewMatrix(camera): the matrix of SetCameraViewMatrix, or the one that the camera entity has (the inverse of where it is).
 	void bb_get_camera_view_matrix(float* out, int32_t camera) {
-		bb::entity* cam = need_camera(camera, "GetCameraViewMatrix");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraViewMatrix");
 		matrix4x4 world;
 		matrix4x4 view;
 		camera_view(camera, *cam, world, view);
@@ -243,26 +243,26 @@ extern "C" {
 	// SetCameraClipPlane camera, index, a, b, c, d: one of the 6 clip planes of a camera, in the world. What has a*x + b*y + c*z + d below 0 is
 	// cut away. SetCameraClipPlaneEnabled turns it on. A BlitzLLVM extension.
 	void bb_set_camera_clip_plane(int32_t camera, int32_t index, float a, float b, float c, float d) {
-		bb::entity* cam = need_camera(camera, "SetCameraClipPlane");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClipPlane");
 		cam->cam->cam_clip_planes[clip_plane_index(index, "SetCameraClipPlane")] = {a, b, c, d};
 	}
 
 	// GetCameraClipPlane(camera, index): the plane as a FloatVector4 of a, b, c and d.
 	void bb_get_camera_clip_plane(float* out, int32_t camera, int32_t index) {
-		bb::entity* cam = need_camera(camera, "GetCameraClipPlane");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraClipPlane");
 		memcpy(out, cam->cam->cam_clip_planes[clip_plane_index(index, "GetCameraClipPlane")].data(), sizeof(float) * 4);
 	}
 
 	// SetCameraClipPlaneEnabled camera, index, enabled: turns a clip plane on or off.
 	void bb_set_camera_clip_plane_enabled(int32_t camera, int32_t index, int32_t enabled) {
-		bb::entity* cam = need_camera(camera, "SetCameraClipPlaneEnabled");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClipPlaneEnabled");
 		int bit = 1 << clip_plane_index(index, "SetCameraClipPlaneEnabled");
 		cam->cam->cam_clip_enabled = enabled ? (cam->cam->cam_clip_enabled | bit) : (cam->cam->cam_clip_enabled & ~bit);
 	}
 
 	// GetCameraClipPlaneEnabled(camera, index): 1 if the clip plane is on.
 	int32_t bb_get_camera_clip_plane_enabled(int32_t camera, int32_t index) {
-		bb::entity* cam = need_camera(camera, "GetCameraClipPlaneEnabled");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraClipPlaneEnabled");
 		return (cam->cam->cam_clip_enabled >> clip_plane_index(index, "GetCameraClipPlaneEnabled")) & 1;
 	}
 
@@ -281,7 +281,7 @@ extern "C" {
 	// SetCameraStencilClear camera, clear, value: whether the camera clears the stencil of its viewport when it starts drawing (it does by
 	// default), and to what (0 to 255, 0 by default).
 	void bb_set_camera_stencil_clear(int32_t camera, int32_t clear, int32_t value) {
-		bb::entity* cam = need_camera(camera, "SetCameraStencilClear");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraStencilClear");
 		if ((value < 0) || (value > 255)) {
 			char message[96];
 			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", int(value));
@@ -317,7 +317,7 @@ extern "C" {
 	// always, 3 (less or equal: nearer or as near) by default. Another one draws what is see-through sorted. A BlitzLLVM extension.
 	void bb_set_camera_depth_test(int32_t camera, int32_t compare) {
 		const char* what = "SetCameraDepthTest";
-		bb::entity* cam = need_camera(camera, what);
+		blitzllvm::runtime::entity* cam = need_camera(camera, what);
 		if ((compare < 0) || (compare > 7)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, int(compare));
@@ -342,7 +342,7 @@ extern "C" {
 
 	// SetCameraClsDepth camera, depth#: what CameraClsMode clears the depth to, 0 at the near plane to 1 at the far plane (the default).
 	void bb_set_camera_cls_depth(int32_t camera, float depth) {
-		bb::entity* cam = need_camera(camera, "SetCameraClsDepth");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClsDepth");
 		if (!(depth >= 0.0f) || (depth > 1.0f)) {
 			char message[96];
 			snprintf(message, sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", double(depth));
@@ -360,7 +360,7 @@ extern "C" {
 	// with) does what Dither says. So a camera that draws something where noise is not seen (a HUD, a minimap) can leave it out while
 	// the others keep it, or the other way around. The shown picture keeps its noise from Dither. Takes effect with the next RenderWorld.
 	void bb_camera_dither(int32_t camera, int32_t mode) {
-		bb::entity* cam = need_camera(camera, "CameraDither");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraDither");
 		int set = (mode < 0) ? -1 : ((mode == 0) ? 0 : 1); // Any other value is on, as for Dither.
 		cam->cam->cam_dither = int8_t(set);
 		if (set == 1) {
@@ -372,7 +372,7 @@ extern "C" {
 	// (what a camera starts with) does what AntiAlias says. So the costly smoothing can be left out for cameras that do not need it, or
 	// given only to the one that does. Takes effect with the next RenderWorld.
 	void bb_camera_anti_alias(int32_t camera, int32_t mode) {
-		bb::entity* cam = need_camera(camera, "CameraAntiAlias");
+		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraAntiAlias");
 		int set = (mode < 0) ? -1 : ((mode >= 2) ? 2 : mode);
 		cam->cam->cam_antialias = int8_t(set);
 		camera_antialias_on(set);

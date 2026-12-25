@@ -17,7 +17,6 @@
 #include "models/build.hpp"
 #include <algorithm>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/offscreen_hold.hpp"
 #include "models/gltf.hpp"
@@ -279,7 +278,7 @@ namespace blitzllvm::runtime::models {
 			from.second = {};
 			from.indices = {};
 			s->dirty = true;
-			bb::surface_changed(*s);
+			blitzllvm::runtime::surface_changed(*s);
 			if (from.gpu) {
 				gfx::surface_adopt(*s, from.gpu); // The first draw has nothing left to upload.
 				from.gpu = nullptr;
@@ -638,7 +637,7 @@ namespace blitzllvm::runtime::models {
 					add_shapes(n, *s, part.source, base, &world);
 				}
 				s->dirty = true;
-				bb::surface_changed(*s);
+				blitzllvm::runtime::surface_changed(*s);
 				if (part.gpu) {
 					if (t.groups == 1) {
 						gfx::surface_adopt(*s, part.gpu); // The first draw has nothing left to upload.

@@ -21,7 +21,6 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
@@ -47,7 +46,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	texture_entry* texture_of(int reference) {
-		int handle = reference & bb::texture_handle_mask;
+		int handle = reference & blitzllvm::runtime::texture_handle_mask;
 		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
 			return nullptr;
 		}
@@ -76,7 +75,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	texture_entry* live_texture_of(int reference) {
-		int handle = reference & bb::texture_handle_mask;
+		int handle = reference & blitzllvm::runtime::texture_handle_mask;
 		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used || texture_table[uint32_t(handle) - 1].freed) {
 			return nullptr;
 		}
@@ -90,7 +89,7 @@ namespace blitzllvm::runtime::gfx {
 		uv[2] = t ? t->uv[2] : 0.0f;
 		uv[3] = t ? t->uv[3] : 0.0f;
 		if (t && (t->frame_size.x > 0) && (t->frame_size.y > 0)) {
-			int frame = reference >> bb::texture_frame_shift;
+			int frame = reference >> blitzllvm::runtime::texture_frame_shift;
 			frame = frame >= t->frames ? t->frames - 1 : frame;
 			int cols = t->width / t->frame_size.x;
 			cols = cols > 0 ? cols : 1;
@@ -231,7 +230,7 @@ namespace blitzllvm::runtime::gfx {
 		entry.image = entry.cube->faces[entry.cube->face];
 	}
 
-	static bb::buffer<texture_filter> texture_filters;
+	static blitzllvm::runtime::buffer<texture_filter> texture_filters;
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Textures, a little more
@@ -250,7 +249,7 @@ namespace blitzllvm::runtime::gfx {
 		if (!t || (t->image.layers < 2)) {
 			return 0.0f;
 		}
-		int frame = reference >> bb::texture_frame_shift;
+		int frame = reference >> blitzllvm::runtime::texture_frame_shift;
 		return float(frame >= int(t->image.layers) ? int(t->image.layers) - 1 : frame);
 	}
 
@@ -1031,7 +1030,7 @@ extern "C" {
 
 			// 1 once the texture is decoded and on the GPU, which this does not wait for but does finish if the decoding is done.
 			bool texture_is_ready(int reference) {
-				int handle = reference & bb::texture_handle_mask;
+				int handle = reference & blitzllvm::runtime::texture_handle_mask;
 				if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
 					return false;
 				}
@@ -1198,7 +1197,7 @@ extern "C" {
 
 	// 1 while a texture is still being loaded, 0 if it is done or does not exist (for EntityReady, which does not wait for textures that are gone).
 	int32_t bb_texture_loading(int32_t handle) {
-		int index = handle & bb::texture_handle_mask;
+		int index = handle & blitzllvm::runtime::texture_handle_mask;
 		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
 			return 0;
 		}
@@ -1216,7 +1215,7 @@ extern "C" {
 
 	// A new handle for the texture of this one. Both have the same pixels, scale and blend, and each is freed on its own.
 	int32_t bb_texture_alias(int32_t handle) {
-		int index = handle & bb::texture_handle_mask;
+		int index = handle & blitzllvm::runtime::texture_handle_mask;
 		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
 			return 0;
 		}
@@ -1266,9 +1265,9 @@ extern "C" {
 			BB_DEBUG_HANDLE_MISSING("FreeTexture", "texture", handle);
 			return;
 		}
-		texture_entry& t = texture_table[uint32_t(handle & bb::texture_handle_mask) - 1];
+		texture_entry& t = texture_table[uint32_t(handle & blitzllvm::runtime::texture_handle_mask) - 1];
 		t.freed = true;
-		buffer_objects_texture_freed(int(handle & bb::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
+		buffer_objects_texture_freed(int(handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
 		bb_collect_textures();
 	}
 
@@ -1356,7 +1355,7 @@ extern "C" {
 		int32_t handle = bb_load_texture(file, flags | TEXTURE_CLAMP_U | TEXTURE_CLAMP_V);
 		if (handle) {
 			texture_of(handle)->is_atlas = true;
-			texture_table[uint32_t(handle & bb::texture_handle_mask) - 1].gutter = gutter;
+			texture_table[uint32_t(handle & blitzllvm::runtime::texture_handle_mask) - 1].gutter = gutter;
 		}
 		return handle;
 	}
@@ -1373,7 +1372,7 @@ extern "C" {
 		if ((w < 1) || (h < 1) || (x < 0) || (y < 0) || (x > a->width - w) || (y > a->height - h)) {
 			return 0;
 		}
-		int index = atlas & bb::texture_handle_mask;
+		int index = atlas & blitzllvm::runtime::texture_handle_mask;
 		texture_entry entry;
 		entry.used = true;
 		entry.atlas = index;

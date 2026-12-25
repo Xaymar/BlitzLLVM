@@ -17,11 +17,10 @@
 #include <unordered_map>
 #include <vector>
 #include "core/handle_check.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
@@ -40,7 +39,7 @@ namespace blitzllvm::runtime::scene {
 	}
 } // namespace blitzllvm::runtime::scene
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// The render states by number: 0 is the one that sets nothing. The numbers that nothing has any more are given out again, see
 	// render_states_collect.
 	static std::vector<render_state> render_states = {render_state()};
@@ -147,7 +146,7 @@ namespace bb {
 	render_state const & render_state_of(uint32_t id) {
 		return render_states[id];
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::scene {
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what) {
@@ -564,7 +563,7 @@ extern "C" {
 		surface* s = need_surface(surface_handle, "PaintSurface");
 		s->paint = need_brush(brush, "PaintSurface").look;
 		s->painted = true;
-		bb::surface_epoch_changed();
+		blitzllvm::runtime::surface_epoch_changed();
 	}
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_paint_mesh, "PaintMesh", MESH, (int32_t brush), (brush)) {
@@ -573,7 +572,7 @@ extern "C" {
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			e->surfaces[i]->paint = look;
 			e->surfaces[i]->painted = true;
-			bb::surface_epoch_changed();
+			blitzllvm::runtime::surface_epoch_changed();
 		}
 	}
 

@@ -32,7 +32,6 @@ extern "C" {
 
 #include <opus_multistream.h>
 #include "core/handle_check.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"

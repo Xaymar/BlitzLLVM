@@ -17,7 +17,6 @@
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_NO_THREAD_LOCALS
-#include "core/namespace_bridge.hpp"
 #include "stb_image.h"
 
 namespace blitzllvm::runtime::gfx {

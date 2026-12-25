@@ -15,11 +15,10 @@
 #include <algorithm>
 #include <cmath>
 #include "core/internal.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	namespace shape_blending {
 		// The surfaces whose weights changed since they were last mixed (blend_shape_state::queued).
 		static buffer<surface*> blend_queue;
@@ -268,9 +267,9 @@ namespace bb {
 		s.blend = nullptr;
 		s.blend_pending = false;
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::shape_blending {

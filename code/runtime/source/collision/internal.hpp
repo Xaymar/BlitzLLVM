@@ -19,7 +19,6 @@ struct bp_mesh;
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "core/namespace_bridge.hpp"
 #include "math/vector.hpp"
 #include "scene/scene.hpp"
 
@@ -28,7 +27,7 @@ extern "C" {
 }
 
 namespace blitzllvm::runtime::collision {
-	using namespace bb;
+	using namespace blitzllvm::runtime;
 	using namespace blitzllvm;
 
 	[[noreturn]]

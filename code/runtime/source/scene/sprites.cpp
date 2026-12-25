@@ -16,7 +16,7 @@
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 extern "C" {

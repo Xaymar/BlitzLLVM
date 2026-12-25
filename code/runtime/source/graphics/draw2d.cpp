@@ -16,7 +16,6 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
@@ -34,7 +33,7 @@ namespace blitzllvm::runtime::gfx {
 		int fallback = 0; // SetFontFallback: the font that the characters this one lacks come from.
 	};
 
-	static bb::buffer<font_entry> font_table;
+	static blitzllvm::runtime::buffer<font_entry> font_table;
 
 	static font_entry* font_of(int handle) {
 		if ((handle < 1) || (uint32_t(handle) > font_table.size) || !font_table[uint32_t(handle) - 1].used) {
@@ -392,7 +391,7 @@ extern "C" {
 			ttf_font* ttf = nullptr;
 		};
 
-		static bb::buffer<scaled_font> scaled;
+		static blitzllvm::runtime::buffer<scaled_font> scaled;
 		const char* name = "Tahoma";
 		int height = 12;
 		int style = 0;

@@ -18,7 +18,6 @@
 #include "core/environment.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -32,7 +31,7 @@ namespace blitzllvm::runtime::gfx::info {
 		int depth;
 	};
 
-	static bb::buffer<mode> modes;
+	static blitzllvm::runtime::buffer<mode> modes;
 	static bool modes_listed = false;
 
 	static void add_mode(int width, int height, int depth) {

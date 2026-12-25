@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <vector>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/palette_search.hpp"
 

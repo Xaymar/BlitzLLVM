@@ -33,11 +33,10 @@
 #include <vector>
 #include "core/mapped_file.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "models/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {

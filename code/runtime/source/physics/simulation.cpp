@@ -19,17 +19,16 @@
 #include <utility>
 #include <vector>
 #include "collision/internal.hpp"
-#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
-namespace bb {
+namespace blitzllvm::runtime {
 	bool physics_bodies_exist = false;
 	void (*physics_entity_destroyed)(int handle) = nullptr;
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::physics::simulation {
 	// When PositionEntity or RotateEntity last put each entity somewhere (by handle - 1), counted by placed_serial: a kinematic body is put
@@ -40,7 +39,7 @@ namespace blitzllvm::runtime::physics::simulation {
 
 using namespace blitzllvm::runtime::physics::simulation;
 
-void bb::physics_entity_placed(int handle) {
+void blitzllvm::runtime::physics_entity_placed(int handle) {
 	size_t index = size_t(uint32_t(handle) - 1);
 	if (index >= placed_at.size()) {
 		placed_at.resize(index + 1, 0);
@@ -727,7 +726,7 @@ extern "C" {
 		bp_sim_body_set_motion(w.sim, r.body, m);
 		r.desc.motion = m;
 		if (r.interpolating) {
-			if (bb::entity* e = get_entity(entity)) {
+			if (blitzllvm::runtime::entity* e = get_entity(entity)) {
 				e->tween_alpha = -1;
 				e->captured = false;
 			}

@@ -31,7 +31,6 @@
 #include <string.h>
 #include "collision/internal.hpp"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "core/profile.hpp"
 #include "scene/internal.hpp"
 
@@ -1019,7 +1018,7 @@ namespace blitzllvm::runtime::collision {
 		pick_tree.built_cost = pick_tree_cost();
 		forget_touched();
 		pick_touch_tracking = true;
-		pick_tree.surfaces = bb::surface_epoch_now();
+		pick_tree.surfaces = blitzllvm::runtime::surface_epoch_now();
 		pick_tree.builds++;
 		pick_tree.count = n;
 		pick_tree.valid = true;
@@ -1033,7 +1032,7 @@ namespace blitzllvm::runtime::collision {
 		if (pick_tree.cooldown) {
 			pick_tree.cooldown--;
 		}
-		if (pick_tree.valid && (n > pick_tree.count) && (pick_tree.surfaces == bb::surface_epoch_now())) {
+		if (pick_tree.valid && (n > pick_tree.count) && (pick_tree.surfaces == blitzllvm::runtime::surface_epoch_now())) {
 			// New entities beyond the old end (a program that makes more than it ever had) are not in the tree yet: they start with an
 			// empty signature and are in pick_touched_list, so the check below puts those that can be picked on the loose list. Made
 			// again for them, the tree would be made again for every entity that is made between two picks.
@@ -1051,13 +1050,13 @@ namespace blitzllvm::runtime::collision {
 			// A refit straight after the tree was made or refitted is the sign of a scene that changes between all picks: then the
 			// tree is made again, which pauses it (see below).
 			bool refit = pick_tree.picks_since_build >= 4;
-			if (pick_tree.surfaces != bb::surface_epoch_now()) {
+			if (pick_tree.surfaces != blitzllvm::runtime::surface_epoch_now()) {
 				// The vertices of some mesh changed, which only its box shows: every entity is checked.
 				pick_tree.full_checks++;
 				for (uint32_t k = 0; (k < n) && pick_tree.valid; k++) {
 					check_pick_signature(k, limit, refit);
 				}
-				pick_tree.surfaces = bb::surface_epoch_now();
+				pick_tree.surfaces = blitzllvm::runtime::surface_epoch_now();
 			} else {
 				// Only what was touched since the last look can have changed: an entity and, through it, its children.
 				pick_tree.touched_checks++;
@@ -1429,11 +1428,11 @@ namespace blitzllvm::runtime::collision {
 
 using namespace blitzllvm::runtime::collision;
 
-void bb::collision_entity_typed(int handle) {
+void blitzllvm::runtime::collision_entity_typed(int handle) {
 	add_collider(handle);
 }
 
-void bb::collision_entity_destroyed(int handle) {
+void blitzllvm::runtime::collision_entity_destroyed(int handle) {
 	if (handle <= int(contact_lists.size)) {
 		contact_lists[uint32_t(handle) - 1].contacts.clear();
 	}
@@ -1465,10 +1464,10 @@ extern "C" {
 		triangles_tested = 0;
 		bb_sound_update(); // Sounds of entities follow them in programs that never call RenderWorld.
 		{
-			bb::profile_scope timer(bb::PROFILE_ANIMATION);
+			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_ANIMATION);
 			bb_animation_update(speed);
 		}
-		bb::profile_scope timer(bb::PROFILE_UPDATE_WORLD);
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_UPDATE_WORLD);
 		update_collisions();
 	}
 
@@ -1555,7 +1554,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "CollisionEntity");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "CollisionEntity");
 		return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
 	}
 
@@ -1617,7 +1616,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityCollided");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityCollided");
 		return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
 	}
 }

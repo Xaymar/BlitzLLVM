@@ -13,7 +13,6 @@
 // Locked buffers, the objects of buffers, and the formats of pixels as they are read and written.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {

@@ -9,7 +9,6 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
-#include "core/namespace_bridge.hpp"
 #if defined(_WIN32)
 	#include <windows.h>
 	// After windows.h, which they need.

@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/internal.hpp"
 
@@ -148,7 +147,7 @@ namespace blitzllvm::runtime::gfx {
 
 	void sprite_hull_drop(sprite_hull& hull) {
 		if (hull.geometry) {
-			bb::surface* s = static_cast<bb::surface*>(hull.geometry);
+			blitzllvm::runtime::surface* s = static_cast<blitzllvm::runtime::surface*>(hull.geometry);
 			bb_release_surface_gpu(s->gpu);
 			s->vertices.release();
 			s->second.release();
@@ -159,12 +158,12 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The geometry of the hull, which every sprite of a texture draws instead of the square.
-	bb::surface* sprite_hull_surface(sprite_hull& hull) {
+	blitzllvm::runtime::surface* sprite_hull_surface(sprite_hull& hull) {
 		if (!hull.valid) {
 			return nullptr;
 		}
 		if (!hull.geometry) {
-			bb::surface* s = new bb::surface();
+			blitzllvm::runtime::surface* s = new blitzllvm::runtime::surface();
 			for (int i = 0; i < hull.count; i++) {
 				float x = hull.point[i][0];
 				float y = hull.point[i][1];
@@ -175,6 +174,6 @@ namespace blitzllvm::runtime::gfx {
 			}
 			hull.geometry = s;
 		}
-		return static_cast<bb::surface*>(hull.geometry);
+		return static_cast<blitzllvm::runtime::surface*>(hull.geometry);
 	}
 } // namespace blitzllvm::runtime::gfx

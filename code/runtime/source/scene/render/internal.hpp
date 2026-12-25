@@ -15,7 +15,6 @@
 // graphics/internal.hpp.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -27,10 +26,10 @@ namespace blitzllvm::runtime::gfx {
 	void surface_buffers_flushed();
 	/** The buffers of the wide lines of a surface (SetEntityLineWidth above 1), made again when the buffers of the surface were filled
 	 *  with other vertices since (gpu is what upload_surface gave for it); null without lines. */
-	surface_gpu::wide_lines* wide_shape(bb::surface const & s, surface_gpu* gpu);
+	surface_gpu::wide_lines* wide_shape(blitzllvm::runtime::surface const & s, surface_gpu* gpu);
 
 	// The pipelines of 3D drawing, custom shaders and the depth buffers (scene/render/pipelines_3d.cpp).
-	/** The pipeline of a custom blend (see bb::custom_blend), made when first needed; wire for the wireframe version. */
+	/** The pipeline of a custom blend (see blitzllvm::runtime::custom_blend), made when first needed; wire for the wireframe version. */
 	blitzllvm::runtime::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire);
 	/** The pipeline to draw what has texture layers with the same state as the pipeline: its shader has the layers, made when this is first asked. */
 	blitzllvm::runtime::rhi::pipeline layered_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
@@ -46,7 +45,7 @@ namespace blitzllvm::runtime::gfx {
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
-	int32_t user_shader_for(bb::entity const & e, bb::material const & look, int32_t& values);
+	int32_t user_shader_for(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const & look, int32_t& values);
 	/** The version of a 3D pipeline that draws lines (surfaces with AddLine), made the first time a line surface is drawn with it. */
 	blitzllvm::runtime::rhi::pipeline line_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
 	/** The version of a 3D pipeline that draws lines wider than 1 pixel as quads (BB_WIDE_LINES), made when first needed. */
@@ -92,10 +91,10 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The data of the draws that wait to be recorded (scene/render/record.cpp).
-	extern bb::buffer<entity_push> pushes; // The data of the draws, in the order they were made: the draws point to it, so that they are small to move.
+	extern blitzllvm::runtime::buffer<entity_push> pushes; // The data of the draws, in the order they were made: the draws point to it, so that they are small to move.
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
-	extern bb::buffer<layer_data> layer_pushes;
+	extern blitzllvm::runtime::buffer<layer_data> layer_pushes;
 	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
 	uint32_t parameter_block_of(int32_t shader, int32_t values);
@@ -103,7 +102,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Ordering the draws of a pass and making instances of them (scene/render/sorting.cpp).
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
-	void sort_items(bb::buffer<draw_item>& items, bool by_order);
+	void sort_items(blitzllvm::runtime::buffer<draw_item>& items, bool by_order);
 	// Whether the screen areas of see-through draws are worth finding: not when the last frame had them in long runs already.
 	extern bool blended_bounds_wanted;
 	// What is see-through has to be drawn from far to near where it overlaps, but two draws that can not be in the same place
@@ -118,7 +117,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The lights of the camera that is drawn, and the ones each draw is lit by (scene/render/lights.cpp).
 	extern uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
-	void collect_light(int handle, bb::entity& light, void* user);
+	void collect_light(int handle, blitzllvm::runtime::entity& light, void* user);
 	extern scene_data* current_lights; // The lights of the camera that is being collected for, relative to it.
 	extern uint32_t current_light_count; // How many of them there are.
 	extern uint32_t current_light_hash; // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
@@ -126,7 +125,7 @@ namespace blitzllvm::runtime::gfx {
 	// How much each light of the camera does where it does the most: its brightness. Negative lights darken, and count as much as
 	// positive ones.
 	extern float light_weight[max_lights];
-	void prepare_light_grid(bb::entity const & cam, scene_data const & data, float width, float height);
+	void prepare_light_grid(blitzllvm::runtime::entity const & cam, scene_data const & data, float width, float height);
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
@@ -144,23 +143,23 @@ namespace blitzllvm::runtime::gfx {
 	// only for them and not for every triangle of the surface. Kept until the geometry changes.
 	// When only the vertices moved (VertexCoords, the triangles stayed), an edge is at most the longest edge of the last look plus how far
 	// each of its two corners moved since: while that stays under the limit, no triangle can have become long and none are looked at.
-	bool surface_has_long_edges(bb::surface& s);
+	bool surface_has_long_edges(blitzllvm::runtime::surface& s);
 	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
 	// the frames of the pose tell that it has no long edges.
-	bool md2_has_long_edges(bb::surface& s);
+	bool md2_has_long_edges(blitzllvm::runtime::surface& s);
 	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
 	// nothing to cut. 'm' is the matrix of the entity.
-	bb::surface* clip_surface(bb::surface& src, matrix4x4 const & m);
+	blitzllvm::runtime::surface* clip_surface(blitzllvm::runtime::surface& src, matrix4x4 const & m);
 
 	// How the surfaces of an entity are painted, which finding the meshes of a pass and drawing them both ask.
 	// The texture on a layer (0 is the first) of a surface of an entity. Blitz3D puts the brush of the entity over the brush of the
 	// surface, a layer at a time: what EntityTexture or PaintEntity put on a layer is drawn instead of what the surface has there (a
 	// texture that LoadMesh found for the model, or PaintSurface), and the surface only shows through on layers the entity has
 	// nothing on. The faces of a level keep their own textures and lightmap.
-	inline int layer_texture(bb::entity const & e, bb::material const * paint, int layer) {
+	inline int layer_texture(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint, int layer) {
 		int own = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
 		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
-		if (e.type == bb::entity_type::BSP) {
+		if (e.type == blitzllvm::runtime::entity_type::BSP) {
 			return painted ? painted : own;
 		}
 		return own ? own : painted;
@@ -169,16 +168,16 @@ namespace blitzllvm::runtime::gfx {
 	// The blend mode of a surface of an entity. Like the textures, the brush of the entity is put over the brush of the surface:
 	// a blend that EntityBlend or PaintEntity gave the entity is used whatever the surface has, and otherwise the blend of the
 	// surface (from the model or PaintSurface) is, if it has one.
-	inline int surface_blend(bb::entity const & e, bb::material const * paint) {
+	inline int surface_blend(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint) {
 		if (e.drawn.blend_set || !paint || !paint->blend) {
-			return bb::entity_blend(e);
+			return blitzllvm::runtime::entity_blend(e);
 		}
 		return paint->blend;
 	}
 
 	// The blend color of a surface of an entity (SetEntityBlendColor, SetBrushBlendColor). Like everything else, what the entity
 	// was given wins over the brush of the surface, and what it was not given comes from that brush (white without one).
-	inline uint32_t surface_blend_color(bb::entity const & e, bb::material const * paint) {
+	inline uint32_t surface_blend_color(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint) {
 		if ((e.drawn.overrides & 16) || !paint) {
 			return e.look.blend_color;
 		}
@@ -186,11 +185,11 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Whether the surface has to be drawn with the see-through things, after what is solid.
-	inline bool surface_is_blended(bb::entity const & e, bb::surface const & s, float alpha) {
-		bb::material const * paint = s.painted ? &s.paint : nullptr;
+	inline bool surface_is_blended(blitzllvm::runtime::entity const & e, blitzllvm::runtime::surface const & s, float alpha) {
+		blitzllvm::runtime::material const * paint = s.painted ? &s.paint : nullptr;
 		int texture_handle = layer_texture(e, paint, 0);
 		int blend = surface_blend(e, paint);
-		bb::material look = bb::surface_look(e, s);
+		blitzllvm::runtime::material look = blitzllvm::runtime::surface_look(e, s);
 		texture_entry* texture = texture_of(texture_handle);
 		bool see_through = texture && (texture->flags & TEXTURE_ALPHA) && !(texture->flags & TEXTURE_MASKED);
 		// The original looks at the textures of a brush by how many there are: without BrushBlend or EntityBlend of 1 only a lone
@@ -218,18 +217,18 @@ namespace blitzllvm::runtime::gfx {
 	// pass: 0 draws what is solid, 1 what is see-through, 2 everything (for what has an order).
 	// The items are in the order of their depth, which is not the order the entities are in memory, so the lines of the entity
 	// that draw_entity reads are asked for a few items before.
-	inline void prefetch_entity(bb::buffer<draw_item> const & items, uint32_t index) {
+	inline void prefetch_entity(blitzllvm::runtime::buffer<draw_item> const & items, uint32_t index) {
 		if (index < items.size) {
-			if (const char* ahead = reinterpret_cast<const char*>(bb::get_entity(items[index].handle))) {
+			if (const char* ahead = reinterpret_cast<const char*>(blitzllvm::runtime::get_entity(items[index].handle))) {
 				for (size_t line = 0; line < 9; line++) {
-					bb::prefetch(ahead + line * 64);
+					blitzllvm::runtime::prefetch(ahead + line * 64);
 				}
 			}
 		}
 	}
 
 	// Where a mesh is outside of the view (scene/render/render_world.cpp).
-	bool mesh_outside_view(bb::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes);
+	bool mesh_outside_view(blitzllvm::runtime::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes);
 
 	// The state of the camera that the draws of a pass read, and drawing an entity (scene/render/draw.cpp).
 	extern bool current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
@@ -248,15 +247,15 @@ namespace blitzllvm::runtime::gfx {
 
 	// What the camera commands (scene/camera.cpp) read of the renderer (scene/render/render_world.cpp).
 	/** The camera entity of the handle; a runtime error naming the command (what) if it is not a camera. */
-	bb::entity* need_camera(int32_t handle, const char* what);
+	blitzllvm::runtime::entity* need_camera(int32_t handle, const char* what);
 	/** The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. Textures that were freed are forgotten. */
-	int camera_target(bb::entity& cam);
+	int camera_target(blitzllvm::runtime::entity& cam);
 	/** The size of what a camera draws to: its own buffer, the current one, or the size of Graphics. */
-	void camera_target_size(bb::entity& cam, int& w, int& h);
+	void camera_target_size(blitzllvm::runtime::entity& cam, int& w, int& h);
 	/** The part of a buffer of the given size that the camera draws to. Returns false if there is none. */
-	bool camera_viewport(bb::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
+	bool camera_viewport(blitzllvm::runtime::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
 	/** Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix. */
-	void camera_view(int handle, bb::entity const & cam, matrix4x4& world, matrix4x4& view);
+	void camera_view(int handle, blitzllvm::runtime::entity const & cam, matrix4x4& world, matrix4x4& view);
 	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
-	void projection(matrix4x4& p, bb::entity const & cam, float width, float height);
+	void projection(matrix4x4& p, blitzllvm::runtime::entity const & cam, float width, float height);
 } // namespace blitzllvm::runtime::gfx

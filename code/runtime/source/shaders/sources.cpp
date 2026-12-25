@@ -19,7 +19,6 @@ namespace blitzllvm::runtime::shader_text {
 
 	static const embedded files[] = {
 #define BB_SHADER_FILE(name, text) {name, text},
-#include "core/namespace_bridge.hpp"
 #include "shader_files.inc"
 #undef BB_SHADER_FILE
 	};

@@ -21,7 +21,6 @@
 #include <deque>
 #include "core/handle_check.h"
 #include "core/internal.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "system/names.h"
@@ -45,7 +44,7 @@ namespace blitzllvm::runtime::gfx {
 		// Finds the freed shaders and instances that nothing has any more: no entity, surface or brush, no draw that waits, and no instance.
 		static void collect() {
 			std::vector<uint8_t> used(shaders.size() + 1, 0);
-			const size_t looked_at = bb::render_states_mark_shaders(used) + mark_waiting_shaders(used) + shaders.size();
+			const size_t looked_at = blitzllvm::runtime::render_states_mark_shaders(used) + mark_waiting_shaders(used) + shaders.size();
 			unused.clear();
 			// The instances first, as the ones that stay need their shader.
 			for (int pass = 0; pass < 2; pass++) {
@@ -568,9 +567,9 @@ extern "C" {
 		if (texture && !bb_texture_exists(texture)) {
 			BB_DEBUG_HANDLE_MISSING("SetShaderTexture", "texture", texture);
 		}
-		texture &= bb::texture_handle_mask;
+		texture &= blitzllvm::runtime::texture_handle_mask;
 		if (texture && (frame > 0)) {
-			texture |= frame << bb::texture_frame_shift;
+			texture |= frame << blitzllvm::runtime::texture_frame_shift;
 		}
 		of->textures[size_t(slot)] = texture;
 		if (of->parent) {
@@ -584,7 +583,7 @@ extern "C" {
 		if (!of || (slot < 0) || (slot > 7)) {
 			return 0;
 		}
-		return blitzllvm::runtime::gfx::user_shader_texture(handle, slot) & bb::texture_handle_mask;
+		return blitzllvm::runtime::gfx::user_shader_texture(handle, slot) & blitzllvm::runtime::texture_handle_mask;
 	}
 
 	// ClearShaderTexture shader, slot%: an instance follows the texture of its shader for the slot again; a shader has no texture there any

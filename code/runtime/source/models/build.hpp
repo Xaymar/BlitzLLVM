@@ -14,7 +14,6 @@
 #pragma once
 
 #include "core/load_pool.hpp"
-#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 #include "scene/scene.hpp"
 

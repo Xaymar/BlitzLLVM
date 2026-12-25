@@ -14,7 +14,6 @@
 // pictures, the GPUs, and the frames that are recorded and sent.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {

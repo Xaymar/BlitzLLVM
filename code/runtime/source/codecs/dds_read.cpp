@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "models/gltf.hpp"

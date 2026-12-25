@@ -16,7 +16,6 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <unordered_map>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "stb_truetype.h"
 
@@ -84,7 +83,7 @@ namespace blitzllvm::runtime::gfx {
 			char* key = nullptr; // The name of the file in lower case, without what is not a letter or a digit and without the extension.
 		};
 
-		static bb::buffer<font_file> font_files;
+		static blitzllvm::runtime::buffer<font_file> font_files;
 		static bool scanned = false;
 
 		// What a file name says about the font, as in "arialbd" or "DejaVuSans-BoldOblique".

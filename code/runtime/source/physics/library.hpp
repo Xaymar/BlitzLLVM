@@ -7,7 +7,6 @@
 #pragma once
 
 #include "blitzphysics.h"
-#include "core/namespace_bridge.hpp"
 #include "math/quaternion.hpp"
 #include "math/vector.hpp"
 

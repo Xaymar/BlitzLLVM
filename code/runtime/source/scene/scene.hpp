@@ -40,7 +40,7 @@
 
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
-namespace bb {
+namespace blitzllvm::runtime {
 	using blitzllvm::int32_rect_t;
 	using blitzllvm::matrix3x3;
 	using blitzllvm::matrix4x4;
@@ -1374,4 +1374,4 @@ namespace bb {
 	 * skipped (in debug programs), and has to say whether it can really not be seen.
 	 */
 	bool grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user, bool (*outside)(int handle, entity& e, void* user));
-} // namespace bb
+} // namespace blitzllvm::runtime

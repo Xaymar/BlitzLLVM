@@ -19,7 +19,6 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -43,26 +42,26 @@ namespace blitzllvm::runtime::gfx {
 		entity_lighting_default_value = (mode != 0) ? 1 : 0;
 	}
 
-	/** Puts a custom blend (see bb::custom_blend) into the blend state of an attachment. */
+	/** Puts a custom blend (see blitzllvm::runtime::custom_blend) into the blend state of an attachment. */
 	static void apply_custom_blend(blitzllvm::runtime::rhi::blend_state& blend, int32_t custom) {
 		using blitzllvm::runtime::rhi::blend_factor;
 		using blitzllvm::runtime::rhi::blend_op;
-		static const blend_factor factors[bb::custom_blend_factors] = {blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}; // 12 and 13 are never set (see bb::is_custom_blend_factor).
-		static const blend_op ops[bb::custom_blend_ops] = {blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max};
-		// The parts are 1 and up (see bb::custom_blend).
+		static const blend_factor factors[blitzllvm::runtime::custom_blend_factors] = {blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}; // 12 and 13 are never set (see blitzllvm::runtime::is_custom_blend_factor).
+		static const blend_op ops[blitzllvm::runtime::custom_blend_ops] = {blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max};
+		// The parts are 1 and up (see blitzllvm::runtime::custom_blend).
 		auto factor = [&](int shift) {
-			return factors[(((custom >> shift) & 15) + bb::custom_blend_factors - 1) % bb::custom_blend_factors];
+			return factors[(((custom >> shift) & 15) + blitzllvm::runtime::custom_blend_factors - 1) % blitzllvm::runtime::custom_blend_factors];
 		}; // 0 never happens.
 		blend.enable = true;
 		blend.src_color = factor(0);
 		blend.dst_color = factor(4);
-		blend.color_op = blend.alpha_op = ops[(((custom >> 8) & 15) + bb::custom_blend_ops - 1) % bb::custom_blend_ops];
+		blend.color_op = blend.alpha_op = ops[(((custom >> 8) & 15) + blitzllvm::runtime::custom_blend_ops - 1) % blitzllvm::runtime::custom_blend_ops];
 		blend.src_alpha = factor(12);
 		blend.dst_alpha = factor(16);
 	}
 
 	/** What a 3D pipeline is, for a target of that format. */
-	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
+	// A custom blend (see blitzllvm::runtime::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
 	// The built-in fragment shader that cannot discard (BB_CUTOUT 0): a camera that draws only the depth draws what has it without a fragment shader.
 	static blitzllvm::runtime::rhi::shader solid_fragment_3d;
 
@@ -482,9 +481,9 @@ namespace blitzllvm::runtime::gfx {
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
-	int32_t user_shader_for(bb::entity const & e, bb::material const & look, int32_t& values) {
-		const int32_t mine = e.look.render ? bb::render_state_of(e.look.render).shader : 0;
-		const int32_t given = mine ? mine : (look.render ? bb::render_state_of(look.render).shader : 0);
+	int32_t user_shader_for(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const & look, int32_t& values) {
+		const int32_t mine = e.look.render ? blitzllvm::runtime::render_state_of(e.look.render).shader : 0;
+		const int32_t given = mine ? mine : (look.render ? blitzllvm::runtime::render_state_of(look.render).shader : 0);
 		const int32_t handle = given ? user_shader_use(given, values) : 0;
 		user_shader* shader = user_shader_of(handle);
 		if (!shader) {

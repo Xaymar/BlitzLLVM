@@ -14,7 +14,6 @@
 // What the parts of the graphics code share: the state of the window and of drawing, and the helpers
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
-#include "core/namespace_bridge.hpp"
 #include "graphics/api.hpp"
 #include "graphics/device.hpp"
 #include "graphics/effects.hpp"
@@ -34,12 +33,12 @@ namespace blitzllvm::runtime::gfx {
 		return g.surf;
 	}
 
-	extern bb::buffer<texture_entry> texture_table;
-	extern bb::buffer<image_entry> image_table;
-	extern bb::buffer<sampler_entry> sampler_table;
+	extern blitzllvm::runtime::buffer<texture_entry> texture_table;
+	extern blitzllvm::runtime::buffer<image_entry> image_table;
+	extern blitzllvm::runtime::buffer<sampler_entry> sampler_table;
 	extern rhi::gpu_buffer scratch;
 	extern uint64_t scratch_size;
-	extern bb::buffer<graveyard_entry> graveyard;
+	extern blitzllvm::runtime::buffer<graveyard_entry> graveyard;
 	extern int profile_submits;
 	extern Uint64 profile_wait;
 	extern Uint64 profile_gpu_submit;
@@ -50,12 +49,12 @@ namespace blitzllvm::runtime::gfx {
 	extern double profile_gpu_idle; // GPU time in ns between the end of one of our command buffers and the start of the next.
 	void profile_gpu_mark(int pass);
 	extern gpu_image depth_cache[max_depths];
-	extern bb::buffer<draw_record> draws;
-	extern bb::buffer<scene_record> scenes;
-	extern bb::buffer<scene_view_record> scene_views;
-	extern bb::buffer<copy_record> copies;
-	extern bb::buffer<upload_record> uploads;
-	extern bb::buffer<antialias_record> antialiases;
+	extern blitzllvm::runtime::buffer<draw_record> draws;
+	extern blitzllvm::runtime::buffer<scene_record> scenes;
+	extern blitzllvm::runtime::buffer<scene_view_record> scene_views;
+	extern blitzllvm::runtime::buffer<copy_record> copies;
+	extern blitzllvm::runtime::buffer<upload_record> uploads;
+	extern blitzllvm::runtime::buffer<antialias_record> antialiases;
 
 	// Shared functions
 	image_entry* image_of(int handle);
@@ -125,7 +124,7 @@ namespace blitzllvm::runtime::gfx {
 	/** Lets go of the hull and its geometry. */
 	void sprite_hull_drop(sprite_hull& hull);
 	/** The geometry to draw a sprite with, or null for the square. */
-	bb::surface* sprite_hull_surface(sprite_hull& hull);
+	blitzllvm::runtime::surface* sprite_hull_surface(sprite_hull& hull);
 	void texture_uv(texture_entry const * texture, int reference, float* uv);
 	/** The layer of the image of the texture that the frame of the reference is, for the shaders of 3D (which take it from the second value of soft). */
 	float texture_layer(texture_entry const * texture, int reference);

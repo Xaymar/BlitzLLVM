@@ -1,6 +1,6 @@
 // The calls that a backend of the rendering hardware interface implements. Each line gives the result, the name, the parameters and the
-// names of the parameters. BB_RHI_CALL lines are the functions of bb::rhi that rhi/rhi.hpp declares, and BB_GFX_CALL lines are the functions
-// of bb::gfx that work on the images and shaders of the shared code (graphics/internal.hpp declares them). rhi/backend.hpp makes the
+// names of the parameters. BB_RHI_CALL lines are the functions of blitzllvm::runtime::rhi that rhi/rhi.hpp declares, and BB_GFX_CALL lines are the functions
+// of blitzllvm::runtime::gfx that work on the images and shaders of the shared code (graphics/internal.hpp declares them). rhi/backend.hpp makes the
 // table of a backend from this list, and rhi/backend.cpp the functions that call through the table.
 BB_RHI_CALL(sampler, get_sampler, (const sampler_desc& s), (s))
 BB_RHI_CALL(void, destroy_samplers, (), ())
@@ -120,22 +120,22 @@ BB_RHI_CALL(void, destroy_buffer_any_thread, (gpu_buffer& buffer), (buffer))
 BB_RHI_CALL(void*, mesh_write, (gpu_buffer& buffer, uint64_t offset, uint64_t size), (buffer, offset, size))
 BB_RHI_CALL(void, memory_budget, (uint64_t& used, uint64_t& total), (used, total))
 
-BB_GFX_CALL(void, free_group, (bb::rhi::binding_group group), (group))
-BB_GFX_CALL(bb::gfx::gpu_image, create_image, (uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples), (width, height, usage, format, components, mips, layers, samples))
-BB_GFX_CALL(void, release_image, (bb::gfx::gpu_image& img), (img))
+BB_GFX_CALL(void, free_group, (blitzllvm::runtime::rhi::binding_group group), (group))
+BB_GFX_CALL(blitzllvm::runtime::gfx::gpu_image, create_image, (uint32_t width, uint32_t height, blitzllvm::runtime::rhi::image_usage usage, blitzllvm::runtime::rhi::format format, const blitzllvm::runtime::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples), (width, height, usage, format, components, mips, layers, samples))
+BB_GFX_CALL(void, release_image, (blitzllvm::runtime::gfx::gpu_image& img), (img))
 // A view to draw to one mip level (below the first) of one layer of a colour image, which release_image frees with the image (gpu_image::level_targets).
-BB_GFX_CALL(uint64_t, create_level_view, (const bb::gfx::gpu_image& img, uint32_t layer, uint32_t level), (img, layer, level))
-BB_GFX_CALL(bb::gfx::gpu_image, create_image_again, (const bb::gfx::image_recipe& recipe), (recipe))
-BB_GFX_CALL(bool, image_can_move, (const bb::gfx::gpu_image& img), (img))
-BB_GFX_CALL(bool, move_image, (bb::gfx::gpu_image& img, uint64_t destination_handle), (img, destination_handle))
+BB_GFX_CALL(uint64_t, create_level_view, (const blitzllvm::runtime::gfx::gpu_image& img, uint32_t layer, uint32_t level), (img, layer, level))
+BB_GFX_CALL(blitzllvm::runtime::gfx::gpu_image, create_image_again, (const blitzllvm::runtime::gfx::image_recipe& recipe), (recipe))
+BB_GFX_CALL(bool, image_can_move, (const blitzllvm::runtime::gfx::gpu_image& img), (img))
+BB_GFX_CALL(bool, move_image, (blitzllvm::runtime::gfx::gpu_image& img, uint64_t destination_handle), (img, destination_handle))
 // A shader of code/runtime/shaders (shaders/sources.hpp): the file, the stage ('v', 'f' or 'c') and "#define NAME VALUE" lines (or null).
-BB_GFX_CALL(bb::rhi::shader, create_shader_source, (const char* name, char stage, const char* defines), (name, stage, defines))
+BB_GFX_CALL(blitzllvm::runtime::rhi::shader, create_shader_source, (const char* name, char stage, const char* defines), (name, stage, defines))
 // The same with the code of a custom shader (LoadShader) in it (shader_text::build): a shader of 0 if it does not compile, with the messages
 // of the compiler in log. OpenGL and Direct3D 11 compile a version with the default constants to find out.
-BB_GFX_CALL(bb::rhi::shader, create_user_shader_source, (const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log), (name, stage, defines, user, log))
-BB_GFX_CALL(void, destroy_shader, (bb::rhi::shader shader), (shader))
-BB_GFX_CALL(void, generate_mips, (bb::gfx::gpu_image& image, bb::rhi::image_state from), (image, from))
-BB_GFX_CALL(bool, compressed_supported, (bb::gfx::block_format format), (format))
+BB_GFX_CALL(blitzllvm::runtime::rhi::shader, create_user_shader_source, (const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log), (name, stage, defines, user, log))
+BB_GFX_CALL(void, destroy_shader, (blitzllvm::runtime::rhi::shader shader), (shader))
+BB_GFX_CALL(void, generate_mips, (blitzllvm::runtime::gfx::gpu_image& image, blitzllvm::runtime::rhi::image_state from), (image, from))
+BB_GFX_CALL(bool, compressed_supported, (blitzllvm::runtime::gfx::block_format format), (format))
 BB_GFX_CALL(void, list_gpus, (), ())
 // Whether the backend finds what it needs to draw on this machine (a driver and a GPU that it can use), which "auto" asks before it takes
 // the backend. It is asked before the backend is chosen, so it may only use what list_gpus uses.

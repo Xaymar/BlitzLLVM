@@ -20,7 +20,7 @@ static void check(bool ok, const char* what) {
 }
 
 static void test_single_thread() {
-	bb::mpmc_queue<int> q(4);
+	blitzllvm::runtime::mpmc_queue<int> q(4);
 	int v = 0;
 	check(!q.try_pop(v), "empty queue gives nothing");
 	for (int round = 0; round < 1000; round++) { // Many rounds through the slots, so that the turns wrap a few times.
@@ -38,7 +38,7 @@ static void test_single_thread() {
 }
 
 static void test_threads(int producers, int consumers, size_t capacity, bool use_try) {
-	bb::mpmc_queue<uint32_t> q(capacity);
+	blitzllvm::runtime::mpmc_queue<uint32_t> q(capacity);
 	const uint32_t per_producer = 100000;
 	const uint32_t total = per_producer * uint32_t(producers);
 	std::vector<std::atomic<uint8_t>> seen(total);

@@ -15,7 +15,6 @@
 // normal of scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar
 // code of scene/scene.hpp (normal_decode, normal_encode), so the results are the same bits; kernels_geometry_test checks that.
 #pragma once
-#include "core/namespace_bridge.hpp"
 #include "kernels/kernels.hpp"
 #include "scene/scene.hpp"
 

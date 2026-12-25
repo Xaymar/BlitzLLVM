@@ -46,7 +46,6 @@
 
 extern "C" {
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "files/streams.h"
 #include "system/names.h"
 #include "text/cp1252.h"

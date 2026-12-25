@@ -28,7 +28,7 @@
 // Draws of another state stay in the order of the entities between those runs: one draw can not change its texture or blend per triangle.
 //
 // The work buffer of a frame slot, in this order (each part at a cache line):
-//   the merged vertices (bb::vertex3d), their second set of texture coordinates (if one draw has it), the triangles (3 words), the keys
+//   the merged vertices (blitzllvm::runtime::vertex3d), their second set of texture coordinates (if one draw has it), the triangles (3 words), the keys
 //   twice (2 words: the distance as a key and the low byte of the run, the triangle; 3 with more than 256 runs, the rest of the run in the
 //   middle), the counts of the tiles (256 per tile and byte) and the 256 totals, the index buffer, and the vertices (with their second set) and triangles that
 //   more draws use.
@@ -37,7 +37,6 @@
 #include <bit>
 #include <tuple>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -266,15 +265,15 @@ namespace blitzllvm::runtime::gfx {
 		const uint32_t tiles = (T + tile - 1) / tile;
 		const uint32_t stride = (runs.size() > 256) ? 3 : 2;
 		const uint64_t vertices = 0;
-		const uint64_t second = any_second ? line(uint64_t(merged_vertices) * sizeof(bb::vertex3d)) : 0;
-		const uint64_t triangles = line(any_second ? second + uint64_t(merged_vertices) * sizeof(bb::vertex3d_second) : uint64_t(merged_vertices) * sizeof(bb::vertex3d));
+		const uint64_t second = any_second ? line(uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d)) : 0;
+		const uint64_t triangles = line(any_second ? second + uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d_second) : uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d));
 		const uint64_t keys_a = line(triangles + uint64_t(T) * 12);
 		const uint64_t keys_b = line(keys_a + uint64_t(T) * stride * 4);
 		const uint64_t counts = line(keys_b + uint64_t(T) * stride * 4);
 		const uint64_t indices = line(counts + (uint64_t(tiles) + 1) * 256 * 4);
 		const uint64_t shared_v = line(indices + uint64_t(T) * 12);
-		const uint64_t shared_second = line(shared_v + uint64_t(shared_vertex_count) * sizeof(bb::vertex3d));
-		const uint64_t shared_t = line(shared_second + (any_second ? uint64_t(shared_vertex_count) * sizeof(bb::vertex3d_second) : 0));
+		const uint64_t shared_second = line(shared_v + uint64_t(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d));
+		const uint64_t shared_t = line(shared_second + (any_second ? uint64_t(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d_second) : 0));
 		const uint64_t total = line(shared_t + uint64_t(shared_triangle_count) * 12);
 		if (total / 4 > UINT32_MAX) {
 			fail("Too many see-through triangles to sort in one frame.");
@@ -315,17 +314,17 @@ namespace blitzllvm::runtime::gfx {
 			auto copy_vertices = [&](merged_draw const & m, uint64_t to, uint64_t to_second) {
 				const uint64_t at = uint64_t(m.base_vertex);
 				copies.push_back({
-					m.vertex_buffer, {at * sizeof(bb::vertex3d), to, uint64_t(m.vertices) * sizeof(bb::vertex3d)}
+					m.vertex_buffer, {at * sizeof(blitzllvm::runtime::vertex3d), to, uint64_t(m.vertices) * sizeof(blitzllvm::runtime::vertex3d)}
 				});
 				if (m.second && any_second) {
 					copies.push_back({
-						m.vertex_buffer, {m.second + at * sizeof(bb::vertex3d_second), to_second, uint64_t(m.vertices) * sizeof(bb::vertex3d_second)}
+						m.vertex_buffer, {m.second + at * sizeof(blitzllvm::runtime::vertex3d_second), to_second, uint64_t(m.vertices) * sizeof(blitzllvm::runtime::vertex3d_second)}
 					});
 				}
 			};
 			for (merged_draw const & m : merged) {
 				if (std::bit_cast<uint32_t>(m.base[1]) == UINT32_MAX) {
-					copy_vertices(m, vertices + uint64_t(m.first_vertex) * sizeof(bb::vertex3d), second + uint64_t(m.first_vertex) * sizeof(bb::vertex3d_second));
+					copy_vertices(m, vertices + uint64_t(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d), second + uint64_t(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d_second));
 				}
 				if (std::bit_cast<uint32_t>(m.base[2]) == UINT32_MAX) {
 					copies.push_back({
@@ -334,7 +333,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			for (shared_copy const & c : shared_vertex_copies) {
-				copy_vertices(merged[c.draw], shared_v + uint64_t(c.at) * sizeof(bb::vertex3d), shared_second + uint64_t(c.at) * sizeof(bb::vertex3d_second));
+				copy_vertices(merged[c.draw], shared_v + uint64_t(c.at) * sizeof(blitzllvm::runtime::vertex3d), shared_second + uint64_t(c.at) * sizeof(blitzllvm::runtime::vertex3d_second));
 			}
 			for (shared_copy const & c : shared_triangle_copies) {
 				merged_draw const & m = merged[c.draw];

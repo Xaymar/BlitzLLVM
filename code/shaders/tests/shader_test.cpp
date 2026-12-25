@@ -9,7 +9,6 @@
 //   shader_test <scratch folder>           the checks
 //   shader_test <scratch folder> --bench   times of every shader the runtime has, through glslang and (Windows) D3DCompile, compiled and
 //                                          found in the cache
-#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 #include "shaders/sources.hpp"
 #include "shaders/spirv.hpp"

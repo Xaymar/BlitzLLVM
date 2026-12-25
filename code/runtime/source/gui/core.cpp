@@ -10,7 +10,6 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 

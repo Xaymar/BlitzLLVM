@@ -20,7 +20,7 @@
 #include <vector>
 #include "scene/scene.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// One shape: the slots that it moves (ascending) and by how much.
 	struct blend_target {
 		std::string name;
@@ -72,4 +72,4 @@ namespace bb {
 	blend_shape_state* clone_blend(blend_shape_state const & b);
 	/** The surface is gone or has no vertices any more: its shapes go. */
 	void destroy_blend(surface& s);
-} // namespace bb
+} // namespace blitzllvm::runtime

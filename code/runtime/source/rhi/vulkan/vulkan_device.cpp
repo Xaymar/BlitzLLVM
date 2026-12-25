@@ -712,7 +712,7 @@ namespace blitzllvm::runtime::gfx {
 			bool depth_known = false;
 			bool has_depth = false;
 			bool scene3d = false; // Reads vertex3d, whose strides are set with the buffers (see bind_vertex_buffer).
-			bool lines3d = false; // Reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
+			bool lines3d = false; // Reads blitzllvm::runtime::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool is3d = false; // A 3D pipeline (pipeline_desc.depth), which set_color_mask changes.
 		};
 
@@ -881,22 +881,22 @@ namespace blitzllvm::runtime::gfx {
 			// The second set of texture coordinates has a binding of its own: the block of the surface, or the first set of the vertices
 			// for a surface without one. The strides of both are dynamic (see bind_vertex_buffer).
 			const bool lines = desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
-			bindings[0] = {0, lines ? uint32_t(sizeof(bb::vertex3d_wide)) : uint32_t(sizeof(bb::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX};
-			bindings[1] = {1, sizeof(bb::vertex3d_second), VK_VERTEX_INPUT_RATE_VERTEX};
+			bindings[0] = {0, lines ? uint32_t(sizeof(blitzllvm::runtime::vertex3d_wide)) : uint32_t(sizeof(blitzllvm::runtime::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX};
+			bindings[1] = {1, sizeof(blitzllvm::runtime::vertex3d_second), VK_VERTEX_INPUT_RATE_VERTEX};
 			binding_count = 2;
-			attributes[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d, x)};
-			attributes[1] = {1, 0, VK_FORMAT_R16G16_SINT, offsetof(bb::vertex3d, stored_normal)}; // Octahedral, see bb::normal_encode.
-			attributes[2] = {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(bb::vertex3d, u)};
-			attributes[3] = {3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color)};
+			attributes[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d, x)};
+			attributes[1] = {1, 0, VK_FORMAT_R16G16_SINT, offsetof(blitzllvm::runtime::vertex3d, stored_normal)}; // Octahedral, see blitzllvm::runtime::normal_encode.
+			attributes[2] = {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d, u)};
+			attributes[3] = {3, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(blitzllvm::runtime::vertex3d, stored_color)};
 			attributes[4] = {4, 1, VK_FORMAT_R32G32_SFLOAT, 0};
 			attribute_count = 5;
-			if (lines) { // The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
-				attributes[5] = {5, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d_wide, previous)};
-				attributes[6] = {6, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(bb::vertex3d_wide, next)};
-				attributes[7] = {7, 0, VK_FORMAT_R32_SFLOAT, offsetof(bb::vertex3d, w)};
+			if (lines) { // The points that the corner of a wide line is moved with, and how it joins (blitzllvm::runtime::vertex3d_wide).
+				attributes[5] = {5, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d_wide, previous)};
+				attributes[6] = {6, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d_wide, next)};
+				attributes[7] = {7, 0, VK_FORMAT_R32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d, w)};
 				attribute_count = 8;
 			} else {
-				attributes[5] = {5, 0, VK_FORMAT_R32_UINT, offsetof(bb::vertex3d, w)}; // The draw of a merged vertex, see graphics/triangle_sort.cpp.
+				attributes[5] = {5, 0, VK_FORMAT_R32_UINT, offsetof(blitzllvm::runtime::vertex3d, w)}; // The draw of a merged vertex, see graphics/triangle_sort.cpp.
 				attribute_count = 6;
 			}
 		}
@@ -994,7 +994,7 @@ namespace blitzllvm::runtime::gfx {
 		info.layout = vk_layout(desc.layout);
 
 		VkPipeline pipeline;
-		bb::profile_count(bb::PROFILE_PIPELINES);
+		blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_PIPELINES);
 		check(vkCreateGraphicsPipelines(vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline), "vkCreateGraphicsPipelines");
 		return pipeline;
 	}
@@ -1727,7 +1727,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.stage.pName = "main";
 		info.layout = gfx::vk_layout(layout);
 		VkPipeline built = VK_NULL_HANDLE;
-		bb::profile_count(bb::PROFILE_PIPELINES);
+		blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_PIPELINES);
 		gfx::check(vkCreateComputePipelines(gfx::vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &built), "vkCreateComputePipelines");
 		gfx::pipeline_objects[made.id - 1].built[uint32_t(format::undefined)] = {built, false};
 		return made;
@@ -1994,7 +1994,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			VkBuffer buffer = VK_NULL_HANDLE;
 			uint64_t second = 0; // Where the second set of texture coordinates is, 0 for none.
 			bool scene3d = false; // The pipeline that is bound reads vertex3d.
-			bool lines3d = false; // It reads bb::vertex3d_wide (vertex_layout::scene3d_lines).
+			bool lines3d = false; // It reads blitzllvm::runtime::vertex3d_wide (vertex_layout::scene3d_lines).
 			bool dirty = true;
 		} vertices;
 
@@ -2008,10 +2008,10 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				vkCmdBindVertexBuffers(gfx::vkd.cmd, 0, 1, &vertices.buffer, &offset);
 				return;
 			}
-			VkDeviceSize stride = vertices.lines3d ? sizeof(bb::vertex3d_wide) : sizeof(bb::vertex3d);
+			VkDeviceSize stride = vertices.lines3d ? sizeof(blitzllvm::runtime::vertex3d_wide) : sizeof(blitzllvm::runtime::vertex3d);
 			VkBuffer buffers[2] = {vertices.buffer, vertices.buffer};
-			VkDeviceSize offsets[2] = {0, vertices.second ? vertices.second : VkDeviceSize(offsetof(bb::vertex3d, u))};
-			VkDeviceSize strides[2] = {stride, vertices.second ? sizeof(bb::vertex3d_second) : stride};
+			VkDeviceSize offsets[2] = {0, vertices.second ? vertices.second : VkDeviceSize(offsetof(blitzllvm::runtime::vertex3d, u))};
+			VkDeviceSize strides[2] = {stride, vertices.second ? sizeof(blitzllvm::runtime::vertex3d_second) : stride};
 			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers, offsets, nullptr, strides);
 		}
 	} // namespace vulkan_device
@@ -3154,7 +3154,6 @@ namespace blitzllvm::runtime::rhi::vulkan {
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::vulkan_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::vulkan::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::vulkan::name,
-#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
