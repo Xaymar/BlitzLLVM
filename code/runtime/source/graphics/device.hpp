@@ -47,12 +47,12 @@ namespace bb::gfx {
 	void textures_rebuild();
 	void images_release();
 	void images_rebuild();
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool wide = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
+	void upload_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, blitzllvm::runtime::rhi::sampler sampler, bool mipmaps = false, bool srgb = false, bool wide = false, uint32_t layers = 1, bool streamable = false, bool coverage = false, bool premultiplied = false);
 	/** An empty texture of the format (CreateTexture with a format): opaque black, sampled and drawn to, with its descriptor set. Nothing is kept to make it again after a lost device but its size and format, so it is black again then, like a render target. */
-	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers);
+	void create_format_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::format format, blitzllvm::runtime::rhi::sampler sampler, bool mipmaps, uint32_t layers);
 	/** The image of a depth texture (CreateTexture with D32F): a depth buffer that a camera draws into (SetCameraDepthBuffer) and that is sampled
 		like the other textures, its depth in red (1 at the near plane, 0 at the far plane). It starts as the far plane everywhere. */
-	void create_depth_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::sampler sampler);
+	void create_depth_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::sampler sampler);
 	void create_buffers(uint32_t width, uint32_t height);
 	void create_swapchain();
 	void destroy_swapchain();
@@ -134,7 +134,7 @@ namespace bb::gfx {
 	/** The layers after the first texture that a draw can have. */
 	constexpr uint32_t max_texture_layers = texture_layer_bindings - 1;
 	/** A set that has the first texture at binding 0 and the layers after it at 1 and up: all sets are taken from the descriptors at binding 0 of the given sets, unused layers are white. Lives until the frame of the slot is done. */
-	bb::rhi::binding_group layered_texture_set(bb::rhi::binding_group first, bb::rhi::binding_group const * layers, uint32_t count);
+	blitzllvm::runtime::rhi::binding_group layered_texture_set(blitzllvm::runtime::rhi::binding_group first, blitzllvm::runtime::rhi::binding_group const * layers, uint32_t count);
 	bool flush_is_done(uint32_t flush);
 	void poll_resized();
 	void create_frame_slots();
@@ -147,8 +147,8 @@ namespace bb::gfx {
 	void stop_gpu_thread();
 	void begin_commands();
 	void submit_commands(uint64_t wait = 0, uint64_t signal = 0);
-	void barrier(uint64_t img, bb::rhi::image_state from, bb::rhi::image_state to, bool depth = false);
-	void transition(gpu_image& img, bb::rhi::image_state to);
+	void barrier(uint64_t img, blitzllvm::runtime::rhi::image_state from, blitzllvm::runtime::rhi::image_state to, bool depth = false);
+	void transition(gpu_image& img, blitzllvm::runtime::rhi::image_state to);
 	void record_operations();
 	void present_front(bool copy_back);
 	/** Records and sends everything that was asked for, puts the picture into the layout the thread of its window blits from, and

@@ -43,9 +43,9 @@ namespace bb::gfx {
 	}
 
 	/** Puts a custom blend (see bb::custom_blend) into the blend state of an attachment. */
-	static void apply_custom_blend(bb::rhi::blend_state& blend, int32_t custom) {
-		using bb::rhi::blend_factor;
-		using bb::rhi::blend_op;
+	static void apply_custom_blend(blitzllvm::runtime::rhi::blend_state& blend, int32_t custom) {
+		using blitzllvm::runtime::rhi::blend_factor;
+		using blitzllvm::runtime::rhi::blend_op;
 		static const blend_factor factors[bb::custom_blend_factors] = {blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}; // 12 and 13 are never set (see bb::is_custom_blend_factor).
 		static const blend_op ops[bb::custom_blend_ops] = {blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max};
 		// The parts are 1 and up (see bb::custom_blend).
@@ -63,11 +63,11 @@ namespace bb::gfx {
 	/** What a 3D pipeline is, for a target of that format. */
 	// A custom blend (see bb::custom_blend) draws with the shader of mode 1 and the factors and operations it names.
 	// The built-in fragment shader that cannot discard (BB_CUTOUT 0): a camera that draws only the depth draws what has it without a fragment shader.
-	static bb::rhi::shader solid_fragment_3d;
+	static blitzllvm::runtime::rhi::shader solid_fragment_3d;
 
-	static bb::rhi::pipeline_desc describe_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire, bb::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false) {
-		using namespace bb::rhi;
-		const bb::rhi::format color_format = target;
+	static blitzllvm::runtime::rhi::pipeline_desc describe_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, bool wire, blitzllvm::runtime::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false) {
+		using namespace blitzllvm::runtime::rhi;
+		const blitzllvm::runtime::rhi::format color_format = target;
 		pipeline_desc desc;
 		desc.vs = vs;
 		desc.fs = fs;
@@ -91,11 +91,11 @@ namespace bb::gfx {
 		// are constants of the vertex shader (0 and 1) and of the fragment shader (6 and 7), and the largest half float for such a target.
 		// The float targets of CreateTexture with a format are not limited either: half floats to the largest half float, floats of 32 bits to a large float.
 		const bool wide = is_float_format(color_format);
-		const float most = ((color_format == bb::rhi::format::rgba16f) || (color_format == bb::rhi::format::rg16f) || (color_format == bb::rhi::format::r16f)) ? 65504.0f : 1.0e30f;
+		const float most = ((color_format == blitzllvm::runtime::rhi::format::rgba16f) || (color_format == blitzllvm::runtime::rhi::format::rg16f) || (color_format == blitzllvm::runtime::rhi::format::r16f)) ? 65504.0f : 1.0e30f;
 		const vector2 limits = {wide ? -most : 0.0f, wide ? most : 1.0f};
 		// Only a target of 8 bits per color or less is dithered here (the packed buffers of 16, 15 and 12 bits by a step of their own, see below):
 		// deeper buffers keep what the shader makes, and the picture that is shown dithers when it turns them into 8 bits (see apply_gamma).
-		k.dither = dither_pipelines() && ((color_format == bb::rhi::format::rgba8) || packed_layout_of(color_format));
+		k.dither = dither_pipelines() && ((color_format == blitzllvm::runtime::rhi::format::rgba8) || packed_layout_of(color_format));
 		// With a Graphics of depth 8 the shader makes the color into the nearest of the palette once it has lit, fogged, dithered (and blended, if it does).
 		k.palette = (g.buffer_depth == 8);
 		k.bayer_levels = float(bayer_levels());
@@ -196,15 +196,15 @@ namespace bb::gfx {
 				desc.attachment_count = 4;
 			}
 		}
-		if (target == bb::rhi::format::d32f) {
+		if (target == blitzllvm::runtime::rhi::format::d32f) {
 			// A camera that draws only the depth (SetCameraDepthBuffer without SetCameraBuffer): no colour attachment, and no fragment shader where
 			// nothing can be cut out, so the GPU only rasterizes the depth. What can be cut out (masked textures, alpha tests, custom shaders) keeps its
 			// shader for the discard, whose colour goes nowhere.
 			desc.attachment_count = 0;
 			desc.constants.dither = false;
 			// Only Vulkan takes a pipeline without a fragment shader; the other backends keep it and write nothing.
-			if (solid_fragment_3d && (fs == solid_fragment_3d) && (bb::rhi::selected_backend() == bb::rhi::backend::vulkan)) {
-				desc.fs = bb::rhi::shader();
+			if (solid_fragment_3d && (fs == solid_fragment_3d) && (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::vulkan)) {
+				desc.fs = blitzllvm::runtime::rhi::shader();
 			}
 		}
 		return desc;
@@ -213,8 +213,8 @@ namespace bb::gfx {
 	// What a pipeline for draws without texture layers was made from, so that the one for draws with layers can be made the first time it is
 	// needed (the layers make the shader much larger, and most programs never have them).
 	struct layered_source {
-		bb::rhi::shader vs;
-		bb::rhi::shader fs;
+		blitzllvm::runtime::rhi::shader vs;
+		blitzllvm::runtime::rhi::shader fs;
 		int mode;
 		bool wire;
 		int32_t custom;
@@ -224,30 +224,30 @@ namespace bb::gfx {
 	};
 
 	// The 3D pipeline state of the source: the topology and the vertices that its kind of draw reads.
-	static void shape_of(bb::rhi::pipeline_desc& desc, layered_source const & source) {
-		desc.primitives = source.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+	static void shape_of(blitzllvm::runtime::rhi::pipeline_desc& desc, layered_source const & source) {
+		desc.primitives = source.lines ? blitzllvm::runtime::rhi::topology::lines : blitzllvm::runtime::rhi::topology::triangles;
 		if (source.wide) {
-			desc.vertices = bb::rhi::vertex_layout::scene3d_lines;
+			desc.vertices = blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
 		}
 	}
 
-	static std::map<bb::rhi::pipeline, layered_source> layered_sources;
-	static std::map<bb::rhi::pipeline, bb::rhi::pipeline> layered_pipelines;
-	static std::map<std::pair<bb::rhi::pipeline, bool>, bb::rhi::pipeline> merged_pipelines; // By the pipeline and whether it has layers.
+	static std::map<blitzllvm::runtime::rhi::pipeline, layered_source> layered_sources;
+	static std::map<blitzllvm::runtime::rhi::pipeline, blitzllvm::runtime::rhi::pipeline> layered_pipelines;
+	static std::map<std::pair<blitzllvm::runtime::rhi::pipeline, bool>, blitzllvm::runtime::rhi::pipeline> merged_pipelines; // By the pipeline and whether it has layers.
 
 	/** Builds a pipeline for the targets that are drawn to before the first draw, so that nothing is compiled in the middle of a frame. */
-	static bb::rhi::pipeline prebuilt(bb::rhi::pipeline pipeline) {
-		bb::rhi::prebuild_pipeline(pipeline, bb::rhi::format::rgba8);
-		if (g.buffer_format != bb::rhi::format::rgba8) {
-			bb::rhi::prebuild_pipeline(pipeline, g.buffer_format);
+	static blitzllvm::runtime::rhi::pipeline prebuilt(blitzllvm::runtime::rhi::pipeline pipeline) {
+		blitzllvm::runtime::rhi::prebuild_pipeline(pipeline, blitzllvm::runtime::rhi::format::rgba8);
+		if (g.buffer_format != blitzllvm::runtime::rhi::format::rgba8) {
+			blitzllvm::runtime::rhi::prebuild_pipeline(pipeline, g.buffer_format);
 		}
 		return pipeline;
 	}
 
 	// The pipeline is the one for draws without layers (constant 21 of the shader is off), see layered_pipeline_of for the other. It has
 	// a version for each target format that is drawn to (the buffers of the Graphics depth, and RGBA8).
-	static bb::rhi::pipeline create_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0, bool solid = false) {
-		bb::rhi::pipeline pipeline = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
+	static blitzllvm::runtime::rhi::pipeline create_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0, bool solid = false) {
+		blitzllvm::runtime::rhi::pipeline pipeline = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
 			return describe_3d(vs, fs, mode, wire, target, 0, false, custom);
 		}));
 		layered_sources[pipeline] = {vs, fs, mode, wire, custom, solid};
@@ -256,17 +256,17 @@ namespace bb::gfx {
 
 	// The pipelines of the custom blends that were drawn with, made when first needed: the key is the custom blend (bits 0 to 30), with bit
 	// 31 for the wireframe version. Their shaders are the ones of the other 3D pipelines (kept until destroy_pipelines_3d).
-	static std::unordered_map<uint32_t, bb::rhi::pipeline> custom_pipelines;
-	static bb::rhi::shader custom_vs;
-	static bb::rhi::shader custom_fs;
+	static std::unordered_map<uint32_t, blitzllvm::runtime::rhi::pipeline> custom_pipelines;
+	static blitzllvm::runtime::rhi::shader custom_vs;
+	static blitzllvm::runtime::rhi::shader custom_fs;
 
-	bb::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire) {
+	blitzllvm::runtime::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire) {
 		const uint32_t key = uint32_t(custom) | (wire ? 0x80000000u : 0u);
 		auto found = custom_pipelines.find(key);
 		if (found != custom_pipelines.end()) {
 			return found->second;
 		}
-		bb::rhi::pipeline pipeline = create_pipeline_3d(custom_vs, custom_fs, 1, wire, custom);
+		blitzllvm::runtime::rhi::pipeline pipeline = create_pipeline_3d(custom_vs, custom_fs, 1, wire, custom);
 		custom_pipelines[key] = pipeline;
 		return pipeline;
 	}
@@ -274,18 +274,18 @@ namespace bb::gfx {
 	/** A pipeline of the order independent transparency passes: it draws to its own images, so it has one version only. The shader can be destroyed once this is made. */
 	// The fragment shaders of the pipelines for order-independent transparency stay until destroy_pipelines_3d: the versions of the pipelines for a
 	// pass with stencil (SetCameraStencil) are made from them when they are first needed.
-	static std::vector<bb::rhi::shader> kept_oit_shaders;
+	static std::vector<blitzllvm::runtime::rhi::shader> kept_oit_shaders;
 
-	static bb::rhi::pipeline create_oit_pipeline_3d(bb::rhi::shader vs, bb::rhi::shader fs, int mode, bb::rhi::format target, int oit) {
-		bb::rhi::pipeline pipeline = bb::rhi::create_pipeline([=](bb::rhi::format) {
+	static blitzllvm::runtime::rhi::pipeline create_oit_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, blitzllvm::runtime::rhi::format target, int oit) {
+		blitzllvm::runtime::rhi::pipeline pipeline = blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format) {
 			return describe_3d(vs, fs, mode, false, target, oit, true);
 		});
-		bb::rhi::prebuild_pipeline(pipeline, bb::rhi::format::rgba8);
+		blitzllvm::runtime::rhi::prebuild_pipeline(pipeline, blitzllvm::runtime::rhi::format::rgba8);
 		return pipeline;
 	}
 
 	/** The pipeline to draw what has texture layers with the same state as the pipeline: its shader has the layers, made when this is first asked. */
-	bb::rhi::pipeline layered_pipeline_of(bb::rhi::pipeline base) {
+	blitzllvm::runtime::rhi::pipeline layered_pipeline_of(blitzllvm::runtime::rhi::pipeline base) {
 		auto made = layered_pipelines.find(base);
 		if (made != layered_pipelines.end()) {
 			return made->second;
@@ -296,8 +296,8 @@ namespace bb::gfx {
 		}
 		layered_source const & from = source->second;
 		layered_source copy = from;
-		bb::rhi::pipeline layered = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
-			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom);
+		blitzllvm::runtime::rhi::pipeline layered = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
+			blitzllvm::runtime::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, true, copy.custom);
 			shape_of(desc, copy);
 			return desc;
 		}));
@@ -307,7 +307,7 @@ namespace bb::gfx {
 
 	/** The pipeline of a merged draw of see-through draws (graphics/triangle_sort.cpp) with the state of the pipeline: its vertex shader reads the
 		entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
-	bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered) {
+	blitzllvm::runtime::rhi::pipeline merged_pipeline_of(blitzllvm::runtime::rhi::pipeline base, bool layered) {
 		auto made = merged_pipelines.find({base, layered});
 		if (made != merged_pipelines.end()) {
 			return made->second;
@@ -318,9 +318,9 @@ namespace bb::gfx {
 		}
 		layered_source const & from = source->second;
 		layered_source copy = from;
-		bb::rhi::pipeline merged = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
-			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, layered, copy.custom, true);
-			desc.primitives = copy.lines ? bb::rhi::topology::lines : bb::rhi::topology::triangles;
+		blitzllvm::runtime::rhi::pipeline merged = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
+			blitzllvm::runtime::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, copy.wire, target, 0, layered, copy.custom, true);
+			desc.primitives = copy.lines ? blitzllvm::runtime::rhi::topology::lines : blitzllvm::runtime::rhi::topology::triangles;
 			return desc;
 		}));
 		merged_pipelines[{base, layered}] = merged;
@@ -343,13 +343,13 @@ namespace bb::gfx {
 
 	// A fragment shader of order-independent transparency of a custom shader, made when first needed. It compiled for the solid draws, so a
 	// version that does not is a mistake in the runtime or a shader that only works where it is not see-through: that is a runtime error.
-	static bb::rhi::shader user_fragment_3d(user_shader& shader, const char* defines) {
+	static blitzllvm::runtime::rhi::shader user_fragment_3d(user_shader& shader, const char* defines) {
 		auto found = shader.fragments.find(defines);
 		if (found != shader.fragments.end()) {
 			return found->second;
 		}
 		std::string log;
-		bb::rhi::shader made = create_user_shader_source("fragment_3d.bbs", 'f', defines, shader.code_of(), log);
+		blitzllvm::runtime::rhi::shader made = create_user_shader_source("fragment_3d.bbs", 'f', defines, shader.code_of(), log);
 		if (!made) {
 			std::string message = "The shader " + shader.name + " does not compile for order-independent transparency (GraphicsOrderIndependentTransparency):\n" + log;
 			bb_runtime_error(message.c_str());
@@ -364,7 +364,7 @@ namespace bb::gfx {
 
 	// The vertex shader of a custom shader for lines wider than a pixel (BB_WIDE_LINES), made when first needed. It compiled without the
 	// define, so a version that does not is a runtime error, and those lines are drawn with the built-in shader.
-	static bb::rhi::shader user_wide_vertex_3d(user_shader& shader) {
+	static blitzllvm::runtime::rhi::shader user_wide_vertex_3d(user_shader& shader) {
 		if (shader.vs_wide || shader.wide_failed) {
 			return shader.vs_wide;
 		}
@@ -381,7 +381,7 @@ namespace bb::gfx {
 
 	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
 	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
-	bb::rhi::pipeline user_pipeline_3d(user_shader& shader, bb::rhi::pipeline builtin, bool layered) {
+	blitzllvm::runtime::rhi::pipeline user_pipeline_3d(user_shader& shader, blitzllvm::runtime::rhi::pipeline builtin, bool layered) {
 		const uint64_t key = (uint64_t(builtin.id) << 1) | (layered ? 1u : 0u);
 		auto found = shader.pipelines.find(key);
 		if (found != shader.pipelines.end()) {
@@ -392,13 +392,13 @@ namespace bb::gfx {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
 		layered_source from = source->second;
-		bb::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs;
-		bb::rhi::shader fs = from.solid ? shader.fs_solid : shader.fs;
+		blitzllvm::runtime::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs;
+		blitzllvm::runtime::rhi::shader fs = from.solid ? shader.fs_solid : shader.fs;
 		if (!vs) {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
-		bb::rhi::pipeline made = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
-			bb::rhi::pipeline_desc desc = describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom);
+		blitzllvm::runtime::rhi::pipeline made = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
+			blitzllvm::runtime::rhi::pipeline_desc desc = describe_3d(vs, fs, from.mode, from.wire, target, 0, layered, from.custom);
 			shape_of(desc, from);
 			return desc;
 		}));
@@ -408,7 +408,7 @@ namespace bb::gfx {
 
 	// The pipeline of a custom shader for a pass of order-independent transparency: phase as in record_scene (1 the moments, 3 the slots, 5
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
-	bb::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index) {
+	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index) {
 		if (phase != 0) {
 			index = 0; // Only the sums have a pipeline per blend mode: the other passes use one for all of them.
 		}
@@ -417,18 +417,18 @@ namespace bb::gfx {
 		if (found != shader.pipelines.end()) {
 			return found->second;
 		}
-		bb::rhi::pipeline made;
+		blitzllvm::runtime::rhi::pipeline made;
 		const int mode = index + 1;
 		if (phase == 5) {
-			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_peel_defines), 1, bb::rhi::format::rgba16f, 5);
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_peel_defines), 1, blitzllvm::runtime::rhi::format::rgba16f, 5);
 		} else if (phase == 3) {
-			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_slots_defines()), 1, bb::rhi::format::rgba16f, 4);
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_slots_defines()), 1, blitzllvm::runtime::rhi::format::rgba16f, 4);
 		} else if (phase == 1) {
-			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_moments_defines), 1, bb::rhi::format::rgba8, 2);
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_moments_defines), 1, blitzllvm::runtime::rhi::format::rgba8, 2);
 		} else if (oit_moments()) {
-			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, (mode == 1) ? oit_color_defines : oit_wboit_defines), mode, bb::rhi::format::rgba8, 3);
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, (mode == 1) ? oit_color_defines : oit_wboit_defines), mode, blitzllvm::runtime::rhi::format::rgba8, 3);
 		} else {
-			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_wboit_defines), mode, bb::rhi::format::rgba8, 1);
+			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_wboit_defines), mode, blitzllvm::runtime::rhi::format::rgba8, 1);
 		}
 		shader.pipelines[key] = made;
 		return made;
@@ -445,7 +445,7 @@ namespace bb::gfx {
 		if (!make_user_shader(shader, log)) {
 			return false;
 		}
-		std::vector<std::pair<bb::rhi::pipeline, bool>> bases;
+		std::vector<std::pair<blitzllvm::runtime::rhi::pipeline, bool>> bases;
 		for (auto& source : layered_sources) {
 			bases.push_back({source.first, source.second.wire});
 		}
@@ -502,9 +502,9 @@ namespace bb::gfx {
 
 	// The versions of the 3D pipelines that draw lines (surfaces with AddLine), by the pipeline they are a version of, made the first time a
 	// line surface is drawn with it: programs without lines make none. A line has no faces, so there is no wireframe version.
-	static std::map<bb::rhi::pipeline, bb::rhi::pipeline> line_pipelines;
+	static std::map<blitzllvm::runtime::rhi::pipeline, blitzllvm::runtime::rhi::pipeline> line_pipelines;
 
-	bb::rhi::pipeline line_pipeline_of(bb::rhi::pipeline base) {
+	blitzllvm::runtime::rhi::pipeline line_pipeline_of(blitzllvm::runtime::rhi::pipeline base) {
 		auto made = line_pipelines.find(base);
 		if (made != line_pipelines.end()) {
 			return made->second;
@@ -516,9 +516,9 @@ namespace bb::gfx {
 		layered_source copy = source->second;
 		copy.wire = false;
 		copy.lines = true;
-		bb::rhi::pipeline lines = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
-			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
-			desc.primitives = bb::rhi::topology::lines;
+		blitzllvm::runtime::rhi::pipeline lines = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
+			blitzllvm::runtime::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
+			desc.primitives = blitzllvm::runtime::rhi::topology::lines;
 			return desc;
 		}));
 		layered_sources[lines] = copy; // So that layered_pipeline_of can make the version with texture layers of it.
@@ -528,10 +528,10 @@ namespace bb::gfx {
 
 	// The versions of the 3D pipelines that draw lines wider than a pixel (SetEntityLineWidth) as quads, made like those of line_pipeline_of,
 	// with the vertex shader of wide lines (BB_WIDE_LINES), which is made with the first of them.
-	static std::map<bb::rhi::pipeline, bb::rhi::pipeline> wide_pipelines;
-	static bb::rhi::shader wide_vs;
+	static std::map<blitzllvm::runtime::rhi::pipeline, blitzllvm::runtime::rhi::pipeline> wide_pipelines;
+	static blitzllvm::runtime::rhi::shader wide_vs;
 
-	bb::rhi::pipeline wide_pipeline_of(bb::rhi::pipeline base) {
+	blitzllvm::runtime::rhi::pipeline wide_pipeline_of(blitzllvm::runtime::rhi::pipeline base) {
 		auto made = wide_pipelines.find(base);
 		if (made != wide_pipelines.end()) {
 			return made->second;
@@ -549,8 +549,8 @@ namespace bb::gfx {
 		copy.wire = false;
 		copy.lines = false;
 		copy.wide = true;
-		bb::rhi::pipeline wide = prebuilt(bb::rhi::create_pipeline([=](bb::rhi::format target) {
-			bb::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
+		blitzllvm::runtime::rhi::pipeline wide = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
+			blitzllvm::runtime::rhi::pipeline_desc desc = describe_3d(copy.vs, copy.fs, copy.mode, false, target, 0, false, copy.custom);
 			shape_of(desc, copy);
 			return desc;
 		}));
@@ -582,16 +582,16 @@ namespace bb::gfx {
 		// The same defines as the built-in vertex shader (build_pipelines_3d): an entity with a custom shader can be drawn to all cameras of
 		// a shared pass at once as well.
 		const std::string vertex_defines = vertex_defines_3d();
-		bb::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str(), code, log);
+		blitzllvm::runtime::rhi::shader vs = create_user_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str(), code, log);
 		if (!vs) {
 			return false;
 		}
-		bb::rhi::shader fs = create_user_shader_source("fragment_3d.bbs", 'f', nullptr, code, log);
+		blitzllvm::runtime::rhi::shader fs = create_user_shader_source("fragment_3d.bbs", 'f', nullptr, code, log);
 		if (!fs) {
 			destroy_shader(vs);
 			return false;
 		}
-		bb::rhi::shader fs_solid = create_user_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", code, log);
+		blitzllvm::runtime::rhi::shader fs_solid = create_user_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n", code, log);
 		if (!fs_solid) {
 			destroy_shader(vs);
 			destroy_shader(fs);
@@ -606,20 +606,20 @@ namespace bb::gfx {
 	// What was made for the device of every custom shader: destroyed with the 3D pipelines, or only forgotten with a lost device.
 	static void destroy_user_shader(user_shader& shader) {
 		for (auto& made : shader.pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
-		std::set<bb::rhi::shader> modules = {shader.vs, shader.vs_wide, shader.fs, shader.fs_solid};
+		std::set<blitzllvm::runtime::rhi::shader> modules = {shader.vs, shader.vs_wide, shader.fs, shader.fs_solid};
 		for (auto& made : shader.fragments) {
 			modules.insert(made.second);
 		}
-		for (bb::rhi::shader module : modules) {
+		for (blitzllvm::runtime::rhi::shader module : modules) {
 			if (module) {
 				destroy_shader(module);
 			}
 		}
 		shader.pipelines.clear();
 		shader.fragments.clear();
-		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = blitzllvm::runtime::rhi::shader();
 		shader.wide_failed = false;
 	}
 
@@ -649,7 +649,7 @@ namespace bb::gfx {
 	static void forget_user_shader(user_shader& shader) {
 		shader.pipelines.clear();
 		shader.fragments.clear();
-		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = bb::rhi::shader();
+		shader.vs = shader.vs_wide = shader.fs = shader.fs_solid = blitzllvm::runtime::rhi::shader();
 		shader.wide_failed = false;
 	}
 
@@ -662,15 +662,15 @@ namespace bb::gfx {
 		// Each of the frames that can be in flight has its own, as the program writes them while the GPU reads the other.
 		for (uint32_t slot = 0; slot < frame_slots; slot++) {
 			select_frame_slot(slot);
-			g.scene_set = bb::rhi::create_group(bb::rhi::group_kind::scene);
+			g.scene_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::scene);
 
 			rhi::create_buffer(g.scene_buffer, uint64_t(scene_stride) * max_scenes, rhi::uniform_data, rhi::memory::mapped);
 			g.scene_buffer.mapped = g.scene_buffer.mapped;
 
-			bb::rhi::set_group_buffer(g.scene_set, 0, uint64_t(g.scene_buffer.vk), sizeof(scene_data), true);
-			bb::rhi::set_group_image(g.scene_set, 1, uint64_t(palette_lookup_view()), g.sampler_point_clamp);
+			blitzllvm::runtime::rhi::set_group_buffer(g.scene_set, 0, uint64_t(g.scene_buffer.vk), sizeof(scene_data), true);
+			blitzllvm::runtime::rhi::set_group_image(g.scene_set, 1, uint64_t(palette_lookup_view()), g.sampler_point_clamp);
 
-			g.entity_set = bb::rhi::create_group(bb::rhi::group_kind::entities);
+			g.entity_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::entities);
 			ensure_entities(1024);
 			ensure_layers(64);
 			ensure_parameters(64); // Bound even when no custom shader reads it.
@@ -678,22 +678,22 @@ namespace bb::gfx {
 		select_frame_slot(0);
 
 		// Set 3 is the depth of what was drawn before the blended sprites, for SpriteDepthFade.
-		bb::rhi::layout_desc layout3d;
-		layout3d.sets[0] = bb::rhi::group_kind::texture;
-		layout3d.sets[1] = bb::rhi::group_kind::scene;
-		layout3d.sets[2] = bb::rhi::group_kind::entities;
-		layout3d.sets[3] = bb::rhi::group_kind::texture;
+		blitzllvm::runtime::rhi::layout_desc layout3d;
+		layout3d.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
+		layout3d.sets[1] = blitzllvm::runtime::rhi::group_kind::scene;
+		layout3d.sets[2] = blitzllvm::runtime::rhi::group_kind::entities;
+		layout3d.sets[3] = blitzllvm::runtime::rhi::group_kind::texture;
 		layout3d.set_count = 4;
-		g.layout3d = bb::rhi::get_layout(layout3d);
+		g.layout3d = blitzllvm::runtime::rhi::get_layout(layout3d);
 
 		build_pipelines_3d();
 	}
 
 	void build_pipelines_3d() {
 		const std::string vertex_defines = vertex_defines_3d();
-		bb::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str());
-		bb::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
-		bb::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("vertex_3d.bbs", 'v', vertex_defines.empty() ? nullptr : vertex_defines.c_str());
+		blitzllvm::runtime::rhi::shader fs = create_shader_source("fragment_3d.bbs", 'f', nullptr);
+		blitzllvm::runtime::rhi::shader fs_solid = create_shader_source("fragment_3d.bbs", 'f', "#define BB_CUTOUT 0\n");
 		solid_fragment_3d = fs_solid;
 		g.opaque3d = create_pipeline_3d(vs, fs, 0);
 		g.solid3d = create_pipeline_3d(vs, fs_solid, 0, false, 0, true);
@@ -704,32 +704,32 @@ namespace bb::gfx {
 		custom_vs = vs;
 		custom_fs = fs;
 		if (oit_active()) {
-			bb::rhi::shader fs_oit = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 1\n");
+			blitzllvm::runtime::rhi::shader fs_oit = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 1\n");
 			if (oit_moments()) {
-				bb::rhi::shader fs_moments = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 2\n");
-				bb::rhi::shader fs_color = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 3\n");
-				g.oit_moments3d = create_oit_pipeline_3d(vs, fs_moments, 1, bb::rhi::format::rgba8, 2);
+				blitzllvm::runtime::rhi::shader fs_moments = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 2\n");
+				blitzllvm::runtime::rhi::shader fs_color = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 3\n");
+				g.oit_moments3d = create_oit_pipeline_3d(vs, fs_moments, 1, blitzllvm::runtime::rhi::format::rgba8, 2);
 				for (int mode = 1; mode <= 4; mode++) {
-					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, mode, bb::rhi::format::rgba8, 3);
+					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 3);
 				}
 				kept_oit_shaders.push_back(fs_moments);
 				kept_oit_shaders.push_back(fs_color);
 			} else {
 				for (int mode = 1; mode <= 4; mode++) {
-					g.oit3d[mode - 1] = create_oit_pipeline_3d(vs, fs_oit, mode, bb::rhi::format::rgba8, 1);
+					g.oit3d[mode - 1] = create_oit_pipeline_3d(vs, fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 1);
 				}
 			}
 			kept_oit_shaders.push_back(fs_oit);
 		}
 		if (oit_slots()) {
 			// The alpha-blended things go to the slots, the multiplied and added ones to the sums as before.
-			bb::rhi::shader fs_slots = create_shader_source("fragment_3d.bbs", 'f', (oit_slots() == 8) ? "#define BB_OIT 4\n#define BB_SLOTS 8\n" : "#define BB_OIT 4\n#define BB_SLOTS 4\n");
-			g.oit_slots3d = create_oit_pipeline_3d(vs, fs_slots, 1, bb::rhi::format::rgba16f, 4);
+			blitzllvm::runtime::rhi::shader fs_slots = create_shader_source("fragment_3d.bbs", 'f', (oit_slots() == 8) ? "#define BB_OIT 4\n#define BB_SLOTS 8\n" : "#define BB_OIT 4\n#define BB_SLOTS 4\n");
+			g.oit_slots3d = create_oit_pipeline_3d(vs, fs_slots, 1, blitzllvm::runtime::rhi::format::rgba16f, 4);
 			kept_oit_shaders.push_back(fs_slots);
 		}
 		if (oit_peel()) {
-			bb::rhi::shader fs_peel = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 5\n");
-			g.oit_peel3d = create_oit_pipeline_3d(vs, fs_peel, 1, bb::rhi::format::rgba16f, 5);
+			blitzllvm::runtime::rhi::shader fs_peel = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 5\n");
+			g.oit_peel3d = create_oit_pipeline_3d(vs, fs_peel, 1, blitzllvm::runtime::rhi::format::rgba16f, 5);
 			kept_oit_shaders.push_back(fs_peel);
 		}
 		if (g.can.wireframe) {
@@ -747,11 +747,11 @@ namespace bb::gfx {
 		if (!g.layout3d) {
 			return;
 		}
-		std::vector<bb::rhi::pipeline> bases;
+		std::vector<blitzllvm::runtime::rhi::pipeline> bases;
 		for (auto& source : layered_sources) {
 			bases.push_back(source.first);
 		}
-		for (bb::rhi::pipeline base : bases) {
+		for (blitzllvm::runtime::rhi::pipeline base : bases) {
 			layered_pipeline_of(base);
 		}
 		if (!all) {
@@ -765,11 +765,11 @@ namespace bb::gfx {
 
 	// The clears of cameras with SetCameraChannels, by the format of the target and the channels: the clears of the APIs write every color,
 	// so a triangle over the area is drawn instead (shaders/clear.bbs), whose color is the blend constant and whose write mask is the camera's.
-	static std::map<std::pair<bb::rhi::format, uint8_t>, bb::rhi::pipeline> masked_clears;
+	static std::map<std::pair<blitzllvm::runtime::rhi::format, uint8_t>, blitzllvm::runtime::rhi::pipeline> masked_clears;
 
 	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
-	void masked_clear(vector4 const & rgba, uint8_t channels, bb::rhi::format format) {
-		using namespace bb::rhi;
+	void masked_clear(vector4 const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format) {
+		using namespace blitzllvm::runtime::rhi;
 		pipeline& made = masked_clears[{format, channels}];
 		if (!made) {
 			shader vs = create_shader_source("fullscreen.bbs", 'v');
@@ -806,7 +806,7 @@ namespace bb::gfx {
 		retired_shaders.clear();
 		line_pipelines.clear();
 		wide_pipelines.clear();
-		wide_vs = bb::rhi::shader();
+		wide_vs = blitzllvm::runtime::rhi::shader();
 	}
 
 	void destroy_pipelines_3d() {
@@ -816,52 +816,52 @@ namespace bb::gfx {
 		}
 		retired_shaders.clear();
 		for (auto& made : layered_pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		layered_pipelines.clear();
 		for (auto& made : merged_pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		merged_pipelines.clear();
-		std::set<bb::rhi::shader> modules;
+		std::set<blitzllvm::runtime::rhi::shader> modules;
 		for (auto& source : layered_sources) {
 			modules.insert(source.second.vs);
 			modules.insert(source.second.fs);
 		}
-		for (bb::rhi::shader module : kept_oit_shaders) {
+		for (blitzllvm::runtime::rhi::shader module : kept_oit_shaders) {
 			modules.insert(module);
 		}
 		kept_oit_shaders.clear();
-		for (bb::rhi::shader module : modules) {
+		for (blitzllvm::runtime::rhi::shader module : modules) {
 			destroy_shader(module);
 		}
 		layered_sources.clear();
-		solid_fragment_3d = bb::rhi::shader();
+		solid_fragment_3d = blitzllvm::runtime::rhi::shader();
 		for (auto& made : masked_clears) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		masked_clears.clear();
 		for (auto& made : custom_pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		custom_pipelines.clear();
 		for (auto& made : line_pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		line_pipelines.clear();
 		for (auto& made : wide_pipelines) {
-			bb::rhi::destroy_pipeline(made.second);
+			blitzllvm::runtime::rhi::destroy_pipeline(made.second);
 		}
 		wide_pipelines.clear();
-		wide_vs = bb::rhi::shader(); // Destroyed with the shaders of layered_sources above.
-		for (bb::rhi::pipeline* pipeline : {&g.opaque3d, &g.solid3d, &g.blend3d, &g.mul3d, &g.mul2x3d, &g.add3d, &g.oit_moments3d, &g.oit_slots3d, &g.oit_peel3d}) {
-			bb::rhi::destroy_pipeline(*pipeline);
-			*pipeline = bb::rhi::pipeline();
+		wide_vs = blitzllvm::runtime::rhi::shader(); // Destroyed with the shaders of layered_sources above.
+		for (blitzllvm::runtime::rhi::pipeline* pipeline : {&g.opaque3d, &g.solid3d, &g.blend3d, &g.mul3d, &g.mul2x3d, &g.add3d, &g.oit_moments3d, &g.oit_slots3d, &g.oit_peel3d}) {
+			blitzllvm::runtime::rhi::destroy_pipeline(*pipeline);
+			*pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
-		for (bb::rhi::pipeline* group : {g.wire3d, g.oit3d, g.oit3dm}) {
+		for (blitzllvm::runtime::rhi::pipeline* group : {g.wire3d, g.oit3d, g.oit3dm}) {
 			for (int i = 0; i < 4; i++) {
-				bb::rhi::destroy_pipeline(group[i]);
-				group[i] = bb::rhi::pipeline();
+				blitzllvm::runtime::rhi::destroy_pipeline(group[i]);
+				group[i] = blitzllvm::runtime::rhi::pipeline();
 			}
 		}
 	}
@@ -877,13 +877,13 @@ namespace bb::gfx {
 	}
 
 	gpu_image depth_cache[max_depths];
-	static bb::rhi::binding_group depth_sets[max_depths]; // Each depth buffer as something to sample, made when a sprite with a depth fade needs it.
+	static blitzllvm::runtime::rhi::binding_group depth_sets[max_depths]; // Each depth buffer as something to sample, made when a sprite with a depth fade needs it.
 
-	bb::rhi::binding_group depth_set_for(gpu_image& depth) {
-		bb::rhi::binding_group& set = depth_sets[&depth - depth_cache];
+	blitzllvm::runtime::rhi::binding_group depth_set_for(gpu_image& depth) {
+		blitzllvm::runtime::rhi::binding_group& set = depth_sets[&depth - depth_cache];
 		if (!set) {
 			allocate_descriptor(set);
-			bb::rhi::set_group_image(set, 0, uint64_t(depth.view), g.sampler_clamp, true);
+			blitzllvm::runtime::rhi::set_group_image(set, 0, uint64_t(depth.view), g.sampler_clamp, true);
 		}
 		return set;
 	}
@@ -891,7 +891,7 @@ namespace bb::gfx {
 	void destroy_depth_cache() {
 		for (uint32_t i = 0; i < max_depths; i++) {
 			destroy_image(depth_cache[i]);
-			depth_sets[i] = bb::rhi::binding_group(); // The pool they came from is going.
+			depth_sets[i] = blitzllvm::runtime::rhi::binding_group(); // The pool they came from is going.
 		}
 	}
 
@@ -903,7 +903,7 @@ namespace bb::gfx {
 		}
 		for (uint32_t i = 0; i < max_depths; i++) {
 			if (!depth_cache[i].image) {
-				depth_cache[i] = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, bb::rhi::format::d32f);
+				depth_cache[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
 				return depth_cache[i];
 			}
 		}
@@ -911,11 +911,11 @@ namespace bb::gfx {
 	}
 
 	void want_stencil_depth(uint32_t width, uint32_t height) {
-		const bb::rhi::format format = bb::rhi::depth_stencil_format();
+		const blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::depth_stencil_format();
 		for (uint32_t i = 0; i < max_depths; i++) {
 			gpu_image& depth = depth_cache[i];
 			if (depth.image && (depth.width == width) && (depth.height == height)) {
-				if (bb::rhi::has_stencil(depth.format)) {
+				if (blitzllvm::runtime::rhi::has_stencil(depth.format)) {
 					return;
 				}
 				// The depth buffer of this size has no stencil: what waits is drawn with it, and it is made again with stencil, once, for
@@ -923,16 +923,16 @@ namespace bb::gfx {
 				flush();
 				wait_gpu();
 				destroy_image(depth);
-				depth = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, format);
+				depth = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, format);
 				if (depth_sets[i]) {
-					bb::rhi::set_group_image(depth_sets[i], 0, uint64_t(depth.view), g.sampler_clamp, true);
+					blitzllvm::runtime::rhi::set_group_image(depth_sets[i], 0, uint64_t(depth.view), g.sampler_clamp, true);
 				}
 				return;
 			}
 		}
 		for (uint32_t i = 0; i < max_depths; i++) {
 			if (!depth_cache[i].image) {
-				depth_cache[i] = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, format);
+				depth_cache[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, format);
 				return;
 			}
 		}

@@ -101,7 +101,7 @@ namespace bb::gfx {
 
 		struct d3d_image {
 			ID3D11Texture2D* texture = nullptr;
-			bb::rhi::format format = bb::rhi::format::undefined;
+			blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
 			uint32_t width = 0;
 			uint32_t height = 0;
 			uint32_t mips = 1;
@@ -111,7 +111,7 @@ namespace bb::gfx {
 			bool expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
 			bb::gfx::block_format block = bb::gfx::block_format::none; // What the blocks of an expanded image are.
 			std::vector<std::vector<uint8_t>> blocks; // The blocks of an expanded image as they were uploaded, by mip * layers + layer, for the readback that makes a converted texture.
-			bb::rhi::channel swizzle[4] = {bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity, bb::rhi::channel::identity};
+			blitzllvm::runtime::rhi::channel swizzle[4] = {blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity};
 			d3d_chain* chain = nullptr;
 		};
 
@@ -129,7 +129,7 @@ namespace bb::gfx {
 			uint8_t* shadow = nullptr; // The memory that the CPU sees.
 			uint8_t* sent = nullptr; // What the buffer of the device holds of the shadow.
 			uint64_t size = 0;
-			bb::rhi::buffer_usage usage = bb::rhi::buffer_usage(0);
+			blitzllvm::runtime::rhi::buffer_usage usage = blitzllvm::runtime::rhi::buffer_usage(0);
 			bool constant = false;
 			bool mesh = false; // memory::mesh: what mesh_write said the CPU writes is sent as it is, nothing is compared.
 			// For a mesh buffer: the bytes written since it was last sent (all of a new one), under written_lock.
@@ -152,7 +152,7 @@ namespace bb::gfx {
 		};
 
 		struct d3d_pipeline {
-			bb::rhi::pipeline_desc desc;
+			blitzllvm::runtime::rhi::pipeline_desc desc;
 			bool compute = false;
 			const bb_d3d11_shader* vsi = nullptr;
 			const bb_d3d11_shader* psi = nullptr;
@@ -170,8 +170,8 @@ namespace bb::gfx {
 		};
 
 		struct pipeline_object {
-			bb::rhi::pipeline_recipe recipe;
-			std::unordered_map<bb::rhi::format, d3d_pipeline> built;
+			blitzllvm::runtime::rhi::pipeline_recipe recipe;
+			std::unordered_map<blitzllvm::runtime::rhi::format, d3d_pipeline> built;
 			bool alive = false;
 			bool fixed = false;
 		};
@@ -247,16 +247,16 @@ namespace bb::gfx {
 			d3d_buffer* vertex_buffer = nullptr;
 			uint64_t vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
 			d3d_buffer* index_buffer = nullptr;
-			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
+			blitzllvm::runtime::rhi::cull_mode cull = blitzllvm::runtime::rhi::cull_mode::back;
 			vector4 blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
 			bool depth_test = true;
 			bool depth_write = true;
-			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
+			blitzllvm::runtime::rhi::compare depth_compare = blitzllvm::runtime::rhi::compare::greater_equal; // set_depth_compare.
 			// set_depth_bias.
 			float bias_constant = 0.0f;
 			float bias_slope = 0.0f;
 			uint8_t color_mask = 15; // set_color_mask.
-			bb::rhi::stencil_state stencil;
+			blitzllvm::runtime::rhi::stencil_state stencil;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
 			D3D11_VIEWPORT viewport = {};
 			D3D11_RECT scissor = {};
@@ -278,13 +278,13 @@ namespace bb::gfx {
 		static std::recursive_mutex context_lock; // The context is one, and the thread of a window's presenter uses it for the copy of a picture.
 
 		static std::vector<pipeline_object> pipeline_objects;
-		static std::vector<bb::rhi::layout_desc> layouts;
+		static std::vector<blitzllvm::runtime::rhi::layout_desc> layouts;
 		static std::unordered_map<uint64_t, ID3D11DeviceChild*> shader_objects; // By shader id and kind of object.
 		static std::mutex buffer_lock;
 		static std::vector<d3d_buffer*> orphans; // Buffers that another thread gave back.
 
 		// The calls that wait for the end of the recording (see rhi/call_tape.hpp).
-		static bb::rhi::call_tape calls;
+		static blitzllvm::runtime::rhi::call_tape calls;
 
 		static void copy_ring_writes(); // Sends what mesh_write gave out (below, with the upload ring).
 
@@ -306,7 +306,7 @@ namespace bb::gfx {
 		static constexpr int32_t hr_reset = int32_t(0x887A0007);
 
 		struct format_info {
-			bb::rhi::format neutral;
+			blitzllvm::runtime::rhi::format neutral;
 			DXGI_FORMAT texture;
 			DXGI_FORMAT sampled;
 			DXGI_FORMAT target;
@@ -316,44 +316,44 @@ namespace bb::gfx {
 		};
 
 		static const format_info format_infos[] = {
-			{     bb::rhi::format::rgba8,     DXGI_FORMAT_R8G8B8A8_UNORM,           DXGI_FORMAT_R8G8B8A8_UNORM,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
+			{     blitzllvm::runtime::rhi::format::rgba8,     DXGI_FORMAT_R8G8B8A8_UNORM,           DXGI_FORMAT_R8G8B8A8_UNORM,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
 			// An sRGB image is drawn to and read back through a view that does not convert, so the bytes in it stay as they were written: its texture is typeless.
-			{bb::rhi::format::rgba8_srgb,  DXGI_FORMAT_R8G8B8A8_TYPELESS,      DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
-			{   bb::rhi::format::a2bgr10,  DXGI_FORMAT_R10G10B10A2_UNORM,        DXGI_FORMAT_R10G10B10A2_UNORM,    DXGI_FORMAT_R10G10B10A2_UNORM,  4, false,  true},
-			{   bb::rhi::format::rgba16f, DXGI_FORMAT_R16G16B16A16_FLOAT,       DXGI_FORMAT_R16G16B16A16_FLOAT,   DXGI_FORMAT_R16G16B16A16_FLOAT,  8, false,  true},
-			{   bb::rhi::format::rgba32f, DXGI_FORMAT_R32G32B32A32_FLOAT,       DXGI_FORMAT_R32G32B32A32_FLOAT,   DXGI_FORMAT_R32G32B32A32_FLOAT, 16, false,  true},
-			{       bb::rhi::format::rg8,         DXGI_FORMAT_R8G8_UNORM,               DXGI_FORMAT_R8G8_UNORM,           DXGI_FORMAT_R8G8_UNORM,  2, false,  true},
-			{        bb::rhi::format::r8,           DXGI_FORMAT_R8_UNORM,                 DXGI_FORMAT_R8_UNORM,             DXGI_FORMAT_R8_UNORM,  1, false,  true},
-			{      bb::rhi::format::r32f,          DXGI_FORMAT_R32_FLOAT,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_R32_FLOAT,  4, false,  true},
-			{      bb::rhi::format::d32f,       DXGI_FORMAT_R32_TYPELESS,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_D32_FLOAT,  4, false,  true},
+			{blitzllvm::runtime::rhi::format::rgba8_srgb,  DXGI_FORMAT_R8G8B8A8_TYPELESS,      DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,       DXGI_FORMAT_R8G8B8A8_UNORM,  4, false,  true},
+			{   blitzllvm::runtime::rhi::format::a2bgr10,  DXGI_FORMAT_R10G10B10A2_UNORM,        DXGI_FORMAT_R10G10B10A2_UNORM,    DXGI_FORMAT_R10G10B10A2_UNORM,  4, false,  true},
+			{   blitzllvm::runtime::rhi::format::rgba16f, DXGI_FORMAT_R16G16B16A16_FLOAT,       DXGI_FORMAT_R16G16B16A16_FLOAT,   DXGI_FORMAT_R16G16B16A16_FLOAT,  8, false,  true},
+			{   blitzllvm::runtime::rhi::format::rgba32f, DXGI_FORMAT_R32G32B32A32_FLOAT,       DXGI_FORMAT_R32G32B32A32_FLOAT,   DXGI_FORMAT_R32G32B32A32_FLOAT, 16, false,  true},
+			{       blitzllvm::runtime::rhi::format::rg8,         DXGI_FORMAT_R8G8_UNORM,               DXGI_FORMAT_R8G8_UNORM,           DXGI_FORMAT_R8G8_UNORM,  2, false,  true},
+			{        blitzllvm::runtime::rhi::format::r8,           DXGI_FORMAT_R8_UNORM,                 DXGI_FORMAT_R8_UNORM,             DXGI_FORMAT_R8_UNORM,  1, false,  true},
+			{      blitzllvm::runtime::rhi::format::r32f,          DXGI_FORMAT_R32_FLOAT,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_R32_FLOAT,  4, false,  true},
+			{      blitzllvm::runtime::rhi::format::d32f,       DXGI_FORMAT_R32_TYPELESS,                DXGI_FORMAT_R32_FLOAT,            DXGI_FORMAT_D32_FLOAT,  4, false,  true},
 			// The packed 16 bit formats have the bits where Vulkan has them (checked against the DXGI layouts); the two that Direct3D 11 has no layout for are not supported.
-			{    bb::rhi::format::r5g6b5,       DXGI_FORMAT_B5G6R5_UNORM,             DXGI_FORMAT_B5G6R5_UNORM,         DXGI_FORMAT_B5G6R5_UNORM,  2, false,  true},
-			{  bb::rhi::format::a1r5g5b5,     DXGI_FORMAT_B5G5R5A1_UNORM,           DXGI_FORMAT_B5G5R5A1_UNORM,       DXGI_FORMAT_B5G5R5A1_UNORM,  2, false,  true},
-			{  bb::rhi::format::r5g5b5a1,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
-			{  bb::rhi::format::r4g4b4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
-			{  bb::rhi::format::b4g4r4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
-			{       bb::rhi::format::bc1,          DXGI_FORMAT_BC1_UNORM,                DXGI_FORMAT_BC1_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
-			{  bb::rhi::format::bc1_srgb,     DXGI_FORMAT_BC1_UNORM_SRGB,           DXGI_FORMAT_BC1_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
-			{       bb::rhi::format::bc2,          DXGI_FORMAT_BC2_UNORM,                DXGI_FORMAT_BC2_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{  bb::rhi::format::bc2_srgb,     DXGI_FORMAT_BC2_UNORM_SRGB,           DXGI_FORMAT_BC2_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{       bb::rhi::format::bc3,          DXGI_FORMAT_BC3_UNORM,                DXGI_FORMAT_BC3_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{  bb::rhi::format::bc3_srgb,     DXGI_FORMAT_BC3_UNORM_SRGB,           DXGI_FORMAT_BC3_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{       bb::rhi::format::bc4,          DXGI_FORMAT_BC4_UNORM,                DXGI_FORMAT_BC4_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
-			{       bb::rhi::format::bc5,          DXGI_FORMAT_BC5_UNORM,                DXGI_FORMAT_BC5_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{       bb::rhi::format::bc7,          DXGI_FORMAT_BC7_UNORM,                DXGI_FORMAT_BC7_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
-			{  bb::rhi::format::bc7_srgb,     DXGI_FORMAT_BC7_UNORM_SRGB,           DXGI_FORMAT_BC7_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{    blitzllvm::runtime::rhi::format::r5g6b5,       DXGI_FORMAT_B5G6R5_UNORM,             DXGI_FORMAT_B5G6R5_UNORM,         DXGI_FORMAT_B5G6R5_UNORM,  2, false,  true},
+			{  blitzllvm::runtime::rhi::format::a1r5g5b5,     DXGI_FORMAT_B5G5R5A1_UNORM,           DXGI_FORMAT_B5G5R5A1_UNORM,       DXGI_FORMAT_B5G5R5A1_UNORM,  2, false,  true},
+			{  blitzllvm::runtime::rhi::format::r5g5b5a1,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{  blitzllvm::runtime::rhi::format::r4g4b4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{  blitzllvm::runtime::rhi::format::b4g4r4a4,            DXGI_FORMAT_UNKNOWN,                  DXGI_FORMAT_UNKNOWN,              DXGI_FORMAT_UNKNOWN,  2, false, false},
+			{       blitzllvm::runtime::rhi::format::bc1,          DXGI_FORMAT_BC1_UNORM,                DXGI_FORMAT_BC1_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{  blitzllvm::runtime::rhi::format::bc1_srgb,     DXGI_FORMAT_BC1_UNORM_SRGB,           DXGI_FORMAT_BC1_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{       blitzllvm::runtime::rhi::format::bc2,          DXGI_FORMAT_BC2_UNORM,                DXGI_FORMAT_BC2_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  blitzllvm::runtime::rhi::format::bc2_srgb,     DXGI_FORMAT_BC2_UNORM_SRGB,           DXGI_FORMAT_BC2_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       blitzllvm::runtime::rhi::format::bc3,          DXGI_FORMAT_BC3_UNORM,                DXGI_FORMAT_BC3_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  blitzllvm::runtime::rhi::format::bc3_srgb,     DXGI_FORMAT_BC3_UNORM_SRGB,           DXGI_FORMAT_BC3_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       blitzllvm::runtime::rhi::format::bc4,          DXGI_FORMAT_BC4_UNORM,                DXGI_FORMAT_BC4_UNORM,              DXGI_FORMAT_UNKNOWN,  8,  true,  true},
+			{       blitzllvm::runtime::rhi::format::bc5,          DXGI_FORMAT_BC5_UNORM,                DXGI_FORMAT_BC5_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{       blitzllvm::runtime::rhi::format::bc7,          DXGI_FORMAT_BC7_UNORM,                DXGI_FORMAT_BC7_UNORM,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
+			{  blitzllvm::runtime::rhi::format::bc7_srgb,     DXGI_FORMAT_BC7_UNORM_SRGB,           DXGI_FORMAT_BC7_UNORM_SRGB,              DXGI_FORMAT_UNKNOWN, 16,  true,  true},
 			// Depth with stencil: the depth is sampled, the stencil is not.
-			{   bb::rhi::format::d32f_s8,  DXGI_FORMAT_R32G8X24_TYPELESS, DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS, DXGI_FORMAT_D32_FLOAT_S8X24_UINT,  8, false,  true},
-			{     bb::rhi::format::d24s8,     DXGI_FORMAT_R24G8_TYPELESS,    DXGI_FORMAT_R24_UNORM_X8_TYPELESS,    DXGI_FORMAT_D24_UNORM_S8_UINT,  4, false,  true},
-			{     bb::rhi::format::rg16f,       DXGI_FORMAT_R16G16_FLOAT,             DXGI_FORMAT_R16G16_FLOAT,         DXGI_FORMAT_R16G16_FLOAT,  4, false,  true},
-			{      bb::rhi::format::r16f,          DXGI_FORMAT_R16_FLOAT,                DXGI_FORMAT_R16_FLOAT,            DXGI_FORMAT_R16_FLOAT,  2, false,  true},
-			{     bb::rhi::format::rg32f,       DXGI_FORMAT_R32G32_FLOAT,             DXGI_FORMAT_R32G32_FLOAT,         DXGI_FORMAT_R32G32_FLOAT,  8, false,  true},
-			{       bb::rhi::format::r16,          DXGI_FORMAT_R16_UNORM,                DXGI_FORMAT_R16_UNORM,            DXGI_FORMAT_R16_UNORM,  2, false,  true},
-			{      bb::rhi::format::rg16,       DXGI_FORMAT_R16G16_UNORM,             DXGI_FORMAT_R16G16_UNORM,         DXGI_FORMAT_R16G16_UNORM,  4, false,  true},
-			{    bb::rhi::format::rgba16, DXGI_FORMAT_R16G16B16A16_UNORM,       DXGI_FORMAT_R16G16B16A16_UNORM,   DXGI_FORMAT_R16G16B16A16_UNORM,  8, false,  true},
+			{   blitzllvm::runtime::rhi::format::d32f_s8,  DXGI_FORMAT_R32G8X24_TYPELESS, DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS, DXGI_FORMAT_D32_FLOAT_S8X24_UINT,  8, false,  true},
+			{     blitzllvm::runtime::rhi::format::d24s8,     DXGI_FORMAT_R24G8_TYPELESS,    DXGI_FORMAT_R24_UNORM_X8_TYPELESS,    DXGI_FORMAT_D24_UNORM_S8_UINT,  4, false,  true},
+			{     blitzllvm::runtime::rhi::format::rg16f,       DXGI_FORMAT_R16G16_FLOAT,             DXGI_FORMAT_R16G16_FLOAT,         DXGI_FORMAT_R16G16_FLOAT,  4, false,  true},
+			{      blitzllvm::runtime::rhi::format::r16f,          DXGI_FORMAT_R16_FLOAT,                DXGI_FORMAT_R16_FLOAT,            DXGI_FORMAT_R16_FLOAT,  2, false,  true},
+			{     blitzllvm::runtime::rhi::format::rg32f,       DXGI_FORMAT_R32G32_FLOAT,             DXGI_FORMAT_R32G32_FLOAT,         DXGI_FORMAT_R32G32_FLOAT,  8, false,  true},
+			{       blitzllvm::runtime::rhi::format::r16,          DXGI_FORMAT_R16_UNORM,                DXGI_FORMAT_R16_UNORM,            DXGI_FORMAT_R16_UNORM,  2, false,  true},
+			{      blitzllvm::runtime::rhi::format::rg16,       DXGI_FORMAT_R16G16_UNORM,             DXGI_FORMAT_R16G16_UNORM,         DXGI_FORMAT_R16G16_UNORM,  4, false,  true},
+			{    blitzllvm::runtime::rhi::format::rgba16, DXGI_FORMAT_R16G16B16A16_UNORM,       DXGI_FORMAT_R16G16B16A16_UNORM,   DXGI_FORMAT_R16G16B16A16_UNORM,  8, false,  true},
 		};
 
-		static const format_info* info_of(bb::rhi::format format) {
+		static const format_info* info_of(blitzllvm::runtime::rhi::format format) {
 			for (const format_info& info : format_infos) {
 				if (info.neutral == format) {
 					return &info;
@@ -362,8 +362,8 @@ namespace bb::gfx {
 			return nullptr;
 		}
 
-		static bool is_srgb(bb::rhi::format f) {
-			return (f == bb::rhi::format::rgba8_srgb) || (f == bb::rhi::format::bc1_srgb) || (f == bb::rhi::format::bc2_srgb) || (f == bb::rhi::format::bc3_srgb) || (f == bb::rhi::format::bc7_srgb);
+		static bool is_srgb(blitzllvm::runtime::rhi::format f) {
+			return (f == blitzllvm::runtime::rhi::format::rgba8_srgb) || (f == blitzllvm::runtime::rhi::format::bc1_srgb) || (f == blitzllvm::runtime::rhi::format::bc2_srgb) || (f == blitzllvm::runtime::rhi::format::bc3_srgb) || (f == blitzllvm::runtime::rhi::format::bc7_srgb);
 		}
 
 		static d3d_image* image_of(uint64_t handle) {
@@ -374,7 +374,7 @@ namespace bb::gfx {
 			return reinterpret_cast<d3d_view*>(uintptr_t(handle));
 		}
 
-		static d3d_group* group_of(bb::rhi::binding_group g_) {
+		static d3d_group* group_of(blitzllvm::runtime::rhi::binding_group g_) {
 			return reinterpret_cast<d3d_group*>(uintptr_t(g_.id));
 		}
 
@@ -394,7 +394,7 @@ namespace bb::gfx {
 			}
 			char buffer[256];
 			if (lost) {
-				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", bb::rhi::native_result_name(int32_t(result)), what);
+				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(int32_t(result)), what);
 			} else {
 				snprintf(buffer, sizeof(buffer), "%s failed (HRESULT 0x%08X).", what, unsigned(result));
 			}
@@ -428,12 +428,12 @@ namespace bb::gfx {
 			std::string user_defines;
 			bool has_user = false;
 			std::vector<std::pair<int, bool>> switches; // The number of each and its default.
-			std::map<uint32_t, bb::rhi::shader> versions; // By the bits of the values of the switches.
+			std::map<uint32_t, blitzllvm::runtime::rhi::shader> versions; // By the bits of the values of the switches.
 		};
 
 		static std::deque<made_shader> made_shaders;
 
-		static const bb_d3d11_shader* shader_info(bb::rhi::shader s) {
+		static const bb_d3d11_shader* shader_info(blitzllvm::runtime::rhi::shader s) {
 			size_t index = size_t(s.id - 1);
 			return &made_shaders[index].info;
 		}
@@ -462,11 +462,11 @@ namespace bb::gfx {
 
 		// A shader of code/runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
 		// pipeline (switched_version), unless compile_now. With log, a shader that does not compile gives 0 and the messages there.
-		static bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const blitzllvm::runtime::shader_text::user_code* user = nullptr, std::string* log = nullptr) {
+		static blitzllvm::runtime::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const blitzllvm::runtime::shader_text::user_code* user = nullptr, std::string* log = nullptr) {
 			std::string text = blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::d3d11, stage, name, defines, user);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
-					return bb::rhi::shader{uint64_t(i + 1)};
+					return blitzllvm::runtime::rhi::shader{uint64_t(i + 1)};
 				}
 			}
 			std::vector<std::pair<int, bool>> switches = compile_now ? std::vector<std::pair<int, bool>>() : switches_of(text);
@@ -483,7 +483,7 @@ namespace bb::gfx {
 				made.info = {};
 				made.info.name = made.name.c_str();
 				made.info.stage = stage;
-				return bb::rhi::shader{uint64_t(made_shaders.size())};
+				return blitzllvm::runtime::rhi::shader{uint64_t(made_shaders.size())};
 			}
 			blitzllvm::runtime::d3dcompile::request request;
 			request.name = name;
@@ -492,7 +492,7 @@ namespace bb::gfx {
 			blitzllvm::runtime::d3dcompile::result compiled = blitzllvm::runtime::d3dcompile::compile(request);
 			if (!compiled.ok && log) {
 				*log = compiled.log;
-				return bb::rhi::shader();
+				return blitzllvm::runtime::rhi::shader();
 			}
 			if (!compiled.ok) {
 				fprintf(stderr, "Direct3D 11: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
@@ -566,7 +566,7 @@ namespace bb::gfx {
 			made.info.push_register = push;
 			// A vertex shader that reads the number of its instance has the input BBINSTANCE (bb_d3d11.h), which the input layout fills.
 			made.info.uses_instance = std::find(inputs.begin(), inputs.end(), std::string("BBINSTANCE")) != inputs.end();
-			return bb::rhi::shader{uint64_t(made_shaders.size())};
+			return blitzllvm::runtime::rhi::shader{uint64_t(made_shaders.size())};
 		}
 
 		// The copy in system memory of a buffer (and of what was last sent of it), which starts at bb::vertex_alignment like the vertices copied into it.
@@ -876,8 +876,8 @@ namespace bb::gfx {
 		// The depth and stencil state of a 3D draw (the stencil only in a pass with stencil), made the first time that it is needed. The reference is not part of it.
 		static ID3D11DepthStencilState* depth_state_for() {
 			const bool stencil = dx.pass_stencil && dx.stencil.enable;
-			const bb::rhi::stencil_state& st = dx.stencil;
-			auto face_bits = [](const bb::rhi::stencil_face& f) {
+			const blitzllvm::runtime::rhi::stencil_state& st = dx.stencil;
+			auto face_bits = [](const blitzllvm::runtime::rhi::stencil_face& f) {
 				return uint64_t(f.compare) | (uint64_t(f.fail) << 3) | (uint64_t(f.depth_fail) << 6) | (uint64_t(f.pass) << 9);
 			};
 			uint64_t key = (dx.depth_test ? 1u : 0u) | (dx.depth_write ? 2u : 0u) | (uint64_t(dx.depth_compare) << 2) | (stencil ? 32u : 0u);
@@ -891,7 +891,7 @@ namespace bb::gfx {
 			if (found != dx.stencil_states.end()) {
 				return found->second;
 			}
-			auto face = [](const bb::rhi::stencil_face& f) {
+			auto face = [](const blitzllvm::runtime::rhi::stencil_face& f) {
 				D3D11_DEPTH_STENCILOP_DESC out = {};
 				out.StencilFailOp = D3D11_STENCIL_OP(int(f.fail) + 1); // The same order, from 1.
 				out.StencilDepthFailOp = D3D11_STENCIL_OP(int(f.depth_fail) + 1);
@@ -907,8 +907,8 @@ namespace bb::gfx {
 			ds.StencilEnable = stencil ? TRUE : FALSE;
 			ds.StencilReadMask = stencil ? st.read_mask : 0xFF;
 			ds.StencilWriteMask = stencil ? st.write_mask : 0xFF;
-			ds.FrontFace = face(stencil ? st.front : bb::rhi::stencil_face());
-			ds.BackFace = face(stencil ? st.back : bb::rhi::stencil_face());
+			ds.FrontFace = face(stencil ? st.front : blitzllvm::runtime::rhi::stencil_face());
+			ds.BackFace = face(stencil ? st.back : blitzllvm::runtime::rhi::stencil_face());
 			ID3D11DepthStencilState* made = nullptr;
 			check(dx.device->CreateDepthStencilState(&ds, &made), "CreateDepthStencilState (3D)");
 			return dx.stencil_states[key] = made;
@@ -928,7 +928,7 @@ namespace bb::gfx {
 			}
 			D3D11_RASTERIZER_DESC rs = {};
 			rs.FillMode = wire ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
-			rs.CullMode = (dx.cull == bb::rhi::cull_mode::none) ? D3D11_CULL_NONE : ((dx.cull == bb::rhi::cull_mode::front) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
+			rs.CullMode = (dx.cull == blitzllvm::runtime::rhi::cull_mode::none) ? D3D11_CULL_NONE : ((dx.cull == blitzllvm::runtime::rhi::cull_mode::front) ? D3D11_CULL_FRONT : D3D11_CULL_BACK);
 			rs.FrontCounterClockwise = FALSE; // As in build_pipeline.
 			rs.DepthBias = bias;
 			rs.SlopeScaledDepthBias = slope;
@@ -962,7 +962,7 @@ namespace bb::gfx {
 			c->VSSetShader(p->vs, nullptr, 0);
 			c->PSSetShader(p->ps, nullptr, 0);
 			c->IASetInputLayout(p->layout);
-			c->IASetPrimitiveTopology((p->desc.primitives == bb::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			c->IASetPrimitiveTopology((p->desc.primitives == blitzllvm::runtime::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 			c->OMSetBlendState(blend_state_for(p), dx.blend_constants.data(), 0xFFFFFFFFu);
 			if (p->desc.depth) {
 				c->OMSetDepthStencilState(depth_state_for(), (dx.pass_stencil && dx.stencil.enable) ? dx.stencil.reference : 0);
@@ -971,14 +971,14 @@ namespace bb::gfx {
 				c->OMSetDepthStencilState(p->depth[0], 0);
 				c->RSSetState(p->raster[p->desc.wire ? 3 : 0]);
 			}
-			if (p->desc.vertices != bb::rhi::vertex_layout::none) {
-				const bool lines = p->desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
-				UINT stride = (p->desc.vertices == bb::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(bb::vertex3d_wide)) : UINT(sizeof(bb::vertex3d)));
+			if (p->desc.vertices != blitzllvm::runtime::rhi::vertex_layout::none) {
+				const bool lines = p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
+				UINT stride = (p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(bb::vertex3d_wide)) : UINT(sizeof(bb::vertex3d)));
 				UINT offset = 0;
 				sync_buffer(dx.vertex_buffer);
 				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu : nullptr;
 				c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
-				if (bb::rhi::reads_vertex3d(p->desc.vertices)) {
+				if (blitzllvm::runtime::rhi::reads_vertex3d(p->desc.vertices)) {
 					// The second set of texture coordinates is slot 2 (1 is the instance numbers): the block of the surface, or the first set.
 					UINT second_stride = dx.vertex_second ? UINT(sizeof(bb::vertex3d_second)) : stride;
 					UINT second_offset = dx.vertex_second ? UINT(dx.vertex_second) : UINT(offsetof(bb::vertex3d, u));
@@ -1044,20 +1044,20 @@ namespace bb::gfx {
 			dx.context->CSSetShaderResources(0, 16, none);
 		}
 
-		static D3D11_BLEND d3d_blend(bb::rhi::blend_factor f);
+		static D3D11_BLEND d3d_blend(blitzllvm::runtime::rhi::blend_factor f);
 
 		// The factors of the alpha channel may not be the "color" ones in Direct3D 11: the alpha of the source or of the destination is what they mean for alpha anyway.
-		static D3D11_BLEND d3d_blend_alpha(bb::rhi::blend_factor f) {
+		static D3D11_BLEND d3d_blend_alpha(blitzllvm::runtime::rhi::blend_factor f) {
 			switch (f) {
-			case bb::rhi::blend_factor::src_color:
+			case blitzllvm::runtime::rhi::blend_factor::src_color:
 				return D3D11_BLEND_SRC_ALPHA;
-			case bb::rhi::blend_factor::dst_color:
+			case blitzllvm::runtime::rhi::blend_factor::dst_color:
 				return D3D11_BLEND_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_src_color:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_src_color:
 				return D3D11_BLEND_INV_SRC_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_color:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_dst_color:
 				return D3D11_BLEND_INV_DEST_ALPHA;
-			case bb::rhi::blend_factor::src_alpha_saturate:
+			case blitzllvm::runtime::rhi::blend_factor::src_alpha_saturate:
 				return D3D11_BLEND_ONE; // The factor (f, f, f, 1) is 1 for alpha.
 			default:
 				break;
@@ -1065,55 +1065,55 @@ namespace bb::gfx {
 			return d3d_blend(f);
 		}
 
-		static D3D11_BLEND d3d_blend(bb::rhi::blend_factor f) {
+		static D3D11_BLEND d3d_blend(blitzllvm::runtime::rhi::blend_factor f) {
 			switch (f) {
-			case bb::rhi::blend_factor::zero:
+			case blitzllvm::runtime::rhi::blend_factor::zero:
 				return D3D11_BLEND_ZERO;
-			case bb::rhi::blend_factor::one:
+			case blitzllvm::runtime::rhi::blend_factor::one:
 				return D3D11_BLEND_ONE;
-			case bb::rhi::blend_factor::src_alpha:
+			case blitzllvm::runtime::rhi::blend_factor::src_alpha:
 				return D3D11_BLEND_SRC_ALPHA;
-			case bb::rhi::blend_factor::one_minus_src_alpha:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha:
 				return D3D11_BLEND_INV_SRC_ALPHA;
-			case bb::rhi::blend_factor::src_color:
+			case blitzllvm::runtime::rhi::blend_factor::src_color:
 				return D3D11_BLEND_SRC_COLOR;
-			case bb::rhi::blend_factor::dst_color:
+			case blitzllvm::runtime::rhi::blend_factor::dst_color:
 				return D3D11_BLEND_DEST_COLOR;
-			case bb::rhi::blend_factor::one_minus_src_color:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_src_color:
 				return D3D11_BLEND_INV_SRC_COLOR;
-			case bb::rhi::blend_factor::dst_alpha:
+			case blitzllvm::runtime::rhi::blend_factor::dst_alpha:
 				return D3D11_BLEND_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_alpha:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_dst_alpha:
 				return D3D11_BLEND_INV_DEST_ALPHA;
-			case bb::rhi::blend_factor::one_minus_dst_color:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_dst_color:
 				return D3D11_BLEND_INV_DEST_COLOR;
-			case bb::rhi::blend_factor::src_alpha_saturate:
+			case blitzllvm::runtime::rhi::blend_factor::src_alpha_saturate:
 				return D3D11_BLEND_SRC_ALPHA_SAT;
-			case bb::rhi::blend_factor::constant:
+			case blitzllvm::runtime::rhi::blend_factor::constant:
 				return D3D11_BLEND_BLEND_FACTOR;
-			case bb::rhi::blend_factor::one_minus_constant:
+			case blitzllvm::runtime::rhi::blend_factor::one_minus_constant:
 				return D3D11_BLEND_INV_BLEND_FACTOR;
 			}
 			return D3D11_BLEND_ZERO;
 		}
 
-		static D3D11_BLEND_OP d3d_blend_op(bb::rhi::blend_op op) {
+		static D3D11_BLEND_OP d3d_blend_op(blitzllvm::runtime::rhi::blend_op op) {
 			switch (op) {
-			case bb::rhi::blend_op::add:
+			case blitzllvm::runtime::rhi::blend_op::add:
 				return D3D11_BLEND_OP_ADD;
-			case bb::rhi::blend_op::subtract:
+			case blitzllvm::runtime::rhi::blend_op::subtract:
 				return D3D11_BLEND_OP_SUBTRACT;
-			case bb::rhi::blend_op::reverse_subtract:
+			case blitzllvm::runtime::rhi::blend_op::reverse_subtract:
 				return D3D11_BLEND_OP_REV_SUBTRACT;
-			case bb::rhi::blend_op::min:
+			case blitzllvm::runtime::rhi::blend_op::min:
 				return D3D11_BLEND_OP_MIN;
-			case bb::rhi::blend_op::max:
+			case blitzllvm::runtime::rhi::blend_op::max:
 				return D3D11_BLEND_OP_MAX;
 			}
 			return D3D11_BLEND_OP_ADD;
 		}
 
-		static ID3D11DeviceChild* shader_object(bb::rhi::shader s, stage_kind kind) {
+		static ID3D11DeviceChild* shader_object(blitzllvm::runtime::rhi::shader s, stage_kind kind) {
 			uint64_t key = (s.id << 2) | uint64_t(kind);
 			auto found = shader_objects.find(key);
 			if (found != shader_objects.end()) {
@@ -1137,7 +1137,7 @@ namespace bb::gfx {
 		}
 
 		// The value of a constant of a shader (the numbers of BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs: the vertex shader has the limits, the fragment shader the rest), as the bits of a 4 byte member of bb_constants.
-		static uint32_t constant_bits(const bb::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback) {
+		static uint32_t constant_bits(const blitzllvm::runtime::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback) {
 			auto bits_f = [](float f) {
 				return std::bit_cast<uint32_t>(f);
 			};
@@ -1165,7 +1165,7 @@ namespace bb::gfx {
 			return fallback;
 		}
 
-		static ID3D11Buffer* make_constants(const bb_d3d11_shader* info, const bb::rhi::pipeline_desc& desc, bool fragment) {
+		static ID3D11Buffer* make_constants(const bb_d3d11_shader* info, const blitzllvm::runtime::rhi::pipeline_desc& desc, bool fragment) {
 			if (info->constants_register < 0 || info->constant_count == 0) {
 				return nullptr;
 			}
@@ -1188,7 +1188,7 @@ namespace bb::gfx {
 
 		// The version of a shader with switches for the constants of a pipeline: compiled with a define for each switch (BB_SWITCH_<id>,
 		// see bb_d3d11.h) the first time it is needed. A shader without switches is itself.
-		static bb::rhi::shader switched_version(bb::rhi::shader s, const bb::rhi::pipeline_desc& desc, bool fragment) {
+		static blitzllvm::runtime::rhi::shader switched_version(blitzllvm::runtime::rhi::shader s, const blitzllvm::runtime::rhi::pipeline_desc& desc, bool fragment) {
 			size_t index = size_t(s.id - 1);
 			if (made_shaders[index].switches.empty()) {
 				return s;
@@ -1209,15 +1209,15 @@ namespace bb::gfx {
 			std::string name = made.name; // made_shaders grows, but a deque keeps its entries where they are.
 			char stage = made.info.stage;
 			blitzllvm::runtime::shader_text::user_code user = {made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str()};
-			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true, made.has_user ? &user : nullptr);
+			blitzllvm::runtime::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true, made.has_user ? &user : nullptr);
 			made.versions[bits] = version;
 			return version;
 		}
 
-		static d3d_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc) {
+		static d3d_pipeline build_pipeline(const blitzllvm::runtime::rhi::pipeline_desc& desc) {
 			d3d_pipeline p;
-			bb::rhi::shader vs = switched_version(desc.vs, desc, false);
-			bb::rhi::shader fs = switched_version(desc.fs, desc, true);
+			blitzllvm::runtime::rhi::shader vs = switched_version(desc.vs, desc, false);
+			blitzllvm::runtime::rhi::shader fs = switched_version(desc.fs, desc, true);
 			p.desc = desc;
 			p.vsi = shader_info(vs);
 			p.psi = shader_info(fs);
@@ -1226,13 +1226,13 @@ namespace bb::gfx {
 			p.vs_constants = make_constants(p.vsi, desc, false);
 			p.ps_constants = make_constants(p.psi, desc, true);
 
-			if (desc.vertices != bb::rhi::vertex_layout::none) {
+			if (desc.vertices != blitzllvm::runtime::rhi::vertex_layout::none) {
 				D3D11_INPUT_ELEMENT_DESC elements[9] = {};
 				UINT count = 0;
 				auto add = [&](const char* name, UINT index, DXGI_FORMAT format, UINT offset, UINT slot = 0) {
 					elements[count++] = {name, index, format, slot, offset, D3D11_INPUT_PER_VERTEX_DATA, 0};
 				};
-				if (desc.vertices == bb::rhi::vertex_layout::flat) {
+				if (desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) {
 					add("TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, offsetof(vertex, x));
 					add("TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, offsetof(vertex, u));
 					add("TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(vertex, r));
@@ -1242,7 +1242,7 @@ namespace bb::gfx {
 					add("TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, offsetof(bb::vertex3d, u));
 					add("TEXCOORD", 3, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color));
 					add("TEXCOORD", 4, DXGI_FORMAT_R32G32_FLOAT, 0, 2); // The second set, see apply_draw_state.
-					if (desc.vertices == bb::rhi::vertex_layout::scene3d_lines) {
+					if (desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines) {
 						// The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
 						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, previous));
 						add("TEXCOORD", 6, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, next));
@@ -1262,7 +1262,7 @@ namespace bb::gfx {
 			for (uint32_t i = 0; i < 4; i++) {
 				D3D11_RENDER_TARGET_BLEND_DESC& t = bd.RenderTarget[i];
 				if (i < desc.attachment_count) {
-					const bb::rhi::blend_state& b = desc.attachments[i].blend;
+					const blitzllvm::runtime::rhi::blend_state& b = desc.attachments[i].blend;
 					t.BlendEnable = b.enable ? TRUE : FALSE;
 					t.SrcBlend = d3d_blend(b.src_color);
 					t.DestBlend = d3d_blend(b.dst_color);
@@ -1319,10 +1319,10 @@ namespace bb::gfx {
 			}
 		}
 
-		static const d3d_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format) {
+		static const d3d_pipeline& pipeline_for(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::format format) {
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
+			blitzllvm::runtime::rhi::format key = object.fixed ? blitzllvm::runtime::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != blitzllvm::runtime::rhi::format::rgba8) ? format : blitzllvm::runtime::rhi::format::rgba8);
 			auto found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;
@@ -1371,11 +1371,11 @@ namespace bb::gfx {
 	using namespace d3d11_device;
 
 	namespace d3d11 {
-		void free_group(bb::rhi::binding_group group) {
+		void free_group(blitzllvm::runtime::rhi::binding_group group) {
 			delete group_of(group);
 		}
 
-		gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
+		gpu_image create_image(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::image_usage usage, blitzllvm::runtime::rhi::format format, const blitzllvm::runtime::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
 			const format_info* info = info_of(format);
 			if (!info) {
 				fail("internal error: an image was asked for in a format that is not known");
@@ -1388,35 +1388,35 @@ namespace bb::gfx {
 			bool expanded = false;
 			bb::gfx::block_format block_kind = bb::gfx::block_format::none;
 			if (info->block && components) {
-				for (bb::rhi::channel c : {components->r, components->g, components->b, components->a}) {
-					expanded = expanded || (c != bb::rhi::channel::identity);
+				for (blitzllvm::runtime::rhi::channel c : {components->r, components->g, components->b, components->a}) {
+					expanded = expanded || (c != blitzllvm::runtime::rhi::channel::identity);
 				}
 			}
 			if (expanded) {
 				switch (format) {
-				case bb::rhi::format::bc1:
-				case bb::rhi::format::bc1_srgb:
+				case blitzllvm::runtime::rhi::format::bc1:
+				case blitzllvm::runtime::rhi::format::bc1_srgb:
 					block_kind = bb::gfx::block_format::bc1;
 					break;
-				case bb::rhi::format::bc2:
-				case bb::rhi::format::bc2_srgb:
+				case blitzllvm::runtime::rhi::format::bc2:
+				case blitzllvm::runtime::rhi::format::bc2_srgb:
 					block_kind = bb::gfx::block_format::bc2;
 					break;
-				case bb::rhi::format::bc3:
-				case bb::rhi::format::bc3_srgb:
+				case blitzllvm::runtime::rhi::format::bc3:
+				case blitzllvm::runtime::rhi::format::bc3_srgb:
 					block_kind = bb::gfx::block_format::bc3;
 					break;
-				case bb::rhi::format::bc4:
+				case blitzllvm::runtime::rhi::format::bc4:
 					block_kind = bb::gfx::block_format::bc4;
 					break;
-				case bb::rhi::format::bc5:
+				case blitzllvm::runtime::rhi::format::bc5:
 					block_kind = bb::gfx::block_format::bc5;
 					break;
 				default:
 					block_kind = bb::gfx::block_format::bc7;
 					break;
 				}
-				info = info_of(is_srgb(format) ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8);
+				info = info_of(is_srgb(format) ? blitzllvm::runtime::rhi::format::rgba8_srgb : blitzllvm::runtime::rhi::format::rgba8);
 			}
 			gpu_image img;
 			img.format = format;
@@ -1432,9 +1432,9 @@ namespace bb::gfx {
 			img.recipe->samples = samples;
 			img.recipe->usage = usage;
 			img.recipe->format = format;
-			img.recipe->aspect = bb::rhi::is_depth(format) ? 2 : 1;
+			img.recipe->aspect = blitzllvm::runtime::rhi::is_depth(format) ? 2 : 1;
 			if (components) {
-				const bb::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
+				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
 				for (int i = 0; i < 4; i++) {
 					img.recipe->mapping[i] = uint32_t(channels[i]);
 				}
@@ -1457,7 +1457,7 @@ namespace bb::gfx {
 			image->mips = mips;
 			image->layers = layers;
 			image->samples = samples;
-			image->depth = bb::rhi::is_depth(format);
+			image->depth = blitzllvm::runtime::rhi::is_depth(format);
 
 			D3D11_TEXTURE2D_DESC desc = {};
 			desc.Width = width;
@@ -1468,9 +1468,9 @@ namespace bb::gfx {
 			desc.SampleDesc.Count = samples;
 			desc.Usage = D3D11_USAGE_DEFAULT;
 			if (image->depth) {
-				desc.BindFlags = D3D11_BIND_DEPTH_STENCIL | ((usage & bb::rhi::image_sampled) ? D3D11_BIND_SHADER_RESOURCE : 0);
+				desc.BindFlags = D3D11_BIND_DEPTH_STENCIL | ((usage & blitzllvm::runtime::rhi::image_sampled) ? D3D11_BIND_SHADER_RESOURCE : 0);
 			} else {
-				desc.BindFlags = ((usage & bb::rhi::image_sampled) ? D3D11_BIND_SHADER_RESOURCE : 0) | (info->block ? 0 : D3D11_BIND_RENDER_TARGET);
+				desc.BindFlags = ((usage & blitzllvm::runtime::rhi::image_sampled) ? D3D11_BIND_SHADER_RESOURCE : 0) | (info->block ? 0 : D3D11_BIND_RENDER_TARGET);
 			}
 			HRESULT created = dx.device->CreateTexture2D(&desc, nullptr, &image->texture);
 			check(created, "CreateTexture2D");
@@ -1480,7 +1480,7 @@ namespace bb::gfx {
 			}
 			img.image = uint64_t(uintptr_t(image));
 
-			bool sampled = (usage & bb::rhi::image_sampled) != 0;
+			bool sampled = (usage & blitzllvm::runtime::rhi::image_sampled) != 0;
 			auto make_srv = [&](bool array) {
 				D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
 				sd.Format = info->sampled;
@@ -1519,13 +1519,13 @@ namespace bb::gfx {
 				whole->rtv = make_rtv(image, info, 0, 0);
 			}
 			img.view = uint64_t(uintptr_t(whole));
-			if (sampled && (!image->depth || !bb::rhi::has_stencil(format)) && (samples == 1)) { // Depth textures (D32F) are sampled as arrays too.
+			if (sampled && (!image->depth || !blitzllvm::runtime::rhi::has_stencil(format)) && (samples == 1)) { // Depth textures (D32F) are sampled as arrays too.
 				d3d_view* array = new d3d_view();
 				array->image = image;
 				array->srv = make_srv(true);
 				img.array_view = uint64_t(uintptr_t(array));
 			}
-			if (!image->depth && !info->block && ((mips > 1) || (format == bb::rhi::format::rgba8_srgb) || (layers > 1))) {
+			if (!image->depth && !info->block && ((mips > 1) || (format == blitzllvm::runtime::rhi::format::rgba8_srgb) || (layers > 1))) {
 				d3d_view* target = new d3d_view();
 				target->image = image;
 				target->rtv = make_rtv(image, info, 0, 0);
@@ -1591,12 +1591,12 @@ namespace bb::gfx {
 		}
 
 		gpu_image create_image_again(const image_recipe& recipe) {
-			bb::rhi::swizzle components;
-			components.r = bb::rhi::channel(recipe.mapping[0]);
-			components.g = bb::rhi::channel(recipe.mapping[1]);
-			components.b = bb::rhi::channel(recipe.mapping[2]);
-			components.a = bb::rhi::channel(recipe.mapping[3]);
-			return create_image(recipe.width, recipe.height, bb::rhi::image_usage(recipe.usage), recipe.format, recipe.has_mapping ? &components : nullptr, recipe.mips, recipe.layers, recipe.samples);
+			blitzllvm::runtime::rhi::swizzle components;
+			components.r = blitzllvm::runtime::rhi::channel(recipe.mapping[0]);
+			components.g = blitzllvm::runtime::rhi::channel(recipe.mapping[1]);
+			components.b = blitzllvm::runtime::rhi::channel(recipe.mapping[2]);
+			components.a = blitzllvm::runtime::rhi::channel(recipe.mapping[3]);
+			return create_image(recipe.width, recipe.height, blitzllvm::runtime::rhi::image_usage(recipe.usage), recipe.format, recipe.has_mapping ? &components : nullptr, recipe.mips, recipe.layers, recipe.samples);
 		}
 
 		// Direct3D 11 gives no say over where an image lives.
@@ -1609,35 +1609,35 @@ namespace bb::gfx {
 		}
 
 		// A shader of code/runtime/shaders, compiled by D3DCompile of the system (or found in the shader cache) with the D3D11 prelude.
-		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
+		blitzllvm::runtime::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
 			return made_from_source(name, stage, defines);
 		}
 
 		// A custom shader is compiled once with the switches at their defaults to find out whether it compiles at all: the versions that the
 		// pipelines need are compiled when they are first used, where a mistake can only end the program.
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
+		blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			std::string probe = defines ? defines : "";
 			for (auto [id, fallback] : switches_of(blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::d3d11, stage, name, defines, &user))) {
 				probe += "#define BB_SWITCH_" + std::to_string(id) + (fallback ? " true\n" : " false\n");
 			}
 			if (!made_from_source(name, stage, probe.c_str(), true, &user, &log)) {
-				return bb::rhi::shader();
+				return blitzllvm::runtime::rhi::shader();
 			}
 			return made_from_source(name, stage, defines, false, &user);
 		}
 
-		void destroy_shader(bb::rhi::shader) {
+		void destroy_shader(blitzllvm::runtime::rhi::shader) {
 			// A shader is a place in the table. The objects made from it belong to the cache.
 		}
 
 		// Fills every level below the first by halving the one above it with a linear filter, as the Vulkan backend does, so that the levels hold the same.
-		void generate_mips(gpu_image& image, bb::rhi::image_state) {
+		void generate_mips(gpu_image& image, blitzllvm::runtime::rhi::image_state) {
 			int32_t w = int32_t(image.width);
 			int32_t h = int32_t(image.height);
 			for (uint32_t level = 1; level < image.mips; level++) {
 				int32_t next_w = w > 1 ? w / 2 : 1;
 				int32_t next_h = h > 1 ? h / 2 : 1;
-				bb::rhi::image_blit blit;
+				blitzllvm::runtime::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
 				blit.layers = image.layers;
@@ -1646,12 +1646,12 @@ namespace bb::gfx {
 				blit.dst[2] = next_w;
 				blit.dst[3] = next_h;
 				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
-					bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+					blitzllvm::runtime::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
 				}
 				w = next_w;
 				h = next_h;
 			}
-			image.layout = bb::rhi::image_state::sampled;
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			image.mips_stale = false;
 		}
 
@@ -1766,7 +1766,7 @@ namespace bb::gfx {
 	} // namespace d3d11
 } // namespace bb::gfx
 
-namespace bb::rhi::d3d11 {
+namespace blitzllvm::runtime::rhi::d3d11 {
 	struct sampler_cache_entry {
 		sampler_desc desc;
 		ID3D11SamplerState* state;
@@ -1986,9 +1986,9 @@ namespace bb::rhi::d3d11 {
 	void destroy_group_pool() {
 		// Groups are freed one by one.
 	}
-} // namespace bb::rhi::d3d11
+} // namespace blitzllvm::runtime::rhi::d3d11
 
-namespace bb::rhi::d3d11 {
+namespace blitzllvm::runtime::rhi::d3d11 {
 	static const d3d_pipeline* blit_state() {
 		if (!blit_pipeline_made) {
 			pipeline_desc desc;
@@ -2054,7 +2054,7 @@ namespace bb::rhi::d3d11 {
 		sampler_desc sd;
 		sd.min = sd.mag = sd.mip = mode;
 		sd.lod_max = 0.0f;
-		sampler smp = bb::rhi::d3d11::get_sampler(sd);
+		sampler smp = blitzllvm::runtime::rhi::d3d11::get_sampler(sd);
 
 		d3d_group group;
 		group.slots[0].srv = srv;
@@ -2172,7 +2172,7 @@ namespace bb::rhi::d3d11 {
 			dx.context->RSSetScissorRects(1, &dx.scissor);
 		}
 
-		void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
+		void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
 			count = std::min<uint32_t>(count, bb::gfx::max_views);
 			for (uint32_t i = 0; i < count; i++) {
 				dx.views[i] = {list[i].x, list[i].y, list[i].w, list[i].h, 0.0f, 1.0f};
@@ -2195,8 +2195,8 @@ namespace bb::rhi::d3d11 {
 			dx.depth_view = desc.has_depth ? view_of(desc.depth.view) : nullptr;
 			dx.depth_read_only = desc.has_depth && desc.depth.read_only;
 			dx.pass_depth = desc.has_depth;
-			dx.pass_stencil = dx.depth_view && dx.depth_view->image && bb::rhi::has_stencil(dx.depth_view->image->format);
-			dx.stencil = bb::rhi::stencil_state();
+			dx.pass_stencil = dx.depth_view && dx.depth_view->image && blitzllvm::runtime::rhi::has_stencil(dx.depth_view->image->format);
+			dx.stencil = blitzllvm::runtime::rhi::stencil_state();
 			dx.color_mask = 15;
 			dx.pass_w = desc.width;
 			dx.pass_h = desc.height;
@@ -2274,7 +2274,7 @@ namespace bb::rhi::d3d11 {
 			dx.color_mask = mask & 15;
 		}
 
-		void set_stencil(const bb::rhi::stencil_state& state) {
+		void set_stencil(const blitzllvm::runtime::rhi::stencil_state& state) {
 			dx.stencil = state;
 		}
 
@@ -2350,7 +2350,7 @@ namespace bb::rhi::d3d11 {
 			D3D11_VIEWPORT viewport = {float(rect.left), float(rect.top), float(rect.right - rect.left), float(rect.bottom - rect.top), depth, depth};
 			c->RSSetViewports(1, &viewport);
 			c->RSSetScissorRects(1, &rect);
-			static const bb::rhi::shader fullscreen = made_from_source("fullscreen.bbs", 'v', nullptr); // Made once: it outlives the device.
+			static const blitzllvm::runtime::rhi::shader fullscreen = made_from_source("fullscreen.bbs", 'v', nullptr); // Made once: it outlives the device.
 			c->VSSetShader(static_cast<ID3D11VertexShader*>(shader_object(fullscreen, stage_kind::vertex)), nullptr, 0);
 			c->PSSetShader(nullptr, nullptr, 0);
 			c->IASetInputLayout(nullptr);
@@ -2511,22 +2511,22 @@ namespace bb::rhi::d3d11 {
 							uint8_t source[4] = {px[0], px[1], px[2], px[3]};
 							for (int k = 0; k < 4; k++) {
 								switch (to->swizzle[k]) {
-								case bb::rhi::channel::zero:
+								case blitzllvm::runtime::rhi::channel::zero:
 									px[k] = 0;
 									break;
-								case bb::rhi::channel::one:
+								case blitzllvm::runtime::rhi::channel::one:
 									px[k] = 255;
 									break;
-								case bb::rhi::channel::r:
+								case blitzllvm::runtime::rhi::channel::r:
 									px[k] = source[0];
 									break;
-								case bb::rhi::channel::g:
+								case blitzllvm::runtime::rhi::channel::g:
 									px[k] = source[1];
 									break;
-								case bb::rhi::channel::b:
+								case blitzllvm::runtime::rhi::channel::b:
 									px[k] = source[2];
 									break;
-								case bb::rhi::channel::a:
+								case blitzllvm::runtime::rhi::channel::a:
 									px[k] = source[3];
 									break;
 								default:
@@ -2674,8 +2674,8 @@ namespace bb::rhi::d3d11 {
 		});
 	}
 
-	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-		const bb::rhi::viewport* kept_list = calls.keep(list, count);
+	void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
+		const blitzllvm::runtime::rhi::viewport* kept_list = calls.keep(list, count);
 		const int32_rect_t* kept_scissors = calls.keep(scissors, count);
 		calls.record([=] {
 			direct::set_viewports(kept_list, kept_scissors, count);
@@ -2974,9 +2974,9 @@ namespace bb::rhi::d3d11 {
 		}
 		return true;
 	}
-} // namespace bb::rhi::d3d11
+} // namespace blitzllvm::runtime::rhi::d3d11
 
-namespace bb::rhi::d3d11 {
+namespace blitzllvm::runtime::rhi::d3d11 {
 	// Waits until the GPU has done everything that was sent (a query that ends the commands so far).
 	static void finish() {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
@@ -3390,13 +3390,13 @@ namespace bb::rhi::d3d11 {
 		semaphore = 0;
 	}
 
-} // namespace bb::rhi::d3d11
+} // namespace blitzllvm::runtime::rhi::d3d11
 
 namespace bb::gfx::d3d11 {
 	uint32_t adapter_for(uint32_t gpu);
 } // namespace bb::gfx::d3d11
 
-namespace bb::rhi::d3d11 {
+namespace blitzllvm::runtime::rhi::d3d11 {
 	static void create_context() {
 		using namespace gfx;
 		gfx::d3d11::list_gpus();
@@ -3803,11 +3803,12 @@ namespace bb::rhi::d3d11 {
 		ring_copies.push_back({b, offset, size, at, false});
 		return place;
 	}
-} // namespace bb::rhi::d3d11
+} // namespace blitzllvm::runtime::rhi::d3d11
 
-const bb::rhi::backend_table bb::rhi::d3d11_backend = {
-#define BB_RHI_CALL(result, name, parameters, arguments) &bb::rhi::d3d11::name,
+const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::d3d11_backend = {
+#define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::d3d11::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::d3d11::name,
+#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

@@ -36,55 +36,55 @@ namespace bb::gfx {
 	static bool transform_filter = true; // TFormFilter: whether TFormImage and the others blend neighbouring pixels.
 
 	// The bytes a pixel takes in an image that programs read and write as RGBA8: the buffers can be deeper than that.
-	uint32_t pixel_bytes(bb::rhi::format format) {
+	uint32_t pixel_bytes(blitzllvm::runtime::rhi::format format) {
 		switch (format) {
-		case bb::rhi::format::rgba16f:
+		case blitzllvm::runtime::rhi::format::rgba16f:
 			return 8;
-		case bb::rhi::format::rgba32f:
+		case blitzllvm::runtime::rhi::format::rgba32f:
 			return 16;
-		case bb::rhi::format::rg32f:
+		case blitzllvm::runtime::rhi::format::rg32f:
 			return 8;
-		case bb::rhi::format::rg8:
+		case blitzllvm::runtime::rhi::format::rg8:
 			return 2;
-		case bb::rhi::format::r8:
+		case blitzllvm::runtime::rhi::format::r8:
 			return 1;
-		case bb::rhi::format::r16f:
+		case blitzllvm::runtime::rhi::format::r16f:
 			return 2;
-		case bb::rhi::format::r16:
+		case blitzllvm::runtime::rhi::format::r16:
 			return 2;
-		case bb::rhi::format::rgba16:
+		case blitzllvm::runtime::rhi::format::rgba16:
 			return 8;
 		default:
 			return 4; // RGBA8, R32F, RG16F, RG16, A2B10G10R10 (and the packed 16 bit buffers, which are read as RGBA8).
 		}
 	}
 
-	bool is_ex_format(bb::rhi::format format) {
+	bool is_ex_format(blitzllvm::runtime::rhi::format format) {
 		switch (format) {
-		case bb::rhi::format::rgba32f:
-		case bb::rhi::format::rg32f:
-		case bb::rhi::format::r32f:
-		case bb::rhi::format::rg16f:
-		case bb::rhi::format::r16f:
-		case bb::rhi::format::rgba16:
-		case bb::rhi::format::rg16:
-		case bb::rhi::format::r16:
-		case bb::rhi::format::rg8:
-		case bb::rhi::format::r8:
+		case blitzllvm::runtime::rhi::format::rgba32f:
+		case blitzllvm::runtime::rhi::format::rg32f:
+		case blitzllvm::runtime::rhi::format::r32f:
+		case blitzllvm::runtime::rhi::format::rg16f:
+		case blitzllvm::runtime::rhi::format::r16f:
+		case blitzllvm::runtime::rhi::format::rgba16:
+		case blitzllvm::runtime::rhi::format::rg16:
+		case blitzllvm::runtime::rhi::format::r16:
+		case blitzllvm::runtime::rhi::format::rg8:
+		case blitzllvm::runtime::rhi::format::r8:
 			return true;
 		default:
 			return false;
 		}
 	}
 
-	bool is_float_format(bb::rhi::format format) {
+	bool is_float_format(blitzllvm::runtime::rhi::format format) {
 		switch (format) {
-		case bb::rhi::format::rgba16f:
-		case bb::rhi::format::rgba32f:
-		case bb::rhi::format::rg32f:
-		case bb::rhi::format::r32f:
-		case bb::rhi::format::rg16f:
-		case bb::rhi::format::r16f:
+		case blitzllvm::runtime::rhi::format::rgba16f:
+		case blitzllvm::runtime::rhi::format::rgba32f:
+		case blitzllvm::runtime::rhi::format::rg32f:
+		case blitzllvm::runtime::rhi::format::r32f:
+		case blitzllvm::runtime::rhi::format::rg16f:
+		case blitzllvm::runtime::rhi::format::r16f:
 			return true;
 		default:
 			return false;
@@ -92,36 +92,36 @@ namespace bb::gfx {
 	}
 
 	// How many channels a format of is_ex_format has, and how each is stored: 1 = byte from 0 to 1, 2 = 16 bits from 0 to 1, 3 = half float, 4 = float.
-	static void ex_layout(bb::rhi::format format, int& channels, int& kind) {
+	static void ex_layout(blitzllvm::runtime::rhi::format format, int& channels, int& kind) {
 		switch (format) {
-		case bb::rhi::format::rgba32f:
+		case blitzllvm::runtime::rhi::format::rgba32f:
 			channels = 4, kind = 4;
 			break;
-		case bb::rhi::format::rg32f:
+		case blitzllvm::runtime::rhi::format::rg32f:
 			channels = 2, kind = 4;
 			break;
-		case bb::rhi::format::r32f:
+		case blitzllvm::runtime::rhi::format::r32f:
 			channels = 1, kind = 4;
 			break;
-		case bb::rhi::format::rg16f:
+		case blitzllvm::runtime::rhi::format::rg16f:
 			channels = 2, kind = 3;
 			break;
-		case bb::rhi::format::r16f:
+		case blitzllvm::runtime::rhi::format::r16f:
 			channels = 1, kind = 3;
 			break;
-		case bb::rhi::format::rgba16:
+		case blitzllvm::runtime::rhi::format::rgba16:
 			channels = 4, kind = 2;
 			break;
-		case bb::rhi::format::rg16:
+		case blitzllvm::runtime::rhi::format::rg16:
 			channels = 2, kind = 2;
 			break;
-		case bb::rhi::format::r16:
+		case blitzllvm::runtime::rhi::format::r16:
 			channels = 1, kind = 2;
 			break;
-		case bb::rhi::format::rg8:
+		case blitzllvm::runtime::rhi::format::rg8:
 			channels = 2, kind = 1;
 			break;
-		case bb::rhi::format::r8:
+		case blitzllvm::runtime::rhi::format::r8:
 			channels = 1, kind = 1;
 			break;
 		default:
@@ -130,7 +130,7 @@ namespace bb::gfx {
 		}
 	}
 
-	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]) {
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float (&rgba)[4]) {
 		int channels;
 		int kind;
 		ex_layout(format, channels, kind);
@@ -153,7 +153,7 @@ namespace bb::gfx {
 		}
 	}
 
-	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel) {
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const float (&rgba)[4], uint8_t* texel) {
 		int channels;
 		int kind;
 		ex_layout(format, channels, kind);
@@ -177,7 +177,7 @@ namespace bb::gfx {
 	}
 
 	// A pixel of the formats of CreateTexture with a format as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
-	static void ex_to_rgba8(bb::rhi::format format, const uint8_t* texel, uint8_t* rgba) {
+	static void ex_to_rgba8(blitzllvm::runtime::rhi::format format, const uint8_t* texel, uint8_t* rgba) {
 		float f[4];
 		texel_to_float4(format, texel, f);
 		for (uint32_t c = 0; c < 4; c++) {
@@ -186,19 +186,19 @@ namespace bb::gfx {
 		}
 	}
 
-	static void rgba8_to_ex(bb::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
+	static void rgba8_to_ex(blitzllvm::runtime::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
 		const float f[4] = {float(rgba[0]) * (1.0f / 255.0f), float(rgba[1]) * (1.0f / 255.0f), float(rgba[2]) * (1.0f / 255.0f), float(rgba[3]) * (1.0f / 255.0f)};
 		float4_to_texel(format, f, texel);
 	}
 
 	// The buffers of Graphics with a depth of 16, 15 and 12 hold 16 bit words; the order of the fields is the one of the Vulkan format.
-	const packed_layout* packed_layout_of(bb::rhi::format format) {
+	const packed_layout* packed_layout_of(blitzllvm::runtime::rhi::format format) {
 		static const packed_layout layouts[] = {
-			{  bb::rhi::format::r5g6b5,  {11, 5, 0, 0}, {5, 6, 5, 0}},
-            {bb::rhi::format::a1r5g5b5, {10, 5, 0, 15}, {5, 5, 5, 1}},
-            {bb::rhi::format::r5g5b5a1,  {11, 6, 1, 0}, {5, 5, 5, 1}},
-            {bb::rhi::format::r4g4b4a4,  {12, 8, 4, 0}, {4, 4, 4, 4}},
-            {bb::rhi::format::b4g4r4a4,  {4, 8, 12, 0}, {4, 4, 4, 4}},
+			{  blitzllvm::runtime::rhi::format::r5g6b5,  {11, 5, 0, 0}, {5, 6, 5, 0}},
+            {blitzllvm::runtime::rhi::format::a1r5g5b5, {10, 5, 0, 15}, {5, 5, 5, 1}},
+            {blitzllvm::runtime::rhi::format::r5g5b5a1,  {11, 6, 1, 0}, {5, 5, 5, 1}},
+            {blitzllvm::runtime::rhi::format::r4g4b4a4,  {12, 8, 4, 0}, {4, 4, 4, 4}},
+            {blitzllvm::runtime::rhi::format::b4g4r4a4,  {4, 8, 12, 0}, {4, 4, 4, 4}},
 		};
 		for (const packed_layout& l : layouts) {
 			if (l.format == format) {
@@ -251,16 +251,16 @@ namespace bb::gfx {
 
 		refresh_for_level(img, level);
 		begin_commands();
-		bb::rhi::image_state previous = img.layout;
-		transition(img, bb::rhi::image_state::copy_src);
-		bb::rhi::buffer_image_copy copy;
+		blitzllvm::runtime::rhi::image_state previous = img.layout;
+		transition(img, blitzllvm::runtime::rhi::image_state::copy_src);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.image.mip = level;
 		copy.image.layer = layer;
 		copy.image.x = x;
 		copy.image.y = y;
 		copy.w = uint32_t(w);
 		copy.h = uint32_t(h);
-		bb::rhi::copy_image_to_buffer(uint64_t(img.image), uint64_t(staging.vk), &copy, 1);
+		blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(img.image), uint64_t(staging.vk), &copy, 1);
 		transition(img, previous);
 		submit_commands();
 
@@ -268,7 +268,7 @@ namespace bb::gfx {
 		uint8_t* out = static_cast<uint8_t*>(bb_malloc(count * (native ? pixel_bytes(img.format) : 4)));
 		if (native) {
 			memcpy(out, mapped, count * pixel_bytes(img.format));
-		} else if (img.format == bb::rhi::format::a2bgr10) {
+		} else if (img.format == blitzllvm::runtime::rhi::format::a2bgr10) {
 			const uint32_t* packed = static_cast<const uint32_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
 				uint32_t v = packed[i];
@@ -284,7 +284,7 @@ namespace bb::gfx {
 					out[i * 4 + c] = l->bits[c] ? expand_field((packed[i] >> l->shift[c]) & ((1u << l->bits[c]) - 1u), l->bits[c]) : 255;
 				}
 			}
-		} else if (img.format == bb::rhi::format::rgba16f) {
+		} else if (img.format == blitzllvm::runtime::rhi::format::rgba16f) {
 			const uint16_t* wide = static_cast<const uint16_t*>(mapped);
 			for (size_t i = 0; i < count * 4; i++) {
 				out[i] = uint8_t((uint32_t(half_to_unorm16(wide[i])) * 255 + 32767) / 65535);
@@ -307,7 +307,7 @@ namespace bb::gfx {
 
 	// What the program wrote is part of the recipe of the image, so that the image has it again after the device was lost.
 	static void remember_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer) {
-		if (!img.recipe || native || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != bb::rhi::format::rgba8 && img.format != bb::rhi::format::rgba8_srgb)) {
+		if (!img.recipe || native || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != blitzllvm::runtime::rhi::format::rgba8 && img.format != blitzllvm::runtime::rhi::format::rgba8_srgb)) {
 			return;
 		}
 		image_recipe& recipe = *img.recipe;
@@ -363,7 +363,7 @@ namespace bb::gfx {
 		size_t count = size_t(w) * size_t(h);
 		if (native) {
 			memcpy(mapped, rgba, count * pixel_bytes(img.format));
-		} else if (img.format == bb::rhi::format::a2bgr10) {
+		} else if (img.format == blitzllvm::runtime::rhi::format::a2bgr10) {
 			uint32_t* packed = static_cast<uint32_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
 				uint32_t a = (uint32_t(rgba[i * 4 + 3]) + 42) / 85;
@@ -378,7 +378,7 @@ namespace bb::gfx {
 				}
 				packed[i] = uint16_t(word);
 			}
-		} else if (img.format == bb::rhi::format::rgba16f) {
+		} else if (img.format == blitzllvm::runtime::rhi::format::rgba16f) {
 			uint16_t* wide = static_cast<uint16_t*>(mapped);
 			for (size_t i = 0; i < count * 4; i++) {
 				wide[i] = unorm16_to_half(uint16_t(rgba[i] * 257)); // 255 * 257 = 65535.
@@ -411,16 +411,16 @@ namespace bb::gfx {
 		rhi::gpu_buffer staging = stage_pixels(img, w, h, rgba, native);
 
 		begin_commands();
-		bb::rhi::image_state previous = img.layout;
-		transition(img, bb::rhi::image_state::copy_dst);
-		bb::rhi::buffer_image_copy copy;
+		blitzllvm::runtime::rhi::image_state previous = img.layout;
+		transition(img, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.image.mip = level;
 		copy.image.layer = layer;
 		copy.image.x = x;
 		copy.image.y = y;
 		copy.w = uint32_t(w);
 		copy.h = uint32_t(h);
-		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(img.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(img.image), &copy, 1);
 		transition(img, previous);
 		submit_commands();
 
@@ -460,16 +460,16 @@ namespace bb::gfx {
 		gpu_image& img = *t.image;
 		refresh_for_level_recorded(img, u.level); // A write to part of the level keeps the rest of it up to date.
 		mark_level_written(img, u.level);
-		bb::rhi::image_state previous = img.layout;
-		transition(img, bb::rhi::image_state::copy_dst);
-		bb::rhi::buffer_image_copy copy;
+		blitzllvm::runtime::rhi::image_state previous = img.layout;
+		transition(img, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.image.mip = u.level;
 		copy.image.layer = u.layer;
 		copy.image.x = u.area.x;
 		copy.image.y = u.area.y;
 		copy.w = uint32_t(u.area.w);
 		copy.h = uint32_t(u.area.h);
-		bb::rhi::copy_buffer_to_image(u.staging, uint64_t(img.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(u.staging, uint64_t(img.image), &copy, 1);
 		transition(img, previous);
 	}
 
@@ -534,7 +534,7 @@ namespace bb::gfx {
 			} else {
 				upload_texture(entry.image, entry.set, uint32_t(sheet_w), uint32_t(sheet_h), pixels, g.sampler);
 			}
-		} else if (pixels && !bb::rhi::has_device()) {
+		} else if (pixels && !blitzllvm::runtime::rhi::has_device()) {
 			// Headless: what was loaded or made is kept, so that the pixel commands read it (cpu_image_pixels).
 			size_t bytes = size_t(sheet_w) * size_t(sheet_h) * 4;
 			entry.image.cpu = static_cast<uint8_t*>(bb_malloc(bytes));
@@ -1135,25 +1135,25 @@ extern "C" {
 		if (active() && e->set) {
 			flush();
 			ensure_color_image(e->image, e->set);
-			gpu_image target = create_image(uint32_t(sheet_w), uint32_t(sheet_h), bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target);
+			gpu_image target = create_image(uint32_t(sheet_w), uint32_t(sheet_h), blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target);
 
 			begin_commands();
-			transition(e->image, bb::rhi::image_state::copy_src);
-			barrier(target.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
-			bb::rhi::image_blit blit;
+			transition(e->image, blitzllvm::runtime::rhi::image_state::copy_src);
+			barrier(target.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+			blitzllvm::runtime::rhi::image_blit blit;
 			blit.src[2] = e->sheet_size.x;
 			blit.src[3] = e->sheet_size.y;
 			blit.dst[2] = sheet_w;
 			blit.dst[3] = sheet_h;
-			bb::rhi::blit_image(uint64_t(e->image.image), uint64_t(target.image), &blit, 1, bb::rhi::filter::linear);
-			barrier(target.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-			target.layout = bb::rhi::image_state::sampled;
+			blitzllvm::runtime::rhi::blit_image(uint64_t(e->image.image), uint64_t(target.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
+			barrier(target.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+			target.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			submit_commands();
 
 			gpu_idle();
 			destroy_image(e->image);
 			e->image = target;
-			bb::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
+			blitzllvm::runtime::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
 		} else if (e->image.cpu) {
 			// Headless: the nearest pixel of the old sheet.
 			uint8_t* resized = static_cast<uint8_t*>(bb_malloc(size_t(sheet_w) * size_t(sheet_h) * 4));
@@ -1220,12 +1220,12 @@ extern "C" {
 
 		ensure_color_image(e->image, e->set);
 		begin_commands();
-		bb::rhi::image_state previous_source = source.image->layout;
-		transition(*source.image, bb::rhi::image_state::copy_src);
-		transition(e->image, bb::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::image_state previous_source = source.image->layout;
+		transition(*source.image, blitzllvm::runtime::rhi::image_state::copy_src);
+		transition(e->image, blitzllvm::runtime::rhi::image_state::copy_dst);
 		copy_region(*source.image, source.area.x + int32_t(sx), source.area.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int(w), int(h), source.layer);
 		transition(*source.image, previous_source);
-		transition(e->image, bb::rhi::image_state::sampled);
+		transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
 		submit_commands();
 	}
 
@@ -1266,7 +1266,7 @@ extern "C" {
 			missing = "TextureBuffer: the faces of a cube map only have the first mip level as a buffer.";
 		} else if (t->image.block != block_format::none) {
 			missing = "TextureBuffer: the levels below the first that a compressed DDS file stores have no buffer.";
-		} else if (!bb::rhi::has_device()) {
+		} else if (!blitzllvm::runtime::rhi::has_device()) {
 			missing = "TextureBuffer: without a graphics device only the first mip level has a buffer.";
 		}
 		if (missing) {
@@ -1688,7 +1688,7 @@ namespace bb::gfx {
 		for (uint32_t i = 0; i < image_table.size; i++) {
 			image_entry& e = image_table[i];
 			if (e.used) {
-				e.set = bb::rhi::binding_group(); // The pool it came from is going.
+				e.set = blitzllvm::runtime::rhi::binding_group(); // The pool it came from is going.
 				release_image(e.image);
 			}
 		}

@@ -104,12 +104,12 @@ extern "C" {
 
 	// What a second call of Graphics takes down before it makes everything again: the window, the device and what the buffers drew. Images and textures stay, with
 	// the pixels they have now as the recipe to make them again from (see graphics/recovery.cpp, which does the same for a lost device).
-	static void keep_pixels(gpu_image& image, bb::rhi::binding_group set) {
+	static void keep_pixels(gpu_image& image, blitzllvm::runtime::rhi::binding_group set) {
 		if (!image.image || !image.recipe) {
 			return;
 		}
 		image_recipe& recipe = *image.recipe;
-		if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != bb::rhi::format::rgba8) || recipe.wide || recipe.srgb) {
+		if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != blitzllvm::runtime::rhi::format::rgba8) || recipe.wide || recipe.srgb) {
 			return; // Kept as it was made.
 		}
 		ensure_color_image(image, set);
@@ -163,7 +163,7 @@ extern "C" {
 		bb_free(g.ops);
 		forget_recorded();
 		reset_state(); // Keeps what belongs to the program.
-		bb::rhi::forget_backend_state();
+		blitzllvm::runtime::rhi::forget_backend_state();
 	}
 
 	// Graphics width, height, depth, mode, keep. Graphics3D is this same function: there is no 2D-only mode, so the 3D commands work
@@ -203,7 +203,7 @@ extern "C" {
 #endif
 		// A device from before there was a window of Graphics (ensure_device) is kept, if it draws with the depth asked for: the
 		// window gets a surface on it. Otherwise the device is made again, for the depth.
-		bool keep_device = bb::rhi::has_device();
+		bool keep_device = blitzllvm::runtime::rhi::has_device();
 		int actual_depth = 32;
 		if (keep_device && (pick_buffer_format(depth, actual_depth) != g.buffer_format)) {
 			bb_end_graphics();
@@ -214,7 +214,7 @@ extern "C" {
 			g.buffer_depth = actual_depth; // The format stays, create_device would pick the same.
 		} else {
 			g.buffer_depth = (depth == 8 || depth == 12 || depth == 15 || depth == 16 || depth == 24 || depth == 30 || depth == 64) ? depth : 32;
-			g.buffer_format = bb::rhi::format::rgba8;
+			g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
 		}
 		g.headless = bb_env_bool("BLITZLLVM_HEADLESS", 0) != 0;
 		g.width = uint32_t(width);
@@ -231,7 +231,7 @@ extern "C" {
 		if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
 			fail(SDL_GetError());
 		}
-		SDL_WindowFlags flags = bb::rhi::window_flags();
+		SDL_WindowFlags flags = blitzllvm::runtime::rhi::window_flags();
 		if (mode == 1) {
 			// Borderless over the whole display with no change of its video mode; the buffer is shown with its aspect ratio kept.
 			// The window has every pixel of the display: without the high pixel density a display with more pixels than units
@@ -275,16 +275,16 @@ extern "C" {
 #endif
 
 		if (keep_device) {
-			if (!bb::rhi::create_surface(surface().window, surface().surface)) {
+			if (!blitzllvm::runtime::rhi::create_surface(surface().window, surface().surface)) {
 				fail(SDL_GetError());
 			}
 			// The queue of the device was picked with another window; the window system does not give one that cannot show pictures
 			// in this one, so that is an error of the driver.
-			if (!bb::rhi::can_present_to(surface().surface)) {
+			if (!blitzllvm::runtime::rhi::can_present_to(surface().surface)) {
 				fail("The graphics device that was picked before the window cannot show pictures in it.");
 			}
 		} else {
-			bb::rhi::create_device();
+			blitzllvm::runtime::rhi::create_device();
 		}
 		create_buffers(uint32_t(width), uint32_t(height));
 		create_swapchain();
@@ -368,23 +368,23 @@ void bb::gfx::destroy_device_objects() {
 	rhi::destroy_buffer(g.vertex_buffer);
 	rhi::destroy_buffer(g.vertex_buffer_alt);
 	rhi::destroy_buffer(g.vertex_buffer_alt2);
-	bb::rhi::destroy_pipelines();
-	bb::rhi::destroy_layouts();
-	bb::rhi::destroy_group_pool();
-	bb::rhi::destroy_samplers();
+	blitzllvm::runtime::rhi::destroy_pipelines();
+	blitzllvm::runtime::rhi::destroy_layouts();
+	blitzllvm::runtime::rhi::destroy_group_pool();
+	blitzllvm::runtime::rhi::destroy_samplers();
 	if (profile_mark_state == 1) {
-		bb::rhi::destroy_timestamps();
+		blitzllvm::runtime::rhi::destroy_timestamps();
 		profile_mark_state = -1;
 	}
 	destroy_frame_slots();
-	bb::rhi::destroy_device();
+	blitzllvm::runtime::rhi::destroy_device();
 }
 
 // A device while there is no window of Graphics, for windows of their own (see graphics/surfaces.cpp). The GPU is picked by
 // what can show pictures in a window, so a hidden one stands in for the windows to come and goes away again at once. The
 // device draws with a depth of 32 until Graphics asks for another one, which makes it again.
 bool bb::gfx::ensure_device() {
-	if (bb::rhi::has_device()) {
+	if (blitzllvm::runtime::rhi::has_device()) {
 		return true;
 	}
 	if (g.headless || bb_env_bool("BLITZLLVM_HEADLESS", 0)) {
@@ -396,12 +396,12 @@ bool bb::gfx::ensure_device() {
 	bb_on_exit(bb_end_graphics);
 	g.requested_depth = 32;
 	g.buffer_depth = 32;
-	g.buffer_format = bb::rhi::format::rgba8;
-	SDL_Window* probe = blitzllvm::runtime::wnd::create_window("", 1, 1, bb::rhi::window_flags() | SDL_WINDOW_HIDDEN);
+	g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
+	SDL_Window* probe = blitzllvm::runtime::wnd::create_window("", 1, 1, blitzllvm::runtime::rhi::window_flags() | SDL_WINDOW_HIDDEN);
 	if (!probe) {
 		fail(SDL_GetError());
 	}
-	bb::rhi::create_device_for(probe);
+	blitzllvm::runtime::rhi::create_device_for(probe);
 	blitzllvm::runtime::wnd::destroy_window(probe);
 	return true;
 }
@@ -427,17 +427,17 @@ bool bb::gfx::ensure_offscreen() {
 	if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
 		return false; // No window system, as in a program that runs on a server.
 	}
-	surface().window = blitzllvm::runtime::wnd::create_window("BlitzLLVM", offscreen_size, offscreen_size, bb::rhi::window_flags() | SDL_WINDOW_HIDDEN);
+	surface().window = blitzllvm::runtime::wnd::create_window("BlitzLLVM", offscreen_size, offscreen_size, blitzllvm::runtime::rhi::window_flags() | SDL_WINDOW_HIDDEN);
 	if (!surface().window) {
 		quit_window_system();
 		return false;
 	}
 	bb_on_exit(bb_end_graphics);
 	bb_reset_texture_filters();
-	const bool keep_device = bb::rhi::has_device(); // From ensure_device, which made it for depth 32 as well.
+	const bool keep_device = blitzllvm::runtime::rhi::has_device(); // From ensure_device, which made it for depth 32 as well.
 	g.requested_depth = 32;
 	g.buffer_depth = 32;
-	g.buffer_format = bb::rhi::format::rgba8;
+	g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
 	g.headless = false;
 	g.width = uint32_t(offscreen_size);
 	g.height = uint32_t(offscreen_size);
@@ -445,11 +445,11 @@ bool bb::gfx::ensure_offscreen() {
 	g.offscreen = true;
 	g.target = back_buffer;
 	if (keep_device) {
-		if (!bb::rhi::create_surface(surface().window, surface().surface)) {
+		if (!blitzllvm::runtime::rhi::create_surface(surface().window, surface().surface)) {
 			fail(SDL_GetError());
 		}
 	} else {
-		bb::rhi::create_device();
+		blitzllvm::runtime::rhi::create_device();
 	}
 	create_buffers(uint32_t(offscreen_size), uint32_t(offscreen_size));
 	return true;
@@ -466,10 +466,10 @@ extern "C" {
 	// Takes down the window of Graphics and the device, also a device that was made without a window (ensure_device). The runtime
 	// itself uses it, also when the program ends, so it frees only what the device has to give back.
 	void bb_end_graphics(void) {
-		if (!g.created && !bb::rhi::has_device()) {
+		if (!g.created && !blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
-		if (!g.headless && !bb::rhi::has_device()) {
+		if (!g.headless && !blitzllvm::runtime::rhi::has_device()) {
 			// Graphics failed before there was a device (no Vulkan driver, or no GPU that does Vulkan 1.3): nothing was made on a GPU, and the
 			// Vulkan functions were not loaded, so only the window goes away. Calling them would crash while the error is being reported.
 			if (surface().window) {
@@ -501,7 +501,7 @@ extern "C" {
 		bb_free(g.ops);
 		forget_recorded();
 		reset_state(); // Keeps what belongs to the program.
-		bb::rhi::forget_backend_state();
+		blitzllvm::runtime::rhi::forget_backend_state();
 	}
 
 	// The window of the program as the system knows it (HWND on Windows, the window number on X11), 0 where there is none.
@@ -934,7 +934,7 @@ extern "C" {
 		if (!active()) {
 			return 0;
 		}
-		return bb::rhi::total_video_memory();
+		return blitzllvm::runtime::rhi::total_video_memory();
 	}
 
 	static uint64_t avail_vid_mem() {
@@ -943,7 +943,7 @@ extern "C" {
 		}
 		uint64_t used;
 		uint64_t total;
-		bb::rhi::memory_budget(used, total);
+		blitzllvm::runtime::rhi::memory_budget(used, total);
 		return total > used ? total - used : 0;
 	}
 

@@ -21,9 +21,10 @@
 #include <type_traits>
 #include <vector>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/device.hpp"
 
-namespace bb::rhi {
+namespace blitzllvm::runtime::rhi {
 	// Each call is a function and what it was called with, one after the other in the tape. kept holds copies of the arrays that calls
 	// were given, until the calls are done.
 	class call_tape {
@@ -86,4 +87,4 @@ namespace bb::rhi {
 			clear();
 		}
 	};
-} // namespace bb::rhi
+} // namespace blitzllvm::runtime::rhi

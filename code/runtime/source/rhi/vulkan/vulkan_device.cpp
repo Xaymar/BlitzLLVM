@@ -51,11 +51,11 @@ namespace bb::gfx {
 	}
 
 	// The layout of a depth image with stencil in a state: the stencil can always be written, also while the depth is only read (a depth fade).
-	static VkImageLayout vk_stencil_layout_of(bb::rhi::image_state usage) {
+	static VkImageLayout vk_stencil_layout_of(blitzllvm::runtime::rhi::image_state usage) {
 		switch (usage) {
-		case bb::rhi::image_state::depth_target:
+		case blitzllvm::runtime::rhi::image_state::depth_target:
 			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-		case bb::rhi::image_state::depth_read:
+		case blitzllvm::runtime::rhi::image_state::depth_read:
 			return VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
 		default:
 			return vk_layout_of(usage);
@@ -191,7 +191,7 @@ namespace bb::gfx {
 	}
 
 	namespace vulkan {
-		void free_group(bb::rhi::binding_group group) {
+		void free_group(blitzllvm::runtime::rhi::binding_group group) {
 			VkDescriptorSet set = vk_set(group);
 			auto pose = pose_pool_of.find(set);
 			if (pose != pose_pool_of.end()) {
@@ -217,13 +217,13 @@ namespace bb::gfx {
 
 	void check(VkResult result, const char* what) {
 		if (result != VK_SUCCESS) {
-			if (bb::rhi::is_device_loss(int32_t(result))) {
+			if (blitzllvm::runtime::rhi::is_device_loss(int32_t(result))) {
 				note_device_loss(int32_t(result), what); // The graphics are made again where a frame begins.
 				return;
 			}
 			char buffer[256];
-			if (bb::rhi::is_device_loss(int32_t(result))) {
-				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", bb::rhi::native_result_name(int32_t(result)), what);
+			if (blitzllvm::runtime::rhi::is_device_loss(int32_t(result))) {
+				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(int32_t(result)), what);
 			} else {
 				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, int(result));
 			}
@@ -285,46 +285,46 @@ namespace bb::gfx {
 	}
 
 	struct format_pair {
-		bb::rhi::format neutral;
+		blitzllvm::runtime::rhi::format neutral;
 		VkFormat vk;
 	};
 
 	static const format_pair format_pairs[] = {
-		{     bb::rhi::format::rgba8,           VK_FORMAT_R8G8B8A8_UNORM},
-        {bb::rhi::format::rgba8_srgb,            VK_FORMAT_R8G8B8A8_SRGB},
-        {   bb::rhi::format::a2bgr10, VK_FORMAT_A2B10G10R10_UNORM_PACK32},
-        {   bb::rhi::format::rgba16f,      VK_FORMAT_R16G16B16A16_SFLOAT},
-        {   bb::rhi::format::rgba32f,      VK_FORMAT_R32G32B32A32_SFLOAT},
-        {       bb::rhi::format::rg8,               VK_FORMAT_R8G8_UNORM},
-        {        bb::rhi::format::r8,                 VK_FORMAT_R8_UNORM},
-        {      bb::rhi::format::r32f,               VK_FORMAT_R32_SFLOAT},
-        {      bb::rhi::format::d32f,               VK_FORMAT_D32_SFLOAT},
-        {    bb::rhi::format::r5g6b5,      VK_FORMAT_R5G6B5_UNORM_PACK16},
-        {  bb::rhi::format::a1r5g5b5,    VK_FORMAT_A1R5G5B5_UNORM_PACK16},
-        {  bb::rhi::format::r5g5b5a1,    VK_FORMAT_R5G5B5A1_UNORM_PACK16},
-        {  bb::rhi::format::r4g4b4a4,    VK_FORMAT_R4G4B4A4_UNORM_PACK16},
-        {  bb::rhi::format::b4g4r4a4,    VK_FORMAT_B4G4R4A4_UNORM_PACK16},
-        {       bb::rhi::format::bc1,     VK_FORMAT_BC1_RGBA_UNORM_BLOCK},
-        {  bb::rhi::format::bc1_srgb,      VK_FORMAT_BC1_RGBA_SRGB_BLOCK},
-        {       bb::rhi::format::bc2,          VK_FORMAT_BC2_UNORM_BLOCK},
-        {  bb::rhi::format::bc2_srgb,           VK_FORMAT_BC2_SRGB_BLOCK},
-        {       bb::rhi::format::bc3,          VK_FORMAT_BC3_UNORM_BLOCK},
-        {  bb::rhi::format::bc3_srgb,           VK_FORMAT_BC3_SRGB_BLOCK},
-        {       bb::rhi::format::bc4,          VK_FORMAT_BC4_UNORM_BLOCK},
-        {       bb::rhi::format::bc5,          VK_FORMAT_BC5_UNORM_BLOCK},
-        {       bb::rhi::format::bc7,          VK_FORMAT_BC7_UNORM_BLOCK},
-        {  bb::rhi::format::bc7_srgb,           VK_FORMAT_BC7_SRGB_BLOCK},
-        {   bb::rhi::format::d32f_s8,       VK_FORMAT_D32_SFLOAT_S8_UINT},
-        {     bb::rhi::format::d24s8,        VK_FORMAT_D24_UNORM_S8_UINT},
-        {     bb::rhi::format::rg16f,            VK_FORMAT_R16G16_SFLOAT},
-        {      bb::rhi::format::r16f,               VK_FORMAT_R16_SFLOAT},
-        {     bb::rhi::format::rg32f,            VK_FORMAT_R32G32_SFLOAT},
-        {       bb::rhi::format::r16,                VK_FORMAT_R16_UNORM},
-        {      bb::rhi::format::rg16,             VK_FORMAT_R16G16_UNORM},
-        {    bb::rhi::format::rgba16,       VK_FORMAT_R16G16B16A16_UNORM},
+		{     blitzllvm::runtime::rhi::format::rgba8,           VK_FORMAT_R8G8B8A8_UNORM},
+        {blitzllvm::runtime::rhi::format::rgba8_srgb,            VK_FORMAT_R8G8B8A8_SRGB},
+        {   blitzllvm::runtime::rhi::format::a2bgr10, VK_FORMAT_A2B10G10R10_UNORM_PACK32},
+        {   blitzllvm::runtime::rhi::format::rgba16f,      VK_FORMAT_R16G16B16A16_SFLOAT},
+        {   blitzllvm::runtime::rhi::format::rgba32f,      VK_FORMAT_R32G32B32A32_SFLOAT},
+        {       blitzllvm::runtime::rhi::format::rg8,               VK_FORMAT_R8G8_UNORM},
+        {        blitzllvm::runtime::rhi::format::r8,                 VK_FORMAT_R8_UNORM},
+        {      blitzllvm::runtime::rhi::format::r32f,               VK_FORMAT_R32_SFLOAT},
+        {      blitzllvm::runtime::rhi::format::d32f,               VK_FORMAT_D32_SFLOAT},
+        {    blitzllvm::runtime::rhi::format::r5g6b5,      VK_FORMAT_R5G6B5_UNORM_PACK16},
+        {  blitzllvm::runtime::rhi::format::a1r5g5b5,    VK_FORMAT_A1R5G5B5_UNORM_PACK16},
+        {  blitzllvm::runtime::rhi::format::r5g5b5a1,    VK_FORMAT_R5G5B5A1_UNORM_PACK16},
+        {  blitzllvm::runtime::rhi::format::r4g4b4a4,    VK_FORMAT_R4G4B4A4_UNORM_PACK16},
+        {  blitzllvm::runtime::rhi::format::b4g4r4a4,    VK_FORMAT_B4G4R4A4_UNORM_PACK16},
+        {       blitzllvm::runtime::rhi::format::bc1,     VK_FORMAT_BC1_RGBA_UNORM_BLOCK},
+        {  blitzllvm::runtime::rhi::format::bc1_srgb,      VK_FORMAT_BC1_RGBA_SRGB_BLOCK},
+        {       blitzllvm::runtime::rhi::format::bc2,          VK_FORMAT_BC2_UNORM_BLOCK},
+        {  blitzllvm::runtime::rhi::format::bc2_srgb,           VK_FORMAT_BC2_SRGB_BLOCK},
+        {       blitzllvm::runtime::rhi::format::bc3,          VK_FORMAT_BC3_UNORM_BLOCK},
+        {  blitzllvm::runtime::rhi::format::bc3_srgb,           VK_FORMAT_BC3_SRGB_BLOCK},
+        {       blitzllvm::runtime::rhi::format::bc4,          VK_FORMAT_BC4_UNORM_BLOCK},
+        {       blitzllvm::runtime::rhi::format::bc5,          VK_FORMAT_BC5_UNORM_BLOCK},
+        {       blitzllvm::runtime::rhi::format::bc7,          VK_FORMAT_BC7_UNORM_BLOCK},
+        {  blitzllvm::runtime::rhi::format::bc7_srgb,           VK_FORMAT_BC7_SRGB_BLOCK},
+        {   blitzllvm::runtime::rhi::format::d32f_s8,       VK_FORMAT_D32_SFLOAT_S8_UINT},
+        {     blitzllvm::runtime::rhi::format::d24s8,        VK_FORMAT_D24_UNORM_S8_UINT},
+        {     blitzllvm::runtime::rhi::format::rg16f,            VK_FORMAT_R16G16_SFLOAT},
+        {      blitzllvm::runtime::rhi::format::r16f,               VK_FORMAT_R16_SFLOAT},
+        {     blitzllvm::runtime::rhi::format::rg32f,            VK_FORMAT_R32G32_SFLOAT},
+        {       blitzllvm::runtime::rhi::format::r16,                VK_FORMAT_R16_UNORM},
+        {      blitzllvm::runtime::rhi::format::rg16,             VK_FORMAT_R16G16_UNORM},
+        {    blitzllvm::runtime::rhi::format::rgba16,       VK_FORMAT_R16G16B16A16_UNORM},
 	};
 
-	VkFormat vk_format(bb::rhi::format format) {
+	VkFormat vk_format(blitzllvm::runtime::rhi::format format) {
 		for (const format_pair& pair : format_pairs) {
 			if (pair.neutral == format) {
 				return pair.vk;
@@ -333,28 +333,28 @@ namespace bb::gfx {
 		return VK_FORMAT_UNDEFINED;
 	}
 
-	bb::rhi::format rhi_format(VkFormat format) {
+	blitzllvm::runtime::rhi::format rhi_format(VkFormat format) {
 		for (const format_pair& pair : format_pairs) {
 			if (pair.vk == format) {
 				return pair.neutral;
 			}
 		}
-		return bb::rhi::format::undefined;
+		return blitzllvm::runtime::rhi::format::undefined;
 	}
 
-	static VkComponentSwizzle vk_swizzle(bb::rhi::channel channel) {
+	static VkComponentSwizzle vk_swizzle(blitzllvm::runtime::rhi::channel channel) {
 		switch (channel) {
-		case bb::rhi::channel::zero:
+		case blitzllvm::runtime::rhi::channel::zero:
 			return VK_COMPONENT_SWIZZLE_ZERO;
-		case bb::rhi::channel::one:
+		case blitzllvm::runtime::rhi::channel::one:
 			return VK_COMPONENT_SWIZZLE_ONE;
-		case bb::rhi::channel::r:
+		case blitzllvm::runtime::rhi::channel::r:
 			return VK_COMPONENT_SWIZZLE_R;
-		case bb::rhi::channel::g:
+		case blitzllvm::runtime::rhi::channel::g:
 			return VK_COMPONENT_SWIZZLE_G;
-		case bb::rhi::channel::b:
+		case blitzllvm::runtime::rhi::channel::b:
 			return VK_COMPONENT_SWIZZLE_B;
-		case bb::rhi::channel::a:
+		case blitzllvm::runtime::rhi::channel::a:
 			return VK_COMPONENT_SWIZZLE_A;
 		default:
 			return VK_COMPONENT_SWIZZLE_IDENTITY;
@@ -362,17 +362,17 @@ namespace bb::gfx {
 	}
 
 	namespace vulkan {
-		gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
+		gpu_image create_image(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::image_usage usage, blitzllvm::runtime::rhi::format format, const blitzllvm::runtime::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
 			if (vk_format(format) == VK_FORMAT_UNDEFINED) {
 				fail("internal error: an image was asked for in a format that is not known");
 			}
 			VkImageUsageFlags flags = 0;
-			flags |= (usage & bb::rhi::image_sampled) ? VK_IMAGE_USAGE_SAMPLED_BIT : 0;
-			flags |= (usage & bb::rhi::image_color_target) ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0;
-			flags |= (usage & bb::rhi::image_depth_target) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : 0;
-			flags |= (usage & bb::rhi::image_copy_source) ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0;
-			flags |= (usage & bb::rhi::image_copy_destination) ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0;
-			VkImageAspectFlags aspect = bb::rhi::has_stencil(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) : (bb::rhi::is_depth(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : VkImageAspectFlags(VK_IMAGE_ASPECT_COLOR_BIT));
+			flags |= (usage & blitzllvm::runtime::rhi::image_sampled) ? VK_IMAGE_USAGE_SAMPLED_BIT : 0;
+			flags |= (usage & blitzllvm::runtime::rhi::image_color_target) ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0;
+			flags |= (usage & blitzllvm::runtime::rhi::image_depth_target) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : 0;
+			flags |= (usage & blitzllvm::runtime::rhi::image_copy_source) ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0;
+			flags |= (usage & blitzllvm::runtime::rhi::image_copy_destination) ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0;
+			VkImageAspectFlags aspect = blitzllvm::runtime::rhi::has_stencil(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) : (blitzllvm::runtime::rhi::is_depth(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : VkImageAspectFlags(VK_IMAGE_ASPECT_COLOR_BIT));
 			VkComponentMapping mapping = {};
 			if (components) {
 				mapping = {vk_swizzle(components->r), vk_swizzle(components->g), vk_swizzle(components->b), vk_swizzle(components->a)};
@@ -412,7 +412,7 @@ namespace bb::gfx {
 		info.tiling = VK_IMAGE_TILING_OPTIMAL;
 		info.usage = usage;
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-		info.initialLayout = vk_layout_of(bb::rhi::image_state::undefined);
+		info.initialLayout = vk_layout_of(blitzllvm::runtime::rhi::image_state::undefined);
 		// An sRGB image is drawn to and read back through a view that does not convert, so the bytes in it stay as they were written.
 		bool srgb_rgba = (format == VK_FORMAT_R8G8B8A8_SRGB);
 		if (srgb_rgba) {
@@ -472,7 +472,7 @@ namespace bb::gfx {
 			VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
 			view.image = VkImage(img.image);
 			view.viewType = VK_IMAGE_VIEW_TYPE_2D;
-			view.format = vk_format(img.format == bb::rhi::format::rgba8_srgb ? bb::rhi::format::rgba8 : img.format); // Drawn to as the bytes it stores, like the first level.
+			view.format = vk_format(img.format == blitzllvm::runtime::rhi::format::rgba8_srgb ? blitzllvm::runtime::rhi::format::rgba8 : img.format); // Drawn to as the bytes it stores, like the first level.
 			view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 			view.subresourceRange.baseMipLevel = level;
 			view.subresourceRange.levelCount = 1;
@@ -525,12 +525,12 @@ namespace bb::gfx {
 				}
 				return false;
 			}
-			if (img.layout != bb::rhi::image_state::undefined) {
+			if (img.layout != blitzllvm::runtime::rhi::image_state::undefined) {
 				// What the image holds goes over on the GPU: every level and layer.
 				begin_commands();
-				barrier(img.image, img.layout, bb::rhi::image_state::copy_src, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
-				barrier(uint64_t(fresh), bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
-				std::vector<bb::rhi::image_copy> regions(info.mipLevels);
+				barrier(img.image, img.layout, blitzllvm::runtime::rhi::image_state::copy_src, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+				barrier(uint64_t(fresh), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+				std::vector<blitzllvm::runtime::rhi::image_copy> regions(info.mipLevels);
 				for (uint32_t level = 0; level < info.mipLevels; level++) {
 					regions[level].src.mip = level;
 					regions[level].src.layers = info.arrayLayers;
@@ -539,8 +539,8 @@ namespace bb::gfx {
 					regions[level].w = (info.extent.width >> level) ? (info.extent.width >> level) : 1;
 					regions[level].h = (info.extent.height >> level) ? (info.extent.height >> level) : 1;
 				}
-				bb::rhi::copy_image(uint64_t(img.image), uint64_t(fresh), regions.data(), info.mipLevels);
-				barrier(uint64_t(fresh), bb::rhi::image_state::copy_dst, img.layout, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+				blitzllvm::runtime::rhi::copy_image(uint64_t(img.image), uint64_t(fresh), regions.data(), info.mipLevels);
+				barrier(uint64_t(fresh), blitzllvm::runtime::rhi::image_state::copy_dst, img.layout, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
 				submit_commands();
 			}
 			destroy_views(img);
@@ -584,11 +584,11 @@ namespace bb::gfx {
 		return made_set_layout(layout, bindings, count);
 	}
 
-	VkDescriptorSetLayout vk_set_layout(bb::rhi::group_kind kind) {
+	VkDescriptorSetLayout vk_set_layout(blitzllvm::runtime::rhi::group_kind kind) {
 		switch (kind) {
-		case bb::rhi::group_kind::texture:
+		case blitzllvm::runtime::rhi::group_kind::texture:
 			return vkd.set_layout;
-		case bb::rhi::group_kind::scene: {
+		case blitzllvm::runtime::rhi::group_kind::scene: {
 			// The uniform buffer of the scene, and the lookup texture of the palette of a Graphics of depth 8 (the white texture when there is none).
 			const VkDescriptorSetLayoutBinding bindings[2] = {
 				{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
@@ -596,7 +596,7 @@ namespace bb::gfx {
 			};
 			return made_set_layout(kind_layouts.scene, bindings, 2);
 		}
-		case bb::rhi::group_kind::entities: {
+		case blitzllvm::runtime::rhi::group_kind::entities: {
 			// The data of each draw is in a buffer, so that draws of the same thing can be a single call.
 			// Binding 1 holds what the texture layers after the first of the draws need (layer_data), which the fragment shader reads, and the
 			// vertex shader of a custom shader for its textures. Binding 2 holds the parameters of custom shaders (BB_PARAMETERS), which only
@@ -608,11 +608,11 @@ namespace bb::gfx {
 			};
 			return made_set_layout(kind_layouts.entity, bindings, 3);
 		}
-		case bb::rhi::group_kind::images3:
+		case blitzllvm::runtime::rhi::group_kind::images3:
 			return images_layout(kind_layouts.images3, 3);
-		case bb::rhi::group_kind::images8:
+		case blitzllvm::runtime::rhi::group_kind::images8:
 			return images_layout(kind_layouts.images8, 8);
-		case bb::rhi::group_kind::pose: {
+		case blitzllvm::runtime::rhi::group_kind::pose: {
 			// A block of rest poses and posed vertices that the compute shader reads and writes, and the bone matrices and uploads of the frame.
 			const VkDescriptorSetLayoutBinding bindings[2] = {
 				{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
@@ -626,13 +626,13 @@ namespace bb::gfx {
 
 	namespace vulkan {
 		// A shader module of SPIR-V words (size in bytes).
-		static bb::rhi::shader create_shader(const unsigned int* words, size_t size) {
+		static blitzllvm::runtime::rhi::shader create_shader(const unsigned int* words, size_t size) {
 			VkShaderModuleCreateInfo info = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
 			info.codeSize = size;
 			info.pCode = words;
 			VkShaderModule module;
 			check(vkCreateShaderModule(vkd.device, &info, nullptr, &module), "vkCreateShaderModule");
-			return bb::rhi::shader{uint64_t(module)};
+			return blitzllvm::runtime::rhi::shader{uint64_t(module)};
 		}
 	} // namespace vulkan
 
@@ -644,7 +644,7 @@ namespace bb::gfx {
 
 		// A shader of code/runtime/shaders, compiled to SPIR-V by glslang (or found in the shader cache) with the Vulkan prelude, with the code of
 		// a custom shader in it or not. log is null for the shaders of the runtime, which have to compile.
-		static bb::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code* user, std::string* log) {
+		static blitzllvm::runtime::rhi::shader compile_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code* user, std::string* log) {
 			blitzllvm::runtime::spirv::request request;
 			request.stage = (stage == 'v') ? BS_STAGE_VERTEX : ((stage == 'f') ? BS_STAGE_FRAGMENT : BS_STAGE_COMPUTE);
 			request.client = BS_CLIENT_VULKAN;
@@ -669,7 +669,7 @@ namespace bb::gfx {
 			if (!compiled.ok) {
 				if (log) {
 					*log = compiled.log;
-					return bb::rhi::shader();
+					return blitzllvm::runtime::rhi::shader();
 				}
 				fprintf(stderr, "Vulkan: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
 				fail("internal error: a shader of the runtime does not compile.");
@@ -677,17 +677,17 @@ namespace bb::gfx {
 			return create_shader(compiled.words.data(), compiled.words.size() * sizeof(uint32_t));
 		}
 
-		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
+		blitzllvm::runtime::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
 			return compile_shader_source(name, stage, defines, nullptr, nullptr);
 		}
 
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
+		blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			return compile_shader_source(name, stage, defines, &user, &log);
 		}
 	} // namespace vulkan
 
 	namespace vulkan {
-		void destroy_shader(bb::rhi::shader shader) {
+		void destroy_shader(blitzllvm::runtime::rhi::shader shader) {
 			vkDestroyShaderModule(vkd.device, vk_shader(shader), nullptr);
 		}
 	} // namespace vulkan
@@ -704,7 +704,7 @@ namespace bb::gfx {
 		};
 
 		struct pipeline_object {
-			bb::rhi::pipeline_recipe recipe;
+			blitzllvm::runtime::rhi::pipeline_recipe recipe;
 			std::unordered_map<uint32_t, built_pipeline> built;
 			bool alive = false;
 			bool fixed = false; // One description for whatever format it is bound with.
@@ -723,9 +723,9 @@ namespace bb::gfx {
 
 	/** The Vulkan pipeline to draw to an image of that format, in a pass whose depth attachment has stencil or not, and for a 3D pipeline with
 		the color mask of set_color_mask. A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8. */
-	static const built_pipeline& vk_built_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format, bool stencil, uint8_t mask = 15) {
+	static const built_pipeline& vk_built_pipeline(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::format format, bool stencil, uint8_t mask = 15) {
 		pipeline_object& object = pipeline_objects[pipeline.id - 1];
-		bb::rhi::format target = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
+		blitzllvm::runtime::rhi::format target = object.fixed ? blitzllvm::runtime::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != blitzllvm::runtime::rhi::format::rgba8) ? format : blitzllvm::runtime::rhi::format::rgba8);
 		// A pipeline that has nothing to do with depth is the same in a pass with stencil, and is not made again (its shaders may be gone).
 		stencil = stencil && (!object.depth_known || object.has_depth);
 		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
@@ -735,18 +735,18 @@ namespace bb::gfx {
 		if (found != object.built.end()) {
 			return found->second;
 		}
-		bb::rhi::pipeline_desc desc = object.recipe(target);
+		blitzllvm::runtime::rhi::pipeline_desc desc = object.recipe(target);
 		object.depth_known = true;
 		object.has_depth = desc.depth || desc.depth_unused;
 		object.is3d = desc.depth;
-		object.scene3d = bb::rhi::reads_vertex3d(desc.vertices);
-		object.lines3d = desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
+		object.scene3d = blitzllvm::runtime::rhi::reads_vertex3d(desc.vertices);
+		object.lines3d = desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
 		if ((stencil && !object.has_depth) || ((mask != 15) && !object.is3d)) {
 			return vk_built_pipeline(pipeline, format, stencil && object.has_depth, object.is3d ? mask : 15);
 		}
 		built_pipeline made;
 		if (stencil && (desc.depth || desc.depth_unused)) {
-			desc.depth_format = bb::rhi::vulkan::depth_stencil_format();
+			desc.depth_format = blitzllvm::runtime::rhi::vulkan::depth_stencil_format();
 			made.stencil = desc.depth;
 		}
 		desc.attachments[0].blend.write_mask &= mask;
@@ -754,60 +754,60 @@ namespace bb::gfx {
 		return object.built[key] = made;
 	}
 
-	VkPipeline vk_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format) {
+	VkPipeline vk_pipeline(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::format format) {
 		return vk_built_pipeline(pipeline, format, false).pipeline;
 	}
 
-	static VkBlendFactor vk_blend_factor(bb::rhi::blend_factor f) {
+	static VkBlendFactor vk_blend_factor(blitzllvm::runtime::rhi::blend_factor f) {
 		switch (f) {
-		case bb::rhi::blend_factor::zero:
+		case blitzllvm::runtime::rhi::blend_factor::zero:
 			return VK_BLEND_FACTOR_ZERO;
-		case bb::rhi::blend_factor::one:
+		case blitzllvm::runtime::rhi::blend_factor::one:
 			return VK_BLEND_FACTOR_ONE;
-		case bb::rhi::blend_factor::src_alpha:
+		case blitzllvm::runtime::rhi::blend_factor::src_alpha:
 			return VK_BLEND_FACTOR_SRC_ALPHA;
-		case bb::rhi::blend_factor::one_minus_src_alpha:
+		case blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha:
 			return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-		case bb::rhi::blend_factor::src_color:
+		case blitzllvm::runtime::rhi::blend_factor::src_color:
 			return VK_BLEND_FACTOR_SRC_COLOR;
-		case bb::rhi::blend_factor::dst_color:
+		case blitzllvm::runtime::rhi::blend_factor::dst_color:
 			return VK_BLEND_FACTOR_DST_COLOR;
-		case bb::rhi::blend_factor::one_minus_src_color:
+		case blitzllvm::runtime::rhi::blend_factor::one_minus_src_color:
 			return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-		case bb::rhi::blend_factor::dst_alpha:
+		case blitzllvm::runtime::rhi::blend_factor::dst_alpha:
 			return VK_BLEND_FACTOR_DST_ALPHA;
-		case bb::rhi::blend_factor::one_minus_dst_alpha:
+		case blitzllvm::runtime::rhi::blend_factor::one_minus_dst_alpha:
 			return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-		case bb::rhi::blend_factor::one_minus_dst_color:
+		case blitzllvm::runtime::rhi::blend_factor::one_minus_dst_color:
 			return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-		case bb::rhi::blend_factor::src_alpha_saturate:
+		case blitzllvm::runtime::rhi::blend_factor::src_alpha_saturate:
 			return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-		case bb::rhi::blend_factor::constant:
+		case blitzllvm::runtime::rhi::blend_factor::constant:
 			return VK_BLEND_FACTOR_CONSTANT_COLOR;
-		case bb::rhi::blend_factor::one_minus_constant:
+		case blitzllvm::runtime::rhi::blend_factor::one_minus_constant:
 			return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
 		}
 		return VK_BLEND_FACTOR_ZERO;
 	}
 
-	static VkBlendOp vk_blend_op(bb::rhi::blend_op op) {
+	static VkBlendOp vk_blend_op(blitzllvm::runtime::rhi::blend_op op) {
 		switch (op) {
-		case bb::rhi::blend_op::add:
+		case blitzllvm::runtime::rhi::blend_op::add:
 			return VK_BLEND_OP_ADD;
-		case bb::rhi::blend_op::subtract:
+		case blitzllvm::runtime::rhi::blend_op::subtract:
 			return VK_BLEND_OP_SUBTRACT;
-		case bb::rhi::blend_op::reverse_subtract:
+		case blitzllvm::runtime::rhi::blend_op::reverse_subtract:
 			return VK_BLEND_OP_REVERSE_SUBTRACT;
-		case bb::rhi::blend_op::min:
+		case blitzllvm::runtime::rhi::blend_op::min:
 			return VK_BLEND_OP_MIN;
-		case bb::rhi::blend_op::max:
+		case blitzllvm::runtime::rhi::blend_op::max:
 			return VK_BLEND_OP_MAX;
 		}
 		return VK_BLEND_OP_ADD;
 	}
 
 	// The one translation of a neutral pipeline description to Vulkan state, for every pipeline of the renderer.
-	VkPipeline build_pipeline(const bb::rhi::pipeline_desc& desc) {
+	VkPipeline build_pipeline(const blitzllvm::runtime::rhi::pipeline_desc& desc) {
 		VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
 		stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
 		stages[0].module = vk_shader(desc.vs);
@@ -834,7 +834,7 @@ namespace bb::gfx {
 		VkSpecializationMapEntry vertex_entries[3];
 		VkSpecializationInfo vertex_specialization = {};
 		if (desc.has_constants) {
-			const bb::rhi::shader_constants& k = desc.constants;
+			const blitzllvm::runtime::rhi::shader_constants& k = desc.constants;
 			constants.dither = k.dither ? VK_TRUE : VK_FALSE;
 			memcpy(constants.factor, k.factor, sizeof(constants.factor));
 			memcpy(constants.limit.data(), k.limit.data(), sizeof(constants.limit));
@@ -870,17 +870,17 @@ namespace bb::gfx {
 		VkVertexInputAttributeDescription attributes[8] = {};
 		uint32_t attribute_count = 0;
 		uint32_t binding_count = 0;
-		if (desc.vertices == bb::rhi::vertex_layout::flat) {
+		if (desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) {
 			bindings[0] = {0, sizeof(vertex), VK_VERTEX_INPUT_RATE_VERTEX};
 			binding_count = 1;
 			attributes[0] = {0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(vertex, x)};
 			attributes[1] = {1, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(vertex, u)};
 			attributes[2] = {2, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(vertex, r)};
 			attribute_count = 3;
-		} else if (bb::rhi::reads_vertex3d(desc.vertices)) {
+		} else if (blitzllvm::runtime::rhi::reads_vertex3d(desc.vertices)) {
 			// The second set of texture coordinates has a binding of its own: the block of the surface, or the first set of the vertices
 			// for a surface without one. The strides of both are dynamic (see bind_vertex_buffer).
-			const bool lines = desc.vertices == bb::rhi::vertex_layout::scene3d_lines;
+			const bool lines = desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
 			bindings[0] = {0, lines ? uint32_t(sizeof(bb::vertex3d_wide)) : uint32_t(sizeof(bb::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX};
 			bindings[1] = {1, sizeof(bb::vertex3d_second), VK_VERTEX_INPUT_RATE_VERTEX};
 			binding_count = 2;
@@ -907,7 +907,7 @@ namespace bb::gfx {
 		input.pVertexAttributeDescriptions = attributes;
 
 		VkPipelineInputAssemblyStateCreateInfo assembly = {VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
-		assembly.topology = (desc.primitives == bb::rhi::topology::lines) ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+		assembly.topology = (desc.primitives == blitzllvm::runtime::rhi::topology::lines) ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 
 		VkPipelineViewportStateCreateInfo viewport = {VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
 		// How many viewports there are is dynamic as well (core in Vulkan 1.3): one, or one for each view of a shared pass (set_viewports).
@@ -929,15 +929,15 @@ namespace bb::gfx {
 		depth.depthWriteEnable = VK_TRUE;
 		// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. The comparison is dynamic (set_depth_compare).
 		depth.depthCompareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
-		bool stencil = bb::rhi::has_stencil(desc.depth_format);
+		bool stencil = blitzllvm::runtime::rhi::has_stencil(desc.depth_format);
 
 		VkPipelineColorBlendAttachmentState blend[4] = {};
 		VkFormat formats[4] = {};
 		for (uint32_t i = 0; i < desc.attachment_count; i++) {
-			const bb::rhi::attachment_desc& a = desc.attachments[i];
+			const blitzllvm::runtime::rhi::attachment_desc& a = desc.attachments[i];
 			formats[i] = vk_format(a.fmt);
 			// A format that can't be blended (32 bit floats need not be, a texture of CreateTexture with a format) is drawn to without blending instead of failing.
-			blend[i].blendEnable = (a.blend.enable && (bb::rhi::vulkan::format_features(a.fmt) & bb::rhi::format_blend)) ? VK_TRUE : VK_FALSE;
+			blend[i].blendEnable = (a.blend.enable && (blitzllvm::runtime::rhi::vulkan::format_features(a.fmt) & blitzllvm::runtime::rhi::format_blend)) ? VK_TRUE : VK_FALSE;
 			blend[i].srcColorBlendFactor = vk_blend_factor(a.blend.src_color);
 			blend[i].dstColorBlendFactor = vk_blend_factor(a.blend.dst_color);
 			blend[i].colorBlendOp = vk_blend_op(a.blend.color_op);
@@ -954,15 +954,15 @@ namespace bb::gfx {
 		// (all core in Vulkan 1.3), so none of them makes more pipelines than one per pass kind.
 		VkDynamicState dynamic_states[16] = {VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
 		uint32_t dynamic_count = desc.depth ? (stencil ? 13 : 8) : 2;
-		if (bb::rhi::reads_vertex3d(desc.vertices)) {
+		if (blitzllvm::runtime::rhi::reads_vertex3d(desc.vertices)) {
 			dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
 		}
 		// Only a pipeline that blends with the constant has it dynamic: set_blend_constants is called after binding one.
-		auto is_constant = [](bb::rhi::blend_factor f) {
-			return (f == bb::rhi::blend_factor::constant) || (f == bb::rhi::blend_factor::one_minus_constant);
+		auto is_constant = [](blitzllvm::runtime::rhi::blend_factor f) {
+			return (f == blitzllvm::runtime::rhi::blend_factor::constant) || (f == blitzllvm::runtime::rhi::blend_factor::one_minus_constant);
 		};
 		for (uint32_t i = 0; i < desc.attachment_count; i++) {
-			const bb::rhi::blend_state& b = desc.attachments[i].blend;
+			const blitzllvm::runtime::rhi::blend_state& b = desc.attachments[i].blend;
 			if (b.enable && (is_constant(b.src_color) || is_constant(b.dst_color) || is_constant(b.src_alpha) || is_constant(b.dst_alpha))) {
 				dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_BLEND_CONSTANTS;
 				break;
@@ -999,7 +999,7 @@ namespace bb::gfx {
 		return pipeline;
 	}
 
-	static void level_barrier(VkImage image, uint32_t first, uint32_t count, bb::rhi::image_state from, bb::rhi::image_state to) {
+	static void level_barrier(VkImage image, uint32_t first, uint32_t count, blitzllvm::runtime::rhi::image_state from, blitzllvm::runtime::rhi::image_state to) {
 		VkImageMemoryBarrier2 b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
 		b.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 		b.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
@@ -1023,19 +1023,19 @@ namespace bb::gfx {
 	// Fills every level below the first by halving the one above it with a linear filter, which averages 2 by 2 pixels. All
 	// levels are expected to be in the layout, and are in the shader read layout afterwards. Expects an open command buffer.
 	namespace vulkan {
-		void generate_mips(gpu_image& image, bb::rhi::image_state from) {
-			level_barrier(VkImage(image.image), 0, 1, from, bb::rhi::image_state::copy_src);
-			if (from != bb::rhi::image_state::copy_dst) {
-				level_barrier(VkImage(image.image), 1, image.mips - 1, from, bb::rhi::image_state::copy_dst);
+		void generate_mips(gpu_image& image, blitzllvm::runtime::rhi::image_state from) {
+			level_barrier(VkImage(image.image), 0, 1, from, blitzllvm::runtime::rhi::image_state::copy_src);
+			if (from != blitzllvm::runtime::rhi::image_state::copy_dst) {
+				level_barrier(VkImage(image.image), 1, image.mips - 1, from, blitzllvm::runtime::rhi::image_state::copy_dst);
 			}
 			int32_t w = int32_t(image.width);
 			int32_t h = int32_t(image.height);
 			// A format without a linear filter (32 bit floats need not have one) takes the nearest texel instead.
-			const bb::rhi::filter scale = (bb::rhi::vulkan::format_features(image.format) & bb::rhi::format_linear) ? bb::rhi::filter::linear : bb::rhi::filter::nearest;
+			const blitzllvm::runtime::rhi::filter scale = (blitzllvm::runtime::rhi::vulkan::format_features(image.format) & blitzllvm::runtime::rhi::format_linear) ? blitzllvm::runtime::rhi::filter::linear : blitzllvm::runtime::rhi::filter::nearest;
 			for (uint32_t level = 1; level < image.mips; level++) {
 				int32_t next_w = w > 1 ? w / 2 : 1;
 				int32_t next_h = h > 1 ? h / 2 : 1;
-				bb::rhi::image_blit blit;
+				blitzllvm::runtime::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
 				blit.layers = image.layers;
@@ -1044,21 +1044,21 @@ namespace bb::gfx {
 				blit.dst[2] = next_w;
 				blit.dst[3] = next_h;
 				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
-					bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, scale);
+					blitzllvm::runtime::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, scale);
 				}
-				level_barrier(VkImage(image.image), level, 1, bb::rhi::image_state::copy_dst, bb::rhi::image_state::copy_src);
+				level_barrier(VkImage(image.image), level, 1, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::copy_src);
 				w = next_w;
 				h = next_h;
 			}
-			level_barrier(VkImage(image.image), 0, image.mips, bb::rhi::image_state::copy_src, bb::rhi::image_state::sampled);
-			image.layout = bb::rhi::image_state::sampled;
+			level_barrier(VkImage(image.image), 0, image.mips, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::sampled);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			image.mips_stale = false;
 		}
 	} // namespace vulkan
 
 } // namespace bb::gfx
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
 		struct sampler_cache_entry {
 			sampler_desc desc;
@@ -1128,7 +1128,7 @@ namespace bb::rhi::vulkan {
 	void forget_samplers() {
 		sampler_cache.clear();
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
 namespace bb::gfx {
 	namespace vulkan {
@@ -1632,7 +1632,7 @@ namespace bb::gfx {
 	// The instance, the surface of the window of Graphics and a device that shows pictures in that window.
 } // namespace bb::gfx
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	// The layouts that were made, so that equal descriptions share one.
 	static std::vector<std::pair<layout_desc, pipeline_layout>> made_layouts;
 
@@ -1687,9 +1687,9 @@ namespace bb::rhi::vulkan {
 		made_layouts.clear();
 		bb::gfx::kind_layouts.scene = bb::gfx::kind_layouts.entity = bb::gfx::kind_layouts.images3 = bb::gfx::kind_layouts.images8 = bb::gfx::kind_layouts.pose = VK_NULL_HANDLE;
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	pipeline create_pipeline(pipeline_recipe recipe) {
 		auto& objects = gfx::pipeline_objects;
 		for (size_t i = 0; i < objects.size(); i++) {
@@ -1758,9 +1758,9 @@ namespace bb::rhi::vulkan {
 	void forget_pipelines() {
 		gfx::pipeline_objects.clear();
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	binding_group create_group(group_kind kind) {
 		VkDescriptorSetLayout layout = gfx::vk_set_layout(kind);
 		VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
@@ -1864,9 +1864,9 @@ namespace bb::rhi::vulkan {
 		write.pImageInfo = &info;
 		vkUpdateDescriptorSets(gfx::vkd.device, 1, &write, 0, nullptr);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	static VkRenderingAttachmentInfo vk_attachment(const pass_attachment& a, image_state usage) {
 		VkRenderingAttachmentInfo out = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
 		out.imageView = VkImageView(a.view);
@@ -1925,7 +1925,7 @@ namespace bb::rhi::vulkan {
 	void begin_pass(const pass_desc& desc) {
 		VkRenderingAttachmentInfo colors[4];
 		for (uint32_t i = 0; i < desc.color_count; i++) {
-			colors[i] = vk_attachment(desc.colors[i], bb::rhi::image_state::color_target);
+			colors[i] = vk_attachment(desc.colors[i], blitzllvm::runtime::rhi::image_state::color_target);
 		}
 		VkRenderingAttachmentInfo depth = {};
 		VkRenderingInfo info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
@@ -1937,7 +1937,7 @@ namespace bb::rhi::vulkan {
 		info.colorAttachmentCount = desc.color_count;
 		info.pColorAttachments = colors;
 		if (desc.has_depth) {
-			depth = vk_attachment(desc.depth, desc.depth.read_only ? bb::rhi::image_state::depth_read : bb::rhi::image_state::depth_target);
+			depth = vk_attachment(desc.depth, desc.depth.read_only ? blitzllvm::runtime::rhi::image_state::depth_read : blitzllvm::runtime::rhi::image_state::depth_target);
 			depth.clearValue.depthStencil = {desc.depth.clear[0], desc.stencil_clear};
 			info.pDepthAttachment = &depth;
 		}
@@ -1970,7 +1970,7 @@ namespace bb::rhi::vulkan {
 		vkCmdSetScissorWithCount(gfx::vkd.cmd, 1, &scissor);
 	}
 
-	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
+	void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
 		VkViewport viewports[gfx::max_views];
 		VkRect2D rects[gfx::max_views];
 		count = (count < gfx::max_views) ? count : gfx::max_views;
@@ -1984,9 +1984,9 @@ namespace bb::rhi::vulkan {
 		vkCmdSetViewportWithCount(gfx::vkd.cmd, count, viewports);
 		vkCmdSetScissorWithCount(gfx::vkd.cmd, count, rects);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	// The vertex buffer that the draws read. The strides of a pipeline of vertex3d are dynamic, and binding a pipeline whose strides
 	// are not forgets them, so the buffers are bound again before a draw when they or the kind of pipeline changed.
 	namespace vulkan_device {
@@ -2181,9 +2181,9 @@ namespace bb::rhi::vulkan {
 		dep.pMemoryBarriers = &memory;
 		vkCmdPipelineBarrier2(gfx::vkd.cmd, &dep);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	void transition_image(uint64_t image, image_state from, image_state to, bool depth) {
 		VkImageMemoryBarrier2 b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
 		b.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -2209,9 +2209,9 @@ namespace bb::rhi::vulkan {
 		dep.pImageMemoryBarriers = &b;
 		vkCmdPipelineBarrier2(gfx::vkd.cmd, &dep);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	static VkImageSubresourceLayers vk_layers(const image_region& r) {
 		return {r.depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, r.mip, r.layer, r.layers};
 	}
@@ -2282,9 +2282,9 @@ namespace bb::rhi::vulkan {
 		std::vector<VkBufferImageCopy> copies = vk_buffer_copies(regions, count);
 		vkCmdCopyImageToBuffer(gfx::vkd.cmd, VkImage(image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkBuffer(buffer), count, copies.data());
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
 		static VkQueryPool timestamp_pool = VK_NULL_HANDLE;
 		static float timestamp_period = 1.0f;
@@ -2341,9 +2341,9 @@ namespace bb::rhi::vulkan {
 		}
 		return true;
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
 		static gfx::vk_timeline* make_timeline() {
 			VkSemaphoreTypeCreateInfo type = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
@@ -2429,9 +2429,9 @@ namespace bb::rhi::vulkan {
 		gfx::check(wait_timeline_done(gfx::vkd.device, timeline), "vkWaitSemaphores");
 		return true;
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	void begin_commands() {
 		vkResetCommandBuffer(gfx::vkd.cmd, 0);
 		VkCommandBufferBeginInfo info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -2534,17 +2534,17 @@ namespace bb::rhi::vulkan {
 	void wait_frame_sync(const frame_sync& sync) {
 		gfx::check(wait_timeline_done(gfx::vkd.device, reinterpret_cast<gfx::vk_timeline*>(uintptr_t(sync.fence))), "vkWaitSemaphores");
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	void wait_idle() {
 		gfx::queue_lock_all();
 		vkDeviceWaitIdle(gfx::vkd.device);
 		gfx::queue_unlock_all();
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		using namespace gfx;
 		// The graphics state belongs to the program's thread; the thread of a window gives the device in the description.
@@ -2734,9 +2734,9 @@ namespace bb::rhi::vulkan {
 		}
 	}
 
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
 		static present_result vk_present_result(VkResult result) {
 			switch (result) {
@@ -2792,9 +2792,9 @@ namespace bb::rhi::vulkan {
 		}
 		return vk_present_result(result);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	namespace vulkan_device {
 		// The barrier of graphics/commands.cpp records into the program's command buffer; the thread of a window has its own.
 		static void presenter_barrier(VkCommandBuffer cmd, VkImage image, image_state from, image_state to) {
@@ -2975,9 +2975,9 @@ namespace bb::rhi::vulkan {
 		vkWaitForPresentKHR(VkDevice(presenter.device), VkSwapchainKHR(chain.handle), presenter.present_id, timeout_ns);
 		return true;
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	void create_device() {
 		using namespace gfx;
 		create_instance();
@@ -3149,11 +3149,12 @@ namespace bb::rhi::vulkan {
 		kind_layouts.scene = VK_NULL_HANDLE;
 		kind_layouts.entity = VK_NULL_HANDLE;
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
-const bb::rhi::backend_table bb::rhi::vulkan_backend = {
-#define BB_RHI_CALL(result, name, parameters, arguments) &bb::rhi::vulkan::name,
+const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::vulkan_backend = {
+#define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::vulkan::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::vulkan::name,
+#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

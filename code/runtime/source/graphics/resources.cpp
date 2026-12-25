@@ -17,6 +17,7 @@
 #include "core/compatibility.h"
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 
@@ -61,12 +62,12 @@ namespace bb::gfx {
 			t.area.h = int(t.image->height);
 		} else if (texture_buffer_parts parts; texture_buffer_of(handle, parts)) {
 			texture_entry* tex = texture_of(parts.texture);
-			if (tex && !tex->set && !bb::rhi::has_device()) {
+			if (tex && !tex->set && !blitzllvm::runtime::rhi::has_device()) {
 				// Headless: the pixels are in memory, and the frames that are no cells of a sheet are its layers. Only the first level is kept.
 				if ((parts.level == 0) && cpu_texture_pixels(*tex) && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 					t.image = &tex->image;
 				}
-			} else if (tex && tex->set && bb::rhi::is_depth(tex->image.format) && !depth_ok) {
+			} else if (tex && tex->set && blitzllvm::runtime::rhi::is_depth(tex->image.format) && !depth_ok) {
 				return t; // A depth texture is only drawn to by cameras (SetCameraDepthBuffer), never by 2D commands.
 			} else if (tex && tex->set && texture_frame_rect(*tex, parts.frame, t.area.x, t.area.y, t.area.w, t.area.h, &t.layer)) {
 				ensure_color_image(tex->image, tex->set);
@@ -90,7 +91,7 @@ namespace bb::gfx {
 			int id = (handle - image_buffer_base) >> 10;
 			int frame = (handle - image_buffer_base) & 1023;
 			image_entry* e = image_of(id);
-			if (e && !e->set && !bb::rhi::has_device() && (frame >= 0) && (frame < e->frames) && cpu_image_pixels(*e)) {
+			if (e && !e->set && !blitzllvm::runtime::rhi::has_device() && (frame >= 0) && (frame < e->frames) && cpu_image_pixels(*e)) {
 				t.image = &e->image; // Headless: the pixels are in memory.
 				frame_position(*e, frame, t.area.x, t.area.y);
 				t.area.w = e->frame_size.x;
@@ -121,7 +122,7 @@ namespace bb::gfx {
 		exit(1);
 	}
 
-	void describe_image(bb::rhi::binding_group set, gpu_image const & img, bb::rhi::sampler sampler) {
+	void describe_image(blitzllvm::runtime::rhi::binding_group set, gpu_image const & img, blitzllvm::runtime::rhi::sampler sampler) {
 		write_descriptor(set, img.array_sets && img.array_view ? img.array_view : img.view, sampler);
 	}
 
@@ -149,45 +150,45 @@ namespace bb::gfx {
 		img = gpu_image();
 	}
 
-	static bb::rhi::pipeline_desc flat_desc(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::pipeline_layout layout, bb::rhi::topology topology, bool vertices, bb::rhi::format format) {
-		bb::rhi::pipeline_desc desc;
+	static blitzllvm::runtime::rhi::pipeline_desc flat_desc(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::pipeline_layout layout, blitzllvm::runtime::rhi::topology topology, bool vertices, blitzllvm::runtime::rhi::format format) {
+		blitzllvm::runtime::rhi::pipeline_desc desc;
 		desc.vs = vs;
 		desc.fs = fs;
 		desc.layout = layout;
 		desc.primitives = topology;
-		desc.vertices = vertices ? bb::rhi::vertex_layout::flat : bb::rhi::vertex_layout::none;
+		desc.vertices = vertices ? blitzllvm::runtime::rhi::vertex_layout::flat : blitzllvm::runtime::rhi::vertex_layout::none;
 		desc.attachments[0].fmt = format;
 		desc.attachments[0].blend.enable = vertices; // Passes over an image replace it.
 		return desc;
 	}
 
-	bb::rhi::pipeline create_flat_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::topology topology, bb::rhi::pipeline_layout layout) {
-		bb::rhi::pipeline pipeline = bb::rhi::create_pipeline([=](bb::rhi::format target) {
+	blitzllvm::runtime::rhi::pipeline create_flat_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::topology topology, blitzllvm::runtime::rhi::pipeline_layout layout) {
+		blitzllvm::runtime::rhi::pipeline pipeline = blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
 			return flat_desc(vs, fs, layout, topology, true, target);
 		});
-		bb::rhi::prebuild_pipeline(pipeline, bb::rhi::format::rgba8); // Both versions are made now, so that nothing is compiled in the middle of a frame.
-		if (g.buffer_format != bb::rhi::format::rgba8) {
-			bb::rhi::prebuild_pipeline(pipeline, g.buffer_format);
+		blitzllvm::runtime::rhi::prebuild_pipeline(pipeline, blitzllvm::runtime::rhi::format::rgba8); // Both versions are made now, so that nothing is compiled in the middle of a frame.
+		if (g.buffer_format != blitzllvm::runtime::rhi::format::rgba8) {
+			blitzllvm::runtime::rhi::prebuild_pipeline(pipeline, g.buffer_format);
 		}
 		return pipeline;
 	}
 
-	bb::rhi::pipeline create_fullscreen_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::pipeline_layout layout, bb::rhi::format format) {
-		return bb::rhi::create_fixed_pipeline(flat_desc(vs, fs, layout, bb::rhi::topology::triangles, false, format));
+	blitzllvm::runtime::rhi::pipeline create_fullscreen_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::pipeline_layout layout, blitzllvm::runtime::rhi::format format) {
+		return blitzllvm::runtime::rhi::create_fixed_pipeline(flat_desc(vs, fs, layout, blitzllvm::runtime::rhi::topology::triangles, false, format));
 	}
 
-	void write_descriptor(bb::rhi::binding_group set, uint64_t view, bb::rhi::sampler sampler) {
-		bb::rhi::set_group_image(set, 0, view, sampler, false);
+	void write_descriptor(blitzllvm::runtime::rhi::binding_group set, uint64_t view, blitzllvm::runtime::rhi::sampler sampler) {
+		blitzllvm::runtime::rhi::set_group_image(set, 0, view, sampler, false);
 	}
 
 	// An image of RGBA8 stored as sRGB is copied as the bytes it has, so it counts as the same as one stored linear.
-	static bb::rhi::format copy_class(bb::rhi::format format) {
-		return (format == bb::rhi::format::rgba8_srgb) ? bb::rhi::format::rgba8 : format;
+	static blitzllvm::runtime::rhi::format copy_class(blitzllvm::runtime::rhi::format format) {
+		return (format == blitzllvm::runtime::rhi::format::rgba8_srgb) ? blitzllvm::runtime::rhi::format::rgba8 : format;
 	}
 
 	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer, uint32_t to_layer, uint32_t from_level, uint32_t to_level) {
 		if (copy_class(from.format) == copy_class(to.format)) {
-			bb::rhi::image_copy copy;
+			blitzllvm::runtime::rhi::image_copy copy;
 			copy.src.mip = from_level;
 			copy.dst.mip = to_level;
 			copy.src.layer = from_layer;
@@ -198,10 +199,10 @@ namespace bb::gfx {
 			copy.dst.y = dy;
 			copy.w = uint32_t(w);
 			copy.h = uint32_t(h);
-			bb::rhi::copy_image(uint64_t(from.image), uint64_t(to.image), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image(uint64_t(from.image), uint64_t(to.image), &copy, 1);
 			return;
 		}
-		bb::rhi::image_blit blit;
+		blitzllvm::runtime::rhi::image_blit blit;
 		blit.mip_src = from_level;
 		blit.mip_dst = to_level;
 		blit.layer_src = from_layer;
@@ -214,40 +215,40 @@ namespace bb::gfx {
 		blit.dst[1] = dy;
 		blit.dst[2] = dx + w;
 		blit.dst[3] = dy + h;
-		bb::rhi::blit_image(uint64_t(from.image), uint64_t(to.image), &blit, 1, bb::rhi::filter::nearest);
+		blitzllvm::runtime::rhi::blit_image(uint64_t(from.image), uint64_t(to.image), &blit, 1, blitzllvm::runtime::rhi::filter::nearest);
 	}
 
 	// The format of an image of blocks. BC4 and BC5 hold data other than colors, so they have no sRGB variant.
-	bb::rhi::format block_image_format(block_format format, bool srgb) {
+	blitzllvm::runtime::rhi::format block_image_format(block_format format, bool srgb) {
 		switch (format) {
 		case block_format::bc1:
-			return srgb ? bb::rhi::format::bc1_srgb : bb::rhi::format::bc1;
+			return srgb ? blitzllvm::runtime::rhi::format::bc1_srgb : blitzllvm::runtime::rhi::format::bc1;
 		case block_format::bc2:
-			return srgb ? bb::rhi::format::bc2_srgb : bb::rhi::format::bc2;
+			return srgb ? blitzllvm::runtime::rhi::format::bc2_srgb : blitzllvm::runtime::rhi::format::bc2;
 		case block_format::bc3:
-			return srgb ? bb::rhi::format::bc3_srgb : bb::rhi::format::bc3;
+			return srgb ? blitzllvm::runtime::rhi::format::bc3_srgb : blitzllvm::runtime::rhi::format::bc3;
 		case block_format::bc4:
-			return bb::rhi::format::bc4;
+			return blitzllvm::runtime::rhi::format::bc4;
 		case block_format::bc5:
-			return bb::rhi::format::bc5;
+			return blitzllvm::runtime::rhi::format::bc5;
 		default:
-			return srgb ? bb::rhi::format::bc7_srgb : bb::rhi::format::bc7;
+			return srgb ? blitzllvm::runtime::rhi::format::bc7_srgb : blitzllvm::runtime::rhi::format::bc7;
 		}
 	}
 
-	void set_descriptor_sampler(gpu_image& image, bb::rhi::binding_group set, bb::rhi::sampler sampler) {
+	void set_descriptor_sampler(gpu_image& image, blitzllvm::runtime::rhi::binding_group set, blitzllvm::runtime::rhi::sampler sampler) {
 		flush(); // What was recorded may use the old sampler.
-		bb::rhi::wait_idle();
+		blitzllvm::runtime::rhi::wait_idle();
 		describe_image(set, image, sampler);
 		image.sampler = sampler;
 	}
 
-	void allocate_descriptor(bb::rhi::binding_group& set) {
-		set = bb::rhi::create_group(bb::rhi::group_kind::texture);
+	void allocate_descriptor(blitzllvm::runtime::rhi::binding_group& set) {
+		set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::texture);
 		// The bindings of the layers hold white (every shader that reads them needs something in them), until the white texture itself is made.
-		bb::rhi::binding_group white = g.sets[TEXTURE_WHITE_3D];
+		blitzllvm::runtime::rhi::binding_group white = g.sets[TEXTURE_WHITE_3D];
 		if (white && (white != set)) {
-			bb::rhi::copy_group_images(white, 1, set, 1, texture_layer_bindings - 1);
+			blitzllvm::runtime::rhi::copy_group_images(white, 1, set, 1, texture_layer_bindings - 1);
 		}
 	}
 
@@ -452,7 +453,7 @@ namespace bb::gfx {
 		const uint32_t w = image.width;
 		const uint32_t h = image.height;
 		const uint32_t layers = image.layers ? image.layers : 1;
-		if (image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
+		if (image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != blitzllvm::runtime::rhi::format::rgba8) && (image.format != blitzllvm::runtime::rhi::format::rgba8_srgb))) {
 			return false;
 		}
 		const bool was_stale = image.mips_stale;
@@ -480,7 +481,7 @@ namespace bb::gfx {
 			shares[layer] = coverage_of(current.data() + size_t(w) * h * 4 * layer, size_t(w) * h);
 		}
 		std::vector<uint8_t> chain;
-		std::vector<bb::rhi::buffer_image_copy> copies;
+		std::vector<blitzllvm::runtime::rhi::buffer_image_copy> copies;
 		uint32_t cw = w;
 		uint32_t ch = h;
 		for (uint32_t level = 1; level < image.mips; level++) {
@@ -498,7 +499,7 @@ namespace bb::gfx {
 					halve_layer(current.data() + size_t(cw) * ch * 4 * layer, cw, ch, out, true, image.srgb, image.premultiplied);
 					keep_coverage(out, size_t(nw) * nh, shares[layer], image.premultiplied);
 				}
-				bb::rhi::buffer_image_copy copy;
+				blitzllvm::runtime::rhi::buffer_image_copy copy;
 				copy.buffer_offset = chain.size();
 				copy.image.mip = level;
 				copy.image.layers = layers;
@@ -524,9 +525,9 @@ namespace bb::gfx {
 		}
 		memcpy(staging.mapped, chain.data(), chain.size());
 		begin_commands();
-		transition(image, bb::rhi::image_state::copy_dst);
-		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));
-		transition(image, bb::rhi::image_state::sampled);
+		transition(image, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));
+		transition(image, blitzllvm::runtime::rhi::image_state::sampled);
 		submit_commands();
 		rhi::destroy_buffer(staging);
 		return true;
@@ -635,9 +636,9 @@ namespace bb::gfx {
 		mapped = staging.mapped;
 		memcpy(mapped, pixels, size_t(size));
 
-		bb::rhi::image_usage usage = bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target;
+		blitzllvm::runtime::rhi::image_usage usage = blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target;
 		bool arrays = image.array_sets;
-		image = create_image(width, height, usage, wide ? bb::rhi::format::rgba16 : (srgb ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8), nullptr, mipmaps ? mip_count(width, height) : 1, layers);
+		image = create_image(width, height, usage, wide ? blitzllvm::runtime::rhi::format::rgba16 : (srgb ? blitzllvm::runtime::rhi::format::rgba8_srgb : blitzllvm::runtime::rhi::format::rgba8), nullptr, mipmaps ? mip_count(width, height) : 1, layers);
 		image.array_sets = arrays;
 		image.srgb = srgb;
 		image.coverage = coverage;
@@ -663,14 +664,14 @@ namespace bb::gfx {
 		}
 
 		begin_commands();
-		barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
-		bb::rhi::buffer_image_copy copy;
+		barrier(image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.image.layers = layers;
 		copy.w = width;
 		copy.h = height;
-		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
 		if (wide && (image.mips > 1)) {
-			std::vector<bb::rhi::buffer_image_copy> copies(levels);
+			std::vector<blitzllvm::runtime::rhi::buffer_image_copy> copies(levels);
 			uint64_t offset = 0;
 			for (uint32_t level = 0; level < levels; level++) {
 				uint32_t w = (width >> level) ? (width >> level) : 1;
@@ -682,12 +683,12 @@ namespace bb::gfx {
 				offset += uint64_t(w) * h * texel;
 			}
 			// The first copy above only covered level 0; the others come from the rest of the buffer.
-			bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
-			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-			image.layout = bb::rhi::image_state::sampled;
+			blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		} else if (coverage && (image.mips > 1)) {
 			// The levels that coverage_chain made, each with all of its layers.
-			std::vector<bb::rhi::buffer_image_copy> copies(levels);
+			std::vector<blitzllvm::runtime::rhi::buffer_image_copy> copies(levels);
 			uint64_t offset = 0;
 			for (uint32_t level = 0; level < levels; level++) {
 				uint32_t w = (width >> level) ? (width >> level) : 1;
@@ -699,14 +700,14 @@ namespace bb::gfx {
 				copies[level].h = h;
 				offset += uint64_t(w) * h * 4 * layers;
 			}
-			bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
-			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-			image.layout = bb::rhi::image_state::sampled;
+			blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data() + 1, levels - 1);
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		} else if (image.mips > 1) {
-			generate_mips(image, bb::rhi::image_state::copy_dst);
+			generate_mips(image, blitzllvm::runtime::rhi::image_state::copy_dst);
 		} else {
-			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-			image.layout = bb::rhi::image_state::sampled;
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		}
 		submit_commands();
 
@@ -720,7 +721,7 @@ namespace bb::gfx {
 	}
 
 	// Uploads RGBA pixels into a new image, and creates a descriptor set that samples it.
-	void upload_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, bb::rhi::sampler sampler, bool mipmaps, bool srgb, bool wide, uint32_t layers, bool streamable, bool coverage, bool premultiplied) {
+	void upload_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, const uint8_t* pixels, blitzllvm::runtime::rhi::sampler sampler, bool mipmaps, bool srgb, bool wide, uint32_t layers, bool streamable, bool coverage, bool premultiplied) {
 		// Streaming: where video memory is short, or one frame can not take the whole picture, the biggest levels wait (textures_stream_frame).
 		uint32_t drop = streamable ? streaming_initial_drop(width, height, layers, wide, mipmaps, uint64_t(width) * height * 4 * layers) : 0;
 		upload_pixels(image, width, height, pixels, mipmaps, srgb, wide, true, layers, drop, coverage, premultiplied);
@@ -729,8 +730,8 @@ namespace bb::gfx {
 		describe_image(set, image, sampler);
 	}
 
-	void create_format_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::format format, bb::rhi::sampler sampler, bool mipmaps, uint32_t layers) {
-		const bb::rhi::image_usage usage = bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target;
+	void create_format_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::format format, blitzllvm::runtime::rhi::sampler sampler, bool mipmaps, uint32_t layers) {
+		const blitzllvm::runtime::rhi::image_usage usage = blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target;
 		const bool arrays = image.array_sets;
 		image = create_image(width, height, usage, format, nullptr, mipmaps ? mip_count(width, height) : 1, layers);
 		image.array_sets = arrays;
@@ -738,11 +739,11 @@ namespace bb::gfx {
 		if (image.image) {
 			// What CreateTexture starts with: black and opaque, every level and layer.
 			begin_commands();
-			barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
 			const vector4 black = {0, 0, 0, 1};
-			bb::rhi::clear_image(uint64_t(image.image), black, image.mips, layers);
-			barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-			image.layout = bb::rhi::image_state::sampled;
+			blitzllvm::runtime::rhi::clear_image(uint64_t(image.image), black, image.mips, layers);
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			submit_commands();
 		}
 		image.width = width;
@@ -751,29 +752,29 @@ namespace bb::gfx {
 		describe_image(set, image, sampler);
 	}
 
-	void create_depth_texture(gpu_image& image, bb::rhi::binding_group& set, uint32_t width, uint32_t height, bb::rhi::sampler sampler) {
+	void create_depth_texture(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::sampler sampler) {
 		const bool arrays = image.array_sets;
-		image = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, bb::rhi::format::d32f);
+		image = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
 		image.array_sets = arrays;
 		image.sampler = sampler;
 		if (image.image) {
 			// What a camera clears it to: the far plane (0, the depth is reversed).
 			begin_commands();
-			barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::depth_target, true);
-			bb::rhi::pass_desc pass;
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::depth_target, true);
+			blitzllvm::runtime::rhi::pass_desc pass;
 			pass.has_depth = true;
 			pass.depth.view = image.target_view ? image.target_view : image.view;
-			pass.depth.load = bb::rhi::load_op::clear;
+			pass.depth.load = blitzllvm::runtime::rhi::load_op::clear;
 			pass.depth.clear[0] = 0.0f;
 			pass.width = width;
 			pass.height = height;
 			pass.viewport[2] = float(width);
 			pass.viewport[3] = float(height);
 			pass.scissor = {0, 0, int32_t(width), int32_t(height)};
-			bb::rhi::begin_pass(pass);
-			bb::rhi::end_pass();
-			barrier(image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::sampled, true);
-			image.layout = bb::rhi::image_state::sampled;
+			blitzllvm::runtime::rhi::begin_pass(pass);
+			blitzllvm::runtime::rhi::end_pass();
+			barrier(image.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::sampled, true);
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			submit_commands();
 		}
 		image.width = width;
@@ -782,7 +783,7 @@ namespace bb::gfx {
 		describe_image(set, image, sampler);
 	}
 
-	bb::rhi::sampler texture_sampler(int flags) {
+	blitzllvm::runtime::rhi::sampler texture_sampler(int flags) {
 		bool clamp = (flags & TEXTURE_CLAMP_U) || (flags & TEXTURE_CLAMP_V);
 		if (flags & TEXTURE_POINT) {
 			if (flags & TEXTURE_MIPMAPS) {
@@ -796,8 +797,8 @@ namespace bb::gfx {
 		return clamp ? g.sampler_clamp : g.sampler_repeat;
 	}
 
-	bb::rhi::sampler_desc sampler_desc_of(sampler_entry const & s) {
-		using namespace bb::rhi;
+	blitzllvm::runtime::rhi::sampler_desc sampler_desc_of(sampler_entry const & s) {
+		using namespace blitzllvm::runtime::rhi;
 		static const filter filters[2] = {filter::nearest, filter::linear};
 		static const wrap modes[4] = {wrap::repeat, wrap::mirror, wrap::clamp, wrap::border};
 		sampler_desc d;
@@ -816,15 +817,15 @@ namespace bb::gfx {
 	}
 
 	// The sampler of a tile of an atlas with a gutter: clamped, and not going further down the mip levels than the gutter keeps clean.
-	bb::rhi::sampler atlas_sampler(bool point, int max_lod) {
+	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int max_lod) {
 		max_lod = max_lod < 0 ? 0 : (max_lod > 15 ? 15 : max_lod);
-		bb::rhi::sampler_desc d;
-		d.min = d.mag = d.mip = point ? bb::rhi::filter::nearest : bb::rhi::filter::linear;
+		blitzllvm::runtime::rhi::sampler_desc d;
+		d.min = d.mag = d.mip = point ? blitzllvm::runtime::rhi::filter::nearest : blitzllvm::runtime::rhi::filter::linear;
 		d.lod_max = float(max_lod);
-		return bb::rhi::get_sampler(d);
+		return blitzllvm::runtime::rhi::get_sampler(d);
 	}
 
-	static void upload_blocks(gpu_image& image, picture const & p, bb::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb, bool remember, uint32_t drop = 0) {
+	static void upload_blocks(gpu_image& image, picture const & p, blitzllvm::runtime::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb, bool remember, uint32_t drop = 0) {
 		srgb = srgb && (p.block != block_format::bc4) && (p.block != block_format::bc5);
 		// The levels the file has are used as they are, when mip maps are wanted.
 		uint32_t levels = mipmaps ? uint32_t(p.mips) : 1;
@@ -847,16 +848,16 @@ namespace bb::gfx {
 		memcpy(mapped, p.blocks + skipped, size_t(size));
 
 		// One channel is shown as grey, and alpha is 1 where the file has none to use.
-		bb::rhi::swizzle mapping;
+		blitzllvm::runtime::rhi::swizzle mapping;
 		if (p.block == block_format::bc4) {
-			mapping.g = mapping.b = bb::rhi::channel::r;
+			mapping.g = mapping.b = blitzllvm::runtime::rhi::channel::r;
 			opaque = true;
 		}
 		if (opaque) {
-			mapping.a = bb::rhi::channel::one;
+			mapping.a = blitzllvm::runtime::rhi::channel::one;
 		}
 		bool arrays = image.array_sets;
-		image = create_image(first_width, first_height, bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source, block_image_format(p.block, srgb), &mapping, levels);
+		image = create_image(first_width, first_height, blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source, block_image_format(p.block, srgb), &mapping, levels);
 		image.array_sets = arrays;
 		image.srgb = srgb;
 		image.block = p.block;
@@ -883,15 +884,15 @@ namespace bb::gfx {
 		}
 
 		begin_commands();
-		barrier(image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
-		std::vector<bb::rhi::buffer_image_copy> copies(levels);
+		barrier(image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		std::vector<blitzllvm::runtime::rhi::buffer_image_copy> copies(levels);
 		uint64_t offset = 0;
 		for (uint32_t level = 0; level < levels; level++) {
 			uint32_t w = first_width >> level;
 			uint32_t h = first_height >> level;
 			w = w ? w : 1;
 			h = h ? h : 1;
-			bb::rhi::buffer_image_copy& copy = copies[level];
+			blitzllvm::runtime::rhi::buffer_image_copy& copy = copies[level];
 			copy.buffer_offset = offset;
 			copy.row_length = (w + 3) / 4 * 4;
 			copy.image.mip = level;
@@ -899,9 +900,9 @@ namespace bb::gfx {
 			copy.h = h;
 			offset += block_bytes(p.block, int(w), int(h));
 		}
-		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), levels);
-		barrier(image.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
-		image.layout = bb::rhi::image_state::sampled;
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), levels);
+		barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+		image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		submit_commands();
 
 		rhi::destroy_buffer(staging);
@@ -909,7 +910,7 @@ namespace bb::gfx {
 		image.height = whole_height;
 	}
 
-	void upload_compressed(gpu_image& image, bb::rhi::binding_group& set, picture const & p, bb::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb, bool streamable) {
+	void upload_compressed(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, picture const & p, blitzllvm::runtime::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb, bool streamable) {
 		uint32_t drop = (streamable && mipmaps && (p.mips > 1)) ? streaming_initial_drop(uint32_t(p.width), uint32_t(p.height), 1, false, true, block_bytes(p.block, p.width, p.height)) : 0;
 		upload_blocks(image, p, sampler, opaque, mipmaps, srgb, true, drop);
 		allocate_descriptor(set);
@@ -922,8 +923,8 @@ namespace bb::gfx {
 		}
 		image_recipe* recipe = img.recipe;
 		image_spill_scope spill(recipe->may_spill); // As it was made the first time.
-		bb::rhi::image_state layout = img.layout;
-		bb::rhi::sampler sampler = img.sampler;
+		blitzllvm::runtime::rhi::image_state layout = img.layout;
+		blitzllvm::runtime::rhi::sampler sampler = img.sampler;
 		uint32_t width = img.width;
 		uint32_t height = img.height;
 		gpu_image fresh;
@@ -950,17 +951,17 @@ namespace bb::gfx {
 			break;
 		}
 		case image_recipe::content::blank: {
-			bool depth = (recipe->format == bb::rhi::format::d32f);
+			bool depth = (recipe->format == blitzllvm::runtime::rhi::format::d32f);
 			fresh = create_image_again(*recipe);
-			if (fresh.image && (layout != bb::rhi::image_state::undefined)) {
+			if (fresh.image && (layout != blitzllvm::runtime::rhi::image_state::undefined)) {
 				// Nothing is in it, so it starts out clear.
 				begin_commands();
-				barrier(fresh.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst, depth);
+				barrier(fresh.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst, depth);
 				if (!depth) {
 					const vector4 clear = {0, 0, 0, 0};
-					bb::rhi::clear_image(uint64_t(fresh.image), clear, recipe->mips, recipe->layers);
+					blitzllvm::runtime::rhi::clear_image(uint64_t(fresh.image), clear, recipe->mips, recipe->layers);
 				}
-				barrier(fresh.image, bb::rhi::image_state::copy_dst, layout, depth);
+				barrier(fresh.image, blitzllvm::runtime::rhi::image_state::copy_dst, layout, depth);
 				fresh.layout = layout;
 				submit_commands();
 			}
@@ -988,7 +989,7 @@ namespace bb::gfx {
 	}
 
 	// Turns an image of 10 bits per channel into RGBA8, for what draws to it or reads it as bytes.
-	void ensure_color_image(gpu_image& image, bb::rhi::binding_group set) {
+	void ensure_color_image(gpu_image& image, blitzllvm::runtime::rhi::binding_group set) {
 		if (image.recipe && image.recipe->drop) {
 			restore_resident(image, set); // Streaming left levels out: what reads or draws to the image needs all of it.
 		}
@@ -1004,12 +1005,12 @@ namespace bb::gfx {
 		mapped = staging.mapped;
 
 		begin_commands();
-		transition(image, bb::rhi::image_state::copy_src);
-		bb::rhi::buffer_image_copy copy;
+		transition(image, blitzllvm::runtime::rhi::image_state::copy_src);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.row_length = (image.width + 3) / 4 * 4;
 		copy.w = image.width;
 		copy.h = image.height;
-		bb::rhi::copy_image_to_buffer(uint64_t(image.image), uint64_t(staging.vk), &copy, 1);
+		blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(image.image), uint64_t(staging.vk), &copy, 1);
 		submit_commands();
 
 		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(image.width) * image.height * 4));
@@ -1021,7 +1022,7 @@ namespace bb::gfx {
 			}
 		}
 
-		bb::rhi::sampler sampler = image.sampler;
+		blitzllvm::runtime::rhi::sampler sampler = image.sampler;
 		uint32_t width = image.width;
 		uint32_t height = image.height;
 		bool mipmaps = image.mips > 1; // Only the first level was read, the others are made from it.
@@ -1044,28 +1045,28 @@ namespace bb::gfx {
 	// precision floats. 16 is R5G6B5, 15 is A1R5G5B5 and 12 is R4G4B4A4, which 3D drawing and 2D drawing fill with the precision they have.
 	// 8 is a palette of 256 colors (GraphicsPalette): the buffer is RGBA8 as it is drawn to, and what is shown and read is the nearest color
 	// of the palette. 0 is what the original takes to be the best the display has, which is 32.
-	bb::rhi::format pick_buffer_format(int depth, int& actual) {
+	blitzllvm::runtime::rhi::format pick_buffer_format(int depth, int& actual) {
 		struct choice {
 			int depth;
-			bb::rhi::format format;
+			blitzllvm::runtime::rhi::format format;
 		};
 
 		static const choice choices[] = {
-			{64,  bb::rhi::format::rgba16f},
-            {32,    bb::rhi::format::rgba8},
-            {30,  bb::rhi::format::a2bgr10},
-            {16,   bb::rhi::format::r5g6b5},
-            {15, bb::rhi::format::a1r5g5b5},
-            {15, bb::rhi::format::r5g5b5a1},
-            {12, bb::rhi::format::r4g4b4a4},
-            {12, bb::rhi::format::b4g4r4a4},
+			{64,  blitzllvm::runtime::rhi::format::rgba16f},
+            {32,    blitzllvm::runtime::rhi::format::rgba8},
+            {30,  blitzllvm::runtime::rhi::format::a2bgr10},
+            {16,   blitzllvm::runtime::rhi::format::r5g6b5},
+            {15, blitzllvm::runtime::rhi::format::a1r5g5b5},
+            {15, blitzllvm::runtime::rhi::format::r5g5b5a1},
+            {12, blitzllvm::runtime::rhi::format::r4g4b4a4},
+            {12, blitzllvm::runtime::rhi::format::b4g4r4a4},
 		};
 		int wanted = depth;
 		if (depth == 0) {
 			wanted = 32;
 		} else if (depth == 8) {
 			actual = 8;
-			return bb::rhi::format::rgba8;
+			return blitzllvm::runtime::rhi::format::rgba8;
 		} else if ((depth != 12) && (depth != 15) && (depth != 16) && (depth != 24) && (depth != 30) && (depth != 32) && (depth != 64)) {
 			fprintf(stderr, "warning: Graphics: the depth %d is not 8, 12, 15, 16, 24, 30, 32 or 64, so 32 is used.\n", depth);
 			wanted = 32;
@@ -1076,7 +1077,7 @@ namespace bb::gfx {
 			if (c.depth > wanted) {
 				continue; // A smaller depth is what is left when the larger ones are not available.
 			}
-			if (bb::rhi::format_fits_buffers(c.format)) {
+			if (blitzllvm::runtime::rhi::format_fits_buffers(c.format)) {
 				if (c.depth != wanted) {
 					fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so %d is used.\n", wanted, c.depth);
 				}
@@ -1086,7 +1087,7 @@ namespace bb::gfx {
 		}
 		fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so 32 is used.\n", wanted);
 		actual = 32;
-		return bb::rhi::format::rgba8;
+		return blitzllvm::runtime::rhi::format::rgba8;
 	}
 
 	void create_buffers(uint32_t width, uint32_t height) {
@@ -1094,14 +1095,14 @@ namespace bb::gfx {
 		g.height = height;
 		image_spill_scope strict(false, true); // The buffers of the window come before textures: those without flag 256 make room if they have to.
 		for (int i = 0; i < 2; i++) {
-			g.buffers[i] = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_copy_source | bb::rhi::image_copy_destination | bb::rhi::image_sampled, g.buffer_format); // Sampled for the gamma pass.
+			g.buffers[i] = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_sampled, g.buffer_format); // Sampled for the gamma pass.
 		}
 
 		// Both buffers start out black, and stay in the attachment layout between uses.
 		begin_commands();
 		for (int i = 0; i < 2; i++) {
-			barrier(g.buffers[i].image, bb::rhi::image_state::undefined, bb::rhi::image_state::color_target);
-			g.buffers[i].layout = bb::rhi::image_state::color_target;
+			barrier(g.buffers[i].image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
+			g.buffers[i].layout = blitzllvm::runtime::rhi::image_state::color_target;
 		}
 		submit_commands();
 		g.op_count = 0;
@@ -1193,14 +1194,14 @@ namespace bb::gfx {
 		int w = 0;
 		int h = 0;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
-		bb::rhi::swapchain_desc desc;
+		blitzllvm::runtime::rhi::swapchain_desc desc;
 		desc.surface = uint64_t(s.surface);
 		desc.width = uint32_t(w);
 		desc.height = uint32_t(h);
 		desc.vsync = s.vsync;
 		desc.own_thread = (s.show != nullptr);
 		desc.hdr = hdr_wanted(s);
-		if (bb::rhi::create_swapchain(s.chain, desc)) {
+		if (blitzllvm::runtime::rhi::create_swapchain(s.chain, desc)) {
 			s.resized = false;
 			hdr_swapchain_made(s);
 		}
@@ -1208,7 +1209,7 @@ namespace bb::gfx {
 
 	void destroy_swapchain(surface_state& s) {
 		gpu_idle();
-		bb::rhi::destroy_swapchain(s.chain);
+		blitzllvm::runtime::rhi::destroy_swapchain(s.chain);
 	}
 
 	void create_swapchain() {
@@ -1277,7 +1278,7 @@ namespace bb::gfx {
 	void video_memory_exhausted(const char* what, uint64_t size) {
 		uint64_t used;
 		uint64_t total;
-		bb::rhi::memory_budget(used, total);
+		blitzllvm::runtime::rhi::memory_budget(used, total);
 		double mb = 1.0 / (1024.0 * 1024.0);
 		char message[256];
 		snprintf(message, sizeof(message), "out of video memory: %s needs %.1f MB, but only %.1f of %.1f MB are free. Use fewer or smaller textures, or a lower resolution.", what, double(size) * mb, double(total > used ? total - used : 0) * mb, double(total) * mb);
@@ -1291,7 +1292,7 @@ namespace bb::gfx {
 		auto free_bytes = []() {
 			uint64_t used;
 			uint64_t total;
-			bb::rhi::memory_budget(used, total);
+			blitzllvm::runtime::rhi::memory_budget(used, total);
 			return total > used ? total - used : uint64_t(0);
 		};
 		if (free_bytes() >= needed) {
@@ -1301,7 +1302,7 @@ namespace bb::gfx {
 			// A backend that does not know how much video memory there is (OpenGL without an extension for it) says 0 of 0. Nothing is evicted on a guess.
 			uint64_t used;
 			uint64_t total;
-			bb::rhi::memory_budget(used, total);
+			blitzllvm::runtime::rhi::memory_budget(used, total);
 			if (!total) {
 				return true;
 			}
@@ -1322,7 +1323,7 @@ namespace bb::gfx {
 		static uint64_t last_size = 0;
 		static int last_oit = -1;
 		static int last_aa = -1;
-		if (!bb::rhi::has_device() || evicting || g.headless || !g.width || !g.height) {
+		if (!blitzllvm::runtime::rhi::has_device() || evicting || g.headless || !g.width || !g.height) {
 			return;
 		}
 		uint64_t pixels = uint64_t(g.width) * g.height;
@@ -1348,7 +1349,7 @@ namespace bb::gfx {
 	void create_device_resources() {
 		// Descriptors, sampler and pipelines
 		{
-			using namespace bb::rhi;
+			using namespace blitzllvm::runtime::rhi;
 			sampler_desc d; // Nearest, clamped, the first level only.
 			g.sampler = get_sampler(d);
 
@@ -1378,19 +1379,19 @@ namespace bb::gfx {
 		}
 
 		// Scale for the vertices, mask color for the fragments.
-		bb::rhi::layout_desc flat;
-		flat.sets[0] = bb::rhi::group_kind::texture;
+		blitzllvm::runtime::rhi::layout_desc flat;
+		flat.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
 		flat.set_count = 1;
 		flat.push_size = 32;
-		flat.push_stages = bb::rhi::stage_vertex | bb::rhi::stage_fragment;
-		g.layout = bb::rhi::get_layout(flat);
+		flat.push_stages = blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment;
+		g.layout = blitzllvm::runtime::rhi::get_layout(flat);
 
 		g.buffer_format = pick_buffer_format(g.requested_depth, g.buffer_depth);
 
-		bb::rhi::shader vs = create_shader_source("draw2d.bbs", 'v');
-		bb::rhi::shader fs = create_shader_source("draw2d.bbs", 'f');
-		g.triangles = create_flat_pipeline(vs, fs, bb::rhi::topology::triangles, g.layout);
-		g.lines = create_flat_pipeline(vs, fs, bb::rhi::topology::lines, g.layout);
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("draw2d.bbs", 'v');
+		blitzllvm::runtime::rhi::shader fs = create_shader_source("draw2d.bbs", 'f');
+		g.triangles = create_flat_pipeline(vs, fs, blitzllvm::runtime::rhi::topology::triangles, g.layout);
+		g.lines = create_flat_pipeline(vs, fs, blitzllvm::runtime::rhi::topology::lines, g.layout);
 		destroy_shader(vs);
 		destroy_shader(fs);
 
@@ -1400,7 +1401,7 @@ namespace bb::gfx {
 		create_texture(TEXTURE_WHITE_3D, 1, 1, white);
 		for (uint32_t k = 1; k < texture_layer_bindings; k++) {
 			// Every set made from now on takes the bindings of the layers from the white one (see allocate_descriptor), which has them from itself.
-			bb::rhi::copy_group_images(g.sets[TEXTURE_WHITE_3D], 0, g.sets[TEXTURE_WHITE_3D], k, 1);
+			blitzllvm::runtime::rhi::copy_group_images(g.sets[TEXTURE_WHITE_3D], 0, g.sets[TEXTURE_WHITE_3D], k, 1);
 		}
 
 		constexpr uint32_t atlas_w = font_columns * BB_FONT_WIDTH;
@@ -1435,8 +1436,8 @@ namespace bb::gfx {
 	}
 } // namespace bb::gfx
 
-namespace bb::rhi {
+namespace blitzllvm::runtime::rhi {
 	bool sampler_desc::operator==(const sampler_desc& o) const {
 		return (min == o.min) && (mag == o.mag) && (mip == o.mip) && (address[0] == o.address[0]) && (address[1] == o.address[1]) && (address[2] == o.address[2]) && (anisotropy == o.anisotropy) && (memcmp(border.data(), o.border.data(), sizeof(border)) == 0) && (lod_bias == o.lod_bias) && (lod_min == o.lod_min) && (lod_max == o.lod_max);
 	}
-} // namespace bb::rhi
+} // namespace blitzllvm::runtime::rhi

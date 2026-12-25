@@ -64,20 +64,20 @@ namespace bb::gfx {
 
 	/** A shader of code/runtime/shaders, which the backend compiles from source (or finds in the shader cache): the file, the stage ('v', 'f' or 'c'), and
 	 * "#define NAME VALUE" lines that pick a variant (or null). Destroyed with destroy_shader. */
-	bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);
+	blitzllvm::runtime::rhi::shader create_shader_source(const char* name, char stage, const char* defines = nullptr);
 	/** create_shader_source with the code of a custom shader (LoadShader, CreateShader) where the shader takes it (shader_text::build): a
 	 * shader of 0 if it does not compile, and then log has what the compiler said. */
-	bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log);
-	void destroy_shader(bb::rhi::shader shader);
+	blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log);
+	void destroy_shader(blitzllvm::runtime::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
-	bb::rhi::format pick_buffer_format(int depth, int& actual);
+	blitzllvm::runtime::rhi::format pick_buffer_format(int depth, int& actual);
 	/** The pipeline of a pass over a whole image that replaces what is there (one triangle that covers the target, no vertices), drawing to an image of the format. */
-	bb::rhi::pipeline create_flat_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::topology topology, bb::rhi::pipeline_layout layout);
-	bb::rhi::pipeline create_fullscreen_pipeline(bb::rhi::shader vs, bb::rhi::shader fs, bb::rhi::pipeline_layout layout, bb::rhi::format format);
+	blitzllvm::runtime::rhi::pipeline create_flat_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::topology topology, blitzllvm::runtime::rhi::pipeline_layout layout);
+	blitzllvm::runtime::rhi::pipeline create_fullscreen_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::pipeline_layout layout, blitzllvm::runtime::rhi::format format);
 	/** Records the copy of a rectangle between two images that are in the transfer layouts. Images of different depths are converted on the way. */
 	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer = 0, uint32_t to_layer = 0, uint32_t from_level = 0, uint32_t to_level = 0);
-	void write_descriptor(bb::rhi::binding_group set, uint64_t view, bb::rhi::sampler sampler);
-	void allocate_descriptor(bb::rhi::binding_group& set);
+	void write_descriptor(blitzllvm::runtime::rhi::binding_group set, uint64_t view, blitzllvm::runtime::rhi::sampler sampler);
+	void allocate_descriptor(blitzllvm::runtime::rhi::binding_group& set);
 
 	// Where the buffer is shown in an area of the given size: all of it in a window, in a fullscreen window the largest
 	// part with the aspect ratio of the buffer, centered. The rest is black.
@@ -164,21 +164,21 @@ namespace bb::gfx {
 	void forget_recorded();
 
 	/** The sampler for a texture with these flags: repeating or clamped, and with the levels of mip maps (flag 8) or without. */
-	bb::rhi::sampler texture_sampler(int flags);
+	blitzllvm::runtime::rhi::sampler texture_sampler(int flags);
 	/** The Vulkan sampler for the settings of a sampler of CreateSampler, with the values kept inside what the device can do. */
 	/** The description of a sampler of CreateSampler. */
-	bb::rhi::sampler_desc sampler_desc_of(sampler_entry const & s);
+	blitzllvm::runtime::rhi::sampler_desc sampler_desc_of(sampler_entry const & s);
 	/** Gives the group of an image or a texture back to the pool it came from. */
-	void free_group(bb::rhi::binding_group group);
+	void free_group(blitzllvm::runtime::rhi::binding_group group);
 	/** Makes the set of an image read it through this sampler. Waits until the GPU is done with the old one. */
-	void set_descriptor_sampler(gpu_image& image, bb::rhi::binding_group set, bb::rhi::sampler sampler);
-	bb::rhi::sampler atlas_sampler(bool point, int max_lod);
+	void set_descriptor_sampler(gpu_image& image, blitzllvm::runtime::rhi::binding_group set, blitzllvm::runtime::rhi::sampler sampler);
+	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int max_lod);
 	/** Makes the levels below the first of a texture again, if something was drawn to it since. Expects an open command buffer. */
 	void refresh_mips(gpu_image& image);
 	// Before a scene, where the GPU can't make them (g.can.compute_coverage): masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).
 	void refresh_coverage_mips();
 	/** Backend: fills every level below the first from the one above it. All levels are in the state from, and can be sampled afterwards. Expects open commands. */
-	void generate_mips(gpu_image& image, bb::rhi::image_state from);
+	void generate_mips(gpu_image& image, blitzllvm::runtime::rhi::image_state from);
 	/** Backend: an image as its recipe describes it, with nothing in it (for images that are made again after a lost device). */
 	gpu_image create_image_again(const image_recipe& recipe);
 	/** What a new device starts out with, whatever the backend: samplers, the 2D pipelines, the white and font textures, the 2D vertex buffers and the 3D parts. The backend calls it once its device is made. */
@@ -186,5 +186,5 @@ namespace bb::gfx {
 	/** Turns a compressed image into an RGBA one, which can be drawn to. Does nothing for the others. */
 	/** Whether textures of RGBA16 can be sampled, filtered and drawn to, which LoadTexture of a file with more than 8 bits per channel needs. */
 	bool wide_supported();
-	void ensure_color_image(gpu_image& image, bb::rhi::binding_group set);
+	void ensure_color_image(gpu_image& image, blitzllvm::runtime::rhi::binding_group set);
 } // namespace bb::gfx

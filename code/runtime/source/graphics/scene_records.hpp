@@ -20,7 +20,7 @@ namespace bb::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// 3D
 	////////////////////////////////////////////////////////////////////////////
-	constexpr bb::rhi::format depth_format = bb::rhi::format::d32f;
+	constexpr blitzllvm::runtime::rhi::format depth_format = blitzllvm::runtime::rhi::format::d32f;
 
 	// The lights a camera knows of, which each draw picks eight of (the last place is a light that is off, for what is
 	// left over). Matches BB_MAX_LIGHTS in shaders/scene_3d.bbs.
@@ -43,13 +43,13 @@ namespace bb::gfx {
 		std::string code; // What the program wrote.
 		std::string defines; // "#define NAME VALUE" lines from the defines of LoadShader and CreateShader.
 		// The vertex shader, and the fragment shaders that can and cannot discard.
-		bb::rhi::shader vs;
-		bb::rhi::shader fs;
-		bb::rhi::shader fs_solid;
-		bb::rhi::shader vs_wide; // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
+		blitzllvm::runtime::rhi::shader vs;
+		blitzllvm::runtime::rhi::shader fs;
+		blitzllvm::runtime::rhi::shader fs_solid;
+		blitzllvm::runtime::rhi::shader vs_wide; // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
 		bool wide_failed = false; // It did not compile (said once): those lines use the built-in shader.
-		std::map<std::string, bb::rhi::shader> fragments; // The fragment shaders of order-independent transparency, by their defines.
-		std::map<uint64_t, bb::rhi::pipeline> pipelines; // See user_pipeline_3d in scene/render/pipelines_3d.cpp.
+		std::map<std::string, blitzllvm::runtime::rhi::shader> fragments; // The fragment shaders of order-independent transparency, by their defines.
+		std::map<uint64_t, blitzllvm::runtime::rhi::pipeline> pipelines; // See user_pipeline_3d in scene/render/pipelines_3d.cpp.
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
 		int32_t parent = 0;
 		std::vector<blitzllvm::runtime::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
@@ -209,18 +209,18 @@ namespace bb::gfx {
 		int texture; // Handle, 0 for none.
 		uintptr_t texture_set; // What the handle is bound as (its descriptor set), which is what draws are grouped by: handles that share one are the same state.
 		uint32_t layer_group; // The textures of the layers after the first as a group (the number plus 1 of an entry of the groups of layers), 0 if there are none. Draws with another group are another state.
-		bb::rhi::pipeline pipeline;
+		blitzllvm::runtime::rhi::pipeline pipeline;
 		uint8_t cull; // 0 none, 1 the back faces, 2 the front faces (as seen without a mirror).
 		bool depth_test;
 		bool depth_write;
-		bb::rhi::compare depth_compare; // Of the depth test, for the backend (the depth is reversed): SetEntityDepthTest, or the camera's.
+		blitzllvm::runtime::rhi::compare depth_compare; // Of the depth test, for the backend (the depth is reversed): SetEntityDepthTest, or the camera's.
 		bool uses_color; // The pipeline blends with the blend color (a custom blend), which is blend_color.
 		float depth; // Distance in front of the camera of the entity, which orders what is see-through.
 		bool unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
 		uint32_t blend_color; // SetEntityBlendColor or SetBrushBlendColor as bytes (red lowest), 0 for draws that don't use it.
 		vector4 screen; // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool oit; // Blended by the pass of order-independent transparency (see graphics/oit.cpp), with the pipeline of its blend mode in oit3d.
-		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
+		blitzllvm::runtime::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		// SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
 		float bias;
 		float slope;

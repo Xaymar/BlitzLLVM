@@ -34,29 +34,29 @@ namespace bb::gfx::oit {
 		// The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
 		gpu_image peel_color;
 		gpu_image peel_depth[2];
-		bb::rhi::image_state peel_depth_layout[2] = {bb::rhi::image_state::undefined, bb::rhi::image_state::undefined};
-		bb::rhi::binding_group peel_depth_set[2] = {};
-		bb::rhi::image_state slot_depth_layout = bb::rhi::image_state::undefined;
+		blitzllvm::runtime::rhi::image_state peel_depth_layout[2] = {blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::undefined};
+		blitzllvm::runtime::rhi::binding_group peel_depth_set[2] = {};
+		blitzllvm::runtime::rhi::image_state slot_depth_layout = blitzllvm::runtime::rhi::image_state::undefined;
 		gpu_image images[5]; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
-		bb::rhi::binding_group set;
+		blitzllvm::runtime::rhi::binding_group set;
 		uint32_t width = 0;
 		uint32_t height = 0;
 	};
 
 	static constexpr uint32_t max_sizes = 4;
 	static image_set cache[max_sizes];
-	static bb::rhi::pipeline_layout layout;
-	static std::map<bb::rhi::format, bb::rhi::pipeline[7]> composites;
-	static bb::rhi::pipeline_layout layout3d_moments;
+	static blitzllvm::runtime::rhi::pipeline_layout layout;
+	static std::map<blitzllvm::runtime::rhi::format, blitzllvm::runtime::rhi::pipeline[7]> composites;
+	static blitzllvm::runtime::rhi::pipeline_layout layout3d_moments;
 
-	static constexpr bb::rhi::format formats[5] = {bb::rhi::format::rgba16f, bb::rhi::format::r32f, bb::rhi::format::rgba16f, bb::rhi::format::rgba16f, bb::rhi::format::rgba32f};
+	static constexpr blitzllvm::runtime::rhi::format formats[5] = {blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::r32f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba32f};
 
 	// The layout of the passes over the picture: they read the group of the sums.
 	static void create_set_layout() {
-		bb::rhi::layout_desc desc;
-		desc.sets[0] = bb::rhi::group_kind::images8;
+		blitzllvm::runtime::rhi::layout_desc desc;
+		desc.sets[0] = blitzllvm::runtime::rhi::group_kind::images8;
 		desc.set_count = 1;
-		layout = bb::rhi::get_layout(desc);
+		layout = blitzllvm::runtime::rhi::get_layout(desc);
 	}
 
 	static image_set& images_for(uint32_t width, uint32_t height) {
@@ -70,27 +70,27 @@ namespace bb::gfx::oit {
 				continue;
 			}
 			create_set_layout();
-			entry.set = bb::rhi::create_group(bb::rhi::group_kind::images8);
+			entry.set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::images8);
 			for (uint32_t i = 0; i < 5; i++) {
 				// The slots take their share out of the sums, which half floats are too coarse for.
-				entry.images[i] = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, ((i == 0) && (oit_slots() || (asked == 5))) ? bb::rhi::format::rgba32f : (formats[i]));
-				bb::rhi::set_group_image(entry.set, i, uint64_t(entry.images[i].view), g.sampler_point_clamp);
+				entry.images[i] = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, ((i == 0) && (oit_slots() || (asked == 5))) ? blitzllvm::runtime::rhi::format::rgba32f : (formats[i]));
+				blitzllvm::runtime::rhi::set_group_image(entry.set, i, uint64_t(entry.images[i].view), g.sampler_point_clamp);
 			}
 			if (uint32_t slots = oit_slots()) {
-				entry.slot_color = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, bb::rhi::format::rgba16f, nullptr, 1, 1, slots);
-				entry.slot_depth = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, bb::rhi::format::d32f, nullptr, 1, 1, slots);
-				entry.slot_weight = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, bb::rhi::format::rgba16f, nullptr, 1, 1, slots);
-				bb::rhi::set_group_image(entry.set, 5, uint64_t(entry.slot_color.view), g.sampler_point_clamp);
-				bb::rhi::set_group_image(entry.set, 6, uint64_t(entry.slot_depth.view), g.sampler_point_clamp, true);
-				bb::rhi::set_group_image(entry.set, 7, uint64_t(entry.slot_weight.view), g.sampler_point_clamp);
+				entry.slot_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f, nullptr, 1, 1, slots);
+				entry.slot_depth = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f, nullptr, 1, 1, slots);
+				entry.slot_weight = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f, nullptr, 1, 1, slots);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, uint64_t(entry.slot_color.view), g.sampler_point_clamp);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 6, uint64_t(entry.slot_depth.view), g.sampler_point_clamp, true);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 7, uint64_t(entry.slot_weight.view), g.sampler_point_clamp);
 			}
 			if (asked == 5) {
-				entry.peel_color = create_image(width, height, bb::rhi::image_color_target | bb::rhi::image_sampled, bb::rhi::format::rgba16f);
-				bb::rhi::set_group_image(entry.set, 5, uint64_t(entry.peel_color.view), g.sampler_point_clamp);
+				entry.peel_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, uint64_t(entry.peel_color.view), g.sampler_point_clamp);
 				for (int i = 0; i < 2; i++) {
-					entry.peel_depth[i] = create_image(width, height, bb::rhi::image_depth_target | bb::rhi::image_sampled, bb::rhi::format::d32f);
-					entry.peel_depth_set[i] = bb::rhi::create_group(bb::rhi::group_kind::texture);
-					bb::rhi::set_group_image(entry.peel_depth_set[i], 0, uint64_t(entry.peel_depth[i].view), g.sampler_clamp, true);
+					entry.peel_depth[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
+					entry.peel_depth_set[i] = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::texture);
+					blitzllvm::runtime::rhi::set_group_image(entry.peel_depth_set[i], 0, uint64_t(entry.peel_depth[i].view), g.sampler_clamp, true);
 				}
 			}
 			entry.width = width;
@@ -101,14 +101,14 @@ namespace bb::gfx::oit {
 	}
 
 	// The passes over the picture for a target of the format: blend state is what makes each put its sums on it.
-	static bb::rhi::pipeline* composites_for(bb::rhi::format format) {
+	static blitzllvm::runtime::rhi::pipeline* composites_for(blitzllvm::runtime::rhi::format format) {
 		auto found = composites.find(format);
 		if (found != composites.end()) {
 			return found->second;
 		}
 		create_set_layout();
-		bb::rhi::pipeline* made = composites[format];
-		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		blitzllvm::runtime::rhi::pipeline* made = composites[format];
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		const bool eight = (oit_slots() == 8);
 		// The shader of each mode: the four composites, the resolve of the slots, a layer of depth peeling and the accumulated layers.
 		const char* files[7] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs"};
@@ -117,8 +117,8 @@ namespace bb::gfx::oit {
 			if (((mode == 4) && !oit_slots()) || ((mode >= 5) && !oit_peel())) {
 				continue;
 			}
-			bb::rhi::shader fs = create_shader_source(files[mode], 'f', defines[mode]);
-			bb::rhi::pipeline_desc desc;
+			blitzllvm::runtime::rhi::shader fs = create_shader_source(files[mode], 'f', defines[mode]);
+			blitzllvm::runtime::rhi::pipeline_desc desc;
 			desc.vs = vs;
 			desc.fs = fs;
 			desc.layout = layout;
@@ -126,31 +126,31 @@ namespace bb::gfx::oit {
 			desc.attachments[0].fmt = (format);
 
 			// Alpha: the average color with the opacity as alpha. Multiply: what is there times the product. Add: what is there plus the sum.
-			bb::rhi::blend_state& blend = desc.attachments[0].blend;
+			blitzllvm::runtime::rhi::blend_state& blend = desc.attachments[0].blend;
 			blend.enable = true;
 			if ((mode == 3) || (mode == 0) || (mode == 4) || (mode == 5)) {
-				blend.src_color = bb::rhi::blend_factor::src_alpha;
-				blend.dst_color = bb::rhi::blend_factor::one_minus_src_alpha;
-				blend.src_alpha = bb::rhi::blend_factor::one;
-				blend.dst_alpha = bb::rhi::blend_factor::one_minus_src_alpha;
+				blend.src_color = blitzllvm::runtime::rhi::blend_factor::src_alpha;
+				blend.dst_color = blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha;
+				blend.src_alpha = blitzllvm::runtime::rhi::blend_factor::one;
+				blend.dst_alpha = blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha;
 			} else if (mode == 6) {
 				// The accumulated layers are premultiplied: they cover what is there by their alpha.
-				blend.src_color = bb::rhi::blend_factor::one;
-				blend.dst_color = bb::rhi::blend_factor::one_minus_src_alpha;
-				blend.src_alpha = bb::rhi::blend_factor::one;
-				blend.dst_alpha = bb::rhi::blend_factor::one_minus_src_alpha;
+				blend.src_color = blitzllvm::runtime::rhi::blend_factor::one;
+				blend.dst_color = blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha;
+				blend.src_alpha = blitzllvm::runtime::rhi::blend_factor::one;
+				blend.dst_alpha = blitzllvm::runtime::rhi::blend_factor::one_minus_src_alpha;
 			} else if (mode == 1) {
-				blend.src_color = bb::rhi::blend_factor::zero;
-				blend.dst_color = bb::rhi::blend_factor::src_color;
-				blend.src_alpha = bb::rhi::blend_factor::zero;
-				blend.dst_alpha = bb::rhi::blend_factor::one;
+				blend.src_color = blitzllvm::runtime::rhi::blend_factor::zero;
+				blend.dst_color = blitzllvm::runtime::rhi::blend_factor::src_color;
+				blend.src_alpha = blitzllvm::runtime::rhi::blend_factor::zero;
+				blend.dst_alpha = blitzllvm::runtime::rhi::blend_factor::one;
 			} else {
-				blend.src_color = bb::rhi::blend_factor::one;
-				blend.dst_color = bb::rhi::blend_factor::one;
-				blend.src_alpha = bb::rhi::blend_factor::zero;
-				blend.dst_alpha = bb::rhi::blend_factor::one;
+				blend.src_color = blitzllvm::runtime::rhi::blend_factor::one;
+				blend.dst_color = blitzllvm::runtime::rhi::blend_factor::one;
+				blend.src_alpha = blitzllvm::runtime::rhi::blend_factor::zero;
+				blend.dst_alpha = blitzllvm::runtime::rhi::blend_factor::one;
 			}
-			made[mode] = bb::rhi::create_fixed_pipeline(desc);
+			made[mode] = blitzllvm::runtime::rhi::create_fixed_pipeline(desc);
 			destroy_shader(fs);
 		}
 		destroy_shader(vs);
@@ -165,10 +165,10 @@ namespace bb::gfx {
 	// which are otherwise made at the first draw to a target of the format. With all, also the shaders of the other kinds.
 	void preload_oit(bool all) {
 		if (oit_active()) {
-			composites_for(bb::rhi::format::rgba8);
+			composites_for(blitzllvm::runtime::rhi::format::rgba8);
 			composites_for(g.buffer_format);
 			if (oit_peel()) {
-				composites_for(bb::rhi::format::rgba32f);
+				composites_for(blitzllvm::runtime::rhi::format::rgba32f);
 			}
 		}
 		if (all) {
@@ -191,7 +191,7 @@ namespace bb::gfx {
 		return oit_active() && (asked == 2);
 	}
 
-	static void color_attachment(bb::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a);
+	static void color_attachment(blitzllvm::runtime::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a);
 
 	// The samples per pixel that the slots use: 4 or 8 as asked, or what the driver can do for both color and depth, to sample and to draw to (0 if the kind is not asked for).
 	int oit_mode() {
@@ -202,7 +202,7 @@ namespace bb::gfx {
 		if (!oit_active() || (asked < 3) || (asked > 4)) {
 			return 0;
 		}
-		uint32_t have = bb::rhi::sample_counts();
+		uint32_t have = blitzllvm::runtime::rhi::sample_counts();
 		uint32_t want = (asked == 4) ? 8 : 4;
 		if ((want == 8) && !(have & 8)) {
 			want = 4;
@@ -211,24 +211,24 @@ namespace bb::gfx {
 	}
 
 	// The pass of the alpha-blended things for the slots: multisampled color (cleared to nothing) and depth (cleared to the far plane, which is 0).
-	void oit_attachments_slots(uint32_t width, uint32_t height, bb::rhi::pass_attachment color[2], bb::rhi::pass_attachment* depth) {
+	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment color[2], blitzllvm::runtime::rhi::pass_attachment* depth) {
 		image_set& entry = images_for(width, height);
 		color_attachment(color[0], entry.slot_color, 0, 0, 0, 0);
 		color_attachment(color[1], entry.slot_weight, 0, 0, 0, 0);
-		barrier(entry.slot_depth.image, entry.slot_depth_layout, bb::rhi::image_state::depth_target, true);
-		entry.slot_depth_layout = bb::rhi::image_state::depth_target;
-		*depth = bb::rhi::pass_attachment();
+		barrier(entry.slot_depth.image, entry.slot_depth_layout, blitzllvm::runtime::rhi::image_state::depth_target, true);
+		entry.slot_depth_layout = blitzllvm::runtime::rhi::image_state::depth_target;
+		*depth = blitzllvm::runtime::rhi::pass_attachment();
 		depth->view = uint64_t(entry.slot_depth.view);
-		depth->load = bb::rhi::load_op::clear;
+		depth->load = blitzllvm::runtime::rhi::load_op::clear;
 		depth->clear[0] = 0.0f;
 	}
 
 	void oit_slots_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
-		transition(entry.slot_color, bb::rhi::image_state::sampled);
-		transition(entry.slot_weight, bb::rhi::image_state::sampled);
-		barrier(entry.slot_depth.image, entry.slot_depth_layout, bb::rhi::image_state::depth_read, true);
-		entry.slot_depth_layout = bb::rhi::image_state::depth_read;
+		transition(entry.slot_color, blitzllvm::runtime::rhi::image_state::sampled);
+		transition(entry.slot_weight, blitzllvm::runtime::rhi::image_state::sampled);
+		barrier(entry.slot_depth.image, entry.slot_depth_layout, blitzllvm::runtime::rhi::image_state::depth_read, true);
+		entry.slot_depth_layout = blitzllvm::runtime::rhi::image_state::depth_read;
 	}
 
 	bool oit_peel() {
@@ -241,83 +241,83 @@ namespace bb::gfx {
 
 	// A layer of the peeling: the color is cleared to nothing and the depth to the nearest value, so that what no layer wrote to stays out of the next layers.
 	// The layers alternate between the two depth images; the first one is tested against the depth of the scene (the caller binds that).
-	bb::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* color, bb::rhi::pass_attachment* depth) {
+	blitzllvm::runtime::rhi::binding_group oit_peel_begin(uint32_t width, uint32_t height, uint32_t layer, blitzllvm::runtime::rhi::pass_attachment* color, blitzllvm::runtime::rhi::pass_attachment* depth) {
 		image_set& entry = images_for(width, height);
 		const uint32_t now = layer & 1;
 		color_attachment(*color, entry.peel_color, 0, 0, 0, 0);
-		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], bb::rhi::image_state::depth_target, true);
-		entry.peel_depth_layout[now] = bb::rhi::image_state::depth_target;
-		*depth = bb::rhi::pass_attachment();
+		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], blitzllvm::runtime::rhi::image_state::depth_target, true);
+		entry.peel_depth_layout[now] = blitzllvm::runtime::rhi::image_state::depth_target;
+		*depth = blitzllvm::runtime::rhi::pass_attachment();
 		depth->view = uint64_t(entry.peel_depth[now].view);
-		depth->load = bb::rhi::load_op::clear;
+		depth->load = blitzllvm::runtime::rhi::load_op::clear;
 		depth->clear[0] = 1.0f;
-		return (layer > 0) ? entry.peel_depth_set[now ^ 1] : bb::rhi::binding_group();
+		return (layer > 0) ? entry.peel_depth_set[now ^ 1] : blitzllvm::runtime::rhi::binding_group();
 	}
 
 	void oit_peel_to_sampled(uint32_t width, uint32_t height, uint32_t layer) {
 		image_set& entry = images_for(width, height);
 		const uint32_t now = layer & 1;
-		transition(entry.peel_color, bb::rhi::image_state::sampled);
-		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], bb::rhi::image_state::depth_read, true);
-		entry.peel_depth_layout[now] = bb::rhi::image_state::depth_read;
+		transition(entry.peel_color, blitzllvm::runtime::rhi::image_state::sampled);
+		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], blitzllvm::runtime::rhi::image_state::depth_read, true);
+		entry.peel_depth_layout[now] = blitzllvm::runtime::rhi::image_state::depth_read;
 	}
 
 	// The layers are blended, from the farthest to the nearest, into a float image of their own (the 8 bits of the picture would round every layer).
-	void oit_accumulate_begin(uint32_t width, uint32_t height, uint32_t layer, bb::rhi::pass_attachment* out) {
+	void oit_accumulate_begin(uint32_t width, uint32_t height, uint32_t layer, blitzllvm::runtime::rhi::pass_attachment* out) {
 		image_set& entry = images_for(width, height);
 		color_attachment(*out, entry.images[0], 0, 0, 0, 0);
 		if (layer > 0) {
-			out->load = bb::rhi::load_op::load;
+			out->load = blitzllvm::runtime::rhi::load_op::load;
 		}
 	}
 
 	// Blends the layer into the accumulated layers: inside a pass that draws to them.
 	void oit_composite_layer(uint32_t width, uint32_t height) {
-		bb::rhi::pipeline* pipelines = composites_for(bb::rhi::format::rgba32f);
+		blitzllvm::runtime::rhi::pipeline* pipelines = composites_for(blitzllvm::runtime::rhi::format::rgba32f);
 		image_set& entry = images_for(width, height);
-		bb::rhi::bind_group(layout, 0, entry.set);
-		bb::rhi::bind_pipeline(pipelines[5], bb::rhi::format::undefined);
-		bb::rhi::draw(3, 1, 0, 0);
+		blitzllvm::runtime::rhi::bind_group(layout, 0, entry.set);
+		blitzllvm::runtime::rhi::bind_pipeline(pipelines[5], blitzllvm::runtime::rhi::format::undefined);
+		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
 	}
 
 	void oit_accumulated_to_sampled(uint32_t width, uint32_t height) {
-		transition(images_for(width, height).images[0], bb::rhi::image_state::sampled);
+		transition(images_for(width, height).images[0], blitzllvm::runtime::rhi::image_state::sampled);
 	}
 
 	// Puts the accumulated layers on the picture, once: inside a pass that draws to a target of the format.
-	void oit_composite_accumulated(bb::rhi::format format, uint32_t width, uint32_t height) {
-		bb::rhi::pipeline* pipelines = composites_for(format);
+	void oit_composite_accumulated(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height) {
+		blitzllvm::runtime::rhi::pipeline* pipelines = composites_for(format);
 		image_set& entry = images_for(width, height);
-		bb::rhi::bind_group(layout, 0, entry.set);
-		bb::rhi::bind_pipeline(pipelines[6], bb::rhi::format::undefined);
-		bb::rhi::draw(3, 1, 0, 0);
+		blitzllvm::runtime::rhi::bind_group(layout, 0, entry.set);
+		blitzllvm::runtime::rhi::bind_pipeline(pipelines[6], blitzllvm::runtime::rhi::format::undefined);
+		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
 	}
 
 	// The 3D pipelines of the second pass of the moment based kind: they read the sums of the first (set 4) next to what the other 3D pipelines read.
-	bb::rhi::pipeline_layout oit_layout3d() {
+	blitzllvm::runtime::rhi::pipeline_layout oit_layout3d() {
 		if (!layout3d_moments) {
 			create_set_layout();
-			bb::rhi::layout_desc desc;
-			desc.sets[0] = bb::rhi::group_kind::texture;
-			desc.sets[1] = bb::rhi::group_kind::scene;
-			desc.sets[2] = bb::rhi::group_kind::entities;
-			desc.sets[3] = bb::rhi::group_kind::texture;
-			desc.sets[4] = bb::rhi::group_kind::images8;
+			blitzllvm::runtime::rhi::layout_desc desc;
+			desc.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
+			desc.sets[1] = blitzllvm::runtime::rhi::group_kind::scene;
+			desc.sets[2] = blitzllvm::runtime::rhi::group_kind::entities;
+			desc.sets[3] = blitzllvm::runtime::rhi::group_kind::texture;
+			desc.sets[4] = blitzllvm::runtime::rhi::group_kind::images8;
 			desc.set_count = 5;
-			layout3d_moments = bb::rhi::get_layout(desc);
+			layout3d_moments = blitzllvm::runtime::rhi::get_layout(desc);
 		}
 		return layout3d_moments;
 	}
 
-	bb::rhi::binding_group oit_moment_set(uint32_t width, uint32_t height) {
+	blitzllvm::runtime::rhi::binding_group oit_moment_set(uint32_t width, uint32_t height) {
 		return images_for(width, height).set;
 	}
 
-	static void color_attachment(bb::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a) {
-		transition(image, bb::rhi::image_state::color_target);
-		out = bb::rhi::pass_attachment();
+	static void color_attachment(blitzllvm::runtime::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a) {
+		transition(image, blitzllvm::runtime::rhi::image_state::color_target);
+		out = blitzllvm::runtime::rhi::pass_attachment();
 		out.view = uint64_t(image.view);
-		out.load = bb::rhi::load_op::clear;
+		out.load = blitzllvm::runtime::rhi::load_op::clear;
 		out.clear[0] = r;
 		out.clear[1] = g_;
 		out.clear[2] = b;
@@ -326,7 +326,7 @@ namespace bb::gfx {
 
 	// Starts the pass of the blended things: the images are cleared to what no blended thing changes (nothing summed, all light
 	// remains, nothing multiplied) and become the color attachments, with the depth of the scene to test against.
-	void oit_attachments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4]) {
+	void oit_attachments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[1], 1, 1, 1, 1);
@@ -335,7 +335,7 @@ namespace bb::gfx {
 	}
 
 	// The first pass of the moment based kind: the optical depth and the moments, both start at 0.
-	void oit_attachments_moments(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[2]) {
+	void oit_attachments_moments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[2]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[1], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[4], 0, 0, 0, 0);
@@ -343,15 +343,15 @@ namespace bb::gfx {
 
 	void oit_moments_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
-		transition(entry.images[1], bb::rhi::image_state::sampled);
-		transition(entry.images[4], bb::rhi::image_state::sampled);
+		transition(entry.images[1], blitzllvm::runtime::rhi::image_state::sampled);
+		transition(entry.images[4], blitzllvm::runtime::rhi::image_state::sampled);
 	}
 
 	// The second pass of the moment based kind: what the layers add up to, and the multiplied and added colors. The image of the optical depth is not an attachment.
-	void oit_attachments_color(uint32_t width, uint32_t height, bb::rhi::pass_attachment out[4]) {
+	void oit_attachments_color(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
-		out[1] = bb::rhi::pass_attachment(); // Not an attachment: no view.
+		out[1] = blitzllvm::runtime::rhi::pass_attachment(); // Not an attachment: no view.
 		color_attachment(out[2], entry.images[2], 1, 1, 1, 1);
 		color_attachment(out[3], entry.images[3], 0, 0, 0, 0);
 	}
@@ -359,26 +359,26 @@ namespace bb::gfx {
 	void oit_to_sampled(uint32_t width, uint32_t height) {
 		image_set& entry = images_for(width, height);
 		for (uint32_t i = 0; i < 4; i++) {
-			transition(entry.images[i], bb::rhi::image_state::sampled);
+			transition(entry.images[i], blitzllvm::runtime::rhi::image_state::sampled);
 		}
 	}
 
 	// Puts the sums on the picture: inside a pass that draws to a target of the format, with the viewport and scissor of the scene.
 	// modes: the bits 0 (alpha), 1 (multiply) and 2 (add) of what was drawn.
-	void oit_composite(bb::rhi::format format, uint32_t width, uint32_t height, uint32_t modes) {
-		bb::rhi::pipeline* pipelines = composites_for(format);
+	void oit_composite(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height, uint32_t modes) {
+		blitzllvm::runtime::rhi::pipeline* pipelines = composites_for(format);
 		image_set& entry = images_for(width, height);
-		bb::rhi::bind_group(layout, 0, entry.set);
+		blitzllvm::runtime::rhi::bind_group(layout, 0, entry.set);
 		for (int mode = 0; mode < 3; mode++) {
 			if (modes & (1u << mode)) {
-				bb::rhi::bind_pipeline(pipelines[(mode == 0) ? (oit_slots() ? 4 : (oit_moments() ? 3 : 0)) : mode], bb::rhi::format::undefined);
-				bb::rhi::draw(3, 1, 0, 0);
+				blitzllvm::runtime::rhi::bind_pipeline(pipelines[(mode == 0) ? (oit_slots() ? 4 : (oit_moments() ? 3 : 0)) : mode], blitzllvm::runtime::rhi::format::undefined);
+				blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
 			}
 		}
 	}
 
 	void oit_destroy() {
-		if (bb::rhi::has_device()) {
+		if (blitzllvm::runtime::rhi::has_device()) {
 			for (image_set& entry : cache) {
 				for (gpu_image& image : entry.images) {
 					if (image.image) {
@@ -392,17 +392,17 @@ namespace bb::gfx {
 						*image = gpu_image();
 					}
 				}
-				entry.slot_depth_layout = bb::rhi::image_state::undefined;
-				entry.peel_depth_layout[0] = entry.peel_depth_layout[1] = bb::rhi::image_state::undefined;
-				for (bb::rhi::binding_group* set : {&entry.peel_depth_set[0], &entry.peel_depth_set[1], &entry.set}) {
-					bb::rhi::destroy_group(*set);
-					*set = bb::rhi::binding_group();
+				entry.slot_depth_layout = blitzllvm::runtime::rhi::image_state::undefined;
+				entry.peel_depth_layout[0] = entry.peel_depth_layout[1] = blitzllvm::runtime::rhi::image_state::undefined;
+				for (blitzllvm::runtime::rhi::binding_group* set : {&entry.peel_depth_set[0], &entry.peel_depth_set[1], &entry.set}) {
+					blitzllvm::runtime::rhi::destroy_group(*set);
+					*set = blitzllvm::runtime::rhi::binding_group();
 				}
 				entry.width = entry.height = 0;
 			}
 			for (auto& entry : composites) {
-				for (bb::rhi::pipeline pipeline : entry.second) {
-					bb::rhi::destroy_pipeline(pipeline);
+				for (blitzllvm::runtime::rhi::pipeline pipeline : entry.second) {
+					blitzllvm::runtime::rhi::destroy_pipeline(pipeline);
 				}
 			}
 			composites.clear();

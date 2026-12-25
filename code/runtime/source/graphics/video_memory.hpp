@@ -45,7 +45,7 @@ namespace bb::gfx {
 	/** The number of the current streaming frame, to mark textures as used. */
 	uint32_t streaming_frame();
 	/** Makes an image that has dropped levels whole again, for what reads or draws to it. 'set' is the group that samples it. */
-	void restore_resident(gpu_image& img, bb::rhi::binding_group set);
+	void restore_resident(gpu_image& img, blitzllvm::runtime::rhi::binding_group set);
 	/** Lets go of what streaming holds on the GPU (the level that is being sent): before the textures are released. */
 	void streaming_release();
 	/** Halves RGBA8 pictures 'times' times by averaging 2 by 2 pixels (what a linear blit does). */
@@ -60,7 +60,7 @@ namespace bb::gfx {
 	[[noreturn]]
 	void video_memory_exhausted(const char* what, uint64_t size);
 	/** Makes an image. The aspect follows from the format. */
-	gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format = bb::rhi::format::rgba8, const bb::rhi::swizzle* components = nullptr, uint32_t mips = 1, uint32_t layers = 1, uint32_t samples = 1);
+	gpu_image create_image(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::image_usage usage, blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8, const blitzllvm::runtime::rhi::swizzle* components = nullptr, uint32_t mips = 1, uint32_t layers = 1, uint32_t samples = 1);
 	void destroy_image(gpu_image& img);
 	/** Destroys what the GPU has of an image and keeps what it takes to make it again: the recipe, the size, the layout. */
 	void release_image(gpu_image& img);
@@ -86,7 +86,7 @@ namespace bb::gfx {
 	/** The view that is drawn to for a layer and mip level of an image; layer 0, and any layer of an image with just one, is the first. The view of a level below the first is made when first asked for. */
 	uint64_t target_view_of(gpu_image& img, uint32_t layer, uint32_t level = 0);
 	/** Points a descriptor set at the view that the image is sampled through, with the sampler. */
-	void describe_image(bb::rhi::binding_group set, gpu_image const & img, bb::rhi::sampler sampler);
+	void describe_image(blitzllvm::runtime::rhi::binding_group set, gpu_image const & img, blitzllvm::runtime::rhi::sampler sampler);
 	/** Makes an image that release_image let go of again, with what it held. The layout is the one it had; an image that was only created is cleared. */
 	void rebuild_image(gpu_image& img);
 	/** Destroys the buffers of every surface that is still alive, which the window closing would otherwise leave behind. */

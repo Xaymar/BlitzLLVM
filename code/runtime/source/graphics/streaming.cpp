@@ -61,7 +61,7 @@ namespace bb::gfx {
 				known = int64_t(atof(text) * 1024.0 * 1024.0);
 				known = known < 0 ? 0 : known;
 			} else {
-				known = ((bb::rhi::selected_backend() == bb::rhi::backend::d3d11) || (bb::rhi::selected_backend() == bb::rhi::backend::opengl)) ? int64_t(4) << 20 : 0;
+				known = ((blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::d3d11) || (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::opengl)) ? int64_t(4) << 20 : 0;
 			}
 		}
 		return uint64_t(known);
@@ -109,7 +109,7 @@ namespace bb::gfx {
 			return false;
 		}
 		if (r->kind == image_recipe::content::pixels) {
-			return (r->format == bb::rhi::format::rgba8) || (r->format == bb::rhi::format::rgba8_srgb);
+			return (r->format == blitzllvm::runtime::rhi::format::rgba8) || (r->format == blitzllvm::runtime::rhi::format::rgba8_srgb);
 		}
 		return (r->kind == image_recipe::content::blocks) && (r->block_mips > 1);
 	}
@@ -132,7 +132,7 @@ namespace bb::gfx {
 		uint64_t old_image = 0; // What the texture had when this started: if it has another, the texture was freed, made again or moved, and this is over.
 		image_recipe* recipe = nullptr; // Only compared.
 		gpu_image next; // The image that will replace it, in the copy_dst state until it is whole.
-		bb::rhi::gpu_buffer staging; // The biggest level of the new image, on the CPU.
+		blitzllvm::runtime::rhi::gpu_buffer staging; // The biggest level of the new image, on the CPU.
 		uint32_t top_w = 0;
 		uint32_t top_h = 0;
 		uint32_t rows_done = 0;
@@ -152,9 +152,9 @@ namespace bb::gfx {
 		if (!job.active) {
 			return;
 		}
-		if (bb::rhi::has_device()) {
+		if (blitzllvm::runtime::rhi::has_device()) {
 			destroy_image(job.next);
-			bb::rhi::destroy_buffer(job.staging);
+			blitzllvm::runtime::rhi::destroy_buffer(job.staging);
 		}
 		job = stream_job();
 	}
@@ -167,11 +167,11 @@ namespace bb::gfx {
 	static void budget_totals(uint64_t& used, uint64_t& total) {
 		uint64_t limit = texture_budget();
 		if (!limit) {
-			if (bb::rhi::selected_backend() == bb::rhi::backend::opengl) {
+			if (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::opengl) {
 				used = total = 0; // What OpenGL says is not the room that textures have (it is a guess from an extension, and is 0 on the wrong thread): only a budget that is set counts.
 				return;
 			}
-			bb::rhi::memory_budget(used, total);
+			blitzllvm::runtime::rhi::memory_budget(used, total);
 			return;
 		}
 		total = limit;
@@ -191,7 +191,7 @@ namespace bb::gfx {
 
 	// Makes the image of the texture again with a different number of levels left out, from its recipe.
 	static void resize(texture_entry& t, uint32_t drop) {
-		bb::rhi::sampler sampler = t.image.sampler;
+		blitzllvm::runtime::rhi::sampler sampler = t.image.sampler;
 		t.image.recipe->drop = drop;
 		release_image(t.image);
 		rebuild_image(t.image);
@@ -201,15 +201,15 @@ namespace bb::gfx {
 		t.image.sampler = sampler;
 	}
 
-	void restore_resident(gpu_image& img, bb::rhi::binding_group set) {
-		if (!img.recipe || !img.recipe->drop || !img.image || !bb::rhi::has_device()) {
+	void restore_resident(gpu_image& img, blitzllvm::runtime::rhi::binding_group set) {
+		if (!img.recipe || !img.recipe->drop || !img.image || !blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
 		if (job.active && (job.old_image == img.image)) {
 			cancel_job();
 		}
 		sync();
-		bb::rhi::sampler sampler = img.sampler;
+		blitzllvm::runtime::rhi::sampler sampler = img.sampler;
 		img.recipe->drop = 0;
 		release_image(img);
 		rebuild_image(img);
@@ -223,7 +223,7 @@ namespace bb::gfx {
 	}
 
 	uint32_t streaming_initial_drop(uint32_t width, uint32_t height, uint32_t layers, bool wide, bool mipmaps, uint64_t full_bytes) {
-		if (!mipmaps || wide || (layers != 1) || !image_spill_allowed() || !bb::rhi::has_device()) {
+		if (!mipmaps || wide || (layers != 1) || !image_spill_allowed() || !blitzllvm::runtime::rhi::has_device()) {
 			return 0;
 		}
 		uint32_t most = droppable(width, height);
@@ -255,10 +255,10 @@ namespace bb::gfx {
 	}
 
 	uint64_t textures_drop_mips(uint64_t needed) {
-		if (!bb::rhi::has_device()) {
+		if (!blitzllvm::runtime::rhi::has_device()) {
 			return 0;
 		}
-		if (!texture_budget() && (bb::rhi::selected_backend() == bb::rhi::backend::opengl)) {
+		if (!texture_budget() && (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::opengl)) {
 			return 0; // OpenGL does not know how much room there is, so nothing is made smaller on a guess.
 		}
 		std::vector<uint32_t> order;
@@ -324,11 +324,11 @@ namespace bb::gfx {
 	static void finish_job() {
 		texture_entry& t = texture_table[job.index];
 		image_recipe* recipe = t.image.recipe;
-		bb::rhi::sampler sampler = t.image.sampler;
+		blitzllvm::runtime::rhi::sampler sampler = t.image.sampler;
 		begin_commands();
-		barrier(job.next.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::sampled);
+		barrier(job.next.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
 		submit_commands();
-		job.next.layout = bb::rhi::image_state::sampled;
+		job.next.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		sync(); // The images that were drawn may use the old one.
 		gpu_image fresh = job.next;
 		fresh.block = t.image.block;
@@ -350,7 +350,7 @@ namespace bb::gfx {
 			describe_image(t.set, t.image, sampler);
 		}
 		t.image.sampler = sampler;
-		bb::rhi::destroy_buffer(job.staging);
+		blitzllvm::runtime::rhi::destroy_buffer(job.staging);
 		uint32_t left = job.new_drop;
 		job = stream_job();
 		if (report()) {
@@ -368,14 +368,14 @@ namespace bb::gfx {
 		uint32_t rows = budget ? uint32_t(std::max<uint64_t>(1, budget / (uint64_t(job.top_w) * 4))) : job.top_h;
 		rows = std::min(rows, job.top_h - job.rows_done);
 		begin_commands();
-		bb::rhi::buffer_image_copy copy;
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.buffer_offset = uint64_t(job.rows_done) * job.top_w * 4;
 		copy.image.mip = 0;
 		copy.image.x = 0;
 		copy.image.y = int32_t(job.rows_done);
 		copy.w = job.top_w;
 		copy.h = rows;
-		bb::rhi::copy_buffer_to_image(uint64_t(job.staging.vk), uint64_t(job.next.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(job.staging.vk), uint64_t(job.next.image), &copy, 1);
 		submit_commands();
 		job.rows_done += rows;
 		if (job.rows_done >= job.top_h) {
@@ -418,21 +418,21 @@ namespace bb::gfx {
 		{
 			image_spill_scope spill(true);
 			bool srgb = t.image.srgb;
-			fresh.next = create_image(w, h, bb::rhi::image_sampled | bb::rhi::image_copy_destination | bb::rhi::image_copy_source | bb::rhi::image_color_target, srgb ? bb::rhi::format::rgba8_srgb : bb::rhi::format::rgba8, nullptr, r.mipmaps ? mip_count(w, h) : 1, 1);
+			fresh.next = create_image(w, h, blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target, srgb ? blitzllvm::runtime::rhi::format::rgba8_srgb : blitzllvm::runtime::rhi::format::rgba8, nullptr, r.mipmaps ? mip_count(w, h) : 1, 1);
 		}
 		if (!fresh.next.image) {
 			destroy_image(fresh.next);
 			return false;
 		}
 		fresh.next.srgb = t.image.srgb;
-		bb::rhi::create_buffer(fresh.staging, level.size(), bb::rhi::transfer_source, bb::rhi::memory::mapped);
+		blitzllvm::runtime::rhi::create_buffer(fresh.staging, level.size(), blitzllvm::runtime::rhi::transfer_source, blitzllvm::runtime::rhi::memory::mapped);
 		memcpy(fresh.staging.mapped, level.data(), level.size());
 		// The levels that the image has become the smaller ones of the new image, on the GPU.
 		uint32_t old_w = (r.width >> r.drop) ? (r.width >> r.drop) : 1;
 		uint32_t old_h = (r.height >> r.drop) ? (r.height >> r.drop) : 1;
-		std::vector<bb::rhi::image_copy> copies;
+		std::vector<blitzllvm::runtime::rhi::image_copy> copies;
 		for (uint32_t mip = 0; mip < t.image.mips; mip++) {
-			bb::rhi::image_copy c;
+			blitzllvm::runtime::rhi::image_copy c;
 			c.src.mip = mip;
 			c.dst.mip = mip + 1;
 			c.w = (old_w >> mip) ? (old_w >> mip) : 1;
@@ -440,12 +440,12 @@ namespace bb::gfx {
 			copies.push_back(c);
 		}
 		begin_commands();
-		barrier(t.image.image, t.image.layout, bb::rhi::image_state::copy_src);
-		barrier(fresh.next.image, bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
-		bb::rhi::copy_image(t.image.image, fresh.next.image, copies.data(), uint32_t(copies.size()));
-		barrier(t.image.image, bb::rhi::image_state::copy_src, t.image.layout);
+		barrier(t.image.image, t.image.layout, blitzllvm::runtime::rhi::image_state::copy_src);
+		barrier(fresh.next.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::copy_image(t.image.image, fresh.next.image, copies.data(), uint32_t(copies.size()));
+		barrier(t.image.image, blitzllvm::runtime::rhi::image_state::copy_src, t.image.layout);
 		submit_commands();
-		fresh.next.layout = bb::rhi::image_state::copy_dst;
+		fresh.next.layout = blitzllvm::runtime::rhi::image_state::copy_dst;
 		fresh.active = true;
 		job = fresh;
 		return true;
@@ -453,7 +453,7 @@ namespace bb::gfx {
 
 	void textures_stream_frame() {
 		frame_number++;
-		if (!bb::rhi::has_device()) {
+		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
 		if (job.active) {

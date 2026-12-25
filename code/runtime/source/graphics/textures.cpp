@@ -35,7 +35,7 @@ namespace bb::gfx {
 
 	// What a tile of an atlas reads through. With a gutter of g pixels the levels up to log2(g) only reach into the gutter (they are
 	// only used if the atlas has mip maps); without one it stays on the first level.
-	static bb::rhi::sampler view_sampler(texture_entry const & t) {
+	static blitzllvm::runtime::rhi::sampler view_sampler(texture_entry const & t) {
 		int lod = 0;
 		if (t.gutter > 1 && t.image.mips > 1) {
 			while ((2 << lod) <= t.gutter) {
@@ -66,7 +66,7 @@ namespace bb::gfx {
 			}
 			if (a.image.view != t->image.view) {
 				t->image = a.image;
-				if (bb::rhi::has_device() && t->set) {
+				if (blitzllvm::runtime::rhi::has_device() && t->set) {
 					set_descriptor_sampler(t->image, t->set, view_sampler(*t));
 				}
 			}
@@ -150,7 +150,7 @@ namespace bb::gfx {
 			async_discard(e.pending);
 			e.pending = nullptr;
 		}
-		if (bb::rhi::has_device() && e.set) {
+		if (blitzllvm::runtime::rhi::has_device() && e.set) {
 			flush(); // What was asked to be drawn with it comes first.
 			gpu_idle();
 			free_group(e.set);
@@ -169,7 +169,7 @@ namespace bb::gfx {
 			async_discard(t.pending);
 			t.pending = nullptr;
 		}
-		if (bb::rhi::has_device() && t.set) {
+		if (blitzllvm::runtime::rhi::has_device() && t.set) {
 			flush(); // What was asked to be drawn with it comes first.
 			gpu_idle();
 			free_group(t.set);
@@ -257,10 +257,10 @@ namespace bb::gfx {
 	// stay inside a frame like they do in the original, where every frame is a texture of its own. What can not be split stays a sheet:
 	// compressed pictures and the ones with more than 8 bits.
 	void texture_into_layers(texture_entry& t) {
-		if (!bb::rhi::has_device() || !t.set || t.pending || t.cube || t.atlas || (t.frames < 2) || (t.frame_size.x <= 0) || (t.frame_size.y <= 0) || !t.image.image) {
+		if (!blitzllvm::runtime::rhi::has_device() || !t.set || t.pending || t.cube || t.atlas || (t.frames < 2) || (t.frame_size.x <= 0) || (t.frame_size.y <= 0) || !t.image.image) {
 			return;
 		}
-		if ((t.image.block != block_format::none) || (t.image.format != bb::rhi::format::rgba8 && t.image.format != bb::rhi::format::rgba8_srgb)) {
+		if ((t.image.block != block_format::none) || (t.image.format != blitzllvm::runtime::rhi::format::rgba8 && t.image.format != blitzllvm::runtime::rhi::format::rgba8_srgb)) {
 			return;
 		}
 		flush();
@@ -279,8 +279,8 @@ namespace bb::gfx {
 		bb_free(sheet);
 
 		gpu_image fresh;
-		bb::rhi::binding_group set;
-		bb::rhi::sampler sampler = t.image.sampler;
+		blitzllvm::runtime::rhi::binding_group set;
+		blitzllvm::runtime::rhi::sampler sampler = t.image.sampler;
 		fresh.array_sets = true;
 		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames), false, t.image.coverage, t.image.premultiplied);
 		gpu_idle();
@@ -428,23 +428,23 @@ extern "C" {
 	// The formats of CreateTexture, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
 	static const struct {
 		const char* name;
-		bb::rhi::format format;
+		blitzllvm::runtime::rhi::format format;
 	} texture_ex_formats[] = {
-		{     "RGBA8",      bb::rhi::format::rgba8}, // 0
-		{"RGBA8_SRGB", bb::rhi::format::rgba8_srgb}, // 1
-		{   "RGB10A2",    bb::rhi::format::a2bgr10}, // 2
-		{   "RGBA16F",    bb::rhi::format::rgba16f}, // 3
-		{   "RGBA32F",    bb::rhi::format::rgba32f}, // 4
-		{       "RG8",        bb::rhi::format::rg8}, // 5
-		{        "R8",         bb::rhi::format::r8}, // 6
-		{      "RG16",       bb::rhi::format::rg16}, // 7
-		{       "R16",        bb::rhi::format::r16}, // 8
-		{     "RG16F",      bb::rhi::format::rg16f}, // 9
-		{      "R16F",       bb::rhi::format::r16f}, // 10
-		{     "RG32F",      bb::rhi::format::rg32f}, // 11
-		{      "R32F",       bb::rhi::format::r32f}, // 12
-		{    "RGBA16",     bb::rhi::format::rgba16}, // 13
-		{      "D32F",       bb::rhi::format::d32f}, // 14: depth, see create_depth_texture_entry
+		{     "RGBA8",      blitzllvm::runtime::rhi::format::rgba8}, // 0
+		{"RGBA8_SRGB", blitzllvm::runtime::rhi::format::rgba8_srgb}, // 1
+		{   "RGB10A2",    blitzllvm::runtime::rhi::format::a2bgr10}, // 2
+		{   "RGBA16F",    blitzllvm::runtime::rhi::format::rgba16f}, // 3
+		{   "RGBA32F",    blitzllvm::runtime::rhi::format::rgba32f}, // 4
+		{       "RG8",        blitzllvm::runtime::rhi::format::rg8}, // 5
+		{        "R8",         blitzllvm::runtime::rhi::format::r8}, // 6
+		{      "RG16",       blitzllvm::runtime::rhi::format::rg16}, // 7
+		{       "R16",        blitzllvm::runtime::rhi::format::r16}, // 8
+		{     "RG16F",      blitzllvm::runtime::rhi::format::rg16f}, // 9
+		{      "R16F",       blitzllvm::runtime::rhi::format::r16f}, // 10
+		{     "RG32F",      blitzllvm::runtime::rhi::format::rg32f}, // 11
+		{      "R32F",       blitzllvm::runtime::rhi::format::r32f}, // 12
+		{    "RGBA16",     blitzllvm::runtime::rhi::format::rgba16}, // 13
+		{      "D32F",       blitzllvm::runtime::rhi::format::d32f}, // 14: depth, see create_depth_texture_entry
 	};
 
 	// CreateTexture with D32F: a depth texture, which a camera keeps its depth in (SetCameraDepthBuffer) and shaders sample like other textures, its
@@ -465,7 +465,7 @@ extern "C" {
 		entry.frames = 1;
 		if (active()) {
 			// A format without a linear filter is sampled with the nearest texel, as flag 1024 does.
-			const bool linear = (bb::rhi::format_features(bb::rhi::format::d32f) & bb::rhi::format_linear) != 0;
+			const bool linear = (blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::d32f) & blitzllvm::runtime::rhi::format_linear) != 0;
 			entry.image.array_sets = true;
 			image_spill_scope spill(false, true);
 			create_depth_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
@@ -492,12 +492,12 @@ extern "C" {
 			message += " (the BB_FORMAT_ constants of texture.bb).";
 			bb_runtime_error(message.c_str());
 		}
-		const bb::rhi::format chosen = texture_ex_formats[format].format;
-		if (chosen == bb::rhi::format::d32f) {
+		const blitzllvm::runtime::rhi::format chosen = texture_ex_formats[format].format;
+		if (chosen == blitzllvm::runtime::rhi::format::d32f) {
 			return create_depth_texture_entry(width, height, flags, frames);
 		}
-		if ((chosen == bb::rhi::format::rgba8) || (chosen == bb::rhi::format::rgba8_srgb)) {
-			return create_rgba8_texture(width, height, flags, frames, chosen == bb::rhi::format::rgba8_srgb);
+		if ((chosen == blitzllvm::runtime::rhi::format::rgba8) || (chosen == blitzllvm::runtime::rhi::format::rgba8_srgb)) {
+			return create_rgba8_texture(width, height, flags, frames, chosen == blitzllvm::runtime::rhi::format::rgba8_srgb);
 		}
 		if (flags & 32768) {
 			bb_runtime_error("CreateTexture: 3D textures (flag 32768) are not there yet.");
@@ -514,14 +514,14 @@ extern "C" {
 		entry.height = height;
 		entry.frames = frames;
 		if (active()) {
-			const uint32_t features = bb::rhi::format_features(chosen);
-			if ((features & (bb::rhi::format_sampled | bb::rhi::format_target)) != (bb::rhi::format_sampled | bb::rhi::format_target)) {
+			const uint32_t features = blitzllvm::runtime::rhi::format_features(chosen);
+			if ((features & (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) != (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) {
 				char message[160];
 				snprintf(message, sizeof(message), "CreateTexture: the graphics card can not draw to and sample textures of the format %s.", texture_ex_formats[format].name);
 				bb_runtime_error(message);
 			}
 			// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
-			const int sampled_as = (features & bb::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
+			const int sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
 			entry.image.array_sets = true;
 			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
 			create_format_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, uint32_t(frames));
@@ -950,8 +950,8 @@ extern "C" {
 			using namespace textures;
 
 			bool wide_supported() {
-				const uint32_t needed = bb::rhi::format_sampled | bb::rhi::format_linear | bb::rhi::format_target;
-				return bb::rhi::has_device() && ((bb::rhi::format_features(bb::rhi::format::rgba16) & needed) == needed);
+				const uint32_t needed = blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_linear | blitzllvm::runtime::rhi::format_target;
+				return blitzllvm::runtime::rhi::has_device() && ((blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::rgba16) & needed) == needed);
 			}
 
 			void reload_recipe_file(image_recipe& recipe) {
@@ -1093,7 +1093,7 @@ extern "C" {
 			t.image.width = uint32_t(t.width);
 			t.image.height = uint32_t(t.height);
 			t.image.layers = layers;
-			t.image.format = bb::rhi::format::rgba8;
+			t.image.format = blitzllvm::runtime::rhi::format::rgba8;
 			return true;
 		}
 	} // namespace bb::gfx
@@ -1386,7 +1386,7 @@ extern "C" {
 		entry.atlas_rect = {x, y, w, h};
 		if (active() && a->image.view) {
 			allocate_descriptor(entry.set);
-			bb::rhi::sampler sampler = view_sampler(entry);
+			blitzllvm::runtime::rhi::sampler sampler = view_sampler(entry);
 			describe_image(entry.set, a->image, sampler);
 			entry.image.sampler = sampler;
 		}
@@ -1518,14 +1518,14 @@ namespace bb::gfx::textures {
 	}
 
 	// The sampler of a sampler, made when it is needed (the cache gives the same one for the same settings).
-	static bb::rhi::sampler sampler_vk(sampler_entry& s) {
-		return bb::rhi::get_sampler(sampler_desc_of(s));
+	static blitzllvm::runtime::rhi::sampler sampler_vk(sampler_entry& s) {
+		return blitzllvm::runtime::rhi::get_sampler(sampler_desc_of(s));
 	}
 
 	// Every texture that is read through this sampler uses the new settings.
 	static void apply_sampler(int32_t handle) {
 		sampler_entry& s = sampler_table[uint32_t(handle) - 1];
-		if (!bb::rhi::has_device()) {
+		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
 		for (uint32_t i = 0; i < texture_table.size; i++) {
@@ -1569,7 +1569,7 @@ extern "C" {
 			texture_entry& t = texture_table[i];
 			if (t.used && (t.sampler == handle)) {
 				t.sampler = 0;
-				if (bb::rhi::has_device() && t.set) {
+				if (blitzllvm::runtime::rhi::has_device() && t.set) {
 					set_descriptor_sampler(t.image, t.set, texture_sampler(t.flags));
 				}
 			}
@@ -1648,7 +1648,7 @@ extern "C" {
 			need_sampler(handle, "SetTextureSampler");
 		}
 		t->sampler = handle;
-		if (bb::rhi::has_device() && t->set) {
+		if (blitzllvm::runtime::rhi::has_device() && t->set) {
 			set_descriptor_sampler(t->image, t->set, handle ? sampler_vk(sampler_table[uint32_t(handle) - 1]) : texture_sampler(t->flags));
 		}
 	}
@@ -1745,7 +1745,7 @@ namespace bb::gfx {
 			if (!t.used) {
 				continue;
 			}
-			t.set = bb::rhi::binding_group(); // The pool it came from is going.
+			t.set = blitzllvm::runtime::rhi::binding_group(); // The pool it came from is going.
 			if (t.atlas) {
 				forget_handles(t.image);
 			} else if (t.cube) {
@@ -1764,7 +1764,7 @@ namespace bb::gfx {
 	// Defragmentation: the allocator picks allocations to move into gaps, and what is ours to move is the images of textures and 2D images.
 	// Everything else is left where it is. The sets that sample the images that moved are written again.
 	bool defragment_images() {
-		if (!bb::rhi::can_defragment()) {
+		if (!blitzllvm::runtime::rhi::can_defragment()) {
 			return false;
 		}
 		flush();
@@ -1772,8 +1772,8 @@ namespace bb::gfx {
 
 		struct owner {
 			gpu_image* image;
-			bb::rhi::binding_group* set;
-			bb::rhi::sampler sampler;
+			blitzllvm::runtime::rhi::binding_group* set;
+			blitzllvm::runtime::rhi::sampler sampler;
 		};
 
 		std::unordered_map<uint64_t, owner> owners; // By the allocation of the image.
@@ -1796,7 +1796,7 @@ namespace bb::gfx {
 
 		mesh_defrag_begin(); // The buffers of meshes are moved with the images (this also destroys what was freed, which can not be done once the allocator is moving things).
 		uint32_t moved = 0;
-		bool started = bb::rhi::defragment_memory([&](uint64_t allocation, uint64_t destination) {
+		bool started = blitzllvm::runtime::rhi::defragment_memory([&](uint64_t allocation, uint64_t destination) {
 			auto found = owners.find(allocation);
 			if (found == owners.end()) {
 				return mesh_defrag_move(allocation, destination); // Counted when the pass is over (mesh_defrag_pass_done).
@@ -1871,7 +1871,7 @@ namespace bb::gfx {
 				wait_gpu();
 				synced = true;
 			}
-			bb::rhi::sampler chosen = best->sampler ? sampler_vk(sampler_table[uint32_t(best->sampler) - 1]) : texture_sampler(best->flags);
+			blitzllvm::runtime::rhi::sampler chosen = best->sampler ? sampler_vk(sampler_table[uint32_t(best->sampler) - 1]) : texture_sampler(best->flags);
 			freed += size_of(*best);
 			release_image(best->image);
 			{
@@ -1890,7 +1890,7 @@ namespace bb::gfx {
 
 	// Makes the images again from their recipes, and the sets that sample them.
 	void textures_rebuild() {
-		auto describe = [](gpu_image& image, bb::rhi::binding_group& set, bb::rhi::sampler sampler) {
+		auto describe = [](gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, blitzllvm::runtime::rhi::sampler sampler) {
 			allocate_descriptor(set);
 			if (image.view) {
 				describe_image(set, image, sampler);
@@ -1902,7 +1902,7 @@ namespace bb::gfx {
 			if (!t.used || t.atlas) {
 				continue;
 			}
-			bb::rhi::sampler chosen = t.sampler ? sampler_vk(sampler_table[uint32_t(t.sampler) - 1]) : texture_sampler(t.flags);
+			blitzllvm::runtime::rhi::sampler chosen = t.sampler ? sampler_vk(sampler_table[uint32_t(t.sampler) - 1]) : texture_sampler(t.flags);
 			if (t.cube) {
 				for (gpu_image& face : t.cube->faces) {
 					rebuild_image(face);

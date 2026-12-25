@@ -20,10 +20,11 @@
 #include <functional>
 #include <stdint.h>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "math/int_vector.hpp"
 #include "math/vector.hpp"
 
-namespace bb::rhi {
+namespace blitzllvm::runtime::rhi {
 	using blitzllvm::int32_rect_t;
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
@@ -861,4 +862,4 @@ namespace bb::rhi {
 		buffer afterwards without having been given the new handle. buffer_moved follows when the allocator has finished its pass: that is when mapped changes. */
 	bool move_buffer(gpu_buffer& buffer, uint64_t destination);
 	void buffer_moved(gpu_buffer& buffer);
-} // namespace bb::rhi
+} // namespace blitzllvm::runtime::rhi

@@ -104,7 +104,7 @@ namespace bb::gfx {
 		struct gl_image {
 			GLuint texture = 0;
 			GLenum target = 0; // GL_TEXTURE_2D_ARRAY for colour images of one sample, GL_TEXTURE_2D for depth, GL_TEXTURE_2D_MULTISAMPLE.
-			bb::rhi::format format = bb::rhi::format::undefined;
+			blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
 			uint32_t width = 0;
 			uint32_t height = 0;
 			uint32_t mips = 1;
@@ -158,12 +158,12 @@ namespace bb::gfx {
 		struct gl_pipeline {
 			gl_program* program = nullptr;
 			bool compute = false;
-			bb::rhi::pipeline_desc desc;
+			blitzllvm::runtime::rhi::pipeline_desc desc;
 		};
 
 		struct pipeline_object {
-			bb::rhi::pipeline_recipe recipe;
-			std::unordered_map<bb::rhi::format, gl_pipeline> built;
+			blitzllvm::runtime::rhi::pipeline_recipe recipe;
+			std::unordered_map<blitzllvm::runtime::rhi::format, gl_pipeline> built;
 			bool alive = false;
 			bool fixed = false;
 		};
@@ -251,10 +251,10 @@ namespace bb::gfx {
 			gl_group* compute_groups[5] = {};
 			GLuint vertex_buffer = 0;
 			GLuint index_buffer = 0;
-			bb::rhi::cull_mode cull = bb::rhi::cull_mode::back;
+			blitzllvm::runtime::rhi::cull_mode cull = blitzllvm::runtime::rhi::cull_mode::back;
 			bool depth_test = true;
 			bool depth_write = true;
-			bb::rhi::compare depth_compare = bb::rhi::compare::greater_equal; // set_depth_compare.
+			blitzllvm::runtime::rhi::compare depth_compare = blitzllvm::runtime::rhi::compare::greater_equal; // set_depth_compare.
 			// set_depth_bias.
 			float bias_constant = 0.0f;
 			float bias_slope = 0.0f;
@@ -266,7 +266,7 @@ namespace bb::gfx {
 			GLint view_rects[bb::gfx::max_views * 4] = {};
 			bool pass_depth = false;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
-			bb::rhi::stencil_state stencil;
+			blitzllvm::runtime::rhi::stencil_state stencil;
 
 			uint64_t cmd = 0; // Of the frame slot in use: a number that only says there is one, and its fence.
 			gl_fence* fence = nullptr;
@@ -277,7 +277,7 @@ namespace bb::gfx {
 		static gl_state glc;
 
 		static std::vector<pipeline_object> pipeline_objects;
-		static std::vector<bb::rhi::layout_desc> layouts;
+		static std::vector<blitzllvm::runtime::rhi::layout_desc> layouts;
 		static std::unordered_map<std::string, gl_program*> programs; // By the two shaders and the constants.
 		static std::unordered_map<GLuint, uint64_t> buffer_sizes;
 		static std::mutex orphan_lock;
@@ -293,12 +293,12 @@ namespace bb::gfx {
 		static std::deque<std::string> made_texts;
 		static std::deque<shader_source> made_sources;
 
-		static const shader_source& source_of(bb::rhi::shader shader) {
+		static const shader_source& source_of(blitzllvm::runtime::rhi::shader shader) {
 			return made_sources[size_t(shader.id - 1)];
 		}
 
 		// The calls that wait for the end of the recording (see rhi/call_tape.hpp).
-		static bb::rhi::call_tape calls;
+		static blitzllvm::runtime::rhi::call_tape calls;
 
 		// Does everything that was recorded, in order.
 		static void play() {
@@ -310,7 +310,7 @@ namespace bb::gfx {
 		}
 
 		struct format_info {
-			bb::rhi::format neutral;
+			blitzllvm::runtime::rhi::format neutral;
 			GLenum internal;
 			GLenum format;
 			GLenum type;
@@ -318,41 +318,41 @@ namespace bb::gfx {
 		};
 
 		static const format_info format_infos[] = {
-			{     bb::rhi::format::rgba8,                               GL_RGBA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
-            {bb::rhi::format::rgba8_srgb,                        GL_SRGB8_ALPHA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
-            {   bb::rhi::format::a2bgr10,                            GL_RGB10_A2,            GL_RGBA,    GL_UNSIGNED_INT_2_10_10_10_REV,  4},
-            {   bb::rhi::format::rgba16f,                             GL_RGBA16F,            GL_RGBA,                     GL_HALF_FLOAT,  8},
-            {   bb::rhi::format::rgba32f,                             GL_RGBA32F,            GL_RGBA,                          GL_FLOAT, 16},
-            {       bb::rhi::format::rg8,                                 GL_RG8,              GL_RG,                  GL_UNSIGNED_BYTE,  2},
-            {        bb::rhi::format::r8,                                  GL_R8,             GL_RED,                  GL_UNSIGNED_BYTE,  1},
-            {      bb::rhi::format::r32f,                                GL_R32F,             GL_RED,                          GL_FLOAT,  4},
-            {      bb::rhi::format::d32f,                  GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT,                          GL_FLOAT,  4},
-            {   bb::rhi::format::d32f_s8,                   GL_DEPTH32F_STENCIL8,   GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV,  8},
-            {     bb::rhi::format::d24s8,                    GL_DEPTH24_STENCIL8,   GL_DEPTH_STENCIL,              GL_UNSIGNED_INT_24_8,  4},
-            {     bb::rhi::format::rg16f,                               GL_RG16F,              GL_RG,                     GL_HALF_FLOAT,  4},
-            {      bb::rhi::format::r16f,                                GL_R16F,             GL_RED,                     GL_HALF_FLOAT,  2},
-            {     bb::rhi::format::rg32f,                               GL_RG32F,              GL_RG,                          GL_FLOAT,  8},
-            {       bb::rhi::format::r16,                                 GL_R16,             GL_RED,                 GL_UNSIGNED_SHORT,  2},
-            {      bb::rhi::format::rg16,                                GL_RG16,              GL_RG,                 GL_UNSIGNED_SHORT,  4},
-            {    bb::rhi::format::rgba16,                              GL_RGBA16,            GL_RGBA,                 GL_UNSIGNED_SHORT,  8},
-            {    bb::rhi::format::r5g6b5,                              GL_RGB565,             GL_RGB,           GL_UNSIGNED_SHORT_5_6_5,  2},
-            {  bb::rhi::format::a1r5g5b5,                             GL_RGB5_A1,            GL_BGRA,     GL_UNSIGNED_SHORT_1_5_5_5_REV,  2},
-            {  bb::rhi::format::r5g5b5a1,                             GL_RGB5_A1,            GL_RGBA,         GL_UNSIGNED_SHORT_5_5_5_1,  2},
-            {  bb::rhi::format::r4g4b4a4,                               GL_RGBA4,            GL_RGBA,         GL_UNSIGNED_SHORT_4_4_4_4,  2},
-            {  bb::rhi::format::b4g4r4a4,                               GL_RGBA4,            GL_BGRA,         GL_UNSIGNED_SHORT_4_4_4_4,  2},
-            {       bb::rhi::format::bc1,       GL_COMPRESSED_RGBA_S3TC_DXT1_EXT,                  0,                                 0,  8},
-            {  bb::rhi::format::bc1_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT,                  0,                                 0,  8},
-            {       bb::rhi::format::bc2,       GL_COMPRESSED_RGBA_S3TC_DXT3_EXT,                  0,                                 0, 16},
-            {  bb::rhi::format::bc2_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT,                  0,                                 0, 16},
-            {       bb::rhi::format::bc3,       GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,                  0,                                 0, 16},
-            {  bb::rhi::format::bc3_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT,                  0,                                 0, 16},
-            {       bb::rhi::format::bc4,                GL_COMPRESSED_RED_RGTC1,                  0,                                 0,  8},
-            {       bb::rhi::format::bc5,                 GL_COMPRESSED_RG_RGTC2,                  0,                                 0, 16},
-            {       bb::rhi::format::bc7,          GL_COMPRESSED_RGBA_BPTC_UNORM,                  0,                                 0, 16},
-            {  bb::rhi::format::bc7_srgb,    GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM,                  0,                                 0, 16},
+			{     blitzllvm::runtime::rhi::format::rgba8,                               GL_RGBA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
+            {blitzllvm::runtime::rhi::format::rgba8_srgb,                        GL_SRGB8_ALPHA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
+            {   blitzllvm::runtime::rhi::format::a2bgr10,                            GL_RGB10_A2,            GL_RGBA,    GL_UNSIGNED_INT_2_10_10_10_REV,  4},
+            {   blitzllvm::runtime::rhi::format::rgba16f,                             GL_RGBA16F,            GL_RGBA,                     GL_HALF_FLOAT,  8},
+            {   blitzllvm::runtime::rhi::format::rgba32f,                             GL_RGBA32F,            GL_RGBA,                          GL_FLOAT, 16},
+            {       blitzllvm::runtime::rhi::format::rg8,                                 GL_RG8,              GL_RG,                  GL_UNSIGNED_BYTE,  2},
+            {        blitzllvm::runtime::rhi::format::r8,                                  GL_R8,             GL_RED,                  GL_UNSIGNED_BYTE,  1},
+            {      blitzllvm::runtime::rhi::format::r32f,                                GL_R32F,             GL_RED,                          GL_FLOAT,  4},
+            {      blitzllvm::runtime::rhi::format::d32f,                  GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT,                          GL_FLOAT,  4},
+            {   blitzllvm::runtime::rhi::format::d32f_s8,                   GL_DEPTH32F_STENCIL8,   GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV,  8},
+            {     blitzllvm::runtime::rhi::format::d24s8,                    GL_DEPTH24_STENCIL8,   GL_DEPTH_STENCIL,              GL_UNSIGNED_INT_24_8,  4},
+            {     blitzllvm::runtime::rhi::format::rg16f,                               GL_RG16F,              GL_RG,                     GL_HALF_FLOAT,  4},
+            {      blitzllvm::runtime::rhi::format::r16f,                                GL_R16F,             GL_RED,                     GL_HALF_FLOAT,  2},
+            {     blitzllvm::runtime::rhi::format::rg32f,                               GL_RG32F,              GL_RG,                          GL_FLOAT,  8},
+            {       blitzllvm::runtime::rhi::format::r16,                                 GL_R16,             GL_RED,                 GL_UNSIGNED_SHORT,  2},
+            {      blitzllvm::runtime::rhi::format::rg16,                                GL_RG16,              GL_RG,                 GL_UNSIGNED_SHORT,  4},
+            {    blitzllvm::runtime::rhi::format::rgba16,                              GL_RGBA16,            GL_RGBA,                 GL_UNSIGNED_SHORT,  8},
+            {    blitzllvm::runtime::rhi::format::r5g6b5,                              GL_RGB565,             GL_RGB,           GL_UNSIGNED_SHORT_5_6_5,  2},
+            {  blitzllvm::runtime::rhi::format::a1r5g5b5,                             GL_RGB5_A1,            GL_BGRA,     GL_UNSIGNED_SHORT_1_5_5_5_REV,  2},
+            {  blitzllvm::runtime::rhi::format::r5g5b5a1,                             GL_RGB5_A1,            GL_RGBA,         GL_UNSIGNED_SHORT_5_5_5_1,  2},
+            {  blitzllvm::runtime::rhi::format::r4g4b4a4,                               GL_RGBA4,            GL_RGBA,         GL_UNSIGNED_SHORT_4_4_4_4,  2},
+            {  blitzllvm::runtime::rhi::format::b4g4r4a4,                               GL_RGBA4,            GL_BGRA,         GL_UNSIGNED_SHORT_4_4_4_4,  2},
+            {       blitzllvm::runtime::rhi::format::bc1,       GL_COMPRESSED_RGBA_S3TC_DXT1_EXT,                  0,                                 0,  8},
+            {  blitzllvm::runtime::rhi::format::bc1_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT,                  0,                                 0,  8},
+            {       blitzllvm::runtime::rhi::format::bc2,       GL_COMPRESSED_RGBA_S3TC_DXT3_EXT,                  0,                                 0, 16},
+            {  blitzllvm::runtime::rhi::format::bc2_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT,                  0,                                 0, 16},
+            {       blitzllvm::runtime::rhi::format::bc3,       GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,                  0,                                 0, 16},
+            {  blitzllvm::runtime::rhi::format::bc3_srgb, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT,                  0,                                 0, 16},
+            {       blitzllvm::runtime::rhi::format::bc4,                GL_COMPRESSED_RED_RGTC1,                  0,                                 0,  8},
+            {       blitzllvm::runtime::rhi::format::bc5,                 GL_COMPRESSED_RG_RGTC2,                  0,                                 0, 16},
+            {       blitzllvm::runtime::rhi::format::bc7,          GL_COMPRESSED_RGBA_BPTC_UNORM,                  0,                                 0, 16},
+            {  blitzllvm::runtime::rhi::format::bc7_srgb,    GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM,                  0,                                 0, 16},
 		};
 
-		static const format_info* info_of(bb::rhi::format format) {
+		static const format_info* info_of(blitzllvm::runtime::rhi::format format) {
 			for (const format_info& info : format_infos) {
 				if (info.neutral == format) {
 					return &info;
@@ -361,8 +361,8 @@ namespace bb::gfx {
 			return nullptr;
 		}
 
-		static bool is_srgb(bb::rhi::format format) {
-			return (format == bb::rhi::format::rgba8_srgb) || (format == bb::rhi::format::bc1_srgb) || (format == bb::rhi::format::bc2_srgb) || (format == bb::rhi::format::bc3_srgb) || (format == bb::rhi::format::bc7_srgb);
+		static bool is_srgb(blitzllvm::runtime::rhi::format format) {
+			return (format == blitzllvm::runtime::rhi::format::rgba8_srgb) || (format == blitzllvm::runtime::rhi::format::bc1_srgb) || (format == blitzllvm::runtime::rhi::format::bc2_srgb) || (format == blitzllvm::runtime::rhi::format::bc3_srgb) || (format == blitzllvm::runtime::rhi::format::bc7_srgb);
 		}
 
 		static gl_image* image_of(uint64_t handle) {
@@ -373,7 +373,7 @@ namespace bb::gfx {
 			return reinterpret_cast<gl_view*>(uintptr_t(handle));
 		}
 
-		static gl_group* group_of(bb::rhi::binding_group group) {
+		static gl_group* group_of(blitzllvm::runtime::rhi::binding_group group) {
 			return reinterpret_cast<gl_group*>(uintptr_t(group.id));
 		}
 
@@ -444,12 +444,12 @@ namespace bb::gfx {
 			gl::BindFramebuffer(framebuffer, (framebuffer == GL_READ_FRAMEBUFFER) ? glc.read_fbo : glc.draw_fbo);
 			attach(framebuffer, GL_COLOR_ATTACHMENT0, image->depth ? nullptr : image, mip, layer);
 			attach(framebuffer, GL_DEPTH_STENCIL_ATTACHMENT, nullptr, mip, layer); // Nothing of a depth image with stencil that was attached before.
-			attach(framebuffer, (image->depth && bb::rhi::has_stencil(image->format)) ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, image->depth ? image : nullptr, mip, layer);
+			attach(framebuffer, (image->depth && blitzllvm::runtime::rhi::has_stencil(image->format)) ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, image->depth ? image : nullptr, mip, layer);
 		}
 
 		// The stencil of a 3D draw: the test and the operations in the order of OpenGL (GL_NEVER + the comparison), only in a pass with stencil.
 		static void apply_stencil() {
-			const bb::rhi::stencil_state& st = glc.stencil;
+			const blitzllvm::runtime::rhi::stencil_state& st = glc.stencil;
 			if (!glc.pass_stencil || !st.enable) {
 				gl::Disable(GL_STENCIL_TEST);
 				return;
@@ -475,15 +475,15 @@ namespace bb::gfx {
 			if (!pipeline) {
 				return;
 			}
-			const bb::rhi::pipeline_desc& desc = pipeline->desc;
+			const blitzllvm::runtime::rhi::pipeline_desc& desc = pipeline->desc;
 			for (int i = 0; i < 6; i++) {
 				(pipeline->program && (i < pipeline->program->clip_distances) ? gl::Enable : gl::Disable)(GLenum(GL_CLIP_DISTANCE0 + i));
 			}
-			// In the order of bb::rhi::blend_factor and bb::rhi::blend_op.
+			// In the order of blitzllvm::runtime::rhi::blend_factor and blitzllvm::runtime::rhi::blend_op.
 			static const GLenum factors[] = {GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR};
 			static const GLenum operations[] = {GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX};
 			for (uint32_t i = 0; i < desc.attachment_count; i++) {
-				const bb::rhi::blend_state& blend = desc.attachments[i].blend;
+				const blitzllvm::runtime::rhi::blend_state& blend = desc.attachments[i].blend;
 				if (blend.enable) {
 					gl::Enablei(GL_BLEND, i);
 					gl::BlendFuncSeparatei(i, factors[int(blend.src_color)], factors[int(blend.dst_color)], factors[int(blend.src_alpha)], factors[int(blend.dst_alpha)]);
@@ -508,11 +508,11 @@ namespace bb::gfx {
 				}
 				(glc.depth_test ? gl::Enable : gl::Disable)(GL_DEPTH_TEST);
 				gl::DepthMask(glc.depth_write ? GL_TRUE : GL_FALSE);
-				if (glc.cull == bb::rhi::cull_mode::none) {
+				if (glc.cull == blitzllvm::runtime::rhi::cull_mode::none) {
 					gl::Disable(GL_CULL_FACE);
 				} else {
 					gl::Enable(GL_CULL_FACE);
-					gl::CullFace((glc.cull == bb::rhi::cull_mode::front) ? GL_FRONT : GL_BACK);
+					gl::CullFace((glc.cull == blitzllvm::runtime::rhi::cull_mode::front) ? GL_FRONT : GL_BACK);
 				}
 				apply_stencil();
 			} else {
@@ -657,7 +657,7 @@ namespace bb::gfx {
 		}
 
 		// The defines that give the constants their values, for the vertex (0) and the fragment shader (1).
-		static void constant_defines(const bb::rhi::shader_constants& constants, std::string defines[2]) {
+		static void constant_defines(const blitzllvm::runtime::rhi::shader_constants& constants, std::string defines[2]) {
 			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 			add_define(defines[0], 0, constants.limit[0]);
 			add_define(defines[0], 1, constants.limit[1]);
@@ -678,7 +678,7 @@ namespace bb::gfx {
 		}
 
 		// The program of one or two shaders with their constants: made when first asked for, then the same one.
-		static gl_program* program_of(bb::rhi::shader first, bb::rhi::shader second, const bb::rhi::shader_constants* constants) {
+		static gl_program* program_of(blitzllvm::runtime::rhi::shader first, blitzllvm::runtime::rhi::shader second, const blitzllvm::runtime::rhi::shader_constants* constants) {
 			std::string defines[2];
 			if (constants) {
 				constant_defines(*constants, defines);
@@ -721,17 +721,17 @@ namespace bb::gfx {
 			return program;
 		}
 
-		static gl_pipeline build_pipeline(const bb::rhi::pipeline_desc& desc) {
+		static gl_pipeline build_pipeline(const blitzllvm::runtime::rhi::pipeline_desc& desc) {
 			gl_pipeline pipeline;
 			pipeline.desc = desc;
 			pipeline.program = program_of(desc.vs, desc.fs, desc.has_constants ? &desc.constants : nullptr);
 			return pipeline;
 		}
 
-		static const gl_pipeline& pipeline_for(bb::rhi::pipeline pipeline, bb::rhi::format format) {
+		static const gl_pipeline& pipeline_for(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::format format) {
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
-			bb::rhi::format key = object.fixed ? bb::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != bb::rhi::format::rgba8) ? format : bb::rhi::format::rgba8);
+			blitzllvm::runtime::rhi::format key = object.fixed ? blitzllvm::runtime::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != blitzllvm::runtime::rhi::format::rgba8) ? format : blitzllvm::runtime::rhi::format::rgba8);
 			auto found = object.built.find(key);
 			if (found != object.built.end()) {
 				return found->second;
@@ -784,9 +784,9 @@ namespace bb::gfx {
 			}
 			uint32_t vao = uint32_t(pipeline->desc.vertices);
 			gl::BindVertexArray(glc.vaos[vao]);
-			bool scene3d = bb::rhi::reads_vertex3d(pipeline->desc.vertices);
+			bool scene3d = blitzllvm::runtime::rhi::reads_vertex3d(pipeline->desc.vertices);
 			if ((vao != 0) && ((glc.vao_vertices[vao] != glc.vertex_buffer) || (scene3d && (glc.vao_second != glc.vertex_second)))) {
-				const GLsizei stride = (pipeline->desc.vertices == bb::rhi::vertex_layout::scene3d_lines) ? GLsizei(sizeof(bb::vertex3d_wide)) : GLsizei(sizeof(bb::vertex3d));
+				const GLsizei stride = (pipeline->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines) ? GLsizei(sizeof(bb::vertex3d_wide)) : GLsizei(sizeof(bb::vertex3d));
 				gl::BindVertexBuffer(0, glc.vertex_buffer, 0, scene3d ? stride : GLsizei(sizeof(vertex)));
 				if (scene3d) { // The second set of texture coordinates: the block of the surface, or the first set.
 					uint64_t second = glc.vertex_second;
@@ -799,7 +799,7 @@ namespace bb::gfx {
 				gl::BindBuffer(GL_ELEMENT_ARRAY_BUFFER, glc.index_buffer);
 				glc.vao_indices[vao] = glc.index_buffer;
 			}
-			return (pipeline->desc.primitives == bb::rhi::topology::lines) ? GL_LINES : GL_TRIANGLES;
+			return (pipeline->desc.primitives == blitzllvm::runtime::rhi::topology::lines) ? GL_LINES : GL_TRIANGLES;
 		}
 
 		static void forget_buffer(GLuint buffer) {
@@ -853,13 +853,13 @@ namespace bb::gfx {
 	using namespace opengl_device;
 
 	namespace opengl {
-		void free_group(bb::rhi::binding_group group) {
+		void free_group(blitzllvm::runtime::rhi::binding_group group) {
 			delete group_of(group);
 		}
 
 		gpu_image create_image_again(const image_recipe& recipe);
 
-		gpu_image create_image(uint32_t width, uint32_t height, bb::rhi::image_usage usage, bb::rhi::format format, const bb::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
+		gpu_image create_image(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::image_usage usage, blitzllvm::runtime::rhi::format format, const blitzllvm::runtime::rhi::swizzle* components, uint32_t mips, uint32_t layers, uint32_t samples) {
 			const format_info* info = info_of(format);
 			if (!info) {
 				fail("internal error: an image was asked for in a format that is not known");
@@ -878,9 +878,9 @@ namespace bb::gfx {
 			img.recipe->samples = samples;
 			img.recipe->usage = usage;
 			img.recipe->format = format;
-			img.recipe->aspect = bb::rhi::is_depth(format) ? 2 : 1;
+			img.recipe->aspect = blitzllvm::runtime::rhi::is_depth(format) ? 2 : 1;
 			if (components) {
-				const bb::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
+				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
 				for (int i = 0; i < 4; i++) {
 					img.recipe->mapping[i] = uint32_t(channels[i]);
 				}
@@ -895,9 +895,9 @@ namespace bb::gfx {
 			image->mips = mips;
 			image->layers = layers;
 			image->samples = samples;
-			image->depth = bb::rhi::is_depth(format);
+			image->depth = blitzllvm::runtime::rhi::is_depth(format);
 			// Depth with stencil is a plain texture; depth alone is an array like the colour images, so that a depth texture (CreateTexture with D32F) is sampled as the others are.
-			image->target = (samples > 1) ? GL_TEXTURE_2D_MULTISAMPLE : ((image->depth && bb::rhi::has_stencil(format)) ? GL_TEXTURE_2D : GL_TEXTURE_2D_ARRAY);
+			image->target = (samples > 1) ? GL_TEXTURE_2D_MULTISAMPLE : ((image->depth && blitzllvm::runtime::rhi::has_stencil(format)) ? GL_TEXTURE_2D : GL_TEXTURE_2D_ARRAY);
 			gl::GenTextures(1, &image->texture);
 			gl::ActiveTexture(GL_TEXTURE0 + scratch_unit);
 			gl::BindTexture(image->target, image->texture);
@@ -910,25 +910,25 @@ namespace bb::gfx {
 			}
 			GLint swizzle[4] = {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA};
 			if (components) {
-				const bb::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
+				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
 				for (int i = 0; i < 4; i++) {
 					switch (channels[i]) {
-					case bb::rhi::channel::zero:
+					case blitzllvm::runtime::rhi::channel::zero:
 						swizzle[i] = GL_ZERO;
 						break;
-					case bb::rhi::channel::one:
+					case blitzllvm::runtime::rhi::channel::one:
 						swizzle[i] = GL_ONE;
 						break;
-					case bb::rhi::channel::r:
+					case blitzllvm::runtime::rhi::channel::r:
 						swizzle[i] = GL_RED;
 						break;
-					case bb::rhi::channel::g:
+					case blitzllvm::runtime::rhi::channel::g:
 						swizzle[i] = GL_GREEN;
 						break;
-					case bb::rhi::channel::b:
+					case blitzllvm::runtime::rhi::channel::b:
 						swizzle[i] = GL_BLUE;
 						break;
-					case bb::rhi::channel::a:
+					case blitzllvm::runtime::rhi::channel::a:
 						swizzle[i] = GL_ALPHA;
 						break;
 					default:
@@ -950,7 +950,7 @@ namespace bb::gfx {
 					gl::TexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
 				}
 				img.view = uint64_t(uintptr_t(flat));
-				if (usage & bb::rhi::image_sampled) {
+				if (usage & blitzllvm::runtime::rhi::image_sampled) {
 					img.array_view = uint64_t(uintptr_t(whole));
 				} else {
 					delete whole;
@@ -958,7 +958,7 @@ namespace bb::gfx {
 			} else {
 				img.view = uint64_t(uintptr_t(whole));
 			}
-			if ((mips > 1) || (format == bb::rhi::format::rgba8_srgb) || (layers > 1)) {
+			if ((mips > 1) || (format == blitzllvm::runtime::rhi::format::rgba8_srgb) || (layers > 1)) {
 				img.target_view = uint64_t(uintptr_t(new gl_view{image, image->texture, image->target, 0, false}));
 				if (layers > 1) {
 					img.layer_targets = static_cast<uint64_t*>(bb_calloc(layers, sizeof(uint64_t)));
@@ -1007,12 +1007,12 @@ namespace bb::gfx {
 		}
 
 		gpu_image create_image_again(const image_recipe& recipe) {
-			bb::rhi::swizzle components;
-			components.r = bb::rhi::channel(recipe.mapping[0]);
-			components.g = bb::rhi::channel(recipe.mapping[1]);
-			components.b = bb::rhi::channel(recipe.mapping[2]);
-			components.a = bb::rhi::channel(recipe.mapping[3]);
-			return create_image(recipe.width, recipe.height, bb::rhi::image_usage(recipe.usage), recipe.format, recipe.has_mapping ? &components : nullptr, recipe.mips, recipe.layers, recipe.samples);
+			blitzllvm::runtime::rhi::swizzle components;
+			components.r = blitzllvm::runtime::rhi::channel(recipe.mapping[0]);
+			components.g = blitzllvm::runtime::rhi::channel(recipe.mapping[1]);
+			components.b = blitzllvm::runtime::rhi::channel(recipe.mapping[2]);
+			components.a = blitzllvm::runtime::rhi::channel(recipe.mapping[3]);
+			return create_image(recipe.width, recipe.height, blitzllvm::runtime::rhi::image_usage(recipe.usage), recipe.format, recipe.has_mapping ? &components : nullptr, recipe.mips, recipe.layers, recipe.samples);
 		}
 
 		// OpenGL gives no say over where an image lives.
@@ -1024,51 +1024,51 @@ namespace bb::gfx {
 			return false;
 		}
 
-		bb::rhi::shader shader_of_text(const char* name, char stage, std::string text) {
+		blitzllvm::runtime::rhi::shader shader_of_text(const char* name, char stage, std::string text) {
 			// The same source and defines give the same shader, so that programs made from it are shared (they are keyed by shader).
 			for (size_t i = 0; i < made_texts.size(); i++) {
 				if (made_texts[i] == text) {
-					return bb::rhi::shader{uint64_t(i + 1)};
+					return blitzllvm::runtime::rhi::shader{uint64_t(i + 1)};
 				}
 			}
 			made_texts.push_back(std::move(text));
 			made_sources.push_back({name, stage, made_texts.back().c_str()});
-			return bb::rhi::shader{uint64_t(made_sources.size())};
+			return blitzllvm::runtime::rhi::shader{uint64_t(made_sources.size())};
 		}
 
-		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
+		blitzllvm::runtime::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
 			return shader_of_text(name, stage, blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::opengl, stage, name, defines));
 		}
 
 		// A custom shader is compiled once with the default constants to find out whether it compiles at all: the driver compiles the
 		// programs only when a pipeline is first used, where a mistake can only end the program.
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
+		blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			std::string text = blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::opengl, stage, name, defines, &user);
 			std::string values[2];
-			bb::rhi::shader_constants none;
+			blitzllvm::runtime::rhi::shader_constants none;
 			none.limit = {0.0f, 1.0f};
 			constant_defines(none, values);
 			shader_source probe = {name, stage, text.c_str()};
 			GLuint tried = compile(probe, values[(stage == 'f') ? 1 : 0], &log);
 			if (!tried) {
-				return bb::rhi::shader();
+				return blitzllvm::runtime::rhi::shader();
 			}
 			gl::DeleteShader(tried);
 			return shader_of_text(name, stage, std::move(text));
 		}
 
-		void destroy_shader(bb::rhi::shader) {
+		void destroy_shader(blitzllvm::runtime::rhi::shader) {
 			// A shader is a place in the list of sources. What was compiled from it belongs to the programs.
 		}
 
 		// Fills every level below the first by halving the one above it with a linear filter, as the Vulkan backend does, so that the levels hold the same.
-		void generate_mips(gpu_image& image, bb::rhi::image_state) {
+		void generate_mips(gpu_image& image, blitzllvm::runtime::rhi::image_state) {
 			int32_t w = int32_t(image.width);
 			int32_t h = int32_t(image.height);
 			for (uint32_t level = 1; level < image.mips; level++) {
 				int32_t next_w = w > 1 ? w / 2 : 1;
 				int32_t next_h = h > 1 ? h / 2 : 1;
-				bb::rhi::image_blit blit;
+				blitzllvm::runtime::rhi::image_blit blit;
 				blit.mip_src = level - 1;
 				blit.mip_dst = level;
 				blit.layers = image.layers;
@@ -1077,12 +1077,12 @@ namespace bb::gfx {
 				blit.dst[2] = next_w;
 				blit.dst[3] = next_h;
 				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
-					bb::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, bb::rhi::filter::linear);
+					blitzllvm::runtime::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
 				}
 				w = next_w;
 				h = next_h;
 			}
-			image.layout = bb::rhi::image_state::sampled;
+			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			image.mips_stale = false;
 		}
 
@@ -1119,7 +1119,7 @@ namespace bb::gfx {
 	} // namespace opengl
 } // namespace bb::gfx
 
-namespace bb::rhi::opengl {
+namespace blitzllvm::runtime::rhi::opengl {
 	struct sampler_cache_entry {
 		sampler_desc desc;
 		GLuint id;
@@ -1338,7 +1338,7 @@ namespace bb::rhi::opengl {
 			gl::Scissor(x, y, w, h);
 		}
 
-		void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
+		void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
 			count = std::min<uint32_t>(count, bb::gfx::max_views);
 			if (!count) {
 				return;
@@ -1388,14 +1388,14 @@ namespace bb::rhi::opengl {
 					buffers[i] = views[i] ? buffers[i] : GL_NONE;
 				}
 				if (views[4]) {
-					attach(GL_DRAW_FRAMEBUFFER, bb::rhi::has_stencil(views[4]->image->format) ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, views[4]->image, 0, views[4]->layer);
+					attach(GL_DRAW_FRAMEBUFFER, blitzllvm::runtime::rhi::has_stencil(views[4]->image->format) ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, views[4]->image, 0, views[4]->layer);
 				}
 				gl::DrawBuffers(GLsizei(desc.color_count), buffers);
 				glc.framebuffers.push_back(wanted);
 			}
 			glc.pass_depth = desc.has_depth;
-			glc.pass_stencil = views[4] && bb::rhi::has_stencil(views[4]->image->format);
-			glc.stencil = bb::rhi::stencil_state();
+			glc.pass_stencil = views[4] && blitzllvm::runtime::rhi::has_stencil(views[4]->image->format);
+			glc.stencil = blitzllvm::runtime::rhi::stencil_state();
 			glc.color_mask = 15;
 			set_viewport(desc.viewport[0], desc.viewport[1], desc.viewport[2], desc.viewport[3]);
 			set_scissor(desc.scissor.x, desc.scissor.y, desc.scissor.w, desc.scissor.h);
@@ -1680,8 +1680,8 @@ namespace bb::rhi::opengl {
 		});
 	}
 
-	void set_viewports(const bb::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-		std::array<bb::rhi::viewport, bb::gfx::max_views> kept_list{};
+	void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
+		std::array<blitzllvm::runtime::rhi::viewport, bb::gfx::max_views> kept_list{};
 		std::array<int32_rect_t, bb::gfx::max_views> kept_scissors{};
 		count = std::min<uint32_t>(count, bb::gfx::max_views);
 		std::copy(list, list + count, kept_list.begin());
@@ -2528,11 +2528,12 @@ namespace bb::rhi::opengl {
 			buffer = gpu_buffer();
 		}
 	}
-} // namespace bb::rhi::opengl
+} // namespace blitzllvm::runtime::rhi::opengl
 
-const bb::rhi::backend_table bb::rhi::opengl_backend = {
-#define BB_RHI_CALL(result, name, parameters, arguments) &bb::rhi::opengl::name,
+const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::opengl_backend = {
+#define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::opengl::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::opengl::name,
+#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
