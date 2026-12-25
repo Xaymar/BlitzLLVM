@@ -31,6 +31,7 @@
 #include <string.h>
 #include "collision/internal.hpp"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "core/profile.hpp"
 #include "scene/internal.hpp"
 
@@ -40,7 +41,7 @@ extern "C" {
 	void bb_sound_update(void);
 }
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	uint32_t triangles_tested = 0; // For Stats3D.
 
 	////////////////////////////////////////////////////////////////////////////
@@ -1424,9 +1425,9 @@ namespace bb::collision {
 			e->old_pos[2] = m[14];
 		}
 	}
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision
 
-using namespace bb::collision;
+using namespace blitzllvm::runtime::collision;
 
 void bb::collision_entity_typed(int handle) {
 	add_collider(handle);

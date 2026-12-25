@@ -16,9 +16,10 @@
 #include <math.h>
 #include <stdint.h>
 #include "collision/internal.hpp"
+#include "core/namespace_bridge.hpp"
 #include "scene/internal.hpp"
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	namespace picking {
 		struct pick {
 			int entity = 0;
@@ -123,9 +124,9 @@ namespace bb::collision {
 	} // namespace picking
 
 	using namespace picking;
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision
 
-using namespace bb::collision;
+using namespace blitzllvm::runtime::collision;
 
 extern "C" {
 

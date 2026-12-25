@@ -7,10 +7,11 @@
 #include <stdint.h>
 #include <vector>
 #include "collision/internal.hpp"
+#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	bool physics_mesh_usable(entity const & e, uint32_t min_triangles) {
 		if (terrain_of(e) || !e.surfaces.size) {
 			return false;
@@ -64,4 +65,4 @@ namespace bb::collision {
 		}
 		return bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
 	}
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision
