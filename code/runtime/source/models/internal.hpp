@@ -83,7 +83,8 @@ namespace bb::models {
 	struct brush_info {
 		vector4 color = {1, 1, 1, 1};
 		float shininess = 0;
-		int blend = 1, fx = 0;
+		int blend = 1;
+		int fx = 0;
 		int texture = -1;
 		int normal = -1; // A normal map (TextureBlend 6) that goes on the first layer, with the texture above on the second.
 	};
@@ -108,7 +109,9 @@ namespace bb::models {
 		vector3 pos = {0, 0, 0};
 		vector3 scale = {1, 1, 1};
 		quaternion rot = quaternion::identity();
-		bool has_mesh = false, has_normals = true, is_bone = false;
+		bool has_mesh = false;
+		bool has_normals = true;
+		bool is_bone = false;
 		bool hidden = false;
 		bool has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
 		matrix4x4 inverse_bind = {};
@@ -117,13 +120,16 @@ namespace bb::models {
 		float light_range = 1000;
 		vector2 light_cone = {0, 90};
 		int camera = 0; // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
-		float cam_zoom = 1, cam_near = 1, cam_far = 1000;
+		float cam_zoom = 1;
+		float cam_near = 1;
+		float cam_far = 1000;
 		int mesh_brush = -1;
 		buffer<vertex_info> vertices;
 		buffer<triangle_group*> groups;
 		buffer<int> bone_vertex; // What a bone pulls on, and how hard.
 		buffer<float> bone_weight;
-		buffer<key3> pos_keys, scale_keys;
+		buffer<key3> pos_keys;
+		buffer<key3> scale_keys;
 		buffer<key4> rot_keys;
 		// Skinning that is stated for each vertex, as glTF does it (and not by the bones with the vertices they pull on): up to eight joints for
 		// each vertex of the node, and the nodes that the joints are. Empty for what is not skinned this way.
@@ -135,7 +141,8 @@ namespace bb::models {
 		// weight_keys: how the weights change over time, a track for each shape (empty for none).
 		std::vector<std::string> morph_names;
 		std::vector<float> morph_weights;
-		std::vector<std::vector<vector3>> morph_position, morph_normal;
+		std::vector<std::vector<vector3>> morph_position;
+		std::vector<std::vector<vector3>> morph_normal;
 		std::vector<std::vector<key1>> weight_keys;
 	};
 
@@ -143,7 +150,8 @@ namespace bb::models {
 		buffer<tex_info> textures;
 		buffer<brush_info> brushes;
 		buffer<node_info*> nodes; // Parents before children.
-		float frames = 0, fps = 60;
+		float frames = 0;
+		float fps = 60;
 		buffer<seq_range> sequences; // The animations of the file after the first one, which are in the frames of this one (a glTF file can have more than one).
 		bool animated = false; // Has an animation of its own even without keys, as a .x model has in the original: its length is 0.
 		char* directory = nullptr;

@@ -67,7 +67,11 @@ namespace bb::models {
 		}
 
 		struct vertex_key {
-			uint32_t pos, normal, uv, uv2, color;
+			uint32_t pos;
+			uint32_t normal;
+			uint32_t uv;
+			uint32_t uv2;
+			uint32_t color;
 
 			bool operator==(const vertex_key& o) const {
 				return (pos == o.pos) && (normal == o.normal) && (uv == o.uv) && (uv2 == o.uv2) && (color == o.color);
@@ -105,7 +109,8 @@ namespace bb::models {
 			const ufbx_scene* scene;
 			model& m;
 			std::unordered_map<const ufbx_node*, int> node_map;
-			std::unordered_map<const ufbx_material*, int> brush_plain, brush_colored;
+			std::unordered_map<const ufbx_material*, int> brush_plain;
+			std::unordered_map<const ufbx_material*, int> brush_colored;
 			std::map<std::pair<std::string, int>, int> texture_numbers;
 			std::vector<pending_skin> skins;
 			std::vector<matrix4x4> binds;
@@ -478,7 +483,8 @@ namespace bb::models {
 			void read_animations() {
 				struct baked {
 					ufbx_baked_anim* anim;
-					float start, end;
+					float start;
+					float end;
 				};
 
 				std::vector<baked> list;

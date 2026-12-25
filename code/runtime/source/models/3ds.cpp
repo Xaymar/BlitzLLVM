@@ -94,12 +94,17 @@ namespace bb::models {
 		struct material3ds {
 			char* name = nullptr;
 			vector3 diffuse = {0.8f, 0.8f, 0.8f};
-			float shininess = 0, strength = 1;
-			float transparency = 0, self_illum = 0;
-			bool two_sided = false, additive = false, flat = false;
+			float shininess = 0;
+			float strength = 1;
+			float transparency = 0;
+			float self_illum = 0;
+			bool two_sided = false;
+			bool additive = false;
+			bool flat = false;
 			char* map = nullptr;
 			int map_flags = 0;
-			vector2 tile = {1, 1}, offset = {0, 0};
+			vector2 tile = {1, 1};
+			vector2 offset = {0, 0};
 			float angle = 0;
 		};
 
@@ -115,20 +120,34 @@ namespace bb::models {
 			int kind = 0; // 0 = mesh, 1 = light, 2 = camera
 			mesh3ds mesh;
 			// Lights and cameras
-			vector3 position = {0, 0, 0}, target = {0, 0, 0};
-			bool has_target = false, off = false;
+			vector3 position = {0, 0, 0};
+			vector3 target = {0, 0, 0};
+			bool has_target = false;
+			bool off = false;
 			vector3 color = {1, 1, 1};
-			float multiplier = 1, range = 0, hotspot = 0, falloff = 0, bank = 0;
+			float multiplier = 1;
+			float range = 0;
+			float hotspot = 0;
+			float falloff = 0;
+			float bank = 0;
 		};
 
 		struct node3ds {
 			matrix4x4 world; // Where it is in the first frame. First, as it is aligned to 16.
 			uint32_t tag = 0;
-			int id = -1, parent = -1; // The id of another node, or -1
+			// The id of another node, or -1
+			int id = -1;
+			int parent = -1;
 			uint32_t flags = 0;
 			char* name = nullptr;
 			char* instance = nullptr;
-			track pos, rot, scale, roll, color, hot, fall;
+			track pos;
+			track rot;
+			track scale;
+			track roll;
+			track color;
+			track hot;
+			track fall;
 			int object = -1;
 			int target = -1; // The node that a light or camera looks at
 			int made = -1; // The node of the model
@@ -139,7 +158,8 @@ namespace bb::models {
 			buffer<material3ds*> materials;
 			buffer<object3ds*> objects;
 			buffer<node3ds*> nodes;
-			float first = 0, last = 0;
+			float first = 0;
+			float last = 0;
 			bool has_range = false;
 
 			~scene3ds() {}
@@ -483,7 +503,9 @@ namespace bb::models {
 
 		static matrix3x3 axis_angle(vector3 axis, float angle) {
 			float length = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
-			float x = 0, y = 0, z = 1;
+			float x = 0;
+			float y = 0;
+			float z = 1;
 			if (length > 1e-12f) {
 				x = axis[0] / length;
 				y = axis[1] / length;
@@ -491,7 +513,9 @@ namespace bb::models {
 			} else {
 				angle = 0;
 			}
-			float c = cosf(angle), s = sinf(angle), t = 1 - c;
+			float c = cosf(angle);
+			float s = sinf(angle);
+			float t = 1 - c;
 			return {t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c};
 		}
 
@@ -623,7 +647,8 @@ namespace bb::models {
 			}
 			auto before = [&](uint32_t a, uint32_t b) {
 				for (uint32_t i = 0; i < 3; i++) {
-					float x = position[a * 3 + i], y = position[b * 3 + i];
+					float x = position[a * 3 + i];
+					float y = position[b * 3 + i];
 					if (x != y) {
 						return x < y;
 					}
@@ -639,7 +664,9 @@ namespace bb::models {
 					for (uint32_t low = 0; low < count; low += 2 * width) {
 						uint32_t mid = (low + width < count) ? low + width : count;
 						uint32_t high = (low + 2 * width < count) ? low + 2 * width : count;
-						uint32_t a = low, b = mid, o = low;
+						uint32_t a = low;
+						uint32_t b = mid;
+						uint32_t o = low;
 						while ((a < mid) && (b < high)) {
 							spare[o++] = before(order[b], order[a]) ? order[b++] : order[a++];
 						}
@@ -709,7 +736,9 @@ namespace bb::models {
 				}
 				uint32_t g = uint32_t(*slot);
 
-				const float *a = position.data + corner[0] * 3, *b = position.data + corner[1] * 3, *c = position.data + corner[2] * 3;
+				const float* a = position.data + corner[0] * 3;
+				const float* b = position.data + corner[1] * 3;
+				const float* c = position.data + corner[2] * 3;
 				vector3 n = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
 				float length = blitzllvm::length(n);
 				if (length > 1e-6f) { // A triangle without an area has no direction to add.
@@ -753,8 +782,11 @@ namespace bb::models {
 							uv[1] = mesh.uvs[v * 2 + 1];
 							if (paint) {
 								// The tiling and the turn of the material, which move the picture over the faces.
-								float u = uv[0] * paint->tile[0], w = uv[1] * paint->tile[1];
-								float a = paint->angle * pi / 180.0f, cs = cosf(a), sn = sinf(a);
+								float u = uv[0] * paint->tile[0];
+								float w = uv[1] * paint->tile[1];
+								float a = paint->angle * pi / 180.0f;
+								float cs = cosf(a);
+								float sn = sinf(a);
 								uv[0] = u * cs - w * sn + paint->offset[0];
 								uv[1] = u * sn + w * cs + paint->offset[1];
 							}
@@ -800,7 +832,9 @@ namespace bb::models {
 
 		// The turn of something that looks at a target, from where it is, and rolled around the way that it looks (in degrees).
 		static quaternion look_at(vector3 from, vector3 to, float roll) {
-			float dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+			float dx = to[0] - from[0];
+			float dy = to[1] - from[1];
+			float dz = to[2] - from[2];
 			float flat = sqrtf(dx * dx + dz * dz);
 			vector3 euler = {0, 0, -roll};
 			if (flat > 1e-9f || fabsf(dy) > 1e-9f) {
@@ -843,7 +877,8 @@ namespace bb::models {
 
 		// Lights and cameras that look at a target are turned at it, in the frames where the light or the target move.
 		static void aim(node_info& out, node3ds& tag, node3ds* target, object3ds* definition, float shift) {
-			vector3 pos = {0, 0, 0}, at = {0, 0, 0};
+			vector3 pos = {0, 0, 0};
+			vector3 at = {0, 0, 0};
 			float roll = 0;
 			if (definition) {
 				pos = definition->position;
@@ -861,7 +896,8 @@ namespace bb::models {
 				frames.push(tag.roll.at(k)[0]);
 
 			auto turn = [&](float frame, quaternion& q) {
-				vector3 p, t;
+				vector3 p;
+				vector3 t;
 				float r = roll;
 				p = pos;
 				t = at;
@@ -914,7 +950,8 @@ namespace bb::models {
 			if (light.range > 0) {
 				out.light_range = light.range;
 			}
-			float hot = light.hotspot, fall = light.falloff;
+			float hot = light.hotspot;
+			float fall = light.falloff;
 			if (tag && tag->hot.count()) {
 				hot = tag->hot.at(0)[1];
 			}
@@ -1037,7 +1074,8 @@ namespace bb::models {
 			const char* name = dummy ? tag.instance : tag.name;
 
 			// Where the node is in the first frame, which is also how it is for what hangs from it.
-			vector3 pos = {0, 0, 0}, scale = {1, 1, 1};
+			vector3 pos = {0, 0, 0};
+			vector3 scale = {1, 1, 1};
 			matrix3x3 turn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 			int kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
 			int object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);

@@ -163,7 +163,8 @@ namespace bb::models {
 				return false;
 			}
 			for (size_t i = 0; i < length; i++) {
-				char x = a[i], y = b[i];
+				char x = a[i];
+				char y = b[i];
 				if ((x >= 'A') && (x <= 'Z'))
 					x = char(x - 'A' + 'a');
 				if ((y >= 'A') && (y <= 'Z'))
@@ -208,7 +209,9 @@ namespace bb::models {
 			float exponent = 0; // Ns
 			int illum = 2;
 			bool has_ks = false;
-			map_info diffuse, alpha, normal;
+			map_info diffuse;
+			map_info alpha;
+			map_info normal;
 			int made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
 		};
 
@@ -336,13 +339,17 @@ namespace bb::models {
 		////////////////////////////////////////////////////////////////////////////
 		// A corner of a face: its position, texture coordinate and normal in the lists of the file (-1 for none).
 		struct corner {
-			int pos = -1, uv = -1, normal = -1;
+			int pos = -1;
+			int uv = -1;
+			int normal = -1;
 		};
 
 		// What tells the vertices of a part apart: corners with the same position, coordinates and normal (or the same smoothing, for those
 		// whose normals are made here) are one vertex.
 		struct vertex_key {
-			int pos, uv, normal;
+			int pos;
+			int uv;
+			int normal;
 			uint32_t smooth; // For a corner without a normal: its smoothing group (or a number of its own for a face that is flat).
 			uint32_t material;
 
@@ -392,7 +399,9 @@ namespace bb::models {
 			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
 			std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
 			std::vector<vector3> normals; // The normals that are made, added up from the faces.
-			std::vector<std::vector<uint32_t>> triangles, lines; // For each material.
+			// For each material.
+			std::vector<std::vector<uint32_t>> triangles;
+			std::vector<std::vector<uint32_t>> lines;
 		};
 
 		class builder {
@@ -556,7 +565,8 @@ namespace bb::models {
 				} else if (fabsf(n[1]) > fabsf(n[2])) {
 					drop = 1;
 				}
-				uint32_t ax = (drop + 1) % 3, ay = (drop + 2) % 3;
+				uint32_t ax = (drop + 1) % 3;
+				uint32_t ay = (drop + 2) % 3;
 				float sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
 				auto at = [&](size_t i, float& x, float& y) {
 					const vector3& p = positions[size_t(corners[i].pos)];
@@ -573,8 +583,14 @@ namespace bb::models {
 					// Starting at the second corner makes a convex face the fan around its first corner, as most tools cut it.
 					for (size_t k = 0; k < left.size(); k++) {
 						size_t i = (k + 1) % left.size();
-						size_t ip = (i + left.size() - 1) % left.size(), in = (i + 1) % left.size();
-						float x0, y0, x1, y1, x2, y2;
+						size_t ip = (i + left.size() - 1) % left.size();
+						size_t in = (i + 1) % left.size();
+						float x0;
+						float y0;
+						float x1;
+						float y1;
+						float x2;
+						float y2;
 						at(left[ip], x0, y0);
 						at(left[i], x1, y1);
 						at(left[in], x2, y2);
@@ -587,7 +603,8 @@ namespace bb::models {
 							if ((j == ip) || (j == i) || (j == in)) {
 								continue;
 							}
-							float px, py;
+							float px;
+							float py;
 							at(left[j], px, py);
 							float d0 = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
 							float d1 = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1);
@@ -638,9 +655,13 @@ namespace bb::models {
 					if ((a.pos == b.pos) || (b.pos == c.pos) || (a.pos == c.pos)) {
 						continue;
 					}
-					uint32_t va = vertex_of(p, a, smoothing), vb = vertex_of(p, b, smoothing), vc = vertex_of(p, c, smoothing);
+					uint32_t va = vertex_of(p, a, smoothing);
+					uint32_t vb = vertex_of(p, b, smoothing);
+					uint32_t vc = vertex_of(p, c, smoothing);
 					// The normal of the face (as large as it is), for the corners whose normals are made here.
-					const vector3 &pa = positions[size_t(a.pos)], &pb = positions[size_t(b.pos)], &pc = positions[size_t(c.pos)];
+					const vector3& pa = positions[size_t(a.pos)];
+					const vector3& pb = positions[size_t(b.pos)];
+					const vector3& pc = positions[size_t(c.pos)];
 					vector3 f = cross(pb - pa, pc - pa);
 					for (uint32_t v : {va, vb, vc}) {
 						int made = p.made_normal[v];
@@ -748,7 +769,8 @@ namespace bb::models {
 						vector4 c = {1, 1, 1, 1};
 						if (got == 4) {
 							// A color has three numbers after the position; a fourth number alone is the weight of a rational curve.
-							float g, b;
+							float g;
+							float b;
 							if (line.number(g) && line.number(b)) {
 								c = {v[3], g, b, 1};
 								colored = true;
@@ -863,7 +885,8 @@ namespace bb::models {
 					moved[v] = true;
 					vertex_info& vertex = p.vertices[v];
 					// The file's v goes up: the move is made there, then turned back to Blitz3D's.
-					float u = vertex.uv2[0], w = 1 - vertex.uv2[1];
+					float u = vertex.uv2[0];
+					float w = 1 - vertex.uv2[1];
 					u = u * map.scale[0] + map.offset[0];
 					w = w * map.scale[1] + map.offset[1];
 					vertex.uv[0] = u;

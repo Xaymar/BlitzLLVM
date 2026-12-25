@@ -32,7 +32,9 @@ namespace bb {
 	// What is in the file, and is the same for all copies of the model.
 	struct md2_data {
 		int refs = 1;
-		int frames = 0, verts = 0, tris = 0;
+		int frames = 0;
+		int verts = 0;
+		int tris = 0;
 		buffer<float> positions; // For every frame, for every vertex: x, y, z.
 		buffer<float> normals; // The same.
 		buffer<float> uvs; // For every vertex: u, v.
@@ -47,17 +49,25 @@ namespace bb {
 	struct md2_state {
 		md2_data* data = nullptr;
 		int mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
-		float time = 0, speed = 0;
-		int first = 0, last = 0, length = 0;
-		int frame_a = 0, frame_b = 0;
+		float time = 0;
+		float speed = 0;
+		int first = 0;
+		int last = 0;
+		int length = 0;
+		int frame_a = 0;
+		int frame_b = 0;
 		float blend = 0;
-		float transition_time = 0, transition_speed = 0;
-		buffer<float> from_positions, from_normals; // How it looked when the animation was changed.
+		float transition_time = 0;
+		float transition_speed = 0;
+		// How it looked when the animation was changed.
+		buffer<float> from_positions;
+		buffer<float> from_normals;
 		uint32_t from_serial = 0; // Counts the changes of from_positions and from_normals, so the GPU knows when to take them again.
 		// What show wrote into the surface last, for posing on the GPU (graphics/pose.cpp): the two poses (shown_from: the first is the
 		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
 		bool shown_from = false;
-		int shown_a = 0, shown_b = 0;
+		int shown_a = 0;
+		int shown_b = 0;
 		float shown_blend = 0;
 		uint32_t pose_version = UINT32_MAX;
 		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
@@ -187,13 +197,16 @@ namespace bb {
 		edge = 0;
 		for (uint32_t t = 0; t + 2 < d.indices.size; t += 3) {
 			for (int k = 0; k < 3; k++) {
-				uint32_t a = d.indices[t + uint32_t(k)], b = d.indices[t + uint32_t((k + 1) % 3)];
+				uint32_t a = d.indices[t + uint32_t(k)];
+				uint32_t b = d.indices[t + uint32_t((k + 1) % 3)];
 				if ((a >= uint32_t(d.verts)) || (b >= uint32_t(d.verts))) {
 					continue;
 				}
 				const float* pa = positions + size_t(a) * 3;
 				const float* pb = positions + size_t(b) * 3;
-				float dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
+				float dx = pa[0] - pb[0];
+				float dy = pa[1] - pb[1];
+				float dz = pa[2] - pb[2];
 				float l = dx * dx + dy * dy + dz * dz;
 				edge = l > edge ? l : edge;
 			}
@@ -219,7 +232,10 @@ namespace bb {
 	// (and of two normals), which are two frames, or the pose that a change of animation started from and the first frame of the new one.
 	void md2_pose_vertices(surface& surf, md2_state& s) {
 		md2_data const & d = *s.data;
-		const float *pa, *pb, *na, *nb;
+		const float* pa;
+		const float* pb;
+		const float* na;
+		const float* nb;
 		shown_poses(s, pa, na, pb, nb);
 		const float blend = s.shown_blend;
 		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
@@ -367,26 +383,47 @@ namespace bb::models::md2 {
 #pragma pack(push, 1)
 
 	struct header {
-		int magic, version, skin_width, skin_height, frame_size, skins, vertices, texture_coordinates, triangles, commands, frames;
-		int skins_at, texture_coordinates_at, triangles_at, frames_at, commands_at, end_at;
+		int magic;
+		int version;
+		int skin_width;
+		int skin_height;
+		int frame_size;
+		int skins;
+		int vertices;
+		int texture_coordinates;
+		int triangles;
+		int commands;
+		int frames;
+		int skins_at;
+		int texture_coordinates_at;
+		int triangles_at;
+		int frames_at;
+		int commands_at;
+		int end_at;
 	};
 
 	struct texture_coordinate {
-		short u, v;
+		short u;
+		short v;
 	};
 
 	struct file_vertex {
-		unsigned char x, y, z, normal;
+		unsigned char x;
+		unsigned char y;
+		unsigned char z;
+		unsigned char normal;
 	};
 
 	struct file_triangle {
-		unsigned short vertices[3], texture_coordinates[3];
+		unsigned short vertices[3];
+		unsigned short texture_coordinates[3];
 	};
 
 #pragma pack(pop)
 
 	struct corner {
-		unsigned short vertex, texture_coordinate;
+		unsigned short vertex;
+		unsigned short texture_coordinate;
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
@@ -482,11 +519,13 @@ namespace bb::models::md2 {
 				ok = false;
 				break;
 			}
-			vector3 scale, translate;
+			vector3 scale;
+			vector3 translate;
 			memcpy(scale.data(), block, 12);
 			memcpy(translate.data(), block + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
-			vector3 s = {scale[1], scale[2], scale[0]}, t = {translate[1], translate[2], translate[0]};
+			vector3 s = {scale[1], scale[2], scale[0]};
+			vector3 t = {translate[1], translate[2], translate[0]};
 
 			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
 			float* normals = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
@@ -502,8 +541,12 @@ namespace bb::models::md2 {
 			sums.reserve(uint32_t(h.vertices) * 3);
 			memset(sums.data, 0, size_t(h.vertices) * 3 * sizeof(float));
 			for (int t3 = 0; t3 < d->tris; t3++) {
-				uint32_t a = d->indices[uint32_t(t3) * 3], b = d->indices[uint32_t(t3) * 3 + 1], c = d->indices[uint32_t(t3) * 3 + 2];
-				const float *pa = positions + a * 3, *pb = positions + b * 3, *pc = positions + c * 3;
+				uint32_t a = d->indices[uint32_t(t3) * 3];
+				uint32_t b = d->indices[uint32_t(t3) * 3 + 1];
+				uint32_t c = d->indices[uint32_t(t3) * 3 + 2];
+				const float* pa = positions + a * 3;
+				const float* pb = positions + b * 3;
+				const float* pc = positions + c * 3;
 				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
 				uint32_t ids[3] = {a, b, c};
 				for (uint32_t id : ids) {
@@ -596,7 +639,8 @@ extern "C" {
 
 		if (transition > 0) {
 			uint32_t count = uint32_t(s.data->verts) * 3;
-			buffer<float> positions, normals;
+			buffer<float> positions;
+			buffer<float> normals;
 			positions.reserve(count);
 			normals.reserve(count);
 			current_pose(s, positions.data, normals.data);
