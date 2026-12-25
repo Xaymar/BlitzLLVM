@@ -645,7 +645,8 @@ namespace blitz::lsp {
 			}
 			for (auto const & t : program->types) {
 				std::string name;
-				uint64_t line = 0, column = 0;
+				uint64_t line = 0;
+				uint64_t column = 0;
 				if (!t->where.file || !name_after(t->where, name, line, column))
 					continue;
 				add(symbol::kind::type, name, *t->where.file, line, column, t->covers.end_line, t->covers.end_column);
@@ -662,7 +663,8 @@ namespace blitz::lsp {
 					}
 				} else if (auto* l = dynamic_cast<ast::label_statement*>(st.get())) {
 					std::string name;
-					uint64_t line = 0, column = 0;
+					uint64_t line = 0;
+					uint64_t column = 0;
 					if (l->where.file && name_after(l->where, name, line, column, false))
 						add(symbol::kind::label, name, *l->where.file, line, column, 0, 0);
 				}
@@ -837,7 +839,8 @@ namespace blitz::lsp {
 
 		if (!field) {
 			// Locals and parameters of the function the name is in.
-			size_t fb = 0, fe = 0;
+			size_t fb = 0;
+			size_t fe = 0;
 			bool inside = s->doc->function_at(offset, fb, fe);
 			for (auto const & d : s->doc->declarations_of(w->name)) {
 				bool local = (d.scope_begin != 0 || d.what == document::declaration::kind::parameter);
@@ -902,7 +905,8 @@ namespace blitz::lsp {
 		size_t p = s.doc->previous_token(w.token);
 		bool field = (p != size_t(-1)) && s.doc->tokens()[p].is_symbol("\\");
 		if (!field) {
-			size_t fb = 0, fe = 0;
+			size_t fb = 0;
+			size_t fe = 0;
 			bool inside = s.doc->function_at(offset, fb, fe);
 			for (auto const & d : s.doc->declarations_of(w.name)) {
 				bool local = (d.scope_begin != 0 || d.what == document::declaration::kind::parameter);
@@ -1538,7 +1542,8 @@ namespace blitz::lsp {
 					return (it == outside.end()) ? 0 : it->second;
 				}
 			);
-			uint32_t previous_line = 0, previous_column = 0;
+			uint32_t previous_line = 0;
+			uint32_t previous_column = 0;
 			for (auto const & w : words) {
 				auto from = s->doc->to_position(w.begin);
 				auto to = s->doc->to_position(w.end);

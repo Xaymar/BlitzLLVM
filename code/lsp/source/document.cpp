@@ -244,7 +244,8 @@ namespace blitz::lsp {
 					d.what = declaration::kind::variable;
 				else if (l == "local") {
 					d.what = declaration::kind::variable;
-					size_t b, e;
+					size_t b;
+					size_t e;
 					if (function_at(w.begin, b, e)) {
 						d.scope_begin = b;
 						d.scope_end = e;
@@ -275,7 +276,8 @@ namespace blitz::lsp {
 						if (before.is_symbol(",") && (l == "local" || l == "global" || l == "const" || l == "dim")) {
 							d.what = (l == "const") ? declaration::kind::constant : (l == "dim" ? declaration::kind::dim : declaration::kind::variable);
 							if (l == "local") {
-								size_t b, e;
+								size_t b;
+								size_t e;
 								if (function_at(w.begin, b, e)) {
 									d.scope_begin = b;
 									d.scope_end = e;
@@ -304,7 +306,8 @@ namespace blitz::lsp {
 				open++;
 			if (open >= _tokens.size() || !_tokens[open].is_symbol("("))
 				continue;
-			size_t b = _offsets[i], e = text.size();
+			size_t b = _offsets[i];
+			size_t e = text.size();
 			function_at(b, b, e);
 			for (size_t k = open + 1; k < _tokens.size() && !_tokens[k].is(tools::kind::newline) && !_tokens[k].is_symbol(")"); k++) {
 				if (!_tokens[k].is(tools::kind::word))
@@ -394,7 +397,8 @@ namespace blitz::lsp {
 			role = what::variable;
 		}
 
-		size_t fb = 0, fe = text.size();
+		size_t fb = 0;
+		size_t fe = text.size();
 		bool in_function = function_at(offset, fb, fe);
 		// A variable is local to the function if one of the declarations in the function is a Local or parameter; otherwise it is global.
 		bool local = false;
@@ -496,7 +500,8 @@ namespace blitz::lsp {
 					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<unsigned char>(text[adjacent_before - 2])))
 						break;
 				}
-				size_t b2 = 0, e2 = text.size();
+				size_t b2 = 0;
+				size_t e2 = text.size();
 				bool w_in_function = function_at(w.begin, b2, e2);
 				if (local) {
 					match = w_in_function && b2 == fb;
@@ -580,7 +585,8 @@ namespace blitz::lsp {
 				r.type = semantic_type::function;
 				r.modifiers |= semantic_library;
 			} else {
-				size_t b = 0, e = 0;
+				size_t b = 0;
+				size_t e = 0;
 				bool in_function = function_at(w.begin, b, e);
 				bool parameter = in_function && std::any_of(decls.begin(), decls.end(), [&](declaration const & d) {
 									 return d.what == declaration::kind::parameter && d.scope_begin == b;
