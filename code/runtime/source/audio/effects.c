@@ -76,7 +76,11 @@ struct bb_fx {
 	double x2[BB_FX_CHANNELS];
 	double y1[BB_FX_CHANNELS];
 	double y2[BB_FX_CHANNELS];
-	float b0, b1, b2, a1, a2;
+	float b0;
+	float b1;
+	float b2;
+	float a1;
+	float a2;
 	float made[3]; // The frequency, resonance and gain the coefficients were made for.
 	int made_known;
 	// Echo and reverb.
@@ -352,7 +356,12 @@ static void bb_fx_coefficients(bb_fx* fx) {
 	double alpha = sw / (2.0 * q);
 	double A = pow(10.0, gain / 40.0);
 	double sA = sqrt(A);
-	double b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+	double b0 = 1;
+	double b1 = 0;
+	double b2 = 0;
+	double a0 = 1;
+	double a1 = 0;
+	double a2 = 0;
 	switch (fx->type) {
 	case BB_FX_LOWPASS:
 		b0 = (1 - cw) / 2, b1 = 1 - cw, b2 = (1 - cw) / 2;
@@ -429,7 +438,10 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_HIGHSHELF: {
 		bb_fx_coefficients(fx);
 		for (int channel = 0; channel < used; channel++) {
-			double x1 = fx->x1[channel], x2 = fx->x2[channel], y1 = fx->y1[channel], y2 = fx->y2[channel];
+			double x1 = fx->x1[channel];
+			double x2 = fx->x2[channel];
+			double y1 = fx->y1[channel];
+			double y2 = fx->y2[channel];
 			for (int frame = 0; frame < frames; frame++) {
 				double x = in[frame * channels + channel];
 				double y = fx->b0 * x + fx->b1 * x1 + fx->b2 * x2 - fx->a1 * y1 - fx->a2 * y2;
