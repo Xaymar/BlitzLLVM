@@ -67,8 +67,17 @@ using namespace blitz::recompiler::program;
 
 int main(int argc, char** argv) {
 	using namespace blitz::recompiler;
-	fs::path input, output, blitzcc, userlibs;
-	bool emit_ir = false, info = false, list_commands = false, strict = false, verbose = false, quiet = false, compatibility = true;
+	fs::path input;
+	fs::path output;
+	fs::path blitzcc;
+	fs::path userlibs;
+	bool emit_ir = false;
+	bool info = false;
+	bool list_commands = false;
+	bool strict = false;
+	bool verbose = false;
+	bool quiet = false;
+	bool compatibility = true;
 	std::vector<std::string> passthrough;
 	try {
 		for (int k = 1; k < argc; k++) {
@@ -137,8 +146,10 @@ int main(int argc, char** argv) {
 					external[r.name]++;
 				}
 			}
-			size_t known = 0, total = 0;
-			std::vector<std::string> support, missing;
+			size_t known = 0;
+			size_t total = 0;
+			std::vector<std::string> support;
+			std::vector<std::string> missing;
 			for (auto const& [n, count] : external) {
 				if (n.compare(0, 4, "__bb") == 0) {
 					support.push_back(n);

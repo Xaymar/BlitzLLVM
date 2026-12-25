@@ -90,7 +90,9 @@ namespace blitz::recompiler::x86 {
 		uint32_t size = 0;
 		op code = op::NOP;
 		cc cond = cc::E;
-		operand a, b, c;
+		operand a;
+		operand b;
+		operand c;
 		int fpi = 0; // x87: the register number of the operation (st(i))
 		uint32_t target = 0; // jumps and calls: the distance field position is in a.pos, a.value is the distance
 

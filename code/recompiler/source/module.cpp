@@ -180,7 +180,9 @@ namespace blitz::recompiler {
 		size_t res_rva = u32(d, opt + 96 + 2 * 8);
 
 		struct section {
-			uint32_t va, size, raw;
+			uint32_t va;
+			uint32_t size;
+			uint32_t raw;
 		};
 
 		std::vector<section> secs;
