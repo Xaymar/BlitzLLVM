@@ -336,7 +336,8 @@ namespace bb::gfx {
 
 	void palette_snap(uint8_t* rgba, size_t count) {
 		palette_prepare();
-		uint32_t last_in = 0xFFFFFFFFu, last_out = 0;
+		uint32_t last_in = 0xFFFFFFFFu;
+		uint32_t last_out = 0;
 		for (size_t i = 0; i < count; i++) {
 			uint32_t key = uint32_t(rgba[i * 4 + 0]) | (uint32_t(rgba[i * 4 + 1]) << 8) | (uint32_t(rgba[i * 4 + 2]) << 16);
 			if (key != last_in) {

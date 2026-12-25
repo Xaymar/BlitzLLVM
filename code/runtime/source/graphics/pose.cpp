@@ -43,7 +43,8 @@ namespace bb::gfx {
 		static constexpr uint32_t group_size = 64; // local_size_x of the shaders.
 
 		struct free_range {
-			uint64_t offset, size;
+			uint64_t offset;
+			uint64_t size;
 		};
 
 		struct pose_block {
@@ -56,20 +57,25 @@ namespace bb::gfx {
 
 		// The frames of an .md2 file in a block, shared by the copies of the model in it.
 		struct md2_frames {
-			uint64_t offset = 0, size = 0;
+			uint64_t offset = 0;
+			uint64_t size = 0;
 			uint32_t refs = 0;
 		};
 
 		// A part of a block that is given back once the GPU is done with the flushes that may still use it.
 		struct pending_free {
 			uint32_t block;
-			uint64_t offset, size;
+			uint64_t offset;
+			uint64_t size;
 			uint32_t flush;
 		};
 
 		struct pose_copy {
 			uint32_t block;
-			uint64_t from, to, size; // From the buffer of the frame to the block.
+			// From the buffer of the frame to the block.
+			uint64_t from;
+			uint64_t to;
+			uint64_t size;
 		};
 
 		struct pose_job {
@@ -87,8 +93,10 @@ namespace bb::gfx {
 		static bb::buffer<uint8_t, 64> frame_bytes; // What goes to the buffer of the frame slot.
 		static rhi::gpu_buffer frame_buffers[frame_slots];
 		static rhi::pipeline_layout layout;
-		static rhi::pipeline skin_pipeline, md2_pipeline;
-		static rhi::shader skin_shader, md2_shader;
+		static rhi::pipeline skin_pipeline;
+		static rhi::pipeline md2_pipeline;
+		static rhi::shader skin_shader;
+		static rhi::shader md2_shader;
 
 		static uint64_t aligned(uint64_t bytes) {
 			return (bytes + block_alignment - 1) / block_alignment * block_alignment;
@@ -162,9 +170,13 @@ namespace bb::gfx {
 	// What one surface has in a block.
 	struct surface_pose {
 		uint32_t block = UINT32_MAX;
-		uint64_t vertices = 0, vertices_size = 0; // The posed vertices.
+		// The posed vertices.
+		uint64_t vertices = 0;
+		uint64_t vertices_size = 0;
 		uint64_t second = 0; // Where the second set of texture coordinates is after them, 0 for none.
-		uint64_t rest = 0, rest_size = 0; // The rest pose (skin) or the pose a change started from (.md2).
+		// The rest pose (skin) or the pose a change started from (.md2).
+		uint64_t rest = 0;
+		uint64_t rest_size = 0;
 		uint32_t count = 0; // The vertices that the parts were made for.
 		bool md2 = false;
 		const void* md2_data = nullptr; // The frames that it holds a reference to in the block.
@@ -173,7 +185,9 @@ namespace bb::gfx {
 		uint32_t rest_serial = 0; // The skin_data::rest_serial of the rest pose in the block (blend shapes change it).
 		uint32_t skin_serial = 0; // The skin_data::serial of the skin whose rest pose is in the block.
 		uint32_t from_serial = UINT32_MAX; // Of the pose a change started from that the block has.
-		uint32_t posed_flush = no_flush, posed_version = 0; // The flush that poses it, and the vertex_version it poses.
+		// The flush that poses it, and the vertex_version it poses.
+		uint32_t posed_flush = no_flush;
+		uint32_t posed_version = 0;
 	};
 
 	namespace pose {
@@ -217,7 +231,9 @@ namespace bb::gfx {
 						new_block(need);
 					}
 					pose_block& block = *blocks[b];
-					uint64_t at_vertices = 0, at_rest = 0, at_frames = 0;
+					uint64_t at_vertices = 0;
+					uint64_t at_rest = 0;
+					uint64_t at_frames = 0;
 					if (!take_range(block, vertices_size, at_vertices)) {
 						continue;
 					}
@@ -272,7 +288,8 @@ namespace bb::gfx {
 				uint32_t* out = &words[size_t(v - first) * skin_words];
 				memcpy(out, sk.posed_position[v].data(), 12);
 				memcpy(out + 3, sk.posed_normal[v].data(), 12);
-				uint32_t first = sk.start[v], bones = sk.start[v + 1] - first;
+				uint32_t first = sk.start[v];
+				uint32_t bones = sk.start[v + 1] - first;
 				float total = 0;
 				for (uint32_t w = first; w < first + bones; w++) {
 					total += sk.weight[w];
@@ -314,7 +331,8 @@ namespace bb::gfx {
 			return false;
 		}
 
-		const uint32_t geometry = bb::geometry_version(s), version = bb::vertex_version(s);
+		const uint32_t geometry = bb::geometry_version(s);
+		const uint32_t version = bb::vertex_version(s);
 		gpu = static_cast<surface_gpu*>(s.gpu);
 		surface_pose* p = gpu ? gpu->pose : nullptr;
 		// Two poses of the same surface in one flush (it was drawn, animated and drawn again before the frame was sent): the block has room

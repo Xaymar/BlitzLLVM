@@ -280,7 +280,8 @@ namespace bb::gfx {
 		}
 		// The smallest alpha that is to pass: from the top down, take in the texels of each alpha as long as that gets closer to what is wanted.
 		const double wanted = coverage * double(count);
-		uint32_t smallest = 256, passing = 0;
+		uint32_t smallest = 256;
+		uint32_t passing = 0;
 		for (uint32_t value = 255; value >= 1; value--) {
 			if (histogram[value] == 0) {
 				continue;
@@ -301,7 +302,8 @@ namespace bb::gfx {
 		}
 		// Any scale between these splits the texels there: smallest lands above the cut and below at or under it. If 1 is one, nothing changes.
 		const double edge = double(coverage_cut) + 0.5;
-		const double low = edge / double(smallest), high = below ? edge / double(below) : 1e9;
+		const double low = edge / double(smallest);
+		const double high = below ? edge / double(below) : 1e9;
 		if ((low < 1.0) && (1.0 < high)) {
 			return;
 		}
@@ -352,17 +354,21 @@ namespace bb::gfx {
 	// that is not there has no color already, so the plain average is the right one (as linear values for sRGB, which are premultiplied in linear).
 	static void halve_layer(const uint8_t* in, uint32_t width, uint32_t height, uint8_t* out, bool weighted, bool srgb, bool premultiplied = false) {
 		weighted = weighted && !premultiplied;
-		uint32_t nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
+		uint32_t nw = width > 1 ? width / 2 : 1;
+		uint32_t nh = height > 1 ? height / 2 : 1;
 		for (uint32_t y = 0; y < nh; y++) {
-			uint32_t y0 = (y * 2 < height) ? y * 2 : height - 1, y1 = (y * 2 + 1 < height) ? y * 2 + 1 : y0;
+			uint32_t y0 = (y * 2 < height) ? y * 2 : height - 1;
+			uint32_t y1 = (y * 2 + 1 < height) ? y * 2 + 1 : y0;
 			for (uint32_t x = 0; x < nw; x++) {
-				uint32_t x0 = (x * 2 < width) ? x * 2 : width - 1, x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
+				uint32_t x0 = (x * 2 < width) ? x * 2 : width - 1;
+				uint32_t x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
 				const uint8_t* p[4] = {in + (size_t(y0) * width + x0) * 4, in + (size_t(y0) * width + x1) * 4, in + (size_t(y1) * width + x0) * 4, in + (size_t(y1) * width + x1) * 4};
 				uint8_t* o = out + (size_t(y) * nw + x) * 4;
 				uint32_t alpha = uint32_t(p[0][3] + p[1][3] + p[2][3] + p[3][3]);
 				for (uint32_t c = 0; c < 3; c++) {
 					if ((weighted || premultiplied) && srgb) {
-						float sum = 0.0f, weights = 0.0f;
+						float sum = 0.0f;
+						float weights = 0.0f;
 						for (int k = 0; k < 4; k++) {
 							float w = (alpha && weighted) ? float(p[k][3]) : 1.0f;
 							sum += srgb_to_linear(p[k][c]) * w;
@@ -390,7 +396,8 @@ namespace bb::gfx {
 			shares[layer] = coverage_of(current.data() + size_t(width) * height * 4 * layer, size_t(width) * height);
 		}
 		for (uint32_t step = 0; step < times; step++) {
-			uint32_t nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
+			uint32_t nw = width > 1 ? width / 2 : 1;
+			uint32_t nh = height > 1 ? height / 2 : 1;
 			std::vector<uint8_t> next(size_t(nw) * nh * 4 * layers);
 			for (uint32_t layer = 0; layer < layers; layer++) {
 				uint8_t* out = next.data() + size_t(nw) * nh * 4 * layer;
@@ -410,7 +417,8 @@ namespace bb::gfx {
 	// textures: each level is made from the one before it as shrink_pixels does with coverage, so streaming makes the same levels.
 	static std::vector<uint8_t> coverage_chain(const uint8_t* source, uint32_t width, uint32_t height, uint32_t layers, uint32_t skip, bool srgb, bool premultiplied = false) {
 		uint32_t levels = mip_count(width, height);
-		std::vector<uint8_t> chain, current(source, source + size_t(width) * height * 4 * layers);
+		std::vector<uint8_t> chain;
+		std::vector<uint8_t> current(source, source + size_t(width) * height * 4 * layers);
 		std::vector<double> shares(layers, 0.0);
 		for (uint32_t layer = 0; layer < layers; layer++) {
 			shares[layer] = coverage_of(source + size_t(width) * height * 4 * layer, size_t(width) * height);
@@ -420,7 +428,8 @@ namespace bb::gfx {
 				chain.insert(chain.end(), current.begin(), current.end());
 			}
 			if (level + 1 < levels) {
-				uint32_t nw = width > 1 ? width / 2 : 1, nh = height > 1 ? height / 2 : 1;
+				uint32_t nw = width > 1 ? width / 2 : 1;
+				uint32_t nh = height > 1 ? height / 2 : 1;
 				std::vector<uint8_t> next(size_t(nw) * nh * 4 * layers);
 				for (uint32_t layer = 0; layer < layers; layer++) {
 					uint8_t* out = next.data() + size_t(nw) * nh * 4 * layer;
@@ -440,7 +449,9 @@ namespace bb::gfx {
 	// which waits for the GPU, so this is only done for an image whose first level was written to. A level that the program wrote itself
 	// (written_mips) is kept, and the ones below it are made from it.
 	bool refresh_coverage_image(gpu_image& image) {
-		const uint32_t w = image.width, h = image.height, layers = image.layers ? image.layers : 1;
+		const uint32_t w = image.width;
+		const uint32_t h = image.height;
+		const uint32_t layers = image.layers ? image.layers : 1;
 		if (image.cpu || !image.image || (image.mips < 2) || (mip_count(w, h) != image.mips) || ((image.format != bb::rhi::format::rgba8) && (image.format != bb::rhi::format::rgba8_srgb))) {
 			return false;
 		}
@@ -470,9 +481,11 @@ namespace bb::gfx {
 		}
 		std::vector<uint8_t> chain;
 		std::vector<bb::rhi::buffer_image_copy> copies;
-		uint32_t cw = w, ch = h;
+		uint32_t cw = w;
+		uint32_t ch = h;
 		for (uint32_t level = 1; level < image.mips; level++) {
-			uint32_t nw = cw > 1 ? cw / 2 : 1, nh = ch > 1 ? ch / 2 : 1;
+			uint32_t nw = cw > 1 ? cw / 2 : 1;
+			uint32_t nh = ch > 1 ? ch / 2 : 1;
 			if ((level < 32) && (image.written_mips & (1u << level))) {
 				if (!read_level(level, nw, nh, current)) { // The program's own: the levels below are made from it.
 					image.mips_stale = was_stale;
@@ -557,7 +570,8 @@ namespace bb::gfx {
 		};
 		// The ones with something waiting to be drawn to them are made again even if a draw that samples them made their levels in
 		// between (refresh_mips while the waiting operations are recorded), the others if their levels are out of date.
-		bool any = false, pending = false;
+		bool any = false;
+		bool pending = false;
 		std::vector<uint32_t> redo;
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			texture_entry& t = texture_table[i];
@@ -592,7 +606,8 @@ namespace bb::gfx {
 		// Compatibility mode makes the levels by averaging like the original (ddUtil::buildMipMaps), so far masked texels fade out.
 		coverage = coverage && mipmaps && !wide && !BB_COMPATIBILITY;
 		// Texture streaming: the picture is given whole, but the biggest levels are left out of the image (they are sent later, see graphics/streaming.cpp).
-		const uint32_t whole_width = width, whole_height = height;
+		const uint32_t whole_width = width;
+		const uint32_t whole_height = height;
 		const uint8_t* whole_pixels = pixels;
 		std::vector<uint8_t> reduced;
 		if (coverage) {
@@ -658,7 +673,8 @@ namespace bb::gfx {
 			std::vector<bb::rhi::buffer_image_copy> copies(levels);
 			uint64_t offset = 0;
 			for (uint32_t level = 0; level < levels; level++) {
-				uint32_t w = (width >> level) ? (width >> level) : 1, h = (height >> level) ? (height >> level) : 1;
+				uint32_t w = (width >> level) ? (width >> level) : 1;
+				uint32_t h = (height >> level) ? (height >> level) : 1;
 				copies[level].buffer_offset = offset;
 				copies[level].image.mip = level;
 				copies[level].w = w;
@@ -674,7 +690,8 @@ namespace bb::gfx {
 			std::vector<bb::rhi::buffer_image_copy> copies(levels);
 			uint64_t offset = 0;
 			for (uint32_t level = 0; level < levels; level++) {
-				uint32_t w = (width >> level) ? (width >> level) : 1, h = (height >> level) ? (height >> level) : 1;
+				uint32_t w = (width >> level) ? (width >> level) : 1;
+				uint32_t h = (height >> level) ? (height >> level) : 1;
 				copies[level].buffer_offset = offset;
 				copies[level].image.mip = level;
 				copies[level].image.layers = layers;
@@ -817,9 +834,11 @@ namespace bb::gfx {
 		for (uint32_t level = 0; level < drop; level++) {
 			skipped += block_bytes(p.block, int((p.width >> level) ? (p.width >> level) : 1), int((p.height >> level) ? (p.height >> level) : 1));
 		}
-		const uint32_t whole_width = uint32_t(p.width), whole_height = uint32_t(p.height);
+		const uint32_t whole_width = uint32_t(p.width);
+		const uint32_t whole_height = uint32_t(p.height);
 		levels -= drop;
-		const uint32_t first_width = (whole_width >> drop) ? (whole_width >> drop) : 1, first_height = (whole_height >> drop) ? (whole_height >> drop) : 1;
+		const uint32_t first_width = (whole_width >> drop) ? (whole_width >> drop) : 1;
+		const uint32_t first_height = (whole_height >> drop) ? (whole_height >> drop) : 1;
 		uint64_t size = p.size - skipped;
 		rhi::gpu_buffer staging;
 		void* mapped;
@@ -868,7 +887,8 @@ namespace bb::gfx {
 		std::vector<bb::rhi::buffer_image_copy> copies(levels);
 		uint64_t offset = 0;
 		for (uint32_t level = 0; level < levels; level++) {
-			uint32_t w = first_width >> level, h = first_height >> level;
+			uint32_t w = first_width >> level;
+			uint32_t h = first_height >> level;
 			w = w ? w : 1;
 			h = h ? h : 1;
 			bb::rhi::buffer_image_copy& copy = copies[level];
@@ -904,7 +924,8 @@ namespace bb::gfx {
 		image_spill_scope spill(recipe->may_spill); // As it was made the first time.
 		bb::rhi::image_state layout = img.layout;
 		bb::rhi::sampler sampler = img.sampler;
-		uint32_t width = img.width, height = img.height;
+		uint32_t width = img.width;
+		uint32_t height = img.height;
 		gpu_image fresh;
 		bool read_again = recipe->from_file && recipe->kind != image_recipe::content::blank;
 		bool placeholder = false;
@@ -1001,7 +1022,8 @@ namespace bb::gfx {
 		}
 
 		bb::rhi::sampler sampler = image.sampler;
-		uint32_t width = image.width, height = image.height;
+		uint32_t width = image.width;
+		uint32_t height = image.height;
 		bool mipmaps = image.mips > 1; // Only the first level was read, the others are made from it.
 		bool srgb = image.srgb; // The bytes were read as they are stored, so they are stored the same way again.
 		bool arrays = image.array_sets;
@@ -1106,7 +1128,8 @@ namespace bb::gfx {
 		if (rule && (strcmp(rule, "integer") == 0) && (scale >= 1.0f)) {
 			scale = floorf(scale);
 		}
-		float w = floorf(float(g.width) * scale + 0.5f), h = floorf(float(g.height) * scale + 0.5f);
+		float w = floorf(float(g.width) * scale + 0.5f);
+		float h = floorf(float(g.height) * scale + 0.5f);
 		w = fminf(fmaxf(w, 1.0f), area_w);
 		h = fminf(fmaxf(h, 1.0f), area_h);
 		return {floorf((area_w - w) * 0.5f), floorf((area_h - h) * 0.5f), w, h};
@@ -1116,7 +1139,10 @@ namespace bb::gfx {
 	// the window is: on a display with more pixels than units (a Retina display on macOS, a scaled one on Wayland) mouse
 	// positions come in units, while the buffer is fitted to the pixels.
 	static buffer_rect window_fit(float* density) {
-		int ww = 1, wh = 1, pw = 0, ph = 0;
+		int ww = 1;
+		int wh = 1;
+		int pw = 0;
+		int ph = 0;
 		SDL_GetWindowSize(surface().window, &ww, &wh);
 		SDL_GetWindowSizeInPixels(surface().window, &pw, &ph);
 		ww = ww > 0 ? ww : 1;
@@ -1130,7 +1156,8 @@ namespace bb::gfx {
 	void window_to_buffer(float wx, float wy, int* x, int* y) {
 		float d = 1.0f;
 		buffer_rect r = window_fit(&d);
-		int bx = int(floorf((wx * d - r.x) * float(g.width) / r.w)), by = int(floorf((wy * d - r.y) * float(g.height) / r.h));
+		int bx = int(floorf((wx * d - r.x) * float(g.width) / r.w));
+		int by = int(floorf((wy * d - r.y) * float(g.height) / r.h));
 		if (surface().fullscreen) {
 			// The mouse over a black bar is at the edge of the buffer.
 			bx = bx < 0 ? 0 : (bx >= int(g.width) ? int(g.width) - 1 : bx);
@@ -1163,7 +1190,8 @@ namespace bb::gfx {
 	}
 
 	void create_swapchain(surface_state& s) {
-		int w = 0, h = 0;
+		int w = 0;
+		int h = 0;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
 		bb::rhi::swapchain_desc desc;
 		desc.surface = uint64_t(s.surface);
@@ -1247,7 +1275,8 @@ namespace bb::gfx {
 	}
 
 	void video_memory_exhausted(const char* what, uint64_t size) {
-		uint64_t used, total;
+		uint64_t used;
+		uint64_t total;
 		bb::rhi::memory_budget(used, total);
 		double mb = 1.0 / (1024.0 * 1024.0);
 		char message[256];
@@ -1260,7 +1289,8 @@ namespace bb::gfx {
 			return false;
 		}
 		auto free_bytes = []() {
-			uint64_t used, total;
+			uint64_t used;
+			uint64_t total;
 			bb::rhi::memory_budget(used, total);
 			return total > used ? total - used : uint64_t(0);
 		};
@@ -1269,7 +1299,8 @@ namespace bb::gfx {
 		}
 		{
 			// A backend that does not know how much video memory there is (OpenGL without an extension for it) says 0 of 0. Nothing is evicted on a guess.
-			uint64_t used, total;
+			uint64_t used;
+			uint64_t total;
 			bb::rhi::memory_budget(used, total);
 			if (!total) {
 				return true;
@@ -1289,7 +1320,8 @@ namespace bb::gfx {
 
 	void reserve_internal_buffers() {
 		static uint64_t last_size = 0;
-		static int last_oit = -1, last_aa = -1;
+		static int last_oit = -1;
+		static int last_aa = -1;
 		if (!bb::rhi::has_device() || evicting || g.headless || !g.width || !g.height) {
 			return;
 		}
@@ -1371,10 +1403,12 @@ namespace bb::gfx {
 			bb::rhi::copy_group_images(g.sets[TEXTURE_WHITE_3D], 0, g.sets[TEXTURE_WHITE_3D], k, 1);
 		}
 
-		constexpr uint32_t atlas_w = font_columns * BB_FONT_WIDTH, atlas_h = font_rows * BB_FONT_HEIGHT;
+		constexpr uint32_t atlas_w = font_columns * BB_FONT_WIDTH;
+		constexpr uint32_t atlas_h = font_rows * BB_FONT_HEIGHT;
 		uint8_t* atlas = static_cast<uint8_t*>(bb_calloc(atlas_w * atlas_h * 4, 1));
 		for (uint32_t glyph = 0; glyph < BB_FONT_GLYPHS; glyph++) {
-			uint32_t gx = (glyph % font_columns) * BB_FONT_WIDTH, gy = (glyph / font_columns) * BB_FONT_HEIGHT;
+			uint32_t gx = (glyph % font_columns) * BB_FONT_WIDTH;
+			uint32_t gy = (glyph / font_columns) * BB_FONT_HEIGHT;
 			for (uint32_t row = 0; row < BB_FONT_HEIGHT; row++) {
 				for (uint32_t col = 0; col < BB_FONT_WIDTH; col++) {
 					uint8_t* px = atlas + ((gy + row) * atlas_w + gx + col) * 4;

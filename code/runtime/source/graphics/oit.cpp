@@ -27,14 +27,20 @@ namespace bb::gfx::oit {
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
-		gpu_image slot_color, slot_depth, slot_weight; // The slots of samples: multisampled color, depth and the weight of the fragment.
-		gpu_image peel_color, peel_depth[2]; // The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
+		// The slots of samples: multisampled color, depth and the weight of the fragment.
+		gpu_image slot_color;
+		gpu_image slot_depth;
+		gpu_image slot_weight;
+		// The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
+		gpu_image peel_color;
+		gpu_image peel_depth[2];
 		bb::rhi::image_state peel_depth_layout[2] = {bb::rhi::image_state::undefined, bb::rhi::image_state::undefined};
 		bb::rhi::binding_group peel_depth_set[2] = {};
 		bb::rhi::image_state slot_depth_layout = bb::rhi::image_state::undefined;
 		gpu_image images[5]; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
 		bb::rhi::binding_group set;
-		uint32_t width = 0, height = 0;
+		uint32_t width = 0;
+		uint32_t height = 0;
 	};
 
 	static constexpr uint32_t max_sizes = 4;

@@ -25,7 +25,8 @@ namespace bb::gfx {
 	struct picture {
 		SDL_Surface* surface = nullptr;
 		block_format block = block_format::none;
-		int width = 0, height = 0;
+		int width = 0;
+		int height = 0;
 		uint8_t* blocks = nullptr; // malloc'ed
 		size_t size = 0; // All levels, one after the other, each of block_bytes(level size).
 		int mips = 1; // How many levels of blocks the file has.
@@ -56,12 +57,22 @@ namespace bb::gfx {
 	 * structure is that of libjxl 0.x: it starts with the fields below, with room after them for the rest. */
 	struct jxl_basic_info {
 		int32_t have_container;
-		uint32_t xsize, ysize, bits_per_sample, exponent_bits_per_sample;
-		float intensity_target, min_nits;
+		uint32_t xsize;
+		uint32_t ysize;
+		uint32_t bits_per_sample;
+		uint32_t exponent_bits_per_sample;
+		float intensity_target;
+		float min_nits;
 		int32_t relative_to_max_display;
 		float linear_below;
-		int32_t uses_original_profile, have_preview, have_animation, orientation;
-		uint32_t num_color_channels, num_extra_channels, alpha_bits, alpha_exponent_bits;
+		int32_t uses_original_profile;
+		int32_t have_preview;
+		int32_t have_animation;
+		int32_t orientation;
+		uint32_t num_color_channels;
+		uint32_t num_extra_channels;
+		uint32_t alpha_bits;
+		uint32_t alpha_exponent_bits;
 		int32_t alpha_premultiplied;
 		uint8_t rest[512];
 	};

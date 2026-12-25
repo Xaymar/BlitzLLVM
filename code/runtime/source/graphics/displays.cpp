@@ -27,12 +27,16 @@ using namespace bb::gfx;
 
 namespace bb::gfx::display_list {
 	struct display_mode {
-		int width, height, depth, rate;
+		int width;
+		int height;
+		int depth;
+		int rate;
 	};
 
 	struct display_info {
 		std::string name;
-		int x = 0, y = 0;
+		int x = 0;
+		int y = 0;
 		display_mode current{};
 		float scale = 1.0f;
 		std::vector<display_mode> modes;

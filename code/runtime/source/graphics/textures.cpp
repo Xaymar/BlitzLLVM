@@ -94,7 +94,8 @@ namespace bb::gfx {
 			int cols = t->width / t->frame_size.x;
 			cols = cols > 0 ? cols : 1;
 			int cell = t->first_frame + frame;
-			float fx = float(t->frame_size.x) / float(t->width), fy = float(t->frame_size.y) / float(t->height);
+			float fx = float(t->frame_size.x) / float(t->width);
+			float fy = float(t->frame_size.y) / float(t->height);
 			uv[0] *= fx;
 			uv[1] *= fy;
 			uv[2] = uv[2] * fx + float(cell % cols) * fx;
@@ -104,8 +105,10 @@ namespace bb::gfx {
 			// The rectangle of an atlas view. Linear filtering reads half a texel past what it is given, so the edge of the rectangle
 			// is half a texel in, which keeps the neighbouring tiles out; the nearest texel (flag 1024) has nothing to bleed.
 			float inset = ((t->flags & TEXTURE_POINT) || t->gutter > 0) ? 0.0f : 0.5f;
-			float aw = float(t->width), ah = float(t->height);
-			float w = float(t->atlas_rect.w) - 2.0f * inset, h = float(t->atlas_rect.h) - 2.0f * inset;
+			float aw = float(t->width);
+			float ah = float(t->height);
+			float w = float(t->atlas_rect.w) - 2.0f * inset;
+			float h = float(t->atlas_rect.h) - 2.0f * inset;
 			w = w < 0.0f ? 0.0f : w;
 			h = h < 0.0f ? 0.0f : h;
 			uv[0] *= w / aw;
@@ -128,7 +131,8 @@ namespace bb::gfx {
 		if (!t) {
 			return;
 		}
-		bool sphere = (t->flags & 64) != 0, cube = (t->flags & 128) != 0;
+		bool sphere = (t->flags & 64) != 0;
+		bool cube = (t->flags & 128) != 0;
 		if (sphere && !cube) {
 			texgen[0] = 1;
 		} else if (cube && !sphere && t->cube) {
@@ -200,7 +204,8 @@ namespace bb::gfx {
 	// Gives a texture the pictures of a cube map: six faces of the size of the texture, from a strip of faces next to each
 	// other if there is one (the pixels are then strip_width wide), and the sheet that 3D samples.
 	static void make_cube(texture_entry& entry, const uint8_t* strip, int strip_width) {
-		int w = entry.width, h = entry.height;
+		int w = entry.width;
+		int h = entry.height;
 		uint8_t* face_pixels = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(h), 4));
 		entry.cube = new cube_data();
 		for (uint32_t face = 0; face < 6; face++) {
@@ -261,7 +266,8 @@ namespace bb::gfx {
 		flush();
 		ensure_color_image(t.image, t.set);
 		uint8_t* sheet = read_pixels(t.image, 0, 0, t.width, t.height);
-		size_t row = size_t(t.frame_size.x) * 4, layer_bytes = row * size_t(t.frame_size.y);
+		size_t row = size_t(t.frame_size.x) * 4;
+		size_t layer_bytes = row * size_t(t.frame_size.y);
 		int cols = t.width / t.frame_size.x;
 		std::vector<uint8_t> stack(layer_bytes * size_t(t.frames));
 		for (int frame = 0; frame < t.frames; frame++) {
@@ -336,7 +342,8 @@ namespace bb::gfx {
 		}
 		char* out = static_cast<char*>(bb_malloc(length + 1));
 		memcpy(out, joined, prefix);
-		size_t used = prefix, base = prefix;
+		size_t used = prefix;
+		size_t base = prefix;
 		for (char* part = joined + prefix; *part;) {
 			char* end = part;
 			while (*end && (*end != '/') && (*end != '\\')) {
@@ -609,7 +616,8 @@ extern "C" {
 				static void spread_colors(SDL_Surface* rgba) {
 					constexpr uint32_t cut = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
 					constexpr int steps = 8;
-					const int w = rgba->w, h = rgba->h;
+					const int w = rgba->w;
+					const int h = rgba->h;
 					const size_t count = size_t(w) * size_t(h);
 					auto texel = [&](size_t i) {
 						return static_cast<uint8_t*>(rgba->pixels) + (i / size_t(w)) * size_t(rgba->pitch) + (i % size_t(w)) * 4;
@@ -617,7 +625,8 @@ extern "C" {
 
 					// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
 					std::vector<uint8_t> known(count, 0);
-					uint64_t sum[3] = {}, drawn = 0;
+					uint64_t sum[3] = {};
+					uint64_t drawn = 0;
 					for (size_t i = 0; i < count; i++) {
 						const uint8_t* px = texel(i);
 						if (px[3] > cut) {
@@ -633,12 +642,15 @@ extern "C" {
 					}
 
 					// The texels next to known ones, which the next step colors.
-					std::vector<size_t> front, next;
+					std::vector<size_t> front;
+					std::vector<size_t> next;
 					auto queue = [&](size_t i, std::vector<size_t>& into) {
-						int x = int(i % size_t(w)), y = int(i / size_t(w));
+						int x = int(i % size_t(w));
+						int y = int(i / size_t(w));
 						for (int dy = -1; dy <= 1; dy++) {
 							for (int dx = -1; dx <= 1; dx++) {
-								int nx = x + dx, ny = y + dy;
+								int nx = x + dx;
+								int ny = y + dy;
 								if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
 									continue;
 								}
@@ -660,11 +672,14 @@ extern "C" {
 						// Each texel of the front takes the average of its neighbours that were known before this step.
 						colors.assign(front.size() * 3, 0);
 						for (size_t f = 0; f < front.size(); f++) {
-							int x = int(front[f] % size_t(w)), y = int(front[f] / size_t(w));
-							uint32_t c[3] = {}, n = 0;
+							int x = int(front[f] % size_t(w));
+							int y = int(front[f] / size_t(w));
+							uint32_t c[3] = {};
+							uint32_t n = 0;
 							for (int dy = -1; dy <= 1; dy++) {
 								for (int dx = -1; dx <= 1; dx++) {
-									int nx = x + dx, ny = y + dy;
+									int nx = x + dx;
+									int ny = y + dy;
 									if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[size_t(ny) * size_t(w) + size_t(nx)] != 1)) {
 										continue;
 									}
@@ -806,7 +821,10 @@ extern "C" {
 								const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
 								uint16_t* to = out.wide + size_t(y) * size_t(rgba->w) * 4;
 								for (int x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
-									uint16_t r = from[0], g = from[1], b = from[2], a = from[3];
+									uint16_t r = from[0];
+									uint16_t g = from[1];
+									uint16_t b = from[2];
+									uint16_t a = from[3];
 									if (file_cut) {
 										if (eight[3] <= 128) { // Cut: the color that spread_colors gave it.
 											r = uint16_t(eight[0] * 257), g = uint16_t(eight[1] * 257), b = uint16_t(eight[2] * 257);
@@ -826,16 +844,19 @@ extern "C" {
 							}
 							const uint16_t* current = out.wide;
 							uint16_t* next = out.wide + size_t(rgba->w) * size_t(rgba->h) * 4;
-							int w = rgba->w, h = rgba->h;
+							int w = rgba->w;
+							int h = rgba->h;
 							for (uint32_t level = 1; level < levels; level++) {
-								int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
+								int nw = w > 1 ? w / 2 : 1;
+								int nh = h > 1 ? h / 2 : 1;
 								for (int y = 0; y < nh; y++) {
 									for (int x = 0; x < nw; x++) {
 										for (uint32_t k = 0; k < 4; k++) {
 											uint32_t sum = 0;
 											for (int dy = 0; dy < 2; dy++) {
 												for (int dx = 0; dx < 2; dx++) {
-													int sx = x * 2 + dx, sy = y * 2 + dy;
+													int sx = x * 2 + dx;
+													int sy = y * 2 + dy;
 													sx = sx < w ? sx : w - 1;
 													sy = sy < h ? sy : h - 1;
 													sum += current[(size_t(sy) * size_t(w) + size_t(sx)) * 4 + size_t(k)];

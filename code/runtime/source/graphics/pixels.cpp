@@ -627,11 +627,17 @@ extern "C" {
 		if (!usable(source) || !usable(destination)) {
 			return;
 		}
-		target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
+		target_ref from = resolve_target(buffer_or_current(source));
+		target_ref to = resolve_target(buffer_or_current(destination));
 		if (!from.image || !to.image) {
 			bb_runtime_error("CopyRect: the buffer does not exist.");
 		}
-		int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
+		int64_t x0 = sx;
+		int64_t y0 = sy;
+		int64_t x1 = dx;
+		int64_t y1 = dy;
+		int64_t cw = w;
+		int64_t ch = h;
 		if (x0 < 0) {
 			x1 -= x0;
 			cw += x0;
@@ -684,12 +690,18 @@ extern "C" {
 			copy_rect_in_memory(sx, sy, w, h, dx, dy, source, destination);
 			return;
 		}
-		target_ref from = resolve_target(buffer_or_current(source)), to = resolve_target(buffer_or_current(destination));
+		target_ref from = resolve_target(buffer_or_current(source));
+		target_ref to = resolve_target(buffer_or_current(destination));
 		if (!from.image || !to.image) {
 			bb_runtime_error("CopyRect: the buffer does not exist.");
 		}
 		// Clip against both buffers. The numbers are the ones of the program, and the sums of them are not always numbers that fit in 32 bits.
-		int64_t x0 = sx, y0 = sy, x1 = dx, y1 = dy, cw = w, ch = h;
+		int64_t x0 = sx;
+		int64_t y0 = sy;
+		int64_t x1 = dx;
+		int64_t y1 = dy;
+		int64_t cw = w;
+		int64_t ch = h;
 		if (x0 < 0) {
 			x1 -= x0;
 			cw += x0;

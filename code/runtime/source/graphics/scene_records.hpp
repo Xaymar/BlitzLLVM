@@ -42,7 +42,10 @@ namespace bb::gfx {
 		std::string name; // The file, or "CreateShader", for messages.
 		std::string code; // What the program wrote.
 		std::string defines; // "#define NAME VALUE" lines from the defines of LoadShader and CreateShader.
-		bb::rhi::shader vs, fs, fs_solid; // The vertex shader, and the fragment shaders that can and cannot discard.
+		// The vertex shader, and the fragment shaders that can and cannot discard.
+		bb::rhi::shader vs;
+		bb::rhi::shader fs;
+		bb::rhi::shader fs_solid;
 		bb::rhi::shader vs_wide; // The vertex shader for lines wider than a pixel (BB_WIDE_LINES), once drawn with.
 		bool wide_failed = false; // It did not compile (said once): those lines use the built-in shader.
 		std::map<std::string, bb::rhi::shader> fragments; // The fragment shaders of order-independent transparency, by their defines.
@@ -135,7 +138,10 @@ namespace bb::gfx {
 
 	// What the draws of a frame cost the GPU: calls, and how often what they use had to change.
 	struct draw_stats {
-		uint32_t draws = 0, pipelines = 0, textures = 0, buffers = 0;
+		uint32_t draws = 0;
+		uint32_t pipelines = 0;
+		uint32_t textures = 0;
+		uint32_t buffers = 0;
 	};
 
 	extern draw_stats stats3d;
@@ -149,13 +155,15 @@ namespace bb::gfx {
 		rhi::gpu_buffer index_buffer;
 		uint32_t index_count = 0;
 		uint32_t vertex_count = 0; // The vertices that were filled in last.
-		uint32_t vertex_capacity = 0, index_capacity = 0;
+		uint32_t vertex_capacity = 0;
+		uint32_t index_capacity = 0;
 		// Where the second set of texture coordinates is in the vertex buffer (after the vertices, at a cache line), 0 if the surface has none.
 		uint64_t second_offset = 0;
 		uint32_t used_by_flush = no_flush; // The flush that has draws waiting which use the buffers.
 		// What the surface was when the buffers were filled last: when only its vertices changed since (see surface_vertices_changed), the
 		// indices in the buffer are still right and only the vertices are copied again.
-		uint32_t uploaded_geometry = 0, uploaded_vertex_version = 0;
+		uint32_t uploaded_geometry = 0;
+		uint32_t uploaded_vertex_version = 0;
 
 		// Vertex buffers that the surface had before, kept to be filled again once the GPU is done with them: a surface that changes every
 		// frame (grass in the wind) takes turns with these instead of making a new buffer each frame and destroying it a few frames later.
@@ -173,10 +181,13 @@ namespace bb::gfx {
 		// The lines of a surface of lines as quads, for when they are drawn wider than a pixel (SetEntityLineWidth): made the first time,
 		// and again when the buffers above were filled with other vertices since (see wide_shape in scene/render/surface_gpu.cpp).
 		struct wide_lines {
-			rhi::gpu_buffer vertices, indices;
+			rhi::gpu_buffer vertices;
+			rhi::gpu_buffer indices;
 			uint32_t index_count = 0;
 			uint64_t second_offset = 0;
-			uint32_t geometry = 0, vertex_version = 0; // The uploaded_geometry and uploaded_vertex_version they were made at.
+			// The uploaded_geometry and uploaded_vertex_version they were made at.
+			uint32_t geometry = 0;
+			uint32_t vertex_version = 0;
 		};
 
 		wide_lines* wide = nullptr;
@@ -200,7 +211,8 @@ namespace bb::gfx {
 		uint32_t layer_group; // The textures of the layers after the first as a group (the number plus 1 of an entry of the groups of layers), 0 if there are none. Draws with another group are another state.
 		bb::rhi::pipeline pipeline;
 		uint8_t cull; // 0 none, 1 the back faces, 2 the front faces (as seen without a mirror).
-		bool depth_test, depth_write;
+		bool depth_test;
+		bool depth_write;
 		bb::rhi::compare depth_compare; // Of the depth test, for the backend (the depth is reversed): SetEntityDepthTest, or the camera's.
 		bool uses_color; // The pipeline blends with the blend color (a custom blend), which is blend_color.
 		float depth; // Distance in front of the camera of the entity, which orders what is see-through.
@@ -209,7 +221,9 @@ namespace bb::gfx {
 		vector4 screen; // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool oit; // Blended by the pass of order-independent transparency (see graphics/oit.cpp), with the pipeline of its blend mode in oit3d.
 		bb::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
-		float bias, slope; // SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
+		// SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
+		float bias;
+		float slope;
 		int32_t shader; // The custom shader (SetEntityShader, SetBrushShader), 0 for the built-in one: pipeline is then the built-in one that it has a version of.
 		uint32_t vertex_count = 0; // Of the surface in the vertex buffer, from base_vertex on.
 		uint32_t first_index = 0; // Where its triangles start in the index buffer.
@@ -219,10 +233,14 @@ namespace bb::gfx {
 
 	// A camera that waits to draw: the draws it has, and where and how it does so.
 	struct scene_record {
-		uint32_t first_draw, draw_count;
+		uint32_t first_draw;
+		uint32_t draw_count;
 		uint32_t slot; // Where its scene data is.
-		bool clear_color, clear_depth;
-		bool stencil, clear_stencil; // SetCameraStencil: the depth buffer has stencil; SetCameraStencilClear: it is cleared to stencil_value first.
+		bool clear_color;
+		bool clear_depth;
+		// SetCameraStencil: the depth buffer has stencil; SetCameraStencilClear: it is cleared to stencil_value first.
+		bool stencil;
+		bool clear_stencil;
 		uint8_t stencil_value;
 		uint8_t channels; // SetCameraChannels: the colors that are drawn and cleared (bits 0 to 3 red, green, blue, alpha).
 		float depth_value; // SetCameraClsDepth: what the depth is cleared to, for the backend (1 at the near plane).
@@ -230,14 +248,17 @@ namespace bb::gfx {
 		vector4 color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
 		int32_rect_t scissor; // The part of the area that its draws may change, the whole area or less (a mirror); clears keep to the area.
-		uint32_t views, first_view; // Above 1: it draws each draw to this many views at once, whose areas and clears are scene_views from first_view on.
+		// Above 1: it draws each draw to this many views at once, whose areas and clears are scene_views from first_view on.
+		uint32_t views;
+		uint32_t first_view;
 	};
 
 	// A view of a scene that draws to several at once (the solid entities that the cameras of a shared pass all draw, see render_group).
 	struct scene_view_record {
 		vector4 color; // CameraClsColor, with its alpha.
 		int32_rect_t area;
-		bool clear_color, clear_depth;
+		bool clear_color;
+		bool clear_depth;
 	};
 
 	// Two parts of buffers that wait to be copied.
@@ -247,12 +268,14 @@ namespace bb::gfx {
 		int buffer; // What the operation draws to, for the order and to find the image again.
 		uint64_t image; // The image it was for: one that was made again in the meantime (device lost) has it from its recipe.
 		int32_rect_t area; // In the image.
-		uint32_t layer, level;
+		uint32_t layer;
+		uint32_t level;
 		uint64_t staging; // The backend's handle of the staging buffer.
 	};
 
 	struct copy_record {
-		int source, destination;
+		int source;
+		int destination;
 		int32_rect_t area; // The part of the source that is copied.
 		int32_vector2_t at; // Where it goes in the destination.
 	};
@@ -310,7 +333,10 @@ namespace bb::gfx {
 	// The 6 planes of what a camera sees, one component of 4 planes per register (planes 0-3, then 4 and 5 with two lanes that
 	// are not used), so that a point is tested against all of them with a few packed multiplies and adds.
 	struct plane_lanes {
-		blitzllvm::float4 x[2], y[2], z[2], w[2];
+		blitzllvm::float4 x[2];
+		blitzllvm::float4 y[2];
+		blitzllvm::float4 z[2];
+		blitzllvm::float4 w[2];
 	};
 
 	struct mesh_collector {

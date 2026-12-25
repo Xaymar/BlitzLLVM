@@ -179,7 +179,10 @@ namespace bb::gfx {
 	// windows opened, windows that showed a color, width and height of the first, windows left, and the windows opened and
 	// closed in the loop.
 	void test_extra_surfaces(const char* path) {
-		int opened = 0, shown = 0, first_w = 0, first_h = 0;
+		int opened = 0;
+		int shown = 0;
+		int first_w = 0;
+		int first_h = 0;
 		int handles[4] = {};
 		for (int i = 0; i < 4; i++) {
 			handles[i] = create_extra_surface("BlitzLLVM test", 200 + 10 * i, 150, 1, 0);
@@ -281,7 +284,8 @@ namespace bb::gfx {
 		float density = s.window ? SDL_GetWindowPixelDensity(s.window) : 1.0f;
 		float natural = s.window ? SDL_GetWindowDisplayScale(s.window) : 1.0f;
 		float forced = forced_gui_scale();
-		float display = s.display, scale = s.scale;
+		float display = s.display;
+		float scale = s.scale;
 		density = density > 0.0f ? density : 1.0f;
 		s.display = forced > 0.0f ? forced : (natural > 0.0f ? natural : 1.0f); // BLITZLLVM_GUI_SCALE stands in for the display.
 		s.scale = gui_scaling ? s.display : 1.0f;
@@ -313,7 +317,10 @@ namespace bb::gfx {
 
 	// The window has the size of the gadget in the units of the program, whatever the display scales it by.
 	static void size_window(surface_state& s, int w, int h) {
-		int cw = 0, ch = 0, sw = in_units(w > 0 ? w : 1, s.units), sh = in_units(h > 0 ? h : 1, s.units);
+		int cw = 0;
+		int ch = 0;
+		int sw = in_units(w > 0 ? w : 1, s.units);
+		int sh = in_units(h > 0 ? h : 1, s.units);
 		SDL_GetWindowSize(s.window, &cw, &ch);
 		if ((cw != sw) || (ch != sh)) {
 			bb::wnd::set_window_size(s.window, sw > 0 ? sw : 1, sh > 0 ? sh : 1);
@@ -375,7 +382,10 @@ extern "C" {
 	void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (surface_state* s = extra_surface(handle)) {
 			float units = gui_desktop_units();
-			int cx = 0, cy = 0, sx = in_units(x, units), sy = in_units(y, units);
+			int cx = 0;
+			int cy = 0;
+			int sx = in_units(x, units);
+			int sy = in_units(y, units);
 			SDL_GetWindowPosition(s->window, &cx, &cy);
 			if ((cx != sx) || (cy != sy)) {
 				SDL_SetWindowPosition(s->window, sx, sy);
@@ -463,7 +473,8 @@ extern "C" {
 	void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h) {
 		*w = *h = 0;
 		if (surface_state* s = extra_surface(handle)) {
-			int pw = 0, ph = 0;
+			int pw = 0;
+			int ph = 0;
 			SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
 			*w = pw;
 			*h = ph;
@@ -476,7 +487,8 @@ extern "C" {
 		if (!s || !s->show) {
 			return 0;
 		}
-		int pw = 0, ph = 0;
+		int pw = 0;
+		int ph = 0;
 		SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
 		presenter_resize(*s, pw, ph);
 		return presenter_buffer(*s);

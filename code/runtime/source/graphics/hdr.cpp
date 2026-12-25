@@ -102,7 +102,8 @@ namespace bb::gfx::hdr {
 			return false;
 		}
 
-		UINT32 path_count = 0, mode_count = 0;
+		UINT32 path_count = 0;
+		UINT32 mode_count = 0;
 		std::vector<DISPLAYCONFIG_PATH_INFO> paths;
 		std::vector<DISPLAYCONFIG_MODE_INFO> modes;
 		LONG result;
@@ -186,7 +187,8 @@ namespace bb::gfx::hdr {
 	static bool windows_levels(SDL_Window* window, system_levels& levels) {
 		static Uint64 asked = 0;
 		static bool hdr = false;
-		static float white = 0.0f, peak = 0.0f;
+		static float white = 0.0f;
+		static float peak = 0.0f;
 		static int bits = 0;
 		Uint64 now = SDL_GetTicks();
 		if (!asked || (now - asked > 500)) {

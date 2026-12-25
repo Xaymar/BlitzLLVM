@@ -94,8 +94,12 @@ namespace bb::gfx {
 			int c[3];
 			uint32_t gap; // The best gap so far.
 #ifdef BB_PALETTE_SSE2
-			__m128i rg, b; // The color, laid out like the leaves.
-			__m128i lane_gap, lane_index; // The best color of each of the 4 lanes.
+			// The color, laid out like the leaves.
+			__m128i rg;
+			__m128i b;
+			// The best color of each of the 4 lanes.
+			__m128i lane_gap;
+			__m128i lane_index;
 #else
 			int index;
 #endif
@@ -113,9 +117,11 @@ namespace bb::gfx {
 		}
 
 		void scan(query& q, const box& b) const {
-			int first = b.slot * leaf, end = first + b.groups * 4;
+			int first = b.slot * leaf;
+			int end = first + b.groups * 4;
 #ifdef BB_PALETTE_SSE2
-			__m128i best = q.lane_gap, best_index = q.lane_index;
+			__m128i best = q.lane_gap;
+			__m128i best_index = q.lane_index;
 			for (int at = first; at < end; at += 4) {
 				__m128i d0 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_rg[at * 2])), q.rg);
 				__m128i d1 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_b[at * 2])), q.b);
@@ -138,7 +144,9 @@ namespace bb::gfx {
 			q.gap = uint32_t(_mm_cvtsi128_si32(best));
 #else
 			for (int at = first; at < end; at++) {
-				int d0 = slot_rg[at * 2] - q.c[0], d1 = slot_rg[at * 2 + 1] - q.c[1], d2 = slot_b[at * 2] - q.c[2];
+				int d0 = slot_rg[at * 2] - q.c[0];
+				int d1 = slot_rg[at * 2 + 1] - q.c[1];
+				int d2 = slot_b[at * 2] - q.c[2];
 				uint32_t gap = uint32_t(d0 * d0 + d1 * d1 + d2 * d2);
 				if ((gap < q.gap) || ((gap == q.gap) && (slot_index[at] < q.index))) {
 					q.gap = gap;
@@ -154,7 +162,8 @@ namespace bb::gfx {
 				scan(q, b);
 				return;
 			}
-			uint32_t low_gap = gap_to(q, node * 2 + 1), high_gap = gap_to(q, node * 2 + 2);
+			uint32_t low_gap = gap_to(q, node * 2 + 1);
+			uint32_t high_gap = gap_to(q, node * 2 + 2);
 			bool low_first = (low_gap <= high_gap);
 			if (std::min(low_gap, high_gap) <= q.gap) {
 				visit(q, low_first ? (node * 2 + 1) : (node * 2 + 2));
@@ -200,7 +209,8 @@ namespace bb::gfx {
 			q.lane_gap = _mm_set1_epi32(0x7FFFFFFF);
 			q.lane_index = _mm_setzero_si128();
 			visit(q, 0);
-			alignas(16) int32_t lane_gap[4], lane_index[4];
+			alignas(16) int32_t lane_gap[4];
+			alignas(16) int32_t lane_index[4];
 			_mm_store_si128(reinterpret_cast<__m128i*>(lane_gap), q.lane_gap);
 			_mm_store_si128(reinterpret_cast<__m128i*>(lane_index), q.lane_index);
 			int best = 0;

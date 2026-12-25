@@ -79,7 +79,8 @@ static void disable_rounded_corners(SDL_Window* window) {
 	}
 	using set_attribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 	if (auto set_attribute = (set_attribute_t)GetProcAddress(dwmapi, "DwmSetWindowAttribute")) {
-		const DWORD DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
+		const DWORD DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+		const DWORD DWMWCP_DONOTROUND = 1;
 		DWORD preference = DWMWCP_DONOTROUND;
 		set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference)); // Fails on versions before Windows 11; ignored.
 	}
@@ -313,7 +314,8 @@ extern "C" {
 			if (FILE* file = fopen(path, "w")) {
 				buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
 				fprintf(file, "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int(area.x), int(area.y), int(area.w), int(area.h));
-				int ww = 1, wh = 1;
+				int ww = 1;
+				int wh = 1;
 				SDL_GetWindowSize(surface().window, &ww, &wh);
 				vector2 points[3] = {
 					{               0,                0},
@@ -321,7 +323,8 @@ extern "C" {
                     {   float(ww - 1),    float(wh - 1)}
 				};
 				for (auto& point : points) {
-					int x, y;
+					int x;
+					int y;
 					window_to_buffer(point[0], point[1], &x, &y);
 					fprintf(file, "%d\n%d\n", x, y);
 				}
@@ -634,9 +637,13 @@ extern "C" {
 		struct profile_counters {
 			Uint64 time;
 			Uint64 ticks[bb::PROFILE_COUNT];
-			Uint64 wait, submit, present;
-			double pass[5], idle;
-			int submits, overlap;
+			Uint64 wait;
+			Uint64 submit;
+			Uint64 present;
+			double pass[5];
+			double idle;
+			int submits;
+			int overlap;
 			uint32_t events[bb::PROFILE_EVENTS];
 		};
 
@@ -934,7 +941,8 @@ extern "C" {
 		if (!active()) {
 			return 0;
 		}
-		uint64_t used, total;
+		uint64_t used;
+		uint64_t total;
 		bb::rhi::memory_budget(used, total);
 		return total > used ? total - used : 0;
 	}

@@ -115,7 +115,8 @@ namespace bb::gfx {
 
 	struct gpu_entry {
 		char name[256];
-		uint32_t vendor, device;
+		uint32_t vendor;
+		uint32_t device;
 		uint32_t twin; // 0 for the first GPU of that name, 1 for the second, and so on.
 		int rank; // 4 discrete, 3 integrated, 2 virtual, 1 software or other, 0 cannot be used.
 		bool usable; // Does Vulkan 1.3 and can draw.
