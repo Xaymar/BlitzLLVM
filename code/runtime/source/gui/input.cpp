@@ -37,8 +37,12 @@ namespace bb::gui {
 		};
 
 		struct target {
-			int window = 0, handle = 0, part = PART_NONE;
-			int ax = 0, ay = 0; // Where the gadget is.
+			int window = 0;
+			int handle = 0;
+			int part = PART_NONE;
+			// Where the gadget is.
+			int ax = 0;
+			int ay = 0;
 			int edges = 0;
 			int index = -1; // Which menu of the bar.
 		};
@@ -54,7 +58,8 @@ namespace bb::gui {
 		};
 
 		struct drag_state {
-			int kind = D_NONE, handle = 0;
+			int kind = D_NONE;
+			int handle = 0;
 			int32_vector2_t grab_at = {}; // Where the grab was.
 			int edges = 0;
 			int32_rect_t start = {}; // The window when it started.
@@ -84,7 +89,8 @@ namespace bb::gui {
 			if (along >= length - bar_width) {
 				return BP_INC;
 			}
-			int start, size;
+			int start;
+			int size;
 			scroll_thumb(position, visible, total, length, &start, &size);
 			if (along < start) {
 				return BP_PAGE_DEC;
@@ -116,7 +122,10 @@ namespace bb::gui {
 					continue;
 				}
 				if ((kid->kind == K_PANEL) || (kid->kind == K_TABBER) || (kid->kind == K_CANVAS)) {
-					int cx, cy, cw, ch;
+					int cx;
+					int cy;
+					int cw;
+					int ch;
 					client_rect(handle, &cx, &cy, &cw, &ch);
 					if (inside(px - kid->shape.x, py - kid->shape.y, cx, cy, cw, ch)) {
 						if (int deeper = pick_gadget(handle, px - kid->shape.x - cx, py - kid->shape.y - cy)) {
@@ -146,7 +155,10 @@ namespace bb::gui {
 					continue; // The computer shows it, wherever that is.
 				}
 				if (w->minimized) {
-					int mx, my, mw, mh;
+					int mx;
+					int my;
+					int mw;
+					int mh;
 					minimized_rect(handle, &mx, &my, &mw, &mh);
 					if (inside(x, y, mx, my, mw, mh)) {
 						t.window = handle;
@@ -159,8 +171,12 @@ namespace bb::gui {
 					continue;
 				}
 				t.window = handle;
-				int rx = x - w->shape.x, ry = y - w->shape.y;
-				int cx, cy, cw, ch;
+				int rx = x - w->shape.x;
+				int ry = y - w->shape.y;
+				int cx;
+				int cy;
+				int cw;
+				int ch;
 				client_rect(handle, &cx, &cy, &cw, &ch);
 				if (inside(rx, ry, cx, cy, cw, ch)) {
 					if (int hit = pick_gadget(handle, rx - cx, ry - cy)) {
@@ -213,9 +229,13 @@ namespace bb::gui {
 					}
 				}
 				if ((w->style & 1) && !w->surface) {
-					int close_x, max_x, min_x, by;
+					int close_x;
+					int max_x;
+					int min_x;
+					int by;
 					int buttons = window_buttons(*w, &close_x, &max_x, &min_x, &by);
-					int bw = title_box_width(*w), bh = title_box_height(*w);
+					int bw = title_box_width(*w);
+					int bh = title_box_height(*w);
 					if (inside(rx, ry, close_x, by, bw, bh)) {
 						t.part = PART_CLOSE;
 						return t;
@@ -236,7 +256,10 @@ namespace bb::gui {
 				if (w->style & 4) {
 					menu* root = menu_of(w->menu);
 					for (int i = 0; root && (i < int(root->kids.size)); i++) {
-						int bx, by, bw, bh;
+						int bx;
+						int by;
+						int bw;
+						int bh;
 						menu_bar_rect(handle, i, &bx, &by, &bw, &bh);
 						if (inside(rx, ry, bx, by, bw, bh)) {
 							t.part = PART_MENUBAR;
@@ -275,7 +298,10 @@ namespace bb::gui {
 		static int menu_row_at(int window, int level, int x, int y) {
 			gadget* g = gadget_of(window);
 			menu* m = menu_of(ui.menu_path[uint32_t(level)]);
-			int px, py, pw, ph;
+			int px;
+			int py;
+			int pw;
+			int ph;
 			menu_popup_rect(window, level, &px, &py, &pw, &ph);
 			if (!g || !m || !inside(x - g->shape.x, y - g->shape.y, px, py, pw, ph)) {
 				return -1;
@@ -377,7 +403,8 @@ namespace bb::gui {
 
 		// Puts text in place of what is selected.
 		static void replace_selection(int handle, gadget& g, const char* insert, int key) {
-			int lo = g.caret < g.anchor ? g.caret : g.anchor, hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int hi = g.caret < g.anchor ? g.anchor : g.caret;
 			int before = text_len(g);
 			if (g.kind == K_TEXTFIELD) {
 				char* clean = copy_string(insert);
@@ -440,9 +467,11 @@ namespace bb::gui {
 		}
 
 		static bool edit_key(int handle, gadget& g, SDL_Scancode key, SDL_Keymod mods) {
-			bool shift = (mods & SDL_KMOD_SHIFT) != 0, ctrl = (mods & SDL_KMOD_CTRL) != 0;
+			bool shift = (mods & SDL_KMOD_SHIFT) != 0;
+			bool ctrl = (mods & SDL_KMOD_CTRL) != 0;
 			int n = text_len(g);
-			int lo = g.caret < g.anchor ? g.caret : g.anchor, hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int hi = g.caret < g.anchor ? g.anchor : g.caret;
 			bool area = g.kind == K_TEXTAREA;
 			switch (key) {
 			case SDL_SCANCODE_LEFT:
@@ -869,7 +898,8 @@ namespace bb::gui {
 			}
 			gadget* old = gadget_of(ui.hover);
 			gadget* fresh = gadget_of(hover);
-			bool leaving = old && (old->kind == K_CANVAS), entering = fresh && (fresh->kind == K_CANVAS);
+			bool leaving = old && (old->kind == K_CANVAS);
+			bool entering = fresh && (fresh->kind == K_CANVAS);
 			int previous = ui.hover;
 			ui.hover = hover;
 			if (old && (old->kind == K_TOOLBAR)) {
@@ -879,7 +909,8 @@ namespace bb::gui {
 				post_to(event_mouse_leave, previous, 0, 0, 0, 0);
 			}
 			if (entering && !ui.pressed) {
-				int ax, ay;
+				int ax;
+				int ay;
 				absolute_position(hover, &ax, &ay);
 				post_to(event_mouse_enter, hover, 0, mouse.x - ax, mouse.y - ay, 0);
 			}
@@ -887,9 +918,14 @@ namespace bb::gui {
 		}
 
 		static void resize_to(int handle, gadget& w, int x, int y) {
-			int dx = x - drag.grab_at.x, dy = y - drag.grab_at.y;
-			int nx = drag.start.x, ny = drag.start.y, nw = drag.start.w, nh = drag.start.h;
-			int min_w = w.min_size.x > 100 ? w.min_size.x : 100, min_h = w.min_size.y > 40 ? w.min_size.y : 40;
+			int dx = x - drag.grab_at.x;
+			int dy = y - drag.grab_at.y;
+			int nx = drag.start.x;
+			int ny = drag.start.y;
+			int nw = drag.start.w;
+			int nh = drag.start.h;
+			int min_w = w.min_size.x > 100 ? w.min_size.x : 100;
+			int min_h = w.min_size.y > 40 ? w.min_size.y : 40;
 			if (drag.edges & 1) {
 				nw = drag.start.w - dx;
 				if (nw < min_w)
@@ -937,13 +973,19 @@ namespace bb::gui {
 			case D_SCROLL: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(drag.handle, &ax, &ay);
-					int sx, sy, sw, sh;
+					int sx;
+					int sy;
+					int sw;
+					int sh;
 					scroll_rect(*g, &sx, &sy, &sw, &sh);
 					int along = y - (ay + sy) - drag.grab;
-					int visible = visible_rows(*g), total = total_rows(*g);
-					int start, size;
+					int visible = visible_rows(*g);
+					int total = total_rows(*g);
+					int start;
+					int size;
 					scroll_thumb(scroll_of(*g), visible, total, sh, &start, &size);
 					int track = sh - 2 * bar_width - size;
 					if ((track > 0) && (total > visible)) {
@@ -957,12 +999,17 @@ namespace bb::gui {
 			case D_HSCROLL: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(drag.handle, &ax, &ay);
-					int hx, hy, hw, hh;
+					int hx;
+					int hy;
+					int hw;
+					int hh;
 					hscroll_rect(*g, &hx, &hy, &hw, &hh);
 					int total = longest_line_width(*g);
-					int start, size;
+					int start;
+					int size;
 					scroll_thumb(g->scroll_x, hw, total, hw, &start, &size);
 					int track = hw - 2 * bar_width - size;
 					if ((track > 0) && (total > hw)) {
@@ -976,13 +1023,16 @@ namespace bb::gui {
 			case D_SLIDER: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(drag.handle, &ax, &ay);
 					bool horizontal = slider_horizontal(*g);
 					int length = horizontal ? g->shape.w : g->shape.h;
 					int along = (horizontal ? x - ax : y - ay) - drag.grab;
-					int visible = g->range_visible > 0 ? g->range_visible : 1, limit = slider_limit(*g);
-					int start, size;
+					int visible = g->range_visible > 0 ? g->range_visible : 1;
+					int limit = slider_limit(*g);
+					int start;
+					int size;
 					scroll_thumb(g->state, visible, limit + visible, length, &start, &size);
 					int track = length - 2 * bar_width - size;
 					if (track > 0) {
@@ -994,7 +1044,8 @@ namespace bb::gui {
 			case D_SELECT: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(drag.handle, &ax, &ay);
 					int to = caret_at(*g, x - ax, y - ay);
 					if (to != g->caret) {
@@ -1028,7 +1079,8 @@ namespace bb::gui {
 			if (ui.pressed) {
 				// While a button is held, what it is on is whether the mouse is still on it.
 				gadget* p = gadget_of(ui.pressed);
-				int ax, ay;
+				int ax;
+				int ay;
 				absolute_position(ui.pressed, &ax, &ay);
 				if (p && (p->kind != K_CANVAS)) {
 					int now = inside(x, y, ax, ay, p->shape.w, p->shape.h) && shown(ui.pressed) ? ui.pressed : 0;
@@ -1042,7 +1094,8 @@ namespace bb::gui {
 				if (ui.combo) {
 					// An open list is over other things.
 					gadget* c = gadget_of(ui.combo);
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(ui.combo, &ax, &ay);
 					int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
 					if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
@@ -1053,12 +1106,16 @@ namespace bb::gui {
 			}
 			gadget* h = gadget_of(hover);
 			if (h && (h->kind == K_TOOLBAR)) {
-				int ax, ay;
+				int ax;
+				int ay;
 				absolute_position(hover, &ax, &ay);
 				int fresh = -1;
 				icon_strip* strip = strip_of(h->strip);
 				for (int i = 0; strip && (i < strip->count); i++) {
-					int bx, by, bw, bh;
+					int bx;
+					int by;
+					int bw;
+					int bh;
 					tool_button_rect(*h, i, &bx, &by, &bw, &bh);
 					if (inside(x - ax, y - ay, bx, by, bw, bh)) {
 						fresh = tool_button_index(*h, i);
@@ -1079,7 +1136,10 @@ namespace bb::gui {
 
 		// A press on the scroll bar of a list, text area or tree view.
 		static void bar_press(int handle, gadget& g, int ax, int ay, int x, int y) {
-			int sx, sy, sw, sh;
+			int sx;
+			int sy;
+			int sw;
+			int sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
 			int grab = 0;
 			int part = bar_hit(y - ay - sy, scroll_of(g), visible_rows(g), total_rows(g), sh, &grab);
@@ -1107,14 +1167,20 @@ namespace bb::gui {
 		}
 
 		static bool on_hbar(gadget const & g, int lx, int ly) {
-			int hx, hy, hw, hh;
+			int hx;
+			int hy;
+			int hw;
+			int hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
 			return has_hbar(g) && inside(lx, ly, hx, hy, hw, hh);
 		}
 
 		// A press on the bar along the bottom of a text area: arrows go four characters, the track a page.
 		static void hbar_press(int handle, gadget& g, int ax, int x) {
-			int hx, hy, hw, hh;
+			int hx;
+			int hy;
+			int hw;
+			int hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
 			int grab = 0;
 			int part = bar_hit(x - ax - hx, g.scroll_x, hw, longest_line_width(g), hw, &grab);
@@ -1145,14 +1211,18 @@ namespace bb::gui {
 		}
 
 		static bool on_bar(gadget const & g, int lx, int ly) {
-			int sx, sy, sw, sh;
+			int sx;
+			int sy;
+			int sw;
+			int sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
 			bool shown_bar = (g.kind == K_TEXTAREA) || (total_rows(g) > visible_rows(g));
 			return shown_bar && inside(lx, ly, sx, sy, sw, sh);
 		}
 
 		static void press_gadget(int handle, gadget& g, int x, int y, int ax, int ay) {
-			int lx = x - ax, ly = y - ay;
+			int lx = x - ax;
+			int ly = y - ay;
 			if (!g.enabled) {
 				return;
 			}
@@ -1205,7 +1275,10 @@ namespace bb::gui {
 			case K_TABBER:
 				ui.focus = handle;
 				for (int i = 0; i < int(g.items.size); i++) {
-					int rx, ry, rw, rh;
+					int rx;
+					int ry;
+					int rw;
+					int rh;
 					tab_rect(g, i, &rx, &ry, &rw, &rh);
 					if (inside(lx, ly, rx, ry, rw, rh) && (i != g.selected)) {
 						select_item(handle, i, true);
@@ -1238,7 +1311,8 @@ namespace bb::gui {
 				bool horizontal = slider_horizontal(g);
 				int length = horizontal ? g.shape.w : g.shape.h;
 				int along = horizontal ? lx : ly;
-				int visible = g.range_visible > 0 ? g.range_visible : 1, limit = slider_limit(g);
+				int visible = g.range_visible > 0 ? g.range_visible : 1;
+				int limit = slider_limit(g);
 				int grab = 0;
 				int part = bar_hit(along, g.state, visible, limit + visible, length, &grab);
 				switch (part) {
@@ -1293,7 +1367,8 @@ namespace bb::gui {
 			// An open list of a combo box.
 			if (ui.combo) {
 				gadget* c = gadget_of(ui.combo);
-				int ax, ay;
+				int ax;
+				int ay;
 				absolute_position(ui.combo, &ax, &ay);
 				int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
 				if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
@@ -1422,11 +1497,15 @@ namespace bb::gui {
 						trigger_button(pressed, *g);
 					}
 				} else if (g->kind == K_TOOLBAR) {
-					int ax, ay;
+					int ax;
+					int ay;
 					absolute_position(pressed, &ax, &ay);
 					icon_strip* strip = strip_of(g->strip);
 					for (int i = 0; strip && (i < strip->count); i++) {
-						int bx, by, bw, bh;
+						int bx;
+						int by;
+						int bw;
+						int bh;
 						tool_button_rect(*g, i, &bx, &by, &bw, &bh);
 						int index = tool_button_index(*g, i);
 						if ((index >= 0) && inside(x - ax, y - ay, bx, by, bw, bh) && (index < int(g->tool_enabled.size)) && g->tool_enabled[uint32_t(index)]) {
@@ -1597,7 +1676,8 @@ namespace bb::gui {
 		if (!w) {
 			return false;
 		}
-		int ox = w->shape.x, oy = w->shape.y;
+		int ox = w->shape.x;
+		int oy = w->shape.y;
 		auto at = [&](float ex, float ey, int* x, int* y) {
 			*x = ox + int(floorf(ex));
 			*y = oy + int(floorf(ey));
@@ -1605,13 +1685,15 @@ namespace bb::gui {
 		SDL_Event const & e = *static_cast<SDL_Event const *>(data);
 		switch (e.type) {
 		case SDL_EVENT_MOUSE_MOTION: {
-			int x, y;
+			int x;
+			int y;
 			at(e.motion.x, e.motion.y, &x, &y);
 			input::on_motion(x, y);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-			int x, y;
+			int x;
+			int y;
 			at(e.button.x, e.button.y, &x, &y);
 			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
 			input::on_motion(x, y);
@@ -1619,7 +1701,8 @@ namespace bb::gui {
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_UP: {
-			int x, y;
+			int x;
+			int y;
 			at(e.button.x, e.button.y, &x, &y);
 			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
 			input::on_up(x, y, button);
@@ -1652,7 +1735,8 @@ namespace bb::gui {
 			if (!c || (c->kind != K_CANVAS)) {
 				return false;
 			}
-			int ax, ay;
+			int ax;
+			int ay;
 			absolute_position(canvas, &ax, &ay);
 			*x -= ax;
 			*y -= ay;
@@ -1671,7 +1755,8 @@ namespace bb::gui {
 
 	// Where the mouse is in a canvas.
 	void canvas_mouse(int canvas, int* x, int* y) {
-		int ax = 0, ay = 0;
+		int ax = 0;
+		int ay = 0;
 		if (gadget_of(canvas)) {
 			absolute_position(canvas, &ax, &ay);
 		}
@@ -1690,7 +1775,9 @@ extern "C" {
 	}
 
 	int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source) {
-		int ix = *x, iy = *y, is = *source;
+		int ix = *x;
+		int iy = *y;
+		int is = *source;
 		bool keep = bb::gui::translate(kind, &ix, &iy, &is);
 		*x = ix;
 		*y = iy;
@@ -1700,7 +1787,8 @@ extern "C" {
 
 	// Used by MouseX and MouseY: the position of the mouse in a canvas, or in the window for 0.
 	int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y) {
-		int ix = *x, iy = *y;
+		int ix = *x;
+		int iy = *y;
 		bb::gui::canvas_mouse(canvas, &ix, &iy);
 		*x = ix;
 		*y = iy;
@@ -1716,10 +1804,14 @@ extern "C" {
 		if (!g) {
 			return 0;
 		}
-		int ix = 0, iy = 0, iw = 0, ih = 0;
+		int ix = 0;
+		int iy = 0;
+		int iw = 0;
+		int ih = 0;
 		if (g->kind == bb::gui::K_WINDOW) {
 			bb::gui::absolute_client(handle, &ix, &iy);
-			int cx, cy;
+			int cx;
+			int cy;
 			bb::gui::client_rect(handle, &cx, &cy, &iw, &ih);
 		} else {
 			bb::gui::absolute_position(handle, &ix, &iy);
@@ -1728,7 +1820,8 @@ extern "C" {
 		}
 		*surface = bb_gui_window_surface(handle);
 		if (*surface) { // The position is on the desktop, the window of the computer starts at the window gadget.
-			int wx = 0, wy = 0;
+			int wx = 0;
+			int wy = 0;
 			bb::gui::absolute_client(bb::gui::window_of(handle), &wx, &wy);
 			ix -= wx;
 			iy -= wy;

@@ -149,7 +149,8 @@ namespace bb::gui {
 		g.minimized = false;
 		g.maximized = true;
 		gadget* parent = gadget_of(g.parent);
-		int pw = parent ? parent->client_size.x : g.shape.w, ph = parent ? parent->client_size.y : g.shape.h;
+		int pw = parent ? parent->client_size.x : g.shape.w;
+		int ph = parent ? parent->client_size.y : g.shape.h;
 		set_shape(handle, 0, 0, pw, ph);
 	}
 
@@ -162,10 +163,14 @@ namespace bb::gui {
 		gadget* g = gadget_of(handle);
 		set_string(g->text, text);
 		bool native = gadget_of(g->parent) && (gadget_of(g->parent)->kind == K_DESKTOP);
-		int cw = w, ch = h;
+		int cw = w;
+		int ch = h;
 		g->surface = native ? -1 : 0;
 		if (style & 32) {
-			int l, t, r, b;
+			int l;
+			int t;
+			int r;
+			int b;
 			window_decoration(*g, &l, &t, &r, &b);
 			w += l + r;
 			h += t + b;
@@ -181,7 +186,10 @@ namespace bb::gui {
 					return 0;
 				}
 				if (style & 32) {
-					int l, t, r, b;
+					int l;
+					int t;
+					int r;
+					int b;
 					window_decoration(*g, &l, &t, &r, &b);
 					g->shape.w = cw + l + r;
 					g->shape.h = ch + t + b;
@@ -255,7 +263,8 @@ extern "C" {
 			bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
 			bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
 		}
-		int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w, h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
+		int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w;
+		int h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
 		w = (g->max_size.x && (w > g->max_size.x)) ? g->max_size.x : w;
 		h = (g->max_size.y && (h > g->max_size.y)) ? g->max_size.y : h;
 		if ((w != g->shape.w) || (h != g->shape.h)) {

@@ -30,14 +30,19 @@ namespace bb::gui {
 		static int requested[3] = {0, 0, 0};
 
 		struct modal_state {
-			bool done = false, accepted = false;
+			bool done = false;
+			bool accepted = false;
 			int value[3] = {0, 0, 0};
 			int choice = 0;
 			int kind = 0; // 0 color, 1 font
 			int dragging = -1;
-			int window = 0, surface = 0; // The window of the GUI that it is drawn in and the window of the computer that is.
+			// The window of the GUI that it is drawn in and the window of the computer that is.
+			int window = 0;
+			int surface = 0;
 			int own = 0; // The window that was made for it, 0 when it is in one of the program's.
-			int w = 0, h = 0; // How big that is, which it is drawn in the middle of.
+			// How big that is, which it is drawn in the middle of.
+			int w = 0;
+			int h = 0;
 		};
 
 		static modal_state dialog;
@@ -169,7 +174,8 @@ namespace bb::gui {
 				if (!mine) {
 					return true;
 				}
-				int x, y;
+				int x;
+				int y;
 				mouse_position(e, &x, &y);
 				if (ok_box().contains(x, y)) {
 					dialog.done = dialog.accepted = true;
@@ -196,7 +202,8 @@ namespace bb::gui {
 			}
 			case SDL_EVENT_MOUSE_MOTION: {
 				if (mine && (dialog.dragging >= 0)) {
-					int x, y;
+					int x;
+					int y;
 					mouse_position(e, &x, &y);
 					set_bar(dialog.dragging, x);
 				}
@@ -226,8 +233,10 @@ namespace bb::gui {
 			if (fits_in(gadget_of(active_window()))) {
 				dialog.window = active_window();
 			} else {
-				int dw = box_size().x, dh = box_size().y;
-				int x = 0, y = 0;
+				int dw = box_size().x;
+				int dh = box_size().y;
+				int x = 0;
+				int y = 0;
 				if (gadget* desk = gadget_of(desktop_handle())) {
 					x = (desk->shape.w - dw) / 2;
 					y = (desk->shape.h - dh) / 2;
