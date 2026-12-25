@@ -52,7 +52,7 @@ inline bp_quaternion from_quat(JPH::QuatArg q) {
 	return {q.GetX(), q.GetY(), q.GetZ(), q.GetW()};
 }
 
-namespace bp_shapes {
+namespace blitzllvm::physics::shapes {
 	using namespace JPH;
 
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -126,4 +126,4 @@ namespace bp_shapes {
 		private:
 		Vec3 radii;
 	};
-} // namespace bp_shapes
+} // namespace blitzllvm::physics::shapes

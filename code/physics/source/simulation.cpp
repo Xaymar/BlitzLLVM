@@ -39,9 +39,9 @@
 #include "common.hpp"
 
 using namespace JPH;
-using bp_shapes::ellipsoid_shape;
+using blitzllvm::physics::shapes::ellipsoid_shape;
 
-namespace blitzphysics::simulation {
+namespace blitzllvm::physics::simulation {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// The job system is shared by all simulations: threads of one are not worth more than the cores of the machine.
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -200,9 +200,9 @@ namespace blitzphysics::simulation {
 	static EMotionType to_motion(uint32_t motion) {
 		return (motion == BP_DYNAMIC) ? EMotionType::Dynamic : (motion == BP_KINEMATIC) ? EMotionType::Kinematic : EMotionType::Static;
 	}
-} // namespace blitzphysics::simulation
+} // namespace blitzllvm::physics::simulation
 
-using namespace blitzphysics::simulation;
+using namespace blitzllvm::physics::simulation;
 
 struct sim_constraint {
 	Ref<TwoBodyConstraint> constraint;
@@ -228,7 +228,7 @@ struct bp_sim {
 	bp_sim_settings settings{};
 };
 
-namespace blitzphysics::simulation {
+namespace blitzllvm::physics::simulation {
 	static void apply_settings(bp_sim* sim) {
 		const bp_sim_settings& s = sim->settings;
 		PhysicsSettings p = sim->system.GetPhysicsSettings();
@@ -341,7 +341,7 @@ namespace blitzphysics::simulation {
 		uint8_t locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
 		return EAllowedDOFs(all & ~locked);
 	}
-} // namespace blitzphysics::simulation
+} // namespace blitzllvm::physics::simulation
 
 extern "C" {
 	BP_API bp_sim* bp_sim_create(uint32_t max_bodies, uint32_t threads) {
@@ -885,7 +885,7 @@ extern "C" {
 		sim->listener.listed = false;
 	}
 
-	namespace blitzphysics::simulation {
+	namespace blitzllvm::physics::simulation {
 		// Lets through the bodies of the layers that a query asks for.
 		class query_filter final : public BodyFilter {
 			public:
@@ -922,7 +922,7 @@ extern "C" {
 			}
 			return uint32_t(found.size());
 		}
-	} // namespace blitzphysics::simulation
+	} // namespace blitzllvm::physics::simulation
 
 	BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
 		if (!sim || !hit) {
@@ -1062,12 +1062,12 @@ extern "C" {
 		return overlap(sim, shape, to_vec(center), rotation ? to_quat(*rotation) : Quat::sIdentity(), mask, flags, out, capacity);
 	}
 
-	namespace blitzphysics::simulation {
+	namespace blitzllvm::physics::simulation {
 		static sim_constraint* find_constraint(const bp_sim* sim, bp_constraint c) {
 			auto found = const_cast<bp_sim*>(sim)->constraints.find(c);
 			return (found == sim->constraints.end()) ? nullptr : &found->second;
 		}
-	} // namespace blitzphysics::simulation
+	} // namespace blitzllvm::physics::simulation
 
 	BP_API bp_constraint bp_sim_constraint_create(bp_sim* sim, const bp_constraint_desc* d) {
 		if (!sim || !d || d->kind < BP_CONSTRAINT_FIXED || d->kind > BP_CONSTRAINT_CONE) {

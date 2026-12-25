@@ -7,12 +7,12 @@
 using namespace JPH;
 
 // Jolt itself is set up once for all worlds.
-namespace blitzphysics::common {
+namespace blitzllvm::physics::common {
 	static std::mutex jolt_lock;
 	static uint32_t jolt_users = 0;
-} // namespace blitzphysics::common
+} // namespace blitzllvm::physics::common
 
-using namespace blitzphysics::common;
+using namespace blitzllvm::physics::common;
 
 void jolt_acquire() {
 	std::lock_guard<std::mutex> guard(jolt_lock);

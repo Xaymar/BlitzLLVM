@@ -35,9 +35,9 @@
 #include "common.hpp"
 
 using namespace JPH;
-using bp_shapes::ellipsoid_shape;
+using blitzllvm::physics::shapes::ellipsoid_shape;
 
-namespace blitzphysics::library {
+namespace blitzllvm::physics::library {
 	// One layer for everything: what can be hit is decided by the caller.
 	class one_layer_broad_phase final : public BroadPhaseLayerInterface {
 		public:
@@ -71,11 +71,11 @@ namespace blitzphysics::library {
 
 	static constexpr ObjectLayer layer_static = 0;
 	static constexpr ObjectLayer layer_moving = 0;
-} // namespace blitzphysics::library
+} // namespace blitzllvm::physics::library
 
-using namespace blitzphysics::library;
+using namespace blitzllvm::physics::library;
 
-namespace blitzphysics::library {
+namespace blitzllvm::physics::library {
 	enum class kind { mesh, box, ellipsoid };
 
 	struct body_entry {
@@ -97,7 +97,7 @@ namespace blitzphysics::library {
 		}
 		return v;
 	}
-} // namespace blitzphysics::library
+} // namespace blitzllvm::physics::library
 
 struct bp_world {
 	one_layer_broad_phase layers;
@@ -110,7 +110,7 @@ struct bp_world {
 	bool dirty = false;
 };
 
-namespace blitzphysics::library {
+namespace blitzllvm::physics::library {
 	static RefConst<Shape> make_shape(const body_entry& entry) {
 		Vec3 scale = entry.scale;
 		switch (entry.type) {
@@ -277,7 +277,7 @@ namespace blitzphysics::library {
 			}
 		}
 	}
-} // namespace blitzphysics::library
+} // namespace blitzllvm::physics::library
 
 extern "C" {
 
@@ -346,7 +346,7 @@ extern "C" {
 		release_mesh(mesh);
 	}
 
-	namespace blitzphysics::library {
+	namespace blitzllvm::physics::library {
 		// Every triangle that a box touches, as the number of the triangle.
 		class touched_triangles final : public CollideShapeCollector {
 			public:
@@ -362,7 +362,7 @@ extern "C" {
 			private:
 			const MeshShape* mesh_;
 		};
-	} // namespace blitzphysics::library
+	} // namespace blitzllvm::physics::library
 
 	uint32_t bp_mesh_query_box(bp_mesh* mesh, bp_vector3 lo, bp_vector3 hi, uint32_t* out, uint32_t capacity) {
 		if (!mesh || (mesh->shape->GetSubType() != EShapeSubType::Mesh)) {
