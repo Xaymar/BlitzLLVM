@@ -51,24 +51,35 @@ namespace bb::gfx {
 		float4 most4 = {0, 0, 0, 0};
 		uint32_t i = 0;
 		for (; i + 4 <= n; i += 4) {
-			const float4 a = load4(&v[i].x), b = load4(&v[i + 1].x), c = load4(&v[i + 2].x), d = load4(&v[i + 3].x);
-			const float4 ab_xy = __builtin_shufflevector(a, b, 0, 4, 1, 5), cd_xy = __builtin_shufflevector(c, d, 0, 4, 1, 5);
-			const float4 ab_z = __builtin_shufflevector(a, b, 2, 6, 3, 7), cd_z = __builtin_shufflevector(c, d, 2, 6, 3, 7);
+			const float4 a = load4(&v[i].x);
+			const float4 b = load4(&v[i + 1].x);
+			const float4 c = load4(&v[i + 2].x);
+			const float4 d = load4(&v[i + 3].x);
+			const float4 ab_xy = __builtin_shufflevector(a, b, 0, 4, 1, 5);
+			const float4 cd_xy = __builtin_shufflevector(c, d, 0, 4, 1, 5);
+			const float4 ab_z = __builtin_shufflevector(a, b, 2, 6, 3, 7);
+			const float4 cd_z = __builtin_shufflevector(c, d, 2, 6, 3, 7);
 			const float4 x = __builtin_shufflevector(ab_xy, cd_xy, 0, 1, 4, 5);
 			const float4 y = __builtin_shufflevector(ab_xy, cd_xy, 2, 3, 6, 7);
 			const float4 z = __builtin_shufflevector(ab_z, cd_z, 0, 1, 4, 5);
 			// x0 y0 z0 x1, y1 z1 x2 y2, z2 x3 y3 z3.
-			const float4 f0 = load4(from + i * 3), f1 = load4(from + i * 3 + 4), f2 = load4(from + i * 3 + 8);
+			const float4 f0 = load4(from + i * 3);
+			const float4 f1 = load4(from + i * 3 + 4);
+			const float4 f2 = load4(from + i * 3 + 8);
 			const float4 fx = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 0, 3, 6, 6), f2, 0, 1, 2, 5);
 			const float4 fy = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 1, 4, 7, 7), f2, 0, 1, 2, 6);
 			const float4 fz = __builtin_shufflevector(__builtin_shufflevector(f0, f1, 2, 5, 5, 5), f2, 0, 1, 4, 7);
-			const float4 dx = x - fx, dy = y - fy, dz = z - fz;
+			const float4 dx = x - fx;
+			const float4 dy = y - fy;
+			const float4 dz = z - fz;
 			const float4 squared = dx * dx + dy * dy + dz * dz;
 			most4 = (squared > most4) ? squared : most4;
 		}
 		float most = std::max(std::max(most4[0], most4[1]), std::max(most4[2], most4[3]));
 		for (; i < n; i++) {
-			float dx = v[i].x - from[i * 3 + 0], dy = v[i].y - from[i * 3 + 1], dz = v[i].z - from[i * 3 + 2];
+			float dx = v[i].x - from[i * 3 + 0];
+			float dy = v[i].y - from[i * 3 + 1];
+			float dz = v[i].z - from[i * 3 + 2];
 			most = std::max(most, dx * dx + dy * dy + dz * dz);
 		}
 		return sqrtf(most);
@@ -105,13 +116,18 @@ namespace bb::gfx {
 			}
 			float longest = 0;
 			for (int k = 0; k < 3; k++) {
-				bb::vertex3d const &a = s.vertices[ids[k]], &b = s.vertices[ids[(k + 1) % 3]];
-				float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+				bb::vertex3d const & a = s.vertices[ids[k]];
+				bb::vertex3d const & b = s.vertices[ids[(k + 1) % 3]];
+				float dx = a.x - b.x;
+				float dy = a.y - b.y;
+				float dz = a.z - b.z;
 				longest = std::max(longest, dx * dx + dy * dy + dz * dz);
 			}
 			all_most = std::max(all_most, longest);
 			if (longest > limit) {
-				bb::vertex3d const &a = s.vertices[ids[0]], &b = s.vertices[ids[1]], &c = s.vertices[ids[2]];
+				bb::vertex3d const & a = s.vertices[ids[0]];
+				bb::vertex3d const & b = s.vertices[ids[1]];
+				bb::vertex3d const & c = s.vertices[ids[2]];
 				bb::long_triangle entry = {
 					i, {(a.x + b.x + c.x) / 3.0f, (a.y + b.y + c.y) / 3.0f, (a.z + b.z + c.z) / 3.0f},
                      sqrtf(longest)
@@ -202,8 +218,12 @@ namespace bb::gfx {
 			}
 		};
 
-		const double sx = current_view[0], sy = current_view[0] / current_view[2];
-		const double side_x = double(clip_band) / sx, side_y = double(clip_band) / sy, near_z = double(current_near), far_z = double(current_view[1]);
+		const double sx = current_view[0];
+		const double sy = current_view[0] / current_view[2];
+		const double side_x = double(clip_band) / sx;
+		const double side_y = double(clip_band) / sy;
+		const double near_z = double(current_near);
+		const double far_z = double(current_view[1]);
 		auto distance = [&](const double* c, int plane) {
 			switch (plane) {
 			case 0:
@@ -245,9 +265,12 @@ namespace bb::gfx {
 			for (int k = 0; k < 3; k++) {
 				to_camera(ids[k], points[k]);
 			}
-			double longest = 0, nearest = points[0].c[2];
+			double longest = 0;
+			double nearest = points[0].c[2];
 			for (int k = 0; k < 3; k++) {
-				double e0 = points[k].c[0] - points[(k + 1) % 3].c[0], e1 = points[k].c[1] - points[(k + 1) % 3].c[1], e2 = points[k].c[2] - points[(k + 1) % 3].c[2];
+				double e0 = points[k].c[0] - points[(k + 1) % 3].c[0];
+				double e1 = points[k].c[1] - points[(k + 1) % 3].c[1];
+				double e2 = points[k].c[2] - points[(k + 1) % 3].c[2];
 				longest = std::max(longest, std::sqrt(e0 * e0 + e1 * e1 + e2 * e2));
 				nearest = std::min(nearest, points[k].c[2]);
 			}
@@ -306,7 +329,8 @@ namespace bb::gfx {
 			clip_point p[3];
 		};
 
-		std::vector<clip_point> polygon, next;
+		std::vector<clip_point> polygon;
+		std::vector<clip_point> next;
 		std::vector<clip_piece> pieces;
 		uint32_t copied = 0; // The indices before this one are in the copy.
 		for (uint32_t n = 0; n <= src.long_triangles.size; n++) {
@@ -349,8 +373,10 @@ namespace bb::gfx {
 			for (int plane = 0; plane < 6 && polygon.size() >= 3; plane++) {
 				next.clear();
 				for (size_t k = 0; k < polygon.size(); k++) {
-					clip_point const &a = polygon[k], &b = polygon[(k + 1) % polygon.size()];
-					double da = distance(a.c, plane), db = distance(b.c, plane);
+					clip_point const & a = polygon[k];
+					clip_point const & b = polygon[(k + 1) % polygon.size()];
+					double da = distance(a.c, plane);
+					double db = distance(b.c, plane);
 					if (da >= 0) {
 						next.push_back(a);
 					}
@@ -373,10 +399,14 @@ namespace bb::gfx {
 			while (!pieces.empty()) {
 				clip_piece piece = pieces.back();
 				pieces.pop_back();
-				double edge[3], farthest = 0, reach = piece.p[0].c[2];
+				double edge[3];
+				double farthest = 0;
+				double reach = piece.p[0].c[2];
 				int longest_edge = 0;
 				for (int k = 0; k < 3; k++) {
-					double e0 = piece.p[k].c[0] - piece.p[(k + 1) % 3].c[0], e1 = piece.p[k].c[1] - piece.p[(k + 1) % 3].c[1], e2 = piece.p[k].c[2] - piece.p[(k + 1) % 3].c[2];
+					double e0 = piece.p[k].c[0] - piece.p[(k + 1) % 3].c[0];
+					double e1 = piece.p[k].c[1] - piece.p[(k + 1) % 3].c[1];
+					double e2 = piece.p[k].c[2] - piece.p[(k + 1) % 3].c[2];
 					edge[k] = std::sqrt(e0 * e0 + e1 * e1 + e2 * e2);
 					reach = std::min(reach, piece.p[k].c[2]);
 					if (edge[k] > farthest) {
@@ -386,7 +416,9 @@ namespace bb::gfx {
 				}
 				if ((budget > 0) && (farthest > double(clip_edge_limit)) && (farthest > double(clip_reach) * std::max(reach, near_z))) {
 					budget--;
-					clip_point const &p0 = piece.p[longest_edge], &p1 = piece.p[(longest_edge + 1) % 3], &p2 = piece.p[(longest_edge + 2) % 3];
+					clip_point const & p0 = piece.p[longest_edge];
+					clip_point const & p1 = piece.p[(longest_edge + 1) % 3];
+					clip_point const & p2 = piece.p[(longest_edge + 2) % 3];
 					clip_point middle = clip_lerp(p0, p1, 0.5);
 					pieces.push_back({
 						{middle, p1, p2}

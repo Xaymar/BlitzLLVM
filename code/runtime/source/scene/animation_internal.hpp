@@ -101,11 +101,14 @@ namespace bb {
 		vector3 pos = {0, 0, 0};
 		vector3 scale = {1, 1, 1};
 		quaternion rot = quaternion::identity();
-		buffer<key3> pos_keys, scale_keys;
+		buffer<key3> pos_keys;
+		buffer<key3> scale_keys;
 		buffer<key4> rot_keys;
 		key_share* shared = nullptr; // Set when the keys belong to more than this node (see key_share).
 		weight_tracks* weights = nullptr; // The weights of the blend shapes of the mesh of this node over time, if they change.
-		mutable key_cache pos_cache, scale_cache, rot_cache;
+		mutable key_cache pos_cache;
+		mutable key_cache scale_cache;
+		mutable key_cache rot_cache;
 		matrix4x4 bind_model; // Where the node is in the model, when nothing is animated.
 		matrix4x4 inverse_bind;
 	};
@@ -118,12 +121,14 @@ namespace bb {
 	};
 
 	struct seq_range {
-		float first, last;
+		float first;
+		float last;
 	};
 
 	// The animation of a model, kept by its top entity.
 	struct animation {
-		float frames = 1, fps = 60;
+		float frames = 1;
+		float fps = 60;
 		buffer<anim_node*> nodes;
 		buffer<seq_range> sequences; // 0 is all of the frames.
 		int mode = 0; // 0 = not playing, 1 = loop, 2 = ping pong, 3 = once
@@ -134,7 +139,8 @@ namespace bb {
 		// A change from the pose a model had to the first pose of its new animation: where each node was, how many frames the
 		// change takes and how many have gone by.
 		buffer<node_pose> trans_from;
-		float trans_length = 0, trans_time = 0;
+		float trans_length = 0;
+		float trans_time = 0;
 		// The last pose of every node, of which the nodes that are lazy (see pose_linked) are written into their entities only when
 		// something reads them (pose_link_sync): reading the entity of every bone every frame is most of the time of posing a model
 		// whose bones nothing looks at. pose_serial counts the poses, link_epoch is the pose_link_epoch the nodes were linked at.
@@ -169,17 +175,20 @@ namespace bb {
 		// within the boxes of its bones through their matrices, scaled by its sum (surface::pose_box for the last pose).
 		// Skins with a negative weight have no such box (bone_boxes is empty) and are posed on the CPU right away.
 		struct bone_box {
-			vector3 lo, hi;
+			vector3 lo;
+			vector3 hi;
 		};
 
 		buffer<bone_box> bone_boxes;
-		float weight_lo = 1, weight_hi = 1;
+		float weight_lo = 1;
+		float weight_hi = 1;
 		// Blend shapes (scene/blend_shapes.hpp) move the bind pose: the bind matrix of the mesh node that posed_position was made with, and a number
 		// that changes whenever the shapes changed posed_position, from rest_lo to rest_hi (vertices), so that the GPU gets that part of its
 		// rest pose again (graphics/pose.cpp).
 		matrix4x4 bind = {};
 		uint32_t rest_serial = 0;
-		uint32_t rest_lo = 0, rest_hi = 0;
+		uint32_t rest_lo = 0;
+		uint32_t rest_hi = 0;
 		// Tells the GPU posing (graphics/pose.cpp) that this is another skin than the one whose rest pose it has, also when a new skin was
 		// made at the address of an old one (CaptureRestPose again). Never 0.
 		uint32_t serial = next_serial();

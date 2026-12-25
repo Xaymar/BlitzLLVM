@@ -21,15 +21,18 @@
 namespace bb::gfx {
 	namespace hull_clipping {
 		struct corner {
-			float x, y;
+			float x;
+			float y;
 		};
 
 		// Keeps the part of the polygon where a * x + b * y <= c.
 		static void clip(std::vector<corner>& polygon, float a, float b, float c) {
 			std::vector<corner> out;
 			for (size_t i = 0; i < polygon.size(); i++) {
-				corner p = polygon[i], q = polygon[(i + 1) % polygon.size()];
-				float dp = a * p.x + b * p.y - c, dq = a * q.x + b * q.y - c;
+				corner p = polygon[i];
+				corner q = polygon[(i + 1) % polygon.size()];
+				float dp = a * p.x + b * p.y - c;
+				float dq = a * q.x + b * q.y - c;
 				if (dp <= 0) {
 					out.push_back(p);
 				}
@@ -44,7 +47,8 @@ namespace bb::gfx {
 		static float area(std::vector<corner> const & polygon) {
 			float sum = 0;
 			for (size_t i = 0; i < polygon.size(); i++) {
-				corner p = polygon[i], q = polygon[(i + 1) % polygon.size()];
+				corner p = polygon[i];
+				corner q = polygon[(i + 1) % polygon.size()];
 				sum += p.x * q.y - q.x * p.y;
 			}
 			return 0.5f * fabsf(sum);
@@ -59,17 +63,20 @@ namespace bb::gfx {
 		if (!rgba || width <= 0 || height <= 0 || !(flags & (TEXTURE_ALPHA | TEXTURE_MASKED))) {
 			return;
 		}
-		const bool alpha = (flags & TEXTURE_ALPHA) != 0, masked = (flags & TEXTURE_MASKED) != 0;
+		const bool alpha = (flags & TEXTURE_ALPHA) != 0;
+		const bool masked = (flags & TEXTURE_MASKED) != 0;
 
 		// The extent along x, y, x + y and x - y of the pixels that can be seen, in the coordinates of the sprite: -1 to 1, y up.
-		float lo[4] = {1e9f, 1e9f, 1e9f, 1e9f}, hi[4] = {-1e9f, -1e9f, -1e9f, -1e9f};
+		float lo[4] = {1e9f, 1e9f, 1e9f, 1e9f};
+		float hi[4] = {-1e9f, -1e9f, -1e9f, -1e9f};
 		bool any = false;
 		for (int j = 0; j < height; j++) {
 			const uint8_t* row = rgba + size_t(j) * pitch * 4;
 			float y = 1.0f - 2.0f * (float(j) + 0.5f) / float(height);
 			// Only the first and the last visible pixel of a row count for x, but they all count for the diagonals; the
 			// extreme ones are at the ends of the run, so looking at both ends is enough.
-			int first = -1, last = -1;
+			int first = -1;
+			int last = -1;
 			for (int i = 0; i < width; i++) {
 				const uint8_t* px = row + size_t(i) * 4;
 				if ((alpha && px[3] == 0) || (masked && !(px[0] | px[1] | px[2]))) {
@@ -100,7 +107,8 @@ namespace bb::gfx {
 		// A filtered pixel has something in it when a pixel one step away does, which is the exact reach without mip maps. Mip
 		// maps are blurred more the smaller the sprite is on the screen, so they get a bit more room that no step can be exact for.
 		const bool mips = (flags & TEXTURE_MIPMAPS) != 0;
-		float px = 2.0f / float(width) * (mips ? 2.0f : 1.0f) + (mips ? 0.02f : 0.0f), py = 2.0f / float(height) * (mips ? 2.0f : 1.0f) + (mips ? 0.02f : 0.0f);
+		float px = 2.0f / float(width) * (mips ? 2.0f : 1.0f) + (mips ? 0.02f : 0.0f);
+		float py = 2.0f / float(height) * (mips ? 2.0f : 1.0f) + (mips ? 0.02f : 0.0f);
 		lo[0] -= px;
 		hi[0] += px;
 		lo[1] -= py;
@@ -157,7 +165,8 @@ namespace bb::gfx {
 		if (!hull.geometry) {
 			bb::surface* s = new bb::surface();
 			for (int i = 0; i < hull.count; i++) {
-				float x = hull.point[i][0], y = hull.point[i][1];
+				float x = hull.point[i][0];
+				float y = hull.point[i][1];
 				bb::scene::add_vertex(s, x, y, 0, 0, 0, -1, (x + 1) / 2, 1 - (y + 1) / 2);
 			}
 			for (int i = 1; i + 1 < hull.count; i++) {

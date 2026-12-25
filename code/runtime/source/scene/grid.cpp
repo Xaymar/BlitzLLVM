@@ -46,7 +46,9 @@ namespace bb::scene::grid {
 	};
 
 	struct cell {
-		vector3 lo, hi; // The box around the centers of the meshes in it.
+		// The box around the centers of the meshes in it.
+		vector3 lo;
+		vector3 hi;
 		float radius; // The largest sphere of a mesh in it.
 		float sprite_radius; // The same for sprites, which grow with the camera.
 		uint32_t live; // How many entries count.
@@ -179,7 +181,8 @@ namespace bb::scene::grid {
 
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
 	static bool box_may_be_seen(const cell& c, vector3 const & origin, const vector4* planes, float inflate) {
-		vector3 middle, half;
+		vector3 middle;
+		vector3 half;
 		for (uint32_t k = 0; k < 3; k++) {
 			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
 			half[k] = 0.5f * (c.hi[k] - c.lo[k]);

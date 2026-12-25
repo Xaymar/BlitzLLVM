@@ -121,7 +121,9 @@ namespace bb::gfx {
 		if (light[3] <= 0) {
 			return weight;
 		}
-		float dx = light[0] - center[0], dy = light[1] - center[1], dz = light[2] - center[2];
+		float dx = light[0] - center[0];
+		float dy = light[1] - center[1];
+		float dz = light[2] - center[2];
 		float closest = fmaxf(sqrtf(dx * dx + dy * dy + dz * dz) - radius, 0.0f);
 		return weight * (light[3] / fmaxf(closest, 0.01f));
 	}
@@ -164,12 +166,16 @@ namespace bb::gfx {
 	// needed, as most are not.
 	struct light_grid {
 		bool enabled;
-		float sx, sy, near_plane, log_range;
+		float sx;
+		float sy;
+		float near_plane;
+		float log_range;
 		vector3 axes[3]; // Right, up and forward of the camera.
 		bool built[64];
 		uint32_t counts[64];
 		uint8_t lists[64][max_lights];
-		vector3 lo[64], hi[64];
+		vector3 lo[64];
+		vector3 hi[64];
 	};
 
 	static light_grid grid;
@@ -193,7 +199,9 @@ namespace bb::gfx {
 
 	// The box around a cell and the lights that can matter in it.
 	static void build_grid_cell(uint32_t cell) {
-		uint32_t ui = cell & 3, vi = (cell >> 2) & 3, zi = cell >> 4;
+		uint32_t ui = cell & 3;
+		uint32_t vi = (cell >> 2) & 3;
+		uint32_t zi = cell >> 4;
 		vector2 z = {grid.near_plane * expf(grid.log_range * float(zi) / 4.0f), grid.near_plane * expf(grid.log_range * float(zi + 1) / 4.0f)};
 		vector2 u = {float(ui) * 0.5f - 1.0f, float(ui + 1) * 0.5f - 1.0f};
 		vector2 v = {float(vi) * 0.5f - 1.0f, float(vi + 1) * 0.5f - 1.0f};
@@ -204,7 +212,9 @@ namespace bb::gfx {
 			hi[k] = -1e30f;
 		}
 		for (int corner = 0; corner < 8; corner++) {
-			float zc = z[corner & 1], xc = u[(corner >> 1) & 1] * zc / grid.sx, yc = v[(corner >> 2) & 1] * zc / grid.sy;
+			float zc = z[corner & 1];
+			float xc = u[(corner >> 1) & 1] * zc / grid.sx;
+			float yc = v[(corner >> 2) & 1] * zc / grid.sy;
 			for (uint32_t k = 0; k < 3; k++) {
 				float p = xc * grid.axes[0][k] + yc * grid.axes[1][k] + zc * grid.axes[2][k];
 				lo[k] = fminf(lo[k], p);
@@ -212,15 +222,19 @@ namespace bb::gfx {
 			}
 		}
 		// What each light does at least and at most to a sphere that is inside the box.
-		float most[max_lights], least[max_lights], sorted[max_lights];
+		float most[max_lights];
+		float least[max_lights];
+		float sorted[max_lights];
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			const float* light = current_lights->light_position[i];
 			if (light[3] <= 0) {
 				most[i] = least[i] = light_weight[i];
 			} else {
-				float nearest = 0, farthest = 0;
+				float nearest = 0;
+				float farthest = 0;
 				for (uint32_t k = 0; k < 3; k++) {
-					float below = lo[k] - light[k], above = light[k] - hi[k];
+					float below = lo[k] - light[k];
+					float above = light[k] - hi[k];
 					float d = fmaxf(fmaxf(below, above), 0.0f);
 					nearest += d * d;
 					float f = fmaxf(fabsf(light[k] - lo[k]), fabsf(light[k] - hi[k]));
@@ -256,7 +270,8 @@ namespace bb::gfx {
 			return false;
 		}
 		float zr = logf(c[2] / grid.near_plane) / grid.log_range * 4.0f;
-		float u = c[0] * grid.sx / c[2], v = c[1] * grid.sy / c[2];
+		float u = c[0] * grid.sx / c[2];
+		float v = c[1] * grid.sy / c[2];
 		if (zr >= 4.0f || u <= -1.0f || u >= 1.0f || v <= -1.0f || v >= 1.0f) {
 			return false;
 		}
@@ -305,7 +320,8 @@ namespace bb::gfx {
 			places[i] = (i < current_light_count) ? i : no_light;
 		}
 		if (have_sphere && current_light_count > draw_lights) {
-			uint32_t cell, found;
+			uint32_t cell;
+			uint32_t found;
 			if (grid.enabled && grid_cell_of(center, radius, cell)) {
 				found = rate_lights(grid.lists[cell], grid.counts[cell], center, radius, places);
 				// With BLITZLLVM_DEBUG_CHECK_LIGHTS the lights of all are rated as well, and have to be the same (the tests do that).

@@ -99,7 +99,8 @@ namespace bb::scene {
 
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
 	// among many other entities, so it reads these lists and not entity_types.
-	static buffer<int> camera_list, light_list;
+	static buffer<int> camera_list;
+	static buffer<int> light_list;
 
 	static buffer<int>* type_list(entity_type type) {
 		return (type == entity_type::CAMERA) ? &camera_list : ((type == entity_type::LIGHT) ? &light_list : nullptr);
@@ -522,7 +523,8 @@ namespace bb::scene {
 			return false;
 		}
 		for (size_t i = 0; i < length; i++, a++, b++) {
-			char x = (*a >= 'A' && *a <= 'Z') ? char(*a + 32) : *a, y = (*b >= 'A' && *b <= 'Z') ? char(*b + 32) : *b;
+			char x = (*a >= 'A' && *a <= 'Z') ? char(*a + 32) : *a;
+			char y = (*b >= 'A' && *b <= 'Z') ? char(*b + 32) : *b;
 			if (x != y) {
 				return false;
 			}
@@ -545,7 +547,8 @@ namespace bb::scene {
 		return 0;
 	}
 
-	static buffer<int> copy_was, copy_now;
+	static buffer<int> copy_was;
+	static buffer<int> copy_now;
 
 	static int copy_entity(int source, int parent) {
 		entity* from = get_entity(source);
@@ -1520,23 +1523,29 @@ extern "C" {
 	}
 
 	BB_ENTITY_COMMAND_PAIR(float, bb_entity_distance, "EntityDistance", (), ()) {
-		const int32_t a = handle, b = other_handle;
-		matrix4x4 scratch_a, scratch_b;
+		const int32_t a = handle;
+		const int32_t b = other_handle;
+		matrix4x4 scratch_a;
+		matrix4x4 scratch_b;
 		matrix4x4 const & ma = world_matrix_of(a, scratch_a);
 		matrix4x4 const & mb = world_matrix_of(b, scratch_b);
-		float dx = ma[12] - mb[12], dy = ma[13] - mb[13], dz = ma[14] - mb[14];
+		float dx = ma[12] - mb[12];
+		float dy = ma[13] - mb[13];
+		float dz = ma[14] - mb[14];
 		return sqrtf(dx * dx + dy * dy + dz * dz);
 	}
 
 	BB_ENTITY_COMMAND_NUMBER(void, bb_point_entity, "PointEntity", (int32_t target, float roll), (target, roll)) {
 		need(target, "PointEntity");
-		matrix4x4 me = world_matrix(handle), mt = world_matrix(target);
+		matrix4x4 me = world_matrix(handle);
+		matrix4x4 mt = world_matrix(target);
 		vector3 d = {mt[12] - me[12], mt[13] - me[13], mt[14] - me[14]};
 		float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		if (len < 1e-9f) {
 			return;
 		}
-		float pitch = deg(asinf(-d[1] / len)), yaw = deg(atan2f(-d[0], d[2]));
+		float pitch = deg(asinf(-d[1] / len));
+		float yaw = deg(atan2f(-d[0], d[2]));
 		(void)e;
 		bb_rotate_entity(handle, pitch, yaw, roll, 1);
 	}

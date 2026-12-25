@@ -213,7 +213,8 @@ namespace bb::gfx {
 	// What a pipeline for draws without texture layers was made from, so that the one for draws with layers can be made the first time it is
 	// needed (the layers make the shader much larger, and most programs never have them).
 	struct layered_source {
-		bb::rhi::shader vs, fs;
+		bb::rhi::shader vs;
+		bb::rhi::shader fs;
 		int mode;
 		bool wire;
 		int32_t custom;
@@ -256,7 +257,8 @@ namespace bb::gfx {
 	// The pipelines of the custom blends that were drawn with, made when first needed: the key is the custom blend (bits 0 to 30), with bit
 	// 31 for the wireframe version. Their shaders are the ones of the other 3D pipelines (kept until destroy_pipelines_3d).
 	static std::unordered_map<uint32_t, bb::rhi::pipeline> custom_pipelines;
-	static bb::rhi::shader custom_vs, custom_fs;
+	static bb::rhi::shader custom_vs;
+	static bb::rhi::shader custom_fs;
 
 	bb::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire) {
 		const uint32_t key = uint32_t(custom) | (wire ? 0x80000000u : 0u);
@@ -390,7 +392,8 @@ namespace bb::gfx {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
 		layered_source from = source->second;
-		bb::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs, fs = from.solid ? shader.fs_solid : shader.fs;
+		bb::rhi::shader vs = from.wide ? user_wide_vertex_3d(shader) : shader.vs;
+		bb::rhi::shader fs = from.solid ? shader.fs_solid : shader.fs;
 		if (!vs) {
 			return layered ? layered_pipeline_of(builtin) : builtin;
 		}
