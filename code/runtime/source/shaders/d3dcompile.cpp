@@ -109,7 +109,8 @@ namespace bb::d3dcompile {
 			out.bytecode.clear();
 		}
 		// The defines as D3D_SHADER_MACRO, ended by an empty one.
-		std::vector<std::string> names, values;
+		std::vector<std::string> names;
+		std::vector<std::string> values;
 		std::vector<D3D_SHADER_MACRO> macros;
 		names.reserve(what.defines.size());
 		values.reserve(what.defines.size());
