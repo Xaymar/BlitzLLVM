@@ -114,7 +114,8 @@ std::string blitz::source_excerpt(std::filesystem::path const & file, uint64_t l
 
 	// Cut very long lines to a window around the column, without splitting a UTF-8 sequence.
 	const size_t window = 100;
-	bool cut_front = false, cut_back = false;
+	bool cut_front = false;
+	bool cut_back = false;
 	auto is_continuation = [](char c) {
 		return (static_cast<unsigned char>(c) & 0xC0) == 0x80;
 	};
@@ -150,7 +151,8 @@ std::string blitz::source_excerpt(std::filesystem::path const & file, uint64_t l
 
 	// The carets cover the span (a single one for a point), the dashes continue to the end of the line. Multi-byte characters count once.
 	size_t end = (length == 0) ? caret + 1 : std::min(text.size(), caret + size_t(length));
-	size_t carets = 0, dashes = 0;
+	size_t carets = 0;
+	size_t dashes = 0;
 	for (size_t idx = caret; idx < text.size(); idx++) {
 		if (is_continuation(text[idx])) {
 			continue;

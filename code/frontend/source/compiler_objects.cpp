@@ -55,7 +55,8 @@ bool blitz::compiler::fold_int(ast::expression const * expr, int64_t& out) {
 			}
 		}
 	} else if (auto b = dynamic_cast<ast::binary const *>(expr)) {
-		int64_t l, r;
+		int64_t l;
+		int64_t r;
 		if (fold_int(b->lhs.get(), l) && fold_int(b->rhs.get(), r)) {
 			switch (b->kind) {
 			case ast::binary::op::ADD:
@@ -260,7 +261,9 @@ blitz::compiler::address blitz::compiler::gen_address(ast::expression const * ex
 							 index, {std::to_string(base.shape[0]), type::INT32}
 			});
 			shape_t rest(base.shape.begin() + 1, base.shape.end());
-			auto wide = tmp(), offset = tmp(), p = tmp();
+			auto wide = tmp();
+			auto offset = tmp();
+			auto p = tmp();
 			emit(wide + " = sext i32 " + index.repr + " to i64");
 			emit(offset + " = mul i64 " + wide + ", " + std::to_string(shape_total(rest)));
 			emit(p + " = getelementptr inbounds " + blitz::types::to_llvm(base.type) + ", ptr " + base.pointer + ", i64 " + offset);
@@ -321,7 +324,11 @@ blitz::compiler::address blitz::compiler::field_address(value const & object, as
 	auto& info = need_type(object.sname, f->where);
 	for (auto const & field : info.fields) {
 		if (lower(field.name) == lower(f->name)) {
-			auto missing = tmp(), flags_p = tmp(), flags = tmp(), deleted = tmp(), bad = tmp();
+			auto missing = tmp();
+			auto flags_p = tmp();
+			auto flags = tmp();
+			auto deleted = tmp();
+			auto bad = tmp();
 			emit(missing + " = icmp eq ptr " + object.repr + ", null");
 			guard(missing, "Object does not exist.");
 			emit(flags_p + " = getelementptr inbounds { ptr, ptr, i32, i32 }, ptr " + object.repr + ", i32 0, i32 3");
@@ -421,7 +428,8 @@ blitz::compiler::value blitz::compiler::gen_new(ast::new_object const * node) {
 		}
 		defaults.emplace_back(&field, v);
 	}
-	auto end = tmp(), size = tmp();
+	auto end = tmp();
+	auto size = tmp();
 	emit(end + " = getelementptr " + info.llvm + ", ptr null, i32 1");
 	emit(size + " = ptrtoint ptr " + end + " to i64");
 	auto object = call_runtime("bb_object_new", type::STRUCT,
@@ -465,7 +473,10 @@ blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const * 
 		// A While loop that walks the list with After (or Before) goes on to the neighbour of this object next: ask for it now.
 		// Null has no neighbour, and then the end of the list stands in for it (first and last are where next and previous are).
 		auto& info = need_type(object.sname, node->where);
-		auto none = tmp(), from = tmp(), slot = tmp(), ahead = tmp();
+		auto none = tmp();
+		auto from = tmp();
+		auto slot = tmp();
+		auto ahead = tmp();
 		emit(none + " = icmp eq ptr " + result.repr + ", null");
 		emit(from + " = select i1 " + none + ", ptr " + info.list + ", ptr " + result.repr);
 		emit(slot + " = getelementptr inbounds i8, ptr " + from + ", i64 " + (node->after ? "0" : "8"));
@@ -556,9 +567,13 @@ void blitz::compiler::gen_for_each(ast::for_statement const * node) {
 	});
 	store_value({pointer, type::STRUCT, var.sname, 0, false}, {first.repr, type::STRUCT, var.sname});
 
-	auto cond_l = label("each.cond"), body_l = label("each.body"), step_l = label("each.step"), end_l = label("each.end");
+	auto cond_l = label("each.cond");
+	auto body_l = label("each.body");
+	auto step_l = label("each.step");
+	auto end_l = label("each.end");
 	begin_label(cond_l);
-	auto current = tmp(), more = tmp();
+	auto current = tmp();
+	auto more = tmp();
 	emit(current + " = load ptr, ptr " + pointer);
 	emit(more + " = icmp ne ptr " + current + ", null");
 	emit_terminator("br i1 " + more + ", label %" + body_l + ", label %" + end_l);
@@ -586,7 +601,9 @@ void blitz::compiler::gen_for_each(ast::for_statement const * node) {
 
 	// The body might have deleted the object, which still knows what comes next.
 	begin_label(step_l);
-	auto at = tmp(), held = tmp(), gone = tmp();
+	auto at = tmp();
+	auto held = tmp();
+	auto gone = tmp();
 	emit(at + " = load ptr, ptr " + pointer);
 	emit(held + " = load ptr, ptr " + cur);
 	emit(gone + " = icmp eq ptr " + at + ", null");

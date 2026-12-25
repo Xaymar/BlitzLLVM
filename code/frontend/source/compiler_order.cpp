@@ -144,7 +144,8 @@ void blitz::compiler::plan_binary(ast::binary const * node, operand const & lhs,
 	using op = ast::binary::op;
 	namespace t = blitz::types;
 
-	int ln = lhs.v.need, rn = rhs.v.need;
+	int ln = lhs.v.need;
+	int rn = rhs.v.need;
 	auto generic = [&] {
 		rhs_first = right_first(ln, rn);
 		need = pair_need(ln, rn);
@@ -160,7 +161,8 @@ void blitz::compiler::plan_binary(ast::binary const * node, operand const & lhs,
 	if (!integers || (node->kind == op::POWER)) {
 		return; // Reals, strings and objects are all a call or a generic operation.
 	}
-	int ld = direct_kind(node->lhs.get(), lhs.v), rd = direct_kind(node->rhs.get(), rhs.v);
+	int ld = direct_kind(node->lhs.get(), lhs.v);
+	int rd = direct_kind(node->rhs.get(), rhs.v);
 
 	// Folds `x op y` into one instruction that works on the left part, `ld`/`rd` being the part that is folded.
 	auto left_only = [&] {

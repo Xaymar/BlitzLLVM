@@ -127,7 +127,8 @@ std::string blitz::compiler::round_real(std::string const & x, type t, const cha
 	auto suffix = std::string(t == type::FLOAT32 ? "f32" : "f64");
 	auto call = [&](std::string const & name, std::vector<std::string> const & args) {
 		auto full = "llvm." + name + "." + suffix;
-		std::string params, list;
+		std::string params;
+		std::string list;
 		for (size_t i = 0; i < args.size(); i++) {
 			params += (i ? ", " : "") + llvm;
 			list += (i ? ", " : "") + llvm + " " + args[i];
@@ -143,19 +144,24 @@ std::string blitz::compiler::round_real(std::string const & x, type t, const cha
 	// 2^23 and 2^52 as hexadecimal doubles, which is how LLVM wants a constant that is not a short decimal.
 	auto limit = std::string(t == type::FLOAT32 ? "0x4160000000000000" : "0x4330000000000000");
 	auto shifter = call("copysign", {limit, x});
-	auto up = tmp(), even = tmp();
+	auto up = tmp();
+	auto even = tmp();
 	emit(up + " = fadd " + llvm + " " + x + ", " + shifter);
 	emit(even + " = fsub " + llvm + " " + up + ", " + shifter);
 	auto whole = even;
 	if (std::string(how) != "nearbyint") {
 		bool floor = std::string(how) == "floor";
-		auto past = tmp(), step = tmp(), moved = tmp();
+		auto past = tmp();
+		auto step = tmp();
+		auto moved = tmp();
 		emit(past + " = fcmp " + (floor ? "ogt " : "olt ") + llvm + " " + even + ", " + x);
 		emit(step + " = select i1 " + past + ", " + llvm + " " + (floor ? "1.0" : "-1.0") + ", " + llvm + " 0.0");
 		emit(moved + " = fsub " + llvm + " " + even + ", " + step);
 		whole = call("copysign", {moved, x});
 	}
-	auto size = call("fabs", {x}), small = tmp(), r = tmp();
+	auto size = call("fabs", {x});
+	auto small = tmp();
+	auto r = tmp();
 	emit(small + " = fcmp olt " + llvm + " " + size + ", " + limit);
 	emit(r + " = select i1 " + small + ", " + llvm + " " + whole + ", " + llvm + " " + x);
 	return r;
@@ -166,7 +172,8 @@ blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::loc
 	if (v.type == type::FLOAT16) {
 		v = convert(v, type::FLOAT32, where, false);
 	}
-	auto from_llvm = t::to_llvm(v.type), to_llvm = t::to_llvm(to);
+	auto from_llvm = t::to_llvm(v.type);
+	auto to_llvm = t::to_llvm(to);
 	auto rounded = round_real(v.repr, v.type, "nearbyint");
 	auto name = std::string("llvm.") + (t::is_signed(to) ? "fptosi" : "fptoui") + ".sat." + to_llvm + (v.type == type::FLOAT32 ? ".f32" : ".f64");
 	declare(name, "declare " + to_llvm + " @" + name + "(" + from_llvm + ")");
@@ -175,7 +182,10 @@ blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::loc
 	if (indefinite && ((to == type::INT32) || (to == type::INT64))) {
 		// The processor of the original gives the smallest number for NaN and for what does not fit, which is what a program may rely on.
 		auto limit = (to == type::INT32) ? std::string("2147483648.0") : std::string("9223372036854775808.0");
-		auto above = tmp(), below = tmp(), inside = tmp(), result = tmp();
+		auto above = tmp();
+		auto below = tmp();
+		auto inside = tmp();
+		auto result = tmp();
 		emit(above + " = fcmp oge " + from_llvm + " " + rounded + ", -" + limit);
 		emit(below + " = fcmp olt " + from_llvm + " " + rounded + ", " + limit);
 		emit(inside + " = and i1 " + above + ", " + below);
@@ -188,10 +198,15 @@ blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::loc
 // An integer becomes the closest number of the other integer type. The comparison is done with 128 bits, which holds every
 // 64 bit number whether it is signed or not.
 blitz::compiler::value blitz::compiler::saturate_integer(value v, type to, ast::location const &) {
-	auto from_llvm = t::to_llvm(v.type), to_llvm = t::to_llvm(to);
+	auto from_llvm = t::to_llvm(v.type);
+	auto to_llvm = t::to_llvm(to);
 	auto wide = tmp();
 	emit(wide + (t::is_signed(v.type) ? " = sext " : " = zext ") + from_llvm + " " + v.repr + " to i128");
-	auto under = tmp(), over = tmp(), lo = tmp(), hi = tmp(), narrow = tmp();
+	auto under = tmp();
+	auto over = tmp();
+	auto lo = tmp();
+	auto hi = tmp();
+	auto narrow = tmp();
 	emit(under + " = icmp slt i128 " + wide + ", " + int_min(to));
 	emit(lo + " = select i1 " + under + ", i128 " + int_min(to) + ", i128 " + wide);
 	emit(over + " = icmp sgt i128 " + lo + ", " + int_max(to));

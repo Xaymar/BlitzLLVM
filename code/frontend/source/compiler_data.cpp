@@ -48,7 +48,8 @@ blitz::compiler::address blitz::compiler::gen_dim_address(ast::call const * node
 	}
 
 	auto field = [&](uint32_t index, const char* llvm_type) {
-		auto p = tmp(), v = tmp();
+		auto p = tmp();
+		auto v = tmp();
 		emit(p + " = getelementptr inbounds { ptr, i32, i32, i32, i32, i32 }, ptr " + var->pointer + ", i32 0, i32 " + std::to_string(index));
 		emit(v + " = load " + llvm_type + ", ptr " + p + ", !tbaa !900003");
 		return v;
@@ -77,7 +78,8 @@ blitz::compiler::address blitz::compiler::gen_dim_address(ast::call const * node
 
 	// The first index changes fastest in memory, like in the original, so a loop over the first index walks through memory in order.
 	// A row is `pitch` elements long, which is the size of the first dimension and some padding, see bb_dim.
-	std::string linear, stride;
+	std::string linear;
+	std::string stride;
 	for (uint32_t dim = 0; dim < var->dims; dim++) {
 		auto index = convert(operands[dim].v, type::INT32, node->arguments[dim]->where, true, std::string(), &node->arguments[dim]->covers);
 		auto size = field(dim + 1, "i32");
@@ -85,18 +87,21 @@ blitz::compiler::address blitz::compiler::gen_dim_address(ast::call const * node
 		emit(out + " = icmp uge i32 " + index.repr + ", " + size); // Unsigned, so that negative indices are caught too.
 		guard(out, "Array index out of bounds.");
 
-		auto wide = tmp(), wide_size = tmp();
+		auto wide = tmp();
+		auto wide_size = tmp();
 		emit(wide + " = sext i32 " + index.repr + " to i64");
 		emit(wide_size + " = sext i32 " + size + " to i64");
 		if (dim == 0) {
 			linear = wide;
 			if (var->dims > 1) {
-				auto pitch = field(5, "i32"), wide_pitch = tmp();
+				auto pitch = field(5, "i32");
+				auto wide_pitch = tmp();
 				emit(wide_pitch + " = sext i32 " + pitch + " to i64");
 				stride = wide_pitch;
 			}
 		} else {
-			auto scaled = tmp(), sum = tmp();
+			auto scaled = tmp();
+			auto sum = tmp();
 			emit(scaled + " = mul i64 " + wide + ", " + stride);
 			emit(sum + " = add i64 " + linear + ", " + scaled);
 			linear = sum;
@@ -125,7 +130,8 @@ void blitz::compiler::gen_dim(ast::dim_statement const * node) {
 		warn_function_dim(decl.name, decl.where, true);
 
 		// Element size, without having to know the target.
-		auto end = tmp(), size = tmp();
+		auto end = tmp();
+		auto size = tmp();
 		emit(end + " = getelementptr " + blitz::types::to_llvm(var->type) + ", ptr null, i32 1");
 		emit(size + " = ptrtoint ptr " + end + " to i64");
 
@@ -219,7 +225,8 @@ bool blitz::compiler::fold_data(ast::expression const * expr, data_value& out) {
 			return true;
 		}
 	} else if (auto b = dynamic_cast<ast::binary const *>(expr)) {
-		data_value l, r;
+		data_value l;
+		data_value r;
 		if (!fold_data(b->lhs.get(), l) || !fold_data(b->rhs.get(), r)) {
 			return false;
 		}
@@ -238,7 +245,8 @@ bool blitz::compiler::fold_data(ast::expression const * expr, data_value& out) {
 		bool real = (l.kind == data_value::REAL) || (r.kind == data_value::REAL);
 		double lf = (l.kind == data_value::REAL) ? l.f : double(l.i);
 		double rf = (r.kind == data_value::REAL) ? r.f : double(r.i);
-		int64_t li = int32_t(l.i), ri = int32_t(r.i);
+		int64_t li = int32_t(l.i);
+		int64_t ri = int32_t(r.i);
 		auto number = [&](double f, int64_t i) {
 			out = real ? data_value{data_value::REAL, 0, f, {}} : data_value{data_value::INTEGER, int32_t(i), 0.0, {}};
 		};
@@ -279,7 +287,8 @@ bool blitz::compiler::fold_data(ast::expression const * expr, data_value& out) {
 			if (real) {
 				return false;
 			}
-			uint32_t lu = uint32_t(li), amount = uint32_t(ri) & 31;
+			uint32_t lu = uint32_t(li);
+			uint32_t amount = uint32_t(ri) & 31;
 			int32_t v = 0;
 			switch (b->kind) {
 			case ast::binary::op::SHL:
