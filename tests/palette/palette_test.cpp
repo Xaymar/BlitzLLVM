@@ -19,7 +19,9 @@ static int nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
 	int best = 0;
 	uint32_t best_gap = ~0u;
 	for (int i = 0; i < 256; i++) {
-		int dr = int(palette[i][0]) - int(red), dg = int(palette[i][1]) - int(green), db = int(palette[i][2]) - int(blue);
+		int dr = int(palette[i][0]) - int(red);
+		int dg = int(palette[i][1]) - int(green);
+		int db = int(palette[i][2]) - int(blue);
 		uint32_t gap = uint32_t(dr * dr + dg * dg + db * db);
 		if (gap < best_gap) {
 			best_gap = gap;
@@ -80,7 +82,9 @@ int main() {
 			for (int z = 0; z < 64; z++) {
 				for (int y = 0; y < 64; y++) {
 					for (int x = 0; x < 64; x++) {
-						uint8_t r = uint8_t((x * 255 + 31) / 63), g = uint8_t((y * 255 + 31) / 63), b = uint8_t((z * 255 + 31) / 63);
+						uint8_t r = uint8_t((x * 255 + 31) / 63);
+						uint8_t g = uint8_t((y * 255 + 31) / 63);
+						uint8_t b = uint8_t((z * 255 + 31) / 63);
 						wrong += (search.nearest(r, g, b) != nearest_by_trying_all(r, g, b));
 					}
 				}

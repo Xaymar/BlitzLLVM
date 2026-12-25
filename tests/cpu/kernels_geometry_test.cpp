@@ -85,7 +85,8 @@ static void test_vertices(int tier, uint32_t count) {
 	for (int k = 0; k < 9; k++) {
 		r[k] = number();
 	}
-	std::vector<vertex3d> expected = source, actual = source;
+	std::vector<vertex3d> expected = source;
+	std::vector<vertex3d> actual = source;
 	kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
 	kernel_rotate_vertices_with(tier, actual.data(), count, r);
 	check(same_vertices(expected, actual), "rotate_vertices", tier, count);
@@ -101,7 +102,9 @@ static void test_vertices(int tier, uint32_t count) {
 	kernel_move_vertices_with(tier, actual.data(), count, a);
 	check(same_vertices(expected, actual), "move_vertices", tier, count);
 
-	const vector3 from = {number(), number(), number()}, scale = {number() + 2.0f, number() - 3.0f, 0.25f}, to = {number(), number(), number()};
+	const vector3 from = {number(), number(), number()};
+	const vector3 scale = {number() + 2.0f, number() - 3.0f, 0.25f};
+	const vector3 to = {number(), number(), number()};
 	expected = actual = source;
 	kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, from, scale, to);
 	kernel_fit_vertices_with(tier, actual.data(), count, from, scale, to);
@@ -130,13 +133,15 @@ static void test_normal_codes(int tier) {
 		}
 	}
 	const uint32_t count = uint32_t(source.size());
-	matrix3x3 identity = {}, turn = {};
+	matrix3x3 identity = {};
+	matrix3x3 turn = {};
 	identity[0] = identity[4] = identity[8] = 1.0f;
 	for (int k = 0; k < 9; k++) {
 		turn[k] = number();
 	}
 	for (matrix3x3 const & r : {identity, turn}) {
-		std::vector<vertex3d> expected = source, actual = source;
+		std::vector<vertex3d> expected = source;
+		std::vector<vertex3d> actual = source;
 		kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
 		kernel_rotate_vertices_with(tier, actual.data(), count, r);
 		check(same_vertices(expected, actual), "rotate_vertices (normal codes)", tier, count);
@@ -146,7 +151,8 @@ static void test_normal_codes(int tier) {
              vector3{    -2, 0.5f,      3},
              vector3{1e-20f,    1, -1e20f}
 	}) {
-		std::vector<vertex3d> expected = source, actual = source;
+		std::vector<vertex3d> expected = source;
+		std::vector<vertex3d> actual = source;
 		kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, {0, 0, 0}, scale, {1, 2, 3});
 		kernel_fit_vertices_with(tier, actual.data(), count, {0, 0, 0}, scale, {1, 2, 3});
 		check(same_vertices(expected, actual), "fit_vertices (normal codes)", tier, count);
@@ -172,7 +178,8 @@ static void test_smooth_normals(int tier, uint32_t count) {
 	for (uint32_t& index : indices) {
 		index = next() % count;
 	}
-	std::vector<vertex3d> expected = source, actual = source;
+	std::vector<vertex3d> expected = source;
+	std::vector<vertex3d> actual = source;
 	for (int run = 0; run < 2; run++) {
 		std::vector<vertex3d>& vertices = run ? actual : expected;
 		std::vector<float> sums(size_t(groups + 1) * 3, 0.0f);
@@ -197,7 +204,8 @@ static void test_skin(int tier, uint32_t count) {
 		m = make_matrix();
 	}
 	const matrix4x4 unbound = make_matrix();
-	std::vector<vector3> position(count), normal(count);
+	std::vector<vector3> position(count);
+	std::vector<vector3> normal(count);
 	std::vector<uint32_t> start(count + 1);
 	std::vector<int> bone;
 	std::vector<float> weight;
@@ -212,7 +220,8 @@ static void test_skin(int tier, uint32_t count) {
 		}
 	}
 	start[count] = uint32_t(bone.size());
-	std::vector<vertex3d> expected(count), actual(count);
+	std::vector<vertex3d> expected(count);
+	std::vector<vertex3d> actual(count);
 	skin_job jobs[2];
 	for (int run = 0; run < 2; run++) {
 		skin_job& job = jobs[run];
@@ -233,7 +242,9 @@ static void test_skin(int tier, uint32_t count) {
 
 static void test_matrices(int tier, uint32_t count) {
 	const matrix4x4 left = make_matrix();
-	std::vector<matrix4x4> right(count), expected(count), actual(count);
+	std::vector<matrix4x4> right(count);
+	std::vector<matrix4x4> expected(count);
+	std::vector<matrix4x4> actual(count);
 	for (matrix4x4& m : right) {
 		m = make_matrix();
 	}

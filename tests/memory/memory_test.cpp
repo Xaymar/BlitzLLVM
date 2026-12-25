@@ -231,7 +231,9 @@ static void test_aligned_and_new() {
 
 // Threads that only allocate and threads that only free what the first ones made, in both directions.
 static void test_threads() {
-	constexpr int producers = 4, per_thread = 200000, rounds = 5;
+	constexpr int producers = 4;
+	constexpr int per_thread = 200000;
+	constexpr int rounds = 5;
 	bb_mem_stats before;
 	bb_mem_get_stats(&before);
 	std::atomic<int> bad{0};
@@ -285,7 +287,8 @@ static size_t resident_kib() {
 	if (!f) {
 		return 0;
 	}
-	unsigned long total = 0, resident = 0;
+	unsigned long total = 0;
+	unsigned long resident = 0;
 	if (fscanf(f, "%lu %lu", &total, &resident) != 2) {
 		resident = 0;
 	}
@@ -299,7 +302,8 @@ static size_t resident_kib() {
 // Spans that stay empty for a second go back to the system; spans with a block in use stay; a given back span works again.
 // The clock is the test's (bb_mem_release_idle), so nothing waits.
 static void test_release() {
-	constexpr int count = 400000, size = 100; // About 45 MB of 112 byte blocks.
+	constexpr int count = 400000;
+	constexpr int size = 100; // About 45 MB of 112 byte blocks.
 	// The tests before left empty spans behind: let them go first.
 	bb_mem_release_idle(10000);
 	bb_mem_release_idle(11500);
