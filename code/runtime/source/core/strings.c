@@ -47,7 +47,8 @@ int32_t bb_len(const char* s) {
 
 // Strings compare like memcmp on the common part, and the shorter one is less if that part is equal. NUL is a character.
 int32_t bb_str_cmp(const char* a, const char* b) {
-	size_t la = bb_slen(a), lb = bb_slen(b);
+	size_t la = bb_slen(a);
+	size_t lb = bb_slen(b);
 	int r = memcmp(bb_s(a), bb_s(b), (la < lb) ? la : lb);
 	if (r == 0) {
 		return (la < lb) ? -1 : ((la > lb) ? 1 : 0);
@@ -56,7 +57,8 @@ int32_t bb_str_cmp(const char* a, const char* b) {
 }
 
 const char* bb_str_concat(const char* a, const char* b) {
-	size_t la = bb_slen(a), lb = bb_slen(b);
+	size_t la = bb_slen(a);
+	size_t lb = bb_slen(b);
 	char* r = bb_alloc(la + lb);
 	memcpy(r, bb_s(a), la);
 	memcpy(r + la, bb_s(b), lb);
@@ -83,7 +85,8 @@ static const char* bb_str_in(char* buffer, const char* data, size_t length, int 
 // side is the string in the buffer already (a + b + c), the right side is only added to its end. What doesn't fit is made on the
 // heap as a temporary, like bb_str_concat.
 const char* bb_str_concat_into(const char* a, const char* b, char* buffer, int32_t size) {
-	size_t la = bb_slen(a), lb = bb_slen(b);
+	size_t la = bb_slen(a);
+	size_t lb = bb_slen(b);
 	if (BB_STRING_HEADER + la + lb + 1 > (size_t)size) {
 		char* r = (char*)bb_str_concat(a, b);
 		bb_pool_push(r);
@@ -219,7 +222,8 @@ static uint64_t bb_str_parse(const char* s, bool* prefixed, bool* negative) {
 }
 
 int64_t bb_str_to_i64(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	if (!prefixed) {
 		uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
@@ -230,7 +234,8 @@ int64_t bb_str_to_i64(const char* s) {
 
 // The same for 32 bits, which is what Int and the implicit conversion of the original give.
 int32_t bb_str_to_i32(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	int64_t v = (int64_t)bb_str_parse(s, &prefixed, &negative);
 	if (prefixed) {
 		v = (int64_t)(negative ? (0 - (uint64_t)v) : (uint64_t)v);
@@ -243,13 +248,15 @@ int32_t bb_str_to_i32(const char* s) {
 // For UInt and ULong targets, which have the whole range of positive numbers: "4294967295" is not cut off at the largest
 // Int. A negative number wraps around, like converting the negative Int would.
 uint64_t bb_str_to_u64(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	return negative ? (uint64_t)bb_str_to_i64(s) : v;
 }
 
 uint32_t bb_str_to_u32(const char* s) {
-	bool prefixed, negative;
+	bool prefixed;
+	bool negative;
 	uint64_t v = bb_str_parse(s, &prefixed, &negative);
 	if (prefixed) {
 		return (uint32_t)(negative ? (0 - v) : v);
@@ -409,12 +416,15 @@ int32_t bb_instr(const char* s, const char* find, int32_t start) {
 }
 
 const char* bb_replace(const char* s, const char* from, const char* to) {
-	size_t ls = bb_slen(s), lf = bb_slen(from), lt = bb_slen(to);
+	size_t ls = bb_slen(s);
+	size_t lf = bb_slen(from);
+	size_t lt = bb_slen(to);
 	if (lf == 0) {
 		return bb_copy(bb_s(s), ls);
 	}
 	size_t count = 0;
-	const char *p, *rest = bb_s(s);
+	const char* p;
+	const char* rest = bb_s(s);
 	size_t left = ls;
 	while ((p = bb_memmem(rest, left, bb_s(from), lf))) {
 		count++;
@@ -503,7 +513,8 @@ __attribute__((noinline)) void bb_str_forget(const char* s) {
 
 // The byte offset after count characters of the text (or its end), and how many characters were passed.
 static size_t bb_utf8_skip(const char* text, size_t length, size_t count, size_t* passed) {
-	size_t at = 0, n = 0;
+	size_t at = 0;
+	size_t n = 0;
 	while ((at < length) && (n < count)) {
 		unsigned char c = (unsigned char)text[at];
 		if (c < 0x80) {
@@ -579,7 +590,8 @@ static __attribute__((noinline)) size_t bb_utf8_at(const char* s, size_t index, 
 		return bb_utf8_skip(text, length, index, passed);
 	}
 	bb_utf8_place* p = bb_utf8_place_of(s, length);
-	size_t n = 0, at;
+	size_t n = 0;
+	size_t at;
 	int valid = bb_utf8_place_valid(p, text, length);
 	if (index >= p->index) {
 		// Forwards from the last place. In valid UTF-8 a kernel counts the bytes that start characters, many at once.

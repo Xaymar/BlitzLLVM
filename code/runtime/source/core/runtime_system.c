@@ -180,7 +180,8 @@ static inline float bb_sin_cos_near(double x, unsigned cosine) {
 		{                -0.5, 0.041666666666666664,  -0.001388888888888889,   2.48015873015873e-05, -2.755731922398589e-07,   2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14},
 	};
 	const double* c = terms[quadrant & 1];
-	double t4 = t2 * t2, t8 = t4 * t4;
+	double t4 = t2 * t2;
+	double t8 = t4 * t4;
 	double u = (quadrant & 1) ? 1.0 : t;
 	double p = ((c[0] + t2 * c[1]) + t4 * (c[2] + t2 * c[3])) + t8 * ((c[4] + t2 * c[5]) + t4 * (c[6] + t2 * c[7]));
 	double r = u + u * t2 * p;

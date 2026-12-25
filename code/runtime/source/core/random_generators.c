@@ -352,7 +352,8 @@ void bb_set_random_state(int32_t handle, const char* state) {
 	const char* text = bb_s(state);
 	size_t length = bb_slen(state);
 	int valid = 0;
-	uint64_t a = 0, b = 0;
+	uint64_t a = 0;
+	uint64_t b = 0;
 	switch (rng->engine) {
 	case BB_RANDOM_MT19937: {
 		uint32_t words[BB_MT_N + 1];
