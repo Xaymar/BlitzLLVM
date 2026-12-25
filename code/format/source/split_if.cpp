@@ -92,7 +92,8 @@ namespace blitz::format::if_splitting {
 				continue;
 			}
 			int depth = 0;
-			size_t commas = 0, close = 0;
+			size_t commas = 0;
+			size_t close = 0;
 			for (size_t j = i + 1; j < s.size(); j++) {
 				auto const & t = line.tokens[s[j].at];
 				depth += t.is_symbol("(") ? 1 : (t.is_symbol(")") ? -1 : 0);
@@ -121,7 +122,8 @@ namespace blitz::format::if_splitting {
 		if (first >= last) {
 			return out;
 		}
-		size_t begin = s[first].at, end = s[last - 1].at + 1;
+		size_t begin = s[first].at;
+		size_t end = s[last - 1].at + 1;
 		out.tokens.assign(line.tokens.begin() + std::ptrdiff_t(begin), line.tokens.begin() + std::ptrdiff_t(end));
 		return out;
 	}

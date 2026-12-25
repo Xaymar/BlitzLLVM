@@ -81,7 +81,8 @@ void blitz::tools::write_file(std::filesystem::path const & file, std::string co
 std::vector<std::filesystem::path> blitz::tools::find_sources(std::filesystem::path const & directory) {
 	std::vector<std::filesystem::path> found;
 	std::error_code ec;
-	std::filesystem::recursive_directory_iterator it(directory, ec), end;
+	std::filesystem::recursive_directory_iterator it(directory, ec);
+	std::filesystem::recursive_directory_iterator end;
 	if (ec) {
 		throw std::runtime_error("Reading the directory '" + directory.generic_string() + "' failed: " + ec.message());
 	}
