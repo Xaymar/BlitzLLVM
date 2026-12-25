@@ -7,7 +7,7 @@
 #include <numeric>
 #include <stdexcept>
 
-size_t blitz::tools::offset_of(std::string const & text, size_t line, size_t column) {
+size_t blitzllvm::tools::offset_of(std::string const & text, size_t line, size_t column) {
 	size_t at = 0;
 	for (size_t l = 1; (l < line) && (at < text.size()); at++) {
 		if (text[at] == '\n') {
@@ -26,11 +26,11 @@ size_t blitz::tools::offset_of(std::string const & text, size_t line, size_t col
 	return std::min(at + (column > 0 ? column - 1 : 0), end);
 }
 
-blitz::tools::edit blitz::tools::make_edit(std::string const & text, size_t bl, size_t bc, size_t el, size_t ec, std::string replacement) {
+blitzllvm::tools::edit blitzllvm::tools::make_edit(std::string const & text, size_t bl, size_t bc, size_t el, size_t ec, std::string replacement) {
 	return edit{offset_of(text, bl, bc), offset_of(text, el, ec), std::move(replacement)};
 }
 
-bool blitz::tools::check_edits(std::string const & text, std::vector<edit> const & edits, std::string& error) {
+bool blitzllvm::tools::check_edits(std::string const & text, std::vector<edit> const & edits, std::string& error) {
 	std::vector<size_t> order(edits.size());
 	std::iota(order.begin(), order.end(), size_t(0));
 	std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
@@ -52,7 +52,7 @@ bool blitz::tools::check_edits(std::string const & text, std::vector<edit> const
 	return true;
 }
 
-std::string blitz::tools::apply_edits(std::string const & text, std::vector<edit> edits) {
+std::string blitzllvm::tools::apply_edits(std::string const & text, std::vector<edit> edits) {
 	std::string error;
 	if (!check_edits(text, edits, error)) {
 		throw std::runtime_error(error);

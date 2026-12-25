@@ -14,7 +14,7 @@
 	#include <mach-o/dyld.h>
 #endif
 
-std::filesystem::path blitz::tools::executable_path() {
+std::filesystem::path blitzllvm::tools::executable_path() {
 #if defined(_WIN32)
 	wchar_t buffer[32768];
 	DWORD length = GetModuleFileNameW(nullptr, buffer, DWORD(std::size(buffer)));
@@ -32,7 +32,7 @@ std::filesystem::path blitz::tools::executable_path() {
 #endif
 }
 
-std::filesystem::path blitz::tools::find_userlibs(std::filesystem::path const & given) {
+std::filesystem::path blitzllvm::tools::find_userlibs(std::filesystem::path const & given) {
 	if (!given.empty()) {
 		return given;
 	}

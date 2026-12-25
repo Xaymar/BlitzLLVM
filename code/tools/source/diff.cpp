@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace blitz::tools::diff {
+namespace blitzllvm::tools::diff {
 	static std::vector<std::string> lines_of(std::string const & text) {
 		std::vector<std::string> lines;
 		size_t start = 0;
@@ -131,11 +131,11 @@ namespace blitz::tools::diff {
 		}
 		return out;
 	}
-} // namespace blitz::tools::diff
+} // namespace blitzllvm::tools::diff
 
-using namespace blitz::tools::diff;
+using namespace blitzllvm::tools::diff;
 
-std::string blitz::tools::unified_diff(std::string const & old_text, std::string const & new_text, std::string const & old_name, std::string const & new_name) {
+std::string blitzllvm::tools::unified_diff(std::string const & old_text, std::string const & new_text, std::string const & old_name, std::string const & new_name) {
 	if (old_text == new_text) {
 		return {};
 	}

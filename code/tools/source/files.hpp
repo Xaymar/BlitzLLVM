@@ -6,8 +6,9 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "blitz_alias.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	/** All bytes of the file. Throws std::runtime_error if it can't be read.
 	 */
 	std::string read_file(std::filesystem::path const & file);
@@ -24,4 +25,4 @@ namespace blitz::tools {
 	/** Replace the contents of the file, all at once. Throws std::runtime_error if it can't be written.
 	 */
 	void write_file(std::filesystem::path const & file, std::string const & data);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

@@ -25,9 +25,10 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "blitz_alias.hpp"
 #include "config.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	struct driver {
 		std::string name; // blitz-format
 		std::string version; // For --version
@@ -47,4 +48,4 @@ namespace blitz::tools {
 	};
 
 	int run(driver const & tool, int argc, char** argv);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

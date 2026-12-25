@@ -9,8 +9,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "blitz_alias.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	enum class kind {
 		word, // Name, keyword or command, with its type character: Print, x%, name$, Offset#
 		number, // 12, 1.5, .5, 0xFF, 0b101, $FF, %101
@@ -51,4 +52,4 @@ namespace blitz::tools {
 	/** The word in lower case, since names and keywords are not case sensitive.
 	 */
 	std::string lower(std::string_view text);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

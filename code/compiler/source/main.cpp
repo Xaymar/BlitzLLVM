@@ -462,7 +462,7 @@ namespace blitz::blitzcc {
 		if (verbose) {
 			std::string line;
 			for (auto const & part : command) {
-				line += (line.empty() ? "" : " ") + blitz::tools::shell_quote(part);
+				line += (line.empty() ? "" : " ") + blitzllvm::tools::shell_quote(part);
 			}
 			std::cout << line << std::endl;
 		}
@@ -806,7 +806,7 @@ static int compiler_main(int argc, char** argv) {
 			return 0;
 		}
 		if (opt.dump_keys) {
-			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), blitz::tools::find_userlibs(opt.userlibs_dir));
+			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), blitzllvm::tools::find_userlibs(opt.userlibs_dir));
 		}
 		if (opt.version) {
 			std::cout << "Compiler version:" << BLITZLLVM_VERSION << "\n"
@@ -942,7 +942,7 @@ static int compiler_main(int argc, char** argv) {
 			parser.include_dirs = opt.include_dirs;
 			parser.typed_handles = opt.typed_handles;
 			parser.lock_blocks = opt.lock_blocks;
-			if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
+			if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
 				parser.include_dirs.push_back(installed);
 			}
 			auto program = parser.parse(opt.input);
@@ -986,7 +986,7 @@ static int compiler_main(int argc, char** argv) {
 			compiler.quiet = opt.quiet;
 			compiler.silent = opt.very_quiet;
 			compiler.warning_options = opt.warnings;
-			auto userlibs_dir = blitz::tools::find_userlibs(opt.userlibs_dir);
+			auto userlibs_dir = blitzllvm::tools::find_userlibs(opt.userlibs_dir);
 			compiler.userlibs = blitz::keywords::load_userlibs(userlibs_dir);
 			// Where the program looks for the libraries when it runs: here, next to itself, next to the source, and then the system.
 			compiler.userlibs_dir = userlibs_dir.empty() ? std::string() : std::filesystem::absolute(userlibs_dir).generic_string();
@@ -1087,7 +1087,7 @@ static int compiler_main(int argc, char** argv) {
 		// Everything in the runtime directory is part of the runtime, and gets linked in. It is <prefix>/lib/blitzllvm/runtime when the
 		// compiler is <prefix>/bin/blitzcc (zips and packages), and 'runtime' next to the compiler in the build directory.
 		auto runtime_dir = opt.runtime_dir;
-		std::vector<std::filesystem::path> runtime_candidates{blitz::tools::executable_path().parent_path() / ".." / "lib" / "blitzllvm" / "runtime", blitz::tools::executable_path().parent_path() / ".." / ".." / "lib" / "blitzllvm" / "runtime", blitz::tools::executable_path().parent_path() / "runtime"};
+		std::vector<std::filesystem::path> runtime_candidates{blitzllvm::tools::executable_path().parent_path() / ".." / "lib" / "blitzllvm" / "runtime", blitzllvm::tools::executable_path().parent_path() / ".." / ".." / "lib" / "blitzllvm" / "runtime", blitzllvm::tools::executable_path().parent_path() / "runtime"};
 		if (runtime_dir.empty()) {
 			runtime_dir = runtime_candidates.front();
 			for (auto const & candidate : runtime_candidates) {

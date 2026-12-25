@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include "files.hpp"
 
-namespace blitz::tools::config {
+namespace blitzllvm::tools::config {
 	[[noreturn]]
 	static void fail(std::string const & name, size_t line, std::string const & what) {
 		throw std::runtime_error(name + ":" + std::to_string(line) + ": " + what);
@@ -112,18 +112,18 @@ namespace blitz::tools::config {
 			}
 		}
 	};
-} // namespace blitz::tools::config
+} // namespace blitzllvm::tools::config
 
-using namespace blitz::tools::config;
+using namespace blitzllvm::tools::config;
 
-std::string blitz::tools::normalize_key(std::string key) {
+std::string blitzllvm::tools::normalize_key(std::string key) {
 	for (auto& c : key) {
 		c = (c == '-') ? '_' : char(std::tolower((unsigned char)c));
 	}
 	return key;
 }
 
-std::optional<std::filesystem::path> blitz::tools::find_config(std::filesystem::path directory, std::vector<std::string> const & names) {
+std::optional<std::filesystem::path> blitzllvm::tools::find_config(std::filesystem::path directory, std::vector<std::string> const & names) {
 	std::error_code ec;
 	directory = std::filesystem::absolute(directory, ec).lexically_normal();
 	while (!directory.empty()) {
@@ -142,11 +142,11 @@ std::optional<std::filesystem::path> blitz::tools::find_config(std::filesystem::
 	return std::nullopt;
 }
 
-blitz::tools::settings blitz::tools::load_config(std::filesystem::path const & file) {
+blitzllvm::tools::settings blitzllvm::tools::load_config(std::filesystem::path const & file) {
 	return parse_config(read_file(file), file.generic_string());
 }
 
-blitz::tools::settings blitz::tools::parse_config(std::string const & raw, std::string const & name) {
+blitzllvm::tools::settings blitzllvm::tools::parse_config(std::string const & raw, std::string const & name) {
 	std::string text = raw;
 	if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) {
 		text.erase(0, 3);

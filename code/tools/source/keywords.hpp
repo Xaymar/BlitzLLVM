@@ -6,8 +6,9 @@
 #pragma once
 #include <string>
 #include <string_view>
+#include "blitz_alias.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	/** The spelling the manuals use for the keyword (If, EndIf, Wend), or an empty string if the word is not a keyword.
 	 * The word is compared without regard to case.
 	 */
@@ -24,4 +25,4 @@ namespace blitz::tools {
 	/** Whether the word is the name of a type as it is written behind a colon (x:Int32, x:Float, x:String), in any case.
 	 */
 	bool is_type_name(std::string_view word);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

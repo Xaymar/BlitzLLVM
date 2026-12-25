@@ -16,7 +16,7 @@
 #include "keywords.hpp"
 #include "tokens.hpp"
 
-using namespace blitz::tools;
+using namespace blitzllvm::tools;
 
 static int failures = 0;
 
