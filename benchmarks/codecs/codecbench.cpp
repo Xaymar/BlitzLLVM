@@ -281,7 +281,8 @@ namespace codecbench::bench {
 
 		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
 			uint64_t memlimit = UINT64_MAX;
-			size_t in = 0, out = 0;
+			size_t in = 0;
+			size_t out = 0;
 			return (lzma_stream_buffer_decode(&memlimit, 0, nullptr, src, &in, length, dst, &out, size) == LZMA_OK) && (out == size);
 		}
 	};
@@ -466,7 +467,10 @@ namespace codecbench::bench {
 using namespace codecbench::bench;
 
 int main(int argc, char** argv) {
-	std::string corpus, out_path = "results.csv", machine = "unknown", filter;
+	std::string corpus;
+	std::string out_path = "results.csv";
+	std::string machine = "unknown";
+	std::string filter;
 	int rounds = 30;
 	double min_ms = 20;
 	uint32_t seed = 1;
@@ -599,7 +603,8 @@ int main(int argc, char** argv) {
 		for (size_t index : order) {
 			job& j = jobs[index];
 			// Compress and decompress also alternate their order, so that neither always runs with the caches the other left.
-			double c_ns, d_ns;
+			double c_ns;
+			double d_ns;
 			if (rng() & 1) {
 				c_ns = time_compress(j, j.compress_reps);
 				d_ns = time_decompress(j, j.decompress_reps);

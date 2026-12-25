@@ -66,7 +66,8 @@ struct worker {
 
 static double now(void) {
 #if defined(_WIN32)
-	LARGE_INTEGER f, c;
+	LARGE_INTEGER f;
+	LARGE_INTEGER c;
 	QueryPerformanceFrequency(&f);
 	QueryPerformanceCounter(&c);
 	return (double)c.QuadPart / (double)f.QuadPart;
@@ -80,11 +81,15 @@ static double now(void) {
 // The processor time of all threads of this process so far, in seconds.
 static double cpu_seconds(void) {
 #if defined(_WIN32)
-	FILETIME created, exited, kernel, user;
+	FILETIME created;
+	FILETIME exited;
+	FILETIME kernel;
+	FILETIME user;
 	if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
 		return -1;
 	}
-	ULARGE_INTEGER k, u;
+	ULARGE_INTEGER k;
+	ULARGE_INTEGER u;
 	k.LowPart = kernel.dwLowDateTime;
 	k.HighPart = kernel.dwHighDateTime;
 	u.LowPart = user.dwLowDateTime;
@@ -215,8 +220,13 @@ static void usage(void) {
 
 int main(int argc, char** argv) {
 	enum mode mode = CHASE;
-	int threads = 0, percent = 0, cpus[MAX_THREADS], cpu_count = 0, nice_value = 0;
-	double kb = 0, seconds = 0;
+	int threads = 0;
+	int percent = 0;
+	int cpus[MAX_THREADS];
+	int cpu_count = 0;
+	int nice_value = 0;
+	double kb = 0;
+	double seconds = 0;
 	for (int i = 1; i < argc; i += 2) {
 		const char* a = argv[i];
 		const char* v = (i + 1 < argc) ? argv[i + 1] : NULL;
@@ -321,7 +331,8 @@ int main(int argc, char** argv) {
 	static const char* names[] = {"chase", "stream", "stress"};
 	printf("memload: ready, %s, %g KB per thread, %d threads\n", names[mode], kb, threads);
 	fflush(stdout);
-	double wall_start = now(), cpu_start = cpu_seconds();
+	double wall_start = now();
+	double cpu_start = cpu_seconds();
 	if (seconds > 0) {
 #if defined(_WIN32)
 		Sleep((DWORD)(seconds * 1000));
@@ -333,7 +344,8 @@ int main(int argc, char** argv) {
 		while (getchar() != EOF) {
 		}
 	}
-	double wall = now() - wall_start, cpu = cpu_seconds() - cpu_start;
+	double wall = now() - wall_start;
+	double cpu = cpu_seconds() - cpu_start;
 	stop = 1;
 	for (int i = 0; i < threads; i++) {
 #if defined(_WIN32)
