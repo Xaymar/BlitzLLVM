@@ -15,6 +15,7 @@
 // normal of scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar
 // code of scene/scene.hpp (normal_decode, normal_encode), so the results are the same bits; kernels_geometry_test checks that.
 #pragma once
+#include "core/namespace_bridge.hpp"
 #include "kernels/kernels.hpp"
 #include "scene/scene.hpp"
 
@@ -25,7 +26,7 @@
 	#define BB_SIMD_AVX2 static inline __attribute__((always_inline, target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c")))
 	#define BB_SIMD_AVX512 static inline __attribute__((always_inline, target("sse3,ssse3,sse4.1,sse4.2,popcnt,avx,avx2,bmi,bmi2,lzcnt,f16c,avx512f,avx512bw,avx512cd,avx512dq,avx512vl")))
 
-namespace bb::simd {
+namespace blitzllvm::runtime::simd {
 	static_assert(sizeof(vertex3d) == 32 && offsetof(vertex3d, stored_normal) == 12, "The helpers read x, y, z and the normal as the first 16 bytes.");
 
 	/** The first 16 bytes (x, y, z, normal) of four vertices, one field per register. */
@@ -298,5 +299,5 @@ namespace bb::simd {
 		const __m512i code = _mm512_ternarylogic_epi32(ix, _mm512_slli_epi32(iy, 16), _mm512_set1_epi32(0xFFFF), 0xEC);
 		return _mm512_mask_blend_epi32(valid, _mm512_set1_epi32(uint16_t(normal_none)), code);
 	}
-} // namespace bb::simd
+} // namespace blitzllvm::runtime::simd
 #endif
