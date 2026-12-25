@@ -13,7 +13,7 @@
 #include "windows_resource.hpp"
 #include <cstdint>
 
-namespace blitz {
+namespace blitzllvm::compiler {
 	std::string windows_manifest() {
 		// The programs draw their own pixels, so Windows must not scale them: per monitor v2 (Windows 10 1703 and later), with
 		// "true/pm" as what older systems understand. The compatibility entries keep Windows from applying the shims of old
@@ -124,4 +124,4 @@ namespace blitz {
 		}
 		return out;
 	}
-} // namespace blitz
+} // namespace blitzllvm::compiler

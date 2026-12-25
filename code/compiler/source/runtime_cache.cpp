@@ -50,7 +50,7 @@ extern char** environ;
 // the clang (what it says it is, and its file), and the flags of the program that change the code of the runtime too. The headers of the
 // system (the C and C++ libraries, which every clang has its own of) are not in it: deps.txt lists them with their size and time, and a
 // runtime whose headers changed is made again.
-namespace blitz::runtime_cache {
+namespace blitzllvm::compiler::runtime_cache {
 	static constexpr const char* format = "blitzllvm-runtime-cache 1";
 	static constexpr size_t keep = 4; // runtimes, the most recently used ones.
 	static constexpr auto unused = std::chrono::hours(24 * 30); // A runtime not used for that long is deleted when another is made.
@@ -787,4 +787,4 @@ namespace blitz::runtime_cache {
 		}
 		return true;
 	}
-} // namespace blitz::runtime_cache
+} // namespace blitzllvm::compiler::runtime_cache

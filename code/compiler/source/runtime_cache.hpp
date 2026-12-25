@@ -16,7 +16,7 @@
 #include <vector>
 
 // The runtime compiled by the user's clang, once, into a cache that programs are linked with through ThinLTO (docs/Runtime-LTO.md).
-namespace blitz::runtime_cache {
+namespace blitzllvm::compiler::runtime_cache {
 	struct settings {
 		std::filesystem::path lto_dir; // <runtime>/lto: manifest.txt, source/ and include/.
 		std::filesystem::path cache_dir; // The root of the cache, see default_cache_dir.
@@ -51,4 +51,4 @@ namespace blitz::runtime_cache {
 
 	/** Deletes the runtimes and lld's cache. Returns false and sets `error` when that failed. */
 	bool clear(std::filesystem::path const & cache_dir, std::string& error);
-} // namespace blitz::runtime_cache
+} // namespace blitzllvm::compiler::runtime_cache
