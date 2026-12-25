@@ -26,7 +26,9 @@ namespace bb::simd {
 
 	/** The first 16 bytes (x, y, z, normal) of four vertices, one field per register. */
 	struct vertices4n {
-		float32x4_t x, y, z;
+		float32x4_t x;
+		float32x4_t y;
+		float32x4_t z;
 		int32x4_t n;
 	};
 
@@ -41,7 +43,10 @@ namespace bb::simd {
 
 	[[gnu::always_inline]]
 	static inline vertices4n load4n(const vertex3d* v) {
-		float32x4_t a = vld1q_f32(&v[0].x), b = vld1q_f32(&v[1].x), c = vld1q_f32(&v[2].x), d = vld1q_f32(&v[3].x);
+		float32x4_t a = vld1q_f32(&v[0].x);
+		float32x4_t b = vld1q_f32(&v[1].x);
+		float32x4_t c = vld1q_f32(&v[2].x);
+		float32x4_t d = vld1q_f32(&v[3].x);
 		transpose4(a, b, c, d);
 		return {a, b, c, vreinterpretq_s32_f32(d)};
 	}
@@ -94,7 +99,8 @@ namespace bb::simd {
 		px = vbslq_f32(lower, fx, px);
 		py = vbslq_f32(lower, fy, py);
 		// px < -1 ? -1 : (px > 1 ? 1 : px), then round_small.
-		const float32x4_t range = vdupq_n_f32(32767.0f), rounding = vdupq_n_f32(12582912.0f);
+		const float32x4_t range = vdupq_n_f32(32767.0f);
+		const float32x4_t rounding = vdupq_n_f32(12582912.0f);
 		const float32x4_t cx = vmulq_f32(vbslq_f32(vcltq_f32(px, minus), minus, vbslq_f32(vcgtq_f32(px, one), one, px)), range);
 		const float32x4_t cy = vmulq_f32(vbslq_f32(vcltq_f32(py, minus), minus, vbslq_f32(vcgtq_f32(py, one), one, py)), range);
 		const int32x4_t ix = vcvtq_s32_f32(vsubq_f32(vaddq_f32(cx, rounding), rounding));

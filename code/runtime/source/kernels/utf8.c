@@ -79,7 +79,8 @@ static int utf8_count_scalar(const char* text, size_t length, size_t* count) {
 			continue;
 		}
 		size_t extra;
-		unsigned char low = 0x80, high = 0xBF; // The range of the byte after the first one.
+		unsigned char low = 0x80;
+		unsigned char high = 0xBF; // The range of the byte after the first one.
 		if (b < 0xC2) {
 			return 0; // A continuation byte, or the start of a two-byte form of ASCII.
 		} else if (b < 0xE0) {
@@ -122,7 +123,8 @@ static int utf8_count_scalar(const char* text, size_t length, size_t* count) {
 
 static size_t utf8_skip_scalar(const char* text, size_t length, size_t count, size_t* passed) {
 	const unsigned char* t = (const unsigned char*)text;
-	size_t at = 0, n = 0;
+	size_t at = 0;
+	size_t n = 0;
 	for (; at < length; at++) {
 		if ((t[at] & 0xC0) != 0x80) {
 			if (n == count) {
@@ -236,8 +238,11 @@ BB_TARGET(BB_SSE41)
 static int utf8_count_sse41(const char* text, size_t length, size_t* count) {
 	const __m128i not_cont = _mm_set1_epi8(-65); // Signed: above it are ASCII and the lead bytes.
 	const __m128i incomplete = _mm_loadu_si128((const __m128i*)(utf8_incomplete + 16));
-	__m128i prev = _mm_setzero_si128(), prev_incomplete = _mm_setzero_si128(), error = _mm_setzero_si128();
-	size_t n = 0, i = 0;
+	__m128i prev = _mm_setzero_si128();
+	__m128i prev_incomplete = _mm_setzero_si128();
+	__m128i error = _mm_setzero_si128();
+	size_t n = 0;
+	size_t i = 0;
 	for (;; i += 16) {
 		__m128i in;
 		uint32_t keep = 0xFFFFu;
@@ -295,8 +300,11 @@ BB_TARGET(BB_AVX2)
 static int utf8_count_avx2(const char* text, size_t length, size_t* count) {
 	const __m256i not_cont = _mm256_set1_epi8(-65);
 	const __m256i incomplete = _mm256_loadu_si256((const __m256i*)utf8_incomplete);
-	__m256i prev = _mm256_setzero_si256(), prev_incomplete = _mm256_setzero_si256(), error = _mm256_setzero_si256();
-	size_t n = 0, i = 0;
+	__m256i prev = _mm256_setzero_si256();
+	__m256i prev_incomplete = _mm256_setzero_si256();
+	__m256i error = _mm256_setzero_si256();
+	size_t n = 0;
+	size_t i = 0;
 	for (;; i += 32) {
 		__m256i in;
 		uint32_t keep = 0xFFFFFFFFu;
@@ -342,7 +350,8 @@ BB_TARGET(BB_SSE41)
 
 static size_t utf8_skip_sse41(const char* text, size_t length, size_t count, size_t* passed) {
 	const __m128i not_cont = _mm_set1_epi8(-65);
-	size_t n = 0, i = 0;
+	size_t n = 0;
+	size_t i = 0;
 	for (; i + 16 <= length; i += 16) {
 		uint32_t m = (uint32_t)_mm_movemask_epi8(_mm_cmpgt_epi8(_mm_loadu_si128((const __m128i*)(text + i)), not_cont));
 		size_t c = bb_popcount32(m);
@@ -354,7 +363,8 @@ static size_t utf8_skip_sse41(const char* text, size_t length, size_t count, siz
 		}
 		n += c;
 	}
-	size_t rest = 0, at = utf8_skip_scalar(text + i, length - i, count - n, &rest);
+	size_t rest = 0;
+	size_t at = utf8_skip_scalar(text + i, length - i, count - n, &rest);
 	if (passed) {
 		*passed = n + rest;
 	}
@@ -365,7 +375,8 @@ BB_TARGET(BB_AVX2)
 
 static size_t utf8_skip_avx2(const char* text, size_t length, size_t count, size_t* passed) {
 	const __m256i not_cont = _mm256_set1_epi8(-65);
-	size_t n = 0, i = 0;
+	size_t n = 0;
+	size_t i = 0;
 	for (; i + 32 <= length; i += 32) {
 		uint32_t m = (uint32_t)_mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_loadu_si256((const __m256i*)(text + i)), not_cont));
 		size_t c = bb_popcount32(m);
@@ -377,7 +388,8 @@ static size_t utf8_skip_avx2(const char* text, size_t length, size_t count, size
 		}
 		n += c;
 	}
-	size_t rest = 0, at = utf8_skip_sse41(text + i, length - i, count - n, &rest);
+	size_t rest = 0;
+	size_t at = utf8_skip_sse41(text + i, length - i, count - n, &rest);
 	if (passed) {
 		*passed = n + rest;
 	}
@@ -424,8 +436,11 @@ static inline uint8x16_t utf8_check_neon(uint8x16_t in, uint8x16_t prev) {
 static int utf8_count_neon(const char* text, size_t length, size_t* count) {
 	const uint8x16_t incomplete = vld1q_u8(utf8_incomplete + 16);
 	const int8x16_t not_cont = vdupq_n_s8(-65);
-	uint8x16_t prev = vdupq_n_u8(0), prev_incomplete = vdupq_n_u8(0), error = vdupq_n_u8(0);
-	size_t n = 0, i = 0;
+	uint8x16_t prev = vdupq_n_u8(0);
+	uint8x16_t prev_incomplete = vdupq_n_u8(0);
+	uint8x16_t error = vdupq_n_u8(0);
+	size_t n = 0;
+	size_t i = 0;
 	for (;; i += 16) {
 		uint8x16_t in;
 		if (i + 16 <= length) {
@@ -461,7 +476,8 @@ static int utf8_count_neon(const char* text, size_t length, size_t* count) {
 
 static size_t utf8_skip_neon(const char* text, size_t length, size_t count, size_t* passed) {
 	const int8x16_t not_cont = vdupq_n_s8(-65);
-	size_t n = 0, i = 0;
+	size_t n = 0;
+	size_t i = 0;
 	for (; i + 16 <= length; i += 16) {
 		uint8x16_t in = vld1q_u8((const uint8_t*)text + i);
 		size_t c = vaddvq_u8(vandq_u8(vcgtq_s8(vreinterpretq_s8_u8(in), not_cont), vdupq_n_u8(1)));
