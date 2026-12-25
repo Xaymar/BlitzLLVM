@@ -8,7 +8,7 @@
 #include <vector>
 #include "split_if.hpp"
 
-namespace blitz::format {
+namespace blitzllvm::tools::format {
 	enum class keyword_style { preserve, lower, upper, capitalized };
 	enum class spacing { preserve, spaced, compact };
 	enum class paren_spacing { preserve, never };
@@ -60,4 +60,4 @@ namespace blitz::format {
 	/** The options as `key = value` lines, which is the format of the .blitz-format file.
 	 */
 	std::string to_config(options const & from);
-} // namespace blitz::format
+} // namespace blitzllvm::tools::format

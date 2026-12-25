@@ -4,7 +4,7 @@
 #pragma once
 #include <string>
 
-namespace blitz::format {
+namespace blitzllvm::tools::format {
 	/** Which one-line Ifs (If a Then b Else c) become an If block. */
 	enum class split_if {
 		never,
@@ -16,4 +16,4 @@ namespace blitz::format {
 	 * without Then, or with ElseIf or EndIf on its line, is left alone. The indentation is left to the formatter.
 	 */
 	std::string split_one_line_ifs(std::string const & source, split_if mode);
-} // namespace blitz::format
+} // namespace blitzllvm::tools::format

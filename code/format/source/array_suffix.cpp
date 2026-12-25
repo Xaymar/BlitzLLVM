@@ -10,7 +10,7 @@
 using blitzllvm::tools::kind;
 using blitzllvm::tools::token;
 
-std::string blitz::format::remove_array_suffixes(std::string const & source) {
+std::string blitzllvm::tools::format::remove_array_suffixes(std::string const & source) {
 	auto tokens = blitzllvm::tools::tokenize(source);
 
 	// The tokens that are not white space or comments, by their place in 'tokens'.

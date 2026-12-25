@@ -6,7 +6,7 @@
 #include <string>
 #include "options.hpp"
 
-namespace blitz::format {
+namespace blitzllvm::tools::format {
 	/** Format the source code of a program. The result is the same program: Only the white space, the case of keywords and
 	 * the number of blank lines change. Throws std::runtime_error if the result would not be the same program, which would
 	 * be a bug in the formatter.
@@ -17,4 +17,4 @@ namespace blitz::format {
 	 * differ only in white space, blank lines, line endings and the case of keywords.
 	 */
 	bool same_program(std::string const & a, std::string const & b);
-} // namespace blitz::format
+} // namespace blitzllvm::tools::format
