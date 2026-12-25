@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 	struct not_blitz : std::runtime_error {
 		using std::runtime_error::runtime_error;
 	};
@@ -61,4 +61,4 @@ namespace blitz::recompiler {
 
 	/** The same for the resource alone. */
 	blitz_module parse_module(uint8_t const * data, size_t size);
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

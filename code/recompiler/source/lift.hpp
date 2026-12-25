@@ -14,7 +14,7 @@
 #include "keywords.hpp"
 #include "module.hpp"
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 	struct lift_options {
 		bool keep_going = true; // Functions that can't be translated raise a runtime error when they are called, instead of failing the whole program
 		bool verbose = false;
@@ -33,4 +33,4 @@ namespace blitz::recompiler {
 	};
 
 	lift_result lift(blitz_module const & program, lift_options const & options);
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

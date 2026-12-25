@@ -6,28 +6,28 @@
 #include <cctype>
 #include <cstring>
 
-namespace blitz::recompiler::module_reading {
+namespace blitzllvm::tools::recompiler::module_reading {
 	static uint16_t u16(std::vector<uint8_t> const & d, size_t o) {
 		if (o + 2 > d.size()) {
-			throw blitz::recompiler::not_blitz("truncated file");
+			throw blitzllvm::tools::recompiler::not_blitz("truncated file");
 		}
 		return uint16_t(d[o] | (d[o + 1] << 8));
 	}
 
 	static uint32_t u32(std::vector<uint8_t> const & d, size_t o) {
 		if (o + 4 > d.size()) {
-			throw blitz::recompiler::not_blitz("truncated file");
+			throw blitzllvm::tools::recompiler::not_blitz("truncated file");
 		}
 		return uint32_t(d[o]) | (uint32_t(d[o + 1]) << 8) | (uint32_t(d[o + 2]) << 16) | (uint32_t(d[o + 3]) << 24);
 	}
 
 	static constexpr uint32_t RT_RCDATA = 10;
 	static constexpr uint32_t PROGRAM = 1111;
-} // namespace blitz::recompiler::module_reading
+} // namespace blitzllvm::tools::recompiler::module_reading
 
-using namespace blitz::recompiler::module_reading;
+using namespace blitzllvm::tools::recompiler::module_reading;
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 
 	symbol_kind blitz_module::kind(std::string const & name) {
 		if (name.size() < 2 || name[0] != '_') {
@@ -260,4 +260,4 @@ namespace blitz::recompiler {
 		}
 		throw not_blitz("no program resource (RCDATA 1111)");
 	}
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

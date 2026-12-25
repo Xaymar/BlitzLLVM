@@ -26,7 +26,7 @@
 	#define BLITZLLVM_VERSION "0"
 #endif
 
-namespace blitz::recompiler::program {
+namespace blitzllvm::tools::recompiler::program {
 	namespace fs = std::filesystem;
 
 	static void usage(char const * self) {
@@ -61,12 +61,12 @@ namespace blitz::recompiler::program {
 		}
 		return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 	}
-} // namespace blitz::recompiler::program
+} // namespace blitzllvm::tools::recompiler::program
 
-using namespace blitz::recompiler::program;
+using namespace blitzllvm::tools::recompiler::program;
 
 int main(int argc, char** argv) {
-	using namespace blitz::recompiler;
+	using namespace blitzllvm::tools::recompiler;
 	fs::path input;
 	fs::path output;
 	fs::path blitzcc;

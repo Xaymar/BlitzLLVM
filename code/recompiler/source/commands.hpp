@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 	struct command {
 		std::string name; // Lowercase name of the command: entityx
 		std::string symbol; // Function in the BlitzLLVM runtime: bb_entity_x
@@ -21,4 +21,4 @@ namespace blitz::recompiler {
 
 	/** Every command, for statistics. */
 	std::vector<command> const & all_commands();
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

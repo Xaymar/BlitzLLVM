@@ -5,7 +5,7 @@
 #include "x86.hpp"
 #include <cstdio>
 
-namespace blitz::recompiler::x86 {
+namespace blitzllvm::tools::recompiler::x86 {
 	struct reader {
 		std::vector<uint8_t> const & code;
 		uint32_t start;
@@ -389,4 +389,4 @@ namespace blitz::recompiler::x86 {
 		static const char* names[] = {"mov", "movzx", "movsx", "lea", "xchg", "push", "pop", "nop", "add", "or", "adc", "sbb", "and", "sub", "xor", "cmp", "test", "inc", "dec", "neg", "not", "imul", "mul", "idiv", "div", "cdq", "shl", "shr", "sar", "jmp", "jcc", "call", "ret", "setcc", "sahf", "fld", "fild", "fst", "fstp", "fistp", "fist", "fld1", "fldz", "fxch", "faddp", "fsubp", "fsubrp", "fmulp", "fdivp", "fdivrp", "fchs", "fabs", "fucompp", "fnstsw"};
 		return names[int(o)];
 	}
-} // namespace blitz::recompiler::x86
+} // namespace blitzllvm::tools::recompiler::x86
