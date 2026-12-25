@@ -71,8 +71,10 @@ namespace blitzphysics::simulation {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Two layers for Jolt: what does not move, and what does. Which bodies collide is decided by the masks of the bodies.
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-	static constexpr ObjectLayer layer_static = 0, layer_moving = 1;
-	static constexpr BroadPhaseLayer broad_static(0), broad_moving(1);
+	static constexpr ObjectLayer layer_static = 0;
+	static constexpr ObjectLayer layer_moving = 1;
+	static constexpr BroadPhaseLayer broad_static(0);
+	static constexpr BroadPhaseLayer broad_moving(1);
 
 	class broad_phase_layers final : public BroadPhaseLayerInterface {
 		public:
@@ -118,7 +120,8 @@ namespace blitzphysics::simulation {
 		std::vector<body_info>* infos = nullptr;
 
 		ValidateResult OnContactValidate(const Body& a, const Body& b, RVec3Arg, const CollideShapeResult&) override {
-			const body_info &ia = (*infos)[a.GetID().GetIndex()], &ib = (*infos)[b.GetID().GetIndex()];
+			const body_info& ia = (*infos)[a.GetID().GetIndex()];
+			const body_info& ib = (*infos)[b.GetID().GetIndex()];
 			bool wanted = ((ia.mask >> ib.layer) & 1) && ((ib.mask >> ia.layer) & 1);
 			return wanted ? ValidateResult::AcceptAllContactsForThisBodyPair : ValidateResult::RejectAllContactsForThisBodyPair;
 		}
@@ -151,7 +154,8 @@ namespace blitzphysics::simulation {
 				return;
 			}
 			bool swap = body2.GetID().GetIndexAndSequenceNumber() < body1.GetID().GetIndexAndSequenceNumber();
-			const Body &a = swap ? body2 : body1, &b = swap ? body1 : body2;
+			const Body& a = swap ? body2 : body1;
+			const Body& b = swap ? body1 : body2;
 			bp_contact c{};
 			c.body_a = a.GetID().GetIndexAndSequenceNumber();
 			c.body_b = b.GetID().GetIndexAndSequenceNumber();
@@ -203,7 +207,8 @@ using namespace blitzphysics::simulation;
 struct sim_constraint {
 	Ref<TwoBodyConstraint> constraint;
 	uint32_t kind = 0;
-	bp_body a = 0, b = 0;
+	bp_body a = 0;
+	bp_body b = 0;
 	float break_force = 0.0f;
 	bool broken = false;
 };
@@ -282,11 +287,14 @@ namespace blitzphysics::simulation {
 		case BP_SHAPE_CAPSULE:
 			return (d->a * radial > 0.0f && d->b * abs_scale.GetY() > 0.0f) ? RefConst<Shape>(new CapsuleShape(d->b * abs_scale.GetY(), d->a * radial)) : nullptr;
 		case BP_SHAPE_CYLINDER: {
-			float half = d->b * abs_scale.GetY(), r = d->a * radial;
+			float half = d->b * abs_scale.GetY();
+			float r = d->a * radial;
 			return (half > 0.0f && r > 0.0f) ? RefConst<Shape>(new CylinderShape(half, r, std::min(cDefaultConvexRadius, std::min(half, r) * 0.5f))) : nullptr;
 		}
 		case BP_SHAPE_TAPERED_CAPSULE: {
-			float top = d->a * radial, bottom = d->b * radial, half = d->c * abs_scale.GetY();
+			float top = d->a * radial;
+			float bottom = d->b * radial;
+			float half = d->c * abs_scale.GetY();
 			if (!(top > 0.0f && bottom > 0.0f && half > 0.0f)) {
 				return nullptr;
 			}
@@ -299,7 +307,8 @@ namespace blitzphysics::simulation {
 				return nullptr;
 			}
 			// Jolt takes any number, but the hull of very many points is slow to make and no better for it.
-			uint32_t count = std::min(d->point_count, 256u), step_count = d->point_count;
+			uint32_t count = std::min(d->point_count, 256u);
+			uint32_t step_count = d->point_count;
 			Array<Vec3> points;
 			for (uint32_t i = 0; i < count; i++) {
 				uint32_t at = (uint64_t(i) * step_count) / count;
@@ -328,7 +337,8 @@ namespace blitzphysics::simulation {
 	}
 
 	static EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular) {
-		uint8_t all = 0b111111, locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
+		uint8_t all = 0b111111;
+		uint8_t locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
 		return EAllowedDOFs(all & ~locked);
 	}
 } // namespace blitzphysics::simulation
@@ -345,7 +355,8 @@ extern "C" {
 		sim->infos.assign(max_bodies, body_info{});
 		sim->listener.infos = &sim->infos;
 		// The pairs and constraints are what Jolt asks to be at least a few times the bodies.
-		uint32_t max_pairs = std::max(65536u, max_bodies * 4), max_contacts = std::max(10240u, max_bodies * 2);
+		uint32_t max_pairs = std::max(65536u, max_bodies * 4);
+		uint32_t max_contacts = std::max(10240u, max_bodies * 2);
 		// The scratch memory of a step. Jolt takes the whole contact constraint buffer out of it on every step, contacts or not: 480
 		// bytes and a 4 byte index per contact the world can hold. The islands and their splits add up to 20 bytes per contact, and each
 		// body its island, continuous collision and split data. A step that needs more than this (very many joints) takes the rest from
@@ -730,7 +741,8 @@ extern "C" {
 
 	BP_API void bp_sim_body_get_velocity(const bp_sim* sim, bp_body body, bp_vector3* linear, bp_vector3* angular) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
-		Vec3 l = Vec3::sZero(), a = Vec3::sZero();
+		Vec3 l = Vec3::sZero();
+		Vec3 a = Vec3::sZero();
 		if (b && b->motion != BP_STATIC) {
 			l = sim->system.GetBodyInterface().GetLinearVelocity(b->id);
 			a = sim->system.GetBodyInterface().GetAngularVelocity(b->id);
@@ -1061,7 +1073,8 @@ extern "C" {
 		if (!sim || !d || d->kind < BP_CONSTRAINT_FIXED || d->kind > BP_CONSTRAINT_CONE) {
 			return 0;
 		}
-		sim_body *ba = d->a ? find(sim, d->a) : nullptr, *bb = d->b ? find(sim, d->b) : nullptr;
+		sim_body* ba = d->a ? find(sim, d->a) : nullptr;
+		sim_body* bb = d->b ? find(sim, d->b) : nullptr;
 		if ((d->a && !ba) || (d->b && !bb) || (d->a == d->b)) {
 			return 0;
 		}
@@ -1079,7 +1092,8 @@ extern "C" {
 			}
 			axis = axis.Normalized();
 		}
-		RVec3 p1 = RVec3(to_vec(d->point)), p2 = RVec3(to_vec(d->point2));
+		RVec3 p1 = RVec3(to_vec(d->point));
+		RVec3 p2 = RVec3(to_vec(d->point2));
 		Ref<TwoBodyConstraintSettings> settings;
 		switch (d->kind) {
 		case BP_CONSTRAINT_FIXED: {
@@ -1118,7 +1132,8 @@ extern "C" {
 			f->mSpace = EConstraintSpace::WorldSpace;
 			f->mPoint1 = p2; // Jolt body 1 is b, body 2 is a: motors, limits and angles are those of a relative to b.
 			f->mPoint2 = p1;
-			float lo = std::max(0.0f, d->min), hi = std::max(lo, d->max);
+			float lo = std::max(0.0f, d->min);
+			float hi = std::max(lo, d->max);
 			f->mMinDistance = lo;
 			f->mMaxDistance = hi;
 			settings = f;
