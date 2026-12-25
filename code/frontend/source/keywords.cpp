@@ -20,7 +20,7 @@
 #include <stdexcept>
 #include "compiler_internal.hpp"
 
-namespace blitz::frontend::keyword_table {
+namespace blitzllvm::frontend::keyword_table {
 	// Same tokens as the original: Identifiers, quoted strings, and everything else as itself.
 	struct decls_reader {
 		std::string text;
@@ -65,38 +65,38 @@ namespace blitz::frontend::keyword_table {
 
 	// The type that ends a name, in the short form (% %% # ## $ *) or the long form (:Type, with Pointer for '*'). Leaves the
 	// reader on the token after it. Returns false if there is no type.
-	static bool read_type(decls_reader& r, blitz::types::type& type, bool& pointer, bool allow_void) {
+	static bool read_type(decls_reader& r, blitzllvm::frontend::types::type& type, bool& pointer, bool allow_void) {
 		pointer = false;
 		switch (r.curr) {
 		case '%':
-			type = (r.next() == '%') ? (r.next(), blitz::types::type::INT64) : blitz::types::type::INT32;
+			type = (r.next() == '%') ? (r.next(), blitzllvm::frontend::types::type::INT64) : blitzllvm::frontend::types::type::INT32;
 			return true;
 		case '#':
-			type = (r.next() == '#') ? (r.next(), blitz::types::type::FLOAT64) : blitz::types::type::FLOAT32;
+			type = (r.next() == '#') ? (r.next(), blitzllvm::frontend::types::type::FLOAT64) : blitzllvm::frontend::types::type::FLOAT32;
 			return true;
 		case '$':
 			r.next();
-			type = blitz::types::type::STRING;
+			type = blitzllvm::frontend::types::type::STRING;
 			return true;
 		case '*':
 			r.next();
-			type = blitz::types::type::STRUCT;
+			type = blitzllvm::frontend::types::type::STRUCT;
 			pointer = true;
 			return true;
 		case ':': {
 			if (r.next() != -1) {
 				throw std::runtime_error("expecting type name after ':'");
 			}
-			auto name = blitz::compiler_detail::lower(r.word);
+			auto name = blitzllvm::frontend::compiler_detail::lower(r.word);
 			r.next();
 			if ((name == "pointer") || (name == "ptr")) {
-				type = blitz::types::type::STRUCT;
+				type = blitzllvm::frontend::types::type::STRUCT;
 				pointer = true;
 			} else if (allow_void && (name == "void")) {
-				type = blitz::types::type::UNKNOWN;
+				type = blitzllvm::frontend::types::type::UNKNOWN;
 			} else {
-				type = blitz::types::from_string(name);
-				if (type == blitz::types::type::UNKNOWN) {
+				type = blitzllvm::frontend::types::from_string(name);
+				if (type == blitzllvm::frontend::types::type::UNKNOWN) {
 					throw std::runtime_error("unknown type '" + name + "'");
 				}
 			}
@@ -106,7 +106,7 @@ namespace blitz::frontend::keyword_table {
 		return false;
 	}
 
-	static void load_userlib(std::filesystem::path const & file, std::set<std::string>& seen, std::vector<blitz::keywords::user_function>& into) {
+	static void load_userlib(std::filesystem::path const & file, std::set<std::string>& seen, std::vector<blitzllvm::frontend::keywords::user_function>& into) {
 		std::ifstream in(file, std::ios_base::binary);
 		std::stringstream buffer;
 		buffer << in.rdbuf();
@@ -120,7 +120,7 @@ namespace blitz::frontend::keyword_table {
 				if (r.next() != -1) {
 					throw std::runtime_error("expecting identifier after '.'");
 				}
-				if (blitz::compiler_detail::lower(r.word) != "lib") {
+				if (blitzllvm::frontend::compiler_detail::lower(r.word) != "lib") {
 					throw std::runtime_error("unknown decl directive");
 				}
 				if (r.next() != -2) {
@@ -133,17 +133,17 @@ namespace blitz::frontend::keyword_table {
 				if (!have_lib) {
 					throw std::runtime_error("function decl without lib directive");
 				}
-				blitz::keywords::user_function fn;
+				blitzllvm::frontend::keywords::user_function fn;
 				fn.name = r.word;
 				fn.lib = lib;
 				fn.symbol = r.word;
-				if (!seen.insert(blitz::compiler_detail::lower(fn.name)).second) {
+				if (!seen.insert(blitzllvm::frontend::compiler_detail::lower(fn.name)).second) {
 					throw std::runtime_error("duplicate identifier");
 				}
 
 				r.next();
 				{
-					blitz::types::type type;
+					blitzllvm::frontend::types::type type;
 					bool pointer;
 					if (read_type(r, type, pointer, true)) {
 						if (pointer) {
@@ -157,7 +157,7 @@ namespace blitz::frontend::keyword_table {
 				}
 				r.next();
 				while (r.curr == -1) {
-					blitz::keywords::user_param param;
+					blitzllvm::frontend::keywords::user_param param;
 					param.name = r.word;
 					r.next();
 					read_type(r, param.type, param.pointer, false);
@@ -188,15 +188,15 @@ namespace blitz::frontend::keyword_table {
 	// How a type is written after a name, like the original does: % for every integer type, # for every float type, $ for
 	// strings. Nothing for no type.
 	static std::string suffix_of(char code) {
-		if (!blitz::compiler_detail::builtin_shape(code).empty()) {
+		if (!blitzllvm::frontend::compiler_detail::builtin_shape(code).empty()) {
 			return ""; // A vector or matrix has no sign of its own.
 		}
-		auto type = blitz::compiler_detail::builtin_type(code);
-		if (blitz::types::is_integer(type)) {
+		auto type = blitzllvm::frontend::compiler_detail::builtin_type(code);
+		if (blitzllvm::frontend::types::is_integer(type)) {
 			return "%";
-		} else if (blitz::types::is_real(type)) {
+		} else if (blitzllvm::frontend::types::is_real(type)) {
 			return "#";
-		} else if (type == blitz::types::type::STRING) {
+		} else if (type == blitzllvm::frontend::types::type::STRING) {
 			return "$";
 		}
 		return "";
@@ -229,7 +229,7 @@ namespace blitz::frontend::keyword_table {
 		default:
 			break;
 		}
-		return blitz::types::long_name(blitz::compiler_detail::builtin_type(code));
+		return blitzllvm::frontend::types::long_name(blitzllvm::frontend::compiler_detail::builtin_type(code));
 	}
 
 	static std::string number_of(double value) {
@@ -240,18 +240,18 @@ namespace blitz::frontend::keyword_table {
 
 	// The signature of a function from the codes of the tables. With one argument for two parameters (lead), the argument is the second
 	// one: Rand(10) is Rand(1, 10), so the first parameter is the one that can be left out.
-	static blitz::keywords::signature signature_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const & params, size_t required, double const * defaults, bool lead = false) {
-		blitz::keywords::signature fn;
+	static blitzllvm::frontend::keywords::signature signature_of(std::string name, char ret, std::vector<std::pair<std::string, char>> const & params, size_t required, double const * defaults, bool lead = false) {
+		blitzllvm::frontend::keywords::signature fn;
 		fn.name = std::move(name);
 		bool first = lead && (params.size() == 2) && (required == 1);
 		if (ret != 'v') {
 			fn.returns = native_type_of(ret);
 		}
 		for (size_t idx = 0; idx < params.size(); idx++) {
-			blitz::keywords::signature_param p;
+			blitzllvm::frontend::keywords::signature_param p;
 			p.name = params[idx].first;
 			p.type = native_type_of(params[idx].second);
-			p.out = blitz::compiler_detail::is_out(params[idx].second);
+			p.out = blitzllvm::frontend::compiler_detail::is_out(params[idx].second);
 			if (first ? (idx == 0) : (idx >= required)) {
 				p.optional = true;
 				p.fallback = (params[idx].second == 's') ? std::string("\"\"") : number_of(defaults ? defaults[idx] : 0);
@@ -260,11 +260,11 @@ namespace blitz::frontend::keyword_table {
 		}
 		return fn;
 	}
-} // namespace blitz::frontend::keyword_table
+} // namespace blitzllvm::frontend::keyword_table
 
-using namespace blitz::frontend::keyword_table;
+using namespace blitzllvm::frontend::keyword_table;
 
-std::vector<std::string> blitz::keywords::language() {
+std::vector<std::string> blitzllvm::frontend::keywords::language() {
 	std::vector<std::string> words{
 		"Dim", "Goto", "Gosub", "Return", "Exit", "If", "Then", "Else", "EndIf", "EndSelect", "EndFunction", "EndType", "ElseIf", "While", "Wend", "For", "To", "Step", "Next", "Function", "Type", "Each", "Local", "Global", "Field", "Const", "Select", "Case", "Default", "Repeat", "Until", "Forever", "Data", "Read", "Restore", "Abs", "Sgn", "Mod", "Pi", "True", "False", "Int", "Float", "Str", "Include", "New", "Delete", "First", "Last", "Insert", "Before", "After", "Null", "Object", "Handle", "And", "Or", "Xor", "Not", "Shl", "Shr", "Sar", "In", "Out", "InOut",
 		// Made by the compiler itself (compiler_numeric.cpp): the conversions to the sized types and the bit functions.
@@ -276,7 +276,7 @@ std::vector<std::string> blitz::keywords::language() {
 	return words;
 }
 
-std::vector<blitz::keywords::user_function> blitz::keywords::load_userlibs(std::filesystem::path const & dir) {
+std::vector<blitzllvm::frontend::keywords::user_function> blitzllvm::frontend::keywords::load_userlibs(std::filesystem::path const & dir) {
 	std::vector<user_function> functions;
 	std::error_code ec;
 	if (dir.empty() || !std::filesystem::is_directory(dir, ec)) {
@@ -302,9 +302,9 @@ std::vector<blitz::keywords::user_function> blitz::keywords::load_userlibs(std::
 	return functions;
 }
 
-namespace blitz::frontend::keyword_table {
+namespace blitzllvm::frontend::keyword_table {
 	// The parameters of a runtime function by the names builtins.inc gives them.
-	static std::vector<std::pair<std::string, char>> params_of(blitz::compiler_detail::builtin const & entry) {
+	static std::vector<std::pair<std::string, char>> params_of(blitzllvm::frontend::compiler_detail::builtin const & entry) {
 		std::vector<std::pair<std::string, char>> params;
 		std::stringstream names(entry.names);
 		for (size_t idx = 0; entry.params[idx]; idx++) {
@@ -315,16 +315,16 @@ namespace blitz::frontend::keyword_table {
 		return params;
 	}
 
-	static std::vector<std::pair<std::string, char>> params_of(blitz::keywords::user_function const & fn) {
+	static std::vector<std::pair<std::string, char>> params_of(blitzllvm::frontend::keywords::user_function const & fn) {
 		std::vector<std::pair<std::string, char>> params;
 		for (auto const & param : fn.params) {
-			params.emplace_back(param.name, param.pointer ? 'p' : blitz::compiler_detail::type_code(param.type));
+			params.emplace_back(param.name, param.pointer ? 'p' : blitzllvm::frontend::compiler_detail::type_code(param.type));
 		}
 		return params;
 	}
-} // namespace blitz::frontend::keyword_table
+} // namespace blitzllvm::frontend::keyword_table
 
-std::vector<blitz::keywords::signature> blitz::keywords::runtime_functions() {
+std::vector<blitzllvm::frontend::keywords::signature> blitzllvm::frontend::keywords::runtime_functions() {
 	std::vector<signature> functions;
 	for (auto const & entry : compiler_detail::builtins) {
 		functions.push_back(signature_of(entry.name, entry.ret, params_of(entry), size_t(entry.required), entry.defaults, entry.lead));
@@ -332,7 +332,7 @@ std::vector<blitz::keywords::signature> blitz::keywords::runtime_functions() {
 	return functions;
 }
 
-std::vector<blitz::keywords::signature> blitz::keywords::userlib_functions(std::vector<user_function> const & functions) {
+std::vector<blitzllvm::frontend::keywords::signature> blitzllvm::frontend::keywords::userlib_functions(std::vector<user_function> const & functions) {
 	std::vector<signature> out;
 	for (auto const & fn : functions) {
 		auto params = params_of(fn);
@@ -342,7 +342,7 @@ std::vector<blitz::keywords::signature> blitz::keywords::userlib_functions(std::
 	return out;
 }
 
-std::string blitz::keywords::native_syntax(signature const & fn) {
+std::string blitzllvm::frontend::keywords::native_syntax(signature const & fn) {
 	std::string text = fn.name;
 	if (!fn.returns.empty()) {
 		text += ":" + fn.returns;
@@ -357,7 +357,7 @@ std::string blitz::keywords::native_syntax(signature const & fn) {
 	return text;
 }
 
-void blitz::keywords::dump(std::ostream& out, dump_mode mode, std::filesystem::path const & userlibs) {
+void blitzllvm::frontend::keywords::dump(std::ostream& out, dump_mode mode, std::filesystem::path const & userlibs) {
 	for (auto const & word : language()) {
 		out << word << "\n";
 	}
@@ -385,10 +385,10 @@ void blitz::keywords::dump(std::ostream& out, dump_mode mode, std::filesystem::p
 			out << fn.name;
 			break;
 		case dump_mode::BLITZ3D:
-			out << syntax_of(fn.name, blitz::compiler_detail::type_code(fn.ret), params, params.size());
+			out << syntax_of(fn.name, blitzllvm::frontend::compiler_detail::type_code(fn.ret), params, params.size());
 			break;
 		case dump_mode::NATIVE:
-			out << native_syntax(signature_of(fn.name, blitz::compiler_detail::type_code(fn.ret), params, params.size(), nullptr));
+			out << native_syntax(signature_of(fn.name, blitzllvm::frontend::compiler_detail::type_code(fn.ret), params, params.size(), nullptr));
 			break;
 		}
 		out << "\n";

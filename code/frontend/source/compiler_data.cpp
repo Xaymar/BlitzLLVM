@@ -19,20 +19,20 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Arrays
 ////////////////////////////////////////////////////////////////////////////////
 // Arrays made with Dim are global, and know their size at run time.
-blitz::compiler::variable* blitz::compiler::find_dim(std::string const & name) {
+blitzllvm::frontend::compiler::variable* blitzllvm::frontend::compiler::find_dim(std::string const & name) {
 	auto it = _arrays.find(lower(name));
 	return (it != _arrays.end()) ? &it->second : nullptr;
 }
 
 // How many elements an array of the given upper bound has.
-uint32_t blitz::compiler::array_count(ast::expression const * size, ast::location const & where) {
+uint32_t blitzllvm::frontend::compiler::array_count(ast::expression const * size, ast::location const & where) {
 	int64_t bound;
 	if (!fold_int(size, bound) || (bound < 0) || (bound > 100000000)) {
 		throw err(where, "The size of this array has to be a constant number, use Dim for others.");
@@ -40,7 +40,7 @@ uint32_t blitz::compiler::array_count(ast::expression const * size, ast::locatio
 	return uint32_t(bound) + 1; // Like Dim, the upper bound is included.
 }
 
-blitz::compiler::address blitz::compiler::gen_dim_address(ast::call const * node) {
+blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::gen_dim_address(ast::call const * node) {
 	variable* var = find_dim(node->name);
 	warn_function_dim(node->name, node->where, false);
 	if (node->arguments.size() != var->dims) {
@@ -114,14 +114,14 @@ blitz::compiler::address blitz::compiler::gen_dim_address(ast::call const * node
 	}
 	auto data = field(0, "ptr");
 	auto p = tmp();
-	emit(p + " = getelementptr inbounds " + blitz::types::to_llvm(var->type) + ", ptr " + data + ", i64 " + linear);
+	emit(p + " = getelementptr inbounds " + blitzllvm::frontend::types::to_llvm(var->type) + ", ptr " + data + ", i64 " + linear);
 	address result{p, var->type, var->sname, 0, false};
 	result.need = need;
 	result.element = true;
 	return result;
 }
 
-void blitz::compiler::gen_dim(ast::dim_statement const * node) {
+void blitzllvm::frontend::compiler::gen_dim(ast::dim_statement const * node) {
 	for (auto const & decl : node->arrays) {
 		variable* var = find_dim(decl.name);
 		if (!var) {
@@ -132,7 +132,7 @@ void blitz::compiler::gen_dim(ast::dim_statement const * node) {
 		// Element size, without having to know the target.
 		auto end = tmp();
 		auto size = tmp();
-		emit(end + " = getelementptr " + blitz::types::to_llvm(var->type) + ", ptr null, i32 1");
+		emit(end + " = getelementptr " + blitzllvm::frontend::types::to_llvm(var->type) + ", ptr null, i32 1");
 		emit(size + " = ptrtoint ptr " + end + " to i64");
 
 		std::vector<value> args = {
@@ -176,7 +176,7 @@ void blitz::compiler::gen_dim(ast::dim_statement const * node) {
 // Data
 ////////////////////////////////////////////////////////////////////////////////
 // The constant value of a Data item. Integers are 32 bit like in the original, and numbers become Floats when one side is.
-bool blitz::compiler::fold_data(ast::expression const * expr, data_value& out) {
+bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data_value& out) {
 	if (auto l = dynamic_cast<ast::literal const *>(expr)) {
 		switch (l->kind) {
 		case ast::literal::variant::INTEGER:
@@ -336,7 +336,7 @@ bool blitz::compiler::fold_data(ast::expression const * expr, data_value& out) {
 	return false;
 }
 
-void blitz::compiler::collect_data(std::string const & scope, ast::block const & block) {
+void blitzllvm::frontend::compiler::collect_data(std::string const & scope, ast::block const & block) {
 	for (auto const & stmt : block) {
 		if (auto data = dynamic_cast<ast::data_statement const *>(stmt.get())) {
 			for (auto const & item : data->items) {
@@ -381,7 +381,7 @@ void blitz::compiler::collect_data(std::string const & scope, ast::block const &
 	}
 }
 
-void blitz::compiler::gen_read(ast::read_statement const * node) {
+void blitzllvm::frontend::compiler::gen_read(ast::read_statement const * node) {
 	std::string count = std::to_string(_data_items.size());
 	for (auto const & target : node->targets) {
 		auto addr = gen_address(target.get(), true);
@@ -396,7 +396,7 @@ void blitz::compiler::gen_read(ast::read_statement const * node) {
 		value v;
 		if (addr.type == type::STRING) {
 			v = call_runtime("bb_data_string", type::STRING, args);
-		} else if (blitz::types::is_real(addr.type)) {
+		} else if (blitzllvm::frontend::types::is_real(addr.type)) {
 			v = convert(call_runtime("bb_data_float", type::FLOAT32, args), addr.type, node->where, false);
 		} else {
 			v = convert(call_runtime("bb_data_int", type::INT32, args), addr.type, node->where, false);
@@ -405,7 +405,7 @@ void blitz::compiler::gen_read(ast::read_statement const * node) {
 	}
 }
 
-void blitz::compiler::gen_restore(ast::restore_statement const * node) {
+void blitzllvm::frontend::compiler::gen_restore(ast::restore_statement const * node) {
 	size_t index = 0;
 	if (!node->label.empty()) {
 		// In a function the original looks for the label in the main program, where Data can be.

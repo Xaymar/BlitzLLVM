@@ -17,28 +17,28 @@
 #include <iterator>
 #include <vector>
 
-blitz::error::~error() {}
+blitzllvm::frontend::error::~error() {}
 
-blitz::error::error(std::filesystem::path file, std::pair<uint64_t, uint64_t> base, std::pair<uint64_t, uint64_t> at, std::string reason)
+blitzllvm::frontend::error::error(std::filesystem::path file, std::pair<uint64_t, uint64_t> base, std::pair<uint64_t, uint64_t> at, std::string reason)
 	: std::runtime_error(reason) {
 	_file = file;
 	_base = base;
 	_at = at;
 }
 
-std::filesystem::path const & blitz::error::file() const {
+std::filesystem::path const & blitzllvm::frontend::error::file() const {
 	return _file;
 }
 
-std::pair<uint64_t, uint64_t> const & blitz::error::base() const {
+std::pair<uint64_t, uint64_t> const & blitzllvm::frontend::error::base() const {
 	return _base;
 }
 
-std::pair<uint64_t, uint64_t> const & blitz::error::at() const {
+std::pair<uint64_t, uint64_t> const & blitzllvm::frontend::error::at() const {
 	return _at;
 }
 
-std::string blitz::format(const char* format, ...) {
+std::string blitzllvm::frontend::format(const char* format, ...) {
 	va_list arg1;
 	va_list arg2;
 	va_start(arg1, format);
@@ -55,7 +55,7 @@ std::string blitz::format(const char* format, ...) {
 	return {buffer.data(), buffer.data() + length};
 }
 
-namespace blitz::frontend::error_text {
+namespace blitzllvm::frontend::error_text {
 	// The last file an excerpt was taken from, with where its lines begin.
 	struct excerpt_data {
 		std::filesystem::path file;
@@ -69,15 +69,15 @@ namespace blitz::frontend::error_text {
 		static excerpt_data cache;
 		return cache;
 	}
-} // namespace blitz::frontend::error_text
+} // namespace blitzllvm::frontend::error_text
 
-using namespace blitz::frontend::error_text;
+using namespace blitzllvm::frontend::error_text;
 
-void blitz::forget_source_excerpts() {
+void blitzllvm::frontend::forget_source_excerpts() {
 	excerpt_cache() = excerpt_data();
 }
 
-std::string blitz::source_excerpt(std::filesystem::path const & file, uint64_t line, uint64_t column, uint64_t length) {
+std::string blitzllvm::frontend::source_excerpt(std::filesystem::path const & file, uint64_t line, uint64_t column, uint64_t length) {
 	if (line == 0 || file.empty()) {
 		return {};
 	}
@@ -162,7 +162,7 @@ std::string blitz::source_excerpt(std::filesystem::path const & file, uint64_t l
 	return result + padding + std::string(std::max<size_t>(carets, 1), '^') + std::string(dashes, '-') + " HERE\n";
 }
 
-std::string blitz::diagnostic(std::filesystem::path const & file, uint64_t line, uint64_t column, std::string const & kind, std::string const & reason, uint64_t length, std::string const & notice) {
+std::string blitzllvm::frontend::diagnostic(std::filesystem::path const & file, uint64_t line, uint64_t column, std::string const & kind, std::string const & reason, uint64_t length, std::string const & notice) {
 	// Without any "." and ".." parts. This is only lexical, the file itself is read through the path as it was given.
 	std::string result = file.lexically_normal().generic_string() + ":" + std::to_string(line) + ":" + std::to_string(column) + ": " + kind + ": " + reason;
 	std::string excerpt = source_excerpt(file, line, column, length);

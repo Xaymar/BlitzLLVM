@@ -17,11 +17,11 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
-namespace blitz::frontend::compiler_numeric {
-	namespace t = blitz::types;
+namespace blitzllvm::frontend::compiler_numeric {
+	namespace t = blitzllvm::frontend::types;
 
 	struct conversion {
 		type target;
@@ -108,11 +108,11 @@ namespace blitz::frontend::compiler_numeric {
 		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		return (bits == 64) ? std::string("18446744073709551615") : std::to_string((uint64_t(1) << bits) - 1);
 	}
-} // namespace blitz::frontend::compiler_numeric
+} // namespace blitzllvm::frontend::compiler_numeric
 
-using namespace blitz::frontend::compiler_numeric;
+using namespace blitzllvm::frontend::compiler_numeric;
 
-bool blitz::compiler_detail::is_numeric_conversion(std::string const & key) {
+bool blitzllvm::frontend::compiler_detail::is_numeric_conversion(std::string const & key) {
 	return conversions.count(key) != 0;
 }
 
@@ -122,7 +122,7 @@ bool blitz::compiler_detail::is_numeric_conversion(std::string const & key) {
 // Floor and Ceil then go one down or up where that went the other way, and take the sign of x, so that Floor(-0.0) and Ceil(-0.5)
 // are -0.0 like the intrinsics give. The additions have no fast-math flags, which would let LLVM take them out again. A debug build uses
 // the intrinsic, which is one call or instruction to step over.
-std::string blitz::compiler::round_real(std::string const & x, type t, const char* how) {
+std::string blitzllvm::frontend::compiler::round_real(std::string const & x, type t, const char* how) {
 	auto llvm = t::to_llvm(t);
 	auto suffix = std::string(t == type::FLOAT32 ? "f32" : "f64");
 	auto call = [&](std::string const & name, std::vector<std::string> const & args) {
@@ -168,7 +168,7 @@ std::string blitz::compiler::round_real(std::string const & x, type t, const cha
 }
 
 // A real becomes the nearest whole number (halves go to the even one), and what does not fit stops at the smallest or largest number.
-blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::location const & where, bool indefinite) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::saturate_real(value v, type to, ast::location const & where, bool indefinite) {
 	if (v.type == type::FLOAT16) {
 		v = convert(v, type::FLOAT32, where, false);
 	}
@@ -197,7 +197,7 @@ blitz::compiler::value blitz::compiler::saturate_real(value v, type to, ast::loc
 
 // An integer becomes the closest number of the other integer type. The comparison is done with 128 bits, which holds every
 // 64 bit number whether it is signed or not.
-blitz::compiler::value blitz::compiler::saturate_integer(value v, type to, ast::location const &) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::saturate_integer(value v, type to, ast::location const &) {
 	auto from_llvm = t::to_llvm(v.type);
 	auto to_llvm = t::to_llvm(to);
 	auto wide = tmp();
@@ -215,7 +215,7 @@ blitz::compiler::value blitz::compiler::saturate_integer(value v, type to, ast::
 	return {narrow, to};
 }
 
-blitz::compiler::value blitz::compiler::gen_numeric(ast::call const * node, bool& handled) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_numeric(ast::call const * node, bool& handled) {
 	handled = true;
 	auto key = lower(node->name);
 	auto args = node->arguments.size();
@@ -295,7 +295,7 @@ blitz::compiler::value blitz::compiler::gen_numeric(ast::call const * node, bool
 }
 
 // What Byte(x), Short(x), Sat... and the other conversion functions do.
-blitz::compiler::value blitz::compiler::convert_explicit(value v, type to, bool saturate, ast::location const & where) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::convert_explicit(value v, type to, bool saturate, ast::location const & where) {
 	if (!is_number(v.type) && (v.type != type::STRING)) {
 		throw err(where, "Conversion requires a number or a string.");
 	}

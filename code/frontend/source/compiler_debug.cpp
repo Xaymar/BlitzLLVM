@@ -14,18 +14,18 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 // Debug information is emitted as LLVM metadata (DIBuilder in text form), so that a debugger can map every instruction
 // back to the file, line and column it was made from. Every instruction gets a `!dbg` location while debug_info is set.
 
-namespace blitz::frontend::compiler_debug {
+namespace blitzllvm::frontend::compiler_debug {
 	static std::string md_string(std::string const & text) {
 		std::string out = "\"";
 		for (unsigned char c : text) {
 			if ((c == '"') || (c == '\\') || (c < 0x20)) {
-				out += blitz::format("\\%02X", c);
+				out += blitzllvm::frontend::format("\\%02X", c);
 			} else {
 				out += char(c);
 			}
@@ -38,11 +38,11 @@ namespace blitz::frontend::compiler_debug {
 		auto abs = std::filesystem::absolute(path, ec);
 		return ec ? path : abs.lexically_normal();
 	}
-} // namespace blitz::frontend::compiler_debug
+} // namespace blitzllvm::frontend::compiler_debug
 
-using namespace blitz::frontend::compiler_debug;
+using namespace blitzllvm::frontend::compiler_debug;
 
-std::string blitz::compiler::md(std::string const & node, bool distinct) {
+std::string blitzllvm::frontend::compiler::md(std::string const & node, bool distinct) {
 	if (!distinct) {
 		auto it = _md_index.find(node);
 		if (it != _md_index.end()) {
@@ -54,13 +54,13 @@ std::string blitz::compiler::md(std::string const & node, bool distinct) {
 	return "!" + std::to_string(_md.size() - 1);
 }
 
-std::string blitz::compiler::di_file(std::filesystem::path const & path) {
+std::string blitzllvm::frontend::compiler::di_file(std::filesystem::path const & path) {
 	auto abs = absolute_path(path);
 	return md("!DIFile(filename: " + md_string(abs.filename().generic_string()) + ", directory: " + md_string(abs.parent_path().generic_string()) + ")");
 }
 
 // Where an instruction is, as a location in the subprogram that is being generated.
-std::string blitz::compiler::di_location(ast::location const & where) {
+std::string blitzllvm::frontend::compiler::di_location(ast::location const & where) {
 	std::string scope = _di_scope;
 	if (where.file && (absolute_path(*where.file) != _di_sp_file)) {
 		// Code of another file (Include) inside of this function needs a block that says so.
@@ -76,7 +76,7 @@ std::string blitz::compiler::di_location(ast::location const & where) {
 	return md("!DILocation(line: " + std::to_string(where.line) + ", column: " + std::to_string(codeview ? 0 : where.column) + ", scope: " + scope + ")");
 }
 
-std::string blitz::compiler::dbg() {
+std::string blitzllvm::frontend::compiler::dbg() {
 	if (!debug_info || _di_scope.empty() || !_loc.line) {
 		return std::string();
 	}
@@ -84,15 +84,15 @@ std::string blitz::compiler::dbg() {
 }
 
 // The size and alignment in bits of what a variable, field or element of this type is in memory.
-namespace blitz::frontend::compiler_debug {
+namespace blitzllvm::frontend::compiler_debug {
 	static uint64_t di_bits(type t) {
-		return ((t == type::STRING) || (t == type::STRUCT) || (t == type::HANDLE)) ? 64 : blitz::types::bits(t);
+		return ((t == type::STRING) || (t == type::STRUCT) || (t == type::HANDLE)) ? 64 : blitzllvm::frontend::types::bits(t);
 	}
-} // namespace blitz::frontend::compiler_debug
+} // namespace blitzllvm::frontend::compiler_debug
 
 // A String is a pointer to its characters (which end in a NUL, its length is in front of them), so a debugger shows the text.
 // An empty string is a null pointer.
-std::string blitz::compiler::di_string_type() {
+std::string blitzllvm::frontend::compiler::di_string_type() {
 	auto chars = md("!DIBasicType(name: \"char\", size: 8, encoding: DW_ATE_signed_char)");
 	auto ptr = md("!DIDerivedType(tag: DW_TAG_pointer_type, baseType: " + chars + ", size: 64)");
 	return md("!DIDerivedType(tag: DW_TAG_typedef, name: \"String\", baseType: " + ptr + ")");
@@ -100,7 +100,7 @@ std::string blitz::compiler::di_string_type() {
 
 // An object is a pointer to the fields of its Type. The fields are described at the end of the module, as Types are known by then
 // and can refer to each other (and to themselves).
-std::string blitz::compiler::di_object_type(std::string const & sname) {
+std::string blitzllvm::frontend::compiler::di_object_type(std::string const & sname) {
 	auto it = _di_objects.find(sname);
 	if (it == _di_objects.end()) {
 		it = _di_objects.emplace(sname, md("", true)).first;
@@ -109,7 +109,7 @@ std::string blitz::compiler::di_object_type(std::string const & sname) {
 	return md("!DIDerivedType(tag: DW_TAG_pointer_type, baseType: " + it->second + ", size: 64)");
 }
 
-void blitz::compiler::di_finish_objects() {
+void blitzllvm::frontend::compiler::di_finish_objects() {
 	// Describing one Type can ask for others, which are added to the end.
 	for (size_t at = 0; at < _di_pending.size(); at++) {
 		auto const sname = _di_pending[at];
@@ -148,7 +148,7 @@ void blitz::compiler::di_finish_objects() {
 // What a Dim array is: the address of its elements and how many there are in each dimension. A debugger shows the first element
 // by following Data, the others are Data[1] and so on (Count says where the first dimension ends, and Pitch is how far apart the
 // rows of a 2D array are, in elements).
-std::string blitz::compiler::di_dim_type(type t, std::string const & sname, uint32_t dims) {
+std::string blitzllvm::frontend::compiler::di_dim_type(type t, std::string const & sname, uint32_t dims) {
 	std::string members;
 	auto id = md("", true);
 	auto member = [&](std::string const & field, std::string const & base, uint64_t size, uint64_t offset) {
@@ -163,7 +163,7 @@ std::string blitz::compiler::di_dim_type(type t, std::string const & sname, uint
 	if (dims > 1) {
 		member("Pitch", int32, 32, 64 + 32 * 4);
 	}
-	std::string name = blitz::types::to_string(t);
+	std::string name = blitzllvm::frontend::types::to_string(t);
 	name[0] = char(std::toupper((unsigned char)name[0]));
 	if (t == type::STRING) {
 		name = "String";
@@ -176,7 +176,7 @@ std::string blitz::compiler::di_dim_type(type t, std::string const & sname, uint
 	return id;
 }
 
-std::string blitz::compiler::di_type(type t, std::string const & sname, uint32_t count) {
+std::string blitzllvm::frontend::compiler::di_type(type t, std::string const & sname, uint32_t count) {
 	std::string base;
 	switch (t) {
 	case type::UNKNOWN:
@@ -189,16 +189,16 @@ std::string blitz::compiler::di_type(type t, std::string const & sname, uint32_t
 		break;
 	case type::HANDLE:
 		// The address of the runtime's object, which the debugger can't look into.
-		base = md("!DIDerivedType(tag: DW_TAG_pointer_type, name: " + md_string(blitz::types::handle_name(sname)) + ", baseType: null, size: 64)");
+		base = md("!DIDerivedType(tag: DW_TAG_pointer_type, name: " + md_string(blitzllvm::frontend::types::handle_name(sname)) + ", baseType: null, size: 64)");
 		break;
 	default: {
-		std::string name = blitz::types::to_string(t);
+		std::string name = blitzllvm::frontend::types::to_string(t);
 		name[0] = char(std::toupper((unsigned char)name[0]));
 		if (t == type::FLOAT32) {
 			name = "Float";
 		}
-		const char* enc = blitz::types::is_real(t) ? "DW_ATE_float" : (blitz::types::is_signed(t) ? "DW_ATE_signed" : "DW_ATE_unsigned");
-		base = md("!DIBasicType(name: " + md_string(name) + ", size: " + std::to_string(blitz::types::bits(t)) + ", encoding: " + enc + ")");
+		const char* enc = blitzllvm::frontend::types::is_real(t) ? "DW_ATE_float" : (blitzllvm::frontend::types::is_signed(t) ? "DW_ATE_signed" : "DW_ATE_unsigned");
+		base = md("!DIBasicType(name: " + md_string(name) + ", size: " + std::to_string(blitzllvm::frontend::types::bits(t)) + ", encoding: " + enc + ")");
 		break;
 	}
 	}
@@ -210,7 +210,7 @@ std::string blitz::compiler::di_type(type t, std::string const & sname, uint32_t
 }
 
 // Starts the debug information of a function, which the following instructions belong to.
-std::string blitz::compiler::di_begin_function(std::string const & name, std::string const & symbol, ast::location const & where, type ret, std::string const & ret_sname, std::vector<ast::parameter> const * params, bool local) {
+std::string blitzllvm::frontend::compiler::di_begin_function(std::string const & name, std::string const & symbol, ast::location const & where, type ret, std::string const & ret_sname, std::vector<ast::parameter> const * params, bool local) {
 	if (!debug_info) {
 		return std::string();
 	}
@@ -234,13 +234,13 @@ std::string blitz::compiler::di_begin_function(std::string const & name, std::st
 	return sp;
 }
 
-void blitz::compiler::di_end_function() {
+void blitzllvm::frontend::compiler::di_end_function() {
 	_di_scope.clear();
 	_loc = ast::location{};
 }
 
 // Tells the debugger about a variable that lives in the stack slot `pointer`.
-void blitz::compiler::di_declare_local(std::string const & name, std::string const & pointer, type t, std::string const & sname, uint32_t count, ast::location const & where, uint32_t arg) {
+void blitzllvm::frontend::compiler::di_declare_local(std::string const & name, std::string const & pointer, type t, std::string const & sname, uint32_t count, ast::location const & where, uint32_t arg) {
 	if (!debug_info || _di_scope.empty()) {
 		return;
 	}
@@ -255,7 +255,7 @@ void blitz::compiler::di_declare_local(std::string const & name, std::string con
 }
 
 // Attaches the debug information of a global variable.
-std::string blitz::compiler::di_global(std::string const & name, type t, std::string const & sname, uint32_t count, ast::location const & where) {
+std::string blitzllvm::frontend::compiler::di_global(std::string const & name, type t, std::string const & sname, uint32_t count, ast::location const & where) {
 	if (!debug_info) {
 		return std::string();
 	}
@@ -263,14 +263,14 @@ std::string blitz::compiler::di_global(std::string const & name, type t, std::st
 }
 
 // The same for a Dim array, whose variable is the descriptor of it.
-std::string blitz::compiler::di_global_dim(std::string const & name, type t, std::string const & sname, uint32_t dims, ast::location const & where) {
+std::string blitzllvm::frontend::compiler::di_global_dim(std::string const & name, type t, std::string const & sname, uint32_t dims, ast::location const & where) {
 	if (!debug_info) {
 		return std::string();
 	}
 	return di_global_of(name, di_dim_type(t, sname, dims), where);
 }
 
-std::string blitz::compiler::di_global_of(std::string const & name, std::string const & type_md, ast::location const & where) {
+std::string blitzllvm::frontend::compiler::di_global_of(std::string const & name, std::string const & type_md, ast::location const & where) {
 	std::filesystem::path file = where.file ? *where.file : source;
 	auto var = md("distinct !DIGlobalVariable(name: " + md_string(name) + ", scope: " + _di_cu + ", file: " + di_file(file) + ", line: " + std::to_string(where.line) + ", type: " + type_md + ", isLocal: true, isDefinition: true)", true);
 	auto expression = md("!DIGlobalVariableExpression(var: " + var + ", expr: !DIExpression())");
@@ -278,7 +278,7 @@ std::string blitz::compiler::di_global_of(std::string const & name, std::string 
 	return ", !dbg " + expression;
 }
 
-void blitz::compiler::di_begin_module() {
+void blitzllvm::frontend::compiler::di_begin_module() {
 	if (!debug_info) {
 		return;
 	}
@@ -286,7 +286,7 @@ void blitz::compiler::di_begin_module() {
 }
 
 // The named metadata that ties everything together.
-std::string blitz::compiler::di_end_module() {
+std::string blitzllvm::frontend::compiler::di_end_module() {
 	if (!debug_info) {
 		return std::string();
 	}

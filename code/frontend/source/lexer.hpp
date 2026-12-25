@@ -15,7 +15,7 @@
 // ToDo:
 // - Figure out a way to let the lexer output line and character information?
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	/** What the bytes of the strings in a source file mean. A String holds Windows-1252, so the compiler turns them into that. */
 	enum class source_encoding {
 		automatic, // UTF-8 if the file starts with a byte order mark or everything beyond ASCII in it is valid UTF-8, else Windows-1252.
@@ -49,7 +49,7 @@ namespace blitz {
 
 		std::string to_string() const;
 
-		bool operator==(blitz::token::variant rhs) const;
+		bool operator==(blitzllvm::frontend::token::variant rhs) const;
 		bool operator==(std::string const & rhs) const;
 	};
 
@@ -64,8 +64,8 @@ namespace blitz {
 		// Current location in the file.
 		std::pair<uint64_t, uint64_t> _location;
 
-		blitz::token _current;
-		blitz::token _next;
+		blitzllvm::frontend::token _current;
+		blitzllvm::frontend::token _next;
 
 		public:
 		~lexer();
@@ -85,33 +85,33 @@ namespace blitz {
 		struct state {
 			size_t offset;
 			std::pair<uint64_t, uint64_t> location;
-			blitz::token current;
-			blitz::token next;
+			blitzllvm::frontend::token current;
+			blitzllvm::frontend::token next;
 		};
 
 		/** Save the current state for future failure recovery.
 		 */
-		blitz::lexer::state save_state();
+		blitzllvm::frontend::lexer::state save_state();
 
 		/** Try and restore the saved state in case parsing failed.
 		 */
-		void load_state(blitz::lexer::state);
+		void load_state(blitzllvm::frontend::lexer::state);
 
 		/** Retrieve the current token information.
 		 */
-		blitz::token current();
+		blitzllvm::frontend::token current();
 
 		/** Retrieve the next token in the given stream.
 		 *
 		 * This will replace the current token.
 		 */
-		blitz::token next();
+		blitzllvm::frontend::token next();
 
 		/** Peek at the next token in the given stream.
 		 *
 		 * The current token will remain in-tact.
 		 */
-		blitz::token peek();
+		blitzllvm::frontend::token peek();
 
 		public:
 		std::filesystem::path file();
@@ -121,6 +121,6 @@ namespace blitz {
 		bool utf8() const;
 
 		private:
-		blitz::token scan();
+		blitzllvm::frontend::token scan();
 	};
-} // namespace blitz
+} // namespace blitzllvm::frontend

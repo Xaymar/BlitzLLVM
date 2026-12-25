@@ -14,38 +14,38 @@
 #include <algorithm>
 #include <cctype>
 
-const std::pair<const char*, blitz::types::type> _map_to[] = {
-	{   "byte",    blitz::types::type::INT8}, //
-	{   "int8",    blitz::types::type::INT8}, //
-	{  "ubyte",   blitz::types::type::UINT8}, //
-	{  "uint8",   blitz::types::type::UINT8}, //
-	{  "short",   blitz::types::type::INT16}, //
-	{  "int16",   blitz::types::type::INT16}, //
-	{ "ushort",  blitz::types::type::UINT16}, //
-	{ "uint16",  blitz::types::type::UINT16}, //
-	{    "int",   blitz::types::type::INT32}, //
-	{  "int32",   blitz::types::type::INT32}, //
-	{   "uint",  blitz::types::type::UINT32}, //
-	{ "uint32",  blitz::types::type::UINT32}, //
-	{   "long",   blitz::types::type::INT64}, //
-	{  "int64",   blitz::types::type::INT64}, //
-	{  "ulong",  blitz::types::type::UINT64}, //
-	{ "uint64",  blitz::types::type::UINT64}, //
-	{   "half", blitz::types::type::FLOAT16}, //
-	{"float16", blitz::types::type::FLOAT16}, //
-	{ "real16", blitz::types::type::FLOAT16}, //
-	{ "single", blitz::types::type::FLOAT32}, //
-	{  "float", blitz::types::type::FLOAT32}, //
-	{"float32", blitz::types::type::FLOAT32}, //
-	{   "real", blitz::types::type::FLOAT32}, //
-	{ "real32", blitz::types::type::FLOAT32}, //
-	{ "double",  blitz::types::type::DOUBLE}, //
-	{"float64",  blitz::types::type::DOUBLE}, //
-	{ "real64",  blitz::types::type::DOUBLE}, //
-	{ "string",  blitz::types::type::STRING}, //
+const std::pair<const char*, blitzllvm::frontend::types::type> _map_to[] = {
+	{   "byte",    blitzllvm::frontend::types::type::INT8}, //
+	{   "int8",    blitzllvm::frontend::types::type::INT8}, //
+	{  "ubyte",   blitzllvm::frontend::types::type::UINT8}, //
+	{  "uint8",   blitzllvm::frontend::types::type::UINT8}, //
+	{  "short",   blitzllvm::frontend::types::type::INT16}, //
+	{  "int16",   blitzllvm::frontend::types::type::INT16}, //
+	{ "ushort",  blitzllvm::frontend::types::type::UINT16}, //
+	{ "uint16",  blitzllvm::frontend::types::type::UINT16}, //
+	{    "int",   blitzllvm::frontend::types::type::INT32}, //
+	{  "int32",   blitzllvm::frontend::types::type::INT32}, //
+	{   "uint",  blitzllvm::frontend::types::type::UINT32}, //
+	{ "uint32",  blitzllvm::frontend::types::type::UINT32}, //
+	{   "long",   blitzllvm::frontend::types::type::INT64}, //
+	{  "int64",   blitzllvm::frontend::types::type::INT64}, //
+	{  "ulong",  blitzllvm::frontend::types::type::UINT64}, //
+	{ "uint64",  blitzllvm::frontend::types::type::UINT64}, //
+	{   "half", blitzllvm::frontend::types::type::FLOAT16}, //
+	{"float16", blitzllvm::frontend::types::type::FLOAT16}, //
+	{ "real16", blitzllvm::frontend::types::type::FLOAT16}, //
+	{ "single", blitzllvm::frontend::types::type::FLOAT32}, //
+	{  "float", blitzllvm::frontend::types::type::FLOAT32}, //
+	{"float32", blitzllvm::frontend::types::type::FLOAT32}, //
+	{   "real", blitzllvm::frontend::types::type::FLOAT32}, //
+	{ "real32", blitzllvm::frontend::types::type::FLOAT32}, //
+	{ "double",  blitzllvm::frontend::types::type::DOUBLE}, //
+	{"float64",  blitzllvm::frontend::types::type::DOUBLE}, //
+	{ "real64",  blitzllvm::frontend::types::type::DOUBLE}, //
+	{ "string",  blitzllvm::frontend::types::type::STRING}, //
 };
 
-namespace blitz::frontend::type_rules {
+namespace blitzllvm::frontend::type_rules {
 	// A handle type and the types it goes in place of, see docs/Typed-Handles.md.
 	struct handle_type {
 		const char* name;
@@ -162,49 +162,49 @@ namespace blitz::frontend::type_rules {
 		}
 		return false;
 	}
-} // namespace blitz::frontend::type_rules
+} // namespace blitzllvm::frontend::type_rules
 
-using namespace blitz::frontend::type_rules;
+using namespace blitzllvm::frontend::type_rules;
 
-std::string blitz::types::handle_name(std::string const & text) {
+std::string blitzllvm::frontend::types::handle_name(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->name : std::string();
 }
 
-std::string blitz::types::handle_numbers(std::string const & text) {
+std::string blitzllvm::frontend::types::handle_numbers(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->numbers : std::string();
 }
 
-std::string blitz::types::handle_parent(std::string const & text) {
+std::string blitzllvm::frontend::types::handle_parent(std::string const & text) {
 	auto h = find_handle(text);
 	return h ? h->parents : std::string();
 }
 
-std::string blitz::types::a_handle(std::string const & text) {
+std::string blitzllvm::frontend::types::a_handle(std::string const & text) {
 	auto name = handle_name(text);
 	return ((!name.empty() && std::string("AEIOU").find(name[0]) != std::string::npos) ? "an " : "a ") + name;
 }
 
-bool blitz::types::handle_accepts(std::string const & wanted, std::string const & given) {
+bool blitzllvm::frontend::types::handle_accepts(std::string const & wanted, std::string const & given) {
 	return find_handle(wanted) && descends(find_handle(given), lower_ascii(wanted));
 }
 
-bool blitz::types::handles_related(std::string const & a, std::string const & b) {
+bool blitzllvm::frontend::types::handles_related(std::string const & a, std::string const & b) {
 	return handle_accepts(a, b) || handle_accepts(b, a);
 }
 
-namespace blitz::frontend::type_rules {
-	static std::string lower_long_name(blitz::types::type type) {
-		std::string name = blitz::types::long_name(type);
+namespace blitzllvm::frontend::type_rules {
+	static std::string lower_long_name(blitzllvm::frontend::types::type type) {
+		std::string name = blitzllvm::frontend::types::long_name(type);
 		std::transform(name.begin(), name.end(), name.begin(), [](char c) {
 			return (char)std::tolower(c);
 		});
 		return name;
 	}
-} // namespace blitz::frontend::type_rules
+} // namespace blitzllvm::frontend::type_rules
 
-std::string blitz::types::to_string(blitz::types::type type) {
+std::string blitzllvm::frontend::types::to_string(blitzllvm::frontend::types::type type) {
 	if (type == type::STRUCT) {
 		return "struct";
 	} else if (type == type::HANDLE) {
@@ -220,7 +220,7 @@ std::string blitz::types::to_string(blitz::types::type type) {
 	return "Unknown";
 }
 
-std::string blitz::types::display(blitz::types::type type) {
+std::string blitzllvm::frontend::types::display(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 		return "Byte";
@@ -251,7 +251,7 @@ std::string blitz::types::display(blitz::types::type type) {
 	}
 }
 
-std::string blitz::types::long_name(blitz::types::type type) {
+std::string blitzllvm::frontend::types::long_name(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 		return "Int8";
@@ -282,7 +282,7 @@ std::string blitz::types::long_name(blitz::types::type type) {
 	}
 }
 
-bool blitz::types::is_sized_name(std::string const & text) {
+bool blitzllvm::frontend::types::is_sized_name(std::string const & text) {
 	std::string name = text;
 	std::transform(name.begin(), name.end(), name.begin(), [](char c) {
 		return (c & 0b10000000) ? c : (char)std::tolower(c);
@@ -291,11 +291,11 @@ bool blitz::types::is_sized_name(std::string const & text) {
 	return (type != type::UNKNOWN) && (name == lower_long_name(type));
 }
 
-std::string blitz::types::converter(blitz::types::type type) {
+std::string blitzllvm::frontend::types::converter(blitzllvm::frontend::types::type type) {
 	return (type == type::STRING) ? "Str" : display(type);
 }
 
-blitz::types::type blitz::types::from_string(std::string text) {
+blitzllvm::frontend::types::type blitzllvm::frontend::types::from_string(std::string text) {
 	std::transform(text.cbegin(), text.cend(), text.begin(), [](char from) {
 		if (from & 0b10000000) { // Exclude Unicode
 			return from;
@@ -309,10 +309,10 @@ blitz::types::type blitz::types::from_string(std::string text) {
 		}
 	}
 
-	return blitz::types::type::UNKNOWN;
+	return blitzllvm::frontend::types::type::UNKNOWN;
 }
 
-bool blitz::types::is_integer(blitz::types::type type) {
+bool blitzllvm::frontend::types::is_integer(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::UINT8:
@@ -328,11 +328,11 @@ bool blitz::types::is_integer(blitz::types::type type) {
 	}
 }
 
-bool blitz::types::is_real(blitz::types::type type) {
+bool blitzllvm::frontend::types::is_real(blitzllvm::frontend::types::type type) {
 	return (type == type::FLOAT16) || (type == type::FLOAT32) || (type == type::FLOAT64);
 }
 
-bool blitz::types::is_signed(blitz::types::type type) {
+bool blitzllvm::frontend::types::is_signed(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::INT16:
@@ -344,7 +344,7 @@ bool blitz::types::is_signed(blitz::types::type type) {
 	}
 }
 
-unsigned blitz::types::bits(blitz::types::type type) {
+unsigned blitzllvm::frontend::types::bits(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::UINT8:
@@ -367,7 +367,7 @@ unsigned blitz::types::bits(blitz::types::type type) {
 	}
 }
 
-std::string blitz::types::to_llvm(blitz::types::type type) {
+std::string blitzllvm::frontend::types::to_llvm(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::FLOAT16:
 		return "half";
@@ -386,7 +386,7 @@ std::string blitz::types::to_llvm(blitz::types::type type) {
 	}
 }
 
-bool blitz::types::from_shape_name(std::string text, blitz::types::type& out, std::vector<uint32_t>& shape) {
+bool blitzllvm::frontend::types::from_shape_name(std::string text, blitzllvm::frontend::types::type& out, std::vector<uint32_t>& shape) {
 	if (from_string(text) != type::UNKNOWN) {
 		return false;
 	}

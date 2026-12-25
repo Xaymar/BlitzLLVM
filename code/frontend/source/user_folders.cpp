@@ -23,7 +23,7 @@
 	#include <unistd.h>
 #endif
 
-namespace blitz::user_folders {
+namespace blitzllvm::frontend::user_folders {
 	// A variable of the environment as a path, empty if it is not set or empty. On Windows it is read as UTF-16, so that a name of the
 	// user that the code page can't hold still works.
 	static std::filesystem::path env_path(const char* name) {
@@ -111,4 +111,4 @@ namespace blitz::user_folders {
 	#endif
 #endif
 	}
-} // namespace blitz::user_folders
+} // namespace blitzllvm::frontend::user_folders

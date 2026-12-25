@@ -20,13 +20,13 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Statements
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::compiler::gen_block(ast::block const & block) {
+void blitzllvm::frontend::compiler::gen_block(ast::block const & block) {
 	bool reported = false;
 	for (auto const & stmt : block) {
 		// Anything after a Return, End, Goto or Exit is skipped over, unless a label (or Data, which is not code) can be jumped to.
@@ -44,7 +44,7 @@ void blitz::compiler::gen_block(ast::block const & block) {
 // A debug build tells the runtime where it is, so that runtime errors can name the line that caused them. Statements do this when they
 // start. Code that runs after other statements did has to do it again: the condition of a loop, and what is left of a statement after
 // a function of the program returned.
-void blitz::compiler::mark_source_location(ast::location const & where) {
+void blitzllvm::frontend::compiler::mark_source_location(ast::location const & where) {
 	if (!debug || !where.line || _terminated) {
 		return;
 	}
@@ -54,7 +54,7 @@ void blitz::compiler::mark_source_location(ast::location const & where) {
 	emit("store ptr " + string_constant(file + ":" + std::to_string(where.line)) + ", ptr @bb_source_location");
 }
 
-void blitz::compiler::gen_statement(ast::statement const * node) {
+void blitzllvm::frontend::compiler::gen_statement(ast::statement const * node) {
 	at here(*this, node->where);
 
 	if (!dynamic_cast<ast::label_statement const *>(node) && !dynamic_cast<ast::data_statement const *>(node)) {
@@ -73,8 +73,8 @@ void blitz::compiler::gen_statement(ast::statement const * node) {
 }
 
 // Whether any Return in the block (or the blocks inside of it) brings a value back.
-static bool returns_value(blitz::ast::block const & body) {
-	namespace ast = blitz::ast;
+static bool returns_value(blitzllvm::frontend::ast::block const & body) {
+	namespace ast = blitzllvm::frontend::ast;
 	for (auto const & stmt : body) {
 		auto const * node = stmt.get();
 		if (auto n = dynamic_cast<ast::return_statement const *>(node)) {
@@ -114,7 +114,7 @@ static bool returns_value(blitz::ast::block const & body) {
 	return false;
 }
 
-void blitz::compiler::gen_statement_inner(ast::statement const * node) {
+void blitzllvm::frontend::compiler::gen_statement_inner(ast::statement const * node) {
 	if (auto n = dynamic_cast<ast::declare const *>(node)) {
 		gen_declare(n);
 	} else if (auto n = dynamic_cast<ast::assign const *>(node)) {
@@ -193,7 +193,7 @@ void blitz::compiler::gen_statement_inner(ast::statement const * node) {
 	}
 }
 
-bool blitz::compiler::is_constant_expression(ast::expression const * expr, std::set<std::string>& visiting) {
+bool blitzllvm::frontend::compiler::is_constant_expression(ast::expression const * expr, std::set<std::string>& visiting) {
 	// The original only takes constants for a Const: numbers, strings, other Consts, and math and casts on them.
 	if (!expr) {
 		return false;
@@ -231,7 +231,7 @@ bool blitz::compiler::is_constant_expression(ast::expression const * expr, std::
 	return false;
 }
 
-void blitz::compiler::hoist_constant(std::string const & key, std::set<std::string>& visiting) {
+void blitzllvm::frontend::compiler::hoist_constant(std::string const & key, std::set<std::string>& visiting) {
 	auto decl = _const_decls.at(key);
 	if (_const_hoisted.count(decl) || !decl->initial || !is_constant_expression(decl->initial.get(), visiting)) {
 		return;
@@ -267,7 +267,7 @@ void blitz::compiler::hoist_constant(std::string const & key, std::set<std::stri
 	store_value({var.pointer, var.type, var.sname, 0, false}, v);
 }
 
-void blitz::compiler::gen_constants() {
+void blitzllvm::frontend::compiler::gen_constants() {
 	// A Const has its value from the start of the program, like in the original where it is known when compiling.
 	std::set<std::string> visiting;
 	for (auto const & key : _const_order) {
@@ -283,7 +283,7 @@ void blitz::compiler::gen_constants() {
 	}
 }
 
-void blitz::compiler::gen_declare(ast::declare const * node) {
+void blitzllvm::frontend::compiler::gen_declare(ast::declare const * node) {
 	for (auto const & decl : node->variables) {
 		if (node->constant && _const_hoisted.count(&decl)) {
 			continue;
@@ -336,7 +336,7 @@ void blitz::compiler::gen_declare(ast::declare const * node) {
 			}
 			if (!node->global) {
 				// Like other locals, arrays start out empty every time they are declared.
-				auto array = "[" + std::to_string(var.count) + " x " + blitz::types::to_llvm(var.type) + "]";
+				auto array = "[" + std::to_string(var.count) + " x " + blitzllvm::frontend::types::to_llvm(var.type) + "]";
 				if (var.type == type::STRING) {
 					declare("bb_str_free_array", "declare void @bb_str_free_array(ptr, i32)");
 					emit("call void @bb_str_free_array(ptr " + var.pointer + ", i32 " + std::to_string(var.count) + ")");
@@ -346,7 +346,7 @@ void blitz::compiler::gen_declare(ast::declare const * node) {
 			continue;
 		}
 
-		auto llvm = blitz::types::to_llvm(var.type);
+		auto llvm = blitzllvm::frontend::types::to_llvm(var.type);
 		if (decl.initial) {
 			_stored_string = decl.initial.get();
 			auto v = convert(gen(decl.initial.get()), var.type, decl.initial->where, true, var.sname, &decl.initial->covers);
@@ -359,7 +359,7 @@ void blitz::compiler::gen_declare(ast::declare const * node) {
 	}
 }
 
-bool blitz::compiler::calls_function_of_program(ast::expression const * expr) const {
+bool blitzllvm::frontend::compiler::calls_function_of_program(ast::expression const * expr) const {
 	if (!expr) {
 		return false;
 	}
@@ -393,8 +393,8 @@ bool blitz::compiler::calls_function_of_program(ast::expression const * expr) co
 }
 
 // Whether the place that is assigned to is (or is inside) a field of an object.
-static bool targets_field(blitz::ast::expression const * expr) {
-	namespace ast = blitz::ast;
+static bool targets_field(blitzllvm::frontend::ast::expression const * expr) {
+	namespace ast = blitzllvm::frontend::ast;
 	if (dynamic_cast<ast::field_access const *>(expr)) {
 		return true;
 	}
@@ -406,7 +406,7 @@ static bool targets_field(blitz::ast::expression const * expr) {
 
 // The part of the target of a compound assignment that does more than find a place: a call of a command or function (an element of a
 // Dim array is fine), New or Insert. `a(F()) += 1` would call F twice as the long form, so it is an error instead.
-blitz::ast::expression const * blitz::compiler::compound_target_effect(ast::expression const * expr) {
+blitzllvm::frontend::ast::expression const * blitzllvm::frontend::compiler::compound_target_effect(ast::expression const * expr) {
 	if (!expr) {
 		return nullptr;
 	}
@@ -442,7 +442,7 @@ blitz::ast::expression const * blitz::compiler::compound_target_effect(ast::expr
 	return nullptr;
 }
 
-void blitz::compiler::gen_assign(ast::assign const * node) {
+void blitzllvm::frontend::compiler::gen_assign(ast::assign const * node) {
 	if (node->compound) {
 		if (auto effect = compound_target_effect(node->target.get())) {
 			throw err(effect->where,
@@ -496,7 +496,7 @@ void blitz::compiler::gen_assign(ast::assign const * node) {
 	store_value(addr, v);
 }
 
-void blitz::compiler::gen_if(ast::if_statement const * node) {
+void blitzllvm::frontend::compiler::gen_if(ast::if_statement const * node) {
 	auto end = label("if.end");
 	for (size_t idx = 0; idx < node->branches.size(); idx++) {
 		auto const & branch = node->branches[idx];
@@ -526,7 +526,7 @@ void blitz::compiler::gen_if(ast::if_statement const * node) {
 	begin_label(end);
 }
 
-void blitz::compiler::gen_while(ast::while_statement const * node) {
+void blitzllvm::frontend::compiler::gen_while(ast::while_statement const * node) {
 	auto cond_l = label("while.cond");
 	auto body_l = label("while.body");
 	auto end_l = label("while.end");
@@ -551,7 +551,7 @@ void blitz::compiler::gen_while(ast::while_statement const * node) {
 // `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks, #1236): locks the buffer (the current one without an argument, as
 // it is now) for the body. The runtime stops the program if the buffer is locked already, such as by an outer block. Reaching End
 // Lock, Exit and Return unlock it; Goto can't leave the block (prepare_flow), and a runtime error ends the program anyway.
-void blitz::compiler::gen_lock(ast::lock_statement const * node) {
+void blitzllvm::frontend::compiler::gen_lock(ast::lock_statement const * node) {
 	bool handle = typed_handles;
 	value buffer = handle ? value{"null", type::HANDLE} : value{"0", type::INT32};
 	value readback{"1", type::INT32};
@@ -580,7 +580,7 @@ void blitz::compiler::gen_lock(ast::lock_statement const * node) {
 
 // Unlocks the Lock Buffer blocks from `from` on, innermost first, for a way out of them. The blocks stay on _locks: the code after
 // a Return or Exit is another way out of the same blocks.
-void blitz::compiler::unlock_blocks(size_t from) {
+void blitzllvm::frontend::compiler::unlock_blocks(size_t from) {
 	for (size_t idx = _locks.size(); idx > from; idx--) {
 		auto const & lock = _locks[idx - 1];
 		auto held = tmp();
@@ -592,7 +592,7 @@ void blitz::compiler::unlock_blocks(size_t from) {
 	}
 }
 
-void blitz::compiler::gen_repeat(ast::repeat_statement const * node) {
+void blitzllvm::frontend::compiler::gen_repeat(ast::repeat_statement const * node) {
 	auto body_l = label("repeat.body");
 	auto end_l = label("repeat.end");
 	begin_label(body_l);
@@ -615,8 +615,8 @@ void blitz::compiler::gen_repeat(ast::repeat_statement const * node) {
 
 // The counter of a For loop has one type, and the start, end and step are turned into it. When it is smaller than the end (a Byte
 // counting to 300) it never reaches the end and the loop never stops, and a counter of another kind rounds what it is given.
-void blitz::compiler::warn_loop_type(ast::expression const * expr, std::string const & name, blitz::types::type counter, const char* part, blitz::types::type given) {
-	namespace t = blitz::types;
+void blitzllvm::frontend::compiler::warn_loop_type(ast::expression const * expr, std::string const & name, blitzllvm::frontend::types::type counter, const char* part, blitzllvm::frontend::types::type given) {
+	namespace t = blitzllvm::frontend::types;
 	// A number that is written out and fits in the counter is fine (`For b:Byte = 0 To 10`).
 	data_value folded;
 	if (fold_data(expr, folded) && (folded.kind != data_value::STRING)) {
@@ -648,7 +648,7 @@ void blitz::compiler::warn_loop_type(ast::expression const * expr, std::string c
 	warn(where, "loop-type-mismatch", "The " + std::string(part) + " of the For loop is " + t::display(given) + ", but '" + name + "' is " + t::display(counter) + "." + note, "Give '" + name + "' and the " + part + " the same type, or turn this off with -Wno-loop-type-mismatch.", {}, std::string());
 }
 
-void blitz::compiler::gen_for(ast::for_statement const * node) {
+void blitzllvm::frontend::compiler::gen_for(ast::for_statement const * node) {
 	if (!node->declares) {
 		if (node->each_type.empty()) {
 			gen_for_range(node);
@@ -695,8 +695,8 @@ void blitz::compiler::gen_for(ast::for_statement const * node) {
 	}
 }
 
-void blitz::compiler::gen_for_range(ast::for_statement const * node) {
-	namespace t = blitz::types;
+void blitzllvm::frontend::compiler::gen_for_range(ast::for_statement const * node) {
+	namespace t = blitzllvm::frontend::types;
 
 	auto var = lookup(node->variable->name, node->variable->type, node->variable->where);
 	if (!is_number(var.type)) {
@@ -811,7 +811,7 @@ void blitz::compiler::gen_for_range(ast::for_statement const * node) {
 	begin_label(end_l);
 }
 
-void blitz::compiler::gen_select(ast::select_statement const * node) {
+void blitzllvm::frontend::compiler::gen_select(ast::select_statement const * node) {
 	auto subject = gen(node->subject.get());
 	if (subject.type == type::UNKNOWN) {
 		throw err(node->subject->where, "Expression does not return a value.");
@@ -858,7 +858,7 @@ void blitz::compiler::gen_select(ast::select_statement const * node) {
 	begin_label(end_l);
 }
 
-void blitz::compiler::gen_return(ast::return_statement const * node) {
+void blitzllvm::frontend::compiler::gen_return(ast::return_statement const * node) {
 	if (_in_main && forbid_main_return) {
 		throw err(node->where, "Return is not allowed outside of a Function in modern mode (forbid-main-return). Use End to end the program, or make the code a Function, or turn it off with ;#pragma no-forbid-main-return.");
 	}
@@ -893,7 +893,7 @@ void blitz::compiler::gen_return(ast::return_statement const * node) {
 			auto given = gen(node->value.get());
 			assign_aggregate(target, given, node->value->where, &node->value->covers);
 		} else {
-			warn(node->where, "return-missing-value", "Return has no value, but the function returns " + shape_name(_return_type, _return_shape) + ".", "Return a value, such as 'Return " + blitz::types::display(_return_type) + std::to_string(shape_total(_return_shape)) + "(0)'.");
+			warn(node->where, "return-missing-value", "Return has no value, but the function returns " + shape_name(_return_type, _return_shape) + ".", "Return a value, such as 'Return " + blitzllvm::frontend::types::display(_return_type) + std::to_string(shape_total(_return_shape)) + "(0)'.");
 			emit(zero_memory(_ret_slot, shape_llvm(_return_type, _return_shape)));
 		}
 		unlock_blocks(0); // Every Lock Buffer block of the function ends.
@@ -904,10 +904,10 @@ void blitz::compiler::gen_return(ast::return_statement const * node) {
 		_return_kinds.insert("void");
 	}
 	if (!node->value && _return_typed) {
-		std::string suggestion = blitz::types::is_integer(_return_type) ? "0" : (blitz::types::is_real(_return_type) ? "0.0" : (_return_type == type::STRING ? "\"\"" : "Null"));
-		warn(node->where, "return-missing-value", "Return has no value, but the function returns " + (_return_type == type::STRUCT ? "an object" : blitz::types::display(_return_type)) + ".", "Return a value, such as 'Return " + suggestion + "'.");
+		std::string suggestion = blitzllvm::frontend::types::is_integer(_return_type) ? "0" : (blitzllvm::frontend::types::is_real(_return_type) ? "0.0" : (_return_type == type::STRING ? "\"\"" : "Null"));
+		warn(node->where, "return-missing-value", "Return has no value, but the function returns " + (_return_type == type::STRUCT ? "an object" : blitzllvm::frontend::types::display(_return_type)) + ".", "Return a value, such as 'Return " + suggestion + "'.");
 	}
-	auto llvm = blitz::types::to_llvm(_return_type);
+	auto llvm = blitzllvm::frontend::types::to_llvm(_return_type);
 	value v = zero(_return_type);
 	if (node->value) {
 		auto given = gen(node->value.get());
@@ -917,7 +917,7 @@ void blitz::compiler::gen_return(ast::return_statement const * node) {
 		bool literal = known_integer(given.type, given.repr, given.source, known);
 		bool report = (given.type != _return_type) && (given.type != type::STRUCT) && (_return_type != type::STRUCT) && (given.type != type::UNKNOWN) && !(literal && !is_lossy(given.type, _return_type, given.repr, given.source));
 		if (report && warnings_at(node->where).enabled("return-type-mismatch")) {
-			namespace t = blitz::types;
+			namespace t = blitzllvm::frontend::types;
 			std::string fix;
 			if ((_return_type == type::INT32) || (_return_type == type::FLOAT32)) {
 				fix = conversion_name(_return_type) + "(value)";

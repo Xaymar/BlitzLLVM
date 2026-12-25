@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <stdexcept>
 
-std::vector<blitz::warning_info> const & blitz::all_warnings() {
+std::vector<blitzllvm::frontend::warning_info> const & blitzllvm::frontend::all_warnings() {
 	static const std::vector<warning_info> list{
 		{"compatibility-blitz-array-suffix", 0, false,                                     "A Blitz array is used with a type behind its name (a#[1] after Local a#[5]), which the original rejects with \"Variable type mismatch\"."},
         {  "compatibility-one-line-if-else", 0, false, "A command or function called with its arguments in parentheses right before Else or ElseIf (If a Then Foo(1, 2) Else ...), which the original rejects with \"')' expected\"."},
@@ -54,14 +54,14 @@ std::vector<blitz::warning_info> const & blitz::all_warnings() {
 	return list;
 }
 
-std::vector<blitz::warning_group> const & blitz::warning_groups() {
+std::vector<blitzllvm::frontend::warning_group> const & blitzllvm::frontend::warning_groups() {
 	static const std::vector<warning_group> list{
 		{"compatibility", "Code that BlitzLLVM compiles, but the original Blitz3D and BlitzPlus reject."},
 	};
 	return list;
 }
 
-std::vector<std::string> blitz::warnings_named(std::string const & name) {
+std::vector<std::string> blitzllvm::frontend::warnings_named(std::string const & name) {
 	std::vector<std::string> names;
 	for (auto const & group : warning_groups()) {
 		if (name == group.name) {
@@ -78,7 +78,7 @@ std::vector<std::string> blitz::warnings_named(std::string const & name) {
 	return names;
 }
 
-blitz::warning_info const & blitz::find_warning(std::string const & name) {
+blitzllvm::frontend::warning_info const & blitzllvm::frontend::find_warning(std::string const & name) {
 	for (auto const & info : all_warnings()) {
 		if (name == info.name) {
 			return info;
@@ -87,7 +87,7 @@ blitz::warning_info const & blitz::find_warning(std::string const & name) {
 	throw std::runtime_error("Unknown warning '" + name + "', see --help.");
 }
 
-bool blitz::warning_settings::parse(std::string const & option) {
+bool blitzllvm::frontend::warning_settings::parse(std::string const & option) {
 	if (option.compare(0, 2, "-w") != 0 || option.size() < 3) {
 		return false;
 	}
@@ -119,7 +119,7 @@ bool blitz::warning_settings::parse(std::string const & option) {
 	return true;
 }
 
-bool blitz::warning_settings::enabled(std::string const & name) const {
+bool blitzllvm::frontend::warning_settings::enabled(std::string const & name) const {
 	auto it = _enabled.find(name);
 	if (it != _enabled.end()) {
 		return it->second;
@@ -128,7 +128,7 @@ bool blitz::warning_settings::enabled(std::string const & name) const {
 	return (level > 0) && (level <= _level);
 }
 
-bool blitz::warning_settings::is_error(std::string const & name) const {
+bool blitzllvm::frontend::warning_settings::is_error(std::string const & name) const {
 	auto it = _errors.find(name);
 	if (it != _errors.end()) {
 		return it->second;

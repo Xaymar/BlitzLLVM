@@ -18,18 +18,18 @@
 #include <vector>
 #include "types.hpp"
 
-namespace blitz::keywords {
+namespace blitzllvm::frontend::keywords {
 	// A parameter of a function of a user library. A pointer ('*', or ':Pointer') is a bank or an object, passed as the address of its memory.
 	struct user_param {
 		std::string name;
-		blitz::types::type type = blitz::types::type::INT32;
+		blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::INT32;
 		bool pointer = false;
 	};
 
 	// A function that a user library (userlibs/*.decls) declares.
 	struct user_function {
 		std::string name;
-		blitz::types::type ret = blitz::types::type::UNKNOWN; // UNKNOWN is nothing: The function is void.
+		blitzllvm::frontend::types::type ret = blitzllvm::frontend::types::type::UNKNOWN; // UNKNOWN is nothing: The function is void.
 		std::vector<user_param> params;
 		std::string lib; // The library from the .lib directive, such as 'mylib.dll'.
 		std::string symbol; // The name in the library: the decorated name, or else the name above.
@@ -79,4 +79,4 @@ namespace blitz::keywords {
 	// Write all keywords, one per line: The language, the runtime functions and the functions of the user libraries. The
 	// functions are followed by their parameters, depending on the mode.
 	void dump(std::ostream& out, dump_mode mode, std::filesystem::path const & userlibs);
-} // namespace blitz::keywords
+} // namespace blitzllvm::frontend::keywords

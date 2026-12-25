@@ -5,8 +5,8 @@
 #include "compiler.hpp"
 #include "compiler_internal.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Order of evaluation
@@ -19,7 +19,7 @@ using namespace blitz::compiler_detail;
 // right to left" comes from.
 ////////////////////////////////////////////////////////////////////////////////
 
-std::string blitz::compiler::capture_code(std::function<void()> const & generate) {
+std::string blitzllvm::frontend::compiler::capture_code(std::function<void()> const & generate) {
 	if (_terminated) {
 		_body << label("dead") << ":\n";
 		_terminated = false;
@@ -38,7 +38,7 @@ std::string blitz::compiler::capture_code(std::function<void()> const & generate
 	return code;
 }
 
-blitz::compiler::operand blitz::compiler::capture(ast::expression const * expr) {
+blitzllvm::frontend::compiler::operand blitzllvm::frontend::compiler::capture(ast::expression const * expr) {
 	operand o;
 	o.code = capture_code([&] {
 		o.v = gen(expr);
@@ -46,11 +46,11 @@ blitz::compiler::operand blitz::compiler::capture(ast::expression const * expr) 
 	return o;
 }
 
-void blitz::compiler::place(std::string const & code) {
+void blitzllvm::frontend::compiler::place(std::string const & code) {
 	_body << code;
 }
 
-void blitz::compiler::place(std::string&& code) {
+void blitzllvm::frontend::compiler::place(std::string&& code) {
 	if (_body.text.empty()) {
 		_body.text = std::move(code);
 	} else {
@@ -59,7 +59,7 @@ void blitz::compiler::place(std::string&& code) {
 }
 
 // Puts the code of the arguments of a call in the order the original evaluated them. Returns the registers the call needs.
-int blitz::compiler::place_sequence(std::vector<operand> const & operands) {
+int blitzllvm::frontend::compiler::place_sequence(std::vector<operand> const & operands) {
 	if (operands.empty()) {
 		return 1;
 	}
@@ -92,7 +92,7 @@ int blitz::compiler::place_sequence(std::vector<operand> const & operands) {
 }
 
 // The registers an expression needs when nothing above set it: calls and operators take it from what they work on.
-int blitz::compiler::default_need(ast::expression const * expr) {
+int blitzllvm::frontend::compiler::default_need(ast::expression const * expr) {
 	auto known = [&](ast::expression const * e) {
 		auto it = _needs.find(e);
 		return (it == _needs.end()) ? 1 : it->second;
@@ -118,7 +118,7 @@ int blitz::compiler::default_need(ast::expression const * expr) {
 
 // 0 for something that is evaluated, 1 for a constant and 2 for a number read from a variable. The original folds the last two
 // into the instruction when they are the right operand (and for some operators the left), so they cost no register.
-int blitz::compiler::direct_kind(ast::expression const * expr, value const & v) {
+int blitzllvm::frontend::compiler::direct_kind(ast::expression const * expr, value const & v) {
 	if ((!is_number(v.type) && (v.type != type::STRUCT)) || !v.shape.empty()) {
 		return 0;
 	}
@@ -140,9 +140,9 @@ int blitz::compiler::direct_kind(ast::expression const * expr, value const & v) 
 }
 
 // Which operand of a binary operation goes first, and how many registers it needs.
-void blitz::compiler::plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need) {
+void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need) {
 	using op = ast::binary::op;
-	namespace t = blitz::types;
+	namespace t = blitzllvm::frontend::types;
 
 	int ln = lhs.v.need;
 	int rn = rhs.v.need;

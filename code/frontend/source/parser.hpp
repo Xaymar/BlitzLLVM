@@ -11,17 +11,17 @@
 #include "ast/ast.hpp"
 #include "lexer.hpp"
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	/** Turns a Blitz source file (and everything it includes) into an Abstract Syntax Tree.
 	 *
 	 * Statements outside of functions end up in the main block, Functions are collected separately so they can be
-	 * called before their definition. Errors are thrown as blitz::error.
+	 * called before their definition. Errors are thrown as blitzllvm::frontend::error.
 	 */
 	class parser {
 		// State of the file that is currently being parsed. Includes push/pop this.
 		std::filesystem::path _file;
 		std::shared_ptr<const std::filesystem::path> _file_ptr;
-		std::vector<blitz::token> _tokens;
+		std::vector<blitzllvm::frontend::token> _tokens;
 		size_t _pos;
 
 		std::vector<std::filesystem::path> _include_stack;
@@ -37,13 +37,13 @@ namespace blitz {
 		// A type suffix on a use of a name (`msg$`) has to match the Local, Global, parameter or function it refers to. Like in the
 		// original, a name declared without a type is an Int and is never given the type of a later use.
 		struct slot {
-			blitz::types::type* type;
+			blitzllvm::frontend::types::type* type;
 			std::string* struct_name;
 		};
 
 		struct use {
-			blitz::token name;
-			blitz::types::type type;
+			blitzllvm::frontend::token name;
+			blitzllvm::frontend::types::type type;
 			std::string struct_name;
 			std::filesystem::path file;
 		};
@@ -64,7 +64,7 @@ namespace blitz {
 		size_t _scope_id = 0;
 		size_t _scope_count = 0;
 		bool _in_function;
-		std::unique_ptr<blitz::error> _suffix_error; // The first suffix that contradicts a declaration, reported once everything is parsed.
+		std::unique_ptr<blitzllvm::frontend::error> _suffix_error; // The first suffix that contradicts a declaration, reported once everything is parsed.
 
 		public:
 		/** --typed-handles (or --modern) on the command line. The pragmas of the main file decide over it, as for the compiler:
@@ -97,19 +97,19 @@ namespace blitz {
 
 		private:
 		/** Adds the names of a `;#pragma` comment to the program. */
-		void read_pragma(blitz::token const & comment, bool before_code);
+		void read_pragma(blitzllvm::frontend::token const & comment, bool before_code);
 
 		// Token handling
-		blitz::token const & tk(size_t offset = 0) const;
+		blitzllvm::frontend::token const & tk(size_t offset = 0) const;
 		void advance();
-		ast::location here(blitz::token const & token) const;
-		ast::range covering(blitz::token const & first) const;
-		void finish(ast::node& node, blitz::token const & first) const;
-		blitz::error error(blitz::token const & token, std::string const & reason) const;
-		bool is_keyword(blitz::token const & token, const char* keyword) const;
-		bool is_symbol(blitz::token const & token, const char* symbol) const;
-		bool is_terminator(blitz::token const & token) const;
-		bool adjacent(blitz::token const & lhs, blitz::token const & rhs) const;
+		ast::location here(blitzllvm::frontend::token const & token) const;
+		ast::range covering(blitzllvm::frontend::token const & first) const;
+		void finish(ast::node& node, blitzllvm::frontend::token const & first) const;
+		blitzllvm::frontend::error error(blitzllvm::frontend::token const & token, std::string const & reason) const;
+		bool is_keyword(blitzllvm::frontend::token const & token, const char* keyword) const;
+		bool is_symbol(blitzllvm::frontend::token const & token, const char* symbol) const;
+		bool is_terminator(blitzllvm::frontend::token const & token) const;
+		bool adjacent(blitzllvm::frontend::token const & lhs, blitzllvm::frontend::token const & rhs) const;
 		void skip_empty();
 		void expect_keyword(const char* keyword);
 		void expect_symbol(const char* symbol);
@@ -123,7 +123,7 @@ namespace blitz {
 
 		// Statements
 		bool at_block_end() const;
-		bool starts_statement(blitz::token const & token) const;
+		bool starts_statement(blitzllvm::frontend::token const & token) const;
 		void parse_block(ast::block& into);
 		void parse_line(ast::block& into);
 		void parse_statement(ast::block& into);
@@ -148,15 +148,15 @@ namespace blitz {
 		void expect_block_end(const char* single, const char* first, const char* second);
 
 		// Suffix checks
-		void note_variable_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name);
-		void note_function_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name);
+		void note_variable_use(blitzllvm::frontend::token const & name, blitzllvm::frontend::types::type type, std::string const & struct_name);
+		void note_function_use(blitzllvm::frontend::token const & name, blitzllvm::frontend::types::type type, std::string const & struct_name);
 		void apply_suffix(slot& target, use const & by);
 		void resolve_suffixes();
 
 		// Expressions
-		blitz::types::type parse_type_suffix(blitz::token const & name, bool shaped = false);
+		blitzllvm::frontend::types::type parse_type_suffix(blitzllvm::frontend::token const & name, bool shaped = false);
 		/** If the tokens after the name are `:Void`. */
-		bool is_void_suffix(blitz::token const & name) const;
+		bool is_void_suffix(blitzllvm::frontend::token const & name) const;
 		std::vector<ast::expression_ptr> parse_arguments();
 		ast::expression_ptr parse_expression();
 		ast::expression_ptr parse_or();
@@ -170,8 +170,8 @@ namespace blitz {
 		ast::expression_ptr parse_unary_inner();
 		ast::expression_ptr parse_primary();
 		ast::expression_ptr parse_primary_inner();
-		ast::expression_ptr parse_postfix(ast::expression_ptr base, blitz::token const & first);
-		ast::expression_ptr parse_number(blitz::token const & token, bool negate);
-		ast::expression_ptr make_binary(blitz::token const & at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs);
+		ast::expression_ptr parse_postfix(ast::expression_ptr base, blitzllvm::frontend::token const & first);
+		ast::expression_ptr parse_number(blitzllvm::frontend::token const & token, bool negate);
+		ast::expression_ptr make_binary(blitzllvm::frontend::token const & at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs);
 	};
-} // namespace blitz
+} // namespace blitzllvm::frontend

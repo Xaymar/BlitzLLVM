@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-namespace blitz::utility {
+namespace blitzllvm::frontend::utility {
 	bool is_symbol(int code);
 
 	bool is_white_space(int code);
@@ -51,4 +51,4 @@ namespace blitz::utility {
 
 	/** The character as UTF-8. */
 	std::string utf8_encode(char32_t code);
-} // namespace blitz::utility
+} // namespace blitzllvm::frontend::utility

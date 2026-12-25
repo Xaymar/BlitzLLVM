@@ -21,7 +21,7 @@
 	#include <pthread.h>
 #endif
 
-namespace blitz::frontend::stack {
+namespace blitzllvm::frontend::stack {
 	// Large enough for hundreds of thousands of nested terms, small enough to be reserved on 32 bit systems too.
 	static constexpr size_t stack_size = (sizeof(void*) >= 8) ? (size_t(512) << 20) : (size_t(128) << 20);
 
@@ -31,9 +31,9 @@ namespace blitz::frontend::stack {
 		char** argv;
 		int result;
 	};
-} // namespace blitz::frontend::stack
+} // namespace blitzllvm::frontend::stack
 
-using namespace blitz::frontend::stack;
+using namespace blitzllvm::frontend::stack;
 
 #if defined(_WIN32)
 static DWORD WINAPI run_job(LPVOID data) {
@@ -42,7 +42,7 @@ static DWORD WINAPI run_job(LPVOID data) {
 	return 0;
 }
 
-int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
+int blitzllvm::frontend::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
 	job j{entry, argc, argv, 1};
 	HANDLE thread = CreateThread(nullptr, stack_size, run_job, &j, STACK_SIZE_PARAM_IS_A_RESOURCE, nullptr);
 	if (!thread) {
@@ -59,7 +59,7 @@ static void* run_job(void* data) {
 	return nullptr;
 }
 
-int blitz::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
+int blitzllvm::frontend::run_with_large_stack(int (*entry)(int, char**), int argc, char** argv) {
 	job j{entry, argc, argv, 1};
 	pthread_attr_t attributes;
 	pthread_t thread;

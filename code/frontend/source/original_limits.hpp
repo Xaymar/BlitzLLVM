@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	// Parameters that hold flags or a mode. BlitzLLVM gives values a meaning that the original ignored (2048 of the texture flags is sRGB, mode 2
 	// of CameraFogMode is exponential fog, ...), and a program from before can't have meant them, so only what the original knew is passed on.
 	// blitz-recompiler and compatibility mode both use this table, so the two can't drift apart.
@@ -40,4 +40,4 @@ namespace blitz {
 		}
 		return nullptr;
 	}
-} // namespace blitz
+} // namespace blitzllvm::frontend

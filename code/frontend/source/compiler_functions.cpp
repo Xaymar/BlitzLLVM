@@ -20,13 +20,13 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Functions and Program
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::compiler::begin_function() {
+void blitzllvm::frontend::compiler::begin_function() {
 	_body.str("");
 	_allocas.str("");
 	_locals.clear();
@@ -56,7 +56,7 @@ void blitz::compiler::begin_function() {
 	_copy_outs.clear();
 }
 
-void blitz::compiler::scope_begin(scope& sc) {
+void blitzllvm::frontend::compiler::scope_begin(scope& sc) {
 	sc.strbuf = _strbuf_top;
 	if (_terminated) {
 		sc.active = false; // Unreachable code does not need cleaning up.
@@ -67,7 +67,7 @@ void blitz::compiler::scope_begin(scope& sc) {
 	sc.before = _string_temps;
 }
 
-void blitz::compiler::scope_end(scope& sc) {
+void blitzllvm::frontend::compiler::scope_end(scope& sc) {
 	// The stack strings of the statement are done, the next statement uses their buffers again.
 	_strbuf_top = sc.strbuf;
 	if (!sc.active) {
@@ -100,7 +100,7 @@ void blitz::compiler::scope_end(scope& sc) {
 
 // Gives a variable, field or element a copy of the string and frees what it had before. An object is held instead, and the
 // one it held before let go.
-void blitz::compiler::store_value(address const & target, value const & v) {
+void blitzllvm::frontend::compiler::store_value(address const & target, value const & v) {
 	if (((target.type == type::STRUCT) && !target.sname.empty()) || (target.type == type::HANDLE)) {
 		// The counting is part of the program: the new object gets a holder, the old one loses its, and the runtime is only called
 		// when that was the last holder of a deleted object. The count is in flags (see bb_object): bit 0 deleted, holders from bit 2.
@@ -167,7 +167,7 @@ void blitz::compiler::store_value(address const & target, value const & v) {
 		return;
 	}
 	if (target.type != type::STRING) {
-		emit("store " + blitz::types::to_llvm(target.type) + " " + v.repr + ", ptr " + target.pointer + (target.element ? ", !tbaa !900004" : ""));
+		emit("store " + blitzllvm::frontend::types::to_llvm(target.type) + " " + v.repr + ", ptr " + target.pointer + (target.element ? ", !tbaa !900004" : ""));
 		return;
 	}
 	declare("bb_str_assign", "declare ptr @bb_str_assign(ptr, ptr)");
@@ -180,7 +180,7 @@ void blitz::compiler::store_value(address const & target, value const & v) {
 }
 
 // Finds the labels and Gosubs of a function (or the main program), and sets up what Gosub needs.
-void blitz::compiler::prepare_flow(ast::block const & block) {
+void blitzllvm::frontend::compiler::prepare_flow(ast::block const & block) {
 	std::vector<ast::for_statement const *> loops; // The For Each loops around the statements being walked.
 	// For forbid-loop-goto: every loop (For, For Each, While, Repeat) around each label and each Goto, outermost first.
 	std::vector<ast::statement const *> all_loops;
@@ -299,7 +299,7 @@ void blitz::compiler::prepare_flow(ast::block const & block) {
 // ran since then has been returned from, and the way from the label to the Return is a way through the graph. The graph has more
 // ways than the program can take (each If can go either way, each loop runs any number of times, each Gosub comes back), so a Return
 // gets every Gosub it can go back to, and maybe a few that it never does.
-void blitz::compiler::resolve_gosub_returns(ast::block const & block) {
+void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & block) {
 	_return_targets.clear();
 	_gosub_shared = false;
 	if (_gosubs.empty()) {
@@ -440,13 +440,13 @@ static std::string user_label(std::string const & name) {
 		if (isalnum(c) || (c == '_')) {
 			result += char(c);
 		} else {
-			result += blitz::format(".%02x", c);
+			result += blitzllvm::frontend::format(".%02x", c);
 		}
 	}
 	return result;
 }
 
-void blitz::compiler::gen_label(ast::label_statement const * node) {
+void blitzllvm::frontend::compiler::gen_label(ast::label_statement const * node) {
 	begin_label(user_label(node->name));
 	// A Goto can jump into a For Each loop from outside of it. The loop has to count then too, or Delete would free the object
 	// that the loop finds its next one through. Entering a loop that already counts does nothing.
@@ -456,7 +456,7 @@ void blitz::compiler::gen_label(ast::label_statement const * node) {
 	}
 }
 
-void blitz::compiler::gen_goto(ast::goto_statement const * node) {
+void blitzllvm::frontend::compiler::gen_goto(ast::goto_statement const * node) {
 	if (!_labels.count(lower(node->label))) {
 		throw err(node->where, "Label '" + node->label + "' does not exist in this function.");
 	}
@@ -474,7 +474,7 @@ void blitz::compiler::gen_goto(ast::goto_statement const * node) {
 	emit_terminator("br label %" + user_label(node->label));
 }
 
-void blitz::compiler::gen_gosub(ast::gosub_statement const * node) {
+void blitzllvm::frontend::compiler::gen_gosub(ast::gosub_statement const * node) {
 	if (!_labels.count(lower(node->label))) {
 		throw err(node->where, "Label '" + node->label + "' does not exist in this function.");
 	}
@@ -510,7 +510,7 @@ void blitz::compiler::gen_gosub(ast::gosub_statement const * node) {
 }
 
 // Return from a Gosub: jumps to the block behind the Gosub that was called last.
-void blitz::compiler::gen_gosub_return(ast::return_statement const * node) {
+void blitzllvm::frontend::compiler::gen_gosub_return(ast::return_statement const * node) {
 	auto depth = tmp();
 	auto any = tmp();
 	auto pop_l = label("return.pop");
@@ -526,7 +526,7 @@ void blitz::compiler::gen_gosub_return(ast::return_statement const * node) {
 		emit_terminator("ret i32 0");
 	} else {
 		// In a function, Return also means returning from the function itself.
-		auto llvm = blitz::types::to_llvm(_return_type);
+		auto llvm = blitzllvm::frontend::types::to_llvm(_return_type);
 		if (!_return_shape.empty()) {
 			emit(zero_memory(_ret_slot, shape_llvm(_return_type, _return_shape)));
 			emit_terminator("br label %" + _exit_label);
@@ -574,7 +574,7 @@ void blitz::compiler::gen_gosub_return(ast::return_statement const * node) {
 // With many Gosubs and Returns, the one block that every Return of a function jumps to, which goes on behind the Gosub that was called last. A switch over every
 // Gosub in each Return made the IR grow with Returns times Gosubs, and clang took minutes for a
 // program that used Gosub a lot.
-void blitz::compiler::gen_gosub_dispatch() {
+void blitzllvm::frontend::compiler::gen_gosub_dispatch() {
 	if (!_gosub_dispatch) {
 		return;
 	}
@@ -606,7 +606,7 @@ void blitz::compiler::gen_gosub_dispatch() {
 // The machine code of a switch that becomes a jump table is a jump through a register, and the back-end copies small blocks that end
 // in one into every block that jumps to them, so that each Return would get its own copy of the table again. Without jump tables the
 // switch is a tree of compares, which stays where it is. A Select that LLVM turns into a switch in such a function gets compares too.
-std::string blitz::compiler::gosub_attributes() const {
+std::string blitzllvm::frontend::compiler::gosub_attributes() const {
 	return (_gosub_stack.empty() || !_gosub_shared) ? std::string() : std::string(" \"no-jump-tables\"=\"true\"");
 }
 
@@ -622,7 +622,7 @@ static std::string linkage_name(std::string symbol) {
 
 // What the Return statements of a function without a type give is what its type should be: no Return that gives a value means Void, and Returns that all give the same
 // type mean that type. The warning that the function has no type was made earlier, and gets the type to write (or none if the Returns disagree) as its detail.
-void blitz::compiler::suggest_return_type(ast::function const & fn) {
+void blitzllvm::frontend::compiler::suggest_return_type(ast::function const & fn) {
 	std::string suffix;
 	// A Return without a value gives the 0 of the default Int, which is fine for a function that is an Int otherwise.
 	auto kinds = _return_kinds;
@@ -657,7 +657,7 @@ void blitz::compiler::suggest_return_type(ast::function const & fn) {
 	}
 }
 
-void blitz::compiler::gen_function(ast::function const & fn) {
+void blitzllvm::frontend::compiler::gen_function(ast::function const & fn) {
 	begin_function();
 	_in_main = false;
 	_return_type = fn.type;
@@ -680,7 +680,7 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 		if (!fn.parameters[idx].shape.empty() && (fn.parameters[idx].mode != ast::direction::IN)) {
 			throw err(fn.parameters[idx].where, "A vector or matrix can only be given as an In parameter.");
 		}
-		params += ((idx || !params.empty()) ? ", " : "") + (by_pointer ? std::string("ptr") : blitz::types::to_llvm(fn.parameters[idx].type)) + " %a" + std::to_string(idx);
+		params += ((idx || !params.empty()) ? ", " : "") + (by_pointer ? std::string("ptr") : blitzllvm::frontend::types::to_llvm(fn.parameters[idx].type)) + " %a" + std::to_string(idx);
 	}
 
 	std::string sp = di_begin_function(fn.name, linkage_name(info.symbol), fn.where, fn.type, lower(fn.struct_name), &fn.parameters, true);
@@ -689,7 +689,7 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 	_exit_label = label("fn.exit");
 	_ret_slot = fn.shape.empty() ? "%ret.slot" : "%ret";
 	if (!fn.is_void && fn.shape.empty()) {
-		_allocas << "  " << _ret_slot << " = alloca " << blitz::types::to_llvm(fn.type) << "\n";
+		_allocas << "  " << _ret_slot << " = alloca " << blitzllvm::frontend::types::to_llvm(fn.type) << "\n";
 	}
 	for (size_t idx = 0; idx < fn.parameters.size(); idx++) {
 		auto const & param = fn.parameters[idx];
@@ -712,7 +712,7 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 			// The function holds what it was given, so that it stays while the function runs.
 			store_value({var.pointer, param.type, lower(param.struct_name), 0, false}, value{"%a" + std::to_string(idx), param.type, lower(param.struct_name)});
 		} else {
-			emit("store " + blitz::types::to_llvm(param.type) + " %a" + std::to_string(idx) + ", ptr " + var.pointer);
+			emit("store " + blitzllvm::frontend::types::to_llvm(param.type) + " %a" + std::to_string(idx) + ", ptr " + var.pointer);
 		}
 	}
 	gen_block(fn.body);
@@ -724,7 +724,7 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 		if (!fn.shape.empty()) {
 			emit(zero_memory(_ret_slot, shape_llvm(fn.type, fn.shape)));
 		} else if (!fn.is_void) {
-			emit("store " + blitz::types::to_llvm(fn.type) + " " + zero(fn.type).repr + ", ptr " + _ret_slot);
+			emit("store " + blitzllvm::frontend::types::to_llvm(fn.type) + " " + zero(fn.type).repr + ", ptr " + _ret_slot);
 		}
 		emit_terminator("br label %" + _exit_label);
 	}
@@ -806,20 +806,20 @@ void blitz::compiler::gen_function(ast::function const & fn) {
 		emit_terminator("ret void");
 	} else {
 		auto result = tmp();
-		emit(result + " = load " + blitz::types::to_llvm(fn.type) + ", ptr " + _ret_slot);
-		emit_terminator("ret " + blitz::types::to_llvm(fn.type) + " " + result);
+		emit(result + " = load " + blitzllvm::frontend::types::to_llvm(fn.type) + ", ptr " + _ret_slot);
+		emit_terminator("ret " + blitzllvm::frontend::types::to_llvm(fn.type) + " " + result);
 	}
 
 	di_end_function();
-	_definitions << "define internal " << (fn.shape.empty() ? blitz::types::to_llvm(fn.type) : std::string("void")) << " " << info.symbol << "(" << params << ")" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
+	_definitions << "define internal " << (fn.shape.empty() ? blitzllvm::frontend::types::to_llvm(fn.type) : std::string("void")) << " " << info.symbol << "(" << params << ")" << gosub_attributes() << (sp.empty() ? "" : " !dbg " + sp) << " {\n"
 				 << "entry:\n"
 				 << stack_string_alloca() << _allocas.str() << _body.str() << "}\n\n";
 }
 
 // Starts an Out or InOut parameter: Out begins with its default value, InOut with what the caller has.
-void blitz::compiler::gen_reference_parameter(ast::parameter const & param, variable const & var, size_t idx) {
+void blitzllvm::frontend::compiler::gen_reference_parameter(ast::parameter const & param, variable const & var, size_t idx) {
 	auto arg = "%a" + std::to_string(idx);
-	auto llvm = blitz::types::to_llvm(param.type);
+	auto llvm = blitzllvm::frontend::types::to_llvm(param.type);
 	bool optional = (param.initial != nullptr);
 
 	auto set_default = [&] {
@@ -882,7 +882,7 @@ void blitz::compiler::gen_reference_parameter(ast::parameter const & param, vari
 }
 
 // Hands the Out and InOut parameters back to the variables of the caller.
-void blitz::compiler::gen_copy_outs() {
+void blitzllvm::frontend::compiler::gen_copy_outs() {
 	for (auto const & out : _copy_outs) {
 		std::string done;
 		if (out.optional) {
@@ -894,7 +894,7 @@ void blitz::compiler::gen_copy_outs() {
 			begin_label(store_l);
 		}
 		auto held = tmp();
-		emit(held + " = load " + blitz::types::to_llvm(out.type) + ", ptr " + out.local);
+		emit(held + " = load " + blitzllvm::frontend::types::to_llvm(out.type) + ", ptr " + out.local);
 		store_value(address{out.target, out.type, out.sname, 0, false}, value{held, out.type, out.sname});
 		if (out.optional) {
 			emit_terminator("br label %" + done);
@@ -903,9 +903,9 @@ void blitz::compiler::gen_copy_outs() {
 	}
 }
 
-namespace blitz::frontend::compiler_functions {
-	using blitz::compiler_detail::lower;
-	namespace ast = blitz::ast;
+namespace blitzllvm::frontend::compiler_functions {
+	using blitzllvm::frontend::compiler_detail::lower;
+	namespace ast = blitzllvm::frontend::ast;
 
 	// How far a function got with writing to an Out or InOut parameter. Unreachable is a state too, so that paths merge properly.
 	enum written : int { UNREACHABLE = 0, UNWRITTEN = 1, WRITTEN = 2 };
@@ -917,12 +917,12 @@ namespace blitz::frontend::compiler_functions {
 			return a;
 		return std::min(a, b);
 	}
-} // namespace blitz::frontend::compiler_functions
+} // namespace blitzllvm::frontend::compiler_functions
 
-using namespace blitz::frontend::compiler_functions;
+using namespace blitzllvm::frontend::compiler_functions;
 
 // Out parameters have to be written on every path that leaves the function, and InOut parameters should be.
-void blitz::compiler::check_written(ast::function const & fn) {
+void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 	for (auto const & param : fn.parameters) {
 		if (param.mode == ast::direction::IN) {
 			continue;
@@ -1094,7 +1094,7 @@ void blitz::compiler::check_written(ast::function const & fn) {
 	}
 }
 
-void blitz::compiler::gen_main(ast::program const & program) {
+void blitzllvm::frontend::compiler::gen_main(ast::program const & program) {
 	begin_function();
 	_in_main = true;
 	_return_type = type::INT32;

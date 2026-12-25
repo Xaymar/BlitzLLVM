@@ -19,13 +19,13 @@
 #include "parser_internal.hpp"
 #include "util.hpp"
 
-using namespace blitz::parser_detail;
+using namespace blitzllvm::frontend::parser_detail;
 
-blitz::parser::~parser() {}
+blitzllvm::frontend::parser::~parser() {}
 
-std::vector<std::filesystem::path> blitz::parser::default_include_dirs;
+std::vector<std::filesystem::path> blitzllvm::frontend::parser::default_include_dirs;
 
-blitz::parser::parser()
+blitzllvm::frontend::parser::parser()
 	: _file(),
 	  _file_ptr(),
 	  _tokens(),
@@ -37,7 +37,7 @@ blitz::parser::parser()
 	  _in_function(false),
 	  include_dirs(default_include_dirs) {}
 
-std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path file) {
+std::unique_ptr<blitzllvm::frontend::ast::program> blitzllvm::frontend::parser::parse(std::filesystem::path file) {
 	_program = std::make_unique<ast::program>();
 	_include_stack.clear();
 	_depth = 0;
@@ -62,48 +62,48 @@ std::unique_ptr<blitz::ast::program> blitz::parser::parse(std::filesystem::path 
 ////////////////////////////////////////////////////////////////////////////////
 // Suffix checks
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::parser::note_variable_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name) {
+void blitzllvm::frontend::parser::note_variable_use(blitzllvm::frontend::token const & name, blitzllvm::frontend::types::type type, std::string const & struct_name) {
 	// A name without a suffix only matters as a first use when it is assigned: `a = 1` makes an Int, `a# = 1` after it is the error.
-	bool defines = (type != blitz::types::type::UNKNOWN) || is_symbol(tk(), "=");
-	if ((type == blitz::types::type::UNKNOWN) && !defines) {
+	bool defines = (type != blitzllvm::frontend::types::type::UNKNOWN) || is_symbol(tk(), "=");
+	if ((type == blitzllvm::frontend::types::type::UNKNOWN) && !defines) {
 		return;
 	}
 	use by{name, type, struct_name, _file};
 	auto& scope = _in_function ? _function_slots : _main_slots;
 	if (auto found = scope.find(lower(name.text)); found != scope.end()) {
-		if (type != blitz::types::type::UNKNOWN) {
+		if (type != blitzllvm::frontend::types::type::UNKNOWN) {
 			apply_suffix(found->second, by);
 		}
 	} else {
 		_implicit_uses.push_back(implicit_use{_scope_id, by});
-		if (type != blitz::types::type::UNKNOWN) {
+		if (type != blitzllvm::frontend::types::type::UNKNOWN) {
 			// Maybe a Global, which can be declared further down.
 			_global_uses.push_back(std::move(by));
 		}
 	}
 }
 
-void blitz::parser::note_function_use(blitz::token const & name, blitz::types::type type, std::string const & struct_name) {
-	if (type != blitz::types::type::UNKNOWN) {
+void blitzllvm::frontend::parser::note_function_use(blitzllvm::frontend::token const & name, blitzllvm::frontend::types::type type, std::string const & struct_name) {
+	if (type != blitzllvm::frontend::types::type::UNKNOWN) {
 		_function_uses.push_back(use{name, type, struct_name, _file});
 	}
 }
 
-void blitz::parser::apply_suffix(slot& target, use const & by) {
+void blitzllvm::frontend::parser::apply_suffix(slot& target, use const & by) {
 	// A name declared without a type is an Int, a later use does not change that (the original reports "Variable type mismatch").
-	auto type = (*target.type == blitz::types::type::UNKNOWN) ? blitz::types::type::INT32 : *target.type;
-	if ((type == by.type) && ((by.type != blitz::types::type::STRUCT) || (lower(*target.struct_name) == lower(by.struct_name)))) {
+	auto type = (*target.type == blitzllvm::frontend::types::type::UNKNOWN) ? blitzllvm::frontend::types::type::INT32 : *target.type;
+	if ((type == by.type) && ((by.type != blitzllvm::frontend::types::type::STRUCT) || (lower(*target.struct_name) == lower(by.struct_name)))) {
 		return;
 	}
 	if (!_suffix_error) {
-		auto describe = [](blitz::types::type type, std::string const & struct_name) {
-			return (type == blitz::types::type::STRUCT) ? ("Object of type '" + struct_name + "'") : ("'" + blitz::types::to_string(type) + "'");
+		auto describe = [](blitzllvm::frontend::types::type type, std::string const & struct_name) {
+			return (type == blitzllvm::frontend::types::type::STRUCT) ? ("Object of type '" + struct_name + "'") : ("'" + blitzllvm::frontend::types::to_string(type) + "'");
 		};
-		_suffix_error = std::make_unique<blitz::error>(blitz::error(by.file, by.name.location, by.name.location, blitz::format("Type mismatch: '%s' is used as %s, but was defined as %s.", by.name.text.c_str(), describe(by.type, by.struct_name).c_str(), describe(type, *target.struct_name).c_str())));
+		_suffix_error = std::make_unique<blitzllvm::frontend::error>(blitzllvm::frontend::error(by.file, by.name.location, by.name.location, blitzllvm::frontend::format("Type mismatch: '%s' is used as %s, but was defined as %s.", by.name.text.c_str(), describe(by.type, by.struct_name).c_str(), describe(type, *target.struct_name).c_str())));
 	}
 }
 
-void blitz::parser::resolve_suffixes() {
+void blitzllvm::frontend::parser::resolve_suffixes() {
 	for (auto const & by : _global_uses) {
 		if (auto found = _global_slots.find(lower(by.name.text)); found != _global_slots.end()) {
 			apply_suffix(found->second, by);
@@ -115,15 +115,15 @@ void blitz::parser::resolve_suffixes() {
 		}
 	}
 	// A name that is not declared is a new variable, and the first use gives it the type. Names of Globals and of functions are no new variables.
-	std::map<std::pair<size_t, std::string>, std::pair<blitz::types::type, std::string>> first;
+	std::map<std::pair<size_t, std::string>, std::pair<blitzllvm::frontend::types::type, std::string>> first;
 	for (auto const & entry : _implicit_uses) {
 		auto key = lower(entry.by.name.text);
 		if (_global_slots.count(key) || _functions.count(key)) {
 			continue;
 		}
-		auto type = (entry.by.type == blitz::types::type::UNKNOWN) ? blitz::types::type::INT32 : entry.by.type;
+		auto type = (entry.by.type == blitzllvm::frontend::types::type::UNKNOWN) ? blitzllvm::frontend::types::type::INT32 : entry.by.type;
 		auto [found, inserted] = first.emplace(std::make_pair(entry.scope, key), std::make_pair(type, entry.by.struct_name));
-		if (!inserted && (entry.by.type != blitz::types::type::UNKNOWN)) {
+		if (!inserted && (entry.by.type != blitzllvm::frontend::types::type::UNKNOWN)) {
 			slot target{&found->second.first, &found->second.second};
 			apply_suffix(target, entry.by);
 		}
@@ -136,25 +136,25 @@ void blitz::parser::resolve_suffixes() {
 ////////////////////////////////////////////////////////////////////////////////
 // Token handling
 ////////////////////////////////////////////////////////////////////////////////
-blitz::token const & blitz::parser::tk(size_t offset) const {
+blitzllvm::frontend::token const & blitzllvm::frontend::parser::tk(size_t offset) const {
 	size_t idx = std::min(_pos + offset, _tokens.size() - 1); // The last token is always EndOfFile.
 	return _tokens[idx];
 }
 
-void blitz::parser::advance() {
+void blitzllvm::frontend::parser::advance() {
 	if (_pos < _tokens.size() - 1) {
 		_pos++;
 	}
 }
 
-blitz::ast::location blitz::parser::here(blitz::token const & token) const {
-	return ast::location{_file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitz::token::variant::STRING) ? 2 : 0)};
+blitzllvm::frontend::ast::location blitzllvm::frontend::parser::here(blitzllvm::frontend::token const & token) const {
+	return ast::location{_file_ptr, token.location.first, token.location.second, token.text.size() + ((token.type == blitzllvm::frontend::token::variant::STRING) ? 2 : 0)};
 }
 
 // From the start of the first token to the end of the last one that was read, which is not a line break.
-blitz::ast::range blitz::parser::covering(blitz::token const & first) const {
+blitzllvm::frontend::ast::range blitzllvm::frontend::parser::covering(blitzllvm::frontend::token const & first) const {
 	size_t last = _pos;
-	while ((last > 0) && ((_tokens[last - 1].type == blitz::token::variant::NEWLINE) || (_tokens[last - 1].type == blitz::token::variant::SEPARATOR))) {
+	while ((last > 0) && ((_tokens[last - 1].type == blitzllvm::frontend::token::variant::NEWLINE) || (_tokens[last - 1].type == blitzllvm::frontend::token::variant::SEPARATOR))) {
 		last--;
 	}
 	ast::range range;
@@ -167,50 +167,50 @@ blitz::ast::range blitz::parser::covering(blitz::token const & first) const {
 	}
 	auto const & end = _tokens[last - 1];
 	range.end_line = end.location.first;
-	range.end_column = end.location.second + end.text.size() + ((end.type == blitz::token::variant::STRING) ? 2 : 0);
+	range.end_column = end.location.second + end.text.size() + ((end.type == blitzllvm::frontend::token::variant::STRING) ? 2 : 0);
 	return range;
 }
 
-void blitz::parser::finish(ast::node& node, blitz::token const & first) const {
+void blitzllvm::frontend::parser::finish(ast::node& node, blitzllvm::frontend::token const & first) const {
 	node.covers = covering(first);
 }
 
-blitz::error blitz::parser::error(blitz::token const & token, std::string const & reason) const {
-	return blitz::error(_file, token.location, token.location, reason);
+blitzllvm::frontend::error blitzllvm::frontend::parser::error(blitzllvm::frontend::token const & token, std::string const & reason) const {
+	return blitzllvm::frontend::error(_file, token.location, token.location, reason);
 }
 
-bool blitz::parser::is_keyword(blitz::token const & token, const char* keyword) const {
-	return (token.type == blitz::token::variant::TEXT) && (lower(token.text) == keyword);
+bool blitzllvm::frontend::parser::is_keyword(blitzllvm::frontend::token const & token, const char* keyword) const {
+	return (token.type == blitzllvm::frontend::token::variant::TEXT) && (lower(token.text) == keyword);
 }
 
-bool blitz::parser::is_symbol(blitz::token const & token, const char* symbol) const {
-	return (token.type == blitz::token::variant::SYMBOL) && (token.text == symbol);
+bool blitzllvm::frontend::parser::is_symbol(blitzllvm::frontend::token const & token, const char* symbol) const {
+	return (token.type == blitzllvm::frontend::token::variant::SYMBOL) && (token.text == symbol);
 }
 
-bool blitz::parser::is_terminator(blitz::token const & token) const {
-	return (token.type == blitz::token::variant::NEWLINE) || (token.type == blitz::token::variant::SEPARATOR) || (token.type == blitz::token::variant::ENDOFFILE) || is_keyword(token, "else") || is_keyword(token, "elseif");
+bool blitzllvm::frontend::parser::is_terminator(blitzllvm::frontend::token const & token) const {
+	return (token.type == blitzllvm::frontend::token::variant::NEWLINE) || (token.type == blitzllvm::frontend::token::variant::SEPARATOR) || (token.type == blitzllvm::frontend::token::variant::ENDOFFILE) || is_keyword(token, "else") || is_keyword(token, "elseif");
 }
 
-bool blitz::parser::adjacent(blitz::token const & lhs, blitz::token const & rhs) const {
+bool blitzllvm::frontend::parser::adjacent(blitzllvm::frontend::token const & lhs, blitzllvm::frontend::token const & rhs) const {
 	return (lhs.location.first == rhs.location.first) && ((lhs.location.second + lhs.text.length()) == rhs.location.second);
 }
 
-void blitz::parser::skip_empty() {
-	while ((tk().type == blitz::token::variant::NEWLINE) || (tk().type == blitz::token::variant::SEPARATOR)) {
+void blitzllvm::frontend::parser::skip_empty() {
+	while ((tk().type == blitzllvm::frontend::token::variant::NEWLINE) || (tk().type == blitzllvm::frontend::token::variant::SEPARATOR)) {
 		advance();
 	}
 }
 
-void blitz::parser::expect_keyword(const char* keyword) {
+void blitzllvm::frontend::parser::expect_keyword(const char* keyword) {
 	if (!is_keyword(tk(), keyword)) {
-		throw error(tk(), blitz::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), keyword));
+		throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), keyword));
 	}
 	advance();
 }
 
-void blitz::parser::expect_symbol(const char* symbol) {
+void blitzllvm::frontend::parser::expect_symbol(const char* symbol) {
 	if (!is_symbol(tk(), symbol)) {
-		throw error(tk(), blitz::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), symbol));
+		throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), symbol));
 	}
 	advance();
 }
@@ -218,35 +218,35 @@ void blitz::parser::expect_symbol(const char* symbol) {
 ////////////////////////////////////////////////////////////////////////////////
 // Files
 ////////////////////////////////////////////////////////////////////////////////
-void blitz::parser::load(std::filesystem::path file) {
+void blitzllvm::frontend::parser::load(std::filesystem::path file) {
 	_file = file;
 	_file_ptr = std::make_shared<const std::filesystem::path>(file);
 	_tokens.clear();
 	_pos = 0;
 
-	blitz::lexer lex(file);
+	blitzllvm::frontend::lexer lex(file);
 	bool code_seen = false; // A statement came before, so a pragma is too late for the features.
 	while (true) {
 		auto token = lex.next();
-		if (token.type == blitz::token::variant::COMMENT) {
+		if (token.type == blitzllvm::frontend::token::variant::COMMENT) {
 			size_t known = _program->pragmas.size();
 			read_pragma(token, !code_seen);
 			// `encoding` changes how the strings after it are read, so the lexer has to know it right away. Too late or an unknown name
 			// does nothing here, the compiler warns about it.
 			for (size_t idx = known; idx < _program->pragmas.size(); idx++) {
 				auto const & p = _program->pragmas[idx];
-				blitz::source_encoding encoding;
-				if ((p.name == "encoding") && p.on && p.before_code && blitz::parse_source_encoding(p.value, encoding)) {
+				blitzllvm::frontend::source_encoding encoding;
+				if ((p.name == "encoding") && p.on && p.before_code && blitzllvm::frontend::parse_source_encoding(p.value, encoding)) {
 					lex.set_encoding(encoding);
 				}
 			}
 			continue;
 		}
-		if ((token.type != blitz::token::variant::NEWLINE) && (token.type != blitz::token::variant::ENDOFFILE)) {
+		if ((token.type != blitzllvm::frontend::token::variant::NEWLINE) && (token.type != blitzllvm::frontend::token::variant::ENDOFFILE)) {
 			code_seen = true;
 		}
 		_tokens.push_back(token);
-		if (token.type == blitz::token::variant::ENDOFFILE) {
+		if (token.type == blitzllvm::frontend::token::variant::ENDOFFILE) {
 			break;
 		}
 	}
@@ -254,7 +254,7 @@ void blitz::parser::load(std::filesystem::path file) {
 
 // A comment `;#pragma name no-name, name ; comment` (the lexer drops the `;`). `;#` followed by anything else is an ordinary
 // comment, so `;#1` or `;#Region` stay comments. The names are only collected here, the compiler decides what they mean.
-void blitz::parser::read_pragma(blitz::token const & comment, bool before_code) {
+void blitzllvm::frontend::parser::read_pragma(blitzllvm::frontend::token const & comment, bool before_code) {
 	static const std::string directive = "#pragma";
 	std::string const & text = comment.text;
 	if ((text.size() < directive.size()) || (lower(text.substr(0, directive.size())) != directive)) {
@@ -369,11 +369,11 @@ void blitz::parser::read_pragma(blitz::token const & comment, bool before_code) 
 	}
 }
 
-void blitz::parser::parse_file(std::filesystem::path file, ast::block& into) {
+void blitzllvm::frontend::parser::parse_file(std::filesystem::path file, ast::block& into) {
 	std::error_code ec;
 	auto canonical = std::filesystem::weakly_canonical(file, ec);
 	if (std::find(_include_stack.begin(), _include_stack.end(), canonical) != _include_stack.end()) {
-		throw blitz::error(_file, {0, 0}, {0, 0}, blitz::format("Recursive include of '%s'.", file.lexically_normal().generic_string().c_str()));
+		throw blitzllvm::frontend::error(_file, {0, 0}, {0, 0}, blitzllvm::frontend::format("Recursive include of '%s'.", file.lexically_normal().generic_string().c_str()));
 	}
 	_include_stack.push_back(canonical);
 	_included.insert(canonical);
@@ -409,17 +409,17 @@ void blitz::parser::parse_file(std::filesystem::path file, ast::block& into) {
 	}
 	while (true) {
 		skip_empty();
-		if (tk().type == blitz::token::variant::ENDOFFILE) {
+		if (tk().type == blitzllvm::frontend::token::variant::ENDOFFILE) {
 			break;
 		}
 		if (at_block_end()) {
-			throw error(tk(), blitz::format("Unexpected %s.", tk().to_string().c_str()));
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s.", tk().to_string().c_str()));
 		}
 		parse_statement(into);
-		if ((tk().type == blitz::token::variant::NEWLINE) || (tk().type == blitz::token::variant::SEPARATOR)) {
+		if ((tk().type == blitzllvm::frontend::token::variant::NEWLINE) || (tk().type == blitzllvm::frontend::token::variant::SEPARATOR)) {
 			advance();
-		} else if (!starts_statement(tk()) && (tk().type != blitz::token::variant::ENDOFFILE)) {
-			throw error(tk(), blitz::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
+		} else if (!starts_statement(tk()) && (tk().type != blitzllvm::frontend::token::variant::ENDOFFILE)) {
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
 		}
 	}
 

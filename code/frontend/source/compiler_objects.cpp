@@ -17,13 +17,13 @@
 #include "compiler_internal.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Objects, fields and addresses
 ////////////////////////////////////////////////////////////////////////////////
-bool blitz::compiler::fold_int(ast::expression const * expr, int64_t& out) {
+bool blitzllvm::frontend::compiler::fold_int(ast::expression const * expr, int64_t& out) {
 	if (auto l = dynamic_cast<ast::literal const *>(expr)) {
 		if (l->kind == ast::literal::variant::INTEGER) {
 			out = l->i;
@@ -83,7 +83,7 @@ bool blitz::compiler::fold_int(ast::expression const * expr, int64_t& out) {
 	return false;
 }
 
-blitz::compiler::type_info& blitz::compiler::need_type(std::string const & name, ast::location const & where) {
+blitzllvm::frontend::compiler::type_info& blitzllvm::frontend::compiler::need_type(std::string const & name, ast::location const & where) {
 	auto it = _types.find(lower(name));
 	if (it == _types.end()) {
 		throw err(where, "Unknown type '" + name + "'.");
@@ -91,7 +91,7 @@ blitz::compiler::type_info& blitz::compiler::need_type(std::string const & name,
 	return it->second;
 }
 
-void blitz::compiler::register_types(ast::program const & program) {
+void blitzllvm::frontend::compiler::register_types(ast::program const & program) {
 	// First make all types known, as fields can refer to types that are defined later.
 	for (auto const & decl : program.types) {
 		auto key = lower(decl->name);
@@ -147,11 +147,11 @@ void blitz::compiler::register_types(ast::program const & program) {
 			}
 			{
 				// The size of the object, as LLVM lays it out: every member aligned to its own size.
-				uint64_t one = ((f.type == type::STRING) || (f.type == type::STRUCT) || (f.type == type::HANDLE)) ? 8 : std::max<uint64_t>(1, blitz::types::bits(f.type) / 8);
+				uint64_t one = ((f.type == type::STRING) || (f.type == type::STRUCT) || (f.type == type::HANDLE)) ? 8 : std::max<uint64_t>(1, blitzllvm::frontend::types::bits(f.type) / 8);
 				uint64_t many = !field.shape.empty() ? shape_total(field.shape) : (field.count ? field.count : 1);
 				info.bytes = (info.bytes + one - 1) / one * one + one * many;
 			}
-			members += ", " + (!field.shape.empty() ? "[" + std::to_string(shape_total(field.shape)) + " x " + blitz::types::to_llvm(f.type) + "]" : (field.count ? "[" + std::to_string(field.count) + " x " + blitz::types::to_llvm(f.type) + "]" : blitz::types::to_llvm(f.type)));
+			members += ", " + (!field.shape.empty() ? "[" + std::to_string(shape_total(field.shape)) + " x " + blitzllvm::frontend::types::to_llvm(f.type) + "]" : (field.count ? "[" + std::to_string(field.count) + " x " + blitzllvm::frontend::types::to_llvm(f.type) + "]" : blitzllvm::frontend::types::to_llvm(f.type)));
 			info.fields.push_back(field);
 		}
 		_constants << info.llvm << " = type { " << members << " }\n";
@@ -193,7 +193,7 @@ void blitz::compiler::register_types(ast::program const & program) {
 	}
 }
 
-blitz::compiler::address blitz::compiler::gen_address(ast::expression const * expr, bool write) {
+blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::gen_address(ast::expression const * expr, bool write) {
 	if (auto r = dynamic_cast<ast::reference const *>(expr)) {
 		variable* var = find(r->name);
 		if (!var) {
@@ -266,7 +266,7 @@ blitz::compiler::address blitz::compiler::gen_address(ast::expression const * ex
 			auto p = tmp();
 			emit(wide + " = sext i32 " + index.repr + " to i64");
 			emit(offset + " = mul i64 " + wide + ", " + std::to_string(shape_total(rest)));
-			emit(p + " = getelementptr inbounds " + blitz::types::to_llvm(base.type) + ", ptr " + base.pointer + ", i64 " + offset);
+			emit(p + " = getelementptr inbounds " + blitzllvm::frontend::types::to_llvm(base.type) + ", ptr " + base.pointer + ", i64 " + offset);
 			address result{p, base.type, std::string(), 0, base.constant};
 			result.shape = rest;
 			result.need = (dynamic_cast<ast::reference const *>(i->base.get()) != nullptr) ? _needs[i->index.get()] : compiler_detail::pair_need(_needs[i->index.get()], base.need);
@@ -284,7 +284,7 @@ blitz::compiler::address blitz::compiler::gen_address(ast::expression const * ex
 						 index, {std::to_string(base.count), type::INT32}
 		});
 		auto p = tmp();
-		emit(p + " = getelementptr inbounds [" + std::to_string(base.count) + " x " + blitz::types::to_llvm(base.type) + "], ptr " + base.pointer + ", i32 0, i32 " + index.repr);
+		emit(p + " = getelementptr inbounds [" + std::to_string(base.count) + " x " + blitzllvm::frontend::types::to_llvm(base.type) + "], ptr " + base.pointer + ", i32 0, i32 " + index.repr);
 		address result{p, base.type, base.sname, 0, base.constant};
 		result.need = (dynamic_cast<ast::reference const *>(i->base.get()) != nullptr) ? _needs[i->index.get()] : compiler_detail::pair_need(_needs[i->index.get()], base.need);
 		return result;
@@ -294,7 +294,7 @@ blitz::compiler::address blitz::compiler::gen_address(ast::expression const * ex
 
 // `Name#[1]`: the original takes the suffix as the type of the whole Blitz array, which is no Float, and fails with "Variable
 // type mismatch". The suffix only belongs where the array is declared (Local Name#[5]).
-void blitz::compiler::warn_array_suffix(ast::reference const * r, ast::location const & bracket) {
+void blitzllvm::frontend::compiler::warn_array_suffix(ast::reference const * r, ast::location const & bracket) {
 	auto key = (r->where.file ? r->where.file->generic_string() : std::string()) + ":" + std::to_string(r->where.line) + ":" + std::to_string(r->where.column);
 	if (!_array_suffixes.insert(key).second) {
 		return;
@@ -314,7 +314,7 @@ void blitz::compiler::warn_array_suffix(ast::reference const * r, ast::location 
 }
 
 // Where the field of an object (or the component of a vector) is.
-blitz::compiler::address blitz::compiler::field_address(value const & object, ast::field_access const * f) {
+blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::field_address(value const & object, ast::field_access const * f) {
 	if (!object.shape.empty()) {
 		return component_address(object, f);
 	}
@@ -347,9 +347,9 @@ blitz::compiler::address blitz::compiler::field_address(value const & object, as
 	throw err(f->where, "Type '" + info.name + "' has no field '" + f->name + "'.");
 }
 
-blitz::compiler::value blitz::compiler::load_address(address const & addr) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::load_address(address const & addr) {
 	if (addr.count) {
-		throw blitz::error(std::filesystem::path(), {0, 0}, {0, 0}, "An array can only be used with an index.");
+		throw blitzllvm::frontend::error(std::filesystem::path(), {0, 0}, {0, 0}, "An array can only be used with an index.");
 	}
 	if (!addr.shape.empty()) {
 		// A vector or matrix stays where it is, what is done with it works on its memory.
@@ -358,11 +358,11 @@ blitz::compiler::value blitz::compiler::load_address(address const & addr) {
 		return aggregate;
 	}
 	auto r = tmp();
-	emit(r + " = load " + blitz::types::to_llvm(addr.type) + ", ptr " + addr.pointer + (addr.element ? ", !tbaa !900004" : ""));
+	emit(r + " = load " + blitzllvm::frontend::types::to_llvm(addr.type) + ", ptr " + addr.pointer + (addr.element ? ", !tbaa !900004" : ""));
 	return {r, addr.type, addr.sname};
 }
 
-blitz::compiler::value blitz::compiler::gen_field(ast::field_access const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_field(ast::field_access const * node) {
 	auto name = lower(node->name);
 	bool several = (name.size() > 1) && (name.size() <= 4) && (name.find_first_not_of("xyzwrgba") == std::string::npos);
 	if (several) {
@@ -390,14 +390,14 @@ blitz::compiler::value blitz::compiler::gen_field(ast::field_access const * node
 	return loaded;
 }
 
-blitz::compiler::value blitz::compiler::gen_index(ast::index_access const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_index(ast::index_access const * node) {
 	auto addr = gen_address(node);
 	auto loaded = load_address(addr);
 	loaded.need = addr.need;
 	return loaded;
 }
 
-blitz::compiler::value blitz::compiler::gen_new(ast::new_object const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_new(ast::new_object const * node) {
 	auto& info = need_type(node->type_name, node->where);
 	// With --field-defaults the default values are worked out first, from the top field down, so nothing they call can delete the
 	// object before it is filled in. They only see Globals and Consts, wherever the New is.
@@ -452,7 +452,7 @@ blitz::compiler::value blitz::compiler::gen_new(ast::new_object const * node) {
 	return object;
 }
 
-blitz::compiler::value blitz::compiler::gen_list_end(ast::list_end const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_list_end(ast::list_end const * node) {
 	auto& info = need_type(node->type_name, node->where);
 	auto object = call_runtime(node->last ? "bb_list_last" : "bb_list_first", type::STRUCT,
 							   {
@@ -462,7 +462,7 @@ blitz::compiler::value blitz::compiler::gen_list_end(ast::list_end const * node)
 	return object;
 }
 
-blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_neighbor(ast::list_neighbor const * node) {
 	auto object = gen(node->object.get());
 	if (object.type != type::STRUCT) {
 		throw err(node->where, "Before and After need an object.");
@@ -491,7 +491,7 @@ blitz::compiler::value blitz::compiler::gen_neighbor(ast::list_neighbor const * 
 // Asks the CPU to bring the object into the cache, for a loop that walks a list: the objects of a list are wherever they were made,
 // so the hardware prefetcher can't guess the next one, and every object would be a cache miss. A prefetch never faults, so the
 // object may be Null or deleted. Gives the instructions that ask for every 64 byte line the object may cover, up to four.
-std::vector<std::string> blitz::compiler::prefetch_object(std::string const & object, type_info const & info) {
+std::vector<std::string> blitzllvm::frontend::compiler::prefetch_object(std::string const & object, type_info const & info) {
 	declare("llvm.prefetch.p0", "declare void @llvm.prefetch.p0(ptr nocapture readonly, i32 immarg, i32 immarg, i32 immarg)");
 	std::vector<uint64_t> offsets;
 	for (uint64_t offset = 0; (offset < info.bytes) && (offsets.size() < 3); offset += 64) {
@@ -512,7 +512,7 @@ std::vector<std::string> blitz::compiler::prefetch_object(std::string const & ob
 	return lines;
 }
 
-blitz::compiler::value blitz::compiler::gen_from_handle(ast::object_from_handle const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_from_handle(ast::object_from_handle const * node) {
 	auto& info = need_type(node->type_name, node->where);
 	auto handle = convert(gen(node->handle.get()), type::INT32, node->handle->where, true, std::string(), &node->handle->covers);
 	auto result = call_runtime("bb_object_from_handle", type::STRUCT,
@@ -543,7 +543,7 @@ static bool each_body_calls(std::string const & code, size_t offset) {
 	return false;
 }
 
-void blitz::compiler::gen_for_each(ast::for_statement const * node) {
+void blitzllvm::frontend::compiler::gen_for_each(ast::for_statement const * node) {
 	auto& info = need_type(node->each_type, node->where);
 	auto var = lookup(node->variable->name, type::STRUCT, node->variable->where, node->each_type);
 	if ((var.type != type::STRUCT) || (var.sname != lower(info.name))) {
@@ -620,7 +620,7 @@ void blitz::compiler::gen_for_each(ast::for_statement const * node) {
 	emit("call void @bb_loop_leave(ptr " + info.list + ", ptr " + flag + ")");
 }
 
-void blitz::compiler::gen_delete(ast::delete_statement const * node) {
+void blitzllvm::frontend::compiler::gen_delete(ast::delete_statement const * node) {
 	if (!node->each_type.empty()) {
 		auto& info = need_type(node->each_type, node->where);
 		call_runtime("bb_list_clear", type::UNKNOWN,
@@ -661,11 +661,11 @@ void blitz::compiler::gen_delete(ast::delete_statement const * node) {
 	}
 }
 
-void blitz::compiler::gen_insert(ast::insert_statement const * node) {
+void blitzllvm::frontend::compiler::gen_insert(ast::insert_statement const * node) {
 	gen_insert_object(node->object.get(), node->other.get(), node->after, node->where);
 }
 
-blitz::compiler::value blitz::compiler::gen_insert_object(ast::expression const * object_expr, ast::expression const * other_expr, bool after, ast::location const & where) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_insert_object(ast::expression const * object_expr, ast::expression const * other_expr, bool after, ast::location const & where) {
 	auto object = gen(object_expr);
 	auto other = gen(other_expr);
 	if ((object.type != type::STRUCT) || (other.type != type::STRUCT)) {

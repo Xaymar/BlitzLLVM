@@ -20,9 +20,9 @@
 #include "parser_internal.hpp"
 #include "util.hpp"
 
-using namespace blitz::parser_detail;
+using namespace blitzllvm::frontend::parser_detail;
 
-void blitz::parser::parse_function() {
+void blitzllvm::frontend::parser::parse_function() {
 	auto first = tk();
 	if (_depth != 0) {
 		throw error(first, "Functions can't be defined inside of other blocks.");
@@ -30,8 +30,8 @@ void blitz::parser::parse_function() {
 	advance();
 
 	auto name = tk();
-	if ((name.type != blitz::token::variant::TEXT) || reserved.count(lower(name.text))) {
-		throw error(name, blitz::format("Unexpected %s, expected a function name.", name.to_string().c_str()));
+	if ((name.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(name.text))) {
+		throw error(name, blitzllvm::frontend::format("Unexpected %s, expected a function name.", name.to_string().c_str()));
 	}
 	advance();
 
@@ -53,10 +53,10 @@ void blitz::parser::parse_function() {
 	fn->struct_name = _struct_name;
 	_functions.emplace(lower(fn->name), slot{&fn->type, &fn->struct_name});
 	if (fn->is_void) {
-		fn->type = blitz::types::type::UNKNOWN;
+		fn->type = blitzllvm::frontend::types::type::UNKNOWN;
 		fn->typed = true;
-	} else if (fn->type == blitz::types::type::UNKNOWN) {
-		fn->type = blitz::types::type::INT32;
+	} else if (fn->type == blitzllvm::frontend::types::type::UNKNOWN) {
+		fn->type = blitzllvm::frontend::types::type::INT32;
 	} else {
 		fn->typed = true;
 	}
@@ -68,8 +68,8 @@ void blitz::parser::parse_function() {
 			auto mode = ast::direction::IN;
 			{
 				auto word = lower(tk().text);
-				bool word_first = (tk().type == blitz::token::variant::TEXT) && ((word == "in") || (word == "out") || (word == "inout"));
-				bool name_next = (tk(1).type == blitz::token::variant::TEXT) && !reserved.count(lower(tk(1).text));
+				bool word_first = (tk().type == blitzllvm::frontend::token::variant::TEXT) && ((word == "in") || (word == "out") || (word == "inout"));
+				bool name_next = (tk(1).type == blitzllvm::frontend::token::variant::TEXT) && !reserved.count(lower(tk(1).text));
 				if (word_first && name_next) {
 					mode = (word == "in") ? ast::direction::IN : ((word == "out") ? ast::direction::OUT : ast::direction::INOUT);
 					_program->language_extensions.push_back({here(tk()), "The parameter mode '" + tk().text + "'"});
@@ -77,8 +77,8 @@ void blitz::parser::parse_function() {
 				}
 			}
 			auto pname = tk();
-			if ((pname.type != blitz::token::variant::TEXT) || reserved.count(lower(pname.text))) {
-				throw error(pname, blitz::format("Unexpected %s, expected a parameter name.", pname.to_string().c_str()));
+			if ((pname.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(pname.text))) {
+				throw error(pname, blitzllvm::frontend::format("Unexpected %s, expected a parameter name.", pname.to_string().c_str()));
 			}
 			advance();
 			if (is_void_suffix(pname)) {
@@ -92,9 +92,9 @@ void blitz::parser::parse_function() {
 			param.type = parse_type_suffix(pname, true);
 			param.shape = _shape;
 			param.struct_name = _struct_name;
-			param.typed = (param.type != blitz::types::type::UNKNOWN);
-			if (param.type == blitz::types::type::UNKNOWN) {
-				param.type = blitz::types::type::INT32;
+			param.typed = (param.type != blitzllvm::frontend::types::type::UNKNOWN);
+			if (param.type == blitzllvm::frontend::types::type::UNKNOWN) {
+				param.type = blitzllvm::frontend::types::type::INT32;
 			}
 			if (is_symbol(tk(), "=")) {
 				advance();
@@ -128,7 +128,7 @@ void blitz::parser::parse_function() {
 	_program->functions.push_back(std::move(fn));
 }
 
-namespace blitz::frontend::parser_declarations {
+namespace blitzllvm::frontend::parser_declarations {
 	// Windows opens a device for these names in any folder, with any extension (`COM1.bb`, `nul.txt`), which can block the compiler or
 	// send data to real hardware. They are never a file that can be included.
 	/** The path as UTF-8. Not string(), which throws on Windows for characters outside of its code page. */
@@ -156,16 +156,16 @@ namespace blitz::frontend::parser_declarations {
 		}
 		return false;
 	}
-} // namespace blitz::frontend::parser_declarations
+} // namespace blitzllvm::frontend::parser_declarations
 
-using namespace blitz::frontend::parser_declarations;
+using namespace blitzllvm::frontend::parser_declarations;
 
-std::filesystem::path blitz::parser::find_include(std::string const & name, std::filesystem::path const & from_dir, std::filesystem::path const & root_dir, std::vector<std::filesystem::path> const & include_dirs, std::string& why, bool utf8) {
+std::filesystem::path blitzllvm::frontend::parser::find_include(std::string const & name, std::filesystem::path const & from_dir, std::filesystem::path const & root_dir, std::vector<std::filesystem::path> const & include_dirs, std::string& why, bool utf8) {
 	// The name is in the encoding of the file that includes: UTF-8, or else the code page of names (program_name_to_utf8). Both
 	// are made into a path from UTF-8: a std::string path is read in the code page of the process on Windows, which throws for a
 	// byte that isn't valid there (ß in a file saved as Windows-1252, where Windows is set to UTF-8), and as UTF-8 elsewhere.
 	auto make_path = [utf8](std::string const & text) {
-		std::string name = utf8 ? text : blitz::utility::program_name_to_utf8(text);
+		std::string name = utf8 ? text : blitzllvm::frontend::utility::program_name_to_utf8(text);
 		return std::filesystem::path(std::u8string(name.begin(), name.end()));
 	};
 	// Includes are relative to the file that includes them.
@@ -176,7 +176,7 @@ std::filesystem::path blitz::parser::find_include(std::string const & name, std:
 	bool shipped = (text.size() >= 2) && (text.front() == '<') && (text.back() == '>');
 	for (auto const & part : (shipped ? make_path(text.substr(1, text.size() - 2)) : target).relative_path()) {
 		if (is_device_name(part)) {
-			why = blitz::format("Can't include '%s': '%s' is the name of a Windows device, not of a file.", name.c_str(), utf8_text(part).c_str());
+			why = blitzllvm::frontend::format("Can't include '%s': '%s' is the name of a Windows device, not of a file.", name.c_str(), utf8_text(part).c_str());
 			return {};
 		}
 	}
@@ -190,7 +190,7 @@ std::filesystem::path blitz::parser::find_include(std::string const & name, std:
 			valid = valid && (part != "..");
 		}
 		if (!valid) {
-			why = blitz::format("'%s' is not a name of a shipped include: it can't be empty, absolute or contain '..'.", name.c_str());
+			why = blitzllvm::frontend::format("'%s' is not a name of a shipped include: it can't be empty, absolute or contain '..'.", name.c_str());
 			return {};
 		}
 		std::string looked;
@@ -201,7 +201,7 @@ std::filesystem::path blitz::parser::find_include(std::string const & name, std:
 			}
 			looked += (looked.empty() ? "" : ", ") + dir.generic_string();
 		}
-		why = looked.empty() ? blitz::format("Shipped include '%s' not found: there is no include directory (use -I or BLITZLLVM_INCLUDE).", name.c_str()) : blitz::format("Shipped include '%s' does not exist (looked in %s).", name.c_str(), looked.c_str());
+		why = looked.empty() ? blitzllvm::frontend::format("Shipped include '%s' not found: there is no include directory (use -I or BLITZLLVM_INCLUDE).", name.c_str()) : blitzllvm::frontend::format("Shipped include '%s' does not exist (looked in %s).", name.c_str(), looked.c_str());
 		return {};
 	}
 	if (target.is_relative()) {
@@ -211,21 +211,21 @@ std::filesystem::path blitz::parser::find_include(std::string const & name, std:
 	}
 	target = find_file(target);
 	if (!std::filesystem::exists(target)) {
-		why = blitz::format("Included file '%s' does not exist.", name.c_str());
+		why = blitzllvm::frontend::format("Included file '%s' does not exist.", name.c_str());
 		return {};
 	}
 	if (!std::filesystem::is_regular_file(target)) {
-		why = blitz::format("Can't include '%s': it is not a file.", name.c_str());
+		why = blitzllvm::frontend::format("Can't include '%s': it is not a file.", name.c_str());
 		return {};
 	}
 	return target;
 }
 
-void blitz::parser::parse_include(ast::block& into) {
+void blitzllvm::frontend::parser::parse_include(ast::block& into) {
 	advance();
 	auto file_tk = tk();
-	if (file_tk.type != blitz::token::variant::STRING) {
-		throw error(file_tk, blitz::format("Unexpected %s, expected a file name in quotes.", file_tk.to_string().c_str()));
+	if (file_tk.type != blitzllvm::frontend::token::variant::STRING) {
+		throw error(file_tk, blitzllvm::frontend::format("Unexpected %s, expected a file name in quotes.", file_tk.to_string().c_str()));
 	}
 	advance();
 	if ((file_tk.text.size() >= 2) && (file_tk.text.front() == '<') && (file_tk.text.back() == '>')) {
@@ -247,7 +247,7 @@ void blitz::parser::parse_include(ast::block& into) {
 	_program->includes.push_back(ast::include{here(file_tk), target});
 }
 
-std::filesystem::path blitz::parser::installed_include_dir(std::filesystem::path const & bin_dir) {
+std::filesystem::path blitzllvm::frontend::parser::installed_include_dir(std::filesystem::path const & bin_dir) {
 	if (const char* env = std::getenv("BLITZLLVM_INCLUDE"); env && *env) {
 		return env;
 	}
@@ -261,7 +261,7 @@ std::filesystem::path blitz::parser::installed_include_dir(std::filesystem::path
 	return {};
 }
 
-void blitz::parser::parse_type_decl() {
+void blitzllvm::frontend::parser::parse_type_decl() {
 	auto first = tk();
 	if (_depth != 0) {
 		throw error(first, "Types can't be defined inside of other blocks.");
@@ -269,8 +269,8 @@ void blitz::parser::parse_type_decl() {
 	advance();
 
 	auto name = tk();
-	if ((name.type != blitz::token::variant::TEXT) || reserved.count(lower(name.text))) {
-		throw error(name, blitz::format("Unexpected %s, expected a type name.", name.to_string().c_str()));
+	if ((name.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(name.text))) {
+		throw error(name, blitzllvm::frontend::format("Unexpected %s, expected a type name.", name.to_string().c_str()));
 	}
 	advance();
 
@@ -288,14 +288,14 @@ void blitz::parser::parse_type_decl() {
 			advance();
 			break;
 		} else if (!is_keyword(tk(), "field")) {
-			throw error(tk(), blitz::format("Unexpected %s, expected 'Field' or 'End Type'.", tk().to_string().c_str()));
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected 'Field' or 'End Type'.", tk().to_string().c_str()));
 		}
 		advance();
 
 		while (true) {
 			auto fname = tk();
-			if (fname.type != blitz::token::variant::TEXT) {
-				throw error(fname, blitz::format("Unexpected %s, expected a field name.", fname.to_string().c_str()));
+			if (fname.type != blitzllvm::frontend::token::variant::TEXT) {
+				throw error(fname, blitzllvm::frontend::format("Unexpected %s, expected a field name.", fname.to_string().c_str()));
 			}
 			advance();
 			if (is_void_suffix(fname)) {
@@ -308,9 +308,9 @@ void blitz::parser::parse_type_decl() {
 			field.type = parse_type_suffix(fname, true);
 			field.shape = _shape;
 			field.struct_name = _struct_name;
-			field.typed = (field.type != blitz::types::type::UNKNOWN);
-			if (field.type == blitz::types::type::UNKNOWN) {
-				field.type = blitz::types::type::INT32;
+			field.typed = (field.type != blitzllvm::frontend::types::type::UNKNOWN);
+			if (field.type == blitzllvm::frontend::types::type::UNKNOWN) {
+				field.type = blitzllvm::frontend::types::type::INT32;
 			}
 			if (is_symbol(tk(), "[")) {
 				if (!field.shape.empty()) {
@@ -337,7 +337,7 @@ void blitz::parser::parse_type_decl() {
 	_program->types.push_back(std::move(decl));
 }
 
-void blitz::parser::parse_dim(ast::block& into) {
+void blitzllvm::frontend::parser::parse_dim(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -345,8 +345,8 @@ void blitz::parser::parse_dim(ast::block& into) {
 	node->where = here(first);
 	while (true) {
 		auto name = tk();
-		if ((name.type != blitz::token::variant::TEXT) || reserved.count(lower(name.text))) {
-			throw error(name, blitz::format("Unexpected %s, expected an array name.", name.to_string().c_str()));
+		if ((name.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(name.text))) {
+			throw error(name, blitzllvm::frontend::format("Unexpected %s, expected an array name.", name.to_string().c_str()));
 		}
 		advance();
 
@@ -379,7 +379,7 @@ void blitz::parser::parse_dim(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_delete(ast::block& into) {
+void blitzllvm::frontend::parser::parse_delete(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -388,8 +388,8 @@ void blitz::parser::parse_delete(ast::block& into) {
 	if (is_keyword(tk(), "each")) {
 		advance();
 		auto type_tk = tk();
-		if (type_tk.type != blitz::token::variant::TEXT) {
-			throw error(type_tk, blitz::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
+		if (type_tk.type != blitzllvm::frontend::token::variant::TEXT) {
+			throw error(type_tk, blitzllvm::frontend::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
 		}
 		advance();
 		node->each_type = type_tk.text;
@@ -399,7 +399,7 @@ void blitz::parser::parse_delete(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_insert(ast::block& into) {
+void blitzllvm::frontend::parser::parse_insert(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -411,14 +411,14 @@ void blitz::parser::parse_insert(ast::block& into) {
 	} else if (is_keyword(tk(), "after")) {
 		node->after = true;
 	} else {
-		throw error(tk(), blitz::format("Unexpected %s, expected 'Before' or 'After'.", tk().to_string().c_str()));
+		throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected 'Before' or 'After'.", tk().to_string().c_str()));
 	}
 	advance();
 	node->other = parse_unary();
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_identifier_statement(ast::block& into) {
+void blitzllvm::frontend::parser::parse_identifier_statement(ast::block& into) {
 	auto name = tk();
 	size_t start = _pos;
 
@@ -459,7 +459,7 @@ void blitz::parser::parse_identifier_statement(ast::block& into) {
 			into.push_back(std::move(node));
 			return;
 		}
-	} catch (blitz::error const &) {
+	} catch (blitzllvm::frontend::error const &) {
 		// Not an assignment, the command parsing below reports errors properly.
 	}
 	_pos = start;

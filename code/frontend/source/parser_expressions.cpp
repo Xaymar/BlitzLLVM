@@ -22,7 +22,7 @@
 #include "parser_internal.hpp"
 #include "util.hpp"
 
-namespace blitz::frontend::parser_expressions {
+namespace blitzllvm::frontend::parser_expressions {
 	// Splits the text of a number token into what the digits are and the suffix that says its type (lower case, may be empty).
 	static void split_number(std::string const & text, std::string& body, std::string& suffix) {
 		size_t end = 0;
@@ -56,85 +56,85 @@ namespace blitz::frontend::parser_expressions {
 		}
 	}
 
-	static bool has_typed_suffix(blitz::token const & token) {
+	static bool has_typed_suffix(blitzllvm::frontend::token const & token) {
 		std::string body;
 		std::string suffix;
 		split_number(token.text, body, suffix);
 		return !suffix.empty() && (suffix != "u");
 	}
-} // namespace blitz::frontend::parser_expressions
+} // namespace blitzllvm::frontend::parser_expressions
 
-using namespace blitz::frontend::parser_expressions;
+using namespace blitzllvm::frontend::parser_expressions;
 
-using namespace blitz::parser_detail;
+using namespace blitzllvm::frontend::parser_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Expressions
 ////////////////////////////////////////////////////////////////////////////////
-blitz::types::type blitz::parser::parse_type_suffix(blitz::token const & name, bool shaped) {
+blitzllvm::frontend::types::type blitzllvm::frontend::parser::parse_type_suffix(blitzllvm::frontend::token const & name, bool shaped) {
 	_struct_name.clear();
 	_shape.clear();
 	auto const & next = tk();
-	if (next.type == blitz::token::variant::SYMBOL) {
+	if (next.type == blitzllvm::frontend::token::variant::SYMBOL) {
 		if (!adjacent(name, next)) {
-			return blitz::types::type::UNKNOWN;
+			return blitzllvm::frontend::types::type::UNKNOWN;
 		}
-		static const std::map<std::string, blitz::types::type> short_forms{
-			{ "%",   blitz::types::type::INT32},
-            {"%%",   blitz::types::type::INT64},
-            { "#", blitz::types::type::FLOAT32},
-            {"##", blitz::types::type::FLOAT64},
-            { "$",  blitz::types::type::STRING},
+		static const std::map<std::string, blitzllvm::frontend::types::type> short_forms{
+			{ "%",   blitzllvm::frontend::types::type::INT32},
+            {"%%",   blitzllvm::frontend::types::type::INT64},
+            { "#", blitzllvm::frontend::types::type::FLOAT32},
+            {"##", blitzllvm::frontend::types::type::FLOAT64},
+            { "$",  blitzllvm::frontend::types::type::STRING},
 		};
 		auto short_form = short_forms.find(next.text);
 		if (short_form != short_forms.end()) {
 			if ((next.text == "%%") || (next.text == "##")) {
 				_program->language_extensions.push_back({here(next), "The type character '" + next.text + "'"});
 			}
-			_program->short_notations.push_back(ast::short_notation{here(next), ":" + blitz::types::long_name(short_form->second)});
+			_program->short_notations.push_back(ast::short_notation{here(next), ":" + blitzllvm::frontend::types::long_name(short_form->second)});
 			advance();
 			return short_form->second;
 		} else if (next.text == ".") {
 			// `Name.TypeName`
 			auto const & type_tk = tk(1);
-			if ((type_tk.type != blitz::token::variant::TEXT) || !adjacent(next, type_tk)) {
+			if ((type_tk.type != blitzllvm::frontend::token::variant::TEXT) || !adjacent(next, type_tk)) {
 				throw error(next, "Expected a type name after '.'.");
 			}
 			_struct_name = type_tk.text;
 			advance();
 			advance();
-			return blitz::types::type::STRUCT;
+			return blitzllvm::frontend::types::type::STRUCT;
 		}
-	} else if ((next.type == blitz::token::variant::SEPARATOR) && adjacent(name, next)) {
+	} else if ((next.type == blitzllvm::frontend::token::variant::SEPARATOR) && adjacent(name, next)) {
 		// `Name:Type` is only a type if directly attached, and the type is a known one.
 		auto const & type_tk = tk(1);
-		if ((type_tk.type == blitz::token::variant::TEXT) && adjacent(next, type_tk)) {
-			auto type = blitz::types::from_string(type_tk.text);
-			if (type != blitz::types::type::UNKNOWN) {
+		if ((type_tk.type == blitzllvm::frontend::token::variant::TEXT) && adjacent(next, type_tk)) {
+			auto type = blitzllvm::frontend::types::from_string(type_tk.text);
+			if (type != blitzllvm::frontend::types::type::UNKNOWN) {
 				_program->language_extensions.push_back({here(next), "The type name ':" + type_tk.text + "'"});
-				if (!blitz::types::is_sized_name(type_tk.text)) {
-					_program->short_type_names.push_back(ast::short_type_name{here(type_tk), blitz::types::long_name(type)});
+				if (!blitzllvm::frontend::types::is_sized_name(type_tk.text)) {
+					_program->short_type_names.push_back(ast::short_type_name{here(type_tk), blitzllvm::frontend::types::long_name(type)});
 				}
 				advance();
 				advance();
 				return type;
 			}
-			if (auto handle = blitz::types::handle_name(type_tk.text); !handle.empty()) {
+			if (auto handle = blitzllvm::frontend::types::handle_name(type_tk.text); !handle.empty()) {
 				// A handle type: its own type with typed handles (modern), else just another name for Int32.
 				_program->language_extensions.push_back({here(next), "The handle type ':" + handle + "'"});
 				advance();
 				advance();
 				if (!_typed_handles) {
-					return blitz::types::type::INT32;
+					return blitzllvm::frontend::types::type::INT32;
 				}
 				_struct_name = handle;
-				return blitz::types::type::HANDLE;
+				return blitzllvm::frontend::types::type::HANDLE;
 			}
 			std::vector<uint32_t> dims;
-			if (shaped && blitz::types::from_shape_name(type_tk.text, type, dims)) {
+			if (shaped && blitzllvm::frontend::types::from_shape_name(type_tk.text, type, dims)) {
 				for (auto size : dims) {
-					if ((size == 0) || (size > blitz::types::max_axis)) {
-						throw error(type_tk, blitz::format("The size %u of '%s' has to be between 1 and %u.", size, type_tk.text.c_str(), blitz::types::max_axis));
+					if ((size == 0) || (size > blitzllvm::frontend::types::max_axis)) {
+						throw error(type_tk, blitzllvm::frontend::format("The size %u of '%s' has to be between 1 and %u.", size, type_tk.text.c_str(), blitzllvm::frontend::types::max_axis));
 					}
 				}
 				_program->language_extensions.push_back({here(next), "The math type ':" + type_tk.text + "'"});
@@ -145,16 +145,16 @@ blitz::types::type blitz::parser::parse_type_suffix(blitz::token const & name, b
 			}
 		}
 	}
-	return blitz::types::type::UNKNOWN;
+	return blitzllvm::frontend::types::type::UNKNOWN;
 }
 
-bool blitz::parser::is_void_suffix(blitz::token const & name) const {
+bool blitzllvm::frontend::parser::is_void_suffix(blitzllvm::frontend::token const & name) const {
 	auto const & sep = tk();
 	auto const & word = tk(1);
-	return (sep.type == blitz::token::variant::SEPARATOR) && adjacent(name, sep) && (word.type == blitz::token::variant::TEXT) && adjacent(sep, word) && (lower(word.text) == "void");
+	return (sep.type == blitzllvm::frontend::token::variant::SEPARATOR) && adjacent(name, sep) && (word.type == blitzllvm::frontend::token::variant::TEXT) && adjacent(sep, word) && (lower(word.text) == "void");
 }
 
-std::vector<blitz::ast::expression_ptr> blitz::parser::parse_arguments() {
+std::vector<blitzllvm::frontend::ast::expression_ptr> blitzllvm::frontend::parser::parse_arguments() {
 	std::vector<ast::expression_ptr> args;
 	if (is_symbol(tk(), ")")) {
 		return args;
@@ -170,7 +170,7 @@ std::vector<blitz::ast::expression_ptr> blitz::parser::parse_arguments() {
 	return args;
 }
 
-blitz::ast::expression_ptr blitz::parser::make_binary(blitz::token const & at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs) {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::make_binary(blitzllvm::frontend::token const & at, ast::binary::op kind, ast::expression_ptr lhs, ast::expression_ptr rhs) {
 	auto node = std::make_unique<ast::binary>();
 	node->where = here(at);
 	node->kind = kind;
@@ -182,7 +182,7 @@ blitz::ast::expression_ptr blitz::parser::make_binary(blitz::token const & at, a
 	return node;
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_expression() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_expression() {
 	// Not is the loosest operator: it applies to a whole chain of And, Or and Xor, so `Not a And b` is `Not (a And b)`.
 	if (is_keyword(tk(), "not")) {
 		auto op = tk();
@@ -198,7 +198,7 @@ blitz::ast::expression_ptr blitz::parser::parse_expression() {
 }
 
 // And, Or and Xor share a single level and go from left to right, so `a Or b And c` is `(a Or b) And c`.
-blitz::ast::expression_ptr blitz::parser::parse_or() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_or() {
 	auto lhs = parse_not();
 	while (true) {
 		auto op = tk();
@@ -218,7 +218,7 @@ blitz::ast::expression_ptr blitz::parser::parse_or() {
 }
 
 // The original only allows Not in front of a whole expression. Behind And, Or and Xor it is accepted here too, and applies to the comparison after it.
-blitz::ast::expression_ptr blitz::parser::parse_not() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_not() {
 	if (is_keyword(tk(), "not")) {
 		auto op = tk();
 		advance();
@@ -232,11 +232,11 @@ blitz::ast::expression_ptr blitz::parser::parse_not() {
 	return parse_comparison();
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_comparison() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_comparison() {
 	auto lhs = parse_additive();
 	while (true) {
 		auto op = tk();
-		if (op.type != blitz::token::variant::SYMBOL) {
+		if (op.type != blitzllvm::frontend::token::variant::SYMBOL) {
 			return lhs;
 		}
 		ast::binary::op kind;
@@ -261,7 +261,7 @@ blitz::ast::expression_ptr blitz::parser::parse_comparison() {
 }
 
 // Shifts bind tighter than + and -, so `1 + 2 Shl 3` is `1 + (2 Shl 3)`.
-blitz::ast::expression_ptr blitz::parser::parse_shift() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_shift() {
 	auto lhs = parse_multiplicative();
 	while (true) {
 		auto op = tk();
@@ -280,7 +280,7 @@ blitz::ast::expression_ptr blitz::parser::parse_shift() {
 	}
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_additive() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_additive() {
 	auto lhs = parse_shift();
 	while (is_symbol(tk(), "+") || is_symbol(tk(), "-")) {
 		auto op = tk();
@@ -290,7 +290,7 @@ blitz::ast::expression_ptr blitz::parser::parse_additive() {
 	return lhs;
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_multiplicative() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_multiplicative() {
 	auto lhs = parse_power();
 	while (true) {
 		auto op = tk();
@@ -309,7 +309,7 @@ blitz::ast::expression_ptr blitz::parser::parse_multiplicative() {
 	}
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_power() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_power() {
 	auto lhs = parse_unary();
 	while (is_symbol(tk(), "^")) {
 		auto op = tk();
@@ -319,19 +319,19 @@ blitz::ast::expression_ptr blitz::parser::parse_power() {
 	return lhs;
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_unary() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_unary() {
 	auto first = tk();
 	auto node = parse_unary_inner();
 	finish(*node, first);
 	return node;
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_unary_inner() {
 	auto op = tk();
 	// `Int%`, `Float#` and `Str$` may carry the suffix of their own type, as in `Str$(5)`.
-	auto cast_suffix = [&](blitz::token const & word) -> char const * {
+	auto cast_suffix = [&](blitzllvm::frontend::token const & word) -> char const * {
 		auto const & next = tk(1);
-		if ((next.type != blitz::token::variant::SYMBOL) || !adjacent(word, next)) {
+		if ((next.type != blitzllvm::frontend::token::variant::SYMBOL) || !adjacent(word, next)) {
 			return nullptr;
 		}
 		if (is_keyword(word, "int") && (next.text == "%")) {
@@ -363,7 +363,7 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
 	if (is_keyword(op, "handle") && !is_symbol(tk(1), "(")) {
 		// `Handle obj` needs no parenthesis either, but a variable called Handle must keep working.
 		auto next = tk(1);
-		bool operand = (next.type == blitz::token::variant::TEXT) && (!reserved.count(lower(next.text)) || is_keyword(next, "new") || is_keyword(next, "first") || is_keyword(next, "last") || is_keyword(next, "before") || is_keyword(next, "after") || is_keyword(next, "object"));
+		bool operand = (next.type == blitzllvm::frontend::token::variant::TEXT) && (!reserved.count(lower(next.text)) || is_keyword(next, "new") || is_keyword(next, "first") || is_keyword(next, "last") || is_keyword(next, "before") || is_keyword(next, "after") || is_keyword(next, "object"));
 		if (operand) {
 			advance();
 			auto node = std::make_unique<ast::call>();
@@ -376,8 +376,8 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
 	if (is_keyword(op, "new") || is_keyword(op, "first") || is_keyword(op, "last")) {
 		advance();
 		auto type_tk = tk();
-		if ((type_tk.type != blitz::token::variant::TEXT) || reserved.count(lower(type_tk.text))) {
-			throw error(type_tk, blitz::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
+		if ((type_tk.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(type_tk.text))) {
+			throw error(type_tk, blitzllvm::frontend::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
 		}
 		advance();
 		if (is_keyword(op, "new")) {
@@ -401,7 +401,7 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
 		} else if (is_keyword(tk(), "after")) {
 			node->after = true;
 		} else {
-			throw error(tk(), blitz::format("Unexpected %s, expected 'Before' or 'After'.", tk().to_string().c_str()));
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected 'Before' or 'After'.", tk().to_string().c_str()));
 		}
 		advance();
 		node->other = parse_unary();
@@ -414,7 +414,7 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
 		node->object = parse_unary();
 		return node;
 	}
-	if (is_symbol(op, "-") && ((tk(1).type == blitz::token::variant::INTEGER) || (tk(1).type == blitz::token::variant::REAL)) && (has_typed_suffix(tk(1)) || (tk(1).text == "2147483648")) && (tk(1).text.compare(0, 2, "0x") != 0) && (tk(1).text.compare(0, 2, "0X") != 0) && (tk(1).text.compare(0, 2, "0b") != 0) && (tk(1).text.compare(0, 2, "0B") != 0) && !is_symbol(tk(2), "^")) {
+	if (is_symbol(op, "-") && ((tk(1).type == blitzllvm::frontend::token::variant::INTEGER) || (tk(1).type == blitzllvm::frontend::token::variant::REAL)) && (has_typed_suffix(tk(1)) || (tk(1).text == "2147483648")) && (tk(1).text.compare(0, 2, "0x") != 0) && (tk(1).text.compare(0, 2, "0X") != 0) && (tk(1).text.compare(0, 2, "0b") != 0) && (tk(1).text.compare(0, 2, "0B") != 0) && !is_symbol(tk(2), "^")) {
 		// `-128i8` is one number, as 128 does not fit into an Int8 on its own.
 		auto number = tk(1);
 		advance();
@@ -434,8 +434,8 @@ blitz::ast::expression_ptr blitz::parser::parse_unary_inner() {
 	return parse_primary();
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & token, bool negate) {
-	using blitz::types::type;
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_number(blitzllvm::frontend::token const & token, bool negate) {
+	using blitzllvm::frontend::types::type;
 	auto node = std::make_unique<ast::literal>();
 	node->where = here(token);
 
@@ -467,7 +467,7 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 	};
 	auto found = typed.find(suffix);
 
-	if ((found != typed.end()) && blitz::types::is_real(found->second.first)) {
+	if ((found != typed.end()) && blitzllvm::frontend::types::is_real(found->second.first)) {
 		type as = found->second.first;
 		errno = 0;
 		double v = ((text.length() > 2) && (text[0] == '0') && ((text[1] == 'b') || (text[1] == 'B'))) ? double(strtoull(text.c_str() + 2, nullptr, 2)) : (((text.length() > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) ? double(strtoull(text.c_str() + 2, nullptr, 16)) : strtod(text.c_str(), nullptr)); // 0b101.f is 5.0.
@@ -481,19 +481,19 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 			fits = fits && (std::fabs(v) < 65520.0); // The largest Half is 65504, and anything from 65520 on rounds to infinity.
 		}
 		if (!fits) {
-			throw error(token, blitz::format("Real '%s' does not fit into %s.", token.text.c_str(), (as == type::FLOAT16) ? "a Half" : ((as == type::FLOAT32) ? "a Float" : "a Double")));
+			throw error(token, blitzllvm::frontend::format("Real '%s' does not fit into %s.", token.text.c_str(), (as == type::FLOAT16) ? "a Half" : ((as == type::FLOAT32) ? "a Float" : "a Double")));
 		}
 		node->kind = ast::literal::variant::REAL;
 		node->f = v;
 		node->suffix = as;
 		return node;
 	}
-	if (token.type == blitz::token::variant::REAL) {
+	if (token.type == blitzllvm::frontend::token::variant::REAL) {
 		node->kind = ast::literal::variant::REAL;
 		errno = 0;
 		node->f = strtod(text.c_str(), nullptr);
 		if (errno == ERANGE) {
-			throw error(token, blitz::format("Real '%s' is not representable on this system.", token.text.c_str()));
+			throw error(token, blitzllvm::frontend::format("Real '%s' is not representable on this system.", token.text.c_str()));
 		}
 		return node;
 	}
@@ -522,19 +522,19 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 		text = text.substr(2);
 	}
 	if (text.empty()) {
-		throw error(token, blitz::format("Integer '%s' has no digits.", token.text.c_str()));
+		throw error(token, blitzllvm::frontend::format("Integer '%s' has no digits.", token.text.c_str()));
 	}
 
 	errno = 0;
 	uintmax_t ui = strtoull(text.c_str(), nullptr, base);
 	if (errno == ERANGE) {
-		throw error(token, blitz::format("Integer '%s' is not representable on this system.", token.text.c_str()));
+		throw error(token, blitzllvm::frontend::format("Integer '%s' is not representable on this system.", token.text.c_str()));
 	}
 
 	if (found != typed.end()) {
 		type as = found->second.first;
 		unsigned bits = found->second.second;
-		bool sign = blitz::types::is_signed(as);
+		bool sign = blitzllvm::frontend::types::is_signed(as);
 		uintmax_t mask = (bits >= 64) ? UINTMAX_MAX : ((uintmax_t(1) << bits) - 1);
 		uintmax_t top = uintmax_t(1) << (bits - 1);
 		bool fits = false;
@@ -551,7 +551,7 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 			value = intmax_t(ui);
 		}
 		if (!fits) {
-			throw error(token, blitz::format("Integer '%s' does not fit into %s.", (negate ? ("-" + token.text) : token.text).c_str(), blitz::types::long_name(as).c_str()));
+			throw error(token, blitzllvm::frontend::format("Integer '%s' does not fit into %s.", (negate ? ("-" + token.text) : token.text).c_str(), blitzllvm::frontend::types::long_name(as).c_str()));
 		}
 		if (as == type::UINT64) {
 			node->kind = ast::literal::variant::UNSIGNED_INTEGER;
@@ -589,14 +589,14 @@ blitz::ast::expression_ptr blitz::parser::parse_number(blitz::token const & toke
 }
 
 // Field access (`Object\Field`) and array elements (`Array[Index]`) that follow something.
-blitz::ast::expression_ptr blitz::parser::parse_postfix(ast::expression_ptr base, blitz::token const & first) {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_postfix(ast::expression_ptr base, blitzllvm::frontend::token const & first) {
 	while (true) {
 		if (is_symbol(tk(), "\\")) {
 			auto slash = tk();
 			advance();
 			auto field = tk();
-			if (field.type != blitz::token::variant::TEXT) {
-				throw error(field, blitz::format("Unexpected %s, expected a field name.", field.to_string().c_str()));
+			if (field.type != blitzllvm::frontend::token::variant::TEXT) {
+				throw error(field, blitzllvm::frontend::format("Unexpected %s, expected a field name.", field.to_string().c_str()));
 			}
 			advance();
 			parse_type_suffix(field); // The field already has a type, the suffix is optional.
@@ -623,21 +623,21 @@ blitz::ast::expression_ptr blitz::parser::parse_postfix(ast::expression_ptr base
 	}
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_primary() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_primary() {
 	auto first = tk();
 	auto node = parse_primary_inner();
 	finish(*node, first);
 	return node;
 }
 
-blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_primary_inner() {
 	auto token = tk();
 	switch (token.type) {
-	case blitz::token::variant::INTEGER:
-	case blitz::token::variant::REAL:
+	case blitzllvm::frontend::token::variant::INTEGER:
+	case blitzllvm::frontend::token::variant::REAL:
 		advance();
 		return parse_number(token, false);
-	case blitz::token::variant::STRING: {
+	case blitzllvm::frontend::token::variant::STRING: {
 		advance();
 		auto node = std::make_unique<ast::literal>();
 		node->where = here(token);
@@ -646,14 +646,14 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
 		// like the original; the compiler warns there about characters that it doesn't have (lossy-string-literal).
 		if (token.utf8) {
 			node->text = token.text;
-			node->windows1252 = blitz::utility::utf8_to_windows1252(token.text, node->lost);
+			node->windows1252 = blitzllvm::frontend::utility::utf8_to_windows1252(token.text, node->lost);
 		} else {
-			node->text = blitz::utility::windows1252_to_utf8(token.text);
+			node->text = blitzllvm::frontend::utility::windows1252_to_utf8(token.text);
 			node->windows1252 = token.text;
 		}
 		return node;
 	}
-	case blitz::token::variant::SYMBOL: {
+	case blitzllvm::frontend::token::variant::SYMBOL: {
 		if (token.text == "(") {
 			advance();
 			auto inner = parse_expression();
@@ -662,7 +662,7 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
 		}
 		break;
 	}
-	case blitz::token::variant::TEXT: {
+	case blitzllvm::frontend::token::variant::TEXT: {
 		std::string word = lower(token.text);
 		if ((word == "true") || (word == "false") || (word == "null")) {
 			advance();
@@ -672,7 +672,7 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
 			node->i = (word == "true") ? 1 : 0;
 			return node;
 		} else if (reserved.count(word) || unsupported.count(word)) {
-			throw error(token, blitz::format("Unexpected '%s' in expression.", token.text.c_str()));
+			throw error(token, blitzllvm::frontend::format("Unexpected '%s' in expression.", token.text.c_str()));
 		}
 
 		advance();
@@ -684,7 +684,7 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
 			// gives the type that the call names, so `SampleRandom#(r, 0, 1)` becomes `SampleRandom:Float32(r, 0, 1)` instead.
 			_program->short_notations.back().replacement.clear();
 		}
-		if ((word == "object") && (type == blitz::types::type::STRUCT)) {
+		if ((word == "object") && (type == blitzllvm::frontend::types::type::STRUCT)) {
 			// Object.TypeName Handle, with or without parenthesis: the handle is a unary operand.
 			auto node = std::make_unique<ast::object_from_handle>();
 			node->where = here(token);
@@ -724,10 +724,10 @@ blitz::ast::expression_ptr blitz::parser::parse_primary_inner() {
 	default:
 		break;
 	}
-	throw error(token, blitz::format("Unexpected %s, expected an expression.", token.to_string().c_str()));
+	throw error(token, blitzllvm::frontend::format("Unexpected %s, expected an expression.", token.to_string().c_str()));
 }
 
-blitz::ast::expression_ptr blitz::parser::copy_expression(ast::expression const & expr) {
+blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::copy_expression(ast::expression const & expr) {
 	auto copy_base = [&](auto& to) {
 		to->where = expr.where;
 		to->covers = expr.covers;

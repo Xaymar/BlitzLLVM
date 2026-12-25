@@ -15,7 +15,7 @@
 
 // The folders that the tools of BlitzLLVM keep their own files in, below <Publisher>/<App> (Xaymar/BlitzLLVM) in the folder that the
 // system has for that kind of file, so that they are easy to find and delete.
-namespace blitz::user_folders {
+namespace blitzllvm::frontend::user_folders {
 	inline constexpr const char* publisher = "Xaymar";
 	inline constexpr const char* application = "BlitzLLVM";
 
@@ -28,4 +28,4 @@ namespace blitz::user_folders {
 	/** Where the cache was before 2.1: %LOCALAPPDATA%\BlitzLLVM\Cache, ~/Library/Caches/BlitzLLVM or $XDG_CACHE_HOME/blitzllvm. Empty if the
 	 *  system has no cache folder. */
 	std::filesystem::path old_cache();
-} // namespace blitz::user_folders
+} // namespace blitzllvm::frontend::user_folders

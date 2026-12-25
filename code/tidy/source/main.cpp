@@ -23,7 +23,7 @@ namespace blitz::tidy::program {
 		std::cout << "Rules (the name of each is also the name of the warning of blitzcc that it is built on):\n\n";
 		for (auto const & rule : tidy::all_rules()) {
 			std::cout << "  " << rule.name << "  [default: " << tidy::to_string(rule.default_mode) << (rule.fixable ? "" : ", report only") << "]\n";
-			std::cout << "      " << (rule.description ? rule.description : blitz::find_warning(rule.name).description) << "\n";
+			std::cout << "      " << (rule.description ? rule.description : blitzllvm::frontend::find_warning(rule.name).description) << "\n";
 			if (rule.fixable) {
 				std::cout << "      Fix: " << rule.fix << "\n";
 				if (*rule.unsafe) {
@@ -66,9 +66,9 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 			cfg.userlibs_dir = blitzllvm::tools::find_userlibs();
 		}
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
-		if (blitz::parser::default_include_dirs.empty()) {
-			if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
-				blitz::parser::default_include_dirs.push_back(installed);
+		if (blitzllvm::frontend::parser::default_include_dirs.empty()) {
+			if (auto installed = blitzllvm::frontend::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
+				blitzllvm::frontend::parser::default_include_dirs.push_back(installed);
 			}
 		}
 		auto result = tidy::run(text, cfg);
@@ -106,5 +106,5 @@ static int tidy_main(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
-	return blitz::run_with_large_stack(tidy_main, argc, argv);
+	return blitzllvm::frontend::run_with_large_stack(tidy_main, argc, argv);
 }

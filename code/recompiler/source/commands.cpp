@@ -11,9 +11,9 @@ namespace blitz::recompiler {
 	namespace commands {
 		static std::vector<command> build() {
 			std::vector<command> list;
-			for (auto const & e : blitz::compiler_detail::builtins) {
+			for (auto const & e : blitzllvm::frontend::compiler_detail::builtins) {
 				std::string params = e.params;
-				list.push_back({blitz::compiler_detail::lower(e.name), e.symbol, e.ret, params, std::vector<double>(std::begin(e.defaults), std::end(e.defaults))});
+				list.push_back({blitzllvm::frontend::compiler_detail::lower(e.name), e.symbol, e.ret, params, std::vector<double>(std::begin(e.defaults), std::end(e.defaults))});
 			}
 			// Commands that the compiler handles as statements, and that the original had as commands.
 			list.push_back({"end", "bb_end", 'v', "", {}});

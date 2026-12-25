@@ -48,7 +48,7 @@
 // - 64bit Real:            Variable##, Variable:Double, Variable:Float64, Variable:Real64
 // - UTF-8 String:          Variable$, Variable:String
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	namespace ast {
 		/** Where in which file a node originates from. */
 		struct location {
@@ -87,7 +87,7 @@ namespace blitz {
 			uintmax_t u = 0;
 			double f = 0;
 			std::string text;
-			blitz::types::type suffix = blitz::types::type::UNKNOWN; // The type a suffix like `i8` or `h` asks for.
+			blitzllvm::frontend::types::type suffix = blitzllvm::frontend::types::type::UNKNOWN; // The type a suffix like `i8` or `h` asks for.
 			bool clamped = false; // A whole number without a suffix that did not fit an Int and was clamped to it, the number as written is in `text`.
 			// A string is in `text` as UTF-8, the text of a String. Compatibility mode has Windows-1252 instead, like the original:
 			// `windows1252`, where the characters that it has no byte for became '?' and are in `lost`.
@@ -98,14 +98,14 @@ namespace blitz {
 		/** A name, with optional type information: `Name`, `Name%`, `Name:Float`. Might also be a function called without parenthesis. */
 		struct reference : public expression {
 			std::string name;
-			blitz::types::type type = blitz::types::type::UNKNOWN; // UNKNOWN if there is no explicit type.
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN; // UNKNOWN if there is no explicit type.
 			std::string struct_name; // For `Name.TypeName`.
 		};
 
 		/** A function call: `Name(Arg, ...)`. */
 		struct call : public expression {
 			std::string name;
-			blitz::types::type type = blitz::types::type::UNKNOWN;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN;
 			std::string struct_name;
 			std::vector<expression_ptr> arguments;
 		};
@@ -195,7 +195,7 @@ namespace blitz {
 			location where;
 			range covers; // From the name to the end of the type, size and initial value.
 			std::string name;
-			blitz::types::type type = blitz::types::type::UNKNOWN;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN;
 			std::string struct_name;
 			expression_ptr array_size; // `Name[Size]`
 			std::vector<uint32_t> shape; // `Name:Float4x3`: the sizes of a vector or matrix that is held by value, empty for a single value.
@@ -213,7 +213,7 @@ namespace blitz {
 		struct dim_declaration {
 			location where;
 			std::string name;
-			blitz::types::type type = blitz::types::type::UNKNOWN; // Without a suffix: Int, or what the array already was.
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN; // Without a suffix: Int, or what the array already was.
 			std::string struct_name;
 			std::vector<expression_ptr> sizes; // The highest valid index of each dimension.
 		};
@@ -351,7 +351,7 @@ namespace blitz {
 			direction mode = direction::IN;
 			std::string name;
 			std::string struct_name;
-			blitz::types::type type = blitz::types::type::INT32;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::INT32;
 			bool typed = false; // If the program gave it a type, instead of the default Int.
 			std::vector<uint32_t> shape; // The sizes of a vector or matrix, empty for a single value.
 			expression_ptr initial; // Optional default value
@@ -361,7 +361,7 @@ namespace blitz {
 		struct field_decl {
 			location where;
 			std::string name;
-			blitz::types::type type = blitz::types::type::INT32;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::INT32;
 			bool typed = false; // If the program gave it a type, instead of the default Int.
 			std::string struct_name;
 			expression_ptr array_size;
@@ -379,7 +379,7 @@ namespace blitz {
 			std::string name;
 			location name_where; // Where the name is, which `where` (the keyword) does not say.
 			std::string struct_name; // If it returns an object.
-			blitz::types::type type = blitz::types::type::INT32;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::INT32;
 			bool typed = false; // If the program gave it a type, instead of the default Int.
 			bool is_void = false; // `Name:Void`: returns no data. The type is Unknown then.
 			std::vector<uint32_t> shape; // The sizes of the vector or matrix that is returned, empty for a single value.
@@ -445,4 +445,4 @@ namespace blitz {
 			std::vector<std::unique_ptr<function>> functions;
 		};
 	} // namespace ast
-} // namespace blitz
+} // namespace blitzllvm::frontend

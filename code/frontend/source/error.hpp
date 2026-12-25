@@ -17,7 +17,7 @@
 #include <string>
 #include <utility>
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	class error : public std::runtime_error {
 		std::filesystem::path _file;
 		std::pair<uint64_t, uint64_t> _base;
@@ -48,4 +48,4 @@ namespace blitz {
 	/** "file:line:column: kind: reason", with the file lexically normalized (no "." or ".." parts), followed by the source_excerpt
 	 * and, if there is one, a "notice: <notice>" line, without a trailing new line. */
 	std::string diagnostic(std::filesystem::path const & file, uint64_t line, uint64_t column, std::string const & kind, std::string const & reason, uint64_t length = 0, std::string const & notice = std::string());
-} // namespace blitz
+} // namespace blitzllvm::frontend

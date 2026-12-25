@@ -9,7 +9,7 @@
 #include "tokens.hpp"
 
 namespace blitzllvm::tools::keywords {
-	// Sorted by the lower case spelling. Must have every word of blitz::keywords::language() in code/compiler (the test
+	// Sorted by the lower case spelling. Must have every word of blitzllvm::frontend::keywords::language() in code/compiler (the test
 	// format-keywords compares both).
 	static constexpr std::string_view spellings[] = {
 		"Abs", "After", "And", "Before", "Byte", "ByteSwap", "Case", "Const", "Data", "Default", "Delete", "Dim", "Double", "Each", "Else", "ElseIf", "End", "EndFunction", "EndIf", "EndSelect", "EndType", "Exit", "False", "Field", "First", "Float", "Float16", "Float32", "Float64", "For", "Forever", "Function", "Global", "Gosub", "Goto", "Half", "Handle", "If", "In", "Include", "InOut", "Insert", "Int", "Int16", "Int32", "Int64", "Int8", "Last", "LeadingZeros", "Local", "Long", "Mod", "New", "Next", "Not", "Null", "Object", "Or", "Out", "Pi", "PopCount", "Read", "Repeat", "Restore", "Return", "RotL", "RotR", "SampleRandom", "Sar", "SatByte", "SatInt", "SatInt16", "SatInt32", "SatInt64", "SatInt8", "SatLong", "SatShort", "SatUByte", "SatUInt", "SatUInt16", "SatUInt32", "SatUInt64", "SatUInt8", "SatULong", "SatUShort", "Select", "Sgn", "Shl", "Short", "Shr", "Single", "Step", "Stop", "Str", "Then", "To", "TrailingZeros", "True", "Type", "UByte", "UInt", "UInt16", "UInt32", "UInt64", "UInt8", "ULong", "Until", "UShort", "Wend", "While", "Xor",
