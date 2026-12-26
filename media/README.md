@@ -41,7 +41,7 @@ file: `vega` is the AMD Radeon Vega 8 (integrated), `6600m` the AMD Radeon RX 66
 * `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360.
 * `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360. The native original is too slow to finish the 3000 frames, so its
   bar is the average of the first 600 frames and is cut off. The releases before 2026.10.29.33585 rendered the forest incorrectly,
-  so their faster numbers are marked.
+  so they are left out.
 * `progress/rpg-6600m.svg`, `progress/space-6600m.svg`, `progress/tornado-6600m.svg`, `progress/tornado-vega.svg`: the score of the
   journeys, 1920x1080, one bar per release.
 
