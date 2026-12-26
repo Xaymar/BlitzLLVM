@@ -90,11 +90,11 @@ namespace blitzllvm::runtime::scene {
 	static buffer<uint32_t> entity_links;
 
 	static uint32_t link_of(entity const & e) {
-		return (uint32_t(e.parent) << 1) | (e.hidden ? 1u : 0u);
+		return (static_cast<uint32_t>(e.parent) << 1) | (e.hidden ? 1u : 0u);
 	}
 
 	static void link_state_changed(int32_t handle) {
-		entity_links[uint32_t(handle) - 1] = link_of(*entity_slot(uint32_t(handle) - 1));
+		entity_links[static_cast<uint32_t>(handle) - 1] = link_of(*entity_slot(static_cast<uint32_t>(handle) - 1));
 	}
 
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
@@ -115,7 +115,7 @@ namespace blitzllvm::runtime::scene {
 		list->push(handle);
 		if ((list->size > 1) && ((*list)[list->size - 2] > handle)) {
 			int32_t* place = std::lower_bound(list->data, list->data + list->size - 1, handle);
-			memmove(place + 1, place, size_t(list->data + list->size - 1 - place) * sizeof(int32_t));
+			memmove(place + 1, place, static_cast<size_t>(list->data + list->size - 1 - place) * sizeof(int32_t));
 			*place = handle;
 		}
 	}
@@ -127,7 +127,7 @@ namespace blitzllvm::runtime::scene {
 		}
 		int32_t* place = std::lower_bound(list->data, list->data + list->size, handle);
 		if ((place != list->data + list->size) && (*place == handle)) {
-			memmove(place, place + 1, size_t(list->data + list->size - 1 - place) * sizeof(int32_t));
+			memmove(place, place + 1, static_cast<size_t>(list->data + list->size - 1 - place) * sizeof(int32_t));
 			list->size--;
 		}
 	}
@@ -199,11 +199,11 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	surface* need_surface(int32_t handle, const char* what) {
-		if ((handle < 1) || (uint32_t(handle) > surface_table.size) || !surface_table[uint32_t(handle) - 1]) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > surface_table.size) || !surface_table[static_cast<uint32_t>(handle) - 1]) {
 			fail(what, handle);
 		}
 		// Every command on a surface reads or changes its vertices as they are after the last pose.
-		surface* s = surface_table[uint32_t(handle) - 1];
+		surface* s = surface_table[static_cast<uint32_t>(handle) - 1];
 		realize_pose(*s);
 		return s;
 	}
@@ -217,7 +217,7 @@ namespace blitzllvm::runtime::scene {
 	static void reserve_slots() {
 		// As many slots as there can be handles first, then less where the system does not give that much address space. Only
 		// addresses are reserved (no memory, nothing counted against overcommit limits), see commit_slots.
-		for (size_t slots : {size_t(INT32_MAX), size_t(1) << 28, size_t(1) << 26, size_t(1) << 24, size_t(1) << 22, size_t(1) << 20}) {
+		for (size_t slots : {static_cast<size_t>(INT32_MAX), static_cast<size_t>(1) << 28, static_cast<size_t>(1) << 26, static_cast<size_t>(1) << 24, static_cast<size_t>(1) << 22, static_cast<size_t>(1) << 20}) {
 			size_t bytes = ((slots + slots_per_commit - 1) / slots_per_commit) * slots_per_commit * entity_stride;
 #if defined(_WIN32)
 			void* p = VirtualAlloc(nullptr, bytes, 0x2000 /*MEM_RESERVE*/, 1 /*PAGE_NOACCESS*/);
@@ -271,10 +271,10 @@ namespace blitzllvm::runtime::scene {
 			commit_slots();
 		}
 		// The header of the handle of the slot (see entity_header_offset) stays with the slot: only its holders change.
-		bb_handle_header* header = entity_header(uint32_t(entity_slots.count));
+		bb_handle_header* header = entity_header((entity_slots.count));
 		header->release = entity_handle_release;
 		header->kind = "entity";
-		header->reserved = int32_t(entity_slots.count) + 1;
+		header->reserved = static_cast<int32_t>(entity_slots.count) + 1;
 		header->flags = 0;
 		entity_slots.count++;
 		entity_types.push(entity_type::INVALID);
@@ -286,7 +286,7 @@ namespace blitzllvm::runtime::scene {
 	// The last holder of the handle of a freed entity let go (or nothing held it when it was freed): the slot can take a new entity.
 	static void entity_handle_release(bb_handle_header* header) {
 		header->flags = 0;
-		const uint32_t index = uint32_t(header->reserved) - 1;
+		const uint32_t index = static_cast<uint32_t>(header->reserved) - 1;
 		if (index < first_free) {
 			first_free = index;
 		}
@@ -312,10 +312,10 @@ namespace blitzllvm::runtime::scene {
 		first_free = index + 1;
 		entity* e = new (entity_slot(index)) entity();
 		e->type = type;
-		e->self = int32_t(index) + 1;
+		e->self = static_cast<int32_t>(index) + 1;
 		e->parent = parent;
 		start_type_data(*e);
-		const int32_t handle = int32_t(index) + 1;
+		const int32_t handle = static_cast<int32_t>(index) + 1;
 		entity_types[index] = type;
 		entity_links[index] = link_of(*e);
 		grid_entity_added(handle, type);
@@ -359,11 +359,11 @@ namespace blitzllvm::runtime::scene {
 	int32_t surface_handle(surface* s) {
 		for (uint32_t i = 0; i < surface_table.size; i++) {
 			if (surface_table[i] == s) {
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		surface_table.push(s);
-		return int32_t(surface_table.size);
+		return static_cast<int32_t>(surface_table.size);
 	}
 
 	// EntityCrossFade: the pairs that are linked, by both of their handles. side is 1 for the first entity (the one that goes), 2 for the second.
@@ -383,7 +383,7 @@ namespace blitzllvm::runtime::scene {
 		int32_t partner = found->second.partner;
 		crossfades.erase(found);
 		crossfades.erase(partner);
-		crossfade_links = int32_t(crossfades.size());
+		crossfade_links = static_cast<int32_t>(crossfades.size());
 	}
 
 	// The handles of the mirrors, in the order of the handles, which is the order in which their pictures are drawn.
@@ -479,11 +479,11 @@ namespace blitzllvm::runtime::scene {
 		pick_touched(handle);
 		// The slot keeps the entity with only its type changed, which get_entity_raw tells to be free by.
 		e->type = entity_type::INVALID;
-		entity_types[uint32_t(handle) - 1] = entity_type::INVALID;
-		entity_links[uint32_t(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
-		cull_records[uint32_t(handle) - 1].epoch = 0;
+		entity_types[static_cast<uint32_t>(handle) - 1] = entity_type::INVALID;
+		entity_links[static_cast<uint32_t>(handle) - 1] = 1; // Like a hidden entity: whatever still names it as its parent is not seen.
+		cull_records[static_cast<uint32_t>(handle) - 1].epoch = 0;
 		// The handle that a modern program may hold is freed too: the slot is free again now, or when the last holder lets go.
-		bb_handle_free(entity_header(uint32_t(handle) - 1));
+		bb_handle_free(entity_header(static_cast<uint32_t>(handle) - 1));
 	}
 
 	float clamp255(float v) {
@@ -523,8 +523,8 @@ namespace blitzllvm::runtime::scene {
 			return false;
 		}
 		for (size_t i = 0; i < length; i++, a++, b++) {
-			char x = (*a >= 'A' && *a <= 'Z') ? char(*a + 32) : *a;
-			char y = (*b >= 'A' && *b <= 'Z') ? char(*b + 32) : *b;
+			char x = (*a >= 'A' && *a <= 'Z') ? static_cast<char>(*a + 32) : *a;
+			char y = (*b >= 'A' && *b <= 'Z') ? static_cast<char>(*b + 32) : *b;
 			if (x != y) {
 				return false;
 			}
@@ -702,7 +702,7 @@ void blitzllvm::runtime::pick_count_add(int32_t handle, int32_t delta) {
 		if (!e) {
 			break;
 		}
-		e->pick_count = uint32_t(int32_t(e->pick_count) + delta);
+		e->pick_count = static_cast<uint32_t>(static_cast<int32_t>(e->pick_count) + delta);
 		if (e->pose_linked) {
 			pose_link_epoch++; // A bone that can now be picked, or has something below it that can, is written right away again.
 		}
@@ -715,7 +715,7 @@ void blitzllvm::runtime::link_child(int32_t handle) {
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
 	if (e->pick_count) {
-		pick_count_add(e->parent, int32_t(e->pick_count));
+		pick_count_add(e->parent, static_cast<int32_t>(e->pick_count));
 	}
 	e->prev_sibling = parent->last_child;
 	e->next_sibling = 0;
@@ -733,7 +733,7 @@ void blitzllvm::runtime::unlink_child(int32_t handle) {
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
 	if (e->pick_count) {
-		pick_count_add(e->parent, -int32_t(e->pick_count));
+		pick_count_add(e->parent, -static_cast<int32_t>(e->pick_count));
 	}
 	if (e->prev_sibling) {
 		get_entity_raw(e->prev_sibling)->next_sibling = e->next_sibling;
@@ -756,7 +756,7 @@ void blitzllvm::runtime::children_of(int32_t handle, buffer<int32_t>& out) {
 }
 
 int32_t blitzllvm::runtime::entity_count() {
-	return int32_t(entity_slots.count);
+	return static_cast<int32_t>(entity_slots.count);
 }
 
 // What get_entity does for an entity that is still loading or is a lazy node of an animation: out of line, so that the common case
@@ -779,7 +779,7 @@ void blitzllvm::runtime::name_entity(entity& e, const char* text, size_t length)
 }
 
 void blitzllvm::runtime::set_entity_type(int32_t handle, entity_type type) {
-	entity* e = entity_slot(uint32_t(handle) - 1);
+	entity* e = entity_slot(static_cast<uint32_t>(handle) - 1);
 	if (e->pose_linked) {
 		pose_link_epoch++; // Only pivots are linked.
 	}
@@ -793,15 +793,15 @@ void blitzllvm::runtime::set_entity_type(int32_t handle, entity_type type) {
 		e->type = type;
 		start_type_data(*e);
 	}
-	entity_types[uint32_t(handle) - 1] = type;
+	entity_types[static_cast<uint32_t>(handle) - 1] = type;
 }
 
 blitzllvm::runtime::cull_record& blitzllvm::runtime::cull_record_of(int32_t handle) {
-	return cull_records[uint32_t(handle) - 1];
+	return cull_records[static_cast<uint32_t>(handle) - 1];
 }
 
 matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int32_t handle, entity const & e) {
-	transform_cache& c = transforms[uint32_t(handle) - 1];
+	transform_cache& c = transforms[static_cast<uint32_t>(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		c.rotation = turn::matrix(e.rotation);
 		c.rotation_of = e.rotation;
@@ -811,7 +811,7 @@ matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int32_t handle, ent
 }
 
 float blitzllvm::runtime::scene::entity_local_angle(int32_t handle, entity const & e, int32_t axis) {
-	transform_cache& c = transforms[uint32_t(handle) - 1];
+	transform_cache& c = transforms[static_cast<uint32_t>(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		entity_rotation(handle, e);
 	}
@@ -856,7 +856,7 @@ namespace blitzllvm::runtime::scene::entities {
 			scratch = parent ? *parent * local : local;
 			return scratch;
 		}
-		transform_cache& c = transforms[uint32_t(handle) - 1];
+		transform_cache& c = transforms[static_cast<uint32_t>(handle) - 1];
 		const bool keepable = !parent || parent_stamp;
 		if (keepable && c.stamp && (c.parent == e->parent) && (c.parent_stamp == parent_stamp) && same_state(c.made_of, *e)) {
 			stamp = c.stamp;
@@ -899,7 +899,7 @@ namespace blitzllvm::runtime::scene::entities {
 	// A new scan number; on overflow the marks are cleared so that no old one can match.
 	static uint32_t next_shown_scan() {
 		if (++shown_scan > (UINT32_MAX >> 1)) {
-			memset(shown_marks.data, 0, size_t(shown_marks.size) * sizeof(uint32_t));
+			memset(shown_marks.data, 0, static_cast<size_t>(shown_marks.size) * sizeof(uint32_t));
 			shown_scan = 1;
 		}
 		return shown_scan;
@@ -912,28 +912,28 @@ namespace blitzllvm::runtime::scene::entities {
 		chain.clear();
 		bool shown = true;
 		for (int32_t p = parent; p;) {
-			if (uint32_t(p) > shown_marks.size) { // Entities made since the last scan (a model resolved while scanning, too).
+			if (static_cast<uint32_t>(p) > shown_marks.size) { // Entities made since the last scan (a model resolved while scanning, too).
 				const uint32_t old = shown_marks.size;
-				shown_marks.reserve(entity_slots.count > uint32_t(p) ? entity_slots.count : uint32_t(p));
+				shown_marks.reserve(entity_slots.count > static_cast<uint32_t>(p) ? entity_slots.count : static_cast<uint32_t>(p));
 				shown_marks.size = shown_marks.cap;
-				memset(shown_marks.data + old, 0, size_t(shown_marks.size - old) * sizeof(uint32_t));
+				memset(shown_marks.data + old, 0, static_cast<size_t>(shown_marks.size - old) * sizeof(uint32_t));
 			}
-			const uint32_t mark = shown_marks[uint32_t(p) - 1];
+			const uint32_t mark = shown_marks[static_cast<uint32_t>(p) - 1];
 			if ((mark >> 1) == scan) {
 				shown = mark & 1;
 				break;
 			}
 			chain.push(p);
-			const uint32_t link = entity_links[uint32_t(p) - 1]; // Of a freed entity it says hidden.
+			const uint32_t link = entity_links[static_cast<uint32_t>(p) - 1]; // Of a freed entity it says hidden.
 			if (link & 1) {
 				shown = false;
 				break;
 			}
-			p = int32_t(link >> 1);
+			p = static_cast<int32_t>(link >> 1);
 		}
 		const uint32_t mark = (scan << 1) | (shown ? 1 : 0);
 		for (uint32_t k = 0; k < chain.size; k++) {
-			shown_marks[uint32_t(chain[k]) - 1] = mark;
+			shown_marks[static_cast<uint32_t>(chain[k]) - 1] = mark;
 		}
 		return shown;
 	}
@@ -954,25 +954,25 @@ namespace blitzllvm::runtime::scene::entities {
 		if ((parent <= shown_marks.size) && ((shown_marks[parent - 1] >> 1) == scan)) {
 			return shown_marks[parent - 1] & 1;
 		}
-		return parents_shown(int32_t(parent), scan);
+		return parents_shown(static_cast<int32_t>(parent), scan);
 	}
 
 	// Debug programs check that the links say what the entities say, so that a place that changes parent or hidden without
 	// link_state_changed shows up.
 	static inline void verify_link(bool check, int32_t handle, entity const & e) {
-		if (__builtin_expect(check, 0) && (entity_links[uint32_t(handle) - 1] != link_of(e))) {
+		if (__builtin_expect(check, 0) && (entity_links[static_cast<uint32_t>(handle) - 1] != link_of(e))) {
 			bb_runtime_error("Internal error: the parent or the visibility of an entity changed without the scene being told.");
 		}
 	}
 } // namespace blitzllvm::runtime::scene::entities
 
 void blitzllvm::runtime::set_entity_hidden(int32_t handle, bool hidden) {
-	entity_slot(uint32_t(handle) - 1)->hidden = hidden;
+	entity_slot(static_cast<uint32_t>(handle) - 1)->hidden = hidden;
 	link_state_changed(handle);
 }
 
 bool blitzllvm::runtime::entity_has_parent(int32_t handle) {
-	return (entity_links[uint32_t(handle) - 1] >> 1) != 0;
+	return (entity_links[static_cast<uint32_t>(handle) - 1] >> 1) != 0;
 }
 
 uint32_t blitzllvm::runtime::begin_visibility_scan() {
@@ -980,7 +980,7 @@ uint32_t blitzllvm::runtime::begin_visibility_scan() {
 }
 
 bool blitzllvm::runtime::entity_shown(int32_t handle, uint32_t scan) {
-	return links_shown(uint32_t(handle) - 1, scan);
+	return links_shown(static_cast<uint32_t>(handle) - 1, scan);
 }
 
 void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_t, entity&, void*), void* user) {
@@ -989,8 +989,8 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_
 	if (buffer<int32_t>* list = type_list(type)) {
 		for (uint32_t i = 0; i < list->size; i++) {
 			int32_t handle = (*list)[i];
-			if (links_shown(uint32_t(handle) - 1, scan)) {
-				entity* e = entity_slot(uint32_t(handle) - 1);
+			if (links_shown(static_cast<uint32_t>(handle) - 1, scan)) {
+				entity* e = entity_slot(static_cast<uint32_t>(handle) - 1);
 				verify_link(check, handle, *e);
 				visit(handle, *e, user);
 			}
@@ -1016,7 +1016,7 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_
 				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
 				blitzllvm::runtime::prefetch(ahead);
 				if (type == entity_type::MESH) { // The other types are few, and are found by their first line.
-					for (size_t line : {size_t(1), size_t(2)}) {
+					for (size_t line : {static_cast<size_t>(1), static_cast<size_t>(2)}) {
 						blitzllvm::runtime::prefetch(ahead + line * 64);
 					}
 				}
@@ -1026,8 +1026,8 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_
 			continue;
 		}
 		entity* e = entity_slot(i);
-		verify_link(check, int32_t(i) + 1, *e);
-		visit(int32_t(i) + 1, *e, user);
+		verify_link(check, static_cast<int32_t>(i) + 1, *e);
+		visit(static_cast<int32_t>(i) + 1, *e, user);
 	}
 }
 
@@ -1044,7 +1044,7 @@ void blitzllvm::runtime::for_each_visible_mirror(void (*visit)(int32_t, entity&,
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
 		int32_t handle = mirror_list[i];
 		entity* e = get_entity(handle);
-		if (!e || (e->type != entity_type::MIRROR) || !links_shown(uint32_t(handle) - 1, scan)) {
+		if (!e || (e->type != entity_type::MIRROR) || !links_shown(static_cast<uint32_t>(handle) - 1, scan)) {
 			continue;
 		}
 		visit(handle, *e, user);
@@ -1063,23 +1063,23 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 		std::vector<placed> found;
 		for (uint32_t i = 0; i < list->size; i++) {
 			int32_t handle = (*list)[i];
-			entity* e = entity_slot(uint32_t(handle) - 1);
+			entity* e = entity_slot(static_cast<uint32_t>(handle) - 1);
 			bool open = !e->hidden;
-			for (int32_t p = e->parent; p && open; p = entity_slot(uint32_t(p) - 1)->parent) {
-				open = !entity_slot(uint32_t(p) - 1)->hidden;
+			for (int32_t p = e->parent; p && open; p = entity_slot(static_cast<uint32_t>(p) - 1)->parent) {
+				open = !entity_slot(static_cast<uint32_t>(p) - 1)->hidden;
 			}
 			if (!open) {
 				continue;
 			}
 			placed item = {handle, {}};
 			int32_t h = handle;
-			while (entity_slot(uint32_t(h) - 1)->parent) {
+			while (entity_slot(static_cast<uint32_t>(h) - 1)->parent) {
 				int32_t before = 0;
-				for (int32_t s = entity_slot(uint32_t(h) - 1)->prev_sibling; s; s = entity_slot(uint32_t(s) - 1)->prev_sibling) {
+				for (int32_t s = entity_slot(static_cast<uint32_t>(h) - 1)->prev_sibling; s; s = entity_slot(static_cast<uint32_t>(s) - 1)->prev_sibling) {
 					before++;
 				}
 				item.place.push_back(before);
-				h = entity_slot(uint32_t(h) - 1)->parent;
+				h = entity_slot(static_cast<uint32_t>(h) - 1)->parent;
 			}
 			item.place.push_back(h);
 			std::reverse(item.place.begin(), item.place.end());
@@ -1090,7 +1090,7 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 			return a.place < b.place;
 		});
 		for (placed const & item : found) {
-			visit(item.handle, *entity_slot(uint32_t(item.handle) - 1), user);
+			visit(item.handle, *entity_slot(static_cast<uint32_t>(item.handle) - 1), user);
 		}
 		return;
 	}
@@ -1100,10 +1100,10 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 		}
 		// Depth first through the lists of children, without recursion: down to the first child, else on to the next sibling of the
 		// entity or of the nearest of its parents that has one, and done when that would leave the tree of this root.
-		const int32_t root = int32_t(i) + 1;
+		const int32_t root = static_cast<int32_t>(i) + 1;
 		int32_t handle = root;
 		while (handle) {
-			entity* e = entity_slot(uint32_t(handle) - 1);
+			entity* e = entity_slot(static_cast<uint32_t>(handle) - 1);
 			bool open = !e->hidden;
 			if (open && is_type(e->type, type)) {
 				visit(handle, *e, user);
@@ -1112,10 +1112,10 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 				handle = e->first_child;
 				continue;
 			}
-			while ((handle != root) && !entity_slot(uint32_t(handle) - 1)->next_sibling) {
-				handle = entity_slot(uint32_t(handle) - 1)->parent;
+			while ((handle != root) && !entity_slot(static_cast<uint32_t>(handle) - 1)->next_sibling) {
+				handle = entity_slot(static_cast<uint32_t>(handle) - 1)->parent;
 			}
-			handle = (handle == root) ? 0 : entity_slot(uint32_t(handle) - 1)->next_sibling;
+			handle = (handle == root) ? 0 : entity_slot(static_cast<uint32_t>(handle) - 1)->next_sibling;
 		}
 	}
 }
@@ -1179,7 +1179,7 @@ extern "C" {
 
 	// The handle of the entity that a command gave back, Null for 0 (or none).
 	bb_handle_header* bb_entity_handle(int32_t number) {
-		return get_entity_raw(number) ? entity_header(uint32_t(number) - 1) : nullptr;
+		return get_entity_raw(number) ? entity_header(static_cast<uint32_t>(number) - 1) : nullptr;
 	}
 
 	// Called at the start of a program that was built with entity-overrides, see blitzllvm::runtime::entity_overrides.
@@ -1247,7 +1247,7 @@ extern "C" {
 		}
 		crossfades[first] = {second, 1, t};
 		crossfades[second] = {first, 2, t};
-		crossfade_links = int32_t(crossfades.size());
+		crossfade_links = static_cast<int32_t>(crossfades.size());
 	}
 
 	BB_ENTITY_COMMAND(void, bb_free_entity, "FreeEntity", (), ()) {
@@ -1518,7 +1518,7 @@ extern "C" {
 		if (index == 0) {
 			e->look.texture = texture;
 		} else if ((index > 0) && (index < 8)) {
-			e->look.layers[size_t(index - 1)] = texture;
+			e->look.layers[static_cast<size_t>(index - 1)] = texture;
 		}
 	}
 
@@ -1628,7 +1628,7 @@ extern "C" {
 			return;
 		}
 		const char* what = "SetEntityStencilBack";
-		e->look.stencil.compare[0] &= uint8_t(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
+		e->look.stencil.compare[0] &= static_cast<uint8_t>(~stencil_unset); // Set now: the front keeps what it had (always and keep by default).
 		set_stencil_back(e->look.stencil, compare, fail, depth_fail, pass, what);
 	}
 

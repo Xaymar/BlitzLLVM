@@ -205,25 +205,25 @@ namespace blitzllvm::runtime::gfx {
 		// Every vertex as the camera sees it, relative to the camera in double precision. Only the vertices of the triangles with long edges.
 		double t[3];
 		for (uint32_t r = 0; r < 3; r++) {
-			t[r] = double(m[12 + r]) - double(current_origin[r]);
+			t[r] = static_cast<double>(m[12 + r]) - static_cast<double>(current_origin[r]);
 		}
 		auto to_camera = [&](uint32_t id, clip_point& point) {
 			blitzllvm::runtime::vertex3d const & v = src.vertices[id];
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
-				rel[r] = double(m[r]) * v.x + double(m[4 + r]) * v.y + double(m[8 + r]) * v.z + t[r];
+				rel[r] = static_cast<double>(m[r]) * v.x + static_cast<double>(m[4 + r]) * v.y + static_cast<double>(m[8 + r]) * v.z + t[r];
 			}
 			for (uint32_t r = 0; r < 3; r++) {
-				point.c[r] = double(current_view_rotation[r]) * rel[0] + double(current_view_rotation[4 + r]) * rel[1] + double(current_view_rotation[8 + r]) * rel[2];
+				point.c[r] = static_cast<double>(current_view_rotation[r]) * rel[0] + static_cast<double>(current_view_rotation[4 + r]) * rel[1] + static_cast<double>(current_view_rotation[8 + r]) * rel[2];
 			}
 		};
 
 		const double sx = current_view[0];
 		const double sy = current_view[0] / current_view[2];
-		const double side_x = double(clip_band) / sx;
-		const double side_y = double(clip_band) / sy;
-		const double near_z = double(current_near);
-		const double far_z = double(current_view[1]);
+		const double side_x = static_cast<double>(clip_band) / sx;
+		const double side_y = static_cast<double>(clip_band) / sy;
+		const double near_z = static_cast<double>(current_near);
+		const double far_z = static_cast<double>(current_view[1]);
 		auto distance = [&](const double* c, int32_t plane) {
 			switch (plane) {
 			case 0:
@@ -243,7 +243,7 @@ namespace blitzllvm::runtime::gfx {
 		// How big the entity can make a length at most.
 		double scale = 0;
 		for (uint32_t c = 0; c < 3; c++) {
-			scale = std::max(scale, std::sqrt(double(m[c * 4]) * m[c * 4] + double(m[c * 4 + 1]) * m[c * 4 + 1] + double(m[c * 4 + 2]) * m[c * 4 + 2]));
+			scale = std::max(scale, std::sqrt(static_cast<double>(m[c * 4]) * m[c * 4] + static_cast<double>(m[c * 4 + 1]) * m[c * 4 + 1] + static_cast<double>(m[c * 4 + 2]) * m[c * 4 + 2]));
 		}
 		// What a pixel takes from a corner is only as exact as the corner is near the pixel: so a triangle is cut into pieces that are no
 		// longer than clip_reach times their distance to the camera. Others are left to the GPU, however long their edges are and wherever
@@ -253,11 +253,11 @@ namespace blitzllvm::runtime::gfx {
 			// Where the triangle is at least that near, and at most that long: if even that is no reason, there is no need to look further.
 			double rel[3];
 			for (uint32_t r = 0; r < 3; r++) {
-				rel[r] = double(m[r]) * triangle.center[0] + double(m[4 + r]) * triangle.center[1] + double(m[8 + r]) * triangle.center[2] + t[r];
+				rel[r] = static_cast<double>(m[r]) * triangle.center[0] + static_cast<double>(m[4 + r]) * triangle.center[1] + static_cast<double>(m[8 + r]) * triangle.center[2] + t[r];
 			}
-			const double z = double(current_view_rotation[2]) * rel[0] + double(current_view_rotation[6]) * rel[1] + double(current_view_rotation[10]) * rel[2];
-			const double reach = scale * double(triangle.length) * 1.001;
-			if (reach <= double(clip_reach) * std::max(z - reach, near_z)) {
+			const double z = static_cast<double>(current_view_rotation[2]) * rel[0] + static_cast<double>(current_view_rotation[6]) * rel[1] + static_cast<double>(current_view_rotation[10]) * rel[2];
+			const double reach = scale * static_cast<double>(triangle.length) * 1.001;
+			if (reach <= static_cast<double>(clip_reach) * std::max(z - reach, near_z)) {
 				return 0;
 			}
 			const uint32_t first_index = triangle.first;
@@ -274,7 +274,7 @@ namespace blitzllvm::runtime::gfx {
 				longest = std::max(longest, std::sqrt(e0 * e0 + e1 * e1 + e2 * e2));
 				nearest = std::min(nearest, points[k].c[2]);
 			}
-			if (!(longest > double(clip_reach) * std::max(nearest, near_z))) {
+			if (!(longest > static_cast<double>(clip_reach) * std::max(nearest, near_z))) {
 				return 0;
 			}
 			// One that is out of view altogether is left to the GPU as well, which is faster than cutting it away.
@@ -311,12 +311,12 @@ namespace blitzllvm::runtime::gfx {
 		out.painted = src.painted;
 		out.paint = src.paint;
 		out.vertices.reserve(count);
-		memcpy(out.vertices.data, src.vertices.data, size_t(count) * sizeof(blitzllvm::runtime::vertex3d));
+		memcpy(out.vertices.data, src.vertices.data, static_cast<size_t>(count) * sizeof(blitzllvm::runtime::vertex3d));
 		out.vertices.size = count;
 		if (src.has_second) {
 			out.second.clear();
 			out.second.reserve(count);
-			memcpy(out.second.data, src.second.data, size_t(count) * sizeof(blitzllvm::runtime::vertex3d_second));
+			memcpy(out.second.data, src.second.data, static_cast<size_t>(count) * sizeof(blitzllvm::runtime::vertex3d_second));
 			out.second.size = count;
 		} else {
 			blitzllvm::runtime::second_drop(out);
@@ -346,7 +346,7 @@ namespace blitzllvm::runtime::gfx {
 			// The triangles before this one that are drawn as they are.
 			if (i > copied) {
 				out.indices.reserve(out.indices.size + (i - copied));
-				memcpy(out.indices.data + out.indices.size, src.indices.data + copied, size_t(i - copied) * sizeof(uint32_t));
+				memcpy(out.indices.data + out.indices.size, src.indices.data + copied, static_cast<size_t>(i - copied) * sizeof(uint32_t));
 				out.indices.size += i - copied;
 			}
 			if (last) {
@@ -414,7 +414,7 @@ namespace blitzllvm::runtime::gfx {
 						longest_edge = k;
 					}
 				}
-				if ((budget > 0) && (farthest > double(clip_edge_limit)) && (farthest > double(clip_reach) * std::max(reach, near_z))) {
+				if ((budget > 0) && (farthest > static_cast<double>(clip_edge_limit)) && (farthest > static_cast<double>(clip_reach) * std::max(reach, near_z))) {
 					budget--;
 					clip_point const & p0 = piece.p[longest_edge];
 					clip_point const & p1 = piece.p[(longest_edge + 1) % 3];
@@ -432,15 +432,15 @@ namespace blitzllvm::runtime::gfx {
 				for (int32_t k = 0; k < 3; k++) {
 					clip_point const & p = piece.p[k];
 					blitzllvm::runtime::vertex3d v = {};
-					v.x = float(p.v[0]);
-					v.y = float(p.v[1]);
-					v.z = float(p.v[2]);
-					v.set_normal(float(p.v[3]), float(p.v[4]), float(p.v[5]));
-					v.u = float(p.v[6]);
-					v.v = float(p.v[7]);
-					v.set_color(float(p.color[0]), float(p.color[1]), float(p.color[2]), float(p.color[3]));
-					blitzllvm::runtime::push_vertex(out, v, {float(p.v[8]), float(p.v[9]), 0, 0});
-					out.indices.push(first + uint32_t(k));
+					v.x = static_cast<float>(p.v[0]);
+					v.y = static_cast<float>(p.v[1]);
+					v.z = static_cast<float>(p.v[2]);
+					v.set_normal(static_cast<float>(p.v[3]), static_cast<float>(p.v[4]), static_cast<float>(p.v[5]));
+					v.u = static_cast<float>(p.v[6]);
+					v.v = static_cast<float>(p.v[7]);
+					v.set_color(static_cast<float>(p.color[0]), static_cast<float>(p.color[1]), static_cast<float>(p.color[2]), static_cast<float>(p.color[3]));
+					blitzllvm::runtime::push_vertex(out, v, {static_cast<float>(p.v[8]), static_cast<float>(p.v[9]), 0, 0});
+					out.indices.push(first + static_cast<uint32_t>(k));
 				}
 			}
 		}

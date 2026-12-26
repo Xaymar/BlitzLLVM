@@ -99,7 +99,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		if (channel_answer_count < 64) {
-			channel_answers[channel_answer_count++] = {channel, uint8_t(all ? 1 : 2)};
+			channel_answers[channel_answer_count++] = {channel, static_cast<uint8_t>(all ? 1 : 2)};
 		}
 		return all;
 	}
@@ -107,7 +107,7 @@ namespace blitzllvm::runtime::gfx {
 	// Writes the places of lights in the table of the scene into what a draw sends: two to a float.
 	static void pack_lights(float* out, const uint32_t* places) {
 		for (uint32_t pair = 0; pair < draw_lights / 2; pair++) {
-			out[pair] = float(places[pair * 2] + 256 * places[pair * 2 + 1]);
+			out[pair] = static_cast<float>(places[pair * 2] + 256 * places[pair * 2 + 1]);
 		}
 	}
 
@@ -202,9 +202,9 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t ui = cell & 3;
 		uint32_t vi = (cell >> 2) & 3;
 		uint32_t zi = cell >> 4;
-		vector2 z = {grid.near_plane * expf(grid.log_range * float(zi) / 4.0f), grid.near_plane * expf(grid.log_range * float(zi + 1) / 4.0f)};
-		vector2 u = {float(ui) * 0.5f - 1.0f, float(ui + 1) * 0.5f - 1.0f};
-		vector2 v = {float(vi) * 0.5f - 1.0f, float(vi + 1) * 0.5f - 1.0f};
+		vector2 z = {grid.near_plane * expf(grid.log_range * static_cast<float>(zi) / 4.0f), grid.near_plane * expf(grid.log_range * static_cast<float>(zi + 1) / 4.0f)};
+		vector2 u = {static_cast<float>(ui) * 0.5f - 1.0f, static_cast<float>(ui + 1) * 0.5f - 1.0f};
+		vector2 v = {static_cast<float>(vi) * 0.5f - 1.0f, static_cast<float>(vi + 1) * 0.5f - 1.0f};
 		vector3& lo = grid.lo[cell];
 		vector3& hi = grid.hi[cell];
 		for (uint32_t k = 0; k < 3; k++) {
@@ -253,7 +253,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			if (most[i] * 1.001f >= bar && most[i] * 1.001f >= light_least) {
-				grid.lists[cell][kept++] = uint8_t(i);
+				grid.lists[cell][kept++] = static_cast<uint8_t>(i);
 			}
 		}
 		grid.counts[cell] = kept;
@@ -275,7 +275,7 @@ namespace blitzllvm::runtime::gfx {
 		if (zr >= 4.0f || u <= -1.0f || u >= 1.0f || v <= -1.0f || v >= 1.0f) {
 			return false;
 		}
-		cell = (uint32_t(zr) * 4 + uint32_t((v + 1.0f) * 2.0f)) * 4 + uint32_t((u + 1.0f) * 2.0f);
+		cell = (static_cast<uint32_t>(zr) * 4 + static_cast<uint32_t>((v + 1.0f) * 2.0f)) * 4 + static_cast<uint32_t>((u + 1.0f) * 2.0f);
 		if (!grid.built[cell]) {
 			build_grid_cell(cell);
 		}
@@ -299,7 +299,7 @@ namespace blitzllvm::runtime::gfx {
 			uint32_t shared_count = 0;
 			for (uint32_t i = 0; i < current_light_count; i++) {
 				if (light_channels[i] & channel) {
-					shared[shared_count++] = uint8_t(i);
+					shared[shared_count++] = static_cast<uint8_t>(i);
 				}
 			}
 			uint32_t found = 0;

@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::gfx {
 		k.dither = dither_pipelines() && ((color_format == blitzllvm::runtime::rhi::format::rgba8) || packed_layout_of(color_format));
 		// With a Graphics of depth 8 the shader makes the color into the nearest of the palette once it has lit, fogged, dithered (and blended, if it does).
 		k.palette = (g.buffer_depth == 8);
-		k.bayer_levels = float(bayer_levels());
+		k.bayer_levels = static_cast<float>(bayer_levels());
 		k.multiply = (mode == 4) ? 2.0f : 1.0f; // Order-independent transparency: what the multiplied color is scaled by (2 for multiply twice).
 		k.layers = layers;
 		k.merged = merged;
@@ -107,7 +107,7 @@ namespace blitzllvm::runtime::gfx {
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
 		const packed_layout* packed = packed_layout_of(color_format);
 		for (uint32_t c = 0; c < 3; c++) {
-			k.scale[c] = packed ? 255.0f / float((1u << packed->bits[c]) - 1u) : 1.0f;
+			k.scale[c] = packed ? 255.0f / static_cast<float>((1u << packed->bits[c]) - 1u) : 1.0f;
 		}
 
 		// Modes: 0 = no blending, 1 = by alpha, 2 = multiply with what is there, 3 = add to what is there, 4 = multiply by two, 5 = dot product with what is there.
@@ -261,7 +261,7 @@ namespace blitzllvm::runtime::gfx {
 	static blitzllvm::runtime::rhi::shader custom_fs;
 
 	blitzllvm::runtime::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire) {
-		const uint32_t key = uint32_t(custom) | (wire ? 0x80000000u : 0u);
+		const uint32_t key = static_cast<uint32_t>(custom) | (wire ? 0x80000000u : 0u);
 		auto found = custom_pipelines.find(key);
 		if (found != custom_pipelines.end()) {
 			return found->second;
@@ -382,7 +382,7 @@ namespace blitzllvm::runtime::gfx {
 	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
 	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
 	blitzllvm::runtime::rhi::pipeline user_pipeline_3d(user_shader& shader, blitzllvm::runtime::rhi::pipeline builtin, bool layered) {
-		const uint64_t key = (uint64_t(builtin.id) << 1) | (layered ? 1u : 0u);
+		const uint64_t key = ((builtin.id) << 1) | (layered ? 1u : 0u);
 		auto found = shader.pipelines.find(key);
 		if (found != shader.pipelines.end()) {
 			return found->second;
@@ -412,7 +412,7 @@ namespace blitzllvm::runtime::gfx {
 		if (phase != 0) {
 			index = 0; // Only the sums have a pipeline per blend mode: the other passes use one for all of them.
 		}
-		const uint64_t key = (uint64_t(1) << 62) | (uint64_t(phase) << 8) | uint64_t(index);
+		const uint64_t key = (static_cast<uint64_t>(1) << 62) | (static_cast<uint64_t>(phase) << 8) | static_cast<uint64_t>(index);
 		auto found = shader.pipelines.find(key);
 		if (found != shader.pipelines.end()) {
 			return found->second;
@@ -664,11 +664,11 @@ namespace blitzllvm::runtime::gfx {
 			select_frame_slot(slot);
 			g.scene_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::scene);
 
-			rhi::create_buffer(g.scene_buffer, uint64_t(scene_stride) * max_scenes, rhi::uniform_data, rhi::memory::mapped);
+			rhi::create_buffer(g.scene_buffer, static_cast<uint64_t>(scene_stride) * max_scenes, rhi::uniform_data, rhi::memory::mapped);
 			g.scene_buffer.mapped = g.scene_buffer.mapped;
 
-			blitzllvm::runtime::rhi::set_group_buffer(g.scene_set, 0, uint64_t(g.scene_buffer.vk), sizeof(scene_data), true);
-			blitzllvm::runtime::rhi::set_group_image(g.scene_set, 1, uint64_t(palette_lookup_view()), g.sampler_point_clamp);
+			blitzllvm::runtime::rhi::set_group_buffer(g.scene_set, 0, (g.scene_buffer.vk), sizeof(scene_data), true);
+			blitzllvm::runtime::rhi::set_group_image(g.scene_set, 1, (palette_lookup_view()), g.sampler_point_clamp);
 
 			g.entity_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::entities);
 			ensure_entities(1024);
@@ -883,7 +883,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::binding_group& set = depth_sets[&depth - depth_cache];
 		if (!set) {
 			allocate_descriptor(set);
-			blitzllvm::runtime::rhi::set_group_image(set, 0, uint64_t(depth.view), g.sampler_clamp, true);
+			blitzllvm::runtime::rhi::set_group_image(set, 0, (depth.view), g.sampler_clamp, true);
 		}
 		return set;
 	}
@@ -925,7 +925,7 @@ namespace blitzllvm::runtime::gfx {
 				destroy_image(depth);
 				depth = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, format);
 				if (depth_sets[i]) {
-					blitzllvm::runtime::rhi::set_group_image(depth_sets[i], 0, uint64_t(depth.view), g.sampler_clamp, true);
+					blitzllvm::runtime::rhi::set_group_image(depth_sets[i], 0, (depth.view), g.sampler_clamp, true);
 				}
 				return;
 			}
@@ -941,6 +941,6 @@ namespace blitzllvm::runtime::gfx {
 
 	// The view that a pass draws to a depth buffer through: one of both depth and stencil, where the backend has a view of the depth alone for sampling.
 	uint64_t depth_target_view(gpu_image const & depth) {
-		return depth.target_view ? uint64_t(depth.target_view) : uint64_t(depth.view);
+		return depth.target_view ? (depth.target_view) : (depth.view);
 	}
 } // namespace blitzllvm::runtime::gfx

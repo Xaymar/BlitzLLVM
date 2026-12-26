@@ -62,10 +62,10 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::stencil_face faces[2];
 		bool used = false;
 		for (int32_t i = 0; i < 2; i++) {
-			faces[i].compare = blitzllvm::runtime::rhi::stencil_compare(s.compare[i] & 7);
-			faces[i].fail = blitzllvm::runtime::rhi::stencil_op(s.fail[i] & 7);
-			faces[i].depth_fail = blitzllvm::runtime::rhi::stencil_op(s.depth_fail[i] & 7);
-			faces[i].pass = blitzllvm::runtime::rhi::stencil_op(s.pass[i] & 7);
+			faces[i].compare = static_cast<blitzllvm::runtime::rhi::stencil_compare>(s.compare[i] & 7);
+			faces[i].fail = static_cast<blitzllvm::runtime::rhi::stencil_op>(s.fail[i] & 7);
+			faces[i].depth_fail = static_cast<blitzllvm::runtime::rhi::stencil_op>(s.depth_fail[i] & 7);
+			faces[i].pass = static_cast<blitzllvm::runtime::rhi::stencil_op>(s.pass[i] & 7);
 			used = used || (faces[i] != blitzllvm::runtime::rhi::stencil_face());
 		}
 		if (!used) {
@@ -124,7 +124,7 @@ namespace blitzllvm::runtime::gfx {
 		vector3 hl = {0.5f * (hi[0] - lo[0]), 0.5f * (hi[1] - lo[1]), 0.5f * (hi[2] - lo[2])};
 		vector3 rel;
 		for (uint32_t row = 0; row < 3; row++) {
-			rel[row] = m[0 + row] * lc[0] + m[4 + row] * lc[1] + m[8 + row] * lc[2] + float(double(m[12 + row]) - double(current_origin[row]));
+			rel[row] = m[0 + row] * lc[0] + m[4 + row] * lc[1] + m[8 + row] * lc[2] + static_cast<float>(static_cast<double>(m[12 + row]) - static_cast<double>(current_origin[row]));
 		}
 		vector3 centre;
 		vector3 reach;
@@ -201,8 +201,8 @@ namespace blitzllvm::runtime::gfx {
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
 		const int32_t divs = e.look.plane->divisions;
 		auto point = [&](int32_t x, int32_t y, vector3& out) {
-			float t = float(x) / float(divs);
-			float u = float(y) / float(divs);
+			float t = static_cast<float>(x) / static_cast<float>(divs);
+			float u = static_cast<float>(y) / static_cast<float>(divs);
 			for (uint32_t k = 0; k < 3; k++) {
 				float top = (corner[1][k] - corner[0][k]) * t + corner[0][k];
 				float bottom = (corner[2][k] - corner[3][k]) * t + corner[3][k];
@@ -254,7 +254,7 @@ namespace blitzllvm::runtime::gfx {
 					s.vertices.push(v);
 				}
 				for (int32_t k = 2; k < count; k++) {
-					uint32_t corners[3] = {first, first + uint32_t(k) - 1, first + uint32_t(k)};
+					uint32_t corners[3] = {first, first + static_cast<uint32_t>(k) - 1, first + static_cast<uint32_t>(k)};
 					blitzllvm::runtime::vertex3d const & a = s.vertices[corners[0]];
 					blitzllvm::runtime::vertex3d const & b = s.vertices[corners[1]];
 					blitzllvm::runtime::vertex3d const & c = s.vertices[corners[2]];
@@ -402,7 +402,7 @@ namespace blitzllvm::runtime::gfx {
 			push.model[row][0] = m[0 + row];
 			push.model[row][1] = m[4 + row];
 			push.model[row][2] = m[8 + row];
-			push.model[row][3] = float(double(m[12 + row]) - double(current_origin[row]));
+			push.model[row][3] = static_cast<float>(static_cast<double>(m[12 + row]) - static_cast<double>(current_origin[row]));
 		}
 
 		// The eight lights that reach this entity: from the sphere around its box (planes and terrain have none).
@@ -422,7 +422,7 @@ namespace blitzllvm::runtime::gfx {
 					for (uint32_t axis = 0; axis < 3; axis++) {
 						world[row] += m[axis * 4 + row] * 0.5f * (lo[axis] + hi[axis]);
 					}
-					center[row] = float(double(world[row]) - double(current_origin[row]));
+					center[row] = static_cast<float>(static_cast<double>(world[row]) - static_cast<double>(current_origin[row]));
 				}
 				for (uint32_t axis = 0; axis < 3; axis++) {
 					float column = sqrtf(m[axis * 4] * m[axis * 4] + m[axis * 4 + 1] * m[axis * 4 + 1] + m[axis * 4 + 2] * m[axis * 4 + 2]);
@@ -566,7 +566,7 @@ namespace blitzllvm::runtime::gfx {
 			if (texture && texture->set) {
 				// What TextureBlend asks of the first texture, written twice into the same value: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none,
 				// 6 and 7 a normal map (green up and down), which is no color: it bends the normal of the lights, so those are worked out per pixel.
-				push.mask[3] += 2.0f * float(texture_blend_code(texture->blend));
+				push.mask[3] += 2.0f * static_cast<float>(texture_blend_code(texture->blend));
 				if (texture->blend == 6 || texture->blend == 7) {
 					push.extra[3] = 1.0f;
 				}
@@ -630,7 +630,7 @@ namespace blitzllvm::runtime::gfx {
 					// A custom shader's slots keep their places: an empty slot or a normal map there leaves the color as it is.
 					layer_data kept = {};
 					kept.uv[0] = kept.uv[1] = 1.0f;
-					kept.blend[0] = float(texture_blend_code(0));
+					kept.blend[0] = static_cast<float>(texture_blend_code(0));
 					if (extra) {
 						texture_uv(extra, extra_handle, kept.uv.data());
 						kept.blend[1] = texture_layer(extra, extra_handle);
@@ -644,15 +644,15 @@ namespace blitzllvm::runtime::gfx {
 				data.extra[0] = (extra->flags & 0x10000) ? 1.0f : 0.0f;
 				texture_rotation(extra, data.extra.data());
 				texture_texgen(extra, data.texgen.data());
-				data.blend[0] = float(texture_blend_code(extra->blend));
+				data.blend[0] = static_cast<float>(texture_blend_code(extra->blend));
 				data.blend[1] = texture_layer(extra, extra_handle);
 				data.blend[2] = 0.0f; // Masked by its alpha alone, like the first texture.
 				data.blend[3] = (extra->flags & TEXTURE_PREMULTIPLIED) ? 2.0f : ((extra->flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) ? 1.0f : 0.0f); // 2: premultiplied alpha.
 				layer_pushes.push(data);
 				layer_handles[layer_count++] = extra_handle;
 			}
-			push.layers[0] = float(layer_first);
-			push.layers[1] = float(layer_count);
+			push.layers[0] = static_cast<float>(layer_first);
+			push.layers[1] = static_cast<float>(layer_count);
 			push.layers[2] = crossfade;
 
 			int32_t mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
@@ -732,7 +732,7 @@ namespace blitzllvm::runtime::gfx {
 					}
 				}
 				if ((cull >= 0) && !lines) { // Lines have no faces to cull (and the corners of wide ones go either way round).
-					record.cull = uint8_t(cull);
+					record.cull = static_cast<uint8_t>(cull);
 				}
 				blitzllvm::runtime::render_state const & biased = mine.has_bias ? mine : brush;
 				if (biased.has_bias) {
@@ -745,7 +745,7 @@ namespace blitzllvm::runtime::gfx {
 			record.stencil = record.oit ? blitzllvm::runtime::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
 			record.shader = user_shader;
 			if (record.shader) {
-				pushes[record.push_index].layers[3] = float(parameter_block_of(record.shader, shader_values));
+				pushes[record.push_index].layers[3] = static_cast<float>(parameter_block_of(record.shader, shader_values));
 			}
 			record.depth = item.depth;
 			record.unit_start = true;
