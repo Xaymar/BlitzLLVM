@@ -613,7 +613,7 @@ int main(int argc, char** argv) {
 				d_ns = time_decompress(j, j.decompress_reps);
 				c_ns = time_compress(j, j.compress_reps);
 			}
-			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%" PRIu64 ",%" PRIu64 "\n", csv_escape(machine).c_str(), round, csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(), j.c->level, j.length, c_ns, d_ns, (uint64_t)j.compress_reps, (uint64_t)j.decompress_reps);
+			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%" PRIu64 ",%" PRIu64 "\n", csv_escape(machine).c_str(), round, csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(), j.c->level, j.length, c_ns, d_ns, static_cast<uint64_t>(j.compress_reps), static_cast<uint64_t>(j.decompress_reps));
 		}
 		fflush(out);
 		fprintf(stderr, "round %d/%d: %.1f s\n", round, rounds, elapsed_ns(round_start) / 1e9);
