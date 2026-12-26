@@ -33,7 +33,7 @@ static int64_t bb_file_tell(FILE* file) {
 #endif
 }
 
-static int bb_file_seek(FILE* file, int64_t offset, int whence) {
+static int32_t bb_file_seek(FILE* file, int64_t offset, int32_t whence) {
 #if defined(_WIN32)
 	return _fseeki64(file, offset, whence);
 #else
@@ -49,20 +49,20 @@ static int bb_file_seek(FILE* file, int64_t offset, int whence) {
 	#include <unistd.h>
 
 // A Windows-1252 letter in lower case, so that names compare as Windows compares them: É is é, Š is š and Ÿ is ÿ.
-static unsigned char bb_lower_1252(unsigned char letter) {
+static uint8_t bb_lower_1252(uint8_t letter) {
 	if (((letter >= 'A') && (letter <= 'Z')) || ((letter >= 0xC0) && (letter <= 0xDE) && (letter != 0xD7))) {
-		return (unsigned char)(letter + 32);
+		return (uint8_t)(letter + 32);
 	}
 	if ((letter == 0x8A) || (letter == 0x8C) || (letter == 0x8E)) {
-		return (unsigned char)(letter + 16); // Š, Œ and Ž.
+		return (uint8_t)(letter + 16); // Š, Œ and Ž.
 	}
 	return (letter == 0x9F) ? 0xFF : letter; // Ÿ.
 }
 
 // A character in lower case for comparing names: the letters of Windows-1252 as above, the others as they are.
 static uint32_t bb_lower_name(uint32_t codepoint) {
-	int byte = bb_1252_from_codepoint(codepoint);
-	return (byte < 0) ? codepoint : bb_1252_to_codepoint(bb_lower_1252((unsigned char)byte));
+	int32_t byte = bb_1252_from_codepoint(codepoint);
+	return (byte < 0) ? codepoint : bb_1252_to_codepoint(bb_lower_1252((uint8_t)byte));
 }
 
 // Finds the name in directory that only differs in case, as Windows would. Both are UTF-8. Returns a copy, or NULL.
@@ -309,7 +309,7 @@ FILE* bb_file(int32_t handle, const char* what) {
 int32_t bb_eof(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "Eof");
 	if (stream->kind == BB_STREAM_FILE) {
-		int next = fgetc(stream->file);
+		int32_t next = fgetc(stream->file);
 		if (next == EOF) {
 			return 1;
 		}
