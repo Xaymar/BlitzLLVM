@@ -1566,7 +1566,8 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 			if (!apple_target) {
 				with.insert(with.begin() + 2, "-fuse-ld=lld");
 			}
-			with.insert(with.begin() + 2, {"-flto=thin", "-D__STDC_WANT_LIB_EXT1__=1", "-I" + (runtime_dir / "inline").generic_string(), "-ffunction-sections", "-fdata-sections"});
+			// The runtime is C++20 (std::to_array and others), and clang's default is older.
+			with.insert(with.begin() + 2, {"-flto=thin", "-std=gnu++20", "-D__STDC_WANT_LIB_EXT1__=1", "-I" + (runtime_dir / "inline").generic_string(), "-ffunction-sections", "-fdata-sections"});
 			if (compatible) {
 				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
 			}
