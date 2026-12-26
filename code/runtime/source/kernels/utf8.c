@@ -34,20 +34,8 @@
 	#include <arm_neon.h>
 #endif
 
-#if defined(_MSC_VER) && !defined(__clang__)
-	#include <intrin.h>
-
-static inline unsigned bb_ctz32(uint32_t v) {
-	unsigned long r;
-	_BitScanForward(&r, v);
-	return (unsigned)r;
-}
-
-	#define bb_popcount32(v) ((unsigned)__popcnt(v))
-#else
-	#define bb_ctz32(v) ((unsigned)__builtin_ctz(v))
-	#define bb_popcount32(v) ((unsigned)__builtin_popcount(v))
-#endif
+#define bb_ctz32(v) ((unsigned)__builtin_ctz(v))
+#define bb_popcount32(v) ((unsigned)__builtin_popcount(v))
 
 ////////////////////////////////////////////////////////////////////////////////
 // Scalar: the specification

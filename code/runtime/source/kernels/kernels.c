@@ -17,9 +17,6 @@
 	#define BB_KERNEL_X86 1
 	#include <immintrin.h>
 	#if defined(_MSC_VER) && !defined(__clang__)
-		#include <intrin.h> // _BitScanForward64
-	#endif
-	#if defined(_MSC_VER) && !defined(__clang__)
 		#define BB_TARGET(x)
 		#define BB_INLINE static __forceinline
 	#else
@@ -122,13 +119,7 @@ static size_t find_scalar(const char* text, size_t length, const char* find, siz
 #if defined(BB_KERNEL_X86) || defined(BB_KERNEL_ARM)
 // The number of zero bits below the lowest set bit of a mask that is not 0.
 static inline unsigned lowest_bit(uint64_t mask) {
-	#if defined(_MSC_VER) && !defined(__clang__)
-	unsigned long index;
-	_BitScanForward64(&index, mask);
-	return (unsigned)index;
-	#else
 	return (unsigned)__builtin_ctzll(mask);
-	#endif
 }
 
 // Whether find is at text, where its first and its last byte were found the same already.
