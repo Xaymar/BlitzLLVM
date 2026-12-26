@@ -46,5 +46,5 @@ namespace blitzllvm::tools {
 		std::function<std::string(settings const & values)> print_config;
 	};
 
-	int run(driver const & tool, int argc, char** argv);
+	int32_t run(driver const & tool, int32_t argc, char** argv);
 } // namespace blitzllvm::tools

@@ -18,7 +18,7 @@
 
 using namespace blitzllvm::tools;
 
-static int failures = 0;
+static int32_t failures = 0;
 
 #define CHECK(expr) \
 	do { \
@@ -221,7 +221,7 @@ static void test_diff() {
 	// Two changes far apart are two hunks.
 	std::string before;
 	std::string after;
-	for (int i = 0; i < 30; i++) {
+	for (int32_t i = 0; i < 30; i++) {
 		before += std::to_string(i) + "\n";
 		after += ((i == 2) || (i == 27)) ? "changed\n" : std::to_string(i) + "\n";
 	}
@@ -241,7 +241,7 @@ int main(int argc, char** argv) {
 	test_sources();
 	test_diff();
 
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		std::vector<std::filesystem::path> files;
 		if (std::filesystem::is_directory(argv[i])) {
 			for (auto const & entry : std::filesystem::recursive_directory_iterator(argv[i])) {

@@ -54,7 +54,7 @@ namespace blitzllvm::tools::driver_output {
 
 using namespace blitzllvm::tools::driver_output;
 
-int blitzllvm::tools::run(driver const & tool, int argc, char** argv) {
+int32_t blitzllvm::tools::run(driver const & tool, int32_t argc, char** argv) {
 	bool recursive = false;
 	bool check = false;
 	bool diff = false;
@@ -69,7 +69,7 @@ int blitzllvm::tools::run(driver const & tool, int argc, char** argv) {
 
 	// --help and --version answer before anything else is looked at, so a bad option, a missing file or a configuration
 	// error next to them does not matter. Whichever of the two comes first wins.
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		std::string arg = argv[i];
 		if ((arg == "-v") || (arg == "--version")) {
 			std::cout << tool.name << " " << tool.version << "\n";
@@ -80,7 +80,7 @@ int blitzllvm::tools::run(driver const & tool, int argc, char** argv) {
 		}
 	}
 
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		std::string arg = argv[i];
 		if ((arg == "-v") || (arg == "--version") || (arg == "-h") || (arg == "--help")) {
 			// Answered above.
@@ -180,7 +180,7 @@ int blitzllvm::tools::run(driver const & tool, int argc, char** argv) {
 		return out;
 	};
 
-	int exit_code = 0;
+	int32_t exit_code = 0;
 	bool changed = false;
 	for (auto const & file : files) {
 		bool is_stdin = (file == "-");
