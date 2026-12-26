@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "audio/effects.hpp"
+#include "blitzllvm/types/vector.hpp"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "core/handle_check.hpp"
@@ -57,8 +58,8 @@ extern "C" {
 	// Where something was the last time it moved, which its speed is worked out from.
 	typedef struct bb_motion {
 		int32_t known;
-		std::array<float, 3> position;
-		std::array<float, 3> speed; // In units of the world per second.
+		blitzllvm::types::vector3 position;
+		blitzllvm::types::vector3 speed; // In units of the world per second.
 		Uint64 time;
 	} bb_motion;
 
