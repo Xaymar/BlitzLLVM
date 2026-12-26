@@ -13,6 +13,7 @@
 
 // The command line, environment and other things of the program and the system.
 
+#include <inttypes.h>
 #include "core/memory.h"
 #include "files/internal.h"
 #include "system/names.h"
@@ -362,7 +363,7 @@ static const char* bb_os_name(void) {
 		if (version.dwMajorVersion == 10) {
 			name = (version.dwBuildNumber >= 22000) ? "Windows 11" : "Windows 10"; // Windows 11 still says 10.0.
 		}
-		snprintf(buffer, sizeof(buffer), "%s (%lu.%lu.%lu)", name, (unsigned long)version.dwMajorVersion, (unsigned long)version.dwMinorVersion, (unsigned long)version.dwBuildNumber);
+		snprintf(buffer, sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, (uint32_t)version.dwMajorVersion, (uint32_t)version.dwMinorVersion, (uint32_t)version.dwBuildNumber);
 	} else {
 		snprintf(buffer, sizeof(buffer), "Windows");
 	}
@@ -415,7 +416,7 @@ static const char* bb_os_name(void) {
 
 // The physical memory of the machine, in bytes, as decimal digits (it does not fit into an Int). "0" if the system does not say.
 static const char* bb_ram_size(void) {
-	unsigned long long total = 0;
+	uint64_t total = 0;
 #if defined(_WIN32)
 	MEMORYSTATUSEX status;
 	status.dwLength = sizeof(status);
@@ -429,14 +430,14 @@ static const char* bb_ram_size(void) {
 		total = memory;
 	}
 #else
-	long pages = sysconf(_SC_PHYS_PAGES);
-	long page = sysconf(_SC_PAGE_SIZE);
+	int64_t pages = sysconf(_SC_PHYS_PAGES);
+	int64_t page = sysconf(_SC_PAGE_SIZE);
 	if (pages > 0 && page > 0) {
-		total = (unsigned long long)pages * (unsigned long long)page;
+		total = (uint64_t)pages * (uint64_t)page;
 	}
 #endif
 	char buffer[32];
-	int written = snprintf(buffer, sizeof(buffer), "%llu", total);
+	int written = snprintf(buffer, sizeof(buffer), "%" PRIu64, total);
 	return bb_copy(buffer, (size_t)written);
 }
 
