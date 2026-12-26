@@ -17,6 +17,7 @@
 // are converted to what the system wants where that is possible. Their names are the text of the program like all of its
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.hpp).
 
+#include <array>
 #include <stdint.h>
 #include "core/compatibility.hpp"
 #include "core/memory.hpp"
@@ -229,9 +230,9 @@ extern "C" {
 	bb_stream* bb_stream_get(int32_t handle, const char* what) {
 		// 0 and negative handles wrap past every slot.
 		if ((static_cast<uint32_t>(handle) - 1u >= bb_files.stream_count - 1u) || (bb_files.streams[static_cast<uint32_t>(handle)].kind == BB_STREAM_NONE)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the file or stream does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the file or stream does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return &bb_files.streams[static_cast<uint32_t>(handle)];
 	}
@@ -297,9 +298,9 @@ extern "C" {
 	FILE* bb_file(int32_t handle, const char* what) {
 		bb_stream* stream = bb_stream_get(handle, what);
 		if (stream->kind != BB_STREAM_FILE) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: this is not a file.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: this is not a file.", what);
+			bb_runtime_error(message.data());
 		}
 		return stream->file;
 	}
@@ -375,14 +376,14 @@ extern "C" {
 	}
 
 	int32_t bb_read_short(int32_t handle) {
-		uint8_t b[2] = {0, 0};
-		bb_read_bytes(handle, b, 2, "ReadShort");
+		std::array<uint8_t, 2> b = {0, 0};
+		bb_read_bytes(handle, b.data(), 2, "ReadShort");
 		return static_cast<int32_t>(b[0] | (b[1] << 8));
 	}
 
 	int32_t bb_read_int(int32_t handle) {
-		uint8_t b[4] = {0, 0, 0, 0};
-		bb_read_bytes(handle, b, 4, "ReadInt");
+		std::array<uint8_t, 4> b = {0, 0, 0, 0};
+		bb_read_bytes(handle, b.data(), 4, "ReadInt");
 		return static_cast<int32_t>(static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) | (static_cast<uint32_t>(b[2]) << 16) | (static_cast<uint32_t>(b[3]) << 24));
 	}
 
@@ -471,13 +472,13 @@ extern "C" {
 	}
 
 	void bb_write_short(int32_t handle, int32_t value) {
-		uint8_t b[2] = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8)};
-		bb_write_bytes(handle, b, 2, "WriteShort");
+		std::array<uint8_t, 2> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8)};
+		bb_write_bytes(handle, b.data(), 2, "WriteShort");
 	}
 
 	void bb_write_int(int32_t handle, int32_t value) {
-		uint8_t b[4] = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
-		bb_write_bytes(handle, b, 4, "WriteInt");
+		std::array<uint8_t, 4> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
+		bb_write_bytes(handle, b.data(), 4, "WriteInt");
 	}
 
 	void bb_write_float(int32_t handle, float value) {
