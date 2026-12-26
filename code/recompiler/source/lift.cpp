@@ -18,7 +18,7 @@
 #include "original_limits.hpp"
 #include "x86.hpp"
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 	namespace lifting {
 		using namespace blitzllvm::frontend;
 		using namespace x86;
@@ -2259,4 +2259,4 @@ namespace blitz::recompiler {
 			throw std::runtime_error(ex.what());
 		}
 	}
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

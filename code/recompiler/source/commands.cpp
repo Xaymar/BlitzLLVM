@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include "compiler_internal.hpp"
 
-namespace blitz::recompiler {
+namespace blitzllvm::tools::recompiler {
 	namespace commands {
 		static std::vector<command> build() {
 			std::vector<command> list;
@@ -39,4 +39,4 @@ namespace blitz::recompiler {
 		auto it = idx.find(name);
 		return it == idx.end() ? nullptr : &all_commands()[it->second];
 	}
-} // namespace blitz::recompiler
+} // namespace blitzllvm::tools::recompiler

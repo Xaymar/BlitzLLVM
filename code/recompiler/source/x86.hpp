@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz::recompiler::x86 {
+namespace blitzllvm::tools::recompiler::x86 {
 	enum reg : int { EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI, NONE = -1 };
 
 	enum class op {
@@ -113,4 +113,4 @@ namespace blitz::recompiler::x86 {
 	insn decode(std::vector<uint8_t> const & code, uint32_t address);
 
 	char const * name(op o);
-} // namespace blitz::recompiler::x86
+} // namespace blitzllvm::tools::recompiler::x86
