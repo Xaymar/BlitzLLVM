@@ -13,6 +13,7 @@
 // Textures, images, samplers and the frames of the GPU, as the parts of the graphics code keep them.
 #pragma once
 
+#include <array>
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -22,7 +23,7 @@ namespace blitzllvm::runtime::gfx {
 	// A cube map keeps a picture for each face, which is what its buffers draw to, and a sheet of all six that 3D samples
 	// from: the faces are copied into it whenever a scene that uses the cube map is drawn.
 	struct cube_data {
-		gpu_image faces[6];
+		std::array<gpu_image, 6> faces;
 		gpu_image sheet; // Three columns and two rows of faces.
 		int32_t face = 1; // What SetCubeFace chose: the face that the image of the texture is at the moment.
 		int32_t mode = 1; // SetCubeMode: 1 reflection, 2 normal, 3 position, plus 4 for the space of the camera.
@@ -34,7 +35,7 @@ namespace blitzllvm::runtime::gfx {
 	struct sprite_hull {
 		bool valid = false;
 		int32_t count = 0;
-		float point[8][2] = {}; // Corners in the coordinates of the sprite (-1 to 1, y up), counterclockwise.
+		std::array<std::array<float, 2>, 8> point = {}; // Corners in the coordinates of the sprite (-1 to 1, y up), counterclockwise.
 		void* geometry = nullptr; // The blitzllvm::runtime::surface that the renderer draws, made when it is first needed.
 	};
 
@@ -76,7 +77,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t filter_min = 1;
 		int32_t filter_mag = 1;
 		int32_t filter_mip = 1;
-		int32_t address[3] = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
+		std::array<int32_t, 3> address = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
 		float anisotropy = 1.0f;
 		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Where the address mode is border: red, green, blue, alpha.
 		float lod_bias = 0.0f;

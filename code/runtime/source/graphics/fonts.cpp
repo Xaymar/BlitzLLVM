@@ -14,6 +14,7 @@
 
 #define STBTT_assert(x) ((void)0)
 #define STB_TRUETYPE_IMPLEMENTATION
+#include <array>
 #include <unordered_map>
 #include <vector>
 #include "files/path.hpp"
@@ -61,7 +62,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t descent = 0;
 		int32_t widest = 0;
 		int32_t style = 0; // 1 bold, 2 italic, 4 underline
-		glyph glyphs[char_count];
+		std::array<glyph, char_count> glyphs;
 		std::vector<atlas_page> pages;
 		// The font file, kept to draw characters beyond Windows-1252 when a text first has them.
 		uint8_t* data = nullptr;
@@ -70,7 +71,7 @@ namespace blitzllvm::runtime::gfx {
 		bool make_bold = false;
 		bool make_italic = false;
 		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
-		bool lacks[char_count] = {}; // The file has no glyph for this character of Windows-1252.
+		std::array<bool, char_count> lacks = {}; // The file has no glyph for this character of Windows-1252.
 		ttf_font* fallback = nullptr; // SetFontFallback: where the characters the file lacks come from.
 	};
 
@@ -161,30 +162,30 @@ namespace blitzllvm::runtime::gfx {
 			scanned = true;
 #if defined(_WIN32)
 			const char* windir = SDL_getenv("SystemRoot");
-			char folder[512];
-			snprintf(folder, sizeof(folder), "%s/Fonts", windir ? windir : "C:/Windows");
-			scan_folder(folder, 0);
+			std::array<char, 512> folder;
+			snprintf(folder.data(), sizeof(folder), "%s/Fonts", windir ? windir : "C:/Windows");
+			scan_folder(folder.data(), 0);
 			if (const char* local = SDL_getenv("LOCALAPPDATA")) {
-				snprintf(folder, sizeof(folder), "%s/Microsoft/Windows/Fonts", local);
-				scan_folder(folder, 0);
+				snprintf(folder.data(), sizeof(folder), "%s/Microsoft/Windows/Fonts", local);
+				scan_folder(folder.data(), 0);
 			}
 #elif defined(__APPLE__)
 			scan_folder("/System/Library/Fonts", 0);
 			scan_folder("/Library/Fonts", 0);
 			if (const char* home = SDL_getenv("HOME")) {
-				char folder[512];
-				snprintf(folder, sizeof(folder), "%s/Library/Fonts", home);
-				scan_folder(folder, 0);
+				std::array<char, 512> folder;
+				snprintf(folder.data(), sizeof(folder), "%s/Library/Fonts", home);
+				scan_folder(folder.data(), 0);
 			}
 #else
 			scan_folder("/usr/share/fonts", 0);
 			scan_folder("/usr/local/share/fonts", 0);
 			if (const char* home = SDL_getenv("HOME")) {
-				char folder[512];
-				snprintf(folder, sizeof(folder), "%s/.fonts", home);
-				scan_folder(folder, 0);
-				snprintf(folder, sizeof(folder), "%s/.local/share/fonts", home);
-				scan_folder(folder, 0);
+				std::array<char, 512> folder;
+				snprintf(folder.data(), sizeof(folder), "%s/.fonts", home);
+				scan_folder(folder.data(), 0);
+				snprintf(folder.data(), sizeof(folder), "%s/.local/share/fonts", home);
+				scan_folder(folder.data(), 0);
 			}
 #endif
 		}
@@ -192,10 +193,10 @@ namespace blitzllvm::runtime::gfx {
 		// Reads what the end of a file name (after the name of the family) says about bold and italic.
 		static style_guess guess_style(const char* rest) {
 			style_guess guess;
-			char left[64];
-			snprintf(left, sizeof(left), "%s", rest);
+			std::array<char, 64> left;
+			snprintf(left.data(), sizeof(left), "%s", rest);
 			auto remove = [&](const char* word) {
-				char* at = strstr(left, word);
+				char* at = strstr(left.data(), word);
 				if (at) {
 					memmove(at, at + strlen(word), strlen(at + strlen(word)) + 1);
 					return true;
@@ -216,33 +217,33 @@ namespace blitzllvm::runtime::gfx {
 			remove("roman");
 			remove("normal");
 			remove("r");
-			guess.extra = static_cast<int32_t>(strlen(left));
+			guess.extra = static_cast<int32_t>(strlen(left.data()));
 			return guess;
 		}
 
 		// Names that programs use for fonts that are not everywhere, and the fonts that look like them.
 		struct alias {
 			const char* name;
-			const char* keys[7];
+			std::array<const char*, 7> keys;
 		};
 
-		static const alias aliases[] = {
+		static const auto aliases = std::to_array<alias>({
 			{        "arial",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
-            {    "helvetica",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
-            {  "mssansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
-            {    "sansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
-            {      "verdana",                           {"verdana", "dejavusans", "liberationsans", "freesans", nullptr}},
-            {       "tahoma",                            {"tahoma", "dejavusans", "liberationsans", "freesans", nullptr}},
-            {      "segoeui",                           {"segoeui", "dejavusans", "liberationsans", "freesans", nullptr}},
-            {"timesnewroman",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
-            {        "times",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
-            {        "serif",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
-            {   "couriernew", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
-            {      "courier", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
-            {"lucidaconsole",   {"lucon", "consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
-            {     "consolas",            {"consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
-            {    "monospace",               {"liberationmono", "cousine", "dejavusansmono", "cour", "freemono", nullptr}},
-		};
+			{    "helvetica",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+			{  "mssansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+			{    "sansserif",        {"arial", "liberationsans", "arimo", "dejavusans", "freesans", "notosans", nullptr}},
+			{      "verdana",                           {"verdana", "dejavusans", "liberationsans", "freesans", nullptr}},
+			{       "tahoma",                            {"tahoma", "dejavusans", "liberationsans", "freesans", nullptr}},
+			{      "segoeui",                           {"segoeui", "dejavusans", "liberationsans", "freesans", nullptr}},
+			{"timesnewroman",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+			{        "times",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+			{        "serif",                 {"times", "liberationserif", "tinos", "dejavuserif", "freeserif", nullptr}},
+			{   "couriernew", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+			{      "courier", {"cour", "couriernew", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+			{"lucidaconsole",   {"lucon", "consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+			{     "consolas",            {"consola", "liberationmono", "cousine", "dejavusansmono", "freemono", nullptr}},
+			{    "monospace",               {"liberationmono", "cousine", "dejavusansmono", "cour", "freemono", nullptr}},
+		});
 
 		struct found_file {
 			const font_file* file = nullptr;
@@ -280,7 +281,7 @@ namespace blitzllvm::runtime::gfx {
 			found_file result;
 			for (const alias& a : aliases) {
 				if (strcmp(a.name, key) == 0) {
-					for (int32_t k = 0; a.keys[k] && !result.file; k++) {
+					for (uint32_t k = 0; a.keys[k] && !result.file; k++) {
 						result = find_file(a.keys[k], bold, italic);
 					}
 					break;
@@ -295,9 +296,9 @@ namespace blitzllvm::runtime::gfx {
 
 		// The Windows ANSI set, which is what the characters of a program are, as the characters of Unicode.
 		static int32_t unicode_of(int32_t c) {
-			static const int32_t windows_1252[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
+			static const std::array<int32_t, 32> windows_1252 = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
 			if ((c >= 128) && (c < 160)) {
-				return windows_1252[c - 128] ? windows_1252[c - 128] : '?';
+				return windows_1252[static_cast<uint32_t>(c - 128)] ? windows_1252[static_cast<uint32_t>(c - 128)] : '?';
 			}
 			return c;
 		}
@@ -476,16 +477,16 @@ namespace blitzllvm::runtime::gfx {
 		font->make_bold = make_bold;
 		font->make_italic = make_italic;
 
-		raster rasters[char_count];
+		std::array<raster, char_count> rasters;
 		int32_t area = 0;
 		for (int32_t c = first_char; c <= last_char; c++) {
 			int32_t glyph_index = stbtt_FindGlyphIndex(&font->info, fonts::unicode_of(c));
 			if (!glyph_index) {
-				font->lacks[c - first_char] = true;
+				font->lacks[static_cast<uint32_t>(c - first_char)] = true;
 				glyph_index = stbtt_FindGlyphIndex(&font->info, '?');
 			}
-			glyph& g_ = font->glyphs[c - first_char];
-			raster& r = rasters[c - first_char];
+			glyph& g_ = font->glyphs[static_cast<uint32_t>(c - first_char)];
+			raster& r = rasters[static_cast<uint32_t>(c - first_char)];
 			rasterize(font, glyph_index, r, g_);
 			font->widest = g_.advance > font->widest ? g_.advance : font->widest;
 			area += (r.w + 1) * (r.h + 1);
@@ -499,7 +500,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t x = 0;
 		int32_t y = 0;
 		int32_t row = 0;
-		for (int32_t i = 0; i < char_count; i++) {
+		for (uint32_t i = 0; i < rasters.size(); i++) {
 			raster& r = rasters[i];
 			if (!r.bitmap) {
 				continue;
@@ -523,7 +524,7 @@ namespace blitzllvm::runtime::gfx {
 		first.w = width;
 		first.h = y + row + 1;
 		first.pixels = static_cast<uint8_t*>(bb_calloc(static_cast<size_t>(first.w) * static_cast<size_t>(first.h), 4));
-		for (int32_t i = 0; i < char_count; i++) {
+		for (uint32_t i = 0; i < rasters.size(); i++) {
 			raster& r = rasters[i];
 			const glyph& g_ = font->glyphs[i];
 			if (r.bitmap) {
@@ -651,7 +652,7 @@ namespace blitzllvm::runtime::gfx {
 		if ((c < first_char) || (c > last_char)) {
 			return nullptr;
 		}
-		return &font->glyphs[c - first_char];
+		return &font->glyphs[static_cast<uint32_t>(c - first_char)];
 	}
 
 	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. Control characters have none.
@@ -660,7 +661,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t c = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
 		int32_t byte = bb_1252_from_codepoint(c);
-		if ((byte >= 0) && !((byte >= first_char) && font->lacks[byte - first_char] && font->fallback)) {
+		if ((byte >= 0) && !((byte >= first_char) && font->lacks[static_cast<uint32_t>(byte - first_char)] && font->fallback)) {
 			return glyph_of(font, byte);
 		}
 		return more_glyph(font, c);

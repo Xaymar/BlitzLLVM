@@ -21,6 +21,7 @@
 // its neighbors are smoothed.
 
 #include "graphics/generated/smaa.inc"
+#include <array>
 #include <cmath>
 #include "graphics/internal.hpp"
 
@@ -32,7 +33,7 @@ using blitzllvm::vector3;
 using blitzllvm::vector4;
 
 namespace blitzllvm::runtime::gfx::smaa {
-	static constexpr int32_t max_slots = 8; // Cameras that are smoothed at once.
+	static constexpr uint32_t max_slots = 8; // Cameras that are smoothed at once.
 
 	struct constants {
 		vector4 metrics; // 1 / width, 1 / height, width, height.
@@ -48,7 +49,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		uint32_t serial = 0; // The RenderWorld it was last drawn by.
 		int32_t phase = 0;
 		matrix4x4 vp; // View and projection without the shift of the last time.
-		double origin[3];
+		std::array<double, 3> origin;
 		bool has_last = false;
 		uint32_t last_width = 0;
 		uint32_t last_height = 0;
@@ -61,11 +62,11 @@ namespace blitzllvm::runtime::gfx::smaa {
 		gpu_image src;
 		gpu_image edges;
 		gpu_image blend;
-		gpu_image out[2];
+		std::array<gpu_image, 2> out;
 		blitzllvm::runtime::rhi::binding_group edges_set;
 		blitzllvm::runtime::rhi::binding_group weights_set;
 		blitzllvm::runtime::rhi::binding_group blend_set;
-		blitzllvm::runtime::rhi::binding_group resolve_set[2];
+		std::array<blitzllvm::runtime::rhi::binding_group, 2> resolve_set;
 		uint64_t depth_view = 0;
 		int32_t current = 0; // The one of out that this picture goes to.
 		bool history = false; // The other one has the picture before.
@@ -75,8 +76,8 @@ namespace blitzllvm::runtime::gfx::smaa {
 	static int32_t camera_most = 0; // The most that CameraAntiAlias gave a camera.
 	static uint32_t frame_serial = 0;
 	static uint32_t use_counter = 0;
-	static slot slots[max_slots];
-	static uint32_t slot_used[max_slots];
+	static std::array<slot, max_slots> slots;
+	static std::array<uint32_t, max_slots> slot_used;
 
 	static bool ready = false;
 	static blitzllvm::runtime::rhi::pipeline_layout layout;
@@ -84,8 +85,8 @@ namespace blitzllvm::runtime::gfx::smaa {
 	static blitzllvm::runtime::rhi::sampler linear;
 	static blitzllvm::runtime::rhi::sampler nearest;
 	// Edges, weights, blend, resolve.
-	static blitzllvm::runtime::rhi::shader vertex_modules[4];
-	static blitzllvm::runtime::rhi::shader fragment_modules[4];
+	static std::array<blitzllvm::runtime::rhi::shader, 4> vertex_modules;
+	static std::array<blitzllvm::runtime::rhi::shader, 4> fragment_modules;
 	static blitzllvm::runtime::rhi::pipeline edges_pipeline;
 	static blitzllvm::runtime::rhi::pipeline weights_pipeline;
 
@@ -95,7 +96,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		blitzllvm::runtime::rhi::pipeline resolve;
 	};
 
-	static format_pipelines pipelines[8];
+	static std::array<format_pipelines, 8> pipelines;
 	static gpu_image area_texture;
 	static gpu_image search_texture;
 	static blitzllvm::runtime::rhi::gpu_buffer area_staging;
@@ -103,7 +104,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 
 	// Matrices are in the order of the rest of the runtime: columns first.
 	static void multiply(const double* a, const double* b, double* out) {
-		double r[16];
+		std::array<double, 16> r;
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t row = 0; row < 4; row++) {
 				double sum = 0;
@@ -113,11 +114,11 @@ namespace blitzllvm::runtime::gfx::smaa {
 				r[c * 4 + row] = sum;
 			}
 		}
-		memcpy(out, r, sizeof(r));
+		memcpy(out, r.data(), sizeof(r));
 	}
 
 	static bool invert(const double* m, double* out) {
-		double inv[16];
+		std::array<double, 16> inv;
 		inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
 		inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
 		inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
@@ -154,25 +155,25 @@ namespace blitzllvm::runtime::gfx::smaa {
 	// of both looks at two different places in it, which is what the second sample is. Returns false if the matrix can
 	// not be inverted.
 	static bool reprojection(slot const & s, matrix4x4 const & vp, const double* origin, matrix4x4& out) {
-		double now[16];
-		double before[16];
-		double inverse[16];
-		double move[16];
-		double a[16];
-		double b[16];
+		std::array<double, 16> now;
+		std::array<double, 16> before;
+		std::array<double, 16> inverse;
+		std::array<double, 16> move;
+		std::array<double, 16> a;
+		std::array<double, 16> b;
 		for (uint32_t i = 0; i < 16; i++) {
 			now[i] = vp[i];
 			before[i] = s.vp[i];
 		}
-		if (!invert(now, inverse)) {
+		if (!invert(now.data(), inverse.data())) {
 			return false;
 		}
-		identity(move); // Positions are relative to the camera: from the origin of this time to the one before.
+		identity(move.data()); // Positions are relative to the camera: from the origin of this time to the one before.
 		for (uint32_t k = 0; k < 3; k++) {
 			move[12 + k] = origin[k] - s.origin[k];
 		}
-		multiply(move, inverse, a);
-		multiply(before, a, b);
+		multiply(move.data(), inverse.data(), a.data());
+		multiply(before.data(), a.data(), b.data());
 		for (uint32_t i = 0; i < 16; i++) {
 			out[i] = static_cast<float>(b[i]);
 		}
@@ -184,9 +185,9 @@ namespace blitzllvm::runtime::gfx::smaa {
 		return s.has_last && (s.serial + 1 == frame_serial) && (s.last_width == static_cast<uint32_t>(width)) && (s.last_height == static_cast<uint32_t>(height));
 	}
 
-	static int32_t find_slot(int32_t camera) {
-		int32_t oldest = 0;
-		for (int32_t i = 0; i < max_slots; i++) {
+	static uint32_t find_slot(int32_t camera) {
+		uint32_t oldest = 0;
+		for (uint32_t i = 0; i < max_slots; i++) {
 			if (slots[i].camera == camera) {
 				return i;
 			}
@@ -230,7 +231,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		nearest = make_sampler(blitzllvm::runtime::rhi::filter::nearest);
 
 		// smaa.bbs, one pass for each BB_PASS.
-		static const char* const passes[4] = {"#define BB_PASS 0\n", "#define BB_PASS 1\n", "#define BB_PASS 2\n", "#define BB_PASS 3\n"};
+		static const std::array<const char*, 4> passes = {"#define BB_PASS 0\n", "#define BB_PASS 1\n", "#define BB_PASS 2\n", "#define BB_PASS 3\n"};
 		for (uint32_t i = 0; i < 4; i++) {
 			vertex_modules[i] = create_shader_source("smaa.bbs", 'v', passes[i]);
 			fragment_modules[i] = create_shader_source("smaa.bbs", 'f', passes[i]);
@@ -259,7 +260,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 			blitzllvm::runtime::rhi::destroy_pipeline(pipelines[0].blend);
 			blitzllvm::runtime::rhi::destroy_pipeline(pipelines[0].resolve);
 		}
-		format_pipelines& p = pipelines[free_index];
+		format_pipelines& p = pipelines[static_cast<uint32_t>(free_index)];
 		p.format = format;
 		p.blend = create_fullscreen_pipeline(vertex_modules[2], fragment_modules[2], layout, (format));
 		p.resolve = create_fullscreen_pipeline(vertex_modules[3], fragment_modules[3], layout, (format));
@@ -396,7 +397,7 @@ namespace blitzllvm::runtime::gfx {
 			return plan; // A depth texture (SetCameraDepthBuffer) has no colour to smooth.
 		}
 		plan.mode = 1;
-		int32_t index = find_slot(camera);
+		uint32_t index = find_slot(camera);
 		slot& s = slots[index];
 		if (s.camera != camera) {
 			s.camera = camera;
@@ -404,7 +405,7 @@ namespace blitzllvm::runtime::gfx {
 			s.phase = 1;
 		}
 		slot_used[index] = ++use_counter;
-		plan.slot = index;
+		plan.slot = static_cast<int32_t>(index);
 		if ((mode == 2) && (target_handle == back_buffer)) {
 			plan.mode = 2;
 			// Every picture takes the other of the two places a quarter pixel from the middle (the table of the SMAA
@@ -430,12 +431,12 @@ namespace blitzllvm::runtime::gfx {
 		record.masked = masked;
 		record.phase = plan.phase;
 		if (record.temporal) {
-			slot& s = slots[plan.slot];
+			slot& s = slots[static_cast<uint32_t>(plan.slot)];
 			if (continues(s, viewport.w, viewport.h) && reprojection(s, vp, origin, record.reproject)) {
 				record.history_weight = 0.5f;
 			}
 			s.vp = vp;
-			memcpy(s.origin, origin, sizeof(s.origin));
+			memcpy(s.origin.data(), origin, sizeof(s.origin));
 			s.phase = plan.phase;
 			s.serial = frame_serial;
 			s.has_last = true;
@@ -457,7 +458,7 @@ namespace blitzllvm::runtime::gfx {
 			create_resources();
 		}
 		gpu_image& depth = depth_for(target_width(target), target_height(target));
-		slot& s = slots[r.slot];
+		slot& s = slots[static_cast<uint32_t>(r.slot)];
 		prepare_slot(s, r.camera, static_cast<uint32_t>(r.area.w), static_cast<uint32_t>(r.area.h), target.image->format, r.temporal, depth);
 		float weight = (r.temporal && s.history) ? r.history_weight : 0.0f;
 
@@ -535,8 +536,8 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::begin_pass(pass);
 			draw_pass(p.blend, s.blend_set, c);
 		} else {
-			gpu_image& now = s.out[s.current];
-			gpu_image& before = s.out[1 - s.current];
+			gpu_image& now = s.out[static_cast<uint32_t>(s.current)];
+			gpu_image& before = s.out[static_cast<uint32_t>(1 - s.current)];
 			transition(now, blitzllvm::runtime::rhi::image_state::color_target);
 			transition(before, blitzllvm::runtime::rhi::image_state::sampled);
 			c.resolve[2] = 0.0f;
@@ -556,7 +557,7 @@ namespace blitzllvm::runtime::gfx {
 			pass.scissor = r.area;
 			blitzllvm::runtime::rhi::begin_pass(pass);
 			c.resolve[2] = dither_for_pass;
-			draw_pass(p.resolve, s.resolve_set[s.current], c);
+			draw_pass(p.resolve, s.resolve_set[static_cast<uint32_t>(s.current)], c);
 			s.current = 1 - s.current;
 			s.history = true;
 		}

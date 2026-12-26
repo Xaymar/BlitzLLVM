@@ -34,6 +34,7 @@
 //   more draws use.
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <tuple>
 #include <vector>
@@ -50,7 +51,7 @@ namespace blitzllvm::runtime::gfx {
 
 		// A draw of a run, as the table of the shaders has it, and where its parts come from.
 		struct merged_draw {
-			vector4 model[3];
+			std::array<vector4, 3> model;
 			uint32_t first_triangle;
 			uint32_t triangles;
 			uint32_t first_vertex;
@@ -79,14 +80,14 @@ namespace blitzllvm::runtime::gfx {
 		static uint32_t merged_vertices = 0;
 		static bool any_second = false;
 
-		static rhi::gpu_buffer work[frame_slots];
-		static rhi::gpu_buffer tables[frame_slots];
-		static rhi::binding_group groups[frame_slots];
-		static uint64_t group_work[frame_slots] = {};
-		static uint64_t group_table[frame_slots] = {};
+		static std::array<rhi::gpu_buffer, frame_slots> work;
+		static std::array<rhi::gpu_buffer, frame_slots> tables;
+		static std::array<rhi::binding_group, frame_slots> groups;
+		static std::array<uint64_t, frame_slots> group_work = {};
+		static std::array<uint64_t, frame_slots> group_table = {};
 		static rhi::pipeline_layout layout;
-		static rhi::shader shaders[6];
-		static rhi::pipeline pipelines[6];
+		static std::array<rhi::shader, 6> shaders;
+		static std::array<rhi::pipeline, 6> pipelines;
 
 		enum kernel { PREPARE, STAMP, HISTOGRAM, SCAN, SCATTER, EMIT };
 
@@ -152,7 +153,7 @@ namespace blitzllvm::runtime::gfx {
 				draw_record& d = draws[k];
 				entity_push const & push = pushes[d.push_index];
 				merged_draw m;
-				memcpy(m.model, push.model, sizeof(m.model));
+				memcpy(m.model.data(), push.model.data(), sizeof(m.model));
 				m.first_triangle = merged_triangles;
 				m.triangles = d.index_count / 3;
 				m.first_vertex = merged_vertices;
@@ -191,7 +192,7 @@ namespace blitzllvm::runtime::gfx {
 		desc.push_size = 32;
 		desc.push_stages = rhi::stage_compute;
 		layout = rhi::get_layout(desc);
-		static const char* const defines[6] = {"#define BB_PREPARE 1\n", "#define BB_STAMP 1\n", "#define BB_HISTOGRAM 1\n", "#define BB_SCAN 1\n", "#define BB_SCATTER 1\n", "#define BB_EMIT 1\n"};
+		static const std::array<const char*, 6> defines = {"#define BB_PREPARE 1\n", "#define BB_STAMP 1\n", "#define BB_HISTOGRAM 1\n", "#define BB_SCAN 1\n", "#define BB_SCATTER 1\n", "#define BB_EMIT 1\n"};
 		for (uint32_t k = 0; k < 6; k++) {
 			shaders[k] = create_shader_source("sort.bbs", 'c', defines[k]);
 			pipelines[k] = rhi::create_compute_pipeline(shaders[k], layout);
@@ -373,8 +374,8 @@ namespace blitzllvm::runtime::gfx {
 			rhi::bind_compute_pipeline(pipelines[k]);
 			rhi::bind_compute_group(layout, 0, group);
 		};
-		auto push = [&](uint32_t const(&words)[8]) {
-			rhi::push_constants(layout, rhi::stage_compute, 0, 32, words);
+		auto push = [&](const std::array<uint32_t, 8>& words) {
+			rhi::push_constants(layout, rhi::stage_compute, 0, 32, words.data());
 		};
 
 		// Keys of the triangles, and the vertices with their draws. Both read only what was copied, so they need no barrier between them.
@@ -382,14 +383,14 @@ namespace blitzllvm::runtime::gfx {
 			run_kernel(PREPARE);
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
 			uint32_t x = std::min(groups_needed, max_row);
-			uint32_t words[8] = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(keys_a / 4), n, x * group_size, static_cast<uint32_t>(shared_t / 4), static_cast<uint32_t>(shared_v / 4), stride};
+			std::array<uint32_t, 8> words = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(keys_a / 4), n, x * group_size, static_cast<uint32_t>(shared_t / 4), static_cast<uint32_t>(shared_v / 4), stride};
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 
 			run_kernel(STAMP);
 			uint32_t v_groups = (merged_vertices + group_size - 1) / group_size;
 			uint32_t vx = std::min(v_groups, max_row);
-			uint32_t stamp[8] = {merged_vertices, any_second ? static_cast<uint32_t>(second / 4) : 0u, static_cast<uint32_t>(shared_second / 4), n, vx * group_size, 0, static_cast<uint32_t>(shared_v / 4), 0};
+			std::array<uint32_t, 8> stamp = {merged_vertices, any_second ? static_cast<uint32_t>(second / 4) : 0u, static_cast<uint32_t>(shared_second / 4), n, vx * group_size, 0, static_cast<uint32_t>(shared_v / 4), 0};
 			push(stamp);
 			rhi::dispatch(vx, (v_groups + vx - 1) / vx, 1);
 			rhi::sync_compute_writes();
@@ -416,7 +417,7 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t from = keys_a;
 		uint64_t to = keys_b;
 		for (pass_byte const & p : passes) {
-			uint32_t words[8] = {T, static_cast<uint32_t>(from / 4), static_cast<uint32_t>(to / 4), static_cast<uint32_t>(counts / 4), p.word, p.shift, tiles, stride};
+			std::array<uint32_t, 8> words = {T, static_cast<uint32_t>(from / 4), static_cast<uint32_t>(to / 4), static_cast<uint32_t>(counts / 4), p.word, p.shift, tiles, stride};
 			run_kernel(HISTOGRAM);
 			push(words);
 			rhi::dispatch(tiles, 1, 1);
@@ -437,7 +438,7 @@ namespace blitzllvm::runtime::gfx {
 			run_kernel(EMIT);
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
 			uint32_t x = std::min(groups_needed, max_row);
-			uint32_t words[8] = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(from / 4), static_cast<uint32_t>(indices / 4), x * group_size, stride};
+			std::array<uint32_t, 8> words = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(from / 4), static_cast<uint32_t>(indices / 4), x * group_size, stride};
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 			rhi::sync_compute_writes();

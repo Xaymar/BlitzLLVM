@@ -14,6 +14,7 @@
 // Textures: loading, flags, filters and the layers of a texture.
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -197,7 +198,7 @@ namespace blitzllvm::runtime::gfx {
 
 	void cube_store(texture_entry& t) {
 		if (t.cube) {
-			t.cube->faces[t.cube->face] = t.image;
+			t.cube->faces[static_cast<uint32_t>(t.cube->face)] = t.image;
 		}
 	}
 
@@ -227,7 +228,7 @@ namespace blitzllvm::runtime::gfx {
 		entry.cube->sheet.array_sets = true;
 		upload_texture(entry.cube->sheet, entry.set, static_cast<uint32_t>(w * 3), static_cast<uint32_t>(h * 2), blank, g.sampler_clamp);
 		bb_free(blank);
-		entry.image = entry.cube->faces[entry.cube->face];
+		entry.image = entry.cube->faces[static_cast<uint32_t>(entry.cube->face)];
 	}
 
 	static blitzllvm::runtime::buffer<texture_filter> texture_filters;
@@ -238,9 +239,9 @@ namespace blitzllvm::runtime::gfx {
 	static texture_entry* need_texture(int32_t handle, const char* what) {
 		texture_entry* t = live_texture_of(handle);
 		if (!t) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the texture does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the texture does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return t;
 	}
@@ -426,10 +427,12 @@ extern "C" {
 	}
 
 	// The formats of CreateTexture, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
-	static const struct {
+	struct texture_ex_format {
 		const char* name;
 		blitzllvm::runtime::rhi::format format;
-	} texture_ex_formats[] = {
+	};
+
+	static const auto texture_ex_formats = std::to_array<texture_ex_format>({
 		{     "RGBA8",      blitzllvm::runtime::rhi::format::rgba8}, // 0
 		{"RGBA8_SRGB", blitzllvm::runtime::rhi::format::rgba8_srgb}, // 1
 		{   "RGB10A2",    blitzllvm::runtime::rhi::format::a2bgr10}, // 2
@@ -445,7 +448,7 @@ extern "C" {
 		{      "R32F",       blitzllvm::runtime::rhi::format::r32f}, // 12
 		{    "RGBA16",     blitzllvm::runtime::rhi::format::rgba16}, // 13
 		{      "D32F",       blitzllvm::runtime::rhi::format::d32f}, // 14: depth, see create_depth_texture_entry
-	};
+	});
 
 	// CreateTexture with D32F: a depth texture, which a camera keeps its depth in (SetCameraDepthBuffer) and shaders sample like other textures, its
 	// depth in red. It has one frame and no mip maps, and is not drawn to in 2D (SetBuffer, LockBuffer and the like leave it alone).
@@ -483,16 +486,17 @@ extern "C" {
 		if (frames <= 0) {
 			bb_runtime_error("CreateTexture: Illegal number of texture frames.");
 		}
-		constexpr int32_t format_count = static_cast<int32_t>(sizeof(texture_ex_formats) / sizeof(texture_ex_formats[0]));
+		constexpr int32_t format_count = static_cast<int32_t>(texture_ex_formats.size());
 		if ((format < 0) || (format >= format_count)) {
 			std::string message = "CreateTexture: unknown format " + std::to_string(format) + ". The formats are";
-			for (int32_t i = 0; i < format_count; i++) {
+			for (uint32_t i = 0; i < texture_ex_formats.size(); i++) {
 				message += std::string(i ? ", " : " ") + std::to_string(i) + " " + texture_ex_formats[i].name;
 			}
 			message += " (the BB_FORMAT_ constants of texture.bb).";
 			bb_runtime_error(message.c_str());
 		}
-		const blitzllvm::runtime::rhi::format chosen = texture_ex_formats[format].format;
+		const texture_ex_format& wanted = texture_ex_formats[static_cast<uint32_t>(format)];
+		const blitzllvm::runtime::rhi::format chosen = wanted.format;
 		if (chosen == blitzllvm::runtime::rhi::format::d32f) {
 			return create_depth_texture_entry(width, height, flags, frames);
 		}
@@ -516,9 +520,9 @@ extern "C" {
 		if (active()) {
 			const uint32_t features = blitzllvm::runtime::rhi::format_features(chosen);
 			if ((features & (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) != (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) {
-				char message[160];
-				snprintf(message, sizeof(message), "CreateTexture: the graphics card can not draw to and sample textures of the format %s.", texture_ex_formats[format].name);
-				bb_runtime_error(message);
+				std::array<char, 160> message;
+				snprintf(message.data(), sizeof(message), "CreateTexture: the graphics card can not draw to and sample textures of the format %s.", wanted.name);
+				bb_runtime_error(message.data());
 			}
 			// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
 			const int32_t sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
@@ -625,7 +629,7 @@ extern "C" {
 
 					// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
 					std::vector<uint8_t> known(count, 0);
-					uint64_t sum[3] = {};
+					std::array<uint64_t, 3> sum = {};
 					uint64_t drawn = 0;
 					for (size_t i = 0; i < count; i++) {
 						const uint8_t* px = texel(i);
@@ -674,7 +678,7 @@ extern "C" {
 						for (size_t f = 0; f < front.size(); f++) {
 							int32_t x = static_cast<int32_t>(front[f] % static_cast<size_t>(w));
 							int32_t y = static_cast<int32_t>(front[f] / static_cast<size_t>(w));
-							uint32_t c[3] = {};
+							std::array<uint32_t, 3> c = {};
 							uint32_t n = 0;
 							for (int32_t dy = -1; dy <= 1; dy++) {
 								for (int32_t dx = -1; dx <= 1; dx++) {
@@ -707,7 +711,7 @@ extern "C" {
 						}
 						front.swap(next);
 					}
-					const uint8_t average[3] = {static_cast<uint8_t>((sum[0] + drawn / 2) / drawn), static_cast<uint8_t>((sum[1] + drawn / 2) / drawn), static_cast<uint8_t>((sum[2] + drawn / 2) / drawn)};
+					const std::array<uint8_t, 3> average = {static_cast<uint8_t>((sum[0] + drawn / 2) / drawn), static_cast<uint8_t>((sum[1] + drawn / 2) / drawn), static_cast<uint8_t>((sum[2] + drawn / 2) / drawn)};
 					for (size_t i = 0; i < count; i++) {
 						if (known[i] != 1) {
 							uint8_t* px = texel(i);
@@ -883,7 +887,7 @@ extern "C" {
 					bb_mapped_file file = {};
 					std::string name;
 					int32_t flags = 0;
-					bool block_ok[7] = {};
+					std::array<bool, 7> block_ok = {};
 					bool wide_ok = false;
 					prepared_texture out;
 
@@ -902,7 +906,7 @@ extern "C" {
 							return;
 						}
 						bb_unmap_file(&file);
-						ok = prepare_texture(source, flags, true, block_ok[static_cast<int32_t>(source.block)], wide_ok, out);
+						ok = prepare_texture(source, flags, true, block_ok[static_cast<uint32_t>(source.block)], wide_ok, out);
 						free_picture(source);
 					}
 				};
@@ -1018,10 +1022,10 @@ extern "C" {
 				t.pending = nullptr;
 				async_wait(job);
 				if (!job->ok) {
-					char message[400];
-					snprintf(message, sizeof(message), "Can't load texture '%s': the picture can't be decoded.", job->name.c_str());
+					std::array<char, 400> message;
+					snprintf(message.data(), sizeof(message), "Can't load texture '%s': the picture can't be decoded.", job->name.c_str());
 					delete job;
-					bb_runtime_error(message);
+					bb_runtime_error(message.data());
 					return;
 				}
 				finish_texture(t, job->out, t.flags);
@@ -1130,7 +1134,7 @@ extern "C" {
 				job->file = bytes;
 				job->name = file;
 				job->flags = flags;
-				memcpy(job->block_ok, async_block_support(), sizeof(job->block_ok));
+				memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
 				job->wide_ok = wide_supported();
 				texture_entry entry;
 				entry.used = true;
@@ -1492,7 +1496,7 @@ extern "C" {
 		}
 		cube_store(*t);
 		t->cube->face = face;
-		t->image = t->cube->faces[face];
+		t->image = t->cube->faces[static_cast<uint32_t>(face)];
 	}
 
 	int32_t bb_live_textures(void) {
@@ -1510,9 +1514,9 @@ extern "C" {
 namespace blitzllvm::runtime::gfx::textures {
 	static sampler_entry* need_sampler(int32_t handle, const char* what) {
 		if ((handle < 1) || (static_cast<uint32_t>(handle) > sampler_table.size) || !sampler_table[static_cast<uint32_t>(handle) - 1].used) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the sampler does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the sampler does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return &sampler_table[static_cast<uint32_t>(handle) - 1];
 	}
@@ -1538,9 +1542,9 @@ namespace blitzllvm::runtime::gfx::textures {
 
 	static void check_mode(const char* what, int32_t mode, int32_t count) {
 		if ((mode < 0) || (mode >= count)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: Illegal mode.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: Illegal mode.", what);
+			bb_runtime_error(message.data());
 		}
 	}
 } // namespace blitzllvm::runtime::gfx::textures
@@ -1908,7 +1912,7 @@ namespace blitzllvm::runtime::gfx {
 					rebuild_image(face);
 				}
 				rebuild_image(t.cube->sheet);
-				t.image = t.cube->faces[t.cube->face];
+				t.image = t.cube->faces[static_cast<uint32_t>(t.cube->face)];
 				describe(t.cube->sheet, t.set, t.sampler ? chosen : g.sampler_clamp);
 				t.cube->stamp = 0xFFFFFFFFu; // The sheet is empty, the next scene that uses the cube map makes it again.
 			} else if (t.image.recipe) {

@@ -33,6 +33,7 @@
 // and it paces itself to the display outside of any lock: with vkWaitForPresentKHR where the driver has it, otherwise with a
 // timer at the refresh rate of the display the window is on.
 
+#include <array>
 #include <cinttypes>
 #include <mutex>
 #include "core/affinity.hpp"
@@ -48,8 +49,8 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t period_ns = 16666667; // One refresh of the display, for pacing without present_wait.
 		uint64_t limit_deadline_ns = 0; // SetGraphicsRefreshRate: when the next picture may go out, by SDL_GetTicksNS.
 		uint64_t next_show_ns = 0; // When the next picture may be shown, by SDL_GetTicksNS.
-		int32_t frames[3] = {0, 0, 0}; // The three pictures: images (make_internal_target), so that SetBuffer can draw to them.
-		uint64_t frame_images[3] = {}; // Copies for the thread, which looks at no table.
+		std::array<int32_t, 3> frames = {0, 0, 0}; // The three pictures: images (make_internal_target), so that SetBuffer can draw to them.
+		std::array<uint64_t, 3> frame_images = {}; // Copies for the thread, which looks at no table.
 		uint32_t frame_w = 1;
 		uint32_t frame_h = 1;
 		// Which of the three the program draws into, waits to be shown, is shown.
@@ -176,7 +177,7 @@ namespace blitzllvm::runtime::gfx {
 				int32_t showing = p.showing;
 				uint64_t number = p.showing_number;
 				uint64_t swapchain = p.s->chain.handle;
-				uint64_t frame = p.frame_images[showing]; // Taken under the lock: presenter_resize replaces the pictures while the thread is not busy.
+				uint64_t frame = p.frame_images[static_cast<uint32_t>(showing)]; // Taken under the lock: presenter_resize replaces the pictures while the thread is not busy.
 				uint32_t frame_w = p.frame_w;
 				uint32_t frame_h = p.frame_h;
 				uint32_t chain_w = p.s->chain.width;
@@ -262,7 +263,7 @@ namespace blitzllvm::runtime::gfx {
 	namespace presentation {
 		// The windows that have a thread, for the watch of the events below, which the thread of the window system calls.
 		static std::recursive_mutex presenters_lock; // Recursive: the watch can be called again while it handles the messages sent to it.
-		static presenter* presenters[max_extra_surfaces] = {};
+		static std::array<presenter*, max_extra_surfaces> presenters = {};
 		static uint32_t presenter_count = 0;
 
 		// A window got another size in pixels. The watch is called by the thread that took the event from the window system, the
@@ -355,7 +356,7 @@ namespace blitzllvm::runtime::gfx {
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
 		p->frame_w = static_cast<uint32_t>(w > 0 ? w : 1);
 		p->frame_h = static_cast<uint32_t>(h > 0 ? h : 1);
-		for (int32_t i = 0; i < 3; i++) {
+		for (uint32_t i = 0; i < 3; i++) {
 			p->frames[i] = make_internal_target(static_cast<int32_t>(p->frame_w), static_cast<int32_t>(p->frame_h));
 			p->frame_images[i] = (image_of(p->frames[i])->image.image);
 		}
@@ -413,8 +414,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 		p->showing = p->ready = -1;
 		p->drawing = 0;
-		int32_t old[3] = {p->frames[0], p->frames[1], p->frames[2]};
-		for (int32_t i = 0; i < 3; i++) {
+		std::array<int32_t, 3> old = {p->frames[0], p->frames[1], p->frames[2]};
+		for (uint32_t i = 0; i < 3; i++) {
 			p->frames[i] = make_internal_target(static_cast<int32_t>(w), static_cast<int32_t>(h));
 			p->frame_images[i] = (image_of(p->frames[i])->image.image);
 		}
@@ -427,7 +428,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	int32_t presenter_buffer(surface_state& s) {
-		return bb_image_buffer(s.show->frames[s.show->drawing], 0);
+		return bb_image_buffer(s.show->frames[static_cast<uint32_t>(s.show->drawing)], 0);
 	}
 
 	// The picture that was drawn is the newest: it is shown next, in place of one that waited and was never shown. What was drawn
@@ -436,7 +437,7 @@ namespace blitzllvm::runtime::gfx {
 	void presenter_handover(surface_state& s, bool wait) {
 		presenter& p = *s.show;
 		uint64_t number = p.handovers + 1; // Only this thread changes handovers.
-		flush_handover(image_of(p.frames[p.drawing])->image, p.wp.timeline, number);
+		flush_handover(image_of(p.frames[static_cast<uint32_t>(p.drawing)])->image, p.wp.timeline, number);
 		SDL_LockMutex(p.mutex);
 		p.ready = p.drawing;
 		p.handovers = number;

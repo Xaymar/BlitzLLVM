@@ -15,6 +15,7 @@
 // are drawn inside the window of Graphics. This is what they will be shown in (see BLITZLLVM_TEST_EXTRA_SURFACES), with the
 // device made before there is a window of Graphics, or without one (ensure_device, see BLITZLLVM_TEST_LAZY_DEVICE).
 
+#include <array>
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
@@ -27,14 +28,14 @@ using blitzllvm::vector3;
 using blitzllvm::vector4;
 
 namespace blitzllvm::runtime::gfx::surfaces {
-	static surface_state* extras[max_extra_surfaces]; // Handle n is extras[n - 1].
+	static std::array<surface_state*, max_extra_surfaces> extras; // Handle n is extras[n - 1].
 } // namespace blitzllvm::runtime::gfx::surfaces
 
 using namespace blitzllvm::runtime::gfx::surfaces;
 
 namespace blitzllvm::runtime::gfx {
 	surface_state* extra_surface(int32_t handle) {
-		return ((handle >= 1) && (handle <= max_extra_surfaces)) ? extras[handle - 1] : nullptr;
+		return ((handle >= 1) && (handle <= max_extra_surfaces)) ? extras[static_cast<uint32_t>(handle - 1)] : nullptr;
 	}
 
 	surface_state* extra_surface_of_window(SDL_WindowID window) {
@@ -47,9 +48,9 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	int32_t extra_surface_handle(surface_state const * s) {
-		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
-			if (extras[i - 1] == s) {
-				return i;
+		for (uint32_t i = 0; i < extras.size(); i++) {
+			if (extras[i] == s) {
+				return static_cast<int32_t>(i + 1);
 			}
 		}
 		return 0;
@@ -79,7 +80,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::wnd::destroy_window(s->window);
 		}
 		delete s;
-		extras[handle - 1] = nullptr;
+		extras[static_cast<uint32_t>(handle - 1)] = nullptr;
 	}
 
 	void destroy_extra_surfaces() {
@@ -93,9 +94,9 @@ namespace blitzllvm::runtime::gfx {
 			return 0;
 		}
 		int32_t handle = 0;
-		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
-			if (!extras[i - 1]) {
-				handle = i;
+		for (uint32_t i = 0; i < extras.size(); i++) {
+			if (!extras[i]) {
+				handle = static_cast<int32_t>(i + 1);
 				break;
 			}
 		}
@@ -113,7 +114,7 @@ namespace blitzllvm::runtime::gfx {
 			flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY; // Every pixel of a display with more of them than units, for the windows of the GUI.
 		}
 		surface_state* s = new surface_state();
-		extras[handle - 1] = s;
+		extras[static_cast<uint32_t>(handle - 1)] = s;
 		s->window = blitzllvm::runtime::wnd::create_window(title ? title : "", width, height, flags);
 		if (!s->window || !blitzllvm::runtime::rhi::create_surface(s->window, s->surface)) {
 			destroy_extra_surface(handle);
@@ -183,26 +184,26 @@ namespace blitzllvm::runtime::gfx {
 		int32_t shown = 0;
 		int32_t first_w = 0;
 		int32_t first_h = 0;
-		int32_t handles[4] = {};
-		for (int32_t i = 0; i < 4; i++) {
-			handles[i] = create_extra_surface("BlitzLLVM test", 200 + 10 * i, 150, 1, 0);
+		std::array<int32_t, 4> handles = {};
+		for (uint32_t i = 0; i < 4; i++) {
+			handles[i] = create_extra_surface("BlitzLLVM test", 200 + 10 * static_cast<int32_t>(i), 150, 1, 0);
 			opened += handles[i] ? 1 : 0;
 		}
 		if (surface_state* s = extra_surface(handles[0])) {
 			first_w = int32_t(s->chain.width);
 			first_h = int32_t(s->chain.height);
 		}
-		for (int32_t i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			shown += show_color_in_extra_surface(handles[i], 0.2f * float(i + 1), 0.5f, 0.1f) ? 1 : 0;
 		}
 		destroy_extra_surface(handles[1]);
 		destroy_extra_surface(handles[3]);
-		for (int32_t i = 0; i < 4; i += 2) {
+		for (uint32_t i = 0; i < 4; i += 2) {
 			shown += show_color_in_extra_surface(handles[i], 0.0f, 0.0f, 1.0f) ? 1 : 0;
 		}
 		int32_t left = 0;
-		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
-			left += extras[i - 1] ? 1 : 0;
+		for (surface_state* s : extras) {
+			left += s ? 1 : 0;
 		}
 		int32_t loops = 0;
 		for (int32_t i = 0; i < 100; i++) {

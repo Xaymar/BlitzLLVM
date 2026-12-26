@@ -13,6 +13,7 @@
 
 // The window, the buffers, Flip, and information about the graphics.
 
+#include <array>
 #include <atomic>
 #include <cinttypes>
 #include "codecs/save.hpp"
@@ -132,11 +133,11 @@ extern "C" {
 	// the window, so they stay: a program may call AppTitle or HidePointer once, then Graphics, EndGraphics and Graphics again (the samples
 	// of Blitz3D do).
 	static void reset_state() {
-		char close_prompt[sizeof(g.close_prompt)];
-		memcpy(close_prompt, g.close_prompt, sizeof(close_prompt));
+		std::array<char, sizeof(g.close_prompt)> close_prompt;
+		memcpy(close_prompt.data(), g.close_prompt.data(), sizeof(close_prompt));
 		bool pointer_hidden = g.input.pointer_hidden;
 		g = state();
-		memcpy(g.close_prompt, close_prompt, sizeof(close_prompt));
+		memcpy(g.close_prompt.data(), close_prompt.data(), sizeof(close_prompt));
 		g.input.pointer_hidden = pointer_hidden;
 	}
 
@@ -318,10 +319,8 @@ extern "C" {
 				int32_t ww = 1;
 				int32_t wh = 1;
 				SDL_GetWindowSize(surface().window, &ww, &wh);
-				vector2 points[3] = {
-					{               0,                0},
-                    {float(ww) * 0.5f, float(wh) * 0.5f},
-                    {   float(ww - 1),    float(wh - 1)}
+				std::array<vector2, 3> points = {
+					{{0, 0}, {float(ww) * 0.5f, float(wh) * 0.5f}, {float(ww - 1), float(wh - 1)}}
 				};
 				for (auto& point : points) {
 					int32_t x;
@@ -342,7 +341,7 @@ extern "C" {
 void blitzllvm::runtime::gfx::destroy_device_objects() {
 	destroy_extra_surfaces(); // Their swapchains are of this device.
 	close_prebuild(); // Before the buffers of the surfaces go: no loader thread makes another one from here on.
-	for (int32_t i = 0; i < 2; i++) {
+	for (uint32_t i = 0; i < 2; i++) {
 		destroy_image(g.buffers[i]);
 	}
 	destroy_depth_cache();
@@ -361,7 +360,7 @@ void blitzllvm::runtime::gfx::destroy_device_objects() {
 	destroy_frame_slot_buffers();
 	oit_destroy();
 	destroy_pipelines_3d();
-	for (int32_t i = 0; i < TEXTURES; i++) {
+	for (uint32_t i = 0; i < TEXTURES; i++) {
 		destroy_image(g.textures[i]);
 	}
 	destroy_swapchain();
@@ -548,7 +547,7 @@ extern "C" {
 	}
 
 	void bb_app_title(const char* title, const char* close_prompt) {
-		snprintf(g.close_prompt, sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
+		snprintf(g.close_prompt.data(), sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
 		save_set_title(title); // Saved pictures say which program made them.
 		if (active()) {
 			char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
@@ -637,33 +636,33 @@ extern "C" {
 		// slow frames and the numbers of the last frame can all use the same counters.
 		struct profile_counters {
 			Uint64 time;
-			Uint64 ticks[blitzllvm::runtime::PROFILE_COUNT];
+			std::array<Uint64, blitzllvm::runtime::PROFILE_COUNT> ticks;
 			Uint64 wait;
 			Uint64 submit;
 			Uint64 present;
-			double pass[5];
+			std::array<double, 5> pass;
 			double idle;
 			int32_t submits;
 			int32_t overlap;
-			uint32_t events[blitzllvm::runtime::PROFILE_EVENTS];
+			std::array<uint32_t, blitzllvm::runtime::PROFILE_EVENTS> events;
 		};
 
 		static profile_counters profile_now() {
 			profile_counters now = {};
 			now.time = SDL_GetPerformanceCounter();
-			for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+			for (uint32_t i = 0; i < now.ticks.size(); i++) {
 				now.ticks[i] = blitzllvm::runtime::profile_ticks[i];
 			}
 			now.wait = profile_wait;
 			now.submit = profile_gpu_submit;
 			now.present = profile_gpu_present;
-			for (int32_t i = 0; i < 5; i++) {
+			for (uint32_t i = 0; i < 5; i++) {
 				now.pass[i] = profile_gpu_pass[i];
 			}
 			now.idle = profile_gpu_idle;
 			now.submits = profile_submits;
 			now.overlap = profile_overlap;
-			for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+			for (uint32_t i = 0; i < now.events.size(); i++) {
 				now.events[i] = blitzllvm::runtime::profile_events[i].load(std::memory_order_relaxed);
 			}
 			return now;
@@ -685,7 +684,7 @@ extern "C" {
 			static bool have_frame = false;
 			static int32_t slow_follow = 0;
 			static profile_counters last_report = {};
-			static double section_report[64] = {}; // The totals of the sections at the last report.
+			static std::array<double, 64> section_report = {}; // The totals of the sections at the last report.
 			static Uint64 report_time = 0;
 			static int32_t report_frames = 0;
 			static bool report_was_on = false;
@@ -696,27 +695,27 @@ extern "C" {
 				profile_was_enabled = true;
 			}
 			if (have_frame) {
-				double values[blitzllvm::runtime::PROFILE_ITEMS];
-				int32_t at = 0;
+				std::array<double, blitzllvm::runtime::PROFILE_ITEMS> values;
+				uint32_t at = 0;
 				values[at++] = profile_ms(now.time - last_frame.time);
-				for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+				for (uint32_t i = 0; i < now.ticks.size(); i++) {
 					values[at++] = profile_ms(now.ticks[i] - last_frame.ticks[i]);
 				}
 				values[at++] = profile_ms(now.wait - last_frame.wait);
-				for (int32_t i = 0; i < 5; i++) {
+				for (uint32_t i = 0; i < 5; i++) {
 					values[at++] = (now.pass[i] - last_frame.pass[i]) * 1e-6;
 				}
 				values[at++] = profile_ms(now.submit - last_frame.submit);
 				values[at++] = profile_ms(now.present - last_frame.present);
 				values[at++] = (now.idle - last_frame.idle) * 1e-6;
-				for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+				for (uint32_t i = 0; i < now.events.size(); i++) {
 					values[at++] = static_cast<double>(now.events[i] - last_frame.events[i]);
 				}
-				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values);
+				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values.data());
 				// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
 				if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
 					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", (blitzllvm::runtime::profile_frame), values[0]);
-					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+					for (uint32_t i = 0; i < now.ticks.size(); i++) {
 						if (values[1 + i] >= 0.5) {
 							const char* name = blitzllvm::runtime::profile_names[i];
 							while (*name == ' ') {
@@ -726,8 +725,8 @@ extern "C" {
 						}
 					}
 					blitzllvm::runtime::profile_print(" waiting for the GPU %.1f", values[1 + blitzllvm::runtime::PROFILE_COUNT]);
-					const double* events = values + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
-					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+					const double* events = values.data() + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
+					for (uint32_t i = 0; i < blitzllvm::runtime::profile_event_names.size(); i++) {
 						if (events[i] > 0.0) {
 							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], static_cast<int32_t>(events[i]));
 						}
@@ -742,7 +741,7 @@ extern "C" {
 				}
 				// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
 				if (slow_follow > 0) {
-					const double* gpu = values + 2 + blitzllvm::runtime::PROFILE_COUNT;
+					const double* gpu = values.data() + 2 + blitzllvm::runtime::PROFILE_COUNT;
 					blitzllvm::runtime::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
 					slow_follow--;
 				}
@@ -753,14 +752,14 @@ extern "C" {
 			// ProfileFPS: the frames per second and the timers, for the last second.
 			bool report = blitzllvm::runtime::profile_report;
 			if (report && !report_was_on) {
-				char cpu[512];
-				bb_cpu_describe(cpu, sizeof(cpu));
-				blitzllvm::runtime::profile_print("cpu: %s\n", cpu);
+				std::array<char, 512> cpu;
+				bb_cpu_describe(cpu.data(), sizeof(cpu));
+				blitzllvm::runtime::profile_print("cpu: %s\n", cpu.data());
 				report_frames = 0;
 				report_time = SDL_GetTicks();
 				last_report = now;
-				for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
-					section_report[i] = blitzllvm::runtime::profile_section_total(i);
+				for (uint32_t i = 0; i < static_cast<uint32_t>(blitzllvm::runtime::profile_section_count()); i++) {
+					section_report[i] = blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i));
 				}
 			}
 			report_was_on = report;
@@ -771,12 +770,12 @@ extern "C" {
 					blitzllvm::runtime::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
 					blitzllvm::runtime::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
 					blitzllvm::runtime::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
-					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+					for (uint32_t i = 0; i < now.ticks.size(); i++) {
 						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
 					}
-					for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
-						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_total(i) - section_report[i]);
-						section_report[i] = blitzllvm::runtime::profile_section_total(i);
+					for (uint32_t i = 0; i < static_cast<uint32_t>(blitzllvm::runtime::profile_section_count()); i++) {
+						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(static_cast<int32_t>(i)), blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i)) - section_report[i]);
+						section_report[i] = blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i));
 					}
 					report_frames = 0;
 					report_time = ticks;

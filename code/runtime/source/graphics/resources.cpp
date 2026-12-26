@@ -12,6 +12,7 @@
 
 // What every backend of the rendering hardware interface shares: the state of the graphics, the tables of images and textures, uploads of
 // pixels and blocks, making images again after a lost device, the buffers of the window, and what a new device starts out with.
+#include <array>
 #include <math.h>
 #include <vector>
 #include "core/compatibility.hpp"
@@ -111,13 +112,13 @@ namespace blitzllvm::runtime::gfx {
 		if (!what || !*what) {
 			what = "the window system or the graphics driver failed without saying why."; // An empty SDL_GetError, never an empty message.
 		}
-		char buffer[256];
+		std::array<char, 256> buffer;
 		if (restoring_graphics()) {
-			snprintf(buffer, sizeof(buffer), "Graphics: the graphics device was lost and could not be made again: %s", what);
+			snprintf(buffer.data(), sizeof(buffer), "Graphics: the graphics device was lost and could not be made again: %s", what);
 		} else {
-			snprintf(buffer, sizeof(buffer), "Graphics: %s", what);
+			snprintf(buffer.data(), sizeof(buffer), "Graphics: %s", what);
 		}
-		bb_runtime_error(buffer);
+		bb_runtime_error(buffer.data());
 		exit(1);
 	}
 
@@ -274,7 +275,7 @@ namespace blitzllvm::runtime::gfx {
 	// distance. The scale is picked from the histogram of the alpha: the texels of the 'wanted' largest alpha values pass, the others don't.
 	// With premultiplied alpha (texture flag 8192) the color is scaled with the alpha, so that it stays the color times the alpha.
 	static void keep_coverage(uint8_t* rgba, size_t count, double coverage, bool premultiplied = false) {
-		uint32_t histogram[256] = {};
+		std::array<uint32_t, 256> histogram = {};
 		for (size_t i = 0; i < count; i++) {
 			histogram[rgba[i * 4 + 3]]++;
 		}
@@ -330,10 +331,10 @@ namespace blitzllvm::runtime::gfx {
 
 	// sRGB bytes as linear values, and back, for averaging the colors of sRGB textures the way the GPU does.
 	static float srgb_to_linear(uint8_t value) {
-		static float table[256];
+		static std::array<float, 256> table;
 		static bool made = false;
 		if (!made) {
-			for (int32_t i = 0; i < 256; i++) {
+			for (uint32_t i = 0; i < 256; i++) {
 				float c = static_cast<float>(i) / 255.0f;
 				table[i] = (c <= 0.04045f) ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
 			}
@@ -362,14 +363,14 @@ namespace blitzllvm::runtime::gfx {
 			for (uint32_t x = 0; x < nw; x++) {
 				uint32_t x0 = (x * 2 < width) ? x * 2 : width - 1;
 				uint32_t x1 = (x * 2 + 1 < width) ? x * 2 + 1 : x0;
-				const uint8_t* p[4] = {in + (static_cast<size_t>(y0) * width + x0) * 4, in + (static_cast<size_t>(y0) * width + x1) * 4, in + (static_cast<size_t>(y1) * width + x0) * 4, in + (static_cast<size_t>(y1) * width + x1) * 4};
+				std::array<const uint8_t*, 4> p = {in + (static_cast<size_t>(y0) * width + x0) * 4, in + (static_cast<size_t>(y0) * width + x1) * 4, in + (static_cast<size_t>(y1) * width + x0) * 4, in + (static_cast<size_t>(y1) * width + x1) * 4};
 				uint8_t* o = out + (static_cast<size_t>(y) * nw + x) * 4;
 				uint32_t alpha = static_cast<uint32_t>(p[0][3] + p[1][3] + p[2][3] + p[3][3]);
 				for (uint32_t c = 0; c < 3; c++) {
 					if ((weighted || premultiplied) && srgb) {
 						float sum = 0.0f;
 						float weights = 0.0f;
-						for (int32_t k = 0; k < 4; k++) {
+						for (uint32_t k = 0; k < 4; k++) {
 							float w = (alpha && weighted) ? static_cast<float>(p[k][3]) : 1.0f;
 							sum += srgb_to_linear(p[k][c]) * w;
 							weights += w;
@@ -798,14 +799,18 @@ namespace blitzllvm::runtime::gfx {
 
 	blitzllvm::runtime::rhi::sampler_desc sampler_desc_of(sampler_entry const & s) {
 		using namespace blitzllvm::runtime::rhi;
-		static const filter filters[2] = {filter::nearest, filter::linear};
-		static const wrap modes[4] = {wrap::repeat, wrap::mirror, wrap::clamp, wrap::border};
+		static const std::array<filter, 2> filters = {
+			{filter::nearest, filter::linear}
+		};
+		static const std::array<wrap, 4> modes = {
+			{wrap::repeat, wrap::mirror, wrap::clamp, wrap::border}
+		};
 		sampler_desc d;
-		d.min = filters[s.filter_min];
-		d.mag = filters[s.filter_mag];
-		d.mip = filters[s.filter_mip];
-		for (int32_t i = 0; i < 3; i++) {
-			d.address[i] = modes[s.address[i]];
+		d.min = filters[static_cast<uint32_t>(s.filter_min)];
+		d.mag = filters[static_cast<uint32_t>(s.filter_mag)];
+		d.mip = filters[static_cast<uint32_t>(s.filter_mip)];
+		for (uint32_t i = 0; i < 3; i++) {
+			d.address[i] = modes[static_cast<uint32_t>(s.address[i])];
 		}
 		d.anisotropy = s.anisotropy;
 		memcpy(d.border.data(), s.border.data(), sizeof(d.border));
@@ -980,7 +985,7 @@ namespace blitzllvm::runtime::gfx {
 		fresh.width = width;
 		fresh.height = height;
 		if (recipe->kind != image_recipe::content::blank) {
-			memcpy(recipe->native_info, fresh.recipe->native_info, sizeof(recipe->native_info)); // What was made, which is smaller with levels that were dropped.
+			memcpy(recipe->native_info.data(), fresh.recipe->native_info.data(), sizeof(recipe->native_info)); // What was made, which is smaller with levels that were dropped.
 		}
 		delete fresh.recipe; // The one that create_image made.
 		fresh.recipe = recipe;
@@ -1036,8 +1041,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static void create_texture(int32_t slot, uint32_t width, uint32_t height, const uint8_t* pixels) {
-		g.textures[slot].array_sets = (slot == TEXTURE_WHITE_3D);
-		upload_texture(g.textures[slot], g.sets[slot], width, height, pixels, g.sampler);
+		g.textures[static_cast<uint32_t>(slot)].array_sets = (slot == TEXTURE_WHITE_3D);
+		upload_texture(g.textures[static_cast<uint32_t>(slot)], g.sets[static_cast<uint32_t>(slot)], width, height, pixels, g.sampler);
 	}
 
 	// Depth 24 is R8G8B8X8, which is RGBA8 with the alpha left alone; 30 is R10G10B10A2, 32 is R8G8B8A8 and 64 is R16G16B16A16 as half
@@ -1050,16 +1055,16 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::format format;
 		};
 
-		static const choice choices[] = {
+		static const auto choices = std::to_array<choice>({
 			{64,  blitzllvm::runtime::rhi::format::rgba16f},
-            {32,    blitzllvm::runtime::rhi::format::rgba8},
-            {30,  blitzllvm::runtime::rhi::format::a2bgr10},
-            {16,   blitzllvm::runtime::rhi::format::r5g6b5},
-            {15, blitzllvm::runtime::rhi::format::a1r5g5b5},
-            {15, blitzllvm::runtime::rhi::format::r5g5b5a1},
-            {12, blitzllvm::runtime::rhi::format::r4g4b4a4},
-            {12, blitzllvm::runtime::rhi::format::b4g4r4a4},
-		};
+			{32,    blitzllvm::runtime::rhi::format::rgba8},
+			{30,  blitzllvm::runtime::rhi::format::a2bgr10},
+			{16,   blitzllvm::runtime::rhi::format::r5g6b5},
+			{15, blitzllvm::runtime::rhi::format::a1r5g5b5},
+			{15, blitzllvm::runtime::rhi::format::r5g5b5a1},
+			{12, blitzllvm::runtime::rhi::format::r4g4b4a4},
+			{12, blitzllvm::runtime::rhi::format::b4g4r4a4},
+		});
 		int32_t wanted = depth;
 		if (depth == 0) {
 			wanted = 32;
@@ -1093,13 +1098,13 @@ namespace blitzllvm::runtime::gfx {
 		g.width = width;
 		g.height = height;
 		image_spill_scope strict(false, true); // The buffers of the window come before textures: those without flag 256 make room if they have to.
-		for (int32_t i = 0; i < 2; i++) {
+		for (uint32_t i = 0; i < 2; i++) {
 			g.buffers[i] = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_sampled, g.buffer_format); // Sampled for the gamma pass.
 		}
 
 		// Both buffers start out black, and stay in the attachment layout between uses.
 		begin_commands();
-		for (int32_t i = 0; i < 2; i++) {
+		for (uint32_t i = 0; i < 2; i++) {
 			barrier(g.buffers[i].image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 			g.buffers[i].layout = blitzllvm::runtime::rhi::image_state::color_target;
 		}
@@ -1220,7 +1225,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// What the backend found (list_gpus) and what the program chose. They outlive the device.
-	gpu_entry gpus[max_gpus];
+	std::array<gpu_entry, max_gpus> gpus;
 	uint32_t gpu_total = 0;
 	int32_t driver_choice = 0;
 	uint32_t devices_made = 0;
@@ -1279,9 +1284,9 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t total;
 		blitzllvm::runtime::rhi::memory_budget(used, total);
 		double mb = 1.0 / (1024.0 * 1024.0);
-		char message[256];
-		snprintf(message, sizeof(message), "out of video memory: %s needs %.1f MB, but only %.1f of %.1f MB are free. Use fewer or smaller textures, or a lower resolution.", what, static_cast<double>(size) * mb, static_cast<double>(total > used ? total - used : 0) * mb, static_cast<double>(total) * mb);
-		fail(message);
+		std::array<char, 256> message;
+		snprintf(message.data(), sizeof(message), "out of video memory: %s needs %.1f MB, but only %.1f of %.1f MB are free. Use fewer or smaller textures, or a lower resolution.", what, static_cast<double>(size) * mb, static_cast<double>(total > used ? total - used : 0) * mb, static_cast<double>(total) * mb);
+		fail(message.data());
 	}
 
 	bool make_room(uint64_t needed) {
@@ -1395,9 +1400,9 @@ namespace blitzllvm::runtime::gfx {
 		destroy_shader(fs);
 
 		// Textures: a white pixel for untextured drawing, and the font.
-		const uint8_t white[4] = {255, 255, 255, 255};
-		create_texture(TEXTURE_WHITE, 1, 1, white);
-		create_texture(TEXTURE_WHITE_3D, 1, 1, white);
+		const std::array<uint8_t, 4> white = {255, 255, 255, 255};
+		create_texture(TEXTURE_WHITE, 1, 1, white.data());
+		create_texture(TEXTURE_WHITE_3D, 1, 1, white.data());
 		for (uint32_t k = 1; k < texture_layer_bindings; k++) {
 			// Every set made from now on takes the bindings of the layers from the white one (see allocate_descriptor), which has them from itself.
 			blitzllvm::runtime::rhi::copy_group_images(g.sets[TEXTURE_WHITE_3D], 0, g.sets[TEXTURE_WHITE_3D], k, 1);

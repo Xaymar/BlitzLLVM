@@ -27,6 +27,7 @@
 // When a surface was changed in another way than by posing (VertexColor, a new vertex, ...), its vertices are copied again; see
 // track_pose in scene/scene.hpp, which tells the two apart.
 
+#include <array>
 #include <map>
 #include <utility>
 #include <vector>
@@ -51,8 +52,8 @@ namespace blitzllvm::runtime::gfx {
 			rhi::gpu_buffer buffer;
 			uint64_t size = 0;
 			std::vector<free_range> free; // In the order of their offsets, none touching another.
-			rhi::binding_group groups[frame_slots];
-			uint64_t group_frame[frame_slots] = {}; // The buffer of the frame slot that the group binds.
+			std::array<rhi::binding_group, frame_slots> groups;
+			std::array<uint64_t, frame_slots> group_frame = {}; // The buffer of the frame slot that the group binds.
 		};
 
 		// The frames of an .md2 file in a block, shared by the copies of the model in it.
@@ -81,7 +82,7 @@ namespace blitzllvm::runtime::gfx {
 		struct pose_job {
 			uint32_t block;
 			bool md2;
-			uint32_t push[8];
+			std::array<uint32_t, 8> push;
 			uint32_t vertices;
 		};
 
@@ -91,7 +92,7 @@ namespace blitzllvm::runtime::gfx {
 		static std::vector<pose_copy> pose_copies;
 		static std::vector<pose_job> jobs;
 		static blitzllvm::runtime::buffer<uint8_t, 64> frame_bytes; // What goes to the buffer of the frame slot.
-		static rhi::gpu_buffer frame_buffers[frame_slots];
+		static std::array<rhi::gpu_buffer, frame_slots> frame_buffers;
 		static rhi::pipeline_layout layout;
 		static rhi::pipeline skin_pipeline;
 		static rhi::pipeline md2_pipeline;
@@ -516,7 +517,7 @@ namespace blitzllvm::runtime::gfx {
 				rhi::bind_compute_group(layout, 0, b.groups[slot]);
 				bound_block = job.block;
 			}
-			rhi::push_constants(layout, rhi::stage_compute, 0, sizeof(job.push), job.push);
+			rhi::push_constants(layout, rhi::stage_compute, 0, sizeof(job.push), job.push.data());
 			rhi::dispatch((job.vertices + group_size - 1) / group_size, 1, 1);
 		}
 		rhi::sync_compute_writes();

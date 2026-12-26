@@ -13,6 +13,7 @@
 // Keyboards, mice and joysticks: the keys of Blitz, and what each device did.
 #pragma once
 
+#include <array>
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -27,10 +28,10 @@ namespace blitzllvm::runtime::gfx {
 
 	// What one keyboard or mouse did, kept next to the combined state of all of them in g.
 	struct device_input {
-		bool keys[blitzllvm::runtime::gfx::key_count] = {};
-		int32_t key_hits[blitzllvm::runtime::gfx::key_count] = {};
-		bool mouse[6] = {};
-		int32_t mouse_hits[6] = {};
+		std::array<bool, blitzllvm::runtime::gfx::key_count> keys = {};
+		std::array<int32_t, blitzllvm::runtime::gfx::key_count> key_hits = {};
+		std::array<bool, 6> mouse = {};
+		std::array<int32_t, 6> mouse_hits = {};
 		bool placed = false; // The made up pointer of this mouse is put in the middle when it is first needed.
 		// Where the pointer of this mouse would be, moved only by this mouse.
 		float px = 0;

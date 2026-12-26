@@ -13,6 +13,7 @@
 
 // Drawing of lines, shapes and text.
 
+#include <array>
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
@@ -561,9 +562,9 @@ extern "C" {
 	static font_entry* need_font(int32_t handle, const char* what) {
 		font_entry* f = font_of(handle);
 		if (!f) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the font does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the font does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return f;
 	}
@@ -702,9 +703,9 @@ extern "C" {
 		int32_t behind = bb_create_image(width, height, 1);
 		bb_copy_rect(0, y, width, height, 0, 0, front_buffer, bb_image_buffer(behind, 0));
 
-		char line[capacity + 1] = {};
-		int32_t length = 0;
-		int32_t cursor = 0;
+		std::array<char, capacity + 1> line = {};
+		uint32_t length = 0;
+		uint32_t cursor = 0;
 		int32_t phase = -1;
 		Uint64 start = SDL_GetTicks();
 		bool changed = true;
@@ -723,7 +724,7 @@ extern "C" {
 					break;
 				} else if (key == 8) {
 					if (cursor) {
-						memmove(line + cursor - 1, line + cursor, static_cast<size_t>(length - cursor + 1));
+						memmove(line.data() + cursor - 1, line.data() + cursor, length - cursor + 1);
 						cursor--, length--;
 					}
 				} else if (key == 27) {
@@ -731,7 +732,7 @@ extern "C" {
 					cursor = length = 0;
 				} else if (key == 4) {
 					if (cursor < length) {
-						memmove(line + cursor, line + cursor + 1, static_cast<size_t>(length - cursor));
+						memmove(line.data() + cursor, line.data() + cursor + 1, length - cursor);
 						length--;
 					}
 				} else if (key == 1) {
@@ -743,7 +744,7 @@ extern "C" {
 				} else if (key == 30) {
 					cursor += (cursor < length) ? 1 : 0;
 				} else if ((key >= 32) && (length < capacity)) {
-					memmove(line + cursor + 1, line + cursor, static_cast<size_t>(length - cursor + 1));
+					memmove(line.data() + cursor + 1, line.data() + cursor, length - cursor + 1);
 					line[cursor++] = static_cast<char>(key);
 					length++;
 				}
@@ -758,20 +759,20 @@ extern "C" {
 			phase = blink;
 
 			bb_copy_rect(0, 0, width, height, 0, y, bb_image_buffer(behind, 0), front_buffer);
-			bb_text(x, y, line, 0, 0);
+			bb_text(x, y, line.data(), 0, 0);
 			if (!blink && !done) {
 				char under = line[cursor];
 				line[cursor] = 0;
-				int32_t cx = x + bb_string_width(line);
+				int32_t cx = x + bb_string_width(line.data());
 				line[cursor] = under;
 				for (uint32_t c = 0; c < 3; c++) {
 					g.draw2d.color[c] = static_cast<uint8_t>(g.draw2d.clscolor[c] ^ 0xFF);
 				}
 				bb_rect(cx, y, current_width(), height, 1);
 				if (under) {
-					char shown[2] = {under, 0};
+					std::array<char, 2> shown = {under, 0};
 					g.draw2d.color = g.draw2d.clscolor;
-					bb_text(cx, y, shown, 0, 0);
+					bb_text(cx, y, shown.data(), 0, 0);
 				}
 				g.draw2d.color = drawing.color;
 			}
@@ -779,7 +780,7 @@ extern "C" {
 
 		bb_free_image(behind);
 		g.draw2d.cursor = {0, y + height};
-		return bb_copy(line, static_cast<size_t>(length));
+		return bb_copy(line.data(), length);
 	}
 
 	// Graphics and EndGraphics free every font of the program, as the original did.

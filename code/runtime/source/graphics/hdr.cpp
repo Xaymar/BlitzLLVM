@@ -15,6 +15,7 @@
 // apply_gamma), so it is made linear and scaled so that SDR white lands where the system has it. Where there is no HDR the swapchain is the one it was, and nothing here runs.
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <string>
 #include <vector>
@@ -311,9 +312,9 @@ namespace blitzllvm::runtime::gfx {
 			SDL_DisplayID shown = window ? SDL_GetDisplayForWindow(window) : 0;
 			SDL_DisplayID first = SDL_GetPrimaryDisplay();
 			system_levels seen = ask_system();
-			char line[640];
-			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? static_cast<int32_t>(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, static_cast<uint32_t>(shown), shown ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<uint32_t>(first), first ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<int32_t>(s.chain.hdr_offered), static_cast<int32_t>(s.chain.hdr), static_cast<int32_t>(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
-			fputs(line, stderr); // A program without a console shows nothing there, so the line is also appended to autohdr_debug.txt in the folder of the program.
+			std::array<char, 640> line;
+			snprintf(line.data(), sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? static_cast<int32_t>(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, static_cast<uint32_t>(shown), shown ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<uint32_t>(first), first ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<int32_t>(s.chain.hdr_offered), static_cast<int32_t>(s.chain.hdr), static_cast<int32_t>(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
+			fputs(line.data(), stderr); // A program without a console shows nothing there, so the line is also appended to autohdr_debug.txt in the folder of the program.
 			// Next to the program, which is the same wherever it is started from (the working folder of a program started from an editor is not obvious).
 			std::string debug_path = "autohdr_debug.txt";
 			if (const char* base = SDL_GetBasePath()) {
@@ -321,7 +322,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			fprintf(stderr, "AutoHDR: this line is also in %s\n", debug_path.c_str());
 			if (FILE* file = fopen(debug_path.c_str(), "ab")) {
-				fputs(line, file);
+				fputs(line.data(), file);
 				fclose(file);
 			}
 		}
@@ -432,9 +433,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		dumped = false;
 		wait_gpu();
-		char temporary[1024];
-		snprintf(temporary, sizeof(temporary), "%s.tmp", test_path());
-		FILE* file = fopen(temporary, "wb");
+		std::array<char, 1024> temporary;
+		snprintf(temporary.data(), sizeof(temporary), "%s.tmp", test_path());
+		FILE* file = fopen(temporary.data(), "wb");
 		if (!file) {
 			return;
 		}
@@ -445,7 +446,7 @@ namespace blitzllvm::runtime::gfx {
 			fwrite(rgb.data(), sizeof(float), 3, file);
 		}
 		fclose(file);
-		rename(temporary, test_path());
+		rename(temporary.data(), test_path());
 	}
 
 	void destroy_hdr() {

@@ -13,6 +13,7 @@
 // Picture files: loading and decoding them, the codec libraries, loading on other threads, and compressed blocks.
 #pragma once
 
+#include <array>
 #include <string>
 #include "core/mapped_file.hpp"
 #include "graphics/resources.hpp"
@@ -74,7 +75,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t alpha_bits;
 		uint32_t alpha_exponent_bits;
 		int32_t alpha_premultiplied;
-		uint8_t rest[512];
+		std::array<uint8_t, 512> rest;
 	};
 
 	/** Loading on other threads (graphics/async.cpp). Off, LoadTexture and LoadImage decode before they return. */
