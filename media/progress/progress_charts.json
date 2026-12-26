@@ -40,12 +40,7 @@
           "file": "r00-original-dxwrapper.json",
           "label": "Blitz3D (DxWrapper)"
         }
-      ],
-      "notes": {
-        "2026.10.27.31154": "rendered incorrectly",
-        "2026.10.28.19245": "rendered incorrectly",
-        "2026.10.28.34905": "rendered incorrectly"
-      }
+      ]
     },
     {
       "output": "rpg-6600m.svg",
