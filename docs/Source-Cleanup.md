@@ -370,6 +370,15 @@ than less:
     interface forgot. A `reinterpret_cast` stands out on purpose: it is where rule 24's pointer reinterpretation would
     hide. Only `(void)value`, which marks a value as unused, keeps the C form. Done in December 2026, after the last C
     files became C++; the generated code did not change.
+26. **`std::array`, no C arrays.** Arrays of a fixed size are `std::array`, members of structures included, and a table
+    whose size comes from its values is `std::to_array<T>({...})` (a table of a struct without a name gives the struct
+    one). A C interface, `memcpy` or a loop over raw memory gets a pointer from `.data()`. Indices into them are
+    unsigned, as rule 10 says: loop counters and local indices are `uint32_t`, and a Blitz `Int` is checked first and then
+    converted once with `static_cast<uint32_t>`. Debug builds turn on the checks of the standard library
+    (`_LIBCPP_HARDENING_MODE_EXTENSIVE` for libc++, `_GLIBCXX_ASSERTIONS` for libstdc++, in the top `CMakeLists.txt`), so
+    an index past the end stops the program where it happens instead of reading or writing the memory after the array;
+    release builds have no checks. String literals (`static const char header[] = "..."`) and generated data
+    (`windows_icon_data`) stay C arrays. Done in December 2026.
 
 Xaymar's summary of all of it (26 Nov): the runtime is mostly C with a C++ frame around it, so the cleanup is largely
 turning it into C++: real structs and classes with their own functions, pointers instead of handles inside the
@@ -566,8 +575,9 @@ The alignment items of the same notes (padding the `float[3]` members, merging `
 ### Phase 7: code style and C++ usage
 
 See *Code style and C++ usage*. Order: `.clang-format` per area (after the area's moves, so a move PR is never also a
-format PR), one declaration per line, `blitzllvm::` namespaces, fixed-width integers, C++ casts, CMake platform defines; then the
-shared vector and matrix types, owner types and `ComPtr`, and member functions. Each is one area per PR.
+format PR), one declaration per line, `blitzllvm::` namespaces, fixed-width integers, C++ casts, `std::array`, CMake platform
+defines; then the shared vector and matrix types, owner types and `ComPtr`, and member functions. A mechanical change
+across all areas is one PR with one commit per area; a change that rewrites how code works goes area by area.
 
 ### Not in this plan
 
