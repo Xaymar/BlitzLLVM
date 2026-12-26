@@ -30,7 +30,7 @@ namespace blitzllvm::tools::format::option_table {
 		if (value.empty() || (*end != 0) || (v < min) || (v > max)) {
 			return false;
 		}
-		out = int32_t(v);
+		out = static_cast<int32_t>(v);
 		return true;
 	}
 
