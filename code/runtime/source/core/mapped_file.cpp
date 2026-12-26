@@ -13,6 +13,7 @@
 	#define _GNU_SOURCE // fallocate
 #endif
 #include "core/mapped_file.hpp"
+#include <array>
 #include <string.h>
 #include "core/environment.hpp"
 #include "core/memory.hpp"
@@ -35,7 +36,7 @@
 extern "C" {
 
 	// What an empty file points at, so that data is never null for a file that is open.
-	static const uint8_t bb_mapped_empty[1] = {0};
+	static const std::array<uint8_t, 1> bb_mapped_empty = {0};
 
 	// The size from which files are mapped. BLITZLLVM_TEST_MAP_SMALL_FILES=1 maps every file that is not empty, so that the tests, whose
 	// files are small, go through the mapping as well.
@@ -49,7 +50,7 @@ extern "C" {
 	}
 
 	static void bb_mapped_set_empty(bb_mapped_file* out) {
-		out->data = bb_mapped_empty;
+		out->data = bb_mapped_empty.data();
 		out->size = 0;
 		out->base = NULL;
 		out->kind = BB_MAPPED_HEAP;

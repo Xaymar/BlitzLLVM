@@ -13,6 +13,7 @@
 
 // Banks: blocks of memory that programs read and write like files.
 
+#include <array>
 #include "core/memory.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
@@ -34,9 +35,9 @@ extern "C" {
 
 	static bb_bank* bb_bank_get(int32_t handle, const char* what) {
 		if ((handle <= 0) || (handle >= bb_bank_count) || !bb_banks[handle].data) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the bank does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the bank does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return &bb_banks[handle];
 	}
@@ -44,9 +45,9 @@ extern "C" {
 	static uint8_t* bb_bank_at(int32_t handle, int32_t offset, int32_t size, const char* what) {
 		bb_bank* bank = bb_bank_get(handle, what);
 		if ((offset < 0) || (size < 0) || (static_cast<int64_t>(offset) + size > bank->size)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the offset is outside of the bank.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the offset is outside of the bank.", what);
+			bb_runtime_error(message.data());
 		}
 		return bank->data + offset;
 	}

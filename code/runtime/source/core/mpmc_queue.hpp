@@ -25,6 +25,7 @@
 //
 // T has to be cheap to move and default-constructible (pointers, handles, small structs).
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -175,7 +176,7 @@ namespace blitzllvm::runtime {
 		slot* slots_ = nullptr;
 		alignas(64) std::atomic<uint64_t> head_{0};
 		alignas(64) std::atomic<uint64_t> tail_{0};
-		char pad_[64 - sizeof(std::atomic<uint64_t>)] = {};
+		std::array<char, 64 - sizeof(std::atomic<uint64_t>)> pad_ = {};
 	};
 } // namespace blitzllvm::runtime
 

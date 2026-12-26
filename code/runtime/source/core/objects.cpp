@@ -13,6 +13,7 @@
 
 // Objects of Blitz types, handles, arrays and Data.
 
+#include <array>
 #include <ctype.h>
 #include <inttypes.h>
 #include <math.h>
@@ -178,7 +179,7 @@ extern "C" {
 		uint32_t used; // Slots that were taken at least once, from the start; for a freed number, the next freed one.
 	} bb_chunk_ref;
 
-	static bb_chunk_ref bb_chunks[BB_CHUNKS];
+	static std::array<bb_chunk_ref, BB_CHUNKS> bb_chunks;
 	static uint32_t bb_chunk_next = 1; // Chunk 0 is never made, so that 0 is never a handle.
 	static uint32_t bb_chunk_spare = 0; // Numbers of freed chunks, to be used again: the first, then each in used of the one before.
 
@@ -604,7 +605,7 @@ extern "C" {
 	// element more than that. Dimensioning again discards what was in the array.
 	typedef struct bb_array {
 		void* data;
-		int32_t size[4];
+		std::array<int32_t, 4> size;
 		int32_t pitch; // Elements from one row to the next, which is size[0] plus some padding.
 	} bb_array;
 
@@ -614,7 +615,7 @@ extern "C" {
 			return;
 		}
 		int64_t total = array->pitch;
-		for (int32_t i = 1; i < 4; i++) {
+		for (uint32_t i = 1; i < 4; i++) {
 			if (array->size[i]) {
 				total *= array->size[i];
 			}
@@ -632,7 +633,7 @@ extern "C" {
 			return;
 		}
 		int64_t total = array->pitch;
-		for (int32_t i = 1; i < 4; i++) {
+		for (uint32_t i = 1; i < 4; i++) {
 			if (array->size[i]) {
 				total *= array->size[i];
 			}
@@ -646,7 +647,7 @@ extern "C" {
 			return;
 		}
 		int64_t total = array->pitch;
-		for (int32_t i = 1; i < 4; i++) {
+		for (uint32_t i = 1; i < 4; i++) {
 			if (array->size[i]) {
 				total *= array->size[i];
 			}
@@ -655,10 +656,10 @@ extern "C" {
 	}
 
 	void bb_dim(bb_array* array, int64_t element_size, int32_t dimensions, int32_t b0, int32_t b1, int32_t b2, int32_t b3) {
-		int32_t bounds[4] = {b0, b1, b2, b3};
+		std::array<int32_t, 4> bounds = {b0, b1, b2, b3};
 		int64_t total = 1;
-		for (int32_t i = 0; i < 4; i++) {
-			if (i < dimensions) {
+		for (uint32_t i = 0; i < 4; i++) {
+			if (i < static_cast<uint32_t>(dimensions)) {
 				if (bounds[i] < 0) {
 					bb_runtime_error("Array sizes can't be negative.");
 				}
@@ -750,11 +751,11 @@ extern "C" {
 
 	// Says in the debug log how many objects there are. Strings are not counted, as many of them belong to the library.
 	void bb_runtime_stats(void) {
-		char line[96];
-		snprintf(line, sizeof(line), "Active objects :%" PRId64, bb_objects_live);
-		bb_log_text(line);
-		snprintf(line, sizeof(line), "Unreleased objs:%" PRId64, bb_objects_deleted);
-		bb_log_text(line);
+		std::array<char, 96> line;
+		snprintf(line.data(), sizeof(line), "Active objects :%" PRId64, bb_objects_live);
+		bb_log_text(line.data());
+		snprintf(line.data(), sizeof(line), "Unreleased objs:%" PRId64, bb_objects_deleted);
+		bb_log_text(line.data());
 	}
 
 	int32_t bb_live_objects(void) {

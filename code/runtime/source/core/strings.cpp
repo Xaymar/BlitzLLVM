@@ -13,6 +13,7 @@
 
 // Strings and what converts to them.
 
+#include <array>
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -115,15 +116,15 @@ extern "C" {
 	}
 
 	const char* bb_str_from_i64(int64_t v) {
-		char buf[32];
-		char* end = buf + sizeof(buf);
+		std::array<char, 32> buf;
+		char* end = buf.data() + sizeof(buf);
 		char* p = bb_str_digits(end, (v < 0) ? (0 - static_cast<uint64_t>(v)) : static_cast<uint64_t>(v), v < 0);
 		return bb_set_ascii(bb_copy(p, static_cast<size_t>(end - p)));
 	}
 
 	const char* bb_str_from_u64(uint64_t v) {
-		char buf[32];
-		char* end = buf + sizeof(buf);
+		std::array<char, 32> buf;
+		char* end = buf.data() + sizeof(buf);
 		char* p = bb_str_digits(end, v, false);
 		return bb_set_ascii(bb_copy(p, static_cast<size_t>(end - p)));
 	}
@@ -147,9 +148,9 @@ extern "C" {
 	}
 
 	const char* bb_str_from_f64(double v) {
-		char buf[64];
-		int32_t n = bb_str_format_f64(buf, sizeof(buf), v);
-		return bb_set_ascii(bb_copy(buf, static_cast<size_t>(n)));
+		std::array<char, 64> buf;
+		int32_t n = bb_str_format_f64(buf.data(), sizeof(buf), v);
+		return bb_set_ascii(bb_copy(buf.data(), static_cast<size_t>(n)));
 	}
 
 	// Numbers as strings in a buffer of 32 bytes on the stack of the program (see bb_str_concat_into). The longest are 20
@@ -167,9 +168,9 @@ extern "C" {
 	}
 
 	const char* bb_str_from_f64_into(double v, char* buffer) {
-		char text[64];
-		int32_t n = bb_str_format_f64(text, sizeof(text), v);
-		return bb_str_in(buffer, text, static_cast<size_t>(n), 1);
+		std::array<char, 64> text;
+		int32_t n = bb_str_format_f64(text.data(), sizeof(text), v);
+		return bb_str_in(buffer, text.data(), static_cast<size_t>(n), 1);
 	}
 
 	// Like atoi in the original: optional white space and sign, then digits, and the first other character ends the number.
@@ -383,7 +384,7 @@ extern "C" {
 	// From 256 up the code is a Unicode code point, and the string holds the character in UTF-8, 1 to 4 bytes (Char(code) does
 	// that for every code); compatibility mode keeps only the low byte like the original.
 	const char* bb_chr(int32_t c) {
-		char buf[4];
+		std::array<char, 4> buf;
 		size_t n = 1;
 #if defined(BLITZLLVM_COMPATIBILITY)
 		buf[0] = static_cast<char>(c);
@@ -391,10 +392,10 @@ extern "C" {
 		if (c < 0x100) {
 			buf[0] = static_cast<char>(c);
 		} else {
-			n = bb_utf8_encode(static_cast<uint32_t>(c), buf);
+			n = bb_utf8_encode(static_cast<uint32_t>(c), buf.data());
 		}
 #endif
-		char* r = bb_copy(buf, n);
+		char* r = bb_copy(buf.data(), n);
 		return ((n == 1) && !(static_cast<uint8_t>(buf[0]) & 0x80)) ? bb_set_ascii(r) : r;
 	}
 
@@ -483,7 +484,7 @@ extern "C" {
 	} bb_utf8_place;
 
 #define BB_UTF8_PLACES 16
-	static bb_utf8_place bb_utf8_places[BB_UTF8_PLACES];
+	static std::array<bb_utf8_place, BB_UTF8_PLACES> bb_utf8_places;
 
 	static inline size_t bb_utf8_slot(const char* s) {
 		uintptr_t a = reinterpret_cast<uintptr_t>(s);
@@ -710,9 +711,9 @@ extern "C" {
 	// Char and CodePoint: Chr and Asc for Unicode code points only, without the Windows-1252 codes of 0 to 255 (Char(128) is U+0080,
 	// CodePoint("€") is 8364). A byte that is not UTF-8 is its Windows-1252 character, like for every string command.
 	const char* bb_char(int32_t c) {
-		char buf[4];
-		size_t n = bb_utf8_encode((c < 0) ? 0xFFFDu : static_cast<uint32_t>(c), buf);
-		char* r = bb_copy(buf, n);
+		std::array<char, 4> buf;
+		size_t n = bb_utf8_encode((c < 0) ? 0xFFFDu : static_cast<uint32_t>(c), buf.data());
+		char* r = bb_copy(buf.data(), n);
 		return ((n == 1) && !(static_cast<uint8_t>(buf[0]) & 0x80)) ? bb_set_ascii(r) : r;
 	}
 
@@ -726,16 +727,16 @@ extern "C" {
 	}
 
 	const char* bb_hex(int32_t v) {
-		char buf[16];
-		int32_t n = snprintf(buf, sizeof(buf), "%08X", static_cast<uint32_t>(v));
-		return bb_set_ascii(bb_copy(buf, static_cast<size_t>(n)));
+		std::array<char, 16> buf;
+		int32_t n = snprintf(buf.data(), sizeof(buf), "%08X", static_cast<uint32_t>(v));
+		return bb_set_ascii(bb_copy(buf.data(), static_cast<size_t>(n)));
 	}
 
 	const char* bb_bin(int32_t v) {
-		char buf[33];
-		for (int32_t i = 0; i < 32; i++) {
+		std::array<char, 33> buf;
+		for (uint32_t i = 0; i < 32; i++) {
 			buf[i] = (static_cast<uint32_t>(v) & (1u << (31 - i))) ? '1' : '0';
 		}
-		return bb_set_ascii(bb_copy(buf, 32));
+		return bb_set_ascii(bb_copy(buf.data(), 32));
 	}
 }

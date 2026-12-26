@@ -22,6 +22,7 @@
 // Every step is integer math, and the conversion to Float and Double is defined below, so the same seed gives the same numbers on
 // every system and with every compiler. The runtime is built with -ffp-contract=off, so the float math is never fused either.
 
+#include <array>
 #include <inttypes.h>
 #include <math.h>
 #include <stdint.h>
@@ -53,7 +54,7 @@ extern "C" {
 	typedef struct bb_random {
 		union {
 			uint64_t pcg;
-			uint32_t xoshiro[4];
+			std::array<uint32_t, 4> xoshiro;
 			int32_t blitz;
 			uint32_t* mt; // BB_MT_N words and the index of the next one, from bb_malloc_or_fail.
 		} state;
@@ -158,7 +159,7 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////
 	static uint32_t bb_random_next(bb_random* rng) {
 		if (rng->engine == BB_RANDOM_XOSHIRO) {
-			return bb_xoshiro_next(rng->state.xoshiro);
+			return bb_xoshiro_next(rng->state.xoshiro.data());
 		}
 		if (rng->engine == BB_RANDOM_MT19937) {
 			return bb_mt_next(rng->state.mt);
@@ -176,7 +177,7 @@ extern "C" {
 		}
 		switch (rng->engine) {
 		case BB_RANDOM_XOSHIRO:
-			bb_xoshiro_seed(rng->state.xoshiro, value);
+			bb_xoshiro_seed(rng->state.xoshiro.data(), value);
 			break;
 		case BB_RANDOM_MT19937:
 			bb_mt_seed(rng->state.mt, static_cast<uint32_t>(value)); // A seed from the clock keeps its lower 32 bits.
@@ -306,27 +307,27 @@ extern "C" {
 	// for MT19937 its 624 words and then the index of the next one, 8 digits each (5000).
 	const char* bb_random_state(int32_t handle) {
 		bb_random* rng = bb_random_get(handle, "RandomState");
-		char buf[33];
+		std::array<char, 33> buf;
 		int32_t n;
 		switch (rng->engine) {
 		case BB_RANDOM_MT19937: {
-			char text[(BB_MT_N + 1) * 8 + 1];
+			std::array<char, (BB_MT_N + 1) * 8 + 1> text;
 			for (int32_t i = 0; i <= BB_MT_N; i++) {
-				snprintf(text + i * 8, 9, "%08" PRIX32, rng->state.mt[i]);
+				snprintf(text.data() + i * 8, 9, "%08" PRIX32, rng->state.mt[i]);
 			}
-			return bb_copy(text, static_cast<size_t>(BB_MT_N + 1) * 8);
+			return bb_copy(text.data(), static_cast<size_t>(BB_MT_N + 1) * 8);
 		}
 		case BB_RANDOM_XOSHIRO:
-			n = snprintf(buf, sizeof(buf), "%08" PRIX32 "%08" PRIX32 "%08" PRIX32 "%08" PRIX32, rng->state.xoshiro[0], rng->state.xoshiro[1], rng->state.xoshiro[2], rng->state.xoshiro[3]);
+			n = snprintf(buf.data(), sizeof(buf), "%08" PRIX32 "%08" PRIX32 "%08" PRIX32 "%08" PRIX32, rng->state.xoshiro[0], rng->state.xoshiro[1], rng->state.xoshiro[2], rng->state.xoshiro[3]);
 			break;
 		case BB_RANDOM_BLITZ:
-			n = snprintf(buf, sizeof(buf), "%08" PRIX32, static_cast<uint32_t>(rng->state.blitz));
+			n = snprintf(buf.data(), sizeof(buf), "%08" PRIX32, static_cast<uint32_t>(rng->state.blitz));
 			break;
 		default:
-			n = snprintf(buf, sizeof(buf), "%016" PRIX64, rng->state.pcg);
+			n = snprintf(buf.data(), sizeof(buf), "%016" PRIX64, rng->state.pcg);
 			break;
 		}
-		return bb_copy(buf, static_cast<size_t>(n));
+		return bb_copy(buf.data(), static_cast<size_t>(n));
 	}
 
 	static int32_t bb_parse_hex(const char* text, size_t length, uint64_t* out) {
@@ -358,17 +359,17 @@ extern "C" {
 		uint64_t b = 0;
 		switch (rng->engine) {
 		case BB_RANDOM_MT19937: {
-			uint32_t words[BB_MT_N + 1];
+			std::array<uint32_t, BB_MT_N + 1> words;
 			uint32_t any = 0;
 			valid = (length == (BB_MT_N + 1) * 8);
-			for (int32_t i = 0; valid && (i <= BB_MT_N); i++) {
+			for (uint32_t i = 0; valid && (i <= BB_MT_N); i++) {
 				valid = bb_parse_hex(text + i * 8, 8, &a);
 				words[i] = static_cast<uint32_t>(a);
 				any |= (i < BB_MT_N) ? words[i] : 0u;
 			}
 			valid = valid && (any != 0) && (words[BB_MT_N] <= BB_MT_N);
 			if (valid) {
-				memcpy(rng->state.mt, words, sizeof(words));
+				memcpy(rng->state.mt, words.data(), sizeof(words));
 			}
 			break;
 		}
