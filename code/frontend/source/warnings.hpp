@@ -22,7 +22,7 @@ namespace blitzllvm::frontend {
 	 * A warning of level 0 is off at every level, and only on with -W<name>, -Werror=<name> or -W<group>. */
 	struct warning_info {
 		const char* name;
-		int level;
+		int32_t level;
 		bool hint; // A hint is printed as a notice, and isn't made an error by -Werror (only by -Werror=<name>).
 		const char* description;
 	};
@@ -65,7 +65,7 @@ namespace blitzllvm::frontend {
 
 	/** Which warnings are on, and which of them are errors. Set from the -W options of the command line. */
 	class warning_settings {
-		int _level = 2; // -W2 is the default.
+		int32_t _level = 2; // -W2 is the default.
 		bool _error = false;
 		std::map<std::string, bool> _enabled; // -W<name> and -Wno-<name>, which win over the level.
 		std::map<std::string, bool> _errors; // -Werror=<name> and -Wno-error=<name>, which win over -Werror.

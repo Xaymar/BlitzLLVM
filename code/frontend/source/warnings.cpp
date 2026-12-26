@@ -124,7 +124,7 @@ bool blitzllvm::frontend::warning_settings::enabled(std::string const & name) co
 	if (it != _enabled.end()) {
 		return it->second;
 	}
-	int level = find_warning(name).level;
+	int32_t level = find_warning(name).level;
 	return (level > 0) && (level <= _level);
 }
 

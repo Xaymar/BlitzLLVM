@@ -146,7 +146,7 @@ std::string blitzllvm::frontend::compiler::string_constant(std::string const & t
 
 	std::string name = "@.str." + std::to_string(_strings.size());
 	std::string escaped;
-	for (unsigned char c : text) {
+	for (uint8_t c : text) {
 		// Only ASCII as it is: isalnum() of a byte above 0x7F depends on the C library and its locale (true for 0xC4 on macOS).
 		if (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
 			escaped += char(c);
@@ -157,7 +157,7 @@ std::string blitzllvm::frontend::compiler::string_constant(std::string const & t
 	// The length is in front of the characters, like in the strings the runtime makes, and the value is where the characters begin.
 	// Bit 31 of the length marks a string that is all ASCII (BB_STRING_ASCII of the runtime), whose characters are bytes.
 	bool ascii = std::all_of(text.begin(), text.end(), [](char c) {
-		return !(static_cast<unsigned char>(c) & 0x80);
+		return !(static_cast<uint8_t>(c) & 0x80);
 	});
 	uint32_t stored = uint32_t(text.size()) | (ascii ? 0x80000000u : 0u);
 	std::string layout = "<{ i32, [" + std::to_string(text.size() + 1) + " x i8] }>";
@@ -277,7 +277,7 @@ bool blitzllvm::frontend::compiler::known_integer(type from, std::string const &
 	}
 	if (source && fold_int(source, known)) {
 		// Only if the folded number is the one the program has, which it is not when it wrapped around in a smaller type.
-		unsigned width = t::bits(from);
+		uint32_t width = t::bits(from);
 		if (width >= 64) {
 			return t::is_signed(from) || (known >= 0);
 		} else if (t::is_signed(from)) {
@@ -300,18 +300,18 @@ bool blitzllvm::frontend::compiler::is_lossy(type from, type to, std::string con
 	int64_t known = 0;
 	bool fixed = known_integer(from, literal, source, known);
 	if (t::is_integer(from) && t::is_integer(to)) {
-		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
+		uint32_t bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		if (fixed) {
 			long double value = (long double)known;
-			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int(bits)) : 0;
-			long double high = std::ldexp(1.0l, int(bits)) - 1;
+			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int32_t(bits)) : 0;
+			long double high = std::ldexp(1.0l, int32_t(bits)) - 1;
 			return (value < low) || (value > high);
 		}
 		// All values of the source have to fit, which for a source with a sign needs a target with a sign.
-		unsigned have = t::bits(from) - (t::is_signed(from) ? 1 : 0);
+		uint32_t have = t::bits(from) - (t::is_signed(from) ? 1 : 0);
 		return (have > bits) || (t::is_signed(from) && !t::is_signed(to));
 	} else if (t::is_integer(from) && t::is_real(to)) {
-		unsigned mantissa = (to == type::FLOAT16) ? 11 : ((to == type::FLOAT32) ? 24 : 53);
+		uint32_t mantissa = (to == type::FLOAT16) ? 11 : ((to == type::FLOAT32) ? 24 : 53);
 		if (fixed) {
 			// It is exact if the significant bits fit into the mantissa, so 16777218 is fine for a Float but 16777217 is not.
 			uint64_t magnitude = (known < 0) ? (0 - uint64_t(known)) : uint64_t(known);
@@ -502,13 +502,13 @@ type blitzllvm::frontend::compiler::common_type(type lhs, type rhs, ast::locatio
 	}
 
 	if (t::is_real(lhs) || t::is_real(rhs)) {
-		unsigned bits = std::max(t::is_real(lhs) ? t::bits(lhs) : 0u, t::is_real(rhs) ? t::bits(rhs) : 0u);
+		uint32_t bits = std::max(t::is_real(lhs) ? t::bits(lhs) : 0u, t::is_real(rhs) ? t::bits(rhs) : 0u);
 		bits = std::max(bits, 32u);
 		return (bits == 64) ? type::FLOAT64 : type::FLOAT32;
 	}
 
 	// Integers are promoted to at least 32 bits. The wider type wins, unsigned wins if the widths are equal.
-	unsigned bits = std::max({t::bits(lhs), t::bits(rhs), 32u});
+	uint32_t bits = std::max({t::bits(lhs), t::bits(rhs), 32u});
 	bool uns = (!t::is_signed(lhs) && t::bits(lhs) >= bits) || (!t::is_signed(rhs) && t::bits(rhs) >= bits);
 	if (bits == 64) {
 		return uns ? type::UINT64 : type::INT64;
@@ -573,7 +573,7 @@ std::string blitzllvm::frontend::compiler::zero_memory(std::string const & point
 
 // The size of one element of an array: numbers as wide as their type, everything else (strings, objects) is a pointer.
 uint64_t blitzllvm::frontend::compiler::array_element_size(blitzllvm::frontend::types::type t) {
-	return is_number(t) ? std::max<unsigned>(blitzllvm::frontend::types::bits(t) / 8, 1) : 8;
+	return is_number(t) ? std::max<uint32_t>(blitzllvm::frontend::types::bits(t) / 8, 1) : 8;
 }
 
 // A variable named like a function: a bare name without parentheses is then the variable or a call of the function, depending on
@@ -1366,7 +1366,7 @@ void blitzllvm::frontend::compiler::check_original_language(ast::program const &
 void blitzllvm::frontend::compiler::check_original_command(ast::location const & where, std::string const & name, size_t args) const {
 	auto const * origin = find_builtin_origin(name);
 	char const * target = blitzplus ? "BlitzPlus" : "Blitz3D";
-	int count = origin ? (blitzplus ? origin->blitzplus : origin->blitz3d) : -1;
+	int32_t count = origin ? (blitzplus ? origin->blitzplus : origin->blitz3d) : -1;
 	if (!origin) {
 		throw err(where, "'" + name + "' is a BlitzLLVM extension, the original " + target + " doesn't have it (compatibility mode).");
 	}
@@ -1547,7 +1547,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::inline_built
 	if (auto it = banks.find(symbol); it != banks.end()) {
 		auto const & access = it->second;
 		std::string mem = access.llvm;
-		int width = (mem == "i8") ? 1 : (mem == "i16") ? 2 : 4;
+		int32_t width = (mem == "i8") ? 1 : (mem == "i16") ? 2 : 4;
 		std::string handle = args[0].repr;
 		std::string offset = args[1].repr;
 

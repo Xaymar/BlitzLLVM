@@ -17,13 +17,13 @@
 #include <vector>
 
 namespace blitzllvm::frontend::utility {
-	bool is_symbol(int code);
+	bool is_symbol(int32_t code);
 
-	bool is_white_space(int code);
+	bool is_white_space(int32_t code);
 
-	bool is_digit(int code);
+	bool is_digit(int32_t code);
 
-	bool is_alpha(int code);
+	bool is_alpha(int32_t code);
 
 	char utf8_safe_tolower(char code);
 

@@ -85,7 +85,7 @@ namespace blitzllvm::frontend {
 		bool is_integer(blitzllvm::frontend::types::type type);
 		bool is_real(blitzllvm::frontend::types::type type);
 		bool is_signed(blitzllvm::frontend::types::type type);
-		unsigned bits(blitzllvm::frontend::types::type type);
+		uint32_t bits(blitzllvm::frontend::types::type type);
 
 		/** The name of a handle type as it is written (CameraEntity) for its name in any case, empty if it isn't one. */
 		std::string handle_name(std::string const & text);

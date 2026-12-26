@@ -202,7 +202,7 @@ void blitzllvm::frontend::compiler::prepare_flow(ast::block const & block) {
 				if (!_in_main) {
 					throw err(gosub->where, "'Gosub' may not be used inside a function");
 				}
-				int id = int(_gosubs.size());
+				int32_t id = int32_t(_gosubs.size());
 				_gosubs[gosub] = id;
 			} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt.get())) {
 				for (auto const & b : i->branches) {
@@ -306,21 +306,21 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 		return;
 	}
 
-	std::vector<std::vector<int>> next_of; // Per statement: the statements that can run after it.
-	std::map<std::string, int> labels;
-	std::vector<std::pair<int, std::string>> gotos;
-	std::map<int, ast::return_statement const *> returns;
-	std::vector<int> exits; // Where Exit goes for each loop around the statement, innermost last.
-	auto add = [&](std::vector<int> next) {
+	std::vector<std::vector<int32_t>> next_of; // Per statement: the statements that can run after it.
+	std::map<std::string, int32_t> labels;
+	std::vector<std::pair<int32_t, std::string>> gotos;
+	std::map<int32_t, ast::return_statement const *> returns;
+	std::vector<int32_t> exits; // Where Exit goes for each loop around the statement, innermost last.
+	auto add = [&](std::vector<int32_t> next) {
 		next_of.push_back(std::move(next));
-		return int(next_of.size()) - 1;
+		return int32_t(next_of.size()) - 1;
 	};
 	// Returns the first statement of the block. `after` is where the program goes on when the block is done.
-	std::function<int(ast::block const &, int)> walk = [&](ast::block const & statements, int after) -> int {
-		int next = after;
+	std::function<int32_t(ast::block const &, int32_t)> walk = [&](ast::block const & statements, int32_t after) -> int32_t {
+		int32_t next = after;
 		for (auto it = statements.rbegin(); it != statements.rend(); ++it) {
 			auto const * stmt = it->get();
-			int self = 0;
+			int32_t self = 0;
 			if (auto label = dynamic_cast<ast::label_statement const *>(stmt)) {
 				self = add({next});
 				labels[lower(label->name)] = self;
@@ -335,9 +335,9 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 			} else if (dynamic_cast<ast::end_statement const *>(stmt)) {
 				self = add({});
 			} else if (dynamic_cast<ast::exit_statement const *>(stmt)) {
-				self = add(exits.empty() ? std::vector<int>{} : std::vector<int>{exits.back()});
+				self = add(exits.empty() ? std::vector<int32_t>{} : std::vector<int32_t>{exits.back()});
 			} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt)) {
-				std::vector<int> next_set;
+				std::vector<int32_t> next_set;
 				bool has_else = false;
 				for (auto const & b : i->branches) {
 					has_else = has_else || !b.condition;
@@ -348,7 +348,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 				}
 				self = add(std::move(next_set));
 			} else if (auto s = dynamic_cast<ast::select_statement const *>(stmt)) {
-				std::vector<int> next_set{next}; // Without a Default (or a matching Case) nothing of it runs.
+				std::vector<int32_t> next_set{next}; // Without a Default (or a matching Case) nothing of it runs.
 				for (auto const & c : s->cases) {
 					next_set.push_back(walk(c.body, next));
 				}
@@ -358,16 +358,16 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 				auto const & body = dynamic_cast<ast::while_statement const *>(stmt) ? dynamic_cast<ast::while_statement const *>(stmt)->body : dynamic_cast<ast::for_statement const *>(stmt)->body;
 				self = add({next});
 				exits.push_back(next);
-				int first = walk(body, self);
+				int32_t first = walk(body, self);
 				exits.pop_back();
 				next_of[size_t(self)].push_back(first);
 			} else if (auto l = dynamic_cast<ast::lock_statement const *>(stmt)) {
 				self = add({walk(l->body, next)});
 			} else if (auto r = dynamic_cast<ast::repeat_statement const *>(stmt)) {
 				// The body first, then Until (or Forever): back into the body, or past the loop.
-				int until = add({next});
+				int32_t until = add({next});
 				exits.push_back(next);
-				int first = walk(r->body, until);
+				int32_t first = walk(r->body, until);
 				exits.pop_back();
 				next_of[size_t(until)].push_back(first);
 				self = add({first});
@@ -379,8 +379,8 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 		}
 		return next;
 	};
-	int end = add({}); // Behind the last statement, the program ends.
-	int start = walk(block, end);
+	int32_t end = add({}); // Behind the last statement, the program ends.
+	int32_t start = walk(block, end);
 	(void)start;
 	for (auto const& [from, name] : gotos) {
 		auto target = labels.find(name);
@@ -390,12 +390,12 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 	}
 
 	// From each label that a Gosub jumps to: the Returns that can be reached.
-	std::map<std::string, std::vector<int>> by_label;
+	std::map<std::string, std::vector<int32_t>> by_label;
 	for (auto const& [gosub, id] : _gosubs) {
 		by_label[lower(gosub->label)].push_back(id);
 	}
 	std::vector<char> seen(next_of.size());
-	std::vector<int> todo;
+	std::vector<int32_t> todo;
 	for (auto const& [name, ids] : by_label) {
 		auto target = labels.find(name);
 		if (target == labels.end()) {
@@ -405,13 +405,13 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 		todo.assign(1, target->second);
 		seen[size_t(target->second)] = 1;
 		while (!todo.empty()) {
-			int at = todo.back();
+			int32_t at = todo.back();
 			todo.pop_back();
 			if (auto ret = returns.find(at); ret != returns.end()) {
 				auto& targets = _return_targets[ret->second];
 				targets.insert(targets.end(), ids.begin(), ids.end());
 			}
-			for (int to : next_of[size_t(at)]) {
+			for (int32_t to : next_of[size_t(at)]) {
 				if (!seen[size_t(to)]) {
 					seen[size_t(to)] = 1;
 					todo.push_back(to);
@@ -436,7 +436,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 // those are written as their number.
 static std::string user_label(std::string const & name) {
 	std::string result = "lbl.";
-	for (unsigned char c : lower(name)) {
+	for (uint8_t c : lower(name)) {
 		if (isalnum(c) || (c == '_')) {
 			result += char(c);
 		} else {
@@ -481,7 +481,7 @@ void blitzllvm::frontend::compiler::gen_gosub(ast::gosub_statement const * node)
 	if (forbid_gosub) {
 		throw err(node->where, "Gosub is not allowed in modern mode (forbid-gosub). Make '" + node->label + "' a Function and call it instead, or turn it off with ;#pragma no-forbid-gosub.");
 	}
-	int id = _gosubs.at(node);
+	int32_t id = _gosubs.at(node);
 
 	auto depth = tmp();
 	auto full = tmp();
@@ -565,7 +565,7 @@ void blitzllvm::frontend::compiler::gen_gosub_return(ast::return_statement const
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + last);
 	emit(id + " = load i32, ptr " + slot);
 	std::string cases;
-	for (int target : targets) {
+	for (int32_t target : targets) {
 		cases += " i32 " + std::to_string(target) + ", label %gosub.back." + std::to_string(target);
 	}
 	emit_terminator("switch i32 " + id + ", label %" + none_l + " [" + cases + " ]");
@@ -587,14 +587,14 @@ void blitzllvm::frontend::compiler::gen_gosub_dispatch() {
 	emit(slot + " = getelementptr inbounds [256 x i32], ptr " + _gosub_stack + ", i32 0, i32 " + depth);
 	emit(id + " = load i32, ptr " + slot);
 	// Only the Gosubs that a Return which jumps here can go back to.
-	std::set<int> ids;
+	std::set<int32_t> ids;
 	for (auto const& [ret, targets] : _return_targets) {
 		if (targets.size() > 1) {
 			ids.insert(targets.begin(), targets.end());
 		}
 	}
 	std::string cases;
-	for (int target : ids) {
+	for (int32_t target : ids) {
 		cases += " i32 " + std::to_string(target) + ", label %gosub.back." + std::to_string(target);
 	}
 	// Only Gosubs put their numbers on the stack.
@@ -908,9 +908,9 @@ namespace blitzllvm::frontend::compiler_functions {
 	namespace ast = blitzllvm::frontend::ast;
 
 	// How far a function got with writing to an Out or InOut parameter. Unreachable is a state too, so that paths merge properly.
-	enum written : int { UNREACHABLE = 0, UNWRITTEN = 1, WRITTEN = 2 };
+	enum written : int32_t { UNREACHABLE = 0, UNWRITTEN = 1, WRITTEN = 2 };
 
-	static int merge(int a, int b) {
+	static int32_t merge(int32_t a, int32_t b) {
 		if (a == UNREACHABLE)
 			return b;
 		if (b == UNREACHABLE)
@@ -931,8 +931,8 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 
 		// Gotos and Gosubs make the paths too hard to follow, so those functions are not checked.
 		bool jumps = false;
-		std::vector<std::pair<ast::location, int>> returns;
-		std::vector<std::vector<int>> exits;
+		std::vector<std::pair<ast::location, int32_t>> returns;
+		std::vector<std::vector<int32_t>> exits;
 
 		// Whether the expression gives the parameter to a parameter of another function (or itself) that writes to it.
 		std::function<bool(ast::expression const *)> expr_writes = [&](ast::expression const * e) -> bool {
@@ -970,7 +970,7 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 			return r && (lower(r->name) == name);
 		};
 
-		std::function<int(ast::block const &, int)> flow = [&](ast::block const & block, int state) -> int {
+		std::function<int32_t(ast::block const &, int32_t)> flow = [&](ast::block const & block, int32_t state) -> int32_t {
 			for (auto const & stmt : block) {
 				if (state == UNREACHABLE) {
 					break;
@@ -994,7 +994,7 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 					if (!i->branches.empty() && expr_writes(i->branches.front().condition.get())) {
 						state = WRITTEN;
 					}
-					int after = UNREACHABLE;
+					int32_t after = UNREACHABLE;
 					bool other = false;
 					for (auto const & b : i->branches) {
 						after = merge(after, flow(b.body, state));
@@ -1007,8 +1007,8 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 					}
 					exits.emplace_back();
 					flow(w->body, state);
-					int after = state;
-					for (int e : exits.back())
+					int32_t after = state;
+					for (int32_t e : exits.back())
 						after = merge(after, e);
 					exits.pop_back();
 					state = after;
@@ -1019,12 +1019,12 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 					state = flow(lk->body, state);
 				} else if (auto rp = dynamic_cast<ast::repeat_statement const *>(raw)) {
 					exits.emplace_back();
-					int end = flow(rp->body, state);
-					int after = UNREACHABLE;
+					int32_t end = flow(rp->body, state);
+					int32_t after = UNREACHABLE;
 					if (rp->condition) {
 						after = (end != UNREACHABLE) ? ((expr_writes(rp->condition.get()) ? WRITTEN : end)) : UNREACHABLE;
 					}
-					for (int e : exits.back())
+					for (int32_t e : exits.back())
 						after = merge(after, e);
 					exits.pop_back();
 					state = after;
@@ -1034,8 +1034,8 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 					}
 					exits.emplace_back();
 					flow(f->body, state);
-					int after = state;
-					for (int e : exits.back())
+					int32_t after = state;
+					for (int32_t e : exits.back())
 						after = merge(after, e);
 					exits.pop_back();
 					state = after;
@@ -1043,7 +1043,7 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 					if (expr_writes(s->subject.get())) {
 						state = WRITTEN;
 					}
-					int after = UNREACHABLE;
+					int32_t after = UNREACHABLE;
 					bool has_default = false;
 					for (auto const & c : s->cases) {
 						after = merge(after, flow(c.body, state));
@@ -1070,7 +1070,7 @@ void blitzllvm::frontend::compiler::check_written(ast::function const & fn) {
 			return state;
 		};
 
-		int end = flow(fn.body, UNWRITTEN);
+		int32_t end = flow(fn.body, UNWRITTEN);
 		if (jumps) {
 			continue;
 		}

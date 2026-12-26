@@ -25,13 +25,13 @@ namespace blitzllvm::frontend::keyword_table {
 	struct decls_reader {
 		std::string text;
 		size_t pos = 0;
-		int curr = 0; // 0 = end, -1 = identifier, -2 = string, otherwise the character.
+		int32_t curr = 0; // 0 = end, -1 = identifier, -2 = string, otherwise the character.
 		std::string word;
 
-		int next() {
+		int32_t next() {
 			word.clear();
 			for (;;) {
-				while (pos < text.size() && isspace((unsigned char)text[pos])) {
+				while (pos < text.size() && isspace((uint8_t)text[pos])) {
 					pos++;
 				}
 				if (pos >= text.size()) {
@@ -44,10 +44,10 @@ namespace blitzllvm::frontend::keyword_table {
 					pos++;
 				}
 			}
-			unsigned char c = (unsigned char)text[pos++];
+			uint8_t c = (uint8_t)text[pos++];
 			if (isalpha(c)) {
 				word += char(c);
-				while (pos < text.size() && (isalnum((unsigned char)text[pos]) || text[pos] == '_')) {
+				while (pos < text.size() && (isalnum((uint8_t)text[pos]) || text[pos] == '_')) {
 					word += text[pos++];
 				}
 				return curr = -1;

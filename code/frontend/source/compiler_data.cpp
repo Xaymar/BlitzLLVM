@@ -62,9 +62,9 @@ blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::gen_dim_ad
 		operands.push_back(capture(node->arguments[dim].get()));
 	}
 	std::vector<size_t> order = {0};
-	int need = operands[0].v.need;
+	int32_t need = operands[0].v.need;
 	for (size_t dim = 1; dim < operands.size(); dim++) {
-		int scaled = compiler_detail::pair_need(operands[dim].v.need, 1);
+		int32_t scaled = compiler_detail::pair_need(operands[dim].v.need, 1);
 		if (!sane_evaluation_order && compiler_detail::right_first(need, scaled)) {
 			order.insert(order.begin(), dim);
 		} else {

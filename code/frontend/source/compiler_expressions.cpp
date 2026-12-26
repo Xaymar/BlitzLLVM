@@ -78,7 +78,7 @@ void blitzllvm::frontend::compiler::warn_lossy_string(ast::literal const * node)
 			continue;
 		}
 		seen.push_back(code);
-		names += (names.empty() ? "" : ", ") + std::string("'") + blitzllvm::frontend::utility::utf8_encode(code) + "' (" + blitzllvm::frontend::format("U+%04X", unsigned(code)) + ")";
+		names += (names.empty() ? "" : ", ") + std::string("'") + blitzllvm::frontend::utility::utf8_encode(code) + "' (" + blitzllvm::frontend::format("U+%04X", uint32_t(code)) + ")";
 	}
 	warn(node->where, "lossy-string-literal", "The string \"" + node->text + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold in compatibility mode, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
 		 "In compatibility mode a String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write "
@@ -102,7 +102,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(
 			return constant(node->suffix, node->f);
 		}
 		int64_t value = (node->kind == ast::literal::variant::UNSIGNED_INTEGER) ? int64_t(node->u) : int64_t(node->i);
-		unsigned bits = blitzllvm::frontend::types::bits(node->suffix);
+		uint32_t bits = blitzllvm::frontend::types::bits(node->suffix);
 		if (bits < 64) {
 			uint64_t mask = (uint64_t(1) << bits) - 1;
 			uint64_t low = uint64_t(value) & mask;
@@ -328,7 +328,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 		if ((want == type::INT32) && (args == 1)) {
 			throw err(node->where, "SampleRandom of an Int needs the bounds, such as SampleRandom(random, 1, 6).");
 		}
-		int chain = place_sequence(operands);
+		int32_t chain = place_sequence(operands);
 		std::vector<value> values;
 		values.push_back(convert(operands[0].v, type::INT32, node->arguments[0]->where, true, std::string(), &node->arguments[0]->covers));
 		for (size_t idx = 1; idx < 3; idx++) {
@@ -405,7 +405,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 	}
 	// With typed handles the parameters and results that are handles have their handle types (typed-handles). A '?' behind the type
 	// in builtins.inc says that the command takes Null (0) there although the parameter has to be given (EntityParent).
-	auto handle_of = [&](int index) {
+	auto handle_of = [&](int32_t index) {
 		if (!typed_handles) {
 			return std::string();
 		}
@@ -416,7 +416,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 		return name;
 	};
 	auto nullable = [&](size_t index) {
-		auto name = builtin_handle(entry, int(index));
+		auto name = builtin_handle(entry, int32_t(index));
 		return (index >= size_t(entry->required)) || (!name.empty() && (name.back() == '?'));
 	};
 	for (size_t idx = 0; idx < total; idx++) {
@@ -424,7 +424,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 			auto want = builtin_type(entry->params[idx]);
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{"null", type::STRUCT};
-			} else if (auto handle = handle_of(int(idx)); !handle.empty()) {
+			} else if (auto handle = handle_of(int32_t(idx)); !handle.empty()) {
 				// Null, where the number commands take 0.
 				operands[idx].v = value{"null", type::HANDLE, handle.substr(0, handle.find('/'))};
 			} else {
@@ -433,7 +433,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 			operands[idx].v.need = 1;
 		}
 	}
-	int chain = place_sequence(operands);
+	int32_t chain = place_sequence(operands);
 	for (size_t idx = 0; idx < args; idx++) {
 		if (is_out(entry->params[idx + offset])) {
 			values[idx + offset] = operands[idx + offset].v;
@@ -449,7 +449,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 			values[idx + offset] = value{convert_aggregate(v, want, node->arguments[idx]->where, &node->arguments[idx]->covers).repr, type::STRUCT};
 			continue;
 		}
-		if (auto handle = handle_of(int(idx + offset)); !handle.empty()) {
+		if (auto handle = handle_of(int32_t(idx + offset)); !handle.empty()) {
 			auto const & v = operands[idx + offset].v;
 			bool is_null = (v.type == type::STRUCT) && v.sname.empty() && (v.repr == "null");
 			// A parameter can take one of several types, separated by '/' (CountSurfaces takes a MeshEntity or a BSPEntity).
@@ -508,7 +508,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 	// With typed handles the commands that take or give handles have their own entry points, which take and give the handles
 	// themselves: the name with _p behind it (see core/handles.h of the runtime, and BB_ENTITY_COMMAND for the entities).
 	bool pointers = false;
-	for (int idx = -1; typed_handles && entry->handles && (idx < int(total)); idx++) {
+	for (int32_t idx = -1; typed_handles && entry->handles && (idx < int32_t(total)); idx++) {
 		pointers |= !handle_of(idx).empty();
 	}
 	std::string symbol = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);
@@ -608,7 +608,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_userlib(
 	for (size_t idx = 0; idx < args; idx++) {
 		operands.push_back(capture(node->arguments[idx].get()));
 	}
-	int chain = place_sequence(operands);
+	int32_t chain = place_sequence(operands);
 
 	std::vector<value> values;
 	for (size_t idx = 0; idx < args; idx++) {
@@ -815,7 +815,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_call(ast
 			_locals = std::move(caller_locals);
 		}
 	}
-	int chain = place_sequence(operands);
+	int32_t chain = place_sequence(operands);
 	std::string list;
 	for (size_t idx = 0; idx < fn.parameters.size(); idx++) {
 		auto const & param = fn.parameters[idx];
@@ -1025,7 +1025,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_binary(a
 	auto l = capture(node->lhs.get());
 	auto r = capture(node->rhs.get());
 	bool rhs_first;
-	int need;
+	int32_t need;
 	plan_binary(node, l, r, rhs_first, need);
 	place(std::move(rhs_first ? r.code : l.code));
 	place(std::move(rhs_first ? l.code : r.code));
