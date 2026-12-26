@@ -8,8 +8,8 @@
 #include "config.hpp"
 #include "tokens.hpp"
 
-namespace blitz::format::option_table {
-	using blitz::format::options;
+namespace blitzllvm::tools::format::option_table {
+	using blitzllvm::tools::format::options;
 
 	static bool parse_bool(std::string const & value, bool& out) {
 		std::string v = blitzllvm::tools::lower(value);
@@ -45,11 +45,11 @@ namespace blitz::format::option_table {
 		}
 		return false;
 	}
-} // namespace blitz::format::option_table
+} // namespace blitzllvm::tools::format::option_table
 
-using namespace blitz::format::option_table;
+using namespace blitzllvm::tools::format::option_table;
 
-std::vector<blitz::format::option_info> const & blitz::format::option_list() {
+std::vector<blitzllvm::tools::format::option_info> const & blitzllvm::tools::format::option_list() {
 	static const std::vector<option_info> list = {
 		{                   "indent-style",                            "tab | space",          "tab",                                                                                                                                                                                                                                                                                                    "Indent with one tab per level, or with indent_width spaces."},
         {                   "indent-width",                                 "1 - 16",            "4",                                                                                                                                                                                                                                                                                                                   "Spaces per level when indent_style is space."},
@@ -78,7 +78,7 @@ std::vector<blitz::format::option_info> const & blitz::format::option_list() {
 	return list;
 }
 
-bool blitz::format::set_option(options& o, std::string key, std::string const & value, std::string& error) {
+bool blitzllvm::tools::format::set_option(options& o, std::string key, std::string const & value, std::string& error) {
 	key = blitzllvm::tools::normalize_key(key);
 	bool ok = true;
 	int n = 0;
@@ -211,7 +211,7 @@ bool blitz::format::set_option(options& o, std::string key, std::string const & 
 	return ok;
 }
 
-std::string blitz::format::to_config(options const & o) {
+std::string blitzllvm::tools::format::to_config(options const & o) {
 	auto b = [](bool v) {
 		return v ? "true" : "false";
 	};

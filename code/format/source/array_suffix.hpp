@@ -4,11 +4,11 @@
 #pragma once
 #include <string>
 
-namespace blitz::format {
+namespace blitzllvm::tools::format {
 	/** Remove the type behind the name of a Blitz array where it is used: `weights#[0]` becomes `weights[0]`, as the original
 	 * rejects the first one ("Variable type mismatch"). Where the array is declared (Local, Global, Field, also after a comma)
 	 * and behind a \ (a field, `t\v#[1]`) the type stays. `[` only follows the name of a Blitz array, so this never changes the
 	 * program.
 	 */
 	std::string remove_array_suffixes(std::string const & source);
-} // namespace blitz::format
+} // namespace blitzllvm::tools::format

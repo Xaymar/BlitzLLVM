@@ -16,8 +16,8 @@
 using blitzllvm::tools::kind;
 using blitzllvm::tools::token;
 
-namespace blitz::format::formatter {
-	using namespace blitz::format;
+namespace blitzllvm::tools::format::formatter {
+	using namespace blitzllvm::tools::format;
 
 	struct item {
 		token tok;
@@ -640,11 +640,11 @@ namespace blitz::format::formatter {
 		}
 		return text;
 	}
-} // namespace blitz::format::formatter
+} // namespace blitzllvm::tools::format::formatter
 
-using namespace blitz::format::formatter;
+using namespace blitzllvm::tools::format::formatter;
 
-std::string blitz::format::format_source(std::string const & source_in, options const & o) {
+std::string blitzllvm::tools::format::format_source(std::string const & source_in, options const & o) {
 	std::string source = source_in;
 	bool bom = source.compare(0, 3, "\xEF\xBB\xBF") == 0;
 	if (bom) {
@@ -869,7 +869,7 @@ std::string blitz::format::format_source(std::string const & source_in, options 
 	return text;
 }
 
-bool blitz::format::same_program(std::string const & a, std::string const & b) {
+bool blitzllvm::tools::format::same_program(std::string const & a, std::string const & b) {
 	auto reduce = [](std::string const & text) {
 		std::string source = text;
 		if (source.compare(0, 3, "\xEF\xBB\xBF") == 0) {

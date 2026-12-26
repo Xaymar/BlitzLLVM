@@ -13,25 +13,25 @@ int main(int argc, char** argv) {
 	tool.config_names = {".blitz-format", "blitz-format.json"};
 
 	tool.options_help = "Settings:\n";
-	for (auto const & info : blitz::format::option_list()) {
+	for (auto const & info : blitzllvm::tools::format::option_list()) {
 		tool.options_help += std::string("  ") + info.name + " = " + info.values + "  (default " + info.default_text + ")\n      " + info.description + "\n";
 	}
 
 	auto build = [](blitzllvm::tools::settings const & values) {
-		blitz::format::options o;
+		blitzllvm::tools::format::options o;
 		for (auto const& [key, value] : values) {
 			std::string error;
-			if (!blitz::format::set_option(o, key, value, error)) {
+			if (!blitzllvm::tools::format::set_option(o, key, value, error)) {
 				throw std::runtime_error(error);
 			}
 		}
 		return o;
 	};
 	tool.process = [build](std::string const & text, blitzllvm::tools::settings const & values, std::string const &) {
-		return blitz::format::format_source(text, build(values));
+		return blitzllvm::tools::format::format_source(text, build(values));
 	};
 	tool.print_config = [build](blitzllvm::tools::settings const & values) {
-		return blitz::format::to_config(build(values));
+		return blitzllvm::tools::format::to_config(build(values));
 	};
 	try {
 		return blitzllvm::tools::run(tool, argc, argv);

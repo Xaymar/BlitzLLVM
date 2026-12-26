@@ -10,7 +10,7 @@
 using blitzllvm::tools::kind;
 using blitzllvm::tools::token;
 
-namespace blitz::format::if_splitting {
+namespace blitzllvm::tools::format::if_splitting {
 	// A line of the source: its tokens without the line break, and the line break.
 	struct raw_line {
 		std::vector<token> tokens;
@@ -130,7 +130,7 @@ namespace blitz::format::if_splitting {
 
 	// Splits the first one-line If of the line into an If block. Returns the lines that take its place, or nothing if it has none
 	// (or one that can't be split safely).
-	static std::vector<raw_line> split(raw_line const & line, blitz::format::split_if mode) {
+	static std::vector<raw_line> split(raw_line const & line, blitzllvm::tools::format::split_if mode) {
 		auto s = significant(line);
 		for (auto const & x : s) {
 			// One-line If with ElseIf or a closing EndIf: rare, and left alone.
@@ -143,7 +143,7 @@ namespace blitz::format::if_splitting {
 				return {};
 			}
 		}
-		if ((mode == blitz::format::split_if::incompatible) && !rejected_call(line, s)) {
+		if ((mode == blitzllvm::tools::format::split_if::incompatible) && !rejected_call(line, s)) {
 			return {};
 		}
 
@@ -222,11 +222,11 @@ namespace blitz::format::if_splitting {
 		out.push_back(raw_line{{token{kind::word, "EndIf"}}, ""});
 		return out;
 	}
-} // namespace blitz::format::if_splitting
+} // namespace blitzllvm::tools::format::if_splitting
 
-using namespace blitz::format::if_splitting;
+using namespace blitzllvm::tools::format::if_splitting;
 
-std::string blitz::format::split_one_line_ifs(std::string const & source, split_if mode) {
+std::string blitzllvm::tools::format::split_one_line_ifs(std::string const & source, split_if mode) {
 	if (mode == split_if::never) {
 		return source;
 	}

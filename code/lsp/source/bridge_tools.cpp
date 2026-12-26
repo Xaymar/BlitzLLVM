@@ -27,7 +27,7 @@ namespace blitz::lsp::bridge {
 	}
 
 	std::string format_text(std::string const & source, std::filesystem::path const & file, bool use_tabs, int tab_width, bool editor_indentation) {
-		blitz::format::options options;
+		blitzllvm::tools::format::options options;
 		if (editor_indentation) {
 			options.indent_with_tabs = use_tabs;
 			if (tab_width > 0)
@@ -37,10 +37,10 @@ namespace blitz::lsp::bridge {
 		if (auto config = tools::find_config(dir, {".blitz-format", "blitz-format.json"})) {
 			for (auto const& [key, value] : tools::load_config(*config)) {
 				std::string error;
-				if (!blitz::format::set_option(options, key, value, error))
+				if (!blitzllvm::tools::format::set_option(options, key, value, error))
 					throw std::runtime_error(error);
 			}
 		}
-		return blitz::format::format_source(source, options);
+		return blitzllvm::tools::format::format_source(source, options);
 	}
 } // namespace blitz::lsp::bridge
