@@ -86,7 +86,7 @@
 //
 // As this is a Basic language, there is no concept of undefined or uninitialized anything. Every behavior is "well" defined even if confusing.
 
-namespace blitz::blitzcc {
+namespace blitzllvm::compiler::program {
 	struct options {
 		std::filesystem::path input;
 		std::filesystem::path output;
@@ -780,9 +780,9 @@ namespace blitz::blitzcc {
 	// The 'userlibs' directory: --userlibs-dir, else the environment variable BLITZLLVM_USERLIBS, else the one of the installation, which
 	// is <prefix>/userlibs (portable layout, with the compiler in <prefix>/bin), next to the compiler (<prefix>/userlibs for a flat zip) or
 	// <prefix>/share/blitzllvm/userlibs for packages.
-} // namespace blitz::blitzcc
+} // namespace blitzllvm::compiler::program
 
-using namespace blitz::blitzcc;
+using namespace blitzllvm::compiler::program;
 
 static int compiler_main(int argc, char** argv) {
 	std::filesystem::path temp_dir;
@@ -813,12 +813,12 @@ static int compiler_main(int argc, char** argv) {
 					  << "Runtime version:" << BLITZLLVM_VERSION << std::endl;
 		}
 		if (opt.cache_dir.empty()) {
-			opt.cache_dir = blitz::runtime_cache::default_cache_dir();
-			blitz::runtime_cache::remove_old_cache(opt.cache_dir);
+			opt.cache_dir = blitzllvm::compiler::runtime_cache::default_cache_dir();
+			blitzllvm::compiler::runtime_cache::remove_old_cache(opt.cache_dir);
 		}
 		if (opt.clear_cache) {
 			std::string error;
-			if (!blitz::runtime_cache::clear(opt.cache_dir, error)) {
+			if (!blitzllvm::compiler::runtime_cache::clear(opt.cache_dir, error)) {
 				throw std::runtime_error(error);
 			}
 			if (!opt.quiet) {
@@ -1398,7 +1398,7 @@ static int compiler_main(int argc, char** argv) {
 					icon.assign(std::istreambuf_iterator<char>(icon_stream), std::istreambuf_iterator<char>());
 				}
 				auto resource_file = temp_dir / "resources.res";
-				auto resources = (opt.icon.empty() || !icon.empty()) ? blitz::windows_default_resources(icon) : std::string();
+				auto resources = (opt.icon.empty() || !icon.empty()) ? blitzllvm::compiler::windows_default_resources(icon) : std::string();
 				if (resources.empty()) {
 					throw std::runtime_error("The icon '" + opt.icon.generic_string() + "' is not an .ico file.");
 				}
@@ -1475,11 +1475,11 @@ static int compiler_main(int argc, char** argv) {
 			}
 		}
 		if (mode == "cached") {
-			blitz::runtime_cache::settings settings;
+			blitzllvm::compiler::runtime_cache::settings settings;
 			settings.lto_dir = runtime_dir / "lto";
 			settings.cache_dir = opt.cache_dir;
 			settings.cc = cc;
-			settings.flags = blitz::runtime_cache::codegen_flags(command);
+			settings.flags = blitzllvm::compiler::runtime_cache::codegen_flags(command);
 			if (compatible) {
 				settings.flags.push_back("-DBLITZLLVM_COMPATIBILITY"); // Part of the key: a second cache.
 			}
@@ -1488,7 +1488,7 @@ static int compiler_main(int argc, char** argv) {
 			settings.quiet = opt.quiet;
 			settings.archive = windows_target;
 			std::string error;
-			auto prepared = blitz::runtime_cache::prepare(settings, error);
+			auto prepared = blitzllvm::compiler::runtime_cache::prepare(settings, error);
 			// The objects take the place of the runtime library. They go to clang in a response file: their paths are too long together for
 			// the command line of cmd.exe, which std::system goes through on Windows.
 			auto with = command;

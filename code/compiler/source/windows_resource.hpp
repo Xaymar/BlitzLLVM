@@ -13,7 +13,7 @@
 #pragma once
 #include <string>
 
-namespace blitz {
+namespace blitzllvm::compiler {
 	// The application manifest of programs for Windows: DPI awareness (per monitor, version 2), long paths and the supported systems.
 	std::string windows_manifest();
 
@@ -30,4 +30,4 @@ namespace blitz {
 
 	// The RT_GROUP_ICON and RT_ICON entries of an .ico file, to be appended to a resource file (empty when the data is not an .ico file).
 	std::string windows_icon_entries(const unsigned char* ico, unsigned long size);
-} // namespace blitz
+} // namespace blitzllvm::compiler
