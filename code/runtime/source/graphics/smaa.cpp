@@ -32,7 +32,7 @@ using blitzllvm::vector3;
 using blitzllvm::vector4;
 
 namespace blitzllvm::runtime::gfx::smaa {
-	static constexpr int max_slots = 8; // Cameras that are smoothed at once.
+	static constexpr int32_t max_slots = 8; // Cameras that are smoothed at once.
 
 	struct constants {
 		vector4 metrics; // 1 / width, 1 / height, width, height.
@@ -44,16 +44,16 @@ namespace blitzllvm::runtime::gfx::smaa {
 
 	struct slot {
 		// Known when the camera is drawn.
-		int camera = 0;
+		int32_t camera = 0;
 		uint32_t serial = 0; // The RenderWorld it was last drawn by.
-		int phase = 0;
+		int32_t phase = 0;
 		matrix4x4 vp; // View and projection without the shift of the last time.
 		double origin[3];
 		bool has_last = false;
 		uint32_t last_width = 0;
 		uint32_t last_height = 0;
 		// On the GPU, made when it is first recorded.
-		int owner = 0; // The camera that the images are for.
+		int32_t owner = 0; // The camera that the images are for.
 		uint32_t width = 0;
 		uint32_t height = 0;
 		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
@@ -67,12 +67,12 @@ namespace blitzllvm::runtime::gfx::smaa {
 		blitzllvm::runtime::rhi::binding_group blend_set;
 		blitzllvm::runtime::rhi::binding_group resolve_set[2];
 		uint64_t depth_view = 0;
-		int current = 0; // The one of out that this picture goes to.
+		int32_t current = 0; // The one of out that this picture goes to.
 		bool history = false; // The other one has the picture before.
 	};
 
-	static int setting = 0;
-	static int camera_most = 0; // The most that CameraAntiAlias gave a camera.
+	static int32_t setting = 0;
+	static int32_t camera_most = 0; // The most that CameraAntiAlias gave a camera.
 	static uint32_t frame_serial = 0;
 	static uint32_t use_counter = 0;
 	static slot slots[max_slots];
@@ -180,13 +180,13 @@ namespace blitzllvm::runtime::gfx::smaa {
 	}
 
 	// Whether the picture of the one before is the one that this blends with.
-	static bool continues(slot const & s, int width, int height) {
+	static bool continues(slot const & s, int32_t width, int32_t height) {
 		return s.has_last && (s.serial + 1 == frame_serial) && (s.last_width == uint32_t(width)) && (s.last_height == uint32_t(height));
 	}
 
-	static int find_slot(int camera) {
-		int oldest = 0;
-		for (int i = 0; i < max_slots; i++) {
+	static int32_t find_slot(int32_t camera) {
+		int32_t oldest = 0;
+		for (int32_t i = 0; i < max_slots; i++) {
 			if (slots[i].camera == camera) {
 				return i;
 			}
@@ -203,7 +203,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		return blitzllvm::runtime::rhi::get_sampler(d);
 	}
 
-	static gpu_image upload_lookup(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height, const unsigned char* data, size_t size, blitzllvm::runtime::rhi::gpu_buffer& staging) {
+	static gpu_image upload_lookup(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height, const uint8_t* data, size_t size, blitzllvm::runtime::rhi::gpu_buffer& staging) {
 		void* mapped;
 		blitzllvm::runtime::rhi::create_buffer(staging, size, blitzllvm::runtime::rhi::transfer_source, blitzllvm::runtime::rhi::memory::mapped);
 		mapped = staging.mapped;
@@ -244,13 +244,13 @@ namespace blitzllvm::runtime::gfx::smaa {
 	}
 
 	static format_pipelines& pipelines_for(blitzllvm::runtime::rhi::format format) {
-		int free_index = -1;
+		int32_t free_index = -1;
 		for (uint32_t i = 0; i < 8; i++) {
 			if (pipelines[i].format == format) {
 				return pipelines[i];
 			}
 			if ((free_index < 0) && (pipelines[i].format == blitzllvm::runtime::rhi::format::undefined)) {
-				free_index = int(i);
+				free_index = int32_t(i);
 			}
 		}
 		if (free_index < 0) {
@@ -293,7 +293,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 	}
 
 	// Makes what a camera needs on the GPU, if it has not got it or has the wrong size.
-	static void prepare_slot(slot& s, int camera, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::format format, bool temporal, gpu_image& depth) {
+	static void prepare_slot(slot& s, int32_t camera, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::format format, bool temporal, gpu_image& depth) {
 		if ((s.owner != camera) || (s.width != width) || (s.height != height) || (s.format != format) || (s.temporal != temporal)) {
 			wait_gpu(); // The frame before may still use them.
 			release_slot(s);
@@ -368,19 +368,19 @@ namespace blitzllvm::runtime::gfx {
 		pipelines_for(g.buffer_format);
 	}
 
-	int antialias_mode() {
+	int32_t antialias_mode() {
 		return setting;
 	}
 
-	int antialias_mode(int camera_mode) {
+	int32_t antialias_mode(int32_t camera_mode) {
 		return (camera_mode < 0) ? setting : camera_mode;
 	}
 
-	int antialias_most() {
+	int32_t antialias_most() {
 		return (camera_most > setting) ? camera_most : setting;
 	}
 
-	void camera_antialias_on(int mode) {
+	void camera_antialias_on(int32_t mode) {
 		if (mode > camera_most) {
 			camera_most = mode;
 		}
@@ -390,13 +390,13 @@ namespace blitzllvm::runtime::gfx {
 		frame_serial++;
 	}
 
-	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const & target, int32_rect_t viewport) {
+	antialias_plan antialias_begin(int32_t mode, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport) {
 		antialias_plan plan;
 		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none) || blitzllvm::runtime::rhi::is_depth(target.image->format)) {
 			return plan; // A depth texture (SetCameraDepthBuffer) has no colour to smooth.
 		}
 		plan.mode = 1;
-		int index = find_slot(camera);
+		int32_t index = find_slot(camera);
 		slot& s = slots[index];
 		if (s.camera != camera) {
 			s.camera = camera;
@@ -418,7 +418,7 @@ namespace blitzllvm::runtime::gfx {
 		return plan;
 	}
 
-	void antialias_end(antialias_plan const & plan, int camera, int target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked) {
+	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked) {
 		(void)target_handle;
 		antialias_record record = {};
 		record.camera = camera;
@@ -447,7 +447,7 @@ namespace blitzllvm::runtime::gfx {
 		op.first = antialiases.size - 1;
 	}
 
-	void record_antialias(uint32_t index, int target_handle) {
+	void record_antialias(uint32_t index, int32_t target_handle) {
 		antialias_record& r = antialiases[index];
 		target_ref target = resolve_target(target_handle);
 		if (!target.image) {
@@ -604,7 +604,7 @@ extern "C" {
 
 	// AntiAlias 1: SMAA, 2: SMAA T2x (SMAA with the pictures of two RenderWorlds blended, the BackBuffer only), 0: off.
 	void bb_anti_alias(int32_t enable) {
-		int mode = enable <= 0 ? 0 : (enable >= 2 ? 2 : 1);
+		int32_t mode = enable <= 0 ? 0 : (enable >= 2 ? 2 : 1);
 		if ((mode == 0) && (setting != 0) && (camera_most == 0) && ready) {
 			// What it held is no longer needed. What waits to be drawn has to be drawn with it first.
 			flush();

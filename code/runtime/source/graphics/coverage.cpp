@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::gfx {
 			desc.push_stages = rhi::stage_compute;
 			layout = rhi::get_layout(desc);
 			static const char* const defines[KERNELS] = {"#define BB_RESET 1\n", "#define BB_SHARE 1\n", "#define BB_HALVE 1\n", "#define BB_PICK 1\n", "#define BB_SCALE 1\n"};
-			for (int k = 0; k < KERNELS; k++) {
+			for (int32_t k = 0; k < KERNELS; k++) {
 				shaders[k] = create_shader_source("coverage.bbs", 'c', defines[k]);
 				pipelines[k] = rhi::create_compute_pipeline(shaders[k], layout);
 			}
@@ -213,7 +213,7 @@ namespace blitzllvm::runtime::gfx {
 			rhi::destroy_buffer(work);
 		}
 		work = rhi::gpu_buffer();
-		for (int k = 0; k < KERNELS; k++) {
+		for (int32_t k = 0; k < KERNELS; k++) {
 			rhi::destroy_pipeline(pipelines[k]);
 			if (shaders[k]) {
 				destroy_shader(shaders[k]);

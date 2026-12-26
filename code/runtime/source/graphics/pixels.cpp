@@ -24,7 +24,7 @@ using namespace blitzllvm::runtime::gfx;
 namespace blitzllvm::runtime::gfx {
 	static locked_buffer locked[8];
 
-	static locked_buffer* find_lock(int buffer) {
+	static locked_buffer* find_lock(int32_t buffer) {
 		for (locked_buffer& l : locked) {
 			if (l.used && (l.buffer == buffer)) {
 				return &l;
@@ -34,7 +34,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// 0 means whatever is being drawn to.
-	static int buffer_or_current(int32_t buffer) {
+	static int32_t buffer_or_current(int32_t buffer) {
 		return buffer ? buffer : g.target;
 	}
 
@@ -75,7 +75,7 @@ namespace blitzllvm::runtime::gfx {
 		return (a << 48) | (r << 32) | (g << 16) | b;
 	}
 
-	static uint32_t narrow(uint64_t canonical, int shift, uint32_t max) {
+	static uint32_t narrow(uint64_t canonical, int32_t shift, uint32_t max) {
 		return uint32_t((((canonical >> shift) & 0xFFFF) * max + 32767) / 65535);
 	}
 
@@ -479,7 +479,7 @@ extern "C" {
 			// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
 			float f[4];
 			texel_to_float4(format, raw, f);
-			for (int c = 0; c < 4; c++) {
+			for (int32_t c = 0; c < 4; c++) {
 				halves[c] = bb_float_to_half(f[c]);
 			}
 			return;
@@ -673,13 +673,13 @@ extern "C" {
 		if ((cw <= 0) || (ch <= 0)) {
 			return;
 		}
-		uint8_t* pixels = read_pixels(*from.image, from.area.x + int(x0), from.area.y + int(y0), int(cw), int(ch), false, from.layer, from.level);
+		uint8_t* pixels = read_pixels(*from.image, from.area.x + int32_t(x0), from.area.y + int32_t(y0), int32_t(cw), int32_t(ch), false, from.layer, from.level);
 		if (!buffer_has_alpha(buffer_or_current(destination))) {
 			for (int64_t i = 0; i < cw * ch; i++) {
 				pixels[i * 4 + 3] = 255;
 			}
 		}
-		write_pixels(*to.image, to.area.x + int(x1), to.area.y + int(y1), int(cw), int(ch), pixels, false, true, to.layer, to.level);
+		write_pixels(*to.image, to.area.x + int32_t(x1), to.area.y + int32_t(y1), int32_t(cw), int32_t(ch), pixels, false, true, to.layer, to.level);
 		bb_free(pixels);
 	}
 

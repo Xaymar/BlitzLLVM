@@ -33,7 +33,7 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::buffer<image_entry> image_table;
 	blitzllvm::runtime::buffer<sampler_entry> sampler_table;
 
-	image_entry* image_of(int handle) {
+	image_entry* image_of(int32_t handle) {
 		if ((handle < 1) || (uint32_t(handle) > image_table.size) || !image_table[uint32_t(handle) - 1].used) {
 			return nullptr;
 		}
@@ -45,20 +45,20 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Where the pixels of a frame are in the sheet of its image.
-	void frame_position(image_entry const & e, int frame, int& x, int& y) {
-		int cells = e.sheet_size.x / (e.frame_size.x > 0 ? e.frame_size.x : 1);
+	void frame_position(image_entry const & e, int32_t frame, int32_t& x, int32_t& y) {
+		int32_t cells = e.sheet_size.x / (e.frame_size.x > 0 ? e.frame_size.x : 1);
 		cells = cells > 0 ? cells : 1;
-		int index = e.first + frame;
+		int32_t index = e.first + frame;
 		x = (index % cells) * e.frame_size.x;
 		y = (index / cells) * e.frame_size.y;
 	}
 
-	target_ref resolve_target(int handle, bool depth_ok) {
+	target_ref resolve_target(int32_t handle, bool depth_ok) {
 		target_ref t;
 		if ((handle == front_buffer) || (handle == back_buffer)) {
 			t.image = &g.buffers[handle == front_buffer ? 0 : 1];
-			t.area.w = int(t.image->width);
-			t.area.h = int(t.image->height);
+			t.area.w = int32_t(t.image->width);
+			t.area.h = int32_t(t.image->height);
 		} else if (texture_buffer_parts parts; texture_buffer_of(handle, parts)) {
 			texture_entry* tex = texture_of(parts.texture);
 			if (tex && !tex->set && !blitzllvm::runtime::rhi::has_device()) {
@@ -80,15 +80,15 @@ namespace blitzllvm::runtime::gfx {
 					}
 					t.level = parts.level;
 					t.area.x = t.area.y = 0;
-					t.area.w = int((tex->image.width >> parts.level) ? (tex->image.width >> parts.level) : 1);
-					t.area.h = int((tex->image.height >> parts.level) ? (tex->image.height >> parts.level) : 1);
+					t.area.w = int32_t((tex->image.width >> parts.level) ? (tex->image.width >> parts.level) : 1);
+					t.area.h = int32_t((tex->image.height >> parts.level) ? (tex->image.height >> parts.level) : 1);
 				}
 				sprite_hull_drop(tex->hull); // Whatever is drawn to it can show outside of the hull; LockBuffer and UnlockBuffer make one again.
 				t.image = &tex->image;
 			}
 		} else if (handle >= image_buffer_base) {
-			int id = (handle - image_buffer_base) >> 10;
-			int frame = (handle - image_buffer_base) & 1023;
+			int32_t id = (handle - image_buffer_base) >> 10;
+			int32_t frame = (handle - image_buffer_base) & 1023;
 			image_entry* e = image_of(id);
 			if (e && !e->set && !blitzllvm::runtime::rhi::has_device() && (frame >= 0) && (frame < e->frames) && cpu_image_pixels(*e)) {
 				t.image = &e->image; // Headless: the pixels are in memory.
@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::gfx {
 		return (format == blitzllvm::runtime::rhi::format::rgba8_srgb) ? blitzllvm::runtime::rhi::format::rgba8 : format;
 	}
 
-	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer, uint32_t to_layer, uint32_t from_level, uint32_t to_level) {
+	void copy_region(gpu_image& from, int32_t sx, int32_t sy, gpu_image& to, int32_t dx, int32_t dy, int32_t w, int32_t h, uint32_t from_layer, uint32_t to_layer, uint32_t from_level, uint32_t to_level) {
 		if (copy_class(from.format) == copy_class(to.format)) {
 			blitzllvm::runtime::rhi::image_copy copy;
 			copy.src.mip = from_level;
@@ -333,7 +333,7 @@ namespace blitzllvm::runtime::gfx {
 		static float table[256];
 		static bool made = false;
 		if (!made) {
-			for (int i = 0; i < 256; i++) {
+			for (int32_t i = 0; i < 256; i++) {
 				float c = float(i) / 255.0f;
 				table[i] = (c <= 0.04045f) ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
 			}
@@ -369,7 +369,7 @@ namespace blitzllvm::runtime::gfx {
 					if ((weighted || premultiplied) && srgb) {
 						float sum = 0.0f;
 						float weights = 0.0f;
-						for (int k = 0; k < 4; k++) {
+						for (int32_t k = 0; k < 4; k++) {
 							float w = (alpha && weighted) ? float(p[k][3]) : 1.0f;
 							sum += srgb_to_linear(p[k][c]) * w;
 							weights += w;
@@ -461,7 +461,7 @@ namespace blitzllvm::runtime::gfx {
 			const size_t layer_bytes = size_t(lw) * lh * 4;
 			into.resize(layer_bytes * layers);
 			for (uint32_t layer = 0; layer < layers; layer++) {
-				uint8_t* pixels = read_pixels(image, 0, 0, int(lw), int(lh), false, layer, level);
+				uint8_t* pixels = read_pixels(image, 0, 0, int32_t(lw), int32_t(lh), false, layer, level);
 				if (!pixels) {
 					return false;
 				}
@@ -561,8 +561,8 @@ namespace blitzllvm::runtime::gfx {
 		auto written = [](uint32_t index) {
 			for (uint32_t i = 0; i < g.op_count; i++) {
 				const operation& op = g.ops[i];
-				int target = (op.kind == OP_COPY) ? copies[op.first].destination : op.target;
-				if (texture_of_buffer(target) == int(index + 1)) {
+				int32_t target = (op.kind == OP_COPY) ? copies[op.first].destination : op.target;
+				if (texture_of_buffer(target) == int32_t(index + 1)) {
 					return true;
 				}
 			}
@@ -782,7 +782,7 @@ namespace blitzllvm::runtime::gfx {
 		describe_image(set, image, sampler);
 	}
 
-	blitzllvm::runtime::rhi::sampler texture_sampler(int flags) {
+	blitzllvm::runtime::rhi::sampler texture_sampler(int32_t flags) {
 		bool clamp = (flags & TEXTURE_CLAMP_U) || (flags & TEXTURE_CLAMP_V);
 		if (flags & TEXTURE_POINT) {
 			if (flags & TEXTURE_MIPMAPS) {
@@ -804,7 +804,7 @@ namespace blitzllvm::runtime::gfx {
 		d.min = filters[s.filter_min];
 		d.mag = filters[s.filter_mag];
 		d.mip = filters[s.filter_mip];
-		for (int i = 0; i < 3; i++) {
+		for (int32_t i = 0; i < 3; i++) {
 			d.address[i] = modes[s.address[i]];
 		}
 		d.anisotropy = s.anisotropy;
@@ -816,7 +816,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The sampler of a tile of an atlas with a gutter: clamped, and not going further down the mip levels than the gutter keeps clean.
-	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int max_lod) {
+	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int32_t max_lod) {
 		max_lod = max_lod < 0 ? 0 : (max_lod > 15 ? 15 : max_lod);
 		blitzllvm::runtime::rhi::sampler_desc d;
 		d.min = d.mag = d.mip = point ? blitzllvm::runtime::rhi::filter::nearest : blitzllvm::runtime::rhi::filter::linear;
@@ -832,7 +832,7 @@ namespace blitzllvm::runtime::gfx {
 		drop = (mipmaps && (drop + 1 < levels)) ? drop : 0;
 		uint64_t skipped = 0;
 		for (uint32_t level = 0; level < drop; level++) {
-			skipped += block_bytes(p.block, int((p.width >> level) ? (p.width >> level) : 1), int((p.height >> level) ? (p.height >> level) : 1));
+			skipped += block_bytes(p.block, int32_t((p.width >> level) ? (p.width >> level) : 1), int32_t((p.height >> level) ? (p.height >> level) : 1));
 		}
 		const uint32_t whole_width = uint32_t(p.width);
 		const uint32_t whole_height = uint32_t(p.height);
@@ -897,7 +897,7 @@ namespace blitzllvm::runtime::gfx {
 			copy.image.mip = level;
 			copy.w = w;
 			copy.h = h;
-			offset += block_bytes(p.block, int(w), int(h));
+			offset += block_bytes(p.block, int32_t(w), int32_t(h));
 		}
 		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), copies.data(), levels);
 		barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
@@ -941,8 +941,8 @@ namespace blitzllvm::runtime::gfx {
 		case image_recipe::content::blocks: {
 			picture p;
 			p.block = recipe->block;
-			p.width = int(recipe->width);
-			p.height = int(recipe->height);
+			p.width = int32_t(recipe->width);
+			p.height = int32_t(recipe->height);
 			p.blocks = recipe->data.data();
 			p.size = recipe->data.size();
 			p.mips = recipe->block_mips;
@@ -997,7 +997,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// What was recorded may use the image as it is.
 		flush();
-		uint64_t size = block_bytes(image.block, int(image.width), int(image.height));
+		uint64_t size = block_bytes(image.block, int32_t(image.width), int32_t(image.height));
 		rhi::gpu_buffer staging;
 		void* mapped;
 		rhi::create_buffer(staging, size, rhi::transfer_destination, rhi::memory::mapped);
@@ -1013,7 +1013,7 @@ namespace blitzllvm::runtime::gfx {
 		submit_commands();
 
 		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(image.width) * image.height * 4));
-		decode_blocks(image.block, int(image.width), int(image.height), static_cast<const uint8_t*>(mapped), pixels);
+		decode_blocks(image.block, int32_t(image.width), int32_t(image.height), static_cast<const uint8_t*>(mapped), pixels);
 		rhi::destroy_buffer(staging);
 		if (image.opaque) {
 			for (size_t i = 0; i < size_t(image.width) * image.height; i++) {
@@ -1035,7 +1035,7 @@ namespace blitzllvm::runtime::gfx {
 		describe_image(set, image, sampler);
 	}
 
-	static void create_texture(int slot, uint32_t width, uint32_t height, const uint8_t* pixels) {
+	static void create_texture(int32_t slot, uint32_t width, uint32_t height, const uint8_t* pixels) {
 		g.textures[slot].array_sets = (slot == TEXTURE_WHITE_3D);
 		upload_texture(g.textures[slot], g.sets[slot], width, height, pixels, g.sampler);
 	}
@@ -1044,9 +1044,9 @@ namespace blitzllvm::runtime::gfx {
 	// precision floats. 16 is R5G6B5, 15 is A1R5G5B5 and 12 is R4G4B4A4, which 3D drawing and 2D drawing fill with the precision they have.
 	// 8 is a palette of 256 colors (GraphicsPalette): the buffer is RGBA8 as it is drawn to, and what is shown and read is the nearest color
 	// of the palette. 0 is what the original takes to be the best the display has, which is 32.
-	blitzllvm::runtime::rhi::format pick_buffer_format(int depth, int& actual) {
+	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual) {
 		struct choice {
-			int depth;
+			int32_t depth;
 			blitzllvm::runtime::rhi::format format;
 		};
 
@@ -1060,7 +1060,7 @@ namespace blitzllvm::runtime::gfx {
             {12, blitzllvm::runtime::rhi::format::r4g4b4a4},
             {12, blitzllvm::runtime::rhi::format::b4g4r4a4},
 		};
-		int wanted = depth;
+		int32_t wanted = depth;
 		if (depth == 0) {
 			wanted = 32;
 		} else if (depth == 8) {
@@ -1093,13 +1093,13 @@ namespace blitzllvm::runtime::gfx {
 		g.width = width;
 		g.height = height;
 		image_spill_scope strict(false, true); // The buffers of the window come before textures: those without flag 256 make room if they have to.
-		for (int i = 0; i < 2; i++) {
+		for (int32_t i = 0; i < 2; i++) {
 			g.buffers[i] = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_sampled, g.buffer_format); // Sampled for the gamma pass.
 		}
 
 		// Both buffers start out black, and stay in the attachment layout between uses.
 		begin_commands();
-		for (int i = 0; i < 2; i++) {
+		for (int32_t i = 0; i < 2; i++) {
 			barrier(g.buffers[i].image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 			g.buffers[i].layout = blitzllvm::runtime::rhi::image_state::color_target;
 		}
@@ -1107,7 +1107,7 @@ namespace blitzllvm::runtime::gfx {
 		g.op_count = 0;
 		g.vertex_count = 0;
 		vector4 black = {0, 0, 0, 1};
-		for (int i = 0; i < 2; i++) {
+		for (int32_t i = 0; i < 2; i++) {
 			g.target = i == 0 ? front_buffer : back_buffer;
 			operation& op = add_operation(OP_CLEAR, 0, 0);
 			memcpy(op.color.data(), black.data(), sizeof(black));
@@ -1139,10 +1139,10 @@ namespace blitzllvm::runtime::gfx {
 	// the window is: on a display with more pixels than units (a Retina display on macOS, a scaled one on Wayland) mouse
 	// positions come in units, while the buffer is fitted to the pixels.
 	static buffer_rect window_fit(float* density) {
-		int ww = 1;
-		int wh = 1;
-		int pw = 0;
-		int ph = 0;
+		int32_t ww = 1;
+		int32_t wh = 1;
+		int32_t pw = 0;
+		int32_t ph = 0;
 		SDL_GetWindowSize(surface().window, &ww, &wh);
 		SDL_GetWindowSizeInPixels(surface().window, &pw, &ph);
 		ww = ww > 0 ? ww : 1;
@@ -1153,15 +1153,15 @@ namespace blitzllvm::runtime::gfx {
 		return fit_buffer(float(pw), float(ph));
 	}
 
-	void window_to_buffer(float wx, float wy, int* x, int* y) {
+	void window_to_buffer(float wx, float wy, int32_t* x, int32_t* y) {
 		float d = 1.0f;
 		buffer_rect r = window_fit(&d);
-		int bx = int(floorf((wx * d - r.x) * float(g.width) / r.w));
-		int by = int(floorf((wy * d - r.y) * float(g.height) / r.h));
+		int32_t bx = int32_t(floorf((wx * d - r.x) * float(g.width) / r.w));
+		int32_t by = int32_t(floorf((wy * d - r.y) * float(g.height) / r.h));
 		if (surface().fullscreen) {
 			// The mouse over a black bar is at the edge of the buffer.
-			bx = bx < 0 ? 0 : (bx >= int(g.width) ? int(g.width) - 1 : bx);
-			by = by < 0 ? 0 : (by >= int(g.height) ? int(g.height) - 1 : by);
+			bx = bx < 0 ? 0 : (bx >= int32_t(g.width) ? int32_t(g.width) - 1 : bx);
+			by = by < 0 ? 0 : (by >= int32_t(g.height) ? int32_t(g.height) - 1 : by);
 		}
 		*x = bx;
 		*y = by;
@@ -1190,8 +1190,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void create_swapchain(surface_state& s) {
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
 		blitzllvm::runtime::rhi::swapchain_desc desc;
 		desc.surface = uint64_t(s.surface);
@@ -1222,7 +1222,7 @@ namespace blitzllvm::runtime::gfx {
 	// What the backend found (list_gpus) and what the program chose. They outlive the device.
 	gpu_entry gpus[max_gpus];
 	uint32_t gpu_total = 0;
-	int driver_choice = 0;
+	int32_t driver_choice = 0;
 	uint32_t devices_made = 0;
 
 	// Whether an image that is being made may go to system memory when video memory is full, may make room by evicting others, or has to go to system memory.
@@ -1320,14 +1320,14 @@ namespace blitzllvm::runtime::gfx {
 
 	void reserve_internal_buffers() {
 		static uint64_t last_size = 0;
-		static int last_oit = -1;
-		static int last_aa = -1;
+		static int32_t last_oit = -1;
+		static int32_t last_aa = -1;
 		if (!blitzllvm::runtime::rhi::has_device() || evicting || g.headless || !g.width || !g.height) {
 			return;
 		}
 		uint64_t pixels = uint64_t(g.width) * g.height;
-		int oit = oit_mode();
-		int aa = antialias_most();
+		int32_t oit = oit_mode();
+		int32_t aa = antialias_most();
 		if ((pixels == last_size) && (oit == last_oit) && (aa == last_aa)) {
 			return;
 		}

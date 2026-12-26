@@ -58,7 +58,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void buffer_objects_image_freed(int image) {
+	void buffer_objects_image_freed(int32_t image) {
 		if (buffer_objects.empty()) {
 			return;
 		}
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::gfx {
 		});
 	}
 
-	void buffer_objects_texture_freed(int texture) {
+	void buffer_objects_texture_freed(int32_t texture) {
 		if (buffer_objects.empty()) {
 			return;
 		}

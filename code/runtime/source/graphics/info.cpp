@@ -26,15 +26,15 @@ extern "C" int32_t bb_is_debug(void);
 
 namespace blitzllvm::runtime::gfx::info {
 	struct mode {
-		int width;
-		int height;
-		int depth;
+		int32_t width;
+		int32_t height;
+		int32_t depth;
 	};
 
 	static blitzllvm::runtime::buffer<mode> modes;
 	static bool modes_listed = false;
 
-	static void add_mode(int width, int height, int depth) {
+	static void add_mode(int32_t width, int32_t height, int32_t depth) {
 		for (uint32_t i = 0; i < modes.size; i++) {
 			if ((modes[i].width == width) && (modes[i].height == height) && (modes[i].depth == depth)) {
 				return;
@@ -51,9 +51,9 @@ namespace blitzllvm::runtime::gfx::info {
 		}
 		modes_listed = true;
 		if (!g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
-			int count = 0;
+			int32_t count = 0;
 			SDL_DisplayMode** display = SDL_GetFullscreenDisplayModes(SDL_GetPrimaryDisplay(), &count);
-			for (int i = 0; display && (i < count); i++) {
+			for (int32_t i = 0; display && (i < count); i++) {
 				// Palette and 16 bit modes are not supported, so every size is listed once with 32 bits. Sizes are in pixels, which
 				// a fullscreen Graphics has (SDL gives units, of which a Retina display on macOS has two pixels each way).
 				add_mode(blitzllvm::runtime::gfx::pixels_of(display[i]->w, display[i]->pixel_density), blitzllvm::runtime::gfx::pixels_of(display[i]->h, display[i]->pixel_density), 32);
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::gfx::info {
 			}
 		}
 		if (modes.size == 0) {
-			static const int sizes[][2] = {
+			static const int32_t sizes[][2] = {
 				{ 640,  480},
                 { 800,  600},
                 {1024,  768},
@@ -266,7 +266,7 @@ extern "C" {
 	// There is no retrace to wait for: the window is shown at the speed the display wants. This waits for the time of
 	// the frames at 60 Hz, and keeps the window alive meanwhile.
 	void bb_vwait(int32_t frames) {
-		for (int i = 0; i < (frames < 1 ? 1 : frames); i++) {
+		for (int32_t i = 0; i < (frames < 1 ? 1 : frames); i++) {
 			bb_graphics_idle();
 			SDL_Delay(16);
 		}

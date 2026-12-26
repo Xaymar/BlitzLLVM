@@ -24,11 +24,11 @@ namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	struct locked_buffer {
 		bool used = false;
-		int buffer = 0;
+		int32_t buffer = 0;
 		target_ref region;
 		uint8_t* pixels = nullptr;
 		bool changed = false;
-		int bank = 0; // The bank that LockedPixels made, which has the pixels the way BlitzPlus has them.
+		int32_t bank = 0; // The bank that LockedPixels made, which has the pixels the way BlitzPlus has them.
 		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
@@ -44,8 +44,8 @@ namespace blitzllvm::runtime::gfx {
 	/** The number of the buffer of an object, 0 for Null; a runtime error if it was freed. `what` is the command. */
 	int32_t buffer_number(buffer_object* object, const char* what);
 	/** Freeing an image or texture frees the objects of its buffers. */
-	void buffer_objects_image_freed(int image);
-	void buffer_objects_texture_freed(int texture);
+	void buffer_objects_image_freed(int32_t image);
+	void buffer_objects_texture_freed(int32_t texture);
 
 	// Shared state
 
@@ -92,11 +92,11 @@ namespace blitzllvm::runtime::gfx {
 
 	const packed_layout* packed_layout_of(blitzllvm::runtime::rhi::format format);
 	/** Reads pixels as RGBA8, or with native set as the image has them (R, G, B, A in the order of its format). */
-	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0, uint32_t level = 0);
+	uint8_t* read_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, bool native = false, uint32_t layer = 0, uint32_t level = 0);
 	/** With remember the pixels also go into the recipe of the image, to be there after a lost device; what is rewritten every frame (a movie) does not need that. */
-	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native = false, bool remember = true, uint32_t layer = 0, uint32_t level = 0);
+	void write_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba, bool native = false, bool remember = true, uint32_t layer = 0, uint32_t level = 0);
 	// Like write_pixels, but the copy waits with the other operations of the buffer (OP_UPLOAD) instead of being sent at once.
-	void queue_pixels(int buffer, gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level);
+	void queue_pixels(int32_t buffer, gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level);
 	/** Notes that a mip level of an image was written or drawn to: the levels below it are out of date, and a level below the first is the program's own from now on (written_mips). */
 	void mark_level_written(gpu_image& img, uint32_t level);
 	/** Before a level below the first is read or drawn to: makes the levels again if what was drawn to the ones above is not in them yet (records and sends its own commands, which waits for the GPU). */

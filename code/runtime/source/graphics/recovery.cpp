@@ -37,17 +37,17 @@
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx::recovery {
-	static constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
+	static constexpr int32_t max_recoveries = 2; // The third loss within the cooldown ends the program.
 	static constexpr int64_t default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
 
 	static bool lost = false; // A loss was noted, the graphics are made again at the next safe point.
 	static int32_t lost_result = 0; // The backend's own result code.
 	static const char* lost_what = "";
 	static bool simulated = false; // The note is from the test hook.
-	static int recoveries = 0; // How often the graphics were made again since the cooldown.
+	static int32_t recoveries = 0; // How often the graphics were made again since the cooldown.
 	static bool had_loss = false;
 	static std::chrono::steady_clock::time_point last_loss; // When the previous loss was noted.
-	static int unreported = 0; // Losses that GraphicsLost did not tell the program about yet.
+	static int32_t unreported = 0; // Losses that GraphicsLost did not tell the program about yet.
 	static bool recovering = false;
 	static uint32_t flips = 0; // Calls of Flip that got as far as the safe point.
 	static std::vector<void*> dummies; // Memory that stood in for buffers that could not be made.
@@ -115,7 +115,7 @@ namespace blitzllvm::runtime::gfx::recovery {
 		blitzllvm::runtime::rhi::forget_layouts();
 		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = blitzllvm::runtime::rhi::sampler();
 		g.sampler_point_repeat = g.sampler_point_clamp = g.sampler_point_repeat_mips = g.sampler_point_clamp_mips = blitzllvm::runtime::rhi::sampler();
-		for (int i = 0; i < TEXTURES; i++) {
+		for (int32_t i = 0; i < TEXTURES; i++) {
 			g.textures[i] = gpu_image();
 			g.sets[i] = blitzllvm::runtime::rhi::binding_group();
 		}

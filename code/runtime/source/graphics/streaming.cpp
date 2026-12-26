@@ -38,7 +38,7 @@ namespace blitzllvm::runtime::gfx {
 	static uint32_t frame_number = 0;
 
 	static bool report() {
-		static int known = -1;
+		static int32_t known = -1;
 		if (known < 0) {
 			known = bb_env_bool("BLITZLLVM_STREAMING_REPORT", 0) ? 1 : 0;
 		}
@@ -96,7 +96,7 @@ namespace blitzllvm::runtime::gfx {
 	static uint64_t resident_bytes(image_recipe const & r, uint32_t drop) {
 		uint32_t w = (r.width >> drop) ? (r.width >> drop) : 1;
 		uint32_t h = (r.height >> drop) ? (r.height >> drop) : 1;
-		uint64_t first = (r.kind == image_recipe::content::blocks) ? uint64_t(block_bytes(r.block, int(w), int(h))) : uint64_t(w) * h * 4 * r.layers;
+		uint64_t first = (r.kind == image_recipe::content::blocks) ? uint64_t(block_bytes(r.block, int32_t(w), int32_t(h))) : uint64_t(w) * h * 4 * r.layers;
 		return r.mipmaps ? first + first / 3 : first;
 	}
 

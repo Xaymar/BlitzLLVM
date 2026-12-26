@@ -23,7 +23,7 @@
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx::oit {
-	static int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
+	static int32_t asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
 	struct image_set {
@@ -87,7 +87,7 @@ namespace blitzllvm::runtime::gfx::oit {
 			if (asked == 5) {
 				entry.peel_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f);
 				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, uint64_t(entry.peel_color.view), g.sampler_point_clamp);
-				for (int i = 0; i < 2; i++) {
+				for (int32_t i = 0; i < 2; i++) {
 					entry.peel_depth[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
 					entry.peel_depth_set[i] = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::texture);
 					blitzllvm::runtime::rhi::set_group_image(entry.peel_depth_set[i], 0, uint64_t(entry.peel_depth[i].view), g.sampler_clamp, true);
@@ -113,7 +113,7 @@ namespace blitzllvm::runtime::gfx::oit {
 		// The shader of each mode: the four composites, the resolve of the slots, a layer of depth peeling and the accumulated layers.
 		const char* files[7] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs"};
 		const char* defines[7] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n"};
-		for (int mode = 0; mode < 7; mode++) {
+		for (int32_t mode = 0; mode < 7; mode++) {
 			if (((mode == 4) && !oit_slots()) || ((mode >= 5) && !oit_peel())) {
 				continue;
 			}
@@ -174,7 +174,7 @@ namespace blitzllvm::runtime::gfx {
 		if (all) {
 			static const char* const files[5] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs"};
 			static const char* const defines[5] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n"};
-			for (int i = 0; i < 5; i++) {
+			for (int32_t i = 0; i < 5; i++) {
 				destroy_shader(create_shader_source(files[i], 'f', defines[i]));
 			}
 			destroy_shader(create_shader_source("oit_composite.bbs", 'f', "#define BB_MODE 3\n"));
@@ -194,7 +194,7 @@ namespace blitzllvm::runtime::gfx {
 	static void color_attachment(blitzllvm::runtime::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a);
 
 	// The samples per pixel that the slots use: 4 or 8 as asked, or what the driver can do for both color and depth, to sample and to draw to (0 if the kind is not asked for).
-	int oit_mode() {
+	int32_t oit_mode() {
 		return asked;
 	}
 
@@ -369,7 +369,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::pipeline* pipelines = composites_for(format);
 		image_set& entry = images_for(width, height);
 		blitzllvm::runtime::rhi::bind_group(layout, 0, entry.set);
-		for (int mode = 0; mode < 3; mode++) {
+		for (int32_t mode = 0; mode < 3; mode++) {
 			if (modes & (1u << mode)) {
 				blitzllvm::runtime::rhi::bind_pipeline(pipelines[(mode == 0) ? (oit_slots() ? 4 : (oit_moments() ? 3 : 0)) : mode], blitzllvm::runtime::rhi::format::undefined);
 				blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
@@ -414,7 +414,7 @@ extern "C" {
 	// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).
 	// It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
 	void bb_graphics_order_independent_transparency(int32_t enable) {
-		int now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
+		int32_t now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
 		if (now != asked) {
 			bool live = g.created && !g.headless;
 			if (live) {

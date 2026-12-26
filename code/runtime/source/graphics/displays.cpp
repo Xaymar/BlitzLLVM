@@ -27,23 +27,23 @@ using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx::display_list {
 	struct display_mode {
-		int width;
-		int height;
-		int depth;
-		int rate;
+		int32_t width;
+		int32_t height;
+		int32_t depth;
+		int32_t rate;
 	};
 
 	struct display_info {
 		std::string name;
-		int x = 0;
-		int y = 0;
+		int32_t x = 0;
+		int32_t y = 0;
 		display_mode current{};
 		float scale = 1.0f;
 		std::vector<display_mode> modes;
 	};
 
 	static std::vector<display_info> displays;
-	static int primary = 1;
+	static int32_t primary = 1;
 	static bool listed = false;
 
 	static bool operator==(const display_mode& a, const display_mode& b) {
@@ -65,7 +65,7 @@ namespace blitzllvm::runtime::gfx::display_list {
 
 	static display_mode convert(const SDL_DisplayMode& mode) {
 		// A display that does not tell its rate, like the dummy driver, is taken to show 60 pictures per second.
-		int rate = int(mode.refresh_rate + 0.5f);
+		int32_t rate = int32_t(mode.refresh_rate + 0.5f);
 		// Palette and 16 bit modes are not supported, so whatever the display does, it is said to have 32 bits. The size is in
 		// pixels: SDL gives it in units, of which a Retina display on macOS has two pixels each way.
 		return {pixels_of(mode.w, mode.pixel_density), pixels_of(mode.h, mode.pixel_density), 32, rate > 0 ? rate : 60};
@@ -83,7 +83,7 @@ namespace blitzllvm::runtime::gfx::display_list {
 		display_info info;
 		info.name = "Default";
 		info.current = {1920, 1080, 32, 60};
-		static const int sizes[][2] = {
+		static const int32_t sizes[][2] = {
 			{ 640,  480},
             { 800,  600},
             {1024,  768},
@@ -107,10 +107,10 @@ namespace blitzllvm::runtime::gfx::display_list {
 			SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
 		}
 		if (blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
-			int count = 0;
+			int32_t count = 0;
 			SDL_DisplayID* ids = SDL_GetDisplays(&count);
 			SDL_DisplayID main = SDL_GetPrimaryDisplay();
-			for (int i = 0; ids && (i < count); i++) {
+			for (int32_t i = 0; ids && (i < count); i++) {
 				display_info info;
 				const char* name = SDL_GetDisplayName(ids[i]);
 				info.name = name ? name : "";
@@ -122,9 +122,9 @@ namespace blitzllvm::runtime::gfx::display_list {
 				float scale = SDL_GetDisplayContentScale(ids[i]);
 				info.scale = scale > 0 ? scale : 1.0f;
 
-				int mode_count = 0;
+				int32_t mode_count = 0;
 				SDL_DisplayMode** list = SDL_GetFullscreenDisplayModes(ids[i], &mode_count);
-				for (int m = 0; list && (m < mode_count); m++) {
+				for (int32_t m = 0; list && (m < mode_count); m++) {
 					info.modes.push_back(convert(*list[m]));
 				}
 				SDL_free(list);
@@ -142,7 +142,7 @@ namespace blitzllvm::runtime::gfx::display_list {
 					continue;
 				}
 				if (ids[i] == main) {
-					primary = int(displays.size()) + 1;
+					primary = int32_t(displays.size()) + 1;
 				}
 				displays.push_back(std::move(info));
 			}
@@ -173,8 +173,8 @@ namespace blitzllvm::runtime::gfx::display_list {
 	}
 
 	// The refresh rates that a display has for a size, from the lowest.
-	static std::vector<int> rates_of(int32_t display, int32_t width, int32_t height) {
-		std::vector<int> rates;
+	static std::vector<int32_t> rates_of(int32_t display, int32_t width, int32_t height) {
+		std::vector<int32_t> rates;
 		const display_info* info = display_at(display);
 		for (size_t i = 0; info && (i < info->modes.size()); i++) {
 			if ((info->modes[i].width == width) && (info->modes[i].height == height)) {
@@ -280,7 +280,7 @@ extern "C" {
 	}
 
 	int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index) {
-		std::vector<int> rates = rates_of(display, width, height);
+		std::vector<int32_t> rates = rates_of(display, width, height);
 		return ((index < 1) || (size_t(index) > rates.size())) ? 0 : rates[size_t(index) - 1];
 	}
 }

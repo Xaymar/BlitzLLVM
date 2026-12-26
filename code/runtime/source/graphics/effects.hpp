@@ -24,7 +24,7 @@ namespace blitzllvm::runtime::gfx {
 	/** AutoHDR mode 2 (graphics/hdr.cpp): whether this buffer goes to the HDR pass as it is, without the 8 bit picture of the gamma pass. */
 	bool hdr_reads_directly(const gpu_image& front);
 	/** AutoHDR (graphics/hdr.cpp): what was asked for, 0 off, 1 the picture in HDR, 2 also buffers of more than 8 bits, as they are. */
-	int auto_hdr_mode();
+	int32_t auto_hdr_mode();
 	/** Whether the main window should get an HDR swapchain if the surface offers one. */
 	bool hdr_wanted(const surface_state& s);
 	/** After the swapchain of a surface was made: tells the system the luminance range of the picture, if it is HDR. */
@@ -39,7 +39,7 @@ namespace blitzllvm::runtime::gfx {
 	/** Fourth value of scene_data::projection: 0 when Dither is off, else 1 plus the shift of the noise of the picture that is made now. */
 	float dither_code();
 	/** The same for a camera: its CameraDither (0 off, 1 on), or Dither for -1. */
-	float dither_code(int camera_mode);
+	float dither_code(int32_t camera_mode);
 	/** Whether the 3D pipelines have the code of the noise: Dither is on, or a camera was given CameraDither 1. Which cameras use it is dither_code. */
 	bool dither_pipelines();
 	/** CameraDither 1 was given to a camera: the 3D pipelines get the code of the noise if they do not have it. */
@@ -47,9 +47,9 @@ namespace blitzllvm::runtime::gfx {
 	/** Whether the noise of Dither moves from picture to picture (DitherTemporal); when not, dither_code() has no shift. */
 	bool dither_temporal();
 	/** Most levels that DitherMode 1 (Bayer) can have: a matrix of 2^levels pixels on a side. Keep in sync with bb_bayer_offset in shaders/dither.bbs. */
-	constexpr int max_bayer_levels = 8;
+	constexpr int32_t max_bayer_levels = 8;
 	/** Levels of the Bayer pattern that DitherMode 1 asked for, 0 for Interleaved Gradient Noise (DitherMode 0). */
-	int bayer_levels();
+	int32_t bayer_levels();
 	/** The three steps of the pattern of the picture that is made now: how far it is moved in x and in y, and how far the ranks of its thresholds are rotated. Needs the levels. */
 	void dither_steps(float out[3]);
 	/** Whether the buffers are those of a Graphics with a depth of 8: RGBA8 that is shown, and read, as the nearest colors of the palette (GraphicsPalette). */
@@ -59,13 +59,13 @@ namespace blitzllvm::runtime::gfx {
 	/** Puts the palette in the lookup texture that the present of a Graphics with a depth of 8 uses, if it changed. Needs no open command buffer. */
 	void prepare_palette();
 	/** The number of the color of the palette that is nearest to a color. */
-	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue);
+	int32_t palette_nearest(uint8_t red, uint8_t green, uint8_t blue);
 	/** Makes the colors of RGBA pixels into the nearest ones of the palette, and leaves the alpha. */
 	void palette_snap(uint8_t* rgba, size_t count);
 	/** The EntityLighting of entities that were not given one: DefaultEntityLighting, which starts as 0. */
-	int entity_lighting_default();
+	int32_t entity_lighting_default();
 	/** DefaultEntityLighting: 0 lights the vertices, anything else the pixels. */
-	void set_entity_lighting_default(int mode);
+	void set_entity_lighting_default(int32_t mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
 	void preload_pipelines_3d(bool all); // PreloadShader 0 (shaders/custom.cpp).
@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::gfx {
 	bool oit_active();
 	bool oit_moments(); // Whether the moment based kind is on (GraphicsOrderIndependentTransparency 2).
 	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
-	int oit_mode();
+	int32_t oit_mode();
 	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
 	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment color[2], blitzllvm::runtime::rhi::pass_attachment* depth);
 	void oit_slots_to_sampled(uint32_t width, uint32_t height);

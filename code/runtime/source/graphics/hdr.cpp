@@ -40,7 +40,7 @@ using blitzllvm::vector4;
 namespace blitzllvm::runtime::gfx::hdr {
 	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
 
-	static int mode = 1; // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
+	static int32_t mode = 1; // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
 	static float white_nits = 0.0f; // SetGraphicsHDR average: the SDR white level, 0 for that of the system.
 	static float meta_min = 0.0f; // SetGraphicsHDR minimum and maximum: what the system is told about the picture, 0 for the default of each (the maximum is also the peak).
 	static float meta_max = 0.0f;
@@ -71,7 +71,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 		bool hdr = false; // The window is on a display that has HDR switched on.
 		float white = 0.0f;
 		float headroom = 1.0f;
-		int bits = 0; // The bit depth per channel that the system says the display is driven with (0 when it does not say).
+		int32_t bits = 0; // The bit depth per channel that the system says the display is driven with (0 when it does not say).
 	};
 
 #ifdef _WIN32
@@ -90,7 +90,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 		ULONG level; // 1000 is 80 nits.
 	};
 
-	static bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int& bits_out) {
+	static bool windows_hdr(HWND hwnd, bool& hdr, float& white_nits_out, float& peak_nits_out, int32_t& bits_out) {
 		hdr = false;
 		bits_out = 0;
 		white_nits_out = 0.0f;
@@ -135,7 +135,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 			color.header.id = paths[i].targetInfo.id;
 			if (DisplayConfigGetDeviceInfo(&color.header) == ERROR_SUCCESS) {
 				hdr = (color.value & 2u) != 0;
-				bits_out = int(color.bits_per_channel);
+				bits_out = int32_t(color.bits_per_channel);
 			}
 			sdr_white_info level = {};
 			level.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11); // DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL
@@ -189,7 +189,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 		static bool hdr = false;
 		static float white = 0.0f;
 		static float peak = 0.0f;
-		static int bits = 0;
+		static int32_t bits = 0;
 		Uint64 now = SDL_GetTicks();
 		if (!asked || (now - asked > 500)) {
 			asked = now ? now : 1;
@@ -289,7 +289,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 using namespace blitzllvm::runtime::gfx::hdr;
 
 namespace blitzllvm::runtime::gfx {
-	int auto_hdr_mode() {
+	int32_t auto_hdr_mode() {
 		return mode;
 	}
 
@@ -312,7 +312,7 @@ namespace blitzllvm::runtime::gfx {
 			SDL_DisplayID first = SDL_GetPrimaryDisplay();
 			system_levels seen = ask_system();
 			char line[640];
-			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? int(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, unsigned(shown), shown ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, unsigned(first), first ? int(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, int(s.chain.hdr_offered), int(s.chain.hdr), int(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
+			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? int32_t(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, uint32_t(shown), shown ? int32_t(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, uint32_t(first), first ? int32_t(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, int32_t(s.chain.hdr_offered), int32_t(s.chain.hdr), int32_t(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
 			fputs(line, stderr); // A program without a console shows nothing there, so the line is also appended to autohdr_debug.txt in the folder of the program.
 			// Next to the program, which is the same wherever it is started from (the working folder of a program started from an editor is not obvious).
 			std::string debug_path = "autohdr_debug.txt";
@@ -368,9 +368,9 @@ namespace blitzllvm::runtime::gfx {
 		// system names and that is no more than 12 bits (a display that can be driven with 10 or 12 bits depending on the refresh rate says one of
 		// them; anything else is not known well enough to dither for). The tests set one with BLITZLLVM_TEST_AUTOHDR_BITS.
 #if defined(BB_TEST_HOOKS)
-		int bits = bb_env_int("BLITZLLVM_TEST_AUTOHDR_BITS", levels.bits);
+		int32_t bits = bb_env_int("BLITZLLVM_TEST_AUTOHDR_BITS", levels.bits);
 #else
-		int bits = levels.bits;
+		int32_t bits = levels.bits;
 #endif
 		float code = dither_code();
 		float step = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
@@ -476,7 +476,7 @@ extern "C" {
 	// and the average and the maximum are what the picture is scaled and cut at. 0 keeps the default of each (no black level, the SDR
 	// white of the system, the peak of the display).
 	void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum) {
-		int level = std::clamp(value, 0, 2);
+		int32_t level = std::clamp(value, 0, 2);
 		if (level != mode) {
 			bool was = mode > 0;
 			mode = level;

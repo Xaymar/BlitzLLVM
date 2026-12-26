@@ -39,15 +39,15 @@ namespace blitzllvm::runtime::gfx {
 	extern rhi::gpu_buffer scratch;
 	extern uint64_t scratch_size;
 	extern blitzllvm::runtime::buffer<graveyard_entry> graveyard;
-	extern int profile_submits;
+	extern int32_t profile_submits;
 	extern Uint64 profile_wait;
 	extern Uint64 profile_gpu_submit;
 	extern Uint64 profile_gpu_present;
-	extern int profile_overlap;
-	extern int profile_mark_state; // -1 not tried, 0 not available, 1 available.
+	extern int32_t profile_overlap;
+	extern int32_t profile_mark_state; // -1 not tried, 0 not available, 1 available.
 	extern double profile_gpu_pass[5]; // GPU time in ns of the scenes, 2D runs, copies, the present and the whole frame.
 	extern double profile_gpu_idle; // GPU time in ns between the end of one of our command buffers and the start of the next.
-	void profile_gpu_mark(int pass);
+	void profile_gpu_mark(int32_t pass);
 	extern gpu_image depth_cache[max_depths];
 	extern blitzllvm::runtime::buffer<draw_record> draws;
 	extern blitzllvm::runtime::buffer<scene_record> scenes;
@@ -57,10 +57,10 @@ namespace blitzllvm::runtime::gfx {
 	extern blitzllvm::runtime::buffer<antialias_record> antialiases;
 
 	// Shared functions
-	image_entry* image_of(int handle);
-	void frame_position(image_entry const & e, int frame, int& x, int& y);
+	image_entry* image_of(int32_t handle);
+	void frame_position(image_entry const & e, int32_t frame, int32_t& x, int32_t& y);
 	// depth_ok: also depth textures (D32F), which only the 3D scene draws to; everything else sees them as no buffer.
-	target_ref resolve_target(int handle, bool depth_ok = false);
+	target_ref resolve_target(int32_t handle, bool depth_ok = false);
 
 	/** A shader of code/runtime/shaders, which the backend compiles from source (or finds in the shader cache): the file, the stage ('v', 'f' or 'c'), and
 	 * "#define NAME VALUE" lines that pick a variant (or null). Destroyed with destroy_shader. */
@@ -70,12 +70,12 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log);
 	void destroy_shader(blitzllvm::runtime::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
-	blitzllvm::runtime::rhi::format pick_buffer_format(int depth, int& actual);
+	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual);
 	/** The pipeline of a pass over a whole image that replaces what is there (one triangle that covers the target, no vertices), drawing to an image of the format. */
 	blitzllvm::runtime::rhi::pipeline create_flat_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::topology topology, blitzllvm::runtime::rhi::pipeline_layout layout);
 	blitzllvm::runtime::rhi::pipeline create_fullscreen_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::pipeline_layout layout, blitzllvm::runtime::rhi::format format);
 	/** Records the copy of a rectangle between two images that are in the transfer layouts. Images of different depths are converted on the way. */
-	void copy_region(gpu_image& from, int sx, int sy, gpu_image& to, int dx, int dy, int w, int h, uint32_t from_layer = 0, uint32_t to_layer = 0, uint32_t from_level = 0, uint32_t to_level = 0);
+	void copy_region(gpu_image& from, int32_t sx, int32_t sy, gpu_image& to, int32_t dx, int32_t dy, int32_t w, int32_t h, uint32_t from_layer = 0, uint32_t to_layer = 0, uint32_t from_level = 0, uint32_t to_level = 0);
 	void write_descriptor(blitzllvm::runtime::rhi::binding_group set, uint64_t view, blitzllvm::runtime::rhi::sampler sampler);
 	void allocate_descriptor(blitzllvm::runtime::rhi::binding_group& set);
 
@@ -90,44 +90,44 @@ namespace blitzllvm::runtime::gfx {
 
 	buffer_rect fit_buffer(float area_w, float area_h);
 	// Window coordinates (what SDL reports) to buffer coordinates and back, and the size of one buffer pixel in the window.
-	void window_to_buffer(float wx, float wy, int* x, int* y);
+	void window_to_buffer(float wx, float wy, int32_t* x, int32_t* y);
 	void buffer_to_window(float x, float y, float* wx, float* wy);
 	void buffer_pixel_size(float* sx, float* sy);
 
 	// A size of SDL in units, of a display mode with the given pixel density, in pixels.
-	inline int pixels_of(int units, float density) {
-		return (density > 0.0f) ? int(float(units) * density + 0.5f) : units;
+	inline int32_t pixels_of(int32_t units, float density) {
+		return (density > 0.0f) ? int32_t(float(units) * density + 0.5f) : units;
 	}
 
 	void flush();
-	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image = 0, const float* mask = nullptr);
-	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image = 0, const float* mask = nullptr);
+	operation& add_operation(op_kind kind, int32_t texture, uint32_t vertices, int32_t image = 0, const float* mask = nullptr);
+	vertex* add_vertices(op_kind kind, int32_t texture, uint32_t count, int32_t image = 0, const float* mask = nullptr);
 	// An OP_UPLOAD to the buffer, whose upload_record is uploads[index].
-	void add_upload_operation(int buffer, uint32_t index);
+	void add_upload_operation(int32_t buffer, uint32_t index);
 	void set_vertex(vertex& v, float x, float y, float u, float vv);
 	void add_rect(float x, float y, float w, float h);
 	void pump();
 	bool active();
-	void push_key(int code);
+	void push_key(int32_t code);
 	void ensure_swapchain();
 	/** What a handle draws with, which is also true for a handle that was freed while something still uses it. */
-	texture_entry* texture_of(int reference);
+	texture_entry* texture_of(int32_t reference);
 	/** What a handle means to a program, which has nothing for a handle that was freed. */
-	texture_entry* live_texture_of(int reference);
+	texture_entry* live_texture_of(int32_t reference);
 	// The cameras that draw to a buffer of this texture (SetCameraBuffer) go back to the buffer of SetBuffer: the texture is gone.
-	void camera_buffers_forget(int texture);
+	void camera_buffers_forget(int32_t texture);
 	/** Where a frame of the texture is in its sheet, or false if there is no such frame. */
-	bool texture_frame_rect(texture_entry const & texture, int frame, int& x, int& y, int& w, int& h, uint32_t* layer = nullptr);
+	bool texture_frame_rect(texture_entry const & texture, int32_t frame, int32_t& x, int32_t& y, int32_t& w, int32_t& h, uint32_t* layer = nullptr);
 	/** The scale and offset of the texture coordinates for a texture, from the reference that has its frame. */
 	/** Finds the hull of a sprite from RGBA pixels (pitch in pixels) and the flags of the texture, or none if it is not worth it. */
-	void sprite_hull_compute(sprite_hull& hull, const uint8_t* rgba, int width, int height, size_t pitch, int flags);
+	void sprite_hull_compute(sprite_hull& hull, const uint8_t* rgba, int32_t width, int32_t height, size_t pitch, int32_t flags);
 	/** Lets go of the hull and its geometry. */
 	void sprite_hull_drop(sprite_hull& hull);
 	/** The geometry to draw a sprite with, or null for the square. */
 	blitzllvm::runtime::surface* sprite_hull_surface(sprite_hull& hull);
-	void texture_uv(texture_entry const * texture, int reference, float* uv);
+	void texture_uv(texture_entry const * texture, int32_t reference, float* uv);
 	/** The layer of the image of the texture that the frame of the reference is, for the shaders of 3D (which take it from the second value of soft). */
-	float texture_layer(texture_entry const * texture, int reference);
+	float texture_layer(texture_entry const * texture, int32_t reference);
 	void texture_into_layers(texture_entry& texture);
 	void texture_rotation(texture_entry const * texture, float* extra);
 	void texture_texgen(texture_entry const * texture, float* texgen);
@@ -138,33 +138,33 @@ namespace blitzllvm::runtime::gfx {
 	/** Creates an image of RGBA pixels that can be sampled, drawn to and copied, without a descriptor set. */
 	void create_pixel_image(gpu_image& image, uint32_t width, uint32_t height, const uint8_t* pixels);
 	void free_image(image_entry& e);
-	void draw_stretched(int32_t handle, int x, int y, int w, int h);
+	void draw_stretched(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
 	void replace_pixels(int32_t handle, const uint8_t* rgba);
 	void replace_texture_pixels(int32_t handle, const uint8_t* rgba);
 	/** An image for the program's own use (the characters of a font), which no handle of a program means. */
-	int make_internal_image(int width, int height, const uint8_t* rgba);
-	int make_internal_target(int width, int height); // A black RGBA8 picture to draw to (SetBuffer ImageBuffer), not counted as one of the program's.
-	void free_internal_image(int handle);
-	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba); // Part of an image of make_internal_image.
+	int32_t make_internal_image(int32_t width, int32_t height, const uint8_t* rgba);
+	int32_t make_internal_target(int32_t width, int32_t height); // A black RGBA8 picture to draw to (SetBuffer ImageBuffer), not counted as one of the program's.
+	void free_internal_image(int32_t handle);
+	void write_internal_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba); // Part of an image of make_internal_image.
 
 	// TrueType fonts, see graphics/fonts.cpp. Null if the system has no font of that name.
 	struct ttf_font;
-	ttf_font* ttf_open(const char* name, int height, int style);
+	ttf_font* ttf_open(const char* name, int32_t height, int32_t style);
 	void ttf_free(ttf_font* font);
 	void ttf_set_fallback(ttf_font* font, ttf_font* fallback); // Null for none.
-	int ttf_height(ttf_font const * font);
-	int ttf_width(ttf_font const * font);
-	int ttf_ascent(ttf_font const * font);
-	int ttf_descent(ttf_font const * font);
-	int ttf_string_width(ttf_font* font, const char* text);
-	int ttf_string_width_n(ttf_font* font, const char* text, int length);
+	int32_t ttf_height(ttf_font const * font);
+	int32_t ttf_width(ttf_font const * font);
+	int32_t ttf_ascent(ttf_font const * font);
+	int32_t ttf_descent(ttf_font const * font);
+	int32_t ttf_string_width(ttf_font* font, const char* text);
+	int32_t ttf_string_width_n(ttf_font* font, const char* text, int32_t length);
 	void ttf_draw(ttf_font* font, float x, float y, const char* text);
 	void free_texture(texture_entry& t);
 	void create_3d();
 	void forget_recorded();
 
 	/** The sampler for a texture with these flags: repeating or clamped, and with the levels of mip maps (flag 8) or without. */
-	blitzllvm::runtime::rhi::sampler texture_sampler(int flags);
+	blitzllvm::runtime::rhi::sampler texture_sampler(int32_t flags);
 	/** The Vulkan sampler for the settings of a sampler of CreateSampler, with the values kept inside what the device can do. */
 	/** The description of a sampler of CreateSampler. */
 	blitzllvm::runtime::rhi::sampler_desc sampler_desc_of(sampler_entry const & s);
@@ -172,7 +172,7 @@ namespace blitzllvm::runtime::gfx {
 	void free_group(blitzllvm::runtime::rhi::binding_group group);
 	/** Makes the set of an image read it through this sampler. Waits until the GPU is done with the old one. */
 	void set_descriptor_sampler(gpu_image& image, blitzllvm::runtime::rhi::binding_group set, blitzllvm::runtime::rhi::sampler sampler);
-	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int max_lod);
+	blitzllvm::runtime::rhi::sampler atlas_sampler(bool point, int32_t max_lod);
 	/** Makes the levels below the first of a texture again, if something was drawn to it since. Expects an open command buffer. */
 	void refresh_mips(gpu_image& image);
 	// Before a scene, where the GPU can't make them (g.can.compute_coverage): masked textures with mip maps that were drawn to get their levels with the alpha coverage again (coverage_chain).

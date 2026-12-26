@@ -28,11 +28,11 @@ namespace blitzllvm::runtime::gfx {
 		// finished_count, which goes up with every job that is done, so nothing touches a job after it is done.
 		static blitzllvm::runtime::mpmc_queue<load_job*>* queue = nullptr;
 		static SDL_Thread* workers[4] = {};
-		static int worker_count = 0;
+		static int32_t worker_count = 0;
 		static std::atomic<uint32_t> finished_count{0};
-		static int setting = 0; // AsyncLoading: 0 or 1.
+		static int32_t setting = 0; // AsyncLoading: 0 or 1.
 
-		static int SDLCALL worker_main(void*) {
+		static int32_t SDLCALL worker_main(void*) {
 			bb_affinity_helper(1);
 			for (;;) {
 				load_job* job = queue->pop();
@@ -58,9 +58,9 @@ namespace blitzllvm::runtime::gfx {
 			open_codec_libraries(); // The codecs are opened once, before more than one thread decodes.
 			// Programs that load a lot at once put in more than fits only after the threads got that far: push waits then.
 			queue = new blitzllvm::runtime::mpmc_queue<load_job*>(4096);
-			int cores = SDL_GetNumLogicalCPUCores() - 1;
+			int32_t cores = SDL_GetNumLogicalCPUCores() - 1;
 			worker_count = cores < 1 ? 1 : (cores > 4 ? 4 : cores);
-			for (int i = 0; i < worker_count; i++) {
+			for (int32_t i = 0; i < worker_count; i++) {
 				workers[i] = SDL_CreateThread(worker_main, "BlitzLLVM loader", nullptr);
 			}
 		}
@@ -82,10 +82,10 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		// The threads do the jobs that are still queued first, then each takes one of the null jobs and ends.
-		for (int i = 0; i < async::worker_count; i++) {
+		for (int32_t i = 0; i < async::worker_count; i++) {
 			async::queue->push(nullptr);
 		}
-		for (int i = 0; i < async::worker_count; i++) {
+		for (int32_t i = 0; i < async::worker_count; i++) {
 			SDL_WaitThread(async::workers[i], nullptr);
 			async::workers[i] = nullptr;
 		}
@@ -141,7 +141,7 @@ namespace blitzllvm::runtime::gfx {
 		static bool ok[7] = {};
 		if (!known) {
 			known = true;
-			for (int i = 0; i < 7; i++) {
+			for (int32_t i = 0; i < 7; i++) {
 				ok[i] = compressed_supported(block_format(i));
 			}
 		}
