@@ -38,7 +38,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	static constexpr uint32_t PF_FOURCC = 0x4;
 	static constexpr uint32_t PF_RGB = 0x40;
 	static constexpr uint32_t PF_LUMINANCE = 0x20000;
-	static constexpr int max_size = 16384;
+	static constexpr int32_t max_size = 16384;
 
 	static uint32_t read32(const uint8_t* p) {
 		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
@@ -53,7 +53,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	};
 
 	// Converts a value of some bits to 8 bits by repeating its top bits.
-	static uint8_t expand(uint32_t value, int bits) {
+	static uint8_t expand(uint32_t value, int32_t bits) {
 		if (bits >= 8) {
 			return uint8_t(value >> (bits - 8));
 		}
@@ -61,7 +61,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			return 0;
 		}
 		uint32_t out = value << (8 - bits);
-		for (int shift = bits; shift < 8; shift <<= 1) {
+		for (int32_t shift = bits; shift < 8; shift <<= 1) {
 			out |= out >> shift;
 		}
 		return uint8_t(out);
@@ -99,21 +99,21 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		v[0] = src[0];
 		v[1] = src[1];
 		if (v[0] > v[1]) {
-			for (int i = 1; i < 7; i++) {
+			for (int32_t i = 1; i < 7; i++) {
 				v[i + 1] = uint8_t(((7 - i) * v[0] + i * v[1]) / 7);
 			}
 		} else {
-			for (int i = 1; i < 5; i++) {
+			for (int32_t i = 1; i < 5; i++) {
 				v[i + 1] = uint8_t(((5 - i) * v[0] + i * v[1]) / 5);
 			}
 			v[6] = 0;
 			v[7] = 255;
 		}
 		uint64_t bits = 0;
-		for (int i = 0; i < 6; i++) {
+		for (int32_t i = 0; i < 6; i++) {
 			bits |= uint64_t(src[2 + i]) << (8 * i);
 		}
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			out[i] = v[(bits >> (3 * i)) & 7];
 		}
 	}
@@ -122,7 +122,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		rgba palette[4];
 		decode_bc1_colors(src, palette, true);
 		uint32_t bits = read32(src + 4);
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			out[i] = palette[(bits >> (2 * i)) & 3];
 			if (out[i].a != 255) {
 				has_alpha = true;
@@ -135,17 +135,17 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		rgba palette[4];
 		decode_bc1_colors(src + 8, palette, false);
 		uint32_t bits = read32(src + 12);
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			out[i] = palette[(bits >> (2 * i)) & 3];
 		}
 		if (bc3) {
 			uint8_t alpha[16];
 			decode_bc4_block(src, alpha);
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				out[i].a = alpha[i];
 			}
 		} else {
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				out[i].a = uint8_t(((src[i / 2] >> (4 * (i & 1))) & 15) * 17);
 			}
 		}
@@ -155,7 +155,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	static void decode_bc4_block_grey(const uint8_t* src, rgba* out) {
 		uint8_t v[16];
 		decode_bc4_block(src, v);
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			out[i] = {v[i], v[i], v[i], 255};
 		}
 	}
@@ -166,7 +166,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		uint8_t y[16];
 		decode_bc4_block(src, x);
 		decode_bc4_block(src + 8, y);
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			float nx = float(x[i]) / 127.5f - 1.0f;
 			float ny = float(y[i]) / 127.5f - 1.0f;
 			float nz = 1.0f - nx * nx - ny * ny;
@@ -219,17 +219,17 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	static const uint8_t bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
 	static const uint8_t bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
-	static const uint8_t* bc7_weights(int bits) {
+	static const uint8_t* bc7_weights(int32_t bits) {
 		return (bits == 2) ? bc7_weights2 : (bits == 3) ? bc7_weights3 : bc7_weights4;
 	}
 
 	struct bit_reader {
 		const uint8_t* data;
-		int position = 0;
+		int32_t position = 0;
 
-		uint32_t read(int count) {
+		uint32_t read(int32_t count) {
 			uint32_t out = 0;
-			for (int i = 0; i < count; i++, position++) {
+			for (int32_t i = 0; i < count; i++, position++) {
 				out |= uint32_t((data[position >> 3] >> (position & 7)) & 1) << i;
 			}
 			return out;
@@ -237,13 +237,13 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	};
 
 	static void decode_bc7_block(const uint8_t* src, rgba* out) {
-		int mode = 0;
+		int32_t mode = 0;
 		while ((mode < 8) && !((src[0] >> mode) & 1)) {
 			mode++;
 		}
 		if (mode >= 8) {
 			// Not a mode: transparent black.
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				out[i] = {0, 0, 0, 0};
 			}
 			return;
@@ -254,22 +254,22 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		uint32_t rotation = in.read(m.rotation_bits);
 		uint32_t select = in.read(m.index_select_bits);
 
-		int endpoints = m.subsets * 2;
+		int32_t endpoints = m.subsets * 2;
 		uint8_t color[6][4]; // Endpoint, then red, green, blue, alpha.
-		int bits[4] = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
-		for (int channel = 0; channel < 4; channel++) {
-			for (int e = 0; e < endpoints; e++) {
+		int32_t bits[4] = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
+		for (int32_t channel = 0; channel < 4; channel++) {
+			for (int32_t e = 0; e < endpoints; e++) {
 				color[e][channel] = uint8_t(in.read(bits[channel]));
 			}
 		}
-		int pbits = m.endpoint_pbits ? endpoints : (m.shared_pbits ? m.subsets : 0);
+		int32_t pbits = m.endpoint_pbits ? endpoints : (m.shared_pbits ? m.subsets : 0);
 		uint8_t pbit[6] = {0, 0, 0, 0, 0, 0};
-		for (int p = 0; p < pbits; p++) {
+		for (int32_t p = 0; p < pbits; p++) {
 			pbit[p] = uint8_t(in.read(1));
 		}
-		for (int e = 0; e < endpoints; e++) {
-			for (int channel = 0; channel < 4; channel++) {
-				int n = bits[channel];
+		for (int32_t e = 0; e < endpoints; e++) {
+			for (int32_t channel = 0; channel < 4; channel++) {
+				int32_t n = bits[channel];
 				if (n == 0) {
 					color[e][channel] = 255;
 					continue;
@@ -283,7 +283,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			}
 		}
 
-		auto subset_of = [&](int pixel) -> int {
+		auto subset_of = [&](int32_t pixel) -> int32_t {
 			if (m.subsets == 2) {
 				return (bc7_subsets2[partition] >> pixel) & 1;
 			}
@@ -292,7 +292,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			}
 			return 0;
 		};
-		auto is_anchor = [&](int pixel) -> bool {
+		auto is_anchor = [&](int32_t pixel) -> bool {
 			if (pixel == 0) {
 				return true;
 			}
@@ -307,23 +307,23 @@ namespace blitzllvm::runtime::gfx::dds_read {
 
 		uint8_t index[16];
 		uint8_t index2[16];
-		for (int i = 0; i < 16; i++) {
+		for (int32_t i = 0; i < 16; i++) {
 			index[i] = uint8_t(in.read(m.index_bits - (is_anchor(i) ? 1 : 0)));
 		}
 		if (m.index2_bits) {
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				index2[i] = uint8_t(in.read(m.index2_bits - (i == 0 ? 1 : 0)));
 			}
 		}
 
-		for (int i = 0; i < 16; i++) {
-			int s = subset_of(i);
+		for (int32_t i = 0; i < 16; i++) {
+			int32_t s = subset_of(i);
 			const uint8_t* a = color[s * 2];
 			const uint8_t* b = color[s * 2 + 1];
-			int ci = index[i];
-			int ai = index[i];
-			int cb = m.index_bits;
-			int ab = m.index_bits;
+			int32_t ci = index[i];
+			int32_t ai = index[i];
+			int32_t cb = m.index_bits;
+			int32_t ab = m.index_bits;
 			if (m.index2_bits) {
 				// Either the color or the alpha uses the second set of indices.
 				if (select) {
@@ -338,10 +338,10 @@ namespace blitzllvm::runtime::gfx::dds_read {
 					ab = m.index2_bits;
 				}
 			}
-			int wc = bc7_weights(cb)[ci];
-			int wa = bc7_weights(ab)[ai];
+			int32_t wc = bc7_weights(cb)[ci];
+			int32_t wa = bc7_weights(ab)[ai];
 			uint8_t px[4];
-			for (int channel = 0; channel < 3; channel++) {
+			for (int32_t channel = 0; channel < 3; channel++) {
 				px[channel] = uint8_t((a[channel] * (64 - wc) + b[channel] * wc + 32) >> 6);
 			}
 			px[3] = uint8_t((a[3] * (64 - wa) + b[3] * wa + 32) >> 6);
@@ -469,7 +469,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		if (flags & (PF_RGB | PF_LUMINANCE | PF_ALPHA)) {
 			f.type = block_format::none;
 			f.bits = read32(pf + 12);
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				f.mask[i] = read32(pf + 16 + 4 * i);
 			}
 			if (!(flags & PF_ALPHAPIXELS)) {
@@ -489,16 +489,16 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		return false;
 	}
 
-	static int mask_bits(uint32_t mask) {
-		int n = 0;
+	static int32_t mask_bits(uint32_t mask) {
+		int32_t n = 0;
 		for (; mask; mask >>= 1) {
-			n += int(mask & 1);
+			n += int32_t(mask & 1);
 		}
 		return n;
 	}
 
-	static int mask_shift(uint32_t mask) {
-		int n = 0;
+	static int32_t mask_shift(uint32_t mask) {
+		int32_t n = 0;
 		while (mask && !(mask & 1)) {
 			mask >>= 1;
 			n++;
@@ -512,17 +512,17 @@ using namespace blitzllvm::runtime::gfx::dds_read;
 
 namespace blitzllvm::runtime::gfx {
 
-	size_t block_bytes(block_format format, int width, int height) {
+	size_t block_bytes(block_format format, int32_t width, int32_t height) {
 		size_t per_block = (format == block_format::bc1 || format == block_format::bc4) ? 8 : 16;
 		return size_t((width + 3) / 4) * size_t((height + 3) / 4) * per_block;
 	}
 
-	void decode_blocks(block_format format, int width, int height, const uint8_t* data, uint8_t* out) {
+	void decode_blocks(block_format format, int32_t width, int32_t height, const uint8_t* data, uint8_t* out) {
 		size_t per_block = block_bytes(format, 4, 4);
 		bool unused = false;
 		rgba tile[16];
-		for (int by = 0; by < (height + 3) / 4; by++) {
-			for (int bx = 0; bx < (width + 3) / 4; bx++) {
+		for (int32_t by = 0; by < (height + 3) / 4; by++) {
+			for (int32_t bx = 0; bx < (width + 3) / 4; bx++) {
 				const uint8_t* src = data + (size_t(by) * size_t((width + 3) / 4) + size_t(bx)) * per_block;
 				switch (format) {
 				case block_format::bc1:
@@ -544,9 +544,9 @@ namespace blitzllvm::runtime::gfx {
 					decode_bc7_block(src, tile);
 					break;
 				}
-				for (int i = 0; i < 16; i++) {
-					int x = bx * 4 + (i & 3);
-					int y = by * 4 + (i >> 2);
+				for (int32_t i = 0; i < 16; i++) {
+					int32_t x = bx * 4 + (i & 3);
+					int32_t y = by * 4 + (i >> 2);
 					if ((x < width) && (y < height)) {
 						memcpy(out + (size_t(y) * size_t(width) + size_t(x)) * 4, &tile[i], 4);
 					}
@@ -557,16 +557,16 @@ namespace blitzllvm::runtime::gfx {
 
 	namespace dds_read {
 		// Makes the surface of RGBA pixels, without alpha if there is none.
-		static SDL_Surface* make_surface(const uint8_t* pixels, int width, int height, bool has_alpha) {
+		static SDL_Surface* make_surface(const uint8_t* pixels, int32_t width, int32_t height, bool has_alpha) {
 			SDL_Surface* surface = SDL_CreateSurface(width, height, has_alpha ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGBX32);
 			if (!surface) {
 				return nullptr;
 			}
-			for (int y = 0; y < height; y++) {
+			for (int32_t y = 0; y < height; y++) {
 				uint8_t* row = static_cast<uint8_t*>(surface->pixels) + size_t(y) * size_t(surface->pitch);
 				memcpy(row, pixels + size_t(y) * size_t(width) * 4, size_t(width) * 4);
 				if (!has_alpha) {
-					for (int x = 0; x < width; x++) {
+					for (int32_t x = 0; x < width; x++) {
 						row[x * 4 + 3] = 255;
 					}
 				}
@@ -604,12 +604,12 @@ namespace blitzllvm::runtime::gfx {
 				uint32_t stored = (read32(header + 4) & 0x20000) ? read32(header + 24) : 1;
 				uint32_t levels = 1; // DDSD_MIPMAPCOUNT
 				stored = stored > 1 ? stored : 1;
-				size_t bytes = block_bytes(f.type, int(width), int(height));
+				size_t bytes = block_bytes(f.type, int32_t(width), int32_t(height));
 				if (available < bytes) {
 					return false;
 				}
 				for (uint32_t level = 1; level < stored && level < mip_count(width, height); level++) {
-					size_t more = block_bytes(f.type, int(std::max(width >> level, 1u)), int(std::max(height >> level, 1u)));
+					size_t more = block_bytes(f.type, int32_t(std::max(width >> level, 1u)), int32_t(std::max(height >> level, 1u)));
 					if (available < bytes + more) {
 						break;
 					}
@@ -617,10 +617,10 @@ namespace blitzllvm::runtime::gfx {
 					levels++;
 				}
 				out.block = f.type;
-				out.width = int(width);
-				out.height = int(height);
+				out.width = int32_t(width);
+				out.height = int32_t(height);
 				out.size = bytes;
-				out.mips = int(levels);
+				out.mips = int32_t(levels);
 				out.blocks = static_cast<uint8_t*>(bb_malloc(bytes));
 				if (!out.blocks) {
 					return false;
@@ -632,7 +632,7 @@ namespace blitzllvm::runtime::gfx {
 				} else if ((f.type == block_format::bc1) || (f.type == block_format::bc7)) {
 					uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(width) * height * 4));
 					if (pixels) {
-						decode_blocks(f.type, int(width), int(height), data, pixels);
+						decode_blocks(f.type, int32_t(width), int32_t(height), data, pixels);
 						for (size_t i = 0; i < size_t(width) * height; i++) {
 							if (pixels[i * 4 + 3] != 255) {
 								out.has_alpha = true;
@@ -652,10 +652,10 @@ namespace blitzllvm::runtime::gfx {
 			if (!pixels) {
 				return false;
 			}
-			int bytes = int(f.bits / 8);
-			int shift[4];
-			int count[4];
-			for (int c = 0; c < 4; c++) {
+			int32_t bytes = int32_t(f.bits / 8);
+			int32_t shift[4];
+			int32_t count[4];
+			for (int32_t c = 0; c < 4; c++) {
 				shift[c] = mask_shift(f.mask[c]);
 				count[c] = mask_bits(f.mask[c]);
 			}
@@ -664,11 +664,11 @@ namespace blitzllvm::runtime::gfx {
 				for (uint32_t x = 0; x < width; x++) {
 					const uint8_t* src = data + (size_t(y) * width + x) * size_t(bytes);
 					uint32_t v = 0;
-					for (int i = 0; i < bytes; i++) {
+					for (int32_t i = 0; i < bytes; i++) {
 						v |= uint32_t(src[i]) << (8 * i);
 					}
 					uint8_t* dst = pixels + (size_t(y) * width + x) * 4;
-					for (int c = 0; c < 4; c++) {
+					for (int32_t c = 0; c < 4; c++) {
 						if (f.mask[c]) {
 							dst[c] = expand((v & f.mask[c]) >> shift[c], count[c]);
 						} else {
@@ -680,9 +680,9 @@ namespace blitzllvm::runtime::gfx {
 					}
 				}
 			}
-			out.surface = make_surface(pixels, int(width), int(height), has_alpha);
-			out.width = int(width);
-			out.height = int(height);
+			out.surface = make_surface(pixels, int32_t(width), int32_t(height), has_alpha);
+			out.width = int32_t(width);
+			out.height = int32_t(height);
 			out.has_alpha = has_alpha;
 			bb_free(pixels);
 			return out.surface != nullptr;
@@ -713,7 +713,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Finds the hull of sprites for blocks that stay compressed on the GPU: the first level is decoded on the side for its alpha.
-	void picture_sprite_hull(picture const & p, int flags, sprite_hull& hull) {
+	void picture_sprite_hull(picture const & p, int32_t flags, sprite_hull& hull) {
 		if (!p.blocks || p.width <= 0 || p.height <= 0) {
 			return;
 		}
@@ -733,14 +733,14 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Whether a JPEG XL file has an alpha channel, from its basic info: 1 if it has, 0 if not, -1 if libjxl can't say.
-		static int jxl_has_alpha(const uint8_t* data, size_t size) {
+		static int32_t jxl_has_alpha(const uint8_t* data, size_t size) {
 			auto create = reinterpret_cast<void* (*)(const void*)>(codec_symbol("JxlDecoderCreate"));
 			auto destroy = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderDestroy"));
-			auto subscribe = reinterpret_cast<int (*)(void*, int)>(codec_symbol("JxlDecoderSubscribeEvents"));
-			auto input = reinterpret_cast<int (*)(void*, const uint8_t*, size_t)>(codec_symbol("JxlDecoderSetInput"));
+			auto subscribe = reinterpret_cast<int32_t (*)(void*, int32_t)>(codec_symbol("JxlDecoderSubscribeEvents"));
+			auto input = reinterpret_cast<int32_t (*)(void*, const uint8_t*, size_t)>(codec_symbol("JxlDecoderSetInput"));
 			auto close = reinterpret_cast<void (*)(void*)>(codec_symbol("JxlDecoderCloseInput"));
-			auto process = reinterpret_cast<int (*)(void*)>(codec_symbol("JxlDecoderProcessInput"));
-			auto info = reinterpret_cast<int (*)(const void*, jxl_basic_info*)>(codec_symbol("JxlDecoderGetBasicInfo"));
+			auto process = reinterpret_cast<int32_t (*)(void*)>(codec_symbol("JxlDecoderProcessInput"));
+			auto info = reinterpret_cast<int32_t (*)(const void*, jxl_basic_info*)>(codec_symbol("JxlDecoderGetBasicInfo"));
 			if (!create || !destroy || !subscribe || !input || !close || !process || !info) {
 				return -1;
 			}
@@ -748,8 +748,8 @@ namespace blitzllvm::runtime::gfx {
 			if (!dec) {
 				return -1;
 			}
-			const int basic_info = 0x40; // JXL_DEC_BASIC_INFO, which is also what JxlDecoderProcessInput says once it has it.
-			int result = -1;
+			const int32_t basic_info = 0x40; // JXL_DEC_BASIC_INFO, which is also what JxlDecoderProcessInput says once it has it.
+			int32_t result = -1;
 			if ((subscribe(dec, basic_info) == 0) && (input(dec, data, size) == 0)) {
 				close(dec);
 				jxl_basic_info basic = {};
@@ -800,13 +800,13 @@ namespace blitzllvm::runtime::gfx {
 		// SDL_image decodes JPEG XL files to RGBA, also those without an alpha channel. Like a JPEG or BMP, such a file has to come
 		// without alpha, so that the alpha flag of LoadTexture makes alpha from the brightness instead of finding it solid.
 		if (is_jxl(static_cast<const uint8_t*>(data), size) && SDL_ISPIXELFORMAT_ALPHA(out.surface->format)) {
-			int alpha = jxl_has_alpha(static_cast<const uint8_t*>(data), size);
+			int32_t alpha = jxl_has_alpha(static_cast<const uint8_t*>(data), size);
 			if (alpha < 0) { // libjxl is not one of the opened libraries: a file whose pixels are all solid is taken to have no alpha.
 				alpha = 0;
 				SDL_Surface* rgba = (out.surface->format == SDL_PIXELFORMAT_RGBA32) ? out.surface : nullptr;
-				for (int y = 0; rgba && !alpha && (y < rgba->h); y++) {
+				for (int32_t y = 0; rgba && !alpha && (y < rgba->h); y++) {
 					const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-					for (int x = 0; x < rgba->w; x++) {
+					for (int32_t x = 0; x < rgba->w; x++) {
 						if (row[x * 4 + 3] != 255) {
 							alpha = 1;
 							break;
@@ -832,7 +832,7 @@ namespace blitzllvm::runtime::gfx {
 		out = {};
 		// The pictures of a glTF file: "model.glb" is the first of them and "model.glb#2" the third.
 		std::string container;
-		int index = 0;
+		int32_t index = 0;
 		if (file && blitzllvm::runtime::models::gltf_split(file, container, index)) {
 			std::vector<uint8_t> bytes;
 			std::string hint;
@@ -886,9 +886,9 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Textures can't be bigger than this on every device we care about (Vulkan only promises 4096).
-	static constexpr int animation_sheet_limit = 8192;
+	static constexpr int32_t animation_sheet_limit = 8192;
 
-	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out) {
+	int32_t load_animation_sheet(const char* file, int32_t first, int32_t count, animation_sheet& out) {
 		bb_mapped_file_scope bytes; // Mapped where it can be, see core/mapped_file.h.
 		if (!bytes.open(bb_native_path(file))) {
 			return 0;
@@ -908,27 +908,27 @@ namespace blitzllvm::runtime::gfx {
 			IMG_FreeAnimation(anim);
 			return 0; // Just a picture.
 		}
-		int done = -1;
+		int32_t done = -1;
 		if ((first >= 0) && (first < anim->count)) {
-			int n = (count < 1) ? (anim->count - first) : count;
-			int w = anim->w;
-			int h = anim->h;
+			int32_t n = (count < 1) ? (anim->count - first) : count;
+			int32_t w = anim->w;
+			int32_t h = anim->h;
 			if ((first + n) <= anim->count) {
-				int cols = 1;
+				int32_t cols = 1;
 				while (cols * cols < n) {
 					cols++;
 				}
 				if (cols * w > animation_sheet_limit) {
 					cols = animation_sheet_limit / w;
 				}
-				int rows = cols > 0 ? (n + cols - 1) / cols : 0;
+				int32_t rows = cols > 0 ? (n + cols - 1) / cols : 0;
 				if ((cols < 1) || (rows * h > animation_sheet_limit)) {
 					fprintf(stderr, "warning: Can't load '%s': %d frames of %dx%d do not fit in a texture of %d pixels.\n", file, n, w, h, animation_sheet_limit);
 				} else {
 					SDL_Surface* sheet = SDL_CreateSurface(cols * w, rows * h, SDL_PIXELFORMAT_RGBA32);
-					out.delays = static_cast<int*>(bb_malloc(sizeof(int) * size_t(n)));
+					out.delays = static_cast<int32_t*>(bb_malloc(sizeof(int32_t) * size_t(n)));
 					bool alpha = false;
-					for (int i = 0; sheet && (i < n); i++) {
+					for (int32_t i = 0; sheet && (i < n); i++) {
 						SDL_Surface* frame = SDL_ConvertSurface(anim->frames[first + i], SDL_PIXELFORMAT_RGBA32);
 						if (!frame) {
 							continue;
@@ -936,8 +936,8 @@ namespace blitzllvm::runtime::gfx {
 						SDL_SetSurfaceBlendMode(frame, SDL_BLENDMODE_NONE);
 						SDL_Rect dest = {(i % cols) * w, (i / cols) * h, w, h};
 						SDL_BlitSurface(frame, nullptr, sheet, &dest);
-						for (int y = 0; !alpha && (y < frame->h); y++) {
-							for (int x = 0; x < frame->w; x++) {
+						for (int32_t y = 0; !alpha && (y < frame->h); y++) {
+							for (int32_t x = 0; x < frame->w; x++) {
 								if (static_cast<uint8_t*>(frame->pixels)[size_t(y) * size_t(frame->pitch) + size_t(x) * 4 + 3] != 255) {
 									alpha = true;
 									break;
@@ -945,7 +945,7 @@ namespace blitzllvm::runtime::gfx {
 							}
 						}
 						SDL_DestroySurface(frame);
-						int delay = anim->delays[first + i];
+						int32_t delay = anim->delays[first + i];
 						out.delays[i] = (delay > 0) ? delay : 100; // Like browsers, a frame without a delay lasts 100 ms.
 					}
 					if (sheet) {

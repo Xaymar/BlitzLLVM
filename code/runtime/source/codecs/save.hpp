@@ -22,23 +22,23 @@
 namespace blitzllvm::runtime::gfx {
 
 	struct jpeg_options {
-		int quality = 90;
-		int subsampling = 420; // 444, 422 or 420.
+		int32_t quality = 90;
+		int32_t subsampling = 420; // 444, 422 or 420.
 		bool progressive = false;
 	};
 
 	/** Encodes RGBA pixels (without row padding; alpha is ignored) to a JPEG file in memory. exif is the TIFF structure of the metadata, or empty. */
-	bool jpeg_encode(const uint8_t* rgba, int width, int height, const jpeg_options& options, const std::vector<uint8_t>& exif, std::vector<uint8_t>& out);
+	bool jpeg_encode(const uint8_t* rgba, int32_t width, int32_t height, const jpeg_options& options, const std::vector<uint8_t>& exif, std::vector<uint8_t>& out);
 
 	/** A zlib stream of the data, malloc'ed, at a level from 0 (stored) to 9 (smallest) like zlib's. Null if it ran out of memory. */
-	unsigned char* zlib_compress(const unsigned char* data, int size, int* out_size, int level);
+	uint8_t* zlib_compress(const uint8_t* data, int32_t size, int32_t* out_size, int32_t level);
 
 	/** What a DDS file holds. The block formats are last. */
 	enum class dds_format { rgba8, bgra8, bgr8, rgb565, r8, rg8, bc1, bc2, bc3, bc4, bc5, bc7 };
 
 	struct dds_options {
 		dds_format format = dds_format::rgba8;
-		int levels = 1; // 1 is the picture alone, 0 all the mip maps down to 1x1, otherwise at most that many.
+		int32_t levels = 1; // 1 is the picture alone, 0 all the mip maps down to 1x1, otherwise at most that many.
 		bool srgb = false; // The colors are sRGB (a DX10 header says so).
 	};
 
@@ -49,13 +49,13 @@ namespace blitzllvm::runtime::gfx {
 
 	/** What the settings string of the save commands says. A value that is -1 (or unset) was not given and the format picks. */
 	struct save_settings {
-		int quality = -1; // 0 to 100: JPEG, WebP and JPEG XL.
-		int subsampling = 420; // JPEG: 444, 422 or 420.
+		int32_t quality = -1; // 0 to 100: JPEG, WebP and JPEG XL.
+		int32_t subsampling = 420; // JPEG: 444, 422 or 420.
 		bool progressive = false; // JPEG.
-		int lossless = -1; // WebP and JPEG XL: 1 lossless, 0 lossy.
+		int32_t lossless = -1; // WebP and JPEG XL: 1 lossless, 0 lossy.
 		float distance = -1; // JPEG XL: the distance of lossy compression, 0 is lossless (instead of quality).
-		int effort = -1; // JPEG XL: 1 (fast) to 9 (small).
-		int compression = -1; // PNG: 0 (stored) to 9 (smallest), like zlib.
+		int32_t effort = -1; // JPEG XL: 1 (fast) to 9 (small).
+		int32_t compression = -1; // PNG: 0 (stored) to 9 (smallest), like zlib.
 		bool rle = true; // TGA.
 		bool metadata = true; // Whether the file says which program made it.
 		dds_options dds; // DDS: format, mipmaps and levels.
@@ -76,13 +76,13 @@ namespace blitzllvm::runtime::gfx {
 	std::string save_title();
 
 	/** Encodes and writes. Returns false with a reason in error if it could not. The pixels are RGBA and rows have no padding. */
-	bool save_picture_file(const uint8_t* rgba, int width, int height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error);
+	bool save_picture_file(const uint8_t* rgba, int32_t width, int32_t height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error);
 
 	/** Whether saving goes on another thread (AsyncSaving). */
 	bool save_async_enabled();
 	void save_async_set(bool enabled);
 	/** Saves a picture, which is taken over (malloc'ed). Returns 0 if it can't be saved, otherwise 1 (1 also when the work only went to another thread). */
-	int32_t save_submit(uint8_t* rgba, int width, int height, const char* file, const char* settings);
+	int32_t save_submit(uint8_t* rgba, int32_t width, int32_t height, const char* file, const char* settings);
 	/** How many saves are still going on, and how many that went on another thread failed so far. */
 	int32_t save_pending_count();
 	int32_t save_failed_count();
