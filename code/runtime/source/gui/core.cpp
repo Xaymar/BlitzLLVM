@@ -10,6 +10,7 @@
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 
@@ -24,7 +25,7 @@ extern "C" {
 	void bb_cls(void);
 }
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	thread_local bool gui_used = false;
 	thread_local handle_table<gadget, gadget_base> gadgets;
 	thread_local handle_table<menu, menu_base> menus;
@@ -565,9 +566,9 @@ namespace bb::gui {
 		gadgets.remove(handle);
 		dirty();
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
+using namespace blitzllvm::runtime::gui;
 
 extern "C" {
 
@@ -788,7 +789,7 @@ extern "C" {
 	int32_t bb_desktop_buffer(void) {
 		gui_used = true;
 		ensure_graphics();
-		return bb::gui::desktop_buffer();
+		return blitzllvm::runtime::gui::desktop_buffer();
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

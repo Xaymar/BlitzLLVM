@@ -11,9 +11,10 @@
 
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "gui/internal.hpp"
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	// Turns all the ways to end a line into the one that text areas use.
 	void normalize_text(const char* text, char** out, int* length) {
 		size_t size = text ? strlen(text) : 0;
@@ -202,9 +203,9 @@ namespace bb::gui {
 	static gadget* area(int handle, const char* what) {
 		return need_kind(handle, K_TEXTAREA, what);
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
+using namespace blitzllvm::runtime::gui;
 
 extern "C" {
 

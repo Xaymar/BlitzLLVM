@@ -6,6 +6,7 @@
 // Where the parts of gadgets are: rows, scroll bars, tabs, toolbar buttons and menus. Drawing a gadget and using it with
 // the mouse both go by what is in here, so that what is shown is what is hit.
 
+#include "core/namespace_bridge.hpp"
 #include "gui/internal.hpp"
 
 extern "C" {
@@ -13,7 +14,7 @@ extern "C" {
 	int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
 }
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	thread_local ui_state ui;
 
 	constexpr int default_font_size = 12;
@@ -517,4 +518,4 @@ namespace bb::gui {
 		*x = slot * 164 + 2;
 		*y = (desk ? desk->client_size.y : 0) - title_height - 2;
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui

@@ -11,9 +11,10 @@
 #include "core/environment.h"
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "gui/internal.hpp"
 
-namespace bb::gui {
+namespace blitzllvm::runtime::gui {
 	static thread_local int active = 0;
 
 	int active_window() {
@@ -200,9 +201,9 @@ namespace bb::gui {
 		lock_layout(*g);
 		return handle;
 	}
-} // namespace bb::gui
+} // namespace blitzllvm::runtime::gui
 
-using namespace bb::gui;
+using namespace blitzllvm::runtime::gui;
 
 extern "C" {
 
