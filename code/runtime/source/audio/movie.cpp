@@ -32,6 +32,7 @@ extern "C" {
 
 #include <opus_multistream.h>
 #include "core/handle_check.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
@@ -46,7 +47,7 @@ extern "C" {
 	void bb_movie_channel_emit(int32_t channel, int32_t entity);
 }
 
-namespace bb::audio::movie {
+namespace blitzllvm::runtime::audio::movie {
 	// The functions of FFmpeg that are used. Each is a pointer that is filled in when the libraries are loaded.
 #define BB_FFMPEG_FUNCTIONS(X) X(avutil, av_log_set_level) X(avutil, av_frame_alloc) X(avutil, av_frame_free) X(avutil, av_frame_unref) X(avutil, av_rescale_q) X(avutil, av_channel_layout_channel_from_index) X(avutil, av_sample_fmt_is_planar) X(swscale, sws_getCachedContext) X(swscale, sws_scale) X(swscale, sws_freeContext) X(avcodec, avcodec_find_decoder) X(avcodec, avcodec_alloc_context3) X(avcodec, avcodec_free_context) X(avcodec, avcodec_parameters_to_context) X(avcodec, avcodec_open2) X(avcodec, avcodec_send_packet) X(avcodec, avcodec_receive_frame) X(avcodec, av_packet_alloc) X(avcodec, av_packet_free) X(avcodec, av_packet_unref) X(avcodec, avcodec_flush_buffers) X(avformat, avformat_open_input) X(avformat, avformat_close_input) X(avformat, avformat_find_stream_info) X(avformat, av_read_frame) X(avformat, av_seek_frame)
 
@@ -705,9 +706,9 @@ namespace bb::audio::movie {
 			}
 		}
 	}
-} // namespace bb::audio::movie
+} // namespace blitzllvm::runtime::audio::movie
 
-using namespace bb::audio::movie;
+using namespace blitzllvm::runtime::audio::movie;
 
 extern "C" {
 
