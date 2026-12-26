@@ -25,7 +25,6 @@
 #include <functional>
 #include <string>
 #include <vector>
-#include "blitz_alias.hpp"
 #include "config.hpp"
 
 namespace blitzllvm::tools {

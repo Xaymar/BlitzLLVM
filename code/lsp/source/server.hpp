@@ -17,7 +17,7 @@
 #include "json.hpp"
 #include "keywords.hpp"
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	class server {
 		public:
 		using sender = std::function<void(json const &)>;
@@ -165,4 +165,4 @@ namespace blitz::lsp {
 	std::string path_from_uri(std::string const & uri);
 	std::string uri_from_path(std::string const & path);
 	std::string path_key(std::filesystem::path const & path);
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

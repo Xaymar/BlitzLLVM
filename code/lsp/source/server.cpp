@@ -15,7 +15,7 @@
 #include "parser.hpp"
 #include "warnings.hpp"
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	using namespace blitzllvm::frontend;
 
 	namespace server_requests {
@@ -1760,4 +1760,4 @@ namespace blitz::lsp {
 		r.set("changes", changes);
 		return r;
 	}
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

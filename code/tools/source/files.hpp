@@ -6,7 +6,6 @@
 #include <filesystem>
 #include <string>
 #include <vector>
-#include "blitz_alias.hpp"
 
 namespace blitzllvm::tools {
 	/** All bytes of the file. Throws std::runtime_error if it can't be read.

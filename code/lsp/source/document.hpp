@@ -10,7 +10,7 @@
 #include <vector>
 #include "tokens.hpp"
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	struct position {
 		uint32_t line = 0;
 		uint32_t character = 0; // UTF-16 code units
@@ -173,4 +173,4 @@ namespace blitz::lsp {
 	text_change minimal_change(std::string const & from, std::string const & to);
 
 	std::string lower(std::string_view text);
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

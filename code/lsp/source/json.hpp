@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	class json {
 		public:
 		enum class type { null, boolean, number, string, array, object };
@@ -138,4 +138,4 @@ namespace blitz::lsp {
 		std::vector<json> _array;
 		std::map<std::string, json> _object;
 	};
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

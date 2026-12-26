@@ -4,7 +4,7 @@
 #include "commands.hpp"
 #include <cctype>
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	std::string command::signature() const {
 		std::string out = name + "(";
 		bool first = true;
@@ -45,4 +45,4 @@ namespace blitz::lsp {
 		auto it = _by_name.find(lower_name);
 		return (it == _by_name.end()) ? nullptr : &it->second;
 	}
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

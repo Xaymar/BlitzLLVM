@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	static const json null_value;
 
 	json const & json::operator[](std::string const & key) const {
@@ -317,4 +317,4 @@ namespace blitz::lsp {
 			r.fail("trailing characters");
 		return v;
 	}
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp

@@ -8,7 +8,7 @@
 #include <vector>
 #include "keywords.hpp"
 
-namespace blitz::lsp {
+namespace blitzllvm::tools::lsp {
 	struct command_parameter {
 		std::string name;
 		std::string type; // The name of the type: Int32, Float32, String, UInt64, Pointer, ...
@@ -38,4 +38,4 @@ namespace blitz::lsp {
 			return _by_name;
 		}
 	};
-} // namespace blitz::lsp
+} // namespace blitzllvm::tools::lsp
