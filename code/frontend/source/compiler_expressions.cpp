@@ -96,7 +96,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(
 			if (node->suffix == type::FLOAT16) {
 				uint64_t bits = std::bit_cast<uint64_t>(node->f);
 				auto r = tmp();
-				emit(r + " = fptrunc double " + blitzllvm::frontend::format("0x%016" PRIX64, bits) + " to half");
+				emit(r + " = fptrunc double " + blitzllvm::frontend::format("0x%016" PRIX64, static_cast<uint64_t>(bits)) + " to half");
 				return {r, type::FLOAT16};
 			}
 			return constant(node->suffix, node->f);
@@ -108,7 +108,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(
 			uint64_t low = static_cast<uint64_t>(value) & mask;
 			value = (blitzllvm::frontend::types::is_signed(node->suffix) && (low & (static_cast<uint64_t>(1) << (bits - 1)))) ? static_cast<int64_t>(low | ~mask) : static_cast<int64_t>(low);
 		}
-		return {std::to_string(value), node->suffix};
+		return {std::to_string(static_cast<int64_t>(value)), node->suffix};
 	}
 	switch (node->kind) {
 	case ast::literal::variant::STRING:

@@ -892,7 +892,7 @@ int main(int argc, char** argv) {
 	}
 	if (hash) {
 		// The threads are those of the first simulation made.
-		std::printf("%016" PRIx64 "\n", pile(threads, 400));
+		std::printf("%016" PRIx64 "\n", static_cast<uint64_t>(pile(threads, 400)));
 		return 0;
 	}
 	CHECK(bp_version() == BP_VERSION);

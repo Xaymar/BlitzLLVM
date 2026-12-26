@@ -429,7 +429,7 @@ extern "C" {
 		if (handle == 0) {
 			snprintf(message, sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
 		} else {
-			snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, handle);
+			snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, static_cast<int32_t>(handle));
 		}
 		bb_runtime_error(message);
 	}

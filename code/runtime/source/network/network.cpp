@@ -132,7 +132,7 @@ extern "C" {
 		int32_t count = 0;
 		ioctl(sock, FIONREAD, &count);
 #endif
-		return count;
+		return static_cast<int32_t>(count);
 	}
 
 	static int32_t bb_ip_to_int(struct in_addr address) {
@@ -432,7 +432,7 @@ extern "C" {
 			bb_addr remote;
 			memset(&remote, 0, sizeof(remote));
 			memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
-			remote.length = entry->ai_addrlen;
+			remote.length = static_cast<socklen_t>(entry->ai_addrlen);
 			if (remote.storage.ss_family == AF_INET6) {
 				(reinterpret_cast<struct sockaddr_in6*>(&remote.storage))->sin6_port = htons(static_cast<uint16_t>(port));
 			} else {
@@ -882,7 +882,7 @@ extern "C" {
 				bb_addr_from_ip(&remote, udp->dual, bb_ip_to_int((reinterpret_cast<struct sockaddr_in*>(entry->ai_addr))->sin_addr), port ? port : udp->port);
 			} else if (entry->ai_family == AF_INET6 && udp->dual) {
 				memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
-				remote.length = entry->ai_addrlen;
+				remote.length = static_cast<socklen_t>(entry->ai_addrlen);
 				(reinterpret_cast<struct sockaddr_in6*>(&remote.storage))->sin6_port = htons(static_cast<uint16_t>(port ? port : udp->port));
 			} else {
 				continue;

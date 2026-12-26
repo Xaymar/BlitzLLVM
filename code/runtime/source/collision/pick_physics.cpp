@@ -298,7 +298,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	void pick_physics_stats(FILE* f) {
-		fprintf(f, "physics enabled %d syncs %" PRIu64 " touched syncs %" PRIu64 " looks %" PRIu64 " meshes %" PRIu64 " body adds %" PRIu64 " moves %" PRIu64 " casts %" PRIu64 "\n", enabled ? 1 : 0, stat_syncs, stat_touched_syncs, stat_looks, stat_meshes, stat_adds, stat_moves, stat_casts);
+		fprintf(f, "physics enabled %d syncs %" PRIu64 " touched syncs %" PRIu64 " looks %" PRIu64 " meshes %" PRIu64 " body adds %" PRIu64 " moves %" PRIu64 " casts %" PRIu64 "\n", enabled ? 1 : 0, static_cast<uint64_t>(stat_syncs), static_cast<uint64_t>(stat_touched_syncs), static_cast<uint64_t>(stat_looks), static_cast<uint64_t>(stat_meshes), static_cast<uint64_t>(stat_adds), static_cast<uint64_t>(stat_moves), static_cast<uint64_t>(stat_casts));
 	}
 
 	bool pick_physics_serves(int32_t handle) {

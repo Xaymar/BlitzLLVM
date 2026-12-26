@@ -781,7 +781,7 @@ extern "C" {
 		if (mode < BB_FALLOFF_NEW || mode > BB_FALLOFF_SOLOUD) {
 			bb_runtime_error(message);
 		}
-		return mode;
+		return static_cast<int32_t>(mode);
 	}
 
 	void bb_set_falloff(int32_t mode) {
@@ -1623,11 +1623,11 @@ extern "C" {
 			bb_runtime_error(message);
 		}
 		if ((param < 1) || (param > BB_FXP_COUNT)) {
-			snprintf(message, sizeof(message), "%s: the parameter has to be 1 to 18 (BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS), not %d", what, param);
+			snprintf(message, sizeof(message), "%s: the parameter has to be 1 to 18 (BB_EFFECTPARAM_MIX to BB_EFFECTPARAM_BITS), not %d", what, static_cast<int32_t>(param));
 			bb_runtime_error(message);
 		}
 		if (!bb_fx_has(type, param)) {
-			snprintf(message, sizeof(message), "%s: the %s effect has no %s (%d)", what, bb_fx_type_name(type), bb_fx_param_name(param), param);
+			snprintf(message, sizeof(message), "%s: the %s effect has no %s (%d)", what, bb_fx_type_name(type), bb_fx_param_name(param), static_cast<int32_t>(param));
 			bb_runtime_error(message);
 		}
 	}
@@ -1637,7 +1637,7 @@ extern "C" {
 		float high;
 		if (!bb_fx_in_range(param, value, &low, &high)) {
 			char message[256];
-			snprintf(message, sizeof(message), "%s: %s (%d) has to be %g to %g, not %g", what, bb_fx_param_name(param), param, static_cast<double>(low), static_cast<double>(high), static_cast<double>(value));
+			snprintf(message, sizeof(message), "%s: %s (%d) has to be %g to %g, not %g", what, bb_fx_param_name(param), static_cast<int32_t>(param), static_cast<double>(low), static_cast<double>(high), static_cast<double>(value));
 			bb_runtime_error(message);
 		}
 	}
@@ -1654,11 +1654,11 @@ extern "C" {
 			bb_runtime_error(message);
 		}
 		if ((type < 1) || (type > BB_FX_TYPES)) {
-			snprintf(message, sizeof(message), "%s: the effect type has to be 1 to 12 (BB_EFFECT_LOWPASS to BB_EFFECT_LOFI), not %d", what, type);
+			snprintf(message, sizeof(message), "%s: the effect type has to be 1 to 12 (BB_EFFECT_LOWPASS to BB_EFFECT_LOFI), not %d", what, static_cast<int32_t>(type));
 			bb_runtime_error(message);
 		}
 		if (position < -1) {
-			snprintf(message, sizeof(message), "%s: the position has to be -1 (the end) or 0 and up, not %d", what, position);
+			snprintf(message, sizeof(message), "%s: the position has to be -1 (the end) or 0 and up, not %d", what, static_cast<int32_t>(position));
 			bb_runtime_error(message);
 		}
 		int32_t slot = -1;
@@ -2138,19 +2138,19 @@ extern "C" {
 		case BB_LISTENER_DOPPLER:
 		case BB_LISTENER_RADIUS:
 			if (!(value >= 0.0f)) {
-				snprintf(message, sizeof(message), "%s: the value of listener setting %d can't be below 0", what, setting);
+				snprintf(message, sizeof(message), "%s: the value of listener setting %d can't be below 0", what, static_cast<int32_t>(setting));
 				bb_runtime_error(message);
 			}
 			break;
 		case BB_LISTENER_DISTANCE:
 		case BB_LISTENER_SPEEDOFSOUND:
 			if (!(value > 0.0f)) {
-				snprintf(message, sizeof(message), "%s: the value of listener setting %d has to be above 0", what, setting);
+				snprintf(message, sizeof(message), "%s: the value of listener setting %d has to be above 0", what, static_cast<int32_t>(setting));
 				bb_runtime_error(message);
 			}
 			break;
 		default:
-			snprintf(message, sizeof(message), "%s: the listener setting has to be 1 to 5 (BB_LISTENER_ROLLOFF to BB_LISTENER_RADIUS), not %d", what, setting);
+			snprintf(message, sizeof(message), "%s: the listener setting has to be 1 to 5 (BB_LISTENER_ROLLOFF to BB_LISTENER_RADIUS), not %d", what, static_cast<int32_t>(setting));
 			bb_runtime_error(message);
 		}
 	}

@@ -76,7 +76,7 @@ extern "C" {
 		for (int32_t round = 0; round < 40; round++) {
 			for (size_t i = 0; i < sizeof(text); i++) {
 				seed = seed * 1664525u + 1013904223u;
-				text[i] = ("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
+				text[i] = static_cast<char>("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
 			}
 			for (size_t length = 0; length <= MAX; length++) {
 				for (size_t find_length = 0; find_length <= 20 && find_length <= length + 1; find_length++) {
@@ -88,7 +88,7 @@ extern "C" {
 						} else {
 							for (size_t i = 0; i < find_length; i++) {
 								seed = seed * 1664525u + 1013904223u;
-								find[i] = ("ab"[(seed >> 24) % 2]);
+								find[i] = static_cast<char>("ab"[(seed >> 24) % 2]);
 							}
 						}
 						// At the end of a heap block of exactly the length, so that a read past it is caught.

@@ -2516,7 +2516,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkSemaphore acquired = VK_NULL_HANDLE;
 		gfx::check(vkCreateSemaphore(gfx::vkd.device, &sem_info, nullptr, &acquired), "vkCreateSemaphore");
 		sync.cmd = reinterpret_cast<uint64_t>(cmd);
-		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
+		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline)static_cast<vk_timeline>(.)
 		sync.acquired = reinterpret_cast<uint64_t>(acquired);
 		return sync;
 	}
@@ -2851,7 +2851,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkCommandBuffer cmd = VK_NULL_HANDLE;
 		check(vkAllocateCommandBuffers(vkd.device, &cmd_info, &cmd), "vkAllocateCommandBuffers");
 		presenter.cmd = reinterpret_cast<uint64_t>(cmd);
-		presenter.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
+		presenter.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline)static_cast<vk_timeline>(.)
 		VkSemaphoreCreateInfo sem_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 		VkSemaphore acquired = VK_NULL_HANDLE;
 		check(vkCreateSemaphore(vkd.device, &sem_info, nullptr, &acquired), "vkCreateSemaphore");

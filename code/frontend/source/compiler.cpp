@@ -191,7 +191,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::constant(typ
 
 	double rounded = (t == type::FLOAT32) ? static_cast<double>(static_cast<float>(number)) : number;
 	uint64_t bits = std::bit_cast<uint64_t>(rounded);
-	return {blitzllvm::frontend::format("0x%016" PRIX64, bits), t};
+	return {blitzllvm::frontend::format("0x%016" PRIX64, static_cast<uint64_t>(bits)), t};
 }
 
 blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const & args) {
