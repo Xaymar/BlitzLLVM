@@ -33,14 +33,14 @@ extern "C" {
 // Bumped when the interface changes.
 #define BP_VERSION 8
 
-	// A position, direction or size: x, y and z, like blitzllvm::types::vector3 of the runtime.
+	// A position, direction or size: x, y and z, like blitzllvm::types::float32_vector3_t of the runtime.
 	typedef struct bp_vector3 {
 		float x;
 		float y;
 		float z;
 	} bp_vector3;
 
-	// A rotation: x, y, z and w, like Jolt and blitzllvm::types::quaternion of the runtime.
+	// A rotation: x, y, z and w, like Jolt and blitzllvm::types::float32_quaternion_t of the runtime.
 	typedef struct bp_quaternion {
 		float x;
 		float y;
