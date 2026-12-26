@@ -39,7 +39,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Box that is around the entity in the world.
-	box3 world_bounds(entity const & e, matrix4x4 const & m) {
+	box3 world_bounds(entity const & e, float32_matrix4x4_t const & m) {
 		box3 local = local_bounds(e);
 		box3 result;
 		if (local.empty) {
@@ -51,7 +51,7 @@ namespace blitzllvm::runtime::collision {
 		return result;
 	}
 
-	bool hit_update(hit_info& c, line3 const & line, float t, vector3 n) {
+	bool hit_update(hit_info& c, line3 const & line, float t, float32_vector3_t n) {
 		if (t > c.time) {
 			return false;
 		}
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::collision {
 		return true;
 	}
 
-	bool hit_sphere(hit_info& c, line3 const & line, float radius, vector3 dest, float dest_radius) {
+	bool hit_sphere(hit_info& c, line3 const & line, float radius, float32_vector3_t dest, float dest_radius) {
 		radius += dest_radius;
 		line3 l = {line.o - dest, line.d};
 		float a = dot(l.d, l.d);
@@ -90,19 +90,19 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// v0, v1: the ends of the edge, pn: normal of the polygon, en: normal of the plane of the edge.
-	bool hit_edge(hit_info& c, vector3 v0, vector3 v1, vector3 pn, vector3 en, line3 const & line, float radius) {
-		vector3 axis_j = normalized(v1 - v0);
+	bool hit_edge(hit_info& c, float32_vector3_t v0, float32_vector3_t v1, float32_vector3_t pn, float32_vector3_t en, line3 const & line, float radius) {
+		float32_vector3_t axis_j = normalized(v1 - v0);
 		// The matrix with en, the direction of the edge and pn as its columns, which turns what is in the world into
 		// what is around the edge.
-		auto to_edge = [&](vector3 p) {
-			return vector3{dot(en, p), dot(axis_j, p), dot(pn, p)};
+		auto to_edge = [&](float32_vector3_t p) {
+			return float32_vector3_t{dot(en, p), dot(axis_j, p), dot(pn, p)};
 		};
-		auto from_edge = [&](vector3 p) {
+		auto from_edge = [&](float32_vector3_t p) {
 			return en * p.x + axis_j * p.y + pn * p.z;
 		};
 
-		vector3 sv = to_edge(line.o - v0);
-		vector3 dv = to_edge(line.o + line.d - v0);
+		float32_vector3_t sv = to_edge(line.o - v0);
+		float32_vector3_t dv = to_edge(line.o + line.d - v0);
 		line3 l = {sv, dv - sv};
 		// The cylinder around the edge...
 		float a = l.d.x * l.d.x + l.d.z * l.d.z;
@@ -121,8 +121,8 @@ namespace blitzllvm::runtime::collision {
 		if (t > c.time) {
 			return false;
 		}
-		vector3 i = at(l, t);
-		vector3 p = {};
+		float32_vector3_t i = at(l, t);
+		float32_vector3_t p = {};
 		if (i.y > length(v1 - v0)) {
 			return false; // Above the cylinder.
 		}
@@ -151,7 +151,7 @@ namespace blitzllvm::runtime::collision {
 		return hit_update(c, line, t, normalized(from_edge(i - p)));
 	}
 
-	bool hit_triangle(hit_info& c, line3 const & line, float radius, vector3 v0, vector3 v1, vector3 v2) {
+	bool hit_triangle(hit_info& c, line3 const & line, float radius, float32_vector3_t v0, float32_vector3_t v1, float32_vector3_t v2) {
 		plane3 p = plane_of(v0, v1, v2);
 		if (dot(p.n, line.d) >= 0) {
 			return false;
@@ -164,7 +164,7 @@ namespace blitzllvm::runtime::collision {
 		plane3 p0 = plane_of(v0 + p.n, v1, v0);
 		plane3 p1 = plane_of(v1 + p.n, v2, v1);
 		plane3 p2 = plane_of(v2 + p.n, v0, v2);
-		vector3 i = at(line, t);
+		float32_vector3_t i = at(line, t);
 		if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0)) {
 			return hit_update(c, line, t, p.n);
 		}
@@ -177,14 +177,14 @@ namespace blitzllvm::runtime::collision {
 		return hit;
 	}
 
-	bool hit_box(hit_info& c, line3 const & line, float radius, vector3 const * corners) {
+	bool hit_box(hit_info& c, line3 const & line, float radius, float32_vector3_t const * corners) {
 		static const auto quads = std::to_array<int32_t>({2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4});
 		bool hit = false;
 		for (uint32_t n = 0; n < 24; n += 4) {
-			vector3 v0 = corners[quads[n]];
-			vector3 v1 = corners[quads[n + 1]];
-			vector3 v2 = corners[quads[n + 2]];
-			vector3 v3 = corners[quads[n + 3]];
+			float32_vector3_t v0 = corners[quads[n]];
+			float32_vector3_t v1 = corners[quads[n + 1]];
+			float32_vector3_t v2 = corners[quads[n + 2]];
+			float32_vector3_t v3 = corners[quads[n + 3]];
 			plane3 p = plane_of(v0, v1, v2);
 			if (dot(p.n, line.d) >= 0) {
 				continue;
@@ -198,7 +198,7 @@ namespace blitzllvm::runtime::collision {
 			plane3 p1 = plane_of(v1 + p.n, v2, v1);
 			plane3 p2 = plane_of(v2 + p.n, v3, v2);
 			plane3 p3 = plane_of(v3 + p.n, v0, v3);
-			vector3 i = at(line, t);
+			float32_vector3_t i = at(line, t);
 			if ((p0.distance(i) >= 0) && (p1.distance(i) >= 0) && (p2.distance(i) >= 0) && (p3.distance(i) >= 0)) {
 				hit |= hit_update(c, line, t, p.n);
 				continue;
@@ -240,21 +240,21 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Ray against a triangle, with the length of the direction as the range. Returns the time in [0, 1].
-	bool ray_triangle(vector3 origin, vector3 direction, vector3 a, vector3 b, vector3 c, float& t) {
-		vector3 e1 = b - a;
-		vector3 e2 = c - a;
-		vector3 p = cross(direction, e2);
+	bool ray_triangle(float32_vector3_t origin, float32_vector3_t direction, float32_vector3_t a, float32_vector3_t b, float32_vector3_t c, float& t) {
+		float32_vector3_t e1 = b - a;
+		float32_vector3_t e2 = c - a;
+		float32_vector3_t p = cross(direction, e2);
 		float det = dot(e1, p);
 		if (fabsf(det) < 1e-12f) {
 			return false;
 		}
 		float inverse = 1.0f / det;
-		vector3 from = origin - a;
+		float32_vector3_t from = origin - a;
 		float u = dot(from, p) * inverse;
 		if ((u < 0) || (u > 1)) {
 			return false;
 		}
-		vector3 q = cross(from, e1);
+		float32_vector3_t q = cross(from, e1);
 		float v = dot(direction, q) * inverse;
 		if ((v < 0) || (u + v > 1)) {
 			return false;
@@ -264,8 +264,8 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Ray (or sphere with a radius) against a sphere. Time in [0, 1].
-	bool ray_sphere(vector3 origin, vector3 direction, vector3 center, float radius, float& t) {
-		vector3 d = origin - center;
+	bool ray_sphere(float32_vector3_t origin, float32_vector3_t direction, float32_vector3_t center, float radius, float& t) {
+		float32_vector3_t d = origin - center;
 		float a = dot(direction, direction);
 		float b = 2 * dot(direction, d);
 		float c = dot(d, d) - radius * radius;
@@ -290,8 +290,8 @@ extern "C" {
 	int32_t bb_meshes_intersect(int32_t first, int32_t second) {
 		entity* a = need(first, "MeshesIntersect");
 		entity* b = need(second, "MeshesIntersect");
-		matrix4x4 ma = world_matrix(first);
-		matrix4x4 mb = world_matrix(second);
+		float32_matrix4x4_t ma = world_matrix(first);
+		float32_matrix4x4_t mb = world_matrix(second);
 		box3 wa = world_bounds(*a, ma);
 		box3 wb = world_bounds(*b, mb);
 		if (!wa.overlaps(wb)) {
@@ -311,7 +311,7 @@ extern "C" {
 			if (hit) {
 				return;
 			}
-			std::array<std::array<vector3, 2>, 3> edges = {
+			std::array<std::array<float32_vector3_t, 2>, 3> edges = {
 				{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}
 			};
 			for (uint32_t i = 0; i < from_b.size && !hit; i++) {
@@ -323,7 +323,7 @@ extern "C" {
 						return;
 					}
 				}
-				std::array<std::array<vector3, 2>, 3> other_edges = {
+				std::array<std::array<float32_vector3_t, 2>, 3> other_edges = {
 					{{u.a, u.b}, {u.b, u.c}, {u.c, u.a}}
 				};
 				for (auto& edge : other_edges) {

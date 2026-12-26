@@ -89,11 +89,11 @@ namespace blitzllvm::runtime::collision {
 		}
 
 		// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
-		static bool decompose(matrix4x4 const & m, vector3& position, quaternion& rotation, vector3& scale) {
-			std::array<vector3, 3> axis = {
+		static bool decompose(float32_matrix4x4_t const & m, float32_vector3_t& position, float32_quaternion_t& rotation, float32_vector3_t& scale) {
+			std::array<float32_vector3_t, 3> axis = {
 				{{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}}
 			};
-			vector3 s;
+			float32_vector3_t s;
 			for (uint32_t k = 0; k < 3; k++) {
 				s[k] = length(axis[k]);
 				if (!(s[k] > 1e-6f) || !isfinite(s[k])) {
@@ -108,8 +108,8 @@ namespace blitzllvm::runtime::collision {
 				return false;
 			}
 			// A rotation matrix with these columns, as a quaternion.
-			matrix3x3 turn = {axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z};
-			quaternion q = quaternion_from_rotation(turn);
+			float32_matrix3x3_t turn = {axis[0].x, axis[0].y, axis[0].z, axis[1].x, axis[1].y, axis[1].z, axis[2].x, axis[2].y, axis[2].z};
+			float32_quaternion_t q = quaternion_from_rotation(turn);
 			float n = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
 			rotation = {.x = q.x / n, .y = q.y / n, .z = q.z / n, .w = q.w / n};
 			position = {m[12], m[13], m[14]};
@@ -164,10 +164,10 @@ namespace blitzllvm::runtime::collision {
 				}
 				r.geometry_of_mesh = geometry;
 			}
-			matrix4x4 m = world_matrix(handle);
-			vector3 position;
-			vector3 scale;
-			quaternion turn;
+			float32_matrix4x4_t m = world_matrix(handle);
+			float32_vector3_t position;
+			float32_vector3_t scale;
+			float32_quaternion_t turn;
 			if (!decompose(m, position, turn, scale)) {
 				drop_body(r);
 				r.mode = state::legacy;
@@ -304,7 +304,7 @@ namespace blitzllvm::runtime::collision {
 		return enabled && (static_cast<uint32_t>(handle) - 1 < records.size) && records[static_cast<uint32_t>(handle) - 1] && (records[static_cast<uint32_t>(handle) - 1]->mode == state::body);
 	}
 
-	int32_t pick_physics_cast(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit) {
+	int32_t pick_physics_cast(float32_vector3_t origin, float32_vector3_t direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit) {
 		if (!(length(direction) > 1e-9f) || !isfinite(length(direction))) {
 			return 0;
 		}

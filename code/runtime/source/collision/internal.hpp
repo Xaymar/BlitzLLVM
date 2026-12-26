@@ -36,19 +36,19 @@ namespace blitzllvm::runtime::collision {
 	entity* need(int32_t handle, const char* what);
 
 	struct triangle {
-		vector3 a = {};
-		vector3 b = {};
-		vector3 c = {};
+		float32_vector3_t a = {};
+		float32_vector3_t b = {};
+		float32_vector3_t c = {};
 		int32_t surface;
 		int32_t index;
 	};
 
 	struct box3 {
-		vector3 lo = {};
-		vector3 hi = {};
+		float32_vector3_t lo = {};
+		float32_vector3_t hi = {};
 		bool empty = true;
 
-		void add(vector3 p) {
+		void add(float32_vector3_t p) {
 			if (empty) {
 				lo = hi = p;
 				empty = false;
@@ -74,10 +74,10 @@ namespace blitzllvm::runtime::collision {
 	box3 local_bounds(entity const & e);
 
 	// Box that is around the entity in the world.
-	box3 world_bounds(entity const & e, matrix4x4 const & m);
+	box3 world_bounds(entity const & e, float32_matrix4x4_t const & m);
 
 	// The triangle of a surface in world coordinates, with the number of the surface (from 1) and the number of the triangle in it.
-	inline triangle world_triangle(entity const & e, uint32_t s, uint32_t number, matrix4x4 const & m) {
+	inline triangle world_triangle(entity const & e, uint32_t s, uint32_t number, float32_matrix4x4_t const & m) {
 		surface const & surf = *e.surfaces[s];
 		uint32_t i = number * 3;
 		vertex3d const & a = surf.vertices[surf.indices[i]];
@@ -88,11 +88,11 @@ namespace blitzllvm::runtime::collision {
 
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
 	template<typename F>
-	void each_triangle_matrix(entity& e, matrix4x4 const & m, box3 const & area, F&& visit) {
+	void each_triangle_matrix(entity& e, float32_matrix4x4_t const & m, box3 const & area, F&& visit) {
 		if (terrain_of(e)) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
-			matrix4x4 inverse = affine_inverse(m);
+			float32_matrix4x4_t inverse = affine_inverse(m);
 			box3 local;
 			for (int32_t corner = 0; corner < 8; corner++) {
 				local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
@@ -109,10 +109,10 @@ namespace blitzllvm::runtime::collision {
 			const float* h = e.look.terrain->heights;
 			for (int32_t z = z0; z <= z1; z++) {
 				for (int32_t x = x0; x <= x1; x++) {
-					vector3 p00 = transform_point(m, {static_cast<float>(x), h[z * (n + 1) + x], static_cast<float>(z)});
-					vector3 p10 = transform_point(m, {static_cast<float>(x + 1), h[z * (n + 1) + x + 1], static_cast<float>(z)});
-					vector3 p01 = transform_point(m, {static_cast<float>(x), h[(z + 1) * (n + 1) + x], static_cast<float>(z + 1)});
-					vector3 p11 = transform_point(m, {static_cast<float>(x + 1), h[(z + 1) * (n + 1) + x + 1], static_cast<float>(z + 1)});
+					float32_vector3_t p00 = transform_point(m, {static_cast<float>(x), h[z * (n + 1) + x], static_cast<float>(z)});
+					float32_vector3_t p10 = transform_point(m, {static_cast<float>(x + 1), h[z * (n + 1) + x + 1], static_cast<float>(z)});
+					float32_vector3_t p01 = transform_point(m, {static_cast<float>(x), h[(z + 1) * (n + 1) + x], static_cast<float>(z + 1)});
+					float32_vector3_t p11 = transform_point(m, {static_cast<float>(x + 1), h[(z + 1) * (n + 1) + x + 1], static_cast<float>(z + 1)});
 					// The same triangles as the mesh (update_terrain), in the same order, wound clockwise seen from above.
 					if (terrain_cell_splits_main(x, z)) {
 						visit(triangle{p00, p11, p10, 0, (z * n + x) * 2});
@@ -144,18 +144,18 @@ namespace blitzllvm::runtime::collision {
 
 	template<typename F>
 	void each_triangle(int32_t handle, entity& e, box3 const & area, F&& visit) {
-		matrix4x4 m = world_matrix(handle);
+		float32_matrix4x4_t m = world_matrix(handle);
 		each_triangle_matrix(e, m, area, visit);
 	}
 
 	// The 12 triangles of a box, in world coordinates.
 	template<typename F>
-	void each_box_triangle(entity const & e, matrix4x4 const & m, F&& visit) {
+	void each_box_triangle(entity const & e, float32_matrix4x4_t const & m, F&& visit) {
 		box3 local = local_bounds(e);
 		if (local.empty) {
 			return;
 		}
-		std::array<vector3, 8> c = {};
+		std::array<float32_vector3_t, 8> c = {};
 		for (uint32_t i = 0; i < 8; i++) {
 			c[i] = transform_point(m, {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z});
 		}
@@ -186,19 +186,19 @@ namespace blitzllvm::runtime::collision {
 	const float collision_epsilon = 0.001f;
 
 	struct line3 {
-		vector3 o = {};
-		vector3 d = {};
+		float32_vector3_t o = {};
+		float32_vector3_t d = {};
 	};
 
-	inline vector3 at(line3 const & l, float t) {
+	inline float32_vector3_t at(line3 const & l, float t) {
 		return l.o + l.d * t;
 	}
 
 	struct plane3 {
-		vector3 n = {};
+		float32_vector3_t n = {};
 		float d = 0;
 
-		float distance(vector3 p) const {
+		float distance(float32_vector3_t p) const {
 			return dot(n, p) + d;
 		}
 
@@ -206,36 +206,36 @@ namespace blitzllvm::runtime::collision {
 			return -distance(l.o) / dot(n, l.d);
 		}
 
-		vector3 nearest(vector3 q) const {
+		float32_vector3_t nearest(float32_vector3_t q) const {
 			return q - n * distance(q);
 		}
 	};
 
-	inline plane3 plane_through(vector3 point, vector3 normal) {
+	inline plane3 plane_through(float32_vector3_t point, float32_vector3_t normal) {
 		return {normal, -dot(normal, point)};
 	}
 
-	inline plane3 plane_of(vector3 v0, vector3 v1, vector3 v2) {
-		vector3 n = normalized(cross(v1 - v0, v2 - v0));
+	inline plane3 plane_of(float32_vector3_t v0, float32_vector3_t v1, float32_vector3_t v2) {
+		float32_vector3_t n = normalized(cross(v1 - v0, v2 - v0));
 		return {n, -dot(n, v0)};
 	}
 
 	// Where two planes meet.
 	inline line3 plane_meeting(plane3 const & a, plane3 const & b) {
-		vector3 lv = normalized(cross(a.n, b.n));
+		float32_vector3_t lv = normalized(cross(a.n, b.n));
 		line3 across = {a.nearest(a.n * -a.d), cross(a.n, lv)};
-		vector3 on_b = at(across, b.t_intersect(across));
+		float32_vector3_t on_b = at(across, b.t_intersect(across));
 		return {on_b, lv};
 	}
 
-	inline vector3 nearest_on_line(line3 const & l, vector3 q) {
+	inline float32_vector3_t nearest_on_line(line3 const & l, float32_vector3_t q) {
 		return l.o + l.d * (dot(l.d, q - l.o) / dot(l.d, l.d));
 	}
 
 	// What the closest hit so far is, in the same units as the line.
 	struct hit_info {
 		float time = 1;
-		vector3 normal = {};
+		float32_vector3_t normal = {};
 		int32_t surface = 0;
 		int32_t triangle = 0;
 	};
@@ -244,9 +244,9 @@ namespace blitzllvm::runtime::collision {
 	bool is_enabled(int32_t handle);
 	// Tests one entity that is collided with or picked, with the method of it (1 sphere, 2 polygons, 3 box). The matrix is the one of the entity.
 	// The entities (by number, in their order) that a pick along the line could hit. False if every entity is to be looked at.
-	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int32_t> const *& out);
+	bool pick_candidates(float32_vector3_t origin, float32_vector3_t direction, float radius, buffer<int32_t> const *& out);
 	// handle: the entity, if it may be given to the physics library (collision/physics.cpp) to tell which of its triangles are near the line; 0 if not.
-	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int32_t method, int32_t handle = 0);
+	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, float32_matrix4x4_t const & tform, int32_t method, int32_t handle = 0);
 
 	// What the physics library takes of the meshes (physics/mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
 	// triangles that are not moved by bones, a number that changes when its triangles do, and the mesh of the library made from it, with the
@@ -262,7 +262,7 @@ namespace blitzllvm::runtime::collision {
 		uint32_t index;
 	};
 
-	bool collision_triangles(int32_t handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out);
+	bool collision_triangles(int32_t handle, entity& e, float32_matrix4x4_t const & m, box3 const & area, buffer<candidate_triangle>& out);
 	// Lets go of the mesh of the library that was made for a freed entity, as a new entity may get its handle (#966).
 	extern void (*collision_physics_forget)(int32_t handle);
 
@@ -270,9 +270,9 @@ namespace blitzllvm::runtime::collision {
 	struct pick_signature {
 		int32_t parent;
 		entity_place state; // Rotation, position and scale.
-		vector2 radius;
-		std::array<vector3, 2> box; // The corner and the size, as in the entity.
-		std::array<vector3, 2> mesh; // The lowest and the highest corner of the box around the mesh.
+		float32_vector2_t radius;
+		std::array<float32_vector3_t, 2> box; // The corner and the size, as in the entity.
+		std::array<float32_vector3_t, 2> mesh; // The lowest and the highest corner of the box around the mesh.
 		uint8_t mode;
 		uint8_t hidden;
 		uint8_t has_box;
@@ -303,12 +303,12 @@ namespace blitzllvm::runtime::collision {
 	// the library is used: a direct call from FreeEntity would make every 3D program import the library.
 	extern void (*pick_physics_forget)(int32_t handle);
 	// Finds the closest polygon of the entities that the library serves, and if it is nearer than the hit, puts it in. Returns its entity or 0.
-	int32_t pick_physics_cast(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit);
+	int32_t pick_physics_cast(float32_vector3_t origin, float32_vector3_t direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit);
 
-	bool hit_sphere(hit_info& c, line3 const & line, float radius, vector3 dest, float dest_radius);
-	bool hit_triangle(hit_info& c, line3 const & line, float radius, vector3 v0, vector3 v1, vector3 v2);
-	bool hit_box(hit_info& c, line3 const & line, float radius, vector3 const * corners);
+	bool hit_sphere(hit_info& c, line3 const & line, float radius, float32_vector3_t dest, float dest_radius);
+	bool hit_triangle(hit_info& c, line3 const & line, float radius, float32_vector3_t v0, float32_vector3_t v1, float32_vector3_t v2);
+	bool hit_box(hit_info& c, line3 const & line, float radius, float32_vector3_t const * corners);
 	bool lowest_root(float a, float b, float c, float limit, float& out);
-	bool ray_triangle(vector3 origin, vector3 direction, vector3 a, vector3 b, vector3 c, float& t);
-	bool ray_sphere(vector3 origin, vector3 direction, vector3 center, float radius, float& t);
+	bool ray_triangle(float32_vector3_t origin, float32_vector3_t direction, float32_vector3_t a, float32_vector3_t b, float32_vector3_t c, float& t);
+	bool ray_sphere(float32_vector3_t origin, float32_vector3_t direction, float32_vector3_t center, float radius, float& t);
 } // namespace blitzllvm::runtime::collision
