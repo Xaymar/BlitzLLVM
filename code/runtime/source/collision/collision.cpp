@@ -73,10 +73,10 @@ namespace blitzllvm::runtime::collision {
 	buffer<contact_list> contact_lists; // Indexed by entity handle - 1.
 
 	contact_list& contacts_of(int32_t handle) {
-		while (contact_lists.size < uint32_t(handle)) {
+		while (contact_lists.size < static_cast<uint32_t>(handle)) {
 			contact_lists.push(contact_list());
 		}
-		return contact_lists[uint32_t(handle) - 1];
+		return contact_lists[static_cast<uint32_t>(handle) - 1];
 	}
 
 	[[noreturn]]
@@ -126,19 +126,19 @@ namespace blitzllvm::runtime::collision {
 	buffer<uint8_t> in_colliders;
 
 	void add_collider(int32_t handle) {
-		while (in_colliders.size < uint32_t(handle)) {
+		while (in_colliders.size < static_cast<uint32_t>(handle)) {
 			in_colliders.push(0);
 		}
-		if (in_colliders[uint32_t(handle) - 1]) {
+		if (in_colliders[static_cast<uint32_t>(handle) - 1]) {
 			return;
 		}
-		in_colliders[uint32_t(handle) - 1] = 1;
+		in_colliders[static_cast<uint32_t>(handle) - 1] = 1;
 		// New entities almost always get the highest handle. One that took a freed handle goes where it belongs, as the entities collide
 		// in the order of their handles.
 		colliders.push(handle);
 		if ((colliders.size > 1) && (colliders[colliders.size - 2] > handle)) {
 			int32_t* place = std::lower_bound(colliders.data, colliders.data + colliders.size - 1, handle);
-			memmove(place + 1, place, size_t(colliders.data + colliders.size - 1 - place) * sizeof(int32_t));
+			memmove(place + 1, place, static_cast<size_t>(colliders.data + colliders.size - 1 - place) * sizeof(int32_t));
 			*place = handle;
 		}
 	}
@@ -152,7 +152,7 @@ namespace blitzllvm::runtime::collision {
 			if (e && (e->coll_type != 0)) {
 				colliders[kept++] = handle;
 			} else {
-				in_colliders[uint32_t(handle) - 1] = 0;
+				in_colliders[static_cast<uint32_t>(handle) - 1] = 0;
 			}
 		}
 		colliders.size = kept;
@@ -520,7 +520,7 @@ namespace blitzllvm::runtime::collision {
 		node.first = first;
 		node.count = count;
 		node.left = node.right = -1;
-		int32_t self = int32_t(bp.nodes.size);
+		int32_t self = static_cast<int32_t>(bp.nodes.size);
 		bp.nodes.push(node);
 		if (count <= 4) {
 			return self;
@@ -550,8 +550,8 @@ namespace blitzllvm::runtime::collision {
 		});
 		int32_t left = build_node(bp, first, half);
 		int32_t right = build_node(bp, first + half, count - half);
-		bp.nodes[uint32_t(self)].left = left;
-		bp.nodes[uint32_t(self)].right = right;
+		bp.nodes[static_cast<uint32_t>(self)].left = left;
+		bp.nodes[static_cast<uint32_t>(self)].right = right;
 		return self;
 	}
 
@@ -573,7 +573,7 @@ namespace blitzllvm::runtime::collision {
 			bp_box now;
 			// Terrains are too big for a box to help, and what moves during the update is not where the tree has it.
 			if (!e || ((method == 2) && terrain_of(*e)) || moves_in_update(*e)) {
-				bp->always.push(int32_t(k));
+				bp->always.push(static_cast<int32_t>(k));
 				continue;
 			}
 			// Where it is now is where the ones after it in the update see it, and where it was is what the ones before see.
@@ -595,10 +595,10 @@ namespace blitzllvm::runtime::collision {
 				was.hi[c] = fmaxf(was.hi[c], now.hi[c]);
 			}
 			if (!box_is_finite(was)) {
-				bp->always.push(int32_t(k));
+				bp->always.push(static_cast<int32_t>(k));
 				continue;
 			}
-			bp->items.push({was, int32_t(k)});
+			bp->items.push({was, static_cast<int32_t>(k)});
 		}
 		if (bp->items.size) {
 			build_node(*bp, 0, bp->items.size);
@@ -674,7 +674,7 @@ namespace blitzllvm::runtime::collision {
 			int32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
-				bp_node const & node = bp.nodes[uint32_t(stack[--top])];
+				bp_node const & node = bp.nodes[static_cast<uint32_t>(stack[--top])];
 				if (apart(node.box)) {
 					continue;
 				}
@@ -707,8 +707,8 @@ namespace blitzllvm::runtime::collision {
 	// The tree is only a filter: what it lets through is tested the same as before, and in the order of the entities.
 
 	// Where an entity is kept by the pick tree, besides its number in items.
-	constexpr uint32_t pick_slot_none = ~uint32_t(0); // Not in the tree: it can not be picked or can not hit anything.
-	constexpr uint32_t pick_slot_always = ~uint32_t(0) - 1; // In always.
+	constexpr uint32_t pick_slot_none = ~static_cast<uint32_t>(0); // Not in the tree: it can not be picked or can not hit anything.
+	constexpr uint32_t pick_slot_always = ~static_cast<uint32_t>(0) - 1; // In always.
 
 	struct pick_phase {
 		buffer<pick_signature> signatures; // Of every entity by its number, as the tree was made.
@@ -747,7 +747,7 @@ namespace blitzllvm::runtime::collision {
 		if (!e) {
 			return;
 		}
-		s.mode = uint8_t(e->pick_mode);
+		s.mode = (e->pick_mode);
 		if (s.mode == 0) {
 			return; // Can not be picked, so nothing else matters.
 		}
@@ -810,7 +810,7 @@ namespace blitzllvm::runtime::collision {
 		node.first = first;
 		node.count = count;
 		node.left = node.right = -1;
-		int32_t self = int32_t(pick_tree.nodes.size);
+		int32_t self = static_cast<int32_t>(pick_tree.nodes.size);
 		pick_tree.nodes.push(node);
 		if (count <= 4) {
 			return self;
@@ -839,14 +839,14 @@ namespace blitzllvm::runtime::collision {
 		});
 		int32_t left = build_pick_node(first, half);
 		int32_t right = build_pick_node(first + half, count - half);
-		pick_tree.nodes[uint32_t(self)].left = left;
-		pick_tree.nodes[uint32_t(self)].right = right;
+		pick_tree.nodes[static_cast<uint32_t>(self)].left = left;
+		pick_tree.nodes[static_cast<uint32_t>(self)].right = right;
 		return self;
 	}
 
 	void forget_touched() {
 		for (uint32_t i = 0; i < pick_touched_list.size; i++) {
-			pick_touched_flags[uint32_t(pick_touched_list[i]) - 1] = 0;
+			pick_touched_flags[static_cast<uint32_t>(pick_touched_list[i]) - 1] = 0;
 		}
 		pick_touched_list.clear();
 	}
@@ -854,7 +854,7 @@ namespace blitzllvm::runtime::collision {
 	// Compares the signature of one entity with the one the tree has. Returns false once too much has changed for the tree. With
 	// refit, what changed is only collected, however much it is: the tree is refitted once all of it is known.
 	bool check_pick_signature(uint32_t k, uint32_t limit, bool refit) {
-		int32_t handle = int32_t(k) + 1;
+		int32_t handle = static_cast<int32_t>(k) + 1;
 		pick_signature now;
 		make_pick_signature(now, handle, get_entity_raw(handle));
 		if (memcmp(&now, &pick_tree.signatures[k], sizeof(now)) == 0) {
@@ -904,10 +904,10 @@ namespace blitzllvm::runtime::collision {
 			float dy = node.box.hi.y - node.box.lo.y;
 			float dz = node.box.hi.z - node.box.lo.z;
 			if ((dx >= 0) && (dy >= 0) && (dz >= 0)) {
-				cost += double(dx) * dy + double(dy) * dz + double(dz) * dx;
+				cost += static_cast<double>(dx) * dy + static_cast<double>(dy) * dz + static_cast<double>(dz) * dx;
 			}
 		}
-		return float(cost);
+		return static_cast<float>(cost);
 	}
 
 	// Puts what changed back into the tree: the entities on the loose list get their box worked out again, and every node is made to
@@ -919,7 +919,7 @@ namespace blitzllvm::runtime::collision {
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < pick_tree.loose_list.size; i++) {
 			int32_t handle = pick_tree.loose_list[i];
-			uint32_t k = uint32_t(handle) - 1;
+			uint32_t k = static_cast<uint32_t>(handle) - 1;
 			entity* e = get_entity(handle);
 			bp_box box;
 			uint32_t where = pick_slot_of(handle, e, pick_tree.signatures[k], box);
@@ -970,8 +970,8 @@ namespace blitzllvm::runtime::collision {
 					add(pick_tree.items[j].box);
 				}
 			} else {
-				add(pick_tree.nodes[uint32_t(node.left)].box);
-				add(pick_tree.nodes[uint32_t(node.right)].box);
+				add(pick_tree.nodes[static_cast<uint32_t>(node.left)].box);
+				add(pick_tree.nodes[static_cast<uint32_t>(node.right)].box);
 			}
 			node.box = box;
 		}
@@ -985,7 +985,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	void build_pick_phase() {
-		uint32_t n = uint32_t(entity_count());
+		uint32_t n = static_cast<uint32_t>(entity_count());
 		pick_tree.signatures.clear();
 		pick_tree.loose.clear();
 		pick_tree.loose_list.clear();
@@ -994,7 +994,7 @@ namespace blitzllvm::runtime::collision {
 		pick_tree.nodes.clear();
 		pick_tree.always.clear();
 		for (uint32_t k = 0; k < n; k++) {
-			int32_t handle = int32_t(k) + 1;
+			int32_t handle = static_cast<int32_t>(k) + 1;
 			entity* e = get_entity(handle);
 			pick_signature sig;
 			make_pick_signature(sig, handle, e);
@@ -1014,7 +1014,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		// The items were sorted into the nodes.
 		for (uint32_t i = 0; i < pick_tree.items.size; i++) {
-			pick_tree.slot[uint32_t(pick_tree.items[i].index) - 1] = i;
+			pick_tree.slot[static_cast<uint32_t>(pick_tree.items[i].index) - 1] = i;
 		}
 		pick_tree.built_cost = pick_tree_cost();
 		forget_touched();
@@ -1029,7 +1029,7 @@ namespace blitzllvm::runtime::collision {
 	// Looks at what the tree was made from. What changed is kept in a list that is always looked at, until there is too much of it.
 	// Returns false if the tree is not worth it right now.
 	bool refresh_pick_phase() {
-		uint32_t n = uint32_t(entity_count());
+		uint32_t n = static_cast<uint32_t>(entity_count());
 		if (pick_tree.cooldown) {
 			pick_tree.cooldown--;
 		}
@@ -1067,10 +1067,10 @@ namespace blitzllvm::runtime::collision {
 					stack[top++] = pick_touched_list[i];
 					while (top && pick_tree.valid) {
 						int32_t handle = stack[--top];
-						if (uint32_t(handle) - 1 >= n) {
+						if (static_cast<uint32_t>(handle) - 1 >= n) {
 							continue;
 						}
-						check_pick_signature(uint32_t(handle) - 1, limit, refit);
+						check_pick_signature(static_cast<uint32_t>(handle) - 1, limit, refit);
 						entity* e = get_entity_raw(handle);
 						for (int32_t c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
 							if (!get_entity_raw(c)->pick_count) {
@@ -1129,7 +1129,7 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		if (FILE* f = fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (uint64_t)pick_tree.calls, (uint64_t)pick_tree.used, (uint64_t)pick_tree.few, (uint64_t)pick_tree.cooled, (uint64_t)pick_tree.builds, (uint64_t)pick_tree.overflow, (uint64_t)pick_tree.count_changed, (uint64_t)pick_tree.full_checks, (uint64_t)pick_tree.touched_checks, (uint64_t)pick_tree.refits, (uint64_t)pick_tree.refit_items, (uint64_t)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
+			fprintf(f, "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, pick_tree.calls, pick_tree.used, pick_tree.few, pick_tree.cooled, pick_tree.builds, pick_tree.overflow, pick_tree.count_changed, pick_tree.full_checks, pick_tree.touched_checks, pick_tree.refits, pick_tree.refit_items, pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? static_cast<double>(pick_tree.found_total) / static_cast<double>(pick_tree.used) : 0.0);
 			pick_physics_stats(f);
 			fclose(f);
 		}
@@ -1179,14 +1179,14 @@ namespace blitzllvm::runtime::collision {
 			int32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
-				bp_node const & node = pick_tree.nodes[uint32_t(stack[--top])];
+				bp_node const & node = pick_tree.nodes[static_cast<uint32_t>(stack[--top])];
 				if (apart(node.box)) {
 					continue;
 				}
 				if (node.left < 0) {
 					for (uint32_t i = node.first; i < node.first + node.count; i++) {
 						// What changed is already in the list, with its new numbers, so the old box is not to be used.
-						if (!apart(pick_tree.items[i].box) && !pick_tree.loose[uint32_t(pick_tree.items[i].index) - 1]) {
+						if (!apart(pick_tree.items[i].box) && !pick_tree.loose[static_cast<uint32_t>(pick_tree.items[i].index) - 1]) {
 							pick_tree.found.push(pick_tree.items[i].index);
 						}
 					}
@@ -1198,7 +1198,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		std::sort(pick_tree.found.data, pick_tree.found.data + pick_tree.found.size);
 		// An entity that was changed and is one that has no box is in the lists twice.
-		pick_tree.found.size = uint32_t(std::unique(pick_tree.found.data, pick_tree.found.data + pick_tree.found.size) - pick_tree.found.data);
+		pick_tree.found.size = static_cast<uint32_t>(std::unique(pick_tree.found.data, pick_tree.found.data + pick_tree.found.size) - pick_tree.found.data);
 		pick_tree.used++;
 		pick_tree.found_total += pick_tree.found.size;
 		out = &pick_tree.found;
@@ -1253,7 +1253,7 @@ namespace blitzllvm::runtime::collision {
 				}
 				uint32_t count = near_objects ? near_objects->size : objects.size;
 				for (uint32_t n = 0; n < count; n++) {
-					int32_t other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
+					int32_t other = objects[near_objects ? static_cast<uint32_t>((*near_objects)[n]) : n];
 					if (other == handle) {
 						continue;
 					}
@@ -1395,8 +1395,8 @@ namespace blitzllvm::runtime::collision {
 		// may be an entity further down that would otherwise empty its list afterwards.
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int32_t handle = colliders[i];
-			if (handle <= int32_t(contact_lists.size)) {
-				contact_lists[uint32_t(handle) - 1].contacts.clear();
+			if (handle <= static_cast<int32_t>(contact_lists.size)) {
+				contact_lists[static_cast<uint32_t>(handle) - 1].contacts.clear();
 			}
 		}
 
@@ -1434,8 +1434,8 @@ void blitzllvm::runtime::collision_entity_typed(int32_t handle) {
 }
 
 void blitzllvm::runtime::collision_entity_destroyed(int32_t handle) {
-	if (handle <= int32_t(contact_lists.size)) {
-		contact_lists[uint32_t(handle) - 1].contacts.clear();
+	if (handle <= static_cast<int32_t>(contact_lists.size)) {
+		contact_lists[static_cast<uint32_t>(handle) - 1].contacts.clear();
 	}
 	// What the physics library keeps of it is keyed by the handle, which a new entity may get: one built the same way could look unchanged.
 	if (collision_physics_forget) {
@@ -1457,7 +1457,7 @@ extern "C" {
 		if ((type >= 1000) && (type <= 1004)) {
 			return bb_draw_stats(type - 1000);
 		}
-		return type == 0 ? float(triangles_tested) : 0.0f;
+		return type == 0 ? static_cast<float>(triangles_tested) : 0.0f;
 	}
 
 	// UpdateWorld: collisions, and what is animated.
@@ -1475,8 +1475,8 @@ extern "C" {
 	// ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
 	BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ()) {
 		reset_movement(handle);
-		if (handle <= int32_t(contact_lists.size)) {
-			contact_lists[uint32_t(handle) - 1].contacts.clear();
+		if (handle <= static_cast<int32_t>(contact_lists.size)) {
+			contact_lists[static_cast<uint32_t>(handle) - 1].contacts.clear();
 		}
 	}
 
@@ -1539,15 +1539,15 @@ extern "C" {
 	}
 
 	BB_ENTITY_COMMAND(int32_t, bb_count_collisions, "CountCollisions", (), ()) {
-		return (handle <= int32_t(contact_lists.size)) ? int32_t(contact_lists[uint32_t(handle) - 1].contacts.size) : 0;
+		return (handle <= static_cast<int32_t>(contact_lists.size)) ? static_cast<int32_t>(contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size) : 0;
 	}
 
 	// The contact of an entity that a command was given (BB_ENTITY_COMMAND looked the entity up).
 	static contact const & contact_at(int32_t handle, int32_t index) {
-		if ((handle > int32_t(contact_lists.size)) || (index < 1) || (uint32_t(index) > contact_lists[uint32_t(handle) - 1].contacts.size)) {
+		if ((handle > static_cast<int32_t>(contact_lists.size)) || (index < 1) || (static_cast<uint32_t>(index) > contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size)) {
 			fail("There is no such collision.");
 		}
-		return contact_lists[uint32_t(handle) - 1].contacts[uint32_t(index) - 1];
+		return contact_lists[static_cast<uint32_t>(handle) - 1].contacts[static_cast<uint32_t>(index) - 1];
 	}
 
 	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) {
@@ -1591,10 +1591,10 @@ extern "C" {
 	BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t index), (index)) {
 		contact const & c = contact_at(handle, index);
 		entity* hit = (c.surface > 0) ? get_entity(c.entity) : nullptr;
-		if (!hit || (uint32_t(c.surface) > hit->surfaces.size)) {
+		if (!hit || (static_cast<uint32_t>(c.surface) > hit->surfaces.size)) {
 			return 0;
 		}
-		return blitzllvm::runtime::scene::surface_handle(hit->surfaces[uint32_t(c.surface) - 1]);
+		return blitzllvm::runtime::scene::surface_handle(hit->surfaces[static_cast<uint32_t>(c.surface) - 1]);
 	}
 
 	BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) {
@@ -1603,10 +1603,10 @@ extern "C" {
 
 	// The entity of the given type that this one collided with, or 0.
 	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type)) {
-		if (handle > int32_t(contact_lists.size)) {
+		if (handle > static_cast<int32_t>(contact_lists.size)) {
 			return 0;
 		}
-		buffer<contact>& list = contact_lists[uint32_t(handle) - 1].contacts;
+		buffer<contact>& list = contact_lists[static_cast<uint32_t>(handle) - 1].contacts;
 		for (uint32_t i = 0; i < list.size; i++) {
 			entity* other = get_entity(list[i].entity);
 			if (other && (other->coll_type == type)) {
