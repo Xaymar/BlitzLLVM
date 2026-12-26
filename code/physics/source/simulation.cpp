@@ -4,6 +4,7 @@
 // Simulations: rigid bodies with forces, contacts and materials (the bp_sim part of blitzphysics.hpp). A simulation is a Jolt physics system
 // of its own, apart from the query worlds of blitzphysics.cpp.
 #include <Jolt/Jolt.h>
+#include <array>
 // Jolt.h comes first: every other Jolt header needs what it sets up.
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/TempAllocator.h>
@@ -139,8 +140,8 @@ namespace blitzllvm::physics::simulation {
 			if (n.depth != o.depth) {
 				return n.depth > o.depth;
 			}
-			const float left[6] = {n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z};
-			const float right[6] = {o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z};
+			const std::array<float, 6> left = {n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z};
+			const std::array<float, 6> right = {o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z};
 			for (int32_t i = 0; i < 6; i++) {
 				if (left[i] != right[i]) {
 					return left[i] < right[i];

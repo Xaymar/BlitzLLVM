@@ -4,6 +4,7 @@
 // The physics library through its C interface: casts of lines and ellipsoids against what is worked out by hand, the number of the
 // triangle that is hit, moving and removing bodies, and a batch on all threads against the same casts one at a time.
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -31,14 +32,14 @@ static const bp_vector3 one = {1, 1, 1};
 // A floor of two triangles at y = 0, 20 by 20 around the origin. Triangle 0 is the one with x + z < 0 side... which is which is
 // found out by the test, not assumed.
 static bp_mesh* make_floor(float y) {
-	const bp_vector3 positions[] = {
+	const auto positions = std::to_array<bp_vector3>({
 		{-10, y, -10},
         { 10, y, -10},
         { 10, y,  10},
         {-10, y,  10}
-	};
-	const uint32_t indices[] = {0, 2, 1, 0, 3, 2};
-	return bp_mesh_create(positions, 4, indices, 2);
+	});
+	const auto indices = std::to_array<uint32_t>({0, 2, 1, 0, 3, 2});
+	return bp_mesh_create(positions.data(), 4, indices.data(), 2);
 }
 
 static void test_line() {
@@ -99,9 +100,9 @@ static void test_line() {
 	CHECK(hit.hit == 1 && near(hit.fraction, 0.5f));
 
 	// Bodies can be left out: by their user value, or by the bits of it.
-	uint64_t ignored[1] = {77};
+	std::array<uint64_t, 1> ignored = {77};
 	bp_cast ignoring = cast;
-	ignoring.ignore = ignored;
+	ignoring.ignore = ignored.data();
 	ignoring.ignore_count = 1;
 	bp_cast_closest(world, &ignoring, &hit);
 	CHECK(hit.hit == 0);
@@ -170,10 +171,10 @@ static void test_mesh_query() {
 	}
 	bp_mesh* grid = bp_mesh_create(positions.data(), static_cast<uint32_t>(positions.size()), indices.data(), static_cast<uint32_t>(indices.size() / 3));
 	CHECK(grid != nullptr);
-	uint32_t found[1024];
+	std::array<uint32_t, 1024> found;
 	bp_vector3 lo = {1.2f, -0.1f, 2.2f};
 	bp_vector3 hi = {2.8f, 0.1f, 3.8f};
-	uint32_t count = bp_mesh_query_box(grid, lo, hi, found, 1024);
+	uint32_t count = bp_mesh_query_box(grid, lo, hi, found.data(), 1024);
 	// The cells x 11 to 12 and z 12 to 13 are touched: at most 3 by 3 cells.
 	CHECK(count >= 8);
 	CHECK(count <= 18);
@@ -182,10 +183,10 @@ static void test_mesh_query() {
 	}
 	bp_vector3 above_lo = {1.2f, 5.0f, 2.2f};
 	bp_vector3 above_hi = {2.8f, 6.0f, 3.8f};
-	CHECK(bp_mesh_query_box(grid, above_lo, above_hi, found, 1024) == 0);
+	CHECK(bp_mesh_query_box(grid, above_lo, above_hi, found.data(), 1024) == 0);
 	// A buffer that is too small still says how many there are.
-	uint32_t one[1];
-	CHECK(bp_mesh_query_box(grid, lo, hi, one, 1) == count);
+	std::array<uint32_t, 1> one;
+	CHECK(bp_mesh_query_box(grid, lo, hi, one.data(), 1) == count);
 	bp_mesh_destroy(grid);
 }
 
@@ -268,13 +269,13 @@ static void test_bodies() {
 
 	// Nothing that is not valid becomes a body.
 	CHECK(bp_mesh_create(nullptr, 0, nullptr, 0) == nullptr);
-	const bp_vector3 positions[] = {
+	const auto positions = std::to_array<bp_vector3>({
 		{0, 0, 0},
         {1, 0, 0},
         {0, 1, 0}
-	};
-	const uint32_t bad[] = {0, 1, 5};
-	CHECK(bp_mesh_create(positions, 3, bad, 1) == nullptr);
+	});
+	const auto bad = std::to_array<uint32_t>({0, 1, 5});
+	CHECK(bp_mesh_create(positions.data(), 3, bad.data(), 1) == nullptr);
 	CHECK(bp_body_add_mesh(world, nullptr, zero, turn0, one, 0, 0) == 0);
 	bp_world_destroy(world);
 }
