@@ -8,12 +8,13 @@
 #include <iterator>
 #include <mutex>
 #include <windows.h>
+#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 // After windows.h, which it needs.
 #include <d3d11shader.h>
 #include <d3dcompiler.h>
 
-namespace bb::d3dcompile {
+namespace blitzllvm::runtime::d3dcompile {
 	static std::mutex lock;
 	static bool tried = false;
 	static pD3DCompile function = nullptr;
@@ -218,4 +219,4 @@ namespace bb::d3dcompile {
 		reflector->Release();
 		return true;
 	}
-} // namespace bb::d3dcompile
+} // namespace blitzllvm::runtime::d3dcompile

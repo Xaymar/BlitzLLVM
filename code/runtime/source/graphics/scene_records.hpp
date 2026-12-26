@@ -52,7 +52,7 @@ namespace bb::gfx {
 		std::map<uint64_t, bb::rhi::pipeline> pipelines; // See user_pipeline_3d in scene/render/pipelines_3d.cpp.
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
 		int32_t parent = 0;
-		std::vector<bb::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
+		std::vector<blitzllvm::runtime::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
 		std::vector<vector4> values; // Of a shader: its defaults; of an instance: the values it has of its own.
 		std::vector<uint8_t> own; // Of an instance: 1 for each parameter it has a value of its own for.
 		// SetShaderTexture: the texture of each slot (with its frame above the handle, as EntityTexture keeps it), 0 for none. Of a shader
@@ -60,7 +60,7 @@ namespace bb::gfx {
 		std::array<int32_t, 8> textures = {};
 		uint8_t own_textures = 0;
 
-		bb::shader_text::user_code code_of() const {
+		blitzllvm::runtime::shader_text::user_code code_of() const {
 			return {code.c_str(), name.c_str(), defines.c_str()};
 		}
 	};

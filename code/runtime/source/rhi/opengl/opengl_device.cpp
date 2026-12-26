@@ -601,7 +601,7 @@ namespace bb::gfx {
 					// A sampler of a shader of code/runtime/shaders has the unit of its set and binding (bb_opengl.h), which says where it is.
 					GLint unit = -1;
 					gl::GetUniformiv(program.id, gl::GetUniformLocation(program.id, name), &unit);
-					named = bb::shader_text::place_of('t', unit, set, place);
+					named = blitzllvm::runtime::shader_text::place_of('t', unit, set, place);
 				}
 				if (named) {
 					GLenum target = (type == GL_SAMPLER_2D_ARRAY) ? GL_TEXTURE_2D_ARRAY : ((type == GL_SAMPLER_2D_MULTISAMPLE) ? GL_TEXTURE_2D_MULTISAMPLE : GL_TEXTURE_2D);
@@ -1037,13 +1037,13 @@ namespace bb::gfx {
 		}
 
 		bb::rhi::shader create_shader_source(const char* name, char stage, const char* defines) {
-			return shader_of_text(name, stage, bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines));
+			return shader_of_text(name, stage, blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::opengl, stage, name, defines));
 		}
 
 		// A custom shader is compiled once with the default constants to find out whether it compiles at all: the driver compiles the
 		// programs only when a pipeline is first used, where a mistake can only end the program.
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log) {
-			std::string text = bb::shader_text::build(bb::shader_text::target::opengl, stage, name, defines, &user);
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
+			std::string text = blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::opengl, stage, name, defines, &user);
 			std::string values[2];
 			bb::rhi::shader_constants none;
 			none.limit = {0.0f, 1.0f};

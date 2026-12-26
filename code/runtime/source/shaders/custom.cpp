@@ -133,7 +133,7 @@ namespace bb::gfx {
 			made.defines = defines_of(defines);
 			std::string log;
 			std::string wrong;
-			if (!bb::shader_text::parameters(made.code, made.parameters, wrong)) {
+			if (!blitzllvm::runtime::shader_text::parameters(made.code, made.parameters, wrong)) {
 				last_error = made.name + ": " + wrong;
 				if (bb_is_debug()) {
 					std::string message = std::string(what) + ": " + last_error;
@@ -141,7 +141,7 @@ namespace bb::gfx {
 				}
 				return 0;
 			}
-			made.values.assign(bb::shader_text::parameter_block_vectors, vector4{});
+			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, vector4{});
 			if (!headless && !make_user_shader(made, log)) {
 				last_error = made.name + " does not compile:\n" + log;
 				if (bb_is_debug()) {
@@ -179,7 +179,7 @@ namespace bb::gfx {
 		if (!found || found->parameters.empty()) {
 			return 0;
 		}
-		bb::shader_text::parameter const & last = found->parameters.back();
+		blitzllvm::runtime::shader_text::parameter const & last = found->parameters.back();
 		return last.offset + last.vectors;
 	}
 
@@ -196,7 +196,7 @@ namespace bb::gfx {
 		if (from != shader) {
 			for (size_t k = 0; k < shader->parameters.size(); k++) {
 				if (from->own[k]) {
-					bb::shader_text::parameter const & p = shader->parameters[k];
+					blitzllvm::runtime::shader_text::parameter const & p = shader->parameters[k];
 					for (uint32_t v = 0; v < p.vectors; v++) {
 						out[p.offset + v] = from->values[p.offset + v];
 					}
@@ -300,7 +300,7 @@ namespace bb::gfx {
 
 		// The parameter of that name of the shader of a shader or instance, or null. A name the shader does not have is a runtime error in
 		// a debug build, and ignored otherwise.
-		static bb::shader_text::parameter const * parameter_of(user_shader& of, const char* name, const char* what, size_t* index = nullptr) {
+		static blitzllvm::runtime::shader_text::parameter const * parameter_of(user_shader& of, const char* name, const char* what, size_t* index = nullptr) {
 			user_shader* shader = of.parent ? entry_of(of.parent) : &of;
 			if (shader) {
 				for (size_t k = 0; k < shader->parameters.size(); k++) {
@@ -326,7 +326,7 @@ namespace bb::gfx {
 				return;
 			}
 			size_t index = 0;
-			bb::shader_text::parameter const * p = parameter_of(*of, name, what, &index);
+			blitzllvm::runtime::shader_text::parameter const * p = parameter_of(*of, name, what, &index);
 			if (!p) {
 				return;
 			}
@@ -358,7 +358,7 @@ namespace bb::gfx {
 				return false;
 			}
 			size_t index = 0;
-			bb::shader_text::parameter const * p = parameter_of(*of, name, what, &index);
+			blitzllvm::runtime::shader_text::parameter const * p = parameter_of(*of, name, what, &index);
 			if (!p || (component < 0) || (uint32_t(component) >= p->components)) {
 				return false;
 			}
@@ -384,7 +384,7 @@ namespace bb::gfx {
 			made.alive = true;
 			made.parent = shader;
 			made.name = entry_of(shader)->name;
-			made.values.assign(bb::shader_text::parameter_block_vectors, vector4{});
+			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, vector4{});
 			made.own.assign(entry_of(shader)->parameters.size(), 0);
 			return add(std::move(made));
 		}
@@ -452,7 +452,7 @@ extern "C" {
 			return 0;
 		}
 		bb::gfx::user_shader* shader = of->parent ? bb::gfx::custom_shaders::entry_of(of->parent) : of;
-		for (bb::shader_text::parameter const & p : shader->parameters) {
+		for (blitzllvm::runtime::shader_text::parameter const & p : shader->parameters) {
 			if (p.name == (name ? name : "")) {
 				return 1;
 			}
@@ -471,7 +471,7 @@ extern "C" {
 		const float as_float = float(value);
 		bb::gfx::user_shader* of = bb::gfx::custom_shaders::entry_of(handle);
 		size_t index = 0;
-		bb::shader_text::parameter const * p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
+		blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
 		if (of && of->alive && !p) {
 			return; // Not a parameter of the shader (a runtime error in a debug build).
 		}
@@ -533,7 +533,7 @@ extern "C" {
 	int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index) {
 		bb::gfx::user_shader* of = bb::gfx::custom_shaders::entry_of(handle);
 		size_t k = 0;
-		bb::shader_text::parameter const * p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
+		blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? bb::gfx::custom_shaders::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
 		if (of && of->alive && !p) {
 			return 0;
 		}

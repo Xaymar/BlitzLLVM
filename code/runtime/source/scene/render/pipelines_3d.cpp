@@ -578,7 +578,7 @@ namespace bb::gfx {
 		if (shader.vs) {
 			return true;
 		}
-		const bb::shader_text::user_code code = shader.code_of();
+		const blitzllvm::runtime::shader_text::user_code code = shader.code_of();
 		// The same defines as the built-in vertex shader (build_pipelines_3d): an entity with a custom shader can be drawn to all cameras of
 		// a shared pass at once as well.
 		const std::string vertex_defines = vertex_defines_3d();

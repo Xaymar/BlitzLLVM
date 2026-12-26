@@ -11,7 +11,7 @@ namespace bb::gfx {
 	void fail(const char* what); // graphics/internal.hpp
 } // namespace bb::gfx
 
-namespace bb::shader_text {
+namespace blitzllvm::runtime::shader_text {
 	struct embedded {
 		const char* name;
 		const char* text;
@@ -19,6 +19,7 @@ namespace bb::shader_text {
 
 	static const embedded files[] = {
 #define BB_SHADER_FILE(name, text) {name, text},
+#include "core/namespace_bridge.hpp"
 #include "shader_files.inc"
 #undef BB_SHADER_FILE
 	};
@@ -371,4 +372,4 @@ namespace bb::shader_text {
 		}
 		return false;
 	}
-} // namespace bb::shader_text
+} // namespace blitzllvm::runtime::shader_text

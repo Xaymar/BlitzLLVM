@@ -462,8 +462,8 @@ namespace bb::gfx {
 
 		// A shader of code/runtime/shaders, with the code of a custom shader in it or not (user). One with switches is only compiled for a
 		// pipeline (switched_version), unless compile_now. With log, a shader that does not compile gives 0 and the messages there.
-		static bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const bb::shader_text::user_code* user = nullptr, std::string* log = nullptr) {
-			std::string text = bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, user);
+		static bb::rhi::shader made_from_source(const char* name, char stage, const char* defines, bool compile_now = false, const blitzllvm::runtime::shader_text::user_code* user = nullptr, std::string* log = nullptr) {
+			std::string text = blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::d3d11, stage, name, defines, user);
 			for (size_t i = 0; i < made_shaders.size(); i++) {
 				if (made_shaders[i].text == text) {
 					return bb::rhi::shader{uint64_t(i + 1)};
@@ -485,11 +485,11 @@ namespace bb::gfx {
 				made.info.stage = stage;
 				return bb::rhi::shader{uint64_t(made_shaders.size())};
 			}
-			bb::d3dcompile::request request;
+			blitzllvm::runtime::d3dcompile::request request;
 			request.name = name;
 			request.profile = (stage == 'v') ? "vs_5_0" : ((stage == 'f') ? "ps_5_0" : "cs_5_0");
 			request.source = text;
-			bb::d3dcompile::result compiled = bb::d3dcompile::compile(request);
+			blitzllvm::runtime::d3dcompile::result compiled = blitzllvm::runtime::d3dcompile::compile(request);
 			if (!compiled.ok && log) {
 				*log = compiled.log;
 				return bb::rhi::shader();
@@ -498,10 +498,10 @@ namespace bb::gfx {
 				fprintf(stderr, "Direct3D 11: the shader %s does not compile:\n%s\n", name, compiled.log.c_str());
 				fail("internal error: a shader of the runtime does not compile.");
 			}
-			std::vector<bb::d3dcompile::binding> bound;
+			std::vector<blitzllvm::runtime::d3dcompile::binding> bound;
 			std::vector<std::string> inputs;
 			std::string why;
-			if (!bb::d3dcompile::bindings(compiled.bytecode, bound, &why, &inputs)) {
+			if (!blitzllvm::runtime::d3dcompile::bindings(compiled.bytecode, bound, &why, &inputs)) {
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				fail("internal error: what a shader reads is not known.");
 			}
@@ -511,14 +511,14 @@ namespace bb::gfx {
 			made.dxbc = std::move(compiled.bytecode);
 			int push = -1;
 			int constants = -1;
-			for (const bb::d3dcompile::binding& entry : bound) {
+			for (const blitzllvm::runtime::d3dcompile::binding& entry : bound) {
 				uint32_t set = 0;
 				uint32_t binding = 0;
-				if ((entry.kind == 'b') && (entry.reg == bb::shader_text::push_register)) {
+				if ((entry.kind == 'b') && (entry.reg == blitzllvm::runtime::shader_text::push_register)) {
 					push = entry.reg;
-				} else if ((entry.kind == 'b') && (entry.reg == bb::shader_text::constants_register)) {
+				} else if ((entry.kind == 'b') && (entry.reg == blitzllvm::runtime::shader_text::constants_register)) {
 					constants = entry.reg;
-				} else if (bb::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
+				} else if (blitzllvm::runtime::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
 					made.registers.push_back({int(set), int(binding), entry.kind, entry.reg});
 				} else {
 					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shaders/sources.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
@@ -1208,7 +1208,7 @@ namespace bb::gfx {
 			}
 			std::string name = made.name; // made_shaders grows, but a deque keeps its entries where they are.
 			char stage = made.info.stage;
-			bb::shader_text::user_code user = {made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str()};
+			blitzllvm::runtime::shader_text::user_code user = {made.user.c_str(), made.user_name.c_str(), made.user_defines.c_str()};
 			bb::rhi::shader version = made_from_source(name.c_str(), stage, defines.c_str(), true, made.has_user ? &user : nullptr);
 			made.versions[bits] = version;
 			return version;
@@ -1615,9 +1615,9 @@ namespace bb::gfx {
 
 		// A custom shader is compiled once with the switches at their defaults to find out whether it compiles at all: the versions that the
 		// pipelines need are compiled when they are first used, where a mistake can only end the program.
-		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const bb::shader_text::user_code& user, std::string& log) {
+		bb::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			std::string probe = defines ? defines : "";
-			for (auto [id, fallback] : switches_of(bb::shader_text::build(bb::shader_text::target::d3d11, stage, name, defines, &user))) {
+			for (auto [id, fallback] : switches_of(blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::d3d11, stage, name, defines, &user))) {
 				probe += "#define BB_SWITCH_" + std::to_string(id) + (fallback ? " true\n" : " false\n");
 			}
 			if (!made_from_source(name, stage, probe.c_str(), true, &user, &log)) {
@@ -1745,7 +1745,7 @@ namespace bb::gfx {
 			}
 			// The shaders are compiled when they are first used, by D3DCompile of the system.
 			std::string why;
-			if (!bb::d3dcompile::available(&why)) {
+			if (!blitzllvm::runtime::d3dcompile::available(&why)) {
 				FreeLibrary(library);
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				return false;
