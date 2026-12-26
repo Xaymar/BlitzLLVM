@@ -610,8 +610,8 @@ extern "C" {
 	void bb_bsp_ambient_light(int32_t handle, float r, float g, float b) {
 		need_bsp(handle, "BSPAmbientLight");
 		entity* e = get_entity(handle);
-		e->look.level->ambient[0] = bb::scene::clamp255_8bit(r);
-		e->look.level->ambient[1] = bb::scene::clamp255_8bit(g);
-		e->look.level->ambient[2] = bb::scene::clamp255_8bit(b);
+		e->look.level->ambient[0] = blitzllvm::runtime::scene::clamp255_8bit(r);
+		e->look.level->ambient[1] = blitzllvm::runtime::scene::clamp255_8bit(g);
+		e->look.level->ambient[2] = blitzllvm::runtime::scene::clamp255_8bit(b);
 	}
 }

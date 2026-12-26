@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* text);
@@ -20,7 +21,7 @@ namespace bb {
 	buffer<uint8_t> grid_flags;
 } // namespace bb
 
-namespace bb::scene::grid {
+namespace blitzllvm::runtime::scene::grid {
 	using namespace bb;
 
 	// Below this many meshes reading all of them is quick enough, and nothing is done.
@@ -203,9 +204,9 @@ namespace bb::scene::grid {
 		bb_runtime_error(text);
 		exit(1);
 	}
-} // namespace bb::scene::grid
+} // namespace blitzllvm::runtime::scene::grid
 
-using namespace bb::scene::grid;
+using namespace blitzllvm::runtime::scene::grid;
 
 void bb::grid_entity_added(int handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;

@@ -17,15 +17,16 @@
 #include <unordered_map>
 #include <vector>
 #include "core/handle_check.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
 extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 	static buffer<brush_entry> brush_table;
 
 	static brush_entry& need_brush(int32_t handle, const char* what) {
@@ -37,7 +38,7 @@ namespace bb::scene {
 		}
 		return brush_table[uint32_t(handle) - 1];
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 namespace bb {
 	// The render states by number: 0 is the one that sets nothing. The numbers that nothing has any more are given out again, see
@@ -148,7 +149,7 @@ namespace bb {
 	}
 } // namespace bb
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what) {
 		auto check_factor = [&](int32_t value, const char* name) {
 			if ((value != 0) && !is_custom_blend_factor(value)) {
@@ -276,7 +277,7 @@ namespace bb::scene {
 		};
 		return byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 extern "C" {
 

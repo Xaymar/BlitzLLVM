@@ -13,13 +13,14 @@
 
 // Matrices, angles, and moving points between the spaces of entities.
 
+#include "core/namespace_bridge.hpp"
 #include "math/matrix.hpp"
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 
 	// Rotation matrix: roll (Z) first, then pitch (X), then yaw (Y). 3x3, column-major.
 	matrix3x3 rotation_matrix(vector3 rotation) {
@@ -177,7 +178,7 @@ namespace bb::scene {
 		}
 		tformed = p;
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 namespace bb {
 	float tweened_alpha(entity const & e) {
@@ -222,7 +223,7 @@ extern "C" {
 	}
 
 	extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target) {
-		bb::entity* e = bb::scene::need_p(typed, "DeltaYaw");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaYaw");
 		return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
 	}
 
@@ -240,7 +241,7 @@ extern "C" {
 	}
 
 	extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target) {
-		bb::entity* e = bb::scene::need_p(typed, "DeltaPitch");
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaPitch");
 		return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
 	}
 

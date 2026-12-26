@@ -45,7 +45,7 @@
 #include "core/namespace_bridge.hpp"
 
 using namespace bb;
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {
 	namespace gltf {

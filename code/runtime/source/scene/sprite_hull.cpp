@@ -167,10 +167,10 @@ namespace bb::gfx {
 			for (int i = 0; i < hull.count; i++) {
 				float x = hull.point[i][0];
 				float y = hull.point[i][1];
-				bb::scene::add_vertex(s, x, y, 0, 0, 0, -1, (x + 1) / 2, 1 - (y + 1) / 2);
+				blitzllvm::runtime::scene::add_vertex(s, x, y, 0, 0, 0, -1, (x + 1) / 2, 1 - (y + 1) / 2);
 			}
 			for (int i = 1; i + 1 < hull.count; i++) {
-				bb::scene::add_oriented_triangle(s, 0, uint32_t(i), uint32_t(i + 1));
+				blitzllvm::runtime::scene::add_oriented_triangle(s, 0, uint32_t(i), uint32_t(i + 1));
 			}
 			hull.geometry = s;
 		}

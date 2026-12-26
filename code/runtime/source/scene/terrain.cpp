@@ -14,12 +14,13 @@
 // Terrains.
 
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/internal.hpp"
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Terrain
@@ -63,7 +64,7 @@ namespace bb::scene {
 		vector3 r = transform_point(world, on_terrain);
 		memcpy(out, r.data(), sizeof(r));
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 void bb::update_terrain(entity& e) {
 	if (!terrain_of(e) || !e.look.terrain->dirty || (e.surfaces.size == 0)) {

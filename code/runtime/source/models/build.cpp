@@ -24,7 +24,7 @@
 #include "scene/blend_shapes.hpp"
 #include "system/names.h"
 
-using namespace bb::anim;
+using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {
 	static bool file_exists(const char* path) {

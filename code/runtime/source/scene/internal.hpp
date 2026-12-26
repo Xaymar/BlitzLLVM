@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
@@ -29,7 +30,7 @@ extern "C" {
 	bb_handle_header* bb_entity_handle(int32_t number);
 }
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 
 	constexpr float pi = 3.14159265358979323846f;
 
@@ -128,7 +129,7 @@ namespace bb::scene {
 		}
 		return e;
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 // An entity command, written once for the entity: the body gets the entity e (never null) and its handle, and the parameters after
 // them. It makes the entry for a number, name (classic, and modern with no-typed-handles), which looks the number up with need, and
@@ -140,10 +141,10 @@ namespace bb::scene {
 #define BB_ENTITY_COMMAND_TYPE(ret, name, what, type, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
 	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
-		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
+		return name##_of(blitzllvm::runtime::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
 	} \
 	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
-		bb::entity* e = bb::scene::need_type_p(typed, bb::entity_type::type, what); \
+		bb::entity* e = blitzllvm::runtime::scene::need_type_p(typed, bb::entity_type::type, what); \
 		return name##_of(e, e->self BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
@@ -152,12 +153,12 @@ namespace bb::scene {
 #define BB_ENTITY_COMMAND_PAIR(ret, name, what, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle, bb::entity* other, int32_t other_handle BB_ENTITY_AFTER params); \
 	extern "C" ret name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params) { \
-		bb::entity* e = bb::scene::need(handle, what); \
-		return name##_of(e, handle, bb::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args); \
+		bb::entity* e = blitzllvm::runtime::scene::need(handle, what); \
+		return name##_of(e, handle, blitzllvm::runtime::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args); \
 	} \
 	extern "C" ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params) { \
-		bb::entity* e = bb::scene::need_p(typed, what); \
-		bb::entity* other = bb::scene::need_p(other_typed, what); \
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, what); \
+		bb::entity* other = blitzllvm::runtime::scene::need_p(other_typed, what); \
 		return name##_of(e, e->self, other, other->self BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle, [[maybe_unused]] bb::entity* other, [[maybe_unused]] int32_t other_handle BB_ENTITY_AFTER params)
@@ -166,23 +167,23 @@ namespace bb::scene {
 #define BB_ENTITY_COMMAND_NUMBER(ret, name, what, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
 	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
-		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
+		return name##_of(blitzllvm::runtime::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_COMMAND_TYPE_NUMBER(ret, name, what, type, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
 	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
-		return name##_of(bb::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
+		return name##_of(blitzllvm::runtime::scene::need_type(handle, bb::entity_type::type, what), handle BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
 #define BB_ENTITY_COMMAND(ret, name, what, params, args) \
 	static inline ret name##_of(bb::entity* e, int32_t handle BB_ENTITY_AFTER params); \
 	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
-		return name##_of(bb::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
+		return name##_of(blitzllvm::runtime::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
 	} \
 	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
-		bb::entity* e = bb::scene::need_p(typed, what); \
+		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, what); \
 		return name##_of(e, e->self BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] bb::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)

@@ -20,6 +20,7 @@
 #include <vector>
 #include "core/compatibility.h"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
@@ -31,9 +32,9 @@
 #endif
 
 using namespace bb;
-using namespace bb::scene;
+using namespace blitzllvm::runtime::scene;
 
-namespace bb::scene {
+namespace blitzllvm::runtime::scene {
 
 	////////////////////////////////////////////////////////////////////////////
 	// Meshes
@@ -354,7 +355,7 @@ namespace bb::scene {
 		}
 		return hi[axis] - lo[axis];
 	}
-} // namespace bb::scene
+} // namespace blitzllvm::runtime::scene
 
 bb::surface* bb::create_surface(int mesh_handle) {
 	return surface_of(new_surface(mesh_handle));
@@ -368,7 +369,7 @@ void bb::recalculate_normals(surface* s) {
 	update_normals(s);
 }
 
-namespace bb::scene::meshes {
+namespace blitzllvm::runtime::scene::meshes {
 	// The box around the positions of the vertices. A vertex starts with x, y and z, so one four wide load reads the
 	// position and the first normal component, which is ignored. Each min and max keeps the box when a position is NaN, which
 	// is what the plain compare and select did, so the box is the same as before without the branches. Four boxes are kept
@@ -483,9 +484,9 @@ namespace bb::scene::meshes {
 		}
 #endif
 	}
-} // namespace bb::scene::meshes
+} // namespace blitzllvm::runtime::scene::meshes
 
-using namespace bb::scene::meshes;
+using namespace blitzllvm::runtime::scene::meshes;
 
 // The box of the vertices of the surfaces of a mesh; while drawing, see mesh_draw_bounds.
 static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
@@ -891,7 +892,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent) {
-		bb::entity* e = bb::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
+		bb::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
 		return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
 	}
 

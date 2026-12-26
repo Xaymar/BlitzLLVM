@@ -25,6 +25,7 @@
 #include <string>
 #include <time.h>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
@@ -241,7 +242,7 @@ namespace bb {
 
 } // namespace bb
 
-namespace bb::anim {
+namespace blitzllvm::runtime::anim {
 	[[noreturn]]
 	void fail(const char* what);
 	/** The matrix for a position, a scale and a rotation. */
@@ -266,4 +267,4 @@ namespace bb::anim {
 	 * taken by the others.
 	 */
 	void implicit_rest_pose(int handle, bool keys, const char* what);
-} // namespace bb::anim
+} // namespace blitzllvm::runtime::anim
