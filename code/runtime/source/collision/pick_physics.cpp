@@ -14,10 +14,11 @@
 #include <vector>
 #include "collision/internal.hpp"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	namespace pick_physics {
 		static constexpr uint64_t obscure_bit = 1ull << 40;
 
@@ -350,4 +351,4 @@ namespace bb::collision {
 		hit.triangle = int(result.triangle) - r->first_triangle[uint32_t(surface)];
 		return handle;
 	}
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision

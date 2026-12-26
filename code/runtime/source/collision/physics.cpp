@@ -12,10 +12,11 @@
 #include <vector>
 #include "collision/internal.hpp"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	namespace physics_world {
 		static constexpr uint32_t min_triangles = 64; // Fewer are tested faster one by one than by asking the library.
 
@@ -159,4 +160,4 @@ namespace bb::collision {
 		}
 		return true;
 	}
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision

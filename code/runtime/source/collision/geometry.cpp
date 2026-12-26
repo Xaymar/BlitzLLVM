@@ -17,8 +17,9 @@
 #include <math.h>
 #include <stdint.h>
 #include "collision/internal.hpp"
+#include "core/namespace_bridge.hpp"
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	// Box that is the mesh of the entity before it is moved. Boxes set with EntityBox are used when there is one.
 	box3 local_bounds(entity const & e) {
 		box3 box;
@@ -280,9 +281,9 @@ namespace bb::collision {
 		return true;
 	}
 
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision
 
-using namespace bb::collision;
+using namespace blitzllvm::runtime::collision;
 
 extern "C" {
 	// Do the polygons of the two meshes touch?

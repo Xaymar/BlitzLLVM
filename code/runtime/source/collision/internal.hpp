@@ -19,6 +19,7 @@ struct bp_mesh;
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "core/namespace_bridge.hpp"
 #include "math/vector.hpp"
 #include "scene/scene.hpp"
 
@@ -26,7 +27,7 @@ extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
-namespace bb::collision {
+namespace blitzllvm::runtime::collision {
 	using namespace bb;
 	using namespace blitzllvm;
 
@@ -306,4 +307,4 @@ namespace bb::collision {
 	bool lowest_root(float a, float b, float c, float limit, float& out);
 	bool ray_triangle(vector3 origin, vector3 direction, vector3 a, vector3 b, vector3 c, float& t);
 	bool ray_sphere(vector3 origin, vector3 direction, vector3 center, float radius, float& t);
-} // namespace bb::collision
+} // namespace blitzllvm::runtime::collision
