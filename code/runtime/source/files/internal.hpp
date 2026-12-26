@@ -36,25 +36,25 @@
 
 extern "C" {
 
-extern const char* bb_str_from_i64(int64_t v);
+	extern const char* bb_str_from_i64(int64_t v);
 
-// A plain C string for the code of the runtime itself (paths and the like), not a string of the program: it has no length in front.
-static inline char* bb_dup(const char* data, size_t length) {
-	char* mem = (char*)bb_malloc(length + 1);
-	if (!mem) {
-		bb_runtime_error("Out of memory.");
+	// A plain C string for the code of the runtime itself (paths and the like), not a string of the program: it has no length in front.
+	static inline char* bb_dup(const char* data, size_t length) {
+		char* mem = (char*)bb_malloc(length + 1);
+		if (!mem) {
+			bb_runtime_error("Out of memory.");
+		}
+		memcpy(mem, data, length);
+		mem[length] = 0;
+		return mem;
 	}
-	memcpy(mem, data, length);
-	mem[length] = 0;
-	return mem;
-}
 
-char* bb_path(const char* path);
-char* bb_path_utf8(const char* path);
-int32_t bb_open(const char* path, const char* mode);
-FILE* bb_file(int32_t handle, const char* what);
-size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what);
-void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what);
-const char* bb_current_dir(void);
-void bb_shader_cache_folder(const char* path);
+	char* bb_path(const char* path);
+	char* bb_path_utf8(const char* path);
+	int32_t bb_open(const char* path, const char* mode);
+	FILE* bb_file(int32_t handle, const char* what);
+	size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what);
+	void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what);
+	const char* bb_current_dir(void);
+	void bb_shader_cache_folder(const char* path);
 }

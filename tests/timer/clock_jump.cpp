@@ -14,50 +14,50 @@
 
 extern "C" {
 
-static int32_t (*real_clock_gettime)(clockid_t, struct timespec*);
+	static int32_t (*real_clock_gettime)(clockid_t, struct timespec*);
 
-static void setup(void) {
-	if (!real_clock_gettime) {
-		real_clock_gettime = (int32_t (*)(clockid_t, struct timespec*))dlsym(RTLD_NEXT, "clock_gettime");
+	static void setup(void) {
+		if (!real_clock_gettime) {
+			real_clock_gettime = (int32_t (*)(clockid_t, struct timespec*))dlsym(RTLD_NEXT, "clock_gettime");
+		}
 	}
-}
 
-static time_t jump(void) {
-	static struct timespec first;
-	static int32_t started = 0;
-	struct timespec now;
-	setup();
-	real_clock_gettime(CLOCK_MONOTONIC, &now);
-	if (!started) {
-		first = now;
-		started = 1;
+	static time_t jump(void) {
+		static struct timespec first;
+		static int32_t started = 0;
+		struct timespec now;
+		setup();
+		real_clock_gettime(CLOCK_MONOTONIC, &now);
+		if (!started) {
+			first = now;
+			started = 1;
+		}
+		double since = (double)(now.tv_sec - first.tv_sec) + (double)(now.tv_nsec - first.tv_nsec) / 1e9;
+		return (since > 0.3) ? 3600 : 0;
 	}
-	double since = (double)(now.tv_sec - first.tv_sec) + (double)(now.tv_nsec - first.tv_nsec) / 1e9;
-	return (since > 0.3) ? 3600 : 0;
-}
 
-int32_t clock_gettime(clockid_t clock, struct timespec* ts) {
-	setup();
-	int32_t result = real_clock_gettime(clock, ts);
-	if ((result == 0) && ((clock == CLOCK_REALTIME) || (clock == CLOCK_REALTIME_COARSE))) {
-		ts->tv_sec -= jump();
+	int32_t clock_gettime(clockid_t clock, struct timespec* ts) {
+		setup();
+		int32_t result = real_clock_gettime(clock, ts);
+		if ((result == 0) && ((clock == CLOCK_REALTIME) || (clock == CLOCK_REALTIME_COARSE))) {
+			ts->tv_sec -= jump();
+		}
+		return result;
 	}
-	return result;
-}
 
-int32_t timespec_get(struct timespec* ts, int32_t base) {
-	if ((base != TIME_UTC) || (clock_gettime(CLOCK_REALTIME, ts) != 0)) {
+	int32_t timespec_get(struct timespec* ts, int32_t base) {
+		if ((base != TIME_UTC) || (clock_gettime(CLOCK_REALTIME, ts) != 0)) {
+			return 0;
+		}
+		return base;
+	}
+
+	int32_t gettimeofday(struct timeval* tv, void* tz) {
+		(void)tz;
+		struct timespec ts;
+		clock_gettime(CLOCK_REALTIME, &ts);
+		tv->tv_sec = ts.tv_sec;
+		tv->tv_usec = ts.tv_nsec / 1000;
 		return 0;
 	}
-	return base;
-}
-
-int32_t gettimeofday(struct timeval* tv, void* tz) {
-	(void)tz;
-	struct timespec ts;
-	clock_gettime(CLOCK_REALTIME, &ts);
-	tv->tv_sec = ts.tv_sec;
-	tv->tv_usec = ts.tv_nsec / 1000;
-	return 0;
-}
 }

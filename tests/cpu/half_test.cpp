@@ -17,43 +17,43 @@
 
 extern "C" {
 
-static uint32_t float_bits(float f) {
-	uint32_t b;
-	memcpy(&b, &f, 4);
-	return b;
-}
+	static uint32_t float_bits(float f) {
+		uint32_t b;
+		memcpy(&b, &f, 4);
+		return b;
+	}
 
-static float bits_float(uint32_t b) {
-	float f;
-	memcpy(&f, &b, 4);
-	return f;
-}
+	static float bits_float(uint32_t b) {
+		float f;
+		memcpy(&f, &b, 4);
+		return f;
+	}
 
-// The functions of the runtime take and give a float whose lowest 16 bits are the half.
-static uint16_t half_of(float f) {
-	return (uint16_t)(float_bits(f) & 0xFFFFu);
-}
+	// The functions of the runtime take and give a float whose lowest 16 bits are the half.
+	static uint16_t half_of(float f) {
+		return (uint16_t)(float_bits(f) & 0xFFFFu);
+	}
 
-static float float_of_half(uint16_t h) {
-	return bits_float(h);
-}
+	static float float_of_half(uint16_t h) {
+		return bits_float(h);
+	}
 
-static int32_t failures = 0;
+	static int32_t failures = 0;
 
-static void check_trunc(uint32_t bits) {
-	float f = bits_float(bits);
-	_Float16 h = (_Float16)f;
-	uint16_t want;
-	memcpy(&want, &h, 2);
-	uint16_t got = half_of(blitz_truncsfhf2(f));
-	int32_t nan = (bits & 0x7FFFFFFFu) > 0x7F800000u;
-	// NaN only has to stay a NaN of the same sign.
-	if (nan ? (((got & 0x7C00u) != 0x7C00u) || !(got & 0x3FFu) || ((got ^ want) & 0x8000u)) : (got != want)) {
-		if (failures++ < 20) {
-			printf("truncate 0x%08x: got 0x%04x, compiler 0x%04x\n", bits, got, want);
+	static void check_trunc(uint32_t bits) {
+		float f = bits_float(bits);
+		_Float16 h = (_Float16)f;
+		uint16_t want;
+		memcpy(&want, &h, 2);
+		uint16_t got = half_of(blitz_truncsfhf2(f));
+		int32_t nan = (bits & 0x7FFFFFFFu) > 0x7F800000u;
+		// NaN only has to stay a NaN of the same sign.
+		if (nan ? (((got & 0x7C00u) != 0x7C00u) || !(got & 0x3FFu) || ((got ^ want) & 0x8000u)) : (got != want)) {
+			if (failures++ < 20) {
+				printf("truncate 0x%08x: got 0x%04x, compiler 0x%04x\n", bits, got, want);
+			}
 		}
 	}
-}
 }
 
 int main(void) {

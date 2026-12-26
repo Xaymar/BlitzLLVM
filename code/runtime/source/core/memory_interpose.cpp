@@ -23,52 +23,52 @@ extern "C" {
 
 #define EXPORT __attribute__((visibility("default")))
 
-EXPORT void* malloc(size_t size) {
-	return bb_malloc(size);
-}
-
-EXPORT void free(void* ptr) {
-	bb_free(ptr);
-}
-
-EXPORT void* calloc(size_t count, size_t size) {
-	return bb_calloc(count, size);
-}
-
-EXPORT void* realloc(void* ptr, size_t size) {
-	return bb_realloc(ptr, size);
-}
-
-EXPORT void* memalign(size_t alignment, size_t size) {
-	return bb_aligned_alloc(alignment, size);
-}
-
-EXPORT void* aligned_alloc(size_t alignment, size_t size) {
-	return bb_aligned_alloc(alignment, size);
-}
-
-EXPORT int32_t posix_memalign(void** out, size_t alignment, size_t size) {
-	if (alignment < sizeof(void*) || (alignment & (alignment - 1))) {
-		return EINVAL;
+	EXPORT void* malloc(size_t size) {
+		return bb_malloc(size);
 	}
-	void* p = bb_aligned_alloc(alignment, size);
-	if (!p) {
-		return ENOMEM;
+
+	EXPORT void free(void* ptr) {
+		bb_free(ptr);
 	}
-	*out = p;
-	return 0;
-}
 
-EXPORT void* valloc(size_t size) {
-	return bb_aligned_alloc(4096, size);
-}
+	EXPORT void* calloc(size_t count, size_t size) {
+		return bb_calloc(count, size);
+	}
 
-EXPORT void* pvalloc(size_t size) {
-	return bb_aligned_alloc(4096, (size + 4095) & ~(size_t)4095);
-}
+	EXPORT void* realloc(void* ptr, size_t size) {
+		return bb_realloc(ptr, size);
+	}
 
-EXPORT size_t malloc_usable_size(void* ptr) {
-	size_t size = bb_malloc_size(ptr);
-	return size ? size : bb_system_usable_size(ptr);
-}
+	EXPORT void* memalign(size_t alignment, size_t size) {
+		return bb_aligned_alloc(alignment, size);
+	}
+
+	EXPORT void* aligned_alloc(size_t alignment, size_t size) {
+		return bb_aligned_alloc(alignment, size);
+	}
+
+	EXPORT int32_t posix_memalign(void** out, size_t alignment, size_t size) {
+		if (alignment < sizeof(void*) || (alignment & (alignment - 1))) {
+			return EINVAL;
+		}
+		void* p = bb_aligned_alloc(alignment, size);
+		if (!p) {
+			return ENOMEM;
+		}
+		*out = p;
+		return 0;
+	}
+
+	EXPORT void* valloc(size_t size) {
+		return bb_aligned_alloc(4096, size);
+	}
+
+	EXPORT void* pvalloc(size_t size) {
+		return bb_aligned_alloc(4096, (size + 4095) & ~(size_t)4095);
+	}
+
+	EXPORT size_t malloc_usable_size(void* ptr) {
+		size_t size = bb_malloc_size(ptr);
+		return size ? size : bb_system_usable_size(ptr);
+	}
 }

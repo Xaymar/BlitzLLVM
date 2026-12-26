@@ -31,20 +31,20 @@ extern "C" {
 
 #ifdef HALF_ENABLED
 
-// The half is in the lowest 16 bits of the result, the rest is zero.
-float HALF_TRUNC(float value) {
-	uint32_t bits = bb_float_to_half(value);
-	float result;
-	memcpy(&result, &bits, 4);
-	return result;
-}
+	// The half is in the lowest 16 bits of the result, the rest is zero.
+	float HALF_TRUNC(float value) {
+		uint32_t bits = bb_float_to_half(value);
+		float result;
+		memcpy(&result, &bits, 4);
+		return result;
+	}
 
-// The half is in the lowest 16 bits of the argument, the rest is ignored.
-float HALF_EXTEND(float half) {
-	uint32_t bits;
-	memcpy(&bits, &half, 4);
-	return bb_half_to_float((uint16_t)(bits & 0xFFFFu));
-}
+	// The half is in the lowest 16 bits of the argument, the rest is ignored.
+	float HALF_EXTEND(float half) {
+		uint32_t bits;
+		memcpy(&bits, &half, 4);
+		return bb_half_to_float((uint16_t)(bits & 0xFFFFu));
+	}
 
 #endif
 }

@@ -17,57 +17,57 @@
 
 extern "C" {
 
-// What Blitz calls files, directories and network streams are all handles to one of these. ReadInt, WriteLine and
-// the others work on any stream that can be read or written, so network connections only have to provide callbacks.
+	// What Blitz calls files, directories and network streams are all handles to one of these. ReadInt, WriteLine and
+	// the others work on any stream that can be read or written, so network connections only have to provide callbacks.
 
-enum {
-	BB_STREAM_NONE = 0, // A free slot.
-	BB_STREAM_FILE,
-	BB_STREAM_DIR,
-	BB_STREAM_NET,
-};
+	enum {
+		BB_STREAM_NONE = 0, // A free slot.
+		BB_STREAM_FILE,
+		BB_STREAM_DIR,
+		BB_STREAM_NET,
+	};
 
-typedef struct bb_stream {
-	int32_t kind;
-	FILE* file;
+	typedef struct bb_stream {
+		int32_t kind;
+		FILE* file;
 
-	// Directories: a bb_name_dir (system/names.hpp).
-	void* dir_handle;
+		// Directories: a bb_name_dir (system/names.hpp).
+		void* dir_handle;
 
-	// Everything else
-	void* user;
-	size_t (*read)(struct bb_stream* stream, void* data, size_t size);
-	size_t (*write)(struct bb_stream* stream, const void* data, size_t size);
-	int32_t (*available)(struct bb_stream* stream);
-	int32_t (*at_end)(struct bb_stream* stream);
-	void (*close)(struct bb_stream* stream);
-} bb_stream;
+		// Everything else
+		void* user;
+		size_t (*read)(struct bb_stream* stream, void* data, size_t size);
+		size_t (*write)(struct bb_stream* stream, const void* data, size_t size);
+		int32_t (*available)(struct bb_stream* stream);
+		int32_t (*at_end)(struct bb_stream* stream);
+		void (*close)(struct bb_stream* stream);
+	} bb_stream;
 
-int32_t bb_stream_add(bb_stream stream);
-bb_stream* bb_stream_get(int32_t handle, const char* what);
-void bb_stream_remove(int32_t handle);
+	int32_t bb_stream_add(bb_stream stream);
+	bb_stream* bb_stream_get(int32_t handle, const char* what);
+	void bb_stream_remove(int32_t handle);
 
-// The program's standard input, output or error for the names std:in, std:out and std:err; -1 for any other name.
-int32_t bb_std_open(const char* path);
+	// The program's standard input, output or error for the names std:in, std:out and std:err; -1 for any other name.
+	int32_t bb_std_open(const char* path);
 
-// Which of the names std:in, std:out and std:err (any case) a path is: 0, 1 or 2, else -1. Always -1 in compatibility mode
-// (BLITZLLVM_COMPATIBILITY, which blitzcc defines when it builds the runtime with such a program), as the original has no such
-// names: there they are files (on Windows a data stream of the file std).
-int32_t bb_std_name(const char* path);
+	// Which of the names std:in, std:out and std:err (any case) a path is: 0, 1 or 2, else -1. Always -1 in compatibility mode
+	// (BLITZLLVM_COMPATIBILITY, which blitzcc defines when it builds the runtime with such a program), as the original has no such
+	// names: there they are files (on Windows a data stream of the file std).
+	int32_t bb_std_name(const char* path);
 
-static inline size_t bb_stream_read(bb_stream* stream, void* data, size_t size) {
-	return stream->read ? stream->read(stream, data, size) : 0;
-}
+	static inline size_t bb_stream_read(bb_stream* stream, void* data, size_t size) {
+		return stream->read ? stream->read(stream, data, size) : 0;
+	}
 
-static inline size_t bb_stream_write(bb_stream* stream, const void* data, size_t size) {
-	return stream->write ? stream->write(stream, data, size) : 0;
-}
+	static inline size_t bb_stream_write(bb_stream* stream, const void* data, size_t size) {
+		return stream->write ? stream->write(stream, data, size) : 0;
+	}
 
-static inline int32_t bb_stream_available(bb_stream* stream) {
-	return stream->available ? stream->available(stream) : 0;
-}
+	static inline int32_t bb_stream_available(bb_stream* stream) {
+		return stream->available ? stream->available(stream) : 0;
+	}
 
-static inline int32_t bb_stream_eof(bb_stream* stream) {
-	return stream->at_end ? stream->at_end(stream) : 1;
-}
+	static inline int32_t bb_stream_eof(bb_stream* stream) {
+		return stream->at_end ? stream->at_end(stream) : 1;
+	}
 }

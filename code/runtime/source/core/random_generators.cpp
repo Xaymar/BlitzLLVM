@@ -34,368 +34,368 @@
 
 extern "C" {
 
-uint64_t bb_microseconds(void); // core/runtime_system.cpp
+	uint64_t bb_microseconds(void); // core/runtime_system.cpp
 
 #define BB_PCG_MULTIPLIER 6364136223846793005ull
 #define BB_PCG_INCREMENT 1442695040888963407ull
 
-enum {
-	BB_RANDOM_PCG32 = 1,
-	BB_RANDOM_XOSHIRO = 2,
-	BB_RANDOM_BLITZ = 3,
-	BB_RANDOM_MT19937 = 4,
-	BB_RANDOM_ENGINES = 4,
-};
+	enum {
+		BB_RANDOM_PCG32 = 1,
+		BB_RANDOM_XOSHIRO = 2,
+		BB_RANDOM_BLITZ = 3,
+		BB_RANDOM_MT19937 = 4,
+		BB_RANDOM_ENGINES = 4,
+	};
 
 #define BB_MT_N 624
 #define BB_MT_M 397
 
-typedef struct bb_random {
-	union {
-		uint64_t pcg;
-		uint32_t xoshiro[4];
-		int32_t blitz;
-		uint32_t* mt; // BB_MT_N words and the index of the next one, from bb_malloc_or_fail.
-	} state;
+	typedef struct bb_random {
+		union {
+			uint64_t pcg;
+			uint32_t xoshiro[4];
+			int32_t blitz;
+			uint32_t* mt; // BB_MT_N words and the index of the next one, from bb_malloc_or_fail.
+		} state;
 
-	int32_t engine; // 0 when the handle is free.
-} bb_random;
+		int32_t engine; // 0 when the handle is free.
+	} bb_random;
 
-static bb_random* bb_randoms = NULL;
-static int32_t bb_random_count = 1; // Handle 0 is never used.
+	static bb_random* bb_randoms = NULL;
+	static int32_t bb_random_count = 1; // Handle 0 is never used.
 
-////////////////////////////////////////////////////////////////////////////////
-// Engines
-////////////////////////////////////////////////////////////////////////////////
-static uint32_t bb_pcg32_next(uint64_t* state) {
-	uint64_t old = *state;
-	*state = old * BB_PCG_MULTIPLIER + BB_PCG_INCREMENT;
-	uint32_t xored = (uint32_t)(((old >> 18u) ^ old) >> 27u);
-	uint32_t rot = (uint32_t)(old >> 59u);
-	return (xored >> rot) | (xored << ((32u - rot) & 31u));
-}
+	////////////////////////////////////////////////////////////////////////////////
+	// Engines
+	////////////////////////////////////////////////////////////////////////////////
+	static uint32_t bb_pcg32_next(uint64_t* state) {
+		uint64_t old = *state;
+		*state = old * BB_PCG_MULTIPLIER + BB_PCG_INCREMENT;
+		uint32_t xored = (uint32_t)(((old >> 18u) ^ old) >> 27u);
+		uint32_t rot = (uint32_t)(old >> 59u);
+		return (xored >> rot) | (xored << ((32u - rot) & 31u));
+	}
 
-// The seeding of the reference implementation (pcg32_srandom_r), for its default stream.
-static void bb_pcg32_seed(uint64_t* state, uint64_t seed) {
-	*state = 0;
-	bb_pcg32_next(state);
-	*state += seed;
-	bb_pcg32_next(state);
-}
+	// The seeding of the reference implementation (pcg32_srandom_r), for its default stream.
+	static void bb_pcg32_seed(uint64_t* state, uint64_t seed) {
+		*state = 0;
+		bb_pcg32_next(state);
+		*state += seed;
+		bb_pcg32_next(state);
+	}
 
-static inline uint32_t bb_rotl32(uint32_t x, uint32_t k) {
-	return (x << k) | (x >> (32u - k));
-}
+	static inline uint32_t bb_rotl32(uint32_t x, uint32_t k) {
+		return (x << k) | (x >> (32u - k));
+	}
 
-static uint32_t bb_xoshiro_next(uint32_t* s) {
-	uint32_t result = bb_rotl32(s[1] * 5u, 7u) * 9u;
-	uint32_t t = s[1] << 9u;
-	s[2] ^= s[0];
-	s[3] ^= s[1];
-	s[1] ^= s[2];
-	s[0] ^= s[3];
-	s[2] ^= t;
-	s[3] = bb_rotl32(s[3], 11u);
-	return result;
-}
+	static uint32_t bb_xoshiro_next(uint32_t* s) {
+		uint32_t result = bb_rotl32(s[1] * 5u, 7u) * 9u;
+		uint32_t t = s[1] << 9u;
+		s[2] ^= s[0];
+		s[3] ^= s[1];
+		s[1] ^= s[2];
+		s[0] ^= s[3];
+		s[2] ^= t;
+		s[3] = bb_rotl32(s[3], 11u);
+		return result;
+	}
 
-// SplitMix64: spreads the bits of a seed or of the clock over a whole state.
-static uint64_t bb_splitmix64(uint64_t* x) {
-	uint64_t z = (*x += 0x9E3779B97F4A7C15ull);
-	z = (z ^ (z >> 30u)) * 0xBF58476D1CE4E5B9ull;
-	z = (z ^ (z >> 27u)) * 0x94D049BB133111EBull;
-	return z ^ (z >> 31u);
-}
+	// SplitMix64: spreads the bits of a seed or of the clock over a whole state.
+	static uint64_t bb_splitmix64(uint64_t* x) {
+		uint64_t z = (*x += 0x9E3779B97F4A7C15ull);
+		z = (z ^ (z >> 30u)) * 0xBF58476D1CE4E5B9ull;
+		z = (z ^ (z >> 27u)) * 0x94D049BB133111EBull;
+		return z ^ (z >> 31u);
+	}
 
-static void bb_xoshiro_seed(uint32_t* s, uint64_t seed) {
-	uint64_t x = seed;
-	uint64_t a = bb_splitmix64(&x);
-	uint64_t b = bb_splitmix64(&x);
-	s[0] = (uint32_t)a;
-	s[1] = (uint32_t)(a >> 32u);
-	s[2] = (uint32_t)b;
-	s[3] = (uint32_t)(b >> 32u);
-	if ((s[0] | s[1] | s[2] | s[3]) == 0) {
-		s[0] = 1; // All zero would only ever give zeros.
-	}
-}
-
-static void bb_mt_seed(uint32_t* mt, uint32_t seed) {
-	mt[0] = seed;
-	for (uint32_t i = 1; i < BB_MT_N; i++) {
-		mt[i] = 1812433253u * (mt[i - 1] ^ (mt[i - 1] >> 30u)) + i;
-	}
-	mt[BB_MT_N] = BB_MT_N;
-}
-
-static uint32_t bb_mt_next(uint32_t* mt) {
-	if (mt[BB_MT_N] >= BB_MT_N) {
-		for (uint32_t i = 0; i < BB_MT_N; i++) {
-			uint32_t y = (mt[i] & 0x80000000u) | (mt[(i + 1) % BB_MT_N] & 0x7FFFFFFFu);
-			mt[i] = mt[(i + BB_MT_M) % BB_MT_N] ^ (y >> 1u) ^ ((y & 1u) ? 0x9908B0DFu : 0u);
-		}
-		mt[BB_MT_N] = 0;
-	}
-	uint32_t y = mt[mt[BB_MT_N]++];
-	y ^= y >> 11u;
-	y ^= (y << 7u) & 0x9D2C5680u;
-	y ^= (y << 15u) & 0xEFC60000u;
-	return y ^ (y >> 18u);
-}
-
-// The step of Rnd and Rand (bb_rng_unit in core/runtime_system.cpp), on a state of its own.
-static float bb_blitz_unit(int32_t* state) {
-	int32_t x = 48271 * (*state % 44488) - 3399 * (*state / 44488);
-	if (x < 0) {
-		x += 2147483647;
-	}
-	*state = x;
-	return (x & 65535) / 65536.0f + (0.5f / 65536.0f);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Generators
-////////////////////////////////////////////////////////////////////////////////
-static uint32_t bb_random_next(bb_random* rng) {
-	if (rng->engine == BB_RANDOM_XOSHIRO) {
-		return bb_xoshiro_next(rng->state.xoshiro);
-	}
-	if (rng->engine == BB_RANDOM_MT19937) {
-		return bb_mt_next(rng->state.mt);
-	}
-	return bb_pcg32_next(&rng->state.pcg);
-}
-
-// Seed 0 takes one from the clock. Two generators seeded in the same microsecond still differ, as every one also counts.
-static void bb_random_seed(bb_random* rng, int32_t seed) {
-	uint64_t value = (uint64_t)(uint32_t)seed;
-	if (seed == 0) {
-		static uint64_t made = 0;
-		uint64_t mix = bb_microseconds() ^ ((uint64_t)time(NULL) << 20u) ^ (++made * 0xD1B54A32D192ED03ull);
-		value = bb_splitmix64(&mix);
-	}
-	switch (rng->engine) {
-	case BB_RANDOM_XOSHIRO:
-		bb_xoshiro_seed(rng->state.xoshiro, value);
-		break;
-	case BB_RANDOM_MT19937:
-		bb_mt_seed(rng->state.mt, (uint32_t)value); // A seed from the clock keeps its lower 32 bits.
-		break;
-	case BB_RANDOM_BLITZ: {
-		// Like SeedRnd: the lower 31 bits, and never 0, which would stay 0.
-		int32_t v = (int32_t)(value & 0x7FFFFFFFu);
-		rng->state.blitz = ((v == 0) || (v == 0x7FFFFFFF)) ? 1 : v;
-		break;
-	}
-	default:
-		bb_pcg32_seed(&rng->state.pcg, value);
-		break;
-	}
-}
-
-static bb_random* bb_random_get(int32_t handle, const char* what) {
-	if ((handle <= 0) || (handle >= bb_random_count) || !bb_randoms[handle].engine) {
-		bb_handle_error(what, "random generator", handle);
-	}
-	return &bb_randoms[handle];
-}
-
-int32_t bb_create_random(int32_t engine, int32_t seed) {
-	if ((engine < 0) || (engine > BB_RANDOM_ENGINES)) {
-		bb_runtime_error("CreateRandom: the engine has to be 0 (default), 1 (PCG32), 2 (xoshiro128**), 3 (Blitz) or 4 (MT19937).");
-	}
-	int32_t handle = 1;
-	while ((handle < bb_random_count) && bb_randoms[handle].engine) {
-		handle++;
-	}
-	if (handle == bb_random_count) {
-		bb_randoms = (bb_random*)bb_realloc_or_fail(bb_randoms, (size_t)(bb_random_count + 1) * sizeof(bb_random));
-		bb_random_count++;
-	}
-	bb_random* rng = &bb_randoms[handle];
-	memset(rng, 0, sizeof(*rng));
-	rng->engine = engine ? engine : BB_RANDOM_PCG32;
-	if (rng->engine == BB_RANDOM_MT19937) {
-		rng->state.mt = (uint32_t*)bb_malloc_or_fail((BB_MT_N + 1) * sizeof(uint32_t));
-	}
-	bb_random_seed(rng, seed);
-	return handle;
-}
-
-void bb_free_random(int32_t handle) {
-	if (handle == 0) {
-		BB_DEBUG_HANDLE_MISSING("FreeRandom", "random generator", handle); // Any other build leaves the 0 of a generator alone.
-		return;
-	}
-	bb_random* rng = bb_random_get(handle, "FreeRandom");
-	if (rng->engine == BB_RANDOM_MT19937) {
-		bb_free(rng->state.mt);
-	}
-	rng->engine = 0;
-}
-
-void bb_seed_random(int32_t handle, int32_t seed) {
-	bb_random_seed(bb_random_get(handle, "SeedRandom"), seed);
-}
-
-// Uniform from `from` to `to`, both included, in either order. Lemire's multiply and reject: a number of the 2^32 that would make
-// some results more likely than others is drawn again, so there is no modulo bias. The Blitz engine does what Rand does.
-int32_t bb_random_int(int32_t handle, int32_t from, int32_t to) {
-	bb_random* rng = bb_random_get(handle, "SampleRandom");
-	if (to < from) {
-		int32_t t = from;
-		from = to;
-		to = t;
-	}
-	if (rng->engine == BB_RANDOM_BLITZ) {
-		return (int32_t)(bb_blitz_unit(&rng->state.blitz) * (float)(to - from + 1)) + from;
-	}
-	uint32_t span = (uint32_t)to - (uint32_t)from;
-	if (span == UINT32_MAX) {
-		return (int32_t)bb_random_next(rng); // Every Int32.
-	}
-	uint32_t count = span + 1u;
-	uint64_t m = (uint64_t)bb_random_next(rng) * count;
-	if ((uint32_t)m < count) {
-		uint32_t threshold = (0u - count) % count;
-		while ((uint32_t)m < threshold) {
-			m = (uint64_t)bb_random_next(rng) * count;
+	static void bb_xoshiro_seed(uint32_t* s, uint64_t seed) {
+		uint64_t x = seed;
+		uint64_t a = bb_splitmix64(&x);
+		uint64_t b = bb_splitmix64(&x);
+		s[0] = (uint32_t)a;
+		s[1] = (uint32_t)(a >> 32u);
+		s[2] = (uint32_t)b;
+		s[3] = (uint32_t)(b >> 32u);
+		if ((s[0] | s[1] | s[2] | s[3]) == 0) {
+			s[0] = 1; // All zero would only ever give zeros.
 		}
 	}
-	return (int32_t)((uint32_t)from + (uint32_t)(m >> 32u));
-}
 
-// Uniform from `from` up to `to`, without `to`. The top 24 bits of a draw make a Float in [0, 1) that has every bit of its
-// mantissa, which is then scaled. Where the scaling rounds up to `to`, the result is the Float just before it. The Blitz engine
-// does what Rnd does.
-float bb_random_float(int32_t handle, float from, float to) {
-	bb_random* rng = bb_random_get(handle, "SampleRandom");
-	if (rng->engine == BB_RANDOM_BLITZ) {
-		return bb_blitz_unit(&rng->state.blitz) * (to - from) + from;
-	}
-	float unit = (float)(bb_random_next(rng) >> 8u) * (1.0f / 16777216.0f);
-	float span = to - from;
-	float r = from + unit * span;
-	if ((r == to) && (from != to)) {
-		r = nextafterf(to, from);
-	}
-	return r;
-}
-
-// The same with 53 bits from two draws (the first one gives the upper half), for a Double in [0, 1). The Blitz engine has only the
-// 16 bits of one step of Rnd.
-double bb_random_double(int32_t handle, double from, double to) {
-	bb_random* rng = bb_random_get(handle, "SampleRandom");
-	double unit;
-	if (rng->engine == BB_RANDOM_BLITZ) {
-		unit = (double)bb_blitz_unit(&rng->state.blitz);
-	} else {
-		uint64_t hi = bb_random_next(rng);
-		uint64_t lo = bb_random_next(rng);
-		unit = (double)(((hi << 32u) | lo) >> 11u) * (1.0 / 9007199254740992.0);
-	}
-	double span = to - from;
-	double r = from + unit * span;
-	if ((r == to) && (from != to)) {
-		r = nextafter(to, from);
-	}
-	return r;
-}
-
-// The whole state as hexadecimal digits, which SetRandomState takes back: 16 for PCG32, 32 for xoshiro128**, 8 for Blitz, and
-// for MT19937 its 624 words and then the index of the next one, 8 digits each (5000).
-const char* bb_random_state(int32_t handle) {
-	bb_random* rng = bb_random_get(handle, "RandomState");
-	char buf[33];
-	int32_t n;
-	switch (rng->engine) {
-	case BB_RANDOM_MT19937: {
-		char text[(BB_MT_N + 1) * 8 + 1];
-		for (int32_t i = 0; i <= BB_MT_N; i++) {
-			snprintf(text + i * 8, 9, "%08" PRIX32, rng->state.mt[i]);
+	static void bb_mt_seed(uint32_t* mt, uint32_t seed) {
+		mt[0] = seed;
+		for (uint32_t i = 1; i < BB_MT_N; i++) {
+			mt[i] = 1812433253u * (mt[i - 1] ^ (mt[i - 1] >> 30u)) + i;
 		}
-		return bb_copy(text, (size_t)(BB_MT_N + 1) * 8);
+		mt[BB_MT_N] = BB_MT_N;
 	}
-	case BB_RANDOM_XOSHIRO:
-		n = snprintf(buf, sizeof(buf), "%08" PRIX32 "%08" PRIX32 "%08" PRIX32 "%08" PRIX32, rng->state.xoshiro[0], rng->state.xoshiro[1], rng->state.xoshiro[2], rng->state.xoshiro[3]);
-		break;
-	case BB_RANDOM_BLITZ:
-		n = snprintf(buf, sizeof(buf), "%08" PRIX32, (uint32_t)rng->state.blitz);
-		break;
-	default:
-		n = snprintf(buf, sizeof(buf), "%016" PRIX64, rng->state.pcg);
-		break;
-	}
-	return bb_copy(buf, (size_t)n);
-}
 
-static int32_t bb_parse_hex(const char* text, size_t length, uint64_t* out) {
-	uint64_t value = 0;
-	for (size_t i = 0; i < length; i++) {
-		char c = text[i];
-		int32_t digit;
-		if ((c >= '0') && (c <= '9')) {
-			digit = c - '0';
-		} else if ((c >= 'A') && (c <= 'F')) {
-			digit = c - 'A' + 10;
-		} else if ((c >= 'a') && (c <= 'f')) {
-			digit = c - 'a' + 10;
+	static uint32_t bb_mt_next(uint32_t* mt) {
+		if (mt[BB_MT_N] >= BB_MT_N) {
+			for (uint32_t i = 0; i < BB_MT_N; i++) {
+				uint32_t y = (mt[i] & 0x80000000u) | (mt[(i + 1) % BB_MT_N] & 0x7FFFFFFFu);
+				mt[i] = mt[(i + BB_MT_M) % BB_MT_N] ^ (y >> 1u) ^ ((y & 1u) ? 0x9908B0DFu : 0u);
+			}
+			mt[BB_MT_N] = 0;
+		}
+		uint32_t y = mt[mt[BB_MT_N]++];
+		y ^= y >> 11u;
+		y ^= (y << 7u) & 0x9D2C5680u;
+		y ^= (y << 15u) & 0xEFC60000u;
+		return y ^ (y >> 18u);
+	}
+
+	// The step of Rnd and Rand (bb_rng_unit in core/runtime_system.cpp), on a state of its own.
+	static float bb_blitz_unit(int32_t* state) {
+		int32_t x = 48271 * (*state % 44488) - 3399 * (*state / 44488);
+		if (x < 0) {
+			x += 2147483647;
+		}
+		*state = x;
+		return (x & 65535) / 65536.0f + (0.5f / 65536.0f);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	// Generators
+	////////////////////////////////////////////////////////////////////////////////
+	static uint32_t bb_random_next(bb_random* rng) {
+		if (rng->engine == BB_RANDOM_XOSHIRO) {
+			return bb_xoshiro_next(rng->state.xoshiro);
+		}
+		if (rng->engine == BB_RANDOM_MT19937) {
+			return bb_mt_next(rng->state.mt);
+		}
+		return bb_pcg32_next(&rng->state.pcg);
+	}
+
+	// Seed 0 takes one from the clock. Two generators seeded in the same microsecond still differ, as every one also counts.
+	static void bb_random_seed(bb_random* rng, int32_t seed) {
+		uint64_t value = (uint64_t)(uint32_t)seed;
+		if (seed == 0) {
+			static uint64_t made = 0;
+			uint64_t mix = bb_microseconds() ^ ((uint64_t)time(NULL) << 20u) ^ (++made * 0xD1B54A32D192ED03ull);
+			value = bb_splitmix64(&mix);
+		}
+		switch (rng->engine) {
+		case BB_RANDOM_XOSHIRO:
+			bb_xoshiro_seed(rng->state.xoshiro, value);
+			break;
+		case BB_RANDOM_MT19937:
+			bb_mt_seed(rng->state.mt, (uint32_t)value); // A seed from the clock keeps its lower 32 bits.
+			break;
+		case BB_RANDOM_BLITZ: {
+			// Like SeedRnd: the lower 31 bits, and never 0, which would stay 0.
+			int32_t v = (int32_t)(value & 0x7FFFFFFFu);
+			rng->state.blitz = ((v == 0) || (v == 0x7FFFFFFF)) ? 1 : v;
+			break;
+		}
+		default:
+			bb_pcg32_seed(&rng->state.pcg, value);
+			break;
+		}
+	}
+
+	static bb_random* bb_random_get(int32_t handle, const char* what) {
+		if ((handle <= 0) || (handle >= bb_random_count) || !bb_randoms[handle].engine) {
+			bb_handle_error(what, "random generator", handle);
+		}
+		return &bb_randoms[handle];
+	}
+
+	int32_t bb_create_random(int32_t engine, int32_t seed) {
+		if ((engine < 0) || (engine > BB_RANDOM_ENGINES)) {
+			bb_runtime_error("CreateRandom: the engine has to be 0 (default), 1 (PCG32), 2 (xoshiro128**), 3 (Blitz) or 4 (MT19937).");
+		}
+		int32_t handle = 1;
+		while ((handle < bb_random_count) && bb_randoms[handle].engine) {
+			handle++;
+		}
+		if (handle == bb_random_count) {
+			bb_randoms = (bb_random*)bb_realloc_or_fail(bb_randoms, (size_t)(bb_random_count + 1) * sizeof(bb_random));
+			bb_random_count++;
+		}
+		bb_random* rng = &bb_randoms[handle];
+		memset(rng, 0, sizeof(*rng));
+		rng->engine = engine ? engine : BB_RANDOM_PCG32;
+		if (rng->engine == BB_RANDOM_MT19937) {
+			rng->state.mt = (uint32_t*)bb_malloc_or_fail((BB_MT_N + 1) * sizeof(uint32_t));
+		}
+		bb_random_seed(rng, seed);
+		return handle;
+	}
+
+	void bb_free_random(int32_t handle) {
+		if (handle == 0) {
+			BB_DEBUG_HANDLE_MISSING("FreeRandom", "random generator", handle); // Any other build leaves the 0 of a generator alone.
+			return;
+		}
+		bb_random* rng = bb_random_get(handle, "FreeRandom");
+		if (rng->engine == BB_RANDOM_MT19937) {
+			bb_free(rng->state.mt);
+		}
+		rng->engine = 0;
+	}
+
+	void bb_seed_random(int32_t handle, int32_t seed) {
+		bb_random_seed(bb_random_get(handle, "SeedRandom"), seed);
+	}
+
+	// Uniform from `from` to `to`, both included, in either order. Lemire's multiply and reject: a number of the 2^32 that would make
+	// some results more likely than others is drawn again, so there is no modulo bias. The Blitz engine does what Rand does.
+	int32_t bb_random_int(int32_t handle, int32_t from, int32_t to) {
+		bb_random* rng = bb_random_get(handle, "SampleRandom");
+		if (to < from) {
+			int32_t t = from;
+			from = to;
+			to = t;
+		}
+		if (rng->engine == BB_RANDOM_BLITZ) {
+			return (int32_t)(bb_blitz_unit(&rng->state.blitz) * (float)(to - from + 1)) + from;
+		}
+		uint32_t span = (uint32_t)to - (uint32_t)from;
+		if (span == UINT32_MAX) {
+			return (int32_t)bb_random_next(rng); // Every Int32.
+		}
+		uint32_t count = span + 1u;
+		uint64_t m = (uint64_t)bb_random_next(rng) * count;
+		if ((uint32_t)m < count) {
+			uint32_t threshold = (0u - count) % count;
+			while ((uint32_t)m < threshold) {
+				m = (uint64_t)bb_random_next(rng) * count;
+			}
+		}
+		return (int32_t)((uint32_t)from + (uint32_t)(m >> 32u));
+	}
+
+	// Uniform from `from` up to `to`, without `to`. The top 24 bits of a draw make a Float in [0, 1) that has every bit of its
+	// mantissa, which is then scaled. Where the scaling rounds up to `to`, the result is the Float just before it. The Blitz engine
+	// does what Rnd does.
+	float bb_random_float(int32_t handle, float from, float to) {
+		bb_random* rng = bb_random_get(handle, "SampleRandom");
+		if (rng->engine == BB_RANDOM_BLITZ) {
+			return bb_blitz_unit(&rng->state.blitz) * (to - from) + from;
+		}
+		float unit = (float)(bb_random_next(rng) >> 8u) * (1.0f / 16777216.0f);
+		float span = to - from;
+		float r = from + unit * span;
+		if ((r == to) && (from != to)) {
+			r = nextafterf(to, from);
+		}
+		return r;
+	}
+
+	// The same with 53 bits from two draws (the first one gives the upper half), for a Double in [0, 1). The Blitz engine has only the
+	// 16 bits of one step of Rnd.
+	double bb_random_double(int32_t handle, double from, double to) {
+		bb_random* rng = bb_random_get(handle, "SampleRandom");
+		double unit;
+		if (rng->engine == BB_RANDOM_BLITZ) {
+			unit = (double)bb_blitz_unit(&rng->state.blitz);
 		} else {
-			return 0;
+			uint64_t hi = bb_random_next(rng);
+			uint64_t lo = bb_random_next(rng);
+			unit = (double)(((hi << 32u) | lo) >> 11u) * (1.0 / 9007199254740992.0);
 		}
-		value = (value << 4u) | (uint64_t)digit;
+		double span = to - from;
+		double r = from + unit * span;
+		if ((r == to) && (from != to)) {
+			r = nextafter(to, from);
+		}
+		return r;
 	}
-	*out = value;
-	return 1;
-}
 
-void bb_set_random_state(int32_t handle, const char* state) {
-	bb_random* rng = bb_random_get(handle, "SetRandomState");
-	const char* text = bb_s(state);
-	size_t length = bb_slen(state);
-	int32_t valid = 0;
-	uint64_t a = 0;
-	uint64_t b = 0;
-	switch (rng->engine) {
-	case BB_RANDOM_MT19937: {
-		uint32_t words[BB_MT_N + 1];
-		uint32_t any = 0;
-		valid = (length == (BB_MT_N + 1) * 8);
-		for (int32_t i = 0; valid && (i <= BB_MT_N); i++) {
-			valid = bb_parse_hex(text + i * 8, 8, &a);
-			words[i] = (uint32_t)a;
-			any |= (i < BB_MT_N) ? words[i] : 0u;
+	// The whole state as hexadecimal digits, which SetRandomState takes back: 16 for PCG32, 32 for xoshiro128**, 8 for Blitz, and
+	// for MT19937 its 624 words and then the index of the next one, 8 digits each (5000).
+	const char* bb_random_state(int32_t handle) {
+		bb_random* rng = bb_random_get(handle, "RandomState");
+		char buf[33];
+		int32_t n;
+		switch (rng->engine) {
+		case BB_RANDOM_MT19937: {
+			char text[(BB_MT_N + 1) * 8 + 1];
+			for (int32_t i = 0; i <= BB_MT_N; i++) {
+				snprintf(text + i * 8, 9, "%08" PRIX32, rng->state.mt[i]);
+			}
+			return bb_copy(text, (size_t)(BB_MT_N + 1) * 8);
 		}
-		valid = valid && (any != 0) && (words[BB_MT_N] <= BB_MT_N);
-		if (valid) {
-			memcpy(rng->state.mt, words, sizeof(words));
+		case BB_RANDOM_XOSHIRO:
+			n = snprintf(buf, sizeof(buf), "%08" PRIX32 "%08" PRIX32 "%08" PRIX32 "%08" PRIX32, rng->state.xoshiro[0], rng->state.xoshiro[1], rng->state.xoshiro[2], rng->state.xoshiro[3]);
+			break;
+		case BB_RANDOM_BLITZ:
+			n = snprintf(buf, sizeof(buf), "%08" PRIX32, (uint32_t)rng->state.blitz);
+			break;
+		default:
+			n = snprintf(buf, sizeof(buf), "%016" PRIX64, rng->state.pcg);
+			break;
 		}
-		break;
+		return bb_copy(buf, (size_t)n);
 	}
-	case BB_RANDOM_XOSHIRO:
-		valid = (length == 32) && bb_parse_hex(text, 16, &a) && bb_parse_hex(text + 16, 16, &b) && ((a | b) != 0);
-		if (valid) {
-			rng->state.xoshiro[0] = (uint32_t)(a >> 32u);
-			rng->state.xoshiro[1] = (uint32_t)a;
-			rng->state.xoshiro[2] = (uint32_t)(b >> 32u);
-			rng->state.xoshiro[3] = (uint32_t)b;
+
+	static int32_t bb_parse_hex(const char* text, size_t length, uint64_t* out) {
+		uint64_t value = 0;
+		for (size_t i = 0; i < length; i++) {
+			char c = text[i];
+			int32_t digit;
+			if ((c >= '0') && (c <= '9')) {
+				digit = c - '0';
+			} else if ((c >= 'A') && (c <= 'F')) {
+				digit = c - 'A' + 10;
+			} else if ((c >= 'a') && (c <= 'f')) {
+				digit = c - 'a' + 10;
+			} else {
+				return 0;
+			}
+			value = (value << 4u) | (uint64_t)digit;
 		}
-		break;
-	case BB_RANDOM_BLITZ:
-		valid = (length == 8) && bb_parse_hex(text, 8, &a) && (a >= 1) && (a < 0x7FFFFFFFu);
-		if (valid) {
-			rng->state.blitz = (int32_t)a;
-		}
-		break;
-	default:
-		valid = (length == 16) && bb_parse_hex(text, 16, &a);
-		if (valid) {
-			rng->state.pcg = a;
-		}
-		break;
+		*out = value;
+		return 1;
 	}
-	if (!valid) {
-		bb_runtime_error("SetRandomState: the state has to be what RandomState gives for a generator of the same engine.");
+
+	void bb_set_random_state(int32_t handle, const char* state) {
+		bb_random* rng = bb_random_get(handle, "SetRandomState");
+		const char* text = bb_s(state);
+		size_t length = bb_slen(state);
+		int32_t valid = 0;
+		uint64_t a = 0;
+		uint64_t b = 0;
+		switch (rng->engine) {
+		case BB_RANDOM_MT19937: {
+			uint32_t words[BB_MT_N + 1];
+			uint32_t any = 0;
+			valid = (length == (BB_MT_N + 1) * 8);
+			for (int32_t i = 0; valid && (i <= BB_MT_N); i++) {
+				valid = bb_parse_hex(text + i * 8, 8, &a);
+				words[i] = (uint32_t)a;
+				any |= (i < BB_MT_N) ? words[i] : 0u;
+			}
+			valid = valid && (any != 0) && (words[BB_MT_N] <= BB_MT_N);
+			if (valid) {
+				memcpy(rng->state.mt, words, sizeof(words));
+			}
+			break;
+		}
+		case BB_RANDOM_XOSHIRO:
+			valid = (length == 32) && bb_parse_hex(text, 16, &a) && bb_parse_hex(text + 16, 16, &b) && ((a | b) != 0);
+			if (valid) {
+				rng->state.xoshiro[0] = (uint32_t)(a >> 32u);
+				rng->state.xoshiro[1] = (uint32_t)a;
+				rng->state.xoshiro[2] = (uint32_t)(b >> 32u);
+				rng->state.xoshiro[3] = (uint32_t)b;
+			}
+			break;
+		case BB_RANDOM_BLITZ:
+			valid = (length == 8) && bb_parse_hex(text, 8, &a) && (a >= 1) && (a < 0x7FFFFFFFu);
+			if (valid) {
+				rng->state.blitz = (int32_t)a;
+			}
+			break;
+		default:
+			valid = (length == 16) && bb_parse_hex(text, 16, &a);
+			if (valid) {
+				rng->state.pcg = a;
+			}
+			break;
+		}
+		if (!valid) {
+			bb_runtime_error("SetRandomState: the state has to be what RandomState gives for a generator of the same engine.");
+		}
 	}
-}
 }

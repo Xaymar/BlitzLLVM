@@ -104,11 +104,11 @@ void bb_affinity_helper(uint32_t index) {
 
 extern "C" {
 
-uint32_t bb_work_threads(uint32_t cores) {
-	int32_t total = (int32_t)(cores / 2 < 8 ? cores / 2 : 8);
+	uint32_t bb_work_threads(uint32_t cores) {
+		int32_t total = (int32_t)(cores / 2 < 8 ? cores / 2 : 8);
 #if defined(BB_TEST_HOOKS)
-	total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
+		total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
 #endif
-	return total < 1 ? 1u : (total > 16 ? 16u : (uint32_t)total);
-}
+		return total < 1 ? 1u : (total > 16 ? 16u : (uint32_t)total);
+	}
 }

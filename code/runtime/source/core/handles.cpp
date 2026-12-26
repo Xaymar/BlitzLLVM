@@ -7,57 +7,57 @@
 
 extern "C" {
 
-extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+	extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
-void bb_handle_free(bb_handle_header* handle) {
-	if (!handle || (handle->flags & BB_HANDLE_FREED)) {
-		return;
+	void bb_handle_free(bb_handle_header* handle) {
+		if (!handle || (handle->flags & BB_HANDLE_FREED)) {
+			return;
+		}
+		handle->flags |= BB_HANDLE_FREED;
+		if (handle->flags == BB_HANDLE_FREED) {
+			handle->release(handle);
+		}
 	}
-	handle->flags |= BB_HANDLE_FREED;
-	if (handle->flags == BB_HANDLE_FREED) {
+
+	void bb_handle_hold(bb_handle_header* handle) {
+		if (handle) {
+			handle->flags += BB_HANDLE_HOLDER;
+		}
+	}
+
+	void bb_handle_drop(bb_handle_header* handle) {
+		if (!handle || (handle->flags < BB_HANDLE_HOLDER)) {
+			return;
+		}
+		handle->flags -= BB_HANDLE_HOLDER;
+		if (handle->flags == BB_HANDLE_FREED) {
+			handle->release(handle);
+		}
+	}
+
+	void bb_handle_drop_array(bb_handle_header** elements, int64_t count) {
+		for (int64_t i = 0; i < count; i++) {
+			bb_handle_header* held = elements[i];
+			elements[i] = NULL;
+			bb_handle_drop(held);
+		}
+	}
+
+	bb_handle_header* bb_handle_alive(bb_handle_header* handle) {
+		return (handle && (handle->flags & BB_HANDLE_FREED)) ? NULL : handle;
+	}
+
+	void bb_handle_unheld(bb_handle_header* handle) {
 		handle->release(handle);
 	}
-}
 
-void bb_handle_hold(bb_handle_header* handle) {
-	if (handle) {
-		handle->flags += BB_HANDLE_HOLDER;
+	void bb_handle_fail(const bb_handle_header* handle, const char* what, const char* kind) {
+		char message[256];
+		if (!handle) {
+			snprintf(message, sizeof(message), "%s: the %s is Null.", what, kind);
+		} else {
+			snprintf(message, sizeof(message), "%s: the %s was freed.", what, handle->kind ? handle->kind : kind);
+		}
+		bb_runtime_error(message);
 	}
-}
-
-void bb_handle_drop(bb_handle_header* handle) {
-	if (!handle || (handle->flags < BB_HANDLE_HOLDER)) {
-		return;
-	}
-	handle->flags -= BB_HANDLE_HOLDER;
-	if (handle->flags == BB_HANDLE_FREED) {
-		handle->release(handle);
-	}
-}
-
-void bb_handle_drop_array(bb_handle_header** elements, int64_t count) {
-	for (int64_t i = 0; i < count; i++) {
-		bb_handle_header* held = elements[i];
-		elements[i] = NULL;
-		bb_handle_drop(held);
-	}
-}
-
-bb_handle_header* bb_handle_alive(bb_handle_header* handle) {
-	return (handle && (handle->flags & BB_HANDLE_FREED)) ? NULL : handle;
-}
-
-void bb_handle_unheld(bb_handle_header* handle) {
-	handle->release(handle);
-}
-
-void bb_handle_fail(const bb_handle_header* handle, const char* what, const char* kind) {
-	char message[256];
-	if (!handle) {
-		snprintf(message, sizeof(message), "%s: the %s is Null.", what, kind);
-	} else {
-		snprintf(message, sizeof(message), "%s: the %s was freed.", what, handle->kind ? handle->kind : kind);
-	}
-	bb_runtime_error(message);
-}
 }

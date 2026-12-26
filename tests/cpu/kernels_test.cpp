@@ -21,84 +21,42 @@
 
 extern "C" {
 
-int32_t bb_is_debug(void) {
-	return 0;
-}
-
-static int32_t failures = 0;
-
-static void test_swap_rb(int32_t tier) {
-	enum { MAX = 70 };
-
-	static uint8_t source[MAX * 4 + 64];
-	static uint8_t expected[MAX * 4 + 64];
-	static uint8_t actual[MAX * 4 + 64];
-	uint32_t seed = 12345u;
-	for (size_t i = 0; i < sizeof(source); i++) {
-		seed = seed * 1664525u + 1013904223u;
-		source[i] = (uint8_t)(seed >> 24);
+	int32_t bb_is_debug(void) {
+		return 0;
 	}
-	for (int32_t keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
-		for (size_t offset = 0; offset < 32; offset++) {
-			for (size_t count = 0; count <= MAX; count++) {
-				memset(expected, 0xA5, sizeof(expected));
-				memset(actual, 0xA5, sizeof(actual));
-				bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
-				bb_kernel_swap_rb_with(tier, actual + offset, source + offset, count, keep_alpha);
-				if (memcmp(expected, actual, sizeof(expected)) != 0) {
-					fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs (or wrote outside of the pixels)\n", tier, keep_alpha, offset, count);
-					failures++;
-					return;
-				}
-				// In place.
-				memcpy(actual, source, sizeof(actual));
-				bb_kernel_swap_rb_with(tier, actual + offset, actual + offset, count, keep_alpha);
-				memcpy(expected, source, sizeof(expected));
-				bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
-				if (memcmp(expected, actual, sizeof(expected)) != 0) {
-					fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs in place\n", tier, keep_alpha, offset, count);
-					failures++;
-					return;
-				}
-			}
-		}
-	}
-}
 
-// bb_kernel_find against the scalar version: texts of few letters (so that matches and near matches are everywhere), every length of find
-// up to past the text, searched at every offset, and find at the very end of the text, where a load past it would be noticed by ASan.
-static void test_find(int32_t tier) {
-	enum { MAX = 80 };
+	static int32_t failures = 0;
 
-	static char text[MAX + 64];
-	static char find[MAX + 2];
-	uint32_t seed = 777u;
-	for (int32_t round = 0; round < 40; round++) {
-		for (size_t i = 0; i < sizeof(text); i++) {
+	static void test_swap_rb(int32_t tier) {
+		enum { MAX = 70 };
+
+		static uint8_t source[MAX * 4 + 64];
+		static uint8_t expected[MAX * 4 + 64];
+		static uint8_t actual[MAX * 4 + 64];
+		uint32_t seed = 12345u;
+		for (size_t i = 0; i < sizeof(source); i++) {
 			seed = seed * 1664525u + 1013904223u;
-			text[i] = (char)("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
+			source[i] = (uint8_t)(seed >> 24);
 		}
-		for (size_t length = 0; length <= MAX; length++) {
-			for (size_t find_length = 0; find_length <= 20 && find_length <= length + 1; find_length++) {
-				for (int32_t from_text = 0; from_text <= 1; from_text++) {
-					if (from_text && find_length <= length) {
-						// A piece of the text, so that it is found, often only at the end.
-						seed = seed * 1664525u + 1013904223u;
-						memcpy(find, text + (length - find_length) - ((seed >> 24) % (length - find_length + 1)), find_length);
-					} else {
-						for (size_t i = 0; i < find_length; i++) {
-							seed = seed * 1664525u + 1013904223u;
-							find[i] = (char)("ab"[(seed >> 24) % 2]);
-						}
+		for (int32_t keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
+			for (size_t offset = 0; offset < 32; offset++) {
+				for (size_t count = 0; count <= MAX; count++) {
+					memset(expected, 0xA5, sizeof(expected));
+					memset(actual, 0xA5, sizeof(actual));
+					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
+					bb_kernel_swap_rb_with(tier, actual + offset, source + offset, count, keep_alpha);
+					if (memcmp(expected, actual, sizeof(expected)) != 0) {
+						fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs (or wrote outside of the pixels)\n", tier, keep_alpha, offset, count);
+						failures++;
+						return;
 					}
-					// At the end of a heap block of exactly the length, so that a read past it is caught.
-					char* exact = (char*)malloc(length ? length : 1);
-					memcpy(exact, text, length);
-					size_t expected = bb_kernel_find_with(BB_KERNEL_SCALAR, exact, length, find, find_length);
-					size_t actual = bb_kernel_find_with(tier, exact, length, find, find_length);
-					free(exact);
-					if (expected != actual) {
-						fprintf(stderr, "find tier %d length %zu find_length %zu: %zu instead of %zu\n", tier, length, find_length, actual, expected);
+					// In place.
+					memcpy(actual, source, sizeof(actual));
+					bb_kernel_swap_rb_with(tier, actual + offset, actual + offset, count, keep_alpha);
+					memcpy(expected, source, sizeof(expected));
+					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
+					if (memcmp(expected, actual, sizeof(expected)) != 0) {
+						fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs in place\n", tier, keep_alpha, offset, count);
 						failures++;
 						return;
 					}
@@ -106,46 +64,89 @@ static void test_find(int32_t tier) {
 			}
 		}
 	}
-	// The scalar version itself, on a few texts.
-	if ((bb_kernel_find_with(BB_KERNEL_SCALAR, "hello world", 11, "world", 5) != 6) || (bb_kernel_find_with(BB_KERNEL_SCALAR, "abc", 3, "", 0) != 0) || (bb_kernel_find_with(BB_KERNEL_SCALAR, "abc", 3, "abcd", 4) != BB_KERNEL_NOT_FOUND)) {
-		fprintf(stderr, "find scalar is wrong\n");
-		failures++;
-	}
-}
 
-// bb_kernel_ascii_case against toupper/tolower of the C locale: every byte value, lengths around the vector widths, every offset, in
-// place and from another buffer, and whether it answers that all bytes were ASCII.
-static void test_ascii_case(int32_t tier) {
-	enum { MAX = 80 };
+	// bb_kernel_find against the scalar version: texts of few letters (so that matches and near matches are everywhere), every length of find
+	// up to past the text, searched at every offset, and find at the very end of the text, where a load past it would be noticed by ASan.
+	static void test_find(int32_t tier) {
+		enum { MAX = 80 };
 
-	static char source[MAX + 64];
-	static char expected[MAX + 64];
-	static char actual[MAX + 64];
-	for (int32_t upper = 0; upper <= 1; upper++) {
-		for (int32_t round = 0; round < 8; round++) {
-			for (size_t i = 0; i < sizeof(source); i++) {
-				// All 256 byte values over the rounds; every other round ASCII only, so that the answer is 1 too.
-				source[i] = (char)((round & 1) ? (i * 7 + (size_t)round * 64) : (32 + (i * 13 + (size_t)round) % 95));
+		static char text[MAX + 64];
+		static char find[MAX + 2];
+		uint32_t seed = 777u;
+		for (int32_t round = 0; round < 40; round++) {
+			for (size_t i = 0; i < sizeof(text); i++) {
+				seed = seed * 1664525u + 1013904223u;
+				text[i] = (char)("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
 			}
-			for (size_t c = 0; c < sizeof(source); c++) {
-				uint8_t b = (uint8_t)source[c];
-				expected[c] = (char)(upper ? toupper(b) : tolower(b));
-			}
-			for (size_t offset = 0; offset < 32; offset++) {
-				for (size_t count = 0; count + offset <= MAX + 32; count++) {
-					int32_t ascii = 1;
-					for (size_t c = offset; c < offset + count; c++) {
-						ascii &= !((uint8_t)source[c] & 0x80);
+			for (size_t length = 0; length <= MAX; length++) {
+				for (size_t find_length = 0; find_length <= 20 && find_length <= length + 1; find_length++) {
+					for (int32_t from_text = 0; from_text <= 1; from_text++) {
+						if (from_text && find_length <= length) {
+							// A piece of the text, so that it is found, often only at the end.
+							seed = seed * 1664525u + 1013904223u;
+							memcpy(find, text + (length - find_length) - ((seed >> 24) % (length - find_length + 1)), find_length);
+						} else {
+							for (size_t i = 0; i < find_length; i++) {
+								seed = seed * 1664525u + 1013904223u;
+								find[i] = (char)("ab"[(seed >> 24) % 2]);
+							}
+						}
+						// At the end of a heap block of exactly the length, so that a read past it is caught.
+						char* exact = (char*)malloc(length ? length : 1);
+						memcpy(exact, text, length);
+						size_t expected = bb_kernel_find_with(BB_KERNEL_SCALAR, exact, length, find, find_length);
+						size_t actual = bb_kernel_find_with(tier, exact, length, find, find_length);
+						free(exact);
+						if (expected != actual) {
+							fprintf(stderr, "find tier %d length %zu find_length %zu: %zu instead of %zu\n", tier, length, find_length, actual, expected);
+							failures++;
+							return;
+						}
 					}
-					for (int32_t in_place = 0; in_place <= 1; in_place++) {
-						memcpy(actual, source, sizeof(actual));
-						int32_t answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
-						for (size_t c = 0; c < sizeof(actual); c++) {
-							char want = ((c >= offset) && (c < offset + count)) ? expected[c] : source[c];
-							if ((actual[c] != want) || (answer != ascii)) {
-								fprintf(stderr, "ascii_case tier %d upper %d offset %zu count %zu in place %d: byte %zu or answer %d differs\n", tier, upper, offset, count, in_place, c, answer);
-								failures++;
-								return;
+				}
+			}
+		}
+		// The scalar version itself, on a few texts.
+		if ((bb_kernel_find_with(BB_KERNEL_SCALAR, "hello world", 11, "world", 5) != 6) || (bb_kernel_find_with(BB_KERNEL_SCALAR, "abc", 3, "", 0) != 0) || (bb_kernel_find_with(BB_KERNEL_SCALAR, "abc", 3, "abcd", 4) != BB_KERNEL_NOT_FOUND)) {
+			fprintf(stderr, "find scalar is wrong\n");
+			failures++;
+		}
+	}
+
+	// bb_kernel_ascii_case against toupper/tolower of the C locale: every byte value, lengths around the vector widths, every offset, in
+	// place and from another buffer, and whether it answers that all bytes were ASCII.
+	static void test_ascii_case(int32_t tier) {
+		enum { MAX = 80 };
+
+		static char source[MAX + 64];
+		static char expected[MAX + 64];
+		static char actual[MAX + 64];
+		for (int32_t upper = 0; upper <= 1; upper++) {
+			for (int32_t round = 0; round < 8; round++) {
+				for (size_t i = 0; i < sizeof(source); i++) {
+					// All 256 byte values over the rounds; every other round ASCII only, so that the answer is 1 too.
+					source[i] = (char)((round & 1) ? (i * 7 + (size_t)round * 64) : (32 + (i * 13 + (size_t)round) % 95));
+				}
+				for (size_t c = 0; c < sizeof(source); c++) {
+					uint8_t b = (uint8_t)source[c];
+					expected[c] = (char)(upper ? toupper(b) : tolower(b));
+				}
+				for (size_t offset = 0; offset < 32; offset++) {
+					for (size_t count = 0; count + offset <= MAX + 32; count++) {
+						int32_t ascii = 1;
+						for (size_t c = offset; c < offset + count; c++) {
+							ascii &= !((uint8_t)source[c] & 0x80);
+						}
+						for (int32_t in_place = 0; in_place <= 1; in_place++) {
+							memcpy(actual, source, sizeof(actual));
+							int32_t answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
+							for (size_t c = 0; c < sizeof(actual); c++) {
+								char want = ((c >= offset) && (c < offset + count)) ? expected[c] : source[c];
+								if ((actual[c] != want) || (answer != ascii)) {
+									fprintf(stderr, "ascii_case tier %d upper %d offset %zu count %zu in place %d: byte %zu or answer %d differs\n", tier, upper, offset, count, in_place, c, answer);
+									failures++;
+									return;
+								}
 							}
 						}
 					}
@@ -153,7 +154,6 @@ static void test_ascii_case(int32_t tier) {
 			}
 		}
 	}
-}
 }
 
 int main(void) {

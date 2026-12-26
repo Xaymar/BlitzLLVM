@@ -18,82 +18,82 @@
 
 extern "C" {
 
-// What core/objects.cpp needs from the rest of the runtime.
-void* bb_calloc(size_t count, size_t size) {
-	return calloc(count, size);
-}
-
-void* bb_realloc(void* ptr, size_t size) {
-	return realloc(ptr, size);
-}
-
-void bb_free(void* ptr) {
-	free(ptr);
-}
-
-int32_t bb_is_debug(void) {
-	return 0;
-}
-
-void bb_log_text(const char* text) {
-	(void)text;
-}
-
-void bb_str_free(const char* s) {
-	(void)s;
-}
-
-const char* bb_str_from_i64(int64_t v) {
-	(void)v;
-	return "";
-}
-
-const char* bb_str_from_f64(double v) {
-	(void)v;
-	return "";
-}
-
-int32_t bb_str_to_i32(const char* s) {
-	(void)s;
-	return 0;
-}
-
-double bb_str_to_f64(const char* s) {
-	(void)s;
-	return 0;
-}
-
-void bb_handle_drop_array(bb_handle_header** elements, int64_t count) {
-	(void)elements;
-	(void)count;
-}
-
-static const char* error_message = NULL;
-
-__attribute__((noreturn)) void bb_runtime_error(const char* message) {
-	error_message = message;
-	printf("runtime error: %s\n", message);
-	exit(2);
-}
-
-static int32_t failures = 0;
-
-static void check(int32_t ok, const char* what) {
-	if (!ok) {
-		printf("FAIL: %s\n", what);
-		failures++;
+	// What core/objects.cpp needs from the rest of the runtime.
+	void* bb_calloc(size_t count, size_t size) {
+		return calloc(count, size);
 	}
-}
 
-static bb_list things;
-static bb_list others;
-static bb_list large;
+	void* bb_realloc(void* ptr, size_t size) {
+		return realloc(ptr, size);
+	}
+
+	void bb_free(void* ptr) {
+		free(ptr);
+	}
+
+	int32_t bb_is_debug(void) {
+		return 0;
+	}
+
+	void bb_log_text(const char* text) {
+		(void)text;
+	}
+
+	void bb_str_free(const char* s) {
+		(void)s;
+	}
+
+	const char* bb_str_from_i64(int64_t v) {
+		(void)v;
+		return "";
+	}
+
+	const char* bb_str_from_f64(double v) {
+		(void)v;
+		return "";
+	}
+
+	int32_t bb_str_to_i32(const char* s) {
+		(void)s;
+		return 0;
+	}
+
+	double bb_str_to_f64(const char* s) {
+		(void)s;
+		return 0;
+	}
+
+	void bb_handle_drop_array(bb_handle_header** elements, int64_t count) {
+		(void)elements;
+		(void)count;
+	}
+
+	static const char* error_message = NULL;
+
+	__attribute__((noreturn)) void bb_runtime_error(const char* message) {
+		error_message = message;
+		printf("runtime error: %s\n", message);
+		exit(2);
+	}
+
+	static int32_t failures = 0;
+
+	static void check(int32_t ok, const char* what) {
+		if (!ok) {
+			printf("FAIL: %s\n", what);
+			failures++;
+		}
+	}
+
+	static bb_list things;
+	static bb_list others;
+	static bb_list large;
 
 #define THING_SIZE ((int64_t)sizeof(bb_object) + 40) // 64 bytes
 
-static bb_object* make(bb_list* list, int64_t size) {
-	return (bb_object*)bb_object_new(size, list);
-}
+	static bb_object* make(bb_list* list, int64_t size) {
+		return (bb_object*)bb_object_new(size, list);
+	}
 }
 
 int main(void) {
