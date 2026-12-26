@@ -45,7 +45,7 @@ namespace blitzllvm::runtime::scene {
 
 	// Shared state
 	extern buffer<surface*> surface_table;
-	extern vector3 tformed;
+	extern float32_vector3_t tformed;
 
 	// Shared functions
 	float rad(float degrees);
@@ -57,26 +57,26 @@ namespace blitzllvm::runtime::scene {
 	int32_t surface_handle(surface* s);
 	float clamp255(float v);
 	float clamp255_8bit(float v); // clamp255, cut to whole steps in compatibility mode like the original.
-	matrix3x3 rotation_matrix(vector3 rotation);
-	matrix4x4 local_matrix(entity const & e);
+	float32_matrix3x3_t rotation_matrix(float32_vector3_t rotation);
+	float32_matrix4x4_t local_matrix(entity const & e);
 	/** Whether local_matrix of the entity is between where it was captured and where it is (see CaptureWorld), and so changes with the tween. */
 	bool local_tweened(entity const & e);
 	/** The local matrix of a rotation matrix (columns), a position and a scale, the way local_matrix makes it. */
-	matrix4x4 compose_local(matrix3x3 const & r, vector3 position, vector3 scale);
+	float32_matrix4x4_t compose_local(float32_matrix3x3_t const & r, float32_vector3_t position, float32_vector3_t scale);
 	/** The turn of the entity in the world, like the original's getWorldRotation: the turns of its parents and its own. */
-	quaternion world_turn(int32_t handle);
+	float32_quaternion_t world_turn(int32_t handle);
 	/** Turns the entity so that its turn in the world is q, like the original's setWorldRotation. */
-	void set_world_turn(entity& e, quaternion q);
+	void set_world_turn(entity& e, float32_quaternion_t q);
 	/** The matrix of the entity's rotation (turn::matrix), kept until the rotation changes. */
-	matrix3x3 const & entity_rotation(int32_t handle, entity const & e);
+	float32_matrix3x3_t const & entity_rotation(int32_t handle, entity const & e);
 	/** EntityPitch (axis 0), EntityYaw (1) or EntityRoll (2) of the entity's own rotation, kept with that matrix until it changes. */
 	float entity_local_angle(int32_t handle, entity const & e, int32_t axis);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
-	matrix4x4 const & world_matrix_of(int32_t handle, matrix4x4& scratch);
-	matrix4x4 parent_matrix(entity const & e);
-	vector3 world_to_local_point(entity const & e, vector3 world);
-	void length_normalize(vector3& v);
+	float32_matrix4x4_t const & world_matrix_of(int32_t handle, float32_matrix4x4_t& scratch);
+	float32_matrix4x4_t parent_matrix(entity const & e);
+	float32_vector3_t world_to_local_point(entity const & e, float32_vector3_t world);
+	void length_normalize(float32_vector3_t& v);
 	int32_t new_surface(int32_t mesh_handle);
 	surface* surface_of(int32_t handle);
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v);

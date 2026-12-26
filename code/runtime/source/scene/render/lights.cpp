@@ -20,11 +20,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	std::array<uint64_t, max_lights> light_channels; // The light channels of the lights that were collected.
@@ -35,7 +35,7 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		light_channels[c->count] = light.light_channel;
-		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
+		float32_matrix4x4_t m = blitzllvm::runtime::world_matrix(handle);
 		float* position = c->data->light_position[c->count].data();
 		float* color = c->data->light_color[c->count].data();
 		if (light.light.type == blitzllvm::runtime::light_type::DIRECTIONAL) {
@@ -118,7 +118,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// How much a light does to a sphere (relative to the camera) at most: its brightness times its attenuation (range over
 	// distance, like the shader) at the closest point of the sphere. A direction reaches everything.
-	static inline float light_effect(const float* light, float weight, vector3 const & center, float radius) {
+	static inline float light_effect(const float* light, float weight, float32_vector3_t const & center, float radius) {
 		if (light[3] <= 0) {
 			return weight;
 		}
@@ -135,7 +135,7 @@ namespace blitzllvm::runtime::gfx {
 	// The places of the (at most) eight lights that do the most to a sphere, in the order of the table: from the lights of the
 	// subset (all of them if it is null). Returns how many there are. The same lights are chosen from a subset that has all that
 	// could be chosen, which is what makes the cells of light_grid exact.
-	static uint32_t rate_lights(const uint8_t* subset, uint32_t subset_count, vector3 const & center, float radius, uint32_t* places) {
+	static uint32_t rate_lights(const uint8_t* subset, uint32_t subset_count, float32_vector3_t const & center, float radius, uint32_t* places) {
 		std::array<float, draw_lights> effects;
 		uint32_t found = 0;
 		for (uint32_t n = 0; n < subset_count; n++) {
@@ -171,12 +171,12 @@ namespace blitzllvm::runtime::gfx {
 		float sy;
 		float near_plane;
 		float log_range;
-		std::array<vector3, 3> axes; // Right, up and forward of the camera.
+		std::array<float32_vector3_t, 3> axes; // Right, up and forward of the camera.
 		std::array<bool, 64> built;
 		std::array<uint32_t, 64> counts;
 		std::array<std::array<uint8_t, max_lights>, 64> lists;
-		std::array<vector3, 64> lo;
-		std::array<vector3, 64> hi;
+		std::array<float32_vector3_t, 64> lo;
+		std::array<float32_vector3_t, 64> hi;
 	};
 
 	static light_grid grid;
@@ -193,7 +193,7 @@ namespace blitzllvm::runtime::gfx {
 		grid.near_plane = cam.cam->cam_near;
 		grid.log_range = logf(cam.cam->cam_far / cam.cam->cam_near);
 		for (uint32_t axis = 0; axis < 3; axis++) {
-			grid.axes[axis] = vector3::from(data.camera[axis][0].data());
+			grid.axes[axis] = float32_vector3_t::from(data.camera[axis][0].data());
 		}
 		memset(grid.built.data(), 0, sizeof(grid.built));
 	}
@@ -203,11 +203,11 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t ui = cell & 3;
 		uint32_t vi = (cell >> 2) & 3;
 		uint32_t zi = cell >> 4;
-		vector2 z = {grid.near_plane * expf(grid.log_range * static_cast<float>(zi) / 4.0f), grid.near_plane * expf(grid.log_range * static_cast<float>(zi + 1) / 4.0f)};
-		vector2 u = {static_cast<float>(ui) * 0.5f - 1.0f, static_cast<float>(ui + 1) * 0.5f - 1.0f};
-		vector2 v = {static_cast<float>(vi) * 0.5f - 1.0f, static_cast<float>(vi + 1) * 0.5f - 1.0f};
-		vector3& lo = grid.lo[cell];
-		vector3& hi = grid.hi[cell];
+		float32_vector2_t z = {grid.near_plane * expf(grid.log_range * static_cast<float>(zi) / 4.0f), grid.near_plane * expf(grid.log_range * static_cast<float>(zi + 1) / 4.0f)};
+		float32_vector2_t u = {static_cast<float>(ui) * 0.5f - 1.0f, static_cast<float>(ui + 1) * 0.5f - 1.0f};
+		float32_vector2_t v = {static_cast<float>(vi) * 0.5f - 1.0f, static_cast<float>(vi + 1) * 0.5f - 1.0f};
+		float32_vector3_t& lo = grid.lo[cell];
+		float32_vector3_t& hi = grid.hi[cell];
 		for (uint32_t k = 0; k < 3; k++) {
 			lo[k] = 1e30f;
 			hi[k] = -1e30f;
@@ -262,8 +262,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The cell that a sphere (relative to the camera) is completely in, or false if it is not in one.
-	static bool grid_cell_of(vector3 const & center, float radius, uint32_t& cell) {
-		vector3 c;
+	static bool grid_cell_of(float32_vector3_t const & center, float radius, uint32_t& cell) {
+		float32_vector3_t c;
 		for (uint32_t axis = 0; axis < 3; axis++) {
 			c[axis] = center[0] * grid.axes[axis][0] + center[1] * grid.axes[axis][1] + center[2] * grid.axes[axis][2];
 		}
@@ -292,7 +292,7 @@ namespace blitzllvm::runtime::gfx {
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
-	void choose_lights(float* out, bool have_sphere, vector3 const & center, float radius, uint64_t channel) {
+	void choose_lights(float* out, bool have_sphere, float32_vector3_t const & center, float radius, uint64_t channel) {
 		std::array<uint32_t, draw_lights> places;
 		if (!lights_all_share(channel)) {
 			// Only the lights that share a channel with the entity count, and they are picked as if there were no others.

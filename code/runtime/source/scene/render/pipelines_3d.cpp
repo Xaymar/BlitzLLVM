@@ -23,11 +23,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
@@ -92,7 +92,7 @@ namespace blitzllvm::runtime::gfx {
 		// The float targets of CreateTexture with a format are not limited either: half floats to the largest half float, floats of 32 bits to a large float.
 		const bool wide = is_float_format(color_format);
 		const float most = ((color_format == blitzllvm::runtime::rhi::format::rgba16f) || (color_format == blitzllvm::runtime::rhi::format::rg16f) || (color_format == blitzllvm::runtime::rhi::format::r16f)) ? 65504.0f : 1.0e30f;
-		const vector2 limits = {wide ? -most : 0.0f, wide ? most : 1.0f};
+		const float32_vector2_t limits = {wide ? -most : 0.0f, wide ? most : 1.0f};
 		// Only a target of 8 bits per color or less is dithered here (the packed buffers of 16, 15 and 12 bits by a step of their own, see below):
 		// deeper buffers keep what the shader makes, and the picture that is shown dithers when it turns them into 8 bits (see apply_gamma).
 		k.dither = dither_pipelines() && ((color_format == blitzllvm::runtime::rhi::format::rgba8) || packed_layout_of(color_format));
@@ -768,7 +768,7 @@ namespace blitzllvm::runtime::gfx {
 	static std::map<std::pair<blitzllvm::runtime::rhi::format, uint8_t>, blitzllvm::runtime::rhi::pipeline> masked_clears;
 
 	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
-	void masked_clear(vector4 const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format) {
+	void masked_clear(float32_vector4_t const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format) {
 		using namespace blitzllvm::runtime::rhi;
 		pipeline& made = masked_clears[{format, channels}];
 		if (!made) {

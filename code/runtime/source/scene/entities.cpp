@@ -52,7 +52,7 @@ namespace blitzllvm::runtime {
 	bool body_touch_tracking = false;
 	buffer<int32_t> body_touched_list;
 	buffer<uint8_t> body_touched_flags;
-	vector3 ambient_light = {0.5f, 0.5f, 0.5f};
+	float32_vector3_t ambient_light = {0.5f, 0.5f, 0.5f};
 	float render_tween = 1.0f;
 	bool entity_overrides = false;
 
@@ -146,22 +146,22 @@ namespace blitzllvm::runtime::scene {
 		uint64_t parent_stamp = 0;
 		int32_t parent = 0;
 		entity_state made_of = {};
-		alignas(64) matrix4x4 world = {};
+		alignas(64) float32_matrix4x4_t world = {};
 		// The matrix of the turn rotation_of, for MoveEntity as well as for world, and the angles EntityPitch, EntityYaw and EntityRoll
 		// read back from that turn (NaN until one is asked for). An entry starts with the identity turn and its matrix (turn::matrix of
 		// it gives exactly these floats), so it never holds a matrix that was not made of rotation_of.
-		alignas(64) quaternion rotation_of = quaternion::identity();
-		matrix3x3 rotation = {
+		alignas(64) float32_quaternion_t rotation_of = float32_quaternion_t::identity();
+		float32_matrix3x3_t rotation = {
 			{1, 0, 0, 0, 1, 0, 0, 0, 1}
 		};
-		vector3 angles = {NAN, NAN, NAN};
+		float32_vector3_t angles = {NAN, NAN, NAN};
 	};
 
 	static_assert(sizeof(transform_cache) == 192, "three cache lines");
 	static buffer<transform_cache, 64> transforms; // Starts on a cache line, so every entry has its lines to itself.
 	static uint64_t transform_stamps = 0;
 	buffer<surface*> surface_table;
-	vector3 tformed = {0, 0, 0};
+	float32_vector3_t tformed = {0, 0, 0};
 
 	float rad(float degrees) {
 		return degrees * (pi / 180.0f);
@@ -503,7 +503,7 @@ namespace blitzllvm::runtime::scene {
 		if (!global) {
 			return e->position[axis];
 		}
-		matrix4x4 scratch;
+		float32_matrix4x4_t scratch;
 		return world_matrix_of(handle, scratch)[12 + axis];
 	}
 
@@ -513,7 +513,7 @@ namespace blitzllvm::runtime::scene {
 		if (!global) {
 			return entity_local_angle(handle, *e, axis);
 		}
-		quaternion q = world_turn(handle);
+		float32_quaternion_t q = world_turn(handle);
 		return axis == 0 ? turn::pitch_of(q) : (axis == 1 ? turn::yaw_of(q) : turn::roll_of(q));
 	}
 
@@ -801,7 +801,7 @@ blitzllvm::runtime::cull_record& blitzllvm::runtime::cull_record_of(int32_t hand
 	return cull_records[static_cast<uint32_t>(handle) - 1];
 }
 
-matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int32_t handle, entity const & e) {
+float32_matrix3x3_t const & blitzllvm::runtime::scene::entity_rotation(int32_t handle, entity const & e) {
 	transform_cache& c = transforms[static_cast<uint32_t>(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		c.rotation = turn::matrix(e.rotation);
@@ -824,36 +824,36 @@ float blitzllvm::runtime::scene::entity_local_angle(int32_t handle, entity const
 	return angle;
 }
 
-quaternion blitzllvm::runtime::scene::world_turn(int32_t handle) {
+float32_quaternion_t blitzllvm::runtime::scene::world_turn(int32_t handle) {
 	entity* e = get_entity(handle);
 	if (!e) {
-		return quaternion::identity();
+		return float32_quaternion_t::identity();
 	}
 	return e->parent ? turn::product(world_turn(e->parent), e->rotation) : e->rotation;
 }
 
-void blitzllvm::runtime::scene::set_world_turn(entity& e, quaternion q) {
+void blitzllvm::runtime::scene::set_world_turn(entity& e, float32_quaternion_t q) {
 	e.rotation = turn::normalized(e.parent ? turn::product(turn::inverse(world_turn(e.parent)), q) : q);
 }
 
 namespace blitzllvm::runtime::scene::entities {
 	// The world matrix of an entity, from the cache if nothing it is made of changed. stamp is that of the matrix, or 0 if it can't be
 	// kept (the entity or one of its parents is between two captures, see local_tweened); then the matrix is in scratch.
-	static matrix4x4 const & cached_world(int32_t handle, uint64_t& stamp, matrix4x4& scratch) {
+	static float32_matrix4x4_t const & cached_world(int32_t handle, uint64_t& stamp, float32_matrix4x4_t& scratch) {
 		entity* e = get_entity(handle);
 		stamp = 0;
 		if (!e) {
-			scratch = matrix4x4::identity();
+			scratch = float32_matrix4x4_t::identity();
 			return scratch;
 		}
 		uint64_t parent_stamp = 0;
-		matrix4x4 const * parent = nullptr;
-		matrix4x4 parent_scratch;
+		float32_matrix4x4_t const * parent = nullptr;
+		float32_matrix4x4_t parent_scratch;
 		if (e->parent) {
 			parent = &cached_world(e->parent, parent_stamp, parent_scratch);
 		}
 		if (local_tweened(*e)) {
-			matrix4x4 local = local_matrix(*e);
+			float32_matrix4x4_t local = local_matrix(*e);
 			scratch = parent ? *parent * local : local;
 			return scratch;
 		}
@@ -863,8 +863,8 @@ namespace blitzllvm::runtime::scene::entities {
 			stamp = c.stamp;
 			return c.world;
 		}
-		matrix4x4 local = compose_local(entity_rotation(handle, *e), e->position, e->scale);
-		matrix4x4& out = keepable ? c.world : scratch;
+		float32_matrix4x4_t local = compose_local(entity_rotation(handle, *e), e->position, e->scale);
+		float32_matrix4x4_t& out = keepable ? c.world : scratch;
 		out = parent ? *parent * local : local;
 		if (keepable) {
 			c.parent = e->parent;
@@ -878,13 +878,13 @@ namespace blitzllvm::runtime::scene::entities {
 
 using namespace blitzllvm::runtime::scene::entities;
 
-matrix4x4 blitzllvm::runtime::world_matrix(int32_t handle) {
+float32_matrix4x4_t blitzllvm::runtime::world_matrix(int32_t handle) {
 	uint64_t stamp;
-	matrix4x4 scratch;
+	float32_matrix4x4_t scratch;
 	return cached_world(handle, stamp, scratch);
 }
 
-matrix4x4 const & blitzllvm::runtime::scene::world_matrix_of(int32_t handle, matrix4x4& scratch) {
+float32_matrix4x4_t const & blitzllvm::runtime::scene::world_matrix_of(int32_t handle, float32_matrix4x4_t& scratch) {
 	uint64_t stamp;
 	return cached_world(handle, stamp, scratch);
 }
@@ -1200,7 +1200,7 @@ extern "C" {
 		if (!get_entity(handle)) {
 			return 0;
 		}
-		matrix4x4 world = world_matrix(handle);
+		float32_matrix4x4_t world = world_matrix(handle);
 		memcpy(matrix, world.data(), sizeof(world));
 		return 1;
 	}
@@ -1266,9 +1266,9 @@ extern "C" {
 				}
 			}
 		}
-		matrix4x4 world = world_matrix(handle);
-		quaternion world_rotation = world_turn(handle);
-		vector3 world_scale = e->scale;
+		float32_matrix4x4_t world = world_matrix(handle);
+		float32_quaternion_t world_rotation = world_turn(handle);
+		float32_vector3_t world_scale = e->scale;
 		for (int32_t p = e->parent; p;) {
 			entity* old_parent = get_entity(p);
 			if (!old_parent) {
@@ -1303,7 +1303,7 @@ extern "C" {
 	}
 
 	BB_ENTITY_COMMAND(void, bb_position_entity, "PositionEntity", (float x, float y, float z, int32_t global), (x, y, z, global)) {
-		vector3 p = {x, y, z};
+		float32_vector3_t p = {x, y, z};
 		if (physics_bodies_exist) {
 			physics_entity_placed(handle);
 		}
@@ -1316,7 +1316,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND(void, bb_translate_entity, "TranslateEntity", (float x, float y, float z, int32_t global), (x, y, z, global)) {
 		if (global) {
-			matrix4x4 world = world_matrix(handle);
+			float32_matrix4x4_t world = world_matrix(handle);
 			e->position = world_to_local_point(*e, {world[12] + x, world[13] + y, world[14] + z});
 		} else {
 			e->position[0] += x;
@@ -1327,7 +1327,7 @@ extern "C" {
 
 	// Moves relative to where the entity is facing.
 	BB_ENTITY_COMMAND(void, bb_move_entity, "MoveEntity", (float x, float y, float z), (x, y, z)) {
-		matrix3x3 const & r = entity_rotation(handle, *e);
+		float32_matrix3x3_t const & r = entity_rotation(handle, *e);
 		for (uint32_t row = 0; row < 3; row++) {
 			e->position[row] += r[0 + row] * x + r[3 + row] * y + r[6 + row] * z;
 		}
@@ -1340,8 +1340,8 @@ extern "C" {
 		// angles are compared by their bits, so the result is always the same as making it. normalized is what RotateEntity keeps.
 		struct turn_of {
 			std::array<uint32_t, 3> angles;
-			quaternion turn;
-			quaternion normalized;
+			float32_quaternion_t turn;
+			float32_quaternion_t normalized;
 		};
 
 		static constexpr uint32_t turn_table_bits = 6;
@@ -1394,7 +1394,7 @@ extern "C" {
 	// Like the original, a turn is a rotation of its own that is put on top of the one the entity has: in the space of the entity
 	// (turned with it, so a pitch turns about the entity's own x axis whatever its roll is) or in the world.
 	BB_ENTITY_COMMAND(void, bb_turn_entity, "TurnEntity", (float pitch, float yaw, float roll, int32_t global), (pitch, yaw, roll, global)) {
-		quaternion by = turn_of_angles(pitch, yaw, roll).turn;
+		float32_quaternion_t by = turn_of_angles(pitch, yaw, roll).turn;
 		if (global) {
 			set_world_turn(*e, turn::product(by, world_turn(handle)));
 		} else {
@@ -1406,7 +1406,7 @@ extern "C" {
 		if (terrain_of(*e)) {
 			e->look.terrain->dirty = true; // Its normals depend on the scale.
 		}
-		vector3 target = {x, y, z};
+		float32_vector3_t target = {x, y, z};
 		if (global) {
 			// The scale in the world is that of all the parents multiplied with its own, so the entity has what is left.
 			for (int32_t p = e->parent; p;) {
@@ -1526,10 +1526,10 @@ extern "C" {
 	BB_ENTITY_COMMAND_PAIR(float, bb_entity_distance, "EntityDistance", (), ()) {
 		const int32_t a = handle;
 		const int32_t b = other_handle;
-		matrix4x4 scratch_a;
-		matrix4x4 scratch_b;
-		matrix4x4 const & ma = world_matrix_of(a, scratch_a);
-		matrix4x4 const & mb = world_matrix_of(b, scratch_b);
+		float32_matrix4x4_t scratch_a;
+		float32_matrix4x4_t scratch_b;
+		float32_matrix4x4_t const & ma = world_matrix_of(a, scratch_a);
+		float32_matrix4x4_t const & mb = world_matrix_of(b, scratch_b);
 		float dx = ma[12] - mb[12];
 		float dy = ma[13] - mb[13];
 		float dz = ma[14] - mb[14];
@@ -1538,9 +1538,9 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_NUMBER(void, bb_point_entity, "PointEntity", (int32_t target, float roll), (target, roll)) {
 		need(target, "PointEntity");
-		matrix4x4 me = world_matrix(handle);
-		matrix4x4 mt = world_matrix(target);
-		vector3 d = {mt[12] - me[12], mt[13] - me[13], mt[14] - me[14]};
+		float32_matrix4x4_t me = world_matrix(handle);
+		float32_matrix4x4_t mt = world_matrix(target);
+		float32_vector3_t d = {mt[12] - me[12], mt[13] - me[13], mt[14] - me[14]};
 		float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 		if (len < 1e-9f) {
 			return;

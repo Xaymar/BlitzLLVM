@@ -24,9 +24,9 @@
 
 namespace blitzllvm::runtime {
 	namespace turn {
-		using blitzllvm::types::matrix3x3;
-		using blitzllvm::types::quaternion;
-		using blitzllvm::types::vector3;
+		using blitzllvm::types::float32_matrix3x3_t;
+		using blitzllvm::types::float32_quaternion_t;
+		using blitzllvm::types::float32_vector3_t;
 
 		// dtor and rtod of bbruntime/bbblitz3d.cpp.
 		constexpr float degrees_to_radians = 0.0174532925199432957692369076848861f;
@@ -34,7 +34,7 @@ namespace blitzllvm::runtime {
 
 		/** Quat::operator*: a then b, both in the space of a (TurnEntity in the entity's space is current * by). */
 		[[gnu::always_inline]]
-		inline quaternion product(quaternion a, quaternion b) {
+		inline float32_quaternion_t product(float32_quaternion_t a, float32_quaternion_t b) {
 			// Quat( w*q.w-v.dot(q.v),q.v.cross(v)+q.v*w+v*q.w ) with this = a and q = b.
 			float dot = a.x * b.x + a.y * b.y + a.z * b.z;
 			float cx = b.y * a.z - b.z * a.y;
@@ -45,20 +45,20 @@ namespace blitzllvm::runtime {
 
 		/** Quat::operator- (unary): the turn back. */
 		[[gnu::always_inline]]
-		inline quaternion inverse(quaternion q) {
+		inline float32_quaternion_t inverse(float32_quaternion_t q) {
 			return {.x = -q.x, .y = -q.y, .z = -q.z, .w = q.w};
 		}
 
 		/** Quat::normalized: what Entity::setLocalRotation keeps. */
 		[[gnu::always_inline]]
-		inline quaternion normalized(quaternion q) {
+		inline float32_quaternion_t normalized(float32_quaternion_t q) {
 			float length = sqrtf(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
 			return {.x = q.x / length, .y = q.y / length, .z = q.z / length, .w = q.w / length};
 		}
 
 		/** Matrix(const Quat&): the axes the turn gives +X, +Y and +Z as the columns of a 3x3 matrix. */
 		[[gnu::always_inline]]
-		inline matrix3x3 matrix(quaternion q) {
+		inline float32_matrix3x3_t matrix(float32_quaternion_t q) {
 			float xx = q.x * q.x;
 			float yy = q.y * q.y;
 			float zz = q.z * q.z;
@@ -68,7 +68,7 @@ namespace blitzllvm::runtime {
 			float wx = q.w * q.x;
 			float wy = q.w * q.y;
 			float wz = q.w * q.z;
-			matrix3x3 r;
+			float32_matrix3x3_t r;
 			r[0] = 1 - 2 * (yy + zz);
 			r[1] = 2 * (xy - wz);
 			r[2] = 2 * (xz + wy);
@@ -95,7 +95,7 @@ namespace blitzllvm::runtime {
 		}
 
 		/** rotationQuat of the original, from angles in degrees (as RotateEntity and TurnEntity take them): yaw * pitch * roll. */
-		inline quaternion from_angles(float pitch, float yaw, float roll) {
+		inline float32_quaternion_t from_angles(float pitch, float yaw, float roll) {
 			float p = pitch * degrees_to_radians;
 			float y = yaw * degrees_to_radians;
 			float r = roll * degrees_to_radians;
@@ -108,13 +108,13 @@ namespace blitzllvm::runtime {
 			half_angle(p / -2, cp, sp); // pitchQuat
 			half_angle(y / 2, cy, sy); // yawQuat
 			half_angle(r / -2, cr, sr); // rollQuat
-			quaternion q = product({.x = 0, .y = sy, .z = 0, .w = cy}, {.x = sp, .y = 0, .z = 0, .w = cp});
+			float32_quaternion_t q = product({.x = 0, .y = sy, .z = 0, .w = cy}, {.x = sp, .y = 0, .z = 0, .w = cp});
 			return product(q, {.x = 0, .y = 0, .z = sr, .w = cr});
 		}
 
 		/** quatPitch, quatYaw and quatRoll of the original, in degrees: the pitch and yaw of the turned +Z axis (Quat::k), and the roll
 			of the matrix (matrixRoll). */
-		inline float pitch_of(quaternion q) {
+		inline float pitch_of(float32_quaternion_t q) {
 			float xz = q.x * q.z;
 			float wy = q.w * q.y;
 			float yz = q.y * q.z;
@@ -127,7 +127,7 @@ namespace blitzllvm::runtime {
 			return -atan2f(ky, sqrtf(kx * kx + kz * kz)) * radians_to_degrees;
 		}
 
-		inline float yaw_of(quaternion q) {
+		inline float yaw_of(float32_quaternion_t q) {
 			float xz = q.x * q.z;
 			float wy = q.w * q.y;
 			float xx = q.x * q.x;
@@ -137,7 +137,7 @@ namespace blitzllvm::runtime {
 			return -atan2f(kx, kz) * radians_to_degrees;
 		}
 
-		inline float roll_of(quaternion q) {
+		inline float roll_of(float32_quaternion_t q) {
 			float xx = q.x * q.x;
 			float zz = q.z * q.z;
 			float xy = q.x * q.y;
@@ -147,10 +147,10 @@ namespace blitzllvm::runtime {
 
 		/** matrixQuat of the original: the turn of a matrix whose columns are the axes, which may be scaled (made orthogonal first,
 			like Matrix::orthogonalize). */
-		inline quaternion from_matrix(matrix3x3 const & m) {
-			vector3 i;
-			vector3 j = {m[3], m[4], m[5]};
-			vector3 k = {m[6], m[7], m[8]};
+		inline float32_quaternion_t from_matrix(float32_matrix3x3_t const & m) {
+			float32_vector3_t i;
+			float32_vector3_t j = {m[3], m[4], m[5]};
+			float32_vector3_t k = {m[6], m[7], m[8]};
 			float length = sqrtf(k.x * k.x + k.y * k.y + k.z * k.z);
 			k = {k.x / length, k.y / length, k.z / length};
 			i = {j.y * k.z - j.z * k.y, j.z * k.x - j.x * k.z, j.x * k.y - j.y * k.x};
@@ -193,12 +193,12 @@ namespace blitzllvm::runtime {
 		/** The turn of the usual convention (quaternion_from_rotation, rotation_from_quaternion, the physics library) as one of the
 			original's, and back: the conjugate. */
 		[[gnu::always_inline]]
-		inline quaternion from_usual(quaternion q) {
+		inline float32_quaternion_t from_usual(float32_quaternion_t q) {
 			return inverse(q);
 		}
 
 		[[gnu::always_inline]]
-		inline quaternion to_usual(quaternion q) {
+		inline float32_quaternion_t to_usual(float32_quaternion_t q) {
 			return inverse(q);
 		}
 	} // namespace turn

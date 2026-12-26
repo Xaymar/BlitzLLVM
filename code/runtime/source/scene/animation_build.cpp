@@ -72,7 +72,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 			sk->mesh_node = 0; // The mesh is the top of its model.
 			for (uint32_t v = 0; v < s->vertices.size; v++) {
 				vertex3d const & vertex = s->vertices[v];
-				vector3 normal;
+				float32_vector3_t normal;
 				vertex.get_normal(normal.data());
 				sk->bind_position.push({vertex.x, vertex.y, vertex.z});
 				sk->bind_normal.push(normal);

@@ -71,12 +71,12 @@ namespace blitzllvm::runtime::scene {
 		vertex3d const & va = s->vertices[a];
 		vertex3d const & vb = s->vertices[b];
 		vertex3d const & vc = s->vertices[c];
-		vector3 e1 = {vb.x - va.x, vb.y - va.y, vb.z - va.z};
-		vector3 e2 = {vc.x - va.x, vc.y - va.y, vc.z - va.z};
-		vector3 n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
-		vector3 na;
-		vector3 nb;
-		vector3 nc;
+		float32_vector3_t e1 = {vb.x - va.x, vb.y - va.y, vb.z - va.z};
+		float32_vector3_t e2 = {vc.x - va.x, vc.y - va.y, vc.z - va.z};
+		float32_vector3_t n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+		float32_vector3_t na;
+		float32_vector3_t nb;
+		float32_vector3_t nc;
 		va.get_normal(na.data());
 		vb.get_normal(nb.data());
 		vc.get_normal(nc.data());
@@ -105,10 +105,10 @@ namespace blitzllvm::runtime::scene {
 
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
 	static void make_cube(surface* s) {
-		static const std::array<vector3, 6> normals = {
+		static const std::array<float32_vector3_t, 6> normals = {
 			{{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}}
 		};
-		static const std::array<vector2, 4> uvs = {
+		static const std::array<float32_vector2_t, 4> uvs = {
 			{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
 		};
 		static const std::array<int32_t, 24> corners = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
@@ -254,7 +254,7 @@ namespace blitzllvm::runtime::scene {
 		std::vector<key> keys(count);
 		for (uint32_t i = 0; i < count; i++) {
 			// Adding 0 turns -0 into 0, which is the same position.
-			const vector3 c = {vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f};
+			const float32_vector3_t c = {vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f};
 			std::memcpy(keys[i].bits.data(), c.data(), sizeof(c));
 			keys[i].index = i;
 		}
@@ -310,7 +310,7 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
-	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, vector3), vector3 arg) {
+	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, float32_vector3_t), float32_vector3_t arg) {
 		entity* e = need_type(mesh, entity_type::MESH, what);
 		realize_poses(*e);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
@@ -339,8 +339,8 @@ namespace blitzllvm::runtime::scene {
 	// Like the original, which keeps the box of a mesh until it changes, this reads the boxes that mesh_bounds keeps for each surface
 	// instead of walking over every vertex: the smallest and largest coordinates are the same either way.
 	static float mesh_extent(entity* e, uint32_t axis) {
-		vector3 lo;
-		vector3 hi;
+		float32_vector3_t lo;
+		float32_vector3_t hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data())) {
 			return 0;
 		}
@@ -398,8 +398,8 @@ namespace blitzllvm::runtime::scene::meshes {
 		}
 		lo0 = _mm_min_ps(_mm_min_ps(lo0, lo1), _mm_min_ps(lo2, lo3));
 		hi0 = _mm_max_ps(_mm_max_ps(hi0, hi1), _mm_max_ps(hi2, hi3));
-		vector4 a;
-		vector4 b;
+		float32_vector4_t a;
+		float32_vector4_t b;
 		_mm_storeu_ps(a.data(), lo0);
 		_mm_storeu_ps(b.data(), hi0);
 		memcpy(lo, a.data(), 3 * sizeof(float));
@@ -437,8 +437,8 @@ namespace blitzllvm::runtime::scene::meshes {
 		// Neither box holds a NaN, so min and max are fine here.
 		lo0 = vminq_f32(vminq_f32(lo0, lo1), vminq_f32(lo2, lo3));
 		hi0 = vmaxq_f32(vmaxq_f32(hi0, hi1), vmaxq_f32(hi2, hi3));
-		vector4 a;
-		vector4 b;
+		float32_vector4_t a;
+		float32_vector4_t b;
 		vst1q_f32(a.data(), lo0);
 		vst1q_f32(b.data(), hi0);
 		memcpy(lo, a.data(), 3 * sizeof(float));
@@ -446,9 +446,9 @@ namespace blitzllvm::runtime::scene::meshes {
 #else
 		// The box is kept in locals: written straight to lo and hi, which might point into the vertices as far as the compiler
 		// knows, it was stored and loaded again for every vertex.
-		vector3 l0 = {1e30f, 1e30f, 1e30f}, h0 = {-1e30f, -1e30f, -1e30f};
-		vector3 l1 = l0;
-		vector3 h1 = h0;
+		float32_vector3_t l0 = {1e30f, 1e30f, 1e30f}, h0 = {-1e30f, -1e30f, -1e30f};
+		float32_vector3_t l1 = l0;
+		float32_vector3_t h1 = h0;
 		uint32_t v = 0;
 		for (; v + 2 <= count; v += 2) {
 			const vertex3d& a = vertices[v];
@@ -501,8 +501,8 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
 		realize_pose(s);
 		// The box of a surface is kept until it changes, which is when surface_changed makes it invalid.
 		if (!s.bound_valid) {
-			vector3 slo;
-			vector3 shi;
+			float32_vector3_t slo;
+			float32_vector3_t shi;
 			vertex_bounds(s.vertices.data, s.vertices.size, slo.data(), shi.data());
 			s.bound_min = slo;
 			s.bound_max = shi;
@@ -667,7 +667,7 @@ extern "C" {
 				s->indices[t + 2] = tmp;
 			}
 			for (uint32_t v = 0; v < s->vertices.size; v++) {
-				vector3 n;
+				float32_vector3_t n;
 				s->vertices[v].get_normal(n.data());
 				s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
 			}
@@ -687,7 +687,7 @@ extern "C" {
 	BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll)) {
 		const int32_t mesh = handle;
 		realize_poses(*e);
-		matrix3x3 r = rotation_matrix({pitch, yaw, roll});
+		float32_matrix3x3_t r = rotation_matrix({pitch, yaw, roll});
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
@@ -740,7 +740,7 @@ extern "C" {
 	}
 
 	static float vertex_normal(int32_t surface, int32_t index, uint32_t axis, const char* what) {
-		vector3 n;
+		float32_vector3_t n;
 		read_vertex(surface, index, what).get_normal(n.data());
 		return n[axis];
 	}
@@ -891,16 +891,16 @@ extern "C" {
 	BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform)) {
 		const int32_t mesh = handle;
 		realize_poses(*e);
-		vector3 lo;
-		vector3 hi;
+		float32_vector3_t lo;
+		float32_vector3_t hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
-		vector3 scale;
-		vector3 from;
-		vector3 to;
-		vector3 target = {w, h, d};
-		vector3 origin = {x, y, z};
+		float32_vector3_t scale;
+		float32_vector3_t from;
+		float32_vector3_t to;
+		float32_vector3_t target = {w, h, d};
+		float32_vector3_t origin = {x, y, z};
 		for (uint32_t k = 0; k < 3; k++) {
 			float size = hi[k] - lo[k];
 			scale[k] = size > 0 ? target[k] / size : 1.0f;
@@ -973,15 +973,15 @@ extern "C" {
 	BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z)) {
 		const int32_t mesh = handle;
 		realize_poses(*e);
-		vector3 light = {r / 255.0f, g / 255.0f, b / 255.0f};
+		float32_vector3_t light = {r / 255.0f, g / 255.0f, b / 255.0f};
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			for (uint32_t v = 0; v < s->vertices.size; v++) {
 				vertex3d& vert = s->vertices[v];
 				float amount = 1;
 				if (range != 0) {
-					vector3 lv = {x - vert.x, y - vert.y, z - vert.z};
-					vector3 n;
+					float32_vector3_t lv = {x - vert.x, y - vert.y, z - vert.z};
+					float32_vector3_t n;
 					vert.get_normal(n.data());
 					length_normalize(n);
 					float dot = n[0] * lv[0] + n[1] * lv[1] + n[2] * lv[2];
@@ -991,7 +991,7 @@ extern "C" {
 					float distance = sqrtf(lv[0] * lv[0] + lv[1] * lv[1] + lv[2] * lv[2]);
 					amount = range / distance * (dot / distance);
 				}
-				vector4 color;
+				float32_vector4_t color;
 				vert.get_color(color.data());
 				for (uint32_t k = 0; k < 3; k++) {
 					float value = color[k] + light[k] * amount;

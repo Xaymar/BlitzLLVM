@@ -21,11 +21,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	draw_stats stats3d; // What the recorded draws cost, for Stats3D and ProfileFPS.
@@ -82,7 +82,7 @@ namespace blitzllvm::runtime::gfx {
 		if (g.parameter_buffer) {
 			graveyard.push({g.parameter_buffer.vk, g.parameter_buffer.allocation});
 		}
-		rhi::create_buffer(g.parameter_buffer, static_cast<uint64_t>(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
+		rhi::create_buffer(g.parameter_buffer, static_cast<uint64_t>(capacity) * sizeof(float32_vector4_t), rhi::storage_data, rhi::memory::mapped);
 		g.parameter_capacity = capacity;
 
 		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 2, (g.parameter_buffer.vk), 0, false);
@@ -95,7 +95,7 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::buffer<layer_data> layer_pushes;
 	// The blocks of parameters of custom shaders of the draws that wait, and where the block of each shader or instance is, with the
 	// user_parameter_changes() it was made at: a value that changes between two renders of a flush makes a new block for the draws after.
-	static blitzllvm::runtime::buffer<vector4> parameter_pushes;
+	static blitzllvm::runtime::buffer<float32_vector4_t> parameter_pushes;
 	static std::unordered_map<int32_t, std::pair<uint32_t, uint64_t>> parameter_blocks;
 
 	size_t mark_waiting_shaders(std::vector<uint8_t>& used) {
@@ -120,7 +120,7 @@ namespace blitzllvm::runtime::gfx {
 		ensure_parameters(parameter_pushes.size + vectors);
 		const uint32_t first = parameter_pushes.size;
 		for (uint32_t i = 0; i < vectors; i++) {
-			parameter_pushes.push(vector4{});
+			parameter_pushes.push(float32_vector4_t{});
 		}
 		user_parameter_block(values, &parameter_pushes[first]);
 		parameter_blocks[values] = {first, changes};
@@ -296,11 +296,11 @@ namespace blitzllvm::runtime::gfx {
 		};
 		begin_shared(info);
 
-		auto clear_area = [&](vector4 const & color, int32_rect_t const & area) {
+		auto clear_area = [&](float32_vector4_t const & color, int32_rect_t const & area) {
 			if (depth_only) {
 				return; // There is no colour to clear.
 			}
-			vector4 rgba_clear = color;
+			float32_vector4_t rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
 				std::array<uint8_t, 4> rgba = {static_cast<uint8_t>(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
@@ -360,7 +360,7 @@ namespace blitzllvm::runtime::gfx {
 			memcpy(g.layer_buffer.mapped, layer_pushes.data, static_cast<size_t>(layer_pushes.size) * sizeof(layer_data));
 		}
 		if (parameter_pushes.size) {
-			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, static_cast<size_t>(parameter_pushes.size) * sizeof(vector4));
+			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, static_cast<size_t>(parameter_pushes.size) * sizeof(float32_vector4_t));
 		}
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
 		std::map<std::pair<uint32_t, blitzllvm::runtime::rhi::binding_group>, blitzllvm::runtime::rhi::binding_group> layered_sets;
@@ -716,7 +716,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			if (d.uses_color && (static_cast<int64_t>(d.blend_color) != bound_color)) {
 				const uint32_t c = d.blend_color;
-				blitzllvm::runtime::rhi::set_blend_constants(vector4{static_cast<float>(c & 255) / 255.0f, static_cast<float>((c >> 8) & 255) / 255.0f, static_cast<float>((c >> 16) & 255) / 255.0f, static_cast<float>(c >> 24) / 255.0f});
+				blitzllvm::runtime::rhi::set_blend_constants(float32_vector4_t{static_cast<float>(c & 255) / 255.0f, static_cast<float>((c >> 8) & 255) / 255.0f, static_cast<float>((c >> 16) & 255) / 255.0f, static_cast<float>(c >> 24) / 255.0f});
 				bound_color = static_cast<int64_t>(c);
 			}
 			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.

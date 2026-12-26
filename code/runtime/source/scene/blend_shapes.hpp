@@ -25,8 +25,8 @@ namespace blitzllvm::runtime {
 	struct blend_target {
 		std::string name;
 		std::vector<uint32_t> slot;
-		std::vector<vector3> position; // Added to the rest position at a weight of 1.
-		std::vector<vector3> normal; // Added to the rest normal at a weight of 1, then the sum is made 1 long.
+		std::vector<float32_vector3_t> position; // Added to the rest position at a weight of 1.
+		std::vector<float32_vector3_t> normal; // Added to the rest normal at a weight of 1, then the sum is made 1 long.
 	};
 
 	// The shapes of a surface, which the copies of its entity share until one of them changes them.
@@ -34,8 +34,8 @@ namespace blitzllvm::runtime {
 		uint32_t refs = 1;
 		std::vector<blend_target> targets;
 		std::vector<uint32_t> vertex; // The vertex of each slot.
-		std::vector<vector3> rest_position; // Where the vertex of a slot is at rest: in the space of the surface, the bind pose for a skin.
-		std::vector<vector3> rest_normal;
+		std::vector<float32_vector3_t> rest_position; // Where the vertex of a slot is at rest: in the space of the surface, the bind pose for a skin.
+		std::vector<float32_vector3_t> rest_normal;
 		std::vector<uint32_t> rest_code; // The packed normal of the vertex at rest (vertex3d::stored_normal), so 0 weights give it back as it was.
 		std::vector<uint32_t> slot_of; // The slot of each vertex, UINT32_MAX for none; may be shorter than the vertices.
 		// The lowest and highest vertex that has a slot.

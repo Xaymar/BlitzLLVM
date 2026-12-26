@@ -29,7 +29,7 @@ extern "C" {
 	int32_t bb_create_sprite(int32_t parent) {
 		int32_t mesh = new_mesh(parent, entity_type::SPRITE);
 		surface* s = surface_of(new_surface(mesh));
-		static const std::array<vector2, 4> corners = {
+		static const std::array<float32_vector2_t, 4> corners = {
 			{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}
 		};
 		for (uint32_t i = 0; i < 4; i++) {
@@ -81,7 +81,7 @@ extern "C" {
 		int32_t mesh = new_mesh(parent, entity_type::PLANE);
 		surface* s = surface_of(new_surface(mesh));
 		const float size = 10000.0f;
-		static const std::array<vector2, 4> corners = {
+		static const std::array<float32_vector2_t, 4> corners = {
 			{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}
 		};
 		for (uint32_t i = 0; i < 4; i++) {
