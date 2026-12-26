@@ -2,22 +2,35 @@
 <style>.t{fill:#191919}.m{fill:#666666}.g{stroke:#d4d4d4}.a{stroke:#9c9c9c}.so{stop-color:#8a8a8a}.sl{stop-color:#257de0}.do{stroke:#8a8a8a}.dl{stroke:#257de0}.oh{stop-color:#a6a6a6}.ol{stop-color:#6e6e6e}.lh{stop-color:#549df0}.ll{stop-color:#1a62b6}.o{fill:#8a8a8a}.l{fill:#257de0}.w{fill:#ffffff}@media (prefers-color-scheme: dark){.t{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#3a3a3a}.a{stroke:#666666}.so{stop-color:#7a7a7a}.sl{stop-color:#338ced}.do{stroke:#7a7a7a}.dl{stroke:#338ced}.oh{stop-color:#9a9a9a}.ol{stop-color:#5e5e5e}.lh{stop-color:#66abf6}.ll{stop-color:#226fc6}.o{fill:#7a7a7a}.l{fill:#338ced}.w{fill:#ffffff}}</style>
 <defs><linearGradient id="bar_o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="oh"/><stop offset="1" class="ol"/></linearGradient><linearGradient id="bar_l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lh"/><stop offset="1" class="ll"/></linearGradient></defs>
 <title>Tornado score, 1920x1080, milliseconds per frame on AMD Ryzen 7 5800H, AMD Radeon Vega 8 (integrated)</title>
-<desc>2026.11.27.28792 46.7 ms; 2026.12.4.25447 47.4 ms</desc>
-<line class="g" x1="30" x2="546" y1="161.6" y2="161.6" stroke-width="1" stroke-dasharray="2 3"/>
-<line class="g" x1="30" x2="546" y1="127.2" y2="127.2" stroke-width="1" stroke-dasharray="2 3"/>
-<line class="g" x1="30" x2="546" y1="92.8" y2="92.8" stroke-width="1" stroke-dasharray="2 3"/>
-<line class="g" x1="30" x2="546" y1="58.4" y2="58.4" stroke-width="1" stroke-dasharray="2 3"/>
-<line class="g" x1="30" x2="546" y1="24.0" y2="24.0" stroke-width="1"/>
+<desc>2026.11.27.28792 46.7 ms; 2026.12.4.25447 47.4 ms; 2026.12.7.33887 50.4 ms; 2026.12.11.25737 42.5 ms; 2026.12.14.27174 42.5 ms; 2026.12.19.39799 42.4 ms</desc>
+<line class="g" x1="30" x2="546" y1="167.3" y2="167.3" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="138.7" y2="138.7" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="110.0" y2="110.0" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="81.3" y2="81.3" stroke-width="1" stroke-dasharray="2 3"/>
+<line class="g" x1="30" x2="546" y1="52.7" y2="52.7" stroke-width="1"/>
+<line class="g" x1="30" x2="546" y1="24.0" y2="24.0" stroke-width="1" stroke-dasharray="2 3"/>
 <text class="m" x="26" y="196.0" font-size="9" text-anchor="end" dominant-baseline="central">0</text>
-<text class="m" x="26" y="24.0" font-size="9" text-anchor="end" dominant-baseline="central">50</text>
+<text class="m" x="26" y="52.7" font-size="9" text-anchor="end" dominant-baseline="central">50</text>
 <text class="m" x="26" y="12" font-size="9" text-anchor="end">ms</text>
 <text class="t" x="546" y="11" font-size="11" text-anchor="end" font-weight="600">Tornado score, 1920x1080<tspan class="m" font-weight="400"> · ms per frame, lower is better</tspan></text>
-<path fill="url(#bar_l)" d="M42.0,196 V38.4 Q42.0,35.4 45.0,35.4 H79.0 Q82.0,35.4 82.0,38.4 V196 Z"><title>2026.11.27.28792: 46.7 ms</title></path>
-<text class="t" x="62.0" y="32.4" font-size="8.5" text-anchor="middle">46.7</text>
+<path fill="url(#bar_l)" d="M42.0,196 V65.2 Q42.0,62.2 45.0,62.2 H79.0 Q82.0,62.2 82.0,65.2 V196 Z"><title>2026.11.27.28792: 46.7 ms</title></path>
+<text class="t" x="62.0" y="59.2" font-size="8.5" text-anchor="middle">46.7</text>
 <text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(62.0,192) rotate(-90)">2026.11.27.28792</text>
-<path fill="url(#bar_l)" d="M106.0,196 V36.0 Q106.0,33.0 109.0,33.0 H143.0 Q146.0,33.0 146.0,36.0 V196 Z"><title>2026.12.4.25447: 47.4 ms</title></path>
-<text class="t" x="126.0" y="30.0" font-size="8.5" text-anchor="middle">47.4</text>
+<path fill="url(#bar_l)" d="M106.0,196 V63.2 Q106.0,60.2 109.0,60.2 H143.0 Q146.0,60.2 146.0,63.2 V196 Z"><title>2026.12.4.25447: 47.4 ms</title></path>
+<text class="t" x="126.0" y="57.2" font-size="8.5" text-anchor="middle">47.4</text>
 <text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(126.0,192) rotate(-90)">2026.12.4.25447</text>
+<path fill="url(#bar_l)" d="M170.0,196 V54.7 Q170.0,51.7 173.0,51.7 H207.0 Q210.0,51.7 210.0,54.7 V196 Z"><title>2026.12.7.33887: 50.4 ms</title></path>
+<text class="t" x="190.0" y="48.7" font-size="8.5" text-anchor="middle">50.4</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(190.0,192) rotate(-90)">2026.12.7.33887</text>
+<path fill="url(#bar_l)" d="M234.0,196 V77.3 Q234.0,74.3 237.0,74.3 H271.0 Q274.0,74.3 274.0,77.3 V196 Z"><title>2026.12.11.25737: 42.5 ms</title></path>
+<text class="t" x="254.0" y="71.3" font-size="8.5" text-anchor="middle">42.5</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(254.0,192) rotate(-90)">2026.12.11.25737</text>
+<path fill="url(#bar_l)" d="M298.0,196 V77.0 Q298.0,74.0 301.0,74.0 H335.0 Q338.0,74.0 338.0,77.0 V196 Z"><title>2026.12.14.27174: 42.5 ms</title></path>
+<text class="t" x="318.0" y="71.0" font-size="8.5" text-anchor="middle">42.5</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(318.0,192) rotate(-90)">2026.12.14.27174</text>
+<path fill="url(#bar_l)" d="M362.0,196 V77.5 Q362.0,74.5 365.0,74.5 H399.0 Q402.0,74.5 402.0,77.5 V196 Z"><title>2026.12.19.39799: 42.4 ms</title></path>
+<text class="t" x="382.0" y="71.5" font-size="8.5" text-anchor="middle">42.4</text>
+<text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(382.0,192) rotate(-90)">2026.12.19.39799</text>
 <line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
 <text class="m" x="546" y="22" font-size="8.5" text-anchor="end">AMD Ryzen 7 5800H, AMD Radeon Vega 8 (integrated)</text>
 </svg>
