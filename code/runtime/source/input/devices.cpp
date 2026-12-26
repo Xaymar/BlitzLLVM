@@ -22,7 +22,7 @@
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::input::devices {
-	static constexpr int max_devices = 16;
+	static constexpr int32_t max_devices = 16;
 
 	struct device {
 		SDL_MouseID id = 0; // Mouse and keyboard IDs are both Uint32 in SDL.
@@ -44,7 +44,7 @@ namespace blitzllvm::runtime::input::devices {
 	// Which device did something last, and whether any did since it was asked for.
 	struct usage {
 		bool any = false;
-		int last = -1;
+		int32_t last = -1;
 	};
 
 	static usage mouse_use;
@@ -101,7 +101,7 @@ namespace blitzllvm::runtime::input::devices {
 
 	static void mark(device_list& devices, usage& use, device* entry) {
 		use.any = true;
-		use.last = entry ? int(entry - devices.list) : -1;
+		use.last = entry ? int32_t(entry - devices.list) : -1;
 		if (entry) {
 			entry->input.changed = true;
 		}
@@ -112,17 +112,17 @@ namespace blitzllvm::runtime::input::devices {
 			return;
 		}
 		devices.scanned = true;
-		int count = 0;
+		int32_t count = 0;
 		if (bb_input_active()) {
 			if (mouse) {
 				SDL_MouseID* ids = SDL_GetMice(&count);
-				for (int i = 0; ids && i < count; i++) {
+				for (int32_t i = 0; ids && i < count; i++) {
 					add(devices, true, ids[i]);
 				}
 				SDL_free(ids);
 			} else {
 				SDL_KeyboardID* ids = SDL_GetKeyboards(&count);
-				for (int i = 0; ids && i < count; i++) {
+				for (int32_t i = 0; ids && i < count; i++) {
 					add(devices, false, ids[i]);
 				}
 				SDL_free(ids);
@@ -216,7 +216,7 @@ namespace blitzllvm::runtime::gfx {
 		if (!keyboard_input || (key <= 0) || (key >= blitzllvm::runtime::gfx::key_count)) {
 			return 0;
 		}
-		int hits = keyboard_input->key_hits[key];
+		int32_t hits = keyboard_input->key_hits[key];
 		keyboard_input->key_hits[key] = 0;
 		return hits;
 	}
@@ -231,7 +231,7 @@ namespace blitzllvm::runtime::gfx {
 		if (!mouse_input || (button <= 0) || (button > 5)) {
 			return 0;
 		}
-		int hits = mouse_input->mouse_hits[button];
+		int32_t hits = mouse_input->mouse_hits[button];
 		mouse_input->mouse_hits[button] = 0;
 		return hits;
 	}
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime::gfx {
 		return int32_t(y ? mouse_input->py : mouse_input->px);
 	}
 
-	int32_t device_mouse_speed(int32_t device, int axis) {
+	int32_t device_mouse_speed(int32_t device, int32_t axis) {
 		device_input* mouse_input = mouse_at(device);
 		if (!mouse_input) {
 			return 0;

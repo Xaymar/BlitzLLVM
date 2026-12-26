@@ -22,7 +22,7 @@
 using namespace blitzllvm::runtime::gfx;
 
 #if defined(BB_TEST_HOOKS)
-extern "C" int bb_test_events_dirty;
+extern "C" int32_t bb_test_events_dirty;
 #endif
 
 namespace blitzllvm::runtime::gfx {
@@ -165,17 +165,17 @@ namespace blitzllvm::runtime::gfx {
 
 	// The Blitz code of a key: the DirectInput one if the original has one, otherwise key_extended plus the SDL scancode, so that
 	// every key that SDL can report has a code. 0 for a key that SDL doesn't know.
-	static int blitz_key(SDL_Scancode code) {
+	static int32_t blitz_key(SDL_Scancode code) {
 		for (const key_map& entry : key_table) {
 			if (entry.sdl == code) {
 				return entry.blitz;
 			}
 		}
-		return ((code > 0) && (code < SDL_SCANCODE_COUNT)) ? (key_extended + int(code)) : 0;
+		return ((code > 0) && (code < SDL_SCANCODE_COUNT)) ? (key_extended + int32_t(code)) : 0;
 	}
 
 	// The other way around, for the key presses that tests make up. SDL_SCANCODE_UNKNOWN if no key has the code.
-	static SDL_Scancode sdl_key(int blitz) {
+	static SDL_Scancode sdl_key(int32_t blitz) {
 		if (blitz >= key_extended) {
 			return ((blitz - key_extended) < SDL_SCANCODE_COUNT) ? SDL_Scancode(blitz - key_extended) : SDL_SCANCODE_UNKNOWN;
 		}
@@ -187,7 +187,7 @@ namespace blitzllvm::runtime::gfx {
 		return SDL_SCANCODE_UNKNOWN;
 	}
 
-	static int button_index(Uint8 button) {
+	static int32_t button_index(Uint8 button) {
 		// Blitz: 1 = left, 2 = right, 3 = middle, 4 = back (X1), 5 = forward (X2). SDL: 1 = left, 2 = middle, 3 = right, 4 = X1, 5 = X2.
 		switch (button) {
 		case SDL_BUTTON_LEFT:
@@ -206,7 +206,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Which of shift (1), control (2) and alt (4) are held, as events say.
-	static int event_modifiers() {
+	static int32_t event_modifiers() {
 		SDL_Keymod mods = SDL_GetModState();
 		return ((mods & SDL_KMOD_SHIFT) ? 1 : 0) | ((mods & SDL_KMOD_CTRL) ? 2 : 0) | ((mods & SDL_KMOD_ALT) ? 4 : 0);
 	}
@@ -240,7 +240,7 @@ namespace blitzllvm::runtime::gfx {
 		char* rest = nullptr;
 		for (char* item = SDL_strtok_r(copy, ",", &rest); item; item = SDL_strtok_r(nullptr, ",", &rest)) {
 			SDL_Event event = {};
-			int value = atoi(item + 1);
+			int32_t value = atoi(item + 1);
 			switch (item[0]) {
 			case 'd':
 				which = Uint32(value);
@@ -250,7 +250,7 @@ namespace blitzllvm::runtime::gfx {
 					event.key.scancode = sdl;
 					event.key.windowID = window;
 					event.key.which = which;
-					for (int phase = 0; phase < 2; phase++) {
+					for (int32_t phase = 0; phase < 2; phase++) {
 						bool down = phase == 0;
 						event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
 						event.key.down = down;
@@ -268,7 +268,7 @@ namespace blitzllvm::runtime::gfx {
 					event.button.x = placed_x; // In another window the mouse is where p put it last, in that window.
 					event.button.y = placed_y;
 				}
-				for (int phase = 0; phase < 2; phase++) {
+				for (int32_t phase = 0; phase < 2; phase++) {
 					bool down = phase == 0;
 					event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
 					event.button.down = down;
@@ -391,11 +391,11 @@ namespace blitzllvm::runtime::gfx {
 	// What happened to a window of the GUI, for its gadget: 1 moved (to x, y), 2 sized (to w, h), 3 asked to close, 4 got the
 	// focus, 5 lost it, 6 minimized, 7 maximized, 8 restored, 9 the mouse came in, 10 it left, 11 is scaled differently now (it
 	// moved to another display). Places and sizes are in the units of the program, which the display scales (surface_state::units).
-	static int in_program_units(int value, float units) {
-		return int(lroundf(float(value) / (units > 0.0f ? units : 1.0f)));
+	static int32_t in_program_units(int32_t value, float units) {
+		return int32_t(lroundf(float(value) / (units > 0.0f ? units : 1.0f)));
 	}
 
-	static void gui_window_event(surface_state& extra, int handle, SDL_Event const & event) {
+	static void gui_window_event(surface_state& extra, int32_t handle, SDL_Event const & event) {
 		switch (event.type) {
 		case SDL_EVENT_WINDOW_MOVED: {
 			float units = gui_desktop_units();
@@ -461,7 +461,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			if (SDL_WindowID id = input_event_window(event)) {
 				if (surface_state* other = extra_surface_of_window(id)) {
-					int handle = extra_surface_handle(other);
+					int32_t handle = extra_surface_handle(other);
 					if (!other->gui || !bb_gui_window_origin(handle, &gui_x, &gui_y)) {
 						continue; // A window that has no gadgets wants no input.
 					}
@@ -496,10 +496,10 @@ namespace blitzllvm::runtime::gfx {
 			}
 			// Where the mouse of an event is, in the coordinates of the program: of the buffer for the window of Graphics, of the
 			// desktop of the GUI for one of its windows.
-			auto at = [&](float ex, float ey, int* x, int* y) {
+			auto at = [&](float ex, float ey, int32_t* x, int32_t* y) {
 				if (gui_window) {
-					*x = gui_x + int(floorf(ex));
-					*y = gui_y + int(floorf(ey));
+					*x = gui_x + int32_t(floorf(ex));
+					*y = gui_y + int32_t(floorf(ey));
 				} else {
 					window_to_buffer(ex, ey, x, y);
 				}
@@ -571,7 +571,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!event.key.repeat) {
 					device_used(false, event.key.which);
 				}
-				int key = blitz_key(event.key.scancode);
+				int32_t key = blitz_key(event.key.scancode);
 				if (key) {
 					if (device_input* device = keyboard_device_input(event.key.which)) {
 						if (!device->keys[key]) {
@@ -590,7 +590,7 @@ namespace blitzllvm::runtime::gfx {
 					}
 				}
 				// Keys that don't type a character, but still give one.
-				int special = 0;
+				int32_t special = 0;
 				switch (event.key.scancode) {
 				case SDL_SCANCODE_RETURN:
 				case SDL_SCANCODE_KP_ENTER:
@@ -653,9 +653,9 @@ namespace blitzllvm::runtime::gfx {
 					if (((codepoint >= 0x80) && (codepoint < 0xA0)) || (codepoint == 0xFFFD)) {
 						continue; // Not the C1 controls, nor what was not UTF-8.
 					}
-					int code = bb_1252_from_codepoint(codepoint);
+					int32_t code = bb_1252_from_codepoint(codepoint);
 					if ((code < 0) && !BB_COMPATIBILITY) {
-						code = int(codepoint);
+						code = int32_t(codepoint);
 					}
 					if (code > 0) {
 						push_key(code);
@@ -669,18 +669,18 @@ namespace blitzllvm::runtime::gfx {
 					device->dz += event.wheel.y;
 					if (g.input.raw_input) {
 						device->z_frac += event.wheel.y;
-						int whole = int(device->z_frac);
+						int32_t whole = int32_t(device->z_frac);
 						device->z_frac -= float(whole);
 						device->z += whole;
 					} else {
-						device->z += int(event.wheel.y);
+						device->z += int32_t(event.wheel.y);
 					}
 				}
 				g.input.mouse_dz += event.wheel.y;
 				if (g.input.raw_input) {
 					// Wheels and touchpads that turn in small steps add up to whole ones.
 					g.input.mouse_z_frac += event.wheel.y;
-					int whole = int(g.input.mouse_z_frac);
+					int32_t whole = int32_t(g.input.mouse_z_frac);
 					g.input.mouse_z_frac -= float(whole);
 					g.input.mouse_z += whole;
 					if (whole) {
@@ -688,12 +688,12 @@ namespace blitzllvm::runtime::gfx {
 					}
 					break;
 				}
-				g.input.mouse_z += int(event.wheel.y);
-				bb_event_post(0x204, int(event.wheel.y), g.input.mouse_position.x, g.input.mouse_position.y, 0, 0);
+				g.input.mouse_z += int32_t(event.wheel.y);
+				bb_event_post(0x204, int32_t(event.wheel.y), g.input.mouse_position.x, g.input.mouse_position.y, 0, 0);
 				break;
 			case SDL_EVENT_KEY_UP: {
 				device_used(false, event.key.which);
-				int key = blitz_key(event.key.scancode);
+				int32_t key = blitz_key(event.key.scancode);
 				if (key) {
 					if (device_input* device = keyboard_device_input(event.key.which)) {
 						device->keys[key] = false;
@@ -727,7 +727,7 @@ namespace blitzllvm::runtime::gfx {
 				if (g.input.mouse_relative && !gui_window) {
 					g.input.mouse_px = fminf(fmaxf(g.input.mouse_px + dx, 0.0f), float(g.width - 1));
 					g.input.mouse_py = fminf(fmaxf(g.input.mouse_py + dy, 0.0f), float(g.height - 1));
-					g.input.mouse_position = {int(g.input.mouse_px), int(g.input.mouse_py)};
+					g.input.mouse_position = {int32_t(g.input.mouse_px), int32_t(g.input.mouse_py)};
 				} else {
 					at(event.motion.x, event.motion.y, &g.input.mouse_position.x, &g.input.mouse_position.y);
 				}
@@ -737,7 +737,7 @@ namespace blitzllvm::runtime::gfx {
 				break;
 			}
 			case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-				int button = button_index(event.button.button);
+				int32_t button = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y); // The button says where it was pressed.
@@ -759,7 +759,7 @@ namespace blitzllvm::runtime::gfx {
 				break;
 			}
 			case SDL_EVENT_MOUSE_BUTTON_UP: {
-				int button = button_index(event.button.button);
+				int32_t button = button_index(event.button.button);
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y);
@@ -815,7 +815,7 @@ namespace blitzllvm::runtime::gfx {
 					if (area) {
 						window = static_cast<SDL_Window*>(bb_gui_window_sdl(area));
 						float units = bb_gui_window_units(area); // The gadget is in the units of the program, the mouse in those of SDL.
-						rect = {int(floorf(float(x) * units)), int(floorf(float(y) * units)), std::max(1, int(ceilf(float(w) * units))), std::max(1, int(ceilf(float(h) * units)))};
+						rect = {int32_t(floorf(float(x) * units)), int32_t(floorf(float(y) * units)), std::max(1, int32_t(ceilf(float(w) * units))), std::max(1, int32_t(ceilf(float(h) * units)))};
 					} else {
 						float x0;
 						float y0;
@@ -823,7 +823,7 @@ namespace blitzllvm::runtime::gfx {
 						float y1;
 						buffer_to_window(float(x), float(y), &x0, &y0);
 						buffer_to_window(float(x + w), float(y + h), &x1, &y1);
-						rect = {int(floorf(x0)), int(floorf(y0)), std::max(1, int(ceilf(x1 - x0))), std::max(1, int(ceilf(y1 - y0)))};
+						rect = {int32_t(floorf(x0)), int32_t(floorf(y0)), std::max(1, int32_t(ceilf(x1 - x0))), std::max(1, int32_t(ceilf(y1 - y0)))};
 					}
 				}
 			}
@@ -879,7 +879,7 @@ namespace blitzllvm::runtime::gfx {
 		return g.created && !g.headless;
 	}
 
-	void push_key(int code) {
+	void push_key(int32_t code) {
 		bb_event_post(0x103, code, 0, 0, 0, 0);
 		g.input.key_queue[g.input.key_tail] = code;
 		g.input.key_tail = (g.input.key_tail + 1) % 64;
@@ -904,7 +904,7 @@ extern "C" {
 		while (true) {
 			pump();
 			if (g.input.key_head != g.input.key_tail) {
-				int code = g.input.key_queue[g.input.key_head];
+				int32_t code = g.input.key_queue[g.input.key_head];
 				g.input.key_head = (g.input.key_head + 1) % 64;
 				return code;
 			}
@@ -921,7 +921,7 @@ extern "C" {
 		if (g.input.key_head == g.input.key_tail) {
 			return 0;
 		}
-		int code = g.input.key_queue[g.input.key_head];
+		int32_t code = g.input.key_queue[g.input.key_head];
 		g.input.key_head = (g.input.key_head + 1) % 64;
 		return code;
 	}
@@ -949,7 +949,7 @@ extern "C" {
 		if (g.input.mouse_head == g.input.mouse_tail) {
 			return 0;
 		}
-		int button = g.input.mouse_queue[g.input.mouse_head];
+		int32_t button = g.input.mouse_queue[g.input.mouse_head];
 		g.input.mouse_head = (g.input.mouse_head + 1) % 16;
 		return button;
 	}
@@ -1195,14 +1195,14 @@ extern "C" {
 			return device_key_hit(device, key);
 		}
 		if ((key > 0) && (key < key_count)) {
-			int hits = g.input.key_hits[key];
+			int32_t hits = g.input.key_hits[key];
 			g.input.key_hits[key] = 0;
 			return hits;
 		}
 		return 0;
 	}
 
-	static int sdl_key_index(int32_t sdl) {
+	static int32_t sdl_key_index(int32_t sdl) {
 		return ((sdl > 0) && (sdl < SDL_SCANCODE_COUNT)) ? blitz_key(SDL_Scancode(sdl)) : 0;
 	}
 
@@ -1275,7 +1275,7 @@ extern "C" {
 			return device_mouse_hit(device, button);
 		}
 		if ((button > 0) && (button <= 5)) {
-			int hits = g.input.mouse_hits[button];
+			int32_t hits = g.input.mouse_hits[button];
 			g.input.mouse_hits[button] = 0;
 			return hits;
 		}
