@@ -21,6 +21,7 @@
 // A program must not stop because of what the allocator checks: allocations that were not freed are reported when profiling (see
 // destroy_allocator), and the checks of its own use of Vulkan are for its developers.
 #define VMA_ASSERT(expr)
+#include <array>
 #include <atomic>
 #include <cinttypes>
 #include <mutex>
@@ -134,8 +135,8 @@ namespace blitzllvm::runtime::gfx {
 		if (!vkd.allocator) {
 			return;
 		}
-		VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
-		vmaGetHeapBudgets(vkd.allocator, budgets);
+		std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets = {};
+		vmaGetHeapBudgets(vkd.allocator, budgets.data());
 		for (uint32_t i = 0; i < vkd.memory.memoryHeapCount; i++) {
 			if (vkd.memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
 				// With a limit pretended, only what was given out counts: the blocks the allocator took from the driver are mostly empty.

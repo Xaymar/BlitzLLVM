@@ -14,6 +14,7 @@
 // Vulkan: the device, the swapchain, pipelines, and the images and buffers on the GPU.
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <iterator>
 #include <mutex>
@@ -221,13 +222,13 @@ namespace blitzllvm::runtime::gfx {
 				note_device_loss(static_cast<int32_t>(result), what); // The graphics are made again where a frame begins.
 				return;
 			}
-			char buffer[256];
+			std::array<char, 256> buffer;
 			if (blitzllvm::runtime::rhi::is_device_loss(static_cast<int32_t>(result))) {
-				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(static_cast<int32_t>(result)), what);
+				snprintf(buffer.data(), sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(static_cast<int32_t>(result)), what);
 			} else {
-				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, static_cast<int32_t>(result));
+				snprintf(buffer.data(), sizeof(buffer), "%s failed (VkResult %d).", what, static_cast<int32_t>(result));
 			}
-			fail(buffer);
+			fail(buffer.data());
 		}
 	}
 
@@ -289,7 +290,7 @@ namespace blitzllvm::runtime::gfx {
 		VkFormat vk;
 	};
 
-	static const format_pair format_pairs[] = {
+	static const auto format_pairs = std::to_array<format_pair>({
 		{     blitzllvm::runtime::rhi::format::rgba8,           VK_FORMAT_R8G8B8A8_UNORM},
         {blitzllvm::runtime::rhi::format::rgba8_srgb,            VK_FORMAT_R8G8B8A8_SRGB},
         {   blitzllvm::runtime::rhi::format::a2bgr10, VK_FORMAT_A2B10G10R10_UNORM_PACK32},
@@ -322,7 +323,7 @@ namespace blitzllvm::runtime::gfx {
         {       blitzllvm::runtime::rhi::format::r16,                VK_FORMAT_R16_UNORM},
         {      blitzllvm::runtime::rhi::format::rg16,             VK_FORMAT_R16G16_UNORM},
         {    blitzllvm::runtime::rhi::format::rgba16,       VK_FORMAT_R16G16B16A16_UNORM},
-	};
+	});
 
 	VkFormat vk_format(blitzllvm::runtime::rhi::format format) {
 		for (const format_pair& pair : format_pairs) {
@@ -398,7 +399,7 @@ namespace blitzllvm::runtime::gfx {
 		img.recipe->format = rhi_format(format);
 		img.recipe->aspect = aspect;
 		if (components) {
-			memcpy(img.recipe->mapping, components, sizeof(*components));
+			memcpy(img.recipe->mapping.data(), components, sizeof(*components));
 			img.recipe->has_mapping = true;
 		}
 
@@ -577,11 +578,11 @@ namespace blitzllvm::runtime::gfx {
 
 	// A group of count sampled images that fragment shaders read.
 	static VkDescriptorSetLayout images_layout(VkDescriptorSetLayout& layout, uint32_t count) {
-		VkDescriptorSetLayoutBinding bindings[8];
+		std::array<VkDescriptorSetLayoutBinding, 8> bindings;
 		for (uint32_t i = 0; i < count; i++) {
 			bindings[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
 		}
-		return made_set_layout(layout, bindings, count);
+		return made_set_layout(layout, bindings.data(), count);
 	}
 
 	VkDescriptorSetLayout vk_set_layout(blitzllvm::runtime::rhi::group_kind kind) {
@@ -590,23 +591,27 @@ namespace blitzllvm::runtime::gfx {
 			return vkd.set_layout;
 		case blitzllvm::runtime::rhi::group_kind::scene: {
 			// The uniform buffer of the scene, and the lookup texture of the palette of a Graphics of depth 8 (the white texture when there is none).
-			const VkDescriptorSetLayoutBinding bindings[2] = {
-				{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-				{1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,                              VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+			const std::array<VkDescriptorSetLayoutBinding, 2> bindings = {
+				{
+				 {0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+				 {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+				 }
 			};
-			return made_set_layout(kind_layouts.scene, bindings, 2);
+			return made_set_layout(kind_layouts.scene, bindings.data(), 2);
 		}
 		case blitzllvm::runtime::rhi::group_kind::entities: {
 			// The data of each draw is in a buffer, so that draws of the same thing can be a single call.
 			// Binding 1 holds what the texture layers after the first of the draws need (layer_data), which the fragment shader reads, and the
 			// vertex shader of a custom shader for its textures. Binding 2 holds the parameters of custom shaders (BB_PARAMETERS), which only
 			// their shaders read.
-			const VkDescriptorSetLayoutBinding bindings[3] = {
-				{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-				{1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-				{2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+			const std::array<VkDescriptorSetLayoutBinding, 3> bindings = {
+				{
+				 {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+				 {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+				 {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+				 }
 			};
-			return made_set_layout(kind_layouts.entity, bindings, 3);
+			return made_set_layout(kind_layouts.entity, bindings.data(), 3);
 		}
 		case blitzllvm::runtime::rhi::group_kind::images3:
 			return images_layout(kind_layouts.images3, 3);
@@ -614,11 +619,13 @@ namespace blitzllvm::runtime::gfx {
 			return images_layout(kind_layouts.images8, 8);
 		case blitzllvm::runtime::rhi::group_kind::pose: {
 			// A block of rest poses and posed vertices that the compute shader reads and writes, and the bone matrices and uploads of the frame.
-			const VkDescriptorSetLayoutBinding bindings[2] = {
-				{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-				{1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+			const std::array<VkDescriptorSetLayoutBinding, 2> bindings = {
+				{
+				 {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+				 {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+				 }
 			};
-			return made_set_layout(kind_layouts.pose, bindings, 2);
+			return made_set_layout(kind_layouts.pose, bindings.data(), 2);
 		}
 		}
 		return VK_NULL_HANDLE;
@@ -808,7 +815,9 @@ namespace blitzllvm::runtime::gfx {
 
 	// The one translation of a neutral pipeline description to Vulkan state, for every pipeline of the renderer.
 	VkPipeline build_pipeline(const blitzllvm::runtime::rhi::pipeline_desc& desc) {
-		VkPipelineShaderStageCreateInfo stages[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
+		std::array<VkPipelineShaderStageCreateInfo, 2> stages = {
+			{{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}}
+		};
 		stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
 		stages[0].module = vk_shader(desc.vs);
 		stages[0].pName = "main";
@@ -819,7 +828,7 @@ namespace blitzllvm::runtime::gfx {
 		// The constants of the 3D shaders.
 		struct {
 			VkBool32 dither;
-			float factor[5];
+			std::array<float, 5> factor;
 			vector2 limit;
 			vector3 scale;
 			VkBool32 palette;
@@ -829,14 +838,14 @@ namespace blitzllvm::runtime::gfx {
 			VkBool32 merged;
 		} constants = {};
 
-		VkSpecializationMapEntry entries[15];
+		std::array<VkSpecializationMapEntry, 15> entries;
 		VkSpecializationInfo specialization = {};
-		VkSpecializationMapEntry vertex_entries[3];
+		std::array<VkSpecializationMapEntry, 3> vertex_entries;
 		VkSpecializationInfo vertex_specialization = {};
 		if (desc.has_constants) {
 			const blitzllvm::runtime::rhi::shader_constants& k = desc.constants;
 			constants.dither = k.dither ? VK_TRUE : VK_FALSE;
-			memcpy(constants.factor, k.factor, sizeof(constants.factor));
+			memcpy(constants.factor.data(), k.factor.data(), sizeof(constants.factor));
 			memcpy(constants.limit.data(), k.limit.data(), sizeof(constants.limit));
 			memcpy(constants.scale.data(), k.scale.data(), sizeof(constants.scale));
 			constants.palette = k.palette ? VK_TRUE : VK_FALSE;
@@ -857,17 +866,17 @@ namespace blitzllvm::runtime::gfx {
 			entries[12] = {12, static_cast<uint32_t>(offsetof(decltype(constants), bayer_levels)), sizeof(float)};
 			entries[13] = {20, static_cast<uint32_t>(offsetof(decltype(constants), multiply)), sizeof(float)};
 			entries[14] = {21, static_cast<uint32_t>(offsetof(decltype(constants), layers)), sizeof(VkBool32)};
-			specialization = {15u, entries, sizeof(constants), &constants};
+			specialization = {15u, entries.data(), sizeof(constants), &constants};
 			stages[1].pSpecializationInfo = &specialization;
 			vertex_entries[0] = {0, static_cast<uint32_t>(offsetof(decltype(constants), limit)), sizeof(float)};
 			vertex_entries[1] = {1, static_cast<uint32_t>(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float)};
 			vertex_entries[2] = {22, static_cast<uint32_t>(offsetof(decltype(constants), merged)), sizeof(VkBool32)};
-			vertex_specialization = {3u, vertex_entries, sizeof(constants), &constants};
+			vertex_specialization = {3u, vertex_entries.data(), sizeof(constants), &constants};
 			stages[0].pSpecializationInfo = &vertex_specialization;
 		}
 
-		VkVertexInputBindingDescription bindings[2] = {};
-		VkVertexInputAttributeDescription attributes[8] = {};
+		std::array<VkVertexInputBindingDescription, 2> bindings = {};
+		std::array<VkVertexInputAttributeDescription, 8> attributes = {};
 		uint32_t attribute_count = 0;
 		uint32_t binding_count = 0;
 		if (desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) {
@@ -902,9 +911,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		VkPipelineVertexInputStateCreateInfo input = {VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
 		input.vertexBindingDescriptionCount = binding_count;
-		input.pVertexBindingDescriptions = bindings;
+		input.pVertexBindingDescriptions = bindings.data();
 		input.vertexAttributeDescriptionCount = attribute_count;
-		input.pVertexAttributeDescriptions = attributes;
+		input.pVertexAttributeDescriptions = attributes.data();
 
 		VkPipelineInputAssemblyStateCreateInfo assembly = {VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
 		assembly.topology = (desc.primitives == blitzllvm::runtime::rhi::topology::lines) ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -931,8 +940,8 @@ namespace blitzllvm::runtime::gfx {
 		depth.depthCompareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
 		bool stencil = blitzllvm::runtime::rhi::has_stencil(desc.depth_format);
 
-		VkPipelineColorBlendAttachmentState blend[4] = {};
-		VkFormat formats[4] = {};
+		std::array<VkPipelineColorBlendAttachmentState, 4> blend = {};
+		std::array<VkFormat, 4> formats = {};
 		for (uint32_t i = 0; i < desc.attachment_count; i++) {
 			const blitzllvm::runtime::rhi::attachment_desc& a = desc.attachments[i];
 			formats[i] = vk_format(a.fmt);
@@ -948,11 +957,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 		VkPipelineColorBlendStateCreateInfo blending = {VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
 		blending.attachmentCount = desc.attachment_count;
-		blending.pAttachments = blend;
+		blending.pAttachments = blend.data();
 
 		// A 3D pipeline has its culling, depth test, write, comparison and bias dynamic, and for a pass with stencil all of the stencil state
 		// (all core in Vulkan 1.3), so none of them makes more pipelines than one per pass kind.
-		VkDynamicState dynamic_states[16] = {VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE};
+		std::array<VkDynamicState, 16> dynamic_states = {
+			{VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT, VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE}
+		};
 		uint32_t dynamic_count = desc.depth ? (stencil ? 13 : 8) : 2;
 		if (blitzllvm::runtime::rhi::reads_vertex3d(desc.vertices)) {
 			dynamic_states[dynamic_count++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;
@@ -970,18 +981,18 @@ namespace blitzllvm::runtime::gfx {
 		}
 		VkPipelineDynamicStateCreateInfo dynamic = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
 		dynamic.dynamicStateCount = dynamic_count;
-		dynamic.pDynamicStates = dynamic_states;
+		dynamic.pDynamicStates = dynamic_states.data();
 
 		VkPipelineRenderingCreateInfo rendering = {VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
 		rendering.colorAttachmentCount = desc.attachment_count;
-		rendering.pColorAttachmentFormats = formats;
+		rendering.pColorAttachmentFormats = formats.data();
 		rendering.depthAttachmentFormat = (desc.depth || desc.depth_unused) ? vk_format(desc.depth_format) : VK_FORMAT_UNDEFINED;
 		rendering.stencilAttachmentFormat = ((desc.depth || desc.depth_unused) && stencil) ? vk_format(desc.depth_format) : VK_FORMAT_UNDEFINED;
 
 		VkGraphicsPipelineCreateInfo info = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
 		info.pNext = &rendering;
 		info.stageCount = desc.fs ? 2 : 1; // Without a fragment shader only the depth is drawn (a camera that draws only the depth).
-		info.pStages = stages;
+		info.pStages = stages.data();
 		info.pVertexInputState = &input;
 		info.pInputAssemblyState = &assembly;
 		info.pViewportState = &viewport;
@@ -1077,18 +1088,22 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			}
 		}
 		using namespace blitzllvm::runtime::gfx;
-		static const VkFilter filters[2] = {VK_FILTER_NEAREST, VK_FILTER_LINEAR};
-		static const VkSamplerAddressMode modes[4] = {VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER};
+		static const std::array<VkFilter, 2> filters = {
+			{VK_FILTER_NEAREST, VK_FILTER_LINEAR}
+		};
+		static const std::array<VkSamplerAddressMode, 4> modes = {
+			{VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER}
+		};
 		VkPhysicalDeviceProperties properties;
 		vkGetPhysicalDeviceProperties(vkd.physical, &properties);
 
 		VkSamplerCreateInfo info = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-		info.minFilter = filters[static_cast<int32_t>(s.min)];
-		info.magFilter = filters[static_cast<int32_t>(s.mag)];
+		info.minFilter = filters[static_cast<uint32_t>(s.min)];
+		info.magFilter = filters[static_cast<uint32_t>(s.mag)];
 		info.mipmapMode = (s.mip == filter::linear) ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-		info.addressModeU = modes[static_cast<int32_t>(s.address[0])];
-		info.addressModeV = modes[static_cast<int32_t>(s.address[1])];
-		info.addressModeW = modes[static_cast<int32_t>(s.address[2])];
+		info.addressModeU = modes[static_cast<uint32_t>(s.address[0])];
+		info.addressModeV = modes[static_cast<uint32_t>(s.address[1])];
+		info.addressModeW = modes[static_cast<uint32_t>(s.address[2])];
 		float limit = properties.limits.maxSamplerLodBias;
 		info.mipLodBias = s.lod_bias > limit ? limit : (s.lod_bias < -limit ? -limit : s.lod_bias);
 		float max_aniso = properties.limits.maxSamplerAnisotropy;
@@ -1230,11 +1245,11 @@ namespace blitzllvm::runtime::gfx {
 		}
 		uint32_t family_count = 0;
 		vkGetPhysicalDeviceQueueFamilyProperties(device, &family_count, nullptr);
-		VkQueueFamilyProperties families[32];
+		std::array<VkQueueFamilyProperties, 32> families;
 		if (family_count > 32) {
 			family_count = 32;
 		}
-		vkGetPhysicalDeviceQueueFamilyProperties(device, &family_count, families);
+		vkGetPhysicalDeviceQueueFamilyProperties(device, &family_count, families.data());
 		for (uint32_t f = 0; f < family_count; f++) {
 			if (families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
 				return true;
@@ -1273,7 +1288,7 @@ namespace blitzllvm::runtime::gfx {
 				gpus[0] = {};
 				gpus[0].fallback = true;
 				gpus[0].usable = true;
-				strcpy(gpus[0].name, "Default");
+				strcpy(gpus[0].name.data(), "Default");
 				gpu_total = 1;
 			};
 			VkInstance instance = VK_NULL_HANDLE;
@@ -1284,19 +1299,19 @@ namespace blitzllvm::runtime::gfx {
 			volkLoadInstanceOnly(instance);
 
 			uint32_t count = 0;
-			VkPhysicalDevice devices[max_gpus];
+			std::array<VkPhysicalDevice, max_gpus> devices;
 			vkEnumeratePhysicalDevices(instance, &count, nullptr);
 			count = (count > max_gpus) ? max_gpus : count;
-			vkEnumeratePhysicalDevices(instance, &count, devices);
+			vkEnumeratePhysicalDevices(instance, &count, devices.data());
 			for (uint32_t d = 0; d < count; d++) {
 				VkPhysicalDeviceProperties props;
 				vkGetPhysicalDeviceProperties(devices[d], &props);
 				gpu_entry& entry = gpus[gpu_total++];
 				entry = {};
-				strncpy(entry.name, props.deviceName, sizeof(entry.name) - 1);
+				strncpy(entry.name.data(), props.deviceName, sizeof(entry.name) - 1);
 				entry.vendor = props.vendorID;
 				entry.device = props.deviceID;
-				entry.twin = twin_of(devices, d);
+				entry.twin = twin_of(devices.data(), d);
 				entry.usable = can_draw(devices[d], props);
 				switch (props.deviceType) {
 				case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
@@ -1355,7 +1370,7 @@ namespace blitzllvm::runtime::gfx {
 		vkGetPhysicalDeviceProperties(devices[d], &props);
 		uint32_t twin = twin_of(devices, d);
 		for (uint32_t i = 0; i < gpu_total; i++) {
-			if (!gpus[i].fallback && (gpus[i].vendor == props.vendorID) && (gpus[i].device == props.deviceID) && (gpus[i].twin == twin) && !strcmp(gpus[i].name, props.deviceName)) {
+			if (!gpus[i].fallback && (gpus[i].vendor == props.vendorID) && (gpus[i].device == props.deviceID) && (gpus[i].twin == twin) && !strcmp(gpus[i].name.data(), props.deviceName)) {
 				return static_cast<int32_t>(i);
 			}
 		}
@@ -1381,11 +1396,11 @@ namespace blitzllvm::runtime::gfx {
 		if (device_count == 0) {
 			fail("No GPU with Vulkan support found.");
 		}
-		VkPhysicalDevice devices[16];
+		std::array<VkPhysicalDevice, 16> devices;
 		if (device_count > 16) {
 			device_count = 16;
 		}
-		vkEnumeratePhysicalDevices(vkd.instance, &device_count, devices);
+		vkEnumeratePhysicalDevices(vkd.instance, &device_count, devices.data());
 
 		bool forced = (driver_choice > 0) && !gpus[0].fallback;
 		int32_t best_score = -1;
@@ -1394,7 +1409,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t d = 0; d < device_count; d++) {
 			VkPhysicalDeviceProperties props;
 			vkGetPhysicalDeviceProperties(devices[d], &props);
-			int32_t driver = driver_of(devices, d);
+			int32_t driver = driver_of(devices.data(), d);
 			if (forced && (driver != driver_choice - 1)) {
 				continue;
 			}
@@ -1403,11 +1418,11 @@ namespace blitzllvm::runtime::gfx {
 			}
 			uint32_t family_count = 0;
 			vkGetPhysicalDeviceQueueFamilyProperties(devices[d], &family_count, nullptr);
-			VkQueueFamilyProperties families[32];
+			std::array<VkQueueFamilyProperties, 32> families;
 			if (family_count > 32) {
 				family_count = 32;
 			}
-			vkGetPhysicalDeviceQueueFamilyProperties(devices[d], &family_count, families);
+			vkGetPhysicalDeviceQueueFamilyProperties(devices[d], &family_count, families.data());
 			for (uint32_t f = 0; f < family_count; f++) {
 				VkBool32 present = VK_FALSE;
 				vkGetPhysicalDeviceSurfaceSupportKHR(devices[d], f, present_to, &present);
@@ -1441,14 +1456,14 @@ namespace blitzllvm::runtime::gfx {
 		if (g.queue_count < 1) {
 			g.queue_count = 1;
 		}
-		float priorities[std::size(vkd.queues)];
+		std::array<float, std::size(vkd.queues)> priorities;
 		for (float& priority : priorities) {
 			priority = 1.0f;
 		}
 		VkDeviceQueueCreateInfo queue_info = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
 		queue_info.queueFamilyIndex = g.family;
 		queue_info.queueCount = g.queue_count;
-		queue_info.pQueuePriorities = priorities;
+		queue_info.pQueuePriorities = priorities.data();
 
 		// Drawing edges only is an optional feature.
 		VkPhysicalDeviceFeatures supported = {};
@@ -1556,7 +1571,7 @@ namespace blitzllvm::runtime::gfx {
 			features13.pNext = &present_id_features;
 		}
 
-		const char* device_extensions[12] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+		std::array<const char*, 12> device_extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 		uint32_t device_extension_total = 1;
 		if (has_portability_subset) {
 			device_extensions[device_extension_total++] = "VK_KHR_portability_subset";
@@ -1586,7 +1601,7 @@ namespace blitzllvm::runtime::gfx {
 		device_info.queueCreateInfoCount = 1;
 		device_info.pQueueCreateInfos = &queue_info;
 		device_info.enabledExtensionCount = device_extension_total;
-		device_info.ppEnabledExtensionNames = device_extensions;
+		device_info.ppEnabledExtensionNames = device_extensions.data();
 		check(vkCreateDevice(vkd.physical, &device_info, nullptr, &vkd.device), "vkCreateDevice");
 		devices_made++;
 
@@ -1605,26 +1620,24 @@ namespace blitzllvm::runtime::gfx {
 
 		// Binding 0 is the texture. The 3D shader reads the texture layers after the first at 1 to 7 as well, so every set has them: they are white until
 		// a set is made for a draw that has layers (see layered_texture_set). The vertex shader of a custom shader reads them too (bb_sample).
-		VkDescriptorSetLayoutBinding binding[texture_layer_bindings];
+		std::array<VkDescriptorSetLayoutBinding, texture_layer_bindings> binding;
 		for (uint32_t k = 0; k < texture_layer_bindings; k++) {
 			binding[k] = {k, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
 		}
 		VkDescriptorSetLayoutCreateInfo set_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
 		set_info.bindingCount = texture_layer_bindings;
-		set_info.pBindings = binding;
+		set_info.pBindings = binding.data();
 		check(vkCreateDescriptorSetLayout(vkd.device, &set_info, nullptr, &vkd.set_layout), "vkCreateDescriptorSetLayout");
 
 		// Next to the textures: the groups of SMAA (5 of 3 images for each of 8 cameras) and of the transparency (one of 8 images for each of 4 sizes).
-		VkDescriptorPoolSize pool_sizes[3] = {
-			{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 5 * 3 + 4 * 8},
-            {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,                                                   1 + frame_slots},
-            {        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,                                                   8 * frame_slots}
+		std::array<VkDescriptorPoolSize, 3> pool_sizes = {
+			{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 5 * 3 + 4 * 8}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 + frame_slots}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8 * frame_slots}}
 		}; // Storage: the three of the draw data (set 2) per slot, and the rest.
 		VkDescriptorPoolCreateInfo dpool_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
 		dpool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
 		dpool_info.maxSets = device_pool_textures + 2 + 4 * frame_slots + 8 * 5 + 4;
 		dpool_info.poolSizeCount = 3;
-		dpool_info.pPoolSizes = pool_sizes;
+		dpool_info.pPoolSizes = pool_sizes.data();
 		check(vkCreateDescriptorPool(vkd.device, &dpool_info, nullptr, &vkd.set_pool), "vkCreateDescriptorPool");
 		create_device_resources();
 	}
@@ -1642,7 +1655,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				return entry.second;
 			}
 		}
-		VkDescriptorSetLayout sets[5];
+		std::array<VkDescriptorSetLayout, 5> sets;
 		for (uint32_t i = 0; i < desc.set_count; i++) {
 			sets[i] = blitzllvm::runtime::gfx::vk_set_layout(desc.sets[i]);
 		}
@@ -1659,7 +1672,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		}
 		VkPipelineLayoutCreateInfo info = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
 		info.setLayoutCount = desc.set_count;
-		info.pSetLayouts = sets;
+		info.pSetLayouts = sets.data();
 		info.pushConstantRangeCount = desc.push_size ? 1 : 0;
 		info.pPushConstantRanges = &range;
 		VkPipelineLayout layout;
@@ -1809,7 +1822,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		gfx::check(vkAllocateDescriptorSets(gfx::vkd.device, &alloc, &set), "vkAllocateDescriptorSets");
 		groups.used++;
 
-		VkCopyDescriptorSet copies[gfx::texture_layer_bindings];
+		std::array<VkCopyDescriptorSet, gfx::texture_layer_bindings> copies;
 		for (uint32_t k = 0; k < count; k++) {
 			copies[k] = {VK_STRUCTURE_TYPE_COPY_DESCRIPTOR_SET};
 			copies[k].srcSet = gfx::vk_set(sources[k]);
@@ -1818,7 +1831,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			copies[k].dstBinding = k;
 			copies[k].descriptorCount = 1;
 		}
-		vkUpdateDescriptorSets(gfx::vkd.device, 0, nullptr, count, copies);
+		vkUpdateDescriptorSets(gfx::vkd.device, 0, nullptr, count, copies.data());
 		return binding_group{reinterpret_cast<uint64_t>(set)};
 	}
 
@@ -1923,7 +1936,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void begin_pass(const pass_desc& desc) {
-		VkRenderingAttachmentInfo colors[4];
+		std::array<VkRenderingAttachmentInfo, 4> colors;
 		for (uint32_t i = 0; i < desc.color_count; i++) {
 			colors[i] = vk_attachment(desc.colors[i], blitzllvm::runtime::rhi::image_state::color_target);
 		}
@@ -1935,7 +1948,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		};
 		info.layerCount = 1;
 		info.colorAttachmentCount = desc.color_count;
-		info.pColorAttachments = colors;
+		info.pColorAttachments = colors.data();
 		if (desc.has_depth) {
 			depth = vk_attachment(desc.depth, desc.depth.read_only ? blitzllvm::runtime::rhi::image_state::depth_read : blitzllvm::runtime::rhi::image_state::depth_target);
 			depth.clearValue.depthStencil = {desc.depth.clear[0], desc.stencil_clear};
@@ -1971,8 +1984,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-		VkViewport viewports[gfx::max_views];
-		VkRect2D rects[gfx::max_views];
+		std::array<VkViewport, gfx::max_views> viewports;
+		std::array<VkRect2D, gfx::max_views> rects;
 		count = (count < gfx::max_views) ? count : gfx::max_views;
 		for (uint32_t i = 0; i < count; i++) {
 			viewports[i] = {list[i].x, list[i].y, list[i].w, list[i].h, 0, 1};
@@ -1981,8 +1994,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
                 {static_cast<uint32_t>(scissors[i].w), static_cast<uint32_t>(scissors[i].h)}
 			};
 		}
-		vkCmdSetViewportWithCount(gfx::vkd.cmd, count, viewports);
-		vkCmdSetScissorWithCount(gfx::vkd.cmd, count, rects);
+		vkCmdSetViewportWithCount(gfx::vkd.cmd, count, viewports.data());
+		vkCmdSetScissorWithCount(gfx::vkd.cmd, count, rects.data());
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
 
@@ -2009,10 +2022,16 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				return;
 			}
 			VkDeviceSize stride = vertices.lines3d ? sizeof(blitzllvm::runtime::vertex3d_wide) : sizeof(blitzllvm::runtime::vertex3d);
-			VkBuffer buffers[2] = {vertices.buffer, vertices.buffer};
-			VkDeviceSize offsets[2] = {0, vertices.second ? vertices.second : static_cast<VkDeviceSize>(offsetof(blitzllvm::runtime::vertex3d, u))};
-			VkDeviceSize strides[2] = {stride, vertices.second ? sizeof(blitzllvm::runtime::vertex3d_second) : stride};
-			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers, offsets, nullptr, strides);
+			std::array<VkBuffer, 2> buffers = {
+				{vertices.buffer, vertices.buffer}
+			};
+			std::array<VkDeviceSize, 2> offsets = {
+				{0, vertices.second ? vertices.second : static_cast<VkDeviceSize>(offsetof(blitzllvm::runtime::vertex3d, u))}
+			};
+			std::array<VkDeviceSize, 2> strides = {
+				{stride, vertices.second ? sizeof(blitzllvm::runtime::vertex3d_second) : stride}
+			};
+			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers.data(), offsets.data(), nullptr, strides.data());
 		}
 	} // namespace vulkan_device
 
@@ -2295,11 +2314,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	bool create_timestamps(uint32_t count) {
 		uint32_t family_count = 0;
 		vkGetPhysicalDeviceQueueFamilyProperties(gfx::vkd.physical, &family_count, nullptr);
-		VkQueueFamilyProperties families[32];
+		std::array<VkQueueFamilyProperties, 32> families;
 		if (family_count > 32) {
 			family_count = 32;
 		}
-		vkGetPhysicalDeviceQueueFamilyProperties(gfx::vkd.physical, &family_count, families);
+		vkGetPhysicalDeviceQueueFamilyProperties(gfx::vkd.physical, &family_count, families.data());
 		VkPhysicalDeviceProperties props;
 		vkGetPhysicalDeviceProperties(gfx::vkd.physical, &props);
 		if ((gfx::g.family >= family_count) || !families[gfx::g.family].timestampValidBits) {
@@ -2332,8 +2351,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	bool read_timestamps(uint32_t first, uint32_t count, double* nanoseconds) {
-		uint64_t ticks[256];
-		if ((count > 256) || (vkGetQueryPoolResults(gfx::vkd.device, timestamp_pool, first, count, sizeof(uint64_t) * count, ticks, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)) {
+		std::array<uint64_t, 256> ticks;
+		if ((count > 256) || (vkGetQueryPoolResults(gfx::vkd.device, timestamp_pool, first, count, sizeof(uint64_t) * count, ticks.data(), sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)) {
 			return false;
 		}
 		for (uint32_t i = 0; i < count; i++) {
@@ -2406,14 +2425,16 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			gfx::check(submitted, "vkQueueSubmit");
 			return true;
 		}
-		VkSemaphore signals[2] = {signal, timeline->semaphore};
-		uint64_t values[2] = {0, 0}; // The value of a binary semaphore is ignored.
+		std::array<VkSemaphore, 2> signals = {
+			{signal, timeline->semaphore}
+		};
+		std::array<uint64_t, 2> values = {0, 0}; // The value of a binary semaphore is ignored.
 		VkTimelineSemaphoreSubmitInfo timeline_info = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
 		timeline_info.signalSemaphoreValueCount = 2;
-		timeline_info.pSignalSemaphoreValues = values;
+		timeline_info.pSignalSemaphoreValues = values.data();
 		info.pNext = &timeline_info;
 		info.signalSemaphoreCount = 2;
-		info.pSignalSemaphores = signals;
+		info.pSignalSemaphores = signals.data();
 		if (!signal) {
 			signals[0] = timeline->semaphore;
 			timeline_info.signalSemaphoreValueCount = info.signalSemaphoreCount = 1;
@@ -2475,8 +2496,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		// The binary semaphore of the present, the timeline semaphore of a handover and the one of the slot; the value of a binary
 		// one is ignored.
 		gfx::vk_timeline* slot = reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence));
-		VkSemaphore signals[3];
-		uint64_t values[3];
+		std::array<VkSemaphore, 3> signals;
+		std::array<uint64_t, 3> values;
 		uint32_t signal_count = 0;
 		if (what.signal) {
 			signals[signal_count] = reinterpret_cast<VkSemaphore>(what.signal);
@@ -2490,9 +2511,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		signals[signal_count++] = slot->semaphore;
 		VkTimelineSemaphoreSubmitInfo timeline = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
 		timeline.signalSemaphoreValueCount = signal_count;
-		timeline.pSignalSemaphoreValues = values;
+		timeline.pSignalSemaphoreValues = values.data();
 		info.signalSemaphoreCount = signal_count;
-		info.pSignalSemaphores = signals;
+		info.pSignalSemaphores = signals.data();
 		info.pNext = &timeline;
 		gfx::queue_lock();
 		values[slot_index] = slot->submitted.load() + 1;
@@ -2572,11 +2593,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 		uint32_t format_count = 0;
 		vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count, nullptr);
-		VkSurfaceFormatKHR formats[64];
+		std::array<VkSurfaceFormatKHR, 64> formats;
 		if (format_count > 64) {
 			format_count = 64;
 		}
-		vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count, formats);
+		vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count, formats.data());
 		VkSurfaceFormatKHR chosen = formats[0];
 		for (uint32_t i = 0; i < format_count; i++) {
 			// Match the UNORM back buffer: no sRGB conversion when blitting.
@@ -2612,12 +2633,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
 		if ((d.vsync != 1) || d.own_thread) {
 			uint32_t mode_count = 0;
-			VkPresentModeKHR modes[16];
+			std::array<VkPresentModeKHR, 16> modes;
 			vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &mode_count, nullptr);
 			if (mode_count > 16) {
 				mode_count = 16;
 			}
-			vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &mode_count, modes);
+			vkGetPhysicalDeviceSurfacePresentModesKHR(physical, surface, &mode_count, modes.data());
 			VkPresentModeKHR wanted = ((d.vsync == 2) || d.own_thread) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_IMMEDIATE_KHR;
 			for (uint32_t i = 0; i < mode_count; i++) {
 				if (modes[i] == wanted) {
@@ -2635,13 +2656,13 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 		if (bb_env_bool("BLITZLLVM_DEBUG_PRESENT_MODE", 0)) {
 			uint32_t listed = 0;
-			VkPresentModeKHR all[16];
+			std::array<VkPresentModeKHR, 16> all;
 			vkGetPhysicalDeviceSurfacePresentModesKHR(vkd.physical, surface, &listed, nullptr);
 			if (listed > 16) {
 				listed = 16;
 			}
-			vkGetPhysicalDeviceSurfacePresentModesKHR(vkd.physical, surface, &listed, all);
-			const char* names[] = {"IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED"};
+			vkGetPhysicalDeviceSurfacePresentModesKHR(vkd.physical, surface, &listed, all.data());
+			auto names = std::to_array<const char*>({"IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED"});
 			auto name = [&](VkPresentModeKHR m) {
 				return (static_cast<uint32_t>(m) < 4) ? names[m] : "other";
 			};
@@ -2689,9 +2710,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (!swapchain) {
 			return true; // The device is lost.
 		}
-		VkImage images[max_swapchain_images] = {};
+		std::array<VkImage, max_swapchain_images> images = {};
 		uint32_t image_count = max_swapchain_images;
-		check(vkGetSwapchainImagesKHR(device, swapchain, &image_count, images), "vkGetSwapchainImagesKHR");
+		check(vkGetSwapchainImagesKHR(device, swapchain, &image_count, images.data()), "vkGetSwapchainImagesKHR");
 		sc.count = image_count;
 		for (uint32_t i = 0; i < image_count; i++) {
 			sc.images[i] = reinterpret_cast<uint64_t>(images[i]);
@@ -2921,14 +2942,16 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.commandBufferCount = 1;
 		info.pCommandBuffers = &cmd;
 		VkSemaphore done_semaphore = reinterpret_cast<VkSemaphore>(chain.done[index]);
-		VkSemaphore signals[2] = {done_semaphore, blitted->semaphore};
-		uint64_t values[2] = {0, blitted->submitted.load() + 1}; // The value of a binary semaphore is ignored.
+		std::array<VkSemaphore, 2> signals = {
+			{done_semaphore, blitted->semaphore}
+		};
+		std::array<uint64_t, 2> values = {0, blitted->submitted.load() + 1}; // The value of a binary semaphore is ignored.
 		VkTimelineSemaphoreSubmitInfo timeline_info = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
 		timeline_info.signalSemaphoreValueCount = 2;
-		timeline_info.pSignalSemaphoreValues = values;
+		timeline_info.pSignalSemaphoreValues = values.data();
 		info.pNext = &timeline_info;
 		info.signalSemaphoreCount = 2;
-		info.pSignalSemaphores = signals;
+		info.pSignalSemaphores = signals.data();
 		VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
 		present.waitSemaphoreCount = 1;
 		present.pWaitSemaphores = &done_semaphore;
