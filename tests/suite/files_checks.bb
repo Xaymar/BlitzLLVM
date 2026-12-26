@@ -162,6 +162,17 @@ Function Test_files:Void()
 	Check "DeleteDir", FileType(inner), 0
 	DeleteDir "suite_does_not_exist"
 	Check "DeleteDir missing", FileType("suite_does_not_exist"), 0
+	; DeleteFile leaves folders alone and DeleteDir files, on every system.
+	CreateDir inner
+	DeleteFile inner
+	Check "DeleteFile leaves a folder", FileType(inner), 2
+	DeleteDir inner
+	file = WriteFile(inner)
+	CloseFile file
+	DeleteDir inner
+	Check "DeleteDir leaves a file", FileType(inner), 1
+	DeleteFile inner
+	Check "DeleteFile after DeleteDir", FileType(inner), 0
 
 	; FlushFile puts what was written into the file while it stays open, so another stream (or another program) reads it (#916).
 	Local log:String = "suite_tmp_files_flush.txt"
