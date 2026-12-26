@@ -292,8 +292,8 @@ namespace blitzllvm::runtime {
 	 * is the other end; each line goes on by half its width there). */
 	struct vertex3d_wide {
 		vertex3d vertex;
-		std::array<float, 3> previous;
-		std::array<float, 3> next;
+		vector3 previous;
+		vector3 next;
 	};
 
 	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
