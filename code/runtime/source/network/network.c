@@ -232,7 +232,7 @@ static void bb_addr_from_ip(bb_addr* out, int dual, int32_t ip, int port) {
 	if (dual) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&out->storage;
 		v6->sin6_family = AF_INET6;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		v6->sin6_addr.s6_addr[10] = 0xFF;
 		v6->sin6_addr.s6_addr[11] = 0xFF;
 		struct in_addr v4 = bb_int_to_ip(ip);
@@ -242,7 +242,7 @@ static void bb_addr_from_ip(bb_addr* out, int dual, int32_t ip, int port) {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&out->storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr = bb_int_to_ip(ip);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		out->length = sizeof(struct sockaddr_in);
 	}
 }
@@ -420,13 +420,13 @@ int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port)
 				struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 				v6->sin6_family = AF_INET6;
 				v6->sin6_addr = in6addr_any;
-				v6->sin6_port = htons((unsigned short)local_port);
+				v6->sin6_port = htons((uint16_t)local_port);
 				local.length = sizeof(*v6);
 			} else {
 				struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 				v4->sin_family = AF_INET;
 				v4->sin_addr.s_addr = htonl(INADDR_ANY);
-				v4->sin_port = htons((unsigned short)local_port);
+				v4->sin_port = htons((uint16_t)local_port);
 				local.length = sizeof(*v4);
 			}
 			bind(sock, (struct sockaddr*)&local.storage, local.length);
@@ -436,9 +436,9 @@ int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port)
 		memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
 		remote.length = (socklen_t)entry->ai_addrlen;
 		if (remote.storage.ss_family == AF_INET6) {
-			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((unsigned short)port);
+			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((uint16_t)port);
 		} else {
-			((struct sockaddr_in*)&remote.storage)->sin_port = htons((unsigned short)port);
+			((struct sockaddr_in*)&remote.storage)->sin_port = htons((uint16_t)port);
 		}
 		if (connect(sock, (struct sockaddr*)&remote.storage, remote.length) != 0) {
 			bb_close_socket(sock);
@@ -484,13 +484,13 @@ int32_t bb_create_tcp_server(int32_t port) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 		v6->sin6_family = AF_INET6;
 		v6->sin6_addr = in6addr_any;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		local.length = sizeof(*v6);
 	} else {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr.s_addr = htonl(INADDR_ANY);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		local.length = sizeof(*v4);
 	}
 	if ((bind(sock, (struct sockaddr*)&local.storage, local.length) != 0) || (listen(sock, 16) != 0)) {
@@ -807,13 +807,13 @@ int32_t bb_create_udp_stream(int32_t port) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 		v6->sin6_family = AF_INET6;
 		v6->sin6_addr = in6addr_any;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		local.length = sizeof(*v6);
 	} else {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr.s_addr = htonl(INADDR_ANY);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		local.length = sizeof(*v4);
 	}
 	if (bind(sock, (struct sockaddr*)&local.storage, local.length) != 0) {
@@ -885,7 +885,7 @@ void bb_send_udp_msg_to(int32_t handle, const char* address, int32_t port) {
 		} else if (entry->ai_family == AF_INET6 && udp->dual) {
 			memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
 			remote.length = (socklen_t)entry->ai_addrlen;
-			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((unsigned short)(port ? port : udp->port));
+			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((uint16_t)(port ? port : udp->port));
 		} else {
 			continue;
 		}
