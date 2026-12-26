@@ -13,6 +13,7 @@
 // Windows-1252 to and from UTF-8 (see text/cp1252.hpp).
 
 #include "text/cp1252.hpp"
+#include <array>
 #include <stdio.h>
 #include <string.h>
 #include "core/compatibility.hpp"
@@ -31,7 +32,7 @@
 extern "C" {
 
 	// The code points of 80 to 9F; the rest of the bytes are the code point of the same number (Latin-1).
-	static const uint16_t bb_1252_high[32] = {
+	static const std::array<uint16_t, 32> bb_1252_high = {
 		0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
 	};
 
@@ -43,9 +44,9 @@ extern "C" {
 		if ((codepoint < 0x80) || ((codepoint >= 0xA0) && (codepoint < 0x100))) {
 			return static_cast<int32_t>(codepoint);
 		}
-		for (int32_t i = 0; i < 32; i++) {
+		for (uint32_t i = 0; i < 32; i++) {
 			if (bb_1252_high[i] == codepoint) {
-				return 0x80 + i;
+				return static_cast<int32_t>(0x80 + i);
 			}
 		}
 		return -1;
@@ -476,7 +477,7 @@ extern "C" {
 
 	// The name of an encoding, in any case, with or without '-' and '_'.
 	static int32_t bb_encoding_of(const char* name) {
-		char key[24];
+		std::array<char, 24> key;
 		size_t count = 0;
 		for (; *name && (count + 1 < sizeof(key)); name++) {
 			char c = *name;
@@ -490,22 +491,24 @@ extern "C" {
 		}
 		key[count] = 0;
 
-		static const struct {
+		struct encoding_name {
 			const char* name;
 			int32_t encoding;
-		} names[] = {
-			{       "utf8",    bb_encoding_utf8},
-            {"windows1252",    bb_encoding_1252},
-            {     "cp1252",    bb_encoding_1252},
-            {   "iso88591",  bb_encoding_latin1},
-            {     "latin1",  bb_encoding_latin1},
-            {    "utf16le", bb_encoding_utf16le},
-            {    "utf16be", bb_encoding_utf16be},
-            {     "system",  bb_encoding_system},
 		};
 
-		for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-			if (strcmp(key, names[i].name) == 0) {
+		static const auto names = std::to_array<encoding_name>({
+			{       "utf8",    bb_encoding_utf8},
+			{"windows1252",    bb_encoding_1252},
+			{     "cp1252",    bb_encoding_1252},
+			{   "iso88591",  bb_encoding_latin1},
+			{     "latin1",  bb_encoding_latin1},
+			{    "utf16le", bb_encoding_utf16le},
+			{    "utf16be", bb_encoding_utf16be},
+			{     "system",  bb_encoding_system},
+		});
+
+		for (size_t i = 0; i < names.size(); i++) {
+			if (strcmp(key.data(), names[i].name) == 0) {
 				return names[i].encoding;
 			}
 		}
@@ -559,7 +562,7 @@ extern "C" {
 		case bb_encoding_utf16le:
 		case bb_encoding_utf16be: {
 			int32_t le = (encoding == bb_encoding_utf16le);
-			uint32_t units[2];
+			std::array<uint32_t, 2> units;
 			size_t count = 1;
 			if ((codepoint > 0x10FFFF) || ((codepoint >= 0xD800) && (codepoint < 0xE000))) {
 				codepoint = 0xFFFD;
@@ -601,9 +604,9 @@ extern "C" {
 		int32_t from = bb_encoding_of(bb_s(from_name));
 		int32_t to = bb_encoding_of(bb_s(to_name));
 		if (!from || !to) {
-			char message[160];
-			snprintf(message, sizeof(message), "ConvertString: '%.40s' is not an encoding (utf-8, windows-1252, iso-8859-1, utf-16le, utf-16be or system).", bb_s(from ? to_name : from_name));
-			bb_runtime_error(message);
+			std::array<char, 160> message;
+			snprintf(message.data(), sizeof(message), "ConvertString: '%.40s' is not an encoding (utf-8, windows-1252, iso-8859-1, utf-16le, utf-16be or system).", bb_s(from ? to_name : from_name));
+			bb_runtime_error(message.data());
 		}
 		const char* in = bb_s(text);
 		size_t length = bb_slen(text);
