@@ -227,7 +227,7 @@ extern "C" {
 #if defined(_WIN32)
 		static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
 			DWORD got = 0;
-			if (end->done || !ReadFile(end->system, data, DWORD(size), &got, nullptr)) {
+			if (end->done || !ReadFile(end->system, data, static_cast<DWORD>(size), &got, nullptr)) {
 				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
 			}
 			return got;
@@ -235,7 +235,7 @@ extern "C" {
 
 		static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
 			DWORD sent = 0;
-			if (end->done || !WriteFile(end->system, data, DWORD(size), &sent, nullptr)) {
+			if (end->done || !WriteFile(end->system, data, static_cast<DWORD>(size), &sent, nullptr)) {
 				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
 			}
 			return sent;
@@ -250,7 +250,7 @@ extern "C" {
 				end->done = true;
 				return 0;
 			}
-			return int32_t(waiting);
+			return static_cast<int32_t>(waiting);
 		}
 
 		static int32_t pipe_end_at_end(pipe_end* end) {
@@ -270,7 +270,7 @@ extern "C" {
 					end->done = true;
 					break;
 				}
-				return size_t(count);
+				return static_cast<size_t>(count);
 			}
 			return 0;
 		}
@@ -285,7 +285,7 @@ extern "C" {
 				if (count <= 0) {
 					break; // The program does not read any more.
 				}
-				sent += size_t(count);
+				sent += static_cast<size_t>(count);
 			}
 			return sent;
 		}
@@ -501,7 +501,7 @@ extern "C" {
 			}
 			while (*path) {
 				const char* end = strchr(path, ':');
-				size_t count = end ? size_t(end - path) : strlen(path);
+				size_t count = end ? static_cast<size_t>(end - path) : strlen(path);
 				char candidate[2048];
 				if (count && (count + length + 2 < sizeof(candidate))) {
 					memcpy(candidate, path, count);
@@ -828,7 +828,7 @@ extern "C" {
 			for (; *expected; name++, expected++) {
 				char c = *name;
 				if ((c >= 'A') && (c <= 'Z')) {
-					c = char(c - 'A' + 'a');
+					c = static_cast<char>(c - 'A' + 'a');
 				}
 				if (c != *expected) {
 					return false;
@@ -898,7 +898,7 @@ extern "C" {
 		if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process, &code)) {
 			return -1;
 		}
-		return int32_t(code);
+		return static_cast<int32_t>(code);
 #else
 		return process_reap(pipes, false) ? pipes->status : -1;
 #endif
@@ -926,7 +926,7 @@ extern "C" {
 	int32_t bb_wait_process(int32_t process, int32_t timeout) {
 		process_pipes* pipes = process_of(process, "WaitProcess");
 #if defined(_WIN32)
-		return WaitForSingleObject(pipes->process, timeout < 0 ? INFINITE : DWORD(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
+		return WaitForSingleObject(pipes->process, timeout < 0 ? INFINITE : static_cast<DWORD>(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
 #else
 		if (timeout < 0) {
 			return process_reap(pipes, true) ? 1 : 0;
@@ -937,7 +937,7 @@ extern "C" {
 		while (!process_reap(pipes, false)) {
 			timespec now;
 			clock_gettime(CLOCK_MONOTONIC, &now);
-			int64_t elapsed = int64_t(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
+			int64_t elapsed = static_cast<int64_t>(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
 			if (elapsed >= timeout) {
 				return 0;
 			}
@@ -952,9 +952,9 @@ extern "C" {
 	int32_t bb_process_id(int32_t process) {
 		process_pipes* pipes = process_of(process, "ProcessID");
 #if defined(_WIN32)
-		return int32_t(GetProcessId(pipes->process));
+		return static_cast<int32_t>(GetProcessId(pipes->process));
 #else
-		return int32_t(pipes->pid);
+		return static_cast<int32_t>(pipes->pid);
 #endif
 	}
 
@@ -1010,7 +1010,7 @@ extern "C" {
 					state->done = true;
 					return 0;
 				}
-				return int32_t(waiting);
+				return static_cast<int32_t>(waiting);
 			}
 			case FILE_TYPE_CHAR:
 				return std_console_available(state->system);
@@ -1020,7 +1020,7 @@ extern "C" {
 				LARGE_INTEGER zero = {};
 				if (GetFileSizeEx(state->system, &size) && SetFilePointerEx(state->system, zero, &here, FILE_CURRENT)) {
 					int64_t left = size.QuadPart - here.QuadPart;
-					return int32_t(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
+					return static_cast<int32_t>(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
 				}
 				return 0;
 			}
@@ -1048,7 +1048,7 @@ extern "C" {
 			if (state->done || !state->system || !size) {
 				return 0;
 			}
-			if (!ReadFile(state->system, data, DWORD(size), &got, nullptr) || ((got == 0) && (GetFileType(state->system) != FILE_TYPE_CHAR))) {
+			if (!ReadFile(state->system, data, static_cast<DWORD>(size), &got, nullptr) || ((got == 0) && (GetFileType(state->system) != FILE_TYPE_CHAR))) {
 				state->done = true;
 			}
 			return got;
@@ -1061,7 +1061,7 @@ extern "C" {
 			}
 			fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
 			DWORD sent = 0;
-			if (!WriteFile(state->system, data, DWORD(size), &sent, nullptr)) {
+			if (!WriteFile(state->system, data, static_cast<DWORD>(size), &sent, nullptr)) {
 				state->done = true;
 			}
 			return sent;
@@ -1112,7 +1112,7 @@ extern "C" {
 					state->done = true;
 					break;
 				}
-				return size_t(count);
+				return static_cast<size_t>(count);
 			}
 			return 0;
 		}
@@ -1132,7 +1132,7 @@ extern "C" {
 				if (count <= 0) {
 					break; // Nobody reads any more.
 				}
-				sent += size_t(count);
+				sent += static_cast<size_t>(count);
 			}
 			return sent;
 		}
@@ -1201,7 +1201,7 @@ extern "C" {
 		bb_log_text("Object type                   Count");
 		for (const row& r : rows) {
 			char line[96];
-			snprintf(line, sizeof(line), "%-28s %d", r.name, int32_t(r.count));
+			snprintf(line, sizeof(line), "%-28s %d", r.name, (r.count));
 			bb_log_text(line);
 		}
 	}

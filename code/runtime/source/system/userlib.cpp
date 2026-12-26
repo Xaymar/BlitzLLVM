@@ -72,7 +72,7 @@ extern "C" {
 		strcpy(out, path);
 		bb_free(path);
 #elif defined(__APPLE__)
-		uint32_t length = (uint32_t)size;
+		uint32_t length = static_cast<uint32_t>(size);
 		if (_NSGetExecutablePath(out, &length) != 0) {
 			out[0] = 0;
 			return;
@@ -121,7 +121,7 @@ extern "C" {
 		const char* extensions[] = {".so", ".dll"};
 #endif
 		char path[1024];
-		for (int32_t variant = 0; variant < 1 + 2 * (int32_t)(sizeof(extensions) / sizeof(extensions[0])); variant++) {
+		for (int32_t variant = 0; variant < 1 + 2 * static_cast<int32_t>(sizeof(extensions) / sizeof(extensions[0])); variant++) {
 			if (variant == 0) {
 				snprintf(path, sizeof(path), "%s%s%s", dir, *dir ? "/" : "", name);
 			} else {
@@ -170,7 +170,7 @@ extern "C" {
 
 	static void* bb_userlib_symbol(void* handle, const char* symbol) {
 #if defined(_WIN32)
-		return (void*)GetProcAddress((HMODULE)handle, symbol);
+		return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(handle), symbol));
 #else
 		return dlsym(handle, symbol);
 #endif

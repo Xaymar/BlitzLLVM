@@ -54,7 +54,7 @@ extern "C" {
 		wchar_t** wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
 		if (wide) {
 			argc = wide_count;
-			argv = (char**)bb_calloc((size_t)(argc > 0 ? argc : 1), sizeof(char*));
+			argv = static_cast<char**>(bb_calloc(static_cast<size_t>(argc > 0 ? argc : 1), sizeof(char*)));
 			for (int32_t i = 0; i < argc; i++) {
 				argv[i] = bb_name_from_wide(wide[i], -1);
 			}
@@ -65,7 +65,7 @@ extern "C" {
 		for (int32_t i = 1; i < argc; i++) {
 			length += strlen(argv[i]) + 1;
 		}
-		char* line = (char*)bb_malloc(length + 1);
+		char* line = static_cast<char*>(bb_malloc(length + 1));
 		line[0] = 0;
 		for (int32_t i = 1; i < argc; i++) {
 			if (i > 1) {
@@ -105,7 +105,7 @@ extern "C" {
 		size_t length = 0;
 		ssize_t read_length = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
 		if (read_length > 0) {
-			length = (size_t)read_length;
+			length = static_cast<size_t>(read_length);
 		} else if (bb_argc > 0 && bb_argv[0]) {
 			char* resolved = realpath(bb_argv[0], NULL); // Where the system has no /proc (macOS, BSD) and the program was started by path.
 			if (resolved && (strlen(resolved) < BB_APP_PATH)) {
@@ -176,7 +176,7 @@ extern "C" {
 		char buffer[MAX_PATH * 4];
 		int32_t length = 0;
 		if (SUCCEEDED(SHGetKnownFolderPath(*id, KF_FLAG_CREATE, NULL, &wide)) && wide) { // C++ takes the ID by reference.
-			length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, (int32_t)sizeof(buffer) - 1, NULL, NULL);
+			length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, static_cast<int32_t>(sizeof(buffer)) - 1, NULL, NULL);
 		}
 		CoTaskMemFree(wide);
 		if (length <= 1) {
@@ -186,7 +186,7 @@ extern "C" {
 		if ((buffer[length - 1] != '\\') && (buffer[length - 1] != '/')) {
 			buffer[length++] = '\\';
 		}
-		char* name = bb_utf8_to_program(buffer, (size_t)length);
+		char* name = bb_utf8_to_program(buffer, static_cast<size_t>(length));
 		const char* result = bb_copy(name, strlen(name));
 		bb_free(name);
 		return result;
@@ -209,7 +209,7 @@ extern "C" {
 		}
 		size_t base_length = strlen(base);
 		size_t rest_length = rest ? strlen(rest) : 0;
-		char* path = (char*)bb_malloc(base_length + rest_length + 3);
+		char* path = static_cast<char*>(bb_malloc(base_length + rest_length + 3));
 		memcpy(path, base, base_length);
 		size_t length = base_length;
 		if (rest_length) {
@@ -329,7 +329,7 @@ extern "C" {
 #endif
 		char buffer[128];
 		int32_t written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
-		return bb_copy(buffer, (size_t)written);
+		return bb_copy(buffer, static_cast<size_t>(written));
 	}
 
 	// The time the program was compiled in UTC, as 2026-11-05T11:00:05Z. The compiler puts it into the start of every program.
@@ -359,13 +359,13 @@ extern "C" {
 		memset(&version, 0, sizeof(version));
 		version.dwOSVersionInfoSize = sizeof(version);
 		HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-		rtl_get_version_t rtl = ntdll ? (rtl_get_version_t)(void*)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+		rtl_get_version_t rtl = ntdll ? reinterpret_cast<rtl_get_version_t>(reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion"))) : NULL;
 		if (rtl && (rtl(&version) == 0)) {
 			const char* name = "Windows";
 			if (version.dwMajorVersion == 10) {
 				name = (version.dwBuildNumber >= 22000) ? "Windows 11" : "Windows 10"; // Windows 11 still says 10.0.
 			}
-			snprintf(buffer, sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, (uint32_t)version.dwMajorVersion, (uint32_t)version.dwMinorVersion, (uint32_t)version.dwBuildNumber);
+			snprintf(buffer, sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, static_cast<uint32_t>(version.dwMajorVersion), static_cast<uint32_t>(version.dwMinorVersion), static_cast<uint32_t>(version.dwBuildNumber));
 		} else {
 			snprintf(buffer, sizeof(buffer), "Windows");
 		}
@@ -435,12 +435,12 @@ extern "C" {
 		int64_t pages = sysconf(_SC_PHYS_PAGES);
 		int64_t page = sysconf(_SC_PAGE_SIZE);
 		if (pages > 0 && page > 0) {
-			total = (uint64_t)pages * (uint64_t)page;
+			total = static_cast<uint64_t>(pages) * static_cast<uint64_t>(page);
 		}
 #endif
 		char buffer[32];
 		int32_t written = snprintf(buffer, sizeof(buffer), "%" PRIu64, total);
-		return bb_copy(buffer, (size_t)written);
+		return bb_copy(buffer, static_cast<size_t>(written));
 	}
 
 	const char* bb_renderer_name(void); // rhi/backend.cpp
@@ -509,7 +509,7 @@ extern "C" {
 			wchar_t system[MAX_PATH];
 			UINT length = GetSystemDirectoryW(system, MAX_PATH);
 			if (length && (length < MAX_PATH)) {
-				char* path = bb_name_from_wide(system, (int32_t)length);
+				char* path = bb_name_from_wide(system, static_cast<int32_t>(length));
 				const char* result = bb_copy_system_path(path, strlen(path));
 				bb_free(path);
 				return result;
@@ -585,7 +585,7 @@ extern "C" {
 		fflush(stderr);
 #if defined(_WIN32)
 		uint16_t* wide = bb_text_to_utf16(bb_s(text), strlen(bb_s(text))); // The system takes C strings, so NUL ends it.
-		OutputDebugStringW((const wchar_t*)wide);
+		OutputDebugStringW(reinterpret_cast<const wchar_t*>(wide));
 		OutputDebugStringA("\n");
 		bb_free(wide);
 #endif
@@ -597,7 +597,7 @@ extern "C" {
 		struct tm* local = localtime(&now);
 		char buffer[32];
 		int32_t written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
-		return bb_copy(buffer, (size_t)written);
+		return bb_copy(buffer, static_cast<size_t>(written));
 	}
 
 	const char* bb_current_time(void) {
@@ -605,7 +605,7 @@ extern "C" {
 		struct tm* local = localtime(&now);
 		char buffer[16];
 		int32_t written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
-		return bb_copy(buffer, (size_t)written);
+		return bb_copy(buffer, static_cast<size_t>(written));
 	}
 
 	int32_t bb_exec_file(const char* command) {
@@ -620,7 +620,7 @@ extern "C" {
 	// original (a character of UTF-8 is 1 to 4 bytes, see text/cp1252.hpp). RSet pads on the left and keeps the end.
 	const char* bb_lset(const char* text, int32_t width) {
 		size_t len = bb_slen(text);
-		size_t want = (width < 0) ? 0 : (size_t)width;
+		size_t want = (width < 0) ? 0 : static_cast<size_t>(width);
 		size_t keep = (len < want) ? len : want;
 		char* out = bb_alloc(want);
 		memcpy(out, bb_s(text), keep);
@@ -630,7 +630,7 @@ extern "C" {
 
 	const char* bb_rset(const char* text, int32_t width) {
 		size_t len = bb_slen(text);
-		size_t want = (width < 0) ? 0 : (size_t)width;
+		size_t want = (width < 0) ? 0 : static_cast<size_t>(width);
 		size_t keep = (len < want) ? len : want;
 		char* out = bb_alloc(want);
 		memset(out, ' ', want - keep);

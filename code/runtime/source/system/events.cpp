@@ -92,7 +92,7 @@ namespace blitzllvm::runtime::system::events {
 		void flush(int32_t mask, int32_t source) {
 			uint32_t out = put;
 			if (mask == -1) {
-				mask = int32_t(0xFFFFFF00u);
+				mask = static_cast<int32_t>(0xFFFFFF00u);
 			}
 			for (uint32_t k = get; k != put; k++) {
 				event* item = &items[k % queue_size];
@@ -238,7 +238,7 @@ extern "C" {
 			if (timeout == 0) {
 				return 0;
 			}
-			if ((timeout > 0) && (SDL_GetTicks() - start >= Uint64(timeout))) {
+			if ((timeout > 0) && (SDL_GetTicks() - start >= static_cast<Uint64>(timeout))) {
 				return 0;
 			}
 			SDL_Delay(1);
@@ -289,10 +289,10 @@ extern "C" {
 		int32_t before;
 		do {
 			poll();
-			before = int32_t(normal.size() + idle.size());
+			before = static_cast<int32_t>(normal.size() + idle.size());
 			normal.flush(kind, source);
 			idle.flush(kind, source);
-		} while (int32_t(normal.size() + idle.size()) != before);
+		} while (static_cast<int32_t>(normal.size() + idle.size()) != before);
 	}
 
 	// Makes a key with modifiers into an event.
