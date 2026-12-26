@@ -36,6 +36,7 @@
 #include <zstd.h>
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #ifdef BB_COMPRESS_LINKED
 	#include <brotli/decode.h>
 	#include <brotli/encode.h>
@@ -63,7 +64,7 @@ extern "C" {
 	void bb_free_bank(int32_t handle);
 }
 
-namespace bb::core::banks_compress {
+namespace blitzllvm::runtime::core::banks_compress {
 	static constexpr uint32_t header_size = 4;
 	static constexpr uint32_t max_size = 256u * 1024 * 1024; // Like the .x loader: far more than a program sends, far less than all memory.
 	static constexpr int format_zlib = 0;
@@ -416,9 +417,9 @@ namespace bb::core::banks_compress {
 		// The stream has to end, fill the bank exactly, and be all of the data (brotli's own one-call decoder does not check that last part).
 		return (result == brotli_result_success) && (available_out == 0) && (available_in == 0) && (total == size);
 	}
-} // namespace bb::core::banks_compress
+} // namespace blitzllvm::runtime::core::banks_compress
 
-using namespace bb::core::banks_compress;
+using namespace blitzllvm::runtime::core::banks_compress;
 
 extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format) {
 	const char* command = "CompressBank";

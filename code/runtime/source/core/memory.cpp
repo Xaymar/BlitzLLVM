@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include <intrin.h>
@@ -68,7 +69,7 @@ extern "C" {
 	#define SYS_FREE free
 #endif
 
-namespace bb::core::memory {
+namespace blitzllvm::runtime::core::memory {
 	static constexpr size_t GRANULE = 65536; // Windows' allocation granularity; the unit of the class table.
 	static constexpr size_t TINY_SPAN = 65536; // Tiny blocks are cut from spans of this size ...
 	static constexpr size_t SMALL_SPAN = 262144; // ... small blocks from these (at least 8 blocks of the biggest class).
@@ -905,9 +906,9 @@ namespace bb::core::memory {
 		}
 		return released;
 	}
-} // namespace bb::core::memory
+} // namespace blitzllvm::runtime::core::memory
 
-using namespace bb::core::memory;
+using namespace blitzllvm::runtime::core::memory;
 
 extern "C" {
 
@@ -1115,7 +1116,7 @@ extern "C" {
 ////////////////////////////////////////////////////////////////////////////////
 // operator new and delete
 ////////////////////////////////////////////////////////////////////////////////
-namespace bb::core::memory {
+namespace blitzllvm::runtime::core::memory {
 	static void* new_or_die(size_t size) {
 		void* p = bb_malloc(size);
 		if (!p) {
@@ -1141,7 +1142,7 @@ namespace bb::core::memory {
 		}
 		return p;
 	}
-} // namespace bb::core::memory
+} // namespace blitzllvm::runtime::core::memory
 
 #if !defined(BB_ALLOC_PASSTHROUGH)
 void* operator new(size_t size) {
@@ -1230,11 +1231,11 @@ void operator delete[](void* p, std::align_val_t, const std::nothrow_t&) noexcep
 #if !defined(BB_INTERPOSE_MALLOC) && !defined(BB_ALLOC_NO_SDL) && !defined(BB_ALLOC_PASSTHROUGH)
 // Everything SDL (and the libraries that use its allocation functions) allocates comes from here too. With the C functions
 // replaced this is not needed.
-namespace bb::core::memory {
+namespace blitzllvm::runtime::core::memory {
 	static struct sdl_hook {
 		sdl_hook() {
 			SDL_SetMemoryFunctions(bb_malloc, bb_calloc, bb_realloc, bb_free);
 		}
 	} g_sdl_hook;
-} // namespace bb::core::memory
+} // namespace blitzllvm::runtime::core::memory
 #endif
