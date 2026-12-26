@@ -220,7 +220,7 @@ int32_t bb_finish_write(bb_mapped_write* write) {
 #else
 // Reads what is left of a file into memory: for small files and for files that can't be mapped. size is what the file says it
 // has (0 for pipes and the like, which are read until they end).
-static int32_t bb_mapped_read(int fd, size_t size, bb_mapped_file* out) {
+static int32_t bb_mapped_read(int32_t fd, size_t size, bb_mapped_file* out) {
 	size_t cap = size ? size : 64u * 1024u;
 	size_t got = 0;
 	uint8_t* data = (uint8_t*)bb_malloc(cap);
@@ -269,7 +269,7 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	if (!path) {
 		return 0;
 	}
-	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	int32_t fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (fd < 0) {
 		return 0;
 	}
@@ -283,9 +283,9 @@ static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_f
 	if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size())) {
 	#if defined(MAP_POPULATE)
 		// Reads the whole file in and fills the page tables now, instead of one page fault for every few pages while it is parsed.
-		int flags = MAP_PRIVATE | MAP_POPULATE;
+		int32_t flags = MAP_PRIVATE | MAP_POPULATE;
 	#else
-		int flags = MAP_PRIVATE;
+		int32_t flags = MAP_PRIVATE;
 	#endif
 		void* view = mmap(NULL, size, PROT_READ, flags, fd, 0);
 		if (view != MAP_FAILED) {
@@ -325,7 +325,7 @@ void bb_unmap_file(bb_mapped_file* file) {
 
 // Takes the room for size bytes on the disk. Without it a mapped file that does not fit (a full disk, a quota) is only found out when the
 // system writes the pages, and the program is killed by SIGBUS; with it the write goes through memory instead and fails as an error.
-static int bb_mapped_reserve(int fd, size_t size) {
+static int32_t bb_mapped_reserve(int32_t fd, size_t size) {
 	#if defined(__linux__)
 	return fallocate(fd, 0, 0, (off_t)size) == 0; // Not posix_fallocate: where the file system can't, it writes zeros, which is what we save.
 	#elif defined(__APPLE__)
@@ -343,7 +343,7 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
 	if (!path) {
 		return 0;
 	}
-	int fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
+	int32_t fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666);
 	if (fd < 0) {
 		return 0;
 	}
@@ -376,7 +376,7 @@ int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
 
 int32_t bb_finish_write(bb_mapped_write* write) {
 	int32_t done = 0;
-	int fd = (int)write->file;
+	int32_t fd = (int32_t)write->file;
 	if (write->kind == BB_MAPPED_VIEW) {
 		done = (munmap(write->base, write->size) == 0) ? 1 : 0;
 	} else if (write->kind == BB_MAPPED_HEAP) {

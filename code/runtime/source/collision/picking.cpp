@@ -21,13 +21,13 @@
 namespace blitzllvm::runtime::collision {
 	namespace picking {
 		struct pick {
-			int entity = 0;
+			int32_t entity = 0;
 			vector3 point = {};
 			vector3 normal = {};
 			float time = 0;
-			int surface = 0;
-			int triangle = 0;
-			int surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
+			int32_t surface = 0;
+			int32_t triangle = 0;
+			int32_t surface_entity = 0; // The entity that the surface is of: not always the one that was picked, see find_pick.
 		};
 
 		static pick last_pick;
@@ -35,15 +35,15 @@ namespace blitzllvm::runtime::collision {
 		// The original keeps one record for all picks, in which only a polygon that is hit writes the surface and the triangle. So
 		// PickedSurface and PickedTriangle of a sphere or a box are what the last polygon hit by any pick left, and 0 and 65535 before.
 		static struct polygon_memory {
-			int entity = 0;
-			int surface = 0;
-			int triangle = 65535;
+			int32_t entity = 0;
+			int32_t surface = 0;
+			int32_t triangle = 65535;
 		} remembered;
 
 		// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
 		// This is the same test that collisions use, as in the original: a sphere of the given radius moves along the line and is tested
 		// against the sphere, the polygons or the box of every entity that can be picked, so the numbers are the same as there.
-		static pick find_pick(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring) {
+		static pick find_pick(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring) {
 			pick best;
 			hit_info hit;
 			// EntityVisible has a record of its own in the original, so it does not read or change the one of the picks.
@@ -51,14 +51,14 @@ namespace blitzllvm::runtime::collision {
 			hit.surface = memory.surface;
 			hit.triangle = memory.triangle;
 			// Only what is near the line is looked at, when there are enough entities for that to be worth it.
-			buffer<int> const * near_entities = nullptr;
+			buffer<int32_t> const * near_entities = nullptr;
 			if (!pick_candidates(origin, direction, radius, near_entities)) {
 				near_entities = nullptr;
 			}
 			// The polygons that the physics library takes are picked by it, and only the closest of them is looked at.
 			bool physics = pick_physics_begin();
 			if (physics) {
-				if (int handle = pick_physics_cast(origin, direction, radius, ignore, ignore2, only_obscuring, hit)) {
+				if (int32_t handle = pick_physics_cast(origin, direction, radius, ignore, ignore2, only_obscuring, hit)) {
 					memory.entity = handle;
 					best.entity = handle;
 				} else if (!(length(direction) > 1e-9f)) {
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::collision {
 			}
 			uint32_t count = near_entities ? near_entities->size : uint32_t(entity_count());
 			for (uint32_t n = 0; n < count; n++) {
-				int handle = near_entities ? (*near_entities)[n] : int(n) + 1;
+				int32_t handle = near_entities ? (*near_entities)[n] : int32_t(n) + 1;
 				entity* e = get_entity(handle);
 				if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
 					continue;
@@ -79,8 +79,8 @@ namespace blitzllvm::runtime::collision {
 					continue;
 				}
 				matrix4x4 m = world_matrix(handle);
-				int surface = hit.surface;
-				int triangle = hit.triangle;
+				int32_t surface = hit.surface;
+				int32_t triangle = hit.triangle;
 				if (hit_entity(hit, {origin, direction}, radius, *e, m, e->pick_mode)) {
 					if (e->pick_mode == 2) {
 						memory.entity = handle;
@@ -110,7 +110,7 @@ namespace blitzllvm::runtime::collision {
 			return best;
 		}
 
-		static int set_pick(pick const & p) {
+		static int32_t set_pick(pick const & p) {
 			if ((p.entity == 0) || (p.time > 1)) {
 				// Like the original, a miss only says that nothing was hit, and that it took the whole line.
 				last_pick.entity = 0;

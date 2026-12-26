@@ -696,7 +696,7 @@ namespace blitzllvm::runtime::gfx {
 	namespace mesh_defrag_state {
 		struct owner {
 			surface_gpu* gpu;
-			int which; // 0 vertices, 1 indices.
+			int32_t which; // 0 vertices, 1 indices.
 		};
 
 		static std::unordered_map<uint64_t, owner> owners;
@@ -717,7 +717,7 @@ namespace blitzllvm::runtime::gfx {
 		empty_graveyard();
 		for (surface_gpu* gpu = surface_list; gpu; gpu = gpu->next) {
 			// A buffer that the device lost has no handle.
-			for (int which = 0; which < 2; which++) {
+			for (int32_t which = 0; which < 2; which++) {
 				owner o = {gpu, which};
 				rhi::gpu_buffer& buffer = buffer_of(o);
 				if (buffer && buffer.allocation && buffer.mapped) {

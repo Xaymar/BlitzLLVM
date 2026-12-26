@@ -30,16 +30,16 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	SDL_Surface* load_png_16(const uint8_t* data, size_t size, bool& has_alpha) {
-		int w = 0;
-		int h = 0;
-		int channels = 0;
-		stbi_us* pixels = stbi_load_16_from_memory(data, int(size), &w, &h, &channels, 4);
+		int32_t w = 0;
+		int32_t h = 0;
+		int32_t channels = 0;
+		stbi_us* pixels = stbi_load_16_from_memory(data, int32_t(size), &w, &h, &channels, 4);
 		if (!pixels) {
 			return nullptr;
 		}
 		SDL_Surface* surface = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA64);
 		if (surface) {
-			for (int y = 0; y < h; y++) {
+			for (int32_t y = 0; y < h; y++) {
 				memcpy(static_cast<uint8_t*>(surface->pixels) + size_t(y) * size_t(surface->pitch), pixels + size_t(y) * size_t(w) * 4, size_t(w) * 8);
 			}
 		}

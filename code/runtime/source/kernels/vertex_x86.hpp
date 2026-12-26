@@ -127,11 +127,11 @@ namespace blitzllvm::runtime::simd {
 		d = _mm256_shuffle_ps(t2, t3, _MM_SHUFFLE(3, 2, 3, 2));
 	}
 
-	BB_SIMD_AVX2 __m256 load_pair(const vertex3d* v, int i) {
+	BB_SIMD_AVX2 __m256 load_pair(const vertex3d* v, int32_t i) {
 		return _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_loadu_ps(&v[i].x)), _mm_loadu_ps(&v[i + 4].x), 1);
 	}
 
-	BB_SIMD_AVX2 void store_pair(vertex3d* v, int i, __m256 r) {
+	BB_SIMD_AVX2 void store_pair(vertex3d* v, int32_t i, __m256 r) {
 		_mm_storeu_ps(&v[i].x, _mm256_castps256_ps128(r));
 		_mm_storeu_ps(&v[i + 4].x, _mm256_extractf128_ps(r, 1));
 	}
@@ -211,14 +211,14 @@ namespace blitzllvm::runtime::simd {
 		__m512i n;
 	};
 
-	BB_SIMD_AVX512 __m512 load_quad(const vertex3d* v, int i) {
+	BB_SIMD_AVX512 __m512 load_quad(const vertex3d* v, int32_t i) {
 		__m512 r = _mm512_castps128_ps512(_mm_loadu_ps(&v[i].x));
 		r = _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 4].x), 1);
 		r = _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 8].x), 2);
 		return _mm512_insertf32x4(r, _mm_loadu_ps(&v[i + 12].x), 3);
 	}
 
-	BB_SIMD_AVX512 void store_quad(vertex3d* v, int i, __m512 r) {
+	BB_SIMD_AVX512 void store_quad(vertex3d* v, int32_t i, __m512 r) {
 		_mm_storeu_ps(&v[i].x, _mm512_castps512_ps128(r));
 		_mm_storeu_ps(&v[i + 4].x, _mm512_extractf32x4_ps(r, 1));
 		_mm_storeu_ps(&v[i + 8].x, _mm512_extractf32x4_ps(r, 2));

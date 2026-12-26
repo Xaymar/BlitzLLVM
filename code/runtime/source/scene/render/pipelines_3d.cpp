@@ -32,13 +32,13 @@ namespace blitzllvm::runtime::gfx {
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
 	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0. It is read when an
 	// entity is drawn, so a change reaches every such entity at the next render.
-	static int entity_lighting_default_value = 0;
+	static int32_t entity_lighting_default_value = 0;
 
-	int entity_lighting_default() {
+	int32_t entity_lighting_default() {
 		return entity_lighting_default_value;
 	}
 
-	void set_entity_lighting_default(int mode) {
+	void set_entity_lighting_default(int32_t mode) {
 		entity_lighting_default_value = (mode != 0) ? 1 : 0;
 	}
 
@@ -49,7 +49,7 @@ namespace blitzllvm::runtime::gfx {
 		static const blend_factor factors[blitzllvm::runtime::custom_blend_factors] = {blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}; // 12 and 13 are never set (see blitzllvm::runtime::is_custom_blend_factor).
 		static const blend_op ops[blitzllvm::runtime::custom_blend_ops] = {blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max};
 		// The parts are 1 and up (see blitzllvm::runtime::custom_blend).
-		auto factor = [&](int shift) {
+		auto factor = [&](int32_t shift) {
 			return factors[(((custom >> shift) & 15) + blitzllvm::runtime::custom_blend_factors - 1) % blitzllvm::runtime::custom_blend_factors];
 		}; // 0 never happens.
 		blend.enable = true;
@@ -65,7 +65,7 @@ namespace blitzllvm::runtime::gfx {
 	// The built-in fragment shader that cannot discard (BB_CUTOUT 0): a camera that draws only the depth draws what has it without a fragment shader.
 	static blitzllvm::runtime::rhi::shader solid_fragment_3d;
 
-	static blitzllvm::runtime::rhi::pipeline_desc describe_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, bool wire, blitzllvm::runtime::rhi::format target, int oit = 0, bool layers = true, int32_t custom = 0, bool merged = false) {
+	static blitzllvm::runtime::rhi::pipeline_desc describe_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int32_t mode, bool wire, blitzllvm::runtime::rhi::format target, int32_t oit = 0, bool layers = true, int32_t custom = 0, bool merged = false) {
 		using namespace blitzllvm::runtime::rhi;
 		const blitzllvm::runtime::rhi::format color_format = target;
 		pipeline_desc desc;
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		if (oit && (oit != 4) && (oit != 5)) {
 			attachment_desc* at = desc.attachments;
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				at[i] = attachment_desc();
 				at[i].blend.write_mask = 0;
 			}
@@ -162,7 +162,7 @@ namespace blitzllvm::runtime::gfx {
 			at[1].fmt = format::r32f;
 			at[2].fmt = format::rgba16f;
 			at[3].fmt = format::rgba16f;
-			auto sums = [&](int i, blend_factor from_shader, blend_factor from_target) {
+			auto sums = [&](int32_t i, blend_factor from_shader, blend_factor from_target) {
 				at[i].blend.enable = true;
 				at[i].blend.src_color = at[i].blend.src_alpha = from_shader;
 				at[i].blend.dst_color = at[i].blend.dst_alpha = from_target;
@@ -215,7 +215,7 @@ namespace blitzllvm::runtime::gfx {
 	struct layered_source {
 		blitzllvm::runtime::rhi::shader vs;
 		blitzllvm::runtime::rhi::shader fs;
-		int mode;
+		int32_t mode;
 		bool wire;
 		int32_t custom;
 		bool solid; // fs is the shader that cannot discard (BB_CUTOUT 0), which a custom shader has a version of too.
@@ -246,7 +246,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The pipeline is the one for draws without layers (constant 21 of the shader is off), see layered_pipeline_of for the other. It has
 	// a version for each target format that is drawn to (the buffers of the Graphics depth, and RGBA8).
-	static blitzllvm::runtime::rhi::pipeline create_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, bool wire = false, int32_t custom = 0, bool solid = false) {
+	static blitzllvm::runtime::rhi::pipeline create_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int32_t mode, bool wire = false, int32_t custom = 0, bool solid = false) {
 		blitzllvm::runtime::rhi::pipeline pipeline = prebuilt(blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format target) {
 			return describe_3d(vs, fs, mode, wire, target, 0, false, custom);
 		}));
@@ -276,7 +276,7 @@ namespace blitzllvm::runtime::gfx {
 	// pass with stencil (SetCameraStencil) are made from them when they are first needed.
 	static std::vector<blitzllvm::runtime::rhi::shader> kept_oit_shaders;
 
-	static blitzllvm::runtime::rhi::pipeline create_oit_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int mode, blitzllvm::runtime::rhi::format target, int oit) {
+	static blitzllvm::runtime::rhi::pipeline create_oit_pipeline_3d(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, int32_t mode, blitzllvm::runtime::rhi::format target, int32_t oit) {
 		blitzllvm::runtime::rhi::pipeline pipeline = blitzllvm::runtime::rhi::create_pipeline([=](blitzllvm::runtime::rhi::format) {
 			return describe_3d(vs, fs, mode, false, target, oit, true);
 		});
@@ -408,7 +408,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The pipeline of a custom shader for a pass of order-independent transparency: phase as in record_scene (1 the moments, 3 the slots, 5
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
-	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index) {
+	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int32_t phase, int32_t index) {
 		if (phase != 0) {
 			index = 0; // Only the sums have a pipeline per blend mode: the other passes use one for all of them.
 		}
@@ -418,7 +418,7 @@ namespace blitzllvm::runtime::gfx {
 			return found->second;
 		}
 		blitzllvm::runtime::rhi::pipeline made;
-		const int mode = index + 1;
+		const int32_t mode = index + 1;
 		if (phase == 5) {
 			made = create_oit_pipeline_3d(shader.vs, user_fragment_3d(shader, oit_peel_defines), 1, blitzllvm::runtime::rhi::format::rgba16f, 5);
 		} else if (phase == 3) {
@@ -457,7 +457,7 @@ namespace blitzllvm::runtime::gfx {
 			user_pipeline_3d(shader, base.first, true);
 		}
 		if (oit_active()) {
-			for (int index = 0; index < 4; index++) {
+			for (int32_t index = 0; index < 4; index++) {
 				user_oit_pipeline_3d(shader, 0, index);
 			}
 			if (oit_moments()) {
@@ -709,13 +709,13 @@ namespace blitzllvm::runtime::gfx {
 				blitzllvm::runtime::rhi::shader fs_moments = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 2\n");
 				blitzllvm::runtime::rhi::shader fs_color = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 3\n");
 				g.oit_moments3d = create_oit_pipeline_3d(vs, fs_moments, 1, blitzllvm::runtime::rhi::format::rgba8, 2);
-				for (int mode = 1; mode <= 4; mode++) {
+				for (int32_t mode = 1; mode <= 4; mode++) {
 					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 3);
 				}
 				kept_oit_shaders.push_back(fs_moments);
 				kept_oit_shaders.push_back(fs_color);
 			} else {
-				for (int mode = 1; mode <= 4; mode++) {
+				for (int32_t mode = 1; mode <= 4; mode++) {
 					g.oit3d[mode - 1] = create_oit_pipeline_3d(vs, fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 1);
 				}
 			}
@@ -733,7 +733,7 @@ namespace blitzllvm::runtime::gfx {
 			kept_oit_shaders.push_back(fs_peel);
 		}
 		if (g.can.wireframe) {
-			for (int mode = 0; mode < 4; mode++) {
+			for (int32_t mode = 0; mode < 4; mode++) {
 				g.wire3d[mode] = create_pipeline_3d(vs, fs, mode, true);
 			}
 		}
@@ -859,7 +859,7 @@ namespace blitzllvm::runtime::gfx {
 			*pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
 		for (blitzllvm::runtime::rhi::pipeline* group : {g.wire3d, g.oit3d, g.oit3dm}) {
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				blitzllvm::runtime::rhi::destroy_pipeline(group[i]);
 				group[i] = blitzllvm::runtime::rhi::pipeline();
 			}

@@ -323,7 +323,7 @@ extern "C" {
 			c[col] = vector3::from(world.data() + col * 4);
 			length_normalize(c[col]);
 		}
-		int index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
+		int32_t index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
 		vector3 const & tv = c[index];
 		float dot = ax[0] * tv[0] + ax[1] * tv[1] + ax[2] * tv[2];
 		if (dot >= 1 - 1e-6f) {
@@ -360,7 +360,7 @@ extern "C" {
 
 	// Remembers where everything is now, so that RenderWorld can draw things between there and where they are then.
 	void bb_capture_world(void) {
-		for (int handle = 1; handle <= entity_count(); handle++) {
+		for (int32_t handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity(handle);
 			if (!e) {
 				continue;

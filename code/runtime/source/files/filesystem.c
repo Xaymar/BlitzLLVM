@@ -75,7 +75,7 @@ static void bb_make_one_dir(const char* real) {
 	bb_name_mkdir(real);
 }
 
-static int bb_is_dir_separator(char character) {
+static int32_t bb_is_dir_separator(char character) {
 #if defined(_WIN32)
 	return (character == '/') || (character == '\\');
 #else
@@ -146,7 +146,7 @@ void bb_shader_cache_folder(const char* path) {
 		bb_shader_cache_use_folder("");
 		return;
 	}
-	int absolute = (text[0] == '/') || (text[0] == '\\') || ((length >= 3) && (text[1] == ':') && ((text[2] == '\\') || (text[2] == '/')));
+	int32_t absolute = (text[0] == '/') || (text[0] == '\\') || ((length >= 3) && (text[1] == ':') && ((text[2] == '\\') || (text[2] == '/')));
 	char* folder;
 	if (absolute) {
 		folder = bb_path_utf8(text);

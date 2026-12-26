@@ -24,10 +24,10 @@
 #include "core/memory.h"
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
-__declspec(dllimport) int __stdcall QueryPerformanceCounter(int64_t*);
-__declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
+__declspec(dllimport) int32_t __stdcall QueryPerformanceCounter(int64_t*);
+__declspec(dllimport) int32_t __stdcall QueryPerformanceFrequency(int64_t*);
 #else
 	#include <unistd.h>
 #endif
@@ -44,7 +44,7 @@ const char* (*bb_screen_input_hook)(const char* prompt) = NULL;
 
 void bb_console_write(FILE* stream, const char* text, size_t length) {
 	size_t i = 0;
-	while ((i < length) && ((unsigned char)text[i] < 0x80)) {
+	while ((i < length) && ((uint8_t)text[i] < 0x80)) {
 		i++;
 	}
 	if (i == length) { // ASCII is the same in both, and nearly every line is ASCII.
@@ -160,7 +160,7 @@ static double bb_degrees_reduce(double x) {
 }
 
 // cosine: 0 for the sine, 1 for the cosine (the sine 90 degrees further, one quadrant on). |x| has to be below 2^40.
-static inline float bb_sin_cos_near(double x, unsigned cosine) {
+static inline float bb_sin_cos_near(double x, uint32_t cosine) {
 #if defined(__clang__)
 	#pragma clang fp contract(off) // The inline runtime is compiled without -ffp-contract=off; a fused multiply-add would change the bits on some CPUs.
 #endif
@@ -170,7 +170,7 @@ static inline float bb_sin_cos_near(double x, unsigned cosine) {
 	double k = rounded - magic;
 	uint64_t bits;
 	memcpy(&bits, &rounded, sizeof(bits));
-	unsigned quadrant = (unsigned)bits + cosine;
+	uint32_t quadrant = (uint32_t)bits + cosine;
 	double t = (x - k * 90.0) * bb_deg; // Exact up to the multiplication: at most 45 degrees in radians.
 	double t2 = t * t;
 	// sin t = t + t * t2 * S(t2) and cos t = 1 + 1 * t2 * C(t2), with the terms of their series up to t^15 and t^16 (the next ones are
@@ -193,13 +193,13 @@ static inline float bb_sin_cos_near(double x, unsigned cosine) {
 #if defined(__GNUC__)
 __attribute__((const, noinline, cold))
 #endif
-static float bb_sin_cos_far(float v, unsigned cosine) {
+static float bb_sin_cos_far(float v, uint32_t cosine) {
 	return bb_sin_cos_near(bb_degrees_reduce((double)v), cosine);
 }
 
 // The polynomial is worked out before the check for big angles, so that it only depends on the angle: then a Sin and a Cos of the same
 // angle share it after inlining.
-static inline float bb_sin_cos(float v, unsigned cosine) {
+static inline float bb_sin_cos(float v, uint32_t cosine) {
 	float r = bb_sin_cos_near((double)v, cosine);
 #if defined(__GNUC__)
 	if (__builtin_expect(!(fabsf(v) < 1099511627776.0f), 0)) {
@@ -377,7 +377,7 @@ static uint64_t bb_clock_now(void) {
 }
 
 static uint64_t bb_clock_origin = 0;
-static int bb_clock_started = 0;
+static int32_t bb_clock_started = 0;
 
 void bb_time_start(void) {
 	if (!bb_clock_started) {
@@ -408,7 +408,7 @@ void bb_delay(int32_t ms) {
 		int32_t step = (ms > 10) ? 10 : ms;
 		if (step > 0) {
 #if defined(_WIN32)
-			Sleep((unsigned long)step);
+			Sleep((uint32_t)step);
 #else
 			usleep((useconds_t)step * 1000);
 #endif

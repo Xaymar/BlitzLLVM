@@ -140,7 +140,7 @@ extern "C" {
 
 	// A mirror is only an entity: there is no reflection drawn.
 	int32_t bb_create_mirror(int32_t parent) {
-		int handle = add_entity(entity_type::MIRROR, parent);
+		int32_t handle = add_entity(entity_type::MIRROR, parent);
 		mirror_added(handle);
 		return handle;
 	}
@@ -148,7 +148,7 @@ extern "C" {
 	// Takes away everything that was made. Entities without a parent take their children with them.
 	void bb_clear_world(int32_t entities, int32_t brushes, int32_t textures) {
 		if (entities) {
-			for (int handle = 1; handle <= entity_count(); handle++) {
+			for (int32_t handle = 1; handle <= entity_count(); handle++) {
 				entity* e = get_entity(handle);
 				if (e && !e->parent) {
 					bb_free_entity(handle);

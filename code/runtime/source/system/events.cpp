@@ -30,29 +30,29 @@ extern "C" {
 
 namespace blitzllvm::runtime::system::events {
 	// What kinds of events there are. The high digits say what group a kind is in, which FlushEvents can use.
-	static constexpr int event_timer_tick = 0x4001;
+	static constexpr int32_t event_timer_tick = 0x4001;
 
 	struct event {
-		int kind = 0;
-		int data = 0;
-		int x = 0;
-		int y = 0;
-		int z = 0;
-		int source = 0;
+		int32_t kind = 0;
+		int32_t data = 0;
+		int32_t x = 0;
+		int32_t y = 0;
+		int32_t z = 0;
+		int32_t source = 0;
 	};
 
-	static constexpr unsigned queue_size = 256;
+	static constexpr uint32_t queue_size = 256;
 
 	struct queue {
 		event items[queue_size];
-		unsigned put = 0;
-		unsigned get = 0;
+		uint32_t put = 0;
+		uint32_t get = 0;
 
 		bool empty() const {
 			return put == get;
 		}
 
-		unsigned size() const {
+		uint32_t size() const {
 			return put - get;
 		}
 
@@ -73,7 +73,7 @@ namespace blitzllvm::runtime::system::events {
 		}
 
 		// The kind of the next event, which is taken out of the queue if asked to.
-		int next(event* out, bool remove) {
+		int32_t next(event* out, bool remove) {
 			if (empty()) {
 				return 0;
 			}
@@ -81,7 +81,7 @@ namespace blitzllvm::runtime::system::events {
 			if (out) {
 				*out = *item;
 			}
-			int kind = item->kind;
+			int32_t kind = item->kind;
 			if (remove) {
 				get++;
 			}
@@ -89,12 +89,12 @@ namespace blitzllvm::runtime::system::events {
 		}
 
 		// Takes out what matches: of the source if there is one, and of the kinds the mask says.
-		void flush(int mask, int source) {
-			unsigned out = put;
+		void flush(int32_t mask, int32_t source) {
+			uint32_t out = put;
 			if (mask == -1) {
-				mask = int(0xFFFFFF00u);
+				mask = int32_t(0xFFFFFF00u);
 			}
-			for (unsigned k = get; k != put; k++) {
+			for (uint32_t k = get; k != put; k++) {
 				event* item = &items[k % queue_size];
 				if (!source || (item->source == source)) {
 					if (mask & 0xFF) {
@@ -111,8 +111,8 @@ namespace blitzllvm::runtime::system::events {
 			put = out;
 		}
 
-		bool has(int source) const {
-			for (unsigned k = get; k != put; k++) {
+		bool has(int32_t source) const {
+			for (uint32_t k = get; k != put; k++) {
 				if (items[k % queue_size].source == source) {
 					return true;
 				}
@@ -121,7 +121,7 @@ namespace blitzllvm::runtime::system::events {
 		}
 
 		event* find(event const & wanted) {
-			for (unsigned k = get; k != put; k++) {
+			for (uint32_t k = get; k != put; k++) {
 				event* item = &items[k % queue_size];
 				if ((item->kind == wanted.kind) && (item->source == wanted.source)) {
 					return item;
@@ -138,8 +138,8 @@ namespace blitzllvm::runtime::system::events {
 	static bool used = false; // Whether the program has asked for events, in which case closing the window is one.
 
 	struct hotkey {
-		int scan = 0;
-		int mod = 0;
+		int32_t scan = 0;
+		int32_t mod = 0;
 		event ev;
 	};
 
@@ -165,8 +165,8 @@ namespace blitzllvm::runtime::system::events {
 		bb_timers_poll(post_tick);
 	}
 
-	static int next_event(event* out, bool remove) {
-		if (int kind = normal.next(out, remove)) {
+	static int32_t next_event(event* out, bool remove) {
+		if (int32_t kind = normal.next(out, remove)) {
 			return kind;
 		}
 		return idle.next(out, remove);
@@ -232,7 +232,7 @@ extern "C" {
 		Uint64 start = SDL_GetTicks();
 		for (;;) {
 			poll();
-			if (int kind = next_event(&current, true)) {
+			if (int32_t kind = next_event(&current, true)) {
 				return kind;
 			}
 			if (timeout == 0) {
@@ -286,13 +286,13 @@ extern "C" {
 	// the group, and a source limits it to what came from there.
 	void bb_flush_events(int32_t kind, int32_t source) {
 		used = true;
-		int before;
+		int32_t before;
 		do {
 			poll();
-			before = int(normal.size() + idle.size());
+			before = int32_t(normal.size() + idle.size());
 			normal.flush(kind, source);
 			idle.flush(kind, source);
-		} while (int(normal.size() + idle.size()) != before);
+		} while (int32_t(normal.size() + idle.size()) != before);
 	}
 
 	// Makes a key with modifiers into an event.

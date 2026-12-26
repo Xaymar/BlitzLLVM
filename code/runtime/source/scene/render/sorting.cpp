@@ -64,14 +64,14 @@ namespace blitzllvm::runtime::gfx {
 		}
 		radix_entry* from = radix_keys.data;
 		radix_entry* to = radix_other.data;
-		for (int pass = 0; pass < 4; pass++) {
+		for (int32_t pass = 0; pass < 4; pass++) {
 			uint32_t* count = counts[pass];
-			int shift = pass * 8;
+			int32_t shift = pass * 8;
 			if (count[(from[0].key >> shift) & 0xFF] == n) {
 				continue;
 			}
 			uint32_t at = 0;
-			for (int b = 0; b < 256; b++) {
+			for (int32_t b = 0; b < 256; b++) {
 				uint32_t c = count[b];
 				count[b] = at;
 				at += c;
@@ -178,46 +178,46 @@ namespace blitzllvm::runtime::gfx {
 			}
 		};
 
-		std::unordered_map<state_key, int, state_hash> states;
+		std::unordered_map<state_key, int32_t, state_hash> states;
 		// The screen is cut into cells; each remembers the layer and state of the last draw that touched it.
-		const int grid = 32;
-		std::vector<int> cell_layer(grid * grid, -1);
-		std::vector<int> cell_state(grid * grid, -1);
-		std::vector<int> layer(units.size());
-		std::vector<int> state(units.size());
+		const int32_t grid = 32;
+		std::vector<int32_t> cell_layer(grid * grid, -1);
+		std::vector<int32_t> cell_state(grid * grid, -1);
+		std::vector<int32_t> layer(units.size());
+		std::vector<int32_t> state(units.size());
 		state_key recent_key[4] = {};
-		int recent_id[4] = {};
-		int recent_count = 0;
-		int recent_next = 0;
+		int32_t recent_id[4] = {};
+		int32_t recent_count = 0;
+		int32_t recent_next = 0;
 		auto cell = [&](float v) {
-			return std::min(grid - 1, std::max(0, int(floorf((v * 0.5f + 0.5f) * grid))));
+			return std::min(grid - 1, std::max(0, int32_t(floorf((v * 0.5f + 0.5f) * grid))));
 		};
 		for (size_t u = 0; u < units.size(); u++) {
 			draw_record const & d = draws[units[u]];
 			state_key k = {pipeline_key(d), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope};
 			// The same few states come again and again, so the last ones are looked at before the table is.
-			int found = -1;
-			for (int r = 0; r < recent_count; r++) {
+			int32_t found = -1;
+			for (int32_t r = 0; r < recent_count; r++) {
 				if (recent_key[r] == k) {
 					found = recent_id[r];
 					break;
 				}
 			}
 			if (found < 0) {
-				found = states.emplace(k, int(states.size())).first->second;
+				found = states.emplace(k, int32_t(states.size())).first->second;
 				recent_key[recent_next % 4] = k;
 				recent_id[recent_next % 4] = found;
 				recent_next++;
 				recent_count = std::min(recent_count + 1, 4);
 			}
 			state[u] = found;
-			int x0 = cell(d.screen[0]);
-			int x1 = cell(d.screen[2]);
-			int y0 = cell(d.screen[1]);
-			int y1 = cell(d.screen[3]);
-			int at = 0;
-			for (int y = y0; y <= y1; y++) {
-				for (int x = x0; x <= x1; x++) {
+			int32_t x0 = cell(d.screen[0]);
+			int32_t x1 = cell(d.screen[2]);
+			int32_t y0 = cell(d.screen[1]);
+			int32_t y1 = cell(d.screen[3]);
+			int32_t at = 0;
+			for (int32_t y = y0; y <= y1; y++) {
+				for (int32_t x = x0; x <= x1; x++) {
 					size_t i = size_t(y * grid + x);
 					if (cell_layer[i] >= 0) {
 						at = std::max(at, (cell_state[i] == state[u]) ? cell_layer[i] : cell_layer[i] + 1);
@@ -225,8 +225,8 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			layer[u] = at;
-			for (int y = y0; y <= y1; y++) {
-				for (int x = x0; x <= x1; x++) {
+			for (int32_t y = y0; y <= y1; y++) {
+				for (int32_t x = x0; x <= x1; x++) {
 					cell_layer[size_t(y * grid + x)] = at;
 					cell_state[size_t(y * grid + x)] = state[u];
 				}
@@ -235,8 +235,8 @@ namespace blitzllvm::runtime::gfx {
 		// Layer by layer, and in each the same states together, with the order the draws had otherwise (a counting sort,
 		// which keeps the order of equal keys).
 		size_t states_count = states.size();
-		int layers = 0;
-		for (int l : layer) {
+		int32_t layers = 0;
+		for (int32_t l : layer) {
 			layers = std::max(layers, l + 1);
 		}
 		std::vector<uint32_t> order(units.size());

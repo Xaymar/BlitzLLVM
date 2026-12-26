@@ -70,20 +70,20 @@ namespace blitzllvm::runtime::gfx {
 	bool ensure_offscreen();
 
 	/** Windows besides the one of Graphics: a surface each, on the device that is shared. A handle is 1 or more, 0 is no window. */
-	constexpr int max_extra_surfaces = 64;
-	surface_state* extra_surface(int handle);
+	constexpr int32_t max_extra_surfaces = 64;
+	surface_state* extra_surface(int32_t handle);
 	surface_state* extra_surface_of_window(SDL_WindowID window);
-	int extra_surface_handle(surface_state const * s);
+	int32_t extra_surface_handle(surface_state const * s);
 	bool extra_surface_focused(); // Whether one of them has the keyboard focus.
-	int create_extra_surface(const char* title, int width, int height, int resizable, int borderless, int high_density = 0);
+	int32_t create_extra_surface(const char* title, int32_t width, int32_t height, int32_t resizable, int32_t borderless, int32_t high_density = 0);
 	/** The scale of a window of the GUI, from the display it is on unless BLITZLLVM_GUI_SCALE or WindowScaling 0 say: sets display, scale and
 	 *  units of the surface, and tells whether any of them changed. */
 	bool update_gui_scale(surface_state& s);
 	/** How many units of SDL a unit of the desktop of the GUI is, which is where its windows are placed. */
 	float gui_desktop_units();
-	void destroy_extra_surface(int handle);
+	void destroy_extra_surface(int32_t handle);
 	void destroy_extra_surfaces();
-	bool show_color_in_extra_surface(int handle, float r, float g, float b);
+	bool show_color_in_extra_surface(int32_t handle, float r, float g, float b);
 	void test_extra_surfaces(const char* path);
 	/** Test hook BLITZLLVM_TEST_LAZY_DEVICE: a device before the window of Graphics, used by a window of its own; then whether Graphics kept it. */
 	void test_lazy_device(const char* path);
@@ -96,7 +96,7 @@ namespace blitzllvm::runtime::gfx {
 	 * (with wait, the call returns once it was). The handover sends what was drawn and never waits for the GPU. */
 	int32_t presenter_buffer(surface_state& s);
 	void presenter_handover(surface_state& s, bool wait);
-	void presenter_resize(surface_state& s, int width, int height); // The pictures take the size; nothing is shown until the next handover.
+	void presenter_resize(surface_state& s, int32_t width, int32_t height); // The pictures take the size; nothing is shown until the next handover.
 	/** From the program's thread: an event of the window. */
 	void presenter_window_event(surface_state& s, const SDL_Event& event);
 	void presenter_counts(surface_state& s, uint64_t* handovers, uint64_t* presented, uint32_t* presents, uint32_t* shows);
@@ -118,14 +118,14 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t vendor;
 		uint32_t device;
 		uint32_t twin; // 0 for the first GPU of that name, 1 for the second, and so on.
-		int rank; // 4 discrete, 3 integrated, 2 virtual, 1 software or other, 0 cannot be used.
+		int32_t rank; // 4 discrete, 3 integrated, 2 virtual, 1 software or other, 0 cannot be used.
 		bool usable; // Does Vulkan 1.3 and can draw.
 		bool fallback; // Not a real GPU: there is no window system or Vulkan driver to ask.
 	};
 
 	extern gpu_entry gpus[max_gpus];
 	extern uint32_t gpu_total;
-	extern int driver_choice; // What SetGfxDriver chose, 0 for the best one. Kept when the graphics window is closed.
+	extern int32_t driver_choice; // What SetGfxDriver chose, 0 for the best one. Kept when the graphics window is closed.
 	void list_gpus();
 	void empty_graveyard();
 	void acquire_frame();

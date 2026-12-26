@@ -111,7 +111,7 @@ namespace blitzllvm::physics::shapes {
 
 		void GetSupportingFace(const SubShapeID&, Vec3Arg, Vec3Arg, Mat44Arg, SupportingFace&) const override {}
 
-		void CollideSoftBodyVertices(Mat44Arg, Vec3Arg, const CollideSoftBodyVertexIterator&, uint, int) const override {}
+		void CollideSoftBodyVertices(Mat44Arg, Vec3Arg, const CollideSoftBodyVertexIterator&, uint, int32_t) const override {}
 #ifdef JPH_DEBUG_RENDERER
 		void Draw(DebugRenderer*, RMat44Arg, Vec3Arg, ColorArg, bool, bool) const override {}
 #endif

@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <vector>
 #if defined(_WIN32)
-extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
+extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
 #else
 	#include <sys/mman.h>
 #endif
@@ -46,10 +46,10 @@ namespace blitzllvm::runtime {
 	uint32_t surface_pose_count = 1;
 	uint32_t surface_pose_pending = false;
 	bool pick_touch_tracking = false;
-	buffer<int> pick_touched_list;
+	buffer<int32_t> pick_touched_list;
 	buffer<uint8_t> pick_touched_flags;
 	bool body_touch_tracking = false;
-	buffer<int> body_touched_list;
+	buffer<int32_t> body_touched_list;
 	buffer<uint8_t> body_touched_flags;
 	vector3 ambient_light = {0.5f, 0.5f, 0.5f};
 	float render_tween = 1.0f;
@@ -93,41 +93,41 @@ namespace blitzllvm::runtime::scene {
 		return (uint32_t(e.parent) << 1) | (e.hidden ? 1u : 0u);
 	}
 
-	static void link_state_changed(int handle) {
+	static void link_state_changed(int32_t handle) {
 		entity_links[uint32_t(handle) - 1] = link_of(*entity_slot(uint32_t(handle) - 1));
 	}
 
 	// The handles of the cameras and of the lights, in order. RenderWorld looks for both every frame, and a scene has few of them
 	// among many other entities, so it reads these lists and not entity_types.
-	static buffer<int> camera_list;
-	static buffer<int> light_list;
+	static buffer<int32_t> camera_list;
+	static buffer<int32_t> light_list;
 
-	static buffer<int>* type_list(entity_type type) {
+	static buffer<int32_t>* type_list(entity_type type) {
 		return (type == entity_type::CAMERA) ? &camera_list : ((type == entity_type::LIGHT) ? &light_list : nullptr);
 	}
 
-	static void type_list_add(int handle, entity_type type) {
-		buffer<int>* list = type_list(type);
+	static void type_list_add(int32_t handle, entity_type type) {
+		buffer<int32_t>* list = type_list(type);
 		if (!list) {
 			return;
 		}
 		// New entities almost always get the highest handle; one that took a freed handle goes where it belongs.
 		list->push(handle);
 		if ((list->size > 1) && ((*list)[list->size - 2] > handle)) {
-			int* place = std::lower_bound(list->data, list->data + list->size - 1, handle);
-			memmove(place + 1, place, size_t(list->data + list->size - 1 - place) * sizeof(int));
+			int32_t* place = std::lower_bound(list->data, list->data + list->size - 1, handle);
+			memmove(place + 1, place, size_t(list->data + list->size - 1 - place) * sizeof(int32_t));
 			*place = handle;
 		}
 	}
 
-	static void type_list_remove(int handle, entity_type type) {
-		buffer<int>* list = type_list(type);
+	static void type_list_remove(int32_t handle, entity_type type) {
+		buffer<int32_t>* list = type_list(type);
 		if (!list) {
 			return;
 		}
-		int* place = std::lower_bound(list->data, list->data + list->size, handle);
+		int32_t* place = std::lower_bound(list->data, list->data + list->size, handle);
 		if ((place != list->data + list->size) && (*place == handle)) {
-			memmove(place, place + 1, size_t(list->data + list->size - 1 - place) * sizeof(int));
+			memmove(place, place + 1, size_t(list->data + list->size - 1 - place) * sizeof(int32_t));
 			list->size--;
 		}
 	}
@@ -143,7 +143,7 @@ namespace blitzllvm::runtime::scene {
 		// What world was made from: the parent's world matrix (by its stamp), and the entity's position, rotation and scale.
 		uint64_t stamp = 0; // Different for every world matrix worked out, 0 if world holds nothing.
 		uint64_t parent_stamp = 0;
-		int parent = 0;
+		int32_t parent = 0;
 		entity_state made_of = {};
 		alignas(64) matrix4x4 world = {};
 		// The matrix of the turn rotation_of, for MoveEntity as well as for world, and the angles EntityPitch, EntityYaw and EntityRoll
@@ -171,14 +171,14 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	[[noreturn]]
-	void fail(const char* what, int handle) {
+	void fail(const char* what, int32_t handle) {
 		char buffer[128];
 		snprintf(buffer, sizeof(buffer), "%s: entity or surface %d does not exist.", what, handle);
 		bb_runtime_error(buffer);
 		exit(1);
 	}
 
-	entity* need(int handle, const char* what) {
+	entity* need(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e) {
 			fail(what, handle);
@@ -187,7 +187,7 @@ namespace blitzllvm::runtime::scene {
 		return e;
 	}
 
-	entity* need_type(int handle, entity_type type, const char* what) {
+	entity* need_type(int32_t handle, entity_type type, const char* what) {
 		entity* e = need(handle, what);
 		if (!is_type(e->type, type)) {
 			char buffer[128];
@@ -198,7 +198,7 @@ namespace blitzllvm::runtime::scene {
 		return e;
 	}
 
-	surface* need_surface(int handle, const char* what) {
+	surface* need_surface(int32_t handle, const char* what) {
 		if ((handle < 1) || (uint32_t(handle) > surface_table.size) || !surface_table[uint32_t(handle) - 1]) {
 			fail(what, handle);
 		}
@@ -223,7 +223,7 @@ namespace blitzllvm::runtime::scene {
 			void* p = VirtualAlloc(nullptr, bytes, 0x2000 /*MEM_RESERVE*/, 1 /*PAGE_NOACCESS*/);
 			if (p) {
 #else
-			int flags = MAP_PRIVATE | MAP_ANONYMOUS;
+			int32_t flags = MAP_PRIVATE | MAP_ANONYMOUS;
 	#if defined(MAP_NORESERVE)
 			flags |= MAP_NORESERVE;
 	#endif
@@ -292,7 +292,7 @@ namespace blitzllvm::runtime::scene {
 		}
 	}
 
-	int add_entity(entity_type type, int parent) {
+	int32_t add_entity(entity_type type, int32_t parent) {
 		if (parent) {
 			need(parent, "CreateEntity");
 		}
@@ -312,10 +312,10 @@ namespace blitzllvm::runtime::scene {
 		first_free = index + 1;
 		entity* e = new (entity_slot(index)) entity();
 		e->type = type;
-		e->self = int(index) + 1;
+		e->self = int32_t(index) + 1;
 		e->parent = parent;
 		start_type_data(*e);
-		const int handle = int(index) + 1;
+		const int32_t handle = int32_t(index) + 1;
 		entity_types[index] = type;
 		entity_links[index] = link_of(*e);
 		grid_entity_added(handle, type);
@@ -356,40 +356,40 @@ namespace blitzllvm::runtime::scene {
 		delete s;
 	}
 
-	int surface_handle(surface* s) {
+	int32_t surface_handle(surface* s) {
 		for (uint32_t i = 0; i < surface_table.size; i++) {
 			if (surface_table[i] == s) {
-				return int(i) + 1;
+				return int32_t(i) + 1;
 			}
 		}
 		surface_table.push(s);
-		return int(surface_table.size);
+		return int32_t(surface_table.size);
 	}
 
 	// EntityCrossFade: the pairs that are linked, by both of their handles. side is 1 for the first entity (the one that goes), 2 for the second.
 	struct crossfade_link {
-		int partner = 0;
-		int side = 0;
+		int32_t partner = 0;
+		int32_t side = 0;
 		float t = 0;
 	};
 
-	static std::unordered_map<int, crossfade_link> crossfades;
+	static std::unordered_map<int32_t, crossfade_link> crossfades;
 
-	static void crossfade_unlink(int handle) {
+	static void crossfade_unlink(int32_t handle) {
 		auto found = crossfades.find(handle);
 		if (found == crossfades.end()) {
 			return;
 		}
-		int partner = found->second.partner;
+		int32_t partner = found->second.partner;
 		crossfades.erase(found);
 		crossfades.erase(partner);
-		crossfade_links = int(crossfades.size());
+		crossfade_links = int32_t(crossfades.size());
 	}
 
 	// The handles of the mirrors, in the order of the handles, which is the order in which their pictures are drawn.
-	static buffer<int> mirror_list;
+	static buffer<int32_t> mirror_list;
 
-	static void mirror_removed(int handle) {
+	static void mirror_removed(int32_t handle) {
 		for (uint32_t i = 0; i < mirror_list.size; i++) {
 			if (mirror_list[i] == handle) {
 				for (uint32_t k = i + 1; k < mirror_list.size; k++) {
@@ -434,7 +434,7 @@ namespace blitzllvm::runtime::scene {
 		}
 	}
 
-	static void destroy_entity(int handle) {
+	static void destroy_entity(int32_t handle) {
 		if (!crossfades.empty()) {
 			crossfade_unlink(handle);
 		}
@@ -506,7 +506,7 @@ namespace blitzllvm::runtime::scene {
 		return world_matrix_of(handle, scratch)[12 + axis];
 	}
 
-	static float entity_angle(entity* e, int32_t handle, int axis, int32_t global) {
+	static float entity_angle(entity* e, int32_t handle, int32_t axis, int32_t global) {
 		// Like the original, from the quaternion (quatPitch, quatYaw and quatRoll), of the entity or of it in the world. Those of the
 		// entity itself are kept until its rotation changes, so reading them again costs no atan2.
 		if (!global) {
@@ -533,28 +533,28 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	// FindChild of the original: the case of the name counts, the entity itself comes first, and one without a name has the empty one.
-	static int find_child_original(int handle, const char* name) {
+	static int32_t find_child_original(int32_t handle, const char* name) {
 		entity const * e = get_entity_raw(handle);
 		size_t length = bb_slen(name);
 		if (bb_slen(e->name) == length && memcmp(bb_s(e->name), bb_s(name), length) == 0) {
 			return handle;
 		}
-		for (int child = e->first_child; child; child = get_entity_raw(child)->next_sibling) {
-			if (int found = find_child_original(child, name)) {
+		for (int32_t child = e->first_child; child; child = get_entity_raw(child)->next_sibling) {
+			if (int32_t found = find_child_original(child, name)) {
 				return found;
 			}
 		}
 		return 0;
 	}
 
-	static buffer<int> copy_was;
-	static buffer<int> copy_now;
+	static buffer<int32_t> copy_was;
+	static buffer<int32_t> copy_now;
 
-	static int copy_entity(int source, int parent) {
+	static int32_t copy_entity(int32_t source, int32_t parent) {
 		entity* from = get_entity(source);
 		// The original has no copy of a camera, a light or a terrain: what it makes of them is a pivot in the same place.
 		bool plain = (from->type == entity_type::CAMERA) || (from->type == entity_type::LIGHT) || (from->type == entity_type::TERRAIN);
-		int handle = add_entity(plain ? entity_type::PIVOT : from->type, parent);
+		int32_t handle = add_entity(plain ? entity_type::PIVOT : from->type, parent);
 		entity* to = get_entity(handle);
 		copy_was.push(source);
 		copy_now.push(handle);
@@ -649,7 +649,7 @@ namespace blitzllvm::runtime::scene {
 		}
 
 		// An entity without children is the common case, and finding children reads every entity: copying a million of them would read a million squared.
-		buffer<int> kids;
+		buffer<int32_t> kids;
 		if (from->children > 0) {
 			children_of(source, kids);
 		}
@@ -690,19 +690,19 @@ namespace blitzllvm::runtime::scene {
 ////////////////////////////////////////////////////////////////////////////////
 // Shared with the renderer
 ////////////////////////////////////////////////////////////////////////////////
-int blitzllvm::runtime::create_entity(entity_type type, int parent) {
+int32_t blitzllvm::runtime::create_entity(entity_type type, int32_t parent) {
 	return add_entity(type, parent);
 }
 
 uint32_t blitzllvm::runtime::child_list_version = 0;
 
-void blitzllvm::runtime::pick_count_add(int handle, int delta) {
-	for (int h = handle; h;) {
+void blitzllvm::runtime::pick_count_add(int32_t handle, int32_t delta) {
+	for (int32_t h = handle; h;) {
 		entity* e = get_entity_raw(h);
 		if (!e) {
 			break;
 		}
-		e->pick_count = uint32_t(int(e->pick_count) + delta);
+		e->pick_count = uint32_t(int32_t(e->pick_count) + delta);
 		if (e->pose_linked) {
 			pose_link_epoch++; // A bone that can now be picked, or has something below it that can, is written right away again.
 		}
@@ -710,12 +710,12 @@ void blitzllvm::runtime::pick_count_add(int handle, int delta) {
 	}
 }
 
-void blitzllvm::runtime::link_child(int handle) {
+void blitzllvm::runtime::link_child(int32_t handle) {
 	child_list_version++;
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
 	if (e->pick_count) {
-		pick_count_add(e->parent, int(e->pick_count));
+		pick_count_add(e->parent, int32_t(e->pick_count));
 	}
 	e->prev_sibling = parent->last_child;
 	e->next_sibling = 0;
@@ -728,12 +728,12 @@ void blitzllvm::runtime::link_child(int handle) {
 	parent->children++;
 }
 
-void blitzllvm::runtime::unlink_child(int handle) {
+void blitzllvm::runtime::unlink_child(int32_t handle) {
 	child_list_version++;
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
 	if (e->pick_count) {
-		pick_count_add(e->parent, -int(e->pick_count));
+		pick_count_add(e->parent, -int32_t(e->pick_count));
 	}
 	if (e->prev_sibling) {
 		get_entity_raw(e->prev_sibling)->next_sibling = e->next_sibling;
@@ -749,20 +749,20 @@ void blitzllvm::runtime::unlink_child(int handle) {
 	parent->children--;
 }
 
-void blitzllvm::runtime::children_of(int handle, buffer<int>& out) {
-	for (int child = get_entity_raw(handle)->first_child; child; child = get_entity_raw(child)->next_sibling) {
+void blitzllvm::runtime::children_of(int32_t handle, buffer<int32_t>& out) {
+	for (int32_t child = get_entity_raw(handle)->first_child; child; child = get_entity_raw(child)->next_sibling) {
 		out.push(child);
 	}
 }
 
-int blitzllvm::runtime::entity_count() {
-	return int(entity_slots.count);
+int32_t blitzllvm::runtime::entity_count() {
+	return int32_t(entity_slots.count);
 }
 
 // What get_entity does for an entity that is still loading or is a lazy node of an animation: out of line, so that the common case
 // (nearly every call, many times per entity in a frame) needs no stack frame.
 [[gnu::noinline, gnu::cold]]
-blitzllvm::runtime::entity* blitzllvm::runtime::get_entity_finish(int handle, blitzllvm::runtime::entity* e) {
+blitzllvm::runtime::entity* blitzllvm::runtime::get_entity_finish(int32_t handle, blitzllvm::runtime::entity* e) {
 	if (e->unresolved) {
 		blitzllvm::runtime::resolve_model(handle, *e);
 	}
@@ -778,7 +778,7 @@ void blitzllvm::runtime::name_entity(entity& e, const char* text, size_t length)
 	e.name = name;
 }
 
-void blitzllvm::runtime::set_entity_type(int handle, entity_type type) {
+void blitzllvm::runtime::set_entity_type(int32_t handle, entity_type type) {
 	entity* e = entity_slot(uint32_t(handle) - 1);
 	if (e->pose_linked) {
 		pose_link_epoch++; // Only pivots are linked.
@@ -796,11 +796,11 @@ void blitzllvm::runtime::set_entity_type(int handle, entity_type type) {
 	entity_types[uint32_t(handle) - 1] = type;
 }
 
-blitzllvm::runtime::cull_record& blitzllvm::runtime::cull_record_of(int handle) {
+blitzllvm::runtime::cull_record& blitzllvm::runtime::cull_record_of(int32_t handle) {
 	return cull_records[uint32_t(handle) - 1];
 }
 
-matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int handle, entity const & e) {
+matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int32_t handle, entity const & e) {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		c.rotation = turn::matrix(e.rotation);
@@ -810,7 +810,7 @@ matrix3x3 const & blitzllvm::runtime::scene::entity_rotation(int handle, entity 
 	return c.rotation;
 }
 
-float blitzllvm::runtime::scene::entity_local_angle(int handle, entity const & e, int axis) {
+float blitzllvm::runtime::scene::entity_local_angle(int32_t handle, entity const & e, int32_t axis) {
 	transform_cache& c = transforms[uint32_t(handle) - 1];
 	if (memcmp(c.rotation_of.data(), e.rotation.data(), sizeof(c.rotation_of))) {
 		entity_rotation(handle, e);
@@ -823,7 +823,7 @@ float blitzllvm::runtime::scene::entity_local_angle(int handle, entity const & e
 	return angle;
 }
 
-quaternion blitzllvm::runtime::scene::world_turn(int handle) {
+quaternion blitzllvm::runtime::scene::world_turn(int32_t handle) {
 	entity* e = get_entity(handle);
 	if (!e) {
 		return quaternion::identity();
@@ -838,7 +838,7 @@ void blitzllvm::runtime::scene::set_world_turn(entity& e, quaternion q) {
 namespace blitzllvm::runtime::scene::entities {
 	// The world matrix of an entity, from the cache if nothing it is made of changed. stamp is that of the matrix, or 0 if it can't be
 	// kept (the entity or one of its parents is between two captures, see local_tweened); then the matrix is in scratch.
-	static matrix4x4 const & cached_world(int handle, uint64_t& stamp, matrix4x4& scratch) {
+	static matrix4x4 const & cached_world(int32_t handle, uint64_t& stamp, matrix4x4& scratch) {
 		entity* e = get_entity(handle);
 		stamp = 0;
 		if (!e) {
@@ -877,13 +877,13 @@ namespace blitzllvm::runtime::scene::entities {
 
 using namespace blitzllvm::runtime::scene::entities;
 
-matrix4x4 blitzllvm::runtime::world_matrix(int handle) {
+matrix4x4 blitzllvm::runtime::world_matrix(int32_t handle) {
 	uint64_t stamp;
 	matrix4x4 scratch;
 	return cached_world(handle, stamp, scratch);
 }
 
-matrix4x4 const & blitzllvm::runtime::scene::world_matrix_of(int handle, matrix4x4& scratch) {
+matrix4x4 const & blitzllvm::runtime::scene::world_matrix_of(int32_t handle, matrix4x4& scratch) {
 	uint64_t stamp;
 	return cached_world(handle, stamp, scratch);
 }
@@ -907,11 +907,11 @@ namespace blitzllvm::runtime::scene::entities {
 
 	// Whether parent and all of its parents are shown. Goes up until a hidden one, a missing one, one already known in this scan or
 	// the top, then marks every one on the way with the answer.
-	static bool parents_shown(int parent, uint32_t scan) {
-		static buffer<int> chain;
+	static bool parents_shown(int32_t parent, uint32_t scan) {
+		static buffer<int32_t> chain;
 		chain.clear();
 		bool shown = true;
-		for (int p = parent; p;) {
+		for (int32_t p = parent; p;) {
 			if (uint32_t(p) > shown_marks.size) { // Entities made since the last scan (a model resolved while scanning, too).
 				const uint32_t old = shown_marks.size;
 				shown_marks.reserve(entity_slots.count > uint32_t(p) ? entity_slots.count : uint32_t(p));
@@ -929,7 +929,7 @@ namespace blitzllvm::runtime::scene::entities {
 				shown = false;
 				break;
 			}
-			p = int(link >> 1);
+			p = int32_t(link >> 1);
 		}
 		const uint32_t mark = (scan << 1) | (shown ? 1 : 0);
 		for (uint32_t k = 0; k < chain.size; k++) {
@@ -954,24 +954,24 @@ namespace blitzllvm::runtime::scene::entities {
 		if ((parent <= shown_marks.size) && ((shown_marks[parent - 1] >> 1) == scan)) {
 			return shown_marks[parent - 1] & 1;
 		}
-		return parents_shown(int(parent), scan);
+		return parents_shown(int32_t(parent), scan);
 	}
 
 	// Debug programs check that the links say what the entities say, so that a place that changes parent or hidden without
 	// link_state_changed shows up.
-	static inline void verify_link(bool check, int handle, entity const & e) {
+	static inline void verify_link(bool check, int32_t handle, entity const & e) {
 		if (__builtin_expect(check, 0) && (entity_links[uint32_t(handle) - 1] != link_of(e))) {
 			bb_runtime_error("Internal error: the parent or the visibility of an entity changed without the scene being told.");
 		}
 	}
 } // namespace blitzllvm::runtime::scene::entities
 
-void blitzllvm::runtime::set_entity_hidden(int handle, bool hidden) {
+void blitzllvm::runtime::set_entity_hidden(int32_t handle, bool hidden) {
 	entity_slot(uint32_t(handle) - 1)->hidden = hidden;
 	link_state_changed(handle);
 }
 
-bool blitzllvm::runtime::entity_has_parent(int handle) {
+bool blitzllvm::runtime::entity_has_parent(int32_t handle) {
 	return (entity_links[uint32_t(handle) - 1] >> 1) != 0;
 }
 
@@ -979,16 +979,16 @@ uint32_t blitzllvm::runtime::begin_visibility_scan() {
 	return next_shown_scan();
 }
 
-bool blitzllvm::runtime::entity_shown(int handle, uint32_t scan) {
+bool blitzllvm::runtime::entity_shown(int32_t handle, uint32_t scan) {
 	return links_shown(uint32_t(handle) - 1, scan);
 }
 
-void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), void* user) {
+void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_t, entity&, void*), void* user) {
 	const uint32_t scan = next_shown_scan();
 	const bool check = bb_is_debug() != 0;
-	if (buffer<int>* list = type_list(type)) {
+	if (buffer<int32_t>* list = type_list(type)) {
 		for (uint32_t i = 0; i < list->size; i++) {
-			int handle = (*list)[i];
+			int32_t handle = (*list)[i];
 			if (links_shown(uint32_t(handle) - 1, scan)) {
 				entity* e = entity_slot(uint32_t(handle) - 1);
 				verify_link(check, handle, *e);
@@ -1026,12 +1026,12 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int, e
 			continue;
 		}
 		entity* e = entity_slot(i);
-		verify_link(check, int(i) + 1, *e);
-		visit(int(i) + 1, *e, user);
+		verify_link(check, int32_t(i) + 1, *e);
+		visit(int32_t(i) + 1, *e, user);
 	}
 }
 
-void blitzllvm::runtime::mirror_added(int handle) {
+void blitzllvm::runtime::mirror_added(int32_t handle) {
 	mirror_list.push(handle);
 	for (uint32_t i = mirror_list.size - 1; i > 0 && mirror_list[i - 1] > handle; i--) {
 		mirror_list[i] = mirror_list[i - 1];
@@ -1039,10 +1039,10 @@ void blitzllvm::runtime::mirror_added(int handle) {
 	}
 }
 
-void blitzllvm::runtime::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user) {
+void blitzllvm::runtime::for_each_visible_mirror(void (*visit)(int32_t, entity&, void*), void* user) {
 	const uint32_t scan = next_shown_scan();
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
-		int handle = mirror_list[i];
+		int32_t handle = mirror_list[i];
 		entity* e = get_entity(handle);
 		if (!e || (e->type != entity_type::MIRROR) || !links_shown(uint32_t(handle) - 1, scan)) {
 			continue;
@@ -1051,31 +1051,31 @@ void blitzllvm::runtime::for_each_visible_mirror(void (*visit)(int, entity&, voi
 	}
 }
 
-void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit)(int, entity&, void*), void* user) {
-	if (buffer<int>* list = type_list(type)) {
+void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit)(int32_t, entity&, void*), void* user) {
+	if (buffer<int32_t>* list = type_list(type)) {
 		// The few entities of the type, in the order a walk of the tree would find them (see below), without walking the whole tree:
 		// each one's place is the handle of its root and then, at every level down to it, how many siblings come before it.
 		struct placed {
-			int handle;
-			std::vector<int> place;
+			int32_t handle;
+			std::vector<int32_t> place;
 		};
 
 		std::vector<placed> found;
 		for (uint32_t i = 0; i < list->size; i++) {
-			int handle = (*list)[i];
+			int32_t handle = (*list)[i];
 			entity* e = entity_slot(uint32_t(handle) - 1);
 			bool open = !e->hidden;
-			for (int p = e->parent; p && open; p = entity_slot(uint32_t(p) - 1)->parent) {
+			for (int32_t p = e->parent; p && open; p = entity_slot(uint32_t(p) - 1)->parent) {
 				open = !entity_slot(uint32_t(p) - 1)->hidden;
 			}
 			if (!open) {
 				continue;
 			}
 			placed item = {handle, {}};
-			int h = handle;
+			int32_t h = handle;
 			while (entity_slot(uint32_t(h) - 1)->parent) {
-				int before = 0;
-				for (int s = entity_slot(uint32_t(h) - 1)->prev_sibling; s; s = entity_slot(uint32_t(s) - 1)->prev_sibling) {
+				int32_t before = 0;
+				for (int32_t s = entity_slot(uint32_t(h) - 1)->prev_sibling; s; s = entity_slot(uint32_t(s) - 1)->prev_sibling) {
 					before++;
 				}
 				item.place.push_back(before);
@@ -1100,8 +1100,8 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 		}
 		// Depth first through the lists of children, without recursion: down to the first child, else on to the next sibling of the
 		// entity or of the nearest of its parents that has one, and done when that would leave the tree of this root.
-		const int root = int(i) + 1;
-		int handle = root;
+		const int32_t root = int32_t(i) + 1;
+		int32_t handle = root;
 		while (handle) {
 			entity* e = entity_slot(uint32_t(handle) - 1);
 			bool open = !e->hidden;
@@ -1120,7 +1120,7 @@ void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit
 	}
 }
 
-void blitzllvm::runtime::reset_movement(int handle) {
+void blitzllvm::runtime::reset_movement(int32_t handle) {
 	entity* e = get_entity(handle);
 	if (!e) {
 		return;
@@ -1132,11 +1132,11 @@ void blitzllvm::runtime::reset_movement(int handle) {
 	e->old_valid = true;
 }
 
-int blitzllvm::runtime::crossfade_links = 0;
+int32_t blitzllvm::runtime::crossfade_links = 0;
 
-bool blitzllvm::runtime::crossfade_of(int handle, float& value) {
+bool blitzllvm::runtime::crossfade_of(int32_t handle, float& value) {
 	value = 0;
-	for (int h = handle; h;) {
+	for (int32_t h = handle; h;) {
 		auto found = crossfades.find(h);
 		if (found != crossfades.end()) {
 			float t = found->second.t;
@@ -1195,7 +1195,7 @@ extern "C" {
 
 	// Entities
 	// For the sound system, which has no business knowing about entities.
-	int bb_entity_world_matrix(int32_t handle, float* matrix) {
+	int32_t bb_entity_world_matrix(int32_t handle, float* matrix) {
 		if (!get_entity(handle)) {
 			return 0;
 		}
@@ -1219,7 +1219,7 @@ extern "C" {
 	}
 
 	int32_t bb_create_light(int32_t type, int32_t parent) {
-		int handle = add_entity(entity_type::LIGHT, parent);
+		int32_t handle = add_entity(entity_type::LIGHT, parent);
 		entity* e = get_entity(handle);
 		e->light.type = light_type_of(type);
 		return handle;
@@ -1247,7 +1247,7 @@ extern "C" {
 		}
 		crossfades[first] = {second, 1, t};
 		crossfades[second] = {first, 2, t};
-		crossfade_links = int(crossfades.size());
+		crossfade_links = int32_t(crossfades.size());
 	}
 
 	BB_ENTITY_COMMAND(void, bb_free_entity, "FreeEntity", (), ()) {
@@ -1258,7 +1258,7 @@ extern "C" {
 	BB_ENTITY_COMMAND_NUMBER(void, bb_entity_parent, "EntityParent", (int32_t parent, int32_t global), (parent, global)) {
 		if (parent) {
 			need(parent, "EntityParent");
-			for (int p = parent; p; p = get_entity(p)->parent) {
+			for (int32_t p = parent; p; p = get_entity(p)->parent) {
 				if (p == handle) {
 					bb_runtime_error("EntityParent: an entity can't be the child of its own child.");
 					exit(1);
@@ -1268,7 +1268,7 @@ extern "C" {
 		matrix4x4 world = world_matrix(handle);
 		quaternion world_rotation = world_turn(handle);
 		vector3 world_scale = e->scale;
-		for (int p = e->parent; p;) {
+		for (int32_t p = e->parent; p;) {
 			entity* old_parent = get_entity(p);
 			if (!old_parent) {
 				break;
@@ -1408,7 +1408,7 @@ extern "C" {
 		vector3 target = {x, y, z};
 		if (global) {
 			// The scale in the world is that of all the parents multiplied with its own, so the entity has what is left.
-			for (int p = e->parent; p;) {
+			for (int32_t p = e->parent; p;) {
 				entity* parent = get_entity(p);
 				if (!parent) {
 					break;
@@ -1572,7 +1572,7 @@ extern "C" {
 		if (BB_COMPATIBILITY) {
 			return find_child_original(parent, name);
 		}
-		for (int child = get_entity_raw(parent)->first_child; child; child = get_entity_raw(child)->next_sibling) {
+		for (int32_t child = get_entity_raw(parent)->first_child; child; child = get_entity_raw(child)->next_sibling) {
 			entity* e = get_entity_raw(child);
 			if (e->name && name && same_name(e->name, name)) {
 				return child;
@@ -1657,7 +1657,7 @@ extern "C" {
 
 	// GetEntityStencilCompare(entity, back) and the rest: a part of the entity's stencil, from SetEntityStencil or else a brush that PaintEntity
 	// put on it, -1 if neither.
-	static int32_t entity_stencil_part(int32_t handle, int part, int32_t back, const char* what) {
+	static int32_t entity_stencil_part(int32_t handle, int32_t part, int32_t back, const char* what) {
 		entity const * e = need(handle, what);
 		if (!is_drawn(e->type)) {
 			return -1;

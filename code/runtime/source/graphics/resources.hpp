@@ -24,8 +24,8 @@ namespace blitzllvm::runtime::gfx {
 	struct cube_data {
 		gpu_image faces[6];
 		gpu_image sheet; // Three columns and two rows of faces.
-		int face = 1; // What SetCubeFace chose: the face that the image of the texture is at the moment.
-		int mode = 1; // SetCubeMode: 1 reflection, 2 normal, 3 position, plus 4 for the space of the camera.
+		int32_t face = 1; // What SetCubeFace chose: the face that the image of the texture is at the moment.
+		int32_t mode = 1; // SetCubeMode: 1 reflection, 2 normal, 3 position, plus 4 for the space of the camera.
 		uint32_t stamp = 0; // The scene that the sheet was last made for.
 	};
 
@@ -33,7 +33,7 @@ namespace blitzllvm::runtime::gfx {
 	// whose pixels are known: loaded ones, and ones that the program wrote with LockBuffer.
 	struct sprite_hull {
 		bool valid = false;
-		int count = 0;
+		int32_t count = 0;
 		float point[8][2] = {}; // Corners in the coordinates of the sprite (-1 to 1, y up), counterclockwise.
 		void* geometry = nullptr; // The blitzllvm::runtime::surface that the renderer draws, made when it is first needed.
 	};
@@ -45,24 +45,24 @@ namespace blitzllvm::runtime::gfx {
 		bool is_atlas = false; // Loaded with LoadAtlas, which AtlasTexture makes views of.
 		bool freed = false; // FreeTexture was called while something still uses it, so it only goes once nothing does.
 		load_job* pending = nullptr; // Still being decoded: the picture is not here yet, see resolve_texture.
-		int flags = 0;
-		int width = 0;
-		int height = 0;
+		int32_t flags = 0;
+		int32_t width = 0;
+		int32_t height = 0;
 		float rotation = 0; // RotateTexture, in radians.
 		vector4 uv = {1, 1, 0, 0}; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
-		int blend = 2; // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
-		int frames = 1; // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
+		int32_t blend = 2; // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
+		int32_t frames = 1; // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
 		int32_vector2_t frame_size = {}; // The size of a frame, if there are frames.
-		int first_frame = 0; // The cell of the sheet that is the first frame.
-		int* delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
+		int32_t first_frame = 0; // The cell of the sheet that is the first frame.
+		int32_t* delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
 		char* file = nullptr; // Where it was loaded from (the full path), for TextureName.
-		int alias = 0; // Another handle to the texture of this one (GetBrushTexture), which has all of its state.
-		int atlas = 0; // For a view made by AtlasTexture: the handle of the atlas, whose image this one samples in the rectangle below.
-		int gutter = 0; // Atlas: how many pixels of repeated edge colour every tile has around it in the picture. For a view: the same, copied.
+		int32_t alias = 0; // Another handle to the texture of this one (GetBrushTexture), which has all of its state.
+		int32_t atlas = 0; // For a view made by AtlasTexture: the handle of the atlas, whose image this one samples in the rectangle below.
+		int32_t gutter = 0; // Atlas: how many pixels of repeated edge colour every tile has around it in the picture. For a view: the same, copied.
 		int32_rect_t atlas_rect = {}; // Where the view is in the atlas, in pixels.
-		int sampler = 0; // The sampler of SetTextureSampler, or 0 for the one that the flags pick.
+		int32_t sampler = 0; // The sampler of SetTextureSampler, or 0 for the one that the flags pick.
 		cube_data* cube = nullptr; // For a cube map: image is the face that is chosen, and set samples the sheet.
-		int cube_mode = 1; // SetCubeMode, which is also kept for a texture that is no cube map.
+		int32_t cube_mode = 1; // SetCubeMode, which is also kept for a texture that is no cube map.
 		uint32_t last_used = 0; // The streaming frame (see streaming_frame) in which a scene last drew it.
 		gpu_image image;
 		blitzllvm::runtime::rhi::binding_group set;
@@ -73,10 +73,10 @@ namespace blitzllvm::runtime::gfx {
 	struct sampler_entry {
 		bool used = false;
 		// 0 nearest, 1 linear.
-		int filter_min = 1;
-		int filter_mag = 1;
-		int filter_mip = 1;
-		int address[3] = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
+		int32_t filter_min = 1;
+		int32_t filter_mag = 1;
+		int32_t filter_mip = 1;
+		int32_t address[3] = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
 		float anisotropy = 1.0f;
 		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Where the address mode is border: red, green, blue, alpha.
 		float lod_bias = 0.0f;
@@ -88,11 +88,11 @@ namespace blitzllvm::runtime::gfx {
 	struct image_entry {
 		bool used = false;
 		load_job* pending = nullptr; // Still being decoded: the picture is not here yet, see resolve_image.
-		int frames = 1;
+		int32_t frames = 1;
 		int32_vector2_t frame_size = {};
 		int32_vector2_t sheet_size = {};
-		int first = 0; // Index of the first frame in the sheet.
-		int* delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
+		int32_t first = 0; // Index of the first frame in the sheet.
+		int32_t* delays = nullptr; // For an animated picture: how long each frame lasts in milliseconds.
 		int32_vector2_t handle = {0, 0}; // MidHandle and HandleImage: the pixel of a frame that is put at x, y.
 		std::array<uint8_t, 3> mask = {0, 0, 0};
 		bool masked = true;
@@ -110,25 +110,25 @@ namespace blitzllvm::runtime::gfx {
 	extern uint32_t flip_serial;
 
 	// Buffers are numbers. 1 and 2 are the front and back buffer, the others say which image (or texture) and frame.
-	constexpr int image_buffer_base = 0x10000000;
+	constexpr int32_t image_buffer_base = 0x10000000;
 
-	constexpr int texture_buffer_base = 0x20000000;
+	constexpr int32_t texture_buffer_base = 0x20000000;
 
 	// The buffers of the smaller mip levels of a texture (TextureBuffer with a level): a place in a table that says the texture, frame and level, as these don't fit next to each other in a number.
-	constexpr int texture_level_buffer_base = 0x60000000;
+	constexpr int32_t texture_level_buffer_base = 0x60000000;
 
 	/** What a texture buffer is the buffer of: the texture (the handle without its generation), the frame and the mip level. False for every other buffer. */
 	struct texture_buffer_parts {
-		int texture = 0;
-		int frame = 0;
+		int32_t texture = 0;
+		int32_t frame = 0;
 		uint32_t level = 0;
 	};
 
-	bool texture_buffer_of(int buffer, texture_buffer_parts& parts);
+	bool texture_buffer_of(int32_t buffer, texture_buffer_parts& parts);
 	/** How many mip levels a texture has, counting the ones that streaming left out for now: 1 without flag 8. */
 	uint32_t texture_level_count(texture_entry const & t);
 	/** The texture of a texture buffer (as in texture_buffer_parts), 0 for every other buffer. */
-	int texture_of_buffer(int buffer);
+	int32_t texture_of_buffer(int32_t buffer);
 
 	// Part of an image that can be drawn to.
 	/** Without a device (headless), images and textures keep their pixels in memory (gpu_image::cpu), for the pixel commands. These make them
@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::gfx {
 		rhi::gpu_buffer scene_buffer;
 		blitzllvm::runtime::rhi::binding_group scene_set;
 		blitzllvm::runtime::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
-		int state = 0; // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
+		int32_t state = 0; // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
 		uint32_t flush_id = no_flush; // The last flush that is in it.
 		submit_job job;
 	};
@@ -216,13 +216,13 @@ namespace blitzllvm::runtime::gfx {
 	enum texture_flags { TEXTURE_ALPHA = 2, TEXTURE_MASKED = 4, TEXTURE_MIPMAPS = 8, TEXTURE_CLAMP_U = 16, TEXTURE_CLAMP_V = 32, TEXTURE_VRAM = 256, TEXTURE_POINT = 1024, TEXTURE_SRGB = 2048, TEXTURE_TARGET = 4096, TEXTURE_PREMULTIPLIED = 8192 };
 
 	// Flag 8192: the color of the texture is times its alpha. It has an alpha channel, so it adds flag 2 as flag 4 does.
-	constexpr int texture_implied_flags(int flags) {
+	constexpr int32_t texture_implied_flags(int32_t flags) {
 		return (flags & TEXTURE_PREMULTIPLIED) ? (flags | TEXTURE_ALPHA) : flags;
 	}
 
 	// Not a flag of programs: set by LoadTexture when they gave both 2 and 4, before 4 adds 2 of its own. The mask then cuts by the
 	// alpha channel of the file where it has one, instead of black is not there.
-	constexpr int TEXTURE_FILE_ALPHA_CUT = 1 << 30;
+	constexpr int32_t TEXTURE_FILE_ALPHA_CUT = 1 << 30;
 
 	// LoadTexture(file, flags): flags are 1 = color, 2 = alpha channel, 4 = masked (black is transparent), 8 = mip maps, 16/32 = clamp U/V.
 	// TextureFilter: every texture whose file name has the text in it (in lower case) gets these flags as well.

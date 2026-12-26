@@ -21,20 +21,20 @@
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::input::joystick {
-	static constexpr int max_joysticks = 4;
-	static constexpr int buttons = 32;
+	static constexpr int32_t max_joysticks = 4;
+	static constexpr int32_t buttons = 32;
 	static constexpr float threshold = 1.0f / 3.0f; // How far a stick has to be pushed for the Dir functions.
 
 	struct joystick {
 		SDL_Joystick* handle = nullptr; // Null once the joystick was removed, the port stays and is not connected.
 		SDL_JoystickID id = 0;
 		char name[128] = {};
-		int type = 0; // 1 for a gamepad, 2 for anything else.
+		int32_t type = 0; // 1 for a gamepad, 2 for anything else.
 		bool down[buttons + 1] = {};
-		int hits[buttons + 1] = {};
-		int queue[buttons + 1] = {};
-		int head = 0;
-		int tail = 0;
+		int32_t hits[buttons + 1] = {};
+		int32_t queue[buttons + 1] = {};
+		int32_t head = 0;
+		int32_t tail = 0;
 		Sint16 axis_last[16] = {}; // Triggers report their resting place when first looked at, that isn't use.
 		bool changed = false; // Used since JoyChanged asked for this joystick.
 		char guid[40] = {}; // Who the joystick is, to give it its port back when it comes back.
@@ -45,15 +45,15 @@ namespace blitzllvm::runtime::input::joystick {
 	static joystick joysticks[max_joysticks];
 	static uint32_t joystick_count = 0;
 	static bool any_changed = false;
-	static int last_changed = -1;
-	static constexpr int dead_zone = 8192; // An axis has to be moved further than a quarter to count as used.
+	static int32_t last_changed = -1;
+	static constexpr int32_t dead_zone = 8192; // An axis has to be moved further than a quarter to count as used.
 
 	static void mark_used(SDL_JoystickID id) {
 		for (uint32_t i = 0; i < joystick_count; i++) {
 			if (joysticks[i].handle && (joysticks[i].id == id)) {
 				joysticks[i].changed = true;
 				any_changed = true;
-				last_changed = (int)i;
+				last_changed = (int32_t)i;
 			}
 		}
 	}
@@ -83,16 +83,16 @@ namespace blitzllvm::runtime::input::joystick {
 			SDL_strlcpy(path, text, sizeof(path));
 		}
 		// A joystick that comes back takes the port it had: the same place first, then the same serial number.
-		int port = -1;
+		int32_t port = -1;
 		for (uint32_t i = 0; i < joystick_count; i++) {
 			if (!joysticks[i].handle && !SDL_strcmp(joysticks[i].guid, guid) && !SDL_strcmp(joysticks[i].path, path) && !SDL_strcmp(joysticks[i].serial, serial)) {
-				port = (int)i;
+				port = (int32_t)i;
 				break;
 			}
 		}
 		for (uint32_t i = 0; (port < 0) && serial[0] && (i < joystick_count); i++) {
 			if (!joysticks[i].handle && !SDL_strcmp(joysticks[i].guid, guid) && !SDL_strcmp(joysticks[i].serial, serial)) {
-				port = (int)i;
+				port = (int32_t)i;
 			}
 		}
 		if ((port < 0) && (joystick_count >= max_joysticks)) {
@@ -101,7 +101,7 @@ namespace blitzllvm::runtime::input::joystick {
 		}
 		{
 			if (port < 0) {
-				port = (int)joystick_count++;
+				port = (int32_t)joystick_count++;
 			}
 			joystick& stick = joysticks[port];
 			stick = joystick();
@@ -124,9 +124,9 @@ namespace blitzllvm::runtime::input::joystick {
 		if (!g.created || g.headless || !blitzllvm::runtime::wnd::init(SDL_INIT_JOYSTICK)) {
 			return;
 		}
-		int count = 0;
+		int32_t count = 0;
 		SDL_JoystickID* ids = SDL_GetJoysticks(&count);
-		for (int i = 0; ids && (i < count); i++) {
+		for (int32_t i = 0; ids && (i < count); i++) {
 			open_joystick(ids[i]);
 		}
 		SDL_free(ids);
@@ -140,8 +140,8 @@ namespace blitzllvm::runtime::input::joystick {
 		}
 		joystick& stick = joysticks[port];
 		SDL_UpdateJoysticks();
-		int available = SDL_GetNumJoystickButtons(stick.handle);
-		for (int button = 0; (button < buttons) && (button < available); button++) {
+		int32_t available = SDL_GetNumJoystickButtons(stick.handle);
+		for (int32_t button = 0; (button < buttons) && (button < available); button++) {
 			bool now = SDL_GetJoystickButton(stick.handle, button);
 			if (now && !stick.down[button + 1]) {
 				stick.hits[button + 1]++;
@@ -157,7 +157,7 @@ namespace blitzllvm::runtime::input::joystick {
 
 	// An axis from -1 to 1. The order is the one DirectInput has: X, Y, Z, two sliders, then the rotations.
 	// Like in the original, an axis the joystick doesn't have is read as if it was all the way down: -1.
-	static float axis(int32_t port, int index) {
+	static float axis(int32_t port, int32_t index) {
 		joystick* stick = port_of(port);
 		if (!stick) {
 			return 0;
@@ -169,7 +169,7 @@ namespace blitzllvm::runtime::input::joystick {
 		return value < -1.0f ? -1.0f : value;
 	}
 
-	static int32_t direction(int32_t port, int index) {
+	static int32_t direction(int32_t port, int32_t index) {
 		float value = axis(port, index);
 		return value < -threshold ? -1 : (value > threshold ? 1 : 0);
 	}
@@ -199,7 +199,7 @@ namespace blitzllvm::runtime::gfx {
 					stick.axis_last[event.jaxis.axis] = event.jaxis.value;
 					if (resting || (before == event.jaxis.value)) {
 						stick.axis_last[event.jaxis.axis] = event.jaxis.value;
-					} else if (SDL_abs(int(event.jaxis.value)) > dead_zone) {
+					} else if (SDL_abs(int32_t(event.jaxis.value)) > dead_zone) {
 						mark_used(event.jaxis.which);
 					}
 				}
@@ -326,7 +326,7 @@ extern "C" {
 		if (!stick || (button < 1) || (button > buttons)) {
 			return 0;
 		}
-		int hits = stick->hits[button];
+		int32_t hits = stick->hits[button];
 		stick->hits[button] = 0;
 		return hits;
 	}
@@ -337,7 +337,7 @@ extern "C" {
 		if (!stick || (stick->head == stick->tail)) {
 			return 0;
 		}
-		int button = stick->queue[stick->head];
+		int32_t button = stick->queue[stick->head];
 		stick->head = (stick->head + 1) % (buttons + 1);
 		return button;
 	}

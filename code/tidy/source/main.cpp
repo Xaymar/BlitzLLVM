@@ -87,8 +87,8 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 
 using namespace blitzllvm::tools::tidy::program;
 
-static int tidy_main(int argc, char** argv) {
-	for (int i = 1; i < argc; i++) {
+static int32_t tidy_main(int32_t argc, char** argv) {
+	for (int32_t i = 1; i < argc; i++) {
 		if (std::strcmp(argv[i], "--rules") == 0) {
 			list_rules();
 			return 0;

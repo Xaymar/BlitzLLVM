@@ -35,7 +35,7 @@ namespace blitzllvm::tools::lsp {
 			}
 			std::string key;
 			for (char ch : c.name)
-				key += char(std::tolower(static_cast<unsigned char>(ch)));
+				key += char(std::tolower(static_cast<uint8_t>(ch)));
 			_by_name[key] = std::move(c);
 		}
 		return _by_name.size();

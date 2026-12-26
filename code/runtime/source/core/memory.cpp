@@ -32,9 +32,9 @@
 #if defined(_WIN32)
 	#include <malloc.h>
 extern "C" {
-	__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
-	__declspec(dllimport) int __stdcall VirtualFree(void*, size_t, unsigned long);
-	__declspec(dllimport) unsigned long long __stdcall GetTickCount64(void);
+	__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
+	__declspec(dllimport) int32_t __stdcall VirtualFree(void*, size_t, uint32_t);
+	__declspec(dllimport) uint64_t __stdcall GetTickCount64(void);
 }
 #else
 	#include <sys/mman.h>
@@ -72,14 +72,14 @@ namespace blitzllvm::runtime::core::memory {
 	static constexpr size_t GRANULE = 65536; // Windows' allocation granularity; the unit of the class table.
 	static constexpr size_t TINY_SPAN = 65536; // Tiny blocks are cut from spans of this size ...
 	static constexpr size_t SMALL_SPAN = 262144; // ... small blocks from these (at least 8 blocks of the biggest class).
-	static constexpr int TINY_CLASSES = 24; // Classes 0-23: 16 to 2048 bytes.
-	static constexpr int CLASSES = 40; // Classes 24-39: 2560 to 32768 bytes.
+	static constexpr int32_t TINY_CLASSES = 24; // Classes 0-23: 16 to 2048 bytes.
+	static constexpr int32_t CLASSES = 40; // Classes 24-39: 2560 to 32768 bytes.
 	static constexpr size_t MAX_SMALL = 32768;
 
 	static constexpr uint32_t RELEASE_AFTER_MS = 1000; // A span has to be empty this long before it goes back to the system.
 	static constexpr uint32_t SWEEP_MS = 250; // How often the tick looks (at most), and the least time between two looks at a class.
 	static constexpr uint32_t SWEEP_MAX_MS = 4000; // Classes that have nothing empty are looked at less and less often, up to this.
-	static constexpr int RESERVE_SPANS = 1; // Empty spans that stay per class, so that a program which frees and allocates in turns finds one.
+	static constexpr int32_t RESERVE_SPANS = 1; // Empty spans that stay per class, so that a program which frees and allocates in turns finds one.
 
 #if UINTPTR_MAX > 0xFFFFFFFFu
 	static constexpr size_t REGION_TRY[] = {size_t(16) << 30, size_t(4) << 30, size_t(1) << 30, size_t(256) << 20};
@@ -114,7 +114,7 @@ namespace blitzllvm::runtime::core::memory {
 	static size_t g_items_at[CLASSES]; // Where the array of free blocks of the class starts in the block of a thread.
 	static size_t g_items_bytes = 0; // The size of that block: 3 batches of each class.
 
-	static std::atomic<int> g_state{0}; // 0 = not initialised, 1 = initialising, 2 = ready.
+	static std::atomic<int32_t> g_state{0}; // 0 = not initialised, 1 = initialising, 2 = ready.
 	static bool g_debug = false; // Poison freed memory and report double frees and writes after free.
 	static bool g_stats = false; // Count live blocks.
 	static bool g_system = false; // Everything goes to the system (for tools that watch it, like valgrind).
@@ -200,12 +200,12 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static void init_classes() {
-		for (int c = 0; c < CLASSES; c++) {
+		for (int32_t c = 0; c < CLASSES; c++) {
 			if (c < 8) {
 				g_class_size[c] = size_t(c + 1) * 16;
 			} else {
-				int k = c - 8;
-				int lg = 7 + k / 4;
+				int32_t k = c - 8;
+				int32_t lg = 7 + k / 4;
 				g_class_size[c] = size_t(4 + k % 4 + 1) << (lg - 2);
 			}
 			size_t batch = 16384 / g_class_size[c];
@@ -228,7 +228,7 @@ namespace blitzllvm::runtime::core::memory {
 				return;
 			}
 #else
-			int flags = MAP_PRIVATE | MAP_ANONYMOUS;
+			int32_t flags = MAP_PRIVATE | MAP_ANONYMOUS;
 	#if defined(MAP_NORESERVE)
 			flags |= MAP_NORESERVE;
 	#endif
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static void init_slow() {
-		int expected = 0;
+		int32_t expected = 0;
 		if (g_state.compare_exchange_strong(expected, 1)) {
 			init_classes();
 			g_debug = bb_env_bool("BLITZLLVM_DEBUG_ALLOC", false) != 0;
@@ -274,40 +274,30 @@ namespace blitzllvm::runtime::core::memory {
 		}
 	}
 
-	static inline int log2_floor(size_t n) {
-#if defined(_MSC_VER) && !defined(__clang__)
-		unsigned long index;
-	#if UINTPTR_MAX > 0xFFFFFFFFu
-		_BitScanReverse64(&index, n);
-	#else
-		_BitScanReverse(&index, n);
-	#endif
-		return int(index);
-#else
-		return int(sizeof(size_t) * 8 - 1) - (sizeof(size_t) > sizeof(unsigned) ? __builtin_clzll(n) : __builtin_clz(unsigned(n)));
-#endif
+	static inline int32_t log2_floor(size_t n) {
+		return int32_t(sizeof(size_t) * 8 - 1) - (sizeof(size_t) > sizeof(uint32_t) ? __builtin_clzll(n) : __builtin_clz(uint32_t(n)));
 	}
 
-	static inline int class_of(size_t size) {
+	static inline int32_t class_of(size_t size) {
 		if (size <= 128) {
-			return size ? int((size - 1) >> 4) : 0;
+			return size ? int32_t((size - 1) >> 4) : 0;
 		}
 		size_t n = size - 1;
-		int lg = log2_floor(n);
-		return 8 + (lg - 7) * 4 + int((n >> (lg - 2)) & 3);
+		int32_t lg = log2_floor(n);
+		return 8 + (lg - 7) * 4 + int32_t((n >> (lg - 2)) & 3);
 	}
 
 	static inline bool ours(const void* p) {
 		return uintptr_t(p) - g_base < g_size;
 	}
 
-	static inline int class_at(size_t granule) {
-		return int(g_class_of[granule] & 63) - 1;
+	static inline int32_t class_at(size_t granule) {
+		return int32_t(g_class_of[granule] & 63) - 1;
 	}
 
 	// Poison for freed memory in debug mode.
-	static constexpr unsigned char DEAD = 0xDD;
-	static constexpr unsigned char FRESH = 0xCD;
+	static constexpr uint8_t DEAD = 0xDD;
+	static constexpr uint8_t FRESH = 0xCD;
 
 	static void spare_lock() {
 		while (g_spare_lock.exchange(true, std::memory_order_acquire)) {
@@ -321,13 +311,13 @@ namespace blitzllvm::runtime::core::memory {
 		g_spare_lock.store(false, std::memory_order_release);
 	}
 
-	static void mark_span(size_t first, size_t granules, int c) {
+	static void mark_span(size_t first, size_t granules, int32_t c) {
 		for (size_t g = 0; g < granules; g++) {
 			g_class_of[first + g] = uint8_t(size_t(c + 1) | (g << 6));
 		}
 	}
 
-	static void* take_span(int c) {
+	static void* take_span(int32_t c) {
 		bool tiny = c < TINY_CLASSES;
 		size_t bytes = tiny ? TINY_SPAN : SMALL_SPAN;
 		if (g_spare_spans.load(std::memory_order_relaxed)) {
@@ -433,7 +423,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	// Gives a batch with blocks to the pool, or an empty one back to the slots.
-	static void give_to_pool(int c, batch* b) {
+	static void give_to_pool(int32_t c, batch* b) {
 		if (!b->count) {
 			meta_lock();
 			b->next = g_meta_free;
@@ -450,7 +440,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	// Moves the last n free blocks of the thread into a batch of the pool. False when there was no memory for the batch.
-	static bool spill(int c, uint32_t n) {
+	static bool spill(int32_t c, uint32_t n) {
 		cache& t = t_cache;
 		batch* b = take_batch();
 		if (!b) {
@@ -470,7 +460,7 @@ namespace blitzllvm::runtime::core::memory {
 		if (!t.block) {
 			return;
 		}
-		for (int c = 0; c < CLASSES; c++) {
+		for (int32_t c = 0; c < CLASSES; c++) {
 			while (t.count[c]) {
 				if (!spill(c, t.count[c] < g_batch[c] ? t.count[c] : g_batch[c])) {
 					t.count[c] = 0; // No memory for a batch: the blocks stay unused.
@@ -509,14 +499,14 @@ namespace blitzllvm::runtime::core::memory {
 			return true;
 		}
 		t.block = block;
-		for (int c = 0; c < CLASSES; c++) {
+		for (int32_t c = 0; c < CLASSES; c++) {
 			t.items[c] = reinterpret_cast<void**>(reinterpret_cast<char*>(block) + g_items_at[c]);
 			t.cap[c] = g_batch[c] * 3;
 		}
 		return true;
 	}
 
-	static void* refill(int c, bool* fresh) {
+	static void* refill(int32_t c, bool* fresh) {
 		cache& t = t_cache;
 		pool& p = g_pool[c];
 		if (p.count.load(std::memory_order_relaxed) && (t.block || make_block())) {
@@ -560,7 +550,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	// The array of the thread is full (or not made yet): hands a batch to the pool, for the threads that allocate more than they free.
-	static void free_slow(int c, void* ptr) {
+	static void free_slow(int32_t c, void* ptr) {
 		cache& t = t_cache;
 		if (t.cap[c] ? spill(c, g_batch[c]) : make_block()) {
 			if (t.count[c] < t.cap[c]) {
@@ -578,7 +568,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline void* alloc_region(size_t size, bool* fresh) {
-		int c = class_of(size);
+		int32_t c = class_of(size);
 		cache& t = t_cache;
 		uint32_t n = t.count[c];
 		void* p;
@@ -595,7 +585,7 @@ namespace blitzllvm::runtime::core::memory {
 		if (BB_UNLIKELY(g_stats)) {
 			size_t cs = g_class_size[c];
 			if (g_debug) {
-				unsigned char* b = static_cast<unsigned char*>(p);
+				uint8_t* b = static_cast<uint8_t*>(p);
 				if (!*fresh) {
 					for (size_t i = 0; i < cs; i++) {
 						if (b[i] != DEAD) {
@@ -613,11 +603,11 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline void free_region(void* ptr) {
-		int c = class_at((uintptr_t(ptr) - g_base) / GRANULE);
+		int32_t c = class_at((uintptr_t(ptr) - g_base) / GRANULE);
 		if (BB_UNLIKELY(g_stats)) {
 			size_t cs = g_class_size[c];
 			if (g_debug) {
-				unsigned char* b = static_cast<unsigned char*>(ptr);
+				uint8_t* b = static_cast<uint8_t*>(ptr);
 				size_t check = cs < 32 ? cs : 32;
 				size_t i = 0;
 				while (i < check && b[i] == DEAD) {
@@ -714,7 +704,7 @@ namespace blitzllvm::runtime::core::memory {
 #elif defined(__linux__)
 		return madvise(span, bytes, MADV_DONTNEED) == 0;
 #else
-		int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED;
+		int32_t flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED;
 	#if defined(MAP_NORESERVE)
 		flags |= MAP_NORESERVE;
 	#endif
@@ -736,7 +726,7 @@ namespace blitzllvm::runtime::core::memory {
 			SYS_FREE(small);
 			return false;
 		}
-		for (int c = 0; c < CLASSES; c++) {
+		for (int32_t c = 0; c < CLASSES; c++) {
 			g_wait[c] = SWEEP_MS;
 		}
 		g_spare_tiny = tiny;
@@ -765,10 +755,10 @@ namespace blitzllvm::runtime::core::memory {
 			bool look[CLASSES];
 			bool reset[CLASSES];
 			batch* lists[CLASSES];
-			int empties[CLASSES];
-			int seen[CLASSES];
+			int32_t empties[CLASSES];
+			int32_t seen[CLASSES];
 			bool any = false;
-			for (int c = 0; c < CLASSES; c++) {
+			for (int32_t c = 0; c < CLASSES; c++) {
 				size_t nblocks = (c < TINY_CLASSES ? TINY_SPAN : SMALL_SPAN) / g_class_size[c];
 				size_t free_at_most = size_t(g_pool[c].count.load(std::memory_order_relaxed)) * g_batch[c] + t.count[c];
 				look[c] = false;
@@ -783,7 +773,7 @@ namespace blitzllvm::runtime::core::memory {
 			auto* counts = any ? static_cast<uint16_t*>(SYS_CALLOC(granules, sizeof(uint16_t))) : nullptr;
 			if (counts) {
 				// Take the free blocks of the classes out of the pools and count them for each span.
-				for (int c = 0; c < CLASSES; c++) {
+				for (int32_t c = 0; c < CLASSES; c++) {
 					if (!look[c]) {
 						continue;
 					}
@@ -811,7 +801,7 @@ namespace blitzllvm::runtime::core::memory {
 			}
 			// Decide for each span.
 			for (size_t g = 0; g < granules;) {
-				int c = class_at(g);
+				int32_t c = class_at(g);
 				if (c < 0 || (g_class_of[g] >> 6) != 0) {
 					g++;
 					continue;
@@ -839,7 +829,7 @@ namespace blitzllvm::runtime::core::memory {
 				g += span_granules;
 			}
 			if (counts) {
-				for (int c = 0; c < CLASSES; c++) {
+				for (int32_t c = 0; c < CLASSES; c++) {
 					if (!look[c]) {
 						continue;
 					}
@@ -866,7 +856,7 @@ namespace blitzllvm::runtime::core::memory {
 					g_next_sweep[c] = stamp + g_wait[c];
 				}
 				for (size_t g = 0; g < granules;) {
-					int c = class_at(g);
+					int32_t c = class_at(g);
 					if (c < 0 || (g_class_of[g] >> 6) != 0) {
 						g++;
 						continue;
@@ -901,7 +891,7 @@ namespace blitzllvm::runtime::core::memory {
 		}
 		g_sweep_lock.store(0, std::memory_order_release);
 		if (g_log_release && released) {
-			fprintf(stderr, "alloc: gave back %zu spans at %u ms, the longest was empty for %zu ms\n", released, unsigned(stamp0), oldest);
+			fprintf(stderr, "alloc: gave back %zu spans at %u ms, the longest was empty for %zu ms\n", released, uint32_t(stamp0), oldest);
 		}
 		return released;
 	}

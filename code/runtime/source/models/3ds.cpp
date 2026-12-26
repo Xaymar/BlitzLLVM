@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::models {
 
 		// A value over time: for each key its frame and then the numbers of the key.
 		struct track {
-			int width = 0;
+			int32_t width = 0;
 			buffer<float> data;
 
 			uint32_t count() const {
@@ -102,7 +102,7 @@ namespace blitzllvm::runtime::models {
 			bool additive = false;
 			bool flat = false;
 			char* map = nullptr;
-			int map_flags = 0;
+			int32_t map_flags = 0;
 			vector2 tile = {1, 1};
 			vector2 offset = {0, 0};
 			float angle = 0;
@@ -112,12 +112,12 @@ namespace blitzllvm::runtime::models {
 			buffer<float> vertices; // 3 per vertex
 			buffer<float> uvs; // 2 per vertex, or none
 			buffer<uint16_t> faces; // 3 per face
-			buffer<int> face_material;
+			buffer<int32_t> face_material;
 		};
 
 		struct object3ds {
 			char* name = nullptr;
-			int kind = 0; // 0 = mesh, 1 = light, 2 = camera
+			int32_t kind = 0; // 0 = mesh, 1 = light, 2 = camera
 			mesh3ds mesh;
 			// Lights and cameras
 			vector3 position = {0, 0, 0};
@@ -136,8 +136,8 @@ namespace blitzllvm::runtime::models {
 			matrix4x4 world; // Where it is in the first frame. First, as it is aligned to 16.
 			uint32_t tag = 0;
 			// The id of another node, or -1
-			int id = -1;
-			int parent = -1;
+			int32_t id = -1;
+			int32_t parent = -1;
 			uint32_t flags = 0;
 			char* name = nullptr;
 			char* instance = nullptr;
@@ -148,9 +148,9 @@ namespace blitzllvm::runtime::models {
 			track color;
 			track hot;
 			track fall;
-			int object = -1;
-			int target = -1; // The node that a light or camera looks at
-			int made = -1; // The node of the model
+			int32_t object = -1;
+			int32_t target = -1; // The node that a light or camera looks at
+			int32_t made = -1; // The node of the model
 			bool placed = false;
 		};
 
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime::models {
 							m.map = r.read_string();
 							break;
 						case 0xA351:
-							m.map_flags = int(u16(r));
+							m.map_flags = int32_t(u16(r));
 							break;
 						case 0xA354:
 							m.tile[0] = r.read_float();
@@ -306,7 +306,7 @@ namespace blitzllvm::runtime::models {
 				} else if (id == 0x4120) {
 					uint32_t count = u16(r);
 					for (uint32_t i = 0; (i < count) && !r.failed; i++) {
-						for (int c = 0; c < 3; c++) {
+						for (int32_t c = 0; c < 3; c++) {
 							mesh.faces.push(uint16_t(u16(r)));
 						}
 						u16(r); // The flags of the edges
@@ -320,10 +320,10 @@ namespace blitzllvm::runtime::models {
 						if (sub == 0x4130) {
 							char* name = r.read_string();
 							uint32_t used = u16(r);
-							int found = -1;
+							int32_t found = -1;
 							for (uint32_t m = 0; name && (m < scene.materials.size); m++) {
 								if (scene.materials[m]->name && !strcmp(scene.materials[m]->name, name)) {
-									found = int(m);
+									found = int32_t(m);
 									break;
 								}
 							}
@@ -395,7 +395,7 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// A track of numbers for each key, after the frame and the settings of the spline that is ignored.
-		static void read_track(reader& r, size_t end, track& t, int width) {
+		static void read_track(reader& r, size_t end, track& t, int32_t width) {
 			t.width = width;
 			u16(r);
 			u32(r);
@@ -404,13 +404,13 @@ namespace blitzllvm::runtime::models {
 			for (uint32_t k = 0; (k < keys) && (r.pos + 6 <= end) && !r.failed; k++) {
 				float frame = float(u32(r));
 				uint32_t flags = u16(r);
-				for (int bit = 0; bit < 5; bit++) {
+				for (int32_t bit = 0; bit < 5; bit++) {
 					if (flags & (1u << bit)) {
 						r.read_float(); // Tension, continuity, bias, ease in and ease out
 					}
 				}
 				t.data.push(frame);
-				for (int i = 0; i < width; i++) {
+				for (int32_t i = 0; i < width; i++) {
 					t.data.push(r.read_float());
 				}
 			}
@@ -419,7 +419,7 @@ namespace blitzllvm::runtime::models {
 		static void read_node(reader& r, size_t end, uint32_t tag, scene3ds& scene) {
 			node3ds* n = new node3ds();
 			n->tag = tag;
-			n->id = int(scene.nodes.size);
+			n->id = int32_t(scene.nodes.size);
 			each_chunk(r, end, [&](uint32_t id, size_t stop) {
 				switch (id) {
 				case 0xB010: {
@@ -428,7 +428,7 @@ namespace blitzllvm::runtime::models {
 					n->flags = u16(r);
 					u16(r);
 					uint32_t parent = u16(r);
-					n->parent = parent == 0xFFFF ? -1 : int(parent);
+					n->parent = parent == 0xFFFF ? -1 : int32_t(parent);
 					break;
 				}
 				case 0xB011:
@@ -457,7 +457,7 @@ namespace blitzllvm::runtime::models {
 					read_track(r, stop, n->fall, 1);
 					break;
 				case 0xB030:
-					n->id = int(u16(r));
+					n->id = int32_t(u16(r));
 					break;
 				}
 			});
@@ -537,7 +537,7 @@ namespace blitzllvm::runtime::models {
 				const float* a = t.at(next - 1);
 				const float* b = t.at(next);
 				float f = (b[0] > a[0]) ? (frame - a[0]) / (b[0] - a[0]) : 0;
-				for (int i = 0; i < t.width; i++) {
+				for (int32_t i = 0; i < t.width; i++) {
 					out[i] = a[1 + i] + (b[1 + i] - a[1 + i]) * f;
 				}
 			}
@@ -606,7 +606,7 @@ namespace blitzllvm::runtime::models {
 					tex_info t;
 					t.name = copy_string(in.map);
 					t.flags = 1 | 8 | ((in.map_flags & 0x11) ? 16 | 32 : 0); // Color and mip maps, and no tiling if the map says so.
-					b.texture = int(m.textures.size);
+					b.texture = int32_t(m.textures.size);
 					m.textures.push(t);
 					// A material with a texture is not tinted by its diffuse colour: like Blitz3D, the texture shows as it is.
 					b.color[0] = b.color[1] = b.color[2] = 1;
@@ -617,7 +617,7 @@ namespace blitzllvm::runtime::models {
 
 		// Which corner of a face of 3D Studio is which of Blitz3D: the swap of y and z leaves a face looking the same from where it is
 		// seen, but the front of a face is where its corners go around counter-clockwise in 3D Studio and clockwise in Blitz3D.
-		static const int winding[3] = {0, 2, 1};
+		static const int32_t winding[3] = {0, 2, 1};
 
 		// The vertices, normals and triangles of a mesh, put through where the node of it is. Like the original does it, a vertex of the
 		// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
@@ -694,17 +694,17 @@ namespace blitzllvm::runtime::models {
 				place[order[i]] = p;
 			}
 
-			buffer<int> group_of_material;
+			buffer<int32_t> group_of_material;
 			for (uint32_t m = 0; m < scene.materials.size; m++) {
 				group_of_material.push(-1);
 			}
-			int default_group = -1;
+			int32_t default_group = -1;
 			buffer<buffer<float>*> sums; // For each group, the sum of the normals at each place.
-			buffer<buffer<int>*> made; // For each group, the vertex that each vertex of the file is in it (or -1).
+			buffer<buffer<int32_t>*> made; // For each group, the vertex that each vertex of the file is in it (or -1).
 
 			auto corners_of = [&](uint32_t f, uint32_t* corner) {
 				bool valid = true;
-				for (int c = 0; c < 3; c++) {
+				for (int32_t c = 0; c < 3; c++) {
 					corner[c] = mesh.faces[f * 3 + uint32_t(winding[c])];
 					valid = valid && (corner[c] < count);
 				}
@@ -716,15 +716,15 @@ namespace blitzllvm::runtime::models {
 				if (!corners_of(f, corner)) {
 					continue;
 				}
-				int material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
-				int* slot = (material >= 0) ? &group_of_material[uint32_t(material)] : &default_group;
+				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
+				int32_t* slot = (material >= 0) ? &group_of_material[uint32_t(material)] : &default_group;
 				if (*slot < 0) {
 					triangle_group* group = new triangle_group();
 					group->brush = material;
-					*slot = int(node.groups.size);
+					*slot = int32_t(node.groups.size);
 					node.groups.push(group);
 					buffer<float>* sum = new buffer<float>();
-					buffer<int>* map = new buffer<int>();
+					buffer<int32_t>* map = new buffer<int32_t>();
 					for (uint32_t v = 0; v < count; v++) {
 						sum->push(0);
 						sum->push(0);
@@ -755,14 +755,14 @@ namespace blitzllvm::runtime::models {
 				if (!corners_of(f, corner)) {
 					continue;
 				}
-				int material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
+				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
 				uint32_t g = uint32_t((material >= 0) ? group_of_material[uint32_t(material)] : default_group);
 				triangle_group& group = *node.groups[g];
 				material3ds* paint = material >= 0 ? scene.materials[uint32_t(material)] : nullptr;
 
-				for (int c = 0; c < 3; c++) {
+				for (int32_t c = 0; c < 3; c++) {
 					uint32_t v = corner[c];
-					int& slot = (*made[g])[v];
+					int32_t& slot = (*made[g])[v];
 					if (slot < 0) {
 						vertex_info out;
 						vector3 n = {(*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2]};
@@ -798,7 +798,7 @@ namespace blitzllvm::runtime::models {
 						}
 						out.uv[0] = out.uv2[0] = uv[0];
 						out.uv[1] = out.uv2[1] = uv[1];
-						slot = int(node.vertices.size);
+						slot = int32_t(node.vertices.size);
 						node.vertices.push(out);
 					}
 					group.indices.push(uint32_t(slot));
@@ -848,7 +848,7 @@ namespace blitzllvm::runtime::models {
 			return {in[0], in[2], in[1]};
 		}
 
-		static node_info* add_node(model& m, int parent, const char* name) {
+		static node_info* add_node(model& m, int32_t parent, const char* name) {
 			node_info* n = new node_info();
 			n->parent = parent;
 			n->name = copy_string(name);
@@ -963,19 +963,19 @@ namespace blitzllvm::runtime::models {
 			out.hidden = light.off;
 		}
 
-		static int find_object(scene3ds& scene, const char* name, int kind) {
+		static int32_t find_object(scene3ds& scene, const char* name, int32_t kind) {
 			for (uint32_t i = 0; name && (i < scene.objects.size); i++) {
 				if (scene.objects[i]->name && !strcmp(scene.objects[i]->name, name) && (scene.objects[i]->kind == kind)) {
-					return int(i);
+					return int32_t(i);
 				}
 			}
 			return -1;
 		}
 
-		static int find_node(scene3ds& scene, int id) {
+		static int32_t find_node(scene3ds& scene, int32_t id) {
 			for (uint32_t i = 0; i < scene.nodes.size; i++) {
 				if (scene.nodes[i]->id == id) {
-					return int(i);
+					return int32_t(i);
 				}
 			}
 			return -1;
@@ -1015,7 +1015,7 @@ namespace blitzllvm::runtime::models {
 		float shift = scene.has_range ? scene.first : 0;
 
 		// Nodes of the keyframes whose parents are in the file, with the parents first.
-		buffer<int> order;
+		buffer<int32_t> order;
 		for (uint32_t i = 0; i < scene.nodes.size; i++) {
 			studio3d::node3ds& n = *scene.nodes[i];
 			n.parent = (n.parent >= 0 && find_node(scene, n.parent) >= 0 && n.parent != n.id) ? n.parent : -1;
@@ -1027,7 +1027,7 @@ namespace blitzllvm::runtime::models {
 				for (uint32_t t = 0; t < scene.nodes.size; t++) {
 					studio3d::node3ds& other = *scene.nodes[t];
 					if (((other.tag == 0xB004 && n.tag == 0xB003) || (other.tag == 0xB006 && n.tag != 0xB003)) && other.name && n.name && !strcmp(other.name, n.name)) {
-						n.target = int(t);
+						n.target = int32_t(t);
 					}
 				}
 			}
@@ -1039,7 +1039,7 @@ namespace blitzllvm::runtime::models {
 				if (n.placed || n.tag == 0xB004 || n.tag == 0xB006) {
 					continue;
 				}
-				int parent = n.parent >= 0 ? find_node(scene, n.parent) : -1;
+				int32_t parent = n.parent >= 0 ? find_node(scene, n.parent) : -1;
 				if (parent >= 0 && (scene.nodes[uint32_t(parent)]->tag == 0xB004 || scene.nodes[uint32_t(parent)]->tag == 0xB006)) {
 					parent = -1;
 				}
@@ -1047,7 +1047,7 @@ namespace blitzllvm::runtime::models {
 					continue;
 				}
 				n.placed = true;
-				order.push(int(i));
+				order.push(int32_t(i));
 				progress = true;
 			}
 		}
@@ -1057,7 +1057,7 @@ namespace blitzllvm::runtime::models {
 			if (!n.placed && n.tag != 0xB004 && n.tag != 0xB006) {
 				n.parent = -1;
 				n.placed = true;
-				order.push(int(i));
+				order.push(int32_t(i));
 			}
 		}
 
@@ -1068,7 +1068,7 @@ namespace blitzllvm::runtime::models {
 
 		for (uint32_t o = 0; o < order.size; o++) {
 			studio3d::node3ds& tag = *scene.nodes[uint32_t(order[o])];
-			int parent_tag = tag.parent >= 0 ? find_node(scene, tag.parent) : -1;
+			int32_t parent_tag = tag.parent >= 0 ? find_node(scene, tag.parent) : -1;
 			studio3d::node3ds* up = parent_tag >= 0 ? scene.nodes[uint32_t(parent_tag)] : nullptr;
 			bool dummy = tag.name && !strcmp(tag.name, "$$$DUMMY");
 			const char* name = dummy ? tag.instance : tag.name;
@@ -1077,8 +1077,8 @@ namespace blitzllvm::runtime::models {
 			vector3 pos = {0, 0, 0};
 			vector3 scale = {1, 1, 1};
 			matrix3x3 turn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-			int kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
-			int object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
+			int32_t kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
+			int32_t object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
 			tag.object = object;
 			if (tag.pos.count()) {
 				pos = vector3::from(tag.pos.at(0) + 1);
@@ -1098,7 +1098,7 @@ namespace blitzllvm::runtime::models {
 			tag.world = up ? up->world * local : local;
 
 			node_info* out = studio3d::add_node(m, up ? up->made : 0, name);
-			tag.made = int(m.nodes.size) - 1;
+			tag.made = int32_t(m.nodes.size) - 1;
 			out->hidden = (tag.flags & 0x800) != 0;
 			set_pose(*out, tag, shift, pos, scale, turn);
 

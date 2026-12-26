@@ -59,7 +59,7 @@ namespace blitzllvm::runtime::gfx {
 			return false; // Not directly next to the program.
 		}
 		for (auto& c : name) {
-			c = char(tolower(static_cast<unsigned char>(c)));
+			c = char(tolower(static_cast<uint8_t>(c)));
 		}
 		if (name.compare(0, 3, "lib") == 0) {
 			name.erase(0, 3);
@@ -103,7 +103,7 @@ namespace blitzllvm::runtime::gfx {
 	// library). Libraries that are opened here stay loaded, so the codecs that SDL_image and SDL_mixer open by name afterwards get these.
 	SDL_SharedObject* open_codec_file(const std::string& path) {
 #ifdef _WIN32
-		int length = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+		int32_t length = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
 		if (length <= 0) {
 			return nullptr;
 		}
@@ -122,9 +122,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		opened = true;
 		const char* base = SDL_GetBasePath();
-		int count = 0;
+		int32_t count = 0;
 		char** names = base ? SDL_GlobDirectory(base, nullptr, 0, &count) : nullptr;
-		for (int i = 0; i < count; i++) {
+		for (int32_t i = 0; i < count; i++) {
 			std::string name = names[i];
 			if (!is_codec_library_name(name)) {
 				continue;
@@ -167,7 +167,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		std::string extension = std::string(" ") + (dot + 1) + " ";
 		for (auto& c : extension) {
-			c = char(tolower(static_cast<unsigned char>(c)));
+			c = char(tolower(static_cast<uint8_t>(c)));
 		}
 		for (auto& family : codec_families) {
 			if (!family.found && (strstr(family.extensions, extension.c_str()) != nullptr)) {

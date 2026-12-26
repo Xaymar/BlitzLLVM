@@ -11,7 +11,7 @@
 #include <string.h>
 
 #if defined(_WIN32)
-__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
+__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
 #else
 	#include <sys/mman.h>
 #endif
@@ -245,7 +245,7 @@ void bb32_str_store(uint32_t var, uint32_t str) {
 }
 
 int32_t bb32_str_compare(uint32_t lhs, uint32_t rhs) {
-	int n = strcmp(strings[lhs].text, strings[rhs].text);
+	int32_t n = strcmp(strings[lhs].text, strings[rhs].text);
 	bb32_str_release(lhs);
 	bb32_str_release(rhs);
 	return n < 0 ? -1 : (n > 0 ? 1 : 0);
@@ -581,7 +581,7 @@ static void text_append(char** text, size_t* length, size_t* cap, const char* s,
 
 static void obj_text(uint32_t obj, char** text, size_t* length, size_t* cap) {
 	static uint32_t root;
-	static int recurs_cnt;
+	static int32_t recurs_cnt;
 	if (!obj || !OBJ_FIELDS(obj)) {
 		text_append(text, length, cap, "[NULL]", 6);
 		return;

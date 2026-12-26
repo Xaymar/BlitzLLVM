@@ -57,30 +57,30 @@
 #include <windows.h>
 
 struct bb_d3d11_register {
-	int set;
-	int binding;
+	int32_t set;
+	int32_t binding;
 	char kind;
-	int reg;
+	int32_t reg;
 };
 
 struct bb_d3d11_constant {
-	int id;
+	int32_t id;
 	char type;
-	int offset;
+	int32_t offset;
 	uint32_t bits;
 };
 
 struct bb_d3d11_shader {
 	const char* name;
 	char stage;
-	const unsigned char* dxbc;
+	const uint8_t* dxbc;
 	size_t dxbc_size;
 	const bb_d3d11_register* registers;
-	int register_count;
+	int32_t register_count;
 	const bb_d3d11_constant* constants;
-	int constant_count;
-	int constants_register;
-	int push_register;
+	int32_t constant_count;
+	int32_t constants_register;
+	int32_t push_register;
 	bool uses_instance;
 };
 
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime::gfx {
 			uint64_t cmd = 0;
 			d3d_fence* fence = nullptr;
 			uint64_t play_number = 1;
-			std::vector<std::pair<d3d_buffer*, int>> unused; // Reserved.
+			std::vector<std::pair<d3d_buffer*, int32_t>> unused; // Reserved.
 		};
 
 		static d3d_state dx;
@@ -396,7 +396,7 @@ namespace blitzllvm::runtime::gfx {
 			if (lost) {
 				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(int32_t(result)), what);
 			} else {
-				snprintf(buffer, sizeof(buffer), "%s failed (HRESULT 0x%08X).", what, unsigned(result));
+				snprintf(buffer, sizeof(buffer), "%s failed (HRESULT 0x%08X).", what, uint32_t(result));
 			}
 			fail(buffer);
 		}
@@ -427,7 +427,7 @@ namespace blitzllvm::runtime::gfx {
 			std::string user_name;
 			std::string user_defines;
 			bool has_user = false;
-			std::vector<std::pair<int, bool>> switches; // The number of each and its default.
+			std::vector<std::pair<int32_t, bool>> switches; // The number of each and its default.
 			std::map<uint32_t, blitzllvm::runtime::rhi::shader> versions; // By the bits of the values of the switches.
 		};
 
@@ -439,8 +439,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// The switches that a shader declares (BB_SWITCH(name, id, default) at the start of a line, see bb_d3d11.h): their numbers and defaults.
-		static std::vector<std::pair<int, bool>> switches_of(const std::string& text) {
-			std::vector<std::pair<int, bool>> found;
+		static std::vector<std::pair<int32_t, bool>> switches_of(const std::string& text) {
+			std::vector<std::pair<int32_t, bool>> found;
 			for (size_t at = text.find("BB_SWITCH("); at != std::string::npos; at = text.find("BB_SWITCH(", at + 1)) {
 				size_t line = text.rfind('\n', at);
 				line = (line == std::string::npos) ? 0 : line + 1;
@@ -453,7 +453,7 @@ namespace blitzllvm::runtime::gfx {
 				if (end == std::string::npos) {
 					continue;
 				}
-				int id = atoi(text.c_str() + first + 1);
+				int32_t id = atoi(text.c_str() + first + 1);
 				std::string value = text.substr(second + 1, end - second - 1);
 				found.emplace_back(id, value.find("true") != std::string::npos);
 			}
@@ -469,7 +469,7 @@ namespace blitzllvm::runtime::gfx {
 					return blitzllvm::runtime::rhi::shader{uint64_t(i + 1)};
 				}
 			}
-			std::vector<std::pair<int, bool>> switches = compile_now ? std::vector<std::pair<int, bool>>() : switches_of(text);
+			std::vector<std::pair<int32_t, bool>> switches = compile_now ? std::vector<std::pair<int32_t, bool>>() : switches_of(text);
 			if (!switches.empty()) {
 				made_shader& made = made_shaders.emplace_back();
 				made.text = std::move(text);
@@ -509,8 +509,8 @@ namespace blitzllvm::runtime::gfx {
 			made.text = std::move(text);
 			made.name = name;
 			made.dxbc = std::move(compiled.bytecode);
-			int push = -1;
-			int constants = -1;
+			int32_t push = -1;
+			int32_t constants = -1;
 			for (const blitzllvm::runtime::d3dcompile::binding& entry : bound) {
 				uint32_t set = 0;
 				uint32_t binding = 0;
@@ -519,7 +519,7 @@ namespace blitzllvm::runtime::gfx {
 				} else if ((entry.kind == 'b') && (entry.reg == blitzllvm::runtime::shader_text::constants_register)) {
 					constants = entry.reg;
 				} else if (blitzllvm::runtime::shader_text::place_of(entry.kind, entry.reg, set, binding)) {
-					made.registers.push_back({int(set), int(binding), entry.kind, entry.reg});
+					made.registers.push_back({int32_t(set), int32_t(binding), entry.kind, entry.reg});
 				} else {
 					fprintf(stderr, "Direct3D 11: the shader %s reads %s from %c%d, which is not in the table of shaders/sources.cpp.\n", name, entry.name.c_str(), entry.kind, entry.reg);
 					fail("internal error: a shader reads a register that the backend does not know.");
@@ -531,7 +531,7 @@ namespace blitzllvm::runtime::gfx {
 			made.info.dxbc = made.dxbc.data();
 			made.info.dxbc_size = made.dxbc.size();
 			made.info.registers = made.registers.data();
-			made.info.register_count = int(made.registers.size());
+			made.info.register_count = int32_t(made.registers.size());
 			// The constants of the prelude (BB_CONSTANT) have the 4 bytes at 4 * id of b12: all that it has room for are filled, which
 			// gives the ones that the shader does not have values that nothing reads.
 			static const bb_d3d11_constant every_constant[] = {
@@ -561,7 +561,7 @@ namespace blitzllvm::runtime::gfx {
                 {23, 'f', 92, 0},
 			};
 			made.info.constants = (constants >= 0) ? every_constant : nullptr;
-			made.info.constant_count = (constants >= 0) ? int(std::size(every_constant)) : 0;
+			made.info.constant_count = (constants >= 0) ? int32_t(std::size(every_constant)) : 0;
 			made.info.constants_register = constants;
 			made.info.push_register = push;
 			// A vertex shader that reads the number of its instance has the input BBINSTANCE (bb_d3d11.h), which the input layout fills.
@@ -819,7 +819,7 @@ namespace blitzllvm::runtime::gfx {
 		// Binds what a shader reads from the groups, through the registers of its table: textures and buffers as SRVs, samplers, constant buffers (a scene's uniform block from its offset), UAVs.
 		static void apply_bindings(stage_kind stage, const bb_d3d11_shader* info, ID3D11Buffer* own_constants, d3d_group** groups, const uint32_t* offsets) {
 			static const d3d_slot nothing;
-			for (int i = 0; i < info->register_count; i++) {
+			for (int32_t i = 0; i < info->register_count; i++) {
 				const bb_d3d11_register& r = info->registers[i];
 				const d3d_slot& slot = ((r.set < 5) && groups[r.set]) ? groups[r.set]->slots[r.binding] : nothing;
 				switch (r.kind) {
@@ -893,17 +893,17 @@ namespace blitzllvm::runtime::gfx {
 			}
 			auto face = [](const blitzllvm::runtime::rhi::stencil_face& f) {
 				D3D11_DEPTH_STENCILOP_DESC out = {};
-				out.StencilFailOp = D3D11_STENCIL_OP(int(f.fail) + 1); // The same order, from 1.
-				out.StencilDepthFailOp = D3D11_STENCIL_OP(int(f.depth_fail) + 1);
-				out.StencilPassOp = D3D11_STENCIL_OP(int(f.pass) + 1);
-				out.StencilFunc = D3D11_COMPARISON_FUNC(int(f.compare) + 1);
+				out.StencilFailOp = D3D11_STENCIL_OP(int32_t(f.fail) + 1); // The same order, from 1.
+				out.StencilDepthFailOp = D3D11_STENCIL_OP(int32_t(f.depth_fail) + 1);
+				out.StencilPassOp = D3D11_STENCIL_OP(int32_t(f.pass) + 1);
+				out.StencilFunc = D3D11_COMPARISON_FUNC(int32_t(f.compare) + 1);
 				return out;
 			};
 			D3D11_DEPTH_STENCIL_DESC ds = {};
 			ds.DepthEnable = dx.depth_test ? TRUE : FALSE;
 			ds.DepthWriteMask = dx.depth_write ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
 			// The depth is reversed: 1 at the near plane and 0 at the far plane, so closer is greater. The comparisons are in the same order, from 1.
-			ds.DepthFunc = D3D11_COMPARISON_FUNC(int(dx.depth_compare) + 1);
+			ds.DepthFunc = D3D11_COMPARISON_FUNC(int32_t(dx.depth_compare) + 1);
 			ds.StencilEnable = stencil ? TRUE : FALSE;
 			ds.StencilReadMask = stencil ? st.read_mask : 0xFF;
 			ds.StencilWriteMask = stencil ? st.write_mask : 0xFF;
@@ -1137,7 +1137,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// The value of a constant of a shader (the numbers of BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs: the vertex shader has the limits, the fragment shader the rest), as the bits of a 4 byte member of bb_constants.
-		static uint32_t constant_bits(const blitzllvm::runtime::rhi::shader_constants& k, int id, bool fragment, uint32_t fallback) {
+		static uint32_t constant_bits(const blitzllvm::runtime::rhi::shader_constants& k, int32_t id, bool fragment, uint32_t fallback) {
 			auto bits_f = [](float f) {
 				return std::bit_cast<uint32_t>(f);
 			};
@@ -1171,7 +1171,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			uint32_t data[64] = {};
 			uint32_t bytes = 16;
-			for (int i = 0; i < info->constant_count; i++) {
+			for (int32_t i = 0; i < info->constant_count; i++) {
 				const bb_d3d11_constant& c = info->constants[i];
 				data[c.offset / 4] = desc.has_constants ? constant_bits(desc.constants, c.id, fragment, c.bits) : c.bits;
 				bytes = std::max<uint32_t>(bytes, (uint32_t(c.offset) + 4 + 15) & ~15u);
@@ -1435,7 +1435,7 @@ namespace blitzllvm::runtime::gfx {
 			img.recipe->aspect = blitzllvm::runtime::rhi::is_depth(format) ? 2 : 1;
 			if (components) {
 				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
-				for (int i = 0; i < 4; i++) {
+				for (int32_t i = 0; i < 4; i++) {
 					img.recipe->mapping[i] = uint32_t(channels[i]);
 				}
 				img.recipe->has_mapping = true;
@@ -1700,7 +1700,7 @@ namespace blitzllvm::runtime::gfx {
 				adapter->Release();
 				gpu_entry& entry = gpus[gpu_total];
 				entry = {};
-				WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, entry.name, int(sizeof(entry.name)) - 1, nullptr, nullptr);
+				WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, entry.name, int32_t(sizeof(entry.name)) - 1, nullptr, nullptr);
 				entry.vendor = desc.VendorId;
 				entry.device = desc.DeviceId;
 				for (uint32_t i = 0; i < gpu_total; i++) {
@@ -1793,9 +1793,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			// The bits of the filter: mip in bit 0, mag in bit 2, min in bit 4.
 			desc.Filter = D3D11_FILTER(((s.mip == filter::linear) ? 1 : 0) | ((s.mag == filter::linear) ? 4 : 0) | ((s.min == filter::linear) ? 16 : 0));
 		}
-		desc.AddressU = modes[int(s.address[0])];
-		desc.AddressV = modes[int(s.address[1])];
-		desc.AddressW = modes[int(s.address[2])];
+		desc.AddressU = modes[int32_t(s.address[0])];
+		desc.AddressV = modes[int32_t(s.address[1])];
+		desc.AddressW = modes[int32_t(s.address[2])];
 		desc.MipLODBias = s.lod_bias;
 		desc.MaxAnisotropy = anisotropic ? UINT(std::min(std::max(s.anisotropy, 1.0f), 16.0f)) : 1;
 		desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
@@ -2505,11 +2505,11 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 							}
 							kept->blocks[slot].assign(at, at + size_t(blocks_x) * blocks_y * block_bytes);
 						}
-						blitzllvm::runtime::gfx::decode_blocks(to->block, int(r.w), int(r.h), from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes, decoded.data());
+						blitzllvm::runtime::gfx::decode_blocks(to->block, int32_t(r.w), int32_t(r.h), from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes, decoded.data());
 						for (size_t i = 0; i < size_t(r.w) * r.h; i++) {
 							uint8_t* px = &decoded[i * 4];
 							uint8_t source[4] = {px[0], px[1], px[2], px[3]};
-							for (int k = 0; k < 4; k++) {
+							for (int32_t k = 0; k < 4; k++) {
 								switch (to->swizzle[k]) {
 								case blitzllvm::runtime::rhi::channel::zero:
 									px[k] = 0;
@@ -3125,8 +3125,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	// The pictures of a window are its back buffer, which is one image as far as the shared code is concerned. The surface of a window is the window.
 	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		SDL_Window* window = reinterpret_cast<SDL_Window*>(uintptr_t(d.surface));
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		SDL_GetWindowSizeInPixels(window, &w, &h);
 		sc = swapchain();
 		sc.width = uint32_t(w);
@@ -3277,8 +3277,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		index = 0;
 		present_result result;
 		const d3d_chain* own = reinterpret_cast<const d3d_chain*>(uintptr_t(chain.handle));
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		SDL_GetWindowSizeInPixels(own->window, &w, &h);
 		if ((uint32_t(w) != chain.width) || (uint32_t(h) != chain.height)) {
 			result.status = present_status::out_of_date; // The window has another size now.
@@ -3319,8 +3319,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		show_result shown;
 		d3d_timeline* timeline = reinterpret_cast<d3d_timeline*>(uintptr_t(presenter.timeline));
 		d3d_chain* target = reinterpret_cast<d3d_chain*>(uintptr_t(chain.handle));
-		int now_w = 0;
-		int now_h = 0;
+		int32_t now_w = 0;
+		int32_t now_h = 0;
 		if (!target || !timeline) {
 			return shown;
 		}
@@ -3442,7 +3442,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		}
 		if (made < 0) {
 			char message[256];
-			snprintf(message, sizeof(message), "No Direct3D 11 device with feature level 11_0 found (HRESULT 0x%08X).", unsigned(made));
+			snprintf(message, sizeof(message), "No Direct3D 11 device with feature level 11_0 found (HRESULT 0x%08X).", uint32_t(made));
 			fail(message);
 		}
 		dx.feature_level = uint32_t(got);
@@ -3474,8 +3474,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				dx.adapter->GetDesc1(&desc);
 			}
 			char name[256] = "";
-			WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, int(sizeof(name)) - 1, nullptr, nullptr);
-			fprintf(stderr, "Direct3D 11 (feature level %x.%x) on %s\n", unsigned(got) >> 12, (unsigned(got) >> 8) & 15, name);
+			WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, int32_t(sizeof(name)) - 1, nullptr, nullptr);
+			fprintf(stderr, "Direct3D 11 (feature level %x.%x) on %s\n", uint32_t(got) >> 12, (uint32_t(got) >> 8) & 15, name);
 		}
 
 		D3D11_BUFFER_DESC bd = {};
@@ -3490,7 +3490,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 
 		g.family = 0;
 		g.queue_count = 1;
-		g.driver_used = int(chosen) + 1;
+		g.driver_used = int32_t(chosen) + 1;
 		g.can.wireframe = true;
 		g.can.anisotropy = true;
 		g.can.custom_border = true;

@@ -15,7 +15,7 @@
 
 namespace blitzllvm::runtime::gui {
 	// Turns all the ways to end a line into the one that text areas use.
-	void normalize_text(const char* text, char** out, int* length) {
+	void normalize_text(const char* text, char** out, int32_t* length) {
 		size_t size = text ? strlen(text) : 0;
 		char* mem = static_cast<char*>(bb_malloc(size + 1));
 		if (!mem) {
@@ -36,16 +36,16 @@ namespace blitzllvm::runtime::gui {
 		}
 		mem[n] = 0;
 		*out = mem;
-		*length = int(n);
+		*length = int32_t(n);
 	}
 
-	int text_area_length(gadget const & g) {
-		return g.text ? int(strlen(g.text)) : 0;
+	int32_t text_area_length(gadget const & g) {
+		return g.text ? int32_t(strlen(g.text)) : 0;
 	}
 
 	// How many lines there are: an empty text has one.
-	int line_count(gadget const & g) {
-		int lines = 1;
+	int32_t line_count(gadget const & g) {
+		int32_t lines = 1;
 		for (const char* p = g.text; p && *p; p++) {
 			if (*p == '\r') {
 				lines++;
@@ -55,16 +55,16 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Where a line starts, or the length of the text for a line that is not there.
-	int line_start(gadget const & g, int line) {
+	int32_t line_start(gadget const & g, int32_t line) {
 		if (line < 0) {
 			return 0;
 		}
-		int length = text_area_length(g);
+		int32_t length = text_area_length(g);
 		if (line >= line_count(g)) {
 			return length;
 		}
-		int at = 0;
-		for (int i = 0; (i < length) && (at < line); i++) {
+		int32_t at = 0;
+		for (int32_t i = 0; (i < length) && (at < line); i++) {
 			if (g.text[i] == '\r') {
 				at++;
 				if (at == line) {
@@ -75,16 +75,16 @@ namespace blitzllvm::runtime::gui {
 		return 0;
 	}
 
-	int line_of(gadget const & g, int pos) {
+	int32_t line_of(gadget const & g, int32_t pos) {
 		if (pos < 0) {
 			return 0;
 		}
-		int length = text_area_length(g);
+		int32_t length = text_area_length(g);
 		if (pos > length) {
 			return line_count(g);
 		}
-		int line = 0;
-		for (int i = 0; i < pos; i++) {
+		int32_t line = 0;
+		for (int32_t i = 0; i < pos; i++) {
 			if (g.text[i] == '\r') {
 				line++;
 			}
@@ -93,10 +93,10 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Moves the text that formats are for, when text is put in or taken out.
-	static void shift_formats(gadget& g, int pos, int removed, int added) {
+	static void shift_formats(gadget& g, int32_t pos, int32_t removed, int32_t added) {
 		for (uint32_t i = 0; i < g.formats.size;) {
 			text_format& f = g.formats[i];
-			int end = f.pos + f.len;
+			int32_t end = f.pos + f.len;
 			if (end <= pos) {
 				i++;
 				continue;
@@ -107,9 +107,9 @@ namespace blitzllvm::runtime::gui {
 				continue;
 			}
 			// The format overlaps what changed: what is left of it is kept.
-			int keep_before = pos > f.pos ? pos - f.pos : 0;
-			int keep_after = end > pos + removed ? end - (pos + removed) : 0;
-			int new_len = keep_before + keep_after;
+			int32_t keep_before = pos > f.pos ? pos - f.pos : 0;
+			int32_t keep_after = end > pos + removed ? end - (pos + removed) : 0;
+			int32_t new_len = keep_before + keep_after;
 			if (new_len <= 0) {
 				for (uint32_t k = i + 1; k < g.formats.size; k++) {
 					g.formats[k - 1] = g.formats[k];
@@ -126,12 +126,12 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Puts text in place of what is between pos and pos + len.
-	void text_area_insert(gadget& g, int pos, int len, const char* text) {
-		int length = text_area_length(g);
+	void text_area_insert(gadget& g, int32_t pos, int32_t len, const char* text) {
+		int32_t length = text_area_length(g);
 		pos = pos < 0 ? 0 : (pos > length ? length : pos);
 		len = (len < 0) || (pos + len > length) ? length - pos : len;
 		char* added = nullptr;
-		int add = 0;
+		int32_t add = 0;
 		normalize_text(text, &added, &add);
 		if (length - len + add > 1024 * 1024) {
 			add = 1024 * 1024 - (length - len);
@@ -152,7 +152,7 @@ namespace blitzllvm::runtime::gui {
 		g.text = body;
 		bb_free(added);
 		shift_formats(g, pos, len, add);
-		int total = length - len + add;
+		int32_t total = length - len + add;
 		// What was selected is kept, as far as it still exists.
 		g.caret = g.caret > total ? total : g.caret;
 		g.anchor = g.anchor > total ? total : g.anchor;
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime::gui {
 		}
 		bb_free(g.text);
 		g.text = fresh;
-		int total = int(strlen(g.text));
+		int32_t total = int32_t(strlen(g.text));
 		g.caret = g.caret > total ? total : g.caret;
 		g.anchor = g.anchor > total ? total : g.anchor;
 		dirty();
@@ -178,8 +178,8 @@ namespace blitzllvm::runtime::gui {
 
 	// Which range of characters a call means: what is asked for is made to fit in the text. In lines, the positions
 	// are lines, and the range is the characters of those lines.
-	static bool adjust_range(gadget const & g, int* pos, int* len, int units) {
-		int total = units == 2 ? line_count(g) : text_area_length(g);
+	static bool adjust_range(gadget const & g, int32_t* pos, int32_t* len, int32_t units) {
+		int32_t total = units == 2 ? line_count(g) : text_area_length(g);
 		if (*pos < 0) {
 			*pos = 0;
 		} else if (*pos > total) {
@@ -192,14 +192,14 @@ namespace blitzllvm::runtime::gui {
 			return false;
 		}
 		if (units == 2) {
-			int first = *pos;
+			int32_t first = *pos;
 			*pos = line_start(g, first);
 			*len = line_start(g, first + *len) - *pos;
 		}
 		return true;
 	}
 
-	static gadget* area(int handle, const char* what) {
+	static gadget* area(int32_t handle, const char* what) {
 		return need_kind(handle, K_TEXTAREA, what);
 	}
 } // namespace blitzllvm::runtime::gui
@@ -260,14 +260,14 @@ extern "C" {
 
 	int32_t bb_text_area_cursor(int32_t handle, int32_t units) {
 		gadget* g = area(handle, "TextAreaCursor");
-		int pos = g->caret < g->anchor ? g->caret : g->anchor;
+		int32_t pos = g->caret < g->anchor ? g->caret : g->anchor;
 		return units == 2 ? line_of(*g, pos) : pos;
 	}
 
 	int32_t bb_text_area_sel_len(int32_t handle, int32_t units) {
 		gadget* g = area(handle, "TextAreaSelLen");
-		int lo = g->caret < g->anchor ? g->caret : g->anchor;
-		int hi = g->caret < g->anchor ? g->anchor : g->caret;
+		int32_t lo = g->caret < g->anchor ? g->caret : g->anchor;
+		int32_t hi = g->caret < g->anchor ? g->anchor : g->caret;
 		if (units == 2) {
 			return line_of(*g, hi) - line_of(*g, lo) + 1;
 		}
@@ -276,7 +276,7 @@ extern "C" {
 
 	void bb_add_text_area_text(int32_t handle, const char* text) {
 		gadget* g = area(handle, "AddTextAreaText");
-		int n = text_area_length(*g);
+		int32_t n = text_area_length(*g);
 		text_area_insert(*g, n, 0, text);
 		g->caret = g->anchor = text_area_length(*g);
 		caret_to_view(*g);
@@ -304,7 +304,7 @@ extern "C" {
 		buffer<text_format> kept;
 		for (uint32_t i = 0; i < g->formats.size; i++) {
 			text_format f = g->formats[i];
-			int end = f.pos + f.len;
+			int32_t end = f.pos + f.len;
 			if ((end <= pos) || (f.pos >= pos + len)) {
 				kept.push(f);
 				continue;

@@ -14,22 +14,22 @@
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {
-	static thread_local int active = 0;
+	static thread_local int32_t active = 0;
 
-	int active_window() {
+	int32_t active_window() {
 		return gadget_of(active) ? active : 0;
 	}
 
-	void post_to(int kind, int handle, int data, int x, int y, int z) {
+	void post_to(int32_t kind, int32_t handle, int32_t data, int32_t x, int32_t y, int32_t z) {
 		bb_event_post(kind, data, x, y, z, handle);
 	}
 
-	void post_action(int handle, int data, int x, int y) {
+	void post_action(int32_t handle, int32_t data, int32_t x, int32_t y) {
 		post_to(event_gadget_action, handle, data, x, y, 0);
 	}
 
 	// Puts the window on top of the ones next to it.
-	static void raise(int handle) {
+	static void raise(int32_t handle) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -49,7 +49,7 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	void set_active_window(int handle, bool post) {
+	void set_active_window(int32_t handle, bool post) {
 		if (handle && !gadget_of(handle)) {
 			handle = 0;
 		}
@@ -66,7 +66,7 @@ namespace blitzllvm::runtime::gui {
 		dirty();
 	}
 
-	int window_menu_root(int window) {
+	int32_t window_menu_root(int32_t window) {
 		gadget* g = gadget_of(window);
 		if (!g) {
 			return 0;
@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::gui {
 		return g->menu;
 	}
 
-	void free_menu_tree(int handle) {
+	void free_menu_tree(int32_t handle) {
 		menu* m = menu_of(handle);
 		if (!m) {
 			return;
@@ -106,7 +106,7 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Windows of the computer are minimized, maximized and restored by it, which it then tells (bb_gui_window_event).
-	static bool native_state(gadget& g, int state) {
+	static bool native_state(gadget& g, int32_t state) {
 		if (!g.surface) {
 			return false;
 		}
@@ -116,12 +116,12 @@ namespace blitzllvm::runtime::gui {
 
 	// Opens the window of the computer for a window on the desktop, where one can be made: its style says what kind. The size
 	// of the gadget is the window's, which has the frame and the title of the computer outside of it.
-	static void open_native(int handle) {
+	static void open_native(int32_t handle) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
 		}
-		int flags = ((g->style & 2) ? 1 : 0) | ((g->style & 1) ? 0 : 2) | ((g->style & 16) ? 4 : 0) | (g->visible ? 0 : 8);
+		int32_t flags = ((g->style & 2) ? 1 : 0) | ((g->style & 1) ? 0 : 2) | ((g->style & 16) ? 4 : 0) | (g->visible ? 0 : 8);
 		g->surface = bb_gui_window_open(g->text, g->shape.x, g->shape.y, g->shape.w, g->shape.h, flags);
 		if (!g->surface) {
 			return;
@@ -139,7 +139,7 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	static void maximize_window(gadget& g, int handle) {
+	static void maximize_window(gadget& g, int32_t handle) {
 		if (native_state(g, 2)) {
 			return;
 		}
@@ -149,8 +149,8 @@ namespace blitzllvm::runtime::gui {
 		g.minimized = false;
 		g.maximized = true;
 		gadget* parent = gadget_of(g.parent);
-		int pw = parent ? parent->client_size.x : g.shape.w;
-		int ph = parent ? parent->client_size.y : g.shape.h;
+		int32_t pw = parent ? parent->client_size.x : g.shape.w;
+		int32_t ph = parent ? parent->client_size.y : g.shape.h;
 		set_shape(handle, 0, 0, pw, ph);
 	}
 
@@ -158,19 +158,19 @@ namespace blitzllvm::runtime::gui {
 	// drawn in that one. Without a window system (BLITZLLVM_HEADLESS, for tests of what is not drawn) a window on the desktop is
 	// only a gadget, which is shown nowhere. Its size is taken as if it had a window of the computer until it is known whether it
 	// does, as the frame and the title are the computer's then and not part of the size.
-	int make_window(const char* text, int x, int y, int w, int h, int group, int style) {
-		int handle = create_gadget(K_WINDOW, style, group, "CreateWindow");
+	int32_t make_window(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+		int32_t handle = create_gadget(K_WINDOW, style, group, "CreateWindow");
 		gadget* g = gadget_of(handle);
 		set_string(g->text, text);
 		bool native = gadget_of(g->parent) && (gadget_of(g->parent)->kind == K_DESKTOP);
-		int cw = w;
-		int ch = h;
+		int32_t cw = w;
+		int32_t ch = h;
 		g->surface = native ? -1 : 0;
 		if (style & 32) {
-			int l;
-			int t;
-			int r;
-			int b;
+			int32_t l;
+			int32_t t;
+			int32_t r;
+			int32_t b;
 			window_decoration(*g, &l, &t, &r, &b);
 			w += l + r;
 			h += t + b;
@@ -186,10 +186,10 @@ namespace blitzllvm::runtime::gui {
 					return 0;
 				}
 				if (style & 32) {
-					int l;
-					int t;
-					int r;
-					int b;
+					int32_t l;
+					int32_t t;
+					int32_t r;
+					int32_t b;
 					window_decoration(*g, &l, &t, &r, &b);
 					g->shape.w = cw + l + r;
 					g->shape.h = ch + t + b;
@@ -207,7 +207,7 @@ using namespace blitzllvm::runtime::gui;
 extern "C" {
 
 	int32_t bb_create_window(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int handle = make_window(text, x, y, w, h, group, style);
+		int32_t handle = make_window(text, x, y, w, h, group, style);
 		if (handle) {
 			set_active_window(handle, true);
 		}
@@ -263,8 +263,8 @@ extern "C" {
 			bb_gui_window_min_size(g->surface, g->min_size.x, g->min_size.y);
 			bb_gui_window_max_size(g->surface, g->max_size.x, g->max_size.y);
 		}
-		int w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w;
-		int h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
+		int32_t w = g->shape.w < g->min_size.x ? g->min_size.x : g->shape.w;
+		int32_t h = g->shape.h < g->min_size.y ? g->min_size.y : g->shape.h;
 		w = (g->max_size.x && (w > g->max_size.x)) ? g->max_size.x : w;
 		h = (g->max_size.y && (h > g->max_size.y)) ? g->max_size.y : h;
 		if ((w != g->shape.w) || (h != g->shape.h)) {
@@ -353,7 +353,7 @@ extern "C" {
 	// 11 scales it differently now. The program is told the way BlitzPlus tells: $801 and $802 for the shape, $803 for the close box,
 	// $804 for the focus. Places and sizes are in the units of the program, whatever the display scales them by.
 	void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b) {
-		int handle = gadget_of_surface(window);
+		int32_t handle = gadget_of_surface(window);
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -428,7 +428,7 @@ extern "C" {
 				bb_gui_window_set_shape(g->surface, g->shape.x, g->shape.y, g->shape.w, g->shape.h);
 			}
 			if (g->visible && !own) {
-				post_to(event_window_scale, handle, int(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
+				post_to(event_window_scale, handle, int32_t(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
 			}
 			dirty();
 			break;
@@ -452,7 +452,7 @@ extern "C" {
 
 	int32_t bb_create_menu(const char* text, int32_t tag, int32_t parent) {
 		menu* p = need_menu(parent, "CreateMenu");
-		int handle;
+		int32_t handle;
 		menu* m = new_menu(&handle);
 		m->text = copy_string(text);
 		m->tag = tag;

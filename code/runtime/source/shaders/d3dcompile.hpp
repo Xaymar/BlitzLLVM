@@ -44,7 +44,7 @@ namespace blitzllvm::runtime::d3dcompile {
 	struct binding {
 		std::string name;
 		char kind = 't';
-		int reg = 0;
+		int32_t reg = 0;
 	};
 
 	// The bindings of the bytecode, through D3DReflect of the same DLL. error says why not. inputs, if given, gets the semantic names

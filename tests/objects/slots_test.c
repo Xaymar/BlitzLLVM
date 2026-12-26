@@ -74,9 +74,9 @@ __attribute__((noreturn)) void bb_runtime_error(const char* message) {
 	exit(2);
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
-static void check(int ok, const char* what) {
+static void check(int32_t ok, const char* what) {
 	if (!ok) {
 		printf("FAIL: %s\n", what);
 		failures++;
@@ -136,24 +136,24 @@ int main(void) {
 	// Chunks grow: 16 KiB worth of slots first, then twice as many each time, up to BB_CHUNK_SLOTS.
 	bb_list_clear(&things);
 	bb_object* first[300];
-	for (int i = 0; i < 300; i++) {
+	for (int32_t i = 0; i < 300; i++) {
 		first[i] = make(&things, THING_SIZE);
 	}
 	check(bb_handle(first[255], &things) == (1 << BB_CHUNK_BITS) + 255, "the first chunk has 256 slots of 64 bytes");
 	check((bb_handle(first[256], &things) >> BB_CHUNK_BITS) == 3, "the next object starts a new chunk");
 	check(bb_chunks[3].chunk->capacity == 512, "the second chunk has twice as many slots");
-	for (int i = 0; i < 300; i++) {
+	for (int32_t i = 0; i < 300; i++) {
 		check(bb_object_from_handle(bb_handle(first[i], &things), &things) == first[i], "every handle finds its object");
 	}
 
 	// A chunk with no objects left is freed (unless new objects come from it), and its number is used again.
-	for (int i = 0; i < 256; i++) {
+	for (int32_t i = 0; i < 256; i++) {
 		bb_object_delete(first[i], &things);
 	}
 	check(bb_chunks[1].chunk == NULL && bb_chunks[1].list == NULL, "a chunk with no objects is freed");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &things) == NULL, "a handle of a freed chunk finds nothing");
 	check(bb_object_from_handle(1 << BB_CHUNK_BITS, &others) == NULL, "not for another type either");
-	for (int i = 256; i < 300; i++) {
+	for (int32_t i = 256; i < 300; i++) {
 		bb_object_delete(first[i], &things);
 	}
 	check(bb_chunks[3].chunk != NULL, "the chunk new objects come from stays");

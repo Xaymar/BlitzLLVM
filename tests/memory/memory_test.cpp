@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cinttypes>
 #include <memory>
 #include <new>
 #include <stdint.h>
@@ -42,7 +43,7 @@ extern "C" void __libc_free(void*);
 	#define FOREIGN_FREE free
 #endif
 
-static int failures = 0;
+static int32_t failures = 0;
 #define CHECK(expr) \
 	do { \
 		if (!(expr)) { \
@@ -51,17 +52,17 @@ static int failures = 0;
 		} \
 	} while (0)
 
-static void fill(void* p, size_t n, unsigned seed) {
-	unsigned char* b = static_cast<unsigned char*>(p);
+static void fill(void* p, size_t n, uint32_t seed) {
+	uint8_t* b = static_cast<uint8_t*>(p);
 	for (size_t i = 0; i < n; i++) {
-		b[i] = static_cast<unsigned char>(seed + i * 7);
+		b[i] = static_cast<uint8_t>(seed + i * 7);
 	}
 }
 
-static bool verify(void* p, size_t n, unsigned seed) {
-	unsigned char* b = static_cast<unsigned char*>(p);
+static bool verify(void* p, size_t n, uint32_t seed) {
+	uint8_t* b = static_cast<uint8_t*>(p);
 	for (size_t i = 0; i < n; i++) {
-		if (b[i] != static_cast<unsigned char>(seed + i * 7)) {
+		if (b[i] != static_cast<uint8_t>(seed + i * 7)) {
 			return false;
 		}
 	}
@@ -80,11 +81,11 @@ static void test_sizes() {
 		} else {
 			CHECK(bb_malloc_size(p) == 0); // Normal blocks belong to the system.
 		}
-		fill(p, size, unsigned(size));
+		fill(p, size, uint32_t(size));
 		blocks.emplace_back(p, size);
 	}
 	for (auto& b : blocks) {
-		CHECK(verify(b.first, b.second, unsigned(b.second)));
+		CHECK(verify(b.first, b.second, uint32_t(b.second)));
 		bb_free(b.first);
 	}
 }
@@ -93,12 +94,12 @@ static void test_lines() {
 	// Blocks of 256 bytes and more, and every block whose size is a multiple of 64, start on a cache line; so do those of the system.
 	std::vector<void*> blocks;
 	for (size_t size : {size_t(64), size_t(128), size_t(192), size_t(256), size_t(300), size_t(880), size_t(4000), size_t(32768), size_t(32769), size_t(65536), size_t(100000), size_t(200000), size_t(1) << 20, size_t(9) << 20}) {
-		for (int i = 0; i < 20; i++) {
+		for (int32_t i = 0; i < 20; i++) {
 			void* p = bb_malloc(size);
 			CHECK(p && (uintptr_t(p) & 63) == 0);
 			blocks.push_back(p);
 			void* z = bb_calloc(1, size);
-			CHECK(z && (uintptr_t(z) & 63) == 0 && static_cast<unsigned char*>(z)[size - 1] == 0);
+			CHECK(z && (uintptr_t(z) & 63) == 0 && static_cast<uint8_t*>(z)[size - 1] == 0);
 			blocks.push_back(z);
 		}
 	}
@@ -109,7 +110,7 @@ static void test_lines() {
 	void* p = nullptr;
 	size_t had = 0;
 	for (size_t size : {size_t(40000), size_t(70000), size_t(1) << 20, size_t(50000), size_t(3) << 20, size_t(33000)}) {
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			void* spacer = bb_malloc(size); // Makes the system move the block now and then.
 			p = bb_realloc(p, size);
 			CHECK(p && (uintptr_t(p) & 63) == 0);
@@ -141,18 +142,18 @@ static void test_aligned_realloc() {
 }
 
 static void test_reuse_and_calloc() {
-	for (int round = 0; round < 3; round++) {
+	for (int32_t round = 0; round < 3; round++) {
 		void* a = bb_malloc(100);
 		memset(a, 0xAB, 100);
 		bb_free(a);
 		void* b = bb_calloc(1, 100); // Gets the block back, which must be cleared.
-		for (int i = 0; i < 100; i++) {
-			CHECK(static_cast<unsigned char*>(b)[i] == 0);
+		for (int32_t i = 0; i < 100; i++) {
+			CHECK(static_cast<uint8_t*>(b)[i] == 0);
 		}
 		bb_free(b);
 	}
 	void* big = bb_calloc(4, 100000);
-	CHECK(big && static_cast<unsigned char*>(big)[399999] == 0);
+	CHECK(big && static_cast<uint8_t*>(big)[399999] == 0);
 	bb_free(big);
 	CHECK(bb_calloc(size_t(-1), 2) == nullptr);
 }
@@ -214,35 +215,35 @@ static void test_aligned_and_new() {
 	CHECK((uintptr_t(ws) & 63) == 0);
 	delete[] ws;
 #endif
-	int* i = new int(5);
+	int32_t* i = new int32_t(5);
 	CHECK(*i == 5);
 	delete i;
 	char* nt = new (std::nothrow) char[1000];
 	CHECK(nt != nullptr);
 	delete[] nt;
-	std::vector<std::unique_ptr<int>> v;
-	for (int n = 0; n < 1000; n++) {
-		v.push_back(std::make_unique<int>(n));
+	std::vector<std::unique_ptr<int32_t>> v;
+	for (int32_t n = 0; n < 1000; n++) {
+		v.push_back(std::make_unique<int32_t>(n));
 	}
-	for (int n = 0; n < 1000; n++) {
+	for (int32_t n = 0; n < 1000; n++) {
 		CHECK(*v[n] == n);
 	}
 }
 
 // Threads that only allocate and threads that only free what the first ones made, in both directions.
 static void test_threads() {
-	constexpr int producers = 4;
-	constexpr int per_thread = 200000;
-	constexpr int rounds = 5;
+	constexpr int32_t producers = 4;
+	constexpr int32_t per_thread = 200000;
+	constexpr int32_t rounds = 5;
 	bb_mem_stats before;
 	bb_mem_get_stats(&before);
-	std::atomic<int> bad{0};
-	for (int round = 0; round < rounds; round++) {
+	std::atomic<int32_t> bad{0};
+	for (int32_t round = 0; round < rounds; round++) {
 		std::vector<std::vector<std::pair<void*, uint32_t>>> made(producers);
 		std::vector<std::thread> threads;
-		for (int t = 0; t < producers; t++) {
+		for (int32_t t = 0; t < producers; t++) {
 			threads.emplace_back([&, t] {
-				for (int n = 0; n < per_thread; n++) {
+				for (int32_t n = 0; n < per_thread; n++) {
 					size_t size = 16 + size_t((n * 31 + t * 7) % 3000);
 					uint32_t seed = uint32_t(n + t);
 					void* p = bb_malloc(size);
@@ -256,9 +257,9 @@ static void test_threads() {
 		}
 		threads.clear();
 		// Other threads free them (the producers already ended: their caches went back to the pool).
-		for (int t = 0; t < producers; t++) {
+		for (int32_t t = 0; t < producers; t++) {
 			threads.emplace_back([&, t] {
-				int other = (t + 1) % producers;
+				int32_t other = (t + 1) % producers;
 				for (auto& b : made[other]) {
 					if (!verify(b.first, 16, b.second)) {
 						bad++;
@@ -287,9 +288,9 @@ static size_t resident_kib() {
 	if (!f) {
 		return 0;
 	}
-	unsigned long total = 0;
-	unsigned long resident = 0;
-	if (fscanf(f, "%lu %lu", &total, &resident) != 2) {
+	uint64_t total = 0;
+	uint64_t resident = 0;
+	if (fscanf(f, "%" SCNu64 " %" SCNu64, &total, &resident) != 2) {
 		resident = 0;
 	}
 	fclose(f);
@@ -302,26 +303,26 @@ static size_t resident_kib() {
 // Spans that stay empty for a second go back to the system; spans with a block in use stay; a given back span works again.
 // The clock is the test's (bb_mem_release_idle), so nothing waits.
 static void test_release() {
-	constexpr int count = 400000;
-	constexpr int size = 100; // About 45 MB of 112 byte blocks.
+	constexpr int32_t count = 400000;
+	constexpr int32_t size = 100; // About 45 MB of 112 byte blocks.
 	// The tests before left empty spans behind: let them go first.
 	bb_mem_release_idle(10000);
 	bb_mem_release_idle(11500);
 	std::vector<void*> blocks(count);
-	for (int i = 0; i < count; i++) {
+	for (int32_t i = 0; i < count; i++) {
 		blocks[i] = bb_malloc(size);
 		memset(blocks[i], 0x5A, size);
 	}
 	// Every 500th block stays (a span holds 585): no span is empty, nothing may go.
-	for (int i = 0; i < count; i++) {
+	for (int32_t i = 0; i < count; i++) {
 		if (i % 500) {
 			bb_free(blocks[i]);
 		}
 	}
 	CHECK(bb_mem_release_idle(100000) == 0);
 	CHECK(bb_mem_release_idle(120000) == 0);
-	for (int i = 0; i < count; i += 500) {
-		CHECK(verify(blocks[i], 0, 0) && static_cast<unsigned char*>(blocks[i])[size - 1] == 0x5A);
+	for (int32_t i = 0; i < count; i += 500) {
+		CHECK(verify(blocks[i], 0, 0) && static_cast<uint8_t*>(blocks[i])[size - 1] == 0x5A);
 		bb_free(blocks[i]);
 	}
 	bb_mem_stats before;
@@ -347,20 +348,20 @@ static void test_release() {
 	// The spans come back into use: no new address range, memory that is zero, contents that stay.
 	bb_mem_stats mid;
 	bb_mem_get_stats(&mid);
-	for (int i = 0; i < count / 2; i++) {
-		unsigned char* p = static_cast<unsigned char*>(bb_calloc(1, size));
-		for (int k = 0; k < size; k += 17) {
+	for (int32_t i = 0; i < count / 2; i++) {
+		uint8_t* p = static_cast<uint8_t*>(bb_calloc(1, size));
+		for (int32_t k = 0; k < size; k += 17) {
 			CHECK(p[k] == 0);
 		}
-		fill(p, size, unsigned(i));
+		fill(p, size, uint32_t(i));
 		blocks[i] = p;
 	}
 	bb_mem_stats reuse;
 	bb_mem_get_stats(&reuse);
 	CHECK(reuse.reused_spans > mid.reused_spans);
 	CHECK(reuse.tiny_spans == mid.tiny_spans); // The given back spans were enough.
-	for (int i = 0; i < count / 2; i++) {
-		CHECK(verify(blocks[i], size, unsigned(i)));
+	for (int32_t i = 0; i < count / 2; i++) {
+		CHECK(verify(blocks[i], size, uint32_t(i)));
 		bb_free(blocks[i]);
 	}
 	// A full cycle again with the spans that are in use again.
@@ -371,15 +372,15 @@ static void test_release() {
 // Sweeps run on one thread while others allocate, free and hand blocks over: nothing may be damaged or lost.
 static void test_release_threads() {
 	std::atomic<bool> stop{false};
-	std::atomic<int> bad{0};
+	std::atomic<int32_t> bad{0};
 	std::vector<std::thread> workers;
-	for (int t = 0; t < 3; t++) {
+	for (int32_t t = 0; t < 3; t++) {
 		workers.emplace_back([&, t] {
-			unsigned seed = unsigned(t) * 977u;
+			uint32_t seed = uint32_t(t) * 977u;
 			while (!stop) {
-				std::vector<std::pair<void*, unsigned>> mine;
-				int n = 20000 + int(seed % 20000);
-				for (int i = 0; i < n; i++) {
+				std::vector<std::pair<void*, uint32_t>> mine;
+				int32_t n = 20000 + int32_t(seed % 20000);
+				for (int32_t i = 0; i < n; i++) {
 					seed = seed * 1664525u + 1013904223u;
 					size_t sz = 16 + (seed >> 8) % 1500;
 					void* p = bb_malloc(sz);
@@ -414,10 +415,10 @@ static void test_release_threads() {
 
 static void benchmark() {
 	using clock = std::chrono::steady_clock;
-	constexpr int n = 2000000;
+	constexpr int32_t n = 2000000;
 	std::vector<void*> ptrs(1024);
 	auto t0 = clock::now();
-	for (int i = 0; i < n; i++) {
+	for (int32_t i = 0; i < n; i++) {
 		size_t k = size_t(i) & 1023;
 		if (ptrs[k]) {
 			bb_free(ptrs[k]);
@@ -430,7 +431,7 @@ static void benchmark() {
 	}
 	std::fill(ptrs.begin(), ptrs.end(), nullptr);
 	auto t2 = clock::now();
-	for (int i = 0; i < n; i++) {
+	for (int32_t i = 0; i < n; i++) {
 		size_t k = size_t(i) & 1023;
 		if (ptrs[k]) {
 			FOREIGN_FREE(ptrs[k]);

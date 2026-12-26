@@ -225,7 +225,7 @@ namespace blitzllvm::runtime::gfx {
 			if (blitzllvm::runtime::rhi::is_device_loss(int32_t(result))) {
 				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(int32_t(result)), what);
 			} else {
-				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, int(result));
+				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, int32_t(result));
 			}
 			fail(buffer);
 		}
@@ -626,7 +626,7 @@ namespace blitzllvm::runtime::gfx {
 
 	namespace vulkan {
 		// A shader module of SPIR-V words (size in bytes).
-		static blitzllvm::runtime::rhi::shader create_shader(const unsigned int* words, size_t size) {
+		static blitzllvm::runtime::rhi::shader create_shader(const uint32_t* words, size_t size) {
 			VkShaderModuleCreateInfo info = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
 			info.codeSize = size;
 			info.pCode = words;
@@ -1083,12 +1083,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		vkGetPhysicalDeviceProperties(vkd.physical, &properties);
 
 		VkSamplerCreateInfo info = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-		info.minFilter = filters[int(s.min)];
-		info.magFilter = filters[int(s.mag)];
+		info.minFilter = filters[int32_t(s.min)];
+		info.magFilter = filters[int32_t(s.mag)];
 		info.mipmapMode = (s.mip == filter::linear) ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-		info.addressModeU = modes[int(s.address[0])];
-		info.addressModeV = modes[int(s.address[1])];
-		info.addressModeW = modes[int(s.address[2])];
+		info.addressModeU = modes[int32_t(s.address[0])];
+		info.addressModeV = modes[int32_t(s.address[1])];
+		info.addressModeW = modes[int32_t(s.address[2])];
 		float limit = properties.limits.maxSamplerLodBias;
 		info.mipLodBias = s.lod_bias > limit ? limit : (s.lod_bias < -limit ? -limit : s.lod_bias);
 		float max_aniso = properties.limits.maxSamplerAnisotropy;
@@ -1350,13 +1350,13 @@ namespace blitzllvm::runtime::gfx {
 	} // namespace vulkan
 
 	// The number of the driver (from 0) that the GPU is in the list, or -1.
-	int driver_of(VkPhysicalDevice* devices, uint32_t d) {
+	int32_t driver_of(VkPhysicalDevice* devices, uint32_t d) {
 		VkPhysicalDeviceProperties props;
 		vkGetPhysicalDeviceProperties(devices[d], &props);
 		uint32_t twin = twin_of(devices, d);
 		for (uint32_t i = 0; i < gpu_total; i++) {
 			if (!gpus[i].fallback && (gpus[i].vendor == props.vendorID) && (gpus[i].device == props.deviceID) && (gpus[i].twin == twin) && !strcmp(gpus[i].name, props.deviceName)) {
-				return int(i);
+				return int32_t(i);
 			}
 		}
 		return -1;
@@ -1388,13 +1388,13 @@ namespace blitzllvm::runtime::gfx {
 		vkEnumeratePhysicalDevices(vkd.instance, &device_count, devices);
 
 		bool forced = (driver_choice > 0) && !gpus[0].fallback;
-		int best_score = -1;
+		int32_t best_score = -1;
 		vkd.physical = VK_NULL_HANDLE;
 		uint32_t family_queues = 1;
 		for (uint32_t d = 0; d < device_count; d++) {
 			VkPhysicalDeviceProperties props;
 			vkGetPhysicalDeviceProperties(devices[d], &props);
-			int driver = driver_of(devices, d);
+			int32_t driver = driver_of(devices, d);
 			if (forced && (driver != driver_choice - 1)) {
 				continue;
 			}
@@ -1412,7 +1412,7 @@ namespace blitzllvm::runtime::gfx {
 				VkBool32 present = VK_FALSE;
 				vkGetPhysicalDeviceSurfaceSupportKHR(devices[d], f, present_to, &present);
 				if (present && (families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT)) {
-					int score = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 2 : 1;
+					int32_t score = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) ? 2 : 1;
 					if (score > best_score) {
 						best_score = score;
 						vkd.physical = devices[d];
@@ -2557,8 +2557,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			return false; // Made again with the rest of the graphics.
 		}
 
-		const int w = int(d.width);
-		const int h = int(d.height);
+		const int32_t w = int32_t(d.width);
+		const int32_t h = int32_t(d.height);
 		VkExtent2D extent = caps.currentExtent;
 		if (extent.width == 0xFFFFFFFFu) {
 			extent.width = uint32_t(w) < caps.minImageExtent.width ? caps.minImageExtent.width : (uint32_t(w) > caps.maxImageExtent.width ? caps.maxImageExtent.width : uint32_t(w));
@@ -2643,9 +2643,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			vkGetPhysicalDeviceSurfacePresentModesKHR(vkd.physical, surface, &listed, all);
 			const char* names[] = {"IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED"};
 			auto name = [&](VkPresentModeKHR m) {
-				return (unsigned(m) < 4) ? names[m] : "other";
+				return (uint32_t(m) < 4) ? names[m] : "other";
 			};
-			fprintf(stderr, "BlitzLLVM: present mode %s for Flip %d%s; the surface lists:", name(mode), int(d.vsync), d.own_thread ? " (window thread)" : "");
+			fprintf(stderr, "BlitzLLVM: present mode %s for Flip %d%s; the surface lists:", name(mode), int32_t(d.vsync), d.own_thread ? " (window thread)" : "");
 			for (uint32_t i = 0; i < listed; i++) {
 				fprintf(stderr, " %s", name(all[i]));
 			}

@@ -101,17 +101,17 @@ namespace blitzllvm::runtime::models {
 		};
 
 		struct pending_skin {
-			int node;
+			int32_t node;
 			const ufbx_skin_deformer* skin;
 		};
 
 		class builder {
 			const ufbx_scene* scene;
 			model& m;
-			std::unordered_map<const ufbx_node*, int> node_map;
-			std::unordered_map<const ufbx_material*, int> brush_plain;
-			std::unordered_map<const ufbx_material*, int> brush_colored;
-			std::map<std::pair<std::string, int>, int> texture_numbers;
+			std::unordered_map<const ufbx_node*, int32_t> node_map;
+			std::unordered_map<const ufbx_material*, int32_t> brush_plain;
+			std::unordered_map<const ufbx_material*, int32_t> brush_colored;
+			std::map<std::pair<std::string, int32_t>, int32_t> texture_numbers;
 			std::vector<pending_skin> skins;
 			std::vector<matrix4x4> binds;
 
@@ -125,7 +125,7 @@ namespace blitzllvm::runtime::models {
 			////////////////////////////////////////////////////////////////////////
 			// The texture of the model for a picture of the file, made once for each set of flags. The name is the one next to the model if the file
 			// has it, else the full one (of which the loader also tries the last part).
-			int model_texture(const ufbx_texture* texture, int flags, int blend) {
+			int32_t model_texture(const ufbx_texture* texture, int32_t flags, int32_t blend) {
 				if (!texture) {
 					return -1;
 				}
@@ -154,13 +154,13 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int index = int(m.textures.size) - 1;
+				int32_t index = int32_t(m.textures.size) - 1;
 				texture_numbers[key] = index;
 				return index;
 			}
 
 			// The brush of a material (null for a mesh without one), for meshes with or without vertex colors.
-			int brush_of(const ufbx_material* material, bool colored) {
+			int32_t brush_of(const ufbx_material* material, bool colored) {
 				auto& cache = colored ? brush_colored : brush_plain;
 				auto it = cache.find(material);
 				if (it != cache.end()) {
@@ -191,7 +191,7 @@ namespace blitzllvm::runtime::models {
 					if (!alpha) {
 						alpha = fbx.transparency_color.texture;
 					}
-					int flags = 1 | 8;
+					int32_t flags = 1 | 8;
 					if (alpha) {
 						flags |= 2; // The see-through parts are in a picture, mostly the same one.
 					}
@@ -212,7 +212,7 @@ namespace blitzllvm::runtime::models {
 					return -1;
 				}
 				m.brushes.push(b);
-				int index = int(m.brushes.size) - 1;
+				int32_t index = int32_t(m.brushes.size) - 1;
 				cache[material] = index;
 				return index;
 			}
@@ -251,7 +251,7 @@ namespace blitzllvm::runtime::models {
 					uint32_t triangles = ufbx_triangulate_face(corners.data(), corners.size(), &mesh, face);
 					for (uint32_t t = 0; t < triangles; t++) {
 						uint32_t made[3];
-						for (int k = 0; k < 3; k++) {
+						for (int32_t k = 0; k < 3; k++) {
 							uint32_t ix = corners[t * 3 + uint32_t(k)];
 							vertex_key key = {
 								mesh.vertex_position.indices.data[ix], mesh.vertex_normal.exists ? mesh.vertex_normal.indices.data[ix] : none, mesh.vertex_uv.exists ? mesh.vertex_uv.indices.data[ix] : none, (uv2 && uv2->exists) ? uv2->indices.data[ix] : none, colored ? mesh.vertex_color.indices.data[ix] : none,
@@ -284,7 +284,7 @@ namespace blitzllvm::runtime::models {
 								v.normal = transform_direction(to_world, v.normal);
 								// Up to eight joints, the heaviest, made to add up to 1.
 								float w[8] = {};
-								int j[8] = {};
+								int32_t j[8] = {};
 								uint32_t vertex = mesh.vertex_indices.data[ix];
 								if (vertex < skin->vertices.count) {
 									ufbx_skin_vertex sv = skin->vertices.data[vertex];
@@ -292,21 +292,21 @@ namespace blitzllvm::runtime::models {
 										ufbx_skin_weight sw = skin->weights.data[sv.weight_begin + i];
 										float weight = float(sw.weight);
 										// Keep the eight heaviest: replace the lightest one if this is heavier.
-										int lightest = 0;
-										for (int s = 1; s < 8; s++) {
+										int32_t lightest = 0;
+										for (int32_t s = 1; s < 8; s++) {
 											if (w[s] < w[lightest])
 												lightest = s;
 										}
 										if (weight > w[lightest]) {
 											w[lightest] = weight;
-											j[lightest] = int(sw.cluster_index);
+											j[lightest] = int32_t(sw.cluster_index);
 										}
 									}
 								}
 								float sum = 0;
 								for (float x : w)
 									sum += x;
-								for (int s = 0; s < 8; s++) {
+								for (int32_t s = 0; s < 8; s++) {
 									n.skin_joint.push(j[s]);
 									n.skin_weight.push(sum > 1e-12f ? w[s] / sum : 0.0f);
 								}
@@ -342,7 +342,7 @@ namespace blitzllvm::runtime::models {
 			////////////////////////////////////////////////////////////////////////
 			// Lights and cameras look down their -z here (as in glTF), those of Blitz3D along +z: they are entities of their own below the node,
 			// turned around.
-			node_info* attachment(ufbx_string const & name, const char* fallback, int parent) {
+			node_info* attachment(ufbx_string const & name, const char* fallback, int32_t parent) {
 				node_info* n = new node_info();
 				n->parent = parent;
 				n->rot = {.x = 0, .y = 1, .z = 0, .w = 0}; // A half turn about y.
@@ -353,7 +353,7 @@ namespace blitzllvm::runtime::models {
 				return n;
 			}
 
-			void add_light(const ufbx_light& light, int parent) {
+			void add_light(const ufbx_light& light, int32_t parent) {
 				if ((light.type != UFBX_LIGHT_POINT) && (light.type != UFBX_LIGHT_DIRECTIONAL) && (light.type != UFBX_LIGHT_SPOT)) {
 					return; // Area and volume lights have nothing like them in Blitz3D.
 				}
@@ -366,7 +366,7 @@ namespace blitzllvm::runtime::models {
 				}
 			}
 
-			void add_camera(const ufbx_camera& camera, int parent) {
+			void add_camera(const ufbx_camera& camera, int32_t parent) {
 				node_info* n = attachment(camera.name, " camera", parent);
 				n->cam_near = std::max(float(camera.near_plane), 1e-4f);
 				n->cam_far = float(camera.far_plane) > n->cam_near ? float(camera.far_plane) : 1000.0f;
@@ -382,7 +382,7 @@ namespace blitzllvm::runtime::models {
 				}
 			}
 
-			void add_node(const ufbx_node* node, int parent) {
+			void add_node(const ufbx_node* node, int32_t parent) {
 				if (!node || node_map.count(node) || (node->node_depth > 256)) {
 					return;
 				}
@@ -397,7 +397,7 @@ namespace blitzllvm::runtime::models {
 				n->rot = rotation_in(node->local_transform.rotation);
 				n->hidden = !node->visible;
 				m.nodes.push(n);
-				int index = int(m.nodes.size) - 1;
+				int32_t index = int32_t(m.nodes.size) - 1;
 				node_map[node] = index;
 				if (node->mesh) {
 					bool skinned = (node->mesh->skin_deformers.count > 0) && (node->mesh->skin_deformers.data[0]->clusters.count > 0);
@@ -440,7 +440,7 @@ namespace blitzllvm::runtime::models {
 					for (size_t c = 0; c < pending.skin->clusters.count; c++) {
 						const ufbx_skin_cluster* cluster = pending.skin->clusters.data[c];
 						auto at = cluster->bone_node ? node_map.find(cluster->bone_node) : node_map.end();
-						int found = (at != node_map.end()) ? at->second : -1;
+						int32_t found = (at != node_map.end()) ? at->second : -1;
 						n.skin_nodes.push(found);
 						if (found < 0) {
 							continue;
@@ -525,7 +525,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				// For each node, the keys of each animation, holding where it is at rest in the animations that leave it alone.
-				std::map<int, std::vector<const ufbx_baked_node*>> by_node;
+				std::map<int32_t, std::vector<const ufbx_baked_node*>> by_node;
 				for (size_t a = 0; a < list.size(); a++) {
 					for (size_t i = 0; i < list[a].anim->nodes.count; i++) {
 						const ufbx_baked_node& bn = list[a].anim->nodes.data[i];
@@ -543,7 +543,7 @@ namespace blitzllvm::runtime::models {
 				}
 				for (auto& entry : by_node) {
 					node_info& node = *m.nodes[uint32_t(entry.first)];
-					for (int path = 0; path < 3; path++) {
+					for (int32_t path = 0; path < 3; path++) {
 						std::vector<sample> keys;
 						for (size_t a = 0; a < list.size(); a++) {
 							const ufbx_baked_node* bn = entry.second[a];
@@ -601,10 +601,10 @@ namespace blitzllvm::runtime::models {
 						}
 						for (size_t i = 0; (path == 1) && (i + 1 < keys.size()); i++) {
 							float dot = 0;
-							for (int c = 0; c < 4; c++)
+							for (int32_t c = 0; c < 4; c++)
 								dot += keys[i].v[c] * keys[i + 1].v[c];
 							if (dot < 0) {
-								for (int c = 0; c < 4; c++)
+								for (int32_t c = 0; c < 4; c++)
 									keys[i + 1].v[c] = -keys[i + 1].v[c];
 							}
 						}

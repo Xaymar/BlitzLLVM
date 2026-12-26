@@ -41,8 +41,8 @@ namespace blitzllvm::runtime::gfx {
 	using blitzllvm::int32_vector2_t;
 
 	// Keys without a DirectInput code have the code key_extended plus their SDL scancode, up to key_count.
-	constexpr int key_extended = 256;
-	constexpr int key_count = key_extended + SDL_SCANCODE_COUNT;
+	constexpr int32_t key_extended = 256;
+	constexpr int32_t key_count = key_extended + SDL_SCANCODE_COUNT;
 
 	struct vertex {
 		float x;
@@ -87,12 +87,12 @@ namespace blitzllvm::runtime::gfx {
 		bool coverage = false; // pixels: the mip levels are made on the CPU with the alpha coverage of the first (masked textures, see keep_coverage).
 		bool premultiplied = false; // pixels: the color is times the alpha (texture flag 8192), which the levels that are made on the CPU keep.
 		block_format block = block_format::none;
-		int block_mips = 1; // blocks: how many levels the data has.
+		int32_t block_mips = 1; // blocks: how many levels the data has.
 		std::vector<uint8_t> data; // pixels: RGBA8 rows (or all levels of RGBA16 pixels when wide); blocks: all levels of blocks.
 		// A texture that was loaded from a file keeps no data: it reads the file again (reload_recipe_file). The first write to it makes data from what it has.
 		bool from_file = false;
 		std::string file;
-		int file_flags = 0;
+		int32_t file_flags = 0;
 		uint64_t file_size = 0; // Of the file when it was loaded, to tell if it was changed since.
 		int64_t file_time = 0;
 	};
@@ -142,11 +142,11 @@ namespace blitzllvm::runtime::gfx {
 		vector4 mask; // The mask color of the image, and whether it is on.
 		int32_rect_t clip; // The viewport when it was drawn, with a width below 0 for none.
 		op_kind kind;
-		int target; // Buffer that this is for.
-		int texture;
+		int32_t target; // Buffer that this is for.
+		int32_t texture;
 		uint32_t first;
 		uint32_t count;
-		int image; // If not 0, the image to draw instead of an internal texture.
+		int32_t image; // If not 0, the image to draw instead of an internal texture.
 	};
 
 	constexpr uint32_t max_swapchain_images = blitzllvm::runtime::rhi::max_swapchain_images;
@@ -157,9 +157,9 @@ namespace blitzllvm::runtime::gfx {
 
 	constexpr uint32_t font_rows = (BB_FONT_GLYPHS + font_columns - 1) / font_columns;
 
-	constexpr int front_buffer = 1;
+	constexpr int32_t front_buffer = 1;
 
-	constexpr int back_buffer = 2;
+	constexpr int32_t back_buffer = 2;
 
 	// Everything that belongs to one window that the picture is shown in, as opposed to the device that draws it.
 	// There is one for now (the window of Graphics), the rest of the program reaches it through surface().
@@ -172,7 +172,7 @@ namespace blitzllvm::runtime::gfx {
 
 		blitzllvm::runtime::rhi::swapchain chain; // The pictures of the window: handle, images, semaphores and size.
 		uint64_t acquired = 0; // A backend semaphore.
-		int vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
+		int32_t vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
 		struct presenter* show = nullptr; // The thread that shows the window's pictures, where the window has one (graphics/presenter.cpp).
 		bool gui = false; // A window of the BlitzPlus GUI: its events go to the gadgets (bb_gui_event, bb_gui_window_event).
 		float display = 1.0f; // Of a window of the GUI: the scale of the display it is on (SDL_GetWindowDisplayScale, or BLITZLLVM_GUI_SCALE), what WindowScale tells.
@@ -183,16 +183,16 @@ namespace blitzllvm::runtime::gfx {
 	// What the keyboard and the mouse did, as KeyDown, MouseX and the others read it (input/keyboard_mouse.cpp).
 	struct input_state {
 		bool keys[key_count] = {};
-		int key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
+		int32_t key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
 		int32_vector2_t mouse_position = {0, 0}; // In the coordinates of the program (MouseX, MouseY).
 		bool mouse[6] = {};
-		int mouse_hits[6] = {}; // The same for the mouse buttons.
-		int key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
-		int key_head = 0;
-		int key_tail = 0;
-		int mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
-		int mouse_head = 0;
-		int mouse_tail = 0;
+		int32_t mouse_hits[6] = {}; // The same for the mouse buttons.
+		int32_t key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
+		int32_t key_head = 0;
+		int32_t key_tail = 0;
+		int32_t mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
+		int32_t mouse_head = 0;
+		int32_t mouse_tail = 0;
 		// Movement since it was asked for last.
 		float mouse_dx = 0;
 		float mouse_dy = 0;
@@ -206,7 +206,7 @@ namespace blitzllvm::runtime::gfx {
 		float mouse_px = 0;
 		float mouse_py = 0;
 		Uint64 mouse_move_tick = 0;
-		int mouse_z = 0;
+		int32_t mouse_z = 0;
 		bool raw_input = false; // RawInput: unaccelerated mouse motion and the fractions of the wheel.
 		float mouse_z_frac = 0; // Wheel movement that is not a whole step yet, only counted with raw_input.
 	};
@@ -235,15 +235,15 @@ namespace blitzllvm::runtime::gfx {
 		int32_vector2_t origin = {0, 0};
 		int32_rect_t view = {0, 0, -1, -1}; // The viewport, with a width below 0 for the whole buffer.
 		int32_vector2_t cursor = {0, 0}; // Where Print and Write go on.
-		int font = 0; // What text is drawn with, 0 is the built-in font.
+		int32_t font = 0; // What text is drawn with, 0 is the built-in font.
 	};
 
 	struct state {
 		bool headless = false;
 		bool created = false;
 		bool offscreen = false; // Made by ensure_offscreen, not by Graphics: there is no window to show anything in, so Print and Input stay on the console.
-		int requested_depth = 32; // The depth that Graphics was asked for.
-		int buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
+		int32_t requested_depth = 32; // The depth that Graphics was asked for.
+		int32_t buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
 		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
 		char close_prompt[256] = ""; // What AppTitle asks before the window is closed, empty to close without asking.
 
@@ -252,7 +252,7 @@ namespace blitzllvm::runtime::gfx {
 		bool auto_suspend = false; // Whether the program waits while its window is not in front.
 
 		// The device
-		int driver_used = 0; // The driver of the GPU that is in use.
+		int32_t driver_used = 0; // The driver of the GPU that is in use.
 		uint32_t family = 0;
 		uint32_t queue_count = 1; // How many queues of the family were made; the others are for the threads of windows.
 
@@ -311,7 +311,7 @@ namespace blitzllvm::runtime::gfx {
 		device_capabilities can; // What the device can do: g.can.wireframe and the others.
 		bool wireframe = false;
 		rhi::gpu_buffer scene_buffer; // One block of scene data for each scene that is waiting.
-		int target = back_buffer;
+		int32_t target = back_buffer;
 		uint32_t width = 0;
 		uint32_t height = 0;
 

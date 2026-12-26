@@ -63,12 +63,12 @@ namespace blitzllvm::runtime {
 		template<typename... Versions>
 		constexpr explicit kernel(uint32_t use, Fn* scalar, Versions... by_tier)
 			: versions_{scalar, by_tier...} {
-			for (int tier = 1; tier < BB_KERNEL_TIERS; tier++) {
+			for (int32_t tier = 1; tier < BB_KERNEL_TIERS; tier++) {
 				if (!(use & (1u << tier))) {
 					versions_[tier] = nullptr;
 				}
 			}
-			for (int tier = 0; tier < BB_KERNEL_TIERS; tier++) {
+			for (int32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
 				made_ |= versions_[tier] ? (1u << tier) : 0u;
 			}
 		}
@@ -84,7 +84,7 @@ namespace blitzllvm::runtime {
 		}
 
 		/** The version that runs at the given tier (for tests): the highest one there is that is not above it. */
-		Fn* with(int tier) const {
+		Fn* with(int32_t tier) const {
 			return versions_[bb_kernel_resolve(made_, tier)];
 		}
 

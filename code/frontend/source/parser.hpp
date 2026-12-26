@@ -28,7 +28,7 @@ namespace blitzllvm::frontend {
 		std::set<std::filesystem::path> _included; // Every file read so far, which Include does not read again.
 		std::filesystem::path _root_dir; // Where the main program is.
 		std::unique_ptr<ast::program> _program;
-		int _depth; // Block nesting depth, functions may only exist at depth 0.
+		int32_t _depth; // Block nesting depth, functions may only exist at depth 0.
 		std::string _struct_name; // Type name found by the last parse_type_suffix, for `Name.TypeName`.
 		std::vector<uint32_t> _shape; // Sizes found by the last parse_type_suffix(.., true), for `Name:Float4x3`.
 		bool _typed_handles = false; // typed_handles with the pragmas of the main file applied.

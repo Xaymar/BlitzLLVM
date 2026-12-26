@@ -33,6 +33,7 @@
 // and it paces itself to the display outside of any lock: with vkWaitForPresentKHR where the driver has it, otherwise with a
 // timer at the refresh rate of the display the window is on.
 
+#include <cinttypes>
 #include <mutex>
 #include "core/affinity.h"
 #include "core/environment.h"
@@ -47,14 +48,14 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t period_ns = 16666667; // One refresh of the display, for pacing without present_wait.
 		uint64_t limit_deadline_ns = 0; // SetGraphicsRefreshRate: when the next picture may go out, by SDL_GetTicksNS.
 		uint64_t next_show_ns = 0; // When the next picture may be shown, by SDL_GetTicksNS.
-		int frames[3] = {0, 0, 0}; // The three pictures: images (make_internal_target), so that SetBuffer can draw to them.
+		int32_t frames[3] = {0, 0, 0}; // The three pictures: images (make_internal_target), so that SetBuffer can draw to them.
 		uint64_t frame_images[3] = {}; // Copies for the thread, which looks at no table.
 		uint32_t frame_w = 1;
 		uint32_t frame_h = 1;
 		// Which of the three the program draws into, waits to be shown, is shown.
-		int drawing = 0;
-		int ready = -1;
-		int showing = -1;
+		int32_t drawing = 0;
+		int32_t ready = -1;
+		int32_t showing = -1;
 		uint64_t handovers = 0; // How many pictures the program handed over; the number of a picture is its handover.
 		// presented: the number of the last picture that was shown.
 		uint64_t ready_number = 0;
@@ -110,8 +111,8 @@ namespace blitzllvm::runtime::gfx {
 				blitzllvm::runtime::rhi::wait_presenter_idle(p.wp);
 				blitzllvm::runtime::rhi::destroy_swapchain(s.chain);
 			}
-			int w = 0;
-			int h = 0;
+			int32_t w = 0;
+			int32_t h = 0;
 			SDL_GetWindowSizeInPixels(s.window, &w, &h);
 			blitzllvm::runtime::rhi::swapchain_desc desc;
 			desc.surface = uint64_t(s.surface);
@@ -130,7 +131,7 @@ namespace blitzllvm::runtime::gfx {
 			SDL_UnlockMutex(p.mutex);
 		}
 
-		static int SDLCALL presenter_main(void* argument) {
+		static int32_t SDLCALL presenter_main(void* argument) {
 			bb_affinity_helper(3);
 			presenter& p = *static_cast<presenter*>(argument);
 			for (;;) {
@@ -172,7 +173,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				p.dirty = false;
 				p.busy = true;
-				int showing = p.showing;
+				int32_t showing = p.showing;
 				uint64_t number = p.showing_number;
 				uint64_t swapchain = p.s->chain.handle;
 				uint64_t frame = p.frame_images[showing]; // Taken under the lock: presenter_resize replaces the pictures while the thread is not busy.
@@ -349,13 +350,13 @@ namespace blitzllvm::runtime::gfx {
 		if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(s.window)); mode && (mode->refresh_rate > 1.0f)) {
 			p->period_ns = uint64_t(1000000000.0 / mode->refresh_rate);
 		}
-		int w = 1;
-		int h = 1;
+		int32_t w = 1;
+		int32_t h = 1;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
 		p->frame_w = uint32_t(w > 0 ? w : 1);
 		p->frame_h = uint32_t(h > 0 ? h : 1);
-		for (int i = 0; i < 3; i++) {
-			p->frames[i] = make_internal_target(int(p->frame_w), int(p->frame_h));
+		for (int32_t i = 0; i < 3; i++) {
+			p->frames[i] = make_internal_target(int32_t(p->frame_w), int32_t(p->frame_h));
 			p->frame_images[i] = uint64_t(image_of(p->frames[i])->image.image);
 		}
 		blitzllvm::runtime::rhi::create_window_presenter(p->wp, queue_index);
@@ -387,7 +388,7 @@ namespace blitzllvm::runtime::gfx {
 		SDL_UnlockMutex(p->mutex);
 		SDL_WaitThread(p->thread, nullptr);
 		gpu_idle();
-		for (int frame : p->frames) {
+		for (int32_t frame : p->frames) {
 			free_internal_image(frame);
 		}
 		blitzllvm::runtime::rhi::destroy_window_presenter(p->wp);
@@ -399,7 +400,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The window changed its size: the three pictures are made again at the new one. The thread finishes what it shows first, then
 	// shows nothing until the next handover (the stretched old picture would only flicker before the new one).
-	void presenter_resize(surface_state& s, int width, int height) {
+	void presenter_resize(surface_state& s, int32_t width, int32_t height) {
 		presenter* p = s.show;
 		uint32_t w = uint32_t(width > 0 ? width : 1);
 		uint32_t h = uint32_t(height > 0 ? height : 1);
@@ -412,15 +413,15 @@ namespace blitzllvm::runtime::gfx {
 		}
 		p->showing = p->ready = -1;
 		p->drawing = 0;
-		int old[3] = {p->frames[0], p->frames[1], p->frames[2]};
-		for (int i = 0; i < 3; i++) {
-			p->frames[i] = make_internal_target(int(w), int(h));
+		int32_t old[3] = {p->frames[0], p->frames[1], p->frames[2]};
+		for (int32_t i = 0; i < 3; i++) {
+			p->frames[i] = make_internal_target(int32_t(w), int32_t(h));
 			p->frame_images[i] = uint64_t(image_of(p->frames[i])->image.image);
 		}
 		p->frame_w = w;
 		p->frame_h = h;
 		SDL_UnlockMutex(p->mutex);
-		for (int frame : old) {
+		for (int32_t frame : old) {
 			free_internal_image(frame); // Waits for the GPU, which may still blit from it.
 		}
 	}
@@ -440,7 +441,7 @@ namespace blitzllvm::runtime::gfx {
 		p.ready = p.drawing;
 		p.handovers = number;
 		p.ready_number = number;
-		for (int i = 0; i < 3; i++) {
+		for (int32_t i = 0; i < 3; i++) {
 			if ((i != p.ready) && (i != p.showing)) {
 				p.drawing = i;
 				break;
@@ -541,8 +542,8 @@ namespace blitzllvm::runtime::gfx {
 	// then, and whether, resized once more, it was shown at the new size while the program did not look at its events. A window is
 	// shown once more than it got pictures when the window system asked for it (it was uncovered).
 	void test_presenters(const char* path) {
-		int a = create_extra_surface("BlitzLLVM A", 200, 150, 1, 0);
-		int b = create_extra_surface("BlitzLLVM B", 200, 150, 1, 0);
+		int32_t a = create_extra_surface("BlitzLLVM A", 200, 150, 1, 0);
+		int32_t b = create_extra_surface("BlitzLLVM B", 200, 150, 1, 0);
 		surface_state* A = extra_surface(a);
 		surface_state* B = extra_surface(b);
 		if (!A || !B || !start_presenter(*A) || !start_presenter(*B)) {
@@ -589,7 +590,7 @@ namespace blitzllvm::runtime::gfx {
 		presenter_handover(*B, true);
 		frames_b++;
 		presenter_counts(*A, &handed_a, &shown_number, &presents_a, &shows_a);
-		int waited = (shown_number == handed_a) ? 1 : 0;
+		int32_t waited = (shown_number == handed_a) ? 1 : 0;
 		presenter_counts(*B, &handed_b, &shown_number, &presents_b, &shows_b);
 		waited = (waited && (shown_number == handed_b)) ? 1 : 0;
 		idle_for(300);
@@ -604,7 +605,7 @@ namespace blitzllvm::runtime::gfx {
 			presenter_counts(*A, &handed_a, &shown_number, &presents_resized, &shows_resized);
 			SDL_Delay(1);
 		} while ((SDL_GetTicks() - resize_start < 3000) && ((shown_width(*A) != 300) || (presents_resized == presents_a)));
-		int shown_resized = (presents_resized > presents_a) ? 1 : 0;
+		int32_t shown_resized = (presents_resized > presents_a) ? 1 : 0;
 		uint32_t width = shown_width(*A);
 
 		// Resized again the way a gadget is, and the program then does nothing at all: it does not look at the events. The thread
@@ -614,10 +615,10 @@ namespace blitzllvm::runtime::gfx {
 		while ((SDL_GetTicks() - resize_start < 3000) && (shown_width(*A) != 320)) {
 			SDL_Delay(1);
 		}
-		int shown_alone = (shown_width(*A) == 320) ? 1 : 0;
+		int32_t shown_alone = (shown_width(*A) == 320) ? 1 : 0;
 
 		if (FILE* file = fopen(path, "w")) {
-			fprintf(file, "%llu\n%u\n%llu\n%u\n%u\n%d\n%u\n%d\n%d\n", (unsigned long long)frames_a, shows_a, (unsigned long long)frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
+			fprintf(file, "%" PRIu64 "\n%u\n%" PRIu64 "\n%u\n%u\n%d\n%u\n%d\n%d\n", frames_a, shows_a, frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
 			fclose(file);
 		}
 		destroy_extra_surface(a);

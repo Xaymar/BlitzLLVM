@@ -127,8 +127,8 @@ namespace blitzllvm::runtime::gfx {
 		return first;
 	}
 
-	static std::vector<std::array<int, max_texture_layers>> layer_groups;
-	static std::map<std::array<int, max_texture_layers>, uint32_t> layer_group_ids;
+	static std::vector<std::array<int32_t, max_texture_layers>> layer_groups;
+	static std::map<std::array<int32_t, max_texture_layers>, uint32_t> layer_group_ids;
 	blitzllvm::runtime::buffer<scene_record> scenes;
 	blitzllvm::runtime::buffer<scene_view_record> scene_views;
 	blitzllvm::runtime::buffer<copy_record> copies;
@@ -155,8 +155,8 @@ namespace blitzllvm::runtime::gfx {
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
 
-	uint32_t layer_group_of(int const * handles, uint32_t count) {
-		std::array<int, max_texture_layers> key = {};
+	uint32_t layer_group_of(int32_t const * handles, uint32_t count) {
+		std::array<int32_t, max_texture_layers> key = {};
 		for (uint32_t i = 0; i < count; i++) {
 			key[i] = handles[i];
 		}
@@ -172,14 +172,14 @@ namespace blitzllvm::runtime::gfx {
 	void cube_refresh(texture_entry& t) {
 		cube_data& c = *t.cube;
 		// The face that is chosen lives in the image of the texture, which is what the buffers draw to and keep the state of.
-		auto face = [&](int i) -> gpu_image& {
+		auto face = [&](int32_t i) -> gpu_image& {
 			return i == c.face ? t.image : c.faces[i];
 		};
-		for (int i = 0; i < 6; i++) {
+		for (int32_t i = 0; i < 6; i++) {
 			transition(face(i), blitzllvm::runtime::rhi::image_state::copy_src);
 		}
 		transition(c.sheet, blitzllvm::runtime::rhi::image_state::copy_dst);
-		for (int i = 0; i < 6; i++) {
+		for (int32_t i = 0; i < 6; i++) {
 			blitzllvm::runtime::rhi::image_copy region;
 			region.dst.x = (i % 3) * t.width;
 			region.dst.y = (i / 3) * t.height;
@@ -191,7 +191,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Draws what a camera had waiting.
-	void record_scene(uint32_t index, int target_handle) {
+	void record_scene(uint32_t index, int32_t target_handle) {
 		scene_record& scene = scenes[index];
 		target_ref target = resolve_target(target_handle, true);
 		if (!target.image) {
@@ -221,7 +221,7 @@ namespace blitzllvm::runtime::gfx {
 			// The texture layers after the first are sampled as well: their smaller levels are made and they are readable, too, and the
 			// sheets of their cube maps are made.
 			if (draws[scene.first_draw + i].layer_group) {
-				for (int handle : layer_groups[draws[scene.first_draw + i].layer_group - 1]) {
+				for (int32_t handle : layer_groups[draws[scene.first_draw + i].layer_group - 1]) {
 					if (!handle) {
 						continue; // An empty slot of a custom shader.
 					}
@@ -364,7 +364,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
 		std::map<std::pair<uint32_t, blitzllvm::runtime::rhi::binding_group>, blitzllvm::runtime::rhi::binding_group> layered_sets;
-		auto set_for_draw = [&](int texture_handle, uint32_t group) -> blitzllvm::runtime::rhi::binding_group {
+		auto set_for_draw = [&](int32_t texture_handle, uint32_t group) -> blitzllvm::runtime::rhi::binding_group {
 			auto usable = [&](texture_entry* tex) {
 				return tex && tex->set && (tex->cube || (tex->image.image != target.image->image));
 			};
@@ -377,7 +377,7 @@ namespace blitzllvm::runtime::gfx {
 			if (!made) {
 				blitzllvm::runtime::rhi::binding_group layer_sets[max_texture_layers];
 				// A slot that a custom shader leaves empty between its textures (0) gets white, like a texture that is not there.
-				std::array<int, max_texture_layers> const & handles = layer_groups[group - 1];
+				std::array<int32_t, max_texture_layers> const & handles = layer_groups[group - 1];
 				uint32_t count = 0;
 				for (uint32_t k = 0; k < max_texture_layers; k++) {
 					count = handles[k] ? k + 1 : count;
@@ -396,10 +396,10 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t bound_vertices = 0;
 		uint64_t bound_second = 0;
 		uint64_t bound_indices = 0;
-		int bound_cull = -1;
-		int bound_test = -1;
-		int bound_write = -1;
-		int bound_compare = -1;
+		int32_t bound_cull = -1;
+		int32_t bound_test = -1;
+		int32_t bound_write = -1;
+		int32_t bound_compare = -1;
 		float bound_bias = 0.0f;
 		float bound_slope = 0.0f;
 		bool bias_known = false;
@@ -428,7 +428,7 @@ namespace blitzllvm::runtime::gfx {
 		bool oit_mode = false;
 		uint32_t oit_modes = 0;
 		// The moment based kind draws what is see-through twice: first (phase 1) to the sums of the optical depth and the moments, then (phase 2) the colors.
-		int oit_phase = 0;
+		int32_t oit_phase = 0;
 		uint32_t oit_begin = 0;
 		uint32_t oit_end = 0;
 		blitzllvm::runtime::rhi::pass_desc moment_info = info;
@@ -443,7 +443,7 @@ namespace blitzllvm::runtime::gfx {
 		auto oit_bit = [&](blitzllvm::runtime::rhi::pipeline pipeline) -> uint32_t {
 			return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u);
 		};
-		auto oit_index = [&](blitzllvm::runtime::rhi::pipeline pipeline) -> int {
+		auto oit_index = [&](blitzllvm::runtime::rhi::pipeline pipeline) -> int32_t {
 			return (pipeline == g.blend3d) ? 0 : ((pipeline == g.mul3d) ? 1 : ((pipeline == g.add3d) ? 2 : 3));
 		};
 		auto leave_oit = [&]() {
@@ -720,24 +720,24 @@ namespace blitzllvm::runtime::gfx {
 				bound_color = int64_t(c);
 			}
 			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.
-			int cull = d.cull ? int(((d.cull == 2) != scene.reflected) ? blitzllvm::runtime::rhi::cull_mode::front : blitzllvm::runtime::rhi::cull_mode::back) : int(blitzllvm::runtime::rhi::cull_mode::none);
+			int32_t cull = d.cull ? int32_t(((d.cull == 2) != scene.reflected) ? blitzllvm::runtime::rhi::cull_mode::front : blitzllvm::runtime::rhi::cull_mode::back) : int32_t(blitzllvm::runtime::rhi::cull_mode::none);
 			if (cull != bound_cull) {
 				blitzllvm::runtime::rhi::set_cull(blitzllvm::runtime::rhi::cull_mode(cull));
 				bound_cull = cull;
 			}
 			// The depth of the slots picks the nearest fragment of each, so it is always tested and written there.
 			bool test_now = d.depth_test || (oit_phase == 3) || (oit_phase == 5);
-			if (int(test_now) != bound_test) {
+			if (int32_t(test_now) != bound_test) {
 				blitzllvm::runtime::rhi::set_depth_test(test_now);
 				bound_test = test_now;
 			}
 			bool write = (oit_phase == 3) || (oit_phase == 5) || (d.depth_write && !read_only);
-			if (int(write) != bound_write) {
+			if (int32_t(write) != bound_write) {
 				blitzllvm::runtime::rhi::set_depth_write(write);
 				bound_write = write;
 			}
 			// A layer of the depth peeling keeps the farthest fragment (the depth is nearest at 1).
-			const int compare = int((oit_phase == 5) ? blitzllvm::runtime::rhi::compare::less : d.depth_compare);
+			const int32_t compare = int32_t((oit_phase == 5) ? blitzllvm::runtime::rhi::compare::less : d.depth_compare);
 			if (compare != bound_compare) {
 				blitzllvm::runtime::rhi::set_depth_compare(blitzllvm::runtime::rhi::compare(compare));
 				bound_compare = compare;

@@ -423,7 +423,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::matrix_multi
 // Components: v\x v\y v\z v\w (or v\r v\g v\b v\a), and v\xy, v\zyx to read several at once
 ////////////////////////////////////////////////////////////////////////////////
 namespace blitzllvm::frontend::compiler_vectors {
-	static int component_index(char c) {
+	static int32_t component_index(char c) {
 		switch (c) {
 		case 'x':
 		case 'r':
@@ -448,7 +448,7 @@ blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::component_
 	if ((object.shape.size() != 1) || (object.shape[0] > 4)) {
 		throw err(node->where, "'\\" + node->name + "' only exists for vectors of 2 to 4 numbers, not for " + shape_name(object.type, object.shape) + ".");
 	}
-	int index = (name.size() == 1) ? component_index(name[0]) : -1;
+	int32_t index = (name.size() == 1) ? component_index(name[0]) : -1;
 	if (index < 0) {
 		if (name.size() > 1) {
 			throw err(node->where, "'\\" + node->name + "' can only be read, not assigned to.");
@@ -467,9 +467,9 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::swizzle(valu
 	if ((object.shape.size() != 1) || (object.shape[0] > 4)) {
 		throw err(node->where, "'\\" + node->name + "' only exists for vectors of 2 to 4 numbers, not for " + shape_name(object.type, object.shape) + ".");
 	}
-	std::vector<int> picks;
+	std::vector<int32_t> picks;
 	for (char c : name) {
-		int index = component_index(c);
+		int32_t index = component_index(c);
 		if ((index < 0) || (uint32_t(index) >= object.shape[0])) {
 			throw err(node->where, "A " + shape_name(object.type, object.shape) + " has no '\\" + node->name + "', use the letters x, y, z, w (or r, g, b, a) of its numbers.");
 		}

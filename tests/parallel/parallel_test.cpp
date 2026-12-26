@@ -17,7 +17,7 @@ extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
 static void check(bool ok, const char* what, uint32_t round) {
 	if (!ok && failures++ < 10) {

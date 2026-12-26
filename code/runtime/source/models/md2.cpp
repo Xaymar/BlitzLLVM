@@ -31,10 +31,10 @@ extern "C" {
 namespace blitzllvm::runtime {
 	// What is in the file, and is the same for all copies of the model.
 	struct md2_data {
-		int refs = 1;
-		int frames = 0;
-		int verts = 0;
-		int tris = 0;
+		int32_t refs = 1;
+		int32_t frames = 0;
+		int32_t verts = 0;
+		int32_t tris = 0;
 		buffer<float> positions; // For every frame, for every vertex: x, y, z.
 		buffer<float> normals; // The same.
 		buffer<float> uvs; // For every vertex: u, v.
@@ -48,14 +48,14 @@ namespace blitzllvm::runtime {
 	// What one copy of the model is doing.
 	struct md2_state {
 		md2_data* data = nullptr;
-		int mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
+		int32_t mode = 0; // 0 for none, 1 loop, 2 back and forth, 3 once, and 0x8000 on top while changing from one to the next.
 		float time = 0;
 		float speed = 0;
-		int first = 0;
-		int last = 0;
-		int length = 0;
-		int frame_a = 0;
-		int frame_b = 0;
+		int32_t first = 0;
+		int32_t last = 0;
+		int32_t length = 0;
+		int32_t frame_a = 0;
+		int32_t frame_b = 0;
 		float blend = 0;
 		float transition_time = 0;
 		float transition_speed = 0;
@@ -66,8 +66,8 @@ namespace blitzllvm::runtime {
 		// What show wrote into the surface last, for posing on the GPU (graphics/pose.cpp): the two poses (shown_from: the first is the
 		// pose of from_positions), the blend, and the vertex_version up to which every change of the vertices was a pose (see track_pose).
 		bool shown_from = false;
-		int shown_a = 0;
-		int shown_b = 0;
+		int32_t shown_a = 0;
+		int32_t shown_b = 0;
 		float shown_blend = 0;
 		uint32_t pose_version = UINT32_MAX;
 		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime {
 	}
 
 	// How the model looks, between two frames, as positions and normals for the vertices.
-	static void pose(md2_data const & d, int frame_a, int frame_b, float blend, float* positions, float* normals) {
+	static void pose(md2_data const & d, int32_t frame_a, int32_t frame_b, float blend, float* positions, float* normals) {
 		const float* pa = d.positions.data + size_t(frame_a) * size_t(d.verts) * 3;
 		const float* pb = d.positions.data + size_t(frame_b) * size_t(d.verts) * 3;
 		const float* na = d.normals.data + size_t(frame_a) * size_t(d.verts) * 3;
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime {
 		md2_data const & d = *s.data;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
-			int frame = int(s.time);
+			int32_t frame = int32_t(s.time);
 			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
 			const float* pf = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
 			const float* nf = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
@@ -188,7 +188,7 @@ namespace blitzllvm::runtime {
 		box[0] = box[1] = box[2] = 1e30f;
 		box[3] = box[4] = box[5] = -1e30f;
 		for (size_t i = 0; i < size_t(d.verts); i++) {
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				float p = positions[i * 3 + size_t(k)];
 				box[k] = p < box[k] ? p : box[k];
 				box[3 + k] = p > box[3 + k] ? p : box[3 + k];
@@ -196,7 +196,7 @@ namespace blitzllvm::runtime {
 		}
 		edge = 0;
 		for (uint32_t t = 0; t + 2 < d.indices.size; t += 3) {
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				uint32_t a = d.indices[t + uint32_t(k)];
 				uint32_t b = d.indices[t + uint32_t((k + 1) % 3)];
 				if ((a >= uint32_t(d.verts)) || (b >= uint32_t(d.verts))) {
@@ -238,7 +238,7 @@ namespace blitzllvm::runtime {
 		const float* nb;
 		shown_poses(s, pa, na, pb, nb);
 		const float blend = s.shown_blend;
-		for (int i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
+		for (int32_t i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
 			vertex3d& v = surf.vertices[uint32_t(i)];
 			const size_t k = size_t(i) * 3;
 			v.x = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
@@ -261,7 +261,7 @@ namespace blitzllvm::runtime {
 
 	// Shows the pose that the animation is at: records which two poses and the blend (what the GPU poses from, see md2_shown_pose), and
 	// leaves the vertices to the CPU for when something reads them (realize_pose), with a box around them for culling.
-	static void show(entity& e, int handle) {
+	static void show(entity& e, int32_t handle) {
 		md2_state& s = *e.look.md2;
 		if (e.surfaces.size == 0) {
 			return;
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime {
 		float blend;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
-			int frame = int(s.time);
+			int32_t frame = int32_t(s.time);
 			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
 			blend = s.transition_time;
 			s.shown_from = true;
@@ -289,7 +289,7 @@ namespace blitzllvm::runtime {
 			d.frame_edges.reserve(uint32_t(d.frames));
 			d.frame_boxes.size = uint32_t(d.frames) * 6;
 			d.frame_edges.size = uint32_t(d.frames);
-			for (int f = 0; f < d.frames; f++) {
+			for (int32_t f = 0; f < d.frames; f++) {
 				measure_pose(d, d.positions.data + size_t(f) * size_t(d.verts) * 3, d.frame_boxes.data + size_t(f) * 6, d.frame_edges.data[f]);
 			}
 		}
@@ -317,7 +317,7 @@ namespace blitzllvm::runtime {
 	}
 
 	// Moves the animation of a model on by some frames.
-	void md2_animate(int handle, float elapsed) {
+	void md2_animate(int32_t handle, float elapsed) {
 		entity* e = get_entity(handle);
 		if (!e || !md2_of(*e) || !e->look.md2->mode) {
 			return;
@@ -337,7 +337,7 @@ namespace blitzllvm::runtime {
 		}
 		s.time += s.speed * elapsed;
 		// Past the end of the frames, whatever the mode says happens as often as it takes.
-		for (int guard = 0; guard < 64; guard++) {
+		for (int32_t guard = 0; guard < 64; guard++) {
 			if (s.time < float(s.first)) {
 				if (s.mode == 1) {
 					s.time += float(s.length);
@@ -364,7 +364,7 @@ namespace blitzllvm::runtime {
 				break;
 			}
 		}
-		s.frame_a = int(floorf(s.time));
+		s.frame_a = int32_t(floorf(s.time));
 		s.frame_b = s.frame_a + 1;
 		if (s.mode == 1 && s.frame_b == s.last) {
 			s.frame_b = s.first;
@@ -383,51 +383,51 @@ namespace blitzllvm::runtime::models::md2 {
 #pragma pack(push, 1)
 
 	struct header {
-		int magic;
-		int version;
-		int skin_width;
-		int skin_height;
-		int frame_size;
-		int skins;
-		int vertices;
-		int texture_coordinates;
-		int triangles;
-		int commands;
-		int frames;
-		int skins_at;
-		int texture_coordinates_at;
-		int triangles_at;
-		int frames_at;
-		int commands_at;
-		int end_at;
+		int32_t magic;
+		int32_t version;
+		int32_t skin_width;
+		int32_t skin_height;
+		int32_t frame_size;
+		int32_t skins;
+		int32_t vertices;
+		int32_t texture_coordinates;
+		int32_t triangles;
+		int32_t commands;
+		int32_t frames;
+		int32_t skins_at;
+		int32_t texture_coordinates_at;
+		int32_t triangles_at;
+		int32_t frames_at;
+		int32_t commands_at;
+		int32_t end_at;
 	};
 
 	struct texture_coordinate {
-		short u;
-		short v;
+		int16_t u;
+		int16_t v;
 	};
 
 	struct file_vertex {
-		unsigned char x;
-		unsigned char y;
-		unsigned char z;
-		unsigned char normal;
+		uint8_t x;
+		uint8_t y;
+		uint8_t z;
+		uint8_t normal;
 	};
 
 	struct file_triangle {
-		unsigned short vertices[3];
-		unsigned short texture_coordinates[3];
+		uint16_t vertices[3];
+		uint16_t texture_coordinates[3];
 	};
 
 #pragma pack(pop)
 
 	struct corner {
-		unsigned short vertex;
-		unsigned short texture_coordinate;
+		uint16_t vertex;
+		uint16_t texture_coordinate;
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
-	static bool read_at(bb_mapped_file_scope const & f, long offset, void* into, size_t size) {
+	static bool read_at(bb_mapped_file_scope const & f, int64_t offset, void* into, size_t size) {
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
 			return false;
 		}
@@ -448,8 +448,8 @@ namespace blitzllvm::runtime::models::md2 {
 			return nullptr;
 		}
 		// Counts from a file can say anything, so they have to fit in it.
-		long size = long(f.size());
-		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (long(h.frames_at) < 0) || (long(h.frames_at) + long(h.frames) * long(h.frame_size) > size) || (h.frame_size < long(40 + h.vertices * 4)) || (long(h.texture_coordinates_at) + long(h.texture_coordinates) * 4 > size) || (long(h.triangles_at) + long(h.triangles) * 12 > size)) {
+		int64_t size = int64_t(f.size());
+		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (int64_t(h.frames_at) < 0) || (int64_t(h.frames_at) + int64_t(h.frames) * int64_t(h.frame_size) > size) || (h.frame_size < int64_t(40 + h.vertices * 4)) || (int64_t(h.texture_coordinates_at) + int64_t(h.texture_coordinates) * 4 > size) || (int64_t(h.triangles_at) + int64_t(h.triangles) * 12 > size)) {
 			return nullptr;
 		}
 
@@ -470,9 +470,9 @@ namespace blitzllvm::runtime::models::md2 {
 		// A vertex of the model is a vertex of the file with a texture coordinate, so the same one can be several.
 		buffer<corner> corners;
 		std::unordered_map<uint32_t, uint32_t> corner_of; // Looking through the corners for each corner of a triangle takes for ever with 65535 triangles.
-		for (int t = 0; t < h.triangles; t++) {
-			unsigned short triangle[3];
-			for (int c = 0; c < 3; c++) {
+		for (int32_t t = 0; t < h.triangles; t++) {
+			uint16_t triangle[3];
+			for (int32_t c = 0; c < 3; c++) {
 				corner k = {tris.data[t].vertices[c], tris.data[t].texture_coordinates[c]};
 				if ((k.vertex >= h.vertices) || (k.texture_coordinate >= h.texture_coordinates)) {
 					k = {0, 0};
@@ -488,14 +488,14 @@ namespace blitzllvm::runtime::models::md2 {
 					d->uvs.push(float(uvs.data[k.texture_coordinate].u) / float(h.skin_width));
 					d->uvs.push(float(uvs.data[k.texture_coordinate].v) / float(h.skin_height));
 				}
-				triangle[c] = (unsigned short)found;
+				triangle[c] = uint16_t(found);
 			}
 			// The corners are turned around to face the way they do in Blitz.
 			d->indices.push(triangle[0]);
 			d->indices.push(triangle[2]);
 			d->indices.push(triangle[1]);
 		}
-		d->verts = int(corners.size);
+		d->verts = int32_t(corners.size);
 		// A frame is a position and a normal for each corner, and the file has few bytes for each frame: 65535 triangles with no corner
 		// in common and 4096 frames that share their bytes are 2.4 GB of floats from a file of 1 MB.
 		if (uint64_t(d->frames) * uint64_t(d->verts) * 3 * sizeof(float) * 2 > max_data_bytes) {
@@ -512,9 +512,9 @@ namespace blitzllvm::runtime::models::md2 {
 		buffer<file_vertex> raw;
 		raw.reserve(uint32_t(h.vertices));
 		bool ok = true;
-		for (int frame = 0; frame < d->frames && ok; frame++) {
-			unsigned char block[40];
-			long at = long(h.frames_at) + long(frame) * long(h.frame_size);
+		for (int32_t frame = 0; frame < d->frames && ok; frame++) {
+			uint8_t block[40];
+			int64_t at = int64_t(h.frames_at) + int64_t(frame) * int64_t(h.frame_size);
 			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, size_t(h.vertices) * sizeof(file_vertex))) {
 				ok = false;
 				break;
@@ -529,7 +529,7 @@ namespace blitzllvm::runtime::models::md2 {
 
 			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
 			float* normals = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
-			for (int i = 0; i < d->verts; i++) {
+			for (int32_t i = 0; i < d->verts; i++) {
 				file_vertex const & v = raw.data[corners[uint32_t(i)].vertex];
 				positions[i * 3 + 0] = float(v.y) * s[0] + t[0];
 				positions[i * 3 + 1] = float(v.z) * s[1] + t[1];
@@ -540,7 +540,7 @@ namespace blitzllvm::runtime::models::md2 {
 			buffer<float> sums;
 			sums.reserve(uint32_t(h.vertices) * 3);
 			memset(sums.data, 0, size_t(h.vertices) * 3 * sizeof(float));
-			for (int t3 = 0; t3 < d->tris; t3++) {
+			for (int32_t t3 = 0; t3 < d->tris; t3++) {
 				uint32_t a = d->indices[uint32_t(t3) * 3];
 				uint32_t b = d->indices[uint32_t(t3) * 3 + 1];
 				uint32_t c = d->indices[uint32_t(t3) * 3 + 2];
@@ -556,7 +556,7 @@ namespace blitzllvm::runtime::models::md2 {
 					sum[2] += n[2];
 				}
 			}
-			for (int i = 0; i < d->verts; i++) {
+			for (int32_t i = 0; i < d->verts; i++) {
 				vector3 n;
 				memcpy(n.data(), sums.data + size_t(corners[uint32_t(i)].vertex) * 3, sizeof(n));
 				normalize(n);
@@ -601,7 +601,7 @@ extern "C" {
 		if (!d) {
 			return 0;
 		}
-		int handle = create_entity(entity_type::MESH, parent);
+		int32_t handle = create_entity(entity_type::MESH, parent);
 		entity* e = get_entity(handle);
 		e->look.md2 = new md2_state();
 		note_animated(handle);
@@ -610,7 +610,7 @@ extern "C" {
 		e->look.md2->frame_a = e->look.md2->frame_b = 0;
 
 		surface* s = create_surface(handle);
-		for (int i = 0; i < d->verts; i++) {
+		for (int32_t i = 0; i < d->verts; i++) {
 			vertex3d v = {};
 			v.u = d->uvs[uint32_t(i) * 2];
 			v.v = d->uvs[uint32_t(i) * 2 + 1];
@@ -628,9 +628,9 @@ extern "C" {
 	// 3 plays once. With a transition the model changes into the first frame over that many frames.
 	void bb_animate_md2(int32_t handle, int32_t mode, float speed, int32_t first, int32_t last, float transition) {
 		md2_state& s = need_md2(handle, "AnimateMD2");
-		int frames = s.data->frames;
+		int32_t frames = s.data->frames;
 		if (last < first) {
-			int t = first;
+			int32_t t = first;
 			first = last;
 			last = t;
 		}
@@ -665,7 +665,7 @@ extern "C" {
 		s.time = (((mode & 0x7FFF) == 1) || (speed >= 0)) ? float(first) : float(last);
 		s.mode = mode;
 		if ((speed == 0) || (s.length == 0)) {
-			s.frame_a = s.frame_b = int(s.time);
+			s.frame_a = s.frame_b = int32_t(s.time);
 			s.blend = 0;
 			s.mode &= 0x8000;
 		}

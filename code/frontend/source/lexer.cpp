@@ -5,6 +5,7 @@
 #include "lexer.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cinttypes>
 #include <cstdarg>
 #include <cstring>
 #include <fstream>
@@ -53,9 +54,9 @@ std::string blitzllvm::frontend::token::to_string() const {
 	}
 
 	if (type == variant::NEWLINE || type == variant::CONTROL) {
-		return blitzllvm::frontend::format("%s(%llu@%llu, %d)", name.c_str(), location.first, location.second, text[0]);
+		return blitzllvm::frontend::format("%s(%" PRIu64 "@%" PRIu64 ", %d)", name.c_str(), location.first, location.second, text[0]);
 	} else {
-		return blitzllvm::frontend::format("%s(%llu@%llu, %s)", name.c_str(), location.first, location.second, text.c_str());
+		return blitzllvm::frontend::format("%s(%" PRIu64 "@%" PRIu64 ", %s)", name.c_str(), location.first, location.second, text.c_str());
 	}
 }
 
@@ -83,7 +84,7 @@ void blitzllvm::frontend::lexer::set_default_encoding(source_encoding encoding) 
 
 bool blitzllvm::frontend::parse_source_encoding(std::string_view name, source_encoding& out) {
 	std::string lowered(name);
-	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) {
+	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
 		return char(std::tolower(c));
 	});
 	if (lowered == "auto") {
@@ -187,23 +188,23 @@ bool blitzllvm::frontend::lexer::utf8() const {
 }
 
 blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
-	auto at = [&](size_t off = 0) -> int {
-		return (_offset + off < _data.size()) ? (unsigned char)_data[_offset + off] : EOF;
+	auto at = [&](size_t off = 0) -> int32_t {
+		return (_offset + off < _data.size()) ? (uint8_t)_data[_offset + off] : EOF;
 	};
 	auto advance = [&](size_t count = 1) {
 		_offset += count;
 		_location.second += count;
 	};
-	auto is_digit = [](int c) {
+	auto is_digit = [](int32_t c) {
 		return (c >= '0') && (c <= '9');
 	};
-	auto is_hex = [](int c) {
+	auto is_hex = [](int32_t c) {
 		return ((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f')) || ((c >= 'A') && (c <= 'F'));
 	};
-	auto is_ident_start = [](int c) {
+	auto is_ident_start = [](int32_t c) {
 		return ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || (c == '_') || (c >= 0x80);
 	};
-	auto is_ident = [&](int c) {
+	auto is_ident = [&](int32_t c) {
 		return is_ident_start(c) || is_digit(c);
 	};
 
@@ -213,7 +214,7 @@ blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 	}
 
 	blitzllvm::frontend::token token{.location = _location, .text = "", .type = blitzllvm::frontend::token::variant::UNKNOWN};
-	int chr = at();
+	int32_t chr = at();
 
 	if (chr == EOF) {
 		token.type = blitzllvm::frontend::token::variant::ENDOFFILE;
@@ -333,7 +334,7 @@ blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 		advance();
 	} else if (blitzllvm::frontend::utility::is_symbol(chr)) {
 		token.type = blitzllvm::frontend::token::variant::SYMBOL;
-		int nxt = at(1);
+		int32_t nxt = at(1);
 		if (((chr == '=') && ((nxt == '>') || (nxt == '<'))) || ((chr == '>') && (nxt == '<'))) {
 			// `=>`, `=<` and `><` are other ways to write `>=`, `<=` and `<>`.
 			token.text = (chr == '>') ? "<>" : ((nxt == '>') ? ">=" : "<=");

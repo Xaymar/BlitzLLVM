@@ -43,7 +43,7 @@ namespace blitzllvm::frontend {
 			std::string repr; // Operand without type, such as `%t1`, `42` or `@.str.0`. A pointer to the elements for a vector or matrix.
 			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN; // UNKNOWN means "no value" (void). The type of the elements for a vector or matrix.
 			std::string sname; // Lower case name of the Type if this is an object. Empty for Null.
-			int need = 0; // Registers the original compiler needed for it, which decides the order of evaluation. 0 until gen() fills it in.
+			int32_t need = 0; // Registers the original compiler needed for it, which decides the order of evaluation. 0 until gen() fills it in.
 			shape_t shape; // Not empty for a vector or matrix, whose value lives in memory (repr) and is not changed by what is done with it.
 			ast::expression const * source = nullptr; // The expression gen() made it from, so that a number known while compiling (a Const, -30) can be found.
 		};
@@ -93,7 +93,7 @@ namespace blitzllvm::frontend {
 			std::string sname;
 			uint32_t count = 0; // Not 0 if this is an array and not an element.
 			bool constant = false;
-			int need = 1; // Registers the original compiler needed for the expression that finds it.
+			int32_t need = 1; // Registers the original compiler needed for the expression that finds it.
 			bool element = false; // An element of a Dim array, which no descriptor aliases.
 			shape_t shape; // For vectors and matrices (and parts of them that are still vectors): their sizes.
 		};
@@ -175,7 +175,7 @@ namespace blitzllvm::frontend {
 		};
 
 		std::vector<active_lock> _locks; // The Lock Buffer blocks around the statement, outermost first.
-		int _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
+		int32_t _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
 		std::vector<std::pair<std::string, std::string>> _each_flags; // Per For Each in the function: the flag of its claim and the list.
 		blitzllvm::frontend::types::type _return_type;
 		bool _in_main;
@@ -216,12 +216,12 @@ namespace blitzllvm::frontend {
 		};
 
 		std::vector<each_active> _each_active; // The For Each loops that the statement being generated is inside of.
-		std::map<ast::gosub_statement const *, int> _gosubs;
+		std::map<ast::gosub_statement const *, int32_t> _gosubs;
 		std::string _gosub_stack; // Pointer to the return addresses, empty if there are no Gosubs.
 		std::string _gosub_depth; // Pointer to how many there are.
 		bool _gosub_dispatch = false; // A Return jumps to gosub.dispatch, which has to be made.
 		bool _gosub_shared = false; // Returns that can go back to several Gosubs share gosub.dispatch.
-		std::map<ast::return_statement const *, std::vector<int>> _return_targets; // The Gosubs that each Return can go back to, see resolve_gosub_returns.
+		std::map<ast::return_statement const *, std::vector<int32_t>> _return_targets; // The Gosubs that each Return can go back to, see resolve_gosub_returns.
 
 		// Debug information, see compiler_debug.cpp.
 		std::vector<std::string> _md; // Metadata nodes, the index is their number.
@@ -563,15 +563,15 @@ namespace blitzllvm::frontend {
 
 		// Order of evaluation. The original compiler evaluates the operands of an operation, and the arguments of a call, in the order
 		// its code generator labels them with (the registers they need), not from left to right. See Evaluation-Order on the wiki.
-		std::map<ast::expression const *, int> _needs;
+		std::map<ast::expression const *, int32_t> _needs;
 		std::string capture_code(std::function<void()> const & generate);
 		operand capture(ast::expression const * expr);
 		void place(std::string const & code);
 		void place(std::string&& code); // Takes the code over when nothing was made yet.
-		int place_sequence(std::vector<operand> const & operands);
-		int default_need(ast::expression const * expr);
-		int direct_kind(ast::expression const * expr, value const & v);
-		void plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need);
+		int32_t place_sequence(std::vector<operand> const & operands);
+		int32_t default_need(ast::expression const * expr);
+		int32_t direct_kind(ast::expression const * expr, value const & v);
+		void plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int32_t& need);
 		value gen_binary_values(ast::binary const * node, value lhs, value rhs);
 		value gen_literal(ast::literal const * node);
 		value gen_reference(ast::reference const * node);

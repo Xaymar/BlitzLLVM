@@ -27,7 +27,7 @@ namespace blitzllvm::tools::tidy {
 		std::string error;
 		std::vector<report> reports;
 		std::vector<std::pair<std::string, size_t>> fixed; // How many times each rule was fixed.
-		int passes = 0;
+		int32_t passes = 0;
 	};
 
 	/** Fixes the program in `text`, which is the contents of cfg.file (used to find what it includes). */

@@ -33,7 +33,7 @@ namespace blitzllvm::runtime::gfx::surfaces {
 using namespace blitzllvm::runtime::gfx::surfaces;
 
 namespace blitzllvm::runtime::gfx {
-	surface_state* extra_surface(int handle) {
+	surface_state* extra_surface(int32_t handle) {
 		return ((handle >= 1) && (handle <= max_extra_surfaces)) ? extras[handle - 1] : nullptr;
 	}
 
@@ -46,8 +46,8 @@ namespace blitzllvm::runtime::gfx {
 		return nullptr;
 	}
 
-	int extra_surface_handle(surface_state const * s) {
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+	int32_t extra_surface_handle(surface_state const * s) {
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			if (extras[i - 1] == s) {
 				return i;
 			}
@@ -64,7 +64,7 @@ namespace blitzllvm::runtime::gfx {
 		return false;
 	}
 
-	void destroy_extra_surface(int handle) {
+	void destroy_extra_surface(int32_t handle) {
 		surface_state* s = extra_surface(handle);
 		if (!s) {
 			return;
@@ -83,17 +83,17 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void destroy_extra_surfaces() {
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			destroy_extra_surface(i);
 		}
 	}
 
-	int create_extra_surface(const char* title, int width, int height, int resizable, int borderless, int high_density) {
+	int32_t create_extra_surface(const char* title, int32_t width, int32_t height, int32_t resizable, int32_t borderless, int32_t high_density) {
 		if (g.headless || !blitzllvm::runtime::rhi::has_device() || (width < 1) || (height < 1)) {
 			return 0;
 		}
-		int handle = 0;
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+		int32_t handle = 0;
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			if (!extras[i - 1]) {
 				handle = i;
 				break;
@@ -132,7 +132,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Clears the window to the color and shows it, and waits until that is done. Returns false where the window shows nothing now
 	// (it is minimized, or the swapchain has to be made again first, try again).
-	bool show_color_in_extra_surface(int handle, float r, float gr, float b) {
+	bool show_color_in_extra_surface(int32_t handle, float r, float gr, float b) {
 		surface_state* s = extra_surface(handle);
 		if (!s || g.headless) {
 			return false;
@@ -179,34 +179,34 @@ namespace blitzllvm::runtime::gfx {
 	// windows opened, windows that showed a color, width and height of the first, windows left, and the windows opened and
 	// closed in the loop.
 	void test_extra_surfaces(const char* path) {
-		int opened = 0;
-		int shown = 0;
-		int first_w = 0;
-		int first_h = 0;
-		int handles[4] = {};
-		for (int i = 0; i < 4; i++) {
+		int32_t opened = 0;
+		int32_t shown = 0;
+		int32_t first_w = 0;
+		int32_t first_h = 0;
+		int32_t handles[4] = {};
+		for (int32_t i = 0; i < 4; i++) {
 			handles[i] = create_extra_surface("BlitzLLVM test", 200 + 10 * i, 150, 1, 0);
 			opened += handles[i] ? 1 : 0;
 		}
 		if (surface_state* s = extra_surface(handles[0])) {
-			first_w = int(s->chain.width);
-			first_h = int(s->chain.height);
+			first_w = int32_t(s->chain.width);
+			first_h = int32_t(s->chain.height);
 		}
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			shown += show_color_in_extra_surface(handles[i], 0.2f * float(i + 1), 0.5f, 0.1f) ? 1 : 0;
 		}
 		destroy_extra_surface(handles[1]);
 		destroy_extra_surface(handles[3]);
-		for (int i = 0; i < 4; i += 2) {
+		for (int32_t i = 0; i < 4; i += 2) {
 			shown += show_color_in_extra_surface(handles[i], 0.0f, 0.0f, 1.0f) ? 1 : 0;
 		}
-		int left = 0;
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+		int32_t left = 0;
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			left += extras[i - 1] ? 1 : 0;
 		}
-		int loops = 0;
-		for (int i = 0; i < 100; i++) {
-			int handle = create_extra_surface("BlitzLLVM loop", 64, 64, 0, 1);
+		int32_t loops = 0;
+		for (int32_t i = 0; i < 100; i++) {
+			int32_t handle = create_extra_surface("BlitzLLVM loop", 64, 64, 0, 1);
 			if (handle) {
 				show_color_in_extra_surface(handle, 1.0f, 1.0f, 1.0f);
 				destroy_extra_surface(handle);
@@ -228,9 +228,9 @@ namespace blitzllvm::runtime::gfx {
 	// first, and shows a color in a window of its own. Writes to the file whether there is a device, whether the window
 	// opened and whether the color was shown; test_lazy_device_finish adds whether Graphics then kept the device.
 	void test_lazy_device(const char* path) {
-		int made = ensure_device() ? 1 : 0;
-		int shown = 0;
-		int handle = made ? create_extra_surface("lazy", 200, 150, 0, 0) : 0;
+		int32_t made = ensure_device() ? 1 : 0;
+		int32_t shown = 0;
+		int32_t handle = made ? create_extra_surface("lazy", 200, 150, 0, 0) : 0;
 		if (handle) {
 			shown = show_color_in_extra_surface(handle, 0.0f, 1.0f, 0.0f) ? 1 : 0;
 			destroy_extra_surface(handle);
@@ -295,7 +295,7 @@ namespace blitzllvm::runtime::gfx {
 
 	float gui_desktop_units() {
 		// The units of the windows that are open, which are on the desktop, else those of the main display.
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			if (surface_state* s = extra_surface(i); s && s->gui && s->window) {
 				return s->units;
 			}
@@ -311,16 +311,16 @@ namespace blitzllvm::runtime::gfx {
 		return scale > 0.0f ? scale : 1.0f;
 	}
 
-	static int in_units(int value, float units) {
-		return int(lroundf(float(value) * units));
+	static int32_t in_units(int32_t value, float units) {
+		return int32_t(lroundf(float(value) * units));
 	}
 
 	// The window has the size of the gadget in the units of the program, whatever the display scales it by.
-	static void size_window(surface_state& s, int w, int h) {
-		int cw = 0;
-		int ch = 0;
-		int sw = in_units(w > 0 ? w : 1, s.units);
-		int sh = in_units(h > 0 ? h : 1, s.units);
+	static void size_window(surface_state& s, int32_t w, int32_t h) {
+		int32_t cw = 0;
+		int32_t ch = 0;
+		int32_t sw = in_units(w > 0 ? w : 1, s.units);
+		int32_t sh = in_units(h > 0 ? h : 1, s.units);
 		SDL_GetWindowSize(s.window, &cw, &ch);
 		if ((cw != sw) || (ch != sh)) {
 			blitzllvm::runtime::wnd::set_window_size(s.window, sw > 0 ? sw : 1, sh > 0 ? sh : 1);
@@ -343,7 +343,7 @@ extern "C" {
 			return 0;
 		}
 		float units = gui_desktop_units();
-		int handle = create_extra_surface(title, in_units(w, units), in_units(h, units), (flags & 1) ? 1 : 0, (flags & 2) ? 1 : 0, 1);
+		int32_t handle = create_extra_surface(title, in_units(w, units), in_units(h, units), (flags & 1) ? 1 : 0, (flags & 2) ? 1 : 0, 1);
 		surface_state* s = extra_surface(handle);
 		if (!s) {
 			return 0;
@@ -382,10 +382,10 @@ extern "C" {
 	void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (surface_state* s = extra_surface(handle)) {
 			float units = gui_desktop_units();
-			int cx = 0;
-			int cy = 0;
-			int sx = in_units(x, units);
-			int sy = in_units(y, units);
+			int32_t cx = 0;
+			int32_t cy = 0;
+			int32_t sx = in_units(x, units);
+			int32_t sy = in_units(y, units);
 			SDL_GetWindowPosition(s->window, &cx, &cy);
 			if ((cx != sx) || (cy != sy)) {
 				SDL_SetWindowPosition(s->window, sx, sy);
@@ -462,7 +462,7 @@ extern "C" {
 	// windows that are open change at once, and tell their gadgets (kind 11) so that they keep their size in units.
 	void bb_gui_scaling(int32_t on) {
 		gui_scaling = on != 0;
-		for (int i = 1; i <= max_extra_surfaces; i++) {
+		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
 			if (surface_state* s = extra_surface(i); s && s->gui && s->window && update_gui_scale(*s)) {
 				bb_gui_window_event(i, 11, 0, 0);
 			}
@@ -473,8 +473,8 @@ extern "C" {
 	void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h) {
 		*w = *h = 0;
 		if (surface_state* s = extra_surface(handle)) {
-			int pw = 0;
-			int ph = 0;
+			int32_t pw = 0;
+			int32_t ph = 0;
 			SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
 			*w = pw;
 			*h = ph;
@@ -487,8 +487,8 @@ extern "C" {
 		if (!s || !s->show) {
 			return 0;
 		}
-		int pw = 0;
-		int ph = 0;
+		int32_t pw = 0;
+		int32_t ph = 0;
 		SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
 		presenter_resize(*s, pw, ph);
 		return presenter_buffer(*s);

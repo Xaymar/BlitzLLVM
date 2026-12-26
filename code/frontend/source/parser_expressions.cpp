@@ -27,7 +27,7 @@ namespace blitzllvm::frontend::parser_expressions {
 	static void split_number(std::string const & text, std::string& body, std::string& suffix) {
 		size_t end = 0;
 		auto is_hex = [](char c) {
-			return isxdigit((unsigned char)c) != 0;
+			return isxdigit((uint8_t)c) != 0;
 		};
 		if ((text.length() >= 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) {
 			for (end = 2; (end < text.length()) && is_hex(text[end]); end++) {
@@ -39,17 +39,17 @@ namespace blitzllvm::frontend::parser_expressions {
 			end = text.length();
 		} else {
 			// Digits, then `.5` or a lone `.`, but not the dot of `.h`, `.f` and `.d`.
-			for (; (end < text.length()) && isdigit((unsigned char)text[end]); end++) {
+			for (; (end < text.length()) && isdigit((uint8_t)text[end]); end++) {
 			}
-			if ((end < text.length()) && (text[end] == '.') && ((end + 1 == text.length()) || isdigit((unsigned char)text[end + 1]))) {
-				for (end++; (end < text.length()) && isdigit((unsigned char)text[end]); end++) {
+			if ((end < text.length()) && (text[end] == '.') && ((end + 1 == text.length()) || isdigit((uint8_t)text[end + 1]))) {
+				for (end++; (end < text.length()) && isdigit((uint8_t)text[end]); end++) {
 				}
 			}
 		}
 		body = text.substr(0, end);
 		suffix = text.substr(end);
 		for (auto& c : suffix) {
-			c = char(tolower((unsigned char)c));
+			c = char(tolower((uint8_t)c));
 		}
 		if (!suffix.empty() && (suffix[0] == '.')) {
 			suffix.erase(0, 1); // The dot of a real suffix.
@@ -449,7 +449,7 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 	}
 
 	// Suffixes that name the exact type, see the Literals page.
-	static const std::map<std::string, std::pair<type, unsigned>> typed = {
+	static const std::map<std::string, std::pair<type, uint32_t>> typed = {
 		{  "i8",     {type::INT8, 8}},
         { "ui8",    {type::UINT8, 8}},
         { "i16",   {type::INT16, 16}},
@@ -499,13 +499,13 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 	}
 
 	bool is_unsigned = (suffix == "u");
-	int base = 10;
+	int32_t base = 10;
 	if ((text.length() >= 2) && ((text[0] == '$') || (text[0] == '%'))) {
 		// Like in the original, `$` and `%` numbers only keep their lowest 32 bits, so $FFFFFFFF is -1 and not 4294967295.
 		base = (text[0] == '$') ? 16 : 2;
 		uint32_t wrapped = 0;
 		for (size_t idx = 1; idx < text.length(); idx++) {
-			wrapped = (base == 16) ? ((wrapped << 4) | uint32_t(isdigit((unsigned char)text[idx]) ? (text[idx] & 0xF) : ((text[idx] & 7) + 9))) : ((wrapped << 1) | uint32_t(text[idx] == '1'));
+			wrapped = (base == 16) ? ((wrapped << 4) | uint32_t(isdigit((uint8_t)text[idx]) ? (text[idx] & 0xF) : ((text[idx] & 7) + 9))) : ((wrapped << 1) | uint32_t(text[idx] == '1'));
 		}
 		node->kind = ast::literal::variant::INTEGER;
 		node->i = int32_t(wrapped);
@@ -533,7 +533,7 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 
 	if (found != typed.end()) {
 		type as = found->second.first;
-		unsigned bits = found->second.second;
+		uint32_t bits = found->second.second;
 		bool sign = blitzllvm::frontend::types::is_signed(as);
 		uintmax_t mask = (bits >= 64) ? UINTMAX_MAX : ((uintmax_t(1) << bits) - 1);
 		uintmax_t top = uintmax_t(1) << (bits - 1);

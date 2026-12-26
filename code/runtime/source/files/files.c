@@ -17,11 +17,29 @@
 // are converted to what the system wants where that is possible. Their names are the text of the program like all of its
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.h).
 
+#include <stdint.h>
 #include "core/compatibility.h"
 #include "core/memory.h"
 #include "files/internal.h"
 #include "system/names.h"
 #include "text/cp1252.h"
+
+// Positions in files are 64 bits on every system: ftell() and fseek() take a long, which is 32 bits on Windows.
+static int64_t bb_file_tell(FILE* file) {
+#if defined(_WIN32)
+	return _ftelli64(file);
+#else
+	return (int64_t)ftello(file);
+#endif
+}
+
+static int32_t bb_file_seek(FILE* file, int64_t offset, int32_t whence) {
+#if defined(_WIN32)
+	return _fseeki64(file, offset, whence);
+#else
+	return fseeko(file, (off_t)offset, whence);
+#endif
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Paths
@@ -31,20 +49,20 @@
 	#include <unistd.h>
 
 // A Windows-1252 letter in lower case, so that names compare as Windows compares them: É is é, Š is š and Ÿ is ÿ.
-static unsigned char bb_lower_1252(unsigned char letter) {
+static uint8_t bb_lower_1252(uint8_t letter) {
 	if (((letter >= 'A') && (letter <= 'Z')) || ((letter >= 0xC0) && (letter <= 0xDE) && (letter != 0xD7))) {
-		return (unsigned char)(letter + 32);
+		return (uint8_t)(letter + 32);
 	}
 	if ((letter == 0x8A) || (letter == 0x8C) || (letter == 0x8E)) {
-		return (unsigned char)(letter + 16); // Š, Œ and Ž.
+		return (uint8_t)(letter + 16); // Š, Œ and Ž.
 	}
 	return (letter == 0x9F) ? 0xFF : letter; // Ÿ.
 }
 
 // A character in lower case for comparing names: the letters of Windows-1252 as above, the others as they are.
 static uint32_t bb_lower_name(uint32_t codepoint) {
-	int byte = bb_1252_from_codepoint(codepoint);
-	return (byte < 0) ? codepoint : bb_1252_to_codepoint(bb_lower_1252((unsigned char)byte));
+	int32_t byte = bb_1252_from_codepoint(codepoint);
+	return (byte < 0) ? codepoint : bb_1252_to_codepoint(bb_lower_1252((uint8_t)byte));
 }
 
 // Finds the name in directory that only differs in case, as Windows would. Both are UTF-8. Returns a copy, or NULL.
@@ -291,7 +309,7 @@ FILE* bb_file(int32_t handle, const char* what) {
 int32_t bb_eof(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "Eof");
 	if (stream->kind == BB_STREAM_FILE) {
-		int next = fgetc(stream->file);
+		int32_t next = fgetc(stream->file);
 		if (next == EOF) {
 			return 1;
 		}
@@ -302,15 +320,15 @@ int32_t bb_eof(int32_t handle) {
 }
 
 int32_t bb_file_pos(int32_t handle) {
-	return (int32_t)ftell(bb_file(handle, "FilePos"));
+	return (int32_t)bb_file_tell(bb_file(handle, "FilePos"));
 }
 
 int32_t bb_seek_file(int32_t handle, int32_t position) {
 	FILE* file = bb_file(handle, "SeekFile");
-	if (fseek(file, position, SEEK_SET) != 0) {
+	if (bb_file_seek(file, position, SEEK_SET) != 0) {
 		return -1;
 	}
-	return (int32_t)ftell(file);
+	return (int32_t)bb_file_tell(file);
 }
 
 // Reads from a stream, returns how many bytes it managed to read.
@@ -428,11 +446,11 @@ const char* bb_read_string(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "ReadString");
 	size_t limit = 16 * 1024 * 1024;
 	if (stream->kind == BB_STREAM_FILE) {
-		long here = ftell(stream->file);
+		int64_t here = bb_file_tell(stream->file);
 		if (here >= 0) {
-			fseek(stream->file, 0, SEEK_END);
-			long end = ftell(stream->file);
-			fseek(stream->file, here, SEEK_SET);
+			bb_file_seek(stream->file, 0, SEEK_END);
+			int64_t end = bb_file_tell(stream->file);
+			bb_file_seek(stream->file, here, SEEK_SET);
 			limit = (end > here) ? (size_t)(end - here) : 0;
 		}
 	}
@@ -484,11 +502,12 @@ void bb_write_string(int32_t handle, const char* text) {
 int32_t bb_read_avail(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "ReadAvail");
 	if (stream->kind == BB_STREAM_FILE) {
-		long here = ftell(stream->file);
-		fseek(stream->file, 0, SEEK_END);
-		long end = ftell(stream->file);
-		fseek(stream->file, here, SEEK_SET);
-		return (int32_t)(end - here);
+		int64_t here = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, 0, SEEK_END);
+		int64_t end = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, here, SEEK_SET);
+		int64_t left = end - here;
+		return (left > INT32_MAX) ? INT32_MAX : (int32_t)left; // More than a Blitz Int holds is as much as it holds.
 	}
 	return bb_stream_available(stream);
 }

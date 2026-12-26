@@ -61,7 +61,7 @@ namespace blitzllvm::compiler::runtime_cache {
 	class sha256 {
 		public:
 		void add(std::string const & text) {
-			for (unsigned char c : text) {
+			for (uint8_t c : text) {
 				block[used++] = c;
 				length += 8;
 				if (used == 64) {
@@ -77,11 +77,11 @@ namespace blitzllvm::compiler::runtime_cache {
 			while (used != 56) {
 				add_byte(0);
 			}
-			for (int i = 7; i >= 0; i--) {
+			for (int32_t i = 7; i >= 0; i--) {
 				add_byte(uint8_t(bits >> (i * 8)));
 			}
 			char out[65];
-			for (int i = 0; i < 8; i++) {
+			for (int32_t i = 0; i < 8; i++) {
 				snprintf(out + i * 8, 9, "%08x", state[i]);
 			}
 			return std::string(out, 64);
@@ -96,17 +96,17 @@ namespace blitzllvm::compiler::runtime_cache {
 			}
 		}
 
-		static uint32_t rotate(uint32_t x, int n) {
+		static uint32_t rotate(uint32_t x, int32_t n) {
 			return (x >> n) | (x << (32 - n));
 		}
 
 		void compress() {
 			static const uint32_t k[64] = {0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5, 0x3956C25B, 0x59F111F1, 0x923F82A4, 0xAB1C5ED5, 0xD807AA98, 0x12835B01, 0x243185BE, 0x550C7DC3, 0x72BE5D74, 0x80DEB1FE, 0x9BDC06A7, 0xC19BF174, 0xE49B69C1, 0xEFBE4786, 0x0FC19DC6, 0x240CA1CC, 0x2DE92C6F, 0x4A7484AA, 0x5CB0A9DC, 0x76F988DA, 0x983E5152, 0xA831C66D, 0xB00327C8, 0xBF597FC7, 0xC6E00BF3, 0xD5A79147, 0x06CA6351, 0x14292967, 0x27B70A85, 0x2E1B2138, 0x4D2C6DFC, 0x53380D13, 0x650A7354, 0x766A0ABB, 0x81C2C92E, 0x92722C85, 0xA2BFE8A1, 0xA81A664B, 0xC24B8B70, 0xC76C51A3, 0xD192E819, 0xD6990624, 0xF40E3585, 0x106AA070, 0x19A4C116, 0x1E376C08, 0x2748774C, 0x34B0BCB5, 0x391C0CB3, 0x4ED8AA4A, 0x5B9CCA4F, 0x682E6FF3, 0x748F82EE, 0x78A5636F, 0x84C87814, 0x8CC70208, 0x90BEFFFA, 0xA4506CEB, 0xBEF9A3F7, 0xC67178F2};
 			uint32_t w[64];
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				w[i] = (uint32_t(block[i * 4]) << 24) | (uint32_t(block[i * 4 + 1]) << 16) | (uint32_t(block[i * 4 + 2]) << 8) | uint32_t(block[i * 4 + 3]);
 			}
-			for (int i = 16; i < 64; i++) {
+			for (int32_t i = 16; i < 64; i++) {
 				uint32_t s0 = rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ (w[i - 15] >> 3);
 				uint32_t s1 = rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ (w[i - 2] >> 10);
 				w[i] = w[i - 16] + s0 + w[i - 7] + s1;
@@ -119,7 +119,7 @@ namespace blitzllvm::compiler::runtime_cache {
 			uint32_t f = state[5];
 			uint32_t g = state[6];
 			uint32_t h = state[7];
-			for (int i = 0; i < 64; i++) {
+			for (int32_t i = 0; i < 64; i++) {
 				uint32_t t1 = h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
 				uint32_t t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
 				h = g;
@@ -166,9 +166,9 @@ namespace blitzllvm::compiler::runtime_cache {
 		if (text.empty()) {
 			return {};
 		}
-		int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
+		int32_t length = MultiByteToWideChar(CP_UTF8, 0, text.data(), int32_t(text.size()), nullptr, 0);
 		std::wstring wide(size_t(length), L'\0');
-		MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), length);
+		MultiByteToWideChar(CP_UTF8, 0, text.data(), int32_t(text.size()), wide.data(), length);
 		return wide;
 	}
 
@@ -194,7 +194,7 @@ namespace blitzllvm::compiler::runtime_cache {
 #endif
 
 	/** Runs a command and waits for it; stdout and stderr go to `log`. Returns the exit code, or -1 when it could not be started. */
-	static int run(std::vector<std::string> const & command, std::filesystem::path const & log) {
+	static int32_t run(std::vector<std::string> const & command, std::filesystem::path const & log) {
 #if defined(_WIN32)
 		std::wstring line;
 		for (auto const & part : command) {
@@ -224,7 +224,7 @@ namespace blitzllvm::compiler::runtime_cache {
 		GetExitCodeProcess(process.hProcess, &code);
 		CloseHandle(process.hThread);
 		CloseHandle(process.hProcess);
-		return int(code);
+		return int32_t(code);
 #else
 		posix_spawn_file_actions_t actions;
 		posix_spawn_file_actions_init(&actions);
@@ -236,12 +236,12 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 		argv.push_back(nullptr);
 		pid_t pid = 0;
-		int result = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
+		int32_t result = posix_spawnp(&pid, argv[0], &actions, nullptr, argv.data(), environ);
 		posix_spawn_file_actions_destroy(&actions);
 		if (result != 0) {
 			return -1;
 		}
-		int status = 0;
+		int32_t status = 0;
 		while (waitpid(pid, &status, 0) < 0) {
 			if (errno != EINTR) {
 				return -1;
@@ -295,7 +295,7 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 		auto time = std::filesystem::last_write_time(path, ec);
 		// The tick count is __int128 on macOS (libc++), which std::to_string has no overload for.
-		return std::to_string(static_cast<unsigned long long>(size)) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
+		return std::to_string(static_cast<uint64_t>(size)) + "\t" + std::to_string(static_cast<int64_t>(time.time_since_epoch().count()));
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -408,7 +408,7 @@ namespace blitzllvm::compiler::runtime_cache {
 #if defined(_WIN32)
 		HANDLE handle = INVALID_HANDLE_VALUE;
 #else
-		int fd = -1;
+		int32_t fd = -1;
 #endif
 		bool locked = false;
 	};
@@ -431,7 +431,7 @@ namespace blitzllvm::compiler::runtime_cache {
 			char c = text[i];
 			if ((c == '\\') && (i + 1 < text.size()) && (text[i + 1] == ' ' || text[i + 1] == '#')) {
 				token += text[++i];
-			} else if (std::isspace(static_cast<unsigned char>(c))) {
+			} else if (std::isspace(static_cast<uint8_t>(c))) {
 				if (!token.empty()) {
 					files.push_back(token);
 				}
@@ -579,7 +579,7 @@ namespace blitzllvm::compiler::runtime_cache {
 			}
 		}
 		version_command.push_back("--version");
-		int version_result = run(version_command, scratch);
+		int32_t version_result = run(version_command, scratch);
 		std::string clang_version = read_text(scratch);
 		std::filesystem::remove(scratch, ec);
 		if (version_result != 0) {
@@ -694,9 +694,9 @@ namespace blitzllvm::compiler::runtime_cache {
 				}
 			}
 		};
-		unsigned count = std::max(1u, std::min(std::thread::hardware_concurrency(), unsigned(list.sources.size())));
+		uint32_t count = std::max(1u, std::min(std::thread::hardware_concurrency(), uint32_t(list.sources.size())));
 		std::vector<std::thread> threads;
-		for (unsigned t = 0; t < count; t++) {
+		for (uint32_t t = 0; t < count; t++) {
 			threads.emplace_back(work);
 		}
 		for (auto& thread : threads) {
@@ -769,7 +769,7 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 		if (!with.quiet) {
 			auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-			std::cout << "Prepared the runtime in " << int(seconds + 0.5) << " s." << std::endl;
+			std::cout << "Prepared the runtime in " << int32_t(seconds + 0.5) << " s." << std::endl;
 		}
 		prune(runtimes, key);
 		result.objects = objects_of(entry);

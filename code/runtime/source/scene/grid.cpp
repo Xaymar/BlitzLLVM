@@ -26,7 +26,7 @@ namespace blitzllvm::runtime::scene::grid {
 	// Below this many meshes reading all of them is quick enough, and nothing is done.
 	static constexpr uint32_t min_meshes = 4096;
 	// The grid is only made once the meshes have stayed as they are for this many looks, which is when their records are made.
-	static constexpr int settle_looks = 3;
+	static constexpr int32_t settle_looks = 3;
 	// A mesh much larger than the cells would be in the way of many, so it is looked at every time instead.
 	static constexpr float oversize = 2.0f;
 	// The grid costs a little for every mesh that is touched between two frames (it leaves its cell and goes back in later), so when
@@ -66,7 +66,7 @@ namespace blitzllvm::runtime::scene::grid {
 	static bool active = false;
 	static float cell_size = 0;
 	static uint32_t seen_epoch = 0;
-	static int settled = 0;
+	static int32_t settled = 0;
 	static std::vector<uint32_t> touched; // The meshes that something asked for since the last frame was drawn.
 	static size_t moved = 0; // How many that were, when this frame began.
 	static bool suppressed = false; // So many are touched that the grid is not used, see move_share.
@@ -93,7 +93,7 @@ namespace blitzllvm::runtime::scene::grid {
 		}
 	}
 
-	static bool record_holds(int handle, entity& e) {
+	static bool record_holds(int32_t handle, entity& e) {
 		cull_record& r = cull_record_of(handle);
 		return !e.parent && !e.captured && (r.epoch == mesh_epoch) && same_state(r.state, e) && isfinite(r.radius) && isfinite(r.center[0]) && isfinite(r.center[1]) && isfinite(r.center[2]);
 	}
@@ -112,7 +112,7 @@ namespace blitzllvm::runtime::scene::grid {
 	}
 
 	// Puts a mesh in the cell its sphere is in, if the grid can hold it.
-	static bool promote(int handle, entity& e) {
+	static bool promote(int32_t handle, entity& e) {
 		cull_record& r = cull_record_of(handle);
 		uint64_t key;
 		if ((r.radius > cell_size * oversize) || !cell_key(r.center.data(), key)) {
@@ -153,12 +153,12 @@ namespace blitzllvm::runtime::scene::grid {
 		double sum = 0;
 		uint32_t count = 0;
 		for (size_t i = 0; i < loose.size() && count < 4096; i += 1 + loose.size() / 8192) {
-			if (entity_has_parent(int(loose[i].handle))) {
+			if (entity_has_parent(int32_t(loose[i].handle))) {
 				continue; // Never in a cell, and not read: a scene under a few pivots would be read here on every look.
 			}
-			entity* e = get_entity_raw(int(loose[i].handle));
-			if (e && record_holds(int(loose[i].handle), *e)) {
-				sum += cull_record_of(int(loose[i].handle)).radius;
+			entity* e = get_entity_raw(int32_t(loose[i].handle));
+			if (e && record_holds(int32_t(loose[i].handle), *e)) {
+				sum += cull_record_of(int32_t(loose[i].handle)).radius;
 				count++;
 			}
 		}
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime::scene::grid {
 	static void activate() {
 		active = true;
 		loose.clear();
-		for (int h = 1; h <= entity_count(); h++) {
+		for (int32_t h = 1; h <= entity_count(); h++) {
 			entity* e = get_entity_raw(h);
 			if (e && is_drawn(e->type)) {
 				grid_flags[uint32_t(h) - 1] = 0; // The looks before this one made the records, so what was touched before does not matter.
@@ -187,7 +187,7 @@ namespace blitzllvm::runtime::scene::grid {
 			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
 			half[k] = 0.5f * (c.hi[k] - c.lo[k]);
 		}
-		for (int plane = 0; plane < 6; plane++) {
+		for (int32_t plane = 0; plane < 6; plane++) {
 			vector4 const & p = planes[plane];
 			float reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
 			if (p[0] * middle[0] + p[1] * middle[1] + p[2] * middle[2] + p[3] < -(inflate + reach + 0.01f)) {
@@ -197,7 +197,7 @@ namespace blitzllvm::runtime::scene::grid {
 		return true;
 	}
 
-	static void fail_verify(int handle, const char* why) {
+	static void fail_verify(int32_t handle, const char* why) {
 		char text[160];
 		snprintf(text, sizeof(text), "Internal error: the spatial grid skipped mesh %d, but %s.", handle, why);
 		bb_runtime_error(text);
@@ -207,7 +207,7 @@ namespace blitzllvm::runtime::scene::grid {
 
 using namespace blitzllvm::runtime::scene::grid;
 
-void blitzllvm::runtime::grid_entity_added(int handle, entity_type type) {
+void blitzllvm::runtime::grid_entity_added(int32_t handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	while (grid_flags.size <= index) {
 		grid_flags.push(0);
@@ -224,7 +224,7 @@ void blitzllvm::runtime::grid_entity_added(int handle, entity_type type) {
 	}
 }
 
-void blitzllvm::runtime::grid_entity_removed(int handle, entity_type type) {
+void blitzllvm::runtime::grid_entity_removed(int32_t handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	if (grid_flags[index] & 1) {
 		grid_leave(handle);
@@ -236,7 +236,7 @@ void blitzllvm::runtime::grid_entity_removed(int handle, entity_type type) {
 	}
 }
 
-void blitzllvm::runtime::grid_type_changed(int handle, entity_type was, entity_type now) {
+void blitzllvm::runtime::grid_type_changed(int32_t handle, entity_type was, entity_type now) {
 	if (is_drawn(was) == is_drawn(now)) {
 		return;
 	}
@@ -256,7 +256,7 @@ void blitzllvm::runtime::grid_type_changed(int handle, entity_type was, entity_t
 	}
 }
 
-void blitzllvm::runtime::grid_leave(int handle) {
+void blitzllvm::runtime::grid_leave(int32_t handle) {
 	uint32_t index = uint32_t(handle) - 1;
 	grid_flags[index] &= uint8_t(~1);
 	generations[index]++;
@@ -283,15 +283,15 @@ static void promote_loose() {
 			}
 			// Meshes with a parent never go in a cell (see record_holds); they are passed over without reading them, which matters
 			// when the scene hangs off a few pivots and so all of it is loose.
-			if (entity_has_parent(int(m.handle)) && !(grid_flags[index] & 2)) {
+			if (entity_has_parent(int32_t(m.handle)) && !(grid_flags[index] & 2)) {
 				loose[kept++] = m;
 				continue;
 			}
-			entity* e = get_entity_raw(int(m.handle));
+			entity* e = get_entity_raw(int32_t(m.handle));
 			if (!e) {
 				continue;
 			}
-			if (!(grid_flags[index] & 2) && record_holds(int(m.handle), *e) && promote(int(m.handle), *e)) {
+			if (!(grid_flags[index] & 2) && record_holds(int32_t(m.handle), *e) && promote(int32_t(m.handle), *e)) {
 				continue;
 			}
 			grid_flags[index] &= uint8_t(~2);
@@ -301,7 +301,7 @@ static void promote_loose() {
 	}
 }
 
-bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int, entity&, void*), void* user, bool (*outside)(int, entity&, void*)) {
+bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int32_t, entity&, void*), void* user, bool (*outside)(int32_t, entity&, void*)) {
 	if (!planes || (mesh_count < min_meshes) || suppressed) {
 		if (!suppressed) {
 			deactivate();
@@ -375,10 +375,10 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 	const uint32_t scan = begin_visibility_scan();
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
-		if (i + ahead < candidates.size() && entity_shown(int(candidates[i + ahead]), scan)) {
-			prefetch(get_entity_raw(int(candidates[i + ahead])));
+		if (i + ahead < candidates.size() && entity_shown(int32_t(candidates[i + ahead]), scan)) {
+			prefetch(get_entity_raw(int32_t(candidates[i + ahead])));
 		}
-		int handle = int(candidates[i]);
+		int32_t handle = int32_t(candidates[i]);
 		if (!entity_shown(handle, scan)) {
 			continue;
 		}
@@ -389,7 +389,7 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 
 	if (outside && __builtin_expect(bb_is_debug() != 0, 0)) {
 		// Everything that was not asked about has to be outside of the view, and be where the grid thinks it is.
-		for (int handle = 1; handle <= entity_count(); handle++) {
+		for (int32_t handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity_raw(handle);
 			if (!e || !is_drawn(e->type) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle))) {
 				continue;
@@ -410,7 +410,7 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 	return true;
 }
 
-void blitzllvm::runtime::grid_touched(int handle) {
+void blitzllvm::runtime::grid_touched(int32_t handle) {
 	touched.push_back(uint32_t(handle));
 }
 

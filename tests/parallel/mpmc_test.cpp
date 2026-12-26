@@ -11,7 +11,7 @@
 #include <vector>
 #include "core/mpmc_queue.hpp"
 
-static int failures = 0;
+static int32_t failures = 0;
 
 static void check(bool ok, const char* what) {
 	if (!ok && failures++ < 10) {
@@ -20,15 +20,15 @@ static void check(bool ok, const char* what) {
 }
 
 static void test_single_thread() {
-	blitzllvm::runtime::mpmc_queue<int> q(4);
-	int v = 0;
+	blitzllvm::runtime::mpmc_queue<int32_t> q(4);
+	int32_t v = 0;
 	check(!q.try_pop(v), "empty queue gives nothing");
-	for (int round = 0; round < 1000; round++) { // Many rounds through the slots, so that the turns wrap a few times.
-		for (int i = 0; i < 4; i++) {
+	for (int32_t round = 0; round < 1000; round++) { // Many rounds through the slots, so that the turns wrap a few times.
+		for (int32_t i = 0; i < 4; i++) {
 			check(q.try_push(round * 4 + i), "room for capacity items");
 		}
 		check(!q.try_push(-1), "full queue takes nothing");
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			check(q.try_pop(v) && v == round * 4 + i, "items come out in order");
 		}
 		check(!q.try_pop(v), "empty again");
@@ -37,14 +37,14 @@ static void test_single_thread() {
 	}
 }
 
-static void test_threads(int producers, int consumers, size_t capacity, bool use_try) {
+static void test_threads(int32_t producers, int32_t consumers, size_t capacity, bool use_try) {
 	blitzllvm::runtime::mpmc_queue<uint32_t> q(capacity);
 	const uint32_t per_producer = 100000;
 	const uint32_t total = per_producer * uint32_t(producers);
 	std::vector<std::atomic<uint8_t>> seen(total);
 	std::atomic<uint32_t> taken{0};
 	std::vector<std::thread> threads;
-	for (int c = 0; c < consumers; c++) {
+	for (int32_t c = 0; c < consumers; c++) {
 		threads.emplace_back([&] {
 			for (;;) {
 				uint32_t item;
@@ -64,7 +64,7 @@ static void test_threads(int producers, int consumers, size_t capacity, bool use
 		});
 	}
 	std::vector<std::thread> makers;
-	for (int p = 0; p < producers; p++) {
+	for (int32_t p = 0; p < producers; p++) {
 		makers.emplace_back([&, p] {
 			for (uint32_t i = 0; i < per_producer; i++) {
 				uint32_t item = uint32_t(p) * per_producer + i + 1;
@@ -81,7 +81,7 @@ static void test_threads(int producers, int consumers, size_t capacity, bool use
 	for (auto& t : makers) {
 		t.join();
 	}
-	for (int c = 0; c < consumers; c++) {
+	for (int32_t c = 0; c < consumers; c++) {
 		q.push(0);
 	}
 	for (auto& t : threads) {

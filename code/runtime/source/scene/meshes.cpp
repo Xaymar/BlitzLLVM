@@ -38,7 +38,7 @@ namespace blitzllvm::runtime::scene {
 	////////////////////////////////////////////////////////////////////////////
 	// Meshes
 	////////////////////////////////////////////////////////////////////////////
-	int new_surface(int mesh_handle) {
+	int32_t new_surface(int32_t mesh_handle) {
 		entity* mesh = need_type(mesh_handle, entity_type::MESH, "CreateSurface");
 		surface* s = new surface();
 		mesh->surfaces.push(s);
@@ -47,14 +47,14 @@ namespace blitzllvm::runtime::scene {
 		for (uint32_t i = 0; i < surface_table.size; i++) {
 			if (!surface_table[i]) {
 				surface_table[i] = s;
-				return int(i) + 1;
+				return int32_t(i) + 1;
 			}
 		}
 		surface_table.push(s);
-		return int(surface_table.size);
+		return int32_t(surface_table.size);
 	}
 
-	surface* surface_of(int handle) {
+	surface* surface_of(int32_t handle) {
 		return surface_table[uint32_t(handle) - 1];
 	}
 
@@ -119,11 +119,11 @@ namespace blitzllvm::runtime::scene {
             {1, 1},
             {0, 1}
 		};
-		static const int corners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
-		for (int k = 0; k < 24; k += 4) {
+		static const int32_t corners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+		for (int32_t k = 0; k < 24; k += 4) {
 			const float* n = normals[k / 4].data();
-			for (int j = 0; j < 4; j++) {
-				int c = corners[k + j];
+			for (int32_t j = 0; j < 4; j++) {
+				int32_t c = corners[k + j];
 				add_vertex(s, (c & 1) ? 1.0f : -1.0f, (c & 2) ? 1.0f : -1.0f, (c & 4) ? 1.0f : -1.0f, n[0], n[1], n[2], uvs[j][0], uvs[j][1]);
 			}
 			add_triangle(s, uint32_t(k), uint32_t(k + 1), uint32_t(k + 2));
@@ -133,15 +133,15 @@ namespace blitzllvm::runtime::scene {
 
 	// Made the way the original does: a pole vertex for every segment (so a pole has no seam), rings of lon + 1 vertices with the
 	// seam vertex repeated, and the same triangles. That is 2 * lon + (lat - 1) * (lon + 1) vertices and 2 * lon * (lat - 1) triangles.
-	static void make_sphere(surface* s, int segments) {
-		int lon = segments * 2;
-		int lat = segments;
-		for (int i = 0; i < lon; i++) {
+	static void make_sphere(surface* s, int32_t segments) {
+		int32_t lon = segments * 2;
+		int32_t lat = segments;
+		for (int32_t i = 0; i < lon; i++) {
 			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(lon), 0);
 		}
-		for (int j = 1; j < lat; j++) {
+		for (int32_t j = 1; j < lat; j++) {
 			float phi = pi * float(j) / float(lat);
-			for (int i = 0; i <= lon; i++) {
+			for (int32_t i = 0; i <= lon; i++) {
 				float theta = 2 * pi * float(i % lon) / float(lon);
 				float x = -sinf(phi) * sinf(theta);
 				float y = cosf(phi);
@@ -149,16 +149,16 @@ namespace blitzllvm::runtime::scene {
 				add_vertex(s, x, y, z, x, y, z, float(i) / float(lon), float(j) / float(lat));
 			}
 		}
-		for (int i = 0; i < lon; i++) {
+		for (int32_t i = 0; i < lon; i++) {
 			add_vertex(s, 0, -1, 0, 0, -1, 0, (float(i) + 0.5f) / float(lon), 1);
 		}
 		uint32_t ring = uint32_t(lon + 1);
 		// The first ring is lon vertices in, the rings that follow are lon + 1 apart.
-		for (int i = 0; i < lon; i++) {
+		for (int32_t i = 0; i < lon; i++) {
 			add_triangle(s, uint32_t(i), uint32_t(i) + ring, uint32_t(i) + ring - 1);
 		}
-		for (int j = 1; j < lat - 1; j++) {
-			for (int i = 0; i < lon; i++) {
+		for (int32_t j = 1; j < lat - 1; j++) {
+			for (int32_t i = 0; i < lon; i++) {
 				uint32_t a = uint32_t(j) * ring + uint32_t(i) - 1;
 				uint32_t b = a + 1;
 				uint32_t c = b + ring;
@@ -167,7 +167,7 @@ namespace blitzllvm::runtime::scene {
 				add_triangle(s, a, c, d);
 			}
 		}
-		for (int i = 0; i < lon; i++) {
+		for (int32_t i = 0; i < lon; i++) {
 			uint32_t a = uint32_t(lat - 1) * ring + uint32_t(i) - 1;
 			uint32_t b = a + 1;
 			add_triangle(s, a, b, b + ring - 1);
@@ -176,9 +176,9 @@ namespace blitzllvm::runtime::scene {
 
 	// Cylinder (radius 1, height 2) and cone (base radius 1 at the bottom, tip at the top), made the way the original
 	// does: the sides are one surface, and the caps of a solid one are another with a corner less than triangles each.
-	static void make_cylinder(int mesh, int segments, bool solid) {
+	static void make_cylinder(int32_t mesh, int32_t segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
-		for (int i = 0; i <= segments; i++) {
+		for (int32_t i = 0; i <= segments; i++) {
 			float theta = 2 * pi * float(i % segments) / float(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
@@ -186,7 +186,7 @@ namespace blitzllvm::runtime::scene {
 			add_vertex(s, x, 1, z, x, 0, z, u, 0);
 			add_vertex(s, x, -1, z, x, 0, z, u, 1);
 		}
-		for (int i = 0; i < segments; i++) {
+		for (int32_t i = 0; i < segments; i++) {
 			uint32_t t0 = uint32_t(i * 2);
 			add_triangle(s, t0, t0 + 2, t0 + 3);
 			add_triangle(s, t0, t0 + 3, t0 + 1);
@@ -195,44 +195,44 @@ namespace blitzllvm::runtime::scene {
 			return;
 		}
 		s = surface_of(new_surface(mesh));
-		for (int i = 0; i < segments; i++) {
+		for (int32_t i = 0; i < segments; i++) {
 			float theta = 2 * pi * float(i) / float(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
 			add_vertex(s, x, 1, z, 0, 1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 			add_vertex(s, x, -1, z, 0, -1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
-		for (int i = 2; i < segments; i++) {
+		for (int32_t i = 2; i < segments; i++) {
 			add_triangle(s, 0, uint32_t(i * 2), uint32_t((i - 1) * 2));
 			add_triangle(s, 1, uint32_t((i - 1) * 2 + 1), uint32_t(i * 2 + 1));
 		}
 	}
 
-	static void make_cone(int mesh, int segments, bool solid) {
+	static void make_cone(int32_t mesh, int32_t segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
-		for (int i = 0; i < segments; i++) {
+		for (int32_t i = 0; i < segments; i++) {
 			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(segments), 0);
 		}
-		for (int i = 0; i <= segments; i++) {
+		for (int32_t i = 0; i <= segments; i++) {
 			float theta = 2 * pi * float(i % segments) / float(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
 			add_vertex(s, x, -1, z, x, 0, z, float(i) / float(segments), 1);
 		}
-		for (int i = 0; i < segments; i++) {
+		for (int32_t i = 0; i < segments; i++) {
 			add_triangle(s, uint32_t(i), uint32_t(i + segments + 1), uint32_t(i + segments));
 		}
 		if (!solid) {
 			return;
 		}
 		s = surface_of(new_surface(mesh));
-		for (int i = 0; i < segments; i++) {
+		for (int32_t i = 0; i < segments; i++) {
 			float theta = 2 * pi * float(i) / float(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
 			add_vertex(s, x, -1, z, x, 0, z, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
-		for (int i = 2; i < segments; i++) {
+		for (int32_t i = 2; i < segments; i++) {
 			add_triangle(s, 0, uint32_t(i - 1), uint32_t(i));
 		}
 	}
@@ -267,7 +267,7 @@ namespace blitzllvm::runtime::scene {
 			keys[i].index = i;
 		}
 		std::sort(keys.begin(), keys.end(), [](const key& l, const key& r) {
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				if (l.bits[k] != r.bits[k]) {
 					return l.bits[k] < r.bits[k];
 				}
@@ -296,13 +296,13 @@ namespace blitzllvm::runtime::scene {
 		kernel_smooth_normals(job);
 	}
 
-	int new_mesh(int parent, entity_type type) {
+	int32_t new_mesh(int32_t parent, entity_type type) {
 		return add_entity(type, parent);
 	}
 
 	// The original takes 2 to 100 segments for a sphere and 3 to 100 for a cylinder or a cone. There is no upper limit here, as
 	// indices are 32 bits wide: more segments only make a bigger mesh.
-	static int clamp_segments(int segments, int lowest) {
+	static int32_t clamp_segments(int32_t segments, int32_t lowest) {
 		return segments < lowest ? lowest : segments;
 	}
 
@@ -356,7 +356,7 @@ namespace blitzllvm::runtime::scene {
 	}
 } // namespace blitzllvm::runtime::scene
 
-blitzllvm::runtime::surface* blitzllvm::runtime::create_surface(int mesh_handle) {
+blitzllvm::runtime::surface* blitzllvm::runtime::create_surface(int32_t mesh_handle) {
 	return surface_of(new_surface(mesh_handle));
 }
 
@@ -537,25 +537,25 @@ extern "C" {
 
 	// Meshes
 	int32_t bb_create_cube(int32_t parent) {
-		int mesh = new_mesh(parent);
+		int32_t mesh = new_mesh(parent);
 		make_cube(surface_of(new_surface(mesh)));
 		return mesh;
 	}
 
 	int32_t bb_create_sphere(int32_t segments, int32_t parent) {
-		int mesh = new_mesh(parent);
+		int32_t mesh = new_mesh(parent);
 		make_sphere(surface_of(new_surface(mesh)), clamp_segments(segments, 2));
 		return mesh;
 	}
 
 	int32_t bb_create_cylinder(int32_t segments, int32_t solid, int32_t parent) {
-		int mesh = new_mesh(parent);
+		int32_t mesh = new_mesh(parent);
 		make_cylinder(mesh, clamp_segments(segments, 3), solid != 0);
 		return mesh;
 	}
 
 	int32_t bb_create_cone(int32_t segments, int32_t solid, int32_t parent) {
-		int mesh = new_mesh(parent);
+		int32_t mesh = new_mesh(parent);
 		make_cone(mesh, clamp_segments(segments, 3), solid != 0);
 		return mesh;
 	}
@@ -885,7 +885,7 @@ extern "C" {
 	BB_ENTITY_COMMAND_TYPE_NUMBER(int32_t, bb_copy_mesh, "CopyMesh", MESH, (int32_t parent), (parent)) {
 		const int32_t mesh = handle;
 		entity* from = e;
-		int copy = new_mesh(parent);
+		int32_t copy = new_mesh(parent);
 		add_surfaces(copy, *from);
 		return copy;
 	}

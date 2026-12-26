@@ -50,7 +50,7 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		static void put32(std::vector<uint8_t>& v, uint32_t x) {
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				v.push_back(uint8_t(x >> (8 * i)));
 			}
 		}
@@ -64,14 +64,14 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 
-		static uint16_t to565(const int* c) {
+		static uint16_t to565(const int32_t* c) {
 			return uint16_t(((c[0] * 31 + 127) / 255) << 11 | ((c[1] * 63 + 127) / 255) << 5 | ((c[2] * 31 + 127) / 255));
 		}
 
-		static void from565(uint16_t v, int* c) {
-			int r = (v >> 11) & 31;
-			int g = (v >> 5) & 63;
-			int b = v & 31;
+		static void from565(uint16_t v, int32_t* c) {
+			int32_t r = (v >> 11) & 31;
+			int32_t g = (v >> 5) & 63;
+			int32_t b = v & 31;
 			c[0] = (r << 3) | (r >> 2);
 			c[1] = (g << 2) | (g >> 4);
 			c[2] = (b << 3) | (b >> 2);
@@ -79,41 +79,41 @@ namespace blitzllvm::runtime::gfx {
 
 		// The two colors of the block that are the furthest apart along the direction the colors vary in the most (found with a few steps
 		// of the power method on the covariance), as lo and hi. Channels from `channels` on are not looked at. Skipped pixels are ignored.
-		static bool line_ends(const pixel* px, int channels, bool skip_see_through, int* lo, int* hi) {
+		static bool line_ends(const pixel* px, int32_t channels, bool skip_see_through, int32_t* lo, int32_t* hi) {
 			double mean[4] = {0, 0, 0, 0};
-			int count = 0;
-			for (int i = 0; i < 16; i++) {
+			int32_t count = 0;
+			for (int32_t i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
 				}
 				count++;
-				for (int k = 0; k < channels; k++) {
+				for (int32_t k = 0; k < channels; k++) {
 					mean[k] += px[i].c[k];
 				}
 			}
 			if (!count) {
 				return false;
 			}
-			for (int k = 0; k < channels; k++) {
+			for (int32_t k = 0; k < channels; k++) {
 				mean[k] /= count;
 			}
 			double cov[4][4] = {};
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
 				}
-				for (int a = 0; a < channels; a++) {
-					for (int b = 0; b < channels; b++) {
+				for (int32_t a = 0; a < channels; a++) {
+					for (int32_t b = 0; b < channels; b++) {
 						cov[a][b] += (px[i].c[a] - mean[a]) * (px[i].c[b] - mean[b]);
 					}
 				}
 			}
 			double axis[4] = {1, 1, 1, 1};
-			for (int step = 0; step < 6; step++) {
+			for (int32_t step = 0; step < 6; step++) {
 				double next[4] = {};
 				double length = 0;
-				for (int a = 0; a < channels; a++) {
-					for (int b = 0; b < channels; b++) {
+				for (int32_t a = 0; a < channels; a++) {
+					for (int32_t b = 0; b < channels; b++) {
 						next[a] += cov[a][b] * axis[b];
 					}
 					length += next[a] * next[a];
@@ -122,20 +122,20 @@ namespace blitzllvm::runtime::gfx {
 					break;
 				}
 				length = std::sqrt(length);
-				for (int a = 0; a < channels; a++) {
+				for (int32_t a = 0; a < channels; a++) {
 					axis[a] = next[a] / length;
 				}
 			}
 			double best_lo = 1e30;
 			double best_hi = -1e30;
-			int at_lo = -1;
-			int at_hi = -1;
-			for (int i = 0; i < 16; i++) {
+			int32_t at_lo = -1;
+			int32_t at_hi = -1;
+			for (int32_t i = 0; i < 16; i++) {
 				if (skip_see_through && px[i].c[3] < 128) {
 					continue;
 				}
 				double t = 0;
-				for (int k = 0; k < channels; k++) {
+				for (int32_t k = 0; k < channels; k++) {
 					t += px[i].c[k] * axis[k];
 				}
 				if (t < best_lo) {
@@ -147,7 +147,7 @@ namespace blitzllvm::runtime::gfx {
 					at_hi = i;
 				}
 			}
-			for (int k = 0; k < channels; k++) {
+			for (int32_t k = 0; k < channels; k++) {
 				lo[k] = px[at_lo].c[k];
 				hi[k] = px[at_hi].c[k];
 			}
@@ -156,17 +156,17 @@ namespace blitzllvm::runtime::gfx {
 
 		// Puts the colors lo and hi (the ends of the BC1 line) in a block, picks the closest of the colors between them for every pixel, and
 		// returns how far the result is from the pixels (squared, over red, green and blue).
-		static int bc1_try(const pixel* px, bool punch, const int* lo, const int* hi, uint8_t* out) {
+		static int32_t bc1_try(const pixel* px, bool punch, const int32_t* lo, const int32_t* hi, uint8_t* out) {
 			uint16_t c0 = to565(hi);
 			uint16_t c1 = to565(lo);
 			bool four = !punch;
 			if (four ? (c0 < c1) : (c0 > c1)) {
 				std::swap(c0, c1);
 			}
-			int pal[4][3];
+			int32_t pal[4][3];
 			from565(c0, pal[0]);
 			from565(c1, pal[1]);
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				if (four) {
 					pal[2][k] = (2 * pal[0][k] + pal[1][k]) / 3;
 					pal[3][k] = (pal[0][k] + 2 * pal[1][k]) / 3;
@@ -180,17 +180,17 @@ namespace blitzllvm::runtime::gfx {
 			out[2] = uint8_t(c1);
 			out[3] = uint8_t(c1 >> 8);
 			uint32_t bits = 0;
-			int total = 0;
-			for (int i = 0; i < 16; i++) {
-				int best = 0;
+			int32_t total = 0;
+			for (int32_t i = 0; i < 16; i++) {
+				int32_t best = 0;
 				if (punch && px[i].c[3] < 128) {
 					best = 3;
 				} else {
-					int best_error = 1 << 30;
-					for (int q = 0; q < (four ? 4 : 3); q++) {
-						int e = 0;
-						for (int k = 0; k < 3; k++) {
-							int d = int(px[i].c[k]) - pal[q][k];
+					int32_t best_error = 1 << 30;
+					for (int32_t q = 0; q < (four ? 4 : 3); q++) {
+						int32_t e = 0;
+						for (int32_t k = 0; k < 3; k++) {
+							int32_t d = int32_t(px[i].c[k]) - pal[q][k];
 							e += d * d;
 						}
 						if (e < best_error) {
@@ -202,7 +202,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				bits |= uint32_t(best) << (2 * i);
 			}
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				out[4 + i] = uint8_t(bits >> (8 * i));
 			}
 			return total;
@@ -211,20 +211,20 @@ namespace blitzllvm::runtime::gfx {
 		// Eight bytes of BC1 color: the two ends of the line the colors lie along (pulled in a little) and 2 bits for each pixel of where
 		// between. The ends are then fitted again a few times to the pixels that picked them (least squares), as long as that gets closer.
 		static void encode_bc1_color(const pixel* px, bool punch, uint8_t* out) {
-			int lo[3];
-			int hi[3];
+			int32_t lo[3];
+			int32_t hi[3];
 			if (!line_ends(px, 3, punch, lo, hi)) {
 				memset(out, 0, 8);
 				memset(out + 4, 0xFF, 4); // every pixel is transparent (index 3)
 				return;
 			}
-			for (int k = 0; k < 3; k++) {
-				int inset = (hi[k] - lo[k]) / 16;
+			for (int32_t k = 0; k < 3; k++) {
+				int32_t inset = (hi[k] - lo[k]) / 16;
 				lo[k] += inset;
 				hi[k] -= inset;
 			}
-			int best = bc1_try(px, punch, lo, hi, out);
-			for (int round = 0; round < 3 && best > 0; round++) {
+			int32_t best = bc1_try(px, punch, lo, hi, out);
+			for (int32_t round = 0; round < 3 && best > 0; round++) {
 				// The weight of the first end for each of the four indices.
 				static const double weight4[4] = {1.0, 0.0, 2.0 / 3.0, 1.0 / 3.0};
 				static const double weight3[4] = {1.0, 0.0, 0.5, 0.0};
@@ -235,8 +235,8 @@ namespace blitzllvm::runtime::gfx {
 				double bb = 0;
 				double ax[3] = {};
 				double bx[3] = {};
-				for (int i = 0; i < 16; i++) {
-					int q = (bits >> (2 * i)) & 3;
+				for (int32_t i = 0; i < 16; i++) {
+					int32_t q = (bits >> (2 * i)) & 3;
 					if (punch && px[i].c[3] < 128) {
 						continue;
 					}
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime::gfx {
 					aa += a * a;
 					ab += a * b;
 					bb += b * b;
-					for (int k = 0; k < 3; k++) {
+					for (int32_t k = 0; k < 3; k++) {
 						ax[k] += a * px[i].c[k];
 						bx[k] += b * px[i].c[k];
 					}
@@ -254,14 +254,14 @@ namespace blitzllvm::runtime::gfx {
 				if (det < 1e-6) {
 					break;
 				}
-				int nlo[3];
-				int nhi[3];
-				for (int k = 0; k < 3; k++) {
-					nhi[k] = std::clamp(int(std::lround((ax[k] * bb - bx[k] * ab) / det)), 0, 255);
-					nlo[k] = std::clamp(int(std::lround((bx[k] * aa - ax[k] * ab) / det)), 0, 255);
+				int32_t nlo[3];
+				int32_t nhi[3];
+				for (int32_t k = 0; k < 3; k++) {
+					nhi[k] = std::clamp(int32_t(std::lround((ax[k] * bb - bx[k] * ab) / det)), 0, 255);
+					nlo[k] = std::clamp(int32_t(std::lround((bx[k] * aa - ax[k] * ab) / det)), 0, 255);
 				}
 				uint8_t trial[8];
-				int e = bc1_try(px, punch, nlo, nhi, trial);
+				int32_t e = bc1_try(px, punch, nlo, nhi, trial);
 				if (e >= best) {
 					break;
 				}
@@ -271,25 +271,25 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Eight bytes of a BC4 channel (also the alpha of BC3): the smallest and biggest value, and 3 bits for each pixel of where between.
-		static void encode_bc4_channel(const pixel* px, int channel, uint8_t* out) {
-			int lo = 255;
-			int hi = 0;
-			for (int i = 0; i < 16; i++) {
-				lo = std::min<int>(lo, px[i].c[channel]);
-				hi = std::max<int>(hi, px[i].c[channel]);
+		static void encode_bc4_channel(const pixel* px, int32_t channel, uint8_t* out) {
+			int32_t lo = 255;
+			int32_t hi = 0;
+			for (int32_t i = 0; i < 16; i++) {
+				lo = std::min<int32_t>(lo, px[i].c[channel]);
+				hi = std::max<int32_t>(hi, px[i].c[channel]);
 			}
-			int pal[8];
+			int32_t pal[8];
 			pal[0] = hi;
 			pal[1] = lo;
-			for (int k = 1; k < 7; k++) {
+			for (int32_t k = 1; k < 7; k++) {
 				pal[1 + k] = ((7 - k) * hi + k * lo + 3) / 7;
 			}
 			uint64_t bits = uint64_t(uint8_t(hi)) | (uint64_t(uint8_t(lo)) << 8);
-			for (int i = 0; i < 16; i++) {
-				int best = 0;
-				int best_error = 1 << 30;
-				for (int p = 0; p < 8; p++) {
-					int d = int(px[i].c[channel]) - pal[p];
+			for (int32_t i = 0; i < 16; i++) {
+				int32_t best = 0;
+				int32_t best_error = 1 << 30;
+				for (int32_t p = 0; p < 8; p++) {
+					int32_t d = int32_t(px[i].c[channel]) - pal[p];
 					if (d * d < best_error) {
 						best_error = d * d;
 						best = p;
@@ -297,26 +297,26 @@ namespace blitzllvm::runtime::gfx {
 				}
 				bits |= uint64_t(best) << (16 + 3 * i);
 			}
-			for (int i = 0; i < 8; i++) {
+			for (int32_t i = 0; i < 8; i++) {
 				out[i] = uint8_t(bits >> (8 * i));
 			}
 		}
 
 		// BC2: 4 bits of alpha for each pixel.
 		static void encode_bc2_alpha(const pixel* px, uint8_t* out) {
-			for (int i = 0; i < 8; i++) {
-				int a = (px[2 * i].c[3] * 15 + 127) / 255;
-				int b = (px[2 * i + 1].c[3] * 15 + 127) / 255;
+			for (int32_t i = 0; i < 8; i++) {
+				int32_t a = (px[2 * i].c[3] * 15 + 127) / 255;
+				int32_t b = (px[2 * i + 1].c[3] * 15 + 127) / 255;
 				out[i] = uint8_t(a | (b << 4));
 			}
 		}
 
 		struct bit_writer {
 			uint8_t* out;
-			int position = 0;
+			int32_t position = 0;
 
-			void put(uint32_t value, int count) {
-				for (int i = 0; i < count; i++) {
+			void put(uint32_t value, int32_t count) {
+				for (int32_t i = 0; i < count; i++) {
 					if ((value >> i) & 1) {
 						out[position >> 3] |= uint8_t(1 << (position & 7));
 					}
@@ -325,9 +325,9 @@ namespace blitzllvm::runtime::gfx {
 			}
 		};
 
-		static const int bc7_weights2[4] = {0, 21, 43, 64};
-		static const int bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
-		static const int bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
+		static const int32_t bc7_weights2[4] = {0, 21, 43, 64};
+		static const int32_t bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
+		static const int32_t bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
 		// The partitions of the pixels into two subsets (mode 1), and the pixel of the second subset that has one index bit less.
 		static const uint16_t bc7_subsets2[64] = {
@@ -338,19 +338,19 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		// What a stored value of qbits bits (and a shared lowest bit p, or -1 for none) is as a color of 8 bits.
-		static int bc7_recon(int q, int p, int qbits) {
-			int n = qbits + (p >= 0 ? 1 : 0);
-			int v = p >= 0 ? ((q << 1) | p) : q;
+		static int32_t bc7_recon(int32_t q, int32_t p, int32_t qbits) {
+			int32_t n = qbits + (p >= 0 ? 1 : 0);
+			int32_t v = p >= 0 ? ((q << 1) | p) : q;
 			return n >= 8 ? v : ((v << (8 - n)) | (v >> (2 * n - 8)));
 		}
 
 		// The stored value closest to the color t, and how far it is off.
-		static int bc7_quant(int t, int p, int qbits, int& q) {
-			int max_q = (1 << qbits) - 1;
-			int center = (t * max_q + 127) / 255;
-			int best = 1 << 30;
-			for (int c = std::max(center - 2, 0); c <= std::min(center + 2, max_q); c++) {
-				int d = bc7_recon(c, p, qbits) - t;
+		static int32_t bc7_quant(int32_t t, int32_t p, int32_t qbits, int32_t& q) {
+			int32_t max_q = (1 << qbits) - 1;
+			int32_t center = (t * max_q + 127) / 255;
+			int32_t best = 1 << 30;
+			for (int32_t c = std::max(center - 2, 0); c <= std::min(center + 2, max_q); c++) {
+				int32_t d = bc7_recon(c, p, qbits) - t;
 				if (d * d < best) {
 					best = d * d;
 					q = c;
@@ -360,13 +360,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// The weight of the closest step between the ends a and b for channels [c0, c1) of a pixel, and the error of it.
-		static int bc7_index(const pixel& px, const int* a, const int* b, const int* weights, int count, int c0, int c1, int& error) {
-			int best = 0;
+		static int32_t bc7_index(const pixel& px, const int32_t* a, const int32_t* b, const int32_t* weights, int32_t count, int32_t c0, int32_t c1, int32_t& error) {
+			int32_t best = 0;
 			error = 1 << 30;
-			for (int w = 0; w < count; w++) {
-				int e = 0;
-				for (int k = c0; k < c1; k++) {
-					int d = int(px.c[k]) - ((a[k] * (64 - weights[w]) + b[k] * weights[w] + 32) >> 6);
+			for (int32_t w = 0; w < count; w++) {
+				int32_t e = 0;
+				for (int32_t k = c0; k < c1; k++) {
+					int32_t d = int32_t(px.c[k]) - ((a[k] * (64 - weights[w]) + b[k] * weights[w] + 32) >> 6);
 					e += d * d;
 				}
 				if (e < error) {
@@ -378,50 +378,50 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		struct bc7_candidate {
-			int error = 1 << 30;
+			int32_t error = 1 << 30;
 			uint8_t data[16];
 		};
 
 		// Mode 6: one pair of RGBA ends of 7 bits and a lowest bit each, 4 bits for each pixel.
 		static void bc7_mode6(const pixel* px, bc7_candidate& result) {
-			int lo[4];
-			int hi[4];
+			int32_t lo[4];
+			int32_t hi[4];
 			line_ends(px, 4, false, lo, hi);
-			int quant[2][4];
-			int pbit[2];
-			int rec[2][4];
-			for (int e = 0; e < 2; e++) {
-				const int* v = e ? hi : lo;
-				int best_e = 1 << 30;
-				for (int p = 0; p < 2; p++) {
-					int q[4];
-					int err = 0;
-					for (int k = 0; k < 4; k++) {
+			int32_t quant[2][4];
+			int32_t pbit[2];
+			int32_t rec[2][4];
+			for (int32_t e = 0; e < 2; e++) {
+				const int32_t* v = e ? hi : lo;
+				int32_t best_e = 1 << 30;
+				for (int32_t p = 0; p < 2; p++) {
+					int32_t q[4];
+					int32_t err = 0;
+					for (int32_t k = 0; k < 4; k++) {
 						err += bc7_quant(v[k], p, 7, q[k]);
 					}
 					if (err < best_e) {
 						best_e = err;
 						pbit[e] = p;
-						for (int k = 0; k < 4; k++) {
+						for (int32_t k = 0; k < 4; k++) {
 							quant[e][k] = q[k];
 							rec[e][k] = bc7_recon(q[k], p, 7);
 						}
 					}
 				}
 			}
-			int index[16];
-			int total = 0;
-			for (int i = 0; i < 16; i++) {
-				int e;
+			int32_t index[16];
+			int32_t total = 0;
+			for (int32_t i = 0; i < 16; i++) {
+				int32_t e;
 				index[i] = bc7_index(px[i], rec[0], rec[1], bc7_weights4, 16, 0, 4, e);
 				total += e;
 			}
 			if (index[0] >= 8) { // The first index has only 3 bits, so the ends change places to keep it small.
-				for (int k = 0; k < 4; k++) {
+				for (int32_t k = 0; k < 4; k++) {
 					std::swap(quant[0][k], quant[1][k]);
 				}
 				std::swap(pbit[0], pbit[1]);
-				for (int i = 0; i < 16; i++) {
+				for (int32_t i = 0; i < 16; i++) {
 					index[i] = 15 - index[i];
 				}
 			}
@@ -429,13 +429,13 @@ namespace blitzllvm::runtime::gfx {
 			memset(result.data, 0, 16);
 			bit_writer w{result.data};
 			w.put(1 << 6, 7);
-			for (int k = 0; k < 4; k++) {
+			for (int32_t k = 0; k < 4; k++) {
 				w.put(uint32_t(quant[0][k]), 7);
 				w.put(uint32_t(quant[1][k]), 7);
 			}
 			w.put(uint32_t(pbit[0]), 1);
 			w.put(uint32_t(pbit[1]), 1);
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				w.put(uint32_t(index[i]), i == 0 ? 3 : 4);
 			}
 		}
@@ -443,52 +443,52 @@ namespace blitzllvm::runtime::gfx {
 		// Mode 5: color ends of 7 bits and alpha ends of 8 bits, with 2 bits for each pixel for the color and 2 bits for the alpha apart
 		// from each other. Good where the alpha changes in another way than the color.
 		static void bc7_mode5(const pixel* px, bc7_candidate& result) {
-			int lo[3];
-			int hi[3];
+			int32_t lo[3];
+			int32_t hi[3];
 			line_ends(px, 3, false, lo, hi);
-			int alo = 255;
-			int ahi = 0;
-			for (int i = 0; i < 16; i++) {
-				alo = std::min<int>(alo, px[i].c[3]);
-				ahi = std::max<int>(ahi, px[i].c[3]);
+			int32_t alo = 255;
+			int32_t ahi = 0;
+			for (int32_t i = 0; i < 16; i++) {
+				alo = std::min<int32_t>(alo, px[i].c[3]);
+				ahi = std::max<int32_t>(ahi, px[i].c[3]);
 			}
-			int quant[2][4];
-			int rec[2][4];
-			for (int k = 0; k < 3; k++) {
+			int32_t quant[2][4];
+			int32_t rec[2][4];
+			for (int32_t k = 0; k < 3; k++) {
 				bc7_quant(lo[k], -1, 7, quant[0][k]);
 				bc7_quant(hi[k], -1, 7, quant[1][k]);
 			}
 			bc7_quant(alo, -1, 8, quant[0][3]);
 			bc7_quant(ahi, -1, 8, quant[1][3]);
-			int total = 0;
-			int color_index[16];
-			int alpha_index[16];
+			int32_t total = 0;
+			int32_t color_index[16];
+			int32_t alpha_index[16];
 			auto reconstruct = [&]() {
-				for (int e = 0; e < 2; e++) {
-					for (int k = 0; k < 4; k++) {
+				for (int32_t e = 0; e < 2; e++) {
+					for (int32_t k = 0; k < 4; k++) {
 						rec[e][k] = bc7_recon(quant[e][k], -1, k == 3 ? 8 : 7);
 					}
 				}
 			};
 			reconstruct();
-			for (int i = 0; i < 16; i++) {
-				int e;
+			for (int32_t i = 0; i < 16; i++) {
+				int32_t e;
 				color_index[i] = bc7_index(px[i], rec[0], rec[1], bc7_weights2, 4, 0, 3, e);
 				total += e;
 				alpha_index[i] = bc7_index(px[i], rec[0], rec[1], bc7_weights2, 4, 3, 4, e);
 				total += e;
 			}
 			if (color_index[0] >= 2) {
-				for (int k = 0; k < 3; k++) {
+				for (int32_t k = 0; k < 3; k++) {
 					std::swap(quant[0][k], quant[1][k]);
 				}
-				for (int i = 0; i < 16; i++) {
+				for (int32_t i = 0; i < 16; i++) {
 					color_index[i] = 3 - color_index[i];
 				}
 			}
 			if (alpha_index[0] >= 2) {
 				std::swap(quant[0][3], quant[1][3]);
-				for (int i = 0; i < 16; i++) {
+				for (int32_t i = 0; i < 16; i++) {
 					alpha_index[i] = 3 - alpha_index[i];
 				}
 			}
@@ -497,56 +497,56 @@ namespace blitzllvm::runtime::gfx {
 			bit_writer w{result.data};
 			w.put(1 << 5, 6); // Mode 5.
 			w.put(0, 2); // No rotation.
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				w.put(uint32_t(quant[0][k]), 7);
 				w.put(uint32_t(quant[1][k]), 7);
 			}
 			w.put(uint32_t(quant[0][3]), 8);
 			w.put(uint32_t(quant[1][3]), 8);
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				w.put(uint32_t(color_index[i]), i == 0 ? 1 : 2);
 			}
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				w.put(uint32_t(alpha_index[i]), i == 0 ? 1 : 2);
 			}
 		}
 
 		// Mode 1 for opaque blocks: two subsets (one of 64 partitions), each with its own RGB ends of 6 bits and a shared lowest bit.
 		static void bc7_mode1(const pixel* px, bc7_candidate& result) {
-			for (int partition = 0; partition < 64; partition++) {
+			for (int32_t partition = 0; partition < 64; partition++) {
 				pixel subset_pixels[2][16];
-				int count[2] = {0, 0};
-				for (int i = 0; i < 16; i++) {
-					int s = (bc7_subsets2[partition] >> i) & 1;
+				int32_t count[2] = {0, 0};
+				for (int32_t i = 0; i < 16; i++) {
+					int32_t s = (bc7_subsets2[partition] >> i) & 1;
 					subset_pixels[s][count[s]++] = px[i];
 				}
 				if (!count[0] || !count[1]) {
 					continue;
 				}
-				int quant[2][2][3];
-				int pbit[2];
-				int rec[2][2][3];
-				for (int s = 0; s < 2; s++) {
+				int32_t quant[2][2][3];
+				int32_t pbit[2];
+				int32_t rec[2][2][3];
+				for (int32_t s = 0; s < 2; s++) {
 					// line_ends wants 16 pixels, so the missing ones repeat the first.
-					for (int i = count[s]; i < 16; i++) {
+					for (int32_t i = count[s]; i < 16; i++) {
 						subset_pixels[s][i] = subset_pixels[s][0];
 					}
-					int lo[4];
-					int hi[4];
+					int32_t lo[4];
+					int32_t hi[4];
 					line_ends(subset_pixels[s], 3, false, lo, hi);
-					int best_e = 1 << 30;
-					for (int p = 0; p < 2; p++) {
-						int q[2][3];
-						int err = 0;
-						for (int k = 0; k < 3; k++) {
+					int32_t best_e = 1 << 30;
+					for (int32_t p = 0; p < 2; p++) {
+						int32_t q[2][3];
+						int32_t err = 0;
+						for (int32_t k = 0; k < 3; k++) {
 							err += bc7_quant(lo[k], p, 6, q[0][k]);
 							err += bc7_quant(hi[k], p, 6, q[1][k]);
 						}
 						if (err < best_e) {
 							best_e = err;
 							pbit[s] = p;
-							for (int e = 0; e < 2; e++) {
-								for (int k = 0; k < 3; k++) {
+							for (int32_t e = 0; e < 2; e++) {
+								for (int32_t k = 0; k < 3; k++) {
 									quant[s][e][k] = q[e][k];
 									rec[s][e][k] = bc7_recon(q[e][k], p, 6);
 								}
@@ -554,13 +554,13 @@ namespace blitzllvm::runtime::gfx {
 						}
 					}
 				}
-				int index[16];
-				int total = 0;
-				for (int i = 0; i < 16 && total < result.error; i++) {
-					int s = (bc7_subsets2[partition] >> i) & 1;
-					int e;
-					int a[4] = {rec[s][0][0], rec[s][0][1], rec[s][0][2], 255};
-					int b[4] = {rec[s][1][0], rec[s][1][1], rec[s][1][2], 255};
+				int32_t index[16];
+				int32_t total = 0;
+				for (int32_t i = 0; i < 16 && total < result.error; i++) {
+					int32_t s = (bc7_subsets2[partition] >> i) & 1;
+					int32_t e;
+					int32_t a[4] = {rec[s][0][0], rec[s][0][1], rec[s][0][2], 255};
+					int32_t b[4] = {rec[s][1][0], rec[s][1][1], rec[s][1][2], 255};
 					index[i] = bc7_index(px[i], a, b, bc7_weights3, 8, 0, 3, e);
 					total += e;
 				}
@@ -568,13 +568,13 @@ namespace blitzllvm::runtime::gfx {
 					continue;
 				}
 				// The first pixel of each subset has one index bit less, so its index has to be below 4.
-				int anchor[2] = {0, bc7_anchor2[partition]};
-				for (int s = 0; s < 2; s++) {
+				int32_t anchor[2] = {0, bc7_anchor2[partition]};
+				for (int32_t s = 0; s < 2; s++) {
 					if (index[anchor[s]] >= 4) {
-						for (int k = 0; k < 3; k++) {
+						for (int32_t k = 0; k < 3; k++) {
 							std::swap(quant[s][0][k], quant[s][1][k]);
 						}
-						for (int i = 0; i < 16; i++) {
+						for (int32_t i = 0; i < 16; i++) {
 							if (((bc7_subsets2[partition] >> i) & 1) == s) {
 								index[i] = 7 - index[i];
 							}
@@ -586,7 +586,7 @@ namespace blitzllvm::runtime::gfx {
 				bit_writer w{result.data};
 				w.put(1 << 1, 2); // Mode 1.
 				w.put(uint32_t(partition), 6);
-				for (int k = 0; k < 3; k++) {
+				for (int32_t k = 0; k < 3; k++) {
 					w.put(uint32_t(quant[0][0][k]), 6);
 					w.put(uint32_t(quant[0][1][k]), 6);
 					w.put(uint32_t(quant[1][0][k]), 6);
@@ -594,7 +594,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				w.put(uint32_t(pbit[0]), 1);
 				w.put(uint32_t(pbit[1]), 1);
-				for (int i = 0; i < 16; i++) {
+				for (int32_t i = 0; i < 16; i++) {
 					w.put(uint32_t(index[i]), (i == anchor[0] || i == anchor[1]) ? 2 : 3);
 				}
 			}
@@ -610,7 +610,7 @@ namespace blitzllvm::runtime::gfx {
 				best = other;
 			}
 			bool opaque = true;
-			for (int i = 0; i < 16; i++) {
+			for (int32_t i = 0; i < 16; i++) {
 				opaque = opaque && px[i].c[3] == 255;
 			}
 			if (opaque && best.error > 0) {
@@ -701,7 +701,7 @@ namespace blitzllvm::runtime::gfx {
 					*dst++ = p[2], *dst++ = p[1], *dst++ = p[0];
 					break;
 				case dds_format::rgb565: {
-					int c[3] = {p[0], p[1], p[2]};
+					int32_t c[3] = {p[0], p[1], p[2]};
 					uint16_t v = to565(c);
 					*dst++ = uint8_t(v), *dst++ = uint8_t(v >> 8);
 					break;
@@ -728,7 +728,7 @@ namespace blitzllvm::runtime::gfx {
 					uint32_t y0 = std::min(2 * y, h - 1);
 					uint32_t y1 = std::min(2 * y + 1, h - 1);
 					for (uint32_t k = 0; k < 4; k++) {
-						int sum = src[(size_t(y0) * w + x0) * 4 + k] + src[(size_t(y0) * w + x1) * 4 + k] + src[(size_t(y1) * w + x0) * 4 + k] + src[(size_t(y1) * w + x1) * 4 + k];
+						int32_t sum = src[(size_t(y0) * w + x0) * 4 + k] + src[(size_t(y0) * w + x1) * 4 + k] + src[(size_t(y1) * w + x0) * 4 + k] + src[(size_t(y1) * w + x1) * 4 + k];
 						out[(size_t(y) * nw + x) * 4 + k] = uint8_t((sum + 2) / 4);
 					}
 				}
@@ -754,9 +754,9 @@ namespace blitzllvm::runtime::gfx {
 		// A DX10 header is needed for what the old header has no name for: sRGB, BC7 and two channels.
 		bool dx10 = options.srgb || f == dds_format::bc7 || f == dds_format::rg8;
 		bool block = dds_write::is_block(f);
-		int levels = 1;
+		int32_t levels = 1;
 		if (options.levels != 1) {
-			int full = 1;
+			int32_t full = 1;
 			for (uint32_t s = std::max(width, height); s > 1; s >>= 1) {
 				full++;
 			}
@@ -778,7 +778,7 @@ namespace blitzllvm::runtime::gfx {
 		dds_write::put32(out, uint32_t(block ? dds_write::level_bytes(f, width, height) : size_t(width) * dds_write::pixel_bytes(f)));
 		dds_write::put32(out, 0);
 		dds_write::put32(out, uint32_t(levels > 1 ? levels : 0));
-		for (int i = 0; i < 11; i++) {
+		for (int32_t i = 0; i < 11; i++) {
 			dds_write::put32(out, 0);
 		}
 		// The pixel format.
@@ -845,11 +845,11 @@ namespace blitzllvm::runtime::gfx {
 		dds_write::put32(out, pf_flags);
 		dds_write::put32(out, fourcc);
 		dds_write::put32(out, bits);
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			dds_write::put32(out, mask[i]);
 		}
 		dds_write::put32(out, 0x1000 | (levels > 1 ? 0x400008u : 0)); // DDSCAPS_TEXTURE, COMPLEX and MIPMAP
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			dds_write::put32(out, 0);
 		}
 		if (dx10) {
@@ -901,7 +901,7 @@ namespace blitzllvm::runtime::gfx {
 		std::vector<uint8_t> next;
 		uint32_t w = width;
 		uint32_t h = height;
-		for (int level = 0; level < levels; level++) {
+		for (int32_t level = 0; level < levels; level++) {
 			dds_write::encode_level(current.data(), w, h, f, punch, out);
 			if (level + 1 < levels) {
 				uint32_t nw;

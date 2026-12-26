@@ -23,7 +23,7 @@ using namespace blitzllvm::frontend::compiler_detail;
 namespace blitzllvm::frontend::compiler_debug {
 	static std::string md_string(std::string const & text) {
 		std::string out = "\"";
-		for (unsigned char c : text) {
+		for (uint8_t c : text) {
 			if ((c == '"') || (c == '\\') || (c < 0x20)) {
 				out += blitzllvm::frontend::format("\\%02X", c);
 			} else {
@@ -164,7 +164,7 @@ std::string blitzllvm::frontend::compiler::di_dim_type(type t, std::string const
 		member("Pitch", int32, 32, 64 + 32 * 4);
 	}
 	std::string name = blitzllvm::frontend::types::to_string(t);
-	name[0] = char(std::toupper((unsigned char)name[0]));
+	name[0] = char(std::toupper((uint8_t)name[0]));
 	if (t == type::STRING) {
 		name = "String";
 	} else if (t == type::STRUCT) {
@@ -193,7 +193,7 @@ std::string blitzllvm::frontend::compiler::di_type(type t, std::string const & s
 		break;
 	default: {
 		std::string name = blitzllvm::frontend::types::to_string(t);
-		name[0] = char(std::toupper((unsigned char)name[0]));
+		name[0] = char(std::toupper((uint8_t)name[0]));
 		if (t == type::FLOAT32) {
 			name = "Float";
 		}

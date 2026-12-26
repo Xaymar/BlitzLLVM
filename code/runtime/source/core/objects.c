@@ -14,6 +14,7 @@
 // Objects of Blitz types, handles, arrays and Data.
 
 #include <ctype.h>
+#include <inttypes.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -23,8 +24,8 @@
 #include "core/memory.h"
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
 #else
 	#include <unistd.h>
 #endif
@@ -748,9 +749,9 @@ const char* bb_data_string(const bb_data_item* table, int32_t count, int32_t* po
 // Says in the debug log how many objects there are. Strings are not counted, as many of them belong to the library.
 void bb_runtime_stats(void) {
 	char line[96];
-	snprintf(line, sizeof(line), "Active objects :%lld", (long long)bb_objects_live);
+	snprintf(line, sizeof(line), "Active objects :%" PRId64, bb_objects_live);
 	bb_log_text(line);
-	snprintf(line, sizeof(line), "Unreleased objs:%lld", (long long)bb_objects_deleted);
+	snprintf(line, sizeof(line), "Unreleased objs:%" PRId64, bb_objects_deleted);
 	bb_log_text(line);
 }
 

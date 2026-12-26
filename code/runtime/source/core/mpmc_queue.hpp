@@ -132,7 +132,7 @@ namespace blitzllvm::runtime {
 
 		private:
 		static constexpr uint32_t waiting = 0x80000000u; // In a turn: someone sleeps on it.
-		static constexpr int spins = 64; // Rounds of pause before sleeping: about as long as a wake-up costs.
+		static constexpr int32_t spins = 64; // Rounds of pause before sleeping: about as long as a wake-up costs.
 
 		struct alignas(64) slot {
 			std::atomic<uint32_t> turn{0};
@@ -149,7 +149,7 @@ namespace blitzllvm::runtime {
 		}
 
 		static void wait_for(slot& s, uint32_t turn) {
-			for (int round = 0;; round++) {
+			for (int32_t round = 0;; round++) {
 				uint32_t now = s.turn.load(std::memory_order_acquire);
 				if ((now & ~waiting) == turn) {
 					return;

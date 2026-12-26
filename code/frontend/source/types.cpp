@@ -344,7 +344,7 @@ bool blitzllvm::frontend::types::is_signed(blitzllvm::frontend::types::type type
 	}
 }
 
-unsigned blitzllvm::frontend::types::bits(blitzllvm::frontend::types::type type) {
+uint32_t blitzllvm::frontend::types::bits(blitzllvm::frontend::types::type type) {
 	switch (type) {
 	case type::INT8:
 	case type::UINT8:
@@ -393,7 +393,7 @@ bool blitzllvm::frontend::types::from_shape_name(std::string text, blitzllvm::fr
 	// `<number type>Vector<N>` or `<number type>Matrix<C>x<R>`, in any case: FloatVector4, Int8Vector3, DoubleMatrix4x4.
 	std::string key = text;
 	for (auto& c : key) {
-		c = char(std::tolower((unsigned char)c));
+		c = char(std::tolower((uint8_t)c));
 	}
 	size_t axes = 1;
 	auto kind = key.rfind("vector");
@@ -414,7 +414,7 @@ bool blitzllvm::frontend::types::from_shape_name(std::string text, blitzllvm::fr
 	size_t at = kind + len;
 	while (true) {
 		size_t end = at;
-		while ((end < text.size()) && std::isdigit((unsigned char)text[end])) {
+		while ((end < text.size()) && std::isdigit((uint8_t)text[end])) {
 			end++;
 		}
 		if ((end == at) || (end - at > 6)) {

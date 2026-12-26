@@ -19,8 +19,8 @@ extern "C" {
 }
 
 namespace blitzllvm::runtime::gui {
-	static int make(int kind, int style, int group, int x, int y, int w, int h, const char* what) {
-		int handle = create_gadget(kind, style, group, what);
+	static int32_t make(int32_t kind, int32_t style, int32_t group, int32_t x, int32_t y, int32_t w, int32_t h, const char* what) {
+		int32_t handle = create_gadget(kind, style, group, what);
 		gadget* g = gadget_of(handle);
 		g->shape = {x, y, w, h};
 		update_client(handle);
@@ -29,7 +29,7 @@ namespace blitzllvm::runtime::gui {
 		return handle;
 	}
 
-	int make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what) {
+	int32_t make_gadget(int32_t kind, int32_t style, int32_t group, int32_t x, int32_t y, int32_t w, int32_t h, const char* what) {
 		return make(kind, style, group, x, y, w, h, what);
 	}
 
@@ -46,13 +46,13 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	static void check_index(gadget* g, int index, int extra) {
-		if ((index < 0) || (index >= int(g->items.size) + extra)) {
+	static void check_index(gadget* g, int32_t index, int32_t extra) {
+		if ((index < 0) || (index >= int32_t(g->items.size) + extra)) {
 			gui_error("Gadget item list index out of range");
 		}
 	}
 
-	void select_item(int handle, int index, bool user) {
+	void select_item(int32_t handle, int32_t index, bool user) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -68,8 +68,8 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// The most that a slider can have as its value: the whole range, but not what is seen.
-	int slider_limit(gadget const & g) {
-		int limit = (g.range_visible <= 0) ? g.range_total - 1 : g.range_total - g.range_visible;
+	int32_t slider_limit(gadget const & g) {
+		int32_t limit = (g.range_visible <= 0) ? g.range_total - 1 : g.range_total - g.range_visible;
 		return limit < 0 ? 0 : limit;
 	}
 
@@ -86,13 +86,13 @@ extern "C" {
 	// Making gadgets
 	////////////////////////////////////////////////////////////////////////////////
 	int32_t bb_create_label(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int handle = make(K_LABEL, style, group, x, y, w, h, "CreateLabel");
+		int32_t handle = make(K_LABEL, style, group, x, y, w, h, "CreateLabel");
 		set_string(gadget_of(handle)->text, text);
 		return handle;
 	}
 
 	int32_t bb_create_button(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int handle = make(K_BUTTON, style, group, x, y, w, h, "CreateButton");
+		int32_t handle = make(K_BUTTON, style, group, x, y, w, h, "CreateButton");
 		set_string(gadget_of(handle)->text, text);
 		return handle;
 	}
@@ -138,11 +138,11 @@ extern "C" {
 		if (!image) {
 			gui_error("CreateToolBar: the icons could not be loaded.");
 		}
-		int handle = make(K_TOOLBAR, style, group, x, y, w, h, "CreateToolBar");
+		int32_t handle = make(K_TOOLBAR, style, group, x, y, w, h, "CreateToolBar");
 		// The strip belongs to the toolbar, and the blank icons are the spaces between its buttons.
 		gadget* g = gadget_of(handle);
 		g->strip = new_strip(image, count, size);
-		for (int i = 0; i < count; i++) {
+		for (int32_t i = 0; i < count; i++) {
 			bool space = (i < 256) && blank[i];
 			g->tool_blank.push(space ? 1 : 0);
 			if (!space) {
@@ -176,14 +176,14 @@ extern "C" {
 		gadget* g = need_kind(handle, K_SLIDER, "SetSliderRange");
 		g->range_visible = visible;
 		g->range_total = total;
-		int limit = slider_limit(*g);
+		int32_t limit = slider_limit(*g);
 		g->state = g->state > limit ? limit : g->state;
 		dirty();
 	}
 
 	void bb_set_slider_value(int32_t handle, int32_t value) {
 		gadget* g = need_kind(handle, K_SLIDER, "SetSliderValue");
-		int limit = slider_limit(*g);
+		int32_t limit = slider_limit(*g);
 		g->state = value < 0 ? 0 : (value > limit ? limit : value);
 		dirty();
 	}
@@ -230,8 +230,8 @@ extern "C" {
 	// asked for, and made again (with what was drawn gone) when the canvas has changed size since, by SetGadgetShape or by the layout
 	// following its window. The buffer keeps its handle as long as the size stays.
 	static void canvas_pictures(gadget* g) {
-		int w = g->shape.w > 0 ? g->shape.w : 1;
-		int h = g->shape.h > 0 ? g->shape.h : 1;
+		int32_t w = g->shape.w > 0 ? g->shape.w : 1;
+		int32_t h = g->shape.h > 0 ? g->shape.h : 1;
 		if (g->canvas_image && (g->canvas_size == int32_vector2_t{w, h})) {
 			return;
 		}
@@ -340,12 +340,12 @@ extern "C" {
 		dirty();
 	}
 
-	static void insert_item(gadget* g, int index, const char* text, int icon) {
+	static void insert_item(gadget* g, int32_t index, const char* text, int32_t icon) {
 		list_item item;
 		item.text = copy_string(text);
 		item.icon = has_icons(*g) ? icon : -1;
 		g->items.push(item);
-		for (int k = int(g->items.size) - 1; k > index; k--) {
+		for (int32_t k = int32_t(g->items.size) - 1; k > index; k--) {
 			g->items[uint32_t(k)] = g->items[uint32_t(k - 1)];
 		}
 		g->items[uint32_t(index)] = item;
@@ -354,13 +354,13 @@ extern "C" {
 	void bb_add_gadget_item(int32_t handle, const char* text, int32_t select, int32_t icon) {
 		gadget* g = need_gadget(handle, "AddGadgetItem");
 		need_list(g, "AddGadgetItem");
-		insert_item(g, int(g->items.size), text, icon);
+		insert_item(g, int32_t(g->items.size), text, icon);
 		// The first tab is the one that is shown.
 		if ((g->kind == K_TABBER) && (g->items.size == 1)) {
 			g->selected = 0;
 		}
 		if (select) {
-			select_item(handle, int(g->items.size) - 1, false);
+			select_item(handle, int32_t(g->items.size) - 1, false);
 		}
 		dirty();
 	}
@@ -400,7 +400,7 @@ extern "C" {
 			if (!g->items.size) {
 				g->selected = -1;
 			} else if (g->selected == index) {
-				g->selected = index >= int(g->items.size) ? int(g->items.size) - 1 : index;
+				g->selected = index >= int32_t(g->items.size) ? int32_t(g->items.size) - 1 : index;
 			} else if (g->selected > index) {
 				g->selected--;
 			}
@@ -451,9 +451,9 @@ extern "C" {
 	// the gadget keep working.
 	namespace blitzllvm::runtime::gui::widgets {
 		struct html_state {
-			int handle = 0;
+			int32_t handle = 0;
 			std::vector<std::string> history;
-			int position = -1;
+			int32_t position = -1;
 		};
 
 		static thread_local std::vector<html_state> html_views;
@@ -480,7 +480,7 @@ extern "C" {
 
 	int32_t bb_create_html_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
 		(void)style; // The style only changes how the browser reacts to the user.
-		int handle = blitzllvm::runtime::gui::make_gadget(blitzllvm::runtime::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
+		int32_t handle = blitzllvm::runtime::gui::make_gadget(blitzllvm::runtime::gui::K_LABEL, 3 /* the sunken frame of a label */, group, x, y, w, h, "CreateHtmlView");
 		for (auto it = html_views.begin(); it != html_views.end(); ++it) {
 			if (it->handle == handle) {
 				html_views.erase(it); // A freed gadget leaves its handle to the next one.
@@ -496,7 +496,7 @@ extern "C" {
 		html_state& view = html_of(handle, "HtmlViewGo");
 		view.history.resize(size_t(view.position + 1));
 		view.history.push_back(url ? url : "");
-		view.position = int(view.history.size()) - 1;
+		view.position = int32_t(view.history.size()) - 1;
 		html_show(view);
 		blitzllvm::runtime::gui::post_to(blitzllvm::runtime::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
 	}
@@ -516,7 +516,7 @@ extern "C" {
 
 	void bb_html_view_forward(int32_t handle) {
 		html_state& view = html_of(handle, "HtmlViewForward");
-		if (view.position + 1 < int(view.history.size())) {
+		if (view.position + 1 < int32_t(view.history.size())) {
 			view.position++;
 			html_show(view);
 		}

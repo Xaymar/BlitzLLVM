@@ -84,12 +84,12 @@ namespace blitzllvm::runtime::system::host {
 	}
 
 	// Shows a message with buttons, and says which was pressed: the index in the list, or -1 for none.
-	static int ask(const char* title, const char* text, bool serious, const char* const * labels, int count) {
+	static int32_t ask(const char* title, const char* text, bool serious, const char* const * labels, int32_t count) {
 #if defined(BB_TEST_HOOKS)
 		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> presses the n-th button (counting from 0) without showing anything, for the tests.
 		if (const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER")) {
 			tell_console(title, text);
-			int pressed = atoi(answer);
+			int32_t pressed = atoi(answer);
 			return ((pressed >= 0) && (pressed < count)) ? pressed : -1;
 		}
 #endif
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::system::host {
 			return -1;
 		}
 		SDL_MessageBoxButtonData buttons[3] = {};
-		for (int i = 0; i < count; i++) {
+		for (int32_t i = 0; i < count; i++) {
 			buttons[i].buttonID = i;
 			buttons[i].text = labels[i];
 			buttons[i].flags = (i == 0 ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0) | (i == count - 1 ? SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : 0);
@@ -111,7 +111,7 @@ namespace blitzllvm::runtime::system::host {
 		box.message = message;
 		box.numbuttons = count;
 		box.buttons = buttons;
-		int pressed = -1;
+		int32_t pressed = -1;
 		bool shown = SDL_ShowMessageBox(&box, &pressed);
 		bb_free(message);
 		return shown ? pressed : -1;
@@ -138,14 +138,14 @@ extern "C" {
 	// a window.
 	int32_t bb_proceed(const char* text, int32_t serious) {
 		static const char* const labels[] = {"Yes", "No", "Cancel"};
-		int pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels, 3);
+		int32_t pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels, 3);
 		return pressed == 0 ? 1 : (pressed == 1 ? 0 : -1);
 	}
 
 	// Host (2), join (1) or neither (0), for StartNetGame.
 	int32_t bb_ask_net_game(void) {
 		static const char* const labels[] = {"Host", "Join", "Cancel"};
-		int pressed = ask("Multiplayer", "Host a game, or join one?", false, labels, 3);
+		int32_t pressed = ask("Multiplayer", "Host a game, or join one?", false, labels, 3);
 		return pressed == 0 ? 2 : (pressed == 1 ? 1 : 0);
 	}
 
@@ -159,7 +159,7 @@ extern "C" {
 		if (!bb_is_debug() || !can_ask()) {
 			return;
 		}
-		auto const * image = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
+		auto const * image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
 		auto const * dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
 		auto const * nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
 		if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
@@ -181,17 +181,17 @@ extern "C" {
 #if defined(_WIN32)
 			HANDLE system = nullptr;
 #else
-			int system = -1;
+			int32_t system = -1;
 #endif
 			bool done = false;
-			int refs = 1;
+			int32_t refs = 1;
 		};
 
 		static pipe_end* pipe_end_new(
 #if defined(_WIN32)
 			HANDLE system
 #else
-			int system
+			int32_t system
 #endif
 		) {
 			pipe_end* end = new pipe_end();
@@ -220,7 +220,7 @@ extern "C" {
 #else
 			pid_t pid = -1; // The program itself: the shell runs it with exec where it can (see shell_line).
 			bool ended = false; // Waited for, so the exit code is known and the pid is free again.
-			int status = -1; // The exit code, or 128 and the signal that ended it, once ended.
+			int32_t status = -1; // The exit code, or 128 and the signal that ended it, once ended.
 #endif
 		};
 
@@ -291,7 +291,7 @@ extern "C" {
 		}
 
 		static int32_t pipe_end_available(pipe_end* end) {
-			int waiting = 0;
+			int32_t waiting = 0;
 			if (end->done || (ioctl(end->system, FIONREAD, &waiting) < 0)) {
 				return 0;
 			}
@@ -310,7 +310,7 @@ extern "C" {
 			pollfd fd = {end->system, POLLIN, 0};
 			if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR))) {
 				// Readable with nothing in it is the end of the file.
-				int waiting = 0;
+				int32_t waiting = 0;
 				if ((ioctl(end->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
 					end->done = true;
 				}
@@ -391,7 +391,7 @@ extern "C" {
 
 		static void process_reap_orphans() {
 			for (size_t i = 0; i < process_orphans.size();) {
-				int status = 0;
+				int32_t status = 0;
 				pid_t result = waitpid(process_orphans[i], &status, WNOHANG);
 				if ((result == process_orphans[i]) || ((result < 0) && (errno != EINTR))) {
 					process_orphans[i] = process_orphans.back();
@@ -406,7 +406,7 @@ extern "C" {
 		// ExecFile and others that wait for their own programs are not disturbed.
 		static bool process_reap(process_pipes* pipes, bool wait) {
 			while (!pipes->ended) {
-				int status = 0;
+				int32_t status = 0;
 				pid_t result = waitpid(pipes->pid, &status, wait ? 0 : WNOHANG);
 				if (result == 0) {
 					return false;
@@ -544,7 +544,7 @@ extern "C" {
 		// BLITZLLVM_PARENT_PID and watches it with kqueue, ending itself with SIGTERM when the parent is gone.
 		static void* process_watch_parent(void* data) {
 			pid_t parent = pid_t(intptr_t(data));
-			int queue = kqueue();
+			int32_t queue = kqueue();
 			struct kevent change;
 			EV_SET(&change, parent, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, nullptr);
 			if ((queue < 0) || (kevent(queue, &change, 1, nullptr, 0, nullptr) < 0)) {
@@ -686,8 +686,8 @@ extern "C" {
 			delete pipes;
 			return 0;
 		}
-		int to_program[2];
-		int from_program[2];
+		int32_t to_program[2];
+		int32_t from_program[2];
 		if (pipe(to_program) < 0) {
 			delete pipes;
 			return 0;
@@ -699,7 +699,7 @@ extern "C" {
 			return 0;
 		}
 		bool separate = (flags & process_separate_errors) != 0;
-		int errors_from_program[2] = {-1, -1};
+		int32_t errors_from_program[2] = {-1, -1};
 		if (separate && (pipe(errors_from_program) < 0)) {
 			close(to_program[0]);
 			close(to_program[1]);
@@ -727,7 +727,7 @@ extern "C" {
 		std::vector<char*> environment;
 		char parent_variable[48];
 		if (tied) {
-			snprintf(parent_variable, sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int(parent));
+			snprintf(parent_variable, sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int32_t(parent));
 			for (char** variable = environ; *variable; variable++) {
 				if (strncmp(*variable, "BLITZLLVM_PARENT_PID=", 21) != 0) {
 					environment.push_back(*variable);
@@ -966,7 +966,7 @@ extern "C" {
 #if defined(_WIN32)
 			HANDLE system = nullptr; // nullptr where there is none (a GUI program started without them): reads end, writes vanish.
 #else
-			int system = -1;
+			int32_t system = -1;
 #endif
 			bool done = false;
 		};
@@ -1067,7 +1067,7 @@ extern "C" {
 			return sent;
 		}
 
-		static void std_open(std_stream* state, int which) {
+		static void std_open(std_stream* state, int32_t which) {
 			static const DWORD ids[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
 			HANDLE h = GetStdHandle(ids[which]);
 			state->system = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
@@ -1075,7 +1075,7 @@ extern "C" {
 #else
 		static int32_t std_available(bb_stream* stream) {
 			std_stream* state = static_cast<std_stream*>(stream->user);
-			int waiting = 0;
+			int32_t waiting = 0;
 			if (state->done || (state->system < 0) || (ioctl(state->system, FIONREAD, &waiting) < 0)) {
 				return 0;
 			}
@@ -1093,7 +1093,7 @@ extern "C" {
 			}
 			pollfd fd = {state->system, POLLIN, 0};
 			if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL))) {
-				int waiting = 0;
+				int32_t waiting = 0;
 				if ((fd.revents & POLLNVAL) || (ioctl(state->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
 					state->done = true;
 				}
@@ -1137,7 +1137,7 @@ extern "C" {
 			return sent;
 		}
 
-		static void std_open(std_stream* state, int which) {
+		static void std_open(std_stream* state, int32_t which) {
 			state->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
 			if (which != 0) {
 				// Writing when nobody reads any more is a short write, and not the end of the program.
@@ -1148,7 +1148,7 @@ extern "C" {
 
 		// Every open gives a new stream; closing it leaves the system's handle open, so that Print, Input, DebugLog and
 		// the other streams on it still work.
-		static int32_t std_get(int which) {
+		static int32_t std_get(int32_t which) {
 			std_stream* state = &std_streams[which];
 			std_open(state, which);
 			state->done = false;
@@ -1201,7 +1201,7 @@ extern "C" {
 		bb_log_text("Object type                   Count");
 		for (const row& r : rows) {
 			char line[96];
-			snprintf(line, sizeof(line), "%-28s %d", r.name, int(r.count));
+			snprintf(line, sizeof(line), "%-28s %d", r.name, int32_t(r.count));
 			bb_log_text(line);
 		}
 	}

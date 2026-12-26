@@ -27,15 +27,15 @@ namespace blitzllvm::runtime::gfx {
 	struct font_entry {
 		bool used = false;
 		char* name = nullptr;
-		int height = 8;
-		int style = 0; // 1 bold, 2 italic, 4 underline
+		int32_t height = 8;
+		int32_t style = 0; // 1 bold, 2 italic, 4 underline
 		ttf_font* ttf = nullptr;
-		int fallback = 0; // SetFontFallback: the font that the characters this one lacks come from.
+		int32_t fallback = 0; // SetFontFallback: the font that the characters this one lacks come from.
 	};
 
 	static blitzllvm::runtime::buffer<font_entry> font_table;
 
-	static font_entry* font_of(int handle) {
+	static font_entry* font_of(int32_t handle) {
 		if ((handle < 1) || (uint32_t(handle) > font_table.size) || !font_table[uint32_t(handle) - 1].used) {
 			return nullptr;
 		}
@@ -50,18 +50,18 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The height of a line of the font that text is drawn with, and the width of its widest character.
-	static int current_height() {
+	static int32_t current_height() {
 		font_entry* f = font_of(g.draw2d.font);
-		return (f && f->ttf) ? ttf_height(f->ttf) : int(BB_FONT_HEIGHT * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_height(f->ttf) : int32_t(BB_FONT_HEIGHT * font_scale() + 0.5f);
 	}
 
-	static int current_width() {
+	static int32_t current_width() {
 		font_entry* f = font_of(g.draw2d.font);
-		return (f && f->ttf) ? ttf_width(f->ttf) : int(BB_FONT_WIDTH * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_width(f->ttf) : int32_t(BB_FONT_WIDTH * font_scale() + 0.5f);
 	}
 
 	// The two triangles of a character of the built-in font, c being its Windows-1252 byte, scale times as big as its cell.
-	static void glyph_vertices(vertex* v, float x, float y, int c, float scale) {
+	static void glyph_vertices(vertex* v, float x, float y, int32_t c, float scale) {
 		float atlas_w = float(font_columns * BB_FONT_WIDTH);
 		float atlas_h = float(font_rows * BB_FONT_HEIGHT);
 		float u0 = 0;
@@ -126,11 +126,11 @@ extern "C" {
 		if (!target.image) {
 			return;
 		}
-		int cx1 = target.area.w - 1;
-		int cy1 = target.area.h - 1;
+		int32_t cx1 = target.area.w - 1;
+		int32_t cy1 = target.area.h - 1;
 		for (;;) {
-			int clip0 = 0;
-			int clip1 = 0;
+			int32_t clip0 = 0;
+			int32_t clip1 = 0;
 			if (y1 > cy1)
 				clip0 |= 1;
 			else if (y1 < 0)
@@ -152,60 +152,60 @@ extern "C" {
 			if ((clip0 & clip1) != 0)
 				return;
 			if (clip0 & 1) {
-				x1 = x1 + int(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
+				x1 = x1 + int32_t(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
 				y1 = cy1;
 				continue;
 			}
 			if (clip0 & 2) {
-				x1 = x1 + int(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
+				x1 = x1 + int32_t(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
 				y1 = 0;
 				continue;
 			}
 			if (clip0 & 4) {
-				y1 = y1 + int(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
+				y1 = y1 + int32_t(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
 				x1 = cx1;
 				continue;
 			}
 			if (clip0 & 8) {
-				y1 = y1 + int(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
+				y1 = y1 + int32_t(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
 				x1 = 0;
 				continue;
 			}
 			if (clip1 & 1) {
-				x2 = x1 + int(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
+				x2 = x1 + int32_t(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
 				y2 = cy1;
 				continue;
 			}
 			if (clip1 & 2) {
-				x2 = x1 + int(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
+				x2 = x1 + int32_t(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
 				y2 = 0;
 				continue;
 			}
 			if (clip1 & 4) {
-				y2 = y1 + int(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
+				y2 = y1 + int32_t(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
 				x2 = cx1;
 				continue;
 			}
 			if (clip1 & 8) {
-				y2 = y1 + int(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
+				y2 = y1 + int32_t(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
 				x2 = 0;
 				continue;
 			}
 		}
-		int dx = x2 - x1;
-		int dy = y2 - y1;
+		int32_t dx = x2 - x1;
+		int32_t dy = y2 - y1;
 		if ((dx | dy) == 0) {
 			add_rect(float(x1), float(y1), 1, 1);
 			return;
 		}
-		int sx = dx >= 0 ? 1 : -1;
-		int ax = dx >= 0 ? dx : -dx;
-		int sy = dy >= 0 ? 1 : -1;
-		int ay = dy >= 0 ? dy : -dy;
+		int32_t sx = dx >= 0 ? 1 : -1;
+		int32_t ax = dx >= 0 ? dx : -dx;
+		int32_t sy = dy >= 0 ? 1 : -1;
+		int32_t ay = dy >= 0 ? dy : -dy;
 		if (ax > ay) {
-			int ddf = -ax;
-			int sadj = ax + ax;
-			int padj = ay + ay;
+			int32_t ddf = -ax;
+			int32_t sadj = ax + ax;
+			int32_t padj = ay + ay;
 			while (ax-- >= 0) {
 				add_rect(float(x1), float(y1), 1, 1);
 				x1 += sx;
@@ -216,9 +216,9 @@ extern "C" {
 				}
 			}
 		} else {
-			int ddf = -ay;
-			int sadj = ay + ay;
-			int padj = ax + ax;
+			int32_t ddf = -ay;
+			int32_t sadj = ay + ay;
+			int32_t padj = ax + ax;
 			while (ay-- >= 0) {
 				add_rect(float(x1), float(y1), 1, 1);
 				y1 += sy;
@@ -255,14 +255,14 @@ extern "C" {
 		float cy = float(y) + float(h) / 2;
 		float rx = float(w) / 2;
 		float ry = float(h) / 2;
-		int segments = int(ceilf((rx + ry) * 1.5f));
+		int32_t segments = int32_t(ceilf((rx + ry) * 1.5f));
 		if (segments < 12) {
 			segments = 12;
 		}
 		const float tau = 6.28318530717958647692f;
 		if (solid) {
 			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, uint32_t(segments) * 3);
-			for (int i = 0; i < segments; i++) {
+			for (int32_t i = 0; i < segments; i++) {
 				float a0 = tau * float(i) / float(segments);
 				float a1 = tau * float(i + 1) / float(segments);
 				set_vertex(v[i * 3 + 0], cx, cy, 0.5f, 0.5f);
@@ -271,7 +271,7 @@ extern "C" {
 			}
 		} else {
 			vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, uint32_t(segments) * 2);
-			for (int i = 0; i < segments; i++) {
+			for (int32_t i = 0; i < segments; i++) {
 				float a0 = tau * float(i) / float(segments);
 				float a1 = tau * float(i + 1) / float(segments);
 				set_vertex(v[i * 2 + 0], cx + cosf(a0) * (rx - 0.5f), cy + sinf(a0) * (ry - 0.5f), 0.5f, 0.5f);
@@ -290,7 +290,7 @@ extern "C" {
 		return n;
 	}
 
-	static int next_glyph(const char* s, size_t length, size_t* at) {
+	static int32_t next_glyph(const char* s, size_t length, size_t* at) {
 		size_t used = 1;
 		uint32_t c = bb_text_decode(s + *at, length - *at, &used);
 		*at += used;
@@ -386,15 +386,15 @@ extern "C" {
 	static ttf_font* gui_ttf_scaled(int32_t font, float scale) {
 		struct scaled_font {
 			char* name = nullptr;
-			int height = 0;
-			int style = 0;
+			int32_t height = 0;
+			int32_t style = 0;
 			ttf_font* ttf = nullptr;
 		};
 
 		static blitzllvm::runtime::buffer<scaled_font> scaled;
 		const char* name = "Tahoma";
-		int height = 12;
-		int style = 0;
+		int32_t height = 12;
+		int32_t style = 0;
 		if (font_entry* f = font_of(font)) {
 			if (!f->ttf) {
 				return nullptr; // A font that the system has not is the bitmap font at every scale.
@@ -403,7 +403,7 @@ extern "C" {
 			height = f->height;
 			style = f->style;
 		}
-		height = int(lroundf(float(height) * scale));
+		height = int32_t(lroundf(float(height) * scale));
 		height = height < 1 ? 1 : height;
 		for (uint32_t i = 0; i < scaled.size; i++) {
 			if ((scaled[i].height == height) && (scaled[i].style == style) && !strcmp(scaled[i].name, name)) {
@@ -602,8 +602,8 @@ extern "C" {
 			return;
 		}
 		target_ref target = resolve_target(g.target);
-		int x1 = x + w;
-		int y1 = y + h;
+		int32_t x1 = x + w;
+		int32_t y1 = y + h;
 		x = x < 0 ? 0 : x;
 		y = y < 0 ? 0 : y;
 		x1 = x1 > target.area.w ? target.area.w : x1;
@@ -617,8 +617,8 @@ extern "C" {
 			return;
 		}
 		gpu_image& front = g.buffers[0];
-		int w = front.width ? int(front.width) : int(g.width);
-		int h = front.height ? int(front.height) : int(g.height);
+		int32_t w = front.width ? int32_t(front.width) : int32_t(g.width);
+		int32_t h = front.height ? int32_t(front.height) : int32_t(g.height);
 		g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
 	}
 
@@ -626,7 +626,7 @@ extern "C" {
 		// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
 		// it back when they are done.
 		struct front_drawing {
-			int target;
+			int32_t target;
 			int32_vector2_t origin;
 			int32_rect_t view;
 			std::array<uint8_t, 3> color;
@@ -658,13 +658,13 @@ extern "C" {
 		if (!active() || g.offscreen) {
 			return 0;
 		}
-		int height = current_height();
+		int32_t height = current_height();
 		gpu_image& front = g.buffers[0];
-		int width = int(front.width);
-		int screen = int(front.height);
+		int32_t width = int32_t(front.width);
+		int32_t screen = int32_t(front.height);
 
 		front_drawing drawing;
-		int scroll = g.draw2d.cursor.y + height - screen;
+		int32_t scroll = g.draw2d.cursor.y + height - screen;
 		if (scroll > 0) {
 			g.draw2d.cursor.y = screen - height;
 			bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
@@ -692,20 +692,20 @@ extern "C" {
 		}
 		bb_screen_print(prompt, 0);
 
-		constexpr int capacity = 1024;
-		int height = current_height();
-		int width = int(g.buffers[0].width);
-		int x = g.draw2d.cursor.x;
-		int y = g.draw2d.cursor.y;
+		constexpr int32_t capacity = 1024;
+		int32_t height = current_height();
+		int32_t width = int32_t(g.buffers[0].width);
+		int32_t x = g.draw2d.cursor.x;
+		int32_t y = g.draw2d.cursor.y;
 
 		// What is behind the line is kept, so that it can be put back whenever the line changes.
-		int behind = bb_create_image(width, height, 1);
+		int32_t behind = bb_create_image(width, height, 1);
 		bb_copy_rect(0, y, width, height, 0, 0, front_buffer, bb_image_buffer(behind, 0));
 
 		char line[capacity + 1] = {};
-		int length = 0;
-		int cursor = 0;
-		int phase = -1;
+		int32_t length = 0;
+		int32_t cursor = 0;
+		int32_t phase = -1;
 		Uint64 start = SDL_GetTicks();
 		bool changed = true;
 		bool done = false;
@@ -716,7 +716,7 @@ extern "C" {
 			Uint64 now = SDL_GetTicks();
 
 			// The codes are the ones GetKey gives: 1 Home, 2 End, 4 Delete, 30 Right and 31 Left, the rest edits as typed.
-			while (int key = bb_get_key()) {
+			while (int32_t key = bb_get_key()) {
 				changed = true;
 				if (key == 13) {
 					done = true;
@@ -749,7 +749,7 @@ extern "C" {
 				}
 			}
 
-			int blink = int(((now - start) / 320) & 1);
+			int32_t blink = int32_t(((now - start) / 320) & 1);
 			if (!changed && (blink == phase)) {
 				SDL_Delay(5);
 				continue;
@@ -762,7 +762,7 @@ extern "C" {
 			if (!blink && !done) {
 				char under = line[cursor];
 				line[cursor] = 0;
-				int cx = x + bb_string_width(line);
+				int32_t cx = x + bb_string_width(line);
 				line[cursor] = under;
 				for (uint32_t c = 0; c < 3; c++) {
 					g.draw2d.color[c] = uint8_t(g.draw2d.clscolor[c] ^ 0xFF);

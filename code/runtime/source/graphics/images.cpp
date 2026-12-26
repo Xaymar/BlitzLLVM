@@ -92,7 +92,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// How many channels a format of is_ex_format has, and how each is stored: 1 = byte from 0 to 1, 2 = 16 bits from 0 to 1, 3 = half float, 4 = float.
-	static void ex_layout(blitzllvm::runtime::rhi::format format, int& channels, int& kind) {
+	static void ex_layout(blitzllvm::runtime::rhi::format format, int32_t& channels, int32_t& kind) {
 		switch (format) {
 		case blitzllvm::runtime::rhi::format::rgba32f:
 			channels = 4, kind = 4;
@@ -131,12 +131,12 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float (&rgba)[4]) {
-		int channels;
-		int kind;
+		int32_t channels;
+		int32_t kind;
 		ex_layout(format, channels, kind);
 		rgba[0] = rgba[1] = rgba[2] = 0.0f;
 		rgba[3] = 1.0f;
-		for (int c = 0; c < channels; c++) {
+		for (int32_t c = 0; c < channels; c++) {
 			if (kind == 4) {
 				memcpy(&rgba[c], texel + c * 4, 4);
 			} else if (kind == 3) {
@@ -154,10 +154,10 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void float4_to_texel(blitzllvm::runtime::rhi::format format, const float (&rgba)[4], uint8_t* texel) {
-		int channels;
-		int kind;
+		int32_t channels;
+		int32_t kind;
 		ex_layout(format, channels, kind);
-		for (int c = 0; c < channels; c++) {
+		for (int32_t c = 0; c < channels; c++) {
 			float v = rgba[c];
 			if (kind == 4) {
 				memcpy(texel + c * 4, &v, 4);
@@ -224,10 +224,10 @@ namespace blitzllvm::runtime::gfx {
 
 	// Copies the pixels of a rectangle of an image into new memory, as RGBA.
 	// Headless: the rectangle of the pixels in memory, row by row. They are RGBA8, which is what both native and not native are then.
-	static void cpu_rect(gpu_image& img, int x, int y, int w, int h, uint32_t layer, uint8_t* pixels, bool store) {
+	static void cpu_rect(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t layer, uint8_t* pixels, bool store) {
 		size_t row = size_t(w) * 4;
 		uint8_t* first = img.cpu + ((size_t(layer) * img.height + size_t(y)) * img.width + size_t(x)) * 4;
-		for (int r = 0; r < h; r++) {
+		for (int32_t r = 0; r < h; r++) {
 			uint8_t* at = first + size_t(r) * img.width * 4;
 			if (store) {
 				memcpy(at, pixels + size_t(r) * row, row);
@@ -237,7 +237,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native, uint32_t layer, uint32_t level) {
+	uint8_t* read_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, bool native, uint32_t layer, uint32_t level) {
 		if (img.cpu) {
 			uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(w) * size_t(h) * 4));
 			cpu_rect(img, x, y, w, h, layer, out, false);
@@ -306,7 +306,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// What the program wrote is part of the recipe of the image, so that the image has it again after the device was lost.
-	static void remember_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer) {
+	static void remember_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba, bool native, uint32_t layer) {
 		if (!img.recipe || native || (&img == &g.buffers[0]) || (&img == &g.buffers[1]) || (img.format != blitzllvm::runtime::rhi::format::rgba8 && img.format != blitzllvm::runtime::rhi::format::rgba8_srgb)) {
 			return;
 		}
@@ -325,7 +325,7 @@ namespace blitzllvm::runtime::gfx {
 				size_t layer_bytes = size_t(recipe.width) * recipe.height * 4;
 				recipe.data.resize(layer_bytes * recipe.layers);
 				for (uint32_t each = 0; each < recipe.layers; each++) {
-					uint8_t* current = read_pixels(img, 0, 0, int(recipe.width), int(recipe.height), false, each);
+					uint8_t* current = read_pixels(img, 0, 0, int32_t(recipe.width), int32_t(recipe.height), false, each);
 					memcpy(recipe.data.data() + layer_bytes * each, current, layer_bytes);
 					bb_free(current);
 				}
@@ -342,7 +342,7 @@ namespace blitzllvm::runtime::gfx {
 			recipe.srgb = img.srgb;
 			recipe.data.assign(size_t(recipe.width) * recipe.height * 4 * recipe.layers, 0);
 		}
-		for (int row = 0; row < h; row++) {
+		for (int32_t row = 0; row < h; row++) {
 			memcpy(recipe.data.data() + (size_t(recipe.width) * recipe.height * layer + size_t(y + row) * recipe.width + size_t(x)) * 4, rgba + size_t(row) * size_t(w) * 4, size_t(w) * 4);
 		}
 	}
@@ -355,7 +355,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Puts the pixels into a new staging buffer in the format of the image.
-	static rhi::gpu_buffer stage_pixels(gpu_image& img, int w, int h, const uint8_t* rgba, bool native) {
+	static rhi::gpu_buffer stage_pixels(gpu_image& img, int32_t w, int32_t h, const uint8_t* rgba, bool native) {
 		uint64_t size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
 		rhi::gpu_buffer staging;
 		rhi::create_buffer(staging, size, rhi::transfer_source, rhi::memory::mapped);
@@ -397,7 +397,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The other way around.
-	void write_pixels(gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, bool remember, uint32_t layer, uint32_t level) {
+	void write_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba, bool native, bool remember, uint32_t layer, uint32_t level) {
 		image_generation++;
 		if (img.cpu) {
 			cpu_rect(img, x, y, w, h, layer, const_cast<uint8_t*>(rgba), true);
@@ -429,7 +429,7 @@ namespace blitzllvm::runtime::gfx {
 
 	blitzllvm::runtime::buffer<upload_record> uploads;
 
-	void queue_pixels(int buffer, gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level) {
+	void queue_pixels(int32_t buffer, gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level) {
 		if (img.cpu || !img.image) {
 			write_pixels(img, x, y, w, h, rgba, native, true, layer, level);
 			return;
@@ -484,7 +484,7 @@ namespace blitzllvm::runtime::gfx {
 		return int32_t(image_table.size);
 	}
 
-	int make_internal_image(int width, int height, const uint8_t* rgba) {
+	int32_t make_internal_image(int32_t width, int32_t height, const uint8_t* rgba) {
 		image_entry entry;
 		entry.used = true;
 		entry.internal = true;
@@ -494,13 +494,13 @@ namespace blitzllvm::runtime::gfx {
 		return add_image(entry);
 	}
 
-	void free_internal_image(int handle) {
+	void free_internal_image(int32_t handle) {
 		if (image_entry* e = image_of(handle)) {
 			free_image(*e);
 		}
 	}
 
-	void write_internal_image(int handle, int x, int y, int w, int h, const uint8_t* rgba) {
+	void write_internal_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* rgba) {
 		image_entry* e = image_of(handle);
 		if (e && active()) {
 			write_pixels(e->image, x, y, w, h, rgba);
@@ -518,7 +518,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Uploads the pixels (RGBA, the whole sheet) as a new image with the given frames.
-	static int32_t make_image(int sheet_w, int sheet_h, int frame_w, int frame_h, int frames, int first, const uint8_t* pixels, picture const * compressed = nullptr) {
+	static int32_t make_image(int32_t sheet_w, int32_t sheet_h, int32_t frame_w, int32_t frame_h, int32_t frames, int32_t first, const uint8_t* pixels, picture const * compressed = nullptr) {
 		image_entry entry;
 		entry.used = true;
 		entry.frames = frames;
@@ -545,7 +545,7 @@ namespace blitzllvm::runtime::gfx {
 		return add_image(entry);
 	}
 
-	static uint8_t* picture_pixels(picture& source, int& width, int& height) {
+	static uint8_t* picture_pixels(picture& source, int32_t& width, int32_t& height) {
 		SDL_Surface* loaded = picture_surface(source);
 		if (!loaded) {
 			return nullptr;
@@ -558,14 +558,14 @@ namespace blitzllvm::runtime::gfx {
 		width = rgba->w;
 		height = rgba->h;
 		uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(width) * size_t(height) * 4));
-		for (int y = 0; y < height; y++) {
+		for (int32_t y = 0; y < height; y++) {
 			memcpy(out + size_t(y) * size_t(width) * 4, static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch), size_t(width) * 4);
 		}
 		SDL_DestroySurface(rgba);
 		return out;
 	}
 
-	static uint8_t* load_pixels(const char* file, int& width, int& height) {
+	static uint8_t* load_pixels(const char* file, int32_t& width, int32_t& height) {
 		picture source;
 		if (!file || !load_picture(file, source)) {
 			return nullptr;
@@ -587,8 +587,8 @@ namespace blitzllvm::runtime::gfx {
 		bool block_ok[7] = {};
 		picture blocks;
 		uint8_t* pixels = nullptr;
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 
 		~image_job() override {
 			bb_unmap_file(&file);
@@ -602,7 +602,7 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 			bb_unmap_file(&file);
-			if (source.blocks && (source.block != block_format::bc5) && block_ok[int(source.block)]) {
+			if (source.blocks && (source.block != block_format::bc5) && block_ok[int32_t(source.block)]) {
 				w = source.width;
 				h = source.height;
 				blocks = source;
@@ -640,7 +640,7 @@ namespace blitzllvm::runtime::gfx {
 		delete job;
 	}
 
-	bool image_is_ready(int handle) {
+	bool image_is_ready(int32_t handle) {
 		if ((handle < 1) || (uint32_t(handle) > image_table.size) || !image_table[uint32_t(handle) - 1].used) {
 			return false;
 		}
@@ -655,7 +655,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Draws a part of a frame, with its top left corner at the destination.
-	static void draw_part(image_entry* e, int32_t handle, int dx, int dy, int rx, int ry, int rw, int rh, int frame, bool masked, int dw = 0, int dh = 0) {
+	static void draw_part(image_entry* e, int32_t handle, int32_t dx, int32_t dy, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame, bool masked, int32_t dw = 0, int32_t dh = 0) {
 		if (!active()) {
 			return;
 		}
@@ -683,8 +683,8 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 
-		int cx;
-		int cy;
+		int32_t cx;
+		int32_t cy;
 		frame_position(*e, frame, cx, cy);
 		float u0 = float(cx + rx) / float(e->sheet_size.x);
 		float v0 = float(cy + ry) / float(e->sheet_size.y);
@@ -712,7 +712,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// DrawMovie: the picture of a movie, which is an image, stretched to a rectangle of the screen. Nothing of it is see-through.
-	void draw_stretched(int32_t handle, int x, int y, int w, int h) {
+	void draw_stretched(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
 		image_entry* e = image_of(handle);
 		if (!e || !active() || (w <= 0) || (h <= 0)) {
 			return;
@@ -758,13 +758,13 @@ namespace blitzllvm::runtime::gfx {
 
 namespace blitzllvm::runtime::gfx {
 	// A black picture, which is what is masked by default.
-	static int32_t blank_image(int width, int height, int frames, bool internal) {
+	static int32_t blank_image(int32_t width, int32_t height, int32_t frames, bool internal) {
 		size_t sheet_w = size_t(width) * size_t(frames);
 		uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(sheet_w * size_t(height), 4));
 		for (size_t i = 0; i < sheet_w * size_t(height); i++) {
 			pixels[i * 4 + 3] = 255;
 		}
-		int32_t handle = make_image(int(sheet_w), height, width, height, frames, 0, pixels);
+		int32_t handle = make_image(int32_t(sheet_w), height, width, height, frames, 0, pixels);
 		bb_free(pixels);
 		if (internal) {
 			image_of(handle)->internal = true;
@@ -772,7 +772,7 @@ namespace blitzllvm::runtime::gfx {
 		return handle;
 	}
 
-	int make_internal_target(int width, int height) {
+	int32_t make_internal_target(int32_t width, int32_t height) {
 		return blank_image(width > 0 ? width : 1, height > 0 ? height : 1, 1, true);
 	}
 
@@ -780,15 +780,15 @@ namespace blitzllvm::runtime::gfx {
 	// added (the same texture, frame and level gets the same one again), like the numbers of the first levels, which also outlive
 	// their texture.
 	struct level_buffer {
-		int texture;
-		int frame;
+		int32_t texture;
+		int32_t frame;
 		uint32_t level;
 	};
 
 	static std::vector<level_buffer> level_buffers;
 	static constexpr size_t max_level_buffers = size_t(0x7FFFFFFF - texture_level_buffer_base);
 
-	bool texture_buffer_of(int buffer, texture_buffer_parts& parts) {
+	bool texture_buffer_of(int32_t buffer, texture_buffer_parts& parts) {
 		if (buffer >= texture_level_buffer_base) {
 			size_t index = size_t(buffer - texture_level_buffer_base);
 			if (index >= level_buffers.size()) {
@@ -808,12 +808,12 @@ namespace blitzllvm::runtime::gfx {
 		return false;
 	}
 
-	int texture_of_buffer(int buffer) {
+	int32_t texture_of_buffer(int32_t buffer) {
 		texture_buffer_parts parts;
 		return texture_buffer_of(buffer, parts) ? parts.texture : 0;
 	}
 
-	static int32_t level_buffer_of(int texture, int frame, uint32_t level) {
+	static int32_t level_buffer_of(int32_t texture, int32_t frame, uint32_t level) {
 		for (size_t i = 0; i < level_buffers.size(); i++) {
 			if ((level_buffers[i].texture == texture) && (level_buffers[i].frame == frame) && (level_buffers[i].level == level)) {
 				return texture_level_buffer_base + int32_t(i);
@@ -875,8 +875,8 @@ extern "C" {
 			free_picture(source);
 			return handle;
 		}
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		uint8_t* pixels = picture_pixels(source, w, h);
 		if (!pixels) {
 			return 0;
@@ -892,13 +892,13 @@ extern "C" {
 		// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
 		if (file && ((frame_w < 1) || (frame_h < 1))) {
 			animation_sheet animation;
-			int loaded = load_animation_sheet(file, first, count, animation);
+			int32_t loaded = load_animation_sheet(file, first, count, animation);
 			if (loaded < 0) {
 				return 0;
 			}
 			if (loaded > 0) {
-				int w = 0;
-				int h = 0;
+				int32_t w = 0;
+				int32_t h = 0;
 				uint8_t* pixels = picture_pixels(animation.sheet, w, h);
 				if (!pixels) {
 					bb_free(animation.delays);
@@ -926,8 +926,8 @@ extern "C" {
 			free_picture(source);
 			return handle;
 		}
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		uint8_t* pixels = picture_pixels(source, w, h);
 		if (!pixels) {
 			return 0;
@@ -944,23 +944,23 @@ extern "C" {
 	// For the GUI: a file of square icons next to each other, whose background is the color of the first pixel. Says how
 	// many icons there are and how big they are, and which of them are blank, which is how toolbars have spaces.
 	int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max) {
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		uint8_t* pixels = load_pixels(file, w, h);
 		if (!pixels) {
 			return 0;
 		}
-		int sz = h;
-		int n = w / sz;
+		int32_t sz = h;
+		int32_t n = w / sz;
 		if ((sz < 1) || (n < 1)) {
 			bb_free(pixels);
 			return 0;
 		}
 		uint8_t trans[3] = {pixels[0], pixels[1], pixels[2]};
-		for (int i = 0; (i < n) && (i < max); i++) {
+		for (int32_t i = 0; (i < n) && (i < max); i++) {
 			bool same = true;
-			for (int y = 0; same && (y < sz); y++) {
-				for (int x = i * sz; same && (x < (i + 1) * sz); x++) {
+			for (int32_t y = 0; same && (y < sz); y++) {
+				for (int32_t x = i * sz; same && (x < (i + 1) * sz); x++) {
 					const uint8_t* p = pixels + (size_t(y) * size_t(w) + size_t(x)) * 4;
 					same = (p[0] == trans[0]) && (p[1] == trans[1]) && (p[2] == trans[2]);
 				}
@@ -1100,16 +1100,16 @@ extern "C" {
 		if (!target.image || (e->frame_size.x <= 0) || (e->frame_size.y <= 0)) {
 			return;
 		}
-		int start_x = x % e->frame_size.x;
-		int start_y = y % e->frame_size.y;
+		int32_t start_x = x % e->frame_size.x;
+		int32_t start_y = y % e->frame_size.y;
 		if (start_x > 0) {
 			start_x -= e->frame_size.x;
 		}
 		if (start_y > 0) {
 			start_y -= e->frame_size.y;
 		}
-		for (int ty = start_y; ty < target.area.h; ty += e->frame_size.y) {
-			for (int tx = start_x; tx < target.area.w; tx += e->frame_size.x) {
+		for (int32_t ty = start_y; ty < target.area.h; ty += e->frame_size.y) {
+			for (int32_t tx = start_x; tx < target.area.w; tx += e->frame_size.x) {
 				draw_part(e, handle, tx, ty, 0, 0, e->frame_size.x, e->frame_size.y, frame, masked);
 			}
 		}
@@ -1130,8 +1130,8 @@ extern "C" {
 		if ((width <= 0) || (height <= 0)) {
 			bb_runtime_error("ResizeImage: needs a size.");
 		}
-		int sheet_w = int(int64_t(e->sheet_size.x) * width / e->frame_size.x);
-		int sheet_h = int(int64_t(e->sheet_size.y) * height / e->frame_size.y);
+		int32_t sheet_w = int32_t(int64_t(e->sheet_size.x) * width / e->frame_size.x);
+		int32_t sheet_h = int32_t(int64_t(e->sheet_size.y) * height / e->frame_size.y);
 		if (active() && e->set) {
 			flush();
 			ensure_color_image(e->image, e->set);
@@ -1157,9 +1157,9 @@ extern "C" {
 		} else if (e->image.cpu) {
 			// Headless: the nearest pixel of the old sheet.
 			uint8_t* resized = static_cast<uint8_t*>(bb_malloc(size_t(sheet_w) * size_t(sheet_h) * 4));
-			for (int y = 0; y < sheet_h; y++) {
+			for (int32_t y = 0; y < sheet_h; y++) {
 				uint32_t sy = uint32_t(uint64_t(y) * e->image.height / uint32_t(sheet_h));
-				for (int x = 0; x < sheet_w; x++) {
+				for (int32_t x = 0; x < sheet_w; x++) {
 					uint32_t sx = uint32_t(uint64_t(x) * e->image.width / uint32_t(sheet_w));
 					memcpy(resized + (size_t(y) * size_t(sheet_w) + size_t(x)) * 4, e->image.cpu + (size_t(sy) * e->image.width + sx) * 4, 4);
 				}
@@ -1214,8 +1214,8 @@ extern "C" {
 		if ((frame < 0) || (frame >= e->frames)) {
 			bb_runtime_error("GrabImage: the frame does not exist.");
 		}
-		int fx;
-		int fy;
+		int32_t fx;
+		int32_t fy;
 		frame_position(*e, frame, fx, fy);
 
 		ensure_color_image(e->image, e->set);
@@ -1223,7 +1223,7 @@ extern "C" {
 		blitzllvm::runtime::rhi::image_state previous_source = source.image->layout;
 		transition(*source.image, blitzllvm::runtime::rhi::image_state::copy_src);
 		transition(e->image, blitzllvm::runtime::rhi::image_state::copy_dst);
-		copy_region(*source.image, source.area.x + int32_t(sx), source.area.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int(w), int(h), source.layer);
+		copy_region(*source.image, source.area.x + int32_t(sx), source.area.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int32_t(w), int32_t(h), source.layer);
 		transition(*source.image, previous_source);
 		transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
 		submit_commands();
@@ -1246,10 +1246,10 @@ extern "C" {
 		if (t->atlas) {
 			bb_runtime_error("TextureBuffer: a view made by AtlasTexture has no buffer, use the atlas.");
 		}
-		int x;
-		int y;
-		int w;
-		int h;
+		int32_t x;
+		int32_t y;
+		int32_t w;
+		int32_t h;
 		if ((frame < 0) || (frame > 1023) || !texture_frame_rect(*t, frame, x, y, w, h)) {
 			return 0; // There is no buffer for a frame that the texture doesn't have.
 		}
@@ -1294,8 +1294,8 @@ extern "C" {
 			return 0;
 		}
 		flush();
-		int fx;
-		int fy;
+		int32_t fx;
+		int32_t fy;
 		frame_position(*e, frame, fx, fy);
 		ensure_color_image(e->image, e->set);
 		uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_size.x, e->frame_size.y);
@@ -1369,15 +1369,15 @@ extern "C" {
 		return e->solid;
 	}
 
-	static bool frame_solid(image_entry* e, int frame, int x, int y) {
-		int fx;
-		int fy;
+	static bool frame_solid(image_entry* e, int32_t frame, int32_t x, int32_t y) {
+		int32_t fx;
+		int32_t fy;
 		frame_position(*e, frame, fx, fy);
 		return solid_pixels(e)[size_t(fy + y) * size_t(e->sheet_size.x) + size_t(fx + x)] != 0;
 	}
 
 	// Whether the rectangles of two images touch, and with pixels also whether pixels that are not masked do.
-	static int32_t images_touch(int32_t first, int x1, int y1, int f1, int32_t second, int x2, int y2, int f2, bool pixels, const char* what) {
+	static int32_t images_touch(int32_t first, int32_t x1, int32_t y1, int32_t f1, int32_t second, int32_t x2, int32_t y2, int32_t f2, bool pixels, const char* what) {
 		image_entry* a = need_image(first, what);
 		image_entry* b = need_image(second, what);
 		if ((f1 < 0) || (f1 >= a->frames) || (f2 < 0) || (f2 >= b->frames)) {
@@ -1393,12 +1393,12 @@ extern "C" {
 		if (!pixels) {
 			return 1;
 		}
-		int left = x1 > x2 ? x1 : x2;
-		int right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
-		int top = y1 > y2 ? y1 : y2;
-		int bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
-		for (int y = top; y < bottom; y++) {
-			for (int x = left; x < right; x++) {
+		int32_t left = x1 > x2 ? x1 : x2;
+		int32_t right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
+		int32_t top = y1 > y2 ? y1 : y2;
+		int32_t bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
+		for (int32_t y = top; y < bottom; y++) {
+			for (int32_t x = left; x < right; x++) {
 				if (frame_solid(a, f1, x - x1, y - y1) && frame_solid(b, f2, x - x2, y - y2)) {
 					return 1;
 				}
@@ -1415,7 +1415,7 @@ extern "C" {
 		return images_touch(first, x1, y1, f1, second, x2, y2, f2, true, "ImagesCollide");
 	}
 
-	static int32_t image_touches_rect(int32_t handle, int x, int y, int frame, int rx, int ry, int rw, int rh, bool pixels, const char* what) {
+	static int32_t image_touches_rect(int32_t handle, int32_t x, int32_t y, int32_t frame, int32_t rx, int32_t ry, int32_t rw, int32_t rh, bool pixels, const char* what) {
 		image_entry* e = need_image(handle, what);
 		if ((frame < 0) || (frame >= e->frames)) {
 			bb_runtime_error("The frame of the image does not exist.");
@@ -1428,12 +1428,12 @@ extern "C" {
 		if (!pixels) {
 			return 1;
 		}
-		int left = x > rx ? x : rx;
-		int right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
-		int top = y > ry ? y : ry;
-		int bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
-		for (int yy = top; yy < bottom; yy++) {
-			for (int xx = left; xx < right; xx++) {
+		int32_t left = x > rx ? x : rx;
+		int32_t right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
+		int32_t top = y > ry ? y : ry;
+		int32_t bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
+		for (int32_t yy = top; yy < bottom; yy++) {
+			for (int32_t xx = left; xx < right; xx++) {
 				if (frame_solid(e, frame, xx - x, yy - y)) {
 					return 1;
 				}
@@ -1525,13 +1525,13 @@ extern "C" {
 		miny = floorf(miny);
 		maxx = ceilf(maxx);
 		maxy = ceilf(maxy);
-		int iw = int(maxx - minx);
-		int ih = int(maxy - miny);
+		int32_t iw = int32_t(maxx - minx);
+		int32_t ih = int32_t(maxy - miny);
 		if ((iw < 1) || (ih < 1) || (iw > 8192) || (ih > 8192)) {
 			bb_runtime_error("TFormImage: the result would be too big or too small.");
 		}
 
-		int frames = e->frames;
+		int32_t frames = e->frames;
 		size_t sheet_w = size_t(iw) * size_t(frames);
 		uint8_t* out = static_cast<uint8_t*>(bb_calloc(sheet_w * size_t(ih), 4));
 		uint8_t* old = nullptr;
@@ -1542,19 +1542,19 @@ extern "C" {
 		}
 		uint8_t outside[3] = {e->masked ? e->mask[0] : uint8_t(0), e->masked ? e->mask[1] : uint8_t(0), e->masked ? e->mask[2] : uint8_t(0)};
 
-		for (int frame = 0; frame < frames; frame++) {
-			int fx;
-			int fy;
+		for (int32_t frame = 0; frame < frames; frame++) {
+			int32_t fx;
+			int32_t fy;
 			frame_position(*e, frame, fx, fy);
 			// A pixel of this frame, outside of it there is nothing.
-			auto fetch = [&](int px, int py, uint32_t channel) -> float {
+			auto fetch = [&](int32_t px, int32_t py, uint32_t channel) -> float {
 				if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
 					return outside[channel];
 				}
 				return old[(size_t(fy + py) * size_t(e->sheet_size.x) + size_t(fx + px)) * 4 + channel];
 			};
-			for (int y = 0; y < ih; y++) {
-				for (int x = 0; x < iw; x++) {
+			for (int32_t y = 0; y < ih; y++) {
+				for (int32_t x = 0; x < iw; x++) {
 					float vx = minx + float(x) + 0.5f;
 					float vy = miny + float(y) + 0.5f;
 					float qx = inverse[0][0] * vx + inverse[0][1] * vy + ox;
@@ -1565,8 +1565,8 @@ extern "C" {
 						float sy = qy - 0.5f;
 						float flx = floorf(sx);
 						float fly = floorf(sy);
-						int ix = int(flx);
-						int iy = int(fly);
+						int32_t ix = int32_t(flx);
+						int32_t iy = int32_t(fly);
 						float tx = sx - flx;
 						float ty = sy - fly;
 						float w1 = (1 - tx) * (1 - ty);
@@ -1575,11 +1575,11 @@ extern "C" {
 						float w4 = tx * ty;
 						for (uint32_t ch = 0; ch < 3; ch++) {
 							float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
-							pixel[ch] = uint8_t(int(v + 0.5f));
+							pixel[ch] = uint8_t(int32_t(v + 0.5f));
 						}
 					} else {
 						for (uint32_t ch = 0; ch < 3; ch++) {
-							pixel[ch] = uint8_t(fetch(int(floorf(qx)), int(floorf(qy)), ch));
+							pixel[ch] = uint8_t(fetch(int32_t(floorf(qx)), int32_t(floorf(qy)), ch));
 						}
 					}
 					pixel[3] = 255;
@@ -1595,10 +1595,10 @@ extern "C" {
 			upload_texture(e->image, e->set, uint32_t(sheet_w), uint32_t(ih), out, g.sampler);
 		}
 		bb_free(out);
-		e->sheet_size = {int(sheet_w), ih};
+		e->sheet_size = {int32_t(sheet_w), ih};
 		e->frame_size = {iw, ih};
 		e->first = 0;
-		e->handle = {int(-minx), int(-miny)};
+		e->handle = {int32_t(-minx), int32_t(-miny)};
 		image_generation++;
 	}
 
@@ -1615,8 +1615,8 @@ extern "C" {
 
 	// The pixels of a picture file as RGBA, which are to be freed, or nothing if it can't be loaded.
 	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height) {
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		uint8_t* pixels = load_pixels(file, w, h);
 		*width = w;
 		*height = h;
@@ -1625,8 +1625,8 @@ extern "C" {
 
 	// Fills a buffer with a picture, stretched to the size of the buffer. Returns whether the file could be loaded.
 	int32_t bb_load_buffer(int32_t buffer, const char* file) {
-		int width = 0;
-		int height = 0;
+		int32_t width = 0;
+		int32_t height = 0;
 		uint8_t* pixels = load_pixels(file, width, height);
 		if (!pixels) {
 			return 0;
@@ -1643,22 +1643,22 @@ extern "C" {
 
 		// Looks every pixel of the buffer up in the picture, blending the four around it.
 		uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(size_t(target.area.w) * size_t(target.area.h) * 4));
-		for (int y = 0; y < target.area.h; y++) {
+		for (int32_t y = 0; y < target.area.h; y++) {
 			float sy = (float(y) + 0.5f) * float(height) / float(target.area.h) - 0.5f;
-			int y0 = int(floorf(sy));
+			int32_t y0 = int32_t(floorf(sy));
 			float fy = sy - float(y0);
-			for (int x = 0; x < target.area.w; x++) {
+			for (int32_t x = 0; x < target.area.w; x++) {
 				float sx = (float(x) + 0.5f) * float(width) / float(target.area.w) - 0.5f;
-				int x0 = int(floorf(sx));
+				int32_t x0 = int32_t(floorf(sx));
 				float fx = sx - float(x0);
 				for (uint32_t ch = 0; ch < 4; ch++) {
-					auto at = [&](int px, int py) -> float {
+					auto at = [&](int32_t px, int32_t py) -> float {
 						px = px < 0 ? 0 : (px >= width ? width - 1 : px);
 						py = py < 0 ? 0 : (py >= height ? height - 1 : py);
 						return pixels[(size_t(py) * size_t(width) + size_t(px)) * 4 + size_t(ch)];
 					};
 					float v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
-					scaled[(size_t(y) * size_t(target.area.w) + size_t(x)) * 4 + size_t(ch)] = uint8_t(int(v + 0.5f));
+					scaled[(size_t(y) * size_t(target.area.w) + size_t(x)) * 4 + size_t(ch)] = uint8_t(int32_t(v + 0.5f));
 				}
 			}
 		}

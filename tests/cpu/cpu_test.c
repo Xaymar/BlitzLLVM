@@ -21,7 +21,7 @@ int32_t bb_is_debug(void) {
 	return 0;
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
 #define CHECK(condition) \
 	do { \
@@ -31,7 +31,7 @@ static int failures = 0;
 		} \
 	} while (0)
 
-static int is_x86(void) {
+static int32_t is_x86(void) {
 	return strcmp(bb_cpu_architecture(), "x86_64") == 0 || strcmp(bb_cpu_architecture(), "x86") == 0;
 }
 
@@ -39,7 +39,7 @@ static int is_x86(void) {
 static void test_rules(void) {
 	if (!is_x86()) {
 		uint64_t cpu = BB_CPU_NEON | BB_CPU_DOTPROD | BB_CPU_FP16 | BB_CPU_SVE | BB_CPU_SVE2 | BB_CPU_CRC32;
-		int unknown;
+		int32_t unknown;
 		CHECK(bb_cpu_apply_override(cpu, NULL, &unknown) == cpu);
 		CHECK(bb_cpu_apply_override(cpu, "baseline", &unknown) == BB_CPU_NEON);
 		CHECK(bb_cpu_apply_override(cpu, "-fp16", &unknown) == (BB_CPU_NEON | BB_CPU_DOTPROD | BB_CPU_CRC32)); // SVE needs FP16, and SVE2 needs SVE
@@ -50,7 +50,7 @@ static void test_rules(void) {
 		return;
 	}
 	uint64_t v4 = BB_CPU_SSE3 | BB_CPU_SSSE3 | BB_CPU_SSE41 | BB_CPU_SSE42 | BB_CPU_POPCNT | BB_CPU_AVX | BB_CPU_AVX2 | BB_CPU_FMA | BB_CPU_F16C | BB_CPU_BMI1 | BB_CPU_BMI2 | BB_CPU_LZCNT | BB_CPU_AVX512F | BB_CPU_AVX512BW | BB_CPU_AVX512CD | BB_CPU_AVX512DQ | BB_CPU_AVX512VL | BB_CPU_PCLMUL | BB_CPU_AES;
-	int unknown;
+	int32_t unknown;
 	CHECK(bb_cpu_apply_override(v4, NULL, &unknown) == v4 && unknown == 0);
 	CHECK(bb_cpu_apply_override(v4, "native", &unknown) == v4);
 	CHECK(bb_cpu_apply_override(v4, "baseline", &unknown) == 0);

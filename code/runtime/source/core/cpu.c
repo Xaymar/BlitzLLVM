@@ -98,7 +98,7 @@ static const feature_info features[] = {
 
 static uint64_t drop_unsatisfied(uint64_t mask) {
 	// Repeat until nothing changes, as removing one feature can take away the next.
-	for (int again = 1; again;) {
+	for (int32_t again = 1; again;) {
 		again = 0;
 		for (size_t i = 0; i < FEATURE_COUNT; i++) {
 			if ((mask & features[i].bit) && ((mask & features[i].needs) != features[i].needs)) {
@@ -111,12 +111,12 @@ static uint64_t drop_unsatisfied(uint64_t mask) {
 }
 
 #if defined(BB_CPU_X86)
-static void cpuid_count(unsigned leaf, unsigned sub, unsigned out[4]) {
+static void cpuid_count(uint32_t leaf, uint32_t sub, uint32_t out[4]) {
 	#if defined(BB_CPU_MSVC)
-	int r[4];
-	__cpuidex(r, (int)leaf, (int)sub);
-	for (int i = 0; i < 4; i++) {
-		out[i] = (unsigned)r[i];
+	int32_t r[4];
+	__cpuidex(r, (int32_t)leaf, (int32_t)sub);
+	for (int32_t i = 0; i < 4; i++) {
+		out[i] = (uint32_t)r[i];
 	}
 	#else
 	__cpuid_count(leaf, sub, out[0], out[1], out[2], out[3]);
@@ -127,23 +127,23 @@ static uint64_t read_xcr0(void) {
 	#if defined(BB_CPU_MSVC)
 	return _xgetbv(0);
 	#else
-	unsigned lo;
-	unsigned hi;
+	uint32_t lo;
+	uint32_t hi;
 	__asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
 	return ((uint64_t)hi << 32) | lo;
 	#endif
 }
 
 static uint64_t detect(void) {
-	unsigned r[4];
+	uint32_t r[4];
 	uint64_t mask = 0;
 	cpuid_count(0, 0, r);
-	unsigned max_leaf = r[0];
+	uint32_t max_leaf = r[0];
 	if (max_leaf < 1) {
 		return 0;
 	}
 	cpuid_count(1, 0, r);
-	unsigned ecx1 = r[2];
+	uint32_t ecx1 = r[2];
 	mask |= (ecx1 & (1u << 0)) ? BB_CPU_SSE3 : 0;
 	mask |= (ecx1 & (1u << 9)) ? BB_CPU_SSSE3 : 0;
 	mask |= (ecx1 & (1u << 19)) ? BB_CPU_SSE41 : 0;
@@ -158,8 +158,8 @@ static uint64_t detect(void) {
 	if ((ecx1 & (1u << 27)) && (ecx1 & (1u << 28))) { // OSXSAVE and AVX
 		xcr0 = read_xcr0();
 	}
-	int ymm = ((xcr0 & 0x6) == 0x6);
-	int zmm = ymm && ((xcr0 & 0xE0) == 0xE0);
+	int32_t ymm = ((xcr0 & 0x6) == 0x6);
+	int32_t zmm = ymm && ((xcr0 & 0xE0) == 0xE0);
 	if (ymm) {
 		mask |= BB_CPU_AVX;
 		mask |= (ecx1 & (1u << 12)) ? BB_CPU_FMA : 0;
@@ -167,7 +167,7 @@ static uint64_t detect(void) {
 	}
 	if (max_leaf >= 7) {
 		cpuid_count(7, 0, r);
-		unsigned ebx7 = r[1];
+		uint32_t ebx7 = r[1];
 		mask |= (ebx7 & (1u << 3)) ? BB_CPU_BMI1 : 0;
 		mask |= (ebx7 & (1u << 8)) ? BB_CPU_BMI2 : 0;
 		if (ymm) {
@@ -195,18 +195,18 @@ static uint64_t detect(void) {
 	uint64_t mask = BB_CPU_NEON; // Mandatory in AArch64.
 	#if defined(__linux__)
 	// The bits of HWCAP and HWCAP2 (asm/hwcap.h), spelled out as old headers lack the newer ones.
-	unsigned long hwcap = getauxval(16 /* AT_HWCAP */);
-	unsigned long hwcap2 = getauxval(26 /* AT_HWCAP2 */);
-	mask |= (hwcap & (1ul << 3)) ? BB_CPU_ARM_AES : 0;
-	mask |= (hwcap & (1ul << 4)) ? BB_CPU_PMULL : 0;
-	mask |= (hwcap & (1ul << 7)) ? BB_CPU_CRC32 : 0;
-	mask |= (hwcap & (1ul << 8)) ? BB_CPU_LSE : 0;
-	mask |= (hwcap & (1ul << 9)) && (hwcap & (1ul << 10)) ? BB_CPU_FP16 : 0; // FPHP and ASIMDHP: half precision for scalars and vectors
-	mask |= (hwcap & (1ul << 20)) ? BB_CPU_DOTPROD : 0;
-	mask |= (hwcap & (1ul << 22)) ? BB_CPU_SVE : 0;
-	mask |= (hwcap2 & (1ul << 1)) ? BB_CPU_SVE2 : 0;
-	mask |= (hwcap2 & (1ul << 13)) ? BB_CPU_I8MM : 0;
-	mask |= (hwcap2 & (1ul << 14)) ? BB_CPU_BF16 : 0;
+	uint64_t hwcap = getauxval(16 /* AT_HWCAP */);
+	uint64_t hwcap2 = getauxval(26 /* AT_HWCAP2 */);
+	mask |= (hwcap & (UINT64_C(1) << 3)) ? BB_CPU_ARM_AES : 0;
+	mask |= (hwcap & (UINT64_C(1) << 4)) ? BB_CPU_PMULL : 0;
+	mask |= (hwcap & (UINT64_C(1) << 7)) ? BB_CPU_CRC32 : 0;
+	mask |= (hwcap & (UINT64_C(1) << 8)) ? BB_CPU_LSE : 0;
+	mask |= (hwcap & (UINT64_C(1) << 9)) && (hwcap & (UINT64_C(1) << 10)) ? BB_CPU_FP16 : 0; // FPHP and ASIMDHP: half precision for scalars and vectors
+	mask |= (hwcap & (UINT64_C(1) << 20)) ? BB_CPU_DOTPROD : 0;
+	mask |= (hwcap & (UINT64_C(1) << 22)) ? BB_CPU_SVE : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 1)) ? BB_CPU_SVE2 : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 13)) ? BB_CPU_I8MM : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 14)) ? BB_CPU_BF16 : 0;
 	#elif defined(__APPLE__)
 	static const struct {
 		const char* name;
@@ -223,7 +223,7 @@ static uint64_t detect(void) {
 	};
 
 	for (size_t i = 0; i < sizeof(queries) / sizeof(queries[0]); i++) {
-		int value = 0;
+		int32_t value = 0;
 		size_t size = sizeof(value);
 		if (sysctlbyname(queries[i].name, &value, &size, NULL, 0) == 0 && value) {
 			mask |= queries[i].bit;
@@ -261,7 +261,7 @@ static uint64_t architecture_mask(void) {
 #endif
 }
 
-static int equal_nocase(const char* a, const char* b, size_t length) {
+static int32_t equal_nocase(const char* a, const char* b, size_t length) {
 	for (size_t i = 0; i < length; i++) {
 		char x = a[i];
 		char y = b[i];
@@ -274,7 +274,7 @@ static int equal_nocase(const char* a, const char* b, size_t length) {
 	return b[length] == 0;
 }
 
-uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int* unknown) {
+uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int32_t* unknown) {
 	uint64_t mask = drop_unsatisfied(detected & architecture_mask());
 	if (unknown) {
 		*unknown = 0;
@@ -292,7 +292,7 @@ uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int* unkn
 			end++;
 		}
 		size_t length = (size_t)(end - p);
-		int known = 0;
+		int32_t known = 0;
 		if (length == 0) {
 			break;
 		}
@@ -355,7 +355,7 @@ uint64_t bb_cpu_features(void) {
 #else
 		const char* setting = NULL;
 #endif
-		int unknown = 0;
+		int32_t unknown = 0;
 		uint64_t mask = bb_cpu_apply_override(detect(), setting, &unknown);
 #if defined(BB_TEST_HOOKS)
 		if (unknown) {
@@ -368,7 +368,7 @@ uint64_t bb_cpu_features(void) {
 	return value & ~STATE_READY;
 }
 
-int bb_cpu_has(uint64_t mask) {
+int32_t bb_cpu_has(uint64_t mask) {
 	return (bb_cpu_features() & mask) == mask;
 }
 
@@ -395,7 +395,7 @@ const char* bb_cpu_level(void) {
 size_t bb_cpu_describe(char* buffer, size_t size) {
 	uint64_t f = bb_cpu_features();
 	char text[512];
-	int length = snprintf(text, sizeof(text), "%s %s", bb_cpu_architecture(), bb_cpu_level());
+	int32_t length = snprintf(text, sizeof(text), "%s %s", bb_cpu_architecture(), bb_cpu_level());
 	if (f) {
 		length += snprintf(text + length, sizeof(text) - (size_t)length, ":");
 	}
@@ -407,8 +407,8 @@ size_t bb_cpu_describe(char* buffer, size_t size) {
 	if (length < 0) {
 		length = 0;
 	}
-	if (length >= (int)sizeof(text)) {
-		length = (int)sizeof(text) - 1;
+	if (length >= (int32_t)sizeof(text)) {
+		length = (int32_t)sizeof(text) - 1;
 	}
 	if (buffer && size) {
 		size_t copy = ((size_t)length < size - 1) ? (size_t)length : size - 1;

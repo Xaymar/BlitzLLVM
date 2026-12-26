@@ -45,9 +45,9 @@ namespace blitzllvm::runtime::wnd {
 	static std::atomic<SDL_ThreadID> thread_id{0};
 	static bool started = false;
 	static std::atomic<bool> cursor_owned{true}; // The last change of the pointer was made on the thread that owns the windows.
-	static std::atomic<int> waiting{0}; // Calls of run that wait for the thread: the program's thread draws nothing meanwhile.
+	static std::atomic<int32_t> waiting{0}; // Calls of run that wait for the thread: the program's thread draws nothing meanwhile.
 
-	static int thread_main(void*) {
+	static int32_t thread_main(void*) {
 		std::unique_lock<std::mutex> guard(lock);
 		thread_id = SDL_GetCurrentThreadID();
 		for (;;) {
@@ -163,7 +163,7 @@ namespace blitzllvm::runtime::wnd {
 		});
 	}
 
-	SDL_Window* create_window(const char* title, int width, int height, SDL_WindowFlags flags) {
+	SDL_Window* create_window(const char* title, int32_t width, int32_t height, SDL_WindowFlags flags) {
 		SDL_Window* window = nullptr;
 		run([&] {
 			window = SDL_CreateWindow(title, width, height, flags);
@@ -177,7 +177,7 @@ namespace blitzllvm::runtime::wnd {
 		});
 	}
 
-	void set_window_size(SDL_Window* window, int width, int height) {
+	void set_window_size(SDL_Window* window, int32_t width, int32_t height) {
 		run([&] {
 			SDL_SetWindowSize(window, width, height);
 			SDL_SyncWindow(window);
@@ -229,7 +229,7 @@ namespace blitzllvm::runtime::wnd {
 		return SDL_PeepEvents(event, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) > 0;
 	}
 
-	void wait_event(int milliseconds) {
+	void wait_event(int32_t milliseconds) {
 		if (!thread_id.load()) {
 			SDL_WaitEventTimeout(nullptr, milliseconds);
 			return;

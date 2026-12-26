@@ -33,9 +33,9 @@ namespace blitzllvm::runtime::gfx::gamma {
 	static bool ready = false;
 	static bool changed = true; // The applied tables are not yet in the buffer of the GPU.
 	static uint32_t presented = 0; // Presented pictures, which move the noise.
-	static int dither_moves = 1; // Whether the noise moves from frame to frame (DitherTemporal).
-	static int bayer = 0; // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
-	static int dither = 0; // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
+	static int32_t dither_moves = 1; // Whether the noise moves from frame to frame (DitherTemporal).
+	static int32_t bayer = 0; // DitherMode: 0 for Interleaved Gradient Noise, else the levels of the Bayer pattern.
+	static int32_t dither = 0; // What Dither was asked for: 0 off, 1 the shown picture gets noise before it is rounded to 8 bits and 3D drawing gets it before the buffer.
 	static bool camera_dither = false; // CameraDither turned a camera on: the 3D pipelines keep the code of the noise from then on, whatever Dither is.
 
 	// The palette of a Graphics with a depth of 8: the colors that can be shown, and the nearest of them for every color of 6 bits per channel (the lookup texture).
@@ -107,7 +107,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 		// The noise of a channel is the average gap between the values it has: a palette with 8 values of red has gaps of 36.4.
 		for (uint32_t c = 0; c < 3; c++) {
 			bool seen[256] = {};
-			int count = 0;
+			int32_t count = 0;
 			for (uint32_t i = 0; i < 256; i++) {
 				if (!seen[palette[i][c]]) {
 					seen[palette[i][c]] = true;
@@ -126,7 +126,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 			for (uint32_t y = 0; y < 64; y++) {
 				for (uint32_t x = 0; x < 64; x++) {
 					uint8_t rgb[3] = {uint8_t((x * 255 + 31) / 63), uint8_t((y * 255 + 31) / 63), uint8_t((z * 255 + 31) / 63)};
-					int index = palette_nearest(rgb[0], rgb[1], rgb[2]);
+					int32_t index = palette_nearest(rgb[0], rgb[1], rgb[2]);
 					uint8_t* out = &pixels[(size_t(y) * 4096 + size_t(z) * 64 + size_t(x)) * 4];
 					out[0] = palette[index][0];
 					out[1] = palette[index][1];
@@ -144,13 +144,13 @@ namespace blitzllvm::runtime::gfx::gamma {
 			gap_row[c] = uint8_t(palette_steps[c] + 0.5f);
 		}
 		gap_row[3] = 255;
-		std::vector<int> levels[3];
+		std::vector<int32_t> levels[3];
 		for (uint32_t c = 0; c < 3; c++) {
 			bool seen[256] = {};
 			for (uint32_t i = 0; i < 256; i++) {
 				seen[palette[i][c]] = true;
 			}
-			for (int v = 0; v < 256; v++) {
+			for (int32_t v = 0; v < 256; v++) {
 				if (seen[v]) {
 					levels[c].push_back(v);
 				}
@@ -167,9 +167,9 @@ namespace blitzllvm::runtime::gfx::gamma {
 		gap_row[7] = 255;
 		if (grid) {
 			for (uint32_t c = 0; c < 3; c++) {
-				for (int v = 0; v < 256; v++) {
-					int best = levels[c][0];
-					for (int level : levels[c]) {
+				for (int32_t v = 0; v < 256; v++) {
+					int32_t best = levels[c][0];
+					for (int32_t level : levels[c]) {
 						if (abs(level - v) < abs(best - v)) {
 							best = level;
 						}
@@ -267,8 +267,8 @@ namespace blitzllvm::runtime::gfx {
 		return (dither > 0) ? 1.0f + dither_shift() : 0.0f;
 	}
 
-	float dither_code(int camera_mode) {
-		int level = (camera_mode < 0) ? dither : camera_mode;
+	float dither_code(int32_t camera_mode) {
+		int32_t level = (camera_mode < 0) ? dither : camera_mode;
 		return (level > 0) ? 1.0f + dither_shift() : 0.0f;
 	}
 
@@ -287,7 +287,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	int bayer_levels() {
+	int32_t bayer_levels() {
 		return bayer;
 	}
 
@@ -329,7 +329,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	int palette_nearest(uint8_t red, uint8_t green, uint8_t blue) {
+	int32_t palette_nearest(uint8_t red, uint8_t green, uint8_t blue) {
 		palette_prepare();
 		return palette_tree.nearest(red, green, blue);
 	}
@@ -341,7 +341,7 @@ namespace blitzllvm::runtime::gfx {
 		for (size_t i = 0; i < count; i++) {
 			uint32_t key = uint32_t(rgba[i * 4 + 0]) | (uint32_t(rgba[i * 4 + 1]) << 8) | (uint32_t(rgba[i * 4 + 2]) << 16);
 			if (key != last_in) {
-				int index = palette_nearest(rgba[i * 4 + 0], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+				int32_t index = palette_nearest(rgba[i * 4 + 0], rgba[i * 4 + 1], rgba[i * 4 + 2]);
 				last_in = key;
 				last_out = uint32_t(palette[index][0]) | (uint32_t(palette[index][1]) << 8) | (uint32_t(palette[index][2]) << 16);
 			}
@@ -522,7 +522,7 @@ extern "C" {
 	// what the gamma tables and rounding do to a gradient is not seen as bands. 3D drawing gets it before its colors are rounded
 	// to the buffer. Any value above 1 is 1. Takes effect with the next picture that is shown.
 	void bb_dither(int32_t enable) {
-		int level = (enable == 0) ? 0 : 1; // Every other value is on, as it was.
+		int32_t level = (enable == 0) ? 0 : 1; // Every other value is on, as it was.
 		if (level != dither) {
 			bool was = dither_pipelines();
 			dither = level;
@@ -543,7 +543,7 @@ extern "C" {
 	// DitherMode: what the noise of Dither is. 0 is temporal Interleaved Gradient Noise (the level does not count), 1 is a Bayer matrix
 	// of 2^level pixels on a side (levels 1 to max_bayer_levels; a level outside of that is moved into it with a warning).
 	void bb_dither_mode(int32_t mode, int32_t level) {
-		int levels = 0;
+		int32_t levels = 0;
 		if (mode != 0) {
 			levels = (level < 1) ? 1 : ((level > max_bayer_levels) ? max_bayer_levels : level);
 			if (levels != level) {

@@ -36,7 +36,7 @@ namespace blitzllvm::runtime::gfx {
 	// What a tile of an atlas reads through. With a gutter of g pixels the levels up to log2(g) only reach into the gutter (they are
 	// only used if the atlas has mip maps); without one it stays on the first level.
 	static blitzllvm::runtime::rhi::sampler view_sampler(texture_entry const & t) {
-		int lod = 0;
+		int32_t lod = 0;
 		if (t.gutter > 1 && t.image.mips > 1) {
 			while ((2 << lod) <= t.gutter) {
 				lod++;
@@ -45,8 +45,8 @@ namespace blitzllvm::runtime::gfx {
 		return lod > 0 ? atlas_sampler((t.flags & TEXTURE_POINT) != 0, lod) : texture_sampler(t.flags & ~TEXTURE_MIPMAPS);
 	}
 
-	texture_entry* texture_of(int reference) {
-		int handle = reference & blitzllvm::runtime::texture_handle_mask;
+	texture_entry* texture_of(int32_t reference) {
+		int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
 		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
 			return nullptr;
 		}
@@ -74,8 +74,8 @@ namespace blitzllvm::runtime::gfx {
 		return t;
 	}
 
-	texture_entry* live_texture_of(int reference) {
-		int handle = reference & blitzllvm::runtime::texture_handle_mask;
+	texture_entry* live_texture_of(int32_t reference) {
+		int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
 		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used || texture_table[uint32_t(handle) - 1].freed) {
 			return nullptr;
 		}
@@ -83,17 +83,17 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// With frames the texture coordinates only cover the cell of a frame in the sheet.
-	void texture_uv(texture_entry const * t, int reference, float* uv) {
+	void texture_uv(texture_entry const * t, int32_t reference, float* uv) {
 		uv[0] = t ? t->uv[0] : 1.0f;
 		uv[1] = t ? t->uv[1] : 1.0f;
 		uv[2] = t ? t->uv[2] : 0.0f;
 		uv[3] = t ? t->uv[3] : 0.0f;
 		if (t && (t->frame_size.x > 0) && (t->frame_size.y > 0)) {
-			int frame = reference >> blitzllvm::runtime::texture_frame_shift;
+			int32_t frame = reference >> blitzllvm::runtime::texture_frame_shift;
 			frame = frame >= t->frames ? t->frames - 1 : frame;
-			int cols = t->width / t->frame_size.x;
+			int32_t cols = t->width / t->frame_size.x;
 			cols = cols > 0 ? cols : 1;
-			int cell = t->first_frame + frame;
+			int32_t cell = t->first_frame + frame;
 			float fx = float(t->frame_size.x) / float(t->width);
 			float fy = float(t->frame_size.y) / float(t->height);
 			uv[0] *= fx;
@@ -136,7 +136,7 @@ namespace blitzllvm::runtime::gfx {
 		if (sphere && !cube) {
 			texgen[0] = 1;
 		} else if (cube && !sphere && t->cube) {
-			int mode = t->cube_mode & 3;
+			int32_t mode = t->cube_mode & 3;
 			texgen[0] = 2;
 			texgen[1] = (mode == 2 || mode == 3) ? float(mode) : 1.0f;
 			texgen[2] = (t->cube_mode & 4) ? 1.0f : 0.0f;
@@ -145,7 +145,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void free_image(image_entry& e) {
-		buffer_objects_image_freed(int(&e - image_table.data) + 1); // A modern program that still holds one of its buffers gets an error.
+		buffer_objects_image_freed(int32_t(&e - image_table.data) + 1); // A modern program that still holds one of its buffers gets an error.
 		if (e.pending) {
 			async_discard(e.pending);
 			e.pending = nullptr;
@@ -163,8 +163,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void free_texture(texture_entry& t) {
-		buffer_objects_texture_freed(int(&t - texture_table.data) + 1);
-		camera_buffers_forget(int(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
+		buffer_objects_texture_freed(int32_t(&t - texture_table.data) + 1);
+		camera_buffers_forget(int32_t(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
 		if (t.pending) {
 			async_discard(t.pending);
 			t.pending = nullptr;
@@ -203,14 +203,14 @@ namespace blitzllvm::runtime::gfx {
 
 	// Gives a texture the pictures of a cube map: six faces of the size of the texture, from a strip of faces next to each
 	// other if there is one (the pixels are then strip_width wide), and the sheet that 3D samples.
-	static void make_cube(texture_entry& entry, const uint8_t* strip, int strip_width) {
-		int w = entry.width;
-		int h = entry.height;
+	static void make_cube(texture_entry& entry, const uint8_t* strip, int32_t strip_width) {
+		int32_t w = entry.width;
+		int32_t h = entry.height;
 		uint8_t* face_pixels = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(h), 4));
 		entry.cube = new cube_data();
 		for (uint32_t face = 0; face < 6; face++) {
-			for (int y = 0; y < h; y++) {
-				for (int x = 0; x < w; x++) {
+			for (int32_t y = 0; y < h; y++) {
+				for (int32_t x = 0; x < w; x++) {
 					uint8_t* px = face_pixels + (size_t(y) * size_t(w) + size_t(x)) * 4;
 					if (strip) {
 						memcpy(px, strip + (size_t(y) * size_t(strip_width) + size_t(face) * size_t(w) + size_t(x)) * 4, 4);
@@ -245,12 +245,12 @@ namespace blitzllvm::runtime::gfx {
 		return t;
 	}
 
-	float texture_layer(texture_entry const * t, int reference) {
+	float texture_layer(texture_entry const * t, int32_t reference) {
 		if (!t || (t->image.layers < 2)) {
 			return 0.0f;
 		}
-		int frame = reference >> blitzllvm::runtime::texture_frame_shift;
-		return float(frame >= int(t->image.layers) ? int(t->image.layers) - 1 : frame);
+		int32_t frame = reference >> blitzllvm::runtime::texture_frame_shift;
+		return float(frame >= int32_t(t->image.layers) ? int32_t(t->image.layers) - 1 : frame);
 	}
 
 	// Puts the frames of a texture that is a sheet into the layers of one image, each with its own mip levels, so that filtering and wrapping
@@ -268,11 +268,11 @@ namespace blitzllvm::runtime::gfx {
 		uint8_t* sheet = read_pixels(t.image, 0, 0, t.width, t.height);
 		size_t row = size_t(t.frame_size.x) * 4;
 		size_t layer_bytes = row * size_t(t.frame_size.y);
-		int cols = t.width / t.frame_size.x;
+		int32_t cols = t.width / t.frame_size.x;
 		std::vector<uint8_t> stack(layer_bytes * size_t(t.frames));
-		for (int frame = 0; frame < t.frames; frame++) {
-			int cell = t.first_frame + frame;
-			for (int y = 0; y < t.frame_size.y; y++) {
+		for (int32_t frame = 0; frame < t.frames; frame++) {
+			int32_t cell = t.first_frame + frame;
+			for (int32_t y = 0; y < t.frame_size.y; y++) {
 				memcpy(stack.data() + layer_bytes * size_t(frame) + row * size_t(y), sheet + (size_t(cell / cols) * size_t(t.frame_size.y) + size_t(y)) * size_t(t.width) * 4 + size_t(cell % cols) * row, row);
 			}
 		}
@@ -296,7 +296,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Where a frame of the texture is: in its sheet, or the layer of its image. False if there is no such frame.
-	bool texture_frame_rect(texture_entry const & t, int frame, int& x, int& y, int& w, int& h, uint32_t* layer) {
+	bool texture_frame_rect(texture_entry const & t, int32_t frame, int32_t& x, int32_t& y, int32_t& w, int32_t& h, uint32_t* layer) {
 		if ((frame < 0) || (frame >= t.frames)) {
 			return false;
 		}
@@ -307,9 +307,9 @@ namespace blitzllvm::runtime::gfx {
 			*layer = t.image.layers > 1 ? uint32_t(frame) : 0;
 		}
 		if ((t.frame_size.x > 0) && (t.frame_size.y > 0)) {
-			int cols = t.width / t.frame_size.x;
+			int32_t cols = t.width / t.frame_size.x;
 			cols = cols > 0 ? cols : 1;
-			int cell = t.first_frame + frame;
+			int32_t cell = t.first_frame + frame;
 			x = (cell % cols) * t.frame_size.x;
 			y = (cell / cols) * t.frame_size.y;
 			w = t.frame_size.x;
@@ -521,7 +521,7 @@ extern "C" {
 				bb_runtime_error(message);
 			}
 			// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
-			const int sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
+			const int32_t sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
 			entry.image.array_sets = true;
 			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
 			create_format_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, uint32_t(frames));
@@ -598,9 +598,9 @@ extern "C" {
 				// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
 				static bool uniform_alpha(SDL_Surface* rgba) {
 					const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
-					for (int y = 0; y < rgba->h; y++) {
+					for (int32_t y = 0; y < rgba->h; y++) {
 						const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-						for (int x = 0; x < rgba->w; x++) {
+						for (int32_t x = 0; x < rgba->w; x++) {
 							if (row[x * 4 + 3] != first) {
 								return false;
 							}
@@ -615,9 +615,9 @@ extern "C" {
 				// colors are averaged by alpha), and whatever is further away the average color of the drawn ones. The alpha stays as it is.
 				static void spread_colors(SDL_Surface* rgba) {
 					constexpr uint32_t cut = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
-					constexpr int steps = 8;
-					const int w = rgba->w;
-					const int h = rgba->h;
+					constexpr int32_t steps = 8;
+					const int32_t w = rgba->w;
+					const int32_t h = rgba->h;
 					const size_t count = size_t(w) * size_t(h);
 					auto texel = [&](size_t i) {
 						return static_cast<uint8_t*>(rgba->pixels) + (i / size_t(w)) * size_t(rgba->pitch) + (i % size_t(w)) * 4;
@@ -645,12 +645,12 @@ extern "C" {
 					std::vector<size_t> front;
 					std::vector<size_t> next;
 					auto queue = [&](size_t i, std::vector<size_t>& into) {
-						int x = int(i % size_t(w));
-						int y = int(i / size_t(w));
-						for (int dy = -1; dy <= 1; dy++) {
-							for (int dx = -1; dx <= 1; dx++) {
-								int nx = x + dx;
-								int ny = y + dy;
+						int32_t x = int32_t(i % size_t(w));
+						int32_t y = int32_t(i / size_t(w));
+						for (int32_t dy = -1; dy <= 1; dy++) {
+							for (int32_t dx = -1; dx <= 1; dx++) {
+								int32_t nx = x + dx;
+								int32_t ny = y + dy;
 								if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
 									continue;
 								}
@@ -668,18 +668,18 @@ extern "C" {
 						}
 					}
 					std::vector<uint8_t> colors;
-					for (int step = 0; (step < steps) && !front.empty(); step++) {
+					for (int32_t step = 0; (step < steps) && !front.empty(); step++) {
 						// Each texel of the front takes the average of its neighbours that were known before this step.
 						colors.assign(front.size() * 3, 0);
 						for (size_t f = 0; f < front.size(); f++) {
-							int x = int(front[f] % size_t(w));
-							int y = int(front[f] / size_t(w));
+							int32_t x = int32_t(front[f] % size_t(w));
+							int32_t y = int32_t(front[f] / size_t(w));
 							uint32_t c[3] = {};
 							uint32_t n = 0;
-							for (int dy = -1; dy <= 1; dy++) {
-								for (int dx = -1; dx <= 1; dx++) {
-									int nx = x + dx;
-									int ny = y + dy;
+							for (int32_t dy = -1; dy <= 1; dy++) {
+								for (int32_t dx = -1; dx <= 1; dx++) {
+									int32_t nx = x + dx;
+									int32_t ny = y + dy;
 									if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[size_t(ny) * size_t(w) + size_t(nx)] != 1)) {
 										continue;
 									}
@@ -720,7 +720,7 @@ extern "C" {
 
 				// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
 				// are depends on the device, so the caller says (block_ok) instead of this asking the device.
-				static bool prepare_texture(picture& source, int flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out) {
+				static bool prepare_texture(picture& source, int32_t flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out) {
 					flags = texture_implied_flags(flags);
 					// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
 					// made 1 by the image view, and with it the file needs alpha of its own. Masks, brightness as alpha and BC5, whose third
@@ -763,9 +763,9 @@ extern "C" {
 
 					// Pictures with a palette can have see-through colors, which only shows once they are converted.
 					if (!has_alpha) {
-						for (int y = 0; y < rgba->h && !has_alpha; y++) {
+						for (int32_t y = 0; y < rgba->h && !has_alpha; y++) {
 							const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-							for (int x = 0; x < rgba->w; x++) {
+							for (int32_t x = 0; x < rgba->w; x++) {
 								if (row[x * 4 + 3] != 255) {
 									has_alpha = true;
 									break;
@@ -784,9 +784,9 @@ extern "C" {
 						}
 					}
 					bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
-					for (int y = 0; y < rgba->h && !file_cut; y++) {
+					for (int32_t y = 0; y < rgba->h && !file_cut; y++) {
 						uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-						for (int x = 0; x < rgba->w; x++) {
+						for (int32_t x = 0; x < rgba->w; x++) {
 							uint8_t* px = row + x * 4;
 							if (!(flags & TEXTURE_ALPHA)) {
 								px[3] = 255;
@@ -816,11 +816,11 @@ extern "C" {
 						}
 						out.wide = static_cast<uint16_t*>(bb_malloc(total * 8));
 						if (out.wide) {
-							for (int y = 0; y < rgba->h; y++) {
+							for (int32_t y = 0; y < rgba->h; y++) {
 								const uint16_t* from = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + size_t(y) * size_t(wide->pitch));
 								const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
 								uint16_t* to = out.wide + size_t(y) * size_t(rgba->w) * 4;
-								for (int x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
+								for (int32_t x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
 									uint16_t r = from[0];
 									uint16_t g = from[1];
 									uint16_t b = from[2];
@@ -844,19 +844,19 @@ extern "C" {
 							}
 							const uint16_t* current = out.wide;
 							uint16_t* next = out.wide + size_t(rgba->w) * size_t(rgba->h) * 4;
-							int w = rgba->w;
-							int h = rgba->h;
+							int32_t w = rgba->w;
+							int32_t h = rgba->h;
 							for (uint32_t level = 1; level < levels; level++) {
-								int nw = w > 1 ? w / 2 : 1;
-								int nh = h > 1 ? h / 2 : 1;
-								for (int y = 0; y < nh; y++) {
-									for (int x = 0; x < nw; x++) {
+								int32_t nw = w > 1 ? w / 2 : 1;
+								int32_t nh = h > 1 ? h / 2 : 1;
+								for (int32_t y = 0; y < nh; y++) {
+									for (int32_t x = 0; x < nw; x++) {
 										for (uint32_t k = 0; k < 4; k++) {
 											uint32_t sum = 0;
-											for (int dy = 0; dy < 2; dy++) {
-												for (int dx = 0; dx < 2; dx++) {
-													int sx = x * 2 + dx;
-													int sy = y * 2 + dy;
+											for (int32_t dy = 0; dy < 2; dy++) {
+												for (int32_t dx = 0; dx < 2; dx++) {
+													int32_t sx = x * 2 + dx;
+													int32_t sy = y * 2 + dy;
 													sx = sx < w ? sx : w - 1;
 													sy = sy < h ? sy : h - 1;
 													sum += current[(size_t(sy) * size_t(w) + size_t(sx)) * 4 + size_t(k)];
@@ -882,7 +882,7 @@ extern "C" {
 				struct texture_job : load_job {
 					bb_mapped_file file = {};
 					std::string name;
-					int flags = 0;
+					int32_t flags = 0;
 					bool block_ok[7] = {};
 					bool wide_ok = false;
 					prepared_texture out;
@@ -902,13 +902,13 @@ extern "C" {
 							return;
 						}
 						bb_unmap_file(&file);
-						ok = prepare_texture(source, flags, true, block_ok[int(source.block)], wide_ok, out);
+						ok = prepare_texture(source, flags, true, block_ok[int32_t(source.block)], wide_ok, out);
 						free_picture(source);
 					}
 				};
 
 				// Gives the texture its GPU data from a prepared picture.
-				static void finish_texture(texture_entry& entry, prepared_texture& p, int flags) {
+				static void finish_texture(texture_entry& entry, prepared_texture& p, int32_t flags) {
 					if (p.compressed) {
 						entry.width = p.source.width;
 						entry.height = p.source.height;
@@ -969,8 +969,8 @@ extern "C" {
 					problem = "the file can't be decoded";
 				} else {
 					free_picture(source);
-					int w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
-					int h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
+					int32_t w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
+					int32_t h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
 					if ((uint32_t(w) != recipe.width) || (uint32_t(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
 						problem = "the picture in the file has another size or format now";
 					} else if (prepared.compressed) {
@@ -984,7 +984,7 @@ extern "C" {
 						recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.wide), reinterpret_cast<uint8_t*>(prepared.wide) + total * 8);
 					} else {
 						recipe.data.resize(size_t(w) * size_t(h) * 4);
-						for (int y = 0; y < h; y++) {
+						for (int32_t y = 0; y < h; y++) {
 							memcpy(recipe.data.data() + size_t(y) * size_t(w) * 4, static_cast<const uint8_t*>(prepared.rgba->pixels) + size_t(y) * size_t(prepared.rgba->pitch), size_t(w) * 4);
 						}
 					}
@@ -1029,8 +1029,8 @@ extern "C" {
 			}
 
 			// 1 once the texture is decoded and on the GPU, which this does not wait for but does finish if the decoding is done.
-			bool texture_is_ready(int reference) {
-				int handle = reference & blitzllvm::runtime::texture_handle_mask;
+			bool texture_is_ready(int32_t reference) {
+				int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
 				if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
 					return false;
 				}
@@ -1073,7 +1073,7 @@ extern "C" {
 					if (prepare_texture(source, t.flags, false, false, false, prepared) && prepared.rgba) {
 						SDL_Surface* rgba = prepared.rgba;
 						if ((rgba->w == t.width) && (rgba->h == t.height)) {
-							for (int y = 0; y < rgba->h; y++) {
+							for (int32_t y = 0; y < rgba->h; y++) {
 								memcpy(pixels + size_t(y) * size_t(t.width) * 4, static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch), size_t(t.width) * 4);
 							}
 							loaded = true;
@@ -1197,7 +1197,7 @@ extern "C" {
 
 	// 1 while a texture is still being loaded, 0 if it is done or does not exist (for EntityReady, which does not wait for textures that are gone).
 	int32_t bb_texture_loading(int32_t handle) {
-		int index = handle & blitzllvm::runtime::texture_handle_mask;
+		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
 		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
 			return 0;
 		}
@@ -1215,7 +1215,7 @@ extern "C" {
 
 	// A new handle for the texture of this one. Both have the same pixels, scale and blend, and each is freed on its own.
 	int32_t bb_texture_alias(int32_t handle) {
-		int index = handle & blitzllvm::runtime::texture_handle_mask;
+		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
 		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
 			return 0;
 		}
@@ -1245,7 +1245,7 @@ extern "C" {
 				}
 				bool shared = false;
 				for (uint32_t k = 0; k < texture_table.size; k++) {
-					shared |= texture_table[k].used && ((texture_table[k].alias == int(i) + 1) || (texture_table[k].atlas == int(i) + 1));
+					shared |= texture_table[k].used && ((texture_table[k].alias == int32_t(i) + 1) || (texture_table[k].atlas == int32_t(i) + 1));
 				}
 				if (!shared) {
 					free_texture(t);
@@ -1267,7 +1267,7 @@ extern "C" {
 		}
 		texture_entry& t = texture_table[uint32_t(handle & blitzllvm::runtime::texture_handle_mask) - 1];
 		t.freed = true;
-		buffer_objects_texture_freed(int(handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
+		buffer_objects_texture_freed(int32_t(handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
 		bb_collect_textures();
 	}
 
@@ -1306,7 +1306,7 @@ extern "C" {
 		// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
 		if (file && ((width < 1) || (height < 1))) {
 			animation_sheet animation;
-			int loaded = load_animation_sheet(file, first, count, animation);
+			int32_t loaded = load_animation_sheet(file, first, count, animation);
 			if (loaded < 0) {
 				return 0;
 			}
@@ -1331,7 +1331,7 @@ extern "C" {
 		if ((width < 1) || (height < 1) || (count < 1) || (first < 0)) {
 			return handle; // Like the original, this is the whole picture as one frame.
 		}
-		int cells = (t->width / width) * (t->height / height);
+		int32_t cells = (t->width / width) * (t->height / height);
 		if (first + count > cells) {
 			bb_free_texture(handle);
 			return 0; // The frames don't fit in the picture.
@@ -1372,7 +1372,7 @@ extern "C" {
 		if ((w < 1) || (h < 1) || (x < 0) || (y < 0) || (x > a->width - w) || (y > a->height - h)) {
 			return 0;
 		}
-		int index = atlas & blitzllvm::runtime::texture_handle_mask;
+		int32_t index = atlas & blitzllvm::runtime::texture_handle_mask;
 		texture_entry entry;
 		entry.used = true;
 		entry.atlas = index;

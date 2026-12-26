@@ -27,7 +27,7 @@ using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime {
 	bool physics_bodies_exist = false;
-	void (*physics_entity_destroyed)(int handle) = nullptr;
+	void (*physics_entity_destroyed)(int32_t handle) = nullptr;
 } // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::physics::simulation {
@@ -39,7 +39,7 @@ namespace blitzllvm::runtime::physics::simulation {
 
 using namespace blitzllvm::runtime::physics::simulation;
 
-void blitzllvm::runtime::physics_entity_placed(int handle) {
+void blitzllvm::runtime::physics_entity_placed(int32_t handle) {
 	size_t index = size_t(uint32_t(handle) - 1);
 	if (index >= placed_at.size()) {
 		placed_at.resize(index + 1, 0);
@@ -52,7 +52,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	static constexpr float rad_to_deg = 180.0f / 3.14159265358979323846f;
 
 	struct body_rec {
-		int world = 0; // Number of the world, 0 for the default one.
+		int32_t world = 0; // Number of the world, 0 for the default one.
 		bp_body body = 0;
 		bp_body_desc desc = {};
 		std::vector<bp_vector3> points; // Of a convex hull, which desc.points points to.
@@ -67,59 +67,59 @@ namespace blitzllvm::runtime::physics::simulation {
 	};
 
 	struct pending_force {
-		int entity;
-		int kind; // 0 force, 1 force at a point, 2 torque
+		int32_t entity;
+		int32_t kind; // 0 force, 1 force at a point, 2 torque
 		vector3 value;
 		vector3 point;
 	};
 
 	struct contact_rec {
 		// Entities.
-		int a = 0;
-		int b = 0;
+		int32_t a = 0;
+		int32_t b = 0;
 		vector3 point = {};
 		vector3 normal = {};
 		float depth = 0;
-		int sensor = 0;
+		int32_t sensor = 0;
 	};
 
 	struct world_rec {
-		int number = 0;
+		int32_t number = 0;
 		bp_sim* sim = nullptr;
-		int solver = 0; // 0 to 2 for a preset, 3 once any value was set by hand.
+		int32_t solver = 0; // 0 to 2 for a preset, 3 once any value was set by hand.
 		float rate = 60.0f;
-		int mode = 0; // 0 fixed steps, 1 frame
-		int max_steps = 8;
+		int32_t mode = 0; // 0 fixed steps, 1 frame
+		int32_t max_steps = 8;
 		float max_delta = 1.0f / 15.0f;
 		double accumulator = 0.0;
 		float alpha = 1.0f;
 		uint64_t last_ticks = 0;
-		std::vector<int> bodies; // Entities, in the order they were made (a body that is freed is replaced by the last).
+		std::vector<int32_t> bodies; // Entities, in the order they were made (a body that is freed is replaced by the last).
 		std::vector<pending_force> forces;
 		std::vector<contact_rec> contacts; // Of the last PhysicsUpdate.
 	};
 
-	static std::unordered_map<int, body_rec> body_table;
+	static std::unordered_map<int32_t, body_rec> body_table;
 	static uint64_t made_serial = 0; // The last body_rec::made.
 
 	struct constraint_rec {
-		int world = 0;
+		int32_t world = 0;
 		bp_constraint handle = 0;
 		uint32_t kind = 0;
 	};
 
-	static std::unordered_map<int, constraint_rec> constraint_table;
-	static std::deque<int> constraint_free; // Handles of the ones that are gone, the first to go first.
+	static std::unordered_map<int32_t, constraint_rec> constraint_table;
+	static std::deque<int32_t> constraint_free; // Handles of the ones that are gone, the first to go first.
 	static size_t constraint_sweep_limit = 256; // How many there are when the next one looks for ones that went with a body.
 
-	static std::unordered_map<int, constraint_rec>::iterator forget_constraint(std::unordered_map<int, constraint_rec>::iterator it) {
+	static std::unordered_map<int32_t, constraint_rec>::iterator forget_constraint(std::unordered_map<int32_t, constraint_rec>::iterator it) {
 		constraint_free.push_back(it->first);
 		return constraint_table.erase(it);
 	}
 
 	static world_rec* default_world = nullptr;
 	static std::vector<world_rec*> user_worlds; // Number n is at n - 1, nullptr once freed.
-	static int thread_setting = 0;
+	static int32_t thread_setting = 0;
 
 	[[noreturn]]
 	static void die(const char* what, const char* message) {
@@ -129,7 +129,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		exit(1);
 	}
 
-	static world_rec& world_of(int number, const char* what) {
+	static world_rec& world_of(int32_t number, const char* what) {
 		if (number == 0) {
 			if (!default_world) {
 				default_world = new world_rec();
@@ -147,7 +147,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	}
 
 	// The entity of a body, or an error.
-	static body_rec& body_of(int handle, const char* what) {
+	static body_rec& body_of(int32_t handle, const char* what) {
 		if (!get_entity(handle)) {
 			die(what, "Object does not exist.");
 		}
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime::physics::simulation {
 
 	// Where the entity is in the world: position, turn and scale.
 	[[gnu::always_inline]]
-	static inline pose world_pose(int handle) {
+	static inline pose world_pose(int32_t handle) {
 		matrix4x4 m = world_matrix(handle);
 		matrix3x3 r;
 		pose out;
@@ -195,7 +195,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	}
 
 	// Puts the entity at a place in the world.
-	static void place(int handle, entity& e, vector3 position, quaternion rotation) {
+	static void place(int32_t handle, entity& e, vector3 position, quaternion rotation) {
 		e.rotation = local_turn_of(e, rotation);
 		e.position = world_to_local_point(e, position);
 		entity_moved(handle);
@@ -209,7 +209,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	}
 
 	// A vector of the entity as one of the world: the turn of the entity applied to it (or nothing, for one that already is).
-	static void to_world(int handle, bool global, vector3& v) {
+	static void to_world(int32_t handle, bool global, vector3& v) {
 		if (global) {
 			return;
 		}
@@ -221,7 +221,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		v = out;
 	}
 
-	static void from_world(int handle, bool global, vector3& v) {
+	static void from_world(int32_t handle, bool global, vector3& v) {
 		if (global) {
 			return;
 		}
@@ -236,9 +236,9 @@ namespace blitzllvm::runtime::physics::simulation {
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Bodies
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-	static void entity_destroyed(int handle);
+	static void entity_destroyed(int32_t handle);
 
-	static void sync_record(int handle, body_rec& r) {
+	static void sync_record(int32_t handle, body_rec& r) {
 		pose now = world_pose(handle);
 		r.synced_pos = now.position;
 		r.synced_rot = now.rotation;
@@ -246,8 +246,8 @@ namespace blitzllvm::runtime::physics::simulation {
 	}
 
 	// Whether the entity or one of its parents was placed with PositionEntity or RotateEntity since the serial.
-	static bool placed_since(int handle, uint64_t serial) {
-		for (int h = handle; h != 0;) {
+	static bool placed_since(int32_t handle, uint64_t serial) {
+		for (int32_t h = handle; h != 0;) {
 			size_t index = size_t(uint32_t(h) - 1);
 			if (index < placed_at.size() && placed_at[index] > serial) {
 				return true;
@@ -258,7 +258,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		return false;
 	}
 
-	static bool pose_changed(int handle, body_rec const & r) {
+	static bool pose_changed(int32_t handle, body_rec const & r) {
 		pose now = world_pose(handle);
 		vector3 position = now.position;
 		quaternion rotation = now.rotation;
@@ -272,7 +272,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		return fabsf(dot) < 1.0f - 1e-6f;
 	}
 
-	static bool make_in_world(int handle, body_rec& r, world_rec& w, vector3 const * velocity_linear, vector3 const * velocity_angular) {
+	static bool make_in_world(int32_t handle, body_rec& r, world_rec& w, vector3 const * velocity_linear, vector3 const * velocity_angular) {
 		pose now = world_pose(handle);
 		r.desc.position = physics::to_library(now.position);
 		r.desc.rotation = physics::to_library(now.rotation);
@@ -295,7 +295,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		return true;
 	}
 
-	static void remove_from_world(int handle, body_rec& r, world_rec& w) {
+	static void remove_from_world(int32_t handle, body_rec& r, world_rec& w) {
 		bp_sim_body_destroy(w.sim, r.body);
 		r.body = 0;
 		uint32_t last = uint32_t(w.bodies.size()) - 1;
@@ -308,8 +308,8 @@ namespace blitzllvm::runtime::physics::simulation {
 	}
 
 	// A new entity for a body, with the description already filled in. The pose of the entity is where the body starts.
-	static int new_body(const char* what, body_rec rec, world_rec& w, int parent, pose const * start) {
-		int handle = add_entity(entity_type::PIVOT, parent);
+	static int32_t new_body(const char* what, body_rec rec, world_rec& w, int32_t parent, pose const * start) {
+		int32_t handle = add_entity(entity_type::PIVOT, parent);
 		entity* e = get_entity(handle);
 		if (start) {
 			place(handle, *e, start->position, start->rotation);
@@ -369,9 +369,9 @@ namespace blitzllvm::runtime::physics::simulation {
 		for (auto const & a : axes) {
 			take(a[0], a[1], a[2]);
 		}
-		const int directions = 120;
+		const int32_t directions = 120;
 		const float golden = 3.14159265358979323846f * (3.0f - sqrtf(5.0f));
-		for (int i = 0; i < directions; i++) {
+		for (int32_t i = 0; i < directions; i++) {
 			float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(directions);
 			float radius = sqrtf(fmaxf(0.0f, 1.0f - y * y));
 			float turn = golden * float(i);
@@ -400,12 +400,12 @@ namespace blitzllvm::runtime::physics::simulation {
 	// What the program moved since the last step is where the body is now. A kinematic body that MoveEntity, TranslateEntity or TurnEntity
 	// moved goes there during the step, pushing what is in the way; one that PositionEntity or RotateEntity put there is put there at once.
 	static void sync_poses(world_rec& w) {
-		for (int handle : w.bodies) {
+		for (int32_t handle : w.bodies) {
 			body_rec& r = body_table[handle];
 			if (r.desc.motion == BP_DYNAMIC || r.desc.motion == BP_KINEMATIC || r.desc.motion == BP_STATIC) {
 				if (pose_changed(handle, r)) {
 					pose now = world_pose(handle);
-					int teleport = (r.desc.motion != BP_KINEMATIC) || placed_since(handle, r.synced_serial);
+					int32_t teleport = (r.desc.motion != BP_KINEMATIC) || placed_since(handle, r.synced_serial);
 					bp_sim_body_set_transform(w.sim, r.body, physics::to_library(now.position), physics::to_library(now.rotation), teleport);
 					r.synced_pos = now.position;
 					r.synced_rot = now.rotation;
@@ -420,7 +420,7 @@ namespace blitzllvm::runtime::physics::simulation {
 
 		bp_sim_contacts_clear(w.sim);
 		const float step = 1.0f / w.rate;
-		int steps = 0;
+		int32_t steps = 0;
 		if (w.mode == 0) {
 			w.accumulator += dt;
 			while (w.accumulator >= step - 1e-9 && steps < w.max_steps) {
@@ -451,17 +451,17 @@ namespace blitzllvm::runtime::physics::simulation {
 			bp_contact c;
 			bp_sim_contact_get(w.sim, i, &c);
 			contact_rec r;
-			r.a = int(c.user_a);
-			r.b = int(c.user_b);
+			r.a = int32_t(c.user_a);
+			r.b = int32_t(c.user_b);
 			r.point = physics::from_library(c.point);
 			r.normal = physics::from_library(c.normal);
 			r.depth = c.depth;
-			r.sensor = int(c.sensor);
+			r.sensor = int32_t(c.sensor);
 			w.contacts.push_back(r);
 		}
 
 		// Where the bodies are now is where their entities are, and for a world of fixed steps they are drawn between the step before and this one.
-		for (int handle : w.bodies) {
+		for (int32_t handle : w.bodies) {
 			body_rec& r = body_table[handle];
 			if (r.desc.motion != BP_DYNAMIC) {
 				continue;
@@ -512,7 +512,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		w.solver = 3;
 	}
 
-	static void entity_destroyed(int handle) {
+	static void entity_destroyed(int32_t handle) {
 		auto found = body_table.find(handle);
 		if (found == body_table.end()) {
 			return;
@@ -557,7 +557,7 @@ extern "C" {
 		} else {
 			user_worlds[slot] = w;
 		}
-		w->number = int(slot) + 1;
+		w->number = int32_t(slot) + 1;
 		return w->number;
 	}
 
@@ -567,7 +567,7 @@ extern "C" {
 		}
 		world_rec& w = world_of(world, "FreePhysicsWorld");
 		// The entities stay, without a body.
-		for (int handle : w.bodies) {
+		for (int32_t handle : w.bodies) {
 			body_rec& r = body_table[handle];
 			if (r.mesh) {
 				bp_mesh_destroy(r.mesh);
@@ -694,7 +694,7 @@ extern "C" {
 			rec.desc.shape = BP_SHAPE_CONVEX_HULL;
 			rec.desc.point_count = uint32_t(rec.points.size());
 		} else {
-			buffer<int> first;
+			buffer<int32_t> first;
 			bp_mesh* mesh = collision::physics_mesh_build(*e, first);
 			if (!mesh) {
 				die("CreatePhysicsBodyFromEntity", "the entity has no triangles for a mesh.");
@@ -955,7 +955,7 @@ extern "C" {
 	}
 
 	// A force or torque stays for every step of the next PhysicsUpdate; an impulse is given at once.
-	static void apply(int32_t entity, int kind, float x, float y, float z, bool at, float px, float py, float pz, int32_t global, const char* what) {
+	static void apply(int32_t entity, int32_t kind, float x, float y, float z, bool at, float px, float py, float pz, int32_t global, const char* what) {
 		body_rec& r = body_of(entity, what);
 		world_rec& w = world_of(r.world, what);
 		if (r.desc.motion != BP_DYNAMIC) {
@@ -1156,20 +1156,20 @@ extern "C" {
 	// Queries and contacts
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	static struct {
-		int entity = 0;
+		int32_t entity = 0;
 		vector3 point = {};
 		vector3 normal = {};
 		float distance = 0;
 	} last_hit;
 
-	static std::vector<int> last_overlaps;
+	static std::vector<int32_t> last_overlaps;
 
 	static uint64_t layer_mask(int32_t low, int32_t high) {
 		return (uint64_t(uint32_t(high)) << 32) | uint64_t(uint32_t(low));
 	}
 
 	static void keep_hit(bp_query_hit const & h) {
-		last_hit.entity = int(h.user);
+		last_hit.entity = int32_t(h.user);
 		last_hit.point = physics::from_library(h.point);
 		last_hit.normal = physics::from_library(h.normal);
 		last_hit.distance = h.distance;
@@ -1245,11 +1245,11 @@ extern "C" {
 
 	static int32_t keep_overlaps(uint32_t count, std::vector<uint64_t>& users) {
 		// The library lists them by its own body IDs, which it reuses once bodies are freed: put them in the order they were made.
-		std::vector<std::pair<uint64_t, int>> found;
+		std::vector<std::pair<uint64_t, int32_t>> found;
 		found.reserve(count);
 		for (uint32_t i = 0; i < count && i < users.size(); i++) {
-			auto it = body_table.find(int(users[i]));
-			found.emplace_back(it != body_table.end() ? it->second.made : 0, int(users[i]));
+			auto it = body_table.find(int32_t(users[i]));
+			found.emplace_back(it != body_table.end() ? it->second.made : 0, int32_t(users[i]));
 		}
 		std::sort(found.begin(), found.end());
 		last_overlaps.clear();
@@ -1402,7 +1402,7 @@ extern "C" {
 		return !w || bp_sim_constraint_state(w->sim, c.handle) == 0;
 	}
 
-	static constraint_rec& constraint_of(int handle, const char* what) {
+	static constraint_rec& constraint_of(int32_t handle, const char* what) {
 		auto found = constraint_table.find(handle);
 		if (found == constraint_table.end()) {
 			die(what, "Object does not exist.");
@@ -1420,7 +1420,7 @@ extern "C" {
 
 	static int32_t make_constraint(const char* what, int32_t a, int32_t b, bp_constraint_desc& d) {
 		body_rec& ra = body_of(a, what);
-		int world = ra.world;
+		int32_t world = ra.world;
 		if (b) {
 			body_rec& rb = body_of(b, what);
 			if (rb.world != world) {
@@ -1445,7 +1445,7 @@ extern "C" {
 			}
 			constraint_sweep_limit = std::max<size_t>(256, constraint_table.size() * 2);
 		}
-		int handle = int(constraint_table.size()) + 1; // Without a free one, 1 to the size are all in use.
+		int32_t handle = int32_t(constraint_table.size()) + 1; // Without a free one, 1 to the size are all in use.
 		if (!constraint_free.empty()) {
 			handle = constraint_free.front();
 			constraint_free.pop_front();

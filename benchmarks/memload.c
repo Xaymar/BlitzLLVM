@@ -55,11 +55,11 @@ typedef pthread_t thread_t;
 enum mode { CHASE, STREAM, STRESS };
 
 struct worker {
-	int cpu; // -1 for any.
+	int32_t cpu; // -1 for any.
 	enum mode mode;
 	size_t bytes;
-	volatile int* stop;
-	volatile long* ready; // Counts the threads whose buffer is made, after which the load is steady.
+	volatile int32_t* stop;
+	volatile int32_t* ready; // Counts the threads whose buffer is made, after which the load is steady.
 	uint64_t steps;
 	double seconds;
 };
@@ -104,7 +104,7 @@ static double cpu_seconds(void) {
 #endif
 }
 
-static void pin(int cpu) {
+static void pin(int32_t cpu) {
 	if (cpu < 0) {
 		return;
 	}
@@ -161,11 +161,7 @@ static void* work(void* arg)
 		}
 		free(order);
 	}
-#if defined(_WIN32)
-	InterlockedIncrement(w->ready);
-#else
 	__sync_fetch_and_add(w->ready, 1);
-#endif
 	double start = now();
 	uint64_t steps = 0;
 	size_t at = 0;
@@ -178,7 +174,7 @@ static void* work(void* arg)
 			steps += lines;
 		} else if (w->mode == STRESS) {
 			// One round, as in datapath: work in registers, a pass over every line, one read where the work points.
-			for (int i = 0; i < 100000; i++) {
+			for (int32_t i = 0; i < 100000; i++) {
 				x ^= (x << 13) ^ (x >> 7) ^ (x << 17);
 			}
 			for (size_t i = 0; i < lines; i++) {
@@ -187,7 +183,7 @@ static void* work(void* arg)
 			at += *(volatile uint64_t*)(buffer + (size_t)(x % lines) * LINE);
 			steps += 1;
 		} else {
-			for (int i = 0; i < 4096; i++) {
+			for (int32_t i = 0; i < 4096; i++) {
 				at = *(volatile size_t*)(buffer + at * LINE);
 			}
 			steps += 4096;
@@ -202,13 +198,13 @@ static void* work(void* arg)
 	return 0;
 }
 
-static int logical_processors(void) {
+static int32_t logical_processors(void) {
 #if defined(_WIN32)
 	SYSTEM_INFO info;
 	GetSystemInfo(&info);
-	int n = (int)info.dwNumberOfProcessors;
+	int32_t n = (int32_t)info.dwNumberOfProcessors;
 #else
-	int n = (int)sysconf(_SC_NPROCESSORS_ONLN);
+	int32_t n = (int32_t)sysconf(_SC_NPROCESSORS_ONLN);
 #endif
 	return (n < 1) ? 1 : (n > MAX_THREADS) ? MAX_THREADS : n;
 }
@@ -220,14 +216,14 @@ static void usage(void) {
 
 int main(int argc, char** argv) {
 	enum mode mode = CHASE;
-	int threads = 0;
-	int percent = 0;
-	int cpus[MAX_THREADS];
-	int cpu_count = 0;
-	int nice_value = 0;
+	int32_t threads = 0;
+	int32_t percent = 0;
+	int32_t cpus[MAX_THREADS];
+	int32_t cpu_count = 0;
+	int32_t nice_value = 0;
 	double kb = 0;
 	double seconds = 0;
-	for (int i = 1; i < argc; i += 2) {
+	for (int32_t i = 1; i < argc; i += 2) {
 		const char* a = argv[i];
 		const char* v = (i + 1 < argc) ? argv[i + 1] : NULL;
 		if (!v) {
@@ -306,9 +302,9 @@ int main(int argc, char** argv) {
 	}
 	static struct worker workers[MAX_THREADS];
 	static thread_t handles[MAX_THREADS];
-	volatile int stop = 0;
-	volatile long ready = 0;
-	for (int i = 0; i < threads; i++) {
+	volatile int32_t stop = 0;
+	volatile int32_t ready = 0;
+	for (int32_t i = 0; i < threads; i++) {
 		workers[i].cpu = cpu_count ? cpus[i] : -1;
 		workers[i].mode = mode;
 		workers[i].bytes = (size_t)(kb * 1024);
@@ -347,7 +343,7 @@ int main(int argc, char** argv) {
 	double wall = now() - wall_start;
 	double cpu = cpu_seconds() - cpu_start;
 	stop = 1;
-	for (int i = 0; i < threads; i++) {
+	for (int32_t i = 0; i < threads; i++) {
 #if defined(_WIN32)
 		WaitForSingleObject(handles[i], INFINITE);
 #else

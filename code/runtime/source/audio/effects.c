@@ -45,27 +45,27 @@ typedef struct bb_fx_fade {
 
 typedef struct bb_fx_comb {
 	float* buffer;
-	int length;
-	int at;
+	int32_t length;
+	int32_t at;
 	float store;
 } bb_fx_comb;
 
 typedef struct bb_fx_allpass {
 	float* buffer;
-	int length;
-	int at;
+	int32_t length;
+	int32_t at;
 } bb_fx_allpass;
 
 struct bb_fx {
 	bb_fx* next; // The next effect in the chain of the bus.
-	int type;
-	int bypass;
+	int32_t type;
+	int32_t bypass;
 	bb_fx_fade params[BB_FXP_COUNT + 1];
 	// What the audio thread keeps.
-	int rate;
-	int channels;
-	int primed; // Whether `now` holds values yet.
-	int broken; // Its memory could not be had, so it lets the sound through.
+	int32_t rate;
+	int32_t channels;
+	int32_t primed; // Whether `now` holds values yet.
+	int32_t broken; // Its memory could not be had, so it lets the sound through.
 	float now[BB_FXP_COUNT + 1];
 	float before[BB_FXP_COUNT + 1]; // At the start of the chunk, for what moves from frame to frame.
 	float active; // 1 while it runs, 0 when bypassed, gliding between.
@@ -82,17 +82,17 @@ struct bb_fx {
 	float a1;
 	float a2;
 	float made[3]; // The frequency, resonance and gain the coefficients were made for.
-	int made_known;
+	int32_t made_known;
 	// Echo and reverb.
 	float* memory;
-	int line_length;
-	int line_at;
+	int32_t line_length;
+	int32_t line_at;
 	float damped[BB_FX_CHANNELS];
 	bb_fx_comb comb[2][8];
 	bb_fx_allpass allpass[2][4];
 	float* predelay;
-	int predelay_length;
-	int predelay_at;
+	int32_t predelay_length;
+	int32_t predelay_at;
 	// Compressor and limiter.
 	float envelope;
 	float gain;
@@ -106,7 +106,7 @@ struct bb_fx {
 ////////////////////////////////////////////////////////////////////////////////
 
 typedef struct bb_fx_param_default {
-	int param;
+	int32_t param;
 	float value;
 } bb_fx_param_default;
 
@@ -154,11 +154,11 @@ static const char* const bb_fx_param_names[BB_FXP_COUNT + 1] = {
 	"", "BB_EFFECTPARAM_MIX", "BB_EFFECTPARAM_FREQUENCY", "BB_EFFECTPARAM_RESONANCE", "BB_EFFECTPARAM_GAIN", "BB_EFFECTPARAM_DELAY", "BB_EFFECTPARAM_FEEDBACK", "BB_EFFECTPARAM_DAMPING", "BB_EFFECTPARAM_SIZE", "BB_EFFECTPARAM_WIDTH", "BB_EFFECTPARAM_PREDELAY", "BB_EFFECTPARAM_THRESHOLD", "BB_EFFECTPARAM_RATIO", "BB_EFFECTPARAM_ATTACK", "BB_EFFECTPARAM_RELEASE", "BB_EFFECTPARAM_CEILING", "BB_EFFECTPARAM_DRIVE", "BB_EFFECTPARAM_RATE", "BB_EFFECTPARAM_BITS",
 };
 
-static const bb_fx_param_default* bb_fx_find(int type, int param) {
+static const bb_fx_param_default* bb_fx_find(int32_t type, int32_t param) {
 	if ((type < 1) || (type > BB_FX_TYPES) || (param < 1) || (param > BB_FXP_COUNT)) {
 		return NULL;
 	}
-	for (int i = 0; (i < 7) && bb_fx_params[type][i].param; i++) {
+	for (int32_t i = 0; (i < 7) && bb_fx_params[type][i].param; i++) {
 		if (bb_fx_params[type][i].param == param) {
 			return &bb_fx_params[type][i];
 		}
@@ -166,24 +166,24 @@ static const bb_fx_param_default* bb_fx_find(int type, int param) {
 	return NULL;
 }
 
-int bb_fx_has(int type, int param) {
+int32_t bb_fx_has(int32_t type, int32_t param) {
 	return bb_fx_find(type, param) != NULL;
 }
 
-float bb_fx_default(int type, int param) {
+float bb_fx_default(int32_t type, int32_t param) {
 	const bb_fx_param_default* known = bb_fx_find(type, param);
 	return known ? known->value : 0.0f;
 }
 
-const char* bb_fx_type_name(int type) {
+const char* bb_fx_type_name(int32_t type) {
 	return ((type >= 1) && (type <= BB_FX_TYPES)) ? bb_fx_type_names[type] : "";
 }
 
-const char* bb_fx_param_name(int param) {
+const char* bb_fx_param_name(int32_t param) {
 	return ((param >= 1) && (param <= BB_FXP_COUNT)) ? bb_fx_param_names[param] : "";
 }
 
-int bb_fx_in_range(int param, float value, float* low, float* high) {
+int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high) {
 	if ((param < 1) || (param > BB_FXP_COUNT)) {
 		return 0;
 	}
@@ -207,14 +207,14 @@ static float bb_fx_fade_value(const bb_fx_fade* fade, uint64_t now) {
 	return fade->from + (fade->to - fade->from) * progress;
 }
 
-bb_fx* bb_fx_create(int type) {
+bb_fx* bb_fx_create(int32_t type) {
 	bb_fx* fx = (bb_fx*)bb_malloc_or_fail(sizeof(bb_fx));
 	memset(fx, 0, sizeof(*fx));
 	fx->type = type;
 	fx->active = 1.0f;
 	fx->gain = 1.0f;
 	fx->phase = 1.0f;
-	for (int i = 0; (i < 7) && bb_fx_params[type][i].param; i++) {
+	for (int32_t i = 0; (i < 7) && bb_fx_params[type][i].param; i++) {
 		bb_fx_fade* fade = &fx->params[bb_fx_params[type][i].param];
 		fade->from = fade->to = bb_fx_params[type][i].value;
 	}
@@ -228,7 +228,7 @@ void bb_fx_free(bb_fx* fx) {
 	}
 }
 
-int bb_fx_type(const bb_fx* fx) {
+int32_t bb_fx_type(const bb_fx* fx) {
 	return fx->type;
 }
 
@@ -236,7 +236,7 @@ bb_fx** bb_fx_next(bb_fx* fx) {
 	return &fx->next;
 }
 
-void bb_fx_set(bb_fx* fx, int param, float value, uint64_t now, uint64_t length) {
+void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length) {
 	bb_fx_fade* fade = &fx->params[param];
 	fade->from = bb_fx_fade_value(fade, now);
 	fade->to = value;
@@ -244,15 +244,15 @@ void bb_fx_set(bb_fx* fx, int param, float value, uint64_t now, uint64_t length)
 	fade->length = length;
 }
 
-float bb_fx_get(const bb_fx* fx, int param, uint64_t now) {
+float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now) {
 	return bb_fx_fade_value(&fx->params[param], now);
 }
 
-void bb_fx_bypass(bb_fx* fx, int bypass) {
+void bb_fx_bypass(bb_fx* fx, int32_t bypass) {
 	fx->bypass = bypass ? 1 : 0;
 }
 
-int bb_fx_bypassed(const bb_fx* fx) {
+int32_t bb_fx_bypassed(const bb_fx* fx) {
 	return fx->bypass;
 }
 
@@ -264,17 +264,17 @@ static float bb_fx_quiet(float value) {
 	return (fabsf(value) < 1e-20f) ? 0.0f : value; // Denormal numbers would make the tails of the echo and reverb slow.
 }
 
-static const int bb_fx_comb_tuning[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
-static const int bb_fx_allpass_tuning[4] = {556, 441, 341, 225};
+static const int32_t bb_fx_comb_tuning[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+static const int32_t bb_fx_allpass_tuning[4] = {556, 441, 341, 225};
 #define BB_FX_STEREO_SPREAD 23
 
-static int bb_fx_scaled(int samples, int rate) {
-	int scaled = (int)((double)samples * (double)rate / 44100.0 + 0.5);
+static int32_t bb_fx_scaled(int32_t samples, int32_t rate) {
+	int32_t scaled = (int32_t)((double)samples * (double)rate / 44100.0 + 0.5);
 	return scaled > 1 ? scaled : 1;
 }
 
 // Makes the memory of the echo and reverb for the rate and channels of the device, and starts every effect over when they changed.
-static void bb_fx_prepare(bb_fx* fx, int channels, int rate) {
+static void bb_fx_prepare(bb_fx* fx, int32_t channels, int32_t rate) {
 	if ((fx->rate == rate) && (fx->channels == channels)) {
 		return;
 	}
@@ -300,11 +300,11 @@ static void bb_fx_prepare(bb_fx* fx, int channels, int rate) {
 		fx->broken = fx->memory == NULL;
 	} else if (fx->type == BB_FX_REVERB) {
 		size_t total = 0;
-		for (int side = 0; side < 2; side++) {
-			for (int i = 0; i < 8; i++) {
+		for (int32_t side = 0; side < 2; side++) {
+			for (int32_t i = 0; i < 8; i++) {
 				total += (size_t)bb_fx_scaled(bb_fx_comb_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
 			}
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				total += (size_t)bb_fx_scaled(bb_fx_allpass_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
 			}
 		}
@@ -314,8 +314,8 @@ static void bb_fx_prepare(bb_fx* fx, int channels, int rate) {
 		fx->broken = fx->memory == NULL;
 		if (fx->memory) {
 			float* at = fx->memory;
-			for (int side = 0; side < 2; side++) {
-				for (int i = 0; i < 8; i++) {
+			for (int32_t side = 0; side < 2; side++) {
+				for (int32_t i = 0; i < 8; i++) {
 					bb_fx_comb* comb = &fx->comb[side][i];
 					comb->length = bb_fx_scaled(bb_fx_comb_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
 					comb->buffer = at;
@@ -323,7 +323,7 @@ static void bb_fx_prepare(bb_fx* fx, int channels, int rate) {
 					comb->store = 0.0f;
 					at += comb->length;
 				}
-				for (int i = 0; i < 4; i++) {
+				for (int32_t i = 0; i < 4; i++) {
 					bb_fx_allpass* allpass = &fx->allpass[side][i];
 					allpass->length = bb_fx_scaled(bb_fx_allpass_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
 					allpass->buffer = at;
@@ -406,8 +406,8 @@ static void bb_fx_coefficients(bb_fx* fx) {
 // Moves the parameters toward where their fades are at `when`.
 static void bb_fx_follow(bb_fx* fx, uint64_t when, float pull) {
 	memcpy(fx->before, fx->now, sizeof(fx->now));
-	for (int i = 0; (i < 7) && bb_fx_params[fx->type][i].param; i++) {
-		int param = bb_fx_params[fx->type][i].param;
+	for (int32_t i = 0; (i < 7) && bb_fx_params[fx->type][i].param; i++) {
+		int32_t param = bb_fx_params[fx->type][i].param;
 		float target = bb_fx_fade_value(&fx->params[param], when);
 		if (!fx->primed) {
 			fx->now[param] = target;
@@ -428,7 +428,7 @@ static void bb_fx_follow(bb_fx* fx, uint64_t when, float pull) {
 
 // What the effect makes of one chunk, for the effects that replace the sound (all but the echo and the reverb). `out` holds only the
 // channels that are worked on.
-static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, int channels, int used) {
+static void bb_fx_process(bb_fx* fx, const float* in, float* out, int32_t frames, int32_t channels, int32_t used) {
 	switch (fx->type) {
 	case BB_FX_LOWPASS:
 	case BB_FX_HIGHPASS:
@@ -437,12 +437,12 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LOWSHELF:
 	case BB_FX_HIGHSHELF: {
 		bb_fx_coefficients(fx);
-		for (int channel = 0; channel < used; channel++) {
+		for (int32_t channel = 0; channel < used; channel++) {
 			double x1 = fx->x1[channel];
 			double x2 = fx->x2[channel];
 			double y1 = fx->y1[channel];
 			double y2 = fx->y2[channel];
-			for (int frame = 0; frame < frames; frame++) {
+			for (int32_t frame = 0; frame < frames; frame++) {
 				double x = in[frame * channels + channel];
 				double y = fx->b0 * x + fx->b1 * x1 + fx->b2 * x2 - fx->a1 * y1 - fx->a2 * y2;
 				x2 = x1;
@@ -464,9 +464,9 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 		float threshold = fx->now[BB_FXP_THRESHOLD];
 		float slope = 1.0f - 1.0f / fx->now[BB_FXP_RATIO];
 		float makeup = fx->now[BB_FXP_GAIN];
-		for (int frame = 0; frame < frames; frame++) {
+		for (int32_t frame = 0; frame < frames; frame++) {
 			float level = 0.0f;
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				level = SDL_max(level, fabsf(in[frame * channels + channel]));
 			}
 			float smoothing = level > fx->envelope ? attack : release;
@@ -474,7 +474,7 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 			float over = 20.0f * log10f(fx->envelope + 1e-30f) - threshold;
 			float reduced = over > 0.0f ? over * slope : 0.0f;
 			float gain = powf(10.0f, (makeup - reduced) / 20.0f);
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				out[frame * used + channel] = in[frame * channels + channel] * gain;
 			}
 		}
@@ -483,14 +483,14 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LIMITER: {
 		float ceiling = powf(10.0f, fx->now[BB_FXP_CEILING] / 20.0f);
 		float release = fx->now[BB_FXP_RELEASE] > 0.0f ? expf(-1.0f / (fx->now[BB_FXP_RELEASE] * fx->rate)) : 0.0f;
-		for (int frame = 0; frame < frames; frame++) {
+		for (int32_t frame = 0; frame < frames; frame++) {
 			float peak = 0.0f;
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				peak = SDL_max(peak, fabsf(in[frame * channels + channel]));
 			}
 			float wanted = peak > ceiling ? ceiling / peak : 1.0f;
 			fx->gain = wanted < fx->gain ? wanted : wanted + (fx->gain - wanted) * release; // Down at once, up with the release.
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				out[frame * used + channel] = in[frame * channels + channel] * fx->gain;
 			}
 		}
@@ -499,8 +499,8 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_DISTORTION: {
 		float drive = SDL_max(30.0f * fx->now[BB_FXP_DRIVE], 0.001f);
 		float scale = 1.0f / tanhf(drive); // So that full scale stays full scale.
-		for (int frame = 0; frame < frames; frame++) {
-			for (int channel = 0; channel < used; channel++) {
+		for (int32_t frame = 0; frame < frames; frame++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				out[frame * used + channel] = tanhf(drive * in[frame * channels + channel]) * scale;
 			}
 		}
@@ -509,13 +509,13 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 	case BB_FX_LOFI: {
 		float step = fx->now[BB_FXP_RATE] / (float)fx->rate;
 		float steps = powf(2.0f, fx->now[BB_FXP_BITS] - 1.0f);
-		for (int frame = 0; frame < frames; frame++) {
+		for (int32_t frame = 0; frame < frames; frame++) {
 			fx->phase += step;
-			int take = fx->phase >= 1.0f;
+			int32_t take = fx->phase >= 1.0f;
 			if (take) {
 				fx->phase -= floorf(fx->phase);
 			}
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				if (take) {
 					fx->hold[channel] = in[frame * channels + channel];
 				}
@@ -529,12 +529,12 @@ static void bb_fx_process(bb_fx* fx, const float* in, float* out, int frames, in
 
 // The repeats of the echo come on top of the sound: MIX 0 is only the sound, 0.5 the sound and the repeats at full level, 1 only the
 // repeats. When it is bypassed, nothing new goes into the delay line, and what is in it rings out.
-static void bb_fx_echo(bb_fx* fx, float* pcm, int frames, int channels, int used, float glide) {
+static void bb_fx_echo(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t used, float glide) {
 	float target = fx->bypass ? 0.0f : 1.0f;
 	float feedback = fx->now[BB_FXP_FEEDBACK];
 	float damping = fx->now[BB_FXP_DAMPING] * 0.95f;
-	int length = fx->line_length;
-	for (int frame = 0; frame < frames; frame++) {
+	int32_t length = fx->line_length;
+	for (int32_t frame = 0; frame < frames; frame++) {
 		float progress = (float)(frame + 1) / (float)frames;
 		float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 		float delay = fx->before[BB_FXP_DELAY] + (fx->now[BB_FXP_DELAY] - fx->before[BB_FXP_DELAY]) * progress;
@@ -542,13 +542,13 @@ static void bb_fx_echo(bb_fx* fx, float* pcm, int frames, int channels, int used
 		float wet = SDL_min(1.0f, 2.0f * mix);
 		float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
 		float delay_frames = SDL_clamp(delay * (float)fx->rate, 1.0f, (float)(length - 3));
-		int whole = (int)delay_frames;
+		int32_t whole = (int32_t)delay_frames;
 		float part = delay_frames - (float)whole;
-		int newer_tap = fx->line_at - whole;
-		int older_tap = newer_tap - 1;
+		int32_t newer_tap = fx->line_at - whole;
+		int32_t older_tap = newer_tap - 1;
 		newer_tap += newer_tap < 0 ? length : 0;
 		older_tap += older_tap < 0 ? length : 0;
-		for (int channel = 0; channel < used; channel++) {
+		for (int32_t channel = 0; channel < used; channel++) {
 			float* line = fx->memory + (size_t)channel * (size_t)length;
 			float read = line[newer_tap] + (line[older_tap] - line[newer_tap]) * part;
 			float x = pcm[frame * channels + channel];
@@ -563,7 +563,7 @@ static void bb_fx_echo(bb_fx* fx, float* pcm, int frames, int channels, int used
 }
 
 // Freeverb. It hears all channels and plays on the front pair. MIX works as for the echo.
-static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int used, float glide) {
+static void bb_fx_reverb(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t used, float glide) {
 	float target = fx->bypass ? 0.0f : 1.0f;
 	float room = fx->now[BB_FXP_SIZE] * 0.28f + 0.7f;
 	float damp1 = fx->now[BB_FXP_DAMPING] * 0.4f;
@@ -572,29 +572,29 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 	float wet1 = width / 2.0f + 0.5f;
 	float wet2 = (1.0f - width) / 2.0f;
 	float in_scale = 0.015f * 2.0f / (float)used;
-	int pre = (int)(fx->now[BB_FXP_PREDELAY] * (float)fx->rate + 0.5f);
+	int32_t pre = (int32_t)(fx->now[BB_FXP_PREDELAY] * (float)fx->rate + 0.5f);
 	pre = SDL_clamp(pre, 0, fx->predelay_length - 1);
-	for (int frame = 0; frame < frames; frame++) {
+	for (int32_t frame = 0; frame < frames; frame++) {
 		float progress = (float)(frame + 1) / (float)frames;
 		float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 		fx->active += SDL_clamp(target - fx->active, -glide, glide);
 		float wet = SDL_min(1.0f, 2.0f * mix);
 		float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
 		float input = 0.0f;
-		for (int channel = 0; channel < used; channel++) {
+		for (int32_t channel = 0; channel < used; channel++) {
 			input += pcm[frame * channels + channel];
 		}
 		input *= in_scale * fx->active;
 		fx->predelay[fx->predelay_at] = input;
-		int from = fx->predelay_at - pre;
+		int32_t from = fx->predelay_at - pre;
 		from += from < 0 ? fx->predelay_length : 0;
 		input = fx->predelay[from];
 		if (++fx->predelay_at >= fx->predelay_length) {
 			fx->predelay_at = 0;
 		}
 		float out[2] = {0.0f, 0.0f};
-		for (int side = 0; side < 2; side++) {
-			for (int i = 0; i < 8; i++) {
+		for (int32_t side = 0; side < 2; side++) {
+			for (int32_t i = 0; i < 8; i++) {
 				bb_fx_comb* comb = &fx->comb[side][i];
 				float output = comb->buffer[comb->at];
 				comb->store = bb_fx_quiet(output * damp2 + comb->store * damp1);
@@ -602,7 +602,7 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 				comb->at = comb->at + 1 >= comb->length ? 0 : comb->at + 1;
 				out[side] += output;
 			}
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				bb_fx_allpass* allpass = &fx->allpass[side][i];
 				float output = allpass->buffer[allpass->at];
 				allpass->buffer[allpass->at] = bb_fx_quiet(out[side] + output * 0.5f);
@@ -612,7 +612,7 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 		}
 		float left = (out[0] * wet1 + out[1] * wet2) * wet;
 		float right = (out[1] * wet1 + out[0] * wet2) * wet;
-		for (int channel = 0; channel < used; channel++) {
+		for (int32_t channel = 0; channel < used; channel++) {
 			pcm[frame * channels + channel] *= dry;
 		}
 		if (used >= 2) {
@@ -624,7 +624,7 @@ static void bb_fx_reverb(bb_fx* fx, float* pcm, int frames, int channels, int us
 	}
 }
 
-void bb_fx_run(bb_fx* fx, float* pcm, int frames, int channels, int rate, uint64_t now, uint64_t length) {
+void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length) {
 	if ((frames <= 0) || (channels <= 0) || (rate <= 0)) {
 		return;
 	}
@@ -632,12 +632,12 @@ void bb_fx_run(bb_fx* fx, float* pcm, int frames, int channels, int rate, uint64
 	if (fx->broken) {
 		return;
 	}
-	int used = SDL_min(channels, BB_FX_CHANNELS);
+	int32_t used = SDL_min(channels, BB_FX_CHANNELS);
 	float pull = 1.0f - expf(-(float)BB_FX_CHUNK / (BB_FX_SMOOTHING * (float)rate));
 	float glide = 1.0f / (BB_FX_SMOOTHING * (float)rate);
 	float out[BB_FX_CHUNK * BB_FX_CHANNELS];
-	for (int start = 0; start < frames; start += BB_FX_CHUNK) {
-		int count = SDL_min(BB_FX_CHUNK, frames - start);
+	for (int32_t start = 0; start < frames; start += BB_FX_CHUNK) {
+		int32_t count = SDL_min(BB_FX_CHUNK, frames - start);
 		float* at = pcm + (size_t)start * (size_t)channels;
 		bb_fx_follow(fx, now + (uint64_t)((double)length * start / frames), pull);
 		if (fx->type == BB_FX_ECHO) {
@@ -653,12 +653,12 @@ void bb_fx_run(bb_fx* fx, float* pcm, int frames, int channels, int rate, uint64
 			continue; // Bypassed: the sound goes through as it is.
 		}
 		bb_fx_process(fx, at, out, count, channels, used);
-		for (int frame = 0; frame < count; frame++) {
+		for (int32_t frame = 0; frame < count; frame++) {
 			float progress = (float)(frame + 1) / (float)count;
 			float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 			fx->active += SDL_clamp(target - fx->active, -glide, glide);
 			float wet = mix * fx->active;
-			for (int channel = 0; channel < used; channel++) {
+			for (int32_t channel = 0; channel < used; channel++) {
 				float x = at[frame * channels + channel];
 				at[frame * channels + channel] = x + (out[frame * used + channel] - x) * wet;
 			}

@@ -22,15 +22,15 @@ namespace blitzllvm::runtime::gfx {
 	// SDL scancode to the scancodes that Blitz uses (the old DirectInput ones).
 	struct key_map {
 		SDL_Scancode sdl;
-		int blitz;
+		int32_t blitz;
 	};
 
 	// What one keyboard or mouse did, kept next to the combined state of all of them in g.
 	struct device_input {
 		bool keys[blitzllvm::runtime::gfx::key_count] = {};
-		int key_hits[blitzllvm::runtime::gfx::key_count] = {};
+		int32_t key_hits[blitzllvm::runtime::gfx::key_count] = {};
 		bool mouse[6] = {};
-		int mouse_hits[6] = {};
+		int32_t mouse_hits[6] = {};
 		bool placed = false; // The made up pointer of this mouse is put in the middle when it is first needed.
 		// Where the pointer of this mouse would be, moved only by this mouse.
 		float px = 0;
@@ -40,7 +40,7 @@ namespace blitzllvm::runtime::gfx {
 		float dy = 0;
 		float dz = 0;
 		float z_frac = 0;
-		int z = 0;
+		int32_t z = 0;
 		bool changed = false; // Used since MouseChanged or KeyboardChanged asked for this device.
 	};
 
@@ -53,7 +53,7 @@ namespace blitzllvm::runtime::gfx {
 	int32_t device_mouse_down(int32_t device, int32_t button);
 	int32_t device_mouse_hit(int32_t device, int32_t button);
 	int32_t device_mouse_pos(int32_t device, bool y);
-	int32_t device_mouse_speed(int32_t device, int axis); // 0 for X, 1 for Y, 2 for the wheel.
+	int32_t device_mouse_speed(int32_t device, int32_t axis); // 0 for X, 1 for Y, 2 for the wheel.
 	int32_t device_mouse_z(int32_t device);
 	void device_flush_keys(int32_t device);
 	void device_flush_mouse(int32_t device);

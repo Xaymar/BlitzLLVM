@@ -25,11 +25,11 @@ namespace blitzllvm::runtime::gfx {
 	struct picture {
 		SDL_Surface* surface = nullptr;
 		block_format block = block_format::none;
-		int width = 0;
-		int height = 0;
+		int32_t width = 0;
+		int32_t height = 0;
 		uint8_t* blocks = nullptr; // malloc'ed
 		size_t size = 0; // All levels, one after the other, each of block_bytes(level size).
-		int mips = 1; // How many levels of blocks the file has.
+		int32_t mips = 1; // How many levels of blocks the file has.
 		bool has_alpha = false; // Whether the picture has see-through pixels.
 	};
 
@@ -87,30 +87,30 @@ namespace blitzllvm::runtime::gfx {
 	const bool* async_block_support();
 	/** Waits for the decoding of a texture or image and uploads it. */
 	void resolve_texture(texture_entry& t);
-	bool texture_is_ready(int reference);
+	bool texture_is_ready(int32_t reference);
 	void resolve_image(image_entry& e);
-	bool image_is_ready(int handle);
+	bool image_is_ready(int32_t handle);
 	/** The decoded pixels of a picture. The surface is for the caller to destroy and the picture is empty afterwards. */
 	SDL_Surface* picture_surface(picture& p);
 	/** Finds the hull of sprites (see sprite_hull_compute) of a picture of compressed blocks, from its first level. */
-	void picture_sprite_hull(picture const & p, int flags, sprite_hull& hull);
+	void picture_sprite_hull(picture const & p, int32_t flags, sprite_hull& hull);
 	void free_picture(picture& p);
 
 	/** An animated picture (GIF, animated WebP or AVIF) with its frames packed into a grid sheet. */
 	struct animation_sheet {
 		picture sheet;
-		int frames = 0;
+		int32_t frames = 0;
 		int32_vector2_t frame_size = {};
-		int* delays = nullptr; // malloc'ed, one in milliseconds for each frame.
+		int32_t* delays = nullptr; // malloc'ed, one in milliseconds for each frame.
 	};
 
 	/** Whether the file starts like a picture that can hold several frames. */
 	bool animation_possible(const uint8_t* data, size_t size);
 	/** Loads frames first..first+count-1 (count below 1 is all of the rest) of an animated file. 1 if it did, 0 if the file is not an animated picture, and -1 if it is but does not have those frames or they do not fit in a texture. */
-	int load_animation_sheet(const char* file, int first, int count, animation_sheet& out);
+	int32_t load_animation_sheet(const char* file, int32_t first, int32_t count, animation_sheet& out);
 	/** Decodes blocks to RGBA, whose rows have no padding. BC4 is grey, and BC5 is a normal map. */
-	void decode_blocks(block_format format, int width, int height, const uint8_t* blocks, uint8_t* rgba);
-	size_t block_bytes(block_format format, int width, int height);
+	void decode_blocks(block_format format, int32_t width, int32_t height, const uint8_t* blocks, uint8_t* rgba);
+	size_t block_bytes(block_format format, int32_t width, int32_t height);
 	/** How many levels a full chain of mip maps has for this size, down to 1 by 1. */
 	uint32_t mip_count(uint32_t width, uint32_t height);
 	/** Whether the device can sample, and copy to and from, images of this format. */

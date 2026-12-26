@@ -207,12 +207,12 @@ namespace blitzllvm::runtime::models {
 			vector4 color = {1, 1, 1, 1};
 			float specular = 0; // The strongest part of Ks.
 			float exponent = 0; // Ns
-			int illum = 2;
+			int32_t illum = 2;
 			bool has_ks = false;
 			map_info diffuse;
 			map_info alpha;
 			map_info normal;
-			int made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
+			int32_t made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
 		};
 
 		// A picture of a material: options first ("-clamp on", "-o u v", "-s u v" and others that are skipped), then the name, which can have
@@ -227,8 +227,8 @@ namespace blitzllvm::runtime::models {
 				const char* before = line.at;
 				std::string option = line.word();
 				// How many words each option has after it; those with a number of them that can vary read numbers while there are any.
-				auto numbers = [&](int most, float* into) {
-					for (int i = 0; i < most; i++) {
+				auto numbers = [&](int32_t most, float* into) {
+					for (int32_t i = 0; i < most; i++) {
 						line_reader probe = line;
 						float v;
 						if (!probe.number(v)) {
@@ -297,7 +297,7 @@ namespace blitzllvm::runtime::models {
 					}
 				} else if (same_word(command, "Ks")) {
 					float best = 0;
-					for (int c = 0; c < 3; c++) {
+					for (int32_t c = 0; c < 3; c++) {
 						float v;
 						if (!line.number(v))
 							break;
@@ -323,7 +323,7 @@ namespace blitzllvm::runtime::models {
 				} else if (same_word(command, "illum")) {
 					float v;
 					if (line.number(v))
-						current->illum = int(v);
+						current->illum = int32_t(v);
 				} else if (same_word(command, "map_Kd")) {
 					current->diffuse = read_map(line, folder);
 				} else if (same_word(command, "map_d")) {
@@ -339,17 +339,17 @@ namespace blitzllvm::runtime::models {
 		////////////////////////////////////////////////////////////////////////////
 		// A corner of a face: its position, texture coordinate and normal in the lists of the file (-1 for none).
 		struct corner {
-			int pos = -1;
-			int uv = -1;
-			int normal = -1;
+			int32_t pos = -1;
+			int32_t uv = -1;
+			int32_t normal = -1;
 		};
 
 		// What tells the vertices of a part apart: corners with the same position, coordinates and normal (or the same smoothing, for those
 		// whose normals are made here) are one vertex.
 		struct vertex_key {
-			int pos;
-			int uv;
-			int normal;
+			int32_t pos;
+			int32_t uv;
+			int32_t normal;
 			uint32_t smooth; // For a corner without a normal: its smoothing group (or a number of its own for a face that is flat).
 			uint32_t material;
 
@@ -377,7 +377,7 @@ namespace blitzllvm::runtime::models {
 		};
 
 		struct smooth_key {
-			int pos;
+			int32_t pos;
 			uint32_t smooth;
 
 			bool operator==(const smooth_key& o) const {
@@ -395,7 +395,7 @@ namespace blitzllvm::runtime::models {
 		struct part {
 			std::string name;
 			std::vector<vertex_info> vertices;
-			std::vector<int> made_normal; // For each vertex: -1 if the file has its normal, else its entry in normals.
+			std::vector<int32_t> made_normal; // For each vertex: -1 if the file has its normal, else its entry in normals.
 			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
 			std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
 			std::vector<vector3> normals; // The normals that are made, added up from the faces.
@@ -440,7 +440,7 @@ namespace blitzllvm::runtime::models {
 			}
 
 			// A number of the file ("3", "-1") as an index into a list of the given size, -1 if it is none.
-			static int index_of(const char* start, const char* stop, size_t size) {
+			static int32_t index_of(const char* start, const char* stop, size_t size) {
 				if (start >= stop) {
 					return -1;
 				}
@@ -456,7 +456,7 @@ namespace blitzllvm::runtime::models {
 					value = value * 10 + (*c - '0');
 				}
 				int64_t index = negative ? int64_t(size) - value : value - 1;
-				return ((index >= 0) && (index < int64_t(size))) ? int(index) : -1;
+				return ((index >= 0) && (index < int64_t(size))) ? int32_t(index) : -1;
 			}
 
 			// A corner as "v", "v/vt", "v//vn" or "v/vt/vn". False if its position does not exist.
@@ -519,7 +519,7 @@ namespace blitzllvm::runtime::models {
 				}
 				uint32_t index = uint32_t(p.vertices.size());
 				p.vertices.push_back(v);
-				int made = -1;
+				int32_t made = -1;
 				if (c.normal < 0) {
 					smooth_key sk = {c.pos, smoothing};
 					auto si = p.smooth_lookup.find(sk);
@@ -527,7 +527,7 @@ namespace blitzllvm::runtime::models {
 						si = p.smooth_lookup.emplace(sk, uint32_t(p.normals.size())).first;
 						p.normals.push_back({0, 0, 0});
 					}
-					made = int(si->second);
+					made = int32_t(si->second);
 				}
 				p.made_normal.push_back(made);
 				p.lookup.emplace(key, index);
@@ -664,7 +664,7 @@ namespace blitzllvm::runtime::models {
 					const vector3& pc = positions[size_t(c.pos)];
 					vector3 f = cross(pb - pa, pc - pa);
 					for (uint32_t v : {va, vb, vc}) {
-						int made = p.made_normal[v];
+						int32_t made = p.made_normal[v];
 						if (made >= 0) {
 							p.normals[size_t(made)] += f;
 						}
@@ -757,7 +757,7 @@ namespace blitzllvm::runtime::models {
 					if (command == "v") {
 						vector3 p = {0, 0, 0};
 						float v[4];
-						int got = 0;
+						int32_t got = 0;
 						while ((got < 4) && line.number(v[got])) {
 							got++;
 						}
@@ -811,14 +811,14 @@ namespace blitzllvm::runtime::models {
 			}
 
 			// The brush of a material, for parts with or without vertex colors.
-			int brush_of(uint32_t number) {
+			int32_t brush_of(uint32_t number) {
 				auto found = materials.find(material_names[number]);
 				material_info* info = (number != 0) && (found != materials.end()) ? &found->second : nullptr;
 				if (!info && !colored) {
 					return -1; // No material: what LoadMesh gives anything without a brush.
 				}
 				material_info& data = info ? *info : plain;
-				int& slot = info ? data.made[colored ? 1 : 0] : plain.made[1];
+				int32_t& slot = info ? data.made[colored ? 1 : 0] : plain.made[1];
 				if (slot >= 0) {
 					return slot;
 				}
@@ -835,7 +835,7 @@ namespace blitzllvm::runtime::models {
 					b.fx |= 2;
 				}
 				if (!data.diffuse.name.empty()) {
-					int flags = 1 | 8;
+					int32_t flags = 1 | 8;
 					if (!data.alpha.name.empty()) {
 						flags |= 2; // The picture has the see-through parts (map_d is mostly the same picture).
 					}
@@ -849,14 +849,14 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				m.brushes.push(b);
-				slot = int(m.brushes.size) - 1;
+				slot = int32_t(m.brushes.size) - 1;
 				return slot;
 			}
 
 			material_info plain; // For faces without a material (or one that no .mtl file has) in a model with vertex colors.
-			std::unordered_map<std::string, int> texture_numbers;
+			std::unordered_map<std::string, int32_t> texture_numbers;
 
-			int texture_of(const std::string& name, int flags, int blend) {
+			int32_t texture_of(const std::string& name, int32_t flags, int32_t blend) {
 				std::string key = name + "\n" + std::to_string(flags) + "\n" + std::to_string(blend);
 				auto it = texture_numbers.find(key);
 				if (it != texture_numbers.end()) {
@@ -867,7 +867,7 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int index = int(m.textures.size) - 1;
+				int32_t index = int32_t(m.textures.size) - 1;
 				texture_numbers[key] = index;
 				return index;
 			}
@@ -905,7 +905,7 @@ namespace blitzllvm::runtime::models {
 					}
 					// The normals that are made: those of the faces around each, mirrored like the positions.
 					for (size_t v = 0; v < p->vertices.size(); v++) {
-						int made = p->made_normal[v];
+						int32_t made = p->made_normal[v];
 						if (made < 0) {
 							continue;
 						}

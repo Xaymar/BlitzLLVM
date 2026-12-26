@@ -104,7 +104,7 @@ extern "C" {
 		return version.c_str();
 	}
 
-	BS_API bs_output* bs_compile(const bs_options* options_in, const char* const * sources, const int* lengths, uint32_t count) {
+	BS_API bs_output* bs_compile(const bs_options* options_in, const char* const * sources, const int32_t* lengths, uint32_t count) {
 		auto* output = new (std::nothrow) bs_output;
 		if (!output) {
 			return nullptr;
@@ -122,12 +122,12 @@ extern "C" {
 		EShLanguage stage = language_of(options.stage);
 		bool opengl = options.client == BS_CLIENT_OPENGL;
 		glslang::TShader shader(stage);
-		std::vector<int> length_list(count, -1);
+		std::vector<int32_t> length_list(count, -1);
 		std::vector<const char*> names(count, options.name ? options.name : "shader");
 		for (uint32_t i = 0; lengths && (i < count); i++) {
 			length_list[i] = lengths[i];
 		}
-		shader.setStringsWithLengthsAndNames(sources, length_list.data(), names.data(), int(count));
+		shader.setStringsWithLengthsAndNames(sources, length_list.data(), names.data(), int32_t(count));
 		std::string preamble = preamble_of(options);
 		shader.setPreamble(preamble.c_str());
 		if (opengl) {
@@ -163,7 +163,7 @@ extern "C" {
 		spv.disableOptimizer = true; // Built without the optimizer of SPIRV-Tools; the drivers optimize.
 		spv.validate = false;
 		spv::SpvBuildLogger logger;
-		std::vector<unsigned int> words;
+		std::vector<uint32_t> words;
 		glslang::GlslangToSpv(*program.getIntermediate(stage), words, &logger, &spv);
 		append_log(output->log, logger.getAllMessages().c_str());
 		if (words.empty()) {
@@ -175,7 +175,7 @@ extern "C" {
 		return output;
 	}
 
-	BS_API int bs_output_ok(const bs_output* output) {
+	BS_API int32_t bs_output_ok(const bs_output* output) {
 		return (output && output->ok) ? 1 : 0;
 	}
 

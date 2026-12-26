@@ -92,8 +92,8 @@ namespace blitzllvm::runtime {
 
 	// What a node does over time, and where it started.
 	struct anim_node {
-		int parent = -1; // Index of another node, which always comes before this one.
-		int handle = 0; // The entity of this node.
+		int32_t parent = -1; // Index of another node, which always comes before this one.
+		int32_t handle = 0; // The entity of this node.
 		bool has_mesh = false;
 		bool is_bone = false;
 		bool user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
@@ -131,9 +131,9 @@ namespace blitzllvm::runtime {
 		float fps = 60;
 		buffer<anim_node*> nodes;
 		buffer<seq_range> sequences; // 0 is all of the frames.
-		int mode = 0; // 0 = not playing, 1 = loop, 2 = ping pong, 3 = once
+		int32_t mode = 0; // 0 = not playing, 1 = loop, 2 = ping pong, 3 = once
 		float speed = 1;
-		int sequence = 0;
+		int32_t sequence = 0;
 		float time = 0;
 		float direction = 1;
 		// A change from the pose a model had to the first pose of its new animation: where each node was, how many frames the
@@ -156,7 +156,7 @@ namespace blitzllvm::runtime {
 		vertex_vectors bind_position;
 		vertex_vectors bind_normal;
 		buffer<uint32_t> start; // Where the weights of a vertex start, one more than there are vertices.
-		buffer<int> bone; // Node index
+		buffer<int32_t> bone; // Node index
 		buffer<float> weight;
 		// The bind pose in the space of the model (bind_position and bind_normal turned by the bind matrix of the mesh node), which
 		// only has to be worked out once. It is made the first time the model is posed.
@@ -206,7 +206,7 @@ namespace blitzllvm::runtime {
 	// The bones and weights of one vertex that VertexWeight gave, by the handles of the bones (CreateBone), as the nodes of the animation
 	// are only known when CaptureRestPose makes them. At most max_vertex_bones, the heaviest.
 	struct vertex_bones {
-		int bone[max_vertex_bones];
+		int32_t bone[max_vertex_bones];
 		float weight[max_vertex_bones];
 		uint32_t count;
 	};
@@ -247,7 +247,7 @@ namespace blitzllvm::runtime::anim {
 	/** The matrix for a position, a scale and a rotation. */
 	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q);
 	/** The animation of the model that an entity is part of: the closest one above it that has one. */
-	animation* animation_of(int handle);
+	animation* animation_of(int32_t handle);
 
 	/** The boxes of the bind pose of the vertices that each matrix of the palette of a skin moves (see skin_data::bone_boxes). */
 	void make_bone_boxes(skin_data& sk, uint32_t matrices);
@@ -258,12 +258,12 @@ namespace blitzllvm::runtime::anim {
 	 * Makes the nodes of an animation again from an entity and everything below it, each where its entity is now (its rest pose), for
 	 * CaptureRestPose. The keys of a node whose entity was a node before stay with it. Makes the animation if the entity has none.
 	 */
-	animation& capture_nodes(int handle);
+	animation& capture_nodes(int32_t handle);
 	/**
 	 * Before SetAnimKey (keys true), AddAnimSeq, Animate or SetAnimTime (keys false) change the animation of an entity: if the entity is
 	 * part of a mesh of CreateAnimMesh whose rest pose was not taken (CaptureRestPose), takes it, or fails under the modern feature
 	 * forbid-implicit-rest-pose. SetAnimKey only takes where the bones are, as it is about to move them; the vertices and weights are
 	 * taken by the others.
 	 */
-	void implicit_rest_pose(int handle, bool keys, const char* what);
+	void implicit_rest_pose(int32_t handle, bool keys, const char* what);
 } // namespace blitzllvm::runtime::anim

@@ -33,7 +33,7 @@ extern "C" {
 #endif
 	const char* bb_s(const char* s);
 	size_t bb_slen(const char* s);
-	int bb_sascii(const char* s); // 1 if the string is known to be ASCII (the empty string is).
+	int32_t bb_sascii(const char* s); // 1 if the string is known to be ASCII (the empty string is).
 	char* bb_set_ascii(char* s); // Marks a string that was just made as ASCII, and returns it.
 	char* bb_alloc(size_t length);
 	char* bb_copy(const char* data, size_t length);

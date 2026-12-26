@@ -81,7 +81,7 @@ namespace blitzllvm::frontend::compiler_numeric {
 	};
 
 	// The math functions that work with doubles when they are given one. The runtime has a version of each that ends in _d.
-	static const std::map<std::string, unsigned> double_math = {
+	static const std::map<std::string, uint32_t> double_math = {
 		{  "sin", 1},
         {  "cos", 1},
         {  "tan", 1},
@@ -105,7 +105,7 @@ namespace blitzllvm::frontend::compiler_numeric {
 	}
 
 	static std::string int_max(type to) {
-		unsigned bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
+		uint32_t bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		return (bits == 64) ? std::string("18446744073709551615") : std::to_string((uint64_t(1) << bits) - 1);
 	}
 } // namespace blitzllvm::frontend::compiler_numeric

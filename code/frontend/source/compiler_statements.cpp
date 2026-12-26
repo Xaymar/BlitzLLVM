@@ -624,9 +624,9 @@ void blitzllvm::frontend::compiler::warn_loop_type(ast::expression const * expr,
 			return;
 		}
 		double amount = (folded.kind == data_value::REAL) ? folded.f : double(folded.i);
-		unsigned bits = t::bits(counter);
-		double lo = t::is_signed(counter) ? -std::ldexp(1.0, int(bits) - 1) : 0.0;
-		double hi = t::is_signed(counter) ? std::ldexp(1.0, int(bits) - 1) - 1.0 : std::ldexp(1.0, int(bits)) - 1.0;
+		uint32_t bits = t::bits(counter);
+		double lo = t::is_signed(counter) ? -std::ldexp(1.0, int32_t(bits) - 1) : 0.0;
+		double hi = t::is_signed(counter) ? std::ldexp(1.0, int32_t(bits) - 1) - 1.0 : std::ldexp(1.0, int32_t(bits)) - 1.0;
 		if ((amount == std::floor(amount)) && (amount >= lo) && (amount <= hi)) {
 			return;
 		}

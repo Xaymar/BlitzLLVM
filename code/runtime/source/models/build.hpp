@@ -57,7 +57,7 @@ namespace blitzllvm::runtime::models {
 	 *  (on a loader thread). hierarchy: for build_hierarchy, else for build_static. */
 	void prepare_model(model& m, bool hierarchy, bool upload, prepared_model& out);
 	/** The whole model as entities, with its animation. reuse is the handle of an entity that is made the top of the model, or 0 to make a new one. */
-	int build_hierarchy(model& m, prepared_model& prepared, int parent, int reuse);
+	int32_t build_hierarchy(model& m, prepared_model& prepared, int32_t parent, int32_t reuse);
 	/** The whole model as one mesh, as it looks without animation. */
-	int build_static(model& m, prepared_model& prepared, int parent, int reuse);
+	int32_t build_static(model& m, prepared_model& prepared, int32_t parent, int32_t reuse);
 } // namespace blitzllvm::runtime::models

@@ -24,13 +24,13 @@ namespace blitzllvm::tools::format::option_table {
 		return false;
 	}
 
-	static bool parse_int(std::string const & value, int min, int max, int& out) {
+	static bool parse_int(std::string const & value, int32_t min, int32_t max, int32_t& out) {
 		char* end = nullptr;
-		long v = std::strtol(value.c_str(), &end, 10);
+		int64_t v = std::strtoll(value.c_str(), &end, 10);
 		if (value.empty() || (*end != 0) || (v < min) || (v > max)) {
 			return false;
 		}
-		out = int(v);
+		out = int32_t(v);
 		return true;
 	}
 
@@ -81,7 +81,7 @@ std::vector<blitzllvm::tools::format::option_info> const & blitzllvm::tools::for
 bool blitzllvm::tools::format::set_option(options& o, std::string key, std::string const & value, std::string& error) {
 	key = blitzllvm::tools::normalize_key(key);
 	bool ok = true;
-	int n = 0;
+	int32_t n = 0;
 
 	if (key == "indent_style") {
 		bool tab = true;

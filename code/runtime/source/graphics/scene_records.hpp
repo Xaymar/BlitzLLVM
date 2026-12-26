@@ -76,7 +76,7 @@ namespace blitzllvm::runtime::gfx {
 	void user_parameter_block(int32_t values, vector4* out);
 	/** The texture of a slot (0 to 7) that a draw with the values of user_shader_use gets (the instance's own, else the shader's), with
 	 * its frame above the handle, or 0 where neither has one: the brush texture of that slot stays then. */
-	int32_t user_shader_texture(int32_t values, int slot);
+	int32_t user_shader_texture(int32_t values, int32_t slot);
 	/** A number that changes whenever a value of a parameter changes, so that blocks made before can be told from new ones. */
 	uint64_t user_parameter_changes();
 	/** Calls what for every custom shader there is, freed ones too (they may still have pipelines). */
@@ -206,7 +206,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t base_vertex; // Where the vertices start in it: 0, or where a block of posed vertices has them (see posed_draw).
 		uint64_t index_buffer;
 		uint32_t index_count;
-		int texture; // Handle, 0 for none.
+		int32_t texture; // Handle, 0 for none.
 		uintptr_t texture_set; // What the handle is bound as (its descriptor set), which is what draws are grouped by: handles that share one are the same state.
 		uint32_t layer_group; // The textures of the layers after the first as a group (the number plus 1 of an entry of the groups of layers), 0 if there are none. Draws with another group are another state.
 		blitzllvm::runtime::rhi::pipeline pipeline;
@@ -265,7 +265,7 @@ namespace blitzllvm::runtime::gfx {
 	// Pixels that UnlockBuffer sends to an image: they wait in a staging buffer until the operations are recorded, so that
 	// the program does not wait for the GPU. The staging buffer is in the graveyard from the start, which frees it once that is done.
 	struct upload_record {
-		int buffer; // What the operation draws to, for the order and to find the image again.
+		int32_t buffer; // What the operation draws to, for the order and to find the image again.
 		uint64_t image; // The image it was for: one that was made again in the meantime (device lost) has it from its recipe.
 		int32_rect_t area; // In the image.
 		uint32_t layer;
@@ -274,41 +274,41 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	struct copy_record {
-		int source;
-		int destination;
+		int32_t source;
+		int32_t destination;
 		int32_rect_t area; // The part of the source that is copied.
 		int32_vector2_t at; // Where it goes in the destination.
 	};
 
 	// What AntiAlias does for a camera: the mode (0 none, 1 SMAA, 2 SMAA T2x) and the shift of the picture in the clip space.
 	struct antialias_plan {
-		int mode = 0;
-		int phase = 0;
-		int slot = -1;
+		int32_t mode = 0;
+		int32_t phase = 0;
+		int32_t slot = -1;
 		vector2 jitter = {0, 0};
 	};
 
 	// A camera that was drawn and waits for its picture to be smoothed.
 	struct antialias_record {
-		int camera;
-		int slot;
+		int32_t camera;
+		int32_t slot;
 		int32_rect_t area; // Where in the image of the target.
 		uint32_t layer;
 		uint32_t level; // The mip level of the target.
 		bool temporal;
 		bool masked; // The camera did not clear the picture, so what 3D did not draw (no depth) is left as it is.
-		int phase;
+		int32_t phase;
 		float history_weight;
 		matrix4x4 reproject;
 	};
 
 	// Collects what has to be drawn.
 	struct draw_item {
-		int handle;
+		int32_t handle;
 		float alpha; // What is left of it after fading out with distance.
 		float depth; // Distance in space from the camera, which fading goes by.
 		float sort; // What see-through draws are ordered by: the distance in space, or with TransparencyDistanceSortMode the distance along the view axis.
-		int order;
+		int32_t order;
 	};
 
 	struct draw_list {
@@ -350,7 +350,7 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	struct camera_collector {
-		blitzllvm::runtime::buffer<int> handles;
+		blitzllvm::runtime::buffer<int32_t> handles;
 	};
 
 	// Posing animated meshes on the GPU (graphics/pose.cpp, #959).
@@ -396,7 +396,7 @@ namespace blitzllvm::runtime::gfx {
 	surface_gpu* upload_surface(blitzllvm::runtime::surface& s);
 	/** The frame slot that is recorded into now. */
 	uint32_t frame_slot_index();
-	void record_scene(uint32_t index, int target_handle);
+	void record_scene(uint32_t index, int32_t target_handle);
 	void record_copy(uint32_t index);
 	void record_upload(uint32_t index);
 	/** The depth of 3D drawing to a target of that size. */
@@ -404,20 +404,20 @@ namespace blitzllvm::runtime::gfx {
 	/** Makes the depth buffer of that size one with stencil (SetCameraStencil), for every camera that draws to a target of the size from now on. */
 	void want_stencil_depth(uint32_t width, uint32_t height);
 	/** Decides what AntiAlias does for the camera about to be drawn to the target, which is the shift its projection gets. */
-	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const & target, int32_rect_t viewport);
+	antialias_plan antialias_begin(int32_t mode, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport);
 	/** Queues the smoothing of what the camera drew: vp is its view and projection without the shift, origin where it is. */
-	void antialias_end(antialias_plan const & plan, int camera, int target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked);
+	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked);
 	/** What AntiAlias was set to: 0 off, 1 SMAA, 2 SMAA T2x. Dither 2 is 1 while it is not 0. */
-	int antialias_mode();
+	int32_t antialias_mode();
 	/** What AntiAlias does for a camera: its CameraAntiAlias (0 to 2), or AntiAlias for -1. */
-	int antialias_mode(int camera_mode);
+	int32_t antialias_mode(int32_t camera_mode);
 	/** The most that AntiAlias or any CameraAntiAlias asked for, which is what room is kept for. */
-	int antialias_most();
+	int32_t antialias_most();
 	/** CameraAntiAlias gave a camera that mode. */
-	void camera_antialias_on(int mode);
+	void camera_antialias_on(int32_t mode);
 	/** Counts the calls of RenderWorld, so that a camera knows whether it was drawn by the one before. */
 	void antialias_new_frame();
-	void record_antialias(uint32_t index, int target_handle);
+	void record_antialias(uint32_t index, int32_t target_handle);
 	/** Gives back what AntiAlias holds on the GPU. The GPU must be done with it. */
 	void destroy_antialias();
 } // namespace blitzllvm::runtime::gfx

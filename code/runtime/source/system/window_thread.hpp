@@ -58,12 +58,12 @@ namespace blitzllvm::runtime::wnd {
 	void quit(SDL_InitFlags flags);
 
 	// SDL_CreateWindow and SDL_DestroyWindow, likewise: a window handles its messages on the thread that made it.
-	SDL_Window* create_window(const char* title, int width, int height, SDL_WindowFlags flags);
+	SDL_Window* create_window(const char* title, int32_t width, int32_t height, SDL_WindowFlags flags);
 	void destroy_window(SDL_Window* window);
 
 	// SDL_SetWindowSize and SDL_SyncWindow: on the window system's thread, where the size is applied and the events it makes are queued
 	// before the call returns, as they were when the program's thread did the window system's work itself.
-	void set_window_size(SDL_Window* window, int width, int height);
+	void set_window_size(SDL_Window* window, int32_t width, int32_t height);
 	void sync_window(SDL_Window* window);
 
 	// True on the thread that owns the windows: the thread of the window system, or the program's own where there is none.
@@ -82,5 +82,5 @@ namespace blitzllvm::runtime::wnd {
 
 	// The next event the thread of the window system has queued, like SDL_PollEvent, and a wait of up to the milliseconds for one to come.
 	bool poll_event(SDL_Event* event);
-	void wait_event(int milliseconds);
+	void wait_event(int32_t milliseconds);
 } // namespace blitzllvm::runtime::wnd

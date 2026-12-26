@@ -14,6 +14,7 @@
 // The window, the buffers, Flip, and information about the graphics.
 
 #include <atomic>
+#include <cinttypes>
 #include "codecs/save.hpp"
 #include "core/cpu.h"
 #include "core/environment.h"
@@ -30,7 +31,7 @@ using blitzllvm::vector4;
 
 uint32_t blitzllvm::runtime::gfx::flip_serial = 0;
 
-static constexpr int offscreen_size = 64; // The buffers of Graphics that was never called; images and textures have sizes of their own.
+static constexpr int32_t offscreen_size = 64; // The buffers of Graphics that was never called; images and textures have sizes of their own.
 
 extern "C" int32_t bb_is_debug(void);
 extern "C" void bb_reset_world(void);
@@ -115,7 +116,7 @@ extern "C" {
 		ensure_color_image(image, set);
 		std::vector<uint8_t> data;
 		for (uint32_t layer = 0; layer < image.layers; layer++) {
-			uint8_t* pixels = read_pixels(image, 0, 0, int(recipe.width), int(recipe.height), false, layer);
+			uint8_t* pixels = read_pixels(image, 0, 0, int32_t(recipe.width), int32_t(recipe.height), false, layer);
 			if (!pixels) {
 				return;
 			}
@@ -204,7 +205,7 @@ extern "C" {
 		// A device from before there was a window of Graphics (ensure_device) is kept, if it draws with the depth asked for: the
 		// window gets a surface on it. Otherwise the device is made again, for the depth.
 		bool keep_device = blitzllvm::runtime::rhi::has_device();
-		int actual_depth = 32;
+		int32_t actual_depth = 32;
 		if (keep_device && (pick_buffer_format(depth, actual_depth) != g.buffer_format)) {
 			bb_end_graphics();
 			keep_device = false;
@@ -268,7 +269,7 @@ extern "C" {
 		if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
 			// Test hook: the flags SDL gave the window, as a number in the named file.
 			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "%llu", (unsigned long long)SDL_GetWindowFlags(surface().window));
+				fprintf(file, "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
 				fclose(file);
 			}
 		}
@@ -313,9 +314,9 @@ extern "C" {
 			// the window corners and center, one number per line in the named file.
 			if (FILE* file = fopen(path, "w")) {
 				buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
-				fprintf(file, "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int(area.x), int(area.y), int(area.w), int(area.h));
-				int ww = 1;
-				int wh = 1;
+				fprintf(file, "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int32_t(area.x), int32_t(area.y), int32_t(area.w), int32_t(area.h));
+				int32_t ww = 1;
+				int32_t wh = 1;
 				SDL_GetWindowSize(surface().window, &ww, &wh);
 				vector2 points[3] = {
 					{               0,                0},
@@ -323,8 +324,8 @@ extern "C" {
                     {   float(ww - 1),    float(wh - 1)}
 				};
 				for (auto& point : points) {
-					int x;
-					int y;
+					int32_t x;
+					int32_t y;
 					window_to_buffer(point[0], point[1], &x, &y);
 					fprintf(file, "%d\n%d\n", x, y);
 				}
@@ -341,7 +342,7 @@ extern "C" {
 void blitzllvm::runtime::gfx::destroy_device_objects() {
 	destroy_extra_surfaces(); // Their swapchains are of this device.
 	close_prebuild(); // Before the buffers of the surfaces go: no loader thread makes another one from here on.
-	for (int i = 0; i < 2; i++) {
+	for (int32_t i = 0; i < 2; i++) {
 		destroy_image(g.buffers[i]);
 	}
 	destroy_depth_cache();
@@ -360,7 +361,7 @@ void blitzllvm::runtime::gfx::destroy_device_objects() {
 	destroy_frame_slot_buffers();
 	oit_destroy();
 	destroy_pipelines_3d();
-	for (int i = 0; i < TEXTURES; i++) {
+	for (int32_t i = 0; i < TEXTURES; i++) {
 		destroy_image(g.textures[i]);
 	}
 	destroy_swapchain();
@@ -408,9 +409,9 @@ bool blitzllvm::runtime::gfx::ensure_device() {
 
 // Images, textures and their buffers are made on the GPU, so a program that never calls Graphics gets the machinery of Graphics around a window
 // that stays hidden, the first time it makes one. The window is only there for the device to be picked with.
-static std::atomic<int> offscreen_held{0};
+static std::atomic<int32_t> offscreen_held{0};
 
-extern "C" void bb_offscreen_hold(int delta) {
+extern "C" void bb_offscreen_hold(int32_t delta) {
 	offscreen_held += delta;
 }
 
@@ -642,27 +643,27 @@ extern "C" {
 			Uint64 present;
 			double pass[5];
 			double idle;
-			int submits;
-			int overlap;
+			int32_t submits;
+			int32_t overlap;
 			uint32_t events[blitzllvm::runtime::PROFILE_EVENTS];
 		};
 
 		static profile_counters profile_now() {
 			profile_counters now = {};
 			now.time = SDL_GetPerformanceCounter();
-			for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+			for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 				now.ticks[i] = blitzllvm::runtime::profile_ticks[i];
 			}
 			now.wait = profile_wait;
 			now.submit = profile_gpu_submit;
 			now.present = profile_gpu_present;
-			for (int i = 0; i < 5; i++) {
+			for (int32_t i = 0; i < 5; i++) {
 				now.pass[i] = profile_gpu_pass[i];
 			}
 			now.idle = profile_gpu_idle;
 			now.submits = profile_submits;
 			now.overlap = profile_overlap;
-			for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+			for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 				now.events[i] = blitzllvm::runtime::profile_events[i].load(std::memory_order_relaxed);
 			}
 			return now;
@@ -682,11 +683,11 @@ extern "C" {
 			}
 			static profile_counters last_frame = {};
 			static bool have_frame = false;
-			static int slow_follow = 0;
+			static int32_t slow_follow = 0;
 			static profile_counters last_report = {};
 			static double section_report[64] = {}; // The totals of the sections at the last report.
 			static Uint64 report_time = 0;
-			static int report_frames = 0;
+			static int32_t report_frames = 0;
 			static bool report_was_on = false;
 			profile_counters now = profile_now();
 			if (!profile_was_enabled) {
@@ -696,26 +697,26 @@ extern "C" {
 			}
 			if (have_frame) {
 				double values[blitzllvm::runtime::PROFILE_ITEMS];
-				int at = 0;
+				int32_t at = 0;
 				values[at++] = profile_ms(now.time - last_frame.time);
-				for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+				for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 					values[at++] = profile_ms(now.ticks[i] - last_frame.ticks[i]);
 				}
 				values[at++] = profile_ms(now.wait - last_frame.wait);
-				for (int i = 0; i < 5; i++) {
+				for (int32_t i = 0; i < 5; i++) {
 					values[at++] = (now.pass[i] - last_frame.pass[i]) * 1e-6;
 				}
 				values[at++] = profile_ms(now.submit - last_frame.submit);
 				values[at++] = profile_ms(now.present - last_frame.present);
 				values[at++] = (now.idle - last_frame.idle) * 1e-6;
-				for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+				for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 					values[at++] = double(now.events[i] - last_frame.events[i]);
 				}
 				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values);
 				// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
 				if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
-					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", unsigned(blitzllvm::runtime::profile_frame), values[0]);
-					for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", uint32_t(blitzllvm::runtime::profile_frame), values[0]);
+					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 						if (values[1 + i] >= 0.5) {
 							const char* name = blitzllvm::runtime::profile_names[i];
 							while (*name == ' ') {
@@ -726,12 +727,12 @@ extern "C" {
 					}
 					blitzllvm::runtime::profile_print(" waiting for the GPU %.1f", values[1 + blitzllvm::runtime::PROFILE_COUNT]);
 					const double* events = values + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
-					for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 						if (events[i] > 0.0) {
-							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], int(events[i]));
+							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], int32_t(events[i]));
 						}
 					}
-					for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+					for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
 						if (blitzllvm::runtime::profile_section_last(i) >= 0.5) {
 							blitzllvm::runtime::profile_print(", %s %.1f", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_last(i));
 						}
@@ -758,7 +759,7 @@ extern "C" {
 				report_frames = 0;
 				report_time = SDL_GetTicks();
 				last_report = now;
-				for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+				for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
 					section_report[i] = blitzllvm::runtime::profile_section_total(i);
 				}
 			}
@@ -770,10 +771,10 @@ extern "C" {
 					blitzllvm::runtime::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
 					blitzllvm::runtime::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
 					blitzllvm::runtime::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
-					for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
 					}
-					for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+					for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
 						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_total(i) - section_report[i]);
 						section_report[i] = blitzllvm::runtime::profile_section_total(i);
 					}
@@ -874,7 +875,7 @@ extern "C" {
 		profile_flip();
 		pump();
 
-		int vsync = (vwait == 0) ? 0 : ((vwait == 2) ? 2 : 1);
+		int32_t vsync = (vwait == 0) ? 0 : ((vwait == 2) ? 2 : 1);
 		if (vsync != surface().vsync) {
 			surface().vsync = vsync;
 			surface().resized = true;

@@ -50,41 +50,41 @@ namespace blitzllvm::tools::diff {
 			out.push_back({' ', i});
 		}
 
-		int n = int(a.size() - head - tail);
-		int m = int(b.size() - head - tail);
-		auto A = [&](int i) -> std::string const & {
+		int32_t n = int32_t(a.size() - head - tail);
+		int32_t m = int32_t(b.size() - head - tail);
+		auto A = [&](int32_t i) -> std::string const & {
 			return a[head + size_t(i)];
 		};
-		auto B = [&](int i) -> std::string const & {
+		auto B = [&](int32_t i) -> std::string const & {
 			return b[head + size_t(i)];
 		};
 
 		std::vector<edit> middle;
 		if ((n == 0) || (m == 0)) {
-			for (int i = 0; i < n; i++) {
+			for (int32_t i = 0; i < n; i++) {
 				middle.push_back({'-', head + size_t(i)});
 			}
-			for (int j = 0; j < m; j++) {
+			for (int32_t j = 0; j < m; j++) {
 				middle.push_back({'+', head + size_t(j)});
 			}
 		} else {
-			int max = n + m;
-			std::vector<int> v(size_t(2 * max + 2), 0);
-			std::vector<std::vector<int>> trace;
-			auto idx = [&](int k) {
+			int32_t max = n + m;
+			std::vector<int32_t> v(size_t(2 * max + 2), 0);
+			std::vector<std::vector<int32_t>> trace;
+			auto idx = [&](int32_t k) {
 				return size_t(k + max);
 			};
-			int found = -1;
-			for (int d = 0; d <= max && found < 0; d++) {
+			int32_t found = -1;
+			for (int32_t d = 0; d <= max && found < 0; d++) {
 				trace.push_back(v);
-				for (int k = -d; k <= d; k += 2) {
-					int x;
+				for (int32_t k = -d; k <= d; k += 2) {
+					int32_t x;
 					if ((k == -d) || ((k != d) && (v[idx(k - 1)] < v[idx(k + 1)]))) {
 						x = v[idx(k + 1)];
 					} else {
 						x = v[idx(k - 1)] + 1;
 					}
-					int y = x - k;
+					int32_t y = x - k;
 					while ((x < n) && (y < m) && (A(x) == B(y))) {
 						x++;
 						y++;
@@ -97,14 +97,14 @@ namespace blitzllvm::tools::diff {
 				}
 			}
 			// Walk back through the trace.
-			int x = n;
-			int y = m;
-			for (int d = found; d > 0; d--) {
+			int32_t x = n;
+			int32_t y = m;
+			for (int32_t d = found; d > 0; d--) {
 				auto const & pv = trace[size_t(d)];
-				int k = x - y;
-				int pk = ((k == -d) || ((k != d) && (pv[idx(k - 1)] < pv[idx(k + 1)]))) ? k + 1 : k - 1;
-				int px = pv[idx(pk)];
-				int py = px - pk;
+				int32_t k = x - y;
+				int32_t pk = ((k == -d) || ((k != d) && (pv[idx(k - 1)] < pv[idx(k + 1)]))) ? k + 1 : k - 1;
+				int32_t px = pv[idx(pk)];
+				int32_t py = px - pk;
 				while ((x > px) && (y > py)) {
 					x--;
 					y--;

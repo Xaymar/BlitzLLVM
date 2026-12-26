@@ -305,11 +305,11 @@ double bb_random_double(int32_t handle, double from, double to) {
 const char* bb_random_state(int32_t handle) {
 	bb_random* rng = bb_random_get(handle, "RandomState");
 	char buf[33];
-	int n;
+	int32_t n;
 	switch (rng->engine) {
 	case BB_RANDOM_MT19937: {
 		char text[(BB_MT_N + 1) * 8 + 1];
-		for (int i = 0; i <= BB_MT_N; i++) {
+		for (int32_t i = 0; i <= BB_MT_N; i++) {
 			snprintf(text + i * 8, 9, "%08" PRIX32, rng->state.mt[i]);
 		}
 		return bb_copy(text, (size_t)(BB_MT_N + 1) * 8);
@@ -327,11 +327,11 @@ const char* bb_random_state(int32_t handle) {
 	return bb_copy(buf, (size_t)n);
 }
 
-static int bb_parse_hex(const char* text, size_t length, uint64_t* out) {
+static int32_t bb_parse_hex(const char* text, size_t length, uint64_t* out) {
 	uint64_t value = 0;
 	for (size_t i = 0; i < length; i++) {
 		char c = text[i];
-		int digit;
+		int32_t digit;
 		if ((c >= '0') && (c <= '9')) {
 			digit = c - '0';
 		} else if ((c >= 'A') && (c <= 'F')) {
@@ -351,7 +351,7 @@ void bb_set_random_state(int32_t handle, const char* state) {
 	bb_random* rng = bb_random_get(handle, "SetRandomState");
 	const char* text = bb_s(state);
 	size_t length = bb_slen(state);
-	int valid = 0;
+	int32_t valid = 0;
 	uint64_t a = 0;
 	uint64_t b = 0;
 	switch (rng->engine) {
@@ -359,7 +359,7 @@ void bb_set_random_state(int32_t handle, const char* state) {
 		uint32_t words[BB_MT_N + 1];
 		uint32_t any = 0;
 		valid = (length == (BB_MT_N + 1) * 8);
-		for (int i = 0; valid && (i <= BB_MT_N); i++) {
+		for (int32_t i = 0; valid && (i <= BB_MT_N); i++) {
 			valid = bb_parse_hex(text + i * 8, 8, &a);
 			words[i] = (uint32_t)a;
 			any |= (i < BB_MT_N) ? words[i] : 0u;

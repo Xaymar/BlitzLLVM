@@ -82,7 +82,7 @@ namespace blitzllvm::runtime::gfx {
 				crc_table() {
 					for (uint32_t i = 0; i < 256; i++) {
 						uint32_t c = i;
-						for (int k = 0; k < 8; k++) {
+						for (int32_t k = 0; k < 8; k++) {
 							c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
 						}
 						entry[i] = c;
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::gfx {
 		static std::string lower(const char* text) {
 			std::string out = text ? text : "";
 			for (auto& c : out) {
-				c = char(tolower(static_cast<unsigned char>(c)));
+				c = char(tolower(static_cast<uint8_t>(c)));
 			}
 			return out;
 		}
@@ -145,11 +145,11 @@ namespace blitzllvm::runtime::gfx {
 		std::string s = text;
 		size_t pos = 0;
 		while (pos < s.size()) {
-			while (pos < s.size() && (s[pos] == ',' || s[pos] == ';' || isspace(static_cast<unsigned char>(s[pos])))) {
+			while (pos < s.size() && (s[pos] == ',' || s[pos] == ';' || isspace(static_cast<uint8_t>(s[pos])))) {
 				pos++;
 			}
 			size_t end = pos;
-			while (end < s.size() && s[end] != ',' && s[end] != ';' && !isspace(static_cast<unsigned char>(s[end]))) {
+			while (end < s.size() && s[end] != ',' && s[end] != ';' && !isspace(static_cast<uint8_t>(s[end]))) {
 				end++;
 			}
 			if (end == pos) {
@@ -171,7 +171,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 100");
 				} else {
-					out.quality = int(number < 0 ? 0 : (number > 100 ? 100 : std::lround(number)));
+					out.quality = int32_t(number < 0 ? 0 : (number > 100 ? 100 : std::lround(number)));
 				}
 			} else if (key == "progressive") {
 				if (!save::parse_bool(value, flag)) {
@@ -207,13 +207,13 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 1 to 9");
 				} else {
-					out.effort = int(number < 1 ? 1 : (number > 9 ? 9 : std::lround(number)));
+					out.effort = int32_t(number < 1 ? 1 : (number > 9 ? 9 : std::lround(number)));
 				}
 			} else if (key == "compression" || key == "level") {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 9");
 				} else {
-					out.compression = int(number < 0 ? 0 : (number > 9 ? 9 : std::lround(number)));
+					out.compression = int32_t(number < 0 ? 0 : (number > 9 ? 9 : std::lround(number)));
 				}
 			} else if (key == "rle") {
 				if (!save::parse_bool(value, flag)) {
@@ -235,7 +235,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number) || number < 1) {
 					bad("needs a number from 1 (no mip maps) to 16");
 				} else {
-					out.dds.levels = int(number > 16 ? 16 : std::lround(number));
+					out.dds.levels = int32_t(number > 16 ? 16 : std::lround(number));
 				}
 			} else if (key == "srgb") {
 				if (!save::parse_bool(value, flag)) {
@@ -307,7 +307,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		save::put32le(v, 0); // No more directories.
-		for (int i = 0; i < 2; i++) {
+		for (int32_t i = 0; i < 2; i++) {
 			v.insert(v.end(), text.begin(), text.end());
 			v.push_back(0);
 			if (v.size() & 1) {
@@ -339,26 +339,26 @@ namespace blitzllvm::runtime::gfx {
 			png.insert(png.begin() + after_header, chunks.begin(), chunks.end());
 		}
 
-		static void write_to_vector(void* context, void* data, int size) {
+		static void write_to_vector(void* context, void* data, int32_t size) {
 			auto* v = static_cast<std::vector<uint8_t>*>(context);
 			v->insert(v->end(), static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
 		}
 
 		static std::mutex stb_mutex; // stb_image_write keeps its settings in variables.
 
-		static bool encode_png(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out) {
+		static bool encode_png(const uint8_t* pixels, int32_t w, int32_t h, int32_t comp, const save_settings& s, std::vector<uint8_t>& out) {
 			std::lock_guard<std::mutex> lock(stb_mutex);
 			stbi_write_png_compression_level = s.compression < 0 ? 6 : s.compression;
 			return stbi_write_png_to_func(write_to_vector, &out, w, h, comp, pixels, w * comp) != 0;
 		}
 
-		static bool encode_tga(const uint8_t* pixels, int w, int h, int comp, const save_settings& s, std::vector<uint8_t>& out) {
+		static bool encode_tga(const uint8_t* pixels, int32_t w, int32_t h, int32_t comp, const save_settings& s, std::vector<uint8_t>& out) {
 			std::lock_guard<std::mutex> lock(stb_mutex);
 			stbi_write_tga_with_rle = s.rle ? 1 : 0;
 			return stbi_write_tga_to_func(write_to_vector, &out, w, h, comp, pixels) != 0;
 		}
 
-		static bool encode_bmp(const uint8_t* rgba, int w, int h, std::vector<uint8_t>& out) {
+		static bool encode_bmp(const uint8_t* rgba, int32_t w, int32_t h, std::vector<uint8_t>& out) {
 			SDL_Surface* surface = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, const_cast<uint8_t*>(rgba), w * 4);
 			if (!surface) {
 				return false;
@@ -394,9 +394,9 @@ namespace blitzllvm::runtime::gfx {
 			return rgb;
 		}
 
-		static bool encode_webp(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
-			typedef size_t (*lossy_fn)(const uint8_t*, int, int, int, float, uint8_t**);
-			typedef size_t (*lossless_fn)(const uint8_t*, int, int, int, uint8_t**);
+		static bool encode_webp(const uint8_t* rgba, int32_t w, int32_t h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
+			typedef size_t (*lossy_fn)(const uint8_t*, int32_t, int32_t, int32_t, float, uint8_t**);
+			typedef size_t (*lossless_fn)(const uint8_t*, int32_t, int32_t, int32_t, uint8_t**);
 			typedef void (*free_fn)(void*);
 			if ((w > 16383) || (h > 16383)) {
 				warn_once("Can't write a WebP file of more than 16383 pixels in a direction.");
@@ -412,7 +412,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			std::vector<uint8_t> rgb;
 			const uint8_t* pixels = rgba;
-			int stride = w * 4;
+			int32_t stride = w * 4;
 			if (!alpha) {
 				rgb = packed_rgb(rgba, size_t(w) * size_t(h));
 				pixels = rgb.data();
@@ -467,26 +467,26 @@ namespace blitzllvm::runtime::gfx {
 			size_t align;
 		};
 
-		static bool encode_jxl(const uint8_t* rgba, int w, int h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
+		static bool encode_jxl(const uint8_t* rgba, int32_t w, int32_t h, bool alpha, const save_settings& s, const std::vector<uint8_t>& exif, bool metadata, std::vector<uint8_t>& out) {
 			typedef void* (*create_fn)(const void*);
 			typedef void (*void_fn)(void*);
 			auto create = reinterpret_cast<create_fn>(codec_function("JxlEncoderCreate"));
 			auto destroy = reinterpret_cast<void_fn>(codec_function("JxlEncoderDestroy"));
 			auto init = reinterpret_cast<void (*)(jxl_basic_info*)>(codec_function("JxlEncoderInitBasicInfo"));
-			auto set_info = reinterpret_cast<int (*)(void*, const jxl_basic_info*)>(codec_function("JxlEncoderSetBasicInfo"));
-			auto srgb = reinterpret_cast<void (*)(void*, int)>(codec_function("JxlColorEncodingSetToSRGB"));
-			auto set_color = reinterpret_cast<int (*)(void*, const void*)>(codec_function("JxlEncoderSetColorEncoding"));
+			auto set_info = reinterpret_cast<int32_t (*)(void*, const jxl_basic_info*)>(codec_function("JxlEncoderSetBasicInfo"));
+			auto srgb = reinterpret_cast<void (*)(void*, int32_t)>(codec_function("JxlColorEncodingSetToSRGB"));
+			auto set_color = reinterpret_cast<int32_t (*)(void*, const void*)>(codec_function("JxlEncoderSetColorEncoding"));
 			auto settings_create = reinterpret_cast<void* (*)(void*, const void*)>(codec_function("JxlEncoderFrameSettingsCreate"));
-			auto set_lossless = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderSetFrameLossless"));
-			auto set_distance = reinterpret_cast<int (*)(void*, float)>(codec_function("JxlEncoderSetFrameDistance"));
-			auto set_option = reinterpret_cast<int (*)(void*, int, int64_t)>(codec_function("JxlEncoderFrameSettingsSetOption"));
-			auto add_frame = reinterpret_cast<int (*)(const void*, const jxl_pixel_format*, const void*, size_t)>(codec_function("JxlEncoderAddImageFrame"));
-			auto use_container = reinterpret_cast<int (*)(void*, int)>(codec_function("JxlEncoderUseContainer"));
-			auto use_boxes = reinterpret_cast<int (*)(void*)>(codec_function("JxlEncoderUseBoxes"));
-			auto add_box = reinterpret_cast<int (*)(void*, const char*, const uint8_t*, size_t, int)>(codec_function("JxlEncoderAddBox"));
+			auto set_lossless = reinterpret_cast<int32_t (*)(void*, int32_t)>(codec_function("JxlEncoderSetFrameLossless"));
+			auto set_distance = reinterpret_cast<int32_t (*)(void*, float)>(codec_function("JxlEncoderSetFrameDistance"));
+			auto set_option = reinterpret_cast<int32_t (*)(void*, int32_t, int64_t)>(codec_function("JxlEncoderFrameSettingsSetOption"));
+			auto add_frame = reinterpret_cast<int32_t (*)(const void*, const jxl_pixel_format*, const void*, size_t)>(codec_function("JxlEncoderAddImageFrame"));
+			auto use_container = reinterpret_cast<int32_t (*)(void*, int32_t)>(codec_function("JxlEncoderUseContainer"));
+			auto use_boxes = reinterpret_cast<int32_t (*)(void*)>(codec_function("JxlEncoderUseBoxes"));
+			auto add_box = reinterpret_cast<int32_t (*)(void*, const char*, const uint8_t*, size_t, int32_t)>(codec_function("JxlEncoderAddBox"));
 			auto close_boxes = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseBoxes"));
 			auto close_input = reinterpret_cast<void_fn>(codec_function("JxlEncoderCloseInput"));
-			auto process = reinterpret_cast<int (*)(void*, uint8_t**, size_t*)>(codec_function("JxlEncoderProcessOutput"));
+			auto process = reinterpret_cast<int32_t (*)(void*, uint8_t**, size_t*)>(codec_function("JxlEncoderProcessOutput"));
 			if (!create || !destroy || !init || !set_info || !srgb || !set_color || !settings_create || !set_lossless || !set_distance || !set_option || !add_frame || !use_container || !use_boxes || !add_box || !close_boxes || !close_input || !process) {
 				warn_once("Can't write JPEG XL files: the jxl library next to the program does not have an encoder, or was not found.");
 				return false;
@@ -498,7 +498,7 @@ namespace blitzllvm::runtime::gfx {
 			// Lossy quality is measured as a distance in JPEG XL. The quality of 0 to 100 that the other formats use is turned into one the way cjxl does it.
 			float distance = s.distance;
 			if (distance < 0) {
-				int q = s.quality < 0 ? 90 : s.quality;
+				int32_t q = s.quality < 0 ? 90 : s.quality;
 				distance = (q >= 100) ? 0.0f : ((q >= 30) ? 0.1f + float(100 - q) * 0.09f : 53.0f / 3000.0f * float(q * q) - 23.0f / 20.0f * float(q) + 25.0f);
 			}
 			bool lossless = (s.lossless == 1) || ((s.lossless == -1) && (distance == 0.0f));
@@ -552,7 +552,7 @@ namespace blitzllvm::runtime::gfx {
 				for (;;) {
 					uint8_t* next = out.data() + used;
 					size_t avail = out.size() - used;
-					int state = process(enc, &next, &avail);
+					int32_t state = process(enc, &next, &avail);
 					used = out.size() - avail;
 					if (state == 2) {
 						out.resize(out.size() * 2);
@@ -581,7 +581,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	} // namespace save
 
-	bool save_picture_file(const uint8_t* rgba, int width, int height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error) {
+	bool save_picture_file(const uint8_t* rgba, int32_t width, int32_t height, const std::string& native_path, save_format format, const save_settings& settings, const std::string& title, std::string& error) {
 		if (!rgba || (width <= 0) || (height <= 0)) {
 			error = "there is nothing to save";
 			return false;
@@ -653,8 +653,8 @@ namespace blitzllvm::runtime::gfx {
 
 		struct save_job : load_job {
 			std::vector<uint8_t> pixels;
-			int width = 0;
-			int height = 0;
+			int32_t width = 0;
+			int32_t height = 0;
 			std::string path; // Of this system (bb_native_path).
 			std::string name; // The program's name of the file, for messages.
 			save_format format = save_format::bmp;
@@ -672,7 +672,7 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		static std::vector<save_job*> jobs; // Only the program's thread looks at these.
-		static int failed = 0;
+		static int32_t failed = 0;
 
 		static void finish_job(save_job* job) {
 			async_wait(job);
@@ -706,7 +706,7 @@ namespace blitzllvm::runtime::gfx {
 		save::async_setting = enabled;
 	}
 
-	int32_t save_submit(uint8_t* rgba, int width, int height, const char* file, const char* settings_text) {
+	int32_t save_submit(uint8_t* rgba, int32_t width, int32_t height, const char* file, const char* settings_text) {
 		std::unique_ptr<uint8_t, void (*)(void*)> pixels(rgba, bb_free);
 		if (!rgba || !file || !*file) {
 			return 0;

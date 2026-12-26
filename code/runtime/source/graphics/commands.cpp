@@ -84,7 +84,7 @@ namespace blitzllvm::runtime::gfx {
 	static const char* gpu_error_what = "";
 	Uint64 profile_gpu_submit = 0; // Time that vkQueueSubmit took in the thread.
 	Uint64 profile_gpu_present = 0; // Time that vkQueuePresentKHR took in the thread.
-	int profile_overlap = 0; // Frames that were still in flight when the program needed their slot.
+	int32_t profile_overlap = 0; // Frames that were still in flight when the program needed their slot.
 
 	void queue_lock(uint32_t queue) {
 		if (!queue_mutex[queue]) {
@@ -137,7 +137,7 @@ namespace blitzllvm::runtime::gfx {
 
 	static gpu_context gpu_start;
 
-	static int SDLCALL gpu_main(void* argument) {
+	static int32_t SDLCALL gpu_main(void* argument) {
 		bb_affinity_helper(2);
 		uint64_t queue = static_cast<gpu_context*>(argument)->queue;
 		for (;;) {
@@ -187,7 +187,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	int profile_submits = 0;
+	int32_t profile_submits = 0;
 	Uint64 profile_wait = 0;
 
 	// Reports what went wrong in the thread, as if it had happened here.
@@ -235,9 +235,9 @@ namespace blitzllvm::runtime::gfx {
 	static const uint32_t profile_marks_max = 128;
 	static uint8_t profile_mark_pass[frame_slots][profile_marks_max];
 	static uint32_t profile_mark_count[frame_slots] = {};
-	int profile_mark_state = -1; // -1 not tried, 0 not available, 1 available.
+	int32_t profile_mark_state = -1; // -1 not tried, 0 not available, 1 available.
 
-	void profile_gpu_mark(int pass) {
+	void profile_gpu_mark(int32_t pass) {
 		uint32_t& count = profile_mark_count[current_slot];
 		if (profile_mark_state != 1 || count >= profile_marks_max || (pass != 255 && count == 0)) { // A frame that did not begin (profiling was off) has no reset queries to write to.
 			return;
@@ -523,7 +523,7 @@ namespace blitzllvm::runtime::gfx {
 		SDL_UnlockMutex(gpu_mutex);
 
 		// BLITZLLVM_DEBUG_SYNC_GPU=1 waits for every frame, as if there was no thread (for comparing and for finding errors).
-		static int synchronous = -1;
+		static int32_t synchronous = -1;
 		if (synchronous < 0) {
 			synchronous = bb_env_bool("BLITZLLVM_DEBUG_SYNC_GPU", false) ? 1 : 0;
 		}
@@ -590,10 +590,10 @@ namespace blitzllvm::runtime::gfx {
 			// Only the viewport of the buffer is drawn to.
 			int32_rect_t wanted = scissor;
 			if (op.clip.w >= 0) {
-				int x0 = op.clip.x < 0 ? 0 : op.clip.x;
-				int y0 = op.clip.y < 0 ? 0 : op.clip.y;
-				int x1 = op.clip.x + op.clip.w;
-				int y1 = op.clip.y + op.clip.h;
+				int32_t x0 = op.clip.x < 0 ? 0 : op.clip.x;
+				int32_t y0 = op.clip.y < 0 ? 0 : op.clip.y;
+				int32_t x1 = op.clip.x + op.clip.w;
+				int32_t y1 = op.clip.y + op.clip.h;
 				x1 = x1 > target.area.w ? target.area.w : x1;
 				y1 = y1 > target.area.h ? target.area.h : y1;
 				wanted = {target.area.x + x0, target.area.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0};
@@ -688,7 +688,7 @@ namespace blitzllvm::runtime::gfx {
 		// are also known to answer VK_NOT_READY or VK_TIMEOUT even when asked to wait, nothing was acquired then and the
 		// semaphore is not signaled, so asking again is correct.
 		blitzllvm::runtime::rhi::present_result acquired = {blitzllvm::runtime::rhi::present_status::not_ready, 0, false};
-		for (int retry = 0; acquired.status == blitzllvm::runtime::rhi::present_status::not_ready; retry++) {
+		for (int32_t retry = 0; acquired.status == blitzllvm::runtime::rhi::present_status::not_ready; retry++) {
 			acquired = blitzllvm::runtime::rhi::acquire_image(surface().chain, surface().acquired, 1000000, true, index);
 			if (acquired.immediate) {
 				// Returned at once instead of after the timeout, give the present a chance to take the lock.
@@ -814,7 +814,7 @@ namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// Operations
 	////////////////////////////////////////////////////////////////////////////
-	operation& add_operation(op_kind kind, int texture, uint32_t vertices, int image, const float* mask) {
+	operation& add_operation(op_kind kind, int32_t texture, uint32_t vertices, int32_t image, const float* mask) {
 		static const vector4 no_mask = {0, 0, 0, 0};
 		if (!mask) {
 			mask = no_mask.data();
@@ -857,7 +857,7 @@ namespace blitzllvm::runtime::gfx {
 		return op;
 	}
 
-	void add_upload_operation(int buffer, uint32_t index) {
+	void add_upload_operation(int32_t buffer, uint32_t index) {
 		if (buffer == front_buffer) {
 			g.front_touched = true;
 		}
@@ -877,7 +877,7 @@ namespace blitzllvm::runtime::gfx {
 		op.first = index;
 	}
 
-	vertex* add_vertices(op_kind kind, int texture, uint32_t count, int image, const float* mask) {
+	vertex* add_vertices(op_kind kind, int32_t texture, uint32_t count, int32_t image, const float* mask) {
 		add_operation(kind, texture, count, image, mask);
 		return g.vertices + (g.vertex_count - count);
 	}

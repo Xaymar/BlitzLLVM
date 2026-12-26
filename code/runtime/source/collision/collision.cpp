@@ -24,6 +24,7 @@
 // Picking: finds what is along a line or a ray, for entities that have a pick mode.
 
 #include <algorithm>
+#include <cinttypes>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -47,22 +48,22 @@ namespace blitzllvm::runtime::collision {
 	// What the program asked for
 	////////////////////////////////////////////////////////////////////////////
 	struct rule {
-		int source;
-		int destination;
-		int method;
-		int response;
+		int32_t source;
+		int32_t destination;
+		int32_t method;
+		int32_t response;
 	};
 
 	buffer<rule> rules;
 	uint32_t rules_version = 1; // Changes when the rules or the types of entities do, which is what the trees of the broad phase were made for.
 
 	struct contact {
-		int entity;
+		int32_t entity;
 		vector3 point = {};
 		vector3 normal = {};
 		float time;
-		int surface;
-		int triangle;
+		int32_t surface;
+		int32_t triangle;
 	};
 
 	struct contact_list {
@@ -71,7 +72,7 @@ namespace blitzllvm::runtime::collision {
 
 	buffer<contact_list> contact_lists; // Indexed by entity handle - 1.
 
-	contact_list& contacts_of(int handle) {
+	contact_list& contacts_of(int32_t handle) {
 		while (contact_lists.size < uint32_t(handle)) {
 			contact_lists.push(contact_list());
 		}
@@ -84,7 +85,7 @@ namespace blitzllvm::runtime::collision {
 		exit(1);
 	}
 
-	entity* need(int handle, const char* what) {
+	entity* need(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e) {
 			char message[96];
@@ -98,8 +99,8 @@ namespace blitzllvm::runtime::collision {
 	// Moving entities
 	////////////////////////////////////////////////////////////////////////////
 	// Whether it and everything that it is below is shown, because hiding something turns off what it can collide with.
-	bool is_enabled(int handle) {
-		for (int h = handle; h;) {
+	bool is_enabled(int32_t handle) {
+		for (int32_t h = handle; h;) {
 			entity* e = get_entity(h);
 			if (!e || e->hidden) {
 				return false;
@@ -115,16 +116,16 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Everything that can be collided with, by type.
-	buffer<int> by_type[1000];
+	buffer<int32_t> by_type[1000];
 
 	// The handles of the entities that were given an EntityType, in order, so that UpdateWorld does not read every entity of the scene
 	// to find the few that collide. A handle is added when its entity gets a type (collision_entity_typed) and taken out by
 	// UpdateWorld when its entity is gone or has no type any more, so freeing many entities costs nothing here. A freed handle that a
 	// new entity with a type took over is in the list once, which in_colliders (by handle - 1) makes sure of.
-	buffer<int> colliders;
+	buffer<int32_t> colliders;
 	buffer<uint8_t> in_colliders;
 
-	void add_collider(int handle) {
+	void add_collider(int32_t handle) {
 		while (in_colliders.size < uint32_t(handle)) {
 			in_colliders.push(0);
 		}
@@ -136,8 +137,8 @@ namespace blitzllvm::runtime::collision {
 		// in the order of their handles.
 		colliders.push(handle);
 		if ((colliders.size > 1) && (colliders[colliders.size - 2] > handle)) {
-			int* place = std::lower_bound(colliders.data, colliders.data + colliders.size - 1, handle);
-			memmove(place + 1, place, size_t(colliders.data + colliders.size - 1 - place) * sizeof(int));
+			int32_t* place = std::lower_bound(colliders.data, colliders.data + colliders.size - 1, handle);
+			memmove(place + 1, place, size_t(colliders.data + colliders.size - 1 - place) * sizeof(int32_t));
 			*place = handle;
 		}
 	}
@@ -146,7 +147,7 @@ namespace blitzllvm::runtime::collision {
 	void drop_stale_colliders() {
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < colliders.size; i++) {
-			int handle = colliders[i];
+			int32_t handle = colliders[i];
 			entity* e = get_entity(handle);
 			if (e && (e->coll_type != 0)) {
 				colliders[kept++] = handle;
@@ -157,7 +158,7 @@ namespace blitzllvm::runtime::collision {
 		colliders.size = kept;
 	}
 
-	bool is_source(int type) {
+	bool is_source(int32_t type) {
 		for (uint32_t r = 0; r < rules.size; r++) {
 			if (rules[r].source == type) {
 				return true;
@@ -167,7 +168,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Sets where an entity is in the world, without changing anything else.
-	void put_in_world(int handle, entity& e, vector3 world) {
+	void put_in_world(int32_t handle, entity& e, vector3 world) {
 		entity_moved(handle);
 		if (e.parent) {
 			matrix4x4 m = world_matrix(e.parent);
@@ -196,7 +197,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Tests one entity that is collided with.
-	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int method, int handle) {
+	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int32_t method, int32_t handle) {
 		switch (method) {
 		case 1:
 			if (hit_sphere(c, line, radius, {tform[12], tform[13], tform[14]}, e.radius[0])) {
@@ -220,7 +221,7 @@ namespace blitzllvm::runtime::collision {
 					return false;
 				}
 				box3 world;
-				for (int corner = 0; corner < 8; corner++) {
+				for (int32_t corner = 0; corner < 8; corner++) {
 					world.add(transform_point(tform, {(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
 				}
 				if (!world.overlaps(area)) {
@@ -277,7 +278,7 @@ namespace blitzllvm::runtime::collision {
 			line3 local = {inverse_rotate(line.o - position), inverse_rotate(line.d)};
 			box3 box = collision_box(e);
 			vector3 corners[8] = {};
-			for (int i = 0; i < 8; i++) {
+			for (int32_t i = 0; i < 8; i++) {
 				corners[i] = {(i & 1) ? box.hi.x : box.lo.x, (i & 2) ? box.hi.y : box.lo.y, (i & 4) ? box.hi.z : box.lo.z};
 			}
 			if (hit_box(c, local, radius, corners)) {
@@ -307,20 +308,20 @@ namespace blitzllvm::runtime::collision {
 		uint32_t first;
 		uint32_t count;
 		// Nodes, or -1.
-		int left;
-		int right;
+		int32_t left;
+		int32_t right;
 	};
 
 	struct bp_item {
 		bp_box box;
-		int index; // In the entities of the type.
+		int32_t index; // In the entities of the type.
 	};
 
 	// Everything that the box of an entity in the tree is made from. A tree is kept from one UpdateWorld to the next for as long as
 	// none of these changed. What moves in the update is always tested, and its numbers change all the time, so they are left out.
 	struct bp_signature {
-		int handle;
-		int parent;
+		int32_t handle;
+		int32_t parent;
 		entity_place state; // Rotation, position and scale.
 		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
 		matrix4x4 old_matrix;
@@ -336,15 +337,15 @@ namespace blitzllvm::runtime::collision {
 	};
 
 	struct broad_phase {
-		int destination = 0;
-		int method = 0;
+		int32_t destination = 0;
+		int32_t method = 0;
 		uint32_t version = 0;
 		buffer<bp_signature> signatures; // Of the entities of the type, in their order.
 		float y_scale = 1;
 		buffer<bp_item> items;
 		buffer<bp_node> nodes;
-		buffer<int> always; // Entities that move during UpdateWorld, and those that have no usable box, are always tested.
-		buffer<int> found; // What a query returned, in the order of the entities.
+		buffer<int32_t> always; // Entities that move during UpdateWorld, and those that have no usable box, are always tested.
+		buffer<int32_t> found; // What a query returned, in the order of the entities.
 
 		void release() {
 			signatures.release();
@@ -368,7 +369,7 @@ namespace blitzllvm::runtime::collision {
 
 	// The matrix that is used for what is collided with: where it was (as the original does), squashed like the mover.
 	// With now, where it is instead.
-	void destination_matrix(entity const & dst, int handle, float y_scale, bool now, matrix4x4& m) {
+	void destination_matrix(entity const & dst, int32_t handle, float y_scale, bool now, matrix4x4& m) {
 		if (dst.old_valid && !now) {
 			m = dst.old_matrix;
 		} else {
@@ -383,7 +384,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// The box around what hit_entity can hit, with the matrix that it is given. False if it can not hit anything.
-	bool destination_box(entity& e, matrix4x4 const & tform, int method, bp_box& out) {
+	bool destination_box(entity& e, matrix4x4 const & tform, int32_t method, bp_box& out) {
 		box3 box;
 		switch (method) {
 		case 1: {
@@ -398,7 +399,7 @@ namespace blitzllvm::runtime::collision {
 			if (!mesh_bounds(e, lo.data(), hi.data())) {
 				return false;
 			}
-			for (int corner = 0; corner < 8; corner++) {
+			for (int32_t corner = 0; corner < 8; corner++) {
 				box.add(transform_point(tform, {(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
 			}
 			break;
@@ -428,7 +429,7 @@ namespace blitzllvm::runtime::collision {
 			}
 			box3 local = collision_box(e);
 			float reach = 0;
-			for (int i = 0; i < 8; i++) {
+			for (int32_t i = 0; i < 8; i++) {
 				vector3 p = {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z};
 				box.add({m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]});
 				reach = fmaxf(reach, length(p));
@@ -460,7 +461,7 @@ namespace blitzllvm::runtime::collision {
 		}
 	}
 
-	void make_signature(bp_signature& s, int handle, int method) {
+	void make_signature(bp_signature& s, int32_t handle, int32_t method) {
 		memset(&s, 0, sizeof(s));
 		s.handle = handle;
 		entity* e = get_entity(handle);
@@ -493,7 +494,7 @@ namespace blitzllvm::runtime::collision {
 		if (bp.version != rules_version) {
 			return false;
 		}
-		buffer<int> const & objects = by_type[bp.destination];
+		buffer<int32_t> const & objects = by_type[bp.destination];
 		if (objects.size != bp.signatures.size) {
 			return false;
 		}
@@ -507,7 +508,7 @@ namespace blitzllvm::runtime::collision {
 		return true;
 	}
 
-	int build_node(broad_phase& bp, uint32_t first, uint32_t count) {
+	int32_t build_node(broad_phase& bp, uint32_t first, uint32_t count) {
 		bp_node node;
 		node.box = bp.items[first].box;
 		for (uint32_t i = first + 1; i < first + count; i++) {
@@ -519,7 +520,7 @@ namespace blitzllvm::runtime::collision {
 		node.first = first;
 		node.count = count;
 		node.left = node.right = -1;
-		int self = int(bp.nodes.size);
+		int32_t self = int32_t(bp.nodes.size);
 		bp.nodes.push(node);
 		if (count <= 4) {
 			return self;
@@ -547,23 +548,23 @@ namespace blitzllvm::runtime::collision {
 		std::nth_element(bp.items.data + first, bp.items.data + first + half, bp.items.data + first + count, [axis](bp_item const & a, bp_item const & b) {
 			return a.box.lo[axis] + a.box.hi[axis] < b.box.lo[axis] + b.box.hi[axis];
 		});
-		int left = build_node(bp, first, half);
-		int right = build_node(bp, first + half, count - half);
+		int32_t left = build_node(bp, first, half);
+		int32_t right = build_node(bp, first + half, count - half);
 		bp.nodes[uint32_t(self)].left = left;
 		bp.nodes[uint32_t(self)].right = right;
 		return self;
 	}
 
 	// Makes the tree of the entities of a type, as they are collided with by something squashed by y_scale.
-	broad_phase* make_broad_phase(int destination, int method, float y_scale) {
+	broad_phase* make_broad_phase(int32_t destination, int32_t method, float y_scale) {
 		broad_phase* bp = new broad_phase();
 		bp->destination = destination;
 		bp->method = method;
 		bp->y_scale = y_scale;
 		bp->version = rules_version;
-		buffer<int> const & objects = by_type[destination];
+		buffer<int32_t> const & objects = by_type[destination];
 		for (uint32_t k = 0; k < objects.size; k++) {
-			int handle = objects[k];
+			int32_t handle = objects[k];
 			entity* e = get_entity(handle);
 			bp_signature signature;
 			make_signature(signature, handle, method);
@@ -572,7 +573,7 @@ namespace blitzllvm::runtime::collision {
 			bp_box now;
 			// Terrains are too big for a box to help, and what moves during the update is not where the tree has it.
 			if (!e || ((method == 2) && terrain_of(*e)) || moves_in_update(*e)) {
-				bp->always.push(int(k));
+				bp->always.push(int32_t(k));
 				continue;
 			}
 			// Where it is now is where the ones after it in the update see it, and where it was is what the ones before see.
@@ -594,10 +595,10 @@ namespace blitzllvm::runtime::collision {
 				was.hi[c] = fmaxf(was.hi[c], now.hi[c]);
 			}
 			if (!box_is_finite(was)) {
-				bp->always.push(int(k));
+				bp->always.push(int32_t(k));
 				continue;
 			}
-			bp->items.push({was, int(k)});
+			bp->items.push({was, int32_t(k)});
 		}
 		if (bp->items.size) {
 			build_node(*bp, 0, bp->items.size);
@@ -605,7 +606,7 @@ namespace blitzllvm::runtime::collision {
 		return bp;
 	}
 
-	broad_phase* find_broad_phase(int destination, int method, float y_scale) {
+	broad_phase* find_broad_phase(int32_t destination, int32_t method, float y_scale) {
 		for (uint32_t i = 0; i < broad_phases.size; i++) {
 			broad_phase* bp = broad_phases[i];
 			if ((bp->destination == destination) && (bp->method == method) && (bp->y_scale == y_scale)) {
@@ -644,7 +645,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// The entities of the type whose box touches the box around where the line goes, in the order of the entities.
-	buffer<int> const & broad_phase_query(broad_phase& bp, line3 const & line, float radius) {
+	buffer<int32_t> const & broad_phase_query(broad_phase& bp, line3 const & line, float radius) {
 		bp_box area;
 		float size = 0;
 		for (uint32_t k = 0; k < 3; k++) {
@@ -669,8 +670,8 @@ namespace blitzllvm::runtime::collision {
 			bp.found.push(bp.always[i]);
 		}
 		if (bp.nodes.size) {
-			int stack[128];
-			int top = 0;
+			int32_t stack[128];
+			int32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = bp.nodes[uint32_t(stack[--top])];
@@ -712,12 +713,12 @@ namespace blitzllvm::runtime::collision {
 	struct pick_phase {
 		buffer<pick_signature> signatures; // Of every entity by its number, as the tree was made.
 		buffer<uint8_t> loose; // Whether an entity is no longer where the tree has it.
-		buffer<int> loose_list;
+		buffer<int32_t> loose_list;
 		buffer<uint32_t> slot; // Of every entity by its number: its item, or pick_slot_none or pick_slot_always.
 		buffer<bp_item> items;
 		buffer<bp_node> nodes;
-		buffer<int> always; // Entities that have no usable box.
-		buffer<int> found; // What a query returned, as entity numbers in their order.
+		buffer<int32_t> always; // Entities that have no usable box.
+		buffer<int32_t> found; // What a query returned, as entity numbers in their order.
 		uint32_t count = 0;
 		uint32_t surfaces = 0; // surface_epoch_now() when the tree last looked: a mesh whose vertices changed is not in pick_touched_list.
 		uint32_t picks_since_build = 0;
@@ -741,7 +742,7 @@ namespace blitzllvm::runtime::collision {
 		uint64_t touched_checks = 0;
 	} pick_tree;
 
-	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds) {
+	void make_pick_signature(pick_signature& s, int32_t handle, entity* e, bool bounds) {
 		memset(&s, 0, sizeof(s));
 		if (!e) {
 			return;
@@ -762,8 +763,8 @@ namespace blitzllvm::runtime::collision {
 		if (bounds && s.mode == 2 && !s.terrain) {
 			s.has_mesh = mesh_bounds(*e, s.mesh[0].data(), s.mesh[1].data());
 		}
-		int up = e->parent;
-		for (int level = 0; up; level++) {
+		int32_t up = e->parent;
+		for (int32_t level = 0; up; level++) {
 			entity* a = get_entity(up);
 			if (!a) {
 				s.deep = 1;
@@ -797,7 +798,7 @@ namespace blitzllvm::runtime::collision {
 		pick_touched_flags.release();
 	}
 
-	int build_pick_node(uint32_t first, uint32_t count) {
+	int32_t build_pick_node(uint32_t first, uint32_t count) {
 		bp_node node;
 		node.box = pick_tree.items[first].box;
 		for (uint32_t i = first + 1; i < first + count; i++) {
@@ -809,7 +810,7 @@ namespace blitzllvm::runtime::collision {
 		node.first = first;
 		node.count = count;
 		node.left = node.right = -1;
-		int self = int(pick_tree.nodes.size);
+		int32_t self = int32_t(pick_tree.nodes.size);
 		pick_tree.nodes.push(node);
 		if (count <= 4) {
 			return self;
@@ -836,8 +837,8 @@ namespace blitzllvm::runtime::collision {
 		std::nth_element(pick_tree.items.data + first, pick_tree.items.data + first + half, pick_tree.items.data + first + count, [axis](bp_item const & a, bp_item const & b) {
 			return a.box.lo[axis] + a.box.hi[axis] < b.box.lo[axis] + b.box.hi[axis];
 		});
-		int left = build_pick_node(first, half);
-		int right = build_pick_node(first + half, count - half);
+		int32_t left = build_pick_node(first, half);
+		int32_t right = build_pick_node(first + half, count - half);
 		pick_tree.nodes[uint32_t(self)].left = left;
 		pick_tree.nodes[uint32_t(self)].right = right;
 		return self;
@@ -853,7 +854,7 @@ namespace blitzllvm::runtime::collision {
 	// Compares the signature of one entity with the one the tree has. Returns false once too much has changed for the tree. With
 	// refit, what changed is only collected, however much it is: the tree is refitted once all of it is known.
 	bool check_pick_signature(uint32_t k, uint32_t limit, bool refit) {
-		int handle = int(k) + 1;
+		int32_t handle = int32_t(k) + 1;
 		pick_signature now;
 		make_pick_signature(now, handle, get_entity_raw(handle));
 		if (memcmp(&now, &pick_tree.signatures[k], sizeof(now)) == 0) {
@@ -873,7 +874,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Where the tree keeps an entity now, by what build_pick_phase does with it: pick_slot_none, pick_slot_always, or 0 with its box.
-	uint32_t pick_slot_of(int handle, entity* e, pick_signature const & sig, bp_box& box) {
+	uint32_t pick_slot_of(int32_t handle, entity* e, pick_signature const & sig, bp_box& box) {
 		if (!e || (e->pick_mode == 0)) {
 			return pick_slot_none;
 		}
@@ -917,7 +918,7 @@ namespace blitzllvm::runtime::collision {
 		pick_tree.refits++;
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < pick_tree.loose_list.size; i++) {
-			int handle = pick_tree.loose_list[i];
+			int32_t handle = pick_tree.loose_list[i];
 			uint32_t k = uint32_t(handle) - 1;
 			entity* e = get_entity(handle);
 			bp_box box;
@@ -993,7 +994,7 @@ namespace blitzllvm::runtime::collision {
 		pick_tree.nodes.clear();
 		pick_tree.always.clear();
 		for (uint32_t k = 0; k < n; k++) {
-			int handle = int(k) + 1;
+			int32_t handle = int32_t(k) + 1;
 			entity* e = get_entity(handle);
 			pick_signature sig;
 			make_pick_signature(sig, handle, e);
@@ -1060,18 +1061,18 @@ namespace blitzllvm::runtime::collision {
 			} else {
 				// Only what was touched since the last look can have changed: an entity and, through it, its children.
 				pick_tree.touched_checks++;
-				int stack[64];
+				int32_t stack[64];
 				for (uint32_t i = 0; (i < pick_touched_list.size) && pick_tree.valid; i++) {
-					int top = 0;
+					int32_t top = 0;
 					stack[top++] = pick_touched_list[i];
 					while (top && pick_tree.valid) {
-						int handle = stack[--top];
+						int32_t handle = stack[--top];
 						if (uint32_t(handle) - 1 >= n) {
 							continue;
 						}
 						check_pick_signature(uint32_t(handle) - 1, limit, refit);
 						entity* e = get_entity_raw(handle);
-						for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
+						for (int32_t c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
 							if (!get_entity_raw(c)->pick_count) {
 								continue; // Nothing below it can be picked, so nothing there can be in the tree.
 							}
@@ -1128,13 +1129,13 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		if (FILE* f = fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %llu used %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu refits %llu refit_items %llu refit_worse %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls, (unsigned long long)pick_tree.used, (unsigned long long)pick_tree.few, (unsigned long long)pick_tree.cooled, (unsigned long long)pick_tree.builds, (unsigned long long)pick_tree.overflow, (unsigned long long)pick_tree.count_changed, (unsigned long long)pick_tree.full_checks, (unsigned long long)pick_tree.touched_checks, (unsigned long long)pick_tree.refits, (unsigned long long)pick_tree.refit_items, (unsigned long long)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
+			fprintf(f, "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (uint64_t)pick_tree.calls, (uint64_t)pick_tree.used, (uint64_t)pick_tree.few, (uint64_t)pick_tree.cooled, (uint64_t)pick_tree.builds, (uint64_t)pick_tree.overflow, (uint64_t)pick_tree.count_changed, (uint64_t)pick_tree.full_checks, (uint64_t)pick_tree.touched_checks, (uint64_t)pick_tree.refits, (uint64_t)pick_tree.refit_items, (uint64_t)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
 			pick_physics_stats(f);
 			fclose(f);
 		}
 	}
 
-	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int> const *& out) {
+	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int32_t> const *& out) {
 		pick_tree.calls++;
 		if ((pick_tree.calls % 1000) == 1) {
 			write_pick_stats();
@@ -1174,8 +1175,8 @@ namespace blitzllvm::runtime::collision {
 			pick_tree.found.push(pick_tree.loose_list[i]);
 		}
 		if (pick_tree.nodes.size) {
-			int stack[128];
-			int top = 0;
+			int32_t stack[128];
+			int32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = pick_tree.nodes[uint32_t(stack[--top])];
@@ -1205,7 +1206,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Moves one entity from where it was to where it is now, the way the original does it.
-	void collide(int handle, entity& src) {
+	void collide(int32_t handle, entity& src) {
 		matrix4x4 now_matrix = world_matrix(handle);
 		vector3 dv = {now_matrix[12], now_matrix[13], now_matrix[14]};
 		vector3 sv = {src.old_pos[0], src.old_pos[1], src.old_pos[2]};
@@ -1225,26 +1226,26 @@ namespace blitzllvm::runtime::collision {
 			dv.y *= y_scale;
 		}
 
-		int n_hit = 0;
+		int32_t n_hit = 0;
 		plane3 planes[2];
 		line3 coll_line = {sv, dv - sv};
 		vector3 dir = coll_line.d;
 		float td = length(coll_line.d);
 		float td_xz = length(vector3{coll_line.d.x, 0, coll_line.d.z});
-		int hits = 0;
-		const int max_hits = 10;
+		int32_t hits = 0;
+		const int32_t max_hits = 10;
 
 		for (;;) {
 			hit_info coll;
-			int coll_object = 0;
-			int coll_response = 0;
+			int32_t coll_object = 0;
+			int32_t coll_response = 0;
 			for (uint32_t r = 0; r < rules.size; r++) {
 				if (rules[r].source != src.coll_type) {
 					continue;
 				}
-				buffer<int> const & objects = by_type[rules[r].destination];
+				buffer<int32_t> const & objects = by_type[rules[r].destination];
 				// Only what is near the path is looked at, when there are enough entities for that to be worth it.
-				buffer<int> const * near_objects = nullptr;
+				buffer<int32_t> const * near_objects = nullptr;
 				if (objects.size >= 32) {
 					if (broad_phase* bp = find_broad_phase(rules[r].destination, rules[r].method, y_scale)) {
 						near_objects = &broad_phase_query(*bp, coll_line, radius);
@@ -1252,7 +1253,7 @@ namespace blitzllvm::runtime::collision {
 				}
 				uint32_t count = near_objects ? near_objects->size : objects.size;
 				for (uint32_t n = 0; n < count; n++) {
-					int other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
+					int32_t other = objects[near_objects ? uint32_t((*near_objects)[n]) : n];
 					if (other == handle) {
 						continue;
 					}
@@ -1373,7 +1374,7 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		// What can be collided with, by type.
-		for (int t = 0; t < 1000; t++) {
+		for (int32_t t = 0; t < 1000; t++) {
 			by_type[t].clear();
 		}
 		bool is_destination[1000] = {};
@@ -1382,7 +1383,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		drop_stale_colliders();
 		for (uint32_t i = 0; i < colliders.size; i++) {
-			int handle = colliders[i];
+			int32_t handle = colliders[i];
 			entity* e = get_entity(handle);
 			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
 				by_type[e->coll_type].push(handle);
@@ -1393,14 +1394,14 @@ namespace blitzllvm::runtime::collision {
 		// All of the lists are emptied before anything is collided, as what one entity hits is also told to the one it hit, which
 		// may be an entity further down that would otherwise empty its list afterwards.
 		for (uint32_t i = 0; i < colliders.size; i++) {
-			int handle = colliders[i];
-			if (handle <= int(contact_lists.size)) {
+			int32_t handle = colliders[i];
+			if (handle <= int32_t(contact_lists.size)) {
 				contact_lists[uint32_t(handle) - 1].contacts.clear();
 			}
 		}
 
 		for (uint32_t i = 0; i < colliders.size; i++) {
-			int handle = colliders[i];
+			int32_t handle = colliders[i];
 			entity* e = get_entity(handle);
 			if (!is_enabled(handle)) {
 				continue;
@@ -1428,12 +1429,12 @@ namespace blitzllvm::runtime::collision {
 
 using namespace blitzllvm::runtime::collision;
 
-void blitzllvm::runtime::collision_entity_typed(int handle) {
+void blitzllvm::runtime::collision_entity_typed(int32_t handle) {
 	add_collider(handle);
 }
 
-void blitzllvm::runtime::collision_entity_destroyed(int handle) {
-	if (handle <= int(contact_lists.size)) {
+void blitzllvm::runtime::collision_entity_destroyed(int32_t handle) {
+	if (handle <= int32_t(contact_lists.size)) {
 		contact_lists[uint32_t(handle) - 1].contacts.clear();
 	}
 	// What the physics library keeps of it is keyed by the handle, which a new entity may get: one built the same way could look unchanged.
@@ -1474,7 +1475,7 @@ extern "C" {
 	// ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
 	BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ()) {
 		reset_movement(handle);
-		if (handle <= int(contact_lists.size)) {
+		if (handle <= int32_t(contact_lists.size)) {
 			contact_lists[uint32_t(handle) - 1].contacts.clear();
 		}
 	}
@@ -1493,7 +1494,7 @@ extern "C" {
 		}
 		reset_movement(handle);
 		if (recursive) {
-			buffer<int> kids;
+			buffer<int32_t> kids;
 			children_of(handle, kids);
 			for (uint32_t i = 0; i < kids.size; i++) {
 				bb_entity_type(kids[i], type, 1);

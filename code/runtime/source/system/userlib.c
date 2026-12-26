@@ -40,7 +40,7 @@ typedef struct bb_userlib {
 } bb_userlib;
 
 static bb_userlib bb_userlibs[BB_USERLIB_MAX];
-static int bb_userlib_count = 0;
+static int32_t bb_userlib_count = 0;
 
 static void* bb_userlib_open(const char* path) {
 #if defined(_WIN32)
@@ -50,7 +50,7 @@ static void* bb_userlib_open(const char* path) {
 #endif
 }
 
-static int bb_userlib_exists(const char* path) {
+static int32_t bb_userlib_exists(const char* path) {
 #if defined(_WIN32)
 	return bb_name_type(path, NULL) != 0;
 #else
@@ -119,7 +119,7 @@ static void* bb_userlib_open_in(const char* dir, const char* name) {
 	const char* extensions[] = {".so", ".dll"};
 #endif
 	char path[1024];
-	for (int variant = 0; variant < 1 + 2 * (int)(sizeof(extensions) / sizeof(extensions[0])); variant++) {
+	for (int32_t variant = 0; variant < 1 + 2 * (int32_t)(sizeof(extensions) / sizeof(extensions[0])); variant++) {
 		if (variant == 0) {
 			snprintf(path, sizeof(path), "%s%s%s", dir, *dir ? "/" : "", name);
 		} else {
@@ -137,7 +137,7 @@ static void* bb_userlib_open_in(const char* dir, const char* name) {
 }
 
 static void* bb_userlib_load(const char* name, const char* userlibs_dir, const char* source_dir) {
-	for (int idx = 0; idx < bb_userlib_count; idx++) {
+	for (int32_t idx = 0; idx < bb_userlib_count; idx++) {
 		if (strcmp(bb_userlibs[idx].name, name) == 0) {
 			return bb_userlibs[idx].handle;
 		}

@@ -31,12 +31,12 @@
 #include "core/memory.h"
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
-__declspec(dllimport) int __stdcall SetConsoleCP(unsigned int);
-__declspec(dllimport) void* __stdcall GetStdHandle(unsigned long);
-__declspec(dllimport) int __stdcall AttachConsole(unsigned long);
-__declspec(dllimport) int __stdcall IsDebuggerPresent(void);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
+__declspec(dllimport) int32_t __stdcall SetConsoleCP(uint32_t);
+__declspec(dllimport) void* __stdcall GetStdHandle(uint32_t);
+__declspec(dllimport) int32_t __stdcall AttachConsole(uint32_t);
+__declspec(dllimport) int32_t __stdcall IsDebuggerPresent(void);
 __declspec(dllimport) void __stdcall DebugBreak(void);
 #else
 	#include <unistd.h>
@@ -57,7 +57,7 @@ size_t bb_slen(const char* s) {
 	return length & ~BB_STRING_ASCII;
 }
 
-int bb_sascii(const char* s) {
+int32_t bb_sascii(const char* s) {
 	uint32_t length = BB_STRING_ASCII;
 	if (s) {
 		memcpy(&length, s - BB_STRING_HEADER, sizeof(length));
@@ -241,19 +241,19 @@ extern void bb_set_arguments(int32_t argc, char** argv);
 // Programs are built for the GUI subsystem, which has no console of its own and so no standard handles. If the program was
 // started from a terminal, use that console for the handles that were not redirected; if it was not, there is none and
 // Print, DebugLog and friends go nowhere, like in the originals.
-static int bb_valid_handle(unsigned long which) {
+static int32_t bb_valid_handle(uint32_t which) {
 	void* handle = GetStdHandle(which);
 	return handle && handle != (void*)(intptr_t)-1;
 }
 
 static void bb_attach_console(void) {
-	int in = bb_valid_handle((unsigned long)-10);
-	int out = bb_valid_handle((unsigned long)-11);
-	int err = bb_valid_handle((unsigned long)-12);
+	int32_t in = bb_valid_handle((uint32_t)-10);
+	int32_t out = bb_valid_handle((uint32_t)-11);
+	int32_t err = bb_valid_handle((uint32_t)-12);
 	if (in && out && err) {
 		return;
 	}
-	if (!AttachConsole((unsigned long)-1)) { // ATTACH_PARENT_PROCESS
+	if (!AttachConsole((uint32_t)-1)) { // ATTACH_PARENT_PROCESS
 		return;
 	}
 	if (!in) {
@@ -303,9 +303,9 @@ void bb_init(int32_t argc, char** argv) {
 // parts of the runtime that today keep file-level state move in here one by one.
 typedef struct bb_runtime {
 	void (**exit_hooks)(void); // As many as the parts of the runtime ask for: it grows, and a hook is never dropped.
-	int exit_hook_count;
-	int exit_hook_capacity;
-	int shutting_down;
+	int32_t exit_hook_count;
+	int32_t exit_hook_capacity;
+	int32_t shutting_down;
 } bb_runtime;
 
 #if defined(_MSC_VER)
@@ -316,13 +316,13 @@ static _Thread_local bb_runtime bb_the_runtime;
 
 void bb_on_exit(void (*hook)(void)) {
 	bb_runtime* rt = &bb_the_runtime;
-	for (int i = 0; i < rt->exit_hook_count; i++) {
+	for (int32_t i = 0; i < rt->exit_hook_count; i++) {
 		if (rt->exit_hooks[i] == hook) {
 			return;
 		}
 	}
 	if (rt->exit_hook_count == rt->exit_hook_capacity) {
-		int capacity = rt->exit_hook_capacity ? rt->exit_hook_capacity * 2 : 16;
+		int32_t capacity = rt->exit_hook_capacity ? rt->exit_hook_capacity * 2 : 16;
 		void* grown = bb_realloc((void*)rt->exit_hooks, (size_t)capacity * sizeof(rt->exit_hooks[0]));
 		if (!grown) {
 			fputs("Out of memory.\n", stderr);
@@ -387,7 +387,7 @@ static void bb_debug_break(void) {
 	FILE* status = fopen("/proc/self/status", "r");
 	if (status) {
 		char line[128];
-		int traced = 0;
+		int32_t traced = 0;
 		while (fgets(line, sizeof(line), status)) {
 			if (strncmp(line, "TracerPid:", 10) == 0) {
 				traced = atoi(line + 10) != 0;
@@ -431,7 +431,7 @@ __attribute__((noreturn, cold)) void bb_handle_error(const char* what, const cha
 	if (handle == 0) {
 		snprintf(message, sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
 	} else {
-		snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, (int)handle);
+		snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, (int32_t)handle);
 	}
 	bb_runtime_error(message);
 }

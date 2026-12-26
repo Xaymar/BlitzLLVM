@@ -23,9 +23,9 @@ int32_t bb_is_debug(void) {
 	return 0;
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
-static void test_swap_rb(int tier) {
+static void test_swap_rb(int32_t tier) {
 	enum { MAX = 70 };
 
 	static uint8_t source[MAX * 4 + 64];
@@ -36,7 +36,7 @@ static void test_swap_rb(int tier) {
 		seed = seed * 1664525u + 1013904223u;
 		source[i] = (uint8_t)(seed >> 24);
 	}
-	for (int keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
+	for (int32_t keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
 		for (size_t offset = 0; offset < 32; offset++) {
 			for (size_t count = 0; count <= MAX; count++) {
 				memset(expected, 0xA5, sizeof(expected));
@@ -65,20 +65,20 @@ static void test_swap_rb(int tier) {
 
 // bb_kernel_find against the scalar version: texts of few letters (so that matches and near matches are everywhere), every length of find
 // up to past the text, searched at every offset, and find at the very end of the text, where a load past it would be noticed by ASan.
-static void test_find(int tier) {
+static void test_find(int32_t tier) {
 	enum { MAX = 80 };
 
 	static char text[MAX + 64];
 	static char find[MAX + 2];
 	uint32_t seed = 777u;
-	for (int round = 0; round < 40; round++) {
+	for (int32_t round = 0; round < 40; round++) {
 		for (size_t i = 0; i < sizeof(text); i++) {
 			seed = seed * 1664525u + 1013904223u;
 			text[i] = (char)("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
 		}
 		for (size_t length = 0; length <= MAX; length++) {
 			for (size_t find_length = 0; find_length <= 20 && find_length <= length + 1; find_length++) {
-				for (int from_text = 0; from_text <= 1; from_text++) {
+				for (int32_t from_text = 0; from_text <= 1; from_text++) {
 					if (from_text && find_length <= length) {
 						// A piece of the text, so that it is found, often only at the end.
 						seed = seed * 1664525u + 1013904223u;
@@ -113,31 +113,31 @@ static void test_find(int tier) {
 
 // bb_kernel_ascii_case against toupper/tolower of the C locale: every byte value, lengths around the vector widths, every offset, in
 // place and from another buffer, and whether it answers that all bytes were ASCII.
-static void test_ascii_case(int tier) {
+static void test_ascii_case(int32_t tier) {
 	enum { MAX = 80 };
 
 	static char source[MAX + 64];
 	static char expected[MAX + 64];
 	static char actual[MAX + 64];
-	for (int upper = 0; upper <= 1; upper++) {
-		for (int round = 0; round < 8; round++) {
+	for (int32_t upper = 0; upper <= 1; upper++) {
+		for (int32_t round = 0; round < 8; round++) {
 			for (size_t i = 0; i < sizeof(source); i++) {
 				// All 256 byte values over the rounds; every other round ASCII only, so that the answer is 1 too.
 				source[i] = (char)((round & 1) ? (i * 7 + (size_t)round * 64) : (32 + (i * 13 + (size_t)round) % 95));
 			}
 			for (size_t c = 0; c < sizeof(source); c++) {
-				unsigned char b = (unsigned char)source[c];
+				uint8_t b = (uint8_t)source[c];
 				expected[c] = (char)(upper ? toupper(b) : tolower(b));
 			}
 			for (size_t offset = 0; offset < 32; offset++) {
 				for (size_t count = 0; count + offset <= MAX + 32; count++) {
-					int ascii = 1;
+					int32_t ascii = 1;
 					for (size_t c = offset; c < offset + count; c++) {
-						ascii &= !((unsigned char)source[c] & 0x80);
+						ascii &= !((uint8_t)source[c] & 0x80);
 					}
-					for (int in_place = 0; in_place <= 1; in_place++) {
+					for (int32_t in_place = 0; in_place <= 1; in_place++) {
 						memcpy(actual, source, sizeof(actual));
-						int answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
+						int32_t answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
 						for (size_t c = 0; c < sizeof(actual); c++) {
 							char want = ((c >= offset) && (c < offset + count)) ? expected[c] : source[c];
 							if ((actual[c] != want) || (answer != ascii)) {
@@ -162,7 +162,7 @@ int main(void) {
 		fprintf(stderr, "the scalar version has to be there\n");
 		return 1;
 	}
-	for (int tier = 0; tier < BB_KERNEL_TIERS; tier++) {
+	for (int32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
 		if (tiers & (1u << tier)) {
 			test_swap_rb(tier);
 			test_find(tier);

@@ -26,7 +26,7 @@ namespace blitzllvm::tools::lsp::bridge {
 		}
 	}
 
-	std::string format_text(std::string const & source, std::filesystem::path const & file, bool use_tabs, int tab_width, bool editor_indentation) {
+	std::string format_text(std::string const & source, std::filesystem::path const & file, bool use_tabs, int32_t tab_width, bool editor_indentation) {
 		blitzllvm::tools::format::options options;
 		if (editor_indentation) {
 			options.indent_with_tabs = use_tabs;

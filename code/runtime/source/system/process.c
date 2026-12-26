@@ -13,6 +13,7 @@
 
 // The command line, environment and other things of the program and the system.
 
+#include <inttypes.h>
 #include "core/memory.h"
 #include "files/internal.h"
 #include "system/names.h"
@@ -32,7 +33,7 @@
 
 // System
 ////////////////////////////////////////////////////////////////////////////////
-static int bb_argc = 0;
+static int32_t bb_argc = 0;
 static char** bb_argv = NULL;
 
 void bb_set_arguments(int32_t argc, char** argv) {
@@ -44,34 +45,34 @@ void bb_set_arguments(int32_t argc, char** argv) {
 // bb_program_to_system). On Windows they are taken from the wide command line, as the argv of main has them in the code page
 // of the process, which can't spell every character.
 const char* bb_command_line(void) {
-	int argc = bb_argc;
+	int32_t argc = bb_argc;
 	char** argv = bb_argv;
 #if defined(_WIN32)
-	int wide_count = 0;
+	int32_t wide_count = 0;
 	wchar_t** wide = CommandLineToArgvW(GetCommandLineW(), &wide_count);
 	if (wide) {
 		argc = wide_count;
 		argv = (char**)bb_calloc((size_t)(argc > 0 ? argc : 1), sizeof(char*));
-		for (int i = 0; i < argc; i++) {
+		for (int32_t i = 0; i < argc; i++) {
 			argv[i] = bb_name_from_wide(wide[i], -1);
 		}
 		LocalFree(wide);
 	}
 #endif
 	size_t length = 0;
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		length += strlen(argv[i]) + 1;
 	}
 	char* line = (char*)bb_malloc(length + 1);
 	line[0] = 0;
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		if (i > 1) {
 			strcat(line, " ");
 		}
 		strcat(line, argv[i]);
 	}
 	if (argv != bb_argv) {
-		for (int i = 0; i < argc; i++) {
+		for (int32_t i = 0; i < argc; i++) {
 			bb_free(argv[i]);
 		}
 		bb_free(argv);
@@ -171,9 +172,9 @@ static const char* bb_user_folder(enum bb_user_folder folder) {
 	}
 	PWSTR wide = NULL;
 	char buffer[MAX_PATH * 4];
-	int length = 0;
+	int32_t length = 0;
 	if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, NULL, &wide)) && wide) {
-		length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, (int)sizeof(buffer) - 1, NULL, NULL);
+		length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, (int32_t)sizeof(buffer) - 1, NULL, NULL);
 	}
 	CoTaskMemFree(wide);
 	if (length <= 1) {
@@ -325,7 +326,7 @@ static const char* bb_runtime_version(void) {
 	const char* commit = "";
 #endif
 	char buffer[128];
-	int written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
+	int32_t written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
 	return bb_copy(buffer, (size_t)written);
 }
 
@@ -362,7 +363,7 @@ static const char* bb_os_name(void) {
 		if (version.dwMajorVersion == 10) {
 			name = (version.dwBuildNumber >= 22000) ? "Windows 11" : "Windows 10"; // Windows 11 still says 10.0.
 		}
-		snprintf(buffer, sizeof(buffer), "%s (%lu.%lu.%lu)", name, (unsigned long)version.dwMajorVersion, (unsigned long)version.dwMinorVersion, (unsigned long)version.dwBuildNumber);
+		snprintf(buffer, sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, (uint32_t)version.dwMajorVersion, (uint32_t)version.dwMinorVersion, (uint32_t)version.dwBuildNumber);
 	} else {
 		snprintf(buffer, sizeof(buffer), "Windows");
 	}
@@ -415,7 +416,7 @@ static const char* bb_os_name(void) {
 
 // The physical memory of the machine, in bytes, as decimal digits (it does not fit into an Int). "0" if the system does not say.
 static const char* bb_ram_size(void) {
-	unsigned long long total = 0;
+	uint64_t total = 0;
 #if defined(_WIN32)
 	MEMORYSTATUSEX status;
 	status.dwLength = sizeof(status);
@@ -429,14 +430,14 @@ static const char* bb_ram_size(void) {
 		total = memory;
 	}
 #else
-	long pages = sysconf(_SC_PHYS_PAGES);
-	long page = sysconf(_SC_PAGE_SIZE);
+	int64_t pages = sysconf(_SC_PHYS_PAGES);
+	int64_t page = sysconf(_SC_PAGE_SIZE);
 	if (pages > 0 && page > 0) {
-		total = (unsigned long long)pages * (unsigned long long)page;
+		total = (uint64_t)pages * (uint64_t)page;
 	}
 #endif
 	char buffer[32];
-	int written = snprintf(buffer, sizeof(buffer), "%llu", total);
+	int32_t written = snprintf(buffer, sizeof(buffer), "%" PRIu64, total);
 	return bb_copy(buffer, (size_t)written);
 }
 
@@ -506,7 +507,7 @@ const char* bb_system_property(const char* name) {
 		wchar_t system[MAX_PATH];
 		UINT length = GetSystemDirectoryW(system, MAX_PATH);
 		if (length && (length < MAX_PATH)) {
-			char* path = bb_name_from_wide(system, (int)length);
+			char* path = bb_name_from_wide(system, (int32_t)length);
 			const char* result = bb_copy_system_path(path, strlen(path));
 			bb_free(path);
 			return result;
@@ -539,17 +540,17 @@ const char* bb_get_env(const char* name) {
 // SetEnv name, value: sets an environment variable for this program and what it starts.
 #if defined(BB_TEST_HOOKS)
 // Set whenever BLITZLLVM_TEST_EVENTS may have changed, so the input code looks at the environment only then: reading it is slow.
-int bb_test_events_dirty = 1;
+int32_t bb_test_events_dirty = 1;
 #endif
 
 void bb_set_env(const char* name, const char* value) {
 #if defined(BB_TEST_HOOKS)
-	int events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS");
+	int32_t events = !strcmp(bb_s(name), "BLITZLLVM_TEST_EVENTS");
 	if (events) {
 		bb_test_events_dirty = 1;
 	}
 #else
-	int events = 0;
+	int32_t events = 0;
 #endif
 	// The events of the tests are kept as they are: they type text as UTF-8 bytes, also in compatibility mode.
 	char* key = bb_program_to_system(bb_s(name), strlen(bb_s(name)));
@@ -593,7 +594,7 @@ const char* bb_current_date(void) {
 	time_t now = time(NULL);
 	struct tm* local = localtime(&now);
 	char buffer[32];
-	int written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
+	int32_t written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
 	return bb_copy(buffer, (size_t)written);
 }
 
@@ -601,14 +602,14 @@ const char* bb_current_time(void) {
 	time_t now = time(NULL);
 	struct tm* local = localtime(&now);
 	char buffer[16];
-	int written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
+	int32_t written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
 	return bb_copy(buffer, (size_t)written);
 }
 
 int32_t bb_exec_file(const char* command) {
 	fflush(stdout);
 	char* line = bb_program_to_system(bb_s(command), strlen(bb_s(command))); // The shell takes UTF-8 (see bb_program_to_system).
-	int result = bb_name_system(line);
+	int32_t result = bb_name_system(line);
 	bb_free(line);
 	return result == 0 ? 1 : 0;
 }

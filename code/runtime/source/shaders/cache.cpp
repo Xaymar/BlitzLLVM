@@ -4,6 +4,7 @@
 
 #include "shaders/cache.hpp"
 #include <atomic>
+#include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,7 +45,7 @@ namespace blitzllvm::runtime::shader_cache {
 	static constexpr char separator = '\\';
 
 	static std::wstring wide(std::string const & utf8) {
-		int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+		int32_t length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
 		if (length <= 0) {
 			return {};
 		}
@@ -55,7 +56,7 @@ namespace blitzllvm::runtime::shader_cache {
 	}
 
 	static std::string utf8(const wchar_t* text) {
-		int length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+		int32_t length = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
 		if (length <= 0) {
 			return {};
 		}
@@ -209,7 +210,7 @@ namespace blitzllvm::runtime::shader_cache {
 
 	static std::string entry_name(std::string const & key) {
 		char name[32];
-		std::snprintf(name, sizeof(name), "%016llx.bin", static_cast<unsigned long long>(hash(key.data(), key.size())));
+		std::snprintf(name, sizeof(name), "%016" PRIx64 ".bin", uint64_t(hash(key.data(), key.size())));
 		return name;
 	}
 

@@ -26,7 +26,7 @@ enum {
 };
 
 typedef struct bb_stream {
-	int kind;
+	int32_t kind;
 	FILE* file;
 
 	// Directories: a bb_name_dir (system/names.h).

@@ -58,7 +58,7 @@ namespace blitzllvm::runtime::gfx {
 	// Finds the smallest octagon (a square with its corners cut off along the 4 diagonal directions) that has all of the
 	// visible pixels in it, and makes it a bit bigger so that filtering and mip maps do not show a cut. A round texture such as a
 	// flame or a puff of smoke needs 17% less area than the square, and anything that fills the square gets no hull.
-	void sprite_hull_compute(sprite_hull& hull, const uint8_t* rgba, int width, int height, size_t pitch, int flags) {
+	void sprite_hull_compute(sprite_hull& hull, const uint8_t* rgba, int32_t width, int32_t height, size_t pitch, int32_t flags) {
 		sprite_hull_drop(hull);
 		if (!rgba || width <= 0 || height <= 0 || !(flags & (TEXTURE_ALPHA | TEXTURE_MASKED))) {
 			return;
@@ -70,14 +70,14 @@ namespace blitzllvm::runtime::gfx {
 		float lo[4] = {1e9f, 1e9f, 1e9f, 1e9f};
 		float hi[4] = {-1e9f, -1e9f, -1e9f, -1e9f};
 		bool any = false;
-		for (int j = 0; j < height; j++) {
+		for (int32_t j = 0; j < height; j++) {
 			const uint8_t* row = rgba + size_t(j) * pitch * 4;
 			float y = 1.0f - 2.0f * (float(j) + 0.5f) / float(height);
 			// Only the first and the last visible pixel of a row count for x, but they all count for the diagonals; the
 			// extreme ones are at the ends of the run, so looking at both ends is enough.
-			int first = -1;
-			int last = -1;
-			for (int i = 0; i < width; i++) {
+			int32_t first = -1;
+			int32_t last = -1;
+			for (int32_t i = 0; i < width; i++) {
 				const uint8_t* px = row + size_t(i) * 4;
 				if ((alpha && px[3] == 0) || (masked && !(px[0] | px[1] | px[2]))) {
 					continue;
@@ -91,10 +91,10 @@ namespace blitzllvm::runtime::gfx {
 				continue;
 			}
 			any = true;
-			for (int i : {first, last}) {
+			for (int32_t i : {first, last}) {
 				float x = 2.0f * (float(i) + 0.5f) / float(width) - 1.0f;
 				float v[4] = {x, y, x + y, x - y};
-				for (int k = 0; k < 4; k++) {
+				for (int32_t k = 0; k < 4; k++) {
 					lo[k] = std::min(lo[k], v[k]);
 					hi[k] = std::max(hi[k], v[k]);
 				}
@@ -138,7 +138,7 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		hull.valid = true;
-		hull.count = int(polygon.size());
+		hull.count = int32_t(polygon.size());
 		for (size_t i = 0; i < polygon.size(); i++) {
 			hull.point[i][0] = polygon[i].x;
 			hull.point[i][1] = polygon[i].y;
@@ -164,12 +164,12 @@ namespace blitzllvm::runtime::gfx {
 		}
 		if (!hull.geometry) {
 			blitzllvm::runtime::surface* s = new blitzllvm::runtime::surface();
-			for (int i = 0; i < hull.count; i++) {
+			for (int32_t i = 0; i < hull.count; i++) {
 				float x = hull.point[i][0];
 				float y = hull.point[i][1];
 				blitzllvm::runtime::scene::add_vertex(s, x, y, 0, 0, 0, -1, (x + 1) / 2, 1 - (y + 1) / 2);
 			}
-			for (int i = 1; i + 1 < hull.count; i++) {
+			for (int32_t i = 1; i + 1 < hull.count; i++) {
 				blitzllvm::runtime::scene::add_oriented_triangle(s, 0, uint32_t(i), uint32_t(i + 1));
 			}
 			hull.geometry = s;

@@ -148,7 +148,7 @@ namespace blitzllvm {
 			r[col] = c0 * simd::splat(b[col * 3]) + c1 * simd::splat(b[col * 3 + 1]) + c2 * simd::splat(b[col * 3 + 2]);
 		}
 		matrix3x3 out;
-		for (int col = 0; col < 3; col++) {
+		for (int32_t col = 0; col < 3; col++) {
 			simd::store3(out.values + col * 3, r[col]);
 		}
 		return out;

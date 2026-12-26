@@ -41,7 +41,7 @@ typedef SOCKET bb_socket;
 	#include <sys/ioctl.h>
 	#include <sys/socket.h>
 	#include <unistd.h>
-typedef int bb_socket;
+typedef int32_t bb_socket;
 	#define BB_INVALID_SOCKET (-1)
 	#define bb_close_socket close
 #endif
@@ -58,7 +58,7 @@ extern const char* bb_str_from_i64(int64_t value);
 // The length that send, recv and sendto take, and the buffer size that getnameinfo takes: int and DWORD on Windows, size_t and
 // socklen_t elsewhere.
 #if defined(_WIN32)
-typedef int bb_io_length;
+typedef int32_t bb_io_length;
 typedef DWORD bb_name_length;
 #else
 typedef size_t bb_io_length;
@@ -80,10 +80,10 @@ typedef struct bb_network_state {
 	int32_t udp_timeout; // How long RecvUDPMsg waits for a message.
 	int32_t host_ips[BB_MAX_HOST_IPS];
 	uint32_t host_ip_count;
-	int host_looked_up; // Whether CountHostIPs was called, so that HostIP does not guess.
+	int32_t host_looked_up; // Whether CountHostIPs was called, so that HostIP does not guess.
 	char host_addrs[BB_MAX_HOST_IPS][64]; // What CountHostAddresses found, as text.
 	uint32_t host_addr_count;
-	int host_addr_looked_up;
+	int32_t host_addr_looked_up;
 } bb_network_state;
 
 #if defined(_MSC_VER)
@@ -94,7 +94,7 @@ static _Thread_local bb_network_state bb_net = {10000, 0, 0, {0}, 0, 0};
 
 static void bb_network_init(void) {
 #if defined(_WIN32)
-	static int started = 0;
+	static int32_t started = 0;
 	if (!started) {
 		WSADATA data;
 		WSAStartup(MAKEWORD(2, 2), &data);
@@ -108,7 +108,7 @@ static void bb_network_init(void) {
 // select() can't be used where file descriptors are numbered like they are on Linux and macOS: FD_SET writes into an fd_set that has
 // room for FD_SETSIZE (1024) of them, and a connection or file with a higher number than that, which a server that is busy has,
 // would overwrite the stack.
-static int bb_wait_readable(bb_socket sock, int32_t milliseconds) {
+static int32_t bb_wait_readable(bb_socket sock, int32_t milliseconds) {
 #if defined(_WIN32)
 	fd_set set;
 	FD_ZERO(&set);
@@ -116,7 +116,7 @@ static int bb_wait_readable(bb_socket sock, int32_t milliseconds) {
 	struct timeval timeout;
 	timeout.tv_sec = milliseconds / 1000;
 	timeout.tv_usec = (milliseconds % 1000) * 1000;
-	return select((int)sock + 1, &set, NULL, NULL, &timeout) > 0;
+	return select((int32_t)sock + 1, &set, NULL, NULL, &timeout) > 0;
 #else
 	struct pollfd entry;
 	entry.fd = sock;
@@ -131,7 +131,7 @@ static int32_t bb_available(bb_socket sock) {
 	u_long count = 0;
 	ioctlsocket(sock, FIONREAD, &count);
 #else
-	int count = 0;
+	int32_t count = 0;
 	ioctl(sock, FIONREAD, &count);
 #endif
 	return (int32_t)count;
@@ -151,8 +151,8 @@ static struct in_addr bb_int_to_ip(int32_t ip) {
 }
 
 // Whether IPv6 is used. On by default, BLITZLLVM_NET_IPV6=0 makes every command use IPv4 only. Read once, like all the BLITZLLVM_ variables.
-static int bb_ipv6_enabled(void) {
-	static int enabled = -1;
+static int32_t bb_ipv6_enabled(void) {
+	static int32_t enabled = -1;
 	if (enabled < 0) {
 		enabled = bb_env_int("BLITZLLVM_NET_IPV6", 1) != 0;
 	}
@@ -182,7 +182,7 @@ static int32_t bb_sockaddr_ip(const struct sockaddr* address) {
 	return 0;
 }
 
-static int bb_sockaddr_port(const struct sockaddr* address) {
+static int32_t bb_sockaddr_port(const struct sockaddr* address) {
 	if (address->sa_family == AF_INET) {
 		return ntohs(((const struct sockaddr_in*)address)->sin_port);
 	}
@@ -210,12 +210,12 @@ static void bb_sockaddr_text(const struct sockaddr* address, char* out, size_t s
 }
 
 // Makes a socket for the kind of connection, for both IPv4 and IPv6 if the system can. *dual says whether it can.
-static bb_socket bb_socket_dual(int type, int* dual) {
+static bb_socket bb_socket_dual(int32_t type, int32_t* dual) {
 	*dual = 0;
 	if (bb_ipv6_enabled()) {
 		bb_socket sock = socket(AF_INET6, type, 0);
 		if (sock != BB_INVALID_SOCKET) {
-			int only = 0; // IPV6_V6ONLY is on by default on Windows and off on Linux.
+			int32_t only = 0; // IPV6_V6ONLY is on by default on Windows and off on Linux.
 			if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (const char*)&only, sizeof(only)) == 0) {
 				*dual = 1;
 				return sock;
@@ -227,12 +227,12 @@ static bb_socket bb_socket_dual(int type, int* dual) {
 }
 
 // Gives an IPv4 number as a socket address for a socket, which wraps it as ::ffff:a.b.c.d if the socket is a dual one.
-static void bb_addr_from_ip(bb_addr* out, int dual, int32_t ip, int port) {
+static void bb_addr_from_ip(bb_addr* out, int32_t dual, int32_t ip, int32_t port) {
 	memset(out, 0, sizeof(*out));
 	if (dual) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&out->storage;
 		v6->sin6_family = AF_INET6;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		v6->sin6_addr.s6_addr[10] = 0xFF;
 		v6->sin6_addr.s6_addr[11] = 0xFF;
 		struct in_addr v4 = bb_int_to_ip(ip);
@@ -242,13 +242,13 @@ static void bb_addr_from_ip(bb_addr* out, int dual, int32_t ip, int port) {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&out->storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr = bb_int_to_ip(ip);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		out->length = sizeof(struct sockaddr_in);
 	}
 }
 
 // Resolves a name or a number, with [] around IPv6 allowed, to the addresses it has. The result must be freed with freeaddrinfo.
-static struct addrinfo* bb_resolve_all(const char* name, int socktype) {
+static struct addrinfo* bb_resolve_all(const char* name, int32_t socktype) {
 	char stripped[256];
 	size_t length = strlen(name);
 	if (length >= 2 && name[0] == '[' && name[length - 1] == ']' && length - 2 < sizeof(stripped)) {
@@ -268,7 +268,7 @@ static struct addrinfo* bb_resolve_all(const char* name, int socktype) {
 }
 
 // Resolves a name or number to one IPv4 address, for the commands that only know them.
-static int bb_resolve(const char* name, struct in_addr* out) {
+static int32_t bb_resolve(const char* name, struct in_addr* out) {
 	struct addrinfo hints;
 	struct addrinfo* result = NULL;
 	memset(&hints, 0, sizeof(hints));
@@ -284,7 +284,7 @@ static int bb_resolve(const char* name, struct in_addr* out) {
 
 const char* bb_dotted_ip(int32_t ip) {
 	char buffer[32];
-	int length = snprintf(buffer, sizeof(buffer), "%u.%u.%u.%u", ((unsigned)ip >> 24) & 255, ((unsigned)ip >> 16) & 255, ((unsigned)ip >> 8) & 255, (unsigned)ip & 255);
+	int32_t length = snprintf(buffer, sizeof(buffer), "%u.%u.%u.%u", ((uint32_t)ip >> 24) & 255, ((uint32_t)ip >> 16) & 255, ((uint32_t)ip >> 8) & 255, (uint32_t)ip & 255);
 	return bb_copy(buffer, (size_t)length);
 }
 
@@ -295,8 +295,8 @@ typedef struct bb_tcp {
 	bb_socket sock;
 	int32_t ip; // The IPv4 address as a number, 0 for an IPv6 one.
 	int32_t port;
-	int server;
-	int dual; // Whether the socket takes IPv4 and IPv6.
+	int32_t server;
+	int32_t dual; // Whether the socket takes IPv4 and IPv6.
 	char address[64]; // The address as text, IPv4 or IPv6.
 } bb_tcp;
 
@@ -308,7 +308,7 @@ static size_t bb_tcp_read(bb_stream* stream, void* data, size_t size) {
 		if (!bb_available(tcp->sock) && !bb_wait_readable(tcp->sock, bb_net.read_timeout)) {
 			break;
 		}
-		int received = recv(tcp->sock, dest + got, (bb_io_length)(size - got), 0);
+		int32_t received = recv(tcp->sock, dest + got, (bb_io_length)(size - got), 0);
 		if (received <= 0) {
 			break;
 		}
@@ -322,7 +322,7 @@ static size_t bb_tcp_write(bb_stream* stream, const void* data, size_t size) {
 	size_t sent = 0;
 	const char* src = (const char*)data;
 	while (sent < size) {
-		int sent_now = send(tcp->sock, src + sent, (bb_io_length)(size - sent), BB_SEND_FLAGS);
+		int32_t sent_now = send(tcp->sock, src + sent, (bb_io_length)(size - sent), BB_SEND_FLAGS);
 		if (sent_now <= 0) {
 			break;
 		}
@@ -354,9 +354,9 @@ static void bb_tcp_close(bb_stream* stream) {
 	bb_free(tcp);
 }
 
-static int32_t bb_tcp_add(bb_socket sock, const struct sockaddr* peer, int32_t port, int server, int dual) {
+static int32_t bb_tcp_add(bb_socket sock, const struct sockaddr* peer, int32_t port, int32_t server, int32_t dual) {
 #if defined(SO_NOSIGPIPE)
-	int no_signal = 1;
+	int32_t no_signal = 1;
 	setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, (const char*)&no_signal, sizeof(no_signal));
 #endif
 	bb_tcp* tcp = (bb_tcp*)bb_calloc_or_fail(1, sizeof(bb_tcp));
@@ -381,7 +381,7 @@ static int32_t bb_tcp_add(bb_socket sock, const struct sockaddr* peer, int32_t p
 	return bb_stream_add(stream);
 }
 
-static bb_tcp* bb_tcp_get(int32_t handle, const char* what, int server) {
+static bb_tcp* bb_tcp_get(int32_t handle, const char* what, int32_t server) {
 	bb_stream* stream = bb_stream_get(handle, what);
 	if ((stream->kind != BB_STREAM_NET) || (stream->close != bb_tcp_close) || (((bb_tcp*)stream->user)->server != server)) {
 		char message[96];
@@ -420,13 +420,13 @@ int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port)
 				struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 				v6->sin6_family = AF_INET6;
 				v6->sin6_addr = in6addr_any;
-				v6->sin6_port = htons((unsigned short)local_port);
+				v6->sin6_port = htons((uint16_t)local_port);
 				local.length = sizeof(*v6);
 			} else {
 				struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 				v4->sin_family = AF_INET;
 				v4->sin_addr.s_addr = htonl(INADDR_ANY);
-				v4->sin_port = htons((unsigned short)local_port);
+				v4->sin_port = htons((uint16_t)local_port);
 				local.length = sizeof(*v4);
 			}
 			bind(sock, (struct sockaddr*)&local.storage, local.length);
@@ -436,9 +436,9 @@ int32_t bb_open_tcp_stream(const char* server, int32_t port, int32_t local_port)
 		memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
 		remote.length = (socklen_t)entry->ai_addrlen;
 		if (remote.storage.ss_family == AF_INET6) {
-			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((unsigned short)port);
+			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((uint16_t)port);
 		} else {
-			((struct sockaddr_in*)&remote.storage)->sin_port = htons((unsigned short)port);
+			((struct sockaddr_in*)&remote.storage)->sin_port = htons((uint16_t)port);
 		}
 		if (connect(sock, (struct sockaddr*)&remote.storage, remote.length) != 0) {
 			bb_close_socket(sock);
@@ -471,12 +471,12 @@ int32_t bb_tcp_stream_port(int32_t handle) {
 
 int32_t bb_create_tcp_server(int32_t port) {
 	bb_network_init();
-	int dual = 0;
+	int32_t dual = 0;
 	bb_socket sock = bb_socket_dual(SOCK_STREAM, &dual);
 	if (sock == BB_INVALID_SOCKET) {
 		return 0;
 	}
-	int reuse = 1;
+	int32_t reuse = 1;
 	setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
 	bb_addr local;
 	memset(&local, 0, sizeof(local));
@@ -484,13 +484,13 @@ int32_t bb_create_tcp_server(int32_t port) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 		v6->sin6_family = AF_INET6;
 		v6->sin6_addr = in6addr_any;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		local.length = sizeof(*v6);
 	} else {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr.s_addr = htonl(INADDR_ANY);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		local.length = sizeof(*v4);
 	}
 	if ((bind(sock, (struct sockaddr*)&local.storage, local.length) != 0) || (listen(sock, 16) != 0)) {
@@ -541,7 +541,7 @@ static uint32_t bb_local_ips(int32_t* list) {
 	struct ifaddrs* interfaces = NULL;
 	struct ifaddrs* entry;
 	if (getifaddrs(&interfaces) == 0) {
-		for (int pass = 0; pass < 2; pass++) {
+		for (int32_t pass = 0; pass < 2; pass++) {
 			for (entry = interfaces; entry; entry = entry->ifa_next) {
 				if (!entry->ifa_addr || (entry->ifa_addr->sa_family != AF_INET) || !(entry->ifa_flags & IFF_UP)) {
 					continue;
@@ -638,17 +638,17 @@ static uint32_t bb_local_addresses(char (*list)[64]) {
 	struct ifaddrs* interfaces = NULL;
 	struct ifaddrs* entry;
 	if (getifaddrs(&interfaces) == 0) {
-		for (int pass = 0; pass < 3; pass++) {
+		for (int32_t pass = 0; pass < 3; pass++) {
 			for (entry = interfaces; entry; entry = entry->ifa_next) {
 				if (!entry->ifa_addr || !(entry->ifa_flags & IFF_UP)) {
 					continue;
 				}
-				int family = entry->ifa_addr->sa_family;
+				int32_t family = entry->ifa_addr->sa_family;
 				if (family != AF_INET && !(family == AF_INET6 && bb_ipv6_enabled())) {
 					continue;
 				}
-				int loopback = 0;
-				int link_local = 0;
+				int32_t loopback = 0;
+				int32_t link_local = 0;
 				if (family == AF_INET) {
 					loopback = ((uint32_t)bb_sockaddr_ip(entry->ifa_addr) >> 24) == 127;
 				} else {
@@ -742,7 +742,7 @@ typedef struct bb_udp {
 	size_t out_cap;
 	int32_t from_ip;
 	int32_t from_port;
-	int dual; // Whether the socket takes IPv4 and IPv6.
+	int32_t dual; // Whether the socket takes IPv4 and IPv6.
 	char from_text[64]; // Where the last message came from, as text.
 } bb_udp;
 
@@ -796,7 +796,7 @@ static bb_udp* bb_udp_get(int32_t handle, const char* what) {
 
 int32_t bb_create_udp_stream(int32_t port) {
 	bb_network_init();
-	int dual = 0;
+	int32_t dual = 0;
 	bb_socket sock = bb_socket_dual(SOCK_DGRAM, &dual);
 	if (sock == BB_INVALID_SOCKET) {
 		return 0;
@@ -807,13 +807,13 @@ int32_t bb_create_udp_stream(int32_t port) {
 		struct sockaddr_in6* v6 = (struct sockaddr_in6*)&local.storage;
 		v6->sin6_family = AF_INET6;
 		v6->sin6_addr = in6addr_any;
-		v6->sin6_port = htons((unsigned short)port);
+		v6->sin6_port = htons((uint16_t)port);
 		local.length = sizeof(*v6);
 	} else {
 		struct sockaddr_in* v4 = (struct sockaddr_in*)&local.storage;
 		v4->sin_family = AF_INET;
 		v4->sin_addr.s_addr = htonl(INADDR_ANY);
-		v4->sin_port = htons((unsigned short)port);
+		v4->sin_port = htons((uint16_t)port);
 		local.length = sizeof(*v4);
 	}
 	if (bind(sock, (struct sockaddr*)&local.storage, local.length) != 0) {
@@ -822,7 +822,7 @@ int32_t bb_create_udp_stream(int32_t port) {
 	}
 	// Lets messages go to broadcast addresses (255.255.255.255, or a network's own one such as 192.168.1.255), which the system
 	// refuses otherwise. It only matters when a program sends to such an address, which is how programs find each other on a LAN.
-	int broadcast = 1;
+	int32_t broadcast = 1;
 	setsockopt(sock, SOL_SOCKET, SO_BROADCAST, (const char*)&broadcast, sizeof(broadcast));
 	// With port 0 the system picks one.
 	local.length = (socklen_t)sizeof(local.storage);
@@ -876,7 +876,7 @@ void bb_send_udp_msg_to(int32_t handle, const char* address, int32_t port) {
 	}
 	struct addrinfo* list = bb_resolve_all(address, SOCK_DGRAM);
 	struct addrinfo* entry;
-	int sent = 0;
+	int32_t sent = 0;
 	for (entry = list; entry && !sent; entry = entry->ai_next) {
 		bb_addr remote;
 		memset(&remote, 0, sizeof(remote));
@@ -885,7 +885,7 @@ void bb_send_udp_msg_to(int32_t handle, const char* address, int32_t port) {
 		} else if (entry->ai_family == AF_INET6 && udp->dual) {
 			memcpy(&remote.storage, entry->ai_addr, entry->ai_addrlen);
 			remote.length = (socklen_t)entry->ai_addrlen;
-			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((unsigned short)(port ? port : udp->port));
+			((struct sockaddr_in6*)&remote.storage)->sin6_port = htons((uint16_t)(port ? port : udp->port));
 		} else {
 			continue;
 		}
@@ -907,7 +907,7 @@ int32_t bb_recv_udp_msg(int32_t handle) {
 	bb_addr remote;
 	memset(&remote, 0, sizeof(remote));
 	remote.length = (socklen_t)sizeof(remote.storage);
-	int length = recvfrom(udp->sock, (char*)udp->in, BB_UDP_MAX_MESSAGE + 1, 0, (struct sockaddr*)&remote.storage, &remote.length);
+	int32_t length = recvfrom(udp->sock, (char*)udp->in, BB_UDP_MAX_MESSAGE + 1, 0, (struct sockaddr*)&remote.storage, &remote.length);
 	if ((length < 0) || (length > BB_UDP_MAX_MESSAGE)) {
 		udp->in_size = udp->in_pos = 0;
 		return 0;

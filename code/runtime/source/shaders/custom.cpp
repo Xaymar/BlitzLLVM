@@ -47,7 +47,7 @@ namespace blitzllvm::runtime::gfx {
 			const size_t looked_at = blitzllvm::runtime::render_states_mark_shaders(used) + mark_waiting_shaders(used) + shaders.size();
 			unused.clear();
 			// The instances first, as the ones that stay need their shader.
-			for (int pass = 0; pass < 2; pass++) {
+			for (int32_t pass = 0; pass < 2; pass++) {
 				for (size_t i = shaders.size(); i-- > 0;) { // From the end, so that the lowest handles are given out first.
 					user_shader& shader = shaders[i];
 					if ((pass == 0) != (shader.parent != 0)) {
@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	int32_t user_shader_texture(int32_t values, int slot) {
+	int32_t user_shader_texture(int32_t values, int32_t slot) {
 		user_shader* from = custom_shaders::entry_of(values);
 		if (!from || (slot < 0) || (slot >= 8)) {
 			return 0;
@@ -253,7 +253,7 @@ extern "C" {
 			code.append(chunk, got);
 		}
 		fclose(opened);
-		if ((code.size() >= 3) && ((unsigned char)code[0] == 0xEF) && ((unsigned char)code[1] == 0xBB) && ((unsigned char)code[2] == 0xBF)) {
+		if ((code.size() >= 3) && ((uint8_t)code[0] == 0xEF) && ((uint8_t)code[1] == 0xBB) && ((uint8_t)code[2] == 0xBF)) {
 			code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
 		}
 		return blitzllvm::runtime::gfx::custom_shaders::make_shader("LoadShader", file, std::move(code), defines);

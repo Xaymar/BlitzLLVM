@@ -48,7 +48,7 @@ namespace blitzllvm::runtime {
 			if (!s.blend) {
 				continue;
 			}
-			int shape = blend_find(*s.blend->shapes, name);
+			int32_t shape = blend_find(*s.blend->shapes, name);
 			if ((shape >= 0) && (s.blend->weights[size_t(shape)] != weight)) {
 				s.blend->weights[size_t(shape)] = weight;
 				blend_changed(s);
@@ -68,21 +68,21 @@ namespace blitzllvm::runtime {
 		return *s.blend->shapes;
 	}
 
-	int blend_find(blend_shapes const & b, const char* name) {
+	int32_t blend_find(blend_shapes const & b, const char* name) {
 		for (size_t i = 0; i < b.targets.size(); i++) {
 			if (blend_same_name(b.targets[i].name.c_str(), name ? name : "")) {
-				return int(i);
+				return int32_t(i);
 			}
 		}
 		return -1;
 	}
 
-	int blend_add(surface& s, const char* name) {
+	int32_t blend_add(surface& s, const char* name) {
 		blend_shapes& b = blend_own(s);
 		b.targets.emplace_back();
 		b.targets.back().name = name ? name : "";
 		s.blend->weights.push_back(0.0f);
-		return int(b.targets.size() - 1);
+		return int32_t(b.targets.size() - 1);
 	}
 
 	uint32_t blend_slot(surface& s, uint32_t vertex) {
@@ -276,7 +276,7 @@ namespace blitzllvm::runtime::shape_blending {
 	static blend_target& need_target(surface& s, int32_t shape, const char* what) {
 		if (!s.blend || (shape < 0) || (size_t(shape) >= s.blend->shapes->targets.size())) {
 			char message[128];
-			snprintf(message, sizeof(message), "%s: the surface has no blend shape %d.", what, int(shape));
+			snprintf(message, sizeof(message), "%s: the surface has no blend shape %d.", what, int32_t(shape));
 			bb_runtime_error(message);
 		}
 		return blend_own(s).targets[size_t(shape)];
@@ -323,7 +323,7 @@ extern "C" {
 	int32_t bb_add_blend_shape(int32_t handle, const char* name) {
 		surface* s = need_surface(handle, "AddBlendShape");
 		if (s->blend) {
-			int found = blend_find(*s->blend->shapes, name);
+			int32_t found = blend_find(*s->blend->shapes, name);
 			if (found >= 0) {
 				return found;
 			}
@@ -365,7 +365,7 @@ extern "C" {
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface const & s = *e->surfaces[i];
 			if (s.blend) {
-				int shape = blend_find(*s.blend->shapes, name);
+				int32_t shape = blend_find(*s.blend->shapes, name);
 				if (shape >= 0) {
 					return s.blend->weights[size_t(shape)];
 				}

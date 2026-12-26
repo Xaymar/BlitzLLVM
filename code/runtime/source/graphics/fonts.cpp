@@ -22,49 +22,49 @@
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx {
-	constexpr int first_char = 32;
-	constexpr int last_char = 255;
-	constexpr int char_count = last_char - first_char + 1;
-	constexpr int max_font_height = 256;
+	constexpr int32_t first_char = 32;
+	constexpr int32_t last_char = 255;
+	constexpr int32_t char_count = last_char - first_char + 1;
+	constexpr int32_t max_font_height = 256;
 
 	struct glyph {
-		int advance = 0;
+		int32_t advance = 0;
 		// Where it is in the picture.
-		int x = 0;
-		int y = 0;
-		int w = 0;
-		int h = 0;
+		int32_t x = 0;
+		int32_t y = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		// Where the picture starts, from the origin on the baseline (y points down).
-		int left = 0;
-		int top = 0;
-		int page = 0; // Which picture.
+		int32_t left = 0;
+		int32_t top = 0;
+		int32_t page = 0; // Which picture.
 	};
 
 	// A picture of glyphs. The first holds the characters of Windows-1252, the others the characters that texts needed since.
 	struct atlas_page {
-		int w = 0;
-		int h = 0;
+		int32_t w = 0;
+		int32_t h = 0;
 		// Where the next glyph goes, and the height of the row it goes in.
-		int x = 0;
-		int y = 0;
-		int row = 0;
+		int32_t x = 0;
+		int32_t y = 0;
+		int32_t row = 0;
 		uint8_t* pixels = nullptr; // The picture as RGBA until it is on the GPU.
-		int image = 0; // The image that holds it, once there is a window.
+		int32_t image = 0; // The image that holds it, once there is a window.
 	};
 
 	// The size of the pictures for more characters: room for about 400 characters of a font 32 pixels high.
-	constexpr int page_size = 1024;
+	constexpr int32_t page_size = 1024;
 
 	struct ttf_font {
-		int height = 0;
-		int ascent = 0;
-		int descent = 0;
-		int widest = 0;
-		int style = 0; // 1 bold, 2 italic, 4 underline
+		int32_t height = 0;
+		int32_t ascent = 0;
+		int32_t descent = 0;
+		int32_t widest = 0;
+		int32_t style = 0; // 1 bold, 2 italic, 4 underline
 		glyph glyphs[char_count];
 		std::vector<atlas_page> pages;
 		// The font file, kept to draw characters beyond Windows-1252 when a text first has them.
-		unsigned char* data = nullptr;
+		uint8_t* data = nullptr;
 		stbtt_fontinfo info{};
 		float scale = 0;
 		bool make_bold = false;
@@ -90,7 +90,7 @@ namespace blitzllvm::runtime::gfx {
 		struct style_guess {
 			bool bold = false;
 			bool italic = false;
-			int extra = 0; // How much is left of the name after the style, which is how far from the plain font it is.
+			int32_t extra = 0; // How much is left of the name after the style, which is how far from the plain font it is.
 		};
 
 		// Lower case letters and digits only.
@@ -120,7 +120,7 @@ namespace blitzllvm::runtime::gfx {
 			return has_extension(name, ".ttf") || has_extension(name, ".otf") || has_extension(name, ".ttc");
 		}
 
-		static void scan_folder(const char* folder, int depth);
+		static void scan_folder(const char* folder, int32_t depth);
 
 		static SDL_EnumerationResult SDLCALL scan_entry(void* user, const char* directory, const char* name) {
 			(void)user;
@@ -132,9 +132,9 @@ namespace blitzllvm::runtime::gfx {
 			snprintf(full, length, "%s%s%s", directory, ((directory[0] && (directory[strlen(directory) - 1] != '/') && (directory[strlen(directory) - 1] != '\\')) ? "/" : ""), name);
 			SDL_PathInfo info;
 			if (SDL_GetPathInfo(full, &info) && (info.type == SDL_PATHTYPE_DIRECTORY)) {
-				int* depth = static_cast<int*>(user);
+				int32_t* depth = static_cast<int32_t*>(user);
 				if (*depth < 5) {
-					int deeper = *depth + 1;
+					int32_t deeper = *depth + 1;
 					scan_folder(full, deeper);
 				}
 				bb_free(full);
@@ -150,7 +150,7 @@ namespace blitzllvm::runtime::gfx {
 			return SDL_ENUM_CONTINUE;
 		}
 
-		static void scan_folder(const char* folder, int depth) {
+		static void scan_folder(const char* folder, int32_t depth) {
 			SDL_EnumerateDirectory(folder, scan_entry, &depth);
 		}
 
@@ -216,7 +216,7 @@ namespace blitzllvm::runtime::gfx {
 			remove("roman");
 			remove("normal");
 			remove("r");
-			guess.extra = int(strlen(left));
+			guess.extra = int32_t(strlen(left));
 			return guess;
 		}
 
@@ -254,8 +254,8 @@ namespace blitzllvm::runtime::gfx {
 			found_file plain;
 			found_file exact;
 			size_t key_length = strlen(key);
-			int plain_extra = 1000;
-			int exact_extra = 1000;
+			int32_t plain_extra = 1000;
+			int32_t exact_extra = 1000;
 			for (uint32_t i = 0; i < font_files.size; i++) {
 				const font_file& f = font_files[i];
 				if (strncmp(f.key, key, key_length) != 0) {
@@ -280,7 +280,7 @@ namespace blitzllvm::runtime::gfx {
 			found_file result;
 			for (const alias& a : aliases) {
 				if (strcmp(a.name, key) == 0) {
-					for (int k = 0; a.keys[k] && !result.file; k++) {
+					for (int32_t k = 0; a.keys[k] && !result.file; k++) {
 						result = find_file(a.keys[k], bold, italic);
 					}
 					break;
@@ -294,8 +294,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// The Windows ANSI set, which is what the characters of a program are, as the characters of Unicode.
-		static int unicode_of(int c) {
-			static const int windows_1252[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
+		static int32_t unicode_of(int32_t c) {
+			static const int32_t windows_1252[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0, 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
 			if ((c >= 128) && (c < 160)) {
 				return windows_1252[c - 128] ? windows_1252[c - 128] : '?';
 			}
@@ -308,10 +308,10 @@ namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	struct raster {
 		uint8_t* bitmap = nullptr;
-		int w = 0;
-		int h = 0;
-		int left = 0;
-		int top = 0;
+		int32_t w = 0;
+		int32_t h = 0;
+		int32_t left = 0;
+		int32_t top = 0;
 	};
 
 	// Makes the bitmap of a glyph bolder by a pixel, or slanted, when the font file has no bold or italic of its own.
@@ -319,10 +319,10 @@ namespace blitzllvm::runtime::gfx {
 		if (!r.bitmap) {
 			return;
 		}
-		int w = r.w + 1;
+		int32_t w = r.w + 1;
 		uint8_t* out = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(r.h), 1));
-		for (int y = 0; y < r.h; y++) {
-			for (int x = 0; x < r.w; x++) {
+		for (int32_t y = 0; y < r.h; y++) {
+			for (int32_t x = 0; x < r.w; x++) {
 				uint8_t v = r.bitmap[y * r.w + x];
 				out[y * w + x] = out[y * w + x] > v ? out[y * w + x] : v;
 				out[y * w + x + 1] = out[y * w + x + 1] > v ? out[y * w + x + 1] : v;
@@ -338,13 +338,13 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		// The top moves right, by a fifth of the height above the baseline.
-		int extra = (r.top < 0 ? -r.top : 0) / 5 + 1;
-		int w = r.w + extra;
+		int32_t extra = (r.top < 0 ? -r.top : 0) / 5 + 1;
+		int32_t w = r.w + extra;
 		uint8_t* out = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(r.h), 1));
-		for (int y = 0; y < r.h; y++) {
-			int above = -(r.top + y); // Rows above the baseline.
-			int shift = above > 0 ? above / 5 : 0;
-			for (int x = 0; x < r.w; x++) {
+		for (int32_t y = 0; y < r.h; y++) {
+			int32_t above = -(r.top + y); // Rows above the baseline.
+			int32_t shift = above > 0 ? above / 5 : 0;
+			for (int32_t x = 0; x < r.w; x++) {
 				out[y * w + x + shift] = r.bitmap[y * r.w + x];
 			}
 		}
@@ -355,7 +355,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// stb_truetype is given the font and not its size, and trusts every offset and length in it. The tables of the font have to be in the
 	// file at least, which leaves the tables themselves to the library.
-	static bool tables_fit(const unsigned char* data, size_t size, size_t offset) {
+	static bool tables_fit(const uint8_t* data, size_t size, size_t offset) {
 		auto be16 = [&](size_t at) {
 			return size_t((data[at] << 8) | data[at + 1]);
 		};
@@ -379,15 +379,15 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The bitmap and metrics of a glyph of the font file, in the style that is made from the plain one.
-	static void rasterize(ttf_font const * font, int glyph_index, raster& r, glyph& g_) {
-		int advance;
-		int bearing;
+	static void rasterize(ttf_font const * font, int32_t glyph_index, raster& r, glyph& g_) {
+		int32_t advance;
+		int32_t bearing;
 		stbtt_GetGlyphHMetrics(&font->info, glyph_index, &advance, &bearing);
-		g_.advance = int(floorf(float(advance) * font->scale + 0.5f));
-		int x0;
-		int y0;
-		int x1;
-		int y1;
+		g_.advance = int32_t(floorf(float(advance) * font->scale + 0.5f));
+		int32_t x0;
+		int32_t y0;
+		int32_t x1;
+		int32_t y1;
 		stbtt_GetGlyphBitmapBox(&font->info, glyph_index, font->scale, font->scale, &x0, &y0, &x1, &y1);
 		r.w = x1 - x0;
 		r.h = y1 - y0;
@@ -415,8 +415,8 @@ namespace blitzllvm::runtime::gfx {
 
 	// The coverage of a glyph as white RGBA pixels with that alpha.
 	static void put_glyph(raster const & r, uint8_t* pixels, size_t stride) {
-		for (int yy = 0; yy < r.h; yy++) {
-			for (int xx = 0; xx < r.w; xx++) {
+		for (int32_t yy = 0; yy < r.h; yy++) {
+			for (int32_t xx = 0; xx < r.w; xx++) {
 				uint8_t* px = pixels + size_t(yy) * stride + size_t(xx) * 4;
 				px[0] = px[1] = px[2] = 255;
 				px[3] = r.bitmap[yy * r.w + xx];
@@ -424,7 +424,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	ttf_font* ttf_open(const char* name, int height, int style) {
+	ttf_font* ttf_open(const char* name, int32_t height, int32_t style) {
 		if (!name || (height < 1) || (height > max_font_height)) {
 			return nullptr;
 		}
@@ -442,13 +442,13 @@ namespace blitzllvm::runtime::gfx {
 			path = SDL_strdup(found.file->path);
 		}
 		size_t size = 0;
-		unsigned char* data = static_cast<unsigned char*>(SDL_LoadFile(path, &size));
+		uint8_t* data = static_cast<uint8_t*>(SDL_LoadFile(path, &size));
 		SDL_free(path);
 		if (!data) {
 			return nullptr;
 		}
 		ttf_font* font = new ttf_font();
-		int offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
+		int32_t offset = (size >= 12) ? stbtt_GetFontOffsetForIndex(data, 0) : -1;
 		if ((offset < 0) || !tables_fit(data, size, size_t(offset)) || !stbtt_InitFont(&font->info, data, offset)) {
 			SDL_free(data);
 			delete font;
@@ -459,11 +459,11 @@ namespace blitzllvm::runtime::gfx {
 		font->style = style;
 		float scale = stbtt_ScaleForPixelHeight(&font->info, float(height));
 		font->scale = scale;
-		int ascent;
-		int descent;
-		int gap;
+		int32_t ascent;
+		int32_t descent;
+		int32_t gap;
 		stbtt_GetFontVMetrics(&font->info, &ascent, &descent, &gap);
-		font->ascent = int(floorf(float(ascent) * scale + 0.5f));
+		font->ascent = int32_t(floorf(float(ascent) * scale + 0.5f));
 		font->ascent = font->ascent < 1 ? 1 : (font->ascent > height ? height : font->ascent);
 		font->descent = height - font->ascent;
 
@@ -477,9 +477,9 @@ namespace blitzllvm::runtime::gfx {
 		font->make_italic = make_italic;
 
 		raster rasters[char_count];
-		int area = 0;
-		for (int c = first_char; c <= last_char; c++) {
-			int glyph_index = stbtt_FindGlyphIndex(&font->info, fonts::unicode_of(c));
+		int32_t area = 0;
+		for (int32_t c = first_char; c <= last_char; c++) {
+			int32_t glyph_index = stbtt_FindGlyphIndex(&font->info, fonts::unicode_of(c));
 			if (!glyph_index) {
 				font->lacks[c - first_char] = true;
 				glyph_index = stbtt_FindGlyphIndex(&font->info, '?');
@@ -492,14 +492,14 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Next to each other in rows, as wide as it takes for a roughly square picture.
-		int width = 128;
+		int32_t width = 128;
 		while ((width < 4096) && (width * width < area * 12 / 10)) {
 			width *= 2;
 		}
-		int x = 0;
-		int y = 0;
-		int row = 0;
-		for (int i = 0; i < char_count; i++) {
+		int32_t x = 0;
+		int32_t y = 0;
+		int32_t row = 0;
+		for (int32_t i = 0; i < char_count; i++) {
 			raster& r = rasters[i];
 			if (!r.bitmap) {
 				continue;
@@ -523,7 +523,7 @@ namespace blitzllvm::runtime::gfx {
 		first.w = width;
 		first.h = y + row + 1;
 		first.pixels = static_cast<uint8_t*>(bb_calloc(size_t(first.w) * size_t(first.h), 4));
-		for (int i = 0; i < char_count; i++) {
+		for (int32_t i = 0; i < char_count; i++) {
 			raster& r = rasters[i];
 			const glyph& g_ = font->glyphs[i];
 			if (r.bitmap) {
@@ -536,7 +536,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Finds room for a glyph of w by h pixels in the pictures for more characters, starting a new one where the last is full.
-	static atlas_page& room_for(ttf_font* font, int w, int h, int& x, int& y) {
+	static atlas_page& room_for(ttf_font* font, int32_t w, int32_t h, int32_t& x, int32_t& y) {
 		atlas_page* page = (font->pages.size() > 1) ? &font->pages.back() : nullptr;
 		if (page && (page->x + w + 1 > page->w)) {
 			page->x = 0;
@@ -562,9 +562,9 @@ namespace blitzllvm::runtime::gfx {
 
 	// The font that has a glyph for the character: the font itself, or the first of its fallback fonts (SetFontFallback) that has
 	// one. Null if none has. A chain that loops back on itself ends after a few fonts.
-	static ttf_font const * font_with(ttf_font const * font, uint32_t c, int& glyph_index) {
-		for (int depth = 0; font && (depth < 8); depth++, font = font->fallback) {
-			glyph_index = stbtt_FindGlyphIndex(&font->info, int(c));
+	static ttf_font const * font_with(ttf_font const * font, uint32_t c, int32_t& glyph_index) {
+		for (int32_t depth = 0; font && (depth < 8); depth++, font = font->fallback) {
+			glyph_index = stbtt_FindGlyphIndex(&font->info, int32_t(c));
 			if (glyph_index) {
 				return font;
 			}
@@ -582,17 +582,17 @@ namespace blitzllvm::runtime::gfx {
 			return &found->second;
 		}
 		glyph g_ = font->glyphs['?' - first_char];
-		int glyph_index = 0;
+		int32_t glyph_index = 0;
 		ttf_font const * owner = font_with(font, c, glyph_index);
 		if (owner) {
 			raster r;
 			g_ = glyph();
 			rasterize(owner, glyph_index, r, g_);
 			if (r.bitmap) {
-				int x = 0;
-				int y = 0;
+				int32_t x = 0;
+				int32_t y = 0;
 				atlas_page& page = room_for(font, r.w, r.h, x, y);
-				g_.page = int(&page - font->pages.data());
+				g_.page = int32_t(&page - font->pages.data());
 				g_.x = x, g_.y = y, g_.w = r.w, g_.h = r.h, g_.left = r.left, g_.top = r.top;
 				if (page.image) {
 					uint8_t* rgba = static_cast<uint8_t*>(bb_malloc(size_t(r.w) * size_t(r.h) * 4));
@@ -631,23 +631,23 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	int ttf_height(ttf_font const * font) {
+	int32_t ttf_height(ttf_font const * font) {
 		return font->height;
 	}
 
-	int ttf_width(ttf_font const * font) {
+	int32_t ttf_width(ttf_font const * font) {
 		return font->widest;
 	}
 
-	int ttf_ascent(ttf_font const * font) {
+	int32_t ttf_ascent(ttf_font const * font) {
 		return font->ascent;
 	}
 
-	int ttf_descent(ttf_font const * font) {
+	int32_t ttf_descent(ttf_font const * font) {
 		return font->descent;
 	}
 
-	static const glyph* glyph_of(ttf_font const * font, int c) {
+	static const glyph* glyph_of(ttf_font const * font, int32_t c) {
 		if ((c < first_char) || (c > last_char)) {
 			return nullptr;
 		}
@@ -659,7 +659,7 @@ namespace blitzllvm::runtime::gfx {
 		size_t used = 1;
 		uint32_t c = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
-		int byte = bb_1252_from_codepoint(c);
+		int32_t byte = bb_1252_from_codepoint(c);
 		if ((byte >= 0) && !((byte >= first_char) && font->lacks[byte - first_char] && font->fallback)) {
 			return glyph_of(font, byte);
 		}
@@ -667,13 +667,13 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The width of the first bytes of a text, or of all of it if the length is negative.
-	int ttf_string_width_n(ttf_font* font, const char* text, int length) {
+	int32_t ttf_string_width_n(ttf_font* font, const char* text, int32_t length) {
 		if (!text) {
 			return 0;
 		}
 		size_t end = strlen(text);
 		end = ((length >= 0) && (size_t(length) < end)) ? size_t(length) : end;
-		int width = 0;
+		int32_t width = 0;
 		for (size_t at = 0; at < end;) {
 			const glyph* g_ = next_glyph(font, text, end, &at);
 			width += g_ ? g_->advance : 0;
@@ -681,7 +681,7 @@ namespace blitzllvm::runtime::gfx {
 		return width;
 	}
 
-	int ttf_string_width(ttf_font* font, const char* text) {
+	int32_t ttf_string_width(ttf_font* font, const char* text) {
 		return ttf_string_width_n(font, text, -1);
 	}
 
@@ -711,7 +711,7 @@ namespace blitzllvm::runtime::gfx {
 			atlas_page const & page = font->pages[p];
 			uint32_t count = 0;
 			for (const glyph* g_ : glyphs) {
-				count += (g_ && (g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) ? 1 : 0;
+				count += (g_ && (g_->page == int32_t(p)) && (g_->w > 0) && (g_->h > 0)) ? 1 : 0;
 			}
 			if (!count || !page.image) {
 				continue;
@@ -725,7 +725,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!g_) {
 					continue;
 				}
-				if ((g_->page == int(p)) && (g_->w > 0) && (g_->h > 0)) {
+				if ((g_->page == int32_t(p)) && (g_->w > 0) && (g_->h > 0)) {
 					float x0 = pen + float(g_->left);
 					float y0 = y + float(font->ascent + g_->top);
 					float x1 = x0 + float(g_->w);

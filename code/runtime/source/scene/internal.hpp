@@ -39,7 +39,7 @@ namespace blitzllvm::runtime::scene {
 	struct brush_entry {
 		bool used = false;
 		material look;
-		int layers[8] = {}; // The textures on each layer. Only the first is drawn.
+		int32_t layers[8] = {}; // The textures on each layer. Only the first is drawn.
 	};
 
 	// Shared state
@@ -49,11 +49,11 @@ namespace blitzllvm::runtime::scene {
 	// Shared functions
 	float rad(float degrees);
 	float deg(float radians);
-	entity* need(int handle, const char* what);
-	entity* need_type(int handle, entity_type type, const char* what);
-	surface* need_surface(int handle, const char* what);
-	int add_entity(entity_type type, int parent);
-	int surface_handle(surface* s);
+	entity* need(int32_t handle, const char* what);
+	entity* need_type(int32_t handle, entity_type type, const char* what);
+	surface* need_surface(int32_t handle, const char* what);
+	int32_t add_entity(entity_type type, int32_t parent);
+	int32_t surface_handle(surface* s);
 	float clamp255(float v);
 	float clamp255_8bit(float v); // clamp255, cut to whole steps in compatibility mode like the original.
 	matrix3x3 rotation_matrix(vector3 rotation);
@@ -63,24 +63,24 @@ namespace blitzllvm::runtime::scene {
 	/** The local matrix of a rotation matrix (columns), a position and a scale, the way local_matrix makes it. */
 	matrix4x4 compose_local(matrix3x3 const & r, vector3 position, vector3 scale);
 	/** The turn of the entity in the world, like the original's getWorldRotation: the turns of its parents and its own. */
-	quaternion world_turn(int handle);
+	quaternion world_turn(int32_t handle);
 	/** Turns the entity so that its turn in the world is q, like the original's setWorldRotation. */
 	void set_world_turn(entity& e, quaternion q);
 	/** The matrix of the entity's rotation (turn::matrix), kept until the rotation changes. */
-	matrix3x3 const & entity_rotation(int handle, entity const & e);
+	matrix3x3 const & entity_rotation(int32_t handle, entity const & e);
 	/** EntityPitch (axis 0), EntityYaw (1) or EntityRoll (2) of the entity's own rotation, kept with that matrix until it changes. */
-	float entity_local_angle(int handle, entity const & e, int axis);
+	float entity_local_angle(int32_t handle, entity const & e, int32_t axis);
 	/** The world matrix of the entity, like world_matrix, without copying it: in the entity's cache or, if it can't be kept, in scratch. It
 	 * stays valid until the next entity is made. */
-	matrix4x4 const & world_matrix_of(int handle, matrix4x4& scratch);
+	matrix4x4 const & world_matrix_of(int32_t handle, matrix4x4& scratch);
 	matrix4x4 parent_matrix(entity const & e);
 	vector3 world_to_local_point(entity const & e, vector3 world);
 	void length_normalize(vector3& v);
-	int new_surface(int mesh_handle);
-	surface* surface_of(int handle);
+	int32_t new_surface(int32_t mesh_handle);
+	surface* surface_of(int32_t handle);
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v);
 	void add_oriented_triangle(surface* s, uint32_t a, uint32_t b, uint32_t c);
-	int new_mesh(int parent, entity_type type = entity_type::MESH);
+	int32_t new_mesh(int32_t parent, entity_type type = entity_type::MESH);
 	/** The custom blend of SetEntityBlend or SetBrushBlend (what names the command) with the defaults of 0 filled in, or 0 when the
 	 * color factors and the operation are all 0 (no custom blend). A runtime error for a part out of range. */
 	int32_t argb_of_blend_color(uint32_t color); // The blend color as GetEntityBlendColor gives it (alpha in the high bits).
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::scene {
 	/** SetEntityStencilBack / SetBrushStencilBack: the back faces' own. */
 	void set_stencil_back(stencil_setting& s, int32_t compare, int32_t fail, int32_t depth_fail, int32_t pass, const char* what);
 	/** A part of a stencil for the getters: 0 compare, 1 fail, 2 depth fail, 3 pass (of the back faces with back), 4 reference, 5 read mask, 6 write mask. */
-	int32_t stencil_part(stencil_setting const & s, int part, int32_t back);
+	int32_t stencil_part(stencil_setting const & s, int32_t part, int32_t back);
 
 	/** The entity of a typed handle of modern (the header after the entity in its slot, see entity_header_offset), what need is for a
 		number: a runtime error if it is Null or was freed. It has the entity without a lookup: no table, no bounds, no address to work
@@ -192,14 +192,14 @@ namespace blitzllvm::runtime {
 	extern bool physics_bodies_exist;
 	/** The bodies go with their entity. Null until any body was made: a direct call from FreeEntity would make every 3D program import the
 		physics library. */
-	extern void (*physics_entity_destroyed)(int handle);
+	extern void (*physics_entity_destroyed)(int32_t handle);
 	/** PositionEntity and RotateEntity put an entity somewhere: a kinematic body of it (or under it) is put there at the next step, not
 		moved there through what is in the way, as MoveEntity, TranslateEntity and TurnEntity do. */
-	void physics_entity_placed(int handle);
+	void physics_entity_placed(int32_t handle);
 	/** Forgets what an entity collided with (collision/collision.cpp), so that a new entity that gets its handle starts with none. */
-	void collision_entity_destroyed(int handle);
+	void collision_entity_destroyed(int32_t handle);
 	/** Tells UpdateWorld (collision/collision.cpp) that an entity was given an EntityType, by EntityType or CopyEntity, so that it is looked at. */
-	void collision_entity_typed(int handle);
+	void collision_entity_typed(int32_t handle);
 } // namespace blitzllvm::runtime
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -218,7 +218,7 @@ extern "C" {
 	void bb_entity_fx(int32_t handle, int32_t fx);
 	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height);
 	void bb_ambient_light(float r, float g, float b);
-	int bb_entity_world_matrix(int32_t handle, float* matrix);
+	int32_t bb_entity_world_matrix(int32_t handle, float* matrix);
 	int32_t bb_create_pivot(int32_t parent);
 	int32_t bb_create_listener_entity(int32_t parent);
 	int32_t bb_create_camera(int32_t parent);

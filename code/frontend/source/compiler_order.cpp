@@ -59,12 +59,12 @@ void blitzllvm::frontend::compiler::place(std::string&& code) {
 }
 
 // Puts the code of the arguments of a call in the order the original evaluated them. Returns the registers the call needs.
-int blitzllvm::frontend::compiler::place_sequence(std::vector<operand> const & operands) {
+int32_t blitzllvm::frontend::compiler::place_sequence(std::vector<operand> const & operands) {
 	if (operands.empty()) {
 		return 1;
 	}
 	if (sane_evaluation_order) {
-		int need = operands.back().v.need;
+		int32_t need = operands.back().v.need;
 		for (size_t idx = operands.size() - 1; idx-- > 0;) {
 			need = pair_need(operands[idx].v.need, need);
 		}
@@ -75,9 +75,9 @@ int blitzllvm::frontend::compiler::place_sequence(std::vector<operand> const & o
 	}
 	size_t last = operands.size() - 1;
 	std::vector<size_t> order = {last};
-	int need = operands[last].v.need;
+	int32_t need = operands[last].v.need;
 	for (size_t idx = last; idx-- > 0;) {
-		int mine = operands[idx].v.need;
+		int32_t mine = operands[idx].v.need;
 		if (right_first(mine, need)) {
 			order.push_back(idx);
 		} else {
@@ -92,7 +92,7 @@ int blitzllvm::frontend::compiler::place_sequence(std::vector<operand> const & o
 }
 
 // The registers an expression needs when nothing above set it: calls and operators take it from what they work on.
-int blitzllvm::frontend::compiler::default_need(ast::expression const * expr) {
+int32_t blitzllvm::frontend::compiler::default_need(ast::expression const * expr) {
 	auto known = [&](ast::expression const * e) {
 		auto it = _needs.find(e);
 		return (it == _needs.end()) ? 1 : it->second;
@@ -101,7 +101,7 @@ int blitzllvm::frontend::compiler::default_need(ast::expression const * expr) {
 		if (c->arguments.empty()) {
 			return 1;
 		}
-		int need = known(c->arguments.back().get());
+		int32_t need = known(c->arguments.back().get());
 		for (size_t idx = c->arguments.size() - 1; idx-- > 0;) {
 			need = pair_need(known(c->arguments[idx].get()), need);
 		}
@@ -118,7 +118,7 @@ int blitzllvm::frontend::compiler::default_need(ast::expression const * expr) {
 
 // 0 for something that is evaluated, 1 for a constant and 2 for a number read from a variable. The original folds the last two
 // into the instruction when they are the right operand (and for some operators the left), so they cost no register.
-int blitzllvm::frontend::compiler::direct_kind(ast::expression const * expr, value const & v) {
+int32_t blitzllvm::frontend::compiler::direct_kind(ast::expression const * expr, value const & v) {
 	if ((!is_number(v.type) && (v.type != type::STRUCT)) || !v.shape.empty()) {
 		return 0;
 	}
@@ -140,12 +140,12 @@ int blitzllvm::frontend::compiler::direct_kind(ast::expression const * expr, val
 }
 
 // Which operand of a binary operation goes first, and how many registers it needs.
-void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int& need) {
+void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operand const & lhs, operand const & rhs, bool& rhs_first, int32_t& need) {
 	using op = ast::binary::op;
 	namespace t = blitzllvm::frontend::types;
 
-	int ln = lhs.v.need;
-	int rn = rhs.v.need;
+	int32_t ln = lhs.v.need;
+	int32_t rn = rhs.v.need;
 	auto generic = [&] {
 		rhs_first = right_first(ln, rn);
 		need = pair_need(ln, rn);
@@ -161,8 +161,8 @@ void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operan
 	if (!integers || (node->kind == op::POWER)) {
 		return; // Reals, strings and objects are all a call or a generic operation.
 	}
-	int ld = direct_kind(node->lhs.get(), lhs.v);
-	int rd = direct_kind(node->rhs.get(), rhs.v);
+	int32_t ld = direct_kind(node->lhs.get(), lhs.v);
+	int32_t rd = direct_kind(node->rhs.get(), rhs.v);
 
 	// Folds `x op y` into one instruction that works on the left part, `ld`/`rd` being the part that is folded.
 	auto left_only = [&] {
@@ -179,7 +179,7 @@ void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operan
 		if (!is_nonzero_constant(repr)) {
 			return false;
 		}
-		long long n = std::stoll(repr);
+		int64_t n = std::stoll(repr);
 		return (n > 0) && ((n & (n - 1)) == 0);
 	};
 

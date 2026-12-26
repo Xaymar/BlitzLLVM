@@ -18,7 +18,7 @@
 	#define WIN32_LEAN_AND_MEAN
 	#include <windows.h>
 
-static int pin_ready = 0;
+static int32_t pin_ready = 0;
 static DWORD main_cpu = 0;
 static DWORD_PTR avoid_mask = 0; // The CPU of the main thread and the CPUs that share its core.
 static DWORD_PTR allowed = 0;
@@ -61,7 +61,7 @@ void bb_affinity_main(void) {
 	pin_ready = 1;
 }
 
-void bb_affinity_helper(unsigned index) {
+void bb_affinity_helper(uint32_t index) {
 	if (!pin_ready) {
 		return;
 	}
@@ -69,12 +69,12 @@ void bb_affinity_helper(unsigned index) {
 	if (!others) {
 		return;
 	}
-	unsigned count = 0;
-	for (unsigned i = 0; i < sizeof(DWORD_PTR) * 8; i++) {
+	uint32_t count = 0;
+	for (uint32_t i = 0; i < sizeof(DWORD_PTR) * 8; i++) {
 		count += (others >> i) & 1;
 	}
-	unsigned pick = index % count;
-	for (unsigned i = 0; i < sizeof(DWORD_PTR) * 8; i++) {
+	uint32_t pick = index % count;
+	for (uint32_t i = 0; i < sizeof(DWORD_PTR) * 8; i++) {
 		if ((others >> i) & 1) {
 			if (pick-- == 0) {
 				PROCESSOR_NUMBER number = {0};
@@ -92,7 +92,7 @@ void bb_affinity_helper(unsigned index) {
 // Only Windows has a soft way to ask for a CPU. Linux kernels schedule this well themselves and a hard pin would be inherited by library threads; macOS has no way to ask.
 void bb_affinity_main(void) {}
 
-void bb_affinity_helper(unsigned index) {
+void bb_affinity_helper(uint32_t index) {
 	(void)index;
 }
 
@@ -102,10 +102,10 @@ void bb_affinity_helper(unsigned index) {
 	#include "core/environment.h"
 #endif
 
-unsigned bb_work_threads(unsigned cores) {
-	int total = (int)(cores / 2 < 8 ? cores / 2 : 8);
+uint32_t bb_work_threads(uint32_t cores) {
+	int32_t total = (int32_t)(cores / 2 < 8 ? cores / 2 : 8);
 #if defined(BB_TEST_HOOKS)
 	total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
 #endif
-	return total < 1 ? 1u : (total > 16 ? 16u : (unsigned)total);
+	return total < 1 ? 1u : (total > 16 ? 16u : (uint32_t)total);
 }

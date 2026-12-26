@@ -57,9 +57,9 @@ namespace blitzllvm::runtime {
 	/** Sets the weight of the shape of that name on every surface of the mesh that has one (SetBlendShapeWeight). */
 	void blend_set_weight(entity& e, const char* name, float weight);
 	/** The shape of that name (ASCII letters in any case), -1 for none. */
-	int blend_find(blend_shapes const & b, const char* name);
+	int32_t blend_find(blend_shapes const & b, const char* name);
 	/** Adds a shape that does not move anything yet, and gives back its index. */
-	int blend_add(surface& s, const char* name);
+	int32_t blend_add(surface& s, const char* name);
 	/** The slot of a vertex, which is made if it has none: with its rest from the surface (or the bind pose of its skin). */
 	uint32_t blend_slot(surface& s, uint32_t vertex);
 	/** Says that the vertices of a surface have to be mixed again before they are next read or drawn. */

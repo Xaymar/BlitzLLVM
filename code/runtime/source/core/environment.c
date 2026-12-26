@@ -23,9 +23,9 @@ extern char** environ;
 static const char* snapshot[SNAPSHOT_MAX_ENTRIES];
 static char snapshot_text[SNAPSHOT_MAX_BYTES];
 static size_t snapshot_count = 0;
-static int snapshot_taken = 0;
+static int32_t snapshot_taken = 0;
 #if defined(BB_TEST_HOOKS)
-static int snapshot_live = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
+static int32_t snapshot_live = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
 #endif
 
 void bb_env_snapshot(void) {
@@ -77,16 +77,16 @@ const char* bb_env(const char* name) {
 	return lookup(name);
 }
 
-static int equals_ignoring_case(const char* a, const char* b) {
+static int32_t equals_ignoring_case(const char* a, const char* b) {
 	for (; *a && *b; a++, b++) {
-		if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) {
+		if (tolower((uint8_t)*a) != tolower((uint8_t)*b)) {
 			return 0;
 		}
 	}
 	return *a == *b;
 }
 
-static int is_false(const char* value) {
+static int32_t is_false(const char* value) {
 	return !strcmp(value, "0") || equals_ignoring_case(value, "false") || equals_ignoring_case(value, "no") || equals_ignoring_case(value, "off");
 }
 
@@ -114,6 +114,6 @@ int32_t bb_env_int(const char* name, int32_t fallback) {
 		return fallback;
 	}
 	char* end;
-	long number = strtol(value, &end, 0);
+	int64_t number = strtoll(value, &end, 0);
 	return (end != value) ? (int32_t)number : fallback;
 }

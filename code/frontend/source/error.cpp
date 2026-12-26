@@ -43,7 +43,7 @@ std::string blitzllvm::frontend::format(const char* format, ...) {
 	va_list arg2;
 	va_start(arg1, format);
 	va_copy(arg2, arg1);
-	int length = vsnprintf(nullptr, 0, format, arg1);
+	int32_t length = vsnprintf(nullptr, 0, format, arg1);
 	va_end(arg1);
 	if (length < 0) { // The text can't be made (an encoding error), so there is none.
 		va_end(arg2);
@@ -117,7 +117,7 @@ std::string blitzllvm::frontend::source_excerpt(std::filesystem::path const & fi
 	bool cut_front = false;
 	bool cut_back = false;
 	auto is_continuation = [](char c) {
-		return (static_cast<unsigned char>(c) & 0xC0) == 0x80;
+		return (static_cast<uint8_t>(c) & 0xC0) == 0x80;
 	};
 	if (text.size() > 2 * window) {
 		size_t from = (caret > window) ? caret - window : 0;

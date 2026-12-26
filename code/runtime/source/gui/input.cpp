@@ -20,7 +20,7 @@ extern "C" {
 }
 
 namespace blitzllvm::runtime::gui {
-	thread_local bool (*modal_handler)(void const * event, int window) = nullptr;
+	thread_local bool (*modal_handler)(void const * event, int32_t window) = nullptr;
 
 	namespace input {
 		enum part {
@@ -37,14 +37,14 @@ namespace blitzllvm::runtime::gui {
 		};
 
 		struct target {
-			int window = 0;
-			int handle = 0;
-			int part = PART_NONE;
+			int32_t window = 0;
+			int32_t handle = 0;
+			int32_t part = PART_NONE;
 			// Where the gadget is.
-			int ax = 0;
-			int ay = 0;
-			int edges = 0;
-			int index = -1; // Which menu of the bar.
+			int32_t ax = 0;
+			int32_t ay = 0;
+			int32_t edges = 0;
+			int32_t index = -1; // Which menu of the bar.
 		};
 
 		enum drag_kind {
@@ -58,28 +58,28 @@ namespace blitzllvm::runtime::gui {
 		};
 
 		struct drag_state {
-			int kind = D_NONE;
-			int handle = 0;
+			int32_t kind = D_NONE;
+			int32_t handle = 0;
 			int32_vector2_t grab_at = {}; // Where the grab was.
-			int edges = 0;
+			int32_t edges = 0;
 			int32_rect_t start = {}; // The window when it started.
-			int grab = 0;
-			int vertical = 1;
+			int32_t grab = 0;
+			int32_t vertical = 1;
 		};
 
 		static drag_state drag;
 		static int32_vector2_t mouse = {};
 		static bool swallow = false; // The press was used up by closing something, so the release is too.
-		static int last_char = 0;
+		static int32_t last_char = 0;
 
 		enum bar_part { BP_NONE, BP_DEC, BP_INC, BP_PAGE_DEC, BP_PAGE_INC, BP_THUMB };
 
-		static bool inside(int x, int y, int rx, int ry, int rw, int rh) {
+		static bool inside(int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
 			return (x >= rx) && (y >= ry) && (x < rx + rw) && (y < ry + rh);
 		}
 
 		// Says what a position along a scroll bar is on.
-		static int bar_hit(int along, int position, int visible, int total, int length, int* grab) {
+		static int32_t bar_hit(int32_t along, int32_t position, int32_t visible, int32_t total, int32_t length, int32_t* grab) {
 			if (along < 0 || along >= length) {
 				return BP_NONE;
 			}
@@ -89,8 +89,8 @@ namespace blitzllvm::runtime::gui {
 			if (along >= length - bar_width) {
 				return BP_INC;
 			}
-			int start;
-			int size;
+			int32_t start;
+			int32_t size;
 			scroll_thumb(position, visible, total, length, &start, &size);
 			if (along < start) {
 				return BP_PAGE_DEC;
@@ -102,33 +102,33 @@ namespace blitzllvm::runtime::gui {
 			return BP_THUMB;
 		}
 
-		static int clampi(int v, int lo, int hi) {
+		static int32_t clampi(int32_t v, int32_t lo, int32_t hi) {
 			return v < lo ? lo : (v > hi ? hi : v);
 		}
 
-		static int& scroll_of(gadget& g) {
+		static int32_t& scroll_of(gadget& g) {
 			return g.kind == K_TEXTAREA ? g.scroll_y : g.scroll;
 		}
 
 		////////////////////////////////////////////////////////////////////
 		// Finding what is under the mouse
 		////////////////////////////////////////////////////////////////////
-		static int pick_gadget(int group, int px, int py) {
+		static int32_t pick_gadget(int32_t group, int32_t px, int32_t py) {
 			gadget* parent = gadget_of(group);
-			for (int k = int(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
-				int handle = parent->kids[uint32_t(k)];
+			for (int32_t k = int32_t(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
+				int32_t handle = parent->kids[uint32_t(k)];
 				gadget* kid = gadget_of(handle);
 				if (!kid || !kid->visible || !inside(px, py, kid->shape.x, kid->shape.y, kid->shape.w, kid->shape.h)) {
 					continue;
 				}
 				if ((kid->kind == K_PANEL) || (kid->kind == K_TABBER) || (kid->kind == K_CANVAS)) {
-					int cx;
-					int cy;
-					int cw;
-					int ch;
+					int32_t cx;
+					int32_t cy;
+					int32_t cw;
+					int32_t ch;
 					client_rect(handle, &cx, &cy, &cw, &ch);
 					if (inside(px - kid->shape.x, py - kid->shape.y, cx, cy, cw, ch)) {
-						if (int deeper = pick_gadget(handle, px - kid->shape.x - cx, py - kid->shape.y - cy)) {
+						if (int32_t deeper = pick_gadget(handle, px - kid->shape.x - cx, py - kid->shape.y - cy)) {
 							return deeper;
 						}
 					}
@@ -138,11 +138,11 @@ namespace blitzllvm::runtime::gui {
 			return 0;
 		}
 
-		static target pick(int x, int y) {
+		static target pick(int32_t x, int32_t y) {
 			target t;
 			gadget* desk = gadget_of(desktop_handle());
-			for (int k = int(desk ? desk->kids.size : 0) - 1; k >= 0; k--) {
-				int handle = desk->kids[uint32_t(k)];
+			for (int32_t k = int32_t(desk ? desk->kids.size : 0) - 1; k >= 0; k--) {
+				int32_t handle = desk->kids[uint32_t(k)];
 				gadget* w = gadget_of(handle);
 				if (!w || !w->visible) {
 					continue;
@@ -155,10 +155,10 @@ namespace blitzllvm::runtime::gui {
 					continue; // The computer shows it, wherever that is.
 				}
 				if (w->minimized) {
-					int mx;
-					int my;
-					int mw;
-					int mh;
+					int32_t mx;
+					int32_t my;
+					int32_t mw;
+					int32_t mh;
 					minimized_rect(handle, &mx, &my, &mw, &mh);
 					if (inside(x, y, mx, my, mw, mh)) {
 						t.window = handle;
@@ -171,15 +171,15 @@ namespace blitzllvm::runtime::gui {
 					continue;
 				}
 				t.window = handle;
-				int rx = x - w->shape.x;
-				int ry = y - w->shape.y;
-				int cx;
-				int cy;
-				int cw;
-				int ch;
+				int32_t rx = x - w->shape.x;
+				int32_t ry = y - w->shape.y;
+				int32_t cx;
+				int32_t cy;
+				int32_t cw;
+				int32_t ch;
 				client_rect(handle, &cx, &cy, &cw, &ch);
 				if (inside(rx, ry, cx, cy, cw, ch)) {
-					if (int hit = pick_gadget(handle, rx - cx, ry - cy)) {
+					if (int32_t hit = pick_gadget(handle, rx - cx, ry - cy)) {
 						t.handle = hit;
 						t.part = PART_GADGET;
 						absolute_position(hit, &t.ax, &t.ay);
@@ -189,10 +189,10 @@ namespace blitzllvm::runtime::gui {
 					return t;
 				}
 				// Around the client area. A window of the computer has none of this: its frame and title are the computer's.
-				int frame = window_frame(*w);
+				int32_t frame = window_frame(*w);
 				if ((w->style & 2) && !w->maximized && !w->surface) {
-					int e = 0;
-					int corner = 16;
+					int32_t e = 0;
+					int32_t corner = 16;
 					if (rx < frame)
 						e |= 1;
 					if (rx >= w->shape.w - frame)
@@ -229,13 +229,13 @@ namespace blitzllvm::runtime::gui {
 					}
 				}
 				if ((w->style & 1) && !w->surface) {
-					int close_x;
-					int max_x;
-					int min_x;
-					int by;
-					int buttons = window_buttons(*w, &close_x, &max_x, &min_x, &by);
-					int bw = title_box_width(*w);
-					int bh = title_box_height(*w);
+					int32_t close_x;
+					int32_t max_x;
+					int32_t min_x;
+					int32_t by;
+					int32_t buttons = window_buttons(*w, &close_x, &max_x, &min_x, &by);
+					int32_t bw = title_box_width(*w);
+					int32_t bh = title_box_height(*w);
 					if (inside(rx, ry, close_x, by, bw, bh)) {
 						t.part = PART_CLOSE;
 						return t;
@@ -255,11 +255,11 @@ namespace blitzllvm::runtime::gui {
 				}
 				if (w->style & 4) {
 					menu* root = menu_of(w->menu);
-					for (int i = 0; root && (i < int(root->kids.size)); i++) {
-						int bx;
-						int by;
-						int bw;
-						int bh;
+					for (int32_t i = 0; root && (i < int32_t(root->kids.size)); i++) {
+						int32_t bx;
+						int32_t by;
+						int32_t bw;
+						int32_t bh;
 						menu_bar_rect(handle, i, &bx, &by, &bw, &bh);
 						if (inside(rx, ry, bx, by, bw, bh)) {
 							t.part = PART_MENUBAR;
@@ -285,7 +285,7 @@ namespace blitzllvm::runtime::gui {
 			}
 		}
 
-		static void fire_menu(int window, int handle) {
+		static void fire_menu(int32_t window, int32_t handle) {
 			menu* m = menu_of(handle);
 			if (!m || !m->enabled) {
 				return;
@@ -295,35 +295,35 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		// What is in a menu at a position, or -1.
-		static int menu_row_at(int window, int level, int x, int y) {
+		static int32_t menu_row_at(int32_t window, int32_t level, int32_t x, int32_t y) {
 			gadget* g = gadget_of(window);
 			menu* m = menu_of(ui.menu_path[uint32_t(level)]);
-			int px;
-			int py;
-			int pw;
-			int ph;
+			int32_t px;
+			int32_t py;
+			int32_t pw;
+			int32_t ph;
 			menu_popup_rect(window, level, &px, &py, &pw, &ph);
 			if (!g || !m || !inside(x - g->shape.x, y - g->shape.y, px, py, pw, ph)) {
 				return -1;
 			}
-			int row = (y - g->shape.y - py - 2) / menu_row_height();
-			return (row >= 0) && (row < int(m->kids.size)) ? row : -1;
+			int32_t row = (y - g->shape.y - py - 2) / menu_row_height();
+			return (row >= 0) && (row < int32_t(m->kids.size)) ? row : -1;
 		}
 
 		// Press or move over menus that are open. Says whether the mouse is in them.
-		static bool menu_mouse(int x, int y, bool press) {
-			int window = ui.menu_window;
+		static bool menu_mouse(int32_t x, int32_t y, bool press) {
+			int32_t window = ui.menu_window;
 			gadget* g = gadget_of(window);
 			if (!g) {
 				return false;
 			}
-			for (int level = int(ui.menu_path.size) - 1; level >= 0; level--) {
-				int row = menu_row_at(window, level, x, y);
+			for (int32_t level = int32_t(ui.menu_path.size) - 1; level >= 0; level--) {
+				int32_t row = menu_row_at(window, level, x, y);
 				if (row < 0) {
 					continue;
 				}
 				menu* m = menu_of(ui.menu_path[uint32_t(level)]);
-				int item = m->kids[uint32_t(row)];
+				int32_t item = m->kids[uint32_t(row)];
 				menu* kid = menu_of(item);
 				if (!kid || !kid->text || !*kid->text) {
 					return true;
@@ -345,13 +345,13 @@ namespace blitzllvm::runtime::gui {
 			return false;
 		}
 
-		static void open_menu_bar(int window, int index) {
+		static void open_menu_bar(int32_t window, int32_t index) {
 			gadget* g = gadget_of(window);
 			menu* root = g ? menu_of(g->menu) : nullptr;
-			if (!root || (index < 0) || (index >= int(root->kids.size))) {
+			if (!root || (index < 0) || (index >= int32_t(root->kids.size))) {
 				return;
 			}
-			int item = root->kids[uint32_t(index)];
+			int32_t item = root->kids[uint32_t(index)];
 			menu* m = menu_of(item);
 			if (m && m->kids.size) {
 				ui.menu_window = window;
@@ -366,46 +366,46 @@ namespace blitzllvm::runtime::gui {
 		////////////////////////////////////////////////////////////////////
 		// Text
 		////////////////////////////////////////////////////////////////////
-		static int text_len(gadget const & g) {
-			return g.text ? int(strlen(g.text)) : 0;
+		static int32_t text_len(gadget const & g) {
+			return g.text ? int32_t(strlen(g.text)) : 0;
 		}
 
 		// Which character a position in a text field or text area is at.
-		static int caret_at(gadget& g, int lx, int ly) {
+		static int32_t caret_at(gadget& g, int32_t lx, int32_t ly) {
 			if (g.kind == K_TEXTFIELD) {
 				if (g.style & 1) {
-					int star = text_width(g, "*", 1);
+					int32_t star = text_width(g, "*", 1);
 					return clampi((lx - 3 + g.scroll_x + star / 2) / (star > 0 ? star : 1), 0, text_len(g));
 				}
 				return clampi(char_at(g, g.text, text_len(g), lx - 3 + g.scroll_x), 0, text_len(g));
 			}
 			buffer<visual_line> lines;
 			build_lines(g, lines);
-			int row = g.scroll_y + (ly - 2) / row_height(g);
-			row = clampi(row, 0, int(lines.size) - 1);
-			int shown_x = (g.style & 1) ? 0 : g.scroll_x;
-			int col = char_at(g, g.text + lines[uint32_t(row)].start, lines[uint32_t(row)].length, lx - 2 + shown_x);
+			int32_t row = g.scroll_y + (ly - 2) / row_height(g);
+			row = clampi(row, 0, int32_t(lines.size) - 1);
+			int32_t shown_x = (g.style & 1) ? 0 : g.scroll_x;
+			int32_t col = char_at(g, g.text + lines[uint32_t(row)].start, lines[uint32_t(row)].length, lx - 2 + shown_x);
 			col = clampi(col, 0, lines[uint32_t(row)].length);
-			int result = lines[uint32_t(row)].start + col;
+			int32_t result = lines[uint32_t(row)].start + col;
 			// The end of a wrapped line that goes on is the start of the next.
-			if ((g.style & 1) && (col == lines[uint32_t(row)].length) && (row + 1 < int(lines.size)) && (lines[uint32_t(row + 1)].start == result) && (col > 0)) {
+			if ((g.style & 1) && (col == lines[uint32_t(row)].length) && (row + 1 < int32_t(lines.size)) && (lines[uint32_t(row + 1)].start == result) && (col > 0)) {
 				result--;
 			}
 			lines.release();
 			return result;
 		}
 
-		static void selection_changed(int handle, gadget& g) {
+		static void selection_changed(int32_t handle, gadget& g) {
 			if ((g.kind == K_TEXTAREA) && !g.locked) {
 				post_action(handle, 0);
 			}
 		}
 
 		// Puts text in place of what is selected.
-		static void replace_selection(int handle, gadget& g, const char* insert, int key) {
-			int lo = g.caret < g.anchor ? g.caret : g.anchor;
-			int hi = g.caret < g.anchor ? g.anchor : g.caret;
-			int before = text_len(g);
+		static void replace_selection(int32_t handle, gadget& g, const char* insert, int32_t key) {
+			int32_t lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int32_t hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int32_t before = text_len(g);
 			if (g.kind == K_TEXTFIELD) {
 				char* clean = copy_string(insert);
 				for (char* p = clean; *p; p++) {
@@ -414,7 +414,7 @@ namespace blitzllvm::runtime::gui {
 						break;
 					}
 				}
-				int add = int(strlen(clean));
+				int32_t add = int32_t(strlen(clean));
 				char* body = static_cast<char*>(bb_malloc(size_t(before - (hi - lo) + add) + 1));
 				memcpy(body, g.text, size_t(lo));
 				memcpy(body + lo, clean, size_t(add));
@@ -428,7 +428,7 @@ namespace blitzllvm::runtime::gui {
 				post_action(handle, key);
 			} else {
 				text_area_insert(g, lo, hi - lo, insert);
-				int added = text_len(g) - before + (hi - lo);
+				int32_t added = text_len(g) - before + (hi - lo);
 				g.caret = g.anchor = lo + added;
 				caret_to_view(g);
 				if (!g.locked) {
@@ -438,9 +438,9 @@ namespace blitzllvm::runtime::gui {
 			dirty();
 		}
 
-		static void move_caret(int handle, gadget& g, int to, bool extend) {
+		static void move_caret(int32_t handle, gadget& g, int32_t to, bool extend) {
 			to = clampi(to, 0, text_len(g));
-			to = int(bb_text_start(g.text, size_t(text_len(g)), size_t(to))); // Never into the middle of a character.
+			to = int32_t(bb_text_start(g.text, size_t(text_len(g)), size_t(to))); // Never into the middle of a character.
 			bool moved = (g.caret != to) || (!extend && (g.anchor != to));
 			g.caret = to;
 			if (!extend) {
@@ -453,11 +453,11 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		// The line that a character is on, and how far in it is.
-		static int visual_row(buffer<visual_line> const & lines, int pos, gadget const & g) {
-			int row = 0;
+		static int32_t visual_row(buffer<visual_line> const & lines, int32_t pos, gadget const & g) {
+			int32_t row = 0;
 			for (uint32_t i = 0; i < lines.size; i++) {
 				if ((pos >= lines[i].start) && (pos <= lines[i].start + lines[i].length)) {
-					row = int(i);
+					row = int32_t(i);
 					if ((pos < lines[i].start + lines[i].length) || !(g.style & 1) || (i + 1 == lines.size) || (g.text[pos] == '\r')) {
 						break;
 					}
@@ -466,19 +466,19 @@ namespace blitzllvm::runtime::gui {
 			return row;
 		}
 
-		static bool edit_key(int handle, gadget& g, SDL_Scancode key, SDL_Keymod mods) {
+		static bool edit_key(int32_t handle, gadget& g, SDL_Scancode key, SDL_Keymod mods) {
 			bool shift = (mods & SDL_KMOD_SHIFT) != 0;
 			bool ctrl = (mods & SDL_KMOD_CTRL) != 0;
-			int n = text_len(g);
-			int lo = g.caret < g.anchor ? g.caret : g.anchor;
-			int hi = g.caret < g.anchor ? g.anchor : g.caret;
+			int32_t n = text_len(g);
+			int32_t lo = g.caret < g.anchor ? g.caret : g.anchor;
+			int32_t hi = g.caret < g.anchor ? g.anchor : g.caret;
 			bool area = g.kind == K_TEXTAREA;
 			switch (key) {
 			case SDL_SCANCODE_LEFT:
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, lo, false);
 				} else {
-					int to = int(bb_text_prev(g.text, size_t(g.caret)));
+					int32_t to = int32_t(bb_text_prev(g.text, size_t(g.caret)));
 					if (ctrl) {
 						while ((to > 0) && (g.text[to - 1] != ' ') && (g.text[to - 1] != '\r')) {
 							to--;
@@ -491,7 +491,7 @@ namespace blitzllvm::runtime::gui {
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, hi, false);
 				} else {
-					int to = int(bb_text_next(g.text, size_t(n), size_t(g.caret)));
+					int32_t to = int32_t(bb_text_next(g.text, size_t(n), size_t(g.caret)));
 					if (ctrl) {
 						while ((to < n) && (g.text[to] != ' ') && (g.text[to] != '\r')) {
 							to++;
@@ -523,11 +523,11 @@ namespace blitzllvm::runtime::gui {
 				}
 				buffer<visual_line> lines;
 				build_lines(g, lines);
-				int row = visual_row(lines, g.caret, g);
-				int col = g.caret - lines[uint32_t(row)].start;
-				int step = (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_DOWN) ? 1 : visible_rows(g);
-				int to = clampi(row + ((key == SDL_SCANCODE_UP || key == SDL_SCANCODE_PAGEUP) ? -step : step), 0, int(lines.size) - 1);
-				int pos = lines[uint32_t(to)].start + (col < lines[uint32_t(to)].length ? col : lines[uint32_t(to)].length);
+				int32_t row = visual_row(lines, g.caret, g);
+				int32_t col = g.caret - lines[uint32_t(row)].start;
+				int32_t step = (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_DOWN) ? 1 : visible_rows(g);
+				int32_t to = clampi(row + ((key == SDL_SCANCODE_UP || key == SDL_SCANCODE_PAGEUP) ? -step : step), 0, int32_t(lines.size) - 1);
+				int32_t pos = lines[uint32_t(to)].start + (col < lines[uint32_t(to)].length ? col : lines[uint32_t(to)].length);
 				lines.release();
 				move_caret(handle, g, pos, shift);
 				return true;
@@ -537,7 +537,7 @@ namespace blitzllvm::runtime::gui {
 					if (lo == 0) {
 						return true;
 					}
-					g.anchor = int(bb_text_prev(g.text, size_t(lo)));
+					g.anchor = int32_t(bb_text_prev(g.text, size_t(lo)));
 					g.caret = lo;
 				}
 				last_char = 8;
@@ -549,7 +549,7 @@ namespace blitzllvm::runtime::gui {
 						return true;
 					}
 					g.anchor = lo;
-					g.caret = int(bb_text_next(g.text, size_t(n), size_t(lo)));
+					g.caret = int32_t(bb_text_next(g.text, size_t(n), size_t(lo)));
 				}
 				replace_selection(handle, g, "", last_char);
 				return true;
@@ -620,7 +620,7 @@ namespace blitzllvm::runtime::gui {
 		////////////////////////////////////////////////////////////////////
 		// Lists, trees and sliders with the keyboard
 		////////////////////////////////////////////////////////////////////
-		static void trigger_button(int handle, gadget& g) {
+		static void trigger_button(int32_t handle, gadget& g) {
 			if (!g.enabled) {
 				return;
 			}
@@ -640,7 +640,7 @@ namespace blitzllvm::runtime::gui {
 			dirty();
 		}
 
-		static void slider_set(int handle, gadget& g, int value, bool post) {
+		static void slider_set(int32_t handle, gadget& g, int32_t value, bool post) {
 			value = clampi(value, 0, slider_limit(g));
 			if (value != g.state) {
 				g.state = value;
@@ -651,19 +651,19 @@ namespace blitzllvm::runtime::gui {
 			}
 		}
 
-		static void scroll_by(gadget& g, int amount) {
+		static void scroll_by(gadget& g, int32_t amount) {
 			scroll_of(g) += amount;
 			clamp_scroll(g);
 			dirty();
 		}
 
-		static bool list_key(int handle, gadget& g, SDL_Scancode key) {
-			int n = int(g.items.size);
+		static bool list_key(int32_t handle, gadget& g, SDL_Scancode key) {
+			int32_t n = int32_t(g.items.size);
 			switch (g.kind) {
 			case K_LISTBOX:
 			case K_COMBOBOX:
 			case K_TABBER: {
-				int to = g.selected;
+				int32_t to = g.selected;
 				bool tab = g.kind == K_TABBER;
 				switch (key) {
 				case SDL_SCANCODE_UP:
@@ -724,10 +724,10 @@ namespace blitzllvm::runtime::gui {
 			case K_TREEVIEW: {
 				buffer<tree_row> rows;
 				build_tree_rows(g, rows);
-				int at = -1;
+				int32_t at = -1;
 				for (uint32_t i = 0; i < rows.size; i++) {
 					if (rows[i].node == g.selected_node) {
-						at = int(i);
+						at = int32_t(i);
 					}
 				}
 				bool used = true;
@@ -737,7 +737,7 @@ namespace blitzllvm::runtime::gui {
 						select_tree_node(rows[uint32_t(at - 1)].node, true);
 					break;
 				case SDL_SCANCODE_DOWN:
-					if (at + 1 < int(rows.size))
+					if (at + 1 < int32_t(rows.size))
 						select_tree_node(rows[uint32_t(at + 1)].node, true);
 					break;
 				case SDL_SCANCODE_RIGHT:
@@ -765,10 +765,10 @@ namespace blitzllvm::runtime::gui {
 					build_tree_rows(g, again);
 					for (uint32_t i = 0; i < again.size; i++) {
 						if (again[i].node == g.selected_node) {
-							if (int(i) < g.scroll)
-								g.scroll = int(i);
-							if (int(i) >= g.scroll + visible_rows(g))
-								g.scroll = int(i) - visible_rows(g) + 1;
+							if (int32_t(i) < g.scroll)
+								g.scroll = int32_t(i);
+							if (int32_t(i) >= g.scroll + visible_rows(g))
+								g.scroll = int32_t(i) - visible_rows(g) + 1;
 						}
 					}
 					again.release();
@@ -779,7 +779,7 @@ namespace blitzllvm::runtime::gui {
 			}
 			case K_SLIDER: {
 				bool horizontal = slider_horizontal(g);
-				int page = g.range_visible > 0 ? g.range_visible : 1;
+				int32_t page = g.range_visible > 0 ? g.range_visible : 1;
 				switch (key) {
 				case SDL_SCANCODE_LEFT:
 				case SDL_SCANCODE_UP:
@@ -812,7 +812,7 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		// Everything in a window that can be used with the keyboard, in the order of the tab key.
-		static void collect_focusable(int group, buffer<int>& out) {
+		static void collect_focusable(int32_t group, buffer<int32_t>& out) {
 			gadget* parent = gadget_of(group);
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
 				gadget* kid = gadget_of(parent->kids[i]);
@@ -843,20 +843,20 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		static void focus_next(bool backwards) {
-			int window = active_window();
+			int32_t window = active_window();
 			if (!window) {
 				return;
 			}
-			buffer<int> all;
+			buffer<int32_t> all;
 			collect_focusable(window, all);
 			if (all.size) {
-				int at = -1;
+				int32_t at = -1;
 				for (uint32_t i = 0; i < all.size; i++) {
 					if (all[i] == ui.focus) {
-						at = int(i);
+						at = int32_t(i);
 					}
 				}
-				int n = int(all.size);
+				int32_t n = int32_t(all.size);
 				at = at < 0 ? (backwards ? n - 1 : 0) : ((at + (backwards ? n - 1 : 1)) % n);
 				ui.focus = all[uint32_t(at)];
 				gadget* f = gadget_of(ui.focus);
@@ -870,7 +870,7 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		// Finds the button that Return or Escape press.
-		static int default_button(int group, int style) {
+		static int32_t default_button(int32_t group, int32_t style) {
 			gadget* parent = gadget_of(group);
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
 				gadget* kid = gadget_of(parent->kids[i]);
@@ -881,7 +881,7 @@ namespace blitzllvm::runtime::gui {
 					return parent->kids[i];
 				}
 				if ((kid->kind == K_PANEL) || (kid->kind == K_TABBER)) {
-					if (int h = default_button(parent->kids[i], style)) {
+					if (int32_t h = default_button(parent->kids[i], style)) {
 						return h;
 					}
 				}
@@ -892,7 +892,7 @@ namespace blitzllvm::runtime::gui {
 		////////////////////////////////////////////////////////////////////
 		// The mouse
 		////////////////////////////////////////////////////////////////////
-		static void set_hover(int hover) {
+		static void set_hover(int32_t hover) {
 			if (hover == ui.hover) {
 				return;
 			}
@@ -900,7 +900,7 @@ namespace blitzllvm::runtime::gui {
 			gadget* fresh = gadget_of(hover);
 			bool leaving = old && (old->kind == K_CANVAS);
 			bool entering = fresh && (fresh->kind == K_CANVAS);
-			int previous = ui.hover;
+			int32_t previous = ui.hover;
 			ui.hover = hover;
 			if (old && (old->kind == K_TOOLBAR)) {
 				old->tool_hot = -1;
@@ -909,23 +909,23 @@ namespace blitzllvm::runtime::gui {
 				post_to(event_mouse_leave, previous, 0, 0, 0, 0);
 			}
 			if (entering && !ui.pressed) {
-				int ax;
-				int ay;
+				int32_t ax;
+				int32_t ay;
 				absolute_position(hover, &ax, &ay);
 				post_to(event_mouse_enter, hover, 0, mouse.x - ax, mouse.y - ay, 0);
 			}
 			dirty();
 		}
 
-		static void resize_to(int handle, gadget& w, int x, int y) {
-			int dx = x - drag.grab_at.x;
-			int dy = y - drag.grab_at.y;
-			int nx = drag.start.x;
-			int ny = drag.start.y;
-			int nw = drag.start.w;
-			int nh = drag.start.h;
-			int min_w = w.min_size.x > 100 ? w.min_size.x : 100;
-			int min_h = w.min_size.y > 40 ? w.min_size.y : 40;
+		static void resize_to(int32_t handle, gadget& w, int32_t x, int32_t y) {
+			int32_t dx = x - drag.grab_at.x;
+			int32_t dy = y - drag.grab_at.y;
+			int32_t nx = drag.start.x;
+			int32_t ny = drag.start.y;
+			int32_t nw = drag.start.w;
+			int32_t nh = drag.start.h;
+			int32_t min_w = w.min_size.x > 100 ? w.min_size.x : 100;
+			int32_t min_h = w.min_size.y > 40 ? w.min_size.y : 40;
 			if (drag.edges & 1) {
 				nw = drag.start.w - dx;
 				if (nw < min_w)
@@ -952,13 +952,13 @@ namespace blitzllvm::runtime::gui {
 			(void)w;
 		}
 
-		static void on_motion(int x, int y) {
+		static void on_motion(int32_t x, int32_t y) {
 			mouse = {x, y};
 			switch (drag.kind) {
 			case D_WINDOW: {
 				gadget* w = gadget_of(drag.handle);
 				if (w) {
-					int ny = y - drag.grab_at.y;
+					int32_t ny = y - drag.grab_at.y;
 					set_shape(drag.handle, x - drag.grab_at.x, ny < 0 ? 0 : ny, w->shape.w, w->shape.h);
 				}
 				return;
@@ -973,23 +973,23 @@ namespace blitzllvm::runtime::gui {
 			case D_SCROLL: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(drag.handle, &ax, &ay);
-					int sx;
-					int sy;
-					int sw;
-					int sh;
+					int32_t sx;
+					int32_t sy;
+					int32_t sw;
+					int32_t sh;
 					scroll_rect(*g, &sx, &sy, &sw, &sh);
-					int along = y - (ay + sy) - drag.grab;
-					int visible = visible_rows(*g);
-					int total = total_rows(*g);
-					int start;
-					int size;
+					int32_t along = y - (ay + sy) - drag.grab;
+					int32_t visible = visible_rows(*g);
+					int32_t total = total_rows(*g);
+					int32_t start;
+					int32_t size;
 					scroll_thumb(scroll_of(*g), visible, total, sh, &start, &size);
-					int track = sh - 2 * bar_width - size;
+					int32_t track = sh - 2 * bar_width - size;
 					if ((track > 0) && (total > visible)) {
-						scroll_of(*g) = int(int64_t(along - bar_width) * (total - visible) / track);
+						scroll_of(*g) = int32_t(int64_t(along - bar_width) * (total - visible) / track);
 						clamp_scroll(*g);
 						dirty();
 					}
@@ -999,21 +999,21 @@ namespace blitzllvm::runtime::gui {
 			case D_HSCROLL: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(drag.handle, &ax, &ay);
-					int hx;
-					int hy;
-					int hw;
-					int hh;
+					int32_t hx;
+					int32_t hy;
+					int32_t hw;
+					int32_t hh;
 					hscroll_rect(*g, &hx, &hy, &hw, &hh);
-					int total = longest_line_width(*g);
-					int start;
-					int size;
+					int32_t total = longest_line_width(*g);
+					int32_t start;
+					int32_t size;
 					scroll_thumb(g->scroll_x, hw, total, hw, &start, &size);
-					int track = hw - 2 * bar_width - size;
+					int32_t track = hw - 2 * bar_width - size;
 					if ((track > 0) && (total > hw)) {
-						g->scroll_x = int(int64_t(x - (ax + hx) - drag.grab - bar_width) * (total - hw) / track);
+						g->scroll_x = int32_t(int64_t(x - (ax + hx) - drag.grab - bar_width) * (total - hw) / track);
 						clamp_scroll(*g);
 						dirty();
 					}
@@ -1023,20 +1023,20 @@ namespace blitzllvm::runtime::gui {
 			case D_SLIDER: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(drag.handle, &ax, &ay);
 					bool horizontal = slider_horizontal(*g);
-					int length = horizontal ? g->shape.w : g->shape.h;
-					int along = (horizontal ? x - ax : y - ay) - drag.grab;
-					int visible = g->range_visible > 0 ? g->range_visible : 1;
-					int limit = slider_limit(*g);
-					int start;
-					int size;
+					int32_t length = horizontal ? g->shape.w : g->shape.h;
+					int32_t along = (horizontal ? x - ax : y - ay) - drag.grab;
+					int32_t visible = g->range_visible > 0 ? g->range_visible : 1;
+					int32_t limit = slider_limit(*g);
+					int32_t start;
+					int32_t size;
 					scroll_thumb(g->state, visible, limit + visible, length, &start, &size);
-					int track = length - 2 * bar_width - size;
+					int32_t track = length - 2 * bar_width - size;
 					if (track > 0) {
-						slider_set(drag.handle, *g, int(int64_t(along - bar_width) * limit / track), true);
+						slider_set(drag.handle, *g, int32_t(int64_t(along - bar_width) * limit / track), true);
 					}
 				}
 				return;
@@ -1044,10 +1044,10 @@ namespace blitzllvm::runtime::gui {
 			case D_SELECT: {
 				gadget* g = gadget_of(drag.handle);
 				if (g) {
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(drag.handle, &ax, &ay);
-					int to = caret_at(*g, x - ax, y - ay);
+					int32_t to = caret_at(*g, x - ax, y - ay);
 					if (to != g->caret) {
 						g->caret = to;
 						caret_to_view(*g);
@@ -1075,15 +1075,15 @@ namespace blitzllvm::runtime::gui {
 				return;
 			}
 			target t = ui.pressed ? target() : pick(x, y);
-			int hover = ui.pressed ? ui.hover : (t.part == PART_GADGET ? t.handle : 0);
+			int32_t hover = ui.pressed ? ui.hover : (t.part == PART_GADGET ? t.handle : 0);
 			if (ui.pressed) {
 				// While a button is held, what it is on is whether the mouse is still on it.
 				gadget* p = gadget_of(ui.pressed);
-				int ax;
-				int ay;
+				int32_t ax;
+				int32_t ay;
 				absolute_position(ui.pressed, &ax, &ay);
 				if (p && (p->kind != K_CANVAS)) {
-					int now = inside(x, y, ax, ay, p->shape.w, p->shape.h) && shown(ui.pressed) ? ui.pressed : 0;
+					int32_t now = inside(x, y, ax, ay, p->shape.w, p->shape.h) && shown(ui.pressed) ? ui.pressed : 0;
 					if (now != ui.hover) {
 						ui.hover = now;
 						dirty();
@@ -1094,10 +1094,10 @@ namespace blitzllvm::runtime::gui {
 				if (ui.combo) {
 					// An open list is over other things.
 					gadget* c = gadget_of(ui.combo);
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(ui.combo, &ax, &ay);
-					int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
+					int32_t rows = c ? (int32_t(c->items.size) < 8 ? int32_t(c->items.size) : 8) : 0;
 					if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
 						hover = ui.combo;
 					}
@@ -1106,16 +1106,16 @@ namespace blitzllvm::runtime::gui {
 			}
 			gadget* h = gadget_of(hover);
 			if (h && (h->kind == K_TOOLBAR)) {
-				int ax;
-				int ay;
+				int32_t ax;
+				int32_t ay;
 				absolute_position(hover, &ax, &ay);
-				int fresh = -1;
+				int32_t fresh = -1;
 				icon_strip* strip = strip_of(h->strip);
-				for (int i = 0; strip && (i < strip->count); i++) {
-					int bx;
-					int by;
-					int bw;
-					int bh;
+				for (int32_t i = 0; strip && (i < strip->count); i++) {
+					int32_t bx;
+					int32_t by;
+					int32_t bw;
+					int32_t bh;
 					tool_button_rect(*h, i, &bx, &by, &bw, &bh);
 					if (inside(x - ax, y - ay, bx, by, bw, bh)) {
 						fresh = tool_button_index(*h, i);
@@ -1128,21 +1128,21 @@ namespace blitzllvm::runtime::gui {
 			}
 		}
 
-		static void start_scroll_drag(int handle, int grab) {
+		static void start_scroll_drag(int32_t handle, int32_t grab) {
 			drag.kind = D_SCROLL;
 			drag.handle = handle;
 			drag.grab = grab;
 		}
 
 		// A press on the scroll bar of a list, text area or tree view.
-		static void bar_press(int handle, gadget& g, int ax, int ay, int x, int y) {
-			int sx;
-			int sy;
-			int sw;
-			int sh;
+		static void bar_press(int32_t handle, gadget& g, int32_t ax, int32_t ay, int32_t x, int32_t y) {
+			int32_t sx;
+			int32_t sy;
+			int32_t sw;
+			int32_t sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
-			int grab = 0;
-			int part = bar_hit(y - ay - sy, scroll_of(g), visible_rows(g), total_rows(g), sh, &grab);
+			int32_t grab = 0;
+			int32_t part = bar_hit(y - ay - sy, scroll_of(g), visible_rows(g), total_rows(g), sh, &grab);
 			switch (part) {
 			case BP_DEC:
 				scroll_by(g, -1);
@@ -1166,25 +1166,25 @@ namespace blitzllvm::runtime::gui {
 			(void)x;
 		}
 
-		static bool on_hbar(gadget const & g, int lx, int ly) {
-			int hx;
-			int hy;
-			int hw;
-			int hh;
+		static bool on_hbar(gadget const & g, int32_t lx, int32_t ly) {
+			int32_t hx;
+			int32_t hy;
+			int32_t hw;
+			int32_t hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
 			return has_hbar(g) && inside(lx, ly, hx, hy, hw, hh);
 		}
 
 		// A press on the bar along the bottom of a text area: arrows go four characters, the track a page.
-		static void hbar_press(int handle, gadget& g, int ax, int x) {
-			int hx;
-			int hy;
-			int hw;
-			int hh;
+		static void hbar_press(int32_t handle, gadget& g, int32_t ax, int32_t x) {
+			int32_t hx;
+			int32_t hy;
+			int32_t hw;
+			int32_t hh;
 			hscroll_rect(g, &hx, &hy, &hw, &hh);
-			int grab = 0;
-			int part = bar_hit(x - ax - hx, g.scroll_x, hw, longest_line_width(g), hw, &grab);
-			int step = font_size(g) * 4;
+			int32_t grab = 0;
+			int32_t part = bar_hit(x - ax - hx, g.scroll_x, hw, longest_line_width(g), hw, &grab);
+			int32_t step = font_size(g) * 4;
 			switch (part) {
 			case BP_DEC:
 				g.scroll_x -= step;
@@ -1210,19 +1210,19 @@ namespace blitzllvm::runtime::gui {
 			dirty();
 		}
 
-		static bool on_bar(gadget const & g, int lx, int ly) {
-			int sx;
-			int sy;
-			int sw;
-			int sh;
+		static bool on_bar(gadget const & g, int32_t lx, int32_t ly) {
+			int32_t sx;
+			int32_t sy;
+			int32_t sw;
+			int32_t sh;
 			scroll_rect(g, &sx, &sy, &sw, &sh);
 			bool shown_bar = (g.kind == K_TEXTAREA) || (total_rows(g) > visible_rows(g));
 			return shown_bar && inside(lx, ly, sx, sy, sw, sh);
 		}
 
-		static void press_gadget(int handle, gadget& g, int x, int y, int ax, int ay) {
-			int lx = x - ax;
-			int ly = y - ay;
+		static void press_gadget(int32_t handle, gadget& g, int32_t x, int32_t y, int32_t ax, int32_t ay) {
+			int32_t lx = x - ax;
+			int32_t ly = y - ay;
 			if (!g.enabled) {
 				return;
 			}
@@ -1244,7 +1244,7 @@ namespace blitzllvm::runtime::gui {
 					break;
 				}
 				bool shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
-				int to = caret_at(g, lx, ly);
+				int32_t to = caret_at(g, lx, ly);
 				g.caret = to;
 				if (!shift) {
 					g.anchor = to;
@@ -1261,8 +1261,8 @@ namespace blitzllvm::runtime::gui {
 					bar_press(handle, g, ax, ay, x, y);
 					break;
 				}
-				int row = g.scroll + (ly - 2) / row_height(g);
-				if ((ly >= 2) && (row >= 0) && (row < int(g.items.size))) {
+				int32_t row = g.scroll + (ly - 2) / row_height(g);
+				if ((ly >= 2) && (row >= 0) && (row < int32_t(g.items.size))) {
 					select_item(handle, row, true);
 				}
 				break;
@@ -1274,11 +1274,11 @@ namespace blitzllvm::runtime::gui {
 				break;
 			case K_TABBER:
 				ui.focus = handle;
-				for (int i = 0; i < int(g.items.size); i++) {
-					int rx;
-					int ry;
-					int rw;
-					int rh;
+				for (int32_t i = 0; i < int32_t(g.items.size); i++) {
+					int32_t rx;
+					int32_t ry;
+					int32_t rw;
+					int32_t rh;
 					tab_rect(g, i, &rx, &ry, &rw, &rh);
 					if (inside(lx, ly, rx, ry, rw, rh) && (i != g.selected)) {
 						select_item(handle, i, true);
@@ -1293,10 +1293,10 @@ namespace blitzllvm::runtime::gui {
 				}
 				buffer<tree_row> rows;
 				build_tree_rows(g, rows);
-				int row = g.scroll + (ly - 2) / row_height(g);
-				if ((ly >= 2) && (row >= 0) && (row < int(rows.size))) {
+				int32_t row = g.scroll + (ly - 2) / row_height(g);
+				if ((ly >= 2) && (row >= 0) && (row < int32_t(rows.size))) {
 					node* n = node_of(rows[uint32_t(row)].node);
-					int rx = 2 + 4 + rows[uint32_t(row)].depth * 16;
+					int32_t rx = 2 + 4 + rows[uint32_t(row)].depth * 16;
 					if (n && n->kids.size && (lx >= rx) && (lx < rx + 12)) {
 						expand_node(rows[uint32_t(row)].node, !n->expanded);
 					} else {
@@ -1309,12 +1309,12 @@ namespace blitzllvm::runtime::gui {
 			case K_SLIDER: {
 				ui.focus = handle;
 				bool horizontal = slider_horizontal(g);
-				int length = horizontal ? g.shape.w : g.shape.h;
-				int along = horizontal ? lx : ly;
-				int visible = g.range_visible > 0 ? g.range_visible : 1;
-				int limit = slider_limit(g);
-				int grab = 0;
-				int part = bar_hit(along, g.state, visible, limit + visible, length, &grab);
+				int32_t length = horizontal ? g.shape.w : g.shape.h;
+				int32_t along = horizontal ? lx : ly;
+				int32_t visible = g.range_visible > 0 ? g.range_visible : 1;
+				int32_t limit = slider_limit(g);
+				int32_t grab = 0;
+				int32_t part = bar_hit(along, g.state, visible, limit + visible, length, &grab);
 				switch (part) {
 				case BP_DEC:
 					slider_set(handle, g, g.state - 1, true);
@@ -1352,7 +1352,7 @@ namespace blitzllvm::runtime::gui {
 			}
 		}
 
-		static void on_down(int x, int y, int button) {
+		static void on_down(int32_t x, int32_t y, int32_t button) {
 			mouse = {x, y};
 			swallow = false;
 			if (button != 1) {
@@ -1367,15 +1367,15 @@ namespace blitzllvm::runtime::gui {
 			// An open list of a combo box.
 			if (ui.combo) {
 				gadget* c = gadget_of(ui.combo);
-				int ax;
-				int ay;
+				int32_t ax;
+				int32_t ay;
 				absolute_position(ui.combo, &ax, &ay);
-				int rows = c ? (int(c->items.size) < 8 ? int(c->items.size) : 8) : 0;
+				int32_t rows = c ? (int32_t(c->items.size) < 8 ? int32_t(c->items.size) : 8) : 0;
 				if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
-					int row = c->scroll + (y - ay - c->shape.h - 2) / row_height(*c);
-					int handle = ui.combo;
+					int32_t row = c->scroll + (y - ay - c->shape.h - 2) / row_height(*c);
+					int32_t handle = ui.combo;
 					ui.combo = 0;
-					if ((row >= 0) && (row < int(c->items.size))) {
+					if ((row >= 0) && (row < int32_t(c->items.size))) {
 						select_item(handle, row, true);
 					}
 					swallow = true;
@@ -1469,7 +1469,7 @@ namespace blitzllvm::runtime::gui {
 			dirty();
 		}
 
-		static void on_up(int x, int y, int button) {
+		static void on_up(int32_t x, int32_t y, int32_t button) {
 			mouse = {x, y};
 			if (swallow) {
 				swallow = false;
@@ -1488,7 +1488,7 @@ namespace blitzllvm::runtime::gui {
 				post_to(event_end_modal, drag.handle, 0);
 			}
 			drag = drag_state();
-			int pressed = ui.pressed;
+			int32_t pressed = ui.pressed;
 			ui.pressed = 0;
 			gadget* g = gadget_of(pressed);
 			if (g) {
@@ -1497,18 +1497,18 @@ namespace blitzllvm::runtime::gui {
 						trigger_button(pressed, *g);
 					}
 				} else if (g->kind == K_TOOLBAR) {
-					int ax;
-					int ay;
+					int32_t ax;
+					int32_t ay;
 					absolute_position(pressed, &ax, &ay);
 					icon_strip* strip = strip_of(g->strip);
-					for (int i = 0; strip && (i < strip->count); i++) {
-						int bx;
-						int by;
-						int bw;
-						int bh;
+					for (int32_t i = 0; strip && (i < strip->count); i++) {
+						int32_t bx;
+						int32_t by;
+						int32_t bw;
+						int32_t bh;
 						tool_button_rect(*g, i, &bx, &by, &bw, &bh);
-						int index = tool_button_index(*g, i);
-						if ((index >= 0) && inside(x - ax, y - ay, bx, by, bw, bh) && (index < int(g->tool_enabled.size)) && g->tool_enabled[uint32_t(index)]) {
+						int32_t index = tool_button_index(*g, i);
+						if ((index >= 0) && inside(x - ax, y - ay, bx, by, bw, bh) && (index < int32_t(g->tool_enabled.size)) && g->tool_enabled[uint32_t(index)]) {
 							post_action(pressed, index);
 						}
 					}
@@ -1529,7 +1529,7 @@ namespace blitzllvm::runtime::gui {
 			dirty();
 		}
 
-		static void on_wheel(int amount) {
+		static void on_wheel(int32_t amount) {
 			gadget* g = gadget_of(ui.combo ? ui.combo : ui.hover);
 			if (!g) {
 				return;
@@ -1541,7 +1541,7 @@ namespace blitzllvm::runtime::gui {
 			} else if ((g->kind == K_LISTBOX) || (g->kind == K_TREEVIEW) || (g->kind == K_TEXTAREA) || (g->kind == K_COMBOBOX)) {
 				scroll_of(*g) -= amount * 3;
 				if (g->kind == K_COMBOBOX) {
-					int most = int(g->items.size) - 8;
+					int32_t most = int32_t(g->items.size) - 8;
 					g->scroll = clampi(g->scroll, 0, most < 0 ? 0 : most);
 				} else {
 					clamp_scroll(*g);
@@ -1565,8 +1565,8 @@ namespace blitzllvm::runtime::gui {
 					return true;
 				}
 				if (key == SDL_SCANCODE_ESCAPE) {
-					int window = active_window();
-					if (int cancel = default_button(window, 5)) {
+					int32_t window = active_window();
+					if (int32_t cancel = default_button(window, 5)) {
 						trigger_button(cancel, *gadget_of(cancel));
 						return true;
 					}
@@ -1584,7 +1584,7 @@ namespace blitzllvm::runtime::gui {
 				}
 				return false;
 			}
-			int window = active_window();
+			int32_t window = active_window();
 			if (!window) {
 				return false;
 			}
@@ -1602,13 +1602,13 @@ namespace blitzllvm::runtime::gui {
 				}
 			}
 			if ((key == SDL_SCANCODE_RETURN) || (key == SDL_SCANCODE_KP_ENTER)) {
-				if (int def = default_button(window, 4)) {
+				if (int32_t def = default_button(window, 4)) {
 					trigger_button(def, *gadget_of(def));
 					return true;
 				}
 			}
 			if (key == SDL_SCANCODE_ESCAPE) {
-				if (int cancel = default_button(window, 5)) {
+				if (int32_t cancel = default_button(window, 5)) {
 					trigger_button(cancel, *gadget_of(cancel));
 					return true;
 				}
@@ -1624,7 +1624,7 @@ namespace blitzllvm::runtime::gui {
 			// UTF-8 for what was typed. Gadgets hold the text of the program, like strings: in compatibility mode Windows-1252,
 			// which leaves out what it has no byte for. C1 controls are always left out.
 			char out[256];
-			int n = 0;
+			int32_t n = 0;
 			const char* p = text;
 			while (n < 250) {
 				uint32_t c = bb_utf8_next(&p);
@@ -1634,14 +1634,14 @@ namespace blitzllvm::runtime::gui {
 				if (((c < 32) && (c != 9)) || ((c >= 0x80) && (c < 0xA0)) || (c == 0xFFFD)) {
 					continue;
 				}
-				int code = bb_1252_from_codepoint(c); // What the gadget's event tells: the character as Asc gives it.
+				int32_t code = bb_1252_from_codepoint(c); // What the gadget's event tells: the character as Asc gives it.
 				if (code < 0) {
 					if (BB_COMPATIBILITY) {
 						continue;
 					}
-					code = int(c);
+					code = int32_t(c);
 				}
-				n += int(bb_text_encode(c, out + n));
+				n += int32_t(bb_text_encode(c, out + n));
 				last_char = code;
 			}
 			out[n] = 0;
@@ -1652,11 +1652,11 @@ namespace blitzllvm::runtime::gui {
 		}
 	} // namespace input
 
-	bool input_refers_to(int gadget) {
+	bool input_refers_to(int32_t gadget) {
 		return (ui.focus == gadget) || (ui.pressed == gadget) || (ui.hover == gadget) || (ui.combo == gadget) || (ui.menu_window == gadget) || (input::drag.handle == gadget);
 	}
 
-	void text_changed(int handle, int key) {
+	void text_changed(int32_t handle, int32_t key) {
 		post_action(handle, key);
 	}
 
@@ -1664,7 +1664,7 @@ namespace blitzllvm::runtime::gui {
 	// window of Graphics, which has none of the gadgets: what happens there is the program's alone (as in the original, whose GUI
 	// windows are windows of their own). The mouse in a window of the computer is where that window is on the desktop of the GUI,
 	// so that every gadget is at one place for the mouse and for drawing.
-	bool handle_event(void const * data, int window) {
+	bool handle_event(void const * data, int32_t window) {
 		if (modal_handler) {
 			return modal_handler(data, window);
 		}
@@ -1676,40 +1676,40 @@ namespace blitzllvm::runtime::gui {
 		if (!w) {
 			return false;
 		}
-		int ox = w->shape.x;
-		int oy = w->shape.y;
-		auto at = [&](float ex, float ey, int* x, int* y) {
-			*x = ox + int(floorf(ex));
-			*y = oy + int(floorf(ey));
+		int32_t ox = w->shape.x;
+		int32_t oy = w->shape.y;
+		auto at = [&](float ex, float ey, int32_t* x, int32_t* y) {
+			*x = ox + int32_t(floorf(ex));
+			*y = oy + int32_t(floorf(ey));
 		};
 		SDL_Event const & e = *static_cast<SDL_Event const *>(data);
 		switch (e.type) {
 		case SDL_EVENT_MOUSE_MOTION: {
-			int x;
-			int y;
+			int32_t x;
+			int32_t y;
 			at(e.motion.x, e.motion.y, &x, &y);
 			input::on_motion(x, y);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-			int x;
-			int y;
+			int32_t x;
+			int32_t y;
 			at(e.button.x, e.button.y, &x, &y);
-			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
+			int32_t button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
 			input::on_motion(x, y);
 			input::on_down(x, y, button);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_UP: {
-			int x;
-			int y;
+			int32_t x;
+			int32_t y;
 			at(e.button.x, e.button.y, &x, &y);
-			int button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
+			int32_t button = (e.button.button == SDL_BUTTON_LEFT) ? 1 : ((e.button.button == SDL_BUTTON_RIGHT) ? 2 : ((e.button.button == SDL_BUTTON_X1) ? 4 : ((e.button.button == SDL_BUTTON_X2) ? 5 : 3)));
 			input::on_up(x, y, button);
 			return false;
 		}
 		case SDL_EVENT_MOUSE_WHEEL:
-			input::on_wheel(int(e.wheel.y));
+			input::on_wheel(int32_t(e.wheel.y));
 			return false;
 		case SDL_EVENT_KEY_DOWN:
 			return input::on_key(e.key.scancode, SDL_GetModState());
@@ -1722,7 +1722,7 @@ namespace blitzllvm::runtime::gui {
 
 	// Mouse and key events that the window made are for canvases, and tell where in them. False for the ones that are for
 	// nothing.
-	bool translate(int kind, int* x, int* y, int* source) {
+	bool translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source) {
 		if (!gui_used) {
 			return true;
 		}
@@ -1730,13 +1730,13 @@ namespace blitzllvm::runtime::gui {
 			if ((kind == event_mouse_enter) || (kind == event_mouse_leave)) {
 				return false; // Canvases get these when the mouse gets on or off of them.
 			}
-			int canvas = ui.pressed ? ui.pressed : ui.hover;
+			int32_t canvas = ui.pressed ? ui.pressed : ui.hover;
 			gadget* c = gadget_of(canvas);
 			if (!c || (c->kind != K_CANVAS)) {
 				return false;
 			}
-			int ax;
-			int ay;
+			int32_t ax;
+			int32_t ay;
 			absolute_position(canvas, &ax, &ay);
 			*x -= ax;
 			*y -= ay;
@@ -1754,9 +1754,9 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Where the mouse is in a canvas.
-	void canvas_mouse(int canvas, int* x, int* y) {
-		int ax = 0;
-		int ay = 0;
+	void canvas_mouse(int32_t canvas, int32_t* x, int32_t* y) {
+		int32_t ax = 0;
+		int32_t ay = 0;
 		if (gadget_of(canvas)) {
 			absolute_position(canvas, &ax, &ay);
 		}
@@ -1775,9 +1775,9 @@ extern "C" {
 	}
 
 	int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source) {
-		int ix = *x;
-		int iy = *y;
-		int is = *source;
+		int32_t ix = *x;
+		int32_t iy = *y;
+		int32_t is = *source;
 		bool keep = blitzllvm::runtime::gui::translate(kind, &ix, &iy, &is);
 		*x = ix;
 		*y = iy;
@@ -1787,8 +1787,8 @@ extern "C" {
 
 	// Used by MouseX and MouseY: the position of the mouse in a canvas, or in the window for 0.
 	int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y) {
-		int ix = *x;
-		int iy = *y;
+		int32_t ix = *x;
+		int32_t iy = *y;
 		blitzllvm::runtime::gui::canvas_mouse(canvas, &ix, &iy);
 		*x = ix;
 		*y = iy;
@@ -1804,14 +1804,14 @@ extern "C" {
 		if (!g) {
 			return 0;
 		}
-		int ix = 0;
-		int iy = 0;
-		int iw = 0;
-		int ih = 0;
+		int32_t ix = 0;
+		int32_t iy = 0;
+		int32_t iw = 0;
+		int32_t ih = 0;
 		if (g->kind == blitzllvm::runtime::gui::K_WINDOW) {
 			blitzllvm::runtime::gui::absolute_client(handle, &ix, &iy);
-			int cx;
-			int cy;
+			int32_t cx;
+			int32_t cy;
 			blitzllvm::runtime::gui::client_rect(handle, &cx, &cy, &iw, &ih);
 		} else {
 			blitzllvm::runtime::gui::absolute_position(handle, &ix, &iy);
@@ -1820,8 +1820,8 @@ extern "C" {
 		}
 		*surface = bb_gui_window_surface(handle);
 		if (*surface) { // The position is on the desktop, the window of the computer starts at the window gadget.
-			int wx = 0;
-			int wy = 0;
+			int32_t wx = 0;
+			int32_t wy = 0;
 			blitzllvm::runtime::gui::absolute_client(blitzllvm::runtime::gui::window_of(handle), &wx, &wy);
 			ix -= wx;
 			iy -= wy;

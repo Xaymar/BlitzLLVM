@@ -44,7 +44,7 @@ namespace blitzllvm::runtime::rhi {
 			} else {
 				// A call that holds a vector4 or matrix4x4 (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
 				run = [](const void* what) {
-					alignas(T) unsigned char copy[sizeof(T)];
+					alignas(T) uint8_t copy[sizeof(T)];
 					memcpy(copy, what, sizeof(T));
 					(*std::launder(reinterpret_cast<const T*>(copy)))();
 				};

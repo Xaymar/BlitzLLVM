@@ -66,11 +66,11 @@ extern "C" {
 namespace blitzllvm::runtime::core::banks_compress {
 	static constexpr uint32_t header_size = 4;
 	static constexpr uint32_t max_size = 256u * 1024 * 1024; // Like the .x loader: far more than a program sends, far less than all memory.
-	static constexpr int format_zlib = 0;
-	static constexpr int format_lz4 = 1;
-	static constexpr int format_zstd = 2;
-	static constexpr int format_brotli = 3;
-	static constexpr int format_count = 4;
+	static constexpr int32_t format_zlib = 0;
+	static constexpr int32_t format_lz4 = 1;
+	static constexpr int32_t format_zstd = 2;
+	static constexpr int32_t format_brotli = 3;
+	static constexpr int32_t format_count = 4;
 
 	[[noreturn]]
 	static void fail(const char* command, const char* what) {
@@ -108,21 +108,21 @@ namespace blitzllvm::runtime::core::banks_compress {
 	// functions are declared here. Its BROTLI_BOOL and its enums are ints.
 	struct brotli_encoder_api {
 		size_t (*BrotliEncoderMaxCompressedSize)(size_t input_size) = nullptr;
-		int (*BrotliEncoderCompress)(int quality, int lgwin, int mode, size_t input_size, const uint8_t* input, size_t* encoded_size, uint8_t* encoded) = nullptr;
+		int32_t (*BrotliEncoderCompress)(int32_t quality, int32_t lgwin, int32_t mode, size_t input_size, const uint8_t* input, size_t* encoded_size, uint8_t* encoded) = nullptr;
 	};
 
 	struct brotli_decoder_api {
 		void* (*BrotliDecoderCreateInstance)(void* alloc, void* free, void* opaque) = nullptr;
-		int (*BrotliDecoderDecompressStream)(void* state, size_t* available_in, const uint8_t** next_in, size_t* available_out, uint8_t** next_out, size_t* total_out) = nullptr;
+		int32_t (*BrotliDecoderDecompressStream)(void* state, size_t* available_in, const uint8_t** next_in, size_t* available_out, uint8_t** next_out, size_t* total_out) = nullptr;
 		void (*BrotliDecoderDestroyInstance)(void* state) = nullptr;
 	};
 
 #define BB_BROTLI_ENCODER_FUNCTIONS(X) X(BrotliEncoderMaxCompressedSize) X(BrotliEncoderCompress)
 #define BB_BROTLI_DECODER_FUNCTIONS(X) X(BrotliDecoderCreateInstance) X(BrotliDecoderDecompressStream) X(BrotliDecoderDestroyInstance)
-	static constexpr int brotli_mode_generic = 0; // BROTLI_MODE_GENERIC
-	static constexpr int brotli_window = 22; // BROTLI_DEFAULT_WINDOW: 4 MiB
-	static constexpr int brotli_result_success = 1; // BROTLI_DECODER_RESULT_SUCCESS
-	static constexpr int brotli_max_quality = 11;
+	static constexpr int32_t brotli_mode_generic = 0; // BROTLI_MODE_GENERIC
+	static constexpr int32_t brotli_window = 22; // BROTLI_DEFAULT_WINDOW: 4 MiB
+	static constexpr int32_t brotli_result_success = 1; // BROTLI_DECODER_RESULT_SUCCESS
+	static constexpr int32_t brotli_max_quality = 11;
 
 #ifdef BB_COMPRESS_LINKED
 	// Linked into the program instead (benchmarks/codecs).
@@ -216,7 +216,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 	// The functions of a library, loaded the first time a command needs them. A library that is missing ends the program with a runtime
 	// error naming it, every time it is needed, so that a program never thinks that broken data came in.
 	template<typename Api, typename Load>
-	static const Api* load(const char* command, const char* format, const char* file, int& state, Api& api, Load fill) {
+	static const Api* load(const char* command, const char* format, const char* file, int32_t& state, Api& api, Load fill) {
 		if (state == 0) {
 			SDL_SharedObject* object = open_library(file);
 			state = (object && fill(object)) ? 1 : -1;
@@ -229,7 +229,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static const zlib_ng_api* zlib_ng(const char* command) {
 		static zlib_ng_api api;
-		static int state = 0;
+		static int32_t state = 0;
 		return load(command, "zlib (format 0)", zlib_ng_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
 	#define X(name) \
@@ -243,7 +243,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static const lz4_api* lz4(const char* command) {
 		static lz4_api api;
-		static int state = 0;
+		static int32_t state = 0;
 		return load(command, "LZ4 (format 1)", lz4_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
 	#define X(name) \
@@ -257,7 +257,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static const zstd_api* zstd(const char* command) {
 		static zstd_api api;
-		static int state = 0;
+		static int32_t state = 0;
 		return load(command, "zstd (format 2)", zstd_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
 	#define X(name) \
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static const brotli_encoder_api* brotli_encoder(const char* command) {
 		static brotli_encoder_api api;
-		static int state = 0;
+		static int32_t state = 0;
 		return load(command, "brotli (format 3)", brotli_encoder_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
 	#define X(name) \
@@ -285,7 +285,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static const brotli_decoder_api* brotli_decoder(const char* command) {
 		static brotli_decoder_api api;
-		static int state = 0;
+		static int32_t state = 0;
 		return load(command, "brotli (format 3)", brotli_decoder_file, state, api, [](SDL_SharedObject* object) {
 			bool complete = true;
 	#define X(name) \
@@ -330,15 +330,15 @@ namespace blitzllvm::runtime::core::banks_compress {
 	////////////////////////////////////////////////////////////////////////////
 	// LZ4's own levels, as its frame format and its command line take them: 2 to 12 are LZ4HC (2 is its middle mode, 9 its default, 12 the
 	// smallest), 0 and 1 the fast compressor, and negative levels the fast one with an acceleration of 1 - level (more speed, bigger data).
-	static constexpr int lz4_min_level = -65536; // An acceleration of 65537, the most that LZ4 takes.
-	static constexpr int lz4_hc_level = 2; // LZ4HC_CLEVEL_MIN
-	static constexpr int lz4_max_level = 12; // LZ4HC_CLEVEL_MAX
+	static constexpr int32_t lz4_min_level = -65536; // An acceleration of 65537, the most that LZ4 takes.
+	static constexpr int32_t lz4_hc_level = 2; // LZ4HC_CLEVEL_MIN
+	static constexpr int32_t lz4_max_level = 12; // LZ4HC_CLEVEL_MAX
 
 	// Compresses into out, which has room for LZ4_compressBound(size) bytes. Gives the length of the block, 0 on failure.
-	static size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level) {
+	static size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int32_t level) {
 		const char* in = reinterpret_cast<const char*>(src);
 		char* dest = reinterpret_cast<char*>(out);
-		int length = (level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int(size), int(capacity), level) : l->LZ4_compress_fast(in, dest, int(size), int(capacity), (level < 0) ? 1 - level : 1);
+		int32_t length = (level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int32_t(size), int32_t(capacity), level) : l->LZ4_compress_fast(in, dest, int32_t(size), int32_t(capacity), (level < 0) ? 1 - level : 1);
 		return (length > 0) ? size_t(length) : 0;
 	}
 
@@ -348,7 +348,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 		if (length > size_t(INT32_MAX)) {
 			return false;
 		}
-		int result = l->LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(out), int(length), int(size));
+		int32_t result = l->LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(out), int32_t(length), int32_t(size));
 		return (result >= 0) && (size_t(result) == size);
 	}
 
@@ -364,7 +364,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 		stream.avail_in = uint32_t(length);
 		stream.next_out = out;
 		stream.avail_out = uint32_t(size);
-		int result = z->zng_inflate(&stream, Z_FINISH);
+		int32_t result = z->zng_inflate(&stream, Z_FINISH);
 		// The stream has to end (which checks its Adler-32), fill the bank exactly, and be all of the data.
 		bool ok = (result == Z_STREAM_END) && (stream.avail_out == 0) && (stream.avail_in == 0);
 		z->zng_inflateEnd(&stream);
@@ -375,7 +375,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 	// zstd
 	////////////////////////////////////////////////////////////////////////////
 	// A frame with the size of the data and a checksum (XXH64, 4 bytes), so that a changed byte is found like with zlib. 0 on failure.
-	static size_t zstd_compress(const zstd_api* z, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int level) {
+	static size_t zstd_compress(const zstd_api* z, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int32_t level) {
 		ZSTD_CCtx* context = z->ZSTD_createCCtx();
 		if (!context) {
 			return 0;
@@ -411,7 +411,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 		size_t available_in = length;
 		size_t available_out = size;
 		size_t total = 0;
-		int result = b->BrotliDecoderDecompressStream(state, &available_in, &src, &available_out, &out, &total);
+		int32_t result = b->BrotliDecoderDecompressStream(state, &available_in, &src, &available_out, &out, &total);
 		b->BrotliDecoderDestroyInstance(state);
 		// The stream has to end, fill the bank exactly, and be all of the data (brotli's own one-call decoder does not check that last part).
 		return (result == brotli_result_success) && (available_out == 0) && (available_in == 0) && (total == size);
@@ -454,7 +454,7 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	if (uint32_t(count) > max_size) {
 		fail(command, "the data is bigger than 256 MiB, which DecompressBank refuses.");
 	}
-	size_t bound = zlib ? zlib->zng_compressBound(size_t(count)) : zst ? zst->ZSTD_compressBound(size_t(count)) : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count)) : size_t(lz->LZ4_compressBound(int(count)));
+	size_t bound = zlib ? zlib->zng_compressBound(size_t(count)) : zst ? zst->ZSTD_compressBound(size_t(count)) : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count)) : size_t(lz->LZ4_compressBound(int32_t(count)));
 	if (bound == 0) { // brotli and LZ4 say 0 for sizes they can not bound, which 256 MiB is far from.
 		fail(command, "the data is too big for this format.");
 	}

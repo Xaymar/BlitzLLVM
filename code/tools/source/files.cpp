@@ -44,7 +44,7 @@ void blitzllvm::tools::write_file(std::filesystem::path const & file, std::strin
 		}
 	}
 	ec.clear(); // A file that is not there yet is fine.
-	static std::atomic<unsigned> counter{0};
+	static std::atomic<uint32_t> counter{0};
 	std::filesystem::path temporary = target.parent_path() / ("." + target.filename().generic_string() + "." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" + std::to_string(counter++) + ".tmp");
 	{
 		std::ofstream stream(temporary, std::ios_base::binary | std::ios_base::trunc);

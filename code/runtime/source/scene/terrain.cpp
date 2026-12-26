@@ -39,13 +39,13 @@ namespace blitzllvm::runtime::scene {
 	// TerrainY of the original. It is not the triangles that are drawn and collided with (terrain_cell_splits_main), which the original's
 	// collisions did not match either; the wiki page of TerrainY says by how much.
 	static float terrain_local_height(entity const & e, float x, float z) {
-		int n = e.look.terrain->size;
+		int32_t n = e.look.terrain->size;
 		x = x < 0 ? 0 : (x > float(n) ? float(n) : x);
 		z = z < 0 ? 0 : (z > float(n) ? float(n) : z);
-		int x0 = int(x);
-		int z0 = int(z);
-		int x1 = x0 < n ? x0 + 1 : x0;
-		int z1 = z0 < n ? z0 + 1 : z0;
+		int32_t x0 = int32_t(x);
+		int32_t z0 = int32_t(z);
+		int32_t x1 = x0 < n ? x0 + 1 : x0;
+		int32_t z1 = z0 < n ? z0 + 1 : z0;
 		float fx = x - float(x0);
 		float fz = z - float(z0);
 		const float* h = e.look.terrain->heights;
@@ -71,20 +71,20 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 	}
 	terrain_data& t = *e.look.terrain;
 	surface* s = e.surfaces[0];
-	int n = t.size;
+	int32_t n = t.size;
 	e.look.terrain->dirty = false;
 
 	// One vertex for each height. The triangles stay the same, and are made only once.
 	bool first = (s->vertices.size == 0);
 	if (first) {
-		for (int z = 0; z <= n; z++) {
-			for (int x = 0; x <= n; x++) {
+		for (int32_t z = 0; z <= n; z++) {
+			for (int32_t x = 0; x <= n; x++) {
 				// Like in the original the coordinates count the cells, and go from the far side, which ScaleTexture then stretches.
 				add_vertex(s, float(x), 0, float(z), 0, 1, 0, float(x), float(n - z));
 			}
 		}
-		for (int z = 0; z < n; z++) {
-			for (int x = 0; x < n; x++) {
+		for (int32_t z = 0; z < n; z++) {
+			for (int32_t x = 0; x < n; x++) {
 				uint32_t a = uint32_t(z * (n + 1) + x);
 				uint32_t b = a + 1;
 				uint32_t c = a + uint32_t(n + 1);
@@ -99,15 +99,15 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 			}
 		}
 	}
-	for (int z = 0; z <= n; z++) {
-		for (int x = 0; x <= n; x++) {
+	for (int32_t z = 0; z <= n; z++) {
+		for (int32_t x = 0; x <= n; x++) {
 			vertex3d& v = s->vertices[uint32_t(z * (n + 1) + x)];
 			v.y = t.heights[z * (n + 1) + x];
 		}
 	}
 	// With smooth shading, the normals follow the height around a vertex. Flat shading is not supported separately.
-	for (int z = 0; z <= n; z++) {
-		for (int x = 0; x <= n; x++) {
+	for (int32_t z = 0; z <= n; z++) {
+		for (int32_t x = 0; x <= n; x++) {
 			float hl = t.heights[z * (n + 1) + (x > 0 ? x - 1 : x)];
 			float hr = t.heights[z * (n + 1) + (x < n ? x + 1 : x)];
 			float hu = t.heights[(z > 0 ? z - 1 : z) * (n + 1) + x];
@@ -134,7 +134,7 @@ extern "C" {
 		if ((size < 2) || (size > 4096)) {
 			bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
 		}
-		int mesh = new_mesh(parent, entity_type::TERRAIN);
+		int32_t mesh = new_mesh(parent, entity_type::TERRAIN);
 		entity* e = get_entity(mesh);
 		e->look.terrain = new terrain_data();
 		e->look.terrain->size = size;
@@ -146,7 +146,7 @@ extern "C" {
 	void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime) {
 		(void)realtime; // The terrain is always updated when it is drawn next.
 		entity* e = need_terrain(handle, "ModifyTerrain");
-		int n = e->look.terrain->size;
+		int32_t n = e->look.terrain->size;
 		if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
 			return;
 		}
@@ -156,7 +156,7 @@ extern "C" {
 
 	float bb_terrain_height(int32_t handle, int32_t x, int32_t z) {
 		entity* e = need_terrain(handle, "TerrainHeight");
-		int n = e->look.terrain->size;
+		int32_t n = e->look.terrain->size;
 		x = x < 0 ? 0 : (x > n ? n : x);
 		z = z < 0 ? 0 : (z > n ? n : z);
 		return e->look.terrain->heights[z * (n + 1) + x];
@@ -208,7 +208,7 @@ extern "C" {
 		if (!pixels) {
 			bb_runtime_error("Unable to load heightmap image");
 		}
-		int shift = 0;
+		int32_t shift = 0;
 		while ((1 << shift) < width) {
 			shift++;
 		}
@@ -221,8 +221,8 @@ extern "C" {
 			bb_runtime_error("Illegal terrain size");
 		}
 		int32_t terrain = bb_create_terrain(width, parent);
-		for (int y = 0; y < height; y++) {
-			for (int x = 0; x < width; x++) {
+		for (int32_t y = 0; y < height; y++) {
+			for (int32_t x = 0; x < width; x++) {
 				const uint8_t* p = pixels + (size_t(y) * size_t(width) + size_t(x)) * 4;
 				uint8_t m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
 				bb_modify_terrain(terrain, x, height - 1 - y, float(m) / 255.0f, 0);
