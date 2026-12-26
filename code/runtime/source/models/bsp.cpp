@@ -64,9 +64,9 @@ namespace blitzllvm::runtime::models::bsp {
 	};
 
 	struct level_vertex {
-		vector3 coordinates;
-		std::array<vector2, 2> texture_coordinates; // The surface's, then the lightmap's.
-		vector3 normal;
+		float32_vector3_t coordinates;
+		std::array<float32_vector2_t, 2> texture_coordinates; // The surface's, then the lightmap's.
+		float32_vector3_t normal;
 		std::array<uint8_t, 4> color;
 	};
 
@@ -81,9 +81,9 @@ namespace blitzllvm::runtime::models::bsp {
 		int32_t lightmap;
 		int32_vector2_t lightmap_start;
 		int32_vector2_t lightmap_size;
-		vector3 lightmap_origin;
-		std::array<vector3, 2> lightmap_vectors;
-		vector3 normal;
+		float32_vector3_t lightmap_origin;
+		std::array<float32_vector3_t, 2> lightmap_vectors;
+		float32_vector3_t normal;
 		int32_vector2_t patch_size;
 	};
 
@@ -145,16 +145,16 @@ namespace blitzllvm::runtime::models::bsp {
 	}
 
 	// The coordinates of the level are the ones of Quake: x forward, y left and z up.
-	static vector3 convert(vector3 in) {
+	static float32_vector3_t convert(float32_vector3_t in) {
 		return {-in[1], in[2], in[0]};
 	}
 
 	static void add_vertex(surface& s, blend_vertex const & b) {
 		vertex3d v = {};
-		vector3 coordinates = {b.v[0], b.v[1], b.v[2]};
-		vector3 normal = {b.v[7], b.v[8], b.v[9]};
-		vector3 c = convert(coordinates);
-		vector3 n = convert(normal);
+		float32_vector3_t coordinates = {b.v[0], b.v[1], b.v[2]};
+		float32_vector3_t normal = {b.v[7], b.v[8], b.v[9]};
+		float32_vector3_t c = convert(coordinates);
+		float32_vector3_t n = convert(normal);
 		v.x = c[0];
 		v.y = c[1];
 		v.z = c[2];
@@ -248,8 +248,8 @@ namespace blitzllvm::runtime::models::bsp {
 
 	// What a light entity of the map says.
 	struct map_light {
-		vector3 origin;
-		vector3 color;
+		float32_vector3_t origin;
+		float32_vector3_t color;
 		float intensity;
 		float radius;
 		std::string target;
@@ -263,8 +263,8 @@ namespace blitzllvm::runtime::models::bsp {
 		const char* end = text + length;
 		std::array<char, 64> key;
 		std::array<char, 256> value;
-		vector3 origin = {};
-		vector3 color = {1, 1, 1};
+		float32_vector3_t origin = {};
+		float32_vector3_t color = {1, 1, 1};
 		float intensity = 300;
 		float radius = 64;
 		bool is_light = false;
@@ -316,7 +316,7 @@ namespace blitzllvm::runtime::models::bsp {
 						intensity = f;
 					}
 				} else if (!strcmp(key.data(), "_color") || !strcmp(key.data(), "color")) {
-					vector3 c;
+					float32_vector3_t c;
 					if (sscanf(value.data(), "%f %f %f", &c[0], &c[1], &c[2]) == 3) {
 						// The colors of a map are 0 to 1.
 						for (uint32_t i = 0; i < 3; i++) {
@@ -356,13 +356,13 @@ namespace blitzllvm::runtime::models::bsp {
 				}
 			}
 			int32_t light = bb_create_light(aim ? 3 : 2, level);
-			vector3 converted = convert(l.origin);
+			float32_vector3_t converted = convert(l.origin);
 			bb_position_entity(light, converted[0], converted[1], converted[2], 0);
 			bb_light_color(light, l.color[0] * 255.0f, l.color[1] * 255.0f, l.color[2] * 255.0f);
 			bb_light_range(light, l.intensity);
 			if (aim) {
-				vector3 t = convert({(*aim)[0], (*aim)[1], (*aim)[2]});
-				vector3 d = {t[0] - converted[0], t[1] - converted[1], t[2] - converted[2]};
+				float32_vector3_t t = convert({(*aim)[0], (*aim)[1], (*aim)[2]});
+				float32_vector3_t d = {t[0] - converted[0], t[1] - converted[1], t[2] - converted[2]};
 				float flat = sqrtf(d[0] * d[0] + d[2] * d[2]);
 				float dist = sqrtf(flat * flat + d[1] * d[1]);
 				// Blitz3D looks down the Z axis: yaw turns it around Y, a positive pitch looks down.

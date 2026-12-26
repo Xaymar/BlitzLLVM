@@ -41,22 +41,22 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// A position of the file as the model has it: x mirrored.
-		static vector3 point_in(ufbx_vec3 const & v) {
+		static float32_vector3_t point_in(ufbx_vec3 const & v) {
 			return {-static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
 		}
 
 		// A rotation of the file as the model has it, mirrored in x like the positions.
-		static quaternion rotation_in(ufbx_quat const & q) {
+		static float32_quaternion_t rotation_in(ufbx_quat const & q) {
 			float len = static_cast<float>(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
 			if (len < 1e-12f) {
-				return quaternion::identity();
+				return float32_quaternion_t::identity();
 			}
 			return {.x = -static_cast<float>(q.x) / len, .y = static_cast<float>(q.y) / len, .z = static_cast<float>(q.z) / len, .w = static_cast<float>(q.w) / len};
 		}
 
 		// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
-		static matrix4x4 matrix_in(ufbx_matrix const & m) {
-			matrix4x4 out = {};
+		static float32_matrix4x4_t matrix_in(ufbx_matrix const & m) {
+			float32_matrix4x4_t out = {};
 			for (uint32_t col = 0; col < 4; col++) {
 				for (uint32_t row = 0; row < 3; row++) {
 					float sign = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
@@ -114,7 +114,7 @@ namespace blitzllvm::runtime::models {
 			std::unordered_map<const ufbx_material*, int32_t> brush_colored;
 			std::map<std::pair<std::string, int32_t>, int32_t> texture_numbers;
 			std::vector<pending_skin> skins;
-			std::vector<matrix4x4> binds;
+			std::vector<float32_matrix4x4_t> binds;
 
 			public:
 			builder(const ufbx_scene* scene, model& m)
@@ -231,7 +231,7 @@ namespace blitzllvm::runtime::models {
 				const ufbx_material_list& materials = (node.materials.count == mesh.materials.count) && node.materials.count ? node.materials : mesh.materials;
 				// The skin, and for each vertex of the mesh where it is at the start (the geometry of a skinned mesh is placed by its joints).
 				const ufbx_skin_deformer* skin = skinned ? mesh.skin_deformers.data[0] : nullptr;
-				matrix4x4 to_world;
+				float32_matrix4x4_t to_world;
 				if (skin) {
 					to_world = matrix_in(skin->clusters.data[0]->geometry_to_world);
 				}
@@ -424,11 +424,11 @@ namespace blitzllvm::runtime::models {
 			////////////////////////////////////////////////////////////////////////
 			// Skins
 			////////////////////////////////////////////////////////////////////////
-			matrix4x4 const & bind_of(uint32_t index) {
+			float32_matrix4x4_t const & bind_of(uint32_t index) {
 				while (binds.size() <= index) {
 					uint32_t i = static_cast<uint32_t>(binds.size());
 					node_info& n = *m.nodes[i];
-					matrix4x4 local = compose(n.pos, n.scale, n.rot);
+					float32_matrix4x4_t local = compose(n.pos, n.scale, n.rot);
 					binds.push_back(n.parent >= 0 ? binds[static_cast<size_t>(n.parent)] * local : local);
 				}
 				return binds[index];
@@ -463,11 +463,11 @@ namespace blitzllvm::runtime::models {
 					}
 					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 					// the animation puts back in, so they are moved by the opposite of it here (as for glTF).
-					matrix4x4 inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
+					float32_matrix4x4_t inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
 					for (uint32_t v = 0; v < n.vertices.size; v++) {
 						vertex_info& vertex = n.vertices[v];
 						vertex.pos = transform_point(inverse, vertex.pos);
-						vector3 q = transform_direction(inverse, vertex.normal);
+						float32_vector3_t q = transform_direction(inverse, vertex.normal);
 						float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 						if (len > 1e-20f) {
 							for (uint32_t c = 0; c < 3; c++)
@@ -568,7 +568,7 @@ namespace blitzllvm::runtime::models {
 								for (size_t k = 0; k < bn->rotation_keys.count; k++) {
 									sample s = {};
 									s.frame = list[a].start + static_cast<float>(bn->rotation_keys.data[k].time) * frames_per_second;
-									quaternion q = rotation_in(bn->rotation_keys.data[k].value);
+									float32_quaternion_t q = rotation_in(bn->rotation_keys.data[k].value);
 									memcpy(s.v.data(), q.data(), sizeof(q));
 									run.push_back(s);
 								}
@@ -577,7 +577,7 @@ namespace blitzllvm::runtime::models {
 								for (size_t k = 0; k < list3.count; k++) {
 									sample s = {};
 									s.frame = list[a].start + static_cast<float>(list3.data[k].time) * frames_per_second;
-									vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3{static_cast<float>(list3.data[k].value.x), static_cast<float>(list3.data[k].value.y), static_cast<float>(list3.data[k].value.z)};
+									float32_vector3_t v = path == 0 ? point_in(list3.data[k].value) : float32_vector3_t{static_cast<float>(list3.data[k].value.x), static_cast<float>(list3.data[k].value.y), static_cast<float>(list3.data[k].value.z)};
 									memcpy(s.v.data(), v.data(), sizeof(v));
 									run.push_back(s);
 								}
@@ -613,7 +613,7 @@ namespace blitzllvm::runtime::models {
 							if (path == 1) {
 								key4 k;
 								k.frame = s.frame;
-								k.q = quaternion::from(s.v.data());
+								k.q = float32_quaternion_t::from(s.v.data());
 								node.rot_keys.push(k);
 							} else {
 								key3 k;

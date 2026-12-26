@@ -94,7 +94,7 @@ namespace blitzllvm::runtime::models {
 
 		struct material3ds {
 			char* name = nullptr;
-			vector3 diffuse = {0.8f, 0.8f, 0.8f};
+			float32_vector3_t diffuse = {0.8f, 0.8f, 0.8f};
 			float shininess = 0;
 			float strength = 1;
 			float transparency = 0;
@@ -104,8 +104,8 @@ namespace blitzllvm::runtime::models {
 			bool flat = false;
 			char* map = nullptr;
 			int32_t map_flags = 0;
-			vector2 tile = {1, 1};
-			vector2 offset = {0, 0};
+			float32_vector2_t tile = {1, 1};
+			float32_vector2_t offset = {0, 0};
 			float angle = 0;
 		};
 
@@ -121,11 +121,11 @@ namespace blitzllvm::runtime::models {
 			int32_t kind = 0; // 0 = mesh, 1 = light, 2 = camera
 			mesh3ds mesh;
 			// Lights and cameras
-			vector3 position = {0, 0, 0};
-			vector3 target = {0, 0, 0};
+			float32_vector3_t position = {0, 0, 0};
+			float32_vector3_t target = {0, 0, 0};
 			bool has_target = false;
 			bool off = false;
-			vector3 color = {1, 1, 1};
+			float32_vector3_t color = {1, 1, 1};
 			float multiplier = 1;
 			float range = 0;
 			float hotspot = 0;
@@ -134,7 +134,7 @@ namespace blitzllvm::runtime::models {
 		};
 
 		struct node3ds {
-			matrix4x4 world; // Where it is in the first frame. First, as it is aligned to 16.
+			float32_matrix4x4_t world; // Where it is in the first frame. First, as it is aligned to 16.
 			uint32_t tag = 0;
 			// The id of another node, or -1
 			int32_t id = -1;
@@ -202,7 +202,7 @@ namespace blitzllvm::runtime::models {
 		////////////////////////////////////////////////////////////////////////////
 		// Reading
 		////////////////////////////////////////////////////////////////////////////
-		static bool read_color(reader& r, uint32_t id, vector3& out) {
+		static bool read_color(reader& r, uint32_t id, float32_vector3_t& out) {
 			if ((id == 0x0010) || (id == 0x0013)) {
 				for (uint32_t i = 0; i < 3; i++) {
 					out[i] = r.read_float();
@@ -502,7 +502,7 @@ namespace blitzllvm::runtime::models {
 			return axis == 0 ? 0 : 3 - axis;
 		}
 
-		static matrix3x3 axis_angle(vector3 axis, float angle) {
+		static float32_matrix3x3_t axis_angle(float32_vector3_t axis, float angle) {
 			float length = sqrtf(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
 			float x = 0;
 			float y = 0;
@@ -546,18 +546,18 @@ namespace blitzllvm::runtime::models {
 
 		// The turns of the keys of a rotation track, each of which is a turn on top of the key before it.
 		// out gets a matrix for each key.
-		static void rotations(track const & t, buffer<matrix3x3>& out) {
-			matrix3x3 total = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+		static void rotations(track const & t, buffer<float32_matrix3x3_t>& out) {
+			float32_matrix3x3_t total = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 			for (uint32_t k = 0; k < t.count(); k++) {
 				const float* key = t.at(k);
-				total = total * axis_angle(vector3::from(key + 2), key[1]);
+				total = total * axis_angle(float32_vector3_t::from(key + 2), key[1]);
 				out.push(total);
 			}
 		}
 
 		// The rotation matrix of 3D Studio as the quaternion of the keys in Blitz3D.
-		static quaternion quaternion_of(matrix3x3 const & r) {
-			matrix3x3 turned;
+		static float32_quaternion_t quaternion_of(float32_matrix3x3_t const & r) {
+			float32_matrix3x3_t turned;
 			for (uint32_t col = 0; col < 3; col++) {
 				for (uint32_t row = 0; row < 3; row++) {
 					turned[col * 3 + row] = r[swapped(col) * 3 + swapped(row)];
@@ -566,8 +566,8 @@ namespace blitzllvm::runtime::models {
 			return rotation_to_quaternion(turned);
 		}
 
-		static matrix4x4 matrix_of(vector3 pos, vector3 scale, matrix3x3 const & r) {
-			matrix4x4 m = {};
+		static float32_matrix4x4_t matrix_of(float32_vector3_t pos, float32_vector3_t scale, float32_matrix3x3_t const & r) {
+			float32_matrix4x4_t m = {};
 			for (uint32_t col = 0; col < 3; col++) {
 				for (uint32_t row = 0; row < 3; row++) {
 					m[col * 4 + row] = r[col * 3 + row] * scale[col];
@@ -624,7 +624,7 @@ namespace blitzllvm::runtime::models {
 		// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
 		// has for it; neither smoothing groups nor the normal or the texture coordinates split it. The normal is the sum of the unit
 		// normals of every triangle of the group that touches a vertex at its position, so vertices at one position have one normal.
-		static void make_mesh(scene3ds& scene, mesh3ds& mesh, matrix4x4 const * inverse, node_info& node) {
+		static void make_mesh(scene3ds& scene, mesh3ds& mesh, float32_matrix4x4_t const * inverse, node_info& node) {
 			uint32_t count = mesh.vertices.size / 3;
 			uint32_t faces = mesh.faces.size / 3;
 			node.has_mesh = true;
@@ -632,7 +632,7 @@ namespace blitzllvm::runtime::models {
 
 			buffer<float> position;
 			for (uint32_t v = 0; v < count; v++) {
-				vector3 p = vector3::from(mesh.vertices.data + v * 3);
+				float32_vector3_t p = float32_vector3_t::from(mesh.vertices.data + v * 3);
 				if (inverse) {
 					p = transform_point(*inverse, p);
 				}
@@ -740,7 +740,7 @@ namespace blitzllvm::runtime::models {
 				const float* a = position.data + corner[0] * 3;
 				const float* b = position.data + corner[1] * 3;
 				const float* c = position.data + corner[2] * 3;
-				vector3 n = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
+				float32_vector3_t n = cross(float32_vector3_t::from(b) - float32_vector3_t::from(a), float32_vector3_t::from(c) - float32_vector3_t::from(a));
 				float length = blitzllvm::types::length(n);
 				if (length > 1e-6f) { // A triangle without an area has no direction to add.
 					for (uint32_t c2 = 0; c2 < 3; c2++) {
@@ -766,7 +766,7 @@ namespace blitzllvm::runtime::models {
 					int32_t& slot = (*made[g])[v];
 					if (slot < 0) {
 						vertex_info out;
-						vector3 n = {(*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2]};
+						float32_vector3_t n = {(*sums[g])[place[v] * 3], (*sums[g])[place[v] * 3 + 1], (*sums[g])[place[v] * 3 + 2]};
 						float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 						if (length > 1e-20f) {
 							for (uint32_t i = 0; i < 3; i++) {
@@ -777,7 +777,7 @@ namespace blitzllvm::runtime::models {
 							n[1] = 1;
 							n[2] = 0;
 						}
-						vector2 uv = {0, 0};
+						float32_vector2_t uv = {0, 0};
 						if (v * 2 + 1 < mesh.uvs.size) {
 							uv[0] = mesh.uvs[v * 2];
 							uv[1] = mesh.uvs[v * 2 + 1];
@@ -820,7 +820,7 @@ namespace blitzllvm::runtime::models {
 		}
 
 		static void set_rotation_keys(node_info& out, track const & rot) {
-			buffer<matrix3x3> turns;
+			buffer<float32_matrix3x3_t> turns;
 			rotations(rot, turns);
 			for (uint32_t k = 0; k < rot.count(); k++) {
 				key4 key = {};
@@ -832,12 +832,12 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// The turn of something that looks at a target, from where it is, and rolled around the way that it looks (in degrees).
-		static quaternion look_at(vector3 from, vector3 to, float roll) {
+		static float32_quaternion_t look_at(float32_vector3_t from, float32_vector3_t to, float roll) {
 			float dx = to[0] - from[0];
 			float dy = to[1] - from[1];
 			float dz = to[2] - from[2];
 			float flat = sqrtf(dx * dx + dz * dz);
-			vector3 euler = {0, 0, -roll};
+			float32_vector3_t euler = {0, 0, -roll};
 			if (flat > 1e-9f || fabsf(dy) > 1e-9f) {
 				euler[0] = atan2f(-dy, flat) * 180.0f / pi;
 				euler[1] = flat > 1e-9f ? atan2f(-dx, dz) * 180.0f / pi : 0;
@@ -845,7 +845,7 @@ namespace blitzllvm::runtime::models {
 			return rotation_to_quaternion(euler_to_rotation(euler));
 		}
 
-		static vector3 swap_point(vector3 in) {
+		static float32_vector3_t swap_point(float32_vector3_t in) {
 			return {in[0], in[2], in[1]};
 		}
 
@@ -858,16 +858,16 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// The keys and the first pose of a node, from the tracks of a tag.
-		static void set_pose(node_info& out, node3ds& tag, float shift, vector3 pos, vector3 scale, matrix3x3 const & rotation) {
+		static void set_pose(node_info& out, node3ds& tag, float shift, float32_vector3_t pos, float32_vector3_t scale, float32_matrix3x3_t const & rotation) {
 			out.pos = swap_point(pos);
 			out.scale = swap_point(scale);
 			out.rot = quaternion_of(rotation);
 			for (uint32_t k = 0; k < tag.pos.count(); k++) {
-				key3 key = {tag.pos.at(k)[0] - shift, swap_point(vector3::from(tag.pos.at(k) + 1))};
+				key3 key = {tag.pos.at(k)[0] - shift, swap_point(float32_vector3_t::from(tag.pos.at(k) + 1))};
 				out.pos_keys.push(key);
 			}
 			for (uint32_t k = 0; k < tag.scale.count(); k++) {
-				key3 key = {tag.scale.at(k)[0] - shift, swap_point(vector3::from(tag.scale.at(k) + 1))};
+				key3 key = {tag.scale.at(k)[0] - shift, swap_point(float32_vector3_t::from(tag.scale.at(k) + 1))};
 				out.scale_keys.push(key);
 			}
 			set_rotation_keys(out, tag.rot);
@@ -878,8 +878,8 @@ namespace blitzllvm::runtime::models {
 
 		// Lights and cameras that look at a target are turned at it, in the frames where the light or the target move.
 		static void aim(node_info& out, node3ds& tag, node3ds* target, object3ds* definition, float shift) {
-			vector3 pos = {0, 0, 0};
-			vector3 at = {0, 0, 0};
+			float32_vector3_t pos = {0, 0, 0};
+			float32_vector3_t at = {0, 0, 0};
 			float roll = 0;
 			if (definition) {
 				pos = definition->position;
@@ -896,9 +896,9 @@ namespace blitzllvm::runtime::models {
 			for (uint32_t k = 0; k < tag.roll.count(); k++)
 				frames.push(tag.roll.at(k)[0]);
 
-			auto turn = [&](float frame, quaternion& q) {
-				vector3 p;
-				vector3 t;
+			auto turn = [&](float frame, float32_quaternion_t& q) {
+				float32_vector3_t p;
+				float32_vector3_t t;
 				float r = roll;
 				p = pos;
 				t = at;
@@ -939,7 +939,7 @@ namespace blitzllvm::runtime::models {
 
 		static void set_light(node_info& out, object3ds const & light, node3ds* tag) {
 			out.light = light.has_target ? 3 : 2;
-			vector3 color;
+			float32_vector3_t color;
 			color = light.color;
 			if (tag && tag->color.count()) {
 				evaluate(tag->color, tag->color.at(0)[0], color.data());
@@ -1075,27 +1075,27 @@ namespace blitzllvm::runtime::models {
 			const char* name = dummy ? tag.instance : tag.name;
 
 			// Where the node is in the first frame, which is also how it is for what hangs from it.
-			vector3 pos = {0, 0, 0};
-			vector3 scale = {1, 1, 1};
-			matrix3x3 turn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+			float32_vector3_t pos = {0, 0, 0};
+			float32_vector3_t scale = {1, 1, 1};
+			float32_matrix3x3_t turn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 			int32_t kind = (tag.tag == 0xB002) ? 0 : (tag.tag == 0xB003 ? 2 : 1);
 			int32_t object = (kind == 0 && !dummy) ? find_object(scene, tag.name, 0) : (kind ? find_object(scene, tag.name, kind) : -1);
 			tag.object = object;
 			if (tag.pos.count()) {
-				pos = vector3::from(tag.pos.at(0) + 1);
+				pos = float32_vector3_t::from(tag.pos.at(0) + 1);
 			} else if ((object >= 0) && kind) {
 				pos = scene.objects[static_cast<uint32_t>(object)]->position;
 			}
 			if (tag.scale.count()) {
-				scale = vector3::from(tag.scale.at(0) + 1);
+				scale = float32_vector3_t::from(tag.scale.at(0) + 1);
 			}
 			if (tag.rot.count()) {
-				buffer<matrix3x3> turns;
+				buffer<float32_matrix3x3_t> turns;
 				rotations(tag.rot, turns);
 				turn = turns[0];
 				turns.release();
 			}
-			matrix4x4 local = studio3d::matrix_of(pos, scale, turn);
+			float32_matrix4x4_t local = studio3d::matrix_of(pos, scale, turn);
 			tag.world = up ? up->world * local : local;
 
 			node_info* out = studio3d::add_node(m, up ? up->made : 0, name);
@@ -1104,7 +1104,7 @@ namespace blitzllvm::runtime::models {
 			set_pose(*out, tag, shift, pos, scale, turn);
 
 			if (kind == 0 && object >= 0) {
-				matrix4x4 inverse = affine_inverse(tag.world);
+				float32_matrix4x4_t inverse = affine_inverse(tag.world);
 				make_mesh(scene, scene.objects[static_cast<uint32_t>(object)]->mesh, &inverse, *out);
 				mesh_used[static_cast<uint32_t>(object)] = 1;
 			} else if (kind) {

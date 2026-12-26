@@ -1026,7 +1026,7 @@ namespace blitzllvm::runtime::models {
 		////////////////////////////////////////////////////////////////////////////
 		static const float epsilon = 0.000001f;
 
-		static void normalize3(vector3& v) {
+		static void normalize3(float32_vector3_t& v) {
 			float l = length(v);
 			if (l > 0) {
 				v[0] /= l;
@@ -1036,15 +1036,15 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// The matrix that turns a normal when its vertices go through a: the columns are the cross products of the other two columns.
-		static matrix3x3 cofactor3(matrix3x3 const & a) {
-			vector3 x = cross(a.column(1), a.column(2));
-			vector3 y = cross(a.column(2), a.column(0));
-			vector3 z = cross(a.column(0), a.column(1));
+		static float32_matrix3x3_t cofactor3(float32_matrix3x3_t const & a) {
+			float32_vector3_t x = cross(a.column(1), a.column(2));
+			float32_vector3_t y = cross(a.column(2), a.column(0));
+			float32_vector3_t z = cross(a.column(0), a.column(1));
 			return {x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]};
 		}
 
-		static bool inverse3(matrix3x3 const & a, matrix3x3& out) {
-			matrix3x3 c = cofactor3(a);
+		static bool inverse3(float32_matrix3x3_t const & a, float32_matrix3x3_t& out) {
+			float32_matrix3x3_t c = cofactor3(a);
 			float det = dot(a.column(0), c.column(0));
 			if (fabsf(det) < 1e-20f) {
 				return false;
@@ -1080,9 +1080,9 @@ namespace blitzllvm::runtime::models {
 			model& m;
 			bool convert = false;
 			bool flip = false;
-			matrix3x3 conv = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-			matrix3x3 conv_inverse;
-			matrix3x3 conv_cofactor;
+			float32_matrix3x3_t conv = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+			float32_matrix3x3_t conv_inverse;
+			float32_matrix3x3_t conv_cofactor;
 			buffer<frame_name> frames;
 			buffer<material_made> made;
 			float length = 0;
@@ -1098,11 +1098,11 @@ namespace blitzllvm::runtime::models {
 				made.release();
 			}
 
-			void set_matrix(matrix3x3 const * matrix) {
+			void set_matrix(float32_matrix3x3_t const * matrix) {
 				if (!matrix) {
 					return;
 				}
-				matrix3x3 identity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+				float32_matrix3x3_t identity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 				if (!memcmp(matrix->data(), identity.data(), sizeof(identity))) {
 					return;
 				}
@@ -1224,7 +1224,7 @@ namespace blitzllvm::runtime::models {
 				}
 				for (uint32_t v = 0; v < vertices; v++) {
 					vertex_info info;
-					vector3 p = {number(mesh, at), number(mesh, at + 1), number(mesh, at + 2)};
+					float32_vector3_t p = {number(mesh, at), number(mesh, at + 1), number(mesh, at + 2)};
 					at += 3;
 					if (convert) {
 						info.pos = conv * p;
@@ -1293,7 +1293,7 @@ namespace blitzllvm::runtime::models {
 					} else if (same_name(child->type, "MeshNormals")) {
 						if (static_cast<uint32_t>(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
 							for (uint32_t v = 0; v < vertices; v++) {
-								vector3 n = {number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3)};
+								float32_vector3_t n = {number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3)};
 								if (convert) {
 									n = conv_cofactor * n;
 								}
@@ -1337,15 +1337,15 @@ namespace blitzllvm::runtime::models {
 
 			// The matrix of a frame goes into the position, scale and rotation of the node.
 			void set_matrix_of(node_info& node, object& matrix) {
-				matrix4x4 m4;
+				float32_matrix4x4_t m4;
 				for (uint32_t i = 0; i < 16; i++) {
 					m4[i] = number(matrix, (i));
 				}
 				if (convert) {
 					// conv * frame * inverse(conv)
-					matrix3x3 a = {m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10]};
+					float32_matrix3x3_t a = {m4[0], m4[1], m4[2], m4[4], m4[5], m4[6], m4[8], m4[9], m4[10]};
 					a = conv * a * conv_inverse;
-					vector3 t = {m4[12], m4[13], m4[14]};
+					float32_vector3_t t = {m4[12], m4[13], m4[14]};
 					t = conv * t;
 					m4[0] = a[0];
 					m4[1] = a[1];
@@ -1360,7 +1360,7 @@ namespace blitzllvm::runtime::models {
 					m4[13] = t[1];
 					m4[14] = t[2];
 				}
-				matrix3x3 r;
+				float32_matrix3x3_t r;
 				for (uint32_t col = 0; col < 3; col++) {
 					const float* c = m4.data() + col * 4;
 					float s = sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
@@ -1432,7 +1432,7 @@ namespace blitzllvm::runtime::models {
 					}
 					if ((type == 0) && (n == 4)) {
 						std::array<float, 4> wxyz = {number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3)};
-						key4 q = {time, quaternion::from_wxyz(wxyz.data())};
+						key4 q = {time, float32_quaternion_t::from_wxyz(wxyz.data())};
 						if (convert) {
 							float w = q.q.w;
 							if (fabsf(w) < 1 - epsilon) {
@@ -1445,13 +1445,13 @@ namespace blitzllvm::runtime::models {
 								if (flip) {
 									half = -half;
 								}
-								vector3 axis = {q.q.x, q.q.y, q.q.z};
+								float32_vector3_t axis = {q.q.x, q.q.y, q.q.z};
 								axis = conv * axis;
 								normalize3(axis);
 								float s = sinf(half);
 								q.q = {.x = axis[0] * s, .y = axis[1] * s, .z = axis[2] * s, .w = cosf(half)};
 							} else {
-								q.q = quaternion::identity();
+								q.q = float32_quaternion_t::identity();
 							}
 						}
 						put_key(node.rot_keys, q);
@@ -1521,7 +1521,7 @@ namespace blitzllvm::runtime::models {
 		}
 	} // namespace x
 
-	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const * matrix) {
+	bool read_x(const uint8_t* data, size_t size, model& m, float32_matrix3x3_t const * matrix) {
 		if ((size < 16) || memcmp(data, "xof ", 4)) {
 			return false;
 		}

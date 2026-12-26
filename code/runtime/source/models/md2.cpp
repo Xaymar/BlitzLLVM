@@ -145,7 +145,7 @@ namespace blitzllvm::runtime {
 		return copy;
 	}
 
-	static void normalize(vector3& v) {
+	static void normalize(float32_vector3_t& v) {
 		float length = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (length > 1e-12f) {
 			v[0] /= length;
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime {
 			v.x = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
 			v.y = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
 			v.z = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
-			vector3 n = {(nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2]};
+			float32_vector3_t n = {(nb[k + 0] - na[k + 0]) * blend + na[k + 0], (nb[k + 1] - na[k + 1]) * blend + na[k + 1], (nb[k + 2] - na[k + 2]) * blend + na[k + 2]};
 			normalize(n);
 			v.set_normal(n);
 		}
@@ -378,7 +378,7 @@ namespace blitzllvm::runtime {
 } // namespace blitzllvm::runtime
 
 using namespace blitzllvm::runtime;
-using blitzllvm::types::vector3;
+using blitzllvm::types::float32_vector3_t;
 
 namespace blitzllvm::runtime::models::md2 {
 #pragma pack(push, 1)
@@ -520,13 +520,13 @@ namespace blitzllvm::runtime::models::md2 {
 				ok = false;
 				break;
 			}
-			vector3 scale;
-			vector3 translate;
+			float32_vector3_t scale;
+			float32_vector3_t translate;
 			memcpy(scale.data(), block.data(), 12);
 			memcpy(translate.data(), block.data() + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
-			vector3 s = {scale[1], scale[2], scale[0]};
-			vector3 t = {translate[1], translate[2], translate[0]};
+			float32_vector3_t s = {scale[1], scale[2], scale[0]};
+			float32_vector3_t t = {translate[1], translate[2], translate[0]};
 
 			float* positions = d->positions.data + static_cast<size_t>(frame) * static_cast<size_t>(d->verts) * 3;
 			float* normals = d->normals.data + static_cast<size_t>(frame) * static_cast<size_t>(d->verts) * 3;
@@ -548,7 +548,7 @@ namespace blitzllvm::runtime::models::md2 {
 				const float* pa = positions + a * 3;
 				const float* pb = positions + b * 3;
 				const float* pc = positions + c * 3;
-				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
+				float32_vector3_t n = cross(float32_vector3_t::from(pb) - float32_vector3_t::from(pa), float32_vector3_t::from(pc) - float32_vector3_t::from(pa));
 				std::array<uint32_t, 3> ids = {a, b, c};
 				for (uint32_t id : ids) {
 					float* sum = sums.data + static_cast<size_t>(corners[id].vertex) * 3;
@@ -558,7 +558,7 @@ namespace blitzllvm::runtime::models::md2 {
 				}
 			}
 			for (int32_t i = 0; i < d->verts; i++) {
-				vector3 n;
+				float32_vector3_t n;
 				memcpy(n.data(), sums.data + static_cast<size_t>(corners[static_cast<uint32_t>(i)].vertex) * 3, sizeof(n));
 				normalize(n);
 				memcpy(normals + i * 3, n.data(), sizeof(n));
