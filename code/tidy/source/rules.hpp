@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz::tidy {
+namespace blitzllvm::tools::tidy {
 	/** What blitz-tidy does with the findings of a rule. */
 	enum class mode { OFF, REPORT, FIX };
 
@@ -30,4 +30,4 @@ namespace blitz::tidy {
 	 * not an old one are returned as they are.
 	 */
 	std::string canonical_rule(std::string const & name);
-} // namespace blitz::tidy
+} // namespace blitzllvm::tools::tidy

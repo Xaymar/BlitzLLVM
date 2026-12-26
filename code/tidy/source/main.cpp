@@ -15,8 +15,8 @@
 #include "stack.hpp"
 #include "warnings.hpp"
 
-namespace blitz::tidy::program {
-	namespace tidy = blitz::tidy;
+namespace blitzllvm::tools::tidy::program {
+	namespace tidy = blitzllvm::tools::tidy;
 
 	// The same userlibs as blitzcc: $BLITZLLVM_USERLIBS, else the one of the installation next to the executable.
 	static void list_rules() {
@@ -83,9 +83,9 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		}
 		return result.text;
 	}
-} // namespace blitz::tidy::program
+} // namespace blitzllvm::tools::tidy::program
 
-using namespace blitz::tidy::program;
+using namespace blitzllvm::tools::tidy::program;
 
 static int tidy_main(int argc, char** argv) {
 	for (int i = 1; i < argc; i++) {

@@ -7,7 +7,7 @@
 #include <cctype>
 #include <stdexcept>
 
-namespace blitz::tidy::config_file {
+namespace blitzllvm::tools::tidy::config_file {
 	static std::string lower(std::string text) {
 		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
 			return char(std::tolower(c));
@@ -24,11 +24,11 @@ namespace blitz::tidy::config_file {
 		}
 		throw std::runtime_error("'" + key + "' is true or false, not '" + value + "'.");
 	}
-} // namespace blitz::tidy::config_file
+} // namespace blitzllvm::tools::tidy::config_file
 
-using namespace blitz::tidy::config_file;
+using namespace blitzllvm::tools::tidy::config_file;
 
-blitz::tidy::mode blitz::tidy::config::mode_of(std::string const & rule) const {
+blitzllvm::tools::tidy::mode blitzllvm::tools::tidy::config::mode_of(std::string const & rule) const {
 	if (auto it = rules.find(rule); it != rules.end()) {
 		return it->second;
 	}
@@ -40,7 +40,7 @@ blitz::tidy::mode blitz::tidy::config::mode_of(std::string const & rule) const {
 	return info ? info->default_mode : mode::OFF;
 }
 
-void blitz::tidy::config::apply(std::vector<std::pair<std::string, std::string>> const & settings) {
+void blitzllvm::tools::tidy::config::apply(std::vector<std::pair<std::string, std::string>> const & settings) {
 	for (auto const& [name, value] : settings) {
 		std::string key = lower(name);
 		std::replace(key.begin(), key.end(), '_', '-');

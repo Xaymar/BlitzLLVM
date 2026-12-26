@@ -11,7 +11,7 @@
 #include <vector>
 #include "rules.hpp"
 
-namespace blitz::tidy {
+namespace blitzllvm::tools::tidy {
 	/** How the type of a variable is written: x:Int32 (long) or x% (short). */
 	enum class notation { keep, short_form, long_form };
 
@@ -37,4 +37,4 @@ namespace blitz::tidy {
 		 * Throws std::runtime_error if a name or value makes no sense. */
 		void apply(std::vector<std::pair<std::string, std::string>> const & settings);
 	};
-} // namespace blitz::tidy
+} // namespace blitzllvm::tools::tidy

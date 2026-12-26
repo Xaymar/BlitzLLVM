@@ -8,7 +8,7 @@
 namespace blitz::lsp::bridge {
 	std::string tidy_text(std::string const & source, std::filesystem::path const & file, std::filesystem::path const & userlibs_dir, bool& ok) {
 		ok = false;
-		blitz::tidy::config cfg;
+		blitzllvm::tools::tidy::config cfg;
 		auto dir = file.has_parent_path() ? file.parent_path() : std::filesystem::path(".");
 		if (auto config = tools::find_config(dir, {".blitz-tidy", "blitz-tidy.json"})) {
 			cfg.apply(tools::load_config(*config));
@@ -16,7 +16,7 @@ namespace blitz::lsp::bridge {
 		cfg.file = file;
 		if (cfg.userlibs_dir.empty())
 			cfg.userlibs_dir = userlibs_dir;
-		auto result = blitz::tidy::run(source, cfg);
+		auto result = blitzllvm::tools::tidy::run(source, cfg);
 		ok = !result.failed;
 		return result.text;
 	}
