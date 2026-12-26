@@ -5,6 +5,7 @@
 // Names for the system, see system/names.hpp.
 
 #include "system/names.hpp"
+#include <array>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -56,14 +57,14 @@ extern "C" {
 	}
 
 	FILE* bb_name_fopen(const char* name, const char* mode) {
-		wchar_t wide_mode[16];
+		std::array<wchar_t, 16> wide_mode;
 		wchar_t* wide = bb_name_to_wide(name);
 		size_t i = 0;
-		for (; mode[i] && (i + 1 < sizeof(wide_mode) / sizeof(wide_mode[0])); i++) {
+		for (; mode[i] && (i + 1 < wide_mode.size()); i++) {
 			wide_mode[i] = static_cast<wchar_t>(static_cast<uint8_t>(mode[i]));
 		}
 		wide_mode[i] = 0;
-		FILE* file = wide ? _wfopen(wide, wide_mode) : NULL;
+		FILE* file = wide ? _wfopen(wide, wide_mode.data()) : NULL;
 		bb_free(wide);
 		return file;
 	}
@@ -281,8 +282,8 @@ extern "C" {
 	}
 
 	char* bb_name_getcwd(void) {
-		char buffer[4096];
-		return getcwd(buffer, sizeof(buffer)) ? bb_name_copy(buffer) : NULL;
+		std::array<char, 4096> buffer;
+		return getcwd(buffer.data(), sizeof(buffer)) ? bb_name_copy(buffer.data()) : NULL;
 	}
 
 	char* bb_name_getenv(const char* name) {

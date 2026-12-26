@@ -16,6 +16,7 @@
 // Userlibs: the libraries that .decls files name are loaded when the program calls one of their functions, with LoadLibrary
 // or dlopen like the original does, and the functions are looked up with GetProcAddress or dlsym.
 
+#include <array>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,8 +42,8 @@ extern "C" {
 		void* handle;
 	} bb_userlib;
 
-	static bb_userlib bb_userlibs[BB_USERLIB_MAX];
-	static int32_t bb_userlib_count = 0;
+	static std::array<bb_userlib, BB_USERLIB_MAX> bb_userlibs;
+	static uint32_t bb_userlib_count = 0;
 
 	static void* bb_userlib_open(const char* path) {
 #if defined(_WIN32)
@@ -101,35 +102,35 @@ extern "C" {
 	// Open the library in one directory. The name is tried as it is written, which is a .dll for the original, and with the
 	// extension and the prefix of the platform, so that one .decls file works everywhere.
 	static void* bb_userlib_open_in(const char* dir, const char* name) {
-		char stem[256];
+		std::array<char, 256> stem;
 		const char* base = name;
 		for (const char* cursor = name; *cursor; cursor++) {
 			if (*cursor == '/' || *cursor == '\\') {
 				base = cursor + 1;
 			}
 		}
-		snprintf(stem, sizeof(stem), "%s", base);
-		char* dot = strrchr(stem, '.');
+		snprintf(stem.data(), sizeof(stem), "%s", base);
+		char* dot = strrchr(stem.data(), '.');
 		if (dot) {
 			*dot = 0;
 		}
 #if defined(_WIN32)
-		const char* extensions[] = {".dll"};
+		auto extensions = std::to_array<const char*>({".dll"});
 #elif defined(__APPLE__)
-		const char* extensions[] = {".dylib", ".so", ".dll"};
+		auto extensions = std::to_array<const char*>({".dylib", ".so", ".dll"});
 #else
-		const char* extensions[] = {".so", ".dll"};
+		auto extensions = std::to_array<const char*>({".so", ".dll"});
 #endif
-		char path[1024];
-		for (int32_t variant = 0; variant < 1 + 2 * static_cast<int32_t>(sizeof(extensions) / sizeof(extensions[0])); variant++) {
+		std::array<char, 1024> path;
+		for (uint32_t variant = 0; variant < 1 + 2 * extensions.size(); variant++) {
 			if (variant == 0) {
-				snprintf(path, sizeof(path), "%s%s%s", dir, *dir ? "/" : "", name);
+				snprintf(path.data(), sizeof(path), "%s%s%s", dir, *dir ? "/" : "", name);
 			} else {
-				snprintf(path, sizeof(path), "%s%s%s%s%s", dir, *dir ? "/" : "", (variant % 2) ? "" : "lib", stem, extensions[(variant - 1) / 2]);
+				snprintf(path.data(), sizeof(path), "%s%s%s%s%s", dir, *dir ? "/" : "", (variant % 2) ? "" : "lib", stem.data(), extensions[(variant - 1) / 2]);
 			}
 			// Without a directory the system searches for it, and says no if it does not have it.
-			if ((*dir == 0) || bb_userlib_exists(path)) {
-				void* handle = bb_userlib_open(path);
+			if ((*dir == 0) || bb_userlib_exists(path.data())) {
+				void* handle = bb_userlib_open(path.data());
 				if (handle) {
 					return handle;
 				}
@@ -139,26 +140,26 @@ extern "C" {
 	}
 
 	static void* bb_userlib_load(const char* name, const char* userlibs_dir, const char* source_dir) {
-		for (int32_t idx = 0; idx < bb_userlib_count; idx++) {
+		for (uint32_t idx = 0; idx < bb_userlib_count; idx++) {
 			if (strcmp(bb_userlibs[idx].name, name) == 0) {
 				return bb_userlibs[idx].handle;
 			}
 		}
 
 		// The userlibs directory, where the program is, where the source is, and then what the system finds.
-		char program_dir[1024];
-		bb_userlib_program_dir(program_dir, sizeof(program_dir));
-		const char* directories[] = {userlibs_dir, program_dir, source_dir, ""};
+		std::array<char, 1024> program_dir;
+		bb_userlib_program_dir(program_dir.data(), sizeof(program_dir));
+		auto directories = std::to_array<const char*>({userlibs_dir, program_dir.data(), source_dir, ""});
 		void* handle = NULL;
-		for (size_t idx = 0; !handle && idx < sizeof(directories) / sizeof(directories[0]); idx++) {
+		for (size_t idx = 0; !handle && idx < directories.size(); idx++) {
 			if (directories[idx] && (idx == 3 || *directories[idx])) {
 				handle = bb_userlib_open_in(directories[idx], name);
 			}
 		}
 		if (!handle) {
-			char message[512];
-			snprintf(message, sizeof(message), "Userlib: the library '%s' could not be loaded.", name);
-			bb_runtime_error(message);
+			std::array<char, 512> message;
+			snprintf(message.data(), sizeof(message), "Userlib: the library '%s' could not be loaded.", name);
+			bb_runtime_error(message.data());
 		}
 		if (bb_userlib_count < BB_USERLIB_MAX) {
 			bb_userlibs[bb_userlib_count].name = strdup(name);
@@ -185,19 +186,19 @@ extern "C" {
 		void* handle = bb_userlib_load(lib, userlibs_dir, source_dir);
 		void* found = bb_userlib_symbol(handle, symbol);
 		if (!found) {
-			char plain[256];
+			std::array<char, 256> plain;
 			const char* start = (symbol[0] == '_') ? symbol + 1 : symbol;
-			snprintf(plain, sizeof(plain), "%s", start);
-			char* at = strrchr(plain, '@');
+			snprintf(plain.data(), sizeof(plain), "%s", start);
+			char* at = strrchr(plain.data(), '@');
 			if (at) {
 				*at = 0;
 			}
-			found = bb_userlib_symbol(handle, plain);
+			found = bb_userlib_symbol(handle, plain.data());
 		}
 		if (!found) {
-			char message[512];
-			snprintf(message, sizeof(message), "Userlib: the function '%s' was not found in '%s'.", symbol, lib);
-			bb_runtime_error(message);
+			std::array<char, 512> message;
+			snprintf(message.data(), sizeof(message), "Userlib: the function '%s' was not found in '%s'.", symbol, lib);
+			bb_runtime_error(message.data());
 		}
 		*slot = found;
 		return found;

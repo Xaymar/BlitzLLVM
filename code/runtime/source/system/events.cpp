@@ -18,6 +18,7 @@
 // Timers make one event for all the ticks that went by, which has the number of ticks so far.
 
 #include <SDL3/SDL.h>
+#include <array>
 #include <stdint.h>
 #include <string.h>
 
@@ -44,7 +45,7 @@ namespace blitzllvm::runtime::system::events {
 	static constexpr uint32_t queue_size = 256;
 
 	struct queue {
-		event items[queue_size];
+		std::array<event, queue_size> items;
 		uint32_t put = 0;
 		uint32_t get = 0;
 
@@ -144,7 +145,7 @@ namespace blitzllvm::runtime::system::events {
 	};
 
 	static constexpr uint32_t max_hotkeys = 100;
-	static hotkey hotkeys[max_hotkeys];
+	static std::array<hotkey, max_hotkeys> hotkeys;
 	static uint32_t hotkey_count = 0;
 
 	static void post_tick(int32_t timer, int32_t ticks) {

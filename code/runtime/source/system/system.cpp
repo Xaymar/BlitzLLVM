@@ -14,6 +14,7 @@
 // The system around the program, as BlitzPlus has it: message boxes, other programs, and what the program has made.
 
 #include <SDL3/SDL.h>
+#include <array>
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -84,22 +85,22 @@ namespace blitzllvm::runtime::system::host {
 	}
 
 	// Shows a message with buttons, and says which was pressed: the index in the list, or -1 for none.
-	static int32_t ask(const char* title, const char* text, bool serious, const char* const * labels, int32_t count) {
+	static int32_t ask(const char* title, const char* text, bool serious, const char* const * labels, uint32_t count) {
 #if defined(BB_TEST_HOOKS)
 		// BLITZLLVM_TEST_DIALOG_ANSWER=<n> presses the n-th button (counting from 0) without showing anything, for the tests.
 		if (const char* answer = bb_env("BLITZLLVM_TEST_DIALOG_ANSWER")) {
 			tell_console(title, text);
 			int32_t pressed = atoi(answer);
-			return ((pressed >= 0) && (pressed < count)) ? pressed : -1;
+			return ((pressed >= 0) && (static_cast<uint32_t>(pressed) < count)) ? pressed : -1;
 		}
 #endif
 		if (!can_ask()) {
 			tell_console(title, text);
 			return -1;
 		}
-		SDL_MessageBoxButtonData buttons[3] = {};
-		for (int32_t i = 0; i < count; i++) {
-			buttons[i].buttonID = i;
+		std::array<SDL_MessageBoxButtonData, 3> buttons = {};
+		for (uint32_t i = 0; i < count; i++) {
+			buttons[i].buttonID = static_cast<int32_t>(i);
 			buttons[i].text = labels[i];
 			buttons[i].flags = (i == 0 ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0) | (i == count - 1 ? SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : 0);
 		}
@@ -109,8 +110,8 @@ namespace blitzllvm::runtime::system::host {
 		box.title = title;
 		char* message = bb_text_to_utf8(text, text ? strlen(text) : 0); // The system takes UTF-8.
 		box.message = message;
-		box.numbuttons = count;
-		box.buttons = buttons;
+		box.numbuttons = static_cast<int32_t>(count);
+		box.buttons = buttons.data();
 		int32_t pressed = -1;
 		bool shown = SDL_ShowMessageBox(&box, &pressed);
 		bb_free(message);
@@ -124,28 +125,28 @@ extern "C" {
 
 	// Tells something, with one button to close it.
 	void bb_notify(const char* text, int32_t serious) {
-		static const char* const labels[] = {"OK"};
-		ask(serious ? "Error" : "Notice", text, serious != 0, labels, 1);
+		static const auto labels = std::to_array<const char*>({"OK"});
+		ask(serious ? "Error" : "Notice", text, serious != 0, labels.data(), 1);
 	}
 
 	// Asks to go on or not. Gives 1 for going on, and 0 for stopping, which is also what it gives without a window.
 	int32_t bb_confirm(const char* text, int32_t serious) {
-		static const char* const labels[] = {"OK", "Cancel"};
-		return ask(serious ? "Error" : "Confirm", text, serious != 0, labels, 2) == 0 ? 1 : 0;
+		static const auto labels = std::to_array<const char*>({"OK", "Cancel"});
+		return ask(serious ? "Error" : "Confirm", text, serious != 0, labels.data(), 2) == 0 ? 1 : 0;
 	}
 
 	// Asks yes or no, and can be cancelled: 1 for yes, 0 for no and -1 for cancelling, which is also what it gives without
 	// a window.
 	int32_t bb_proceed(const char* text, int32_t serious) {
-		static const char* const labels[] = {"Yes", "No", "Cancel"};
-		int32_t pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels, 3);
+		static const auto labels = std::to_array<const char*>({"Yes", "No", "Cancel"});
+		int32_t pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels.data(), 3);
 		return pressed == 0 ? 1 : (pressed == 1 ? 0 : -1);
 	}
 
 	// Host (2), join (1) or neither (0), for StartNetGame.
 	int32_t bb_ask_net_game(void) {
-		static const char* const labels[] = {"Host", "Join", "Cancel"};
-		int32_t pressed = ask("Multiplayer", "Host a game, or join one?", false, labels, 3);
+		static const auto labels = std::to_array<const char*>({"Host", "Join", "Cancel"});
+		int32_t pressed = ask("Multiplayer", "Host a game, or join one?", false, labels.data(), 3);
 		return pressed == 0 ? 2 : (pressed == 1 ? 1 : 0);
 	}
 
@@ -446,7 +447,7 @@ extern "C" {
 		// substitutions, shell keywords, built-in commands and variable assignments in front are left as they are, as exec
 		// would change what they do; their pid is the shell's.
 		static char* shell_line(const char* command) {
-			static const char* const keep[] = {"if", "for", "while", "until", "case", "!", "{", "exec", "cd", "export", "set", "unset", "alias", "read", "eval", "source", ".", "ulimit", "umask", "trap", "shift", "exit", "wait", "readonly", "command", "builtin", "local", "return"};
+			static const auto keep = std::to_array<const char*>({"if", "for", "while", "until", "case", "!", "{", "exec", "cd", "export", "set", "unset", "alias", "read", "eval", "source", ".", "ulimit", "umask", "trap", "shift", "exit", "wait", "readonly", "command", "builtin", "local", "return"});
 			bool plain = (strpbrk(command, ";&|\n`(){}") == nullptr);
 			const char* first = command;
 			while ((*first == ' ') || (*first == '\t')) {
@@ -476,7 +477,7 @@ extern "C" {
 			while (*command == ' ') {
 				command++;
 			}
-			char name[1024];
+			std::array<char, 1024> name;
 			size_t length = 0;
 			const char* cursor = command;
 			if (*cursor == '"') {
@@ -492,8 +493,8 @@ extern "C" {
 			if (!length) {
 				return false;
 			}
-			if (strchr(name, '/')) {
-				return access(name, X_OK) == 0;
+			if (strchr(name.data(), '/')) {
+				return access(name.data(), X_OK) == 0;
 			}
 			const char* path = getenv("PATH");
 			if (!path) {
@@ -502,12 +503,12 @@ extern "C" {
 			while (*path) {
 				const char* end = strchr(path, ':');
 				size_t count = end ? static_cast<size_t>(end - path) : strlen(path);
-				char candidate[2048];
+				std::array<char, 2048> candidate;
 				if (count && (count + length + 2 < sizeof(candidate))) {
-					memcpy(candidate, path, count);
+					memcpy(candidate.data(), path, count);
 					candidate[count] = '/';
-					strcpy(candidate + count + 1, name);
-					if (access(candidate, X_OK) == 0) {
+					strcpy(candidate.data() + count + 1, name.data());
+					if (access(candidate.data(), X_OK) == 0) {
 						return true;
 					}
 				}
@@ -686,21 +687,21 @@ extern "C" {
 			delete pipes;
 			return 0;
 		}
-		int32_t to_program[2];
-		int32_t from_program[2];
-		if (pipe(to_program) < 0) {
+		std::array<int32_t, 2> to_program;
+		std::array<int32_t, 2> from_program;
+		if (pipe(to_program.data()) < 0) {
 			delete pipes;
 			return 0;
 		}
-		if (pipe(from_program) < 0) {
+		if (pipe(from_program.data()) < 0) {
 			close(to_program[0]);
 			close(to_program[1]);
 			delete pipes;
 			return 0;
 		}
 		bool separate = (flags & process_separate_errors) != 0;
-		int32_t errors_from_program[2] = {-1, -1};
-		if (separate && (pipe(errors_from_program) < 0)) {
+		std::array<int32_t, 2> errors_from_program = {-1, -1};
+		if (separate && (pipe(errors_from_program.data()) < 0)) {
 			close(to_program[0]);
 			close(to_program[1]);
 			close(from_program[0]);
@@ -725,15 +726,15 @@ extern "C" {
 		// The environment of a tied program says who its parent is, made here as the child may not allocate.
 		extern char** environ;
 		std::vector<char*> environment;
-		char parent_variable[48];
+		std::array<char, 48> parent_variable;
 		if (tied) {
-			snprintf(parent_variable, sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int32_t(parent));
+			snprintf(parent_variable.data(), sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int32_t(parent));
 			for (char** variable = environ; *variable; variable++) {
 				if (strncmp(*variable, "BLITZLLVM_PARENT_PID=", 21) != 0) {
 					environment.push_back(*variable);
 				}
 			}
-			environment.push_back(parent_variable);
+			environment.push_back(parent_variable.data());
 			environment.push_back(nullptr);
 		}
 	#endif
@@ -809,9 +810,9 @@ extern "C" {
 		static process_pipes* process_of(int32_t process, const char* what) {
 			bb_stream* stream = bb_stream_get(process, what);
 			if (stream->close != process_close) {
-				char message[128];
-				snprintf(message, sizeof(message), "%s: the stream is not a program started with CreateProcess.", what);
-				bb_runtime_error(message);
+				std::array<char, 128> message;
+				snprintf(message.data(), sizeof(message), "%s: the stream is not a program started with CreateProcess.", what);
+				bb_runtime_error(message.data());
 			}
 			return static_cast<process_pipes*>(stream->user);
 		}
@@ -971,7 +972,7 @@ extern "C" {
 			bool done = false;
 		};
 
-		static std_stream std_streams[3];
+		static std::array<std_stream, 3> std_streams;
 
 #if defined(_WIN32)
 		// What a console has ready: only a whole line, as reading it waits for Enter.
@@ -1068,8 +1069,8 @@ extern "C" {
 		}
 
 		static void std_open(std_stream* state, int32_t which) {
-			static const DWORD ids[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
-			HANDLE h = GetStdHandle(ids[which]);
+			static const auto ids = std::to_array<DWORD>({STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE});
+			HANDLE h = GetStdHandle(ids[static_cast<uint32_t>(which)]);
 			state->system = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
 		}
 #else
@@ -1149,7 +1150,7 @@ extern "C" {
 		// Every open gives a new stream; closing it leaves the system's handle open, so that Print, Input, DebugLog and
 		// the other streams on it still work.
 		static int32_t std_get(int32_t which) {
-			std_stream* state = &std_streams[which];
+			std_stream* state = &std_streams[static_cast<uint32_t>(which)];
 			std_open(state, which);
 			state->done = false;
 			bb_stream stream;
@@ -1187,22 +1188,24 @@ extern "C" {
 		struct row {
 			const char* name;
 			int32_t count;
-		} rows[] = {
-			{   "Banks",    bb_live_banks()},
-            { "Streams",  bb_live_streams()},
-            {  "Sounds",   bb_live_sounds()},
-            {  "Images",   bb_live_images()},
-            {"Textures", bb_live_textures()},
-            {   "Fonts",    bb_live_fonts()},
-            {  "Timers",   bb_live_timers()},
-            { "Objects",  bb_live_objects()},
 		};
+
+		auto rows = std::to_array<row>({
+			{   "Banks",    bb_live_banks()},
+			{ "Streams",  bb_live_streams()},
+			{  "Sounds",   bb_live_sounds()},
+			{  "Images",   bb_live_images()},
+			{"Textures", bb_live_textures()},
+			{   "Fonts",    bb_live_fonts()},
+			{  "Timers",   bb_live_timers()},
+			{ "Objects",  bb_live_objects()},
+		});
 
 		bb_log_text("Object type                   Count");
 		for (const row& r : rows) {
-			char line[96];
-			snprintf(line, sizeof(line), "%-28s %d", r.name, (r.count));
-			bb_log_text(line);
+			std::array<char, 96> line;
+			snprintf(line.data(), sizeof(line), "%-28s %d", r.name, (r.count));
+			bb_log_text(line.data());
 		}
 	}
 

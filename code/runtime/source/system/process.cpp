@@ -13,6 +13,7 @@
 
 // The command line, environment and other things of the program and the system.
 
+#include <array>
 #include <inttypes.h>
 #include "core/memory.hpp"
 #include "files/internal.hpp"
@@ -101,20 +102,20 @@ extern "C" {
 #if defined(_WIN32)
 		return bb_name_app_path();
 #else
-		char buffer[BB_APP_PATH];
+		std::array<char, BB_APP_PATH> buffer;
 		size_t length = 0;
-		ssize_t read_length = readlink("/proc/self/exe", buffer, BB_APP_PATH - 1);
+		ssize_t read_length = readlink("/proc/self/exe", buffer.data(), BB_APP_PATH - 1);
 		if (read_length > 0) {
 			length = static_cast<size_t>(read_length);
 		} else if (bb_argc > 0 && bb_argv[0]) {
 			char* resolved = realpath(bb_argv[0], NULL); // Where the system has no /proc (macOS, BSD) and the program was started by path.
 			if (resolved && (strlen(resolved) < BB_APP_PATH)) {
-				strcpy(buffer, resolved);
-				length = strlen(buffer);
+				strcpy(buffer.data(), resolved);
+				length = strlen(buffer.data());
 			}
 			bb_free(resolved);
 		}
-		return length ? bb_dup(buffer, length) : NULL;
+		return length ? bb_dup(buffer.data(), length) : NULL;
 #endif
 	}
 
@@ -173,20 +174,20 @@ extern "C" {
 			break;
 		}
 		PWSTR wide = NULL;
-		char buffer[MAX_PATH * 4];
+		std::array<char, MAX_PATH * 4> buffer;
 		int32_t length = 0;
 		if (SUCCEEDED(SHGetKnownFolderPath(*id, KF_FLAG_CREATE, NULL, &wide)) && wide) { // C++ takes the ID by reference.
-			length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer, static_cast<int32_t>(sizeof(buffer)) - 1, NULL, NULL);
+			length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, buffer.data(), static_cast<int32_t>(sizeof(buffer)) - 1, NULL, NULL);
 		}
 		CoTaskMemFree(wide);
 		if (length <= 1) {
 			return bb_copy("", 0);
 		}
-		length--; // The NUL.
-		if ((buffer[length - 1] != '\\') && (buffer[length - 1] != '/')) {
-			buffer[length++] = '\\';
+		uint32_t end = static_cast<uint32_t>(length - 1); // Without the NUL.
+		if ((buffer[end - 1] != '\\') && (buffer[end - 1] != '/')) {
+			buffer[end++] = '\\';
 		}
-		char* name = bb_utf8_to_program(buffer, static_cast<size_t>(length));
+		char* name = bb_utf8_to_program(buffer.data(), end);
 		const char* result = bb_copy(name, strlen(name));
 		bb_free(name);
 		return result;
@@ -262,33 +263,33 @@ extern "C" {
 
 	// The name of the processor, as the processor or the system gives it. Empty if there is none.
 	static const char* bb_cpu_name(void) {
-		char buffer[256];
+		std::array<char, 256> buffer;
 		size_t length = 0;
 		buffer[0] = 0;
 #if defined(_WIN32)
 		DWORD size = sizeof(buffer) - 1;
-		if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, NULL, buffer, &size) == ERROR_SUCCESS) {
-			length = strlen(buffer);
+		if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, NULL, buffer.data(), &size) == ERROR_SUCCESS) {
+			length = strlen(buffer.data());
 		}
 #elif defined(__APPLE__)
 		size_t size = sizeof(buffer) - 1;
-		if (sysctlbyname("machdep.cpu.brand_string", buffer, &size, NULL, 0) == 0) {
-			length = strnlen(buffer, size);
+		if (sysctlbyname("machdep.cpu.brand_string", buffer.data(), &size, NULL, 0) == 0) {
+			length = strnlen(buffer.data(), size);
 		}
 #else
 		FILE* file = fopen("/proc/cpuinfo", "r");
 		if (file) {
 			// x86 says "model name", ARM says "Model" or "Hardware", PowerPC says "cpu".
-			static const char* keys[] = {"model name", "Model", "Hardware", "cpu"};
-			for (size_t k = 0; k < (sizeof(keys) / sizeof(keys[0])) && !length; k++) {
-				char line[512];
+			static auto keys = std::to_array<const char*>({"model name", "Model", "Hardware", "cpu"});
+			for (size_t k = 0; k < (keys.size()) && !length; k++) {
+				std::array<char, 512> line;
 				rewind(file);
-				while (fgets(line, sizeof(line), file)) {
+				while (fgets(line.data(), sizeof(line), file)) {
 					size_t key = strlen(keys[k]);
-					if (strncmp(line, keys[k], key) != 0) {
+					if (strncmp(line.data(), keys[k], key) != 0) {
 						continue;
 					}
-					const char* colon = line + key;
+					const char* colon = line.data() + key;
 					while (*colon == ' ' || *colon == '\t') {
 						colon++;
 					}
@@ -299,9 +300,9 @@ extern "C" {
 					while (*colon == ' ' || *colon == '\t') {
 						colon++;
 					}
-					strncpy(buffer, colon, sizeof(buffer) - 1);
+					strncpy(buffer.data(), colon, sizeof(buffer) - 1);
 					buffer[sizeof(buffer) - 1] = 0;
-					length = strlen(buffer);
+					length = strlen(buffer.data());
 					break;
 				}
 			}
@@ -312,7 +313,7 @@ extern "C" {
 			length--;
 		}
 		buffer[length] = 0;
-		return bb_copy(buffer, length);
+		return bb_copy(buffer.data(), length);
 	}
 
 	// The version and commit of the runtime, such as 2026.11.4.27883-b49e213, as the build tells (see code/runtime/CMakeLists.txt).
@@ -327,30 +328,30 @@ extern "C" {
 #else
 		const char* commit = "";
 #endif
-		char buffer[128];
-		int32_t written = snprintf(buffer, sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
-		return bb_copy(buffer, static_cast<size_t>(written));
+		std::array<char, 128> buffer;
+		int32_t written = snprintf(buffer.data(), sizeof(buffer), commit[0] ? "%s-%s" : "%s", version, commit);
+		return bb_copy(buffer.data(), static_cast<size_t>(written));
 	}
 
 	// The time the program was compiled in UTC, as 2026-11-05T11:00:05Z. The compiler puts it into the start of every program.
-	static char bb_build_time[32] = "";
+	static std::array<char, 32> bb_build_time = {};
 
 	void bb_set_build_time(const char* stamp) {
 		size_t length = bb_slen(stamp);
 		if (length >= sizeof(bb_build_time)) {
 			length = sizeof(bb_build_time) - 1;
 		}
-		memcpy(bb_build_time, bb_s(stamp), length);
+		memcpy(bb_build_time.data(), bb_s(stamp), length);
 		bb_build_time[length] = 0;
 	}
 
 	static const char* bb_build_timestamp(void) {
-		return bb_copy(bb_build_time, strlen(bb_build_time));
+		return bb_copy(bb_build_time.data(), strlen(bb_build_time.data()));
 	}
 
 	// The name and version of the operating system.
 	static const char* bb_os_name(void) {
-		char buffer[512];
+		std::array<char, 512> buffer;
 		buffer[0] = 0;
 #if defined(_WIN32)
 		// GetVersionEx lies to programs without a manifest, RtlGetVersion does not.
@@ -365,29 +366,29 @@ extern "C" {
 			if (version.dwMajorVersion == 10) {
 				name = (version.dwBuildNumber >= 22000) ? "Windows 11" : "Windows 10"; // Windows 11 still says 10.0.
 			}
-			snprintf(buffer, sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, static_cast<uint32_t>(version.dwMajorVersion), static_cast<uint32_t>(version.dwMinorVersion), static_cast<uint32_t>(version.dwBuildNumber));
+			snprintf(buffer.data(), sizeof(buffer), "%s (%" PRIu32 ".%" PRIu32 ".%" PRIu32 ")", name, static_cast<uint32_t>(version.dwMajorVersion), static_cast<uint32_t>(version.dwMinorVersion), static_cast<uint32_t>(version.dwBuildNumber));
 		} else {
-			snprintf(buffer, sizeof(buffer), "Windows");
+			snprintf(buffer.data(), sizeof(buffer), "Windows");
 		}
 #elif defined(__APPLE__)
-		char product[64] = {0};
+		std::array<char, 64> product = {};
 		size_t size = sizeof(product) - 1;
-		if (sysctlbyname("kern.osproductversion", product, &size, NULL, 0) == 0) {
-			snprintf(buffer, sizeof(buffer), "macOS %s", product);
+		if (sysctlbyname("kern.osproductversion", product.data(), &size, NULL, 0) == 0) {
+			snprintf(buffer.data(), sizeof(buffer), "macOS %s", product.data());
 		} else {
-			snprintf(buffer, sizeof(buffer), "macOS");
+			snprintf(buffer.data(), sizeof(buffer), "macOS");
 		}
 #else
-		char name[200] = {0};
+		std::array<char, 200> name = {0};
 		FILE* file = fopen("/etc/os-release", "r");
 		if (!file) {
 			file = fopen("/usr/lib/os-release", "r");
 		}
 		if (file) {
-			char line[400];
-			while (fgets(line, sizeof(line), file)) {
-				if (strncmp(line, "PRETTY_NAME=", 12) == 0) {
-					const char* value = line + 12;
+			std::array<char, 400> line;
+			while (fgets(line.data(), sizeof(line), file)) {
+				if (strncmp(line.data(), "PRETTY_NAME=", 12) == 0) {
+					const char* value = line.data() + 12;
 					size_t value_length = strlen(value);
 					while (value_length && (value[value_length - 1] == '\n' || value[value_length - 1] == '\r')) {
 						value_length--;
@@ -399,7 +400,7 @@ extern "C" {
 					if (value_length >= sizeof(name)) {
 						value_length = sizeof(name) - 1;
 					}
-					memcpy(name, value, value_length);
+					memcpy(name.data(), value, value_length);
 					name[value_length] = 0;
 					break;
 				}
@@ -408,12 +409,12 @@ extern "C" {
 		}
 		struct utsname un;
 		if (uname(&un) == 0) {
-			snprintf(buffer, sizeof(buffer), "%s (%s %s)", name[0] ? name : "Linux", un.sysname, un.release);
+			snprintf(buffer.data(), sizeof(buffer), "%s (%s %s)", name[0] ? name.data() : "Linux", un.sysname, un.release);
 		} else {
-			snprintf(buffer, sizeof(buffer), "%s", name[0] ? name : "Linux");
+			snprintf(buffer.data(), sizeof(buffer), "%s", name[0] ? name.data() : "Linux");
 		}
 #endif
-		return bb_copy(buffer, strlen(buffer));
+		return bb_copy(buffer.data(), strlen(buffer.data()));
 	}
 
 	// The physical memory of the machine, in bytes, as decimal digits (it does not fit into an Int). "0" if the system does not say.
@@ -438,9 +439,9 @@ extern "C" {
 			total = static_cast<uint64_t>(pages) * static_cast<uint64_t>(page);
 		}
 #endif
-		char buffer[32];
-		int32_t written = snprintf(buffer, sizeof(buffer), "%" PRIu64, total);
-		return bb_copy(buffer, static_cast<size_t>(written));
+		std::array<char, 32> buffer;
+		int32_t written = snprintf(buffer.data(), sizeof(buffer), "%" PRIu64, total);
+		return bb_copy(buffer.data(), static_cast<size_t>(written));
 	}
 
 	const char* bb_renderer_name(void); // rhi/backend.cpp
@@ -506,10 +507,10 @@ extern "C" {
 #endif
 		} else if (!strcmp(wanted, "systemdir") || !strcmp(wanted, "SYSTEMDIR")) {
 #if defined(_WIN32)
-			wchar_t system[MAX_PATH];
-			UINT length = GetSystemDirectoryW(system, MAX_PATH);
+			std::array<wchar_t, MAX_PATH> system;
+			UINT length = GetSystemDirectoryW(system.data(), MAX_PATH);
 			if (length && (length < MAX_PATH)) {
-				char* path = bb_name_from_wide(system, static_cast<int32_t>(length));
+				char* path = bb_name_from_wide(system.data(), static_cast<int32_t>(length));
 				const char* result = bb_copy_system_path(path, strlen(path));
 				bb_free(path);
 				return result;
@@ -592,20 +593,20 @@ extern "C" {
 	}
 
 	const char* bb_current_date(void) {
-		static const char* months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+		static auto months = std::to_array<const char*>({"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"});
 		time_t now = time(NULL);
 		struct tm* local = localtime(&now);
-		char buffer[32];
-		int32_t written = snprintf(buffer, sizeof(buffer), "%02d %s %d", local->tm_mday, months[local->tm_mon], local->tm_year + 1900);
-		return bb_copy(buffer, static_cast<size_t>(written));
+		std::array<char, 32> buffer;
+		int32_t written = snprintf(buffer.data(), sizeof(buffer), "%02d %s %d", local->tm_mday, months[static_cast<size_t>(local->tm_mon)], local->tm_year + 1900);
+		return bb_copy(buffer.data(), static_cast<size_t>(written));
 	}
 
 	const char* bb_current_time(void) {
 		time_t now = time(NULL);
 		struct tm* local = localtime(&now);
-		char buffer[16];
-		int32_t written = snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
-		return bb_copy(buffer, static_cast<size_t>(written));
+		std::array<char, 16> buffer;
+		int32_t written = snprintf(buffer.data(), sizeof(buffer), "%02d:%02d:%02d", local->tm_hour, local->tm_min, local->tm_sec);
+		return bb_copy(buffer.data(), static_cast<size_t>(written));
 	}
 
 	int32_t bb_exec_file(const char* command) {
