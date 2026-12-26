@@ -45,7 +45,7 @@ EXPORT void* aligned_alloc(size_t alignment, size_t size) {
 	return bb_aligned_alloc(alignment, size);
 }
 
-EXPORT int posix_memalign(void** out, size_t alignment, size_t size) {
+EXPORT int32_t posix_memalign(void** out, size_t alignment, size_t size) {
 	if (alignment < sizeof(void*) || (alignment & (alignment - 1))) {
 		return EINVAL;
 	}

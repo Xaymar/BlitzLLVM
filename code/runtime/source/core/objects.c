@@ -25,7 +25,7 @@
 
 #if defined(_WIN32)
 __declspec(dllimport) void __stdcall Sleep(uint32_t);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(uint32_t);
+__declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
 #else
 	#include <unistd.h>
 #endif

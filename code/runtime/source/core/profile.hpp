@@ -49,7 +49,7 @@ namespace blitzllvm::runtime {
 	// the GPU, the GPU passes (scene, 2d, copy, present, frame; the GPU reports them a frame or two late, so they are what finished during this frame),
 	// vkQueueSubmit and vkQueuePresentKHR (ms, in the thread that sends the frames), the time the GPU spent between our command buffers (ms, as late
 	// as the passes), then the counts of the events above.
-	constexpr int PROFILE_ITEMS = 1 + PROFILE_COUNT + 1 + 5 + 3 + PROFILE_EVENTS;
+	constexpr int32_t PROFILE_ITEMS = 1 + PROFILE_COUNT + 1 + 5 + 3 + PROFILE_EVENTS;
 	extern const char* const profile_item_names[PROFILE_ITEMS];
 
 	// Everything that profiling says goes through profile_print: to stderr, or to the file of ProfileOutput.
@@ -57,20 +57,20 @@ namespace blitzllvm::runtime {
 	void profile_set_output(const char* path);
 	void profile_section_start(const char* key);
 	void profile_section_end(const char* key);
-	int profile_section_count();
-	const char* profile_section_key(int index);
-	double profile_section_last(int index);
-	double profile_section_total(int index);
-	const char* profile_item_name(int item); // The names of the runtime first, then the keys of the sections.
+	int32_t profile_section_count();
+	const char* profile_section_key(int32_t index);
+	double profile_section_last(int32_t index);
+	double profile_section_total(int32_t index);
+	const char* profile_item_name(int32_t item); // The names of the runtime first, then the keys of the sections.
 	void profile_set_last_frame(uint32_t number, const double* values);
-	int profile_last_frame_number();
+	int32_t profile_last_frame_number();
 	float profile_last_frame_value(const char* key);
 
 	struct profile_scope {
-		int slot;
+		int32_t slot;
 		uint64_t start;
 
-		explicit profile_scope(int s)
+		explicit profile_scope(int32_t s)
 			: slot(s),
 			  start(profile_enabled ? SDL_GetPerformanceCounter() : 0) {}
 
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime {
 
 	// The call stacks (x64 only, and only when the program has symbols) go to <file>.stacks: a header, then one record per sample, in the order of <file>.
 	// All numbers are little endian. The first address of a record is where the sample was; the others are the return addresses of its callers.
-	constexpr int STACK_FRAMES = 8;
+	constexpr int32_t STACK_FRAMES = 8;
 	#pragma pack(push, 1)
 
 	struct stack_header {
@@ -193,17 +193,17 @@ namespace blitzllvm::runtime {
 				struct entry {
 					HMODULE module;
 					uintptr_t offset;
-					int count;
+					int32_t count;
 				};
 				static entry entries[4096];
-				int used = 0;
+				int32_t used = 0;
 				for (size_t i = 0; i < count; i++) {
 					HMODULE module = nullptr;
 					if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(samples[i]), &module) || (module == GetModuleHandleA(nullptr))) {
 						continue;
 					}
 					uintptr_t offset = (samples[i] - uintptr_t(module)) & ~uintptr_t(0xF);
-					int j = 0;
+					int32_t j = 0;
 					while ((j < used) && !((entries[j].module == module) && (entries[j].offset == offset))) {
 						j++;
 					}
@@ -215,7 +215,7 @@ namespace blitzllvm::runtime {
 					}
 					entries[j].count++;
 				}
-				for (int j = 0; j < used; j++) {
+				for (int32_t j = 0; j < used; j++) {
 					char name[300] = "?";
 					GetModuleFileNameA(entries[j].module, name, sizeof(name));
 					fprintf(text, "%d %s +%" PRIx64 "\n", entries[j].count, name, uint64_t(entries[j].offset));

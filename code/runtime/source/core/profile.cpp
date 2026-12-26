@@ -24,7 +24,7 @@ namespace blitzllvm::runtime {
 		static FILE* output_file = nullptr;
 
 		// Sections of the program (ProfileSectionStart/End): their keys come after the ones above, in the order they were first used.
-		static constexpr int custom_max = 64;
+		static constexpr int32_t custom_max = 64;
 
 		struct section {
 			char key[64];
@@ -36,10 +36,10 @@ namespace blitzllvm::runtime {
 		};
 
 		static section sections[custom_max];
-		static int section_count = 0;
+		static int32_t section_count = 0;
 
 		static bool same_key(const char* a, const char* b) {
-			while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
+			while (*a && *b && tolower((uint8_t)*a) == tolower((uint8_t)*b)) {
 				a++;
 				b++;
 			}
@@ -47,7 +47,7 @@ namespace blitzllvm::runtime {
 		}
 
 		static section* find_section(const char* key, bool create) {
-			for (int i = 0; i < section_count; i++) {
+			for (int32_t i = 0; i < section_count; i++) {
 				if (same_key(key, sections[i].key)) {
 					return &sections[i];
 				}
@@ -55,7 +55,7 @@ namespace blitzllvm::runtime {
 			if (!create || section_count == custom_max || !*key) {
 				return nullptr;
 			}
-			for (int i = 0; i < PROFILE_ITEMS; i++) {
+			for (int32_t i = 0; i < PROFILE_ITEMS; i++) {
 				if (same_key(key, profile_item_names[i])) {
 					return nullptr; // The keys of the runtime are not the program's.
 				}
@@ -78,11 +78,11 @@ namespace blitzllvm::runtime {
 		va_start(args, format);
 		va_list again;
 		va_copy(again, args);
-		int length = vsnprintf(stack, sizeof(stack), format, args);
+		int32_t length = vsnprintf(stack, sizeof(stack), format, args);
 		va_end(args);
 		std::string big;
 		const char* text = stack;
-		if (length >= int(sizeof(stack))) {
+		if (length >= int32_t(sizeof(stack))) {
 			big.resize(size_t(length) + 1);
 			vsnprintf(&big[0], big.size(), format, again);
 			text = big.c_str();
@@ -133,23 +133,23 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	int profile_section_count() {
+	int32_t profile_section_count() {
 		return profile::section_count;
 	}
 
-	const char* profile_section_key(int index) {
+	const char* profile_section_key(int32_t index) {
 		return profile::sections[index].key;
 	}
 
-	double profile_section_last(int index) {
+	double profile_section_last(int32_t index) {
 		return profile::sections[index].last;
 	}
 
-	double profile_section_total(int index) {
+	double profile_section_total(int32_t index) {
 		return profile::sections[index].total;
 	}
 
-	const char* profile_item_name(int item) {
+	const char* profile_item_name(int32_t item) {
 		if (item >= 0 && item < PROFILE_ITEMS) {
 			return profile_item_names[item];
 		}
@@ -158,26 +158,26 @@ namespace blitzllvm::runtime {
 	}
 
 	void profile_set_last_frame(uint32_t number, const double* values) {
-		for (int i = 0; i < profile::section_count; i++) {
+		for (int32_t i = 0; i < profile::section_count; i++) {
 			profile::sections[i].last = profile::sections[i].frame;
 			profile::sections[i].frame = 0.0;
 		}
 		profile::last_number = number;
-		for (int i = 0; i < PROFILE_ITEMS; i++) {
+		for (int32_t i = 0; i < PROFILE_ITEMS; i++) {
 			profile::last_values[i] = float(values[i]);
 		}
 	}
 
-	int profile_last_frame_number() {
-		return int(profile::last_number);
+	int32_t profile_last_frame_number() {
+		return int32_t(profile::last_number);
 	}
 
 	// The key of an item is its name, in any case: "frame", "RenderWorld", "RenderWorld: draws", "waiting for the GPU", ...
 	float profile_last_frame_value(const char* key) {
-		for (int item = 0; key && item < PROFILE_ITEMS; item++) {
+		for (int32_t item = 0; key && item < PROFILE_ITEMS; item++) {
 			const char* a = key;
 			const char* b = profile_item_names[item];
-			while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
+			while (*a && *b && tolower((uint8_t)*a) == tolower((uint8_t)*b)) {
 				a++;
 				b++;
 			}
@@ -186,7 +186,7 @@ namespace blitzllvm::runtime {
 			}
 		}
 		if (key) {
-			for (int i = 0; i < profile::section_count; i++) {
+			for (int32_t i = 0; i < profile::section_count; i++) {
 				if (profile::same_key(key, profile::sections[i].key)) {
 					return float(profile::sections[i].last);
 				}

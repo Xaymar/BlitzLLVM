@@ -67,7 +67,7 @@ extern "C" {
 	uint64_t bb_cpu_features(void);
 
 	/** Whether all of the features in mask (BB_CPU_*) can be used. */
-	int bb_cpu_has(uint64_t mask);
+	int32_t bb_cpu_has(uint64_t mask);
 
 	/** "x86_64", "x86", "arm64" or "unknown". */
 	const char* bb_cpu_architecture(void);
@@ -79,7 +79,7 @@ extern "C" {
 	size_t bb_cpu_describe(char* buffer, size_t size);
 
 	/** Which features are usable if the CPU had exactly the given ones and the given BLITZLLVM_TEST_CPU value (NULL for none). Exposed to test the rules without that CPU. */
-	uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int* unknown);
+	uint64_t bb_cpu_apply_override(uint64_t detected, const char* setting, int32_t* unknown);
 
 #ifdef __cplusplus
 }
