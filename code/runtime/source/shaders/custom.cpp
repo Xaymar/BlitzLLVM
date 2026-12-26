@@ -490,7 +490,7 @@ extern "C" {
 
 	// SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
 	void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w) {
-		const std::array<float, 4> values = {x, y, z, w};
+		const blitzllvm::types::vector4 values = {x, y, z, w};
 		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), 0, 4, "SetShaderVector", false);
 	}
 
@@ -501,7 +501,7 @@ extern "C" {
 			bb_runtime_error("SetShaderMatrix: the row is 0 to 3.");
 			return;
 		}
-		const std::array<float, 4> values = {x, y, z, w};
+		const blitzllvm::types::vector4 values = {x, y, z, w};
 		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
 	}
 
