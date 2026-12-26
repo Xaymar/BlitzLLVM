@@ -41,14 +41,14 @@ namespace blitzllvm::runtime::collision {
 		return h;
 	}
 
-	bp_mesh* physics_mesh_build(entity const & e, buffer<int>& first_triangle) {
+	bp_mesh* physics_mesh_build(entity const & e, buffer<int32_t>& first_triangle) {
 		std::vector<bp_vector3> positions;
 		std::vector<uint32_t> indices;
 		first_triangle.clear();
 		uint32_t base = 0;
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface const & surf = *e.surfaces[s];
-			first_triangle.push(int(indices.size() / 3));
+			first_triangle.push(int32_t(indices.size() / 3));
 			for (uint32_t v = 0; v < surf.vertices.size; v++) {
 				positions.push_back({surf.vertices[v].x, surf.vertices[v].y, surf.vertices[v].z});
 			}
