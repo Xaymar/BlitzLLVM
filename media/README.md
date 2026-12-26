@@ -36,12 +36,12 @@ The screenshots of the samples in `samples/` live in `samples/` here, in the sam
 with the light or dark colors of whatever shows them.
 
 All of them were measured on the same laptop: AMD Ryzen 7 5800H, 16 GB DDR4-3200, Windows 11 Pro 26H2. The GPU is in the name of the
-file: `vega` is the AMD Radeon Vega 8 (integrated), `6600m` the AMD Radeon RX 6600M:
+file: `vega` is the AMD Radeon Vega 8 (integrated), `6600m` the AMD Radeon RX 6600M.
+Versions before 1.0 (2026.11.5.23019) are left out, because they have random rendering errors:
 
 * `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360.
 * `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360. The native original is too slow to finish the 3000 frames, so its
-  bar is the average of the first 600 frames and is cut off. The releases before 2026.10.29.33585 rendered the forest incorrectly,
-  so they are left out.
+  bar is the average of the first 600 frames and is cut off.
 * `progress/rpg-6600m.svg`, `progress/space-6600m.svg`, `progress/tornado-6600m.svg`, `progress/tornado-vega.svg`: the score of the
   journeys, 1920x1080, one bar per release.
 
