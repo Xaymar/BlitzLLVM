@@ -13,6 +13,7 @@
 // Drawing an entity: the state of the camera that the draws of a pass read, the draw records of each surface (pipeline, textures,
 // lights, stencil and the data of its instance), sprites, planes and the parts of meshes that are cut to the view.
 
+#include <array>
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "scene/render/internal.hpp"
@@ -37,7 +38,9 @@ namespace blitzllvm::runtime::gfx {
 
 	// A comparison of the program (less is nearer) for the backend, whose depth is reversed (greater is nearer).
 	static blitzllvm::runtime::rhi::compare backend_compare(int32_t program) {
-		static const blitzllvm::runtime::rhi::compare flipped[8] = {blitzllvm::runtime::rhi::compare::never, blitzllvm::runtime::rhi::compare::greater, blitzllvm::runtime::rhi::compare::equal, blitzllvm::runtime::rhi::compare::greater_equal, blitzllvm::runtime::rhi::compare::less, blitzllvm::runtime::rhi::compare::not_equal, blitzllvm::runtime::rhi::compare::less_equal, blitzllvm::runtime::rhi::compare::always};
+		static const std::array<blitzllvm::runtime::rhi::compare, 8> flipped = {
+			{blitzllvm::runtime::rhi::compare::never, blitzllvm::runtime::rhi::compare::greater, blitzllvm::runtime::rhi::compare::equal, blitzllvm::runtime::rhi::compare::greater_equal, blitzllvm::runtime::rhi::compare::less, blitzllvm::runtime::rhi::compare::not_equal, blitzllvm::runtime::rhi::compare::less_equal, blitzllvm::runtime::rhi::compare::always}
+		};
 		return flipped[program & 7];
 	}
 
@@ -59,9 +62,9 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		blitzllvm::runtime::stencil_setting const & s = *from;
-		blitzllvm::runtime::rhi::stencil_face faces[2];
+		std::array<blitzllvm::runtime::rhi::stencil_face, 2> faces;
 		bool used = false;
-		for (int32_t i = 0; i < 2; i++) {
+		for (uint32_t i = 0; i < 2; i++) {
 			faces[i].compare = static_cast<blitzllvm::runtime::rhi::stencil_compare>(s.compare[i] & 7);
 			faces[i].fail = static_cast<blitzllvm::runtime::rhi::stencil_op>(s.fail[i] & 7);
 			faces[i].depth_fail = static_cast<blitzllvm::runtime::rhi::stencil_op>(s.depth_fail[i] & 7);
@@ -89,7 +92,7 @@ namespace blitzllvm::runtime::gfx {
 
 	vector3 current_origin; // The same place: everything is sent to the GPU relative to it, see render_pass.
 
-	vector4 current_planes[6]; // The planes of what the camera sees, see mesh_collector.
+	std::array<vector4, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
 	vector2 current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
 	vector3 current_view; // Zoom, far plane and height divided by width of the camera, for planes.
 	float current_near = 0.1f; // The near plane of the camera.
@@ -107,10 +110,8 @@ namespace blitzllvm::runtime::gfx {
 		if (plane_of(e) || !blitzllvm::runtime::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
-		vector3 c[3] = {
-			{current_camera[0], current_camera[1],  current_camera[2]},
-            {current_camera[4], current_camera[5],  current_camera[6]},
-            {current_camera[8], current_camera[9], current_camera[10]}
+		std::array<vector3, 3> c = {
+			{{current_camera[0], current_camera[1], current_camera[2]}, {current_camera[4], current_camera[5], current_camera[6]}, {current_camera[8], current_camera[9], current_camera[10]}}
 		};
 		for (uint32_t k = 0; k < 3; k++) {
 			float len = c[k][0] * c[k][0] + c[k][1] * c[k][1] + c[k][2] * c[k][2];
@@ -185,7 +186,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		};
 		vector3 eye;
-		vector3 corner[4];
+		std::array<vector3, 4> corner;
 		to_local(0, 0, 0, eye);
 		if (eye[1] <= 0) {
 			return nullptr;
@@ -211,14 +212,14 @@ namespace blitzllvm::runtime::gfx {
 		};
 		for (int32_t x = 0; x < divs; x++) {
 			for (int32_t y = 0; y < divs; y++) {
-				vector3 grid[4];
+				std::array<vector3, 4> grid;
 				point(x, y, grid[0]);
 				point(x + 1, y, grid[1]);
 				point(x + 1, y + 1, grid[2]);
 				point(x, y + 1, grid[3]);
-				vector3 out[5];
-				int32_t count = 0;
-				for (int32_t k = 0; k < 4; k++) {
+				std::array<vector3, 5> out;
+				uint32_t count = 0;
+				for (uint32_t k = 0; k < 4; k++) {
 					const vector3& vert = grid[k];
 					const vector3& previous = grid[(k + 3) & 3];
 					// Where the edge to the previous corner crosses the ground.
@@ -249,12 +250,12 @@ namespace blitzllvm::runtime::gfx {
 					continue;
 				}
 				uint32_t first = s.vertices.size;
-				for (int32_t k = 0; k < count; k++) {
+				for (uint32_t k = 0; k < count; k++) {
 					blitzllvm::runtime::vertex3d v = blitzllvm::runtime::vertex3d::make(out[k][0], 0, out[k][2], 0, 1, 0, out[k][0], out[k][2]);
 					s.vertices.push(v);
 				}
-				for (int32_t k = 2; k < count; k++) {
-					uint32_t corners[3] = {first, first + static_cast<uint32_t>(k) - 1, first + static_cast<uint32_t>(k)};
+				for (uint32_t k = 2; k < count; k++) {
+					std::array<uint32_t, 3> corners = {first, first + k - 1, first + k};
 					blitzllvm::runtime::vertex3d const & a = s.vertices[corners[0]];
 					blitzllvm::runtime::vertex3d const & b = s.vertices[corners[1]];
 					blitzllvm::runtime::vertex3d const & c = s.vertices[corners[2]];
@@ -300,21 +301,17 @@ namespace blitzllvm::runtime::gfx {
 		float sprite_pixels = 0.0f;
 		if (e->type == blitzllvm::runtime::entity_type::SPRITE) {
 			// Sprites are a square of 2 by 2 that is turned by what the mode says, rolled and then scaled.
-			vector3 cm[3] = {
-				{current_camera[0], current_camera[1],  current_camera[2]},
-                {current_camera[4], current_camera[5],  current_camera[6]},
-                {current_camera[8], current_camera[9], current_camera[10]}
+			std::array<vector3, 3> cm = {
+				{{current_camera[0], current_camera[1], current_camera[2]}, {current_camera[4], current_camera[5], current_camera[6]}, {current_camera[8], current_camera[9], current_camera[10]}}
 			};
-			vector3 em[3] = {
-				{m[0], m[1],  m[2]},
-                {m[4], m[5],  m[6]},
-                {m[8], m[9], m[10]}
+			std::array<vector3, 3> em = {
+				{{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}}
 			};
-			vector3 t[3];
-			memcpy(t, em, sizeof(t));
+			std::array<vector3, 3> t;
+			memcpy(t.data(), em.data(), sizeof(t));
 			if (e->drawn.sprite_mode == blitzllvm::runtime::sprite_facing) {
 				// Faces the camera from any side.
-				memcpy(t, cm, sizeof(t));
+				memcpy(t.data(), cm.data(), sizeof(t));
 				if (current_reflected) {
 					// The mirrored camera turns the other way around, which would give the square the back of its triangles
 					// to the camera and have the mirror cut it away. Flipping one axis gives it back its front.
@@ -349,10 +346,8 @@ namespace blitzllvm::runtime::gfx {
 					yaw_z = 1;
 				}
 				// The matrix of that yaw, with its columns in the order of the entity.
-				vector3 r[3] = {
-					{yaw_z, 0, -yaw_x},
-                    {    0, 1,      0},
-                    {yaw_x, 0,  yaw_z}
+				std::array<vector3, 3> r = {
+					{{yaw_z, 0, -yaw_x}, {0, 1, 0}, {yaw_x, 0, yaw_z}}
 				};
 				for (uint32_t col = 0; col < 3; col++) {
 					for (uint32_t row = 0; row < 3; row++) {
@@ -384,7 +379,7 @@ namespace blitzllvm::runtime::gfx {
 				// Held somewhere else than in the middle, it hangs from there.
 				m[12 + axis] = position[axis] - e->look.sprite.handle[0] * m[0 + axis] - e->look.sprite.handle[1] * m[4 + axis];
 			}
-			if (mesh_outside_view(*e, m, current_origin, current_planes)) {
+			if (mesh_outside_view(*e, m, current_origin, current_planes.data())) {
 				return;
 			}
 		}
@@ -432,7 +427,7 @@ namespace blitzllvm::runtime::gfx {
 				blitzllvm::runtime::cull_record& record = blitzllvm::runtime::cull_record_of(item.handle);
 				bool hit = (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius) && (record.light_center[0] == world[0]) && (record.light_center[1] == world[1]) && (record.light_center[2] == world[2]);
 				if (hit) {
-					memcpy(push.lights.data(), record.light_places, sizeof(push.lights));
+					memcpy(push.lights.data(), record.light_places.data(), sizeof(push.lights));
 					static const bool check = bb_env_bool("BLITZLLVM_DEBUG_CHECK_LIGHTS", false);
 					if (check) {
 						vector4 again;
@@ -447,7 +442,7 @@ namespace blitzllvm::runtime::gfx {
 					record.light_channel = channel;
 					record.light_radius = radius;
 					memcpy(record.light_center.data(), world.data(), sizeof(world));
-					memcpy(record.light_places, push.lights.data(), sizeof(push.lights));
+					memcpy(record.light_places.data(), push.lights.data(), sizeof(push.lights));
 				}
 			} else {
 				choose_lights(push.lights.data(), false, center, radius, e->light_channel);
@@ -456,13 +451,13 @@ namespace blitzllvm::runtime::gfx {
 
 		blitzllvm::runtime::surface** surfaces = e->surfaces.data;
 		uint32_t count = e->surfaces.size;
-		blitzllvm::runtime::surface* plane[1];
+		std::array<blitzllvm::runtime::surface*, 1> plane;
 		if (plane_of(*e)) {
 			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
 				return;
 			}
-			surfaces = plane;
+			surfaces = plane.data();
 			count = 1;
 		}
 		vector4 screen = {-1, -1, 1, 1};
@@ -493,8 +488,8 @@ namespace blitzllvm::runtime::gfx {
 			// move up: the first texture that counts is the first stage, whatever layer it is on, and the others are the stages after it.
 			// The faces of a level keep their first layer as it is: the ambient light and the color of the level are made from it.
 			const bool bsp = e->type == blitzllvm::runtime::entity_type::BSP;
-			int32_t stages[8];
-			int32_t stage_count = 0;
+			std::array<int32_t, 8> stages;
+			uint32_t stage_count = 0;
 			if (bsp) {
 				stages[stage_count++] = texture_handle;
 			}
@@ -511,11 +506,11 @@ namespace blitzllvm::runtime::gfx {
 			const int32_t user_shader = user_shader_for(*e, paint, shader_values);
 			bool user_slots = false;
 			if (user_shader) {
-				for (int32_t slot = 0; slot < 8; slot++) {
-					const int32_t slot_handle = user_shader_texture(shader_values, slot);
+				for (uint32_t slot = 0; slot < 8; slot++) {
+					const int32_t slot_handle = user_shader_texture(shader_values, static_cast<int32_t>(slot));
 					texture_entry* slot_tex = texture_of(slot_handle);
 					if (slot_tex && slot_tex->set) {
-						for (int32_t empty = stage_count; empty < slot; empty++) {
+						for (uint32_t empty = stage_count; empty < slot; empty++) {
 							stages[empty] = 0;
 						}
 						stages[slot] = slot_handle;
@@ -618,9 +613,9 @@ namespace blitzllvm::runtime::gfx {
 			// gets what it needs (its coordinates and blend) in the buffer of layers, where the draw points to them, and the draw has the textures.
 			ensure_layers(layer_pushes.size + max_texture_layers);
 			uint32_t layer_count = 0;
-			int32_t layer_handles[max_texture_layers] = {};
+			std::array<int32_t, max_texture_layers> layer_handles = {};
 			const uint32_t layer_first = layer_pushes.size;
-			for (int32_t stage = 1; stage < stage_count; stage++) {
+			for (uint32_t stage = 1; stage < stage_count; stage++) {
 				int32_t extra_handle = stages[stage];
 				texture_entry* extra = texture_of(extra_handle);
 				if (!extra || (extra->blend == 6) || (extra->blend == 7)) {
@@ -655,14 +650,14 @@ namespace blitzllvm::runtime::gfx {
 			push.layers[1] = static_cast<float>(layer_count);
 			push.layers[2] = crossfade;
 
-			int32_t mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
+			uint32_t mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
 			// A custom blend has a pipeline of its own, and is not order independent: it is drawn in its place among the sorted see-through
 			// draws, between the order-independent ones that are behind it and those in front (which ends a pass of those, see record_scene).
 			const bool custom = surface_blended && blitzllvm::runtime::is_custom_blend(blend);
 			draw_record record;
 			record.push_index = pushes.size;
 			pushes.push(push);
-			record.layer_group = layer_count ? layer_group_of(layer_handles, layer_count) : 0;
+			record.layer_group = layer_count ? layer_group_of(layer_handles.data(), layer_count) : 0;
 			const bool from_block = on_gpu && (shape == gpu);
 			record.vertex_buffer = from_block ? posed.buffer : shape->vertex_buffer.vk;
 			record.vertex_second = from_block ? posed.second : shape->second_offset;

@@ -6,12 +6,13 @@
 // exactly the answer of trying all 256 colors in order, on every color of 6 bits per channel and on many random ones.
 // The plain version, which ARM builds use, is the same file built with BB_PALETTE_NO_SSE2.
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <random>
 #include "graphics/palette_search.hpp"
 
-static uint8_t palette[256][3];
+static std::array<std::array<uint8_t, 3>, 256> palette;
 static int32_t failures = 0;
 
 // The specification: the first of the nearest colors.
@@ -32,11 +33,8 @@ static int32_t nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
 }
 
 static void make_palette(int32_t shape, std::mt19937& rng) {
-	static const uint8_t four[4][3] = {
-		{ 15,  56, 15},
-        { 48,  98, 48},
-        {139, 172, 15},
-        {155, 188, 15}
+	static const std::array<std::array<uint8_t, 3>, 4> four = {
+		{{15, 56, 15}, {48, 98, 48}, {139, 172, 15}, {155, 188, 15}}
 	};
 	int32_t base = static_cast<int32_t>(rng() & 255);
 	for (int32_t i = 0; i < 256; i++) {
@@ -71,13 +69,13 @@ static void make_palette(int32_t shape, std::mt19937& rng) {
 }
 
 int main() {
-	const char* shapes[] = {"default grid", "random", "ramp", "clustered", "repeats", "four colors", "one color"};
+	auto shapes = std::to_array<const char*>({"default grid", "random", "ramp", "clustered", "repeats", "four colors", "one color"});
 	std::mt19937 rng(20261206);
 	for (int32_t round = 0; round < 3; round++) {
 		for (int32_t shape = 0; shape < 7; shape++) {
 			make_palette(shape, rng);
 			blitzllvm::runtime::gfx::palette_search search;
-			search.prepare(palette);
+			search.prepare(palette.data());
 			int32_t wrong = 0;
 			for (int32_t z = 0; z < 64; z++) {
 				for (int32_t y = 0; y < 64; y++) {

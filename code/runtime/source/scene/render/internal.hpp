@@ -15,6 +15,7 @@
 // graphics/internal.hpp.
 #pragma once
 
+#include <array>
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -69,8 +70,8 @@ namespace blitzllvm::runtime::gfx {
 	// Small helpers of the recording of draws that the other parts use too.
 	// What TextureBlend asks of a texture, as the shaders say it: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none, 6 and 7 a normal map.
 	inline int32_t texture_blend_code(int32_t texture_blend) {
-		static const int32_t blend_codes[8] = {5, 1, 0, 2, 3, 4, 6, 7};
-		return blend_codes[(texture_blend < 0 || texture_blend > 7) ? 2 : texture_blend];
+		static const std::array<int32_t, 8> blend_codes = {5, 1, 0, 2, 3, 4, 6, 7};
+		return blend_codes[(texture_blend < 0 || texture_blend > 7) ? 2 : static_cast<uint32_t>(texture_blend)];
 	}
 
 	// What a texture handle is bound as: handles of frames, aliases and views into one image share a descriptor set, so draws with
@@ -116,7 +117,7 @@ namespace blitzllvm::runtime::gfx {
 	void group_draws(uint32_t first, uint32_t last);
 
 	// The lights of the camera that is drawn, and the ones each draw is lit by (scene/render/lights.cpp).
-	extern uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
+	extern std::array<uint64_t, max_lights> light_channels; // The light channels of the lights that were collected.
 	void collect_light(int32_t handle, blitzllvm::runtime::entity& light, void* user);
 	extern scene_data* current_lights; // The lights of the camera that is being collected for, relative to it.
 	extern uint32_t current_light_count; // How many of them there are.
@@ -124,7 +125,7 @@ namespace blitzllvm::runtime::gfx {
 	extern uint32_t channel_answer_count;
 	// How much each light of the camera does where it does the most: its brightness. Negative lights darken, and count as much as
 	// positive ones.
-	extern float light_weight[max_lights];
+	extern std::array<float, max_lights> light_weight;
 	void prepare_light_grid(blitzllvm::runtime::entity const & cam, scene_data const & data, float width, float height);
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
@@ -236,7 +237,7 @@ namespace blitzllvm::runtime::gfx {
 	extern int32_t current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
 	extern bool current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
 	extern bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
-	extern vector4 current_planes[6]; // The planes of what the camera sees, see mesh_collector.
+	extern std::array<vector4, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
 	extern vector2 current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
 	extern bool current_clip_ok; // Whether triangles are cut to the view (perspective cameras only).
 	// Where the entity that is drawn is among the see-through ones of the scene, from 0 for the farthest to 1 for the nearest (what order-independent transparency weighs by).

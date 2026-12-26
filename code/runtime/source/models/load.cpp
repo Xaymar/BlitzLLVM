@@ -14,6 +14,7 @@
 // Loading models: LoadMesh, LoadAnimMesh and LoadAnimSeq read a file of any of the model formats (models/b3d.cpp, models/3ds.cpp, ...)
 // into a model, on a loader thread where it can, and models/build.cpp makes it into entities.
 
+#include <array>
 #include <mutex>
 #include "core/internal.hpp"
 #include "core/load_pool.hpp"
@@ -60,7 +61,7 @@ namespace blitzllvm::runtime::models::load {
 		bool threaded; // Parsed on a loader thread: it needs nothing from the program's thread.
 	};
 
-	static const model_format model_formats[] = {
+	static const auto model_formats = std::to_array<model_format>({
 		{[](const char*, const uint8_t* data, size_t size) {
 			 return (size > 12) && !memcmp(data, "BB3D", 4);
 		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
@@ -94,7 +95,7 @@ namespace blitzllvm::runtime::models::load {
 		{[](const char* path, const uint8_t*, size_t) {
 			 return is_obj(path);
 		 }, read_obj, true},
-	};
+	});
 
 	// The format of the bytes of a model, or null if none of them recognizes the bytes.
 	static const model_format* model_format_of(const char* path, const uint8_t* data, size_t got) {

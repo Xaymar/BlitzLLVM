@@ -14,6 +14,7 @@
 // The geometry of collisions and picking: sweeping a sphere along a line against spheres, triangles and boxes,
 // rays against triangles and spheres, and the polygons of two meshes touching.
 
+#include <array>
 #include <math.h>
 #include <stdint.h>
 #include "collision/internal.hpp"
@@ -177,9 +178,9 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	bool hit_box(hit_info& c, line3 const & line, float radius, vector3 const * corners) {
-		static const int32_t quads[] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+		static const auto quads = std::to_array<int32_t>({2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4});
 		bool hit = false;
-		for (int32_t n = 0; n < 24; n += 4) {
+		for (uint32_t n = 0; n < 24; n += 4) {
 			vector3 v0 = corners[quads[n]];
 			vector3 v1 = corners[quads[n + 1]];
 			vector3 v2 = corners[quads[n + 2]];
@@ -310,10 +311,8 @@ extern "C" {
 			if (hit) {
 				return;
 			}
-			vector3 edges[3][2] = {
-				{t.a, t.b},
-                {t.b, t.c},
-                {t.c, t.a}
+			std::array<std::array<vector3, 2>, 3> edges = {
+				{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}
 			};
 			for (uint32_t i = 0; i < from_b.size && !hit; i++) {
 				triangle const & u = from_b[i];
@@ -324,10 +323,8 @@ extern "C" {
 						return;
 					}
 				}
-				vector3 other_edges[3][2] = {
-					{u.a, u.b},
-                    {u.b, u.c},
-                    {u.c, u.a}
+				std::array<std::array<vector3, 2>, 3> other_edges = {
+					{{u.a, u.b}, {u.b, u.c}, {u.c, u.a}}
 				};
 				for (auto& edge : other_edges) {
 					if (ray_triangle(edge[0], edge[1] - edge[0], t.a, t.b, t.c, time)) {

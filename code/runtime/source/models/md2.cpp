@@ -13,6 +13,7 @@
 
 // Models of Quake 2 (.md2): a mesh whose vertices are in a position for every frame, and move from one to the next.
 
+#include <array>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -71,7 +72,7 @@ namespace blitzllvm::runtime {
 		float shown_blend = 0;
 		uint32_t pose_version = UINT32_MAX;
 		// The same as md2_data::frame_boxes and frame_edges, for from_positions.
-		float from_box[6] = {};
+		std::array<float, 6> from_box = {};
 		float from_edge = 0;
 	};
 
@@ -138,7 +139,7 @@ namespace blitzllvm::runtime {
 		if (from.shown_from) {
 			copy_floats(copy->from_positions, from.from_positions);
 			copy_floats(copy->from_normals, from.from_normals);
-			memcpy(copy->from_box, from.from_box, sizeof(from.from_box));
+			memcpy(copy->from_box.data(), from.from_box.data(), sizeof(from.from_box));
 			copy->from_edge = from.from_edge;
 		}
 		return copy;
@@ -298,7 +299,7 @@ namespace blitzllvm::runtime {
 		surf.bound_valid = false;
 		// Every vertex is between its places in the two poses, so the box is the one around the boxes of both. Not for a blend outside of
 		// them, or a model that the frames do not fit, which are worked out right away.
-		const float* box_a = s.shown_from ? s.from_box : d.frame_boxes.data + static_cast<size_t>(s.shown_a) * 6;
+		const float* box_a = s.shown_from ? s.from_box.data() : d.frame_boxes.data + static_cast<size_t>(s.shown_a) * 6;
 		const float* box_b = d.frame_boxes.data + static_cast<size_t>(s.shown_b) * 6;
 		if ((blend >= 0) && (blend <= 1) && (surf.vertices.size == static_cast<uint32_t>(d.verts)) && (d.verts > 0)) {
 			for (uint32_t k = 0; k < 3; k++) {
@@ -415,8 +416,8 @@ namespace blitzllvm::runtime::models::md2 {
 	};
 
 	struct file_triangle {
-		uint16_t vertices[3];
-		uint16_t texture_coordinates[3];
+		std::array<uint16_t, 3> vertices;
+		std::array<uint16_t, 3> texture_coordinates;
 	};
 
 #pragma pack(pop)
@@ -471,8 +472,8 @@ namespace blitzllvm::runtime::models::md2 {
 		buffer<corner> corners;
 		std::unordered_map<uint32_t, uint32_t> corner_of; // Looking through the corners for each corner of a triangle takes for ever with 65535 triangles.
 		for (int32_t t = 0; t < h.triangles; t++) {
-			uint16_t triangle[3];
-			for (int32_t c = 0; c < 3; c++) {
+			std::array<uint16_t, 3> triangle;
+			for (uint32_t c = 0; c < 3; c++) {
 				corner k = {tris.data[t].vertices[c], tris.data[t].texture_coordinates[c]};
 				if ((k.vertex >= h.vertices) || (k.texture_coordinate >= h.texture_coordinates)) {
 					k = {0, 0};
@@ -513,16 +514,16 @@ namespace blitzllvm::runtime::models::md2 {
 		raw.reserve(static_cast<uint32_t>(h.vertices));
 		bool ok = true;
 		for (int32_t frame = 0; frame < d->frames && ok; frame++) {
-			uint8_t block[40];
+			std::array<uint8_t, 40> block;
 			int64_t at = static_cast<int64_t>(h.frames_at) + static_cast<int64_t>(frame) * static_cast<int64_t>(h.frame_size);
-			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, static_cast<size_t>(h.vertices) * sizeof(file_vertex))) {
+			if (!read_at(f, at, block.data(), sizeof(block)) || !read_at(f, at + 40, raw.data, static_cast<size_t>(h.vertices) * sizeof(file_vertex))) {
 				ok = false;
 				break;
 			}
 			vector3 scale;
 			vector3 translate;
-			memcpy(scale.data(), block, 12);
-			memcpy(translate.data(), block + 12, 12);
+			memcpy(scale.data(), block.data(), 12);
+			memcpy(translate.data(), block.data() + 12, 12);
 			// The axes of the file are not the ones of Blitz: its y is x, its z is y and its x is z.
 			vector3 s = {scale[1], scale[2], scale[0]};
 			vector3 t = {translate[1], translate[2], translate[0]};
@@ -548,7 +549,7 @@ namespace blitzllvm::runtime::models::md2 {
 				const float* pb = positions + b * 3;
 				const float* pc = positions + c * 3;
 				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
-				uint32_t ids[3] = {a, b, c};
+				std::array<uint32_t, 3> ids = {a, b, c};
 				for (uint32_t id : ids) {
 					float* sum = sums.data + static_cast<size_t>(corners[id].vertex) * 3;
 					sum[0] += n[0];
@@ -581,9 +582,9 @@ namespace blitzllvm::runtime::models::md2 {
 	static md2_state& need_md2(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e || !md2_of(*e)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the entity is not an MD2 model.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the entity is not an MD2 model.", what);
+			bb_runtime_error(message.data());
 		}
 		return *e->look.md2;
 	}
@@ -652,7 +653,7 @@ extern "C" {
 			s.from_normals = normals;
 			s.from_positions.size = s.from_normals.size = count;
 			s.from_serial++;
-			measure_pose(*s.data, s.from_positions.data, s.from_box, s.from_edge);
+			measure_pose(*s.data, s.from_positions.data, s.from_box.data(), s.from_edge);
 			s.transition_speed = 1.0f / transition;
 			s.transition_time = 0;
 			mode |= 0x8000;

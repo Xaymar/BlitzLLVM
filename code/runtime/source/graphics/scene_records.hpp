@@ -14,6 +14,7 @@
 // sort and smooth on the GPU.
 #pragma once
 
+#include <array>
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -95,28 +96,28 @@ namespace blitzllvm::runtime::gfx {
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs. What belongs to the camera is there for
 	// each view that a draw goes to (views[0]); a scene of one camera only uses the first.
 	struct scene_data {
-		matrix4x4 viewprojection[max_views];
+		std::array<matrix4x4, max_views> viewprojection;
 		vector4 ambient;
-		vector4 fog[max_views]; // Near, far, whether it is on and whether it is measured to the camera.
-		vector4 fog_color[max_views];
-		vector4 eye[max_views]; // Where the camera is, for the highlights of lights.
-		vector4 camera[3][max_views]; // The right, up and forward axes of the camera, for textures that are made from the view.
-		float light_position[max_lights][4];
-		float light_color[max_lights][4];
-		float light_direction[max_lights][4]; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
-		vector4 projection[max_views]; // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
+		std::array<vector4, max_views> fog; // Near, far, whether it is on and whether it is measured to the camera.
+		std::array<vector4, max_views> fog_color;
+		std::array<vector4, max_views> eye; // Where the camera is, for the highlights of lights.
+		std::array<std::array<vector4, max_views>, 3> camera; // The right, up and forward axes of the camera, for textures that are made from the view.
+		std::array<std::array<float, 4>, max_lights> light_position;
+		std::array<std::array<float, 4>, max_lights> light_color;
+		std::array<std::array<float, 4>, max_lights> light_direction; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
+		std::array<vector4, max_views> projection; // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
 		vector4 dither; // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
-		vector4 clip_planes[max_views][6]; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
+		std::array<std::array<vector4, 6>, max_views> clip_planes; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
 		vector4 time; // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
 		vector4 views; // x: how many views each draw goes to (at least 1).
-		vector4 viewport[max_views]; // The size of the viewport in pixels (x, y), for lines wider than a pixel (SetEntityLineWidth).
+		std::array<vector4, max_views> viewport; // The size of the viewport in pixels (x, y), for lines wider than a pixel (SetEntityLineWidth).
 	};
 
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
 	// Per-entity values, pushed to the vertex shader.
 	struct entity_push {
-		vector4 model[3]; // Rows of the model matrix.
+		std::array<vector4, 3> model; // Rows of the model matrix.
 		vector4 material;
 		vector4 params;
 		vector4 uv; // Scale and offset of the texture coordinates.
@@ -176,7 +177,7 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		static constexpr uint32_t spare_count = frame_slots; // With the one in use: one for each frame that can be on its way to the GPU.
-		spare_vertices spares[spare_count];
+		std::array<spare_vertices, spare_count> spares;
 
 		// The lines of a surface of lines as quads, for when they are drawn wider than a pixel (SetEntityLineWidth): made the first time,
 		// and again when the buffers above were filled with other vertices since (see wide_shape in scene/render/surface_gpu.cpp).
@@ -333,10 +334,10 @@ namespace blitzllvm::runtime::gfx {
 	// The 6 planes of what a camera sees, one component of 4 planes per register (planes 0-3, then 4 and 5 with two lanes that
 	// are not used), so that a point is tested against all of them with a few packed multiplies and adds.
 	struct plane_lanes {
-		blitzllvm::float4 x[2];
-		blitzllvm::float4 y[2];
-		blitzllvm::float4 z[2];
-		blitzllvm::float4 w[2];
+		std::array<blitzllvm::float4, 2> x;
+		std::array<blitzllvm::float4, 2> y;
+		std::array<blitzllvm::float4, 2> z;
+		std::array<blitzllvm::float4, 2> w;
 	};
 
 	struct mesh_collector {

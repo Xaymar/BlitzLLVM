@@ -9,6 +9,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <math.h>
 #include <stdint.h>
@@ -123,9 +124,9 @@ namespace blitzllvm::runtime::physics::simulation {
 
 	[[noreturn]]
 	static void die(const char* what, const char* message) {
-		char text[256];
-		snprintf(text, sizeof(text), "%s: %s", what, message);
-		bb_runtime_error(text);
+		std::array<char, 256> text;
+		snprintf(text.data(), sizeof(text), "%s: %s", what, message);
+		bb_runtime_error(text.data());
 		exit(1);
 	}
 
@@ -358,13 +359,8 @@ namespace blitzllvm::runtime::physics::simulation {
 				out.push_back({all[best]->x * scale[0], all[best]->y * scale[1], all[best]->z * scale[2]});
 			}
 		};
-		const vector3 axes[6] = {
-			{ 1,  0,  0},
-            {-1,  0,  0},
-            { 0,  1,  0},
-            { 0, -1,  0},
-            { 0,  0,  1},
-            { 0,  0, -1}
+		const std::array<vector3, 6> axes = {
+			{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}
 		};
 		for (auto const & a : axes) {
 			take(a[0], a[1], a[2]);

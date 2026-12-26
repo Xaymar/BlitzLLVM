@@ -13,6 +13,7 @@
 
 // Reading and writing pixels, and copying them between buffers.
 
+#include <array>
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "kernels/functions.hpp"
@@ -22,7 +23,7 @@ extern "C" int32_t bb_is_debug(void);
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx {
-	static locked_buffer locked[8];
+	static std::array<locked_buffer, 8> locked;
 
 	static locked_buffer* find_lock(int32_t buffer) {
 		for (locked_buffer& l : locked) {
@@ -90,7 +91,7 @@ namespace blitzllvm::runtime::gfx {
 
 	static uint64_t raw_to_canonical(blitzllvm::runtime::rhi::format format, const uint8_t* p) {
 		if (is_ex_format(format)) {
-			float f[4];
+			std::array<float, 4> f;
 			texel_to_float4(format, p, f);
 			return make_canonical(float_to_unorm16(f[3]), float_to_unorm16(f[0]), float_to_unorm16(f[1]), float_to_unorm16(f[2]));
 		}
@@ -100,8 +101,8 @@ namespace blitzllvm::runtime::gfx {
 			return make_canonical(static_cast<uint64_t>(v >> 30) * 21845, widen10(v & 1023), widen10((v >> 10) & 1023), widen10((v >> 20) & 1023));
 		}
 		if (format == blitzllvm::runtime::rhi::format::rgba16f) {
-			uint16_t w[4];
-			memcpy(w, p, 8);
+			std::array<uint16_t, 4> w;
+			memcpy(w.data(), p, 8);
 			return make_canonical(half_to_unorm16(w[3]), half_to_unorm16(w[0]), half_to_unorm16(w[1]), half_to_unorm16(w[2]));
 		}
 		return make_canonical(static_cast<uint64_t>(p[3]) * 257, static_cast<uint64_t>(p[0]) * 257, static_cast<uint64_t>(p[1]) * 257, static_cast<uint64_t>(p[2]) * 257);
@@ -109,14 +110,14 @@ namespace blitzllvm::runtime::gfx {
 
 	static void canonical_to_raw(blitzllvm::runtime::rhi::format format, uint8_t* p, uint64_t c) {
 		if (is_ex_format(format)) {
-			const float f[4] = {static_cast<float>((c >> 32) & 0xFFFF) / 65535.0f, static_cast<float>((c >> 16) & 0xFFFF) / 65535.0f, static_cast<float>(c & 0xFFFF) / 65535.0f, static_cast<float>((c >> 48) & 0xFFFF) / 65535.0f};
+			const std::array<float, 4> f = {static_cast<float>((c >> 32) & 0xFFFF) / 65535.0f, static_cast<float>((c >> 16) & 0xFFFF) / 65535.0f, static_cast<float>(c & 0xFFFF) / 65535.0f, static_cast<float>((c >> 48) & 0xFFFF) / 65535.0f};
 			float4_to_texel(format, f, p);
 		} else if (format == blitzllvm::runtime::rhi::format::a2bgr10) {
 			uint32_t v = narrow(c, 32, 1023) | (narrow(c, 16, 1023) << 10) | (narrow(c, 0, 1023) << 20) | (narrow(c, 48, 3) << 30);
 			memcpy(p, &v, 4);
 		} else if (format == blitzllvm::runtime::rhi::format::rgba16f) {
-			uint16_t w[4] = {unorm16_to_half(static_cast<uint16_t>(c >> 32)), unorm16_to_half(static_cast<uint16_t>(c >> 16)), unorm16_to_half(static_cast<uint16_t>(c)), unorm16_to_half(static_cast<uint16_t>(c >> 48))};
-			memcpy(p, w, 8);
+			std::array<uint16_t, 4> w = {unorm16_to_half(static_cast<uint16_t>(c >> 32)), unorm16_to_half(static_cast<uint16_t>(c >> 16)), unorm16_to_half(static_cast<uint16_t>(c)), unorm16_to_half(static_cast<uint16_t>(c >> 48))};
+			memcpy(p, w.data(), 8);
 		} else {
 			p[0] = static_cast<uint8_t>(narrow(c, 32, 255));
 			p[1] = static_cast<uint8_t>(narrow(c, 16, 255));
@@ -188,10 +189,10 @@ extern "C" {
 				bb_runtime_error("LockBuffer: out of memory.");
 			}
 			if (!buffer_has_alpha(buffer)) {
-				uint8_t black[16];
-				canonical_to_raw(slot->format, black, canonical_opaque);
+				std::array<uint8_t, 16> black;
+				canonical_to_raw(slot->format, black.data(), canonical_opaque);
 				for (size_t i = 0; i < count; i++) {
-					memcpy(slot->pixels + i * bytes, black, bytes);
+					memcpy(slot->pixels + i * bytes, black.data(), bytes);
 				}
 			}
 			slot->changed = true;
@@ -274,9 +275,9 @@ extern "C" {
 	// Gives 0 for the ones that return a pixel.
 	static int32_t fast_without_lock(const char* command) {
 		if (__builtin_expect(bb_is_debug() != 0, 0)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the buffer has to be locked with LockBuffer.", command);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the buffer has to be locked with LockBuffer.", command);
+			bb_runtime_error(message.data());
 		}
 		return 0;
 	}
@@ -327,9 +328,9 @@ extern "C" {
 		}
 		flush();
 		blitzllvm::runtime::rhi::format format = is_deep(target.image->format) ? target.image->format : blitzllvm::runtime::rhi::format::rgba8;
-		uint8_t pixel[16];
-		canonical_to_raw(format, pixel, canonical);
-		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
+		std::array<uint8_t, 16> pixel;
+		canonical_to_raw(format, pixel.data(), canonical);
+		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel.data(), is_deep(format), true, target.layer, target.level);
 	}
 
 	// The pixel of a locked buffer, for ReadPixelFast.
@@ -423,12 +424,12 @@ extern "C" {
 					return;
 				}
 				flush();
-				uint8_t pixel[4];
-				unpack_pixel(argb, pixel);
+				std::array<uint8_t, 4> pixel;
+				unpack_pixel(argb, pixel.data());
 				if (!buffer_has_alpha(buffer)) {
 					pixel[3] = 255;
 				}
-				write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, false, true, target.layer, target.level);
+				write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel.data(), false, true, target.layer, target.level);
 				return;
 			}
 			if (!target.image) {
@@ -444,15 +445,15 @@ extern "C" {
 	// the pixel (R in the lowest bits), and the channels are half precision floats: for the depth 64 exactly what is stored, for the other depths the
 	// value from 0 to 1 that the stored bits mean. WritePixel64 and WritePixelFast64 take the channels, which are clamped to 0 to 1 for the depths
 	// that are not made of floats.
-	static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, uint8_t (&raw)[16], blitzllvm::runtime::rhi::format& format) {
-		memset(raw, 0, sizeof(raw));
+	static bool fetch_raw(int32_t x, int32_t y, int32_t buffer, std::array<uint8_t, 16>& raw, blitzllvm::runtime::rhi::format& format) {
+		memset(raw.data(), 0, sizeof(raw));
 		buffer = buffer_or_current(buffer);
 		if (locked_buffer* l = find_lock(buffer)) {
 			format = l->format;
 			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
 				return false;
 			}
-			memcpy(raw, l->pixels + (static_cast<size_t>(y) * static_cast<size_t>(l->region.area.w) + static_cast<size_t>(x)) * pixel_bytes(format), pixel_bytes(format));
+			memcpy(raw.data(), l->pixels + (static_cast<size_t>(y) * static_cast<size_t>(l->region.area.w) + static_cast<size_t>(x)) * pixel_bytes(format), pixel_bytes(format));
 			return true;
 		}
 		target_ref target = resolve_target(buffer);
@@ -465,21 +466,21 @@ extern "C" {
 		}
 		flush();
 		uint8_t* pixel = read_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, is_deep(format), target.layer, target.level);
-		memcpy(raw, pixel, pixel_bytes(format));
+		memcpy(raw.data(), pixel, pixel_bytes(format));
 		bb_free(pixel);
 		return true;
 	}
 
-	static void raw_to_halves(blitzllvm::runtime::rhi::format format, const uint8_t* raw, uint16_t (&halves)[4]) {
+	static void raw_to_halves(blitzllvm::runtime::rhi::format format, const uint8_t* raw, std::array<uint16_t, 4>& halves) {
 		if (format == blitzllvm::runtime::rhi::format::rgba16f) {
-			memcpy(halves, raw, 8);
+			memcpy(halves.data(), raw, 8);
 			return;
 		}
 		if (is_ex_format(format) && is_float_format(format)) {
 			// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
-			float f[4];
+			std::array<float, 4> f;
 			texel_to_float4(format, raw, f);
-			for (int32_t c = 0; c < 4; c++) {
+			for (uint32_t c = 0; c < 4; c++) {
 				halves[c] = bb_float_to_half(f[c]);
 			}
 			return;
@@ -491,13 +492,13 @@ extern "C" {
 		halves[3] = unorm16_to_half(static_cast<uint16_t>(canonical >> 48));
 	}
 
-	static void halves_to_raw(blitzllvm::runtime::rhi::format format, uint8_t* raw, const uint16_t (&halves)[4]) {
+	static void halves_to_raw(blitzllvm::runtime::rhi::format format, uint8_t* raw, const std::array<uint16_t, 4>& halves) {
 		if (format == blitzllvm::runtime::rhi::format::rgba16f) {
-			memcpy(raw, halves, 8);
+			memcpy(raw, halves.data(), 8);
 			return;
 		}
 		if (is_ex_format(format) && is_float_format(format)) {
-			const float f[4] = {bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3])};
+			const std::array<float, 4> f = {bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3])};
 			float4_to_texel(format, f, raw);
 			return;
 		}
@@ -505,7 +506,7 @@ extern "C" {
 		canonical_to_raw(format, raw, canonical);
 	}
 
-	static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves)[4]) {
+	static void store_halves(int32_t x, int32_t y, int32_t buffer, std::array<uint16_t, 4>& halves) {
 		buffer = buffer_or_current(buffer);
 		if (!buffer_has_alpha(buffer)) {
 			halves[3] = blitzllvm::runtime::half_one;
@@ -524,19 +525,19 @@ extern "C" {
 		}
 		flush();
 		blitzllvm::runtime::rhi::format format = is_deep(target.image->format) ? target.image->format : blitzllvm::runtime::rhi::format::rgba8;
-		uint8_t pixel[16];
-		halves_to_raw(format, pixel, halves);
-		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel, is_deep(format), true, target.layer, target.level);
+		std::array<uint8_t, 16> pixel;
+		halves_to_raw(format, pixel.data(), halves);
+		write_pixels(*target.image, target.area.x + x, target.area.y + y, 1, 1, pixel.data(), is_deep(format), true, target.layer, target.level);
 	}
 
 	static int64_t read_halves(int32_t x, int32_t y, int32_t buffer, uint16_t* red, uint16_t* green, uint16_t* blue, uint16_t* alpha) {
-		uint8_t raw[16];
+		std::array<uint8_t, 16> raw;
 		blitzllvm::runtime::rhi::format format;
 		if (!fetch_raw(x, y, buffer, raw, format)) {
 			return 0;
 		}
-		uint16_t halves[4];
-		raw_to_halves(format, raw, halves);
+		std::array<uint16_t, 4> halves;
+		raw_to_halves(format, raw.data(), halves);
 		if (red) {
 			*red = halves[0];
 		}
@@ -551,7 +552,7 @@ extern "C" {
 		}
 		int64_t value;
 		// The formats of CreateTexture with a format give the four channels as half floats, as a buffer with the depth 64 stores them.
-		memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves) : static_cast<const void*>(raw), sizeof(value));
+		memcpy(&value, is_ex_format(format) ? static_cast<const void*>(halves.data()) : static_cast<const void*>(raw.data()), sizeof(value));
 		return value;
 	}
 
@@ -564,7 +565,7 @@ extern "C" {
 
 	void bb_write_pixel64(int32_t x, int32_t y, int32_t buffer, uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
 		if (usable(buffer)) {
-			uint16_t halves[4] = {static_cast<uint16_t>(red), static_cast<uint16_t>(green), static_cast<uint16_t>(blue), static_cast<uint16_t>(alpha)};
+			std::array<uint16_t, 4> halves = {static_cast<uint16_t>(red), static_cast<uint16_t>(green), static_cast<uint16_t>(blue), static_cast<uint16_t>(alpha)};
 			store_halves(x, y, buffer, halves);
 		}
 	}
@@ -587,17 +588,17 @@ extern "C" {
 			fast_without_lock("WritePixelFast64");
 			return;
 		}
-		uint16_t halves[4] = {static_cast<uint16_t>(red), static_cast<uint16_t>(green), static_cast<uint16_t>(blue), static_cast<uint16_t>(alpha)};
+		std::array<uint16_t, 4> halves = {static_cast<uint16_t>(red), static_cast<uint16_t>(green), static_cast<uint16_t>(blue), static_cast<uint16_t>(alpha)};
 		store_halves(x, y, buffer, halves);
 	}
 
 	// Through half floats, which keeps everything that a buffer with the depth 64 has (values above 1 included) and what any depth can show.
 	static void copy_one_pixel(int32_t sx, int32_t sy, int32_t source, int32_t dx, int32_t dy, int32_t destination) {
-		uint8_t raw[16];
+		std::array<uint8_t, 16> raw;
 		blitzllvm::runtime::rhi::format format;
 		if (fetch_raw(sx, sy, source, raw, format)) {
-			uint16_t halves[4];
-			raw_to_halves(format, raw, halves);
+			std::array<uint16_t, 4> halves;
+			raw_to_halves(format, raw.data(), halves);
 			store_halves(dx, dy, destination, halves);
 		}
 	}
@@ -842,10 +843,10 @@ extern "C" {
 		if (!l) {
 			bb_runtime_error("Buffer is not locked");
 		}
-		static const blitzllvm::runtime::rhi::format locked_format_codes[] = {blitzllvm::runtime::rhi::format::rgba32f, blitzllvm::runtime::rhi::format::rg32f, blitzllvm::runtime::rhi::format::r32f, blitzllvm::runtime::rhi::format::rg16f, blitzllvm::runtime::rhi::format::r16f, blitzllvm::runtime::rhi::format::rg16, blitzllvm::runtime::rhi::format::r16, blitzllvm::runtime::rhi::format::rg8, blitzllvm::runtime::rhi::format::r8, blitzllvm::runtime::rhi::format::rgba16};
-		for (int32_t i = 0; i < static_cast<int32_t>(sizeof(locked_format_codes) / sizeof(locked_format_codes[0])); i++) {
+		static const auto locked_format_codes = std::to_array<blitzllvm::runtime::rhi::format>({blitzllvm::runtime::rhi::format::rgba32f, blitzllvm::runtime::rhi::format::rg32f, blitzllvm::runtime::rhi::format::r32f, blitzllvm::runtime::rhi::format::rg16f, blitzllvm::runtime::rhi::format::r16f, blitzllvm::runtime::rhi::format::rg16, blitzllvm::runtime::rhi::format::r16, blitzllvm::runtime::rhi::format::rg8, blitzllvm::runtime::rhi::format::r8, blitzllvm::runtime::rhi::format::rgba16});
+		for (uint32_t i = 0; i < locked_format_codes.size(); i++) {
 			if (l->format == locked_format_codes[i]) {
-				return 7 + i;
+				return 7 + static_cast<int32_t>(i);
 			}
 		}
 		return l->format == blitzllvm::runtime::rhi::format::a2bgr10 ? 5 : (l->format == blitzllvm::runtime::rhi::format::rgba16f ? 6 : 4);

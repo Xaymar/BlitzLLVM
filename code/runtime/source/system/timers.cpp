@@ -16,6 +16,7 @@
 #include <SDL3/SDL_atomic.h>
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_timer.h>
+#include <array>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -85,9 +86,9 @@ extern "C" {
 	static bb_timer* bb_timer_get(int32_t handle, const char* what) {
 		// 0 and negative handles wrap past every slot.
 		if ((static_cast<uint32_t>(handle) - 1u >= bb_timer_count - 1u) || !bb_timers[static_cast<uint32_t>(handle)].used) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the timer does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the timer does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return &bb_timers[static_cast<uint32_t>(handle)];
 	}

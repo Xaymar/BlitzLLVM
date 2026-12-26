@@ -15,6 +15,7 @@
 // the time: the graphics drivers are the GPUs, and the modes are the ones of the display.
 
 #include <algorithm>
+#include <array>
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
@@ -67,7 +68,7 @@ namespace blitzllvm::runtime::gfx::info {
 			}
 		}
 		if (modes.size == 0) {
-			static const int32_t sizes[][2] = {
+			static const auto sizes = std::to_array<std::array<int32_t, 2>>({
 				{ 640,  480},
                 { 800,  600},
                 {1024,  768},
@@ -87,7 +88,7 @@ namespace blitzllvm::runtime::gfx::info {
                 {1920, 1200},
                 {2560, 1440},
                 {3840, 2160}
-			};
+			});
 			for (const auto& size : sizes) {
 				add_mode(size[0], size[1], 32);
 			}
@@ -97,9 +98,9 @@ namespace blitzllvm::runtime::gfx::info {
 	static mode& mode_at(int32_t index, const char* what) {
 		list_modes();
 		if ((index < 1) || (static_cast<uint32_t>(index) > modes.size)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the graphics mode does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the graphics mode does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return modes[static_cast<uint32_t>(index) - 1];
 	}
@@ -113,9 +114,9 @@ namespace blitzllvm::runtime::gfx::info {
 	static void need_driver(int32_t driver, const char* what) {
 		list_drivers();
 		if ((driver < 1) || (static_cast<uint32_t>(driver) > gpu_total)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the graphics driver does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the graphics driver does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 	}
 
@@ -149,7 +150,7 @@ extern "C" {
 
 	const char* bb_gfx_driver_name(int32_t driver) {
 		need_driver(driver, "GfxDriverName");
-		const char* name = gpus[driver - 1].name;
+		const char* name = gpus[static_cast<uint32_t>(driver - 1)].name.data();
 		return bb_copy(name, strlen(name));
 	}
 
@@ -178,7 +179,7 @@ extern "C" {
 	// A driver can draw 3D if it does Vulkan 1.3 with a queue that draws, which a GPU of the last years does.
 	int32_t bb_gfx_driver_3d(int32_t driver) {
 		need_driver(driver, "GfxDriver3D");
-		return gpus[driver - 1].usable ? 1 : 0;
+		return gpus[static_cast<uint32_t>(driver - 1)].usable ? 1 : 0;
 	}
 
 	// 100 is what the original says for a driver with hardware transform and lighting, which a GPU always has. It says 110

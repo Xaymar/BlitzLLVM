@@ -16,6 +16,7 @@
 
 #include "models/build.hpp"
 #include <algorithm>
+#include <array>
 #include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
@@ -70,7 +71,7 @@ namespace blitzllvm::runtime::models {
 		char* path = static_cast<char*>(bb_malloc(dir_length + strlen(name) + 2));
 		// The filters of TextureFilter look at the name that the model has for it.
 		int32_t flags = bb_filter_texture_flags(t.name, t.flags ? t.flags : 1);
-		const char* candidates[2] = {plain, base};
+		std::array<const char*, 2> candidates = {plain, base};
 		for (const char* candidate : candidates) {
 			sprintf(path, "%s%s", m.directory, candidate);
 			if (file_exists(path)) {
@@ -403,7 +404,7 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// Surfaces, and which bones pull on them.
-		buffer<surface*> made[1];
+		std::array<buffer<surface*>, 1> made;
 		(void)made;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];

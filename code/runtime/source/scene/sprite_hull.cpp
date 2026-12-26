@@ -14,6 +14,7 @@
 // The shape that a sprite is drawn with: not the whole square, but the part of it that a texture is visible in.
 
 #include <algorithm>
+#include <array>
 #include <vector>
 #include "graphics/internal.hpp"
 #include "scene/internal.hpp"
@@ -67,8 +68,8 @@ namespace blitzllvm::runtime::gfx {
 		const bool masked = (flags & TEXTURE_MASKED) != 0;
 
 		// The extent along x, y, x + y and x - y of the pixels that can be seen, in the coordinates of the sprite: -1 to 1, y up.
-		float lo[4] = {1e9f, 1e9f, 1e9f, 1e9f};
-		float hi[4] = {-1e9f, -1e9f, -1e9f, -1e9f};
+		std::array<float, 4> lo = {1e9f, 1e9f, 1e9f, 1e9f};
+		std::array<float, 4> hi = {-1e9f, -1e9f, -1e9f, -1e9f};
 		bool any = false;
 		for (int32_t j = 0; j < height; j++) {
 			const uint8_t* row = rgba + static_cast<size_t>(j) * pitch * 4;
@@ -93,8 +94,8 @@ namespace blitzllvm::runtime::gfx {
 			any = true;
 			for (int32_t i : {first, last}) {
 				float x = 2.0f * (static_cast<float>(i) + 0.5f) / static_cast<float>(width) - 1.0f;
-				float v[4] = {x, y, x + y, x - y};
-				for (int32_t k = 0; k < 4; k++) {
+				std::array<float, 4> v = {x, y, x + y, x - y};
+				for (uint32_t k = 0; k < 4; k++) {
 					lo[k] = std::min(lo[k], v[k]);
 					hi[k] = std::max(hi[k], v[k]);
 				}
@@ -164,7 +165,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		if (!hull.geometry) {
 			blitzllvm::runtime::surface* s = new blitzllvm::runtime::surface();
-			for (int32_t i = 0; i < hull.count; i++) {
+			for (uint32_t i = 0; i < static_cast<uint32_t>(hull.count); i++) {
 				float x = hull.point[i][0];
 				float y = hull.point[i][1];
 				blitzllvm::runtime::scene::add_vertex(s, x, y, 0, 0, 0, -1, (x + 1) / 2, 1 - (y + 1) / 2);

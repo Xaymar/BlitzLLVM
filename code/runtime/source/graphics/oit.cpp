@@ -16,6 +16,7 @@
 // three on it (first alpha, then multiply, then add). The result is approximate: it is what many layers on top of each other
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
+#include <array>
 #include <map>
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
@@ -33,23 +34,27 @@ namespace blitzllvm::runtime::gfx::oit {
 		gpu_image slot_weight;
 		// The depth peeling: the color of a layer, and the depths of the layer and of the one before it.
 		gpu_image peel_color;
-		gpu_image peel_depth[2];
-		blitzllvm::runtime::rhi::image_state peel_depth_layout[2] = {blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::undefined};
-		blitzllvm::runtime::rhi::binding_group peel_depth_set[2] = {};
+		std::array<gpu_image, 2> peel_depth;
+		std::array<blitzllvm::runtime::rhi::image_state, 2> peel_depth_layout = {
+			{blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::undefined}
+		};
+		std::array<blitzllvm::runtime::rhi::binding_group, 2> peel_depth_set = {};
 		blitzllvm::runtime::rhi::image_state slot_depth_layout = blitzllvm::runtime::rhi::image_state::undefined;
-		gpu_image images[5]; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
+		std::array<gpu_image, 5> images; // Sums of alpha, what remains of the light (or the optical depth, moment based), product of multiplied colors, sum of added colors, moments.
 		blitzllvm::runtime::rhi::binding_group set;
 		uint32_t width = 0;
 		uint32_t height = 0;
 	};
 
 	static constexpr uint32_t max_sizes = 4;
-	static image_set cache[max_sizes];
+	static std::array<image_set, max_sizes> cache;
 	static blitzllvm::runtime::rhi::pipeline_layout layout;
 	static std::map<blitzllvm::runtime::rhi::format, blitzllvm::runtime::rhi::pipeline[7]> composites;
 	static blitzllvm::runtime::rhi::pipeline_layout layout3d_moments;
 
-	static constexpr blitzllvm::runtime::rhi::format formats[5] = {blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::r32f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba32f};
+	static constexpr std::array<blitzllvm::runtime::rhi::format, 5> formats = {
+		{blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::r32f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba16f, blitzllvm::runtime::rhi::format::rgba32f}
+	};
 
 	// The layout of the passes over the picture: they read the group of the sums.
 	static void create_set_layout() {
@@ -87,7 +92,7 @@ namespace blitzllvm::runtime::gfx::oit {
 			if (asked == 5) {
 				entry.peel_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f);
 				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, (entry.peel_color.view), g.sampler_point_clamp);
-				for (int32_t i = 0; i < 2; i++) {
+				for (uint32_t i = 0; i < 2; i++) {
 					entry.peel_depth[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
 					entry.peel_depth_set[i] = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::texture);
 					blitzllvm::runtime::rhi::set_group_image(entry.peel_depth_set[i], 0, (entry.peel_depth[i].view), g.sampler_clamp, true);
@@ -111,9 +116,9 @@ namespace blitzllvm::runtime::gfx::oit {
 		blitzllvm::runtime::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
 		const bool eight = (oit_slots() == 8);
 		// The shader of each mode: the four composites, the resolve of the slots, a layer of depth peeling and the accumulated layers.
-		const char* files[7] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs"};
-		const char* defines[7] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n"};
-		for (int32_t mode = 0; mode < 7; mode++) {
+		std::array<const char*, 7> files = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs", "oit_layer.bbs"};
+		std::array<const char*, 7> defines = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_MODE 3\n", eight ? "#define BB_SLOTS 8\n" : "#define BB_SLOTS 4\n", "#define BB_BINDING 5\n", "#define BB_BINDING 0\n"};
+		for (uint32_t mode = 0; mode < 7; mode++) {
 			if (((mode == 4) && !oit_slots()) || ((mode >= 5) && !oit_peel())) {
 				continue;
 			}
@@ -172,9 +177,9 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		if (all) {
-			static const char* const files[5] = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs"};
-			static const char* const defines[5] = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n"};
-			for (int32_t i = 0; i < 5; i++) {
+			static const std::array<const char*, 5> files = {"oit_composite.bbs", "oit_composite.bbs", "oit_composite.bbs", "oit_resolve.bbs", "oit_layer.bbs"};
+			static const std::array<const char*, 5> defines = {"#define BB_MODE 0\n", "#define BB_MODE 1\n", "#define BB_MODE 2\n", "#define BB_SLOTS 8\n", "#define BB_BINDING 5\n"};
+			for (uint32_t i = 0; i < 5; i++) {
 				destroy_shader(create_shader_source(files[i], 'f', defines[i]));
 			}
 			destroy_shader(create_shader_source("oit_composite.bbs", 'f', "#define BB_MODE 3\n"));
@@ -211,7 +216,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The pass of the alpha-blended things for the slots: multisampled color (cleared to nothing) and depth (cleared to the far plane, which is 0).
-	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment color[2], blitzllvm::runtime::rhi::pass_attachment* depth) {
+	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* color, blitzllvm::runtime::rhi::pass_attachment* depth) {
 		image_set& entry = images_for(width, height);
 		color_attachment(color[0], entry.slot_color, 0, 0, 0, 0);
 		color_attachment(color[1], entry.slot_weight, 0, 0, 0, 0);
@@ -326,7 +331,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Starts the pass of the blended things: the images are cleared to what no blended thing changes (nothing summed, all light
 	// remains, nothing multiplied) and become the color attachments, with the depth of the scene to test against.
-	void oit_attachments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]) {
+	void oit_attachments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[1], 1, 1, 1, 1);
@@ -335,7 +340,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The first pass of the moment based kind: the optical depth and the moments, both start at 0.
-	void oit_attachments_moments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[2]) {
+	void oit_attachments_moments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[1], 0, 0, 0, 0);
 		color_attachment(out[1], entry.images[4], 0, 0, 0, 0);
@@ -348,7 +353,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The second pass of the moment based kind: what the layers add up to, and the multiplied and added colors. The image of the optical depth is not an attachment.
-	void oit_attachments_color(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]) {
+	void oit_attachments_color(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out) {
 		image_set& entry = images_for(width, height);
 		color_attachment(out[0], entry.images[0], 0, 0, 0, 0);
 		out[1] = blitzllvm::runtime::rhi::pass_attachment(); // Not an attachment: no view.

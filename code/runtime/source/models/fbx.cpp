@@ -11,6 +11,7 @@
 // the animations of a glTF file.
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <math.h>
 #include <string.h>
@@ -97,7 +98,7 @@ namespace blitzllvm::runtime::models {
 
 		struct sample {
 			float frame;
-			float v[4];
+			std::array<float, 4> v;
 		};
 
 		struct pending_skin {
@@ -250,8 +251,8 @@ namespace blitzllvm::runtime::models {
 					}
 					uint32_t triangles = ufbx_triangulate_face(corners.data(), corners.size(), &mesh, face);
 					for (uint32_t t = 0; t < triangles; t++) {
-						uint32_t made[3];
-						for (int32_t k = 0; k < 3; k++) {
+						std::array<uint32_t, 3> made;
+						for (uint32_t k = 0; k < 3; k++) {
 							uint32_t ix = corners[t * 3 + static_cast<uint32_t>(k)];
 							vertex_key key = {
 								mesh.vertex_position.indices.data[ix], mesh.vertex_normal.exists ? mesh.vertex_normal.indices.data[ix] : none, mesh.vertex_uv.exists ? mesh.vertex_uv.indices.data[ix] : none, (uv2 && uv2->exists) ? uv2->indices.data[ix] : none, colored ? mesh.vertex_color.indices.data[ix] : none,
@@ -283,8 +284,8 @@ namespace blitzllvm::runtime::models {
 								v.pos = transform_point(to_world, v.pos);
 								v.normal = transform_direction(to_world, v.normal);
 								// Up to eight joints, the heaviest, made to add up to 1.
-								float w[8] = {};
-								int32_t j[8] = {};
+								std::array<float, 8> w = {};
+								std::array<int32_t, 8> j = {};
 								uint32_t vertex = mesh.vertex_indices.data[ix];
 								if (vertex < skin->vertices.count) {
 									ufbx_skin_vertex sv = skin->vertices.data[vertex];
@@ -292,8 +293,8 @@ namespace blitzllvm::runtime::models {
 										ufbx_skin_weight sw = skin->weights.data[sv.weight_begin + i];
 										float weight = static_cast<float>(sw.weight);
 										// Keep the eight heaviest: replace the lightest one if this is heavier.
-										int32_t lightest = 0;
-										for (int32_t s = 1; s < 8; s++) {
+										uint32_t lightest = 0;
+										for (uint32_t s = 1; s < 8; s++) {
 											if (w[s] < w[lightest])
 												lightest = s;
 										}
@@ -306,7 +307,7 @@ namespace blitzllvm::runtime::models {
 								float sum = 0;
 								for (float x : w)
 									sum += x;
-								for (int32_t s = 0; s < 8; s++) {
+								for (uint32_t s = 0; s < 8; s++) {
 									n.skin_joint.push(j[s]);
 									n.skin_weight.push(sum > 1e-12f ? w[s] / sum : 0.0f);
 								}
@@ -554,11 +555,11 @@ namespace blitzllvm::runtime::models {
 								}
 								sample rest = {};
 								if (path == 0)
-									memcpy(rest.v, node.pos.data(), sizeof(node.pos));
+									memcpy(rest.v.data(), node.pos.data(), sizeof(node.pos));
 								if (path == 1)
-									memcpy(rest.v, node.rot.data(), sizeof(node.rot));
+									memcpy(rest.v.data(), node.rot.data(), sizeof(node.rot));
 								if (path == 2)
-									memcpy(rest.v, node.scale.data(), sizeof(node.scale));
+									memcpy(rest.v.data(), node.scale.data(), sizeof(node.scale));
 								rest.frame = list[a].start;
 								run.push_back(rest);
 								rest.frame = list[a].end;
@@ -568,7 +569,7 @@ namespace blitzllvm::runtime::models {
 									sample s = {};
 									s.frame = list[a].start + static_cast<float>(bn->rotation_keys.data[k].time) * frames_per_second;
 									quaternion q = rotation_in(bn->rotation_keys.data[k].value);
-									memcpy(s.v, q.data(), sizeof(q));
+									memcpy(s.v.data(), q.data(), sizeof(q));
 									run.push_back(s);
 								}
 							} else {
@@ -577,7 +578,7 @@ namespace blitzllvm::runtime::models {
 									sample s = {};
 									s.frame = list[a].start + static_cast<float>(list3.data[k].time) * frames_per_second;
 									vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3{static_cast<float>(list3.data[k].value.x), static_cast<float>(list3.data[k].value.y), static_cast<float>(list3.data[k].value.z)};
-									memcpy(s.v, v.data(), sizeof(v));
+									memcpy(s.v.data(), v.data(), sizeof(v));
 									run.push_back(s);
 								}
 							}
@@ -601,10 +602,10 @@ namespace blitzllvm::runtime::models {
 						}
 						for (size_t i = 0; (path == 1) && (i + 1 < keys.size()); i++) {
 							float dot = 0;
-							for (int32_t c = 0; c < 4; c++)
+							for (uint32_t c = 0; c < 4; c++)
 								dot += keys[i].v[c] * keys[i + 1].v[c];
 							if (dot < 0) {
-								for (int32_t c = 0; c < 4; c++)
+								for (uint32_t c = 0; c < 4; c++)
 									keys[i + 1].v[c] = -keys[i + 1].v[c];
 							}
 						}
@@ -612,12 +613,12 @@ namespace blitzllvm::runtime::models {
 							if (path == 1) {
 								key4 k;
 								k.frame = s.frame;
-								k.q = quaternion::from(s.v);
+								k.q = quaternion::from(s.v.data());
 								node.rot_keys.push(k);
 							} else {
 								key3 k;
 								k.frame = s.frame;
-								memcpy(k.v.data(), s.v, sizeof(k.v));
+								memcpy(k.v.data(), s.v.data(), sizeof(k.v));
 								(path == 0 ? node.pos_keys : node.scale_keys).push(k);
 							}
 						}

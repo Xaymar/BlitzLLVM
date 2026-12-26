@@ -13,6 +13,7 @@
 // What the files of the Vulkan backend share: Vulkan itself, its functions, the state of the device, and the helpers that
 // speak in Vulkan types. The shared graphics code does not include this.
 #pragma once
+#include <array>
 #include <atomic>
 #include <bit>
 #include <volk.h> // The Vulkan types, and the functions as pointers that volk loads (rhi/vulkan/volk_loader.c).
@@ -37,7 +38,7 @@ namespace blitzllvm::runtime::gfx {
 		VkDevice device = VK_NULL_HANDLE;
 		VmaAllocator allocator = VK_NULL_HANDLE; // Where all the memory of buffers and images comes from. Destroyed before the device.
 		VkQueue queue = VK_NULL_HANDLE; // queues[0]: the one of Graphics, the program's thread and the submission thread.
-		VkQueue queues[8] = {};
+		std::array<VkQueue, 8> queues = {};
 		VkPhysicalDeviceMemoryProperties memory = {};
 
 		VkCommandPool pool = VK_NULL_HANDLE;
@@ -56,12 +57,12 @@ namespace blitzllvm::runtime::gfx {
 
 	inline VkImageCreateInfo vk_create_info(const image_recipe& recipe) {
 		VkImageCreateInfo info;
-		memcpy(&info, recipe.native_info, sizeof(info));
+		memcpy(&info, recipe.native_info.data(), sizeof(info));
 		return info;
 	}
 
 	inline void set_vk_create_info(image_recipe& recipe, const VkImageCreateInfo& info) {
-		memcpy(recipe.native_info, &info, sizeof(info));
+		memcpy(recipe.native_info.data(), &info, sizeof(info));
 	}
 
 	inline VkComponentMapping vk_mapping(const image_recipe& recipe) {

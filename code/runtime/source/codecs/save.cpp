@@ -28,6 +28,7 @@
 #define STBIW_MALLOC(size) bb_malloc(size)
 #define STBIW_REALLOC(ptr, size) bb_realloc(ptr, size)
 #define STBIW_FREE(ptr) bb_free(ptr)
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <memory>
@@ -77,7 +78,7 @@ namespace blitzllvm::runtime::gfx {
 		static uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc = 0) {
 			// Made once and thread safe, as this is also called by the threads that save in the background.
 			static const struct crc_table {
-				uint32_t entry[256];
+				std::array<uint32_t, 256> entry;
 
 				crc_table() {
 					for (uint32_t i = 0; i < 256; i++) {
@@ -521,10 +522,10 @@ namespace blitzllvm::runtime::gfx {
 			info.alpha_bits = alpha ? 8 : 0;
 			info.num_extra_channels = alpha ? 1 : 0;
 			ok = ok && (set_info(enc, &info) == 0);
-			uint8_t color[256];
-			memset(color, 0, sizeof(color));
-			srgb(color, 0);
-			ok = ok && (set_color(enc, color) == 0);
+			std::array<uint8_t, 256> color;
+			memset(color.data(), 0, sizeof(color));
+			srgb(color.data(), 0);
+			ok = ok && (set_color(enc, color.data()) == 0);
 			void* frame = ok ? settings_create(enc, nullptr) : nullptr;
 			ok = ok && frame;
 			if (ok) {

@@ -34,6 +34,7 @@
 
 #define GL_GLEXT_PROTOTYPES 1
 #include <SDL3/SDL_opengl.h>
+#include <array>
 // windows.h, which the header above includes on Windows, has a macro of the name of an OpenGL function (glMemoryBarrier).
 #ifdef MemoryBarrier
 	#undef MemoryBarrier
@@ -133,7 +134,7 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		struct gl_group {
-			gl_slot slots[texture_layer_bindings];
+			std::array<gl_slot, texture_layer_bindings> slots;
 		};
 
 		// Where a program reads something of a group: the set and the place in it, and the texture unit or the binding of buffers it was given.
@@ -198,8 +199,8 @@ namespace blitzllvm::runtime::gfx {
 
 		struct framebuffer_entry {
 			GLuint id = 0;
-			GLuint textures[5] = {}; // Four colours and the depth.
-			uint32_t layers[5] = {}; // The layer, with the mip level from bit 24 up.
+			std::array<GLuint, 5> textures = {}; // Four colours and the depth.
+			std::array<uint32_t, 5> layers = {}; // The layer, with the mip level from bit 24 up.
 		};
 
 		struct unit_state {
@@ -226,9 +227,9 @@ namespace blitzllvm::runtime::gfx {
 			bool memory_ati = false;
 			uint64_t memory_total = 0;
 
-			GLuint vaos[4] = {}; // By vertex_layout.
-			GLuint vao_vertices[4] = {};
-			GLuint vao_indices[4] = {};
+			std::array<GLuint, 4> vaos = {}; // By vertex_layout.
+			std::array<GLuint, 4> vao_vertices = {};
+			std::array<GLuint, 4> vao_indices = {};
 			// Where the second set of texture coordinates is (see bind_vertex_buffer), as asked and as bound.
 			uint64_t vertex_second = 0;
 			uint64_t vao_second = 0;
@@ -236,19 +237,19 @@ namespace blitzllvm::runtime::gfx {
 			GLuint read_fbo = 0;
 			GLuint draw_fbo = 0;
 			GLuint push_buffer = 0;
-			uint8_t push_data[push_bytes] = {};
+			std::array<uint8_t, push_bytes> push_data = {};
 			bool push_dirty = true;
 
 			std::vector<framebuffer_entry> framebuffers;
-			unit_state units[unit_count];
+			std::array<unit_state, unit_count> units;
 
 			// What is bound.
 			const gl_pipeline* pipeline = nullptr;
 			const gl_pipeline* compute = nullptr;
 			GLuint program = 0;
-			gl_group* groups[5] = {};
-			uint32_t offsets[5] = {};
-			gl_group* compute_groups[5] = {};
+			std::array<gl_group*, 5> groups = {};
+			std::array<uint32_t, 5> offsets = {};
+			std::array<gl_group*, 5> compute_groups = {};
 			GLuint vertex_buffer = 0;
 			GLuint index_buffer = 0;
 			blitzllvm::runtime::rhi::cull_mode cull = blitzllvm::runtime::rhi::cull_mode::back;
@@ -262,8 +263,8 @@ namespace blitzllvm::runtime::gfx {
 			int32_rect_t scissor = {};
 			// The viewports and scissors of a draw to several views (set_viewports), x, y, w, h each; 1 otherwise (viewport 0 and scissor).
 			GLsizei view_count = 1;
-			GLfloat views[blitzllvm::runtime::gfx::max_views * 4] = {};
-			GLint view_rects[blitzllvm::runtime::gfx::max_views * 4] = {};
+			std::array<GLfloat, blitzllvm::runtime::gfx::max_views * 4> views = {};
+			std::array<GLint, blitzllvm::runtime::gfx::max_views * 4> view_rects = {};
 			bool pass_depth = false;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
 			blitzllvm::runtime::rhi::stencil_state stencil;
@@ -317,7 +318,7 @@ namespace blitzllvm::runtime::gfx {
 			uint32_t bytes; // Of a pixel, or of a block of 4 by 4 pixels for the compressed ones (type is 0 then).
 		};
 
-		static const format_info format_infos[] = {
+		static const auto format_infos = std::to_array<format_info>({
 			{     blitzllvm::runtime::rhi::format::rgba8,                               GL_RGBA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
             {blitzllvm::runtime::rhi::format::rgba8_srgb,                        GL_SRGB8_ALPHA8,            GL_RGBA,                  GL_UNSIGNED_BYTE,  4},
             {   blitzllvm::runtime::rhi::format::a2bgr10,                            GL_RGB10_A2,            GL_RGBA,    GL_UNSIGNED_INT_2_10_10_10_REV,  4},
@@ -350,7 +351,7 @@ namespace blitzllvm::runtime::gfx {
             {       blitzllvm::runtime::rhi::format::bc5,                 GL_COMPRESSED_RG_RGTC2,                  0,                                 0, 16},
             {       blitzllvm::runtime::rhi::format::bc7,          GL_COMPRESSED_RGBA_BPTC_UNORM,                  0,                                 0, 16},
             {  blitzllvm::runtime::rhi::format::bc7_srgb,    GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM,                  0,                                 0, 16},
-		};
+		});
 
 		static const format_info* info_of(blitzllvm::runtime::rhi::format format) {
 			for (const format_info& info : format_infos) {
@@ -454,12 +455,14 @@ namespace blitzllvm::runtime::gfx {
 				gl::Disable(GL_STENCIL_TEST);
 				return;
 			}
-			static const GLenum ops[8] = {GL_KEEP, GL_ZERO, GL_REPLACE, GL_INCR, GL_DECR, GL_INVERT, GL_INCR_WRAP, GL_DECR_WRAP};
+			static const std::array<GLenum, 8> ops = {
+				{GL_KEEP, GL_ZERO, GL_REPLACE, GL_INCR, GL_DECR, GL_INVERT, GL_INCR_WRAP, GL_DECR_WRAP}
+			};
 			gl::Enable(GL_STENCIL_TEST);
 			gl::StencilFuncSeparate(GL_FRONT, static_cast<GLenum>(GL_NEVER + static_cast<int32_t>(st.front.compare)), static_cast<GLint>(st.reference), st.read_mask);
 			gl::StencilFuncSeparate(GL_BACK, static_cast<GLenum>(GL_NEVER + static_cast<int32_t>(st.back.compare)), static_cast<GLint>(st.reference), st.read_mask);
-			gl::StencilOpSeparate(GL_FRONT, ops[static_cast<int32_t>(st.front.fail)], ops[static_cast<int32_t>(st.front.depth_fail)], ops[static_cast<int32_t>(st.front.pass)]);
-			gl::StencilOpSeparate(GL_BACK, ops[static_cast<int32_t>(st.back.fail)], ops[static_cast<int32_t>(st.back.depth_fail)], ops[static_cast<int32_t>(st.back.pass)]);
+			gl::StencilOpSeparate(GL_FRONT, ops[static_cast<uint32_t>(st.front.fail)], ops[static_cast<uint32_t>(st.front.depth_fail)], ops[static_cast<uint32_t>(st.front.pass)]);
+			gl::StencilOpSeparate(GL_BACK, ops[static_cast<uint32_t>(st.back.fail)], ops[static_cast<uint32_t>(st.back.depth_fail)], ops[static_cast<uint32_t>(st.back.pass)]);
 			gl::StencilMask(st.write_mask);
 		}
 
@@ -468,8 +471,8 @@ namespace blitzllvm::runtime::gfx {
 			gl::Enable(GL_SCISSOR_TEST);
 			gl::Scissor(glc.scissor.x, glc.scissor.y, glc.scissor.w, glc.scissor.h);
 			if (glc.view_count > 1) {
-				gl::ViewportArrayv(0, glc.view_count, glc.views);
-				gl::ScissorArrayv(0, glc.view_count, glc.view_rects);
+				gl::ViewportArrayv(0, glc.view_count, glc.views.data());
+				gl::ScissorArrayv(0, glc.view_count, glc.view_rects.data());
 			}
 			const gl_pipeline* pipeline = glc.pipeline;
 			if (!pipeline) {
@@ -480,14 +483,14 @@ namespace blitzllvm::runtime::gfx {
 				(pipeline->program && (i < pipeline->program->clip_distances) ? gl::Enable : gl::Disable)(static_cast<GLenum>(GL_CLIP_DISTANCE0 + i));
 			}
 			// In the order of blitzllvm::runtime::rhi::blend_factor and blitzllvm::runtime::rhi::blend_op.
-			static const GLenum factors[] = {GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR};
-			static const GLenum operations[] = {GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX};
+			static const auto factors = std::to_array<GLenum>({GL_ZERO, GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_COLOR, GL_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR});
+			static const auto operations = std::to_array<GLenum>({GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX});
 			for (uint32_t i = 0; i < desc.attachment_count; i++) {
 				const blitzllvm::runtime::rhi::blend_state& blend = desc.attachments[i].blend;
 				if (blend.enable) {
 					gl::Enablei(GL_BLEND, i);
-					gl::BlendFuncSeparatei(i, factors[static_cast<int32_t>(blend.src_color)], factors[static_cast<int32_t>(blend.dst_color)], factors[static_cast<int32_t>(blend.src_alpha)], factors[static_cast<int32_t>(blend.dst_alpha)]);
-					gl::BlendEquationSeparatei(i, operations[static_cast<int32_t>(blend.color_op)], operations[static_cast<int32_t>(blend.alpha_op)]);
+					gl::BlendFuncSeparatei(i, factors[static_cast<uint32_t>(blend.src_color)], factors[static_cast<uint32_t>(blend.dst_color)], factors[static_cast<uint32_t>(blend.src_alpha)], factors[static_cast<uint32_t>(blend.dst_alpha)]);
+					gl::BlendEquationSeparatei(i, operations[static_cast<uint32_t>(blend.color_op)], operations[static_cast<uint32_t>(blend.alpha_op)]);
 				} else {
 					gl::Disablei(GL_BLEND, i);
 				}
@@ -560,8 +563,8 @@ namespace blitzllvm::runtime::gfx {
 			// The constants go after the line of the version, before the shader sets the ones that nothing has set.
 			const char* rest = strchr(source.source, '\n');
 			std::string head(source.source, static_cast<size_t>(rest + 1 - source.source));
-			const char* parts[3] = {head.c_str(), defines.c_str(), rest + 1};
-			gl::ShaderSource(shader, 3, parts, nullptr);
+			std::array<const char*, 3> parts = {head.c_str(), defines.c_str(), rest + 1};
+			gl::ShaderSource(shader, 3, parts.data(), nullptr);
 			gl::CompileShader(shader);
 			GLint ok = 0;
 			gl::GetShaderiv(shader, GL_COMPILE_STATUS, &ok);
@@ -587,20 +590,20 @@ namespace blitzllvm::runtime::gfx {
 			gl::UseProgram(program.id);
 			glc.program = program.id;
 			GLint count = 0;
-			char name[128];
+			std::array<char, 128> name;
 			uint32_t set = 0;
 			uint32_t place = 0;
 			gl::GetProgramiv(program.id, GL_ACTIVE_UNIFORMS, &count);
 			for (GLint i = 0; i < count; i++) {
 				GLint size = 0;
 				GLenum type = 0;
-				gl::GetActiveUniform(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, &size, &type, name);
+				gl::GetActiveUniform(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, &size, &type, name.data());
 				bool sampler = (type == GL_SAMPLER_2D) || (type == GL_SAMPLER_2D_ARRAY) || (type == GL_SAMPLER_2D_MULTISAMPLE);
-				bool named = sscanf(name, "bb_t%u_%u_", &set, &place) == 2;
+				bool named = sscanf(name.data(), "bb_t%u_%u_", &set, &place) == 2;
 				if (!named && sampler) {
 					// A sampler of a shader of code/runtime/shaders has the unit of its set and binding (bb_opengl.h), which says where it is.
 					GLint unit = -1;
-					gl::GetUniformiv(program.id, gl::GetUniformLocation(program.id, name), &unit);
+					gl::GetUniformiv(program.id, gl::GetUniformLocation(program.id, name.data()), &unit);
 					named = blitzllvm::runtime::shader_text::place_of('t', unit, set, place);
 				}
 				if (named) {
@@ -609,22 +612,22 @@ namespace blitzllvm::runtime::gfx {
 					if (unit >= unit_count) {
 						fail("internal error: a shader samples more images than the OpenGL backend has units for.");
 					}
-					gl::Uniform1i(gl::GetUniformLocation(program.id, name), static_cast<GLint>(unit));
+					gl::Uniform1i(gl::GetUniformLocation(program.id, name.data()), static_cast<GLint>(unit));
 					program.textures.push_back({set, place, unit, target});
 				}
 			}
 			uint32_t point = 0;
 			gl::GetProgramiv(program.id, GL_ACTIVE_UNIFORM_BLOCKS, &count);
 			for (GLint i = 0; i < count; i++) {
-				gl::GetActiveUniformBlockName(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, name);
-				if (sscanf(name, "bb_u%u_%u_", &set, &place) == 2) {
+				gl::GetActiveUniformBlockName(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, name.data());
+				if (sscanf(name.data(), "bb_u%u_%u_", &set, &place) == 2) {
 					gl::UniformBlockBinding(program.id, static_cast<GLuint>(i), point);
 					program.uniforms.push_back({set, place, point++, 0});
 				}
 			}
 			for (GLint i = 0; i < count; i++) {
-				gl::GetActiveUniformBlockName(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, name);
-				if (strncmp(name, "bb_push_", 8) == 0) { // The blocks of all stages read the one buffer.
+				gl::GetActiveUniformBlockName(program.id, static_cast<GLuint>(i), sizeof(name), nullptr, name.data());
+				if (strncmp(name.data(), "bb_push_", 8) == 0) { // The blocks of all stages read the one buffer.
 					if (program.push_point < 0) {
 						program.push_point = static_cast<int32_t>(point++);
 					}
@@ -634,8 +637,8 @@ namespace blitzllvm::runtime::gfx {
 			point = 0;
 			gl::GetProgramInterfaceiv(program.id, GL_SHADER_STORAGE_BLOCK, GL_ACTIVE_RESOURCES, &count);
 			for (GLint i = 0; i < count; i++) {
-				gl::GetProgramResourceName(program.id, GL_SHADER_STORAGE_BLOCK, static_cast<GLuint>(i), sizeof(name), nullptr, name);
-				if (sscanf(name, "bb_b%u_%u_", &set, &place) == 2) {
+				gl::GetProgramResourceName(program.id, GL_SHADER_STORAGE_BLOCK, static_cast<GLuint>(i), sizeof(name), nullptr, name.data());
+				if (sscanf(name.data(), "bb_b%u_%u_", &set, &place) == 2) {
 					gl::ShaderStorageBlockBinding(program.id, static_cast<GLuint>(i), point);
 					program.storage.push_back({set, place, point++, 0});
 				}
@@ -645,19 +648,19 @@ namespace blitzllvm::runtime::gfx {
 
 		static void add_define(std::string& defines, uint32_t id, float value) {
 			uint32_t bits = std::bit_cast<uint32_t>(value);
-			char line[96];
-			snprintf(line, sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u uintBitsToFloat(0x%08Xu)\n", id, bits); // The exact number, whatever it is.
-			defines += line;
+			std::array<char, 96> line;
+			snprintf(line.data(), sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u uintBitsToFloat(0x%08Xu)\n", id, bits); // The exact number, whatever it is.
+			defines += line.data();
 		}
 
 		static void add_define(std::string& defines, uint32_t id, bool value) {
-			char line[96];
-			snprintf(line, sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u %s\n", id, value ? "true" : "false");
-			defines += line;
+			std::array<char, 96> line;
+			snprintf(line.data(), sizeof(line), "#define SPIRV_CROSS_CONSTANT_ID_%u %s\n", id, value ? "true" : "false");
+			defines += line.data();
 		}
 
 		// The defines that give the constants their values, for the vertex (0) and the fragment shader (1).
-		static void constant_defines(const blitzllvm::runtime::rhi::shader_constants& constants, std::string defines[2]) {
+		static void constant_defines(const blitzllvm::runtime::rhi::shader_constants& constants, std::array<std::string, 2>& defines) {
 			// The numbers of the constants (BB_CONSTANT in shaders/vertex_3d.bbs and fragment_3d.bbs): the vertex shader has the limits, the fragment shader the rest.
 			add_define(defines[0], 0, constants.limit[0]);
 			add_define(defines[0], 1, constants.limit[1]);
@@ -679,7 +682,7 @@ namespace blitzllvm::runtime::gfx {
 
 		// The program of one or two shaders with their constants: made when first asked for, then the same one.
 		static gl_program* program_of(blitzllvm::runtime::rhi::shader first, blitzllvm::runtime::rhi::shader second, const blitzllvm::runtime::rhi::shader_constants* constants) {
-			std::string defines[2];
+			std::array<std::string, 2> defines;
 			if (constants) {
 				constant_defines(*constants, defines);
 			}
@@ -690,7 +693,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			gl_program* program = new gl_program();
 			program->id = gl::CreateProgram();
-			GLuint shaders[2] = {};
+			std::array<GLuint, 2> shaders = {};
 			shaders[0] = compile(source_of(first), defines[0]);
 			gl::AttachShader(program->id, shaders[0]);
 			if (second) {
@@ -701,9 +704,9 @@ namespace blitzllvm::runtime::gfx {
 			GLint ok = 0;
 			gl::GetProgramiv(program->id, GL_LINK_STATUS, &ok);
 			if (!ok) {
-				char log[1024] = "";
-				gl::GetProgramInfoLog(program->id, sizeof(log), nullptr, log);
-				fprintf(stderr, "OpenGL: the shaders %s and %s do not link:\n%s\n", source_of(first).name, second ? source_of(second).name : "(none)", log);
+				std::array<char, 1024> log = {};
+				gl::GetProgramInfoLog(program->id, sizeof(log), nullptr, log.data());
+				fprintf(stderr, "OpenGL: the shaders %s and %s do not link:\n%s\n", source_of(first).name, second ? source_of(second).name : "(none)", log.data());
 				fail("internal error: a pipeline was not accepted by the OpenGL driver.");
 			}
 			for (GLuint shader : shaders) {
@@ -767,7 +770,7 @@ namespace blitzllvm::runtime::gfx {
 			if (program->push_point >= 0) {
 				if (glc.push_dirty) {
 					gl::BindBuffer(GL_UNIFORM_BUFFER, glc.push_buffer);
-					gl::BufferSubData(GL_UNIFORM_BUFFER, 0, push_bytes, glc.push_data);
+					gl::BufferSubData(GL_UNIFORM_BUFFER, 0, push_bytes, glc.push_data.data());
 					glc.push_dirty = false;
 				}
 				gl::BindBufferBase(GL_UNIFORM_BUFFER, static_cast<GLuint>(program->push_point), glc.push_buffer);
@@ -778,7 +781,7 @@ namespace blitzllvm::runtime::gfx {
 		static GLenum prepare_draw(uint32_t first_instance) {
 			const gl_pipeline* pipeline = glc.pipeline;
 			use_program(pipeline->program);
-			apply_bindings(pipeline->program, glc.groups, glc.offsets);
+			apply_bindings(pipeline->program, glc.groups.data(), glc.offsets.data());
 			if (pipeline->program->base_instance >= 0) {
 				gl::Uniform1i(pipeline->program->base_instance, static_cast<GLint>(first_instance));
 			}
@@ -880,8 +883,10 @@ namespace blitzllvm::runtime::gfx {
 			img.recipe->format = format;
 			img.recipe->aspect = blitzllvm::runtime::rhi::is_depth(format) ? 2 : 1;
 			if (components) {
-				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
-				for (int32_t i = 0; i < 4; i++) {
+				const std::array<blitzllvm::runtime::rhi::channel, 4> channels = {
+					{components->r, components->g, components->b, components->a}
+				};
+				for (uint32_t i = 0; i < 4; i++) {
 					img.recipe->mapping[i] = static_cast<uint32_t>(channels[i]);
 				}
 				img.recipe->has_mapping = true;
@@ -908,10 +913,14 @@ namespace blitzllvm::runtime::gfx {
 			} else {
 				gl::TexStorage2D(image->target, static_cast<GLsizei>(mips), info->internal, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 			}
-			GLint swizzle[4] = {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA};
+			std::array<GLint, 4> swizzle = {
+				{GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA}
+			};
 			if (components) {
-				const blitzllvm::runtime::rhi::channel channels[4] = {components->r, components->g, components->b, components->a};
-				for (int32_t i = 0; i < 4; i++) {
+				const std::array<blitzllvm::runtime::rhi::channel, 4> channels = {
+					{components->r, components->g, components->b, components->a}
+				};
+				for (uint32_t i = 0; i < 4; i++) {
 					switch (channels[i]) {
 					case blitzllvm::runtime::rhi::channel::zero:
 						swizzle[i] = GL_ZERO;
@@ -935,7 +944,7 @@ namespace blitzllvm::runtime::gfx {
 						break;
 					}
 				}
-				gl::TexParameteriv(image->target, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+				gl::TexParameteriv(image->target, GL_TEXTURE_SWIZZLE_RGBA, swizzle.data());
 			}
 			img.image = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(image));
 
@@ -947,7 +956,7 @@ namespace blitzllvm::runtime::gfx {
 				gl::TextureView(flat->texture, GL_TEXTURE_2D, image->texture, info->internal, 0, mips, 0, 1);
 				if (components) {
 					gl::BindTexture(GL_TEXTURE_2D, flat->texture);
-					gl::TexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+					gl::TexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle.data());
 				}
 				img.view = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(flat));
 				if (usage & blitzllvm::runtime::rhi::image_sampled) {
@@ -1044,7 +1053,7 @@ namespace blitzllvm::runtime::gfx {
 		// programs only when a pipeline is first used, where a mistake can only end the program.
 		blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log) {
 			std::string text = blitzllvm::runtime::shader_text::build(blitzllvm::runtime::shader_text::target::opengl, stage, name, defines, &user);
-			std::string values[2];
+			std::array<std::string, 2> values;
 			blitzllvm::runtime::rhi::shader_constants none;
 			none.limit = {0.0f, 1.0f};
 			constant_defines(none, values);
@@ -1103,7 +1112,7 @@ namespace blitzllvm::runtime::gfx {
 			gpus[0] = {};
 			gpus[0].fallback = true;
 			gpus[0].usable = true;
-			strcpy(gpus[0].name, "Default");
+			strcpy(gpus[0].name.data(), "Default");
 			gpu_total = 1;
 		}
 
@@ -1133,16 +1142,18 @@ namespace blitzllvm::runtime::rhi::opengl {
 				return sampler{e.id};
 			}
 		}
-		static const GLenum modes[4] = {GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_BORDER};
+		static const std::array<GLenum, 4> modes = {
+			{GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_BORDER}
+		};
 		GLuint id = 0;
 		gl::GenSamplers(1, &id);
 		// The level is always chosen as for mip maps, and the range of levels keeps it at the first where there are none to use.
 		GLenum minify = (s.min == filter::linear) ? ((s.mip == filter::linear) ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST) : ((s.mip == filter::linear) ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST);
 		gl::SamplerParameteri(id, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(minify));
 		gl::SamplerParameteri(id, GL_TEXTURE_MAG_FILTER, (s.mag == filter::linear) ? GL_LINEAR : GL_NEAREST);
-		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_S, static_cast<GLint>(modes[static_cast<int32_t>(s.address[0])]));
-		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_T, static_cast<GLint>(modes[static_cast<int32_t>(s.address[1])]));
-		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_R, static_cast<GLint>(modes[static_cast<int32_t>(s.address[2])]));
+		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_S, static_cast<GLint>(modes[static_cast<uint32_t>(s.address[0])]));
+		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_T, static_cast<GLint>(modes[static_cast<uint32_t>(s.address[1])]));
+		gl::SamplerParameteri(id, GL_TEXTURE_WRAP_R, static_cast<GLint>(modes[static_cast<uint32_t>(s.address[2])]));
 		gl::SamplerParameterf(id, GL_TEXTURE_LOD_BIAS, s.lod_bias);
 		gl::SamplerParameterf(id, GL_TEXTURE_MIN_LOD, s.lod_min);
 		gl::SamplerParameterf(id, GL_TEXTURE_MAX_LOD, s.lod_max < s.lod_min ? s.lod_min : s.lod_max);
@@ -1355,13 +1366,13 @@ namespace blitzllvm::runtime::rhi::opengl {
 			}
 			glc.scissor = scissors[0];
 			glc.view_count = static_cast<GLsizei>(count);
-			gl::ViewportArrayv(0, glc.view_count, glc.views);
-			gl::ScissorArrayv(0, glc.view_count, glc.view_rects);
+			gl::ViewportArrayv(0, glc.view_count, glc.views.data());
+			gl::ScissorArrayv(0, glc.view_count, glc.view_rects.data());
 		}
 
 		void begin_pass(const pass_desc& desc) {
 			framebuffer_entry wanted;
-			const gl_view* views[5] = {};
+			std::array<const gl_view*, 5> views = {};
 			for (uint32_t i = 0; i < desc.color_count; i++) {
 				views[i] = view_of(desc.colors[i].view);
 			}
@@ -1372,7 +1383,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 			}
 			GLuint framebuffer = 0;
 			for (const framebuffer_entry& entry : glc.framebuffers) {
-				if (!memcmp(entry.textures, wanted.textures, sizeof(wanted.textures)) && !memcmp(entry.layers, wanted.layers, sizeof(wanted.layers))) {
+				if (!memcmp(entry.textures.data(), wanted.textures.data(), sizeof(wanted.textures)) && !memcmp(entry.layers.data(), wanted.layers.data(), sizeof(wanted.layers))) {
 					framebuffer = entry.id;
 					break;
 				}
@@ -1382,7 +1393,9 @@ namespace blitzllvm::runtime::rhi::opengl {
 			} else {
 				gl::GenFramebuffers(1, &wanted.id);
 				gl::BindFramebuffer(GL_DRAW_FRAMEBUFFER, wanted.id);
-				GLenum buffers[4] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3};
+				std::array<GLenum, 4> buffers = {
+					{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3}
+				};
 				for (uint32_t i = 0; i < desc.color_count; i++) {
 					attach(GL_DRAW_FRAMEBUFFER, buffers[i], views[i] ? views[i]->image : nullptr, views[i] ? views[i]->level : 0, views[i] ? views[i]->layer : 0);
 					buffers[i] = views[i] ? buffers[i] : GL_NONE;
@@ -1390,7 +1403,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 				if (views[4]) {
 					attach(GL_DRAW_FRAMEBUFFER, blitzllvm::runtime::rhi::has_stencil(views[4]->image->format) ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, views[4]->image, 0, views[4]->layer);
 				}
-				gl::DrawBuffers(static_cast<GLsizei>(desc.color_count), buffers);
+				gl::DrawBuffers(static_cast<GLsizei>(desc.color_count), buffers.data());
 				glc.framebuffers.push_back(wanted);
 			}
 			glc.pass_depth = desc.has_depth;
@@ -1433,7 +1446,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		}
 
 		void push_constants(uint32_t offset, uint32_t size, const void* data) {
-			memcpy(glc.push_data + offset, data, size);
+			memcpy(glc.push_data.data() + offset, data, size);
 			glc.push_dirty = true;
 		}
 
@@ -1514,7 +1527,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 
 		void dispatch(uint32_t x, uint32_t y, uint32_t z) {
 			use_program(glc.compute->program);
-			apply_bindings(glc.compute->program, glc.compute_groups, nullptr);
+			apply_bindings(glc.compute->program, glc.compute_groups.data(), nullptr);
 			gl::DispatchCompute(x, y, z);
 		}
 
@@ -1962,9 +1975,9 @@ namespace blitzllvm::runtime::rhi::opengl {
 
 	void check_result(int32_t native, const char* what) {
 		if (native != 0) {
-			char buffer[256];
-			snprintf(buffer, sizeof(buffer), "%s failed (OpenGL error 0x%04X).", what, static_cast<uint32_t>(native));
-			gfx::fail(buffer);
+			std::array<char, 256> buffer;
+			snprintf(buffer.data(), sizeof(buffer), "%s failed (OpenGL error 0x%04X).", what, static_cast<uint32_t>(native));
+			gfx::fail(buffer.data());
 		}
 	}
 
@@ -2216,9 +2229,9 @@ namespace blitzllvm::runtime::rhi::opengl {
 		glc.helper = blitzllvm::runtime::wnd::create_window("", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
 		glc.context = glc.helper ? SDL_GL_CreateContext(glc.helper) : nullptr;
 		if (!glc.context) {
-			char message[512];
-			snprintf(message, sizeof(message), "No OpenGL 4.3 found (%s).", SDL_GetError());
-			fail(message);
+			std::array<char, 512> message;
+			snprintf(message.data(), sizeof(message), "No OpenGL 4.3 found (%s).", SDL_GetError());
+			fail(message.data());
 		}
 		glc.current = glc.helper;
 		glc.thread = SDL_GetCurrentThreadID();
@@ -2236,9 +2249,9 @@ namespace blitzllvm::runtime::rhi::opengl {
 		int32_t version = major * 10 + minor;
 		// Depth from 0 to 1 (OpenGL 4.5) and buffers that stay mapped (4.4) are needed, as extensions where the version is older.
 		if ((version < 43) || ((version < 45) && !has_extension("GL_ARB_clip_control")) || ((version < 44) && !has_extension("GL_ARB_buffer_storage"))) {
-			char message[256];
-			snprintf(message, sizeof(message), "The OpenGL of this system (%d.%d) is not enough: 4.3 with ARB_clip_control and ARB_buffer_storage is needed.", static_cast<int32_t>(major), static_cast<int32_t>(minor));
-			fail(message);
+			std::array<char, 256> message;
+			snprintf(message.data(), sizeof(message), "The OpenGL of this system (%d.%d) is not enough: 4.3 with ARB_clip_control and ARB_buffer_storage is needed.", static_cast<int32_t>(major), static_cast<int32_t>(minor));
+			fail(message.data());
 		}
 		glc.draw_parameters = (version >= 46) || has_extension("GL_ARB_shader_draw_parameters");
 		// The cameras of a shared pass draw their solid entities in one draw when the vertex shader can pick the viewport (shaders/bb_glsl.h).
@@ -2256,8 +2269,10 @@ namespace blitzllvm::runtime::rhi::opengl {
 			glc.memory_total = static_cast<uint64_t>(kb > 0 ? kb : 0) * 1024;
 		} else if (glc.memory_ati) {
 			// The extension only says what is free. What is free when the context is new is taken as the total.
-			GLint kb[4] = {0, 0, 0, 0};
-			gl::GetIntegerv(0x87FC /* GL_TEXTURE_FREE_MEMORY_ATI */, kb);
+			std::array<GLint, 4> kb = {
+				{0, 0, 0, 0}
+			};
+			gl::GetIntegerv(0x87FC /* GL_TEXTURE_FREE_MEMORY_ATI */, kb.data());
 			glc.memory_total = static_cast<uint64_t>(kb[0] > 0 ? kb[0] : 0) * 1024;
 		}
 		if (bb_env_bool("BLITZLLVM_DEBUG_OPENGL", 0)) {
@@ -2276,8 +2291,8 @@ namespace blitzllvm::runtime::rhi::opengl {
 		gl::PixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		gl::Enable(GL_SCISSOR_TEST);
 
-		gl::GenVertexArrays(4, glc.vaos);
-		gl::BindVertexArray(glc.vaos[static_cast<int32_t>(vertex_layout::flat)]);
+		gl::GenVertexArrays(4, glc.vaos.data());
+		gl::BindVertexArray(glc.vaos[static_cast<uint32_t>(vertex_layout::flat)]);
 		auto attribute = [](GLuint index, GLint size, GLenum type, bool normalized, size_t offset) {
 			gl::EnableVertexAttribArray(index);
 			gl::VertexAttribFormat(index, size, type, normalized ? GL_TRUE : GL_FALSE, static_cast<GLuint>(offset));
@@ -2287,7 +2302,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		attribute(1, 2, GL_FLOAT, false, offsetof(vertex, u));
 		attribute(2, 4, GL_UNSIGNED_BYTE, true, offsetof(vertex, r));
 		for (vertex_layout layout : {vertex_layout::scene3d, vertex_layout::scene3d_lines}) {
-			gl::BindVertexArray(glc.vaos[static_cast<int32_t>(layout)]);
+			gl::BindVertexArray(glc.vaos[static_cast<uint32_t>(layout)]);
 			attribute(0, 3, GL_FLOAT, false, offsetof(blitzllvm::runtime::vertex3d, x));
 			gl::EnableVertexAttribArray(1); // Octahedral, see blitzllvm::runtime::normal_encode: two integers, which the shader unfolds.
 			gl::VertexAttribIFormat(1, 2, GL_SHORT, static_cast<GLuint>(offsetof(blitzllvm::runtime::vertex3d, stored_normal)));
@@ -2369,11 +2384,13 @@ namespace blitzllvm::runtime::rhi::opengl {
 	static uint64_t video_memory_free() {
 		static std::atomic<uint64_t> last{0};
 		if (on_context_thread()) {
-			GLint kb[4] = {0, 0, 0, 0};
+			std::array<GLint, 4> kb = {
+				{0, 0, 0, 0}
+			};
 			if (glc.memory_nvx) {
-				gl::GetIntegerv(0x9049 /* GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX */, kb);
+				gl::GetIntegerv(0x9049 /* GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX */, kb.data());
 			} else if (glc.memory_ati) {
-				gl::GetIntegerv(0x87FC /* GL_TEXTURE_FREE_MEMORY_ATI */, kb);
+				gl::GetIntegerv(0x87FC /* GL_TEXTURE_FREE_MEMORY_ATI */, kb.data());
 			}
 			last = static_cast<uint64_t>(kb[0] > 0 ? kb[0] : 0) * 1024;
 		}

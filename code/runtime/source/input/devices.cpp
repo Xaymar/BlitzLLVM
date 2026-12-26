@@ -15,6 +15,7 @@
 // removed. Devices get a number counted from 0 in the order they were seen, and keep it for as long as the program runs: a
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
+#include <array>
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
@@ -27,12 +28,12 @@ namespace blitzllvm::runtime::input::devices {
 	struct device {
 		SDL_MouseID id = 0; // Mouse and keyboard IDs are both Uint32 in SDL.
 		bool connected = false;
-		char name[128] = {};
+		std::array<char, 128> name = {};
 		device_input input;
 	};
 
 	struct device_list {
-		device list[max_devices];
+		std::array<device, max_devices> list;
 		uint32_t count = 0;
 		bool scanned = false;
 		bool implicit = false; // The only device is the one the system has when SDL can't tell.
@@ -72,7 +73,7 @@ namespace blitzllvm::runtime::input::devices {
 		// A device that comes back gets the slot it had, if the system names it the same as before.
 		if (const char* name = name_of(mouse, id); name && *name) {
 			for (uint32_t i = 0; i < devices.count; i++) {
-				if (!devices.list[i].connected && !SDL_strcmp(devices.list[i].name, name)) {
+				if (!devices.list[i].connected && !SDL_strcmp(devices.list[i].name.data(), name)) {
 					devices.list[i].id = id;
 					devices.list[i].connected = true;
 					devices.list[i].input = device_input();
@@ -92,16 +93,16 @@ namespace blitzllvm::runtime::input::devices {
 		entry.connected = true;
 		const char* name = name_of(mouse, id);
 		if (name && *name) {
-			SDL_strlcpy(entry.name, name, sizeof(entry.name));
+			SDL_strlcpy(entry.name.data(), name, sizeof(entry.name));
 		} else {
-			SDL_snprintf(entry.name, sizeof(entry.name), "%s %u", mouse ? "Mouse" : "Keyboard", id);
+			SDL_snprintf(entry.name.data(), sizeof(entry.name), "%s %u", mouse ? "Mouse" : "Keyboard", id);
 		}
 		return true;
 	}
 
 	static void mark(device_list& devices, usage& use, device* entry) {
 		use.any = true;
-		use.last = entry ? static_cast<int32_t>(entry - devices.list) : -1;
+		use.last = entry ? static_cast<int32_t>(entry - devices.list.data()) : -1;
 		if (entry) {
 			entry->input.changed = true;
 		}
@@ -134,7 +135,7 @@ namespace blitzllvm::runtime::input::devices {
 			device& entry = devices.list[0];
 			entry.id = 0;
 			entry.connected = true;
-			SDL_strlcpy(entry.name, mouse ? "System mouse" : "System keyboard", sizeof(entry.name));
+			SDL_strlcpy(entry.name.data(), mouse ? "System mouse" : "System keyboard", sizeof(entry.name));
 		}
 	}
 
@@ -157,11 +158,11 @@ namespace blitzllvm::runtime::input::devices {
 	static device* get(device_list& devices, bool mouse, int32_t index) {
 		scan(devices, mouse);
 		bb_input_pump();
-		return ((index >= 0) && (static_cast<uint32_t>(index) < devices.count)) ? &devices.list[index] : nullptr;
+		return ((index >= 0) && (static_cast<uint32_t>(index) < devices.count)) ? &devices.list[static_cast<uint32_t>(index)] : nullptr;
 	}
 
 	static const char* name_copy(const device* entry) {
-		const char* name = entry ? entry->name : "";
+		const char* name = entry ? entry->name.data() : "";
 		return bb_copy(name, strlen(name));
 	}
 } // namespace blitzllvm::runtime::input::devices
@@ -208,7 +209,7 @@ namespace blitzllvm::runtime::gfx {
 
 	int32_t device_key_down(int32_t device, int32_t key) {
 		device_input* keyboard_input = keyboard_at(device);
-		return (keyboard_input && (key > 0) && (key < blitzllvm::runtime::gfx::key_count) && keyboard_input->keys[key]) ? 1 : 0;
+		return (keyboard_input && (key > 0) && (key < blitzllvm::runtime::gfx::key_count) && keyboard_input->keys[static_cast<uint32_t>(key)]) ? 1 : 0;
 	}
 
 	int32_t device_key_hit(int32_t device, int32_t key) {
@@ -216,14 +217,14 @@ namespace blitzllvm::runtime::gfx {
 		if (!keyboard_input || (key <= 0) || (key >= blitzllvm::runtime::gfx::key_count)) {
 			return 0;
 		}
-		int32_t hits = keyboard_input->key_hits[key];
-		keyboard_input->key_hits[key] = 0;
+		int32_t hits = keyboard_input->key_hits[static_cast<uint32_t>(key)];
+		keyboard_input->key_hits[static_cast<uint32_t>(key)] = 0;
 		return hits;
 	}
 
 	int32_t device_mouse_down(int32_t device, int32_t button) {
 		device_input* mouse_input = mouse_at(device);
-		return (mouse_input && (button > 0) && (button <= 5) && mouse_input->mouse[button]) ? 1 : 0;
+		return (mouse_input && (button > 0) && (button <= 5) && mouse_input->mouse[static_cast<uint32_t>(button)]) ? 1 : 0;
 	}
 
 	int32_t device_mouse_hit(int32_t device, int32_t button) {
@@ -231,8 +232,8 @@ namespace blitzllvm::runtime::gfx {
 		if (!mouse_input || (button <= 0) || (button > 5)) {
 			return 0;
 		}
-		int32_t hits = mouse_input->mouse_hits[button];
-		mouse_input->mouse_hits[button] = 0;
+		int32_t hits = mouse_input->mouse_hits[static_cast<uint32_t>(button)];
+		mouse_input->mouse_hits[static_cast<uint32_t>(button)] = 0;
 		return hits;
 	}
 
@@ -263,14 +264,14 @@ namespace blitzllvm::runtime::gfx {
 
 	void device_flush_keys(int32_t device) {
 		if (device_input* keyboard_input = keyboard_at(device)) {
-			memset(keyboard_input->keys, 0, sizeof(keyboard_input->keys));
-			memset(keyboard_input->key_hits, 0, sizeof(keyboard_input->key_hits));
+			memset(keyboard_input->keys.data(), 0, sizeof(keyboard_input->keys));
+			memset(keyboard_input->key_hits.data(), 0, sizeof(keyboard_input->key_hits));
 		}
 	}
 
 	void device_flush_mouse(int32_t device) {
 		if (device_input* mouse_input = mouse_at(device)) {
-			memset(mouse_input->mouse_hits, 0, sizeof(mouse_input->mouse_hits));
+			memset(mouse_input->mouse_hits.data(), 0, sizeof(mouse_input->mouse_hits));
 			mouse_input->dx = mouse_input->dy = mouse_input->dz = 0;
 		}
 	}

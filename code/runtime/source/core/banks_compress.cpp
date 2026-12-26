@@ -30,6 +30,7 @@
 // each byte, LZ4 at most 255, zstd at most 32768, brotli practically any amount) and at most 256 MiB, and the stream has to give exactly that many bytes. Data from the network can say
 // anything, so a broken or hostile stream gives 0 instead of a bank, and never writes outside the bank it fills.
 
+#include <array>
 #include <lz4.h>
 #include <lz4hc.h>
 #include <zlib-ng.h>
@@ -74,9 +75,9 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	[[noreturn]]
 	static void fail(const char* command, const char* what) {
-		char message[192];
-		snprintf(message, sizeof(message), "%s: %s", command, what);
-		bb_runtime_error(message);
+		std::array<char, 192> message;
+		snprintf(message.data(), sizeof(message), "%s: %s", command, what);
+		bb_runtime_error(message.data());
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -208,9 +209,9 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	[[noreturn]]
 	static void missing(const char* command, const char* format, const char* file) {
-		char what[160];
-		snprintf(what, sizeof(what), "%s needs %s next to the program, and it is missing or broken.", format, file);
-		fail(command, what);
+		std::array<char, 160> what;
+		snprintf(what.data(), sizeof(what), "%s needs %s next to the program, and it is missing or broken.", format, file);
+		fail(command, what.data());
 	}
 
 	// The functions of a library, loaded the first time a command needs them. A library that is missing ends the program with a runtime
@@ -433,9 +434,9 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	// zstd takes its own levels as they are: 1 to 22, 0 for its default (3), and negative levels that trade size for even more speed.
 	if (zst) {
 		if ((level < zst->ZSTD_minCLevel()) || (level > zst->ZSTD_maxCLevel())) {
-			char what[64];
-			snprintf(what, sizeof(what), "the level of zstd has to be from %d to %d.", zst->ZSTD_minCLevel(), zst->ZSTD_maxCLevel());
-			fail(command, what);
+			std::array<char, 64> what;
+			snprintf(what.data(), sizeof(what), "the level of zstd has to be from %d to %d.", zst->ZSTD_minCLevel(), zst->ZSTD_maxCLevel());
+			fail(command, what.data());
 		}
 	} else if (lz) {
 		// LZ4's own levels too: 2 to 12 for LZ4HC, below 2 the fast compressor (negative levels with more acceleration).

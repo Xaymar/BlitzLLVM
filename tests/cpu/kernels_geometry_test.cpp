@@ -14,6 +14,7 @@
 // vertices, normals and matrices, with the awkward values mixed in (zero and negative zero, normals of length 0, tiny and huge
 // numbers), for vertex counts around every vector width. Run as `kernels_geometry_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the
 // tiers that bb_kernel_tiers reports, and every tier that is left is compared with the scalar version.
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -36,7 +37,7 @@ static uint32_t next() {
 
 // Mostly ordinary numbers, sometimes one of the awkward ones.
 static float number() {
-	static const float awkward[] = {0.0f, -0.0f, 1.0f, -1.0f, 1e-20f, -1e-20f, 1e20f, 3.0e38f, 0.5f, 1e-7f};
+	static const auto awkward = std::to_array<float>({0.0f, -0.0f, 1.0f, -1.0f, 1e-20f, -1e-20f, 1e20f, 3.0e38f, 0.5f, 1e-7f});
 	uint32_t r = next();
 	if ((r & 15) == 0) {
 		return awkward[(r >> 4) % (sizeof(awkward) / sizeof(awkward[0]))];
@@ -114,7 +115,7 @@ static void test_vertices(int32_t tier, uint32_t count) {
 // Every corner of the code square and a sweep through it, set directly (the hand-written versions decode the normal themselves), with
 // identity and turning matrices, so that each sign, fold and clamp of the octahedral code is reached.
 static void test_normal_codes(int32_t tier) {
-	static const int16_t edges[] = {-32768, -32767, -32766, -1, 0, 1, 32766, 32767};
+	static const auto edges = std::to_array<int16_t>({-32768, -32767, -32766, -1, 0, 1, 32766, 32767});
 	std::vector<vertex3d> source;
 	for (int16_t a : edges) {
 		for (int16_t b : edges) {
@@ -222,7 +223,7 @@ static void test_skin(int32_t tier, uint32_t count) {
 	start[count] = static_cast<uint32_t>(bone.size());
 	std::vector<vertex3d> expected(count);
 	std::vector<vertex3d> actual(count);
-	skin_job jobs[2];
+	std::array<skin_job, 2> jobs;
 	for (int32_t run = 0; run < 2; run++) {
 		skin_job& job = jobs[run];
 		job = {};

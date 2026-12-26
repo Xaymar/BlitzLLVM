@@ -28,6 +28,7 @@
 //   calls of Flip, by making all of it again on a device that is fine. With BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS_LATE=1 the loss is only noticed after the Flip, so the
 //   calls of the program before the next one run on a device that is lost.
 
+#include <array>
 #include <chrono>
 #include "codecs/save.hpp"
 #include "core/environment.hpp"
@@ -115,7 +116,7 @@ namespace blitzllvm::runtime::gfx::recovery {
 		blitzllvm::runtime::rhi::forget_layouts();
 		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = blitzllvm::runtime::rhi::sampler();
 		g.sampler_point_repeat = g.sampler_point_clamp = g.sampler_point_repeat_mips = g.sampler_point_clamp_mips = blitzllvm::runtime::rhi::sampler();
-		for (int32_t i = 0; i < TEXTURES; i++) {
+		for (uint32_t i = 0; i < TEXTURES; i++) {
 			g.textures[i] = gpu_image();
 			g.sets[i] = blitzllvm::runtime::rhi::binding_group();
 		}
@@ -221,9 +222,9 @@ namespace blitzllvm::runtime::gfx {
 	// The program's own message for a device that can't be had back.
 	[[noreturn]]
 	static void give_up(const char* why) {
-		char message[512];
-		snprintf(message, sizeof(message), "The graphics device was lost %d times (%s): the graphics driver keeps failing, so the program can't go on. Update the graphics driver, or restart the computer if it was reset.", recoveries + 1, why);
-		bb_runtime_error(message);
+		std::array<char, 512> message;
+		snprintf(message.data(), sizeof(message), "The graphics device was lost %d times (%s): the graphics driver keeps failing, so the program can't go on. Update the graphics driver, or restart the computer if it was reset.", recoveries + 1, why);
+		bb_runtime_error(message.data());
 		exit(1);
 	}
 
@@ -231,11 +232,11 @@ namespace blitzllvm::runtime::gfx {
 		if (!lost || recovering || !g.created || g.headless) {
 			return;
 		}
-		char why[160];
+		std::array<char, 160> why;
 		if (simulated) {
-			snprintf(why, sizeof(why), "simulated by a test");
+			snprintf(why.data(), sizeof(why), "simulated by a test");
 		} else {
-			snprintf(why, sizeof(why), "%s in %s", blitzllvm::runtime::rhi::native_result_name(lost_result), lost_what);
+			snprintf(why.data(), sizeof(why), "%s in %s", blitzllvm::runtime::rhi::native_result_name(lost_result), lost_what);
 		}
 		auto now = std::chrono::steady_clock::now();
 		if (had_loss && recoveries > 0 && std::chrono::duration_cast<std::chrono::milliseconds>(now - last_loss).count() >= cooldown_ms()) {
@@ -244,9 +245,9 @@ namespace blitzllvm::runtime::gfx {
 		last_loss = now;
 		had_loss = true;
 		if (recoveries >= max_recoveries) {
-			give_up(why);
+			give_up(why.data());
 		}
-		fprintf(stderr, "warning: the graphics device was lost (%s), making the graphics again (%d of at most %d).\n", why, recoveries + 1, max_recoveries);
+		fprintf(stderr, "warning: the graphics device was lost (%s), making the graphics again (%d of at most %d).\n", why.data(), recoveries + 1, max_recoveries);
 		recovering = true;
 		teardown_graphics();
 		lost = false;

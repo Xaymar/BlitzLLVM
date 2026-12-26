@@ -17,6 +17,7 @@
 // how big they are and how they are turned at certain frames, and nodes can be bones: they pull the vertices of the
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 #pragma once
+#include <array>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -206,8 +207,8 @@ namespace blitzllvm::runtime {
 	// The bones and weights of one vertex that VertexWeight gave, by the handles of the bones (CreateBone), as the nodes of the animation
 	// are only known when CaptureRestPose makes them. At most max_vertex_bones, the heaviest.
 	struct vertex_bones {
-		int32_t bone[max_vertex_bones];
-		float weight[max_vertex_bones];
+		std::array<int32_t, max_vertex_bones> bone;
+		std::array<float, max_vertex_bones> weight;
 		uint32_t count;
 	};
 

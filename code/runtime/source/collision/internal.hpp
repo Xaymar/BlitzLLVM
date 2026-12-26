@@ -16,6 +16,7 @@
 #pragma once
 
 struct bp_mesh;
+#include <array>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -154,28 +155,30 @@ namespace blitzllvm::runtime::collision {
 		if (local.empty) {
 			return;
 		}
-		vector3 c[8] = {};
-		for (int32_t i = 0; i < 8; i++) {
+		std::array<vector3, 8> c = {};
+		for (uint32_t i = 0; i < 8; i++) {
 			c[i] = transform_point(m, {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z});
 		}
-		static const int32_t faces[12][3] = {
-			{0, 2, 1},
-            {1, 2, 3},
-            {4, 5, 6},
-            {5, 7, 6},
-            {0, 1, 4},
-            {1, 5, 4},
-            {2, 6, 3},
-            {3, 6, 7},
-            {0, 4, 2},
-            {2, 4, 6},
-            {1, 3, 5},
-            {3, 7, 5},
+		static const std::array<std::array<uint32_t, 3>, 12> faces = {
+			{
+			 {0, 2, 1},
+			 {1, 2, 3},
+			 {4, 5, 6},
+			 {5, 7, 6},
+			 {0, 1, 4},
+			 {1, 5, 4},
+			 {2, 6, 3},
+			 {3, 6, 7},
+			 {0, 4, 2},
+			 {2, 4, 6},
+			 {1, 3, 5},
+			 {3, 7, 5},
+			 }
 		};
-		for (int32_t i = 0; i < 12; i++) {
+		for (uint32_t i = 0; i < 12; i++) {
 			// Both sides count, so that it does not matter which way the box was turned by a negative scale.
-			visit(triangle{c[faces[i][0]], c[faces[i][1]], c[faces[i][2]], 0, i});
-			visit(triangle{c[faces[i][0]], c[faces[i][2]], c[faces[i][1]], 0, i});
+			visit(triangle{c[faces[i][0]], c[faces[i][1]], c[faces[i][2]], 0, static_cast<int32_t>(i)});
+			visit(triangle{c[faces[i][0]], c[faces[i][2]], c[faces[i][1]], 0, static_cast<int32_t>(i)});
 		}
 	}
 
@@ -268,8 +271,8 @@ namespace blitzllvm::runtime::collision {
 		int32_t parent;
 		entity_place state; // Rotation, position and scale.
 		vector2 radius;
-		vector3 box[2]; // The corner and the size, as in the entity.
-		vector3 mesh[2]; // The lowest and the highest corner of the box around the mesh.
+		std::array<vector3, 2> box; // The corner and the size, as in the entity.
+		std::array<vector3, 2> mesh; // The lowest and the highest corner of the box around the mesh.
 		uint8_t mode;
 		uint8_t hidden;
 		uint8_t has_box;
@@ -281,7 +284,9 @@ namespace blitzllvm::runtime::collision {
 			int32_t handle;
 			entity_place state;
 			uint8_t hidden;
-		} above[3];
+		};
+
+		std::array<ancestor, 3> above;
 	};
 
 	// bounds: whether the box around the mesh is part of it, which costs a pass over the surfaces.

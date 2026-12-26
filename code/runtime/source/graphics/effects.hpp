@@ -51,7 +51,7 @@ namespace blitzllvm::runtime::gfx {
 	/** Levels of the Bayer pattern that DitherMode 1 asked for, 0 for Interleaved Gradient Noise (DitherMode 0). */
 	int32_t bayer_levels();
 	/** The three steps of the pattern of the picture that is made now: how far it is moved in x and in y, and how far the ranks of its thresholds are rotated. Needs the levels. */
-	void dither_steps(float out[3]);
+	void dither_steps(float* out);
 	/** Whether the buffers are those of a Graphics with a depth of 8: RGBA8 that is shown, and read, as the nearest colors of the palette (GraphicsPalette). */
 	bool palette_mode();
 	void ensure_palette_lookup();
@@ -81,7 +81,7 @@ namespace blitzllvm::runtime::gfx {
 	/** What GraphicsOrderIndependentTransparency was set to, 0 to 5. */
 	int32_t oit_mode();
 	uint32_t oit_slots(); // The slots of samples of the kind that sorts fragments in the samples of a pixel (GraphicsOrderIndependentTransparency 3 for 4, 4 for 8): 0 if it is off or the driver has no such samples.
-	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment color[2], blitzllvm::runtime::rhi::pass_attachment* depth);
+	void oit_attachments_slots(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* color, blitzllvm::runtime::rhi::pass_attachment* depth); // Two colors.
 	void oit_slots_to_sampled(uint32_t width, uint32_t height);
 	bool oit_peel(); // The exact reference (GraphicsOrderIndependentTransparency 5): the alpha-blended things are drawn one layer per pass, from the farthest layer to the nearest.
 	uint32_t oit_peel_layers(); // How many layers there are most (128).
@@ -93,11 +93,11 @@ namespace blitzllvm::runtime::gfx {
 	void oit_accumulated_to_sampled(uint32_t width, uint32_t height);
 	void oit_composite_accumulated(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height);
 	blitzllvm::runtime::rhi::pipeline_layout oit_layout3d(); // The layout of the 3D pipelines of its second pass: the sums of the first are set 4.
-	void oit_attachments_moments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[2]);
+	void oit_attachments_moments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out); // Two attachments.
 	void oit_moments_to_sampled(uint32_t width, uint32_t height);
-	void oit_attachments_color(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]);
+	void oit_attachments_color(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out); // Four attachments.
 	blitzllvm::runtime::rhi::binding_group oit_moment_set(uint32_t width, uint32_t height);
-	void oit_attachments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment out[4]);
+	void oit_attachments(uint32_t width, uint32_t height, blitzllvm::runtime::rhi::pass_attachment* out); // Four attachments.
 	void oit_to_sampled(uint32_t width, uint32_t height);
 	void oit_composite(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height, uint32_t modes);
 	void oit_destroy();

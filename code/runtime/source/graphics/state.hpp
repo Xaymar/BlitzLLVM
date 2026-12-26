@@ -71,9 +71,9 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t usage = 0; // The backend's own bits of what the image is used for.
 		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8;
 		uint32_t aspect = 1; // The backend's own bits of what the image holds; 1 is color.
-		uint32_t mapping[4] = {}; // The backend's own codes of where each channel is read from.
+		std::array<uint32_t, 4> mapping = {}; // The backend's own codes of where each channel is read from.
 		bool has_mapping = false;
-		uint64_t native_info[12] = {}; // The backend's own description of the image as it was made (with the usage bits added), for moving it to other memory. Only the backend reads it.
+		std::array<uint64_t, 12> native_info = {}; // The backend's own description of the image as it was made (with the usage bits added), for moving it to other memory. Only the backend reads it.
 		bool in_system = false; // The image was moved to system memory to make room for one that has to be in video memory.
 		bool may_spill = false; // The image may live in system memory when video memory is full (see image_spill_scope).
 		uint32_t drop = 0; // Texture streaming: how many of the biggest mip levels are not in video memory. The image holds the smaller ones; the data here is still the whole picture. width and height stay those of the whole picture.
@@ -182,17 +182,17 @@ namespace blitzllvm::runtime::gfx {
 
 	// What the keyboard and the mouse did, as KeyDown, MouseX and the others read it (input/keyboard_mouse.cpp).
 	struct input_state {
-		bool keys[key_count] = {};
-		int32_t key_hits[key_count] = {}; // How often a key went down since KeyHit asked.
+		std::array<bool, key_count> keys = {};
+		std::array<int32_t, key_count> key_hits = {}; // How often a key went down since KeyHit asked.
 		int32_vector2_t mouse_position = {0, 0}; // In the coordinates of the program (MouseX, MouseY).
-		bool mouse[6] = {};
-		int32_t mouse_hits[6] = {}; // The same for the mouse buttons.
-		int32_t key_queue[64] = {}; // Characters that were typed, for GetKey and WaitKey.
-		int32_t key_head = 0;
-		int32_t key_tail = 0;
-		int32_t mouse_queue[16] = {}; // Mouse buttons that were pressed, for GetMouse.
-		int32_t mouse_head = 0;
-		int32_t mouse_tail = 0;
+		std::array<bool, 6> mouse = {};
+		std::array<int32_t, 6> mouse_hits = {}; // The same for the mouse buttons.
+		std::array<int32_t, 64> key_queue = {}; // Characters that were typed, for GetKey and WaitKey.
+		uint32_t key_head = 0;
+		uint32_t key_tail = 0;
+		std::array<int32_t, 16> mouse_queue = {}; // Mouse buttons that were pressed, for GetMouse.
+		uint32_t mouse_head = 0;
+		uint32_t mouse_tail = 0;
 		// Movement since it was asked for last.
 		float mouse_dx = 0;
 		float mouse_dy = 0;
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t requested_depth = 32; // The depth that Graphics was asked for.
 		int32_t buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
 		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
-		char close_prompt[256] = ""; // What AppTitle asks before the window is closed, empty to close without asking.
+		std::array<char, 256> close_prompt = {}; // What AppTitle asks before the window is closed, empty to close without asking.
 
 		// Window
 		surface_state surf;
@@ -269,8 +269,8 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::sampler sampler_point_clamp;
 		blitzllvm::runtime::rhi::sampler sampler_point_repeat_mips;
 		blitzllvm::runtime::rhi::sampler sampler_point_clamp_mips;
-		gpu_image textures[TEXTURES];
-		blitzllvm::runtime::rhi::binding_group sets[TEXTURES];
+		std::array<gpu_image, TEXTURES> textures;
+		std::array<blitzllvm::runtime::rhi::binding_group, TEXTURES> sets;
 
 		// Vertices
 		rhi::gpu_buffer vertex_buffer;
@@ -283,7 +283,7 @@ namespace blitzllvm::runtime::gfx {
 		bool front_touched = false; // Something was drawn to the front buffer, which has to be shown.
 
 		// Buffers
-		gpu_image buffers[2]; // [0] front, [1] back
+		std::array<gpu_image, 2> buffers; // [0] front, [1] back
 
 		// 3D
 		blitzllvm::runtime::rhi::binding_group scene_set;
@@ -298,8 +298,8 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t entity_capacity = 0;
 		blitzllvm::runtime::rhi::pipeline opaque3d;
 		blitzllvm::runtime::rhi::pipeline solid3d; // The same without the discard, so that depth is tested before the shader runs.
-		blitzllvm::runtime::rhi::pipeline oit3d[4]; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
-		blitzllvm::runtime::rhi::pipeline oit3dm[4]; // The same for the second pass of the moment based kind (it reads the sums of the first).
+		std::array<blitzllvm::runtime::rhi::pipeline, 4> oit3d; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
+		std::array<blitzllvm::runtime::rhi::pipeline, 4> oit3dm; // The same for the second pass of the moment based kind (it reads the sums of the first).
 		blitzllvm::runtime::rhi::pipeline oit_moments3d; // The first pass of the moment based kind.
 		blitzllvm::runtime::rhi::pipeline oit_slots3d; // Alpha-blended things for the slots of samples.
 		blitzllvm::runtime::rhi::pipeline oit_peel3d; // Alpha-blended things for a layer of the depth peeling (GraphicsOrderIndependentTransparency 5).
@@ -307,7 +307,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::pipeline mul3d;
 		blitzllvm::runtime::rhi::pipeline mul2x3d; // Multiplies by twice the color.
 		blitzllvm::runtime::rhi::pipeline add3d;
-		blitzllvm::runtime::rhi::pipeline wire3d[4]; // The same, drawing only the edges.
+		std::array<blitzllvm::runtime::rhi::pipeline, 4> wire3d; // The same, drawing only the edges.
 		device_capabilities can; // What the device can do: g.can.wireframe and the others.
 		bool wireframe = false;
 		rhi::gpu_buffer scene_buffer; // One block of scene data for each scene that is waiting.

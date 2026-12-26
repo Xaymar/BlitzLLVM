@@ -21,6 +21,7 @@ uint32_t bb_unicode_lower(uint32_t codepoint) {
 ////////////////////////////////////////////////////////////////////////////////
 // NormalizeString and FoldCase
 ////////////////////////////////////////////////////////////////////////////////
+#include <array>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -82,25 +83,25 @@ extern "C" {
 	// both are normalized. NFKC and NFKD also replace compatibility characters, such as the ligature "ﬁ" with "fi".
 	const char* bb_normalize_string(const char* string, const char* form) {
 		const char* name = bb_s(form);
-		char upper[8];
+		std::array<char, 8> upper;
 		size_t index = 0;
 		for (; name[index] && (index + 1 < sizeof(upper)); index++) {
 			upper[index] = static_cast<char>(toupper(static_cast<uint8_t>(name[index])));
 		}
 		upper[index] = 0;
 		utf8proc_option_t options;
-		if (!name[0] || !strcmp(upper, "NFC")) {
+		if (!name[0] || !strcmp(upper.data(), "NFC")) {
 			options = static_cast<utf8proc_option_t>(UTF8PROC_STABLE | UTF8PROC_COMPOSE);
-		} else if (!strcmp(upper, "NFD")) {
+		} else if (!strcmp(upper.data(), "NFD")) {
 			options = static_cast<utf8proc_option_t>(UTF8PROC_STABLE | UTF8PROC_DECOMPOSE);
-		} else if (!strcmp(upper, "NFKC")) {
+		} else if (!strcmp(upper.data(), "NFKC")) {
 			options = static_cast<utf8proc_option_t>(UTF8PROC_STABLE | UTF8PROC_COMPOSE | UTF8PROC_COMPAT);
-		} else if (!strcmp(upper, "NFKD")) {
+		} else if (!strcmp(upper.data(), "NFKD")) {
 			options = static_cast<utf8proc_option_t>(UTF8PROC_STABLE | UTF8PROC_DECOMPOSE | UTF8PROC_COMPAT);
 		} else {
-			char message[128];
-			snprintf(message, sizeof(message), "NormalizeString: '%.40s' is not a normalization form (NFC, NFD, NFKC or NFKD).", name);
-			bb_runtime_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "NormalizeString: '%.40s' is not a normalization form (NFC, NFD, NFKC or NFKD).", name);
+			bb_runtime_error(message.data());
 		}
 		if (bb_sascii(string)) {
 			return bb_set_ascii(bb_copy(bb_s(string), bb_slen(string))); // ASCII is the same in every form.

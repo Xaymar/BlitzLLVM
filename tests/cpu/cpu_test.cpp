@@ -11,6 +11,7 @@
 
 // Checks the rules of code/runtime/source/core/cpu.cpp: that the detected features agree with the compiler's own detection, that every BLITZLLVM_TEST_CPU setting
 // lowers them the way it says, and that no feature is usable without what it needs. Run as `cpu_test <case>`; ctest sets BLITZLLVM_TEST_CPU per case.
+#include <array>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,10 +86,10 @@ extern "C" {
 	// With no setting the result is what the compiler reports for this CPU, and with a setting it never exceeds that.
 	static void test_host(const char* expected_level) {
 		uint64_t f = bb_cpu_features();
-		char text[512];
-		bb_cpu_describe(text, sizeof(text));
-		printf("%s\n", text);
-		CHECK(strncmp(text, bb_cpu_architecture(), strlen(bb_cpu_architecture())) == 0);
+		std::array<char, 512> text;
+		bb_cpu_describe(text.data(), sizeof(text));
+		printf("%s\n", text.data());
+		CHECK(strncmp(text.data(), bb_cpu_architecture(), strlen(bb_cpu_architecture())) == 0);
 		CHECK(bb_cpu_has(f));
 		CHECK(bb_cpu_has(0));
 		if (expected_level && *expected_level) {

@@ -13,6 +13,7 @@
 
 // Matrices, angles, and moving points between the spaces of entities.
 
+#include <array>
 #include "math/matrix.hpp"
 #include "scene/internal.hpp"
 
@@ -32,10 +33,8 @@ namespace blitzllvm::runtime::scene {
 		float sr = sinf(rad(rotation[2]));
 		// The columns of Ry * Rx * Rz are the images of +X, +Y and +Z. Start with those of Rz:
 		// +X -> (cr, sr, 0), +Y -> (-sr, cr, 0), +Z -> (0, 0, 1). A positive roll turns the top to the left, like a positive yaw.
-		vector3 in[3] = {
-			{ cr, sr, 0},
-            {-sr, cr, 0},
-            {  0,  0, 1}
+		std::array<vector3, 3> in = {
+			{{cr, sr, 0}, {-sr, cr, 0}, {0, 0, 1}}
 		};
 		for (uint32_t c = 0; c < 3; c++) {
 			vector3 const & v = in[c];
@@ -318,12 +317,12 @@ extern "C" {
 		vector3 ax = {nx / length, ny / length, nz / length};
 
 		matrix4x4 world = world_matrix(handle);
-		vector3 c[3];
+		std::array<vector3, 3> c;
 		for (uint32_t col = 0; col < 3; col++) {
 			c[col] = vector3::from(world.data() + col * 4);
 			length_normalize(c[col]);
 		}
-		int32_t index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
+		uint32_t index = axis == 1 ? 0 : (axis == 2 ? 1 : 2);
 		vector3 const & tv = c[index];
 		float dot = ax[0] * tv[0] + ax[1] * tv[1] + ax[2] * tv[2];
 		if (dot >= 1 - 1e-6f) {

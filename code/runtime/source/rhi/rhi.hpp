@@ -17,6 +17,7 @@
 // A function here that a backend answers is listed in rhi/backend.inc and calls through the table of the backend that draws
 // (rhi/backend.hpp, rhi/backend.cpp); a new one has to be added to that list as well.
 #pragma once
+#include <array>
 #include <functional>
 #include <stdint.h>
 #include <vector>
@@ -214,7 +215,7 @@ namespace blitzllvm::runtime::rhi {
 	/** The constants of the 3D fragment shader (numbers 0 to 21 of BB_CONSTANT in shaders/fragment_3d.bbs) and of the vertex shader (limit). */
 	struct shader_constants {
 		bool dither = false;
-		float factor[5]{};
+		std::array<float, 5> factor{};
 		vector2 limit{};
 		vector3 scale{};
 		bool palette = false;
@@ -260,7 +261,7 @@ namespace blitzllvm::runtime::rhi {
 
 	/** What a pipeline reads: up to five groups in order, and the push constants (a size, and the stages that read them). */
 	struct layout_desc {
-		group_kind sets[5]{};
+		std::array<group_kind, 5> sets{};
 		uint32_t set_count = 0;
 		uint32_t push_size = 0;
 		uint8_t push_stages = 0;
@@ -312,7 +313,7 @@ namespace blitzllvm::runtime::rhi {
 		bool depth_unused = false; // Not a 3D pipeline, but the pass it draws in has a depth attachment (of depth_format) that it neither tests nor writes.
 		uint32_t samples = 1;
 		uint32_t attachment_count = 1;
-		attachment_desc attachments[4];
+		std::array<attachment_desc, 4> attachments;
 		format depth_format = format::d32f;
 		bool has_constants = false;
 		shader_constants constants;
@@ -381,7 +382,9 @@ namespace blitzllvm::runtime::rhi {
 		filter min = filter::nearest;
 		filter mag = filter::nearest;
 		filter mip = filter::nearest;
-		wrap address[3] = {wrap::clamp, wrap::clamp, wrap::clamp}; // U, V, W.
+		std::array<wrap, 3> address = {
+			{wrap::clamp, wrap::clamp, wrap::clamp}
+		}; // U, V, W.
 		float anisotropy = 1.0f;
 		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Red, green, blue, alpha where the address mode is border.
 		// lod_max 0 is the first level only.
@@ -498,8 +501,8 @@ namespace blitzllvm::runtime::rhi {
 		uint32_t mip_dst = 0;
 		uint32_t layer_dst = 0;
 		uint32_t layers = 1;
-		int32_t src[4] = {0, 0, 0, 0};
-		int32_t dst[4] = {0, 0, 0, 0};
+		std::array<int32_t, 4> src = {0, 0, 0, 0};
+		std::array<int32_t, 4> dst = {0, 0, 0, 0};
 	};
 
 	/** Bytes of a buffer to or from a box of an image: row_length in pixels (0 = tight). */
@@ -590,7 +593,7 @@ namespace blitzllvm::runtime::rhi {
 	/** A pass: the attachments it draws to, the area it covers, and the first viewport and scissor (the viewport is in pixels as floats, the scissor in whole pixels). */
 	// The attachments and the viewport, which are aligned to 16 (they hold vector4s), come first, the small members after them.
 	struct pass_desc {
-		pass_attachment colors[4];
+		std::array<pass_attachment, 4> colors;
 		pass_attachment depth;
 		vector4 viewport = {0, 0, 0, 0}; // x, y, width, height.
 		int32_rect_t scissor = {};
@@ -702,8 +705,8 @@ namespace blitzllvm::runtime::rhi {
 	struct swapchain {
 		uint64_t handle = 0; // Zero while there is none (minimized, or the device is lost).
 		uint32_t count = 0; // How many images there are.
-		uint64_t images[max_swapchain_images] = {};
-		uint64_t done[max_swapchain_images] = {}; // Signalled when the work on an image is done and it can be shown.
+		std::array<uint64_t, max_swapchain_images> images = {};
+		std::array<uint64_t, max_swapchain_images> done = {}; // Signalled when the work on an image is done and it can be shown.
 		uint32_t width = 0; // The size of the images in pixels.
 		uint32_t height = 0;
 		bool hdr_offered = false; // The window system offers scRGB (linear, 1.0 = 80 nits) in 16-bit floats, and the images can be blitted to.

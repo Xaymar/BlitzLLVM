@@ -14,6 +14,7 @@
 // pictures, the GPUs, and the frames that are recorded and sent.
 #pragma once
 
+#include <array>
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -114,7 +115,7 @@ namespace blitzllvm::runtime::gfx {
 	constexpr uint32_t max_gpus = 16;
 
 	struct gpu_entry {
-		char name[256];
+		std::array<char, 256> name;
 		uint32_t vendor;
 		uint32_t device;
 		uint32_t twin; // 0 for the first GPU of that name, 1 for the second, and so on.
@@ -123,7 +124,7 @@ namespace blitzllvm::runtime::gfx {
 		bool fallback; // Not a real GPU: there is no window system or Vulkan driver to ask.
 	};
 
-	extern gpu_entry gpus[max_gpus];
+	extern std::array<gpu_entry, max_gpus> gpus;
 	extern uint32_t gpu_total;
 	extern int32_t driver_choice; // What SetGfxDriver chose, 0 for the best one. Kept when the graphics window is closed.
 	void list_gpus();
@@ -141,7 +142,7 @@ namespace blitzllvm::runtime::gfx {
 	void select_frame_slot(uint32_t index);
 	void destroy_frame_slot_buffers();
 	void destroy_frame_slots();
-	extern frame_slot frames[frame_slots];
+	extern std::array<frame_slot, frame_slots> frames;
 	void wait_gpu();
 	void gpu_idle();
 	void stop_gpu_thread();

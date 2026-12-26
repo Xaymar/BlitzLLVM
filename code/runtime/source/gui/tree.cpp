@@ -5,6 +5,7 @@
 
 // Tree views and the nodes in them. A tree view has a root node that is not shown and that all other nodes are in.
 
+#include <array>
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
@@ -14,9 +15,9 @@ namespace blitzllvm::runtime::gui {
 	static node* need_node(int32_t handle, const char* what) {
 		node* n = node_of(handle);
 		if (!n) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the tree view node does not exist.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the tree view node does not exist.", what);
+			gui_error(message.data());
 		}
 		return n;
 	}

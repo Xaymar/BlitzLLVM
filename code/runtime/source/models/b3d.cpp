@@ -14,6 +14,7 @@
 // The .b3d files of Blitz3D: a tree of chunks (textures, brushes, then nested nodes with their meshes, bones and keys) that is read into a
 // model (models/internal.hpp), which models/build.cpp makes into entities.
 
+#include <array>
 #include <string.h>
 #include "core/memory.hpp"
 #include "models/internal.hpp"
@@ -34,8 +35,8 @@ namespace blitzllvm::runtime::models {
 		node.has_mesh = true;
 		node.mesh_brush = r.read_int();
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char tag[5] = {0, 0, 0, 0, 0};
-			memcpy(tag, r.data + r.pos, 4);
+			std::array<char, 5> tag = {0, 0, 0, 0, 0};
+			memcpy(tag.data(), r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t size = r.read_int();
 			size_t stop = r.pos + static_cast<size_t>(size);
@@ -43,7 +44,7 @@ namespace blitzllvm::runtime::models {
 				r.failed = true;
 				return;
 			}
-			if (!strcmp(tag, "VRTS")) {
+			if (!strcmp(tag.data(), "VRTS")) {
 				int32_t flags = r.read_int();
 				int32_t sets = r.read_int();
 				int32_t set_size = r.read_int();
@@ -84,7 +85,7 @@ namespace blitzllvm::runtime::models {
 					}
 					node.vertices.push(v);
 				}
-			} else if (!strcmp(tag, "TRIS")) {
+			} else if (!strcmp(tag.data(), "TRIS")) {
 				triangle_group* group = new triangle_group();
 				group->brush = r.read_int();
 				while ((r.pos + 12 <= stop) && !r.failed) {
@@ -110,16 +111,16 @@ namespace blitzllvm::runtime::models {
 			node->pos[i] = r.read_float();
 		for (uint32_t i = 0; i < 3; i++)
 			node->scale[i] = r.read_float();
-		float wxyz[4];
+		std::array<float, 4> wxyz;
 		for (uint32_t i = 0; i < 4; i++)
 			wxyz[i] = r.read_float();
-		node->rot = quaternion::from_wxyz(wxyz);
+		node->rot = quaternion::from_wxyz(wxyz.data());
 		int32_t index = static_cast<int32_t>(m.nodes.size);
 		m.nodes.push(node);
 
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char tag[5] = {0, 0, 0, 0, 0};
-			memcpy(tag, r.data + r.pos, 4);
+			std::array<char, 5> tag = {0, 0, 0, 0, 0};
+			memcpy(tag.data(), r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t size = r.read_int();
 			size_t stop = r.pos + static_cast<size_t>(size);
@@ -127,15 +128,15 @@ namespace blitzllvm::runtime::models {
 				r.failed = true;
 				return;
 			}
-			if (!strcmp(tag, "MESH")) {
+			if (!strcmp(tag.data(), "MESH")) {
 				read_mesh(r, stop, *node);
-			} else if (!strcmp(tag, "BONE")) {
+			} else if (!strcmp(tag.data(), "BONE")) {
 				node->is_bone = true;
 				while ((r.pos + 8 <= stop) && !r.failed) {
 					node->bone_vertex.push(r.read_int());
 					node->bone_weight.push(r.read_float());
 				}
-			} else if (!strcmp(tag, "KEYS")) {
+			} else if (!strcmp(tag.data(), "KEYS")) {
 				int32_t flags = r.read_int();
 				while ((r.pos + 4 <= stop) && !r.failed) {
 					float frame = static_cast<float>(r.read_int());
@@ -152,12 +153,12 @@ namespace blitzllvm::runtime::models {
 						node->scale_keys.push(k);
 					}
 					if (flags & 4) {
-						float wxyz[4] = {r.read_float(), r.read_float(), r.read_float(), r.read_float()};
-						key4 k = {frame, quaternion::from_wxyz(wxyz)};
+						std::array<float, 4> wxyz = {r.read_float(), r.read_float(), r.read_float(), r.read_float()};
+						key4 k = {frame, quaternion::from_wxyz(wxyz.data())};
 						node->rot_keys.push(k);
 					}
 				}
-			} else if (!strcmp(tag, "ANIM")) {
+			} else if (!strcmp(tag.data(), "ANIM")) {
 				r.read_int(); // Flags
 				float frames = static_cast<float>(r.read_int());
 				float fps = r.read_float();
@@ -165,7 +166,7 @@ namespace blitzllvm::runtime::models {
 					m.frames = frames;
 					m.fps = fps > 0 ? fps : 60;
 				}
-			} else if (!strcmp(tag, "NODE")) {
+			} else if (!strcmp(tag.data(), "NODE")) {
 				read_node(r, stop, m, index, depth + 1);
 			}
 			r.pos = stop;
@@ -182,8 +183,8 @@ namespace blitzllvm::runtime::models {
 		}
 		r.read_int(); // Version
 		while ((r.pos + 8 <= end) && !r.failed) {
-			char tag[5] = {0, 0, 0, 0, 0};
-			memcpy(tag, r.data + r.pos, 4);
+			std::array<char, 5> tag = {0, 0, 0, 0, 0};
+			memcpy(tag.data(), r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t chunk = r.read_int();
 			size_t stop = r.pos + static_cast<size_t>(chunk);
@@ -191,7 +192,7 @@ namespace blitzllvm::runtime::models {
 				r.failed = true;
 				break;
 			}
-			if (!strcmp(tag, "TEXS")) {
+			if (!strcmp(tag.data(), "TEXS")) {
 				while ((r.pos < stop) && !r.failed) {
 					tex_info t;
 					t.name = r.read_string();
@@ -202,7 +203,7 @@ namespace blitzllvm::runtime::models {
 					}
 					m.textures.push(t);
 				}
-			} else if (!strcmp(tag, "BRUS")) {
+			} else if (!strcmp(tag.data(), "BRUS")) {
 				int32_t textures = r.read_int();
 				if ((textures < 0) || (textures > max_brush_textures)) {
 					r.failed = true;
@@ -224,7 +225,7 @@ namespace blitzllvm::runtime::models {
 					}
 					m.brushes.push(b);
 				}
-			} else if (!strcmp(tag, "NODE") && (m.nodes.size == 0)) {
+			} else if (!strcmp(tag.data(), "NODE") && (m.nodes.size == 0)) {
 				read_node(r, stop, m, -1, 0);
 			}
 			r.pos = stop;

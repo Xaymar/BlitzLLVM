@@ -5,6 +5,7 @@
 // A grid in the world that meshes are put in, so that a scene with a million of them does not read every one to find the few in view.
 
 #include <algorithm>
+#include <array>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,7 +100,7 @@ namespace blitzllvm::runtime::scene::grid {
 	}
 
 	static bool cell_key(const float* center, uint64_t& key) {
-		int64_t part[3];
+		std::array<int64_t, 3> part;
 		for (uint32_t k = 0; k < 3; k++) {
 			float at = floorf(center[k] / cell_size);
 			if (!(fabsf(at) < 1000000.0f)) {
@@ -198,9 +199,9 @@ namespace blitzllvm::runtime::scene::grid {
 	}
 
 	static void fail_verify(int32_t handle, const char* why) {
-		char text[160];
-		snprintf(text, sizeof(text), "Internal error: the spatial grid skipped mesh %d, but %s.", handle, why);
-		bb_runtime_error(text);
+		std::array<char, 160> text;
+		snprintf(text.data(), sizeof(text), "Internal error: the spatial grid skipped mesh %d, but %s.", handle, why);
+		bb_runtime_error(text.data());
 		exit(1);
 	}
 } // namespace blitzllvm::runtime::scene::grid

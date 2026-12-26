@@ -14,6 +14,7 @@
 // picking the eight that light each draw.
 
 #include <algorithm>
+#include <array>
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "scene/render/internal.hpp"
@@ -26,7 +27,7 @@ using blitzllvm::vector3;
 using blitzllvm::vector4;
 
 namespace blitzllvm::runtime::gfx {
-	uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
+	std::array<uint64_t, max_lights> light_channels; // The light channels of the lights that were collected.
 
 	void collect_light(int32_t handle, blitzllvm::runtime::entity& light, void* user) {
 		light_collector* c = static_cast<light_collector*>(user);
@@ -35,8 +36,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 		light_channels[c->count] = light.light_channel;
 		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
-		float* position = c->data->light_position[c->count];
-		float* color = c->data->light_color[c->count];
+		float* position = c->data->light_position[c->count].data();
+		float* color = c->data->light_color[c->count].data();
 		if (light.light.type == blitzllvm::runtime::light_type::DIRECTIONAL) {
 			// Direction towards the light: the opposite of where it faces.
 			float len = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
@@ -55,7 +56,7 @@ namespace blitzllvm::runtime::gfx {
 		color[1] = light.light.color[1];
 		color[2] = light.light.color[2];
 		// The cosines of half the angles of the cone, which only spot lights have.
-		float* direction = c->data->light_direction[c->count];
+		float* direction = c->data->light_direction[c->count].data();
 		direction[3] = -2;
 		color[3] = 1;
 		if (light.light.type == blitzllvm::runtime::light_type::SPOT) {
@@ -82,7 +83,7 @@ namespace blitzllvm::runtime::gfx {
 		uint8_t answer;
 	};
 
-	static channel_answer channel_answers[64];
+	static std::array<channel_answer, 64> channel_answers;
 	uint32_t channel_answer_count;
 
 	static bool lights_all_share(uint64_t channel) {
@@ -113,7 +114,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// How much each light of the camera does where it does the most: its brightness. Negative lights darken, and count as much as
 	// positive ones.
-	float light_weight[max_lights];
+	std::array<float, max_lights> light_weight;
 
 	// How much a light does to a sphere (relative to the camera) at most: its brightness times its attenuation (range over
 	// distance, like the shader) at the closest point of the sphere. A direction reaches everything.
@@ -135,11 +136,11 @@ namespace blitzllvm::runtime::gfx {
 	// subset (all of them if it is null). Returns how many there are. The same lights are chosen from a subset that has all that
 	// could be chosen, which is what makes the cells of light_grid exact.
 	static uint32_t rate_lights(const uint8_t* subset, uint32_t subset_count, vector3 const & center, float radius, uint32_t* places) {
-		float effects[draw_lights];
+		std::array<float, draw_lights> effects;
 		uint32_t found = 0;
 		for (uint32_t n = 0; n < subset_count; n++) {
 			uint32_t i = subset ? subset[n] : n;
-			float effect = light_effect(current_lights->light_position[i], light_weight[i], center, radius);
+			float effect = light_effect(current_lights->light_position[i].data(), light_weight[i], center, radius);
 			if (effect < light_least) {
 				continue; // Too little to see.
 			}
@@ -170,12 +171,12 @@ namespace blitzllvm::runtime::gfx {
 		float sy;
 		float near_plane;
 		float log_range;
-		vector3 axes[3]; // Right, up and forward of the camera.
-		bool built[64];
-		uint32_t counts[64];
-		uint8_t lists[64][max_lights];
-		vector3 lo[64];
-		vector3 hi[64];
+		std::array<vector3, 3> axes; // Right, up and forward of the camera.
+		std::array<bool, 64> built;
+		std::array<uint32_t, 64> counts;
+		std::array<std::array<uint8_t, max_lights>, 64> lists;
+		std::array<vector3, 64> lo;
+		std::array<vector3, 64> hi;
 	};
 
 	static light_grid grid;
@@ -191,10 +192,10 @@ namespace blitzllvm::runtime::gfx {
 		grid.sy = cam.cam->cam_zoom * (width / height);
 		grid.near_plane = cam.cam->cam_near;
 		grid.log_range = logf(cam.cam->cam_far / cam.cam->cam_near);
-		for (int32_t axis = 0; axis < 3; axis++) {
+		for (uint32_t axis = 0; axis < 3; axis++) {
 			grid.axes[axis] = vector3::from(data.camera[axis][0].data());
 		}
-		memset(grid.built, 0, sizeof(grid.built));
+		memset(grid.built.data(), 0, sizeof(grid.built));
 	}
 
 	// The box around a cell and the lights that can matter in it.
@@ -222,11 +223,11 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		// What each light does at least and at most to a sphere that is inside the box.
-		float most[max_lights];
-		float least[max_lights];
-		float sorted[max_lights];
+		std::array<float, max_lights> most;
+		std::array<float, max_lights> least;
+		std::array<float, max_lights> sorted;
 		for (uint32_t i = 0; i < current_light_count; i++) {
-			const float* light = current_lights->light_position[i];
+			const float* light = current_lights->light_position[i].data();
 			if (light[3] <= 0) {
 				most[i] = least[i] = light_weight[i];
 			} else {
@@ -246,7 +247,7 @@ namespace blitzllvm::runtime::gfx {
 			sorted[i] = least[i];
 		}
 		// Eight lights that do at least this much make a light that can do less than it not one of the eight.
-		std::nth_element(sorted, sorted + (draw_lights - 1), sorted + current_light_count, [](float a, float b) {
+		std::nth_element(sorted.data(), sorted.data() + (draw_lights - 1), sorted.data() + current_light_count, [](float a, float b) {
 			return a > b;
 		});
 		float bar = sorted[draw_lights - 1] * 0.999f;
@@ -292,10 +293,10 @@ namespace blitzllvm::runtime::gfx {
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
 	void choose_lights(float* out, bool have_sphere, vector3 const & center, float radius, uint64_t channel) {
-		uint32_t places[draw_lights];
+		std::array<uint32_t, draw_lights> places;
 		if (!lights_all_share(channel)) {
 			// Only the lights that share a channel with the entity count, and they are picked as if there were no others.
-			uint8_t shared[max_lights];
+			std::array<uint8_t, max_lights> shared;
 			uint32_t shared_count = 0;
 			for (uint32_t i = 0; i < current_light_count; i++) {
 				if (light_channels[i] & channel) {
@@ -304,7 +305,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			uint32_t found = 0;
 			if (have_sphere && shared_count > draw_lights) {
-				found = rate_lights(shared, shared_count, center, radius, places);
+				found = rate_lights(shared.data(), shared_count, center, radius, places.data());
 			} else {
 				for (; found < shared_count && found < draw_lights; found++) {
 					places[found] = shared[found];
@@ -313,7 +314,7 @@ namespace blitzllvm::runtime::gfx {
 			for (uint32_t i = found; i < draw_lights; i++) {
 				places[i] = no_light;
 			}
-			pack_lights(out, places);
+			pack_lights(out, places.data());
 			return;
 		}
 		for (uint32_t i = 0; i < draw_lights; i++) {
@@ -323,23 +324,23 @@ namespace blitzllvm::runtime::gfx {
 			uint32_t cell;
 			uint32_t found;
 			if (grid.enabled && grid_cell_of(center, radius, cell)) {
-				found = rate_lights(grid.lists[cell], grid.counts[cell], center, radius, places);
+				found = rate_lights(grid.lists[cell].data(), grid.counts[cell], center, radius, places.data());
 				// With BLITZLLVM_DEBUG_CHECK_LIGHTS the lights of all are rated as well, and have to be the same (the tests do that).
 				static const bool check = bb_env_bool("BLITZLLVM_DEBUG_CHECK_LIGHTS", false);
 				if (check) {
-					uint32_t all[draw_lights];
-					uint32_t all_found = rate_lights(nullptr, current_light_count, center, radius, all);
-					if ((all_found != found) || memcmp(all, places, sizeof(uint32_t) * found)) {
+					std::array<uint32_t, draw_lights> all;
+					uint32_t all_found = rate_lights(nullptr, current_light_count, center, radius, all.data());
+					if ((all_found != found) || memcmp(all.data(), places.data(), sizeof(uint32_t) * found)) {
 						fail("The lights of a cell are not the lights of the sphere.");
 					}
 				}
 			} else {
-				found = rate_lights(nullptr, current_light_count, center, radius, places);
+				found = rate_lights(nullptr, current_light_count, center, radius, places.data());
 			}
 			for (uint32_t i = found; i < draw_lights; i++) {
 				places[i] = no_light;
 			}
 		}
-		pack_lights(out, places);
+		pack_lights(out, places.data());
 	}
 } // namespace blitzllvm::runtime::gfx

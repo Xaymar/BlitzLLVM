@@ -10,6 +10,7 @@
 // uses. Windows are drawn inside of the one window of the program, as the renderer has only one. Everything is
 // written with the functions that programs have for 2D drawing, so that it is drawn wherever the renderer draws.
 #pragma once
+#include <array>
 #include <math.h>
 #include <new>
 #include <stdint.h>
@@ -227,7 +228,7 @@ namespace blitzllvm::runtime::gui {
 
 		// Panels
 		bool has_color = false;
-		int32_t color[3] = {0, 0, 0};
+		std::array<int32_t, 3> color = {0, 0, 0};
 		int32_t image = 0;
 
 		// Text fields and text areas
@@ -238,8 +239,8 @@ namespace blitzllvm::runtime::gui {
 		int32_t scroll_y = 0;
 		int32_t tabs = 4;
 		int32_t locked = 0;
-		int32_t text_color[3] = {0, 0, 0};
-		int32_t back_color[3] = {255, 255, 255};
+		std::array<int32_t, 3> text_color = {0, 0, 0};
+		std::array<int32_t, 3> back_color = {255, 255, 255};
 		bool has_back = false;
 		bool has_text_color = false;
 		buffer<text_format> formats;

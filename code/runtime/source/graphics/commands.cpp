@@ -13,6 +13,7 @@
 
 // Command buffers and the list of operations that 2D drawing and 3D scenes are recorded into.
 
+#include <array>
 #include <utility>
 #include "core/affinity.hpp"
 #include "core/environment.hpp"
@@ -35,7 +36,7 @@ namespace blitzllvm::runtime::gfx {
 	rhi::gpu_buffer scratch;
 	uint64_t scratch_size = 0;
 	blitzllvm::runtime::buffer<graveyard_entry> graveyard;
-	frame_slot frames[frame_slots];
+	std::array<frame_slot, frame_slots> frames;
 	static uint32_t current_slot = 0;
 	static bool slot_acquired = false; // The GPU is done with what the current slot has been used for.
 	static uint32_t completed_flush = flush_before(0); // The last flush that the GPU is known to be done with.
@@ -72,7 +73,7 @@ namespace blitzllvm::runtime::gfx {
 	static SDL_Thread* gpu_thread = nullptr;
 	static SDL_Mutex* gpu_mutex = nullptr;
 	static SDL_Condition* gpu_cond = nullptr;
-	static uint32_t gpu_queue[frame_slots] = {};
+	static std::array<uint32_t, frame_slots> gpu_queue = {};
 	static uint32_t gpu_queue_head = 0;
 	static uint32_t gpu_queue_count = 0;
 	static bool gpu_thread_busy = false; // The thread is sending a frame or presenting it.
@@ -80,7 +81,7 @@ namespace blitzllvm::runtime::gfx {
 	static SDL_Mutex* swapchain_mutex = nullptr; // vkAcquireNextImageKHR and vkQueuePresentKHR need the swapchain to be externally synchronized.
 	static bool gpu_resized = false; // The present asked for a new swapchain.
 	static int32_t gpu_error = 0; // The backend's result code of what failed in the thread, 0 for nothing.
-	static SDL_Mutex* queue_mutex[8] = {}; // One for each queue: vkQueueSubmit and vkQueuePresentKHR on it, from whichever thread, one at a time.
+	static std::array<SDL_Mutex*, 8> queue_mutex = {}; // One for each queue: vkQueueSubmit and vkQueuePresentKHR on it, from whichever thread, one at a time.
 	static const char* gpu_error_what = "";
 	Uint64 profile_gpu_submit = 0; // Time that vkQueueSubmit took in the thread.
 	Uint64 profile_gpu_present = 0; // Time that vkQueuePresentKHR took in the thread.
@@ -229,12 +230,12 @@ namespace blitzllvm::runtime::gfx {
 
 	// GPU timestamps for ProfileFPS (programs compiled with --profile): each mark is the end of a pass, and the time since the
 	// mark before is that pass's. They are read back when the slot is used again, as its command buffer is done by then.
-	double profile_gpu_pass[5] = {};
+	std::array<double, 5> profile_gpu_pass = {};
 	double profile_gpu_idle = 0.0;
 	static double profile_gpu_last_end = 0.0; // When the last command buffer that was read back ended, on the clock of the GPU.
 	static const uint32_t profile_marks_max = 128;
-	static uint8_t profile_mark_pass[frame_slots][profile_marks_max];
-	static uint32_t profile_mark_count[frame_slots] = {};
+	static std::array<std::array<uint8_t, profile_marks_max>, frame_slots> profile_mark_pass;
+	static std::array<uint32_t, frame_slots> profile_mark_count = {};
 	int32_t profile_mark_state = -1; // -1 not tried, 0 not available, 1 available.
 
 	void profile_gpu_mark(int32_t pass) {
@@ -252,8 +253,8 @@ namespace blitzllvm::runtime::gfx {
 		if (profile_mark_state != 1 || count < 2) {
 			return;
 		}
-		double times[profile_marks_max];
-		if (blitzllvm::runtime::rhi::read_timestamps(slot * profile_marks_max, count, times)) {
+		std::array<double, profile_marks_max> times;
+		if (blitzllvm::runtime::rhi::read_timestamps(slot * profile_marks_max, count, times.data())) {
 			for (uint32_t i = 1; i < count; i++) {
 				profile_gpu_pass[profile_mark_pass[slot][i]] += times[i] - times[i - 1];
 			}
@@ -328,12 +329,12 @@ namespace blitzllvm::runtime::gfx {
 	// The sets of draws that have texture layers: binding 0 is the first texture and 1 to 7 are the layers, all copied from the sets of the textures.
 	// They come from pools that are emptied once the frame that used them is done, like the sets that read targets.
 	blitzllvm::runtime::rhi::binding_group layered_texture_set(blitzllvm::runtime::rhi::binding_group first, blitzllvm::runtime::rhi::binding_group const * layers, uint32_t count) {
-		blitzllvm::runtime::rhi::binding_group sources[texture_layer_bindings];
+		std::array<blitzllvm::runtime::rhi::binding_group, texture_layer_bindings> sources;
 		sources[0] = first;
 		for (uint32_t k = 1; k < texture_layer_bindings; k++) {
 			sources[k] = ((k - 1 < count) && layers[k - 1]) ? layers[k - 1] : g.sets[TEXTURE_WHITE_3D];
 		}
-		return blitzllvm::runtime::rhi::combine_texture_groups(frames[current_slot].layer_groups, sources, texture_layer_bindings);
+		return blitzllvm::runtime::rhi::combine_texture_groups(frames[current_slot].layer_groups, sources.data(), texture_layer_bindings);
 	}
 
 	// Waits until nothing is using the queue and the swapchain, which is needed before using either. Returns whether anything was still
@@ -608,7 +609,7 @@ namespace blitzllvm::runtime::gfx {
 				continue;
 			}
 
-			blitzllvm::runtime::rhi::binding_group set = g.sets[op.texture];
+			blitzllvm::runtime::rhi::binding_group set = g.sets[static_cast<uint32_t>(op.texture)];
 			if (op.image) {
 				image_entry* e = image_of(op.image);
 				if (!e || !e->set) {

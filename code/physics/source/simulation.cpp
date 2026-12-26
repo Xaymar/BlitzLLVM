@@ -34,6 +34,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <vector>
 #include "blitzphysics.hpp"
 #include "common.hpp"
@@ -139,14 +140,8 @@ namespace blitzllvm::physics::simulation {
 			if (n.depth != o.depth) {
 				return n.depth > o.depth;
 			}
-			const float left[6] = {n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z};
-			const float right[6] = {o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z};
-			for (int32_t i = 0; i < 6; i++) {
-				if (left[i] != right[i]) {
-					return left[i] < right[i];
-				}
-			}
-			return false;
+			// Point first, then normal, each by x, y and z.
+			return std::tie(n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z) < std::tie(o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z);
 		}
 
 		void record(const Body& body1, const Body& body2, const ContactManifold& manifold) {

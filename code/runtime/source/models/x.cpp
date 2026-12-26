@@ -22,6 +22,7 @@
 // triangles with the same material share a surface, and only the animation keys of the frames are used (there are no bones, a mesh
 // moves with its frame). LoaderMatrix is applied to the vertices, normals, frames and keys.
 
+#include <array>
 #include <ctype.h>
 #include "models/internal.hpp"
 
@@ -34,8 +35,8 @@ namespace blitzllvm::runtime::models {
 		// Compressed files: raw deflate in blocks, where a block can refer to what the blocks before it gave.
 		////////////////////////////////////////////////////////////////////////////
 		struct huffman {
-			uint16_t count[16];
-			uint16_t symbol[288];
+			std::array<uint16_t, 16> count;
+			std::array<uint16_t, 288> symbol;
 		};
 
 		struct inflater {
@@ -71,31 +72,31 @@ namespace blitzllvm::runtime::models {
 			}
 		};
 
-		static const uint16_t length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
-		static const uint16_t length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-		static const uint16_t dist_base[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
-		static const uint16_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+		static const std::array<uint16_t, 29> length_base = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+		static const std::array<uint16_t, 29> length_extra = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+		static const std::array<uint16_t, 30> dist_base = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+		static const std::array<uint16_t, 30> dist_extra = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
 		// False if the lengths give more codes than there can be.
-		static bool build_huffman(huffman& h, const uint16_t* length, int32_t n) {
-			memset(h.count, 0, sizeof(h.count));
-			for (int32_t s = 0; s < n; s++) {
+		static bool build_huffman(huffman& h, const uint16_t* length, uint32_t n) {
+			memset(h.count.data(), 0, sizeof(h.count));
+			for (uint32_t s = 0; s < n; s++) {
 				h.count[length[s]]++;
 			}
 			int32_t left = 1;
-			for (int32_t len = 1; len < 16; len++) {
+			for (uint32_t len = 1; len < 16; len++) {
 				left <<= 1;
 				left -= h.count[len];
 				if (left < 0) {
 					return false;
 				}
 			}
-			uint16_t offset[16];
+			std::array<uint16_t, 16> offset;
 			offset[1] = 0;
-			for (int32_t len = 1; len < 15; len++) {
+			for (uint32_t len = 1; len < 15; len++) {
 				offset[len + 1] = static_cast<uint16_t>(offset[len] + h.count[len]);
 			}
-			for (int32_t s = 0; s < n; s++) {
+			for (uint32_t s = 0; s < n; s++) {
 				if (length[s]) {
 					h.symbol[offset[length[s]]++] = static_cast<uint16_t>(s);
 				}
@@ -107,11 +108,11 @@ namespace blitzllvm::runtime::models {
 			int32_t code = 0;
 			int32_t first = 0;
 			int32_t index = 0;
-			for (int32_t len = 1; len < 16; len++) {
+			for (uint32_t len = 1; len < 16; len++) {
 				code |= z.bit();
 				int32_t count = h.count[len];
 				if (code - count < first) {
-					return h.symbol[index + (code - first)];
+					return h.symbol[static_cast<uint32_t>(index + (code - first))];
 				}
 				index += count;
 				first += count;
@@ -146,12 +147,12 @@ namespace blitzllvm::runtime::models {
 					if (symbol >= 29) {
 						return false;
 					}
-					uint32_t length = length_base[symbol] + z.bits(length_extra[symbol]);
+					uint32_t length = length_base[static_cast<uint32_t>(symbol)] + z.bits(length_extra[static_cast<uint32_t>(symbol)]);
 					int32_t d = decode(z, distances);
 					if ((d < 0) || (d >= 30)) {
 						return false;
 					}
-					uint32_t distance = dist_base[d] + z.bits(dist_extra[d]);
+					uint32_t distance = dist_base[static_cast<uint32_t>(d)] + z.bits(dist_extra[static_cast<uint32_t>(d)]);
 					if ((distance > z.out->size) || z.failed || (length > max_inflated - z.out->size)) {
 						return false;
 					}
@@ -197,8 +198,8 @@ namespace blitzllvm::runtime::models {
 						huffman distances;
 
 						fixed_tables() {
-							uint16_t l[288];
-							int32_t s = 0;
+							std::array<uint16_t, 288> l;
+							uint32_t s = 0;
 							for (; s < 144; s++)
 								l[s] = 8;
 							for (; s < 256; s++)
@@ -207,10 +208,10 @@ namespace blitzllvm::runtime::models {
 								l[s] = 7;
 							for (; s < 288; s++)
 								l[s] = 8;
-							build_huffman(lengths, l, 288);
+							build_huffman(lengths, l.data(), 288);
 							for (s = 0; s < 30; s++)
 								l[s] = 5;
-							build_huffman(distances, l, 30);
+							build_huffman(distances, l.data(), 30);
 						}
 					};
 
@@ -219,23 +220,23 @@ namespace blitzllvm::runtime::models {
 						return -1;
 					}
 				} else if (type == 2) {
-					static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
-					int32_t nlen = static_cast<int32_t>(z.bits(5)) + 257;
-					int32_t ndist = static_cast<int32_t>(z.bits(5)) + 1;
-					int32_t ncode = static_cast<int32_t>(z.bits(4)) + 4;
+					static const std::array<uint8_t, 19> order = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+					uint32_t nlen = z.bits(5) + 257;
+					uint32_t ndist = z.bits(5) + 1;
+					uint32_t ncode = z.bits(4) + 4;
 					if ((nlen > 286) || (ndist > 30)) {
 						return -1;
 					}
-					uint16_t lengths[320] = {};
-					for (int32_t i = 0; i < ncode; i++) {
+					std::array<uint16_t, 320> lengths = {};
+					for (uint32_t i = 0; i < ncode; i++) {
 						lengths[order[i]] = static_cast<uint16_t>(z.bits(3));
 					}
 					huffman code;
-					if (z.failed || !build_huffman(code, lengths, 19)) {
+					if (z.failed || !build_huffman(code, lengths.data(), 19)) {
 						return -1;
 					}
-					int32_t index = 0;
-					memset(lengths, 0, sizeof(lengths));
+					uint32_t index = 0;
+					memset(lengths.data(), 0, sizeof(lengths));
 					while (index < nlen + ndist) {
 						int32_t symbol = decode(z, code);
 						if (symbol < 0) {
@@ -244,18 +245,18 @@ namespace blitzllvm::runtime::models {
 						if (symbol < 16) {
 							lengths[index++] = static_cast<uint16_t>(symbol);
 						} else {
-							int32_t repeat = 0;
+							uint32_t repeat = 0;
 							uint16_t value = 0;
 							if (symbol == 16) {
 								if (index == 0) {
 									return -1;
 								}
 								value = lengths[index - 1];
-								repeat = 3 + static_cast<int32_t>(z.bits(2));
+								repeat = 3 + z.bits(2);
 							} else if (symbol == 17) {
-								repeat = 3 + static_cast<int32_t>(z.bits(3));
+								repeat = 3 + z.bits(3);
 							} else {
-								repeat = 11 + static_cast<int32_t>(z.bits(7));
+								repeat = 11 + z.bits(7);
 							}
 							if (index + repeat > nlen + ndist) {
 								return -1;
@@ -267,7 +268,7 @@ namespace blitzllvm::runtime::models {
 					}
 					huffman l;
 					huffman d;
-					if (!build_huffman(l, lengths, nlen) || !build_huffman(d, lengths + nlen, ndist)) {
+					if (!build_huffman(l, lengths.data(), nlen) || !build_huffman(d, lengths.data() + nlen, ndist)) {
 						return -1;
 					}
 					if (!inflate_codes(z, l, d)) {
@@ -428,11 +429,11 @@ namespace blitzllvm::runtime::models {
 				t.type = t_name;
 				bool starts_number = ((c >= '0') && (c <= '9')) || (((c == '-') || (c == '+') || (c == '.')) && (t.length > 1));
 				if (starts_number && (t.length < 64)) {
-					char buf[64];
-					memcpy(buf, t.text, t.length);
+					std::array<char, 64> buf;
+					memcpy(buf.data(), t.text, t.length);
 					buf[t.length] = 0;
 					char* end = nullptr;
-					double v = strtod(buf, &end);
+					double v = strtod(buf.data(), &end);
 					bool real = false;
 					for (uint32_t i = 0; i < t.length; i++) {
 						real = real || (buf[i] == '.') || (buf[i] == 'e') || (buf[i] == 'E');
@@ -440,7 +441,7 @@ namespace blitzllvm::runtime::models {
 					if (end && !*end) {
 						t.type = real ? t_float : t_int;
 						t.number = v;
-					} else if (memchr(buf, '#', t.length)) {
+					} else if (memchr(buf.data(), '#', t.length)) {
 						t.type = t_float; // 1.#QNAN0 and the like
 						t.number = 0;
 					}
@@ -484,7 +485,7 @@ namespace blitzllvm::runtime::models {
 					}
 					uint32_t id = static_cast<uint32_t>(d[p]) | (static_cast<uint32_t>(d[p + 1]) << 8);
 					p += 2;
-					static const char* const keywords[] = {"WORD", "DWORD", "FLOAT", "DOUBLE", "CHAR", "UCHAR", "SWORD", "SDWORD", "VOID", "LPSTR", "UNICODE", "CSTRING", "array"};
+					static const auto keywords = std::to_array<const char*>({"WORD", "DWORD", "FLOAT", "DOUBLE", "CHAR", "UCHAR", "SWORD", "SDWORD", "VOID", "LPSTR", "UNICODE", "CSTRING", "array"});
 					switch (id) {
 					case 1:
 					case 2: {
@@ -651,8 +652,8 @@ namespace blitzllvm::runtime::models {
 			int32_t kind = k_number;
 			char* type = nullptr; // Of a member that is a template.
 			char* name = nullptr;
-			int32_t dims = 0;
-			dimension dim[4];
+			uint32_t dims = 0;
+			std::array<dimension, 4> dim;
 		};
 
 		struct template_info {
@@ -732,7 +733,7 @@ namespace blitzllvm::runtime::models {
 					for (uint32_t j = 0; j < t->members.size; j++) {
 						free(t->members[j].type);
 						free(t->members[j].name);
-						for (int32_t k = 0; k < t->members[j].dims; k++) {
+						for (uint32_t k = 0; k < t->members[j].dims; k++) {
 							free(t->members[j].dim[k].name);
 						}
 					}
@@ -850,7 +851,7 @@ namespace blitzllvm::runtime::models {
 				for (uint32_t i = 0; ok && (i < t->members.size); i++) {
 					member const & m = t->members[i];
 					double total = 1;
-					for (int32_t d = 0; d < m.dims; d++) {
+					for (uint32_t d = 0; d < m.dims; d++) {
 						double count = m.dim[d].fixed;
 						if (m.dim[d].name) {
 							count = -1;
@@ -1320,7 +1321,7 @@ namespace blitzllvm::runtime::models {
 						return static_cast<uint32_t>(number(mesh, start + 1 + j));
 					};
 					for (uint32_t j = 2; j < count; j++) {
-						uint32_t tri[3] = {corner(0), corner(j - 1 + (flip ? 1 : 0)), corner(j - (flip ? 1 : 0))};
+						std::array<uint32_t, 3> tri = {corner(0), corner(j - 1 + (flip ? 1 : 0)), corner(j - (flip ? 1 : 0))};
 						if ((tri[0] >= vertices) || (tri[1] >= vertices) || (tri[2] >= vertices)) {
 							continue;
 						}
@@ -1430,8 +1431,8 @@ namespace blitzllvm::runtime::models {
 						length = time;
 					}
 					if ((type == 0) && (n == 4)) {
-						float wxyz[4] = {number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3)};
-						key4 q = {time, quaternion::from_wxyz(wxyz)};
+						std::array<float, 4> wxyz = {number(key, at), number(key, at + 1), number(key, at + 2), number(key, at + 3)};
+						key4 q = {time, quaternion::from_wxyz(wxyz.data())};
 						if (convert) {
 							float w = q.q.w;
 							if (fabsf(w) < 1 - epsilon) {

@@ -14,6 +14,7 @@
 // What the parts of the graphics code share: the state of the window and of drawing, and the helpers
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
+#include <array>
 #include "graphics/api.hpp"
 #include "graphics/device.hpp"
 #include "graphics/effects.hpp"
@@ -45,10 +46,10 @@ namespace blitzllvm::runtime::gfx {
 	extern Uint64 profile_gpu_present;
 	extern int32_t profile_overlap;
 	extern int32_t profile_mark_state; // -1 not tried, 0 not available, 1 available.
-	extern double profile_gpu_pass[5]; // GPU time in ns of the scenes, 2D runs, copies, the present and the whole frame.
+	extern std::array<double, 5> profile_gpu_pass; // GPU time in ns of the scenes, 2D runs, copies, the present and the whole frame.
 	extern double profile_gpu_idle; // GPU time in ns between the end of one of our command buffers and the start of the next.
 	void profile_gpu_mark(int32_t pass);
-	extern gpu_image depth_cache[max_depths];
+	extern std::array<gpu_image, max_depths> depth_cache;
 	extern blitzllvm::runtime::buffer<draw_record> draws;
 	extern blitzllvm::runtime::buffer<scene_record> scenes;
 	extern blitzllvm::runtime::buffer<scene_view_record> scene_views;

@@ -44,6 +44,17 @@ project(
 )
 message(STATUS "Version ${BlitzLLVM_VERSION_FULL}")
 
+# Every C++ target is C++20, also the tests and tools that don't call init_project: without this they get the compiler's default (C++17).
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Debug builds have the standard library check what it can, such as every index into a std::array: libc++ and libstdc++ end the program
+# with a message instead of reading or writing past the end. Release builds leave the checks out.
+add_compile_definitions(
+	$<$<AND:$<CONFIG:Debug>,$<COMPILE_LANGUAGE:CXX>>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>
+	$<$<AND:$<CONFIG:Debug>,$<COMPILE_LANGUAGE:CXX>>:_GLIBCXX_ASSERTIONS>
+)
+
 # The Microsoft compiler (cl.exe) is not supported: blitzcc links programs with clang and lld, and the installers ask for LLVM. The MSVC
 # target is built with clang-cl (or clang for the MinGW target, as tools/build.cmake and the nightly builds do).
 if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")

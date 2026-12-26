@@ -18,6 +18,7 @@
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
 #include <algorithm>
+#include <array>
 #include "core/memory.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
@@ -96,7 +97,7 @@ namespace blitzllvm::runtime {
 					order[at - 1] = swap;
 				}
 			}
-			uint32_t kept[max_vertex_bones];
+			std::array<uint32_t, max_vertex_bones> kept;
 			for (uint32_t k = 0; k < max_vertex_bones; k++) {
 				kept[k] = order[k];
 				kept_total += s.weight[first + kept[k]];
@@ -652,7 +653,9 @@ namespace blitzllvm::runtime::anim {
 			matrix4x4 const & m = sk.palette[b];
 			vector3 center = transform_point(m, (box.lo + box.hi) * 0.5f);
 			vector3 half = (box.hi - box.lo) * 0.5f;
-			vector3 axes[3] = {transform_direction(m, {1, 0, 0}), transform_direction(m, {0, 1, 0}), transform_direction(m, {0, 0, 1})};
+			std::array<vector3, 3> axes = {
+				{transform_direction(m, {1, 0, 0}), transform_direction(m, {0, 1, 0}), transform_direction(m, {0, 0, 1})}
+			};
 			vector3& lo = b ? moved_lo : still_lo;
 			vector3& hi = b ? moved_hi : still_hi;
 			for (uint32_t k = 0; k < 3; k++) {
@@ -813,7 +816,7 @@ namespace blitzllvm::runtime::anim {
 					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(matrix4x4));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version, n.handle);
-					if (skin_draw_box(*sk, surf->pose_box)) {
+					if (skin_draw_box(*sk, surf->pose_box.data())) {
 						surf->pose_pending = true;
 					} else {
 						pose_pending_vertices(*surf);
@@ -951,9 +954,9 @@ extern "C" {
 
 	static animation& need_animation(int32_t handle, const char* what) {
 		if (!get_entity(handle)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the entity does not exist.", what);
-			fail(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the entity does not exist.", what);
+			fail(message.data());
 		}
 		animation* a = animation_of(handle);
 		if (!a || (a->sequences.size == 0)) {

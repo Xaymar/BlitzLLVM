@@ -13,6 +13,7 @@
 // The shared libraries of the picture and sound codecs: found next to the program, opened by their path, and looked up by the encoders. Used by
 // the picture loader (codecs/dds_read.cpp), the picture writers (codecs/save.cpp), the loading thread (graphics/async.cpp) and SDL_mixer (audio/sound.cpp).
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -39,7 +40,7 @@ namespace blitzllvm::runtime::gfx {
 		bool found;
 	};
 
-	codec_family codec_families[] = {
+	auto codec_families = std::to_array<codec_family>({
 		{    "avif",     " avif ", false},
 		{     "jxl",      " jxl ", false},
 #ifndef __APPLE__  // ImageIO reads TIFF files there, so there is no library.
@@ -47,14 +48,14 @@ namespace blitzllvm::runtime::gfx {
 #endif
 		{    "webp",     " webp ", false},
 		{"opusfile", " opus ogg ", false}
-	};
+	});
 	std::vector<SDL_SharedObject*> codec_objects; // Every library that was opened, for the functions that the encoders look up.
 
 	// Only the libraries that the build ships for the codecs are opened, never whatever else is next to the program (a library that was put there
 	// would run its initializer inside the program). A name is the name of the library, which may start with 'lib', followed only by a version
 	// and the ending of a shared library: libavif-16.dll, libavif.so.16.1.0, libavif.16.dylib, jxl.dll.
 	bool is_codec_library_name(std::string name) {
-		static const char* const stems[] = {"avif", "dav1d", "jxl", "jxl_cms", "jxl_threads", "brotlicommon", "brotlidec", "brotlienc", "hwy", "lcms2", "tiff", "webp", "webpdemux", "webpmux", "sharpyuv", "opus", "opusfile", "ogg"};
+		static const auto stems = std::to_array<const char*>({"avif", "dav1d", "jxl", "jxl_cms", "jxl_threads", "brotlicommon", "brotlidec", "brotlienc", "hwy", "lcms2", "tiff", "webp", "webpdemux", "webpmux", "sharpyuv", "opus", "opusfile", "ogg"});
 		if (name.find('/') != std::string::npos || name.find('\\') != std::string::npos) {
 			return false; // Not directly next to the program.
 		}
@@ -142,7 +143,7 @@ namespace blitzllvm::runtime::gfx {
 		// With the system's codecs (BLITZ_SYSTEM_IMAGE_CODECS) nothing is next to the program, so the encoders are looked up in the libraries of the system.
 		// Not on Windows: a name without a folder is also searched for in the current directory and in PATH there, and no system provides these.
 #ifndef _WIN32
-		static const char* const system_names[] = {"libwebp.so.7", "libwebp.so.6", "libwebp.so", "libwebp.7.dylib", "libwebp.dylib", "libwebp.dll", "libwebp-7.dll", "libjxl.so.0.11", "libjxl.so.0.10", "libjxl.so.0.9", "libjxl.so.0.8", "libjxl.so.0.7", "libjxl.so", "libjxl.dylib", "libjxl.0.11.dylib", "jxl.dll", "libjxl.dll", "libtiff.so.6", "libtiff.so.5", "libtiff.so", "libtiff.6.dylib", "libtiff.dylib", "libtiff.dll", "tiff.dll"};
+		static const auto system_names = std::to_array<const char*>({"libwebp.so.7", "libwebp.so.6", "libwebp.so", "libwebp.7.dylib", "libwebp.dylib", "libwebp.dll", "libwebp-7.dll", "libjxl.so.0.11", "libjxl.so.0.10", "libjxl.so.0.9", "libjxl.so.0.8", "libjxl.so.0.7", "libjxl.so", "libjxl.dylib", "libjxl.0.11.dylib", "jxl.dll", "libjxl.dll", "libtiff.so.6", "libtiff.so.5", "libtiff.so", "libtiff.6.dylib", "libtiff.dylib", "libtiff.dll", "tiff.dll"});
 		for (const char* name : system_names) {
 			if (SDL_SharedObject* object = SDL_LoadObject(name)) {
 				codec_objects.push_back(object);

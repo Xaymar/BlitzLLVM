@@ -13,6 +13,7 @@
 // The pipelines of 3D drawing: the built-in ones and their versions (texture layers, lines, wide lines, merged see-through draws,
 // order-independent transparency), the versions of custom shaders, and the depth buffers that the passes draw to.
 
+#include <array>
 #include <map>
 #include <set>
 #include <string>
@@ -46,16 +47,20 @@ namespace blitzllvm::runtime::gfx {
 	static void apply_custom_blend(blitzllvm::runtime::rhi::blend_state& blend, int32_t custom) {
 		using blitzllvm::runtime::rhi::blend_factor;
 		using blitzllvm::runtime::rhi::blend_op;
-		static const blend_factor factors[blitzllvm::runtime::custom_blend_factors] = {blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}; // 12 and 13 are never set (see blitzllvm::runtime::is_custom_blend_factor).
-		static const blend_op ops[blitzllvm::runtime::custom_blend_ops] = {blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max};
+		static const std::array<blend_factor, blitzllvm::runtime::custom_blend_factors> factors = {
+			{blend_factor::zero, blend_factor::one, blend_factor::src_color, blend_factor::one_minus_src_color, blend_factor::src_alpha, blend_factor::one_minus_src_alpha, blend_factor::dst_alpha, blend_factor::one_minus_dst_alpha, blend_factor::dst_color, blend_factor::one_minus_dst_color, blend_factor::src_alpha_saturate, blend_factor::zero, blend_factor::zero, blend_factor::constant, blend_factor::one_minus_constant}
+		}; // 12 and 13 are never set (see blitzllvm::runtime::is_custom_blend_factor).
+		static const std::array<blend_op, blitzllvm::runtime::custom_blend_ops> ops = {
+			{blend_op::add, blend_op::subtract, blend_op::reverse_subtract, blend_op::min, blend_op::max}
+		};
 		// The parts are 1 and up (see blitzllvm::runtime::custom_blend).
 		auto factor = [&](int32_t shift) {
-			return factors[(((custom >> shift) & 15) + blitzllvm::runtime::custom_blend_factors - 1) % blitzllvm::runtime::custom_blend_factors];
+			return factors[static_cast<uint32_t>((((custom >> shift) & 15) + blitzllvm::runtime::custom_blend_factors - 1) % blitzllvm::runtime::custom_blend_factors)];
 		}; // 0 never happens.
 		blend.enable = true;
 		blend.src_color = factor(0);
 		blend.dst_color = factor(4);
-		blend.color_op = blend.alpha_op = ops[(((custom >> 8) & 15) + blitzllvm::runtime::custom_blend_ops - 1) % blitzllvm::runtime::custom_blend_ops];
+		blend.color_op = blend.alpha_op = ops[static_cast<uint32_t>((((custom >> 8) & 15) + blitzllvm::runtime::custom_blend_ops - 1) % blitzllvm::runtime::custom_blend_ops)];
 		blend.src_alpha = factor(12);
 		blend.dst_alpha = factor(16);
 	}
@@ -79,13 +84,8 @@ namespace blitzllvm::runtime::gfx {
 		shader_constants& k = desc.constants;
 		// Whether the shader dithers is a constant of the pipeline, so that it costs nothing when it is off. Constants 1 to 5 are the factors
 		// of the blend mode, which shaders/fragment_3d.bbs does not read (the blender does the blending).
-		static const float factors[6][5] = {
-			{1, 0, 1,  0, 0},
-            {1, 0, 1, -1, 0},
-            {0, 1, 0,  0, 0},
-            {1, 0, 1,  0, 0},
-            {0, 1, 0,  0, 1},
-            {0, 1, 0,  0, 0}
+		static const std::array<std::array<float, 5>, 6> factors = {
+			{{1, 0, 1, 0, 0}, {1, 0, 1, -1, 0}, {0, 1, 0, 0, 0}, {1, 0, 1, 0, 0}, {0, 1, 0, 0, 1}, {0, 1, 0, 0, 0}}
 		};
 		// A target of half precision floats keeps colors below 0 (negative lights) and above 1, so nothing limits them for it: the limits
 		// are constants of the vertex shader (0 and 1) and of the fragment shader (6 and 7), and the largest half float for such a target.
@@ -102,7 +102,7 @@ namespace blitzllvm::runtime::gfx {
 		k.multiply = (mode == 4) ? 2.0f : 1.0f; // Order-independent transparency: what the multiplied color is scaled by (2 for multiply twice).
 		k.layers = layers;
 		k.merged = merged;
-		memcpy(k.factor, factors[mode], sizeof(k.factor));
+		memcpy(k.factor.data(), factors[static_cast<uint32_t>(mode)].data(), sizeof(k.factor));
 		memcpy(k.limit.data(), limits.data(), sizeof(limits));
 		// The noise is a step of the target: 255 / (largest value of a channel) times the one of 8 bits, for the buffers of 16, 15 and 12 bits.
 		const packed_layout* packed = packed_layout_of(color_format);
@@ -153,7 +153,7 @@ namespace blitzllvm::runtime::gfx {
 			desc.attachment_count = 1;
 		}
 		if (oit && (oit != 4) && (oit != 5)) {
-			attachment_desc* at = desc.attachments;
+			attachment_desc* at = desc.attachments.data();
 			for (int32_t i = 0; i < 4; i++) {
 				at[i] = attachment_desc();
 				at[i].blend.write_mask = 0;
@@ -709,14 +709,14 @@ namespace blitzllvm::runtime::gfx {
 				blitzllvm::runtime::rhi::shader fs_moments = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 2\n");
 				blitzllvm::runtime::rhi::shader fs_color = create_shader_source("fragment_3d.bbs", 'f', "#define BB_OIT 3\n");
 				g.oit_moments3d = create_oit_pipeline_3d(vs, fs_moments, 1, blitzllvm::runtime::rhi::format::rgba8, 2);
-				for (int32_t mode = 1; mode <= 4; mode++) {
-					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 3);
+				for (uint32_t mode = 1; mode <= 4; mode++) {
+					g.oit3dm[mode - 1] = create_oit_pipeline_3d(vs, (mode == 1) ? fs_color : fs_oit, static_cast<int32_t>(mode), blitzllvm::runtime::rhi::format::rgba8, 3);
 				}
 				kept_oit_shaders.push_back(fs_moments);
 				kept_oit_shaders.push_back(fs_color);
 			} else {
-				for (int32_t mode = 1; mode <= 4; mode++) {
-					g.oit3d[mode - 1] = create_oit_pipeline_3d(vs, fs_oit, mode, blitzllvm::runtime::rhi::format::rgba8, 1);
+				for (uint32_t mode = 1; mode <= 4; mode++) {
+					g.oit3d[mode - 1] = create_oit_pipeline_3d(vs, fs_oit, static_cast<int32_t>(mode), blitzllvm::runtime::rhi::format::rgba8, 1);
 				}
 			}
 			kept_oit_shaders.push_back(fs_oit);
@@ -733,8 +733,8 @@ namespace blitzllvm::runtime::gfx {
 			kept_oit_shaders.push_back(fs_peel);
 		}
 		if (g.can.wireframe) {
-			for (int32_t mode = 0; mode < 4; mode++) {
-				g.wire3d[mode] = create_pipeline_3d(vs, fs, mode, true);
+			for (uint32_t mode = 0; mode < 4; mode++) {
+				g.wire3d[mode] = create_pipeline_3d(vs, fs, static_cast<int32_t>(mode), true);
 			}
 		}
 		// vs, fs and fs_solid stay until destroy_pipelines_3d: the pipelines for draws with texture layers are made from them when needed.
@@ -757,7 +757,7 @@ namespace blitzllvm::runtime::gfx {
 		if (!all) {
 			return;
 		}
-		static const char* const variants[] = {"#define BB_OIT 1\n", "#define BB_OIT 2\n", "#define BB_OIT 3\n", "#define BB_OIT 4\n#define BB_SLOTS 4\n", "#define BB_OIT 4\n#define BB_SLOTS 8\n", "#define BB_OIT 5\n"};
+		static const auto variants = std::to_array<const char*>({"#define BB_OIT 1\n", "#define BB_OIT 2\n", "#define BB_OIT 3\n", "#define BB_OIT 4\n#define BB_SLOTS 4\n", "#define BB_OIT 4\n#define BB_SLOTS 8\n", "#define BB_OIT 5\n"});
 		for (const char* defines : variants) {
 			destroy_shader(create_shader_source("fragment_3d.bbs", 'f', defines));
 		}
@@ -858,7 +858,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::destroy_pipeline(*pipeline);
 			*pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
-		for (blitzllvm::runtime::rhi::pipeline* group : {g.wire3d, g.oit3d, g.oit3dm}) {
+		for (blitzllvm::runtime::rhi::pipeline* group : {g.wire3d.data(), g.oit3d.data(), g.oit3dm.data()}) {
 			for (int32_t i = 0; i < 4; i++) {
 				blitzllvm::runtime::rhi::destroy_pipeline(group[i]);
 				group[i] = blitzllvm::runtime::rhi::pipeline();
@@ -876,11 +876,11 @@ namespace blitzllvm::runtime::gfx {
 		build_pipelines_3d();
 	}
 
-	gpu_image depth_cache[max_depths];
-	static blitzllvm::runtime::rhi::binding_group depth_sets[max_depths]; // Each depth buffer as something to sample, made when a sprite with a depth fade needs it.
+	std::array<gpu_image, max_depths> depth_cache;
+	static std::array<blitzllvm::runtime::rhi::binding_group, max_depths> depth_sets; // Each depth buffer as something to sample, made when a sprite with a depth fade needs it.
 
 	blitzllvm::runtime::rhi::binding_group depth_set_for(gpu_image& depth) {
-		blitzllvm::runtime::rhi::binding_group& set = depth_sets[&depth - depth_cache];
+		blitzllvm::runtime::rhi::binding_group& set = depth_sets[static_cast<size_t>(&depth - depth_cache.data())];
 		if (!set) {
 			allocate_descriptor(set);
 			blitzllvm::runtime::rhi::set_group_image(set, 0, (depth.view), g.sampler_clamp, true);

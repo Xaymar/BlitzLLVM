@@ -11,6 +11,7 @@
 //
 
 #include "kernels/mesh_geometry.hpp"
+#include <array>
 #include "kernels/kernels.hpp"
 #include "kernels/vertex_neon.hpp"
 #include "kernels/vertex_x86.hpp"
@@ -89,7 +90,7 @@ namespace blitzllvm::runtime {
 		__m128 moved_normal = _mm_setzero_ps();
 		float total = 0;
 		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
-			const float* m = job->bones[job->bone[w]].values;
+			const float* m = job->bones[job->bone[w]].values.data();
 			const __m128 c0 = _mm_load_ps(m);
 			const __m128 c1 = _mm_load_ps(m + 4);
 			const __m128 c2 = _mm_load_ps(m + 8);
@@ -102,7 +103,7 @@ namespace blitzllvm::runtime {
 			total += job->weight[w];
 		}
 		if (total < 1e-6f) {
-			const float* m = job->unbound->values;
+			const float* m = job->unbound->values.data();
 			const __m128 c0 = _mm_load_ps(m);
 			const __m128 c1 = _mm_load_ps(m + 4);
 			const __m128 c2 = _mm_load_ps(m + 8);
@@ -124,10 +125,10 @@ namespace blitzllvm::runtime {
 		// The vertices left over, then the box of both parts in the order of the vertices (all of these come after the ones above).
 		vector3 box_lo;
 		vector3 box_hi;
-		alignas(16) float l[4];
-		alignas(16) float h[4];
-		_mm_store_ps(l, lo);
-		_mm_store_ps(h, hi);
+		alignas(16) std::array<float, 4> l;
+		alignas(16) std::array<float, 4> h;
+		_mm_store_ps(l.data(), lo);
+		_mm_store_ps(h.data(), hi);
 		skin_job rest = *job;
 		rest.position += v;
 		rest.normal += v;
@@ -152,8 +153,8 @@ namespace blitzllvm::runtime {
 		__m128 hi = _mm_set1_ps(-1e30f);
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
-			__m128 p[4];
-			__m128 n[4];
+			std::array<__m128, 4> p;
+			std::array<__m128, 4> n;
 			for (uint32_t i = 0; i < 4; i++) {
 				skin_vertex(job, v + i, p[i], n[i]);
 				skin_box(p[i], lo, hi);
@@ -171,8 +172,8 @@ namespace blitzllvm::runtime {
 		uint32_t v = 0;
 		for (; v + 8 <= job->count; v += 8) {
 			// Vertex v + i in the low half of register i, v + 4 + i in the high half: the layout that store8 takes.
-			__m256 p[4];
-			__m256 n[4];
+			std::array<__m256, 4> p;
+			std::array<__m256, 4> n;
 			for (uint32_t i = 0; i < 4; i++) {
 				__m128 a;
 				__m128 na;
@@ -207,7 +208,7 @@ namespace blitzllvm::runtime {
 		float32x4_t moved_normal = vdupq_n_f32(0.0f);
 		float total = 0;
 		for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
-			const float* m = job->bones[job->bone[w]].values;
+			const float* m = job->bones[job->bone[w]].values.data();
 			const float32x4_t c0 = vld1q_f32(m);
 			const float32x4_t c1 = vld1q_f32(m + 4);
 			const float32x4_t c2 = vld1q_f32(m + 8);
@@ -221,7 +222,7 @@ namespace blitzllvm::runtime {
 			total += job->weight[w];
 		}
 		if (total < 1e-6f) {
-			const float* m = job->unbound->values;
+			const float* m = job->unbound->values.data();
 			const float32x4_t c0 = vld1q_f32(m);
 			const float32x4_t c1 = vld1q_f32(m + 4);
 			const float32x4_t c2 = vld1q_f32(m + 8);
@@ -297,14 +298,14 @@ namespace blitzllvm::runtime {
 	// was no faster than scalar (container) and is left out. The compiler-built versions of #973 measured on Areldir,
 	// anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%.
 	BB_KERNEL_TARGET_AVX static void multiply_matrices_avx(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
-		const float* l = left->values;
+		const float* l = left->values.data();
 		const __m256 l0 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l));
 		const __m256 l1 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 4));
 		const __m256 l2 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 8));
 		const __m256 l3 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 12));
 		for (uint32_t i = 0; i < count; i++) {
-			const float* r = right[i].values;
-			float* o = out[i].values;
+			const float* r = right[i].values.data();
+			float* o = out[i].values.data();
 			for (uint32_t half = 0; half < 2; half++) {
 				// Columns 2 * half and 2 * half + 1 of r, one per 128-bit lane.
 				const __m256 rc = _mm256_loadu_ps(r + half * 8);
@@ -319,20 +320,20 @@ namespace blitzllvm::runtime {
 	}
 
 	BB_KERNEL_TARGET_AVX512 static void multiply_matrices_avx512(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
-		const float* l = left->values;
+		const float* l = left->values.data();
 		const __m512 l0 = _mm512_broadcast_f32x4(_mm_load_ps(l));
 		const __m512 l1 = _mm512_broadcast_f32x4(_mm_load_ps(l + 4));
 		const __m512 l2 = _mm512_broadcast_f32x4(_mm_load_ps(l + 8));
 		const __m512 l3 = _mm512_broadcast_f32x4(_mm_load_ps(l + 12));
 		for (uint32_t i = 0; i < count; i++) {
 			// All four columns of r, one per 128-bit lane.
-			const __m512 rc = _mm512_loadu_ps(right[i].values);
+			const __m512 rc = _mm512_loadu_ps(right[i].values.data());
 			__m512 sum = _mm512_setzero_ps();
 			sum = _mm512_add_ps(sum, _mm512_mul_ps(l0, _mm512_permute_ps(rc, 0x00)));
 			sum = _mm512_add_ps(sum, _mm512_mul_ps(l1, _mm512_permute_ps(rc, 0x55)));
 			sum = _mm512_add_ps(sum, _mm512_mul_ps(l2, _mm512_permute_ps(rc, 0xAA)));
 			sum = _mm512_add_ps(sum, _mm512_mul_ps(l3, _mm512_permute_ps(rc, 0xFF)));
-			_mm512_storeu_ps(out[i].values, sum);
+			_mm512_storeu_ps(out[i].values.data(), sum);
 		}
 	}
 
@@ -341,14 +342,14 @@ namespace blitzllvm::runtime {
 	// NEON (#988): one column of r per register, each number of it taken by lane (vmulq_laneq_f32 then vaddq_f32, never vmlaq_f32 or
 	// vfmaq_laneq_f32, which fuse on arm64), in the same order as operator*.
 	static void multiply_matrices_neon(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
-		const float* l = left->values;
+		const float* l = left->values.data();
 		const float32x4_t l0 = vld1q_f32(l);
 		const float32x4_t l1 = vld1q_f32(l + 4);
 		const float32x4_t l2 = vld1q_f32(l + 8);
 		const float32x4_t l3 = vld1q_f32(l + 12);
 		for (uint32_t i = 0; i < count; i++) {
-			const float* r = right[i].values;
-			float* o = out[i].values;
+			const float* r = right[i].values.data();
+			float* o = out[i].values.data();
 			for (uint32_t c = 0; c < 4; c++) {
 				const float32x4_t rc = vld1q_f32(r + c * 4);
 				float32x4_t sum = vdupq_n_f32(0.0f);
@@ -390,7 +391,7 @@ namespace blitzllvm::runtime {
 	// versions of #973 measured on Areldir, mesh/rotatemesh-grid64: SSE4.1 -6.1%, AVX2 -8.8%; AVX-512 +4.6% slower.
 	BB_KERNEL_TARGET_SSE41 static void rotate_vertices_sse41(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
 		const matrix3x3 r = *matrix;
-		__m128 m[9];
+		std::array<__m128, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm_set1_ps(r[k]);
 		}
@@ -401,8 +402,8 @@ namespace blitzllvm::runtime {
 			__m128 ny;
 			__m128 nz;
 			simd::decode4(in.n, nx, ny, nz);
-			__m128 p[3];
-			__m128 n[3];
+			std::array<__m128, 3> p;
+			std::array<__m128, 3> n;
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], in.x), _mm_mul_ps(m[3 + row], in.y)), _mm_mul_ps(m[6 + row], in.z));
 				n[row] = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[0 + row], nx), _mm_mul_ps(m[3 + row], ny)), _mm_mul_ps(m[6 + row], nz));
@@ -414,7 +415,7 @@ namespace blitzllvm::runtime {
 
 	BB_KERNEL_TARGET_AVX2 static void rotate_vertices_avx2(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
 		const matrix3x3 r = *matrix;
-		__m256 m[9];
+		std::array<__m256, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm256_set1_ps(r[k]);
 		}
@@ -425,8 +426,8 @@ namespace blitzllvm::runtime {
 			__m256 ny;
 			__m256 nz;
 			simd::decode8(in.n, nx, ny, nz);
-			__m256 p[3];
-			__m256 n[3];
+			std::array<__m256, 3> p;
+			std::array<__m256, 3> n;
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], in.x), _mm256_mul_ps(m[3 + row], in.y)), _mm256_mul_ps(m[6 + row], in.z));
 				n[row] = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(m[0 + row], nx), _mm256_mul_ps(m[3 + row], ny)), _mm256_mul_ps(m[6 + row], nz));
@@ -438,7 +439,7 @@ namespace blitzllvm::runtime {
 
 	BB_KERNEL_TARGET_AVX512 static void rotate_vertices_avx512(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
 		const matrix3x3 r = *matrix;
-		__m512 m[9];
+		std::array<__m512, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm512_set1_ps(r[k]);
 		}
@@ -449,8 +450,8 @@ namespace blitzllvm::runtime {
 			__m512 ny;
 			__m512 nz;
 			simd::decode16(in.n, nx, ny, nz);
-			__m512 p[3];
-			__m512 n[3];
+			std::array<__m512, 3> p;
+			std::array<__m512, 3> n;
 			for (uint32_t row = 0; row < 3; row++) {
 				p[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], in.x), _mm512_mul_ps(m[3 + row], in.y)), _mm512_mul_ps(m[6 + row], in.z));
 				n[row] = _mm512_add_ps(_mm512_add_ps(_mm512_mul_ps(m[0 + row], nx), _mm512_mul_ps(m[3 + row], ny)), _mm512_mul_ps(m[6 + row], nz));
@@ -546,9 +547,9 @@ namespace blitzllvm::runtime {
 	// Written by hand (#988) like rotate_vertices. The compiler-built versions of #973 measured on Areldir, mesh/fitmesh-grid64:
 	// SSE4.1 -8.2%, AVX2 -11.7%; AVX-512 +5.7% slower.
 	BB_KERNEL_TARGET_SSE41 static void fit_vertices_sse41(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m128 f[3];
-		__m128 s[3];
-		__m128 t[3];
+		std::array<__m128, 3> f;
+		std::array<__m128, 3> s;
+		std::array<__m128, 3> t;
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm_set1_ps(from[k]);
 			s[k] = _mm_set1_ps(scale[k]);
@@ -580,9 +581,9 @@ namespace blitzllvm::runtime {
 	}
 
 	BB_KERNEL_TARGET_AVX2 static void fit_vertices_avx2(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m256 f[3];
-		__m256 s[3];
-		__m256 t[3];
+		std::array<__m256, 3> f;
+		std::array<__m256, 3> s;
+		std::array<__m256, 3> t;
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm256_set1_ps(from[k]);
 			s[k] = _mm256_set1_ps(scale[k]);
@@ -613,9 +614,9 @@ namespace blitzllvm::runtime {
 	}
 
 	BB_KERNEL_TARGET_AVX512 static void fit_vertices_avx512(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
-		__m512 f[3];
-		__m512 s[3];
-		__m512 t[3];
+		std::array<__m512, 3> f;
+		std::array<__m512, 3> s;
+		std::array<__m512, 3> t;
 		for (uint32_t k = 0; k < 3; k++) {
 			f[k] = _mm512_set1_ps(from[k]);
 			s[k] = _mm512_set1_ps(scale[k]);
@@ -807,15 +808,15 @@ namespace blitzllvm::runtime {
 			const __m128 ny = _mm_sub_ps(_mm_mul_ps(e1z, e2x), _mm_mul_ps(e1x, e2z));
 			const __m128 nz = _mm_sub_ps(_mm_mul_ps(e1x, e2y), _mm_mul_ps(e1y, e2x));
 			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
-			alignas(16) float qx[4];
-			alignas(16) float qy[4];
-			alignas(16) float qz[4];
-			alignas(16) uint32_t keep[4];
-			_mm_store_ps(qx, _mm_div_ps(nx, length));
-			_mm_store_ps(qy, _mm_div_ps(ny, length));
-			_mm_store_ps(qz, _mm_div_ps(nz, length));
-			_mm_store_si128(reinterpret_cast<__m128i*>(keep), _mm_castps_si128(_mm_cmpnle_ps(length, eps)));
-			smooth_normals_scatter(job, i, 4, qx, qy, qz, keep);
+			alignas(16) std::array<float, 4> qx;
+			alignas(16) std::array<float, 4> qy;
+			alignas(16) std::array<float, 4> qz;
+			alignas(16) std::array<uint32_t, 4> keep;
+			_mm_store_ps(qx.data(), _mm_div_ps(nx, length));
+			_mm_store_ps(qy.data(), _mm_div_ps(ny, length));
+			_mm_store_ps(qz.data(), _mm_div_ps(nz, length));
+			_mm_store_si128(reinterpret_cast<__m128i*>(keep.data()), _mm_castps_si128(_mm_cmpnle_ps(length, eps)));
+			smooth_normals_scatter(job, i, 4, qx.data(), qy.data(), qz.data(), keep.data());
 		}
 		// The triangles left over, then the second pass.
 		smooth_normals_job rest = *job;
@@ -826,9 +827,9 @@ namespace blitzllvm::runtime {
 		const __m128 tiny = _mm_set1_ps(1e-12f);
 		uint32_t v = 0;
 		for (; v + 4 <= job->count; v += 4) {
-			alignas(16) float sx[4];
-			alignas(16) float sy[4];
-			alignas(16) float sz[4];
+			alignas(16) std::array<float, 4> sx;
+			alignas(16) std::array<float, 4> sy;
+			alignas(16) std::array<float, 4> sz;
 			for (uint32_t k = 0; k < 4; k++) {
 				const uint32_t g = job->group[v + (k)];
 				const float* sum = job->sums + static_cast<size_t>(g) * 3;
@@ -837,9 +838,9 @@ namespace blitzllvm::runtime {
 				sy[k] = on ? sum[1] : 0.0f;
 				sz[k] = on ? sum[2] : 0.0f;
 			}
-			__m128 nx = _mm_load_ps(sx);
-			__m128 ny = _mm_load_ps(sy);
-			__m128 nz = _mm_load_ps(sz);
+			__m128 nx = _mm_load_ps(sx.data());
+			__m128 ny = _mm_load_ps(sy.data());
+			__m128 nz = _mm_load_ps(sz.data());
 			const __m128 length = _mm_sqrt_ps(_mm_add_ps(_mm_add_ps(_mm_mul_ps(nx, nx), _mm_mul_ps(ny, ny)), _mm_mul_ps(nz, nz)));
 			const __m128 big = _mm_cmpgt_ps(length, tiny);
 			nx = _mm_blendv_ps(nx, _mm_div_ps(nx, length), big);
@@ -891,15 +892,15 @@ namespace blitzllvm::runtime {
 			const __m256 ny = _mm256_sub_ps(_mm256_mul_ps(e1z, e2x), _mm256_mul_ps(e1x, e2z));
 			const __m256 nz = _mm256_sub_ps(_mm256_mul_ps(e1x, e2y), _mm256_mul_ps(e1y, e2x));
 			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
-			alignas(32) float qx[8];
-			alignas(32) float qy[8];
-			alignas(32) float qz[8];
-			alignas(32) uint32_t keep[8];
-			_mm256_store_ps(qx, _mm256_div_ps(nx, length));
-			_mm256_store_ps(qy, _mm256_div_ps(ny, length));
-			_mm256_store_ps(qz, _mm256_div_ps(nz, length));
-			_mm256_store_si256(reinterpret_cast<__m256i*>(keep), _mm256_castps_si256(_mm256_cmp_ps(length, eps, _CMP_NLE_UQ)));
-			smooth_normals_scatter(job, i, 8, qx, qy, qz, keep);
+			alignas(32) std::array<float, 8> qx;
+			alignas(32) std::array<float, 8> qy;
+			alignas(32) std::array<float, 8> qz;
+			alignas(32) std::array<uint32_t, 8> keep;
+			_mm256_store_ps(qx.data(), _mm256_div_ps(nx, length));
+			_mm256_store_ps(qy.data(), _mm256_div_ps(ny, length));
+			_mm256_store_ps(qz.data(), _mm256_div_ps(nz, length));
+			_mm256_store_si256(reinterpret_cast<__m256i*>(keep.data()), _mm256_castps_si256(_mm256_cmp_ps(length, eps, _CMP_NLE_UQ)));
+			smooth_normals_scatter(job, i, 8, qx.data(), qy.data(), qz.data(), keep.data());
 		}
 		smooth_normals_job rest = *job;
 		rest.indices += i;
@@ -910,9 +911,9 @@ namespace blitzllvm::runtime {
 		uint32_t v = 0;
 		for (; v + 8 <= job->count; v += 8) {
 			// In the order of load8: vertex v + k in lane k for k below 4, v + 4 + k in lane 4 + k.
-			alignas(32) float sx[8];
-			alignas(32) float sy[8];
-			alignas(32) float sz[8];
+			alignas(32) std::array<float, 8> sx;
+			alignas(32) std::array<float, 8> sy;
+			alignas(32) std::array<float, 8> sz;
 			for (uint32_t k = 0; k < 8; k++) {
 				const uint32_t g = job->group[v + (k)];
 				const float* sum = job->sums + static_cast<size_t>(g) * 3;
@@ -921,9 +922,9 @@ namespace blitzllvm::runtime {
 				sy[k] = on ? sum[1] : 0.0f;
 				sz[k] = on ? sum[2] : 0.0f;
 			}
-			__m256 nx = _mm256_load_ps(sx);
-			__m256 ny = _mm256_load_ps(sy);
-			__m256 nz = _mm256_load_ps(sz);
+			__m256 nx = _mm256_load_ps(sx.data());
+			__m256 ny = _mm256_load_ps(sy.data());
+			__m256 nz = _mm256_load_ps(sz.data());
 			const __m256 length = _mm256_sqrt_ps(_mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(nx, nx), _mm256_mul_ps(ny, ny)), _mm256_mul_ps(nz, nz)));
 			const __m256 big = _mm256_cmp_ps(length, tiny, _CMP_GT_OQ);
 			nx = _mm256_blendv_ps(nx, _mm256_div_ps(nx, length), big);

@@ -16,6 +16,7 @@
 
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #if (defined(__x86_64__) || defined(_M_X64)) && !defined(BB_PALETTE_NO_SSE2) // The tests also try the plain version.
 	#include <emmintrin.h>
@@ -24,50 +25,50 @@
 
 namespace blitzllvm::runtime::gfx {
 	class palette_search {
-		static constexpr int32_t colors = 256;
-		static constexpr int32_t leaf = 16; // Most colors in a leaf.
-		static constexpr int32_t nodes = 63; // Nodes that can split, in the order of a heap: node n has n * 2 + 1 and n * 2 + 2 below it.
-		static constexpr int32_t slots = 32; // Leaves: 256 colors in halves down to 16 or fewer make at most 32.
+		static constexpr uint32_t colors = 256;
+		static constexpr uint32_t leaf = 16; // Most colors in a leaf.
+		static constexpr uint32_t nodes = 63; // Nodes that can split, in the order of a heap: node n has n * 2 + 1 and n * 2 + 2 below it.
+		static constexpr uint32_t slots = 32; // Leaves: 256 colors in halves down to 16 or fewer make at most 32.
 
 		struct entry {
-			uint8_t c[3];
+			std::array<uint8_t, 3> c;
 			uint8_t index;
 		};
 
 		struct box {
-			uint8_t low[3]; // The lowest red, green and blue of the colors below a node.
+			std::array<uint8_t, 3> low; // The lowest red, green and blue of the colors below a node.
 			uint8_t slot; // The leaf, if the node is one.
-			uint8_t high[3]; // The highest.
+			std::array<uint8_t, 3> high; // The highest.
 			uint8_t groups; // The groups of 4 colors of the leaf, 0 for a node that splits.
 		};
 
 		// The colors of the leaves, room for 16 in each: red and green as two 16 bit numbers of a 32 bit lane, blue and 0, and
 		// the number of the color. A leaf whose colors are not a multiple of 4 repeats its first one, which changes no answer.
-		alignas(64) int16_t slot_rg[slots * leaf * 2];
-		alignas(64) int16_t slot_b[slots * leaf * 2];
-		alignas(64) int32_t slot_index[slots * leaf];
-		box boxes[nodes * 2 + 1];
-		entry entries[colors]; // The distinct colors, while the tree is built.
-		int32_t used = 0;
-		int32_t leaves = 0;
+		alignas(64) std::array<int16_t, slots * leaf * 2> slot_rg;
+		alignas(64) std::array<int16_t, slots * leaf * 2> slot_b;
+		alignas(64) std::array<int32_t, slots * leaf> slot_index;
+		std::array<box, nodes * 2 + 1> boxes;
+		std::array<entry, colors> entries; // The distinct colors, while the tree is built.
+		uint32_t used = 0;
+		uint32_t leaves = 0;
 
-		void build(int32_t node, int32_t first, int32_t count) {
+		void build(uint32_t node, uint32_t first, uint32_t count) {
 			box& b = boxes[node];
-			for (int32_t c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				b.low[c] = 255;
 				b.high[c] = 0;
-				for (int32_t i = first; i < first + count; i++) {
+				for (uint32_t i = first; i < first + count; i++) {
 					b.low[c] = std::min(b.low[c], entries[i].c[c]);
 					b.high[c] = std::max(b.high[c], entries[i].c[c]);
 				}
 			}
 			if (count <= leaf) {
-				int32_t slot = leaves++;
+				uint32_t slot = leaves++;
 				b.slot = static_cast<uint8_t>(slot);
 				b.groups = static_cast<uint8_t>((count + 3) / 4);
-				for (int32_t i = 0; i < leaf; i++) {
+				for (uint32_t i = 0; i < leaf; i++) {
 					const entry& e = entries[first + ((i < count) ? i : 0)];
-					int32_t at = slot * leaf + i;
+					uint32_t at = slot * leaf + i;
 					slot_rg[at * 2] = e.c[0];
 					slot_rg[at * 2 + 1] = e.c[1];
 					slot_b[at * 2] = e.c[2];
@@ -76,14 +77,14 @@ namespace blitzllvm::runtime::gfx {
 				}
 				return;
 			}
-			int32_t axis = 0;
-			for (int32_t c = 1; c < 3; c++) {
+			uint32_t axis = 0;
+			for (uint32_t c = 1; c < 3; c++) {
 				if ((b.high[c] - b.low[c]) > (b.high[axis] - b.low[axis])) {
 					axis = c;
 				}
 			}
-			int32_t half = count / 2;
-			std::nth_element(entries + first, entries + first + half, entries + first + count, [axis](const entry& x, const entry& y) {
+			uint32_t half = count / 2;
+			std::nth_element(entries.data() + first, entries.data() + first + half, entries.data() + first + count, [axis](const entry& x, const entry& y) {
 				return (x.c[axis] != y.c[axis]) ? (x.c[axis] < y.c[axis]) : (x.index < y.index);
 			});
 			build(node * 2 + 1, first, half);
@@ -91,7 +92,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		struct query {
-			int32_t c[3];
+			std::array<int32_t, 3> c;
 			uint32_t gap; // The best gap so far.
 #ifdef BB_PALETTE_SSE2
 			// The color, laid out like the leaves.
@@ -106,10 +107,10 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		// The smallest squared distance that a color in the box of a node can have from the color that is looked for.
-		uint32_t gap_to(const query& q, int32_t node) const {
+		uint32_t gap_to(const query& q, uint32_t node) const {
 			const box& b = boxes[node];
 			uint32_t gap = 0;
-			for (int32_t c = 0; c < 3; c++) {
+			for (uint32_t c = 0; c < 3; c++) {
 				int32_t d = (q.c[c] < b.low[c]) ? (b.low[c] - q.c[c]) : ((q.c[c] > b.high[c]) ? (q.c[c] - b.high[c]) : 0);
 				gap += static_cast<uint32_t>(d * d);
 			}
@@ -117,12 +118,12 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		void scan(query& q, const box& b) const {
-			int32_t first = b.slot * leaf;
-			int32_t end = first + b.groups * 4;
+			uint32_t first = b.slot * leaf;
+			uint32_t end = first + b.groups * 4u;
 #ifdef BB_PALETTE_SSE2
 			__m128i best = q.lane_gap;
 			__m128i best_index = q.lane_index;
-			for (int32_t at = first; at < end; at += 4) {
+			for (uint32_t at = first; at < end; at += 4) {
 				__m128i d0 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_rg[at * 2])), q.rg);
 				__m128i d1 = _mm_sub_epi16(_mm_load_si128(reinterpret_cast<const __m128i*>(&slot_b[at * 2])), q.b);
 				__m128i gap = _mm_add_epi32(_mm_madd_epi16(d0, d0), _mm_madd_epi16(d1, d1));
@@ -143,7 +144,7 @@ namespace blitzllvm::runtime::gfx {
 			best = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
 			q.gap = static_cast<uint32_t>(_mm_cvtsi128_si32(best));
 #else
-			for (int32_t at = first; at < end; at++) {
+			for (uint32_t at = first; at < end; at++) {
 				int32_t d0 = slot_rg[at * 2] - q.c[0];
 				int32_t d1 = slot_rg[at * 2 + 1] - q.c[1];
 				int32_t d2 = slot_b[at * 2] - q.c[2];
@@ -156,7 +157,7 @@ namespace blitzllvm::runtime::gfx {
 #endif
 		}
 
-		void visit(query& q, int32_t node) const {
+		void visit(query& q, uint32_t node) const {
 			const box& b = boxes[node];
 			if (b.groups != 0) {
 				scan(q, b);
@@ -175,11 +176,11 @@ namespace blitzllvm::runtime::gfx {
 
 		public:
 		/** Builds the tree of a palette of 256 colors of 3 bytes each (red, green, blue). Takes a few microseconds. */
-		void prepare(const uint8_t (*palette)[3]) {
+		void prepare(const std::array<uint8_t, 3>* palette) {
 			used = 0;
-			for (int32_t i = 0; i < colors; i++) {
+			for (uint32_t i = 0; i < colors; i++) {
 				bool again = false;
-				for (int32_t j = 0; (j < used) && !again; j++) {
+				for (uint32_t j = 0; (j < used) && !again; j++) {
 					again = (entries[j].c[0] == palette[i][0]) && (entries[j].c[1] == palette[i][1]) && (entries[j].c[2] == palette[i][2]);
 				}
 				if (!again) {
@@ -209,12 +210,12 @@ namespace blitzllvm::runtime::gfx {
 			q.lane_gap = _mm_set1_epi32(0x7FFFFFFF);
 			q.lane_index = _mm_setzero_si128();
 			visit(q, 0);
-			alignas(16) int32_t lane_gap[4];
-			alignas(16) int32_t lane_index[4];
-			_mm_store_si128(reinterpret_cast<__m128i*>(lane_gap), q.lane_gap);
-			_mm_store_si128(reinterpret_cast<__m128i*>(lane_index), q.lane_index);
-			int32_t best = 0;
-			for (int32_t i = 1; i < 4; i++) {
+			alignas(16) std::array<int32_t, 4> lane_gap;
+			alignas(16) std::array<int32_t, 4> lane_index;
+			_mm_store_si128(reinterpret_cast<__m128i*>(lane_gap.data()), q.lane_gap);
+			_mm_store_si128(reinterpret_cast<__m128i*>(lane_index.data()), q.lane_index);
+			uint32_t best = 0;
+			for (uint32_t i = 1; i < 4; i++) {
 				if ((lane_gap[i] < lane_gap[best]) || ((lane_gap[i] == lane_gap[best]) && (lane_index[i] < lane_index[best]))) {
 					best = i;
 				}

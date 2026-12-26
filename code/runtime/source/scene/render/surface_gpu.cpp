@@ -14,6 +14,7 @@
 // buffers that loader threads make ahead, the buffers of wide lines, and the moves of defragmentation.
 
 #include <algorithm>
+#include <array>
 #include <mutex>
 #include <unordered_map>
 #include <utility>
@@ -655,7 +656,7 @@ namespace blitzllvm::runtime::gfx {
 		// at a joint, of the way from previous through the point to next: which of them is to the left of this line depends on whether the
 		// line goes to next or comes from previous there.
 		for (uint32_t line = 0; line < lines; line++) {
-			uint32_t corners[2][2]; // [end][left, right] of the way from the first end to the second.
+			std::array<std::array<uint32_t, 2>, 2> corners; // [end][left, right] of the way from the first end to the second.
 			for (uint32_t e = 0; e < 2; e++) {
 				const uint32_t v = index[line * 2 + e];
 				const bool miter = joins(v);

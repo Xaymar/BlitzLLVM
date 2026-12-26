@@ -13,6 +13,7 @@
 // Blend shapes (morph targets, #1043): see scene/blend_shapes.hpp for how they are kept.
 #include "scene/blend_shapes.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
@@ -107,7 +108,7 @@ namespace blitzllvm::runtime {
 			v.get_normal(normal.data());
 		}
 		uint32_t code;
-		memcpy(&code, v.stored_normal, 4);
+		memcpy(&code, v.stored_normal.data(), 4);
 		b.vertex.push_back(vertex);
 		b.rest_position.push_back(position);
 		b.rest_normal.push_back(normal);
@@ -198,7 +199,7 @@ namespace blitzllvm::runtime {
 				s.dirty = true;
 				track_pose(s, sk->pose_version, 0);
 				s.pose_pending = true;
-				if (!anim::skin_draw_box(*sk, s.pose_box)) {
+				if (!anim::skin_draw_box(*sk, s.pose_box.data())) {
 					realize_pose(s);
 				}
 			}
@@ -221,7 +222,7 @@ namespace blitzllvm::runtime {
 			if (moved[slot]) {
 				out.set_normal(normal[slot]);
 			} else {
-				memcpy(out.stored_normal, &b.rest_code[slot], 4);
+				memcpy(out.stored_normal.data(), &b.rest_code[slot], 4);
 			}
 		}
 		s.dirty = true;
@@ -275,9 +276,9 @@ using namespace blitzllvm::runtime::scene;
 namespace blitzllvm::runtime::shape_blending {
 	static blend_target& need_target(surface& s, int32_t shape, const char* what) {
 		if (!s.blend || (shape < 0) || (static_cast<size_t>(shape) >= s.blend->shapes->targets.size())) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the surface has no blend shape %d.", what, (shape));
-			bb_runtime_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the surface has no blend shape %d.", what, (shape));
+			bb_runtime_error(message.data());
 		}
 		return blend_own(s).targets[static_cast<size_t>(shape)];
 	}

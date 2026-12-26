@@ -16,6 +16,7 @@
 // 0 or an empty text instead of stopping the program, because displays can be unplugged while a program runs.
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 #include "core/environment.hpp"
@@ -83,14 +84,14 @@ namespace blitzllvm::runtime::gfx::display_list {
 		display_info info;
 		info.name = "Default";
 		info.current = {1920, 1080, 32, 60};
-		static const int32_t sizes[][2] = {
+		static const auto sizes = std::to_array<std::array<int32_t, 2>>({
 			{ 640,  480},
             { 800,  600},
             {1024,  768},
             {1280,  720},
             {1280, 1024},
             {1920, 1080}
-		};
+		});
 		for (const auto& size : sizes) {
 			info.modes.push_back({size[0], size[1], 32, 60});
 		}

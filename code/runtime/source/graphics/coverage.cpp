@@ -24,6 +24,7 @@
 // Each layer is worked on by as many groups as its texels need (group_texels each), the layer being the second number of the group.
 //   4. the levels that were made back to the image.
 
+#include <array>
 #include <vector>
 #include "graphics/internal.hpp"
 
@@ -50,11 +51,11 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		static rhi::gpu_buffer work;
-		static rhi::binding_group groups[frame_slots];
-		static uint64_t group_work[frame_slots] = {};
+		static std::array<rhi::binding_group, frame_slots> groups;
+		static std::array<uint64_t, frame_slots> group_work = {};
 		static rhi::pipeline_layout layout;
-		static rhi::shader shaders[KERNELS];
-		static rhi::pipeline pipelines[KERNELS];
+		static std::array<rhi::shader, KERNELS> shaders;
+		static std::array<rhi::pipeline, KERNELS> pipelines;
 
 		static void preload_coverage() {
 			if (layout) {
@@ -66,8 +67,8 @@ namespace blitzllvm::runtime::gfx {
 			desc.push_size = sizeof(push_block);
 			desc.push_stages = rhi::stage_compute;
 			layout = rhi::get_layout(desc);
-			static const char* const defines[KERNELS] = {"#define BB_RESET 1\n", "#define BB_SHARE 1\n", "#define BB_HALVE 1\n", "#define BB_PICK 1\n", "#define BB_SCALE 1\n"};
-			for (int32_t k = 0; k < KERNELS; k++) {
+			static const std::array<const char*, KERNELS> defines = {"#define BB_RESET 1\n", "#define BB_SHARE 1\n", "#define BB_HALVE 1\n", "#define BB_PICK 1\n", "#define BB_SCALE 1\n"};
+			for (uint32_t k = 0; k < KERNELS; k++) {
 				shaders[k] = create_shader_source("coverage.bbs", 'c', defines[k]);
 				pipelines[k] = rhi::create_compute_pipeline(shaders[k], layout);
 			}
@@ -213,7 +214,7 @@ namespace blitzllvm::runtime::gfx {
 			rhi::destroy_buffer(work);
 		}
 		work = rhi::gpu_buffer();
-		for (int32_t k = 0; k < KERNELS; k++) {
+		for (uint32_t k = 0; k < KERNELS; k++) {
 			rhi::destroy_pipeline(pipelines[k]);
 			if (shaders[k]) {
 				destroy_shader(shaders[k]);

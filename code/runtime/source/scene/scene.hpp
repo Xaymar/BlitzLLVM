@@ -194,15 +194,15 @@ namespace blitzllvm::runtime {
 		float x;
 		float y;
 		float z;
-		int16_t stored_normal[2];
-		uint8_t stored_color[4]; // Red, green, blue, alpha.
+		std::array<int16_t, 2> stored_normal;
+		std::array<uint8_t, 4> stored_color; // Red, green, blue, alpha.
 		// The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
 		float u;
 		float v;
 		float w;
 
 		void set_normal(float nx, float ny, float nz) {
-			normal_encode(nx, ny, nz, stored_normal);
+			normal_encode(nx, ny, nz, stored_normal.data());
 		}
 
 		void set_normal(const float* n) {
@@ -214,7 +214,7 @@ namespace blitzllvm::runtime {
 		}
 
 		void get_normal(float* out) const {
-			normal_decode(stored_normal, out);
+			normal_decode(stored_normal.data(), out);
 		}
 
 		/** Red, green, blue and alpha from 0 to 1, rounded to the nearest of 256 steps. */
@@ -240,18 +240,18 @@ namespace blitzllvm::runtime {
 		}
 
 		void get_color(float* out) const {
-			for (int32_t k = 0; k < 4; k++) {
+			for (uint32_t k = 0; k < 4; k++) {
 				out[k] = stored_color[k] * (1.0f / 255.0f);
 			}
 		}
 
 		/** One of red (0), green (1), blue (2) and alpha (3), from 0 to 1. */
-		float color(int32_t channel) const {
+		float color(uint32_t channel) const {
 			return stored_color[channel] * (1.0f / 255.0f);
 		}
 
 		/** The same from 0 to 255. */
-		int32_t color_255(int32_t channel) const {
+		int32_t color_255(uint32_t channel) const {
 			return stored_color[channel];
 		}
 
@@ -290,8 +290,8 @@ namespace blitzllvm::runtime {
 	 * is the other end; each line goes on by half its width there). */
 	struct vertex3d_wide {
 		vertex3d vertex;
-		float previous[3];
-		float next[3];
+		std::array<float, 3> previous;
+		std::array<float, 3> next;
 	};
 
 	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
@@ -345,10 +345,10 @@ namespace blitzllvm::runtime {
 	 */
 	struct stencil_setting {
 		// Bit 7 of compare[0] marks an entity's as unset (stencil_unset): its brush decides then. Brushes keep theirs in render_state with has_stencil.
-		uint8_t compare[2] = {7, 7};
-		uint8_t fail[2] = {0, 0};
-		uint8_t depth_fail[2] = {0, 0};
-		uint8_t pass[2] = {0, 0};
+		std::array<uint8_t, 2> compare = {7, 7};
+		std::array<uint8_t, 2> fail = {0, 0};
+		std::array<uint8_t, 2> depth_fail = {0, 0};
+		std::array<uint8_t, 2> pass = {0, 0};
 		uint8_t reference = 0;
 		uint8_t read_mask = 0xFF;
 		uint8_t write_mask = 0xFF;
@@ -484,11 +484,11 @@ namespace blitzllvm::runtime {
 		surface* clip_draw = nullptr;
 		bool clip_key_valid = false;
 		uint32_t clip_key_version = 0;
-		float clip_key[40] = {};
+		std::array<float, 40> clip_key = {};
 
 		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger), and the
 		// .md2 model that posed it, if it is one.
-		vector3 pose_box[2] = {};
+		std::array<vector3, 2> pose_box = {};
 		md2_state* pose_md2 = nullptr;
 
 		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (scene/blend_shapes.hpp).
@@ -666,7 +666,7 @@ namespace blitzllvm::runtime {
 		float cam_cls_depth = 1.0f; // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
 		matrix4x4 cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
-		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
+		std::array<vector4, 6> cam_clip_planes = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
 		int32_t cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
 		uint8_t cam_stencil_value = 0;
 		int32_t fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
@@ -706,7 +706,7 @@ namespace blitzllvm::runtime {
 			md2_state* md2; // MESH: null if it is not from an .md2 file, see models/md2.cpp
 		};
 
-		vector3 cull_box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
+		std::array<vector3, 2> cull_box = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = {
 			{7 | stencil_unset, 7},
@@ -832,7 +832,7 @@ namespace blitzllvm::runtime {
 		matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
 		vector3 old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
 		int32_t coll_type = 0; // 0 = does not collide
-		vector3 box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
+		std::array<vector3, 2> box = {}; // The corner (x, y, z) and the size (width, height, depth)
 
 		entity()
 			: cam(nullptr) {}
@@ -1190,7 +1190,7 @@ namespace blitzllvm::runtime {
 		float light_radius;
 		uint32_t light_hash; // Of the lights they were picked from, 0 if none were.
 		uint64_t light_channel; // The light channels of the entity that they were picked for.
-		float light_places[4];
+		std::array<float, 4> light_places;
 	};
 
 	cull_record& cull_record_of(int32_t handle);

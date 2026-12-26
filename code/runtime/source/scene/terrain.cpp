@@ -13,6 +13,7 @@
 
 // Terrains.
 
+#include <array>
 #include "core/memory.hpp"
 #include "scene/internal.hpp"
 
@@ -27,9 +28,9 @@ namespace blitzllvm::runtime::scene {
 	static entity* need_terrain(int32_t handle, const char* what) {
 		entity* e = need_type(handle, entity_type::MESH, what);
 		if (!terrain_of(*e)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: this is not a terrain.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: this is not a terrain.", what);
+			bb_runtime_error(message.data());
 			exit(1);
 		}
 		return e;

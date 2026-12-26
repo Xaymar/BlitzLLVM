@@ -16,6 +16,7 @@
 // have ends the program with a message.
 // The calls of the backends go through a table (rhi/backend.hpp); the functions at the end of this file call through it.
 #include "rhi/backend.hpp"
+#include <array>
 #include "core/environment.hpp"
 
 namespace blitzllvm::runtime::rhi {
@@ -96,9 +97,9 @@ namespace blitzllvm::runtime::rhi {
 				}
 			}
 			if (!backend_built(asked)) {
-				char message[160];
-				snprintf(message, sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", backend_selection::name_of(asked), backend_selection::name_of(asked));
-				blitzllvm::runtime::gfx::fail(message);
+				std::array<char, 160> message;
+				snprintf(message.data(), sizeof(message), "BLITZLLVM_RENDERER=%s: this build of the runtime has no %s renderer.", backend_selection::name_of(asked), backend_selection::name_of(asked));
+				blitzllvm::runtime::gfx::fail(message.data());
 			}
 			active_backend = backend_selection::table_of(asked); // From here on every call of rhi/backend.inc goes to it.
 			return asked;

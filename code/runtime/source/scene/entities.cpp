@@ -14,6 +14,7 @@
 // Entities: making them, the tree they are in, where they are, and their names, copies and appearance.
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
 #include <new>
 #include <stddef.h>
@@ -153,7 +154,7 @@ namespace blitzllvm::runtime::scene {
 		matrix3x3 rotation = {
 			{1, 0, 0, 0, 1, 0, 0, 0, 1}
 		};
-		float angles[3] = {NAN, NAN, NAN};
+		std::array<float, 3> angles = {NAN, NAN, NAN};
 	};
 
 	static_assert(sizeof(transform_cache) == 192, "three cache lines");
@@ -172,9 +173,9 @@ namespace blitzllvm::runtime::scene {
 
 	[[noreturn]]
 	void fail(const char* what, int32_t handle) {
-		char buffer[128];
-		snprintf(buffer, sizeof(buffer), "%s: entity or surface %d does not exist.", what, handle);
-		bb_runtime_error(buffer);
+		std::array<char, 128> buffer;
+		snprintf(buffer.data(), sizeof(buffer), "%s: entity or surface %d does not exist.", what, handle);
+		bb_runtime_error(buffer.data());
 		exit(1);
 	}
 
@@ -190,9 +191,9 @@ namespace blitzllvm::runtime::scene {
 	entity* need_type(int32_t handle, entity_type type, const char* what) {
 		entity* e = need(handle, what);
 		if (!is_type(e->type, type)) {
-			char buffer[128];
-			snprintf(buffer, sizeof(buffer), "%s: entity %d is not the right kind of entity.", what, handle);
-			bb_runtime_error(buffer);
+			std::array<char, 128> buffer;
+			snprintf(buffer.data(), sizeof(buffer), "%s: entity %d is not the right kind of entity.", what, handle);
+			bb_runtime_error(buffer.data());
 			exit(1);
 		}
 		return e;
@@ -816,7 +817,7 @@ float blitzllvm::runtime::scene::entity_local_angle(int32_t handle, entity const
 		entity_rotation(handle, e);
 	}
 	// A NaN is not kept: an angle that is NaN is worked out again, which gives the same NaN.
-	float& angle = c.angles[axis];
+	float& angle = c.angles[static_cast<uint32_t>(axis)];
 	if (angle != angle) {
 		angle = axis == 0 ? turn::pitch_of(e.rotation) : (axis == 1 ? turn::yaw_of(e.rotation) : turn::roll_of(e.rotation));
 	}
@@ -999,7 +1000,7 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_
 	}
 	const uint32_t prefetch_distance = 8; // A power of two: shown is a ring of that many.
 	// Whether the entity (i) is of the type and can be seen, worked out when it was prefetch_distance ahead.
-	bool shown[prefetch_distance] = {};
+	std::array<bool, prefetch_distance> shown = {};
 	for (uint32_t i = 0; i < prefetch_distance && i < entity_slots.count; i++) {
 		shown[i] = is_type(entity_types[i], type) && links_shown(i, scan);
 	}
@@ -1338,7 +1339,7 @@ extern "C" {
 		// another), so the turns of the last angles are kept in a small table, one place for each set of angles (picked by their bits). The
 		// angles are compared by their bits, so the result is always the same as making it. normalized is what RotateEntity keeps.
 		struct turn_of {
-			uint32_t angles[3];
+			std::array<uint32_t, 3> angles;
 			quaternion turn;
 			quaternion normalized;
 		};
@@ -1346,7 +1347,7 @@ extern "C" {
 		static constexpr uint32_t turn_table_bits = 6;
 
 		static turn_of* make_turn_table() {
-			static turn_of table[1u << turn_table_bits];
+			static std::array<turn_of, 1u << turn_table_bits> table;
 			turn_of zero = {
 				{0, 0, 0},
                 turn::from_angles(0, 0, 0), {}
@@ -1355,14 +1356,14 @@ extern "C" {
 			for (turn_of& entry : table) {
 				entry = zero; // Any place may hold any angles, as they are compared.
 			}
-			return table;
+			return table.data();
 		}
 
 		static turn_of* const turn_table = make_turn_table();
 
 		[[gnu::always_inline]]
 		static inline turn_of const & turn_of_angles(float pitch, float yaw, float roll) {
-			uint32_t bits[3];
+			std::array<uint32_t, 3> bits;
 			memcpy(&bits[0], &pitch, 4);
 			memcpy(&bits[1], &yaw, 4);
 			memcpy(&bits[2], &roll, 4);
@@ -1371,7 +1372,7 @@ extern "C" {
 			if ((entry.angles[0] != bits[0]) | (entry.angles[1] != bits[1]) | (entry.angles[2] != bits[2])) {
 				entry.turn = turn::from_angles(pitch, yaw, roll);
 				entry.normalized = turn::normalized(entry.turn);
-				memcpy(entry.angles, bits, sizeof(bits));
+				memcpy(entry.angles.data(), bits.data(), sizeof(bits));
 			}
 			return entry;
 		}

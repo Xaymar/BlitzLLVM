@@ -15,6 +15,7 @@
 // faces are made of triangles. A face that has a lightmap is drawn with it as a second layer that multiplies the texture
 // once, as the original does, and the other faces are lit by the colors of their vertices. The visibility data is not used: all of the level is drawn.
 
+#include <array>
 #include <map>
 #include <math.h>
 #include <stdint.h>
@@ -53,20 +54,20 @@ namespace blitzllvm::runtime::models::bsp {
 	struct header {
 		uint32_t magic;
 		int32_t version;
-		lump lumps[17];
+		std::array<lump, 17> lumps;
 	};
 
 	struct texture_info {
-		char name[64];
+		std::array<char, 64> name;
 		int32_t flags;
 		int32_t contents;
 	};
 
 	struct level_vertex {
 		vector3 coordinates;
-		vector2 texture_coordinates[2]; // The surface's, then the lightmap's.
+		std::array<vector2, 2> texture_coordinates; // The surface's, then the lightmap's.
 		vector3 normal;
-		uint8_t color[4];
+		std::array<uint8_t, 4> color;
 	};
 
 	struct level_face {
@@ -81,7 +82,7 @@ namespace blitzllvm::runtime::models::bsp {
 		int32_vector2_t lightmap_start;
 		int32_vector2_t lightmap_size;
 		vector3 lightmap_origin;
-		vector3 lightmap_vectors[2];
+		std::array<vector3, 2> lightmap_vectors;
 		vector3 normal;
 		int32_vector2_t patch_size;
 	};
@@ -106,15 +107,15 @@ namespace blitzllvm::runtime::models::bsp {
 
 	// A vertex, as numbers that can be averaged.
 	struct blend_vertex {
-		float v[14]; // coordinates 3, texture coordinates 4, normal 3, color 4
+		std::array<float, 14> v; // coordinates 3, texture coordinates 4, normal 3, color 4
 	};
 
 	static blend_vertex to_blend(level_vertex const & in) {
 		blend_vertex b;
-		memcpy(b.v, in.coordinates.data(), 3 * sizeof(float));
-		memcpy(b.v + 3, in.texture_coordinates, 4 * sizeof(float));
-		memcpy(b.v + 7, in.normal.data(), 3 * sizeof(float));
-		for (int32_t i = 0; i < 4; i++) {
+		memcpy(b.v.data(), in.coordinates.data(), 3 * sizeof(float));
+		memcpy(b.v.data() + 3, in.texture_coordinates.data(), 4 * sizeof(float));
+		memcpy(b.v.data() + 7, in.normal.data(), 3 * sizeof(float));
+		for (uint32_t i = 0; i < 4; i++) {
 			b.v[10 + i] = static_cast<float>(in.color[i]);
 		}
 		return b;
@@ -122,7 +123,7 @@ namespace blitzllvm::runtime::models::bsp {
 
 	static blend_vertex average(blend_vertex const & a, blend_vertex const & b) {
 		blend_vertex out;
-		for (int32_t i = 0; i < 14; i++) {
+		for (uint32_t i = 0; i < 14; i++) {
 			out.v[i] = (a.v[i] + b.v[i]) * 0.5f;
 		}
 		return out;
@@ -167,9 +168,9 @@ namespace blitzllvm::runtime::models::bsp {
 	// The texture of one lightmap of the level, with the gamma of LoadBSP applied.
 	static int32_t make_lightmap(const uint8_t* rgb, float gamma) {
 		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(lightmap_size) * lightmap_size * 4));
-		uint8_t curve[256];
+		std::array<uint8_t, 256> curve;
 		float power = 1.0f - (gamma < 0 ? 0.0f : (gamma > 1 ? 1.0f : gamma)); // Each value is raised to 1 - gamma, as in the original.
-		for (int32_t i = 0; i < 256; i++) {
+		for (uint32_t i = 0; i < 256; i++) {
 			curve[i] = static_cast<uint8_t>(255.0f * powf(static_cast<float>(i) / 255.0f, power) + 0.5f);
 		}
 		for (int32_t i = 0; i < lightmap_size * lightmap_size; i++) {
@@ -198,7 +199,7 @@ namespace blitzllvm::runtime::models::bsp {
 
 	// The texture of a name in the level, looked for next to the level and in the folders above it.
 	static int32_t find_texture(const char* directory, const char* name) {
-		static const char* extensions[] = {".tga", ".jpg", ".png", ".dds"};
+		static auto extensions = std::to_array<const char*>({".tga", ".jpg", ".png", ".dds"});
 		size_t length = strlen(directory) + strlen(name) + 64;
 		char* path = static_cast<char*>(bb_malloc(length));
 		char* up = static_cast<char*>(bb_malloc(length));
@@ -260,8 +261,8 @@ namespace blitzllvm::runtime::models::bsp {
 		int32_t count = 0;
 		const char* p = text;
 		const char* end = text + length;
-		char key[64];
-		char value[256];
+		std::array<char, 64> key;
+		std::array<char, 256> value;
 		vector3 origin = {};
 		vector3 color = {1, 1, 1};
 		float intensity = 300;
@@ -302,32 +303,32 @@ namespace blitzllvm::runtime::models::bsp {
 					break;
 				}
 				p = q;
-				if (!next_quoted(p, end, key, sizeof(key)) || !next_quoted(p, end, value, sizeof(value))) {
+				if (!next_quoted(p, end, key.data(), sizeof(key)) || !next_quoted(p, end, value.data(), sizeof(value))) {
 					break;
 				}
-				if (!strcmp(key, "classname")) {
-					is_light = !strcmp(value, "light");
-				} else if (!strcmp(key, "origin")) {
-					has_origin = sscanf(value, "%f %f %f", &origin[0], &origin[1], &origin[2]) == 3;
-				} else if (!strcmp(key, "light") || !strcmp(key, "_light")) {
+				if (!strcmp(key.data(), "classname")) {
+					is_light = !strcmp(value.data(), "light");
+				} else if (!strcmp(key.data(), "origin")) {
+					has_origin = sscanf(value.data(), "%f %f %f", &origin[0], &origin[1], &origin[2]) == 3;
+				} else if (!strcmp(key.data(), "light") || !strcmp(key.data(), "_light")) {
 					float f = 0;
-					if (sscanf(value, "%f", &f) == 1) {
+					if (sscanf(value.data(), "%f", &f) == 1) {
 						intensity = f;
 					}
-				} else if (!strcmp(key, "_color") || !strcmp(key, "color")) {
+				} else if (!strcmp(key.data(), "_color") || !strcmp(key.data(), "color")) {
 					vector3 c;
-					if (sscanf(value, "%f %f %f", &c[0], &c[1], &c[2]) == 3) {
+					if (sscanf(value.data(), "%f %f %f", &c[0], &c[1], &c[2]) == 3) {
 						// The colors of a map are 0 to 1.
 						for (uint32_t i = 0; i < 3; i++) {
 							color[i] = c[i] < 0 ? 0 : (c[i] > 1 ? 1 : c[i]);
 						}
 					}
-				} else if (!strcmp(key, "target")) {
-					target = value;
-				} else if (!strcmp(key, "targetname")) {
-					targetname = value;
-				} else if (!strcmp(key, "radius")) {
-					sscanf(value, "%f", &radius);
+				} else if (!strcmp(key.data(), "target")) {
+					target = value.data();
+				} else if (!strcmp(key.data(), "targetname")) {
+					targetname = value.data();
+				} else if (!strcmp(key.data(), "radius")) {
+					sscanf(value.data(), "%f", &radius);
 				}
 			}
 			if (has_origin && !targetname.empty()) {
@@ -399,7 +400,7 @@ extern "C" {
 		if ((h.magic != 0x50534249u) || (h.version != 46)) {
 			return 0;
 		}
-		for (int32_t i = 0; i < 17; i++) {
+		for (uint32_t i = 0; i < 17; i++) {
 			if (!in_file(h.lumps[i], size)) {
 				return 0;
 			}
@@ -473,10 +474,10 @@ extern "C" {
 				if (face.texture >= 0) {
 					if (!tried[face.texture]) {
 						tried[face.texture] = true;
-						char name[65];
-						memcpy(name, textures[face.texture].name, 64);
+						std::array<char, 65> name;
+						memcpy(name.data(), textures[face.texture].name.data(), 64);
 						name[64] = 0;
-						handle_of_texture[face.texture] = find_texture(directory, name);
+						handle_of_texture[face.texture] = find_texture(directory, name.data());
 					}
 					if (handle_of_texture[face.texture]) {
 						(*slot)->paint.texture = handle_of_texture[face.texture];
@@ -573,9 +574,9 @@ extern "C" {
 	static void need_bsp(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e || (e->type != entity_type::BSP)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the entity is not a BSP model.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the entity is not a BSP model.", what);
+			bb_runtime_error(message.data());
 		}
 	}
 

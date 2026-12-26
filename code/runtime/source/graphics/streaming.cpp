@@ -26,6 +26,7 @@
 // (ensure_color_image).
 
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <vector>
 #include "core/environment.hpp"
@@ -341,7 +342,7 @@ namespace blitzllvm::runtime::gfx {
 		fresh.array_sets = t.image.array_sets;
 		fresh.width = t.image.width; // The size of the picture, whatever the image holds of it.
 		fresh.height = t.image.height;
-		memcpy(recipe->native_info, job.next.recipe->native_info, sizeof(recipe->native_info));
+		memcpy(recipe->native_info.data(), job.next.recipe->native_info.data(), sizeof(recipe->native_info));
 		delete fresh.recipe; // The one that create_image made.
 		fresh.recipe = recipe;
 		release_image(t.image);

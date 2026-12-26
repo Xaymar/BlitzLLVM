@@ -13,6 +13,7 @@
 
 // Images: loading, frames, handles and drawing them.
 
+#include <array>
 #include <string>
 #include "codecs/save.hpp"
 #include "core/handle_check.hpp"
@@ -130,13 +131,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float (&rgba)[4]) {
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, std::array<float, 4>& rgba) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
 		rgba[0] = rgba[1] = rgba[2] = 0.0f;
 		rgba[3] = 1.0f;
-		for (int32_t c = 0; c < channels; c++) {
+		for (uint32_t c = 0; c < static_cast<uint32_t>(channels); c++) {
 			if (kind == 4) {
 				memcpy(&rgba[c], texel + c * 4, 4);
 			} else if (kind == 3) {
@@ -153,11 +154,11 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void float4_to_texel(blitzllvm::runtime::rhi::format format, const float (&rgba)[4], uint8_t* texel) {
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const std::array<float, 4>& rgba, uint8_t* texel) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
-		for (int32_t c = 0; c < channels; c++) {
+		for (uint32_t c = 0; c < static_cast<uint32_t>(channels); c++) {
 			float v = rgba[c];
 			if (kind == 4) {
 				memcpy(texel + c * 4, &v, 4);
@@ -178,7 +179,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// A pixel of the formats of CreateTexture with a format as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
 	static void ex_to_rgba8(blitzllvm::runtime::rhi::format format, const uint8_t* texel, uint8_t* rgba) {
-		float f[4];
+		std::array<float, 4> f;
 		texel_to_float4(format, texel, f);
 		for (uint32_t c = 0; c < 4; c++) {
 			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
@@ -187,19 +188,19 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static void rgba8_to_ex(blitzllvm::runtime::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
-		const float f[4] = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
+		const std::array<float, 4> f = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
 		float4_to_texel(format, f, texel);
 	}
 
 	// The buffers of Graphics with a depth of 16, 15 and 12 hold 16 bit words; the order of the fields is the one of the Vulkan format.
 	const packed_layout* packed_layout_of(blitzllvm::runtime::rhi::format format) {
-		static const packed_layout layouts[] = {
+		static const auto layouts = std::to_array<packed_layout>({
 			{  blitzllvm::runtime::rhi::format::r5g6b5,  {11, 5, 0, 0}, {5, 6, 5, 0}},
-            {blitzllvm::runtime::rhi::format::a1r5g5b5, {10, 5, 0, 15}, {5, 5, 5, 1}},
-            {blitzllvm::runtime::rhi::format::r5g5b5a1,  {11, 6, 1, 0}, {5, 5, 5, 1}},
-            {blitzllvm::runtime::rhi::format::r4g4b4a4,  {12, 8, 4, 0}, {4, 4, 4, 4}},
-            {blitzllvm::runtime::rhi::format::b4g4r4a4,  {4, 8, 12, 0}, {4, 4, 4, 4}},
-		};
+			{blitzllvm::runtime::rhi::format::a1r5g5b5, {10, 5, 0, 15}, {5, 5, 5, 1}},
+			{blitzllvm::runtime::rhi::format::r5g5b5a1,  {11, 6, 1, 0}, {5, 5, 5, 1}},
+			{blitzllvm::runtime::rhi::format::r4g4b4a4,  {12, 8, 4, 0}, {4, 4, 4, 4}},
+			{blitzllvm::runtime::rhi::format::b4g4r4a4,  {4, 8, 12, 0}, {4, 4, 4, 4}},
+		});
 		for (const packed_layout& l : layouts) {
 			if (l.format == format) {
 				return &l;
@@ -510,9 +511,9 @@ namespace blitzllvm::runtime::gfx {
 	static image_entry* need_image(int32_t handle, const char* what) {
 		image_entry* e = image_of(handle);
 		if (!e) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the image does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the image does not exist.", what);
+			bb_runtime_error(message.data());
 		}
 		return e;
 	}
@@ -584,7 +585,7 @@ namespace blitzllvm::runtime::gfx {
 		bb_mapped_file file = {};
 		std::string name;
 		bool mid = false; // AutoMidHandle when the image was loaded.
-		bool block_ok[7] = {};
+		std::array<bool, 7> block_ok = {};
 		picture blocks;
 		uint8_t* pixels = nullptr;
 		int32_t w = 0;
@@ -602,7 +603,7 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 			bb_unmap_file(&file);
-			if (source.blocks && (source.block != block_format::bc5) && block_ok[static_cast<int32_t>(source.block)]) {
+			if (source.blocks && (source.block != block_format::bc5) && block_ok[static_cast<uint32_t>(source.block)]) {
 				w = source.width;
 				h = source.height;
 				blocks = source;
@@ -620,10 +621,10 @@ namespace blitzllvm::runtime::gfx {
 		e.pending = nullptr;
 		async_wait(job);
 		if (!job->ok) {
-			char message[400];
-			snprintf(message, sizeof(message), "Can't load image '%s': the picture can't be decoded.", job->name.c_str());
+			std::array<char, 400> message;
+			snprintf(message.data(), sizeof(message), "Can't load image '%s': the picture can't be decoded.", job->name.c_str());
 			delete job;
-			bb_runtime_error(message);
+			bb_runtime_error(message.data());
 			return;
 		}
 		e.frames = 1;
@@ -857,7 +858,7 @@ extern "C" {
 				job->file = bytes;
 				job->name = file;
 				job->mid = auto_mid_handle;
-				memcpy(job->block_ok, async_block_support(), sizeof(job->block_ok));
+				memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
 				image_entry entry;
 				entry.used = true;
 				entry.pending = job;
@@ -956,7 +957,7 @@ extern "C" {
 			bb_free(pixels);
 			return 0;
 		}
-		uint8_t trans[3] = {pixels[0], pixels[1], pixels[2]};
+		std::array<uint8_t, 3> trans = {pixels[0], pixels[1], pixels[2]};
 		for (int32_t i = 0; (i < n) && (i < max); i++) {
 			bool same = true;
 			for (int32_t y = 0; same && (y < sz); y++) {
@@ -1493,11 +1494,10 @@ extern "C" {
 		if (determinant == 0.0f) {
 			bb_runtime_error("TFormImage: the matrix can't be undone.");
 		}
-		float m[2][2] = {
-			{a, c},
-            {b, d}
+		std::array<std::array<float, 2>, 2> m = {
+			{{a, c}, {b, d}}
 		};
-		float inverse[2][2];
+		std::array<std::array<float, 2>, 2> inverse;
 		float dt = 1.0f / determinant;
 		inverse[0][0] = dt * m[1][1];
 		inverse[1][0] = -dt * m[1][0];
@@ -1540,7 +1540,7 @@ extern "C" {
 			ensure_color_image(e->image, e->set);
 			old = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 		}
-		uint8_t outside[3] = {e->masked ? e->mask[0] : static_cast<uint8_t>(0), e->masked ? e->mask[1] : static_cast<uint8_t>(0), e->masked ? e->mask[2] : static_cast<uint8_t>(0)};
+		std::array<uint8_t, 3> outside = {e->masked ? e->mask[0] : static_cast<uint8_t>(0), e->masked ? e->mask[1] : static_cast<uint8_t>(0), e->masked ? e->mask[2] : static_cast<uint8_t>(0)};
 
 		for (int32_t frame = 0; frame < frames; frame++) {
 			int32_t fx;

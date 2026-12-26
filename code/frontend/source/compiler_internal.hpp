@@ -14,6 +14,7 @@
 // What the parts of the compiler share: the table of functions that the runtime provides, and small helpers.
 #pragma once
 #include <algorithm>
+#include <array>
 #include <ctype.h>
 #include <string>
 #include <unordered_map>
@@ -37,7 +38,7 @@ namespace blitzllvm::frontend::compiler_detail {
 		char ret;
 		const char* params;
 		int32_t required; // How many parameters have to be provided, the rest uses defaults.
-		double defaults[16]; // Defaults for the parameters that were not provided.
+		std::array<double, 16> defaults; // Defaults for the parameters that were not provided.
 		bool lead; // If only one argument is provided for two parameters, it is the second one (Rand(10) == Rand(1, 10)).
 		const char* names; // The names of the parameters in lowerCamelCase (see builtins.inc), separated by commas, such as "file,flags".
 		const char* handles = nullptr; // The handle types of the result and the parameters (see builtins.inc), such as "CameraEntity|Entity".
@@ -68,9 +69,9 @@ namespace blitzllvm::frontend::compiler_detail {
 		return text.substr(start, (end == std::string::npos) ? std::string::npos : end - start);
 	}
 
-	inline const builtin builtins[] = {
+	inline const auto builtins = std::to_array<builtin>({
 #include "builtins.inc"
-	};
+	});
 
 	// Finds a builtin by its name in any case, such as loadtexture or LoadTexture.
 	inline builtin const * find_builtin(std::string const & name) {
@@ -93,9 +94,9 @@ namespace blitzllvm::frontend::compiler_detail {
 		int32_t blitzplus;
 	};
 
-	inline const builtin_origin builtin_origins[] = {
+	inline const auto builtin_origins = std::to_array<builtin_origin>({
 #include "builtin_origins.inc"
-	};
+	});
 
 	// Finds the command of the originals with this name in any case, null for one that only BlitzLLVM has.
 	inline builtin_origin const * find_builtin_origin(std::string const & name) {

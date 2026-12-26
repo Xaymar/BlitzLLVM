@@ -17,6 +17,7 @@
 // shader are still one call.
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <deque>
 #include "core/handle_check.hpp"
@@ -121,9 +122,9 @@ namespace blitzllvm::runtime::gfx {
 		static int32_t make_shader(const char* what, std::string name, std::string code, const char* defines) {
 			const bool headless = g.created && g.headless;
 			if (!headless && !blitzllvm::runtime::rhi::has_device()) {
-				char message[128];
-				snprintf(message, sizeof(message), "%s: Graphics3D has to come first, the shader is compiled for the device.", what);
-				bb_runtime_error(message);
+				std::array<char, 128> message;
+				snprintf(message.data(), sizeof(message), "%s: Graphics3D has to come first, the shader is compiled for the device.", what);
+				bb_runtime_error(message.data());
 				return 0;
 			}
 			user_shader made;
@@ -247,10 +248,10 @@ extern "C" {
 			return 0;
 		}
 		std::string code;
-		char chunk[4096];
+		std::array<char, 4096> chunk;
 		size_t got = 0;
-		while ((got = fread(chunk, 1, sizeof(chunk), opened)) > 0) {
-			code.append(chunk, got);
+		while ((got = fread(chunk.data(), 1, sizeof(chunk), opened)) > 0) {
+			code.append(chunk.data(), got);
 		}
 		fclose(opened);
 		if ((code.size() >= 3) && (static_cast<uint8_t>(code[0]) == 0xEF) && (static_cast<uint8_t>(code[1]) == 0xBB) && (static_cast<uint8_t>(code[2]) == 0xBF)) {
@@ -489,8 +490,8 @@ extern "C" {
 
 	// SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
 	void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w) {
-		const float values[4] = {x, y, z, w};
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values, 0, 4, "SetShaderVector", false);
+		const std::array<float, 4> values = {x, y, z, w};
+		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), 0, 4, "SetShaderVector", false);
 	}
 
 	// SetShaderMatrix shader, name$, row%, x#, y#, z#, w#: one row (0 to 3) of a float4x4 parameter, as BB_MUL(m, v) uses it: row i of the
@@ -500,8 +501,8 @@ extern "C" {
 			bb_runtime_error("SetShaderMatrix: the row is 0 to 3.");
 			return;
 		}
-		const float values[4] = {x, y, z, w};
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values, static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
+		const std::array<float, 4> values = {x, y, z, w};
+		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
 	}
 
 	// ClearShaderParameter instance, name$: the instance follows the default of its shader for that parameter again.

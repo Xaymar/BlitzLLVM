@@ -6,6 +6,7 @@
 // "sim_test --threads N --hash" runs only the pile and prints a hash of where everything ended up (for the comparison of threads).
 
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
@@ -416,14 +417,14 @@ static void test_motion_change() {
 	pos(sim, body, &p);
 	CHECK(near(p.y, at, 1e-4f));
 	// A mesh can be static or kinematic, not dynamic.
-	const bp_vector3 positions[] = {
+	const auto positions = std::to_array<bp_vector3>({
 		{-1, 0, -1},
         { 1, 0, -1},
         { 1, 0,  1},
         {-1, 0,  1}
-	};
-	const uint32_t indices[] = {0, 2, 1, 0, 3, 2};
-	bp_mesh* mesh = bp_mesh_create(positions, 4, indices, 2);
+	});
+	const auto indices = std::to_array<uint32_t>({0, 2, 1, 0, 3, 2});
+	bp_mesh* mesh = bp_mesh_create(positions.data(), 4, indices.data(), 2);
 	bp_body_desc m = desc(BP_SHAPE_MESH, BP_STATIC, 0, 0, 0, 0, 0, 0);
 	m.mesh = mesh;
 	bp_body floor = bp_sim_body_create(sim, &m);
@@ -446,35 +447,37 @@ static void test_motion_change() {
 static void test_shapes() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim);
-	const bp_vector3 hull[] = {
+	const auto hull = std::to_array<bp_vector3>({
 		{-0.5f, -0.5f, -0.5f},
         { 0.5f, -0.5f, -0.5f},
         { 0.5f, -0.5f,  0.5f},
         {-0.5f, -0.5f,  0.5f},
         {    0,  0.5f,     0}
-	}; // A pyramid.
+	}); // A pyramid.
 
-	struct {
+	struct drop_case {
 		uint32_t shape;
 		float a;
 		float b;
 		float c;
 		float rest;
-	} cases[] = {
-		{            BP_SHAPE_BOX, 0.5f,  0.3f, 0.4f,  0.3f},
-        {         BP_SHAPE_SPHERE, 0.4f,     0,    0,  0.4f},
-        {      BP_SHAPE_ELLIPSOID, 0.5f, 0.25f, 0.4f, 0.25f},
-        {        BP_SHAPE_CAPSULE, 0.3f,  0.5f,    0,  0.8f},
-        {       BP_SHAPE_CYLINDER, 0.4f,  0.5f,    0,  0.5f},
-        {BP_SHAPE_TAPERED_CAPSULE, 0.3f,  0.5f, 0.5f,    -1},
-        {    BP_SHAPE_CONVEX_HULL,    0,     0,    0,  0.5f},
 	};
+
+	auto cases = std::to_array<drop_case>({
+		{            BP_SHAPE_BOX, 0.5f,  0.3f, 0.4f,  0.3f},
+		{         BP_SHAPE_SPHERE, 0.4f,     0,    0,  0.4f},
+		{      BP_SHAPE_ELLIPSOID, 0.5f, 0.25f, 0.4f, 0.25f},
+		{        BP_SHAPE_CAPSULE, 0.3f,  0.5f,    0,  0.8f},
+		{       BP_SHAPE_CYLINDER, 0.4f,  0.5f,    0,  0.5f},
+		{BP_SHAPE_TAPERED_CAPSULE, 0.3f,  0.5f, 0.5f,    -1},
+		{    BP_SHAPE_CONVEX_HULL,    0,     0,    0,  0.5f},
+	});
 
 	std::vector<bp_body> bodies;
 	for (int32_t i = 0; i < 7; i++) {
 		bp_body_desc d = desc(cases[i].shape, BP_DYNAMIC, cases[i].a, cases[i].b, cases[i].c, i * 3.0f - 9.0f, 2, 0);
 		if (cases[i].shape == BP_SHAPE_CONVEX_HULL) {
-			d.points = hull;
+			d.points = hull.data();
 			d.point_count = 5;
 		}
 		bodies.push_back(bp_sim_body_create(sim, &d));
@@ -527,13 +530,13 @@ static uint64_t pile(uint32_t threads, int32_t step_count) {
 	bp_body_desc wall = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 3, 10, 12, 3, 0);
 	wall.restitution = 0.3f;
 	bp_sim_body_create(sim, &wall);
-	const bp_vector3 hull[] = {
+	const auto hull = std::to_array<bp_vector3>({
 		{-0.5f, -0.5f, -0.5f},
         { 0.5f, -0.5f, -0.5f},
         { 0.5f, -0.5f,  0.5f},
         {-0.5f, -0.5f,  0.5f},
         {    0,  0.6f,     0}
-	};
+	});
 	uint32_t seed = 12345;
 	auto next = [&seed]() {
 		seed = seed * 1664525u + 1013904223u;
@@ -541,7 +544,7 @@ static uint64_t pile(uint32_t threads, int32_t step_count) {
 	};
 	std::vector<bp_body> bodies;
 	for (int32_t i = 0; i < 60; i++) {
-		uint32_t shape[] = {BP_SHAPE_BOX, BP_SHAPE_SPHERE, BP_SHAPE_ELLIPSOID, BP_SHAPE_CAPSULE, BP_SHAPE_CYLINDER, BP_SHAPE_CONVEX_HULL};
+		auto shape = std::to_array<uint32_t>({BP_SHAPE_BOX, BP_SHAPE_SPHERE, BP_SHAPE_ELLIPSOID, BP_SHAPE_CAPSULE, BP_SHAPE_CYLINDER, BP_SHAPE_CONVEX_HULL});
 		bp_body_desc d = desc(shape[i % 6], BP_DYNAMIC, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, next() * 6 - 3, 1 + i * 0.7f, next() * 6 - 3);
 		d.mass = 0.5f + next() * 4;
 		d.friction = next();
@@ -551,7 +554,7 @@ static uint64_t pile(uint32_t threads, int32_t step_count) {
 		d.angular_damping = 0.01f;
 		d.user = i;
 		if (shape[i % 6] == BP_SHAPE_CONVEX_HULL) {
-			d.points = hull;
+			d.points = hull.data();
 			d.point_count = 5;
 		}
 		float axis = next() * 6.28f;
@@ -645,20 +648,20 @@ static void test_queries() {
 	CHECK(bp_sim_point_inside(sim, in_sensor, all, BP_QUERY_SENSORS, &hit) == 1 && hit.body == sensor);
 
 	// Overlaps.
-	uint64_t found[4] = {};
+	std::array<uint64_t, 4> found = {};
 	bp_vector3 c = {5, 1, 0};
-	CHECK(bp_sim_overlap_sphere(sim, c, 0.5f, all, 0, found, 4) == 1 && found[0] == 100);
+	CHECK(bp_sim_overlap_sphere(sim, c, 0.5f, all, 0, found.data(), 4) == 1 && found[0] == 100);
 	bp_vector3 wide = {7.5f, 1, 0};
 	const uint64_t no_floor = all & ~static_cast<uint64_t>(1); // The floor is on layer 0, and the sphere reaches it.
-	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, all, 0, found, 4) == 2);
-	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, 0, found, 4) == 1);
-	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 4) == 2 && found[0] == 100 && found[1] == 101);
-	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 1) == 2); // More than fit.
+	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, all, 0, found.data(), 4) == 2);
+	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, 0, found.data(), 4) == 1);
+	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found.data(), 4) == 2 && found[0] == 100 && found[1] == 101);
+	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found.data(), 1) == 2); // More than fit.
 	bp_vector3 half = {1, 1, 1};
 	bp_vector3 at = {0, 0.5f, 0};
-	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, all, 0, found, 4) == 1 && found[0] == 0);
-	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, uint64_t(1) << 3, 0, found, 4) == 0);
-	CHECK(bp_sim_overlap_sphere(sim, c, 0.0f, all, 0, found, 4) == 0);
+	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, all, 0, found.data(), 4) == 1 && found[0] == 0);
+	CHECK(bp_sim_overlap_box(sim, at, half, nullptr, uint64_t(1) << 3, 0, found.data(), 4) == 0);
+	CHECK(bp_sim_overlap_sphere(sim, c, 0.0f, all, 0, found.data(), 4) == 0);
 	bp_sim_destroy(sim);
 }
 
