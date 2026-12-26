@@ -75,10 +75,10 @@ extern "C" {
 
 	// Compiles the sources, which are joined in order (the first one has the #version line). lengths may be null when the sources end with
 	// NUL, and a length of -1 also means up to the NUL. Never null: check bs_output_ok, and bs_output_log says what was wrong.
-	BS_API bs_output* bs_compile(const bs_options* options, const char* const * sources, const int* lengths, uint32_t count);
+	BS_API bs_output* bs_compile(const bs_options* options, const char* const * sources, const int32_t* lengths, uint32_t count);
 
 	// Whether the shader compiled.
-	BS_API int bs_output_ok(const bs_output* output);
+	BS_API int32_t bs_output_ok(const bs_output* output);
 
 	// The SPIR-V words, and their number in *count. Null with a count of 0 if the shader did not compile.
 	BS_API const uint32_t* bs_output_words(const bs_output* output, size_t* count);

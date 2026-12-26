@@ -43,7 +43,7 @@ extern "C" int32_t bb_is_debug(void) {
 }
 
 namespace blitzllvm::runtime::gfx::shader_test {
-	static int failures = 0;
+	static int32_t failures = 0;
 
 #define CHECK(condition, ...) \
 	do { \
@@ -171,7 +171,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 	// line), which the OpenGL and Direct3D 11 backends give a value with defines.
 	struct constant {
 		bool is_switch;
-		int id;
+		int32_t id;
 		std::string value; // The default.
 	};
 
@@ -295,7 +295,7 @@ void main()
 	}
 
 	static void check_library() {
-		CHECK(bs_version() == BS_VERSION, "the library is version %u, the header %u", bs_version(), unsigned(BS_VERSION));
+		CHECK(bs_version() == BS_VERSION, "the library is version %u, the header %u", bs_version(), uint32_t(BS_VERSION));
 
 		auto vs = compile(BS_STAGE_VERTEX, vertex_source);
 		CHECK(vs.ok, "%s", vs.log.c_str());
@@ -338,11 +338,11 @@ void main()
 		CHECK(both.ok, "%s", both.log.c_str());
 
 		// Many threads at once.
-		std::atomic<int> good{0};
+		std::atomic<int32_t> good{0};
 		std::vector<std::thread> threads;
-		for (int i = 0; i < 8; i++) {
+		for (int32_t i = 0; i < 8; i++) {
 			threads.emplace_back([&, i] {
-				for (int j = 0; j < 8; j++) {
+				for (int32_t j = 0; j < 8; j++) {
 					auto r = compile((i & 1) ? BS_STAGE_FRAGMENT : BS_STAGE_VERTEX, (i & 1) ? fragment_source : vertex_source);
 					good += (r.ok && (r.words == ((i & 1) ? fs.words : vs.words))) ? 1 : 0;
 				}
@@ -359,7 +359,7 @@ void main()
 	static void check_runtime_sources() {
 		for (variant const & v : variants) {
 			std::string label = label_of(v);
-			for (int pass = 0; pass < 3; pass++) {
+			for (int32_t pass = 0; pass < 3; pass++) {
 				bs_client client = (pass == 1) ? BS_CLIENT_OPENGL : BS_CLIENT_VULKAN;
 				bool subgroups = (pass == 2);
 				variant with = v;
@@ -380,7 +380,7 @@ void main()
 
 	static std::filesystem::path only_entry(std::filesystem::path const & dir) {
 		std::filesystem::path found;
-		int count = 0;
+		int32_t count = 0;
 		for (auto const & entry : std::filesystem::directory_iterator(dir)) {
 			if (entry.path().extension() == ".bin") {
 				found = entry.path();
@@ -492,7 +492,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	static void check_runtime_sources_d3d11() {
 		for (variant const & v : variants) {
 			std::string label = label_of(v);
-			for (int on = 0; on < (has_switches(v) ? 2 : 1); on++) {
+			for (int32_t on = 0; on < (has_switches(v) ? 2 : 1); on++) {
 				blitzllvm::runtime::d3dcompile::request what;
 				what.name = v.file;
 				what.profile = profile_of(v.stage);
@@ -511,7 +511,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 
 	// Times, printed as a table: what the first compile of a process costs (glslang builds its tables then), every variant of the runtime
 	// for each backend, and the same again from the cache.
-	static int bench(std::filesystem::path const & scratch) {
+	static int32_t bench(std::filesystem::path const & scratch) {
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
 		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
@@ -526,16 +526,16 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		}
 		std::printf("  first compile (tables)      %8.2f ms\n", milliseconds_since(start));
 		// Each line: the backend, compiled or found in the cache, the total, and the slowest variant.
-		auto line = [](const char* backend, int pass, double total, std::string const & largest_name, double largest, int cached, int failed) {
+		auto line = [](const char* backend, int32_t pass, double total, std::string const & largest_name, double largest, int32_t cached, int32_t failed) {
 			std::printf("  %-7s %s %8.2f ms (largest %s %.2f ms, %d from the cache, %d failed)\n", backend, pass ? "cache hit:" : "compile:  ", total, largest_name.c_str(), largest, cached, failed);
 		};
 		for (bs_client client : {BS_CLIENT_VULKAN, BS_CLIENT_OPENGL}) {
-			for (int pass = 0; pass < 2; pass++) {
+			for (int32_t pass = 0; pass < 2; pass++) {
 				double total = 0;
 				double largest = 0;
 				std::string largest_name;
-				int cached = 0;
-				int failed = 0;
+				int32_t cached = 0;
+				int32_t failed = 0;
 				for (variant const & v : variants) {
 					blitzllvm::runtime::spirv::request what;
 					what.stage = stage_of(v.stage);
@@ -566,12 +566,12 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 			std::printf("  %s\n", error.c_str());
 			return 1;
 		}
-		for (int pass = 0; pass < 2; pass++) {
+		for (int32_t pass = 0; pass < 2; pass++) {
 			double total = 0;
 			double largest = 0;
 			std::string largest_name;
-			int cached = 0;
-			int failed = 0;
+			int32_t cached = 0;
+			int32_t failed = 0;
 			for (variant const & v : variants) {
 				blitzllvm::runtime::d3dcompile::request what;
 				what.name = v.file;
