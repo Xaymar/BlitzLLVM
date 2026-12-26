@@ -78,7 +78,7 @@ void blitzllvm::frontend::compiler::warn_lossy_string(ast::literal const * node)
 			continue;
 		}
 		seen.push_back(code);
-		names += (names.empty() ? "" : ", ") + std::string("'") + blitzllvm::frontend::utility::utf8_encode(code) + "' (" + blitzllvm::frontend::format("U+%04X", uint32_t(code)) + ")";
+		names += (names.empty() ? "" : ", ") + std::string("'") + blitzllvm::frontend::utility::utf8_encode(code) + "' (" + blitzllvm::frontend::format("U+%04X", static_cast<uint32_t>(code)) + ")";
 	}
 	warn(node->where, "lossy-string-literal", "The string \"" + node->text + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold in compatibility mode, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
 		 "In compatibility mode a String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write "
@@ -96,19 +96,19 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(
 			if (node->suffix == type::FLOAT16) {
 				uint64_t bits = std::bit_cast<uint64_t>(node->f);
 				auto r = tmp();
-				emit(r + " = fptrunc double " + blitzllvm::frontend::format("0x%016" PRIX64, (uint64_t)bits) + " to half");
+				emit(r + " = fptrunc double " + blitzllvm::frontend::format("0x%016" PRIX64, bits) + " to half");
 				return {r, type::FLOAT16};
 			}
 			return constant(node->suffix, node->f);
 		}
-		int64_t value = (node->kind == ast::literal::variant::UNSIGNED_INTEGER) ? int64_t(node->u) : int64_t(node->i);
+		int64_t value = (node->kind == ast::literal::variant::UNSIGNED_INTEGER) ? static_cast<int64_t>(node->u) : static_cast<int64_t>(node->i);
 		uint32_t bits = blitzllvm::frontend::types::bits(node->suffix);
 		if (bits < 64) {
-			uint64_t mask = (uint64_t(1) << bits) - 1;
-			uint64_t low = uint64_t(value) & mask;
-			value = (blitzllvm::frontend::types::is_signed(node->suffix) && (low & (uint64_t(1) << (bits - 1)))) ? int64_t(low | ~mask) : int64_t(low);
+			uint64_t mask = (static_cast<uint64_t>(1) << bits) - 1;
+			uint64_t low = static_cast<uint64_t>(value) & mask;
+			value = (blitzllvm::frontend::types::is_signed(node->suffix) && (low & (static_cast<uint64_t>(1) << (bits - 1)))) ? static_cast<int64_t>(low | ~mask) : static_cast<int64_t>(low);
 		}
-		return {std::to_string((int64_t)value), node->suffix};
+		return {std::to_string(value), node->suffix};
 	}
 	switch (node->kind) {
 	case ast::literal::variant::STRING:
@@ -120,14 +120,14 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(
 		return constant(type::FLOAT32, node->f);
 	case ast::literal::variant::UNSIGNED_INTEGER:
 		if (node->u > UINT32_MAX) {
-			return {std::to_string((int64_t)node->u), type::UINT64};
+			return {std::to_string(static_cast<int64_t>(node->u)), type::UINT64};
 		}
-		return {std::to_string((int32_t)(uint32_t)node->u), type::UINT32};
+		return {std::to_string(static_cast<int32_t>(static_cast<uint32_t>(node->u))), type::UINT32};
 	default:
 		if ((node->i > INT32_MAX) || (node->i < INT32_MIN)) {
-			return {std::to_string((int64_t)node->i), type::INT64};
+			return {std::to_string(static_cast<int64_t>(node->i)), type::INT64};
 		}
-		return {std::to_string((int64_t)node->i), type::INT32};
+		return {std::to_string(static_cast<int64_t>(node->i)), type::INT32};
 	}
 }
 
@@ -364,7 +364,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 	}
 
 	size_t total = strlen(entry->params);
-	need(size_t(entry->required), total);
+	need(static_cast<size_t>(entry->required), total);
 
 	// Figure out which parameters the provided arguments belong to. The original evaluates all of them, defaults included, in the
 	// order of the registers they need.
@@ -416,15 +416,15 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 		return name;
 	};
 	auto nullable = [&](size_t index) {
-		auto name = builtin_handle(entry, int32_t(index));
-		return (index >= size_t(entry->required)) || (!name.empty() && (name.back() == '?'));
+		auto name = builtin_handle(entry, static_cast<int32_t>(index));
+		return (index >= static_cast<size_t>(entry->required)) || (!name.empty() && (name.back() == '?'));
 	};
 	for (size_t idx = 0; idx < total; idx++) {
 		if (!given[idx]) {
 			auto want = builtin_type(entry->params[idx]);
 			if (is_out(entry->params[idx])) {
 				operands[idx].v = value{"null", type::STRUCT};
-			} else if (auto handle = handle_of(int32_t(idx)); !handle.empty()) {
+			} else if (auto handle = handle_of(static_cast<int32_t>(idx)); !handle.empty()) {
 				// Null, where the number commands take 0.
 				operands[idx].v = value{"null", type::HANDLE, handle.substr(0, handle.find('/'))};
 			} else {
@@ -449,7 +449,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 			values[idx + offset] = value{convert_aggregate(v, want, node->arguments[idx]->where, &node->arguments[idx]->covers).repr, type::STRUCT};
 			continue;
 		}
-		if (auto handle = handle_of(int32_t(idx + offset)); !handle.empty()) {
+		if (auto handle = handle_of(static_cast<int32_t>(idx + offset)); !handle.empty()) {
 			auto const & v = operands[idx + offset].v;
 			bool is_null = (v.type == type::STRUCT) && v.sname.empty() && (v.repr == "null");
 			// A parameter can take one of several types, separated by '/' (CountSurfaces takes a MeshEntity or a BSPEntity).
@@ -508,7 +508,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 	// With typed handles the commands that take or give handles have their own entry points, which take and give the handles
 	// themselves: the name with _p behind it (see core/handles.hpp of the runtime, and BB_ENTITY_COMMAND for the entities).
 	bool pointers = false;
-	for (int32_t idx = -1; typed_handles && entry->handles && (idx < int32_t(total)); idx++) {
+	for (int32_t idx = -1; typed_handles && entry->handles && (idx < static_cast<int32_t>(total)); idx++) {
 		pointers |= !handle_of(idx).empty();
 	}
 	std::string symbol = pointers ? std::string(entry->symbol) + "_p" : std::string(entry->symbol);

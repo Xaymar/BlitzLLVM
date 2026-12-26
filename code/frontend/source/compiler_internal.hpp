@@ -202,11 +202,11 @@ namespace blitzllvm::frontend::compiler_detail {
 
 	// Is this operand an integer constant that is not zero?
 	inline bool is_nonzero_constant(std::string const & repr) {
-		if (repr.empty() || !(isdigit((uint8_t)repr[0]) || repr[0] == '-')) {
+		if (repr.empty() || !(isdigit(static_cast<uint8_t>(repr[0])) || repr[0] == '-')) {
 			return false;
 		}
 		for (size_t i = 1; i < repr.size(); i++) {
-			if (!isdigit((uint8_t)repr[i])) {
+			if (!isdigit(static_cast<uint8_t>(repr[i]))) {
 				return false;
 			}
 		}

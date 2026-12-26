@@ -27,7 +27,7 @@ namespace blitzllvm::frontend::compiler_debug {
 			if ((c == '"') || (c == '\\') || (c < 0x20)) {
 				out += blitzllvm::frontend::format("\\%02X", c);
 			} else {
-				out += char(c);
+				out += static_cast<char>(c);
 			}
 		}
 		return out + "\"";
@@ -133,7 +133,7 @@ void blitzllvm::frontend::compiler::di_finish_objects() {
 		if (known != _types.end()) {
 			for (auto const & field : known->second.fields) {
 				uint64_t unit = di_bits(field.type);
-				uint32_t count = field.shape.empty() ? field.count : uint32_t(shape_total(field.shape));
+				uint32_t count = field.shape.empty() ? field.count : static_cast<uint32_t>(shape_total(field.shape));
 				uint64_t size = unit * (count ? count : 1);
 				offset = (offset + unit - 1) / unit * unit; // Naturally aligned, like in the structure of the IR.
 				member(field.name, di_type(field.type, field.sname, count), size, offset);
@@ -164,7 +164,7 @@ std::string blitzllvm::frontend::compiler::di_dim_type(type t, std::string const
 		member("Pitch", int32, 32, 64 + 32 * 4);
 	}
 	std::string name = blitzllvm::frontend::types::to_string(t);
-	name[0] = char(std::toupper((uint8_t)name[0]));
+	name[0] = static_cast<char>(std::toupper(static_cast<uint8_t>(name[0])));
 	if (t == type::STRING) {
 		name = "String";
 	} else if (t == type::STRUCT) {
@@ -193,7 +193,7 @@ std::string blitzllvm::frontend::compiler::di_type(type t, std::string const & s
 		break;
 	default: {
 		std::string name = blitzllvm::frontend::types::to_string(t);
-		name[0] = char(std::toupper((uint8_t)name[0]));
+		name[0] = static_cast<char>(std::toupper(static_cast<uint8_t>(name[0])));
 		if (t == type::FLOAT32) {
 			name = "Float";
 		}

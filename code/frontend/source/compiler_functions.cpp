@@ -202,7 +202,7 @@ void blitzllvm::frontend::compiler::prepare_flow(ast::block const & block) {
 				if (!_in_main) {
 					throw err(gosub->where, "'Gosub' may not be used inside a function");
 				}
-				int32_t id = int32_t(_gosubs.size());
+				int32_t id = static_cast<int32_t>(_gosubs.size());
 				_gosubs[gosub] = id;
 			} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt.get())) {
 				for (auto const & b : i->branches) {
@@ -313,7 +313,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 	std::vector<int32_t> exits; // Where Exit goes for each loop around the statement, innermost last.
 	auto add = [&](std::vector<int32_t> next) {
 		next_of.push_back(std::move(next));
-		return int32_t(next_of.size()) - 1;
+		return static_cast<int32_t>(next_of.size()) - 1;
 	};
 	// Returns the first statement of the block. `after` is where the program goes on when the block is done.
 	std::function<int32_t(ast::block const &, int32_t)> walk = [&](ast::block const & statements, int32_t after) -> int32_t {
@@ -360,7 +360,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 				exits.push_back(next);
 				int32_t first = walk(body, self);
 				exits.pop_back();
-				next_of[size_t(self)].push_back(first);
+				next_of[static_cast<size_t>(self)].push_back(first);
 			} else if (auto l = dynamic_cast<ast::lock_statement const *>(stmt)) {
 				self = add({walk(l->body, next)});
 			} else if (auto r = dynamic_cast<ast::repeat_statement const *>(stmt)) {
@@ -369,7 +369,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 				exits.push_back(next);
 				int32_t first = walk(r->body, until);
 				exits.pop_back();
-				next_of[size_t(until)].push_back(first);
+				next_of[static_cast<size_t>(until)].push_back(first);
 				self = add({first});
 			} else {
 				// A Gosub goes on behind itself, like every other statement (see above).
@@ -385,7 +385,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 	for (auto const& [from, name] : gotos) {
 		auto target = labels.find(name);
 		if (target != labels.end()) { // A label that doesn't exist is reported by gen_goto.
-			next_of[size_t(from)].push_back(target->second);
+			next_of[static_cast<size_t>(from)].push_back(target->second);
 		}
 	}
 
@@ -403,7 +403,7 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 		}
 		std::fill(seen.begin(), seen.end(), 0);
 		todo.assign(1, target->second);
-		seen[size_t(target->second)] = 1;
+		seen[static_cast<size_t>(target->second)] = 1;
 		while (!todo.empty()) {
 			int32_t at = todo.back();
 			todo.pop_back();
@@ -411,9 +411,9 @@ void blitzllvm::frontend::compiler::resolve_gosub_returns(ast::block const & blo
 				auto& targets = _return_targets[ret->second];
 				targets.insert(targets.end(), ids.begin(), ids.end());
 			}
-			for (int32_t to : next_of[size_t(at)]) {
-				if (!seen[size_t(to)]) {
-					seen[size_t(to)] = 1;
+			for (int32_t to : next_of[static_cast<size_t>(at)]) {
+				if (!seen[static_cast<size_t>(to)]) {
+					seen[static_cast<size_t>(to)] = 1;
 					todo.push_back(to);
 				}
 			}
@@ -438,7 +438,7 @@ static std::string user_label(std::string const & name) {
 	std::string result = "lbl.";
 	for (uint8_t c : lower(name)) {
 		if (isalnum(c) || (c == '_')) {
-			result += char(c);
+			result += static_cast<char>(c);
 		} else {
 			result += blitzllvm::frontend::format(".%02x", c);
 		}
@@ -693,7 +693,7 @@ void blitzllvm::frontend::compiler::gen_function(ast::function const & fn) {
 	}
 	for (size_t idx = 0; idx < fn.parameters.size(); idx++) {
 		auto const & param = fn.parameters[idx];
-		_arg = uint32_t(idx + 1);
+		_arg = static_cast<uint32_t>(idx + 1);
 		auto var = create_local(param.name, param.type, false, param.where, param.struct_name, 0, param.shape);
 		_arg = 0;
 		if (!param.shape.empty()) {

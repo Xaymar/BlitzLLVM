@@ -78,7 +78,7 @@ char blitzllvm::frontend::utility::utf8_safe_tolower(char code) {
 	if (code & 0b10000000) { // Exclude Unicode
 		return code;
 	}
-	return (char)std::tolower(code);
+	return static_cast<char>(std::tolower(code));
 }
 
 bool blitzllvm::frontend::utility::is_ascii(std::string_view text) {
@@ -134,7 +134,7 @@ namespace blitzllvm::frontend::util {
 	/** The Windows-1252 byte for the character, or -1 if it has none. */
 	static int32_t to_windows1252(char32_t code) {
 		if ((code < 0x80) || ((code >= 0xA0) && (code <= 0xFF))) {
-			return int32_t(code);
+			return static_cast<int32_t>(code);
 		}
 		for (int32_t idx = 0; idx < 32; idx++) {
 			if (windows1252_80_9f[idx] == code) {
@@ -163,7 +163,7 @@ std::string blitzllvm::frontend::utility::windows1252_to_utf8(std::string_view t
 	std::string out;
 	out.reserve(text.size());
 	for (uint8_t c : text) {
-		out += utf8_encode(((c >= 0x80) && (c < 0xA0)) ? windows1252_80_9f[c - 0x80] : char32_t(c));
+		out += utf8_encode(((c >= 0x80) && (c < 0xA0)) ? windows1252_80_9f[c - 0x80] : static_cast<char32_t>(c));
 	}
 	return out;
 }
@@ -172,7 +172,7 @@ std::string blitzllvm::frontend::utility::amiga_to_utf8(std::string_view text) {
 	std::string out;
 	out.reserve(text.size());
 	for (uint8_t c : text) {
-		out += utf8_encode((c == 0x7F) ? char32_t(0x2592) : (c == 0xAD) ? char32_t(0x2014) : char32_t(c));
+		out += utf8_encode((c == 0x7F) ? static_cast<char32_t>(0x2592) : (c == 0xAD) ? static_cast<char32_t>(0x2014) : static_cast<char32_t>(c));
 	}
 	return out;
 }
@@ -185,7 +185,7 @@ std::string blitzllvm::frontend::utility::program_name_to_utf8(std::string_view 
 		if (!GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, reinterpret_cast<LPWSTR>(&found), sizeof(found) / sizeof(WCHAR)) || (found == 0) || (found == CP_UTF8) || (found == CP_UTF7)) {
 			found = 1252;
 		}
-		return UINT(found);
+		return static_cast<UINT>(found);
 	}();
 	if ((code_page != 1252) && !text.empty()) {
 		int32_t count = MultiByteToWideChar(code_page, 0, text.data(), int32_t(text.size()), nullptr, 0);

@@ -31,7 +31,7 @@ namespace blitzllvm::frontend::keyword_table {
 		int32_t next() {
 			word.clear();
 			for (;;) {
-				while (pos < text.size() && isspace((uint8_t)text[pos])) {
+				while (pos < text.size() && isspace(static_cast<uint8_t>(text[pos]))) {
 					pos++;
 				}
 				if (pos >= text.size()) {
@@ -44,10 +44,10 @@ namespace blitzllvm::frontend::keyword_table {
 					pos++;
 				}
 			}
-			uint8_t c = (uint8_t)text[pos++];
+			uint8_t c = static_cast<uint8_t>(text[pos++]);
 			if (isalpha(c)) {
-				word += char(c);
-				while (pos < text.size() && (isalnum((uint8_t)text[pos]) || text[pos] == '_')) {
+				word += static_cast<char>(c);
+				while (pos < text.size() && (isalnum(static_cast<uint8_t>(text[pos])) || text[pos] == '_')) {
 					word += text[pos++];
 				}
 				return curr = -1;
@@ -327,7 +327,7 @@ namespace blitzllvm::frontend::keyword_table {
 std::vector<blitzllvm::frontend::keywords::signature> blitzllvm::frontend::keywords::runtime_functions() {
 	std::vector<signature> functions;
 	for (auto const & entry : compiler_detail::builtins) {
-		functions.push_back(signature_of(entry.name, entry.ret, params_of(entry), size_t(entry.required), entry.defaults, entry.lead));
+		functions.push_back(signature_of(entry.name, entry.ret, params_of(entry), static_cast<size_t>(entry.required), entry.defaults, entry.lead));
 	}
 	return functions;
 }
@@ -369,10 +369,10 @@ void blitzllvm::frontend::keywords::dump(std::ostream& out, dump_mode mode, std:
 			out << entry.name;
 			break;
 		case dump_mode::BLITZ3D:
-			out << syntax_of(entry.name, entry.ret, params, size_t(entry.required));
+			out << syntax_of(entry.name, entry.ret, params, static_cast<size_t>(entry.required));
 			break;
 		case dump_mode::NATIVE:
-			out << native_syntax(signature_of(entry.name, entry.ret, params, size_t(entry.required), entry.defaults, entry.lead));
+			out << native_syntax(signature_of(entry.name, entry.ret, params, static_cast<size_t>(entry.required), entry.defaults, entry.lead));
 			break;
 		}
 		out << "\n";

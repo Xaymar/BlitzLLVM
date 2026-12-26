@@ -27,7 +27,7 @@ namespace blitzllvm::frontend::parser_expressions {
 	static void split_number(std::string const & text, std::string& body, std::string& suffix) {
 		size_t end = 0;
 		auto is_hex = [](char c) {
-			return isxdigit((uint8_t)c) != 0;
+			return isxdigit(static_cast<uint8_t>(c)) != 0;
 		};
 		if ((text.length() >= 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) {
 			for (end = 2; (end < text.length()) && is_hex(text[end]); end++) {
@@ -39,17 +39,17 @@ namespace blitzllvm::frontend::parser_expressions {
 			end = text.length();
 		} else {
 			// Digits, then `.5` or a lone `.`, but not the dot of `.h`, `.f` and `.d`.
-			for (; (end < text.length()) && isdigit((uint8_t)text[end]); end++) {
+			for (; (end < text.length()) && isdigit(static_cast<uint8_t>(text[end])); end++) {
 			}
-			if ((end < text.length()) && (text[end] == '.') && ((end + 1 == text.length()) || isdigit((uint8_t)text[end + 1]))) {
-				for (end++; (end < text.length()) && isdigit((uint8_t)text[end]); end++) {
+			if ((end < text.length()) && (text[end] == '.') && ((end + 1 == text.length()) || isdigit(static_cast<uint8_t>(text[end + 1])))) {
+				for (end++; (end < text.length()) && isdigit(static_cast<uint8_t>(text[end])); end++) {
 				}
 			}
 		}
 		body = text.substr(0, end);
 		suffix = text.substr(end);
 		for (auto& c : suffix) {
-			c = char(tolower((uint8_t)c));
+			c = static_cast<char>(tolower(static_cast<uint8_t>(c)));
 		}
 		if (!suffix.empty() && (suffix[0] == '.')) {
 			suffix.erase(0, 1); // The dot of a real suffix.
@@ -470,13 +470,13 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 	if ((found != typed.end()) && blitzllvm::frontend::types::is_real(found->second.first)) {
 		type as = found->second.first;
 		errno = 0;
-		double v = ((text.length() > 2) && (text[0] == '0') && ((text[1] == 'b') || (text[1] == 'B'))) ? double(strtoull(text.c_str() + 2, nullptr, 2)) : (((text.length() > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) ? double(strtoull(text.c_str() + 2, nullptr, 16)) : strtod(text.c_str(), nullptr)); // 0b101.f is 5.0.
+		double v = ((text.length() > 2) && (text[0] == '0') && ((text[1] == 'b') || (text[1] == 'B'))) ? static_cast<double>(strtoull(text.c_str() + 2, nullptr, 2)) : (((text.length() > 2) && (text[0] == '0') && ((text[1] == 'x') || (text[1] == 'X'))) ? static_cast<double>(strtoull(text.c_str() + 2, nullptr, 16)) : strtod(text.c_str(), nullptr)); // 0b101.f is 5.0.
 		if (negate) {
 			v = -v;
 		}
 		bool fits = (errno != ERANGE) && !std::isinf(v);
 		if (as == type::FLOAT32) {
-			fits = fits && !std::isinf(float(v));
+			fits = fits && !std::isinf(static_cast<float>(v));
 		} else if (as == type::FLOAT16) {
 			fits = fits && (std::fabs(v) < 65520.0); // The largest Half is 65504, and anything from 65520 on rounds to infinity.
 		}
@@ -505,10 +505,10 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 		base = (text[0] == '$') ? 16 : 2;
 		uint32_t wrapped = 0;
 		for (size_t idx = 1; idx < text.length(); idx++) {
-			wrapped = (base == 16) ? ((wrapped << 4) | uint32_t(isdigit((uint8_t)text[idx]) ? (text[idx] & 0xF) : ((text[idx] & 7) + 9))) : ((wrapped << 1) | uint32_t(text[idx] == '1'));
+			wrapped = (base == 16) ? ((wrapped << 4) | static_cast<uint32_t>(isdigit(static_cast<uint8_t>(text[idx])) ? (text[idx] & 0xF) : ((text[idx] & 7) + 9))) : ((wrapped << 1) | static_cast<uint32_t>(text[idx] == '1'));
 		}
 		node->kind = ast::literal::variant::INTEGER;
-		node->i = int32_t(wrapped);
+		node->i = static_cast<int32_t>(wrapped);
 		return node;
 	}
 	bool prefixed = false;
@@ -535,20 +535,20 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 		type as = found->second.first;
 		uint32_t bits = found->second.second;
 		bool sign = blitzllvm::frontend::types::is_signed(as);
-		uintmax_t mask = (bits >= 64) ? UINTMAX_MAX : ((uintmax_t(1) << bits) - 1);
-		uintmax_t top = uintmax_t(1) << (bits - 1);
+		uintmax_t mask = (bits >= 64) ? UINTMAX_MAX : ((static_cast<uintmax_t>(1) << bits) - 1);
+		uintmax_t top = static_cast<uintmax_t>(1) << (bits - 1);
 		bool fits = false;
 		intmax_t value = 0;
 		if (prefixed) {
 			// A 0x or 0b number is a bit pattern of the type, so 0xFFi8 is -1 and 0xFFui8 is 255.
 			fits = (ui <= mask);
-			value = sign ? ((ui & top) ? intmax_t(ui | ~mask) : intmax_t(ui)) : intmax_t(ui);
+			value = sign ? ((ui & top) ? static_cast<intmax_t>(ui | ~mask) : static_cast<intmax_t>(ui)) : static_cast<intmax_t>(ui);
 		} else if (negate) {
 			fits = sign && (ui <= top);
-			value = intmax_t(0 - ui);
+			value = static_cast<intmax_t>(0 - ui);
 		} else {
 			fits = sign ? (ui < top) : (ui <= mask);
-			value = intmax_t(ui);
+			value = static_cast<intmax_t>(ui);
 		}
 		if (!fits) {
 			throw error(token, blitzllvm::frontend::format("Integer '%s' does not fit into %s.", (negate ? ("-" + token.text) : token.text).c_str(), blitzllvm::frontend::types::long_name(as).c_str()));
@@ -564,9 +564,9 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 		return node;
 	}
 
-	if (negate && !is_unsigned && (ui == uintmax_t(INT32_MAX) + 1)) {
+	if (negate && !is_unsigned && (ui == static_cast<uintmax_t>(INT32_MAX) + 1)) {
 		node->kind = ast::literal::variant::INTEGER; // The original clamps 2147483648 to the largest Int before it negates it, so -2147483648 is -2147483647 there.
-		node->i = -intmax_t(INT32_MAX);
+		node->i = -static_cast<intmax_t>(INT32_MAX);
 		node->clamped = true;
 		node->text = "-" + token.text;
 	} else if (is_unsigned) {
@@ -574,8 +574,8 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 		node->u = ui;
 	} else if (prefixed && (ui <= UINT32_MAX)) {
 		node->kind = ast::literal::variant::INTEGER; // 0xFFFFFFFF is the same bit pattern as $FFFFFFFF.
-		node->i = int32_t(uint32_t(ui));
-	} else if (ui > uintmax_t(INT32_MAX)) {
+		node->i = static_cast<int32_t>(static_cast<uint32_t>(ui));
+	} else if (ui > static_cast<uintmax_t>(INT32_MAX)) {
 		// Like the original, a number that does not fit an Int is clamped to the largest one. The compiler warns about it (literal-out-of-range).
 		node->kind = ast::literal::variant::INTEGER;
 		node->i = INT32_MAX;
@@ -583,7 +583,7 @@ blitzllvm::frontend::ast::expression_ptr blitzllvm::frontend::parser::parse_numb
 		node->text = token.text;
 	} else {
 		node->kind = ast::literal::variant::INTEGER;
-		node->i = intmax_t(ui);
+		node->i = static_cast<intmax_t>(ui);
 	}
 	return node;
 }
