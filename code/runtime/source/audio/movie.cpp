@@ -15,6 +15,7 @@
 // passed, the picture that DrawMovie shows is the newest one whose time has come, and the sound is queued on an audio stream of its own
 // a bit ahead of the clock. Everything is decoded on the thread of the program, when DrawMovie, MoviePlaying or Delay is called.
 #include <SDL3/SDL.h>
+#include <array>
 #include <cstring>
 #include <deque>
 #include <string>
@@ -100,12 +101,14 @@ namespace blitzllvm::runtime::audio::movie {
 			const char* name;
 			int32_t major;
 			SDL_SharedObject* object;
-		} libraries[] = {
+		};
+
+		auto libraries = std::to_array<entry>({
 			{  "avutil",   LIBAVUTIL_VERSION_MAJOR, nullptr},
 			{ "swscale",  LIBSWSCALE_VERSION_MAJOR, nullptr},
 			{ "avcodec",  LIBAVCODEC_VERSION_MAJOR, nullptr},
 			{"avformat", LIBAVFORMAT_VERSION_MAJOR, nullptr},
-		};
+		});
 
 		for (auto& library : libraries) {
 			library.object = open_library(library.name, library.major);
@@ -152,7 +155,7 @@ namespace blitzllvm::runtime::audio::movie {
 		}
 		opus_tried = true;
 		// The name depends on how libopus was built: libopus.so.0, libopus.0.dylib, and opus-0.dll on Windows (or opus.dll, libopus-0.dll).
-		static const char* const names[] = {"libopus.so.0", "libopus.0.dylib", "opus-0.dll", "opus.dll", "libopus-0.dll", "libopus.so", "libopus.dylib"};
+		static const auto names = std::to_array<const char*>({"libopus.so.0", "libopus.0.dylib", "opus-0.dll", "opus.dll", "libopus-0.dll", "libopus.so", "libopus.dylib"});
 		SDL_SharedObject* object = nullptr;
 		for (const char* name : names) {
 			if ((object = open_file(name)) != nullptr) {
@@ -217,7 +220,7 @@ namespace blitzllvm::runtime::audio::movie {
 		int32_t opus_channels = 0;
 		int32_t opus_played = 0;
 		int32_t opus_skip = 0;
-		uint8_t opus_order[8] = {};
+		std::array<uint8_t, 8> opus_order = {};
 		std::vector<float> opus_pcm;
 
 		int32_t image = 0; // The picture as an image of the program, which DrawMovie draws.
@@ -341,16 +344,18 @@ namespace blitzllvm::runtime::audio::movie {
 	// How many channels of the frame are played. SDL orders 1 to 8 channels like FFmpeg does for mono, stereo, 2.1, quad, 5.1, 6.1 and 7.1, and mixes
 	// them for the device. Any other layout (3.0, 4.0, 5.0, ...) has its first two channels played instead.
 	static int32_t playable_channels(AVFrame* frame) {
-		static const AVChannel orders[9][8] = {
-			{},
-            {AV_CHAN_FRONT_CENTER},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_LOW_FREQUENCY},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
-            {},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_CENTER, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
-            {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
+		static const std::array<std::array<AVChannel, 8>, 9> orders = {
+			{
+			 {},
+			 {AV_CHAN_FRONT_CENTER},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_LOW_FREQUENCY},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
+			 {},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_CENTER, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
+			 {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
+			 }
 		};
 		int32_t count = frame->ch_layout.nb_channels;
 		if (count < 1) {
@@ -359,13 +364,14 @@ namespace blitzllvm::runtime::audio::movie {
 		if (count > 8) {
 			return 2;
 		}
+		const auto& order = orders[static_cast<uint32_t>(count)];
 		for (int32_t i = 0; i < count; i++) {
 			AVChannel channel = ff.av_channel_layout_channel_from_index(&frame->ch_layout, static_cast<uint32_t>(i));
 			// 5.1 and quad come with the last two channels at the back or at the side, which SDL does not tell apart.
 			if (((count == 4) || (count == 6)) && (i >= count - 2)) {
 				channel = (channel == AV_CHAN_SIDE_LEFT) ? AV_CHAN_BACK_LEFT : ((channel == AV_CHAN_SIDE_RIGHT) ? AV_CHAN_BACK_RIGHT : channel);
 			}
-			if ((count > 2) && (channel != orders[count][i])) {
+			if ((count > 2) && (channel != order[static_cast<uint32_t>(i)])) {
 				return 2;
 			}
 		}
@@ -431,7 +437,7 @@ namespace blitzllvm::runtime::audio::movie {
 		}
 		int32_t channels = head[9];
 		int32_t family = head[18];
-		uint8_t mapping[255] = {0, 1};
+		std::array<uint8_t, 255> mapping = {0, 1};
 		int32_t streams = 1;
 		int32_t coupled = (channels > 1) ? 1 : 0;
 		if (family != 0) {
@@ -440,33 +446,35 @@ namespace blitzllvm::runtime::audio::movie {
 			}
 			streams = head[19];
 			coupled = head[20];
-			SDL_memcpy(mapping, head + 21, static_cast<size_t>(channels));
+			SDL_memcpy(mapping.data(), head + 21, static_cast<size_t>(channels));
 		} else if ((channels < 1) || (channels > 2)) {
 			return false;
 		}
-		static const uint8_t vorbis[9][8] = {
-			{},
-            {0},
-            {0, 1},
-            {0, 2},
-            {0, 1, 2, 3},
-            {0, 2},
-            {0, 2, 1, 5, 3, 4},
-            {0, 2, 1, 6, 5, 3, 4},
-            {0, 2, 1, 7, 5, 6, 3, 4},
+		static const std::array<std::array<uint8_t, 8>, 9> vorbis = {
+			{
+			 {},
+			 {0},
+			 {0, 1},
+			 {0, 2},
+			 {0, 1, 2, 3},
+			 {0, 2},
+			 {0, 2, 1, 5, 3, 4},
+			 {0, 2, 1, 6, 5, 3, 4},
+			 {0, 2, 1, 7, 5, 6, 3, 4},
+			 }
 		};
 		int32_t played = (channels <= 8) ? channels : 2;
 		if ((family == 1) && (channels >= 3) && (channels <= 8)) {
 			played = (channels == 3 || channels == 5) ? 2 : channels;
-			SDL_memcpy(clip.opus_order, vorbis[channels], static_cast<size_t>(played));
+			SDL_memcpy(clip.opus_order.data(), vorbis[static_cast<uint32_t>(channels)].data(), static_cast<size_t>(played));
 		} else {
 			played = (channels <= 2) ? channels : 2;
-			for (int32_t i = 0; i < played; i++) {
+			for (uint32_t i = 0; i < static_cast<uint32_t>(played); i++) {
 				clip.opus_order[i] = static_cast<uint8_t>(i);
 			}
 		}
 		int32_t error = 0;
-		clip.opus = opus_fn.create(48000, channels, streams, coupled, mapping, &error);
+		clip.opus = opus_fn.create(48000, channels, streams, coupled, mapping.data(), &error);
 		if (!clip.opus || (error != OPUS_OK)) {
 			clip.opus = nullptr;
 			return false;
@@ -504,8 +512,8 @@ namespace blitzllvm::runtime::audio::movie {
 		clip.samples.resize(static_cast<size_t>(count) * static_cast<size_t>(clip.opus_played) * sizeof(float));
 		float* out = reinterpret_cast<float*>(clip.samples.data());
 		for (int32_t i = 0; i < count; i++) {
-			for (int32_t c = 0; c < clip.opus_played; c++) {
-				out[i * clip.opus_played + c] = clip.opus_pcm[static_cast<size_t>(i + skipped) * static_cast<size_t>(clip.opus_channels) + clip.opus_order[c]];
+			for (uint32_t c = 0; c < static_cast<uint32_t>(clip.opus_played); c++) {
+				out[static_cast<uint32_t>(i * clip.opus_played) + c] = clip.opus_pcm[static_cast<size_t>(i + skipped) * static_cast<size_t>(clip.opus_channels) + clip.opus_order[c]];
 			}
 		}
 		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), static_cast<int32_t>(clip.samples.size()));
@@ -532,9 +540,9 @@ namespace blitzllvm::runtime::audio::movie {
 		picture queued;
 		queued.time = time;
 		queued.rgba.resize(static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4);
-		uint8_t* planes[4] = {queued.rgba.data(), nullptr, nullptr, nullptr};
-		int32_t strides[4] = {clip.width * 4, 0, 0, 0};
-		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
+		std::array<uint8_t*, 4> planes = {queued.rgba.data(), nullptr, nullptr, nullptr};
+		std::array<int32_t, 4> strides = {clip.width * 4, 0, 0, 0};
+		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes.data(), strides.data());
 		// A picture from before a seek is only there to be shown, as the newest picture whose time has come.
 		if (time < clip.floor) {
 			clip.current = std::move(queued.rgba);
