@@ -15,13 +15,14 @@
 // scene/scene.hpp decoded and encoded in those registers. Every step is the same IEEE operation, in the same order, as the scalar code of
 // scene/scene.hpp. Selects are bit selects on comparison masks, never vminq/vmaxq, whose NaN and -0 rules differ from the scalar a < b ? a : b.
 #pragma once
+#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 #if defined(__aarch64__) || defined(_M_ARM64)
 	#define BB_KERNEL_NEON_HAND 1
 	#include <arm_neon.h>
 
-namespace bb::simd {
+namespace blitzllvm::runtime::simd {
 	static_assert(sizeof(vertex3d) == 32 && offsetof(vertex3d, stored_normal) == 12, "The helpers read x, y, z and the normal as the first 16 bytes.");
 
 	/** The first 16 bytes (x, y, z, normal) of four vertices, one field per register. */
@@ -109,5 +110,5 @@ namespace bb::simd {
 		const int32x4_t code = vsliq_n_s32(ix, iy, 16);
 		return vbslq_s32(valid, code, vdupq_n_s32(uint16_t(normal_none)));
 	}
-} // namespace bb::simd
+} // namespace blitzllvm::runtime::simd
 #endif
