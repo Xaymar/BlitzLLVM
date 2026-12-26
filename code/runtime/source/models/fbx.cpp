@@ -18,13 +18,14 @@
 #include <unordered_map>
 #include <vector>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 #include "ufbx.h"
 
 using namespace bb;
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	namespace fbx {
 		static constexpr float frames_per_second = 60;
 
@@ -690,4 +691,4 @@ namespace bb::models {
 		const char* start = reinterpret_cast<const char*>(data);
 		return (look > 20) && (std::search(start, start + look, header, header + sizeof(header) - 1) != start + look);
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

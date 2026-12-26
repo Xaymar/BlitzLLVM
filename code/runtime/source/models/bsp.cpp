@@ -25,6 +25,7 @@
 #include <vector>
 #include "core/mapped_file.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/offscreen_hold.hpp"
 #include "math/int_vector.hpp"
@@ -42,7 +43,7 @@ extern "C" {
 using namespace bb;
 using blitzllvm::int32_vector2_t;
 
-namespace bb::models::bsp {
+namespace blitzllvm::runtime::models::bsp {
 #pragma pack(push, 1)
 
 	struct lump {
@@ -374,9 +375,9 @@ namespace bb::models::bsp {
 		}
 		return count;
 	}
-} // namespace bb::models::bsp
+} // namespace blitzllvm::runtime::models::bsp
 
-using namespace bb::models::bsp;
+using namespace blitzllvm::runtime::models::bsp;
 
 extern "C" {
 	// A level from a file. 0 if the file is not a level of Quake 3. The textures are looked for next to the file, and in

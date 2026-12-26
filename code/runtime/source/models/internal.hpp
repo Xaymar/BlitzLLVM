@@ -15,10 +15,11 @@
 // The loaders of each file type fill it, models/load.cpp picks the loader, and models/build.cpp builds the entities of it.
 #pragma once
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "math/vector.hpp"
 #include "scene/animation_internal.hpp"
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	using blitzllvm::vector2;
 	using blitzllvm::vector3;
 
@@ -205,4 +206,4 @@ namespace bb::models {
 	bool read_obj(const char* path, const uint8_t* data, size_t size, model& m);
 	/** Whether the path names a Wavefront model: .obj files have nothing at their start that says what they are, so they go by the name. */
 	bool is_obj(const char* path);
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

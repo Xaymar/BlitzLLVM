@@ -16,9 +16,10 @@
 
 #include <string.h>
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	// How many nodes can hang from each other. A file says how its nodes are nested, and a file that is nothing but nested nodes has
 	// room for a lot more of them than the stack has for the calls that read them.
 	constexpr int max_depth = 256;
@@ -231,4 +232,4 @@ namespace bb::models {
 		}
 		return !r.failed && (m.nodes.size > 0);
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

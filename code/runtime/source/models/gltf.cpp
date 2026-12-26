@@ -42,11 +42,12 @@
 #include <unordered_map>
 #include <vector>
 #include "cgltf.h"
+#include "core/namespace_bridge.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	namespace gltf {
 		static constexpr float frames_per_second = 60;
 
@@ -1417,4 +1418,4 @@ namespace bb::models {
 		name = hint;
 		return !bytes.empty();
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

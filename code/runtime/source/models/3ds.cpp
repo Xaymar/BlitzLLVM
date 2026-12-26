@@ -23,12 +23,13 @@
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	namespace studio3d {
 		static constexpr float pi = 3.14159265358979f;
 
@@ -1160,4 +1161,4 @@ namespace bb::models {
 		scene.release();
 		return m.nodes.size > 1;
 	}
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

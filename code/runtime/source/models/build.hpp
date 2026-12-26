@@ -14,10 +14,11 @@
 #pragma once
 
 #include "core/load_pool.hpp"
+#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 #include "scene/scene.hpp"
 
-namespace bb::models {
+namespace blitzllvm::runtime::models {
 	// The vertices and indices of one surface, made from a triangle group without touching the scene.
 	struct prepared_group {
 		vertex_array vertices;
@@ -60,4 +61,4 @@ namespace bb::models {
 	int build_hierarchy(model& m, prepared_model& prepared, int parent, int reuse);
 	/** The whole model as one mesh, as it looks without animation. */
 	int build_static(model& m, prepared_model& prepared, int parent, int reuse);
-} // namespace bb::models
+} // namespace blitzllvm::runtime::models

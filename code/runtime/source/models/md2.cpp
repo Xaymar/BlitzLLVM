@@ -20,6 +20,7 @@
 #include <string.h>
 #include <unordered_map>
 #include "core/mapped_file.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "math/vector.hpp"
 #include "scene/scene.hpp"
@@ -379,7 +380,7 @@ namespace bb {
 using namespace bb;
 using blitzllvm::vector3;
 
-namespace bb::models::md2 {
+namespace blitzllvm::runtime::models::md2 {
 #pragma pack(push, 1)
 
 	struct header {
@@ -587,9 +588,9 @@ namespace bb::models::md2 {
 		}
 		return *e->look.md2;
 	}
-} // namespace bb::models::md2
+} // namespace blitzllvm::runtime::models::md2
 
-using namespace bb::models::md2;
+using namespace blitzllvm::runtime::models::md2;
 
 extern "C" {
 	// A model from a file, standing in its first frame. 0 if the file is not one.

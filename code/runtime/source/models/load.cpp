@@ -19,15 +19,16 @@
 #include "core/load_pool.hpp"
 #include "core/mapped_file.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "models/build.hpp"
 #include "models/internal.hpp"
 
 using namespace bb;
 using namespace bb::anim;
-using namespace bb::models;
+using namespace blitzllvm::runtime::models;
 
-namespace bb::models::load {
+namespace blitzllvm::runtime::models::load {
 
 	// The matrix of LoaderMatrix for .x files, which loader threads read.
 	static std::mutex x_matrix_lock;
@@ -138,9 +139,9 @@ namespace bb::models::load {
 		}
 		return parse_model(path, file.data(), file.size(), m);
 	}
-} // namespace bb::models::load
+} // namespace blitzllvm::runtime::models::load
 
-using namespace bb::models::load;
+using namespace blitzllvm::runtime::models::load;
 
 // A model that is parsed on a loader thread: the entity exists, with nothing in it, until the first time something asks for it.
 struct bb::model_load {
@@ -172,7 +173,7 @@ struct bb::model_load {
 	buffer<int> textures; // What the model loaded, for EntityReady.
 };
 
-namespace bb::models::load {
+namespace blitzllvm::runtime::models::load {
 	static buffer<int> waiting_models; // Handles of entities that are still being parsed.
 
 	static void forget_waiting(int handle) {
@@ -237,7 +238,7 @@ namespace bb::models::load {
 		gfx::async_submit(job);
 		return handle;
 	}
-} // namespace bb::models::load
+} // namespace blitzllvm::runtime::models::load
 
 // Waits for the parsing of a model and builds it into the entity that stands in for it.
 void bb::resolve_model(int handle, entity& e) {
