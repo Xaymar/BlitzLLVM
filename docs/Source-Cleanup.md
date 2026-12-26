@@ -258,6 +258,11 @@ On the last row: `int` is 32 bits on every target BlitzLLVM supports today (LP64
 standard only promises 16, and `long` already differs between them: 32 bits on Windows, 64 on Linux. `ftell` returning
 `long` is the real case: on Windows the model loaders can't size a file over 2 GiB.
 
+Done in December 2026: by then the model loaders read mapped files, and `ftell` was left in the file commands
+(`FilePos`, `SeekFile`, `ReadString`, `ReadAvail`), which now use 64-bit positions. No `long` or `short` integer is
+left; `long double` stays where the compiler checks that a constant fits a 64-bit integer, as it is a floating point
+type with more than 53 bits. Plain `int` that only holds small values (flags, results, loop counters) was not changed.
+
 Rules, numbered on from the naming rules:
 
 11. **Everything C++ lives under `blitzllvm::`**: `blitzllvm::runtime::gfx`, `blitzllvm::runtime::scene`,
