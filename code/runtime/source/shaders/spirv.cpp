@@ -17,7 +17,7 @@ namespace blitzllvm::runtime::spirv {
 			key += part;
 		};
 		add(std::to_string(bs_version()) + "," + bs_compiler_version());
-		add(std::to_string(int(what.stage)) + "," + std::to_string(int(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
+		add(std::to_string(int32_t(what.stage)) + "," + std::to_string(int32_t(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
 		add(std::to_string(what.defines.size()));
 		for (auto const & define : what.defines) {
 			add(define);
@@ -55,13 +55,13 @@ namespace blitzllvm::runtime::spirv {
 		options.name = what.name;
 		std::vector<const char*> defines;
 		std::vector<const char*> sources;
-		std::vector<int> lengths;
+		std::vector<int32_t> lengths;
 		for (auto const & define : what.defines) {
 			defines.push_back(define.c_str());
 		}
 		for (auto const & source : what.sources) {
 			sources.push_back(source.data());
-			lengths.push_back(int(source.size()));
+			lengths.push_back(int32_t(source.size()));
 		}
 		options.defines = defines.data();
 		options.define_count = uint32_t(defines.size());

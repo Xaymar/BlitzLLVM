@@ -61,8 +61,8 @@ namespace blitzllvm::runtime::shader_text {
 	// (textures and storage), 's' (samplers), 'b' (uniform blocks) or 'u' (storage that a compute shader writes). The OpenGL prelude gives
 	// textures the unit of their t register.
 	// Whether the register is in the table; set and binding are what it stands for.
-	bool place_of(char kind, int reg, uint32_t& set, uint32_t& binding);
+	bool place_of(char kind, int32_t reg, uint32_t& set, uint32_t& binding);
 	// The constant buffers of the push constants and of the specialization constants of Vulkan, in every Direct3D 11 shader made from source.
-	constexpr int push_register = 13;
-	constexpr int constants_register = 12;
+	constexpr int32_t push_register = 13;
+	constexpr int32_t constants_register = 12;
 } // namespace blitzllvm::runtime::shader_text

@@ -186,7 +186,7 @@ namespace blitzllvm::runtime::d3dcompile {
 			}
 			binding entry;
 			entry.name = bound.Name ? bound.Name : "";
-			entry.reg = int(bound.BindPoint);
+			entry.reg = int32_t(bound.BindPoint);
 			switch (bound.Type) {
 			case D3D_SIT_CBUFFER:
 				entry.kind = 'b';

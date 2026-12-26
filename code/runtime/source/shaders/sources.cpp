@@ -25,7 +25,7 @@ namespace blitzllvm::runtime::shader_text {
 
 	struct fixed_register {
 		char kind;
-		int reg;
+		int32_t reg;
 		uint32_t set;
 		uint32_t binding;
 	};
@@ -361,7 +361,7 @@ namespace blitzllvm::runtime::shader_text {
 		return text;
 	}
 
-	bool place_of(char kind, int reg, uint32_t& set, uint32_t& binding) {
+	bool place_of(char kind, int32_t reg, uint32_t& set, uint32_t& binding) {
 		for (const fixed_register& entry : registers) {
 			if ((entry.kind == kind) && (entry.reg == reg)) {
 				set = entry.set;
