@@ -18,6 +18,7 @@
 // UDP: Writing to a stream builds a message, SendUDPMsg sends it. RecvUDPMsg receives the next message, which can
 // then be read from the stream.
 
+#include <array>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,10 +81,10 @@ extern "C" {
 		int32_t read_timeout;
 		int32_t accept_timeout;
 		int32_t udp_timeout; // How long RecvUDPMsg waits for a message.
-		int32_t host_ips[BB_MAX_HOST_IPS];
+		std::array<int32_t, BB_MAX_HOST_IPS> host_ips;
 		uint32_t host_ip_count;
 		int32_t host_looked_up; // Whether CountHostIPs was called, so that HostIP does not guess.
-		char host_addrs[BB_MAX_HOST_IPS][64]; // What CountHostAddresses found, as text.
+		std::array<std::array<char, 64>, BB_MAX_HOST_IPS> host_addrs; // What CountHostAddresses found, as text.
 		uint32_t host_addr_count;
 		int32_t host_addr_looked_up;
 	} bb_network_state;
@@ -247,12 +248,12 @@ extern "C" {
 
 	// Resolves a name or a number, with [] around IPv6 allowed, to the addresses it has. The result must be freed with freeaddrinfo.
 	static struct addrinfo* bb_resolve_all(const char* name, int32_t socktype) {
-		char stripped[256];
+		std::array<char, 256> stripped;
 		size_t length = strlen(name);
 		if (length >= 2 && name[0] == '[' && name[length - 1] == ']' && length - 2 < sizeof(stripped)) {
-			memcpy(stripped, name + 1, length - 2);
+			memcpy(stripped.data(), name + 1, length - 2);
 			stripped[length - 2] = 0;
-			name = stripped;
+			name = stripped.data();
 		}
 		struct addrinfo hints;
 		struct addrinfo* result = NULL;
@@ -281,9 +282,9 @@ extern "C" {
 	}
 
 	const char* bb_dotted_ip(int32_t ip) {
-		char buffer[32];
-		int32_t length = snprintf(buffer, sizeof(buffer), "%u.%u.%u.%u", (static_cast<uint32_t>(ip) >> 24) & 255, (static_cast<uint32_t>(ip) >> 16) & 255, (static_cast<uint32_t>(ip) >> 8) & 255, static_cast<uint32_t>(ip) & 255);
-		return bb_copy(buffer, static_cast<size_t>(length));
+		std::array<char, 32> buffer;
+		int32_t length = snprintf(buffer.data(), sizeof(buffer), "%u.%u.%u.%u", (static_cast<uint32_t>(ip) >> 24) & 255, (static_cast<uint32_t>(ip) >> 16) & 255, (static_cast<uint32_t>(ip) >> 8) & 255, static_cast<uint32_t>(ip) & 255);
+		return bb_copy(buffer.data(), static_cast<size_t>(length));
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -295,7 +296,7 @@ extern "C" {
 		int32_t port;
 		int32_t server;
 		int32_t dual; // Whether the socket takes IPv4 and IPv6.
-		char address[64]; // The address as text, IPv4 or IPv6.
+		std::array<char, 64> address; // The address as text, IPv4 or IPv6.
 	} bb_tcp;
 
 	static size_t bb_tcp_read(bb_stream* stream, void* data, size_t size) {
@@ -364,7 +365,7 @@ extern "C" {
 		tcp->dual = dual;
 		if (peer) {
 			tcp->ip = bb_sockaddr_ip(peer);
-			bb_sockaddr_text(peer, tcp->address, sizeof(tcp->address));
+			bb_sockaddr_text(peer, tcp->address.data(), sizeof(tcp->address));
 		}
 
 		bb_stream stream;
@@ -382,9 +383,9 @@ extern "C" {
 	static bb_tcp* bb_tcp_get(int32_t handle, const char* what, int32_t server) {
 		bb_stream* stream = bb_stream_get(handle, what);
 		if ((stream->kind != BB_STREAM_NET) || (stream->close != bb_tcp_close) || ((static_cast<bb_tcp*>(stream->user))->server != server)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: this is not a TCP %s.", what, server ? "server" : "stream");
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: this is not a TCP %s.", what, server ? "server" : "stream");
+			bb_runtime_error(message.data());
 		}
 		return static_cast<bb_tcp*>(stream->user);
 	}
@@ -553,14 +554,14 @@ extern "C" {
 			freeifaddrs(interfaces);
 		}
 #else
-		char name[256];
-		if (gethostname(name, sizeof(name)) == 0) {
+		std::array<char, 256> name;
+		if (gethostname(name.data(), sizeof(name)) == 0) {
 			struct addrinfo hints;
 			struct addrinfo* result = NULL;
 			struct addrinfo* entry;
 			memset(&hints, 0, sizeof(hints));
 			hints.ai_family = AF_INET;
-			if (getaddrinfo(name, NULL, &hints, &result) == 0) {
+			if (getaddrinfo(name.data(), NULL, &hints, &result) == 0) {
 				for (entry = result; entry; entry = entry->ai_next) {
 					bb_host_ip_add(list, &count, bb_ip_to_int((reinterpret_cast<struct sockaddr_in*>(entry->ai_addr))->sin_addr));
 				}
@@ -582,7 +583,7 @@ extern "C" {
 		bb_net.host_ip_count = 0;
 		bb_net.host_looked_up = 1;
 		if (!*name) {
-			bb_net.host_ip_count = bb_local_ips(bb_net.host_ips);
+			bb_net.host_ip_count = bb_local_ips(bb_net.host_ips.data());
 			return static_cast<int32_t>(bb_net.host_ip_count);
 		}
 		struct addrinfo hints;
@@ -595,7 +596,7 @@ extern "C" {
 			return 0;
 		}
 		for (entry = result; entry; entry = entry->ai_next) {
-			bb_host_ip_add(bb_net.host_ips, &bb_net.host_ip_count, bb_ip_to_int((reinterpret_cast<struct sockaddr_in*>(entry->ai_addr))->sin_addr));
+			bb_host_ip_add(bb_net.host_ips.data(), &bb_net.host_ip_count, bb_ip_to_int((reinterpret_cast<struct sockaddr_in*>(entry->ai_addr))->sin_addr));
 		}
 		freeaddrinfo(result);
 		return static_cast<int32_t>(bb_net.host_ip_count);
@@ -606,31 +607,31 @@ extern "C" {
 		bb_network_init();
 		if (!bb_net.host_looked_up) {
 			bb_net.host_looked_up = 1;
-			bb_net.host_ip_count = bb_local_ips(bb_net.host_ips);
+			bb_net.host_ip_count = bb_local_ips(bb_net.host_ips.data());
 		}
 		// 0 and negative indices wrap past every address.
 		return (static_cast<uint32_t>(index) - 1u < bb_net.host_ip_count) ? bb_net.host_ips[static_cast<uint32_t>(index) - 1u] : 0;
 	}
 
-	static void bb_host_addr_add(char (*list)[64], uint32_t* count, const struct sockaddr* address) {
-		char text[64];
-		bb_sockaddr_text(address, text, sizeof(text));
+	static void bb_host_addr_add(std::array<char, 64>* list, uint32_t* count, const struct sockaddr* address) {
+		std::array<char, 64> text;
+		bb_sockaddr_text(address, text.data(), sizeof(text));
 		if (!text[0]) {
 			return;
 		}
 		for (uint32_t i = 0; i < *count; i++) {
-			if (strcmp(list[i], text) == 0) {
+			if (strcmp(list[i].data(), text.data()) == 0) {
 				return;
 			}
 		}
 		if (*count < BB_MAX_HOST_IPS) {
-			memcpy(list[(*count)++], text, strlen(text) + 1);
+			memcpy(list[(*count)++].data(), text.data(), strlen(text.data()) + 1);
 		}
 	}
 
 	// The IPv4 and IPv6 addresses of this computer: the ones other computers can reach first, then the ones that only work on the same
 	// network link (fe80::), and the loopback addresses last.
-	static uint32_t bb_local_addresses(char (*list)[64]) {
+	static uint32_t bb_local_addresses(std::array<char, 64>* list) {
 		uint32_t count = 0;
 #if !defined(_WIN32)
 		struct ifaddrs* interfaces = NULL;
@@ -662,9 +663,9 @@ extern "C" {
 			freeifaddrs(interfaces);
 		}
 #else
-		char name[256];
-		if (gethostname(name, sizeof(name)) == 0) {
-			struct addrinfo* result = bb_resolve_all(name, SOCK_STREAM);
+		std::array<char, 256> name;
+		if (gethostname(name.data(), sizeof(name)) == 0) {
+			struct addrinfo* result = bb_resolve_all(name.data(), SOCK_STREAM);
 			struct addrinfo* entry;
 			for (entry = result; entry; entry = entry->ai_next) {
 				bb_host_addr_add(list, &count, entry->ai_addr);
@@ -675,7 +676,7 @@ extern "C" {
 		}
 #endif
 		if (count == 0) {
-			memcpy(list[count++], "127.0.0.1", 10); // Nothing can be found out, but this computer can always be reached as itself.
+			memcpy(list[count++].data(), "127.0.0.1", 10); // Nothing can be found out, but this computer can always be reached as itself.
 		}
 		return count;
 	}
@@ -687,13 +688,13 @@ extern "C" {
 		bb_net.host_addr_count = 0;
 		bb_net.host_addr_looked_up = 1;
 		if (!*name) {
-			bb_net.host_addr_count = bb_local_addresses(bb_net.host_addrs);
+			bb_net.host_addr_count = bb_local_addresses(bb_net.host_addrs.data());
 			return static_cast<int32_t>(bb_net.host_addr_count);
 		}
 		struct addrinfo* result = bb_resolve_all(name, SOCK_STREAM);
 		struct addrinfo* entry;
 		for (entry = result; entry; entry = entry->ai_next) {
-			bb_host_addr_add(bb_net.host_addrs, &bb_net.host_addr_count, entry->ai_addr);
+			bb_host_addr_add(bb_net.host_addrs.data(), &bb_net.host_addr_count, entry->ai_addr);
 		}
 		if (result) {
 			freeaddrinfo(result);
@@ -706,18 +707,18 @@ extern "C" {
 		bb_network_init();
 		if (!bb_net.host_addr_looked_up) {
 			bb_net.host_addr_looked_up = 1;
-			bb_net.host_addr_count = bb_local_addresses(bb_net.host_addrs);
+			bb_net.host_addr_count = bb_local_addresses(bb_net.host_addrs.data());
 		}
 		if (static_cast<uint32_t>(index) - 1u >= bb_net.host_addr_count) { // 0 and negative indices wrap past every address.
 			return bb_copy("", 0);
 		}
-		const char* address = bb_net.host_addrs[static_cast<uint32_t>(index) - 1u];
+		const char* address = bb_net.host_addrs[static_cast<uint32_t>(index) - 1u].data();
 		return bb_copy(address, strlen(address));
 	}
 
 	// The address on the other end of a TCP stream, as text. For a stream that was made by OpenTCPStream, the address that connected.
 	const char* bb_get_tcp_stream_address(int32_t handle) {
-		const char* text = bb_tcp_get(handle, "GetTCPStreamAddress", 0)->address;
+		const char* text = bb_tcp_get(handle, "GetTCPStreamAddress", 0)->address.data();
 		return bb_copy(text, strlen(text));
 	}
 
@@ -741,7 +742,7 @@ extern "C" {
 		int32_t from_ip;
 		int32_t from_port;
 		int32_t dual; // Whether the socket takes IPv4 and IPv6.
-		char from_text[64]; // Where the last message came from, as text.
+		std::array<char, 64> from_text; // Where the last message came from, as text.
 	} bb_udp;
 
 	static size_t bb_udp_read(bb_stream* stream, void* data, size_t size) {
@@ -785,9 +786,9 @@ extern "C" {
 	static bb_udp* bb_udp_get(int32_t handle, const char* what) {
 		bb_stream* stream = bb_stream_get(handle, what);
 		if ((stream->kind != BB_STREAM_NET) || (stream->close != bb_udp_close)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: this is not a UDP stream.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: this is not a UDP stream.", what);
+			bb_runtime_error(message.data());
 		}
 		return static_cast<bb_udp*>(stream->user);
 	}
@@ -914,7 +915,7 @@ extern "C" {
 		udp->in_pos = 0;
 		udp->from_ip = bb_sockaddr_ip(reinterpret_cast<struct sockaddr*>(&remote.storage));
 		udp->from_port = bb_sockaddr_port(reinterpret_cast<struct sockaddr*>(&remote.storage));
-		bb_sockaddr_text(reinterpret_cast<struct sockaddr*>(&remote.storage), udp->from_text, sizeof(udp->from_text));
+		bb_sockaddr_text(reinterpret_cast<struct sockaddr*>(&remote.storage), udp->from_text.data(), sizeof(udp->from_text));
 		return length;
 	}
 
@@ -925,9 +926,9 @@ extern "C" {
 	// The address of this computer, which is where the stream receives.
 	int32_t bb_udp_stream_ip(int32_t handle) {
 		bb_udp_get(handle, "UDPStreamIP");
-		int32_t list[BB_MAX_HOST_IPS];
+		std::array<int32_t, BB_MAX_HOST_IPS> list;
 		bb_network_init();
-		return bb_local_ips(list) ? list[0] : 0;
+		return bb_local_ips(list.data()) ? list[0] : 0;
 	}
 
 	int32_t bb_udp_msg_ip(int32_t handle) {
@@ -945,15 +946,15 @@ extern "C" {
 	// The address of this computer where the stream receives, as text.
 	const char* bb_get_udp_stream_address(int32_t handle) {
 		bb_udp_get(handle, "GetUDPStreamAddress");
-		char list[BB_MAX_HOST_IPS][64];
+		std::array<std::array<char, 64>, BB_MAX_HOST_IPS> list;
 		bb_network_init();
-		bb_local_addresses(list);
-		return bb_copy(list[0], strlen(list[0]));
+		bb_local_addresses(list.data());
+		return bb_copy(list[0].data(), strlen(list[0].data()));
 	}
 
 	// Where the last message came from, as text. Empty before the first one.
 	const char* bb_get_udp_msg_address(int32_t handle) {
-		const char* text = bb_udp_get(handle, "GetUDPMsgAddress")->from_text;
+		const char* text = bb_udp_get(handle, "GetUDPMsgAddress")->from_text.data();
 		return bb_copy(text, strlen(text));
 	}
 }

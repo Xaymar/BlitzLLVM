@@ -19,6 +19,7 @@
 //
 // The port is 40500 (the tests pick others with BLITZLLVM_TEST_NETGAME_PORT).
 
+#include <array>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,7 +107,7 @@ extern "C" {
 	static int32_t bb_net_host = 0;
 	static int32_t bb_net_server = 0;
 	static char* bb_net_game = NULL;
-	static bb_connection bb_net_connections[MAX_CONNECTIONS];
+	static std::array<bb_connection, MAX_CONNECTIONS> bb_net_connections;
 	static bb_player* bb_net_players = NULL;
 	static uint32_t bb_net_player_count = 0;
 	static int32_t bb_net_next_id = 1;
@@ -184,7 +185,7 @@ extern "C" {
 	// take them. When it sends more, the connection it is behind is closed: it is either not one of us, or a program that this one can not keep up with.
 	static void bb_net_push_from(int32_t connection, int32_t type, int32_t from, int32_t to, const char* data, size_t length) {
 		if (connection >= 0) {
-			bb_connection* peer = &bb_net_connections[connection];
+			bb_connection* peer = &bb_net_connections[static_cast<size_t>(connection)];
 			bb_player* sender = bb_net_find(from);
 			if (peer->overflow || (sender && (sender->pending + length + 1 > MAX_FRAME))) {
 				peer->overflow = 1;
@@ -219,7 +220,7 @@ extern "C" {
 	}
 
 	static void bb_net_send(int32_t connection, uint8_t kind, const uint8_t* payload, size_t length) {
-		bb_connection* peer = &bb_net_connections[connection];
+		bb_connection* peer = &bb_net_connections[static_cast<size_t>(connection)];
 		if (!peer->stream) {
 			return;
 		}
@@ -234,7 +235,7 @@ extern "C" {
 	}
 
 	static void bb_net_close_connection(int32_t connection) {
-		bb_connection* peer = &bb_net_connections[connection];
+		bb_connection* peer = &bb_net_connections[static_cast<size_t>(connection)];
 		if (peer->stream) {
 			bb_close_tcp_stream(peer->stream);
 		}
@@ -253,18 +254,18 @@ extern "C" {
 
 	// Frames go to every connection that has said hello, except the one that is named.
 	static void bb_net_broadcast(int32_t except, uint8_t kind, const uint8_t* payload, size_t length) {
-		for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
-			if ((i != except) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
-				bb_net_send(i, kind, payload, length);
+		for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
+			if ((static_cast<int32_t>(i) != except) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
+				bb_net_send(static_cast<int32_t>(i), kind, payload, length);
 			}
 		}
 	}
 
 	static void bb_net_gone(int32_t id, int32_t except) {
-		uint8_t frame[4];
-		put32(frame, id);
+		std::array<uint8_t, 4> frame;
+		put32(frame.data(), id);
 		bb_net_remove_player(id);
-		bb_net_broadcast(except, FRAME_PLAYER_GONE, frame, 4);
+		bb_net_broadcast(except, FRAME_PLAYER_GONE, frame.data(), 4);
 		bb_net_push(MESSAGE_PLAYER_GONE, id, 0, NULL, 0);
 	}
 
@@ -281,9 +282,9 @@ extern "C" {
 		}
 		if (to == 0) {
 			bb_net_push_from(from_connection, payload[8], from, to, reinterpret_cast<const char*>(payload) + 9, length - 9);
-			for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
-				if ((i != from_connection) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
-					bb_net_send(i, FRAME_FORWARD, payload, length);
+			for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
+				if ((static_cast<int32_t>(i) != from_connection) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
+					bb_net_send(static_cast<int32_t>(i), FRAME_FORWARD, payload, length);
 				}
 			}
 			return;
@@ -301,7 +302,7 @@ extern "C" {
 
 	// What the host does with a frame from one of the programs that joined.
 	static void bb_net_host_frame(int32_t connection, uint8_t kind, const uint8_t* payload, size_t length) {
-		bb_connection* peer = &bb_net_connections[connection];
+		bb_connection* peer = &bb_net_connections[static_cast<size_t>(connection)];
 		if (!peer->greeted) {
 			if ((kind == FRAME_HELLO) && bb_net_game && (length == strlen(bb_net_game)) && !memcmp(payload, bb_net_game, length)) {
 				peer->greeted = 1;
@@ -322,19 +323,19 @@ extern "C" {
 				owned += (bb_net_players[i].connection == connection) ? 1 : 0;
 			}
 			if ((owned >= MAX_PLAYERS_PER_CONNECTION) || (length > MAX_PLAYER_NAME)) {
-				uint8_t none[4];
-				put32(none, 0); // 0 is the answer for a player that was not made.
-				bb_net_send(connection, FRAME_CREATED, none, 4);
+				std::array<uint8_t, 4> none;
+				put32(none.data(), 0); // 0 is the answer for a player that was not made.
+				bb_net_send(connection, FRAME_CREATED, none.data(), 4);
 				break;
 			}
 			int32_t id = bb_net_next_id++;
 			bb_player* player = bb_net_add_player(id, reinterpret_cast<const char*>(payload), length, 1, connection);
-			uint8_t reply[4];
-			put32(reply, id);
-			bb_net_send(connection, FRAME_CREATED, reply, 4);
-			for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
-				if ((i != connection) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
-					bb_net_send_player(i, player);
+			std::array<uint8_t, 4> reply;
+			put32(reply.data(), id);
+			bb_net_send(connection, FRAME_CREATED, reply.data(), 4);
+			for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
+				if ((static_cast<int32_t>(i) != connection) && bb_net_connections[i].stream && bb_net_connections[i].greeted) {
+					bb_net_send_player(static_cast<int32_t>(i), player);
 				}
 			}
 			break;
@@ -407,7 +408,7 @@ extern "C" {
 
 	// Takes in what arrived, and does something about it. Gives 0 if the connection was closed.
 	static int32_t bb_net_read(int32_t connection) {
-		bb_connection* peer = &bb_net_connections[connection];
+		bb_connection* peer = &bb_net_connections[static_cast<size_t>(connection)];
 		bb_stream* stream = bb_stream_get(peer->stream, "RecvNetMsg");
 		int32_t alive = 1;
 		for (;;) {
@@ -455,9 +456,9 @@ extern "C" {
 		}
 		// Whole frames only.
 		while (peer->size >= 5) {
-			uint8_t header[5];
-			ring_peek(peer, 0, header, 5);
-			int32_t length = get32(header);
+			std::array<uint8_t, 5> header;
+			ring_peek(peer, 0, header.data(), 5);
+			int32_t length = get32(header.data());
 			if ((length < 1) || (length > MAX_FRAME) || (bb_net_host && !peer->greeted && (length > MAX_FRAME_BEFORE_HELLO))) {
 				alive = 0; // That is not one of us.
 				break;
@@ -498,44 +499,45 @@ extern "C" {
 			int32_t stream;
 			while ((stream = bb_accept_tcp_stream(bb_net_server)) != 0) {
 				int32_t slot = -1;
-				for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
+				for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
 					if (!bb_net_connections[i].stream) {
-						slot = i;
+						slot = static_cast<int32_t>(i);
 						break;
 					}
 				}
 				if (slot < 0) {
 					bb_close_tcp_stream(stream);
 				} else {
-					memset(&bb_net_connections[slot], 0, sizeof(bb_connection));
-					bb_net_connections[slot].stream = stream;
+					bb_connection& c = bb_net_connections[static_cast<uint32_t>(slot)];
+					memset(&c, 0, sizeof(bb_connection));
+					c.stream = stream;
 				}
 			}
 		}
-		for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
+		for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
 			if (!bb_net_connections[i].stream) {
 				continue;
 			}
-			if (!bb_net_read(i)) {
+			if (!bb_net_read(static_cast<int32_t>(i))) {
 				if (bb_net_host) {
 					// Its players are gone with it.
 					for (uint32_t index = bb_net_player_count; index-- > 0;) {
-						if (bb_net_players[index].connection == i) {
-							bb_net_gone(bb_net_players[index].id, i);
+						if (bb_net_players[index].connection == static_cast<int32_t>(i)) {
+							bb_net_gone(bb_net_players[index].id, static_cast<int32_t>(i));
 						}
 					}
 				} else {
 					bb_net_lost = 1;
 				}
-				bb_net_close_connection(i);
+				bb_net_close_connection(static_cast<int32_t>(i));
 			}
 		}
 	}
 
 	static void bb_net_reset(void) {
-		for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
+		for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
 			if (bb_net_connections[i].stream) {
-				bb_net_close_connection(i);
+				bb_net_close_connection(static_cast<int32_t>(i));
 			}
 		}
 		if (bb_net_server) {
@@ -631,14 +633,14 @@ extern "C" {
 			return bb_host_net_game("BlitzLLVM game");
 		}
 		if (choice == 1) {
-			char address[128] = "";
+			std::array<char, 128> address = {};
 			fputs("Address of the game to join: ", stdout);
 			fflush(stdout);
-			if (!fgets(address, sizeof(address), stdin)) {
+			if (!fgets(address.data(), sizeof(address), stdin)) {
 				return 0;
 			}
-			address[strcspn(address, "\r\n")] = 0;
-			return bb_join_net_game("BlitzLLVM game", address);
+			address[strcspn(address.data(), "\r\n")] = 0;
+			return bb_join_net_game("BlitzLLVM game", address.data());
 		}
 		return 0;
 	}
@@ -655,9 +657,9 @@ extern "C" {
 		if (bb_net_host) {
 			int32_t id = bb_net_next_id++;
 			bb_player* player = bb_net_add_player(id, text, length, 0, -1);
-			for (int32_t i = 0; i < MAX_CONNECTIONS; i++) {
+			for (uint32_t i = 0; i < MAX_CONNECTIONS; i++) {
 				if (bb_net_connections[i].stream && bb_net_connections[i].greeted) {
-					bb_net_send_player(i, player);
+					bb_net_send_player(static_cast<int32_t>(i), player);
 				}
 			}
 			return id;
@@ -685,14 +687,14 @@ extern "C" {
 			return;
 		}
 		if (bb_net_host) {
-			uint8_t frame[4];
-			put32(frame, id);
+			std::array<uint8_t, 4> frame;
+			put32(frame.data(), id);
 			bb_net_remove_player(id);
-			bb_net_broadcast(-1, FRAME_PLAYER_GONE, frame, 4);
+			bb_net_broadcast(-1, FRAME_PLAYER_GONE, frame.data(), 4);
 		} else {
-			uint8_t frame[4];
-			put32(frame, id);
-			bb_net_send(0, FRAME_DELETE, frame, 4);
+			std::array<uint8_t, 4> frame;
+			put32(frame.data(), id);
+			bb_net_send(0, FRAME_DELETE, frame.data(), 4);
 			bb_net_remove_player(id);
 		}
 	}
