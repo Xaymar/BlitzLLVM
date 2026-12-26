@@ -66,24 +66,24 @@ namespace blitzllvm::runtime::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Event kinds, the numbers that BlitzPlus uses
 	////////////////////////////////////////////////////////////////////////////
-	constexpr int event_key_down = 0x101;
-	constexpr int event_key_up = 0x102;
-	constexpr int event_key_char = 0x103;
-	constexpr int event_mouse_down = 0x201;
-	constexpr int event_mouse_up = 0x202;
-	constexpr int event_mouse_move = 0x203;
-	constexpr int event_mouse_wheel = 0x204;
-	constexpr int event_mouse_enter = 0x205;
-	constexpr int event_mouse_leave = 0x206;
-	constexpr int event_gadget_action = 0x401;
-	constexpr int event_window_move = 0x801;
-	constexpr int event_window_size = 0x802;
-	constexpr int event_window_close = 0x803;
-	constexpr int event_window_active = 0x804;
-	constexpr int event_window_scale = 0x805; // A BlitzLLVM addition: the scale of the display of a window changed, the percent in the data.
-	constexpr int event_menu_action = 0x1001;
-	constexpr int event_begin_modal = 0x2004;
-	constexpr int event_end_modal = 0x2005;
+	constexpr int32_t event_key_down = 0x101;
+	constexpr int32_t event_key_up = 0x102;
+	constexpr int32_t event_key_char = 0x103;
+	constexpr int32_t event_mouse_down = 0x201;
+	constexpr int32_t event_mouse_up = 0x202;
+	constexpr int32_t event_mouse_move = 0x203;
+	constexpr int32_t event_mouse_wheel = 0x204;
+	constexpr int32_t event_mouse_enter = 0x205;
+	constexpr int32_t event_mouse_leave = 0x206;
+	constexpr int32_t event_gadget_action = 0x401;
+	constexpr int32_t event_window_move = 0x801;
+	constexpr int32_t event_window_size = 0x802;
+	constexpr int32_t event_window_close = 0x803;
+	constexpr int32_t event_window_active = 0x804;
+	constexpr int32_t event_window_scale = 0x805; // A BlitzLLVM addition: the scale of the display of a window changed, the percent in the data.
+	constexpr int32_t event_menu_action = 0x1001;
+	constexpr int32_t event_begin_modal = 0x2004;
+	constexpr int32_t event_end_modal = 0x2005;
 
 	////////////////////////////////////////////////////////////////////////////
 	// What there is
@@ -107,25 +107,25 @@ namespace blitzllvm::runtime::gui {
 	};
 
 	// Handles tell what they are for, so that a gadget can't be taken for a timer or a menu.
-	constexpr int gadget_base = 0x04000000;
-	constexpr int menu_base = 0x05000000;
-	constexpr int node_base = 0x06000000;
-	constexpr int strip_base = 0x07000000;
+	constexpr int32_t gadget_base = 0x04000000;
+	constexpr int32_t menu_base = 0x05000000;
+	constexpr int32_t node_base = 0x06000000;
+	constexpr int32_t strip_base = 0x07000000;
 	constexpr uint32_t max_handles = 0x00FFFFFF; // Of each kind at once, so that the handles of one kind don't run into the next.
 
 	void gui_error(const char* message);
 
 	// The things of one kind, and the handles that programs know them by: base + 1 is the first. The handle of what was freed is given out
 	// again, the one that was freed first before the others, so that a program that kept an old handle does not hit something new right away.
-	template<typename T, int Base>
+	template<typename T, int32_t Base>
 	struct handle_table {
 		buffer<T*> slots;
 		// The freed ones as a list through T::next_free, by index + 1; 0 is none.
 		uint32_t first_free = 0;
 		uint32_t last_free = 0;
 
-		T* find(int handle) const {
-			int index = handle - Base - 1;
+		T* find(int32_t handle) const {
+			int32_t index = handle - Base - 1;
 			if ((index < 0) || (uint32_t(index) >= slots.size) || !slots[uint32_t(index)]->used) {
 				return nullptr;
 			}
@@ -134,10 +134,10 @@ namespace blitzllvm::runtime::gui {
 
 		// Makes one that is as new. held says whether something still refers to the handle of a freed one, which then has to wait.
 		template<typename Held>
-		T* add(int* handle, Held const & held) {
+		T* add(int32_t* handle, Held const & held) {
 			uint32_t previous = 0;
 			for (uint32_t at = first_free; at; at = slots[at - 1]->next_free) {
-				if (held(int(at) + Base)) {
+				if (held(int32_t(at) + Base)) {
 					previous = at;
 					continue;
 				}
@@ -150,7 +150,7 @@ namespace blitzllvm::runtime::gui {
 				item->~T();
 				new (item) T();
 				item->used = true;
-				*handle = int(at) + Base;
+				*handle = int32_t(at) + Base;
 				return item;
 			}
 			if (slots.size >= max_handles) {
@@ -159,12 +159,12 @@ namespace blitzllvm::runtime::gui {
 			T* item = new T();
 			item->used = true;
 			slots.push(item);
-			*handle = int(slots.size) + Base;
+			*handle = int32_t(slots.size) + Base;
 			return item;
 		}
 
 		// The item has let go of all that it had.
-		void remove(int handle) {
+		void remove(int32_t handle) {
 			uint32_t at = uint32_t(handle - Base);
 			slots[at - 1]->used = false;
 			slots[at - 1]->next_free = 0;
@@ -175,38 +175,38 @@ namespace blitzllvm::runtime::gui {
 
 	struct list_item {
 		char* text = nullptr;
-		int icon = -1;
+		int32_t icon = -1;
 	};
 
 	// How a part of a text area looks: colors, and bold and italic.
 	struct text_format {
-		int pos = 0;
-		int len = 0;
-		int r = 0;
-		int g = 0;
-		int b = 0;
-		int flags = 0;
+		int32_t pos = 0;
+		int32_t len = 0;
+		int32_t r = 0;
+		int32_t g = 0;
+		int32_t b = 0;
+		int32_t flags = 0;
 	};
 
 	struct gadget {
 		bool used = false;
 		uint32_t next_free = 0; // See handle_table.
-		int kind = K_PANEL;
-		int style = 0;
-		int parent = 0; // The group that it is in.
+		int32_t kind = K_PANEL;
+		int32_t style = 0;
+		int32_t parent = 0; // The group that it is in.
 		int32_rect_t shape = {}; // In the client area of the group, for windows on the desktop.
 		bool visible = false;
 		bool enabled = true;
-		int font = 0;
+		int32_t font = 0;
 		char* text = nullptr;
-		int strip = 0; // Icon strip.
-		buffer<int> kids;
+		int32_t strip = 0; // Icon strip.
+		buffer<int32_t> kids;
 
 		// The layout, which says how the gadget follows its group when that changes size.
-		int left = 0;
-		int right = 0;
-		int top = 0;
-		int bottom = 0;
+		int32_t left = 0;
+		int32_t right = 0;
+		int32_t top = 0;
+		int32_t bottom = 0;
 		int32_rect_t layout_shape = {}; // The shape when the layout was set,
 		int32_vector2_t layout_group = {1, 1}; // and the size of the client area of the group then.
 
@@ -214,53 +214,53 @@ namespace blitzllvm::runtime::gui {
 		int32_vector2_t client_size = {};
 
 		// Buttons, sliders and progress bars
-		int state = 0; // Button state, slider value
-		int range_visible = 0;
-		int range_total = 0;
+		int32_t state = 0; // Button state, slider value
+		int32_t range_visible = 0;
+		int32_t range_total = 0;
 		float progress = 0;
 
 		// Lists (list boxes, combo boxes and tabbers)
 		buffer<list_item> items;
-		int selected = -1;
-		int scroll = 0; // First row that is seen.
+		int32_t selected = -1;
+		int32_t scroll = 0; // First row that is seen.
 		bool open = false; // Combo box: the list is shown.
 
 		// Panels
 		bool has_color = false;
-		int color[3] = {0, 0, 0};
-		int image = 0;
+		int32_t color[3] = {0, 0, 0};
+		int32_t image = 0;
 
 		// Text fields and text areas
 		// Where the cursor is, and where the selection started.
-		int caret = 0;
-		int anchor = 0;
-		int scroll_x = 0;
-		int scroll_y = 0;
-		int tabs = 4;
-		int locked = 0;
-		int text_color[3] = {0, 0, 0};
-		int back_color[3] = {255, 255, 255};
+		int32_t caret = 0;
+		int32_t anchor = 0;
+		int32_t scroll_x = 0;
+		int32_t scroll_y = 0;
+		int32_t tabs = 4;
+		int32_t locked = 0;
+		int32_t text_color[3] = {0, 0, 0};
+		int32_t back_color[3] = {255, 255, 255};
 		bool has_back = false;
 		bool has_text_color = false;
 		buffer<text_format> formats;
 		bool changed_by_program = false;
 
 		// Tree views
-		int root = 0;
-		int selected_node = 0;
+		int32_t root = 0;
+		int32_t selected_node = 0;
 
 		// Toolbars
 		buffer<char> tool_enabled; // For each button.
 		buffer<char> tool_blank; // For each icon: whether it is a space between buttons.
 		char* tips = nullptr;
-		int tool_hot = -1;
+		int32_t tool_hot = -1;
 
 		// Windows: the window of the computer that the window is (0 for a window in another window, or without a window system), and the picture
 		// that the window is drawn into (an image as big as the window), which the desktop shows for one without a window of its own.
-		int surface = 0;
-		int picture = 0;
+		int32_t surface = 0;
+		int32_t picture = 0;
 		int32_vector2_t picture_size = {};
-		int menu = 0;
+		int32_t menu = 0;
 		char* status = nullptr;
 		int32_vector2_t min_size = {};
 		int32_vector2_t max_size = {}; // SetWindowSizeLimit; 0 is no limit.
@@ -270,7 +270,7 @@ namespace blitzllvm::runtime::gui {
 
 		// Canvases: the picture that is drawn to (CanvasBuffer), which FlipCanvas copies into image, the one the window shows. Both
 		// are RGBA8 pictures of the runtime's own, as big as the canvas was when they were made (canvas_size).
-		int canvas_image = 0;
+		int32_t canvas_image = 0;
 		int32_vector2_t canvas_size = {};
 		int32_vector2_t painted_size = {}; // The size of the canvas when the window system asked for it last (paint_canvases), 0 by 0 while it is not seen.
 	};
@@ -278,31 +278,31 @@ namespace blitzllvm::runtime::gui {
 	struct menu {
 		bool used = false;
 		uint32_t next_free = 0;
-		int parent = 0;
+		int32_t parent = 0;
 		char* text = nullptr;
-		int tag = 0;
+		int32_t tag = 0;
 		bool checked = false;
 		bool enabled = true;
-		buffer<int> kids;
+		buffer<int32_t> kids;
 	};
 
 	struct node {
 		bool used = false;
 		uint32_t next_free = 0;
-		int tree = 0; // Gadget that it is in.
-		int parent = 0; // Node, 0 for the root of the tree.
+		int32_t tree = 0; // Gadget that it is in.
+		int32_t parent = 0; // Node, 0 for the root of the tree.
 		char* text = nullptr;
-		int icon = -1;
+		int32_t icon = -1;
 		bool expanded = false;
-		buffer<int> kids;
+		buffer<int32_t> kids;
 	};
 
 	struct icon_strip {
 		bool used = false;
 		uint32_t next_free = 0;
-		int image = 0;
-		int count = 0;
-		int size = 0;
+		int32_t image = 0;
+		int32_t count = 0;
+		int32_t size = 0;
 	};
 
 	////////////////////////////////////////////////////////////////////////////
@@ -313,166 +313,166 @@ namespace blitzllvm::runtime::gui {
 	char* copy_string(const char* s);
 	char* string_result(const char* s); // A string for the program, which has its length in front.
 	void set_string(char*& field, const char* value);
-	gadget* gadget_of(int handle);
-	gadget* need_gadget(int handle, const char* what);
-	gadget* need_kind(int handle, int kind, const char* what);
-	int gadget_of_surface(int surface); // The window that has a window of the computer, or 0.
-	int handle_of(gadget const * g);
-	int create_gadget(int kind, int style, int group, const char* what);
-	int make_gadget(int kind, int style, int group, int x, int y, int w, int h, const char* what);
-	int make_window(const char* text, int x, int y, int w, int h, int group, int style); // CreateWindow without activating it: 0 where no window of the computer can be made.
+	gadget* gadget_of(int32_t handle);
+	gadget* need_gadget(int32_t handle, const char* what);
+	gadget* need_kind(int32_t handle, int32_t kind, const char* what);
+	int32_t gadget_of_surface(int32_t surface); // The window that has a window of the computer, or 0.
+	int32_t handle_of(gadget const * g);
+	int32_t create_gadget(int32_t kind, int32_t style, int32_t group, const char* what);
+	int32_t make_gadget(int32_t kind, int32_t style, int32_t group, int32_t x, int32_t y, int32_t w, int32_t h, const char* what);
+	int32_t make_window(const char* text, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style); // CreateWindow without activating it: 0 where no window of the computer can be made.
 	void lock_layout(gadget& g);
 	void perform_layout(gadget& g);
-	void set_shape(int handle, int x, int y, int w, int h);
-	void update_client(int handle);
-	int desktop_handle();
-	int desktop_buffer();
-	void screen_size(int* w, int* h); // Of the display that the program is on, the graphics size without one.
-	void client_rect(int handle, int* x, int* y, int* w, int* h); // Relative to the gadget.
-	void absolute_position(int handle, int* x, int* y); // Of the top left of the gadget, on the screen.
-	void absolute_client(int handle, int* x, int* y); // Of the top left of its client area.
-	bool shown(int handle); // Whether it and everything it is in is visible.
-	int window_of(int handle);
-	int active_window();
-	void set_active_window(int handle, bool post);
+	void set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
+	void update_client(int32_t handle);
+	int32_t desktop_handle();
+	int32_t desktop_buffer();
+	void screen_size(int32_t* w, int32_t* h); // Of the display that the program is on, the graphics size without one.
+	void client_rect(int32_t handle, int32_t* x, int32_t* y, int32_t* w, int32_t* h); // Relative to the gadget.
+	void absolute_position(int32_t handle, int32_t* x, int32_t* y); // Of the top left of the gadget, on the screen.
+	void absolute_client(int32_t handle, int32_t* x, int32_t* y); // Of the top left of its client area.
+	bool shown(int32_t handle); // Whether it and everything it is in is visible.
+	int32_t window_of(int32_t handle);
+	int32_t active_window();
+	void set_active_window(int32_t handle, bool post);
 	void dirty();
 
-	menu* menu_of(int handle);
-	node* node_of(int handle);
-	icon_strip* strip_of(int handle);
-	void free_gadget_tree(int handle);
-	menu* new_menu(int* handle);
-	node* new_node_slot(int* handle);
-	int new_strip(int image, int count, int size);
-	void free_strip(int handle);
+	menu* menu_of(int32_t handle);
+	node* node_of(int32_t handle);
+	icon_strip* strip_of(int32_t handle);
+	void free_gadget_tree(int32_t handle);
+	menu* new_menu(int32_t* handle);
+	node* new_node_slot(int32_t* handle);
+	int32_t new_strip(int32_t image, int32_t count, int32_t size);
+	void free_strip(int32_t handle);
 	extern thread_local handle_table<gadget, gadget_base> gadgets;
 	extern thread_local handle_table<menu, menu_base> menus;
 	extern thread_local handle_table<node, node_base> nodes;
 	extern thread_local handle_table<icon_strip, strip_base> strips;
 
-	int window_menu_root(int window);
-	void free_node(int handle);
-	void free_menu_tree(int handle);
+	int32_t window_menu_root(int32_t window);
+	void free_node(int32_t handle);
+	void free_menu_tree(int32_t handle);
 
 	// The sizes that windows have around the client area.
-	constexpr int title_height = 24;
-	constexpr int menu_height = 22;
-	constexpr int status_height = 22;
-	constexpr int frame_width = 4;
-	constexpr int tab_height = 26;
+	constexpr int32_t title_height = 24;
+	constexpr int32_t menu_height = 22;
+	constexpr int32_t status_height = 22;
+	constexpr int32_t frame_width = 4;
+	constexpr int32_t tab_height = 26;
 
 	// Tool windows (style 16) have a thinner title with a close box only, like the small caption of Windows. A window that is a
 	// window of the computer has the title and the frame of the computer, so none of its own.
-	constexpr int tool_title_height = 16;
+	constexpr int32_t tool_title_height = 16;
 
-	inline int title_bar_height(gadget const & g) {
+	inline int32_t title_bar_height(gadget const & g) {
 		return g.surface ? 0 : ((g.style & 16) ? tool_title_height : title_height);
 	}
 
-	inline int window_frame(gadget const & g) {
+	inline int32_t window_frame(gadget const & g) {
 		return g.surface ? 0 : ((g.style & 1) ? ((g.style & 2) ? frame_width : 3) : 1);
 	}
 
-	inline int title_box_width(gadget const & g) {
+	inline int32_t title_box_width(gadget const & g) {
 		return (g.style & 16) ? 14 : 18;
 	}
 
-	inline int title_box_height(gadget const & g) {
+	inline int32_t title_box_height(gadget const & g) {
 		return (g.style & 16) ? 12 : 16;
 	}
 
-	void window_decoration(gadget const & g, int* left, int* top, int* right, int* bottom);
+	void window_decoration(gadget const & g, int32_t* left, int32_t* top, int32_t* right, int32_t* bottom);
 
 	////////////////////////////////////////////////////////////////////////////
 	// Drawing and handling (gui/render.cpp and gui/input.cpp)
 	////////////////////////////////////////////////////////////////////////////
-	constexpr int bar_width = 16; // Of the scroll bars of lists.
+	constexpr int32_t bar_width = 16; // Of the scroll bars of lists.
 
 	// A line of a text area as it is shown: wrapped text has more of them than it has lines.
 	struct visual_line {
-		int start = 0;
-		int length = 0;
+		int32_t start = 0;
+		int32_t length = 0;
 	};
 
 	struct tree_row {
-		int node = 0;
-		int depth = 0;
+		int32_t node = 0;
+		int32_t depth = 0;
 	};
 
 	// What the person using the program is doing right now.
 	struct ui_state {
-		int focus = 0; // The gadget that typing goes to.
-		int pressed = 0; // The gadget that a mouse button is held on.
-		int hover = 0; // The gadget that the mouse is over.
-		int combo = 0; // The combo box whose list is open.
-		int menu_window = 0;
-		buffer<int> menu_path; // The menus that are open, from the bar to the deepest.
-		int modal = 0; // Whether a requester is shown, which is when nothing else can be used.
-		int event_window = 0; // The window that the event being handled came from: 0 is the window of Graphics, whose desktop
+		int32_t focus = 0; // The gadget that typing goes to.
+		int32_t pressed = 0; // The gadget that a mouse button is held on.
+		int32_t hover = 0; // The gadget that the mouse is over.
+		int32_t combo = 0; // The combo box whose list is open.
+		int32_t menu_window = 0;
+		buffer<int32_t> menu_path; // The menus that are open, from the bar to the deepest.
+		int32_t modal = 0; // Whether a requester is shown, which is when nothing else can be used.
+		int32_t event_window = 0; // The window that the event being handled came from: 0 is the window of Graphics, whose desktop
 		// has the windows that are no window of the computer; another is the one window it is.
 	};
 
 	extern thread_local ui_state ui;
 
 	void update();
-	bool input_refers_to(int gadget); // Whether what the person using the program is doing still knows a gadget, also one that is gone.
-	bool handle_event(void const * sdl_event, int window); // Says whether the gadgets used it. The window is the one of the computer it came from, 0 for the one of Graphics.
-	bool translate(int kind, int* x, int* y, int* source);
-	extern thread_local bool (*modal_handler)(void const * sdl_event, int window); // While a requester is shown it gets everything, with the window it came from.
-	extern thread_local void (*overlay_draw)(int window, int w, int h); // What is drawn on top of the gadgets of a window of this size, before they are shown.
+	bool input_refers_to(int32_t gadget); // Whether what the person using the program is doing still knows a gadget, also one that is gone.
+	bool handle_event(void const * sdl_event, int32_t window); // Says whether the gadgets used it. The window is the one of the computer it came from, 0 for the one of Graphics.
+	bool translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
+	extern thread_local bool (*modal_handler)(void const * sdl_event, int32_t window); // While a requester is shown it gets everything, with the window it came from.
+	extern thread_local void (*overlay_draw)(int32_t window, int32_t w, int32_t h); // What is drawn on top of the gadgets of a window of this size, before they are shown.
 	void render();
-	bool requester_window(int handle); // Whether the window was made for a requester (gui/dialogs.cpp), so that the program is told nothing about it.
+	bool requester_window(int32_t handle); // Whether the window was made for a requester (gui/dialogs.cpp), so that the program is told nothing about it.
 	void cancel_requester();
-	void show_window(int window, bool wait); // Draws one window and shows it now (FlipCanvas); wait returns once it was shown.
+	void show_window(int32_t window, bool wait); // Draws one window and shows it now (FlipCanvas); wait returns once it was shown.
 	// Drawing into the window that is being drawn, at its scale, for the requesters: positions are in the units of the program.
-	void gui_fill(int x, int y, int w, int h);
-	void gui_clip(int x, int y, int w, int h);
-	void gui_text(int x, int y, const char* text, int font, int size);
+	void gui_fill(int32_t x, int32_t y, int32_t w, int32_t h);
+	void gui_clip(int32_t x, int32_t y, int32_t w, int32_t h);
+	void gui_text(int32_t x, int32_t y, const char* text, int32_t font, int32_t size);
 	void ensure_graphics();
-	int font_size(gadget const & g);
-	int row_height(gadget const & g);
-	int text_width(gadget const & g, const char* text, int length);
-	int text_height(gadget const & g);
-	int field_x(gadget const & g, int index); // Where the cursor of a text field is, in pixels from the start of its text.
-	int char_at(gadget const & g, const char* text, int length, int x); // Which boundary between characters is closest to a position.
-	int fit_chars(gadget const & g, const char* text, int length, int width); // How many characters fit in a width.
+	int32_t font_size(gadget const & g);
+	int32_t row_height(gadget const & g);
+	int32_t text_width(gadget const & g, const char* text, int32_t length);
+	int32_t text_height(gadget const & g);
+	int32_t field_x(gadget const & g, int32_t index); // Where the cursor of a text field is, in pixels from the start of its text.
+	int32_t char_at(gadget const & g, const char* text, int32_t length, int32_t x); // Which boundary between characters is closest to a position.
+	int32_t fit_chars(gadget const & g, const char* text, int32_t length, int32_t width); // How many characters fit in a width.
 	void clamp_scroll(gadget& g);
 	void caret_to_view(gadget& g);
-	void post_action(int handle, int data, int x = 0, int y = 0);
-	void post_to(int kind, int handle, int data, int x = 0, int y = 0, int z = 0);
-	int count_visible_nodes(gadget const & g);
-	void select_item(int handle, int index, bool user);
-	void select_tree_node(int handle, bool user);
-	void expand_node(int handle, bool expand);
-	int tab_client_rect(gadget const & g, int* x, int* y, int* w, int* h);
+	void post_action(int32_t handle, int32_t data, int32_t x = 0, int32_t y = 0);
+	void post_to(int32_t kind, int32_t handle, int32_t data, int32_t x = 0, int32_t y = 0, int32_t z = 0);
+	int32_t count_visible_nodes(gadget const & g);
+	void select_item(int32_t handle, int32_t index, bool user);
+	void select_tree_node(int32_t handle, bool user);
+	void expand_node(int32_t handle, bool expand);
+	int32_t tab_client_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
 	void set_text_field(gadget& g, const char* text);
-	void text_area_insert(gadget& g, int pos, int len, const char* text);
-	int text_area_length(gadget const & g);
-	int line_start(gadget const & g, int line);
-	int line_count(gadget const & g);
-	int line_of(gadget const & g, int pos);
-	void normalize_text(const char* text, char** out, int* length);
+	void text_area_insert(gadget& g, int32_t pos, int32_t len, const char* text);
+	int32_t text_area_length(gadget const & g);
+	int32_t line_start(gadget const & g, int32_t line);
+	int32_t line_count(gadget const & g);
+	int32_t line_of(gadget const & g, int32_t pos);
+	void normalize_text(const char* text, char** out, int32_t* length);
 
 	// Where things are, which drawing and handling the mouse both need. Positions are in the window of the program.
-	void content_rect(gadget const & g, int* x, int* y, int* w, int* h); // Where the rows or the text of a gadget are.
-	void scroll_rect(gadget const & g, int* x, int* y, int* w, int* h); // The scroll bar of a list, text area or tree.
-	void hscroll_rect(gadget const & g, int* x, int* y, int* w, int* h); // The bar along the bottom of a text area whose lines are longer than it is wide.
+	void content_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h); // Where the rows or the text of a gadget are.
+	void scroll_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h); // The scroll bar of a list, text area or tree.
+	void hscroll_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h); // The bar along the bottom of a text area whose lines are longer than it is wide.
 	bool has_hbar(gadget const & g);
-	int longest_line_width(gadget const & g); // In pixels, of the lines of a text area.
-	void scroll_thumb(int position, int visible, int total, int length, int* start, int* size);
-	int visible_rows(gadget const & g);
-	int total_rows(gadget const & g);
+	int32_t longest_line_width(gadget const & g); // In pixels, of the lines of a text area.
+	void scroll_thumb(int32_t position, int32_t visible, int32_t total, int32_t length, int32_t* start, int32_t* size);
+	int32_t visible_rows(gadget const & g);
+	int32_t total_rows(gadget const & g);
 	void build_lines(gadget const & g, buffer<visual_line>& out);
 	void build_tree_rows(gadget const & g, buffer<tree_row>& out);
-	int slider_limit(gadget const & g);
+	int32_t slider_limit(gadget const & g);
 	bool slider_horizontal(gadget const & g);
-	void tab_rect(gadget const & g, int index, int* x, int* y, int* w, int* h);
-	void tool_button_rect(gadget const & g, int icon, int* x, int* y, int* w, int* h);
-	int tool_button_index(gadget const & g, int icon); // The number that events say, -1 for a space.
-	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h); // Relative to the window.
-	void menu_popup_rect(int window, int level, int* x, int* y, int* w, int* h);
-	int menu_row_height();
-	int window_buttons(gadget const & g, int* close_x, int* max_x, int* min_x, int* y); // Relative to the window.
-	void minimized_rect(int window, int* x, int* y, int* w, int* h);
-	void text_changed(int handle, int key);
+	void tab_rect(gadget const & g, int32_t index, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
+	void tool_button_rect(gadget const & g, int32_t icon, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
+	int32_t tool_button_index(gadget const & g, int32_t icon); // The number that events say, -1 for a space.
+	void menu_bar_rect(int32_t window, int32_t index, int32_t* x, int32_t* y, int32_t* w, int32_t* h); // Relative to the window.
+	void menu_popup_rect(int32_t window, int32_t level, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
+	int32_t menu_row_height();
+	int32_t window_buttons(gadget const & g, int32_t* close_x, int32_t* max_x, int32_t* min_x, int32_t* y); // Relative to the window.
+	void minimized_rect(int32_t window, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
+	void text_changed(int32_t handle, int32_t key);
 } // namespace blitzllvm::runtime::gui

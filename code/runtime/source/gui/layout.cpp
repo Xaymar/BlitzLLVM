@@ -16,35 +16,35 @@ extern "C" {
 namespace blitzllvm::runtime::gui {
 	thread_local ui_state ui;
 
-	constexpr int default_font_size = 12;
-	constexpr int menu_font_size = 12;
+	constexpr int32_t default_font_size = 12;
+	constexpr int32_t menu_font_size = 12;
 
-	int font_size(gadget const & g) {
-		int size = g.font ? bb_gui_font_size(g.font) : 0;
+	int32_t font_size(gadget const & g) {
+		int32_t size = g.font ? bb_gui_font_size(g.font) : 0;
 		return size > 0 ? size : default_font_size;
 	}
 
-	int row_height(gadget const & g) {
+	int32_t row_height(gadget const & g) {
 		return font_size(g) + 6;
 	}
 
-	int text_width(gadget const & g, const char* text, int length) {
+	int32_t text_width(gadget const & g, const char* text, int32_t length) {
 		if (length < 0) {
-			length = text ? int(strlen(text)) : 0;
+			length = text ? int32_t(strlen(text)) : 0;
 		}
 		return bb_gui_text_width(g.font, text, length, font_size(g));
 	}
 
 	// How far into a text field the cursor is when it is before a character, which is stars for a password.
-	int field_x(gadget const & g, int index) {
+	int32_t field_x(gadget const & g, int32_t index) {
 		return (g.style & 1) ? index * text_width(g, "*", 1) : text_width(g, g.text, index);
 	}
 
 	// Which boundary between characters of a text is closest to a position, in pixels from its start.
-	int char_at(gadget const & g, const char* text, int length, int x) {
-		int at = 0;
-		for (int i = 0; i < length; i++) {
-			int next = at + text_width(g, text + i, 1);
+	int32_t char_at(gadget const & g, const char* text, int32_t length, int32_t x) {
+		int32_t at = 0;
+		for (int32_t i = 0; i < length; i++) {
+			int32_t next = at + text_width(g, text + i, 1);
 			if (x < (at + next) / 2) {
 				return i;
 			}
@@ -54,9 +54,9 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// How many characters of a text fit in a width.
-	int fit_chars(gadget const & g, const char* text, int length, int width) {
-		int at = 0;
-		for (int i = 0; i < length; i++) {
+	int32_t fit_chars(gadget const & g, const char* text, int32_t length, int32_t width) {
+		int32_t at = 0;
+		for (int32_t i = 0; i < length; i++) {
 			at += text_width(g, text + i, 1);
 			if (at > width) {
 				return i;
@@ -65,11 +65,11 @@ namespace blitzllvm::runtime::gui {
 		return length;
 	}
 
-	int text_height(gadget const & g) {
+	int32_t text_height(gadget const & g) {
 		return font_size(g);
 	}
 
-	int tab_client_rect(gadget const & g, int* x, int* y, int* w, int* h) {
+	int32_t tab_client_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		*x = 2;
 		*y = tab_height;
 		*w = g.shape.w - 4;
@@ -80,21 +80,21 @@ namespace blitzllvm::runtime::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Rows and scroll bars
 	////////////////////////////////////////////////////////////////////////////
-	int visible_rows(gadget const & g) {
-		int rows = (g.shape.h - 4 - (has_hbar(g) ? bar_width : 0)) / row_height(g);
+	int32_t visible_rows(gadget const & g) {
+		int32_t rows = (g.shape.h - 4 - (has_hbar(g) ? bar_width : 0)) / row_height(g);
 		return rows < 1 ? 1 : rows;
 	}
 
-	int total_rows(gadget const & g) {
+	int32_t total_rows(gadget const & g) {
 		switch (g.kind) {
 		case K_LISTBOX:
-			return int(g.items.size);
+			return int32_t(g.items.size);
 		case K_TREEVIEW:
 			return count_visible_nodes(g);
 		case K_TEXTAREA: {
 			buffer<visual_line> lines;
 			build_lines(g, lines);
-			int count = int(lines.size);
+			int32_t count = int32_t(lines.size);
 			lines.release();
 			return count;
 		}
@@ -103,13 +103,13 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	int longest_line_width(gadget const & g) {
+	int32_t longest_line_width(gadget const & g) {
 		const char* text = g.text ? g.text : "";
-		int longest = 0;
-		int at = 0;
-		for (int i = 0;; i++) {
+		int32_t longest = 0;
+		int32_t at = 0;
+		for (int32_t i = 0;; i++) {
 			if ((text[i] == '\r') || (text[i] == 0)) {
-				int width = text_width(g, text + at, i - at);
+				int32_t width = text_width(g, text + at, i - at);
 				longest = width > longest ? width : longest;
 				at = i + 1;
 				if (!text[i]) {
@@ -125,7 +125,7 @@ namespace blitzllvm::runtime::gui {
 		return (g.kind == K_TEXTAREA) && !(g.style & 1) && (longest_line_width(g) > g.shape.w - 4 - bar_width);
 	}
 
-	void hscroll_rect(gadget const & g, int* x, int* y, int* w, int* h) {
+	void hscroll_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		*x = 2;
 		*y = g.shape.h - 2 - bar_width;
 		*w = g.shape.w - 4 - bar_width;
@@ -143,7 +143,7 @@ namespace blitzllvm::runtime::gui {
 		return false;
 	}
 
-	void content_rect(gadget const & g, int* x, int* y, int* w, int* h) {
+	void content_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		*x = *y = 0;
 		*w = g.shape.w;
 		*h = g.shape.h;
@@ -172,7 +172,7 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	void scroll_rect(gadget const & g, int* x, int* y, int* w, int* h) {
+	void scroll_rect(gadget const & g, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		*x = g.shape.w - 2 - bar_width;
 		*y = 2;
 		*w = bar_width;
@@ -180,8 +180,8 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Where the thumb of a scroll bar is, from the arrow at the start: its distance and size.
-	void scroll_thumb(int position, int visible, int total, int length, int* start, int* size) {
-		int track = length - 2 * bar_width;
+	void scroll_thumb(int32_t position, int32_t visible, int32_t total, int32_t length, int32_t* start, int32_t* size) {
+		int32_t track = length - 2 * bar_width;
 		if (track < 1) {
 			track = 1;
 		}
@@ -191,24 +191,24 @@ namespace blitzllvm::runtime::gui {
 		if (total < visible) {
 			total = visible;
 		}
-		int thumb = int(int64_t(track) * visible / total);
+		int32_t thumb = int32_t(int64_t(track) * visible / total);
 		if (thumb < 12) {
 			thumb = track < 12 ? track : 12;
 		}
-		int range = total - visible;
-		int at = range > 0 ? int(int64_t(track - thumb) * position / range) : 0;
+		int32_t range = total - visible;
+		int32_t at = range > 0 ? int32_t(int64_t(track - thumb) * position / range) : 0;
 		*start = bar_width + at;
 		*size = thumb;
 	}
 
 	void build_lines(gadget const & g, buffer<visual_line>& out) {
-		int room = g.shape.w - 4 - bar_width;
+		int32_t room = g.shape.w - 4 - bar_width;
 		bool wrap = (g.style & 1) != 0;
 		const char* text = g.text ? g.text : "";
-		int n = int(strlen(text));
-		int at = 0;
+		int32_t n = int32_t(strlen(text));
+		int32_t at = 0;
 		for (;;) {
-			int end = at;
+			int32_t end = at;
 			while ((end < n) && (text[end] != '\r')) {
 				end++;
 			}
@@ -218,18 +218,18 @@ namespace blitzllvm::runtime::gui {
 				line.length = end - at;
 				out.push(line);
 			} else {
-				int begin = at;
+				int32_t begin = at;
 				do {
-					int cols = fit_chars(g, text + begin, end - begin, room);
+					int32_t cols = fit_chars(g, text + begin, end - begin, room);
 					if (cols < 1) {
 						cols = 1;
 					}
-					int stop = begin + cols;
+					int32_t stop = begin + cols;
 					if (stop >= end) {
 						stop = end;
 					} else {
 						// A word that doesn't fit goes to the next line, unless it is longer than a line.
-						int cut = stop;
+						int32_t cut = stop;
 						while ((cut > begin) && (text[cut] != ' ')) {
 							cut--;
 						}
@@ -251,7 +251,7 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	static void add_rows(gadget const & g, int node_handle, int depth, buffer<tree_row>& out) {
+	static void add_rows(gadget const & g, int32_t node_handle, int32_t depth, buffer<tree_row>& out) {
 		node* n = node_of(node_handle);
 		if (!n) {
 			return;
@@ -273,13 +273,13 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	void clamp_scroll(gadget& g) {
-		int most = total_rows(g) - visible_rows(g);
+		int32_t most = total_rows(g) - visible_rows(g);
 		if (most < 0) {
 			most = 0;
 		}
 		g.scroll_y = g.scroll_y > most ? most : (g.scroll_y < 0 ? 0 : g.scroll_y);
 		if (g.kind == K_TEXTAREA) {
-			int across = (g.style & 1) ? 0 : longest_line_width(g) - (g.shape.w - 4 - bar_width);
+			int32_t across = (g.style & 1) ? 0 : longest_line_width(g) - (g.shape.w - 4 - bar_width);
 			g.scroll_x = g.scroll_x > across ? across : g.scroll_x;
 			g.scroll_x = g.scroll_x < 0 ? 0 : g.scroll_x;
 		}
@@ -297,8 +297,8 @@ namespace blitzllvm::runtime::gui {
 	// The cursor of a text field or text area is in what is seen.
 	void caret_to_view(gadget& g) {
 		if (g.kind == K_TEXTFIELD) {
-			int x = field_x(g, g.caret);
-			int width = g.shape.w - 6;
+			int32_t x = field_x(g, g.caret);
+			int32_t width = g.shape.w - 6;
 			if (x - g.scroll_x > width) {
 				g.scroll_x = x - width;
 			}
@@ -308,25 +308,25 @@ namespace blitzllvm::runtime::gui {
 		} else if (g.kind == K_TEXTAREA) {
 			buffer<visual_line> lines;
 			build_lines(g, lines);
-			int row = 0;
+			int32_t row = 0;
 			for (uint32_t i = 0; i < lines.size; i++) {
 				if ((g.caret >= lines[i].start) && (g.caret <= lines[i].start + lines[i].length)) {
-					row = int(i);
+					row = int32_t(i);
 					// The end of a wrapped line is the start of the next one.
 					if ((g.caret < lines[i].start + lines[i].length) || (i + 1 == lines.size) || !(g.style & 1) || (g.text[g.caret] == '\r')) {
 						break;
 					}
 				}
 			}
-			int visible = visible_rows(g);
+			int32_t visible = visible_rows(g);
 			if (row < g.scroll_y) {
 				g.scroll_y = row;
 			} else if (row >= g.scroll_y + visible) {
 				g.scroll_y = row - visible + 1;
 			}
-			if (!(g.style & 1) && (row < int(lines.size))) {
-				int x = text_width(g, g.text + lines[uint32_t(row)].start, g.caret - lines[uint32_t(row)].start);
-				int width = g.shape.w - 4 - bar_width;
+			if (!(g.style & 1) && (row < int32_t(lines.size))) {
+				int32_t x = text_width(g, g.text + lines[uint32_t(row)].start, g.caret - lines[uint32_t(row)].start);
+				int32_t width = g.shape.w - 4 - bar_width;
 				if (x - g.scroll_x > width) {
 					g.scroll_x = x - width;
 				}
@@ -343,10 +343,10 @@ namespace blitzllvm::runtime::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Tabs and toolbars
 	////////////////////////////////////////////////////////////////////////////
-	void tab_rect(gadget const & g, int index, int* x, int* y, int* w, int* h) {
-		int at = 2;
-		for (int i = 0; i <= index && i < int(g.items.size); i++) {
-			int width = text_width(g, g.items[uint32_t(i)].text, -1) + 20 + (strip_of(g.strip) && (g.items[uint32_t(i)].icon >= 0) ? strip_of(g.strip)->size + 4 : 0);
+	void tab_rect(gadget const & g, int32_t index, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
+		int32_t at = 2;
+		for (int32_t i = 0; i <= index && i < int32_t(g.items.size); i++) {
+			int32_t width = text_width(g, g.items[uint32_t(i)].text, -1) + 20 + (strip_of(g.strip) && (g.items[uint32_t(i)].icon >= 0) ? strip_of(g.strip)->size + 4 : 0);
 			if (i == index) {
 				*x = at;
 				*w = width;
@@ -357,11 +357,11 @@ namespace blitzllvm::runtime::gui {
 		*h = tab_height;
 	}
 
-	void tool_button_rect(gadget const & g, int icon, int* x, int* y, int* w, int* h) {
+	void tool_button_rect(gadget const & g, int32_t icon, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		icon_strip* strip = strip_of(g.strip);
-		int size = strip ? strip->size : 16;
-		int at = 2;
-		for (int i = 0; i < icon && i < int(g.tool_blank.size); i++) {
+		int32_t size = strip ? strip->size : 16;
+		int32_t at = 2;
+		for (int32_t i = 0; i < icon && i < int32_t(g.tool_blank.size); i++) {
 			at += g.tool_blank[uint32_t(i)] ? 8 : size + 8;
 		}
 		*x = at;
@@ -373,12 +373,12 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	int tool_button_index(gadget const & g, int icon) {
-		if ((icon < 0) || (icon >= int(g.tool_blank.size)) || g.tool_blank[uint32_t(icon)]) {
+	int32_t tool_button_index(gadget const & g, int32_t icon) {
+		if ((icon < 0) || (icon >= int32_t(g.tool_blank.size)) || g.tool_blank[uint32_t(icon)]) {
 			return -1;
 		}
-		int index = 0;
-		for (int i = 0; i < icon; i++) {
+		int32_t index = 0;
+		for (int32_t i = 0; i < icon; i++) {
 			if (!g.tool_blank[uint32_t(i)]) {
 				index++;
 			}
@@ -389,12 +389,12 @@ namespace blitzllvm::runtime::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Windows and menus
 	////////////////////////////////////////////////////////////////////////////
-	int menu_row_height() {
+	int32_t menu_row_height() {
 		return menu_font_size + 8;
 	}
 
-	static int menu_text_width(const char* text) {
-		int width = 0;
+	static int32_t menu_text_width(const char* text) {
+		int32_t width = 0;
 		for (const char* p = text; p && *p; p++) {
 			if (*p != '&') {
 				width += bb_gui_text_width(0, p, 1, menu_font_size);
@@ -403,38 +403,38 @@ namespace blitzllvm::runtime::gui {
 		return width;
 	}
 
-	void menu_bar_rect(int window, int index, int* x, int* y, int* w, int* h) {
+	void menu_bar_rect(int32_t window, int32_t index, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		gadget* g = gadget_of(window);
 		menu* root = g ? menu_of(g->menu) : nullptr;
-		int l;
-		int t;
-		int r;
-		int b;
+		int32_t l;
+		int32_t t;
+		int32_t r;
+		int32_t b;
 		if (g) {
 			window_decoration(*g, &l, &t, &r, &b);
 		} else {
 			l = t = 0;
 		}
-		int at = l;
+		int32_t at = l;
 		*x = at;
 		*w = 0;
-		for (int i = 0; root && (i <= index) && (i < int(root->kids.size)); i++) {
+		for (int32_t i = 0; root && (i <= index) && (i < int32_t(root->kids.size)); i++) {
 			menu* m = menu_of(root->kids[uint32_t(i)]);
-			int width = menu_text_width(m ? m->text : "") + 16;
+			int32_t width = menu_text_width(m ? m->text : "") + 16;
 			if (i == index) {
 				*x = at;
 				*w = width;
 			}
 			at += width;
 		}
-		int frame = g ? window_frame(*g) : 0;
+		int32_t frame = g ? window_frame(*g) : 0;
 		*y = frame + ((g && (g->style & 1)) ? title_bar_height(*g) : 0);
 		*h = menu_height;
 	}
 
-	void menu_popup_rect(int window, int level, int* x, int* y, int* w, int* h) {
+	void menu_popup_rect(int32_t window, int32_t level, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		*x = *y = *w = *h = 0;
-		if ((ui.menu_window != window) || (level < 0) || (level >= int(ui.menu_path.size))) {
+		if ((ui.menu_window != window) || (level < 0) || (level >= int32_t(ui.menu_path.size))) {
 			return;
 		}
 		gadget* g = gadget_of(window);
@@ -442,41 +442,41 @@ namespace blitzllvm::runtime::gui {
 		if (!g || !m) {
 			return;
 		}
-		int rows = int(m->kids.size);
-		int width = 0;
-		for (int i = 0; i < rows; i++) {
+		int32_t rows = int32_t(m->kids.size);
+		int32_t width = 0;
+		for (int32_t i = 0; i < rows; i++) {
 			menu* kid = menu_of(m->kids[uint32_t(i)]);
-			int tw = menu_text_width(kid ? kid->text : "") + (kid && kid->kids.size ? 16 : 0);
+			int32_t tw = menu_text_width(kid ? kid->text : "") + (kid && kid->kids.size ? 16 : 0);
 			width = tw > width ? tw : width;
 		}
 		*w = width + 44;
 		*h = rows * menu_row_height() + 4;
 		if (level == 0) {
 			menu* root = menu_of(g->menu);
-			int index = 0;
+			int32_t index = 0;
 			for (uint32_t i = 0; root && (i < root->kids.size); i++) {
 				if (root->kids[i] == ui.menu_path[0]) {
-					index = int(i);
+					index = int32_t(i);
 				}
 			}
-			int bx;
-			int by;
-			int bw;
-			int bh;
+			int32_t bx;
+			int32_t by;
+			int32_t bw;
+			int32_t bh;
 			menu_bar_rect(window, index, &bx, &by, &bw, &bh);
 			*x = bx;
 			*y = by + bh;
 		} else {
-			int px;
-			int py;
-			int pw;
-			int ph;
+			int32_t px;
+			int32_t py;
+			int32_t pw;
+			int32_t ph;
 			menu_popup_rect(window, level - 1, &px, &py, &pw, &ph);
 			menu* parent = menu_of(ui.menu_path[uint32_t(level - 1)]);
-			int index = 0;
+			int32_t index = 0;
 			for (uint32_t i = 0; parent && (i < parent->kids.size); i++) {
 				if (parent->kids[i] == ui.menu_path[uint32_t(level)]) {
-					index = int(i);
+					index = int32_t(i);
 				}
 			}
 			*x = px + pw - 2;
@@ -485,12 +485,12 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// The boxes in the title of a window, and the height of that. Says how many there are.
-	int window_buttons(gadget const & g, int* close_x, int* max_x, int* min_x, int* y) {
+	int32_t window_buttons(gadget const & g, int32_t* close_x, int32_t* max_x, int32_t* min_x, int32_t* y) {
 		if (!(g.style & 1) || g.surface) {
 			return 0; // A window of the computer has the boxes of the computer.
 		}
-		int frame = (g.style & 2) ? frame_width : 3;
-		int bw = title_box_width(g);
+		int32_t frame = (g.style & 2) ? frame_width : 3;
+		int32_t bw = title_box_width(g);
 		*y = frame + (title_bar_height(g) - title_box_height(g)) / 2;
 		*close_x = g.shape.w - frame - 2 - bw;
 		*max_x = *close_x - bw;
@@ -500,9 +500,9 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Windows that are minimized are bars at the bottom of the desktop, next to each other.
-	void minimized_rect(int window, int* x, int* y, int* w, int* h) {
+	void minimized_rect(int32_t window, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		gadget* desk = gadget_of(desktop_handle());
-		int slot = 0;
+		int32_t slot = 0;
 		for (uint32_t i = 0; desk && (i < desk->kids.size); i++) {
 			gadget* k = gadget_of(desk->kids[i]);
 			if (desk->kids[i] == window) {

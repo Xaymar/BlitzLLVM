@@ -27,28 +27,28 @@ using blitzllvm::int32_vector2_t;
 
 namespace blitzllvm::runtime::gui {
 	namespace dialogs {
-		static int requested[3] = {0, 0, 0};
+		static int32_t requested[3] = {0, 0, 0};
 
 		struct modal_state {
 			bool done = false;
 			bool accepted = false;
-			int value[3] = {0, 0, 0};
-			int choice = 0;
-			int kind = 0; // 0 color, 1 font
-			int dragging = -1;
+			int32_t value[3] = {0, 0, 0};
+			int32_t choice = 0;
+			int32_t kind = 0; // 0 color, 1 font
+			int32_t dragging = -1;
 			// The window of the GUI that it is drawn in and the window of the computer that is.
-			int window = 0;
-			int surface = 0;
-			int own = 0; // The window that was made for it, 0 when it is in one of the program's.
+			int32_t window = 0;
+			int32_t surface = 0;
+			int32_t own = 0; // The window that was made for it, 0 when it is in one of the program's.
 			// How big that is, which it is drawn in the middle of.
-			int w = 0;
-			int h = 0;
+			int32_t w = 0;
+			int32_t h = 0;
 		};
 
 		static modal_state dialog;
 
-		static constexpr int font_sizes[] = {8, 10, 12, 14, 16, 18, 20, 24, 28, 32};
-		static constexpr int font_count = int(sizeof(font_sizes) / sizeof(font_sizes[0]));
+		static constexpr int32_t font_sizes[] = {8, 10, 12, 14, 16, 18, 20, 24, 28, 32};
+		static constexpr int32_t font_count = int32_t(sizeof(font_sizes) / sizeof(font_sizes[0]));
 
 		static int32_vector2_t box_size() {
 			return dialog.kind ? int32_vector2_t{260, 60 + font_count * 20 + 40} : int32_vector2_t{340, 190};
@@ -69,17 +69,17 @@ namespace blitzllvm::runtime::gui {
 			return {b.x + b.w - 88, b.y + b.h - 34, 76, 24};
 		}
 
-		static int32_rect_t bar_box(int i) {
+		static int32_rect_t bar_box(int32_t i) {
 			int32_rect_t b = window_box();
 			return {b.x + 50, b.y + 44 + i * 30, 256, 16};
 		}
 
-		static void rectangle(int32_rect_t b, int r, int g, int bl) {
+		static void rectangle(int32_rect_t b, int32_t r, int32_t g, int32_t bl) {
 			bb_color(r, g, bl);
 			gui_fill(b.x, b.y, b.w, b.h);
 		}
 
-		static void draw_dialog(int window, int width, int height) {
+		static void draw_dialog(int32_t window, int32_t width, int32_t height) {
 			if (window != dialog.window) {
 				return; // Another window: the requester is not in it.
 			}
@@ -94,7 +94,7 @@ namespace blitzllvm::runtime::gui {
 			gui_text(w.x + 8, w.y + 6, dialog.kind ? "Font" : "Color", 0, 12);
 			if (!dialog.kind) {
 				static const char* names[3] = {"Red", "Green", "Blue"};
-				for (int i = 0; i < 3; i++) {
+				for (int32_t i = 0; i < 3; i++) {
 					int32_rect_t b = bar_box(i);
 					bb_color(0, 0, 0);
 					gui_text(w.x + 10, b.y + 2, names[i], 0, 12);
@@ -108,7 +108,7 @@ namespace blitzllvm::runtime::gui {
 				}
 				rectangle({w.x + 10, w.y + 140, 54, 40}, dialog.value[0], dialog.value[1], dialog.value[2]);
 			} else {
-				for (int i = 0; i < font_count; i++) {
+				for (int32_t i = 0; i < font_count; i++) {
 					int32_rect_t row = {w.x + 10, w.y + 34 + i * 20, w.w - 20, 20};
 					if (i == dialog.choice) {
 						rectangle(row, 10, 36, 106);
@@ -134,23 +134,23 @@ namespace blitzllvm::runtime::gui {
 			gui_text(cancel.x + 10, cancel.y + 6, "Cancel", 0, 12);
 		}
 
-		static void set_bar(int i, int x) {
+		static void set_bar(int32_t i, int32_t x) {
 			int32_rect_t b = bar_box(i);
-			int v = x - b.x;
+			int32_t v = x - b.x;
 			dialog.value[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
 			dirty();
 		}
 
-		static void mouse_position(SDL_Event const & e, int* x, int* y) {
+		static void mouse_position(SDL_Event const & e, int32_t* x, int32_t* y) {
 			float ex = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.x : e.button.x;
 			float ey = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.y : e.button.y;
-			*x = int(floorf(ex)); // The requester is in a window of the computer: the mouse is where it is in that window.
-			*y = int(floorf(ey));
+			*x = int32_t(floorf(ex)); // The requester is in a window of the computer: the mouse is where it is in that window.
+			*y = int32_t(floorf(ey));
 		}
 
 		// What the windows tell while the requester is shown, with the window of the computer it came from (0 for the one of
 		// Graphics). The mouse counts in the requester's window only; the keys count wherever they are pressed.
-		static bool on_event(void const * data, int window) {
+		static bool on_event(void const * data, int32_t window) {
 			SDL_Event const & e = *static_cast<SDL_Event const *>(data);
 			bool mine = window == dialog.surface;
 			switch (e.type) {
@@ -174,15 +174,15 @@ namespace blitzllvm::runtime::gui {
 				if (!mine) {
 					return true;
 				}
-				int x;
-				int y;
+				int32_t x;
+				int32_t y;
 				mouse_position(e, &x, &y);
 				if (ok_box().contains(x, y)) {
 					dialog.done = dialog.accepted = true;
 				} else if (cancel_box().contains(x, y)) {
 					dialog.done = true;
 				} else if (!dialog.kind) {
-					for (int i = 0; i < 3; i++) {
+					for (int32_t i = 0; i < 3; i++) {
 						int32_rect_t b = bar_box(i);
 						if (int32_rect_t{b.x - 4, b.y - 2, b.w + 8, b.h + 4}.contains(x, y)) {
 							dialog.dragging = i;
@@ -191,7 +191,7 @@ namespace blitzllvm::runtime::gui {
 					}
 				} else {
 					int32_rect_t w = window_box();
-					for (int i = 0; i < font_count; i++) {
+					for (int32_t i = 0; i < font_count; i++) {
 						if (int32_rect_t{w.x + 10, w.y + 34 + i * 20, w.w - 20, 20}.contains(x, y)) {
 							dialog.choice = i;
 							dirty();
@@ -202,8 +202,8 @@ namespace blitzllvm::runtime::gui {
 			}
 			case SDL_EVENT_MOUSE_MOTION: {
 				if (mine && (dialog.dragging >= 0)) {
-					int x;
-					int y;
+					int32_t x;
+					int32_t y;
 					mouse_position(e, &x, &y);
 					set_bar(dialog.dragging, x);
 				}
@@ -233,10 +233,10 @@ namespace blitzllvm::runtime::gui {
 			if (fits_in(gadget_of(active_window()))) {
 				dialog.window = active_window();
 			} else {
-				int dw = box_size().x;
-				int dh = box_size().y;
-				int x = 0;
-				int y = 0;
+				int32_t dw = box_size().x;
+				int32_t dh = box_size().y;
+				int32_t x = 0;
+				int32_t y = 0;
 				if (gadget* desk = gadget_of(desktop_handle())) {
 					x = (desk->shape.w - dw) / 2;
 					y = (desk->shape.h - dh) / 2;
@@ -296,7 +296,7 @@ namespace blitzllvm::runtime::gui {
 			char* path = nullptr;
 		};
 
-		static void SDLCALL file_done(void* userdata, const char* const * list, int filter) {
+		static void SDLCALL file_done(void* userdata, const char* const * list, int32_t filter) {
 			(void)filter;
 			file_result* r = static_cast<file_result*>(userdata);
 			if (list && list[0]) {
@@ -305,7 +305,7 @@ namespace blitzllvm::runtime::gui {
 			r->done = true;
 		}
 
-		static const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int count) {
+		static const char* ask_file(SDL_FileDialogType type, const char* title, const char* location, SDL_DialogFileFilter* filters, int32_t count) {
 			if (!bb_gui_live()) {
 				return string_result("");
 			}
@@ -342,7 +342,7 @@ namespace blitzllvm::runtime::gui {
 		}
 	} // namespace dialogs
 
-	bool requester_window(int handle) {
+	bool requester_window(int32_t handle) {
 		return handle && (handle == dialogs::dialog.own);
 	}
 

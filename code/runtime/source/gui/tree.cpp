@@ -11,7 +11,7 @@
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {
-	static node* need_node(int handle, const char* what) {
+	static node* need_node(int32_t handle, const char* what) {
 		node* n = node_of(handle);
 		if (!n) {
 			char message[128];
@@ -21,8 +21,8 @@ namespace blitzllvm::runtime::gui {
 		return n;
 	}
 
-	static int new_node(int tree, int parent, const char* text, int icon) {
-		int handle;
+	static int32_t new_node(int32_t tree, int32_t parent, const char* text, int32_t icon) {
+		int32_t handle;
 		node* n = new_node_slot(&handle);
 		n->tree = tree;
 		n->parent = parent;
@@ -31,7 +31,7 @@ namespace blitzllvm::runtime::gui {
 		return handle;
 	}
 
-	void free_node(int handle) {
+	void free_node(int32_t handle) {
 		node* n = node_of(handle);
 		if (!n) {
 			return;
@@ -66,9 +66,9 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// How many nodes are shown: the ones that have no collapsed node above them.
-	static int count_shown(int handle) {
+	static int32_t count_shown(int32_t handle) {
 		node* n = node_of(handle);
-		int count = 0;
+		int32_t count = 0;
 		if (n && (n->expanded || !n->parent)) {
 			for (uint32_t i = 0; i < n->kids.size; i++) {
 				count += 1 + count_shown(n->kids[i]);
@@ -77,11 +77,11 @@ namespace blitzllvm::runtime::gui {
 		return count;
 	}
 
-	int count_visible_nodes(gadget const & g) {
+	int32_t count_visible_nodes(gadget const & g) {
 		return count_shown(g.root);
 	}
 
-	void select_tree_node(int handle, bool user) {
+	void select_tree_node(int32_t handle, bool user) {
 		node* n = node_of(handle);
 		if (!n || !n->parent) {
 			return; // The root is not a thing that can be selected.
@@ -102,7 +102,7 @@ namespace blitzllvm::runtime::gui {
 		dirty();
 	}
 
-	void expand_node(int handle, bool expand) {
+	void expand_node(int32_t handle, bool expand) {
 		node* n = node_of(handle);
 		if (!n || !n->parent) {
 			return;
@@ -128,7 +128,7 @@ using namespace blitzllvm::runtime::gui;
 extern "C" {
 
 	int32_t bb_create_tree_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int handle = make_gadget(K_TREEVIEW, style, group, x, y, w, h, "CreateTreeView");
+		int32_t handle = make_gadget(K_TREEVIEW, style, group, x, y, w, h, "CreateTreeView");
 		gadget* g = gadget_of(handle);
 		g->root = new_node(handle, 0, "", -1);
 		return handle;
@@ -148,7 +148,7 @@ extern "C" {
 
 	int32_t bb_add_tree_view_node(const char* text, int32_t parent, int32_t icon) {
 		node* p = need_node(parent, "AddTreeViewNode");
-		int h = new_node(p->tree, parent, text, icon);
+		int32_t h = new_node(p->tree, parent, text, icon);
 		p->kids.push(h);
 		dirty();
 		return h;
@@ -156,11 +156,11 @@ extern "C" {
 
 	int32_t bb_insert_tree_view_node(int32_t index, const char* text, int32_t parent, int32_t icon) {
 		node* p = need_node(parent, "InsertTreeViewNode");
-		int h = new_node(p->tree, parent, text, icon);
+		int32_t h = new_node(p->tree, parent, text, icon);
 		// What the original does: the node goes after the child that is at index - 1, and index 0 or less is the first.
-		int at = index <= 0 ? 0 : (index >= int(p->kids.size) ? int(p->kids.size) : index);
+		int32_t at = index <= 0 ? 0 : (index >= int32_t(p->kids.size) ? int32_t(p->kids.size) : index);
 		p->kids.push(h);
-		for (int i = int(p->kids.size) - 1; i > at; i--) {
+		for (int32_t i = int32_t(p->kids.size) - 1; i > at; i--) {
 			p->kids[uint32_t(i)] = p->kids[uint32_t(i - 1)];
 		}
 		p->kids[uint32_t(at)] = h;
@@ -215,7 +215,7 @@ extern "C" {
 	}
 
 	int32_t bb_create_text_area(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int handle = make_gadget(K_TEXTAREA, style, group, x, y, w, h, "CreateTextArea");
+		int32_t handle = make_gadget(K_TEXTAREA, style, group, x, y, w, h, "CreateTextArea");
 		set_string(gadget_of(handle)->text, "");
 		return handle;
 	}

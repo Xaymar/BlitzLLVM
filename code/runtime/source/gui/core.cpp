@@ -31,10 +31,10 @@ namespace blitzllvm::runtime::gui {
 	thread_local handle_table<node, node_base> nodes;
 	thread_local handle_table<icon_strip, strip_base> strips;
 
-	static thread_local int desktop = 0;
+	static thread_local int32_t desktop = 0;
 
 	// DesktopBuffer does nothing: this is the one pixel that drawing there goes to, so the real desktop is never touched.
-	static thread_local int desktop_scratch = 0;
+	static thread_local int32_t desktop_scratch = 0;
 
 	char* copy_string(const char* s) {
 		size_t length = s ? strlen(s) : 0;
@@ -64,11 +64,11 @@ namespace blitzllvm::runtime::gui {
 		exit(1);
 	}
 
-	gadget* gadget_of(int handle) {
+	gadget* gadget_of(int32_t handle) {
 		return gadgets.find(handle);
 	}
 
-	gadget* need_gadget(int handle, const char* what) {
+	gadget* need_gadget(int32_t handle, const char* what) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			char message[128];
@@ -78,7 +78,7 @@ namespace blitzllvm::runtime::gui {
 		return g;
 	}
 
-	gadget* need_kind(int handle, int kind, const char* what) {
+	gadget* need_kind(int32_t handle, int32_t kind, const char* what) {
 		gadget* g = need_gadget(handle, what);
 		if (g->kind != kind) {
 			char message[128];
@@ -88,7 +88,7 @@ namespace blitzllvm::runtime::gui {
 		return g;
 	}
 
-	int gadget_of_surface(int surface) {
+	int32_t gadget_of_surface(int32_t surface) {
 		if (!surface) {
 			return 0;
 		}
@@ -101,36 +101,36 @@ namespace blitzllvm::runtime::gui {
 		return 0;
 	}
 
-	int handle_of(gadget const * g) {
+	int32_t handle_of(gadget const * g) {
 		for (uint32_t i = 0; i < gadgets.slots.size; i++) {
 			if (gadgets.slots[i] == g) {
-				return int(i) + gadget_base + 1;
+				return int32_t(i) + gadget_base + 1;
 			}
 		}
 		return 0;
 	}
 
-	menu* menu_of(int handle) {
+	menu* menu_of(int32_t handle) {
 		return menus.find(handle);
 	}
 
-	node* node_of(int handle) {
+	node* node_of(int32_t handle) {
 		return nodes.find(handle);
 	}
 
-	icon_strip* strip_of(int handle) {
+	icon_strip* strip_of(int32_t handle) {
 		return strips.find(handle);
 	}
 
 	// A handle that an event is still from, or that the input still knows, waits: the program would take the event for one of the new gadget.
-	static gadget* new_gadget(int* handle) {
-		return gadgets.add(handle, [](int old) {
+	static gadget* new_gadget(int32_t* handle) {
+		return gadgets.add(handle, [](int32_t old) {
 			return bb_event_refers_to(old) || input_refers_to(old);
 		});
 	}
 
-	menu* new_menu(int* handle) {
-		return menus.add(handle, [](int old) {
+	menu* new_menu(int32_t* handle) {
+		return menus.add(handle, [](int32_t old) {
 			for (uint32_t i = 0; i < ui.menu_path.size; i++) {
 				if (ui.menu_path[i] == old) {
 					return true;
@@ -140,15 +140,15 @@ namespace blitzllvm::runtime::gui {
 		});
 	}
 
-	node* new_node_slot(int* handle) {
-		return nodes.add(handle, [](int) {
+	node* new_node_slot(int32_t* handle) {
+		return nodes.add(handle, [](int32_t) {
 			return false;
 		});
 	}
 
-	int new_strip(int image, int count, int size) {
-		int handle;
-		icon_strip* strip = strips.add(&handle, [](int) {
+	int32_t new_strip(int32_t image, int32_t count, int32_t size) {
+		int32_t handle;
+		icon_strip* strip = strips.add(&handle, [](int32_t) {
 			return false;
 		});
 		strip->image = image;
@@ -157,23 +157,23 @@ namespace blitzllvm::runtime::gui {
 		return handle;
 	}
 
-	void free_strip(int handle) {
+	void free_strip(int32_t handle) {
 		bb_free_image(strip_of(handle)->image);
 		strips.remove(handle);
 	}
 
 	// The desktop is the group of the windows. It is as big as the window of the program.
-	void screen_size(int* w, int* h);
+	void screen_size(int32_t* w, int32_t* h);
 
 	// The desktop is as big as the display (the window of Graphics where there is no display), which is what the windows that
 	// are drawn on it have to fit in.
-	int desktop_handle() {
+	int32_t desktop_handle() {
 		if (!desktop) {
 			gadget* g = new_gadget(&desktop);
 			g->kind = K_DESKTOP;
 			g->visible = true;
-			int width = 0;
-			int height = 0;
+			int32_t width = 0;
+			int32_t height = 0;
 			screen_size(&width, &height);
 			g->shape.w = g->client_size.x = width > 0 ? width : 1024;
 			g->shape.h = g->client_size.y = height > 0 ? height : 768;
@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::gui {
 	// what ClientWidth and ClientHeight tell for the desktop and what its windows have to fit in. A display with a high density
 	// of pixels has fewer units than pixels: one of 1920 by 1080 pixels at 150 % is a desktop of 1280 by 720, as the original
 	// sees it, whose windows the system scales.
-	void screen_size(int* w, int* h) {
+	void screen_size(int32_t* w, int32_t* h) {
 		*w = bb_graphics_width();
 		*h = bb_graphics_height();
 		if (SDL_WasInit(SDL_INIT_VIDEO)) {
@@ -194,12 +194,12 @@ namespace blitzllvm::runtime::gui {
 			float units = bb_gui_desktop_scale();
 			units = units > 0.0f ? units : 1.0f;
 			if (display && SDL_GetDisplayBounds(display, &bounds) && (bounds.w > 0) && (bounds.h > 0)) {
-				*w = int(lroundf(float(bounds.w) / units));
-				*h = int(lroundf(float(bounds.h) / units));
+				*w = int32_t(lroundf(float(bounds.w) / units));
+				*h = int32_t(lroundf(float(bounds.h) / units));
 			} else if (const SDL_DisplayMode* mode = display ? SDL_GetDesktopDisplayMode(display) : nullptr) {
 				if ((mode->w > 0) && (mode->h > 0)) {
-					*w = int(lroundf(float(mode->w) / units));
-					*h = int(lroundf(float(mode->h) / units));
+					*w = int32_t(lroundf(float(mode->w) / units));
+					*h = int32_t(lroundf(float(mode->h) / units));
 				}
 			}
 		}
@@ -207,13 +207,13 @@ namespace blitzllvm::runtime::gui {
 
 	// Nothing can be drawn on, or read from, the desktop of the computer. Programs get a buffer that is one black pixel
 	// every time they ask, which is dropped when they ask again.
-	int desktop_buffer() {
+	int32_t desktop_buffer() {
 		if (!desktop_scratch) {
 			offscreen_hold hold;
 			desktop_scratch = bb_create_image(1, 1, 1);
 		}
-		int buffer = bb_image_buffer(desktop_scratch, 0);
-		int saved = bb_graphics_buffer();
+		int32_t buffer = bb_image_buffer(desktop_scratch, 0);
+		int32_t saved = bb_graphics_buffer();
 		bb_set_buffer(buffer);
 		bb_clscolor(0, 0, 0);
 		bb_cls();
@@ -221,19 +221,19 @@ namespace blitzllvm::runtime::gui {
 		return buffer;
 	}
 
-	static bool is_group(int kind) {
+	static bool is_group(int32_t kind) {
 		return (kind == K_DESKTOP) || (kind == K_WINDOW) || (kind == K_PANEL) || (kind == K_TABBER) || (kind == K_CANVAS);
 	}
 
-	void window_decoration(gadget const & g, int* left, int* top, int* right, int* bottom) {
-		int frame = window_frame(g);
+	void window_decoration(gadget const & g, int32_t* left, int32_t* top, int32_t* right, int32_t* bottom) {
+		int32_t frame = window_frame(g);
 		*left = *right = frame;
 		*top = frame + ((g.style & 1) ? title_bar_height(g) : 0) + ((g.style & 4) ? menu_height : 0);
 		*bottom = frame + ((g.style & 8) ? status_height : 0);
 	}
 
 	// Where the children of a gadget are, relative to the gadget.
-	void client_rect(int handle, int* x, int* y, int* w, int* h) {
+	void client_rect(int32_t handle, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
 		gadget* g = gadget_of(handle);
 		*x = *y = *w = *h = 0;
 		if (!g) {
@@ -241,10 +241,10 @@ namespace blitzllvm::runtime::gui {
 		}
 		switch (g->kind) {
 		case K_WINDOW: {
-			int l;
-			int t;
-			int r;
-			int b;
+			int32_t l;
+			int32_t t;
+			int32_t r;
+			int32_t b;
 			window_decoration(*g, &l, &t, &r, &b);
 			*x = l;
 			*y = t;
@@ -268,10 +268,10 @@ namespace blitzllvm::runtime::gui {
 		}
 	}
 
-	void absolute_position(int handle, int* x, int* y) {
-		int ax = 0;
-		int ay = 0;
-		for (int h = handle; h;) {
+	void absolute_position(int32_t handle, int32_t* x, int32_t* y) {
+		int32_t ax = 0;
+		int32_t ay = 0;
+		for (int32_t h = handle; h;) {
 			gadget* g = gadget_of(h);
 			if (!g) {
 				break;
@@ -279,10 +279,10 @@ namespace blitzllvm::runtime::gui {
 			ax += g->shape.x;
 			ay += g->shape.y;
 			if (g->parent) {
-				int cx;
-				int cy;
-				int cw;
-				int ch;
+				int32_t cx;
+				int32_t cy;
+				int32_t cw;
+				int32_t ch;
 				client_rect(g->parent, &cx, &cy, &cw, &ch);
 				ax += cx;
 				ay += cy;
@@ -293,19 +293,19 @@ namespace blitzllvm::runtime::gui {
 		*y = ay;
 	}
 
-	void absolute_client(int handle, int* x, int* y) {
+	void absolute_client(int32_t handle, int32_t* x, int32_t* y) {
 		absolute_position(handle, x, y);
-		int cx;
-		int cy;
-		int cw;
-		int ch;
+		int32_t cx;
+		int32_t cy;
+		int32_t cw;
+		int32_t ch;
 		client_rect(handle, &cx, &cy, &cw, &ch);
 		*x += cx;
 		*y += cy;
 	}
 
-	bool shown(int handle) {
-		for (int h = handle; h;) {
+	bool shown(int32_t handle) {
+		for (int32_t h = handle; h;) {
 			gadget* g = gadget_of(h);
 			if (!g || !g->visible) {
 				return false;
@@ -318,8 +318,8 @@ namespace blitzllvm::runtime::gui {
 		return true;
 	}
 
-	int window_of(int handle) {
-		for (int h = handle; h;) {
+	int32_t window_of(int32_t handle) {
+		for (int32_t h = handle; h;) {
 			gadget* g = gadget_of(h);
 			if (!g) {
 				return 0;
@@ -332,15 +332,15 @@ namespace blitzllvm::runtime::gui {
 		return 0;
 	}
 
-	void update_client(int handle) {
+	void update_client(int32_t handle) {
 		gadget* g = gadget_of(handle);
 		if (!g || !is_group(g->kind)) {
 			return;
 		}
-		int cx;
-		int cy;
-		int cw;
-		int ch;
+		int32_t cx;
+		int32_t cy;
+		int32_t cw;
+		int32_t ch;
 		client_rect(handle, &cx, &cy, &cw, &ch);
 		if (g->client_size == int32_vector2_t{cw, ch}) {
 			return;
@@ -358,8 +358,8 @@ namespace blitzllvm::runtime::gui {
 		g.layout_shape = g.shape;
 		gadget* parent = gadget_of(g.parent);
 		if (parent) {
-			int cx;
-			int cy;
+			int32_t cx;
+			int32_t cy;
 			client_rect(g.parent, &cx, &cy, &g.layout_group.x, &g.layout_group.y);
 			if (g.layout_group.x < 1) {
 				g.layout_group.x = 1;
@@ -376,10 +376,10 @@ namespace blitzllvm::runtime::gui {
 		if (!parent || (g.kind == K_WINDOW)) {
 			return;
 		}
-		int cx;
-		int cy;
-		int gw;
-		int gh;
+		int32_t cx;
+		int32_t cy;
+		int32_t gw;
+		int32_t gh;
 		client_rect(g.parent, &cx, &cy, &gw, &gh);
 		if (gw < 1) {
 			gw = 1;
@@ -387,8 +387,8 @@ namespace blitzllvm::runtime::gui {
 		if (gh < 1) {
 			gh = 1;
 		}
-		int x = g.shape.x;
-		int x2 = g.shape.x + g.shape.w;
+		int32_t x = g.shape.x;
+		int32_t x2 = g.shape.x + g.shape.w;
 		if (g.left || g.right) {
 			if (g.left == 1) {
 				x = g.layout_shape.x;
@@ -409,8 +409,8 @@ namespace blitzllvm::runtime::gui {
 			x = gw * (g.layout_shape.x + g.layout_shape.w / 2) / g.layout_group.x - g.layout_shape.w / 2;
 			x2 = x + g.layout_shape.w;
 		}
-		int y = g.shape.y;
-		int y2 = g.shape.y + g.shape.h;
+		int32_t y = g.shape.y;
+		int32_t y2 = g.shape.y + g.shape.h;
 		if (g.top || g.bottom) {
 			if (g.top == 1) {
 				y = g.layout_shape.y;
@@ -435,7 +435,7 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	// Sets where a gadget is, which tells what is in it if the size of what is in it changed.
-	void set_shape(int handle, int x, int y, int w, int h) {
+	void set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -463,7 +463,7 @@ namespace blitzllvm::runtime::gui {
 	////////////////////////////////////////////////////////////////////////////
 	// Making and freeing
 	////////////////////////////////////////////////////////////////////////////
-	int create_gadget(int kind, int style, int group, const char* what) {
+	int32_t create_gadget(int32_t kind, int32_t style, int32_t group, const char* what) {
 		gui_used = true;
 		ensure_graphics();
 		if ((kind == K_WINDOW) && !group) {
@@ -485,22 +485,22 @@ namespace blitzllvm::runtime::gui {
 			snprintf(message, sizeof(message), "%s: only windows can be on the desktop.", what);
 			gui_error(message);
 		}
-		int handle;
+		int32_t handle;
 		gadget* g = new_gadget(&handle);
 		g->kind = kind;
 		g->style = style;
 		g->parent = group;
 		g->text = copy_string("");
 		parent->kids.push(handle);
-		int cx;
-		int cy;
+		int32_t cx;
+		int32_t cy;
 		client_rect(handle, &cx, &cy, &g->client_size.x, &g->client_size.y);
 		lock_layout(*g);
 		dirty();
 		return handle;
 	}
 
-	void free_gadget_tree(int handle) {
+	void free_gadget_tree(int32_t handle) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
 			return;
@@ -619,10 +619,10 @@ extern "C" {
 		if (g->kind == K_WINDOW) {
 			// What was asked for is the size of the client area for windows with style 32.
 			if (g->style & 32) {
-				int l;
-				int t;
-				int r;
-				int b;
+				int32_t l;
+				int32_t t;
+				int32_t r;
+				int32_t b;
 				window_decoration(*g, &l, &t, &r, &b);
 				w += l + r;
 				h += t + b;
@@ -711,8 +711,8 @@ extern "C" {
 	int32_t bb_gadget_width(int32_t handle) {
 		gadget* g = need_gadget(handle, "GadgetWidth");
 		if (g->kind == K_DESKTOP) {
-			int w;
-			int h;
+			int32_t w;
+			int32_t h;
 			screen_size(&w, &h);
 			return w;
 		}
@@ -722,8 +722,8 @@ extern "C" {
 	int32_t bb_gadget_height(int32_t handle) {
 		gadget* g = need_gadget(handle, "GadgetHeight");
 		if (g->kind == K_DESKTOP) {
-			int w;
-			int h;
+			int32_t w;
+			int32_t h;
 			screen_size(&w, &h);
 			return h;
 		}
@@ -736,10 +736,10 @@ extern "C" {
 
 	int32_t bb_client_width(int32_t handle) {
 		gadget* g = need_gadget(handle, "ClientWidth");
-		int x;
-		int y;
-		int w;
-		int h;
+		int32_t x;
+		int32_t y;
+		int32_t w;
+		int32_t h;
 		if (g->kind == K_DESKTOP) {
 			screen_size(&w, &h);
 			return w;
@@ -750,10 +750,10 @@ extern "C" {
 
 	int32_t bb_client_height(int32_t handle) {
 		gadget* g = need_gadget(handle, "ClientHeight");
-		int x;
-		int y;
-		int w;
-		int h;
+		int32_t x;
+		int32_t y;
+		int32_t w;
+		int32_t h;
 		if (g->kind == K_DESKTOP) {
 			screen_size(&w, &h);
 			return h;
