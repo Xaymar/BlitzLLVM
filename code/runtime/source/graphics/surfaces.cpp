@@ -76,7 +76,7 @@ namespace bb::gfx {
 		}
 		bb::rhi::destroy_surface(s->surface);
 		if (s->window) {
-			bb::wnd::destroy_window(s->window);
+			blitzllvm::runtime::wnd::destroy_window(s->window);
 		}
 		delete s;
 		extras[handle - 1] = nullptr;
@@ -114,7 +114,7 @@ namespace bb::gfx {
 		}
 		surface_state* s = new surface_state();
 		extras[handle - 1] = s;
-		s->window = bb::wnd::create_window(title ? title : "", width, height, flags);
+		s->window = blitzllvm::runtime::wnd::create_window(title ? title : "", width, height, flags);
 		if (!s->window || !bb::rhi::create_surface(s->window, s->surface)) {
 			destroy_extra_surface(handle);
 			return 0;
@@ -323,7 +323,7 @@ namespace bb::gfx {
 		int sh = in_units(h > 0 ? h : 1, s.units);
 		SDL_GetWindowSize(s.window, &cw, &ch);
 		if ((cw != sw) || (ch != sh)) {
-			bb::wnd::set_window_size(s.window, sw > 0 ? sw : 1, sh > 0 ? sh : 1);
+			blitzllvm::runtime::wnd::set_window_size(s.window, sw > 0 ? sw : 1, sh > 0 ? sh : 1);
 		}
 	}
 } // namespace bb::gfx

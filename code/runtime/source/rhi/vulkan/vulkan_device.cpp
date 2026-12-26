@@ -1277,7 +1277,7 @@ namespace bb::gfx {
 				gpu_total = 1;
 			};
 			VkInstance instance = VK_NULL_HANDLE;
-			if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !bb::wnd::init(SDL_INIT_VIDEO) || !load_vulkan() || (make_instance(instance) != VK_SUCCESS)) {
+			if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO) || !load_vulkan() || (make_instance(instance) != VK_SUCCESS)) {
 				none();
 				return;
 			}
@@ -1336,7 +1336,7 @@ namespace bb::gfx {
 		// Whether there is a GPU that does Vulkan 1.3 and can draw. Without a display nothing is drawn by any backend, so the answer is yes
 		// there, and the program goes on as it did before there were other backends.
 		bool can_start() {
-			if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !bb::wnd::init(SDL_INIT_VIDEO)) {
+			if (bb_env_bool("BLITZLLVM_HEADLESS", 0) || !blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
 				return true;
 			}
 			list_gpus();

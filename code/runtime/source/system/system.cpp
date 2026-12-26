@@ -46,6 +46,7 @@
 
 extern "C" {
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "files/streams.h"
 #include "system/names.h"
 #include "text/cp1252.h"
@@ -69,7 +70,7 @@ extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 }
 
-namespace bb::system::host {
+namespace blitzllvm::runtime::system::host {
 	// Without a window to show it in (and a person to answer) nothing is asked: the question is written to the error
 	// output and answered with what is safe.
 	static bool can_ask() {
@@ -116,9 +117,9 @@ namespace bb::system::host {
 		bb_free(message);
 		return shown ? pressed : -1;
 	}
-} // namespace bb::system::host
+} // namespace blitzllvm::runtime::system::host
 
-using namespace bb::system::host;
+using namespace blitzllvm::runtime::system::host;
 
 extern "C" {
 
@@ -176,7 +177,7 @@ extern "C" {
 	// What a program that was started with CreateProcess is to the stream: what it writes comes out of the stream, and what
 	// is written to the stream is what it reads. ReadProcessStream and WriteProcessStream give streams of their own on the
 	// same pipes, so each end is shared and closed once the last stream on it is closed.
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		struct pipe_end {
 #if defined(_WIN32)
 			HANDLE system = nullptr;
@@ -516,7 +517,7 @@ extern "C" {
 			return false;
 		}
 #endif
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 
 	// Called by a debug build of a program with forbid-direct-process-streams (part of modern), before the program starts:
 	// the first read, write, ReadAvail or Eof of the stream of CreateProcess itself warns on the error output.
@@ -533,13 +534,13 @@ extern "C" {
 	enum : int32_t { process_separate_errors = 2 };
 
 #if defined(_WIN32)
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		// The jobs of tied programs. A job ends its programs when its last handle is closed, which the system does when this
 		// program ends, so the handles are never closed here (closing the stream must not end the program).
 		static std::vector<HANDLE> process_jobs;
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 #elif defined(__APPLE__)
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		// macOS has no signal for the death of the parent. A BlitzLLVM program started tied finds the id of its parent in
 		// BLITZLLVM_PARENT_PID and watches it with kqueue, ending itself with SIGTERM when the parent is gone.
 		static void* process_watch_parent(void* data) {
@@ -559,7 +560,7 @@ extern "C" {
 			kill(getpid(), SIGTERM);
 			return nullptr;
 		}
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 #endif
 
 	// Called once at the start, after the snapshot of the environment: on macOS a program started tied by a BlitzLLVM program ends
@@ -804,7 +805,7 @@ extern "C" {
 		return bb_stream_add(stream);
 	}
 
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		// The program behind a stream from CreateProcess. Any other stream is an error, as it has no program.
 		static process_pipes* process_of(int32_t process, const char* what) {
 			bb_stream* stream = bb_stream_get(process, what);
@@ -821,9 +822,9 @@ extern "C" {
 			return WaitForSingleObject(pipes->process, 0) == WAIT_OBJECT_0;
 		}
 #endif
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		static bool process_stream_name_is(const char* name, const char* expected) {
 			for (; *expected; name++, expected++) {
 				char c = *name;
@@ -850,7 +851,7 @@ extern "C" {
 			end->refs++;
 			return bb_stream_add(stream);
 		}
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 
 	// A stream to read what the program writes: std:out for its standard output, std:err for its standard error (only for a
 	// program started with BB_PROCESS_ERRORS, 0 otherwise, as its errors come out with the output). Like the stream of
@@ -961,7 +962,7 @@ extern "C" {
 	// The program's own standard input, output and error as streams, for a program that was started by another one with
 	// pipes (CreateProcess, a shell) and talks to it. They work without a window, with BLITZLLVM_HEADLESS=1 and after
 	// Graphics, as they never go through the window. Bytes are passed as they are, like in a file.
-	namespace bb::system::host {
+	namespace blitzllvm::runtime::system::host {
 		struct std_stream {
 #if defined(_WIN32)
 			HANDLE system = nullptr; // nullptr where there is none (a GUI program started without them): reads end, writes vanish.
@@ -1162,7 +1163,7 @@ extern "C" {
 			stream.at_end = which == 0 ? std_at_end : nullptr;
 			return bb_stream_add(stream);
 		}
-	} // namespace bb::system::host
+	} // namespace blitzllvm::runtime::system::host
 
 	// The names ReadFile, WriteFile and OpenFile take for the program's own standard input, output and error: std:in,
 	// std:out and std:err, in any case. On Windows these are not plain files (after a colon comes a data stream of the
