@@ -7,6 +7,7 @@
 // What the library can not take (spheres, boxes, terrains, meshes that are moved by bones or whose matrix is sheared, ...) is picked by
 // the runtime as before, and the closest of both is what is picked.
 
+#include <cinttypes>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -297,7 +298,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	void pick_physics_stats(FILE* f) {
-		fprintf(f, "physics enabled %d syncs %llu touched syncs %llu looks %llu meshes %llu body adds %llu moves %llu casts %llu\n", enabled ? 1 : 0, (unsigned long long)stat_syncs, (unsigned long long)stat_touched_syncs, (unsigned long long)stat_looks, (unsigned long long)stat_meshes, (unsigned long long)stat_adds, (unsigned long long)stat_moves, (unsigned long long)stat_casts);
+		fprintf(f, "physics enabled %d syncs %" PRIu64 " touched syncs %" PRIu64 " looks %" PRIu64 " meshes %" PRIu64 " body adds %" PRIu64 " moves %" PRIu64 " casts %" PRIu64 "\n", enabled ? 1 : 0, (uint64_t)stat_syncs, (uint64_t)stat_touched_syncs, (uint64_t)stat_looks, (uint64_t)stat_meshes, (uint64_t)stat_adds, (uint64_t)stat_moves, (uint64_t)stat_casts);
 	}
 
 	bool pick_physics_serves(int handle) {

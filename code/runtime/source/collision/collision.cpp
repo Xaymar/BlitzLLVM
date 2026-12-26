@@ -24,6 +24,7 @@
 // Picking: finds what is along a line or a ray, for entities that have a pick mode.
 
 #include <algorithm>
+#include <cinttypes>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1128,7 +1129,7 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		if (FILE* f = fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %llu used %llu few %llu cooled %llu builds %llu overflow %llu count_changed %llu full_checks %llu touched_checks %llu refits %llu refit_items %llu refit_worse %llu\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (unsigned long long)pick_tree.calls, (unsigned long long)pick_tree.used, (unsigned long long)pick_tree.few, (unsigned long long)pick_tree.cooled, (unsigned long long)pick_tree.builds, (unsigned long long)pick_tree.overflow, (unsigned long long)pick_tree.count_changed, (unsigned long long)pick_tree.full_checks, (unsigned long long)pick_tree.touched_checks, (unsigned long long)pick_tree.refits, (unsigned long long)pick_tree.refit_items, (unsigned long long)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
+			fprintf(f, "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, (uint64_t)pick_tree.calls, (uint64_t)pick_tree.used, (uint64_t)pick_tree.few, (uint64_t)pick_tree.cooled, (uint64_t)pick_tree.builds, (uint64_t)pick_tree.overflow, (uint64_t)pick_tree.count_changed, (uint64_t)pick_tree.full_checks, (uint64_t)pick_tree.touched_checks, (uint64_t)pick_tree.refits, (uint64_t)pick_tree.refit_items, (uint64_t)pick_tree.refit_worse, entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? double(pick_tree.found_total) / double(pick_tree.used) : 0.0);
 			pick_physics_stats(f);
 			fclose(f);
 		}
