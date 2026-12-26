@@ -35,7 +35,7 @@ namespace blitzllvm::runtime::collision {
 			uint64_t geometry_of_mesh = 0;
 			bp_mesh* mesh = nullptr;
 			bp_body body = 0;
-			buffer<int> first_triangle; // Of each surface, as the mesh numbers them.
+			buffer<int32_t> first_triangle; // Of each surface, as the mesh numbers them.
 		};
 
 		static bp_world* world = nullptr;
@@ -45,7 +45,7 @@ namespace blitzllvm::runtime::collision {
 		// How many entities there were and the surfaces when the bodies were last looked at.
 		static uint32_t seen_entities = 0;
 		static uint32_t seen_surfaces = 0;
-		static buffer<int> walk; // The touched entities and their children still to be looked at.
+		static buffer<int32_t> walk; // The touched entities and their children still to be looked at.
 		static uint64_t stat_syncs = 0;
 		static uint64_t stat_touched_syncs = 0;
 		static uint64_t stat_looks = 0;
@@ -118,7 +118,7 @@ namespace blitzllvm::runtime::collision {
 			return true;
 		}
 
-		static void update_entity(int handle, entity* e, record& r) {
+		static void update_entity(int32_t handle, entity* e, record& r) {
 			if (!e || (e->pick_mode != 2) || r.churn || !can_take(*e)) {
 				if (!r.churn || !e) {
 					drop_mesh(r);
@@ -197,7 +197,7 @@ namespace blitzllvm::runtime::collision {
 		}
 
 		// Makes the record of an entity match it, starting one for an entity that the library may take.
-		static void look_at(int handle, entity* e) {
+		static void look_at(int32_t handle, entity* e) {
 			record* r = records[uint32_t(handle) - 1];
 			if (!r) {
 				if (!e || (e->pick_mode != 2) || !can_take(*e)) {
@@ -209,7 +209,7 @@ namespace blitzllvm::runtime::collision {
 			update_entity(handle, e, *r);
 		}
 
-		static void forget(int handle) {
+		static void forget(int32_t handle) {
 			if ((handle <= 0) || (uint32_t(handle) > records.size) || !records[uint32_t(handle) - 1]) {
 				return;
 			}
@@ -222,7 +222,7 @@ namespace blitzllvm::runtime::collision {
 
 	using namespace pick_physics;
 
-	void (*pick_physics_forget)(int handle) = nullptr;
+	void (*pick_physics_forget)(int32_t handle) = nullptr;
 
 	bool pick_physics_begin() {
 		if (!tried) {
@@ -262,7 +262,7 @@ namespace blitzllvm::runtime::collision {
 				walk.clear();
 				walk.push(body_touched_list[i]);
 				while (walk.size) {
-					int handle = walk[--walk.size];
+					int32_t handle = walk[--walk.size];
 					if (uint32_t(handle) - 1 >= count) {
 						continue;
 					}
@@ -272,7 +272,7 @@ namespace blitzllvm::runtime::collision {
 					}
 					entity* e = get_entity_raw(handle);
 					look_at(handle, e);
-					for (int c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
+					for (int32_t c = e ? e->first_child : 0; c; c = get_entity_raw(c)->next_sibling) {
 						if (get_entity_raw(c)->pick_count) { // Bodies are only made for what can be picked.
 							walk.push(c);
 						}
@@ -283,7 +283,7 @@ namespace blitzllvm::runtime::collision {
 		if (everything) {
 			stat_syncs++;
 			for (uint32_t n = 0; n < count; n++) {
-				int handle = int(n) + 1;
+				int32_t handle = int32_t(n) + 1;
 				look_at(handle, get_entity_raw(handle));
 			}
 		}
@@ -301,11 +301,11 @@ namespace blitzllvm::runtime::collision {
 		fprintf(f, "physics enabled %d syncs %" PRIu64 " touched syncs %" PRIu64 " looks %" PRIu64 " meshes %" PRIu64 " body adds %" PRIu64 " moves %" PRIu64 " casts %" PRIu64 "\n", enabled ? 1 : 0, (uint64_t)stat_syncs, (uint64_t)stat_touched_syncs, (uint64_t)stat_looks, (uint64_t)stat_meshes, (uint64_t)stat_adds, (uint64_t)stat_moves, (uint64_t)stat_casts);
 	}
 
-	bool pick_physics_serves(int handle) {
+	bool pick_physics_serves(int32_t handle) {
 		return enabled && (uint32_t(handle) - 1 < records.size) && records[uint32_t(handle) - 1] && (records[uint32_t(handle) - 1]->mode == state::body);
 	}
 
-	int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring, hit_info& hit) {
+	int32_t pick_physics_cast(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit) {
 		if (!(length(direction) > 1e-9f) || !isfinite(length(direction))) {
 			return 0;
 		}
@@ -317,7 +317,7 @@ namespace blitzllvm::runtime::collision {
 		cast.front_faces_only = 1; // The picks of the original only hit a triangle that the line goes against...
 		cast.ignore_overlaps = 1; // ... and not one that the sphere has started inside of.
 		// The user value of a body is the entity, and a bit for whether it obscures, so an entity is ignored with and without it.
-		for (int entity : {ignore, ignore2}) {
+		for (int32_t entity : {ignore, ignore2}) {
 			if (entity) {
 				ignored[cast.ignore_count++] = uint64_t(entity);
 				ignored[cast.ignore_count++] = uint64_t(entity) | obscure_bit;
@@ -334,21 +334,21 @@ namespace blitzllvm::runtime::collision {
 		if (!result.hit || !(result.fraction < hit.time)) {
 			return 0;
 		}
-		int handle = int(result.user & (obscure_bit - 1));
+		int32_t handle = int32_t(result.user & (obscure_bit - 1));
 		record* r = (uint32_t(handle) - 1 < records.size) ? records[uint32_t(handle) - 1] : nullptr;
 		if (!r || (r->mode != state::body)) {
 			return 0;
 		}
-		int surface = 0;
+		int32_t surface = 0;
 		for (uint32_t s = 0; s < r->first_triangle.size; s++) {
-			if (int(result.triangle) >= r->first_triangle[s]) {
-				surface = int(s);
+			if (int32_t(result.triangle) >= r->first_triangle[s]) {
+				surface = int32_t(s);
 			}
 		}
 		hit.time = result.fraction;
 		hit.normal = physics::from_library(result.normal);
 		hit.surface = surface + 1;
-		hit.triangle = int(result.triangle) - r->first_triangle[uint32_t(surface)];
+		hit.triangle = int32_t(result.triangle) - r->first_triangle[uint32_t(surface)];
 		return handle;
 	}
 } // namespace blitzllvm::runtime::collision

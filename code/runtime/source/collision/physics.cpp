@@ -26,7 +26,7 @@ namespace blitzllvm::runtime::collision {
 			uint16_t rebuilds = 0;
 			bool usable = false; // Whether the entity is a mesh for the library, as of the geometry.
 			bool churn = false; // Its triangles change all the time, so the runtime always looks at all of them.
-			buffer<int> first_triangle;
+			buffer<int32_t> first_triangle;
 		};
 
 		static buffer<cache*> caches; // By entity number - 1.
@@ -80,7 +80,7 @@ namespace blitzllvm::runtime::collision {
 			return c.mesh != nullptr;
 		}
 
-		static void forget(int handle) {
+		static void forget(int32_t handle) {
 			if ((handle <= 0) || (uint32_t(handle) > caches.size) || !caches[uint32_t(handle) - 1]) {
 				return;
 			}
@@ -93,9 +93,9 @@ namespace blitzllvm::runtime::collision {
 
 	using namespace physics_world;
 
-	void (*collision_physics_forget)(int handle) = nullptr;
+	void (*collision_physics_forget)(int32_t handle) = nullptr;
 
-	bool collision_triangles(int handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out) {
+	bool collision_triangles(int32_t handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out) {
 		if (!tried) {
 			tried = true;
 #if defined(BB_TEST_HOOKS)
@@ -124,7 +124,7 @@ namespace blitzllvm::runtime::collision {
 		// The box in the space of the mesh, a little larger as the tests of the runtime have an epsilon of their own.
 		matrix4x4 inverse = affine_inverse(m);
 		box3 local;
-		for (int corner = 0; corner < 8; corner++) {
+		for (int32_t corner = 0; corner < 8; corner++) {
 			local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 		}
 		float shortest = fminf(length(vector3{m[0], m[1], m[2]}), fminf(length(vector3{m[4], m[5], m[6]}), length(vector3{m[8], m[9], m[10]})));
@@ -152,7 +152,7 @@ namespace blitzllvm::runtime::collision {
 		out.clear();
 		uint32_t surface = 0;
 		for (uint32_t k = 0; k < count; k++) {
-			while ((surface + 1 < c->first_triangle.size) && (int(found[k]) >= c->first_triangle[surface + 1])) {
+			while ((surface + 1 < c->first_triangle.size) && (int32_t(found[k]) >= c->first_triangle[surface + 1])) {
 				surface++;
 			}
 			out.push({surface, found[k] - uint32_t(c->first_triangle[surface])});

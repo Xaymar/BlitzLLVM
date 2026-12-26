@@ -44,7 +44,7 @@ namespace blitzllvm::runtime::collision {
 		if (local.empty) {
 			return result;
 		}
-		for (int corner = 0; corner < 8; corner++) {
+		for (int32_t corner = 0; corner < 8; corner++) {
 			result.add(transform_point(m, {(corner & 1) ? local.hi.x : local.lo.x, (corner & 2) ? local.hi.y : local.lo.y, (corner & 4) ? local.hi.z : local.lo.z}));
 		}
 		return result;
@@ -177,9 +177,9 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	bool hit_box(hit_info& c, line3 const & line, float radius, vector3 const * corners) {
-		static const int quads[] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+		static const int32_t quads[] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
 		bool hit = false;
-		for (int n = 0; n < 24; n += 4) {
+		for (int32_t n = 0; n < 24; n += 4) {
 			vector3 v0 = corners[quads[n]];
 			vector3 v1 = corners[quads[n + 1]];
 			vector3 v2 = corners[quads[n + 2]];

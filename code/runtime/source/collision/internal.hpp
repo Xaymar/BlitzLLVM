@@ -32,14 +32,14 @@ namespace blitzllvm::runtime::collision {
 
 	[[noreturn]]
 	void fail(const char* what);
-	entity* need(int handle, const char* what);
+	entity* need(int32_t handle, const char* what);
 
 	struct triangle {
 		vector3 a = {};
 		vector3 b = {};
 		vector3 c = {};
-		int surface;
-		int index;
+		int32_t surface;
+		int32_t index;
 	};
 
 	struct box3 {
@@ -82,7 +82,7 @@ namespace blitzllvm::runtime::collision {
 		vertex3d const & a = surf.vertices[surf.indices[i]];
 		vertex3d const & b = surf.vertices[surf.indices[i + 1]];
 		vertex3d const & c = surf.vertices[surf.indices[i + 2]];
-		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), int(s) + 1, int(i / 3)};
+		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), int32_t(s) + 1, int32_t(i / 3)};
 	}
 
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
@@ -93,21 +93,21 @@ namespace blitzllvm::runtime::collision {
 			update_terrain(e);
 			matrix4x4 inverse = affine_inverse(m);
 			box3 local;
-			for (int corner = 0; corner < 8; corner++) {
+			for (int32_t corner = 0; corner < 8; corner++) {
 				local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 			}
-			int n = e.look.terrain->size;
-			int x0 = int(floorf(local.lo.x)) - 1;
-			int x1 = int(ceilf(local.hi.x)) + 1;
-			int z0 = int(floorf(local.lo.z)) - 1;
-			int z1 = int(ceilf(local.hi.z)) + 1;
+			int32_t n = e.look.terrain->size;
+			int32_t x0 = int32_t(floorf(local.lo.x)) - 1;
+			int32_t x1 = int32_t(ceilf(local.hi.x)) + 1;
+			int32_t z0 = int32_t(floorf(local.lo.z)) - 1;
+			int32_t z1 = int32_t(ceilf(local.hi.z)) + 1;
 			x0 = x0 < 0 ? 0 : x0;
 			z0 = z0 < 0 ? 0 : z0;
 			x1 = x1 > n - 1 ? n - 1 : x1;
 			z1 = z1 > n - 1 ? n - 1 : z1;
 			const float* h = e.look.terrain->heights;
-			for (int z = z0; z <= z1; z++) {
-				for (int x = x0; x <= x1; x++) {
+			for (int32_t z = z0; z <= z1; z++) {
+				for (int32_t x = x0; x <= x1; x++) {
 					vector3 p00 = transform_point(m, {float(x), h[z * (n + 1) + x], float(z)});
 					vector3 p10 = transform_point(m, {float(x + 1), h[z * (n + 1) + x + 1], float(z)});
 					vector3 p01 = transform_point(m, {float(x), h[(z + 1) * (n + 1) + x], float(z + 1)});
@@ -142,7 +142,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	template<typename F>
-	void each_triangle(int handle, entity& e, box3 const & area, F&& visit) {
+	void each_triangle(int32_t handle, entity& e, box3 const & area, F&& visit) {
 		matrix4x4 m = world_matrix(handle);
 		each_triangle_matrix(e, m, area, visit);
 	}
@@ -155,10 +155,10 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		vector3 c[8] = {};
-		for (int i = 0; i < 8; i++) {
+		for (int32_t i = 0; i < 8; i++) {
 			c[i] = transform_point(m, {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z});
 		}
-		static const int faces[12][3] = {
+		static const int32_t faces[12][3] = {
 			{0, 2, 1},
             {1, 2, 3},
             {4, 5, 6},
@@ -172,7 +172,7 @@ namespace blitzllvm::runtime::collision {
             {1, 3, 5},
             {3, 7, 5},
 		};
-		for (int i = 0; i < 12; i++) {
+		for (int32_t i = 0; i < 12; i++) {
 			// Both sides count, so that it does not matter which way the box was turned by a negative scale.
 			visit(triangle{c[faces[i][0]], c[faces[i][1]], c[faces[i][2]], 0, i});
 			visit(triangle{c[faces[i][0]], c[faces[i][2]], c[faces[i][1]], 0, i});
@@ -233,24 +233,24 @@ namespace blitzllvm::runtime::collision {
 	struct hit_info {
 		float time = 1;
 		vector3 normal = {};
-		int surface = 0;
-		int triangle = 0;
+		int32_t surface = 0;
+		int32_t triangle = 0;
 	};
 
 	// Whether the entity and everything that it is below is shown.
-	bool is_enabled(int handle);
+	bool is_enabled(int32_t handle);
 	// Tests one entity that is collided with or picked, with the method of it (1 sphere, 2 polygons, 3 box). The matrix is the one of the entity.
 	// The entities (by number, in their order) that a pick along the line could hit. False if every entity is to be looked at.
-	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int> const *& out);
+	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int32_t> const *& out);
 	// handle: the entity, if it may be given to the physics library (collision/physics.cpp) to tell which of its triangles are near the line; 0 if not.
-	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int method, int handle = 0);
+	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int32_t method, int32_t handle = 0);
 
 	// What the physics library takes of the meshes (physics/mesh.cpp, shared by picks and collisions): whether an entity is a mesh of enough
 	// triangles that are not moved by bones, a number that changes when its triangles do, and the mesh of the library made from it, with the
 	// number of the first triangle of each surface in it.
 	bool physics_mesh_usable(entity const & e, uint32_t min_triangles);
 	uint64_t physics_mesh_geometry(entity const & e);
-	bp_mesh* physics_mesh_build(entity const & e, buffer<int>& first_triangle);
+	bp_mesh* physics_mesh_build(entity const & e, buffer<int32_t>& first_triangle);
 
 	// Which triangles of the entity can be hit by something in the world box (the entity is at the matrix): false if the runtime is to look at
 	// all of them. The triangles are the surface (from 0) and the number of the triangle in it, in the order of the entity.
@@ -259,13 +259,13 @@ namespace blitzllvm::runtime::collision {
 		uint32_t index;
 	};
 
-	bool collision_triangles(int handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out);
+	bool collision_triangles(int32_t handle, entity& e, matrix4x4 const & m, box3 const & area, buffer<candidate_triangle>& out);
 	// Lets go of the mesh of the library that was made for a freed entity, as a new entity may get its handle (#966).
-	extern void (*collision_physics_forget)(int handle);
+	extern void (*collision_physics_forget)(int32_t handle);
 
 	// Everything that the place and the shape of a pickable entity are made from, to tell that it changed without making its matrix.
 	struct pick_signature {
-		int parent;
+		int32_t parent;
 		entity_place state; // Rotation, position and scale.
 		vector2 radius;
 		vector3 box[2]; // The corner and the size, as in the entity.
@@ -278,14 +278,14 @@ namespace blitzllvm::runtime::collision {
 		uint8_t deep;
 
 		struct ancestor {
-			int handle;
+			int32_t handle;
 			entity_place state;
 			uint8_t hidden;
 		} above[3];
 	};
 
 	// bounds: whether the box around the mesh is part of it, which costs a pass over the surfaces.
-	void make_pick_signature(pick_signature& s, int handle, entity* e, bool bounds = true);
+	void make_pick_signature(pick_signature& s, int32_t handle, entity* e, bool bounds = true);
 
 	// Picks through the physics library (collision/pick_physics.cpp), for the polygons of entities that it can take: the library is asked for the closest one.
 	// False if it is not used (BLITZLLVM_TEST_PICK_BACKEND in the tests); then everything is picked by the runtime.
@@ -293,12 +293,12 @@ namespace blitzllvm::runtime::collision {
 	// Writes what the physics picks did, for BLITZLLVM_PICK_STATS.
 	void pick_physics_stats(FILE* f);
 	// Whether the polygons of the entity are picked by the library, which is only so after pick_physics_begin said yes.
-	bool pick_physics_serves(int handle);
+	bool pick_physics_serves(int32_t handle);
 	// Takes the body and the mesh of a freed entity out of the world of the library, as a new entity may get its handle (#966). Null until
 	// the library is used: a direct call from FreeEntity would make every 3D program import the library.
-	extern void (*pick_physics_forget)(int handle);
+	extern void (*pick_physics_forget)(int32_t handle);
 	// Finds the closest polygon of the entities that the library serves, and if it is nearer than the hit, puts it in. Returns its entity or 0.
-	int pick_physics_cast(vector3 origin, vector3 direction, float radius, int ignore, int ignore2, bool only_obscuring, hit_info& hit);
+	int32_t pick_physics_cast(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring, hit_info& hit);
 
 	bool hit_sphere(hit_info& c, line3 const & line, float radius, vector3 dest, float dest_radius);
 	bool hit_triangle(hit_info& c, line3 const & line, float radius, vector3 v0, vector3 v1, vector3 v2);
