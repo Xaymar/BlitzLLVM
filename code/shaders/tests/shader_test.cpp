@@ -17,6 +17,7 @@
 	#include "shaders/d3dcompile.hpp"
 #endif
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -109,7 +110,7 @@ float4 bb_user_fragment(BB_FragmentData f)
 	return float4(base.xyz * wave * lit * bb_param(tint).xyz * texel.xyz + f.normal * f.specular * 0.0, base.w * f.color.w * texel.w);
 }
 )bbs";
-	static const variant variants[] = {
+	static const auto variants = std::to_array<variant>({
 		{"draw2d.bbs", 'v', nullptr},
         {"draw2d.bbs", 'f', nullptr},
         {"fullscreen.bbs", 'v', nullptr},
@@ -165,7 +166,7 @@ float4 bb_user_fragment(BB_FragmentData f)
         {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 4\n", example_user},
         {"fragment_3d.bbs", 'f', "#define BB_OIT 4\n#define BB_SLOTS 8\n", example_user},
         {"fragment_3d.bbs", 'f', "#define BB_OIT 5\n", example_user},
-	};
+	});
 
 	// A constant of a pipeline that a shader declares (BB_CONSTANT(type, name, id, default) or BB_SWITCH(name, id, default) at the start of a
 	// line), which the OpenGL and Direct3D 11 backends give a value with defines.
