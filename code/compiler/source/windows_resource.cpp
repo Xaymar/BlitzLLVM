@@ -73,11 +73,11 @@ namespace blitzllvm::compiler {
 		}
 	} // namespace windows_resource
 
-	std::string windows_icon_entries(const unsigned char* ico, unsigned long size) {
-		auto get16 = [&](unsigned long at) {
+	std::string windows_icon_entries(const unsigned char* ico, size_t size) {
+		auto get16 = [&](size_t at) {
 			return uint16_t(ico[at] | (ico[at + 1] << 8));
 		};
-		auto get32 = [&](unsigned long at) {
+		auto get32 = [&](size_t at) {
 			return uint32_t(ico[at]) | (uint32_t(ico[at + 1]) << 8) | (uint32_t(ico[at + 2]) << 16) | (uint32_t(ico[at + 3]) << 24);
 		};
 		// ICONDIR: reserved 0, type 1 (icon), count; then 16 bytes per image (width, height, colors, reserved, planes, bit count, size, offset).
@@ -85,7 +85,7 @@ namespace blitzllvm::compiler {
 			return std::string();
 		}
 		uint16_t count = get16(4);
-		if (count == 0 || size < 6ul + 16ul * count) {
+		if (count == 0 || size < 6 + size_t(16) * count) {
 			return std::string();
 		}
 		std::string out;
@@ -94,7 +94,7 @@ namespace blitzllvm::compiler {
 		windows_resource::put16(group, 1);
 		windows_resource::put16(group, count);
 		for (uint16_t i = 0; i < count; i++) {
-			unsigned long entry = 6ul + 16ul * i;
+			size_t entry = 6 + size_t(16) * i;
 			uint32_t bytes = get32(entry + 8);
 			uint32_t offset = get32(entry + 12);
 			if (uint64_t(offset) + bytes > size) {

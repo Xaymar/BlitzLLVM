@@ -295,7 +295,7 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 		auto time = std::filesystem::last_write_time(path, ec);
 		// The tick count is __int128 on macOS (libc++), which std::to_string has no overload for.
-		return std::to_string(static_cast<unsigned long long>(size)) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()));
+		return std::to_string(static_cast<uint64_t>(size)) + "\t" + std::to_string(static_cast<int64_t>(time.time_since_epoch().count()));
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

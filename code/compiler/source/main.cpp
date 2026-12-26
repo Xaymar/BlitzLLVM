@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <cinttypes>
 #include <clocale>
 #include <cstdlib>
 #include <cstring>
@@ -327,7 +328,7 @@ namespace blitzllvm::compiler::program {
 		auto base = std::filesystem::temp_directory_path();
 		for (int attempt = 0; attempt < 100; attempt++) {
 			char name[40];
-			std::snprintf(name, sizeof(name), "blitzllvm-%016llx", static_cast<unsigned long long>(any(device)));
+			std::snprintf(name, sizeof(name), "blitzllvm-%016" PRIx64, static_cast<uint64_t>(any(device)));
 			auto path = base / name;
 #if defined(_WIN32)
 			std::error_code ec;
@@ -354,7 +355,7 @@ namespace blitzllvm::compiler::program {
 		std::random_device device;
 		std::uniform_int_distribution<uint64_t> any(0, 0xFFFFFFFFFFFFull);
 		char name[32];
-		std::snprintf(name, sizeof(name), "blitzllvm_%012llx", static_cast<unsigned long long>(any(device)));
+		std::snprintf(name, sizeof(name), "blitzllvm_%012" PRIx64, static_cast<uint64_t>(any(device)));
 		return name;
 	}
 
@@ -1560,7 +1561,7 @@ static int compiler_main(int argc, char** argv) {
 		}
 		if (!inline_sources.empty()) {
 			auto with = command;
-			with.insert(with.begin() + long(ir_at), inline_sources.begin(), inline_sources.end());
+			with.insert(with.begin() + std::ptrdiff_t(ir_at), inline_sources.begin(), inline_sources.end());
 			if (!apple_target) {
 				with.insert(with.begin() + 2, "-fuse-ld=lld");
 			}

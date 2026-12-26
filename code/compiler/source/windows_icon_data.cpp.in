@@ -6,5 +6,5 @@
 
 namespace blitzllvm::compiler {
 	extern const unsigned char windows_icon_data[] = {@BLITZ_ICON_BYTES@};
-	extern const unsigned long windows_icon_size = @BLITZ_ICON_SIZE@;
+	extern const size_t windows_icon_size = @BLITZ_ICON_SIZE@;
 } // namespace blitzllvm::compiler
