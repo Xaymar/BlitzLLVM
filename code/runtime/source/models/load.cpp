@@ -15,11 +15,11 @@
 // into a model, on a loader thread where it can, and models/build.cpp makes it into entities.
 
 #include <mutex>
-#include "core/internal.h"
+#include "core/internal.hpp"
 #include "core/load_pool.hpp"
-#include "core/mapped_file.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/mapped_file.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "models/build.hpp"
 #include "models/internal.hpp"
 
@@ -34,7 +34,7 @@ namespace blitzllvm::runtime::models::load {
 	static matrix3x3 x_matrix;
 	static bool x_matrix_set = false;
 
-	// The bytes of a file, mapped where it can be (see core/mapped_file.h), which the caller closes with bb_unmap_file. False if there is no
+	// The bytes of a file, mapped where it can be (see core/mapped_file.hpp), which the caller closes with bb_unmap_file. False if there is no
 	// such file.
 	static bool read_file_bytes(const char* path, bb_mapped_file& file) {
 		return bb_map_file(bb_native_path(path), &file) != 0;

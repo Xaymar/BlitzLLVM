@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-#include "core/memory.h"
+#include "core/memory.hpp"
 
 #if defined(_WIN32)
 	#define WIN32_LEAN_AND_MEAN
@@ -45,10 +45,10 @@
 #endif
 
 extern "C" {
-#include "core/environment.h"
-#include "files/streams.h"
-#include "system/names.h"
-#include "text/cp1252.h"
+#include "core/environment.hpp"
+#include "files/streams.hpp"
+#include "system/names.hpp"
+#include "text/cp1252.hpp"
 }
 
 extern "C" {
@@ -1169,7 +1169,7 @@ extern "C" {
 	// file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
 	// Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
 	// while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
-	// written, and every write goes out at once. Which name it is, bb_std_name decides (core/runtime_system.c, built with the
+	// written, and every write goes out at once. Which name it is, bb_std_name decides (core/runtime_system.cpp, built with the
 	// program, where compatibility mode turns the names off).
 	int32_t bb_std_open(const char* path) {
 		int32_t which = bb_std_name(path);

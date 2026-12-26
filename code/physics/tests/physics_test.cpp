@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "blitzphysics.h"
+#include "blitzphysics.hpp"
 
 static int32_t failures = 0;
 

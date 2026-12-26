@@ -7,9 +7,9 @@
 // font, and the layout that makes them follow the group that they are in.
 
 #include <SDL3/SDL.h>
-#include "core/handle_check.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/handle_check.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 

@@ -1106,7 +1106,7 @@ Function Test_utf8:Void()
 	CheckTrue "Invalid byte walk backwards", okbad
 	CheckTrue "Invalid byte Len", StringLength(bad) = 121
 	CheckS "Invalid byte Mid across it", StringMid(bad, 80, 3), "b" + Chr($A9) + "ü"
-	; Long text that is valid UTF-8 is counted many bytes at once (see kernels/utf8.c): every length of character, around the blocks
+	; Long text that is valid UTF-8 is counted many bytes at once (see kernels/utf8.cpp): every length of character, around the blocks
 	; of 16 and 32 bytes, has to give the characters that counting one at a time gives.
 	Local mixed:String = "", parts:String = "", k:Int32
 	For k = 1 To 50

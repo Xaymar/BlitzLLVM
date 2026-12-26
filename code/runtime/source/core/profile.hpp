@@ -88,7 +88,7 @@ namespace blitzllvm::runtime {
 	#include <stdio.h>
 	#include <stdlib.h>
 	#include <windows.h>
-	#include "core/environment.h"
+	#include "core/environment.hpp"
 
 namespace blitzllvm::runtime {
 	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.

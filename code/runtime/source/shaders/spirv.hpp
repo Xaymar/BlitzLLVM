@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "blitzshaders.h"
+#include "blitzshaders.hpp"
 
 namespace blitzllvm::runtime::spirv {
 	struct request {

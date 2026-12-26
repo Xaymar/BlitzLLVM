@@ -410,8 +410,8 @@ copies. Those are listed separately in the plan below because they are refactors
   folder safe). The manifest is written from the CMake target, so it follows the moves by itself.
 * **The inline C set has to keep working until LTO replaces it.** Today `code/compiler/CMakeLists.txt` lists the
   inline files by path and copies them flat into `runtime/inline/`, where they include each other by bare name. The
-  inline set now reaches past `core/` (`files/internal.h`, `files/streams.h`, `text/cp1252.h`, `system/names.h`,
-  `kernels/kernels.h`), so `runtime/inline/` keeps the folders: each inline file is installed under its folder, the
+  inline set now reaches past `core/` (`files/internal.hpp`, `files/streams.hpp`, `text/cp1252.hpp`, `system/names.hpp`,
+  `kernels/functions.hpp`), so `runtime/inline/` keeps the folders: each inline file is installed under its folder, the
   files include each other from the source root (rule 3), and blitzcc passes `runtime/inline/` as the include path,
   as it does today. `core/api.h` is added to the list.
 * **`static` and LTO.** ThinLTO promotes an internal function that another module imports (renamed with a

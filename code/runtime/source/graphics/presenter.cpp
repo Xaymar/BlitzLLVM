@@ -35,8 +35,8 @@
 
 #include <cinttypes>
 #include <mutex>
-#include "core/affinity.h"
-#include "core/environment.h"
+#include "core/affinity.hpp"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

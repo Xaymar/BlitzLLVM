@@ -23,14 +23,14 @@
 #include <string.h>
 #include <string>
 #include <vector>
-#include "core/mapped_file.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/mapped_file.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "math/int_vector.hpp"
 #include "scene/internal.hpp"
 #include "scene/scene.hpp"
-#include "system/names.h"
+#include "system/names.hpp"
 
 extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
@@ -385,7 +385,7 @@ extern "C" {
 		if (parent && !get_entity(parent)) {
 			bb_runtime_error("LoadBSP: the parent does not exist.");
 		}
-		bb_mapped_file_scope mapped; // The level is read where it is mapped, see core/mapped_file.h.
+		bb_mapped_file_scope mapped; // The level is read where it is mapped, see core/mapped_file.hpp.
 		if (!file || !mapped.open(bb_native_path(file))) {
 			return 0;
 		}

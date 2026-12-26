@@ -20,8 +20,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
 #include "models/gltf.hpp"
 
@@ -889,7 +889,7 @@ namespace blitzllvm::runtime::gfx {
 	static constexpr int32_t animation_sheet_limit = 8192;
 
 	int32_t load_animation_sheet(const char* file, int32_t first, int32_t count, animation_sheet& out) {
-		bb_mapped_file_scope bytes; // Mapped where it can be, see core/mapped_file.h.
+		bb_mapped_file_scope bytes; // Mapped where it can be, see core/mapped_file.hpp.
 		if (!bytes.open(bb_native_path(file))) {
 			return 0;
 		}

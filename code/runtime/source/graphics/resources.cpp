@@ -14,9 +14,9 @@
 // pixels and blocks, making images again after a lost device, the buffers of the window, and what a new device starts out with.
 #include <math.h>
 #include <vector>
-#include "core/compatibility.h"
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 

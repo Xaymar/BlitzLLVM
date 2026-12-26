@@ -31,7 +31,7 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
-#include "blitzphysics.h"
+#include "blitzphysics.hpp"
 #include "common.hpp"
 
 using namespace JPH;

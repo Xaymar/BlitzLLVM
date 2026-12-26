@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 

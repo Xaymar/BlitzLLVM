@@ -19,11 +19,11 @@
 #include <algorithm>
 #include <cstring>
 #include <deque>
-#include "core/handle_check.h"
-#include "core/internal.h"
-#include "files/path.h"
+#include "core/handle_check.hpp"
+#include "core/internal.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
-#include "system/names.h"
+#include "system/names.hpp"
 
 namespace blitzllvm::runtime::gfx {
 	namespace custom_shaders {

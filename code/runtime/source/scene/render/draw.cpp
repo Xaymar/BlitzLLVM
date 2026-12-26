@@ -13,8 +13,8 @@
 // Drawing an entity: the state of the camera that the draws of a pass read, the draw records of each surface (pipeline, textures,
 // lights, stencil and the data of its instance), sprites, planes and the parts of meshes that are cut to the view.
 
-#include "core/compatibility.h"
-#include "core/environment.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

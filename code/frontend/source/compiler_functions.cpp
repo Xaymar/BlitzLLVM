@@ -105,7 +105,7 @@ void blitzllvm::frontend::compiler::store_value(address const & target, value co
 		// The counting is part of the program: the new object gets a holder, the old one loses its, and the runtime is only called
 		// when that was the last holder of a deleted object. The count is in flags (see bb_object): bit 0 deleted, holders from bit 2.
 		auto const tbaa = std::string(target.element ? ", !tbaa !900004" : "");
-		bool handle = (target.type == type::HANDLE); // The handles of a modern program have the same header (core/handles.h).
+		bool handle = (target.type == type::HANDLE); // The handles of a modern program have the same header (core/handles.hpp).
 		auto list = handle ? std::string() : need_type(target.sname, {}).list;
 		auto old = tmp();
 		emit(old + " = load ptr, ptr " + target.pointer + tbaa);

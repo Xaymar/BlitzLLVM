@@ -6,8 +6,8 @@
 // Drawing the gadgets. Everything is drawn with the functions that programs use for 2D, to the back buffer of the
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"

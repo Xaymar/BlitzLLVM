@@ -31,7 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "collision/internal.hpp"
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "core/profile.hpp"
 #include "scene/internal.hpp"
 

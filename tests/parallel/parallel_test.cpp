@@ -12,7 +12,7 @@
 #include <vector>
 #include "core/parallel.hpp"
 
-// What the runtime has in core/runtime.c; core/environment.c asks it whether this is a debug build.
+// What the runtime has in core/runtime.cpp; core/environment.cpp asks it whether this is a debug build.
 extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }

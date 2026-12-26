@@ -100,7 +100,7 @@ A load is the last resort, for a change whose cost this machine cannot show unlo
 that changed first, which covers most of these cases. Runs under a load take longer, often much longer, and only compare with each
 other.
 
-`--load "ARGS"` keeps `memload` (`memload.c`, built by `ab.py` with `$CC`, `clang` or `cc`) running through all runs of both builds,
+`--load "ARGS"` keeps `memload` (`memload.cpp`, built by `ab.py` with `$CC`, `clang` or `cc`) running through all runs of both builds,
 so that a cost of the caches or the memory that a fast machine hides shows as it would on one with less cache or slower memory.
 `--mode chase` (the default) walks a random cycle through a buffer of `--kb` kilobytes per thread, one cache line per step;
 `--mode stream` reads and writes it from start to end, for the bandwidth of the memory. `--cpus 2,4,6` pins one thread to each
@@ -303,7 +303,7 @@ python3 benchmarks/draw3d2.py                            # 10 windows of 120 thi
 python3 benchmarks/draw3d2.py --windows 20 --items 240   # a heavy interface
 ----
 
-Draw3D2 calls two functions of `user32.dll`; where there is none, the runner builds `tests/draw3d2/shim/user32_shim.c` next to the
+Draw3D2 calls two functions of `user32.dll`; where there is none, the runner builds `tests/draw3d2/shim/user32_shim.cpp` next to the
 program. The original Blitz3D works too (`--blitzcc`), with `tests/draw3d2/userlibs/draw3d2.decls` copied into its `userlibs` folder.
 
 == waterfall: a river over a cliff, made of see-through sprites

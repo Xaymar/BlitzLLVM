@@ -24,8 +24,8 @@
 //   Its specialization constants are #defines, so a program is compiled for each set of constants. What a program reads has a name
 //   that says the set and the binding (see bb_opengl.h), from which the texture units and buffer bindings are given out.
 // - Buffers that the CPU writes are mapped for good (ARB_buffer_storage), as the shared code expects. Those of meshes are not mapped for reading.
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "rhi/backend.hpp"
 #include "rhi/call_tape.hpp"
 #include "scene/scene.hpp"

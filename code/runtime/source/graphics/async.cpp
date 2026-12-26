@@ -14,9 +14,9 @@
 // Loading pictures on other threads: LoadTexture and LoadImage read the file right away, and the decoding goes to a few
 // worker threads. Whatever needs the picture waits for it, see texture_of and image_of.
 
-#include "core/affinity.h"
-#include "core/environment.h"
-#include "core/handle_check.h"
+#include "core/affinity.hpp"
+#include "core/environment.hpp"
+#include "core/handle_check.hpp"
 #include "core/mpmc_queue.hpp"
 #include "core/wait_address.hpp"
 #include "graphics/internal.hpp"

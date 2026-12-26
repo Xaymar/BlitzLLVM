@@ -4,7 +4,7 @@
 
 # Installs the headers of llvm-mingw that blitzcc needs, and no others. Run by the install step (install(CODE)) of the compiler.
 #
-# blitzcc compiles the C sources of the runtime (runtime/inline) together with the program, which includes the C headers of MinGW-w64 and
+# blitzcc compiles the inline sources of the runtime (runtime/inline) together with the program, which includes the C headers of MinGW-w64 and
 # the headers of the compiler itself. The compiler is asked which files these sources include (-M), and those are the files that are copied,
 # with their path relative to the root of llvm-mingw, into the sysroot of the package. llvm-mingw has more than 100 MB of headers (all of Windows, COM,
 # MSHTML, ...), of which the runtime uses a few MB.

@@ -34,8 +34,8 @@
 #include <lz4hc.h>
 #include <zlib-ng.h>
 #include <zstd.h>
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #ifdef BB_COMPRESS_LINKED
 	#include <brotli/decode.h>
 	#include <brotli/encode.h>

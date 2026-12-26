@@ -22,7 +22,7 @@
 // of each face change places. Rotations are conjugated by the same swap.
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "models/internal.hpp"
 
 using namespace blitzllvm::runtime;

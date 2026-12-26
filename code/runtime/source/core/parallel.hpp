@@ -23,7 +23,7 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
-#include "core/affinity.h"
+#include "core/affinity.hpp"
 #include "core/wait_address.hpp"
 
 namespace blitzllvm::runtime {

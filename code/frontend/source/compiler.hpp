@@ -199,7 +199,7 @@ namespace blitzllvm::frontend {
 			std::string pointer;
 			uint32_t count;
 			std::string sname;
-			bool handle = false; // A handle of a modern program, see core/handles.h of the runtime.
+			bool handle = false; // A handle of a modern program, see core/handles.hpp of the runtime.
 		};
 
 		std::vector<object_local> _object_locals; // Where objects are held that are let go when the function ends.

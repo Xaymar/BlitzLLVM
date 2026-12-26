@@ -17,13 +17,13 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "core/environment.h"
-#include "core/handle_check.h"
-#include "core/internal.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/environment.hpp"
+#include "core/handle_check.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;

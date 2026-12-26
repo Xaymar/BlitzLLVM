@@ -15,9 +15,9 @@
 
 #include <string>
 #include "codecs/save.hpp"
-#include "core/handle_check.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/handle_check.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

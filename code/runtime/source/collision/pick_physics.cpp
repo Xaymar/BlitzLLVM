@@ -14,7 +14,7 @@
 #include <string.h>
 #include <vector>
 #include "collision/internal.hpp"
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 

@@ -15,9 +15,9 @@
 // the time: the graphics drivers are the GPUs, and the modes are the ones of the display.
 
 #include <algorithm>
-#include "core/environment.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

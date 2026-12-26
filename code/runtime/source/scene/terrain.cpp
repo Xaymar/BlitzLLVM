@@ -13,7 +13,7 @@
 
 // Terrains.
 
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "scene/internal.hpp"
 
 using namespace blitzllvm::runtime;

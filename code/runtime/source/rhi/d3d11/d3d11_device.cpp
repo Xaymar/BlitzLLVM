@@ -25,8 +25,8 @@
 // - Direct3D 11 has no swizzle of a view, so a texture of blocks that the shared code asks to see with its channels changed (BC4 as grey, alpha forced to 1) shows them as they are.
 // - Images are not in states: transition_image does nothing but show the picture of a window when it changes to present.
 // - The Present of a window that has a thread of its own (the presenter) is done by that thread, under the lock of the context.
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "rhi/backend.hpp"
 #include "rhi/call_tape.hpp"
 #include "scene/scene.hpp"

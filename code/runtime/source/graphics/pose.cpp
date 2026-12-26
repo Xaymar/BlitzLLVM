@@ -30,7 +30,7 @@
 #include <map>
 #include <utility>
 #include <vector>
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "scene/animation_internal.hpp"
 

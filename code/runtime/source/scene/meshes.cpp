@@ -18,8 +18,8 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
-#include "core/compatibility.h"
-#include "core/environment.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"

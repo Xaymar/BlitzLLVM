@@ -18,7 +18,7 @@
 // mesh along, each by a weight. Animating moves the bones, and then every vertex is put where its bones say.
 
 #include <algorithm>
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"

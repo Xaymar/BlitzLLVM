@@ -30,8 +30,8 @@
 
 #include <chrono>
 #include "codecs/save.hpp"
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

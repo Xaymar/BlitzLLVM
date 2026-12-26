@@ -19,7 +19,7 @@ namespace blitzllvm::compiler {
 		// "true/pm" as what older systems understand. The compatibility entries keep Windows from applying the shims of old
 		// programs. The code page of the process is UTF-8 (Windows 10 1903 and later), so that the narrow functions of Windows and the
 		// C library take and give UTF-8 on every machine, whatever code page its region uses; the runtime converts between that
-		// and the Windows-1252 of the program at each of them (see text/cp1252.h in the runtime).
+		// and the Windows-1252 of the program at each of them (see text/cp1252.hpp in the runtime).
 		return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n"
 			   "<assembly xmlns=\"urn:schemas-microsoft-com:asm.v1\" manifestVersion=\"1.0\">\r\n"
 			   "  <compatibility xmlns=\"urn:schemas-microsoft-com:compatibility.v1\">\r\n"

@@ -16,12 +16,12 @@
 #include <atomic>
 #include <cinttypes>
 #include "codecs/save.hpp"
-#include "core/cpu.h"
-#include "core/environment.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/cpu.hpp"
+#include "core/environment.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
@@ -94,7 +94,7 @@ static void disable_rounded_corners(SDL_Window* window) {
 extern "C" {
 
 	// Takes down what the window system of Graphics started (video, events and the joysticks), and nothing else: SDL_Quit would also take down the
-	// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/sound.c). Its mixer would then be destroyed twice.
+	// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/sound.cpp). Its mixer would then be destroyed twice.
 	static void quit_window_system() {
 		const SDL_InitFlags mask = SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD;
 		// Every start of a subsystem counts, so it is quit until it is gone, as SDL_Quit would have.
@@ -222,7 +222,7 @@ extern "C" {
 		g.height = uint32_t(height);
 		g.created = true;
 		g.target = back_buffer;
-		// From now on Print, Write and Input show their text in the window (see core/internal.h).
+		// From now on Print, Write and Input show their text in the window (see core/internal.hpp).
 		bb_screen_print_hook = bb_screen_print;
 		bb_screen_input_hook = bb_screen_input;
 		if (g.headless) {

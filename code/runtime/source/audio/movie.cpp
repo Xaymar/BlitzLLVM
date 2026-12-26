@@ -31,12 +31,12 @@ extern "C" {
 }
 
 #include <opus_multistream.h>
-#include "core/handle_check.h"
-#include "files/path.h"
+#include "core/handle_check.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 
-// The sound of a movie plays on a channel of the mixer (audio/sound.c), so that it goes through the buses and can come from an entity.
+// The sound of a movie plays on a channel of the mixer (audio/sound.cpp), so that it goes through the buses and can come from an entity.
 extern "C" {
 	int32_t bb_movie_channel_open(SDL_AudioStream* stream);
 	void bb_movie_channel_close(int32_t channel);

@@ -7,11 +7,11 @@
 // the gadgets is taken from that: the program gets events for it instead. What belongs to a canvas stays with the
 // program, with positions inside of the canvas.
 
-#include "core/compatibility.h"
-#include "core/memory.h"
+#include "core/compatibility.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 extern "C" {
 	void bb_minimize_window(int32_t handle);

@@ -21,8 +21,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 #include "shaders/sources.hpp"

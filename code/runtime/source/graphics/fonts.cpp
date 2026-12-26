@@ -8,15 +8,15 @@
 // that picture. Other characters are drawn into more pictures the first time a text needs them, as long as the font
 // file has them. A name that is not found has no font, and text is drawn with the built-in bitmap font instead.
 
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 #define STBTT_assert(x) ((void)0)
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <unordered_map>
 #include <vector>
-#include "files/path.h"
+#include "files/path.hpp"
 #include "stb_truetype.h"
 
 using namespace blitzllvm::runtime::gfx;
