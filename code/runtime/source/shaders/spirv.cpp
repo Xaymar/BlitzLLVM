@@ -17,7 +17,7 @@ namespace blitzllvm::runtime::spirv {
 			key += part;
 		};
 		add(std::to_string(bs_version()) + "," + bs_compiler_version());
-		add(std::to_string(int32_t(what.stage)) + "," + std::to_string(int32_t(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
+		add(std::to_string(static_cast<int32_t>(what.stage)) + "," + std::to_string(static_cast<int32_t>(what.client)) + "," + std::to_string(what.spirv_version) + "," + std::to_string(what.flags));
 		add(std::to_string(what.defines.size()));
 		for (auto const & define : what.defines) {
 			add(define);
@@ -61,11 +61,11 @@ namespace blitzllvm::runtime::spirv {
 		}
 		for (auto const & source : what.sources) {
 			sources.push_back(source.data());
-			lengths.push_back(int32_t(source.size()));
+			lengths.push_back(static_cast<int32_t>(source.size()));
 		}
 		options.defines = defines.data();
-		options.define_count = uint32_t(defines.size());
-		bs_output* output = bs_compile(&options, sources.data(), lengths.data(), uint32_t(sources.size()));
+		options.define_count = static_cast<uint32_t>(defines.size());
+		bs_output* output = bs_compile(&options, sources.data(), lengths.data(), static_cast<uint32_t>(sources.size()));
 		if (!output) {
 			out.log = "The shader compiler ran out of memory.";
 			return out;
