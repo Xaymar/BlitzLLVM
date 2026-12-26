@@ -29,6 +29,7 @@
 #include "core/handles.h"
 #include "core/load_pool.hpp"
 #include "core/mapped_file.h"
+#include "core/namespace_bridge.hpp"
 #include "core/profile.hpp"
 #include "graphics/font8x13.inc"
 #include "rhi/rhi.hpp"
@@ -36,7 +37,7 @@
 #include "shaders/sources.hpp"
 #include "system/window_thread.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	using blitzllvm::int32_rect_t;
 	using blitzllvm::int32_vector2_t;
 
@@ -325,4 +326,4 @@ namespace bb::gfx {
 		input_state input; // The keyboard and the mouse (input/keyboard_mouse.cpp).
 		uint32_t triangles_drawn = 0;
 	};
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

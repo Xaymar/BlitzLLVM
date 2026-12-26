@@ -18,16 +18,17 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	draw_stats stats3d; // What the recorded draws cost, for Stats3D and ProfileFPS.
 
 	// Makes room in the buffer of draw data for that many draws. This is only done while nothing is being recorded, and
@@ -817,4 +818,4 @@ namespace bb::gfx {
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

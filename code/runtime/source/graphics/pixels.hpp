@@ -13,9 +13,10 @@
 // Locked buffers, the objects of buffers, and the formats of pixels as they are read and written.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////////
 	// Pixels
 	//
@@ -105,4 +106,4 @@ namespace bb::gfx {
 	void refresh_for_level_recorded(gpu_image& img, uint32_t level);
 	/** Makes the levels of a masked texture with mip maps again on the CPU with the alpha coverage of the first one, keeping the levels that the program wrote. False if it can't (and nothing changed). */
 	bool refresh_coverage_image(gpu_image& image);
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

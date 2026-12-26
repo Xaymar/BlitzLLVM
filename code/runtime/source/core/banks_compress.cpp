@@ -53,9 +53,9 @@
 #include <cstring>
 
 #ifndef BB_COMPRESS_LINKED
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	SDL_SharedObject* open_codec_file(const std::string& path); // codecs/dds_read.cpp: by full path, on Windows without the current directory and PATH.
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 #endif
 
 extern "C" {
@@ -196,7 +196,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 	static SDL_SharedObject* open_library(const char* file) {
 		if (const char* base = SDL_GetBasePath()) {
-			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
+			if (SDL_SharedObject* object = blitzllvm::runtime::gfx::open_codec_file(std::string(base) + file)) {
 				return object;
 			}
 		}

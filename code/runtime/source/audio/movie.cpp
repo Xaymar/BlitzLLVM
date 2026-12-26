@@ -75,7 +75,7 @@ namespace blitzllvm::runtime::audio::movie {
 	static SDL_SharedObject* open_file(const std::string& file) {
 		// Next to the program first. FFmpeg's libraries depend on each other, which the system finds by the name that is already loaded.
 		if (const char* base = SDL_GetBasePath()) {
-			if (SDL_SharedObject* object = bb::gfx::open_codec_file(std::string(base) + file)) {
+			if (SDL_SharedObject* object = blitzllvm::runtime::gfx::open_codec_file(std::string(base) + file)) {
 				return object;
 			}
 		}
@@ -695,7 +695,7 @@ namespace blitzllvm::runtime::audio::movie {
 			clip.texture_changed = true;
 		}
 		if (clip.texture && clip.texture_changed) {
-			bb::gfx::replace_texture_pixels(clip.texture, clip.current.data());
+			blitzllvm::runtime::gfx::replace_texture_pixels(clip.texture, clip.current.data());
 			clip.texture_changed = false;
 		}
 		if (clip.ended_input && clip.pictures.empty() && (clock >= clip.end_time) && (queued_seconds(clip) <= 0.0)) {
@@ -802,10 +802,10 @@ extern "C" {
 		}
 		update(*clip);
 		if (clip->changed) {
-			bb::gfx::replace_pixels(clip->image, clip->current.data());
+			blitzllvm::runtime::gfx::replace_pixels(clip->image, clip->current.data());
 			clip->changed = false;
 		}
-		bb::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
+		blitzllvm::runtime::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
 		return (clip->finished || clip->stopped) ? 0 : 1;
 	}
 

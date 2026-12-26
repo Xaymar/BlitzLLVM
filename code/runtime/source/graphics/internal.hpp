@@ -14,6 +14,7 @@
 // What the parts of the graphics code share: the state of the window and of drawing, and the helpers
 // that the parts use of each other. Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
+#include "core/namespace_bridge.hpp"
 #include "graphics/api.hpp"
 #include "graphics/device.hpp"
 #include "graphics/effects.hpp"
@@ -25,7 +26,7 @@
 #include "graphics/state.hpp"
 #include "graphics/video_memory.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	extern constinit thread_local state g; // Belongs to the thread that runs the program; the other threads (the GPU submission thread, the loaders) are handed what they need.
 
 	// The window that is drawn to and shown in right now.
@@ -187,4 +188,4 @@ namespace bb::gfx {
 	/** Whether textures of RGBA16 can be sampled, filtered and drawn to, which LoadTexture of a file with more than 8 bits per channel needs. */
 	bool wide_supported();
 	void ensure_color_image(gpu_image& image, blitzllvm::runtime::rhi::binding_group set);
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

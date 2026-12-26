@@ -36,11 +36,12 @@
 #include <mutex>
 #include "core/affinity.h"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	struct presenter {
 		surface_state* s = nullptr;
 		blitzllvm::runtime::rhi::window_presenter wp; // What the thread shows pictures with: its own recording, fence, semaphores and queue (the backend's).
@@ -624,4 +625,4 @@ namespace bb::gfx {
 		destroy_extra_surface(b);
 	}
 #endif
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

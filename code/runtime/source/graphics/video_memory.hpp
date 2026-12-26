@@ -15,9 +15,10 @@
 #pragma once
 
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	/** Images made while one of these lives (and allows it) may fall back to system memory when video memory is full. Without one they must fit in video memory. */
 	struct image_spill_scope {
 		bool previous;
@@ -91,4 +92,4 @@ namespace bb::gfx {
 	void rebuild_image(gpu_image& img);
 	/** Destroys the buffers of every surface that is still alive, which the window closing would otherwise leave behind. */
 	void destroy_surface_buffers();
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

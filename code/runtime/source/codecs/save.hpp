@@ -15,12 +15,12 @@
 // encoders run on whatever thread calls them, and with AsyncSaving on that is a loader thread, so nothing in here may use the graphics device.
 
 #pragma once
-
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	struct jpeg_options {
 		int quality = 90;
@@ -90,4 +90,4 @@ namespace bb::gfx {
 	/** Waits until every save is done. Called when the graphics end, and before a file that is written again. */
 	void save_finish_all();
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

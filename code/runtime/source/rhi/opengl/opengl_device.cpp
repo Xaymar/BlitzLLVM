@@ -96,9 +96,9 @@ namespace gl {
 #endif
 
 using blitzllvm::int32_rect_t;
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace opengl_device {
 		// An image: a texture, or the picture of a window (window is set, there is no texture).
 		struct gl_image {
@@ -262,8 +262,8 @@ namespace bb::gfx {
 			int32_rect_t scissor = {};
 			// The viewports and scissors of a draw to several views (set_viewports), x, y, w, h each; 1 otherwise (viewport 0 and scissor).
 			GLsizei view_count = 1;
-			GLfloat views[bb::gfx::max_views * 4] = {};
-			GLint view_rects[bb::gfx::max_views * 4] = {};
+			GLfloat views[blitzllvm::runtime::gfx::max_views * 4] = {};
+			GLint view_rects[blitzllvm::runtime::gfx::max_views * 4] = {};
 			bool pass_depth = false;
 			bool pass_stencil = false; // The depth attachment of the pass has stencil.
 			blitzllvm::runtime::rhi::stencil_state stencil;
@@ -1117,7 +1117,7 @@ namespace bb::gfx {
 			// Buffers are only made by the thread of the context, so there is no other thread to wait for.
 		}
 	} // namespace opengl
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi::opengl {
 	struct sampler_cache_entry {
@@ -1339,7 +1339,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		}
 
 		void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-			count = std::min<uint32_t>(count, bb::gfx::max_views);
+			count = std::min<uint32_t>(count, blitzllvm::runtime::gfx::max_views);
 			if (!count) {
 				return;
 			}
@@ -1681,9 +1681,9 @@ namespace blitzllvm::runtime::rhi::opengl {
 	}
 
 	void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-		std::array<blitzllvm::runtime::rhi::viewport, bb::gfx::max_views> kept_list{};
-		std::array<int32_rect_t, bb::gfx::max_views> kept_scissors{};
-		count = std::min<uint32_t>(count, bb::gfx::max_views);
+		std::array<blitzllvm::runtime::rhi::viewport, blitzllvm::runtime::gfx::max_views> kept_list{};
+		std::array<int32_rect_t, blitzllvm::runtime::gfx::max_views> kept_scissors{};
+		count = std::min<uint32_t>(count, blitzllvm::runtime::gfx::max_views);
 		std::copy(list, list + count, kept_list.begin());
 		std::copy(scissors, scissors + count, kept_scissors.begin());
 		calls.record([=] {
@@ -2244,7 +2244,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		// The cameras of a shared pass draw their solid entities in one draw when the vertex shader can pick the viewport (shaders/bb_glsl.h).
 		GLint max_viewports = 0;
 		gl::GetIntegerv(GL_MAX_VIEWPORTS, &max_viewports);
-		glc.view_viewports = has_extension("GL_ARB_shader_viewport_layer_array") && (max_viewports >= GLint(bb::gfx::max_views));
+		glc.view_viewports = has_extension("GL_ARB_shader_viewport_layer_array") && (max_viewports >= GLint(blitzllvm::runtime::gfx::max_views));
 		glc.anisotropy = (version >= 46) || has_extension("GL_EXT_texture_filter_anisotropic") || has_extension("GL_ARB_texture_filter_anisotropic");
 		glc.s3tc = has_extension("GL_EXT_texture_compression_s3tc");
 		glc.memory_nvx = has_extension("GL_NVX_gpu_memory_info");
@@ -2532,7 +2532,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::opengl_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::opengl::name,
-#define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::opengl::name,
+#define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::opengl::name,
 #include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL

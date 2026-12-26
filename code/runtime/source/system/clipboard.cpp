@@ -15,12 +15,13 @@
 
 #include "core/internal.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Clipboard
@@ -32,7 +33,7 @@ namespace bb::gfx {
 	// strings of the program; in compatibility mode it is converted to and from their Windows-1252.
 	////////////////////////////////////////////////////////////////////////////////
 	static char* clipboard_fallback = nullptr;
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

@@ -23,8 +23,9 @@
 #include <vector>
 #include "codecs/save.hpp"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	namespace deflate {
 		static const uint16_t length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
@@ -572,4 +573,4 @@ namespace bb::gfx {
 		return result;
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

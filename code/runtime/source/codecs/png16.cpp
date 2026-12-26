@@ -17,9 +17,10 @@
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_NO_THREAD_LOCALS
+#include "core/namespace_bridge.hpp"
 #include "stb_image.h"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	bool png_has_16_bits(const uint8_t* data, size_t size) {
 		// The signature, then the IHDR chunk: length, type, width, height, bit depth, color type.
@@ -48,4 +49,4 @@ namespace bb::gfx {
 		return surface;
 	}
 
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

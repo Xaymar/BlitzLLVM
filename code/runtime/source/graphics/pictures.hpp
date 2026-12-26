@@ -15,9 +15,10 @@
 
 #include <string>
 #include "core/mapped_file.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	/** Loads a picture file with SDL_image, and DDS files with our own decoder. The surface is for the caller to destroy. */
 	SDL_Surface* load_surface(const char* file);
 
@@ -119,4 +120,4 @@ namespace bb::gfx {
 	blitzllvm::runtime::rhi::format block_image_format(block_format format, bool srgb);
 	/** Uploads blocks into a new image and a descriptor set. With opaque the alpha is always 1. */
 	void upload_compressed(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, picture const & p, blitzllvm::runtime::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb = false, bool streamable = false);
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

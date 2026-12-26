@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 #ifdef _WIN32
@@ -31,13 +32,13 @@
 	#endif
 #endif
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx::hdr {
+namespace blitzllvm::runtime::gfx::hdr {
 	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
 
 	static int mode = 1; // AutoHDR, SetGraphicsHDR: 0 off, 1 HDR output, 2 also deeper buffers as they are.
@@ -284,11 +285,11 @@ namespace bb::gfx::hdr {
 		metadata.max_frame_average = white;
 		blitzllvm::runtime::rhi::set_hdr_metadata(s.chain, metadata);
 	}
-} // namespace bb::gfx::hdr
+} // namespace blitzllvm::runtime::gfx::hdr
 
-using namespace bb::gfx::hdr;
+using namespace blitzllvm::runtime::gfx::hdr;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	int auto_hdr_mode() {
 		return mode;
 	}
@@ -464,7 +465,7 @@ namespace bb::gfx {
 		}
 		meta_dirty = true;
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

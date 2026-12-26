@@ -84,9 +84,9 @@ struct bb_d3d11_shader {
 	bool uses_instance;
 };
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace d3d11_device {
 		template<class T>
 		static void release(T*& object) {
@@ -109,7 +109,7 @@ namespace bb::gfx {
 			uint32_t samples = 1;
 			bool depth = false;
 			bool expanded = false; // A texture of blocks that is to be shown with its channels changed: it is kept as RGBA8 and the blocks are decoded (and the channels changed) when they are uploaded, as views have no swizzle.
-			bb::gfx::block_format block = bb::gfx::block_format::none; // What the blocks of an expanded image are.
+			blitzllvm::runtime::gfx::block_format block = blitzllvm::runtime::gfx::block_format::none; // What the blocks of an expanded image are.
 			std::vector<std::vector<uint8_t>> blocks; // The blocks of an expanded image as they were uploaded, by mip * layers + layer, for the readback that makes a converted texture.
 			blitzllvm::runtime::rhi::channel swizzle[4] = {blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity, blitzllvm::runtime::rhi::channel::identity};
 			d3d_chain* chain = nullptr;
@@ -229,8 +229,8 @@ namespace bb::gfx {
 			uint32_t ramp_count = 0; // How many numbers it has.
 			// The viewports of a draw to several views (set_viewports), with their scissors; viewport and scissor are the first. 1 otherwise.
 			UINT view_count = 1;
-			D3D11_VIEWPORT views[bb::gfx::max_views] = {};
-			D3D11_RECT view_rects[bb::gfx::max_views] = {};
+			D3D11_VIEWPORT views[blitzllvm::runtime::gfx::max_views] = {};
+			D3D11_RECT view_rects[blitzllvm::runtime::gfx::max_views] = {};
 			ID3D11Buffer* blit_vertices = nullptr;
 			ID3D11Buffer* upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
 			uint64_t upload_at = 0; // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
@@ -407,9 +407,9 @@ namespace bb::gfx {
 	} // namespace d3d11_device
 
 	using namespace d3d11_device;
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace d3d11_device {
 		// A shader made from the sources of code/runtime/shaders at runtime (create_shader_source): its bytecode and its entry, which
 		// has the registers that its reflection names (the fixed table of shaders/sources.hpp says what each stands for).
@@ -1332,9 +1332,9 @@ namespace bb::gfx {
 	} // namespace d3d11_device
 
 	using namespace d3d11_device;
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace d3d11_device {
 		static uint32_t mip_dimension(uint32_t size, uint32_t mip) {
 			uint32_t d = size >> mip;
@@ -1386,7 +1386,7 @@ namespace bb::gfx {
 			// Direct3D 11 has no swizzle of a view, so a texture of blocks that is to be seen with its channels changed (BC4 as grey, alpha forced to 1 for a texture without alpha) is kept as RGBA8,
 			// decoded when it is uploaded (decode_blocks of the shared code), with the channels changed then.
 			bool expanded = false;
-			bb::gfx::block_format block_kind = bb::gfx::block_format::none;
+			blitzllvm::runtime::gfx::block_format block_kind = blitzllvm::runtime::gfx::block_format::none;
 			if (info->block && components) {
 				for (blitzllvm::runtime::rhi::channel c : {components->r, components->g, components->b, components->a}) {
 					expanded = expanded || (c != blitzllvm::runtime::rhi::channel::identity);
@@ -1396,24 +1396,24 @@ namespace bb::gfx {
 				switch (format) {
 				case blitzllvm::runtime::rhi::format::bc1:
 				case blitzllvm::runtime::rhi::format::bc1_srgb:
-					block_kind = bb::gfx::block_format::bc1;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc1;
 					break;
 				case blitzllvm::runtime::rhi::format::bc2:
 				case blitzllvm::runtime::rhi::format::bc2_srgb:
-					block_kind = bb::gfx::block_format::bc2;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc2;
 					break;
 				case blitzllvm::runtime::rhi::format::bc3:
 				case blitzllvm::runtime::rhi::format::bc3_srgb:
-					block_kind = bb::gfx::block_format::bc3;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc3;
 					break;
 				case blitzllvm::runtime::rhi::format::bc4:
-					block_kind = bb::gfx::block_format::bc4;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc4;
 					break;
 				case blitzllvm::runtime::rhi::format::bc5:
-					block_kind = bb::gfx::block_format::bc5;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc5;
 					break;
 				default:
-					block_kind = bb::gfx::block_format::bc7;
+					block_kind = blitzllvm::runtime::gfx::block_format::bc7;
 					break;
 				}
 				info = info_of(is_srgb(format) ? blitzllvm::runtime::rhi::format::rgba8_srgb : blitzllvm::runtime::rhi::format::rgba8);
@@ -1764,7 +1764,7 @@ namespace bb::gfx {
 			// Buffers of the device can be made by any thread, and what a thread is making is finished before it is given to the program.
 		}
 	} // namespace d3d11
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi::d3d11 {
 	struct sampler_cache_entry {
@@ -2173,7 +2173,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		}
 
 		void set_viewports(const blitzllvm::runtime::rhi::viewport* list, const int32_rect_t* scissors, uint32_t count) {
-			count = std::min<uint32_t>(count, bb::gfx::max_views);
+			count = std::min<uint32_t>(count, blitzllvm::runtime::gfx::max_views);
 			for (uint32_t i = 0; i < count; i++) {
 				dx.views[i] = {list[i].x, list[i].y, list[i].w, list[i].h, 0.0f, 1.0f};
 				dx.view_rects[i] = {LONG(scissors[i].x), LONG(scissors[i].y), LONG(scissors[i].x + scissors[i].w), LONG(scissors[i].y + scissors[i].h)};
@@ -2493,7 +2493,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 					// The blocks of the file, decoded to RGBA8 and with the channels changed as the image was asked to show them.
 					uint32_t blocks_x = (r.w + 3) / 4;
 					uint32_t blocks_y = (r.h + 3) / 4;
-					size_t block_bytes = (to->block == bb::gfx::block_format::bc1 || to->block == bb::gfx::block_format::bc4) ? 8 : 16;
+					size_t block_bytes = (to->block == blitzllvm::runtime::gfx::block_format::bc1 || to->block == blitzllvm::runtime::gfx::block_format::bc4) ? 8 : 16;
 					std::vector<uint8_t> decoded(size_t(r.w) * r.h * 4);
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 						{
@@ -2505,7 +2505,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 							}
 							kept->blocks[slot].assign(at, at + size_t(blocks_x) * blocks_y * block_bytes);
 						}
-						bb::gfx::decode_blocks(to->block, int(r.w), int(r.h), from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes, decoded.data());
+						blitzllvm::runtime::gfx::decode_blocks(to->block, int(r.w), int(r.h), from->shadow + r.buffer_offset + uint64_t(layer) * blocks_x * blocks_y * block_bytes, decoded.data());
 						for (size_t i = 0; i < size_t(r.w) * r.h; i++) {
 							uint8_t* px = &decoded[i * 4];
 							uint8_t source[4] = {px[0], px[1], px[2], px[3]};
@@ -3392,9 +3392,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 
 } // namespace blitzllvm::runtime::rhi::d3d11
 
-namespace bb::gfx::d3d11 {
+namespace blitzllvm::runtime::gfx::d3d11 {
 	uint32_t adapter_for(uint32_t gpu);
-} // namespace bb::gfx::d3d11
+} // namespace blitzllvm::runtime::gfx::d3d11
 
 namespace blitzllvm::runtime::rhi::d3d11 {
 	static void create_context() {
@@ -3807,7 +3807,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::d3d11_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::d3d11::name,
-#define BB_GFX_CALL(result, name, parameters, arguments) &bb::gfx::d3d11::name,
+#define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::d3d11::name,
 #include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL

@@ -63,7 +63,7 @@ namespace blitzllvm::runtime::rhi {
 		const T* keep(const T* data, size_t count) {
 			T* copy = static_cast<T*>(bb_malloc(count * sizeof(T) + 1));
 			if (!copy) {
-				bb::gfx::fail("Out of memory.");
+				blitzllvm::runtime::gfx::fail("Out of memory.");
 			}
 			memcpy(static_cast<void*>(copy), data, count * sizeof(T));
 			kept.push_back(copy);

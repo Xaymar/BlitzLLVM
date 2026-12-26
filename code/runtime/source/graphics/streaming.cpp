@@ -28,9 +28,10 @@
 #include <algorithm>
 #include <vector>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// A level is never made smaller than this on its shorter side.
 	constexpr uint32_t min_resident = 16;
 
@@ -501,4 +502,4 @@ namespace bb::gfx {
 			}
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

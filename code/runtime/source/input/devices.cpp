@@ -20,7 +20,7 @@
 #include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::input::devices {
 	static constexpr int max_devices = 16;
@@ -169,7 +169,7 @@ namespace blitzllvm::runtime::input::devices {
 
 using namespace blitzllvm::runtime::input::devices;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	void device_used(bool mouse, Uint32 which) {
 		if (mouse) {
 			mark(mice, mouse_use, from_event(mice, true, which));
@@ -209,12 +209,12 @@ namespace bb::gfx {
 
 	int32_t device_key_down(int32_t device, int32_t key) {
 		device_input* keyboard_input = keyboard_at(device);
-		return (keyboard_input && (key > 0) && (key < bb::gfx::key_count) && keyboard_input->keys[key]) ? 1 : 0;
+		return (keyboard_input && (key > 0) && (key < blitzllvm::runtime::gfx::key_count) && keyboard_input->keys[key]) ? 1 : 0;
 	}
 
 	int32_t device_key_hit(int32_t device, int32_t key) {
 		device_input* keyboard_input = keyboard_at(device);
-		if (!keyboard_input || (key <= 0) || (key >= bb::gfx::key_count)) {
+		if (!keyboard_input || (key <= 0) || (key >= blitzllvm::runtime::gfx::key_count)) {
 			return 0;
 		}
 		int hits = keyboard_input->key_hits[key];
@@ -307,7 +307,7 @@ namespace bb::gfx {
 			break;
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 	// True if the mouse (or any mouse, for -1) did something since this was asked last.

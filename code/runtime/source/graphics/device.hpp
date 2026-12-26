@@ -14,9 +14,10 @@
 // pictures, the GPUs, and the frames that are recorded and sent.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	[[noreturn]]
 	void fail(const char* what);
 	// A lost device (graphics/recovery.cpp)
@@ -154,4 +155,4 @@ namespace bb::gfx {
 	/** Records and sends everything that was asked for, puts the picture into the layout the thread of its window blits from, and
 	 * signals the timeline semaphore with the value once the GPU is done with all of it. The program's thread does not wait. */
 	void flush_handover(gpu_image& picture, uint64_t timeline, uint64_t value);
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

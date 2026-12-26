@@ -13,9 +13,10 @@
 // Textures, images, samplers and the frames of the GPU, as the parts of the graphics code keep them.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// Textures, images and buffers
 	////////////////////////////////////////////////////////////////////////////
@@ -230,4 +231,4 @@ namespace bb::gfx {
 		char* match;
 		int32_t flags;
 	};
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

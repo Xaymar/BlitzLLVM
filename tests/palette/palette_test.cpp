@@ -76,7 +76,7 @@ int main() {
 	for (int round = 0; round < 3; round++) {
 		for (int shape = 0; shape < 7; shape++) {
 			make_palette(shape, rng);
-			bb::gfx::palette_search search;
+			blitzllvm::runtime::gfx::palette_search search;
 			search.prepare(palette);
 			int wrong = 0;
 			for (int z = 0; z < 64; z++) {

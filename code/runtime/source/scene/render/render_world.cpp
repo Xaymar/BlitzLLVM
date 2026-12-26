@@ -30,18 +30,19 @@
 #include "core/compatibility.h"
 #include "core/environment.h"
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 extern "C" int32_t bb_is_debug(void);
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	// What a compare of two float4 gives: -1 in the lanes where it is true, 0 where it is not.
 	typedef int int4 __attribute__((vector_size(16)));
@@ -1759,7 +1760,7 @@ namespace bb::gfx {
 			}
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 
@@ -1773,7 +1774,7 @@ extern "C" {
 		const bool every = (all != 0);
 		if (shader != 0) {
 			int32_t values = 0;
-			bb::gfx::user_shader* custom = bb::gfx::user_shader_of(bb::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
+			blitzllvm::runtime::gfx::user_shader* custom = blitzllvm::runtime::gfx::user_shader_of(blitzllvm::runtime::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
 			if (!custom) {
 				bb_runtime_error("PreloadShader: the shader does not exist.");
 				return;
@@ -1782,7 +1783,7 @@ extern "C" {
 				return;
 			}
 			std::string log;
-			if (!bb::gfx::preload_user_shader(*custom, every, log)) {
+			if (!blitzllvm::runtime::gfx::preload_user_shader(*custom, every, log)) {
 				std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
 				bb_runtime_error(message.c_str());
 				custom->alive = false;
@@ -1792,20 +1793,20 @@ extern "C" {
 		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
-		bb::gfx::preload_pipelines_3d(every);
-		bb::gfx::preload_oit(every);
-		bb::gfx::preload_antialias(every);
-		bb::gfx::preload_pose();
-		bb::gfx::preload_sort();
+		blitzllvm::runtime::gfx::preload_pipelines_3d(every);
+		blitzllvm::runtime::gfx::preload_oit(every);
+		blitzllvm::runtime::gfx::preload_antialias(every);
+		blitzllvm::runtime::gfx::preload_pose();
+		blitzllvm::runtime::gfx::preload_sort();
 	}
 
 	// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
 	void bb_default_entity_lighting(int32_t mode) {
-		bb::gfx::set_entity_lighting_default(mode);
+		blitzllvm::runtime::gfx::set_entity_lighting_default(mode);
 	}
 
 	int32_t bb_get_default_entity_lighting(void) {
-		return bb::gfx::entity_lighting_default();
+		return blitzllvm::runtime::gfx::entity_lighting_default();
 	}
 
 	void bb_camera_project(int32_t camera, float x, float y, float z) {
@@ -2088,7 +2089,7 @@ extern "C" {
 			return;
 		}
 		if (bb::posed_models_made.load(std::memory_order_relaxed)) {
-			bb::gfx::preload_pose(); // Nothing once they are there.
+			blitzllvm::runtime::gfx::preload_pose(); // Nothing once they are there.
 		}
 		camera_collector cameras;
 		bb::for_each_visible(bb::entity_type::CAMERA, collect_camera, &cameras);

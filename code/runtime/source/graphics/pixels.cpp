@@ -14,14 +14,15 @@
 // Reading and writing pixels, and copying them between buffers.
 
 #include "core/memory.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "kernels/kernels.h"
 
 extern "C" int32_t bb_is_debug(void);
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	static locked_buffer locked[8];
 
 	static locked_buffer* find_lock(int buffer) {
@@ -147,7 +148,7 @@ namespace bb::gfx {
 	}
 
 	static const uint64_t canonical_opaque = 0xFFFFull << 48;
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

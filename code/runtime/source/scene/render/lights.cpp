@@ -16,16 +16,17 @@
 #include <algorithm>
 #include "core/compatibility.h"
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
 
 	void collect_light(int handle, bb::entity& light, void* user) {
@@ -342,4 +343,4 @@ namespace bb::gfx {
 		}
 		pack_lights(out, places);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

@@ -18,16 +18,17 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// The key of the radix sort of see-through draws: the bits of the float turned into an unsigned number that orders like the float,
 	// then flipped, so that the farthest comes first. -0 is made 0 first, as the comparison of the floats does not tell them apart.
 	static inline uint32_t far_first_key(float f) {
@@ -465,4 +466,4 @@ namespace bb::gfx {
 		}
 		group_draws_between(run, last);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

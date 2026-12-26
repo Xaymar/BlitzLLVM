@@ -6,13 +6,14 @@
 // that the pixel commands don't search for it. Freeing the image or texture frees its buffer objects (they are reference counted,
 // core/handles.h), so a program that still holds one gets an error instead of drawing into whatever has the number now.
 #include <unordered_map>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene/entities.cpp
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	static std::unordered_map<int32_t, buffer_object*> buffer_objects;
 
 	static void release_buffer_object(bb_handle_header* header) {
@@ -76,7 +77,7 @@ namespace bb::gfx {
 			return texture_buffer_of(buffer, parts) && (parts.texture == texture);
 		});
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 

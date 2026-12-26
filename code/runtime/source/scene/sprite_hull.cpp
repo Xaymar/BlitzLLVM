@@ -15,10 +15,11 @@
 
 #include <algorithm>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/internal.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	namespace hull_clipping {
 		struct corner {
 			float x;
@@ -176,4 +177,4 @@ namespace bb::gfx {
 		}
 		return static_cast<bb::surface*>(hull.geometry);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

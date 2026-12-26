@@ -14,9 +14,10 @@
 // order-independent transparency.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	/** Shows the front buffer through the gamma tables if they are not the identity. Expects an open command buffer and the front buffer to be copied from, returns the image to present. */
 	gpu_image* apply_gamma(gpu_image& front);
 	/** Whether the gamma tables and the palette leave the picture as it is. */
@@ -104,4 +105,4 @@ namespace bb::gfx {
 	/** Writes the image that was presented to the file of BLITZLLVM_TEST_PRESENT, for tests. */
 	void gamma_after_present();
 	void destroy_gamma();
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

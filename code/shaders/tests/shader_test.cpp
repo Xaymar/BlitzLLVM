@@ -9,6 +9,7 @@
 //   shader_test <scratch folder>           the checks
 //   shader_test <scratch folder> --bench   times of every shader the runtime has, through glslang and (Windows) D3DCompile, compiled and
 //                                          found in the cache
+#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 #include "shaders/sources.hpp"
 #include "shaders/spirv.hpp"
@@ -29,20 +30,20 @@
 #include <vector>
 
 // shaders/sources.cpp stops with this where a shader file is missing (graphics.cpp in the runtime).
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	[[noreturn]]
 	void fail(const char* what) {
 		std::printf("FAIL: %s\n", what);
 		std::exit(1);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 // core/environment.c asks whether the program is a debug build; this is none.
 extern "C" int32_t bb_is_debug(void) {
 	return 0;
 }
 
-namespace bb::gfx::shader_test {
+namespace blitzllvm::runtime::gfx::shader_test {
 	static int failures = 0;
 
 #define CHECK(condition, ...) \
@@ -597,9 +598,9 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		std::filesystem::remove_all(dir);
 		return 0;
 	}
-} // namespace bb::gfx::shader_test
+} // namespace blitzllvm::runtime::gfx::shader_test
 
-using namespace bb::gfx::shader_test;
+using namespace blitzllvm::runtime::gfx::shader_test;
 
 int main(int argc, char** argv) {
 	if (argc < 2) {

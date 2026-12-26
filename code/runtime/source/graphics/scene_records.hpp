@@ -14,9 +14,10 @@
 // sort and smooth on the GPU.
 #pragma once
 
+#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	////////////////////////////////////////////////////////////////////////////
 	// 3D
 	////////////////////////////////////////////////////////////////////////////
@@ -420,4 +421,4 @@ namespace bb::gfx {
 	void record_antialias(uint32_t index, int target_handle);
 	/** Gives back what AntiAlias holds on the GPU. The GPU must be done with it. */
 	void destroy_antialias();
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

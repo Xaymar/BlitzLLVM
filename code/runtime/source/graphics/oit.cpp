@@ -18,11 +18,12 @@
 
 #include <map>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 
-namespace bb::gfx::oit {
+namespace blitzllvm::runtime::gfx::oit {
 	static int asked = 0; // GraphicsOrderIndependentTransparency: 0 (off), 1 (weighted blended), 2 (moment based), 3 (slots of 4 samples) or 4 (slots of 8).
 
 	// The four images and the set that reads them, for each size of target that was drawn to (as the depth buffers are).
@@ -156,11 +157,11 @@ namespace bb::gfx::oit {
 		destroy_shader(vs);
 		return made;
 	}
-} // namespace bb::gfx::oit
+} // namespace blitzllvm::runtime::gfx::oit
 
-using namespace bb::gfx::oit;
+using namespace blitzllvm::runtime::gfx::oit;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// PreloadShader 0: the passes that put the sums on the picture, for the targets of 3D (the buffers of Graphics, and RGBA8 textures),
 	// which are otherwise made at the first draw to a target of the format. With all, also the shaders of the other kinds.
 	void preload_oit(bool all) {
@@ -408,7 +409,7 @@ namespace bb::gfx {
 			composites.clear();
 		}
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 extern "C" {
 	// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).

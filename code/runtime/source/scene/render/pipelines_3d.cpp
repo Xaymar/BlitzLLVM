@@ -19,16 +19,17 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::int32_rect_t;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7
 	// and the original do. This is the mode of entities that were not given one: DefaultEntityLighting, which starts as 0. It is read when an
 	// entity is drawn, so a change reaches every such entity at the next render.
@@ -943,4 +944,4 @@ namespace bb::gfx {
 	uint64_t depth_target_view(gpu_image const & depth) {
 		return depth.target_view ? uint64_t(depth.target_view) : uint64_t(depth.view);
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx

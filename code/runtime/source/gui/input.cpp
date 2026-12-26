@@ -1768,7 +1768,7 @@ namespace blitzllvm::runtime::gui {
 
 extern "C" {
 	int32_t bb_gui_live(void) {
-		return bb::gfx::active() ? 1 : 0;
+		return blitzllvm::runtime::gfx::active() ? 1 : 0;
 	}
 
 	int32_t bb_gui_event(const void* event, int32_t window) {

@@ -21,13 +21,13 @@
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 
-using namespace bb::gfx;
+using namespace blitzllvm::runtime::gfx;
 using blitzllvm::matrix4x4;
 using blitzllvm::vector2;
 using blitzllvm::vector3;
 using blitzllvm::vector4;
 
-namespace bb::gfx {
+namespace blitzllvm::runtime::gfx {
 
 	constinit thread_local state g{};
 	bb::buffer<texture_entry> texture_table;
@@ -1434,7 +1434,7 @@ namespace bb::gfx {
 
 		create_3d();
 	}
-} // namespace bb::gfx
+} // namespace blitzllvm::runtime::gfx
 
 namespace blitzllvm::runtime::rhi {
 	bool sampler_desc::operator==(const sampler_desc& o) const {
