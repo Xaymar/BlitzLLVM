@@ -19,10 +19,10 @@ static int32_t nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
 	int32_t best = 0;
 	uint32_t best_gap = ~0u;
 	for (int32_t i = 0; i < 256; i++) {
-		int32_t dr = int32_t(palette[i][0]) - int32_t(red);
-		int32_t dg = int32_t(palette[i][1]) - int32_t(green);
-		int32_t db = int32_t(palette[i][2]) - int32_t(blue);
-		uint32_t gap = uint32_t(dr * dr + dg * dg + db * db);
+		int32_t dr = static_cast<int32_t>(palette[i][0]) - static_cast<int32_t>(red);
+		int32_t dg = static_cast<int32_t>(palette[i][1]) - static_cast<int32_t>(green);
+		int32_t db = static_cast<int32_t>(palette[i][2]) - static_cast<int32_t>(blue);
+		uint32_t gap = static_cast<uint32_t>(dr * dr + dg * dg + db * db);
 		if (gap < best_gap) {
 			best_gap = gap;
 			best = i;
@@ -38,7 +38,7 @@ static void make_palette(int32_t shape, std::mt19937& rng) {
         {139, 172, 15},
         {155, 188, 15}
 	};
-	int32_t base = int32_t(rng() & 255);
+	int32_t base = static_cast<int32_t>(rng() & 255);
 	for (int32_t i = 0; i < 256; i++) {
 		for (int32_t c = 0; c < 3; c++) {
 			int32_t v = 0;
@@ -47,16 +47,16 @@ static void make_palette(int32_t shape, std::mt19937& rng) {
 				v = (c == 0) ? ((i >> 5) * 255 + 3) / 7 : ((c == 1) ? (((i >> 2) & 7) * 255 + 3) / 7 : ((i & 3) * 255 + 1) / 3);
 				break;
 			case 1:
-				v = int32_t(rng() & 255);
+				v = static_cast<int32_t>(rng() & 255);
 				break;
 			case 2:
 				v = (c == 0) ? i : ((c == 1) ? (i * i) >> 8 : 255 - i);
 				break;
 			case 3:
-				v = base + int32_t(rng() % 41) - 20;
+				v = base + static_cast<int32_t>(rng() % 41) - 20;
 				break;
 			case 4:
-				v = int32_t(rng() % 4) * 85;
+				v = static_cast<int32_t>(rng() % 4) * 85;
 				break;
 			case 5:
 				v = four[i & 3][c];
@@ -65,7 +65,7 @@ static void make_palette(int32_t shape, std::mt19937& rng) {
 				v = 77;
 				break;
 			}
-			palette[i][c] = uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+			palette[i][c] = static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
 		}
 	}
 }
@@ -82,16 +82,16 @@ int main() {
 			for (int32_t z = 0; z < 64; z++) {
 				for (int32_t y = 0; y < 64; y++) {
 					for (int32_t x = 0; x < 64; x++) {
-						uint8_t r = uint8_t((x * 255 + 31) / 63);
-						uint8_t g = uint8_t((y * 255 + 31) / 63);
-						uint8_t b = uint8_t((z * 255 + 31) / 63);
+						uint8_t r = static_cast<uint8_t>((x * 255 + 31) / 63);
+						uint8_t g = static_cast<uint8_t>((y * 255 + 31) / 63);
+						uint8_t b = static_cast<uint8_t>((z * 255 + 31) / 63);
 						wrong += (search.nearest(r, g, b) != nearest_by_trying_all(r, g, b));
 					}
 				}
 			}
 			for (int32_t i = 0; i < 200000; i++) {
 				uint32_t v = rng();
-				wrong += (search.nearest(uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16)) != nearest_by_trying_all(uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16)));
+				wrong += (search.nearest(static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16)) != nearest_by_trying_all(static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16)));
 			}
 			for (int32_t i = 0; i < 256; i++) { // The colors of the palette themselves.
 				wrong += (search.nearest(palette[i][0], palette[i][1], palette[i][2]) != nearest_by_trying_all(palette[i][0], palette[i][1], palette[i][2]));

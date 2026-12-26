@@ -81,7 +81,7 @@ static void test_sizes() {
 		} else {
 			CHECK(bb_malloc_size(p) == 0); // Normal blocks belong to the system.
 		}
-		fill(p, size, uint32_t(size));
+		fill(p, size, static_cast<uint32_t>(size));
 		blocks.emplace_back(p, size);
 	}
 	for (auto& b : blocks) {
@@ -93,7 +93,7 @@ static void test_sizes() {
 static void test_lines() {
 	// Blocks of 256 bytes and more, and every block whose size is a multiple of 64, start on a cache line; so do those of the system.
 	std::vector<void*> blocks;
-	for (size_t size : {size_t(64), size_t(128), size_t(192), size_t(256), size_t(300), size_t(880), size_t(4000), size_t(32768), size_t(32769), size_t(65536), size_t(100000), size_t(200000), size_t(1) << 20, size_t(9) << 20}) {
+	for (size_t size : {static_cast<size_t>(64), static_cast<size_t>(128), static_cast<size_t>(192), static_cast<size_t>(256), static_cast<size_t>(300), static_cast<size_t>(880), static_cast<size_t>(4000), static_cast<size_t>(32768), static_cast<size_t>(32769), static_cast<size_t>(65536), static_cast<size_t>(100000), static_cast<size_t>(200000), static_cast<size_t>(1) << 20, static_cast<size_t>(9) << 20}) {
 		for (int32_t i = 0; i < 20; i++) {
 			void* p = bb_malloc(size);
 			CHECK(p && (uintptr_t(p) & 63) == 0);
@@ -109,7 +109,7 @@ static void test_lines() {
 	// Growing and shrinking a block of the system keeps it on a line and keeps what is in it, wherever the system moves it.
 	void* p = nullptr;
 	size_t had = 0;
-	for (size_t size : {size_t(40000), size_t(70000), size_t(1) << 20, size_t(50000), size_t(3) << 20, size_t(33000)}) {
+	for (size_t size : {static_cast<size_t>(40000), static_cast<size_t>(70000), static_cast<size_t>(1) << 20, static_cast<size_t>(50000), static_cast<size_t>(3) << 20, static_cast<size_t>(33000)}) {
 		for (int32_t i = 0; i < 4; i++) {
 			void* spacer = bb_malloc(size); // Makes the system move the block now and then.
 			p = bb_realloc(p, size);
@@ -126,10 +126,10 @@ static void test_lines() {
 
 static void test_aligned_realloc() {
 	// bb_aligned_realloc keeps the alignment while a buffer grows from the classes into the system and back.
-	for (size_t align : {size_t(32), size_t(64), size_t(128), size_t(4096)}) {
+	for (size_t align : {static_cast<size_t>(32), static_cast<size_t>(64), static_cast<size_t>(128), static_cast<size_t>(4096)}) {
 		void* p = nullptr;
 		size_t had = 0;
-		for (size_t size : {size_t(1), size_t(40), size_t(100), size_t(1000), size_t(20000), size_t(40000), size_t(500000), size_t(3000), size_t(64)}) {
+		for (size_t size : {static_cast<size_t>(1), static_cast<size_t>(40), static_cast<size_t>(100), static_cast<size_t>(1000), static_cast<size_t>(20000), static_cast<size_t>(40000), static_cast<size_t>(500000), static_cast<size_t>(3000), static_cast<size_t>(64)}) {
 			p = bb_aligned_realloc(p, align, size);
 			CHECK(p && (uintptr_t(p) % align) == 0);
 			size_t keep = had < size ? had : size;
@@ -192,8 +192,8 @@ static void test_foreign() {
 }
 
 static void test_aligned_and_new() {
-	for (size_t a : {size_t(16), size_t(32), size_t(64), size_t(128), size_t(4096)}) {
-		for (size_t size : {size_t(0), size_t(1), size_t(100), size_t(5000), size_t(40000), size_t(300000)}) {
+	for (size_t a : {static_cast<size_t>(16), static_cast<size_t>(32), static_cast<size_t>(64), static_cast<size_t>(128), static_cast<size_t>(4096)}) {
+		for (size_t size : {static_cast<size_t>(0), static_cast<size_t>(1), static_cast<size_t>(100), static_cast<size_t>(5000), static_cast<size_t>(40000), static_cast<size_t>(300000)}) {
 			void* p = bb_aligned_alloc(a, size);
 			CHECK(p && (uintptr_t(p) % a) == 0);
 			if (size) {
@@ -244,8 +244,8 @@ static void test_threads() {
 		for (int32_t t = 0; t < producers; t++) {
 			threads.emplace_back([&, t] {
 				for (int32_t n = 0; n < per_thread; n++) {
-					size_t size = 16 + size_t((n * 31 + t * 7) % 3000);
-					uint32_t seed = uint32_t(n + t);
+					size_t size = 16 + static_cast<size_t>((n * 31 + t * 7) % 3000);
+					uint32_t seed = static_cast<uint32_t>(n + t);
 					void* p = bb_malloc(size);
 					fill(p, size < 64 ? size : 64, seed);
 					made[t].emplace_back(p, seed);
@@ -294,7 +294,7 @@ static size_t resident_kib() {
 		resident = 0;
 	}
 	fclose(f);
-	return size_t(resident) * 4;
+	return static_cast<size_t>(resident) * 4;
 #else
 	return 0;
 #endif
@@ -353,7 +353,7 @@ static void test_release() {
 		for (int32_t k = 0; k < size; k += 17) {
 			CHECK(p[k] == 0);
 		}
-		fill(p, size, uint32_t(i));
+		fill(p, size, static_cast<uint32_t>(i));
 		blocks[i] = p;
 	}
 	bb_mem_stats reuse;
@@ -376,10 +376,10 @@ static void test_release_threads() {
 	std::vector<std::thread> workers;
 	for (int32_t t = 0; t < 3; t++) {
 		workers.emplace_back([&, t] {
-			uint32_t seed = uint32_t(t) * 977u;
+			uint32_t seed = static_cast<uint32_t>(t) * 977u;
 			while (!stop) {
 				std::vector<std::pair<void*, uint32_t>> mine;
-				int32_t n = 20000 + int32_t(seed % 20000);
+				int32_t n = 20000 + static_cast<int32_t>(seed % 20000);
 				for (int32_t i = 0; i < n; i++) {
 					seed = seed * 1664525u + 1013904223u;
 					size_t sz = 16 + (seed >> 8) % 1500;
@@ -419,11 +419,11 @@ static void benchmark() {
 	std::vector<void*> ptrs(1024);
 	auto t0 = clock::now();
 	for (int32_t i = 0; i < n; i++) {
-		size_t k = size_t(i) & 1023;
+		size_t k = static_cast<size_t>(i) & 1023;
 		if (ptrs[k]) {
 			bb_free(ptrs[k]);
 		}
-		ptrs[k] = bb_malloc(16 + (size_t(i) * 13) % 400);
+		ptrs[k] = bb_malloc(16 + (static_cast<size_t>(i) * 13) % 400);
 	}
 	auto t1 = clock::now();
 	for (void* p : ptrs) {
@@ -432,11 +432,11 @@ static void benchmark() {
 	std::fill(ptrs.begin(), ptrs.end(), nullptr);
 	auto t2 = clock::now();
 	for (int32_t i = 0; i < n; i++) {
-		size_t k = size_t(i) & 1023;
+		size_t k = static_cast<size_t>(i) & 1023;
 		if (ptrs[k]) {
 			FOREIGN_FREE(ptrs[k]);
 		}
-		ptrs[k] = FOREIGN_MALLOC(16 + (size_t(i) * 13) % 400);
+		ptrs[k] = FOREIGN_MALLOC(16 + (static_cast<size_t>(i) * 13) % 400);
 	}
 	auto t3 = clock::now();
 	for (void* p : ptrs) {

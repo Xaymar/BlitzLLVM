@@ -33,8 +33,8 @@ int main() {
 	uint64_t state = 12345;
 	for (uint32_t round = 0; round < 20000; round++) {
 		state = state * 6364136223846793005ull + 1442695040888963407ull;
-		uint32_t elements = uint32_t(state >> 33) % 4096 + 1;
-		uint32_t parts = pool.parts(elements, 1 + uint32_t(state >> 20) % 64);
+		uint32_t elements = static_cast<uint32_t>(state >> 33) % 4096 + 1;
+		uint32_t parts = pool.parts(elements, 1 + static_cast<uint32_t>(state >> 20) % 64);
 		for (uint32_t i = 0; i < elements; i++) {
 			hits[i].store(0, std::memory_order_relaxed);
 		}
