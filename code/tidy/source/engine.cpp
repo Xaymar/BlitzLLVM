@@ -65,7 +65,7 @@ namespace blitzllvm::tools::tidy::engine {
 			if ((line == 0) || (line > starts.size())) {
 				return text.size();
 			}
-			return std::min(starts[line - 1] + size_t(column ? column - 1 : 0), text.size());
+			return std::min(starts[line - 1] + static_cast<size_t>(column ? column - 1 : 0), text.size());
 		}
 
 		size_t line_start(uint64_t line) const {
@@ -175,7 +175,7 @@ namespace blitzllvm::tools::tidy::engine {
 
 		void write(std::string const & text) {
 			std::ofstream out(_path, std::ios::binary | std::ios::trunc);
-			out.write(text.data(), std::streamsize(text.size()));
+			out.write(text.data(), static_cast<std::streamsize>(text.size()));
 			if (!out) {
 				throw std::runtime_error("Can't write " + _path.string() + ", blitz-tidy needs a copy of the file next to it.");
 			}
@@ -190,7 +190,7 @@ namespace blitzllvm::tools::tidy::engine {
 
 	static std::string lower(std::string text) {
 		std::transform(text.begin(), text.end(), text.begin(), [](uint8_t c) {
-			return char(std::tolower(c));
+			return static_cast<char>(std::tolower(c));
 		});
 		return text;
 	}
