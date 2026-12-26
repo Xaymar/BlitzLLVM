@@ -61,8 +61,8 @@ static std::vector<vertex3d> make_vertices(uint32_t count) {
 	return out;
 }
 
-static matrix4x4 make_matrix() {
-	matrix4x4 m = {};
+static float32_matrix4x4_t make_matrix() {
+	float32_matrix4x4_t m = {};
 	for (int32_t k = 0; k < 16; k++) {
 		m[k] = number();
 	}
@@ -82,7 +82,7 @@ static bool same_vertices(std::vector<vertex3d> const & a, std::vector<vertex3d>
 
 static void test_vertices(int32_t tier, uint32_t count) {
 	const std::vector<vertex3d> source = make_vertices(count);
-	matrix3x3 r = {};
+	float32_matrix3x3_t r = {};
 	for (int32_t k = 0; k < 9; k++) {
 		r[k] = number();
 	}
@@ -92,7 +92,7 @@ static void test_vertices(int32_t tier, uint32_t count) {
 	kernel_rotate_vertices_with(tier, actual.data(), count, r);
 	check(same_vertices(expected, actual), "rotate_vertices", tier, count);
 
-	const vector3 a = {number(), number(), number()};
+	const float32_vector3_t a = {number(), number(), number()};
 	expected = actual = source;
 	kernel_scale_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, a);
 	kernel_scale_vertices_with(tier, actual.data(), count, a);
@@ -103,9 +103,9 @@ static void test_vertices(int32_t tier, uint32_t count) {
 	kernel_move_vertices_with(tier, actual.data(), count, a);
 	check(same_vertices(expected, actual), "move_vertices", tier, count);
 
-	const vector3 from = {number(), number(), number()};
-	const vector3 scale = {number() + 2.0f, number() - 3.0f, 0.25f};
-	const vector3 to = {number(), number(), number()};
+	const float32_vector3_t from = {number(), number(), number()};
+	const float32_vector3_t scale = {number() + 2.0f, number() - 3.0f, 0.25f};
+	const float32_vector3_t to = {number(), number(), number()};
 	expected = actual = source;
 	kernel_fit_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, from, scale, to);
 	kernel_fit_vertices_with(tier, actual.data(), count, from, scale, to);
@@ -134,23 +134,23 @@ static void test_normal_codes(int32_t tier) {
 		}
 	}
 	const uint32_t count = static_cast<uint32_t>(source.size());
-	matrix3x3 identity = {};
-	matrix3x3 turn = {};
+	float32_matrix3x3_t identity = {};
+	float32_matrix3x3_t turn = {};
 	identity[0] = identity[4] = identity[8] = 1.0f;
 	for (int32_t k = 0; k < 9; k++) {
 		turn[k] = number();
 	}
-	for (matrix3x3 const & r : {identity, turn}) {
+	for (float32_matrix3x3_t const & r : {identity, turn}) {
 		std::vector<vertex3d> expected = source;
 		std::vector<vertex3d> actual = source;
 		kernel_rotate_vertices_with(BB_KERNEL_SCALAR, expected.data(), count, r);
 		kernel_rotate_vertices_with(tier, actual.data(), count, r);
 		check(same_vertices(expected, actual), "rotate_vertices (normal codes)", tier, count);
 	}
-	for (vector3 scale : {
-			 vector3{     1,    1,      1},
-             vector3{    -2, 0.5f,      3},
-             vector3{1e-20f,    1, -1e20f}
+	for (float32_vector3_t scale : {
+			 float32_vector3_t{     1,    1,      1},
+             float32_vector3_t{    -2, 0.5f,      3},
+             float32_vector3_t{1e-20f,    1, -1e20f}
 	}) {
 		std::vector<vertex3d> expected = source;
 		std::vector<vertex3d> actual = source;
@@ -200,13 +200,13 @@ static void test_smooth_normals(int32_t tier, uint32_t count) {
 
 static void test_skin(int32_t tier, uint32_t count) {
 	const uint32_t bone_count = 1 + next() % 40;
-	std::vector<matrix4x4> bones(bone_count);
-	for (matrix4x4& m : bones) {
+	std::vector<float32_matrix4x4_t> bones(bone_count);
+	for (float32_matrix4x4_t& m : bones) {
 		m = make_matrix();
 	}
-	const matrix4x4 unbound = make_matrix();
-	std::vector<vector3> position(count);
-	std::vector<vector3> normal(count);
+	const float32_matrix4x4_t unbound = make_matrix();
+	std::vector<float32_vector3_t> position(count);
+	std::vector<float32_vector3_t> normal(count);
 	std::vector<uint32_t> start(count + 1);
 	std::vector<int32_t> bone;
 	std::vector<float> weight;
@@ -238,20 +238,20 @@ static void test_skin(int32_t tier, uint32_t count) {
 		job.count = count;
 		kernel_skin_with(run ? tier : BB_KERNEL_SCALAR, job);
 	}
-	check(same_vertices(expected, actual) && std::memcmp(&jobs[0].box_lo, &jobs[1].box_lo, sizeof(vector3)) == 0 && std::memcmp(&jobs[0].box_hi, &jobs[1].box_hi, sizeof(vector3)) == 0, "skin", tier, count);
+	check(same_vertices(expected, actual) && std::memcmp(&jobs[0].box_lo, &jobs[1].box_lo, sizeof(float32_vector3_t)) == 0 && std::memcmp(&jobs[0].box_hi, &jobs[1].box_hi, sizeof(float32_vector3_t)) == 0, "skin", tier, count);
 }
 
 static void test_matrices(int32_t tier, uint32_t count) {
-	const matrix4x4 left = make_matrix();
-	std::vector<matrix4x4> right(count);
-	std::vector<matrix4x4> expected(count);
-	std::vector<matrix4x4> actual(count);
-	for (matrix4x4& m : right) {
+	const float32_matrix4x4_t left = make_matrix();
+	std::vector<float32_matrix4x4_t> right(count);
+	std::vector<float32_matrix4x4_t> expected(count);
+	std::vector<float32_matrix4x4_t> actual(count);
+	for (float32_matrix4x4_t& m : right) {
 		m = make_matrix();
 	}
 	kernel_multiply_matrices_with(BB_KERNEL_SCALAR, expected.data(), left, right.data(), count);
 	kernel_multiply_matrices_with(tier, actual.data(), left, right.data(), count);
-	check(count == 0 || std::memcmp(expected.data(), actual.data(), count * sizeof(matrix4x4)) == 0, "multiply_matrices", tier, count);
+	check(count == 0 || std::memcmp(expected.data(), actual.data(), count * sizeof(float32_matrix4x4_t)) == 0, "multiply_matrices", tier, count);
 }
 
 int main() {

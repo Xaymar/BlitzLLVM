@@ -19,7 +19,7 @@
 namespace blitzllvm::runtime {
 	// The same as length_normalize (scene/transforms.cpp), here so that it is inlined into every tier.
 	[[gnu::always_inline]]
-	static inline void normalize_inline(vector3& v) {
+	static inline void normalize_inline(float32_vector3_t& v) {
 		float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (len > 1e-12f) {
 			v[0] /= len;
@@ -29,22 +29,22 @@ namespace blitzllvm::runtime {
 	}
 
 	BB_KERNEL_BODY void skin_body(skin_job* job) {
-		vector3 box_lo = {1e30f, 1e30f, 1e30f};
-		vector3 box_hi = {-1e30f, -1e30f, -1e30f};
+		float32_vector3_t box_lo = {1e30f, 1e30f, 1e30f};
+		float32_vector3_t box_hi = {-1e30f, -1e30f, -1e30f};
 		for (uint32_t v = 0; v < job->count; v++) {
-			vector3 const & p = job->position[v];
-			vector3 const & n3 = job->normal[v];
-			vector3 moved = {0, 0, 0};
-			vector3 moved_normal = {0, 0, 0};
+			float32_vector3_t const & p = job->position[v];
+			float32_vector3_t const & n3 = job->normal[v];
+			float32_vector3_t moved = {0, 0, 0};
+			float32_vector3_t moved_normal = {0, 0, 0};
 			float total = 0;
 			for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
-				matrix4x4 const & m = job->bones[job->bone[w]];
+				float32_matrix4x4_t const & m = job->bones[job->bone[w]];
 				moved += transform_point(m, p) * job->weight[w];
 				moved_normal += transform_direction(m, n3) * job->weight[w];
 				total += job->weight[w];
 			}
-			vector3 local;
-			vector3 local_normal;
+			float32_vector3_t local;
+			float32_vector3_t local_normal;
 			if (total < 1e-6f) {
 				local = transform_point(*job->unbound, p);
 				local_normal = transform_direction(*job->unbound, n3);
@@ -78,8 +78,8 @@ namespace blitzllvm::runtime {
 
 	/** One vertex: its moved position and normal as x, y, z and a lane that is never used. */
 	BB_SIMD_SSE41 void skin_vertex(skin_job const * job, uint32_t v, __m128& position, __m128& normal) {
-		const vector3& p = job->position[v];
-		const vector3& n3 = job->normal[v];
+		const float32_vector3_t& p = job->position[v];
+		const float32_vector3_t& n3 = job->normal[v];
 		const __m128 px = _mm_set1_ps(p[0]);
 		const __m128 py = _mm_set1_ps(p[1]);
 		const __m128 pz = _mm_set1_ps(p[2]);
@@ -123,10 +123,10 @@ namespace blitzllvm::runtime {
 
 	BB_SIMD_SSE41 void skin_finish(skin_job* job, uint32_t v, __m128 lo, __m128 hi) {
 		// The vertices left over, then the box of both parts in the order of the vertices (all of these come after the ones above).
-		vector3 box_lo;
-		vector3 box_hi;
-		blitzllvm::types::vector4 l;
-		blitzllvm::types::vector4 h;
+		float32_vector3_t box_lo;
+		float32_vector3_t box_hi;
+		blitzllvm::types::float32_vector4_t l;
+		blitzllvm::types::float32_vector4_t h;
 		_mm_store_ps(l.data(), lo);
 		_mm_store_ps(h.data(), hi);
 		skin_job rest = *job;
@@ -202,8 +202,8 @@ namespace blitzllvm::runtime {
 	// NEON (#988): skin_sse41 with arm64 registers; the sums one vertex per register, the encoding four at a time.
 	[[gnu::always_inline]]
 	static inline void skin_vertex_neon(skin_job const * job, uint32_t v, float32x4_t& position, float32x4_t& normal) {
-		const vector3& p = job->position[v];
-		const vector3& n3 = job->normal[v];
+		const float32_vector3_t& p = job->position[v];
+		const float32_vector3_t& n3 = job->normal[v];
 		float32x4_t moved = vdupq_n_f32(0.0f);
 		float32x4_t moved_normal = vdupq_n_f32(0.0f);
 		float total = 0;
@@ -235,7 +235,7 @@ namespace blitzllvm::runtime {
 	}
 
 	static void skin_neon(skin_job* job) {
-		vector3 box_lo = {1e30f, 1e30f, 1e30f}, box_hi = {-1e30f, -1e30f, -1e30f};
+		float32_vector3_t box_lo = {1e30f, 1e30f, 1e30f}, box_hi = {-1e30f, -1e30f, -1e30f};
 		uint32x4_t lo = vreinterpretq_u32_f32(vdupq_n_f32(1e30f));
 		uint32x4_t hi = vreinterpretq_u32_f32(vdupq_n_f32(-1e30f));
 		uint32_t v = 0;
@@ -281,14 +281,14 @@ namespace blitzllvm::runtime {
 	static const blitzllvm::runtime::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
-	BB_KERNEL_BODY void multiply_matrices_body(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
-		const matrix4x4 l = *left;
+	BB_KERNEL_BODY void multiply_matrices_body(float32_matrix4x4_t* out, float32_matrix4x4_t const * left, const float32_matrix4x4_t* right, uint32_t count) {
+		const float32_matrix4x4_t l = *left;
 		for (uint32_t i = 0; i < count; i++) {
 			out[i] = l * right[i];
 		}
 	}
 
-	static void multiply_matrices_scalar(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
+	static void multiply_matrices_scalar(float32_matrix4x4_t* out, float32_matrix4x4_t const * left, const float32_matrix4x4_t* right, uint32_t count) {
 		multiply_matrices_body(out, left, right, count);
 	}
 #if BB_KERNEL_TARGETS
@@ -297,7 +297,7 @@ namespace blitzllvm::runtime {
 	// whole matrix, with the numbers of r spread over each 128-bit lane by an in-lane permute. An SSE4.1 version, one column at a time,
 	// was no faster than scalar (container) and is left out. The compiler-built versions of #973 measured on Areldir,
 	// anim/skin-bones256 (with skinning): AVX -4.6% against SSE4.1, AVX2 -6.1% against scalar; AVX-512 -0.7%.
-	BB_KERNEL_TARGET_AVX static void multiply_matrices_avx(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
+	BB_KERNEL_TARGET_AVX static void multiply_matrices_avx(float32_matrix4x4_t* out, float32_matrix4x4_t const * left, const float32_matrix4x4_t* right, uint32_t count) {
 		const float* l = left->values.data();
 		const __m256 l0 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l));
 		const __m256 l1 = _mm256_broadcast_ps(reinterpret_cast<const __m128*>(l + 4));
@@ -319,7 +319,7 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	BB_KERNEL_TARGET_AVX512 static void multiply_matrices_avx512(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
+	BB_KERNEL_TARGET_AVX512 static void multiply_matrices_avx512(float32_matrix4x4_t* out, float32_matrix4x4_t const * left, const float32_matrix4x4_t* right, uint32_t count) {
 		const float* l = left->values.data();
 		const __m512 l0 = _mm512_broadcast_f32x4(_mm_load_ps(l));
 		const __m512 l1 = _mm512_broadcast_f32x4(_mm_load_ps(l + 4));
@@ -337,11 +337,11 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
+	static const blitzllvm::runtime::kernel<void(float32_matrix4x4_t*, float32_matrix4x4_t const *, const float32_matrix4x4_t*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): one column of r per register, each number of it taken by lane (vmulq_laneq_f32 then vaddq_f32, never vmlaq_f32 or
 	// vfmaq_laneq_f32, which fuse on arm64), in the same order as operator*.
-	static void multiply_matrices_neon(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
+	static void multiply_matrices_neon(float32_matrix4x4_t* out, float32_matrix4x4_t const * left, const float32_matrix4x4_t* right, uint32_t count) {
 		const float* l = left->values.data();
 		const float32x4_t l0 = vld1q_f32(l);
 		const float32x4_t l1 = vld1q_f32(l + 4);
@@ -362,18 +362,18 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &multiply_matrices_neon);
+	static const blitzllvm::runtime::kernel<void(float32_matrix4x4_t*, float32_matrix4x4_t const *, const float32_matrix4x4_t*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &multiply_matrices_neon);
 #else
-	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(float32_matrix4x4_t*, float32_matrix4x4_t const *, const float32_matrix4x4_t*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
-	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
-		const matrix3x3 r = *matrix;
+	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
+		const float32_matrix3x3_t r = *matrix;
 		for (uint32_t v = 0; v < count; v++) {
 			vertex3d& vert = vertices[v];
-			vector3 p = {vert.x, vert.y, vert.z};
-			vector3 n;
-			vector3 turned;
+			float32_vector3_t p = {vert.x, vert.y, vert.z};
+			float32_vector3_t n;
+			float32_vector3_t turned;
 			vert.get_normal(n.data());
 			for (uint32_t row = 0; row < 3; row++) {
 				(&vert.x)[row] = r[0 + row] * p[0] + r[3 + row] * p[1] + r[6 + row] * p[2];
@@ -383,14 +383,14 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	static void rotate_vertices_scalar(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
+	static void rotate_vertices_scalar(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
 		rotate_vertices_body(vertices, count, matrix);
 	}
 #if BB_KERNEL_TARGETS
 	// Written by hand (#988): four or eight vertices at a time, one register per field, the rest by the scalar body. The compiler-built
 	// versions of #973 measured on Areldir, mesh/rotatemesh-grid64: SSE4.1 -6.1%, AVX2 -8.8%; AVX-512 +4.6% slower.
-	BB_KERNEL_TARGET_SSE41 static void rotate_vertices_sse41(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
-		const matrix3x3 r = *matrix;
+	BB_KERNEL_TARGET_SSE41 static void rotate_vertices_sse41(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
+		const float32_matrix3x3_t r = *matrix;
 		std::array<__m128, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm_set1_ps(r[k]);
@@ -413,8 +413,8 @@ namespace blitzllvm::runtime {
 		rotate_vertices_body(vertices + v, count - v, matrix);
 	}
 
-	BB_KERNEL_TARGET_AVX2 static void rotate_vertices_avx2(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
-		const matrix3x3 r = *matrix;
+	BB_KERNEL_TARGET_AVX2 static void rotate_vertices_avx2(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
+		const float32_matrix3x3_t r = *matrix;
 		std::array<__m256, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm256_set1_ps(r[k]);
@@ -437,8 +437,8 @@ namespace blitzllvm::runtime {
 		rotate_vertices_body(vertices + v, count - v, matrix);
 	}
 
-	BB_KERNEL_TARGET_AVX512 static void rotate_vertices_avx512(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
-		const matrix3x3 r = *matrix;
+	BB_KERNEL_TARGET_AVX512 static void rotate_vertices_avx512(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
+		const float32_matrix3x3_t r = *matrix;
 		std::array<__m512, 9> m;
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = _mm512_set1_ps(r[k]);
@@ -461,11 +461,11 @@ namespace blitzllvm::runtime {
 		rotate_vertices_avx2(vertices + v, count - v, matrix);
 	}
 
-	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, float32_matrix3x3_t const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): rotate_vertices_sse41 with arm64 registers.
-	static void rotate_vertices_neon(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
-		const matrix3x3 r = *matrix;
+	static void rotate_vertices_neon(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const * matrix) {
+		const float32_matrix3x3_t r = *matrix;
 		float32x4_t m[9];
 		for (uint32_t k = 0; k < 9; k++) {
 			m[k] = vdupq_n_f32(r[k]);
@@ -488,9 +488,9 @@ namespace blitzllvm::runtime {
 		rotate_vertices_body(vertices + v, count - v, matrix);
 	}
 
-	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &rotate_vertices_neon);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, float32_matrix3x3_t const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &rotate_vertices_neon);
 #else
-	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, float32_matrix3x3_t const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale) {
@@ -530,7 +530,7 @@ namespace blitzllvm::runtime {
 				p[k] = (p[k] - from[k]) * scale[k] + to[k];
 			}
 			// A normal turns by the inverse of how the mesh is stretched.
-			vector3 n;
+			float32_vector3_t n;
 			vert.get_normal(n.data());
 			n[0] /= scale[0];
 			n[1] /= scale[1];
@@ -698,9 +698,9 @@ namespace blitzllvm::runtime {
 			vertex3d& a = vertices[indices[i]];
 			vertex3d& b = vertices[indices[i + 1]];
 			vertex3d& c = vertices[indices[i + 2]];
-			vector3 e1 = {b.x - a.x, b.y - a.y, b.z - a.z};
-			vector3 e2 = {c.x - a.x, c.y - a.y, c.z - a.z};
-			vector3 n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
+			float32_vector3_t e1 = {b.x - a.x, b.y - a.y, b.z - a.z};
+			float32_vector3_t e2 = {c.x - a.x, c.y - a.y, c.z - a.z};
+			float32_vector3_t n = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
 			float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 			if (length <= 0.000001f) {
 				continue;
@@ -715,7 +715,7 @@ namespace blitzllvm::runtime {
 		}
 		for (uint32_t i = 0; i < job->count; i++) {
 			vertex3d& v = vertices[i];
-			vector3 n = {0, 0, 0};
+			float32_vector3_t n = {0, 0, 0};
 			if (hit[group[i]]) {
 				const float* sum = sums + static_cast<size_t>(group[i]) * 3;
 				n[0] = sum[0];
@@ -770,7 +770,7 @@ namespace blitzllvm::runtime {
 	static inline void smooth_normals_finish(smooth_normals_job const * job, uint32_t first) {
 		for (uint32_t i = first; i < job->count; i++) {
 			vertex3d& v = job->vertices[i];
-			vector3 n = {0, 0, 0};
+			float32_vector3_t n = {0, 0, 0};
 			if (job->hit[job->group[i]]) {
 				const float* sum = job->sums + static_cast<size_t>(job->group[i]) * 3;
 				n[0] = sum[0];
@@ -949,43 +949,43 @@ namespace blitzllvm::runtime {
 		skin_kernel.with(tier)(&job);
 	}
 
-	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count) {
+	void kernel_multiply_matrices(float32_matrix4x4_t* out, float32_matrix4x4_t const & left, const float32_matrix4x4_t* right, uint32_t count) {
 		multiply_matrices_kernel.best()(out, &left, right, count);
 	}
 
-	void kernel_multiply_matrices_with(int32_t tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count) {
+	void kernel_multiply_matrices_with(int32_t tier, float32_matrix4x4_t* out, float32_matrix4x4_t const & left, const float32_matrix4x4_t* right, uint32_t count) {
 		multiply_matrices_kernel.with(tier)(out, &left, right, count);
 	}
 
-	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const & r) {
+	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const & r) {
 		rotate_vertices_kernel.best()(vertices, count, &r);
 	}
 
-	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r) {
+	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_matrix3x3_t const & r) {
 		rotate_vertices_kernel.with(tier)(vertices, count, &r);
 	}
 
-	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale) {
+	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t scale) {
 		scale_vertices_kernel.best()(vertices, count, scale.data());
 	}
 
-	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 scale) {
+	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t scale) {
 		scale_vertices_kernel.with(tier)(vertices, count, scale.data());
 	}
 
-	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move) {
+	void kernel_move_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t move) {
 		move_vertices_kernel.best()(vertices, count, move.data());
 	}
 
-	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 move) {
+	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t move) {
 		move_vertices_kernel.with(tier)(vertices, count, move.data());
 	}
 
-	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to) {
+	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t from, float32_vector3_t scale, float32_vector3_t to) {
 		fit_vertices_kernel.best()(vertices, count, from.data(), scale.data(), to.data());
 	}
 
-	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to) {
+	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t from, float32_vector3_t scale, float32_vector3_t to) {
 		fit_vertices_kernel.with(tier)(vertices, count, from.data(), scale.data(), to.data());
 	}
 

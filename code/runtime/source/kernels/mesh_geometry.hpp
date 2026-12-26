@@ -19,39 +19,39 @@
 namespace blitzllvm::runtime {
 	/** Moves the vertices of a skinned surface to where its bones are (scene/animation.cpp, apply_pose). */
 	struct skin_job {
-		const vector3* position; // The bind pose in the space of the model, one per vertex.
-		const vector3* normal;
+		const float32_vector3_t* position; // The bind pose in the space of the model, one per vertex.
+		const float32_vector3_t* normal;
 		const uint32_t* start; // Where the weights of a vertex start, one more than there are vertices.
 		const int32_t* bone; // Per weight: which of bones.
 		const float* weight;
-		const matrix4x4* bones; // From the bind pose into the space of the mesh, per bone.
-		const matrix4x4* unbound; // For vertices without weight: from the space of the model into that of the mesh.
+		const float32_matrix4x4_t* bones; // From the bind pose into the space of the mesh, per bone.
+		const float32_matrix4x4_t* unbound; // For vertices without weight: from the space of the model into that of the mesh.
 		vertex3d* out;
 		uint32_t count;
-		vector3 box_lo; // Set to the box around the moved vertices.
-		vector3 box_hi;
+		float32_vector3_t box_lo; // Set to the box around the moved vertices.
+		float32_vector3_t box_hi;
 	};
 
 	void kernel_skin(skin_job& job);
 	void kernel_skin_with(int32_t tier, skin_job& job);
 
 	/** out[i] = left * right[i], for count matrices. */
-	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
-	void kernel_multiply_matrices_with(int32_t tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
+	void kernel_multiply_matrices(float32_matrix4x4_t* out, float32_matrix4x4_t const & left, const float32_matrix4x4_t* right, uint32_t count);
+	void kernel_multiply_matrices_with(int32_t tier, float32_matrix4x4_t* out, float32_matrix4x4_t const & left, const float32_matrix4x4_t* right, uint32_t count);
 
 	/** RotateMesh: turns the positions and the normals of count vertices by r. */
-	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const & r);
-	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r);
+	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, float32_matrix3x3_t const & r);
+	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_matrix3x3_t const & r);
 
 	/** ScaleMesh: multiplies the positions by scale. PositionMesh: adds move. Normals are left as they are, as in the original. */
-	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale);
-	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 scale);
-	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move);
-	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 move);
+	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t scale);
+	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t scale);
+	void kernel_move_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t move);
+	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t move);
 
 	/** FitMesh: position = (position - from) * scale + to, and the normal divided by scale and normalized again. */
-	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
-	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
+	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, float32_vector3_t from, float32_vector3_t scale, float32_vector3_t to);
+	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, float32_vector3_t from, float32_vector3_t scale, float32_vector3_t to);
 
 	/**
 	 * UpdateNormals after the vertices are grouped by position (group[v], groups of them): adds the unit normal of every triangle to the
