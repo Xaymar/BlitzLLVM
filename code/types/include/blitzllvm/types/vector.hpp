@@ -10,8 +10,8 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The vector types that the runtime and the libraries share (code/types): blitzllvm::types::vector2, vector3 and vector4,
-// with the Floats of a program's FloatVector2/3/4, and double_vector3/4. They replace the float[3] arrays, the loose
+// The vector types that the runtime and the libraries share (code/types): blitzllvm::types::float32_vector2_t, float32_vector3_t and float32_vector4_t,
+// with the Floats of a program's FloatVector2/3/4, and float64_vector3_t/4. They replace the float[3] arrays, the loose
 // x, y, z triples and the vec3 struct of the collision code (docs/Source-Cleanup.md, rule 13).
 #pragma once
 
@@ -25,9 +25,9 @@ namespace blitzllvm::types {
 	// four at once and give the same bits as four single operations, because each lane is the same IEEE operation (the
 	// runtime is built with -ffp-contract=off, so no lane turns into a fused multiply-add either).
 	//
-	// vector4 and matrix4x4 are stored as float4 (16 bytes, aligned to 16), so a value is one aligned load and can stay in
+	// float32_vector4_t and float32_matrix4x4_t are stored as float4 (16 bytes, aligned to 16), so a value is one aligned load and can stay in
 	// a register; a 64-byte matrix also never straddles two cache lines more than it has to. The narrower types and
-	// matrix3x3 keep plain floats, aligned like a float, so they can stand in for float[N] arrays: their functions load
+	// float32_matrix3x3_t keep plain floats, aligned like a float, so they can stand in for float[N] arrays: their functions load
 	// the floats into a float4 with memcpy (one unaligned load), work on it and store the lanes that belong to them.
 	// Lanes that are not part of the value hold 0 or whatever came along: they are computed but never stored.
 	typedef float float4 __attribute__((vector_size(16)));
@@ -66,7 +66,7 @@ namespace blitzllvm::types {
 
 	// The storage is exactly two, three or four floats in a row, aligned like a float, so a vector can take the place of a
 	// float[N] member without moving anything around it (the layout of hot structures is decided by measuring, rule 21).
-	// Like a float[N], a vector that is declared without a value is not set to anything: `vector3 v = {};` and `vector3()`
+	// Like a float[N], a vector that is declared without a value is not set to anything: `float32_vector3_t v = {};` and `float32_vector3_t()`
 	// are all 0. data() gives the floats to code that still takes a float pointer.
 	//
 	// Every function is always inlined, like those of blitzllvm/types/matrix.hpp: the compiler is not left to decide, and data()
@@ -74,12 +74,12 @@ namespace blitzllvm::types {
 	//
 	// The operators work on each component, like + - * / of vectors in a program (vector * vector is not the dot product).
 	// Each one is written out the way the code did by hand, in the same order, so results stay the same to the bit.
-	struct vector2 {
+	struct float32_vector2_t {
 		float x;
 		float y;
 
 		[[gnu::always_inline]]
-		static vector2 from(const float* v) {
+		static float32_vector2_t from(const float* v) {
 			return {v[0], v[1]};
 		}
 
@@ -104,13 +104,13 @@ namespace blitzllvm::types {
 		}
 	};
 
-	struct vector3 {
+	struct float32_vector3_t {
 		float x;
 		float y;
 		float z;
 
 		[[gnu::always_inline]]
-		static vector3 from(const float* v) {
+		static float32_vector3_t from(const float* v) {
 			return {v[0], v[1], v[2]};
 		}
 
@@ -136,8 +136,8 @@ namespace blitzllvm::types {
 	};
 
 	// The floats share their storage with a float4 (a union, which GCC and clang define for reading one member after
-	// writing the other), so the operators work on `v` directly. `vector4 v = { 1, 2, 3, 4 };` still sets x, y, z and w.
-	struct alignas(16) vector4 {
+	// writing the other), so the operators work on `v` directly. `float32_vector4_t v = { 1, 2, 3, 4 };` still sets x, y, z and w.
+	struct alignas(16) float32_vector4_t {
 		union {
 			struct {
 				float x;
@@ -150,7 +150,7 @@ namespace blitzllvm::types {
 		};
 
 		[[gnu::always_inline]]
-		static vector4 from(const float* p) {
+		static float32_vector4_t from(const float* p) {
 			return {p[0], p[1], p[2], p[3]};
 		}
 
@@ -175,18 +175,18 @@ namespace blitzllvm::types {
 		}
 	};
 
-	static_assert(sizeof(vector2) == 2 * sizeof(float) && alignof(vector2) == alignof(float));
-	static_assert(sizeof(vector3) == 3 * sizeof(float) && alignof(vector3) == alignof(float));
-	static_assert(sizeof(vector4) == 4 * sizeof(float) && alignof(vector4) == 16);
-	static_assert(std::is_standard_layout_v<vector4> && std::is_trivial_v<vector4>);
-	static_assert(std::is_standard_layout_v<vector3> && std::is_trivial_v<vector3>);
-	static_assert(offsetof(vector3, y) == sizeof(float) && offsetof(vector3, z) == 2 * sizeof(float));
-	static_assert(offsetof(vector4, w) == 3 * sizeof(float));
+	static_assert(sizeof(float32_vector2_t) == 2 * sizeof(float) && alignof(float32_vector2_t) == alignof(float));
+	static_assert(sizeof(float32_vector3_t) == 3 * sizeof(float) && alignof(float32_vector3_t) == alignof(float));
+	static_assert(sizeof(float32_vector4_t) == 4 * sizeof(float) && alignof(float32_vector4_t) == 16);
+	static_assert(std::is_standard_layout_v<float32_vector4_t> && std::is_trivial_v<float32_vector4_t>);
+	static_assert(std::is_standard_layout_v<float32_vector3_t> && std::is_trivial_v<float32_vector3_t>);
+	static_assert(offsetof(float32_vector3_t, y) == sizeof(float) && offsetof(float32_vector3_t, z) == 2 * sizeof(float));
+	static_assert(offsetof(float32_vector4_t, w) == 3 * sizeof(float));
 
 	// Three and four doubles, for what needs more than a float can hold: the camera relative positions and planes of the
-	// renderer, and statistics of colors. Like vector3 they are plain numbers in a row, aligned like a double, and have
+	// renderer, and statistics of colors. Like float32_vector3_t they are plain numbers in a row, aligned like a double, and have
 	// only data() and [], as their code works on each number by hand.
-	struct double_vector3 {
+	struct float64_vector3_t {
 		double x;
 		double y;
 		double z;
@@ -212,7 +212,7 @@ namespace blitzllvm::types {
 		}
 	};
 
-	struct double_vector4 {
+	struct float64_vector4_t {
 		double x;
 		double y;
 		double z;
@@ -239,175 +239,175 @@ namespace blitzllvm::types {
 		}
 	};
 
-	static_assert(sizeof(double_vector3) == 3 * sizeof(double) && alignof(double_vector3) == alignof(double));
-	static_assert(sizeof(double_vector4) == 4 * sizeof(double) && alignof(double_vector4) == alignof(double));
-	static_assert(std::is_standard_layout_v<double_vector3> && std::is_trivial_v<double_vector3>);
-	static_assert(std::is_standard_layout_v<double_vector4> && std::is_trivial_v<double_vector4>);
+	static_assert(sizeof(float64_vector3_t) == 3 * sizeof(double) && alignof(float64_vector3_t) == alignof(double));
+	static_assert(sizeof(float64_vector4_t) == 4 * sizeof(double) && alignof(float64_vector4_t) == alignof(double));
+	static_assert(std::is_standard_layout_v<float64_vector3_t> && std::is_trivial_v<float64_vector3_t>);
+	static_assert(std::is_standard_layout_v<float64_vector4_t> && std::is_trivial_v<float64_vector4_t>);
 
-	// vector2
+	// float32_vector2_t
 	[[gnu::always_inline]]
-	inline vector2 operator+(vector2 a, vector2 b) {
+	inline float32_vector2_t operator+(float32_vector2_t a, float32_vector2_t b) {
 		return {a.x + b.x, a.y + b.y};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator-(vector2 a, vector2 b) {
+	inline float32_vector2_t operator-(float32_vector2_t a, float32_vector2_t b) {
 		return {a.x - b.x, a.y - b.y};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator*(vector2 a, vector2 b) {
+	inline float32_vector2_t operator*(float32_vector2_t a, float32_vector2_t b) {
 		return {a.x * b.x, a.y * b.y};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator/(vector2 a, vector2 b) {
+	inline float32_vector2_t operator/(float32_vector2_t a, float32_vector2_t b) {
 		return {a.x / b.x, a.y / b.y};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator*(vector2 a, float s) {
+	inline float32_vector2_t operator*(float32_vector2_t a, float s) {
 		return {a.x * s, a.y * s};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator*(float s, vector2 a) {
+	inline float32_vector2_t operator*(float s, float32_vector2_t a) {
 		return {s * a.x, s * a.y};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator/(vector2 a, float s) {
+	inline float32_vector2_t operator/(float32_vector2_t a, float s) {
 		return {a.x / s, a.y / s};
 	}
 
 	[[gnu::always_inline]]
-	inline vector2 operator-(vector2 a) {
+	inline float32_vector2_t operator-(float32_vector2_t a) {
 		return {-a.x, -a.y};
 	}
 
 	[[gnu::always_inline]]
-	inline float dot(vector2 a, vector2 b) {
+	inline float dot(float32_vector2_t a, float32_vector2_t b) {
 		return a.x * b.x + a.y * b.y;
 	}
 
-	// vector3
+	// float32_vector3_t
 	[[gnu::always_inline]]
-	inline vector3 operator+(vector3 a, vector3 b) {
+	inline float32_vector3_t operator+(float32_vector3_t a, float32_vector3_t b) {
 		return {a.x + b.x, a.y + b.y, a.z + b.z};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator-(vector3 a, vector3 b) {
+	inline float32_vector3_t operator-(float32_vector3_t a, float32_vector3_t b) {
 		return {a.x - b.x, a.y - b.y, a.z - b.z};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator*(vector3 a, vector3 b) {
+	inline float32_vector3_t operator*(float32_vector3_t a, float32_vector3_t b) {
 		return {a.x * b.x, a.y * b.y, a.z * b.z};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator/(vector3 a, vector3 b) {
+	inline float32_vector3_t operator/(float32_vector3_t a, float32_vector3_t b) {
 		return {a.x / b.x, a.y / b.y, a.z / b.z};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator*(vector3 a, float s) {
+	inline float32_vector3_t operator*(float32_vector3_t a, float s) {
 		return {a.x * s, a.y * s, a.z * s};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator*(float s, vector3 a) {
+	inline float32_vector3_t operator*(float s, float32_vector3_t a) {
 		return {s * a.x, s * a.y, s * a.z};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator/(vector3 a, float s) {
+	inline float32_vector3_t operator/(float32_vector3_t a, float s) {
 		return {a.x / s, a.y / s, a.z / s};
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator-(vector3 a) {
+	inline float32_vector3_t operator-(float32_vector3_t a) {
 		return {-a.x, -a.y, -a.z};
 	}
 
 	[[gnu::always_inline]]
-	inline float dot(vector3 a, vector3 b) {
+	inline float dot(float32_vector3_t a, float32_vector3_t b) {
 		return a.x * b.x + a.y * b.y + a.z * b.z;
 	}
 
-	// The vector3 operators stay one number at a time: loading 12 bytes into a register and storing 3 lanes back costs
+	// The float32_vector3_t operators stay one number at a time: loading 12 bytes into a register and storing 3 lanes back costs
 	// more than clang's own vectorization of them (+12 to +19% measured), and the shuffles of a SIMD cross product made it
 	// 16% slower on a Ryzen 7940HS.
 	[[gnu::always_inline]]
-	inline vector3 cross(vector3 a, vector3 b) {
+	inline float32_vector3_t cross(float32_vector3_t a, float32_vector3_t b) {
 		return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 	}
 
-	// vector4, in one register. Each lane is the same operation as before, so the results stay the same to the bit.
+	// float32_vector4_t, in one register. Each lane is the same operation as before, so the results stay the same to the bit.
 	[[gnu::always_inline]]
-	inline float4 to_simd(vector4 a) {
+	inline float4 to_simd(float32_vector4_t a) {
 		return a.v;
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 from_simd(float4 v) {
-		vector4 r;
+	inline float32_vector4_t from_simd(float4 v) {
+		float32_vector4_t r;
 		r.v = v;
 		return r;
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator+(vector4 a, vector4 b) {
+	inline float32_vector4_t operator+(float32_vector4_t a, float32_vector4_t b) {
 		return from_simd(to_simd(a) + to_simd(b));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator-(vector4 a, vector4 b) {
+	inline float32_vector4_t operator-(float32_vector4_t a, float32_vector4_t b) {
 		return from_simd(to_simd(a) - to_simd(b));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator*(vector4 a, vector4 b) {
+	inline float32_vector4_t operator*(float32_vector4_t a, float32_vector4_t b) {
 		return from_simd(to_simd(a) * to_simd(b));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator/(vector4 a, vector4 b) {
+	inline float32_vector4_t operator/(float32_vector4_t a, float32_vector4_t b) {
 		return from_simd(to_simd(a) / to_simd(b));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator*(vector4 a, float s) {
+	inline float32_vector4_t operator*(float32_vector4_t a, float s) {
 		return from_simd(to_simd(a) * simd::splat(s));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator*(float s, vector4 a) {
+	inline float32_vector4_t operator*(float s, float32_vector4_t a) {
 		return from_simd(simd::splat(s) * to_simd(a));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator/(vector4 a, float s) {
+	inline float32_vector4_t operator/(float32_vector4_t a, float s) {
 		return from_simd(to_simd(a) / simd::splat(s));
 	}
 
 	[[gnu::always_inline]]
-	inline vector4 operator-(vector4 a) {
+	inline float32_vector4_t operator-(float32_vector4_t a) {
 		return from_simd(-to_simd(a));
 	}
 
 	// The four products at once, then added up in the same order as one number at a time: ((x + y) + z) + w. Since the
 	// floats share their storage with the float4, the scalar form reads it lane by lane and measured 40% slower than this.
 	[[gnu::always_inline]]
-	inline float dot(vector4 a, vector4 b) {
+	inline float dot(float32_vector4_t a, float32_vector4_t b) {
 		float4 p = a.v * b.v;
 		return p[0] + p[1] + p[2] + p[3];
 	}
 
 	// The assignments, for every vector the same.
 	template<typename V>
-	concept any_vector = std::is_same_v<V, vector2> || std::is_same_v<V, vector3> || std::is_same_v<V, vector4>;
+	concept any_vector = std::is_same_v<V, float32_vector2_t> || std::is_same_v<V, float32_vector3_t> || std::is_same_v<V, float32_vector4_t>;
 
 	template<any_vector V>
 	[[gnu::always_inline]]
@@ -466,4 +466,11 @@ namespace blitzllvm::types {
 		float l = length(a);
 		return l > 1e-12f ? a * (1.0f / l) : V();
 	}
+
+	// The old names, only until every area uses the new ones.
+	using vector2 = float32_vector2_t;
+	using vector3 = float32_vector3_t;
+	using vector4 = float32_vector4_t;
+	using double_vector3 = float64_vector3_t;
+	using double_vector4 = float64_vector4_t;
 } // namespace blitzllvm::types
