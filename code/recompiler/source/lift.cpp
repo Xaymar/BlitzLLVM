@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <bit>
 #include <cctype>
+#include <cinttypes>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -669,7 +670,7 @@ namespace blitzllvm::tools::recompiler {
 					} else if (k == 'f') {
 						uint64_t bits = std::bit_cast<uint64_t>(double(float(dv)));
 						char b[40];
-						std::snprintf(b, sizeof(b), "0x%016llX", static_cast<unsigned long long>(bits));
+						std::snprintf(b, sizeof(b), "0x%016" PRIX64, static_cast<uint64_t>(bits));
 						v = b;
 					} else if (k == 's') {
 						v = "null"; // A parameter that BlitzLLVM added to the end (SaveImage's format): the runtime reads no string as an empty one.
@@ -1493,7 +1494,7 @@ namespace blitzllvm::tools::recompiler {
 		std::string emitter::fp_constant(double v) {
 			uint64_t bits = std::bit_cast<uint64_t>(v);
 			char b[40];
-			std::snprintf(b, sizeof(b), "0x%016llX", static_cast<unsigned long long>(bits));
+			std::snprintf(b, sizeof(b), "0x%016" PRIX64, static_cast<uint64_t>(bits));
 			return b;
 		}
 
