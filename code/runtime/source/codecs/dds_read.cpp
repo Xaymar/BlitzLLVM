@@ -17,6 +17,7 @@
 // kept with their blocks, for textures that use mip maps.
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -47,7 +48,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	struct format {
 		block_format type = block_format::none;
 		uint32_t bits = 0; // Bits per pixel, for masks.
-		uint32_t mask[4] = {0, 0, 0, 0}; // Red, green, blue, alpha.
+		std::array<uint32_t, 4> mask = {0, 0, 0, 0}; // Red, green, blue, alpha.
 		bool luminance = false;
 		bool alpha_only = false;
 	};
@@ -95,15 +96,15 @@ namespace blitzllvm::runtime::gfx::dds_read {
 
 	// The 16 values of a BC4 block, which is the alpha of a DXT5 block.
 	static void decode_bc4_block(const uint8_t* src, uint8_t* out) {
-		uint8_t v[8];
+		std::array<uint8_t, 8> v;
 		v[0] = src[0];
 		v[1] = src[1];
 		if (v[0] > v[1]) {
-			for (int32_t i = 1; i < 7; i++) {
+			for (uint32_t i = 1; i < 7; i++) {
 				v[i + 1] = static_cast<uint8_t>(((7 - i) * v[0] + i * v[1]) / 7);
 			}
 		} else {
-			for (int32_t i = 1; i < 5; i++) {
+			for (uint32_t i = 1; i < 5; i++) {
 				v[i + 1] = static_cast<uint8_t>(((5 - i) * v[0] + i * v[1]) / 5);
 			}
 			v[6] = 0;
@@ -119,8 +120,8 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	}
 
 	static void decode_bc1_block(const uint8_t* src, rgba* out, bool& has_alpha) {
-		rgba palette[4];
-		decode_bc1_colors(src, palette, true);
+		std::array<rgba, 4> palette;
+		decode_bc1_colors(src, palette.data(), true);
 		uint32_t bits = read32(src + 4);
 		for (int32_t i = 0; i < 16; i++) {
 			out[i] = palette[(bits >> (2 * i)) & 3];
@@ -132,16 +133,16 @@ namespace blitzllvm::runtime::gfx::dds_read {
 
 	// A BC2 or BC3 block has the colors of a BC1 block, after 8 bytes of alpha.
 	static void decode_bc23_block(const uint8_t* src, rgba* out, bool bc3) {
-		rgba palette[4];
-		decode_bc1_colors(src + 8, palette, false);
+		std::array<rgba, 4> palette;
+		decode_bc1_colors(src + 8, palette.data(), false);
 		uint32_t bits = read32(src + 12);
-		for (int32_t i = 0; i < 16; i++) {
+		for (uint32_t i = 0; i < 16; i++) {
 			out[i] = palette[(bits >> (2 * i)) & 3];
 		}
 		if (bc3) {
-			uint8_t alpha[16];
-			decode_bc4_block(src, alpha);
-			for (int32_t i = 0; i < 16; i++) {
+			std::array<uint8_t, 16> alpha;
+			decode_bc4_block(src, alpha.data());
+			for (uint32_t i = 0; i < 16; i++) {
 				out[i].a = alpha[i];
 			}
 		} else {
@@ -153,20 +154,20 @@ namespace blitzllvm::runtime::gfx::dds_read {
 
 	// BC4 is one channel, which is shown as grey.
 	static void decode_bc4_block_grey(const uint8_t* src, rgba* out) {
-		uint8_t v[16];
-		decode_bc4_block(src, v);
-		for (int32_t i = 0; i < 16; i++) {
+		std::array<uint8_t, 16> v;
+		decode_bc4_block(src, v.data());
+		for (uint32_t i = 0; i < 16; i++) {
 			out[i] = {v[i], v[i], v[i], 255};
 		}
 	}
 
 	// BC5 is two channels, and is used for normal maps: the third channel is rebuilt from the first two.
 	static void decode_bc5_block(const uint8_t* src, rgba* out) {
-		uint8_t x[16];
-		uint8_t y[16];
-		decode_bc4_block(src, x);
-		decode_bc4_block(src + 8, y);
-		for (int32_t i = 0; i < 16; i++) {
+		std::array<uint8_t, 16> x;
+		std::array<uint8_t, 16> y;
+		decode_bc4_block(src, x.data());
+		decode_bc4_block(src + 8, y.data());
+		for (uint32_t i = 0; i < 16; i++) {
 			float nx = static_cast<float>(x[i]) / 127.5f - 1.0f;
 			float ny = static_cast<float>(y[i]) / 127.5f - 1.0f;
 			float nz = 1.0f - nx * nx - ny * ny;
@@ -190,37 +191,39 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		uint8_t index2_bits;
 	};
 
-	static const bc7_mode bc7_modes[8] = {
-		{3, 4, 0, 0, 4, 0, 1, 0, 3, 0},
-        {2, 6, 0, 0, 6, 0, 0, 1, 3, 0},
-        {3, 6, 0, 0, 5, 0, 0, 0, 2, 0},
-        {2, 6, 0, 0, 7, 0, 1, 0, 2, 0},
-        {1, 0, 2, 1, 5, 6, 0, 0, 2, 3},
-        {1, 0, 2, 0, 7, 8, 0, 0, 2, 2},
-        {1, 0, 0, 0, 7, 7, 1, 0, 4, 0},
-        {2, 6, 0, 0, 5, 5, 1, 0, 2, 0},
+	static const std::array<bc7_mode, 8> bc7_modes = {
+		{
+		 {3, 4, 0, 0, 4, 0, 1, 0, 3, 0},
+		 {2, 6, 0, 0, 6, 0, 0, 1, 3, 0},
+		 {3, 6, 0, 0, 5, 0, 0, 0, 2, 0},
+		 {2, 6, 0, 0, 7, 0, 1, 0, 2, 0},
+		 {1, 0, 2, 1, 5, 6, 0, 0, 2, 3},
+		 {1, 0, 2, 0, 7, 8, 0, 0, 2, 2},
+		 {1, 0, 0, 0, 7, 7, 1, 0, 4, 0},
+		 {2, 6, 0, 0, 5, 5, 1, 0, 2, 0},
+		 }
 	};
-	static const uint16_t bc7_subsets2[64] = {
+	static const std::array<uint16_t, 64> bc7_subsets2 = {
 		0xCCCC, 0x8888, 0xEEEE, 0xECC8, 0xC880, 0xFEEC, 0xFEC8, 0xEC80, 0xC800, 0xFFEC, 0xFE80, 0xE800, 0xFFE8, 0xFF00, 0xFFF0, 0xF000, 0xF710, 0x008E, 0x7100, 0x08CE, 0x008C, 0x7310, 0x3100, 0x8CCE, 0x088C, 0x3110, 0x6666, 0x366C, 0x17E8, 0x0FF0, 0x718E, 0x399C, 0xAAAA, 0xF0F0, 0x5A5A, 0x33CC, 0x3C3C, 0x55AA, 0x9696, 0xA55A, 0x73CE, 0x13C8, 0x324C, 0x3BDC, 0x6996, 0xC33C, 0x9966, 0x0660, 0x0272, 0x04E4, 0x4E40, 0x2720, 0xC936, 0x936C, 0x39C6, 0x639C, 0x9336, 0x9CC6, 0x817E, 0xE718, 0xCCF0, 0x0FCC, 0x7744, 0xEE22,
 	};
-	static const uint32_t bc7_subsets3[64] = {
+	static const std::array<uint32_t, 64> bc7_subsets3 = {
 		0xAA685050, 0x6A5A5040, 0x5A5A4200, 0x5450A0A8, 0xA5A50000, 0xA0A05050, 0x5555A0A0, 0x5A5A5050, 0xAA550000, 0xAA555500, 0xAAAA5500, 0x90909090, 0x94949494, 0xA4A4A4A4, 0xA9A59450, 0x2A0A4250, 0xA5945040, 0x0A425054, 0xA5A5A500, 0x55A0A0A0, 0xA8A85454, 0x6A6A4040, 0xA4A45000, 0x1A1A0500, 0x0050A4A4, 0xAAA59090, 0x14696914, 0x69691400, 0xA08585A0, 0xAA821414, 0x50A4A450, 0x6A5A0200, 0xA9A58000, 0x5090A0A8, 0xA8A09050, 0x24242424, 0x00AA5500, 0x24924924, 0x24499224, 0x50A50A50, 0x500AA550, 0xAAAA4444, 0x66660000, 0xA5A0A5A0, 0x50A050A0, 0x69286928, 0x44AAAA44, 0x66666600, 0xAA444444, 0x54A854A8, 0x95809580, 0x96969600, 0xA85454A8, 0x80959580, 0xAA141414, 0x96960000, 0xAAAA1414, 0xA05050A0, 0xA0A5A5A0, 0x96000000, 0x40804080, 0xA9A8A9A8, 0xAAAAAA44, 0x2A4A5254,
 	};
-	static const uint8_t bc7_anchor2[64] = {
+	static const std::array<uint8_t, 64> bc7_anchor2 = {
 		15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8, 2, 2, 8, 8, 2, 2, 15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2, 2, 15, 15, 15, 15, 15, 2, 2, 15,
 	};
-	static const uint8_t bc7_anchor3a[64] = {
+	static const std::array<uint8_t, 64> bc7_anchor3a = {
 		3, 3, 15, 15, 8, 3, 15, 15, 8, 8, 6, 6, 6, 5, 3, 3, 3, 3, 8, 15, 3, 3, 6, 10, 5, 8, 8, 6, 8, 5, 15, 15, 8, 15, 3, 5, 6, 10, 8, 15, 15, 3, 15, 5, 15, 15, 15, 15, 3, 15, 5, 5, 5, 8, 5, 10, 5, 10, 8, 13, 15, 12, 3, 3,
 	};
-	static const uint8_t bc7_anchor3b[64] = {
+	static const std::array<uint8_t, 64> bc7_anchor3b = {
 		15, 8, 8, 3, 15, 15, 3, 8, 15, 15, 15, 15, 15, 15, 15, 8, 15, 8, 15, 3, 15, 8, 15, 8, 3, 15, 6, 10, 15, 15, 10, 8, 15, 3, 15, 10, 10, 8, 9, 10, 6, 15, 8, 15, 3, 6, 6, 8, 15, 3, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 3, 15, 15, 8,
 	};
-	static const uint8_t bc7_weights2[4] = {0, 21, 43, 64};
-	static const uint8_t bc7_weights3[8] = {0, 9, 18, 27, 37, 46, 55, 64};
-	static const uint8_t bc7_weights4[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
+	static const std::array<uint8_t, 4> bc7_weights2 = {0, 21, 43, 64};
+	static const std::array<uint8_t, 8> bc7_weights3 = {0, 9, 18, 27, 37, 46, 55, 64};
+	static const std::array<uint8_t, 16> bc7_weights4 = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
 	static const uint8_t* bc7_weights(int32_t bits) {
-		return (bits == 2) ? bc7_weights2 : (bits == 3) ? bc7_weights3 : bc7_weights4;
+		return (bits == 2) ? bc7_weights2.data() : (bits == 3) ? bc7_weights3.data() : bc7_weights4.data();
 	}
 
 	struct bit_reader {
@@ -237,7 +240,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	};
 
 	static void decode_bc7_block(const uint8_t* src, rgba* out) {
-		int32_t mode = 0;
+		uint32_t mode = 0;
 		while ((mode < 8) && !((src[0] >> mode) & 1)) {
 			mode++;
 		}
@@ -249,26 +252,26 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			return;
 		}
 		const bc7_mode& m = bc7_modes[mode];
-		bit_reader in{src, mode + 1};
+		bit_reader in{src, static_cast<int32_t>(mode) + 1};
 		uint32_t partition = in.read(m.partition_bits);
 		uint32_t rotation = in.read(m.rotation_bits);
 		uint32_t select = in.read(m.index_select_bits);
 
-		int32_t endpoints = m.subsets * 2;
-		uint8_t color[6][4]; // Endpoint, then red, green, blue, alpha.
-		int32_t bits[4] = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
-		for (int32_t channel = 0; channel < 4; channel++) {
-			for (int32_t e = 0; e < endpoints; e++) {
+		uint32_t endpoints = static_cast<uint32_t>(m.subsets) * 2;
+		std::array<std::array<uint8_t, 4>, 6> color; // Endpoint, then red, green, blue, alpha.
+		std::array<int32_t, 4> bits = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
+		for (uint32_t channel = 0; channel < 4; channel++) {
+			for (uint32_t e = 0; e < endpoints; e++) {
 				color[e][channel] = static_cast<uint8_t>(in.read(bits[channel]));
 			}
 		}
-		int32_t pbits = m.endpoint_pbits ? endpoints : (m.shared_pbits ? m.subsets : 0);
-		uint8_t pbit[6] = {0, 0, 0, 0, 0, 0};
-		for (int32_t p = 0; p < pbits; p++) {
+		int32_t pbits = m.endpoint_pbits ? static_cast<int32_t>(endpoints) : (m.shared_pbits ? m.subsets : 0);
+		std::array<uint8_t, 6> pbit = {0, 0, 0, 0, 0, 0};
+		for (uint32_t p = 0; p < static_cast<uint32_t>(pbits); p++) {
 			pbit[p] = static_cast<uint8_t>(in.read(1));
 		}
-		for (int32_t e = 0; e < endpoints; e++) {
-			for (int32_t channel = 0; channel < 4; channel++) {
+		for (uint32_t e = 0; e < endpoints; e++) {
+			for (uint32_t channel = 0; channel < 4; channel++) {
 				int32_t n = bits[channel];
 				if (n == 0) {
 					color[e][channel] = 255;
@@ -305,21 +308,21 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			return false;
 		};
 
-		uint8_t index[16];
-		uint8_t index2[16];
-		for (int32_t i = 0; i < 16; i++) {
-			index[i] = static_cast<uint8_t>(in.read(m.index_bits - (is_anchor(i) ? 1 : 0)));
+		std::array<uint8_t, 16> index;
+		std::array<uint8_t, 16> index2;
+		for (uint32_t i = 0; i < 16; i++) {
+			index[i] = static_cast<uint8_t>(in.read(m.index_bits - (is_anchor(static_cast<int32_t>(i)) ? 1 : 0)));
 		}
 		if (m.index2_bits) {
-			for (int32_t i = 0; i < 16; i++) {
+			for (uint32_t i = 0; i < 16; i++) {
 				index2[i] = static_cast<uint8_t>(in.read(m.index2_bits - (i == 0 ? 1 : 0)));
 			}
 		}
 
-		for (int32_t i = 0; i < 16; i++) {
-			int32_t s = subset_of(i);
-			const uint8_t* a = color[s * 2];
-			const uint8_t* b = color[s * 2 + 1];
+		for (uint32_t i = 0; i < 16; i++) {
+			uint32_t s = static_cast<uint32_t>(subset_of(static_cast<int32_t>(i)));
+			const uint8_t* a = color[s * 2].data();
+			const uint8_t* b = color[s * 2 + 1].data();
 			int32_t ci = index[i];
 			int32_t ai = index[i];
 			int32_t cb = m.index_bits;
@@ -340,8 +343,8 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			}
 			int32_t wc = bc7_weights(cb)[ci];
 			int32_t wa = bc7_weights(ab)[ai];
-			uint8_t px[4];
-			for (int32_t channel = 0; channel < 3; channel++) {
+			std::array<uint8_t, 4> px;
+			for (uint32_t channel = 0; channel < 3; channel++) {
 				px[channel] = static_cast<uint8_t>((a[channel] * (64 - wc) + b[channel] * wc + 32) >> 6);
 			}
 			px[3] = static_cast<uint8_t>((a[3] * (64 - wa) + b[3] * wa + 32) >> 6);
@@ -469,7 +472,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		if (flags & (PF_RGB | PF_LUMINANCE | PF_ALPHA)) {
 			f.type = block_format::none;
 			f.bits = read32(pf + 12);
-			for (int32_t i = 0; i < 4; i++) {
+			for (uint32_t i = 0; i < 4; i++) {
 				f.mask[i] = read32(pf + 16 + 4 * i);
 			}
 			if (!(flags & PF_ALPHAPIXELS)) {
@@ -520,33 +523,33 @@ namespace blitzllvm::runtime::gfx {
 	void decode_blocks(block_format format, int32_t width, int32_t height, const uint8_t* data, uint8_t* out) {
 		size_t per_block = block_bytes(format, 4, 4);
 		bool unused = false;
-		rgba tile[16];
+		std::array<rgba, 16> tile;
 		for (int32_t by = 0; by < (height + 3) / 4; by++) {
 			for (int32_t bx = 0; bx < (width + 3) / 4; bx++) {
 				const uint8_t* src = data + (static_cast<size_t>(by) * static_cast<size_t>((width + 3) / 4) + static_cast<size_t>(bx)) * per_block;
 				switch (format) {
 				case block_format::bc1:
-					decode_bc1_block(src, tile, unused);
+					decode_bc1_block(src, tile.data(), unused);
 					break;
 				case block_format::bc2:
-					decode_bc23_block(src, tile, false);
+					decode_bc23_block(src, tile.data(), false);
 					break;
 				case block_format::bc3:
-					decode_bc23_block(src, tile, true);
+					decode_bc23_block(src, tile.data(), true);
 					break;
 				case block_format::bc4:
-					decode_bc4_block_grey(src, tile);
+					decode_bc4_block_grey(src, tile.data());
 					break;
 				case block_format::bc5:
-					decode_bc5_block(src, tile);
+					decode_bc5_block(src, tile.data());
 					break;
 				default:
-					decode_bc7_block(src, tile);
+					decode_bc7_block(src, tile.data());
 					break;
 				}
-				for (int32_t i = 0; i < 16; i++) {
-					int32_t x = bx * 4 + (i & 3);
-					int32_t y = by * 4 + (i >> 2);
+				for (uint32_t i = 0; i < 16; i++) {
+					int32_t x = bx * 4 + static_cast<int32_t>(i & 3);
+					int32_t y = by * 4 + static_cast<int32_t>(i >> 2);
 					if ((x < width) && (y < height)) {
 						memcpy(out + (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4, &tile[i], 4);
 					}
@@ -653,9 +656,9 @@ namespace blitzllvm::runtime::gfx {
 				return false;
 			}
 			int32_t bytes = static_cast<int32_t>(f.bits / 8);
-			int32_t shift[4];
-			int32_t count[4];
-			for (int32_t c = 0; c < 4; c++) {
+			std::array<int32_t, 4> shift;
+			std::array<int32_t, 4> count;
+			for (uint32_t c = 0; c < 4; c++) {
 				shift[c] = mask_shift(f.mask[c]);
 				count[c] = mask_bits(f.mask[c]);
 			}
@@ -668,7 +671,7 @@ namespace blitzllvm::runtime::gfx {
 						v |= static_cast<uint32_t>(src[i]) << (8 * i);
 					}
 					uint8_t* dst = pixels + (static_cast<size_t>(y) * width + x) * 4;
-					for (int32_t c = 0; c < 4; c++) {
+					for (uint32_t c = 0; c < 4; c++) {
 						if (f.mask[c]) {
 							dst[c] = expand((v & f.mask[c]) >> shift[c], count[c]);
 						} else {
@@ -728,8 +731,8 @@ namespace blitzllvm::runtime::gfx {
 	namespace dds_read {
 		// Whether the bytes are a JPEG XL file: a bare codestream, or one in a container.
 		static bool is_jxl(const uint8_t* data, size_t size) {
-			static const uint8_t container[12] = {0, 0, 0, 12, 'J', 'X', 'L', ' ', 0x0D, 0x0A, 0x87, 0x0A};
-			return ((size >= 2) && (data[0] == 0xFF) && (data[1] == 0x0A)) || ((size >= 12) && !memcmp(data, container, 12));
+			static const std::array<uint8_t, 12> container = {0, 0, 0, 12, 'J', 'X', 'L', ' ', 0x0D, 0x0A, 0x87, 0x0A};
+			return ((size >= 2) && (data[0] == 0xFF) && (data[1] == 0x0A)) || ((size >= 12) && !memcmp(data, container.data(), 12));
 		}
 
 		// Whether a JPEG XL file has an alpha channel, from its basic info: 1 if it has, 0 if not, -1 if libjxl can't say.

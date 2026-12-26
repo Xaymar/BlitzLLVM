@@ -16,6 +16,7 @@
 // It uses the standard quantization and Huffman tables of the JPEG specification (Annex K), and the progressive files are made by spectral selection
 // (the DC coefficients first, then the AC coefficients in bands), which every decoder reads.
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -24,31 +25,31 @@
 namespace blitzllvm::runtime::gfx {
 
 	namespace jpeg_write {
-		static const uint8_t quant_luma[64] = {16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99};
-		static const uint8_t quant_chroma[64] = {17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99};
-		static const uint8_t zigzag[64] = {0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63};
+		static const std::array<uint8_t, 64> quant_luma = {16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99};
+		static const std::array<uint8_t, 64> quant_chroma = {17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99};
+		static const std::array<uint8_t, 64> zigzag = {0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63};
 
 		// The tables of Annex K.3: the number of codes of each length 1 to 16, then the symbols.
-		static const uint8_t dc_luma_bits[16] = {0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0};
-		static const uint8_t dc_chroma_bits[16] = {0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};
-		static const uint8_t dc_values[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
-		static const uint8_t ac_luma_bits[16] = {0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7D};
-		static const uint8_t ac_luma_values[162] = {0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
-		static const uint8_t ac_chroma_bits[16] = {0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77};
-		static const uint8_t ac_chroma_values[162] = {0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33, 0x52, 0xF0, 0x15, 0x62, 0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1, 0x17, 0x18, 0x19, 0x1A, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
+		static const std::array<uint8_t, 16> dc_luma_bits = {0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0};
+		static const std::array<uint8_t, 16> dc_chroma_bits = {0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0};
+		static const std::array<uint8_t, 12> dc_values = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+		static const std::array<uint8_t, 16> ac_luma_bits = {0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7D};
+		static const std::array<uint8_t, 162> ac_luma_values = {0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
+		static const std::array<uint8_t, 16> ac_chroma_bits = {0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77};
+		static const std::array<uint8_t, 162> ac_chroma_values = {0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33, 0x52, 0xF0, 0x15, 0x62, 0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1, 0x17, 0x18, 0x19, 0x1A, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA};
 
 		struct huffman_table {
 			const uint8_t* bits;
 			const uint8_t* values;
 			int32_t count;
-			uint16_t code[256];
-			uint8_t length[256];
+			std::array<uint16_t, 256> code;
+			std::array<uint8_t, 256> length;
 
 			void init(const uint8_t* b, const uint8_t* v, int32_t n) {
 				bits = b;
 				values = v;
 				count = n;
-				memset(length, 0, sizeof(length));
+				memset(length.data(), 0, sizeof(length));
 				int32_t next = 0;
 				int32_t index = 0;
 				for (int32_t len = 1; len <= 16; len++) {
@@ -87,7 +88,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 
 			void symbol(const huffman_table& table, int32_t value) {
-				put(table.code[value], table.length[value]);
+				put(table.code[static_cast<size_t>(value)], table.length[static_cast<size_t>(value)]);
 			}
 
 			// Ends the scan: the last byte is filled up with 1 bits.
@@ -175,11 +176,11 @@ namespace blitzllvm::runtime::gfx {
 		static void forward_dct(const float* in, float* out) {
 			// Made once and thread safe, as images are also saved by the threads that work in the background.
 			static const struct dct_table {
-				float entry[8][8];
+				std::array<std::array<float, 8>, 8> entry;
 
 				dct_table() {
-					for (int32_t u = 0; u < 8; u++) {
-						for (int32_t x = 0; x < 8; x++) {
+					for (uint32_t u = 0; u < 8; u++) {
+						for (uint32_t x = 0; x < 8; x++) {
 							entry[u][x] = static_cast<float>(std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0) * (u == 0 ? std::sqrt(0.125) : 0.5));
 						}
 					}
@@ -187,20 +188,20 @@ namespace blitzllvm::runtime::gfx {
 			} dct;
 
 			const auto& table = dct.entry;
-			float tmp[64];
-			for (int32_t y = 0; y < 8; y++) {
-				for (int32_t u = 0; u < 8; u++) {
+			std::array<float, 64> tmp;
+			for (uint32_t y = 0; y < 8; y++) {
+				for (uint32_t u = 0; u < 8; u++) {
 					float sum = 0;
-					for (int32_t x = 0; x < 8; x++) {
+					for (uint32_t x = 0; x < 8; x++) {
 						sum += in[y * 8 + x] * table[u][x];
 					}
 					tmp[y * 8 + u] = sum;
 				}
 			}
-			for (int32_t u = 0; u < 8; u++) {
-				for (int32_t v = 0; v < 8; v++) {
+			for (uint32_t u = 0; u < 8; u++) {
+				for (uint32_t v = 0; v < 8; v++) {
 					float sum = 0;
-					for (int32_t y = 0; y < 8; y++) {
+					for (uint32_t y = 0; y < 8; y++) {
 						sum += tmp[y * 8 + u] * table[v][y];
 					}
 					out[v * 8 + u] = sum;
@@ -215,8 +216,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 		int32_t quality = options.quality < 1 ? 1 : (options.quality > 100 ? 100 : options.quality);
 		int32_t scale = (quality < 50) ? (5000 / quality) : (200 - quality * 2);
-		uint8_t quant[2][64]; // In zigzag order, for luma and chroma.
-		for (int32_t i = 0; i < 64; i++) {
+		std::array<std::array<uint8_t, 64>, 2> quant; // In zigzag order, for luma and chroma.
+		for (uint32_t i = 0; i < 64; i++) {
 			int32_t l = (jpeg_write::quant_luma[jpeg_write::zigzag[i]] * scale + 50) / 100;
 			int32_t c = (jpeg_write::quant_chroma[jpeg_write::zigzag[i]] * scale + 50) / 100;
 			quant[0][i] = static_cast<uint8_t>(l < 1 ? 1 : (l > 255 ? 255 : l));
@@ -226,12 +227,12 @@ namespace blitzllvm::runtime::gfx {
 		// Luma is sampled h by v times as often as the chroma; 4:4:4 is 1x1, 4:2:2 is 2x1 and 4:2:0 is 2x2.
 		int32_t hmax = (options.subsampling == 444) ? 1 : 2;
 		int32_t vmax = (options.subsampling == 420) ? 2 : 1;
-		jpeg_write::component comps[3];
+		std::array<jpeg_write::component, 3> comps;
 		comps[0].h = hmax;
 		comps[0].v = vmax;
 		int32_t mcux = (width + 8 * hmax - 1) / (8 * hmax);
 		int32_t mcuy = (height + 8 * vmax - 1) / (8 * vmax);
-		for (int32_t c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			comps[c].blocks_w = mcux * comps[c].h;
 			comps[c].blocks_h = mcuy * comps[c].v;
 			int32_t plane_w = (width * comps[c].h + hmax - 1) / hmax;
@@ -244,7 +245,7 @@ namespace blitzllvm::runtime::gfx {
 		// The planes at full resolution with the edge repeated to the padded size, then the chroma is averaged down.
 		int32_t pw = mcux * 8 * hmax;
 		int32_t ph = mcuy * 8 * vmax;
-		std::vector<float> plane[3];
+		std::array<std::vector<float>, 3> plane;
 		for (auto& p : plane) {
 			p.resize(static_cast<size_t>(pw) * static_cast<size_t>(ph));
 		}
@@ -261,29 +262,29 @@ namespace blitzllvm::runtime::gfx {
 				plane[2][i] = 0.5f * r - 0.418688f * g - 0.081312f * b;
 			}
 		}
-		for (int32_t c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			jpeg_write::component& comp = comps[c];
 			int32_t fx = hmax / comp.h;
 			int32_t fy = vmax / comp.v; // How many full resolution samples make one of this component.
 			for (int32_t by = 0; by < comp.blocks_h; by++) {
 				for (int32_t bx = 0; bx < comp.blocks_w; bx++) {
-					float in[64];
-					float coeffs[64];
-					for (int32_t y = 0; y < 8; y++) {
-						for (int32_t x = 0; x < 8; x++) {
+					std::array<float, 64> in;
+					std::array<float, 64> coeffs;
+					for (uint32_t y = 0; y < 8; y++) {
+						for (uint32_t x = 0; x < 8; x++) {
 							float sum = 0;
 							for (int32_t dy = 0; dy < fy; dy++) {
 								for (int32_t dx = 0; dx < fx; dx++) {
-									sum += plane[c][static_cast<size_t>((by * 8 + y) * fy + dy) * static_cast<size_t>(pw) + static_cast<size_t>((bx * 8 + x) * fx + dx)];
+									sum += plane[c][static_cast<size_t>((static_cast<uint32_t>(by) * 8 + y) * static_cast<uint32_t>(fy) + static_cast<uint32_t>(dy)) * static_cast<size_t>(pw) + static_cast<size_t>((static_cast<uint32_t>(bx) * 8 + x) * static_cast<uint32_t>(fx) + static_cast<uint32_t>(dx))];
 								}
 							}
 							in[y * 8 + x] = sum / static_cast<float>(fx * fy);
 						}
 					}
-					jpeg_write::forward_dct(in, coeffs);
+					jpeg_write::forward_dct(in.data(), coeffs.data());
 					int16_t* block = &comp.coefficients[(static_cast<size_t>(by) * static_cast<size_t>(comp.blocks_w) + static_cast<size_t>(bx)) * 64];
-					const uint8_t* q = quant[c ? 1 : 0];
-					for (int32_t i = 0; i < 64; i++) {
+					const uint8_t* q = quant[c ? 1 : 0].data();
+					for (uint32_t i = 0; i < 64; i++) {
 						float v = coeffs[jpeg_write::zigzag[i]] / static_cast<float>(q[i]);
 						block[i] = static_cast<int16_t>(v < 0 ? -static_cast<int32_t>(-v + 0.5f) : static_cast<int32_t>(v + 0.5f));
 					}
@@ -291,31 +292,31 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 
-		jpeg_write::huffman_table dc[2];
-		jpeg_write::huffman_table ac[2];
-		dc[0].init(jpeg_write::dc_luma_bits, jpeg_write::dc_values, 12);
-		dc[1].init(jpeg_write::dc_chroma_bits, jpeg_write::dc_values, 12);
-		ac[0].init(jpeg_write::ac_luma_bits, jpeg_write::ac_luma_values, 162);
-		ac[1].init(jpeg_write::ac_chroma_bits, jpeg_write::ac_chroma_values, 162);
+		std::array<jpeg_write::huffman_table, 2> dc;
+		std::array<jpeg_write::huffman_table, 2> ac;
+		dc[0].init(jpeg_write::dc_luma_bits.data(), jpeg_write::dc_values.data(), 12);
+		dc[1].init(jpeg_write::dc_chroma_bits.data(), jpeg_write::dc_values.data(), 12);
+		ac[0].init(jpeg_write::ac_luma_bits.data(), jpeg_write::ac_luma_values.data(), 162);
+		ac[1].init(jpeg_write::ac_chroma_bits.data(), jpeg_write::ac_chroma_values.data(), 162);
 
 		out.clear();
 		jpeg_write::marker(out, 0xD8);
 		jpeg_write::marker(out, 0xE0); // JFIF.
 		jpeg_write::put16(out, 16);
-		static const uint8_t jfif[] = {'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0};
-		out.insert(out.end(), jfif, jfif + sizeof(jfif));
+		static const auto jfif = std::to_array<uint8_t>({'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0});
+		out.insert(out.end(), jfif.data(), jfif.data() + sizeof(jfif));
 		if (!exif.empty() && (exif.size() + 8 <= 65535)) {
 			jpeg_write::marker(out, 0xE1);
 			jpeg_write::put16(out, static_cast<int32_t>(exif.size() + 8));
-			static const uint8_t header[] = {'E', 'x', 'i', 'f', 0, 0};
-			out.insert(out.end(), header, header + sizeof(header));
+			static const auto header = std::to_array<uint8_t>({'E', 'x', 'i', 'f', 0, 0});
+			out.insert(out.end(), header.data(), header.data() + sizeof(header));
 			out.insert(out.end(), exif.begin(), exif.end());
 		}
-		for (int32_t t = 0; t < 2; t++) {
+		for (uint32_t t = 0; t < 2; t++) {
 			jpeg_write::marker(out, 0xDB);
 			jpeg_write::put16(out, 67);
 			out.push_back(static_cast<uint8_t>(t));
-			out.insert(out.end(), quant[t], quant[t] + 64);
+			out.insert(out.end(), quant[t].data(), quant[t].data() + 64);
 		}
 		jpeg_write::marker(out, options.progressive ? 0xC2 : 0xC0);
 		jpeg_write::put16(out, 17);
@@ -323,7 +324,7 @@ namespace blitzllvm::runtime::gfx {
 		jpeg_write::put16(out, height);
 		jpeg_write::put16(out, width);
 		out.push_back(3);
-		for (int32_t c = 0; c < 3; c++) {
+		for (uint32_t c = 0; c < 3; c++) {
 			out.push_back(static_cast<uint8_t>(c + 1));
 			out.push_back(static_cast<uint8_t>((comps[c].h << 4) | comps[c].v));
 			out.push_back(static_cast<uint8_t>(c ? 1 : 0));
@@ -333,7 +334,7 @@ namespace blitzllvm::runtime::gfx {
 		define_huffman(out, 0x01, dc[1]);
 		define_huffman(out, 0x11, ac[1]);
 
-		auto start_scan = [&](const int32_t* ids, int32_t count, int32_t ss, int32_t se) {
+		auto start_scan = [&](const uint32_t* ids, int32_t count, int32_t ss, int32_t se) {
 			jpeg_write::marker(out, 0xDA);
 			jpeg_write::put16(out, 6 + 2 * count);
 			out.push_back(static_cast<uint8_t>(count));
@@ -345,19 +346,19 @@ namespace blitzllvm::runtime::gfx {
 			out.push_back(static_cast<uint8_t>(se));
 			out.push_back(0);
 		};
-		auto block_of = [&](int32_t c, int32_t bx, int32_t by) {
+		auto block_of = [&](uint32_t c, int32_t bx, int32_t by) {
 			return &comps[c].coefficients[(static_cast<size_t>(by) * static_cast<size_t>(comps[c].blocks_w) + static_cast<size_t>(bx)) * 64];
 		};
 
 		// The scan of the DC coefficients of all components, which the MCUs of a baseline file carry along with the AC coefficients.
 		auto interleaved = [&](bool with_ac) {
-			static const int32_t all[3] = {0, 1, 2};
-			start_scan(all, 3, 0, with_ac ? 63 : 0);
+			static const std::array<uint32_t, 3> all = {0, 1, 2};
+			start_scan(all.data(), 3, 0, with_ac ? 63 : 0);
 			jpeg_write::bit_writer w(out);
-			int32_t previous[3] = {0, 0, 0};
+			std::array<int32_t, 3> previous = {0, 0, 0};
 			for (int32_t my = 0; my < mcuy; my++) {
 				for (int32_t mx = 0; mx < mcux; mx++) {
-					for (int32_t c = 0; c < 3; c++) {
+					for (uint32_t c = 0; c < 3; c++) {
 						for (int32_t v = 0; v < comps[c].v; v++) {
 							for (int32_t h = 0; h < comps[c].h; h++) {
 								const int16_t* block = block_of(c, mx * comps[c].h + h, my * comps[c].v + v);
@@ -372,7 +373,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			w.flush();
 		};
-		auto band = [&](int32_t c, int32_t ss, int32_t se) {
+		auto band = [&](uint32_t c, int32_t ss, int32_t se) {
 			start_scan(&c, 1, ss, se);
 			jpeg_write::bit_writer w(out);
 			for (int32_t by = 0; by < comps[c].real_h; by++) {

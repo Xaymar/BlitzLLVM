@@ -17,6 +17,7 @@
 // 1 is the fastest and 9 searches the longest.
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -27,11 +28,11 @@
 namespace blitzllvm::runtime::gfx {
 
 	namespace deflate {
-		static const uint16_t length_base[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
-		static const uint8_t length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-		static const uint16_t dist_base[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
-		static const uint8_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
-		static const uint8_t clen_order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+		static const std::array<uint16_t, 29> length_base = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+		static const std::array<uint8_t, 29> length_extra = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+		static const std::array<uint16_t, 30> dist_base = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+		static const std::array<uint8_t, 30> dist_extra = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+		static const std::array<uint8_t, 19> clen_order = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
 
 		struct level_config {
 			int32_t good;
@@ -40,17 +41,8 @@ namespace blitzllvm::runtime::gfx {
 			int32_t chain;
 		};
 
-		static const level_config levels[10] = {
-			{ 0,   0,   0,    0},
-            { 4,   4,   8,    4},
-            { 4,   5,  16,    8},
-            { 4,   6,  32,   32},
-            { 4,   4,  16,   16},
-            { 8,  16,  32,   32},
-            { 8,  16, 128,  128},
-            { 8,  32, 128,  256},
-            {32, 128, 258, 1024},
-            {32, 258, 258, 4096}
+		static const std::array<level_config, 10> levels = {
+			{{0, 0, 0, 0}, {4, 4, 8, 4}, {4, 5, 16, 8}, {4, 6, 32, 32}, {4, 4, 16, 16}, {8, 16, 32, 32}, {8, 16, 128, 128}, {8, 32, 128, 256}, {32, 128, 258, 1024}, {32, 258, 258, 4096}}
 		};
 
 		struct bits_out {
@@ -78,16 +70,16 @@ namespace blitzllvm::runtime::gfx {
 			}
 		};
 
-		static int32_t length_symbol(int32_t length) {
-			int32_t s = 28;
+		static uint32_t length_symbol(int32_t length) {
+			uint32_t s = 28;
 			while (length_base[s] > length) {
 				s--;
 			}
 			return s;
 		}
 
-		static int32_t dist_symbol(int32_t distance) {
-			int32_t s = 29;
+		static uint32_t dist_symbol(int32_t distance) {
+			uint32_t s = 29;
 			while (dist_base[s] > distance) {
 				s--;
 			}
@@ -181,14 +173,14 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		static void assign_codes(const uint8_t* lengths, int32_t n, uint16_t* codes) {
-			int32_t count[16] = {};
+			std::array<int32_t, 16> count = {};
 			for (int32_t i = 0; i < n; i++) {
 				count[lengths[i]]++;
 			}
 			count[0] = 0;
-			int32_t next[16] = {};
+			std::array<int32_t, 16> next = {};
 			int32_t code = 0;
-			for (int32_t bits = 1; bits <= 15; bits++) {
+			for (uint32_t bits = 1; bits <= 15; bits++) {
 				code = (code + count[bits - 1]) << 1;
 				next[bits] = code;
 			}
@@ -217,15 +209,15 @@ namespace blitzllvm::runtime::gfx {
 			for (int32_t i = 280; i < 288; i++) {
 				lit[i] = 8;
 			}
-			for (int32_t i = 0; i < 30; i++) {
+			for (uint32_t i = 0; i < 30; i++) {
 				dist[i] = 5;
 			}
 		}
 
 		// Writes the tokens of a block: the one of the three kinds that is the smallest. raw/raw_size is what the tokens stand for.
 		static void write_block(bits_out& out, const std::vector<token>& tokens, const uint8_t* raw, size_t raw_size, bool last) {
-			uint32_t lit_freq[288] = {};
-			uint32_t dist_freq[30] = {};
+			std::array<uint32_t, 288> lit_freq = {};
+			std::array<uint32_t, 30> dist_freq = {};
 			for (const token& t : tokens) {
 				if (t.distance) {
 					lit_freq[257 + length_symbol(t.literal_or_length)]++;
@@ -235,28 +227,28 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			lit_freq[256] = 1;
-			uint8_t lit_len[288] = {};
-			uint8_t dist_len[30];
-			code_lengths(lit_freq, 286, 15, lit_len);
-			code_lengths(dist_freq, 30, 15, dist_len);
+			std::array<uint8_t, 288> lit_len = {};
+			std::array<uint8_t, 30> dist_len;
+			code_lengths(lit_freq.data(), 286, 15, lit_len.data());
+			code_lengths(dist_freq.data(), 30, 15, dist_len.data());
 			bool any_dist = false;
-			for (int32_t i = 0; i < 30; i++) {
+			for (uint32_t i = 0; i < 30; i++) {
 				any_dist = any_dist || dist_len[i];
 			}
 			if (!any_dist) {
 				dist_len[0] = 1; // A block without matches still has to say something about the distances.
 			}
-			int32_t hlit = 286;
+			uint32_t hlit = 286;
 			while (hlit > 257 && !lit_len[hlit - 1]) {
 				hlit--;
 			}
-			int32_t hdist = 30;
+			uint32_t hdist = 30;
 			while (hdist > 1 && !dist_len[hdist - 1]) {
 				hdist--;
 			}
 			// The lengths are sent as codes themselves, with runs shortened.
-			std::vector<uint8_t> all(lit_len, lit_len + hlit);
-			all.insert(all.end(), dist_len, dist_len + hdist);
+			std::vector<uint8_t> all(lit_len.data(), lit_len.data() + hlit);
+			all.insert(all.end(), dist_len.data(), dist_len.data() + hdist);
 
 			struct clen_item {
 				uint8_t symbol;
@@ -284,45 +276,45 @@ namespace blitzllvm::runtime::gfx {
 					i++;
 				}
 			}
-			uint32_t clen_freq[19] = {};
+			std::array<uint32_t, 19> clen_freq = {};
 			for (auto& item : items) {
 				clen_freq[item.symbol]++;
 			}
-			uint8_t clen_len[19];
+			std::array<uint8_t, 19> clen_len;
 			int32_t clen_used = 0;
-			for (int32_t i = 0; i < 19; i++) {
+			for (uint32_t i = 0; i < 19; i++) {
 				clen_used += clen_freq[i] ? 1 : 0;
 			}
 			if (clen_used == 1) {
 				clen_freq[clen_freq[0] ? 1 : 0] = 1; // A code of one symbol would be incomplete, which decoders refuse here.
 			}
-			code_lengths(clen_freq, 19, 7, clen_len);
-			int32_t hclen = 19;
+			code_lengths(clen_freq.data(), 19, 7, clen_len.data());
+			uint32_t hclen = 19;
 			while (hclen > 4 && !clen_len[clen_order[hclen - 1]]) {
 				hclen--;
 			}
 
-			uint8_t fixed_lit[288];
-			uint8_t fixed_dist[30];
-			fixed_lengths(fixed_lit, fixed_dist);
+			std::array<uint8_t, 288> fixed_lit;
+			std::array<uint8_t, 30> fixed_dist;
+			fixed_lengths(fixed_lit.data(), fixed_dist.data());
 			uint64_t dynamic_bits = 3 + 14 + 3 * static_cast<uint64_t>(hclen);
 			uint64_t fixed_bits = 3;
 			for (auto& item : items) {
-				dynamic_bits += clen_len[item.symbol] + item.extra_bits;
+				dynamic_bits += static_cast<uint64_t>(clen_len[item.symbol] + item.extra_bits);
 			}
-			for (int32_t i = 0; i < 286; i++) {
+			for (uint32_t i = 0; i < 286; i++) {
 				dynamic_bits += static_cast<uint64_t>(lit_freq[i]) * lit_len[i];
 				fixed_bits += static_cast<uint64_t>(lit_freq[i]) * fixed_lit[i];
 			}
-			for (int32_t i = 0; i < 30; i++) {
+			for (uint32_t i = 0; i < 30; i++) {
 				dynamic_bits += static_cast<uint64_t>(dist_freq[i]) * dist_len[i];
 				fixed_bits += static_cast<uint64_t>(dist_freq[i]) * fixed_dist[i];
 			}
-			for (int32_t s = 0; s < 29; s++) {
+			for (uint32_t s = 0; s < 29; s++) {
 				dynamic_bits += static_cast<uint64_t>(lit_freq[257 + s]) * length_extra[s];
 				fixed_bits += static_cast<uint64_t>(lit_freq[257 + s]) * length_extra[s];
 			}
-			for (int32_t s = 0; s < 30; s++) {
+			for (uint32_t s = 0; s < 30; s++) {
 				dynamic_bits += static_cast<uint64_t>(dist_freq[s]) * dist_extra[s];
 				fixed_bits += static_cast<uint64_t>(dist_freq[s]) * dist_extra[s];
 			}
@@ -339,26 +331,26 @@ namespace blitzllvm::runtime::gfx {
 				}
 				return;
 			}
-			uint16_t lit_code[288];
-			uint16_t dist_code[30];
-			const uint8_t* use_lit = lit_len;
-			const uint8_t* use_dist = dist_len;
+			std::array<uint16_t, 288> lit_code;
+			std::array<uint16_t, 30> dist_code;
+			const uint8_t* use_lit = lit_len.data();
+			const uint8_t* use_dist = dist_len.data();
 			if (fixed_bits <= dynamic_bits) {
-				use_lit = fixed_lit;
-				use_dist = fixed_dist;
+				use_lit = fixed_lit.data();
+				use_dist = fixed_dist.data();
 				out.put(last ? 1 : 0, 1);
 				out.put(1, 2);
 			} else {
 				out.put(last ? 1 : 0, 1);
 				out.put(2, 2);
-				out.put(static_cast<uint32_t>(hlit - 257), 5);
-				out.put(static_cast<uint32_t>(hdist - 1), 5);
-				out.put(static_cast<uint32_t>(hclen - 4), 4);
-				for (int32_t i = 0; i < hclen; i++) {
+				out.put(hlit - 257, 5);
+				out.put(hdist - 1, 5);
+				out.put(hclen - 4, 4);
+				for (uint32_t i = 0; i < hclen; i++) {
 					out.put(clen_len[clen_order[i]], 3);
 				}
-				uint16_t clen_code[19];
-				assign_codes(clen_len, 19, clen_code);
+				std::array<uint16_t, 19> clen_code;
+				assign_codes(clen_len.data(), 19, clen_code.data());
 				for (auto& item : items) {
 					out.put(clen_code[item.symbol], clen_len[item.symbol]);
 					if (item.extra_bits) {
@@ -366,16 +358,16 @@ namespace blitzllvm::runtime::gfx {
 					}
 				}
 			}
-			assign_codes(use_lit, 288, lit_code);
-			assign_codes(use_dist, 30, dist_code);
+			assign_codes(use_lit, 288, lit_code.data());
+			assign_codes(use_dist, 30, dist_code.data());
 			for (const token& t : tokens) {
 				if (t.distance) {
-					int32_t ls = length_symbol(t.literal_or_length);
+					uint32_t ls = length_symbol(t.literal_or_length);
 					out.put(lit_code[257 + ls], use_lit[257 + ls]);
 					if (length_extra[ls]) {
 						out.put(static_cast<uint32_t>(t.literal_or_length - length_base[ls]), length_extra[ls]);
 					}
-					int32_t ds = dist_symbol(t.distance);
+					uint32_t ds = dist_symbol(t.distance);
 					out.put(dist_code[ds], use_dist[ds]);
 					if (dist_extra[ds]) {
 						out.put(static_cast<uint32_t>(t.distance - dist_base[ds]), dist_extra[ds]);
@@ -438,7 +430,7 @@ namespace blitzllvm::runtime::gfx {
 				pos += n;
 			} while (pos < size);
 		} else {
-			const deflate::level_config& cfg = deflate::levels[level];
+			const deflate::level_config& cfg = deflate::levels[static_cast<uint32_t>(level)];
 			const bool lazy = level >= 4;
 			const size_t window = 32768;
 			std::vector<int32_t> head(1 << 15, -1);
