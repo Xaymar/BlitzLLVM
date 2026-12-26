@@ -219,9 +219,9 @@ namespace blitzllvm::runtime::models {
 
 		// The position, scale and rotation of a node, from its matrix or its parts.
 		static void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot) {
-			std::array<float, 3> t = {0, 0, 0};
-			std::array<float, 3> s = {1, 1, 1};
-			std::array<float, 4> q = {0, 0, 0, 1};
+			vector3 t = {0, 0, 0};
+			vector3 s = {1, 1, 1};
+			quaternion q = {.x = 0, .y = 0, .z = 0, .w = 1};
 			if (node.has_matrix) {
 				const float* m = node.matrix;
 				t[0] = m[12];
@@ -287,8 +287,8 @@ namespace blitzllvm::runtime::models {
 			}
 			float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
 			if (len > 1e-12f) {
-				for (float& c : q)
-					c /= len;
+				for (uint32_t c = 0; c < 4; c++)
+					q[c] /= len;
 			} else {
 				q[0] = q[1] = q[2] = 0;
 				q[3] = 1;

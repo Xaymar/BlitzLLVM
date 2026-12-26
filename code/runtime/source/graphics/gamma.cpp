@@ -23,10 +23,10 @@
 #include "graphics/palette_search.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx::gamma {
 	static std::array<std::array<float, 256>, 3> working; // What SetGamma changes and GammaRed and the others read.

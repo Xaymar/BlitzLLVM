@@ -20,11 +20,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// Triangles with very long edges are cut to the view before they are drawn, as the software clipping of Direct3D 7 does: a triangle
@@ -43,8 +43,8 @@ namespace blitzllvm::runtime::gfx {
 	// the same order, and the largest of a set does not depend on the order it is looked at in (a NaN is passed over in both), so the
 	// result is the same to the bit as one vertex at a time.
 	static float surface_moved_since(blitzllvm::runtime::surface const & s) {
-		using blitzllvm::float4;
-		using blitzllvm::simd::load4;
+		using blitzllvm::types::float4;
+		using blitzllvm::types::simd::load4;
 		float const * from = s.long_edges_from.data;
 		blitzllvm::runtime::vertex3d const * v = s.vertices.data;
 		const uint32_t n = s.vertices.size;
@@ -165,9 +165,9 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	struct clip_point {
-		std::array<double, 3> c; // Where it is for the camera.
+		double_vector3 c; // Where it is for the camera.
 		std::array<double, 10> v; // x, y, z, nx, ny, nz, u, v, u2, v2
-		std::array<double, 4> color;
+		double_vector4 color;
 	};
 
 	static clip_point clip_lerp(clip_point const & a, clip_point const & b, double t) {
@@ -204,13 +204,13 @@ namespace blitzllvm::runtime::gfx {
 		const uint32_t count = src.vertices.size;
 
 		// Every vertex as the camera sees it, relative to the camera in double precision. Only the vertices of the triangles with long edges.
-		std::array<double, 3> t;
+		double_vector3 t;
 		for (uint32_t r = 0; r < 3; r++) {
 			t[r] = static_cast<double>(m[12 + r]) - static_cast<double>(current_origin[r]);
 		}
 		auto to_camera = [&](uint32_t id, clip_point& point) {
 			blitzllvm::runtime::vertex3d const & v = src.vertices[id];
-			std::array<double, 3> rel;
+			double_vector3 rel;
 			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = static_cast<double>(m[r]) * v.x + static_cast<double>(m[4 + r]) * v.y + static_cast<double>(m[8 + r]) * v.z + t[r];
 			}
@@ -252,7 +252,7 @@ namespace blitzllvm::runtime::gfx {
 		// 0 if the triangle is drawn as it is, 2 if it has to be cut. 'points' get where its corners are.
 		auto classify = [&](blitzllvm::runtime::long_triangle const & triangle, clip_point* points) {
 			// Where the triangle is at least that near, and at most that long: if even that is no reason, there is no need to look further.
-			std::array<double, 3> rel;
+			double_vector3 rel;
 			for (uint32_t r = 0; r < 3; r++) {
 				rel[r] = static_cast<double>(m[r]) * triangle.center[0] + static_cast<double>(m[4 + r]) * triangle.center[1] + static_cast<double>(m[8 + r]) * triangle.center[2] + t[r];
 			}
@@ -400,7 +400,7 @@ namespace blitzllvm::runtime::gfx {
 			while (!pieces.empty()) {
 				clip_piece piece = pieces.back();
 				pieces.pop_back();
-				std::array<double, 3> edge;
+				double_vector3 edge;
 				double farthest = 0;
 				double reach = piece.p[0].c[2];
 				uint32_t longest_edge = 0;

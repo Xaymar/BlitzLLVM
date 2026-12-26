@@ -33,10 +33,10 @@
 #endif
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx::hdr {
 	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.

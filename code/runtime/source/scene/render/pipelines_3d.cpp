@@ -23,11 +23,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// EntityLighting: whether the fragment shader lights an entity (smooth highlights and spot cones) instead of the vertex shader, which is what Direct3D 7

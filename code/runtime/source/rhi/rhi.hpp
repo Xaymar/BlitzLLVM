@@ -21,14 +21,14 @@
 #include <functional>
 #include <stdint.h>
 #include <vector>
-#include "math/int_vector.hpp"
-#include "math/vector.hpp"
+#include "blitzllvm/types/int_vector.hpp"
+#include "blitzllvm/types/vector.hpp"
 
 namespace blitzllvm::runtime::rhi {
-	using blitzllvm::int32_rect_t;
-	using blitzllvm::vector2;
-	using blitzllvm::vector3;
-	using blitzllvm::vector4;
+	using blitzllvm::types::int32_rect_t;
+	using blitzllvm::types::vector2;
+	using blitzllvm::types::vector3;
+	using blitzllvm::types::vector4;
 
 	/** What a buffer is used for, any of them together. */
 	enum buffer_usage : uint32_t {
@@ -642,7 +642,7 @@ namespace blitzllvm::runtime::rhi {
 	void bind_index_buffer(uint64_t buffer); // 32-bit indices.
 	void set_cull(cull_mode mode);
 	/** The blend constant of the draws that follow, for pipelines whose blend uses blend_factor::constant or one_minus_constant. Set it after binding such a pipeline. */
-	void set_blend_constants(blitzllvm::vector4 const & rgba);
+	void set_blend_constants(blitzllvm::types::vector4 const & rgba);
 	void set_depth_test(bool enable);
 	void set_depth_write(bool enable);
 	/** The depth test of the 3D draws that follow: a fragment is drawn where its depth compares so with the one in the buffer (the 3D draws

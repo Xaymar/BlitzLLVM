@@ -531,6 +531,7 @@ target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../.
 add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/mesh_geometry.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
 target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_link_libraries(kernels_geometry_test PRIVATE blitzllvm_types)
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 # The same rule as the runtime: no fused multiply-add, or the tiers that have one would round differently.
 if(MSVC)

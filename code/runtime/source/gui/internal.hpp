@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "math/int_vector.hpp"
+#include "blitzllvm/types/int_vector.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
@@ -60,9 +60,9 @@ extern "C" {
 }
 
 namespace blitzllvm::runtime::gui {
-	using blitzllvm::int32_rect_t;
-	using blitzllvm::int32_vector2_t;
 	using blitzllvm::runtime::buffer;
+	using blitzllvm::types::int32_rect_t;
+	using blitzllvm::types::int32_vector2_t;
 
 	////////////////////////////////////////////////////////////////////////////
 	// Event kinds, the numbers that BlitzPlus uses

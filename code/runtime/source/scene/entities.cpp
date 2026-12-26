@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::scene {
 		matrix3x3 rotation = {
 			{1, 0, 0, 0, 1, 0, 0, 0, 1}
 		};
-		std::array<float, 3> angles = {NAN, NAN, NAN};
+		vector3 angles = {NAN, NAN, NAN};
 	};
 
 	static_assert(sizeof(transform_cache) == 192, "three cache lines");

@@ -19,11 +19,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// A sprite that covers fewer pixels than this keeps the square: two big triangles fill the 8x8 or so pixel blocks that the GPU works

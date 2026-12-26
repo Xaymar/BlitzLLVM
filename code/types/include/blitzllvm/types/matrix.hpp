@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The matrix types that the C++ code of the runtime shares: blitzllvm::matrix3x3 and matrix4x4, named like a program's
+// The matrix types that the runtime and the libraries share (code/types): blitzllvm::types::matrix3x3 and matrix4x4, named like a program's
 // FloatMatrix3x3 and FloatMatrix4x4 (columns x rows). They replace the float[9] and float[16] arrays and the copies of
 // the same matrix functions in several files (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
@@ -21,9 +21,9 @@
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
-#include "math/vector.hpp"
+#include "blitzllvm/types/vector.hpp"
 
-namespace blitzllvm {
+namespace blitzllvm::types {
 	// Column-major, for column vectors, like the matrices of the original: values[column * rows + row], so the columns are
 	// the axes of the space and the last column of a 4x4 is its position. The storage is exactly the floats of a float[9]
 	// or float[16], aligned like a float, so the types can take the place of those arrays without changing a layout, and
@@ -124,7 +124,7 @@ namespace blitzllvm {
 	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == 16);
 	static_assert(std::is_standard_layout_v<matrix4x4> && std::is_trivial_v<matrix4x4>);
 
-	// The functions below work on whole columns in a float4 (math/vector.hpp): a column of the result is the columns of a
+	// The functions below work on whole columns in a float4 (blitzllvm/types/vector.hpp): a column of the result is the columns of a
 	// scaled by the numbers of a column of b (or of a vector) and added up in the same order as one number at a time,
 	// so each lane gets the same bits as before.
 
@@ -233,4 +233,4 @@ namespace blitzllvm {
 		out[14] = -(out[2] * m[12] + out[6] * m[13] + out[10] * m[14]);
 		return out;
 	}
-} // namespace blitzllvm
+} // namespace blitzllvm::types

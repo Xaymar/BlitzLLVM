@@ -14,13 +14,13 @@
 // What models/b3d.cpp, models/3ds.cpp, models/x.cpp and models/gltf.cpp share: a model that was read from a file, as a tree of nodes with meshes, brushes and keys.
 // The loaders of each file type fill it, models/load.cpp picks the loader, and models/build.cpp builds the entities of it.
 #pragma once
+#include "blitzllvm/types/vector.hpp"
 #include "core/memory.hpp"
-#include "math/vector.hpp"
 #include "scene/animation_internal.hpp"
 
 namespace blitzllvm::runtime::models {
-	using blitzllvm::vector2;
-	using blitzllvm::vector3;
+	using blitzllvm::types::vector2;
+	using blitzllvm::types::vector3;
 
 	struct reader {
 		const uint8_t* data;

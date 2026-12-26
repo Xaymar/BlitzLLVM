@@ -7,12 +7,12 @@
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
 #include <array>
+#include "blitzllvm/types/int_vector.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
-#include "math/int_vector.hpp"
 
 extern "C" {
 	void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep);
@@ -44,8 +44,8 @@ extern "C" {
 	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
 }
 
-using blitzllvm::int32_rect_t;
-using blitzllvm::int32_vector2_t;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::int32_vector2_t;
 
 namespace blitzllvm::runtime::gui {
 	thread_local void (*overlay_draw)(int32_t window, int32_t w, int32_t h) = nullptr;

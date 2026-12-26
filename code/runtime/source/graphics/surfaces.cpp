@@ -22,10 +22,10 @@
 #include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx::surfaces {
 	static std::array<surface_state*, max_extra_surfaces> extras; // Handle n is extras[n - 1].

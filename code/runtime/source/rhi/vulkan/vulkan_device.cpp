@@ -2101,7 +2101,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		vkCmdSetCullMode(gfx::vkd.cmd, mode == cull_mode::front ? VK_CULL_MODE_FRONT_BIT : (mode == cull_mode::back ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE));
 	}
 
-	void set_blend_constants(blitzllvm::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
 		vkCmdSetBlendConstants(gfx::vkd.cmd, rgba.data());
 	}
 

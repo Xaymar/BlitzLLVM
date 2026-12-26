@@ -80,9 +80,9 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
-	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, std::array<float, 4>& rgba);
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, vector4& rgba);
 	/** The other way around: channels of 0 to 1 are limited to that and rounded, floats are stored as they are (half floats rounded to the nearest). */
-	void float4_to_texel(blitzllvm::runtime::rhi::format format, const std::array<float, 4>& rgba, uint8_t* texel);
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const vector4& rgba, uint8_t* texel);
 
 	/** How a buffer of 16, 15 or 12 bits keeps a pixel: the first bit and the number of bits of red, green, blue and alpha (0 bits is no alpha). Null for any other format. */
 	struct packed_layout {

@@ -22,10 +22,10 @@
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -131,7 +131,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, std::array<float, 4>& rgba) {
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, vector4& rgba) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void float4_to_texel(blitzllvm::runtime::rhi::format format, const std::array<float, 4>& rgba, uint8_t* texel) {
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const vector4& rgba, uint8_t* texel) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
@@ -179,7 +179,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// A pixel of the formats of CreateTexture with a format as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
 	static void ex_to_rgba8(blitzllvm::runtime::rhi::format format, const uint8_t* texel, uint8_t* rgba) {
-		std::array<float, 4> f;
+		vector4 f;
 		texel_to_float4(format, texel, f);
 		for (uint32_t c = 0; c < 4; c++) {
 			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
@@ -188,7 +188,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static void rgba8_to_ex(blitzllvm::runtime::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
-		const std::array<float, 4> f = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
+		const vector4 f = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
 		float4_to_texel(format, f, texel);
 	}
 

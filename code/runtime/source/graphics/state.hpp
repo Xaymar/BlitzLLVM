@@ -37,8 +37,8 @@
 #include "system/window_thread.hpp"
 
 namespace blitzllvm::runtime::gfx {
-	using blitzllvm::int32_rect_t;
-	using blitzllvm::int32_vector2_t;
+	using blitzllvm::types::int32_rect_t;
+	using blitzllvm::types::int32_vector2_t;
 
 	// Keys without a DirectInput code have the code key_extended plus their SDL scancode, up to key_count.
 	constexpr int32_t key_extended = 256;

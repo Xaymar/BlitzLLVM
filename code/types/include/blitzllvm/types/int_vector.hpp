@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The integer vector types that the C++ code of the runtime shares: blitzllvm::int32_vector2_t and int32_vector3_t for
+// The integer vector types that the runtime and the libraries share (code/types): blitzllvm::types::int32_vector2_t and int32_vector3_t for
 // pixel positions, sizes and grid cells, and int32_rect_t for a rectangle of pixels. They replace the loose int x, y
 // pairs, the int[2] and int[3] arrays and the box and rect structs of single files (docs/Source-Cleanup.md, rules 13
 // and 14), one area at a time.
@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace blitzllvm {
+namespace blitzllvm::types {
 	// The storage is exactly two or three int32_t in a row, aligned like one, so a vector can take the place of an int[N]
 	// member or a pair of members without moving anything around it. Like an int[N], a vector declared without a value is
 	// not set to anything: `int32_vector2_t v = {};` is all 0.
@@ -201,4 +201,4 @@ namespace blitzllvm {
 		int32_t y2 = (a.y + a.h < b.y + b.h) ? a.y + a.h : b.y + b.h;
 		return {x1, y1, x2 > x1 ? x2 - x1 : 0, y2 > y1 ? y2 - y1 : 0};
 	}
-} // namespace blitzllvm
+} // namespace blitzllvm::types

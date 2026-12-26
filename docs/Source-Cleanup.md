@@ -117,7 +117,8 @@ code/runtime/source/
                  half.*, mapped_file.*, banks_compress.cpp, parallel.hpp, load_pool.hpp, mpmc_queue.hpp,
                  wait_address.hpp, profile.*, random_generators.c, api.h (new, see below), and
                  runtime_system.c (moved as it is first, then split into console.c, math.c, random.c and time.c)
-  math/          vector.hpp, int_vector.hpp, matrix.hpp, quaternion.hpp (the math_*.hpp types)
+  math/          vector.hpp, int_vector.hpp, matrix.hpp, quaternion.hpp (the math_*.hpp types; since December 2026 in
+                 code/types, see rule 13)
   text/          unicode.c, cp1252.* (text_1252.*)
   system/        process.c (command line, environment, SystemProperty), datetime.c, system.cpp split into
                  message_boxes.cpp and processes.cpp (gui/dialogs.cpp has the base name dialogs), objects_live.cpp (the Live* counters), names.* (system_names.*),
@@ -275,10 +276,16 @@ Rules, numbered on from the naming rules:
     (`_ftelli64`/`ftello`, not `ftell`). No plain `int`, `unsigned`, `long` or `short`: every integer says its size,
     loop counters and flags too (`int32_t`, `uint32_t`, `uint8_t`); only `main()` keeps `int`. `<cinttypes>` for
     printing them.
-13. **One shared math type per thing**: `blitzllvm::vector2/3/4` and `blitzllvm::matrix3x3/4x3/4x4` (float, the names
+13. **One shared math type per thing**: `blitzllvm::types::vector2/3/4` and `blitzllvm::types::matrix3x3/4x4` (float, the names
     following the Blitz side's `FloatVector3`), with the operators the code writes out by hand today. They replace
     `float[3]`, `vec3` and the loose triples. Their storage (12 or 16 bytes for `vector3`, see the `entity` alignment
-    work) is decided by the optimization work, and this rule takes whatever it decides.
+    work) is decided by the optimization work, and this rule takes whatever it decides. They live in `code/types`
+    (the header-only target `blitzllvm_types`, `#include "blitzllvm/types/vector.hpp"`), in `blitzllvm::types`, so that
+    every library can use them; `double_vector3/4` are there for the doubles of the renderer. The runtime brings them
+    into `blitzllvm::runtime` with using declarations (`scene/scene.hpp`). The C interfaces (`bp_vector3`,
+    `bp_quaternion`, the `bb_` functions) keep their plain C structs and floats, and are converted where they are
+    called. Moved there in December 2026; blitzphysics converts its C structs straight to Jolt's types and blitzshaders
+    has no vectors, so neither of them needed them yet.
 14. **One declaration per line.** Values that belong together (a matrix, a rectangle) are a type (rule 13), not nine
     names.
 15. **`.clang-format` is the formatting.** It is run over each area once, in a commit that changes nothing else and is
