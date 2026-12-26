@@ -71,7 +71,7 @@ namespace blitzllvm::shaders::library {
 			}
 			preamble += "#define ";
 			if (const char* equals = std::strchr(define, '=')) {
-				preamble.append(define, size_t(equals - define));
+				preamble.append(define, static_cast<size_t>(equals - define));
 				preamble += ' ';
 				preamble += equals + 1;
 			} else {
@@ -127,7 +127,7 @@ extern "C" {
 		for (uint32_t i = 0; lengths && (i < count); i++) {
 			length_list[i] = lengths[i];
 		}
-		shader.setStringsWithLengthsAndNames(sources, length_list.data(), names.data(), int32_t(count));
+		shader.setStringsWithLengthsAndNames(sources, length_list.data(), names.data(), static_cast<int32_t>(count));
 		std::string preamble = preamble_of(options);
 		shader.setPreamble(preamble.c_str());
 		if (opengl) {
@@ -143,7 +143,7 @@ extern "C" {
 			shader.setAutoMapBindings(true);
 			shader.setAutoMapLocations(true);
 		}
-		auto messages = EShMessages(EShMsgSpvRules | (opengl ? 0 : EShMsgVulkanRules) | ((options.flags & BS_FLAG_DEBUG_INFO) ? EShMsgDebugInfo : 0));
+		auto messages = static_cast<EShMessages>(EShMsgSpvRules | (opengl ? 0 : EShMsgVulkanRules) | ((options.flags & BS_FLAG_DEBUG_INFO) ? EShMsgDebugInfo : 0));
 		if (!shader.parse(GetDefaultResources(), 450, false, messages)) {
 			append_log(output->log, shader.getInfoLog());
 			append_log(output->log, shader.getInfoDebugLog());
