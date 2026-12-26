@@ -55,12 +55,12 @@ namespace blitzllvm::runtime::gfx {
 		if (!(value > 0.0f)) {
 			return 0; // Includes not a number.
 		}
-		return (value >= 1.0f) ? uint16_t(65535) : uint16_t(value * 65535.0f + 0.5f);
+		return (value >= 1.0f) ? static_cast<uint16_t>(65535) : static_cast<uint16_t>(value * 65535.0f + 0.5f);
 	}
 
 	/** The other way around. */
 	inline uint16_t unorm16_to_half(uint16_t value) {
-		return bb_float_to_half(float(value) * (1.0f / 65535.0f));
+		return bb_float_to_half(static_cast<float>(value) * (1.0f / 65535.0f));
 	}
 
 	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, 8 for R16G16B16A16 (half precision floats), and what the

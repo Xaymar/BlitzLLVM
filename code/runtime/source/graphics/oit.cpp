@@ -74,23 +74,23 @@ namespace blitzllvm::runtime::gfx::oit {
 			for (uint32_t i = 0; i < 5; i++) {
 				// The slots take their share out of the sums, which half floats are too coarse for.
 				entry.images[i] = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, ((i == 0) && (oit_slots() || (asked == 5))) ? blitzllvm::runtime::rhi::format::rgba32f : (formats[i]));
-				blitzllvm::runtime::rhi::set_group_image(entry.set, i, uint64_t(entry.images[i].view), g.sampler_point_clamp);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, i, (entry.images[i].view), g.sampler_point_clamp);
 			}
 			if (uint32_t slots = oit_slots()) {
 				entry.slot_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f, nullptr, 1, 1, slots);
 				entry.slot_depth = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f, nullptr, 1, 1, slots);
 				entry.slot_weight = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f, nullptr, 1, 1, slots);
-				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, uint64_t(entry.slot_color.view), g.sampler_point_clamp);
-				blitzllvm::runtime::rhi::set_group_image(entry.set, 6, uint64_t(entry.slot_depth.view), g.sampler_point_clamp, true);
-				blitzllvm::runtime::rhi::set_group_image(entry.set, 7, uint64_t(entry.slot_weight.view), g.sampler_point_clamp);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, (entry.slot_color.view), g.sampler_point_clamp);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 6, (entry.slot_depth.view), g.sampler_point_clamp, true);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 7, (entry.slot_weight.view), g.sampler_point_clamp);
 			}
 			if (asked == 5) {
 				entry.peel_color = create_image(width, height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f);
-				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, uint64_t(entry.peel_color.view), g.sampler_point_clamp);
+				blitzllvm::runtime::rhi::set_group_image(entry.set, 5, (entry.peel_color.view), g.sampler_point_clamp);
 				for (int32_t i = 0; i < 2; i++) {
 					entry.peel_depth[i] = create_image(width, height, blitzllvm::runtime::rhi::image_depth_target | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::d32f);
 					entry.peel_depth_set[i] = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::texture);
-					blitzllvm::runtime::rhi::set_group_image(entry.peel_depth_set[i], 0, uint64_t(entry.peel_depth[i].view), g.sampler_clamp, true);
+					blitzllvm::runtime::rhi::set_group_image(entry.peel_depth_set[i], 0, (entry.peel_depth[i].view), g.sampler_clamp, true);
 				}
 			}
 			entry.width = width;
@@ -218,7 +218,7 @@ namespace blitzllvm::runtime::gfx {
 		barrier(entry.slot_depth.image, entry.slot_depth_layout, blitzllvm::runtime::rhi::image_state::depth_target, true);
 		entry.slot_depth_layout = blitzllvm::runtime::rhi::image_state::depth_target;
 		*depth = blitzllvm::runtime::rhi::pass_attachment();
-		depth->view = uint64_t(entry.slot_depth.view);
+		depth->view = (entry.slot_depth.view);
 		depth->load = blitzllvm::runtime::rhi::load_op::clear;
 		depth->clear[0] = 0.0f;
 	}
@@ -248,7 +248,7 @@ namespace blitzllvm::runtime::gfx {
 		barrier(entry.peel_depth[now].image, entry.peel_depth_layout[now], blitzllvm::runtime::rhi::image_state::depth_target, true);
 		entry.peel_depth_layout[now] = blitzllvm::runtime::rhi::image_state::depth_target;
 		*depth = blitzllvm::runtime::rhi::pass_attachment();
-		depth->view = uint64_t(entry.peel_depth[now].view);
+		depth->view = (entry.peel_depth[now].view);
 		depth->load = blitzllvm::runtime::rhi::load_op::clear;
 		depth->clear[0] = 1.0f;
 		return (layer > 0) ? entry.peel_depth_set[now ^ 1] : blitzllvm::runtime::rhi::binding_group();
@@ -316,7 +316,7 @@ namespace blitzllvm::runtime::gfx {
 	static void color_attachment(blitzllvm::runtime::rhi::pass_attachment& out, gpu_image& image, float r, float g_, float b, float a) {
 		transition(image, blitzllvm::runtime::rhi::image_state::color_target);
 		out = blitzllvm::runtime::rhi::pass_attachment();
-		out.view = uint64_t(image.view);
+		out.view = (image.view);
 		out.load = blitzllvm::runtime::rhi::load_op::clear;
 		out.clear[0] = r;
 		out.clear[1] = g_;
