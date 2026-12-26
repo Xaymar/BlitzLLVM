@@ -24,6 +24,7 @@
 // Picking: finds what is along a line or a ray, for entities that have a pick mode.
 
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <math.h>
 #include <stdint.h>
@@ -88,9 +89,9 @@ namespace blitzllvm::runtime::collision {
 	entity* need(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
 		if (!e) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the entity does not exist.", what);
-			fail(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the entity does not exist.", what);
+			fail(message.data());
 		}
 		return e;
 	}
@@ -116,7 +117,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Everything that can be collided with, by type.
-	buffer<int32_t> by_type[1000];
+	std::array<buffer<int32_t>, 1000> by_type;
 
 	// The handles of the entities that were given an EntityType, in order, so that UpdateWorld does not read every entity of the scene
 	// to find the few that collide. A handle is added when its entity gets a type (collision_entity_typed) and taken out by
@@ -277,11 +278,11 @@ namespace blitzllvm::runtime::collision {
 			};
 			line3 local = {inverse_rotate(line.o - position), inverse_rotate(line.d)};
 			box3 box = collision_box(e);
-			vector3 corners[8] = {};
-			for (int32_t i = 0; i < 8; i++) {
+			std::array<vector3, 8> corners = {};
+			for (uint32_t i = 0; i < 8; i++) {
 				corners[i] = {(i & 1) ? box.hi.x : box.lo.x, (i & 2) ? box.hi.y : box.lo.y, (i & 4) ? box.hi.z : box.lo.z};
 			}
-			if (hit_box(c, local, radius, corners)) {
+			if (hit_box(c, local, radius, corners.data())) {
 				c.normal = rotate(c.normal);
 				return true;
 			}
@@ -326,7 +327,7 @@ namespace blitzllvm::runtime::collision {
 		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
 		matrix4x4 old_matrix;
 		float radius;
-		vector3 box[2];
+		std::array<vector3, 2> box;
 		vector3 mesh_lo;
 		vector3 mesh_hi;
 		bool old_valid;
@@ -483,7 +484,7 @@ namespace blitzllvm::runtime::collision {
 		s.old_valid = e->old_valid;
 		s.radius = e->radius[0];
 		s.has_box = e->has_box;
-		memcpy(s.box, e->box, sizeof(s.box));
+		memcpy(s.box.data(), e->box.data(), sizeof(s.box));
 		if (method == 2) {
 			s.has_mesh = mesh_bounds(*e, s.mesh_lo.data(), s.mesh_hi.data());
 		}
@@ -494,7 +495,7 @@ namespace blitzllvm::runtime::collision {
 		if (bp.version != rules_version) {
 			return false;
 		}
-		buffer<int32_t> const & objects = by_type[bp.destination];
+		buffer<int32_t> const & objects = by_type[static_cast<uint32_t>(bp.destination)];
 		if (objects.size != bp.signatures.size) {
 			return false;
 		}
@@ -562,7 +563,7 @@ namespace blitzllvm::runtime::collision {
 		bp->method = method;
 		bp->y_scale = y_scale;
 		bp->version = rules_version;
-		buffer<int32_t> const & objects = by_type[destination];
+		buffer<int32_t> const & objects = by_type[static_cast<uint32_t>(destination)];
 		for (uint32_t k = 0; k < objects.size; k++) {
 			int32_t handle = objects[k];
 			entity* e = get_entity(handle);
@@ -670,8 +671,8 @@ namespace blitzllvm::runtime::collision {
 			bp.found.push(bp.always[i]);
 		}
 		if (bp.nodes.size) {
-			int32_t stack[128];
-			int32_t top = 0;
+			std::array<int32_t, 128> stack;
+			uint32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = bp.nodes[static_cast<uint32_t>(stack[--top])];
@@ -758,13 +759,13 @@ namespace blitzllvm::runtime::collision {
 		s.radius = e->radius;
 		if (e->has_box) { // Nothing reads the box without it, and it is on another cache line than the rest.
 			s.has_box = 1;
-			memcpy(s.box, e->box, sizeof(s.box));
+			memcpy(s.box.data(), e->box.data(), sizeof(s.box));
 		}
 		if (bounds && s.mode == 2 && !s.terrain) {
 			s.has_mesh = mesh_bounds(*e, s.mesh[0].data(), s.mesh[1].data());
 		}
 		int32_t up = e->parent;
-		for (int32_t level = 0; up; level++) {
+		for (uint32_t level = 0; up; level++) {
 			entity* a = get_entity(up);
 			if (!a) {
 				s.deep = 1;
@@ -1061,9 +1062,9 @@ namespace blitzllvm::runtime::collision {
 			} else {
 				// Only what was touched since the last look can have changed: an entity and, through it, its children.
 				pick_tree.touched_checks++;
-				int32_t stack[64];
+				std::array<int32_t, 64> stack;
 				for (uint32_t i = 0; (i < pick_touched_list.size) && pick_tree.valid; i++) {
-					int32_t top = 0;
+					uint32_t top = 0;
 					stack[top++] = pick_touched_list[i];
 					while (top && pick_tree.valid) {
 						int32_t handle = stack[--top];
@@ -1175,8 +1176,8 @@ namespace blitzllvm::runtime::collision {
 			pick_tree.found.push(pick_tree.loose_list[i]);
 		}
 		if (pick_tree.nodes.size) {
-			int32_t stack[128];
-			int32_t top = 0;
+			std::array<int32_t, 128> stack;
+			uint32_t top = 0;
 			stack[top++] = 0;
 			while (top) {
 				bp_node const & node = pick_tree.nodes[static_cast<uint32_t>(stack[--top])];
@@ -1226,8 +1227,8 @@ namespace blitzllvm::runtime::collision {
 			dv.y *= y_scale;
 		}
 
-		int32_t n_hit = 0;
-		plane3 planes[2];
+		uint32_t n_hit = 0;
+		std::array<plane3, 2> planes;
 		line3 coll_line = {sv, dv - sv};
 		vector3 dir = coll_line.d;
 		float td = length(coll_line.d);
@@ -1243,7 +1244,7 @@ namespace blitzllvm::runtime::collision {
 				if (rules[r].source != src.coll_type) {
 					continue;
 				}
-				buffer<int32_t> const & objects = by_type[rules[r].destination];
+				buffer<int32_t> const & objects = by_type[static_cast<uint32_t>(rules[r].destination)];
 				// Only what is near the path is looked at, when there are enough entities for that to be worth it.
 				buffer<int32_t> const * near_objects = nullptr;
 				if (objects.size >= 32) {
@@ -1374,19 +1375,19 @@ namespace blitzllvm::runtime::collision {
 			return;
 		}
 		// What can be collided with, by type.
-		for (int32_t t = 0; t < 1000; t++) {
+		for (uint32_t t = 0; t < 1000; t++) {
 			by_type[t].clear();
 		}
-		bool is_destination[1000] = {};
+		std::array<bool, 1000> is_destination = {};
 		for (uint32_t r = 0; r < rules.size; r++) {
-			is_destination[rules[r].destination] = true;
+			is_destination[static_cast<uint32_t>(rules[r].destination)] = true;
 		}
 		drop_stale_colliders();
 		for (uint32_t i = 0; i < colliders.size; i++) {
 			int32_t handle = colliders[i];
 			entity* e = get_entity(handle);
-			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[e->coll_type] && is_enabled(handle)) {
-				by_type[e->coll_type].push(handle);
+			if ((e->coll_type > 0) && (e->coll_type < 1000) && is_destination[static_cast<uint32_t>(e->coll_type)] && is_enabled(handle)) {
+				by_type[static_cast<uint32_t>(e->coll_type)].push(handle);
 			}
 		}
 		drop_stale_broad_phases();

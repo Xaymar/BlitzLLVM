@@ -7,6 +7,7 @@
 // What the library can not take (spheres, boxes, terrains, meshes that are moved by bones or whose matrix is sheared, ...) is picked by
 // the runtime as before, and the closest of both is what is picked.
 
+#include <array>
 #include <cinttypes>
 #include <math.h>
 #include <stdint.h>
@@ -89,10 +90,8 @@ namespace blitzllvm::runtime::collision {
 
 		// The place, turn and scale of a matrix whose axes are square to each other. False if they are not (sheared), or the entity is mirrored or flat.
 		static bool decompose(matrix4x4 const & m, vector3& position, quaternion& rotation, vector3& scale) {
-			vector3 axis[3] = {
-				{m[0], m[1],  m[2]},
-                {m[4], m[5],  m[6]},
-                {m[8], m[9], m[10]}
+			std::array<vector3, 3> axis = {
+				{{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}}
 			};
 			vector3 s;
 			for (uint32_t k = 0; k < 3; k++) {
@@ -310,7 +309,7 @@ namespace blitzllvm::runtime::collision {
 			return 0;
 		}
 		bp_cast cast = {};
-		uint64_t ignored[4];
+		std::array<uint64_t, 4> ignored;
 		cast.origin = physics::to_library(origin);
 		cast.displacement = physics::to_library(direction);
 		cast.radii = {radius, radius, radius};
@@ -323,7 +322,7 @@ namespace blitzllvm::runtime::collision {
 				ignored[cast.ignore_count++] = static_cast<uint64_t>(entity) | obscure_bit;
 			}
 		}
-		cast.ignore = ignored;
+		cast.ignore = ignored.data();
 		if (only_obscuring) {
 			cast.user_mask = obscure_bit;
 			cast.user_value = obscure_bit;
