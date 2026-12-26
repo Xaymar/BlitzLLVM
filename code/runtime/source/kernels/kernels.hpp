@@ -25,6 +25,7 @@
 // tier; such a kernel builds its blitzllvm::runtime::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels/mesh_geometry.cpp).
 // Its scalar version stays the always-inline body, which the hand-written ones also run for the vertices left over at the end.
 #pragma once
+#include <array>
 #include <atomic>
 #include "kernels/functions.hpp"
 
@@ -54,7 +55,7 @@ namespace blitzllvm::runtime {
 	/** The versions of one kernel, one per tier (nullptr where it has none), and the one that this CPU runs. */
 	template<typename Fn>
 	class kernel {
-		Fn* versions_[BB_KERNEL_TIERS];
+		std::array<Fn*, BB_KERNEL_TIERS> versions_;
 		uint32_t made_ = 0;
 		mutable std::atomic<Fn*> chosen_{nullptr};
 
@@ -63,12 +64,12 @@ namespace blitzllvm::runtime {
 		template<typename... Versions>
 		constexpr explicit kernel(uint32_t use, Fn* scalar, Versions... by_tier)
 			: versions_{scalar, by_tier...} {
-			for (int32_t tier = 1; tier < BB_KERNEL_TIERS; tier++) {
+			for (uint32_t tier = 1; tier < BB_KERNEL_TIERS; tier++) {
 				if (!(use & (1u << tier))) {
 					versions_[tier] = nullptr;
 				}
 			}
-			for (int32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
+			for (uint32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
 				made_ |= versions_[tier] ? (1u << tier) : 0u;
 			}
 		}
@@ -77,7 +78,7 @@ namespace blitzllvm::runtime {
 		Fn* best() const {
 			Fn* fn = chosen_.load(std::memory_order_relaxed);
 			if (!fn) {
-				fn = versions_[bb_kernel_resolve(made_, -1)];
+				fn = versions_[static_cast<uint32_t>(bb_kernel_resolve(made_, -1))];
 				chosen_.store(fn, std::memory_order_relaxed);
 			}
 			return fn;
@@ -85,7 +86,7 @@ namespace blitzllvm::runtime {
 
 		/** The version that runs at the given tier (for tests): the highest one there is that is not above it. */
 		Fn* with(int32_t tier) const {
-			return versions_[bb_kernel_resolve(made_, tier)];
+			return versions_[static_cast<uint32_t>(bb_kernel_resolve(made_, tier))];
 		}
 
 		/** Which tiers have a version of their own (bit n is tier n). */

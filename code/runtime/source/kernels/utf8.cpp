@@ -18,6 +18,7 @@
 // UTF-8 a character starts at every byte that is not a continuation byte (10xxxxxx), so the characters are counted with a compare and a
 // count of the bits of its mask.
 
+#include <array>
 #include <string.h>
 #include "kernels/functions.hpp"
 
@@ -150,10 +151,10 @@ extern "C" {
 // the last two, of 4 bytes in the last three) are above these.
 #define U8_INCOMPLETE_16 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF0 - 1, 0xE0 - 1, 0xC0 - 1
 
-	static const uint8_t utf8_table_1_high[16] = {U8_TABLE_1_HIGH};
-	static const uint8_t utf8_table_1_low[16] = {U8_TABLE_1_LOW};
-	static const uint8_t utf8_table_2_high[16] = {U8_TABLE_2_HIGH};
-	static const uint8_t utf8_incomplete[32] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, U8_INCOMPLETE_16}; // The last 16 for blocks of 16 bytes.
+	static const std::array<uint8_t, 16> utf8_table_1_high = {U8_TABLE_1_HIGH};
+	static const std::array<uint8_t, 16> utf8_table_1_low = {U8_TABLE_1_LOW};
+	static const std::array<uint8_t, 16> utf8_table_2_high = {U8_TABLE_2_HIGH};
+	static const std::array<uint8_t, 32> utf8_incomplete = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, U8_INCOMPLETE_16}; // The last 16 for blocks of 16 bytes.
 
 	////////////////////////////////////////////////////////////////////////////////
 	// x86-64: SSE4.1 (16 bytes) and AVX2 (32 bytes)
@@ -211,9 +212,9 @@ extern "C" {
 	static inline __m128i utf8_check_sse41(__m128i in, __m128i prev) {
 		const __m128i nibble = _mm_set1_epi8(0x0F);
 		__m128i prev1 = _mm_alignr_epi8(in, prev, 15);
-		__m128i b1_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high)), _mm_and_si128(_mm_srli_epi16(prev1, 4), nibble));
-		__m128i b1_low = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low)), _mm_and_si128(prev1, nibble));
-		__m128i b2_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high)), _mm_and_si128(_mm_srli_epi16(in, 4), nibble));
+		__m128i b1_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high.data())), _mm_and_si128(_mm_srli_epi16(prev1, 4), nibble));
+		__m128i b1_low = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low.data())), _mm_and_si128(prev1, nibble));
+		__m128i b2_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high.data())), _mm_and_si128(_mm_srli_epi16(in, 4), nibble));
 		__m128i special = _mm_and_si128(_mm_and_si128(b1_high, b1_low), b2_high);
 		__m128i prev2 = _mm_alignr_epi8(in, prev, 14);
 		__m128i prev3 = _mm_alignr_epi8(in, prev, 13);
@@ -227,7 +228,7 @@ extern "C" {
 
 	static int32_t utf8_count_sse41(const char* text, size_t length, size_t* count) {
 		const __m128i not_cont = _mm_set1_epi8(-65); // Signed: above it are ASCII and the lead bytes.
-		const __m128i incomplete = _mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_incomplete + 16));
+		const __m128i incomplete = _mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_incomplete.data() + 16));
 		__m128i prev = _mm_setzero_si128();
 		__m128i prev_incomplete = _mm_setzero_si128();
 		__m128i error = _mm_setzero_si128();
@@ -240,9 +241,9 @@ extern "C" {
 				in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i));
 			} else if (i < length) {
 				// The last bytes, followed by zeros (ASCII, which ends nothing early and counts nothing that keep leaves out).
-				char last[16] = {0};
-				memcpy(last, text + i, length - i);
-				in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(last));
+				std::array<char, 16> last = {0};
+				memcpy(last.data(), text + i, length - i);
+				in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(last.data()));
 				keep = (1u << (length - i)) - 1u;
 			} else {
 				break;
@@ -273,9 +274,9 @@ extern "C" {
 		const __m256i nibble = _mm256_set1_epi8(0x0F);
 		__m256i before = _mm256_permute2x128_si256(prev, in, 0x21); // The high half of prev, then the low half of in.
 		__m256i prev1 = _mm256_alignr_epi8(in, before, 15);
-		__m256i b1_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high))), _mm256_and_si256(_mm256_srli_epi16(prev1, 4), nibble));
-		__m256i b1_low = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low))), _mm256_and_si256(prev1, nibble));
-		__m256i b2_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high))), _mm256_and_si256(_mm256_srli_epi16(in, 4), nibble));
+		__m256i b1_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high.data()))), _mm256_and_si256(_mm256_srli_epi16(prev1, 4), nibble));
+		__m256i b1_low = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low.data()))), _mm256_and_si256(prev1, nibble));
+		__m256i b2_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high.data()))), _mm256_and_si256(_mm256_srli_epi16(in, 4), nibble));
 		__m256i special = _mm256_and_si256(_mm256_and_si256(b1_high, b1_low), b2_high);
 		__m256i prev2 = _mm256_alignr_epi8(in, before, 14);
 		__m256i prev3 = _mm256_alignr_epi8(in, before, 13);
@@ -289,7 +290,7 @@ extern "C" {
 
 	static int32_t utf8_count_avx2(const char* text, size_t length, size_t* count) {
 		const __m256i not_cont = _mm256_set1_epi8(-65);
-		const __m256i incomplete = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(utf8_incomplete));
+		const __m256i incomplete = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(utf8_incomplete.data()));
 		__m256i prev = _mm256_setzero_si256();
 		__m256i prev_incomplete = _mm256_setzero_si256();
 		__m256i error = _mm256_setzero_si256();
@@ -301,9 +302,9 @@ extern "C" {
 			if (i + 32 <= length) {
 				in = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i));
 			} else if (i < length) {
-				char last[32] = {0};
-				memcpy(last, text + i, length - i);
-				in = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(last));
+				std::array<char, 32> last = {0};
+				memcpy(last.data(), text + i, length - i);
+				in = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(last.data()));
 				keep = (1u << (length - i)) - 1u;
 			} else {
 				break;
@@ -411,9 +412,9 @@ extern "C" {
 	static inline uint8x16_t utf8_check_neon(uint8x16_t in, uint8x16_t prev) {
 		const uint8x16_t nibble = vdupq_n_u8(0x0F);
 		uint8x16_t prev1 = vextq_u8(prev, in, 15);
-		uint8x16_t b1_high = vqtbl1q_u8(vld1q_u8(utf8_table_1_high), vshrq_n_u8(prev1, 4));
-		uint8x16_t b1_low = vqtbl1q_u8(vld1q_u8(utf8_table_1_low), vandq_u8(prev1, nibble));
-		uint8x16_t b2_high = vqtbl1q_u8(vld1q_u8(utf8_table_2_high), vshrq_n_u8(in, 4));
+		uint8x16_t b1_high = vqtbl1q_u8(vld1q_u8(utf8_table_1_high.data()), vshrq_n_u8(prev1, 4));
+		uint8x16_t b1_low = vqtbl1q_u8(vld1q_u8(utf8_table_1_low.data()), vandq_u8(prev1, nibble));
+		uint8x16_t b2_high = vqtbl1q_u8(vld1q_u8(utf8_table_2_high.data()), vshrq_n_u8(in, 4));
 		uint8x16_t special = vandq_u8(vandq_u8(b1_high, b1_low), b2_high);
 		uint8x16_t prev2 = vextq_u8(prev, in, 14);
 		uint8x16_t prev3 = vextq_u8(prev, in, 13);
@@ -424,7 +425,7 @@ extern "C" {
 	}
 
 	static int32_t utf8_count_neon(const char* text, size_t length, size_t* count) {
-		const uint8x16_t incomplete = vld1q_u8(utf8_incomplete + 16);
+		const uint8x16_t incomplete = vld1q_u8(utf8_incomplete.data() + 16);
 		const int8x16_t not_cont = vdupq_n_s8(-65);
 		uint8x16_t prev = vdupq_n_u8(0);
 		uint8x16_t prev_incomplete = vdupq_n_u8(0);
