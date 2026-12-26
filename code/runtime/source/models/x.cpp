@@ -56,7 +56,7 @@ namespace blitzllvm::runtime::models {
 					bit_buffer = source[pos++];
 					bit_count = 8;
 				}
-				int32_t b = int32_t(bit_buffer & 1);
+				int32_t b = static_cast<int32_t>(bit_buffer & 1);
 				bit_buffer >>= 1;
 				bit_count--;
 				return b;
@@ -65,7 +65,7 @@ namespace blitzllvm::runtime::models {
 			uint32_t bits(int32_t count) {
 				uint32_t v = 0;
 				for (int32_t i = 0; i < count; i++) {
-					v |= uint32_t(bit()) << i;
+					v |= static_cast<uint32_t>(bit()) << i;
 				}
 				return v;
 			}
@@ -93,11 +93,11 @@ namespace blitzllvm::runtime::models {
 			uint16_t offset[16];
 			offset[1] = 0;
 			for (int32_t len = 1; len < 15; len++) {
-				offset[len + 1] = uint16_t(offset[len] + h.count[len]);
+				offset[len + 1] = static_cast<uint16_t>(offset[len] + h.count[len]);
 			}
 			for (int32_t s = 0; s < n; s++) {
 				if (length[s]) {
-					h.symbol[offset[length[s]]++] = uint16_t(s);
+					h.symbol[offset[length[s]]++] = static_cast<uint16_t>(s);
 				}
 			}
 			return true;
@@ -126,7 +126,7 @@ namespace blitzllvm::runtime::models {
 
 		// What a compressed file may give: a few bytes can say that a thousand times as much is to be repeated, which is how a file that is a
 		// few hundred KiB takes all of the memory. Models are far from this size.
-		static constexpr size_t max_inflated = size_t(256) * 1024 * 1024;
+		static constexpr size_t max_inflated = static_cast<size_t>(256) * 1024 * 1024;
 
 		static bool inflate_codes(inflater& z, huffman const & lengths, huffman const & distances) {
 			for (;;) {
@@ -138,7 +138,7 @@ namespace blitzllvm::runtime::models {
 					if (z.out->size >= max_inflated) {
 						return false;
 					}
-					z.out->push(uint8_t(symbol));
+					z.out->push(static_cast<uint8_t>(symbol));
 				} else if (symbol == 256) {
 					return true;
 				} else {
@@ -172,7 +172,7 @@ namespace blitzllvm::runtime::models {
 			int32_t last;
 			do {
 				last = z.bit();
-				int32_t type = int32_t(z.bits(2));
+				int32_t type = static_cast<int32_t>(z.bits(2));
 				if (z.failed) {
 					return -1;
 				}
@@ -181,7 +181,7 @@ namespace blitzllvm::runtime::models {
 					if (z.pos + 4 > size) {
 						return -1;
 					}
-					uint32_t length = uint32_t(source[z.pos] | (source[z.pos + 1] << 8));
+					uint32_t length = static_cast<uint32_t>(source[z.pos] | (source[z.pos + 1] << 8));
 					z.pos += 4;
 					if ((z.pos + length > size) || (length > max_inflated - out.size)) {
 						return -1;
@@ -220,15 +220,15 @@ namespace blitzllvm::runtime::models {
 					}
 				} else if (type == 2) {
 					static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
-					int32_t nlen = int32_t(z.bits(5)) + 257;
-					int32_t ndist = int32_t(z.bits(5)) + 1;
-					int32_t ncode = int32_t(z.bits(4)) + 4;
+					int32_t nlen = static_cast<int32_t>(z.bits(5)) + 257;
+					int32_t ndist = static_cast<int32_t>(z.bits(5)) + 1;
+					int32_t ncode = static_cast<int32_t>(z.bits(4)) + 4;
 					if ((nlen > 286) || (ndist > 30)) {
 						return -1;
 					}
 					uint16_t lengths[320] = {};
 					for (int32_t i = 0; i < ncode; i++) {
-						lengths[order[i]] = uint16_t(z.bits(3));
+						lengths[order[i]] = static_cast<uint16_t>(z.bits(3));
 					}
 					huffman code;
 					if (z.failed || !build_huffman(code, lengths, 19)) {
@@ -242,7 +242,7 @@ namespace blitzllvm::runtime::models {
 							return -1;
 						}
 						if (symbol < 16) {
-							lengths[index++] = uint16_t(symbol);
+							lengths[index++] = static_cast<uint16_t>(symbol);
 						} else {
 							int32_t repeat = 0;
 							uint16_t value = 0;
@@ -251,11 +251,11 @@ namespace blitzllvm::runtime::models {
 									return -1;
 								}
 								value = lengths[index - 1];
-								repeat = 3 + int32_t(z.bits(2));
+								repeat = 3 + static_cast<int32_t>(z.bits(2));
 							} else if (symbol == 17) {
-								repeat = 3 + int32_t(z.bits(3));
+								repeat = 3 + static_cast<int32_t>(z.bits(3));
 							} else {
-								repeat = 11 + int32_t(z.bits(7));
+								repeat = 11 + static_cast<int32_t>(z.bits(7));
 							}
 							if (index + repeat > nlen + ndist) {
 								return -1;
@@ -277,7 +277,7 @@ namespace blitzllvm::runtime::models {
 					return -1;
 				}
 			} while (!last && !z.failed);
-			return z.failed ? -1 : int64_t(z.pos);
+			return z.failed ? -1 : static_cast<int64_t>(z.pos);
 		}
 
 		// The MSZip blocks of a compressed file, which come after the 16 bytes of the header: the size of all of it, and then for each
@@ -306,7 +306,7 @@ namespace blitzllvm::runtime::models {
 				if (used < 0) {
 					return false;
 				}
-				pos += 2 + size_t(used) + block;
+				pos += 2 + static_cast<size_t>(used) + block;
 			}
 			return out.size > 0;
 		}
@@ -358,7 +358,7 @@ namespace blitzllvm::runtime::models {
 					failed = true;
 					return 0;
 				}
-				uint32_t v = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8) | (uint32_t(d[p + 2]) << 16) | (uint32_t(d[p + 3]) << 24);
+				uint32_t v = static_cast<uint32_t>(d[p]) | (static_cast<uint32_t>(d[p + 1]) << 8) | (static_cast<uint32_t>(d[p + 2]) << 16) | (static_cast<uint32_t>(d[p + 3]) << 24);
 				p += 4;
 				return v;
 			}
@@ -380,7 +380,7 @@ namespace blitzllvm::runtime::models {
 				if (p >= n) {
 					return t;
 				}
-				char c = char(d[p]);
+				char c = static_cast<char>(d[p]);
 				if ((c == '{') || (c == '}') || (c == '(') || (c == ')') || (c == '[') || (c == ']')) {
 					t.type = t_punct;
 					t.punct = c;
@@ -394,7 +394,7 @@ namespace blitzllvm::runtime::models {
 					}
 					t.type = t_string;
 					t.text = reinterpret_cast<const char*>(d + s);
-					t.length = uint32_t(p - s);
+					t.length = static_cast<uint32_t>(p - s);
 					if (p < n) {
 						p++;
 					}
@@ -407,7 +407,7 @@ namespace blitzllvm::runtime::models {
 					}
 					t.type = t_guid;
 					t.text = reinterpret_cast<const char*>(d + s);
-					t.length = uint32_t(p - s);
+					t.length = static_cast<uint32_t>(p - s);
 					if (p < n) {
 						p++;
 					}
@@ -424,7 +424,7 @@ namespace blitzllvm::runtime::models {
 					return t;
 				}
 				t.text = reinterpret_cast<const char*>(d + s);
-				t.length = uint32_t(p - s);
+				t.length = static_cast<uint32_t>(p - s);
 				t.type = t_name;
 				bool starts_number = ((c >= '0') && (c <= '9')) || (((c == '-') || (c == '+') || (c == '.')) && (t.length > 1));
 				if (starts_number && (t.length < 64)) {
@@ -454,7 +454,7 @@ namespace blitzllvm::runtime::models {
 					list_left--;
 					if (list_kind == 1) {
 						t.type = t_int;
-						t.number = double(u32());
+						t.number = static_cast<double>(u32());
 					} else if (float_bits == 64) {
 						if (p + 8 > n) {
 							failed = true;
@@ -474,7 +474,7 @@ namespace blitzllvm::runtime::models {
 						memcpy(&v, d + p, 4);
 						p += 4;
 						t.type = t_float;
-						t.number = double(v);
+						t.number = static_cast<double>(v);
 					}
 					return t;
 				}
@@ -482,7 +482,7 @@ namespace blitzllvm::runtime::models {
 					if (p + 2 > n) {
 						return t;
 					}
-					uint32_t id = uint32_t(d[p]) | (uint32_t(d[p + 1]) << 8);
+					uint32_t id = static_cast<uint32_t>(d[p]) | (static_cast<uint32_t>(d[p + 1]) << 8);
 					p += 2;
 					static const char* const keywords[] = {"WORD", "DWORD", "FLOAT", "DOUBLE", "CHAR", "UCHAR", "SWORD", "SDWORD", "VOID", "LPSTR", "UNICODE", "CSTRING", "array"};
 					switch (id) {
@@ -504,7 +504,7 @@ namespace blitzllvm::runtime::models {
 					}
 					case 3:
 						t.type = t_int;
-						t.number = double(u32());
+						t.number = static_cast<double>(u32());
 						return t;
 					case 5:
 						if (p + 16 > n) {
@@ -563,7 +563,7 @@ namespace blitzllvm::runtime::models {
 					case 52:
 						t.type = t_name;
 						t.text = keywords[id - 40];
-						t.length = uint32_t(strlen(t.text));
+						t.length = static_cast<uint32_t>(strlen(t.text));
 						return t;
 					default:
 						failed = true;
@@ -814,7 +814,7 @@ namespace blitzllvm::runtime::models {
 						lex.next(); // The bracket
 						token size = lex.next();
 						if (size.type == t_int) {
-							added.dim[added.dims].fixed = int32_t(size.number);
+							added.dim[added.dims].fixed = static_cast<int32_t>(size.number);
 						} else if (size.type == t_name) {
 							added.dim[added.dims].name = copy_token(size);
 						} else {
@@ -840,7 +840,7 @@ namespace blitzllvm::runtime::models {
 					budget_set = true;
 					// Every value takes at least one token, so a real file never needs more than its size. Templates that have no members take none,
 					// which is what this stops: arrays of arrays of them multiply into a hang without ever reading anything.
-					budget = double(lex.n) + 1024;
+					budget = static_cast<double>(lex.n) + 1024;
 				}
 				buffer<double> values; // The last number of each member, for the ones that say how many there are.
 				for (uint32_t i = 0; i < t->members.size; i++) {
@@ -860,17 +860,17 @@ namespace blitzllvm::runtime::models {
 								}
 							}
 						}
-						if ((count < 0) || (count > double(lex.n))) {
+						if ((count < 0) || (count > static_cast<double>(lex.n))) {
 							ok = false;
 							break;
 						}
 						total *= count;
 					}
-					if (!ok || (total > double(lex.n))) {
+					if (!ok || (total > static_cast<double>(lex.n))) {
 						ok = false;
 						break;
 					}
-					for (uint32_t e = 0; ok && (e < uint32_t(total)); e++) {
+					for (uint32_t e = 0; ok && (e < static_cast<uint32_t>(total)); e++) {
 						if (--budget < 0) {
 							ok = false;
 							break;
@@ -1120,7 +1120,7 @@ namespace blitzllvm::runtime::models {
 				n->name = copy_string(name);
 				n->has_mesh = true; // Each frame is a mesh entity in the original.
 				m.nodes.push(n);
-				return int32_t(m.nodes.size) - 1;
+				return static_cast<int32_t>(m.nodes.size) - 1;
 			}
 
 			int32_t find_frame(const char* name) {
@@ -1134,7 +1134,7 @@ namespace blitzllvm::runtime::models {
 
 			// The numbers of an object as floats, from where it is. Missing numbers are 0.
 			static float number(object const & o, uint32_t index) {
-				return index < o.numbers.size ? float(o.numbers[index]) : 0.0f;
+				return index < o.numbers.size ? static_cast<float>(o.numbers[index]) : 0.0f;
 			}
 
 			// The object that a reference means: names are for each type, so a frame and a material can have the same one.
@@ -1154,14 +1154,14 @@ namespace blitzllvm::runtime::models {
 			int32_t texture_of(const char* file) {
 				for (uint32_t i = 0; i < m.textures.size; i++) {
 					if (m.textures[i].name && !strcmp(m.textures[i].name, file)) {
-						return int32_t(i);
+						return static_cast<int32_t>(i);
 					}
 				}
 				tex_info t;
 				t.name = copy_string(file);
 				t.flags = 0;
 				m.textures.push(t);
-				return int32_t(m.textures.size) - 1;
+				return static_cast<int32_t>(m.textures.size) - 1;
 			}
 
 			// The brush of a material, which is the same brush for materials that look the same, as surfaces are for each brush.
@@ -1189,12 +1189,12 @@ namespace blitzllvm::runtime::models {
 				for (uint32_t i = 0; (i < m.brushes.size) && (found < 0); i++) {
 					brush_info const & o = m.brushes[i];
 					if (!memcmp(o.color.data(), b.color.data(), sizeof(b.color)) && (o.texture == b.texture)) {
-						found = int32_t(i);
+						found = static_cast<int32_t>(i);
 					}
 				}
 				if (found < 0) {
 					m.brushes.push(b);
-					found = int32_t(m.brushes.size) - 1;
+					found = static_cast<int32_t>(m.brushes.size) - 1;
 				}
 				material_made entry = {&material, found};
 				made.push(entry);
@@ -1217,7 +1217,7 @@ namespace blitzllvm::runtime::models {
 			void read_mesh(object& mesh, node_info& node, buffer<object*> const & named) {
 				const uint32_t base = node.vertices.size;
 				uint32_t at = 0;
-				uint32_t vertices = uint32_t(number(mesh, at++));
+				uint32_t vertices = static_cast<uint32_t>(number(mesh, at++));
 				if (vertices > mesh.numbers.size / 3) {
 					return;
 				}
@@ -1232,14 +1232,14 @@ namespace blitzllvm::runtime::models {
 					}
 					node.vertices.push(info);
 				}
-				uint32_t faces = uint32_t(number(mesh, at++));
+				uint32_t faces = static_cast<uint32_t>(number(mesh, at++));
 				buffer<uint32_t> face_at;
 				for (uint32_t f = 0; f < faces; f++) {
 					if (at >= mesh.numbers.size) {
 						break;
 					}
 					face_at.push(at);
-					uint32_t count = uint32_t(number(mesh, at));
+					uint32_t count = static_cast<uint32_t>(number(mesh, at));
 					if (count > mesh.numbers.size) {
 						break;
 					}
@@ -1258,9 +1258,9 @@ namespace blitzllvm::runtime::models {
 						continue;
 					}
 					if (same_name(child->type, "MeshMaterialList")) {
-						uint32_t listed = uint32_t(number(*child, 1));
+						uint32_t listed = static_cast<uint32_t>(number(*child, 1));
 						for (uint32_t f = 0; (f < listed) && (f < face_material.size) && (2 + f < child->numbers.size); f++) {
-							face_material[f] = int32_t(number(*child, 2 + f));
+							face_material[f] = static_cast<int32_t>(number(*child, 2 + f));
 						}
 						for (uint32_t k = 0; k < child->children.size; k++) {
 							object* material = resolve(child->children[k], named, "Material");
@@ -1269,7 +1269,7 @@ namespace blitzllvm::runtime::models {
 							}
 						}
 					} else if (same_name(child->type, "MeshTextureCoords")) {
-						if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 2) {
+						if (static_cast<uint32_t>(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 2) {
 							for (uint32_t v = 0; v < vertices; v++) {
 								vertex_info& info = node.vertices[base + v];
 								info.uv[0] = info.uv2[0] = number(*child, 1 + v * 2);
@@ -1277,10 +1277,10 @@ namespace blitzllvm::runtime::models {
 							}
 						}
 					} else if (same_name(child->type, "MeshVertexColors")) {
-						uint32_t count = uint32_t(number(*child, 0));
+						uint32_t count = static_cast<uint32_t>(number(*child, 0));
 						if (count == vertices && child->numbers.size >= 1 + count * 5) {
 							for (uint32_t k = 0; k < count; k++) {
-								uint32_t index = uint32_t(number(*child, 1 + k * 5));
+								uint32_t index = static_cast<uint32_t>(number(*child, 1 + k * 5));
 								if (index < vertices) {
 									vertex_info& info = node.vertices[base + index];
 									info.color[0] = number(*child, 2 + k * 5);
@@ -1290,7 +1290,7 @@ namespace blitzllvm::runtime::models {
 							}
 						}
 					} else if (same_name(child->type, "MeshNormals")) {
-						if (uint32_t(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
+						if (static_cast<uint32_t>(number(*child, 0)) == vertices && child->numbers.size >= 1 + vertices * 3) {
 							for (uint32_t v = 0; v < vertices; v++) {
 								vector3 n = {number(*child, 1 + v * 3), number(*child, 2 + v * 3), number(*child, 3 + v * 3)};
 								if (convert) {
@@ -1309,15 +1309,15 @@ namespace blitzllvm::runtime::models {
 
 				for (uint32_t f = 0; f < face_at.size; f++) {
 					uint32_t start = face_at[f];
-					uint32_t count = uint32_t(number(mesh, start));
+					uint32_t count = static_cast<uint32_t>(number(mesh, start));
 					if ((count < 3) || (start + 1 + count > mesh.numbers.size)) {
 						continue;
 					}
 					int32_t index = face_material[f];
-					int32_t brush = (index >= 0 && uint32_t(index) < brushes.size) ? brushes[uint32_t(index)] : -1;
+					int32_t brush = (index >= 0 && static_cast<uint32_t>(index) < brushes.size) ? brushes[static_cast<uint32_t>(index)] : -1;
 					triangle_group* group = group_of(node, brush);
 					auto corner = [&](uint32_t j) {
-						return uint32_t(number(mesh, start + 1 + j));
+						return static_cast<uint32_t>(number(mesh, start + 1 + j));
 					};
 					for (uint32_t j = 2; j < count; j++) {
 						uint32_t tri[3] = {corner(0), corner(j - 1 + (flip ? 1 : 0)), corner(j - (flip ? 1 : 0))};
@@ -1338,7 +1338,7 @@ namespace blitzllvm::runtime::models {
 			void set_matrix_of(node_info& node, object& matrix) {
 				matrix4x4 m4;
 				for (uint32_t i = 0; i < 16; i++) {
-					m4[i] = number(matrix, uint32_t(i));
+					m4[i] = number(matrix, (i));
 				}
 				if (convert) {
 					// conv * frame * inverse(conv)
@@ -1386,9 +1386,9 @@ namespace blitzllvm::runtime::models {
 						continue;
 					}
 					if (same_name(child.type, "FrameTransformMatrix")) {
-						set_matrix_of(*m.nodes[uint32_t(node_index)], child);
+						set_matrix_of(*m.nodes[static_cast<uint32_t>(node_index)], child);
 					} else if (same_name(child.type, "Mesh")) {
-						read_mesh(child, *m.nodes[uint32_t(node_index)], named);
+						read_mesh(child, *m.nodes[static_cast<uint32_t>(node_index)], named);
 					} else if (same_name(child.type, "Frame")) {
 						read_frame(child, node_index, named);
 					}
@@ -1415,14 +1415,14 @@ namespace blitzllvm::runtime::models {
 
 			void read_key(object& key, node_info& node) {
 				uint32_t at = 0;
-				int32_t type = int32_t(number(key, at++));
-				uint32_t count = uint32_t(number(key, at++));
+				int32_t type = static_cast<int32_t>(number(key, at++));
+				uint32_t count = static_cast<uint32_t>(number(key, at++));
 				for (uint32_t k = 0; k < count; k++) {
 					if (at + 2 > key.numbers.size) {
 						break;
 					}
 					float time = number(key, at++);
-					uint32_t n = uint32_t(number(key, at++));
+					uint32_t n = static_cast<uint32_t>(number(key, at++));
 					if (at + n > key.numbers.size) {
 						break;
 					}
@@ -1493,7 +1493,7 @@ namespace blitzllvm::runtime::models {
 				}
 				if (frame >= 0) {
 					for (uint32_t k = 0; k < keys.size; k++) {
-						read_key(*keys[k], *m.nodes[uint32_t(frame)]);
+						read_key(*keys[k], *m.nodes[static_cast<uint32_t>(frame)]);
 					}
 				}
 				keys.release();

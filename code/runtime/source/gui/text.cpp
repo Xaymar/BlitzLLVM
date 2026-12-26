@@ -36,11 +36,11 @@ namespace blitzllvm::runtime::gui {
 		}
 		mem[n] = 0;
 		*out = mem;
-		*length = int32_t(n);
+		*length = static_cast<int32_t>(n);
 	}
 
 	int32_t text_area_length(gadget const & g) {
-		return g.text ? int32_t(strlen(g.text)) : 0;
+		return g.text ? static_cast<int32_t>(strlen(g.text)) : 0;
 	}
 
 	// How many lines there are: an empty text has one.
@@ -140,13 +140,13 @@ namespace blitzllvm::runtime::gui {
 			}
 			added[add] = 0;
 		}
-		char* body = static_cast<char*>(bb_malloc(size_t(length - len + add) + 1));
+		char* body = static_cast<char*>(bb_malloc(static_cast<size_t>(length - len + add) + 1));
 		if (!body) {
 			gui_error("Out of memory.");
 		}
-		memcpy(body, g.text, size_t(pos));
-		memcpy(body + pos, added, size_t(add));
-		memcpy(body + pos + add, g.text + pos + len, size_t(length - pos - len));
+		memcpy(body, g.text, static_cast<size_t>(pos));
+		memcpy(body + pos, added, static_cast<size_t>(add));
+		memcpy(body + pos + add, g.text + pos + len, static_cast<size_t>(length - pos - len));
 		body[length - len + add] = 0;
 		bb_free(g.text);
 		g.text = body;
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime::gui {
 		}
 		bb_free(g.text);
 		g.text = fresh;
-		int32_t total = int32_t(strlen(g.text));
+		int32_t total = static_cast<int32_t>(strlen(g.text));
 		g.caret = g.caret > total ? total : g.caret;
 		g.anchor = g.anchor > total ? total : g.anchor;
 		dirty();
@@ -332,7 +332,7 @@ extern "C" {
 		if (!adjust_range(*g, &pos, &len, units)) {
 			return string_result("");
 		}
-		return bb_copy(g->text + pos, size_t(len));
+		return bb_copy(g->text + pos, static_cast<size_t>(len));
 	}
 
 	void bb_lock_text_area(int32_t handle) {

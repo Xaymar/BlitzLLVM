@@ -146,11 +146,11 @@ namespace blitzllvm::runtime::gfx {
 
 	/** The size of what a target draws to: the image, or the mip level of it (which is the whole layer at its size). */
 	inline uint32_t target_width(target_ref const & t) {
-		return t.level ? uint32_t(t.area.w) : t.image->width;
+		return t.level ? static_cast<uint32_t>(t.area.w) : t.image->width;
 	}
 
 	inline uint32_t target_height(target_ref const & t) {
-		return t.level ? uint32_t(t.area.h) : t.image->height;
+		return t.level ? static_cast<uint32_t>(t.area.h) : t.image->height;
 	}
 
 	// Buffers of geometry that was replaced or freed, which can only be destroyed once what was recorded has run.
@@ -169,7 +169,7 @@ namespace blitzllvm::runtime::gfx {
 
 	/** Whether the flush is that one or an earlier one, for flushes that are less than 2147483648 apart. */
 	constexpr bool flush_reached(uint32_t flush, uint32_t by) {
-		return int32_t(by - flush) >= 0;
+		return static_cast<int32_t>(by - flush) >= 0;
 	}
 
 	static_assert(flush_after(no_flush - 1) == 0 && flush_before(0) == no_flush - 1 && flush_before(flush_after(7)) == 7, "No flush has the number no_flush.");

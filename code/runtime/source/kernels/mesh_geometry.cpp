@@ -705,7 +705,7 @@ namespace blitzllvm::runtime {
 				continue;
 			}
 			for (uint32_t corner : {indices[i], indices[i + 1], indices[i + 2]}) {
-				float* sum = sums + size_t(group[corner]) * 3;
+				float* sum = sums + static_cast<size_t>(group[corner]) * 3;
 				sum[0] += n[0] / length;
 				sum[1] += n[1] / length;
 				sum[2] += n[2] / length;
@@ -716,7 +716,7 @@ namespace blitzllvm::runtime {
 			vertex3d& v = vertices[i];
 			vector3 n = {0, 0, 0};
 			if (hit[group[i]]) {
-				const float* sum = sums + size_t(group[i]) * 3;
+				const float* sum = sums + static_cast<size_t>(group[i]) * 3;
 				n[0] = sum[0];
 				n[1] = sum[1];
 				n[2] = sum[2];
@@ -743,8 +743,8 @@ namespace blitzllvm::runtime {
 				continue;
 			}
 			for (uint32_t k = 0; k < 3; k++) {
-				const uint32_t g = job->group[job->indices[i + uint32_t(t) * 3 + k]];
-				float* sum = job->sums + size_t(g) * 3;
+				const uint32_t g = job->group[job->indices[i + (t) * 3 + k]];
+				float* sum = job->sums + static_cast<size_t>(g) * 3;
 				sum[0] += nx[t];
 				sum[1] += ny[t];
 				sum[2] += nz[t];
@@ -771,7 +771,7 @@ namespace blitzllvm::runtime {
 			vertex3d& v = job->vertices[i];
 			vector3 n = {0, 0, 0};
 			if (job->hit[job->group[i]]) {
-				const float* sum = job->sums + size_t(job->group[i]) * 3;
+				const float* sum = job->sums + static_cast<size_t>(job->group[i]) * 3;
 				n[0] = sum[0];
 				n[1] = sum[1];
 				n[2] = sum[2];
@@ -830,8 +830,8 @@ namespace blitzllvm::runtime {
 			alignas(16) float sy[4];
 			alignas(16) float sz[4];
 			for (uint32_t k = 0; k < 4; k++) {
-				const uint32_t g = job->group[v + uint32_t(k)];
-				const float* sum = job->sums + size_t(g) * 3;
+				const uint32_t g = job->group[v + (k)];
+				const float* sum = job->sums + static_cast<size_t>(g) * 3;
 				const bool on = job->hit[g] != 0;
 				sx[k] = on ? sum[0] : 0.0f;
 				sy[k] = on ? sum[1] : 0.0f;
@@ -914,8 +914,8 @@ namespace blitzllvm::runtime {
 			alignas(32) float sy[8];
 			alignas(32) float sz[8];
 			for (uint32_t k = 0; k < 8; k++) {
-				const uint32_t g = job->group[v + uint32_t(k)];
-				const float* sum = job->sums + size_t(g) * 3;
+				const uint32_t g = job->group[v + (k)];
+				const float* sum = job->sums + static_cast<size_t>(g) * 3;
 				const bool on = job->hit[g] != 0;
 				sx[k] = on ? sum[0] : 0.0f;
 				sy[k] = on ? sum[1] : 0.0f;

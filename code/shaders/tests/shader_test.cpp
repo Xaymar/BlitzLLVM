@@ -393,7 +393,7 @@ void main()
 	static void check_cache(std::filesystem::path const & scratch) {
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::shader_cache::set_folder(reinterpret_cast<const char*>(dir.u8string().c_str()));
 
 		// The cache itself: a miss, a hit, another key, damage.
 		std::vector<uint8_t> data;
@@ -456,7 +456,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 		CHECK(blitzllvm::runtime::d3dcompile::available(&error), "%s", error.c_str());
 		auto dir = scratch / "cache";
 		std::filesystem::remove_all(dir);
-		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::shader_cache::set_folder(reinterpret_cast<const char*>(dir.u8string().c_str()));
 		blitzllvm::runtime::d3dcompile::request what;
 		what.name = "test";
 		what.profile = "ps_5_0";
@@ -514,7 +514,7 @@ float4 main(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
 	static int32_t bench(std::filesystem::path const & scratch) {
 		auto dir = scratch / "bench-cache";
 		std::filesystem::remove_all(dir);
-		blitzllvm::runtime::shader_cache::set_folder((const char*)dir.u8string().c_str());
+		blitzllvm::runtime::shader_cache::set_folder(reinterpret_cast<const char*>(dir.u8string().c_str()));
 		std::printf("glslang (blitzshaders), %zu variants of the shaders of the runtime:\n", std::size(variants));
 		auto start = std::chrono::steady_clock::now();
 		{

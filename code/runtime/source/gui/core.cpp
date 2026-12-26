@@ -104,7 +104,7 @@ namespace blitzllvm::runtime::gui {
 	int32_t handle_of(gadget const * g) {
 		for (uint32_t i = 0; i < gadgets.slots.size; i++) {
 			if (gadgets.slots[i] == g) {
-				return int32_t(i) + gadget_base + 1;
+				return static_cast<int32_t>(i) + gadget_base + 1;
 			}
 		}
 		return 0;
@@ -194,12 +194,12 @@ namespace blitzllvm::runtime::gui {
 			float units = bb_gui_desktop_scale();
 			units = units > 0.0f ? units : 1.0f;
 			if (display && SDL_GetDisplayBounds(display, &bounds) && (bounds.w > 0) && (bounds.h > 0)) {
-				*w = int32_t(lroundf(float(bounds.w) / units));
-				*h = int32_t(lroundf(float(bounds.h) / units));
+				*w = static_cast<int32_t>(lroundf(static_cast<float>(bounds.w) / units));
+				*h = static_cast<int32_t>(lroundf(static_cast<float>(bounds.h) / units));
 			} else if (const SDL_DisplayMode* mode = display ? SDL_GetDesktopDisplayMode(display) : nullptr) {
 				if ((mode->w > 0) && (mode->h > 0)) {
-					*w = int32_t(lroundf(float(mode->w) / units));
-					*h = int32_t(lroundf(float(mode->h) / units));
+					*w = static_cast<int32_t>(lroundf(static_cast<float>(mode->w) / units));
+					*h = static_cast<int32_t>(lroundf(static_cast<float>(mode->h) / units));
 				}
 			}
 		}

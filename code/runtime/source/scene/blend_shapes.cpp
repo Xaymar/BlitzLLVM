@@ -24,7 +24,7 @@ namespace blitzllvm::runtime {
 		static buffer<surface*> blend_queue;
 
 		static char lower(char c) {
-			return ((c >= 'A') && (c <= 'Z')) ? char(c - 'A' + 'a') : c;
+			return ((c >= 'A') && (c <= 'Z')) ? static_cast<char>(c - 'A' + 'a') : c;
 		}
 
 		// The rest of the vertex of a slot comes from the bind pose of a skin, which is what the shapes move for a skinned surface.
@@ -49,8 +49,8 @@ namespace blitzllvm::runtime {
 				continue;
 			}
 			int32_t shape = blend_find(*s.blend->shapes, name);
-			if ((shape >= 0) && (s.blend->weights[size_t(shape)] != weight)) {
-				s.blend->weights[size_t(shape)] = weight;
+			if ((shape >= 0) && (s.blend->weights[static_cast<size_t>(shape)] != weight)) {
+				s.blend->weights[static_cast<size_t>(shape)] = weight;
 				blend_changed(s);
 			}
 		}
@@ -71,7 +71,7 @@ namespace blitzllvm::runtime {
 	int32_t blend_find(blend_shapes const & b, const char* name) {
 		for (size_t i = 0; i < b.targets.size(); i++) {
 			if (blend_same_name(b.targets[i].name.c_str(), name ? name : "")) {
-				return int32_t(i);
+				return static_cast<int32_t>(i);
 			}
 		}
 		return -1;
@@ -82,7 +82,7 @@ namespace blitzllvm::runtime {
 		b.targets.emplace_back();
 		b.targets.back().name = name ? name : "";
 		s.blend->weights.push_back(0.0f);
-		return int32_t(b.targets.size() - 1);
+		return static_cast<int32_t>(b.targets.size() - 1);
 	}
 
 	uint32_t blend_slot(surface& s, uint32_t vertex) {
@@ -91,11 +91,11 @@ namespace blitzllvm::runtime {
 			return b.slot_of[vertex];
 		}
 		if (b.slot_of.size() <= vertex) {
-			b.slot_of.resize(size_t(vertex) + 1, UINT32_MAX);
+			b.slot_of.resize(static_cast<size_t>(vertex) + 1, UINT32_MAX);
 		}
 		// The vertex is where it is at rest: no shape moved it yet. The vertices are mixed already (need_surface), and those of a posed
 		// skin are not its rest, which is the bind pose.
-		uint32_t slot = uint32_t(b.vertex.size());
+		uint32_t slot = static_cast<uint32_t>(b.vertex.size());
 		vertex3d const & v = s.vertices[vertex];
 		vector3 position;
 		vector3 normal;
@@ -274,42 +274,42 @@ using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::shape_blending {
 	static blend_target& need_target(surface& s, int32_t shape, const char* what) {
-		if (!s.blend || (shape < 0) || (size_t(shape) >= s.blend->shapes->targets.size())) {
+		if (!s.blend || (shape < 0) || (static_cast<size_t>(shape) >= s.blend->shapes->targets.size())) {
 			char message[128];
-			snprintf(message, sizeof(message), "%s: the surface has no blend shape %d.", what, int32_t(shape));
+			snprintf(message, sizeof(message), "%s: the surface has no blend shape %d.", what, (shape));
 			bb_runtime_error(message);
 		}
-		return blend_own(s).targets[size_t(shape)];
+		return blend_own(s).targets[static_cast<size_t>(shape)];
 	}
 
 	// The entry of a slot in a shape, made (with no movement) if the shape does not move the slot yet.
 	static size_t target_entry(blend_target& t, uint32_t slot) {
 		auto at = std::lower_bound(t.slot.begin(), t.slot.end(), slot);
-		size_t index = size_t(at - t.slot.begin());
+		size_t index = static_cast<size_t>(at - t.slot.begin());
 		if ((at == t.slot.end()) || (*at != slot)) {
 			t.slot.insert(at, slot);
-			t.position.insert(t.position.begin() + ptrdiff_t(index), vector3{0, 0, 0});
-			t.normal.insert(t.normal.begin() + ptrdiff_t(index), vector3{0, 0, 0});
+			t.position.insert(t.position.begin() + static_cast<ptrdiff_t>(index), vector3{0, 0, 0});
+			t.normal.insert(t.normal.begin() + static_cast<ptrdiff_t>(index), vector3{0, 0, 0});
 		}
 		return index;
 	}
 
 	static void set_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, vector3 value, bool normal, const char* what) {
 		surface* s = need_surface(handle, what);
-		if ((vertex < 0) || (uint32_t(vertex) >= s->vertices.size)) {
+		if ((vertex < 0) || (static_cast<uint32_t>(vertex) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
 		}
 		need_target(*s, shape, what);
-		uint32_t slot = blend_slot(*s, uint32_t(vertex));
+		uint32_t slot = blend_slot(*s, static_cast<uint32_t>(vertex));
 		blend_shapes& b = *s->blend->shapes;
-		blend_target& t = b.targets[size_t(shape)];
+		blend_target& t = b.targets[static_cast<size_t>(shape)];
 		size_t entry = target_entry(t, slot);
 		if (normal) {
 			t.normal[entry] = value - b.rest_normal[slot];
 		} else {
 			t.position[entry] = value - b.rest_position[slot];
 		}
-		if (s->blend->weights[size_t(shape)] != 0) {
+		if (s->blend->weights[static_cast<size_t>(shape)] != 0) {
 			blend_changed(*s);
 		}
 	}
@@ -333,7 +333,7 @@ extern "C" {
 
 	int32_t bb_count_blend_shapes(int32_t handle) {
 		surface* s = need_surface(handle, "CountBlendShapes");
-		return s->blend ? int32_t(s->blend->shapes->targets.size()) : 0;
+		return s->blend ? static_cast<int32_t>(s->blend->shapes->targets.size()) : 0;
 	}
 
 	const char* bb_blend_shape_name(int32_t handle, int32_t shape) {
@@ -367,7 +367,7 @@ extern "C" {
 			if (s.blend) {
 				int32_t shape = blend_find(*s.blend->shapes, name);
 				if (shape >= 0) {
-					return s.blend->weights[size_t(shape)];
+					return s.blend->weights[static_cast<size_t>(shape)];
 				}
 			}
 		}

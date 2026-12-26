@@ -116,9 +116,9 @@ extern "C" {
 	static void cpuid_count(uint32_t leaf, uint32_t sub, uint32_t out[4]) {
 	#if defined(BB_CPU_MSVC)
 		int32_t r[4];
-		__cpuidex(r, (int32_t)leaf, (int32_t)sub);
+		__cpuidex(r, static_cast<int32_t>(leaf), static_cast<int32_t>(sub));
 		for (int32_t i = 0; i < 4; i++) {
-			out[i] = (uint32_t)r[i];
+			out[i] = static_cast<uint32_t>(r[i]);
 		}
 	#else
 		__cpuid_count(leaf, sub, out[0], out[1], out[2], out[3]);
@@ -132,7 +132,7 @@ extern "C" {
 		uint32_t lo;
 		uint32_t hi;
 		__asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
-		return ((uint64_t)hi << 32) | lo;
+		return (static_cast<uint64_t>(hi) << 32) | lo;
 	#endif
 	}
 
@@ -267,8 +267,8 @@ extern "C" {
 		for (size_t i = 0; i < length; i++) {
 			char x = a[i];
 			char y = b[i];
-			x = (x >= 'A' && x <= 'Z') ? (char)(x + 32) : x;
-			y = (y >= 'A' && y <= 'Z') ? (char)(y + 32) : y;
+			x = (x >= 'A' && x <= 'Z') ? static_cast<char>(x + 32) : x;
+			y = (y >= 'A' && y <= 'Z') ? static_cast<char>(y + 32) : y;
 			if (x != y || !y) {
 				return 0;
 			}
@@ -293,7 +293,7 @@ extern "C" {
 			while (*end && *end != ',' && *end != ' ') {
 				end++;
 			}
-			size_t length = (size_t)(end - p);
+			size_t length = static_cast<size_t>(end - p);
 			int32_t known = 0;
 			if (length == 0) {
 				break;
@@ -334,7 +334,7 @@ extern "C" {
 
 	static uint64_t load_cached(void) {
 #if defined(BB_CPU_MSVC)
-		return (uint64_t)_InterlockedCompareExchange64((volatile __int64*)&cached, 0, 0);
+		return static_cast<uint64_t>(_InterlockedCompareExchange64(reinterpret_cast<volatile __int64*>(&cached), 0, 0));
 #else
 		return __atomic_load_n(&cached, __ATOMIC_ACQUIRE);
 #endif
@@ -342,7 +342,7 @@ extern "C" {
 
 	static void store_cached(uint64_t value) {
 #if defined(BB_CPU_MSVC)
-		_InterlockedExchange64((volatile __int64*)&cached, (__int64)value);
+		_InterlockedExchange64(reinterpret_cast<volatile __int64*>(&cached), static_cast<__int64>(value));
 #else
 		__atomic_store_n(&cached, value, __ATOMIC_RELEASE);
 #endif
@@ -399,24 +399,24 @@ extern "C" {
 		char text[512];
 		int32_t length = snprintf(text, sizeof(text), "%s %s", bb_cpu_architecture(), bb_cpu_level());
 		if (f) {
-			length += snprintf(text + length, sizeof(text) - (size_t)length, ":");
+			length += snprintf(text + length, sizeof(text) - static_cast<size_t>(length), ":");
 		}
-		for (size_t i = 0; i < FEATURE_COUNT && length > 0 && (size_t)length < sizeof(text); i++) {
+		for (size_t i = 0; i < FEATURE_COUNT && length > 0 && static_cast<size_t>(length) < sizeof(text); i++) {
 			if (f & features[i].bit) {
-				length += snprintf(text + length, sizeof(text) - (size_t)length, " %s", features[i].name);
+				length += snprintf(text + length, sizeof(text) - static_cast<size_t>(length), " %s", features[i].name);
 			}
 		}
 		if (length < 0) {
 			length = 0;
 		}
-		if (length >= (int32_t)sizeof(text)) {
-			length = (int32_t)sizeof(text) - 1;
+		if (length >= static_cast<int32_t>(sizeof(text))) {
+			length = static_cast<int32_t>(sizeof(text)) - 1;
 		}
 		if (buffer && size) {
-			size_t copy = ((size_t)length < size - 1) ? (size_t)length : size - 1;
+			size_t copy = (static_cast<size_t>(length) < size - 1) ? static_cast<size_t>(length) : size - 1;
 			memcpy(buffer, text, copy);
 			buffer[copy] = 0;
 		}
-		return (size_t)length + 1;
+		return static_cast<size_t>(length) + 1;
 	}
 }

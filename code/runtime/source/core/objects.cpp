@@ -130,7 +130,7 @@ extern "C" {
 
 	static bb_type_state* bb_list_state(bb_list* list) {
 		if (!list->state) {
-			list->state = (bb_type_state*)bb_calloc(1, sizeof(bb_type_state));
+			list->state = static_cast<bb_type_state*>(bb_calloc(1, sizeof(bb_type_state)));
 		}
 		return list->state;
 	}
@@ -185,10 +185,10 @@ extern "C" {
 	// The bytes from one slot to the next: the size, in steps of 16 bytes so that the fields are aligned like a block of bb_calloc.
 	// Slots that are a multiple of 1 KiB apart all land in a few sets of the cache, so such slots get a cache line more.
 	static uint32_t bb_slot_stride(int64_t size) {
-		if ((size <= 0) || (size > (int64_t)UINT32_MAX - 128)) {
+		if ((size <= 0) || (size > static_cast<int64_t>(UINT32_MAX) - 128)) {
 			bb_runtime_error("The type is too big.");
 		}
-		uint32_t stride = (uint32_t)((size + 15) & ~(int64_t)15);
+		uint32_t stride = static_cast<uint32_t>((size + 15) & ~static_cast<int64_t>(15));
 		if (stride % 1024 == 0) {
 			stride += 64;
 		}
@@ -224,8 +224,8 @@ extern "C" {
 		}
 		state->grow = (capacity < BB_CHUNK_SLOTS / 2) ? capacity * 2 : BB_CHUNK_SLOTS;
 
-		bb_chunk* chunk = (bb_chunk*)bb_calloc(1, sizeof(bb_chunk));
-		char* base = (char*)bb_calloc(capacity, state->stride);
+		bb_chunk* chunk = static_cast<bb_chunk*>(bb_calloc(1, sizeof(bb_chunk)));
+		char* base = static_cast<char*>(bb_calloc(capacity, state->stride));
 		if (!chunk || !base) {
 			bb_free(chunk);
 			bb_free(base);
@@ -271,7 +271,7 @@ extern "C" {
 		uint32_t slot;
 		if (chunk) {
 			slot = chunk->free_head - 1;
-			char* at = chunk->base + (size_t)slot * chunk->stride;
+			char* at = chunk->base + static_cast<size_t>(slot) * chunk->stride;
 			memcpy(&chunk->free_head, at, sizeof(uint32_t));
 			if (!chunk->free_head) {
 				bb_chunk_unlink_free(state, chunk);
@@ -286,7 +286,7 @@ extern "C" {
 			slot = bb_chunks[chunk->number].used++;
 		}
 		chunk->live++;
-		bb_object* object = (bb_object*)(chunk->base + (size_t)slot * chunk->stride);
+		bb_object* object = reinterpret_cast<bb_object*>(chunk->base + static_cast<size_t>(slot) * chunk->stride);
 		object->handle = (chunk->number << BB_CHUNK_BITS) | slot;
 		return object;
 	}
@@ -331,7 +331,7 @@ extern "C" {
 	}
 
 	void bb_check_object(void* pointer) {
-		bb_object* object = (bb_object*)pointer;
+		bb_object* object = static_cast<bb_object*>(pointer);
 		if (!object || (object->flags & BB_OBJECT_DELETED)) {
 			bb_runtime_error("Object does not exist.");
 		}
@@ -345,7 +345,7 @@ extern "C" {
 	static void bb_array_push(bb_object*** array, int32_t* count, int32_t* cap, bb_object* object) {
 		if (*count == *cap) {
 			int32_t grown = *cap ? *cap * 2 : 64;
-			bb_object** items = (bb_object**)bb_realloc(*array, (size_t)grown * sizeof(bb_object*));
+			bb_object** items = static_cast<bb_object**>(bb_realloc(*array, static_cast<size_t>(grown) * sizeof(bb_object*)));
 			if (!items) {
 				bb_runtime_error("Out of memory.");
 			}
@@ -367,7 +367,7 @@ extern "C" {
 			if (dead->count == dead->cap) {
 				// Grow the ring, and unroll it so that head is 0 again.
 				int32_t cap = dead->cap ? dead->cap * 2 : 64;
-				bb_object** ring = (bb_object**)bb_calloc((size_t)cap, sizeof(bb_object*));
+				bb_object** ring = static_cast<bb_object**>(bb_calloc(static_cast<size_t>(cap), sizeof(bb_object*)));
 				if (!ring) {
 					return;
 				}
@@ -483,7 +483,7 @@ extern "C" {
 		if (list->strings) {
 			// The object stays readable after it is deleted, with empty strings.
 			for (int32_t i = 0; i < list->strings[0]; i++) {
-				char** slot = (char**)((char*)object + list->strings[1 + 2 * i]);
+				char** slot = reinterpret_cast<char**>(reinterpret_cast<char*>(object) + list->strings[1 + 2 * i]);
 				int32_t count = list->strings[2 + 2 * i];
 				for (int32_t k = 0; k < (count ? count : 1); k++) {
 					bb_str_free(slot[k]);
@@ -494,9 +494,9 @@ extern "C" {
 		if (list->objects) {
 			// The objects it held are let go, a chain of deleted objects follows.
 			for (const bb_objfield* field = list->objects; field->list; field++) {
-				bb_object** slot = (bb_object**)((char*)object + field->offset);
+				bb_object** slot = reinterpret_cast<bb_object**>(reinterpret_cast<char*>(object) + field->offset);
 				if (field->list == &bb_handle_fields) {
-					bb_handle_drop_array((bb_handle_header**)slot, field->count ? field->count : 1); // Handles of a modern program.
+					bb_handle_drop_array(reinterpret_cast<bb_handle_header**>(slot), field->count ? field->count : 1); // Handles of a modern program.
 					continue;
 				}
 				bb_object_drop_array(slot, field->count ? field->count : 1, field->list);
@@ -578,19 +578,19 @@ extern "C" {
 		if (!object || (object->flags & BB_OBJECT_DELETED)) {
 			return 0;
 		}
-		return (int32_t)object->handle;
+		return static_cast<int32_t>(object->handle);
 	}
 
 	// Finds the slot from the number. A number of a chunk of another type finds nothing, as does one that was not made yet, or of an
 	// object that was deleted.
 	bb_object* bb_object_from_handle(int32_t handle, const bb_list* list) {
-		uint32_t number = (uint32_t)handle;
+		uint32_t number = static_cast<uint32_t>(handle);
 		const bb_chunk_ref* ref = &bb_chunks[number >> BB_CHUNK_BITS];
 		uint32_t slot = number & (BB_CHUNK_SLOTS - 1);
 		if ((ref->list != list) || (slot >= ref->used)) {
 			return NULL;
 		}
-		bb_object* object = (bb_object*)(ref->base + (size_t)slot * ref->stride);
+		bb_object* object = reinterpret_cast<bb_object*>(ref->base + static_cast<size_t>(slot) * ref->stride);
 		return (object->flags & BB_OBJECT_DELETED) ? NULL : object;
 	}
 
@@ -619,7 +619,7 @@ extern "C" {
 				total *= array->size[i];
 			}
 		}
-		char** elements = (char**)array->data;
+		char** elements = static_cast<char**>(array->data);
 		for (int64_t i = 0; i < total; i++) {
 			bb_str_free(elements[i]);
 			elements[i] = NULL;
@@ -637,7 +637,7 @@ extern "C" {
 				total *= array->size[i];
 			}
 		}
-		bb_object_drop_array((bb_object**)array->data, total, list);
+		bb_object_drop_array(static_cast<bb_object**>(array->data), total, list);
 	}
 
 	// The same for an array of handles of a modern program.
@@ -651,7 +651,7 @@ extern "C" {
 				total *= array->size[i];
 			}
 		}
-		bb_handle_drop_array((bb_handle_header**)array->data, total);
+		bb_handle_drop_array(static_cast<bb_handle_header**>(array->data), total);
 	}
 
 	void bb_dim(bb_array* array, int64_t element_size, int32_t dimensions, int32_t b0, int32_t b1, int32_t b2, int32_t b3) {
@@ -664,8 +664,8 @@ extern "C" {
 				}
 				// The compiler checks each index against the size of its own dimension, not against the whole, so the product of the sizes
 				// has to be what is in memory. It overflows for sizes that a file can say, such as 65536 in each of 4 dimensions.
-				int64_t limit = ((int64_t)1 << 40) / (element_size > 0 ? element_size : 1);
-				if ((bounds[i] == INT32_MAX) || (total > limit / ((int64_t)bounds[i] + 1))) {
+				int64_t limit = (static_cast<int64_t>(1) << 40) / (element_size > 0 ? element_size : 1);
+				if ((bounds[i] == INT32_MAX) || (total > limit / (static_cast<int64_t>(bounds[i]) + 1))) {
 					bb_runtime_error("The array is too big.");
 				}
 				array->size[i] = bounds[i] + 1;
@@ -677,12 +677,12 @@ extern "C" {
 		// Rows that are a multiple of 1 KiB apart all land in a few sets of the cache, which makes walking down a column slow (and
 		// slower still when the rows are 4 KiB apart), so such rows get a cache line of padding.
 		array->pitch = array->size[0];
-		if ((dimensions > 1) && (element_size > 0) && (element_size <= 64) && ((((int64_t)array->size[0]) * element_size) % 1024 == 0)) {
-			array->pitch += (int32_t)(64 / element_size);
+		if ((dimensions > 1) && (element_size > 0) && (element_size <= 64) && (((static_cast<int64_t>(array->size[0])) * element_size) % 1024 == 0)) {
+			array->pitch += static_cast<int32_t>(64 / element_size);
 			total = total / array->size[0] * array->pitch;
 		}
 		bb_free(array->data);
-		array->data = bb_calloc((size_t)total, (size_t)element_size);
+		array->data = bb_calloc(static_cast<size_t>(total), static_cast<size_t>(element_size));
 		if (!array->data) {
 			bb_runtime_error("Out of memory.");
 		}
@@ -716,11 +716,11 @@ extern "C" {
 		const bb_data_item* item = bb_data_take(table, count, position);
 		switch (item->tag) {
 		case 1:
-			return (int32_t)bb_data_double(item);
+			return static_cast<int32_t>(bb_data_double(item));
 		case 2:
-			return bb_str_to_i32((const char*)(intptr_t)item->value);
+			return bb_str_to_i32(reinterpret_cast<const char*>(static_cast<intptr_t>(item->value)));
 		default:
-			return (int32_t)item->value;
+			return static_cast<int32_t>(item->value);
 		}
 	}
 
@@ -728,11 +728,11 @@ extern "C" {
 		const bb_data_item* item = bb_data_take(table, count, position);
 		switch (item->tag) {
 		case 1:
-			return (float)bb_data_double(item);
+			return static_cast<float>(bb_data_double(item));
 		case 2:
-			return (float)bb_str_to_f64((const char*)(intptr_t)item->value);
+			return static_cast<float>(bb_str_to_f64(reinterpret_cast<const char*>(static_cast<intptr_t>(item->value))));
 		default:
-			return (float)item->value;
+			return static_cast<float>(item->value);
 		}
 	}
 
@@ -742,7 +742,7 @@ extern "C" {
 		case 1:
 			return bb_str_from_f64(bb_data_double(item));
 		case 2:
-			return (const char*)(intptr_t)item->value;
+			return reinterpret_cast<const char*>(static_cast<intptr_t>(item->value));
 		default:
 			return bb_str_from_i64(item->value);
 		}
@@ -758,6 +758,6 @@ extern "C" {
 	}
 
 	int32_t bb_live_objects(void) {
-		return bb_objects_live > INT32_MAX ? INT32_MAX : (int32_t)bb_objects_live;
+		return bb_objects_live > INT32_MAX ? INT32_MAX : static_cast<int32_t>(bb_objects_live);
 	}
 }

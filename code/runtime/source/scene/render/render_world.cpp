@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::gfx {
 		float4 corner[3][2]; // [x, y, z][corners 0-3, 4-7]
 		for (uint32_t row = 0; row < 3; row++) {
 			const float4 xy = splat(m[0 + row]) * lx + splat(m[4 + row]) * ly;
-			const float4 t = splat(float(double(m[12 + row]) - double(origin[row])));
+			const float4 t = splat(static_cast<float>(static_cast<double>(m[12 + row]) - static_cast<double>(origin[row])));
 			for (uint32_t half = 0; half < 2; half++) {
 				corner[row][half] = xy + splat(m[8 + row]) * lz[half] + t;
 			}
@@ -129,7 +129,7 @@ namespace blitzllvm::runtime::gfx {
 		using blitzllvm::simd::splat;
 		vector3 center;
 		for (uint32_t row = 0; row < 3; row++) {
-			center[row] = float(double(r.center[row]) - double(origin[row]));
+			center[row] = static_cast<float>(static_cast<double>(r.center[row]) - static_cast<double>(origin[row]));
 		}
 		const float4 x = splat(center[0]);
 		const float4 y = splat(center[1]);
@@ -227,9 +227,9 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 m = blitzllvm::runtime::world_matrix(handle);
 		// The distance is the one in space, not the one in front of the camera: it is what Blitz3D sorts and fades by.
 		vector3 const & origin = c->eye ? *c->eye : *c->origin;
-		float dx = float(double(m[12]) - double(origin[0]));
-		float dy = float(double(m[13]) - double(origin[1]));
-		float dz = float(double(m[14]) - double(origin[2]));
+		float dx = static_cast<float>(static_cast<double>(m[12]) - static_cast<double>(origin[0]));
+		float dy = static_cast<float>(static_cast<double>(m[13]) - static_cast<double>(origin[1]));
+		float dz = static_cast<float>(static_cast<double>(m[14]) - static_cast<double>(origin[2]));
 		float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 
 		// Things can fade out with distance.
@@ -356,9 +356,9 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 const & m = cam.cam->cam_projection_matrix;
 		lens.custom = true;
 		lens.ortho = (fabsf(m[3]) < 1e-7f) && (fabsf(m[7]) < 1e-7f) && (fabsf(m[11]) < 1e-7f);
-		double w = lens.ortho ? 1.0 : double(m[11]); // How much of z the fourth row takes.
-		double a = double(m[10]) / w;
-		double b = double(m[14]) / w;
+		double w = lens.ortho ? 1.0 : static_cast<double>(m[11]); // How much of z the fourth row takes.
+		double a = static_cast<double>(m[10]) / w;
+		double b = static_cast<double>(m[14]) / w;
 		double n = (a != 0) ? -b / a : 0;
 		double f = 0;
 		if (lens.ortho) {
@@ -367,20 +367,20 @@ namespace blitzllvm::runtime::gfx {
 			f = (a != 1) ? b / (1 - a) : 0;
 		}
 		if (std::isfinite(n) && std::isfinite(f) && (n > 0) && (f > n)) {
-			lens.near_plane = float(n);
-			lens.far_plane = float(f);
+			lens.near_plane = static_cast<float>(n);
+			lens.far_plane = static_cast<float>(f);
 		}
 		// Where the edges of the view are at a distance of 1 (perspective), or at all (orthographic): x from (-1 - m8) / m0 to (1 - m8) / m0.
-		double sx = double(m[0]) / w;
-		double sy = double(m[5]) / w;
-		double ox = double(lens.ortho ? m[12] : m[8]) / w;
-		double oy = double(lens.ortho ? m[13] : m[9]) / w;
-		lens.pixels = float(sx);
+		double sx = static_cast<double>(m[0]) / w;
+		double sy = static_cast<double>(m[5]) / w;
+		double ox = static_cast<double>(lens.ortho ? m[12] : m[8]) / w;
+		double oy = static_cast<double>(lens.ortho ? m[13] : m[9]) / w;
+		lens.pixels = static_cast<float>(sx);
 		if ((sx != 0) && (sy != 0)) {
 			double half_x = (1 + fabs(ox)) / fabs(sx);
 			double half_y = (1 + fabs(oy)) / fabs(sy);
-			double zoom = std::min(1 / half_x, (1 / half_y) * (double(height) / double(width)));
-			lens.zoom = float(lens.ortho ? zoom * lens.near_plane : zoom);
+			double zoom = std::min(1 / half_x, (1 / half_y) * (static_cast<double>(height) / static_cast<double>(width)));
+			lens.zoom = static_cast<float>(lens.ortho ? zoom * lens.near_plane : zoom);
 		}
 		return lens;
 	}
@@ -471,7 +471,7 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 vp;
 		camera_view(handle, cam, world, view);
 		view[12] = view[13] = view[14] = 0;
-		projection(proj, cam, float(viewport.w), float(viewport.h));
+		projection(proj, cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 		vp = proj * view;
 		view_planes(vp, planes);
 		origin = {world[12], world[13], world[14]};
@@ -518,7 +518,7 @@ namespace blitzllvm::runtime::gfx {
 		double a[4][8];
 		for (uint32_t r = 0; r < 4; r++) {
 			for (uint32_t c = 0; c < 4; c++) {
-				a[r][c] = double(m[c * 4 + r]);
+				a[r][c] = static_cast<double>(m[c * 4 + r]);
 				a[r][c + 4] = (r == c) ? 1.0 : 0.0;
 			}
 		}
@@ -579,7 +579,7 @@ namespace blitzllvm::runtime::gfx {
 		if (n[0] * cam_world[12] + n[1] * cam_world[13] + n[2] * cam_world[14] + d <= 0) {
 			return false; // The camera is behind the mirror (or in it).
 		}
-		out.plane = {float(n[0]), float(n[1]), float(n[2]), float(d)};
+		out.plane = {static_cast<float>(n[0]), static_cast<float>(n[1]), static_cast<float>(n[2]), static_cast<float>(d)};
 
 		// The plane in the coordinates after the projection: a point there is (x, y, z, 1) times a positive number in front of the camera.
 		double inv[16];
@@ -621,10 +621,10 @@ namespace blitzllvm::runtime::gfx {
 			return false; // All of what the camera sees is on one side of the plane.
 		}
 		// To pixels the way the projection has them (-1 is the left and the top), a pixel more on every side for the jitter of AntiAlias.
-		int32_t x0 = int32_t(floor((lo[0] * 0.5 + 0.5) * viewport.w)) - 1;
-		int32_t x1 = int32_t(ceil((hi[0] * 0.5 + 0.5) * viewport.w)) + 1;
-		int32_t y0 = int32_t(floor((lo[1] * 0.5 + 0.5) * viewport.h)) - 1;
-		int32_t y1 = int32_t(ceil((hi[1] * 0.5 + 0.5) * viewport.h)) + 1;
+		int32_t x0 = static_cast<int32_t>(floor((lo[0] * 0.5 + 0.5) * viewport.w)) - 1;
+		int32_t x1 = static_cast<int32_t>(ceil((hi[0] * 0.5 + 0.5) * viewport.w)) + 1;
+		int32_t y0 = static_cast<int32_t>(floor((lo[1] * 0.5 + 0.5) * viewport.h)) - 1;
+		int32_t y1 = static_cast<int32_t>(ceil((hi[1] * 0.5 + 0.5) * viewport.h)) + 1;
 		x0 = std::max(x0, 0);
 		y0 = std::max(y0, 0);
 		x1 = std::min(x1, viewport.w);
@@ -651,15 +651,15 @@ namespace blitzllvm::runtime::gfx {
 		current_depth_test = cam.cam->cam_depth_test;
 		current_depth_write = cam.cam->cam_depth_write;
 		current_plain = (cam.cam->cam_depth_test == 3) && (cam.cam->cam_channels == 15);
-		camera_lens lens = lens_of(cam, float(viewport.w), float(viewport.h));
+		camera_lens lens = lens_of(cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 		current_view[0] = lens.zoom;
 		current_view[1] = lens.far_plane;
-		current_view[2] = float(viewport.h) / float(viewport.w);
-		projection(proj, cam, float(viewport.w), float(viewport.h));
+		current_view[2] = static_cast<float>(viewport.h) / static_cast<float>(viewport.w);
+		projection(proj, cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 		current_near = lens.near_plane;
 		// Giant triangles are cut to a view that is the same on both sides, which a matrix of the program does not have to be.
 		current_clip_ok = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
-		current_pixels[0] = lens.pixels * float(viewport.w) * 0.5f;
+		current_pixels[0] = lens.pixels * static_cast<float>(viewport.w) * 0.5f;
 		current_pixels[1] = lens.ortho ? 1.0f : 0.0f;
 
 		// Positions are relative to the camera on the GPU, so that the cancellation of a position and the camera
@@ -671,14 +671,14 @@ namespace blitzllvm::runtime::gfx {
 		current_origin = origin;
 		// A camera that shares the pass of others (see render_group) is not at the origin: its view moves by the rest, in double.
 		const vector3 eye = {cam_world[12], cam_world[13], cam_world[14]};
-		const double shift_to_eye[3] = {double(origin[0]) - double(eye[0]), double(origin[1]) - double(eye[1]), double(origin[2]) - double(eye[2])};
+		const double shift_to_eye[3] = {static_cast<double>(origin[0]) - static_cast<double>(eye[0]), static_cast<double>(origin[1]) - static_cast<double>(eye[1]), static_cast<double>(origin[2]) - static_cast<double>(eye[2])};
 		memcpy(current_view_rotation.data(), view_rotation.data(), sizeof(current_view_rotation));
 		if (aa_plan.mode) {
 			// SMAA T2x: the picture moves by a fraction of a pixel, which the pass after the camera undoes by looking at where everything was.
 			if (!reflected) {
 				aa_vp = proj * view_rotation;
 				for (uint32_t k = 0; k < 3; k++) {
-					aa_origin[k] = double(eye[k]); // A float each, not the bytes of doubles.
+					aa_origin[k] = static_cast<double>(eye[k]); // A float each, not the bytes of doubles.
 				}
 			}
 			// Moves the picture in clip space: what the fourth row gives (z for a perspective, 1 for an orthographic matrix) times the jitter.
@@ -689,10 +689,10 @@ namespace blitzllvm::runtime::gfx {
 		}
 		matrix4x4 to_eye = matrix4x4::identity();
 		for (uint32_t k = 0; k < 3; k++) {
-			to_eye[12 + k] = float(shift_to_eye[k]);
+			to_eye[12 + k] = static_cast<float>(shift_to_eye[k]);
 		}
 		data.views = {1, 0, 0, 0};
-		data.viewport[0] = {float(viewport.w), float(viewport.h), 0, 0};
+		data.viewport[0] = {static_cast<float>(viewport.w), static_cast<float>(viewport.h), 0, 0};
 		data.viewprojection[0] = proj * view_rotation * to_eye;
 		for (uint32_t axis = 0; axis < 3; axis++) {
 			for (uint32_t k = 0; k < 3; k++) {
@@ -714,15 +714,15 @@ namespace blitzllvm::runtime::gfx {
 		static const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 		// Whole nanoseconds wrap in integers, so the only float work is one multiply (no fmod, nothing to fuse).
 		const int64_t nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - started).count() % INT64_C(4096000000000);
-		data.time = {float(double(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f};
+		data.time = {static_cast<float>(static_cast<double>(nanoseconds) * 1e-9), 0.0f, 0.0f, 0.0f};
 		for (uint32_t k = 0; k < 3; k++) {
-			data.eye[0][k] = float(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
+			data.eye[0][k] = static_cast<float>(-shift_to_eye[k]); // 0 for a camera at the origin, which is what a pass of one camera has.
 		}
 		for (uint32_t i = 0; i < current_light_count; i++) {
 			float* light = data.light_position[i];
 			if (light[3] > 0) { // Not a direction.
 				for (uint32_t k = 0; k < 3; k++) {
-					light[k] = float(double(light[k]) - double(current_origin[k]));
+					light[k] = static_cast<float>(static_cast<double>(light[k]) - static_cast<double>(current_origin[k]));
 				}
 			}
 		}
@@ -731,11 +731,11 @@ namespace blitzllvm::runtime::gfx {
 		for (int32_t i = 0; i < 6; i++) {
 			vector4 const & plane = cam.cam->cam_clip_planes[i];
 			if (cam.cam->cam_clip_enabled & (1 << i)) {
-				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
+				double shift = static_cast<double>(plane[0]) * static_cast<double>(current_origin[0]) + static_cast<double>(plane[1]) * static_cast<double>(current_origin[1]) + static_cast<double>(plane[2]) * static_cast<double>(current_origin[2]);
 				data.clip_planes[0][i][0] = plane[0];
 				data.clip_planes[0][i][1] = plane[1];
 				data.clip_planes[0][i][2] = plane[2];
-				data.clip_planes[0][i][3] = float(double(plane[3]) + shift);
+				data.clip_planes[0][i][3] = static_cast<float>(static_cast<double>(plane[3]) + shift);
 			} else {
 				data.clip_planes[0][i][0] = data.clip_planes[0][i][1] = data.clip_planes[0][i][2] = 0;
 				data.clip_planes[0][i][3] = 1;
@@ -746,8 +746,8 @@ namespace blitzllvm::runtime::gfx {
 		for (int32_t i = 0; mirror && g.can.clip_planes && (i < 6); i++) {
 			if (!(cam.cam->cam_clip_enabled & (1 << i))) {
 				vector4 const & plane = mirror->plane;
-				double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-				data.clip_planes[0][i] = {plane[0], plane[1], plane[2], float(double(plane[3]) + shift)};
+				double shift = static_cast<double>(plane[0]) * static_cast<double>(current_origin[0]) + static_cast<double>(plane[1]) * static_cast<double>(current_origin[1]) + static_cast<double>(plane[2]) * static_cast<double>(current_origin[2]);
+				data.clip_planes[0][i] = {plane[0], plane[1], plane[2], static_cast<float>(static_cast<double>(plane[3]) + shift)};
 				break;
 			}
 		}
@@ -757,7 +757,7 @@ namespace blitzllvm::runtime::gfx {
 			const float* color = data.light_color[i];
 			light_weight[i] = fabsf(color[0]) * 0.3f + fabsf(color[1]) * 0.59f + fabsf(color[2]) * 0.11f;
 		}
-		prepare_light_grid(cam, data, float(viewport.w), float(viewport.h));
+		prepare_light_grid(cam, data, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 
 		// The planes of the view with the normals of length 1, or the ones of the camera that this one takes its culling from. The
 		// mirrors of a camera look from somewhere else and so cull by themselves.
@@ -765,10 +765,10 @@ namespace blitzllvm::runtime::gfx {
 		if (mirror) {
 			// Only the rectangle that the mirror is seen in, and only what is in front of the mirror in place of the near plane: the
 			// projection is moved and scaled so that the rectangle is all of it.
-			float x0 = 2.0f * float(mirror->pixels.x) / float(viewport.w) - 1.0f;
-			float x1 = 2.0f * float(mirror->pixels.x + mirror->pixels.w) / float(viewport.w) - 1.0f;
-			float y0 = 2.0f * float(mirror->pixels.y) / float(viewport.h) - 1.0f;
-			float y1 = 2.0f * float(mirror->pixels.y + mirror->pixels.h) / float(viewport.h) - 1.0f;
+			float x0 = 2.0f * static_cast<float>(mirror->pixels.x) / static_cast<float>(viewport.w) - 1.0f;
+			float x1 = 2.0f * static_cast<float>(mirror->pixels.x + mirror->pixels.w) / static_cast<float>(viewport.w) - 1.0f;
+			float y0 = 2.0f * static_cast<float>(mirror->pixels.y) / static_cast<float>(viewport.h) - 1.0f;
+			float y1 = 2.0f * static_cast<float>(mirror->pixels.y + mirror->pixels.h) / static_cast<float>(viewport.h) - 1.0f;
 			matrix4x4 narrow = matrix4x4::identity();
 			narrow[0] = 2.0f / (x1 - x0);
 			narrow[12] = -(x1 + x0) / (x1 - x0);
@@ -776,18 +776,18 @@ namespace blitzllvm::runtime::gfx {
 			narrow[13] = -(y1 + y0) / (y1 - y0);
 			view_planes(narrow * data.viewprojection[0], planes);
 			vector4 const & plane = mirror->plane;
-			double shift = double(plane[0]) * double(current_origin[0]) + double(plane[1]) * double(current_origin[1]) + double(plane[2]) * double(current_origin[2]);
-			planes[5] = {plane[0], plane[1], plane[2], float(double(plane[3]) + shift)};
+			double shift = static_cast<double>(plane[0]) * static_cast<double>(current_origin[0]) + static_cast<double>(plane[1]) * static_cast<double>(current_origin[1]) + static_cast<double>(plane[2]) * static_cast<double>(current_origin[2]);
+			planes[5] = {plane[0], plane[1], plane[2], static_cast<float>(static_cast<double>(plane[3]) + shift)};
 		}
 		if (culling.has_source && !reflected) {
 			for (uint32_t i = 0; i < 6; i++) {
 				vector4 const & source = culling.planes[i];
 				double shift = 0;
 				for (uint32_t k = 0; k < 3; k++) {
-					shift += double(source[k]) * (double(current_origin[k]) - double(culling.origin[k]));
+					shift += static_cast<double>(source[k]) * (static_cast<double>(current_origin[k]) - static_cast<double>(culling.origin[k]));
 				}
 				memcpy(planes[i].data(), source.data(), sizeof(float) * 3);
-				planes[i][3] = float(double(source[3]) + shift);
+				planes[i][3] = static_cast<float>(static_cast<double>(source[3]) + shift);
 			}
 		}
 		memcpy(current_planes, planes, sizeof(current_planes));
@@ -852,15 +852,15 @@ namespace blitzllvm::runtime::gfx {
 			if (index >= items.size) {
 				return true;
 			}
-			uint32_t h = uint32_t(items[index].handle);
+			uint32_t h = static_cast<uint32_t>(items[index].handle);
 			return (h < stamp.size()) && (stamp[h] == serial) && (count[h] != 0xFFFFFFFFu);
 		}
 
 		void draw(draw_item const & item) {
 			constexpr uint32_t own = 0xFFFFFFFFu; // The count of an entity that each camera draws itself.
-			uint32_t h = uint32_t(item.handle);
+			uint32_t h = static_cast<uint32_t>(item.handle);
 			if (h >= stamp.size()) {
-				stamp.resize(size_t(h) + 1024, 0u);
+				stamp.resize(static_cast<size_t>(h) + 1024, 0u);
 				first.resize(stamp.size());
 				count.resize(stamp.size());
 			}
@@ -892,7 +892,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			uint32_t at = draws.size;
 			draw_entity(item, 0, true);
-			first[h] = uint32_t(records.size());
+			first[h] = static_cast<uint32_t>(records.size());
 			count[h] = draws.size - at;
 			records.insert(records.end(), draws.data + at, draws.data + draws.size);
 			if (together) {
@@ -937,7 +937,7 @@ namespace blitzllvm::runtime::gfx {
 				if ((i == 0) || (list.blended[i].depth != list.blended[i - 1].depth)) {
 					rank_index = i;
 				}
-				blended_rank = (list.blended.size > 1) ? float(rank_index) / float(list.blended.size - 1) : 1.0f;
+				blended_rank = (list.blended.size > 1) ? static_cast<float>(rank_index) / static_cast<float>(list.blended.size - 1) : 1.0f;
 				draw_entity(list.blended[i], 1, true);
 			}
 		}
@@ -966,7 +966,7 @@ namespace blitzllvm::runtime::gfx {
 		scene.slot = scenes.size;
 		scene.reflected = reflected;
 		scene.first_draw = first_draw;
-		memcpy(static_cast<char*>(g.scene_buffer.mapped) + size_t(scene.slot) * scene_stride, &data, sizeof(data));
+		memcpy(static_cast<char*>(g.scene_buffer.mapped) + static_cast<size_t>(scene.slot) * scene_stride, &data, sizeof(data));
 		scene.draw_count = draws.size - scene.first_draw;
 		scene.clear_color = clear_color;
 		scene.clear_depth = clear_depth;
@@ -1077,7 +1077,7 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 view;
 		camera_view(handle, cam, world, view);
 		culling_choice culling = choose_culling(handle, cam, target.area.w, target.area.h);
-		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, int32_t(g.target), target, viewport);
+		aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), handle, (g.target), target, viewport);
 
 		// The camera is cleared once, before anything is drawn.
 		bool clear_color = cam.cam->cam_clear_color;
@@ -1090,7 +1090,7 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 vp;
 		if (mirrors.size && !whole_world) {
 			matrix4x4 proj;
-			projection(proj, cam, float(viewport.w), float(viewport.h));
+			projection(proj, cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 			vp = proj * view;
 		}
 		for (uint32_t i = 0; i < mirrors.size; i++) {
@@ -1114,7 +1114,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		render_pass(cam, culling, data, world, view, false, clear_color, clear_depth, clear_stencil, viewport, target);
 		if (aa_plan.mode) {
-			antialias_end(aa_plan, handle, int32_t(g.target), target, viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
+			antialias_end(aa_plan, handle, (g.target), target, viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
 			aa_plan = antialias_plan();
 		}
 	}
@@ -1156,10 +1156,10 @@ namespace blitzllvm::runtime::gfx {
 		out.handle = handle;
 		out.cam = &cam;
 		camera_view(handle, cam, out.world, out.view);
-		camera_lens lens = lens_of(cam, float(out.viewport.w), float(out.viewport.h));
+		camera_lens lens = lens_of(cam, static_cast<float>(out.viewport.w), static_cast<float>(out.viewport.h));
 		out.clips = !lens.custom && !lens.ortho && (lens.zoom > 0) && (lens.near_plane > 0);
 		matrix4x4 proj;
-		projection(proj, cam, float(out.viewport.w), float(out.viewport.h));
+		projection(proj, cam, static_cast<float>(out.viewport.w), static_cast<float>(out.viewport.h));
 		double inverse[16];
 		if (!invert_matrix(proj * out.view, inverse)) {
 			return false;
@@ -1188,12 +1188,12 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 const & basis = views[0].world;
 		double axes[3][3];
 		for (uint32_t a = 0; a < 3; a++) {
-			double len = sqrt(double(basis[a * 4]) * basis[a * 4] + double(basis[a * 4 + 1]) * basis[a * 4 + 1] + double(basis[a * 4 + 2]) * basis[a * 4 + 2]);
+			double len = sqrt(static_cast<double>(basis[a * 4]) * basis[a * 4] + static_cast<double>(basis[a * 4 + 1]) * basis[a * 4 + 1] + static_cast<double>(basis[a * 4 + 2]) * basis[a * 4 + 2]);
 			if (len < 1e-9) {
 				return false;
 			}
 			for (uint32_t k = 0; k < 3; k++) {
-				axes[a][k] = double(basis[a * 4 + k]) / len;
+				axes[a][k] = static_cast<double>(basis[a * 4 + k]) / len;
 			}
 		}
 		double lo[2] = {1e300, 1e300};
@@ -1208,7 +1208,7 @@ namespace blitzllvm::runtime::gfx {
 				double rel[3];
 				double c[3];
 				for (uint32_t k = 0; k < 3; k++) {
-					rel[k] = views[v].corners[corner][k] - double(basis[12 + k]);
+					rel[k] = views[v].corners[corner][k] - static_cast<double>(basis[12 + k]);
 				}
 				for (int32_t a = 0; a < 3; a++) {
 					c[a] = axes[a][0] * rel[0] + axes[a][1] * rel[1] + axes[a][2] * rel[2];
@@ -1248,7 +1248,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t i = 0; i < 6; i++) {
 			double len = sqrt(n[i][0] * n[i][0] + n[i][1] * n[i][1] + n[i][2] * n[i][2]);
 			for (uint32_t k = 0; k < 4; k++) {
-				planes[i][k] = float(n[i][k] / len);
+				planes[i][k] = static_cast<float>(n[i][k] / len);
 			}
 		}
 		return true;
@@ -1312,7 +1312,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 		}
-		memcpy(handles.data, ordered.data, size_t(ordered.size) * sizeof(int32_t));
+		memcpy(handles.data, ordered.data, static_cast<size_t>(ordered.size) * sizeof(int32_t));
 		ordered.release();
 		found.release();
 	}
@@ -1340,7 +1340,7 @@ namespace blitzllvm::runtime::gfx {
 			const bool tied = roots[i] == roots[start]; // Only cameras of one SetCameraViewOf chain have the same root.
 			double distance = 0;
 			for (uint32_t k = 0; k < 3; k++) {
-				double d = double(views[count].world[12 + k]) - double(views[0].world[12 + k]);
+				double d = static_cast<double>(views[count].world[12 + k]) - static_cast<double>(views[0].world[12 + k]);
 				distance += d * d;
 			}
 			vector4 wider[6];
@@ -1408,7 +1408,7 @@ namespace blitzllvm::runtime::gfx {
 			for (uint32_t corner = 0; corner < 8; corner++) {
 				vector3 local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
 				for (uint32_t row = 0; row < 3; row++) {
-					c.corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + float(double(m[12 + row]) - double(origin[row]));
+					c.corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + static_cast<float>(static_cast<double>(m[12 + row]) - static_cast<double>(origin[row]));
 				}
 			}
 			if (planes && corners_outside_view(c.corners, planes)) {
@@ -1442,9 +1442,9 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			blitzllvm::runtime::entity& mesh = *c.mesh;
-			float dx = float(double(c.position[0]) - double(eye[0]));
-			float dy = float(double(c.position[1]) - double(eye[1]));
-			float dz = float(double(c.position[2]) - double(eye[2]));
+			float dx = static_cast<float>(static_cast<double>(c.position[0]) - static_cast<double>(eye[0]));
+			float dy = static_cast<float>(static_cast<double>(c.position[1]) - static_cast<double>(eye[1]));
+			float dz = static_cast<float>(static_cast<double>(c.position[2]) - static_cast<double>(eye[2]));
 			float depth = sqrtf(dx * dx + dy * dy + dz * dz);
 			float alpha = c.alpha;
 			bool has_solid = c.has_solid;
@@ -1576,7 +1576,7 @@ namespace blitzllvm::runtime::gfx {
 			group_view& view = views[v];
 			blitzllvm::runtime::entity& cam = *view.cam;
 			culling_choice culling = choose_culling(view.handle, cam, target.area.w, target.area.h);
-			aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), view.handle, int32_t(g.target), target, view.viewport);
+			aa_plan = antialias_begin(antialias_mode(cam.cam->cam_antialias), view.handle, (g.target), target, view.viewport);
 
 			scene_data data;
 			vector4 view_planes_[6];
@@ -1628,14 +1628,14 @@ namespace blitzllvm::runtime::gfx {
 				finish_pass(cam, data, first_draw, false, cam.cam->cam_clear_color, cam.cam->cam_clear_depth, clear_stencil, view.viewport, target);
 			}
 			if (aa_plan.mode) {
-				antialias_end(aa_plan, view.handle, int32_t(g.target), target, view.viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
+				antialias_end(aa_plan, view.handle, (g.target), target, view.viewport, aa_vp, aa_origin, !cam.cam->cam_clear_color);
 				aa_plan = antialias_plan();
 			}
 		}
 		if (together) {
-			together_data.views = {float(count), 0, 0, 0};
+			together_data.views = {static_cast<float>(count), 0, 0, 0};
 			uint32_t first_draw = draws.size;
-			ensure_entities(draws.size + uint32_t(group_shared.records.size()) + 7);
+			ensure_entities(draws.size + static_cast<uint32_t>(group_shared.records.size()) + 7);
 			for (draw_record const & r : group_shared.records) {
 				draws.push(r);
 			}
@@ -1652,7 +1652,7 @@ namespace blitzllvm::runtime::gfx {
 			scene.area = scene_views[scene.first_view].area;
 			scene.scissor = scene.area;
 			scene.channels = 15; // Cameras with their own channels do not share a pass (see group_member).
-			memcpy(static_cast<char*>(g.scene_buffer.mapped) + size_t(scene.slot) * scene_stride, &together_data, sizeof(together_data));
+			memcpy(static_cast<char*>(g.scene_buffer.mapped) + static_cast<size_t>(scene.slot) * scene_stride, &together_data, sizeof(together_data));
 		}
 	}
 
@@ -1668,7 +1668,7 @@ namespace blitzllvm::runtime::gfx {
 	// Where a point in the world ends up on the screen of the camera. Z is the distance in front of the camera.
 	static bool project_point(blitzllvm::runtime::entity const & cam, int32_t cam_handle, float x, float y, float z, vector3& out) {
 		int32_rect_t viewport;
-		if (!camera_viewport(cam, int32_t(g.width), int32_t(g.height), viewport)) {
+		if (!camera_viewport(cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
 			return false;
 		}
 		matrix4x4 world;
@@ -1676,7 +1676,7 @@ namespace blitzllvm::runtime::gfx {
 		matrix4x4 proj;
 		matrix4x4 vp;
 		camera_view(cam_handle, cam, world, view);
-		projection(proj, cam, float(viewport.w), float(viewport.h));
+		projection(proj, cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 		vp = proj * view;
 
 		vector4 clip;
@@ -1688,8 +1688,8 @@ namespace blitzllvm::runtime::gfx {
 			out[0] = out[1] = -1.0e6f; // Behind the camera.
 			return false;
 		}
-		out[0] = float(viewport.x) + (clip[0] / clip[3] * 0.5f + 0.5f) * float(viewport.w);
-		out[1] = float(viewport.y) + (clip[1] / clip[3] * 0.5f + 0.5f) * float(viewport.h);
+		out[0] = static_cast<float>(viewport.x) + (clip[0] / clip[3] * 0.5f + 0.5f) * static_cast<float>(viewport.w);
+		out[1] = static_cast<float>(viewport.y) + (clip[1] / clip[3] * 0.5f + 0.5f) * static_cast<float>(viewport.h);
 		return true;
 	}
 
@@ -1747,8 +1747,8 @@ namespace blitzllvm::runtime::gfx {
 	// The size of what a camera draws to, for the matrices that depend on it: its own buffer, the current one, or the size of Graphics.
 	void camera_target_size(blitzllvm::runtime::entity& cam, int32_t& w, int32_t& h) {
 		target_ref target = resolve_target(camera_target(cam), true);
-		w = target.image ? target.area.w : int32_t(g.width);
-		h = target.image ? target.area.h : int32_t(g.height);
+		w = target.image ? target.area.w : static_cast<int32_t>(g.width);
+		h = target.image ? target.area.h : static_cast<int32_t>(g.height);
 	}
 
 	void camera_buffers_forget(int32_t texture) {
@@ -1833,7 +1833,7 @@ extern "C" {
 		}
 		blitzllvm::runtime::entity* cam = need_camera(camera, "EntityInView");
 		int32_rect_t viewport;
-		if (!camera_viewport(*cam, int32_t(g.width), int32_t(g.height), viewport)) {
+		if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
 			return 0;
 		}
 
@@ -1873,7 +1873,7 @@ extern "C" {
 		matrix4x4 proj;
 		matrix4x4 vp;
 		camera_view(camera, *cam, world, view);
-		projection(proj, *cam, float(viewport.w), float(viewport.h));
+		projection(proj, *cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
 		vp = proj * view;
 
 		// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
@@ -1914,13 +1914,13 @@ extern "C" {
 		flush(); // What waits to be drawn counts too.
 		switch (which) {
 		case 0:
-			return int32_t(stats3d.draws);
+			return static_cast<int32_t>(stats3d.draws);
 		case 1:
-			return int32_t(stats3d.pipelines);
+			return static_cast<int32_t>(stats3d.pipelines);
 		case 2:
-			return int32_t(stats3d.textures);
+			return static_cast<int32_t>(stats3d.textures);
 		case 3:
-			return int32_t(stats3d.buffers);
+			return static_cast<int32_t>(stats3d.buffers);
 		}
 		return 0;
 	}
@@ -1942,13 +1942,13 @@ extern "C" {
 	int32_t bb_camera_pick(int32_t camera, float x, float y) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraPick");
 		int32_rect_t viewport;
-		if (!camera_viewport(*cam, int32_t(g.width), int32_t(g.height), viewport)) {
+		if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
 			return 0;
 		}
 		float sx = cam->cam->cam_zoom;
-		float sy = cam->cam->cam_zoom * (float(viewport.w) / float(viewport.h));
-		float ndc_x = (x - float(viewport.x)) / float(viewport.w) * 2 - 1;
-		float ndc_y = (y - float(viewport.y)) / float(viewport.h) * 2 - 1;
+		float sy = cam->cam->cam_zoom * (static_cast<float>(viewport.w) / static_cast<float>(viewport.h));
+		float ndc_x = (x - static_cast<float>(viewport.x)) / static_cast<float>(viewport.w) * 2 - 1;
+		float ndc_y = (y - static_cast<float>(viewport.y)) / static_cast<float>(viewport.h) * 2 - 1;
 		vector3 local = {ndc_x / sx, -ndc_y / sy, 1};
 		matrix4x4 m;
 		matrix4x4 view;
@@ -1961,7 +1961,7 @@ extern "C" {
 			}
 			double ends[2][3];
 			for (int32_t end = 0; end < 2; end++) {
-				double clip[4] = {ndc_x, -ndc_y, double(end), 1};
+				double clip[4] = {ndc_x, -ndc_y, static_cast<double>(end), 1};
 				double p[4];
 				for (uint32_t r = 0; r < 4; r++) {
 					p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
@@ -1979,7 +1979,7 @@ extern "C" {
 				start[r] = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
 				finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
 			}
-			return bb_line_pick(float(start[0]), float(start[1]), float(start[2]), float(finish[0] - start[0]), float(finish[1] - start[1]), float(finish[2] - start[2]), 0);
+			return bb_line_pick(static_cast<float>(start[0]), static_cast<float>(start[1]), static_cast<float>(start[2]), static_cast<float>(finish[0] - start[0]), static_cast<float>(finish[1] - start[1]), static_cast<float>(finish[2] - start[2]), 0);
 		}
 		// Like the original the line ends as far along the view direction as the far plane, so its time is the depth over the far plane.
 		float range = cam->cam->cam_far;
@@ -2060,7 +2060,7 @@ extern "C" {
 						}
 					}
 					for (int32_t k = 0; k < 8; k++) {
-						hash = (hash ^ uint32_t((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
+						hash = (hash ^ static_cast<uint32_t>((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
 					}
 				}
 				current_light_hash = hash | 1u;

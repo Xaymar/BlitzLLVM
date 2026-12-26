@@ -40,7 +40,7 @@ namespace blitzllvm::runtime::physics::simulation {
 using namespace blitzllvm::runtime::physics::simulation;
 
 void blitzllvm::runtime::physics_entity_placed(int32_t handle) {
-	size_t index = size_t(uint32_t(handle) - 1);
+	size_t index = static_cast<size_t>(static_cast<uint32_t>(handle) - 1);
 	if (index >= placed_at.size()) {
 		placed_at.resize(index + 1, 0);
 	}
@@ -133,17 +133,17 @@ namespace blitzllvm::runtime::physics::simulation {
 		if (number == 0) {
 			if (!default_world) {
 				default_world = new world_rec();
-				default_world->sim = bp_sim_create(0, uint32_t(thread_setting));
+				default_world->sim = bp_sim_create(0, static_cast<uint32_t>(thread_setting));
 				if (!default_world->sim) {
 					die(what, "the physics world could not be made.");
 				}
 			}
 			return *default_world;
 		}
-		if (number < 0 || size_t(number) > user_worlds.size() || !user_worlds[size_t(number) - 1]) {
+		if (number < 0 || static_cast<size_t>(number) > user_worlds.size() || !user_worlds[static_cast<size_t>(number) - 1]) {
 			die(what, "Object does not exist.");
 		}
-		return *user_worlds[size_t(number) - 1];
+		return *user_worlds[static_cast<size_t>(number) - 1];
 	}
 
 	// The entity of a body, or an error.
@@ -248,7 +248,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	// Whether the entity or one of its parents was placed with PositionEntity or RotateEntity since the serial.
 	static bool placed_since(int32_t handle, uint64_t serial) {
 		for (int32_t h = handle; h != 0;) {
-			size_t index = size_t(uint32_t(h) - 1);
+			size_t index = static_cast<size_t>(static_cast<uint32_t>(h) - 1);
 			if (index < placed_at.size() && placed_at[index] > serial) {
 				return true;
 			}
@@ -276,7 +276,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		pose now = world_pose(handle);
 		r.desc.position = physics::to_library(now.position);
 		r.desc.rotation = physics::to_library(now.rotation);
-		r.desc.user = uint64_t(handle);
+		r.desc.user = static_cast<uint64_t>(handle);
 		r.desc.points = r.points.empty() ? nullptr : r.points.data();
 		r.desc.mesh = r.mesh;
 		r.body = bp_sim_body_create(w.sim, &r.desc);
@@ -284,7 +284,7 @@ namespace blitzllvm::runtime::physics::simulation {
 			return false;
 		}
 		r.world = w.number;
-		r.slot = uint32_t(w.bodies.size());
+		r.slot = static_cast<uint32_t>(w.bodies.size());
 		w.bodies.push_back(handle);
 		if (velocity_linear) {
 			bp_sim_body_set_velocity(w.sim, r.body, physics::to_library(*velocity_linear), physics::to_library(*velocity_angular));
@@ -298,7 +298,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	static void remove_from_world(int32_t handle, body_rec& r, world_rec& w) {
 		bp_sim_body_destroy(w.sim, r.body);
 		r.body = 0;
-		uint32_t last = uint32_t(w.bodies.size()) - 1;
+		uint32_t last = static_cast<uint32_t>(w.bodies.size()) - 1;
 		if (r.slot != last) {
 			w.bodies[r.slot] = w.bodies[last];
 			body_table[w.bodies[r.slot]].slot = r.slot;
@@ -327,7 +327,7 @@ namespace blitzllvm::runtime::physics::simulation {
 		if (motion < 1 || motion > 3) {
 			die(what, "the motion has to be 1 (static), 2 (kinematic) or 3 (dynamic).");
 		}
-		return uint32_t(motion - 1);
+		return static_cast<uint32_t>(motion - 1);
 	}
 
 	// The points of the corners of the hull of the entity: up to 126 of those that reach furthest in a spread of directions, and the six along the axes.
@@ -372,9 +372,9 @@ namespace blitzllvm::runtime::physics::simulation {
 		const int32_t directions = 120;
 		const float golden = 3.14159265358979323846f * (3.0f - sqrtf(5.0f));
 		for (int32_t i = 0; i < directions; i++) {
-			float y = 1.0f - 2.0f * (float(i) + 0.5f) / float(directions);
+			float y = 1.0f - 2.0f * (static_cast<float>(i) + 0.5f) / static_cast<float>(directions);
 			float radius = sqrtf(fmaxf(0.0f, 1.0f - y * y));
-			float turn = golden * float(i);
+			float turn = golden * static_cast<float>(i);
 			take(cosf(turn) * radius, y, sinf(turn) * radius);
 		}
 	}
@@ -432,7 +432,7 @@ namespace blitzllvm::runtime::physics::simulation {
 			if (steps == w.max_steps && w.accumulator >= step) {
 				w.accumulator = 0.0; // What did not fit is dropped, not caught up with later.
 			}
-			w.alpha = float(w.accumulator / step);
+			w.alpha = static_cast<float>(w.accumulator / step);
 			w.alpha = w.alpha < 0 ? 0 : (w.alpha > 1 ? 1 : w.alpha);
 		} else {
 			float clamped = (dt > w.max_delta) ? w.max_delta : dt;
@@ -451,12 +451,12 @@ namespace blitzllvm::runtime::physics::simulation {
 			bp_contact c;
 			bp_sim_contact_get(w.sim, i, &c);
 			contact_rec r;
-			r.a = int32_t(c.user_a);
-			r.b = int32_t(c.user_b);
+			r.a = static_cast<int32_t>(c.user_a);
+			r.b = static_cast<int32_t>(c.user_b);
 			r.point = physics::from_library(c.point);
 			r.normal = physics::from_library(c.normal);
 			r.depth = c.depth;
-			r.sensor = int32_t(c.sensor);
+			r.sensor = static_cast<int32_t>(c.sensor);
 			w.contacts.push_back(r);
 		}
 
@@ -521,8 +521,8 @@ namespace blitzllvm::runtime::physics::simulation {
 		world_rec* w = nullptr;
 		if (r.world == 0) {
 			w = default_world;
-		} else if (size_t(r.world) <= user_worlds.size()) {
-			w = user_worlds[size_t(r.world) - 1];
+		} else if (static_cast<size_t>(r.world) <= user_worlds.size()) {
+			w = user_worlds[static_cast<size_t>(r.world) - 1];
 		}
 		if (w && r.body) {
 			remove_from_world(handle, r, *w);
@@ -542,7 +542,7 @@ extern "C" {
 		if (max_bodies < 0) {
 			die("CreatePhysicsWorld", "the number of bodies can not be negative.");
 		}
-		bp_sim* sim = bp_sim_create(uint32_t(max_bodies), uint32_t(thread_setting));
+		bp_sim* sim = bp_sim_create(static_cast<uint32_t>(max_bodies), static_cast<uint32_t>(thread_setting));
 		if (!sim) {
 			die("CreatePhysicsWorld", "the physics world could not be made.");
 		}
@@ -557,7 +557,7 @@ extern "C" {
 		} else {
 			user_worlds[slot] = w;
 		}
-		w->number = int32_t(slot) + 1;
+		w->number = static_cast<int32_t>(slot) + 1;
 		return w->number;
 	}
 
@@ -582,7 +582,7 @@ extern "C" {
 			it = (it->second.world == world) ? forget_constraint(it) : std::next(it);
 		}
 		bp_sim_destroy(w.sim);
-		user_worlds[size_t(world) - 1] = nullptr;
+		user_worlds[static_cast<size_t>(world) - 1] = nullptr;
 		delete &w;
 	}
 
@@ -591,7 +591,7 @@ extern "C" {
 		uint64_t now = SDL_GetPerformanceCounter();
 		if (!(delta > 0.0f)) {
 			// The time since the last call.
-			delta = (w.last_ticks == 0) ? 1.0f / w.rate : float(double(now - w.last_ticks) / double(SDL_GetPerformanceFrequency()));
+			delta = (w.last_ticks == 0) ? 1.0f / w.rate : static_cast<float>(static_cast<double>(now - w.last_ticks) / static_cast<double>(SDL_GetPerformanceFrequency()));
 		}
 		w.last_ticks = now;
 		if (!isfinite(delta)) {
@@ -611,7 +611,7 @@ extern "C" {
 		}
 		body_rec rec;
 		bp_body_desc_default(&rec.desc);
-		rec.desc.shape = uint32_t(shape);
+		rec.desc.shape = static_cast<uint32_t>(shape);
 		rec.desc.motion = motion_from_blitz(motion, "CreatePhysicsBody");
 		rec.desc.a = a;
 		rec.desc.b = b;
@@ -692,7 +692,7 @@ extern "C" {
 				die("CreatePhysicsBodyFromEntity", "the entity has too few points for a convex hull.");
 			}
 			rec.desc.shape = BP_SHAPE_CONVEX_HULL;
-			rec.desc.point_count = uint32_t(rec.points.size());
+			rec.desc.point_count = static_cast<uint32_t>(rec.points.size());
 		} else {
 			buffer<int32_t> first;
 			bp_mesh* mesh = collision::physics_mesh_build(*e, first);
@@ -709,11 +709,11 @@ extern "C" {
 	}
 
 	int32_t bb_get_physics_body_motion(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsBodyMotion").desc.motion) + 1;
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsBodyMotion").desc.motion) + 1;
 	}
 
 	int32_t bb_get_physics_body_shape(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsBodyShape").desc.shape);
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsBodyShape").desc.shape);
 	}
 
 	void bb_physics_body_motion(int32_t entity, int32_t motion) {
@@ -834,21 +834,21 @@ extern "C" {
 		if (layer < 0 || layer > 63) {
 			die("PhysicsLayer", "the layer has to be from 0 to 63.");
 		}
-		r.desc.layer = uint32_t(layer);
-		r.desc.mask = (uint64_t(uint32_t(mask_high)) << 32) | uint64_t(uint32_t(mask_low));
+		r.desc.layer = static_cast<uint32_t>(layer);
+		r.desc.mask = (static_cast<uint64_t>(static_cast<uint32_t>(mask_high)) << 32) | static_cast<uint64_t>(static_cast<uint32_t>(mask_low));
 		bp_sim_body_set_layer(world_of(r.world, "PhysicsLayer").sim, r.body, r.desc.layer, r.desc.mask);
 	}
 
 	int32_t bb_get_physics_layer(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsLayer").desc.layer);
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsLayer").desc.layer);
 	}
 
 	int32_t bb_get_physics_mask_low(int32_t entity) {
-		return int32_t(uint32_t(body_of(entity, "GetPhysicsMaskLow").desc.mask & 0xFFFFFFFFu));
+		return static_cast<int32_t>(static_cast<uint32_t>(body_of(entity, "GetPhysicsMaskLow").desc.mask & 0xFFFFFFFFu));
 	}
 
 	int32_t bb_get_physics_mask_high(int32_t entity) {
-		return int32_t(uint32_t(body_of(entity, "GetPhysicsMaskHigh").desc.mask >> 32));
+		return static_cast<int32_t>(static_cast<uint32_t>(body_of(entity, "GetPhysicsMaskHigh").desc.mask >> 32));
 	}
 
 	void bb_physics_sensor(int32_t entity, int32_t sensor) {
@@ -858,7 +858,7 @@ extern "C" {
 	}
 
 	int32_t bb_get_physics_sensor(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsSensor").desc.sensor);
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsSensor").desc.sensor);
 	}
 
 	void bb_physics_continuous(int32_t entity, int32_t mode) {
@@ -866,12 +866,12 @@ extern "C" {
 		if (mode < 0 || mode > 2) {
 			die("PhysicsContinuous", "the mode has to be 0 (as the world), 1 (yes) or 2 (no).");
 		}
-		r.desc.continuous = uint32_t(mode);
-		bp_sim_body_set_continuous(world_of(r.world, "PhysicsContinuous").sim, r.body, uint32_t(mode));
+		r.desc.continuous = static_cast<uint32_t>(mode);
+		bp_sim_body_set_continuous(world_of(r.world, "PhysicsContinuous").sim, r.body, static_cast<uint32_t>(mode));
 	}
 
 	int32_t bb_get_physics_continuous(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsContinuous").desc.continuous);
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsContinuous").desc.continuous);
 	}
 
 	void bb_physics_sleeping(int32_t entity, int32_t allow) {
@@ -1110,7 +1110,7 @@ extern "C" {
 		world_rec& w = world_of(world, "PhysicsSolver");
 		if (preset < 3) {
 			bp_sim_settings settings;
-			bp_sim_settings_preset(uint32_t(preset), &settings);
+			bp_sim_settings_preset(static_cast<uint32_t>(preset), &settings);
 			bp_sim_set_settings(w.sim, &settings);
 		}
 		w.solver = preset;
@@ -1165,11 +1165,11 @@ extern "C" {
 	static std::vector<int32_t> last_overlaps;
 
 	static uint64_t layer_mask(int32_t low, int32_t high) {
-		return (uint64_t(uint32_t(high)) << 32) | uint64_t(uint32_t(low));
+		return (static_cast<uint64_t>(static_cast<uint32_t>(high)) << 32) | static_cast<uint64_t>(static_cast<uint32_t>(low));
 	}
 
 	static void keep_hit(bp_query_hit const & h) {
-		last_hit.entity = int32_t(h.user);
+		last_hit.entity = static_cast<int32_t>(h.user);
 		last_hit.point = physics::from_library(h.point);
 		last_hit.normal = physics::from_library(h.normal);
 		last_hit.distance = h.distance;
@@ -1248,15 +1248,15 @@ extern "C" {
 		std::vector<std::pair<uint64_t, int32_t>> found;
 		found.reserve(count);
 		for (uint32_t i = 0; i < count && i < users.size(); i++) {
-			auto it = body_table.find(int32_t(users[i]));
-			found.emplace_back(it != body_table.end() ? it->second.made : 0, int32_t(users[i]));
+			auto it = body_table.find(static_cast<int32_t>(users[i]));
+			found.emplace_back(it != body_table.end() ? it->second.made : 0, static_cast<int32_t>(users[i]));
 		}
 		std::sort(found.begin(), found.end());
 		last_overlaps.clear();
 		for (auto const & f : found) {
 			last_overlaps.push_back(f.second);
 		}
-		return int32_t(last_overlaps.size());
+		return static_cast<int32_t>(last_overlaps.size());
 	}
 
 	int32_t bb_physics_overlap_sphere(float x, float y, float z, float radius, int32_t mask_low, int32_t mask_high, int32_t sensors, int32_t world) {
@@ -1288,10 +1288,10 @@ extern "C" {
 	}
 
 	int32_t bb_get_physics_overlap(int32_t index) {
-		if (index < 0 || size_t(index) >= last_overlaps.size()) {
+		if (index < 0 || static_cast<size_t>(index) >= last_overlaps.size()) {
 			die("GetPhysicsOverlap", "the index is not one of the bodies that the last overlap query found.");
 		}
-		return last_overlaps[size_t(index)];
+		return last_overlaps[static_cast<size_t>(index)];
 	}
 
 	int32_t bb_get_physics_hit_entity(void) {
@@ -1333,19 +1333,19 @@ extern "C" {
 	}
 
 	int32_t bb_get_physics_contact_report(int32_t entity) {
-		return int32_t(body_of(entity, "GetPhysicsContactReport").desc.report_contacts);
+		return static_cast<int32_t>(body_of(entity, "GetPhysicsContactReport").desc.report_contacts);
 	}
 
 	int32_t bb_get_physics_contact_count(int32_t world) {
-		return int32_t(world_of(world, "GetPhysicsContactCount").contacts.size());
+		return static_cast<int32_t>(world_of(world, "GetPhysicsContactCount").contacts.size());
 	}
 
 	static contact_rec const & contact_at(int32_t index, int32_t world, const char* what) {
 		world_rec& w = world_of(world, what);
-		if (index < 0 || size_t(index) >= w.contacts.size()) {
+		if (index < 0 || static_cast<size_t>(index) >= w.contacts.size()) {
 			die(what, "the index is not one of the contacts of the last PhysicsUpdate.");
 		}
-		return w.contacts[size_t(index)];
+		return w.contacts[static_cast<size_t>(index)];
 	}
 
 	int32_t bb_get_physics_contact_entity_a(int32_t index, int32_t world) {
@@ -1396,8 +1396,8 @@ extern "C" {
 		world_rec* w = nullptr;
 		if (c.world == 0) {
 			w = default_world;
-		} else if (size_t(c.world) <= user_worlds.size()) {
-			w = user_worlds[size_t(c.world) - 1];
+		} else if (static_cast<size_t>(c.world) <= user_worlds.size()) {
+			w = user_worlds[static_cast<size_t>(c.world) - 1];
 		}
 		return !w || bp_sim_constraint_state(w->sim, c.handle) == 0;
 	}
@@ -1445,7 +1445,7 @@ extern "C" {
 			}
 			constraint_sweep_limit = std::max<size_t>(256, constraint_table.size() * 2);
 		}
-		int32_t handle = int32_t(constraint_table.size()) + 1; // Without a free one, 1 to the size are all in use.
+		int32_t handle = static_cast<int32_t>(constraint_table.size()) + 1; // Without a free one, 1 to the size are all in use.
 		if (!constraint_free.empty()) {
 			handle = constraint_free.front();
 			constraint_free.pop_front();
@@ -1552,7 +1552,7 @@ extern "C" {
 			die("PhysicsConstraintMotor", "the largest force can not be negative.");
 		}
 		bool turns = record.kind == BP_CONSTRAINT_HINGE;
-		if (!bp_sim_constraint_set_motor(constraint_world(record, "PhysicsConstraintMotor").sim, record.handle, uint32_t(mode), turns ? target * deg_to_rad : target, max_force)) {
+		if (!bp_sim_constraint_set_motor(constraint_world(record, "PhysicsConstraintMotor").sim, record.handle, static_cast<uint32_t>(mode), turns ? target * deg_to_rad : target, max_force)) {
 			die("PhysicsConstraintMotor", "only hinge and slider constraints have a motor.");
 		}
 	}

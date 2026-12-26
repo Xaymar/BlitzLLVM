@@ -143,7 +143,7 @@ extern "C" {
 	}
 
 	int32_t bb_count_tree_view_nodes(int32_t handle) {
-		return int32_t(need_node(handle, "CountTreeViewNodes")->kids.size);
+		return static_cast<int32_t>(need_node(handle, "CountTreeViewNodes")->kids.size);
 	}
 
 	int32_t bb_add_tree_view_node(const char* text, int32_t parent, int32_t icon) {
@@ -158,12 +158,12 @@ extern "C" {
 		node* p = need_node(parent, "InsertTreeViewNode");
 		int32_t h = new_node(p->tree, parent, text, icon);
 		// What the original does: the node goes after the child that is at index - 1, and index 0 or less is the first.
-		int32_t at = index <= 0 ? 0 : (index >= int32_t(p->kids.size) ? int32_t(p->kids.size) : index);
+		int32_t at = index <= 0 ? 0 : (index >= static_cast<int32_t>(p->kids.size) ? static_cast<int32_t>(p->kids.size) : index);
 		p->kids.push(h);
-		for (int32_t i = int32_t(p->kids.size) - 1; i > at; i--) {
-			p->kids[uint32_t(i)] = p->kids[uint32_t(i - 1)];
+		for (int32_t i = static_cast<int32_t>(p->kids.size) - 1; i > at; i--) {
+			p->kids[static_cast<uint32_t>(i)] = p->kids[static_cast<uint32_t>(i - 1)];
 		}
-		p->kids[uint32_t(at)] = h;
+		p->kids[static_cast<uint32_t>(at)] = h;
 		dirty();
 		return h;
 	}

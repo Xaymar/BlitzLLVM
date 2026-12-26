@@ -91,7 +91,7 @@ namespace blitzllvm::runtime::gfx {
 		enum kernel { PREPARE, STAMP, HISTOGRAM, SCAN, SCATTER, EMIT };
 
 		static uint64_t line(uint64_t bytes) {
-			return (bytes + 63) & ~uint64_t(63);
+			return (bytes + 63) & ~static_cast<uint64_t>(63);
 		}
 
 		// Whether a draw can be in a run: one draw of its surface (no layers drawn over it), triangles, blended in its place among the sorted ones,
@@ -141,8 +141,8 @@ namespace blitzllvm::runtime::gfx {
 				i = end;
 				continue;
 			}
-			const uint32_t run = uint32_t(runs.size());
-			runs.push_back({i, merged_triangles, uint32_t(triangles)});
+			const uint32_t run = static_cast<uint32_t>(runs.size());
+			runs.push_back({i, merged_triangles, static_cast<uint32_t>(triangles)});
 			bool shared_pixels = end < (1u << 22); // The draw has 22 bits in the vertex.
 			entity_push const & head_push = pushes[draws[i].push_index];
 			for (uint32_t k = i + 1; shared_pixels && (k < end); k++) {
@@ -209,7 +209,7 @@ namespace blitzllvm::runtime::gfx {
 		// vertices or triangles. A part that more draws use (sprites of one shape, copies of one mesh) is copied once to the shared vertices
 		// or triangles, and the shaders copy it from there for each draw (BB_STAMP the vertices, BB_PREPARE the triangles), so that the
 		// copies the API is asked for are one per shape, not one per entity.
-		const uint32_t n = uint32_t(merged.size());
+		const uint32_t n = static_cast<uint32_t>(merged.size());
 		uint32_t shared_vertex_count = 0;
 		uint32_t shared_triangle_count = 0;
 		std::vector<uint32_t> order(n);
@@ -265,16 +265,16 @@ namespace blitzllvm::runtime::gfx {
 		const uint32_t tiles = (T + tile - 1) / tile;
 		const uint32_t stride = (runs.size() > 256) ? 3 : 2;
 		const uint64_t vertices = 0;
-		const uint64_t second = any_second ? line(uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d)) : 0;
-		const uint64_t triangles = line(any_second ? second + uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d_second) : uint64_t(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d));
-		const uint64_t keys_a = line(triangles + uint64_t(T) * 12);
-		const uint64_t keys_b = line(keys_a + uint64_t(T) * stride * 4);
-		const uint64_t counts = line(keys_b + uint64_t(T) * stride * 4);
-		const uint64_t indices = line(counts + (uint64_t(tiles) + 1) * 256 * 4);
-		const uint64_t shared_v = line(indices + uint64_t(T) * 12);
-		const uint64_t shared_second = line(shared_v + uint64_t(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d));
-		const uint64_t shared_t = line(shared_second + (any_second ? uint64_t(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d_second) : 0));
-		const uint64_t total = line(shared_t + uint64_t(shared_triangle_count) * 12);
+		const uint64_t second = any_second ? line(static_cast<uint64_t>(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d)) : 0;
+		const uint64_t triangles = line(any_second ? second + static_cast<uint64_t>(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d_second) : static_cast<uint64_t>(merged_vertices) * sizeof(blitzllvm::runtime::vertex3d));
+		const uint64_t keys_a = line(triangles + static_cast<uint64_t>(T) * 12);
+		const uint64_t keys_b = line(keys_a + static_cast<uint64_t>(T) * stride * 4);
+		const uint64_t counts = line(keys_b + static_cast<uint64_t>(T) * stride * 4);
+		const uint64_t indices = line(counts + (static_cast<uint64_t>(tiles) + 1) * 256 * 4);
+		const uint64_t shared_v = line(indices + static_cast<uint64_t>(T) * 12);
+		const uint64_t shared_second = line(shared_v + static_cast<uint64_t>(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d));
+		const uint64_t shared_t = line(shared_second + (any_second ? static_cast<uint64_t>(shared_vertex_count) * sizeof(blitzllvm::runtime::vertex3d_second) : 0));
+		const uint64_t total = line(shared_t + static_cast<uint64_t>(shared_triangle_count) * 12);
 		if (total / 4 > UINT32_MAX) {
 			fail("Too many see-through triangles to sort in one frame.");
 		}
@@ -284,14 +284,14 @@ namespace blitzllvm::runtime::gfx {
 			if (w) {
 				graveyard.push({w.vk, w.allocation});
 			}
-			uint64_t size = uint64_t(1) << 20;
+			uint64_t size = static_cast<uint64_t>(1) << 20;
 			while (size < total) {
 				size *= 2;
 			}
-			rhi::create_buffer(w, size, rhi::buffer_usage(rhi::vertex_data | rhi::index_data | rhi::storage_data | rhi::transfer_destination), rhi::memory::device);
+			rhi::create_buffer(w, size, static_cast<rhi::buffer_usage>(rhi::vertex_data | rhi::index_data | rhi::storage_data | rhi::transfer_destination), rhi::memory::device);
 		}
 		rhi::gpu_buffer& table = tables[slot];
-		const uint64_t table_size = uint64_t(n) * draw_vectors * 16;
+		const uint64_t table_size = static_cast<uint64_t>(n) * draw_vectors * 16;
 		if (table.size < table_size) {
 			if (table) {
 				graveyard.push({table.vk, table.allocation});
@@ -303,42 +303,42 @@ namespace blitzllvm::runtime::gfx {
 			rhi::create_buffer(table, size, rhi::storage_data, rhi::memory::mapped);
 		}
 		for (uint32_t k = 0; k < n; k++) {
-			memcpy(static_cast<uint8_t*>(table.mapped) + uint64_t(k) * draw_vectors * 16, &merged[k], draw_vectors * 16);
+			memcpy(static_cast<uint8_t*>(table.mapped) + static_cast<uint64_t>(k) * draw_vectors * 16, &merged[k], draw_vectors * 16);
 		}
 
 		// What the draws before in this slot read from the work buffer is read before it is written again.
 		rhi::sync_copy_writes();
 		{
 			std::vector<std::pair<uint64_t, rhi::buffer_copy>> copies;
-			copies.reserve(size_t(n) * 3);
+			copies.reserve(static_cast<size_t>(n) * 3);
 			auto copy_vertices = [&](merged_draw const & m, uint64_t to, uint64_t to_second) {
-				const uint64_t at = uint64_t(m.base_vertex);
+				const uint64_t at = static_cast<uint64_t>(m.base_vertex);
 				copies.push_back({
-					m.vertex_buffer, {at * sizeof(blitzllvm::runtime::vertex3d), to, uint64_t(m.vertices) * sizeof(blitzllvm::runtime::vertex3d)}
+					m.vertex_buffer, {at * sizeof(blitzllvm::runtime::vertex3d), to, static_cast<uint64_t>(m.vertices) * sizeof(blitzllvm::runtime::vertex3d)}
 				});
 				if (m.second && any_second) {
 					copies.push_back({
-						m.vertex_buffer, {m.second + at * sizeof(blitzllvm::runtime::vertex3d_second), to_second, uint64_t(m.vertices) * sizeof(blitzllvm::runtime::vertex3d_second)}
+						m.vertex_buffer, {m.second + at * sizeof(blitzllvm::runtime::vertex3d_second), to_second, static_cast<uint64_t>(m.vertices) * sizeof(blitzllvm::runtime::vertex3d_second)}
 					});
 				}
 			};
 			for (merged_draw const & m : merged) {
 				if (std::bit_cast<uint32_t>(m.base[1]) == UINT32_MAX) {
-					copy_vertices(m, vertices + uint64_t(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d), second + uint64_t(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d_second));
+					copy_vertices(m, vertices + static_cast<uint64_t>(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d), second + static_cast<uint64_t>(m.first_vertex) * sizeof(blitzllvm::runtime::vertex3d_second));
 				}
 				if (std::bit_cast<uint32_t>(m.base[2]) == UINT32_MAX) {
 					copies.push_back({
-						m.index_buffer, {0, triangles + uint64_t(m.first_triangle) * 12, uint64_t(m.triangles) * 12}
+						m.index_buffer, {0, triangles + static_cast<uint64_t>(m.first_triangle) * 12, static_cast<uint64_t>(m.triangles) * 12}
 					});
 				}
 			}
 			for (shared_copy const & c : shared_vertex_copies) {
-				copy_vertices(merged[c.draw], shared_v + uint64_t(c.at) * sizeof(blitzllvm::runtime::vertex3d), shared_second + uint64_t(c.at) * sizeof(blitzllvm::runtime::vertex3d_second));
+				copy_vertices(merged[c.draw], shared_v + static_cast<uint64_t>(c.at) * sizeof(blitzllvm::runtime::vertex3d), shared_second + static_cast<uint64_t>(c.at) * sizeof(blitzllvm::runtime::vertex3d_second));
 			}
 			for (shared_copy const & c : shared_triangle_copies) {
 				merged_draw const & m = merged[c.draw];
 				copies.push_back({
-					m.index_buffer, {0, shared_t + uint64_t(c.at) * 12, uint64_t(m.triangles) * 12}
+					m.index_buffer, {0, shared_t + static_cast<uint64_t>(c.at) * 12, static_cast<uint64_t>(m.triangles) * 12}
 				});
 			}
 			std::stable_sort(copies.begin(), copies.end(), [](auto const & a, auto const & b) {
@@ -351,7 +351,7 @@ namespace blitzllvm::runtime::gfx {
 				for (; (k < copies.size()) && (copies[k].first == from); k++) {
 					regions.push_back(copies[k].second);
 				}
-				rhi::copy_buffer(from, w.vk, regions.data(), uint32_t(regions.size()));
+				rhi::copy_buffer(from, w.vk, regions.data(), static_cast<uint32_t>(regions.size()));
 			}
 		}
 		rhi::sync_copy_writes();
@@ -382,14 +382,14 @@ namespace blitzllvm::runtime::gfx {
 			run_kernel(PREPARE);
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
 			uint32_t x = std::min(groups_needed, max_row);
-			uint32_t words[8] = {T, uint32_t(triangles / 4), uint32_t(keys_a / 4), n, x * group_size, uint32_t(shared_t / 4), uint32_t(shared_v / 4), stride};
+			uint32_t words[8] = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(keys_a / 4), n, x * group_size, static_cast<uint32_t>(shared_t / 4), static_cast<uint32_t>(shared_v / 4), stride};
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 
 			run_kernel(STAMP);
 			uint32_t v_groups = (merged_vertices + group_size - 1) / group_size;
 			uint32_t vx = std::min(v_groups, max_row);
-			uint32_t stamp[8] = {merged_vertices, any_second ? uint32_t(second / 4) : 0u, uint32_t(shared_second / 4), n, vx * group_size, 0, uint32_t(shared_v / 4), 0};
+			uint32_t stamp[8] = {merged_vertices, any_second ? static_cast<uint32_t>(second / 4) : 0u, static_cast<uint32_t>(shared_second / 4), n, vx * group_size, 0, static_cast<uint32_t>(shared_v / 4), 0};
 			push(stamp);
 			rhi::dispatch(vx, (v_groups + vx - 1) / vx, 1);
 			rhi::sync_compute_writes();
@@ -410,13 +410,13 @@ namespace blitzllvm::runtime::gfx {
 		if (runs.size() > 1) {
 			passes.push_back({0, 24});
 		}
-		for (uint64_t r = (uint64_t(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
-			passes.push_back({1, uint32_t(shift)});
+		for (uint64_t r = (static_cast<uint64_t>(runs.size()) - 1) >> 8, shift = 0; (stride == 3) && r; r >>= 8, shift += 8) {
+			passes.push_back({1, static_cast<uint32_t>(shift)});
 		}
 		uint64_t from = keys_a;
 		uint64_t to = keys_b;
 		for (pass_byte const & p : passes) {
-			uint32_t words[8] = {T, uint32_t(from / 4), uint32_t(to / 4), uint32_t(counts / 4), p.word, p.shift, tiles, stride};
+			uint32_t words[8] = {T, static_cast<uint32_t>(from / 4), static_cast<uint32_t>(to / 4), static_cast<uint32_t>(counts / 4), p.word, p.shift, tiles, stride};
 			run_kernel(HISTOGRAM);
 			push(words);
 			rhi::dispatch(tiles, 1, 1);
@@ -437,7 +437,7 @@ namespace blitzllvm::runtime::gfx {
 			run_kernel(EMIT);
 			uint32_t groups_needed = (T + group_size - 1) / group_size;
 			uint32_t x = std::min(groups_needed, max_row);
-			uint32_t words[8] = {T, uint32_t(triangles / 4), uint32_t(from / 4), uint32_t(indices / 4), x * group_size, stride};
+			uint32_t words[8] = {T, static_cast<uint32_t>(triangles / 4), static_cast<uint32_t>(from / 4), static_cast<uint32_t>(indices / 4), x * group_size, stride};
 			push(words);
 			rhi::dispatch(x, (groups_needed + x - 1) / x, 1);
 			rhi::sync_compute_writes();
@@ -449,7 +449,7 @@ namespace blitzllvm::runtime::gfx {
 			d.vertex_second = second;
 			d.base_vertex = 0;
 			d.index_buffer = w.vk;
-			d.first_index = uint32_t(indices / 4) + run.first_triangle * 3;
+			d.first_index = static_cast<uint32_t>(indices / 4) + run.first_triangle * 3;
 			d.index_count = run.triangles * 3;
 		}
 	}

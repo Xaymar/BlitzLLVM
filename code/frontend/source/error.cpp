@@ -49,7 +49,7 @@ std::string blitzllvm::frontend::format(const char* format, ...) {
 		va_end(arg2);
 		return {};
 	}
-	std::vector<char> buffer(size_t(length) + 1);
+	std::vector<char> buffer(static_cast<size_t>(length) + 1);
 	vsnprintf(buffer.data(), buffer.size(), format, arg2);
 	va_end(arg2);
 	return {buffer.data(), buffer.data() + length};
@@ -110,7 +110,7 @@ std::string blitzllvm::frontend::source_excerpt(std::filesystem::path const & fi
 	std::string text = data.substr(start, data.find_first_of("\r\n", start) - start);
 
 	// Columns count bytes, starting at 1. A column behind the line (like the end of the file) points right after it.
-	size_t caret = (column == 0) ? 0 : size_t(std::min<uint64_t>(column - 1, text.size()));
+	size_t caret = (column == 0) ? 0 : static_cast<size_t>(std::min<uint64_t>(column - 1, text.size()));
 
 	// Cut very long lines to a window around the column, without splitting a UTF-8 sequence.
 	const size_t window = 100;
@@ -150,7 +150,7 @@ std::string blitzllvm::frontend::source_excerpt(std::filesystem::path const & fi
 	}
 
 	// The carets cover the span (a single one for a point), the dashes continue to the end of the line. Multi-byte characters count once.
-	size_t end = (length == 0) ? caret + 1 : std::min(text.size(), caret + size_t(length));
+	size_t end = (length == 0) ? caret + 1 : std::min(text.size(), caret + static_cast<size_t>(length));
 	size_t carets = 0;
 	size_t dashes = 0;
 	for (size_t idx = caret; idx < text.size(); idx++) {

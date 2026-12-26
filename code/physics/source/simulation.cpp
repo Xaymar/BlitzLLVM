@@ -56,7 +56,7 @@ namespace blitzllvm::physics::simulation {
 				threads = std::max(1u, std::thread::hardware_concurrency());
 			}
 			// The threads that are there on top of the one that asks.
-			jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int32_t(threads) - 1);
+			jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, static_cast<int32_t>(threads) - 1);
 		}
 		return jobs.get();
 	}
@@ -108,7 +108,7 @@ namespace blitzllvm::physics::simulation {
 
 	// What the contact listener has to know of a body, by the index of the body. Only changed while no step runs.
 	struct body_info {
-		uint64_t mask = ~uint64_t(0);
+		uint64_t mask = ~static_cast<uint64_t>(0);
 		uint32_t layer = 0;
 		bool report = false;
 		bool used = false;
@@ -289,7 +289,7 @@ namespace blitzllvm::physics::simulation {
 		case BP_SHAPE_CYLINDER: {
 			float half = d->b * abs_scale.GetY();
 			float r = d->a * radial;
-			return (half > 0.0f && r > 0.0f) ? RefConst<Shape>(new CylinderShape(half, r, std::min(cDefaultConvexRadius, std::min(half, r) * 0.5f))) : nullptr;
+			return (half > 0.0f && r > 0.0f) ? static_cast<RefConst<Shape>>(new CylinderShape(half, r, std::min(cDefaultConvexRadius, std::min(half, r) * 0.5f))) : nullptr;
 		}
 		case BP_SHAPE_TAPERED_CAPSULE: {
 			float top = d->a * radial;
@@ -311,7 +311,7 @@ namespace blitzllvm::physics::simulation {
 			uint32_t step_count = d->point_count;
 			Array<Vec3> points;
 			for (uint32_t i = 0; i < count; i++) {
-				uint32_t at = (uint64_t(i) * step_count) / count;
+				uint32_t at = (static_cast<uint64_t>(i) * step_count) / count;
 				Vec3 p = to_vec(d->points[at]) * scale;
 				if (!finite(p.GetX()) || !finite(p.GetY()) || !finite(p.GetZ())) {
 					return nullptr;
@@ -338,8 +338,8 @@ namespace blitzllvm::physics::simulation {
 
 	static EAllowedDOFs allowed_dofs(uint32_t lock_linear, uint32_t lock_angular) {
 		uint8_t all = 0b111111;
-		uint8_t locked = uint8_t((lock_linear & 7) | ((lock_angular & 7) << 3));
-		return EAllowedDOFs(all & ~locked);
+		uint8_t locked = static_cast<uint8_t>((lock_linear & 7) | ((lock_angular & 7) << 3));
+		return static_cast<EAllowedDOFs>(all & ~locked);
 	}
 } // namespace blitzllvm::physics::simulation
 
@@ -361,7 +361,7 @@ extern "C" {
 		// bytes and a 4 byte index per contact the world can hold. The islands and their splits add up to 20 bytes per contact, and each
 		// body its island, continuous collision and split data. A step that needs more than this (very many joints) takes the rest from
 		// the heap instead of aborting the program.
-		size_t scratch = (size_t(1) << 20) + size_t(max_contacts) * 512 + size_t(max_bodies) * 256;
+		size_t scratch = (static_cast<size_t>(1) << 20) + static_cast<size_t>(max_contacts) * 512 + static_cast<size_t>(max_bodies) * 256;
 		sim->temp = std::make_unique<TempAllocatorImplWithMallocFallback>(uint(scratch));
 		sim->system.Init(max_bodies, 0, max_pairs, max_contacts, sim->layers, sim->object_vs_broad, sim->pairs);
 		sim->system.SetContactListener(&sim->listener);
@@ -465,7 +465,7 @@ extern "C" {
 		d->linear_damping = 0.05f;
 		d->angular_damping = 0.05f;
 		d->gravity_scale = 1.0f;
-		d->mask = ~uint64_t(0);
+		d->mask = ~static_cast<uint64_t>(0);
 		d->allow_sleeping = 1;
 	}
 
@@ -482,7 +482,7 @@ extern "C" {
 			return 0;
 		}
 		EAllowedDOFs dofs = allowed_dofs(d->lock_linear, d->lock_angular);
-		if (uint8_t(dofs) == 0) {
+		if (static_cast<uint8_t>(dofs) == 0) {
 			return 0;
 		}
 		Vec3 position = to_vec(d->position);
@@ -755,7 +755,7 @@ extern "C" {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (b && b->motion == BP_DYNAMIC) {
 			if (point) {
-				sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), RVec3(to_vec(*point)));
+				sim->system.GetBodyInterface().AddForce(b->id, to_vec(force), static_cast<RVec3>(to_vec(*point)));
 			} else {
 				sim->system.GetBodyInterface().AddForce(b->id, to_vec(force));
 			}
@@ -773,7 +773,7 @@ extern "C" {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (b && b->motion == BP_DYNAMIC) {
 			if (point) {
-				sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), RVec3(to_vec(*point)));
+				sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse), static_cast<RVec3>(to_vec(*point)));
 			} else {
 				sim->system.GetBodyInterface().AddImpulse(b->id, to_vec(impulse));
 			}
@@ -839,7 +839,7 @@ extern "C" {
 				b.pending = false;
 			}
 		}
-		sim->system.Update(dt, int32_t(sim->settings.substeps), sim->temp.get(), sim->jobs);
+		sim->system.Update(dt, static_cast<int32_t>(sim->settings.substeps), sim->temp.get(), sim->jobs);
 		break_constraints(sim, dt / float(std::max<uint32_t>(1, sim->settings.substeps)));
 		{
 			std::lock_guard<std::mutex> guard(sim->listener.lock);
@@ -932,7 +932,7 @@ extern "C" {
 		if (!(dir.LengthSq() > 0.0f) || !finite(dir.LengthSq())) {
 			return 0;
 		}
-		RRayCast ray(RVec3(to_vec(origin)), dir);
+		RRayCast ray(static_cast<RVec3>(to_vec(origin)), dir);
 		RayCastResult result;
 		query_filter filter(sim, mask, flags);
 		if (!sim->system.GetNarrowPhaseQueryNoLock().CastRay(ray, result, {}, {}, filter)) {
@@ -958,11 +958,11 @@ extern "C" {
 		}
 		AllHitCollisionCollector<CollidePointCollector> collector;
 		query_filter filter(sim, mask, flags);
-		sim->system.GetNarrowPhaseQueryNoLock().CollidePoint(RVec3(to_vec(point)), collector, {}, {}, filter);
+		sim->system.GetNarrowPhaseQueryNoLock().CollidePoint(static_cast<RVec3>(to_vec(point)), collector, {}, {}, filter);
 		if (collector.mHits.empty()) {
 			return 0;
 		}
-		uint32_t best = ~uint32_t(0);
+		uint32_t best = ~static_cast<uint32_t>(0);
 		for (const auto& h : collector.mHits) {
 			best = std::min(best, h.mBodyID.GetIndexAndSequenceNumber());
 		}
@@ -1010,7 +1010,7 @@ extern "C" {
 		default:
 			return 0;
 		}
-		RShapeCast cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(*rotation) : Quat::sIdentity(), RVec3(to_vec(origin))), dir);
+		RShapeCast cast(shape, Vec3::sReplicate(1.0f), RMat44::sRotationTranslation(rotation ? to_quat(*rotation) : Quat::sIdentity(), static_cast<RVec3>(to_vec(origin))), dir);
 		ShapeCastSettings settings;
 		settings.mReturnDeepestPoint = false;
 		ClosestHitCollisionCollector<CastShapeCollector> collector;
@@ -1027,7 +1027,7 @@ extern "C" {
 		fill_hit(sim, lock.GetBody(), hit);
 		Vec3 normal = -result.mPenetrationAxis;
 		normal = normal.LengthSq() > 0.0f ? normal.Normalized() : Vec3::sZero();
-		hit->point = from_vec(Vec3(result.mContactPointOn2));
+		hit->point = from_vec(static_cast<Vec3>(result.mContactPointOn2));
 		hit->normal = from_vec(normal);
 		hit->distance = result.mFraction * dir.Length();
 		return 1;
@@ -1092,8 +1092,8 @@ extern "C" {
 			}
 			axis = axis.Normalized();
 		}
-		RVec3 p1 = RVec3(to_vec(d->point));
-		RVec3 p2 = RVec3(to_vec(d->point2));
+		RVec3 p1 = static_cast<RVec3>(to_vec(d->point));
+		RVec3 p2 = static_cast<RVec3>(to_vec(d->point2));
 		Ref<TwoBodyConstraintSettings> settings;
 		switch (d->kind) {
 		case BP_CONSTRAINT_FIXED: {

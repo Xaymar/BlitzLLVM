@@ -105,7 +105,7 @@ namespace blitzllvm::runtime::models {
 				if (stop == buf) {
 					return false;
 				}
-				out = float(v);
+				out = static_cast<float>(v);
 				return true;
 			}
 		};
@@ -131,7 +131,7 @@ namespace blitzllvm::runtime::models {
 						}
 						at++;
 					}
-					const char* hash = static_cast<const char*>(memchr(start, '#', size_t(stop - start)));
+					const char* hash = static_cast<const char*>(memchr(start, '#', static_cast<size_t>(stop - start)));
 					if (hash) {
 						stop = hash;
 					}
@@ -166,9 +166,9 @@ namespace blitzllvm::runtime::models {
 				char x = a[i];
 				char y = b[i];
 				if ((x >= 'A') && (x <= 'Z'))
-					x = char(x - 'A' + 'a');
+					x = static_cast<char>(x - 'A' + 'a');
 				if ((y >= 'A') && (y <= 'Z'))
-					y = char(y - 'A' + 'a');
+					y = static_cast<char>(y - 'A' + 'a');
 				if (x != y) {
 					return false;
 				}
@@ -323,7 +323,7 @@ namespace blitzllvm::runtime::models {
 				} else if (same_word(command, "illum")) {
 					float v;
 					if (line.number(v))
-						current->illum = int32_t(v);
+						current->illum = static_cast<int32_t>(v);
 				} else if (same_word(command, "map_Kd")) {
 					current->diffuse = read_map(line, folder);
 				} else if (same_word(command, "map_d")) {
@@ -370,9 +370,9 @@ namespace blitzllvm::runtime::models {
 
 		struct vertex_key_hash {
 			size_t operator()(const vertex_key& k) const {
-				uint64_t h = mix(uint64_t(uint32_t(k.pos)) | (uint64_t(uint32_t(k.uv)) << 32));
-				h = mix(h ^ (uint64_t(uint32_t(k.normal)) | (uint64_t(k.smooth) << 32)));
-				return size_t(mix(h ^ k.material));
+				uint64_t h = mix(static_cast<uint64_t>(static_cast<uint32_t>(k.pos)) | (static_cast<uint64_t>(static_cast<uint32_t>(k.uv)) << 32));
+				h = mix(h ^ (static_cast<uint64_t>(static_cast<uint32_t>(k.normal)) | (static_cast<uint64_t>(k.smooth) << 32)));
+				return static_cast<size_t>(mix(h ^ k.material));
 			}
 		};
 
@@ -387,7 +387,7 @@ namespace blitzllvm::runtime::models {
 
 		struct smooth_key_hash {
 			size_t operator()(const smooth_key& k) const {
-				return size_t(mix(uint64_t(uint32_t(k.pos)) | (uint64_t(k.smooth) << 32)));
+				return static_cast<size_t>(mix(static_cast<uint64_t>(static_cast<uint32_t>(k.pos)) | (static_cast<uint64_t>(k.smooth) << 32)));
 			}
 		};
 
@@ -450,13 +450,13 @@ namespace blitzllvm::runtime::models {
 				}
 				int64_t value = 0;
 				for (const char* c = start; c < stop; c++) {
-					if ((*c < '0') || (*c > '9') || (value > int64_t(1) << 40)) {
+					if ((*c < '0') || (*c > '9') || (value > static_cast<int64_t>(1) << 40)) {
 						return -1;
 					}
 					value = value * 10 + (*c - '0');
 				}
-				int64_t index = negative ? int64_t(size) - value : value - 1;
-				return ((index >= 0) && (index < int64_t(size))) ? int32_t(index) : -1;
+				int64_t index = negative ? static_cast<int64_t>(size) - value : value - 1;
+				return ((index >= 0) && (index < static_cast<int64_t>(size))) ? static_cast<int32_t>(index) : -1;
 			}
 
 			// A corner as "v", "v/vt", "v//vn" or "v/vt/vn". False if its position does not exist.
@@ -468,7 +468,7 @@ namespace blitzllvm::runtime::models {
 				out.pos = index_of(s, slash ? slash : end, positions.size());
 				if (slash) {
 					const char* uv_start = slash + 1;
-					const char* slash2 = static_cast<const char*>(memchr(uv_start, '/', size_t(end - uv_start)));
+					const char* slash2 = static_cast<const char*>(memchr(uv_start, '/', static_cast<size_t>(end - uv_start)));
 					out.uv = index_of(uv_start, slash2 ? slash2 : end, uvs.size());
 					if (slash2) {
 						out.normal = index_of(slash2 + 1, end, file_normals.size());
@@ -503,31 +503,31 @@ namespace blitzllvm::runtime::models {
 					return it->second;
 				}
 				vertex_info v;
-				vector3 pos = positions[size_t(c.pos)];
+				vector3 pos = positions[static_cast<size_t>(c.pos)];
 				v.pos = {-pos[0], pos[1], pos[2]};
 				if (c.normal >= 0) {
-					vector3 n = file_normals[size_t(c.normal)];
+					vector3 n = file_normals[static_cast<size_t>(c.normal)];
 					v.normal = {-n[0], n[1], n[2]};
 				}
 				if (colored) {
-					v.color = colors[size_t(c.pos)];
+					v.color = colors[static_cast<size_t>(c.pos)];
 				}
 				if (c.uv >= 0) {
-					vector2 uv = uvs[size_t(c.uv)];
+					vector2 uv = uvs[static_cast<size_t>(c.uv)];
 					v.uv = {uv[0], 1 - uv[1]};
 					v.uv2 = v.uv;
 				}
-				uint32_t index = uint32_t(p.vertices.size());
+				uint32_t index = static_cast<uint32_t>(p.vertices.size());
 				p.vertices.push_back(v);
 				int32_t made = -1;
 				if (c.normal < 0) {
 					smooth_key sk = {c.pos, smoothing};
 					auto si = p.smooth_lookup.find(sk);
 					if (si == p.smooth_lookup.end()) {
-						si = p.smooth_lookup.emplace(sk, uint32_t(p.normals.size())).first;
+						si = p.smooth_lookup.emplace(sk, static_cast<uint32_t>(p.normals.size())).first;
 						p.normals.push_back({0, 0, 0});
 					}
-					made = int32_t(si->second);
+					made = static_cast<int32_t>(si->second);
 				}
 				p.made_normal.push_back(made);
 				p.lookup.emplace(key, index);
@@ -553,8 +553,8 @@ namespace blitzllvm::runtime::models {
 				// The normal of the face by Newell's method, and the two axes of the plane it is most in.
 				vector3 n = {0, 0, 0};
 				for (size_t i = 0; i < count; i++) {
-					const vector3& a = positions[size_t(corners[i].pos)];
-					const vector3& b = positions[size_t(corners[(i + 1) % count].pos)];
+					const vector3& a = positions[static_cast<size_t>(corners[i].pos)];
+					const vector3& b = positions[static_cast<size_t>(corners[(i + 1) % count].pos)];
 					n[0] += (a[1] - b[1]) * (a[2] + b[2]);
 					n[1] += (a[2] - b[2]) * (a[0] + b[0]);
 					n[2] += (a[0] - b[0]) * (a[1] + b[1]);
@@ -569,13 +569,13 @@ namespace blitzllvm::runtime::models {
 				uint32_t ay = (drop + 2) % 3;
 				float sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
 				auto at = [&](size_t i, float& x, float& y) {
-					const vector3& p = positions[size_t(corners[i].pos)];
+					const vector3& p = positions[static_cast<size_t>(corners[i].pos)];
 					x = p[ax];
 					y = p[ay] * sign;
 				};
 				std::vector<uint32_t> left(count);
 				for (size_t i = 0; i < count; i++) {
-					left[i] = uint32_t(i);
+					left[i] = static_cast<uint32_t>(i);
 				}
 				size_t guard = count * count;
 				while ((left.size() > 3) && guard--) {
@@ -615,7 +615,7 @@ namespace blitzllvm::runtime::models {
 							continue;
 						}
 						out.insert(out.end(), {left[ip], left[i], left[in]});
-						left.erase(left.begin() + ptrdiff_t(i));
+						left.erase(left.begin() + static_cast<ptrdiff_t>(i));
 						cut = true;
 						break;
 					}
@@ -659,14 +659,14 @@ namespace blitzllvm::runtime::models {
 					uint32_t vb = vertex_of(p, b, smoothing);
 					uint32_t vc = vertex_of(p, c, smoothing);
 					// The normal of the face (as large as it is), for the corners whose normals are made here.
-					const vector3& pa = positions[size_t(a.pos)];
-					const vector3& pb = positions[size_t(b.pos)];
-					const vector3& pc = positions[size_t(c.pos)];
+					const vector3& pa = positions[static_cast<size_t>(a.pos)];
+					const vector3& pb = positions[static_cast<size_t>(b.pos)];
+					const vector3& pc = positions[static_cast<size_t>(c.pos)];
 					vector3 f = cross(pb - pa, pc - pa);
 					for (uint32_t v : {va, vb, vc}) {
 						int32_t made = p.made_normal[v];
 						if (made >= 0) {
-							p.normals[size_t(made)] += f;
+							p.normals[static_cast<size_t>(made)] += f;
 						}
 					}
 					// The front of a face is where its corners go around the other way here, so two corners change places.
@@ -740,7 +740,7 @@ namespace blitzllvm::runtime::models {
 			void use_material(const std::string& name) {
 				auto it = material_numbers.find(name);
 				if (it == material_numbers.end()) {
-					it = material_numbers.emplace(name, uint32_t(material_names.size())).first;
+					it = material_numbers.emplace(name, static_cast<uint32_t>(material_names.size())).first;
 					material_names.push_back(name);
 				}
 				material = it->second;
@@ -803,7 +803,7 @@ namespace blitzllvm::runtime::models {
 						if (same_word(word, "off")) {
 							smooth = 0;
 						} else {
-							smooth = uint32_t(strtoul(word.c_str(), nullptr, 10)) & 0x7FFFFFFFu;
+							smooth = static_cast<uint32_t>(strtoul(word.c_str(), nullptr, 10)) & 0x7FFFFFFFu;
 						}
 					}
 				}
@@ -849,7 +849,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				m.brushes.push(b);
-				slot = int32_t(m.brushes.size) - 1;
+				slot = static_cast<int32_t>(m.brushes.size) - 1;
 				return slot;
 			}
 
@@ -867,7 +867,7 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int32_t index = int32_t(m.textures.size) - 1;
+				int32_t index = static_cast<int32_t>(m.textures.size) - 1;
 				texture_numbers[key] = index;
 				return index;
 			}
@@ -909,7 +909,7 @@ namespace blitzllvm::runtime::models {
 						if (made < 0) {
 							continue;
 						}
-						vector3 n = p->normals[size_t(made)];
+						vector3 n = p->normals[static_cast<size_t>(made)];
 						float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 						if (len > 1e-20f) {
 							p->vertices[v].normal = {-n[0] / len, n[1] / len, n[2] / len};
@@ -927,7 +927,7 @@ namespace blitzllvm::runtime::models {
 					if (!p->name.empty()) {
 						n->name = duplicate(p->name);
 					}
-					n->vertices.reserve(uint32_t(p->vertices.size()));
+					n->vertices.reserve(static_cast<uint32_t>(p->vertices.size()));
 					for (const vertex_info& v : p->vertices) {
 						n->vertices.push(v);
 					}
@@ -938,7 +938,7 @@ namespace blitzllvm::runtime::models {
 						triangle_group* g = new triangle_group();
 						g->brush = brush_of(number);
 						g->lines = lines;
-						g->indices.reserve(uint32_t(indices.size()));
+						g->indices.reserve(static_cast<uint32_t>(indices.size()));
 						for (uint32_t i : indices) {
 							g->indices.push(i);
 						}

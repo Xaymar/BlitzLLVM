@@ -10,7 +10,7 @@
 namespace blitzllvm::tools::tidy::config_file {
 	static std::string lower(std::string text) {
 		std::transform(text.begin(), text.end(), text.begin(), [](uint8_t c) {
-			return char(std::tolower(c));
+			return static_cast<char>(std::tolower(c));
 		});
 		return text;
 	}

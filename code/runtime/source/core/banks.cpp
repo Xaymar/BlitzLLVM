@@ -43,7 +43,7 @@ extern "C" {
 
 	static uint8_t* bb_bank_at(int32_t handle, int32_t offset, int32_t size, const char* what) {
 		bb_bank* bank = bb_bank_get(handle, what);
-		if ((offset < 0) || (size < 0) || ((int64_t)offset + size > bank->size)) {
+		if ((offset < 0) || (size < 0) || (static_cast<int64_t>(offset) + size > bank->size)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the offset is outside of the bank.", what);
 			bb_runtime_error(message);
@@ -55,7 +55,7 @@ extern "C" {
 		if (size < 0) {
 			bb_runtime_error("CreateBank: the size can't be negative.");
 		}
-		uint8_t* data = (uint8_t*)bb_calloc(1, (size_t)size + 1); // At least one byte, so that an empty bank still exists.
+		uint8_t* data = static_cast<uint8_t*>(bb_calloc(1, static_cast<size_t>(size) + 1)); // At least one byte, so that an empty bank still exists.
 		if (!data) {
 			bb_runtime_error("Out of memory.");
 		}
@@ -69,7 +69,7 @@ extern "C" {
 		if (!handle) {
 			if (bb_bank_count >= bb_bank_cap) {
 				bb_bank_cap = bb_bank_cap ? bb_bank_cap * 2 : 64;
-				bb_banks = (bb_bank*)bb_realloc_or_fail(bb_banks, (size_t)bb_bank_cap * sizeof(bb_bank));
+				bb_banks = static_cast<bb_bank*>(bb_realloc_or_fail(bb_banks, static_cast<size_t>(bb_bank_cap) * sizeof(bb_bank)));
 			}
 			handle = bb_bank_count++;
 		}
@@ -108,13 +108,13 @@ extern "C" {
 	// Reads from a stream into a bank, and returns how many bytes there were.
 	int32_t bb_read_bank_bytes(int32_t bank, int32_t file, int32_t offset, int32_t count) {
 		uint8_t* at = bb_bank_at(bank, offset, count, "ReadBytes");
-		return (int32_t)bb_read_bytes(file, at, (size_t)count, "ReadBytes");
+		return static_cast<int32_t>(bb_read_bytes(file, at, static_cast<size_t>(count), "ReadBytes"));
 	}
 
 	// Writes a part of a bank to a stream.
 	int32_t bb_write_bank_bytes(int32_t bank, int32_t file, int32_t offset, int32_t count) {
 		uint8_t* at = bb_bank_at(bank, offset, count, "WriteBytes");
-		bb_write_bytes(file, at, (size_t)count, "WriteBytes");
+		bb_write_bytes(file, at, static_cast<size_t>(count), "WriteBytes");
 		return count;
 	}
 
@@ -124,17 +124,17 @@ extern "C" {
 		bb_dll_function call = NULL;
 		char* name = bb_program_to_system(bb_s(library), strlen(bb_s(library))); // The system takes UTF-8 (see bb_program_to_system).
 #if defined(_WIN32)
-		HMODULE module = (HMODULE)bb_name_find_library(name); // The W functions, so every character of the name works.
+		HMODULE module = static_cast<HMODULE>(bb_name_find_library(name)); // The W functions, so every character of the name works.
 		if (!module) {
-			module = (HMODULE)bb_name_load_library(name);
+			module = static_cast<HMODULE>(bb_name_load_library(name));
 		}
 		if (module) {
-			call = (bb_dll_function)(void*)GetProcAddress(module, function);
+			call = reinterpret_cast<bb_dll_function>(reinterpret_cast<void*>(GetProcAddress(module, function)));
 		}
 #else
 		void* module = dlopen(name, RTLD_NOW);
 		if (module) {
-			call = (bb_dll_function)dlsym(module, function);
+			call = reinterpret_cast<bb_dll_function>(dlsym(module, function));
 		}
 #endif
 		bb_free(name);
@@ -155,19 +155,19 @@ extern "C" {
 		if (size < 0) {
 			bb_runtime_error("ResizeBank: the size can't be negative.");
 		}
-		uint8_t* data = (uint8_t*)bb_realloc(bank->data, (size_t)size + 1);
+		uint8_t* data = static_cast<uint8_t*>(bb_realloc(bank->data, static_cast<size_t>(size) + 1));
 		if (!data) {
 			bb_runtime_error("Out of memory.");
 		}
 		if (size > bank->size) {
-			memset(data + bank->size, 0, (size_t)(size - bank->size));
+			memset(data + bank->size, 0, static_cast<size_t>(size - bank->size));
 		}
 		bank->data = data;
 		bank->size = size;
 	}
 
 	void bb_copy_bank(int32_t from, int32_t from_offset, int32_t to, int32_t to_offset, int32_t count) {
-		memmove(bb_bank_at(to, to_offset, count, "CopyBank"), bb_bank_at(from, from_offset, count, "CopyBank"), (size_t)count);
+		memmove(bb_bank_at(to, to_offset, count, "CopyBank"), bb_bank_at(from, from_offset, count, "CopyBank"), static_cast<size_t>(count));
 	}
 
 	int32_t bb_peek_byte(int32_t bank, int32_t offset) {
@@ -193,11 +193,11 @@ extern "C" {
 	}
 
 	void bb_poke_byte(int32_t bank, int32_t offset, int32_t value) {
-		*bb_bank_at(bank, offset, 1, "PokeByte") = (uint8_t)value;
+		*bb_bank_at(bank, offset, 1, "PokeByte") = static_cast<uint8_t>(value);
 	}
 
 	void bb_poke_short(int32_t bank, int32_t offset, int32_t value) {
-		uint16_t v = (uint16_t)value;
+		uint16_t v = static_cast<uint16_t>(value);
 		memcpy(bb_bank_at(bank, offset, 2, "PokeShort"), &v, 2);
 	}
 

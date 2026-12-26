@@ -64,9 +64,9 @@ bool blitzllvm::tools::is_type_name(std::string_view word) {
 	size_t digits = 0;
 	size_t xs = 0;
 	for (size_t idx = 0; idx < sizes.size(); idx++) {
-		if (std::isdigit((uint8_t)sizes[idx])) {
+		if (std::isdigit(static_cast<uint8_t>(sizes[idx]))) {
 			digits++;
-		} else if ((sizes[idx] == 'x') && idx && idx + 1 < sizes.size() && std::isdigit((uint8_t)sizes[idx + 1]) && std::isdigit((uint8_t)sizes[idx - 1])) {
+		} else if ((sizes[idx] == 'x') && idx && idx + 1 < sizes.size() && std::isdigit(static_cast<uint8_t>(sizes[idx + 1])) && std::isdigit(static_cast<uint8_t>(sizes[idx - 1]))) {
 			xs++;
 		} else {
 			return false;

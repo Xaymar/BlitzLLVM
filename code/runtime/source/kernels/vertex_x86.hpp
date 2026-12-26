@@ -57,7 +57,7 @@ namespace blitzllvm::runtime::simd {
 	/** normal_decode for four normals. */
 	BB_SIMD_SSE41 void decode4(__m128i code, __m128& x, __m128& y, __m128& z) {
 		const __m128 abs_mask = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
-		const __m128 sign = _mm_castsi128_ps(_mm_set1_epi32(int32_t(0x80000000u)));
+		const __m128 sign = _mm_castsi128_ps(_mm_set1_epi32(static_cast<int32_t>(0x80000000u)));
 		const __m128 step = _mm_set1_ps(1.0f / 32767.0f);
 		const __m128 zero = _mm_setzero_ps();
 		const __m128i first = _mm_srai_epi32(_mm_slli_epi32(code, 16), 16);
@@ -105,7 +105,7 @@ namespace blitzllvm::runtime::simd {
 		const __m128i ix = _mm_cvttps_epi32(_mm_sub_ps(_mm_add_ps(cx, rounding), rounding));
 		const __m128i iy = _mm_cvttps_epi32(_mm_sub_ps(_mm_add_ps(cy, rounding), rounding));
 		const __m128i code = _mm_or_si128(_mm_and_si128(ix, _mm_set1_epi32(0xFFFF)), _mm_slli_epi32(iy, 16));
-		return _mm_blendv_epi8(_mm_set1_epi32(uint16_t(normal_none)), code, _mm_castps_si128(valid));
+		return _mm_blendv_epi8(_mm_set1_epi32(static_cast<uint16_t>(normal_none)), code, _mm_castps_si128(valid));
 	}
 
 	/** The same for eight vertices: vertices 0 to 3 in the low 128 bits of each register, 4 to 7 in the high ones. */
@@ -157,7 +157,7 @@ namespace blitzllvm::runtime::simd {
 	/** decode4 for eight normals. */
 	BB_SIMD_AVX2 void decode8(__m256i code, __m256& x, __m256& y, __m256& z) {
 		const __m256 abs_mask = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
-		const __m256 sign = _mm256_castsi256_ps(_mm256_set1_epi32(int32_t(0x80000000u)));
+		const __m256 sign = _mm256_castsi256_ps(_mm256_set1_epi32(static_cast<int32_t>(0x80000000u)));
 		const __m256 step = _mm256_set1_ps(1.0f / 32767.0f);
 		const __m256 zero = _mm256_setzero_ps();
 		const __m256i first = _mm256_srai_epi32(_mm256_slli_epi32(code, 16), 16);
@@ -200,7 +200,7 @@ namespace blitzllvm::runtime::simd {
 		const __m256i ix = _mm256_cvttps_epi32(_mm256_sub_ps(_mm256_add_ps(cx, rounding), rounding));
 		const __m256i iy = _mm256_cvttps_epi32(_mm256_sub_ps(_mm256_add_ps(cy, rounding), rounding));
 		const __m256i code = _mm256_or_si256(_mm256_and_si256(ix, _mm256_set1_epi32(0xFFFF)), _mm256_slli_epi32(iy, 16));
-		return _mm256_blendv_epi8(_mm256_set1_epi32(uint16_t(normal_none)), code, _mm256_castps_si256(valid));
+		return _mm256_blendv_epi8(_mm256_set1_epi32(static_cast<uint16_t>(normal_none)), code, _mm256_castps_si256(valid));
 	}
 
 	/** The same for sixteen vertices: the 128-bit lane j of each register holds vertices 4j to 4j + 3. */
@@ -296,7 +296,7 @@ namespace blitzllvm::runtime::simd {
 		const __m512i iy = _mm512_cvttps_epi32(_mm512_sub_ps(_mm512_add_ps(cy, rounding), rounding));
 		// (ix & 0xFFFF) | (iy << 16) in one ternary logic operation.
 		const __m512i code = _mm512_ternarylogic_epi32(ix, _mm512_slli_epi32(iy, 16), _mm512_set1_epi32(0xFFFF), 0xEC);
-		return _mm512_mask_blend_epi32(valid, _mm512_set1_epi32(uint16_t(normal_none)), code);
+		return _mm512_mask_blend_epi32(valid, _mm512_set1_epi32(static_cast<uint16_t>(normal_none)), code);
 	}
 } // namespace blitzllvm::runtime::simd
 #endif

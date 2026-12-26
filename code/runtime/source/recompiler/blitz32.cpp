@@ -43,8 +43,8 @@ extern "C" {
 	static uint32_t heap_next = 0; // The first byte of the heap that was never given out.
 	static uint32_t committed = 0; // Windows commits memory as the heap grows.
 
-#define P32(off) ((uint32_t*)(arena + (off)))
-#define I32(off) ((int32_t*)(arena + (off)))
+#define P32(off) (reinterpret_cast<uint32_t*>(arena + (off)))
+#define I32(off) (reinterpret_cast<int32_t*>(arena + (off)))
 
 	static void commit(uint32_t upto) {
 #if defined(_WIN32)
@@ -69,14 +69,14 @@ extern "C" {
 		}
 		uint32_t image_end = (BB32_IMAGE_BASE + image_size + 0xFFFFu) & ~0xFFFFu;
 #if defined(_WIN32)
-		arena = (uint8_t*)VirtualAlloc(NULL, ARENA_SIZE, 0x2000 /* MEM_RESERVE */, 0x04);
+		arena = static_cast<uint8_t*>(VirtualAlloc(NULL, ARENA_SIZE, 0x2000 /* MEM_RESERVE */, 0x04));
 		committed = BB32_IMAGE_BASE;
 		if (arena) {
 			// The page of null stays reserved, the rest up to the end of the stack is committed.
 		}
 #else
-		arena = (uint8_t*)mmap(NULL, ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-		if (arena == (uint8_t*)MAP_FAILED) {
+		arena = static_cast<uint8_t*>(mmap(NULL, ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0));
+		if (arena == reinterpret_cast<uint8_t*>(MAP_FAILED)) {
 			arena = NULL;
 		}
 #endif
@@ -133,16 +133,16 @@ extern "C" {
 			free_lists[c] = *P32(block);
 			return block;
 		}
-		uint64_t at = (uint64_t)heap_next + 8;
+		uint64_t at = static_cast<uint64_t>(heap_next) + 8;
 		if (at + capacity > ARENA_SIZE) {
 			bb_runtime_error("Out of memory");
 			return 0;
 		}
-		commit((uint32_t)(at + capacity));
+		commit(static_cast<uint32_t>(at + capacity));
 		*P32(heap_next) = c;
 		*P32(heap_next + 4) = capacity;
-		heap_next = (uint32_t)(at + capacity);
-		return (uint32_t)at;
+		heap_next = static_cast<uint32_t>(at + capacity);
+		return static_cast<uint32_t>(at);
 	}
 
 	void bb32_free(uint32_t block) {
@@ -183,7 +183,7 @@ extern "C" {
 		} else {
 			if (string_count >= string_cap) {
 				string_cap = string_cap ? string_cap * 2 : 1024;
-				strings = (bb32_string*)realloc(strings, string_cap * sizeof(bb32_string));
+				strings = static_cast<bb32_string*>(realloc(strings, string_cap * sizeof(bb32_string)));
 				if (!strings) {
 					fputs("Out of memory.\n", stderr);
 					exit(1);
@@ -231,7 +231,7 @@ extern "C" {
 		strings[str].text = NULL;
 		if (string_free_count == string_free_cap) {
 			string_free_cap = string_free_cap ? string_free_cap * 2 : 1024;
-			string_free = (uint32_t*)realloc(string_free, string_free_cap * sizeof(uint32_t));
+			string_free = static_cast<uint32_t*>(realloc(string_free, string_free_cap * sizeof(uint32_t)));
 		}
 		string_free[string_free_count++] = str;
 	}
@@ -277,31 +277,31 @@ extern "C" {
 	}
 
 	uint32_t bb32_str_from_int(int32_t n) {
-		return bb32_str_take_text((char*)bb_str_from_i64(n));
+		return bb32_str_take_text(const_cast<char*>(bb_str_from_i64(n)));
 	}
 
 	float bb32_str_to_float(uint32_t str) {
-		float n = (float)bb_str_to_f64(strings[str].text);
+		float n = static_cast<float>(bb_str_to_f64(strings[str].text));
 		bb32_str_release(str);
 		return n;
 	}
 
 	uint32_t bb32_str_from_float(float n) {
-		return bb32_str_take_text((char*)bb_str_from_f64((double)n));
+		return bb32_str_take_text(const_cast<char*>(bb_str_from_f64(static_cast<double>(n))));
 	}
 
 	uint32_t bb32_str_const(uint32_t cstr) {
-		return bb32_str_from_text((const char*)(arena + cstr));
+		return bb32_str_from_text(reinterpret_cast<const char*>(arena + cstr));
 	}
 
 	uint32_t bb32_cstr_to_str(uint32_t cstr) {
-		return cstr ? bb32_str_from_text((const char*)(arena + cstr)) : bb32_str_from_text("");
+		return cstr ? bb32_str_from_text(reinterpret_cast<const char*>(arena + cstr)) : bb32_str_from_text("");
 	}
 
 	uint32_t bb32_str_to_cstr(uint32_t str) {
 		bb32_string* s = &strings[str];
 		if (!s->cstr) {
-			s->cstr = bb32_malloc((uint32_t)s->length + 1);
+			s->cstr = bb32_malloc(static_cast<uint32_t>(s->length) + 1);
 			memcpy(arena + s->cstr, s->text, s->length + 1);
 		}
 		return s->cstr;
@@ -324,8 +324,8 @@ extern "C" {
 #define TYPE_USED(t) ((t) + 4)
 #define TYPE_FREE(t) ((t) + 24)
 #define TYPE_COUNT(t) (*I32((t) + 44))
-#define TYPE_FIELD(t, k) (*P32((t) + 48 + 4 * (uint32_t)(k)))
-#define OBJ_HANDLE(o) (*P32((o) + OBJ_SIZE + 4u * (uint32_t)TYPE_COUNT(OBJ_TYPE(o))))
+#define TYPE_FIELD(t, k) (*P32((t) + 48 + 4 * static_cast<uint32_t>(k)))
+#define OBJ_HANDLE(o) (*P32((o) + OBJ_SIZE + 4u * static_cast<uint32_t>(TYPE_COUNT(OBJ_TYPE(o)))))
 
 	enum { T_END = 0, T_INT = 1, T_FLT = 2, T_STR = 3, T_CSTR = 4, T_OBJ = 5, T_VEC = 6 };
 
@@ -388,7 +388,7 @@ extern "C" {
 		int32_t type = *I32(array + 4);
 		int32_t dims = *I32(array + 8);
 		if (type == T_STR || type == T_OBJ) {
-			uint32_t size = *P32(array + 12 + 4 * (uint32_t)(dims - 1));
+			uint32_t size = *P32(array + 12 + 4 * static_cast<uint32_t>(dims - 1));
 			for (uint32_t k = 0; k < size; k++) {
 				uint32_t e = *P32(data + 4 * k);
 				if (e) {
@@ -407,18 +407,18 @@ extern "C" {
 	void bb32_dim_array(uint32_t array) {
 		int32_t dims = *I32(array + 8);
 		for (int32_t k = 0; k < dims; k++) {
-			*I32(array + 12 + 4 * (uint32_t)k) += 1;
+			*I32(array + 12 + 4 * static_cast<uint32_t>(k)) += 1;
 		}
 		for (int32_t k = 1; k < dims; k++) {
-			*I32(array + 12 + 4 * (uint32_t)k) *= *I32(array + 12 + 4 * (uint32_t)(k - 1));
+			*I32(array + 12 + 4 * static_cast<uint32_t>(k)) *= *I32(array + 12 + 4 * static_cast<uint32_t>(k - 1));
 		}
-		uint32_t size = *P32(array + 12 + 4 * (uint32_t)(dims - 1));
+		uint32_t size = *P32(array + 12 + 4 * static_cast<uint32_t>(dims - 1));
 		*P32(array) = bb32_zalloc(size * 4);
 	}
 
 	uint32_t bb32_obj_new(uint32_t type) {
 		if (OBJ_NEXT(TYPE_FREE(type)) == TYPE_FREE(type)) {
-			uint32_t size = OBJ_SIZE + 4u * (uint32_t)TYPE_COUNT(type) + 4u;
+			uint32_t size = OBJ_SIZE + 4u * static_cast<uint32_t>(TYPE_COUNT(type)) + 4u;
 			uint32_t o = bb32_zalloc(size * OBJ_NEW_INC);
 			for (uint32_t k = 0; k < OBJ_NEW_INC; k++) {
 				OBJ_TYPE(o) = type; // So that the handle slot is found.
@@ -435,9 +435,9 @@ extern "C" {
 		for (int32_t k = 0; k < TYPE_COUNT(type); k++) {
 			uint32_t ft = TYPE_FIELD(type, k);
 			if (TYPE_TAG(ft) == T_VEC) {
-				*P32(o + OBJ_SIZE + 4u * (uint32_t)k) = bb32_vec_alloc(ft);
+				*P32(o + OBJ_SIZE + 4u * static_cast<uint32_t>(k)) = bb32_vec_alloc(ft);
 			} else {
-				*P32(o + OBJ_SIZE + 4u * (uint32_t)k) = 0;
+				*P32(o + OBJ_SIZE + 4u * static_cast<uint32_t>(k)) = 0;
 			}
 		}
 		obj_insert(o, TYPE_USED(type));
@@ -463,7 +463,7 @@ extern "C" {
 		uint32_t type = OBJ_TYPE(obj);
 		for (int32_t k = 0; k < TYPE_COUNT(type); k++) {
 			uint32_t ft = TYPE_FIELD(type, k);
-			uint32_t at = fields + 4u * (uint32_t)k;
+			uint32_t at = fields + 4u * static_cast<uint32_t>(k);
 			switch (TYPE_TAG(ft)) {
 			case T_STR:
 				bb32_str_release(*P32(at));
@@ -574,7 +574,7 @@ extern "C" {
 	static void text_append(char** text, size_t* length, size_t* cap, const char* s, size_t n) {
 		if (*length + n + 1 > *cap) {
 			*cap = (*length + n + 1) * 2;
-			*text = (char*)bb_realloc(*text, *cap);
+			*text = static_cast<char*>(bb_realloc(*text, *cap));
 		}
 		memcpy(*text + *length, s, n);
 		*length += n;
@@ -608,10 +608,10 @@ extern "C" {
 			if (k) {
 				text_append(text, length, cap, ",", 1);
 			}
-			uint32_t at = fields + 4u * (uint32_t)k;
+			uint32_t at = fields + 4u * static_cast<uint32_t>(k);
 			switch (TYPE_TAG(TYPE_FIELD(type, k))) {
 			case T_INT: {
-				char* s = (char*)bb_str_from_i64(*I32(at));
+				char* s = const_cast<char*>(bb_str_from_i64(*I32(at)));
 				text_append(text, length, cap, s, strlen(s));
 				bb_free(s);
 				break;
@@ -619,7 +619,7 @@ extern "C" {
 			case T_FLT: {
 				float f;
 				memcpy(&f, arena + at, 4);
-				char* s = (char*)bb_str_from_f64((double)f);
+				char* s = const_cast<char*>(bb_str_from_f64(static_cast<double>(f)));
 				text_append(text, length, cap, s, strlen(s));
 				bb_free(s);
 				break;
@@ -659,20 +659,20 @@ extern "C" {
 			return 0;
 		}
 		if (OBJ_HANDLE(obj)) {
-			return (int32_t)OBJ_HANDLE(obj);
+			return static_cast<int32_t>(OBJ_HANDLE(obj));
 		}
 		if (handle_count >= handle_cap) {
 			handle_cap = handle_cap ? handle_cap * 2 : 256;
-			handle_objects = (uint32_t*)realloc(handle_objects, handle_cap * sizeof(uint32_t));
+			handle_objects = static_cast<uint32_t*>(realloc(handle_objects, handle_cap * sizeof(uint32_t)));
 		}
 		uint32_t h = handle_count++;
 		handle_objects[h] = obj;
 		OBJ_HANDLE(obj) = h;
-		return (int32_t)h;
+		return static_cast<int32_t>(h);
 	}
 
 	uint32_t bb32_obj_from_handle(int32_t handle, uint32_t type) {
-		if (handle <= 0 || (uint32_t)handle >= handle_count) {
+		if (handle <= 0 || static_cast<uint32_t>(handle) >= handle_count) {
 			return 0;
 		}
 		uint32_t obj = handle_objects[handle];
@@ -706,10 +706,10 @@ extern "C" {
 			float f;
 			memcpy(&f, arena + data_ptr + 4, 4);
 			data_ptr += 8;
-			return (int32_t)f;
+			return static_cast<int32_t>(f);
 		}
 		case T_CSTR: {
-			int32_t n = bb_str_to_i32((const char*)(arena + *P32(data_ptr + 4)));
+			int32_t n = bb_str_to_i32(reinterpret_cast<const char*>(arena + *P32(data_ptr + 4)));
 			data_ptr += 8;
 			return n;
 		}
@@ -725,7 +725,7 @@ extern "C" {
 			bb_runtime_error("Out of data");
 			return 0;
 		case T_INT: {
-			float n = (float)*I32(data_ptr + 4);
+			float n = static_cast<float>(*I32(data_ptr + 4));
 			data_ptr += 8;
 			return n;
 		}
@@ -736,7 +736,7 @@ extern "C" {
 			return f;
 		}
 		case T_CSTR: {
-			float n = (float)bb_str_to_f64((const char*)(arena + *P32(data_ptr + 4)));
+			float n = static_cast<float>(bb_str_to_f64(reinterpret_cast<const char*>(arena + *P32(data_ptr + 4))));
 			data_ptr += 8;
 			return n;
 		}
@@ -763,7 +763,7 @@ extern "C" {
 			return bb32_str_from_float(f);
 		}
 		case T_CSTR: {
-			uint32_t s = bb32_str_from_text((const char*)(arena + *P32(data_ptr + 4)));
+			uint32_t s = bb32_str_from_text(reinterpret_cast<const char*>(arena + *P32(data_ptr + 4)));
 			data_ptr += 8;
 			return s;
 		}
@@ -804,11 +804,11 @@ extern "C" {
 	}
 
 	float bb32_fmod(float x, float y) {
-		return (float)fmod((double)x, (double)y); // In double, as the original did.
+		return static_cast<float>(fmod(static_cast<double>(x), static_cast<double>(y))); // In double, as the original did.
 	}
 
 	float bb32_fpow(float x, float y) {
-		return (float)pow((double)x, (double)y); // In double, as the original did.
+		return static_cast<float>(pow(static_cast<double>(x), static_cast<double>(y))); // In double, as the original did.
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -824,7 +824,7 @@ extern "C" {
 		copy = 0;
 		if (text) {
 			size_t length = strlen(text);
-			copy = bb32_malloc((uint32_t)length + 1);
+			copy = bb32_malloc(static_cast<uint32_t>(length) + 1);
 			memcpy(arena + copy, text, length + 1);
 		}
 		return copy;

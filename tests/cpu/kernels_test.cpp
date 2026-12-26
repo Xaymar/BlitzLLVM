@@ -36,7 +36,7 @@ extern "C" {
 		uint32_t seed = 12345u;
 		for (size_t i = 0; i < sizeof(source); i++) {
 			seed = seed * 1664525u + 1013904223u;
-			source[i] = (uint8_t)(seed >> 24);
+			source[i] = static_cast<uint8_t>(seed >> 24);
 		}
 		for (int32_t keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
 			for (size_t offset = 0; offset < 32; offset++) {
@@ -76,7 +76,7 @@ extern "C" {
 		for (int32_t round = 0; round < 40; round++) {
 			for (size_t i = 0; i < sizeof(text); i++) {
 				seed = seed * 1664525u + 1013904223u;
-				text[i] = (char)("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
+				text[i] = static_cast<char>("abAB\0\x80"[(seed >> 24) % ((round & 1) ? 2 : 6)]);
 			}
 			for (size_t length = 0; length <= MAX; length++) {
 				for (size_t find_length = 0; find_length <= 20 && find_length <= length + 1; find_length++) {
@@ -88,11 +88,11 @@ extern "C" {
 						} else {
 							for (size_t i = 0; i < find_length; i++) {
 								seed = seed * 1664525u + 1013904223u;
-								find[i] = (char)("ab"[(seed >> 24) % 2]);
+								find[i] = static_cast<char>("ab"[(seed >> 24) % 2]);
 							}
 						}
 						// At the end of a heap block of exactly the length, so that a read past it is caught.
-						char* exact = (char*)malloc(length ? length : 1);
+						char* exact = static_cast<char*>(malloc(length ? length : 1));
 						memcpy(exact, text, length);
 						size_t expected = bb_kernel_find_with(BB_KERNEL_SCALAR, exact, length, find, find_length);
 						size_t actual = bb_kernel_find_with(tier, exact, length, find, find_length);
@@ -125,17 +125,17 @@ extern "C" {
 			for (int32_t round = 0; round < 8; round++) {
 				for (size_t i = 0; i < sizeof(source); i++) {
 					// All 256 byte values over the rounds; every other round ASCII only, so that the answer is 1 too.
-					source[i] = (char)((round & 1) ? (i * 7 + (size_t)round * 64) : (32 + (i * 13 + (size_t)round) % 95));
+					source[i] = static_cast<char>((round & 1) ? (i * 7 + static_cast<size_t>(round) * 64) : (32 + (i * 13 + static_cast<size_t>(round)) % 95));
 				}
 				for (size_t c = 0; c < sizeof(source); c++) {
-					uint8_t b = (uint8_t)source[c];
-					expected[c] = (char)(upper ? toupper(b) : tolower(b));
+					uint8_t b = static_cast<uint8_t>(source[c]);
+					expected[c] = static_cast<char>(upper ? toupper(b) : tolower(b));
 				}
 				for (size_t offset = 0; offset < 32; offset++) {
 					for (size_t count = 0; count + offset <= MAX + 32; count++) {
 						int32_t ascii = 1;
 						for (size_t c = offset; c < offset + count; c++) {
-							ascii &= !((uint8_t)source[c] & 0x80);
+							ascii &= !(static_cast<uint8_t>(source[c]) & 0x80);
 						}
 						for (int32_t in_place = 0; in_place <= 1; in_place++) {
 							memcpy(actual, source, sizeof(actual));

@@ -65,7 +65,7 @@ namespace blitzllvm::runtime::gfx::display_list {
 
 	static display_mode convert(const SDL_DisplayMode& mode) {
 		// A display that does not tell its rate, like the dummy driver, is taken to show 60 pictures per second.
-		int32_t rate = int32_t(mode.refresh_rate + 0.5f);
+		int32_t rate = static_cast<int32_t>(mode.refresh_rate + 0.5f);
 		// Palette and 16 bit modes are not supported, so whatever the display does, it is said to have 32 bits. The size is in
 		// pixels: SDL gives it in units, of which a Retina display on macOS has two pixels each way.
 		return {pixels_of(mode.w, mode.pixel_density), pixels_of(mode.h, mode.pixel_density), 32, rate > 0 ? rate : 60};
@@ -142,7 +142,7 @@ namespace blitzllvm::runtime::gfx::display_list {
 					continue;
 				}
 				if (ids[i] == main) {
-					primary = int32_t(displays.size()) + 1;
+					primary = static_cast<int32_t>(displays.size()) + 1;
 				}
 				displays.push_back(std::move(info));
 			}
@@ -158,18 +158,18 @@ namespace blitzllvm::runtime::gfx::display_list {
 		if (!listed) {
 			list_displays();
 		}
-		if ((number < 1) || (size_t(number) > displays.size())) {
+		if ((number < 1) || (static_cast<size_t>(number) > displays.size())) {
 			return nullptr;
 		}
-		return &displays[size_t(number) - 1];
+		return &displays[static_cast<size_t>(number) - 1];
 	}
 
 	static const display_mode* mode_of(int32_t display, int32_t number) {
 		const display_info* info = display_at(display);
-		if (!info || (number < 1) || (size_t(number) > info->modes.size())) {
+		if (!info || (number < 1) || (static_cast<size_t>(number) > info->modes.size())) {
 			return nullptr;
 		}
-		return &info->modes[size_t(number) - 1];
+		return &info->modes[static_cast<size_t>(number) - 1];
 	}
 
 	// The refresh rates that a display has for a size, from the lowest.
@@ -199,7 +199,7 @@ extern "C" {
 	// plugged in or out. Numbers it got before may then be another display.
 	int32_t bb_count_displays(void) {
 		list_displays();
-		return int32_t(displays.size());
+		return static_cast<int32_t>(displays.size());
 	}
 
 	int32_t bb_primary_display(void) {
@@ -252,7 +252,7 @@ extern "C" {
 
 	int32_t bb_count_display_modes(int32_t display) {
 		const display_info* info = display_at(display);
-		return info ? int32_t(info->modes.size()) : 0;
+		return info ? static_cast<int32_t>(info->modes.size()) : 0;
 	}
 
 	int32_t bb_display_mode_width(int32_t display, int32_t mode) {
@@ -276,11 +276,11 @@ extern "C" {
 	}
 
 	int32_t bb_count_refresh_rates(int32_t display, int32_t width, int32_t height) {
-		return int32_t(rates_of(display, width, height).size());
+		return static_cast<int32_t>(rates_of(display, width, height).size());
 	}
 
 	int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index) {
 		std::vector<int32_t> rates = rates_of(display, width, height);
-		return ((index < 1) || (size_t(index) > rates.size())) ? 0 : rates[size_t(index) - 1];
+		return ((index < 1) || (static_cast<size_t>(index) > rates.size())) ? 0 : rates[static_cast<size_t>(index) - 1];
 	}
 }

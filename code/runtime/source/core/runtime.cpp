@@ -82,12 +82,12 @@ extern "C" {
 		if (length > INT32_MAX) {
 			bb_runtime_error("String is too long.");
 		}
-		char* mem = (char*)bb_malloc(BB_STRING_HEADER + length + 1);
+		char* mem = static_cast<char*>(bb_malloc(BB_STRING_HEADER + length + 1));
 		if (!mem) {
 			fputs("Out of memory.\n", stderr);
 			exit(1);
 		}
-		uint32_t stored = (uint32_t)length;
+		uint32_t stored = static_cast<uint32_t>(length);
 		memcpy(mem, &stored, sizeof(stored));
 		mem += BB_STRING_HEADER;
 		mem[length] = 0;
@@ -126,7 +126,7 @@ extern "C" {
 
 	// The zeroed memory of an array of a function that is too big for the stack. The function frees it with bb_free when it ends.
 	void* bb_array_alloc(int64_t count, int64_t size) {
-		void* mem = bb_calloc((size_t)count, (size_t)size);
+		void* mem = bb_calloc(static_cast<size_t>(count), static_cast<size_t>(size));
 		if (!mem) {
 			bb_runtime_error("Out of memory.");
 		}
@@ -140,7 +140,7 @@ extern "C" {
 			if (word - BB_UTF8_PLACE_MIN < BB_STRING_ASCII - BB_UTF8_PLACE_MIN) {
 				bb_str_forget(s); // Long and not marked ASCII: its places may be remembered (one compare for both).
 			}
-			bb_free((char*)s - BB_STRING_HEADER);
+			bb_free(const_cast<char*>(s) - BB_STRING_HEADER);
 		}
 	}
 
@@ -167,7 +167,7 @@ extern "C" {
 	void bb_pool_push(char* s) {
 		if (bb_pool_size == bb_pool_cap) {
 			bb_pool_cap = bb_pool_cap ? bb_pool_cap * 2 : 256;
-			bb_pool = (char**)bb_realloc(bb_pool, bb_pool_cap * sizeof(char*));
+			bb_pool = static_cast<char**>(bb_realloc(bb_pool, bb_pool_cap * sizeof(char*)));
 			if (!bb_pool) {
 				fputs("Out of memory.\n", stderr);
 				exit(1);
@@ -179,18 +179,18 @@ extern "C" {
 	// Makes a string that a function returned a temporary.
 	const char* bb_str_temp(const char* s) {
 		if (s) {
-			bb_pool_push((char*)s);
+			bb_pool_push(const_cast<char*>(s));
 		}
 		return s;
 	}
 
 	int32_t bb_str_mark(void) {
-		return (int32_t)bb_pool_size;
+		return static_cast<int32_t>(bb_pool_size);
 	}
 
 	// Frees the temporaries that were made since the mark.
 	void bb_str_release(int32_t mark) {
-		while (bb_pool_size > (size_t)mark) {
+		while (bb_pool_size > static_cast<size_t>(mark)) {
 			bb_str_free(bb_pool[--bb_pool_size]);
 		}
 	}
@@ -245,17 +245,17 @@ extern "C" {
 	// Print, DebugLog and friends go nowhere, like in the originals.
 	static int32_t bb_valid_handle(uint32_t which) {
 		void* handle = GetStdHandle(which);
-		return handle && handle != (void*)(intptr_t)-1;
+		return handle && handle != reinterpret_cast<void*>(static_cast<intptr_t>(-1));
 	}
 
 	static void bb_attach_console(void) {
-		int32_t in = bb_valid_handle((uint32_t)-10);
-		int32_t out = bb_valid_handle((uint32_t)-11);
-		int32_t err = bb_valid_handle((uint32_t)-12);
+		int32_t in = bb_valid_handle(static_cast<uint32_t>(-10));
+		int32_t out = bb_valid_handle(static_cast<uint32_t>(-11));
+		int32_t err = bb_valid_handle(static_cast<uint32_t>(-12));
 		if (in && out && err) {
 			return;
 		}
-		if (!AttachConsole((uint32_t)-1)) { // ATTACH_PARENT_PROCESS
+		if (!AttachConsole(static_cast<uint32_t>(-1))) { // ATTACH_PARENT_PROCESS
 			return;
 		}
 		if (!in) {
@@ -321,7 +321,7 @@ extern "C" {
 		}
 		if (rt->exit_hook_count == rt->exit_hook_capacity) {
 			int32_t capacity = rt->exit_hook_capacity ? rt->exit_hook_capacity * 2 : 16;
-			void* grown = bb_realloc((void*)rt->exit_hooks, (size_t)capacity * sizeof(rt->exit_hooks[0]));
+			void* grown = bb_realloc(static_cast<void*>(rt->exit_hooks), static_cast<size_t>(capacity) * sizeof(rt->exit_hooks[0]));
 			if (!grown) {
 				fputs("Out of memory.\n", stderr);
 				exit(1);
@@ -429,7 +429,7 @@ extern "C" {
 		if (handle == 0) {
 			snprintf(message, sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
 		} else {
-			snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, (int32_t)handle);
+			snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, static_cast<int32_t>(handle));
 		}
 		bb_runtime_error(message);
 	}

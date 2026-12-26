@@ -307,8 +307,8 @@ void blitzllvm::frontend::compiler::gen_declare(ast::declare const * node) {
 				auto kib = (shape_total(decl.shape) * array_element_size(t) + 1023) / 1024;
 				warn(decl.where, "large-local-array", "'" + decl.name + "' is a Local " + shape_name(t, decl.shape) + " of " + std::to_string(kib) + " KiB, which is made again on every call of the function.", "A Local above 4 KiB costs time on every call, and above 64 KiB it lives on the heap. Declare it with Global outside of the function to make it once, or turn this off with -Wno-large-local-array.");
 			}
-			if (count && !_in_main && uint64_t(count) * array_element_size(t) > 4096) {
-				auto kib = (uint64_t(count) * array_element_size(t) + 1023) / 1024;
+			if (count && !_in_main && static_cast<uint64_t>(count) * array_element_size(t) > 4096) {
+				auto kib = (static_cast<uint64_t>(count) * array_element_size(t) + 1023) / 1024;
 				warn(decl.where, "large-local-array", "'" + decl.name + "' is a Local array of " + std::to_string(kib) + " KiB, which is made again on every call of the function.", "A Local array above 4 KiB costs time on every call, and above 64 KiB it lives on the heap. Declare it with Global or Dim outside of the function to make it once, or turn this off with -Wno-large-local-array.");
 			}
 			var = create_local(decl.name, t, false, decl.where, decl.struct_name, count, decl.shape);
@@ -623,10 +623,10 @@ void blitzllvm::frontend::compiler::warn_loop_type(ast::expression const * expr,
 		if (t::is_real(counter)) {
 			return;
 		}
-		double amount = (folded.kind == data_value::REAL) ? folded.f : double(folded.i);
+		double amount = (folded.kind == data_value::REAL) ? folded.f : static_cast<double>(folded.i);
 		uint32_t bits = t::bits(counter);
-		double lo = t::is_signed(counter) ? -std::ldexp(1.0, int32_t(bits) - 1) : 0.0;
-		double hi = t::is_signed(counter) ? std::ldexp(1.0, int32_t(bits) - 1) - 1.0 : std::ldexp(1.0, int32_t(bits)) - 1.0;
+		double lo = t::is_signed(counter) ? -std::ldexp(1.0, static_cast<int32_t>(bits) - 1) : 0.0;
+		double hi = t::is_signed(counter) ? std::ldexp(1.0, static_cast<int32_t>(bits) - 1) - 1.0 : std::ldexp(1.0, static_cast<int32_t>(bits)) - 1.0;
 		if ((amount == std::floor(amount)) && (amount >= lo) && (amount <= hi)) {
 			return;
 		}
@@ -717,7 +717,7 @@ void blitzllvm::frontend::compiler::gen_for_range(ast::for_statement const * nod
 	if (node->step) {
 		data_value folded;
 		if (fold_data(node->step.get(), folded) && (folded.kind != data_value::STRING)) {
-			double amount = (folded.kind == data_value::REAL) ? folded.f : double(folded.i);
+			double amount = (folded.kind == data_value::REAL) ? folded.f : static_cast<double>(folded.i);
 			if (amount == 0.0) {
 				throw err(node->step->where, "The step of a For loop can't be 0, because the loop would never end.");
 			} else if (!std::isfinite(amount)) {

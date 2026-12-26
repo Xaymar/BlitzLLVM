@@ -52,7 +52,7 @@ namespace blitzllvm::runtime::rhi {
 			size_t words = 2 + (sizeof(T) + 7) / 8;
 			size_t at = tape.size();
 			tape.resize(at + words);
-			tape[at] = uint64_t(reinterpret_cast<uintptr_t>(run));
+			tape[at] = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(run));
 			tape[at + 1] = words;
 			memcpy(&tape[at + 2], &call, sizeof(T));
 		}
@@ -80,8 +80,8 @@ namespace blitzllvm::runtime::rhi {
 
 		// Does everything that was recorded, in order, and then forgets it.
 		void play() {
-			for (size_t at = 0; at < tape.size(); at += size_t(tape[at + 1])) {
-				reinterpret_cast<void (*)(const void*)>(uintptr_t(tape[at]))(&tape[at + 2]);
+			for (size_t at = 0; at < tape.size(); at += static_cast<size_t>(tape[at + 1])) {
+				reinterpret_cast<void (*)(const void*)>(static_cast<uintptr_t>(tape[at]))(&tape[at + 2]);
 			}
 			clear();
 		}

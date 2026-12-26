@@ -370,7 +370,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::matrix_multi
 	auto accumulator = "%sum" + std::to_string(_counter++);
 	_allocas << "  " << accumulator << " = alloca " << blitzllvm::frontend::types::to_llvm(t) << "\n";
 	std::string out = aggregate_temp(t, shape);
-	for_each_element(uint64_t(N) * M, [&](std::string const & index) {
+	for_each_element(static_cast<uint64_t>(N) * M, [&](std::string const & index) {
 		// Which column of the result, and which row.
 		std::string column;
 		std::string row;
@@ -455,7 +455,7 @@ blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::component_
 		}
 		throw err(node->where, "'\\" + node->name + "' is not a component of a vector, use x, y, z, w (or r, g, b, a).");
 	}
-	if (uint32_t(index) >= object.shape[0]) {
+	if (static_cast<uint32_t>(index) >= object.shape[0]) {
 		throw err(node->where, "A " + shape_name(object.type, object.shape) + " has no '\\" + node->name + "'.");
 	}
 	address result{element_pointer(object.repr, object.type, std::to_string(index)), object.type, std::string(), 0, false};
@@ -470,12 +470,12 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::swizzle(valu
 	std::vector<int32_t> picks;
 	for (char c : name) {
 		int32_t index = component_index(c);
-		if ((index < 0) || (uint32_t(index) >= object.shape[0])) {
+		if ((index < 0) || (static_cast<uint32_t>(index) >= object.shape[0])) {
 			throw err(node->where, "A " + shape_name(object.type, object.shape) + " has no '\\" + node->name + "', use the letters x, y, z, w (or r, g, b, a) of its numbers.");
 		}
 		picks.push_back(index);
 	}
-	shape_t shape{uint32_t(picks.size())};
+	shape_t shape{static_cast<uint32_t>(picks.size())};
 	value out{aggregate_temp(object.type, shape), object.type};
 	out.shape = shape;
 	for (size_t idx = 0; idx < picks.size(); idx++) {

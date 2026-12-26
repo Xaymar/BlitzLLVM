@@ -29,7 +29,7 @@ extern "C" {
 		// Invalid UTF-8 becomes U+FFFD (no MB_ERR_INVALID_CHARS): bb_program_to_system already read such names in the code page
 		// of the program, so only UTF-8 gets here.
 		int32_t units = MultiByteToWideChar(CP_UTF8, 0, name, -1, NULL, 0);
-		wchar_t* wide = (wchar_t*)bb_malloc((size_t)(units > 0 ? units : 1) * sizeof(wchar_t));
+		wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units > 0 ? units : 1) * sizeof(wchar_t)));
 		if (!wide) {
 			return NULL;
 		}
@@ -41,7 +41,7 @@ extern "C" {
 
 	char* bb_name_from_wide(const wchar_t* wide, int32_t length) {
 		int32_t size = length ? WideCharToMultiByte(CP_UTF8, 0, wide, length, NULL, 0, NULL, NULL) : 0;
-		char* name = (char*)bb_malloc((size_t)(size > 0 ? size : 0) + 1);
+		char* name = static_cast<char*>(bb_malloc(static_cast<size_t>(size > 0 ? size : 0) + 1));
 		if (!name) {
 			return NULL;
 		}
@@ -60,7 +60,7 @@ extern "C" {
 		wchar_t* wide = bb_name_to_wide(name);
 		size_t i = 0;
 		for (; mode[i] && (i + 1 < sizeof(wide_mode) / sizeof(wide_mode[0])); i++) {
-			wide_mode[i] = (wchar_t)(uint8_t)mode[i];
+			wide_mode[i] = static_cast<wchar_t>(static_cast<uint8_t>(mode[i]));
 		}
 		wide_mode[i] = 0;
 		FILE* file = wide ? _wfopen(wide, wide_mode) : NULL;
@@ -75,7 +75,7 @@ extern "C" {
 		if (wide && GetFileAttributesExW(wide, GetFileExInfoStandard, &info)) {
 			type = (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? 2 : 1;
 			if (size) {
-				*size = (int64_t)(((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow);
+				*size = static_cast<int64_t>((static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow);
 			}
 		}
 		bb_free(wide);
@@ -115,12 +115,12 @@ extern "C" {
 		if (!units) {
 			return NULL;
 		}
-		wchar_t* wide = (wchar_t*)bb_malloc((size_t)units * sizeof(wchar_t));
+		wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
 		if (!wide) {
 			return NULL;
 		}
 		DWORD length = GetCurrentDirectoryW(units, wide);
-		char* name = ((length > 0) && (length < units)) ? bb_name_from_wide(wide, (int32_t)length) : NULL;
+		char* name = ((length > 0) && (length < units)) ? bb_name_from_wide(wide, static_cast<int32_t>(length)) : NULL;
 		bb_free(wide);
 		return name;
 	}
@@ -136,7 +136,7 @@ extern "C" {
 	int32_t bb_name_setenv(const char* name, const char* value) {
 		wchar_t* wide_name = bb_name_to_wide(name);
 		wchar_t* wide_value = bb_name_to_wide(value);
-		int32_t result = (wide_name && wide_value) ? (int32_t)_wputenv_s(wide_name, wide_value) : -1;
+		int32_t result = (wide_name && wide_value) ? static_cast<int32_t>(_wputenv_s(wide_name, wide_value)) : -1;
 		bb_free(wide_name);
 		bb_free(wide_value);
 		return result;
@@ -151,14 +151,14 @@ extern "C" {
 
 	void* bb_name_load_library(const char* name) {
 		wchar_t* wide = bb_name_to_wide(name);
-		void* module = wide ? (void*)LoadLibraryW(wide) : NULL;
+		void* module = wide ? static_cast<void*>(LoadLibraryW(wide)) : NULL;
 		bb_free(wide);
 		return module;
 	}
 
 	void* bb_name_find_library(const char* name) {
 		wchar_t* wide = bb_name_to_wide(name);
-		void* module = wide ? (void*)GetModuleHandleW(wide) : NULL;
+		void* module = wide ? static_cast<void*>(GetModuleHandleW(wide)) : NULL;
 		bb_free(wide);
 		return module;
 	}
@@ -166,13 +166,13 @@ extern "C" {
 	char* bb_name_app_path(void) {
 		// Paths can be longer than MAX_PATH; the buffer grows until the whole name fits.
 		for (DWORD units = MAX_PATH; units <= 32768; units *= 2) {
-			wchar_t* wide = (wchar_t*)bb_malloc((size_t)units * sizeof(wchar_t));
+			wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
 			if (!wide) {
 				return NULL;
 			}
 			DWORD length = GetModuleFileNameW(NULL, wide, units);
 			if ((length > 0) && (length < units)) {
-				char* name = bb_name_from_wide(wide, (int32_t)length);
+				char* name = bb_name_from_wide(wide, static_cast<int32_t>(length));
 				bb_free(wide);
 				return name;
 			}
@@ -192,7 +192,7 @@ extern "C" {
 
 	bb_name_dir* bb_name_dir_open(const char* name) {
 		size_t length = strlen(name);
-		char* pattern = (char*)bb_malloc(length + 3);
+		char* pattern = static_cast<char*>(bb_malloc(length + 3));
 		if (!pattern) {
 			return NULL;
 		}
@@ -204,7 +204,7 @@ extern "C" {
 		pattern[length] = 0;
 		wchar_t* wide = bb_name_to_wide(pattern);
 		bb_free(pattern);
-		bb_name_dir* dir = (bb_name_dir*)bb_malloc(sizeof(bb_name_dir));
+		bb_name_dir* dir = static_cast<bb_name_dir*>(bb_malloc(sizeof(bb_name_dir)));
 		if (!wide || !dir) {
 			bb_free(wide);
 			bb_free(dir);
@@ -242,7 +242,7 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////
 	static char* bb_name_copy(const char* text) {
 		size_t length = strlen(text);
-		char* copy = (char*)bb_malloc(length + 1);
+		char* copy = static_cast<char*>(bb_malloc(length + 1));
 		if (copy) {
 			memcpy(copy, text, length + 1);
 		}
@@ -259,7 +259,7 @@ extern "C" {
 			return 0;
 		}
 		if (size) {
-			*size = (int64_t)info.st_size;
+			*size = static_cast<int64_t>(info.st_size);
 		}
 		return S_ISDIR(info.st_mode) ? 2 : 1;
 	}
@@ -311,7 +311,7 @@ extern "C" {
 		if (!handle) {
 			return NULL;
 		}
-		bb_name_dir* dir = (bb_name_dir*)bb_malloc(sizeof(bb_name_dir));
+		bb_name_dir* dir = static_cast<bb_name_dir*>(bb_malloc(sizeof(bb_name_dir)));
 		if (!dir) {
 			closedir(handle);
 			return NULL;

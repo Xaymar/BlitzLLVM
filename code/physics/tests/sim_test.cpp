@@ -372,7 +372,7 @@ static void test_layers() {
 	bp_sim_body_create(sim, &f);
 	bp_body_desc a = desc(BP_SHAPE_SPHERE, BP_DYNAMIC, 0.5f, 0, 0, 0, 2, 0);
 	a.layer = 1;
-	a.mask = ~(uint64_t(1) << 2); // Does not collide with layer 2.
+	a.mask = ~(static_cast<uint64_t>(1) << 2); // Does not collide with layer 2.
 	bp_body passes = bp_sim_body_create(sim, &a);
 	bp_body_desc b = desc(BP_SHAPE_SPHERE, BP_DYNAMIC, 0.5f, 0, 0, 5, 2, 0);
 	b.layer = 3;
@@ -384,7 +384,7 @@ static void test_layers() {
 	pos(sim, lands, &p);
 	CHECK(near(p.y, 0.5f, 0.05f));
 	// Both have to want it.
-	bp_sim_body_set_layer(sim, lands, 3, ~(uint64_t(1) << 2));
+	bp_sim_body_set_layer(sim, lands, 3, ~(static_cast<uint64_t>(1) << 2));
 	bp_vector3 up = {0, 5, 0};
 	bp_vector3 zero = {0, 0, 0};
 	bp_vector3 to = {5, 3, 0};
@@ -537,7 +537,7 @@ static uint64_t pile(uint32_t threads, int32_t step_count) {
 	uint32_t seed = 12345;
 	auto next = [&seed]() {
 		seed = seed * 1664525u + 1013904223u;
-		return float((seed >> 8) & 0xFFFF) / 65535.0f;
+		return static_cast<float>((seed >> 8) & 0xFFFF) / 65535.0f;
 	};
 	std::vector<bp_body> bodies;
 	for (int32_t i = 0; i < 60; i++) {
@@ -575,12 +575,12 @@ static uint64_t pile(uint32_t threads, int32_t step_count) {
 		if (i % 50 == 0) {
 			// The contacts are part of what has to be the same.
 			uint32_t count = bp_sim_contact_count(sim);
-			mix(float(count));
+			mix(static_cast<float>(count));
 			for (uint32_t k = 0; k < count; k++) {
 				bp_contact c;
 				bp_sim_contact_get(sim, k, &c);
-				mix(float(c.body_a));
-				mix(float(c.body_b));
+				mix(static_cast<float>(c.body_a));
+				mix(static_cast<float>(c.body_b));
 				mix(c.depth);
 				mix(c.point.y);
 			}
@@ -617,7 +617,7 @@ static void test_queries() {
 	sd.user = 101;
 	sd.sensor = 1;
 	bp_body sensor = bp_sim_body_create(sim, &sd);
-	const uint64_t all = ~uint64_t(0);
+	const uint64_t all = ~static_cast<uint64_t>(0);
 	bp_query_hit hit{};
 
 	// Rays.
@@ -649,7 +649,7 @@ static void test_queries() {
 	bp_vector3 c = {5, 1, 0};
 	CHECK(bp_sim_overlap_sphere(sim, c, 0.5f, all, 0, found, 4) == 1 && found[0] == 100);
 	bp_vector3 wide = {7.5f, 1, 0};
-	const uint64_t no_floor = all & ~uint64_t(1); // The floor is on layer 0, and the sphere reaches it.
+	const uint64_t no_floor = all & ~static_cast<uint64_t>(1); // The floor is on layer 0, and the sphere reaches it.
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, all, 0, found, 4) == 2);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, 0, found, 4) == 1);
 	CHECK(bp_sim_overlap_sphere(sim, wide, 3.0f, no_floor, BP_QUERY_SENSORS, found, 4) == 2 && found[0] == 100 && found[1] == 101);
@@ -677,7 +677,7 @@ static bp_constraint_desc cdesc(uint32_t kind, bp_body a, bp_body b) {
 
 static void test_shape_cast() {
 	bp_sim* sim = bp_sim_create(0, 0);
-	uint64_t all = ~uint64_t(0);
+	uint64_t all = ~static_cast<uint64_t>(0);
 	bp_body_desc fd = desc(BP_SHAPE_BOX, BP_STATIC, 10.0f, 0.5f, 10.0f, 0, -0.5f, 0);
 	bp_body floor_ = bp_sim_body_create(sim, &fd);
 	bp_body_desc wd = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 2.0f, 5.0f, 4.0f, 2.0f, 0);
@@ -885,14 +885,14 @@ int main(int argc, char** argv) {
 	bool hash = false;
 	for (int32_t i = 1; i < argc; i++) {
 		if (!std::strcmp(argv[i], "--threads") && i + 1 < argc) {
-			threads = uint32_t(std::atoi(argv[++i]));
+			threads = static_cast<uint32_t>(std::atoi(argv[++i]));
 		} else if (!std::strcmp(argv[i], "--hash")) {
 			hash = true;
 		}
 	}
 	if (hash) {
 		// The threads are those of the first simulation made.
-		std::printf("%016" PRIx64 "\n", (uint64_t)pile(threads, 400));
+		std::printf("%016" PRIx64 "\n", static_cast<uint64_t>(pile(threads, 400)));
 		return 0;
 	}
 	CHECK(bp_version() == BP_VERSION);

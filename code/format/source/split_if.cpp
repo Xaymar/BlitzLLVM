@@ -124,7 +124,7 @@ namespace blitzllvm::tools::format::if_splitting {
 		}
 		size_t begin = s[first].at;
 		size_t end = s[last - 1].at + 1;
-		out.tokens.assign(line.tokens.begin() + std::ptrdiff_t(begin), line.tokens.begin() + std::ptrdiff_t(end));
+		out.tokens.assign(line.tokens.begin() + static_cast<std::ptrdiff_t>(begin), line.tokens.begin() + static_cast<std::ptrdiff_t>(end));
 		return out;
 	}
 
@@ -253,8 +253,8 @@ std::string blitzllvm::tools::format::split_one_line_ifs(std::string const & sou
 			p.newline = newline;
 		}
 		parts.back().newline = last_newline.empty() ? (n + 1 < lines.size() ? newline : std::string()) : last_newline;
-		lines.erase(lines.begin() + std::ptrdiff_t(n));
-		lines.insert(lines.begin() + std::ptrdiff_t(n), parts.begin(), parts.end());
+		lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(n));
+		lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(n), parts.begin(), parts.end());
 		n--; // The first part can be the statements in front of the If, or hold another If.
 	}
 

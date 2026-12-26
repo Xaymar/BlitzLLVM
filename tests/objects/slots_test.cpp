@@ -89,10 +89,10 @@ extern "C" {
 	static bb_list others;
 	static bb_list large;
 
-#define THING_SIZE ((int64_t)sizeof(bb_object) + 40) // 64 bytes
+#define THING_SIZE (static_cast<int64_t>(sizeof(bb_object)) + 40) // 64 bytes
 
 	static bb_object* make(bb_list* list, int64_t size) {
-		return (bb_object*)bb_object_new(size, list);
+		return static_cast<bb_object*>(bb_object_new(size, list));
 	}
 }
 
@@ -107,7 +107,7 @@ int main(void) {
 	check(ha == (1 << BB_CHUNK_BITS), "the first handle is the first slot of chunk 1");
 	check(hb == ha + 1, "the next object has the next slot");
 	check(ho == (2 << BB_CHUNK_BITS), "another type has its own chunk");
-	check((char*)b - (char*)a == 64, "slots are one stride apart");
+	check(reinterpret_cast<char*>(b) - reinterpret_cast<char*>(a) == 64, "slots are one stride apart");
 	check(bb_object_from_handle(ha, &things) == a, "a handle finds its object");
 	check(bb_object_from_handle(hb, &things) == b, "the next handle finds the next object");
 	check(bb_object_from_handle(ho, &things) == NULL, "a handle of another type finds nothing");

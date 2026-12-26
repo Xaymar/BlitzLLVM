@@ -36,7 +36,7 @@
 
 namespace blitzllvm::runtime::gfx {
 	namespace pose {
-		static constexpr uint64_t block_size = uint64_t(8) << 20; // A block that one surface does not need more of.
+		static constexpr uint64_t block_size = static_cast<uint64_t>(8) << 20; // A block that one surface does not need more of.
 		static constexpr uint64_t block_alignment = 64; // Parts start on a cache line, so posed vertices are a whole number of them from the start.
 		static constexpr uint32_t skin_words = 20; // A vertex of a rest pose.
 		static constexpr uint32_t md2_words = 6; // A vertex of an .md2 frame or of the pose a change started from.
@@ -110,7 +110,7 @@ namespace blitzllvm::runtime::gfx {
 					r.offset += size;
 					r.size -= size;
 					if (r.size == 0) {
-						b.free.erase(b.free.begin() + ptrdiff_t(i));
+						b.free.erase(b.free.begin() + static_cast<ptrdiff_t>(i));
 					}
 					return true;
 				}
@@ -123,34 +123,34 @@ namespace blitzllvm::runtime::gfx {
 			while ((at < b.free.size()) && (b.free[at].offset < offset)) {
 				at++;
 			}
-			b.free.insert(b.free.begin() + ptrdiff_t(at), free_range{offset, size});
+			b.free.insert(b.free.begin() + static_cast<ptrdiff_t>(at), free_range{offset, size});
 			if ((at + 1 < b.free.size()) && (b.free[at].offset + b.free[at].size == b.free[at + 1].offset)) {
 				b.free[at].size += b.free[at + 1].size;
-				b.free.erase(b.free.begin() + ptrdiff_t(at + 1));
+				b.free.erase(b.free.begin() + static_cast<ptrdiff_t>(at + 1));
 			}
 			if ((at > 0) && (b.free[at - 1].offset + b.free[at - 1].size == b.free[at].offset)) {
 				b.free[at - 1].size += b.free[at].size;
-				b.free.erase(b.free.begin() + ptrdiff_t(at));
+				b.free.erase(b.free.begin() + static_cast<ptrdiff_t>(at));
 			}
 		}
 
 		static uint32_t new_block(uint64_t at_least) {
 			pose_block* b = new pose_block();
 			b->size = at_least > block_size ? aligned(at_least) : block_size;
-			rhi::create_buffer(b->buffer, b->size, rhi::buffer_usage(rhi::vertex_data | rhi::storage_data | rhi::transfer_source | rhi::transfer_destination), rhi::memory::device);
+			rhi::create_buffer(b->buffer, b->size, static_cast<rhi::buffer_usage>(rhi::vertex_data | rhi::storage_data | rhi::transfer_source | rhi::transfer_destination), rhi::memory::device);
 			b->free.push_back({0, b->size});
 			blocks.push_back(b);
-			return uint32_t(blocks.size() - 1);
+			return static_cast<uint32_t>(blocks.size() - 1);
 		}
 
 		// Bytes for the buffer of the frame, 16 aligned (the bone matrices are read as vectors). Where they start in it.
 		static uint64_t frame_space(uint64_t size) {
-			uint64_t at = (uint64_t(frame_bytes.size) + 15) & ~uint64_t(15);
+			uint64_t at = (static_cast<uint64_t>(frame_bytes.size) + 15) & ~static_cast<uint64_t>(15);
 			if (at + size > UINT32_MAX) {
 				fail("Too much to pose on the GPU in one frame.");
 			}
-			frame_bytes.reserve(uint32_t(at + size));
-			frame_bytes.size = uint32_t(at + size);
+			frame_bytes.reserve(static_cast<uint32_t>(at + size));
+			frame_bytes.size = static_cast<uint32_t>(at + size);
 			return at;
 		}
 
@@ -160,7 +160,7 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 			uint64_t from = frame_space(size);
-			memcpy(frame_bytes.data + from, data, size_t(size));
+			memcpy(frame_bytes.data + from, data, static_cast<size_t>(size));
 			pose_copies.push_back({block, from, to, size});
 		}
 	} // namespace pose
@@ -216,9 +216,9 @@ namespace blitzllvm::runtime::gfx {
 
 		// Finds room for the parts of a surface in one block, with the frames of its .md2 file if the block does not have them yet.
 		static bool place_parts(surface_pose& p, uint64_t vertices_size, uint64_t rest_size, blitzllvm::runtime::md2_pose const * md2) {
-			const uint64_t frames_size = md2 ? aligned(uint64_t(md2->frames) * md2->vertices * md2_words * 4) : 0;
+			const uint64_t frames_size = md2 ? aligned(static_cast<uint64_t>(md2->frames) * md2->vertices * md2_words * 4) : 0;
 			for (uint32_t pass = 0; pass < 2; pass++) {
-				for (uint32_t b = 0; b <= uint32_t(blocks.size()); b++) {
+				for (uint32_t b = 0; b <= static_cast<uint32_t>(blocks.size()); b++) {
 					bool has_frames = md2 && md2_in_block.count({md2->data, b});
 					if ((pass == 0) && md2 && !has_frames) {
 						continue; // Blocks that have the frames first.
@@ -259,14 +259,14 @@ namespace blitzllvm::runtime::gfx {
 							frames.offset = at_frames;
 							frames.size = frames_size;
 							// The frames, interleaved: for every frame, for every vertex, the position and the normal.
-							std::vector<float> words(size_t(md2->frames) * md2->vertices * md2_words);
-							for (size_t v = 0; v < size_t(md2->frames) * md2->vertices; v++) {
+							std::vector<float> words(static_cast<size_t>(md2->frames) * md2->vertices * md2_words);
+							for (size_t v = 0; v < static_cast<size_t>(md2->frames) * md2->vertices; v++) {
 								for (uint32_t k = 0; k < 3; k++) {
-									words[v * md2_words + k] = md2->positions[v * 3 + size_t(k)];
-									words[v * md2_words + 3 + k] = md2->normals[v * 3 + size_t(k)];
+									words[v * md2_words + k] = md2->positions[v * 3 + static_cast<size_t>(k)];
+									words[v * md2_words + 3 + k] = md2->normals[v * 3 + static_cast<size_t>(k)];
 								}
 							}
-							upload(b, at_frames, words.data(), uint64_t(words.size()) * 4);
+							upload(b, at_frames, words.data(), static_cast<uint64_t>(words.size()) * 4);
 						}
 						frames.refs++;
 						p.md2_data = md2->data;
@@ -283,9 +283,9 @@ namespace blitzllvm::runtime::gfx {
 			if (end <= first) {
 				return;
 			}
-			std::vector<uint32_t> words(size_t(end - first) * skin_words, 0);
+			std::vector<uint32_t> words(static_cast<size_t>(end - first) * skin_words, 0);
 			for (uint32_t v = first; v < end; v++) {
-				uint32_t* out = &words[size_t(v - first) * skin_words];
+				uint32_t* out = &words[static_cast<size_t>(v - first) * skin_words];
 				memcpy(out, sk.posed_position[v].data(), 12);
 				memcpy(out + 3, sk.posed_normal[v].data(), 12);
 				uint32_t first = sk.start[v];
@@ -302,12 +302,12 @@ namespace blitzllvm::runtime::gfx {
 				}
 				out[6] = bones;
 				for (uint32_t k = 0; k < bones; k++) {
-					uint32_t bone = uint32_t(sk.bone[first + k]) + 1;
+					uint32_t bone = static_cast<uint32_t>(sk.bone[first + k]) + 1;
 					out[7 + k / 2] |= (k & 1) ? (bone << 16) : bone;
 					memcpy(out + 11 + k, &sk.weight[first + k], 4);
 				}
 			}
-			upload(p.block, p.rest + uint64_t(first) * skin_words * 4, words.data(), uint64_t(words.size()) * 4);
+			upload(p.block, p.rest + static_cast<uint64_t>(first) * skin_words * 4, words.data(), static_cast<uint64_t>(words.size()) * 4);
 		}
 	} // namespace pose
 
@@ -352,10 +352,10 @@ namespace blitzllvm::runtime::gfx {
 				gpu->pose = new surface_pose();
 			}
 			p = gpu->pose;
-			const uint64_t main = uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d);
+			const uint64_t main = static_cast<uint64_t>(count) * sizeof(blitzllvm::runtime::vertex3d);
 			const uint64_t second = s.has_second ? aligned(main) : 0;
-			const uint64_t vertices_size = aligned(s.has_second ? second + uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_second) : main);
-			const uint64_t rest_size = aligned(uint64_t(count) * (sk ? skin_words : md2_words) * 4);
+			const uint64_t vertices_size = aligned(s.has_second ? second + static_cast<uint64_t>(count) * sizeof(blitzllvm::runtime::vertex3d_second) : main);
+			const uint64_t rest_size = aligned(static_cast<uint64_t>(count) * (sk ? skin_words : md2_words) * 4);
 			if ((p->block == UINT32_MAX) || (p->count != count) || ((p->second != 0) != s.has_second) || (p->md2_data != (sk ? nullptr : md2.data))) {
 				release_parts(*p);
 				if (!place_parts(*p, vertices_size, rest_size, sk ? nullptr : &md2)) {
@@ -368,7 +368,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			upload(p->block, p->vertices, s.vertices.data, main);
 			if (s.has_second) {
-				upload(p->block, p->vertices + second, s.second.data, uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_second));
+				upload(p->block, p->vertices + second, s.second.data, static_cast<uint64_t>(count) * sizeof(blitzllvm::runtime::vertex3d_second));
 			}
 			if (sk && (!p->rest_sent || (p->skin_serial != sk->serial))) {
 				send_rest(*p, *sk, 0, count);
@@ -391,30 +391,30 @@ namespace blitzllvm::runtime::gfx {
 			job.md2 = !sk;
 			job.vertices = count;
 			if (sk) {
-				uint64_t at = frame_space(uint64_t(sk->palette.size) * sizeof(matrix4x4));
-				memcpy(frame_bytes.data + at, sk->palette.data, size_t(sk->palette.size) * sizeof(matrix4x4));
-				job.push[0] = uint32_t(p->rest / 4);
-				job.push[1] = uint32_t(p->vertices / 4);
+				uint64_t at = frame_space(static_cast<uint64_t>(sk->palette.size) * sizeof(matrix4x4));
+				memcpy(frame_bytes.data + at, sk->palette.data, static_cast<size_t>(sk->palette.size) * sizeof(matrix4x4));
+				job.push[0] = static_cast<uint32_t>(p->rest / 4);
+				job.push[1] = static_cast<uint32_t>(p->vertices / 4);
 				job.push[2] = count;
-				job.push[3] = uint32_t(at / 16);
+				job.push[3] = static_cast<uint32_t>(at / 16);
 			} else {
 				md2_frames const & frames = md2_in_block[{md2.data, p->block}];
-				const uint64_t frame = uint64_t(count) * md2_words;
+				const uint64_t frame = static_cast<uint64_t>(count) * md2_words;
 				if (md2.from && (p->from_serial != md2.from_serial)) {
-					std::vector<float> words(size_t(count) * md2_words);
+					std::vector<float> words(static_cast<size_t>(count) * md2_words);
 					for (size_t v = 0; v < count; v++) {
 						for (uint32_t k = 0; k < 3; k++) {
-							words[v * md2_words + size_t(k)] = md2.from_positions[v * 3 + size_t(k)];
-							words[v * md2_words + 3 + size_t(k)] = md2.from_normals[v * 3 + size_t(k)];
+							words[v * md2_words + static_cast<size_t>(k)] = md2.from_positions[v * 3 + static_cast<size_t>(k)];
+							words[v * md2_words + 3 + static_cast<size_t>(k)] = md2.from_normals[v * 3 + static_cast<size_t>(k)];
 						}
 					}
-					upload(p->block, p->rest, words.data(), uint64_t(words.size()) * 4);
+					upload(p->block, p->rest, words.data(), static_cast<uint64_t>(words.size()) * 4);
 					p->from_serial = md2.from_serial;
 				}
 				const uint64_t first = frames.offset / 4;
-				job.push[0] = uint32_t(md2.from ? p->rest / 4 : first + uint64_t(md2.frame_a) * frame);
-				job.push[1] = uint32_t(first + uint64_t(md2.frame_b) * frame);
-				job.push[2] = uint32_t(p->vertices / 4);
+				job.push[0] = static_cast<uint32_t>(md2.from ? p->rest / 4 : first + static_cast<uint64_t>(md2.frame_a) * frame);
+				job.push[1] = static_cast<uint32_t>(first + static_cast<uint64_t>(md2.frame_b) * frame);
+				job.push[2] = static_cast<uint32_t>(p->vertices / 4);
 				job.push[3] = count;
 				memcpy(&job.push[4], &md2.blend, 4);
 			}
@@ -424,7 +424,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		out.buffer = blocks[p->block]->buffer.vk;
-		out.base_vertex = int32_t(p->vertices / sizeof(blitzllvm::runtime::vertex3d));
+		out.base_vertex = static_cast<int32_t>(p->vertices / sizeof(blitzllvm::runtime::vertex3d));
 		// The second set is read at base_vertex too, 16 bytes a vertex: it is bound that much before where it is.
 		out.second = p->second ? (p->vertices / 2 + p->second) : 0;
 		return true;
@@ -476,7 +476,7 @@ namespace blitzllvm::runtime::gfx {
 			while (size < frame_bytes.size) {
 				size *= 2;
 			}
-			rhi::create_buffer(frame, size, rhi::buffer_usage(rhi::storage_data | rhi::transfer_source), rhi::memory::mapped);
+			rhi::create_buffer(frame, size, static_cast<rhi::buffer_usage>(rhi::storage_data | rhi::transfer_source), rhi::memory::mapped);
 		}
 		memcpy(frame.mapped, frame_bytes.data, frame_bytes.size);
 
@@ -490,7 +490,7 @@ namespace blitzllvm::runtime::gfx {
 				for (; (i < pose_copies.size()) && (pose_copies[i].block == block); i++) {
 					regions.push_back({pose_copies[i].from, pose_copies[i].to, pose_copies[i].size});
 				}
-				rhi::copy_buffer(frame.vk, blocks[block]->buffer.vk, regions.data(), uint32_t(regions.size()));
+				rhi::copy_buffer(frame.vk, blocks[block]->buffer.vk, regions.data(), static_cast<uint32_t>(regions.size()));
 			}
 			rhi::sync_copy_writes();
 		}

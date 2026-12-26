@@ -158,13 +158,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		begin_commands();
-		barrier(uint64_t(s->chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		barrier((s->chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
 		const vector4 color = {r, gr, b, 1.0f};
-		blitzllvm::runtime::rhi::clear_image(uint64_t(s->chain.images[index]), color, 1, 1);
-		barrier(uint64_t(s->chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
-		submit_commands(s->acquired, uint64_t(s->chain.done[index]));
+		blitzllvm::runtime::rhi::clear_image((s->chain.images[index]), color, 1, 1);
+		barrier((s->chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
+		submit_commands(s->acquired, (s->chain.done[index]));
 
-		blitzllvm::runtime::rhi::present_result shown = blitzllvm::runtime::rhi::present_image(s->chain, blitzllvm::runtime::rhi::main_queue(), uint64_t(s->chain.done[index]), index, false, true);
+		blitzllvm::runtime::rhi::present_result shown = blitzllvm::runtime::rhi::present_image(s->chain, blitzllvm::runtime::rhi::main_queue(), (s->chain.done[index]), index, false, true);
 		if ((shown.status == blitzllvm::runtime::rhi::present_status::out_of_date) || (shown.status == blitzllvm::runtime::rhi::present_status::suboptimal)) {
 			s->resized = true;
 		} else {
@@ -265,7 +265,7 @@ namespace blitzllvm::runtime::gfx {
 		static thread_local float forced = -2.0f;
 		if (forced == -2.0f) {
 			const char* value = bb_env("BLITZLLVM_GUI_SCALE");
-			forced = (value && *value) ? float(bb_env_double("BLITZLLVM_GUI_SCALE", 0.0)) : -1.0f;
+			forced = (value && *value) ? static_cast<float>(bb_env_double("BLITZLLVM_GUI_SCALE", 0.0)) : -1.0f;
 			if ((forced >= 0.0f) && (forced < 0.5f)) {
 				forced = 1.0f; // Off: a unit is a pixel.
 			}
@@ -312,7 +312,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static int32_t in_units(int32_t value, float units) {
-		return int32_t(lroundf(float(value) * units));
+		return static_cast<int32_t>(lroundf(static_cast<float>(value) * units));
 	}
 
 	// The window has the size of the gadget in the units of the program, whatever the display scales it by.
