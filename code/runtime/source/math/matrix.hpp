@@ -15,6 +15,7 @@
 // the same matrix functions in several files (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -34,23 +35,23 @@ namespace blitzllvm {
 	// result copied out, and only inlined do those copies go away (a call to the 4x4 product alone was 34 instructions
 	// of copying around it).
 	struct matrix3x3 {
-		float values[9];
+		std::array<float, 9> values;
 
 		[[gnu::always_inline]]
 		static matrix3x3 from(const float* m) {
 			matrix3x3 r;
-			memcpy(r.values, m, sizeof(r.values));
+			memcpy(r.values.data(), m, sizeof(r.values));
 			return r;
 		}
 
 		[[gnu::always_inline]]
 		float* data() {
-			return values;
+			return values.data();
 		}
 
 		[[gnu::always_inline]]
 		const float* data() const {
-			return values;
+			return values.data();
 		}
 
 		[[gnu::always_inline]]
@@ -74,14 +75,14 @@ namespace blitzllvm {
 	// memory as 16 floats, the first member so that `matrix4x4 m = { 16 floats };` sets them.
 	struct alignas(16) matrix4x4 {
 		union {
-			float values[16];
-			float4 columns[4];
+			std::array<float, 16> values;
+			std::array<float4, 4> columns;
 		};
 
 		[[gnu::always_inline]]
 		static matrix4x4 from(const float* m) {
 			matrix4x4 r;
-			memcpy(r.values, m, sizeof(r.values));
+			memcpy(r.values.data(), m, sizeof(r.values));
 			return r;
 		}
 
@@ -100,12 +101,12 @@ namespace blitzllvm {
 
 		[[gnu::always_inline]]
 		float* data() {
-			return values;
+			return values.data();
 		}
 
 		[[gnu::always_inline]]
 		const float* data() const {
-			return values;
+			return values.data();
 		}
 
 		[[gnu::always_inline]]
@@ -131,9 +132,9 @@ namespace blitzllvm {
 	// which is never stored), the last only 3 so nothing past the matrix is read.
 	[[gnu::always_inline]]
 	inline void columns_of(matrix3x3 const & a, float4& c0, float4& c1, float4& c2) {
-		c0 = simd::load4(a.values);
-		c1 = simd::load4(a.values + 3);
-		c2 = simd::load3(a.values + 6);
+		c0 = simd::load4(a.values.data());
+		c1 = simd::load4(a.values.data() + 3);
+		c2 = simd::load3(a.values.data() + 6);
 	}
 
 	// a * b: b first, then a.
@@ -143,13 +144,13 @@ namespace blitzllvm {
 		float4 c1;
 		float4 c2;
 		columns_of(a, c0, c1, c2);
-		float4 r[3];
+		std::array<float4, 3> r;
 		for (uint32_t col = 0; col < 3; col++) {
 			r[col] = c0 * simd::splat(b[col * 3]) + c1 * simd::splat(b[col * 3 + 1]) + c2 * simd::splat(b[col * 3 + 2]);
 		}
 		matrix3x3 out;
-		for (int32_t col = 0; col < 3; col++) {
-			simd::store3(out.values + col * 3, r[col]);
+		for (uint32_t col = 0; col < 3; col++) {
+			simd::store3(out.values.data() + col * 3, r[col]);
 		}
 		return out;
 	}
@@ -218,7 +219,7 @@ namespace blitzllvm {
 		float i = m[10];
 		float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
 		float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
-		float r[9] = {
+		std::array<float, 9> r = {
 			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
 		};
 		matrix4x4 out = matrix4x4::identity();
