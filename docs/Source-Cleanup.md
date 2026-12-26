@@ -378,7 +378,9 @@ than less:
     (`_LIBCPP_HARDENING_MODE_EXTENSIVE` for libc++, `_GLIBCXX_ASSERTIONS` for libstdc++, in the top `CMakeLists.txt`), so
     an index past the end stops the program where it happens instead of reading or writing the memory after the array;
     release builds have no checks. String literals (`static const char header[] = "..."`) and generated data
-    (`windows_icon_data`) stay C arrays. Done in December 2026.
+    (`windows_icon_data`) stay C arrays, and so does the inline runtime (`BLITZRT_INLINE_FILES` in
+    `code/compiler/CMakeLists.txt`): blitzcc compiles it with each program against the MinGW sysroot of the package, which
+    has no headers of the C++ library. Done in December 2026.
 
 Xaymar's summary of all of it (26 Nov): the runtime is mostly C with a C++ frame around it, so the cleanup is largely
 turning it into C++: real structs and classes with their own functions, pointers instead of handles inside the
