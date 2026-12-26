@@ -83,7 +83,7 @@ namespace blitzllvm::runtime::gfx {
 			VmaTotalStatistics stats;
 			vmaCalculateStatistics(vkd.allocator, &stats);
 			if (stats.total.statistics.allocationCount) {
-				fprintf(stderr, "GPU memory leak: %u allocations (%" PRIu64 " bytes) were not freed.\n", unsigned(stats.total.statistics.allocationCount), uint64_t(stats.total.statistics.allocationBytes));
+				fprintf(stderr, "GPU memory leak: %u allocations (%" PRIu64 " bytes) were not freed.\n", uint32_t(stats.total.statistics.allocationCount), uint64_t(stats.total.statistics.allocationBytes));
 			}
 		}
 		vmaDestroyAllocator(vkd.allocator);
@@ -317,11 +317,11 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		if (bb_env_bool("BLITZLLVM_MESH_REPORT", false)) {
-			static int reports = 0;
+			static int32_t reports = 0;
 			if (reports++ < 4) {
 				VkMemoryPropertyFlags flags = 0;
 				vmaGetAllocationMemoryProperties(vkd.allocator, allocation, &flags);
-				fprintf(stderr, "mesh buffer %" PRIu64 " bytes: memory flags 0x%x (device local %d, host cached %d)\n", uint64_t(size), unsigned(flags), (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0);
+				fprintf(stderr, "mesh buffer %" PRIu64 " bytes: memory flags 0x%x (device local %d, host cached %d)\n", uint64_t(size), uint32_t(flags), (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0);
 			}
 		}
 		*mapped = result.pMappedData;

@@ -723,7 +723,7 @@ namespace blitzllvm::runtime::rhi {
 		uint64_t surface = 0; // The window surface.
 		uint32_t width = 0; // The size of the window in pixels, which the surface may overrule.
 		uint32_t height = 0;
-		int vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
+		int32_t vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
 		bool own_thread = false; // A thread of its own shows the pictures, so a present must never wait for the display.
 		bool hdr = false; // Wants scRGB images (see swapchain::hdr), used if hdr_offered comes back true.
 		uint64_t device = 0; // For a thread that has no graphics state to look at (a window's, which has copies in its
