@@ -326,7 +326,7 @@ namespace blitzllvm::compiler::program {
 		std::random_device device;
 		std::uniform_int_distribution<uint64_t> any;
 		auto base = std::filesystem::temp_directory_path();
-		for (int attempt = 0; attempt < 100; attempt++) {
+		for (int32_t attempt = 0; attempt < 100; attempt++) {
 			char name[40];
 			std::snprintf(name, sizeof(name), "blitzllvm-%016" PRIx64, static_cast<uint64_t>(any(device)));
 			auto path = base / name;
@@ -361,8 +361,8 @@ namespace blitzllvm::compiler::program {
 
 	// How a process that blitzcc started ended: its exit code, or the signal (or, on Windows, the exception) that ended it.
 	struct process_result {
-		int code = 0; // The exit code, 128 + the signal when a signal ended it.
-		int signal = 0; // POSIX: the signal that ended it, 0 when it exited.
+		int32_t code = 0; // The exit code, 128 + the signal when a signal ended it.
+		int32_t signal = 0; // POSIX: the signal that ended it, 0 when it exited.
 		bool crashed = false; // Windows: the exit code is an exception (NTSTATUS 0xC...), such as an access violation or a stack overflow.
 	};
 
@@ -376,7 +376,7 @@ namespace blitzllvm::compiler::program {
 #endif
 			std::snprintf(buffer, sizeof(buffer), "was killed by signal %d (%s)%s", result.signal, name ? name : "unknown", (result.signal == 9) ? ", as the system does when it runs out of memory" : "");
 		} else if (result.crashed) {
-			auto status = static_cast<unsigned>(result.code);
+			auto status = static_cast<uint32_t>(result.code);
 			std::snprintf(buffer, sizeof(buffer), "crashed with exception 0x%08X%s", status, (status == 0xC00000FDu) ? " (stack overflow)" : ((status == 0xC0000005u) ? " (access violation)" : ((status == 0xC0000017u) ? " (out of memory)" : "")));
 		} else {
 			std::snprintf(buffer, sizeof(buffer), "returned %d", result.code);
@@ -393,9 +393,9 @@ namespace blitzllvm::compiler::program {
 		if (text.empty()) {
 			return {};
 		}
-		int length = MultiByteToWideChar(CP_ACP, 0, text.data(), int(text.size()), nullptr, 0);
+		int32_t length = MultiByteToWideChar(CP_ACP, 0, text.data(), int32_t(text.size()), nullptr, 0);
 		std::wstring wide(size_t(length), L'\0');
-		MultiByteToWideChar(CP_ACP, 0, text.data(), int(text.size()), wide.data(), length);
+		MultiByteToWideChar(CP_ACP, 0, text.data(), int32_t(text.size()), wide.data(), length);
 		return wide;
 	}
 
@@ -452,7 +452,7 @@ namespace blitzllvm::compiler::program {
 		CloseHandle(process.hThread);
 		CloseHandle(process.hProcess);
 		process_result result;
-		result.code = int(code);
+		result.code = int32_t(code);
 		result.crashed = (code & 0xF0000000u) == 0xC0000000u;
 		return result;
 	}
@@ -472,7 +472,7 @@ namespace blitzllvm::compiler::program {
 			args.push_back(const_cast<char*>(part.c_str()));
 		}
 		args.push_back(nullptr);
-		int report[2];
+		int32_t report[2];
 		if (::pipe(report) != 0) {
 			throw std::runtime_error("Starting '" + command.front() + "' failed: " + std::strerror(errno));
 		}
@@ -482,7 +482,7 @@ namespace blitzllvm::compiler::program {
 		std::cerr.flush();
 		pid_t child = fork();
 		if (child < 0) {
-			int error = errno;
+			int32_t error = errno;
 			::close(report[0]);
 			::close(report[1]);
 			throw std::runtime_error("Starting '" + command.front() + "' failed: " + std::strerror(error));
@@ -499,7 +499,7 @@ namespace blitzllvm::compiler::program {
 					execv(args[0], args.data());
 				}
 			}
-			int error = errno;
+			int32_t error = errno;
 			ssize_t ignored = ::write(report[1], step, 1);
 			ignored = ::write(report[1], &error, sizeof(error));
 			(void)ignored;
@@ -507,7 +507,7 @@ namespace blitzllvm::compiler::program {
 		}
 		::close(report[1]);
 		char step = 0;
-		int error = 0;
+		int32_t error = 0;
 		ssize_t got = 0;
 		while (((got = ::read(report[0], &step, 1)) < 0) && (errno == EINTR)) {
 		}
@@ -516,7 +516,7 @@ namespace blitzllvm::compiler::program {
 			}
 		}
 		::close(report[0]);
-		int status = 0;
+		int32_t status = 0;
 		while (waitpid(child, &status, 0) < 0) {
 			if (errno != EINTR) {
 				throw std::runtime_error("Waiting for '" + command.front() + "' failed: " + std::strerror(errno));
@@ -544,7 +544,7 @@ namespace blitzllvm::compiler::program {
 	}
 
 	// The built program, in the folder of its source like the original does it.
-	static int run_program(std::vector<std::string> const & command, std::filesystem::path const & directory, bool verbose) {
+	static int32_t run_program(std::vector<std::string> const & command, std::filesystem::path const & directory, bool verbose) {
 		return spawn(command, directory, false, verbose).code;
 	}
 
@@ -556,15 +556,15 @@ namespace blitzllvm::compiler::program {
 		}
 	}
 
-	static bool parse_arguments(int argc, char** argv, options& opt) {
+	static bool parse_arguments(int32_t argc, char** argv, options& opt) {
 		// --help and --version answer before anything else is looked at, so a bad option next to them does not matter. What is
 		// after --args or -- belongs to the program or to clang, and the value of an option such as -o is skipped. Whichever of the two
 		// comes first wins. A second word that is no option starts the arguments of the program (see below), so it ends the search too.
 		bool input_seen = false;
-		for (int idx = 1; idx < argc; idx++) {
+		for (int32_t idx = 1; idx < argc; idx++) {
 			std::string arg = argv[idx];
 			std::string lowered = arg;
-			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) {
+			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
 				return char(std::tolower(c));
 			});
 			if ((arg == "--args") || (arg == "--")) {
@@ -584,7 +584,7 @@ namespace blitzllvm::compiler::program {
 				return true;
 			}
 		}
-		for (int idx = 1; idx < argc; idx++) {
+		for (int32_t idx = 1; idx < argc; idx++) {
 			std::string arg = argv[idx];
 			auto value = [&]() -> std::string {
 				if (idx + 1 >= argc) {
@@ -594,7 +594,7 @@ namespace blitzllvm::compiler::program {
 			};
 
 			std::string lowered = arg;
-			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) {
+			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
 				return char(std::tolower(c));
 			});
 			// After the source file, a word that only looks like a -W option (-windowed) is the first argument of the program.
@@ -785,7 +785,7 @@ namespace blitzllvm::compiler::program {
 
 using namespace blitzllvm::compiler::program;
 
-static int compiler_main(int argc, char** argv) {
+static int32_t compiler_main(int32_t argc, char** argv) {
 	std::filesystem::path temp_dir;
 	bool keep = false;
 	bool silent = false; // +q
@@ -1195,7 +1195,7 @@ static int compiler_main(int argc, char** argv) {
 		if (!windows_target) {
 			std::ifstream list(lib_dir / "system-libraries.txt");
 			for (std::string line; std::getline(list, line);) {
-				while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) {
+				while (!line.empty() && std::isspace(static_cast<uint8_t>(line.back()))) {
 					line.pop_back();
 				}
 				if (line.rfind("#system ", 0) == 0) {
@@ -1735,7 +1735,7 @@ static int compiler_main(int argc, char** argv) {
 				}
 			}
 		}
-		int exit_code = 0;
+		int32_t exit_code = 0;
 		if (run_it) {
 			if (!opt.very_quiet) {
 				std::cout << "Executing..." << std::endl;

@@ -43,7 +43,7 @@ namespace blitzllvm::compiler {
 
 	namespace windows_resource {
 		static void put32(std::string& out, uint32_t value) {
-			for (int i = 0; i < 4; i++) {
+			for (int32_t i = 0; i < 4; i++) {
 				out.push_back(char((value >> (8 * i)) & 0xFF));
 			}
 		}
@@ -73,7 +73,7 @@ namespace blitzllvm::compiler {
 		}
 	} // namespace windows_resource
 
-	std::string windows_icon_entries(const unsigned char* ico, size_t size) {
+	std::string windows_icon_entries(const uint8_t* ico, size_t size) {
 		auto get16 = [&](size_t at) {
 			return uint16_t(ico[at] | (ico[at + 1] << 8));
 		};
@@ -116,7 +116,7 @@ namespace blitzllvm::compiler {
 		if (icon.empty()) {
 			out += windows_icon_entries(windows_icon_data, windows_icon_size);
 		} else {
-			auto entries = windows_icon_entries(reinterpret_cast<const unsigned char*>(icon.data()), icon.size());
+			auto entries = windows_icon_entries(reinterpret_cast<const uint8_t*>(icon.data()), icon.size());
 			if (entries.empty()) {
 				return std::string();
 			}
