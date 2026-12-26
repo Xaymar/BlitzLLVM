@@ -5,6 +5,7 @@
 #include "format.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <stdexcept>
@@ -146,7 +147,7 @@ namespace blitzllvm::tools::format::formatter {
 		case keyword_style::upper: {
 			std::string t = it.tok.text;
 			for (auto& c : t) {
-				c = char(std::toupper((unsigned char)c));
+				c = char(std::toupper((uint8_t)c));
 			}
 			return t;
 		}
@@ -237,7 +238,7 @@ namespace blitzllvm::tools::format::formatter {
 
 	struct frame {
 		block kind;
-		int weight;
+		int32_t weight;
 	};
 
 	struct role {
@@ -297,7 +298,7 @@ namespace blitzllvm::tools::format::formatter {
 		if (w == "if") {
 			// A block If has nothing behind its Then (or condition), and nothing behind it on the line.
 			size_t then = s.size();
-			int depth = 0;
+			int32_t depth = 0;
 			for (size_t i = 1; i < s.size(); i++) {
 				if (is_open(s[i]))
 					depth++;
@@ -359,7 +360,7 @@ namespace blitzllvm::tools::format::formatter {
 
 	struct out_line {
 		std::string text; // Without the indent
-		int indent = 0;
+		int32_t indent = 0;
 		bool blank = true;
 		bool comment_only = false;
 		bool decl_start = false;
@@ -375,15 +376,15 @@ namespace blitzllvm::tools::format::formatter {
 		std::vector<frame> stack;
 		options const & o;
 
-		int depth() const {
-			int sum = 0;
+		int32_t depth() const {
+			int32_t sum = 0;
 			for (auto const & f : stack) {
 				sum += f.weight;
 			}
 			return sum;
 		}
 
-		int weight_of(block kind) const {
+		int32_t weight_of(block kind) const {
 			return (kind == block::select) ? (o.indent_case ? 1 : 0) : 1;
 		}
 
@@ -438,7 +439,7 @@ namespace blitzllvm::tools::format::formatter {
 			} else if (items[i].tok.is_symbol("\\") && (i + 1 < items.size()) && items[i + 1].tok.is(kind::word)) {
 				i += 2;
 			} else if (is_open(items[i])) {
-				int depth = 0;
+				int32_t depth = 0;
 				for (; i < items.size(); i++) {
 					depth += is_open(items[i]) - is_close(items[i]);
 					if (depth == 0) {
@@ -487,7 +488,7 @@ namespace blitzllvm::tools::format::formatter {
 			ol.align = out_line::align_kind::declaration;
 			ol.name_at = starts[1];
 			// One variable per line, or there is no telling which = to line up.
-			int depth = 0;
+			int32_t depth = 0;
 			for (size_t i = 1; i < items.size(); i++) {
 				depth += is_open(items[i]) - is_close(items[i]);
 				if ((depth == 0) && items[i].tok.is_symbol(",")) {
@@ -576,7 +577,7 @@ namespace blitzllvm::tools::format::formatter {
 	// Breaks a line that is longer than wrap_after at a : between statements, which is the only place where the language allows it
 	// (there is no way to continue a statement on the next line). Statements after the start of an If stay where they are: in
 	// `If a Then b : c` the c is part of the If, and on a line of its own it would not be. Returns whether the line was split.
-	static bool wrap_line(std::vector<source_line>& lines, size_t n, int depth, options const & o) {
+	static bool wrap_line(std::vector<source_line>& lines, size_t n, int32_t depth, options const & o) {
 		auto& line = lines[n];
 		classify_items(line.items);
 		std::vector<size_t> starts;
@@ -635,7 +636,7 @@ namespace blitzllvm::tools::format::formatter {
 				text.pop_back();
 			}
 		}
-		if (o.comment_space && (text.size() > 1) && (std::isalnum((unsigned char)text[1]) || (text[1] == '_'))) {
+		if (o.comment_space && (text.size() > 1) && (std::isalnum((uint8_t)text[1]) || (text[1] == '_'))) {
 			text.insert(1, " ");
 		}
 		return text;
@@ -684,7 +685,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 			}
 		}
 
-		std::optional<int> indent;
+		std::optional<int32_t> indent;
 		bool is_label = false;
 		for (size_t s = 0; s < statements.size(); s++) {
 			auto& st = statements[s];
@@ -776,7 +777,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 	}
 
 	// Blank lines.
-	std::vector<int> need(out.size() + 1, 0);
+	std::vector<int32_t> need(out.size() + 1, 0);
 	if (o.blank_lines_around_declarations > 0) {
 		for (size_t i = 0; i < out.size(); i++) {
 			if (out[i].decl_start) {
@@ -799,7 +800,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 	}
 
 	std::vector<out_line> result;
-	int blanks = 0;
+	int32_t blanks = 0;
 	for (size_t i = 0; i < out.size(); i++) {
 		auto& l = out[i];
 		if (l.blank) {
@@ -810,7 +811,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 			result.push_back(l);
 			continue;
 		}
-		int want = need[i];
+		int32_t want = need[i];
 		if (o.max_blank_lines >= 0) {
 			want = std::min(want, o.max_blank_lines);
 		}
@@ -850,7 +851,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 	for (size_t i = 0; i < result.size(); i++) {
 		auto const & l = result[i];
 		if (!l.blank || !l.text.empty()) {
-			for (int k = 0; k < l.indent; k++) {
+			for (int32_t k = 0; k < l.indent; k++) {
 				text += indent_unit;
 			}
 			text += l.text;

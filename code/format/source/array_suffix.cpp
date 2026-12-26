@@ -32,7 +32,7 @@ std::string blitzllvm::tools::format::remove_array_suffixes(std::string const & 
 	std::vector<bool> drop(tokens.size(), false);
 	bool declaring = false; // The statement is a Local, Global, Field, Const or Dim.
 	bool start = true;
-	int depth = 0;
+	int32_t depth = 0;
 	for (size_t s = 0; s < sig.size(); s++) {
 		auto const & t = tokens[sig[s]];
 		if (t.is(kind::newline) || (t.is(kind::separator) && !type_colon(s))) {

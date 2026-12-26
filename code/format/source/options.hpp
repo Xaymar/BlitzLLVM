@@ -17,7 +17,7 @@ namespace blitzllvm::tools::format {
 
 	struct options {
 		bool indent_with_tabs = true; // indent_style = tab | space
-		int indent_width = 4; // Spaces per level, when indenting with spaces
+		int32_t indent_width = 4; // Spaces per level, when indenting with spaces
 		bool indent_case = true; // Case and Default one level in from Select
 		bool indent_labels = false; // .label at the indent of the code around it, instead of in column 1
 		keyword_style keyword_case = keyword_style::capitalized;
@@ -26,16 +26,16 @@ namespace blitzllvm::tools::format {
 		bool comma_space = true;
 		bool paren_inner_space = false;
 		paren_spacing paren_space = paren_spacing::preserve; // Name (x) or Name(x)
-		int comment_gap = 1; // Spaces between code and a comment behind it, 0 keeps what is there
+		int32_t comment_gap = 1; // Spaces between code and a comment behind it, 0 keeps what is there
 		bool comment_space = false; // ;text becomes ; text
-		int max_blank_lines = 1; // -1 for no limit
-		int blank_lines_around_declarations = 1; // Before a Function or Type (and its comments), and after it
+		int32_t max_blank_lines = 1; // -1 for no limit
+		int32_t blank_lines_around_declarations = 1; // Before a Function or Type (and its comments), and after it
 		bool align_assignments = false; // Line up the = of assignments on consecutive lines
 		bool align_declares = false; // Line up the names and = of Const, Dim, Local and Global on consecutive lines
 		data_alignment align_data = data_alignment::off; // Line up the values of Data statements on consecutive lines in columns, to the left or the right
 		bool remove_array_suffix = true; // weights#[0] becomes weights[0], which the original needs
 		split_if split_one_line_if = split_if::incompatible; // Turn one-line Ifs into If blocks: never, the ones the original rejects, or all
-		int wrap_after = 120; // Break lines that are longer at a : between statements, 0 to never break
+		int32_t wrap_after = 120; // Break lines that are longer at a : between statements, 0 to never break
 		bool trim_trailing_space = true;
 		bool final_newline = true;
 		ending_style line_ending = ending_style::automatic;

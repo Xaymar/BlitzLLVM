@@ -67,7 +67,7 @@ namespace blitzllvm::tools::format::if_splitting {
 
 	// Where the Then of the If at 'at' is (at the top level of parentheses), or 0 if it has none.
 	static size_t find_then(raw_line const & line, std::vector<sig> const & s, size_t at) {
-		int depth = 0;
+		int32_t depth = 0;
 		for (size_t i = at + 1; i < s.size(); i++) {
 			auto const & t = line.tokens[s[i].at];
 			depth += t.is_symbol("(") ? 1 : (t.is_symbol(")") ? -1 : 0);
@@ -91,7 +91,7 @@ namespace blitzllvm::tools::format::if_splitting {
 			if (!was_start || !line.tokens[s[i].at].is(kind::word) || is_keyword(line, s[i]) || (i + 1 >= s.size()) || !line.tokens[s[i + 1].at].is_symbol("(")) {
 				continue;
 			}
-			int depth = 0;
+			int32_t depth = 0;
 			size_t commas = 0;
 			size_t close = 0;
 			for (size_t j = i + 1; j < s.size(); j++) {
