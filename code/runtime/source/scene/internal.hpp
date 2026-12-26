@@ -14,6 +14,7 @@
 // What the parts of the scene code share: the tables of entities and surfaces, and the helpers that look into them.
 // Nothing in here is for programs, those only see the functions of the Blitz API.
 #pragma once
+#include <array>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +40,7 @@ namespace blitzllvm::runtime::scene {
 	struct brush_entry {
 		bool used = false;
 		material look;
-		int32_t layers[8] = {}; // The textures on each layer. Only the first is drawn.
+		std::array<int32_t, 8> layers = {}; // The textures on each layer. Only the first is drawn.
 	};
 
 	// Shared state

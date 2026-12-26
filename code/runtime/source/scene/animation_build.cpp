@@ -18,6 +18,7 @@
 // vertices are where they are now. Posing goes the way of a loaded model from there, on the CPU and on the GPU. The keys come from
 // SetAnimKey and AddAnimSeq, as for any tree of entities.
 
+#include <array>
 #include <unordered_map>
 #include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
@@ -128,9 +129,9 @@ void blitzllvm::runtime::anim::implicit_rest_pose(int32_t handle, bool keys, con
 		return;
 	}
 	if (forbid_implicit) {
-		char message[192];
-		snprintf(message, sizeof(message), "%s: the rest pose of the mesh of CreateAnimMesh was not taken, call CaptureRestPose first or turn off forbid-implicit-rest-pose.", what);
-		fail(message);
+		std::array<char, 192> message;
+		snprintf(message.data(), sizeof(message), "%s: the rest pose of the mesh of CreateAnimMesh was not taken, call CaptureRestPose first or turn off forbid-implicit-rest-pose.", what);
+		fail(message.data());
 	}
 	capture(mesh, !(e->drawn.skeleton & skeleton_nodes), !keys);
 	get_entity(mesh)->drawn.skeleton |= keys ? skeleton_nodes : static_cast<uint8_t>(skeleton_nodes | skeleton_rest);

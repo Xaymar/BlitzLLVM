@@ -172,17 +172,17 @@ namespace blitzllvm::runtime::gfx {
 	void cube_refresh(texture_entry& t) {
 		cube_data& c = *t.cube;
 		// The face that is chosen lives in the image of the texture, which is what the buffers draw to and keep the state of.
-		auto face = [&](int32_t i) -> gpu_image& {
-			return i == c.face ? t.image : c.faces[i];
+		auto face = [&](uint32_t i) -> gpu_image& {
+			return static_cast<int32_t>(i) == c.face ? t.image : c.faces[i];
 		};
-		for (int32_t i = 0; i < 6; i++) {
+		for (uint32_t i = 0; i < 6; i++) {
 			transition(face(i), blitzllvm::runtime::rhi::image_state::copy_src);
 		}
 		transition(c.sheet, blitzllvm::runtime::rhi::image_state::copy_dst);
-		for (int32_t i = 0; i < 6; i++) {
+		for (uint32_t i = 0; i < 6; i++) {
 			blitzllvm::runtime::rhi::image_copy region;
-			region.dst.x = (i % 3) * t.width;
-			region.dst.y = (i / 3) * t.height;
+			region.dst.x = static_cast<int32_t>(i % 3) * t.width;
+			region.dst.y = static_cast<int32_t>(i / 3) * t.height;
 			region.w = static_cast<uint32_t>(t.width);
 			region.h = static_cast<uint32_t>(t.height);
 			blitzllvm::runtime::rhi::copy_image((face(i).image), (c.sheet.image), &region, 1);
@@ -303,8 +303,8 @@ namespace blitzllvm::runtime::gfx {
 			vector4 rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
-				uint8_t rgba[4] = {static_cast<uint8_t>(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
-				palette_snap(rgba, 1);
+				std::array<uint8_t, 4> rgba = {static_cast<uint8_t>(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
+				palette_snap(rgba.data(), 1);
 				rgba_clear[0] = rgba[0] / 255.0f;
 				rgba_clear[1] = rgba[1] / 255.0f;
 				rgba_clear[2] = rgba[2] / 255.0f;
@@ -319,8 +319,8 @@ namespace blitzllvm::runtime::gfx {
 		// viewport of its view (BB_VIEW_VIEWPORTS). It only holds solid entities, so none of the passes below that start again happen in it.
 		const uint32_t views = (scene.views > 1) ? scene.views : 1;
 		if (views > 1) {
-			blitzllvm::runtime::rhi::viewport view_ports[max_views];
-			int32_rect_t view_scissors[max_views];
+			std::array<blitzllvm::runtime::rhi::viewport, max_views> view_ports;
+			std::array<int32_rect_t, max_views> view_scissors;
 			for (uint32_t v = 0; v < views; v++) {
 				scene_view_record const & view = scene_views[scene.first_view + v];
 				if (view.clear_color) {
@@ -332,7 +332,7 @@ namespace blitzllvm::runtime::gfx {
 				view_ports[v] = {static_cast<float>(view.area.x) + 0.5f, static_cast<float>(view.area.y) + 0.5f, static_cast<float>(view.area.w), static_cast<float>(view.area.h)};
 				view_scissors[v] = view.area;
 			}
-			blitzllvm::runtime::rhi::set_viewports(view_ports, view_scissors, views);
+			blitzllvm::runtime::rhi::set_viewports(view_ports.data(), view_scissors.data(), views);
 		}
 		if (scene.clear_color) {
 			clear_area(scene.color, scene.area);
@@ -375,7 +375,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			blitzllvm::runtime::rhi::binding_group& made = layered_sets[{group, set}];
 			if (!made) {
-				blitzllvm::runtime::rhi::binding_group layer_sets[max_texture_layers];
+				std::array<blitzllvm::runtime::rhi::binding_group, max_texture_layers> layer_sets;
 				// A slot that a custom shader leaves empty between its textures (0) gets white, like a texture that is not there.
 				std::array<int32_t, max_texture_layers> const & handles = layer_groups[group - 1];
 				uint32_t count = 0;
@@ -386,7 +386,7 @@ namespace blitzllvm::runtime::gfx {
 					texture_entry* layer = texture_of(handles[k]);
 					layer_sets[k] = usable(layer) ? layer->set : g.sets[TEXTURE_WHITE_3D];
 				}
-				made = layered_texture_set(set, layer_sets, count);
+				made = layered_texture_set(set, layer_sets.data(), count);
 			}
 			return made;
 		};
@@ -518,7 +518,7 @@ namespace blitzllvm::runtime::gfx {
 				oit_slots_to_sampled(oit_w, oit_h);
 				oit_info = info;
 				oit_info.color_count = 4;
-				oit_attachments(oit_w, oit_h, oit_info.colors);
+				oit_attachments(oit_w, oit_h, oit_info.colors.data());
 				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(oit_info);
 				for (blitzllvm::runtime::rhi::pass_attachment& attachment : oit_info.colors) {
@@ -538,7 +538,7 @@ namespace blitzllvm::runtime::gfx {
 				oit_moments_to_sampled(oit_w, oit_h);
 				oit_info = info;
 				oit_info.color_count = 4;
-				oit_attachments_color(oit_w, oit_h, oit_info.colors);
+				oit_attachments_color(oit_w, oit_h, oit_info.colors.data());
 				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(oit_info);
 				for (blitzllvm::runtime::rhi::pass_attachment& attachment : oit_info.colors) {
@@ -637,7 +637,7 @@ namespace blitzllvm::runtime::gfx {
 					blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, depth_set);
 					slot_info = info;
 					slot_info.color_count = 2;
-					oit_attachments_slots(oit_w, oit_h, slot_info.colors, &slot_info.depth);
+					oit_attachments_slots(oit_w, oit_h, slot_info.colors.data(), &slot_info.depth);
 					oit_mode = true;
 					oit_modes = 0;
 					oit_phase = 3;
@@ -663,7 +663,7 @@ namespace blitzllvm::runtime::gfx {
 					}
 					moment_info = info;
 					moment_info.color_count = 2;
-					oit_attachments_moments(oit_w, oit_h, moment_info.colors);
+					oit_attachments_moments(oit_w, oit_h, moment_info.colors.data());
 					depth.load = blitzllvm::runtime::rhi::load_op::load;
 					oit_mode = true;
 					oit_modes = 0;
@@ -677,7 +677,7 @@ namespace blitzllvm::runtime::gfx {
 					blitzllvm::runtime::rhi::end_pass();
 					oit_info = info;
 					oit_info.color_count = 4;
-					oit_attachments(oit_w, oit_h, oit_info.colors);
+					oit_attachments(oit_w, oit_h, oit_info.colors.data());
 					depth.load = blitzllvm::runtime::rhi::load_op::load;
 					oit_mode = true;
 					oit_modes = 0;
@@ -703,7 +703,7 @@ namespace blitzllvm::runtime::gfx {
 				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics/triangle_sort.cpp).
 			}
 			if (d.oit) {
-				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[oit_index(d.pipeline)] : g.oit3d[oit_index(d.pipeline)]);
+				wanted = (oit_phase == 5) ? g.oit_peel3d : (oit_phase == 3) ? g.oit_slots3d : (oit_phase == 1) ? g.oit_moments3d : (oit_moments() ? g.oit3dm[static_cast<uint32_t>(oit_index(d.pipeline))] : g.oit3d[static_cast<uint32_t>(oit_index(d.pipeline))]);
 			}
 			if (user_shader* custom = d.shader ? user_shader_of(d.shader) : nullptr) {
 				wanted = d.oit ? user_oit_pipeline_3d(*custom, ((oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5)) ? oit_phase : 0, oit_index(d.pipeline)) : user_pipeline_3d(*custom, d.pipeline, d.layer_group != 0);

@@ -14,6 +14,7 @@
 // Cameras, lights and fog: the camera commands of the Blitz API, including the ones that the drawing reads (buffers, matrices, clip planes,
 // stencil, channels, depth). How the cameras draw is in scene/render/render_world.cpp.
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include "scene/internal.hpp"
@@ -231,13 +232,13 @@ extern "C" {
 		need_camera(camera, "ResetCameraViewMatrix")->cam->cam_custom_view = false;
 	}
 
-	static int32_t clip_plane_index(int32_t index, const char* what) {
+	static uint32_t clip_plane_index(int32_t index, const char* what) {
 		if ((index < 0) || (index > 5)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, (index));
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, (index));
+			bb_runtime_error(message.data());
 		}
-		return (index);
+		return static_cast<uint32_t>(index);
 	}
 
 	// SetCameraClipPlane camera, index, a, b, c, d: one of the 6 clip planes of a camera, in the world. What has a*x + b*y + c*z + d below 0 is
@@ -283,9 +284,9 @@ extern "C" {
 	void bb_set_camera_stencil_clear(int32_t camera, int32_t clear, int32_t value) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraStencilClear");
 		if ((value < 0) || (value > 255)) {
-			char message[96];
-			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", (value));
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", (value));
+			bb_runtime_error(message.data());
 		}
 		cam->cam->cam_stencil_clear = clear != 0;
 		cam->cam->cam_stencil_value = static_cast<uint8_t>(value);
@@ -319,9 +320,9 @@ extern "C" {
 		const char* what = "SetCameraDepthTest";
 		blitzllvm::runtime::entity* cam = need_camera(camera, what);
 		if ((compare < 0) || (compare > 7)) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, (compare));
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, (compare));
+			bb_runtime_error(message.data());
 			return;
 		}
 		cam->cam->cam_depth_test = static_cast<uint8_t>(compare);
@@ -344,9 +345,9 @@ extern "C" {
 	void bb_set_camera_cls_depth(int32_t camera, float depth) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClsDepth");
 		if (!(depth >= 0.0f) || (depth > 1.0f)) {
-			char message[96];
-			snprintf(message, sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", static_cast<double>(depth));
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", static_cast<double>(depth));
+			bb_runtime_error(message.data());
 			return;
 		}
 		cam->cam->cam_cls_depth = depth;

@@ -14,6 +14,7 @@
 // Brushes.
 
 #include <algorithm>
+#include <array>
 #include <unordered_map>
 #include <vector>
 #include "core/handle_check.hpp"
@@ -30,9 +31,9 @@ namespace blitzllvm::runtime::scene {
 
 	static brush_entry& need_brush(int32_t handle, const char* what) {
 		if ((handle < 1) || (static_cast<uint32_t>(handle) > brush_table.size) || !brush_table[static_cast<uint32_t>(handle) - 1].used) {
-			char message[96];
-			snprintf(message, sizeof(message), "%s: the brush does not exist.", what);
-			bb_runtime_error(message);
+			std::array<char, 96> message;
+			snprintf(message.data(), sizeof(message), "%s: the brush does not exist.", what);
+			bb_runtime_error(message.data());
 			exit(1);
 		}
 		return brush_table[static_cast<uint32_t>(handle) - 1];
@@ -57,8 +58,8 @@ namespace blitzllvm::runtime {
 			uint32_t width;
 			memcpy(&width, &r.line_width, sizeof(width));
 			h ^= (static_cast<uint64_t>(bias) << 32) ^ (static_cast<uint64_t>(slope) * 0x9E3779B97F4A7C15ull) ^ (static_cast<uint64_t>(static_cast<uint32_t>(r.shader)) * 0xD6E8FEB86659FD93ull) ^ (static_cast<uint64_t>(width) * 0x2545F4914F6CDD1Dull);
-			uint64_t stencil[2] = {};
-			memcpy(stencil, &r.stencil, sizeof(r.stencil));
+			std::array<uint64_t, 2> stencil = {};
+			memcpy(stencil.data(), &r.stencil, sizeof(r.stencil));
 			h ^= (stencil[0] + static_cast<uint64_t>(static_cast<uint8_t>(r.has_stencil))) * 0x94D049BB133111EBull ^ stencil[1];
 			h ^= h >> 29;
 			return static_cast<size_t>(h * 0xBF58476D1CE4E5B9ull);
@@ -152,17 +153,17 @@ namespace blitzllvm::runtime::scene {
 	int32_t custom_blend_of(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha, const char* what) {
 		auto check_factor = [&](int32_t value, const char* name) {
 			if ((value != 0) && !is_custom_blend_factor(value)) {
-				char message[160];
-				snprintf(message, sizeof(message), "%s: the %s has to be 0 to 11, 14 or 15, not %d.", what, name, (value));
-				bb_runtime_error(message);
+				std::array<char, 160> message;
+				snprintf(message.data(), sizeof(message), "%s: the %s has to be 0 to 11, 14 or 15, not %d.", what, name, (value));
+				bb_runtime_error(message.data());
 			}
 		};
 		check_factor(source, "source factor");
 		check_factor(destination, "destination factor");
 		if ((op < 0) || (op > custom_blend_ops)) {
-			char message[160];
-			snprintf(message, sizeof(message), "%s: the operation has to be 0 to %d, not %d.", what, custom_blend_ops, (op));
-			bb_runtime_error(message);
+			std::array<char, 160> message;
+			snprintf(message.data(), sizeof(message), "%s: the operation has to be 0 to %d, not %d.", what, custom_blend_ops, (op));
+			bb_runtime_error(message.data());
 		}
 		check_factor(source_alpha, "alpha source factor");
 		check_factor(destination_alpha, "alpha destination factor");
@@ -188,9 +189,9 @@ namespace blitzllvm::runtime::scene {
 
 	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name) {
 		if ((value < low) || (value > high)) {
-			char message[160];
-			snprintf(message, sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, (low), (high), (value));
-			bb_runtime_error(message);
+			std::array<char, 160> message;
+			snprintf(message.data(), sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, (low), (high), (value));
+			bb_runtime_error(message.data());
 			return static_cast<int8_t>(-1);
 		}
 		return static_cast<int8_t>(value);
@@ -200,9 +201,9 @@ namespace blitzllvm::runtime::scene {
 		if ((width == -1.0f) || (width > 0.0f)) {
 			return width;
 		}
-		char message[160];
-		snprintf(message, sizeof(message), "%s: the width has to be above 0 (pixels), or -1 to unset it, not %g.", what, static_cast<double>(width));
-		bb_runtime_error(message);
+		std::array<char, 160> message;
+		snprintf(message.data(), sizeof(message), "%s: the width has to be above 0 (pixels), or -1 to unset it, not %g.", what, static_cast<double>(width));
+		bb_runtime_error(message.data());
 		return -1.0f;
 	}
 
@@ -224,9 +225,9 @@ namespace blitzllvm::runtime::scene {
 
 	static uint8_t stencil_byte(int32_t value, const char* what, const char* name) {
 		if ((value < 0) || (value > 255)) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, (value));
-			bb_runtime_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, (value));
+			bb_runtime_error(message.data());
 		}
 		return static_cast<uint8_t>(value);
 	}
@@ -251,7 +252,7 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	int32_t stencil_part(stencil_setting const & s, int32_t part, int32_t back) {
-		const int32_t face = back ? 1 : 0;
+		const uint32_t face = back ? 1 : 0;
 		switch (part) {
 		case 0:
 			return s.compare[face] & 7;
@@ -504,7 +505,7 @@ extern "C" {
 		if ((index < 0) || (index > 7)) {
 			bb_runtime_error("BrushTexture: the layer has to be 0 to 7.");
 		}
-		e.layers[index] = texture;
+		e.layers[static_cast<uint32_t>(index)] = texture;
 		if (index == 0) {
 			e.look.texture = texture;
 		} else {
@@ -515,7 +516,7 @@ extern "C" {
 	// A new handle for the texture, which is freed on its own like in the original. 0 if the layer has none.
 	int32_t bb_get_brush_texture(int32_t handle, int32_t index) {
 		brush_entry& e = need_brush(handle, "GetBrushTexture");
-		int32_t texture = ((index >= 0) && (index < 8)) ? (e.layers[index] & texture_handle_mask) : 0;
+		int32_t texture = ((index >= 0) && (index < 8)) ? (e.layers[static_cast<uint32_t>(index)] & texture_handle_mask) : 0;
 		return texture ? bb_texture_alias(texture) : 0;
 	}
 

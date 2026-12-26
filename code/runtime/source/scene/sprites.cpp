@@ -13,6 +13,7 @@
 
 // Sprites and planes.
 
+#include <array>
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 
@@ -28,13 +29,10 @@ extern "C" {
 	int32_t bb_create_sprite(int32_t parent) {
 		int32_t mesh = new_mesh(parent, entity_type::SPRITE);
 		surface* s = surface_of(new_surface(mesh));
-		static const vector2 corners[4] = {
-			{-1, -1},
-            { 1, -1},
-            { 1,  1},
-            {-1,  1}
+		static const std::array<vector2, 4> corners = {
+			{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}
 		};
-		for (int32_t i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			add_vertex(s, corners[i][0], corners[i][1], 0, 0, 0, -1, (corners[i][0] + 1) / 2, 1 - (corners[i][1] + 1) / 2);
 		}
 		add_oriented_triangle(s, 0, 1, 2);
@@ -83,13 +81,10 @@ extern "C" {
 		int32_t mesh = new_mesh(parent, entity_type::PLANE);
 		surface* s = surface_of(new_surface(mesh));
 		const float size = 10000.0f;
-		static const vector2 corners[4] = {
-			{-1, -1},
-            { 1, -1},
-            { 1,  1},
-            {-1,  1}
+		static const std::array<vector2, 4> corners = {
+			{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}
 		};
-		for (int32_t i = 0; i < 4; i++) {
+		for (uint32_t i = 0; i < 4; i++) {
 			add_vertex(s, corners[i][0] * size, 0, corners[i][1] * size, 0, 1, 0, corners[i][0] * size, corners[i][1] * size);
 		}
 		add_oriented_triangle(s, 0, 1, 2);

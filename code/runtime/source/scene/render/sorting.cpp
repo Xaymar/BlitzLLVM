@@ -14,6 +14,7 @@
 // state next to each other where the picture stays the same, so that they become instances of one call.
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <unordered_map>
 #include <utility>
@@ -53,7 +54,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t n = items.size;
 		radix_keys.reserve(n);
 		radix_other.reserve(n);
-		uint32_t counts[4][256] = {};
+		std::array<std::array<uint32_t, 256>, 4> counts = {};
 		for (uint32_t i = 0; i < n; i++) {
 			uint32_t k = far_first_key(items[i].sort);
 			radix_keys[i] = {k, i};
@@ -64,9 +65,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		radix_entry* from = radix_keys.data;
 		radix_entry* to = radix_other.data;
-		for (int32_t pass = 0; pass < 4; pass++) {
-			uint32_t* count = counts[pass];
-			int32_t shift = pass * 8;
+		for (uint32_t pass = 0; pass < 4; pass++) {
+			uint32_t* count = counts[pass].data();
+			uint32_t shift = pass * 8;
 			if (count[(from[0].key >> shift) & 0xFF] == n) {
 				continue;
 			}
@@ -185,10 +186,10 @@ namespace blitzllvm::runtime::gfx {
 		std::vector<int32_t> cell_state(grid * grid, -1);
 		std::vector<int32_t> layer(units.size());
 		std::vector<int32_t> state(units.size());
-		state_key recent_key[4] = {};
-		int32_t recent_id[4] = {};
-		int32_t recent_count = 0;
-		int32_t recent_next = 0;
+		std::array<state_key, 4> recent_key = {};
+		std::array<int32_t, 4> recent_id = {};
+		uint32_t recent_count = 0;
+		uint32_t recent_next = 0;
 		auto cell = [&](float v) {
 			return std::min(grid - 1, std::max(0, static_cast<int32_t>(floorf((v * 0.5f + 0.5f) * grid))));
 		};
@@ -197,7 +198,7 @@ namespace blitzllvm::runtime::gfx {
 			state_key k = {pipeline_key(d), static_cast<uintptr_t>(d.vertex_buffer), static_cast<uintptr_t>(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope};
 			// The same few states come again and again, so the last ones are looked at before the table is.
 			int32_t found = -1;
-			for (int32_t r = 0; r < recent_count; r++) {
+			for (uint32_t r = 0; r < recent_count; r++) {
 				if (recent_key[r] == k) {
 					found = recent_id[r];
 					break;
@@ -208,7 +209,7 @@ namespace blitzllvm::runtime::gfx {
 				recent_key[recent_next % 4] = k;
 				recent_id[recent_next % 4] = found;
 				recent_next++;
-				recent_count = std::min(recent_count + 1, 4);
+				recent_count = std::min<uint32_t>(recent_count + 1, 4);
 			}
 			state[u] = found;
 			int32_t x0 = cell(d.screen[0]);

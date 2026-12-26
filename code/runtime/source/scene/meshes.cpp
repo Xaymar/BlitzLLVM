@@ -105,24 +105,16 @@ namespace blitzllvm::runtime::scene {
 
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
 	static void make_cube(surface* s) {
-		static const vector3 normals[6] = {
-			{ 0,  0, -1},
-            { 1,  0,  0},
-            { 0,  0,  1},
-            {-1,  0,  0},
-            { 0,  1,  0},
-            { 0, -1,  0}
+		static const std::array<vector3, 6> normals = {
+			{{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}}
 		};
-		static const vector2 uvs[4] = {
-			{0, 0},
-            {1, 0},
-            {1, 1},
-            {0, 1}
+		static const std::array<vector2, 4> uvs = {
+			{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
 		};
-		static const int32_t corners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
-		for (int32_t k = 0; k < 24; k += 4) {
+		static const std::array<int32_t, 24> corners = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+		for (uint32_t k = 0; k < 24; k += 4) {
 			const float* n = normals[k / 4].data();
-			for (int32_t j = 0; j < 4; j++) {
+			for (uint32_t j = 0; j < 4; j++) {
 				int32_t c = corners[k + j];
 				add_vertex(s, (c & 1) ? 1.0f : -1.0f, (c & 2) ? 1.0f : -1.0f, (c & 4) ? 1.0f : -1.0f, n[0], n[1], n[2], uvs[j][0], uvs[j][1]);
 			}
@@ -254,7 +246,7 @@ namespace blitzllvm::runtime::scene {
 		// the buckets of a hash table that masks the low bits (MSVC) all the same one, and building a plane of 256x256 vertices
 		// then takes seconds. Sorting takes the same time for any positions.
 		struct key {
-			uint32_t bits[3];
+			std::array<uint32_t, 3> bits;
 			uint32_t index;
 		};
 
@@ -263,11 +255,11 @@ namespace blitzllvm::runtime::scene {
 		for (uint32_t i = 0; i < count; i++) {
 			// Adding 0 turns -0 into 0, which is the same position.
 			const vector3 c = {vertices[i].x + 0.0f, vertices[i].y + 0.0f, vertices[i].z + 0.0f};
-			std::memcpy(keys[i].bits, c.data(), sizeof(c));
+			std::memcpy(keys[i].bits.data(), c.data(), sizeof(c));
 			keys[i].index = i;
 		}
 		std::sort(keys.begin(), keys.end(), [](const key& l, const key& r) {
-			for (int32_t k = 0; k < 3; k++) {
+			for (uint32_t k = 0; k < 3; k++) {
 				if (l.bits[k] != r.bits[k]) {
 					return l.bits[k] < r.bits[k];
 				}
@@ -278,7 +270,7 @@ namespace blitzllvm::runtime::scene {
 		std::vector<uint32_t> group(count);
 		uint32_t groups = 0;
 		for (uint32_t i = 0; i < count; i++) {
-			if (i && (std::memcmp(keys[i].bits, keys[i - 1].bits, sizeof(keys[i].bits)) != 0)) {
+			if (i && (std::memcmp(keys[i].bits.data(), keys[i - 1].bits.data(), sizeof(keys[i].bits)) != 0)) {
 				groups++;
 			}
 			group[keys[i].index] = groups;
