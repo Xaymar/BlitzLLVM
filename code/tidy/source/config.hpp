@@ -21,7 +21,7 @@ namespace blitzllvm::tools::tidy {
 		std::optional<mode> everything; // "default": the mode of every rule that was not set.
 		notation type_notation = notation::long_form; // "type-notation": keep, short or long
 		bool unsafe = false;
-		int max_passes = 20;
+		int32_t max_passes = 20;
 		std::filesystem::path userlibs_dir;
 		std::filesystem::path file; // Where the file is, which is needed to find what it includes. Set by the caller.
 

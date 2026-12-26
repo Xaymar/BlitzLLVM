@@ -131,12 +131,12 @@ namespace blitzllvm::tools::tidy::engine {
 
 		public:
 		explicit scratch(std::filesystem::path const & near_file) {
-			static std::atomic<int> counter{0};
+			static std::atomic<int32_t> counter{0};
 			auto dir = near_file.has_parent_path() ? near_file.parent_path() : std::filesystem::path(".");
 			// The name has a random part, and the file is made by this one call only if there is no file of that name, link included:
 			// the folder of a program can be one that others write to, and a name they could guess is a file of theirs that gets written.
 			std::random_device device;
-			for (int attempt = 0; attempt < 100; attempt++) {
+			for (int32_t attempt = 0; attempt < 100; attempt++) {
 				_path = dir / (".blitz-tidy-" + std::to_string(device()) + std::to_string(device()) + "-" + std::to_string(counter++) + ".bb");
 #if defined(_WIN32)
 				HANDLE file = CreateFileW(_path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -148,7 +148,7 @@ namespace blitzllvm::tools::tidy::engine {
 					break;
 				}
 #else
-				int file = ::open(_path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+				int32_t file = ::open(_path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
 				if (file >= 0) {
 					::close(file);
 					return;
@@ -189,7 +189,7 @@ namespace blitzllvm::tools::tidy::engine {
 	};
 
 	static std::string lower(std::string text) {
-		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
+		std::transform(text.begin(), text.end(), text.begin(), [](uint8_t c) {
 			return char(std::tolower(c));
 		});
 		return text;
@@ -684,7 +684,7 @@ namespace blitzllvm::tools::tidy::engine {
 				}
 				// Already in parentheses: the first one closes at the last token.
 				if (tokens[first].is_symbol("(")) {
-					int nesting = 0;
+					int32_t nesting = 0;
 					size_t close = first;
 					for (size_t u = first; u <= last; u++) {
 						nesting += tokens[u].is_symbol("(") ? 1 : (tokens[u].is_symbol(")") ? -1 : 0);
@@ -869,7 +869,7 @@ namespace blitzllvm::tools::tidy::engine {
 								continue; // Name:Type, which has no gap to put the parenthesis in.
 							}
 						} else {
-							int depth = 0;
+							int32_t depth = 0;
 							size_t closing = 0;
 							for (size_t t = 1; t < significant.size(); t++) {
 								auto const & tok = tokens[significant[t]];
@@ -962,7 +962,7 @@ blitzllvm::tools::tidy::result blitzllvm::tools::tidy::run(std::string const & t
 			return res;
 		}
 
-		for (int pass = 0; pass < cfg.max_passes; pass++) {
+		for (int32_t pass = 0; pass < cfg.max_passes; pass++) {
 			auto candidates = make_plan(a, current, primary, cfg, rejected);
 			if (candidates.fixes.empty()) {
 				break;
