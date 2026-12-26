@@ -34,15 +34,15 @@
 	#include <arm_neon.h>
 #endif
 
-#define bb_ctz32(v) ((unsigned)__builtin_ctz(v))
-#define bb_popcount32(v) ((unsigned)__builtin_popcount(v))
+#define bb_ctz32(v) ((uint32_t)__builtin_ctz(v))
+#define bb_popcount32(v) ((uint32_t)__builtin_popcount(v))
 
 ////////////////////////////////////////////////////////////////////////////////
 // Scalar: the specification
 ////////////////////////////////////////////////////////////////////////////////
 
 static size_t ascii_length_scalar(const char* text, size_t length) {
-	const unsigned char* t = (const unsigned char*)text;
+	const uint8_t* t = (const uint8_t*)text;
 	size_t i = 0;
 	for (; i + 8 <= length; i += 8) {
 		uint64_t word;
@@ -57,18 +57,18 @@ static size_t ascii_length_scalar(const char* text, size_t length) {
 	return i;
 }
 
-static int utf8_count_scalar(const char* text, size_t length, size_t* count) {
-	const unsigned char* t = (const unsigned char*)text;
+static int32_t utf8_count_scalar(const char* text, size_t length, size_t* count) {
+	const uint8_t* t = (const uint8_t*)text;
 	size_t n = 0;
 	for (size_t i = 0; i < length; n++) {
-		unsigned char b = t[i];
+		uint8_t b = t[i];
 		if (b < 0x80) {
 			i++;
 			continue;
 		}
 		size_t extra;
-		unsigned char low = 0x80;
-		unsigned char high = 0xBF; // The range of the byte after the first one.
+		uint8_t low = 0x80;
+		uint8_t high = 0xBF; // The range of the byte after the first one.
 		if (b < 0xC2) {
 			return 0; // A continuation byte, or the start of a two-byte form of ASCII.
 		} else if (b < 0xE0) {
@@ -110,7 +110,7 @@ static int utf8_count_scalar(const char* text, size_t length, size_t* count) {
 }
 
 static size_t utf8_skip_scalar(const char* text, size_t length, size_t count, size_t* passed) {
-	const unsigned char* t = (const unsigned char*)text;
+	const uint8_t* t = (const uint8_t*)text;
 	size_t at = 0;
 	size_t n = 0;
 	for (; at < length; at++) {
@@ -223,7 +223,7 @@ static inline __m128i utf8_check_sse41(__m128i in, __m128i prev) {
 
 BB_TARGET(BB_SSE41)
 
-static int utf8_count_sse41(const char* text, size_t length, size_t* count) {
+static int32_t utf8_count_sse41(const char* text, size_t length, size_t* count) {
 	const __m128i not_cont = _mm_set1_epi8(-65); // Signed: above it are ASCII and the lead bytes.
 	const __m128i incomplete = _mm_loadu_si128((const __m128i*)(utf8_incomplete + 16));
 	__m128i prev = _mm_setzero_si128();
@@ -285,7 +285,7 @@ static inline __m256i utf8_check_avx2(__m256i in, __m256i prev) {
 
 BB_TARGET(BB_AVX2)
 
-static int utf8_count_avx2(const char* text, size_t length, size_t* count) {
+static int32_t utf8_count_avx2(const char* text, size_t length, size_t* count) {
 	const __m256i not_cont = _mm256_set1_epi8(-65);
 	const __m256i incomplete = _mm256_loadu_si256((const __m256i*)utf8_incomplete);
 	__m256i prev = _mm256_setzero_si256();
@@ -327,7 +327,7 @@ static int utf8_count_avx2(const char* text, size_t length, size_t* count) {
 }
 
 // The byte of the next-th set bit of mask (from 0), which has more set bits than that.
-static inline unsigned nth_bit(uint32_t mask, size_t next) {
+static inline uint32_t nth_bit(uint32_t mask, size_t next) {
 	for (; next; next--) {
 		mask &= mask - 1u;
 	}
@@ -421,7 +421,7 @@ static inline uint8x16_t utf8_check_neon(uint8x16_t in, uint8x16_t prev) {
 	return veorq_u8(must_cont, special);
 }
 
-static int utf8_count_neon(const char* text, size_t length, size_t* count) {
+static int32_t utf8_count_neon(const char* text, size_t length, size_t* count) {
 	const uint8x16_t incomplete = vld1q_u8(utf8_incomplete + 16);
 	const int8x16_t not_cont = vdupq_n_s8(-65);
 	uint8x16_t prev = vdupq_n_u8(0);
@@ -487,12 +487,12 @@ static size_t utf8_skip_neon(const char* text, size_t length, size_t count, size
 ////////////////////////////////////////////////////////////////////////////////
 
 typedef size_t (*ascii_length_fn)(const char*, size_t);
-typedef int (*utf8_count_fn)(const char*, size_t, size_t*);
+typedef int32_t (*utf8_count_fn)(const char*, size_t, size_t*);
 typedef size_t (*utf8_skip_fn)(const char*, size_t, size_t, size_t*);
 
 #define UTF8_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSE41) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
 
-static ascii_length_fn ascii_length_for(int tier) {
+static ascii_length_fn ascii_length_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSE41:
@@ -509,7 +509,7 @@ static ascii_length_fn ascii_length_for(int tier) {
 	}
 }
 
-static utf8_count_fn utf8_count_for(int tier) {
+static utf8_count_fn utf8_count_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSE41:
@@ -526,7 +526,7 @@ static utf8_count_fn utf8_count_for(int tier) {
 	}
 }
 
-static utf8_skip_fn utf8_skip_for(int tier) {
+static utf8_skip_fn utf8_skip_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSE41:
@@ -554,7 +554,7 @@ size_t bb_kernel_ascii_length(const char* text, size_t length) {
 	return fn(text, length);
 }
 
-int bb_kernel_utf8_count(const char* text, size_t length, size_t* count) {
+int32_t bb_kernel_utf8_count(const char* text, size_t length, size_t* count) {
 	static utf8_count_fn chosen = NULL;
 	utf8_count_fn fn = chosen;
 	if (!fn) {
@@ -574,14 +574,14 @@ size_t bb_kernel_utf8_skip(const char* text, size_t length, size_t count, size_t
 	return fn(text, length, count, passed);
 }
 
-size_t bb_kernel_ascii_length_with(int tier, const char* text, size_t length) {
+size_t bb_kernel_ascii_length_with(int32_t tier, const char* text, size_t length) {
 	return ascii_length_for(bb_kernel_resolve(UTF8_MADE, tier))(text, length);
 }
 
-int bb_kernel_utf8_count_with(int tier, const char* text, size_t length, size_t* count) {
+int32_t bb_kernel_utf8_count_with(int32_t tier, const char* text, size_t length, size_t* count) {
 	return utf8_count_for(bb_kernel_resolve(UTF8_MADE, tier))(text, length, count);
 }
 
-size_t bb_kernel_utf8_skip_with(int tier, const char* text, size_t length, size_t count, size_t* passed) {
+size_t bb_kernel_utf8_skip_with(int32_t tier, const char* text, size_t length, size_t count, size_t* passed) {
 	return utf8_skip_for(bb_kernel_resolve(UTF8_MADE, tier))(text, length, count, passed);
 }

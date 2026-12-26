@@ -753,7 +753,7 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	BB_SIMD_SSE41 void smooth_corners4(smooth_normals_job const * job, uint32_t i, int corner, __m128& x, __m128& y, __m128& z) {
+	BB_SIMD_SSE41 void smooth_corners4(smooth_normals_job const * job, uint32_t i, int32_t corner, __m128& x, __m128& y, __m128& z) {
 		const uint32_t* idx = job->indices + i + corner;
 		__m128 a = _mm_loadu_ps(&job->vertices[idx[0]].x);
 		__m128 b = _mm_loadu_ps(&job->vertices[idx[3]].x);
@@ -851,7 +851,7 @@ namespace blitzllvm::runtime {
 		smooth_normals_finish(job, v);
 	}
 
-	BB_SIMD_AVX2 void smooth_corners8(smooth_normals_job const * job, uint32_t i, int corner, __m256& x, __m256& y, __m256& z) {
+	BB_SIMD_AVX2 void smooth_corners8(smooth_normals_job const * job, uint32_t i, int32_t corner, __m256& x, __m256& y, __m256& z) {
 		const uint32_t* idx = job->indices + i + corner;
 		const vertex3d* vs = job->vertices;
 		__m256 a = _mm256_loadu2_m128(&vs[idx[12]].x, &vs[idx[0]].x);
@@ -944,7 +944,7 @@ namespace blitzllvm::runtime {
 		skin_kernel.best()(&job);
 	}
 
-	void kernel_skin_with(int tier, skin_job& job) {
+	void kernel_skin_with(int32_t tier, skin_job& job) {
 		skin_kernel.with(tier)(&job);
 	}
 
@@ -952,7 +952,7 @@ namespace blitzllvm::runtime {
 		multiply_matrices_kernel.best()(out, &left, right, count);
 	}
 
-	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count) {
+	void kernel_multiply_matrices_with(int32_t tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count) {
 		multiply_matrices_kernel.with(tier)(out, &left, right, count);
 	}
 
@@ -960,7 +960,7 @@ namespace blitzllvm::runtime {
 		rotate_vertices_kernel.best()(vertices, count, &r);
 	}
 
-	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r) {
+	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r) {
 		rotate_vertices_kernel.with(tier)(vertices, count, &r);
 	}
 
@@ -968,7 +968,7 @@ namespace blitzllvm::runtime {
 		scale_vertices_kernel.best()(vertices, count, scale.data());
 	}
 
-	void kernel_scale_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 scale) {
+	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 scale) {
 		scale_vertices_kernel.with(tier)(vertices, count, scale.data());
 	}
 
@@ -976,7 +976,7 @@ namespace blitzllvm::runtime {
 		move_vertices_kernel.best()(vertices, count, move.data());
 	}
 
-	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move) {
+	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 move) {
 		move_vertices_kernel.with(tier)(vertices, count, move.data());
 	}
 
@@ -984,7 +984,7 @@ namespace blitzllvm::runtime {
 		fit_vertices_kernel.best()(vertices, count, from.data(), scale.data(), to.data());
 	}
 
-	void kernel_fit_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to) {
+	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to) {
 		fit_vertices_kernel.with(tier)(vertices, count, from.data(), scale.data(), to.data());
 	}
 
@@ -992,7 +992,7 @@ namespace blitzllvm::runtime {
 		smooth_normals_kernel.best()(&job);
 	}
 
-	void kernel_smooth_normals_with(int tier, smooth_normals_job const & job) {
+	void kernel_smooth_normals_with(int32_t tier, smooth_normals_job const & job) {
 		smooth_normals_kernel.with(tier)(&job);
 	}
 } // namespace blitzllvm::runtime

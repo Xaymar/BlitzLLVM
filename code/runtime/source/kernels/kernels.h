@@ -40,22 +40,22 @@ extern "C" {
 	uint32_t bb_kernel_tiers(void);
 
 	/** The name of a tier ("scalar", "ssse3", "sse4.1", "avx", "avx2", "avx512", "neon"), or "?" for a number that is no tier. */
-	const char* bb_kernel_tier_name(int tier);
+	const char* bb_kernel_tier_name(int32_t tier);
 
 	/**
 	 * Which tier a kernel runs at when it is asked for the given one: the highest of the tiers in made (bit n is tier n, bit 0 has to be
 	 * set) that is not above it. Asked for tier -1 it answers for the best tier that this CPU can run (bb_kernel_tiers).
 	 */
-	int bb_kernel_resolve(uint32_t made, int tier);
+	int32_t bb_kernel_resolve(uint32_t made, int32_t tier);
 
 	/**
 	 * Swaps the first and the third byte of count pixels of 4 bytes (RGBA to BGRA and back). The fourth byte is copied, or set to 255 when
 	 * keep_alpha is 0. dst and src may be the same buffer or must not overlap otherwise.
 	 */
-	void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha);
+	void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha);
 
 	/** bb_kernel_swap_rb with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
-	void bb_kernel_swap_rb_with(int tier, uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha);
+	void bb_kernel_swap_rb_with(int32_t tier, uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha);
 
 /** What bb_kernel_find answers when the text does not hold what is searched for. */
 #define BB_KERNEL_NOT_FOUND ((size_t)-1)
@@ -67,17 +67,17 @@ extern "C" {
 	size_t bb_kernel_find(const char* text, size_t length, const char* find, size_t find_length);
 
 	/** bb_kernel_find with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
-	size_t bb_kernel_find_with(int tier, const char* text, size_t length, const char* find, size_t find_length);
+	size_t bb_kernel_find_with(int32_t tier, const char* text, size_t length, const char* find, size_t find_length);
 
 	/**
 	 * Upper (upper 1) or Lower (upper 0) case of count bytes: only the ASCII letters change, every other byte is copied, like toupper and
 	 * tolower of the C locale. 1 when all of the bytes are ASCII (below 0x80), 0 when not. dst and src may be the same buffer or must not
 	 * overlap otherwise.
 	 */
-	int bb_kernel_ascii_case(char* dst, const char* src, size_t count, int upper);
+	int32_t bb_kernel_ascii_case(char* dst, const char* src, size_t count, int32_t upper);
 
 	/** bb_kernel_ascii_case with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
-	int bb_kernel_ascii_case_with(int tier, char* dst, const char* src, size_t count, int upper);
+	int32_t bb_kernel_ascii_case_with(int32_t tier, char* dst, const char* src, size_t count, int32_t upper);
 
 	// UTF-8 text (kernels/utf8.c). Valid UTF-8 here is the one of Unicode: no forms that are longer than they need to be, no surrogates
 	// (U+D800 to U+DFFF), nothing above U+10FFFF and no character that the end cuts off. It is the text that bb_utf8_decode reads without
@@ -87,7 +87,7 @@ extern "C" {
 	size_t bb_kernel_ascii_length(const char* text, size_t length);
 
 	/** 1 when the text is valid UTF-8, and then *count (when count is not NULL) is the number of its characters; 0 when it is not. */
-	int bb_kernel_utf8_count(const char* text, size_t length, size_t* count);
+	int32_t bb_kernel_utf8_count(const char* text, size_t length, size_t* count);
 
 	/**
 	 * For text that is valid UTF-8 only: the byte where the character after the first count characters starts, or length when the text has
@@ -96,9 +96,9 @@ extern "C" {
 	size_t bb_kernel_utf8_skip(const char* text, size_t length, size_t count, size_t* passed);
 
 	/** The UTF-8 kernels with a chosen tier (for tests). The tier has to be one of bb_kernel_tiers. */
-	size_t bb_kernel_ascii_length_with(int tier, const char* text, size_t length);
-	int bb_kernel_utf8_count_with(int tier, const char* text, size_t length, size_t* count);
-	size_t bb_kernel_utf8_skip_with(int tier, const char* text, size_t length, size_t count, size_t* passed);
+	size_t bb_kernel_ascii_length_with(int32_t tier, const char* text, size_t length);
+	int32_t bb_kernel_utf8_count_with(int32_t tier, const char* text, size_t length, size_t* count);
+	size_t bb_kernel_utf8_skip_with(int32_t tier, const char* text, size_t length, size_t count, size_t* passed);
 
 #ifdef __cplusplus
 }

@@ -22,7 +22,7 @@ namespace blitzllvm::runtime {
 		const vector3* position; // The bind pose in the space of the model, one per vertex.
 		const vector3* normal;
 		const uint32_t* start; // Where the weights of a vertex start, one more than there are vertices.
-		const int* bone; // Per weight: which of bones.
+		const int32_t* bone; // Per weight: which of bones.
 		const float* weight;
 		const matrix4x4* bones; // From the bind pose into the space of the mesh, per bone.
 		const matrix4x4* unbound; // For vertices without weight: from the space of the model into that of the mesh.
@@ -33,25 +33,25 @@ namespace blitzllvm::runtime {
 	};
 
 	void kernel_skin(skin_job& job);
-	void kernel_skin_with(int tier, skin_job& job);
+	void kernel_skin_with(int32_t tier, skin_job& job);
 
 	/** out[i] = left * right[i], for count matrices. */
 	void kernel_multiply_matrices(matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
-	void kernel_multiply_matrices_with(int tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
+	void kernel_multiply_matrices_with(int32_t tier, matrix4x4* out, matrix4x4 const & left, const matrix4x4* right, uint32_t count);
 
 	/** RotateMesh: turns the positions and the normals of count vertices by r. */
 	void kernel_rotate_vertices(vertex3d* vertices, uint32_t count, matrix3x3 const & r);
-	void kernel_rotate_vertices_with(int tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r);
+	void kernel_rotate_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, matrix3x3 const & r);
 
 	/** ScaleMesh: multiplies the positions by scale. PositionMesh: adds move. Normals are left as they are, as in the original. */
 	void kernel_scale_vertices(vertex3d* vertices, uint32_t count, vector3 scale);
-	void kernel_scale_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 scale);
+	void kernel_scale_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 scale);
 	void kernel_move_vertices(vertex3d* vertices, uint32_t count, vector3 move);
-	void kernel_move_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 move);
+	void kernel_move_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 move);
 
 	/** FitMesh: position = (position - from) * scale + to, and the normal divided by scale and normalized again. */
 	void kernel_fit_vertices(vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
-	void kernel_fit_vertices_with(int tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
+	void kernel_fit_vertices_with(int32_t tier, vertex3d* vertices, uint32_t count, vector3 from, vector3 scale, vector3 to);
 
 	/**
 	 * UpdateNormals after the vertices are grouped by position (group[v], groups of them): adds the unit normal of every triangle to the
@@ -69,5 +69,5 @@ namespace blitzllvm::runtime {
 	};
 
 	void kernel_smooth_normals(smooth_normals_job const & job);
-	void kernel_smooth_normals_with(int tier, smooth_normals_job const & job);
+	void kernel_smooth_normals_with(int32_t tier, smooth_normals_job const & job);
 } // namespace blitzllvm::runtime

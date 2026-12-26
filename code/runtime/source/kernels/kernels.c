@@ -29,7 +29,7 @@
 #endif
 
 // The scalar version is the specification.
-static void swap_rb_scalar(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+static void swap_rb_scalar(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	for (size_t i = 0; i < count; i++) {
 		uint8_t r = src[i * 4 + 0];
 		uint8_t g = src[i * 4 + 1];
@@ -45,9 +45,9 @@ static void swap_rb_scalar(uint8_t* dst, const uint8_t* src, size_t count, int k
 #ifdef BB_KERNEL_X86
 BB_TARGET("ssse3")
 
-static void swap_rb_ssse3(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+static void swap_rb_ssse3(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	const __m128i shuffle = _mm_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
-	const __m128i opaque = _mm_set1_epi32((int)0xFF000000u);
+	const __m128i opaque = _mm_set1_epi32((int32_t)0xFF000000u);
 	size_t i = 0;
 	for (; i + 4 <= count; i += 4) {
 		__m128i v = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(src + i * 4)), shuffle);
@@ -61,9 +61,9 @@ static void swap_rb_ssse3(uint8_t* dst, const uint8_t* src, size_t count, int ke
 
 BB_TARGET("avx2")
 
-static void swap_rb_avx2(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+static void swap_rb_avx2(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	const __m256i shuffle = _mm256_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15, 2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
-	const __m256i opaque = _mm256_set1_epi32((int)0xFF000000u);
+	const __m256i opaque = _mm256_set1_epi32((int32_t)0xFF000000u);
 	size_t i = 0;
 	for (; i + 8 <= count; i += 8) {
 		__m256i v = _mm256_shuffle_epi8(_mm256_loadu_si256((const __m256i*)(src + i * 4)), shuffle);
@@ -77,7 +77,7 @@ static void swap_rb_avx2(uint8_t* dst, const uint8_t* src, size_t count, int kee
 #endif
 
 #ifdef BB_KERNEL_ARM
-static void swap_rb_neon(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+static void swap_rb_neon(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	static const uint8_t table[16] = {2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15};
 	const uint8x16_t shuffle = vld1q_u8(table);
 	const uint32x4_t opaque = vdupq_n_u32(0xFF000000u);
@@ -118,12 +118,12 @@ static size_t find_scalar(const char* text, size_t length, const char* find, siz
 
 #if defined(BB_KERNEL_X86) || defined(BB_KERNEL_ARM)
 // The number of zero bits below the lowest set bit of a mask that is not 0.
-static inline unsigned lowest_bit(uint64_t mask) {
-	return (unsigned)__builtin_ctzll(mask);
+static inline uint32_t lowest_bit(uint64_t mask) {
+	return (uint32_t)__builtin_ctzll(mask);
 }
 
 // Whether find is at text, where its first and its last byte were found the same already.
-static inline int find_middle_is(const char* text, const char* find, size_t find_length) {
+static inline int32_t find_middle_is(const char* text, const char* find, size_t find_length) {
 	return (find_length <= 2) || !memcmp(text + 1, find + 1, find_length - 2);
 }
 #endif
@@ -199,7 +199,7 @@ static size_t find_neon(const char* text, size_t length, const char* find, size_
 		// Four bits for each place: the bytes narrowed to their middle.
 		uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(both), 4)), 0);
 		while (mask) {
-			unsigned bit = lowest_bit(mask);
+			uint32_t bit = lowest_bit(mask);
 			size_t at = i + bit / 4;
 			if (find_middle_is(text + at, find, find_length)) {
 				return at;
@@ -214,13 +214,13 @@ static size_t find_neon(const char* text, size_t length, const char* find, size_
 // Upper and Lower of ASCII text: only the letters a to z (A to Z) change, every other byte is copied, like toupper and tolower of the C
 // locale. The answer is whether all bytes were ASCII (below 0x80), so that Upper and Lower learn that in the same pass. The SIMD versions
 // find the letters with one range compare (the bytes minus 'a' are below 26) and add or subtract 32 there.
-static int ascii_case_scalar(char* dst, const char* src, size_t count, int upper) {
-	const unsigned char from = upper ? 'a' : 'A';
-	unsigned char all = 0;
+static int32_t ascii_case_scalar(char* dst, const char* src, size_t count, int32_t upper) {
+	const uint8_t from = upper ? 'a' : 'A';
+	uint8_t all = 0;
 	for (size_t i = 0; i < count; i++) {
-		unsigned char c = (unsigned char)src[i];
+		uint8_t c = (uint8_t)src[i];
 		all |= c;
-		dst[i] = (char)(((unsigned char)(c - from) < 26) ? (upper ? c - 32 : c + 32) : c);
+		dst[i] = (char)(((uint8_t)(c - from) < 26) ? (upper ? c - 32 : c + 32) : c);
 	}
 	return !(all & 0x80);
 }
@@ -229,7 +229,7 @@ static int ascii_case_scalar(char* dst, const char* src, size_t count, int upper
 // 8 bytes in a 64-bit number at once, for the ends that are too short for a vector: a byte has its top bit set in at_least when it is
 // from or more, in past when it is past the last letter (both of its low 7 bits, so that no carry reaches the next byte), and the letters
 // are the ASCII bytes with the first and without the second. Their bit 5 (32) is flipped.
-static inline uint64_t ascii_case_8(uint64_t x, int upper) {
+static inline uint64_t ascii_case_8(uint64_t x, int32_t upper) {
 	const uint64_t ones = 0x0101010101010101ull;
 	const uint64_t low7 = x & (0x7F * ones);
 	const uint64_t at_least = low7 + (uint64_t)(0x80 - (upper ? 'a' : 'A')) * ones;
@@ -240,7 +240,7 @@ static inline uint64_t ascii_case_8(uint64_t x, int upper) {
 
 // The last count bytes (fewer than 16): two 8-byte pieces that may overlap, or one byte at a time below 8. Changing a byte that was
 // changed already in place gives the same byte, so the overlap does no harm.
-static inline int ascii_case_tail(char* dst, const char* src, size_t count, int upper) {
+static inline int32_t ascii_case_tail(char* dst, const char* src, size_t count, int32_t upper) {
 	if (count < 8) {
 		return ascii_case_scalar(dst, src, count, upper);
 	}
@@ -259,7 +259,7 @@ static inline int ascii_case_tail(char* dst, const char* src, size_t count, int 
 #ifdef BB_KERNEL_X86
 // Only SSE2, the version of the lowest tier above the scalar one (see find_sse2). Inlined into the AVX2 version for its end too, where a
 // call would cost short texts more than the work.
-BB_INLINE int ascii_case_sse2_body(char* dst, const char* src, size_t count, int upper) {
+BB_INLINE int32_t ascii_case_sse2_body(char* dst, const char* src, size_t count, int32_t upper) {
 	// Signed compares only: the bytes minus (from + 128) are below -128 + 26 exactly for the letters.
 	const __m128i shift = _mm_set1_epi8((char)((upper ? 'a' : 'A') + 128));
 	const __m128i below = _mm_set1_epi8((char)(-128 + 26));
@@ -275,13 +275,13 @@ BB_INLINE int ascii_case_sse2_body(char* dst, const char* src, size_t count, int
 	return ascii_case_tail(dst + i, src + i, count - i, upper) & !_mm_movemask_epi8(all);
 }
 
-static int ascii_case_sse2(char* dst, const char* src, size_t count, int upper) {
+static int32_t ascii_case_sse2(char* dst, const char* src, size_t count, int32_t upper) {
 	return ascii_case_sse2_body(dst, src, count, upper);
 }
 
 BB_TARGET("avx2")
 
-static int ascii_case_avx2(char* dst, const char* src, size_t count, int upper) {
+static int32_t ascii_case_avx2(char* dst, const char* src, size_t count, int32_t upper) {
 	const __m256i shift = _mm256_set1_epi8((char)((upper ? 'a' : 'A') + 128));
 	const __m256i below = _mm256_set1_epi8((char)(-128 + 26));
 	const __m256i step = _mm256_set1_epi8(upper ? -32 : 32);
@@ -298,7 +298,7 @@ static int ascii_case_avx2(char* dst, const char* src, size_t count, int upper) 
 #endif
 
 #ifdef BB_KERNEL_ARM
-static int ascii_case_neon(char* dst, const char* src, size_t count, int upper) {
+static int32_t ascii_case_neon(char* dst, const char* src, size_t count, int32_t upper) {
 	const uint8x16_t from = vdupq_n_u8(upper ? 'a' : 'A');
 	const uint8x16_t span = vdupq_n_u8(26);
 	const uint8x16_t step = vdupq_n_u8(upper ? (uint8_t)-32 : 32);
@@ -314,14 +314,14 @@ static int ascii_case_neon(char* dst, const char* src, size_t count, int upper) 
 }
 #endif
 
-typedef void (*swap_rb_fn)(uint8_t*, const uint8_t*, size_t, int);
+typedef void (*swap_rb_fn)(uint8_t*, const uint8_t*, size_t, int32_t);
 
 uint32_t bb_kernel_tiers(void) {
 	uint32_t tiers = 1u << BB_KERNEL_SCALAR;
 #ifdef BB_KERNEL_X86
 	// Each tier needs the ones below it, so that a kernel can fall back to the next lower version it has.
 	static const struct {
-		int tier;
+		int32_t tier;
 		uint64_t features;
 	} x86[] = {
 		{ BB_KERNEL_SSSE3,                                                             BB_CPU_SSE3 | BB_CPU_SSSE3},
@@ -346,7 +346,7 @@ uint32_t bb_kernel_tiers(void) {
 	return tiers;
 }
 
-static swap_rb_fn swap_rb_for(int tier) {
+static swap_rb_fn swap_rb_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSSE3:
@@ -363,12 +363,12 @@ static swap_rb_fn swap_rb_for(int tier) {
 	}
 }
 
-const char* bb_kernel_tier_name(int tier) {
+const char* bb_kernel_tier_name(int32_t tier) {
 	static const char* const names[BB_KERNEL_TIERS] = {"scalar", "ssse3", "sse4.1", "avx", "avx2", "avx512", "neon"};
 	return (tier >= 0 && tier < BB_KERNEL_TIERS) ? names[tier] : "?";
 }
 
-int bb_kernel_resolve(uint32_t made, int tier) {
+int32_t bb_kernel_resolve(uint32_t made, int32_t tier) {
 	uint32_t allowed = made | 1u;
 	if (tier < 0) {
 		allowed &= bb_kernel_tiers();
@@ -384,7 +384,7 @@ int bb_kernel_resolve(uint32_t made, int tier) {
 
 #define SWAP_RB_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSSE3) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
 
-void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	// Picked on the first call. Two threads that pick at once pick the same function, so the race is harmless.
 	static swap_rb_fn chosen = NULL;
 	swap_rb_fn fn = chosen;
@@ -395,7 +395,7 @@ void bb_kernel_swap_rb(uint8_t* dst, const uint8_t* src, size_t count, int keep_
 	fn(dst, src, count, keep_alpha);
 }
 
-void bb_kernel_swap_rb_with(int tier, uint8_t* dst, const uint8_t* src, size_t count, int keep_alpha) {
+void bb_kernel_swap_rb_with(int32_t tier, uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 	swap_rb_for(bb_kernel_resolve(SWAP_RB_MADE, tier))(dst, src, count, keep_alpha);
 }
 
@@ -403,7 +403,7 @@ typedef size_t (*find_fn)(const char*, size_t, const char*, size_t);
 
 #define FIND_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSSE3) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
 
-static find_fn find_for(int tier) {
+static find_fn find_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSSE3:
@@ -430,15 +430,15 @@ size_t bb_kernel_find(const char* text, size_t length, const char* find, size_t 
 	return fn(text, length, find, find_length);
 }
 
-size_t bb_kernel_find_with(int tier, const char* text, size_t length, const char* find, size_t find_length) {
+size_t bb_kernel_find_with(int32_t tier, const char* text, size_t length, const char* find, size_t find_length) {
 	return find_for(bb_kernel_resolve(FIND_MADE, tier))(text, length, find, find_length);
 }
 
-typedef int (*ascii_case_fn)(char*, const char*, size_t, int);
+typedef int32_t (*ascii_case_fn)(char*, const char*, size_t, int32_t);
 
 #define ASCII_CASE_MADE ((1u << BB_KERNEL_SCALAR) | (1u << BB_KERNEL_SSSE3) | (1u << BB_KERNEL_AVX2) | (1u << BB_KERNEL_NEON))
 
-static ascii_case_fn ascii_case_for(int tier) {
+static ascii_case_fn ascii_case_for(int32_t tier) {
 	switch (tier) {
 #ifdef BB_KERNEL_X86
 	case BB_KERNEL_SSSE3:
@@ -455,7 +455,7 @@ static ascii_case_fn ascii_case_for(int tier) {
 	}
 }
 
-int bb_kernel_ascii_case(char* dst, const char* src, size_t count, int upper) {
+int32_t bb_kernel_ascii_case(char* dst, const char* src, size_t count, int32_t upper) {
 	static ascii_case_fn chosen = NULL;
 	ascii_case_fn fn = chosen;
 	if (!fn) {
@@ -465,6 +465,6 @@ int bb_kernel_ascii_case(char* dst, const char* src, size_t count, int upper) {
 	return fn(dst, src, count, upper);
 }
 
-int bb_kernel_ascii_case_with(int tier, char* dst, const char* src, size_t count, int upper) {
+int32_t bb_kernel_ascii_case_with(int32_t tier, char* dst, const char* src, size_t count, int32_t upper) {
 	return ascii_case_for(bb_kernel_resolve(ASCII_CASE_MADE, tier))(dst, src, count, upper);
 }
