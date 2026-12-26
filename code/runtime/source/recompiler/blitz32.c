@@ -11,7 +11,7 @@
 #include <string.h>
 
 #if defined(_WIN32)
-__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
+__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
 #else
 	#include <sys/mman.h>
 #endif
