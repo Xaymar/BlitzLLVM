@@ -126,10 +126,10 @@ namespace blitzllvm::runtime::gui {
 
 		T* find(int32_t handle) const {
 			int32_t index = handle - Base - 1;
-			if ((index < 0) || (uint32_t(index) >= slots.size) || !slots[uint32_t(index)]->used) {
+			if ((index < 0) || (static_cast<uint32_t>(index) >= slots.size) || !slots[static_cast<uint32_t>(index)]->used) {
 				return nullptr;
 			}
-			return slots[uint32_t(index)];
+			return slots[static_cast<uint32_t>(index)];
 		}
 
 		// Makes one that is as new. held says whether something still refers to the handle of a freed one, which then has to wait.
@@ -137,7 +137,7 @@ namespace blitzllvm::runtime::gui {
 		T* add(int32_t* handle, Held const & held) {
 			uint32_t previous = 0;
 			for (uint32_t at = first_free; at; at = slots[at - 1]->next_free) {
-				if (held(int32_t(at) + Base)) {
+				if (held(static_cast<int32_t>(at) + Base)) {
 					previous = at;
 					continue;
 				}
@@ -150,7 +150,7 @@ namespace blitzllvm::runtime::gui {
 				item->~T();
 				new (item) T();
 				item->used = true;
-				*handle = int32_t(at) + Base;
+				*handle = static_cast<int32_t>(at) + Base;
 				return item;
 			}
 			if (slots.size >= max_handles) {
@@ -165,7 +165,7 @@ namespace blitzllvm::runtime::gui {
 
 		// The item has let go of all that it had.
 		void remove(int32_t handle) {
-			uint32_t at = uint32_t(handle - Base);
+			uint32_t at = static_cast<uint32_t>(handle - Base);
 			slots[at - 1]->used = false;
 			slots[at - 1]->next_free = 0;
 			(last_free ? slots[last_free - 1]->next_free : first_free) = at;

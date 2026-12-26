@@ -47,7 +47,7 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	static void check_index(gadget* g, int32_t index, int32_t extra) {
-		if ((index < 0) || (index >= int32_t(g->items.size) + extra)) {
+		if ((index < 0) || (index >= static_cast<int32_t>(g->items.size) + extra)) {
 			gui_error("Gadget item list index out of range");
 		}
 	}
@@ -306,16 +306,16 @@ extern "C" {
 
 	void bb_enable_tool_bar_item(int32_t handle, int32_t index) {
 		gadget* g = need_kind(handle, K_TOOLBAR, "EnableToolBarItem");
-		if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
-			g->tool_enabled[uint32_t(index)] = 1;
+		if ((index >= 0) && (static_cast<uint32_t>(index) < g->tool_enabled.size)) {
+			g->tool_enabled[static_cast<uint32_t>(index)] = 1;
 			dirty();
 		}
 	}
 
 	void bb_disable_tool_bar_item(int32_t handle, int32_t index) {
 		gadget* g = need_kind(handle, K_TOOLBAR, "DisableToolBarItem");
-		if ((index >= 0) && (uint32_t(index) < g->tool_enabled.size)) {
-			g->tool_enabled[uint32_t(index)] = 0;
+		if ((index >= 0) && (static_cast<uint32_t>(index) < g->tool_enabled.size)) {
+			g->tool_enabled[static_cast<uint32_t>(index)] = 0;
 			dirty();
 		}
 	}
@@ -345,22 +345,22 @@ extern "C" {
 		item.text = copy_string(text);
 		item.icon = has_icons(*g) ? icon : -1;
 		g->items.push(item);
-		for (int32_t k = int32_t(g->items.size) - 1; k > index; k--) {
-			g->items[uint32_t(k)] = g->items[uint32_t(k - 1)];
+		for (int32_t k = static_cast<int32_t>(g->items.size) - 1; k > index; k--) {
+			g->items[static_cast<uint32_t>(k)] = g->items[static_cast<uint32_t>(k - 1)];
 		}
-		g->items[uint32_t(index)] = item;
+		g->items[static_cast<uint32_t>(index)] = item;
 	}
 
 	void bb_add_gadget_item(int32_t handle, const char* text, int32_t select, int32_t icon) {
 		gadget* g = need_gadget(handle, "AddGadgetItem");
 		need_list(g, "AddGadgetItem");
-		insert_item(g, int32_t(g->items.size), text, icon);
+		insert_item(g, static_cast<int32_t>(g->items.size), text, icon);
 		// The first tab is the one that is shown.
 		if ((g->kind == K_TABBER) && (g->items.size == 1)) {
 			g->selected = 0;
 		}
 		if (select) {
-			select_item(handle, int32_t(g->items.size) - 1, false);
+			select_item(handle, static_cast<int32_t>(g->items.size) - 1, false);
 		}
 		dirty();
 	}
@@ -382,8 +382,8 @@ extern "C" {
 		gadget* g = need_gadget(handle, "ModifyGadgetItem");
 		need_list(g, "ModifyGadgetItem");
 		check_index(g, index, 0);
-		set_string(g->items[uint32_t(index)].text, text);
-		g->items[uint32_t(index)].icon = has_icons(*g) ? icon : -1;
+		set_string(g->items[static_cast<uint32_t>(index)].text, text);
+		g->items[static_cast<uint32_t>(index)].icon = has_icons(*g) ? icon : -1;
 		dirty();
 	}
 
@@ -391,8 +391,8 @@ extern "C" {
 		gadget* g = need_gadget(handle, "RemoveGadgetItem");
 		need_list(g, "RemoveGadgetItem");
 		check_index(g, index, 0);
-		bb_free(g->items[uint32_t(index)].text);
-		for (uint32_t k = uint32_t(index) + 1; k < g->items.size; k++) {
+		bb_free(g->items[static_cast<uint32_t>(index)].text);
+		for (uint32_t k = static_cast<uint32_t>(index) + 1; k < g->items.size; k++) {
 			g->items[k - 1] = g->items[k];
 		}
 		g->items.size--;
@@ -400,7 +400,7 @@ extern "C" {
 			if (!g->items.size) {
 				g->selected = -1;
 			} else if (g->selected == index) {
-				g->selected = index >= int32_t(g->items.size) ? int32_t(g->items.size) - 1 : index;
+				g->selected = index >= static_cast<int32_t>(g->items.size) ? static_cast<int32_t>(g->items.size) - 1 : index;
 			} else if (g->selected > index) {
 				g->selected--;
 			}
@@ -428,13 +428,13 @@ extern "C" {
 		gadget* g = need_gadget(handle, "GadgetItemText");
 		need_list(g, "GadgetItemText");
 		check_index(g, index, 0);
-		return string_result(g->items[uint32_t(index)].text);
+		return string_result(g->items[static_cast<uint32_t>(index)].text);
 	}
 
 	int32_t bb_count_gadget_items(int32_t handle) {
 		gadget* g = need_gadget(handle, "CountGadgetItems");
 		need_list(g, "CountGadgetItems");
-		return int32_t(g->items.size);
+		return static_cast<int32_t>(g->items.size);
 	}
 
 	int32_t bb_selected_gadget_item(int32_t handle) {
@@ -471,7 +471,7 @@ extern "C" {
 		}
 
 		static void html_show(html_state& view) {
-			std::string shown = view.position >= 0 ? view.history[size_t(view.position)] : std::string();
+			std::string shown = view.position >= 0 ? view.history[static_cast<size_t>(view.position)] : std::string();
 			blitzllvm::runtime::gui::set_string(blitzllvm::runtime::gui::gadget_of(view.handle)->text, ("HtmlView is not supported. " + shown).c_str());
 		}
 	} // namespace blitzllvm::runtime::gui::widgets
@@ -494,9 +494,9 @@ extern "C" {
 
 	void bb_html_view_go(int32_t handle, const char* url) {
 		html_state& view = html_of(handle, "HtmlViewGo");
-		view.history.resize(size_t(view.position + 1));
+		view.history.resize(static_cast<size_t>(view.position + 1));
 		view.history.push_back(url ? url : "");
-		view.position = int32_t(view.history.size()) - 1;
+		view.position = static_cast<int32_t>(view.history.size()) - 1;
 		html_show(view);
 		blitzllvm::runtime::gui::post_to(blitzllvm::runtime::gui::event_gadget_action, handle, 0); // 0: the page is loaded.
 	}
@@ -516,7 +516,7 @@ extern "C" {
 
 	void bb_html_view_forward(int32_t handle) {
 		html_state& view = html_of(handle, "HtmlViewForward");
-		if (view.position + 1 < int32_t(view.history.size())) {
+		if (view.position + 1 < static_cast<int32_t>(view.history.size())) {
 			view.position++;
 			html_show(view);
 		}
@@ -529,7 +529,7 @@ extern "C" {
 
 	const char* bb_html_view_current_url(int32_t handle) {
 		html_state& view = html_of(handle, "HtmlViewCurrentURL");
-		return blitzllvm::runtime::gui::string_result(view.position >= 0 ? view.history[size_t(view.position)].c_str() : "");
+		return blitzllvm::runtime::gui::string_result(view.position >= 0 ? view.history[static_cast<size_t>(view.position)].c_str() : "");
 	}
 
 	const char* bb_html_view_event_url(int32_t handle) {
