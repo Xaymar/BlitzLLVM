@@ -54,7 +54,7 @@ HEAD = """// The entry points for typed entity handles (modern) of the entity co
 // error for Null or a freed one) and gives back a handle for an entity it gives. Made by tools/entity_entries.py from
 // code/frontend/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
 #include <stdint.h>
-#include "core/handles.h"
+#include "core/handles.hpp"
 
 extern "C" {
 	int32_t bb_entity_need(bb_handle_header* handle, const char* what);

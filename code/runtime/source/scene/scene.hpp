@@ -20,9 +20,9 @@
 #include <string.h>
 #include <type_traits>
 #include <vector>
-#include "core/half.h"
-#include "core/handles.h"
-#include "core/memory.h"
+#include "core/half.hpp"
+#include "core/handles.hpp"
+#include "core/memory.hpp"
 #include "math/int_vector.hpp"
 #include "math/matrix.hpp"
 #include "math/quaternion.hpp"
@@ -130,7 +130,7 @@ namespace blitzllvm::runtime {
 	struct anim_node;
 	struct blend_shape_state;
 
-	// Half precision floats (core/half.h), which is how vertex colors are kept and sent to the GPU.
+	// Half precision floats (core/half.hpp), which is how vertex colors are kept and sent to the GPU.
 	constexpr uint16_t half_one = 0x3C00;
 
 	// Normals are kept in 32 bits, octahedral (Cigolle et al. 2014, "A Survey of Efficient Representations for Independent Unit Vectors"):
@@ -954,7 +954,7 @@ namespace blitzllvm::runtime {
 	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
 	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
 	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the type INVALID.
-	// Behind the entity the slot has the header of the handle that modern programs hold (typed handles, core/handles.h): its address is
+	// Behind the entity the slot has the header of the handle that modern programs hold (typed handles, core/handles.hpp): its address is
 	// the handle, and it counts the variables that hold it, so that a freed slot is not given to a new entity while one still does.
 	// Commands find the entity from it by a constant offset, and only read the header when a holder changes or the entity is freed,
 	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.

@@ -286,7 +286,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 	} else if (key == "samplerandom") {
 		// SampleRandom(random, from, to): a number from a generator of CreateRandom, of the type that the suffix of the call names
 		// (% Int, # Float, :Double), or without one of the type of the bounds, as for an operator. Without bounds it is a Float or
-		// Double from 0 up to 1. It calls bb_random_int, bb_random_float or bb_random_double (core/random_generators.c).
+		// Double from 0 up to 1. It calls bb_random_int, bb_random_float or bb_random_double (core/random_generators.cpp).
 		if (args == 2) {
 			throw err(node->where, "SampleRandom needs both bounds, from and to, or neither.");
 		}
@@ -506,7 +506,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(
 		}
 	}
 	// With typed handles the commands that take or give handles have their own entry points, which take and give the handles
-	// themselves: the name with _p behind it (see core/handles.h of the runtime, and BB_ENTITY_COMMAND for the entities).
+	// themselves: the name with _p behind it (see core/handles.hpp of the runtime, and BB_ENTITY_COMMAND for the entities).
 	bool pointers = false;
 	for (int32_t idx = -1; typed_handles && entry->handles && (idx < int32_t(total)); idx++) {
 		pointers |= !handle_of(idx).empty();

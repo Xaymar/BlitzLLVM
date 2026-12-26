@@ -31,9 +31,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "core/mapped_file.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/mapped_file.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "models/internal.hpp"
 
 using namespace blitzllvm::runtime;

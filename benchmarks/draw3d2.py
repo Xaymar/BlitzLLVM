@@ -14,7 +14,7 @@ is 2 windows and 30 frames for a look whether it works. -d builds without optimi
 The drawing (Clear3D and the Draw3D2 calls) is update_ms; the rest of ms/frame is RenderWorld and Flip.
 
 Draw3D2 is tests/draw3d2/userlibs/Draw3D2.bb, and it calls two functions of user32.dll (tests/draw3d2/userlibs/draw3d2.decls). Where
-there is no user32.dll, tests/draw3d2/shim/user32_shim.c is built with $CC (or cc) next to the program instead.
+there is no user32.dll, tests/draw3d2/shim/user32_shim.cpp is built with $CC (or cc) next to the program instead.
 
 The original Blitz3D works too, so that its speed can be compared: --blitzcc C:\\Blitz3D\\bin\\blitzcc.exe (BLITZPATH is set to the
 folder with bin\\ in it unless it is set). It needs draw3d2.decls copied into its userlibs folder. It has no -O3 and no --profile,
@@ -39,8 +39,8 @@ def build_shim(directory):
     target = os.path.join(directory, "libuser32.dylib" if platform.system() == "Darwin" else "libuser32.so")
     compiler = os.environ.get("CC") or shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
     if not compiler:
-        sys.exit("Draw3D2 needs user32.dll, and there is no C compiler to build its stand-in (tests/draw3d2/shim/user32_shim.c). Set CC.")
-    subprocess.run([compiler, "-shared", "-fPIC", "-O2", "-o", target, os.path.join(DRAW3D2, "shim", "user32_shim.c")], check=True)
+        sys.exit("Draw3D2 needs user32.dll, and there is no C compiler to build its stand-in (tests/draw3d2/shim/user32_shim.cpp). Set CC.")
+    subprocess.run([compiler, "-shared", "-fPIC", "-O2", "-o", target, os.path.join(DRAW3D2, "shim", "user32_shim.cpp")], check=True)
     return target
 
 

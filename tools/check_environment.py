@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that the environment variables of BlitzLLVM follow one scheme (see the wiki page Environment-Variables):
 
-* the runtime reads them only through bb_env* (core/environment.c), with names that start with BLITZLLVM_;
+* the runtime reads them only through bb_env* (core/environment.cpp), with names that start with BLITZLLVM_;
 * every BLITZLLVM_ name that the runtime or the compiler reads is listed on the wiki page;
 * the runtime names BLITZLLVM_TEST_ variables only inside #if defined(BB_TEST_HOOKS), in sources that code/runtime/CMakeLists.txt
   lists in BLITZRT_TEST_HOOK_SOURCES, so that the hooks of the tests are only in the runtime of the tests (blitzrt_test);
@@ -39,7 +39,7 @@ for directory in ("code/runtime/source", "code/frontend/source", "code/compiler/
                     problems.append("%s: %s reads %s, which does not start with BLITZLLVM_" % (path, function, variable))
                 read_names.add(variable)
             elif variable.startswith("BLITZ_") or variable.startswith("BLITZLLVM_"):
-                if path != "code/runtime/source/core/environment.c" and not variable.startswith("BLITZLLVM_") or directory == "code/runtime/source":
+                if path != "code/runtime/source/core/environment.cpp" and not variable.startswith("BLITZLLVM_") or directory == "code/runtime/source":
                     problems.append("%s: reads %s with %s; use bb_env* so the switch rules apply" % (path, variable, function))
                 if variable.startswith("BLITZLLVM_"):
                     read_names.add(variable)
@@ -74,7 +74,7 @@ for name in sorted(hook_sources):
     if not os.path.exists(os.path.join(root, "code/runtime/source", name)):
         problems.append("BLITZRT_TEST_HOOK_SOURCES lists %s, which does not exist" % name)
 
-# Compatibility mode is a define of the compiler (core/compatibility.h), so only the sources that the runtime compiles for both modes can
+# Compatibility mode is a define of the compiler (core/compatibility.hpp), so only the sources that the runtime compiles for both modes can
 # ask about it, and no header, which others include too.
 compatibility_list = re.search(r"set\(BLITZRT_COMPATIBILITY_SOURCES(.*?)\)", cmake, re.S)
 compatibility_sources = set(re.findall(r'"source/([^"]+)"', compatibility_list.group(1))) if compatibility_list else set()
@@ -82,7 +82,7 @@ if not compatibility_list:
     problems.append("code/runtime/CMakeLists.txt has no BLITZRT_COMPATIBILITY_SOURCES")
 for path in sources("code/runtime/source", (".c", ".cpp", ".h", ".hpp", ".inc")):
     name = path[len("code/runtime/source/"):]
-    if name == "core/compatibility.h":
+    if name == "core/compatibility.hpp":
         continue
     code = re.sub(r"//[^\n]*|/\*.*?\*/", "", read(path), flags=re.S)
     uses_mode = re.search(r"\b(BB_COMPATIBILITY|BLITZLLVM_COMPATIBILITY)\b", code) is not None
@@ -92,8 +92,8 @@ for path in sources("code/runtime/source", (".c", ".cpp", ".h", ".hpp", ".inc"))
         problems.append("%s asks about compatibility mode but is not in BLITZRT_COMPATIBILITY_SOURCES of code/runtime/CMakeLists.txt" % path)
     if not uses_mode and name in compatibility_sources:
         problems.append("%s is in BLITZRT_COMPATIBILITY_SOURCES but does not ask about the mode: it would be compiled twice for nothing" % path)
-    if "BB_COMPATIBILITY" in code and '#include "core/compatibility.h"' not in code:
-        problems.append("%s uses BB_COMPATIBILITY without including core/compatibility.h" % path)
+    if "BB_COMPATIBILITY" in code and '#include "core/compatibility.hpp"' not in code:
+        problems.append("%s uses BB_COMPATIBILITY without including core/compatibility.hpp" % path)
 for name in sorted(compatibility_sources):
     if not os.path.exists(os.path.join(root, "code/runtime/source", name)):
         problems.append("BLITZRT_COMPATIBILITY_SOURCES lists %s, which does not exist" % name)

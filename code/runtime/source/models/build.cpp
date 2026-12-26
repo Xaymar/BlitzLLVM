@@ -16,12 +16,12 @@
 
 #include "models/build.hpp"
 #include <algorithm>
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "models/gltf.hpp"
 #include "scene/blend_shapes.hpp"
-#include "system/names.h"
+#include "system/names.hpp"
 
 using namespace blitzllvm::runtime::anim;
 

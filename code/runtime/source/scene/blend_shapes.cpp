@@ -14,7 +14,7 @@
 #include "scene/blend_shapes.hpp"
 #include <algorithm>
 #include <cmath>
-#include "core/internal.h"
+#include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 

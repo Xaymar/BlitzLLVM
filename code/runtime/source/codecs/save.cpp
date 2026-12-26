@@ -24,7 +24,7 @@
 #define STBIW_ZLIB_COMPRESS(data, length, out_length, level) blitzllvm::runtime::gfx::zlib_compress(data, length, out_length, level)
 // zlib_compress returns memory of bb_malloc, and stb_image_write frees it with STBIW_FREE. Where malloc and free are not replaced (everything
 // but glibc) the default free() would be handed a block that it never allocated, which corrupts the heap.
-#include "core/memory.h"
+#include "core/memory.hpp"
 #define STBIW_MALLOC(size) bb_malloc(size)
 #define STBIW_REALLOC(ptr, size) bb_realloc(ptr, size)
 #define STBIW_FREE(ptr) bb_free(ptr)
@@ -34,10 +34,10 @@
 #include <mutex>
 #include <set>
 #include <stb_image_write.h>
-#include "core/environment.h"
-#include "core/handle_check.h"
-#include "core/mapped_file.h"
-#include "files/path.h"
+#include "core/environment.hpp"
+#include "core/handle_check.hpp"
+#include "core/mapped_file.hpp"
+#include "files/path.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -640,7 +640,7 @@ namespace blitzllvm::runtime::gfx {
 			error = "the picture could not be encoded";
 			return false;
 		}
-		// The encoded picture has its size now, so it is written through a mapping (see core/mapped_file.h).
+		// The encoded picture has its size now, so it is written through a mapping (see core/mapped_file.hpp).
 		if (!bb_write_whole_file(native_path.c_str(), out.data(), out.size())) {
 			error = "the file could not be written";
 			return false;

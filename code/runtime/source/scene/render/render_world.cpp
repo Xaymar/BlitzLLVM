@@ -27,9 +27,9 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
-#include "core/compatibility.h"
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 extern "C" int32_t bb_is_debug(void);

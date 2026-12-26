@@ -22,11 +22,11 @@
 // corners of each triangle change places. The pictures of glTF start at the top, as those of Blitz3D do.
 
 #include "models/gltf.hpp"
-#include "core/mapped_file.h"
-#include "core/memory.h"
-#include "files/path.h"
+#include "core/mapped_file.hpp"
+#include "core/memory.hpp"
+#include "files/path.hpp"
 #include "models/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 #define CGLTF_IMPLEMENTATION
 #include <algorithm>
@@ -53,7 +53,7 @@ namespace blitzllvm::runtime::models {
 		////////////////////////////////////////////////////////////////////////////
 		// Reading the file with cgltf
 		////////////////////////////////////////////////////////////////////////////
-		// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see core/mapped_file.h). cgltf only gives the
+		// The files cgltf reads (the .gltf and its .bin buffers) are mapped where they can be (see core/mapped_file.hpp). cgltf only gives the
 		// bytes back to release_file, and not always with the size of the file, so what each one is is kept here. Models are loaded on
 		// loader threads as well, hence the lock.
 		static std::mutex open_files_lock;
@@ -108,7 +108,7 @@ namespace blitzllvm::runtime::models {
 			return options;
 		}
 
-		// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text/cp1252.h).
+		// glTF names the files next to it in UTF-8 (percent-encoded where needed), a program names files in its code page (see text/cp1252.hpp).
 		// The name a glTF file gives, as the program would write it, so that it joins the path of the program to it.
 		static std::string program_name_of_uri(const char* uri) {
 			std::string decoded = uri;

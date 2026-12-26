@@ -14,9 +14,9 @@
 // Command buffers and the list of operations that 2D drawing and 3D scenes are recorded into.
 
 #include <utility>
-#include "core/affinity.h"
-#include "core/environment.h"
-#include "core/memory.h"
+#include "core/affinity.hpp"
+#include "core/environment.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

@@ -14,10 +14,10 @@
 // Keyboard, mouse and the window events that SDL gives us.
 
 #include <algorithm>
-#include "core/compatibility.h"
-#include "core/environment.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 

@@ -26,7 +26,7 @@ namespace blitzllvm::tools::recompiler {
 
 		static constexpr uint32_t IMG = 0x10000; // BB32_IMAGE_BASE of the runtime
 
-		// The functions that the original compiler expects from its runtime, and the ones of recompiler/blitz32.h that take their place.
+		// The functions that the original compiler expects from its runtime, and the ones of recompiler/blitz32.hpp that take their place.
 		// sig: the return type, then the arguments: v nothing, i Int32, f Float32.
 		struct support_fn {
 			char const * symbol;

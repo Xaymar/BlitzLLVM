@@ -14,8 +14,8 @@
 // picking the eight that light each draw.
 
 #include <algorithm>
-#include "core/compatibility.h"
-#include "core/environment.h"
+#include "core/compatibility.hpp"
+#include "core/environment.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

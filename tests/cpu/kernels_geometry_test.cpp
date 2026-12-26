@@ -17,7 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "kernels/kernels.h"
+#include "kernels/functions.hpp"
 #include "kernels/mesh_geometry.hpp"
 
 extern "C" int32_t bb_is_debug(void) {

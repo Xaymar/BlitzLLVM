@@ -39,7 +39,7 @@ Print Char(8364)                        ; €
 
 The mode is decided when the runtime is compiled, never while the program runs: a program in compatibility mode gets a
 runtime that was compiled with `BLITZLLVM_COMPATIBILITY` (see "How the runtime is built for this mode" in
-[Compatibility-Mode.md](Compatibility-Mode.md)), where the constant `BB_COMPATIBILITY` (`core/compatibility.h`) is 1. The
+[Compatibility-Mode.md](Compatibility-Mode.md)), where the constant `BB_COMPATIBILITY` (`core/compatibility.hpp`) is 1. The
 string commands, names, the keyboard, text fields and drawing all check that.
 
 The compiler picks the literal bytes itself: it keeps both the UTF-8 and the Windows-1252 form of every literal and writes
@@ -55,7 +55,7 @@ first byte and `Chr(0 to 255)` a string of that one byte, so taking a string apa
 last byte, gives the UTF-8 of that code point. `Replace`, `String` and `Trim` work the same on bytes and on characters.
 
 `Upper` and `Lower` use the simple case mappings of utf8proc (third_party/utf8proc, compiled into the runtime from
-`text/unicode.c`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
+`text/unicode.cpp`): one character for one, so `ß` becomes `ẞ`. They are the same in every language; language-specific rules
 (Turkish dotted and dotless i) are not part of this design. A byte that is not part of valid UTF-8 stays as it is. In
 compatibility mode they change ASCII only, like the original.
 

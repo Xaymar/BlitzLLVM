@@ -24,7 +24,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/dependencies.cmake")
 add_library(blitzrt_objects OBJECT)
 add_library(blitzrt STATIC)
 add_library(blitzrt_test STATIC)
-# Compatibility mode (--compatibility) is decided when the runtime is compiled: BLITZLLVM_COMPATIBILITY, see core/compatibility.h. The
+# Compatibility mode (--compatibility) is decided when the runtime is compiled: BLITZLLVM_COMPATIBILITY, see core/compatibility.hpp. The
 # sources that differ in it are compiled a second time with the define into blitzrt_compatibility, which blitzcc links ahead of blitzrt for
 # such a program: the linker takes their code from there, and everything else from blitzrt. blitzrt_compatibility_test is the same for
 # blitzrt_test. A source that uses BB_COMPATIBILITY or BLITZLLVM_COMPATIBILITY has to be listed here (tools/check_environment.py checks it).
@@ -35,9 +35,9 @@ foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	init_project(${_TARGET})
 endforeach()
 set(BLITZRT_TEST_HOOK_SOURCES
-	"source/core/environment.c"
-	"source/core/mapped_file.c"
-	"source/system/process.c"
+	"source/core/environment.cpp"
+	"source/core/mapped_file.cpp"
+	"source/system/process.cpp"
 	"source/graphics/hdr.cpp"
 	"source/graphics/gamma.cpp"
 	"source/input/keyboard_mouse.cpp"
@@ -50,11 +50,11 @@ set(BLITZRT_TEST_HOOK_SOURCES
 	"source/graphics/streaming.cpp"
 	"source/collision/physics.cpp"
 	"source/collision/pick_physics.cpp"
-	"source/core/cpu.c"
+	"source/core/cpu.cpp"
 	"source/system/window_thread.cpp"
-	"source/network/multiplayer.c"
-	"source/text/cp1252.c"
-	"source/core/affinity.c"
+	"source/network/multiplayer.cpp"
+	"source/text/cp1252.cpp"
+	"source/core/affinity.cpp"
 	"source/system/system.cpp"
 	"source/gui/dialogs.cpp"
 )
@@ -63,10 +63,10 @@ foreach(_TARGET IN ITEMS blitzrt blitzrt_test)
 endforeach()
 target_compile_definitions(blitzrt_test PRIVATE BB_TEST_HOOKS)
 set(BLITZRT_COMPATIBILITY_SOURCES
-	"source/audio/sound.c"
-	"source/core/runtime_system.c"
-	"source/core/strings.c"
-	"source/files/files.c"
+	"source/audio/sound.cpp"
+	"source/core/runtime_system.cpp"
+	"source/core/strings.cpp"
+	"source/files/files.cpp"
 	"source/graphics/resources.cpp"
 	"source/gui/input.cpp"
 	"source/input/keyboard_mouse.cpp"
@@ -75,7 +75,7 @@ set(BLITZRT_COMPATIBILITY_SOURCES
 	"source/scene/render/draw.cpp"
 	"source/scene/render/lights.cpp"
 	"source/scene/render/render_world.cpp"
-	"source/text/cp1252.c"
+	"source/text/cp1252.cpp"
 )
 foreach(_TARGET IN ITEMS blitzrt_compatibility blitzrt_compatibility_test)
 	target_sources(${_TARGET} PRIVATE ${BLITZRT_COMPATIBILITY_SOURCES})
@@ -100,7 +100,7 @@ function(blitzrt_include_directories)
 	endforeach()
 endfunction()
 
-# The allocator (core/memory.cpp) always replaces operator new/delete. On Linux with glibc it also replaces malloc and free (core/memory_interpose.c),
+# The allocator (core/memory.cpp) always replaces operator new/delete. On Linux with glibc it also replaces malloc and free (core/memory_interpose.cpp),
 # which puts the libraries a program loads on it too; elsewhere SDL is pointed at it with SDL_SetMemoryFunctions. The runtime's own sources call
 # bb_malloc, bb_free and so on directly.
 include(CheckSymbolExists)
@@ -113,51 +113,52 @@ option(BLITZ_REPLACE_MALLOC "Replace malloc and free of programs with the runtim
 option(BLITZ_CUSTOM_ALLOCATOR "Use the runtime's own allocator at all (OFF is for comparing it with the system's)" ON)
 
 target_sources(blitzrt_objects PRIVATE
-	"source/core/compatibility.h"
-	"source/core/memory.h"
-	"source/core/environment.h"
-	"source/core/runtime.c"
-	"source/core/affinity.h"
-	"source/core/objects.c"
-	"source/core/handles.c"
-	"source/core/handles.h"
-	"source/recompiler/blitz32.c"
-	"source/recompiler/blitz32.h"
-	"source/core/strings.c"
-	"source/core/runtime_system.c"
-	"source/system/timers.c"
-	"source/core/random_generators.c"
-	"source/text/cp1252.h"
-	"source/text/unicode.c"
-	"source/core/internal.h"
-	"source/core/handle_check.h"
-	"source/files/files.c"
-	"source/core/mapped_file.h"
-	"source/files/filesystem.c"
-	"source/system/names.h"
-	"source/system/names.c"
-	"source/core/banks.c"
+	"source/core/compatibility.hpp"
+	"source/core/memory.hpp"
+	"source/core/environment.hpp"
+	"source/core/runtime.cpp"
+	"source/core/affinity.hpp"
+	"source/core/objects.cpp"
+	"source/core/handles.cpp"
+	"source/core/handles.hpp"
+	"source/recompiler/blitz32.cpp"
+	"source/recompiler/blitz32.hpp"
+	"source/core/strings.cpp"
+	"source/core/runtime_system.cpp"
+	"source/system/timers.cpp"
+	"source/core/random_generators.cpp"
+	"source/text/cp1252.hpp"
+	"source/text/unicode.cpp"
+	"source/text/utf8proc_source.c"
+	"source/core/internal.hpp"
+	"source/core/handle_check.hpp"
+	"source/files/files.cpp"
+	"source/core/mapped_file.hpp"
+	"source/files/filesystem.cpp"
+	"source/system/names.hpp"
+	"source/system/names.cpp"
+	"source/core/banks.cpp"
 	"source/core/banks_compress.cpp"
-	"source/core/cpu.h"
-	"source/kernels/kernels.c"
-	"source/kernels/kernels.h"
+	"source/core/cpu.hpp"
+	"source/kernels/kernels.cpp"
+	"source/kernels/functions.hpp"
 	"source/kernels/kernels.hpp"
-	"source/kernels/utf8.c"
+	"source/kernels/utf8.cpp"
 	"source/kernels/mesh_geometry.cpp"
 	"source/kernels/mesh_geometry.hpp"
 	"source/kernels/vertex_neon.hpp"
 	"source/kernels/vertex_x86.hpp"
-	"source/core/half.h"
-	"source/core/half.c"
-	"source/system/userlib.c"
-	"source/files/internal.h"
+	"source/core/half.hpp"
+	"source/core/half.cpp"
+	"source/system/userlib.cpp"
+	"source/files/internal.hpp"
 	"source/system/events.cpp"
-	"source/network/network.c"
-	"source/audio/sound.c"
-	"source/audio/effects.h"
-	"source/audio/effects.c"
-	"source/files/streams.h"
-	"source/files/path.h"
+	"source/network/network.cpp"
+	"source/audio/sound.cpp"
+	"source/audio/effects.hpp"
+	"source/audio/effects.cpp"
+	"source/files/streams.hpp"
+	"source/files/path.hpp"
 	"source/rhi/backend.cpp"
 	"source/graphics/resources.cpp"
 	"source/graphics/buffer_objects.cpp"
@@ -286,14 +287,14 @@ endif()
 
 # What SystemProperty$("runtime") reports: the version and the short commit (see cmake/project_version.cmake). The commit is left
 # out when it is unknown, such as for a source archive without git.
-set_source_files_properties("source/system/process.c" PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties("source/system/process.cpp" PROPERTIES COMPILE_DEFINITIONS
 	"BLITZLLVM_VERSION=\"${CMAKE_PROJECT_VERSION}\";BLITZLLVM_COMMIT=\"${BlitzLLVM_COMMIT_DETECTED}\"")
 target_sources(blitzrt_objects PRIVATE "source/core/memory.cpp")
 if(NOT BLITZ_CUSTOM_ALLOCATOR)
 	# The functions exist (the sources of programs call them) but only pass on to the system; new and delete are not replaced.
 	blitzrt_compile_definitions(PRIVATE BB_ALLOC_PASSTHROUGH)
 elseif(BLITZ_REPLACE_MALLOC)
-	target_sources(blitzrt_objects PRIVATE "source/core/memory_interpose.c")
+	target_sources(blitzrt_objects PRIVATE "source/core/memory_interpose.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_INTERPOSE_MALLOC)
 endif()
 blitzrt_include_directories(PRIVATE

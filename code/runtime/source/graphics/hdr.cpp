@@ -18,7 +18,7 @@
 #include <bit>
 #include <string>
 #include <vector>
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 
 #ifdef _WIN32

@@ -6,7 +6,7 @@
 // types of the runtime into those of the library and back.
 #pragma once
 
-#include "blitzphysics.h"
+#include "blitzphysics.hpp"
 #include "math/quaternion.hpp"
 #include "math/vector.hpp"
 

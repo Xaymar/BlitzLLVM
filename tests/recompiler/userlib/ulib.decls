@@ -1,4 +1,4 @@
-; The functions of ulib.c, as the original declared them.
+; The functions of ulib.cpp, as the original declared them.
 .lib "ulib.dll"
 
 AddInts%( a%,b% ):"_AddInts@8"

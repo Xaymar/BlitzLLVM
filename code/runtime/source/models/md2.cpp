@@ -19,8 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unordered_map>
-#include "core/mapped_file.h"
-#include "files/path.h"
+#include "core/mapped_file.hpp"
+#include "files/path.hpp"
 #include "math/vector.hpp"
 #include "scene/scene.hpp"
 
@@ -426,7 +426,7 @@ namespace blitzllvm::runtime::models::md2 {
 		uint16_t texture_coordinate;
 	};
 
-	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
+	// The file is read where it is mapped (see core/mapped_file.hpp); the parts are copied out, as the file need not keep them aligned.
 	static bool read_at(bb_mapped_file_scope const & f, int64_t offset, void* into, size_t size) {
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
 			return false;

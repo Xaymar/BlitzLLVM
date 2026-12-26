@@ -39,7 +39,7 @@ function(recompiler)
 	set(ERR "${_ERR}" PARENT_SCOPE)
 endfunction()
 
-# Build tests/recompiler/userlib/ulib.c as the library that ulib.decls names.
+# Build tests/recompiler/userlib/ulib.cpp as the library that ulib.decls names.
 function(build_ulib DIR)
 	set(_CC "$ENV{BLITZLLVM_CC}")
 	if(NOT _CC)
@@ -57,7 +57,7 @@ function(build_ulib DIR)
 	if(CMAKE_HOST_WIN32)
 		set(_PIC "") # Windows code is position independent already, and clang for it refuses the option.
 	endif()
-	execute_process(COMMAND "${_CC}" -shared ${_PIC} "${TESTS}/recompiler/userlib/ulib.c" -o "${_OUTPUT}" RESULT_VARIABLE _RC ERROR_VARIABLE _ERR)
+	execute_process(COMMAND "${_CC}" -shared ${_PIC} "${TESTS}/recompiler/userlib/ulib.cpp" -o "${_OUTPUT}" RESULT_VARIABLE _RC ERROR_VARIABLE _ERR)
 	if(NOT _RC EQUAL 0)
 		message(FATAL_ERROR "Building the test library failed: ${_ERR}")
 	endif()

@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include <vector>
-#include "core/handle_check.h"
+#include "core/handle_check.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 

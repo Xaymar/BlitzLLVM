@@ -15,8 +15,8 @@
 // removed. Devices get a number counted from 0 in the order they were seen, and keep it for as long as the program runs: a
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

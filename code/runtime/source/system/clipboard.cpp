@@ -13,10 +13,10 @@
 
 // The clipboard.
 
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 

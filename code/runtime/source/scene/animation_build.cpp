@@ -19,7 +19,7 @@
 // SetAnimKey and AddAnimSeq, as for any tree of entities.
 
 #include <unordered_map>
-#include "core/internal.h"
+#include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 

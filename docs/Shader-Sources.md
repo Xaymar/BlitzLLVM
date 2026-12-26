@@ -179,7 +179,7 @@ keeps its C++ ABI and its library names out of the runtime, and only those funct
 ## As built in step 2
 
 - `code/shaders/` builds `blitzshaders` with glslang `vulkan-sdk-1.4.363.0` (16.6.0) inside, built for size, HLSL front end and optimizer
-  off. Its interface is `code/shaders/include/blitzshaders.h`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
+  off. Its interface is `code/shaders/include/blitzshaders.hpp`: `bs_compile` takes the stage, Vulkan or OpenGL rules, the SPIR-V version,
   defines and the sources (joined in order: prelude, then shader) and gives SPIR-V words or the messages of glslang with lines.
 - `code/runtime/source/shaders/spirv.cpp` loads it from a folder (the runtime will pass the folder of the program) and keeps what it
   compiled in the shader cache; `shaders/d3dcompile.cpp` loads `D3DCompile` from System32 and does the same; `shaders/cache.cpp` is the

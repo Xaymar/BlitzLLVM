@@ -17,7 +17,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include "blitzphysics.h"
+#include "blitzphysics.hpp"
 
 // Jolt is set up while any world, mesh or simulation exists.
 void jolt_acquire();

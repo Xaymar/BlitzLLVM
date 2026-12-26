@@ -13,11 +13,11 @@
 
 // Drawing of lines, shapes and text.
 
-#include "core/handle_check.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/handle_check.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "graphics/internal.hpp"
-#include "text/cp1252.h"
+#include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 
@@ -281,7 +281,7 @@ extern "C" {
 	}
 
 	// How many characters the first length bytes of a text have, and the glyph of the built-in font for the character at
-	// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text/cp1252.h).
+	// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text/cp1252.hpp).
 	static uint32_t char_count(const char* s, size_t length) {
 		uint32_t n = 0;
 		for (size_t at = 0; at < length; n++) {

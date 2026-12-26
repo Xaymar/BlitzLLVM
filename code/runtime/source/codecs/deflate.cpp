@@ -22,7 +22,7 @@
 #include <cstring>
 #include <vector>
 #include "codecs/save.hpp"
-#include "core/memory.h"
+#include "core/memory.hpp"
 
 namespace blitzllvm::runtime::gfx {
 

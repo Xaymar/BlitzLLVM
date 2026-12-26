@@ -4,7 +4,7 @@
 // The buffers of modern programs (typed handles, docs/Typed-Handles.md): an object for each buffer number, which the program holds
 // instead of the number. The object stays the same for as long as its image or texture lives, and caches the lock of the buffer so
 // that the pixel commands don't search for it. Freeing the image or texture frees its buffer objects (they are reference counted,
-// core/handles.h), so a program that still holds one gets an error instead of drawing into whatever has the number now.
+// core/handles.hpp), so a program that still holds one gets an error instead of drawing into whatever has the number now.
 #include <unordered_map>
 #include "graphics/internal.hpp"
 

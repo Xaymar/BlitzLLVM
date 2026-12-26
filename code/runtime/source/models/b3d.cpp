@@ -15,7 +15,7 @@
 // model (models/internal.hpp), which models/build.cpp makes into entities.
 
 #include <string.h>
-#include "core/memory.h"
+#include "core/memory.hpp"
 #include "models/internal.hpp"
 
 namespace blitzllvm::runtime::models {

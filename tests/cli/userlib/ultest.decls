@@ -1,4 +1,4 @@
-; The functions of ultest.c, as a userlib declares them.
+; The functions of ultest.cpp, as a userlib declares them.
 .lib "ultest.dll"
 
 UlAdd%(a%, b%):"_UlAdd@8"

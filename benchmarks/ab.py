@@ -36,7 +36,7 @@ A --metric with * ? or [ in it (fnmatch) compares every value of the RESULT that
 or 'ns:banks/*' for some, with one line each. With many metrics some fall below --alpha by chance alone (one in twenty), so their p
 values are adjusted with the Holm-Bonferroni method, and only those count.
 
---load "ARGS" keeps memload (memload.c, built here with $CC, clang or cc) running with ARGS through all runs of both builds, so that
+--load "ARGS" keeps memload (memload.cpp, built here with $CC, clang or cc) running with ARGS through all runs of both builds, so that
 a cost of the caches or the memory that this machine hides shows as on one with less cache or slower memory, such as
 --load "--kb 24576 --cpus 2,4,6" for L3 of other cores, or --load "--kb 512 --cpus 1" for L1 and L2 of the SMT sibling of
 processor 0 (then keep the program on processor 0). Its numbers are for the comparison only, not for the ones of unloaded runs.
@@ -236,12 +236,12 @@ def start_load(arguments, directory):
     """Builds memload and starts it with arguments; returns once its threads run steadily."""
     compiler = os.environ.get("CC") or shutil.which("clang") or shutil.which("cc") or shutil.which("gcc")
     if not compiler:
-        sys.exit("--load needs a C compiler ($CC, clang or cc) to build memload.c.")
+        sys.exit("--load needs a C compiler ($CC, clang or cc) to build memload.cpp.")
     exe = os.path.join(directory, "memload" + (".exe" if os.name == "nt" else ""))
-    build = procutil.run([compiler, "-O2", "-o", exe, os.path.join(HERE, "memload.c")] + ([] if os.name == "nt" else ["-lpthread"]),
+    build = procutil.run([compiler, "-O2", "-o", exe, os.path.join(HERE, "memload.cpp")] + ([] if os.name == "nt" else ["-lpthread"]),
                          capture_output=True, text=True)
     if build.returncode != 0:
-        sys.exit("memload.c did not build:\n" + build.stdout + build.stderr)
+        sys.exit("memload.cpp did not build:\n" + build.stdout + build.stderr)
     load = procutil.Popen([exe] + shlex.split(arguments), stdin=procutil.subprocess.PIPE, stdout=procutil.subprocess.PIPE, text=True)
     line = load.stdout.readline()
     if not line.startswith("memload: ready"):

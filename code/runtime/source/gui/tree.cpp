@@ -5,9 +5,9 @@
 
 // Tree views and the nodes in them. A tree view has a root node that is not shown and that all other nodes are in.
 
-#include "core/handle_check.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/handle_check.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

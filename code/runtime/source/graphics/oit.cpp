@@ -17,7 +17,7 @@
 // look like on average, weighted by how near they are, not what the order of the original draws.
 
 #include <map>
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

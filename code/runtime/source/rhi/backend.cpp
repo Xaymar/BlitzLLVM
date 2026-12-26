@@ -16,7 +16,7 @@
 // have ends the program with a message.
 // The calls of the backends go through a table (rhi/backend.hpp); the functions at the end of this file call through it.
 #include "rhi/backend.hpp"
-#include "core/environment.h"
+#include "core/environment.hpp"
 
 namespace blitzllvm::runtime::rhi {
 	namespace backend_selection {

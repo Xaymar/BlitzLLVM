@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cinttypes>
 #include <vector>
-#include "core/environment.h"
+#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {

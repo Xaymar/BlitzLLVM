@@ -15,8 +15,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string>
-#include "core/environment.h"
-#include "core/internal.h"
+#include "core/environment.hpp"
+#include "core/internal.hpp"
 
 // Where the text of the profiling goes (stderr, a file, a string the program can take) and the numbers of the last frame.
 namespace blitzllvm::runtime {

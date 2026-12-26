@@ -433,7 +433,7 @@ runtime makes no promise about what a racing pointer write does. Nothing else ab
 Only when the program starts threads; the compiler switches these on for the whole program, and programs without threads keep today's
 code.
 
-- **Temporary strings.** The pool of temporary strings (`bb_pool` in `core/runtime.c`) is one array for the program. It becomes one per
+- **Temporary strings.** The pool of temporary strings (`bb_pool` in `core/runtime.cpp`) is one array for the program. It becomes one per
   thread (`_Thread_local`), which costs nothing extra. The `bb_runtime` struct that is already thread-local is the home for it.
 - **Strings in shared fields.** Strings are owned copies: an assignment frees the old copy. Two threads assigning the same string field
   without a lock would free the same memory twice, which crashes inside the runtime. Unsynchronized reads and writes are an accepted
@@ -461,7 +461,7 @@ code.
 - **`End`.** Ending the program while threads run stops them: the exit hooks wait up to one second for threads that are inside a
   blocking wait, then the process ends. Threads are never killed while they hold a runtime lock.
 - **Debugger and profiler.** The debug stack used by `-d` for source lines becomes per thread; the profiler marks each thread.
-- **Allocator.** Already thread-safe with per-thread free lists (`core/memory.h`), nothing to do.
+- **Allocator.** Already thread-safe with per-thread free lists (`core/memory.hpp`), nothing to do.
 - **Physics, async loading, the window thread** already run their own threads; program threads reach them through the same commands as
   the main thread, under the locks above.
 

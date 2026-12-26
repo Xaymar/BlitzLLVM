@@ -38,14 +38,14 @@ if(MINGW)
 	get_filename_component(_MINGW_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
 	get_filename_component(_MINGW_ROOT "${_MINGW_BIN}" DIRECTORY)
 	# The C headers are not in the directory of a target but in <root>/include, which clang finds as <sysroot>/include. Only the ones that the
-	# C sources of the runtime include (with everything they include) are installed, as llvm-mingw has over 100 MB of headers of all of
+	# inline sources of the runtime include (with everything they include) are installed, as llvm-mingw has over 100 MB of headers of all of
 	# Windows. They are installed with the same path as in llvm-mingw, so the sysroot has the layout clang expects. The compiler's own headers
 	# (<root>/lib/clang/<version>/include) are among them. The x64 and the arm64 build install the same headers (or each the ones of its target).
 	# With the runtime for LTO (runtime/lto) the headers that its C and C++ sources include are installed too: libc++ (include/c++/v1) and some
 	# more of Windows, so that blitzcc can compile the runtime into its cache with the package alone.
 	set(_MINGW_HEADER_SOURCES "")
 	foreach(_FILE IN LISTS BLITZRT_INLINE_FILES)
-		if(_FILE MATCHES "\\.c$")
+		if(_FILE MATCHES "\\.cpp$")
 			list(APPEND _MINGW_HEADER_SOURCES "${_FILE}")
 		endif()
 	endforeach()
@@ -59,7 +59,7 @@ if(MINGW)
 		set(LTO_DIRECTORY [[${BLITZRT_LTO_DIRECTORY}]])
 		include([[${PROJECT_SOURCE_DIR}/../../cmake/install_mingw_headers.cmake]])
 	")
-	# Programs of BlitzBasic need the C headers (the inline C of the runtime) and what blitzcc links: the startup objects, the C and C++ runtime
+	# Programs of BlitzBasic need the C headers (the inline sources of the runtime) and what blitzcc links: the startup objects, the C and C++ runtime
 	# libraries and the import libraries of the Windows DLLs that the runtime uses (the list in main.cpp, SDL3, FFmpeg and what the
 	# runtime libraries and the C++ library ask for on their own). Userlibs are loaded when the program runs and link to nothing in here, so the
 	# other ~900 import libraries of llvm-mingw (DirectX 9, MFC, the print drivers, ...) are not shipped, nor DLLs, nor the

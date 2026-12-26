@@ -9,8 +9,8 @@
 // a position is the number of characters before it. What counts as a line is what is between two of those, text that
 // is wrapped at the edge of a text area is still one line.
 
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

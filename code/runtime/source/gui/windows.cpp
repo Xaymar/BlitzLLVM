@@ -8,9 +8,9 @@
 // A window in another window is drawn inside of that one, in the order that they were last activated in: the one that was
 // activated last is on top.
 
-#include "core/environment.h"
-#include "core/internal.h"
-#include "core/memory.h"
+#include "core/environment.hpp"
+#include "core/internal.hpp"
+#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

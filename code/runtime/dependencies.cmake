@@ -24,7 +24,7 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/stb/stb_truetype.h")
 	message(FATAL_ERROR "The submodule 'third_party/stb' is missing, run 'git submodule update --init' first.")
 endif()
 
-# utf8proc (the Unicode tables) is a single source that is compiled into the runtime (text/unicode.c), so it is not built on its own.
+# utf8proc (the Unicode tables) is a single source that is compiled into the runtime (text/utf8proc_source.c), so it is not built on its own.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/utf8proc/utf8proc.c")
 	message(FATAL_ERROR "The submodule 'third_party/utf8proc' is missing, run 'git submodule update --init' first.")
 endif()
@@ -411,7 +411,7 @@ if(WIN32)
 endif()
 
 # The system's FFmpeg is only used when it is LGPL (the builds of Debian and Ubuntu have GPL parts, which makes every program that loads them
-# GPL) and has the demuxers and decoders above, which is checked by building and running ffmpeg_check.c against it.
+# GPL) and has the demuxers and decoders above, which is checked by building and running ffmpeg_check.cpp against it.
 blitz_system_library(_SYSTEM_FFMPEG FFMPEG libavutil libswscale libavcodec libavformat)
 if(_SYSTEM_FFMPEG)
 	set(_DEMUXERS "")
@@ -431,7 +431,7 @@ if(_SYSTEM_FFMPEG)
 	set(_FLAGS_LINK ${_FLAGS})
 	list(FILTER _FLAGS_LINK EXCLUDE REGEX "^-I")
 	try_run(_FFMPEG_RUN _FFMPEG_COMPILE
-		SOURCES "${CMAKE_CURRENT_LIST_DIR}/ffmpeg_check.c"
+		SOURCES "${CMAKE_CURRENT_LIST_DIR}/ffmpeg_check.cpp"
 		COMPILE_DEFINITIONS ${_FLAGS_COMPILE} "-DDEMUXERS=\"${_DEMUXERS}\"" "-DDECODERS=\"${_DECODERS}\""
 		LINK_LIBRARIES ${_FLAGS_LINK}
 		COMPILE_OUTPUT_VARIABLE _FFMPEG_COMPILE_OUTPUT RUN_OUTPUT_VARIABLE _FFMPEG_OUTPUT

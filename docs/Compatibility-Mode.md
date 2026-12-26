@@ -130,7 +130,7 @@ means the recompiler and this mode can't drift apart.
 
 The special file names `std:in`, `std:out` and `std:err` of `ReadFile`, `WriteFile` and `OpenFile` are turned off with
 a define on the compile command of the runtime (Xaymar, 4 and 5 Dec 2026): the name check (`bb_std_name` in
-`core/runtime_system.c`) knows no such names with it.
+`core/runtime_system.cpp`) knows no such names with it.
 
 ### How the runtime is built for this mode
 
@@ -144,7 +144,7 @@ compatibility mode gets a runtime that was compiled with `-DBLITZLLVM_COMPATIBIL
   time with the define, into the small library `blitzrt_compatibility`, which is linked ahead of the runtime's library.
   The linker takes the code of those sources from it and everything else from `blitzrt`.
 
-In the runtime, `BB_COMPATIBILITY` (`core/compatibility.h`) is the constant 1 or 0, so the compiler checks the code of
+In the runtime, `BB_COMPATIBILITY` (`core/compatibility.hpp`) is the constant 1 or 0, so the compiler checks the code of
 both modes and keeps only that of one. A source that uses it has to be in `BLITZRT_COMPATIBILITY_SOURCES`
 (`code/runtime/CMakeLists.txt`), and headers can't use it; `tools/check_environment.py` checks both.
 
