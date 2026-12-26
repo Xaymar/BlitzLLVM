@@ -46,9 +46,6 @@ static int32_t bb_file_seek(FILE* file, int64_t offset, int32_t whence) {
 // Paths
 ////////////////////////////////////////////////////////////////////////////////
 #if !defined(_WIN32)
-	#include <dirent.h>
-	#include <unistd.h>
-
 // A Windows-1252 letter in lower case, so that names compare as Windows compares them: É is é, Š is š and Ÿ is ÿ.
 static uint8_t bb_lower_1252(uint8_t letter) {
 	if (((letter >= 'A') && (letter <= 'Z')) || ((letter >= 0xC0) && (letter <= 0xDE) && (letter != 0xD7))) {
@@ -68,14 +65,14 @@ static uint32_t bb_lower_name(uint32_t codepoint) {
 
 // Finds the name in directory that only differs in case, as Windows would. Both are UTF-8. Returns a copy, or NULL.
 static char* bb_find_name(const char* directory, const char* name) {
-	DIR* handle = opendir(directory);
-	if (!handle) {
+	bb_name_dir* dir = bb_name_dir_open(directory);
+	if (!dir) {
 		return NULL;
 	}
 	char* found = NULL;
-	for (struct dirent* entry = readdir(handle); entry && !found; entry = readdir(handle)) {
+	for (char* entry = bb_name_dir_next(dir); entry; entry = bb_name_dir_next(dir)) {
 		const char* wanted = name;
-		const char* candidate = entry->d_name;
+		const char* candidate = entry;
 		uint32_t wanted_codepoint;
 		uint32_t candidate_codepoint;
 		do {
@@ -83,10 +80,12 @@ static char* bb_find_name(const char* directory, const char* name) {
 			candidate_codepoint = bb_utf8_next(&candidate);
 		} while (wanted_codepoint && (wanted_codepoint != 0xFFFD) && (bb_lower_name(wanted_codepoint) == bb_lower_name(candidate_codepoint)));
 		if (!wanted_codepoint && !candidate_codepoint) {
-			found = bb_dup(entry->d_name, strlen(entry->d_name));
+			found = entry;
+			break;
 		}
+		bb_free(entry);
 	}
-	closedir(handle);
+	bb_name_dir_close(dir);
 	return found;
 }
 
@@ -120,7 +119,7 @@ static char* bb_match_case(char* path) {
 		}
 		snprintf(join, used + part + 2, "%s%s%s", out, (used && out[used - 1] != '/') ? "/" : "", name);
 		char* replacement = NULL;
-		if (!((part == 2) && (name[0] == '.') && (name[1] == '.')) && (access(join, F_OK) != 0)) {
+		if (!((part == 2) && (name[0] == '.') && (name[1] == '.')) && !bb_name_type(join, NULL)) {
 			replacement = bb_find_name(parent, name);
 		}
 		const char* use = replacement ? replacement : name;
@@ -162,7 +161,7 @@ extern "C" {
 				*cursor = '/';
 			}
 		}
-		if (*out && (access(out, F_OK) != 0)) {
+		if (*out && !bb_name_type(out, NULL)) {
 			out = bb_match_case(out);
 		}
 #endif

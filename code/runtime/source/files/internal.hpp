@@ -26,7 +26,6 @@
 	#include <direct.h>
 	#include <windows.h>
 #else
-	#include <dirent.h>
 	#include <dlfcn.h>
 	#include <unistd.h>
 #endif
