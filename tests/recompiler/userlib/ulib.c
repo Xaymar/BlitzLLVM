@@ -5,6 +5,7 @@
 // The native library for tests/recompiler: the functions of the library that the original program calls. They take what a 32 bit stdcall DLL
 // would (int, float, a C string) and are built for this system.
 #include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #if defined(_WIN32)
