@@ -261,7 +261,8 @@ standard only promises 16, and `long` already differs between them: 32 bits on W
 Done in December 2026: by then the model loaders read mapped files, and `ftell` was left in the file commands
 (`FilePos`, `SeekFile`, `ReadString`, `ReadAvail`), which now use 64-bit positions. No `long` or `short` integer is
 left; `long double` stays where the compiler checks that a constant fits a 64-bit integer, as it is a floating point
-type with more than 53 bits. Plain `int` that only holds small values (flags, results, loop counters) was not changed.
+type with more than 53 bits. Plain `int`, `unsigned`, `signed char` and `unsigned char` became `int32_t`, `uint32_t`,
+`int8_t` and `uint8_t` everywhere except `main()` and the shader headers (HLSL/GLSL, where `int` is the shader type).
 
 Rules, numbered on from the naming rules:
 
@@ -271,8 +272,9 @@ Rules, numbered on from the naming rules:
     reach C. A namespace is opened once per file; types live inside it, never at file scope.
 12. **Fixed-width integers from `<cstdint>`** for everything that is stored, written to a file or the network, or
     crosses the C boundary: `int32_t` for a Blitz `Int`, `uint32_t`/`size_t` per rule 10, `int64_t` for file offsets
-    (`_ftelli64`/`ftello`, not `ftell`). Plain `int` only for small local values whose size does not matter; `long` and
-    `short` not at all. `<cinttypes>` for printing them.
+    (`_ftelli64`/`ftello`, not `ftell`). No plain `int`, `unsigned`, `long` or `short`: every integer says its size,
+    loop counters and flags too (`int32_t`, `uint32_t`, `uint8_t`); only `main()` keeps `int`. `<cinttypes>` for
+    printing them.
 13. **One shared math type per thing**: `blitzllvm::vector2/3/4` and `blitzllvm::matrix3x3/4x3/4x4` (float, the names
     following the Blitz side's `FloatVector3`), with the operators the code writes out by hand today. They replace
     `float[3]`, `vec3` and the loose triples. Their storage (12 or 16 bytes for `vector3`, see the `entity` alignment
