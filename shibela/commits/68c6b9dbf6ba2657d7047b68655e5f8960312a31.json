@@ -23,74 +23,7 @@
  },
  "benchmarks": {
   "forest_full": {
-   "ms_avg": {
-    "value": 58.182500000000005,
-    "stdev": 1.0642365197642871,
-    "runs": [
-     59.4052,
-     57.6777,
-     57.4646
-    ],
-    "min": 57.4646,
-    "max": 59.4052,
-    "n": 3
-   },
-   "ms_p95": {
-    "value": 64.75099999999999,
-    "stdev": 4.6576900927391,
-    "runs": [
-     70.124,
-     62.27,
-     61.859
-    ],
-    "min": 61.859,
-    "max": 70.124,
-    "n": 3
-   },
-   "update_ms": {
-    "value": 17.88553333333333,
-    "stdev": 0.19638967216565548,
-    "runs": [
-     18.0973,
-     17.7094,
-     17.8499
-    ],
-    "min": 17.7094,
-    "max": 18.0973,
-    "n": 3
-   },
-   "tris": {
-    "value": 10026105.0,
-    "stdev": 0.0,
-    "runs": [
-     10026105.0,
-     10026105.0,
-     10026105.0
-    ],
-    "min": 10026105.0,
-    "max": 10026105.0,
-    "n": 3
-   },
-   "draws": {
-    "value": 1459.0,
-    "stdev": 0.0,
-    "runs": [
-     1459.0,
-     1459.0,
-     1459.0
-    ],
-    "min": 1459.0,
-    "max": 1459.0,
-    "n": 3
-   },
-   "_timer": "microseconds",
-   "_settings": {
-    "BENCH_FRAMES": "3000",
-    "BENCH_W": "640",
-    "BENCH_H": "360",
-    "BENCH_GPU": "1",
-    "BENCH_DEPTH": "0"
-   }
+   "error": "struck: this version renders the forest incorrectly, so its time can not be compared"
   },
   "spacebattle": {
    "ms_avg": {
