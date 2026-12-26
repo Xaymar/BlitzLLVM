@@ -243,12 +243,12 @@ namespace blitzllvm::runtime::models {
 				if (same_word(option, "-clamp")) {
 					out.clamp = same_word(line.word(), "on");
 				} else if (same_word(option, "-o")) {
-					std::array<float, 3> v = {0, 0, 0};
+					vector3 v = {0, 0, 0};
 					numbers(3, v.data());
 					out.offset[0] = v[0];
 					out.offset[1] = v[1];
 				} else if (same_word(option, "-s")) {
-					std::array<float, 3> v = {1, 1, 1};
+					vector3 v = {1, 1, 1};
 					numbers(3, v.data());
 					out.scale[0] = v[0];
 					out.scale[1] = v[1];
