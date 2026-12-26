@@ -22,8 +22,8 @@ ALIASES = {"RETURN": ["ENTER"], "NUMLOCKCLEAR": ["NUMLOCK"], "LGUI": ["LWIN"], "
 
 def runtime_keys():
     text = RUNTIME_TABLE.read_text(encoding="utf-8")
-    table = text[text.index("key_table[] = {"):]
-    table = table[:table.index("};")]
+    table = text[text.index("key_table = std::to_array<key_map>({"):]
+    table = table[:table.index("});")]
     return [(name, int(code)) for name, code in re.findall(r"\{\s*SDL_SCANCODE_(\w+),\s*(\d+)\s*\}", table)]
 
 
