@@ -69,7 +69,7 @@ namespace blitzllvm::runtime {
 			return;
 		}
 		buffer<uint32_t> start;
-		buffer<int> bone;
+		buffer<int32_t> bone;
 		buffer<float> weight;
 		buffer<uint32_t> order;
 		for (uint32_t v = 0; v < vertices; v++) {
@@ -252,7 +252,7 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	void pose_link_sync(int handle, entity& e) {
+	void pose_link_sync(int32_t handle, entity& e) {
 		uint32_t index = uint32_t(handle) - 1;
 		if ((index >= pose_links.size) || !pose_links[index].anim) {
 			e.pose_linked = false;
@@ -267,7 +267,7 @@ namespace blitzllvm::runtime {
 		write_node_pose(*a.nodes[l.node], a.pose[l.node], e);
 	}
 
-	void pose_link_drop(int handle) {
+	void pose_link_drop(int32_t handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		if (index < pose_links.size) {
 			pose_links[index] = pose_link();
@@ -276,13 +276,13 @@ namespace blitzllvm::runtime {
 	}
 
 	// Whether an entity is linked to this node of this animation.
-	static bool linked_to(animation const & a, uint32_t node, int handle) {
+	static bool linked_to(animation const & a, uint32_t node, int32_t handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		return (index < pose_links.size) && (pose_links[index].anim == &a) && (pose_links[index].node == node);
 	}
 
 	// Makes an entity a lazy node: from now on it gets the pose of the node when it is read.
-	static void link_node(animation& a, uint32_t node, int handle, entity& e) {
+	static void link_node(animation& a, uint32_t node, int32_t handle, entity& e) {
 		uint32_t index = uint32_t(handle) - 1;
 		while (pose_links.size <= index) {
 			pose_links.push(pose_link());
@@ -292,7 +292,7 @@ namespace blitzllvm::runtime {
 	}
 
 	// Writes the last pose into an entity that stops being a lazy node, so it is where the animation put it.
-	static void unlink_node(int handle, entity& e) {
+	static void unlink_node(int32_t handle, entity& e) {
 		pose_link_sync(handle, e);
 		pose_links[uint32_t(handle) - 1] = pose_link();
 		e.pose_linked = false;
@@ -300,7 +300,7 @@ namespace blitzllvm::runtime {
 
 	void destroy_animation(animation* a) {
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
-			int handle = a->nodes[i]->handle;
+			int32_t handle = a->nodes[i]->handle;
 			entity* e = a->nodes[i]->lazy ? get_entity_raw(handle) : nullptr;
 			if (e && e->pose_linked && linked_to(*a, i, handle)) {
 				unlink_node(handle, *e);
@@ -316,7 +316,7 @@ namespace blitzllvm::runtime {
 		delete a;
 	}
 
-	animation* clone_animation(animation const & a, buffer<int> const & was, buffer<int> const & now) {
+	animation* clone_animation(animation const & a, buffer<int32_t> const & was, buffer<int32_t> const & now) {
 		animation* copy = new animation();
 		copy->frames = a.frames;
 		copy->fps = a.fps;
@@ -827,8 +827,8 @@ namespace blitzllvm::runtime::anim {
 	}
 
 	// The model that an entity is part of: the closest entity above that has an animation.
-	animation* animation_of(int handle) {
-		for (int h = handle; h;) {
+	animation* animation_of(int32_t handle) {
+		for (int32_t h = handle; h;) {
 			entity* e = get_entity(h);
 			if (!e) {
 				return nullptr;
@@ -847,10 +847,10 @@ namespace blitzllvm::runtime {
 	// The handles of the entities that have an animation or an .md2 model, smallest first, so UpdateWorld does not read every entity of
 	// the scene to find the few that move. A handle is added when its entity gets one, and is dropped by UpdateWorld once its entity is
 	// gone or has none: a handle that a new entity took over is either still wanted or dropped then, and is never in the list twice.
-	static buffer<int> animated_entities;
+	static buffer<int32_t> animated_entities;
 } // namespace blitzllvm::runtime
 
-void blitzllvm::runtime::note_animated(int handle) {
+void blitzllvm::runtime::note_animated(int32_t handle) {
 	// Models are made one after the other, so their handles almost always go at the end.
 	uint32_t at = animated_entities.size;
 	while ((at > 0) && (animated_entities[at - 1] > handle)) {
@@ -881,7 +881,7 @@ extern "C" {
 		// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < animated_entities.size; i++) {
-			int handle = animated_entities[i];
+			int32_t handle = animated_entities[i];
 			entity* e = get_entity(handle);
 			if (!e || (!e->anim && !md2_of(*e))) {
 				continue;
@@ -1066,7 +1066,7 @@ extern "C" {
 		return int32_t(a.sequences.size) - 1;
 	}
 
-	static void set_key3(buffer<key3>& keys, int frame, vector3 v) {
+	static void set_key3(buffer<key3>& keys, int32_t frame, vector3 v) {
 		uint32_t at = 0;
 		while ((at < keys.size) && (keys[at].frame < float(frame))) {
 			at++;
@@ -1083,7 +1083,7 @@ extern "C" {
 		keys[at] = key;
 	}
 
-	static void set_key4(buffer<key4>& keys, int frame, quaternion q) {
+	static void set_key4(buffer<key4>& keys, int32_t frame, quaternion q) {
 		uint32_t at = 0;
 		while ((at < keys.size) && (keys[at].frame < float(frame))) {
 			at++;
@@ -1146,7 +1146,7 @@ extern "C" {
 
 	namespace blitzllvm::runtime::scene::animation_nodes {
 		// Nodes for an entity and everything below it, parents before the children.
-		static void add_nodes(animation& a, int handle, int parent) {
+		static void add_nodes(animation& a, int32_t handle, int32_t parent) {
 			entity* e = get_entity(handle);
 			anim_node* n = new anim_node();
 			n->parent = parent;
@@ -1159,9 +1159,9 @@ extern "C" {
 			matrix4x4 local = compose(n->pos, n->scale, n->rot);
 			n->bind_model = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
 			n->inverse_bind = affine_inverse(n->bind_model);
-			int index = int(a.nodes.size);
+			int32_t index = int32_t(a.nodes.size);
 			a.nodes.push(n);
-			buffer<int> kids;
+			buffer<int32_t> kids;
 			children_of(handle, kids);
 			for (uint32_t i = 0; i < kids.size; i++) {
 				add_nodes(a, kids[i], index);
@@ -1248,7 +1248,7 @@ extern "C" {
 }
 
 // Nodes again for an entity and everything below it, where they are now. The keys of an entity that was a node stay with its node.
-animation& blitzllvm::runtime::anim::capture_nodes(int handle) {
+animation& blitzllvm::runtime::anim::capture_nodes(int32_t handle) {
 	entity* e = get_entity(handle);
 	animation* a = e->anim;
 	if (!a) {
@@ -1260,7 +1260,7 @@ animation& blitzllvm::runtime::anim::capture_nodes(int handle) {
 	}
 	// The lazy nodes are linked by their index, which changes: they get their last pose and are linked again by the next apply_pose.
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
-		int node_handle = a->nodes[i]->handle;
+		int32_t node_handle = a->nodes[i]->handle;
 		entity* node = a->nodes[i]->lazy ? get_entity_raw(node_handle) : nullptr;
 		if (node && node->pose_linked && linked_to(*a, i, node_handle)) {
 			unlink_node(node_handle, *node);

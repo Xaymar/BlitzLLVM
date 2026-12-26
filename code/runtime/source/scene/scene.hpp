@@ -240,18 +240,18 @@ namespace blitzllvm::runtime {
 		}
 
 		void get_color(float* out) const {
-			for (int k = 0; k < 4; k++) {
+			for (int32_t k = 0; k < 4; k++) {
 				out[k] = stored_color[k] * (1.0f / 255.0f);
 			}
 		}
 
 		/** One of red (0), green (1), blue (2) and alpha (3), from 0 to 1. */
-		float color(int channel) const {
+		float color(int32_t channel) const {
 			return stored_color[channel] * (1.0f / 255.0f);
 		}
 
 		/** The same from 0 to 255. */
-		int color_255(int channel) const {
+		int32_t color_255(int32_t channel) const {
 			return stored_color[channel];
 		}
 
@@ -306,11 +306,11 @@ namespace blitzllvm::runtime {
 	// saturated, 14 the blend color, 15 one minus it (the numbers of Direct3D 11's D3D11_BLEND, which has no 12 and 13); the operations
 	// 1 add, 2 subtract, 3 reverse subtract, 4 min, 5 max (D3D11_BLEND_OP). The modes of the original (1 to 3) never have bit 30.
 	constexpr int32_t custom_blend_flag = 1 << 30;
-	constexpr int custom_blend_factors = 15; // The largest factor; 12 and 13 are not factors.
-	constexpr int custom_blend_ops = 5;
+	constexpr int32_t custom_blend_factors = 15; // The largest factor; 12 and 13 are not factors.
+	constexpr int32_t custom_blend_ops = 5;
 
 	/** Whether a number names a factor of a custom blend (0, the default, does not). */
-	inline bool is_custom_blend_factor(int factor) {
+	inline bool is_custom_blend_factor(int32_t factor) {
 		return (factor >= 1) && (factor <= custom_blend_factors) && (factor != 12) && (factor != 13);
 	}
 
@@ -318,19 +318,19 @@ namespace blitzllvm::runtime {
 		return (blend & custom_blend_flag) != 0;
 	}
 
-	inline int32_t custom_blend(int source, int destination, int op, int source_alpha, int destination_alpha) {
+	inline int32_t custom_blend(int32_t source, int32_t destination, int32_t op, int32_t source_alpha, int32_t destination_alpha) {
 		return custom_blend_flag | source | (destination << 4) | (op << 8) | (source_alpha << 12) | (destination_alpha << 16);
 	}
 
 	/** One part of a custom blend: the factor or operation at that bit (0, 4, 8, 12 or 16, see custom_blend). */
-	inline int32_t custom_blend_part(int32_t blend, int shift) {
+	inline int32_t custom_blend_part(int32_t blend, int32_t shift) {
 		return (blend >> shift) & 15;
 	}
 
 	/** Whether a custom blend reads the blend color (factor 14 or 15) anywhere. */
 	inline bool custom_blend_uses_color(int32_t blend) {
-		for (int shift : {0, 4, 12, 16}) {
-			int factor = (blend >> shift) & 15;
+		for (int32_t shift : {0, 4, 12, 16}) {
+			int32_t factor = (blend >> shift) & 15;
 			if ((factor == 14) || (factor == 15)) {
 				return true;
 			}
@@ -401,15 +401,15 @@ namespace blitzllvm::runtime {
 	// Marks the custom shaders of the states that an entity, surface or brush has, by handle, and says how many things it looked at.
 	size_t render_states_mark_shaders(std::vector<uint8_t>& used);
 	/** The bits that a material has for the number: more states at once than there is memory for the entities that would have them. */
-	inline constexpr int render_state_bits = 24;
+	inline constexpr int32_t render_state_bits = 24;
 
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
 		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
 		float shininess = 0;
-		int texture = 0; // Handle, 0 for none.
-		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int blend = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
+		int32_t texture = 0; // Handle, 0 for none.
+		std::array<int32_t, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
+		int32_t blend = 0; // 0 = whatever the entity says, otherwise like the blend of the entity.
 		uint32_t fx: 8 = 0; // The flags of BrushFX, which end at 32: 8 bits, so that render fits next to it and the material stays at 64 bytes.
 		uint32_t render: render_state_bits = 0; // SetBrushDepthTest and the rest: a render_state_id, 0 for none.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetBrushBlendColor, as red, green, blue and alpha bytes from the low bits.
@@ -432,7 +432,7 @@ namespace blitzllvm::runtime {
 		vector3 bound_min = {0, 0, 0};
 		vector3 bound_max = {0, 0, 0};
 		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a vector4).
-		int lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
+		int32_t lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
 		bool painted = false;
 		bool has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
 		// The indices are lines (pairs, AddLine) instead of triangles. The first AddTriangle or AddLine on a surface without indices decides it,
@@ -444,7 +444,7 @@ namespace blitzllvm::runtime {
 		second_array second; // One for each vertex while has_second: see vertex3d_second.
 		buffer<uint32_t> indices;
 
-		int refs = 1; // Copies of an entity share its surfaces.
+		int32_t refs = 1; // Copies of an entity share its surfaces.
 
 		// Counts up whenever the vertices or the triangles change (surface_changed), for what is made from them and kept, like the mesh of the physics library.
 		// Read it through geometry_version(s), which first counts the changes that are still pending.
@@ -547,8 +547,8 @@ namespace blitzllvm::runtime {
 	}
 
 	// A texture that has frames is bound by a number that has the frame above the handle.
-	constexpr int texture_frame_shift = 20;
-	constexpr int texture_handle_mask = (1 << texture_frame_shift) - 1;
+	constexpr int32_t texture_frame_shift = 20;
+	constexpr int32_t texture_handle_mask = (1 << texture_frame_shift) - 1;
 
 	/** What an entity is. It never changes while the entity lives, except for the stand-in of LoadAnimMesh with AsyncLoading (set_entity_type). */
 	enum class entity_type : uint8_t {
@@ -600,7 +600,7 @@ namespace blitzllvm::runtime {
 
 	// A heightmap that is drawn as a mesh. Heights go from 0 to 1.
 	struct terrain_data {
-		int size = 0; // Cells along each side, there is one more row of heights.
+		int32_t size = 0; // Cells along each side, there is one more row of heights.
 		float* heights = nullptr;
 		bool dirty = true;
 		bool smooth = true;
@@ -610,7 +610,7 @@ namespace blitzllvm::runtime {
 	enum class light_type : int8_t { DIRECTIONAL = 1, POINT = 2, SPOT = 3 };
 
 	/** The type of a light from the number of a program or a model: everything that is none is DIRECTIONAL. */
-	constexpr light_type light_type_of(int type) {
+	constexpr light_type light_type_of(int32_t type) {
 		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : light_type(type);
 	}
 
@@ -625,13 +625,13 @@ namespace blitzllvm::runtime {
 	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
 	struct level_data {
 		vector3 ambient = {0, 0, 0}; // BSPAmbientLight, which is added to the light of the level.
-		int lights = 0; // How many light entities of the map became point lights.
+		int32_t lights = 0; // How many light entities of the map became point lights.
 		vector3 tint = {1, 1, 1}; // BSPLightmapColor, which the whole level is multiplied with.
 	};
 
 	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
 	struct plane_data {
-		int divisions = 1; // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
+		int32_t divisions = 1; // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
 		surface* draw = nullptr; // Where that part is made for the renderer, as it depends on the camera.
 	};
 
@@ -650,12 +650,12 @@ namespace blitzllvm::runtime {
 		int8_t cam_dither = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
 		int8_t cam_antialias = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
 		int32_rect_t cam_viewport = {0, 0, -1, -1}; // Width and height of -1 use the whole buffer.
-		int cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
-		int cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
-		int cam_buffer = 0; // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
-		int cam_depth_buffer = 0; // SetCameraDepthBuffer: the buffer of a D32F texture, 0 for none. Without a buffer of SetCameraBuffer the camera
+		int32_t cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
+		int32_t cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
+		int32_t cam_buffer = 0; // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
+		int32_t cam_depth_buffer = 0; // SetCameraDepthBuffer: the buffer of a D32F texture, 0 for none. Without a buffer of SetCameraBuffer the camera
 		// draws only the depth, into it; with one, it is not used yet.
-		int cam_view_of = 0; // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
+		int32_t cam_view_of = 0; // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
 		bool cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
 		bool cam_custom_view = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
 		bool cam_stencil = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
@@ -667,9 +667,9 @@ namespace blitzllvm::runtime {
 		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
 		matrix4x4 cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
 		vector4 cam_clip_planes[6] = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
-		int cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
+		int32_t cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
 		uint8_t cam_stencil_value = 0;
-		int fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
+		int32_t fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1;
 		float fog_far = 1000;
 		vector3 fog_color = {0, 0, 0};
@@ -685,10 +685,10 @@ namespace blitzllvm::runtime {
 	// How an entity looks: what only the types that are drawn have (is_drawn).
 	struct look_data {
 		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
-		int texture = 0; // Handle, 0 for none.
-		std::array<int, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int fx = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
-		int custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
+		int32_t texture = 0; // Handle, 0 for none.
+		std::array<int32_t, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
+		int32_t fx = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
+		int32_t custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
 		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
 		uint32_t render = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
 		float shininess = 0;
@@ -730,11 +730,11 @@ namespace blitzllvm::runtime {
 		// from their group on purpose, which says so.
 
 		// Cache line 1: what nearly every command reads.
-		int parent = 0; // Handle, 0 for none.
+		int32_t parent = 0; // Handle, 0 for none.
 		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
 		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
 		// The first is here and not with the others below, as walks down the tree read it together with the flags.
-		int first_child = 0;
+		int32_t first_child = 0;
 
 		// The type and the flags share 32 bits. Everything in them starts as 0, so a new entity only has to be given its type.
 		// Only the thread of the program may write them: two threads that set different flags of one entity would undo each other.
@@ -777,7 +777,7 @@ namespace blitzllvm::runtime {
 			};
 		};
 
-		int children = 0; // How many entities have this one as their parent.
+		int32_t children = 0; // How many entities have this one as their parent.
 		// Rotation, position and scale each start at a multiple of 16 bytes. The numbers after position and scale are not theirs: only
 		// ever write 12 bytes there. rotation to scale are compared in one piece to see whether an entity moved (entity_state_size).
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
@@ -785,11 +785,11 @@ namespace blitzllvm::runtime {
 		// EntityRoll read the angles back from it, like the original.
 		quaternion rotation = quaternion::identity();
 		vector3 position = {0, 0, 0};
-		int order = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
+		int32_t order = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
 		vector3 scale = {1, 1, 1};
 		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
 		// that the arrays beside the entities are indexed by without working it out of the address.
-		int self = 0;
+		int32_t self = 0;
 
 		// Cache lines 2 to 4: its surfaces and what only its type has, which drawing reads for every mesh.
 		buffer<surface*> surfaces;
@@ -814,9 +814,9 @@ namespace blitzllvm::runtime {
 		anim_node* pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
 		// Its name and the rest of the tree.
 		char* name = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
-		int last_child = 0;
-		int prev_sibling = 0;
-		int next_sibling = 0;
+		int32_t last_child = 0;
+		int32_t prev_sibling = 0;
+		int32_t next_sibling = 0;
 		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
 		// that have none, such as the skeleton of an animated model (see pick_count_add).
 		uint32_t pick_count = 0;
@@ -831,7 +831,7 @@ namespace blitzllvm::runtime {
 		// Collisions and picking, see collision/collision.cpp.
 		matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
 		vector3 old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
-		int coll_type = 0; // 0 = does not collide
+		int32_t coll_type = 0; // 0 = does not collide
 		vector3 box[2] = {}; // The corner (x, y, z) and the size (width, height, depth)
 
 		entity()
@@ -865,18 +865,18 @@ namespace blitzllvm::runtime {
 
 	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
 	static_assert(entity_state_size == 44, "only order lies between rotation, position and scale");
-	static_assert(offsetof(entity, self) + sizeof(int) == 64, "a command given the entity reads its handle from the first cache line");
+	static_assert(offsetof(entity, self) + sizeof(int32_t) == 64, "a command given the entity reads its handle from the first cache line");
 	static_assert((offsetof(entity, surfaces) == 64) && (offsetof(entity, look) == 96), "the surfaces start the second cache line, with the look right after them");
 	static_assert(offsetof(entity, look) + offsetof(look_data, sprite) + offsetof(sprite_data, angle) == 192, "all that every drawn entity reads is on cache lines 2 and 3");
 	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
 	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
-	inline int entity_blend(entity const & e) {
+	inline int32_t entity_blend(entity const & e) {
 		return (e.drawn.blend == blend_is_custom) ? e.look.custom_blend : (e.drawn.blend + 1);
 	}
 
 	/** Gives a drawn entity a blend, in the numbers of entity_blend. */
-	inline void set_blend(entity& e, int blend) {
+	inline void set_blend(entity& e, int32_t blend) {
 		if (is_custom_blend(blend)) {
 			e.drawn.blend = blend_is_custom;
 			e.look.custom_blend = blend;
@@ -925,9 +925,9 @@ namespace blitzllvm::runtime {
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
 		without looking through every pivot (every bone of an animated model is one). */
-	void mirror_added(int handle);
+	void mirror_added(int32_t handle);
 	/** Calls visit for every mirror that can be seen (neither it nor any of its parents is hidden), in the order of their handles. */
-	void for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user);
+	void for_each_visible_mirror(void (*visit)(int32_t, entity&, void*), void* user);
 
 	/** Whether an entity is of the class Mirror (CreateMirror). */
 	inline bool is_mirror(entity const & e) {
@@ -935,7 +935,7 @@ namespace blitzllvm::runtime {
 	}
 
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
-	extern int crossfade_links;
+	extern int32_t crossfade_links;
 
 	/** EntityCrossFade: whether the links of crossfades are there at all, so that draws without them don't look. Inline, as every drawn
 		entity asks. */
@@ -946,10 +946,10 @@ namespace blitzllvm::runtime {
 	/** The crossfade of an entity, from itself or the nearest of its parents that is linked: 0 if none, t (0 < t < 1) for the first of a
 		pair, which keeps the pixels whose threshold is t or more, and -t for the second, which keeps the others. Returns false if the entity
 		is not drawn at all (the first at t 1 or more, the second at t 0 or less). */
-	bool crossfade_of(int handle, float& value);
+	bool crossfade_of(int32_t handle, float& value);
 
 	/** Highest entity handle in use. Handles start at 1. */
-	int entity_count();
+	int32_t entity_count();
 	// Every entity lives in one range of addresses that is reserved when the first one is made, in a slot of entity_stride bytes:
 	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
 	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
@@ -988,7 +988,7 @@ namespace blitzllvm::runtime {
 	}
 
 	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
-	inline entity* get_entity_raw(int handle) {
+	inline entity* get_entity_raw(int32_t handle) {
 		const uint32_t index = uint32_t(handle) - 1; // 0 and negative handles wrap past every slot.
 		if (index >= entity_slots.count) {
 			return nullptr;
@@ -998,10 +998,10 @@ namespace blitzllvm::runtime {
 	}
 
 	/** What get_entity does for an entity that is still loading or is a lazy node of an animation. */
-	entity* get_entity_finish(int handle, entity* e);
+	entity* get_entity_finish(int32_t handle, entity* e);
 
 	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
-	inline entity* get_entity(int handle) {
+	inline entity* get_entity(int32_t handle) {
 		entity* e = get_entity_raw(handle);
 		if (e) {
 			if (e->unresolved || e->pose_linked) [[unlikely]] {
@@ -1012,32 +1012,32 @@ namespace blitzllvm::runtime {
 	}
 
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/load.cpp). */
-	void resolve_model(int handle, entity& e);
+	void resolve_model(int32_t handle, entity& e);
 	/** Writes the last pose of the animation that an entity with pose_linked is a node of into it, if it changed since (scene/animation.cpp). */
-	void pose_link_sync(int handle, entity& e);
+	void pose_link_sync(int32_t handle, entity& e);
 	/** An entity with pose_linked is freed: its animation forgets it (scene/animation.cpp). */
-	void pose_link_drop(int handle);
+	void pose_link_drop(int32_t handle);
 	/** Changes whenever something that decides which nodes of an animation are written only when read (pose_linked) changes for an
 		entity that is one: it can be picked, collides, changed its type or was freed. Then every animation looks at its nodes again. */
 	extern uint32_t pose_link_epoch;
 	/** Builds one model that is done being parsed, if there is one. */
 	bool models_pump_one();
-	void destroy_model_load(model_load* l, int handle);
+	void destroy_model_load(model_load* l, int32_t handle);
 	/** For loading models: the type that an entity turned out to be. */
-	void set_entity_type(int handle, entity_type type);
+	void set_entity_type(int32_t handle, entity_type type);
 	/** Gives an entity a copy of the text as its name. The text of model files ends at its NUL, but that of a program can hold some. */
 	void name_entity(entity& e, const char* text, size_t length);
-	matrix4x4 world_matrix(int handle);
+	matrix4x4 world_matrix(int32_t handle);
 	/** The handles of the children of an entity, in the order they became its children. */
-	void children_of(int handle, buffer<int>& out);
+	void children_of(int32_t handle, buffer<int32_t>& out);
 	/** Changes whenever the children of any entity change, so that what was found in them can be kept until then. */
 	extern uint32_t child_list_version;
 	/** Adds to pick_count of an entity and of every entity above it. */
-	void pick_count_add(int handle, int delta);
+	void pick_count_add(int32_t handle, int32_t delta);
 	/** Makes an entity the last child of its parent (e.parent, which must not be 0). */
-	void link_child(int handle);
+	void link_child(int32_t handle);
 	/** Takes an entity out of the children of its parent (the entity keeps e.parent). */
-	void unlink_child(int handle);
+	void unlink_child(int32_t handle);
 
 	/** Counts the changes of surfaces that a cull_record was made from, which are all of the records that are not made again. */
 	extern uint32_t mesh_epoch;
@@ -1078,7 +1078,7 @@ namespace blitzllvm::runtime {
 		return surface_pose_count;
 	}
 
-	inline void pick_touched(int handle);
+	inline void pick_touched(int32_t handle);
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
 	inline void surface_settle(surface const & s) {
@@ -1120,7 +1120,7 @@ namespace blitzllvm::runtime {
 	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics/pose.cpp, #959). Any
 	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
-	inline void track_pose(surface& s, uint32_t& pose_version, int handle) {
+	inline void track_pose(surface& s, uint32_t& pose_version, int32_t handle) {
 		const uint32_t before = vertex_version(s);
 		if ((s.refs == 1) && handle) {
 			// Only this entity shows the surface: the readers that keep something about it are told about the entity, as when it moves.
@@ -1193,7 +1193,7 @@ namespace blitzllvm::runtime {
 		float light_places[4];
 	};
 
-	cull_record& cull_record_of(int handle);
+	cull_record& cull_record_of(int32_t handle);
 
 	/** The box around the vertices of the surfaces of an entity, in its own space. False if there are none. */
 	bool mesh_bounds(entity& e, float* lo, float* hi);
@@ -1201,7 +1201,7 @@ namespace blitzllvm::runtime {
 	 *  that holds all of them (and may be bigger), instead of posing them. For culling, never for what a program can see. */
 	bool mesh_draw_bounds(entity& e, float* lo, float* hi);
 	/** Makes where an entity is now the place that it moves from for collisions, like ResetEntity. */
-	void reset_movement(int handle);
+	void reset_movement(int32_t handle);
 	extern vector3 ambient_light;
 	/** How far between CaptureWorld and now entities are drawn, 1 for where they are. Set by RenderWorld. */
 	extern float render_tween;
@@ -1217,15 +1217,15 @@ namespace blitzllvm::runtime {
 	vector3 tweened_color(entity const & e);
 
 	// For loading models (scene/animation.cpp), which builds entities and surfaces itself.
-	int create_entity(entity_type type, int parent);
-	surface* create_surface(int mesh_handle);
+	int32_t create_entity(entity_type type, int32_t parent);
+	surface* create_surface(int32_t mesh_handle);
 	void recalculate_normals(surface* s);
 	/** The normals of UpdateNormals for vertices that are not in a surface (yet), which loader threads may call. */
 	void compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices);
 	vector3 euler_from_matrix(matrix4x4 const & m);
 	void destroy_animation(animation* a);
 	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (scene/animation.cpp), so it is among those it moves on. */
-	void note_animated(int handle);
+	void note_animated(int32_t handle);
 	/** Set once a surface got a skin or an .md2 model was loaded: the next RenderWorld builds the pipelines that pose them on the GPU
 	 *  (graphics/pose.cpp), so that the frame that first draws one (often much later, such as a copy that walks into view) does not. */
 	inline std::atomic<bool> posed_models_made{false};
@@ -1256,7 +1256,7 @@ namespace blitzllvm::runtime {
 
 	bool md2_shown_pose(entity const & e, md2_pose& out);
 	/** Moves the animation of an .md2 model on by some frames. */
-	void md2_animate(int handle, float elapsed);
+	void md2_animate(int32_t handle, float elapsed);
 	/** Writes the pose that an .md2 model shows into its surface (see realize_pose). */
 	void md2_pose_vertices(surface& s, md2_state& m);
 	/** Whether a triangle of the pose that the .md2 model of a surface shows (pose_pending) may have an edge longer than the square root of
@@ -1265,12 +1265,12 @@ namespace blitzllvm::runtime {
 	void destroy_skin(skin_data* s);
 	skin_data* clone_skin(skin_data const & s);
 	// A copy of the animation for a copy of the model: pairs of what an entity was and is now.
-	animation* clone_animation(animation const & a, buffer<int> const & was, buffer<int> const & now);
+	animation* clone_animation(animation const & a, buffer<int32_t> const & was, buffer<int32_t> const & now);
 
 	/** Whether the cell of a terrain at x, z is split into its two triangles from its corner at x, z to the one at x + 1, z + 1 (else from
 	 *  x + 1, z to x, z + 1). Like the original, whose terrains are a binary tree of triangles that halve at the middle of their long edge:
 	 *  at full detail that splits the cells in a checkerboard. Drawing, collisions and picks all use these triangles. */
-	inline bool terrain_cell_splits_main(int x, int z) {
+	inline bool terrain_cell_splits_main(int32_t x, int32_t z) {
 		return ((x + z) & 1) == 0;
 	}
 
@@ -1278,41 +1278,41 @@ namespace blitzllvm::runtime {
 	void update_terrain(entity& e);
 
 	/** Calls the function for every visible entity of the given type (see is_type: MESH stands for everything that is drawn). */
-	void for_each_visible(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
+	void for_each_visible(entity_type type, void (*visit)(int32_t handle, entity& e, void* user), void* user);
 	/** The same in the order of the tree, like the original walks it: an entity, then its children in the order they became
 		children, and a hidden entity hides all of its children. Entities without a parent are taken by their handle, where the
 		original takes them in the order they were made or lost their parent. */
-	void for_each_visible_in_tree(entity_type type, void (*visit)(int handle, entity& e, void* user), void* user);
+	void for_each_visible_in_tree(entity_type type, void (*visit)(int32_t handle, entity& e, void* user), void* user);
 	/** Hides or shows an entity like HideEntity and ShowEntity, for the loaders. Whatever changes entity::hidden or entity::parent
 		goes through here, HideEntity, ShowEntity or EntityParent, as the scans for visible entities keep their own copy of both. */
-	void set_entity_hidden(int handle, bool hidden);
+	void set_entity_hidden(int32_t handle, bool hidden);
 	/** For a scan of its own over visible entities (the spatial grid): a new scan number, and whether an entity and all of its parents
 		are shown, which works out each parent once per scan. */
 	uint32_t begin_visibility_scan();
-	bool entity_shown(int handle, uint32_t scan);
+	bool entity_shown(int32_t handle, uint32_t scan);
 	/** Whether an entity has a parent, without reading the entity. */
-	bool entity_has_parent(int handle);
+	bool entity_has_parent(int32_t handle);
 
 	// The spatial grid (scene/grid.cpp) lets a scene with very many meshes find the ones near the view without reading all of them.
 	// It has to be told about everything that can change where a mesh is or what the renderer remembers about it.
 	extern buffer<uint8_t> grid_flags; // Per entity: 1 = is in a cell of the grid, 2 = was touched since the grid looked at it.
-	void grid_leave(int handle);
-	void grid_touched(int handle);
+	void grid_leave(int32_t handle);
+	void grid_touched(int32_t handle);
 	/** Called by RenderWorld before and after the cameras draw: the first decides whether the grid is used for this frame from how many meshes were touched since the last one. */
 	void grid_begin_frame();
 	void grid_end_frame();
 	// The entities that were touched (entity_moved, made or freed) since the pick tree last looked, each once, so that a pick checks
 	// only those for changes instead of every entity. Only kept while the tree wants it (pick_touch_tracking).
 	extern bool pick_touch_tracking;
-	extern buffer<int> pick_touched_list;
+	extern buffer<int32_t> pick_touched_list;
 	extern buffer<uint8_t> pick_touched_flags;
 	// The same for the bodies of the physics library that picks polygons (collision/pick_physics.cpp), which look at other times than the tree and
 	// so keep a list of their own. Only kept once the bodies were made (body_touch_tracking).
 	extern bool body_touch_tracking;
-	extern buffer<int> body_touched_list;
+	extern buffer<int32_t> body_touched_list;
 	extern buffer<uint8_t> body_touched_flags;
 
-	inline void touched_into(buffer<int>& list, buffer<uint8_t>& flags, int handle) {
+	inline void touched_into(buffer<int32_t>& list, buffer<uint8_t>& flags, int32_t handle) {
 		uint32_t index = uint32_t(handle) - 1;
 		while (flags.size <= index) {
 			flags.push(0);
@@ -1323,7 +1323,7 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	inline void pick_touched(int handle) {
+	inline void pick_touched(int32_t handle) {
 		if (pick_touch_tracking) {
 			touched_into(pick_touched_list, pick_touched_flags, handle);
 		}
@@ -1336,7 +1336,7 @@ namespace blitzllvm::runtime {
 	 * entity_moved without telling the picks: only for an entity with nothing in its tree that can be picked (pick_count 0), such as
 	 * the bones of an animated model (apply_pose).
 	 */
-	inline void entity_moved_unpicked(int handle) {
+	inline void entity_moved_unpicked(int32_t handle) {
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
 			if (flags & 1) {
@@ -1350,7 +1350,7 @@ namespace blitzllvm::runtime {
 	}
 
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
-	inline void entity_moved(int handle) {
+	inline void entity_moved(int32_t handle) {
 		pick_touched(handle);
 		if (uint32_t(handle) - 1 < grid_flags.size) {
 			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
@@ -1364,14 +1364,14 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	void grid_entity_added(int handle, entity_type type);
-	void grid_entity_removed(int handle, entity_type type);
-	void grid_type_changed(int handle, entity_type was, entity_type now);
+	void grid_entity_added(int32_t handle, entity_type type);
+	void grid_entity_removed(int32_t handle, entity_type type);
+	void grid_type_changed(int32_t handle, entity_type was, entity_type now);
 	/**
 	 * Calls the function for the visible meshes that may be in view of a camera, in the order of their handles, without reading
 	 * those that are known to be outside. Returns false if the grid is not used (then the caller has to visit every mesh). The
 	 * planes are those of the camera, relative to the origin. If outside is not null, it is asked about every mesh that was
 	 * skipped (in debug programs), and has to say whether it can really not be seen.
 	 */
-	bool grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int handle, entity& e, void* user), void* user, bool (*outside)(int handle, entity& e, void* user));
+	bool grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int32_t handle, entity& e, void* user), void* user, bool (*outside)(int32_t handle, entity& e, void* user));
 } // namespace blitzllvm::runtime

@@ -28,7 +28,7 @@ using blitzllvm::vector4;
 namespace blitzllvm::runtime::gfx {
 	uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
 
-	void collect_light(int handle, blitzllvm::runtime::entity& light, void* user) {
+	void collect_light(int32_t handle, blitzllvm::runtime::entity& light, void* user) {
 		light_collector* c = static_cast<light_collector*>(user);
 		if (c->count >= (BB_COMPATIBILITY ? original_lights : no_light)) {
 			return;
@@ -191,7 +191,7 @@ namespace blitzllvm::runtime::gfx {
 		grid.sy = cam.cam->cam_zoom * (width / height);
 		grid.near_plane = cam.cam->cam_near;
 		grid.log_range = logf(cam.cam->cam_far / cam.cam->cam_near);
-		for (int axis = 0; axis < 3; axis++) {
+		for (int32_t axis = 0; axis < 3; axis++) {
 			grid.axes[axis] = vector3::from(data.camera[axis][0].data());
 		}
 		memset(grid.built, 0, sizeof(grid.built));
@@ -211,7 +211,7 @@ namespace blitzllvm::runtime::gfx {
 			lo[k] = 1e30f;
 			hi[k] = -1e30f;
 		}
-		for (int corner = 0; corner < 8; corner++) {
+		for (int32_t corner = 0; corner < 8; corner++) {
 			float zc = z[corner & 1];
 			float xc = u[(corner >> 1) & 1] * zc / grid.sx;
 			float yc = v[(corner >> 2) & 1] * zc / grid.sy;

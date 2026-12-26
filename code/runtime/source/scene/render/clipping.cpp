@@ -115,7 +115,7 @@ namespace blitzllvm::runtime::gfx {
 				continue;
 			}
 			float longest = 0;
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				blitzllvm::runtime::vertex3d const & a = s.vertices[ids[k]];
 				blitzllvm::runtime::vertex3d const & b = s.vertices[ids[(k + 1) % 3]];
 				float dx = a.x - b.x;
@@ -171,13 +171,13 @@ namespace blitzllvm::runtime::gfx {
 
 	static clip_point clip_lerp(clip_point const & a, clip_point const & b, double t) {
 		clip_point r;
-		for (int k = 0; k < 3; k++) {
+		for (int32_t k = 0; k < 3; k++) {
 			r.c[k] = a.c[k] + (b.c[k] - a.c[k]) * t;
 		}
-		for (int k = 0; k < 10; k++) {
+		for (int32_t k = 0; k < 10; k++) {
 			r.v[k] = a.v[k] + (b.v[k] - a.v[k]) * t;
 		}
-		for (int k = 0; k < 4; k++) {
+		for (int32_t k = 0; k < 4; k++) {
 			r.color[k] = a.color[k] + (b.color[k] - a.color[k]) * t;
 		}
 		return r;
@@ -224,7 +224,7 @@ namespace blitzllvm::runtime::gfx {
 		const double side_y = double(clip_band) / sy;
 		const double near_z = double(current_near);
 		const double far_z = double(current_view[1]);
-		auto distance = [&](const double* c, int plane) {
+		auto distance = [&](const double* c, int32_t plane) {
 			switch (plane) {
 			case 0:
 				return c[2] - near_z;
@@ -262,12 +262,12 @@ namespace blitzllvm::runtime::gfx {
 			}
 			const uint32_t first_index = triangle.first;
 			uint32_t ids[3] = {src.indices[first_index], src.indices[first_index + 1], src.indices[first_index + 2]};
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				to_camera(ids[k], points[k]);
 			}
 			double longest = 0;
 			double nearest = points[0].c[2];
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				double e0 = points[k].c[0] - points[(k + 1) % 3].c[0];
 				double e1 = points[k].c[1] - points[(k + 1) % 3].c[1];
 				double e2 = points[k].c[2] - points[(k + 1) % 3].c[2];
@@ -278,9 +278,9 @@ namespace blitzllvm::runtime::gfx {
 				return 0;
 			}
 			// One that is out of view altogether is left to the GPU as well, which is faster than cutting it away.
-			for (int plane = 0; plane < 6; plane++) {
-				int outside = 0;
-				for (int k = 0; k < 3; k++) {
+			for (int32_t plane = 0; plane < 6; plane++) {
+				int32_t outside = 0;
+				for (int32_t k = 0; k < 3; k++) {
 					outside += (distance(points[k].c, plane) < 0) ? 1 : 0;
 				}
 				if (outside == 3) {
@@ -336,7 +336,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t n = 0; n <= src.long_triangles.size; n++) {
 			const bool last = n == src.long_triangles.size;
 			const uint32_t i = last ? (src.indices.size - src.indices.size % 3) : src.long_triangles[n].first;
-			int verdict = 0;
+			int32_t verdict = 0;
 			if (!last) {
 				verdict = classify(src.long_triangles[n], corners);
 				if (verdict == 0) {
@@ -355,7 +355,7 @@ namespace blitzllvm::runtime::gfx {
 			copied = i + 3;
 			const uint32_t ids[3] = {src.indices[i], src.indices[i + 1], src.indices[i + 2]};
 			polygon.clear();
-			for (int k = 0; k < 3; k++) {
+			for (int32_t k = 0; k < 3; k++) {
 				blitzllvm::runtime::vertex3d const & v = src.vertices[ids[k]];
 				clip_point p = corners[k];
 				vector3 n;
@@ -370,7 +370,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				polygon.push_back(p);
 			}
-			for (int plane = 0; plane < 6 && polygon.size() >= 3; plane++) {
+			for (int32_t plane = 0; plane < 6 && polygon.size() >= 3; plane++) {
 				next.clear();
 				for (size_t k = 0; k < polygon.size(); k++) {
 					clip_point const & a = polygon[k];
@@ -395,15 +395,15 @@ namespace blitzllvm::runtime::gfx {
 					{polygon[0], polygon[k], polygon[k + 1]}
 				});
 			}
-			int budget = 4096; // Pieces that one triangle can be cut into at most.
+			int32_t budget = 4096; // Pieces that one triangle can be cut into at most.
 			while (!pieces.empty()) {
 				clip_piece piece = pieces.back();
 				pieces.pop_back();
 				double edge[3];
 				double farthest = 0;
 				double reach = piece.p[0].c[2];
-				int longest_edge = 0;
-				for (int k = 0; k < 3; k++) {
+				int32_t longest_edge = 0;
+				for (int32_t k = 0; k < 3; k++) {
 					double e0 = piece.p[k].c[0] - piece.p[(k + 1) % 3].c[0];
 					double e1 = piece.p[k].c[1] - piece.p[(k + 1) % 3].c[1];
 					double e2 = piece.p[k].c[2] - piece.p[(k + 1) % 3].c[2];
@@ -429,7 +429,7 @@ namespace blitzllvm::runtime::gfx {
 					continue;
 				}
 				uint32_t first = out.vertices.size;
-				for (int k = 0; k < 3; k++) {
+				for (int32_t k = 0; k < 3; k++) {
 					clip_point const & p = piece.p[k];
 					blitzllvm::runtime::vertex3d v = {};
 					v.x = float(p.v[0]);

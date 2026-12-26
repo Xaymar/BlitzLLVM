@@ -175,8 +175,8 @@ extern "C" {
 			memcpy(out, cam->cam->cam_projection_matrix.data(), sizeof(cam->cam->cam_projection_matrix));
 			return;
 		}
-		int w;
-		int h;
+		int32_t w;
+		int32_t h;
 		int32_rect_t viewport;
 		camera_target_size(*cam, w, h);
 		if (!camera_viewport(*cam, w, h, viewport)) {
@@ -231,13 +231,13 @@ extern "C" {
 		need_camera(camera, "ResetCameraViewMatrix")->cam->cam_custom_view = false;
 	}
 
-	static int clip_plane_index(int32_t index, const char* what) {
+	static int32_t clip_plane_index(int32_t index, const char* what) {
 		if ((index < 0) || (index > 5)) {
 			char message[96];
-			snprintf(message, sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, int(index));
+			snprintf(message, sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, int32_t(index));
 			bb_runtime_error(message);
 		}
-		return int(index);
+		return int32_t(index);
 	}
 
 	// SetCameraClipPlane camera, index, a, b, c, d: one of the 6 clip planes of a camera, in the world. What has a*x + b*y + c*z + d below 0 is
@@ -256,7 +256,7 @@ extern "C" {
 	// SetCameraClipPlaneEnabled camera, index, enabled: turns a clip plane on or off.
 	void bb_set_camera_clip_plane_enabled(int32_t camera, int32_t index, int32_t enabled) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClipPlaneEnabled");
-		int bit = 1 << clip_plane_index(index, "SetCameraClipPlaneEnabled");
+		int32_t bit = 1 << clip_plane_index(index, "SetCameraClipPlaneEnabled");
 		cam->cam->cam_clip_enabled = enabled ? (cam->cam->cam_clip_enabled | bit) : (cam->cam->cam_clip_enabled & ~bit);
 	}
 
@@ -284,7 +284,7 @@ extern "C" {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraStencilClear");
 		if ((value < 0) || (value > 255)) {
 			char message[96];
-			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", int(value));
+			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", int32_t(value));
 			bb_runtime_error(message);
 		}
 		cam->cam->cam_stencil_clear = clear != 0;
@@ -320,7 +320,7 @@ extern "C" {
 		blitzllvm::runtime::entity* cam = need_camera(camera, what);
 		if ((compare < 0) || (compare > 7)) {
 			char message[96];
-			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, int(compare));
+			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, int32_t(compare));
 			bb_runtime_error(message);
 			return;
 		}
@@ -361,7 +361,7 @@ extern "C" {
 	// the others keep it, or the other way around. The shown picture keeps its noise from Dither. Takes effect with the next RenderWorld.
 	void bb_camera_dither(int32_t camera, int32_t mode) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraDither");
-		int set = (mode < 0) ? -1 : ((mode == 0) ? 0 : 1); // Any other value is on, as for Dither.
+		int32_t set = (mode < 0) ? -1 : ((mode == 0) ? 0 : 1); // Any other value is on, as for Dither.
 		cam->cam->cam_dither = int8_t(set);
 		if (set == 1) {
 			camera_dither_on();
@@ -373,7 +373,7 @@ extern "C" {
 	// given only to the one that does. Takes effect with the next RenderWorld.
 	void bb_camera_anti_alias(int32_t camera, int32_t mode) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraAntiAlias");
-		int set = (mode < 0) ? -1 : ((mode >= 2) ? 2 : mode);
+		int32_t set = (mode < 0) ? -1 : ((mode >= 2) ? 2 : mode);
 		cam->cam->cam_antialias = int8_t(set);
 		camera_antialias_on(set);
 	}

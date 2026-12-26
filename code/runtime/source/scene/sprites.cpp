@@ -26,7 +26,7 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////
 	// Sprites are a square that normally turns towards the camera, which the renderer takes care of.
 	int32_t bb_create_sprite(int32_t parent) {
-		int mesh = new_mesh(parent, entity_type::SPRITE);
+		int32_t mesh = new_mesh(parent, entity_type::SPRITE);
 		surface* s = surface_of(new_surface(mesh));
 		static const vector2 corners[4] = {
 			{-1, -1},
@@ -34,7 +34,7 @@ extern "C" {
             { 1,  1},
             {-1,  1}
 		};
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			add_vertex(s, corners[i][0], corners[i][1], 0, 0, 0, -1, (corners[i][0] + 1) / 2, 1 - (corners[i][1] + 1) / 2);
 		}
 		add_oriented_triangle(s, 0, 1, 2);
@@ -80,7 +80,7 @@ extern "C" {
 	// A plane that has no end in Blitz. The renderer makes the part of it that the camera can see out of squares, as many
 	// per side as the segments say, which is also why lights show on it. The large square here is for collisions and picking.
 	int32_t bb_create_plane(int32_t divisions, int32_t parent) {
-		int mesh = new_mesh(parent, entity_type::PLANE);
+		int32_t mesh = new_mesh(parent, entity_type::PLANE);
 		surface* s = surface_of(new_surface(mesh));
 		const float size = 10000.0f;
 		static const vector2 corners[4] = {
@@ -89,7 +89,7 @@ extern "C" {
             { 1,  1},
             {-1,  1}
 		};
-		for (int i = 0; i < 4; i++) {
+		for (int32_t i = 0; i < 4; i++) {
 			add_vertex(s, corners[i][0] * size, 0, corners[i][1] * size, 0, 1, 0, corners[i][0] * size, corners[i][1] * size);
 		}
 		add_oriented_triangle(s, 0, 1, 2);

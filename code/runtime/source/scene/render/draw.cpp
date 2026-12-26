@@ -31,12 +31,12 @@ namespace blitzllvm::runtime::gfx {
 
 	bool current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
 	bool current_stencil; // Whether the camera has stencil (SetCameraStencil), which the stencil of the entities needs.
-	int current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
+	int32_t current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
 	bool current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
 	bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
 
 	// A comparison of the program (less is nearer) for the backend, whose depth is reversed (greater is nearer).
-	static blitzllvm::runtime::rhi::compare backend_compare(int program) {
+	static blitzllvm::runtime::rhi::compare backend_compare(int32_t program) {
 		static const blitzllvm::runtime::rhi::compare flipped[8] = {blitzllvm::runtime::rhi::compare::never, blitzllvm::runtime::rhi::compare::greater, blitzllvm::runtime::rhi::compare::equal, blitzllvm::runtime::rhi::compare::greater_equal, blitzllvm::runtime::rhi::compare::less, blitzllvm::runtime::rhi::compare::not_equal, blitzllvm::runtime::rhi::compare::less_equal, blitzllvm::runtime::rhi::compare::always};
 		return flipped[program & 7];
 	}
@@ -61,7 +61,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::stencil_setting const & s = *from;
 		blitzllvm::runtime::rhi::stencil_face faces[2];
 		bool used = false;
-		for (int i = 0; i < 2; i++) {
+		for (int32_t i = 0; i < 2; i++) {
 			faces[i].compare = blitzllvm::runtime::rhi::stencil_compare(s.compare[i] & 7);
 			faces[i].fail = blitzllvm::runtime::rhi::stencil_op(s.fail[i] & 7);
 			faces[i].depth_fail = blitzllvm::runtime::rhi::stencil_op(s.depth_fail[i] & 7);
@@ -199,8 +199,8 @@ namespace blitzllvm::runtime::gfx {
 		to_local(-half_w, -half_h, far_z, corner[3]);
 
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
-		const int divs = e.look.plane->divisions;
-		auto point = [&](int x, int y, vector3& out) {
+		const int32_t divs = e.look.plane->divisions;
+		auto point = [&](int32_t x, int32_t y, vector3& out) {
 			float t = float(x) / float(divs);
 			float u = float(y) / float(divs);
 			for (uint32_t k = 0; k < 3; k++) {
@@ -209,16 +209,16 @@ namespace blitzllvm::runtime::gfx {
 				out[k] = (bottom - top) * u + top;
 			}
 		};
-		for (int x = 0; x < divs; x++) {
-			for (int y = 0; y < divs; y++) {
+		for (int32_t x = 0; x < divs; x++) {
+			for (int32_t y = 0; y < divs; y++) {
 				vector3 grid[4];
 				point(x, y, grid[0]);
 				point(x + 1, y, grid[1]);
 				point(x + 1, y + 1, grid[2]);
 				point(x, y + 1, grid[3]);
 				vector3 out[5];
-				int count = 0;
-				for (int k = 0; k < 4; k++) {
+				int32_t count = 0;
+				for (int32_t k = 0; k < 4; k++) {
 					const vector3& vert = grid[k];
 					const vector3& previous = grid[(k + 3) & 3];
 					// Where the edge to the previous corner crosses the ground.
@@ -249,11 +249,11 @@ namespace blitzllvm::runtime::gfx {
 					continue;
 				}
 				uint32_t first = s.vertices.size;
-				for (int k = 0; k < count; k++) {
+				for (int32_t k = 0; k < count; k++) {
 					blitzllvm::runtime::vertex3d v = blitzllvm::runtime::vertex3d::make(out[k][0], 0, out[k][2], 0, 1, 0, out[k][0], out[k][2]);
 					s.vertices.push(v);
 				}
-				for (int k = 2; k < count; k++) {
+				for (int32_t k = 2; k < count; k++) {
 					uint32_t corners[3] = {first, first + uint32_t(k) - 1, first + uint32_t(k)};
 					blitzllvm::runtime::vertex3d const & a = s.vertices[corners[0]];
 					blitzllvm::runtime::vertex3d const & b = s.vertices[corners[1]];
@@ -288,7 +288,7 @@ namespace blitzllvm::runtime::gfx {
 	// Places per unit of distance between the nearest and the farthest see-through entity, so that a fragment can move from the place of its entity.
 	float blended_scale = 0.0f;
 
-	void draw_entity(draw_item const & item, int pass, bool depth_test) {
+	void draw_entity(draw_item const & item, int32_t pass, bool depth_test) {
 		blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(item.handle);
 		if (!e) {
 			return;
@@ -487,19 +487,19 @@ namespace blitzllvm::runtime::gfx {
 
 			// A painted surface changes what the entity looks like.
 			blitzllvm::runtime::material paint = blitzllvm::runtime::surface_look(*e, surface);
-			int texture_handle = layer_texture(*e, &paint, 0);
-			int blend = surface_blend(*e, surface.painted ? &paint : nullptr);
+			int32_t texture_handle = layer_texture(*e, &paint, 0);
+			int32_t blend = surface_blend(*e, surface.painted ? &paint : nullptr);
 			// Direct3D 7 gets the stages of Blitz3D without the layers that have no texture or a TextureBlend of 0, so the layers that follow
 			// move up: the first texture that counts is the first stage, whatever layer it is on, and the others are the stages after it.
 			// The faces of a level keep their first layer as it is: the ambient light and the color of the level are made from it.
 			const bool bsp = e->type == blitzllvm::runtime::entity_type::BSP;
-			int stages[8];
-			int stage_count = 0;
+			int32_t stages[8];
+			int32_t stage_count = 0;
 			if (bsp) {
 				stages[stage_count++] = texture_handle;
 			}
-			for (int layer = bsp ? 1 : 0; layer < 8; layer++) {
-				int stage_handle = (layer == 0) ? texture_handle : layer_texture(*e, &paint, layer);
+			for (int32_t layer = bsp ? 1 : 0; layer < 8; layer++) {
+				int32_t stage_handle = (layer == 0) ? texture_handle : layer_texture(*e, &paint, layer);
 				texture_entry* stage = texture_of(stage_handle);
 				if (stage && stage->set && stage->blend) {
 					stages[stage_count++] = stage_handle;
@@ -511,11 +511,11 @@ namespace blitzllvm::runtime::gfx {
 			const int32_t user_shader = user_shader_for(*e, paint, shader_values);
 			bool user_slots = false;
 			if (user_shader) {
-				for (int slot = 0; slot < 8; slot++) {
+				for (int32_t slot = 0; slot < 8; slot++) {
 					const int32_t slot_handle = user_shader_texture(shader_values, slot);
 					texture_entry* slot_tex = texture_of(slot_handle);
 					if (slot_tex && slot_tex->set) {
-						for (int empty = stage_count; empty < slot; empty++) {
+						for (int32_t empty = stage_count; empty < slot; empty++) {
 							stages[empty] = 0;
 						}
 						stages[slot] = slot_handle;
@@ -537,7 +537,7 @@ namespace blitzllvm::runtime::gfx {
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];
 			push.material[3] = item.alpha * paint.color.w;
-			int fx = e->look.fx | paint.fx;
+			int32_t fx = e->look.fx | paint.fx;
 			push.params[0] = (fullbright || (fx & 1)) ? 1.0f : 0.0f;
 			push.params[1] = (fx & 2) ? 1.0f : 0.0f; // Vertex colors instead of the color of the entity.
 			push.params[2] = (fx & (2 | 32)) ? 1.0f : 0.0f; // Alpha of the vertices: it counts whenever the surface is blended and has vertex colors, or when 32 forces it.
@@ -618,10 +618,10 @@ namespace blitzllvm::runtime::gfx {
 			// gets what it needs (its coordinates and blend) in the buffer of layers, where the draw points to them, and the draw has the textures.
 			ensure_layers(layer_pushes.size + max_texture_layers);
 			uint32_t layer_count = 0;
-			int layer_handles[max_texture_layers] = {};
+			int32_t layer_handles[max_texture_layers] = {};
 			const uint32_t layer_first = layer_pushes.size;
-			for (int stage = 1; stage < stage_count; stage++) {
-				int extra_handle = stages[stage];
+			for (int32_t stage = 1; stage < stage_count; stage++) {
+				int32_t extra_handle = stages[stage];
 				texture_entry* extra = texture_of(extra_handle);
 				if (!extra || (extra->blend == 6) || (extra->blend == 7)) {
 					if (!user_slots) {
@@ -655,7 +655,7 @@ namespace blitzllvm::runtime::gfx {
 			push.layers[1] = float(layer_count);
 			push.layers[2] = crossfade;
 
-			int mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
+			int32_t mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
 			// A custom blend has a pipeline of its own, and is not order independent: it is drawn in its place among the sorted see-through
 			// draws, between the order-independent ones that are behind it and those in front (which ends a pass of those, see record_scene).
 			const bool custom = surface_blended && blitzllvm::runtime::is_custom_blend(blend);
@@ -678,7 +678,7 @@ namespace blitzllvm::runtime::gfx {
 			const bool lines = surface.lines;
 			bool wire = g.wireframe && !lines;
 			if ((e->look.render || paint.render) && !wire && !lines) {
-				const int fill = (blitzllvm::runtime::render_state_of(e->look.render).fill >= 0) ? blitzllvm::runtime::render_state_of(e->look.render).fill : blitzllvm::runtime::render_state_of(paint.render).fill;
+				const int32_t fill = (blitzllvm::runtime::render_state_of(e->look.render).fill >= 0) ? blitzllvm::runtime::render_state_of(e->look.render).fill : blitzllvm::runtime::render_state_of(paint.render).fill;
 				wire = (fill == 1);
 			}
 			record.pipeline = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
@@ -715,9 +715,9 @@ namespace blitzllvm::runtime::gfx {
 			if (render_state) {
 				blitzllvm::runtime::render_state const & mine = blitzllvm::runtime::render_state_of(e->look.render);
 				blitzllvm::runtime::render_state const & brush = blitzllvm::runtime::render_state_of(paint.render);
-				const int test = (mine.depth_test >= 0) ? mine.depth_test : brush.depth_test;
-				const int write = (mine.depth_write >= 0) ? mine.depth_write : brush.depth_write;
-				const int cull = (mine.cull >= 0) ? mine.cull : brush.cull;
+				const int32_t test = (mine.depth_test >= 0) ? mine.depth_test : brush.depth_test;
+				const int32_t write = (mine.depth_write >= 0) ? mine.depth_write : brush.depth_write;
+				const int32_t cull = (mine.cull >= 0) ? mine.cull : brush.cull;
 				if (test >= 0) {
 					record.depth_test = true; // Also for EntityOrder, which otherwise draws without the depth test.
 					record.depth_compare = backend_compare(test);

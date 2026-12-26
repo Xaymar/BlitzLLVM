@@ -33,8 +33,8 @@ namespace blitzllvm::runtime::scene::animation_build {
 	static bool forbid_implicit = false;
 
 	// The mesh of CreateAnimMesh that an entity is part of: itself or the closest one above it, 0 for none.
-	static int anim_mesh_of(int handle) {
-		for (int h = handle; h;) {
+	static int32_t anim_mesh_of(int32_t handle) {
+		for (int32_t h = handle; h;) {
 			entity* e = get_entity(h);
 			if (!e) {
 				return 0;
@@ -48,11 +48,11 @@ namespace blitzllvm::runtime::scene::animation_build {
 	}
 
 	// A skin for each surface of the mesh that has weights, with its vertices where they are now, and its bones as nodes of the animation.
-	static void build_skins(int mesh, animation const & a) {
-		std::unordered_map<int, int> node_of; // The node of each bone, by the handle of its entity.
+	static void build_skins(int32_t mesh, animation const & a) {
+		std::unordered_map<int32_t, int32_t> node_of; // The node of each bone, by the handle of its entity.
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			if (a.nodes[i]->is_bone) {
-				node_of[a.nodes[i]->handle] = int(i);
+				node_of[a.nodes[i]->handle] = int32_t(i);
 			}
 		}
 		entity* e = get_entity(mesh);
@@ -102,7 +102,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 	}
 
 	// Takes the rest pose of a mesh of CreateAnimMesh: where its bones are (nodes) and where its vertices are and what pulls on them (skins).
-	static void capture(int mesh, bool nodes, bool skins) {
+	static void capture(int32_t mesh, bool nodes, bool skins) {
 		animation* a = get_entity(mesh)->anim;
 		if (nodes || !a) {
 			a = &anim::capture_nodes(mesh);
@@ -115,11 +115,11 @@ namespace blitzllvm::runtime::scene::animation_build {
 
 using namespace blitzllvm::runtime::scene::animation_build;
 
-void blitzllvm::runtime::anim::implicit_rest_pose(int handle, bool keys, const char* what) {
+void blitzllvm::runtime::anim::implicit_rest_pose(int32_t handle, bool keys, const char* what) {
 	if (!anim_meshes_made) {
 		return;
 	}
-	int mesh = anim_mesh_of(handle);
+	int32_t mesh = anim_mesh_of(handle);
 	if (!mesh) {
 		return;
 	}
@@ -147,7 +147,7 @@ extern "C" {
 		if (parent) {
 			need(parent, "CreateAnimMesh");
 		}
-		int handle = new_mesh(parent);
+		int32_t handle = new_mesh(parent);
 		get_entity(handle)->drawn.skeleton = skeleton_mesh;
 		anim_meshes_made = true;
 		return handle;
@@ -159,7 +159,7 @@ extern "C" {
 		if (!is_anim_mesh(*p) && !is_bone(*p)) {
 			anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
 		}
-		int handle = add_entity(entity_type::PIVOT, parent);
+		int32_t handle = add_entity(entity_type::PIVOT, parent);
 		get_entity(handle)->pivot.is_bone = true;
 		if (bb_slen(name)) {
 			bb_name_entity(handle, name);
@@ -178,7 +178,7 @@ extern "C" {
 		if (!is_bone(*b)) {
 			anim::fail("VertexWeight: the entity is not a bone of CreateBone.");
 		}
-		int mesh = anim_mesh_of(bone);
+		int32_t mesh = anim_mesh_of(bone);
 		entity* m = mesh ? get_entity(mesh) : nullptr;
 		bool found = false;
 		for (uint32_t i = 0; m && (i < m->surfaces.size) && !found; i++) {

@@ -41,7 +41,7 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::rhi::pipeline user_pipeline_3d(user_shader& shader, blitzllvm::runtime::rhi::pipeline builtin, bool layered);
 	// The pipeline of a custom shader for a pass of order-independent transparency: phase as in record_scene (1 the moments, 3 the slots, 5
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
-	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index);
+	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int32_t phase, int32_t index);
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
@@ -68,14 +68,14 @@ namespace blitzllvm::runtime::gfx {
 
 	// Small helpers of the recording of draws that the other parts use too.
 	// What TextureBlend asks of a texture, as the shaders say it: 0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply, 5 none, 6 and 7 a normal map.
-	inline int texture_blend_code(int texture_blend) {
-		static const int blend_codes[8] = {5, 1, 0, 2, 3, 4, 6, 7};
+	inline int32_t texture_blend_code(int32_t texture_blend) {
+		static const int32_t blend_codes[8] = {5, 1, 0, 2, 3, 4, 6, 7};
 		return blend_codes[(texture_blend < 0 || texture_blend > 7) ? 2 : texture_blend];
 	}
 
 	// What a texture handle is bound as: handles of frames, aliases and views into one image share a descriptor set, so draws with
 	// them are instances of the same call.
-	inline uintptr_t texture_set_of(int handle) {
+	inline uintptr_t texture_set_of(int32_t handle) {
 		texture_entry* t = texture_of(handle);
 		return (t && t->set) ? uintptr_t(t->set.id) : 0;
 	}
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::gfx {
 	// Where the block of parameters of a draw with the shader and those values (see user_shader_use) starts in parameter_pushes, in float4;
 	// 0 for a shader without parameters, which never reads it. The draws of a shader or instance share one block until a value changes.
 	uint32_t parameter_block_of(int32_t shader, int32_t values);
-	uint32_t layer_group_of(int const * handles, uint32_t count);
+	uint32_t layer_group_of(int32_t const * handles, uint32_t count);
 
 	// Ordering the draws of a pass and making instances of them (scene/render/sorting.cpp).
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
@@ -117,7 +117,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The lights of the camera that is drawn, and the ones each draw is lit by (scene/render/lights.cpp).
 	extern uint64_t light_channels[max_lights]; // The light channels of the lights that were collected.
-	void collect_light(int handle, blitzllvm::runtime::entity& light, void* user);
+	void collect_light(int32_t handle, blitzllvm::runtime::entity& light, void* user);
 	extern scene_data* current_lights; // The lights of the camera that is being collected for, relative to it.
 	extern uint32_t current_light_count; // How many of them there are.
 	extern uint32_t current_light_hash; // Of where they are, how far they reach, their colors and channels, so that a pick from them can be reused.
@@ -156,9 +156,9 @@ namespace blitzllvm::runtime::gfx {
 	// surface, a layer at a time: what EntityTexture or PaintEntity put on a layer is drawn instead of what the surface has there (a
 	// texture that LoadMesh found for the model, or PaintSurface), and the surface only shows through on layers the entity has
 	// nothing on. The faces of a level keep their own textures and lightmap.
-	inline int layer_texture(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint, int layer) {
-		int own = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
-		int painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
+	inline int32_t layer_texture(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint, int32_t layer) {
+		int32_t own = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
+		int32_t painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
 		if (e.type == blitzllvm::runtime::entity_type::BSP) {
 			return painted ? painted : own;
 		}
@@ -168,7 +168,7 @@ namespace blitzllvm::runtime::gfx {
 	// The blend mode of a surface of an entity. Like the textures, the brush of the entity is put over the brush of the surface:
 	// a blend that EntityBlend or PaintEntity gave the entity is used whatever the surface has, and otherwise the blend of the
 	// surface (from the model or PaintSurface) is, if it has one.
-	inline int surface_blend(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint) {
+	inline int32_t surface_blend(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint) {
 		if (e.drawn.blend_set || !paint || !paint->blend) {
 			return blitzllvm::runtime::entity_blend(e);
 		}
@@ -187,8 +187,8 @@ namespace blitzllvm::runtime::gfx {
 	// Whether the surface has to be drawn with the see-through things, after what is solid.
 	inline bool surface_is_blended(blitzllvm::runtime::entity const & e, blitzllvm::runtime::surface const & s, float alpha) {
 		blitzllvm::runtime::material const * paint = s.painted ? &s.paint : nullptr;
-		int texture_handle = layer_texture(e, paint, 0);
-		int blend = surface_blend(e, paint);
+		int32_t texture_handle = layer_texture(e, paint, 0);
+		int32_t blend = surface_blend(e, paint);
 		blitzllvm::runtime::material look = blitzllvm::runtime::surface_look(e, s);
 		texture_entry* texture = texture_of(texture_handle);
 		bool see_through = texture && (texture->flags & TEXTURE_ALPHA) && !(texture->flags & TEXTURE_MASKED);
@@ -196,10 +196,10 @@ namespace blitzllvm::runtime::gfx {
 		// texture makes the surface see-through, with it any of them does. So four layers of textures with alpha that were made
 		// for a sprite (bumpyfun) are drawn solid and not blended with what is behind them.
 		bool explicit_alpha = (s.painted && s.paint.blend == 1) || e.drawn.blend_set;
-		int top_layer = texture_handle ? 0 : -1;
+		int32_t top_layer = texture_handle ? 0 : -1;
 		bool any_alpha = see_through;
-		for (int layer = 1; layer < 8; layer++) {
-			int handle = layer_texture(e, paint, layer);
+		for (int32_t layer = 1; layer < 8; layer++) {
+			int32_t handle = layer_texture(e, paint, layer);
 			texture_entry* extra = texture_of(handle);
 			if (handle && extra) {
 				top_layer = layer;
@@ -233,7 +233,7 @@ namespace blitzllvm::runtime::gfx {
 	// The state of the camera that the draws of a pass read, and drawing an entity (scene/render/draw.cpp).
 	extern bool current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
 	extern bool current_stencil; // Whether the camera has stencil (SetCameraStencil), which the stencil of the entities needs.
-	extern int current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
+	extern int32_t current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
 	extern bool current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
 	extern bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
 	extern vector4 current_planes[6]; // The planes of what the camera sees, see mesh_collector.
@@ -243,19 +243,19 @@ namespace blitzllvm::runtime::gfx {
 	extern float blended_rank;
 	// Places per unit of distance between the nearest and the farthest see-through entity, so that a fragment can move from the place of its entity.
 	extern float blended_scale;
-	void draw_entity(draw_item const & item, int pass, bool depth_test);
+	void draw_entity(draw_item const & item, int32_t pass, bool depth_test);
 
 	// What the camera commands (scene/camera.cpp) read of the renderer (scene/render/render_world.cpp).
 	/** The camera entity of the handle; a runtime error naming the command (what) if it is not a camera. */
 	blitzllvm::runtime::entity* need_camera(int32_t handle, const char* what);
 	/** The buffer a camera draws to: the one of SetCameraBuffer, or the one of SetBuffer. Textures that were freed are forgotten. */
-	int camera_target(blitzllvm::runtime::entity& cam);
+	int32_t camera_target(blitzllvm::runtime::entity& cam);
 	/** The size of what a camera draws to: its own buffer, the current one, or the size of Graphics. */
-	void camera_target_size(blitzllvm::runtime::entity& cam, int& w, int& h);
+	void camera_target_size(blitzllvm::runtime::entity& cam, int32_t& w, int32_t& h);
 	/** The part of a buffer of the given size that the camera draws to. Returns false if there is none. */
-	bool camera_viewport(blitzllvm::runtime::entity const & cam, int buffer_w, int buffer_h, int32_rect_t& viewport);
+	bool camera_viewport(blitzllvm::runtime::entity const & cam, int32_t buffer_w, int32_t buffer_h, int32_rect_t& viewport);
 	/** Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix. */
-	void camera_view(int handle, blitzllvm::runtime::entity const & cam, matrix4x4& world, matrix4x4& view);
+	void camera_view(int32_t handle, blitzllvm::runtime::entity const & cam, matrix4x4& world, matrix4x4& view);
 	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
 	void projection(matrix4x4& p, blitzllvm::runtime::entity const & cam, float width, float height);
 } // namespace blitzllvm::runtime::gfx
