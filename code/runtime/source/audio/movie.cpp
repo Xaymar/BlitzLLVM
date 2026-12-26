@@ -173,7 +173,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 	// The bytes of one sample of a format. SDL_AUDIO_BYTESIZE mixes an int with an unsigned mask, which -Wsign-conversion reports.
 	static size_t sample_bytes(SDL_AudioFormat format) {
-		return size_t(Uint16(format) & Uint16(SDL_AUDIO_MASK_BITSIZE)) / 8;
+		return static_cast<size_t>(static_cast<Uint16>(format) & static_cast<Uint16>(SDL_AUDIO_MASK_BITSIZE)) / 8;
 	}
 
 	static constexpr int32_t audio_rate = 44100;
@@ -242,7 +242,7 @@ namespace blitzllvm::runtime::audio::movie {
 	static std::vector<movie> movies(1); // Handle 0 is not a movie.
 
 	static movie* movie_of(int32_t handle) {
-		return ((handle > 0) && (size_t(handle) < movies.size()) && movies[size_t(handle)].used) ? &movies[size_t(handle)] : nullptr;
+		return ((handle > 0) && (static_cast<size_t>(handle) < movies.size()) && movies[static_cast<size_t>(handle)].used) ? &movies[static_cast<size_t>(handle)] : nullptr;
 	}
 
 	// The movie of a command. A handle that names none gives nothing in any build but a debug one (-d), which stops at the command.
@@ -360,7 +360,7 @@ namespace blitzllvm::runtime::audio::movie {
 			return 2;
 		}
 		for (int32_t i = 0; i < count; i++) {
-			AVChannel channel = ff.av_channel_layout_channel_from_index(&frame->ch_layout, uint32_t(i));
+			AVChannel channel = ff.av_channel_layout_channel_from_index(&frame->ch_layout, static_cast<uint32_t>(i));
 			// 5.1 and quad come with the last two channels at the back or at the side, which SDL does not tell apart.
 			if (((count == 4) || (count == 6)) && (i >= count - 2)) {
 				channel = (channel == AV_CHAN_SIDE_LEFT) ? AV_CHAN_BACK_LEFT : ((channel == AV_CHAN_SIDE_RIGHT) ? AV_CHAN_BACK_RIGHT : channel);
@@ -391,7 +391,7 @@ namespace blitzllvm::runtime::audio::movie {
 			return;
 		}
 		if ((clip.floor > 0.0) && (frame->best_effort_timestamp != AV_NOPTS_VALUE)) {
-			double end = double(frame->best_effort_timestamp) * clip.audio_base - clip.origin + double(frame->nb_samples) / double(frame->sample_rate);
+			double end = static_cast<double>(frame->best_effort_timestamp) * clip.audio_base - clip.origin + static_cast<double>(frame->nb_samples) / static_cast<double>(frame->sample_rate);
 			if (end <= clip.floor) {
 				return;
 			}
@@ -405,17 +405,17 @@ namespace blitzllvm::runtime::audio::movie {
 			return;
 		}
 		size_t width = sample_bytes(format);
-		size_t total = size_t(frame->nb_samples);
-		bool planar = ff.av_sample_fmt_is_planar(AVSampleFormat(frame->format)) != 0;
-		size_t source = size_t(frame->ch_layout.nb_channels);
-		clip.samples.resize(total * size_t(channels) * width);
+		size_t total = static_cast<size_t>(frame->nb_samples);
+		bool planar = ff.av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format)) != 0;
+		size_t source = static_cast<size_t>(frame->ch_layout.nb_channels);
+		clip.samples.resize(total * static_cast<size_t>(channels) * width);
 		for (size_t i = 0; i < total; i++) {
-			for (size_t c = 0; c < size_t(channels); c++) {
+			for (size_t c = 0; c < static_cast<size_t>(channels); c++) {
 				const uint8_t* from = planar ? (frame->extended_data[c] + i * width) : (frame->extended_data[0] + (i * source + c) * width);
-				std::memcpy(clip.samples.data() + (i * size_t(channels) + c) * width, from, width);
+				std::memcpy(clip.samples.data() + (i * static_cast<size_t>(channels) + c) * width, from, width);
 			}
 		}
-		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int32_t(clip.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), static_cast<int32_t>(clip.samples.size()));
 	}
 
 	// Opus sound: the headers of the stream (OpusHead) tell the channels and how libopus puts them together. The order of 3 to 8 channels is
@@ -440,7 +440,7 @@ namespace blitzllvm::runtime::audio::movie {
 			}
 			streams = head[19];
 			coupled = head[20];
-			SDL_memcpy(mapping, head + 21, size_t(channels));
+			SDL_memcpy(mapping, head + 21, static_cast<size_t>(channels));
 		} else if ((channels < 1) || (channels > 2)) {
 			return false;
 		}
@@ -458,11 +458,11 @@ namespace blitzllvm::runtime::audio::movie {
 		int32_t played = (channels <= 8) ? channels : 2;
 		if ((family == 1) && (channels >= 3) && (channels <= 8)) {
 			played = (channels == 3 || channels == 5) ? 2 : channels;
-			SDL_memcpy(clip.opus_order, vorbis[channels], size_t(played));
+			SDL_memcpy(clip.opus_order, vorbis[channels], static_cast<size_t>(played));
 		} else {
 			played = (channels <= 2) ? channels : 2;
 			for (int32_t i = 0; i < played; i++) {
-				clip.opus_order[i] = uint8_t(i);
+				clip.opus_order[i] = static_cast<uint8_t>(i);
 			}
 		}
 		int32_t error = 0;
@@ -471,7 +471,7 @@ namespace blitzllvm::runtime::audio::movie {
 			clip.opus = nullptr;
 			return false;
 		}
-		int32_t gain = int32_t(int16_t(head[16] | (head[17] << 8)));
+		int32_t gain = static_cast<int32_t>(static_cast<int16_t>(head[16] | (head[17] << 8)));
 		if (gain != 0) {
 			opus_fn.ctl(clip.opus, OPUS_SET_GAIN(gain));
 		}
@@ -483,7 +483,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 	static void queue_opus(movie& clip, AVPacket* packet) {
 		// Up to 120 ms at 48 kHz in a packet.
-		clip.opus_pcm.resize(size_t(5760) * size_t(clip.opus_channels));
+		clip.opus_pcm.resize(static_cast<size_t>(5760) * static_cast<size_t>(clip.opus_channels));
 		int32_t count = opus_fn.decode_float(clip.opus, packet->data, packet->size, clip.opus_pcm.data(), 5760, 0);
 		if (!clip.stream || (count <= 0)) {
 			return;
@@ -494,26 +494,26 @@ namespace blitzllvm::runtime::audio::movie {
 		if (count <= 0) {
 			return;
 		}
-		if ((clip.floor > 0.0) && (packet->pts != AV_NOPTS_VALUE) && (double(packet->pts) * clip.audio_base - clip.origin + double(count) / 48000.0 <= clip.floor)) {
+		if ((clip.floor > 0.0) && (packet->pts != AV_NOPTS_VALUE) && (static_cast<double>(packet->pts) * clip.audio_base - clip.origin + static_cast<double>(count) / 48000.0 <= clip.floor)) {
 			return;
 		}
 		SDL_AudioSpec spec = {SDL_AUDIO_F32, clip.opus_played, 48000};
 		if (!set_input(clip, spec)) {
 			return;
 		}
-		clip.samples.resize(size_t(count) * size_t(clip.opus_played) * sizeof(float));
+		clip.samples.resize(static_cast<size_t>(count) * static_cast<size_t>(clip.opus_played) * sizeof(float));
 		float* out = reinterpret_cast<float*>(clip.samples.data());
 		for (int32_t i = 0; i < count; i++) {
 			for (int32_t c = 0; c < clip.opus_played; c++) {
-				out[i * clip.opus_played + c] = clip.opus_pcm[size_t(i + skipped) * size_t(clip.opus_channels) + clip.opus_order[c]];
+				out[i * clip.opus_played + c] = clip.opus_pcm[static_cast<size_t>(i + skipped) * static_cast<size_t>(clip.opus_channels) + clip.opus_order[c]];
 			}
 		}
-		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int32_t(clip.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), static_cast<int32_t>(clip.samples.size()));
 	}
 
 	// A picture that was decoded: its time and its pixels as RGBA.
 	static void queue_picture(movie& clip, AVFrame* frame) {
-		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (clip.last_time + clip.frame_time) : double(frame->best_effort_timestamp) * clip.video_base - clip.origin;
+		double time = (frame->best_effort_timestamp == AV_NOPTS_VALUE) ? (clip.last_time + clip.frame_time) : static_cast<double>(frame->best_effort_timestamp) * clip.video_base - clip.origin;
 		// The first picture is there from the start.
 		if (!clip.origin_set) {
 			clip.origin_set = true;
@@ -525,13 +525,13 @@ namespace blitzllvm::runtime::audio::movie {
 		}
 		clip.last_time = time;
 		clip.end_time = time + clip.frame_time;
-		clip.scaler = ff.sws_getCachedContext(clip.scaler, frame->width, frame->height, AVPixelFormat(frame->format), clip.width, clip.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+		clip.scaler = ff.sws_getCachedContext(clip.scaler, frame->width, frame->height, static_cast<AVPixelFormat>(frame->format), clip.width, clip.height, AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
 		if (!clip.scaler) {
 			return;
 		}
 		picture queued;
 		queued.time = time;
-		queued.rgba.resize(size_t(clip.width) * size_t(clip.height) * 4);
+		queued.rgba.resize(static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4);
 		uint8_t* planes[4] = {queued.rgba.data(), nullptr, nullptr, nullptr};
 		int32_t strides[4] = {clip.width * 4, 0, 0, 0};
 		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
@@ -592,7 +592,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 	// The position of the movie in seconds.
 	static double clock_of(movie const & clip) {
-		return clip.running ? clip.base + double(SDL_GetTicksNS() - clip.resumed) / 1e9 : clip.base;
+		return clip.running ? clip.base + static_cast<double>(SDL_GetTicksNS() - clip.resumed) / 1e9 : clip.base;
 	}
 
 	static void start_clock(movie& clip) {
@@ -612,7 +612,7 @@ namespace blitzllvm::runtime::audio::movie {
 	}
 
 	static double queued_seconds(movie& clip) {
-		return clip.stream ? double(SDL_GetAudioStreamQueued(clip.stream)) / (double(sample_bytes(clip.input.format)) * double(clip.input.channels) * double(clip.input.freq)) : 0.0;
+		return clip.stream ? static_cast<double>(SDL_GetAudioStreamQueued(clip.stream)) / (static_cast<double>(sample_bytes(clip.input.format)) * static_cast<double>(clip.input.channels) * static_cast<double>(clip.input.freq)) : 0.0;
 	}
 
 	// Puts the movie at a position in seconds. The decoders start from the picture before it that stands on its own, so what they decode
@@ -632,7 +632,7 @@ namespace blitzllvm::runtime::audio::movie {
 		// far apart that the seek lands after the position, and those are decoded from their start instead.
 		for (int32_t attempt = 0; attempt < 2; attempt++) {
 			double from = (attempt == 0) ? seconds : 0.0;
-			ff.av_seek_frame(clip.format, -1, int64_t((from + clip.origin) * double(AV_TIME_BASE)), AVSEEK_FLAG_BACKWARD);
+			ff.av_seek_frame(clip.format, -1, static_cast<int64_t>((from + clip.origin) * static_cast<double>(AV_TIME_BASE)), AVSEEK_FLAG_BACKWARD);
 			ff.avcodec_flush_buffers(clip.video);
 			if (clip.audio) {
 				ff.avcodec_flush_buffers(clip.audio);
@@ -673,7 +673,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 		// Decode in front of the clock, as far as the sound and the pictures ahead are wanted.
 		// Files that store the sound later than the pictures need more pictures kept for the sound to be there in time.
-		size_t picture_bytes = size_t(clip.width) * size_t(clip.height) * 4;
+		size_t picture_bytes = static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4;
 		while (!clip.ended_input) {
 			bool sound_wanted = clip.stream && (queued_seconds(clip) < audio_ahead) && ((clip.pictures.size() + 1) * picture_bytes < pictures_bytes);
 			bool room = clip.pictures.size() < frames_ahead;
@@ -732,9 +732,9 @@ extern "C" {
 		for (uint32_t i = 0; opened && (i < clip.format->nb_streams); i++) {
 			AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
 			if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-				clip.video_index = int32_t(i);
+				clip.video_index = static_cast<int32_t>(i);
 			} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
-				clip.audio_index = int32_t(i);
+				clip.audio_index = static_cast<int32_t>(i);
 			}
 		}
 		if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
@@ -744,10 +744,10 @@ extern "C" {
 		AVStream* stream = clip.format->streams[clip.video_index];
 		clip.width = clip.video->width;
 		clip.height = clip.video->height;
-		clip.video_base = double(stream->time_base.num) / double(stream->time_base.den);
-		clip.origin = (clip.format->start_time != AV_NOPTS_VALUE) ? double(clip.format->start_time) / double(AV_TIME_BASE) : 0.0;
+		clip.video_base = static_cast<double>(stream->time_base.num) / static_cast<double>(stream->time_base.den);
+		clip.origin = (clip.format->start_time != AV_NOPTS_VALUE) ? static_cast<double>(clip.format->start_time) / static_cast<double>(AV_TIME_BASE) : 0.0;
 		if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
-			clip.frame_time = double(stream->avg_frame_rate.den) / double(stream->avg_frame_rate.num);
+			clip.frame_time = static_cast<double>(stream->avg_frame_rate.den) / static_cast<double>(stream->avg_frame_rate.num);
 		}
 		if ((clip.width <= 0) || (clip.height <= 0)) {
 			release(clip);
@@ -759,7 +759,7 @@ extern "C" {
 		// The sound is optional: without a device or a decoder the movie plays without it.
 		bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && open_opus(clip, clip.format->streams[clip.audio_index]->codecpar);
 		if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
-			clip.audio_base = double(clip.format->streams[clip.audio_index]->time_base.num) / double(clip.format->streams[clip.audio_index]->time_base.den);
+			clip.audio_base = static_cast<double>(clip.format->streams[clip.audio_index]->time_base.num) / static_cast<double>(clip.format->streams[clip.audio_index]->time_base.den);
 			clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
 			if (clip.stream) {
 				// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
@@ -772,12 +772,12 @@ extern "C" {
 			}
 		}
 
-		clip.current.assign(size_t(clip.width) * size_t(clip.height) * 4, 0);
+		clip.current.assign(static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4, 0);
 		{
 			offscreen_hold hold;
 			clip.image = bb_create_image(clip.width, clip.height, 1);
 		}
-		return int32_t(slot);
+		return static_cast<int32_t>(slot);
 	}
 
 	void bb_close_movie(int32_t handle) {
@@ -834,11 +834,11 @@ extern "C" {
 		if (!clip) {
 			return 0.0f;
 		}
-		double length = (clip->format->duration > 0) ? double(clip->format->duration) / double(AV_TIME_BASE) : 0.0;
+		double length = (clip->format->duration > 0) ? static_cast<double>(clip->format->duration) / static_cast<double>(AV_TIME_BASE) : 0.0;
 		if (clip->ended_input && (clip->end_time > length)) {
 			length = clip->end_time;
 		}
-		return float(length);
+		return static_cast<float>(length);
 	}
 
 	// Where the movie is in seconds, which is the clock that the pictures and the sound follow.
@@ -852,12 +852,12 @@ extern "C" {
 		if (clip->finished && (position > clip->end_time)) {
 			position = clip->end_time;
 		}
-		return float(position);
+		return static_cast<float>(position);
 	}
 
 	void bb_seek_movie(int32_t handle, float seconds) {
 		if (movie* clip = need_movie(handle, "SeekMovie")) {
-			seek(*clip, double(seconds));
+			seek(*clip, static_cast<double>(seconds));
 			clip->started = true;
 			if (!clip->paused) {
 				start_clock(*clip);
