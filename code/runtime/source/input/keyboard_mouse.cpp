@@ -14,6 +14,7 @@
 // Keyboard, mouse and the window events that SDL gives us.
 
 #include <algorithm>
+#include <array>
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
@@ -26,7 +27,7 @@ extern "C" int32_t bb_test_events_dirty;
 #endif
 
 namespace blitzllvm::runtime::gfx {
-	static const key_map key_table[] = {
+	static const auto key_table = std::to_array<key_map>({
 		{              SDL_SCANCODE_ESCAPE,   1},
 		{                   SDL_SCANCODE_1,   2},
 		{                   SDL_SCANCODE_2,   3},
@@ -161,7 +162,7 @@ namespace blitzllvm::runtime::gfx {
 		{          SDL_SCANCODE_AC_FORWARD, 233},
 		{             SDL_SCANCODE_AC_BACK, 234},
 		{        SDL_SCANCODE_MEDIA_SELECT, 237},
-	};
+	});
 
 	// The Blitz code of a key: the DirectInput one if the original has one, otherwise key_extended plus the SDL scancode, so that
 	// every key that SDL can report has a code. 0 for a key that SDL doesn't know.
@@ -507,7 +508,7 @@ namespace blitzllvm::runtime::gfx {
 			switch (event.type) {
 			case SDL_EVENT_QUIT:
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-				if (g.close_prompt[0] && !bb_confirm(g.close_prompt, 0)) {
+				if (g.close_prompt[0] && !bb_confirm(g.close_prompt.data(), 0)) {
 					break; // AppTitle's close prompt was answered with Cancel, so the program carries on.
 				}
 				// A program that asked for events is told instead; so is one that uses the GUI of BlitzPlus, whose windows close only when
@@ -572,17 +573,18 @@ namespace blitzllvm::runtime::gfx {
 					device_used(false, event.key.which);
 				}
 				int32_t key = blitz_key(event.key.scancode);
+				uint32_t index = static_cast<uint32_t>(key); // Blitz key codes are never negative.
 				if (key) {
 					if (device_input* device = keyboard_device_input(event.key.which)) {
-						if (!device->keys[key]) {
-							device->key_hits[key]++;
+						if (!device->keys[index]) {
+							device->key_hits[index]++;
 						}
-						device->keys[key] = true;
+						device->keys[index] = true;
 					}
-					if (!g.input.keys[key]) {
-						g.input.key_hits[key]++;
+					if (!g.input.keys[index]) {
+						g.input.key_hits[index]++;
 					}
-					g.input.keys[key] = true;
+					g.input.keys[index] = true;
 					// A key with modifiers can be an event of its own, which is all that happens for it then.
 					bool modifier = (event.key.scancode == SDL_SCANCODE_LSHIFT) || (event.key.scancode == SDL_SCANCODE_RSHIFT) || (event.key.scancode == SDL_SCANCODE_LCTRL) || (event.key.scancode == SDL_SCANCODE_RCTRL) || (event.key.scancode == SDL_SCANCODE_LALT) || (event.key.scancode == SDL_SCANCODE_RALT);
 					if (key < key_extended && !event.key.repeat && !(modifier || bb_event_hotkey(key, event_modifiers()))) {
@@ -694,11 +696,12 @@ namespace blitzllvm::runtime::gfx {
 			case SDL_EVENT_KEY_UP: {
 				device_used(false, event.key.which);
 				int32_t key = blitz_key(event.key.scancode);
+				uint32_t index = static_cast<uint32_t>(key); // Blitz key codes are never negative.
 				if (key) {
 					if (device_input* device = keyboard_device_input(event.key.which)) {
-						device->keys[key] = false;
+						device->keys[index] = false;
 					}
-					g.input.keys[key] = false;
+					g.input.keys[index] = false;
 					if (key < key_extended) {
 						bb_event_post(0x102, key, 0, 0, 0, 0);
 					}
@@ -738,17 +741,18 @@ namespace blitzllvm::runtime::gfx {
 			}
 			case SDL_EVENT_MOUSE_BUTTON_DOWN: {
 				int32_t button = button_index(event.button.button);
+				uint32_t index = static_cast<uint32_t>(button); // Mouse buttons are never negative.
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y); // The button says where it was pressed.
 				}
 				if (button) {
 					if (device_input* device = mouse_device_input(event.button.which)) {
-						device->mouse[button] = true;
-						device->mouse_hits[button]++;
+						device->mouse[index] = true;
+						device->mouse_hits[index]++;
 					}
-					g.input.mouse[button] = true;
-					g.input.mouse_hits[button]++;
+					g.input.mouse[index] = true;
+					g.input.mouse_hits[index]++;
 					bb_event_post(0x201, button, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
 					g.input.mouse_queue[g.input.mouse_tail] = button;
 					g.input.mouse_tail = (g.input.mouse_tail + 1) % 16;
@@ -760,15 +764,16 @@ namespace blitzllvm::runtime::gfx {
 			}
 			case SDL_EVENT_MOUSE_BUTTON_UP: {
 				int32_t button = button_index(event.button.button);
+				uint32_t index = static_cast<uint32_t>(button); // Mouse buttons are never negative.
 				device_used(true, event.button.which);
 				if (gui_window) {
 					at(event.button.x, event.button.y, &g.input.mouse_position.x, &g.input.mouse_position.y);
 				}
 				if (button) {
 					if (device_input* device = mouse_device_input(event.button.which)) {
-						device->mouse[button] = false;
+						device->mouse[index] = false;
 					}
-					g.input.mouse[button] = false;
+					g.input.mouse[index] = false;
 					bb_event_post(0x202, button, g.input.mouse_position.x, g.input.mouse_position.y, event_modifiers(), 0);
 				}
 				break;
@@ -936,8 +941,8 @@ extern "C" {
 			return;
 		}
 		g.input.key_head = g.input.key_tail;
-		memset(g.input.keys, 0, sizeof(g.input.keys));
-		memset(g.input.key_hits, 0, sizeof(g.input.key_hits));
+		memset(g.input.keys.data(), 0, sizeof(g.input.keys));
+		memset(g.input.key_hits.data(), 0, sizeof(g.input.key_hits));
 	}
 
 	// The next mouse button that was pressed (1 = left, 2 = right, 3 = middle), or 0.
@@ -964,7 +969,7 @@ extern "C" {
 			return;
 		}
 		g.input.mouse_head = g.input.mouse_tail;
-		memset(g.input.mouse_hits, 0, sizeof(g.input.mouse_hits));
+		memset(g.input.mouse_hits.data(), 0, sizeof(g.input.mouse_hits));
 		g.input.mouse_dx = g.input.mouse_dy = g.input.mouse_dz = 0;
 	}
 
@@ -1183,7 +1188,7 @@ extern "C" {
 		if (device >= 0) {
 			return device_key_down(device, key);
 		}
-		return ((key > 0) && (key < key_count) && g.input.keys[key]) ? 1 : 0;
+		return ((key > 0) && (key < key_count) && g.input.keys[static_cast<uint32_t>(key)]) ? 1 : 0;
 	}
 
 	static int32_t key_hit_at(int32_t key, int32_t device) {
@@ -1195,8 +1200,8 @@ extern "C" {
 			return device_key_hit(device, key);
 		}
 		if ((key > 0) && (key < key_count)) {
-			int32_t hits = g.input.key_hits[key];
-			g.input.key_hits[key] = 0;
+			int32_t hits = g.input.key_hits[static_cast<uint32_t>(key)];
+			g.input.key_hits[static_cast<uint32_t>(key)] = 0;
 			return hits;
 		}
 		return 0;
@@ -1263,7 +1268,7 @@ extern "C" {
 		if (device >= 0) {
 			return device_mouse_down(device, button);
 		}
-		return ((button > 0) && (button <= 5) && g.input.mouse[button]) ? 1 : 0;
+		return ((button > 0) && (button <= 5) && g.input.mouse[static_cast<uint32_t>(button)]) ? 1 : 0;
 	}
 
 	int32_t bb_mouse_hit(int32_t button, int32_t device) {
@@ -1275,8 +1280,8 @@ extern "C" {
 			return device_mouse_hit(device, button);
 		}
 		if ((button > 0) && (button <= 5)) {
-			int32_t hits = g.input.mouse_hits[button];
-			g.input.mouse_hits[button] = 0;
+			int32_t hits = g.input.mouse_hits[static_cast<uint32_t>(button)];
+			g.input.mouse_hits[static_cast<uint32_t>(button)] = 0;
 			return hits;
 		}
 		return 0;
@@ -1306,17 +1311,19 @@ extern "C" {
 		if (!active()) {
 			return;
 		}
-		static SDL_Cursor* cursors[7];
-		static const SDL_SystemCursor kinds[7] = {SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_WAIT, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE, SDL_SYSTEM_CURSOR_CROSSHAIR};
+		static std::array<SDL_Cursor*, 7> cursors;
+		static const std::array<SDL_SystemCursor, 7> kinds = {
+			{SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_WAIT, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE, SDL_SYSTEM_CURSOR_CROSSHAIR}
+		};
 		if (id == 0) {
 			bb_apply_pointer();
 			return;
 		}
-		if (!cursors[id]) {
-			cursors[id] = SDL_CreateSystemCursor(kinds[id]);
+		if (!cursors[static_cast<uint32_t>(id)]) {
+			cursors[static_cast<uint32_t>(id)] = SDL_CreateSystemCursor(kinds[static_cast<uint32_t>(id)]);
 		}
-		if (cursors[id]) {
-			blitzllvm::runtime::wnd::set_cursor(cursors[id]);
+		if (cursors[static_cast<uint32_t>(id)]) {
+			blitzllvm::runtime::wnd::set_cursor(cursors[static_cast<uint32_t>(id)]);
 		}
 		bb_apply_pointer();
 	}
