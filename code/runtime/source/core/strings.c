@@ -23,8 +23,8 @@
 #include <time.h>
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(uint32_t);
 #else
 	#include <unistd.h>
 #endif

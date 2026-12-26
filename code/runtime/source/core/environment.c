@@ -114,6 +114,6 @@ int32_t bb_env_int(const char* name, int32_t fallback) {
 		return fallback;
 	}
 	char* end;
-	long number = strtol(value, &end, 0);
+	int64_t number = strtoll(value, &end, 0);
 	return (end != value) ? (int32_t)number : fallback;
 }

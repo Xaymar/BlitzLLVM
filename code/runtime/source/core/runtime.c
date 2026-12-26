@@ -31,11 +31,11 @@
 #include "core/memory.h"
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
-__declspec(dllimport) int __stdcall SetConsoleCP(unsigned int);
-__declspec(dllimport) void* __stdcall GetStdHandle(unsigned long);
-__declspec(dllimport) int __stdcall AttachConsole(unsigned long);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(uint32_t);
+__declspec(dllimport) int __stdcall SetConsoleCP(uint32_t);
+__declspec(dllimport) void* __stdcall GetStdHandle(uint32_t);
+__declspec(dllimport) int __stdcall AttachConsole(uint32_t);
 __declspec(dllimport) int __stdcall IsDebuggerPresent(void);
 __declspec(dllimport) void __stdcall DebugBreak(void);
 #else
@@ -241,19 +241,19 @@ extern void bb_set_arguments(int32_t argc, char** argv);
 // Programs are built for the GUI subsystem, which has no console of its own and so no standard handles. If the program was
 // started from a terminal, use that console for the handles that were not redirected; if it was not, there is none and
 // Print, DebugLog and friends go nowhere, like in the originals.
-static int bb_valid_handle(unsigned long which) {
+static int bb_valid_handle(uint32_t which) {
 	void* handle = GetStdHandle(which);
 	return handle && handle != (void*)(intptr_t)-1;
 }
 
 static void bb_attach_console(void) {
-	int in = bb_valid_handle((unsigned long)-10);
-	int out = bb_valid_handle((unsigned long)-11);
-	int err = bb_valid_handle((unsigned long)-12);
+	int in = bb_valid_handle((uint32_t)-10);
+	int out = bb_valid_handle((uint32_t)-11);
+	int err = bb_valid_handle((uint32_t)-12);
 	if (in && out && err) {
 		return;
 	}
-	if (!AttachConsole((unsigned long)-1)) { // ATTACH_PARENT_PROCESS
+	if (!AttachConsole((uint32_t)-1)) { // ATTACH_PARENT_PROCESS
 		return;
 	}
 	if (!in) {

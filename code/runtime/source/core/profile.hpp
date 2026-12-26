@@ -13,6 +13,7 @@
 #pragma once
 #include <SDL3/SDL_timer.h>
 #include <atomic>
+#include <cinttypes>
 #include <stdint.h>
 
 // Measures how long the parts of the runtime take. ProfileFPS prints the sums once a second, together with the fps.
@@ -217,7 +218,7 @@ namespace blitzllvm::runtime {
 				for (int j = 0; j < used; j++) {
 					char name[300] = "?";
 					GetModuleFileNameA(entries[j].module, name, sizeof(name));
-					fprintf(text, "%d %s +%llx\n", entries[j].count, name, (unsigned long long)entries[j].offset);
+					fprintf(text, "%d %s +%" PRIx64 "\n", entries[j].count, name, uint64_t(entries[j].offset));
 				}
 				fclose(text);
 			}

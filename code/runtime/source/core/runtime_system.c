@@ -24,8 +24,8 @@
 #include "core/memory.h"
 
 #if defined(_WIN32)
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int);
+__declspec(dllimport) void __stdcall Sleep(uint32_t);
+__declspec(dllimport) int __stdcall SetConsoleOutputCP(uint32_t);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(int64_t*);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(int64_t*);
 #else
@@ -408,7 +408,7 @@ void bb_delay(int32_t ms) {
 		int32_t step = (ms > 10) ? 10 : ms;
 		if (step > 0) {
 #if defined(_WIN32)
-			Sleep((unsigned long)step);
+			Sleep((uint32_t)step);
 #else
 			usleep((useconds_t)step * 1000);
 #endif

@@ -32,9 +32,9 @@
 #if defined(_WIN32)
 	#include <malloc.h>
 extern "C" {
-	__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, unsigned long, unsigned long);
-	__declspec(dllimport) int __stdcall VirtualFree(void*, size_t, unsigned long);
-	__declspec(dllimport) unsigned long long __stdcall GetTickCount64(void);
+	__declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
+	__declspec(dllimport) int __stdcall VirtualFree(void*, size_t, uint32_t);
+	__declspec(dllimport) uint64_t __stdcall GetTickCount64(void);
 }
 #else
 	#include <sys/mman.h>
@@ -275,17 +275,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline int log2_floor(size_t n) {
-#if defined(_MSC_VER) && !defined(__clang__)
-		unsigned long index;
-	#if UINTPTR_MAX > 0xFFFFFFFFu
-		_BitScanReverse64(&index, n);
-	#else
-		_BitScanReverse(&index, n);
-	#endif
-		return int(index);
-#else
 		return int(sizeof(size_t) * 8 - 1) - (sizeof(size_t) > sizeof(unsigned) ? __builtin_clzll(n) : __builtin_clz(unsigned(n)));
-#endif
 	}
 
 	static inline int class_of(size_t size) {

@@ -195,18 +195,18 @@ static uint64_t detect(void) {
 	uint64_t mask = BB_CPU_NEON; // Mandatory in AArch64.
 	#if defined(__linux__)
 	// The bits of HWCAP and HWCAP2 (asm/hwcap.h), spelled out as old headers lack the newer ones.
-	unsigned long hwcap = getauxval(16 /* AT_HWCAP */);
-	unsigned long hwcap2 = getauxval(26 /* AT_HWCAP2 */);
-	mask |= (hwcap & (1ul << 3)) ? BB_CPU_ARM_AES : 0;
-	mask |= (hwcap & (1ul << 4)) ? BB_CPU_PMULL : 0;
-	mask |= (hwcap & (1ul << 7)) ? BB_CPU_CRC32 : 0;
-	mask |= (hwcap & (1ul << 8)) ? BB_CPU_LSE : 0;
-	mask |= (hwcap & (1ul << 9)) && (hwcap & (1ul << 10)) ? BB_CPU_FP16 : 0; // FPHP and ASIMDHP: half precision for scalars and vectors
-	mask |= (hwcap & (1ul << 20)) ? BB_CPU_DOTPROD : 0;
-	mask |= (hwcap & (1ul << 22)) ? BB_CPU_SVE : 0;
-	mask |= (hwcap2 & (1ul << 1)) ? BB_CPU_SVE2 : 0;
-	mask |= (hwcap2 & (1ul << 13)) ? BB_CPU_I8MM : 0;
-	mask |= (hwcap2 & (1ul << 14)) ? BB_CPU_BF16 : 0;
+	uint64_t hwcap = getauxval(16 /* AT_HWCAP */);
+	uint64_t hwcap2 = getauxval(26 /* AT_HWCAP2 */);
+	mask |= (hwcap & (UINT64_C(1) << 3)) ? BB_CPU_ARM_AES : 0;
+	mask |= (hwcap & (UINT64_C(1) << 4)) ? BB_CPU_PMULL : 0;
+	mask |= (hwcap & (UINT64_C(1) << 7)) ? BB_CPU_CRC32 : 0;
+	mask |= (hwcap & (UINT64_C(1) << 8)) ? BB_CPU_LSE : 0;
+	mask |= (hwcap & (UINT64_C(1) << 9)) && (hwcap & (UINT64_C(1) << 10)) ? BB_CPU_FP16 : 0; // FPHP and ASIMDHP: half precision for scalars and vectors
+	mask |= (hwcap & (UINT64_C(1) << 20)) ? BB_CPU_DOTPROD : 0;
+	mask |= (hwcap & (UINT64_C(1) << 22)) ? BB_CPU_SVE : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 1)) ? BB_CPU_SVE2 : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 13)) ? BB_CPU_I8MM : 0;
+	mask |= (hwcap2 & (UINT64_C(1) << 14)) ? BB_CPU_BF16 : 0;
 	#elif defined(__APPLE__)
 	static const struct {
 		const char* name;
