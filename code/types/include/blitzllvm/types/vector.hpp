@@ -467,10 +467,4 @@ namespace blitzllvm::types {
 		return l > 1e-12f ? a * (1.0f / l) : V();
 	}
 
-	// The old names, only until every area uses the new ones.
-	using vector2 = float32_vector2_t;
-	using vector3 = float32_vector3_t;
-	using vector4 = float32_vector4_t;
-	using double_vector3 = float64_vector3_t;
-	using double_vector4 = float64_vector4_t;
 } // namespace blitzllvm::types

@@ -234,7 +234,4 @@ namespace blitzllvm::types {
 		return out;
 	}
 
-	// The old names, only until every area uses the new ones.
-	using matrix3x3 = float32_matrix3x3_t;
-	using matrix4x4 = float32_matrix4x4_t;
 } // namespace blitzllvm::types

@@ -127,6 +127,4 @@ namespace blitzllvm::types {
 		return r;
 	}
 
-	// The old names, only until every area uses the new ones.
-	using quaternion = float32_quaternion_t;
 } // namespace blitzllvm::types
