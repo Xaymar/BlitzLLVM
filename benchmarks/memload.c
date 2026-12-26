@@ -59,7 +59,7 @@ struct worker {
 	enum mode mode;
 	size_t bytes;
 	volatile int* stop;
-	volatile long* ready; // Counts the threads whose buffer is made, after which the load is steady.
+	volatile int32_t* ready; // Counts the threads whose buffer is made, after which the load is steady.
 	uint64_t steps;
 	double seconds;
 };
@@ -161,11 +161,7 @@ static void* work(void* arg)
 		}
 		free(order);
 	}
-#if defined(_WIN32)
-	InterlockedIncrement(w->ready);
-#else
 	__sync_fetch_and_add(w->ready, 1);
-#endif
 	double start = now();
 	uint64_t steps = 0;
 	size_t at = 0;
@@ -307,7 +303,7 @@ int main(int argc, char** argv) {
 	static struct worker workers[MAX_THREADS];
 	static thread_t handles[MAX_THREADS];
 	volatile int stop = 0;
-	volatile long ready = 0;
+	volatile int32_t ready = 0;
 	for (int i = 0; i < threads; i++) {
 		workers[i].cpu = cpu_count ? cpus[i] : -1;
 		workers[i].mode = mode;

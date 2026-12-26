@@ -19,6 +19,7 @@
 // The files in the corpus folder are grouped by the first folder below it (maps/, saves/, snapshots/, ...), see make_corpus.py.
 
 // The bank codecs of the runtime, built into this program (with the stand-ins of stub/ for what they need from the runtime).
+#include <cinttypes>
 #include <core/banks_compress.cpp>
 // The libraries that it is compared with.
 #include <brotli/decode.h>
@@ -612,7 +613,7 @@ int main(int argc, char** argv) {
 				d_ns = time_decompress(j, j.decompress_reps);
 				c_ns = time_compress(j, j.compress_reps);
 			}
-			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%llu,%llu\n", csv_escape(machine).c_str(), round, csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(), j.c->level, j.length, c_ns, d_ns, (unsigned long long)j.compress_reps, (unsigned long long)j.decompress_reps);
+			fprintf(out, "%s,%d,%s,%s,%zu,%s,%d,%zu,%.1f,%.1f,%" PRIu64 ",%" PRIu64 "\n", csv_escape(machine).c_str(), round, csv_escape(j.file->category).c_str(), csv_escape(j.file->name).c_str(), j.file->data.size(), j.c->name.c_str(), j.c->level, j.length, c_ns, d_ns, (uint64_t)j.compress_reps, (uint64_t)j.decompress_reps);
 		}
 		fflush(out);
 		fprintf(stderr, "round %d/%d: %.1f s\n", round, rounds, elapsed_ns(round_start) / 1e9);
