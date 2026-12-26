@@ -33,6 +33,7 @@
 // and it paces itself to the display outside of any lock: with vkWaitForPresentKHR where the driver has it, otherwise with a
 // timer at the refresh rate of the display the window is on.
 
+#include <cinttypes>
 #include <mutex>
 #include "core/affinity.h"
 #include "core/environment.h"
@@ -617,7 +618,7 @@ namespace blitzllvm::runtime::gfx {
 		int shown_alone = (shown_width(*A) == 320) ? 1 : 0;
 
 		if (FILE* file = fopen(path, "w")) {
-			fprintf(file, "%llu\n%u\n%llu\n%u\n%u\n%d\n%u\n%d\n%d\n", (unsigned long long)frames_a, shows_a, (unsigned long long)frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
+			fprintf(file, "%" PRIu64 "\n%u\n%" PRIu64 "\n%u\n%u\n%d\n%u\n%d\n%d\n", frames_a, shows_a, frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
 			fclose(file);
 		}
 		destroy_extra_surface(a);

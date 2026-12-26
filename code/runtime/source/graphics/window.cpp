@@ -14,6 +14,7 @@
 // The window, the buffers, Flip, and information about the graphics.
 
 #include <atomic>
+#include <cinttypes>
 #include "codecs/save.hpp"
 #include "core/cpu.h"
 #include "core/environment.h"
@@ -268,7 +269,7 @@ extern "C" {
 		if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
 			// Test hook: the flags SDL gave the window, as a number in the named file.
 			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "%llu", (unsigned long long)SDL_GetWindowFlags(surface().window));
+				fprintf(file, "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
 				fclose(file);
 			}
 		}

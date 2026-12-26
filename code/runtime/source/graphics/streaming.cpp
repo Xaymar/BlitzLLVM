@@ -26,6 +26,7 @@
 // (ensure_color_image).
 
 #include <algorithm>
+#include <cinttypes>
 #include <vector>
 #include "core/environment.h"
 #include "graphics/internal.hpp"
@@ -308,7 +309,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		if (report() && levels) {
-			fprintf(stderr, "streaming: dropped %u mip levels, %llu bytes\n", levels, static_cast<unsigned long long>(freed));
+			fprintf(stderr, "streaming: dropped %u mip levels, %" PRIu64 " bytes\n", levels, freed);
 		}
 		return freed;
 	}

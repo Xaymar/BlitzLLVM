@@ -38,7 +38,7 @@ using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx::recovery {
 	static constexpr int max_recoveries = 2; // The third loss within the cooldown ends the program.
-	static constexpr long long default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
+	static constexpr int64_t default_cooldown_ms = 5 * 60 * 1000; // Without a loss for this long, the count starts again.
 
 	static bool lost = false; // A loss was noted, the graphics are made again at the next safe point.
 	static int32_t lost_result = 0; // The backend's own result code.
@@ -53,10 +53,10 @@ namespace blitzllvm::runtime::gfx::recovery {
 	static std::vector<void*> dummies; // Memory that stood in for buffers that could not be made.
 
 	// How long without a loss makes the next one count as the first again. The tests shorten it with BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS.
-	static long long cooldown_ms() {
+	static int64_t cooldown_ms() {
 #if defined(BB_TEST_HOOKS)
 		double ms = bb_env_double("BLITZLLVM_TEST_DEVICE_LOSS_COOLDOWN_MS", double(default_cooldown_ms));
-		return ms >= 0 ? static_cast<long long>(ms) : default_cooldown_ms;
+		return ms >= 0 ? static_cast<int64_t>(ms) : default_cooldown_ms;
 #else
 		return default_cooldown_ms;
 #endif
@@ -77,7 +77,7 @@ namespace blitzllvm::runtime::gfx::recovery {
 			if (const char* value = bb_env("BLITZLLVM_TEST_SIMULATE_DEVICE_LOSS")) {
 				for (const char* p = value; *p;) {
 					char* end = nullptr;
-					unsigned long number = strtoul(p, &end, 10);
+					uint64_t number = strtoull(p, &end, 10);
 					if (end == p) {
 						p++;
 						continue;
