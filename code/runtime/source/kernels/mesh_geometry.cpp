@@ -125,8 +125,8 @@ namespace blitzllvm::runtime {
 		// The vertices left over, then the box of both parts in the order of the vertices (all of these come after the ones above).
 		vector3 box_lo;
 		vector3 box_hi;
-		alignas(16) std::array<float, 4> l;
-		alignas(16) std::array<float, 4> h;
+		blitzllvm::types::vector4 l;
+		blitzllvm::types::vector4 h;
 		_mm_store_ps(l.data(), lo);
 		_mm_store_ps(h.data(), hi);
 		skin_job rest = *job;
