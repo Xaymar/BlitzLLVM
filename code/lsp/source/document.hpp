@@ -34,7 +34,7 @@ namespace blitzllvm::tools::lsp {
 	class document {
 		public:
 		std::string text;
-		int version = 0;
+		int32_t version = 0;
 
 		explicit document(std::string source = std::string());
 		void set_text(std::string source);
@@ -111,23 +111,23 @@ namespace blitzllvm::tools::lsp {
 
 		/** What the words of the file are, for the colours of the editor. The types are the legend of the server. */
 		enum class semantic_type { variable, parameter, property, function, type, label };
-		static constexpr int semantic_declaration = 1; // Modifier bits
-		static constexpr int semantic_readonly = 2;
-		static constexpr int semantic_library = 4;
+		static constexpr int32_t semantic_declaration = 1; // Modifier bits
+		static constexpr int32_t semantic_readonly = 2;
+		static constexpr int32_t semantic_library = 4;
 
 		struct semantic_word {
 			size_t begin = 0; // Byte offsets of the name without its type character
 			size_t end = 0;
 			semantic_type type = semantic_type::variable;
-			int modifiers = 0;
+			int32_t modifiers = 0;
 		};
 
 		/** What the other files of the program declare globally: flags for a lower case name. */
-		static constexpr int external_function = 1;
-		static constexpr int external_variable = 2;
-		static constexpr int external_constant = 4;
+		static constexpr int32_t external_function = 1;
+		static constexpr int32_t external_variable = 2;
+		static constexpr int32_t external_constant = 4;
 		/** is_command: tells if a lower case name is a command of the runtime. external: what other files of the program declare. */
-		std::vector<semantic_word> semantic_words(std::function<bool(std::string const &)> const & is_command, std::function<int(std::string const &)> const & external = nullptr) const;
+		std::vector<semantic_word> semantic_words(std::function<bool(std::string const &)> const & is_command, std::function<int32_t(std::string const &)> const & external = nullptr) const;
 
 		/** The files named by `Include "..."`, as written. */
 		std::vector<std::string> includes() const;

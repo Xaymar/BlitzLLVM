@@ -35,7 +35,7 @@ namespace blitzllvm::tools::lsp {
 			return !_dirty.empty();
 		}
 
-		int exit_code() const {
+		int32_t exit_code() const {
 			return _shutdown ? 0 : 1;
 		}
 
@@ -46,7 +46,7 @@ namespace blitzllvm::tools::lsp {
 			uint64_t line = 0;
 			uint64_t column = 0;
 			uint64_t length = 0;
-			int severity = 1;
+			int32_t severity = 1;
 			std::string code;
 			std::string message;
 			std::string notice;
@@ -80,7 +80,7 @@ namespace blitzllvm::tools::lsp {
 		};
 
 		void reply(json const & id, json result);
-		void fail(json const & id, int code, std::string const & message);
+		void fail(json const & id, int32_t code, std::string const & message);
 		void notify(std::string const & method, json params);
 
 		json initialize(json const & params);
@@ -148,7 +148,7 @@ namespace blitzllvm::tools::lsp {
 
 		std::map<std::string, std::unique_ptr<document>> _files; // Files read for symbols, by path
 		std::vector<std::filesystem::path> _workspace; // The folders that are open, empty if the editor has only files
-		int _warning_level = 2;
+		int32_t _warning_level = 2;
 		std::vector<std::filesystem::path> _projects; // The entry files of the projects (blitz.projects)
 		std::filesystem::path _active_project; // The one that is selected, empty if none
 		std::vector<std::string> _warning_options; // -W... of blitz.compiler.arguments
@@ -157,7 +157,7 @@ namespace blitzllvm::tools::lsp {
 		std::vector<std::filesystem::path> _installed_include_dirs; // The installation's, found at the start
 		bool _installed_include_known = false;
 		bool _refresh_semantic = false; // The editor can be told to ask for the colours again
-		int _requests = 0;
+		int32_t _requests = 0;
 		bool _shutdown = false;
 		bool _exit = false;
 	};

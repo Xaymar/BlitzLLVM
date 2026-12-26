@@ -21,7 +21,7 @@ namespace blitzllvm::tools::lsp {
 			: _type(type::boolean),
 			  _bool(v) {}
 
-		json(int v)
+		json(int32_t v)
 			: _type(type::number),
 			  _number(v) {}
 

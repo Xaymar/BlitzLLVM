@@ -59,7 +59,7 @@ namespace blitzllvm::tools::lsp::program {
 		bool fill() {
 			char buffer[65536];
 #if defined(_WIN32)
-			int got = _read(0, buffer, sizeof(buffer));
+			int32_t got = _read(0, buffer, sizeof(buffer));
 #else
 			ssize_t got = ::read(0, buffer, sizeof(buffer));
 #endif
@@ -100,8 +100,8 @@ namespace blitzllvm::tools::lsp::program {
 		}
 	};
 
-	static int lsp_main(int argc, char** argv) {
-		for (int i = 1; i < argc; i++) {
+	static int32_t lsp_main(int32_t argc, char** argv) {
+		for (int32_t i = 1; i < argc; i++) {
 			if (!std::strcmp(argv[i], "--version") || !std::strcmp(argv[i], "-v")) {
 				std::printf("blitz-lsp %s\n", BLITZLLVM_VERSION);
 				return 0;
@@ -122,11 +122,11 @@ namespace blitzllvm::tools::lsp::program {
 		// The protocol owns standard output; whatever else writes to it would corrupt the stream, so the library code gets standard error.
 #if defined(_WIN32)
 		_setmode(0, _O_BINARY);
-		int out = _dup(1);
+		int32_t out = _dup(1);
 		_setmode(out, _O_BINARY);
 		_dup2(2, 1);
 #else
-		int out = dup(1);
+		int32_t out = dup(1);
 		dup2(2, 1);
 #endif
 		if (out < 0)
@@ -141,7 +141,7 @@ namespace blitzllvm::tools::lsp::program {
 				size_t done = 0;
 				while (done < packet.size()) {
 #if defined(_WIN32)
-					int put = _write(out, packet.data() + done, unsigned(packet.size() - done));
+					int32_t put = _write(out, packet.data() + done, uint32_t(packet.size() - done));
 #else
 					ssize_t put = ::write(out, packet.data() + done, packet.size() - done);
 #endif

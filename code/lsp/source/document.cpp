@@ -14,7 +14,7 @@ namespace blitzllvm::tools::lsp {
 
 	namespace document_parsing {
 		// The UTF-16 length of the UTF-8 sequence that starts with this byte.
-		static size_t sequence_length(unsigned char lead) {
+		static size_t sequence_length(uint8_t lead) {
 			if (lead < 0x80)
 				return 1;
 			if ((lead >> 5) == 0x6)
@@ -83,7 +83,7 @@ namespace blitzllvm::tools::lsp {
 		while (at < end && units < p.character) {
 			if (text[at] == '\n' || text[at] == '\r')
 				break;
-			size_t len = document_parsing::sequence_length(static_cast<unsigned char>(text[at]));
+			size_t len = document_parsing::sequence_length(static_cast<uint8_t>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
@@ -96,7 +96,7 @@ namespace blitzllvm::tools::lsp {
 		size_t line = size_t(it - _starts.begin()) - 1;
 		uint32_t units = 0;
 		for (size_t at = _starts[line]; at < offset;) {
-			size_t len = document_parsing::sequence_length(static_cast<unsigned char>(text[at]));
+			size_t len = document_parsing::sequence_length(static_cast<uint8_t>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
@@ -260,7 +260,7 @@ namespace blitzllvm::tools::lsp {
 			} else if (before.is(tools::kind::separator) || before.is_symbol(",")) {
 				// `Local a, b`, `Global x, y`, `Const a = 1, b = 2`: walk back over the list to the keyword on the same statement.
 				size_t i = p;
-				int depth = 0;
+				int32_t depth = 0;
 				while (i != size_t(-1)) {
 					auto const & t = _tokens[i];
 					if (t.is(tools::kind::newline))
@@ -497,7 +497,7 @@ namespace blitzllvm::tools::lsp {
 				// A type after a colon (x:Name) is a type name, not a variable.
 				if (wp != size_t(-1) && _tokens[wp].is(tools::kind::separator) && _tokens[wp].text == ":") {
 					size_t adjacent_before = w.begin;
-					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<unsigned char>(text[adjacent_before - 2])))
+					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<uint8_t>(text[adjacent_before - 2])))
 						break;
 				}
 				size_t b2 = 0;
@@ -525,7 +525,7 @@ namespace blitzllvm::tools::lsp {
 		return out;
 	}
 
-	std::vector<document::semantic_word> document::semantic_words(std::function<bool(std::string const &)> const & is_command, std::function<int(std::string const &)> const & external) const {
+	std::vector<document::semantic_word> document::semantic_words(std::function<bool(std::string const &)> const & is_command, std::function<int32_t(std::string const &)> const & external) const {
 		std::map<std::string, std::vector<declaration>> by_name;
 		for (auto const & d : collect(nullptr))
 			by_name[d.name].push_back(d);
@@ -556,7 +556,7 @@ namespace blitzllvm::tools::lsp {
 				});
 			};
 
-			const int outside = external ? external(w.name) : 0;
+			const int32_t outside = external ? external(w.name) : 0;
 			const bool outside_function = (outside & external_function) != 0;
 			const bool outside_global = (outside & (external_variable | external_constant)) != 0;
 			semantic_word r;
@@ -612,9 +612,9 @@ namespace blitzllvm::tools::lsp {
 		while (tail < limit - start && from[from.size() - 1 - tail] == to[to.size() - 1 - tail])
 			tail++;
 		// Do not cut a UTF-8 sequence in half, at either end.
-		while (start > 0 && (start < from.size()) && (static_cast<unsigned char>(from[start]) & 0xC0) == 0x80)
+		while (start > 0 && (start < from.size()) && (static_cast<uint8_t>(from[start]) & 0xC0) == 0x80)
 			start--;
-		while (tail > 0 && (from.size() - tail < from.size()) && (static_cast<unsigned char>(from[from.size() - tail]) & 0xC0) == 0x80)
+		while (tail > 0 && (from.size() - tail < from.size()) && (static_cast<uint8_t>(from[from.size() - tail]) & 0xC0) == 0x80)
 			tail--;
 		c.any = true;
 		c.begin = start;

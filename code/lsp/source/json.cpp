@@ -43,7 +43,7 @@ namespace blitzllvm::tools::lsp {
 
 	static void write_string(std::string& out, std::string const & text) {
 		out += '"';
-		for (unsigned char c : text) {
+		for (uint8_t c : text) {
 			switch (c) {
 			case '"':
 				out += "\\\"";
@@ -133,7 +133,7 @@ namespace blitzllvm::tools::lsp {
 		struct reader {
 			std::string const & s;
 			size_t at = 0;
-			int depth = 0;
+			int32_t depth = 0;
 
 			[[noreturn]]
 			void fail(const char* why) const {
@@ -176,7 +176,7 @@ namespace blitzllvm::tools::lsp {
 				if (at + 4 > s.size())
 					fail("short escape");
 				uint32_t v = 0;
-				for (int i = 0; i < 4; i++) {
+				for (int32_t i = 0; i < 4; i++) {
 					char c = s[at++];
 					v <<= 4;
 					if (c >= '0' && c <= '9')
@@ -245,7 +245,7 @@ namespace blitzllvm::tools::lsp {
 					fail("too deep");
 
 				struct leave {
-					int& d;
+					int32_t& d;
 
 					~leave() {
 						d--;

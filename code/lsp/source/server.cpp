@@ -47,7 +47,7 @@ namespace blitzllvm::tools::lsp {
 		}
 		std::string out;
 		for (size_t i = 0; i < rest.size(); i++) {
-			if (rest[i] == '%' && i + 2 < rest.size() + 0 && std::isxdigit(static_cast<unsigned char>(rest[i + 1])) && std::isxdigit(static_cast<unsigned char>(rest[i + 2]))) {
+			if (rest[i] == '%' && i + 2 < rest.size() + 0 && std::isxdigit(static_cast<uint8_t>(rest[i + 1])) && std::isxdigit(static_cast<uint8_t>(rest[i + 2]))) {
 				out += char(std::stoi(rest.substr(i + 1, 2), nullptr, 16));
 				i += 2;
 			} else {
@@ -55,7 +55,7 @@ namespace blitzllvm::tools::lsp {
 			}
 		}
 		// /c:/dir on Windows
-		if (out.size() >= 3 && out[0] == '/' && std::isalpha(static_cast<unsigned char>(out[1])) && out[2] == ':')
+		if (out.size() >= 3 && out[0] == '/' && std::isalpha(static_cast<uint8_t>(out[1])) && out[2] == ':')
 			out.erase(0, 1);
 		return out;
 	}
@@ -66,7 +66,7 @@ namespace blitzllvm::tools::lsp {
 		std::string out = "file://";
 		if (p.empty() || p[0] != '/')
 			out += '/';
-		for (unsigned char c : p) {
+		for (uint8_t c : p) {
 			if (std::isalnum(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~' || c == ':') {
 				out += char(c);
 			} else {
@@ -84,7 +84,7 @@ namespace blitzllvm::tools::lsp {
 		std::string key = (ec ? path : canonical).generic_string();
 #if defined(_WIN32)
 		for (auto& c : key)
-			c = char(std::tolower(static_cast<unsigned char>(c)));
+			c = char(std::tolower(static_cast<uint8_t>(c)));
 #endif
 		return key;
 	}
@@ -182,7 +182,7 @@ namespace blitzllvm::tools::lsp {
 		_send(m);
 	}
 
-	void server::fail(json const & id, int code, std::string const & message) {
+	void server::fail(json const & id, int32_t code, std::string const & message) {
 		json e = json::object();
 		e.set("code", code).set("message", message);
 		json m = json::object();
@@ -318,7 +318,7 @@ namespace blitzllvm::tools::lsp {
 	void server::configuration(json const & settings) {
 		json const & o = settings["blitz"].is_object() ? settings["blitz"] : settings;
 		if (o["warningLevel"].is_number()) {
-			_warning_level = int(std::clamp<int64_t>(o["warningLevel"].as_int(), 1, 4));
+			_warning_level = int32_t(std::clamp<int64_t>(o["warningLevel"].as_int(), 1, 4));
 			for (auto const& [uri, s] : _states)
 				_dirty.insert(uri);
 		}
@@ -401,7 +401,7 @@ namespace blitzllvm::tools::lsp {
 		s->path = path_from_uri(s->uri);
 		s->key = path_key(s->path);
 		s->doc = std::make_unique<document>(d["text"].as_string());
-		s->doc->version = int(d["version"].as_int());
+		s->doc->version = int32_t(d["version"].as_int());
 		_dirty.insert(s->uri);
 		_states[s->uri] = std::move(s);
 	}
@@ -414,7 +414,7 @@ namespace blitzllvm::tools::lsp {
 		auto const & changes = params["contentChanges"];
 		if (changes.size() > 0) {
 			s->doc->set_text(changes[changes.size() - 1]["text"].as_string());
-			s->doc->version = int(params["textDocument"]["version"].as_int());
+			s->doc->version = int32_t(params["textDocument"]["version"].as_int());
 			_dirty.insert(s->uri);
 			// What includes this file has changed as well.
 			for (auto const& [uri, other] : _states) {
@@ -1048,7 +1048,7 @@ namespace blitzllvm::tools::lsp {
 
 		json items = json::array();
 		std::set<std::string> seen;
-		auto add = [&](std::string const & label, int kind, std::string const & detail) {
+		auto add = [&](std::string const & label, int32_t kind, std::string const & detail) {
 			if (!seen.insert(label).second)
 				return;
 			json edit = json::object();
@@ -1083,7 +1083,7 @@ namespace blitzllvm::tools::lsp {
 				add(f.name, 14, std::string("The program ") + f.description + ".");
 				add(std::string("no-") + f.name, 14, std::string("The program doesn't, like the original."));
 			}
-			for (int level = 0; level <= 4; level++)
+			for (int32_t level = 0; level <= 4; level++)
 				add("W" + std::to_string(level), 12, "The warnings of this level and below, from here on.");
 			add("Werror", 12, "Every warning is an error from here on.");
 			add("Wno-error", 12, "Warnings are no errors from here on.");
@@ -1116,7 +1116,7 @@ namespace blitzllvm::tools::lsp {
 		}
 		json items = json::array();
 		std::set<std::string> seen;
-		auto add = [&](std::string const & label, int kind, std::string const & detail) {
+		auto add = [&](std::string const & label, int32_t kind, std::string const & detail) {
 			if (!seen.insert(lower(label) + "/" + std::to_string(kind)).second)
 				return;
 			json i = json::object();
@@ -1133,7 +1133,7 @@ namespace blitzllvm::tools::lsp {
 			add(c.name, 3, c.signature());
 		if (s) {
 			for (auto const & sym : s->symbols) {
-				int kind = 6;
+				int32_t kind = 6;
 				switch (sym.what) {
 				case symbol::kind::function:
 					kind = 3;
@@ -1182,7 +1182,7 @@ namespace blitzllvm::tools::lsp {
 		try {
 			// The indentation of the editor is the default, a configuration file next to the program wins.
 			bool tabs = !(fo["insertSpaces"].as_bool(false));
-			return edit_to(*s, bridge::format_text(s->doc->text, s->path, tabs, int(fo["tabSize"].as_int(0)), fo["insertSpaces"].kind() == json::type::boolean));
+			return edit_to(*s, bridge::format_text(s->doc->text, s->path, tabs, int32_t(fo["tabSize"].as_int(0)), fo["insertSpaces"].kind() == json::type::boolean));
 		} catch (std::exception const & ex) {
 			json m = json::object();
 			m.set("type", 2).set("message", std::string("blitz-format: ") + ex.what());
@@ -1299,7 +1299,7 @@ namespace blitzllvm::tools::lsp {
 	namespace server_requests {
 		struct signature_data {
 			std::string label;
-			std::vector<std::pair<int, int>> parameters; // Ranges in the label
+			std::vector<std::pair<int32_t, int32_t>> parameters; // Ranges in the label
 			std::vector<std::string> names; // Lower case, for the help of the parameters
 			std::string lower_name;
 		};
@@ -1309,20 +1309,20 @@ namespace blitzllvm::tools::lsp {
 			size_t open = out.label.find('(');
 			if (open == std::string::npos)
 				return;
-			int depth = 0;
+			int32_t depth = 0;
 			size_t start = open + 1;
 			auto push = [&](size_t from, size_t to) {
-				while (from < to && std::isspace(static_cast<unsigned char>(out.label[from])))
+				while (from < to && std::isspace(static_cast<uint8_t>(out.label[from])))
 					from++;
-				while (to > from && std::isspace(static_cast<unsigned char>(out.label[to - 1])))
+				while (to > from && std::isspace(static_cast<uint8_t>(out.label[to - 1])))
 					to--;
 				if (to > from) {
-					out.parameters.emplace_back(int(from), int(to));
+					out.parameters.emplace_back(int32_t(from), int32_t(to));
 					std::string name = lower(out.label.substr(from, to - from));
 					if (name.compare(0, 4, "out ") == 0)
 						name.erase(0, 4);
 					size_t end = 0;
-					while (end < name.size() && (std::isalnum(static_cast<unsigned char>(name[end])) || name[end] == '_'))
+					while (end < name.size() && (std::isalnum(static_cast<uint8_t>(name[end])) || name[end] == '_'))
 						end++;
 					out.names.push_back(name.substr(0, end));
 				}
@@ -1357,11 +1357,11 @@ namespace blitzllvm::tools::lsp {
 		// Walk the line up to the cursor: open parentheses with the name before them, and the commas of each.
 		struct frame {
 			std::string name;
-			int commas = 0;
+			int32_t commas = 0;
 		};
 
 		std::vector<frame> stack;
-		int statement_commas = 0;
+		int32_t statement_commas = 0;
 		size_t statement_start = line_start;
 		bool in_string = false;
 		for (size_t i = line_start; i < offset && i < text.size(); i++) {
@@ -1374,10 +1374,10 @@ namespace blitzllvm::tools::lsp {
 				return json(); // In a comment
 			if (c == '(') {
 				size_t end = i;
-				while (end > line_start && std::isspace(static_cast<unsigned char>(text[end - 1])))
+				while (end > line_start && std::isspace(static_cast<uint8_t>(text[end - 1])))
 					end--;
 				size_t begin = end;
-				while (begin > line_start && (std::isalnum(static_cast<unsigned char>(text[begin - 1])) || text[begin - 1] == '_' || text[begin - 1] == '%' || text[begin - 1] == '#' || text[begin - 1] == '$'))
+				while (begin > line_start && (std::isalnum(static_cast<uint8_t>(text[begin - 1])) || text[begin - 1] == '_' || text[begin - 1] == '%' || text[begin - 1] == '#' || text[begin - 1] == '$'))
 					begin--;
 				frame f;
 				if (begin > line_start && text[begin - 1] == '\\')
@@ -1403,7 +1403,7 @@ namespace blitzllvm::tools::lsp {
 		if (in_string)
 			return json();
 
-		auto make = [&](std::string const & name, int active) -> json {
+		auto make = [&](std::string const & name, int32_t active) -> json {
 			server_requests::signature_data sig;
 			sig.lower_name = name;
 			if (auto* c = _commands.find(name)) {
@@ -1426,7 +1426,7 @@ namespace blitzllvm::tools::lsp {
 					size_t open = line.find('(');
 					if (open == std::string::npos)
 						continue;
-					int depth = 0;
+					int32_t depth = 0;
 					size_t close = std::string::npos;
 					for (size_t i = open; i < line.size(); i++) {
 						if (line[i] == '(')
@@ -1471,7 +1471,7 @@ namespace blitzllvm::tools::lsp {
 				plist.push(std::move(p));
 			}
 			info.set("parameters", plist);
-			info.set("activeParameter", int64_t(std::min<int>(active, std::max<int>(0, int(sig.parameters.size()) - 1))));
+			info.set("activeParameter", int64_t(std::min<int32_t>(active, std::max<int32_t>(0, int32_t(sig.parameters.size()) - 1))));
 			json signatures = json::array();
 			signatures.push(std::move(info));
 			json r = json::object();
@@ -1491,18 +1491,18 @@ namespace blitzllvm::tools::lsp {
 			return json();
 		// A call without parentheses: `Plot 10, |`: the first word of the statement is the command
 		size_t b = statement_start;
-		while (b < offset && std::isspace(static_cast<unsigned char>(text[b])))
+		while (b < offset && std::isspace(static_cast<uint8_t>(text[b])))
 			b++;
 		size_t e = b;
-		while (e < offset && (std::isalnum(static_cast<unsigned char>(text[e])) || text[e] == '_'))
+		while (e < offset && (std::isalnum(static_cast<uint8_t>(text[e])) || text[e] == '_'))
 			e++;
-		if (e == b || e >= offset || !std::isspace(static_cast<unsigned char>(text[e])))
+		if (e == b || e >= offset || !std::isspace(static_cast<uint8_t>(text[e])))
 			return json(); // The cursor is still in the word
 		std::string name = lower(text.substr(b, e - b));
 		if (bridge::is_keyword(name))
 			return json();
 		size_t next = e;
-		while (next < offset && std::isspace(static_cast<unsigned char>(text[next])))
+		while (next < offset && std::isspace(static_cast<uint8_t>(text[next])))
 			next++;
 		if (next < offset && (text[next] == '=' || text[next] == '\\' || text[next] == '('))
 			return json();
@@ -1517,7 +1517,7 @@ namespace blitzllvm::tools::lsp {
 		json data = json::array();
 		auto* s = find(params["textDocument"]["uri"].as_string());
 		if (s) {
-			std::map<std::string, int> outside; // What the program declares in other files
+			std::map<std::string, int32_t> outside; // What the program declares in other files
 			for (auto const & sym : s->symbols) {
 				if (sym.file == s->path)
 					continue;
