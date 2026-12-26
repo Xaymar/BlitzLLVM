@@ -102,9 +102,9 @@ namespace blitzllvm::runtime::gfx {
 		std::array<vector4, max_views> fog_color;
 		std::array<vector4, max_views> eye; // Where the camera is, for the highlights of lights.
 		std::array<std::array<vector4, max_views>, 3> camera; // The right, up and forward axes of the camera, for textures that are made from the view.
-		std::array<std::array<float, 4>, max_lights> light_position;
-		std::array<std::array<float, 4>, max_lights> light_color;
-		std::array<std::array<float, 4>, max_lights> light_direction; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
+		std::array<vector4, max_lights> light_position;
+		std::array<vector4, max_lights> light_color;
+		std::array<vector4, max_lights> light_direction; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
 		std::array<vector4, max_views> projection; // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
 		vector4 dither; // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
 		std::array<std::array<vector4, 6>, max_views> clip_planes; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.

@@ -49,7 +49,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		uint32_t serial = 0; // The RenderWorld it was last drawn by.
 		int32_t phase = 0;
 		matrix4x4 vp; // View and projection without the shift of the last time.
-		std::array<double, 3> origin;
+		double_vector3 origin;
 		bool has_last = false;
 		uint32_t last_width = 0;
 		uint32_t last_height = 0;
