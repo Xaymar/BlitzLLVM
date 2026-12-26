@@ -383,28 +383,28 @@ namespace blitzllvm::runtime::models::md2 {
 #pragma pack(push, 1)
 
 	struct header {
-		int magic;
-		int version;
-		int skin_width;
-		int skin_height;
-		int frame_size;
-		int skins;
-		int vertices;
-		int texture_coordinates;
-		int triangles;
-		int commands;
-		int frames;
-		int skins_at;
-		int texture_coordinates_at;
-		int triangles_at;
-		int frames_at;
-		int commands_at;
-		int end_at;
+		int32_t magic;
+		int32_t version;
+		int32_t skin_width;
+		int32_t skin_height;
+		int32_t frame_size;
+		int32_t skins;
+		int32_t vertices;
+		int32_t texture_coordinates;
+		int32_t triangles;
+		int32_t commands;
+		int32_t frames;
+		int32_t skins_at;
+		int32_t texture_coordinates_at;
+		int32_t triangles_at;
+		int32_t frames_at;
+		int32_t commands_at;
+		int32_t end_at;
 	};
 
 	struct texture_coordinate {
-		short u;
-		short v;
+		int16_t u;
+		int16_t v;
 	};
 
 	struct file_vertex {
@@ -415,19 +415,19 @@ namespace blitzllvm::runtime::models::md2 {
 	};
 
 	struct file_triangle {
-		unsigned short vertices[3];
-		unsigned short texture_coordinates[3];
+		uint16_t vertices[3];
+		uint16_t texture_coordinates[3];
 	};
 
 #pragma pack(pop)
 
 	struct corner {
-		unsigned short vertex;
-		unsigned short texture_coordinate;
+		uint16_t vertex;
+		uint16_t texture_coordinate;
 	};
 
 	// The file is read where it is mapped (see core/mapped_file.h); the parts are copied out, as the file need not keep them aligned.
-	static bool read_at(bb_mapped_file_scope const & f, long offset, void* into, size_t size) {
+	static bool read_at(bb_mapped_file_scope const & f, int64_t offset, void* into, size_t size) {
 		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
 			return false;
 		}
@@ -448,8 +448,8 @@ namespace blitzllvm::runtime::models::md2 {
 			return nullptr;
 		}
 		// Counts from a file can say anything, so they have to fit in it.
-		long size = long(f.size());
-		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (long(h.frames_at) < 0) || (long(h.frames_at) + long(h.frames) * long(h.frame_size) > size) || (h.frame_size < long(40 + h.vertices * 4)) || (long(h.texture_coordinates_at) + long(h.texture_coordinates) * 4 > size) || (long(h.triangles_at) + long(h.triangles) * 12 > size)) {
+		int64_t size = int64_t(f.size());
+		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (int64_t(h.frames_at) < 0) || (int64_t(h.frames_at) + int64_t(h.frames) * int64_t(h.frame_size) > size) || (h.frame_size < int64_t(40 + h.vertices * 4)) || (int64_t(h.texture_coordinates_at) + int64_t(h.texture_coordinates) * 4 > size) || (int64_t(h.triangles_at) + int64_t(h.triangles) * 12 > size)) {
 			return nullptr;
 		}
 
@@ -471,7 +471,7 @@ namespace blitzllvm::runtime::models::md2 {
 		buffer<corner> corners;
 		std::unordered_map<uint32_t, uint32_t> corner_of; // Looking through the corners for each corner of a triangle takes for ever with 65535 triangles.
 		for (int t = 0; t < h.triangles; t++) {
-			unsigned short triangle[3];
+			uint16_t triangle[3];
 			for (int c = 0; c < 3; c++) {
 				corner k = {tris.data[t].vertices[c], tris.data[t].texture_coordinates[c]};
 				if ((k.vertex >= h.vertices) || (k.texture_coordinate >= h.texture_coordinates)) {
@@ -488,7 +488,7 @@ namespace blitzllvm::runtime::models::md2 {
 					d->uvs.push(float(uvs.data[k.texture_coordinate].u) / float(h.skin_width));
 					d->uvs.push(float(uvs.data[k.texture_coordinate].v) / float(h.skin_height));
 				}
-				triangle[c] = (unsigned short)found;
+				triangle[c] = uint16_t(found);
 			}
 			// The corners are turned around to face the way they do in Blitz.
 			d->indices.push(triangle[0]);
@@ -514,7 +514,7 @@ namespace blitzllvm::runtime::models::md2 {
 		bool ok = true;
 		for (int frame = 0; frame < d->frames && ok; frame++) {
 			unsigned char block[40];
-			long at = long(h.frames_at) + long(frame) * long(h.frame_size);
+			int64_t at = int64_t(h.frames_at) + int64_t(frame) * int64_t(h.frame_size);
 			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, size_t(h.vertices) * sizeof(file_vertex))) {
 				ok = false;
 				break;

@@ -164,7 +164,7 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// Inflates a stream of deflate blocks, adding to what is in out. Gives how many bytes of the source it used, or -1.
-		static long inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out) {
+		static int64_t inflate_stream(const uint8_t* source, size_t size, buffer<uint8_t>& out) {
 			inflater z;
 			z.source = source;
 			z.size = size;
@@ -277,7 +277,7 @@ namespace blitzllvm::runtime::models {
 					return -1;
 				}
 			} while (!last && !z.failed);
-			return z.failed ? -1 : long(z.pos);
+			return z.failed ? -1 : int64_t(z.pos);
 		}
 
 		// The MSZip blocks of a compressed file, which come after the 16 bytes of the header: the size of all of it, and then for each
@@ -302,7 +302,7 @@ namespace blitzllvm::runtime::models {
 				if ((data[pos] != 'C') || (data[pos + 1] != 'K')) {
 					return false;
 				}
-				long used = inflate_stream(data + pos + 2, size - pos - 2, out);
+				int64_t used = inflate_stream(data + pos + 2, size - pos - 2, out);
 				if (used < 0) {
 					return false;
 				}

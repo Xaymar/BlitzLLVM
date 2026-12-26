@@ -46,38 +46,38 @@ namespace blitzllvm::runtime::models::bsp {
 #pragma pack(push, 1)
 
 	struct lump {
-		int offset;
-		int length;
+		int32_t offset;
+		int32_t length;
 	};
 
 	struct header {
-		unsigned magic;
-		int version;
+		uint32_t magic;
+		int32_t version;
 		lump lumps[17];
 	};
 
 	struct texture_info {
 		char name[64];
-		int flags;
-		int contents;
+		int32_t flags;
+		int32_t contents;
 	};
 
 	struct level_vertex {
 		vector3 coordinates;
 		vector2 texture_coordinates[2]; // The surface's, then the lightmap's.
 		vector3 normal;
-		unsigned char color[4];
+		uint8_t color[4];
 	};
 
 	struct level_face {
-		int texture;
-		int effect;
-		int type;
-		int vertex;
-		int vertices;
-		int meshvert;
-		int meshverts;
-		int lightmap;
+		int32_t texture;
+		int32_t effect;
+		int32_t type;
+		int32_t vertex;
+		int32_t vertices;
+		int32_t meshvert;
+		int32_t meshverts;
+		int32_t lightmap;
 		int32_vector2_t lightmap_start;
 		int32_vector2_t lightmap_size;
 		vector3 lightmap_origin;
