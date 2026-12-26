@@ -22,6 +22,7 @@
 // of each face change places. Rotations are conjugated by the same swap.
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
+#include <array>
 #include "core/memory.hpp"
 #include "models/internal.hpp"
 
@@ -617,7 +618,7 @@ namespace blitzllvm::runtime::models {
 
 		// Which corner of a face of 3D Studio is which of Blitz3D: the swap of y and z leaves a face looking the same from where it is
 		// seen, but the front of a face is where its corners go around counter-clockwise in 3D Studio and clockwise in Blitz3D.
-		static const int32_t winding[3] = {0, 2, 1};
+		static const std::array<int32_t, 3> winding = {0, 2, 1};
 
 		// The vertices, normals and triangles of a mesh, put through where the node of it is. Like the original does it, a vertex of the
 		// file is one vertex for each group of triangles (the faces of a material) that uses it, with the texture coordinates that the file
@@ -704,7 +705,7 @@ namespace blitzllvm::runtime::models {
 
 			auto corners_of = [&](uint32_t f, uint32_t* corner) {
 				bool valid = true;
-				for (int32_t c = 0; c < 3; c++) {
+				for (uint32_t c = 0; c < 3; c++) {
 					corner[c] = mesh.faces[f * 3 + static_cast<uint32_t>(winding[c])];
 					valid = valid && (corner[c] < count);
 				}
@@ -712,8 +713,8 @@ namespace blitzllvm::runtime::models {
 			};
 
 			for (uint32_t f = 0; f < faces; f++) {
-				uint32_t corner[3];
-				if (!corners_of(f, corner)) {
+				std::array<uint32_t, 3> corner;
+				if (!corners_of(f, corner.data())) {
 					continue;
 				}
 				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
@@ -751,8 +752,8 @@ namespace blitzllvm::runtime::models {
 			}
 
 			for (uint32_t f = 0; f < faces; f++) {
-				uint32_t corner[3];
-				if (!corners_of(f, corner)) {
+				std::array<uint32_t, 3> corner;
+				if (!corners_of(f, corner.data())) {
 					continue;
 				}
 				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
@@ -760,7 +761,7 @@ namespace blitzllvm::runtime::models {
 				triangle_group& group = *node.groups[g];
 				material3ds* paint = material >= 0 ? scene.materials[static_cast<uint32_t>(material)] : nullptr;
 
-				for (int32_t c = 0; c < 3; c++) {
+				for (uint32_t c = 0; c < 3; c++) {
 					uint32_t v = corner[c];
 					int32_t& slot = (*made[g])[v];
 					if (slot < 0) {

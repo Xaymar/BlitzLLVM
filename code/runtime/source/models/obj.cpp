@@ -25,6 +25,7 @@
 // texture coordinates of .obj go up from the bottom of the picture, those of Blitz3D down from the top.
 
 #include <algorithm>
+#include <array>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,7 +88,7 @@ namespace blitzllvm::runtime::models {
 			// A number, false if the next word is none.
 			bool number(float& out) {
 				skip_space();
-				char buf[64];
+				std::array<char, 64> buf;
 				size_t length = 0;
 				while ((at < end) && (*at != ' ') && (*at != '\t') && (length + 1 < sizeof(buf))) {
 					buf[length++] = *at++;
@@ -101,8 +102,8 @@ namespace blitzllvm::runtime::models {
 				}
 				buf[length] = 0;
 				char* stop = nullptr;
-				double v = strtod(buf, &stop);
-				if (stop == buf) {
+				double v = strtod(buf.data(), &stop);
+				if (stop == buf.data()) {
 					return false;
 				}
 				out = static_cast<float>(v);
@@ -195,8 +196,8 @@ namespace blitzllvm::runtime::models {
 		struct map_info {
 			std::string name; // The picture, as the model names it (from the folder of the model), empty for none.
 			bool clamp = false;
-			float offset[2] = {0, 0};
-			float scale[2] = {1, 1};
+			std::array<float, 2> offset = {0, 0};
+			std::array<float, 2> scale = {1, 1};
 
 			bool moves() const {
 				return (offset[0] != 0) || (offset[1] != 0) || (scale[0] != 1) || (scale[1] != 1);
@@ -212,7 +213,7 @@ namespace blitzllvm::runtime::models {
 			map_info diffuse;
 			map_info alpha;
 			map_info normal;
-			int32_t made[2] = {-1, -1}; // The brushes made from it, without and with vertex colors.
+			std::array<int32_t, 2> made = {-1, -1}; // The brushes made from it, without and with vertex colors.
 		};
 
 		// A picture of a material: options first ("-clamp on", "-o u v", "-s u v" and others that are skipped), then the name, which can have
@@ -242,13 +243,13 @@ namespace blitzllvm::runtime::models {
 				if (same_word(option, "-clamp")) {
 					out.clamp = same_word(line.word(), "on");
 				} else if (same_word(option, "-o")) {
-					float v[3] = {0, 0, 0};
-					numbers(3, v);
+					std::array<float, 3> v = {0, 0, 0};
+					numbers(3, v.data());
 					out.offset[0] = v[0];
 					out.offset[1] = v[1];
 				} else if (same_word(option, "-s")) {
-					float v[3] = {1, 1, 1};
-					numbers(3, v);
+					std::array<float, 3> v = {1, 1, 1};
+					numbers(3, v.data());
 					out.scale[0] = v[0];
 					out.scale[1] = v[1];
 				} else if (same_word(option, "-t")) {
@@ -756,8 +757,8 @@ namespace blitzllvm::runtime::models {
 					}
 					if (command == "v") {
 						vector3 p = {0, 0, 0};
-						float v[4];
-						int32_t got = 0;
+						std::array<float, 4> v;
+						uint32_t got = 0;
 						while ((got < 4) && line.number(v[got])) {
 							got++;
 						}
