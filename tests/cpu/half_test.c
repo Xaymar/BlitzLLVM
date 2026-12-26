@@ -36,7 +36,7 @@ static float float_of_half(uint16_t h) {
 	return bits_float(h);
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
 static void check_trunc(uint32_t bits) {
 	float f = bits_float(bits);
@@ -44,7 +44,7 @@ static void check_trunc(uint32_t bits) {
 	uint16_t want;
 	memcpy(&want, &h, 2);
 	uint16_t got = half_of(blitz_truncsfhf2(f));
-	int nan = (bits & 0x7FFFFFFFu) > 0x7F800000u;
+	int32_t nan = (bits & 0x7FFFFFFFu) > 0x7F800000u;
 	// NaN only has to stay a NaN of the same sign.
 	if (nan ? (((got & 0x7C00u) != 0x7C00u) || !(got & 0x3FFu) || ((got ^ want) & 0x8000u)) : (got != want)) {
 		if (failures++ < 20) {
@@ -61,7 +61,7 @@ int main(void) {
 		memcpy(&half, &h16, 2);
 		float want = (float)half;
 		float got = blitz_extendhfsf2(float_of_half(h16));
-		int nan = (h & 0x7FFFu) > 0x7C00u;
+		int32_t nan = (h & 0x7FFFu) > 0x7C00u;
 		if (nan ? (got == got) : (float_bits(got) != float_bits(want))) {
 			if (failures++ < 20) {
 				printf("extend 0x%04x: got 0x%08x, compiler 0x%08x\n", h, float_bits(got), float_bits(want));
@@ -77,7 +77,7 @@ int main(void) {
 		uint32_t next = float_bits(blitz_extendhfsf2(float_of_half((uint16_t)(h + 1u))));
 		if (!nan && ((h + 1u) & 0x7FFFu) <= 0x7C00u && (h & 0x8000u) == ((h + 1u) & 0x8000u)) {
 			uint32_t halfway = (uint32_t)(((uint64_t)(mid & 0x7FFFFFFFu) + (uint64_t)(next & 0x7FFFFFFFu)) / 2u) | (mid & 0x80000000u);
-			for (int d = -2; d <= 2; d++) {
+			for (int32_t d = -2; d <= 2; d++) {
 				check_trunc(halfway + (uint32_t)d);
 			}
 		}

@@ -13,7 +13,7 @@
 	#define EXPORT __attribute__((visibility("default")))
 #endif
 
-EXPORT int AddInts(int a, int b) {
+EXPORT int32_t AddInts(int32_t a, int32_t b) {
 	return a + b;
 }
 
@@ -23,9 +23,9 @@ EXPORT float Scale(float value, float factor) {
 
 EXPORT const char* Shout(const char* text) {
 	static char buffer[64];
-	int at = 0;
+	int32_t at = 0;
 	for (; text[at] && at < 62; at++) {
-		buffer[at] = (char)toupper((unsigned char)text[at]);
+		buffer[at] = (char)toupper((uint8_t)text[at]);
 	}
 	buffer[at] = '!';
 	buffer[at + 1] = 0;

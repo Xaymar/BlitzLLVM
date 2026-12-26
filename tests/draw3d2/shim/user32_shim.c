@@ -9,19 +9,21 @@
 /* The two functions of user32.dll that Draw3D2 (tests/draw3d2/userlibs/draw3d2.decls) calls, for the platforms that have no user32.dll.
  * Draw3D2 only uses them to find out whether the mouse is over the window, which a test does not look at: both report a mouse at 0,0
  * and a window of 0x0 at 0,0. */
+#include <stdint.h>
+
 #if defined(_WIN32)
 	#define EXPORT __declspec(dllexport)
 #else
 	#define EXPORT __attribute__((visibility("default")))
 #endif
 
-EXPORT int GetCursorPos(int* point) {
+EXPORT int32_t GetCursorPos(int32_t* point) {
 	point[0] = 0;
 	point[1] = 0;
 	return 1;
 }
 
-EXPORT int GetWindowRect(int window, int* rect) {
+EXPORT int32_t GetWindowRect(int32_t window, int32_t* rect) {
 	(void)window;
 	rect[0] = rect[1] = rect[2] = rect[3] = 0;
 	return 1;

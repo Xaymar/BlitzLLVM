@@ -12,16 +12,16 @@
 #include "graphics/palette_search.hpp"
 
 static uint8_t palette[256][3];
-static int failures = 0;
+static int32_t failures = 0;
 
 // The specification: the first of the nearest colors.
-static int nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
-	int best = 0;
+static int32_t nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
+	int32_t best = 0;
 	uint32_t best_gap = ~0u;
-	for (int i = 0; i < 256; i++) {
-		int dr = int(palette[i][0]) - int(red);
-		int dg = int(palette[i][1]) - int(green);
-		int db = int(palette[i][2]) - int(blue);
+	for (int32_t i = 0; i < 256; i++) {
+		int32_t dr = int32_t(palette[i][0]) - int32_t(red);
+		int32_t dg = int32_t(palette[i][1]) - int32_t(green);
+		int32_t db = int32_t(palette[i][2]) - int32_t(blue);
 		uint32_t gap = uint32_t(dr * dr + dg * dg + db * db);
 		if (gap < best_gap) {
 			best_gap = gap;
@@ -31,32 +31,32 @@ static int nearest_by_trying_all(uint8_t red, uint8_t green, uint8_t blue) {
 	return best;
 }
 
-static void make_palette(int shape, std::mt19937& rng) {
+static void make_palette(int32_t shape, std::mt19937& rng) {
 	static const uint8_t four[4][3] = {
 		{ 15,  56, 15},
         { 48,  98, 48},
         {139, 172, 15},
         {155, 188, 15}
 	};
-	int base = int(rng() & 255);
-	for (int i = 0; i < 256; i++) {
-		for (int c = 0; c < 3; c++) {
-			int v = 0;
+	int32_t base = int32_t(rng() & 255);
+	for (int32_t i = 0; i < 256; i++) {
+		for (int32_t c = 0; c < 3; c++) {
+			int32_t v = 0;
 			switch (shape) {
 			case 0:
 				v = (c == 0) ? ((i >> 5) * 255 + 3) / 7 : ((c == 1) ? (((i >> 2) & 7) * 255 + 3) / 7 : ((i & 3) * 255 + 1) / 3);
 				break;
 			case 1:
-				v = int(rng() & 255);
+				v = int32_t(rng() & 255);
 				break;
 			case 2:
 				v = (c == 0) ? i : ((c == 1) ? (i * i) >> 8 : 255 - i);
 				break;
 			case 3:
-				v = base + int(rng() % 41) - 20;
+				v = base + int32_t(rng() % 41) - 20;
 				break;
 			case 4:
-				v = int(rng() % 4) * 85;
+				v = int32_t(rng() % 4) * 85;
 				break;
 			case 5:
 				v = four[i & 3][c];
@@ -73,15 +73,15 @@ static void make_palette(int shape, std::mt19937& rng) {
 int main() {
 	const char* shapes[] = {"default grid", "random", "ramp", "clustered", "repeats", "four colors", "one color"};
 	std::mt19937 rng(20261206);
-	for (int round = 0; round < 3; round++) {
-		for (int shape = 0; shape < 7; shape++) {
+	for (int32_t round = 0; round < 3; round++) {
+		for (int32_t shape = 0; shape < 7; shape++) {
 			make_palette(shape, rng);
 			blitzllvm::runtime::gfx::palette_search search;
 			search.prepare(palette);
-			int wrong = 0;
-			for (int z = 0; z < 64; z++) {
-				for (int y = 0; y < 64; y++) {
-					for (int x = 0; x < 64; x++) {
+			int32_t wrong = 0;
+			for (int32_t z = 0; z < 64; z++) {
+				for (int32_t y = 0; y < 64; y++) {
+					for (int32_t x = 0; x < 64; x++) {
 						uint8_t r = uint8_t((x * 255 + 31) / 63);
 						uint8_t g = uint8_t((y * 255 + 31) / 63);
 						uint8_t b = uint8_t((z * 255 + 31) / 63);
@@ -89,11 +89,11 @@ int main() {
 					}
 				}
 			}
-			for (int i = 0; i < 200000; i++) {
+			for (int32_t i = 0; i < 200000; i++) {
 				uint32_t v = rng();
 				wrong += (search.nearest(uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16)) != nearest_by_trying_all(uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16)));
 			}
-			for (int i = 0; i < 256; i++) { // The colors of the palette themselves.
+			for (int32_t i = 0; i < 256; i++) { // The colors of the palette themselves.
 				wrong += (search.nearest(palette[i][0], palette[i][1], palette[i][2]) != nearest_by_trying_all(palette[i][0], palette[i][1], palette[i][2]));
 			}
 			if (wrong) {

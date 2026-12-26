@@ -23,13 +23,13 @@ int32_t bb_is_debug(void) {
 	return 0;
 }
 
-static int failures = 0;
+static int32_t failures = 0;
 
 // The reference: decodes each character and checks the value it gives.
-static int reference_count(const unsigned char* t, size_t length, size_t* count) {
+static int32_t reference_count(const uint8_t* t, size_t length, size_t* count) {
 	size_t n = 0;
 	for (size_t i = 0; i < length; n++) {
-		unsigned char b = t[i];
+		uint8_t b = t[i];
 		size_t extra;
 		uint32_t c;
 		if (b < 0x80) {
@@ -63,7 +63,7 @@ static int reference_count(const unsigned char* t, size_t length, size_t* count)
 	return 1;
 }
 
-static void check(int tier, const unsigned char* text, size_t length, const char* what) {
+static void check(int32_t tier, const uint8_t* text, size_t length, const char* what) {
 	if (failures > 20) {
 		return;
 	}
@@ -81,8 +81,8 @@ static void check(int tier, const unsigned char* text, size_t length, const char
 
 	size_t count = 0;
 	size_t got_count = (size_t)-1;
-	int valid = reference_count(text, length, &count);
-	int got = bb_kernel_utf8_count_with(tier, t, length, &got_count);
+	int32_t valid = reference_count(text, length, &count);
+	int32_t got = bb_kernel_utf8_count_with(tier, t, length, &got_count);
 	if ((got != valid) || (valid && (got_count != count))) {
 		fprintf(stderr, "%s: utf8_count tier %d length %zu: %d/%zu instead of %d/%zu\n", what, tier, length, got, got_count, valid, count);
 		failures++;
@@ -122,7 +122,7 @@ static uint32_t random32(void) {
 	return seed >> 8;
 }
 
-static size_t put_character(unsigned char* out) {
+static size_t put_character(uint8_t* out) {
 	// Mostly ASCII and each length of UTF-8, with the edges of the ranges more often than the rest.
 	static const uint32_t edges[] = {0x7F, 0x80, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFD, 0xFFFF, 0x10000, 0x10FFFF, 0xE4, 0x20AC, 0x1F600};
 	uint32_t r = random32() % 10;
@@ -141,33 +141,33 @@ static size_t put_character(unsigned char* out) {
 		c = 0x10000 + random32() % (0x110000 - 0x10000);
 	}
 	if (c < 0x80) {
-		out[0] = (unsigned char)c;
+		out[0] = (uint8_t)c;
 		return 1;
 	} else if (c < 0x800) {
-		out[0] = (unsigned char)(0xC0 | (c >> 6));
-		out[1] = (unsigned char)(0x80 | (c & 0x3F));
+		out[0] = (uint8_t)(0xC0 | (c >> 6));
+		out[1] = (uint8_t)(0x80 | (c & 0x3F));
 		return 2;
 	} else if (c < 0x10000) {
-		out[0] = (unsigned char)(0xE0 | (c >> 12));
-		out[1] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
-		out[2] = (unsigned char)(0x80 | (c & 0x3F));
+		out[0] = (uint8_t)(0xE0 | (c >> 12));
+		out[1] = (uint8_t)(0x80 | ((c >> 6) & 0x3F));
+		out[2] = (uint8_t)(0x80 | (c & 0x3F));
 		return 3;
 	}
-	out[0] = (unsigned char)(0xF0 | (c >> 18));
-	out[1] = (unsigned char)(0x80 | ((c >> 12) & 0x3F));
-	out[2] = (unsigned char)(0x80 | ((c >> 6) & 0x3F));
-	out[3] = (unsigned char)(0x80 | (c & 0x3F));
+	out[0] = (uint8_t)(0xF0 | (c >> 18));
+	out[1] = (uint8_t)(0x80 | ((c >> 12) & 0x3F));
+	out[2] = (uint8_t)(0x80 | ((c >> 6) & 0x3F));
+	out[3] = (uint8_t)(0x80 | (c & 0x3F));
 	return 4;
 }
 
 enum { MAX = 160 };
 
-static void test_tier(int tier) {
-	unsigned char buffer[MAX + 64];
+static void test_tier(int32_t tier) {
+	uint8_t buffer[MAX + 64];
 
 	// Every sequence of one and two bytes, and three and four bytes with interesting values, at each place of a text that is ASCII
 	// or UTF-8 around it, with the text ending right after it or later.
-	static const unsigned char interesting[] = {0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFF};
+	static const uint8_t interesting[] = {0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFF};
 
 	enum { N = sizeof(interesting) };
 
@@ -175,8 +175,8 @@ static void test_tier(int tier) {
 	static const size_t places[] = {0, 1, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33, 45, 46, 47};
 	for (size_t p = 0; p < sizeof(places) / sizeof(places[0]); p++) {
 		size_t place = places[p];
-		for (int pad = 0; pad < 2; pad++) {
-			unsigned char fill = pad ? 0xC3 : 'a'; // ASCII, or the 2-byte character U+00E9 (C3 A9), which keeps the rest valid.
+		for (int32_t pad = 0; pad < 2; pad++) {
+			uint8_t fill = pad ? 0xC3 : 'a'; // ASCII, or the 2-byte character U+00E9 (C3 A9), which keeps the rest valid.
 			for (uint32_t a = 0; a < 256; a++) {
 				for (uint32_t b = 0; b < 256; b++) {
 					size_t at = 0;
@@ -187,8 +187,8 @@ static void test_tier(int tier) {
 					if (at < place) {
 						buffer[at++] = 'x';
 					}
-					buffer[at++] = (unsigned char)a;
-					buffer[at++] = (unsigned char)b;
+					buffer[at++] = (uint8_t)a;
+					buffer[at++] = (uint8_t)b;
 					check(tier, buffer, at, "two bytes at the end");
 					memcpy(buffer + at, "tail of ascii text", 18);
 					check(tier, buffer, at + 18, "two bytes");
@@ -211,7 +211,7 @@ static void test_tier(int tier) {
 	}
 
 	// Random text of valid characters, as it is and with one or two bytes changed.
-	for (int round = 0; round < 20000; round++) {
+	for (int32_t round = 0; round < 20000; round++) {
 		size_t length = 0;
 		size_t target = random32() % MAX;
 		while (length < target) {
@@ -220,7 +220,7 @@ static void test_tier(int tier) {
 		check(tier, buffer, length, "random");
 		size_t changes = 1 + random32() % 2;
 		for (size_t k = 0; k < changes && length; k++) {
-			buffer[random32() % length] = (unsigned char)random32();
+			buffer[random32() % length] = (uint8_t)random32();
 		}
 		check(tier, buffer, length, "random, changed");
 	}
@@ -230,7 +230,7 @@ static void test_tier(int tier) {
 		for (size_t at = 0; at <= length; at++) {
 			memset(buffer, 'q', length);
 			if (at < length) {
-				buffer[at] = 0x80 | (unsigned char)(random32() & 0x7F);
+				buffer[at] = 0x80 | (uint8_t)(random32() & 0x7F);
 			}
 			check(tier, buffer, length, "ascii");
 		}
@@ -242,9 +242,9 @@ int main(void) {
 	char description[256];
 	bb_cpu_describe(description, sizeof(description));
 	printf("kernel tiers: 0x%x (%s)\n", tiers, description);
-	for (int tier = 0; tier < BB_KERNEL_TIERS; tier++) {
+	for (int32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
 		// The tiers that have versions of their own (see UTF8_MADE in kernels/utf8.c): the others run the next lower one.
-		int own = (tier == BB_KERNEL_SCALAR) || (tier == BB_KERNEL_SSE41) || (tier == BB_KERNEL_AVX2) || (tier == BB_KERNEL_NEON);
+		int32_t own = (tier == BB_KERNEL_SCALAR) || (tier == BB_KERNEL_SSE41) || (tier == BB_KERNEL_AVX2) || (tier == BB_KERNEL_NEON);
 		if (own && (tiers & (1u << tier))) {
 			printf("tier %s\n", bb_kernel_tier_name(tier));
 			test_tier(tier);
