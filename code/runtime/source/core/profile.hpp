@@ -90,6 +90,7 @@ namespace blitzllvm::runtime {
 	#include <stdlib.h>
 	#include <windows.h>
 	#include "core/environment.hpp"
+	#include "system/names.hpp"
 
 namespace blitzllvm::runtime {
 	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.
@@ -165,7 +166,7 @@ namespace blitzllvm::runtime {
 				// Appends the samples that are new to <file>.stacks, see the wiki page Environment-Variables.
 				std::array<char, 600> stacks_path;
 				snprintf(stacks_path.data(), sizeof(stacks_path), "%s.stacks", sample_path);
-				FILE* g = fopen(stacks_path.data(), stacks_written ? "ab" : "wb");
+				FILE* g = bb_name_fopen(stacks_path.data(), stacks_written ? "ab" : "wb");
 				if (g) {
 					if (!stacks_written) {
 						stack_header header = {
@@ -179,7 +180,7 @@ namespace blitzllvm::runtime {
 					fclose(g);
 				}
 			}
-			FILE* f = fopen(sample_path, "wb");
+			FILE* f = bb_name_fopen(sample_path, "wb");
 			if (f) {
 				uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
 				fwrite(&base, sizeof(base), 1, f);
@@ -189,7 +190,7 @@ namespace blitzllvm::runtime {
 			// Where the samples outside of the program are: which library, and where in it.
 			std::array<char, 600> path;
 			snprintf(path.data(), sizeof(path), "%s.txt", sample_path);
-			FILE* text = fopen(path.data(), "w");
+			FILE* text = bb_name_fopen(path.data(), "w");
 			if (text) {
 				struct entry {
 					HMODULE module;

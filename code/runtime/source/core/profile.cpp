@@ -18,6 +18,7 @@
 #include <string>
 #include "core/environment.hpp"
 #include "core/internal.hpp"
+#include "system/names.hpp"
 
 // Where the text of the profiling goes (stderr, a file, a string the program can take) and the numbers of the last frame.
 namespace blitzllvm::runtime {
@@ -103,7 +104,7 @@ namespace blitzllvm::runtime {
 			profile::output_file = nullptr;
 		}
 		if (path && *path) {
-			profile::output_file = fopen(path, "wb");
+			profile::output_file = bb_name_fopen(path, "wb");
 			if (!profile::output_file) {
 				fprintf(stderr, "warning: the profiling output file %s could not be opened, using stderr\n", path);
 			}
