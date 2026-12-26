@@ -84,7 +84,7 @@ namespace blitzllvm::runtime::gfx {
 		alloc.descriptorSetCount = 1;
 		alloc.pSetLayouts = &vkd.set_layout;
 		VkDescriptorSet set = VK_NULL_HANDLE;
-		const uint32_t count = uint32_t(texture_pools.size());
+		const uint32_t count = static_cast<uint32_t>(texture_pools.size());
 		for (uint32_t step = 0; step < count; step++) {
 			uint32_t at = (texture_pool_next + step) % count;
 			if (texture_pools[at].free == 0) {
@@ -117,7 +117,7 @@ namespace blitzllvm::runtime::gfx {
 			return VK_NULL_HANDLE;
 		}
 		texture_pools.push_back({pool, texture_pool_sets});
-		texture_pool_next = uint32_t(texture_pools.size() - 1);
+		texture_pool_next = static_cast<uint32_t>(texture_pools.size() - 1);
 		alloc.descriptorPool = pool;
 		check(vkAllocateDescriptorSets(vkd.device, &alloc, &set), "vkAllocateDescriptorSets (textures)");
 		if (set) {
@@ -138,7 +138,7 @@ namespace blitzllvm::runtime::gfx {
 		alloc.descriptorSetCount = 1;
 		alloc.pSetLayouts = &layout;
 		VkDescriptorSet set = VK_NULL_HANDLE;
-		for (uint32_t at = 0; at < uint32_t(pose_pools.size()); at++) {
+		for (uint32_t at = 0; at < static_cast<uint32_t>(pose_pools.size()); at++) {
 			alloc.descriptorPool = pose_pools[at];
 			VkResult result = vkAllocateDescriptorSets(vkd.device, &alloc, &set);
 			if (result == VK_SUCCESS) {
@@ -165,7 +165,7 @@ namespace blitzllvm::runtime::gfx {
 		alloc.descriptorPool = pool;
 		check(vkAllocateDescriptorSets(vkd.device, &alloc, &set), "vkAllocateDescriptorSets (pose)");
 		if (set) {
-			pose_pool_of[set] = uint32_t(pose_pools.size() - 1);
+			pose_pool_of[set] = static_cast<uint32_t>(pose_pools.size() - 1);
 		}
 		return set;
 	}
@@ -217,15 +217,15 @@ namespace blitzllvm::runtime::gfx {
 
 	void check(VkResult result, const char* what) {
 		if (result != VK_SUCCESS) {
-			if (blitzllvm::runtime::rhi::is_device_loss(int32_t(result))) {
-				note_device_loss(int32_t(result), what); // The graphics are made again where a frame begins.
+			if (blitzllvm::runtime::rhi::is_device_loss(static_cast<int32_t>(result))) {
+				note_device_loss(static_cast<int32_t>(result), what); // The graphics are made again where a frame begins.
 				return;
 			}
 			char buffer[256];
-			if (blitzllvm::runtime::rhi::is_device_loss(int32_t(result))) {
-				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(int32_t(result)), what);
+			if (blitzllvm::runtime::rhi::is_device_loss(static_cast<int32_t>(result))) {
+				snprintf(buffer, sizeof(buffer), "the graphics device was lost (%s in %s) and making the graphics again is turned off.", blitzllvm::runtime::rhi::native_result_name(static_cast<int32_t>(result)), what);
 			} else {
-				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, int32_t(result));
+				snprintf(buffer, sizeof(buffer), "%s failed (VkResult %d).", what, static_cast<int32_t>(result));
 			}
 			fail(buffer);
 		}
@@ -237,7 +237,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t layers = info.arrayLayers;
 		bool srgb_rgba = (info.format == VK_FORMAT_R8G8B8A8_SRGB);
 		VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-		view.image = VkImage(img.image);
+		view.image = reinterpret_cast<VkImage>(img.image);
 		view.viewType = VK_IMAGE_VIEW_TYPE_2D;
 		view.format = info.format;
 		if (components) {
@@ -245,7 +245,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// A depth image with stencil is sampled through a view of its depth, and drawn to through one of both.
 		bool stencil = (aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
-		view.subresourceRange.aspectMask = stencil ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : aspect;
+		view.subresourceRange.aspectMask = stencil ? static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_DEPTH_BIT) : aspect;
 		view.subresourceRange.levelCount = mips;
 		view.subresourceRange.layerCount = 1;
 		check(vkCreateImageView(vkd.device, &view, nullptr, vk_out<VkImageView>{img.view}), "vkCreateImageView");
@@ -372,7 +372,7 @@ namespace blitzllvm::runtime::gfx {
 			flags |= (usage & blitzllvm::runtime::rhi::image_depth_target) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : 0;
 			flags |= (usage & blitzllvm::runtime::rhi::image_copy_source) ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0;
 			flags |= (usage & blitzllvm::runtime::rhi::image_copy_destination) ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0;
-			VkImageAspectFlags aspect = blitzllvm::runtime::rhi::has_stencil(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) : (blitzllvm::runtime::rhi::is_depth(format) ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : VkImageAspectFlags(VK_IMAGE_ASPECT_COLOR_BIT));
+			VkImageAspectFlags aspect = blitzllvm::runtime::rhi::has_stencil(format) ? static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) : (blitzllvm::runtime::rhi::is_depth(format) ? static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_DEPTH_BIT) : static_cast<VkImageAspectFlags>(VK_IMAGE_ASPECT_COLOR_BIT));
 			VkComponentMapping mapping = {};
 			if (components) {
 				mapping = {vk_swizzle(components->r), vk_swizzle(components->g), vk_swizzle(components->b), vk_swizzle(components->a)};
@@ -408,7 +408,7 @@ namespace blitzllvm::runtime::gfx {
 		info.extent = {width, height, 1};
 		info.mipLevels = mips;
 		info.arrayLayers = layers;
-		info.samples = VkSampleCountFlagBits(samples);
+		info.samples = static_cast<VkSampleCountFlagBits>(samples);
 		info.tiling = VK_IMAGE_TILING_OPTIMAL;
 		info.usage = usage;
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
@@ -442,26 +442,26 @@ namespace blitzllvm::runtime::gfx {
 			stencil_views.erase(img.target_view);
 		}
 		for (uint32_t layer = 1; img.layer_targets && (layer < img.layers); layer++) {
-			vkDestroyImageView(vkd.device, VkImageView(img.layer_targets[layer]), nullptr);
+			vkDestroyImageView(vkd.device, reinterpret_cast<VkImageView>(img.layer_targets[layer]), nullptr);
 		}
 		bb_free(img.layer_targets);
 		img.layer_targets = nullptr;
 		for (uint32_t i = 0; img.level_targets && (i < img.layers * img.mips); i++) {
 			if (img.level_targets[i]) {
-				vkDestroyImageView(vkd.device, VkImageView(img.level_targets[i]), nullptr);
+				vkDestroyImageView(vkd.device, reinterpret_cast<VkImageView>(img.level_targets[i]), nullptr);
 			}
 		}
 		bb_free(img.level_targets);
 		img.level_targets = nullptr;
 		if (img.array_view) {
-			vkDestroyImageView(vkd.device, VkImageView(img.array_view), nullptr);
+			vkDestroyImageView(vkd.device, reinterpret_cast<VkImageView>(img.array_view), nullptr);
 			img.array_view = 0;
 		}
 		if (img.view) {
-			vkDestroyImageView(vkd.device, VkImageView(img.view), nullptr);
+			vkDestroyImageView(vkd.device, reinterpret_cast<VkImageView>(img.view), nullptr);
 		}
 		if (img.target_view) {
-			vkDestroyImageView(vkd.device, VkImageView(img.target_view), nullptr);
+			vkDestroyImageView(vkd.device, reinterpret_cast<VkImageView>(img.target_view), nullptr);
 		}
 		img.view = 0;
 		img.target_view = 0;
@@ -470,7 +470,7 @@ namespace blitzllvm::runtime::gfx {
 	namespace vulkan {
 		uint64_t create_level_view(const gpu_image& img, uint32_t layer, uint32_t level) {
 			VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-			view.image = VkImage(img.image);
+			view.image = reinterpret_cast<VkImage>(img.image);
 			view.viewType = VK_IMAGE_VIEW_TYPE_2D;
 			view.format = vk_format(img.format == blitzllvm::runtime::rhi::format::rgba8_srgb ? blitzllvm::runtime::rhi::format::rgba8 : img.format); // Drawn to as the bytes it stores, like the first level.
 			view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -490,8 +490,8 @@ namespace blitzllvm::runtime::gfx {
 					std::lock_guard<std::mutex> hold(stencil_lock);
 					stencil_images.erase(img.image);
 				}
-				forget_system_allocation(VmaAllocation(img.allocation));
-				vmaDestroyImage(vkd.allocator, VkImage(img.image), VmaAllocation(img.allocation));
+				forget_system_allocation(reinterpret_cast<VmaAllocation>(img.allocation));
+				vmaDestroyImage(vkd.allocator, reinterpret_cast<VkImage>(img.image), reinterpret_cast<VmaAllocation>(img.allocation));
 			}
 			img.image = 0;
 			img.allocation = 0;
@@ -513,7 +513,7 @@ namespace blitzllvm::runtime::gfx {
 
 	namespace vulkan {
 		bool move_image(gpu_image& img, uint64_t destination_handle) {
-			VmaAllocation destination = VmaAllocation(destination_handle);
+			VmaAllocation destination = reinterpret_cast<VmaAllocation>(destination_handle);
 			if (!img.image || !img.recipe) {
 				return false;
 			}
@@ -529,7 +529,7 @@ namespace blitzllvm::runtime::gfx {
 				// What the image holds goes over on the GPU: every level and layer.
 				begin_commands();
 				barrier(img.image, img.layout, blitzllvm::runtime::rhi::image_state::copy_src, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
-				barrier(uint64_t(fresh), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+				barrier(reinterpret_cast<uint64_t>(fresh), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
 				std::vector<blitzllvm::runtime::rhi::image_copy> regions(info.mipLevels);
 				for (uint32_t level = 0; level < info.mipLevels; level++) {
 					regions[level].src.mip = level;
@@ -539,13 +539,13 @@ namespace blitzllvm::runtime::gfx {
 					regions[level].w = (info.extent.width >> level) ? (info.extent.width >> level) : 1;
 					regions[level].h = (info.extent.height >> level) ? (info.extent.height >> level) : 1;
 				}
-				blitzllvm::runtime::rhi::copy_image(uint64_t(img.image), uint64_t(fresh), regions.data(), info.mipLevels);
-				barrier(uint64_t(fresh), blitzllvm::runtime::rhi::image_state::copy_dst, img.layout, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
+				blitzllvm::runtime::rhi::copy_image((img.image), reinterpret_cast<uint64_t>(fresh), regions.data(), info.mipLevels);
+				barrier(reinterpret_cast<uint64_t>(fresh), blitzllvm::runtime::rhi::image_state::copy_dst, img.layout, (img.recipe->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0);
 				submit_commands();
 			}
 			destroy_views(img);
-			vkDestroyImage(vkd.device, VkImage(img.image), nullptr); // The allocation stays: the allocator hands the image's handle over to the memory it was moved to.
-			img.image = uint64_t(fresh);
+			vkDestroyImage(vkd.device, reinterpret_cast<VkImage>(img.image), nullptr); // The allocation stays: the allocator hands the image's handle over to the memory it was moved to.
+			img.image = reinterpret_cast<uint64_t>(fresh);
 			VkComponentMapping mapping = vk_mapping(*img.recipe);
 			create_views(img, info, img.recipe->aspect, img.recipe->has_mapping ? &mapping : nullptr);
 			return true;
@@ -632,7 +632,7 @@ namespace blitzllvm::runtime::gfx {
 			info.pCode = words;
 			VkShaderModule module;
 			check(vkCreateShaderModule(vkd.device, &info, nullptr, &module), "vkCreateShaderModule");
-			return blitzllvm::runtime::rhi::shader{uint64_t(module)};
+			return blitzllvm::runtime::rhi::shader{reinterpret_cast<uint64_t>(module)};
 		}
 	} // namespace vulkan
 
@@ -730,7 +730,7 @@ namespace blitzllvm::runtime::gfx {
 		stencil = stencil && (!object.depth_known || object.has_depth);
 		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
 		mask = (object.depth_known && !object.is3d) ? 15 : (mask & 15);
-		uint32_t key = uint32_t(target) | (stencil ? stencil_key : 0u) | (uint32_t(15 - mask) << mask_shift);
+		uint32_t key = static_cast<uint32_t>(target) | (stencil ? stencil_key : 0u) | (static_cast<uint32_t>(15 - mask) << mask_shift);
 		auto found = object.built.find(key);
 		if (found != object.built.end()) {
 			return found->second;
@@ -846,22 +846,22 @@ namespace blitzllvm::runtime::gfx {
 			constants.merged = k.merged ? VK_TRUE : VK_FALSE;
 			entries[0] = {0, offsetof(decltype(constants), dither), sizeof(VkBool32)};
 			for (uint32_t i = 0; i < 5; i++) {
-				entries[1 + i] = {1 + i, uint32_t(offsetof(decltype(constants), factor) + i * sizeof(float)), sizeof(float)};
+				entries[1 + i] = {1 + i, static_cast<uint32_t>(offsetof(decltype(constants), factor) + i * sizeof(float)), sizeof(float)};
 			}
-			entries[6] = {6, uint32_t(offsetof(decltype(constants), limit)), sizeof(float)};
-			entries[7] = {7, uint32_t(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float)};
+			entries[6] = {6, static_cast<uint32_t>(offsetof(decltype(constants), limit)), sizeof(float)};
+			entries[7] = {7, static_cast<uint32_t>(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float)};
 			for (uint32_t i = 0; i < 3; i++) {
-				entries[8 + i] = {8 + i, uint32_t(offsetof(decltype(constants), scale) + i * sizeof(float)), sizeof(float)};
+				entries[8 + i] = {8 + i, static_cast<uint32_t>(offsetof(decltype(constants), scale) + i * sizeof(float)), sizeof(float)};
 			}
-			entries[11] = {11, uint32_t(offsetof(decltype(constants), palette)), sizeof(VkBool32)};
-			entries[12] = {12, uint32_t(offsetof(decltype(constants), bayer_levels)), sizeof(float)};
-			entries[13] = {20, uint32_t(offsetof(decltype(constants), multiply)), sizeof(float)};
-			entries[14] = {21, uint32_t(offsetof(decltype(constants), layers)), sizeof(VkBool32)};
+			entries[11] = {11, static_cast<uint32_t>(offsetof(decltype(constants), palette)), sizeof(VkBool32)};
+			entries[12] = {12, static_cast<uint32_t>(offsetof(decltype(constants), bayer_levels)), sizeof(float)};
+			entries[13] = {20, static_cast<uint32_t>(offsetof(decltype(constants), multiply)), sizeof(float)};
+			entries[14] = {21, static_cast<uint32_t>(offsetof(decltype(constants), layers)), sizeof(VkBool32)};
 			specialization = {15u, entries, sizeof(constants), &constants};
 			stages[1].pSpecializationInfo = &specialization;
-			vertex_entries[0] = {0, uint32_t(offsetof(decltype(constants), limit)), sizeof(float)};
-			vertex_entries[1] = {1, uint32_t(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float)};
-			vertex_entries[2] = {22, uint32_t(offsetof(decltype(constants), merged)), sizeof(VkBool32)};
+			vertex_entries[0] = {0, static_cast<uint32_t>(offsetof(decltype(constants), limit)), sizeof(float)};
+			vertex_entries[1] = {1, static_cast<uint32_t>(offsetof(decltype(constants), limit) + sizeof(float)), sizeof(float)};
+			vertex_entries[2] = {22, static_cast<uint32_t>(offsetof(decltype(constants), merged)), sizeof(VkBool32)};
 			vertex_specialization = {3u, vertex_entries, sizeof(constants), &constants};
 			stages[0].pSpecializationInfo = &vertex_specialization;
 		}
@@ -881,7 +881,7 @@ namespace blitzllvm::runtime::gfx {
 			// The second set of texture coordinates has a binding of its own: the block of the surface, or the first set of the vertices
 			// for a surface without one. The strides of both are dynamic (see bind_vertex_buffer).
 			const bool lines = desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
-			bindings[0] = {0, lines ? uint32_t(sizeof(blitzllvm::runtime::vertex3d_wide)) : uint32_t(sizeof(blitzllvm::runtime::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX};
+			bindings[0] = {0, lines ? static_cast<uint32_t>(sizeof(blitzllvm::runtime::vertex3d_wide)) : static_cast<uint32_t>(sizeof(blitzllvm::runtime::vertex3d)), VK_VERTEX_INPUT_RATE_VERTEX};
 			bindings[1] = {1, sizeof(blitzllvm::runtime::vertex3d_second), VK_VERTEX_INPUT_RATE_VERTEX};
 			binding_count = 2;
 			attributes[0] = {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(blitzllvm::runtime::vertex3d, x)};
@@ -922,7 +922,7 @@ namespace blitzllvm::runtime::gfx {
 		raster.lineWidth = 1.0f;
 
 		VkPipelineMultisampleStateCreateInfo multisample = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-		multisample.rasterizationSamples = VkSampleCountFlagBits(desc.samples);
+		multisample.rasterizationSamples = static_cast<VkSampleCountFlagBits>(desc.samples);
 
 		VkPipelineDepthStencilStateCreateInfo depth = {VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
 		depth.depthTestEnable = VK_TRUE;
@@ -1024,12 +1024,12 @@ namespace blitzllvm::runtime::gfx {
 	// levels are expected to be in the layout, and are in the shader read layout afterwards. Expects an open command buffer.
 	namespace vulkan {
 		void generate_mips(gpu_image& image, blitzllvm::runtime::rhi::image_state from) {
-			level_barrier(VkImage(image.image), 0, 1, from, blitzllvm::runtime::rhi::image_state::copy_src);
+			level_barrier(reinterpret_cast<VkImage>(image.image), 0, 1, from, blitzllvm::runtime::rhi::image_state::copy_src);
 			if (from != blitzllvm::runtime::rhi::image_state::copy_dst) {
-				level_barrier(VkImage(image.image), 1, image.mips - 1, from, blitzllvm::runtime::rhi::image_state::copy_dst);
+				level_barrier(reinterpret_cast<VkImage>(image.image), 1, image.mips - 1, from, blitzllvm::runtime::rhi::image_state::copy_dst);
 			}
-			int32_t w = int32_t(image.width);
-			int32_t h = int32_t(image.height);
+			int32_t w = static_cast<int32_t>(image.width);
+			int32_t h = static_cast<int32_t>(image.height);
 			// A format without a linear filter (32 bit floats need not have one) takes the nearest texel instead.
 			const blitzllvm::runtime::rhi::filter scale = (blitzllvm::runtime::rhi::vulkan::format_features(image.format) & blitzllvm::runtime::rhi::format_linear) ? blitzllvm::runtime::rhi::filter::linear : blitzllvm::runtime::rhi::filter::nearest;
 			for (uint32_t level = 1; level < image.mips; level++) {
@@ -1044,13 +1044,13 @@ namespace blitzllvm::runtime::gfx {
 				blit.dst[2] = next_w;
 				blit.dst[3] = next_h;
 				if ((level >= 32) || !(image.written_mips & (1u << level))) { // A level that the program wrote itself is kept, the ones below are made from it.
-					blitzllvm::runtime::rhi::blit_image(uint64_t(image.image), uint64_t(image.image), &blit, 1, scale);
+					blitzllvm::runtime::rhi::blit_image((image.image), (image.image), &blit, 1, scale);
 				}
-				level_barrier(VkImage(image.image), level, 1, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::copy_src);
+				level_barrier(reinterpret_cast<VkImage>(image.image), level, 1, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::copy_src);
 				w = next_w;
 				h = next_h;
 			}
-			level_barrier(VkImage(image.image), 0, image.mips, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::sampled);
+			level_barrier(reinterpret_cast<VkImage>(image.image), 0, image.mips, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::sampled);
 			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			image.mips_stale = false;
 		}
@@ -1073,7 +1073,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	sampler get_sampler(const sampler_desc& s) {
 		for (const sampler_cache_entry& e : sampler_cache) {
 			if (e.desc == s) {
-				return sampler{uint64_t(e.vk)};
+				return sampler{reinterpret_cast<uint64_t>(e.vk)};
 			}
 		}
 		using namespace blitzllvm::runtime::gfx;
@@ -1083,12 +1083,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		vkGetPhysicalDeviceProperties(vkd.physical, &properties);
 
 		VkSamplerCreateInfo info = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-		info.minFilter = filters[int32_t(s.min)];
-		info.magFilter = filters[int32_t(s.mag)];
+		info.minFilter = filters[static_cast<int32_t>(s.min)];
+		info.magFilter = filters[static_cast<int32_t>(s.mag)];
 		info.mipmapMode = (s.mip == filter::linear) ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-		info.addressModeU = modes[int32_t(s.address[0])];
-		info.addressModeV = modes[int32_t(s.address[1])];
-		info.addressModeW = modes[int32_t(s.address[2])];
+		info.addressModeU = modes[static_cast<int32_t>(s.address[0])];
+		info.addressModeV = modes[static_cast<int32_t>(s.address[1])];
+		info.addressModeW = modes[static_cast<int32_t>(s.address[2])];
 		float limit = properties.limits.maxSamplerLodBias;
 		info.mipLodBias = s.lod_bias > limit ? limit : (s.lod_bias < -limit ? -limit : s.lod_bias);
 		float max_aniso = properties.limits.maxSamplerAnisotropy;
@@ -1115,7 +1115,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkSampler vk;
 		check(vkCreateSampler(vkd.device, &info, nullptr, &vk), "vkCreateSampler");
 		sampler_cache.push_back({s, vk});
-		return sampler{uint64_t(vk)};
+		return sampler{reinterpret_cast<uint64_t>(vk)};
 	}
 
 	void destroy_samplers() {
@@ -1218,7 +1218,7 @@ namespace blitzllvm::runtime::gfx {
 		VkInstanceCreateInfo instance_info = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
 		instance_info.pApplicationInfo = &app;
 		instance_info.flags = portability ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0;
-		instance_info.enabledExtensionCount = uint32_t(extensions.size());
+		instance_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
 		instance_info.ppEnabledExtensionNames = extensions.data();
 		return vkCreateInstance(&instance_info, nullptr, &instance);
 	}
@@ -1356,7 +1356,7 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t twin = twin_of(devices, d);
 		for (uint32_t i = 0; i < gpu_total; i++) {
 			if (!gpus[i].fallback && (gpus[i].vendor == props.vendorID) && (gpus[i].device == props.deviceID) && (gpus[i].twin == twin) && !strcmp(gpus[i].name, props.deviceName)) {
-				return int32_t(i);
+				return static_cast<int32_t>(i);
 			}
 		}
 		return -1;
@@ -1435,8 +1435,8 @@ namespace blitzllvm::runtime::gfx {
 		// Queue 0 is the one of Graphics. Where the family has more, the threads of windows get queues of their own, so that a present
 		// of one window that waits inside the driver holds up neither the other windows nor Graphics (graphics/presenter.cpp).
 		g.queue_count = family_queues;
-		if (g.queue_count > uint32_t(std::size(vkd.queues))) {
-			g.queue_count = uint32_t(std::size(vkd.queues));
+		if (g.queue_count > static_cast<uint32_t>(std::size(vkd.queues))) {
+			g.queue_count = static_cast<uint32_t>(std::size(vkd.queues));
 		}
 		if (g.queue_count < 1) {
 			g.queue_count = 1;
@@ -1664,7 +1664,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.pPushConstantRanges = &range;
 		VkPipelineLayout layout;
 		blitzllvm::runtime::gfx::check(vkCreatePipelineLayout(blitzllvm::runtime::gfx::vkd.device, &info, nullptr, &layout), "vkCreatePipelineLayout");
-		pipeline_layout made{uint64_t(layout)};
+		pipeline_layout made{reinterpret_cast<uint64_t>(layout)};
 		made_layouts.push_back({desc, made});
 		return made;
 	}
@@ -1729,7 +1729,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkPipeline built = VK_NULL_HANDLE;
 		blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_PIPELINES);
 		gfx::check(vkCreateComputePipelines(gfx::vkd.device, VK_NULL_HANDLE, 1, &info, nullptr, &built), "vkCreateComputePipelines");
-		gfx::pipeline_objects[made.id - 1].built[uint32_t(format::undefined)] = {built, false};
+		gfx::pipeline_objects[made.id - 1].built[static_cast<uint32_t>(format::undefined)] = {built, false};
 		return made;
 	}
 
@@ -1769,11 +1769,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		alloc.pSetLayouts = &layout;
 		VkDescriptorSet set = VK_NULL_HANDLE;
 		if (kind == group_kind::pose) {
-			return binding_group{uint64_t(gfx::allocate_in_pose_pools(layout))};
+			return binding_group{reinterpret_cast<uint64_t>(gfx::allocate_in_pose_pools(layout))};
 		}
 		if (kind != group_kind::texture) {
 			gfx::check(vkAllocateDescriptorSets(gfx::vkd.device, &alloc, &set), "vkAllocateDescriptorSets");
-			return binding_group{uint64_t(set)};
+			return binding_group{reinterpret_cast<uint64_t>(set)};
 		}
 		// A texture: in the device's pool while its share has room, then in the pools that are added (see allocate_in_texture_pools). The
 		// share is counted, so that textures never take what the groups of SMAA and of the transparency need.
@@ -1783,9 +1783,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 				gfx::device_pool_in_use++;
 				gfx::texture_pool_of[set] = gfx::in_device_pool;
 			}
-			return binding_group{uint64_t(set)};
+			return binding_group{reinterpret_cast<uint64_t>(set)};
 		}
-		return binding_group{uint64_t(gfx::allocate_in_texture_pools())};
+		return binding_group{reinterpret_cast<uint64_t>(gfx::allocate_in_texture_pools())};
 	}
 
 	binding_group combine_texture_groups(frame_groups& groups, const binding_group* sources, uint32_t count) {
@@ -1798,11 +1798,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			info.pPoolSizes = &size;
 			VkDescriptorPool pool;
 			gfx::check(vkCreateDescriptorPool(gfx::vkd.device, &info, nullptr, &pool), "vkCreateDescriptorPool");
-			groups.pools.push_back(uint64_t(pool));
+			groups.pools.push_back(reinterpret_cast<uint64_t>(pool));
 			groups.used = 0;
 		}
 		VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-		alloc.descriptorPool = VkDescriptorPool(groups.pools.back());
+		alloc.descriptorPool = reinterpret_cast<VkDescriptorPool>(groups.pools.back());
 		alloc.descriptorSetCount = 1;
 		alloc.pSetLayouts = &gfx::vkd.set_layout;
 		VkDescriptorSet set;
@@ -1819,19 +1819,19 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			copies[k].descriptorCount = 1;
 		}
 		vkUpdateDescriptorSets(gfx::vkd.device, 0, nullptr, count, copies);
-		return binding_group{uint64_t(set)};
+		return binding_group{reinterpret_cast<uint64_t>(set)};
 	}
 
 	void reset_frame_groups(frame_groups& groups) {
 		for (uint64_t pool : groups.pools) {
-			vkResetDescriptorPool(gfx::vkd.device, VkDescriptorPool(pool), 0);
+			vkResetDescriptorPool(gfx::vkd.device, reinterpret_cast<VkDescriptorPool>(pool), 0);
 		}
 		groups.used = 0;
 	}
 
 	void destroy_frame_groups(frame_groups& groups) {
 		for (uint64_t pool : groups.pools) {
-			vkDestroyDescriptorPool(gfx::vkd.device, VkDescriptorPool(pool), nullptr);
+			vkDestroyDescriptorPool(gfx::vkd.device, reinterpret_cast<VkDescriptorPool>(pool), nullptr);
 		}
 		groups = frame_groups();
 	}
@@ -1843,7 +1843,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void set_group_buffer(binding_group group, uint32_t place, uint64_t buffer, uint64_t size, bool uniform) {
-		VkDescriptorBufferInfo info = {VkBuffer(buffer), 0, size ? size : VK_WHOLE_SIZE};
+		VkDescriptorBufferInfo info = {reinterpret_cast<VkBuffer>(buffer), 0, size ? size : VK_WHOLE_SIZE};
 		VkWriteDescriptorSet write = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
 		write.dstSet = gfx::vk_set(group);
 		write.dstBinding = place;
@@ -1855,7 +1855,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void set_group_image(binding_group group, uint32_t place, uint64_t view, sampler s, bool depth_read) {
 		VkImageLayout layout = depth_read ? (gfx::is_stencil_view(view) ? gfx::vk_stencil_layout_of(image_state::depth_read) : gfx::vk_layout_of(image_state::depth_read)) : gfx::vk_layout_of(image_state::sampled);
-		VkDescriptorImageInfo info = {gfx::vk_sampler(s), VkImageView(view), layout};
+		VkDescriptorImageInfo info = {gfx::vk_sampler(s), reinterpret_cast<VkImageView>(view), layout};
 		VkWriteDescriptorSet write = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
 		write.dstSet = gfx::vk_set(group);
 		write.dstBinding = place;
@@ -1869,7 +1869,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 namespace blitzllvm::runtime::rhi::vulkan {
 	static VkRenderingAttachmentInfo vk_attachment(const pass_attachment& a, image_state usage) {
 		VkRenderingAttachmentInfo out = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
-		out.imageView = VkImageView(a.view);
+		out.imageView = reinterpret_cast<VkImageView>(a.view);
 		out.imageLayout = gfx::is_stencil_view(a.view) ? gfx::vk_stencil_layout_of(usage) : gfx::vk_layout_of(usage);
 		out.loadOp = a.load == load_op::clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : (a.load == load_op::load ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE);
 		out.storeOp = a.store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -1887,11 +1887,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	static thread_local uint8_t current_mask = 15; // set_color_mask, for the 3D pipelines that are bound.
 
 	static VkCompareOp vk_stencil_compare(stencil_compare c) {
-		return VkCompareOp(c); // The same order.
+		return static_cast<VkCompareOp>(c); // The same order.
 	}
 
 	static VkStencilOp vk_stencil_op(stencil_op o) {
-		return VkStencilOp(o); // The same order.
+		return static_cast<VkStencilOp>(o); // The same order.
 	}
 
 	static void apply_stencil() {
@@ -1964,8 +1964,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void set_scissor(int32_t x, int32_t y, int32_t w, int32_t h) {
 		VkRect2D scissor = {
-			{          x,           y},
-            {uint32_t(w), uint32_t(h)}
+			{                       x,                        y},
+            {static_cast<uint32_t>(w), static_cast<uint32_t>(h)}
 		};
 		vkCmdSetScissorWithCount(gfx::vkd.cmd, 1, &scissor);
 	}
@@ -1977,8 +1977,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		for (uint32_t i = 0; i < count; i++) {
 			viewports[i] = {list[i].x, list[i].y, list[i].w, list[i].h, 0, 1};
 			rects[i] = {
-				{          scissors[i].x,           scissors[i].y},
-                {uint32_t(scissors[i].w), uint32_t(scissors[i].h)}
+				{                       scissors[i].x,                        scissors[i].y},
+                {static_cast<uint32_t>(scissors[i].w), static_cast<uint32_t>(scissors[i].h)}
 			};
 		}
 		vkCmdSetViewportWithCount(gfx::vkd.cmd, count, viewports);
@@ -2010,7 +2010,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			}
 			VkDeviceSize stride = vertices.lines3d ? sizeof(blitzllvm::runtime::vertex3d_wide) : sizeof(blitzllvm::runtime::vertex3d);
 			VkBuffer buffers[2] = {vertices.buffer, vertices.buffer};
-			VkDeviceSize offsets[2] = {0, vertices.second ? vertices.second : VkDeviceSize(offsetof(blitzllvm::runtime::vertex3d, u))};
+			VkDeviceSize offsets[2] = {0, vertices.second ? vertices.second : static_cast<VkDeviceSize>(offsetof(blitzllvm::runtime::vertex3d, u))};
 			VkDeviceSize strides[2] = {stride, vertices.second ? sizeof(blitzllvm::runtime::vertex3d_second) : stride};
 			vkCmdBindVertexBuffers2(gfx::vkd.cmd, 0, 2, buffers, offsets, nullptr, strides);
 		}
@@ -2042,7 +2042,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void bind_compute_pipeline(pipeline p) {
-		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::pipeline_objects[p.id - 1].built[uint32_t(format::undefined)].pipeline);
+		vkCmdBindPipeline(gfx::vkd.cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gfx::pipeline_objects[p.id - 1].built[static_cast<uint32_t>(format::undefined)].pipeline);
 	}
 
 	void bind_compute_group(pipeline_layout layout, uint32_t index, binding_group group) {
@@ -2069,13 +2069,13 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void bind_vertex_buffer(uint64_t buffer, uint64_t second) {
-		vertices.buffer = VkBuffer(buffer);
+		vertices.buffer = reinterpret_cast<VkBuffer>(buffer);
 		vertices.second = second;
 		vertices.dirty = true;
 	}
 
 	void bind_index_buffer(uint64_t buffer) {
-		vkCmdBindIndexBuffer(gfx::vkd.cmd, VkBuffer(buffer), 0, VK_INDEX_TYPE_UINT32);
+		vkCmdBindIndexBuffer(gfx::vkd.cmd, reinterpret_cast<VkBuffer>(buffer), 0, VK_INDEX_TYPE_UINT32);
 	}
 
 	void set_cull(cull_mode mode) {
@@ -2095,7 +2095,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void set_depth_compare(compare c) {
-		vkCmdSetDepthCompareOp(gfx::vkd.cmd, VkCompareOp(c)); // The same order.
+		vkCmdSetDepthCompareOp(gfx::vkd.cmd, static_cast<VkCompareOp>(c)); // The same order.
 	}
 
 	void set_depth_bias(float constant, float slope) {
@@ -2113,7 +2113,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		clear.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		memcpy(clear.clearValue.color.float32, rgba.data(), 4 * sizeof(float));
 		VkClearRect rect = {
-			{{x, y}, {uint32_t(w), uint32_t(h)}},
+			{{x, y}, {static_cast<uint32_t>(w), static_cast<uint32_t>(h)}},
             0, 1
 		};
 		vkCmdClearAttachments(gfx::vkd.cmd, 1, &clear, 1, &rect);
@@ -2124,7 +2124,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		clear.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
 		clear.clearValue.depthStencil = {depth, 0};
 		VkClearRect rect = {
-			{{x, y}, {uint32_t(w), uint32_t(h)}},
+			{{x, y}, {static_cast<uint32_t>(w), static_cast<uint32_t>(h)}},
             0, 1
 		};
 		vkCmdClearAttachments(gfx::vkd.cmd, 1, &clear, 1, &rect);
@@ -2138,7 +2138,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		clear.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
 		clear.clearValue.depthStencil = {0.0f, value};
 		VkClearRect rect = {
-			{{x, y}, {uint32_t(w), uint32_t(h)}},
+			{{x, y}, {static_cast<uint32_t>(w), static_cast<uint32_t>(h)}},
             0, 1
 		};
 		vkCmdClearAttachments(gfx::vkd.cmd, 1, &clear, 1, &rect);
@@ -2194,7 +2194,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		b.newLayout = gfx::vk_layout_of(to);
 		b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 		b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		b.image = VkImage(image);
+		b.image = reinterpret_cast<VkImage>(image);
 		b.subresourceRange.aspectMask = depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
 		if (depth && gfx::is_stencil_image(image)) {
 			b.oldLayout = gfx::vk_stencil_layout_of(from);
@@ -2226,7 +2226,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			copies[i].dstOffset = {regions[i].dst.x, regions[i].dst.y, 0};
 			copies[i].extent = {regions[i].w, regions[i].h, 1};
 		}
-		vkCmdCopyImage(gfx::vkd.cmd, VkImage(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkImage(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies.data());
+		vkCmdCopyImage(gfx::vkd.cmd, reinterpret_cast<VkImage>(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, reinterpret_cast<VkImage>(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies.data());
 	}
 
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode) {
@@ -2241,7 +2241,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			blits[i].dstOffsets[0] = {r.dst[0], r.dst[1], 0};
 			blits[i].dstOffsets[1] = {r.dst[2], r.dst[3], 1};
 		}
-		vkCmdBlitImage(gfx::vkd.cmd, VkImage(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkImage(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, blits.data(), mode == filter::linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+		vkCmdBlitImage(gfx::vkd.cmd, reinterpret_cast<VkImage>(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, reinterpret_cast<VkImage>(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, blits.data(), mode == filter::linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 	}
 
 	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
@@ -2249,7 +2249,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			{rgba[0], rgba[1], rgba[2], rgba[3]}
 		};
 		VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, mips, 0, layers};
-		vkCmdClearColorImage(gfx::vkd.cmd, VkImage(image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
+		vkCmdClearColorImage(gfx::vkd.cmd, reinterpret_cast<VkImage>(image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
 	}
 
 	static std::vector<VkBufferImageCopy> vk_buffer_copies(const buffer_image_copy* regions, uint32_t count) {
@@ -2270,17 +2270,17 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		for (uint32_t i = 0; i < count; i++) {
 			copies[i] = {regions[i].src_offset, regions[i].dst_offset, regions[i].size};
 		}
-		vkCmdCopyBuffer(gfx::vkd.cmd, VkBuffer(src), VkBuffer(dst), count, copies.data());
+		vkCmdCopyBuffer(gfx::vkd.cmd, reinterpret_cast<VkBuffer>(src), reinterpret_cast<VkBuffer>(dst), count, copies.data());
 	}
 
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count) {
 		std::vector<VkBufferImageCopy> copies = vk_buffer_copies(regions, count);
-		vkCmdCopyBufferToImage(gfx::vkd.cmd, VkBuffer(buffer), VkImage(image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies.data());
+		vkCmdCopyBufferToImage(gfx::vkd.cmd, reinterpret_cast<VkBuffer>(buffer), reinterpret_cast<VkImage>(image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies.data());
 	}
 
 	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count) {
 		std::vector<VkBufferImageCopy> copies = vk_buffer_copies(regions, count);
-		vkCmdCopyImageToBuffer(gfx::vkd.cmd, VkImage(image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VkBuffer(buffer), count, copies.data());
+		vkCmdCopyImageToBuffer(gfx::vkd.cmd, reinterpret_cast<VkImage>(image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, reinterpret_cast<VkBuffer>(buffer), count, copies.data());
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
 
@@ -2337,7 +2337,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			return false;
 		}
 		for (uint32_t i = 0; i < count; i++) {
-			nanoseconds[i] = double(ticks[i]) * double(timestamp_period);
+			nanoseconds[i] = static_cast<double>(ticks[i]) * static_cast<double>(timestamp_period);
 		}
 		return true;
 	}
@@ -2384,8 +2384,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (gfx::device_lost()) {
 			return false;
 		}
-		VkSemaphore wait = VkSemaphore(wait_semaphore);
-		VkSemaphore signal = VkSemaphore(signal_semaphore);
+		VkSemaphore wait = reinterpret_cast<VkSemaphore>(wait_semaphore);
+		VkSemaphore signal = reinterpret_cast<VkSemaphore>(signal_semaphore);
 		VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
 		VkSubmitInfo info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
 		info.waitSemaphoreCount = wait ? 1 : 0;
@@ -2445,45 +2445,45 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void check_result(int32_t native, const char* what) {
-		gfx::check(VkResult(native), what);
+		gfx::check(static_cast<VkResult>(native), what);
 	}
 
 	void use_frame_sync(const frame_sync& sync) {
-		gfx::vkd.cmd = VkCommandBuffer(sync.cmd);
-		gfx::vkd.timeline = reinterpret_cast<gfx::vk_timeline*>(uintptr_t(sync.fence));
+		gfx::vkd.cmd = reinterpret_cast<VkCommandBuffer>(sync.cmd);
+		gfx::vkd.timeline = reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence));
 	}
 
 	void store_frame_sync(frame_sync& sync) {
-		sync.cmd = uint64_t(gfx::vkd.cmd);
-		sync.fence = uint64_t(uintptr_t(gfx::vkd.timeline));
+		sync.cmd = reinterpret_cast<uint64_t>(gfx::vkd.cmd);
+		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(gfx::vkd.timeline));
 	}
 
 	uint64_t main_queue() {
-		return uint64_t(gfx::vkd.queue);
+		return reinterpret_cast<uint64_t>(gfx::vkd.queue);
 	}
 
 	int32_t submit_frame(uint64_t queue, const frame_sync& sync, const submission& what) {
-		VkSemaphore wait = VkSemaphore(what.wait);
+		VkSemaphore wait = reinterpret_cast<VkSemaphore>(what.wait);
 		VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
 		VkSubmitInfo info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
 		info.waitSemaphoreCount = wait ? 1 : 0;
 		info.pWaitSemaphores = &wait;
 		info.pWaitDstStageMask = &stage;
 		info.commandBufferCount = 1;
-		VkCommandBuffer cmd = VkCommandBuffer(sync.cmd);
+		VkCommandBuffer cmd = reinterpret_cast<VkCommandBuffer>(sync.cmd);
 		info.pCommandBuffers = &cmd;
 		// The binary semaphore of the present, the timeline semaphore of a handover and the one of the slot; the value of a binary
 		// one is ignored.
-		gfx::vk_timeline* slot = reinterpret_cast<gfx::vk_timeline*>(uintptr_t(sync.fence));
+		gfx::vk_timeline* slot = reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence));
 		VkSemaphore signals[3];
 		uint64_t values[3];
 		uint32_t signal_count = 0;
 		if (what.signal) {
-			signals[signal_count] = VkSemaphore(what.signal);
+			signals[signal_count] = reinterpret_cast<VkSemaphore>(what.signal);
 			values[signal_count++] = 0;
 		}
 		if (what.timeline) {
-			signals[signal_count] = VkSemaphore(what.timeline);
+			signals[signal_count] = reinterpret_cast<VkSemaphore>(what.timeline);
 			values[signal_count++] = what.timeline_value;
 		}
 		const uint32_t slot_index = signal_count;
@@ -2496,12 +2496,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.pNext = &timeline;
 		gfx::queue_lock();
 		values[slot_index] = slot->submitted.load() + 1;
-		VkResult result = vkQueueSubmit(VkQueue(queue), 1, &info, VK_NULL_HANDLE);
+		VkResult result = vkQueueSubmit(reinterpret_cast<VkQueue>(queue), 1, &info, VK_NULL_HANDLE);
 		if (result == VK_SUCCESS) {
 			slot->submitted.store(values[slot_index]); // A submission that failed signals nothing, so it is not waited for.
 		}
 		gfx::queue_unlock();
-		return int32_t(result);
+		return static_cast<int32_t>(result);
 	}
 
 	frame_sync create_frame_sync() {
@@ -2515,15 +2515,15 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkSemaphoreCreateInfo sem_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 		VkSemaphore acquired = VK_NULL_HANDLE;
 		gfx::check(vkCreateSemaphore(gfx::vkd.device, &sem_info, nullptr, &acquired), "vkCreateSemaphore");
-		sync.cmd = uint64_t(cmd);
-		sync.fence = uint64_t(uintptr_t(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
-		sync.acquired = uint64_t(acquired);
+		sync.cmd = reinterpret_cast<uint64_t>(cmd);
+		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
+		sync.acquired = reinterpret_cast<uint64_t>(acquired);
 		return sync;
 	}
 
 	void destroy_frame_sync(frame_sync& sync) {
-		vkDestroySemaphore(gfx::vkd.device, VkSemaphore(sync.acquired), nullptr);
-		gfx::vk_timeline* timeline = reinterpret_cast<gfx::vk_timeline*>(uintptr_t(sync.fence));
+		vkDestroySemaphore(gfx::vkd.device, reinterpret_cast<VkSemaphore>(sync.acquired), nullptr);
+		gfx::vk_timeline* timeline = reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence));
 		if (gfx::vkd.timeline == timeline) {
 			gfx::vkd.timeline = nullptr;
 		}
@@ -2532,7 +2532,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void wait_frame_sync(const frame_sync& sync) {
-		gfx::check(wait_timeline_done(gfx::vkd.device, reinterpret_cast<gfx::vk_timeline*>(uintptr_t(sync.fence))), "vkWaitSemaphores");
+		gfx::check(wait_timeline_done(gfx::vkd.device, reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence))), "vkWaitSemaphores");
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
 
@@ -2548,21 +2548,21 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	bool create_swapchain(swapchain& sc, const swapchain_desc& d) {
 		using namespace gfx;
 		// The graphics state belongs to the program's thread; the thread of a window gives the device in the description.
-		const VkPhysicalDevice physical = d.physical ? VkPhysicalDevice(d.physical) : vkd.physical;
-		const VkDevice device = d.device ? VkDevice(d.device) : vkd.device;
-		const VkSurfaceKHR surface = VkSurfaceKHR(d.surface);
+		const VkPhysicalDevice physical = d.physical ? reinterpret_cast<VkPhysicalDevice>(d.physical) : vkd.physical;
+		const VkDevice device = d.device ? reinterpret_cast<VkDevice>(d.device) : vkd.device;
+		const VkSurfaceKHR surface = reinterpret_cast<VkSurfaceKHR>(d.surface);
 		VkSurfaceCapabilitiesKHR caps;
 		check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps), "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
 		if (device_lost()) {
 			return false; // Made again with the rest of the graphics.
 		}
 
-		const int32_t w = int32_t(d.width);
-		const int32_t h = int32_t(d.height);
+		const int32_t w = static_cast<int32_t>(d.width);
+		const int32_t h = static_cast<int32_t>(d.height);
 		VkExtent2D extent = caps.currentExtent;
 		if (extent.width == 0xFFFFFFFFu) {
-			extent.width = uint32_t(w) < caps.minImageExtent.width ? caps.minImageExtent.width : (uint32_t(w) > caps.maxImageExtent.width ? caps.maxImageExtent.width : uint32_t(w));
-			extent.height = uint32_t(h) < caps.minImageExtent.height ? caps.minImageExtent.height : (uint32_t(h) > caps.maxImageExtent.height ? caps.maxImageExtent.height : uint32_t(h));
+			extent.width = static_cast<uint32_t>(w) < caps.minImageExtent.width ? caps.minImageExtent.width : (static_cast<uint32_t>(w) > caps.maxImageExtent.width ? caps.maxImageExtent.width : static_cast<uint32_t>(w));
+			extent.height = static_cast<uint32_t>(h) < caps.minImageExtent.height ? caps.minImageExtent.height : (static_cast<uint32_t>(h) > caps.maxImageExtent.height ? caps.maxImageExtent.height : static_cast<uint32_t>(h));
 		}
 		sc.width = extent.width;
 		sc.height = extent.height;
@@ -2643,9 +2643,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			vkGetPhysicalDeviceSurfacePresentModesKHR(vkd.physical, surface, &listed, all);
 			const char* names[] = {"IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED"};
 			auto name = [&](VkPresentModeKHR m) {
-				return (uint32_t(m) < 4) ? names[m] : "other";
+				return (static_cast<uint32_t>(m) < 4) ? names[m] : "other";
 			};
-			fprintf(stderr, "BlitzLLVM: present mode %s for Flip %d%s; the surface lists:", name(mode), int32_t(d.vsync), d.own_thread ? " (window thread)" : "");
+			fprintf(stderr, "BlitzLLVM: present mode %s for Flip %d%s; the surface lists:", name(mode), (d.vsync), d.own_thread ? " (window thread)" : "");
 			for (uint32_t i = 0; i < listed; i++) {
 				fprintf(stderr, " %s", name(all[i]));
 			}
@@ -2656,7 +2656,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		uint32_t count = caps.minImageCount + ((mode == VK_PRESENT_MODE_MAILBOX_KHR) ? 3 : 1);
 		// For finding out why a driver holds MAILBOX to the refresh rate: BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES sets the number of images.
 		if (int32_t forced_count = bb_env_int("BLITZLLVM_DEBUG_SWAPCHAIN_IMAGES", 0); forced_count > 0) {
-			count = uint32_t(forced_count);
+			count = static_cast<uint32_t>(forced_count);
 		}
 		if ((caps.maxImageCount > 0) && (count > caps.maxImageCount)) {
 			count = caps.maxImageCount;
@@ -2684,8 +2684,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.clipped = VK_TRUE;
 		VkSwapchainKHR swapchain = VK_NULL_HANDLE;
 		check(vkCreateSwapchainKHR(device, &info, nullptr, &swapchain), "vkCreateSwapchainKHR");
-		sc.handle = uint64_t(swapchain);
-		sc.device = uint64_t(device);
+		sc.handle = reinterpret_cast<uint64_t>(swapchain);
+		sc.device = reinterpret_cast<uint64_t>(device);
 		if (!swapchain) {
 			return true; // The device is lost.
 		}
@@ -2694,11 +2694,11 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		check(vkGetSwapchainImagesKHR(device, swapchain, &image_count, images), "vkGetSwapchainImagesKHR");
 		sc.count = image_count;
 		for (uint32_t i = 0; i < image_count; i++) {
-			sc.images[i] = uint64_t(images[i]);
+			sc.images[i] = reinterpret_cast<uint64_t>(images[i]);
 			VkSemaphoreCreateInfo sem = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 			VkSemaphore done = VK_NULL_HANDLE;
 			check(vkCreateSemaphore(device, &sem, nullptr, &done), "vkCreateSemaphore");
-			sc.done[i] = uint64_t(done);
+			sc.done[i] = reinterpret_cast<uint64_t>(done);
 		}
 		return true;
 	}
@@ -2716,20 +2716,20 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		metadata.minLuminance = m.min_luminance;
 		metadata.maxContentLightLevel = m.max_content_light;
 		metadata.maxFrameAverageLightLevel = m.max_frame_average;
-		VkSwapchainKHR handle = VkSwapchainKHR(sc.handle);
+		VkSwapchainKHR handle = reinterpret_cast<VkSwapchainKHR>(sc.handle);
 		vkSetHdrMetadataEXT(vkd.device, 1, &handle, &metadata);
 	}
 
 	void destroy_swapchain(swapchain& sc) {
-		VkDevice device = sc.device ? VkDevice(sc.device) : gfx::vkd.device;
+		VkDevice device = sc.device ? reinterpret_cast<VkDevice>(sc.device) : gfx::vkd.device;
 		for (uint32_t i = 0; i < sc.count; i++) {
-			vkDestroySemaphore(device, VkSemaphore(sc.done[i]), nullptr);
+			vkDestroySemaphore(device, reinterpret_cast<VkSemaphore>(sc.done[i]), nullptr);
 			sc.images[i] = 0;
 			sc.done[i] = 0;
 		}
 		sc.count = 0;
 		if (sc.handle) {
-			vkDestroySwapchainKHR(device, VkSwapchainKHR(sc.handle), nullptr);
+			vkDestroySwapchainKHR(device, reinterpret_cast<VkSwapchainKHR>(sc.handle), nullptr);
 			sc.handle = 0;
 		}
 	}
@@ -2741,17 +2741,17 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		static present_result vk_present_result(VkResult result) {
 			switch (result) {
 			case VK_SUCCESS:
-				return {present_status::ok, int32_t(result)};
+				return {present_status::ok, static_cast<int32_t>(result)};
 			case VK_SUBOPTIMAL_KHR:
-				return {present_status::suboptimal, int32_t(result)};
+				return {present_status::suboptimal, static_cast<int32_t>(result)};
 			case VK_ERROR_OUT_OF_DATE_KHR:
-				return {present_status::out_of_date, int32_t(result)};
+				return {present_status::out_of_date, static_cast<int32_t>(result)};
 			case VK_NOT_READY:
-				return {present_status::not_ready, int32_t(result), true};
+				return {present_status::not_ready, static_cast<int32_t>(result), true};
 			case VK_TIMEOUT:
-				return {present_status::not_ready, int32_t(result)};
+				return {present_status::not_ready, static_cast<int32_t>(result)};
 			default:
-				return {present_status::error, int32_t(result)};
+				return {present_status::error, static_cast<int32_t>(result)};
 			}
 		}
 	} // namespace vulkan_device
@@ -2762,7 +2762,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (serialize) {
 			gfx::swapchain_lock();
 		}
-		VkResult result = vkAcquireNextImageKHR(gfx::vkd.device, VkSwapchainKHR(chain.handle), timeout_ns, VkSemaphore(signal_semaphore), VK_NULL_HANDLE, &index);
+		VkResult result = vkAcquireNextImageKHR(gfx::vkd.device, reinterpret_cast<VkSwapchainKHR>(chain.handle), timeout_ns, reinterpret_cast<VkSemaphore>(signal_semaphore), VK_NULL_HANDLE, &index);
 		if (serialize) {
 			gfx::swapchain_unlock();
 		}
@@ -2770,8 +2770,8 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	present_result present_image(swapchain& chain, uint64_t queue_handle, uint64_t wait_semaphore, uint32_t index, bool serialize, bool wait_queue) {
-		VkSemaphore wait = VkSemaphore(wait_semaphore);
-		VkSwapchainKHR handle = VkSwapchainKHR(chain.handle);
+		VkSemaphore wait = reinterpret_cast<VkSemaphore>(wait_semaphore);
+		VkSwapchainKHR handle = reinterpret_cast<VkSwapchainKHR>(chain.handle);
 		VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
 		present.waitSemaphoreCount = 1;
 		present.pWaitSemaphores = &wait;
@@ -2782,9 +2782,9 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			gfx::swapchain_lock(); // Acquiring an image on the program's thread uses the swapchain too.
 		}
 		gfx::queue_lock();
-		VkResult result = vkQueuePresentKHR(VkQueue(queue_handle), &present);
+		VkResult result = vkQueuePresentKHR(reinterpret_cast<VkQueue>(queue_handle), &present);
 		if (wait_queue && ((result == VK_SUCCESS) || (result == VK_SUBOPTIMAL_KHR))) {
-			vkQueueWaitIdle(VkQueue(queue_handle));
+			vkQueueWaitIdle(reinterpret_cast<VkQueue>(queue_handle));
 		}
 		gfx::queue_unlock();
 		if (serialize) {
@@ -2822,10 +2822,10 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void create_window_presenter(window_presenter& presenter, uint32_t queue_index) {
 		using namespace gfx;
-		presenter.device = uint64_t(vkd.device);
-		presenter.physical = uint64_t(vkd.physical);
+		presenter.device = reinterpret_cast<uint64_t>(vkd.device);
+		presenter.physical = reinterpret_cast<uint64_t>(vkd.physical);
 		presenter.queue_index = queue_index;
-		presenter.queue = uint64_t(vkd.queues[queue_index]);
+		presenter.queue = reinterpret_cast<uint64_t>(vkd.queues[queue_index]);
 		presenter.present_wait = g.can.present_wait;
 
 		// The pictures are blitted from once they were handed over, which puts them in the layout for that; nothing is shown before.
@@ -2836,43 +2836,43 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		timeline_create.pNext = &timeline_info;
 		VkSemaphore timeline = VK_NULL_HANDLE;
 		check(vkCreateSemaphore(vkd.device, &timeline_create, nullptr, &timeline), "vkCreateSemaphore");
-		presenter.timeline = uint64_t(timeline);
+		presenter.timeline = reinterpret_cast<uint64_t>(timeline);
 
 		VkCommandPoolCreateInfo pool_info = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
 		pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 		pool_info.queueFamilyIndex = g.family;
 		VkCommandPool pool = VK_NULL_HANDLE; // Its own: a command pool belongs to one thread.
 		check(vkCreateCommandPool(vkd.device, &pool_info, nullptr, &pool), "vkCreateCommandPool");
-		presenter.pool = uint64_t(pool);
+		presenter.pool = reinterpret_cast<uint64_t>(pool);
 		VkCommandBufferAllocateInfo cmd_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
 		cmd_info.commandPool = pool;
 		cmd_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 		cmd_info.commandBufferCount = 1;
 		VkCommandBuffer cmd = VK_NULL_HANDLE;
 		check(vkAllocateCommandBuffers(vkd.device, &cmd_info, &cmd), "vkAllocateCommandBuffers");
-		presenter.cmd = uint64_t(cmd);
-		presenter.fence = uint64_t(uintptr_t(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
+		presenter.cmd = reinterpret_cast<uint64_t>(cmd);
+		presenter.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline).
 		VkSemaphoreCreateInfo sem_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 		VkSemaphore acquired = VK_NULL_HANDLE;
 		check(vkCreateSemaphore(vkd.device, &sem_info, nullptr, &acquired), "vkCreateSemaphore");
-		presenter.acquired = uint64_t(acquired);
+		presenter.acquired = reinterpret_cast<uint64_t>(acquired);
 	}
 
 	void destroy_window_presenter(window_presenter& presenter) {
-		vkDestroySemaphore(gfx::vkd.device, VkSemaphore(presenter.timeline), nullptr);
-		vkDestroySemaphore(gfx::vkd.device, VkSemaphore(presenter.acquired), nullptr);
-		free_timeline(reinterpret_cast<gfx::vk_timeline*>(uintptr_t(presenter.fence)));
-		vkDestroyCommandPool(gfx::vkd.device, VkCommandPool(presenter.pool), nullptr);
+		vkDestroySemaphore(gfx::vkd.device, reinterpret_cast<VkSemaphore>(presenter.timeline), nullptr);
+		vkDestroySemaphore(gfx::vkd.device, reinterpret_cast<VkSemaphore>(presenter.acquired), nullptr);
+		free_timeline(reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(presenter.fence)));
+		vkDestroyCommandPool(gfx::vkd.device, reinterpret_cast<VkCommandPool>(presenter.pool), nullptr);
 		presenter = {};
 	}
 
 	wait_status wait_timeline(const window_presenter& presenter, uint64_t value, uint64_t timeout_ns) {
-		VkSemaphore timeline = VkSemaphore(presenter.timeline);
+		VkSemaphore timeline = reinterpret_cast<VkSemaphore>(presenter.timeline);
 		VkSemaphoreWaitInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
 		info.semaphoreCount = 1;
 		info.pSemaphores = &timeline;
 		info.pValues = &value;
-		VkResult result = vkWaitSemaphores(VkDevice(presenter.device), &info, timeout_ns);
+		VkResult result = vkWaitSemaphores(reinterpret_cast<VkDevice>(presenter.device), &info, timeout_ns);
 		if (result == VK_SUCCESS) {
 			return wait_status::reached;
 		}
@@ -2882,12 +2882,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	show_result show_picture(window_presenter& presenter, swapchain& chain, uint64_t picture, uint32_t w, uint32_t h) {
 		using namespace gfx;
 		show_result shown;
-		VkDevice device = VkDevice(presenter.device);
-		VkSwapchainKHR swapchain = VkSwapchainKHR(chain.handle);
-		VkSemaphore acquired = VkSemaphore(presenter.acquired);
-		VkCommandBuffer cmd = VkCommandBuffer(presenter.cmd);
-		vk_timeline* blitted = reinterpret_cast<vk_timeline*>(uintptr_t(presenter.fence));
-		VkQueue queue = VkQueue(presenter.queue);
+		VkDevice device = reinterpret_cast<VkDevice>(presenter.device);
+		VkSwapchainKHR swapchain = reinterpret_cast<VkSwapchainKHR>(chain.handle);
+		VkSemaphore acquired = reinterpret_cast<VkSemaphore>(presenter.acquired);
+		VkCommandBuffer cmd = reinterpret_cast<VkCommandBuffer>(presenter.cmd);
+		vk_timeline* blitted = reinterpret_cast<vk_timeline*>(static_cast<uintptr_t>(presenter.fence));
+		VkQueue queue = reinterpret_cast<VkQueue>(presenter.queue);
 
 		// The thread is the only one that uses this swapchain, so it can wait for an image as long as it takes: in FIFO
 		// mode, that is until the display has shown one, which is what paces it.
@@ -2896,7 +2896,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if ((result == VK_ERROR_OUT_OF_DATE_KHR) || ((result != VK_SUCCESS) && (result != VK_SUBOPTIMAL_KHR))) {
 			return shown; // Or the device is lost, which the program's thread finds out on its own.
 		}
-		VkImage target = VkImage(chain.images[index]);
+		VkImage target = reinterpret_cast<VkImage>(chain.images[index]);
 
 		VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
 		begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -2906,10 +2906,10 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		// The picture fills the window. Until the program draws one of the new size after a resize, the old one is stretched.
 		VkImageBlit blit = {};
 		blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-		blit.srcOffsets[1] = {int32_t(w), int32_t(h), 1};
+		blit.srcOffsets[1] = {static_cast<int32_t>(w), static_cast<int32_t>(h), 1};
 		blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-		blit.dstOffsets[1] = {int32_t(chain.width), int32_t(chain.height), 1};
-		vkCmdBlitImage(cmd, VkImage(picture), vk_layout_of(image_state::copy_src), target, vk_layout_of(image_state::copy_dst), 1, &blit, VK_FILTER_NEAREST);
+		blit.dstOffsets[1] = {static_cast<int32_t>(chain.width), static_cast<int32_t>(chain.height), 1};
+		vkCmdBlitImage(cmd, reinterpret_cast<VkImage>(picture), vk_layout_of(image_state::copy_src), target, vk_layout_of(image_state::copy_dst), 1, &blit, VK_FILTER_NEAREST);
 		presenter_barrier(cmd, target, image_state::copy_dst, image_state::present);
 		vkEndCommandBuffer(cmd);
 
@@ -2920,7 +2920,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.pWaitDstStageMask = &stage;
 		info.commandBufferCount = 1;
 		info.pCommandBuffers = &cmd;
-		VkSemaphore done_semaphore = VkSemaphore(chain.done[index]);
+		VkSemaphore done_semaphore = reinterpret_cast<VkSemaphore>(chain.done[index]);
 		VkSemaphore signals[2] = {done_semaphore, blitted->semaphore};
 		uint64_t values[2] = {0, blitted->submitted.load() + 1}; // The value of a binary semaphore is ignored.
 		VkTimelineSemaphoreSubmitInfo timeline_info = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
@@ -2964,7 +2964,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void wait_presenter_idle(window_presenter& presenter) {
 		gfx::queue_lock(presenter.queue_index);
-		vkQueueWaitIdle(VkQueue(presenter.queue));
+		vkQueueWaitIdle(reinterpret_cast<VkQueue>(presenter.queue));
 		gfx::queue_unlock(presenter.queue_index);
 	}
 
@@ -2972,7 +2972,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (!presenter.present_wait || !vkWaitForPresentKHR) {
 			return false;
 		}
-		vkWaitForPresentKHR(VkDevice(presenter.device), VkSwapchainKHR(chain.handle), presenter.present_id, timeout_ns);
+		vkWaitForPresentKHR(reinterpret_cast<VkDevice>(presenter.device), reinterpret_cast<VkSwapchainKHR>(chain.handle), presenter.present_id, timeout_ns);
 		return true;
 	}
 } // namespace blitzllvm::runtime::rhi::vulkan
@@ -2984,7 +2984,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (!create_surface(gfx::surface().window, gfx::surface().surface)) {
 			fail(SDL_GetError());
 		}
-		gfx::create_device(VkSurfaceKHR(gfx::surface().surface));
+		gfx::create_device(reinterpret_cast<VkSurfaceKHR>(gfx::surface().surface));
 	}
 
 	void create_device_for(void* window) {
@@ -2994,7 +2994,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (!create_surface(window, probe)) {
 			fail(SDL_GetError());
 		}
-		gfx::create_device(VkSurfaceKHR(probe));
+		gfx::create_device(reinterpret_cast<VkSurfaceKHR>(probe));
 		destroy_surface(probe);
 	}
 
@@ -3050,14 +3050,14 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void destroy_surface(uint64_t& surface) {
 		if (surface) {
-			SDL_Vulkan_DestroySurface(gfx::vkd.instance, VkSurfaceKHR(surface), nullptr);
+			SDL_Vulkan_DestroySurface(gfx::vkd.instance, reinterpret_cast<VkSurfaceKHR>(surface), nullptr);
 		}
 		surface = 0;
 	}
 
 	bool can_present_to(uint64_t surface) {
 		VkBool32 present = VK_FALSE;
-		vkGetPhysicalDeviceSurfaceSupportKHR(gfx::vkd.physical, gfx::g.family, VkSurfaceKHR(surface), &present);
+		vkGetPhysicalDeviceSurfaceSupportKHR(gfx::vkd.physical, gfx::g.family, reinterpret_cast<VkSurfaceKHR>(surface), &present);
 		return present != VK_FALSE;
 	}
 
@@ -3065,12 +3065,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 		VkSemaphore semaphore = VK_NULL_HANDLE;
 		gfx::check(vkCreateSemaphore(gfx::vkd.device, &info, nullptr, &semaphore), "vkCreateSemaphore");
-		return uint64_t(semaphore);
+		return reinterpret_cast<uint64_t>(semaphore);
 	}
 
 	void destroy_semaphore(uint64_t& semaphore) {
 		if (semaphore) {
-			vkDestroySemaphore(gfx::vkd.device, VkSemaphore(semaphore), nullptr);
+			vkDestroySemaphore(gfx::vkd.device, reinterpret_cast<VkSemaphore>(semaphore), nullptr);
 		}
 		semaphore = 0;
 	}
@@ -3092,15 +3092,15 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	int32_t device_lost_result() {
-		return int32_t(VK_ERROR_DEVICE_LOST);
+		return static_cast<int32_t>(VK_ERROR_DEVICE_LOST);
 	}
 
 	bool is_device_loss(int32_t native) {
-		return (native == int32_t(VK_ERROR_DEVICE_LOST)) || (native == int32_t(VK_ERROR_SURFACE_LOST_KHR));
+		return (native == static_cast<int32_t>(VK_ERROR_DEVICE_LOST)) || (native == static_cast<int32_t>(VK_ERROR_SURFACE_LOST_KHR));
 	}
 
 	const char* native_result_name(int32_t native) {
-		switch (VkResult(native)) {
+		switch (static_cast<VkResult>(native)) {
 		case VK_ERROR_DEVICE_LOST:
 			return "VK_ERROR_DEVICE_LOST";
 		case VK_ERROR_SURFACE_LOST_KHR:
@@ -3124,7 +3124,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		destroy_allocator();
 		vkDestroyDevice(vkd.device, nullptr);
 		if (gfx::surface().surface) {
-			SDL_Vulkan_DestroySurface(vkd.instance, VkSurfaceKHR(gfx::surface().surface), nullptr);
+			SDL_Vulkan_DestroySurface(vkd.instance, reinterpret_cast<VkSurfaceKHR>(gfx::surface().surface), nullptr);
 		}
 		vkDestroyInstance(vkd.instance, nullptr);
 	}
