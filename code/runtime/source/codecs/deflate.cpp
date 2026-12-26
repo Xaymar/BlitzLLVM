@@ -62,10 +62,10 @@ namespace blitzllvm::runtime::gfx {
 				: out(o) {}
 
 			void put(uint32_t value, int32_t n) {
-				buffer |= uint64_t(value) << count;
+				buffer |= static_cast<uint64_t>(value) << count;
 				count += n;
 				while (count >= 8) {
-					out.push_back(uint8_t(buffer));
+					out.push_back(static_cast<uint8_t>(buffer));
 					buffer >>= 8;
 					count -= 8;
 				}
@@ -105,7 +105,7 @@ namespace blitzllvm::runtime::gfx {
 		// Code lengths of at most `limit` bits for the frequencies, the way zlib finds them: a Huffman tree, then the longest codes are shortened
 		// where it made some too long, which keeps the code complete.
 		static void code_lengths(const uint32_t* freq, int32_t n, int32_t limit, uint8_t* lengths) {
-			memset(lengths, 0, size_t(n));
+			memset(lengths, 0, static_cast<size_t>(n));
 			std::vector<int32_t> symbols;
 			for (int32_t i = 0; i < n; i++) {
 				if (freq[i]) {
@@ -142,14 +142,14 @@ namespace blitzllvm::runtime::gfx {
 				size_t a = take();
 				size_t b = take();
 				weight[made] = weight[a] + weight[b];
-				parent[a] = parent[b] = int32_t(made);
+				parent[a] = parent[b] = static_cast<int32_t>(made);
 				made++;
 			}
 			std::vector<int32_t> depth(count * 2, 0);
-			std::vector<int32_t> bl_count(size_t(limit) + 2, 0);
+			std::vector<int32_t> bl_count(static_cast<size_t>(limit) + 2, 0);
 			int32_t overflow = 0;
 			for (size_t i = made - 1; i-- > 0;) {
-				depth[i] = depth[size_t(parent[i])] + 1;
+				depth[i] = depth[static_cast<size_t>(parent[i])] + 1;
 			}
 			for (size_t i = 0; i < count; i++) {
 				int32_t d = depth[i];
@@ -157,25 +157,25 @@ namespace blitzllvm::runtime::gfx {
 					d = limit;
 					overflow++;
 				}
-				bl_count[size_t(d)]++;
+				bl_count[static_cast<size_t>(d)]++;
 			}
 			if (overflow) {
 				do {
 					int32_t bits = limit - 1;
-					while (bl_count[size_t(bits)] == 0) {
+					while (bl_count[static_cast<size_t>(bits)] == 0) {
 						bits--;
 					}
-					bl_count[size_t(bits)]--;
-					bl_count[size_t(bits) + 1] += 2;
-					bl_count[size_t(limit)]--;
+					bl_count[static_cast<size_t>(bits)]--;
+					bl_count[static_cast<size_t>(bits) + 1] += 2;
+					bl_count[static_cast<size_t>(limit)]--;
 					overflow -= 2;
 				} while (overflow > 0);
 			}
 			// The rarest symbols get the longest codes.
 			size_t next = 0;
 			for (int32_t bits = limit; bits >= 1; bits--) {
-				for (int32_t k = 0; k < bl_count[size_t(bits)]; k++) {
-					lengths[symbols[next++]] = uint8_t(bits);
+				for (int32_t k = 0; k < bl_count[static_cast<size_t>(bits)]; k++) {
+					lengths[symbols[next++]] = static_cast<uint8_t>(bits);
 				}
 			}
 		}
@@ -194,7 +194,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			for (int32_t i = 0; i < n; i++) {
 				if (lengths[i]) {
-					codes[i] = uint16_t(reverse_bits(uint32_t(next[lengths[i]]++), lengths[i]));
+					codes[i] = static_cast<uint16_t>(reverse_bits(static_cast<uint32_t>(next[lengths[i]]++), lengths[i]));
 				}
 			}
 		}
@@ -272,12 +272,12 @@ namespace blitzllvm::runtime::gfx {
 				}
 				if (all[i] == 0 && run >= 3) {
 					size_t take = std::min<size_t>(run, 138);
-					items.push_back(take >= 11 ? clen_item{18, 7, uint8_t(take - 11)} : clen_item{17, 3, uint8_t(take - 3)});
+					items.push_back(take >= 11 ? clen_item{18, 7, static_cast<uint8_t>(take - 11)} : clen_item{17, 3, static_cast<uint8_t>(take - 3)});
 					i += take;
 				} else if (all[i] != 0 && run >= 4) {
 					items.push_back({all[i], 0, 0});
 					size_t take = std::min<size_t>(run - 1, 6);
-					items.push_back({16, 2, uint8_t(take - 3)});
+					items.push_back({16, 2, static_cast<uint8_t>(take - 3)});
 					i += 1 + take;
 				} else {
 					items.push_back({all[i], 0, 0});
@@ -305,35 +305,35 @@ namespace blitzllvm::runtime::gfx {
 			uint8_t fixed_lit[288];
 			uint8_t fixed_dist[30];
 			fixed_lengths(fixed_lit, fixed_dist);
-			uint64_t dynamic_bits = 3 + 14 + 3 * uint64_t(hclen);
+			uint64_t dynamic_bits = 3 + 14 + 3 * static_cast<uint64_t>(hclen);
 			uint64_t fixed_bits = 3;
 			for (auto& item : items) {
 				dynamic_bits += clen_len[item.symbol] + item.extra_bits;
 			}
 			for (int32_t i = 0; i < 286; i++) {
-				dynamic_bits += uint64_t(lit_freq[i]) * lit_len[i];
-				fixed_bits += uint64_t(lit_freq[i]) * fixed_lit[i];
+				dynamic_bits += static_cast<uint64_t>(lit_freq[i]) * lit_len[i];
+				fixed_bits += static_cast<uint64_t>(lit_freq[i]) * fixed_lit[i];
 			}
 			for (int32_t i = 0; i < 30; i++) {
-				dynamic_bits += uint64_t(dist_freq[i]) * dist_len[i];
-				fixed_bits += uint64_t(dist_freq[i]) * fixed_dist[i];
+				dynamic_bits += static_cast<uint64_t>(dist_freq[i]) * dist_len[i];
+				fixed_bits += static_cast<uint64_t>(dist_freq[i]) * fixed_dist[i];
 			}
 			for (int32_t s = 0; s < 29; s++) {
-				dynamic_bits += uint64_t(lit_freq[257 + s]) * length_extra[s];
-				fixed_bits += uint64_t(lit_freq[257 + s]) * length_extra[s];
+				dynamic_bits += static_cast<uint64_t>(lit_freq[257 + s]) * length_extra[s];
+				fixed_bits += static_cast<uint64_t>(lit_freq[257 + s]) * length_extra[s];
 			}
 			for (int32_t s = 0; s < 30; s++) {
-				dynamic_bits += uint64_t(dist_freq[s]) * dist_extra[s];
-				fixed_bits += uint64_t(dist_freq[s]) * dist_extra[s];
+				dynamic_bits += static_cast<uint64_t>(dist_freq[s]) * dist_extra[s];
+				fixed_bits += static_cast<uint64_t>(dist_freq[s]) * dist_extra[s];
 			}
-			uint64_t stored_bits = (raw_size <= 65535) ? 3 + 7 + 32 + uint64_t(raw_size) * 8 : ~uint64_t(0);
+			uint64_t stored_bits = (raw_size <= 65535) ? 3 + 7 + 32 + static_cast<uint64_t>(raw_size) * 8 : ~static_cast<uint64_t>(0);
 
 			if (stored_bits <= dynamic_bits && stored_bits <= fixed_bits) {
 				out.put(last ? 1 : 0, 1);
 				out.put(0, 2);
 				out.align();
-				out.put(uint32_t(raw_size) & 0xFFFF, 16);
-				out.put(~uint32_t(raw_size) & 0xFFFF, 16);
+				out.put(static_cast<uint32_t>(raw_size) & 0xFFFF, 16);
+				out.put(~static_cast<uint32_t>(raw_size) & 0xFFFF, 16);
 				for (size_t i = 0; i < raw_size; i++) {
 					out.put(raw[i], 8);
 				}
@@ -351,9 +351,9 @@ namespace blitzllvm::runtime::gfx {
 			} else {
 				out.put(last ? 1 : 0, 1);
 				out.put(2, 2);
-				out.put(uint32_t(hlit - 257), 5);
-				out.put(uint32_t(hdist - 1), 5);
-				out.put(uint32_t(hclen - 4), 4);
+				out.put(static_cast<uint32_t>(hlit - 257), 5);
+				out.put(static_cast<uint32_t>(hdist - 1), 5);
+				out.put(static_cast<uint32_t>(hclen - 4), 4);
 				for (int32_t i = 0; i < hclen; i++) {
 					out.put(clen_len[clen_order[i]], 3);
 				}
@@ -373,12 +373,12 @@ namespace blitzllvm::runtime::gfx {
 					int32_t ls = length_symbol(t.literal_or_length);
 					out.put(lit_code[257 + ls], use_lit[257 + ls]);
 					if (length_extra[ls]) {
-						out.put(uint32_t(t.literal_or_length - length_base[ls]), length_extra[ls]);
+						out.put(static_cast<uint32_t>(t.literal_or_length - length_base[ls]), length_extra[ls]);
 					}
 					int32_t ds = dist_symbol(t.distance);
 					out.put(dist_code[ds], use_dist[ds]);
 					if (dist_extra[ds]) {
-						out.put(uint32_t(t.distance - dist_base[ds]), dist_extra[ds]);
+						out.put(static_cast<uint32_t>(t.distance - dist_base[ds]), dist_extra[ds]);
 					}
 				} else {
 					out.put(lit_code[t.literal_or_length], use_lit[t.literal_or_length]);
@@ -412,13 +412,13 @@ namespace blitzllvm::runtime::gfx {
 		if (level > 9) {
 			level = 9;
 		}
-		size_t size = size_t(size_in);
+		size_t size = static_cast<size_t>(size_in);
 		std::vector<uint8_t> out;
 		out.reserve(size / 2 + 64);
 		out.push_back(0x78);
 		int32_t flevel = (level < 2) ? 0 : (level < 6 ? 1 : (level == 6 ? 2 : 3));
-		uint8_t flags = uint8_t(flevel << 6);
-		flags = uint8_t(flags + (31 - ((0x7800 + flags) % 31)) % 31);
+		uint8_t flags = static_cast<uint8_t>(flevel << 6);
+		flags = static_cast<uint8_t>(flags + (31 - ((0x7800 + flags) % 31)) % 31);
 		out.push_back(flags);
 		deflate::bits_out bits(out);
 
@@ -430,8 +430,8 @@ namespace blitzllvm::runtime::gfx {
 				bits.put(last ? 1 : 0, 1);
 				bits.put(0, 2);
 				bits.align();
-				bits.put(uint32_t(n), 16);
-				bits.put(~uint32_t(n) & 0xFFFF, 16);
+				bits.put(static_cast<uint32_t>(n), 16);
+				bits.put(~static_cast<uint32_t>(n) & 0xFFFF, 16);
 				for (size_t i = 0; i < n; i++) {
 					bits.put(data[pos + i], 8);
 				}
@@ -448,13 +448,13 @@ namespace blitzllvm::runtime::gfx {
 			size_t block_start = 0;
 
 			auto hash = [&](size_t i) -> uint32_t {
-				return ((uint32_t(data[i]) | (uint32_t(data[i + 1]) << 8) | (uint32_t(data[i + 2]) << 16)) * 2654435761u) >> 17;
+				return ((static_cast<uint32_t>(data[i]) | (static_cast<uint32_t>(data[i + 1]) << 8) | (static_cast<uint32_t>(data[i + 2]) << 16)) * 2654435761u) >> 17;
 			};
 			auto insert = [&](size_t i) {
 				if (i + 2 < size) {
 					uint32_t h = hash(i);
 					previous[i & (window - 1)] = head[h];
-					head[h] = int32_t(i);
+					head[h] = static_cast<int32_t>(i);
 				}
 			};
 			// The longest match at i that is longer than `best`, found by following the chain of positions with the same hash.
@@ -462,14 +462,14 @@ namespace blitzllvm::runtime::gfx {
 				if (i + 2 >= size) {
 					return 0;
 				}
-				int32_t max_len = int32_t(std::min<size_t>(258, size - i));
+				int32_t max_len = static_cast<int32_t>(std::min<size_t>(258, size - i));
 				if (best >= max_len) {
 					return 0;
 				}
 				int32_t chain = (best >= cfg.good) ? cfg.chain >> 2 : cfg.chain;
 				int32_t found = 0;
 				int32_t cand = head[hash(i)];
-				while (cand >= 0 && chain-- > 0 && (i - size_t(cand)) <= window - 1) {
+				while (cand >= 0 && chain-- > 0 && (i - static_cast<size_t>(cand)) <= window - 1) {
 					const uint8_t* a = data + cand;
 					const uint8_t* b = data + i;
 					int32_t probe = best >= found ? best : found; // The byte after the longest match so far has to match for this one to beat it.
@@ -480,13 +480,13 @@ namespace blitzllvm::runtime::gfx {
 						}
 						if (len > best && len > found) {
 							found = len;
-							distance = int32_t(i - size_t(cand));
+							distance = static_cast<int32_t>(i - static_cast<size_t>(cand));
 							if (len >= cfg.nice || len >= max_len) {
 								break;
 							}
 						}
 					}
-					int32_t next = previous[size_t(cand) & (window - 1)];
+					int32_t next = previous[static_cast<size_t>(cand) & (window - 1)];
 					if (next >= cand) {
 						break;
 					}
@@ -503,7 +503,7 @@ namespace blitzllvm::runtime::gfx {
 				tokens.push_back({data[i], 0});
 			};
 			auto emit_match = [&](int32_t len, int32_t dist) {
-				tokens.push_back({uint16_t(len), uint16_t(dist)});
+				tokens.push_back({static_cast<uint16_t>(len), static_cast<uint16_t>(dist)});
 			};
 
 			size_t i = 0;
@@ -524,19 +524,19 @@ namespace blitzllvm::runtime::gfx {
 					if (len >= 3) {
 						emit_match(len, dist);
 						for (int32_t k = 1; k < len; k++) {
-							insert(i + size_t(k));
+							insert(i + static_cast<size_t>(k));
 						}
-						i += size_t(len);
+						i += static_cast<size_t>(len);
 					} else {
 						emit_literal(i);
 						i++;
 					}
 				} else if (have_prev && prev_len >= 3 && len <= prev_len) {
 					emit_match(prev_len, prev_dist);
-					for (size_t k = i + 1; k < i - 1 + size_t(prev_len); k++) {
+					for (size_t k = i + 1; k < i - 1 + static_cast<size_t>(prev_len); k++) {
 						insert(k);
 					}
-					i = i - 1 + size_t(prev_len);
+					i = i - 1 + static_cast<size_t>(prev_len);
 					have_prev = false;
 					prev_len = 0;
 				} else {
@@ -559,16 +559,16 @@ namespace blitzllvm::runtime::gfx {
 		}
 		bits.align();
 		uint32_t adler = deflate::adler32(data, size);
-		out.push_back(uint8_t(adler >> 24));
-		out.push_back(uint8_t(adler >> 16));
-		out.push_back(uint8_t(adler >> 8));
-		out.push_back(uint8_t(adler));
+		out.push_back(static_cast<uint8_t>(adler >> 24));
+		out.push_back(static_cast<uint8_t>(adler >> 16));
+		out.push_back(static_cast<uint8_t>(adler >> 8));
+		out.push_back(static_cast<uint8_t>(adler));
 		auto* result = static_cast<uint8_t*>(bb_malloc(out.size()));
 		if (!result) {
 			return nullptr;
 		}
 		memcpy(result, out.data(), out.size());
-		*out_size = int32_t(out.size());
+		*out_size = static_cast<int32_t>(out.size());
 		return result;
 	}
 
