@@ -13,6 +13,7 @@
 // characters, where a character starts, and how much is ASCII, for text of every length around the blocks of 16 and 32 bytes, with
 // every byte sequence of up to two bytes and many of three and four at every place in a block.
 
+#include <array>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,7 +56,7 @@ extern "C" {
 				}
 				c = (c << 6) | (t[i + k] & 0x3F);
 			}
-			static const uint32_t least[4] = {0, 0x80, 0x800, 0x10000};
+			static const std::array<uint32_t, 4> least = {0, 0x80, 0x800, 0x10000};
 			if ((c < least[extra]) || (c > 0x10FFFF) || ((c >= 0xD800) && (c < 0xE000))) {
 				return 0;
 			}
@@ -126,7 +127,7 @@ extern "C" {
 
 	static size_t put_character(uint8_t* out) {
 		// Mostly ASCII and each length of UTF-8, with the edges of the ranges more often than the rest.
-		static const uint32_t edges[] = {0x7F, 0x80, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFD, 0xFFFF, 0x10000, 0x10FFFF, 0xE4, 0x20AC, 0x1F600};
+		static const auto edges = std::to_array<uint32_t>({0x7F, 0x80, 0x7FF, 0x800, 0xD7FF, 0xE000, 0xFFFD, 0xFFFF, 0x10000, 0x10FFFF, 0xE4, 0x20AC, 0x1F600});
 		uint32_t r = random32() % 10;
 		uint32_t c;
 		if (r < 4) {
@@ -165,16 +166,16 @@ extern "C" {
 	enum { MAX = 160 };
 
 	static void test_tier(int32_t tier) {
-		uint8_t buffer[MAX + 64];
+		std::array<uint8_t, MAX + 64> buffer;
 
 		// Every sequence of one and two bytes, and three and four bytes with interesting values, at each place of a text that is ASCII
 		// or UTF-8 around it, with the text ending right after it or later.
-		static const uint8_t interesting[] = {0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFF};
+		static const auto interesting = std::to_array<uint8_t>({0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFF});
 
 		enum { N = sizeof(interesting) };
 
 		// The places: the start, and around the ends of blocks of 16 and 32 bytes (the four bytes reach 3 places into the next one).
-		static const size_t places[] = {0, 1, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33, 45, 46, 47};
+		static const auto places = std::to_array<size_t>({0, 1, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33, 45, 46, 47});
 		for (size_t p = 0; p < sizeof(places) / sizeof(places[0]); p++) {
 			size_t place = places[p];
 			for (int32_t pad = 0; pad < 2; pad++) {
@@ -191,9 +192,9 @@ extern "C" {
 						}
 						buffer[at++] = static_cast<uint8_t>(a);
 						buffer[at++] = static_cast<uint8_t>(b);
-						check(tier, buffer, at, "two bytes at the end");
-						memcpy(buffer + at, "tail of ascii text", 18);
-						check(tier, buffer, at + 18, "two bytes");
+						check(tier, buffer.data(), at, "two bytes at the end");
+						memcpy(buffer.data() + at, "tail of ascii text", 18);
+						check(tier, buffer.data(), at + 18, "two bytes");
 					}
 				}
 			}
@@ -206,9 +207,9 @@ extern "C" {
 				buffer[at++] = interesting[(i / N) % N];
 				buffer[at++] = interesting[(i / N / N) % N];
 				buffer[at++] = interesting[(i / N / N / N) % N];
-				check(tier, buffer, at, "four bytes at the end");
+				check(tier, buffer.data(), at, "four bytes at the end");
 				buffer[at++] = 'z';
-				check(tier, buffer, at, "four bytes");
+				check(tier, buffer.data(), at, "four bytes");
 			}
 		}
 
@@ -217,24 +218,24 @@ extern "C" {
 			size_t length = 0;
 			size_t target = random32() % MAX;
 			while (length < target) {
-				length += put_character(buffer + length);
+				length += put_character(buffer.data() + length);
 			}
-			check(tier, buffer, length, "random");
+			check(tier, buffer.data(), length, "random");
 			size_t changes = 1 + random32() % 2;
 			for (size_t k = 0; k < changes && length; k++) {
 				buffer[random32() % length] = static_cast<uint8_t>(random32());
 			}
-			check(tier, buffer, length, "random, changed");
+			check(tier, buffer.data(), length, "random, changed");
 		}
 
 		// ASCII with one byte above it at each place.
 		for (size_t length = 0; length < MAX; length++) {
 			for (size_t at = 0; at <= length; at++) {
-				memset(buffer, 'q', length);
+				memset(buffer.data(), 'q', length);
 				if (at < length) {
 					buffer[at] = 0x80 | static_cast<uint8_t>(random32() & 0x7F);
 				}
-				check(tier, buffer, length, "ascii");
+				check(tier, buffer.data(), length, "ascii");
 			}
 		}
 	}
@@ -242,9 +243,9 @@ extern "C" {
 
 int main(void) {
 	uint32_t tiers = bb_kernel_tiers();
-	char description[256];
-	bb_cpu_describe(description, sizeof(description));
-	printf("kernel tiers: 0x%x (%s)\n", tiers, description);
+	std::array<char, 256> description;
+	bb_cpu_describe(description.data(), sizeof(description));
+	printf("kernel tiers: 0x%x (%s)\n", tiers, description.data());
 	for (int32_t tier = 0; tier < BB_KERNEL_TIERS; tier++) {
 		// The tiers that have versions of their own (see UTF8_MADE in kernels/utf8.cpp): the others run the next lower one.
 		int32_t own = (tier == BB_KERNEL_SCALAR) || (tier == BB_KERNEL_SSE41) || (tier == BB_KERNEL_AVX2) || (tier == BB_KERNEL_NEON);

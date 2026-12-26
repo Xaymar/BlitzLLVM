@@ -15,6 +15,7 @@
 // itself runs on the allocator, so every malloc of the C++ library goes through it as well.
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cinttypes>
@@ -159,7 +160,7 @@ static void test_reuse_and_calloc() {
 }
 
 static void test_realloc() {
-	size_t sizes[] = {1, 15, 16, 17, 100, 129, 1000, 2048, 2049, 5000, 32768, 32769, 100000, 50, 8, 0};
+	auto sizes = std::to_array<size_t>({1, 15, 16, 17, 100, 129, 1000, 2048, 2049, 5000, 32768, 32769, 100000, 50, 8, 0});
 	void* p = nullptr;
 	size_t old = 0;
 	for (size_t n : sizes) {
@@ -205,7 +206,7 @@ static void test_aligned_and_new() {
 	}
 #if defined(__cpp_aligned_new)
 	struct alignas(64) wide {
-		char c[64];
+		std::array<char, 64> c;
 	};
 
 	wide* w = new wide;

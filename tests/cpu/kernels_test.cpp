@@ -12,6 +12,7 @@
 // Checks that every version of every kernel in code/runtime/source/kernels/kernels.cpp gives the bytes of the scalar one, for all lengths around the vector
 // widths, for buffers that start at every offset (the kernels may not assume alignment), and when the destination is the source.
 // Run as `kernels_test`; ctest sets BLITZLLVM_TEST_CPU, which limits the versions that bb_kernel_tiers reports.
+#include <array>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,9 +31,9 @@ extern "C" {
 	static void test_swap_rb(int32_t tier) {
 		enum { MAX = 70 };
 
-		static uint8_t source[MAX * 4 + 64];
-		static uint8_t expected[MAX * 4 + 64];
-		static uint8_t actual[MAX * 4 + 64];
+		static std::array<uint8_t, MAX * 4 + 64> source;
+		static std::array<uint8_t, MAX * 4 + 64> expected;
+		static std::array<uint8_t, MAX * 4 + 64> actual;
 		uint32_t seed = 12345u;
 		for (size_t i = 0; i < sizeof(source); i++) {
 			seed = seed * 1664525u + 1013904223u;
@@ -41,21 +42,21 @@ extern "C" {
 		for (int32_t keep_alpha = 0; keep_alpha <= 1; keep_alpha++) {
 			for (size_t offset = 0; offset < 32; offset++) {
 				for (size_t count = 0; count <= MAX; count++) {
-					memset(expected, 0xA5, sizeof(expected));
-					memset(actual, 0xA5, sizeof(actual));
-					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
-					bb_kernel_swap_rb_with(tier, actual + offset, source + offset, count, keep_alpha);
-					if (memcmp(expected, actual, sizeof(expected)) != 0) {
+					memset(expected.data(), 0xA5, sizeof(expected));
+					memset(actual.data(), 0xA5, sizeof(actual));
+					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected.data() + offset, source.data() + offset, count, keep_alpha);
+					bb_kernel_swap_rb_with(tier, actual.data() + offset, source.data() + offset, count, keep_alpha);
+					if (memcmp(expected.data(), actual.data(), sizeof(expected)) != 0) {
 						fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs (or wrote outside of the pixels)\n", tier, keep_alpha, offset, count);
 						failures++;
 						return;
 					}
 					// In place.
-					memcpy(actual, source, sizeof(actual));
-					bb_kernel_swap_rb_with(tier, actual + offset, actual + offset, count, keep_alpha);
-					memcpy(expected, source, sizeof(expected));
-					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected + offset, source + offset, count, keep_alpha);
-					if (memcmp(expected, actual, sizeof(expected)) != 0) {
+					memcpy(actual.data(), source.data(), sizeof(actual));
+					bb_kernel_swap_rb_with(tier, actual.data() + offset, actual.data() + offset, count, keep_alpha);
+					memcpy(expected.data(), source.data(), sizeof(expected));
+					bb_kernel_swap_rb_with(BB_KERNEL_SCALAR, expected.data() + offset, source.data() + offset, count, keep_alpha);
+					if (memcmp(expected.data(), actual.data(), sizeof(expected)) != 0) {
 						fprintf(stderr, "swap_rb tier %d keep_alpha %d offset %zu count %zu differs in place\n", tier, keep_alpha, offset, count);
 						failures++;
 						return;
@@ -70,8 +71,8 @@ extern "C" {
 	static void test_find(int32_t tier) {
 		enum { MAX = 80 };
 
-		static char text[MAX + 64];
-		static char find[MAX + 2];
+		static std::array<char, MAX + 64> text;
+		static std::array<char, MAX + 2> find;
 		uint32_t seed = 777u;
 		for (int32_t round = 0; round < 40; round++) {
 			for (size_t i = 0; i < sizeof(text); i++) {
@@ -84,7 +85,7 @@ extern "C" {
 						if (from_text && find_length <= length) {
 							// A piece of the text, so that it is found, often only at the end.
 							seed = seed * 1664525u + 1013904223u;
-							memcpy(find, text + (length - find_length) - ((seed >> 24) % (length - find_length + 1)), find_length);
+							memcpy(find.data(), text.data() + (length - find_length) - ((seed >> 24) % (length - find_length + 1)), find_length);
 						} else {
 							for (size_t i = 0; i < find_length; i++) {
 								seed = seed * 1664525u + 1013904223u;
@@ -93,9 +94,9 @@ extern "C" {
 						}
 						// At the end of a heap block of exactly the length, so that a read past it is caught.
 						char* exact = static_cast<char*>(malloc(length ? length : 1));
-						memcpy(exact, text, length);
-						size_t expected = bb_kernel_find_with(BB_KERNEL_SCALAR, exact, length, find, find_length);
-						size_t actual = bb_kernel_find_with(tier, exact, length, find, find_length);
+						memcpy(exact, text.data(), length);
+						size_t expected = bb_kernel_find_with(BB_KERNEL_SCALAR, exact, length, find.data(), find_length);
+						size_t actual = bb_kernel_find_with(tier, exact, length, find.data(), find_length);
 						free(exact);
 						if (expected != actual) {
 							fprintf(stderr, "find tier %d length %zu find_length %zu: %zu instead of %zu\n", tier, length, find_length, actual, expected);
@@ -118,9 +119,9 @@ extern "C" {
 	static void test_ascii_case(int32_t tier) {
 		enum { MAX = 80 };
 
-		static char source[MAX + 64];
-		static char expected[MAX + 64];
-		static char actual[MAX + 64];
+		static std::array<char, MAX + 64> source;
+		static std::array<char, MAX + 64> expected;
+		static std::array<char, MAX + 64> actual;
 		for (int32_t upper = 0; upper <= 1; upper++) {
 			for (int32_t round = 0; round < 8; round++) {
 				for (size_t i = 0; i < sizeof(source); i++) {
@@ -138,8 +139,8 @@ extern "C" {
 							ascii &= !(static_cast<uint8_t>(source[c]) & 0x80);
 						}
 						for (int32_t in_place = 0; in_place <= 1; in_place++) {
-							memcpy(actual, source, sizeof(actual));
-							int32_t answer = bb_kernel_ascii_case_with(tier, actual + offset, (in_place ? actual : source) + offset, count, upper);
+							memcpy(actual.data(), source.data(), sizeof(actual));
+							int32_t answer = bb_kernel_ascii_case_with(tier, actual.data() + offset, (in_place ? actual : source).data() + offset, count, upper);
 							for (size_t c = 0; c < sizeof(actual); c++) {
 								char want = ((c >= offset) && (c < offset + count)) ? expected[c] : source[c];
 								if ((actual[c] != want) || (answer != ascii)) {
@@ -158,9 +159,9 @@ extern "C" {
 
 int main(void) {
 	uint32_t tiers = bb_kernel_tiers();
-	char description[256];
-	bb_cpu_describe(description, sizeof(description));
-	printf("kernel tiers: 0x%x (%s)\n", tiers, description);
+	std::array<char, 256> description;
+	bb_cpu_describe(description.data(), sizeof(description));
+	printf("kernel tiers: 0x%x (%s)\n", tiers, description.data());
 	if (!(tiers & 1u)) {
 		fprintf(stderr, "the scalar version has to be there\n");
 		return 1;
