@@ -58,8 +58,8 @@ extern "C" {
 	// Where something was the last time it moved, which its speed is worked out from.
 	typedef struct bb_motion {
 		int32_t known;
-		blitzllvm::types::vector3 position;
-		blitzllvm::types::vector3 speed; // In units of the world per second.
+		blitzllvm::types::float32_vector3_t position;
+		blitzllvm::types::float32_vector3_t speed; // In units of the world per second.
 		Uint64 time;
 	} bb_motion;
 
