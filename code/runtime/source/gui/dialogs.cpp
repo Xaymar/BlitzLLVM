@@ -7,6 +7,7 @@
 // ones for colors and fonts are drawn in the active window of the program, over the gadgets, or in a window of their own where
 // there is none or it is too small for them, and nothing else can be used while they are shown.
 
+#include <array>
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "files/path.hpp"
@@ -27,12 +28,12 @@ using blitzllvm::int32_vector2_t;
 
 namespace blitzllvm::runtime::gui {
 	namespace dialogs {
-		static int32_t requested[3] = {0, 0, 0};
+		static std::array<int32_t, 3> requested = {0, 0, 0};
 
 		struct modal_state {
 			bool done = false;
 			bool accepted = false;
-			int32_t value[3] = {0, 0, 0};
+			std::array<int32_t, 3> value = {0, 0, 0};
 			int32_t choice = 0;
 			int32_t kind = 0; // 0 color, 1 font
 			int32_t dragging = -1;
@@ -47,8 +48,8 @@ namespace blitzllvm::runtime::gui {
 
 		static modal_state dialog;
 
-		static constexpr int32_t font_sizes[] = {8, 10, 12, 14, 16, 18, 20, 24, 28, 32};
-		static constexpr int32_t font_count = static_cast<int32_t>(sizeof(font_sizes) / sizeof(font_sizes[0]));
+		static constexpr auto font_sizes = std::to_array<int32_t>({8, 10, 12, 14, 16, 18, 20, 24, 28, 32});
+		static constexpr int32_t font_count = static_cast<int32_t>(font_sizes.size());
 
 		static int32_vector2_t box_size() {
 			return dialog.kind ? int32_vector2_t{260, 60 + font_count * 20 + 40} : int32_vector2_t{340, 190};
@@ -93,18 +94,18 @@ namespace blitzllvm::runtime::gui {
 			bb_color(255, 255, 255);
 			gui_text(w.x + 8, w.y + 6, dialog.kind ? "Font" : "Color", 0, 12);
 			if (!dialog.kind) {
-				static const char* names[3] = {"Red", "Green", "Blue"};
-				for (int32_t i = 0; i < 3; i++) {
-					int32_rect_t b = bar_box(i);
+				static std::array<const char*, 3> names = {"Red", "Green", "Blue"};
+				for (uint32_t i = 0; i < 3; i++) {
+					int32_rect_t b = bar_box(static_cast<int32_t>(i));
 					bb_color(0, 0, 0);
-					gui_text(w.x + 10, b.y + 2, names[i], 0, 12);
+					gui_text(w.x + 10, b.y + 2, names[static_cast<uint32_t>(i)], 0, 12);
 					rectangle({b.x - 1, b.y - 1, 258, 18}, 128, 128, 128);
 					rectangle(b, 255, 255, 255);
-					rectangle({b.x, b.y, dialog.value[i], b.h}, i == 0 ? 200 : 0, i == 1 ? 160 : 0, i == 2 ? 220 : 0);
-					char text[8];
-					snprintf(text, sizeof(text), "%d", dialog.value[i]);
+					rectangle({b.x, b.y, dialog.value[static_cast<uint32_t>(i)], b.h}, i == 0 ? 200 : 0, i == 1 ? 160 : 0, i == 2 ? 220 : 0);
+					std::array<char, 8> text;
+					snprintf(text.data(), sizeof(text), "%d", dialog.value[static_cast<uint32_t>(i)]);
 					bb_color(0, 0, 0);
-					gui_text(b.x + 262, b.y + 2, text, 0, 12);
+					gui_text(b.x + 262, b.y + 2, text.data(), 0, 12);
 				}
 				rectangle({w.x + 10, w.y + 140, 54, 40}, dialog.value[0], dialog.value[1], dialog.value[2]);
 			} else {
@@ -113,14 +114,14 @@ namespace blitzllvm::runtime::gui {
 					if (i == dialog.choice) {
 						rectangle(row, 10, 36, 106);
 					}
-					char text[32];
-					snprintf(text, sizeof(text), "Size %d", font_sizes[i]);
+					std::array<char, 32> text;
+					snprintf(text.data(), sizeof(text), "Size %d", font_sizes[static_cast<uint32_t>(i)]);
 					if (i == dialog.choice) {
 						bb_color(255, 255, 255);
 					} else {
 						bb_color(0, 0, 0);
 					}
-					gui_text(row.x + 4, row.y + 4, text, 0, 12);
+					gui_text(row.x + 4, row.y + 4, text.data(), 0, 12);
 				}
 			}
 			int32_rect_t ok = ok_box();
@@ -137,7 +138,7 @@ namespace blitzllvm::runtime::gui {
 		static void set_bar(int32_t i, int32_t x) {
 			int32_rect_t b = bar_box(i);
 			int32_t v = x - b.x;
-			dialog.value[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
+			dialog.value[static_cast<uint32_t>(i)] = v < 0 ? 0 : (v > 255 ? 255 : v);
 			dirty();
 		}
 
@@ -419,7 +420,7 @@ extern "C" {
 		if (!run_modal()) {
 			return 0;
 		}
-		return bb_load_font("Arial", font_sizes[dialog.choice], 0, 0, 0);
+		return bb_load_font("Arial", font_sizes[static_cast<uint32_t>(dialog.choice)], 0, 0, 0);
 	}
 
 	const char* bb_request_dir(const char* prompt, const char* path) {
@@ -428,7 +429,7 @@ extern "C" {
 
 	const char* bb_request_file(const char* prompt, const char* exts, int32_t save, const char* defname) {
 		// "png;*.jpg;*.bmp,*": the names of extensions in lists, with a star in front or not.
-		static char pattern[512];
+		static std::array<char, 512> pattern;
 		pattern[0] = 0;
 		size_t n = 0;
 		for (const char* p = exts ? exts : ""; *p;) {
@@ -444,12 +445,12 @@ extern "C" {
 				if (n) {
 					pattern[n++] = ';';
 				}
-				memcpy(pattern + n, start, length);
+				memcpy(pattern.data() + n, start, length);
 				n += length;
 				pattern[n] = 0;
 			}
 		}
-		SDL_DialogFileFilter filter = {"Files", pattern};
+		SDL_DialogFileFilter filter = {"Files", pattern.data()};
 		return ask_file(save ? SDL_FILEDIALOG_SAVEFILE : SDL_FILEDIALOG_OPENFILE, prompt, defname, &filter, n ? 1 : 0);
 	}
 }

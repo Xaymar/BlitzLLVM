@@ -6,6 +6,7 @@
 // Labels, buttons, panels, sliders, progress bars, canvases, toolbars and the lists that list boxes, combo boxes and
 // tabbers have.
 
+#include <array>
 #include <string>
 #include <vector>
 #include "core/internal.hpp"
@@ -132,9 +133,9 @@ extern "C" {
 	int32_t bb_create_tool_bar(const char* icons, int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
 		int32_t size = 0;
 		int32_t count = 0;
-		char blank[256];
-		memset(blank, 0, sizeof(blank));
-		int32_t image = bb_gui_load_strip(icons, &size, &count, blank, 256);
+		std::array<char, 256> blank;
+		memset(blank.data(), 0, sizeof(blank));
+		int32_t image = bb_gui_load_strip(icons, &size, &count, blank.data(), 256);
 		if (!image) {
 			gui_error("CreateToolBar: the icons could not be loaded.");
 		}
@@ -143,7 +144,7 @@ extern "C" {
 		gadget* g = gadget_of(handle);
 		g->strip = new_strip(image, count, size);
 		for (int32_t i = 0; i < count; i++) {
-			bool space = (i < 256) && blank[i];
+			bool space = (i < 256) && blank[static_cast<uint32_t>(i)];
 			g->tool_blank.push(space ? 1 : 0);
 			if (!space) {
 				g->tool_enabled.push(1);
@@ -268,9 +269,9 @@ extern "C" {
 	int32_t bb_load_icon_strip(const char* file) {
 		int32_t size = 0;
 		int32_t count = 0;
-		char blank[256];
-		memset(blank, 0, sizeof(blank));
-		int32_t image = bb_gui_load_strip(file, &size, &count, blank, 256);
+		std::array<char, 256> blank;
+		memset(blank.data(), 0, sizeof(blank));
+		int32_t image = bb_gui_load_strip(file, &size, &count, blank.data(), 256);
 		if (!image) {
 			return 0;
 		}

@@ -8,6 +8,7 @@
 // A window in another window is drawn inside of that one, in the order that they were last activated in: the one that was
 // activated last is on top.
 
+#include <array>
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
@@ -443,9 +444,9 @@ extern "C" {
 	static menu* need_menu(int32_t handle, const char* what) {
 		menu* m = menu_of(handle);
 		if (!m) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the menu does not exist.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the menu does not exist.", what);
+			gui_error(message.data());
 		}
 		return m;
 	}

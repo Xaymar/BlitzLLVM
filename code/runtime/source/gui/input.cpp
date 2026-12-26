@@ -7,6 +7,7 @@
 // the gadgets is taken from that: the program gets events for it instead. What belongs to a canvas stays with the
 // program, with positions inside of the canvas.
 
+#include <array>
 #include "core/compatibility.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
@@ -1623,8 +1624,8 @@ namespace blitzllvm::runtime::gui {
 			}
 			// UTF-8 for what was typed. Gadgets hold the text of the program, like strings: in compatibility mode Windows-1252,
 			// which leaves out what it has no byte for. C1 controls are always left out.
-			char out[256];
-			int32_t n = 0;
+			std::array<char, 256> out;
+			uint32_t n = 0;
 			const char* p = text;
 			while (n < 250) {
 				uint32_t c = bb_utf8_next(&p);
@@ -1641,12 +1642,12 @@ namespace blitzllvm::runtime::gui {
 					}
 					code = static_cast<int32_t>(c);
 				}
-				n += static_cast<int32_t>(bb_text_encode(c, out + n));
+				n += static_cast<uint32_t>(bb_text_encode(c, out.data() + n));
 				last_char = code;
 			}
 			out[n] = 0;
 			if (n) {
-				replace_selection(ui.focus, *f, out, last_char);
+				replace_selection(ui.focus, *f, out.data(), last_char);
 			}
 			return true;
 		}

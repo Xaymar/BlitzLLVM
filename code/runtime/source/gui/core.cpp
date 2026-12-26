@@ -7,6 +7,7 @@
 // font, and the layout that makes them follow the group that they are in.
 
 #include <SDL3/SDL.h>
+#include <array>
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
@@ -71,9 +72,9 @@ namespace blitzllvm::runtime::gui {
 	gadget* need_gadget(int32_t handle, const char* what) {
 		gadget* g = gadget_of(handle);
 		if (!g) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the gadget does not exist.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the gadget does not exist.", what);
+			gui_error(message.data());
 		}
 		return g;
 	}
@@ -81,9 +82,9 @@ namespace blitzllvm::runtime::gui {
 	gadget* need_kind(int32_t handle, int32_t kind, const char* what) {
 		gadget* g = need_gadget(handle, what);
 		if (g->kind != kind) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: this is not the right kind of gadget.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: this is not the right kind of gadget.", what);
+			gui_error(message.data());
 		}
 		return g;
 	}
@@ -471,19 +472,19 @@ namespace blitzllvm::runtime::gui {
 		}
 		gadget* parent = gadget_of(group);
 		if (!parent) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the group does not exist.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the group does not exist.", what);
+			gui_error(message.data());
 		}
 		if (!is_group(parent->kind)) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: the gadget can't hold other gadgets.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the gadget can't hold other gadgets.", what);
+			gui_error(message.data());
 		}
 		if ((kind != K_WINDOW) && (parent->kind == K_DESKTOP)) {
-			char message[128];
-			snprintf(message, sizeof(message), "%s: only windows can be on the desktop.", what);
-			gui_error(message);
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: only windows can be on the desktop.", what);
+			gui_error(message.data());
 		}
 		int32_t handle;
 		gadget* g = new_gadget(&handle);

@@ -6,6 +6,7 @@
 // Drawing the gadgets. Everything is drawn with the functions that programs use for 2D, to the back buffer of the
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
+#include <array>
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
@@ -318,15 +319,15 @@ namespace blitzllvm::runtime::gui {
 			default:
 				break;
 			}
-			char text[1024];
-			shown_text(g.text, text, sizeof(text));
+			std::array<char, 1024> text;
+			shown_text(g.text, text.data(), sizeof(text));
 			// Lines are broken where the text is longer than the label is wide.
 			int32_t size = font_size(g);
 			int32_t room = g.shape.w - 6;
 			int32_t row = 0;
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x, y, g.shape.w, g.shape.h}));
-			for (const char* p = text; *p;) {
+			for (const char* p = text.data(); *p;) {
 				int32_t line = 0;
 				while (p[line] && (p[line] != '\r') && (p[line] != '\n')) {
 					line++;
@@ -359,10 +360,10 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		static void draw_button(int32_t handle, gadget const & g, int32_t x, int32_t y) {
-			char text[1024];
-			shown_text(g.text, text, sizeof(text));
+			std::array<char, 1024> text;
+			shown_text(g.text, text.data(), sizeof(text));
 			int32_t size = font_size(g);
-			int32_t len = static_cast<int32_t>(strlen(text));
+			int32_t len = static_cast<int32_t>(strlen(text.data()));
 			bool pressed = (ui.pressed == handle) && (ui.hover == handle);
 			if ((g.style == 2) || (g.style == 3)) {
 				// Check boxes and radio buttons: the box, then the text next to it.
@@ -389,9 +390,9 @@ namespace blitzllvm::runtime::gui {
 						oval_at(bx + 4, by + 4, 5, 5, 1);
 					}
 				}
-				text_at(g, x + 19, y + (g.shape.h - size) / 2, text, text_color_of(g));
+				text_at(g, x + 19, y + (g.shape.h - size) / 2, text.data(), text_color_of(g));
 				if (ui.focus == handle) {
-					frame_box(x + 17, y + (g.shape.h - size) / 2 - 2, text_width(g, text, len) + 4, size + 4, shadow);
+					frame_box(x + 17, y + (g.shape.h - size) / 2 - 2, text_width(g, text.data(), len) + 4, size + 4, shadow);
 				}
 				return;
 			}
@@ -405,7 +406,7 @@ namespace blitzllvm::runtime::gui {
 			int32_t shift = pressed ? 1 : 0;
 			int32_rect_t saved = clip;
 			clip_to(intersect(saved, {x + 3, y + 3, g.shape.w - 6, g.shape.h - 6}));
-			text_at(g, x + (g.shape.w - text_width(g, text, len)) / 2 + shift, y + (g.shape.h - size) / 2 + shift, text, text_color_of(g));
+			text_at(g, x + (g.shape.w - text_width(g, text.data(), len)) / 2 + shift, y + (g.shape.h - size) / 2 + shift, text.data(), text_color_of(g));
 			clip_to(saved);
 			if (ui.focus == handle) {
 				frame_box(x + 4, y + 4, g.shape.w - 8, g.shape.h - 8, shadow);
@@ -851,8 +852,8 @@ namespace blitzllvm::runtime::gui {
 				edge(x, y, g.shape.w, g.shape.h, false);
 				int32_t frame = (g.style & 2) ? frame_width : 3;
 				fill(x + frame, y + frame, g.shape.w - 2 * frame, title_bar_height(g), active ? highlight : shadow);
-				char text[1024];
-				shown_text(g.text, text, sizeof(text));
+				std::array<char, 1024> text;
+				shown_text(g.text, text.data(), sizeof(text));
 				int32_t size = 12;
 				int32_rect_t saved = clip;
 				int32_t close_x;
@@ -861,7 +862,7 @@ namespace blitzllvm::runtime::gui {
 				int32_t by;
 				int32_t buttons = window_buttons(g, &close_x, &max_x, &min_x, &by);
 				clip_to(intersect(saved, {x + frame, y + frame, g.shape.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g)}));
-				text_run(x + frame + 4, y + frame + (title_bar_height(g) - size) / 2, text, static_cast<int32_t>(strlen(text)), 0, size, white);
+				text_run(x + frame + 4, y + frame + (title_bar_height(g) - size) / 2, text.data(), static_cast<int32_t>(strlen(text.data())), 0, size, white);
 				clip_to(saved);
 				if (buttons) {
 					int32_t bw = title_box_width(g);
@@ -895,10 +896,10 @@ namespace blitzllvm::runtime::gui {
 					if (open) {
 						edge(x + bx, y + by, bw, bh, true);
 					}
-					char text[256];
-					shown_text(m ? m->text : "", text, sizeof(text));
+					std::array<char, 256> text;
+					shown_text(m ? m->text : "", text.data(), sizeof(text));
 					color(m && m->enabled ? black : grey_text);
-					text_px(x + bx + 8 + (open ? 1 : 0), y + by + (bh - 12) / 2 + (open ? 1 : 0), text, 0, 12);
+					text_px(x + bx + 8 + (open ? 1 : 0), y + by + (bh - 12) / 2 + (open ? 1 : 0), text.data(), 0, 12);
 				}
 			}
 			// The status bar.
@@ -1001,10 +1002,10 @@ namespace blitzllvm::runtime::gui {
 				clip_to(screen);
 				fill(x, y, mw, mh, handle == active_window() ? highlight : shadow);
 				edge(x, y, mw, mh, false);
-				char text[1024];
-				shown_text(g->text, text, sizeof(text));
+				std::array<char, 1024> text;
+				shown_text(g->text, text.data(), sizeof(text));
 				clip_to(intersect(screen, {x + 2, y, mw - 4, mh}));
-				text_run(x + 6, y + (mh - 12) / 2, text, static_cast<int32_t>(strlen(text)), 0, 12, white);
+				text_run(x + 6, y + (mh - 12) / 2, text.data(), static_cast<int32_t>(strlen(text.data())), 0, 12, white);
 				return;
 			}
 			// The window is drawn into a picture of its own, at its own origin, which is then put on the desktop where the window is.
@@ -1070,11 +1071,11 @@ namespace blitzllvm::runtime::gui {
 					if (open) {
 						fill(px + 2, ry, pw - 4, rh, highlight);
 					}
-					char text[256];
-					shown_text(kid->text, text, sizeof(text));
+					std::array<char, 256> text;
+					shown_text(kid->text, text.data(), sizeof(text));
 					rgb c = !kid->enabled ? grey_text : (open ? white : black);
 					color(c);
-					text_px(px + 24, ry + (rh - 12) / 2, text, 0, 12);
+					text_px(px + 24, ry + (rh - 12) / 2, text.data(), 0, 12);
 					if (kid->checked) {
 						color(c);
 						line_at(px + 8, ry + rh / 2, px + 11, ry + rh / 2 + 3);
@@ -1148,8 +1149,8 @@ namespace blitzllvm::runtime::gui {
 			int32_t handle;
 			int32_t index;
 			gadget* g = gadget_of(tip_gadget);
-			char text[256];
-			if (!tip_shown || !tip_wanted(&handle, &index) || (handle != tip_gadget) || (index != tip_index) || !g || !tip_text(*g, index, text, sizeof(text))) {
+			std::array<char, 256> text;
+			if (!tip_shown || !tip_wanted(&handle, &index) || (handle != tip_gadget) || (index != tip_index) || !g || !tip_text(*g, index, text.data(), sizeof(text))) {
 				return;
 			}
 			int32_t ax;
@@ -1166,7 +1167,7 @@ namespace blitzllvm::runtime::gui {
 				int32_t bh;
 				tool_button_rect(*g, i, &bx, &by, &bw, &bh);
 				int32_t size = font_size(*g);
-				int32_t w = text_width(*g, text, static_cast<int32_t>(strlen(text))) + 8;
+				int32_t w = text_width(*g, text.data(), static_cast<int32_t>(strlen(text.data()))) + 8;
 				int32_t h = size + 6;
 				int32_t x = ax + bx - dx;
 				int32_t y = ay + by + bh + 2 - dy;
@@ -1174,7 +1175,7 @@ namespace blitzllvm::runtime::gui {
 				x = x < 0 ? 0 : x;
 				fill(x, y, w, h, {255, 255, 225});
 				frame_box(x, y, w, h, black);
-				text_at(*g, x + 4, y + 3, text, black);
+				text_at(*g, x + 4, y + 3, text.data(), black);
 			}
 		}
 
@@ -1269,9 +1270,9 @@ namespace blitzllvm::runtime::gui {
 				overlay_draw(handle, whole.w, whole.h); // A requester draws itself here when this is its window.
 			}
 			if (const char* folder = shots_folder()) {
-				char path[1024];
-				snprintf(path, sizeof(path), "%s/window_%d.bmp", folder, g->surface);
-				bb_save_buffer(buffer, path, "");
+				std::array<char, 1024> path;
+				snprintf(path.data(), sizeof(path), "%s/window_%d.bmp", folder, g->surface);
+				bb_save_buffer(buffer, path.data(), "");
 			}
 			bb_gui_window_show_picture(g->surface, wait ? 1 : 0);
 		}
