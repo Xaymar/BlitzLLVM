@@ -36,15 +36,15 @@
 
 extern "C" {
 
-#define bb_ctz32(v) ((uint32_t)__builtin_ctz(v))
-#define bb_popcount32(v) ((uint32_t)__builtin_popcount(v))
+#define bb_ctz32(v) (static_cast<uint32_t>(__builtin_ctz(v)))
+#define bb_popcount32(v) (static_cast<uint32_t>(__builtin_popcount(v)))
 
 	////////////////////////////////////////////////////////////////////////////////
 	// Scalar: the specification
 	////////////////////////////////////////////////////////////////////////////////
 
 	static size_t ascii_length_scalar(const char* text, size_t length) {
-		const uint8_t* t = (const uint8_t*)text;
+		const uint8_t* t = reinterpret_cast<const uint8_t*>(text);
 		size_t i = 0;
 		for (; i + 8 <= length; i += 8) {
 			uint64_t word;
@@ -60,7 +60,7 @@ extern "C" {
 	}
 
 	static int32_t utf8_count_scalar(const char* text, size_t length, size_t* count) {
-		const uint8_t* t = (const uint8_t*)text;
+		const uint8_t* t = reinterpret_cast<const uint8_t*>(text);
 		size_t n = 0;
 		for (size_t i = 0; i < length; n++) {
 			uint8_t b = t[i];
@@ -112,7 +112,7 @@ extern "C" {
 	}
 
 	static size_t utf8_skip_scalar(const char* text, size_t length, size_t count, size_t* passed) {
-		const uint8_t* t = (const uint8_t*)text;
+		const uint8_t* t = reinterpret_cast<const uint8_t*>(text);
 		size_t at = 0;
 		size_t n = 0;
 		for (; at < length; at++) {
@@ -168,15 +168,15 @@ extern "C" {
 	static size_t ascii_length_sse41(const char* text, size_t length) {
 		size_t i = 0;
 		for (; i + 32 <= length; i += 32) {
-			__m128i a = _mm_loadu_si128((const __m128i*)(text + i));
-			__m128i b = _mm_loadu_si128((const __m128i*)(text + i + 16));
-			uint32_t m = (uint32_t)_mm_movemask_epi8(a) | ((uint32_t)_mm_movemask_epi8(b) << 16);
+			__m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i));
+			__m128i b = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i + 16));
+			uint32_t m = static_cast<uint32_t>(_mm_movemask_epi8(a)) | (static_cast<uint32_t>(_mm_movemask_epi8(b)) << 16);
 			if (m) {
 				return i + bb_ctz32(m);
 			}
 		}
 		for (; i + 16 <= length; i += 16) {
-			uint32_t m = (uint32_t)_mm_movemask_epi8(_mm_loadu_si128((const __m128i*)(text + i)));
+			uint32_t m = static_cast<uint32_t>(_mm_movemask_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i))));
 			if (m) {
 				return i + bb_ctz32(m);
 			}
@@ -189,15 +189,15 @@ extern "C" {
 	static size_t ascii_length_avx2(const char* text, size_t length) {
 		size_t i = 0;
 		for (; i + 64 <= length; i += 64) {
-			__m256i a = _mm256_loadu_si256((const __m256i*)(text + i));
-			__m256i b = _mm256_loadu_si256((const __m256i*)(text + i + 32));
-			if (!_mm256_testz_si256(_mm256_or_si256(a, b), _mm256_set1_epi8((char)0x80))) {
-				uint32_t m = (uint32_t)_mm256_movemask_epi8(a);
-				return m ? i + bb_ctz32(m) : i + 32 + bb_ctz32((uint32_t)_mm256_movemask_epi8(b));
+			__m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i));
+			__m256i b = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i + 32));
+			if (!_mm256_testz_si256(_mm256_or_si256(a, b), _mm256_set1_epi8(static_cast<char>(0x80)))) {
+				uint32_t m = static_cast<uint32_t>(_mm256_movemask_epi8(a));
+				return m ? i + bb_ctz32(m) : i + 32 + bb_ctz32(static_cast<uint32_t>(_mm256_movemask_epi8(b)));
 			}
 		}
 		for (; i + 32 <= length; i += 32) {
-			uint32_t m = (uint32_t)_mm256_movemask_epi8(_mm256_loadu_si256((const __m256i*)(text + i)));
+			uint32_t m = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i))));
 			if (m) {
 				return i + bb_ctz32(m);
 			}
@@ -211,15 +211,15 @@ extern "C" {
 	static inline __m128i utf8_check_sse41(__m128i in, __m128i prev) {
 		const __m128i nibble = _mm_set1_epi8(0x0F);
 		__m128i prev1 = _mm_alignr_epi8(in, prev, 15);
-		__m128i b1_high = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)utf8_table_1_high), _mm_and_si128(_mm_srli_epi16(prev1, 4), nibble));
-		__m128i b1_low = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)utf8_table_1_low), _mm_and_si128(prev1, nibble));
-		__m128i b2_high = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)utf8_table_2_high), _mm_and_si128(_mm_srli_epi16(in, 4), nibble));
+		__m128i b1_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high)), _mm_and_si128(_mm_srli_epi16(prev1, 4), nibble));
+		__m128i b1_low = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low)), _mm_and_si128(prev1, nibble));
+		__m128i b2_high = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high)), _mm_and_si128(_mm_srli_epi16(in, 4), nibble));
 		__m128i special = _mm_and_si128(_mm_and_si128(b1_high, b1_low), b2_high);
 		__m128i prev2 = _mm_alignr_epi8(in, prev, 14);
 		__m128i prev3 = _mm_alignr_epi8(in, prev, 13);
-		__m128i third = _mm_subs_epu8(prev2, _mm_set1_epi8((char)(0xE0 - 0x80)));
-		__m128i fourth = _mm_subs_epu8(prev3, _mm_set1_epi8((char)(0xF0 - 0x80)));
-		__m128i must_cont = _mm_and_si128(_mm_or_si128(third, fourth), _mm_set1_epi8((char)0x80));
+		__m128i third = _mm_subs_epu8(prev2, _mm_set1_epi8(static_cast<char>(0xE0 - 0x80)));
+		__m128i fourth = _mm_subs_epu8(prev3, _mm_set1_epi8(static_cast<char>(0xF0 - 0x80)));
+		__m128i must_cont = _mm_and_si128(_mm_or_si128(third, fourth), _mm_set1_epi8(static_cast<char>(0x80)));
 		return _mm_xor_si128(must_cont, special);
 	}
 
@@ -227,7 +227,7 @@ extern "C" {
 
 	static int32_t utf8_count_sse41(const char* text, size_t length, size_t* count) {
 		const __m128i not_cont = _mm_set1_epi8(-65); // Signed: above it are ASCII and the lead bytes.
-		const __m128i incomplete = _mm_loadu_si128((const __m128i*)(utf8_incomplete + 16));
+		const __m128i incomplete = _mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_incomplete + 16));
 		__m128i prev = _mm_setzero_si128();
 		__m128i prev_incomplete = _mm_setzero_si128();
 		__m128i error = _mm_setzero_si128();
@@ -237,17 +237,17 @@ extern "C" {
 			__m128i in;
 			uint32_t keep = 0xFFFFu;
 			if (i + 16 <= length) {
-				in = _mm_loadu_si128((const __m128i*)(text + i));
+				in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i));
 			} else if (i < length) {
 				// The last bytes, followed by zeros (ASCII, which ends nothing early and counts nothing that keep leaves out).
 				char last[16] = {0};
 				memcpy(last, text + i, length - i);
-				in = _mm_loadu_si128((const __m128i*)last);
+				in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(last));
 				keep = (1u << (length - i)) - 1u;
 			} else {
 				break;
 			}
-			n += bb_popcount32((uint32_t)_mm_movemask_epi8(_mm_cmpgt_epi8(in, not_cont)) & keep);
+			n += bb_popcount32(static_cast<uint32_t>(_mm_movemask_epi8(_mm_cmpgt_epi8(in, not_cont))) & keep);
 			if (_mm_movemask_epi8(in)) {
 				error = _mm_or_si128(error, utf8_check_sse41(in, prev));
 				prev_incomplete = _mm_subs_epu8(in, incomplete);
@@ -273,15 +273,15 @@ extern "C" {
 		const __m256i nibble = _mm256_set1_epi8(0x0F);
 		__m256i before = _mm256_permute2x128_si256(prev, in, 0x21); // The high half of prev, then the low half of in.
 		__m256i prev1 = _mm256_alignr_epi8(in, before, 15);
-		__m256i b1_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)utf8_table_1_high)), _mm256_and_si256(_mm256_srli_epi16(prev1, 4), nibble));
-		__m256i b1_low = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)utf8_table_1_low)), _mm256_and_si256(prev1, nibble));
-		__m256i b2_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)utf8_table_2_high)), _mm256_and_si256(_mm256_srli_epi16(in, 4), nibble));
+		__m256i b1_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_high))), _mm256_and_si256(_mm256_srli_epi16(prev1, 4), nibble));
+		__m256i b1_low = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_1_low))), _mm256_and_si256(prev1, nibble));
+		__m256i b2_high = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(_mm_loadu_si128(reinterpret_cast<const __m128i*>(utf8_table_2_high))), _mm256_and_si256(_mm256_srli_epi16(in, 4), nibble));
 		__m256i special = _mm256_and_si256(_mm256_and_si256(b1_high, b1_low), b2_high);
 		__m256i prev2 = _mm256_alignr_epi8(in, before, 14);
 		__m256i prev3 = _mm256_alignr_epi8(in, before, 13);
-		__m256i third = _mm256_subs_epu8(prev2, _mm256_set1_epi8((char)(0xE0 - 0x80)));
-		__m256i fourth = _mm256_subs_epu8(prev3, _mm256_set1_epi8((char)(0xF0 - 0x80)));
-		__m256i must_cont = _mm256_and_si256(_mm256_or_si256(third, fourth), _mm256_set1_epi8((char)0x80));
+		__m256i third = _mm256_subs_epu8(prev2, _mm256_set1_epi8(static_cast<char>(0xE0 - 0x80)));
+		__m256i fourth = _mm256_subs_epu8(prev3, _mm256_set1_epi8(static_cast<char>(0xF0 - 0x80)));
+		__m256i must_cont = _mm256_and_si256(_mm256_or_si256(third, fourth), _mm256_set1_epi8(static_cast<char>(0x80)));
 		return _mm256_xor_si256(must_cont, special);
 	}
 
@@ -289,7 +289,7 @@ extern "C" {
 
 	static int32_t utf8_count_avx2(const char* text, size_t length, size_t* count) {
 		const __m256i not_cont = _mm256_set1_epi8(-65);
-		const __m256i incomplete = _mm256_loadu_si256((const __m256i*)utf8_incomplete);
+		const __m256i incomplete = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(utf8_incomplete));
 		__m256i prev = _mm256_setzero_si256();
 		__m256i prev_incomplete = _mm256_setzero_si256();
 		__m256i error = _mm256_setzero_si256();
@@ -299,16 +299,16 @@ extern "C" {
 			__m256i in;
 			uint32_t keep = 0xFFFFFFFFu;
 			if (i + 32 <= length) {
-				in = _mm256_loadu_si256((const __m256i*)(text + i));
+				in = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i));
 			} else if (i < length) {
 				char last[32] = {0};
 				memcpy(last, text + i, length - i);
-				in = _mm256_loadu_si256((const __m256i*)last);
+				in = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(last));
 				keep = (1u << (length - i)) - 1u;
 			} else {
 				break;
 			}
-			n += bb_popcount32((uint32_t)_mm256_movemask_epi8(_mm256_cmpgt_epi8(in, not_cont)) & keep);
+			n += bb_popcount32(static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpgt_epi8(in, not_cont))) & keep);
 			if (_mm256_movemask_epi8(in)) {
 				error = _mm256_or_si256(error, utf8_check_avx2(in, prev));
 				prev_incomplete = _mm256_subs_epu8(in, incomplete);
@@ -343,7 +343,7 @@ extern "C" {
 		size_t n = 0;
 		size_t i = 0;
 		for (; i + 16 <= length; i += 16) {
-			uint32_t m = (uint32_t)_mm_movemask_epi8(_mm_cmpgt_epi8(_mm_loadu_si128((const __m128i*)(text + i)), not_cont));
+			uint32_t m = static_cast<uint32_t>(_mm_movemask_epi8(_mm_cmpgt_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i)), not_cont)));
 			size_t c = bb_popcount32(m);
 			if (n + c > count) {
 				if (passed) {
@@ -368,7 +368,7 @@ extern "C" {
 		size_t n = 0;
 		size_t i = 0;
 		for (; i + 32 <= length; i += 32) {
-			uint32_t m = (uint32_t)_mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_loadu_si256((const __m256i*)(text + i)), not_cont));
+			uint32_t m = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpgt_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i)), not_cont)));
 			size_t c = bb_popcount32(m);
 			if (n + c > count) {
 				if (passed) {
@@ -393,7 +393,7 @@ extern "C" {
 
 #ifdef BB_KERNEL_ARM
 	static size_t ascii_length_neon(const char* text, size_t length) {
-		const uint8_t* t = (const uint8_t*)text;
+		const uint8_t* t = reinterpret_cast<const uint8_t*>(text);
 		size_t i = 0;
 		for (; i + 32 <= length; i += 32) {
 			if (vmaxvq_u8(vorrq_u8(vld1q_u8(t + i), vld1q_u8(t + i + 16))) >= 0x80) {
@@ -434,7 +434,7 @@ extern "C" {
 		for (;; i += 16) {
 			uint8x16_t in;
 			if (i + 16 <= length) {
-				in = vld1q_u8((const uint8_t*)text + i);
+				in = vld1q_u8(reinterpret_cast<const uint8_t*>(text) + i);
 			} else if (i < length) {
 				uint8_t last[16] = {0};
 				memcpy(last, text + i, length - i);
@@ -469,7 +469,7 @@ extern "C" {
 		size_t n = 0;
 		size_t i = 0;
 		for (; i + 16 <= length; i += 16) {
-			uint8x16_t in = vld1q_u8((const uint8_t*)text + i);
+			uint8x16_t in = vld1q_u8(reinterpret_cast<const uint8_t*>(text) + i);
 			size_t c = vaddvq_u8(vandq_u8(vcgtq_s8(vreinterpretq_s8_u8(in), not_cont), vdupq_n_u8(1)));
 			if (n + c > count) {
 				break; // In this block: the scalar version finds it.
