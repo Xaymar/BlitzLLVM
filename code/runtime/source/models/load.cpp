@@ -124,7 +124,7 @@ namespace blitzllvm::runtime::models::load {
 		if (back && (!slash || (back > slash))) {
 			slash = back;
 		}
-		size_t length_dir = slash ? size_t(slash - path) + 1 : 0;
+		size_t length_dir = slash ? static_cast<size_t>(slash - path) + 1 : 0;
 		m.directory = static_cast<char*>(bb_malloc(length_dir + 1));
 		memcpy(m.directory, path, length_dir);
 		m.directory[length_dir] = 0;
@@ -329,7 +329,7 @@ extern "C" {
 		model m;
 		if (!file || !read_model(file, m)) {
 			m.release();
-			return int32_t(a->sequences.size) - 1;
+			return static_cast<int32_t>(a->sequences.size) - 1;
 		}
 		float length = m.frames > 0 ? m.frames : 1;
 		float offset = a->frames;
@@ -379,7 +379,7 @@ extern "C" {
 		a->sequences.push({offset, offset + length});
 		a->frames += length;
 		m.release();
-		return int32_t(a->sequences.size) - 1;
+		return static_cast<int32_t>(a->sequences.size) - 1;
 	}
 
 	// LoaderMatrix extension, the nine numbers of a matrix: how models of that file type are turned when they are loaded.
