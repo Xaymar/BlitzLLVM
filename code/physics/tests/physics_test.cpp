@@ -159,16 +159,16 @@ static void test_mesh_query() {
 	std::vector<uint32_t> indices;
 	for (int32_t z = 0; z <= 20; z++) {
 		for (int32_t x = 0; x <= 20; x++) {
-			positions.push_back({float(x) - 10, 0, float(z) - 10});
+			positions.push_back({static_cast<float>(x) - 10, 0, static_cast<float>(z) - 10});
 		}
 	}
 	for (int32_t z = 0; z < 20; z++) {
 		for (int32_t x = 0; x < 20; x++) {
-			uint32_t i = uint32_t(z * 21 + x);
+			uint32_t i = static_cast<uint32_t>(z * 21 + x);
 			indices.insert(indices.end(), {i, i + 21, i + 1, i + 1, i + 21, i + 22});
 		}
 	}
-	bp_mesh* grid = bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
+	bp_mesh* grid = bp_mesh_create(positions.data(), static_cast<uint32_t>(positions.size()), indices.data(), static_cast<uint32_t>(indices.size() / 3));
 	CHECK(grid != nullptr);
 	uint32_t found[1024];
 	bp_vector3 lo = {1.2f, -0.1f, 2.2f};
@@ -286,19 +286,19 @@ static void test_batch() {
 	std::vector<uint32_t> indices;
 	for (int32_t z = 0; z <= n; z++) {
 		for (int32_t x = 0; x <= n; x++) {
-			positions.push_back({float(x), 0.4f * std::sin(x * 0.7f) * std::cos(z * 0.5f), float(z)});
+			positions.push_back({static_cast<float>(x), 0.4f * std::sin(x * 0.7f) * std::cos(z * 0.5f), static_cast<float>(z)});
 		}
 	}
 	for (int32_t z = 0; z < n; z++) {
 		for (int32_t x = 0; x < n; x++) {
-			uint32_t a = uint32_t(z * (n + 1) + x);
+			uint32_t a = static_cast<uint32_t>(z * (n + 1) + x);
 			uint32_t b = a + 1;
-			uint32_t c = a + uint32_t(n + 1);
+			uint32_t c = a + static_cast<uint32_t>(n + 1);
 			uint32_t d = c + 1;
 			indices.insert(indices.end(), {a, c, b, b, c, d});
 		}
 	}
-	bp_mesh* mesh = bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
+	bp_mesh* mesh = bp_mesh_create(positions.data(), static_cast<uint32_t>(positions.size()), indices.data(), static_cast<uint32_t>(indices.size() / 3));
 	CHECK(mesh != nullptr);
 	bp_world* world = bp_world_create(4);
 	bp_body body = bp_body_add_mesh(world, mesh, zero, turn0, one, 9, 0);
@@ -308,7 +308,7 @@ static void test_batch() {
 	uint32_t seed = 12345;
 	auto random = [&]() {
 		seed = seed * 1664525u + 1013904223u;
-		return float(seed >> 8) / 16777216.0f;
+		return static_cast<float>(seed >> 8) / 16777216.0f;
 	};
 	for (int32_t i = 0; i < 3000; i++) {
 		bp_cast cast = {
@@ -328,7 +328,7 @@ static void test_batch() {
 	for (size_t i = 0; i < casts.size(); i++) {
 		bp_cast_closest(world, &casts[i], &single[i]);
 	}
-	bp_cast_closest_batch(world, casts.data(), batch.data(), uint32_t(casts.size()));
+	bp_cast_closest_batch(world, casts.data(), batch.data(), static_cast<uint32_t>(casts.size()));
 	int32_t hits = 0;
 	int32_t different = 0;
 	for (size_t i = 0; i < casts.size(); i++) {
