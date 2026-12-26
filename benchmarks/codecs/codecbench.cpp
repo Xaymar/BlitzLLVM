@@ -74,7 +74,7 @@ extern "C" void bb_free_bank(int32_t) {
 namespace codecbench::bench {
 	struct codec {
 		std::string name;
-		int level = 0;
+		int32_t level = 0;
 		virtual ~codec() = default;
 		virtual size_t bound(size_t size) = 0;
 		// Gives the length of the compressed data, 0 on failure.
@@ -147,16 +147,16 @@ namespace codecbench::bench {
 		bool hc = false;
 
 		size_t bound(size_t size) override {
-			return size_t(LZ4_compressBound(int(size)));
+			return size_t(LZ4_compressBound(int32_t(size)));
 		}
 
 		size_t compress(const uint8_t* src, size_t size, uint8_t* dst, size_t capacity) override {
-			int n = hc ? LZ4_compress_HC(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level) : LZ4_compress_fast(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(size), int(capacity), level);
+			int32_t n = hc ? LZ4_compress_HC(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int32_t(size), int32_t(capacity), level) : LZ4_compress_fast(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int32_t(size), int32_t(capacity), level);
 			return size_t(n > 0 ? n : 0);
 		}
 
 		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
-			return LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int(length), int(size)) == int(size);
+			return LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(dst), int32_t(length), int32_t(size)) == int32_t(size);
 		}
 	};
 
@@ -311,7 +311,7 @@ namespace codecbench::bench {
 	////////////////////////////////////////////////////////////////////////////
 	// Intel ISA-L igzip, zlib wrapper (levels 0 to 3): the same stream as format 0.
 	struct isal_zlib : codec {
-		static uint32_t level_buffer_size(int level) {
+		static uint32_t level_buffer_size(int32_t level) {
 			switch (level) {
 			case 0:
 				return ISAL_DEF_LVL0_DEFAULT;
@@ -343,7 +343,7 @@ namespace codecbench::bench {
 			stream.avail_in = uint32_t(size);
 			stream.next_out = dst;
 			stream.avail_out = uint32_t(capacity);
-			int result = isal_deflate_stateless(&stream);
+			int32_t result = isal_deflate_stateless(&stream);
 			free(level_buf);
 			return (result == COMP_OK) ? size_t(stream.total_out) : 0;
 		}
@@ -362,8 +362,8 @@ namespace codecbench::bench {
 #endif
 
 	template<typename T>
-	static void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int> levels) {
-		for (int level : levels) {
+	static void add(std::vector<std::unique_ptr<codec>>& list, const char* name, std::initializer_list<int32_t> levels) {
+		for (int32_t level : levels) {
 			auto c = std::make_unique<T>();
 			c->name = name;
 			c->level = level;
@@ -472,11 +472,11 @@ int main(int argc, char** argv) {
 	std::string out_path = "results.csv";
 	std::string machine = "unknown";
 	std::string filter;
-	int rounds = 30;
+	int32_t rounds = 30;
 	double min_ms = 20;
 	uint32_t seed = 1;
 	bool list = false;
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		std::string arg = argv[i];
 		auto next = [&]() -> std::string {
 			if (i + 1 >= argc) {
@@ -598,7 +598,7 @@ int main(int argc, char** argv) {
 	for (size_t i = 0; i < order.size(); i++) {
 		order[i] = i;
 	}
-	for (int round = 1; round <= rounds; round++) {
+	for (int32_t round = 1; round <= rounds; round++) {
 		auto round_start = clock_type::now();
 		std::shuffle(order.begin(), order.end(), rng);
 		for (size_t index : order) {
