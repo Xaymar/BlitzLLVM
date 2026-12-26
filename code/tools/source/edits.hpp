@@ -7,8 +7,9 @@
 #include <cstddef>
 #include <string>
 #include <vector>
+#include "blitz_alias.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	struct edit {
 		size_t begin = 0; // Byte offset of the first replaced byte
 		size_t end = 0; // Byte offset behind the last replaced byte (begin == end inserts)
@@ -33,4 +34,4 @@ namespace blitz::tools {
 	/** Apply the edits, which don't have to be sorted. Throws std::runtime_error if check_edits fails.
 	 */
 	std::string apply_edits(std::string const & text, std::vector<edit> edits);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

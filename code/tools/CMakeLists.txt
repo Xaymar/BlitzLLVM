@@ -28,6 +28,7 @@ target_sources(${PROJECT_NAME} PRIVATE
 	"source/edits.cpp"
 	"source/driver.hpp"
 	"source/driver.cpp"
+	"source/blitz_alias.hpp"
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

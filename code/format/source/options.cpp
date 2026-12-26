@@ -12,7 +12,7 @@ namespace blitz::format::option_table {
 	using blitz::format::options;
 
 	static bool parse_bool(std::string const & value, bool& out) {
-		std::string v = blitz::tools::lower(value);
+		std::string v = blitzllvm::tools::lower(value);
 		if ((v == "true") || (v == "yes") || (v == "on") || (v == "1")) {
 			out = true;
 			return true;
@@ -36,7 +36,7 @@ namespace blitz::format::option_table {
 
 	template<typename T>
 	static bool parse_enum(std::string const & value, std::initializer_list<std::pair<const char*, T>> names, T& out) {
-		std::string v = blitz::tools::lower(value);
+		std::string v = blitzllvm::tools::lower(value);
 		for (auto const& [name, id] : names) {
 			if (v == name) {
 				out = id;
@@ -79,7 +79,7 @@ std::vector<blitz::format::option_info> const & blitz::format::option_list() {
 }
 
 bool blitz::format::set_option(options& o, std::string key, std::string const & value, std::string& error) {
-	key = blitz::tools::normalize_key(key);
+	key = blitzllvm::tools::normalize_key(key);
 	bool ok = true;
 	int n = 0;
 
@@ -202,7 +202,7 @@ bool blitz::format::set_option(options& o, std::string key, std::string const & 
 
 	if (!ok) {
 		for (auto const & info : option_list()) {
-			if (key == blitz::tools::normalize_key(info.name)) {
+			if (key == blitzllvm::tools::normalize_key(info.name)) {
 				error = "'" + value + "' is not valid for " + info.name + " (" + info.values + ").";
 				return false;
 			}

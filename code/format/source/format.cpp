@@ -13,8 +13,8 @@
 #include "split_if.hpp"
 #include "tokens.hpp"
 
-using blitz::tools::kind;
-using blitz::tools::token;
+using blitzllvm::tools::kind;
+using blitzllvm::tools::token;
 
 namespace blitz::format::formatter {
 	using namespace blitz::format;
@@ -65,7 +65,7 @@ namespace blitz::format::formatter {
 				it.tok = t;
 				it.space_before = !pending.empty();
 				pending.clear();
-				it.lower = blitz::tools::lower(t.text);
+				it.lower = blitzllvm::tools::lower(t.text);
 				line.items.push_back(std::move(it));
 				break;
 			}
@@ -98,13 +98,13 @@ namespace blitz::format::formatter {
 				char last = it.tok.text.back();
 				bool plain = (last != '%') && (last != '#') && (last != '$');
 				bool field = (i > 0) && (items[i - 1].tok.is_symbol("\\") || items[i - 1].tok.is_symbol("."));
-				it.keyword = plain && !field && !blitz::tools::keyword_spelling(it.tok.text).empty();
+				it.keyword = plain && !field && !blitzllvm::tools::keyword_spelling(it.tok.text).empty();
 			}
 		}
 		// A : between a name and a type name that touches both is the type of the name, as the compiler reads it.
 		for (size_t i = 1; i + 1 < items.size(); i++) {
 			auto& it = items[i];
-			if (it.tok.is(kind::separator) && !it.space_before && !items[i + 1].space_before && items[i - 1].tok.is(kind::word) && items[i + 1].tok.is(kind::word) && blitz::tools::is_type_name(items[i + 1].tok.text)) {
+			if (it.tok.is(kind::separator) && !it.space_before && !items[i + 1].space_before && items[i - 1].tok.is(kind::word) && items[i + 1].tok.is(kind::word) && blitzllvm::tools::is_type_name(items[i + 1].tok.text)) {
 				it.type_colon = true;
 			}
 		}
@@ -126,7 +126,7 @@ namespace blitz::format::formatter {
 			auto const & prev = items[i - 1];
 			if (prev.tok.is(kind::separator) || is_open(prev) || prev.tok.is_symbol(",") || (prev.sign == item::sign_kind::binary) || (prev.sign == item::sign_kind::unary)) {
 				it.sign = item::sign_kind::unary;
-			} else if (prev.keyword && (blitz::tools::keyword_takes_value(prev.lower) || prev.lower == "data")) {
+			} else if (prev.keyword && (blitzllvm::tools::keyword_takes_value(prev.lower) || prev.lower == "data")) {
 				it.sign = item::sign_kind::unary;
 			} else if (prev.tok.is(kind::word) && !prev.keyword && it.space_before && !next_space) {
 				it.sign = item::sign_kind::ambiguous; // `Foo -1`: a command with an argument, or a subtraction.
@@ -151,7 +151,7 @@ namespace blitz::format::formatter {
 			return t;
 		}
 		default:
-			return std::string(blitz::tools::keyword_spelling(it.tok.text));
+			return std::string(blitzllvm::tools::keyword_spelling(it.tok.text));
 		}
 	}
 
@@ -218,7 +218,7 @@ namespace blitz::format::formatter {
 		}
 		if (is_open(cur)) {
 			if (prev.tok.is(kind::word)) {
-				bool call = !prev.keyword || blitz::tools::keyword_is_function(prev.lower);
+				bool call = !prev.keyword || blitzllvm::tools::keyword_is_function(prev.lower);
 				if (!call) {
 					return " ";
 				}
@@ -658,7 +658,7 @@ std::string blitz::format::format_source(std::string const & source_in, options 
 	source = split_one_line_ifs(source, o.split_one_line_if);
 	std::string const split_source = source;
 
-	auto tokens = blitz::tools::tokenize(source);
+	auto tokens = blitzllvm::tools::tokenize(source);
 	std::string first_newline;
 	auto lines = split_lines(tokens, first_newline);
 
@@ -876,7 +876,7 @@ bool blitz::format::same_program(std::string const & a, std::string const & b) {
 			source.erase(0, 3);
 		}
 		std::vector<token> out;
-		for (auto& t : blitz::tools::tokenize(source)) {
+		for (auto& t : blitzllvm::tools::tokenize(source)) {
 			if (t.type == kind::space) {
 				continue;
 			}
@@ -922,7 +922,7 @@ bool blitz::format::same_program(std::string const & a, std::string const & b) {
 			continue;
 		}
 		// Only the case of a keyword may differ.
-		if (!(ta[i].type == kind::word) || (blitz::tools::lower(ta[i].text) != blitz::tools::lower(tb[i].text)) || blitz::tools::keyword_spelling(ta[i].text).empty()) {
+		if (!(ta[i].type == kind::word) || (blitzllvm::tools::lower(ta[i].text) != blitzllvm::tools::lower(tb[i].text)) || blitzllvm::tools::keyword_spelling(ta[i].text).empty()) {
 			return false;
 		}
 	}

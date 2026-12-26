@@ -13,8 +13,9 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "blitz_alias.hpp"
 
-namespace blitz::tools {
+namespace blitzllvm::tools {
 	using settings = std::vector<std::pair<std::string, std::string>>; // In the order they were written
 
 	/** The nearest of the files in the directory or in one of its parents. In every directory the names are tried in the
@@ -33,4 +34,4 @@ namespace blitz::tools {
 	/** The key as the tools compare it: lower case, with _ for -.
 	 */
 	std::string normalize_key(std::string key);
-} // namespace blitz::tools
+} // namespace blitzllvm::tools

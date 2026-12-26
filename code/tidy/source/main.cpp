@@ -45,7 +45,7 @@ Rules are the warnings of blitzcc. Every fix is checked by compiling the result,
 The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report" }) or lines of "name = value". Use --rules to list the rules.
 )";
 
-	static std::string print_config(blitz::tools::settings const & values) {
+	static std::string print_config(blitzllvm::tools::settings const & values) {
 		tidy::config cfg;
 		cfg.apply(values);
 		std::string out;
@@ -57,17 +57,17 @@ The configuration file is JSON ({ "unsafe": false, "implicit-variable": "report"
 		return out;
 	}
 
-	static std::string process(std::string const & text, blitz::tools::settings const & values, std::string const & name) {
+	static std::string process(std::string const & text, blitzllvm::tools::settings const & values, std::string const & name) {
 		tidy::config cfg;
 		cfg.apply(values);
 		// The compiler needs a place for the file, which stdin does not have: pretend it is in the current directory.
 		cfg.file = (name == "<stdin>") ? std::filesystem::current_path() / "stdin.bb" : std::filesystem::path(name);
 		if (cfg.userlibs_dir.empty()) {
-			cfg.userlibs_dir = blitz::tools::find_userlibs();
+			cfg.userlibs_dir = blitzllvm::tools::find_userlibs();
 		}
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
 		if (blitz::parser::default_include_dirs.empty()) {
-			if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
+			if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
 				blitz::parser::default_include_dirs.push_back(installed);
 			}
 		}
@@ -94,7 +94,7 @@ static int tidy_main(int argc, char** argv) {
 			return 0;
 		}
 	}
-	blitz::tools::driver tool;
+	blitzllvm::tools::driver tool;
 	tool.name = "blitz-tidy";
 	tool.version = BLITZLLVM_VERSION;
 	tool.summary = "fixes common mistakes in Blitz source files (see --rules)";
@@ -102,7 +102,7 @@ static int tidy_main(int argc, char** argv) {
 	tool.options_help = help;
 	tool.process = process;
 	tool.print_config = print_config;
-	return blitz::tools::run(tool, argc, argv);
+	return blitzllvm::tools::run(tool, argc, argv);
 }
 
 int main(int argc, char** argv) {

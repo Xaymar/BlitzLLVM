@@ -115,11 +115,11 @@ namespace blitz::tidy::engine {
 	};
 
 	static std::string rewrite(std::string const & text, std::vector<text_edit> const & edits) {
-		std::vector<blitz::tools::edit> converted;
+		std::vector<blitzllvm::tools::edit> converted;
 		for (auto const & e : edits) {
 			converted.push_back({e.begin, e.end, e.text});
 		}
-		return blitz::tools::apply_edits(text, std::move(converted));
+		return blitzllvm::tools::apply_edits(text, std::move(converted));
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -566,7 +566,7 @@ namespace blitz::tidy::engine {
 		// type-notation = short: x:Int32 becomes x%. The compiler has no warning for it, so the tokens of the file are looked at: A colon that
 		// touches a name and a type is the type of the name, which is what the compiler reads as well.
 		if (cfg.type_notation == tidy::notation::short_form) {
-			auto tokens = blitz::tools::tokenize(text);
+			auto tokens = blitzllvm::tools::tokenize(text);
 			size_t at = 0;
 			std::vector<size_t> begins;
 			for (auto const & t : tokens) {
@@ -574,10 +574,10 @@ namespace blitz::tidy::engine {
 				at += t.text.size();
 			}
 			for (size_t t = 1; t + 1 < tokens.size(); t++) {
-				if (!tokens[t].is(blitz::tools::kind::separator) || !tokens[t - 1].is(blitz::tools::kind::word) || !tokens[t + 1].is(blitz::tools::kind::word)) {
+				if (!tokens[t].is(blitzllvm::tools::kind::separator) || !tokens[t - 1].is(blitzllvm::tools::kind::word) || !tokens[t + 1].is(blitzllvm::tools::kind::word)) {
 					continue;
 				}
-				auto type = blitz::tools::lower(tokens[t + 1].text);
+				auto type = blitzllvm::tools::lower(tokens[t + 1].text);
 				const char* suffix = nullptr;
 				if ((type == "int") || (type == "int32")) {
 					suffix = "%";
@@ -625,8 +625,8 @@ namespace blitz::tidy::engine {
 		// start a statement at the start of a line and behind a : or a Then or Else, and the condition ends at the Then, the : or the end
 		// of the line. The compiler decides afterwards whether the result is still a program.
 		if (cfg.mode_of("parentheses-around-condition") != tidy::mode::OFF) {
-			using blitz::tools::kind;
-			auto tokens = blitz::tools::tokenize(text);
+			using blitzllvm::tools::kind;
+			auto tokens = blitzllvm::tools::tokenize(text);
 			std::vector<size_t> begins;
 			size_t position = 0;
 			for (auto const & t : tokens) {
@@ -645,7 +645,7 @@ namespace blitz::tidy::engine {
 				}
 				bool starts = statement_start;
 				statement_start = false;
-				auto word = blitz::tools::lower(tok.text);
+				auto word = blitzllvm::tools::lower(tok.text);
 				if (!tok.is(kind::word)) {
 					continue;
 				}
@@ -669,7 +669,7 @@ namespace blitz::tidy::engine {
 						depth++;
 					} else if ((tk.is_symbol(")") || tk.is_symbol("]")) && depth > 0) {
 						depth--;
-					} else if ((depth == 0) && tk.is(kind::word) && (blitz::tools::lower(tk.text) == "then") && ((word == "if") || (word == "elseif"))) {
+					} else if ((depth == 0) && tk.is(kind::word) && (blitzllvm::tools::lower(tk.text) == "then") && ((word == "if") || (word == "elseif"))) {
 						break;
 					}
 					if (!tk.is(kind::space)) {
@@ -857,15 +857,15 @@ namespace blitz::tidy::engine {
 							continue;
 						}
 						// Name(Arguments) is already what is wanted, but Name (a)+b, c is not.
-						auto tokens = blitz::tools::tokenize(text.substr(begin, end - begin));
+						auto tokens = blitzllvm::tools::tokenize(text.substr(begin, end - begin));
 						std::vector<size_t> significant;
 						for (size_t t = 0; t < tokens.size(); t++) {
-							if (!tokens[t].is(blitz::tools::kind::space) && !tokens[t].is(blitz::tools::kind::comment)) {
+							if (!tokens[t].is(blitzllvm::tools::kind::space) && !tokens[t].is(blitzllvm::tools::kind::comment)) {
 								significant.push_back(t);
 							}
 						}
-						if ((significant.size() < 2) || !tokens[significant[0]].is(blitz::tools::kind::word) || !tokens[significant[1]].is_symbol("(")) {
-							if ((significant.size() >= 2) && tokens[significant[1]].is(blitz::tools::kind::separator)) {
+						if ((significant.size() < 2) || !tokens[significant[0]].is(blitzllvm::tools::kind::word) || !tokens[significant[1]].is_symbol("(")) {
+							if ((significant.size() >= 2) && tokens[significant[1]].is(blitzllvm::tools::kind::separator)) {
 								continue; // Name:Type, which has no gap to put the parenthesis in.
 							}
 						} else {

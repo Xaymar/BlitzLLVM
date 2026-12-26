@@ -7,8 +7,8 @@
 #include "keywords.hpp"
 #include "tokens.hpp"
 
-using blitz::tools::kind;
-using blitz::tools::token;
+using blitzllvm::tools::kind;
+using blitzllvm::tools::token;
 
 namespace blitz::format::if_splitting {
 	// A line of the source: its tokens without the line break, and the line break.
@@ -26,7 +26,7 @@ namespace blitz::format::if_splitting {
 
 	static std::vector<raw_line> split_raw(std::string const & source) {
 		std::vector<raw_line> lines(1);
-		for (auto& t : blitz::tools::tokenize(source)) {
+		for (auto& t : blitzllvm::tools::tokenize(source)) {
 			if (t.is(kind::newline)) {
 				lines.back().newline = t.text;
 				lines.emplace_back();
@@ -44,10 +44,10 @@ namespace blitz::format::if_splitting {
 			if (t[i].is(kind::space) || t[i].is(kind::comment)) {
 				continue;
 			}
-			sig s{i, blitz::tools::lower(t[i].text)};
+			sig s{i, blitzllvm::tools::lower(t[i].text)};
 			if (t[i].is(kind::separator)) {
 				// x:Int32 has a : that touches a name and a type name, which is no separator.
-				bool type_colon = (i > 0) && (i + 1 < t.size()) && t[i - 1].is(kind::word) && t[i + 1].is(kind::word) && blitz::tools::is_type_name(t[i + 1].text);
+				bool type_colon = (i > 0) && (i + 1 < t.size()) && t[i - 1].is(kind::word) && t[i + 1].is(kind::word) && blitzllvm::tools::is_type_name(t[i + 1].text);
 				s.separator = !type_colon;
 			}
 			out.push_back(std::move(s));
@@ -62,7 +62,7 @@ namespace blitz::format::if_splitting {
 	static bool is_keyword(raw_line const & line, sig const & s) {
 		auto const & text = line.tokens[s.at].text;
 		char last = text.empty() ? 0 : text.back();
-		return line.tokens[s.at].is(kind::word) && (last != '%') && (last != '#') && (last != '$') && !blitz::tools::keyword_spelling(text).empty();
+		return line.tokens[s.at].is(kind::word) && (last != '%') && (last != '#') && (last != '$') && !blitzllvm::tools::keyword_spelling(text).empty();
 	}
 
 	// Where the Then of the If at 'at' is (at the top level of parentheses), or 0 if it has none.

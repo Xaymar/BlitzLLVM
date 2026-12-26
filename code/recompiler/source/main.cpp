@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
 		options.keep_going = !strict;
 		options.verbose = verbose;
 		// The user libraries are declared in the .decls files, where blitzcc looks for them too.
-		userlibs = blitz::tools::find_userlibs(userlibs);
+		userlibs = blitzllvm::tools::find_userlibs(userlibs);
 		if (!userlibs.empty()) {
 			options.userlibs = blitz::keywords::load_userlibs(userlibs);
 			options.userlibs_dir = fs::absolute(userlibs).generic_string();
@@ -219,7 +219,7 @@ int main(int argc, char** argv) {
 
 		// The back-end is blitzcc, which accepts the IR.
 		if (blitzcc.empty()) {
-			blitzcc = blitz::tools::executable_path().parent_path() / "blitzcc";
+			blitzcc = blitzllvm::tools::executable_path().parent_path() / "blitzcc";
 #if defined(_WIN32)
 			blitzcc.replace_extension(".exe");
 #endif
@@ -248,14 +248,14 @@ int main(int argc, char** argv) {
 				throw std::runtime_error("Writing '" + ir_file.generic_string() + "' failed.");
 			}
 		}
-		std::string command = blitz::tools::shell_quote(blitzcc.string()) + " -q";
+		std::string command = blitzllvm::tools::shell_quote(blitzcc.string()) + " -q";
 		if (compatibility) {
 			command += " --compatibility"; // What makes the program run like the original: the runtime built for it (docs/Compatibility-Mode.md).
 		}
 		for (auto const & p : passthrough) {
-			command += " " + blitz::tools::shell_quote(p);
+			command += " " + blitzllvm::tools::shell_quote(p);
 		}
-		command += " -o " + blitz::tools::shell_quote(output.string()) + " " + blitz::tools::shell_quote(ir_file.string());
+		command += " -o " + blitzllvm::tools::shell_quote(output.string()) + " " + blitzllvm::tools::shell_quote(ir_file.string());
 		if (verbose) {
 			std::cout << command << std::endl;
 		}

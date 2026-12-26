@@ -35,7 +35,7 @@ namespace blitz::lsp::program {
 	static std::filesystem::path find_data(const char* env, const char* name, bool directory) {
 		if (const char* value = std::getenv(env); value && *value)
 			return value;
-		auto bin = blitz::tools::executable_path().parent_path();
+		auto bin = blitzllvm::tools::executable_path().parent_path();
 		for (auto const & candidate : {bin / name, bin / ".." / name, bin / ".." / "share" / "blitzllvm" / name}) {
 			std::error_code ec;
 			if (directory ? std::filesystem::is_directory(candidate, ec) : std::filesystem::is_regular_file(candidate, ec)) {
@@ -154,7 +154,7 @@ namespace blitz::lsp::program {
 		);
 
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
-		if (auto installed = blitz::parser::installed_include_dir(blitz::tools::executable_path().parent_path()); !installed.empty()) {
+		if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
 			blitz::parser::default_include_dirs.push_back(installed);
 		}
 		trace("server ready");

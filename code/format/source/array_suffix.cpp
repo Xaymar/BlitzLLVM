@@ -7,11 +7,11 @@
 #include "keywords.hpp"
 #include "tokens.hpp"
 
-using blitz::tools::kind;
-using blitz::tools::token;
+using blitzllvm::tools::kind;
+using blitzllvm::tools::token;
 
 std::string blitz::format::remove_array_suffixes(std::string const & source) {
-	auto tokens = blitz::tools::tokenize(source);
+	auto tokens = blitzllvm::tools::tokenize(source);
 
 	// The tokens that are not white space or comments, by their place in 'tokens'.
 	std::vector<size_t> sig;
@@ -21,12 +21,12 @@ std::string blitz::format::remove_array_suffixes(std::string const & source) {
 		}
 	}
 	auto word = [&](size_t s, const char* lower) {
-		return tokens[sig[s]].is(kind::word) && (blitz::tools::lower(tokens[sig[s]].text) == lower);
+		return tokens[sig[s]].is(kind::word) && (blitzllvm::tools::lower(tokens[sig[s]].text) == lower);
 	};
 	auto type_colon = [&](size_t s) {
 		// x:Int32 has a : that touches a name and a type name, which is no separator.
 		size_t i = sig[s];
-		return (i > 0) && (i + 1 < tokens.size()) && tokens[i - 1].is(kind::word) && tokens[i + 1].is(kind::word) && blitz::tools::is_type_name(tokens[i + 1].text);
+		return (i > 0) && (i + 1 < tokens.size()) && tokens[i - 1].is(kind::word) && tokens[i + 1].is(kind::word) && blitzllvm::tools::is_type_name(tokens[i + 1].text);
 	};
 
 	std::vector<bool> drop(tokens.size(), false);
