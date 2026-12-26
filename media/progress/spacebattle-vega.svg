@@ -2,7 +2,7 @@
 <style>.t{fill:#191919}.m{fill:#666666}.g{stroke:#d4d4d4}.a{stroke:#9c9c9c}.so{stop-color:#8a8a8a}.sl{stop-color:#257de0}.do{stroke:#8a8a8a}.dl{stroke:#257de0}.oh{stop-color:#a6a6a6}.ol{stop-color:#6e6e6e}.lh{stop-color:#549df0}.ll{stop-color:#1a62b6}.o{fill:#8a8a8a}.l{fill:#257de0}.w{fill:#ffffff}@media (prefers-color-scheme: dark){.t{fill:#efefef}.m{fill:#9c9c9c}.g{stroke:#3a3a3a}.a{stroke:#666666}.so{stop-color:#7a7a7a}.sl{stop-color:#338ced}.do{stroke:#7a7a7a}.dl{stroke:#338ced}.oh{stop-color:#9a9a9a}.ol{stop-color:#5e5e5e}.lh{stop-color:#66abf6}.ll{stop-color:#226fc6}.o{fill:#7a7a7a}.l{fill:#338ced}.w{fill:#ffffff}}</style>
 <defs><linearGradient id="bar_o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="oh"/><stop offset="1" class="ol"/></linearGradient><linearGradient id="bar_l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lh"/><stop offset="1" class="ll"/></linearGradient></defs>
 <title>Space battle, 640x360, milliseconds per frame on AMD Ryzen 7 5800H, AMD Radeon Vega 8 (integrated)</title>
-<desc>Blitz3D 57.0 ms; Blitz3D (DxWrapper) 46.3 ms; 2026.10.30.13322 14.2 ms; 2026.11.5.23019 9.6 ms; 2026.11.27.28792 5.0 ms; 2026.12.4.25447 3.6 ms</desc>
+<desc>Blitz3D 57.0 ms; Blitz3D (DxWrapper) 46.3 ms; 2026.10.30.13322 14.2 ms; 2026.11.5.23019 9.6 ms; 2026.11.27.28792 5.0 ms; 2026.12.19.39799 3.1 ms</desc>
 <line class="g" x1="30" x2="546" y1="167.3" y2="167.3" stroke-width="1" stroke-dasharray="2 3"/>
 <line class="g" x1="30" x2="546" y1="138.7" y2="138.7" stroke-width="1" stroke-dasharray="2 3"/>
 <line class="g" x1="30" x2="546" y1="110.0" y2="110.0" stroke-width="1" stroke-dasharray="2 3"/>
@@ -33,9 +33,9 @@
 <path fill="url(#bar_l)" d="M298.0,196 V184.5 Q298.0,181.5 301.0,181.5 H335.0 Q338.0,181.5 338.0,184.5 V196 Z"><title>2026.11.27.28792: 5.0 ms</title></path>
 <text class="t" x="318.0" y="178.5" font-size="8.5" text-anchor="middle">5.0</text>
 <text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(318.0,167.5) rotate(-90)">2026.11.27.28792</text>
-<path fill="url(#bar_l)" d="M362.0,196 V188.7 Q362.0,185.7 365.0,185.7 H399.0 Q402.0,185.7 402.0,188.7 V196 Z"><title>2026.12.4.25447: 3.6 ms</title></path>
-<text class="t" x="382.0" y="182.7" font-size="8.5" text-anchor="middle">3.6</text>
-<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(382.0,171.7) rotate(-90)">2026.12.4.25447</text>
+<path fill="url(#bar_l)" d="M362.0,196 V190.1 Q362.0,187.1 365.0,187.1 H399.0 Q402.0,187.1 402.0,190.1 V196 Z"><title>2026.12.19.39799: 3.1 ms (within noise of 2026.12.4.25447, 2026.12.7.33887, 2026.12.11.25737, 2026.12.14.27174)</title></path>
+<text class="t" x="382.0" y="184.1" font-size="8.5" text-anchor="middle">3.1</text>
+<text class="t" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(382.0,173.1) rotate(-90)">2026.12.19.39799</text>
 <line class="a" x1="30" x2="546" y1="196" y2="196" stroke-width="1"/>
 <text class="m" x="546" y="22" font-size="8.5" text-anchor="end">AMD Ryzen 7 5800H, AMD Radeon Vega 8 (integrated)</text>
 </svg>
