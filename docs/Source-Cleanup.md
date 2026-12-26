@@ -276,12 +276,13 @@ Rules, numbered on from the naming rules:
     (`_ftelli64`/`ftello`, not `ftell`). No plain `int`, `unsigned`, `long` or `short`: every integer says its size,
     loop counters and flags too (`int32_t`, `uint32_t`, `uint8_t`); only `main()` keeps `int`. `<cinttypes>` for
     printing them.
-13. **One shared math type per thing**: `blitzllvm::types::vector2/3/4` and `blitzllvm::types::matrix3x3/4x4` (float, the names
-    following the Blitz side's `FloatVector3`), with the operators the code writes out by hand today. They replace
-    `float[3]`, `vec3` and the loose triples. Their storage (12 or 16 bytes for `vector3`, see the `entity` alignment
+13. **One shared math type per thing**: `blitzllvm::types::float32_vector2_t/3/4`, `float32_matrix3x3_t/4x4` and
+    `float32_quaternion_t` (the number type first, like `int32_vector2_t` and the Blitz side's `FloatVector3`), with the
+    operators the code writes out by hand today. They replace `float[3]`, `vec3` and the loose triples. Their storage
+    (12 or 16 bytes for `float32_vector3_t`, see the `entity` alignment
     work) is decided by the optimization work, and this rule takes whatever it decides. They live in `code/types`
     (the header-only target `blitzllvm_types`, `#include "blitzllvm/types/vector.hpp"`), in `blitzllvm::types`, so that
-    every library can use them; `double_vector3/4` are there for the doubles of the renderer. The runtime brings them
+    every library can use them; `float64_vector3_t/4` are there for the doubles of the renderer. The runtime brings them
     into `blitzllvm::runtime` with using declarations (`scene/scene.hpp`). The C interfaces (`bp_vector3`,
     `bp_quaternion`, the `bb_` functions) keep their plain C structs and floats, and are converted where they are
     called. Moved there in December 2026; blitzphysics converts its C structs straight to Jolt's types and blitzshaders
