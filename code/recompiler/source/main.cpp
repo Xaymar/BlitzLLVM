@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
 	bool compatibility = true;
 	std::vector<std::string> passthrough;
 	try {
-		for (int k = 1; k < argc; k++) {
+		for (int32_t k = 1; k < argc; k++) {
 			std::string a = argv[k];
 			auto value = [&]() -> std::string {
 				if (k + 1 >= argc) {
@@ -231,7 +231,7 @@ int main(int argc, char** argv) {
 		std::random_device random;
 		fs::path base = fs::temp_directory_path(ec);
 		fs::path temp;
-		for (int attempt = 0;; attempt++) {
+		for (int32_t attempt = 0;; attempt++) {
 			temp = base / ("blitz-recompiler-" + std::to_string(random()) + "-" + std::to_string(random()));
 			if (fs::create_directory(temp, ec)) {
 				break;
@@ -262,7 +262,7 @@ int main(int argc, char** argv) {
 #if defined(_WIN32)
 		command = "\"" + command + "\""; // cmd.exe drops the first and last quote of a command that starts with one.
 #endif
-		int rc = std::system(command.c_str());
+		int32_t rc = std::system(command.c_str());
 		fs::remove_all(temp, ec);
 		if (rc != 0) {
 			std::cerr << "error: building the executable failed (blitzcc returned " << rc << ")." << std::endl;

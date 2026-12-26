@@ -37,7 +37,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 		}
 	};
 
-	static operand reg_op(int r, int size = 4) {
+	static operand reg_op(int32_t r, int32_t size = 4) {
 		operand o;
 		o.type = operand::kind::reg;
 		o.r = r;
@@ -45,7 +45,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 		return o;
 	}
 
-	static operand imm_op(int32_t v, int pos = -1) {
+	static operand imm_op(int32_t v, int32_t pos = -1) {
 		operand o;
 		o.type = operand::kind::imm;
 		o.value = v;
@@ -54,10 +54,10 @@ namespace blitzllvm::tools::recompiler::x86 {
 	}
 
 	// ModRM: returns the register field, and the r/m operand (a register or memory).
-	static operand modrm(reader& r, int& regfield, int size) {
+	static operand modrm(reader& r, int32_t& regfield, int32_t size) {
 		uint8_t m = r.u8();
-		int mod = m >> 6;
-		int rm = m & 7;
+		int32_t mod = m >> 6;
+		int32_t rm = m & 7;
 		regfield = (m >> 3) & 7;
 		if (mod == 3) {
 			return reg_op(rm, size);
@@ -68,18 +68,18 @@ namespace blitzllvm::tools::recompiler::x86 {
 		if (rm == 4) {
 			uint8_t sib = r.u8();
 			o.scale = 1 << (sib >> 6);
-			int idx = (sib >> 3) & 7;
-			int base = sib & 7;
-			o.index = idx == 4 ? int(NONE) : idx;
+			int32_t idx = (sib >> 3) & 7;
+			int32_t base = sib & 7;
+			o.index = idx == 4 ? int32_t(NONE) : idx;
 			if (base == 5 && mod == 0) {
 				o.base = NONE;
-				o.pos = int(r.at);
+				o.pos = int32_t(r.at);
 				o.disp = r.i32();
 				return o;
 			}
 			o.base = base;
 		} else if (rm == 5 && mod == 0) {
-			o.pos = int(r.at);
+			o.pos = int32_t(r.at);
 			o.disp = r.i32();
 			return o;
 		} else {
@@ -88,13 +88,13 @@ namespace blitzllvm::tools::recompiler::x86 {
 		if (mod == 1) {
 			o.disp = r.i8();
 		} else if (mod == 2) {
-			o.pos = int(r.at);
+			o.pos = int32_t(r.at);
 			o.disp = r.i32();
 		}
 		return o;
 	}
 
-	static op alu(int n) {
+	static op alu(int32_t n) {
 		static const op table[8] = {op::ADD, op::OR, op::ADC, op::SBB, op::AND, op::SUB, op::XOR, op::CMP};
 		return table[n];
 	}
@@ -108,7 +108,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 			std::snprintf(buffer, sizeof(buffer), "%s (opcode %02x at %08x)", why, address < code.size() ? code[address] : 0, address);
 			return bad_code(address, buffer);
 		};
-		int rf;
+		int32_t rf;
 		uint8_t b = r.u8();
 
 		if (b < 0x40 && (b & 7) < 6) {
@@ -125,7 +125,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 				break;
 			case 5: { // eax, imm32
 				i.a = reg_op(EAX);
-				int pos = int(r.at);
+				int32_t pos = int32_t(r.at);
 				i.b = imm_op(r.i32(), pos);
 				break;
 			}
@@ -146,7 +146,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 			i.a = reg_op(b - 0x58);
 		} else if (b == 0x68) {
 			i.code = op::PUSH;
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.a = imm_op(r.i32(), pos);
 		} else if (b == 0x6A) {
 			i.code = op::PUSH;
@@ -155,19 +155,19 @@ namespace blitzllvm::tools::recompiler::x86 {
 			i.code = op::IMUL;
 			i.b = modrm(r, rf, 4);
 			i.a = reg_op(rf);
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.c = (b == 0x69) ? imm_op(r.i32(), pos) : imm_op(r.i8());
 		} else if (b >= 0x70 && b <= 0x7F) {
 			i.code = op::JCC;
 			i.cond = cc(b - 0x70);
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.a = imm_op(r.i8());
 			i.a.pos = -1;
 			(void)pos;
 		} else if (b == 0x81 || b == 0x83) {
 			i.a = modrm(r, rf, 4);
 			i.code = alu(rf);
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.b = (b == 0x81) ? imm_op(r.i32(), pos) : imm_op(r.i8());
 		} else if (b == 0x85) {
 			i.code = op::TEST;
@@ -201,7 +201,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 		} else if (b >= 0xB8 && b <= 0xBF) {
 			i.code = op::MOV;
 			i.a = reg_op(b - 0xB8);
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.b = imm_op(r.i32(), pos);
 		} else if (b == 0xC1 || b == 0xD1) {
 			i.a = modrm(r, rf, 4);
@@ -231,11 +231,11 @@ namespace blitzllvm::tools::recompiler::x86 {
 				throw bad("unsupported C7 form");
 			}
 			i.code = op::MOV;
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.b = imm_op(r.i32(), pos);
 		} else if (b == 0xE8 || b == 0xE9) {
 			i.code = (b == 0xE8) ? op::CALL : op::JMP;
-			int pos = int(r.at);
+			int32_t pos = int32_t(r.at);
 			i.a = imm_op(r.i32(), pos);
 		} else if (b == 0xEB) {
 			i.code = op::JMP;
@@ -245,7 +245,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 			switch (rf) {
 			case 0: {
 				i.code = op::TEST;
-				int pos = int(r.at);
+				int32_t pos = int32_t(r.at);
 				i.b = imm_op(r.i32(), pos);
 				break;
 			}
@@ -293,7 +293,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 			if (b2 >= 0x80 && b2 <= 0x8F) {
 				i.code = op::JCC;
 				i.cond = cc(b2 - 0x80);
-				int pos = int(r.at);
+				int32_t pos = int32_t(r.at);
 				i.a = imm_op(r.i32(), pos);
 			} else if (b2 >= 0x90 && b2 <= 0x9F) {
 				i.code = op::SETCC;
@@ -317,7 +317,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 			uint8_t m = (r.at < code.size()) ? code[r.at] : 0;
 			if (m >= 0xC0) {
 				r.u8();
-				int n = m & 7;
+				int32_t n = m & 7;
 				switch ((uint32_t(b) << 8) | m) {
 				default: {
 					uint32_t k = (uint32_t(b) << 8) | (m & 0xF8);
@@ -387,6 +387,6 @@ namespace blitzllvm::tools::recompiler::x86 {
 
 	char const * name(op o) {
 		static const char* names[] = {"mov", "movzx", "movsx", "lea", "xchg", "push", "pop", "nop", "add", "or", "adc", "sbb", "and", "sub", "xor", "cmp", "test", "inc", "dec", "neg", "not", "imul", "mul", "idiv", "div", "cdq", "shl", "shr", "sar", "jmp", "jcc", "call", "ret", "setcc", "sahf", "fld", "fild", "fst", "fstp", "fistp", "fist", "fld1", "fldz", "fxch", "faddp", "fsubp", "fsubrp", "fmulp", "fdivp", "fdivrp", "fchs", "fabs", "fucompp", "fnstsw"};
-		return names[int(o)];
+		return names[int32_t(o)];
 	}
 } // namespace blitzllvm::tools::recompiler::x86

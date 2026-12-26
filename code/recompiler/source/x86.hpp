@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace blitzllvm::tools::recompiler::x86 {
-	enum reg : int { EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI, NONE = -1 };
+	enum reg : int32_t { EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI, NONE = -1 };
 
 	enum class op {
 		MOV,
@@ -75,14 +75,14 @@ namespace blitzllvm::tools::recompiler::x86 {
 
 	struct operand {
 		enum class kind { none, reg, imm, mem } type = kind::none;
-		int size = 4; // In bytes
-		int r = NONE; // reg: which. For size 1: 0-3 are al, cl, dl, bl; 4-7 ah, ch, dh, bh
+		int32_t size = 4; // In bytes
+		int32_t r = NONE; // reg: which. For size 1: 0-3 are al, cl, dl, bl; 4-7 ah, ch, dh, bh
 		int32_t value = 0; // imm: the value (already extended)
-		int base = NONE; // mem: base register
-		int index = NONE; // mem: index register
-		int scale = 1;
+		int32_t base = NONE; // mem: base register
+		int32_t index = NONE; // mem: index register
+		int32_t scale = 1;
 		int32_t disp = 0;
-		int pos = -1; // Where the 4 bytes of disp or imm are (offset in the code), when it has them, so that references there can be found
+		int32_t pos = -1; // Where the 4 bytes of disp or imm are (offset in the code), when it has them, so that references there can be found
 	};
 
 	struct insn {
@@ -93,7 +93,7 @@ namespace blitzllvm::tools::recompiler::x86 {
 		operand a;
 		operand b;
 		operand c;
-		int fpi = 0; // x87: the register number of the operation (st(i))
+		int32_t fpi = 0; // x87: the register number of the operation (st(i))
 		uint32_t target = 0; // jumps and calls: the distance field position is in a.pos, a.value is the distance
 
 		bool ends_block() const {

@@ -127,7 +127,7 @@ namespace blitzllvm::tools::recompiler {
 			enum class kind { user, local, thunk } type = kind::thunk;
 			std::string name; // IR name of the function or thunk
 			uint32_t target = 0; // local: the label of the subroutine
-			int pop = 0; // How many bytes of arguments the callee takes off the stack
+			int32_t pop = 0; // How many bytes of arguments the callee takes off the stack
 			char ret = 'i'; // i or f
 		};
 
@@ -146,7 +146,7 @@ namespace blitzllvm::tools::recompiler {
 			std::set<uint32_t> subroutines; // Targets of local calls (Gosub)
 			std::vector<std::pair<uint32_t, uint32_t>> call_sites; // (subroutine, continuation)
 			std::map<uint32_t, std::vector<uint32_t>> ret_targets; // plain ret block -> continuations it can return to
-			int pop = 0;
+			int32_t pop = 0;
 			bool returns_float = false;
 			std::string error;
 			std::map<uint32_t, callee> userlib_calls; // Calls through a register or a slot, by address: the user library functions they reach
@@ -195,8 +195,8 @@ namespace blitzllvm::tools::recompiler {
 		};
 
 		struct state {
-			int esp = 0;
-			std::optional<int> ebp;
+			int32_t esp = 0;
+			std::optional<int32_t> ebp;
 			bool known = false;
 			size_t fp = 0; // How many values are on the x87 stack
 		};
@@ -220,19 +220,19 @@ namespace blitzllvm::tools::recompiler {
 
 			std::string out; // IR of the blocks
 			std::string body; // IR of the current block
-			int next_temp = 0;
+			int32_t next_temp = 0;
 			std::map<uint32_t, state> entry;
 			std::map<uint32_t, uint32_t> entry_from;
 			uint32_t cur_block = 0;
 			val regs[8];
 			bool loaded[8] = {};
 			bool dirty[8] = {};
-			int esp_off = 0;
-			std::optional<int> ebp_off;
+			int32_t esp_off = 0;
+			std::optional<int32_t> ebp_off;
 			std::vector<std::string> fp;
 			flags fl;
 			std::string fp_status;
-			std::map<int, std::string> stack_cache;
+			std::map<int32_t, std::string> stack_cache;
 			bool used_unreachable = false;
 			std::string current_label;
 
@@ -253,25 +253,25 @@ namespace blitzllvm::tools::recompiler {
 			// registers and values
 			std::string str(val const & v);
 			val add(val a, val b);
-			val mul(val a, int scale);
-			val reg(int r);
-			void set_reg(int r, val v);
+			val mul(val a, int32_t scale);
+			val reg(int32_t r);
+			void set_reg(int32_t r, val v);
 
-			std::string reg_ptr(int r) const {
+			std::string reg_ptr(int32_t r) const {
 				static const char* n[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
 				return std::string("%r.") + n[r];
 			}
 
-			val read8(int r);
-			void write8(int r, std::string const & v);
+			val read8(int32_t r);
+			void write8(int32_t r, std::string const & v);
 			void flush();
 
 			// memory
 			std::string ptr_of(val const & a);
-			std::string stack_ptr(int offset);
+			std::string stack_ptr(int32_t offset);
 			val address(operand const & o);
 			int32_t with_reloc(operand const & o);
-			val load(operand const & o, int size = 4);
+			val load(operand const & o, int32_t size = 4);
 			void store(operand const & o, val const & v);
 			val operand_value(operand const & o);
 			val load_i32(std::string const & ptr);
@@ -286,7 +286,7 @@ namespace blitzllvm::tools::recompiler {
 			void fp_push(std::string const & v);
 			std::string fp_constant(double v);
 
-			void check_state(uint32_t target, int esp, std::optional<int> ebp);
+			void check_state(uint32_t target, int32_t esp, std::optional<int32_t> ebp);
 			void goto_block(uint32_t target);
 			void instruction(insn const & i, block const & b);
 			void call(insn const & i);
@@ -488,7 +488,7 @@ namespace blitzllvm::tools::recompiler {
 		}
 
 		// What the x87 stack looks like after an instruction.
-		static int fp_delta(unit& u, insn const & i, function const & f) {
+		static int32_t fp_delta(unit& u, insn const & i, function const & f) {
 			switch (i.code) {
 			case op::FLD:
 			case op::FILD:
@@ -524,16 +524,16 @@ namespace blitzllvm::tools::recompiler {
 					if (!f.error.empty()) {
 						continue;
 					}
-					std::map<uint32_t, int> depth{
+					std::map<uint32_t, int32_t> depth{
 						{f.entry, 0}
 					};
 					std::vector<uint32_t> work{f.entry};
-					int ret = 0;
+					int32_t ret = 0;
 					while (!work.empty()) {
 						uint32_t a = work.back();
 						work.pop_back();
 						auto const & b = f.blocks[a];
-						int d = depth[a];
+						int32_t d = depth[a];
 						for (auto const & i : b.ins) {
 							d += fp_delta(*this, i, f);
 							if (i.code == op::RET && i.a.value >= 0) {
@@ -746,7 +746,7 @@ namespace blitzllvm::tools::recompiler {
 					for (auto const & s : supports) {
 						if (n == s.symbol) {
 							c.name = "t." + n;
-							c.pop = 4 * int(std::strlen(s.sig) - 1);
+							c.pop = 4 * int32_t(std::strlen(s.sig) - 1);
 							c.ret = s.sig[0] == 'f' ? 'f' : 'i';
 							if (!thunks.count(c.name)) {
 								thunks[c.name] = thunk_support(s, c.name);
@@ -772,7 +772,7 @@ namespace blitzllvm::tools::recompiler {
 						d.ret = cmd->ret == 'u' ? 'i' : cmd->ret;
 					}
 					c.name = "t.cmd." + cmd->name;
-					c.pop = 4 * int(d.params.size());
+					c.pop = 4 * int32_t(d.params.size());
 					c.ret = d.ret == 'f' ? 'f' : 'i';
 					if (!thunks.count(c.name)) {
 						thunks[c.name] = thunk_command(*cmd, d, c.name);
@@ -913,7 +913,7 @@ namespace blitzllvm::tools::recompiler {
 			auto const& [lib, proc] = lib_slots.at(slot);
 			std::string ident = slot.substr(2);
 			auto low = [](std::string t) {
-				std::transform(t.begin(), t.end(), t.begin(), [](unsigned char c) {
+				std::transform(t.begin(), t.end(), t.begin(), [](uint8_t c) {
 					return char(std::tolower(c));
 				});
 				return t;
@@ -945,7 +945,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 			callee c;
 			c.name = "t.ul." + ident;
-			c.pop = 4 * int(found->params.size());
+			c.pop = 4 * int32_t(found->params.size());
 			c.ret = found->ret == blitzllvm::frontend::types::type::FLOAT32 ? 'f' : 'i';
 			if (!thunks.count(c.name)) {
 				thunks[c.name] = thunk_userlib(*found, lib, proc, c.name);
@@ -1103,7 +1103,7 @@ namespace blitzllvm::tools::recompiler {
 			return ssa(r);
 		}
 
-		val emitter::mul(val a, int scale) {
+		val emitter::mul(val a, int32_t scale) {
 			if (scale == 1) {
 				return a;
 			}
@@ -1115,7 +1115,7 @@ namespace blitzllvm::tools::recompiler {
 			return ssa(r);
 		}
 
-		val emitter::reg(int r) {
+		val emitter::reg(int32_t r) {
 			if (r == ESP) {
 				return stack_at(esp_off);
 			}
@@ -1134,7 +1134,7 @@ namespace blitzllvm::tools::recompiler {
 			return regs[r];
 		}
 
-		void emitter::set_reg(int r, val v) {
+		void emitter::set_reg(int32_t r, val v) {
 			if (r == ESP) {
 				if (v.k != val::kind::stack) {
 					throw unsupported("esp is set to a value that is not on the stack");
@@ -1155,7 +1155,7 @@ namespace blitzllvm::tools::recompiler {
 			dirty[r] = true;
 		}
 
-		val emitter::read8(int r) {
+		val emitter::read8(int32_t r) {
 			if (r < 4) {
 				val v = reg(r);
 				if (v.k == val::kind::constant) {
@@ -1173,9 +1173,9 @@ namespace blitzllvm::tools::recompiler {
 			return ssa(n);
 		}
 
-		void emitter::write8(int r, std::string const & v) {
-			int base = r < 4 ? r : r - 4;
-			int shift = r < 4 ? 0 : 8;
+		void emitter::write8(int32_t r, std::string const & v) {
+			int32_t base = r < 4 ? r : r - 4;
+			int32_t shift = r < 4 ? 0 : 8;
 			val old = reg(base);
 			std::string keep = t();
 			std::string put = t();
@@ -1196,7 +1196,7 @@ namespace blitzllvm::tools::recompiler {
 			for (size_t k = 0; k < fp.size(); k++) {
 				e("store float " + fp[k] + ", ptr %fp." + std::to_string(k));
 			}
-			for (int r : {EAX, ECX, EDX, EBX, ESI, EDI}) {
+			for (int32_t r : {EAX, ECX, EDX, EBX, ESI, EDI}) {
 				if (dirty[r]) {
 					e("store i32 " + str(regs[r]) + ", ptr " + reg_ptr(r));
 				}
@@ -1205,7 +1205,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 		}
 
-		std::string emitter::stack_ptr(int offset) {
+		std::string emitter::stack_ptr(int32_t offset) {
 			std::string p = t();
 			e(p + " = getelementptr i8, ptr %sp0, i64 " + std::to_string(offset));
 			return p;
@@ -1260,7 +1260,7 @@ namespace blitzllvm::tools::recompiler {
 			e("store i32 " + v + ", ptr " + p + ", align 1");
 		}
 
-		val emitter::load(operand const & o, int size) {
+		val emitter::load(operand const & o, int32_t size) {
 			if (size == 4) {
 				return load_i32(ptr_of(address(o)));
 			}
@@ -1498,7 +1498,7 @@ namespace blitzllvm::tools::recompiler {
 			return b;
 		}
 
-		void emitter::check_state(uint32_t target, int esp, std::optional<int> ebp) {
+		void emitter::check_state(uint32_t target, int32_t esp, std::optional<int32_t> ebp) {
 			auto it = entry.find(target);
 			if (it == entry.end()) {
 				entry[target] = {esp, ebp, true, fp.size()};
@@ -1525,10 +1525,10 @@ namespace blitzllvm::tools::recompiler {
 			if (c->type == callee::kind::local) {
 				// Gosub: remember where to come back to (as the number of the call), and carry on at the subroutine.
 				uint32_t next = i.address + i.size;
-				int id = 0;
+				int32_t id = 0;
 				for (size_t k = 0; k < f.call_sites.size(); k++) {
 					if (f.call_sites[k].first == c->target && f.call_sites[k].second == next) {
-						id = int(k);
+						id = int32_t(k);
 					}
 				}
 				esp_off -= 4;
@@ -1759,7 +1759,7 @@ namespace blitzllvm::tools::recompiler {
 					v = load(i.b, i.b.size);
 				}
 				if (i.code == op::MOVSX) {
-					int bits = i.b.size == 1 ? 24 : 16;
+					int32_t bits = i.b.size == 1 ? 24 : 16;
 					std::string s = t();
 					std::string n = t();
 					e(s + " = shl i32 " + str(v) + ", " + std::to_string(bits));
@@ -1778,7 +1778,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 			case op::SAHF: {
 				std::string eax = str(reg(EAX));
-				auto bit = [&](int n) {
+				auto bit = [&](int32_t n) {
 					std::string s = t();
 					std::string a = t();
 					std::string c = t();
@@ -2013,7 +2013,7 @@ namespace blitzllvm::tools::recompiler {
 				}
 				fl = flags{};
 				fp_status.clear();
-				for (int r = 0; r < 8; r++) {
+				for (int32_t r = 0; r < 8; r++) {
 					loaded[r] = dirty[r] = false;
 				}
 				bool terminated = false;
@@ -2066,7 +2066,7 @@ namespace blitzllvm::tools::recompiler {
 			for (char const * r : {"eax", "ecx", "edx", "ebx", "esi", "edi"}) {
 				o << "  %r." << r << " = alloca i32\n  store i32 0, ptr %r." << r << "\n";
 			}
-			for (int k = 0; k < 8; k++) {
+			for (int32_t k = 0; k < 8; k++) {
 				o << "  %fp." << k << " = alloca float\n";
 			}
 			o << "  %esp64 = zext i32 %esp0 to i64\n  %sp0 = getelementptr i8, ptr %mem, i64 %esp64\n  br label %" << label(f.entry) << "\n" << out;
@@ -2173,7 +2173,7 @@ namespace blitzllvm::tools::recompiler {
 				}
 				uint32_t v = uint32_t(image[s.offset]) | (uint32_t(image[s.offset + 1]) << 8) | (uint32_t(image[s.offset + 2]) << 16) | (uint32_t(image[s.offset + 3]) << 24);
 				v = address_of(s, int32_t(v));
-				for (int k = 0; k < 4; k++) {
+				for (int32_t k = 0; k < 4; k++) {
 					image[s.offset + size_t(k)] = uint8_t(v >> (8 * k));
 				}
 			}
@@ -2225,7 +2225,7 @@ namespace blitzllvm::tools::recompiler {
 			o << "\n";
 			for (size_t k = 0; k < strings.size(); k++) {
 				o << "@.msg." << k << " = private constant [" << strings[k].size() + 1 << " x i8] c\"";
-				for (unsigned char c : strings[k]) {
+				for (uint8_t c : strings[k]) {
 					char b[8];
 					if (c >= 32 && c < 127 && c != '"' && c != '\\') {
 						o << char(c);
