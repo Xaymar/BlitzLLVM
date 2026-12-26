@@ -26,7 +26,7 @@ namespace blitzllvm::tools::format::option_table {
 
 	static bool parse_int(std::string const & value, int min, int max, int& out) {
 		char* end = nullptr;
-		long v = std::strtol(value.c_str(), &end, 10);
+		int64_t v = std::strtoll(value.c_str(), &end, 10);
 		if (value.empty() || (*end != 0) || (v < min) || (v > max)) {
 			return false;
 		}
