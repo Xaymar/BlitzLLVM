@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	namespace types {
 		enum class type : uint8_t {
 			UNKNOWN,
@@ -65,27 +65,27 @@ namespace blitz {
 		 * Recognizes the alias names of vectors and matrices, such as Float3 and Int4x3.
 		 * Names that already mean a single number (Int8, Float32, ...) are not aliases. Sizes are not checked against max_axis.
 		 */
-		bool from_shape_name(std::string text, blitz::types::type& type, std::vector<uint32_t>& shape);
+		bool from_shape_name(std::string text, blitzllvm::frontend::types::type& type, std::vector<uint32_t>& shape);
 
-		std::string to_string(blitz::types::type type);
-		blitz::types::type from_string(std::string text);
+		std::string to_string(blitzllvm::frontend::types::type type);
+		blitzllvm::frontend::types::type from_string(std::string text);
 
 		/** The name the documentation uses for the type, such as UInt64. */
-		std::string display(blitz::types::type type);
+		std::string display(blitzllvm::frontend::types::type type);
 
 		/** The long name of the type, such as Int8, UInt64, Float32 or String. */
-		std::string long_name(blitz::types::type type);
+		std::string long_name(blitzllvm::frontend::types::type type);
 
 		/** If the name of a type (in any case) says its size, or is String: Int32, UInt8, Float64. Not Int, Float, Byte, Single, Real32. */
 		bool is_sized_name(std::string const & text);
 
 		/** The function that converts to the type, such as Int for Int32 and Float for Float32. Empty for types without one. */
-		std::string converter(blitz::types::type type);
+		std::string converter(blitzllvm::frontend::types::type type);
 
-		bool is_integer(blitz::types::type type);
-		bool is_real(blitz::types::type type);
-		bool is_signed(blitz::types::type type);
-		unsigned bits(blitz::types::type type);
+		bool is_integer(blitzllvm::frontend::types::type type);
+		bool is_real(blitzllvm::frontend::types::type type);
+		bool is_signed(blitzllvm::frontend::types::type type);
+		unsigned bits(blitzllvm::frontend::types::type type);
 
 		/** The name of a handle type as it is written (CameraEntity) for its name in any case, empty if it isn't one. */
 		std::string handle_name(std::string const & text);
@@ -107,6 +107,6 @@ namespace blitz {
 		bool handles_related(std::string const & a, std::string const & b);
 
 		/** LLVM IR type name for the given type. */
-		std::string to_llvm(blitz::types::type type);
+		std::string to_llvm(blitzllvm::frontend::types::type type);
 	}; // namespace types
-} // namespace blitz
+} // namespace blitzllvm::frontend

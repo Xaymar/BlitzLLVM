@@ -27,7 +27,7 @@
 	#include <unistd.h>
 #endif
 
-using namespace blitz;
+using namespace blitzllvm::frontend;
 
 namespace blitz::tidy::engine {
 	namespace tidy = blitz::tidy;
@@ -198,9 +198,9 @@ namespace blitz::tidy::engine {
 	// Parses and compiles (to IR that is thrown away) the file, with every warning on. False and the reason if it has an error.
 	static bool analyze(std::filesystem::path const & file, std::vector<keywords::user_function> const & userlibs, std::filesystem::path const & userlibs_dir, bool sized_names, analysis& out, std::string& why) {
 		try {
-			blitz::parser parser;
+			blitzllvm::frontend::parser parser;
 			out.program = parser.parse(file);
-			blitz::compiler compiler;
+			blitzllvm::frontend::compiler compiler;
 			compiler.source = file;
 			compiler.quiet = true;
 			compiler.silent = true;
@@ -213,14 +213,14 @@ namespace blitz::tidy::engine {
 			out.findings = compiler.findings;
 
 			out.mentions.clear();
-			blitz::lexer lexer(file);
-			for (auto token = lexer.next(); token.type != blitz::token::variant::ENDOFFILE; token = lexer.next()) {
-				if (token.type == blitz::token::variant::TEXT) {
+			blitzllvm::frontend::lexer lexer(file);
+			for (auto token = lexer.next(); token.type != blitzllvm::frontend::token::variant::ENDOFFILE; token = lexer.next()) {
+				if (token.type == blitzllvm::frontend::token::variant::TEXT) {
 					out.mentions[lower(token.text)]++;
 				}
 			}
 			return true;
-		} catch (blitz::error const & ex) {
+		} catch (blitzllvm::frontend::error const & ex) {
 			why = std::string(ex.what()) + " (line " + std::to_string(ex.at().first) + ", column " + std::to_string(ex.at().second) + ")";
 		} catch (std::exception const & ex) {
 			why = ex.what();
@@ -366,11 +366,11 @@ namespace blitz::tidy::engine {
 
 	// What a new variable has before anything is assigned to it.
 	static std::string default_value(ast::declaration const & var) {
-		if (var.type == blitz::types::type::STRING) {
+		if (var.type == blitzllvm::frontend::types::type::STRING) {
 			return "\"\"";
-		} else if (var.type == blitz::types::type::STRUCT) {
+		} else if (var.type == blitzllvm::frontend::types::type::STRUCT) {
 			return "Null";
-		} else if (blitz::types::is_real(var.type)) {
+		} else if (blitzllvm::frontend::types::is_real(var.type)) {
 			return "0.0";
 		}
 		return "0";
@@ -1019,9 +1019,9 @@ blitz::tidy::result blitz::tidy::run(std::string const & text, config const & cf
 			r.note = "not fixed: the limit of " + std::to_string(cfg.max_passes) + " passes was reached";
 			left.reports.push_back(std::move(r));
 		}
-		blitz::forget_source_excerpts();
+		blitzllvm::frontend::forget_source_excerpts();
 		for (auto& r : left.reports) {
-			r.excerpt = blitz::source_excerpt(temp.path(), r.line, r.column, r.length);
+			r.excerpt = blitzllvm::frontend::source_excerpt(temp.path(), r.line, r.column, r.length);
 			res.reports.push_back(std::move(r));
 		}
 		std::sort(res.reports.begin(), res.reports.end(), [](report const & x, report const & y) {

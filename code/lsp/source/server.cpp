@@ -16,6 +16,8 @@
 #include "warnings.hpp"
 
 namespace blitz::lsp {
+	using namespace blitzllvm::frontend;
+
 	namespace server_requests {
 		// BLITZLLVM_LSP_TRACE=1: what the server is doing, on standard error.
 		static void trace(const char* what) {
@@ -132,7 +134,7 @@ namespace blitz::lsp {
 		: _send(std::move(send)),
 		  _userlibs_dir(std::move(userlibs_dir)) {
 		// The commands are the ones the compiler knows, so the editor knows every command that blitzcc compiles.
-		_commands.add(keywords::runtime_functions());
+		_commands.add(blitzllvm::frontend::keywords::runtime_functions());
 		try {
 			if (!help_file.empty()) {
 				std::ifstream in(help_file, std::ios::binary);
@@ -152,8 +154,8 @@ namespace blitz::lsp {
 		}
 		try {
 			if (!_userlibs_dir.empty())
-				_userlibs = keywords::load_userlibs(_userlibs_dir);
-			_commands.add(keywords::userlib_functions(_userlibs));
+				_userlibs = blitzllvm::frontend::keywords::load_userlibs(_userlibs_dir);
+			_commands.add(blitzllvm::frontend::keywords::userlib_functions(_userlibs));
 		} catch (std::exception const &) {
 		}
 		// The parser reads what the editor has open before it reads the disk.
@@ -342,7 +344,7 @@ namespace blitz::lsp {
 		// The folders of the shipped includes (Include "<keys.bb>"): blitz.includeDirectories, then -I and --include-dir of the arguments
 		// of blitzcc, then the one of the installation, the same order as blitzcc.
 		if (!_installed_include_known) {
-			_installed_include_dirs = blitz::parser::default_include_dirs;
+			_installed_include_dirs = blitzllvm::frontend::parser::default_include_dirs;
 			_installed_include_known = true;
 		}
 		if (o["includeDirectories"].is_array() || o["compilerArguments"].is_array()) {
@@ -366,8 +368,8 @@ namespace blitz::lsp {
 			std::vector<std::filesystem::path> dirs = _include_dirs;
 			dirs.insert(dirs.end(), _argument_include_dirs.begin(), _argument_include_dirs.end());
 			dirs.insert(dirs.end(), _installed_include_dirs.begin(), _installed_include_dirs.end());
-			if (dirs != blitz::parser::default_include_dirs) {
-				blitz::parser::default_include_dirs = std::move(dirs);
+			if (dirs != blitzllvm::frontend::parser::default_include_dirs) {
+				blitzllvm::frontend::parser::default_include_dirs = std::move(dirs);
 				for (auto const& [uri, s] : _states)
 					_dirty.insert(uri);
 			}
@@ -539,9 +541,9 @@ namespace blitz::lsp {
 			// The program of the file is the one of the file that includes it, so that the problems of a file are the same whichever
 			// file of the program is open.
 			const std::filesystem::path root = analysis_root(s);
-			blitz::parser parser;
+			blitzllvm::frontend::parser parser;
 			program = parser.parse(root);
-			blitz::compiler compiler;
+			blitzllvm::frontend::compiler compiler;
 			compiler.source = root;
 			compiler.quiet = true;
 			compiler.silent = true;
@@ -591,7 +593,7 @@ namespace blitz::lsp {
 				}
 				s.diagnostics.push_back(std::move(d));
 			}
-		} catch (blitz::error const & ex) {
+		} catch (blitzllvm::frontend::error const & ex) {
 			add_error(ex.file().empty() ? s.path : ex.file(), ex.at().first, ex.at().second, ex.what());
 		} catch (std::exception const & ex) {
 			add_error(s.path, 1, 1, ex.what());
@@ -966,7 +968,7 @@ namespace blitz::lsp {
 		const std::filesystem::path root = std::filesystem::absolute(analysis_root(*s)).parent_path();
 		for (auto const & include : includes) {
 			std::string why;
-			auto target = blitz::parser::find_include(include.name, std::filesystem::absolute(s->path).parent_path(), root, blitz::parser::default_include_dirs, why);
+			auto target = blitzllvm::frontend::parser::find_include(include.name, std::filesystem::absolute(s->path).parent_path(), root, blitzllvm::frontend::parser::default_include_dirs, why);
 			if (target.empty())
 				continue;
 			target = std::filesystem::absolute(target).lexically_normal();
@@ -988,7 +990,7 @@ namespace blitz::lsp {
 			std::replace(typed.begin(), typed.end(), '\\', '/');
 			json items = json::array();
 			std::set<std::string> seen;
-			for (auto const & dir : blitz::parser::default_include_dirs) {
+			for (auto const & dir : blitzllvm::frontend::parser::default_include_dirs) {
 				std::error_code ec;
 				for (std::filesystem::recursive_directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
 					if (!it->is_regular_file(ec) || lower(it->path().extension().string()) != ".bb")
@@ -1059,9 +1061,9 @@ namespace blitz::lsp {
 			items.push(std::move(i));
 		};
 		auto warning_names = [&](auto&& each) {
-			for (auto const & w : blitz::all_warnings())
+			for (auto const & w : blitzllvm::frontend::all_warnings())
 				each(std::string(w.name), std::string(w.description));
-			for (auto const & g : blitz::warning_groups())
+			for (auto const & g : blitzllvm::frontend::warning_groups())
 				each(std::string(g.name), std::string(g.description));
 		};
 		if (open != std::string::npos && colon != std::string::npos && colon > open) {
@@ -1077,7 +1079,7 @@ namespace blitz::lsp {
 			add("encoding utf-8", 14, "The strings of this file are UTF-8.");
 			add("encoding windows-1252", 14, "The strings of this file are Windows-1252, the bytes stay as they are.");
 			add("encoding amiga", 14, "The strings of this file are in the Amiga character set.");
-			for (auto const & f : blitz::compiler::pragma_features()) {
+			for (auto const & f : blitzllvm::frontend::compiler::pragma_features()) {
 				add(f.name, 14, std::string("The program ") + f.description + ".");
 				add(std::string("no-") + f.name, 14, std::string("The program doesn't, like the original."));
 			}
@@ -1125,7 +1127,7 @@ namespace blitz::lsp {
 		};
 		for (auto const * k : server_requests::KEYWORDS)
 			add(k, 14, "");
-		for (auto const & k : keywords::language())
+		for (auto const & k : blitzllvm::frontend::keywords::language())
 			add(k, 14, "");
 		for (auto const& [key, c] : _commands.all())
 			add(c.name, 3, c.signature());

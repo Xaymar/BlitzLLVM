@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
 		// The user libraries are declared in the .decls files, where blitzcc looks for them too.
 		userlibs = blitzllvm::tools::find_userlibs(userlibs);
 		if (!userlibs.empty()) {
-			options.userlibs = blitz::keywords::load_userlibs(userlibs);
+			options.userlibs = blitzllvm::frontend::keywords::load_userlibs(userlibs);
 			options.userlibs_dir = fs::absolute(userlibs).generic_string();
 		}
 		options.source_dir = fs::absolute(input).parent_path().generic_string();

@@ -518,11 +518,11 @@ namespace blitz::runtime_cache {
 		if (const char* env = std::getenv("BLITZLLVM_CACHE_DIR"); env && *env) {
 			return env;
 		}
-		return blitz::user_folders::cache();
+		return blitzllvm::frontend::user_folders::cache();
 	}
 
 	void remove_old_cache(std::filesystem::path const & current) {
-		auto old = blitz::user_folders::old_cache();
+		auto old = blitzllvm::frontend::user_folders::old_cache();
 		std::error_code ec;
 		if (old.empty() || !std::filesystem::is_directory(old, ec) || std::filesystem::equivalent(old, current, ec)) {
 			return;

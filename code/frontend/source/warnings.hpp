@@ -17,7 +17,7 @@
 #include <vector>
 #include "ast/ast.hpp"
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	/** A kind of warning: Its name is used by -W<name> and -Wno-<name>, and it is on from its level (-W1 to -W4) upwards.
 	 * A warning of level 0 is off at every level, and only on with -W<name>, -Werror=<name> or -W<group>. */
 	struct warning_info {
@@ -79,4 +79,4 @@ namespace blitz {
 		bool enabled(std::string const & name) const;
 		bool is_error(std::string const & name) const;
 	};
-} // namespace blitz
+} // namespace blitzllvm::frontend

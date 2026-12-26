@@ -20,11 +20,11 @@
 #include "types.hpp"
 #include "util.hpp"
 
-namespace blitz::compiler_detail {
-	using blitz::types::type;
+namespace blitzllvm::frontend::compiler_detail {
+	using blitzllvm::frontend::types::type;
 
 	inline std::string lower(std::string text) {
-		std::transform(text.cbegin(), text.cend(), text.begin(), blitz::utility::utf8_safe_tolower);
+		std::transform(text.cbegin(), text.cend(), text.begin(), blitzllvm::frontend::utility::utf8_safe_tolower);
 		return text;
 	}
 
@@ -180,8 +180,8 @@ namespace blitz::compiler_detail {
 		return 'v';
 	}
 
-	inline bool is_number(blitz::types::type t) {
-		return blitz::types::is_integer(t) || blitz::types::is_real(t);
+	inline bool is_number(blitzllvm::frontend::types::type t) {
+		return blitzllvm::frontend::types::is_integer(t) || blitzllvm::frontend::types::is_real(t);
 	}
 
 	// The original's code generator labels every part of an expression with the number of registers it needs, and evaluates the part
@@ -216,4 +216,4 @@ namespace blitz::compiler_detail {
 	// True for the functions that turn a value into one of the sized types, such as Int8, Float32, SatInt32, Byte or Double
 	// (name in lower case). See compiler_numeric.cpp.
 	bool is_numeric_conversion(std::string const & key);
-} // namespace blitz::compiler_detail
+} // namespace blitzllvm::frontend::compiler_detail

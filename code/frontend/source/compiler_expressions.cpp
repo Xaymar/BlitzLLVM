@@ -19,13 +19,13 @@
 #include "original_limits.hpp"
 #include "util.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Expressions
 ////////////////////////////////////////////////////////////////////////////////
-blitz::compiler::value blitz::compiler::gen(ast::expression const * expr) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen(ast::expression const * expr) {
 	auto v = gen_node(expr);
 	v.source = expr;
 	if (v.need <= 0) {
@@ -35,7 +35,7 @@ blitz::compiler::value blitz::compiler::gen(ast::expression const * expr) {
 	return v;
 }
 
-blitz::compiler::value blitz::compiler::gen_node(ast::expression const * expr) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_node(ast::expression const * expr) {
 	at here(*this, expr->where);
 	if (auto n = dynamic_cast<ast::literal const *>(expr)) {
 		return gen_literal(n);
@@ -65,7 +65,7 @@ blitz::compiler::value blitz::compiler::gen_node(ast::expression const * expr) {
 	throw err(expr->where, "Unsupported expression.");
 }
 
-void blitz::compiler::warn_lossy_string(ast::literal const * node) {
+void blitzllvm::frontend::compiler::warn_lossy_string(ast::literal const * node) {
 	if (!compatibility || node->lost.empty() || !_lossy_strings.insert(node).second) {
 		return;
 	}
@@ -77,35 +77,35 @@ void blitz::compiler::warn_lossy_string(ast::literal const * node) {
 			continue;
 		}
 		seen.push_back(code);
-		names += (names.empty() ? "" : ", ") + std::string("'") + blitz::utility::utf8_encode(code) + "' (" + blitz::format("U+%04X", unsigned(code)) + ")";
+		names += (names.empty() ? "" : ", ") + std::string("'") + blitzllvm::frontend::utility::utf8_encode(code) + "' (" + blitzllvm::frontend::format("U+%04X", unsigned(code)) + ")";
 	}
 	warn(node->where, "lossy-string-literal", "The string \"" + node->text + "\" has " + ((seen.size() == 1) ? "a character" : "characters") + " that a String can't hold in compatibility mode, which " + ((node->lost.size() == 1) ? "becomes" : "become") + " '?': " + names + ".",
 		 "In compatibility mode a String ($) holds Windows-1252 like in the original, which has Western European letters but no others, nor emoji. Write "
 		 "the text without them, or build without compatibility mode, where a String holds UTF-8.");
 }
 
-blitz::compiler::value blitz::compiler::gen_literal(ast::literal const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_literal(ast::literal const * node) {
 	if (node->clamped) {
 		bool negative = (node->text.size() > 0) && (node->text[0] == '-');
 		warn(node->where, "literal-out-of-range", "The number '" + node->text + "' does not fit into an Int, it is " + std::string(negative ? "-2147483647" : "2147483647") + " instead.", "Write 'i64' or 'ui64' (or 'ui32' where 32 bits are enough, 'i32' for the smallest Int) behind it to keep the number.", {}, std::string());
 	}
 	if (node->suffix != type::UNKNOWN) {
 		// A suffix like `i8` or `h` names the exact type, and the parser has checked that the number fits.
-		if (blitz::types::is_real(node->suffix)) {
+		if (blitzllvm::frontend::types::is_real(node->suffix)) {
 			if (node->suffix == type::FLOAT16) {
 				uint64_t bits = std::bit_cast<uint64_t>(node->f);
 				auto r = tmp();
-				emit(r + " = fptrunc double " + blitz::format("0x%016llX", (unsigned long long)bits) + " to half");
+				emit(r + " = fptrunc double " + blitzllvm::frontend::format("0x%016llX", (unsigned long long)bits) + " to half");
 				return {r, type::FLOAT16};
 			}
 			return constant(node->suffix, node->f);
 		}
 		int64_t value = (node->kind == ast::literal::variant::UNSIGNED_INTEGER) ? int64_t(node->u) : int64_t(node->i);
-		unsigned bits = blitz::types::bits(node->suffix);
+		unsigned bits = blitzllvm::frontend::types::bits(node->suffix);
 		if (bits < 64) {
 			uint64_t mask = (uint64_t(1) << bits) - 1;
 			uint64_t low = uint64_t(value) & mask;
-			value = (blitz::types::is_signed(node->suffix) && (low & (uint64_t(1) << (bits - 1)))) ? int64_t(low | ~mask) : int64_t(low);
+			value = (blitzllvm::frontend::types::is_signed(node->suffix) && (low & (uint64_t(1) << (bits - 1)))) ? int64_t(low | ~mask) : int64_t(low);
 		}
 		return {std::to_string((long long)value), node->suffix};
 	}
@@ -130,7 +130,7 @@ blitz::compiler::value blitz::compiler::gen_literal(ast::literal const * node) {
 	}
 }
 
-blitz::compiler::value blitz::compiler::gen_reference(ast::reference const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_reference(ast::reference const * node) {
 	if (auto var = find(node->name)) {
 		if (var->dims || var->count) {
 			throw err(node->where, "'" + node->name + "' is an array, it needs an index.");
@@ -144,7 +144,7 @@ blitz::compiler::value blitz::compiler::gen_reference(ast::reference const * nod
 			return aggregate;
 		}
 		auto r = tmp();
-		emit(r + " = load " + blitz::types::to_llvm(var->type) + ", ptr " + var->pointer);
+		emit(r + " = load " + blitzllvm::frontend::types::to_llvm(var->type) + ", ptr " + var->pointer);
 		return {r, var->type, var->sname};
 	}
 
@@ -168,7 +168,7 @@ blitz::compiler::value blitz::compiler::gen_reference(ast::reference const * nod
 	return gen_reference(node);
 }
 
-blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool& handled) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_builtin(ast::call const * node, bool& handled) {
 	handled = true;
 	auto key = lower(node->name);
 	auto args = node->arguments.size();
@@ -179,20 +179,20 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 		}
 	};
 
-	if (auto handle = typed_handles ? blitz::types::handle_name(key) : std::string(); !handle.empty()) {
+	if (auto handle = typed_handles ? blitzllvm::frontend::types::handle_name(key) : std::string(); !handle.empty()) {
 		// The checked conversion of typed handles (modern): MeshEntity(e) gives e as a MeshEntity, or Null if it is no mesh. The one
 		// way down the tree of handle types, decided at run time where what the entity is was only known then (LoadAnimMesh, GetChild).
 		need(1, 1);
-		auto parent = blitz::types::handle_parent(handle);
-		auto numbers = blitz::types::handle_numbers(handle);
+		auto parent = blitzllvm::frontend::types::handle_parent(handle);
+		auto numbers = blitzllvm::frontend::types::handle_numbers(handle);
 		if (parent.empty() || numbers.empty() || (parent.find(',') != std::string::npos)) {
-			throw err(node->where, "There is no conversion to " + blitz::types::a_handle(handle) + ": only the kinds of entities can be checked for (MeshEntity(e), CameraEntity(e), ...).");
+			throw err(node->where, "There is no conversion to " + blitzllvm::frontend::types::a_handle(handle) + ": only the kinds of entities can be checked for (MeshEntity(e), CameraEntity(e), ...).");
 		}
 		auto given = gen(node->arguments[0].get());
-		if ((given.type != type::HANDLE) || !blitz::types::handles_related(handle, given.sname)) {
-			throw err(node->arguments[0]->where, "'" + handle + "' converts " + blitz::types::a_handle(parent) + ", not " + describe_type(given.type, given.sname) + ".");
+		if ((given.type != type::HANDLE) || !blitzllvm::frontend::types::handles_related(handle, given.sname)) {
+			throw err(node->arguments[0]->where, "'" + handle + "' converts " + blitzllvm::frontend::types::a_handle(parent) + ", not " + describe_type(given.type, given.sname) + ".");
 		}
-		if (blitz::types::handle_accepts(handle, given.sname)) {
+		if (blitzllvm::frontend::types::handle_accepts(handle, given.sname)) {
 			given.sname = lower(handle); // Already one: nothing to check.
 			return given;
 		}
@@ -233,12 +233,12 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 		auto v = gen(node->arguments[0].get());
 		auto t = common_type(v.type, v.type, node->where);
 		v = convert(v, t, node->where, false);
-		auto llvm = blitz::types::to_llvm(t);
-		bool real = blitz::types::is_real(t);
+		auto llvm = blitzllvm::frontend::types::to_llvm(t);
+		bool real = blitzllvm::frontend::types::is_real(t);
 		auto zero_v = zero(t);
 		auto one = constant(t, 1);
 		auto minus_one = constant(t, -1);
-		if (!real && !blitz::types::is_signed(t)) {
+		if (!real && !blitzllvm::frontend::types::is_signed(t)) {
 			// An unsigned number is never below 0: it is its own absolute value, and its sign is 0 or 1.
 			if (key == "abs") {
 				return v;
@@ -277,7 +277,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 			next = convert(next, t, node->where, false);
 			auto pick = compare((key == "min") ? ast::binary::op::LESS : ast::binary::op::GREATER, acc, next, node->where);
 			auto r = tmp();
-			auto llvm = blitz::types::to_llvm(t);
+			auto llvm = blitzllvm::frontend::types::to_llvm(t);
 			emit(r + " = select i1 " + pick + ", " + llvm + " " + acc.repr + ", " + llvm + " " + next.repr);
 			acc = {r, t};
 		}
@@ -303,7 +303,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 				auto to = operands[2].v.type;
 				if ((from == type::FLOAT64) || (to == type::FLOAT64)) {
 					want = type::FLOAT64;
-				} else if (blitz::types::is_real(from) || blitz::types::is_real(to)) {
+				} else if (blitzllvm::frontend::types::is_real(from) || blitzllvm::frontend::types::is_real(to)) {
 					want = type::FLOAT32;
 				} else {
 					want = type::INT32;
@@ -322,7 +322,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 			symbol = "bb_random_double";
 			break;
 		default:
-			throw err(node->where, "SampleRandom gives an Int (%), a Float (#) or a Double (:Double), not a " + blitz::types::display(want) + ".");
+			throw err(node->where, "SampleRandom gives an Int (%), a Float (#) or a Double (:Double), not a " + blitzllvm::frontend::types::display(want) + ".");
 		}
 		if ((want == type::INT32) && (args == 1)) {
 			throw err(node->where, "SampleRandom of an Int needs the bounds, such as SampleRandom(random, 1, 6).");
@@ -391,7 +391,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 				}
 				auto wanted = builtin_type(entry->params[idx + offset]);
 				if (addr.type != wanted) {
-					throw err(arg->where, describe + " has to be given a variable of type " + blitz::types::display(wanted) + ", not " + blitz::types::display(addr.type) + ".");
+					throw err(arg->where, describe + " has to be given a variable of type " + blitzllvm::frontend::types::display(wanted) + ", not " + blitzllvm::frontend::types::display(addr.type) + ".");
 				}
 				o.v = value{addr.pointer, type::STRUCT};
 				o.v.need = addr.need;
@@ -459,12 +459,12 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 				start = (end == std::string::npos) ? handle.size() + 1 : end + 1;
 			}
 			bool fits = (v.type == type::HANDLE) && std::any_of(accepted.begin(), accepted.end(), [&](std::string const & a) {
-							return blitz::types::handle_accepts(a, v.sname);
+							return blitzllvm::frontend::types::handle_accepts(a, v.sname);
 						});
 			if (!is_null && !fits) {
 				std::string wanted;
 				for (size_t a = 0; a < accepted.size(); a++) {
-					wanted += (a ? " or " : "") + blitz::types::a_handle(accepted[a]);
+					wanted += (a ? " or " : "") + blitzllvm::frontend::types::a_handle(accepted[a]);
 				}
 				std::string names = entry->names;
 				std::string name;
@@ -549,7 +549,7 @@ blitz::compiler::value blitz::compiler::gen_builtin(ast::call const * node, bool
 }
 
 // The value of a flag or mode parameter limited to what the original knew (original_limits.hpp); other values are given back as they are.
-blitz::compiler::value blitz::compiler::limit_to_original(std::string const & command, size_t index, value v) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::limit_to_original(std::string const & command, size_t index, value v) {
 	auto const * l = find_original_limit(command, index);
 	if (!l) {
 		return v;
@@ -578,7 +578,7 @@ blitz::compiler::value blitz::compiler::limit_to_original(std::string const & co
 	return v;
 }
 
-blitz::keywords::user_function const * blitz::compiler::find_userlib(std::string const & key) const {
+blitzllvm::frontend::keywords::user_function const * blitzllvm::frontend::compiler::find_userlib(std::string const & key) const {
 	for (auto const & fn : userlibs) {
 		if (lower(fn.name) == key) {
 			return &fn;
@@ -589,14 +589,14 @@ blitz::keywords::user_function const * blitz::compiler::find_userlib(std::string
 
 // A function that a .decls file declares, called with the C calling convention. Strings are passed as C strings, banks as the
 // address of their memory and objects as the address of the object. A returned string is copied, as the library may reuse it.
-blitz::compiler::value blitz::compiler::gen_userlib(ast::call const * node, bool& handled) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_userlib(ast::call const * node, bool& handled) {
 	auto entry = find_userlib(lower(node->name));
 	handled = (entry != nullptr);
 	if (!entry) {
 		return {};
 	}
 	if ((node->type != type::UNKNOWN) && (entry->ret != type::UNKNOWN) && (node->type != entry->ret)) {
-		throw err(node->where, "Type mismatch: '" + node->name + "' is used as '" + blitz::types::to_string(node->type) + "', but was defined as '" + blitz::types::to_string(entry->ret) + "'.");
+		throw err(node->where, "Type mismatch: '" + node->name + "' is used as '" + blitzllvm::frontend::types::to_string(node->type) + "', but was defined as '" + blitzllvm::frontend::types::to_string(entry->ret) + "'.");
 	}
 	auto args = node->arguments.size();
 	if (args != entry->params.size()) {
@@ -656,20 +656,20 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const * node, bool
 
 	// Whole numbers smaller than 32 bits are extended by the caller, as the C calling convention has it.
 	auto extension = [](type t) -> std::string {
-		if (blitz::types::is_integer(t) && (blitz::types::bits(t) < 32)) {
-			return blitz::types::is_signed(t) ? " signext" : " zeroext";
+		if (blitzllvm::frontend::types::is_integer(t) && (blitzllvm::frontend::types::bits(t) < 32)) {
+			return blitzllvm::frontend::types::is_signed(t) ? " signext" : " zeroext";
 		}
 		return "";
 	};
 	std::string params;
 	std::string list;
 	for (size_t idx = 0; idx < values.size(); idx++) {
-		auto llvm_type = blitz::types::to_llvm(values[idx].type);
+		auto llvm_type = blitzllvm::frontend::types::to_llvm(values[idx].type);
 		params += (idx ? ", " : "") + llvm_type;
 		list += (idx ? ", " : "") + llvm_type + extension(values[idx].type) + " " + values[idx].repr;
 	}
 	auto ret = entry->ret;
-	auto llvm_ret = blitz::types::to_llvm(ret);
+	auto llvm_ret = blitzllvm::frontend::types::to_llvm(ret);
 	if (ret == type::UNKNOWN) {
 		emit("call void (" + params + ") " + symbol.repr + "(" + list + ")");
 		value none{"", type::UNKNOWN};
@@ -692,7 +692,7 @@ blitz::compiler::value blitz::compiler::gen_userlib(ast::call const * node, bool
 }
 
 // The variable, array element or field that an Out or InOut parameter writes to.
-blitz::compiler::address blitz::compiler::gen_reference_argument(ast::call const * node, size_t idx, ast::parameter const & param, ast::function const & fn) {
+blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::gen_reference_argument(ast::call const * node, size_t idx, ast::parameter const & param, ast::function const & fn) {
 	auto const * arg = node->arguments[idx].get();
 	auto keyword = (param.mode == ast::direction::OUT) ? std::string("Out") : std::string("InOut");
 	auto describe = keyword + " parameter '" + param.name + "' of '" + fn.name + "'";
@@ -712,7 +712,7 @@ blitz::compiler::address blitz::compiler::gen_reference_argument(ast::call const
 	}
 	if ((addr.type != param.type) || ((param.type == type::STRUCT) && (addr.sname != lower(param.struct_name)))) {
 		auto name = [](type t, std::string const & sname) {
-			return (t == type::STRUCT) ? "object of type '" + sname + "'" : blitz::types::display(t);
+			return (t == type::STRUCT) ? "object of type '" + sname + "'" : blitzllvm::frontend::types::display(t);
 		};
 		throw err(arg->where, describe + " has to be given a variable of type " + name(param.type, lower(param.struct_name)) + ", not " + name(addr.type, addr.sname) + ".");
 	}
@@ -726,7 +726,7 @@ blitz::compiler::address blitz::compiler::gen_reference_argument(ast::call const
 	return addr;
 }
 
-blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_call(ast::call const * node) {
 	auto key = lower(node->name);
 	if (find_dim(key)) {
 		auto addr = gen_dim_address(node);
@@ -746,12 +746,12 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
 			static const std::set<std::string> compiler_extensions = {
 				"byte", "ubyte", "short", "ushort", "uint", "long", "ulong", "half", "double", "single", "satbyte", "satubyte", "satshort", "satushort", "satint", "satuint", "satlong", "satulong", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float16", "float32", "float64", "satint8", "satuint8", "satint16", "satuint16", "satint32", "satuint32", "satint64", "satuint64", "popcount", "leadingzeros", "trailingzeros", "rotl", "rotr", "byteswap", "samplerandom",
 			};
-			if (compiler_extensions.count(key) || blitz::types::from_shape_name(node->name, made, made_shape)) {
+			if (compiler_extensions.count(key) || blitzllvm::frontend::types::from_shape_name(node->name, made, made_shape)) {
 				throw err(node->where, "'" + node->name + "' is a BlitzLLVM extension, the original " + (blitzplus ? "BlitzPlus" : "Blitz3D") + " doesn't have it (compatibility mode).");
 			}
 		}
 		warn_short_conversion(node);
-		if (blitz::types::from_shape_name(node->name, made, made_shape)) {
+		if (blitzllvm::frontend::types::from_shape_name(node->name, made, made_shape)) {
 			return gen_construct(node, made, made_shape);
 		}
 		bool handled;
@@ -828,7 +828,7 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
 			auto const & where_arg = (idx < node->arguments.size()) ? node->arguments[idx]->where : param.where;
 			auto const * covers = (idx < node->arguments.size()) ? &node->arguments[idx]->covers : nullptr;
 			if (operands[idx].v.shape != param.shape) {
-				throw err(where_arg, "Parameter '" + param.name + "' of '" + fn.name + "' is a " + shape_name(param.type, param.shape) + ", not " + (operands[idx].v.shape.empty() ? blitz::types::display(operands[idx].v.type) : shape_name(operands[idx].v.type, operands[idx].v.shape)) + ".");
+				throw err(where_arg, "Parameter '" + param.name + "' of '" + fn.name + "' is a " + shape_name(param.type, param.shape) + ", not " + (operands[idx].v.shape.empty() ? blitzllvm::frontend::types::display(operands[idx].v.type) : shape_name(operands[idx].v.type, operands[idx].v.shape)) + ".");
 			}
 			v = convert_aggregate(operands[idx].v, param.type, where_arg, covers);
 			list += (idx ? ", " : "") + std::string("ptr ") + v.repr;
@@ -839,7 +839,7 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
 		} else {
 			v = convert(operands[idx].v, param.type, param.where, true, param.struct_name);
 		}
-		list += (idx ? ", " : "") + blitz::types::to_llvm(param.type) + " " + v.repr;
+		list += (idx ? ", " : "") + blitzllvm::frontend::types::to_llvm(param.type) + " " + v.repr;
 	}
 
 	auto ret = fn.type;
@@ -860,7 +860,7 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
 		return none;
 	}
 	auto r = tmp();
-	emit(r + " = call " + blitz::types::to_llvm(ret) + " " + it->second.symbol + "(" + list + ")");
+	emit(r + " = call " + blitzllvm::frontend::types::to_llvm(ret) + " " + it->second.symbol + "(" + list + ")");
 	mark_source_location(_marked_location);
 	if (ret == type::STRING) {
 		_string_temps++; // The function returns it as a temporary of this statement.
@@ -871,8 +871,8 @@ blitz::compiler::value blitz::compiler::gen_call(ast::call const * node) {
 	return result;
 }
 
-blitz::compiler::value blitz::compiler::gen_unary(ast::unary const * node) {
-	namespace t = blitz::types;
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_unary(ast::unary const * node) {
+	namespace t = blitzllvm::frontend::types;
 	auto v = gen(node->operand.get());
 
 	if ((node->kind == ast::unary::op::NOT) && v.shape.empty()) {
@@ -881,7 +881,7 @@ blitz::compiler::value blitz::compiler::gen_unary(ast::unary const * node) {
 			return from_bool(compare(ast::binary::op::EQUAL, v, {"0", type::INT32}, node->where));
 		}
 		std::string cond;
-		if (blitz::types::is_real(v.type)) {
+		if (blitzllvm::frontend::types::is_real(v.type)) {
 			// Not x is x = 0 in Blitz, which compares a real with 0 as a real.
 			cond = tmp();
 			emit(cond + " = fcmp une " + t::to_llvm(v.type) + " " + v.repr + ", 0.0");
@@ -904,8 +904,8 @@ blitz::compiler::value blitz::compiler::gen_unary(ast::unary const * node) {
 	return gen_unary_values(node, v);
 }
 
-blitz::compiler::value blitz::compiler::gen_unary_values(ast::unary const * node, value v) {
-	namespace t = blitz::types;
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_unary_values(ast::unary const * node, value v) {
+	namespace t = blitzllvm::frontend::types;
 	if (!is_number(v.type)) {
 		throw err(node->where, "Operation requires a number.");
 	}
@@ -934,7 +934,7 @@ blitz::compiler::value blitz::compiler::gen_unary_values(ast::unary const * node
 }
 
 // Returns an i1 operand.
-std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs, ast::location const & where) {
+std::string blitzllvm::frontend::compiler::compare(ast::binary::op kind, value lhs, value rhs, ast::location const & where) {
 	using op = ast::binary::op;
 	std::string pred_s;
 	std::string pred_u;
@@ -976,8 +976,8 @@ std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs,
 		if ((lhs.type != type::HANDLE) || (rhs.type != type::HANDLE)) {
 			throw err(where, "A handle can only be compared with a handle of its kind or with Null, not with " + describe_type((lhs.type == type::HANDLE) ? rhs.type : lhs.type, (lhs.type == type::HANDLE) ? rhs.sname : lhs.sname) + ".");
 		}
-		if (!blitz::types::handles_related(lhs.sname, rhs.sname)) {
-			throw err(where, "Type mismatch: " + blitz::types::a_handle(lhs.sname) + " can't be compared with " + blitz::types::a_handle(rhs.sname) + ".");
+		if (!blitzllvm::frontend::types::handles_related(lhs.sname, rhs.sname)) {
+			throw err(where, "Type mismatch: " + blitzllvm::frontend::types::a_handle(lhs.sname) + " can't be compared with " + blitzllvm::frontend::types::a_handle(rhs.sname) + ".");
 		}
 		if ((kind != op::EQUAL) && (kind != op::NOT_EQUAL)) {
 			throw err(where, "Handles can only be checked for being equal or not.");
@@ -1009,17 +1009,17 @@ std::string blitz::compiler::compare(ast::binary::op kind, value lhs, value rhs,
 	auto t = common_type(lhs.type, rhs.type, where);
 	auto a = convert(lhs, t, where, false);
 	auto b = convert(rhs, t, where, false);
-	if (blitz::types::is_real(t)) {
-		emit(r + " = fcmp " + (fast_math.empty() ? std::string() : fast_math + " ") + pred_f + " " + blitz::types::to_llvm(t) + " " + a.repr + ", " + b.repr);
+	if (blitzllvm::frontend::types::is_real(t)) {
+		emit(r + " = fcmp " + (fast_math.empty() ? std::string() : fast_math + " ") + pred_f + " " + blitzllvm::frontend::types::to_llvm(t) + " " + a.repr + ", " + b.repr);
 	} else {
-		emit(r + " = icmp " + (blitz::types::is_signed(t) ? pred_s : pred_u) + " " + blitz::types::to_llvm(t) + " " + a.repr + ", " + b.repr);
+		emit(r + " = icmp " + (blitzllvm::frontend::types::is_signed(t) ? pred_s : pred_u) + " " + blitzllvm::frontend::types::to_llvm(t) + " " + a.repr + ", " + b.repr);
 	}
 	return r;
 }
 
-blitz::compiler::value blitz::compiler::gen_binary(ast::binary const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_binary(ast::binary const * node) {
 	using op = ast::binary::op;
-	namespace t = blitz::types;
+	namespace t = blitzllvm::frontend::types;
 
 	auto l = capture(node->lhs.get());
 	auto r = capture(node->rhs.get());
@@ -1033,9 +1033,9 @@ blitz::compiler::value blitz::compiler::gen_binary(ast::binary const * node) {
 	return result;
 }
 
-blitz::compiler::value blitz::compiler::gen_binary_values(ast::binary const * node, value lhs, value rhs) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_binary_values(ast::binary const * node, value lhs, value rhs) {
 	using op = ast::binary::op;
-	namespace t = blitz::types;
+	namespace t = blitzllvm::frontend::types;
 
 	if ((lhs.type == type::UNKNOWN) || (rhs.type == type::UNKNOWN)) {
 		throw err(node->where, "Expression does not return a value.");

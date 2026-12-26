@@ -154,8 +154,8 @@ namespace blitz::lsp::program {
 		);
 
 		// Include "<keys.bb>" finds the files of the installation, like blitzcc does.
-		if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
-			blitz::parser::default_include_dirs.push_back(installed);
+		if (auto installed = blitzllvm::frontend::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
+			blitzllvm::frontend::parser::default_include_dirs.push_back(installed);
 		}
 		trace("server ready");
 		input in;
@@ -197,5 +197,5 @@ namespace blitz::lsp::program {
 using namespace blitz::lsp::program;
 
 int main(int argc, char** argv) {
-	return blitz::run_with_large_stack(lsp_main, argc, argv);
+	return blitzllvm::frontend::run_with_large_stack(lsp_main, argc, argv);
 }

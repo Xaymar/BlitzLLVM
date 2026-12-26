@@ -11,7 +11,7 @@
 #include <iterator>
 #include "util.hpp"
 
-std::string blitz::token::to_string() const {
+std::string blitzllvm::frontend::token::to_string() const {
 	std::string name;
 	switch (type) {
 	case variant::UNKNOWN:
@@ -53,35 +53,35 @@ std::string blitz::token::to_string() const {
 	}
 
 	if (type == variant::NEWLINE || type == variant::CONTROL) {
-		return blitz::format("%s(%llu@%llu, %d)", name.c_str(), location.first, location.second, text[0]);
+		return blitzllvm::frontend::format("%s(%llu@%llu, %d)", name.c_str(), location.first, location.second, text[0]);
 	} else {
-		return blitz::format("%s(%llu@%llu, %s)", name.c_str(), location.first, location.second, text.c_str());
+		return blitzllvm::frontend::format("%s(%llu@%llu, %s)", name.c_str(), location.first, location.second, text.c_str());
 	}
 }
 
-bool blitz::token::operator==(variant rhs) const {
+bool blitzllvm::frontend::token::operator==(variant rhs) const {
 	return type == rhs;
 }
 
-bool blitz::token::operator==(std::string const & rhs) const {
+bool blitzllvm::frontend::token::operator==(std::string const & rhs) const {
 	return text == rhs;
 }
 
-blitz::lexer::~lexer() {}
+blitzllvm::frontend::lexer::~lexer() {}
 
 static std::function<bool(std::filesystem::path const &, std::string&)> source_override;
 
-void blitz::lexer::set_source_override(std::function<bool(std::filesystem::path const &, std::string&)> provider) {
+void blitzllvm::frontend::lexer::set_source_override(std::function<bool(std::filesystem::path const &, std::string&)> provider) {
 	source_override = std::move(provider);
 }
 
-static blitz::source_encoding default_encoding = blitz::source_encoding::automatic;
+static blitzllvm::frontend::source_encoding default_encoding = blitzllvm::frontend::source_encoding::automatic;
 
-void blitz::lexer::set_default_encoding(source_encoding encoding) {
+void blitzllvm::frontend::lexer::set_default_encoding(source_encoding encoding) {
 	default_encoding = encoding;
 }
 
-bool blitz::parse_source_encoding(std::string_view name, source_encoding& out) {
+bool blitzllvm::frontend::parse_source_encoding(std::string_view name, source_encoding& out) {
 	std::string lowered(name);
 	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) {
 		return char(std::tolower(c));
@@ -100,7 +100,7 @@ bool blitz::parse_source_encoding(std::string_view name, source_encoding& out) {
 	return true;
 }
 
-blitz::lexer::lexer(std::filesystem::path file)
+blitzllvm::frontend::lexer::lexer(std::filesystem::path file)
 	: _file(file),
 	  _data(),
 	  _offset(0),
@@ -112,7 +112,7 @@ blitz::lexer::lexer(std::filesystem::path file)
 	if (!(source_override && source_override(_file, _data))) {
 		std::ifstream stream(_file, std::ios_base::binary);
 		if (!stream.good()) {
-			throw std::runtime_error(blitz::format("Reading file '%s' failed.", file.generic_string().c_str()));
+			throw std::runtime_error(blitzllvm::frontend::format("Reading file '%s' failed.", file.generic_string().c_str()));
 		}
 		_data.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 	}
@@ -124,34 +124,34 @@ blitz::lexer::lexer(std::filesystem::path file)
 	} else {
 		// Without a byte order mark the bytes decide: Windows-1252 text beyond ASCII is almost never valid UTF-8 (`ä` is a
 		// lone 0xE4), while UTF-8 always is. ASCII is both, and stays as it is.
-		_utf8 = blitz::utility::is_utf8(_data) && !blitz::utility::is_ascii(_data);
+		_utf8 = blitzllvm::frontend::utility::is_utf8(_data) && !blitzllvm::frontend::utility::is_ascii(_data);
 	}
 
-	_next = _current = blitz::token{
+	_next = _current = blitzllvm::frontend::token{
 		.location = {0, 0},
 		.text = "",
 		.type = token::variant::NONE,
 	};
 }
 
-blitz::lexer::state blitz::lexer::save_state() {
+blitzllvm::frontend::lexer::state blitzllvm::frontend::lexer::save_state() {
 	return state{_offset, _location, _current, _next};
 }
 
-void blitz::lexer::load_state(blitz::lexer::state state) {
+void blitzllvm::frontend::lexer::load_state(blitzllvm::frontend::lexer::state state) {
 	_offset = state.offset;
 	_location = state.location;
 	_current = state.current;
 	_next = state.next;
 }
 
-blitz::token blitz::lexer::current() {
+blitzllvm::frontend::token blitzllvm::frontend::lexer::current() {
 	return _current;
 }
 
-blitz::token blitz::lexer::next() {
+blitzllvm::frontend::token blitzllvm::frontend::lexer::next() {
 	_current = peek();
-	_next = blitz::token{
+	_next = blitzllvm::frontend::token{
 		.location = {0, 0},
 		.text = "",
 		.type = token::variant::NONE,
@@ -159,22 +159,22 @@ blitz::token blitz::lexer::next() {
 	return _current;
 }
 
-blitz::token blitz::lexer::peek() {
-	if (_next.type == blitz::token::variant::NONE) {
+blitzllvm::frontend::token blitzllvm::frontend::lexer::peek() {
+	if (_next.type == blitzllvm::frontend::token::variant::NONE) {
 		_next = scan();
 	}
 	return _next;
 }
 
-std::filesystem::path blitz::lexer::file() {
+std::filesystem::path blitzllvm::frontend::lexer::file() {
 	return std::filesystem::path(_file);
 }
 
-void blitz::lexer::set_encoding(source_encoding encoding) {
+void blitzllvm::frontend::lexer::set_encoding(source_encoding encoding) {
 	_encoding = encoding;
 }
 
-bool blitz::lexer::utf8() const {
+bool blitzllvm::frontend::lexer::utf8() const {
 	switch (_encoding) {
 	case source_encoding::utf8:
 	case source_encoding::amiga: // Its strings are turned into UTF-8.
@@ -186,7 +186,7 @@ bool blitz::lexer::utf8() const {
 	}
 }
 
-blitz::token blitz::lexer::scan() {
+blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 	auto at = [&](size_t off = 0) -> int {
 		return (_offset + off < _data.size()) ? (unsigned char)_data[_offset + off] : EOF;
 	};
@@ -208,17 +208,17 @@ blitz::token blitz::lexer::scan() {
 	};
 
 	// Skip white space, which carries no meaning.
-	while (blitz::utility::is_white_space(at())) {
+	while (blitzllvm::frontend::utility::is_white_space(at())) {
 		advance();
 	}
 
-	blitz::token token{.location = _location, .text = "", .type = blitz::token::variant::UNKNOWN};
+	blitzllvm::frontend::token token{.location = _location, .text = "", .type = blitzllvm::frontend::token::variant::UNKNOWN};
 	int chr = at();
 
 	if (chr == EOF) {
-		token.type = blitz::token::variant::ENDOFFILE;
+		token.type = blitzllvm::frontend::token::variant::ENDOFFILE;
 	} else if ((chr == '\r') || (chr == '\n')) {
-		token.type = blitz::token::variant::NEWLINE;
+		token.type = blitzllvm::frontend::token::variant::NEWLINE;
 		token.text = "\n";
 		_offset++;
 		if ((chr == '\r') && (at() == '\n')) {
@@ -228,7 +228,7 @@ blitz::token blitz::lexer::scan() {
 		_location.second = 1;
 	} else if (chr == ';') {
 		// A comment, which ends at the next new line.
-		token.type = blitz::token::variant::COMMENT;
+		token.type = blitzllvm::frontend::token::variant::COMMENT;
 		advance();
 		size_t start = _offset;
 		while ((at() != EOF) && (at() != '\r') && (at() != '\n')) {
@@ -237,12 +237,12 @@ blitz::token blitz::lexer::scan() {
 		token.text = _data.substr(start, _offset - start);
 	} else if (chr == ':') {
 		// Command separator, allows code writers to pretend it's all one line!
-		token.type = blitz::token::variant::SEPARATOR;
+		token.type = blitzllvm::frontend::token::variant::SEPARATOR;
 		token.text = ":";
 		advance();
 	} else if (is_digit(chr) || ((chr == '.') && is_digit(at(1)))) {
 		// Integer or Real
-		token.type = blitz::token::variant::INTEGER;
+		token.type = blitzllvm::frontend::token::variant::INTEGER;
 		size_t start = _offset;
 		if ((chr == '0') && ((at(1) == 'x') || (at(1) == 'X'))) {
 			advance(2);
@@ -260,7 +260,7 @@ blitz::token blitz::lexer::scan() {
 			}
 			// `1.5`, and also `1.` which is a Real too, as long as nothing that could be a name follows.
 			if ((at() == '.') && (is_digit(at(1)) || !is_ident_start(at(1)))) {
-				token.type = blitz::token::variant::REAL;
+				token.type = blitzllvm::frontend::token::variant::REAL;
 				advance();
 				while (is_digit(at())) {
 					advance();
@@ -269,7 +269,7 @@ blitz::token blitz::lexer::scan() {
 		}
 		// A suffix that says the exact type: u, i8..i64 and ui8..ui64 for whole numbers, and .h, .f, .d, .fp16, .fp32 and .fp64 for reals (with a
 		// dot, as f and d are digits in a 0x number). It has to end the number (`1foo` stays a number and a name), and `1.h` is a Half with the value 1, and a number with a decimal point (`2.5h`) may leave the dot out.
-		bool whole = (token.type == blitz::token::variant::INTEGER);
+		bool whole = (token.type == blitzllvm::frontend::token::variant::INTEGER);
 		static const char* const suffixes[] = {"ui64", "ui32", "ui16", "ui8", "i64", "i32", "i16", "i8", "u", ".fp64", ".fp32", ".fp16", ".h", ".f", ".d", "fp64", "fp32", "fp16", "h", "f", "d"};
 		for (auto const * suffix : suffixes) {
 			bool is_real = (suffix[0] == '.') || (strchr("fhd", suffix[0]) != nullptr);
@@ -291,7 +291,7 @@ blitz::token blitz::lexer::scan() {
 		}
 		token.text = _data.substr(start, _offset - start); // A name can follow right away, like in `Case 1Foo()`.
 	} else if (is_ident_start(chr)) {
-		token.type = blitz::token::variant::TEXT;
+		token.type = blitzllvm::frontend::token::variant::TEXT;
 		size_t start = _offset;
 		while (is_ident(at())) {
 			advance();
@@ -306,14 +306,14 @@ blitz::token blitz::lexer::scan() {
 		while (hex ? is_hex(at()) : ((at() == '0') || (at() == '1'))) {
 			advance();
 		}
-		token.type = blitz::token::variant::INTEGER;
+		token.type = blitzllvm::frontend::token::variant::INTEGER;
 		token.text = std::string(hex ? "$" : "%") + _data.substr(start, _offset - start); // Kept apart from 0x and 0b, as these wrap around instead of becoming unsigned.
 		if (hex && (at() == '$')) {
 			advance(); // A stray type character behind the number, which Blitz allows.
 		}
 	} else if (chr == '"') {
 		// Strings have no escape sequences in Blitz; a string ends at the next quote.
-		token.type = blitz::token::variant::STRING;
+		token.type = blitzllvm::frontend::token::variant::STRING;
 		token.utf8 = utf8(); // The parser turns it into Windows-1252, the text of a String.
 		advance();
 		size_t start = _offset;
@@ -322,17 +322,17 @@ blitz::token blitz::lexer::scan() {
 		}
 		token.text = _data.substr(start, _offset - start);
 		if (_encoding == source_encoding::amiga) {
-			token.text = blitz::utility::amiga_to_utf8(token.text); // Through UTF-8, so the parser warns about what Windows-1252 lacks.
+			token.text = blitzllvm::frontend::utility::amiga_to_utf8(token.text); // Through UTF-8, so the parser warns about what Windows-1252 lacks.
 		}
 		if (at() == '"') {
 			advance();
 		} // Blitz lets a string end with the line, so a missing closing quote is fine.
 	} else if (chr < 32) {
-		token.type = blitz::token::variant::CONTROL;
+		token.type = blitzllvm::frontend::token::variant::CONTROL;
 		token.text = std::string(1, char(chr));
 		advance();
-	} else if (blitz::utility::is_symbol(chr)) {
-		token.type = blitz::token::variant::SYMBOL;
+	} else if (blitzllvm::frontend::utility::is_symbol(chr)) {
+		token.type = blitzllvm::frontend::token::variant::SYMBOL;
 		int nxt = at(1);
 		if (((chr == '=') && ((nxt == '>') || (nxt == '<'))) || ((chr == '>') && (nxt == '<'))) {
 			// `=>`, `=<` and `><` are other ways to write `>=`, `<=` and `<>`.
@@ -347,7 +347,7 @@ blitz::token blitz::lexer::scan() {
 			advance();
 		}
 	} else {
-		throw blitz::error(_file, _location, _location, blitz::format("Unexpected character '%c' (0x%02x).", (chr >= 32 && chr < 127) ? char(chr) : '?', chr));
+		throw blitzllvm::frontend::error(_file, _location, _location, blitzllvm::frontend::format("Unexpected character '%c' (0x%02x).", (chr >= 32 && chr < 127) ? char(chr) : '?', chr));
 	}
 	return token;
 }

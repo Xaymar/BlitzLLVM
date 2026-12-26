@@ -19,9 +19,9 @@
 #include <string>
 #include "util.hpp"
 
-namespace blitz::parser_detail {
+namespace blitzllvm::frontend::parser_detail {
 	inline std::string lower(std::string text) {
-		std::transform(text.cbegin(), text.cend(), text.begin(), blitz::utility::utf8_safe_tolower);
+		std::transform(text.cbegin(), text.cend(), text.begin(), blitzllvm::frontend::utility::utf8_safe_tolower);
 		return text;
 	}
 
@@ -59,4 +59,4 @@ namespace blitz::parser_detail {
 
 	// Things that exist in Blitz, but that we do not (yet) know how to compile.
 	inline const std::set<std::string> unsupported = {};
-} // namespace blitz::parser_detail
+} // namespace blitzllvm::frontend::parser_detail

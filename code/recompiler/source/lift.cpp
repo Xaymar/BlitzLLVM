@@ -20,6 +20,7 @@
 
 namespace blitz::recompiler {
 	namespace lifting {
+		using namespace blitzllvm::frontend;
 		using namespace x86;
 
 		static constexpr uint32_t IMG = 0x10000; // BB32_IMAGE_BASE of the runtime
@@ -326,7 +327,7 @@ namespace blitz::recompiler {
 			void read_libs();
 			void tag_userlibs(function& f);
 			callee userlib_callee(std::string const & slot);
-			std::string thunk_userlib(blitz::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name);
+			std::string thunk_userlib(blitzllvm::frontend::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name);
 			void fp_analysis();
 			std::string thunk_support(support_fn const & s, std::string const & name);
 			std::string thunk_command(command const & c, declaration const & d, std::string const & name);
@@ -925,7 +926,7 @@ namespace blitz::recompiler {
 				auto d = r.rfind('.');
 				return d == std::string::npos ? r : r.substr(0, d);
 			};
-			blitz::keywords::user_function const * found = nullptr;
+			blitzllvm::frontend::keywords::user_function const * found = nullptr;
 			for (auto const & fn : opt.userlibs) {
 				if (stem(fn.lib) != stem(lib)) {
 					continue;
@@ -944,7 +945,7 @@ namespace blitz::recompiler {
 			callee c;
 			c.name = "t.ul." + ident;
 			c.pop = 4 * int(found->params.size());
-			c.ret = found->ret == blitz::types::type::FLOAT32 ? 'f' : 'i';
+			c.ret = found->ret == blitzllvm::frontend::types::type::FLOAT32 ? 'f' : 'i';
 			if (!thunks.count(c.name)) {
 				thunks[c.name] = thunk_userlib(*found, lib, proc, c.name);
 			}
@@ -954,15 +955,15 @@ namespace blitz::recompiler {
 		// A thunk for one function of a user library. The program is a 32 bit program, so every argument is one 32 bit slot on its stack; the thunk
 		// makes them what the declaration says (a string is the address of its characters in the arena, a bank is a handle) and calls the library
 		// with the calling convention of this system. What it returns becomes the 32 bit result (a string is copied into the arena).
-		std::string unit::thunk_userlib(blitz::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name) {
-			using blitz::types::type;
+		std::string unit::thunk_userlib(blitzllvm::frontend::keywords::user_function const & fn, std::string const & lib, std::string const & proc, std::string const & name) {
+			using blitzllvm::frontend::types::type;
 			auto fail = [&](std::string const & why) {
 				return userlib_error("the user library function '" + fn.name + "' can't be called: " + why);
 			};
 			// What the original can return or take: 32 bit numbers (smaller ones are fine too), floats and strings.
 			auto ret_type = fn.ret;
 			if (ret_type != type::UNKNOWN && ret_type != type::INT32 && ret_type != type::UINT32 && ret_type != type::INT8 && ret_type != type::UINT8 && ret_type != type::INT16 && ret_type != type::UINT16 && ret_type != type::FLOAT32 && ret_type != type::STRING) {
-				throw fail("it returns " + blitz::types::display(ret_type) + ", which a program of the original can't take");
+				throw fail("it returns " + blitzllvm::frontend::types::display(ret_type) + ", which a program of the original can't take");
 			}
 			bool is_float = ret_type == type::FLOAT32;
 			std::ostringstream o;
@@ -1003,7 +1004,7 @@ namespace blitz::recompiler {
 					o << "  %q" << i << " = zext i32 " << v << " to i64\n  %c" << i << " = getelementptr i8, ptr %mem, i64 %q" << i << "\n";
 					v = "%c" + i;
 				} else {
-					throw fail("the parameter '" + prm.name + "' is " + blitz::types::display(prm.type) + ", but a program of the original passes only 32 bit values");
+					throw fail("the parameter '" + prm.name + "' is " + blitzllvm::frontend::types::display(prm.type) + ", but a program of the original passes only 32 bit values");
 				}
 				sig += (n ? ", " : "") + llvm;
 				list += (n ? ", " : "") + llvm + attr + " " + v;

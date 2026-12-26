@@ -33,7 +33,7 @@
 // The code generator emits textual LLVM IR, which means that it has no build-time dependency on LLVM itself. LLVM is
 // only needed when producing the executable, where the user can pass any flags they want to it.
 
-namespace blitz {
+namespace blitzllvm::frontend {
 	class compiler {
 		// The sizes of a vector or matrix that is held by value: `Float4x3` is { 4, 3 }, columns first. Empty for a single value.
 		// Its elements are in one piece of memory, the first size counts the slowest: element [x][y] is number x * 3 + y.
@@ -41,7 +41,7 @@ namespace blitz {
 
 		struct value {
 			std::string repr; // Operand without type, such as `%t1`, `42` or `@.str.0`. A pointer to the elements for a vector or matrix.
-			blitz::types::type type = blitz::types::type::UNKNOWN; // UNKNOWN means "no value" (void). The type of the elements for a vector or matrix.
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN; // UNKNOWN means "no value" (void). The type of the elements for a vector or matrix.
 			std::string sname; // Lower case name of the Type if this is an object. Empty for Null.
 			int need = 0; // Registers the original compiler needed for it, which decides the order of evaluation. 0 until gen() fills it in.
 			shape_t shape; // Not empty for a vector or matrix, whose value lives in memory (repr) and is not changed by what is done with it.
@@ -56,7 +56,7 @@ namespace blitz {
 
 		struct variable {
 			std::string pointer; // Operand for the storage location.
-			blitz::types::type type;
+			blitzllvm::frontend::types::type type;
 			bool constant;
 			std::string sname; // Lower case name of the Type for objects.
 			uint32_t count = 0; // For fixed arrays: how many elements there are.
@@ -70,7 +70,7 @@ namespace blitz {
 
 		struct field_info {
 			std::string name;
-			blitz::types::type type;
+			blitzllvm::frontend::types::type type;
 			std::string sname;
 			uint32_t count; // 0 if this is not an array.
 			uint32_t index; // Index of the member in the LLVM structure.
@@ -89,7 +89,7 @@ namespace blitz {
 		// Where something lives in memory.
 		struct address {
 			std::string pointer;
-			blitz::types::type type = blitz::types::type::UNKNOWN;
+			blitzllvm::frontend::types::type type = blitzllvm::frontend::types::type::UNKNOWN;
 			std::string sname;
 			uint32_t count = 0; // Not 0 if this is an array and not an element.
 			bool constant = false;
@@ -177,7 +177,7 @@ namespace blitz {
 		std::vector<active_lock> _locks; // The Lock Buffer blocks around the statement, outermost first.
 		int _lock_count = 0; // Names the allocas of the Lock Buffer blocks.
 		std::vector<std::pair<std::string, std::string>> _each_flags; // Per For Each in the function: the flag of its claim and the list.
-		blitz::types::type _return_type;
+		blitzllvm::frontend::types::type _return_type;
 		bool _in_main;
 		bool _terminated;
 
@@ -239,7 +239,7 @@ namespace blitz {
 		struct copy_out {
 			std::string local; // Where the function keeps the parameter.
 			std::string target; // The pointer that the caller passed.
-			blitz::types::type type;
+			blitzllvm::frontend::types::type type;
 			std::string sname;
 			bool optional; // The caller may have left it out, in which case the pointer is null.
 		};
@@ -358,7 +358,7 @@ namespace blitz {
 		bool sized_conversion_names = true;
 
 		/** Functions of the userlibs that the program may call, set before generating. */
-		std::vector<blitz::keywords::user_function> userlibs;
+		std::vector<blitzllvm::frontend::keywords::user_function> userlibs;
 
 		/** Where the program looks for the libraries of the userlibs when it runs, after the directory of the program: the userlibs directory and the directory of the source. */
 		std::string userlibs_dir;
@@ -390,13 +390,13 @@ namespace blitz {
 		bool silent = false;
 
 		/** Which warnings are on and which are errors (-W options). */
-		blitz::warning_settings warning_options;
+		blitzllvm::frontend::warning_settings warning_options;
 
 		/** Every warning that was emitted is also kept here, with what would fix it, for tools such as blitz-tidy. */
 		std::vector<finding> findings;
 		std::map<std::string, size_t> _typeless_functions; // Where the finding of a function without a type is, by the place of the function.
 
-		/** Generate LLVM IR for the given program. Throws blitz::error on failure. */
+		/** Generate LLVM IR for the given program. Throws blitzllvm::frontend::error on failure. */
 		std::string generate(ast::program const & program);
 
 		/** Number of warnings that were emitted while generating, the ones that are errors included. */
@@ -410,15 +410,15 @@ namespace blitz {
 
 		private:
 		// Errors and warnings
-		blitz::error err(ast::location const & where, std::string const & reason) const;
+		blitzllvm::frontend::error err(ast::location const & where, std::string const & reason) const;
 		void warn(ast::location const & where, const char* name, std::string const & reason, std::string const & notice = std::string(), std::vector<edit> edits = {}, std::string const & detail = std::string());
 		void forbid(ast::location const & where, const char* name, const char* feature, std::string const & reason, std::string const & notice = std::string(), std::vector<edit> edits = {}, std::string const & detail = std::string());
 		void refuse_array(std::string const & name, ast::location const & where);
-		static std::string declaration_suffix(blitz::types::type t, std::string const & sname);
+		static std::string declaration_suffix(blitzllvm::frontend::types::type t, std::string const & sname);
 		void warn_short_notations(std::vector<ast::short_notation> const & notations);
 		void warn_short_type_names(std::vector<ast::short_type_name> const & names);
 		void warn_short_conversion(ast::call const * node);
-		std::string conversion_name(blitz::types::type to) const;
+		std::string conversion_name(blitzllvm::frontend::types::type to) const;
 		void warn_call_parentheses(std::vector<ast::call_parentheses> const & calls);
 		void warn_array_suffix(ast::reference const * r, ast::location const & bracket);
 		void warn_lossy_string(ast::literal const * node);
@@ -435,31 +435,31 @@ namespace blitz {
 		void check_original_command(ast::location const & where, std::string const & name, size_t args) const;
 		void check_original_language(ast::program const & program) const;
 		/** The warning settings at a place in the program: warning_options, with the warning pragmas before it on top. */
-		blitz::warning_settings const & warnings_at(ast::location const & where) const;
+		blitzllvm::frontend::warning_settings const & warnings_at(ast::location const & where) const;
 		// Where the warning pragmas change the settings, per file: from (line, column) on, until the next entry. Empty without them.
-		std::map<std::string, std::vector<std::pair<std::pair<uint64_t, uint64_t>, blitz::warning_settings>>> _warning_points;
+		std::map<std::string, std::vector<std::pair<std::pair<uint64_t, uint64_t>, blitzllvm::frontend::warning_settings>>> _warning_points;
 		void warn_typeless(ast::location const & where, std::string const & name, std::string const & kind = "");
 		void warn_implicit(ast::location const & where, std::string const & name, std::string const & suffix);
 		void report_unused(std::map<std::string, variable>& variables);
-		bool is_lossy(blitz::types::type from, blitz::types::type to, std::string const & literal, ast::expression const * source = nullptr);
+		bool is_lossy(blitzllvm::frontend::types::type from, blitzllvm::frontend::types::type to, std::string const & literal, ast::expression const * source = nullptr);
 		/** The value of an integer that is known while compiling: a number written in the program, a Const, or what is made of them. */
-		bool known_integer(blitz::types::type from, std::string const & literal, ast::expression const * source, int64_t& known);
+		bool known_integer(blitzllvm::frontend::types::type from, std::string const & literal, ast::expression const * source, int64_t& known);
 
 		// Debug information
 		std::string md(std::string const & node, bool distinct = false);
 		std::string dbg();
 		std::string di_file(std::filesystem::path const & path);
 		std::string di_location(ast::location const & where);
-		std::string di_type(blitz::types::type t, std::string const & sname, uint32_t count);
+		std::string di_type(blitzllvm::frontend::types::type t, std::string const & sname, uint32_t count);
 		std::string di_string_type();
 		std::string di_object_type(std::string const & sname);
-		std::string di_dim_type(blitz::types::type t, std::string const & sname, uint32_t dims);
+		std::string di_dim_type(blitzllvm::frontend::types::type t, std::string const & sname, uint32_t dims);
 		void di_finish_objects();
-		std::string di_begin_function(std::string const & name, std::string const & symbol, ast::location const & where, blitz::types::type ret, std::string const & ret_sname, std::vector<ast::parameter> const * params, bool local);
+		std::string di_begin_function(std::string const & name, std::string const & symbol, ast::location const & where, blitzllvm::frontend::types::type ret, std::string const & ret_sname, std::vector<ast::parameter> const * params, bool local);
 		void di_end_function();
-		void di_declare_local(std::string const & name, std::string const & pointer, blitz::types::type t, std::string const & sname, uint32_t count, ast::location const & where, uint32_t arg);
-		std::string di_global(std::string const & name, blitz::types::type t, std::string const & sname, uint32_t count, ast::location const & where);
-		std::string di_global_dim(std::string const & name, blitz::types::type t, std::string const & sname, uint32_t dims, ast::location const & where);
+		void di_declare_local(std::string const & name, std::string const & pointer, blitzllvm::frontend::types::type t, std::string const & sname, uint32_t count, ast::location const & where, uint32_t arg);
+		std::string di_global(std::string const & name, blitzllvm::frontend::types::type t, std::string const & sname, uint32_t count, ast::location const & where);
+		std::string di_global_dim(std::string const & name, blitzllvm::frontend::types::type t, std::string const & sname, uint32_t dims, ast::location const & where);
 		std::string di_global_of(std::string const & name, std::string const & type_md, ast::location const & where);
 		void di_begin_module();
 		std::string di_end_module();
@@ -488,32 +488,32 @@ namespace blitz {
 		std::string string_constant(std::string const & text);
 
 		// Types and values
-		value zero(blitz::types::type type);
-		value constant(blitz::types::type type, double number);
-		value convert(value from, blitz::types::type to, ast::location const & where, bool warn, std::string const & to_sname = std::string(), ast::range const * covers = nullptr);
-		value convert_handle(value from, blitz::types::type to, ast::location const & where, std::string const & to_sname);
-		static std::string describe_type(blitz::types::type t, std::string const & sname);
-		value call_runtime(const char* symbol, blitz::types::type ret, std::vector<value> const & args);
+		value zero(blitzllvm::frontend::types::type type);
+		value constant(blitzllvm::frontend::types::type type, double number);
+		value convert(value from, blitzllvm::frontend::types::type to, ast::location const & where, bool warn, std::string const & to_sname = std::string(), ast::range const * covers = nullptr);
+		value convert_handle(value from, blitzllvm::frontend::types::type to, ast::location const & where, std::string const & to_sname);
+		static std::string describe_type(blitzllvm::frontend::types::type t, std::string const & sname);
+		value call_runtime(const char* symbol, blitzllvm::frontend::types::type ret, std::vector<value> const & args);
 		std::string stack_string(uint32_t size);
 		std::string stack_string_alloca();
 		void guard(std::string const & failed, const char* message);
 		value inline_builtin(std::string const & symbol, std::vector<value> const & args, bool& handled);
-		blitz::types::type common_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const & where);
-		blitz::types::type vector_type(blitz::types::type lhs, blitz::types::type rhs, ast::location const & where);
+		blitzllvm::frontend::types::type common_type(blitzllvm::frontend::types::type lhs, blitzllvm::frontend::types::type rhs, ast::location const & where);
+		blitzllvm::frontend::types::type vector_type(blitzllvm::frontend::types::type lhs, blitzllvm::frontend::types::type rhs, ast::location const & where);
 		std::string truthy(value v, ast::location const & where);
 		value from_bool(std::string const & i1);
 
 		// Variables
-		variable& lookup(std::string const & name, blitz::types::type hint, ast::location const & where, std::string const & sname = std::string());
+		variable& lookup(std::string const & name, blitzllvm::frontend::types::type hint, ast::location const & where, std::string const & sname = std::string());
 		variable* find(std::string const & name);
 		void warn_name_collision(ast::location const & where, std::string const & name);
 		void warn_shadowed(ast::location const & where, std::string const & name, std::string const & hidden);
 		// shadows: the variable may hide a Global in the main program too, and the caller already warned about what it hides (For Local).
-		variable create_local(std::string const & name, blitz::types::type type, bool constant, ast::location const & where, std::string const & sname = std::string(), uint32_t count = 0, shape_t const & shape = shape_t(), bool shadows = false);
+		variable create_local(std::string const & name, blitzllvm::frontend::types::type type, bool constant, ast::location const & where, std::string const & sname = std::string(), uint32_t count = 0, shape_t const & shape = shape_t(), bool shadows = false);
 		variable* find_dim(std::string const & name);
 		address gen_dim_address(ast::call const * node);
 		uint32_t array_count(ast::expression const * size, ast::location const & where);
-		uint64_t array_element_size(blitz::types::type t);
+		uint64_t array_element_size(blitzllvm::frontend::types::type t);
 		void gen_dim(ast::dim_statement const * node);
 		bool fold_int(ast::expression const * expr, int64_t& out);
 
@@ -546,10 +546,10 @@ namespace blitz {
 
 		// Vectors and matrices, see compiler_vectors.cpp
 		static uint64_t shape_total(shape_t const & shape);
-		static std::string shape_llvm(blitz::types::type t, shape_t const & shape);
-		static std::string shape_name(blitz::types::type t, shape_t const & shape);
-		std::string aggregate_temp(blitz::types::type t, shape_t const & shape);
-		std::string element_pointer(std::string const & pointer, blitz::types::type t, std::string const & index);
+		static std::string shape_llvm(blitzllvm::frontend::types::type t, shape_t const & shape);
+		static std::string shape_name(blitzllvm::frontend::types::type t, shape_t const & shape);
+		std::string aggregate_temp(blitzllvm::frontend::types::type t, shape_t const & shape);
+		std::string element_pointer(std::string const & pointer, blitzllvm::frontend::types::type t, std::string const & index);
 		value load_element(value const & aggregate, std::string const & index);
 		void for_each_element(uint64_t count, std::function<void(std::string const &)> const & body);
 		value elementwise(shape_t const & shape, std::vector<value> const & inputs, std::function<value(std::vector<value> const &)> const & op);
@@ -580,18 +580,18 @@ namespace blitz {
 		value limit_to_original(std::string const & command, size_t index, value v);
 		value gen_userlib(ast::call const * node, bool& handled);
 		value gen_numeric(ast::call const * node, bool& handled);
-		value convert_aggregate(value const & v, blitz::types::type to, ast::location const & where, ast::range const * covers);
+		value convert_aggregate(value const & v, blitzllvm::frontend::types::type to, ast::location const & where, ast::range const * covers);
 		address component_address(value const & object, ast::field_access const * node);
 		address field_address(value const & object, ast::field_access const * node);
 		value swizzle(value const & object, ast::field_access const * node);
-		value convert_explicit(value v, blitz::types::type to, bool saturate, ast::location const & where);
-		value saturate_real(value v, blitz::types::type to, ast::location const & where, bool indefinite = false);
-		value saturate_integer(value v, blitz::types::type to, ast::location const & where);
-		std::string round_real(std::string const & x, blitz::types::type t, const char* how);
-		blitz::keywords::user_function const * find_userlib(std::string const & key) const;
+		value convert_explicit(value v, blitzllvm::frontend::types::type to, bool saturate, ast::location const & where);
+		value saturate_real(value v, blitzllvm::frontend::types::type to, ast::location const & where, bool indefinite = false);
+		value saturate_integer(value v, blitzllvm::frontend::types::type to, ast::location const & where);
+		std::string round_real(std::string const & x, blitzllvm::frontend::types::type t, const char* how);
+		blitzllvm::frontend::keywords::user_function const * find_userlib(std::string const & key) const;
 		value gen_unary(ast::unary const * node);
 		value gen_unary_values(ast::unary const * node, value v);
-		value gen_construct(ast::call const * node, blitz::types::type t, shape_t const & shape);
+		value gen_construct(ast::call const * node, blitzllvm::frontend::types::type t, shape_t const & shape);
 		value gen_aggregate_binary(ast::binary const * node, value const & lhs, value const & rhs);
 		value matrix_multiply(ast::binary const * node, value const & a, value const & b);
 		std::string aggregate_equal(value const & lhs, value const & rhs, ast::location const & where);
@@ -620,7 +620,7 @@ namespace blitz {
 		void gen_lock(ast::lock_statement const * node);
 		void unlock_blocks(size_t from);
 		void gen_repeat(ast::repeat_statement const * node);
-		void warn_loop_type(ast::expression const * expr, std::string const & name, blitz::types::type counter, const char* part, blitz::types::type given);
+		void warn_loop_type(ast::expression const * expr, std::string const & name, blitzllvm::frontend::types::type counter, const char* part, blitzllvm::frontend::types::type given);
 		void gen_for(ast::for_statement const * node);
 		void gen_for_range(ast::for_statement const * node);
 		void gen_for_each(ast::for_statement const * node);
@@ -648,4 +648,4 @@ namespace blitz {
 		void gen_reference_parameter(ast::parameter const & param, variable const & var, size_t idx);
 		address gen_reference_argument(ast::call const * node, size_t idx, ast::parameter const & param, ast::function const & fn);
 	};
-} // namespace blitz
+} // namespace blitzllvm::frontend

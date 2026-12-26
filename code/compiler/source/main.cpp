@@ -107,7 +107,7 @@ namespace blitz::blitzcc {
 		std::filesystem::path userlibs_dir;
 		std::vector<std::filesystem::path> include_dirs; // -I, searched before the include directory of the installation.
 		bool help = false;
-		blitz::warning_settings warnings; // -W options
+		blitzllvm::frontend::warning_settings warnings; // -W options
 		bool quiet = false; // -q: No banner and no warnings.
 		bool very_quiet = false; // +q: No messages at all, errors included. A failure still returns 1.
 		bool compile_only = false; // -c
@@ -279,15 +279,15 @@ namespace blitz::blitzcc {
 				  << "\n"
 				  << "Warnings (the level is where they turn on, -W<name> and -Wno-<name> win over the level in any order):\n";
 		size_t width = 0;
-		for (auto const & info : blitz::all_warnings()) {
+		for (auto const & info : blitzllvm::frontend::all_warnings()) {
 			width = std::max(width, std::string(info.name).size());
 		}
-		for (auto const & info : blitz::all_warnings()) {
+		for (auto const & info : blitzllvm::frontend::all_warnings()) {
 			std::cout << (info.level > 0 ? "  -W" + std::to_string(info.level) : std::string("  off")) << "  " << info.name << std::string(width + 2 - std::string(info.name).size(), ' ') << (info.hint ? "(Notice) " : "") << info.description << "\n";
 		}
 		std::cout << "\n"
 				  << "Warnings marked 'off' are not turned on by any level, only by -W<name> or their group:\n";
-		for (auto const & group : blitz::warning_groups()) {
+		for (auto const & group : blitzllvm::frontend::warning_groups()) {
 			std::cout << "  -W" << group.name << "  Every '" << group.name << "-' warning. " << group.description << "\n";
 		}
 		std::cout << "\n"
@@ -723,11 +723,11 @@ namespace blitz::blitzcc {
 				opt.compatibility = (arg[2] != 'n');
 			} else if (arg == "--source-encoding") {
 				std::string name = value();
-				blitz::source_encoding encoding;
-				if (!blitz::parse_source_encoding(name, encoding)) {
+				blitzllvm::frontend::source_encoding encoding;
+				if (!blitzllvm::frontend::parse_source_encoding(name, encoding)) {
 					throw std::runtime_error("--source-encoding takes auto, utf-8, windows-1252 or amiga, not '" + name + "'.");
 				}
-				blitz::lexer::set_default_encoding(encoding);
+				blitzllvm::frontend::lexer::set_default_encoding(encoding);
 			} else if (arg == "--profile") {
 				opt.profile = true;
 			} else if (lowered == "--blitzplus") {
@@ -806,7 +806,7 @@ static int compiler_main(int argc, char** argv) {
 			return 0;
 		}
 		if (opt.dump_keys) {
-			blitz::keywords::dump(std::cout, opt.dump_native ? blitz::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitz::keywords::dump_mode::BLITZ3D : blitz::keywords::dump_mode::NAMES), blitzllvm::tools::find_userlibs(opt.userlibs_dir));
+			blitzllvm::frontend::keywords::dump(std::cout, opt.dump_native ? blitzllvm::frontend::keywords::dump_mode::NATIVE : (opt.dump_syntax ? blitzllvm::frontend::keywords::dump_mode::BLITZ3D : blitzllvm::frontend::keywords::dump_mode::NAMES), blitzllvm::tools::find_userlibs(opt.userlibs_dir));
 		}
 		if (opt.version) {
 			std::cout << "Compiler version:" << BLITZLLVM_VERSION << "\n"
@@ -896,9 +896,9 @@ static int compiler_main(int argc, char** argv) {
 		}
 
 		if (opt.tokens) {
-			blitz::lexer lexer(opt.input);
-			for (auto token = lexer.next(); token.type != blitz::token::variant::ENDOFFILE; token = lexer.next()) {
-				std::cout << token.to_string() << (token.type == blitz::token::variant::NEWLINE ? "\n" : " ");
+			blitzllvm::frontend::lexer lexer(opt.input);
+			for (auto token = lexer.next(); token.type != blitzllvm::frontend::token::variant::ENDOFFILE; token = lexer.next()) {
+				std::cout << token.to_string() << (token.type == blitzllvm::frontend::token::variant::NEWLINE ? "\n" : " ");
 			}
 			std::cout << std::endl;
 			return 0;
@@ -938,18 +938,18 @@ static int compiler_main(int argc, char** argv) {
 			if (!opt.very_quiet) {
 				std::cout << "Parsing..." << std::endl;
 			}
-			blitz::parser parser;
+			blitzllvm::frontend::parser parser;
 			parser.include_dirs = opt.include_dirs;
 			parser.typed_handles = opt.typed_handles;
 			parser.lock_blocks = opt.lock_blocks;
-			if (auto installed = blitz::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
+			if (auto installed = blitzllvm::frontend::parser::installed_include_dir(blitzllvm::tools::executable_path().parent_path()); !installed.empty()) {
 				parser.include_dirs.push_back(installed);
 			}
 			auto program = parser.parse(opt.input);
 			if (!opt.very_quiet) {
 				std::cout << "Generating..." << std::endl;
 			}
-			blitz::compiler compiler;
+			blitzllvm::frontend::compiler compiler;
 			compiler.debug = opt.debug;
 			compiler.debug_info = opt.debug_info;
 			compiler.profile = opt.profile || opt.debug;
@@ -987,7 +987,7 @@ static int compiler_main(int argc, char** argv) {
 			compiler.silent = opt.very_quiet;
 			compiler.warning_options = opt.warnings;
 			auto userlibs_dir = blitzllvm::tools::find_userlibs(opt.userlibs_dir);
-			compiler.userlibs = blitz::keywords::load_userlibs(userlibs_dir);
+			compiler.userlibs = blitzllvm::frontend::keywords::load_userlibs(userlibs_dir);
 			// Where the program looks for the libraries when it runs: here, next to itself, next to the source, and then the system.
 			compiler.userlibs_dir = userlibs_dir.empty() ? std::string() : std::filesystem::absolute(userlibs_dir).generic_string();
 			compiler.source_dir = std::filesystem::absolute(opt.input).parent_path().generic_string();
@@ -1757,9 +1757,9 @@ static int compiler_main(int argc, char** argv) {
 			temp_dir.clear();
 		}
 		return run_it ? exit_code : 0;
-	} catch (blitz::error const & ex) {
+	} catch (blitzllvm::frontend::error const & ex) {
 		if (!silent) {
-			std::cerr << blitz::diagnostic(ex.file(), ex.at().first, ex.at().second, "error", ex.what()) << std::endl;
+			std::cerr << blitzllvm::frontend::diagnostic(ex.file(), ex.at().first, ex.at().second, "error", ex.what()) << std::endl;
 		}
 	} catch (std::exception const & ex) {
 		if (!silent) {
@@ -1774,5 +1774,5 @@ static int compiler_main(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
-	return blitz::run_with_large_stack(compiler_main, argc, argv);
+	return blitzllvm::frontend::run_with_large_stack(compiler_main, argc, argv);
 }

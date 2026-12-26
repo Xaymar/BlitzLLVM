@@ -133,7 +133,7 @@ namespace blitz::lsp {
 		sender _send;
 		command_table _commands;
 		std::filesystem::path _userlibs_dir;
-		std::vector<keywords::user_function> _userlibs;
+		std::vector<blitzllvm::frontend::keywords::user_function> _userlibs;
 		std::map<std::string, std::unique_ptr<state>> _states; // By uri
 		std::set<std::string> _dirty;
 

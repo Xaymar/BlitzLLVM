@@ -21,25 +21,25 @@
 #include "parser_internal.hpp"
 #include "util.hpp"
 
-using namespace blitz::parser_detail;
+using namespace blitzllvm::frontend::parser_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Statements
 ////////////////////////////////////////////////////////////////////////////////
 // Blitz doesn't need anything between two statements, so whatever can start one may follow the last one.
-bool blitz::parser::starts_statement(blitz::token const & token) const {
-	if (token.type == blitz::token::variant::TEXT) {
+bool blitzllvm::frontend::parser::starts_statement(blitzllvm::frontend::token const & token) const {
+	if (token.type == blitzllvm::frontend::token::variant::TEXT) {
 		return true;
 	}
-	return is_symbol(token, ".") && (tk(1).type == blitz::token::variant::TEXT) && adjacent(token, tk(1));
+	return is_symbol(token, ".") && (tk(1).type == blitzllvm::frontend::token::variant::TEXT) && adjacent(token, tk(1));
 }
 
-bool blitz::parser::at_block_end() const {
+bool blitzllvm::frontend::parser::at_block_end() const {
 	auto const & t = tk();
-	if (t.type == blitz::token::variant::ENDOFFILE) {
+	if (t.type == blitzllvm::frontend::token::variant::ENDOFFILE) {
 		return true;
 	}
-	if (t.type != blitz::token::variant::TEXT) {
+	if (t.type != blitzllvm::frontend::token::variant::TEXT) {
 		return false;
 	}
 	for (auto word : {"wend", "next", "until", "forever", "endif", "endselect", "endfunction", "else", "elseif", "case", "default"}) {
@@ -54,18 +54,18 @@ bool blitz::parser::at_block_end() const {
 	return _lock_blocks && is_keyword(t, "endlock");
 }
 
-void blitz::parser::expect_block_end(const char* single, const char* first, const char* second) {
+void blitzllvm::frontend::parser::expect_block_end(const char* single, const char* first, const char* second) {
 	if (single && is_keyword(tk(), single)) {
 		advance();
 	} else if (is_keyword(tk(), first) && is_keyword(tk(1), second)) {
 		advance();
 		advance();
 	} else {
-		throw error(tk(), blitz::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), single ? single : (std::string(first) + " " + second).c_str()));
+		throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected '%s'.", tk().to_string().c_str(), single ? single : (std::string(first) + " " + second).c_str()));
 	}
 }
 
-void blitz::parser::parse_block(ast::block& into) {
+void blitzllvm::frontend::parser::parse_block(ast::block& into) {
 	_depth++;
 	while (true) {
 		skip_empty();
@@ -73,42 +73,42 @@ void blitz::parser::parse_block(ast::block& into) {
 			break;
 		}
 		parse_statement(into);
-		if ((tk().type == blitz::token::variant::NEWLINE) || (tk().type == blitz::token::variant::SEPARATOR)) {
+		if ((tk().type == blitzllvm::frontend::token::variant::NEWLINE) || (tk().type == blitzllvm::frontend::token::variant::SEPARATOR)) {
 			advance();
-		} else if (!starts_statement(tk()) && (tk().type != blitz::token::variant::ENDOFFILE)) {
-			throw error(tk(), blitz::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
+		} else if (!starts_statement(tk()) && (tk().type != blitzllvm::frontend::token::variant::ENDOFFILE)) {
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
 		}
 	}
 	_depth--;
 }
 
-void blitz::parser::parse_line(ast::block& into) {
+void blitzllvm::frontend::parser::parse_line(ast::block& into) {
 	// Single-line statements, as used by `If x Then a : b Else c`. Ends at the New Line (not consumed), Else or ElseIf.
 	_depth++;
 	while (true) {
 		// Like the original, any number of ':' may come before a statement, and the line may end right after `Then` or `Else`.
-		while (tk().type == blitz::token::variant::SEPARATOR) {
+		while (tk().type == blitzllvm::frontend::token::variant::SEPARATOR) {
 			advance();
 		}
 		if (is_terminator(tk())) {
 			break;
 		}
 		parse_statement(into);
-		if (tk().type == blitz::token::variant::SEPARATOR) {
+		if (tk().type == blitzllvm::frontend::token::variant::SEPARATOR) {
 			continue;
 		}
 		if (starts_statement(tk()) && !is_keyword(tk(), "else") && !is_keyword(tk(), "elseif")) {
 			continue; // Another statement without anything in between.
 		}
 		if (!is_terminator(tk())) {
-			throw error(tk(), blitz::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
+			throw error(tk(), blitzllvm::frontend::format("Unexpected %s, expected end of statement.", tk().to_string().c_str()));
 		}
 		break;
 	}
 	_depth--;
 }
 
-void blitz::parser::parse_label(ast::block& into) {
+void blitzllvm::frontend::parser::parse_label(ast::block& into) {
 	auto dot = tk();
 	advance();
 	auto name = tk();
@@ -119,7 +119,7 @@ void blitz::parser::parse_label(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_data(ast::block& into) {
+void blitzllvm::frontend::parser::parse_data(ast::block& into) {
 	auto first = tk();
 	auto word = lower(first.text);
 	advance();
@@ -127,7 +127,7 @@ void blitz::parser::parse_data(ast::block& into) {
 	if (word == "restore") {
 		auto node = std::make_unique<ast::restore_statement>();
 		node->where = here(first);
-		if (tk().type == blitz::token::variant::TEXT) {
+		if (tk().type == blitzllvm::frontend::token::variant::TEXT) {
 			node->label = tk().text;
 			advance();
 		}
@@ -159,13 +159,13 @@ void blitz::parser::parse_data(ast::block& into) {
 	}
 }
 
-void blitz::parser::parse_jump(ast::block& into) {
+void blitzllvm::frontend::parser::parse_jump(ast::block& into) {
 	auto first = tk();
 	bool gosub = is_keyword(first, "gosub");
 	advance();
 	auto label = tk();
-	if (label.type != blitz::token::variant::TEXT) {
-		throw error(label, blitz::format("Unexpected %s, expected a label name.", label.to_string().c_str()));
+	if (label.type != blitzllvm::frontend::token::variant::TEXT) {
+		throw error(label, blitzllvm::frontend::format("Unexpected %s, expected a label name.", label.to_string().c_str()));
 	}
 	advance();
 	if (gosub) {
@@ -181,7 +181,7 @@ void blitz::parser::parse_jump(ast::block& into) {
 	}
 }
 
-void blitz::parser::parse_statement(ast::block& into) {
+void blitzllvm::frontend::parser::parse_statement(ast::block& into) {
 	auto first = tk();
 	size_t before = into.size();
 	parse_statement_inner(into);
@@ -190,14 +190,14 @@ void blitz::parser::parse_statement(ast::block& into) {
 	}
 }
 
-void blitz::parser::parse_statement_inner(ast::block& into) {
+void blitzllvm::frontend::parser::parse_statement_inner(ast::block& into) {
 	auto const & first = tk();
-	if (is_symbol(first, ".") && (tk(1).type == blitz::token::variant::TEXT) && adjacent(first, tk(1))) {
+	if (is_symbol(first, ".") && (tk(1).type == blitzllvm::frontend::token::variant::TEXT) && adjacent(first, tk(1))) {
 		parse_label(into);
 		return;
 	}
-	if (first.type != blitz::token::variant::TEXT) {
-		throw error(first, blitz::format("Unexpected %s, expected a statement.", first.to_string().c_str()));
+	if (first.type != blitzllvm::frontend::token::variant::TEXT) {
+		throw error(first, blitzllvm::frontend::format("Unexpected %s, expected a statement.", first.to_string().c_str()));
 	}
 
 	std::string word = lower(first.text);
@@ -259,15 +259,15 @@ void blitz::parser::parse_statement_inner(ast::block& into) {
 		}
 		into.push_back(std::move(node));
 	} else if (unsupported.count(word)) {
-		throw error(first, blitz::format("'%s' is not supported yet.", first.text.c_str()));
+		throw error(first, blitzllvm::frontend::format("'%s' is not supported yet.", first.text.c_str()));
 	} else if (reserved.count(word)) {
-		throw error(first, blitz::format("Unexpected '%s'.", first.text.c_str()));
+		throw error(first, blitzllvm::frontend::format("Unexpected '%s'.", first.text.c_str()));
 	} else {
 		parse_identifier_statement(into);
 	}
 }
 
-void blitz::parser::parse_declare(ast::block& into) {
+void blitzllvm::frontend::parser::parse_declare(ast::block& into) {
 	auto first = tk();
 	auto word = lower(first.text);
 	advance();
@@ -279,8 +279,8 @@ void blitz::parser::parse_declare(ast::block& into) {
 
 	while (true) {
 		auto const & name = tk();
-		if ((name.type != blitz::token::variant::TEXT) || reserved.count(lower(name.text))) {
-			throw error(name, blitz::format("Unexpected %s, expected a variable name.", name.to_string().c_str()));
+		if ((name.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(name.text))) {
+			throw error(name, blitzllvm::frontend::format("Unexpected %s, expected a variable name.", name.to_string().c_str()));
 		}
 		auto name_tk = name;
 		advance();
@@ -327,7 +327,7 @@ void blitz::parser::parse_declare(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_if(ast::block& into) {
+void blitzllvm::frontend::parser::parse_if(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -340,7 +340,7 @@ void blitz::parser::parse_if(ast::block& into) {
 		advance();
 	}
 
-	if (tk().type == blitz::token::variant::NEWLINE) {
+	if (tk().type == blitzllvm::frontend::token::variant::NEWLINE) {
 		// Block form
 		parse_block(branch.body);
 		node->branches.push_back(std::move(branch));
@@ -382,7 +382,7 @@ void blitz::parser::parse_if(ast::block& into) {
 			if (is_keyword(tk(), "then")) {
 				advance();
 			}
-			if ((tk().type == blitz::token::variant::NEWLINE) || (tk().type == blitz::token::variant::ENDOFFILE)) {
+			if ((tk().type == blitzllvm::frontend::token::variant::NEWLINE) || (tk().type == blitzllvm::frontend::token::variant::ENDOFFILE)) {
 				throw error(word, "A single-line If can't continue with an ElseIf block, put the statements of the ElseIf on its line or write the If as a block.");
 			}
 			parse_line(next.body);
@@ -398,7 +398,7 @@ void blitz::parser::parse_if(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_while(ast::block& into) {
+void blitzllvm::frontend::parser::parse_while(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -412,7 +412,7 @@ void blitz::parser::parse_while(ast::block& into) {
 
 // `Lock Buffer [buffer[, readback]] ... End Lock` (lock-blocks): what LockBuffer takes, then the body, which the compiler unlocks on
 // every way out of. `EndLock` works like `EndIf`.
-void blitz::parser::parse_lock(ast::block& into) {
+void blitzllvm::frontend::parser::parse_lock(ast::block& into) {
 	auto first = tk();
 	advance(); // Lock
 	advance(); // Buffer
@@ -428,13 +428,13 @@ void blitz::parser::parse_lock(ast::block& into) {
 	}
 	parse_block(node->body);
 	if (!is_keyword(tk(), "endlock") && !(is_keyword(tk(), "end") && is_keyword(tk(1), "lock"))) {
-		throw error(first, blitz::format("This Lock Buffer has no End Lock: found %s instead.", tk().to_string().c_str()));
+		throw error(first, blitzllvm::frontend::format("This Lock Buffer has no End Lock: found %s instead.", tk().to_string().c_str()));
 	}
 	expect_block_end("endlock", "end", "lock");
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_repeat(ast::block& into) {
+void blitzllvm::frontend::parser::parse_repeat(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -450,7 +450,7 @@ void blitz::parser::parse_repeat(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_for(ast::block& into) {
+void blitzllvm::frontend::parser::parse_for(ast::block& into) {
 	auto first = tk();
 	advance();
 
@@ -467,8 +467,8 @@ void blitz::parser::parse_for(ast::block& into) {
 	}
 
 	auto name = tk();
-	if ((name.type != blitz::token::variant::TEXT) || reserved.count(lower(name.text))) {
-		throw error(name, blitz::format("Unexpected %s, expected a variable name.", name.to_string().c_str()));
+	if ((name.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(name.text))) {
+		throw error(name, blitzllvm::frontend::format("Unexpected %s, expected a variable name.", name.to_string().c_str()));
 	}
 	advance();
 	node->variable = std::make_unique<ast::reference>();
@@ -505,14 +505,14 @@ void blitz::parser::parse_for(ast::block& into) {
 		// For v.Type = Each Type
 		advance();
 		auto type_tk = tk();
-		if ((type_tk.type != blitz::token::variant::TEXT) || reserved.count(lower(type_tk.text))) {
-			throw error(type_tk, blitz::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
+		if ((type_tk.type != blitzllvm::frontend::token::variant::TEXT) || reserved.count(lower(type_tk.text))) {
+			throw error(type_tk, blitzllvm::frontend::format("Unexpected %s, expected a type name.", type_tk.to_string().c_str()));
 		}
 		advance();
 		node->each_type = type_tk.text;
 		parse_block(node->body);
 		expect_keyword("next");
-		if ((tk().type == blitz::token::variant::TEXT) && !is_keyword(tk(), "else") && !is_keyword(tk(), "elseif")) {
+		if ((tk().type == blitzllvm::frontend::token::variant::TEXT) && !is_keyword(tk(), "else") && !is_keyword(tk(), "elseif")) {
 			auto var = tk();
 			advance();
 			parse_type_suffix(var);
@@ -532,7 +532,7 @@ void blitz::parser::parse_for(ast::block& into) {
 	parse_block(node->body);
 	expect_keyword("next");
 	// `Next I` is allowed, the name is optional and not checked.
-	if ((tk().type == blitz::token::variant::TEXT) && !is_keyword(tk(), "else") && !is_keyword(tk(), "elseif")) {
+	if ((tk().type == blitzllvm::frontend::token::variant::TEXT) && !is_keyword(tk(), "else") && !is_keyword(tk(), "elseif")) {
 		auto var = tk();
 		advance();
 		parse_type_suffix(var);
@@ -541,7 +541,7 @@ void blitz::parser::parse_for(ast::block& into) {
 	into.push_back(std::move(node));
 }
 
-void blitz::parser::parse_select(ast::block& into) {
+void blitzllvm::frontend::parser::parse_select(ast::block& into) {
 	auto first = tk();
 	advance();
 

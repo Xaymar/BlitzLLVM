@@ -24,7 +24,7 @@ namespace blitz::lsp {
 		return out;
 	}
 
-	size_t command_table::add(std::vector<keywords::signature> const & functions) {
+	size_t command_table::add(std::vector<blitzllvm::frontend::keywords::signature> const & functions) {
 		for (auto const & fn : functions) {
 			command c;
 			c.name = fn.name;

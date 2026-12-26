@@ -13,8 +13,8 @@
 #include "compiler.hpp"
 #include "compiler_internal.hpp"
 
-using blitz::types::type;
-using namespace blitz::compiler_detail;
+using blitzllvm::frontend::types::type;
+using namespace blitzllvm::frontend::compiler_detail;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Vectors and matrices
@@ -29,7 +29,7 @@ using namespace blitz::compiler_detail;
 // follow the same rules as numbers (promotion, wrapping, division checks, rounding) without a second implementation of them. Small ones
 // are unrolled, which lets LLVM make vector instructions of them, and larger ones loop.
 ////////////////////////////////////////////////////////////////////////////////
-uint64_t blitz::compiler::shape_total(shape_t const & shape) {
+uint64_t blitzllvm::frontend::compiler::shape_total(shape_t const & shape) {
 	uint64_t total = 1;
 	for (auto size : shape) {
 		total *= size;
@@ -38,8 +38,8 @@ uint64_t blitz::compiler::shape_total(shape_t const & shape) {
 }
 
 // The LLVM type of the elements, as nested arrays: { 4, 3 } is `[4 x [3 x float]]`.
-std::string blitz::compiler::shape_llvm(type t, shape_t const & shape) {
-	auto text = blitz::types::to_llvm(t);
+std::string blitzllvm::frontend::compiler::shape_llvm(type t, shape_t const & shape) {
+	auto text = blitzllvm::frontend::types::to_llvm(t);
 	for (size_t idx = shape.size(); idx-- > 0;) {
 		text = "[" + std::to_string(shape[idx]) + " x " + text + "]";
 	}
@@ -47,17 +47,17 @@ std::string blitz::compiler::shape_llvm(type t, shape_t const & shape) {
 }
 
 // The name that the program would use: `FloatMatrix4x3`.
-std::string blitz::compiler::shape_name(type t, shape_t const & shape) {
-	auto text = blitz::types::display(t);
+std::string blitzllvm::frontend::compiler::shape_name(type t, shape_t const & shape) {
+	auto text = blitzllvm::frontend::types::display(t);
 	// The name, when it is the one that the program would also write: FloatVector3, IntMatrix4x3.
 	if (!shape.empty() && (shape.size() <= 2)) {
 		std::string alias = text + (shape.size() == 1 ? "Vector" : "Matrix");
 		for (size_t idx = 0; idx < shape.size(); idx++) {
 			alias += (idx ? "x" : "") + std::to_string(shape[idx]);
 		}
-		blitz::types::type parsed;
+		blitzllvm::frontend::types::type parsed;
 		std::vector<uint32_t> sizes;
-		if (blitz::types::from_shape_name(alias, parsed, sizes) && (parsed == t) && (sizes == shape)) {
+		if (blitzllvm::frontend::types::from_shape_name(alias, parsed, sizes) && (parsed == t) && (sizes == shape)) {
 			return alias;
 		}
 	}
@@ -69,9 +69,9 @@ std::string blitz::compiler::shape_name(type t, shape_t const & shape) {
 
 // Memory for the result of an operation. Big ones are not put on the stack (which is 1 MB on Windows) but in memory of their own, which a
 // recursive function would share between its calls.
-std::string blitz::compiler::aggregate_temp(type t, shape_t const & shape) {
+std::string blitzllvm::frontend::compiler::aggregate_temp(type t, shape_t const & shape) {
 	auto total = shape_total(shape);
-	auto llvm = blitz::types::to_llvm(t);
+	auto llvm = blitzllvm::frontend::types::to_llvm(t);
 	if (total * array_element_size(t) > 65536) {
 		auto symbol = "@bb.agg" + std::to_string(_counter++);
 		_globals << symbol << " = internal global [" << total << " x " << llvm << "] zeroinitializer\n";
@@ -82,22 +82,22 @@ std::string blitz::compiler::aggregate_temp(type t, shape_t const & shape) {
 	return pointer;
 }
 
-std::string blitz::compiler::element_pointer(std::string const & pointer, type t, std::string const & index) {
+std::string blitzllvm::frontend::compiler::element_pointer(std::string const & pointer, type t, std::string const & index) {
 	auto p = tmp();
-	emit(p + " = getelementptr inbounds " + blitz::types::to_llvm(t) + ", ptr " + pointer + ", i64 " + index);
+	emit(p + " = getelementptr inbounds " + blitzllvm::frontend::types::to_llvm(t) + ", ptr " + pointer + ", i64 " + index);
 	return p;
 }
 
 // The number at the given place (counting through all elements) of a vector or matrix.
-blitz::compiler::value blitz::compiler::load_element(value const & aggregate, std::string const & index) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::load_element(value const & aggregate, std::string const & index) {
 	auto p = element_pointer(aggregate.repr, aggregate.type, index);
 	auto r = tmp();
-	emit(r + " = load " + blitz::types::to_llvm(aggregate.type) + ", ptr " + p);
+	emit(r + " = load " + blitzllvm::frontend::types::to_llvm(aggregate.type) + ", ptr " + p);
 	return {r, aggregate.type};
 }
 
 // Runs the code for every element. `index` is an i64 operand: a constant when the elements are few enough to be unrolled.
-void blitz::compiler::for_each_element(uint64_t count, std::function<void(std::string const &)> const & body) {
+void blitzllvm::frontend::compiler::for_each_element(uint64_t count, std::function<void(std::string const &)> const & body) {
 	if (count <= 16) {
 		for (uint64_t idx = 0; idx < count; idx++) {
 			body(std::to_string(idx));
@@ -127,7 +127,7 @@ void blitz::compiler::for_each_element(uint64_t count, std::function<void(std::s
 
 // Makes a vector or matrix of the given sizes out of the numbers that the operation gives for each element. The inputs are vectors or matrices of
 // that size, or single numbers that stand for all elements.
-blitz::compiler::value blitz::compiler::elementwise(shape_t const & shape, std::vector<value> const & inputs, std::function<value(std::vector<value> const &)> const & op) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::elementwise(shape_t const & shape, std::vector<value> const & inputs, std::function<value(std::vector<value> const &)> const & op) {
 	std::string out;
 	type result = type::UNKNOWN;
 	for_each_element(shape_total(shape), [&](std::string const & index) {
@@ -141,29 +141,29 @@ blitz::compiler::value blitz::compiler::elementwise(shape_t const & shape, std::
 			out = aggregate_temp(result, shape);
 		}
 		auto p = element_pointer(out, result, index);
-		emit("store " + blitz::types::to_llvm(result) + " " + r.repr + ", ptr " + p);
+		emit("store " + blitzllvm::frontend::types::to_llvm(result) + " " + r.repr + ", ptr " + p);
 	});
 	value v{out, result};
 	v.shape = shape;
 	return v;
 }
 
-void blitz::compiler::require_scalar(value const & v, ast::location const & where) {
+void blitzllvm::frontend::compiler::require_scalar(value const & v, ast::location const & where) {
 	if (!v.shape.empty()) {
 		throw err(where, "A " + shape_name(v.type, v.shape) + " can't be used where a single number is needed.");
 	}
 }
 
-void blitz::compiler::require_same_shape(value const & a, value const & b, ast::location const & where) {
+void blitzllvm::frontend::compiler::require_same_shape(value const & a, value const & b, ast::location const & where) {
 	if (a.shape != b.shape) {
 		throw err(where, "Can't use " + shape_name(a.type, a.shape) + " together with " + shape_name(b.type, b.shape) + ", they have to be of the same size.");
 	}
 }
 
 // Stores a vector or matrix into the place of a variable, field or element.
-void blitz::compiler::assign_aggregate(address const & target, value const & v, ast::location const & where, ast::range const * covers) {
+void blitzllvm::frontend::compiler::assign_aggregate(address const & target, value const & v, ast::location const & where, ast::range const * covers) {
 	if (v.shape != target.shape) {
-		throw err(where, "Can't assign " + (v.shape.empty() ? blitz::types::display(v.type) : shape_name(v.type, v.shape)) + " to " + (target.shape.empty() ? blitz::types::display(target.type) : shape_name(target.type, target.shape)) + ", the sizes have to be the same.");
+		throw err(where, "Can't assign " + (v.shape.empty() ? blitzllvm::frontend::types::display(v.type) : shape_name(v.type, v.shape)) + " to " + (target.shape.empty() ? blitzllvm::frontend::types::display(target.type) : shape_name(target.type, target.shape)) + ", the sizes have to be the same.");
 	}
 	auto total = shape_total(target.shape);
 	if (v.type == target.type) {
@@ -178,7 +178,7 @@ void blitz::compiler::assign_aggregate(address const & target, value const & v, 
 }
 
 // The numbers of a vector or matrix as another type, with the rules of single numbers (as for Double3(v) and for the arguments of a function).
-blitz::compiler::value blitz::compiler::convert_aggregate(value const & v, type to, ast::location const & where, ast::range const * covers) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::convert_aggregate(value const & v, type to, ast::location const & where, ast::range const * covers) {
 	if (v.type == to) {
 		return v;
 	}
@@ -190,21 +190,21 @@ blitz::compiler::value blitz::compiler::convert_aggregate(value const & v, type 
 	});
 }
 
-namespace blitz::frontend::compiler_vectors {
+namespace blitzllvm::frontend::compiler_vectors {
 	static bool is_constant_index(std::string const & index) {
 		return !index.empty() && (index.find_first_not_of("0123456789") == std::string::npos);
 	}
-} // namespace blitz::frontend::compiler_vectors
+} // namespace blitzllvm::frontend::compiler_vectors
 
-using namespace blitz::frontend::compiler_vectors;
+using namespace blitzllvm::frontend::compiler_vectors;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Construction: Float3(x, y, z), Float3(v2, z), Float3(s), Double3(v), Float4x3(column, column, ...)
 ////////////////////////////////////////////////////////////////////////////////
-blitz::compiler::value blitz::compiler::gen_construct(ast::call const * node, type t, shape_t const & shape) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_construct(ast::call const * node, type t, shape_t const & shape) {
 	for (auto size : shape) {
-		if ((size == 0) || (size > blitz::types::max_axis)) {
-			throw err(node->where, "The size " + std::to_string(size) + " of '" + node->name + "' has to be between 1 and " + std::to_string(blitz::types::max_axis) + ".");
+		if ((size == 0) || (size > blitzllvm::frontend::types::max_axis)) {
+			throw err(node->where, "The size " + std::to_string(size) + " of '" + node->name + "' has to be between 1 and " + std::to_string(blitzllvm::frontend::types::max_axis) + ".");
 		}
 	}
 	auto total = shape_total(shape);
@@ -223,7 +223,7 @@ blitz::compiler::value blitz::compiler::gen_construct(ast::call const * node, ty
 	out.shape = shape;
 	auto store_at = [&](value number, std::string const & index) {
 		auto converted = convert_explicit(number, t, false, node->where);
-		emit("store " + blitz::types::to_llvm(t) + " " + converted.repr + ", ptr " + element_pointer(out.repr, t, index));
+		emit("store " + blitzllvm::frontend::types::to_llvm(t) + " " + converted.repr + ", ptr " + element_pointer(out.repr, t, index));
 	};
 
 	if (args.empty()) {
@@ -266,7 +266,7 @@ blitz::compiler::value blitz::compiler::gen_construct(ast::call const * node, ty
 // Operators
 ////////////////////////////////////////////////////////////////////////////////
 // = and <> compare every element, and are true when all (or, for <>, not all) of them are equal.
-std::string blitz::compiler::aggregate_equal(value const & lhs, value const & rhs, ast::location const & where) {
+std::string blitzllvm::frontend::compiler::aggregate_equal(value const & lhs, value const & rhs, ast::location const & where) {
 	auto accumulator = "%all" + std::to_string(_counter++);
 	_allocas << "  " << accumulator << " = alloca i1\n";
 	emit("store i1 true, ptr " + accumulator);
@@ -283,7 +283,7 @@ std::string blitz::compiler::aggregate_equal(value const & lhs, value const & rh
 	return result;
 }
 
-blitz::compiler::value blitz::compiler::gen_aggregate_binary(ast::binary const * node, value const & lhs, value const & rhs) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::gen_aggregate_binary(ast::binary const * node, value const & lhs, value const & rhs) {
 	using op = ast::binary::op;
 	if (!is_number(lhs.type) || !is_number(rhs.type)) {
 		throw err(node->where, "Vectors and matrices only work together with numbers and with each other.");
@@ -296,7 +296,7 @@ blitz::compiler::value blitz::compiler::gen_aggregate_binary(ast::binary const *
 			throw err(node->where, "A vector or matrix can only be compared with = and <>, which look at all of its numbers.");
 		}
 		if (!left || !right || (lhs.shape != rhs.shape)) {
-			throw err(node->where, "Can't compare " + (left ? shape_name(lhs.type, lhs.shape) : blitz::types::display(lhs.type)) + " with " + (right ? shape_name(rhs.type, rhs.shape) : blitz::types::display(rhs.type)) + ", they have to be of the same size.");
+			throw err(node->where, "Can't compare " + (left ? shape_name(lhs.type, lhs.shape) : blitzllvm::frontend::types::display(lhs.type)) + " with " + (right ? shape_name(rhs.type, rhs.shape) : blitzllvm::frontend::types::display(rhs.type)) + ", they have to be of the same size.");
 		}
 		auto equal = aggregate_equal(lhs, rhs, node->where);
 		if (node->kind == op::NOT_EQUAL) {
@@ -332,8 +332,8 @@ blitz::compiler::value blitz::compiler::gen_aggregate_binary(ast::binary const *
 
 // The type that two number types give when they are combined in a vector or matrix: the one with more bits, the same type for two of one type.
 // Numbers of different kinds (an integer and a real number) follow the rules of single numbers.
-blitz::types::type blitz::compiler::vector_type(type a, type b, ast::location const & where) {
-	namespace t = blitz::types;
+blitzllvm::frontend::types::type blitzllvm::frontend::compiler::vector_type(type a, type b, ast::location const & where) {
+	namespace t = blitzllvm::frontend::types;
 	if (a == b) {
 		return a;
 	}
@@ -347,7 +347,7 @@ blitz::types::type blitz::compiler::vector_type(type a, type b, ast::location co
 }
 
 // `a * b` with a of K columns and M rows, and b of N columns and K rows (or a vector of K numbers): N columns and M rows.
-blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node, value const & a, value const & b) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::matrix_multiply(ast::binary const * node, value const & a, value const & b) {
 	// A vector on the left is a row: K numbers times K rows give a vector of N numbers (v * M).
 	bool row = (a.shape.size() == 1);
 	uint32_t K = a.shape[0];
@@ -368,7 +368,7 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 	add.where = node->where;
 
 	auto accumulator = "%sum" + std::to_string(_counter++);
-	_allocas << "  " << accumulator << " = alloca " << blitz::types::to_llvm(t) << "\n";
+	_allocas << "  " << accumulator << " = alloca " << blitzllvm::frontend::types::to_llvm(t) << "\n";
 	std::string out = aggregate_temp(t, shape);
 	for_each_element(uint64_t(N) * M, [&](std::string const & index) {
 		// Which column of the result, and which row.
@@ -383,7 +383,7 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 			emit(column + " = udiv i64 " + index + ", " + std::to_string(M));
 			emit(row + " = urem i64 " + index + ", " + std::to_string(M));
 		}
-		emit("store " + blitz::types::to_llvm(t) + " " + zero(t).repr + ", ptr " + accumulator);
+		emit("store " + blitzllvm::frontend::types::to_llvm(t) + " " + zero(t).repr + ", ptr " + accumulator);
 		for_each_element(K, [&](std::string const & k) {
 			auto index_of = [&](std::string const & major, uint64_t stride, std::string const & minor) {
 				// major * stride + minor
@@ -403,16 +403,16 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 				prod = convert(prod, t, node->where, false);
 			}
 			auto held = tmp();
-			emit(held + " = load " + blitz::types::to_llvm(t) + ", ptr " + accumulator);
+			emit(held + " = load " + blitzllvm::frontend::types::to_llvm(t) + ", ptr " + accumulator);
 			auto sum = gen_binary_values(&add, {held, t}, prod);
 			if (sum.type != t) {
 				sum = convert(sum, t, node->where, false);
 			}
-			emit("store " + blitz::types::to_llvm(t) + " " + sum.repr + ", ptr " + accumulator);
+			emit("store " + blitzllvm::frontend::types::to_llvm(t) + " " + sum.repr + ", ptr " + accumulator);
 		});
 		auto result = tmp();
-		emit(result + " = load " + blitz::types::to_llvm(t) + ", ptr " + accumulator);
-		emit("store " + blitz::types::to_llvm(t) + " " + result + ", ptr " + element_pointer(out, t, index));
+		emit(result + " = load " + blitzllvm::frontend::types::to_llvm(t) + ", ptr " + accumulator);
+		emit("store " + blitzllvm::frontend::types::to_llvm(t) + " " + result + ", ptr " + element_pointer(out, t, index));
 	});
 	value v{out, t};
 	v.shape = shape;
@@ -422,7 +422,7 @@ blitz::compiler::value blitz::compiler::matrix_multiply(ast::binary const * node
 ////////////////////////////////////////////////////////////////////////////////
 // Components: v\x v\y v\z v\w (or v\r v\g v\b v\a), and v\xy, v\zyx to read several at once
 ////////////////////////////////////////////////////////////////////////////////
-namespace blitz::frontend::compiler_vectors {
+namespace blitzllvm::frontend::compiler_vectors {
 	static int component_index(char c) {
 		switch (c) {
 		case 'x':
@@ -441,9 +441,9 @@ namespace blitz::frontend::compiler_vectors {
 			return -1;
 		}
 	}
-} // namespace blitz::frontend::compiler_vectors
+} // namespace blitzllvm::frontend::compiler_vectors
 
-blitz::compiler::address blitz::compiler::component_address(value const & object, ast::field_access const * node) {
+blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::component_address(value const & object, ast::field_access const * node) {
 	auto name = lower(node->name);
 	if ((object.shape.size() != 1) || (object.shape[0] > 4)) {
 		throw err(node->where, "'\\" + node->name + "' only exists for vectors of 2 to 4 numbers, not for " + shape_name(object.type, object.shape) + ".");
@@ -462,7 +462,7 @@ blitz::compiler::address blitz::compiler::component_address(value const & object
 	return result;
 }
 
-blitz::compiler::value blitz::compiler::swizzle(value const & object, ast::field_access const * node) {
+blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::swizzle(value const & object, ast::field_access const * node) {
 	auto name = lower(node->name);
 	if ((object.shape.size() != 1) || (object.shape[0] > 4)) {
 		throw err(node->where, "'\\" + node->name + "' only exists for vectors of 2 to 4 numbers, not for " + shape_name(object.type, object.shape) + ".");
@@ -480,7 +480,7 @@ blitz::compiler::value blitz::compiler::swizzle(value const & object, ast::field
 	out.shape = shape;
 	for (size_t idx = 0; idx < picks.size(); idx++) {
 		auto number = load_element(object, std::to_string(picks[idx]));
-		emit("store " + blitz::types::to_llvm(out.type) + " " + number.repr + ", ptr " + element_pointer(out.repr, out.type, std::to_string(idx)));
+		emit("store " + blitzllvm::frontend::types::to_llvm(out.type) + " " + number.repr + ", ptr " + element_pointer(out.repr, out.type, std::to_string(idx)));
 	}
 	return out;
 }

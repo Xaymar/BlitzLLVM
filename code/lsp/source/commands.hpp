@@ -31,7 +31,7 @@ namespace blitz::lsp {
 		std::map<std::string, command> _by_name; // Lower case name
 		public:
 		/** Adds the functions; a name that is there already is replaced. Returns how many commands there are. */
-		size_t add(std::vector<keywords::signature> const & functions);
+		size_t add(std::vector<blitzllvm::frontend::keywords::signature> const & functions);
 		command const * find(std::string const & lower_name) const;
 
 		std::map<std::string, command> const & all() const {
