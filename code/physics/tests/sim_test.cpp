@@ -14,7 +14,7 @@
 #include <vector>
 #include "blitzphysics.h"
 
-static int failures = 0;
+static int32_t failures = 0;
 
 #define CHECK(condition) \
 	do { \
@@ -51,8 +51,8 @@ static void pos(bp_sim* sim, bp_body body, bp_vector3* p) {
 	bp_sim_body_get_transform(sim, body, p, &q);
 }
 
-static void steps(bp_sim* sim, int n) {
-	for (int i = 0; i < n; i++) {
+static void steps(bp_sim* sim, int32_t n) {
+	for (int32_t i = 0; i < n; i++) {
 		bp_sim_step(sim, dt);
 	}
 }
@@ -163,7 +163,7 @@ static float bounce_height(float restitution) {
 	bp_body ball = bp_sim_body_create(sim, &d);
 	float highest_after = 0;
 	bool hit = false;
-	for (int i = 0; i < 240; i++) {
+	for (int32_t i = 0; i < 240; i++) {
 		bp_sim_step(sim, dt);
 		bp_vector3 p;
 		bp_vector3 lin;
@@ -224,12 +224,12 @@ static void test_stack() {
 	bp_sim* sim = bp_sim_create(0, 0);
 	make_floor(sim);
 	std::vector<bp_body> boxes;
-	for (int i = 0; i < 10; i++) {
+	for (int32_t i = 0; i < 10; i++) {
 		bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 0, 0.5f + i * 1.0f + 0.001f * i, 0);
 		boxes.push_back(bp_sim_body_create(sim, &d));
 	}
 	steps(sim, 600);
-	for (int i = 0; i < 10; i++) {
+	for (int32_t i = 0; i < 10; i++) {
 		bp_vector3 p;
 		pos(sim, boxes[i], &p);
 		CHECK(near(p.y, 0.5f + i, 0.15f));
@@ -256,7 +256,7 @@ static void test_forces() {
 	bp_vector3 stop = {0, 0, 0};
 	bp_sim_body_set_velocity(sim, body, stop, stop);
 	bp_vector3 force = {4, 0, 0};
-	for (int i = 0; i < 60; i++) { // A force lasts for one step.
+	for (int32_t i = 0; i < 60; i++) { // A force lasts for one step.
 		bp_sim_body_add_force(sim, body, force, nullptr);
 		bp_sim_step(sim, dt);
 	}
@@ -265,7 +265,7 @@ static void test_forces() {
 
 	bp_sim_body_set_velocity(sim, body, stop, stop);
 	bp_vector3 torque = {0, 1, 0};
-	for (int i = 0; i < 30; i++) {
+	for (int32_t i = 0; i < 30; i++) {
 		bp_sim_body_add_torque(sim, body, torque);
 		bp_sim_step(sim, dt);
 	}
@@ -302,7 +302,7 @@ static void test_kinematic() {
 	bp_body_desc d = desc(BP_SHAPE_BOX, BP_DYNAMIC, 0.5f, 0.5f, 0.5f, 3, 0, 0);
 	bp_body crate = bp_sim_body_create(sim, &d);
 	bp_quaternion q = {0, 0, 0, 1};
-	for (int i = 1; i <= 120; i++) {
+	for (int32_t i = 1; i <= 120; i++) {
 		bp_vector3 to = {i * 0.05f, 0, 0}; // 3 meters per second.
 		bp_sim_body_set_transform(sim, wall, to, q, 0);
 		bp_sim_step(sim, dt);
@@ -351,7 +351,7 @@ static void test_contacts_and_sensors() {
 	bp_body_desc b = desc(BP_SHAPE_SPHERE, BP_DYNAMIC, 0.5f, 0, 0, 0, 10, 0);
 	bp_body falling = bp_sim_body_create(sim, &b);
 	bool seen = false;
-	for (int i = 0; i < 120; i++) {
+	for (int32_t i = 0; i < 120; i++) {
 		bp_sim_step(sim, dt);
 	}
 	for (uint32_t i = 0; i < bp_sim_contact_count(sim); i++) {
@@ -471,7 +471,7 @@ static void test_shapes() {
 	};
 
 	std::vector<bp_body> bodies;
-	for (int i = 0; i < 7; i++) {
+	for (int32_t i = 0; i < 7; i++) {
 		bp_body_desc d = desc(cases[i].shape, BP_DYNAMIC, cases[i].a, cases[i].b, cases[i].c, i * 3.0f - 9.0f, 2, 0);
 		if (cases[i].shape == BP_SHAPE_CONVEX_HULL) {
 			d.points = hull;
@@ -481,7 +481,7 @@ static void test_shapes() {
 		CHECK(bodies.back() != 0);
 	}
 	steps(sim, 240);
-	for (int i = 0; i < 7; i++) {
+	for (int32_t i = 0; i < 7; i++) {
 		bp_vector3 p;
 		pos(sim, bodies[i], &p);
 		CHECK(p.y > -0.1f && p.y < 1.5f); // On the floor, none fell through or flew off.
@@ -521,7 +521,7 @@ static void test_interpolation() {
 }
 
 // A pile of all kinds of bodies, the same way every time.
-static uint64_t pile(uint32_t threads, int step_count) {
+static uint64_t pile(uint32_t threads, int32_t step_count) {
 	bp_sim* sim = bp_sim_create(0, threads);
 	make_floor(sim, 0.6f, 0.1f);
 	bp_body_desc wall = desc(BP_SHAPE_BOX, BP_STATIC, 0.5f, 3, 10, 12, 3, 0);
@@ -540,7 +540,7 @@ static uint64_t pile(uint32_t threads, int step_count) {
 		return float((seed >> 8) & 0xFFFF) / 65535.0f;
 	};
 	std::vector<bp_body> bodies;
-	for (int i = 0; i < 60; i++) {
+	for (int32_t i = 0; i < 60; i++) {
 		uint32_t shape[] = {BP_SHAPE_BOX, BP_SHAPE_SPHERE, BP_SHAPE_ELLIPSOID, BP_SHAPE_CAPSULE, BP_SHAPE_CYLINDER, BP_SHAPE_CONVEX_HULL};
 		bp_body_desc d = desc(shape[i % 6], BP_DYNAMIC, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, 0.3f + next() * 0.3f, next() * 6 - 3, 1 + i * 0.7f, next() * 6 - 3);
 		d.mass = 0.5f + next() * 4;
@@ -570,7 +570,7 @@ static uint64_t pile(uint32_t threads, int step_count) {
 		std::memcpy(&bits, &f, 4);
 		hash = (hash ^ bits) * 1099511628211ull;
 	};
-	for (int i = 0; i < step_count; i++) {
+	for (int32_t i = 0; i < step_count; i++) {
 		bp_sim_step(sim, dt);
 		if (i % 50 == 0) {
 			// The contacts are part of what has to be the same.
@@ -883,7 +883,7 @@ static void test_constraints() {
 int main(int argc, char** argv) {
 	uint32_t threads = 0;
 	bool hash = false;
-	for (int i = 1; i < argc; i++) {
+	for (int32_t i = 1; i < argc; i++) {
 		if (!std::strcmp(argv[i], "--threads") && i + 1 < argc) {
 			threads = uint32_t(std::atoi(argv[++i]));
 		} else if (!std::strcmp(argv[i], "--hash")) {

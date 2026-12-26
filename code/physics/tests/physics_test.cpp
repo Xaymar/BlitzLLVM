@@ -10,7 +10,7 @@
 #include <vector>
 #include "blitzphysics.h"
 
-static int failures = 0;
+static int32_t failures = 0;
 
 #define CHECK(condition) \
 	do { \
@@ -157,13 +157,13 @@ static void test_mesh_query() {
 	// A flat grid of 20 by 20 cells at y = 0, two triangles each, from -10 to 10.
 	std::vector<bp_vector3> positions;
 	std::vector<uint32_t> indices;
-	for (int z = 0; z <= 20; z++) {
-		for (int x = 0; x <= 20; x++) {
+	for (int32_t z = 0; z <= 20; z++) {
+		for (int32_t x = 0; x <= 20; x++) {
 			positions.push_back({float(x) - 10, 0, float(z) - 10});
 		}
 	}
-	for (int z = 0; z < 20; z++) {
-		for (int x = 0; x < 20; x++) {
+	for (int32_t z = 0; z < 20; z++) {
+		for (int32_t x = 0; x < 20; x++) {
 			uint32_t i = uint32_t(z * 21 + x);
 			indices.insert(indices.end(), {i, i + 21, i + 1, i + 1, i + 21, i + 22});
 		}
@@ -281,16 +281,16 @@ static void test_bodies() {
 
 // 3000 casts into a lumpy mesh, one at a time and as a batch on 4 threads: the same answers, in the same places.
 static void test_batch() {
-	const int n = 40;
+	const int32_t n = 40;
 	std::vector<bp_vector3> positions;
 	std::vector<uint32_t> indices;
-	for (int z = 0; z <= n; z++) {
-		for (int x = 0; x <= n; x++) {
+	for (int32_t z = 0; z <= n; z++) {
+		for (int32_t x = 0; x <= n; x++) {
 			positions.push_back({float(x), 0.4f * std::sin(x * 0.7f) * std::cos(z * 0.5f), float(z)});
 		}
 	}
-	for (int z = 0; z < n; z++) {
-		for (int x = 0; x < n; x++) {
+	for (int32_t z = 0; z < n; z++) {
+		for (int32_t x = 0; x < n; x++) {
 			uint32_t a = uint32_t(z * (n + 1) + x);
 			uint32_t b = a + 1;
 			uint32_t c = a + uint32_t(n + 1);
@@ -305,12 +305,12 @@ static void test_batch() {
 	CHECK(body != 0);
 
 	std::vector<bp_cast> casts;
-	unsigned seed = 12345;
+	uint32_t seed = 12345;
 	auto random = [&]() {
 		seed = seed * 1664525u + 1013904223u;
 		return float(seed >> 8) / 16777216.0f;
 	};
-	for (int i = 0; i < 3000; i++) {
+	for (int32_t i = 0; i < 3000; i++) {
 		bp_cast cast = {
 			{random() * n,  3.0f, random() * n},
             {           0, -5.0f,            0},
@@ -329,8 +329,8 @@ static void test_batch() {
 		bp_cast_closest(world, &casts[i], &single[i]);
 	}
 	bp_cast_closest_batch(world, casts.data(), batch.data(), uint32_t(casts.size()));
-	int hits = 0;
-	int different = 0;
+	int32_t hits = 0;
+	int32_t different = 0;
 	for (size_t i = 0; i < casts.size(); i++) {
 		hits += single[i].hit;
 		if (single[i].hit != batch[i].hit || single[i].triangle != batch[i].triangle || single[i].fraction != batch[i].fraction) {

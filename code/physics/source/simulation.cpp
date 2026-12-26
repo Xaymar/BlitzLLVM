@@ -56,7 +56,7 @@ namespace blitzllvm::physics::simulation {
 				threads = std::max(1u, std::thread::hardware_concurrency());
 			}
 			// The threads that are there on top of the one that asks.
-			jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int(threads) - 1);
+			jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int32_t(threads) - 1);
 		}
 		return jobs.get();
 	}
@@ -141,7 +141,7 @@ namespace blitzllvm::physics::simulation {
 			}
 			const float left[6] = {n.point.x, n.point.y, n.point.z, n.normal.x, n.normal.y, n.normal.z};
 			const float right[6] = {o.point.x, o.point.y, o.point.z, o.normal.x, o.normal.y, o.normal.z};
-			for (int i = 0; i < 6; i++) {
+			for (int32_t i = 0; i < 6; i++) {
 				if (left[i] != right[i]) {
 					return left[i] < right[i];
 				}
@@ -261,7 +261,7 @@ namespace blitzllvm::physics::simulation {
 		is_mesh = false;
 		Vec3 scale = to_vec(d->scale);
 		Vec3 abs_scale = scale.Abs();
-		for (int i = 0; i < 3; i++) {
+		for (int32_t i = 0; i < 3; i++) {
 			if (!(abs_scale[i] > 1e-6f) || !finite(abs_scale[i])) {
 				return nullptr;
 			}
@@ -599,7 +599,7 @@ extern "C" {
 		*rotation = from_quat(q);
 	}
 
-	BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int teleport) {
+	BP_API void bp_sim_body_set_transform(bp_sim* sim, bp_body body, bp_vector3 position, bp_quaternion rotation, int32_t teleport) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (!b) {
 			return;
@@ -687,7 +687,7 @@ extern "C" {
 		}
 	}
 
-	BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int sensor) {
+	BP_API void bp_sim_body_set_sensor(bp_sim* sim, bp_body body, int32_t sensor) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (b) {
 			sim->system.GetBodyInterface().SetIsSensor(b->id, sensor != 0);
@@ -702,7 +702,7 @@ extern "C" {
 		}
 	}
 
-	BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int allow) {
+	BP_API void bp_sim_body_set_sleeping(bp_sim* sim, bp_body body, int32_t allow) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (!b) {
 			return;
@@ -713,7 +713,7 @@ extern "C" {
 		}
 	}
 
-	BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int report) {
+	BP_API void bp_sim_body_set_report_contacts(bp_sim* sim, bp_body body, int32_t report) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		if (b) {
 			sim->infos[b->id.GetIndex()].report = report != 0;
@@ -727,7 +727,7 @@ extern "C" {
 		}
 	}
 
-	BP_API int bp_sim_body_is_awake(const bp_sim* sim, bp_body body) {
+	BP_API int32_t bp_sim_body_is_awake(const bp_sim* sim, bp_body body) {
 		sim_body* b = sim ? find(sim, body) : nullptr;
 		return (b && sim->system.GetBodyInterface().IsActive(b->id)) ? 1 : 0;
 	}
@@ -839,7 +839,7 @@ extern "C" {
 				b.pending = false;
 			}
 		}
-		sim->system.Update(dt, int(sim->settings.substeps), sim->temp.get(), sim->jobs);
+		sim->system.Update(dt, int32_t(sim->settings.substeps), sim->temp.get(), sim->jobs);
 		break_constraints(sim, dt / float(std::max<uint32_t>(1, sim->settings.substeps)));
 		{
 			std::lock_guard<std::mutex> guard(sim->listener.lock);
@@ -924,7 +924,7 @@ extern "C" {
 		}
 	} // namespace blitzllvm::physics::simulation
 
-	BP_API int bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+	BP_API int32_t bp_sim_ray_cast(const bp_sim* sim, bp_vector3 origin, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
 		if (!sim || !hit) {
 			return 0;
 		}
@@ -952,7 +952,7 @@ extern "C" {
 		return 1;
 	}
 
-	BP_API int bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+	BP_API int32_t bp_sim_point_inside(const bp_sim* sim, bp_vector3 point, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
 		if (!sim || !hit) {
 			return 0;
 		}
@@ -977,7 +977,7 @@ extern "C" {
 		return 1;
 	}
 
-	BP_API int bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
+	BP_API int32_t bp_sim_shape_cast(const bp_sim* sim, uint32_t shape_kind, bp_vector3 size, bp_vector3 origin, const bp_quaternion* rotation, bp_vector3 direction, uint64_t mask, uint32_t flags, bp_query_hit* hit) {
 		if (!sim || !hit || !finite(size) || !finite(origin) || !finite(direction)) {
 			return 0;
 		}
@@ -1172,7 +1172,7 @@ extern "C" {
 		}
 	}
 
-	BP_API int bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi) {
+	BP_API int32_t bp_sim_constraint_set_limits(bp_sim* sim, bp_constraint constraint, float lo, float hi) {
 		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
 		if (!c || !finite(lo) || !finite(hi) || lo > hi) {
 			return 0;
@@ -1194,7 +1194,7 @@ extern "C" {
 		return 0;
 	}
 
-	BP_API int bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force) {
+	BP_API int32_t bp_sim_constraint_set_motor(bp_sim* sim, bp_constraint constraint, uint32_t mode, float target, float max_force) {
 		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
 		if (!c || mode > 2 || !finite(target) || !finite(max_force) || max_force < 0.0f) {
 			return 0;
@@ -1225,7 +1225,7 @@ extern "C" {
 		return 0;
 	}
 
-	BP_API int bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping) {
+	BP_API int32_t bp_sim_constraint_set_spring(bp_sim* sim, bp_constraint constraint, float frequency, float damping) {
 		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
 		if (!c || !finite(frequency) || !finite(damping) || frequency < 0.0f || damping < 0.0f) {
 			return 0;
@@ -1242,7 +1242,7 @@ extern "C" {
 		return 0;
 	}
 
-	BP_API int bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force) {
+	BP_API int32_t bp_sim_constraint_set_break_force(bp_sim* sim, bp_constraint constraint, float force) {
 		sim_constraint* c = sim ? find_constraint(sim, constraint) : nullptr;
 		if (!c || !finite(force) || force < 0.0f) {
 			return 0;

@@ -90,7 +90,7 @@ namespace blitzllvm::physics::library {
 	// Scale of 0 would make a shape that Jolt refuses.
 	static Vec3 clean_scale(bp_vector3 s) {
 		Vec3 v = to_vec(s);
-		for (int i = 0; i < 3; i++) {
+		for (int32_t i = 0; i < 3; i++) {
 			if (std::abs(v[i]) < 1e-6f) {
 				v.SetComponent(i, 1e-6f);
 			}
@@ -129,7 +129,7 @@ namespace blitzllvm::physics::library {
 		return nullptr;
 	}
 
-	static bp_body add(bp_world* world, body_entry entry, bp_vector3 position, bp_quaternion rotation, int moves) {
+	static bp_body add(bp_world* world, body_entry entry, bp_vector3 position, bp_quaternion rotation, int32_t moves) {
 		RefConst<Shape> shape = make_shape(entry);
 		if (!shape) {
 			return 0;
@@ -293,7 +293,7 @@ extern "C" {
 		bp_world* world = new bp_world();
 		world->threads = threads;
 		// The threads that are there on top of the one that asks.
-		world->jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int(threads) - 1);
+		world->jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, int32_t(threads) - 1);
 		world->system.Init(1024, 0, 65536, 65536, world->layers, world->object_vs_broad, world->pairs);
 		return world;
 	}
@@ -387,7 +387,7 @@ extern "C" {
 		return count;
 	}
 
-	bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves) {
+	bp_body bp_body_add_mesh(bp_world* world, bp_mesh* mesh, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int32_t moves) {
 		if (!world || !mesh) {
 			return 0;
 		}
@@ -399,7 +399,7 @@ extern "C" {
 		return add(world, entry, position, rotation, moves);
 	}
 
-	bp_body bp_body_add_box(bp_world* world, bp_vector3 half_extents, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves) {
+	bp_body bp_body_add_box(bp_world* world, bp_vector3 half_extents, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int32_t moves) {
 		if (!world) {
 			return 0;
 		}
@@ -411,7 +411,7 @@ extern "C" {
 		return add(world, entry, position, rotation, moves);
 	}
 
-	bp_body bp_body_add_ellipsoid(bp_world* world, bp_vector3 radii, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int moves) {
+	bp_body bp_body_add_ellipsoid(bp_world* world, bp_vector3 radii, bp_vector3 position, bp_quaternion rotation, bp_vector3 scale, uint64_t user, int32_t moves) {
 		if (!world) {
 			return 0;
 		}
