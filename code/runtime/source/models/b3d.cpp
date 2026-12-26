@@ -21,14 +21,14 @@
 namespace blitzllvm::runtime::models {
 	// How many nodes can hang from each other. A file says how its nodes are nested, and a file that is nothing but nested nodes has
 	// room for a lot more of them than the stack has for the calls that read them.
-	constexpr int max_depth = 256;
+	constexpr int32_t max_depth = 256;
 
 	// The most that Blitz3D makes: 8 sets of texture coordinates, with up to 4 numbers each, and 8 textures for a brush.
-	constexpr int max_sets = 8;
-	constexpr int max_set_size = 4;
-	constexpr int max_brush_textures = 8;
+	constexpr int32_t max_sets = 8;
+	constexpr int32_t max_set_size = 4;
+	constexpr int32_t max_brush_textures = 8;
 
-	static void read_node(reader& r, size_t end, model& m, int parent, int depth);
+	static void read_node(reader& r, size_t end, model& m, int32_t parent, int32_t depth);
 
 	static void read_mesh(reader& r, size_t end, node_info& node) {
 		node.has_mesh = true;
@@ -44,9 +44,9 @@ namespace blitzllvm::runtime::models {
 				return;
 			}
 			if (!strcmp(tag, "VRTS")) {
-				int flags = r.read_int();
-				int sets = r.read_int();
-				int set_size = r.read_int();
+				int32_t flags = r.read_int();
+				int32_t sets = r.read_int();
+				int32_t set_size = r.read_int();
 				if ((sets < 0) || (sets > max_sets) || (set_size < 0) || (set_size > max_set_size)) {
 					r.failed = true; // A count from the file that is read for every vertex.
 					return;
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::models {
 							v.color[i] = r.read_float();
 						}
 					}
-					for (int s = 0; s < sets; s++) {
+					for (int32_t s = 0; s < sets; s++) {
 						for (uint32_t i = 0; i < uint32_t(set_size); i++) {
 							float c = r.read_float();
 							if ((s == 0) && (i < 2)) {
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::models {
 		}
 	}
 
-	static void read_node(reader& r, size_t end, model& m, int parent, int depth) {
+	static void read_node(reader& r, size_t end, model& m, int32_t parent, int32_t depth) {
 		if (depth > max_depth) {
 			r.failed = true;
 			return;
@@ -114,7 +114,7 @@ namespace blitzllvm::runtime::models {
 		for (uint32_t i = 0; i < 4; i++)
 			wxyz[i] = r.read_float();
 		node->rot = quaternion::from_wxyz(wxyz);
-		int index = int(m.nodes.size);
+		int32_t index = int32_t(m.nodes.size);
 		m.nodes.push(node);
 
 		while ((r.pos + 8 <= end) && !r.failed) {
@@ -136,7 +136,7 @@ namespace blitzllvm::runtime::models {
 					node->bone_weight.push(r.read_float());
 				}
 			} else if (!strcmp(tag, "KEYS")) {
-				int flags = r.read_int();
+				int32_t flags = r.read_int();
 				while ((r.pos + 4 <= stop) && !r.failed) {
 					float frame = float(r.read_int());
 					if (flags & 1) {
@@ -203,7 +203,7 @@ namespace blitzllvm::runtime::models {
 					m.textures.push(t);
 				}
 			} else if (!strcmp(tag, "BRUS")) {
-				int textures = r.read_int();
+				int32_t textures = r.read_int();
 				if ((textures < 0) || (textures > max_brush_textures)) {
 					r.failed = true;
 					break;
@@ -216,8 +216,8 @@ namespace blitzllvm::runtime::models {
 					b.shininess = r.read_float();
 					b.blend = r.read_int();
 					b.fx = r.read_int();
-					for (int i = 0; i < textures; i++) {
-						int t = r.read_int();
+					for (int32_t i = 0; i < textures; i++) {
+						int32_t t = r.read_int();
 						if (i == 0) {
 							b.texture = t;
 						}

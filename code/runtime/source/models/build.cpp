@@ -29,7 +29,7 @@ namespace blitzllvm::runtime::models {
 	static bool file_exists(const char* path) {
 		// A picture inside a glTF file is named by the file and its number ("model.glb#2"): what has to be there is the file.
 		std::string inside;
-		int number = 0;
+		int32_t number = 0;
 		if (gltf_split(path, inside, number)) {
 			path = inside.c_str();
 		}
@@ -42,7 +42,7 @@ namespace blitzllvm::runtime::models {
 	}
 
 	// The texture of the model, loaded the first time it is needed. 0 if it could not be found.
-	static int texture_of_model(model& m, int index) {
+	static int32_t texture_of_model(model& m, int32_t index) {
 		if ((index < 0) || (uint32_t(index) >= m.textures.size)) {
 			return 0;
 		}
@@ -95,7 +95,7 @@ namespace blitzllvm::runtime::models {
 		return t.handle;
 	}
 
-	static bool material_of(model& m, int brush, material& out) {
+	static bool material_of(model& m, int32_t brush, material& out) {
 		if ((brush < 0) || (uint32_t(brush) >= m.brushes.size)) {
 			return false;
 		}
@@ -108,7 +108,7 @@ namespace blitzllvm::runtime::models {
 		out.texture = texture_of_model(m, b.texture);
 		if (b.normal >= 0) {
 			// A normal map is the first layer and the picture the second, which is how it works with Dot3 too.
-			int map = texture_of_model(m, b.normal);
+			int32_t map = texture_of_model(m, b.normal);
 			if (map > 0) {
 				out.layers[0] = out.texture;
 				out.texture = map;
@@ -134,7 +134,7 @@ namespace blitzllvm::runtime::models {
 		for (size_t t = 0; t < node.morph_position.size() && t < node.morph_names.size(); t++) {
 			std::vector<vector3> const & moves = node.morph_position[t];
 			std::vector<vector3> const & turns = node.morph_normal[t];
-			int shape = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
+			int32_t shape = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
 			if (shape < 0) {
 				shape = blend_add(s, node.morph_names[t].c_str());
 			}
@@ -190,7 +190,7 @@ namespace blitzllvm::runtime::models {
 			prepared_group made = {};
 
 			// Only the vertices that this group uses.
-			buffer<int> remap;
+			buffer<int32_t> remap;
 			remap.reserve(node.vertices.size);
 			for (uint32_t i = 0; i < node.vertices.size; i++) {
 				remap.push(-1);
@@ -219,7 +219,7 @@ namespace blitzllvm::runtime::models {
 					out.u = v.uv[0];
 					out.v = v.uv[1];
 					out.set_color(v.color[0], v.color[1], v.color[2], v.color[3]);
-					remap[original] = int(made.vertices.size);
+					remap[original] = int32_t(made.vertices.size);
 					made.vertices.push(out);
 					made.second.push({v.uv2[0], v.uv2[1], 0, 0});
 					made.has_second = made.has_second || (v.uv2[0] != v.uv[0]) || (v.uv2[1] != v.uv[1]);
@@ -242,7 +242,7 @@ namespace blitzllvm::runtime::models {
 	}
 
 	// Do two brushes of a model paint the same? Surfaces of a mesh that was merged are made for each one that does not.
-	static bool same_brush(model& m, int a, int b) {
+	static bool same_brush(model& m, int32_t a, int32_t b) {
 		if (a == b) {
 			return true;
 		}
@@ -264,7 +264,7 @@ namespace blitzllvm::runtime::models {
 
 	// Makes the surfaces of a node in the scene from what prepare_surfaces made, which they take over.
 	// If sources is given, what each vertex came from is remembered in order to find out which bones belong to it.
-	static void build_surfaces(model& m, node_info& node, int entity_handle, prepared_node& prepared, buffer<uint32_t>* sources, buffer<surface*>* made) {
+	static void build_surfaces(model& m, node_info& node, int32_t entity_handle, prepared_node& prepared, buffer<uint32_t>* sources, buffer<surface*>* made) {
 		for (uint32_t g = 0; g < node.groups.size; g++) {
 			triangle_group& group = *node.groups[g];
 			prepared_group& from = prepared.groups[g];
@@ -284,7 +284,7 @@ namespace blitzllvm::runtime::models {
 				from.gpu = nullptr;
 			}
 
-			int brush = group.brush >= 0 ? group.brush : node.mesh_brush;
+			int32_t brush = group.brush >= 0 ? group.brush : node.mesh_brush;
 			material paint;
 			if (material_of(m, brush, paint)) {
 				s->paint = paint;
@@ -331,7 +331,7 @@ namespace blitzllvm::runtime::models {
 
 	// The whole model as entities, with its animation.
 	// reuse is the handle of an entity that is made the top of the model, or 0 to make a new one.
-	int build_hierarchy(model& m, prepared_model& prepared, int parent, int reuse) {
+	int32_t build_hierarchy(model& m, prepared_model& prepared, int32_t parent, int32_t reuse) {
 		animation* anim = new animation();
 		anim->frames = (m.frames > 0 || m.animated) ? m.frames : 1;
 		anim->fps = m.fps;
@@ -341,12 +341,12 @@ namespace blitzllvm::runtime::models {
 		}
 
 		bool has_motion = m.animated;
-		buffer<int> handles;
+		buffer<int32_t> handles;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
-			int up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
+			int32_t up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
 			entity_type type = n.has_mesh ? entity_type::MESH : (n.light ? entity_type::LIGHT : (n.camera ? entity_type::CAMERA : entity_type::PIVOT));
-			int handle = i == 0 && reuse ? reuse : create_entity(type, up);
+			int32_t handle = i == 0 && reuse ? reuse : create_entity(type, up);
 			if (reuse && (handle == reuse)) {
 				set_entity_type(handle, type);
 			}
@@ -420,9 +420,9 @@ namespace blitzllvm::runtime::models {
 				if (!m.nodes[b]->is_bone) {
 					continue;
 				}
-				for (int up = int(b); up >= 0; up = m.nodes[uint32_t(up)]->parent) {
+				for (int32_t up = int32_t(b); up >= 0; up = m.nodes[uint32_t(up)]->parent) {
 					if (m.nodes[uint32_t(up)]->has_mesh) {
-						skinned = skinned || (up == int(i));
+						skinned = skinned || (up == int32_t(i));
 						break;
 					}
 				}
@@ -459,7 +459,7 @@ namespace blitzllvm::runtime::models {
 						// The vertex says itself which joints pull on it.
 						for (uint32_t k = 0; k < 8; k++) {
 							float weight = n.skin_weight[ids[v] * 8 + k];
-							int joint = n.skin_joint[ids[v] * 8 + k];
+							int32_t joint = n.skin_joint[ids[v] * 8 + k];
 							if ((weight > 0) && (joint >= 0) && (uint32_t(joint) < n.skin_nodes.size) && (n.skin_nodes[uint32_t(joint)] >= 0)) {
 								skin->bone.push(n.skin_nodes[uint32_t(joint)]);
 								skin->weight.push(weight);
@@ -473,16 +473,16 @@ namespace blitzllvm::runtime::models {
 							continue;
 						}
 						// Does this bone belong to this mesh?
-						int owner = int(b);
+						int32_t owner = int32_t(b);
 						while ((owner >= 0) && !m.nodes[uint32_t(owner)]->has_mesh) {
 							owner = m.nodes[uint32_t(owner)]->parent;
 						}
-						if (owner != int(i)) {
+						if (owner != int32_t(i)) {
 							continue;
 						}
 						for (uint32_t w = 0; w < bone.bone_vertex.size; w++) {
 							if (uint32_t(bone.bone_vertex[w]) == ids[v]) {
-								skin->bone.push(int(b));
+								skin->bone.push(int32_t(b));
 								skin->weight.push(bone.bone_weight[w]);
 							}
 						}
@@ -498,7 +498,7 @@ namespace blitzllvm::runtime::models {
 			surfaces.release();
 		}
 
-		int root = handles[0];
+		int32_t root = handles[0];
 		if (has_motion) {
 			get_entity(root)->anim = anim;
 			note_animated(root);
@@ -510,25 +510,25 @@ namespace blitzllvm::runtime::models {
 	}
 
 	// The whole model as one mesh, as it looks without animation.
-	int build_static(model& m, prepared_model& prepared, int parent, int reuse) {
-		int mesh = reuse ? reuse : create_entity(entity_type::MESH, parent);
+	int32_t build_static(model& m, prepared_model& prepared, int32_t parent, int32_t reuse) {
+		int32_t mesh = reuse ? reuse : create_entity(entity_type::MESH, parent);
 		if (m.nodes[0]->name) {
 			name_entity(*get_entity(mesh), m.nodes[0]->name, strlen(m.nodes[0]->name));
 		}
 		// The parts are put together the way the original does it: below a node before the node, which decides in what order the
 		// surfaces are made.
-		buffer<int> first_child;
-		buffer<int> next_sibling;
-		buffer<int> order;
+		buffer<int32_t> first_child;
+		buffer<int32_t> next_sibling;
+		buffer<int32_t> order;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			first_child.push(-1);
 			next_sibling.push(-1);
 		}
 		for (uint32_t i = m.nodes.size; i > 0; i--) {
-			int p = m.nodes[i - 1]->parent;
+			int32_t p = m.nodes[i - 1]->parent;
 			if (p >= 0) {
 				next_sibling[i - 1] = first_child[uint32_t(p)];
-				first_child[uint32_t(p)] = int(i - 1);
+				first_child[uint32_t(p)] = int32_t(i - 1);
 			}
 		}
 		for (uint32_t top = 0; top < m.nodes.size; top++) {
@@ -536,7 +536,7 @@ namespace blitzllvm::runtime::models {
 				continue;
 			}
 			// Down to the first leaf, and then back up through the siblings.
-			int at = int(top);
+			int32_t at = int32_t(top);
 			for (;;) {
 				while (first_child[uint32_t(at)] >= 0) {
 					at = first_child[uint32_t(at)];
@@ -561,7 +561,7 @@ namespace blitzllvm::runtime::models {
 		// Which surface each group goes into: the first one made for a brush that paints the same. Surfaces that only one group
 		// goes into keep the buffers that a loader thread made for them.
 		struct target {
-			int brush;
+			int32_t brush;
 			uint32_t groups;
 			surface* s;
 			bool lines; // Lines and triangles go to surfaces of their own.
@@ -575,7 +575,7 @@ namespace blitzllvm::runtime::models {
 				continue;
 			}
 			for (uint32_t g = 0; g < n.groups.size; g++) {
-				int brush = n.groups[g]->brush >= 0 ? n.groups[g]->brush : n.mesh_brush;
+				int32_t brush = n.groups[g]->brush >= 0 ? n.groups[g]->brush : n.mesh_brush;
 				uint32_t t = 0;
 				const bool lines = n.groups[g]->lines;
 				while ((t < targets.size) && (!same_brush(m, targets[t].brush, brush) || (targets[t].lines != lines))) {
@@ -630,7 +630,7 @@ namespace blitzllvm::runtime::models {
 				if (!n.morph_position.empty()) {
 					// The shapes go through the same matrix as the vertices did (prepare_model).
 					matrix4x4 world = compose(n.pos, n.scale, n.rot);
-					for (int up = n.parent; up >= 0; up = m.nodes[uint32_t(up)]->parent) {
+					for (int32_t up = n.parent; up >= 0; up = m.nodes[uint32_t(up)]->parent) {
 						node_info const & above = *m.nodes[uint32_t(up)];
 						world = compose(above.pos, above.scale, above.rot) * world;
 					}

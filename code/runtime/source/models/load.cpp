@@ -169,13 +169,13 @@ struct blitzllvm::runtime::model_load {
 	job_t* job = nullptr; // Null once the model is built.
 	bool anim = false;
 	const char* what = nullptr;
-	buffer<int> textures; // What the model loaded, for EntityReady.
+	buffer<int32_t> textures; // What the model loaded, for EntityReady.
 };
 
 namespace blitzllvm::runtime::models::load {
-	static buffer<int> waiting_models; // Handles of entities that are still being parsed.
+	static buffer<int32_t> waiting_models; // Handles of entities that are still being parsed.
 
-	static void forget_waiting(int handle) {
+	static void forget_waiting(int32_t handle) {
 		for (uint32_t i = 0; i < waiting_models.size; i++) {
 			if (waiting_models[i] == handle) {
 				waiting_models[i] = waiting_models[waiting_models.size - 1];
@@ -193,7 +193,7 @@ namespace blitzllvm::runtime::models::load {
 		}
 	}
 
-	static int load_model(const char* file, int parent, bool anim, const char* what) {
+	static int32_t load_model(const char* file, int32_t parent, bool anim, const char* what) {
 		// A model loaded on a loader thread is read into memory now, so that the program may change or delete the file right after.
 		bb_mapped_file bytes = {};
 		if (!file || !(gfx::async_loading() ? bb_read_whole_file(bb_native_path(file), &bytes) : read_file_bytes(file, bytes))) {
@@ -215,12 +215,12 @@ namespace blitzllvm::runtime::models::load {
 			bb_unmap_file(&bytes);
 			prepared_model prepared;
 			prepare_model(m, anim, false, prepared);
-			int handle = anim ? build_hierarchy(m, prepared, parent, 0) : build_static(m, prepared, parent, 0);
+			int32_t handle = anim ? build_hierarchy(m, prepared, parent, 0) : build_static(m, prepared, parent, 0);
 			prepared.release();
 			m.release();
 			return handle;
 		}
-		int handle = create_entity(anim ? entity_type::PIVOT : entity_type::MESH, parent);
+		int32_t handle = create_entity(anim ? entity_type::PIVOT : entity_type::MESH, parent);
 		model_load* l = new model_load();
 		model_load::job_t* job = new model_load::job_t();
 		job->file = bytes; // The loader thread closes it.
@@ -240,7 +240,7 @@ namespace blitzllvm::runtime::models::load {
 } // namespace blitzllvm::runtime::models::load
 
 // Waits for the parsing of a model and builds it into the entity that stands in for it.
-void blitzllvm::runtime::resolve_model(int handle, entity& e) {
+void blitzllvm::runtime::resolve_model(int32_t handle, entity& e) {
 	model_load* l = e.loading;
 	auto* job = l->job;
 	e.unresolved = false;
@@ -263,7 +263,7 @@ void blitzllvm::runtime::resolve_model(int handle, entity& e) {
 // Builds one model whose parsing is done. False if there was none.
 bool blitzllvm::runtime::models_pump_one() {
 	for (uint32_t i = 0; i < waiting_models.size; i++) {
-		int handle = waiting_models[i];
+		int32_t handle = waiting_models[i];
 		entity* e = get_entity_raw(handle);
 		if (e && e->loading && e->loading->job && gfx::async_finished(e->loading->job)) {
 			resolve_model(handle, *e);
@@ -273,7 +273,7 @@ bool blitzllvm::runtime::models_pump_one() {
 	return false;
 }
 
-void blitzllvm::runtime::destroy_model_load(model_load* l, int handle) {
+void blitzllvm::runtime::destroy_model_load(model_load* l, int32_t handle) {
 	if (l->job) {
 		forget_waiting(handle);
 		gfx::async_discard(l->job);
@@ -307,7 +307,7 @@ extern "C" {
 			}
 			resolve_model(handle, *e);
 		}
-		buffer<int>& list = e->loading->textures;
+		buffer<int32_t>& list = e->loading->textures;
 		for (uint32_t i = 0; i < list.size; i++) {
 			if (bb_texture_loading(list[i])) {
 				return 0;

@@ -75,18 +75,18 @@ namespace blitzllvm::runtime::models {
 
 	struct tex_info {
 		char* name = nullptr;
-		int flags = 0;
-		int handle = -1; // Loaded when it is first needed, 0 if that failed.
-		int blend = 0; // TextureBlend to give it once loaded, 0 to leave the default.
+		int32_t flags = 0;
+		int32_t handle = -1; // Loaded when it is first needed, 0 if that failed.
+		int32_t blend = 0; // TextureBlend to give it once loaded, 0 to leave the default.
 	};
 
 	struct brush_info {
 		vector4 color = {1, 1, 1, 1};
 		float shininess = 0;
-		int blend = 1;
-		int fx = 0;
-		int texture = -1;
-		int normal = -1; // A normal map (TextureBlend 6) that goes on the first layer, with the texture above on the second.
+		int32_t blend = 1;
+		int32_t fx = 0;
+		int32_t texture = -1;
+		int32_t normal = -1; // A normal map (TextureBlend 6) that goes on the first layer, with the texture above on the second.
 	};
 
 	struct vertex_info {
@@ -98,14 +98,14 @@ namespace blitzllvm::runtime::models {
 	};
 
 	struct triangle_group {
-		int brush = -1;
+		int32_t brush = -1;
 		buffer<uint32_t> indices;
 		bool lines = false; // The indices are pairs of a line each (glTF LINES), for a surface of lines (AddLine).
 	};
 
 	struct node_info {
 		char* name = nullptr;
-		int parent = -1;
+		int32_t parent = -1;
 		vector3 pos = {0, 0, 0};
 		vector3 scale = {1, 1, 1};
 		quaternion rot = quaternion::identity();
@@ -115,26 +115,26 @@ namespace blitzllvm::runtime::models {
 		bool hidden = false;
 		bool has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
 		matrix4x4 inverse_bind = {};
-		int light = 0; // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
+		int32_t light = 0; // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
 		vector3 light_color = {1, 1, 1};
 		float light_range = 1000;
 		vector2 light_cone = {0, 90};
-		int camera = 0; // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
+		int32_t camera = 0; // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
 		float cam_zoom = 1;
 		float cam_near = 1;
 		float cam_far = 1000;
-		int mesh_brush = -1;
+		int32_t mesh_brush = -1;
 		buffer<vertex_info> vertices;
 		buffer<triangle_group*> groups;
-		buffer<int> bone_vertex; // What a bone pulls on, and how hard.
+		buffer<int32_t> bone_vertex; // What a bone pulls on, and how hard.
 		buffer<float> bone_weight;
 		buffer<key3> pos_keys;
 		buffer<key3> scale_keys;
 		buffer<key4> rot_keys;
 		// Skinning that is stated for each vertex, as glTF does it (and not by the bones with the vertices they pull on): up to eight joints for
 		// each vertex of the node, and the nodes that the joints are. Empty for what is not skinned this way.
-		buffer<int> skin_nodes; // Joint number to node index, -1 for a joint that is not part of the model.
-		buffer<int> skin_joint; // 8 for each vertex
+		buffer<int32_t> skin_nodes; // Joint number to node index, -1 for a joint that is not part of the model.
+		buffer<int32_t> skin_joint; // 8 for each vertex
 		buffer<float> skin_weight; // 8 for each vertex
 		// Blend shapes (morph targets of glTF): for each shape its name, its weight when nothing animates it, and how far it moves the
 		// position and the normal of each vertex of the node (zero for those it does not move; normal empty if it moves no normal).

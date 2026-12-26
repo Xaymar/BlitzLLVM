@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::models {
 				return false;
 			}
 			for (size_t i = 0; i < n; i++) {
-				if (tolower(static_cast<unsigned char>(s[s.size() - n + i])) != ext[i]) {
+				if (tolower(static_cast<uint8_t>(s[s.size() - n + i])) != ext[i]) {
 					return false;
 				}
 			}
@@ -199,11 +199,11 @@ namespace blitzllvm::runtime::models {
 		}
 
 		// All of an accessor as floats, with the number of values for each element.
-		static bool floats(const cgltf_accessor* a, std::vector<float>& out, int& comps, uint32_t& count) {
+		static bool floats(const cgltf_accessor* a, std::vector<float>& out, int32_t& comps, uint32_t& count) {
 			if (!a || !a->count || (a->count > 100000000)) {
 				return false;
 			}
-			comps = int(cgltf_num_components(a->type));
+			comps = int32_t(cgltf_num_components(a->type));
 			count = uint32_t(a->count);
 			out.resize(size_t(count) * size_t(comps));
 			return cgltf_accessor_unpack_floats(a, out.data(), out.size()) == out.size();
@@ -303,7 +303,7 @@ namespace blitzllvm::runtime::models {
 		////////////////////////////////////////////////////////////////////////////
 		struct texture_ref {
 			const cgltf_texture* texture = nullptr;
-			int coord = 0;
+			int32_t coord = 0;
 			bool transform = false;
 			vector2 offset = {0, 0};
 			vector2 scale = {1, 1};
@@ -313,11 +313,11 @@ namespace blitzllvm::runtime::models {
 		struct material_data {
 			brush_info brush;
 			texture_ref base;
-			int made[2] = {-1, -1}; // The brush without and with vertex colors.
+			int32_t made[2] = {-1, -1}; // The brush without and with vertex colors.
 		};
 
 		struct pending_skin {
-			int node;
+			int32_t node;
 			const cgltf_skin* skin;
 		};
 
@@ -327,9 +327,9 @@ namespace blitzllvm::runtime::models {
 		};
 
 		struct channel {
-			int node;
-			int path; // 0 translation, 1 rotation, 2 scale
-			int interpolation; // 0 linear, 1 step, 2 cubic spline
+			int32_t node;
+			int32_t path; // 0 translation, 1 rotation, 2 scale
+			int32_t interpolation; // 0 linear, 1 step, 2 cubic spline
 			std::vector<float> times;
 			std::vector<float> values;
 		};
@@ -337,8 +337,8 @@ namespace blitzllvm::runtime::models {
 		// The weights of the morph targets of a node over time: for each time, a weight for each target (with the two tangents around it
 		// for a cubic spline).
 		struct weight_channel {
-			int node;
-			int interpolation; // 0 linear, 1 step, 2 cubic spline
+			int32_t node;
+			int32_t interpolation; // 0 linear, 1 step, 2 cubic spline
 			size_t targets;
 			std::vector<float> times;
 			std::vector<float> values;
@@ -356,10 +356,10 @@ namespace blitzllvm::runtime::models {
 			const cgltf_data* d;
 			model& m;
 			std::string file_name;
-			std::map<const cgltf_node*, int> node_map; // glTF node to model node.
+			std::map<const cgltf_node*, int32_t> node_map; // glTF node to model node.
 			std::vector<material_data> materials;
 			material_data fallback;
-			std::map<std::pair<int, int>, int> texture_cache;
+			std::map<std::pair<int32_t, int32_t>, int32_t> texture_cache;
 			std::vector<pending_skin> skins;
 			std::vector<matrix4x4> binds; // Where the nodes are in the model when nothing moves.
 
@@ -376,26 +376,26 @@ namespace blitzllvm::runtime::models {
 					return false;
 				}
 				out.texture = view.texture;
-				out.coord = int(view.texcoord);
+				out.coord = int32_t(view.texcoord);
 				if (view.has_transform) {
 					out.transform = true;
 					memcpy(out.offset.data(), view.transform.offset, sizeof(out.offset));
 					memcpy(out.scale.data(), view.transform.scale, sizeof(out.scale));
 					out.rotation = view.transform.rotation;
 					if (view.transform.has_texcoord) {
-						out.coord = int(view.transform.texcoord);
+						out.coord = int32_t(view.transform.texcoord);
 					}
 				}
 				return true;
 			}
 
 			// The texture of the model for a texture of the file, made once for each set of flags.
-			int model_texture(const cgltf_texture* texture, int flags, int blend = 0) {
+			int32_t model_texture(const cgltf_texture* texture, int32_t flags, int32_t blend = 0) {
 				const cgltf_image* image = texture->image ? texture->image : (texture->webp_image ? texture->webp_image : texture->basisu_image);
 				if (!image) {
 					return -1;
 				}
-				int number = int(image - d->images);
+				int32_t number = int32_t(image - d->images);
 				if (texture->sampler) {
 					if (texture->sampler->wrap_s == 33071)
 						flags |= 16;
@@ -416,7 +416,7 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int index = int(m.textures.size) - 1;
+				int32_t index = int32_t(m.textures.size) - 1;
 				texture_cache[key] = index;
 				return index;
 			}
@@ -437,7 +437,7 @@ namespace blitzllvm::runtime::models {
 						rough = 1 - mat.pbr_specular_glossiness.glossiness_factor;
 						have = read_texture_ref(mat.pbr_specular_glossiness.diffuse_texture, out.base);
 					}
-					int flags = 1 | 8;
+					int32_t flags = 1 | 8;
 					if (mat.alpha_mode == cgltf_alpha_mode_blend) {
 						flags |= 2;
 					} else if (mat.alpha_mode == cgltf_alpha_mode_mask) {
@@ -453,7 +453,7 @@ namespace blitzllvm::runtime::models {
 						out.brush.fx |= 1;
 					}
 					if (have) {
-						int t = model_texture(out.base.texture, flags);
+						int32_t t = model_texture(out.base.texture, flags);
 						if (t >= 0) {
 							out.brush.texture = t;
 						} else {
@@ -466,7 +466,7 @@ namespace blitzllvm::runtime::models {
 					if ((mat.alpha_mode == cgltf_alpha_mode_opaque) && read_texture_ref(mat.normal_texture, normal)) {
 						bool same = !out.base.texture || ((normal.coord == out.base.coord) && (normal.transform == out.base.transform) && (!normal.transform || (!memcmp(normal.offset.data(), out.base.offset.data(), sizeof(normal.offset)) && !memcmp(normal.scale.data(), out.base.scale.data(), sizeof(normal.scale)) && (normal.rotation == out.base.rotation))));
 						if (same) {
-							int n = model_texture(normal.texture, 1 | 8, 6);
+							int32_t n = model_texture(normal.texture, 1 | 8, 6);
 							if (n >= 0) {
 								out.brush.normal = n;
 								if (!out.base.texture) {
@@ -479,16 +479,16 @@ namespace blitzllvm::runtime::models {
 			}
 
 			// The brush of a material, for primitives with or without vertex colors.
-			int brush_of(const cgltf_material* material, bool colored) {
+			int32_t brush_of(const cgltf_material* material, bool colored) {
 				material_data* data = material ? &materials[size_t(material - d->materials)] : &fallback;
-				int& slot = data->made[colored ? 1 : 0];
+				int32_t& slot = data->made[colored ? 1 : 0];
 				if (slot < 0) {
 					brush_info b = data->brush;
 					if (colored) {
 						b.fx |= 2;
 					}
 					m.brushes.push(b);
-					slot = int(m.brushes.size) - 1;
+					slot = int32_t(m.brushes.size) - 1;
 				}
 				return slot;
 			}
@@ -518,7 +518,7 @@ namespace blitzllvm::runtime::models {
 							continue; // Tangents and others are not kept.
 						}
 						std::vector<float> values;
-						int comps = 0;
+						int32_t comps = 0;
 						uint32_t got = 0;
 						if (!floats(a.data, values, comps, got) || (comps != 3) || (got != count)) {
 							continue;
@@ -543,12 +543,12 @@ namespace blitzllvm::runtime::models {
 				std::vector<float> color;
 				std::vector<float> joints[2];
 				std::vector<float> weights[2];
-				int c_position = 0;
-				int c_normal = 0;
-				int c_uv[2] = {};
-				int c_color = 0;
-				int c_joints[2] = {};
-				int c_weights[2] = {};
+				int32_t c_position = 0;
+				int32_t c_normal = 0;
+				int32_t c_uv[2] = {};
+				int32_t c_color = 0;
+				int32_t c_joints[2] = {};
+				int32_t c_weights[2] = {};
 				uint32_t count = 0;
 				uint32_t other = 0;
 				bool has_position = false;
@@ -607,7 +607,7 @@ namespace blitzllvm::runtime::models {
 							weights[a.index].clear();
 					}
 				}
-				for (int s = 0; s < 2; s++) {
+				for (int32_t s = 0; s < 2; s++) {
 					if ((weights[s].size() != size_t(count) * 4) || (joints[s].size() != size_t(count) * 4)) {
 						weights[s].clear();
 						joints[s].clear();
@@ -714,8 +714,8 @@ namespace blitzllvm::runtime::models {
 
 				material_data& data = prim.material ? materials[size_t(prim.material - d->materials)] : fallback;
 				// Which set of coordinates the picture of the material uses, and the other one for the second.
-				int first_set = (data.base.texture) ? data.base.coord : 0;
-				auto set_of = [&](int set) -> std::vector<float>* {
+				int32_t first_set = (data.base.texture) ? data.base.coord : 0;
+				auto set_of = [&](int32_t set) -> std::vector<float>* {
 					return ((set == 0) || (set == 1)) && has_uv[set] ? &uv[set] : nullptr;
 				};
 				std::vector<float>* primary = set_of(first_set);
@@ -737,7 +737,7 @@ namespace blitzllvm::runtime::models {
 					out.normal[1] = normal[size_t(v) * 3 + 1];
 					out.normal[2] = normal[size_t(v) * 3 + 2];
 					if (has_color) {
-						for (int c = 0; c < c_color; c++)
+						for (int32_t c = 0; c < c_color; c++)
 							out.color[size_t(c)] = color[size_t(v) * size_t(c_color) + size_t(c)];
 					}
 					if (primary) {
@@ -763,20 +763,20 @@ namespace blitzllvm::runtime::models {
 					if (skinned) {
 						float sum = 0;
 						float w[8] = {};
-						int j[8] = {};
-						for (int s = 0; s < 2; s++) {
+						int32_t j[8] = {};
+						for (int32_t s = 0; s < 2; s++) {
 							if (weights[s].empty())
 								continue;
-							for (int k = 0; k < 4; k++) {
+							for (int32_t k = 0; k < 4; k++) {
 								w[s * 4 + k] = weights[s][size_t(v) * 4 + size_t(k)];
-								j[s * 4 + k] = int(joints[s][size_t(v) * 4 + size_t(k)]);
+								j[s * 4 + k] = int32_t(joints[s][size_t(v) * 4 + size_t(k)]);
 							}
 						}
-						for (int k = 0; k < 8; k++) {
+						for (int32_t k = 0; k < 8; k++) {
 							w[k] = w[k] > 0 ? w[k] : 0;
 							sum += w[k];
 						}
-						for (int k = 0; k < 8; k++) {
+						for (int32_t k = 0; k < 8; k++) {
 							n.skin_joint.push(j[k]);
 							n.skin_weight.push(sum > 1e-12f ? w[k] / sum : 0.0f);
 						}
@@ -811,7 +811,7 @@ namespace blitzllvm::runtime::models {
 			////////////////////////////////////////////////////////////////////////
 			// Nodes
 			////////////////////////////////////////////////////////////////////////
-			void add_node(const cgltf_node* node, int parent, int depth) {
+			void add_node(const cgltf_node* node, int32_t parent, int32_t depth) {
 				if (!node || (depth > 256) || node_map.count(node)) {
 					return;
 				}
@@ -822,7 +822,7 @@ namespace blitzllvm::runtime::models {
 				}
 				node_transform(*node, n->pos, n->scale, n->rot);
 				m.nodes.push(n);
-				int index = int(m.nodes.size) - 1;
+				int32_t index = int32_t(m.nodes.size) - 1;
 				node_map[node] = index;
 				bool skinned = node->mesh && node->skin;
 				if (node->mesh) {
@@ -860,7 +860,7 @@ namespace blitzllvm::runtime::models {
 			}
 
 			// Lights and cameras of glTF look down their -z, those of Blitz3D along +z: they are entities of their own below the node, turned around.
-			node_info* attachment(const char* name, const char* fallback, int parent) {
+			node_info* attachment(const char* name, const char* fallback, int32_t parent) {
 				node_info* n = new node_info();
 				n->parent = parent;
 				n->rot = {.x = 0, .y = 1, .z = 0, .w = 0}; // A half turn about y.
@@ -870,7 +870,7 @@ namespace blitzllvm::runtime::models {
 				return n;
 			}
 
-			void add_light(const cgltf_light& light, int parent) {
+			void add_light(const cgltf_light& light, int32_t parent) {
 				node_info* n = attachment(light.name, " light", parent);
 				n->light = light.type == cgltf_light_type_directional ? 1 : (light.type == cgltf_light_type_spot ? 3 : 2);
 				for (uint32_t c = 0; c < 3; c++) {
@@ -886,7 +886,7 @@ namespace blitzllvm::runtime::models {
 				}
 			}
 
-			void add_camera(const cgltf_camera& camera, int parent) {
+			void add_camera(const cgltf_camera& camera, int32_t parent) {
 				node_info* n = attachment(camera.name, " camera", parent);
 				if (camera.type == cgltf_camera_type_orthographic) {
 					n->camera = 2;
@@ -930,14 +930,14 @@ namespace blitzllvm::runtime::models {
 					}
 					bool any = false;
 					std::vector<float> matrices;
-					int matrix_comps = 0;
+					int32_t matrix_comps = 0;
 					uint32_t matrix_count = 0;
 					if (!floats(skin->inverse_bind_matrices, matrices, matrix_comps, matrix_count) || (matrix_comps != 16)) {
 						matrices.clear();
 					}
 					for (size_t j = 0; j < skin->joints_count; j++) {
 						auto at = node_map.find(skin->joints[j]);
-						int found = (at != node_map.end()) ? at->second : -1;
+						int32_t found = (at != node_map.end()) ? at->second : -1;
 						n.skin_nodes.push(found);
 						if (found >= 0) {
 							node_info& joint = *m.nodes[uint32_t(found)];
@@ -982,7 +982,7 @@ namespace blitzllvm::runtime::models {
 			// Animations
 			////////////////////////////////////////////////////////////////////////
 			// A value of the output of a channel as the model has it (3 numbers, or the quaternion).
-			static void convert(int path, const float* in, float* out) {
+			static void convert(int32_t path, const float* in, float* out) {
 				if (path == 0) {
 					out[0] = -in[0];
 					out[1] = in[1];
@@ -1008,8 +1008,8 @@ namespace blitzllvm::runtime::models {
 				ch.node = at->second;
 				ch.targets = node.morph_names.size();
 				ch.interpolation = info.sampler->interpolation == cgltf_interpolation_type_step ? 1 : (info.sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0);
-				int in_comps = 0;
-				int out_comps = 0;
+				int32_t in_comps = 0;
+				int32_t out_comps = 0;
 				uint32_t in_count = 0;
 				uint32_t out_count = 0;
 				if (!ch.targets || !floats(info.sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
@@ -1030,7 +1030,7 @@ namespace blitzllvm::runtime::models {
 			// The keys of the weights of every node that an animation changes them of, one animation after the other like the other keys.
 			void read_weight_keys(std::vector<animation_info> const & list) {
 				bool multiple = list.size() > 1;
-				std::map<int, std::vector<const weight_channel*>> by_node;
+				std::map<int32_t, std::vector<const weight_channel*>> by_node;
 				for (size_t a = 0; a < list.size(); a++) {
 					for (weight_channel const & ch : list[a].weight_channels) {
 						auto& slot = by_node[ch.node];
@@ -1057,7 +1057,7 @@ namespace blitzllvm::runtime::models {
 								continue;
 							}
 							size_t n = ch->times.size();
-							auto value = [&](size_t i, int part) {
+							auto value = [&](size_t i, int32_t part) {
 								// part: 0 the value, 1 its tangent going in, 2 its tangent going out (only with a cubic spline).
 								size_t row = ch->interpolation == 2 ? (i * 3 + (part == 0 ? 1 : (part == 1 ? 0 : 2))) : i;
 								return ch->values[row * targets + t];
@@ -1077,8 +1077,8 @@ namespace blitzllvm::runtime::models {
 									float p1 = value(i + 1, 0);
 									float m1 = value(i + 1, 1);
 									float dt = ch->times[i + 1] - ch->times[i];
-									const int steps = 8;
-									for (int k = 1; k < steps; k++) {
+									const int32_t steps = 8;
+									for (int32_t k = 1; k < steps; k++) {
 										float s = float(k) / steps;
 										float s2 = s * s;
 										float s3 = s2 * s;
@@ -1117,7 +1117,7 @@ namespace blitzllvm::runtime::models {
 							read_weight_channel(channel_info, made);
 							continue;
 						}
-						int path = channel_info.target_path == cgltf_animation_path_type_translation ? 0 : (channel_info.target_path == cgltf_animation_path_type_rotation ? 1 : (channel_info.target_path == cgltf_animation_path_type_scale ? 2 : -1));
+						int32_t path = channel_info.target_path == cgltf_animation_path_type_translation ? 0 : (channel_info.target_path == cgltf_animation_path_type_rotation ? 1 : (channel_info.target_path == cgltf_animation_path_type_scale ? 2 : -1));
 						auto at = node_map.find(channel_info.target_node);
 						if ((path < 0) || (at == node_map.end()) || !sampler) {
 							continue;
@@ -1126,8 +1126,8 @@ namespace blitzllvm::runtime::models {
 						ch.node = at->second;
 						ch.path = path;
 						ch.interpolation = sampler->interpolation == cgltf_interpolation_type_step ? 1 : (sampler->interpolation == cgltf_interpolation_type_cubic_spline ? 2 : 0);
-						int in_comps = 0;
-						int out_comps = 0;
+						int32_t in_comps = 0;
+						int32_t out_comps = 0;
 						uint32_t in_count = 0;
 						uint32_t out_count = 0;
 						if (!floats(sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
@@ -1136,7 +1136,7 @@ namespace blitzllvm::runtime::models {
 						if (!floats(sampler->output, ch.values, out_comps, out_count)) {
 							continue;
 						}
-						int want = path == 1 ? 4 : 3;
+						int32_t want = path == 1 ? 4 : 3;
 						if ((out_comps != want) || (out_count != in_count * (ch.interpolation == 2 ? 3u : 1u))) {
 							continue;
 						}
@@ -1179,7 +1179,7 @@ namespace blitzllvm::runtime::models {
 				}
 
 				// For each node and what moves of it, the channel of each animation (null if the animation leaves it alone).
-				std::map<std::pair<int, int>, std::vector<const channel*>> targets;
+				std::map<std::pair<int32_t, int32_t>, std::vector<const channel*>> targets;
 				for (size_t a = 0; a < list.size(); a++) {
 					for (channel const & ch : list[a].channels) {
 						auto& slot = targets[{ch.node, ch.path}];
@@ -1189,7 +1189,7 @@ namespace blitzllvm::runtime::models {
 				}
 				for (auto& entry : targets) {
 					node_info& node = *m.nodes[uint32_t(entry.first.first)];
-					int path = entry.first.second;
+					int32_t path = entry.first.second;
 					std::vector<sample> keys;
 					for (size_t a = 0; a < list.size(); a++) {
 						animation_info const & animation = list[a];
@@ -1210,9 +1210,9 @@ namespace blitzllvm::runtime::models {
 								run.push_back(rest);
 							}
 						} else {
-							int comps = path == 1 ? 4 : 3;
+							int32_t comps = path == 1 ? 4 : 3;
 							size_t n = ch->times.size();
-							auto value = [&](size_t i, int part, float* out) {
+							auto value = [&](size_t i, int32_t part, float* out) {
 								// part: 0 the value, 1 its tangent going in, 2 its tangent going out (only with a cubic spline).
 								size_t at = ch->interpolation == 2 ? (i * 3 + (part == 0 ? 1 : (part == 1 ? 0 : 2))) : i;
 								convert(path, &ch->values[at * size_t(comps)], out);
@@ -1240,19 +1240,19 @@ namespace blitzllvm::runtime::models {
 									value(i + 1, 0, p1);
 									value(i + 1, 1, m1);
 									float dt = ch->times[i + 1] - ch->times[i];
-									const int steps = 8;
-									for (int k = 1; k < steps; k++) {
+									const int32_t steps = 8;
+									for (int32_t k = 1; k < steps; k++) {
 										float t = float(k) / steps;
 										float t2 = t * t;
 										float t3 = t2 * t;
 										sample between = {};
 										between.frame = s.frame + (next - s.frame) * t;
-										for (int c = 0; c < comps; c++) {
+										for (int32_t c = 0; c < comps; c++) {
 											between.v[c] = (2 * t3 - 3 * t2 + 1) * p0[c] + (t3 - 2 * t2 + t) * m0[c] * dt + (-2 * t3 + 3 * t2) * p1[c] + (t3 - t2) * m1[c] * dt;
 										}
 										if (path == 1) {
 											float len = sqrtf(between.v[0] * between.v[0] + between.v[1] * between.v[1] + between.v[2] * between.v[2] + between.v[3] * between.v[3]);
-											for (int c = 0; len > 1e-12f && c < 4; c++)
+											for (int32_t c = 0; len > 1e-12f && c < 4; c++)
 												between.v[c] /= len;
 										}
 										run.push_back(between);
@@ -1277,10 +1277,10 @@ namespace blitzllvm::runtime::models {
 					}
 					for (size_t i = 0; (path == 1) && (i + 1 < keys.size()); i++) {
 						float dot = 0;
-						for (int c = 0; c < 4; c++)
+						for (int32_t c = 0; c < 4; c++)
 							dot += keys[i].v[c] * keys[i + 1].v[c];
 						if (dot < 0) {
-							for (int c = 0; c < 4; c++)
+							for (int32_t c = 0; c < 4; c++)
 								keys[i + 1].v[c] = -keys[i + 1].v[c];
 						}
 					}
@@ -1342,7 +1342,7 @@ namespace blitzllvm::runtime::models {
 		return b.build();
 	}
 
-	bool gltf_split(const char* reference, std::string& file, int& index) {
+	bool gltf_split(const char* reference, std::string& file, int32_t& index) {
 		std::string s = reference ? reference : "";
 		index = 0;
 		size_t hash = s.rfind('#');
@@ -1362,7 +1362,7 @@ namespace blitzllvm::runtime::models {
 		return false;
 	}
 
-	bool gltf_image_bytes(const std::string& file, int index, std::vector<uint8_t>& bytes, std::string& name) {
+	bool gltf_image_bytes(const std::string& file, int32_t index, std::vector<uint8_t>& bytes, std::string& name) {
 		bb_mapped_file_scope whole;
 		if (!whole.open(bb_native_path(file.c_str()))) {
 			return false;
