@@ -334,10 +334,10 @@ namespace blitzllvm::runtime::gfx {
 	// The 6 planes of what a camera sees, one component of 4 planes per register (planes 0-3, then 4 and 5 with two lanes that
 	// are not used), so that a point is tested against all of them with a few packed multiplies and adds.
 	struct plane_lanes {
-		std::array<blitzllvm::float4, 2> x;
-		std::array<blitzllvm::float4, 2> y;
-		std::array<blitzllvm::float4, 2> z;
-		std::array<blitzllvm::float4, 2> w;
+		std::array<blitzllvm::types::float4, 2> x;
+		std::array<blitzllvm::types::float4, 2> y;
+		std::array<blitzllvm::types::float4, 2> z;
+		std::array<blitzllvm::types::float4, 2> w;
 	};
 
 	struct mesh_collector {

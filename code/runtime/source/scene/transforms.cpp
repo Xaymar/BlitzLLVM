@@ -14,7 +14,7 @@
 // Matrices, angles, and moving points between the spaces of entities.
 
 #include <array>
-#include "math/matrix.hpp"
+#include "blitzllvm/types/matrix.hpp"
 #include "scene/internal.hpp"
 
 using namespace blitzllvm::runtime;
@@ -55,7 +55,7 @@ namespace blitzllvm::runtime::scene {
 
 	// The way between two turns, along the shorter side.
 	static quaternion quaternion_slerp(quaternion a, quaternion b, float t) {
-		float dot = blitzllvm::dot(a, b);
+		float dot = blitzllvm::types::dot(a, b);
 		quaternion end = b;
 		quaternion out;
 		if (dot < 0) {

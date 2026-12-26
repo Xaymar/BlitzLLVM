@@ -8,12 +8,12 @@
 // there is none or it is too small for them, and nothing else can be used while they are shown.
 
 #include <array>
+#include "blitzllvm/types/int_vector.hpp"
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "files/path.hpp"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"
-#include "math/int_vector.hpp"
 #include "text/cp1252.hpp"
 
 extern "C" {
@@ -23,8 +23,8 @@ extern "C" {
 	int32_t bb_gui_live(void);
 }
 
-using blitzllvm::int32_rect_t;
-using blitzllvm::int32_vector2_t;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::int32_vector2_t;
 
 namespace blitzllvm::runtime::gui {
 	namespace dialogs {

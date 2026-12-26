@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The vector types that the C++ code of the runtime shares: blitzllvm::vector2, vector3 and vector4, with the Floats of
+// The vector types that the runtime and the libraries share (code/types): blitzllvm::types::vector2, vector3 and vector4, with the Floats of
 // a program's FloatVector2/3/4. They replace the float[3] arrays, the loose x, y, z triples and the vec3 struct of the
 // collision code (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
@@ -20,7 +20,7 @@
 #include <cstring>
 #include <type_traits>
 
-namespace blitzllvm {
+namespace blitzllvm::types {
 	// Four floats in one register (SSE on x86, NEON on ARM), by the vector extension of GCC and clang: + - * / work on all
 	// four at once and give the same bits as four single operations, because each lane is the same IEEE operation (the
 	// runtime is built with -ffp-contract=off, so no lane turns into a fused multiply-add either).
@@ -69,7 +69,7 @@ namespace blitzllvm {
 	// Like a float[N], a vector that is declared without a value is not set to anything: `vector3 v = {};` and `vector3()`
 	// are all 0. data() gives the floats to code that still takes a float pointer.
 	//
-	// Every function is always inlined, like those of math/matrix.hpp: the compiler is not left to decide, and data()
+	// Every function is always inlined, like those of blitzllvm/types/matrix.hpp: the compiler is not left to decide, and data()
 	// and from() are only ever a pointer or a copy that inlining removes.
 	//
 	// The operators work on each component, like + - * / of vectors in a program (vector * vector is not the dot product).
@@ -405,4 +405,4 @@ namespace blitzllvm {
 		float l = length(a);
 		return l > 1e-12f ? a * (1.0f / l) : V();
 	}
-} // namespace blitzllvm
+} // namespace blitzllvm::types

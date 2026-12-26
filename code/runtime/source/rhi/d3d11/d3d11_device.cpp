@@ -2256,7 +2256,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.cull = mode;
 		}
 
-		void set_blend_constants(blitzllvm::vector4 const & rgba) {
+		void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
 			dx.blend_constants = rgba;
 		}
 
@@ -2760,7 +2760,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		});
 	}
 
-	void set_blend_constants(blitzllvm::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
 		calls.record([=] {
 			direct::set_blend_constants(rgba);
 		});

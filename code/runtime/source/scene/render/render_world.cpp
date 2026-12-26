@@ -35,11 +35,11 @@
 extern "C" int32_t bb_is_debug(void);
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -86,8 +86,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	bool mesh_outside_view(blitzllvm::runtime::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes) {
-		using blitzllvm::float4;
-		using blitzllvm::simd::splat;
+		using blitzllvm::types::float4;
+		using blitzllvm::types::simd::splat;
 		vector3 lo;
 		vector3 hi;
 		if (!planes || plane_of(mesh) || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
@@ -127,8 +127,8 @@ namespace blitzllvm::runtime::gfx {
 	// mesh_outside_view). The planes have normals of length 1, and the radius has room for the error of the floats. All 6
 	// planes are tested at once, with the planes by component (the same operations in the same order as one plane at a time).
 	static bool sphere_outside_view(blitzllvm::runtime::cull_record const & r, vector3 const & origin, plane_lanes const & planes, float camera_growth) {
-		using blitzllvm::float4;
-		using blitzllvm::simd::splat;
+		using blitzllvm::types::float4;
+		using blitzllvm::types::simd::splat;
 		vector3 center;
 		for (uint32_t row = 0; row < 3; row++) {
 			center[row] = static_cast<float>(static_cast<double>(r.center[row]) - static_cast<double>(origin[row]));

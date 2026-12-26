@@ -33,6 +33,7 @@ add_library(blitzrt_compatibility_test STATIC)
 set(BLITZRT_TARGETS blitzrt_objects blitzrt blitzrt_test blitzrt_compatibility blitzrt_compatibility_test)
 foreach(_TARGET IN LISTS BLITZRT_TARGETS)
 	init_project(${_TARGET})
+	target_link_libraries(${_TARGET} PRIVATE blitzllvm_types)
 endforeach()
 set(BLITZRT_TEST_HOOK_SOURCES
 	"source/core/environment.cpp"
@@ -237,9 +238,6 @@ target_sources(blitzrt_objects PRIVATE
 	"source/collision/collision.cpp"
 	"source/collision/geometry.cpp"
 	"source/collision/internal.hpp"
-	"source/math/vector.hpp"
-	"source/math/matrix.hpp"
-	"source/math/quaternion.hpp"
 	"source/collision/picking.cpp"
 	"source/physics/mesh.cpp"
 	"source/physics/simulation.cpp"

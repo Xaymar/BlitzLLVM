@@ -24,11 +24,11 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "blitzllvm/types/int_vector.hpp"
 #include "core/mapped_file.hpp"
 #include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
-#include "math/int_vector.hpp"
 #include "scene/internal.hpp"
 #include "scene/scene.hpp"
 #include "system/names.hpp"
@@ -41,7 +41,7 @@ extern "C" {
 }
 
 using namespace blitzllvm::runtime;
-using blitzllvm::int32_vector2_t;
+using blitzllvm::types::int32_vector2_t;
 
 namespace blitzllvm::runtime::models::bsp {
 #pragma pack(push, 1)

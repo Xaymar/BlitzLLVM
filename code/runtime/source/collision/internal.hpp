@@ -20,7 +20,7 @@ struct bp_mesh;
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "math/vector.hpp"
+#include "blitzllvm/types/vector.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {

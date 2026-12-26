@@ -96,7 +96,7 @@ namespace gl {
 	#define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT 0x8C4F
 #endif
 
-using blitzllvm::int32_rect_t;
+using blitzllvm::types::int32_rect_t;
 using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx {
@@ -1464,7 +1464,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 			apply_state();
 		}
 
-		void set_blend_constants(blitzllvm::vector4 const & rgba) {
+		void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
 			gl::BlendColor(rgba[0], rgba[1], rgba[2], rgba[3]);
 		}
 
@@ -1775,7 +1775,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		});
 	}
 
-	void set_blend_constants(blitzllvm::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
 		calls.record([=] {
 			direct::set_blend_constants(rgba);
 		});

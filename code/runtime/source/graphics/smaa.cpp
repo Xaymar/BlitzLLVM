@@ -26,11 +26,11 @@
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx::smaa {
 	static constexpr uint32_t max_slots = 8; // Cameras that are smoothed at once.

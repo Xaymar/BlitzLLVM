@@ -20,9 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unordered_map>
+#include "blitzllvm/types/vector.hpp"
 #include "core/mapped_file.hpp"
 #include "files/path.hpp"
-#include "math/vector.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
@@ -378,7 +378,7 @@ namespace blitzllvm::runtime {
 } // namespace blitzllvm::runtime
 
 using namespace blitzllvm::runtime;
-using blitzllvm::vector3;
+using blitzllvm::types::vector3;
 
 namespace blitzllvm::runtime::models::md2 {
 #pragma pack(push, 1)

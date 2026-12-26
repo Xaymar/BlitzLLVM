@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The quaternion type that the C++ code of the runtime shares: blitzllvm::quaternion, a rotation as x, y, z, w like the
+// The quaternion type that the runtime and the libraries share (code/types): blitzllvm::types::quaternion, a rotation as x, y, z, w like the
 // quaternions of the physics library (Jolt), glTF and the GPU, so that x, y and z sit where those of a vector4 do. The
 // .b3d, .x and .3ds formats and the original store w first: their loaders turn that order around once, with from_wxyz().
 // It replaces the float[4] arrays that held one (docs/Source-Cleanup.md, rule 13), one area at a time.
@@ -18,14 +18,14 @@
 
 #include <cstddef>
 #include <type_traits>
-#include "math/matrix.hpp"
+#include "blitzllvm/types/matrix.hpp"
 
-namespace blitzllvm {
+namespace blitzllvm::types {
 	// The storage is exactly the four floats of a float[4] in the order x, y, z, w, aligned like a float, so the type can
 	// take the place of those arrays without changing a layout. Like them a quaternion declared without a value is not
 	// set to anything. data() gives the floats to code that still takes a float pointer, and from() makes a quaternion
 	// of such floats (from_wxyz() of floats in the order w, x, y, z). Make one with designated initializers
-	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of math/vector.hpp and math/matrix.hpp.
+	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of blitzllvm/types/vector.hpp and blitzllvm/types/matrix.hpp.
 	struct quaternion {
 		float x;
 		float y;
@@ -126,4 +126,4 @@ namespace blitzllvm {
 		r[8] = 1 - 2 * (x * x + y * y);
 		return r;
 	}
-} // namespace blitzllvm
+} // namespace blitzllvm::types

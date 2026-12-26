@@ -18,15 +18,15 @@
 #pragma once
 
 #include <math.h>
-#include "math/matrix.hpp"
-#include "math/quaternion.hpp"
-#include "math/vector.hpp"
+#include "blitzllvm/types/matrix.hpp"
+#include "blitzllvm/types/quaternion.hpp"
+#include "blitzllvm/types/vector.hpp"
 
 namespace blitzllvm::runtime {
 	namespace turn {
-		using blitzllvm::matrix3x3;
-		using blitzllvm::quaternion;
-		using blitzllvm::vector3;
+		using blitzllvm::types::matrix3x3;
+		using blitzllvm::types::quaternion;
+		using blitzllvm::types::vector3;
 
 		// dtor and rtod of bbruntime/bbblitz3d.cpp.
 		constexpr float degrees_to_radians = 0.0174532925199432957692369076848861f;

@@ -20,12 +20,12 @@
 #include <string.h>
 #include <type_traits>
 #include <vector>
+#include "blitzllvm/types/int_vector.hpp"
+#include "blitzllvm/types/matrix.hpp"
+#include "blitzllvm/types/quaternion.hpp"
 #include "core/half.hpp"
 #include "core/handles.hpp"
 #include "core/memory.hpp"
-#include "math/int_vector.hpp"
-#include "math/matrix.hpp"
-#include "math/quaternion.hpp"
 #include "scene/turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 	#include <xmmintrin.h>
@@ -41,13 +41,13 @@
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace blitzllvm::runtime {
-	using blitzllvm::int32_rect_t;
-	using blitzllvm::matrix3x3;
-	using blitzllvm::matrix4x4;
-	using blitzllvm::quaternion;
-	using blitzllvm::vector2;
-	using blitzllvm::vector3;
-	using blitzllvm::vector4;
+	using blitzllvm::types::int32_rect_t;
+	using blitzllvm::types::matrix3x3;
+	using blitzllvm::types::matrix4x4;
+	using blitzllvm::types::quaternion;
+	using blitzllvm::types::vector2;
+	using blitzllvm::types::vector3;
+	using blitzllvm::types::vector4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
 	inline void prefetch(const void* address) {

@@ -20,11 +20,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
-using blitzllvm::vector2;
-using blitzllvm::vector3;
-using blitzllvm::vector4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
+using blitzllvm::types::vector2;
+using blitzllvm::types::vector3;
+using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// Triangles with very long edges are cut to the view before they are drawn, as the software clipping of Direct3D 7 does: a triangle
@@ -43,8 +43,8 @@ namespace blitzllvm::runtime::gfx {
 	// the same order, and the largest of a set does not depend on the order it is looked at in (a NaN is passed over in both), so the
 	// result is the same to the bit as one vertex at a time.
 	static float surface_moved_since(blitzllvm::runtime::surface const & s) {
-		using blitzllvm::float4;
-		using blitzllvm::simd::load4;
+		using blitzllvm::types::float4;
+		using blitzllvm::types::simd::load4;
 		float const * from = s.long_edges_from.data;
 		blitzllvm::runtime::vertex3d const * v = s.vertices.data;
 		const uint32_t n = s.vertices.size;

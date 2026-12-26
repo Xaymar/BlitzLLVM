@@ -23,8 +23,8 @@
 using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::int32_rect_t;
-using blitzllvm::matrix4x4;
+using blitzllvm::types::int32_rect_t;
+using blitzllvm::types::matrix4x4;
 
 extern "C" {
 
@@ -164,7 +164,7 @@ extern "C" {
 	// far plane. A BlitzLLVM extension.
 	void bb_set_camera_projection_matrix(int32_t camera, const float* matrix) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraProjectionMatrix");
-		cam->cam->cam_projection_matrix = blitzllvm::matrix4x4::from(matrix);
+		cam->cam->cam_projection_matrix = blitzllvm::types::matrix4x4::from(matrix);
 		cam->cam->cam_custom_projection = true;
 	}
 
@@ -205,7 +205,7 @@ extern "C" {
 	// where its entity is. A BlitzLLVM extension.
 	void bb_set_camera_view_matrix(int32_t camera, const float* matrix) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraViewMatrix");
-		cam->cam->cam_view_matrix = blitzllvm::matrix4x4::identity();
+		cam->cam->cam_view_matrix = blitzllvm::types::matrix4x4::identity();
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t r = 0; r < 3; r++) {
 				cam->cam->cam_view_matrix[c * 4 + r] = matrix[c * 3 + r];

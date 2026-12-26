@@ -410,7 +410,7 @@ extern "C" {
 			bb_runtime_error("CopyShaderInstance: that is a shader, not a shader instance (CreateShaderInstance makes one).");
 			return 0;
 		}
-		std::vector<blitzllvm::vector4> values = from->values; // The table may move what it holds when it grows.
+		std::vector<blitzllvm::types::vector4> values = from->values; // The table may move what it holds when it grows.
 		std::vector<uint8_t> own = from->own;
 		std::array<int32_t, 8> textures = from->textures;
 		uint8_t own_textures = from->own_textures;

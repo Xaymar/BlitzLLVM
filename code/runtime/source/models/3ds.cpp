@@ -741,7 +741,7 @@ namespace blitzllvm::runtime::models {
 				const float* b = position.data + corner[1] * 3;
 				const float* c = position.data + corner[2] * 3;
 				vector3 n = cross(vector3::from(b) - vector3::from(a), vector3::from(c) - vector3::from(a));
-				float length = blitzllvm::length(n);
+				float length = blitzllvm::types::length(n);
 				if (length > 1e-6f) { // A triangle without an area has no direction to add.
 					for (uint32_t c2 = 0; c2 < 3; c2++) {
 						for (uint32_t i = 0; i < 3; i++) {
