@@ -27,11 +27,11 @@ namespace blitzllvm::tools::lsp {
 
 		json(int64_t v)
 			: _type(type::number),
-			  _number(double(v)) {}
+			  _number(static_cast<double>(v)) {}
 
 		json(uint64_t v)
 			: _type(type::number),
-			  _number(double(v)) {}
+			  _number(static_cast<double>(v)) {}
 
 		json(double v)
 			: _type(type::number),
@@ -87,7 +87,7 @@ namespace blitzllvm::tools::lsp {
 		}
 
 		int64_t as_int(int64_t fallback = 0) const {
-			return is_number() ? int64_t(_number) : fallback;
+			return is_number() ? static_cast<int64_t>(_number) : fallback;
 		}
 
 		bool as_bool(bool fallback = false) const {

@@ -48,7 +48,7 @@ namespace blitzllvm::tools::lsp {
 		std::string out;
 		for (size_t i = 0; i < rest.size(); i++) {
 			if (rest[i] == '%' && i + 2 < rest.size() + 0 && std::isxdigit(static_cast<uint8_t>(rest[i + 1])) && std::isxdigit(static_cast<uint8_t>(rest[i + 2]))) {
-				out += char(std::stoi(rest.substr(i + 1, 2), nullptr, 16));
+				out += static_cast<char>(std::stoi(rest.substr(i + 1, 2), nullptr, 16));
 				i += 2;
 			} else {
 				out += rest[i];
@@ -68,7 +68,7 @@ namespace blitzllvm::tools::lsp {
 			out += '/';
 		for (uint8_t c : p) {
 			if (std::isalnum(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~' || c == ':') {
-				out += char(c);
+				out += static_cast<char>(c);
 			} else {
 				char buffer[4];
 				snprintf(buffer, sizeof(buffer), "%%%02X", c);
@@ -92,12 +92,12 @@ namespace blitzllvm::tools::lsp {
 	namespace server_requests {
 		static json position_json(position p) {
 			json j = json::object();
-			j.set("line", int64_t(p.line)).set("character", int64_t(p.character));
+			j.set("line", static_cast<int64_t>(p.line)).set("character", static_cast<int64_t>(p.character));
 			return j;
 		}
 
 		static position position_from(json const & j) {
-			return position{uint32_t(j["line"].as_int()), uint32_t(j["character"].as_int())};
+			return position{static_cast<uint32_t>(j["line"].as_int()), static_cast<uint32_t>(j["character"].as_int())};
 		}
 
 		static json edit_json(document const & doc, size_t begin, size_t end, std::string text) {
@@ -318,7 +318,7 @@ namespace blitzllvm::tools::lsp {
 	void server::configuration(json const & settings) {
 		json const & o = settings["blitz"].is_object() ? settings["blitz"] : settings;
 		if (o["warningLevel"].is_number()) {
-			_warning_level = int32_t(std::clamp<int64_t>(o["warningLevel"].as_int(), 1, 4));
+			_warning_level = static_cast<int32_t>(std::clamp<int64_t>(o["warningLevel"].as_int(), 1, 4));
 			for (auto const& [uri, s] : _states)
 				_dirty.insert(uri);
 		}
@@ -401,7 +401,7 @@ namespace blitzllvm::tools::lsp {
 		s->path = path_from_uri(s->uri);
 		s->key = path_key(s->path);
 		s->doc = std::make_unique<document>(d["text"].as_string());
-		s->doc->version = int32_t(d["version"].as_int());
+		s->doc->version = static_cast<int32_t>(d["version"].as_int());
 		_dirty.insert(s->uri);
 		_states[s->uri] = std::move(s);
 	}
@@ -414,7 +414,7 @@ namespace blitzllvm::tools::lsp {
 		auto const & changes = params["contentChanges"];
 		if (changes.size() > 0) {
 			s->doc->set_text(changes[changes.size() - 1]["text"].as_string());
-			s->doc->version = int32_t(params["textDocument"]["version"].as_int());
+			s->doc->version = static_cast<int32_t>(params["textDocument"]["version"].as_int());
 			_dirty.insert(s->uri);
 			// What includes this file has changed as well.
 			for (auto const& [uri, other] : _states) {
@@ -500,7 +500,7 @@ namespace blitzllvm::tools::lsp {
 		document* doc = document_for(file);
 		json r = json::object();
 		if (!doc) {
-			position p{uint32_t(line ? line - 1 : 0), uint32_t(column ? column - 1 : 0)};
+			position p{static_cast<uint32_t>(line ? line - 1 : 0), static_cast<uint32_t>(column ? column - 1 : 0)};
 			r.set("start", server_requests::position_json(p)).set("end", server_requests::position_json(position{p.line, p.character + 1}));
 			return r;
 		}
@@ -835,8 +835,8 @@ namespace blitzllvm::tools::lsp {
 			return json();
 		size_t p = s->doc->previous_token(w->token);
 		size_t n = s->doc->next_token(w->token);
-		bool field = (p != size_t(-1)) && s->doc->tokens()[p].is_symbol("\\");
-		bool called = (n != size_t(-1)) && s->doc->tokens()[n].is_symbol("(");
+		bool field = (p != static_cast<size_t>(-1)) && s->doc->tokens()[p].is_symbol("\\");
+		bool called = (n != static_cast<size_t>(-1)) && s->doc->tokens()[n].is_symbol("(");
 		json result = json::array();
 
 		if (!field) {
@@ -905,7 +905,7 @@ namespace blitzllvm::tools::lsp {
 	////////////////////////////////////////////////////////////////////////////
 	std::string server::describe(word const & w, state& s, size_t offset) {
 		size_t p = s.doc->previous_token(w.token);
-		bool field = (p != size_t(-1)) && s.doc->tokens()[p].is_symbol("\\");
+		bool field = (p != static_cast<size_t>(-1)) && s.doc->tokens()[p].is_symbol("\\");
 		if (!field) {
 			size_t fb = 0;
 			size_t fe = 0;
@@ -1182,7 +1182,7 @@ namespace blitzllvm::tools::lsp {
 		try {
 			// The indentation of the editor is the default, a configuration file next to the program wins.
 			bool tabs = !(fo["insertSpaces"].as_bool(false));
-			return edit_to(*s, bridge::format_text(s->doc->text, s->path, tabs, int32_t(fo["tabSize"].as_int(0)), fo["insertSpaces"].kind() == json::type::boolean));
+			return edit_to(*s, bridge::format_text(s->doc->text, s->path, tabs, static_cast<int32_t>(fo["tabSize"].as_int(0)), fo["insertSpaces"].kind() == json::type::boolean));
 		} catch (std::exception const & ex) {
 			json m = json::object();
 			m.set("type", 2).set("message", std::string("blitz-format: ") + ex.what());
@@ -1317,7 +1317,7 @@ namespace blitzllvm::tools::lsp {
 				while (to > from && std::isspace(static_cast<uint8_t>(out.label[to - 1])))
 					to--;
 				if (to > from) {
-					out.parameters.emplace_back(int32_t(from), int32_t(to));
+					out.parameters.emplace_back(static_cast<int32_t>(from), static_cast<int32_t>(to));
 					std::string name = lower(out.label.substr(from, to - from));
 					if (name.compare(0, 4, "out ") == 0)
 						name.erase(0, 4);
@@ -1458,7 +1458,7 @@ namespace blitzllvm::tools::lsp {
 			for (size_t i = 0; i < sig.parameters.size(); i++) {
 				json p = json::object();
 				json range = json::array();
-				range.push(int64_t(sig.parameters[i].first)).push(int64_t(sig.parameters[i].second));
+				range.push(static_cast<int64_t>(sig.parameters[i].first)).push(static_cast<int64_t>(sig.parameters[i].second));
 				p.set("label", range);
 				if (entry != _help.end()) {
 					auto text = entry->second.params.find(sig.names[i]);
@@ -1471,11 +1471,11 @@ namespace blitzllvm::tools::lsp {
 				plist.push(std::move(p));
 			}
 			info.set("parameters", plist);
-			info.set("activeParameter", int64_t(std::min<int32_t>(active, std::max<int32_t>(0, int32_t(sig.parameters.size()) - 1))));
+			info.set("activeParameter", static_cast<int64_t>(std::min<int32_t>(active, std::max<int32_t>(0, static_cast<int32_t>(sig.parameters.size()) - 1))));
 			json signatures = json::array();
 			signatures.push(std::move(info));
 			json r = json::object();
-			r.set("signatures", signatures).set("activeSignature", 0).set("activeParameter", int64_t(active));
+			r.set("signatures", signatures).set("activeSignature", 0).set("activeParameter", static_cast<int64_t>(active));
 			return r;
 		};
 
@@ -1552,8 +1552,8 @@ namespace blitzllvm::tools::lsp {
 				if (to.line != from.line || to.character <= from.character)
 					continue;
 				uint32_t column = (from.line == previous_line) ? from.character - previous_column : from.character;
-				data.push(int64_t(from.line - previous_line)).push(int64_t(column)).push(int64_t(to.character - from.character));
-				data.push(int64_t(w.type)).push(int64_t(w.modifiers));
+				data.push(static_cast<int64_t>(from.line - previous_line)).push(static_cast<int64_t>(column)).push(static_cast<int64_t>(to.character - from.character));
+				data.push(static_cast<int64_t>(w.type)).push(static_cast<int64_t>(w.modifiers));
 				previous_line = from.line;
 				previous_column = from.character;
 			}
@@ -1580,7 +1580,7 @@ namespace blitzllvm::tools::lsp {
 				declared = true;
 		}
 		size_t p = s->doc->previous_token(w->token);
-		bool field = (p != size_t(-1)) && s->doc->tokens()[p].is_symbol("\\");
+		bool field = (p != static_cast<size_t>(-1)) && s->doc->tokens()[p].is_symbol("\\");
 		if (!declared && !field && _commands.find(w->name))
 			hint = "'" + w->text + "' is a command of the runtime and can't be renamed.";
 		std::string why;
