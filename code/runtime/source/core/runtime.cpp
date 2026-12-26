@@ -18,7 +18,6 @@
 //
 // Strings are NUL-terminated UTF-8, where NULL is the empty string. Strings are immutable and currently never freed.
 
-#include <array>
 #include <ctype.h>
 #include <math.h>
 #include <signal.h>
@@ -385,11 +384,11 @@ extern "C" {
 #elif defined(__linux__)
 		FILE* status = fopen("/proc/self/status", "r");
 		if (status) {
-			std::array<char, 128> line;
+			char line[128];
 			int32_t traced = 0;
-			while (fgets(line.data(), sizeof(line), status)) {
-				if (strncmp(line.data(), "TracerPid:", 10) == 0) {
-					traced = atoi(line.data() + 10) != 0;
+			while (fgets(line, sizeof(line), status)) {
+				if (strncmp(line, "TracerPid:", 10) == 0) {
+					traced = atoi(line + 10) != 0;
 					break;
 				}
 			}
@@ -418,21 +417,21 @@ extern "C" {
 			fprintf(stderr, "    at %s\n", bb_s(bb_source_location));
 		}
 		bb_debug_break();
-		std::array<char, 1024> text;
-		snprintf(text.data(), sizeof(text), "%s%s%s", bb_s(message), bb_source_location ? "\n\nat " : "", bb_source_location ? bb_s(bb_source_location) : "");
+		char text[1024];
+		snprintf(text, sizeof(text), "%s%s%s", bb_s(message), bb_source_location ? "\n\nat " : "", bb_source_location ? bb_s(bb_source_location) : "");
 		bb_shutdown();
-		bb_show_runtime_error(text.data());
+		bb_show_runtime_error(text);
 		exit(1);
 	}
 
 	__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle) {
-		std::array<char, 160> message;
+		char message[160];
 		if (handle == 0) {
-			snprintf(message.data(), sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
+			snprintf(message, sizeof(message), "%s: the %s is 0, which is no %s (was it made, or did it fail to load?).", what, kind, kind);
 		} else {
-			snprintf(message.data(), sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, static_cast<int32_t>(handle));
+			snprintf(message, sizeof(message), "%s: the %s %d does not exist (never made or already freed).", what, kind, static_cast<int32_t>(handle));
 		}
-		bb_runtime_error(message.data());
+		bb_runtime_error(message);
 	}
 
 	void bb_check_div(int64_t divisor) {

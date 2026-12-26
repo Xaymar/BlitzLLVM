@@ -13,7 +13,6 @@
 
 // The console, math, random numbers, time and timers.
 
-#include <array>
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -110,17 +109,17 @@ extern "C" {
 		}
 		bb_console_write(stdout, bb_s(prompt), bb_slen(prompt));
 		fflush(stdout);
-		std::array<char, 4096> buf;
-		if (!fgets(buf.data(), sizeof(buf), stdin)) {
+		char buf[4096];
+		if (!fgets(buf, sizeof(buf), stdin)) {
 			return bb_copy("", 0);
 		}
-		size_t len = strlen(buf.data());
+		size_t len = strlen(buf);
 		while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
 			len--;
 		}
 		// The console gives UTF-8 (the one of Windows is set to code page 65001 for input too).
 		size_t bytes_length = 0;
-		char* bytes = bb_utf8_to_text_n(buf.data(), len, &bytes_length);
+		char* bytes = bb_utf8_to_text_n(buf, len, &bytes_length);
 		const char* typed_line = bb_copy(bytes, bytes_length);
 		bb_free(bytes);
 		return typed_line;
@@ -178,13 +177,11 @@ extern "C" {
 		double t2 = t * t;
 		// sin t = t + t * t2 * S(t2) and cos t = 1 + 1 * t2 * C(t2), with the terms of their series up to t^15 and t^16 (the next ones are
 		// below 1e-16 for 45 degrees). Estrin's scheme keeps the chain of dependent steps short.
-		static const std::array<std::array<double, 8>, 2> terms = {
-			{
-			 {-0.16666666666666666, 0.008333333333333333, -0.0001984126984126984, 2.7557319223985893e-06, -2.505210838544172e-08, 1.6059043836821613e-10, -7.647163731819816e-13, 0.0},
-			 {-0.5, 0.041666666666666664, -0.001388888888888889, 2.48015873015873e-05, -2.755731922398589e-07, 2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14},
-			 }
+		static const double terms[2][8] = {
+			{-0.16666666666666666, 0.008333333333333333, -0.0001984126984126984, 2.7557319223985893e-06, -2.505210838544172e-08, 1.6059043836821613e-10,  -7.647163731819816e-13,                   0.0},
+			{                -0.5, 0.041666666666666664,  -0.001388888888888889,   2.48015873015873e-05, -2.755731922398589e-07,   2.08767569878681e-09, -1.1470745597729725e-11, 4.779477332387385e-14},
 		};
-		const double* c = terms[quadrant & 1].data();
+		const double* c = terms[quadrant & 1];
 		double t4 = t2 * t2;
 		double t8 = t4 * t4;
 		double u = (quadrant & 1) ? 1.0 : t;
@@ -433,8 +430,8 @@ extern "C" {
 		(void)path;
 		return -1;
 #else
-		static const auto names = std::to_array<const char*>({"std:in", "std:out", "std:err"});
-		for (uint32_t which = 0; path && (which < 3); which++) {
+		static const char* const names[] = {"std:in", "std:out", "std:err"};
+		for (int32_t which = 0; path && (which < 3); which++) {
 			const char* p = path;
 			const char* name = names[which];
 			for (; *name; p++, name++) {
@@ -444,7 +441,7 @@ extern "C" {
 				}
 			}
 			if (!*name && !*p) {
-				return static_cast<int32_t>(which);
+				return which;
 			}
 		}
 		return -1;
