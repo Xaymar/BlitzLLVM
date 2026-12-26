@@ -33,9 +33,9 @@ extern "C" {
 #endif
 
 	// The Unicode code point of a byte.
-	uint32_t bb_1252_to_codepoint(unsigned char byte);
+	uint32_t bb_1252_to_codepoint(uint8_t byte);
 	// The byte of a Unicode code point, or -1 when Windows-1252 has none.
-	int bb_1252_from_codepoint(uint32_t codepoint);
+	int32_t bb_1252_from_codepoint(uint32_t codepoint);
 
 	// Converts length bytes, which may contain NUL, and gives a NUL-terminated string from bb_malloc (free it with bb_free).
 	// The _n forms also tell the length of the result without the NUL, for text that contains NUL.
@@ -70,7 +70,7 @@ extern "C" {
 	// most length bytes (at least 1), and tells how many bytes it took (1 to 4).
 	uint32_t bb_utf8_decode(const char* text, size_t length, size_t* used);
 	// 1 when every byte of the text is part of valid UTF-8 (ASCII is), 0 when one is read as Windows-1252 by bb_utf8_decode.
-	int bb_utf8_valid(const char* text, size_t length);
+	int32_t bb_utf8_valid(const char* text, size_t length);
 	// Writes the character into out (room for 4 bytes) and gives the number of bytes. U+DC80 to U+DCFF are written as the single
 	// byte U+DC00 less (like the "surrogateescape" of Python), so Chr($DC00 + byte) can still put any byte into a string. Other
 	// surrogates, negative numbers and what is past U+10FFFF become U+FFFD.
@@ -86,7 +86,7 @@ extern "C" {
 	char* bb_utf8_to_text_n(const char* text, size_t length, size_t* result_length);
 	uint32_t bb_text_decode(const char* text, size_t length, size_t* used);
 	size_t bb_text_encode(uint32_t codepoint, char* out); // Compatibility mode: the byte, or '?' where Windows-1252 has none.
-	int bb_text_glyph(uint32_t codepoint); // The Windows-1252 byte of the font for the character, or '?'.
+	int32_t bb_text_glyph(uint32_t codepoint); // The Windows-1252 byte of the font for the character, or '?'.
 	// Where the character after (or before) the byte offset pos starts, and the start of the character that pos is in, for
 	// moving through text a character at a time.
 	size_t bb_text_next(const char* text, size_t length, size_t pos);

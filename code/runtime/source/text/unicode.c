@@ -41,7 +41,7 @@ static const char* bb_unicode_map(const char* string, utf8proc_option_t options)
 		while (at < length) {
 			size_t size = 1;
 			bb_utf8_decode(text + at, length - at, &size);
-			if ((size == 1) && ((unsigned char)text[at] & 0x80)) {
+			if ((size == 1) && ((uint8_t)text[at] & 0x80)) {
 				break; // Not valid UTF-8.
 			}
 			at += size;
@@ -83,7 +83,7 @@ const char* bb_normalize_string(const char* string, const char* form) {
 	char upper[8];
 	size_t index = 0;
 	for (; name[index] && (index + 1 < sizeof(upper)); index++) {
-		upper[index] = (char)toupper((unsigned char)name[index]);
+		upper[index] = (char)toupper((uint8_t)name[index]);
 	}
 	upper[index] = 0;
 	utf8proc_option_t options;
@@ -113,7 +113,7 @@ const char* bb_fold_case(const char* string) {
 		size_t length = bb_slen(string);
 		char* copy = bb_copy(bb_s(string), length);
 		for (size_t i = 0; i < length; i++) {
-			copy[i] = (char)tolower((unsigned char)copy[i]);
+			copy[i] = (char)tolower((uint8_t)copy[i]);
 		}
 		return bb_set_ascii(copy);
 	}
@@ -130,7 +130,7 @@ const char* bb_fold_case(const char* string) {
 static size_t bb_grapheme_end(const char* text, size_t length, size_t at) {
 	size_t used = 1;
 	uint32_t codepoint = bb_utf8_decode(text + at, length - at, &used);
-	if ((used == 1) && ((unsigned char)text[at] & 0x80)) {
+	if ((used == 1) && ((uint8_t)text[at] & 0x80)) {
 		return at + 1;
 	}
 	utf8proc_int32_t state = 0;
@@ -138,7 +138,7 @@ static size_t bb_grapheme_end(const char* text, size_t length, size_t at) {
 	while (at < length) {
 		size_t next_used = 1;
 		uint32_t next = bb_utf8_decode(text + at, length - at, &next_used);
-		if (((next_used == 1) && ((unsigned char)text[at] & 0x80)) || utf8proc_grapheme_break_stateful((utf8proc_int32_t)codepoint, (utf8proc_int32_t)next, &state)) {
+		if (((next_used == 1) && ((uint8_t)text[at] & 0x80)) || utf8proc_grapheme_break_stateful((utf8proc_int32_t)codepoint, (utf8proc_int32_t)next, &state)) {
 			break;
 		}
 		codepoint = next;
