@@ -44,18 +44,18 @@ namespace blitzllvm::compiler {
 	namespace windows_resource {
 		static void put32(std::string& out, uint32_t value) {
 			for (int32_t i = 0; i < 4; i++) {
-				out.push_back(char((value >> (8 * i)) & 0xFF));
+				out.push_back(static_cast<char>((value >> (8 * i)) & 0xFF));
 			}
 		}
 
 		static void put16(std::string& out, uint16_t value) {
-			out.push_back(char(value & 0xFF));
-			out.push_back(char(value >> 8));
+			out.push_back(static_cast<char>(value & 0xFF));
+			out.push_back(static_cast<char>(value >> 8));
 		}
 
 		// One entry of a .res file with a numeric type and name, in the language neutral.
 		static void put_resource(std::string& out, uint16_t type, uint16_t name, std::string const & data, uint16_t flags) {
-			put32(out, uint32_t(data.size()));
+			put32(out, static_cast<uint32_t>(data.size()));
 			put32(out, 32); // Size of this header.
 			put16(out, 0xFFFF);
 			put16(out, type);
@@ -75,17 +75,17 @@ namespace blitzllvm::compiler {
 
 	std::string windows_icon_entries(const uint8_t* ico, size_t size) {
 		auto get16 = [&](size_t at) {
-			return uint16_t(ico[at] | (ico[at + 1] << 8));
+			return static_cast<uint16_t>(ico[at] | (ico[at + 1] << 8));
 		};
 		auto get32 = [&](size_t at) {
-			return uint32_t(ico[at]) | (uint32_t(ico[at + 1]) << 8) | (uint32_t(ico[at + 2]) << 16) | (uint32_t(ico[at + 3]) << 24);
+			return static_cast<uint32_t>(ico[at]) | (static_cast<uint32_t>(ico[at + 1]) << 8) | (static_cast<uint32_t>(ico[at + 2]) << 16) | (static_cast<uint32_t>(ico[at + 3]) << 24);
 		};
 		// ICONDIR: reserved 0, type 1 (icon), count; then 16 bytes per image (width, height, colors, reserved, planes, bit count, size, offset).
 		if (size < 6 || get16(0) != 0 || get16(2) != 1) {
 			return std::string();
 		}
 		uint16_t count = get16(4);
-		if (count == 0 || size < 6 + size_t(16) * count) {
+		if (count == 0 || size < 6 + static_cast<size_t>(16) * count) {
 			return std::string();
 		}
 		std::string out;
@@ -94,16 +94,16 @@ namespace blitzllvm::compiler {
 		windows_resource::put16(group, 1);
 		windows_resource::put16(group, count);
 		for (uint16_t i = 0; i < count; i++) {
-			size_t entry = 6 + size_t(16) * i;
+			size_t entry = 6 + static_cast<size_t>(16) * i;
 			uint32_t bytes = get32(entry + 8);
 			uint32_t offset = get32(entry + 12);
-			if (uint64_t(offset) + bytes > size) {
+			if (static_cast<uint64_t>(offset) + bytes > size) {
 				return std::string();
 			}
-			windows_resource::put_resource(out, 3, uint16_t(i + 1), std::string(reinterpret_cast<const char*>(ico + offset), bytes), 0x1030); // RT_ICON, moveable, pure, discardable
+			windows_resource::put_resource(out, 3, static_cast<uint16_t>(i + 1), std::string(reinterpret_cast<const char*>(ico + offset), bytes), 0x1030); // RT_ICON, moveable, pure, discardable
 			// GRPICONDIRENTRY: the same as the entry of the file, except that the last field is the ID of the RT_ICON instead of its offset.
 			group.append(reinterpret_cast<const char*>(ico + entry), 12);
-			windows_resource::put16(group, uint16_t(i + 1));
+			windows_resource::put16(group, static_cast<uint16_t>(i + 1));
 		}
 		windows_resource::put_resource(out, 14, 1, group, 0x1030); // RT_GROUP_ICON, ID 1: the icon that Explorer shows
 		return out;
