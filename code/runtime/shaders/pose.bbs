@@ -46,7 +46,7 @@ void bb_write_vertex(uint at, float3 position, float3 normal)
 }
 
 #ifdef BB_SKIN
-// The bone matrices of the frame, each as its four columns (the last row is 0 0 0 1), like matrix4x4 keeps them.
+// The bone matrices of the frame, each as its four columns (the last row is 0 0 0 1), like float32_matrix4x4_t keeps them.
 BB_BUFFER_FLOAT4(bb_frame, 0, 1)
 
 // bb_rest: the first word of the rest poses of the surface (20 words each: position, normal, how many bones, 8 bones as 16-bit numbers,

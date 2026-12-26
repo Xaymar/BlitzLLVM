@@ -142,7 +142,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				return 0;
 			}
-			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, vector4{});
+			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, float32_vector4_t{});
 			if (!headless && !make_user_shader(made, log)) {
 				last_error = made.name + " does not compile:\n" + log;
 				if (bb_is_debug()) {
@@ -184,7 +184,7 @@ namespace blitzllvm::runtime::gfx {
 		return last.offset + last.vectors;
 	}
 
-	void user_parameter_block(int32_t values, vector4* out) {
+	void user_parameter_block(int32_t values, float32_vector4_t* out) {
 		user_shader* from = custom_shaders::entry_of(values);
 		user_shader* shader = from ? (from->parent ? custom_shaders::entry_of(from->parent) : from) : nullptr;
 		if (!shader) {
@@ -385,7 +385,7 @@ namespace blitzllvm::runtime::gfx {
 			made.alive = true;
 			made.parent = shader;
 			made.name = entry_of(shader)->name;
-			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, vector4{});
+			made.values.assign(blitzllvm::runtime::shader_text::parameter_block_vectors, float32_vector4_t{});
 			made.own.assign(entry_of(shader)->parameters.size(), 0);
 			return add(std::move(made));
 		}
@@ -410,7 +410,7 @@ extern "C" {
 			bb_runtime_error("CopyShaderInstance: that is a shader, not a shader instance (CreateShaderInstance makes one).");
 			return 0;
 		}
-		std::vector<blitzllvm::types::vector4> values = from->values; // The table may move what it holds when it grows.
+		std::vector<blitzllvm::types::float32_vector4_t> values = from->values; // The table may move what it holds when it grows.
 		std::vector<uint8_t> own = from->own;
 		std::array<int32_t, 8> textures = from->textures;
 		uint8_t own_textures = from->own_textures;
@@ -490,7 +490,7 @@ extern "C" {
 
 	// SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
 	void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w) {
-		const blitzllvm::types::vector4 values = {x, y, z, w};
+		const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
 		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), 0, 4, "SetShaderVector", false);
 	}
 
@@ -501,7 +501,7 @@ extern "C" {
 			bb_runtime_error("SetShaderMatrix: the row is 0 to 3.");
 			return;
 		}
-		const blitzllvm::types::vector4 values = {x, y, z, w};
+		const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
 		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
 	}
 
