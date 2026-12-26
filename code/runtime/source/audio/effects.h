@@ -32,24 +32,24 @@ extern "C" {
 	typedef struct bb_fx bb_fx;
 
 	// What the program side asks.
-	int bb_fx_has(int type, int param); // Whether an effect of the type has the parameter.
-	float bb_fx_default(int type, int param); // What a new effect of the type starts with.
-	const char* bb_fx_type_name(int type); // "low-pass", ...
-	const char* bb_fx_param_name(int param); // "BB_EFFECTPARAM_MIX", ...
-	int bb_fx_in_range(int param, float value, float* low, float* high);
+	int32_t bb_fx_has(int32_t type, int32_t param); // Whether an effect of the type has the parameter.
+	float bb_fx_default(int32_t type, int32_t param); // What a new effect of the type starts with.
+	const char* bb_fx_type_name(int32_t type); // "low-pass", ...
+	const char* bb_fx_param_name(int32_t param); // "BB_EFFECTPARAM_MIX", ...
+	int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high);
 
-	bb_fx* bb_fx_create(int type);
+	bb_fx* bb_fx_create(int32_t type);
 	void bb_fx_free(bb_fx* fx);
-	int bb_fx_type(const bb_fx* fx);
+	int32_t bb_fx_type(const bb_fx* fx);
 	bb_fx** bb_fx_next(bb_fx* fx);
 	// With the mixer locked. `now` and `length` are in nanoseconds of SDL_GetTicksNS.
-	void bb_fx_set(bb_fx* fx, int param, float value, uint64_t now, uint64_t length);
-	float bb_fx_get(const bb_fx* fx, int param, uint64_t now);
-	void bb_fx_bypass(bb_fx* fx, int bypass);
-	int bb_fx_bypassed(const bb_fx* fx);
+	void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length);
+	float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now);
+	void bb_fx_bypass(bb_fx* fx, int32_t bypass);
+	int32_t bb_fx_bypassed(const bb_fx* fx);
 
 	// On the audio thread: runs the effect on `frames` interleaved frames that start at `now` and last `length` nanoseconds.
-	void bb_fx_run(bb_fx* fx, float* pcm, int frames, int channels, int rate, uint64_t now, uint64_t length);
+	void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length);
 
 #ifdef __cplusplus
 }

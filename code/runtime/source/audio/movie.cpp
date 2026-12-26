@@ -40,7 +40,7 @@ extern "C" {
 extern "C" {
 	int32_t bb_movie_channel_open(SDL_AudioStream* stream);
 	void bb_movie_channel_close(int32_t channel);
-	void bb_movie_channel_run(int32_t channel, int running);
+	void bb_movie_channel_run(int32_t channel, int32_t running);
 	void bb_movie_channel_keep(int32_t channel);
 	void bb_movie_channel_volume(int32_t channel, float volume);
 	void bb_movie_channel_emit(int32_t channel, int32_t entity);
@@ -61,7 +61,7 @@ namespace blitzllvm::runtime::audio::movie {
 	static bool ff_loaded = false;
 
 	// The name that a program opens a library of FFmpeg by: libavcodec.so.61, libavcodec.61.dylib and avcodec-61.dll.
-	static std::string library_name(const char* name, int major) {
+	static std::string library_name(const char* name, int32_t major) {
 #if defined(_WIN32)
 		return std::string(name) + "-" + std::to_string(major) + ".dll";
 #elif defined(__APPLE__)
@@ -85,7 +85,7 @@ namespace blitzllvm::runtime::audio::movie {
 #endif
 	}
 
-	static SDL_SharedObject* open_library(const char* name, int major) {
+	static SDL_SharedObject* open_library(const char* name, int32_t major) {
 		return open_file(library_name(name, major));
 	}
 
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::audio::movie {
 		// In the order that they depend on each other.
 		struct entry {
 			const char* name;
-			int major;
+			int32_t major;
 			SDL_SharedObject* object;
 		} libraries[] = {
 			{  "avutil",   LIBAVUTIL_VERSION_MAJOR, nullptr},
@@ -176,7 +176,7 @@ namespace blitzllvm::runtime::audio::movie {
 		return size_t(Uint16(format) & Uint16(SDL_AUDIO_MASK_BITSIZE)) / 8;
 	}
 
-	static constexpr int audio_rate = 44100;
+	static constexpr int32_t audio_rate = 44100;
 	static constexpr double audio_ahead = 0.6; // How many seconds of sound are queued in front of the clock.
 	static constexpr size_t frames_ahead = 12; // How many pictures are decoded in front of the clock normally.
 	static constexpr size_t pictures_bytes = 96u << 20; // How many bytes of pictures are kept when the sound is behind them (the file puts it later than the pictures).
@@ -193,12 +193,12 @@ namespace blitzllvm::runtime::audio::movie {
 		AVPacket* packet = nullptr;
 		AVFrame* frame = nullptr;
 
-		int video_index = -1;
+		int32_t video_index = -1;
 		AVCodecContext* video = nullptr;
 		SwsContext* scaler = nullptr;
 		double video_base = 0.0; // Seconds in a tick of the video stream.
-		int width = 0;
-		int height = 0;
+		int32_t width = 0;
+		int32_t height = 0;
 		double frame_time = 0.04; // How long a picture lasts, for ones that don't say.
 		double last_time = -1.0;
 		double end_time = 0.0;
@@ -206,7 +206,7 @@ namespace blitzllvm::runtime::audio::movie {
 		double floor = 0.0; // After a seek, the position that the pictures and the sound before it are not kept for.
 		double origin = 0.0; // When the file starts, which some formats put a while in (MPEG programs start at 0.5 s).
 
-		int audio_index = -1;
+		int32_t audio_index = -1;
 		AVCodecContext* audio = nullptr;
 		double audio_base = 0.0;
 		SDL_AudioStream* stream = nullptr;
@@ -214,9 +214,9 @@ namespace blitzllvm::runtime::audio::movie {
 		int32_t channel = 0; // The channel of the mixer that plays the stream (MovieChannel).
 		std::vector<uint8_t> samples;
 		OpusMSDecoder* opus = nullptr; // Opus sound is decoded by libopus (a shared library that is loaded when it is needed), as FFmpeg's decoder for it needs libswresample.
-		int opus_channels = 0;
-		int opus_played = 0;
-		int opus_skip = 0;
+		int32_t opus_channels = 0;
+		int32_t opus_played = 0;
+		int32_t opus_skip = 0;
 		uint8_t opus_order[8] = {};
 		std::vector<float> opus_pcm;
 
@@ -298,7 +298,7 @@ namespace blitzllvm::runtime::audio::movie {
 		}
 	}
 
-	static bool open_decoder(AVFormatContext* format, int index, AVCodecContext*& context) {
+	static bool open_decoder(AVFormatContext* format, int32_t index, AVCodecContext*& context) {
 		AVCodecParameters* parameters = format->streams[index]->codecpar;
 		const AVCodec* codec = ff.avcodec_find_decoder(parameters->codec_id);
 		if (!codec) {
@@ -315,7 +315,7 @@ namespace blitzllvm::runtime::audio::movie {
 	}
 
 	// The format that SDL plays a sample format of FFmpeg as, if it does.
-	static bool sdl_format(int format, SDL_AudioFormat& sdl) {
+	static bool sdl_format(int32_t format, SDL_AudioFormat& sdl) {
 		switch (format) {
 		case AV_SAMPLE_FMT_U8:
 		case AV_SAMPLE_FMT_U8P:
@@ -340,7 +340,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 	// How many channels of the frame are played. SDL orders 1 to 8 channels like FFmpeg does for mono, stereo, 2.1, quad, 5.1, 6.1 and 7.1, and mixes
 	// them for the device. Any other layout (3.0, 4.0, 5.0, ...) has its first two channels played instead.
-	static int playable_channels(AVFrame* frame) {
+	static int32_t playable_channels(AVFrame* frame) {
 		static const AVChannel orders[9][8] = {
 			{},
             {AV_CHAN_FRONT_CENTER},
@@ -352,15 +352,15 @@ namespace blitzllvm::runtime::audio::movie {
             {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_CENTER, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
             {AV_CHAN_FRONT_LEFT, AV_CHAN_FRONT_RIGHT, AV_CHAN_FRONT_CENTER, AV_CHAN_LOW_FREQUENCY, AV_CHAN_BACK_LEFT, AV_CHAN_BACK_RIGHT, AV_CHAN_SIDE_LEFT, AV_CHAN_SIDE_RIGHT},
 		};
-		int count = frame->ch_layout.nb_channels;
+		int32_t count = frame->ch_layout.nb_channels;
 		if (count < 1) {
 			return 0;
 		}
 		if (count > 8) {
 			return 2;
 		}
-		for (int i = 0; i < count; i++) {
-			AVChannel channel = ff.av_channel_layout_channel_from_index(&frame->ch_layout, unsigned(i));
+		for (int32_t i = 0; i < count; i++) {
+			AVChannel channel = ff.av_channel_layout_channel_from_index(&frame->ch_layout, uint32_t(i));
 			// 5.1 and quad come with the last two channels at the back or at the side, which SDL does not tell apart.
 			if (((count == 4) || (count == 6)) && (i >= count - 2)) {
 				channel = (channel == AV_CHAN_SIDE_LEFT) ? AV_CHAN_BACK_LEFT : ((channel == AV_CHAN_SIDE_RIGHT) ? AV_CHAN_BACK_RIGHT : channel);
@@ -396,7 +396,7 @@ namespace blitzllvm::runtime::audio::movie {
 				return;
 			}
 		}
-		int channels = playable_channels(frame);
+		int32_t channels = playable_channels(frame);
 		if (channels < 1) {
 			return;
 		}
@@ -415,25 +415,25 @@ namespace blitzllvm::runtime::audio::movie {
 				std::memcpy(clip.samples.data() + (i * size_t(channels) + c) * width, from, width);
 			}
 		}
-		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int(clip.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int32_t(clip.samples.size()));
 	}
 
 	// Opus sound: the headers of the stream (OpusHead) tell the channels and how libopus puts them together. The order of 3 to 8 channels is
 	// the one of Vorbis, which is put in the order that SDL plays them in. Layouts that SDL has no order for play their front left and right.
 	static bool open_opus(movie& clip, AVCodecParameters* parameters) {
 		const uint8_t* head = parameters->extradata;
-		int size = parameters->extradata_size;
+		int32_t size = parameters->extradata_size;
 		if (!head || (size < 19) || SDL_memcmp(head, "OpusHead", 8)) {
 			return false;
 		}
 		if (!load_opus()) {
 			return false;
 		}
-		int channels = head[9];
-		int family = head[18];
+		int32_t channels = head[9];
+		int32_t family = head[18];
 		uint8_t mapping[255] = {0, 1};
-		int streams = 1;
-		int coupled = (channels > 1) ? 1 : 0;
+		int32_t streams = 1;
+		int32_t coupled = (channels > 1) ? 1 : 0;
 		if (family != 0) {
 			if ((size < 21 + channels) || (channels < 1)) {
 				return false;
@@ -455,23 +455,23 @@ namespace blitzllvm::runtime::audio::movie {
             {0, 2, 1, 6, 5, 3, 4},
             {0, 2, 1, 7, 5, 6, 3, 4},
 		};
-		int played = (channels <= 8) ? channels : 2;
+		int32_t played = (channels <= 8) ? channels : 2;
 		if ((family == 1) && (channels >= 3) && (channels <= 8)) {
 			played = (channels == 3 || channels == 5) ? 2 : channels;
 			SDL_memcpy(clip.opus_order, vorbis[channels], size_t(played));
 		} else {
 			played = (channels <= 2) ? channels : 2;
-			for (int i = 0; i < played; i++) {
+			for (int32_t i = 0; i < played; i++) {
 				clip.opus_order[i] = uint8_t(i);
 			}
 		}
-		int error = 0;
+		int32_t error = 0;
 		clip.opus = opus_fn.create(48000, channels, streams, coupled, mapping, &error);
 		if (!clip.opus || (error != OPUS_OK)) {
 			clip.opus = nullptr;
 			return false;
 		}
-		int gain = int(int16_t(head[16] | (head[17] << 8)));
+		int32_t gain = int32_t(int16_t(head[16] | (head[17] << 8)));
 		if (gain != 0) {
 			opus_fn.ctl(clip.opus, OPUS_SET_GAIN(gain));
 		}
@@ -484,11 +484,11 @@ namespace blitzllvm::runtime::audio::movie {
 	static void queue_opus(movie& clip, AVPacket* packet) {
 		// Up to 120 ms at 48 kHz in a packet.
 		clip.opus_pcm.resize(size_t(5760) * size_t(clip.opus_channels));
-		int count = opus_fn.decode_float(clip.opus, packet->data, packet->size, clip.opus_pcm.data(), 5760, 0);
+		int32_t count = opus_fn.decode_float(clip.opus, packet->data, packet->size, clip.opus_pcm.data(), 5760, 0);
 		if (!clip.stream || (count <= 0)) {
 			return;
 		}
-		int skipped = SDL_min(clip.opus_skip, count);
+		int32_t skipped = SDL_min(clip.opus_skip, count);
 		clip.opus_skip -= skipped;
 		count -= skipped;
 		if (count <= 0) {
@@ -503,12 +503,12 @@ namespace blitzllvm::runtime::audio::movie {
 		}
 		clip.samples.resize(size_t(count) * size_t(clip.opus_played) * sizeof(float));
 		float* out = reinterpret_cast<float*>(clip.samples.data());
-		for (int i = 0; i < count; i++) {
-			for (int c = 0; c < clip.opus_played; c++) {
+		for (int32_t i = 0; i < count; i++) {
+			for (int32_t c = 0; c < clip.opus_played; c++) {
 				out[i * clip.opus_played + c] = clip.opus_pcm[size_t(i + skipped) * size_t(clip.opus_channels) + clip.opus_order[c]];
 			}
 		}
-		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int(clip.samples.size()));
+		SDL_PutAudioStreamData(clip.stream, clip.samples.data(), int32_t(clip.samples.size()));
 	}
 
 	// A picture that was decoded: its time and its pixels as RGBA.
@@ -533,7 +533,7 @@ namespace blitzllvm::runtime::audio::movie {
 		queued.time = time;
 		queued.rgba.resize(size_t(clip.width) * size_t(clip.height) * 4);
 		uint8_t* planes[4] = {queued.rgba.data(), nullptr, nullptr, nullptr};
-		int strides[4] = {clip.width * 4, 0, 0, 0};
+		int32_t strides[4] = {clip.width * 4, 0, 0, 0};
 		ff.sws_scale(clip.scaler, frame->data, frame->linesize, 0, frame->height, planes, strides);
 		// A picture from before a seek is only there to be shown, as the newest picture whose time has come.
 		if (time < clip.floor) {
@@ -630,7 +630,7 @@ namespace blitzllvm::runtime::audio::movie {
 
 		// Up to the first picture that is at the position or after it. Some files (MPEG programs) put the pictures that stand on their own so
 		// far apart that the seek lands after the position, and those are decoded from their start instead.
-		for (int attempt = 0; attempt < 2; attempt++) {
+		for (int32_t attempt = 0; attempt < 2; attempt++) {
 			double from = (attempt == 0) ? seconds : 0.0;
 			ff.av_seek_frame(clip.format, -1, int64_t((from + clip.origin) * double(AV_TIME_BASE)), AVSEEK_FLAG_BACKWARD);
 			ff.avcodec_flush_buffers(clip.video);
@@ -729,12 +729,12 @@ extern "C" {
 		clip.used = true;
 
 		bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
-		for (unsigned i = 0; opened && (i < clip.format->nb_streams); i++) {
+		for (uint32_t i = 0; opened && (i < clip.format->nb_streams); i++) {
 			AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
 			if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-				clip.video_index = int(i);
+				clip.video_index = int32_t(i);
 			} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
-				clip.audio_index = int(i);
+				clip.audio_index = int32_t(i);
 			}
 		}
 		if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
