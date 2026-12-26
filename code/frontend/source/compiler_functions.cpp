@@ -1123,7 +1123,7 @@ void blitzllvm::frontend::compiler::gen_main(ast::program const & program) {
 		std::time_t now = std::time(nullptr);
 		if (char const * epoch = std::getenv("SOURCE_DATE_EPOCH")) {
 			char* end = nullptr;
-			long long value = std::strtoll(epoch, &end, 10);
+			int64_t value = std::strtoll(epoch, &end, 10);
 			if (end && end != epoch && !*end && value >= 0) {
 				now = static_cast<std::time_t>(value);
 			}

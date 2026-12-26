@@ -179,7 +179,7 @@ void blitzllvm::frontend::compiler::plan_binary(ast::binary const * node, operan
 		if (!is_nonzero_constant(repr)) {
 			return false;
 		}
-		long long n = std::stoll(repr);
+		int64_t n = std::stoll(repr);
 		return (n > 0) && ((n & (n - 1)) == 0);
 	};
 

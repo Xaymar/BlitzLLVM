@@ -5,6 +5,7 @@
 #include "lexer.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cinttypes>
 #include <cstdarg>
 #include <cstring>
 #include <fstream>
@@ -53,9 +54,9 @@ std::string blitzllvm::frontend::token::to_string() const {
 	}
 
 	if (type == variant::NEWLINE || type == variant::CONTROL) {
-		return blitzllvm::frontend::format("%s(%llu@%llu, %d)", name.c_str(), location.first, location.second, text[0]);
+		return blitzllvm::frontend::format("%s(%" PRIu64 "@%" PRIu64 ", %d)", name.c_str(), location.first, location.second, text[0]);
 	} else {
-		return blitzllvm::frontend::format("%s(%llu@%llu, %s)", name.c_str(), location.first, location.second, text.c_str());
+		return blitzllvm::frontend::format("%s(%" PRIu64 "@%" PRIu64 ", %s)", name.c_str(), location.first, location.second, text.c_str());
 	}
 }
 

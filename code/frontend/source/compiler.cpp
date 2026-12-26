@@ -13,6 +13,7 @@
 #include "compiler.hpp"
 #include <algorithm>
 #include <bit>
+#include <cinttypes>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -180,7 +181,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::zero(type t)
 
 blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::constant(type t, double number) {
 	if (blitzllvm::frontend::types::is_integer(t)) {
-		return {std::to_string((long long)number), t};
+		return {std::to_string((int64_t)number), t};
 	} else if (t == type::FLOAT16) {
 		auto base = constant(type::FLOAT32, number);
 		auto r = tmp();
@@ -190,7 +191,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::constant(typ
 
 	double rounded = (t == type::FLOAT32) ? double(float(number)) : number;
 	uint64_t bits = std::bit_cast<uint64_t>(rounded);
-	return {blitzllvm::frontend::format("0x%016llX", (unsigned long long)bits), t};
+	return {blitzllvm::frontend::format("0x%016" PRIX64, (uint64_t)bits), t};
 }
 
 blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const & args) {

@@ -351,7 +351,7 @@ void blitzllvm::frontend::compiler::collect_data(std::string const & scope, ast:
 					break;
 				case data_value::REAL: {
 					uint64_t bits = std::bit_cast<uint64_t>(value.f);
-					_data_items.push_back("{ i32 1, i64 " + std::to_string((long long)bits) + " }");
+					_data_items.push_back("{ i32 1, i64 " + std::to_string((int64_t)bits) + " }");
 					break;
 				}
 				case data_value::STRING:
