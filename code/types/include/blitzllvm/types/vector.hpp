@@ -10,9 +10,9 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The vector types that the runtime and the libraries share (code/types): blitzllvm::types::vector2, vector3 and vector4, with the Floats of
-// a program's FloatVector2/3/4. They replace the float[3] arrays, the loose x, y, z triples and the vec3 struct of the
-// collision code (docs/Source-Cleanup.md, rule 13), one area at a time.
+// The vector types that the runtime and the libraries share (code/types): blitzllvm::types::vector2, vector3 and vector4,
+// with the Floats of a program's FloatVector2/3/4, and double_vector3/4. They replace the float[3] arrays, the loose
+// x, y, z triples and the vec3 struct of the collision code (docs/Source-Cleanup.md, rule 13).
 #pragma once
 
 #include <cmath>
@@ -182,6 +182,67 @@ namespace blitzllvm::types {
 	static_assert(std::is_standard_layout_v<vector3> && std::is_trivial_v<vector3>);
 	static_assert(offsetof(vector3, y) == sizeof(float) && offsetof(vector3, z) == 2 * sizeof(float));
 	static_assert(offsetof(vector4, w) == 3 * sizeof(float));
+
+	// Three and four doubles, for what needs more than a float can hold: the camera relative positions and planes of the
+	// renderer, and statistics of colors. Like vector3 they are plain numbers in a row, aligned like a double, and have
+	// only data() and [], as their code works on each number by hand.
+	struct double_vector3 {
+		double x;
+		double y;
+		double z;
+
+		[[gnu::always_inline]]
+		double* data() {
+			return &x;
+		}
+
+		[[gnu::always_inline]]
+		const double* data() const {
+			return &x;
+		}
+
+		[[gnu::always_inline]]
+		double& operator[](size_t i) {
+			return data()[i];
+		}
+
+		[[gnu::always_inline]]
+		double operator[](size_t i) const {
+			return data()[i];
+		}
+	};
+
+	struct double_vector4 {
+		double x;
+		double y;
+		double z;
+		double w;
+
+		[[gnu::always_inline]]
+		double* data() {
+			return &x;
+		}
+
+		[[gnu::always_inline]]
+		const double* data() const {
+			return &x;
+		}
+
+		[[gnu::always_inline]]
+		double& operator[](size_t i) {
+			return data()[i];
+		}
+
+		[[gnu::always_inline]]
+		double operator[](size_t i) const {
+			return data()[i];
+		}
+	};
+
+	static_assert(sizeof(double_vector3) == 3 * sizeof(double) && alignof(double_vector3) == alignof(double));
+	static_assert(sizeof(double_vector4) == 4 * sizeof(double) && alignof(double_vector4) == alignof(double));
+	static_assert(std::is_standard_layout_v<double_vector3> && std::is_trivial_v<double_vector3>);
+	static_assert(std::is_standard_layout_v<double_vector4> && std::is_trivial_v<double_vector4>);
 
 	// vector2
 	[[gnu::always_inline]]

@@ -41,6 +41,8 @@
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace blitzllvm::runtime {
+	using blitzllvm::types::double_vector3;
+	using blitzllvm::types::double_vector4;
 	using blitzllvm::types::int32_rect_t;
 	using blitzllvm::types::matrix3x3;
 	using blitzllvm::types::matrix4x4;
