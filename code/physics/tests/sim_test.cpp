@@ -6,6 +6,7 @@
 // "sim_test --threads N --hash" runs only the pile and prints a hash of where everything ended up (for the comparison of threads).
 
 #include <algorithm>
+#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -891,7 +892,7 @@ int main(int argc, char** argv) {
 	}
 	if (hash) {
 		// The threads are those of the first simulation made.
-		std::printf("%016llx\n", (unsigned long long)pile(threads, 400));
+		std::printf("%016" PRIx64 "\n", (uint64_t)pile(threads, 400));
 		return 0;
 	}
 	CHECK(bp_version() == BP_VERSION);
