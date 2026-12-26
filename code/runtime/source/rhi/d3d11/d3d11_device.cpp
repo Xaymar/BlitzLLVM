@@ -251,7 +251,7 @@ namespace blitzllvm::runtime::gfx {
 			uint64_t vertex_second = 0; // Where the second set of texture coordinates is in it, 0 for none (see bind_vertex_buffer).
 			d3d_buffer* index_buffer = nullptr;
 			blitzllvm::runtime::rhi::cull_mode cull = blitzllvm::runtime::rhi::cull_mode::back;
-			vector4 blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
+			float32_vector4_t blend_constants = {1, 1, 1, 1}; // set_blend_constants, for the pipelines that blend with the constant.
 			bool depth_test = true;
 			bool depth_write = true;
 			blitzllvm::runtime::rhi::compare depth_compare = blitzllvm::runtime::rhi::compare::greater_equal; // set_depth_compare.
@@ -2073,8 +2073,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		std::array<uint8_t, 32> saved_push;
 		memcpy(saved_push.data(), dx.push_data.data(), sizeof(saved_push));
 
-		vector2 scale = {1.0f / float(dst_w), 1.0f / float(dst_h)};
-		vector4 mask = {-1, -1, -1, 0}; // Nothing is made see-through.
+		float32_vector2_t scale = {1.0f / float(dst_w), 1.0f / float(dst_h)};
+		float32_vector4_t mask = {-1, -1, -1, 0}; // Nothing is made see-through.
 		memcpy(dx.push_data.data(), scale.data(), sizeof(scale));
 		memcpy(dx.push_data.data() + 16, mask.data(), sizeof(mask));
 		dx.push_dirty = true;
@@ -2256,7 +2256,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.cull = mode;
 		}
 
-		void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
+		void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba) {
 			dx.blend_constants = rgba;
 		}
 
@@ -2285,7 +2285,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.stencil = state;
 		}
 
-		void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+		void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
 			if (!dx.colors[0] || !dx.colors[0]->rtv) {
 				return;
 			}
@@ -2362,7 +2362,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			c->PSSetShader(nullptr, nullptr, 0);
 			c->IASetInputLayout(nullptr);
 			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-			static const vector4 factor = {1, 1, 1, 1};
+			static const float32_vector4_t factor = {1, 1, 1, 1};
 			c->OMSetBlendState(dx.clear_blend, factor.data(), 0xFFFFFFFFu);
 			c->OMSetDepthStencilState(state, reference);
 			c->RSSetState(dx.clear_raster);
@@ -2449,7 +2449,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			}
 		}
 
-		void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
+		void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers) {
 			const d3d_image* target = image_of(image);
 			const format_info* info = info_of(target->format);
 			for (uint32_t mip = 0; mip < mips; mip++) {
@@ -2760,7 +2760,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		});
 	}
 
-	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba) {
 		calls.record([=] {
 			direct::set_blend_constants(rgba);
 		});
@@ -2806,8 +2806,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		return format::d32f_s8;
 	} // Every Direct3D 11 device has it.
 
-	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
-		vector4 color = rgba;
+	void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+		float32_vector4_t color = rgba;
 		calls.record([=] {
 			direct::clear_color(color, x, y, w, h);
 		});
@@ -2859,8 +2859,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		});
 	}
 
-	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
-		vector4 color = rgba;
+	void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers) {
+		float32_vector4_t color = rgba;
 		calls.record([=] {
 			direct::clear_image(image, color, mips, layers);
 		});

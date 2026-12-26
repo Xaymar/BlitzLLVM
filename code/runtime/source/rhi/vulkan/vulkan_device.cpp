@@ -829,8 +829,8 @@ namespace blitzllvm::runtime::gfx {
 		struct {
 			VkBool32 dither;
 			std::array<float, 5> factor;
-			vector2 limit;
-			vector3 scale;
+			float32_vector2_t limit;
+			float32_vector3_t scale;
 			VkBool32 palette;
 			float bayer_levels;
 			float multiply;
@@ -2101,7 +2101,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		vkCmdSetCullMode(gfx::vkd.cmd, mode == cull_mode::front ? VK_CULL_MODE_FRONT_BIT : (mode == cull_mode::back ? VK_CULL_MODE_BACK_BIT : VK_CULL_MODE_NONE));
 	}
 
-	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba) {
 		vkCmdSetBlendConstants(gfx::vkd.cmd, rgba.data());
 	}
 
@@ -2127,7 +2127,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		current_mask = mask & 15;
 	}
 
-	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+	void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
 		VkClearAttachment clear = {};
 		clear.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		memcpy(clear.clearValue.color.float32, rgba.data(), 4 * sizeof(float));
@@ -2263,7 +2263,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		vkCmdBlitImage(gfx::vkd.cmd, reinterpret_cast<VkImage>(src), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, reinterpret_cast<VkImage>(dst), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, blits.data(), mode == filter::linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 	}
 
-	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
+	void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers) {
 		VkClearColorValue color = {
 			{rgba[0], rgba[1], rgba[2], rgba[3]}
 		};

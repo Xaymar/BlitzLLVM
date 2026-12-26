@@ -42,7 +42,7 @@ namespace blitzllvm::runtime::rhi {
 					(*static_cast<const T*>(what))();
 				};
 			} else {
-				// A call that holds a vector4 or matrix4x4 (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
+				// A call that holds a float32_vector4_t or float32_matrix4x4_t (aligned to 16) is copied out of the tape, whose words are only aligned to 8.
 				run = [](const void* what) {
 					alignas(T) uint8_t copy[sizeof(T)];
 					memcpy(copy, what, sizeof(T));

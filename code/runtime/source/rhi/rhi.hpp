@@ -25,10 +25,10 @@
 #include "blitzllvm/types/vector.hpp"
 
 namespace blitzllvm::runtime::rhi {
+	using blitzllvm::types::float32_vector2_t;
+	using blitzllvm::types::float32_vector3_t;
+	using blitzllvm::types::float32_vector4_t;
 	using blitzllvm::types::int32_rect_t;
-	using blitzllvm::types::vector2;
-	using blitzllvm::types::vector3;
-	using blitzllvm::types::vector4;
 
 	/** What a buffer is used for, any of them together. */
 	enum buffer_usage : uint32_t {
@@ -216,8 +216,8 @@ namespace blitzllvm::runtime::rhi {
 	struct shader_constants {
 		bool dither = false;
 		std::array<float, 5> factor{};
-		vector2 limit{};
-		vector3 scale{};
+		float32_vector2_t limit{};
+		float32_vector3_t scale{};
 		bool palette = false;
 		float bayer_levels = 0;
 		float multiply = 1;
@@ -386,7 +386,7 @@ namespace blitzllvm::runtime::rhi {
 			{wrap::clamp, wrap::clamp, wrap::clamp}
 		}; // U, V, W.
 		float anisotropy = 1.0f;
-		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Red, green, blue, alpha where the address mode is border.
+		float32_vector4_t border = {0.0f, 0.0f, 0.0f, 1.0f}; // Red, green, blue, alpha where the address mode is border.
 		// lod_max 0 is the first level only.
 		float lod_bias = 0.0f;
 		float lod_min = 0.0f;
@@ -526,7 +526,7 @@ namespace blitzllvm::runtime::rhi {
 	void copy_buffer(uint64_t src, uint64_t dst, const buffer_copy* regions, uint32_t count);
 	void blit_image(uint64_t src, uint64_t dst, const image_blit* regions, uint32_t count, filter mode);
 	/** Clears the levels and layers of a colour image (in the copy_dst state) to a colour. */
-	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers);
+	void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers);
 	void copy_buffer_to_image(uint64_t buffer, uint64_t image, const buffer_image_copy* regions, uint32_t count);
 	void copy_image_to_buffer(uint64_t image, uint64_t buffer, const buffer_image_copy* regions, uint32_t count);
 
@@ -587,7 +587,7 @@ namespace blitzllvm::runtime::rhi {
 		load_op load = load_op::load;
 		bool store = true;
 		bool read_only = false; // Depth only: the pass reads it (a depth fade) and does not write.
-		vector4 clear = {0, 0, 0, 0};
+		float32_vector4_t clear = {0, 0, 0, 0};
 	};
 
 	/** A pass: the attachments it draws to, the area it covers, and the first viewport and scissor (the viewport is in pixels as floats, the scissor in whole pixels). */
@@ -595,7 +595,7 @@ namespace blitzllvm::runtime::rhi {
 	struct pass_desc {
 		std::array<pass_attachment, 4> colors;
 		pass_attachment depth;
-		vector4 viewport = {0, 0, 0, 0}; // x, y, width, height.
+		float32_vector4_t viewport = {0, 0, 0, 0}; // x, y, width, height.
 		int32_rect_t scissor = {};
 		uint32_t color_count = 0;
 		// The area of the images.
@@ -642,7 +642,7 @@ namespace blitzllvm::runtime::rhi {
 	void bind_index_buffer(uint64_t buffer); // 32-bit indices.
 	void set_cull(cull_mode mode);
 	/** The blend constant of the draws that follow, for pipelines whose blend uses blend_factor::constant or one_minus_constant. Set it after binding such a pipeline. */
-	void set_blend_constants(blitzllvm::types::vector4 const & rgba);
+	void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba);
 	void set_depth_test(bool enable);
 	void set_depth_write(bool enable);
 	/** The depth test of the 3D draws that follow: a fragment is drawn where its depth compares so with the one in the buffer (the 3D draws
@@ -662,7 +662,7 @@ namespace blitzllvm::runtime::rhi {
 	format depth_stencil_format();
 
 	/** Clears the colour attachment 0 of the pass (within the rectangle x, y, w, h) or its depth. */
-	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h);
+	void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h);
 	void clear_depth(float depth, int32_t x, int32_t y, int32_t w, int32_t h);
 	/** Clears the stencil of the depth attachment of the pass within the rectangle, if it has stencil. */
 	void clear_stencil(uint8_t value, int32_t x, int32_t y, int32_t w, int32_t h);
