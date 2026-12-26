@@ -4,6 +4,7 @@
 
 #include "shaders/cache.hpp"
 #include <atomic>
+#include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -209,7 +210,7 @@ namespace blitzllvm::runtime::shader_cache {
 
 	static std::string entry_name(std::string const & key) {
 		char name[32];
-		std::snprintf(name, sizeof(name), "%016llx.bin", static_cast<unsigned long long>(hash(key.data(), key.size())));
+		std::snprintf(name, sizeof(name), "%016" PRIx64 ".bin", uint64_t(hash(key.data(), key.size())));
 		return name;
 	}
 
