@@ -63,13 +63,13 @@ extern "C" {
 			bb_mapped_set_empty(out);
 			return 1;
 		}
-		uint8_t* data = (uint8_t*)bb_malloc(size);
+		uint8_t* data = static_cast<uint8_t*>(bb_malloc(size));
 		if (!data) {
 			return 0;
 		}
 		size_t got = 0;
 		while (got < size) {
-			DWORD want = (size - got > 0x40000000u) ? 0x40000000u : (DWORD)(size - got);
+			DWORD want = (size - got > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(size - got);
 			DWORD read = 0;
 			if (!ReadFile(file, data + got, want, &read, NULL) || (read == 0)) {
 				break;
@@ -100,11 +100,11 @@ extern "C" {
 			return 0;
 		}
 		LARGE_INTEGER length;
-		if (!GetFileSizeEx(file, &length) || (length.QuadPart < 0) || ((uint64_t)length.QuadPart > (uint64_t)SIZE_MAX)) {
+		if (!GetFileSizeEx(file, &length) || (length.QuadPart < 0) || (static_cast<uint64_t>(length.QuadPart) > static_cast<uint64_t>(SIZE_MAX))) {
 			CloseHandle(file);
 			return 0;
 		}
-		size_t size = (size_t)length.QuadPart;
+		size_t size = static_cast<size_t>(length.QuadPart);
 		int32_t done = 0;
 		if (may_map && (size >= bb_mapped_min_size())) {
 			HANDLE mapping = CreateFileMappingA(file, NULL, PAGE_READONLY, 0, 0, NULL);
@@ -116,7 +116,7 @@ extern "C" {
 				// Asks the system to read the whole file in now, in large reads, instead of one page fault at a time.
 				WIN32_MEMORY_RANGE_ENTRY range = {view, size};
 				PrefetchVirtualMemory(GetCurrentProcess(), 1, &range, 0);
-				out->data = (const uint8_t*)view;
+				out->data = static_cast<const uint8_t*>(view);
 				out->size = size;
 				out->base = view;
 				out->kind = BB_MAPPED_VIEW;
@@ -162,19 +162,19 @@ extern "C" {
 		if (file == INVALID_HANDLE_VALUE) {
 			return 0;
 		}
-		out->file = (intptr_t)file;
+		out->file = reinterpret_cast<intptr_t>(file);
 		out->size = size;
 		if ((size >= bb_mapped_min_size())) {
 			// Making the mapping as large as the file is to be sets the size of the file and takes the room on the disk, so a full disk fails
 			// here and not while the pages are written.
-			uint64_t wide = (uint64_t)size;
-			HANDLE mapping = CreateFileMappingA(file, NULL, PAGE_READWRITE, (DWORD)(wide >> 32), (DWORD)wide, NULL);
+			uint64_t wide = static_cast<uint64_t>(size);
+			HANDLE mapping = CreateFileMappingA(file, NULL, PAGE_READWRITE, static_cast<DWORD>(wide >> 32), static_cast<DWORD>(wide), NULL);
 			void* view = mapping ? MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, size) : NULL;
 			if (mapping) {
 				CloseHandle(mapping); // The view keeps the mapping alive.
 			}
 			if (view) {
-				out->data = (uint8_t*)view;
+				out->data = static_cast<uint8_t*>(view);
 				out->base = view;
 				out->kind = BB_MAPPED_VIEW;
 				return 1;
@@ -184,7 +184,7 @@ extern "C" {
 			SetFilePointerEx(file, zero, NULL, FILE_BEGIN);
 			SetEndOfFile(file);
 		}
-		out->data = (uint8_t*)bb_malloc(size ? size : 1);
+		out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
 		if (!out->data) {
 			CloseHandle(file);
 			memset(out, 0, sizeof(*out));
@@ -197,13 +197,13 @@ extern "C" {
 
 	int32_t bb_finish_write(bb_mapped_write* write) {
 		int32_t done = 0;
-		HANDLE file = (HANDLE)write->file;
+		HANDLE file = reinterpret_cast<HANDLE>(write->file);
 		if (write->kind == BB_MAPPED_VIEW) {
 			done = UnmapViewOfFile(write->base) ? 1 : 0;
 		} else if (write->kind == BB_MAPPED_HEAP) {
 			size_t put = 0;
 			while (put < write->size) {
-				DWORD want = (write->size - put > 0x40000000u) ? 0x40000000u : (DWORD)(write->size - put);
+				DWORD want = (write->size - put > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(write->size - put);
 				DWORD written = 0;
 				if (!WriteFile(file, write->data + put, want, &written, NULL) || (written == 0)) {
 					break;
@@ -225,7 +225,7 @@ extern "C" {
 	static int32_t bb_mapped_read(int32_t fd, size_t size, bb_mapped_file* out) {
 		size_t cap = size ? size : 64u * 1024u;
 		size_t got = 0;
-		uint8_t* data = (uint8_t*)bb_malloc(cap);
+		uint8_t* data = static_cast<uint8_t*>(bb_malloc(cap));
 		if (!data) {
 			return 0;
 		}
@@ -234,7 +234,7 @@ extern "C" {
 				if (size) {
 					break; // Read what the file said it has: a file that grows meanwhile is not followed.
 				}
-				uint8_t* bigger = (uint8_t*)bb_realloc(data, cap * 2);
+				uint8_t* bigger = static_cast<uint8_t*>(bb_realloc(data, cap * 2));
 				if (!bigger) {
 					bb_free(data);
 					return 0;
@@ -252,7 +252,7 @@ extern "C" {
 			if (n == 0) {
 				break;
 			}
-			got += (size_t)n;
+			got += static_cast<size_t>(n);
 		}
 		if (got == 0) {
 			bb_free(data);
@@ -276,11 +276,11 @@ extern "C" {
 			return 0;
 		}
 		struct stat info;
-		if ((fstat(fd, &info) != 0) || S_ISDIR(info.st_mode) || (info.st_size < 0) || ((uint64_t)info.st_size > (uint64_t)SIZE_MAX)) {
+		if ((fstat(fd, &info) != 0) || S_ISDIR(info.st_mode) || (info.st_size < 0) || (static_cast<uint64_t>(info.st_size) > static_cast<uint64_t>(SIZE_MAX))) {
 			close(fd);
 			return 0;
 		}
-		size_t size = S_ISREG(info.st_mode) ? (size_t)info.st_size : 0;
+		size_t size = S_ISREG(info.st_mode) ? static_cast<size_t>(info.st_size) : 0;
 		int32_t done = 0;
 		if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size())) {
 	#if defined(MAP_POPULATE)
@@ -294,7 +294,7 @@ extern "C" {
 	#if !defined(MAP_POPULATE)
 				madvise(view, size, MADV_WILLNEED);
 	#endif
-				out->data = (const uint8_t*)view;
+				out->data = static_cast<const uint8_t*>(view);
 				out->size = size;
 				out->base = view;
 				out->kind = BB_MAPPED_VIEW;
@@ -329,10 +329,10 @@ extern "C" {
 	// system writes the pages, and the program is killed by SIGBUS; with it the write goes through memory instead and fails as an error.
 	static int32_t bb_mapped_reserve(int32_t fd, size_t size) {
 	#if defined(__linux__)
-		return fallocate(fd, 0, 0, (off_t)size) == 0; // Not posix_fallocate: where the file system can't, it writes zeros, which is what we save.
+		return fallocate(fd, 0, 0, static_cast<off_t>(size)) == 0; // Not posix_fallocate: where the file system can't, it writes zeros, which is what we save.
 	#elif defined(__APPLE__)
-		fstore_t store = {F_ALLOCATEALL, F_PEOFPOSMODE, 0, (off_t)size, 0};
-		return (fcntl(fd, F_PREALLOCATE, &store) != -1) && (ftruncate(fd, (off_t)size) == 0);
+		fstore_t store = {F_ALLOCATEALL, F_PEOFPOSMODE, 0, static_cast<off_t>(size), 0};
+		return (fcntl(fd, F_PREALLOCATE, &store) != -1) && (ftruncate(fd, static_cast<off_t>(size)) == 0);
 	#else
 		(void)fd;
 		(void)size;
@@ -355,7 +355,7 @@ extern "C" {
 			if (bb_mapped_reserve(fd, size)) {
 				void* view = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 				if (view != MAP_FAILED) {
-					out->data = (uint8_t*)view;
+					out->data = static_cast<uint8_t*>(view);
 					out->base = view;
 					out->kind = BB_MAPPED_VIEW;
 					return 1;
@@ -365,7 +365,7 @@ extern "C" {
 				// Written from the start below all the same; what is left after it is cut off by bb_finish_write.
 			}
 		}
-		out->data = (uint8_t*)bb_malloc(size ? size : 1);
+		out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
 		if (!out->data) {
 			close(fd);
 			memset(out, 0, sizeof(*out));
@@ -378,13 +378,13 @@ extern "C" {
 
 	int32_t bb_finish_write(bb_mapped_write* write) {
 		int32_t done = 0;
-		int32_t fd = (int32_t)write->file;
+		int32_t fd = static_cast<int32_t>(write->file);
 		if (write->kind == BB_MAPPED_VIEW) {
 			done = (munmap(write->base, write->size) == 0) ? 1 : 0;
 		} else if (write->kind == BB_MAPPED_HEAP) {
 			size_t put = 0;
 			while (put < write->size) {
-				ssize_t n = pwrite(fd, write->data + put, write->size - put, (off_t)put);
+				ssize_t n = pwrite(fd, write->data + put, write->size - put, static_cast<off_t>(put));
 				if (n < 0) {
 					if (errno == EINTR) {
 						continue;
@@ -394,9 +394,9 @@ extern "C" {
 				if (n == 0) {
 					break;
 				}
-				put += (size_t)n;
+				put += static_cast<size_t>(n);
 			}
-			done = ((put == write->size) && (ftruncate(fd, (off_t)put) == 0)) ? 1 : 0;
+			done = ((put == write->size) && (ftruncate(fd, static_cast<off_t>(put)) == 0)) ? 1 : 0;
 			bb_free(write->base);
 		}
 		if (write->kind != BB_MAPPED_NONE) {

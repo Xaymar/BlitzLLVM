@@ -126,7 +126,7 @@ namespace blitzllvm::runtime {
 	inline uint32_t walk_stack(CONTEXT context, uintptr_t* frames) {
 		uint32_t depth = 0;
 		while (depth < STACK_FRAMES) {
-			frames[depth++] = uintptr_t(context.Rip);
+			frames[depth++] = static_cast<uintptr_t>(context.Rip);
 			DWORD64 image = 0;
 			PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry(context.Rip, &image, nullptr);
 			if (!entry) {
@@ -169,7 +169,7 @@ namespace blitzllvm::runtime {
 					if (!stacks_written) {
 						stack_header header = {
 							{'B', 'B', 'S', 'T'},
-                            1, STACK_FRAMES, uint64_t(GetModuleHandleA(nullptr))
+                            1, STACK_FRAMES, reinterpret_cast<uint64_t>(GetModuleHandleA(nullptr))
 						};
 						fwrite(&header, sizeof(header), 1, g);
 					}
@@ -180,7 +180,7 @@ namespace blitzllvm::runtime {
 			}
 			FILE* f = fopen(sample_path, "wb");
 			if (f) {
-				uintptr_t base = uintptr_t(GetModuleHandleA(nullptr));
+				uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
 				fwrite(&base, sizeof(base), 1, f);
 				fwrite(samples, sizeof(uintptr_t), count, f);
 				fclose(f);
@@ -202,7 +202,7 @@ namespace blitzllvm::runtime {
 					if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(samples[i]), &module) || (module == GetModuleHandleA(nullptr))) {
 						continue;
 					}
-					uintptr_t offset = (samples[i] - uintptr_t(module)) & ~uintptr_t(0xF);
+					uintptr_t offset = (samples[i] - reinterpret_cast<uintptr_t>(module)) & ~static_cast<uintptr_t>(0xF);
 					int32_t j = 0;
 					while ((j < used) && !((entries[j].module == module) && (entries[j].offset == offset))) {
 						j++;
@@ -218,7 +218,7 @@ namespace blitzllvm::runtime {
 				for (int32_t j = 0; j < used; j++) {
 					char name[300] = "?";
 					GetModuleFileNameA(entries[j].module, name, sizeof(name));
-					fprintf(text, "%d %s +%" PRIx64 "\n", entries[j].count, name, uint64_t(entries[j].offset));
+					fprintf(text, "%d %s +%" PRIx64 "\n", entries[j].count, name, static_cast<uint64_t>(entries[j].offset));
 				}
 				fclose(text);
 			}
@@ -226,7 +226,7 @@ namespace blitzllvm::runtime {
 		DWORD last = GetTickCount();
 		while (!sampler_stop) {
 			Sleep(1);
-			if (SuspendThread(sampled_thread) == DWORD(-1)) {
+			if (SuspendThread(sampled_thread) == static_cast<DWORD>(-1)) {
 				continue;
 			}
 			CONTEXT context = {};
@@ -237,15 +237,15 @@ namespace blitzllvm::runtime {
 					QueryPerformanceCounter(&now);
 					stack_sample& entry = stacks[count];
 					entry.frame = profile_frame;
-					entry.microseconds = uint64_t(now.QuadPart - begin.QuadPart) * 1000000 / uint64_t(frequency.QuadPart);
+					entry.microseconds = static_cast<uint64_t>(now.QuadPart - begin.QuadPart) * 1000000 / static_cast<uint64_t>(frequency.QuadPart);
 					entry.depth = walk_stack(context, entry.frames);
 				}
 	#if defined(_M_ARM64) || defined(__aarch64__)
-				samples[count++] = uintptr_t(context.Pc);
+				samples[count++] = static_cast<uintptr_t>(context.Pc);
 	#elif defined(_M_IX86) || defined(__i386__)
 				samples[count++] = uintptr_t(context.Eip);
 	#else
-				samples[count++] = uintptr_t(context.Rip);
+				samples[count++] = static_cast<uintptr_t>(context.Rip);
 	#endif
 			}
 			ResumeThread(sampled_thread);

@@ -39,7 +39,7 @@ namespace blitzllvm::runtime {
 		static int32_t section_count = 0;
 
 		static bool same_key(const char* a, const char* b) {
-			while (*a && *b && tolower((uint8_t)*a) == tolower((uint8_t)*b)) {
+			while (*a && *b && tolower(static_cast<uint8_t>(*a)) == tolower(static_cast<uint8_t>(*b))) {
 				a++;
 				b++;
 			}
@@ -82,8 +82,8 @@ namespace blitzllvm::runtime {
 		va_end(args);
 		std::string big;
 		const char* text = stack;
-		if (length >= int32_t(sizeof(stack))) {
-			big.resize(size_t(length) + 1);
+		if (length >= static_cast<int32_t>(sizeof(stack))) {
+			big.resize(static_cast<size_t>(length) + 1);
 			vsnprintf(&big[0], big.size(), format, again);
 			text = big.c_str();
 		}
@@ -92,7 +92,7 @@ namespace blitzllvm::runtime {
 			return;
 		}
 		FILE* target = profile::output_file ? profile::output_file : stderr;
-		fwrite(text, 1, size_t(length), target);
+		fwrite(text, 1, static_cast<size_t>(length), target);
 		fflush(target);
 	}
 
@@ -125,7 +125,7 @@ namespace blitzllvm::runtime {
 		}
 		if (profile::section* s = profile::find_section(key, false)) {
 			if (s->open) {
-				double ms = double(SDL_GetPerformanceCounter() - s->start) * 1000.0 / double(SDL_GetPerformanceFrequency());
+				double ms = static_cast<double>(SDL_GetPerformanceCounter() - s->start) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
 				s->frame += ms;
 				s->total += ms;
 				s->open = false;
@@ -164,12 +164,12 @@ namespace blitzllvm::runtime {
 		}
 		profile::last_number = number;
 		for (int32_t i = 0; i < PROFILE_ITEMS; i++) {
-			profile::last_values[i] = float(values[i]);
+			profile::last_values[i] = static_cast<float>(values[i]);
 		}
 	}
 
 	int32_t profile_last_frame_number() {
-		return int32_t(profile::last_number);
+		return static_cast<int32_t>(profile::last_number);
 	}
 
 	// The key of an item is its name, in any case: "frame", "RenderWorld", "RenderWorld: draws", "waiting for the GPU", ...
@@ -177,7 +177,7 @@ namespace blitzllvm::runtime {
 		for (int32_t item = 0; key && item < PROFILE_ITEMS; item++) {
 			const char* a = key;
 			const char* b = profile_item_names[item];
-			while (*a && *b && tolower((uint8_t)*a) == tolower((uint8_t)*b)) {
+			while (*a && *b && tolower(static_cast<uint8_t>(*a)) == tolower(static_cast<uint8_t>(*b))) {
 				a++;
 				b++;
 			}
@@ -188,7 +188,7 @@ namespace blitzllvm::runtime {
 		if (key) {
 			for (int32_t i = 0; i < profile::section_count; i++) {
 				if (profile::same_key(key, profile::sections[i].key)) {
-					return float(profile::sections[i].last);
+					return static_cast<float>(profile::sections[i].last);
 				}
 			}
 		}

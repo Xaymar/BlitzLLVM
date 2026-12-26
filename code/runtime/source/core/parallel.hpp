@@ -59,7 +59,7 @@ namespace blitzllvm::runtime {
 			}
 			auto each = [&](uint32_t thread) {
 				for (uint32_t part = thread; part < parts; part += count_) {
-					work(part, uint32_t(uint64_t(elements) * part / parts), uint32_t(uint64_t(elements) * (part + 1) / parts));
+					work(part, static_cast<uint32_t>(static_cast<uint64_t>(elements) * part / parts), static_cast<uint32_t>(static_cast<uint64_t>(elements) * (part + 1) / parts));
 				}
 			};
 			run(&call<decltype(each)>, &each);
