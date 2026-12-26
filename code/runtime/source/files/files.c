@@ -17,11 +17,29 @@
 // are converted to what the system wants where that is possible. Their names are the text of the program like all of its
 // strings: UTF-8, or Windows-1252 in compatibility mode (see text/cp1252.h).
 
+#include <stdint.h>
 #include "core/compatibility.h"
 #include "core/memory.h"
 #include "files/internal.h"
 #include "system/names.h"
 #include "text/cp1252.h"
+
+// Positions in files are 64 bits on every system: ftell() and fseek() take a long, which is 32 bits on Windows.
+static int64_t bb_file_tell(FILE* file) {
+#if defined(_WIN32)
+	return _ftelli64(file);
+#else
+	return (int64_t)ftello(file);
+#endif
+}
+
+static int bb_file_seek(FILE* file, int64_t offset, int whence) {
+#if defined(_WIN32)
+	return _fseeki64(file, offset, whence);
+#else
+	return fseeko(file, (off_t)offset, whence);
+#endif
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Paths
@@ -302,15 +320,15 @@ int32_t bb_eof(int32_t handle) {
 }
 
 int32_t bb_file_pos(int32_t handle) {
-	return (int32_t)ftell(bb_file(handle, "FilePos"));
+	return (int32_t)bb_file_tell(bb_file(handle, "FilePos"));
 }
 
 int32_t bb_seek_file(int32_t handle, int32_t position) {
 	FILE* file = bb_file(handle, "SeekFile");
-	if (fseek(file, position, SEEK_SET) != 0) {
+	if (bb_file_seek(file, position, SEEK_SET) != 0) {
 		return -1;
 	}
-	return (int32_t)ftell(file);
+	return (int32_t)bb_file_tell(file);
 }
 
 // Reads from a stream, returns how many bytes it managed to read.
@@ -428,11 +446,11 @@ const char* bb_read_string(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "ReadString");
 	size_t limit = 16 * 1024 * 1024;
 	if (stream->kind == BB_STREAM_FILE) {
-		long here = ftell(stream->file);
+		int64_t here = bb_file_tell(stream->file);
 		if (here >= 0) {
-			fseek(stream->file, 0, SEEK_END);
-			long end = ftell(stream->file);
-			fseek(stream->file, here, SEEK_SET);
+			bb_file_seek(stream->file, 0, SEEK_END);
+			int64_t end = bb_file_tell(stream->file);
+			bb_file_seek(stream->file, here, SEEK_SET);
 			limit = (end > here) ? (size_t)(end - here) : 0;
 		}
 	}
@@ -484,11 +502,12 @@ void bb_write_string(int32_t handle, const char* text) {
 int32_t bb_read_avail(int32_t handle) {
 	bb_stream* stream = bb_stream_get(handle, "ReadAvail");
 	if (stream->kind == BB_STREAM_FILE) {
-		long here = ftell(stream->file);
-		fseek(stream->file, 0, SEEK_END);
-		long end = ftell(stream->file);
-		fseek(stream->file, here, SEEK_SET);
-		return (int32_t)(end - here);
+		int64_t here = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, 0, SEEK_END);
+		int64_t end = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, here, SEEK_SET);
+		int64_t left = end - here;
+		return (left > INT32_MAX) ? INT32_MAX : (int32_t)left; // More than a Blitz Int holds is as much as it holds.
 	}
 	return bb_stream_available(stream);
 }
