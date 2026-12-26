@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cinttypes>
 #include <memory>
 #include <new>
 #include <stdint.h>
@@ -287,9 +288,9 @@ static size_t resident_kib() {
 	if (!f) {
 		return 0;
 	}
-	unsigned long total = 0;
-	unsigned long resident = 0;
-	if (fscanf(f, "%lu %lu", &total, &resident) != 2) {
+	uint64_t total = 0;
+	uint64_t resident = 0;
+	if (fscanf(f, "%" SCNu64 " %" SCNu64, &total, &resident) != 2) {
 		resident = 0;
 	}
 	fclose(f);
