@@ -32,3 +32,4 @@ f514e0926b463023214db70ba47e0c3c35a3be16 # Format code/lsp/ with .clang-format
 21f449e7e19f2f29447bd1d6f892e37866d8ec1e # Format code/tools/ with .clang-format
 fd0785ce6ff0862870da49d658326c870a718bb1 # Format tests/ with .clang-format
 87121f94db9347f1f3e6d2811f339232cf371ab6 # Format the remaining sources with .clang-format
+815366b5ce09f6b617fe378f09f96c2e3b5fdd3c # Indent the extern "C" blocks of the files that became C++
