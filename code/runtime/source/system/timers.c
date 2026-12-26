@@ -67,11 +67,11 @@ static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 
 }
 
 typedef struct bb_timer {
-	int used;
+	int32_t used;
 	double frequency;
 	uint64_t elapsed; // Microseconds that it ran for, before it was last paused.
 	uint64_t resumed; // When it last started running, on the clock of Microseconds.
-	int paused;
+	int32_t paused;
 	int64_t delivered; // Ticks that WaitTimer has given out.
 	int64_t announced; // Ticks that an event was made for.
 	bb_timer_wake* wake; // While it runs and SDL could make a timer for it, NULL otherwise.
