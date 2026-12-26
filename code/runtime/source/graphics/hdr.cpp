@@ -46,13 +46,13 @@ namespace bb::gfx::hdr {
 	static float meta_max = 0.0f;
 	static bool meta_dirty = true;
 
-	static bb::rhi::pipeline_layout layout;
-	static bb::rhi::pipeline pipeline;
-	static bb::rhi::binding_group set;
+	static blitzllvm::runtime::rhi::pipeline_layout layout;
+	static blitzllvm::runtime::rhi::pipeline pipeline;
+	static blitzllvm::runtime::rhi::binding_group set;
 	static uint64_t set_view = 0; // What set samples.
 	static gpu_image scrgb; // The picture in scRGB, which is what is blitted to the swapchain.
 
-	static bb::rhi::gpu_buffer dump_buffer;
+	static blitzllvm::runtime::rhi::gpu_buffer dump_buffer;
 	static uint8_t* dump_mapped = nullptr;
 	static uint32_t dump_size = 0;
 	static bool dumped = false; // The picture of this present was copied to the buffer.
@@ -254,16 +254,16 @@ namespace bb::gfx::hdr {
 	}
 
 	static void create_resources() {
-		bb::rhi::layout_desc desc; // A sampled image.
-		desc.sets[0] = bb::rhi::group_kind::texture;
+		blitzllvm::runtime::rhi::layout_desc desc; // A sampled image.
+		desc.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
 		desc.set_count = 1;
 		desc.push_size = 4 * sizeof(float); // The SDR white, the peak, the step of Dither and its shift.
-		desc.push_stages = bb::rhi::stage_fragment;
-		layout = bb::rhi::get_layout(desc);
+		desc.push_stages = blitzllvm::runtime::rhi::stage_fragment;
+		layout = blitzllvm::runtime::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
-		bb::rhi::shader fs = create_shader_source("hdr.bbs", 'f');
-		pipeline = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		blitzllvm::runtime::rhi::shader fs = create_shader_source("hdr.bbs", 'f');
+		pipeline = create_fullscreen_pipeline(vs, fs, layout, blitzllvm::runtime::rhi::format::rgba16f);
 		destroy_shader(vs);
 		destroy_shader(fs);
 		allocate_descriptor(set);
@@ -277,12 +277,12 @@ namespace bb::gfx::hdr {
 		system_levels levels = ask_system();
 		float white = effective_white(levels);
 		float peak = effective_peak(levels, white);
-		bb::rhi::hdr_metadata metadata;
+		blitzllvm::runtime::rhi::hdr_metadata metadata;
 		metadata.max_luminance = (meta_max > 0.0f) ? meta_max : peak;
 		metadata.min_luminance = meta_min;
 		metadata.max_content_light = (meta_max > 0.0f) ? meta_max : peak;
 		metadata.max_frame_average = white;
-		bb::rhi::set_hdr_metadata(s.chain, metadata);
+		blitzllvm::runtime::rhi::set_hdr_metadata(s.chain, metadata);
 	}
 } // namespace bb::gfx::hdr
 
@@ -335,7 +335,7 @@ namespace bb::gfx {
 	bool hdr_reads_directly(const gpu_image& front) {
 		// Mode 2: a buffer of more than 8 bits goes to the HDR pass as it is, instead of through the 8 bit picture of the gamma pass, so that
 		// its precision, and values above 1, are kept. The gamma tables and a palette need that 8 bit picture.
-		bool deep = (front.format == bb::rhi::format::rgba16f) || (front.format == bb::rhi::format::a2bgr10);
+		bool deep = (front.format == blitzllvm::runtime::rhi::format::rgba16f) || (front.format == blitzllvm::runtime::rhi::format::a2bgr10);
 		return (mode == 2) && deep && (surface().chain.hdr || hdr_test()) && gamma_plain();
 	}
 
@@ -358,7 +358,7 @@ namespace bb::gfx {
 		if ((scrgb.width != picture.width) || (scrgb.height != picture.height)) {
 			wait_gpu(); // The frame before may still read it.
 			destroy_image(scrgb);
-			scrgb = create_image(picture.width, picture.height, bb::rhi::image_color_target | bb::rhi::image_copy_source | bb::rhi::image_sampled, bb::rhi::format::rgba16f); // Sampled: a resized window stretches it with a draw.
+			scrgb = create_image(picture.width, picture.height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_sampled, blitzllvm::runtime::rhi::format::rgba16f); // Sampled: a resized window stretches it with a draw.
 		}
 
 		system_levels levels = ask_system();
@@ -384,12 +384,12 @@ namespace bb::gfx {
 			}
 		}
 
-		barrier(picture.image, bb::rhi::image_state::copy_src, bb::rhi::image_state::sampled);
-		barrier(scrgb.image, bb::rhi::image_state::undefined, bb::rhi::image_state::color_target);
+		barrier(picture.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::sampled);
+		barrier(scrgb.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 
-		bb::rhi::pass_desc pass;
+		blitzllvm::runtime::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(scrgb.view);
-		pass.colors[0].load = bb::rhi::load_op::dont_care;
+		pass.colors[0].load = blitzllvm::runtime::rhi::load_op::dont_care;
 		pass.color_count = 1;
 		pass.width = scrgb.width;
 		pass.height = scrgb.height;
@@ -397,29 +397,29 @@ namespace bb::gfx {
 		pass.viewport[3] = float(scrgb.height);
 		pass.scissor.w = int32_t(scrgb.width);
 		pass.scissor.h = int32_t(scrgb.height);
-		bb::rhi::begin_pass(pass);
-		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
-		bb::rhi::bind_group(layout, 0, set);
-		bb::rhi::push_constants(layout, bb::rhi::stage_fragment, 0, sizeof(push), push.data());
-		bb::rhi::draw(3, 1, 0, 0);
-		bb::rhi::end_pass();
+		blitzllvm::runtime::rhi::begin_pass(pass);
+		blitzllvm::runtime::rhi::bind_pipeline(pipeline, blitzllvm::runtime::rhi::format::undefined);
+		blitzllvm::runtime::rhi::bind_group(layout, 0, set);
+		blitzllvm::runtime::rhi::push_constants(layout, blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(push), push.data());
+		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
+		blitzllvm::runtime::rhi::end_pass();
 
-		barrier(scrgb.image, bb::rhi::image_state::color_target, bb::rhi::image_state::copy_src);
-		barrier(picture.image, bb::rhi::image_state::sampled, bb::rhi::image_state::copy_src);
+		barrier(scrgb.image, blitzllvm::runtime::rhi::image_state::color_target, blitzllvm::runtime::rhi::image_state::copy_src);
+		barrier(picture.image, blitzllvm::runtime::rhi::image_state::sampled, blitzllvm::runtime::rhi::image_state::copy_src);
 
 		if (test_path()) {
 			uint32_t size = scrgb.width * scrgb.height * 8;
 			if (size != dump_size) {
 				wait_gpu();
-				bb::rhi::destroy_buffer(dump_buffer);
-				bb::rhi::create_buffer(dump_buffer, size, bb::rhi::transfer_destination, bb::rhi::memory::mapped);
+				blitzllvm::runtime::rhi::destroy_buffer(dump_buffer);
+				blitzllvm::runtime::rhi::create_buffer(dump_buffer, size, blitzllvm::runtime::rhi::transfer_destination, blitzllvm::runtime::rhi::memory::mapped);
 				dump_mapped = static_cast<uint8_t*>(dump_buffer.mapped);
 				dump_size = size;
 			}
-			bb::rhi::buffer_image_copy copy;
+			blitzllvm::runtime::rhi::buffer_image_copy copy;
 			copy.w = scrgb.width;
 			copy.h = scrgb.height;
-			bb::rhi::copy_image_to_buffer(uint64_t(scrgb.image), uint64_t(dump_buffer.vk), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(scrgb.image), uint64_t(dump_buffer.vk), &copy, 1);
 			dumped = true;
 		}
 		return &scrgb;
@@ -451,15 +451,15 @@ namespace bb::gfx {
 	void destroy_hdr() {
 		destroy_image(scrgb);
 		if (dump_buffer) {
-			bb::rhi::destroy_buffer(dump_buffer);
+			blitzllvm::runtime::rhi::destroy_buffer(dump_buffer);
 			dump_size = 0;
 		}
 		if (pipeline) {
 			wait_gpu();
-			bb::rhi::destroy_pipeline(pipeline);
-			layout = bb::rhi::pipeline_layout();
-			pipeline = bb::rhi::pipeline();
-			set = bb::rhi::binding_group();
+			blitzllvm::runtime::rhi::destroy_pipeline(pipeline);
+			layout = blitzllvm::runtime::rhi::pipeline_layout();
+			pipeline = blitzllvm::runtime::rhi::pipeline();
+			set = blitzllvm::runtime::rhi::binding_group();
 			set_view = 0;
 		}
 		meta_dirty = true;

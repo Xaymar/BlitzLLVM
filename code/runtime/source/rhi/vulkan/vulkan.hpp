@@ -94,21 +94,21 @@ namespace bb::gfx {
 	};
 
 	/** The Vulkan layout that an image is in while it has the use. */
-	inline VkImageLayout vk_layout_of(bb::rhi::image_state usage) {
+	inline VkImageLayout vk_layout_of(blitzllvm::runtime::rhi::image_state usage) {
 		switch (usage) {
-		case bb::rhi::image_state::sampled:
+		case blitzllvm::runtime::rhi::image_state::sampled:
 			return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-		case bb::rhi::image_state::color_target:
+		case blitzllvm::runtime::rhi::image_state::color_target:
 			return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-		case bb::rhi::image_state::depth_target:
+		case blitzllvm::runtime::rhi::image_state::depth_target:
 			return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-		case bb::rhi::image_state::depth_read:
+		case blitzllvm::runtime::rhi::image_state::depth_read:
 			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
-		case bb::rhi::image_state::copy_src:
+		case blitzllvm::runtime::rhi::image_state::copy_src:
 			return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-		case bb::rhi::image_state::copy_dst:
+		case blitzllvm::runtime::rhi::image_state::copy_dst:
 			return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-		case bb::rhi::image_state::present:
+		case blitzllvm::runtime::rhi::image_state::present:
 			return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 		default:
 			return VK_IMAGE_LAYOUT_UNDEFINED;
@@ -125,61 +125,62 @@ namespace bb::gfx {
 	bool is_out_of_memory(VkResult result);
 	/** The memory of an image: video memory, or system memory when an image_spill_scope allows it and video memory is full. */
 	VkResult create_image_memory(const VkImageCreateInfo& info, VkImage& image, VmaAllocation& allocation);
-	VkFormat vk_format(bb::rhi::format format);
-	bb::rhi::format rhi_format(VkFormat format);
+	VkFormat vk_format(blitzllvm::runtime::rhi::format format);
+	blitzllvm::runtime::rhi::format rhi_format(VkFormat format);
 
-	inline VkShaderModule vk_shader(bb::rhi::shader shader) {
+	inline VkShaderModule vk_shader(blitzllvm::runtime::rhi::shader shader) {
 		return VkShaderModule(shader.id);
 	}
 
 	/** Makes the pipeline of a description: the one translation to Vulkan state, see rhi/rhi.hpp. */
-	VkPipeline build_pipeline(const bb::rhi::pipeline_desc& desc);
+	VkPipeline build_pipeline(const blitzllvm::runtime::rhi::pipeline_desc& desc);
 	/** The pipeline to draw to an image of that format, built the first time. */
-	VkPipeline vk_pipeline(bb::rhi::pipeline pipeline, bb::rhi::format format);
+	VkPipeline vk_pipeline(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::format format);
 	/** Video memory (device local heaps) in use and available to this program, in bytes, as the allocator and driver budget say. */
 	void video_memory_budget(uint64_t& used, uint64_t& total);
 	void create_device(VkSurfaceKHR present_to);
 	/** The same with the Vulkan types, for what still has them (the recipe of an image). */
 	gpu_image create_image_vk(uint32_t width, uint32_t height, VkImageUsageFlags usage, VkFormat format, VkImageAspectFlags aspect, const VkComponentMapping* components, uint32_t mips, uint32_t layers, uint32_t samples);
 
-	inline VkDescriptorSet vk_set(bb::rhi::binding_group g) {
+	inline VkDescriptorSet vk_set(blitzllvm::runtime::rhi::binding_group g) {
 		return VkDescriptorSet(g.id);
 	}
 
-	inline bb::rhi::binding_group make_group(VkDescriptorSet s) {
-		return bb::rhi::binding_group{uint64_t(s)};
+	inline blitzllvm::runtime::rhi::binding_group make_group(VkDescriptorSet s) {
+		return blitzllvm::runtime::rhi::binding_group{uint64_t(s)};
 	}
 
-	inline VkPipelineLayout vk_layout(bb::rhi::pipeline_layout layout) {
+	inline VkPipelineLayout vk_layout(blitzllvm::runtime::rhi::pipeline_layout layout) {
 		return VkPipelineLayout(layout.id);
 	}
 
 	/** The set layout that a kind of group has on Vulkan. */
-	VkDescriptorSetLayout vk_set_layout(bb::rhi::group_kind kind);
+	VkDescriptorSetLayout vk_set_layout(blitzllvm::runtime::rhi::group_kind kind);
 
-	inline void allocate_group(VkDescriptorSetAllocateInfo const & alloc, bb::rhi::binding_group& group, const char* what) {
+	inline void allocate_group(VkDescriptorSetAllocateInfo const & alloc, blitzllvm::runtime::rhi::binding_group& group, const char* what) {
 		VkDescriptorSet set;
 		check(vkAllocateDescriptorSets(vkd.device, &alloc, &set), what);
 		group = make_group(set);
 	}
 
-	inline VkSampler vk_sampler(bb::rhi::sampler s) {
+	inline VkSampler vk_sampler(blitzllvm::runtime::rhi::sampler s) {
 		return VkSampler(s.id);
 	}
 } // namespace bb::gfx
 
 // The calls of rhi/backend.inc as this backend defines them.
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments) result name parameters;
 #define BB_GFX_CALL(result, name, parameters, arguments)
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan
 
 namespace bb::gfx::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) result name parameters;
+#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

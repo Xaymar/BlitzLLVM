@@ -45,23 +45,23 @@ namespace bb::gfx::gamma {
 	static palette_search palette_tree; // Finds the nearest color of the palette; palette_prepare builds it.
 	static bool palette_dirty = true; // The palette changed since palette_prepare looked at it.
 	static vector3 palette_steps; // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
-	static bb::rhi::pipeline_layout palette_layout;
-	static bb::rhi::pipeline palette_pipeline;
+	static blitzllvm::runtime::rhi::pipeline_layout palette_layout;
+	static blitzllvm::runtime::rhi::pipeline palette_pipeline;
 	static gpu_image palette_lookup;
-	static bb::rhi::binding_group palette_set;
+	static blitzllvm::runtime::rhi::binding_group palette_set;
 
-	static bb::rhi::pipeline_layout layout;
-	static bb::rhi::pipeline pipeline;
-	static bb::rhi::pipeline pipeline_float; // The same for a picture in 16 bit floating point, for a window in HDR.
+	static blitzllvm::runtime::rhi::pipeline_layout layout;
+	static blitzllvm::runtime::rhi::pipeline pipeline;
+	static blitzllvm::runtime::rhi::pipeline pipeline_float; // The same for a picture in 16 bit floating point, for a window in HDR.
 	static bool noise_uploaded = false; // Whether the first row of the table says that the noise is on.
-	static bb::rhi::gpu_buffer table_buffer;
+	static blitzllvm::runtime::rhi::gpu_buffer table_buffer;
 	static float* table_mapped = nullptr;
-	static bb::rhi::binding_group table_set;
-	static bb::rhi::binding_group front_set;
+	static blitzllvm::runtime::rhi::binding_group table_set;
+	static blitzllvm::runtime::rhi::binding_group front_set;
 	static uint64_t front_view = 0; // What front_set samples.
 	static gpu_image shown; // The front buffer through the tables.
 
-	static bb::rhi::gpu_buffer dump_buffer;
+	static blitzllvm::runtime::rhi::gpu_buffer dump_buffer;
 	static uint8_t* dump_mapped = nullptr;
 	static uint32_t dump_size = 0;
 
@@ -206,45 +206,45 @@ namespace bb::gfx::gamma {
 
 	// The pipeline for a depth of 8: the same inputs as the other one, and the lookup texture of the palette as a third set.
 	static void create_palette_resources() {
-		bb::rhi::layout_desc desc;
-		desc.sets[0] = bb::rhi::group_kind::texture;
-		desc.sets[1] = bb::rhi::group_kind::scene;
-		desc.sets[2] = bb::rhi::group_kind::texture;
+		blitzllvm::runtime::rhi::layout_desc desc;
+		desc.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
+		desc.sets[1] = blitzllvm::runtime::rhi::group_kind::scene;
+		desc.sets[2] = blitzllvm::runtime::rhi::group_kind::texture;
 		desc.set_count = 3;
 		desc.push_size = 5 * sizeof(float); // The noise, and the Bayer pattern.
-		desc.push_stages = bb::rhi::stage_fragment;
-		palette_layout = bb::rhi::get_layout(desc);
+		desc.push_stages = blitzllvm::runtime::rhi::stage_fragment;
+		palette_layout = blitzllvm::runtime::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
-		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f', "#define BB_PALETTE 1\n");
-		palette_pipeline = create_fullscreen_pipeline(vs, fs, palette_layout, bb::rhi::format::rgba8);
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		blitzllvm::runtime::rhi::shader fs = create_shader_source("gamma.bbs", 'f', "#define BB_PALETTE 1\n");
+		palette_pipeline = create_fullscreen_pipeline(vs, fs, palette_layout, blitzllvm::runtime::rhi::format::rgba8);
 		destroy_shader(vs);
 		destroy_shader(fs);
 	}
 
 	static void create_resources() {
-		bb::rhi::layout_desc desc; // A sampled image, and a uniform buffer.
-		desc.sets[0] = bb::rhi::group_kind::texture;
-		desc.sets[1] = bb::rhi::group_kind::scene;
+		blitzllvm::runtime::rhi::layout_desc desc; // A sampled image, and a uniform buffer.
+		desc.sets[0] = blitzllvm::runtime::rhi::group_kind::texture;
+		desc.sets[1] = blitzllvm::runtime::rhi::group_kind::scene;
 		desc.set_count = 2;
 		desc.push_size = 5 * sizeof(float); // Where the noise is this frame, and the Bayer pattern.
-		desc.push_stages = bb::rhi::stage_fragment;
-		layout = bb::rhi::get_layout(desc);
+		desc.push_stages = blitzllvm::runtime::rhi::stage_fragment;
+		layout = blitzllvm::runtime::rhi::get_layout(desc);
 
-		bb::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
-		bb::rhi::shader fs = create_shader_source("gamma.bbs", 'f');
-		pipeline = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba8);
-		pipeline_float = create_fullscreen_pipeline(vs, fs, layout, bb::rhi::format::rgba16f);
+		blitzllvm::runtime::rhi::shader vs = create_shader_source("fullscreen.bbs", 'v');
+		blitzllvm::runtime::rhi::shader fs = create_shader_source("gamma.bbs", 'f');
+		pipeline = create_fullscreen_pipeline(vs, fs, layout, blitzllvm::runtime::rhi::format::rgba8);
+		pipeline_float = create_fullscreen_pipeline(vs, fs, layout, blitzllvm::runtime::rhi::format::rgba16f);
 		destroy_shader(vs);
 		destroy_shader(fs);
 
 		void* mapped;
-		bb::rhi::create_buffer(table_buffer, 256 * 4 * sizeof(float), bb::rhi::uniform_data, bb::rhi::memory::mapped);
+		blitzllvm::runtime::rhi::create_buffer(table_buffer, 256 * 4 * sizeof(float), blitzllvm::runtime::rhi::uniform_data, blitzllvm::runtime::rhi::memory::mapped);
 		mapped = table_buffer.mapped;
 		table_mapped = static_cast<float*>(mapped);
 
-		table_set = bb::rhi::create_group(bb::rhi::group_kind::scene);
-		bb::rhi::set_group_buffer(table_set, 0, uint64_t(table_buffer.vk), 0, true);
+		table_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::scene);
+		blitzllvm::runtime::rhi::set_group_buffer(table_set, 0, uint64_t(table_buffer.vk), 0, true);
 
 		allocate_descriptor(front_set);
 	}
@@ -364,7 +364,7 @@ namespace bb::gfx {
 		// A window in HDR gets the picture of the tables in 16 bit floating point instead of 8 bits: it is shown with that precision, and there is
 		// no rounding to 8 bits that Dither would have to hide, so only the end of an 8 bit window rounds and dithers. A palette is 8 bits.
 		bool floating = (surface().chain.hdr || hdr_test()) && !palettized && !dump_path();
-		if (identity && ((dither == 0) || floating) && !dump_path() && (front.format == bb::rhi::format::rgba8) && !palettized) {
+		if (identity && ((dither == 0) || floating) && !dump_path() && (front.format == blitzllvm::runtime::rhi::format::rgba8) && !palettized) {
 			return &front;
 		}
 		if (!pipeline) {
@@ -396,19 +396,19 @@ namespace bb::gfx {
 			write_descriptor(front_set, front.view, g.sampler);
 			front_view = front.view;
 		}
-		bb::rhi::format target = floating ? bb::rhi::format::rgba16f : bb::rhi::format::rgba8;
+		blitzllvm::runtime::rhi::format target = floating ? blitzllvm::runtime::rhi::format::rgba16f : blitzllvm::runtime::rhi::format::rgba8;
 		if ((shown.width != front.width) || (shown.height != front.height) || (shown.format != target)) {
 			wait_gpu(); // The frame before may still read it.
 			destroy_image(shown);
-			shown = create_image(front.width, front.height, bb::rhi::image_color_target | bb::rhi::image_copy_source | bb::rhi::image_sampled, target); // The HDR pass samples it.
+			shown = create_image(front.width, front.height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_sampled, target); // The HDR pass samples it.
 		}
 
-		barrier(front.image, bb::rhi::image_state::copy_src, bb::rhi::image_state::sampled);
-		barrier(shown.image, bb::rhi::image_state::undefined, bb::rhi::image_state::color_target);
+		barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::sampled);
+		barrier(shown.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 
-		bb::rhi::pass_desc pass;
+		blitzllvm::runtime::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(shown.view);
-		pass.colors[0].load = bb::rhi::load_op::dont_care;
+		pass.colors[0].load = blitzllvm::runtime::rhi::load_op::dont_care;
 		pass.color_count = 1;
 		pass.width = shown.width;
 		pass.height = shown.height;
@@ -416,41 +416,41 @@ namespace bb::gfx {
 		pass.viewport[3] = float(shown.height);
 		pass.scissor.w = int32_t(shown.width);
 		pass.scissor.h = int32_t(shown.height);
-		bb::rhi::begin_pass(pass);
-		bb::rhi::pipeline_layout used = palettized ? palette_layout : layout;
-		bb::rhi::bind_pipeline(palettized ? palette_pipeline : (floating ? pipeline_float : pipeline), bb::rhi::format::undefined);
+		blitzllvm::runtime::rhi::begin_pass(pass);
+		blitzllvm::runtime::rhi::pipeline_layout used = palettized ? palette_layout : layout;
+		blitzllvm::runtime::rhi::bind_pipeline(palettized ? palette_pipeline : (floating ? pipeline_float : pipeline), blitzllvm::runtime::rhi::format::undefined);
 		uint32_t offset = 0;
-		bb::rhi::bind_group(used, 0, front_set);
-		bb::rhi::bind_group_at(used, 1, table_set, offset);
+		blitzllvm::runtime::rhi::bind_group(used, 0, front_set);
+		blitzllvm::runtime::rhi::bind_group_at(used, 1, table_set, offset);
 		if (palettized) {
-			bb::rhi::bind_group(used, 2, palette_set);
+			blitzllvm::runtime::rhi::bind_group(used, 2, palette_set);
 		}
 		// The noise moves every frame (and repeats after 64): the same offset is added to x and y. It stays with DitherTemporal 0.
 		float push[5] = {dither_shift(), 0, 0, 0, float(bayer)}; // Then the steps and levels of the Bayer pattern.
 		dither_steps(push + 1);
 		presented++;
-		bb::rhi::push_constants(used, bb::rhi::stage_fragment, 0, sizeof(push), push);
-		bb::rhi::draw(3, 1, 0, 0);
-		bb::rhi::end_pass();
+		blitzllvm::runtime::rhi::push_constants(used, blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(push), push);
+		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
+		blitzllvm::runtime::rhi::end_pass();
 
-		barrier(shown.image, bb::rhi::image_state::color_target, bb::rhi::image_state::copy_src);
-		barrier(front.image, bb::rhi::image_state::sampled, bb::rhi::image_state::copy_src);
+		barrier(shown.image, blitzllvm::runtime::rhi::image_state::color_target, blitzllvm::runtime::rhi::image_state::copy_src);
+		barrier(front.image, blitzllvm::runtime::rhi::image_state::sampled, blitzllvm::runtime::rhi::image_state::copy_src);
 
 		if (dump_path()) {
 			uint32_t size = shown.width * shown.height * 4;
 			if (size != dump_size) {
 				wait_gpu();
-				bb::rhi::destroy_buffer(dump_buffer);
+				blitzllvm::runtime::rhi::destroy_buffer(dump_buffer);
 				void* mapped;
-				bb::rhi::create_buffer(dump_buffer, size, bb::rhi::transfer_destination, bb::rhi::memory::mapped);
+				blitzllvm::runtime::rhi::create_buffer(dump_buffer, size, blitzllvm::runtime::rhi::transfer_destination, blitzllvm::runtime::rhi::memory::mapped);
 				mapped = dump_buffer.mapped;
 				dump_mapped = static_cast<uint8_t*>(mapped);
 				dump_size = size;
 			}
-			bb::rhi::buffer_image_copy copy;
+			blitzllvm::runtime::rhi::buffer_image_copy copy;
 			copy.w = shown.width;
 			copy.h = shown.height;
-			bb::rhi::copy_image_to_buffer(uint64_t(shown.image), uint64_t(dump_buffer.vk), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(shown.image), uint64_t(dump_buffer.vk), &copy, 1);
 		}
 		return &shown;
 	}
@@ -478,7 +478,7 @@ namespace bb::gfx {
 	void destroy_gamma() {
 		destroy_image(shown);
 		if (dump_buffer) {
-			bb::rhi::destroy_buffer(dump_buffer);
+			blitzllvm::runtime::rhi::destroy_buffer(dump_buffer);
 			dump_size = 0;
 		}
 		if (palette_lookup.image) {
@@ -488,19 +488,19 @@ namespace bb::gfx {
 		}
 		if (palette_pipeline) {
 			wait_gpu();
-			bb::rhi::destroy_pipeline(palette_pipeline);
-			palette_layout = bb::rhi::pipeline_layout();
-			palette_pipeline = bb::rhi::pipeline();
-			palette_set = bb::rhi::binding_group();
+			blitzllvm::runtime::rhi::destroy_pipeline(palette_pipeline);
+			palette_layout = blitzllvm::runtime::rhi::pipeline_layout();
+			palette_pipeline = blitzllvm::runtime::rhi::pipeline();
+			palette_set = blitzllvm::runtime::rhi::binding_group();
 			palette_changed = true;
 		}
 		if (pipeline) {
-			bb::rhi::destroy_pipeline(pipeline);
-			bb::rhi::destroy_pipeline(pipeline_float);
-			pipeline_float = bb::rhi::pipeline();
-			layout = bb::rhi::pipeline_layout();
-			bb::rhi::destroy_buffer(table_buffer);
-			pipeline = bb::rhi::pipeline();
+			blitzllvm::runtime::rhi::destroy_pipeline(pipeline);
+			blitzllvm::runtime::rhi::destroy_pipeline(pipeline_float);
+			pipeline_float = blitzllvm::runtime::rhi::pipeline();
+			layout = blitzllvm::runtime::rhi::pipeline_layout();
+			blitzllvm::runtime::rhi::destroy_buffer(table_buffer);
+			pipeline = blitzllvm::runtime::rhi::pipeline();
 			front_view = 0;
 			changed = true;
 		}

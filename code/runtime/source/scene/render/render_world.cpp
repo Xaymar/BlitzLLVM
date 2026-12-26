@@ -1064,7 +1064,7 @@ namespace bb::gfx {
 			return;
 		}
 		// A camera with stencil draws with a depth buffer that has it (made again with it the first time, before anything of this camera is recorded).
-		if (cam.cam->cam_stencil && !bb::rhi::is_depth(target.image->format)) {
+		if (cam.cam->cam_stencil && !blitzllvm::runtime::rhi::is_depth(target.image->format)) {
 			want_stencil_depth(target_width(target), target_height(target));
 		}
 
@@ -1778,7 +1778,7 @@ extern "C" {
 				bb_runtime_error("PreloadShader: the shader does not exist.");
 				return;
 			}
-			if (!bb::rhi::has_device()) {
+			if (!blitzllvm::runtime::rhi::has_device()) {
 				return;
 			}
 			std::string log;
@@ -1789,7 +1789,7 @@ extern "C" {
 			}
 			return;
 		}
-		if (!bb::rhi::has_device()) {
+		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
 		bb::gfx::preload_pipelines_3d(every);
@@ -2146,7 +2146,7 @@ extern "C" {
 
 	// The scene lets go of a surface: its GPU buffers go with it.
 	void bb_release_surface_gpu(void* gpu) {
-		if (gpu && bb::rhi::has_device()) {
+		if (gpu && blitzllvm::runtime::rhi::has_device()) {
 			release_surface_gpu(static_cast<surface_gpu*>(gpu));
 		}
 	}

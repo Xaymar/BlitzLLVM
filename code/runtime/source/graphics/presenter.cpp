@@ -43,7 +43,7 @@ using namespace bb::gfx;
 namespace bb::gfx {
 	struct presenter {
 		surface_state* s = nullptr;
-		bb::rhi::window_presenter wp; // What the thread shows pictures with: its own recording, fence, semaphores and queue (the backend's).
+		blitzllvm::runtime::rhi::window_presenter wp; // What the thread shows pictures with: its own recording, fence, semaphores and queue (the backend's).
 		uint64_t period_ns = 16666667; // One refresh of the display, for pacing without present_wait.
 		uint64_t limit_deadline_ns = 0; // SetGraphicsRefreshRate: when the next picture may go out, by SDL_GetTicksNS.
 		uint64_t next_show_ns = 0; // When the next picture may be shown, by SDL_GetTicksNS.
@@ -85,11 +85,11 @@ namespace bb::gfx {
 		// GPU. False when the thread was asked to quit, or the wait failed (the device is lost).
 		static bool wait_for_drawing(presenter& p, uint64_t number) {
 			for (;;) {
-				bb::rhi::wait_status status = bb::rhi::wait_timeline(p.wp, number, 100000000ull); // A tenth of a second at a time, to notice quit.
-				if (status == bb::rhi::wait_status::reached) {
+				blitzllvm::runtime::rhi::wait_status status = blitzllvm::runtime::rhi::wait_timeline(p.wp, number, 100000000ull); // A tenth of a second at a time, to notice quit.
+				if (status == blitzllvm::runtime::rhi::wait_status::reached) {
 					return true;
 				}
-				if (status != bb::rhi::wait_status::timeout) {
+				if (status != blitzllvm::runtime::rhi::wait_status::timeout) {
 					return false;
 				}
 				SDL_LockMutex(p.mutex);
@@ -107,13 +107,13 @@ namespace bb::gfx {
 		// (minimized) gets none.
 		static void remake_swapchain(presenter& p, surface_state& s) {
 			if (s.chain.handle) {
-				bb::rhi::wait_presenter_idle(p.wp);
-				bb::rhi::destroy_swapchain(s.chain);
+				blitzllvm::runtime::rhi::wait_presenter_idle(p.wp);
+				blitzllvm::runtime::rhi::destroy_swapchain(s.chain);
 			}
 			int w = 0;
 			int h = 0;
 			SDL_GetWindowSizeInPixels(s.window, &w, &h);
-			bb::rhi::swapchain_desc desc;
+			blitzllvm::runtime::rhi::swapchain_desc desc;
 			desc.surface = uint64_t(s.surface);
 			desc.width = uint32_t(w > 0 ? w : 0);
 			desc.height = uint32_t(h > 0 ? h : 0);
@@ -121,7 +121,7 @@ namespace bb::gfx {
 			desc.own_thread = true;
 			desc.device = p.wp.device;
 			desc.physical = p.wp.physical;
-			bb::rhi::create_swapchain(s.chain, desc);
+			blitzllvm::runtime::rhi::create_swapchain(s.chain, desc);
 		}
 
 		static void ask_for_swapchain(presenter& p) {
@@ -213,12 +213,12 @@ namespace bb::gfx {
 				} else {
 					p.limit_deadline_ns = 0;
 				}
-				bb::rhi::show_result shown = bb::rhi::show_picture(p.wp, p.s->chain, frame, frame_w, frame_h);
-				if (shown.stage == bb::rhi::show_result::stage::acquire_failed) {
+				blitzllvm::runtime::rhi::show_result shown = blitzllvm::runtime::rhi::show_picture(p.wp, p.s->chain, frame, frame_w, frame_h);
+				if (shown.stage == blitzllvm::runtime::rhi::show_result::stage::acquire_failed) {
 					ask_for_swapchain(p);
 					continue;
 				}
-				bool submitted = (shown.stage == bb::rhi::show_result::stage::submitted);
+				bool submitted = (shown.stage == blitzllvm::runtime::rhi::show_result::stage::submitted);
 				if (submitted) {
 					// The size it went out at, at once: the thread of the window system may wait for it, and the display may only take the
 					// picture once that thread is done with the message it waits in.
@@ -231,8 +231,8 @@ namespace bb::gfx {
 					SDL_UnlockMutex(p.mutex);
 					// Pacing, outside of every lock: the next picture goes out one refresh after this one was shown. With present_wait, that
 					// is when the display has it; without, when the timer says the display should. A handover that waits returns after this.
-					bool ok = (shown.presented == bb::rhi::present_status::ok) || (shown.presented == bb::rhi::present_status::suboptimal);
-					if (!(ok && bb::rhi::wait_present(p.wp, p.s->chain, 1000000000ull))) { // A second: a hidden window may never show it.
+					bool ok = (shown.presented == blitzllvm::runtime::rhi::present_status::ok) || (shown.presented == blitzllvm::runtime::rhi::present_status::suboptimal);
+					if (!(ok && blitzllvm::runtime::rhi::wait_present(p.wp, p.s->chain, 1000000000ull))) { // A second: a hidden window may never show it.
 						uint64_t now = SDL_GetTicksNS();
 						if (p.next_show_ns > now) {
 							SDL_DelayNS(p.next_show_ns - now);
@@ -248,7 +248,7 @@ namespace bb::gfx {
 					p.shows += fresh ? 1 : 0;
 					p.presented = number;
 				}
-				if ((shown.presented == bb::rhi::present_status::out_of_date) || (shown.presented == bb::rhi::present_status::suboptimal)) {
+				if ((shown.presented == blitzllvm::runtime::rhi::present_status::out_of_date) || (shown.presented == blitzllvm::runtime::rhi::present_status::suboptimal)) {
 					p.needs_swapchain = true;
 					p.dirty = true; // Shown again at the new size.
 				}
@@ -339,7 +339,7 @@ namespace bb::gfx {
 	} // namespace presentation
 
 	bool start_presenter(surface_state& s) {
-		if (s.show || !s.window || g.headless || !bb::rhi::has_device()) {
+		if (s.show || !s.window || g.headless || !blitzllvm::runtime::rhi::has_device()) {
 			return false;
 		}
 		static uint32_t presenters_made = 0;
@@ -358,7 +358,7 @@ namespace bb::gfx {
 			p->frames[i] = make_internal_target(int(p->frame_w), int(p->frame_h));
 			p->frame_images[i] = uint64_t(image_of(p->frames[i])->image.image);
 		}
-		bb::rhi::create_window_presenter(p->wp, queue_index);
+		blitzllvm::runtime::rhi::create_window_presenter(p->wp, queue_index);
 		p->mutex = SDL_CreateMutex();
 		p->cond = SDL_CreateCondition();
 		s.show = p;
@@ -390,7 +390,7 @@ namespace bb::gfx {
 		for (int frame : p->frames) {
 			free_internal_image(frame);
 		}
-		bb::rhi::destroy_window_presenter(p->wp);
+		blitzllvm::runtime::rhi::destroy_window_presenter(p->wp);
 		SDL_DestroyCondition(p->cond);
 		SDL_DestroyMutex(p->mutex);
 		delete p;

@@ -120,7 +120,7 @@ namespace bb::gfx {
 		// nothing is ever drawn with it (issue #1257). Mistakes of the compiler only show where there is a device.
 		static int32_t make_shader(const char* what, std::string name, std::string code, const char* defines) {
 			const bool headless = g.created && g.headless;
-			if (!headless && !bb::rhi::has_device()) {
+			if (!headless && !blitzllvm::runtime::rhi::has_device()) {
 				char message[128];
 				snprintf(message, sizeof(message), "%s: Graphics3D has to come first, the shader is compiled for the device.", what);
 				bb_runtime_error(message);

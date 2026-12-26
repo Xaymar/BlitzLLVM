@@ -29,7 +29,7 @@ namespace bb::gfx {
 		uint8_t* pixels = nullptr;
 		bool changed = false;
 		int bank = 0; // The bank that LockedPixels made, which has the pixels the way BlitzPlus has them.
-		bb::rhi::format format = bb::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
+		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
 	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics/buffer_objects.cpp).
@@ -65,32 +65,32 @@ namespace bb::gfx {
 
 	/** The bytes a pixel of the format takes in memory when it is read or written natively: 4, 8 for R16G16B16A16 (half precision floats), and what the
 		formats of CreateTexture with a format take (1 for R8 up to 16 for RGBA32F). */
-	uint32_t pixel_bytes(bb::rhi::format format);
+	uint32_t pixel_bytes(blitzllvm::runtime::rhi::format format);
 	/** The formats that only CreateTexture with a format makes: fewer than four channels, or floats of 32 bits. Their pixels go through texel_to_float4 and float4_to_texel. */
-	bool is_ex_format(bb::rhi::format format);
+	bool is_ex_format(blitzllvm::runtime::rhi::format format);
 	/** Whether the channels of the format are floats (half or full precision), which are not limited to 0 to 1. */
-	bool is_float_format(bb::rhi::format format);
+	bool is_float_format(blitzllvm::runtime::rhi::format format);
 
 	/** Whether pipelines are made for targets of the format itself: the buffers of Graphics (deeper or packed ones are only made for the format of the
 		buffers that are open) and the formats of CreateTexture with a format. Any other target (RGBA8 stored as sRGB) is drawn with the pipelines of RGBA8. */
-	inline bool has_own_pipelines(bb::rhi::format format) {
+	inline bool has_own_pipelines(blitzllvm::runtime::rhi::format format) {
 		// D32F: the 3D pipelines of a camera that draws only the depth (SetCameraDepthBuffer without SetCameraBuffer), without colour attachments.
-		return is_ex_format(format) || (format == bb::rhi::format::rgba16f) || (format == bb::rhi::format::a2bgr10) || (format == bb::rhi::format::d32f);
+		return is_ex_format(format) || (format == blitzllvm::runtime::rhi::format::rgba16f) || (format == blitzllvm::runtime::rhi::format::a2bgr10) || (format == blitzllvm::runtime::rhi::format::d32f);
 	}
 
 	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
-	void texel_to_float4(bb::rhi::format format, const uint8_t* texel, float (&rgba)[4]);
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float (&rgba)[4]);
 	/** The other way around: channels of 0 to 1 are limited to that and rounded, floats are stored as they are (half floats rounded to the nearest). */
-	void float4_to_texel(bb::rhi::format format, const float (&rgba)[4], uint8_t* texel);
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const float (&rgba)[4], uint8_t* texel);
 
 	/** How a buffer of 16, 15 or 12 bits keeps a pixel: the first bit and the number of bits of red, green, blue and alpha (0 bits is no alpha). Null for any other format. */
 	struct packed_layout {
-		bb::rhi::format format;
+		blitzllvm::runtime::rhi::format format;
 		uint8_t shift[4];
 		uint8_t bits[4];
 	};
 
-	const packed_layout* packed_layout_of(bb::rhi::format format);
+	const packed_layout* packed_layout_of(blitzllvm::runtime::rhi::format format);
 	/** Reads pixels as RGBA8, or with native set as the image has them (R, G, B, A in the order of its format). */
 	uint8_t* read_pixels(gpu_image& img, int x, int y, int w, int h, bool native = false, uint32_t layer = 0, uint32_t level = 0);
 	/** With remember the pixels also go into the recipe of the image, to be there after a lost device; what is rewritten every frame (a movie) does not need that. */

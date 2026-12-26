@@ -104,23 +104,23 @@ namespace bb::gfx::recovery {
 	// Everything of the state that Vulkan made, after the device and its objects are gone. What the program set (the window, the
 	// buffers' size, drawing state, input) stays.
 	static void reset_device_state() {
-		bb::rhi::forget_device(); // The handles of the device, the instance and the surface, and the layouts and pipelines that hang from it.
+		blitzllvm::runtime::rhi::forget_device(); // The handles of the device, the instance and the surface, and the layouts and pipelines that hang from it.
 		surface().chain = {};
 		surface().acquired = 0;
 
-		g.layout = bb::rhi::pipeline_layout();
-		g.triangles = bb::rhi::pipeline();
-		g.lines = bb::rhi::pipeline();
-		bb::rhi::forget_samplers(); // The samplers went with the device.
-		bb::rhi::forget_layouts();
-		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = bb::rhi::sampler();
-		g.sampler_point_repeat = g.sampler_point_clamp = g.sampler_point_repeat_mips = g.sampler_point_clamp_mips = bb::rhi::sampler();
+		g.layout = blitzllvm::runtime::rhi::pipeline_layout();
+		g.triangles = blitzllvm::runtime::rhi::pipeline();
+		g.lines = blitzllvm::runtime::rhi::pipeline();
+		blitzllvm::runtime::rhi::forget_samplers(); // The samplers went with the device.
+		blitzllvm::runtime::rhi::forget_layouts();
+		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = blitzllvm::runtime::rhi::sampler();
+		g.sampler_point_repeat = g.sampler_point_clamp = g.sampler_point_repeat_mips = g.sampler_point_clamp_mips = blitzllvm::runtime::rhi::sampler();
 		for (int i = 0; i < TEXTURES; i++) {
 			g.textures[i] = gpu_image();
-			g.sets[i] = bb::rhi::binding_group();
+			g.sets[i] = blitzllvm::runtime::rhi::binding_group();
 		}
 
-		g.vertex_buffer = g.vertex_buffer_alt = g.vertex_buffer_alt2 = bb::rhi::gpu_buffer();
+		g.vertex_buffer = g.vertex_buffer_alt = g.vertex_buffer_alt2 = blitzllvm::runtime::rhi::gpu_buffer();
 		g.vertices = g.vertices_alt = g.vertices_alt2 = nullptr;
 		g.vertex_count = 0;
 		g.front_touched = false;
@@ -128,32 +128,32 @@ namespace bb::gfx::recovery {
 		g.buffers[0] = gpu_image();
 		g.buffers[1] = gpu_image();
 
-		g.scene_set = bb::rhi::binding_group();
-		g.layout3d = bb::rhi::pipeline_layout();
-		g.entity_set = bb::rhi::binding_group();
-		g.entity_buffer = bb::rhi::gpu_buffer();
+		g.scene_set = blitzllvm::runtime::rhi::binding_group();
+		g.layout3d = blitzllvm::runtime::rhi::pipeline_layout();
+		g.entity_set = blitzllvm::runtime::rhi::binding_group();
+		g.entity_buffer = blitzllvm::runtime::rhi::gpu_buffer();
 		g.entity_capacity = 0;
-		g.layer_buffer = bb::rhi::gpu_buffer();
+		g.layer_buffer = blitzllvm::runtime::rhi::gpu_buffer();
 		g.layer_capacity = 0;
-		g.parameter_buffer = bb::rhi::gpu_buffer();
+		g.parameter_buffer = blitzllvm::runtime::rhi::gpu_buffer();
 		g.parameter_capacity = 0;
 		forget_layered_pipelines();
-		bb::rhi::forget_pipelines();
-		g.opaque3d = g.solid3d = g.blend3d = g.mul3d = g.mul2x3d = g.add3d = bb::rhi::pipeline();
-		for (bb::rhi::pipeline& pipeline : g.wire3d) {
-			pipeline = bb::rhi::pipeline();
+		blitzllvm::runtime::rhi::forget_pipelines();
+		g.opaque3d = g.solid3d = g.blend3d = g.mul3d = g.mul2x3d = g.add3d = blitzllvm::runtime::rhi::pipeline();
+		for (blitzllvm::runtime::rhi::pipeline& pipeline : g.wire3d) {
+			pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
-		for (bb::rhi::pipeline& pipeline : g.oit3d) {
-			pipeline = bb::rhi::pipeline();
+		for (blitzllvm::runtime::rhi::pipeline& pipeline : g.oit3d) {
+			pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
-		for (bb::rhi::pipeline& pipeline : g.oit3dm) {
-			pipeline = bb::rhi::pipeline();
+		for (blitzllvm::runtime::rhi::pipeline& pipeline : g.oit3dm) {
+			pipeline = blitzllvm::runtime::rhi::pipeline();
 		}
-		g.oit_moments3d = bb::rhi::pipeline();
-		g.oit_slots3d = bb::rhi::pipeline();
-		g.oit_peel3d = bb::rhi::pipeline();
+		g.oit_moments3d = blitzllvm::runtime::rhi::pipeline();
+		g.oit_slots3d = blitzllvm::runtime::rhi::pipeline();
+		g.oit_peel3d = blitzllvm::runtime::rhi::pipeline();
 		g.can.wireframe = g.can.anisotropy = g.can.custom_border = g.can.compute_coverage = false;
-		g.scene_buffer = bb::rhi::gpu_buffer();
+		g.scene_buffer = blitzllvm::runtime::rhi::gpu_buffer();
 	}
 
 	static void free_dummies() {
@@ -184,7 +184,7 @@ namespace bb::gfx::recovery {
 
 	// Makes everything again, on a device that is back (or that is fine, for the test hook).
 	static void create_graphics() {
-		bb::rhi::create_device();
+		blitzllvm::runtime::rhi::create_device();
 		create_buffers(g.width, g.height);
 		create_swapchain();
 		textures_rebuild();
@@ -235,7 +235,7 @@ namespace bb::gfx {
 		if (simulated) {
 			snprintf(why, sizeof(why), "simulated by a test");
 		} else {
-			snprintf(why, sizeof(why), "%s in %s", bb::rhi::native_result_name(lost_result), lost_what);
+			snprintf(why, sizeof(why), "%s in %s", blitzllvm::runtime::rhi::native_result_name(lost_result), lost_what);
 		}
 		auto now = std::chrono::steady_clock::now();
 		if (had_loss && recoveries > 0 && std::chrono::duration_cast<std::chrono::milliseconds>(now - last_loss).count() >= cooldown_ms()) {
@@ -264,7 +264,7 @@ namespace bb::gfx {
 	void recovery_flip_begin() {
 		flips++;
 		if (!lost && simulation_due(flips) && !simulation_state().late) {
-			note_device_loss(bb::rhi::device_lost_result(), "Flip");
+			note_device_loss(blitzllvm::runtime::rhi::device_lost_result(), "Flip");
 			simulated = true;
 		}
 		recover_if_lost();
@@ -273,7 +273,7 @@ namespace bb::gfx {
 	// After the present: for the test hook that finds out about the loss one frame late.
 	void recovery_flip_end() {
 		if (!lost && simulation_state().late && simulation_due(flips)) {
-			note_device_loss(bb::rhi::device_lost_result(), "Flip");
+			note_device_loss(blitzllvm::runtime::rhi::device_lost_result(), "Flip");
 			simulated = true;
 		}
 	}

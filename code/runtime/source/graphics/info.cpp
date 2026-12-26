@@ -106,7 +106,7 @@ namespace bb::gfx::info {
 
 	// The GPUs of the backend that draws. Which backend that is has to be decided first, or the list would be the one of Vulkan.
 	static void list_drivers() {
-		bb::rhi::selected_backend();
+		blitzllvm::runtime::rhi::selected_backend();
 		list_gpus();
 	}
 

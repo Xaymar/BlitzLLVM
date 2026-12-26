@@ -145,9 +145,9 @@ namespace bb::gfx {
 			uint32_t layer_group;
 			uint8_t cull;
 			bool depth_write;
-			bb::rhi::stencil_state stencil;
+			blitzllvm::runtime::rhi::stencil_state stencil;
 			uint32_t blend_color;
-			bb::rhi::compare depth_compare;
+			blitzllvm::runtime::rhi::compare depth_compare;
 			float bias;
 			float slope;
 
@@ -453,7 +453,7 @@ namespace bb::gfx {
 	void group_draws(uint32_t first, uint32_t last) {
 		uint32_t run = first;
 		for (uint32_t i = first; i < last; i++) {
-			if (draws[i].unit_start && (draws[i].stencil.enable || (draws[i].depth_compare != bb::rhi::compare::greater_equal))) {
+			if (draws[i].unit_start && (draws[i].stencil.enable || (draws[i].depth_compare != blitzllvm::runtime::rhi::compare::greater_equal))) {
 				group_draws_between(run, i);
 				uint32_t next = i + 1;
 				while ((next < last) && !draws[next].unit_start) {

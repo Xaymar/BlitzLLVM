@@ -25,6 +25,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "core/environment.h"
+#include "core/namespace_bridge.hpp"
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 
@@ -335,7 +336,7 @@ namespace bb::gfx {
 	}
 } // namespace bb::gfx
 
-namespace bb::rhi::vulkan {
+namespace blitzllvm::runtime::rhi::vulkan {
 	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
 		VkBufferUsageFlags flags = 0;
 		flags |= (usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0;
@@ -477,4 +478,4 @@ namespace bb::rhi::vulkan {
 	void memory_budget(uint64_t& used, uint64_t& total) {
 		gfx::video_memory_budget(used, total);
 	}
-} // namespace bb::rhi::vulkan
+} // namespace blitzllvm::runtime::rhi::vulkan

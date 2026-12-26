@@ -36,16 +36,16 @@ namespace bb::gfx {
 	bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
 
 	// A comparison of the program (less is nearer) for the backend, whose depth is reversed (greater is nearer).
-	static bb::rhi::compare backend_compare(int program) {
-		static const bb::rhi::compare flipped[8] = {bb::rhi::compare::never, bb::rhi::compare::greater, bb::rhi::compare::equal, bb::rhi::compare::greater_equal, bb::rhi::compare::less, bb::rhi::compare::not_equal, bb::rhi::compare::less_equal, bb::rhi::compare::always};
+	static blitzllvm::runtime::rhi::compare backend_compare(int program) {
+		static const blitzllvm::runtime::rhi::compare flipped[8] = {blitzllvm::runtime::rhi::compare::never, blitzllvm::runtime::rhi::compare::greater, blitzllvm::runtime::rhi::compare::equal, blitzllvm::runtime::rhi::compare::greater_equal, blitzllvm::runtime::rhi::compare::less, blitzllvm::runtime::rhi::compare::not_equal, blitzllvm::runtime::rhi::compare::less_equal, blitzllvm::runtime::rhi::compare::always};
 		return flipped[program & 7];
 	}
 
 	// The stencil of a draw as the backend wants it, for the camera that draws: none if the camera has no stencil or nothing asked for one.
 	// SetEntityStencil wins, then the stencil of a brush that PaintEntity put on the entity, then SetBrushStencil of the surface's brush.
 	// Seen in a mirror the triangles turn around, so the front faces are the ones that were the back ones.
-	static bb::rhi::stencil_state entity_stencil(bb::entity const & e, uint32_t brush_render) {
-		bb::rhi::stencil_state st;
+	static blitzllvm::runtime::rhi::stencil_state entity_stencil(bb::entity const & e, uint32_t brush_render) {
+		blitzllvm::runtime::rhi::stencil_state st;
 		if (!current_stencil) {
 			return st;
 		}
@@ -59,14 +59,14 @@ namespace bb::gfx {
 			}
 		}
 		bb::stencil_setting const & s = *from;
-		bb::rhi::stencil_face faces[2];
+		blitzllvm::runtime::rhi::stencil_face faces[2];
 		bool used = false;
 		for (int i = 0; i < 2; i++) {
-			faces[i].compare = bb::rhi::stencil_compare(s.compare[i] & 7);
-			faces[i].fail = bb::rhi::stencil_op(s.fail[i] & 7);
-			faces[i].depth_fail = bb::rhi::stencil_op(s.depth_fail[i] & 7);
-			faces[i].pass = bb::rhi::stencil_op(s.pass[i] & 7);
-			used = used || (faces[i] != bb::rhi::stencil_face());
+			faces[i].compare = blitzllvm::runtime::rhi::stencil_compare(s.compare[i] & 7);
+			faces[i].fail = blitzllvm::runtime::rhi::stencil_op(s.fail[i] & 7);
+			faces[i].depth_fail = blitzllvm::runtime::rhi::stencil_op(s.depth_fail[i] & 7);
+			faces[i].pass = blitzllvm::runtime::rhi::stencil_op(s.pass[i] & 7);
+			used = used || (faces[i] != blitzllvm::runtime::rhi::stencil_face());
 		}
 		if (!used) {
 			return st;
@@ -81,9 +81,9 @@ namespace bb::gfx {
 	}
 
 	// The stencil of a draw that goes over another one of the same surface (a tint, the ambient light of a level): the same test, and nothing written again.
-	static bb::rhi::stencil_state stencil_test_only(bb::rhi::stencil_state st) {
-		st.front.fail = st.front.depth_fail = st.front.pass = bb::rhi::stencil_op::keep;
-		st.back.fail = st.back.depth_fail = st.back.pass = bb::rhi::stencil_op::keep;
+	static blitzllvm::runtime::rhi::stencil_state stencil_test_only(blitzllvm::runtime::rhi::stencil_state st) {
+		st.front.fail = st.front.depth_fail = st.front.pass = blitzllvm::runtime::rhi::stencil_op::keep;
+		st.back.fail = st.back.depth_fail = st.back.pass = blitzllvm::runtime::rhi::stencil_op::keep;
 		return st;
 	}
 
@@ -728,7 +728,7 @@ namespace bb::gfx {
 					if (record.depth_write && !record.depth_test) {
 						// Depth is only written where it is tested: always passing is the same as not testing.
 						record.depth_test = true;
-						record.depth_compare = bb::rhi::compare::always;
+						record.depth_compare = blitzllvm::runtime::rhi::compare::always;
 					}
 				}
 				if ((cull >= 0) && !lines) { // Lines have no faces to cull (and the corners of wide ones go either way round).
@@ -742,7 +742,7 @@ namespace bb::gfx {
 			}
 			// Order-independent transparency has a depth test and passes of its own, so what changes the render state is drawn sorted, like a custom blend.
 			record.oit = surface_blended && !custom && !render_state && current_plain && (pass != 2) && oit_active() && !lines && !(wire && g.wire3d[mode]);
-			record.stencil = record.oit ? bb::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
+			record.stencil = record.oit ? blitzllvm::runtime::rhi::stencil_state() : entity_stencil(*e, paint.render); // The passes of order-independent transparency have no stencil.
 			record.shader = user_shader;
 			if (record.shader) {
 				pushes[record.push_index].layers[3] = float(parameter_block_of(record.shader, shader_values));

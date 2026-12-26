@@ -45,7 +45,7 @@ namespace bb::gfx {
 		uint32_t kept = 0;
 		for (uint32_t i = 0; i < graveyard.size; i++) {
 			if (all || flush_is_done(graveyard[i].flush)) {
-				bb::rhi::destroy_retired_buffer(graveyard[i].buffer, graveyard[i].allocation);
+				blitzllvm::runtime::rhi::destroy_retired_buffer(graveyard[i].buffer, graveyard[i].allocation);
 			} else {
 				graveyard[kept++] = graveyard[i];
 			}
@@ -132,7 +132,7 @@ namespace bb::gfx {
 	// What the submission thread is given when it starts. It works with these and not with the graphics state, which belongs to
 	// the thread that runs the program.
 	struct gpu_context {
-		uint64_t queue; // bb::rhi::main_queue
+		uint64_t queue; // blitzllvm::runtime::rhi::main_queue
 	};
 
 	static gpu_context gpu_start;
@@ -157,7 +157,7 @@ namespace bb::gfx {
 			SDL_UnlockMutex(gpu_mutex);
 
 			Uint64 submit_start = BB_PROFILE_NOW();
-			int32_t result = bb::rhi::submit_frame(queue, slot.sync, job.what); // Takes the lock of the queue for the call.
+			int32_t result = blitzllvm::runtime::rhi::submit_frame(queue, slot.sync, job.what); // Takes the lock of the queue for the call.
 			Uint64 submit_time = BB_PROFILE_NOW() - submit_start;
 			SDL_LockMutex(gpu_mutex);
 			profile_gpu_submit += submit_time;
@@ -167,13 +167,13 @@ namespace bb::gfx {
 			SDL_UnlockMutex(gpu_mutex);
 
 			if (job.present && (result == 0)) {
-				bb::rhi::swapchain chain;
+				blitzllvm::runtime::rhi::swapchain chain;
 				chain.handle = job.swapchain;
 				Uint64 present_start = BB_PROFILE_NOW();
-				bb::rhi::present_result shown = bb::rhi::present_image(chain, queue, job.what.signal, job.index, true, false);
+				blitzllvm::runtime::rhi::present_result shown = blitzllvm::runtime::rhi::present_image(chain, queue, job.what.signal, job.index, true, false);
 				SDL_LockMutex(gpu_mutex);
 				profile_gpu_present += BB_PROFILE_NOW() - present_start;
-				if ((shown.status == bb::rhi::present_status::out_of_date) || (shown.status == bb::rhi::present_status::suboptimal)) {
+				if ((shown.status == blitzllvm::runtime::rhi::present_status::out_of_date) || (shown.status == blitzllvm::runtime::rhi::present_status::suboptimal)) {
 					gpu_resized = true;
 				} else {
 					gpu_fail(shown.native, "vkQueuePresentKHR");
@@ -200,7 +200,7 @@ namespace bb::gfx {
 		const char* what = gpu_error_what;
 		gpu_error = 0;
 		SDL_UnlockMutex(gpu_mutex);
-		bb::rhi::check_result(error, what);
+		blitzllvm::runtime::rhi::check_result(error, what);
 	}
 
 	void gpu_clear_error() {
@@ -242,7 +242,7 @@ namespace bb::gfx {
 		if (profile_mark_state != 1 || count >= profile_marks_max || (pass != 255 && count == 0)) { // A frame that did not begin (profiling was off) has no reset queries to write to.
 			return;
 		}
-		bb::rhi::write_timestamp(current_slot * profile_marks_max + count);
+		blitzllvm::runtime::rhi::write_timestamp(current_slot * profile_marks_max + count);
 		profile_mark_pass[current_slot][count++] = uint8_t(pass);
 	}
 
@@ -253,7 +253,7 @@ namespace bb::gfx {
 			return;
 		}
 		double times[profile_marks_max];
-		if (bb::rhi::read_timestamps(slot * profile_marks_max, count, times)) {
+		if (blitzllvm::runtime::rhi::read_timestamps(slot * profile_marks_max, count, times)) {
 			for (uint32_t i = 1; i < count; i++) {
 				profile_gpu_pass[profile_mark_pass[slot][i]] += times[i] - times[i - 1];
 			}
@@ -277,13 +277,13 @@ namespace bb::gfx {
 		}
 		if (profile_mark_state < 0) {
 			profile_mark_state = 0;
-			if (!bb::rhi::create_timestamps(profile_marks_max * frame_slots)) {
+			if (!blitzllvm::runtime::rhi::create_timestamps(profile_marks_max * frame_slots)) {
 				return;
 			}
 			profile_mark_state = 1;
 		}
 		profile_mark_count[current_slot] = 0;
-		bb::rhi::reset_timestamps(current_slot * profile_marks_max, profile_marks_max);
+		blitzllvm::runtime::rhi::reset_timestamps(current_slot * profile_marks_max, profile_marks_max);
 		profile_gpu_mark(255);
 	}
 
@@ -301,10 +301,10 @@ namespace bb::gfx {
 			return;
 		}
 		Uint64 wait_start = BB_PROFILE_NOW();
-		bb::rhi::wait_frame_sync(slot.sync);
+		blitzllvm::runtime::rhi::wait_frame_sync(slot.sync);
 		profile_wait += BB_PROFILE_NOW() - wait_start;
 		slot.state = 0;
-		bb::rhi::reset_frame_groups(slot.layer_groups);
+		blitzllvm::runtime::rhi::reset_frame_groups(slot.layer_groups);
 		if (!flush_is_done(slot.flush_id)) {
 			completed_flush = slot.flush_id;
 		}
@@ -327,13 +327,13 @@ namespace bb::gfx {
 
 	// The sets of draws that have texture layers: binding 0 is the first texture and 1 to 7 are the layers, all copied from the sets of the textures.
 	// They come from pools that are emptied once the frame that used them is done, like the sets that read targets.
-	bb::rhi::binding_group layered_texture_set(bb::rhi::binding_group first, bb::rhi::binding_group const * layers, uint32_t count) {
-		bb::rhi::binding_group sources[texture_layer_bindings];
+	blitzllvm::runtime::rhi::binding_group layered_texture_set(blitzllvm::runtime::rhi::binding_group first, blitzllvm::runtime::rhi::binding_group const * layers, uint32_t count) {
+		blitzllvm::runtime::rhi::binding_group sources[texture_layer_bindings];
 		sources[0] = first;
 		for (uint32_t k = 1; k < texture_layer_bindings; k++) {
 			sources[k] = ((k - 1 < count) && layers[k - 1]) ? layers[k - 1] : g.sets[TEXTURE_WHITE_3D];
 		}
-		return bb::rhi::combine_texture_groups(frames[current_slot].layer_groups, sources, texture_layer_bindings);
+		return blitzllvm::runtime::rhi::combine_texture_groups(frames[current_slot].layer_groups, sources, texture_layer_bindings);
 	}
 
 	// Waits until nothing is using the queue and the swapchain, which is needed before using either. Returns whether anything was still
@@ -371,7 +371,7 @@ namespace bb::gfx {
 	// Waits for everything on the GPU, including what the program did not send itself.
 	void gpu_idle() {
 		wait_gpu();
-		bb::rhi::wait_idle();
+		blitzllvm::runtime::rhi::wait_idle();
 	}
 
 	void stop_gpu_thread() {
@@ -395,7 +395,7 @@ namespace bb::gfx {
 
 	// The fields of the state that belong to the slot that is used now are copied from and to the slots.
 	static void store_slot(frame_slot& s) {
-		bb::rhi::store_frame_sync(s.sync);
+		blitzllvm::runtime::rhi::store_frame_sync(s.sync);
 		s.sync.acquired = surface().acquired;
 		s.entity_buffer = g.entity_buffer;
 		s.entity_capacity = g.entity_capacity;
@@ -409,7 +409,7 @@ namespace bb::gfx {
 	}
 
 	static void load_slot(frame_slot const & s) {
-		bb::rhi::use_frame_sync(s.sync);
+		blitzllvm::runtime::rhi::use_frame_sync(s.sync);
 		surface().acquired = s.sync.acquired;
 		g.entity_buffer = s.entity_buffer;
 		g.entity_capacity = s.entity_capacity;
@@ -440,7 +440,7 @@ namespace bb::gfx {
 		completed_flush = flush_before(flush_number);
 		for (frame_slot& slot : frames) {
 			slot = frame_slot();
-			slot.sync = bb::rhi::create_frame_sync();
+			slot.sync = blitzllvm::runtime::rhi::create_frame_sync();
 		}
 		load_slot(frames[0]);
 	}
@@ -458,19 +458,19 @@ namespace bb::gfx {
 
 	void destroy_frame_slots() {
 		for (frame_slot& slot : frames) {
-			bb::rhi::destroy_frame_groups(slot.layer_groups);
-			bb::rhi::destroy_frame_sync(slot.sync);
+			blitzllvm::runtime::rhi::destroy_frame_groups(slot.layer_groups);
+			blitzllvm::runtime::rhi::destroy_frame_sync(slot.sync);
 			slot = frame_slot();
 		}
 		current_slot = 0;
 		slot_acquired = false;
-		bb::rhi::use_frame_sync(bb::rhi::frame_sync());
+		blitzllvm::runtime::rhi::use_frame_sync(blitzllvm::runtime::rhi::frame_sync());
 		surface().acquired = 0;
 	}
 
 	void begin_commands() {
 		acquire_frame();
-		bb::rhi::begin_commands();
+		blitzllvm::runtime::rhi::begin_commands();
 		profile_gpu_begin();
 	}
 
@@ -479,7 +479,7 @@ namespace bb::gfx {
 		wait_gpu_busy();
 		bb::profile_count(bb::PROFILE_GPU_DRAINS); // What was recorded is waited for, whether or not the GPU had anything else to do.
 		Uint64 wait_start = BB_PROFILE_NOW();
-		if (!bb::rhi::submit_and_wait(wait, signal)) {
+		if (!blitzllvm::runtime::rhi::submit_and_wait(wait, signal)) {
 			// Nothing can be sent to a device that is lost. The graphics are made again where the next frame begins.
 			completed_flush = flush_before(flush_number);
 			retire_graveyard(false);
@@ -495,14 +495,14 @@ namespace bb::gfx {
 	// Sends the command buffer and returns at once, the present follows if asked for. The program can not use the command
 	// buffer or anything it records until acquire_frame has the slot again, nor the swapchain until wait_gpu.
 	static void submit_async(uint64_t wait, uint64_t signal, bool present, uint32_t index, uint64_t timeline = 0, uint64_t timeline_value = 0) {
-		bb::rhi::end_commands();
+		blitzllvm::runtime::rhi::end_commands();
 		if (device_lost()) {
 			return; // See submit_commands.
 		}
 		if (!gpu_thread) {
 			gpu_mutex = SDL_CreateMutex();
 			gpu_cond = SDL_CreateCondition();
-			gpu_start.queue = bb::rhi::main_queue();
+			gpu_start.queue = blitzllvm::runtime::rhi::main_queue();
 			gpu_thread = SDL_CreateThread(gpu_main, "BlitzLLVM GPU", &gpu_start);
 			if (!gpu_thread) {
 				fail("The submission thread could not be started.");
@@ -533,14 +533,14 @@ namespace bb::gfx {
 		}
 	}
 
-	void barrier(uint64_t img, bb::rhi::image_state from, bb::rhi::image_state to, bool depth) {
-		bb::rhi::transition_image(img, from, to, depth);
+	void barrier(uint64_t img, blitzllvm::runtime::rhi::image_state from, blitzllvm::runtime::rhi::image_state to, bool depth) {
+		blitzllvm::runtime::rhi::transition_image(img, from, to, depth);
 	}
 
 	// Moves the image to the layout, from the one it is in.
-	void transition(gpu_image& img, bb::rhi::image_state to) {
+	void transition(gpu_image& img, blitzllvm::runtime::rhi::image_state to) {
 		if (img.layout != to) {
-			barrier(img.image, img.layout, to, bb::rhi::is_depth(img.format));
+			barrier(img.image, img.layout, to, blitzllvm::runtime::rhi::is_depth(img.format));
 			img.layout = to;
 		}
 	}
@@ -557,17 +557,17 @@ namespace bb::gfx {
 			if ((g.ops[i].kind != OP_CLEAR) && g.ops[i].image) {
 				image_entry* e = image_of(g.ops[i].image);
 				if (e && e->set && (e->image.image != target.image->image)) {
-					transition(e->image, bb::rhi::image_state::sampled);
+					transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
 				}
 			}
 		}
 		refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
-		transition(*target.image, bb::rhi::image_state::color_target);
+		transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
 		mark_level_written(*target.image, target.level);
 
 		// Drawing is limited to the part of the image that this buffer is.
 		int32_rect_t scissor = target.area;
-		bb::rhi::pass_desc pass;
+		blitzllvm::runtime::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
 		pass.color_count = 1;
 		pass.width = target.level ? uint32_t(target.area.w) : target.image->width; // A level is the whole layer at its size.
@@ -577,11 +577,11 @@ namespace bb::gfx {
 		pass.viewport[2] = float(target.area.w);
 		pass.viewport[3] = float(target.area.h);
 		pass.scissor = scissor;
-		bb::rhi::begin_pass(pass);
+		blitzllvm::runtime::rhi::begin_pass(pass);
 
 		vector2 scale = {1.0f / float(target.area.w), 1.0f / float(target.area.h)};
-		bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(scale), scale.data());
-		bb::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
+		blitzllvm::runtime::rhi::push_constants(g.layout, blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(scale), scale.data());
+		blitzllvm::runtime::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
 
 		int32_rect_t current = scissor;
 		for (uint32_t i = first; i < end; i++) {
@@ -599,16 +599,16 @@ namespace bb::gfx {
 				wanted = {target.area.x + x0, target.area.y + y0, (x1 > x0) ? x1 - x0 : 0, (y1 > y0) ? y1 - y0 : 0};
 			}
 			if (memcmp(&wanted, &current, sizeof(wanted)) != 0) {
-				bb::rhi::set_scissor(wanted.x, wanted.y, wanted.w, wanted.h);
+				blitzllvm::runtime::rhi::set_scissor(wanted.x, wanted.y, wanted.w, wanted.h);
 				current = wanted;
 			}
 
 			if (op.kind == OP_CLEAR) {
-				bb::rhi::clear_color(op.color, current.x, current.y, current.w, current.h);
+				blitzllvm::runtime::rhi::clear_color(op.color, current.x, current.y, current.w, current.h);
 				continue;
 			}
 
-			bb::rhi::binding_group set = g.sets[op.texture];
+			blitzllvm::runtime::rhi::binding_group set = g.sets[op.texture];
 			if (op.image) {
 				image_entry* e = image_of(op.image);
 				if (!e || !e->set) {
@@ -616,12 +616,12 @@ namespace bb::gfx {
 				}
 				set = e->set;
 			}
-			bb::rhi::bind_pipeline(op.kind == OP_LINES ? g.lines : g.triangles, target.image->format);
-			bb::rhi::bind_group(g.layout, 0, set);
-			bb::rhi::push_constants(g.layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 16, sizeof(op.mask), op.mask.data());
-			bb::rhi::draw(op.count, 1, op.first, 0);
+			blitzllvm::runtime::rhi::bind_pipeline(op.kind == OP_LINES ? g.lines : g.triangles, target.image->format);
+			blitzllvm::runtime::rhi::bind_group(g.layout, 0, set);
+			blitzllvm::runtime::rhi::push_constants(g.layout, blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment, 16, sizeof(op.mask), op.mask.data());
+			blitzllvm::runtime::rhi::draw(op.count, 1, op.first, 0);
 		}
-		bb::rhi::end_pass();
+		blitzllvm::runtime::rhi::end_pass();
 	}
 
 	// Replays the collected operations into the command buffer, in the order they were asked for.
@@ -679,7 +679,7 @@ namespace bb::gfx {
 	// Presents the front buffer in the window. Expects an open command buffer, finishes it.
 	void present_front(bool copy_back) {
 		if (device_lost()) {
-			bb::rhi::end_commands();
+			blitzllvm::runtime::rhi::end_commands();
 			return;
 		}
 		uint32_t index = 0;
@@ -687,27 +687,27 @@ namespace bb::gfx {
 		// while holding it (the present may be what frees one): it asks for one for a millisecond at a time instead. Drivers
 		// are also known to answer VK_NOT_READY or VK_TIMEOUT even when asked to wait, nothing was acquired then and the
 		// semaphore is not signaled, so asking again is correct.
-		bb::rhi::present_result acquired = {bb::rhi::present_status::not_ready, 0, false};
-		for (int retry = 0; acquired.status == bb::rhi::present_status::not_ready; retry++) {
-			acquired = bb::rhi::acquire_image(surface().chain, surface().acquired, 1000000, true, index);
+		blitzllvm::runtime::rhi::present_result acquired = {blitzllvm::runtime::rhi::present_status::not_ready, 0, false};
+		for (int retry = 0; acquired.status == blitzllvm::runtime::rhi::present_status::not_ready; retry++) {
+			acquired = blitzllvm::runtime::rhi::acquire_image(surface().chain, surface().acquired, 1000000, true, index);
 			if (acquired.immediate) {
 				// Returned at once instead of after the timeout, give the present a chance to take the lock.
 				fprintf(stderr, "vkAcquireNextImageKHR returned VK_NOT_READY (try %d), retrying.\n", retry + 1);
 				SDL_Delay(1);
 			}
-			if (acquired.status == bb::rhi::present_status::not_ready) {
+			if (acquired.status == blitzllvm::runtime::rhi::present_status::not_ready) {
 				gpu_check(); // A failed present would never free an image.
 			}
 		}
-		if (acquired.status == bb::rhi::present_status::out_of_date) {
+		if (acquired.status == blitzllvm::runtime::rhi::present_status::out_of_date) {
 			// Can't present to this swapchain: finish what we recorded, it gets recreated before the next present.
 			submit_commands();
 			surface().resized = true;
 			return;
-		} else if (acquired.status != bb::rhi::present_status::suboptimal) {
-			bb::rhi::check_result(acquired.native, "vkAcquireNextImageKHR");
+		} else if (acquired.status != blitzllvm::runtime::rhi::present_status::suboptimal) {
+			blitzllvm::runtime::rhi::check_result(acquired.native, "vkAcquireNextImageKHR");
 			if (device_lost()) {
-				bb::rhi::end_commands(); // No image was acquired.
+				blitzllvm::runtime::rhi::end_commands(); // No image was acquired.
 				return;
 			}
 		}
@@ -716,16 +716,16 @@ namespace bb::gfx {
 		gpu_image& back = g.buffers[1];
 
 		if (copy_back) {
-			barrier(back.image, bb::rhi::image_state::color_target, bb::rhi::image_state::copy_src);
-			barrier(front.image, bb::rhi::image_state::color_target, bb::rhi::image_state::copy_dst);
-			bb::rhi::image_copy copy;
+			barrier(back.image, blitzllvm::runtime::rhi::image_state::color_target, blitzllvm::runtime::rhi::image_state::copy_src);
+			barrier(front.image, blitzllvm::runtime::rhi::image_state::color_target, blitzllvm::runtime::rhi::image_state::copy_dst);
+			blitzllvm::runtime::rhi::image_copy copy;
 			copy.w = front.width;
 			copy.h = front.height;
-			bb::rhi::copy_image(uint64_t(back.image), uint64_t(front.image), &copy, 1);
-			barrier(back.image, bb::rhi::image_state::copy_src, bb::rhi::image_state::color_target);
-			barrier(front.image, bb::rhi::image_state::copy_dst, bb::rhi::image_state::copy_src);
+			blitzllvm::runtime::rhi::copy_image(uint64_t(back.image), uint64_t(front.image), &copy, 1);
+			barrier(back.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::color_target);
+			barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::copy_src);
 		} else {
-			barrier(front.image, bb::rhi::image_state::color_target, bb::rhi::image_state::copy_src);
+			barrier(front.image, blitzllvm::runtime::rhi::image_state::color_target, blitzllvm::runtime::rhi::image_state::copy_src);
 		}
 
 		// The gamma tables change what the window shows, not the buffer.
@@ -735,30 +735,30 @@ namespace bb::gfx {
 		}
 		gpu_image& shown = *picture;
 
-		barrier(uint64_t(surface().chain.images[index]), bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
+		barrier(uint64_t(surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
 		buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
-		bb::rhi::filter filter = bb::rhi::filter::nearest;
+		blitzllvm::runtime::rhi::filter filter = blitzllvm::runtime::rhi::filter::nearest;
 		if (surface().fullscreen) {
 			// Black around the buffer. Whole-number sizes stay sharp, others are smoothed.
 			const vector4 black = {0, 0, 0, 0};
-			bb::rhi::clear_image(uint64_t(surface().chain.images[index]), black, 1, 1);
+			blitzllvm::runtime::rhi::clear_image(uint64_t(surface().chain.images[index]), black, 1, 1);
 			const char* rule = bb_env("BLITZLLVM_FULLSCREEN_FILTER"); // "nearest" or "linear" instead of the choice by size.
 			if (rule && (strcmp(rule, "linear") == 0)) {
-				filter = bb::rhi::filter::linear;
+				filter = blitzllvm::runtime::rhi::filter::linear;
 			} else if (!rule || (strcmp(rule, "nearest") != 0)) {
-				filter = (fmodf(area.w, float(front.width)) == 0.0f && fmodf(area.h, float(front.height)) == 0.0f) ? bb::rhi::filter::nearest : bb::rhi::filter::linear;
+				filter = (fmodf(area.w, float(front.width)) == 0.0f && fmodf(area.h, float(front.height)) == 0.0f) ? blitzllvm::runtime::rhi::filter::nearest : blitzllvm::runtime::rhi::filter::linear;
 			}
 		}
-		bb::rhi::image_blit blit;
+		blitzllvm::runtime::rhi::image_blit blit;
 		blit.src[2] = int32_t(shown.width);
 		blit.src[3] = int32_t(shown.height);
 		blit.dst[0] = int32_t(area.x);
 		blit.dst[1] = int32_t(area.y);
 		blit.dst[2] = int32_t(area.x + area.w);
 		blit.dst[3] = int32_t(area.y + area.h);
-		bb::rhi::blit_image(uint64_t(shown.image), uint64_t(surface().chain.images[index]), &blit, 1, filter);
-		barrier(uint64_t(surface().chain.images[index]), bb::rhi::image_state::copy_dst, bb::rhi::image_state::present);
-		barrier(front.image, bb::rhi::image_state::copy_src, bb::rhi::image_state::color_target);
+		blitzllvm::runtime::rhi::blit_image(uint64_t(shown.image), uint64_t(surface().chain.images[index]), &blit, 1, filter);
+		barrier(uint64_t(surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
+		barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::color_target);
 
 		profile_gpu_mark(3);
 		submit_async(surface().acquired, uint64_t(surface().chain.done[index]), true, index);
@@ -777,7 +777,7 @@ namespace bb::gfx {
 		begin_commands();
 		record_operations();
 		// The barrier comes after everything sent before on the queue, so the signal that follows it means all drawing into the picture is done.
-		transition(picture, bb::rhi::image_state::copy_src);
+		transition(picture, blitzllvm::runtime::rhi::image_state::copy_src);
 		submit_async(0, 0, false, 0, timeline, value);
 	}
 

@@ -69,7 +69,7 @@ namespace bb::gfx {
 		uint32_t layers = 1;
 		uint32_t samples = 1; // Samples per pixel, for the images of order-independent transparency.
 		uint32_t usage = 0; // The backend's own bits of what the image is used for.
-		bb::rhi::format format = bb::rhi::format::rgba8;
+		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8;
 		uint32_t aspect = 1; // The backend's own bits of what the image holds; 1 is color.
 		uint32_t mapping[4] = {}; // The backend's own codes of where each channel is read from.
 		bool has_mapping = false;
@@ -105,8 +105,8 @@ namespace bb::gfx {
 		block_format block = block_format::none; // Not none if the image holds compressed blocks, which can be sampled but not drawn to.
 		bool srgb = false; // Stored as sRGB: sampling gives linear values, while the bytes that are read and written are the encoded ones.
 		bool opaque = false; // Compressed: whether the alpha is forced to 1, which it is when the texture has no alpha flag.
-		bb::rhi::sampler sampler; // Compressed: what the descriptor set of the image uses, for when it is turned into RGBA.
-		bb::rhi::format format = bb::rhi::format::rgba8; // What the image was created with.
+		blitzllvm::runtime::rhi::sampler sampler; // Compressed: what the descriptor set of the image uses, for when it is turned into RGBA.
+		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8; // What the image was created with.
 		// The handles of the backend (on Vulkan a VkImage, a VmaAllocation and VkImageViews). 0 is none.
 		uint64_t image = 0;
 		uint64_t allocation = 0;
@@ -124,7 +124,7 @@ namespace bb::gfx {
 		bool premultiplied = false; // The color of the pixels is times their alpha (texture flag 8192): levels made on the CPU average them as they are, and keep_coverage scales the color with the alpha.
 		uint32_t width = 0;
 		uint32_t height = 0;
-		bb::rhi::image_state layout = bb::rhi::image_state::undefined; // What it was last transitioned to.
+		blitzllvm::runtime::rhi::image_state layout = blitzllvm::runtime::rhi::image_state::undefined; // What it was last transitioned to.
 		// Without a device (BLITZLLVM_HEADLESS): the pixels of an image or texture, RGBA8, layer after layer, which read_pixels and
 		// write_pixels use instead of the GPU, so that the pixel commands work. Owned by the image_entry or texture_entry; null otherwise.
 		uint8_t* cpu = nullptr;
@@ -149,7 +149,7 @@ namespace bb::gfx {
 		int image; // If not 0, the image to draw instead of an internal texture.
 	};
 
-	constexpr uint32_t max_swapchain_images = bb::rhi::max_swapchain_images;
+	constexpr uint32_t max_swapchain_images = blitzllvm::runtime::rhi::max_swapchain_images;
 
 	constexpr uint32_t max_vertices = 1 << 18;
 
@@ -165,12 +165,12 @@ namespace bb::gfx {
 	// There is one for now (the window of Graphics), the rest of the program reaches it through surface().
 	struct surface_state {
 		SDL_Window* window = nullptr;
-		uint64_t surface = 0; // A backend handle (bb::rhi::create_surface).
+		uint64_t surface = 0; // A backend handle (blitzllvm::runtime::rhi::create_surface).
 		bool resized = false;
 		bool fullscreen = false; // A borderless window over the display, the buffer is shown with its aspect ratio kept.
 		bool suspended = false; // Whether the window is not in front (or is minimized).
 
-		bb::rhi::swapchain chain; // The pictures of the window: handle, images, semaphores and size.
+		blitzllvm::runtime::rhi::swapchain chain; // The pictures of the window: handle, images, semaphores and size.
 		uint64_t acquired = 0; // A backend semaphore.
 		int vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
 		struct presenter* show = nullptr; // The thread that shows the window's pictures, where the window has one (graphics/presenter.cpp).
@@ -244,7 +244,7 @@ namespace bb::gfx {
 		bool offscreen = false; // Made by ensure_offscreen, not by Graphics: there is no window to show anything in, so Print and Input stay on the console.
 		int requested_depth = 32; // The depth that Graphics was asked for.
 		int buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
-		bb::rhi::format buffer_format = bb::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
+		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
 		char close_prompt[256] = ""; // What AppTitle asks before the window is closed, empty to close without asking.
 
 		// Window
@@ -257,20 +257,20 @@ namespace bb::gfx {
 		uint32_t queue_count = 1; // How many queues of the family were made; the others are for the threads of windows.
 
 		// Pipelines
-		bb::rhi::pipeline_layout layout;
-		bb::rhi::pipeline triangles;
-		bb::rhi::pipeline lines;
-		bb::rhi::sampler sampler;
-		bb::rhi::sampler sampler_repeat; // Linear, for 3D textures.
-		bb::rhi::sampler sampler_clamp;
-		bb::rhi::sampler sampler_repeat_mips; // The same, going through the mip levels of a texture.
-		bb::rhi::sampler sampler_clamp_mips;
-		bb::rhi::sampler sampler_point_repeat; // Texture flag 1024: nearest texel, nearest level.
-		bb::rhi::sampler sampler_point_clamp;
-		bb::rhi::sampler sampler_point_repeat_mips;
-		bb::rhi::sampler sampler_point_clamp_mips;
+		blitzllvm::runtime::rhi::pipeline_layout layout;
+		blitzllvm::runtime::rhi::pipeline triangles;
+		blitzllvm::runtime::rhi::pipeline lines;
+		blitzllvm::runtime::rhi::sampler sampler;
+		blitzllvm::runtime::rhi::sampler sampler_repeat; // Linear, for 3D textures.
+		blitzllvm::runtime::rhi::sampler sampler_clamp;
+		blitzllvm::runtime::rhi::sampler sampler_repeat_mips; // The same, going through the mip levels of a texture.
+		blitzllvm::runtime::rhi::sampler sampler_clamp_mips;
+		blitzllvm::runtime::rhi::sampler sampler_point_repeat; // Texture flag 1024: nearest texel, nearest level.
+		blitzllvm::runtime::rhi::sampler sampler_point_clamp;
+		blitzllvm::runtime::rhi::sampler sampler_point_repeat_mips;
+		blitzllvm::runtime::rhi::sampler sampler_point_clamp_mips;
 		gpu_image textures[TEXTURES];
-		bb::rhi::binding_group sets[TEXTURES];
+		blitzllvm::runtime::rhi::binding_group sets[TEXTURES];
 
 		// Vertices
 		rhi::gpu_buffer vertex_buffer;
@@ -286,28 +286,28 @@ namespace bb::gfx {
 		gpu_image buffers[2]; // [0] front, [1] back
 
 		// 3D
-		bb::rhi::binding_group scene_set;
-		bb::rhi::pipeline_layout layout3d;
+		blitzllvm::runtime::rhi::binding_group scene_set;
+		blitzllvm::runtime::rhi::pipeline_layout layout3d;
 		// What differs for each draw (entity_push), read by the shaders with the number of the draw as instance.
-		bb::rhi::binding_group entity_set;
+		blitzllvm::runtime::rhi::binding_group entity_set;
 		rhi::gpu_buffer entity_buffer;
 		rhi::gpu_buffer layer_buffer; // The layer_data of the draws that wait, see frame_slot.
 		uint32_t layer_capacity = 0;
 		rhi::gpu_buffer parameter_buffer; // The parameters of custom shaders of the draws that wait, see frame_slot.
 		uint32_t parameter_capacity = 0; // In float4.
 		uint32_t entity_capacity = 0;
-		bb::rhi::pipeline opaque3d;
-		bb::rhi::pipeline solid3d; // The same without the discard, so that depth is tested before the shader runs.
-		bb::rhi::pipeline oit3d[4]; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
-		bb::rhi::pipeline oit3dm[4]; // The same for the second pass of the moment based kind (it reads the sums of the first).
-		bb::rhi::pipeline oit_moments3d; // The first pass of the moment based kind.
-		bb::rhi::pipeline oit_slots3d; // Alpha-blended things for the slots of samples.
-		bb::rhi::pipeline oit_peel3d; // Alpha-blended things for a layer of the depth peeling (GraphicsOrderIndependentTransparency 5).
-		bb::rhi::pipeline blend3d;
-		bb::rhi::pipeline mul3d;
-		bb::rhi::pipeline mul2x3d; // Multiplies by twice the color.
-		bb::rhi::pipeline add3d;
-		bb::rhi::pipeline wire3d[4]; // The same, drawing only the edges.
+		blitzllvm::runtime::rhi::pipeline opaque3d;
+		blitzllvm::runtime::rhi::pipeline solid3d; // The same without the discard, so that depth is tested before the shader runs.
+		blitzllvm::runtime::rhi::pipeline oit3d[4]; // The blended pipelines for order-independent transparency: alpha, multiply, add, multiply twice.
+		blitzllvm::runtime::rhi::pipeline oit3dm[4]; // The same for the second pass of the moment based kind (it reads the sums of the first).
+		blitzllvm::runtime::rhi::pipeline oit_moments3d; // The first pass of the moment based kind.
+		blitzllvm::runtime::rhi::pipeline oit_slots3d; // Alpha-blended things for the slots of samples.
+		blitzllvm::runtime::rhi::pipeline oit_peel3d; // Alpha-blended things for a layer of the depth peeling (GraphicsOrderIndependentTransparency 5).
+		blitzllvm::runtime::rhi::pipeline blend3d;
+		blitzllvm::runtime::rhi::pipeline mul3d;
+		blitzllvm::runtime::rhi::pipeline mul2x3d; // Multiplies by twice the color.
+		blitzllvm::runtime::rhi::pipeline add3d;
+		blitzllvm::runtime::rhi::pipeline wire3d[4]; // The same, drawing only the edges.
 		device_capabilities can; // What the device can do: g.can.wireframe and the others.
 		bool wireframe = false;
 		rhi::gpu_buffer scene_buffer; // One block of scene data for each scene that is waiting.

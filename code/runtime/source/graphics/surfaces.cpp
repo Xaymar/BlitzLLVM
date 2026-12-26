@@ -69,12 +69,12 @@ namespace bb::gfx {
 		if (!s) {
 			return;
 		}
-		if (bb::rhi::has_device()) {
+		if (blitzllvm::runtime::rhi::has_device()) {
 			stop_presenter(*s);
 			destroy_swapchain(*s); // Waits for the GPU.
-			bb::rhi::destroy_semaphore(s->acquired);
+			blitzllvm::runtime::rhi::destroy_semaphore(s->acquired);
 		}
-		bb::rhi::destroy_surface(s->surface);
+		blitzllvm::runtime::rhi::destroy_surface(s->surface);
 		if (s->window) {
 			blitzllvm::runtime::wnd::destroy_window(s->window);
 		}
@@ -89,7 +89,7 @@ namespace bb::gfx {
 	}
 
 	int create_extra_surface(const char* title, int width, int height, int resizable, int borderless, int high_density) {
-		if (g.headless || !bb::rhi::has_device() || (width < 1) || (height < 1)) {
+		if (g.headless || !blitzllvm::runtime::rhi::has_device() || (width < 1) || (height < 1)) {
 			return 0;
 		}
 		int handle = 0;
@@ -102,7 +102,7 @@ namespace bb::gfx {
 		if (!handle) {
 			return 0;
 		}
-		SDL_WindowFlags flags = bb::rhi::window_flags();
+		SDL_WindowFlags flags = blitzllvm::runtime::rhi::window_flags();
 		if (resizable) {
 			flags |= SDL_WINDOW_RESIZABLE;
 		}
@@ -115,17 +115,17 @@ namespace bb::gfx {
 		surface_state* s = new surface_state();
 		extras[handle - 1] = s;
 		s->window = blitzllvm::runtime::wnd::create_window(title ? title : "", width, height, flags);
-		if (!s->window || !bb::rhi::create_surface(s->window, s->surface)) {
+		if (!s->window || !blitzllvm::runtime::rhi::create_surface(s->window, s->surface)) {
 			destroy_extra_surface(handle);
 			return 0;
 		}
 		// The queue that was picked for the first window has to be able to show pictures in this one as well.
-		if (!bb::rhi::can_present_to(s->surface)) {
+		if (!blitzllvm::runtime::rhi::can_present_to(s->surface)) {
 			destroy_extra_surface(handle);
 			return 0;
 		}
 		s->vsync = 1;
-		s->acquired = bb::rhi::create_semaphore();
+		s->acquired = blitzllvm::runtime::rhi::create_semaphore();
 		create_swapchain(*s);
 		return handle;
 	}
@@ -147,28 +147,28 @@ namespace bb::gfx {
 			return false;
 		}
 		uint32_t index = 0;
-		bb::rhi::present_result acquired = bb::rhi::acquire_image(s->chain, s->acquired, UINT64_MAX, false, index);
-		if ((acquired.status == bb::rhi::present_status::out_of_date) || (acquired.status == bb::rhi::present_status::suboptimal)) {
+		blitzllvm::runtime::rhi::present_result acquired = blitzllvm::runtime::rhi::acquire_image(s->chain, s->acquired, UINT64_MAX, false, index);
+		if ((acquired.status == blitzllvm::runtime::rhi::present_status::out_of_date) || (acquired.status == blitzllvm::runtime::rhi::present_status::suboptimal)) {
 			s->resized = true;
-			if (acquired.status == bb::rhi::present_status::out_of_date) {
+			if (acquired.status == blitzllvm::runtime::rhi::present_status::out_of_date) {
 				return false;
 			}
 		} else {
-			bb::rhi::check_result(acquired.native, "vkAcquireNextImageKHR");
+			blitzllvm::runtime::rhi::check_result(acquired.native, "vkAcquireNextImageKHR");
 		}
 
 		begin_commands();
-		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::undefined, bb::rhi::image_state::copy_dst);
+		barrier(uint64_t(s->chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
 		const vector4 color = {r, gr, b, 1.0f};
-		bb::rhi::clear_image(uint64_t(s->chain.images[index]), color, 1, 1);
-		barrier(uint64_t(s->chain.images[index]), bb::rhi::image_state::copy_dst, bb::rhi::image_state::present);
+		blitzllvm::runtime::rhi::clear_image(uint64_t(s->chain.images[index]), color, 1, 1);
+		barrier(uint64_t(s->chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
 		submit_commands(s->acquired, uint64_t(s->chain.done[index]));
 
-		bb::rhi::present_result shown = bb::rhi::present_image(s->chain, bb::rhi::main_queue(), uint64_t(s->chain.done[index]), index, false, true);
-		if ((shown.status == bb::rhi::present_status::out_of_date) || (shown.status == bb::rhi::present_status::suboptimal)) {
+		blitzllvm::runtime::rhi::present_result shown = blitzllvm::runtime::rhi::present_image(s->chain, blitzllvm::runtime::rhi::main_queue(), uint64_t(s->chain.done[index]), index, false, true);
+		if ((shown.status == blitzllvm::runtime::rhi::present_status::out_of_date) || (shown.status == blitzllvm::runtime::rhi::present_status::suboptimal)) {
 			s->resized = true;
 		} else {
-			bb::rhi::check_result(shown.native, "vkQueuePresentKHR");
+			blitzllvm::runtime::rhi::check_result(shown.native, "vkQueuePresentKHR");
 		}
 		return true;
 	}
@@ -244,7 +244,7 @@ namespace bb::gfx {
 
 	void test_lazy_device_finish(const char* path) {
 		if (FILE* file = fopen(path, "a")) {
-			fprintf(file, "%d\n", (bb::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0);
+			fprintf(file, "%d\n", (blitzllvm::runtime::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0);
 			fclose(file);
 		}
 	}

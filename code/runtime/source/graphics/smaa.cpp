@@ -56,16 +56,16 @@ namespace bb::gfx::smaa {
 		int owner = 0; // The camera that the images are for.
 		uint32_t width = 0;
 		uint32_t height = 0;
-		bb::rhi::format format = bb::rhi::format::undefined;
+		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
 		bool temporal = false;
 		gpu_image src;
 		gpu_image edges;
 		gpu_image blend;
 		gpu_image out[2];
-		bb::rhi::binding_group edges_set;
-		bb::rhi::binding_group weights_set;
-		bb::rhi::binding_group blend_set;
-		bb::rhi::binding_group resolve_set[2];
+		blitzllvm::runtime::rhi::binding_group edges_set;
+		blitzllvm::runtime::rhi::binding_group weights_set;
+		blitzllvm::runtime::rhi::binding_group blend_set;
+		blitzllvm::runtime::rhi::binding_group resolve_set[2];
 		uint64_t depth_view = 0;
 		int current = 0; // The one of out that this picture goes to.
 		bool history = false; // The other one has the picture before.
@@ -79,27 +79,27 @@ namespace bb::gfx::smaa {
 	static uint32_t slot_used[max_slots];
 
 	static bool ready = false;
-	static bb::rhi::pipeline_layout layout;
+	static blitzllvm::runtime::rhi::pipeline_layout layout;
 	// From the cache of samplers, which frees them.
-	static bb::rhi::sampler linear;
-	static bb::rhi::sampler nearest;
+	static blitzllvm::runtime::rhi::sampler linear;
+	static blitzllvm::runtime::rhi::sampler nearest;
 	// Edges, weights, blend, resolve.
-	static bb::rhi::shader vertex_modules[4];
-	static bb::rhi::shader fragment_modules[4];
-	static bb::rhi::pipeline edges_pipeline;
-	static bb::rhi::pipeline weights_pipeline;
+	static blitzllvm::runtime::rhi::shader vertex_modules[4];
+	static blitzllvm::runtime::rhi::shader fragment_modules[4];
+	static blitzllvm::runtime::rhi::pipeline edges_pipeline;
+	static blitzllvm::runtime::rhi::pipeline weights_pipeline;
 
 	struct format_pipelines {
-		bb::rhi::format format = bb::rhi::format::undefined;
-		bb::rhi::pipeline blend;
-		bb::rhi::pipeline resolve;
+		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
+		blitzllvm::runtime::rhi::pipeline blend;
+		blitzllvm::runtime::rhi::pipeline resolve;
 	};
 
 	static format_pipelines pipelines[8];
 	static gpu_image area_texture;
 	static gpu_image search_texture;
-	static bb::rhi::gpu_buffer area_staging;
-	static bb::rhi::gpu_buffer search_staging;
+	static blitzllvm::runtime::rhi::gpu_buffer area_staging;
+	static blitzllvm::runtime::rhi::gpu_buffer search_staging;
 
 	// Matrices are in the order of the rest of the runtime: columns first.
 	static void multiply(const double* a, const double* b, double* out) {
@@ -197,37 +197,37 @@ namespace bb::gfx::smaa {
 		return oldest;
 	}
 
-	static bb::rhi::sampler make_sampler(bb::rhi::filter filter) {
-		bb::rhi::sampler_desc d;
+	static blitzllvm::runtime::rhi::sampler make_sampler(blitzllvm::runtime::rhi::filter filter) {
+		blitzllvm::runtime::rhi::sampler_desc d;
 		d.min = d.mag = filter; // Nearest between levels, clamped.
-		return bb::rhi::get_sampler(d);
+		return blitzllvm::runtime::rhi::get_sampler(d);
 	}
 
-	static gpu_image upload_lookup(bb::rhi::format format, uint32_t width, uint32_t height, const unsigned char* data, size_t size, bb::rhi::gpu_buffer& staging) {
+	static gpu_image upload_lookup(blitzllvm::runtime::rhi::format format, uint32_t width, uint32_t height, const unsigned char* data, size_t size, blitzllvm::runtime::rhi::gpu_buffer& staging) {
 		void* mapped;
-		bb::rhi::create_buffer(staging, size, bb::rhi::transfer_source, bb::rhi::memory::mapped);
+		blitzllvm::runtime::rhi::create_buffer(staging, size, blitzllvm::runtime::rhi::transfer_source, blitzllvm::runtime::rhi::memory::mapped);
 		mapped = staging.mapped;
 		memcpy(mapped, data, size);
-		gpu_image image = create_image(width, height, bb::rhi::image_sampled | bb::rhi::image_copy_destination, (format));
-		transition(image, bb::rhi::image_state::copy_dst);
-		bb::rhi::buffer_image_copy copy;
+		gpu_image image = create_image(width, height, blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination, (format));
+		transition(image, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.w = width;
 		copy.h = height;
-		bb::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
-		transition(image, bb::rhi::image_state::sampled);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
+		transition(image, blitzllvm::runtime::rhi::image_state::sampled);
 		return image;
 	}
 
 	static void create_resources() {
-		bb::rhi::layout_desc desc;
-		desc.sets[0] = bb::rhi::group_kind::images3;
+		blitzllvm::runtime::rhi::layout_desc desc;
+		desc.sets[0] = blitzllvm::runtime::rhi::group_kind::images3;
 		desc.set_count = 1;
 		desc.push_size = sizeof(constants);
-		desc.push_stages = bb::rhi::stage_vertex | bb::rhi::stage_fragment;
-		layout = bb::rhi::get_layout(desc);
+		desc.push_stages = blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment;
+		layout = blitzllvm::runtime::rhi::get_layout(desc);
 
-		linear = make_sampler(bb::rhi::filter::linear);
-		nearest = make_sampler(bb::rhi::filter::nearest);
+		linear = make_sampler(blitzllvm::runtime::rhi::filter::linear);
+		nearest = make_sampler(blitzllvm::runtime::rhi::filter::nearest);
 
 		// smaa.bbs, one pass for each BB_PASS.
 		static const char* const passes[4] = {"#define BB_PASS 0\n", "#define BB_PASS 1\n", "#define BB_PASS 2\n", "#define BB_PASS 3\n"};
@@ -235,29 +235,29 @@ namespace bb::gfx::smaa {
 			vertex_modules[i] = create_shader_source("smaa.bbs", 'v', passes[i]);
 			fragment_modules[i] = create_shader_source("smaa.bbs", 'f', passes[i]);
 		}
-		edges_pipeline = create_fullscreen_pipeline(vertex_modules[0], fragment_modules[0], layout, bb::rhi::format::rg8);
-		weights_pipeline = create_fullscreen_pipeline(vertex_modules[1], fragment_modules[1], layout, bb::rhi::format::rgba8);
+		edges_pipeline = create_fullscreen_pipeline(vertex_modules[0], fragment_modules[0], layout, blitzllvm::runtime::rhi::format::rg8);
+		weights_pipeline = create_fullscreen_pipeline(vertex_modules[1], fragment_modules[1], layout, blitzllvm::runtime::rhi::format::rgba8);
 
-		area_texture = upload_lookup(bb::rhi::format::rg8, 160, 560, bb_smaa_area_texture, sizeof(bb_smaa_area_texture), area_staging);
-		search_texture = upload_lookup(bb::rhi::format::r8, 64, 16, bb_smaa_search_texture, sizeof(bb_smaa_search_texture), search_staging);
+		area_texture = upload_lookup(blitzllvm::runtime::rhi::format::rg8, 160, 560, bb_smaa_area_texture, sizeof(bb_smaa_area_texture), area_staging);
+		search_texture = upload_lookup(blitzllvm::runtime::rhi::format::r8, 64, 16, bb_smaa_search_texture, sizeof(bb_smaa_search_texture), search_staging);
 		ready = true;
 	}
 
-	static format_pipelines& pipelines_for(bb::rhi::format format) {
+	static format_pipelines& pipelines_for(blitzllvm::runtime::rhi::format format) {
 		int free_index = -1;
 		for (uint32_t i = 0; i < 8; i++) {
 			if (pipelines[i].format == format) {
 				return pipelines[i];
 			}
-			if ((free_index < 0) && (pipelines[i].format == bb::rhi::format::undefined)) {
+			if ((free_index < 0) && (pipelines[i].format == blitzllvm::runtime::rhi::format::undefined)) {
 				free_index = int(i);
 			}
 		}
 		if (free_index < 0) {
 			free_index = 0; // More formats than there can be: not reached, the targets of 3D have a few.
-			bb::rhi::wait_idle();
-			bb::rhi::destroy_pipeline(pipelines[0].blend);
-			bb::rhi::destroy_pipeline(pipelines[0].resolve);
+			blitzllvm::runtime::rhi::wait_idle();
+			blitzllvm::runtime::rhi::destroy_pipeline(pipelines[0].blend);
+			blitzllvm::runtime::rhi::destroy_pipeline(pipelines[0].resolve);
 		}
 		format_pipelines& p = pipelines[free_index];
 		p.format = format;
@@ -266,14 +266,14 @@ namespace bb::gfx::smaa {
 		return p;
 	}
 
-	static void write_set(bb::rhi::binding_group set, gpu_image const * a, bb::rhi::sampler sa, gpu_image const * b, bb::rhi::sampler sb, uint64_t c, bb::rhi::sampler sc) {
-		bb::rhi::set_group_image(set, 0, uint64_t(a->view), sa);
-		bb::rhi::set_group_image(set, 1, uint64_t(b->view), sb);
-		bb::rhi::set_group_image(set, 2, uint64_t(c), sc);
+	static void write_set(blitzllvm::runtime::rhi::binding_group set, gpu_image const * a, blitzllvm::runtime::rhi::sampler sa, gpu_image const * b, blitzllvm::runtime::rhi::sampler sb, uint64_t c, blitzllvm::runtime::rhi::sampler sc) {
+		blitzllvm::runtime::rhi::set_group_image(set, 0, uint64_t(a->view), sa);
+		blitzllvm::runtime::rhi::set_group_image(set, 1, uint64_t(b->view), sb);
+		blitzllvm::runtime::rhi::set_group_image(set, 2, uint64_t(c), sc);
 	}
 
-	static void allocate_set(bb::rhi::binding_group& set) {
-		set = bb::rhi::create_group(bb::rhi::group_kind::images3);
+	static void allocate_set(blitzllvm::runtime::rhi::binding_group& set) {
+		set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::images3);
 	}
 
 	static void release_slot(slot& s) {
@@ -282,10 +282,10 @@ namespace bb::gfx::smaa {
 		destroy_image(s.blend);
 		destroy_image(s.out[0]);
 		destroy_image(s.out[1]);
-		for (bb::rhi::binding_group set : {s.edges_set, s.weights_set, s.blend_set, s.resolve_set[0], s.resolve_set[1]}) {
-			bb::rhi::destroy_group(set);
+		for (blitzllvm::runtime::rhi::binding_group set : {s.edges_set, s.weights_set, s.blend_set, s.resolve_set[0], s.resolve_set[1]}) {
+			blitzllvm::runtime::rhi::destroy_group(set);
 		}
-		s.edges_set = s.weights_set = s.blend_set = s.resolve_set[0] = s.resolve_set[1] = bb::rhi::binding_group();
+		s.edges_set = s.weights_set = s.blend_set = s.resolve_set[0] = s.resolve_set[1] = blitzllvm::runtime::rhi::binding_group();
 		s.owner = 0;
 		s.width = s.height = 0;
 		s.depth_view = 0;
@@ -293,14 +293,14 @@ namespace bb::gfx::smaa {
 	}
 
 	// Makes what a camera needs on the GPU, if it has not got it or has the wrong size.
-	static void prepare_slot(slot& s, int camera, uint32_t width, uint32_t height, bb::rhi::format format, bool temporal, gpu_image& depth) {
+	static void prepare_slot(slot& s, int camera, uint32_t width, uint32_t height, blitzllvm::runtime::rhi::format format, bool temporal, gpu_image& depth) {
 		if ((s.owner != camera) || (s.width != width) || (s.height != height) || (s.format != format) || (s.temporal != temporal)) {
 			wait_gpu(); // The frame before may still use them.
 			release_slot(s);
-			bb::rhi::image_usage attachment = bb::rhi::image_color_target | bb::rhi::image_sampled;
-			s.src = create_image(width, height, bb::rhi::image_copy_destination | bb::rhi::image_sampled, (format));
-			s.edges = create_image(width, height, attachment, bb::rhi::format::rg8);
-			s.blend = create_image(width, height, attachment, bb::rhi::format::rgba8);
+			blitzllvm::runtime::rhi::image_usage attachment = blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_sampled;
+			s.src = create_image(width, height, blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_sampled, (format));
+			s.edges = create_image(width, height, attachment, blitzllvm::runtime::rhi::format::rg8);
+			s.blend = create_image(width, height, attachment, blitzllvm::runtime::rhi::format::rgba8);
 			if (temporal) {
 				s.out[0] = create_image(width, height, attachment, (format));
 				s.out[1] = create_image(width, height, attachment, (format));
@@ -329,9 +329,9 @@ namespace bb::gfx::smaa {
 	}
 
 	static void begin_pass(gpu_image& image, int32_rect_t area, bool clear, bool load = false) {
-		bb::rhi::pass_desc pass;
+		blitzllvm::runtime::rhi::pass_desc pass;
 		pass.colors[0].view = uint64_t(image.view);
-		pass.colors[0].load = clear ? bb::rhi::load_op::clear : (load ? bb::rhi::load_op::load : bb::rhi::load_op::dont_care);
+		pass.colors[0].load = clear ? blitzllvm::runtime::rhi::load_op::clear : (load ? blitzllvm::runtime::rhi::load_op::load : blitzllvm::runtime::rhi::load_op::dont_care);
 		pass.color_count = 1;
 		pass.width = image.width;
 		pass.height = image.height;
@@ -340,15 +340,15 @@ namespace bb::gfx::smaa {
 		pass.viewport[2] = float(area.w);
 		pass.viewport[3] = float(area.h);
 		pass.scissor = area;
-		bb::rhi::begin_pass(pass);
+		blitzllvm::runtime::rhi::begin_pass(pass);
 	}
 
-	static void draw_pass(bb::rhi::pipeline pipeline, bb::rhi::binding_group set, constants const & c) {
-		bb::rhi::bind_pipeline(pipeline, bb::rhi::format::undefined);
-		bb::rhi::bind_group(layout, 0, set);
-		bb::rhi::push_constants(layout, bb::rhi::stage_vertex | bb::rhi::stage_fragment, 0, sizeof(c), &c);
-		bb::rhi::draw(3, 1, 0, 0);
-		bb::rhi::end_pass();
+	static void draw_pass(blitzllvm::runtime::rhi::pipeline pipeline, blitzllvm::runtime::rhi::binding_group set, constants const & c) {
+		blitzllvm::runtime::rhi::bind_pipeline(pipeline, blitzllvm::runtime::rhi::format::undefined);
+		blitzllvm::runtime::rhi::bind_group(layout, 0, set);
+		blitzllvm::runtime::rhi::push_constants(layout, blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(c), &c);
+		blitzllvm::runtime::rhi::draw(3, 1, 0, 0);
+		blitzllvm::runtime::rhi::end_pass();
 	}
 } // namespace bb::gfx::smaa
 
@@ -364,7 +364,7 @@ namespace bb::gfx {
 		if (!ready) {
 			create_resources();
 		}
-		pipelines_for(bb::rhi::format::rgba8);
+		pipelines_for(blitzllvm::runtime::rhi::format::rgba8);
 		pipelines_for(g.buffer_format);
 	}
 
@@ -392,7 +392,7 @@ namespace bb::gfx {
 
 	antialias_plan antialias_begin(int mode, int camera, int target_handle, target_ref const & target, int32_rect_t viewport) {
 		antialias_plan plan;
-		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none) || bb::rhi::is_depth(target.image->format)) {
+		if ((mode == 0) || palette_mode() || (viewport.w < 4) || (viewport.h < 4) || !target.image || (target.image->block != block_format::none) || blitzllvm::runtime::rhi::is_depth(target.image->format)) {
 			return plan; // A depth texture (SetCameraDepthBuffer) has no colour to smooth.
 		}
 		plan.mode = 1;
@@ -462,17 +462,17 @@ namespace bb::gfx {
 		float weight = (r.temporal && s.history) ? r.history_weight : 0.0f;
 
 		// The part of the target that the camera drew.
-		transition(*target.image, bb::rhi::image_state::copy_src);
-		transition(s.src, bb::rhi::image_state::copy_dst);
-		bb::rhi::image_copy copy;
+		transition(*target.image, blitzllvm::runtime::rhi::image_state::copy_src);
+		transition(s.src, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::image_copy copy;
 		copy.src.mip = r.level;
 		copy.src.layer = r.layer;
 		copy.src.x = r.area.x;
 		copy.src.y = r.area.y;
 		copy.w = uint32_t(r.area.w);
 		copy.h = uint32_t(r.area.h);
-		bb::rhi::copy_image(uint64_t(target.image->image), uint64_t(s.src.image), &copy, 1);
-		transition(s.src, bb::rhi::image_state::sampled);
+		blitzllvm::runtime::rhi::copy_image(uint64_t(target.image->image), uint64_t(s.src.image), &copy, 1);
+		transition(s.src, blitzllvm::runtime::rhi::image_state::sampled);
 
 		constants c = {};
 		c.metrics[0] = 1.0f / float(r.area.w);
@@ -492,14 +492,14 @@ namespace bb::gfx {
 		int32_rect_t whole = {0, 0, r.area.w, r.area.h};
 
 		// Edges, then the weights of the blend along them.
-		transition(s.edges, bb::rhi::image_state::color_target);
+		transition(s.edges, blitzllvm::runtime::rhi::image_state::color_target);
 		begin_pass(s.edges, whole, true);
 		draw_pass(edges_pipeline, s.edges_set, c);
-		transition(s.edges, bb::rhi::image_state::sampled);
-		transition(s.blend, bb::rhi::image_state::color_target);
+		transition(s.edges, blitzllvm::runtime::rhi::image_state::sampled);
+		transition(s.blend, blitzllvm::runtime::rhi::image_state::color_target);
 		begin_pass(s.blend, whole, true);
 		draw_pass(weights_pipeline, s.weights_set, c);
-		transition(s.blend, bb::rhi::image_state::sampled);
+		transition(s.blend, blitzllvm::runtime::rhi::image_state::sampled);
 
 		// The blend itself reads the depth, to leave alone what 3D did not draw.
 		bool reads_depth = r.masked || r.temporal;
@@ -507,7 +507,7 @@ namespace bb::gfx {
 		// What 3D drew was dithered before it was smoothed, and smoothing makes colors between the steps of 8 bits that rounding would flatten
 		// again, so the last pass dithers what it makes (only a target of 8 bits per channel, the others are dithered when they are shown).
 		// The blend of T2x only makes the picture that the resolve then mixes, so that one is not rounded with noise.
-		float dither_for_pass = (target.image->format == bb::rhi::format::rgba8) ? dither_code() : 0.0f;
+		float dither_for_pass = (target.image->format == blitzllvm::runtime::rhi::format::rgba8) ? dither_code() : 0.0f;
 		vector3 steps = {0, 0, 0};
 		dither_steps(steps.data());
 		c.subsample[0] = steps[0];
@@ -516,13 +516,13 @@ namespace bb::gfx {
 		c.subsample[3] = float(bayer_levels());
 		c.resolve[2] = r.temporal ? 0.0f : dither_for_pass;
 		if (reads_depth) {
-			barrier(depth.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
+			barrier(depth.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
 		}
 		format_pipelines& p = pipelines_for(target.image->format);
 		int32_rect_t area = r.area;
 		if (!r.temporal) {
-			transition(*target.image, bb::rhi::image_state::color_target);
-			bb::rhi::pass_desc pass;
+			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
+			blitzllvm::runtime::rhi::pass_desc pass;
 			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
 			pass.color_count = 1;
 			pass.width = target_width(target);
@@ -532,19 +532,19 @@ namespace bb::gfx {
 			pass.viewport[2] = float(r.area.w);
 			pass.viewport[3] = float(r.area.h);
 			pass.scissor = r.area;
-			bb::rhi::begin_pass(pass);
+			blitzllvm::runtime::rhi::begin_pass(pass);
 			draw_pass(p.blend, s.blend_set, c);
 		} else {
 			gpu_image& now = s.out[s.current];
 			gpu_image& before = s.out[1 - s.current];
-			transition(now, bb::rhi::image_state::color_target);
-			transition(before, bb::rhi::image_state::sampled);
+			transition(now, blitzllvm::runtime::rhi::image_state::color_target);
+			transition(before, blitzllvm::runtime::rhi::image_state::sampled);
 			c.resolve[2] = 0.0f;
 			begin_pass(now, whole, false);
 			draw_pass(p.blend, s.blend_set, c);
-			transition(now, bb::rhi::image_state::sampled);
-			transition(*target.image, bb::rhi::image_state::color_target);
-			bb::rhi::pass_desc pass;
+			transition(now, blitzllvm::runtime::rhi::image_state::sampled);
+			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
+			blitzllvm::runtime::rhi::pass_desc pass;
 			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
 			pass.color_count = 1;
 			pass.width = target_width(target);
@@ -554,14 +554,14 @@ namespace bb::gfx {
 			pass.viewport[2] = float(r.area.w);
 			pass.viewport[3] = float(r.area.h);
 			pass.scissor = r.area;
-			bb::rhi::begin_pass(pass);
+			blitzllvm::runtime::rhi::begin_pass(pass);
 			c.resolve[2] = dither_for_pass;
 			draw_pass(p.resolve, s.resolve_set[s.current], c);
 			s.current = 1 - s.current;
 			s.history = true;
 		}
 		if (reads_depth) {
-			barrier(depth.image, bb::rhi::image_state::depth_read, bb::rhi::image_state::depth_target, true);
+			barrier(depth.image, blitzllvm::runtime::rhi::image_state::depth_read, blitzllvm::runtime::rhi::image_state::depth_target, true);
 		}
 		mark_level_written(*target.image, r.level);
 	}
@@ -578,24 +578,24 @@ namespace bb::gfx {
 		}
 		for (format_pipelines& p : pipelines) {
 			if (p.blend) {
-				bb::rhi::destroy_pipeline(p.blend);
-				bb::rhi::destroy_pipeline(p.resolve);
+				blitzllvm::runtime::rhi::destroy_pipeline(p.blend);
+				blitzllvm::runtime::rhi::destroy_pipeline(p.resolve);
 			}
 			p = format_pipelines();
 		}
-		bb::rhi::destroy_pipeline(edges_pipeline);
-		bb::rhi::destroy_pipeline(weights_pipeline);
-		edges_pipeline = weights_pipeline = bb::rhi::pipeline();
+		blitzllvm::runtime::rhi::destroy_pipeline(edges_pipeline);
+		blitzllvm::runtime::rhi::destroy_pipeline(weights_pipeline);
+		edges_pipeline = weights_pipeline = blitzllvm::runtime::rhi::pipeline();
 		for (uint32_t i = 0; i < 4; i++) {
 			destroy_shader(vertex_modules[i]);
 			destroy_shader(fragment_modules[i]);
 		}
-		linear = nearest = bb::rhi::sampler();
-		layout = bb::rhi::pipeline_layout();
+		linear = nearest = blitzllvm::runtime::rhi::sampler();
+		layout = blitzllvm::runtime::rhi::pipeline_layout();
 		destroy_image(area_texture);
 		destroy_image(search_texture);
-		bb::rhi::destroy_buffer(area_staging);
-		bb::rhi::destroy_buffer(search_staging);
+		blitzllvm::runtime::rhi::destroy_buffer(area_staging);
+		blitzllvm::runtime::rhi::destroy_buffer(search_staging);
 		ready = false;
 	}
 } // namespace bb::gfx

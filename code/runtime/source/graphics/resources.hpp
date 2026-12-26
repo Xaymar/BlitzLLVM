@@ -65,7 +65,7 @@ namespace bb::gfx {
 		int cube_mode = 1; // SetCubeMode, which is also kept for a texture that is no cube map.
 		uint32_t last_used = 0; // The streaming frame (see streaming_frame) in which a scene last drew it.
 		gpu_image image;
-		bb::rhi::binding_group set;
+		blitzllvm::runtime::rhi::binding_group set;
 	};
 
 	// A sampler made by CreateSampler: how a texture that it is set on (SetTextureSampler) is read. The Vulkan sampler is made when
@@ -97,7 +97,7 @@ namespace bb::gfx {
 		std::array<uint8_t, 3> mask = {0, 0, 0};
 		bool masked = true;
 		gpu_image image;
-		bb::rhi::binding_group set;
+		blitzllvm::runtime::rhi::binding_group set;
 		uint8_t* solid = nullptr; // For collisions: one byte per pixel of the sheet, 1 where it is not the mask color.
 		uint32_t solid_generation = 0; // What image_generation was when solid was made.
 		bool internal = false; // Not one of the program's images: it is not counted and has no handle that a program has.
@@ -177,7 +177,7 @@ namespace bb::gfx {
 	static_assert(flush_reached(no_flush - 1, 0) && flush_reached(no_flush - 3, 2) && !flush_reached(0, no_flush - 1), "Flushes in order where the number starts over.");
 
 	struct graveyard_entry {
-		uint64_t buffer; // Handles of the backend, as in bb::rhi::gpu_buffer.
+		uint64_t buffer; // Handles of the backend, as in blitzllvm::runtime::rhi::gpu_buffer.
 		uint64_t allocation;
 		uint32_t flush = flush_number; // Destroyed once the flushes up to this one are done on the GPU.
 	};
@@ -187,24 +187,24 @@ namespace bb::gfx {
 	constexpr uint32_t frame_slots = 2;
 
 	struct submit_job {
-		bb::rhi::submission what; // The semaphores; signal is also what the present waits for.
+		blitzllvm::runtime::rhi::submission what; // The semaphores; signal is also what the present waits for.
 		bool present = false;
-		uint64_t swapchain = 0; // bb::rhi::swapchain::handle
+		uint64_t swapchain = 0; // blitzllvm::runtime::rhi::swapchain::handle
 		uint32_t index = 0;
 	};
 
 	struct frame_slot {
-		bb::rhi::frame_sync sync; // Command buffer, fence and the acquire semaphore (see rhi/rhi.hpp).
+		blitzllvm::runtime::rhi::frame_sync sync; // Command buffer, fence and the acquire semaphore (see rhi/rhi.hpp).
 		rhi::gpu_buffer entity_buffer;
 		uint32_t entity_capacity = 0;
-		bb::rhi::binding_group entity_set;
+		blitzllvm::runtime::rhi::binding_group entity_set;
 		rhi::gpu_buffer layer_buffer; // The layer_data of the draws that have texture layers, bound with the draw data (set 2, binding 1).
 		uint32_t layer_capacity = 0;
 		rhi::gpu_buffer parameter_buffer; // The blocks of parameters of custom shaders (BB_PARAMETERS) of the draws, as float4 (set 2, binding 2).
 		uint32_t parameter_capacity = 0;
 		rhi::gpu_buffer scene_buffer;
-		bb::rhi::binding_group scene_set;
-		bb::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
+		blitzllvm::runtime::rhi::binding_group scene_set;
+		blitzllvm::runtime::rhi::frame_groups layer_groups; // Groups of draws with texture layers (see layered_texture_set), given out until the frame is done.
 		int state = 0; // 0 free, 1 waits for the submission thread, 2 sent to the GPU.
 		uint32_t flush_id = no_flush; // The last flush that is in it.
 		submit_job job;

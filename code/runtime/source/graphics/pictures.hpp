@@ -116,7 +116,7 @@ namespace bb::gfx {
 	/** Whether the device can sample, and copy to and from, images of this format. */
 	bool compressed_supported(block_format format);
 	/** The format of an image of blocks. */
-	bb::rhi::format block_image_format(block_format format, bool srgb);
+	blitzllvm::runtime::rhi::format block_image_format(block_format format, bool srgb);
 	/** Uploads blocks into a new image and a descriptor set. With opaque the alpha is always 1. */
-	void upload_compressed(gpu_image& image, bb::rhi::binding_group& set, picture const & p, bb::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb = false, bool streamable = false);
+	void upload_compressed(gpu_image& image, blitzllvm::runtime::rhi::binding_group& set, picture const & p, blitzllvm::runtime::rhi::sampler sampler, bool opaque, bool mipmaps, bool srgb = false, bool streamable = false);
 } // namespace bb::gfx

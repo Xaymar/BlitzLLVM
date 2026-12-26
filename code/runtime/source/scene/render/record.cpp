@@ -47,7 +47,7 @@ namespace bb::gfx {
 		rhi::create_buffer(g.entity_buffer, uint64_t(capacity) * sizeof(entity_push), rhi::storage_data, rhi::memory::mapped);
 		g.entity_capacity = capacity;
 
-		bb::rhi::set_group_buffer(g.entity_set, 0, uint64_t(g.entity_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 0, uint64_t(g.entity_buffer.vk), 0, false);
 	}
 
 	// Makes room in the buffer of what the texture layers need, like ensure_entities does for the draws. Written when the draws are recorded.
@@ -66,7 +66,7 @@ namespace bb::gfx {
 		rhi::create_buffer(g.layer_buffer, uint64_t(capacity) * sizeof(layer_data), rhi::storage_data, rhi::memory::mapped);
 		g.layer_capacity = capacity;
 
-		bb::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
 	}
 
 	// Makes room in the buffer of the parameters of custom shaders (in float4), like ensure_layers. Written when the draws are recorded.
@@ -85,7 +85,7 @@ namespace bb::gfx {
 		rhi::create_buffer(g.parameter_buffer, uint64_t(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
 		g.parameter_capacity = capacity;
 
-		bb::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
 	}
 
 	bb::buffer<draw_record> draws;
@@ -176,18 +176,18 @@ namespace bb::gfx {
 			return i == c.face ? t.image : c.faces[i];
 		};
 		for (int i = 0; i < 6; i++) {
-			transition(face(i), bb::rhi::image_state::copy_src);
+			transition(face(i), blitzllvm::runtime::rhi::image_state::copy_src);
 		}
-		transition(c.sheet, bb::rhi::image_state::copy_dst);
+		transition(c.sheet, blitzllvm::runtime::rhi::image_state::copy_dst);
 		for (int i = 0; i < 6; i++) {
-			bb::rhi::image_copy region;
+			blitzllvm::runtime::rhi::image_copy region;
 			region.dst.x = (i % 3) * t.width;
 			region.dst.y = (i / 3) * t.height;
 			region.w = uint32_t(t.width);
 			region.h = uint32_t(t.height);
-			bb::rhi::copy_image(uint64_t(face(i).image), uint64_t(c.sheet.image), &region, 1);
+			blitzllvm::runtime::rhi::copy_image(uint64_t(face(i).image), uint64_t(c.sheet.image), &region, 1);
 		}
-		transition(c.sheet, bb::rhi::image_state::sampled);
+		transition(c.sheet, blitzllvm::runtime::rhi::image_state::sampled);
 	}
 
 	// Draws what a camera had waiting.
@@ -198,7 +198,7 @@ namespace bb::gfx {
 			return;
 		}
 		// A depth texture as the target (a camera with SetCameraDepthBuffer and no SetCameraBuffer) is the depth of the pass, which has no colour.
-		const bool depth_only = bb::rhi::is_depth(target.image->format);
+		const bool depth_only = blitzllvm::runtime::rhi::is_depth(target.image->format);
 		gpu_image& depth_image = depth_only ? *target.image : depth_for(target_width(target), target_height(target));
 
 		// What is sampled has to be readable. What it is drawn to can not be.
@@ -216,7 +216,7 @@ namespace bb::gfx {
 				}
 			} else if (tex && tex->set && (tex->image.image != target.image->image)) {
 				refresh_mips(tex->image); // Whatever was drawn to it since is in its smaller levels as well.
-				transition(tex->image, bb::rhi::image_state::sampled);
+				transition(tex->image, blitzllvm::runtime::rhi::image_state::sampled);
 			}
 			// The texture layers after the first are sampled as well: their smaller levels are made and they are readable, too, and the
 			// sheets of their cube maps are made.
@@ -234,35 +234,35 @@ namespace bb::gfx {
 						}
 					} else if (layer && layer->set && (layer->image.image != target.image->image)) {
 						refresh_mips(layer->image);
-						transition(layer->image, bb::rhi::image_state::sampled);
+						transition(layer->image, blitzllvm::runtime::rhi::image_state::sampled);
 					}
 				}
 			}
 		}
 		if (!depth_only) {
 			refresh_for_level_recorded(*target.image, target.level); // A level below the first gets what was drawn above it first.
-			transition(*target.image, bb::rhi::image_state::color_target);
+			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
 			mark_level_written(*target.image, target.level);
-		} else if (depth_image.layout != bb::rhi::image_state::undefined) {
-			transition(depth_image, bb::rhi::image_state::depth_target); // It keeps what it holds, like a colour texture does.
+		} else if (depth_image.layout != blitzllvm::runtime::rhi::image_state::undefined) {
+			transition(depth_image, blitzllvm::runtime::rhi::image_state::depth_target); // It keeps what it holds, like a colour texture does.
 		}
-		bool fresh_depth = depth_image.layout == bb::rhi::image_state::undefined;
+		bool fresh_depth = depth_image.layout == blitzllvm::runtime::rhi::image_state::undefined;
 		if (fresh_depth) {
-			barrier(depth_image.image, bb::rhi::image_state::undefined, bb::rhi::image_state::depth_target, true);
-			depth_image.layout = bb::rhi::image_state::depth_target;
+			barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::depth_target, true);
+			depth_image.layout = blitzllvm::runtime::rhi::image_state::depth_target;
 		}
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
-		bb::rhi::viewport viewport = {float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h)};
+		blitzllvm::runtime::rhi::viewport viewport = {float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h)};
 		int32_rect_t scissor = scene.scissor;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
-		bb::rhi::pass_attachment depth;
+		blitzllvm::runtime::rhi::pass_attachment depth;
 		depth.view = depth_target_view(depth_image);
-		depth.load = fresh_depth ? bb::rhi::load_op::clear : bb::rhi::load_op::load;
+		depth.load = fresh_depth ? blitzllvm::runtime::rhi::load_op::clear : blitzllvm::runtime::rhi::load_op::load;
 		depth.clear[0] = 0.0f;
 
-		bb::rhi::pass_desc info;
+		blitzllvm::runtime::rhi::pass_desc info;
 		if (!depth_only) {
 			info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
 			info.color_count = 1;
@@ -279,19 +279,19 @@ namespace bb::gfx {
 		info.viewport[3] = viewport.h;
 		info.scissor = scissor;
 		// The stencil state that the backend has: every pass starts without one.
-		bb::rhi::stencil_state bound_stencil;
-		auto use_stencil = [&](bb::rhi::stencil_state const & wanted) {
+		blitzllvm::runtime::rhi::stencil_state bound_stencil;
+		auto use_stencil = [&](blitzllvm::runtime::rhi::stencil_state const & wanted) {
 			if (wanted != bound_stencil) {
-				bb::rhi::set_stencil(wanted);
+				blitzllvm::runtime::rhi::set_stencil(wanted);
 				bound_stencil = wanted;
 			}
 		};
-		auto begin_shared = [&](bb::rhi::pass_desc desc) {
+		auto begin_shared = [&](blitzllvm::runtime::rhi::pass_desc desc) {
 			desc.depth = depth;
-			bb::rhi::begin_pass(desc);
-			bound_stencil = bb::rhi::stencil_state();
+			blitzllvm::runtime::rhi::begin_pass(desc);
+			bound_stencil = blitzllvm::runtime::rhi::stencil_state();
 			if ((scene.channels != 15) && !depth_only) {
-				bb::rhi::set_color_mask(scene.channels); // SetCameraChannels (a camera with it has nothing order independent).
+				blitzllvm::runtime::rhi::set_color_mask(scene.channels); // SetCameraChannels (a camera with it has nothing order independent).
 			}
 		};
 		begin_shared(info);
@@ -310,7 +310,7 @@ namespace bb::gfx {
 				rgba_clear[2] = rgba[2] / 255.0f;
 			}
 			if (scene.channels == 15) {
-				bb::rhi::clear_color(rgba_clear, area.x, area.y, area.w, area.h);
+				blitzllvm::runtime::rhi::clear_color(rgba_clear, area.x, area.y, area.w, area.h);
 			} else if (scene.channels) {
 				masked_clear(rgba_clear, scene.channels, target.image->format); // Only the colors the camera draws (SetCameraChannels).
 			}
@@ -319,7 +319,7 @@ namespace bb::gfx {
 		// viewport of its view (BB_VIEW_VIEWPORTS). It only holds solid entities, so none of the passes below that start again happen in it.
 		const uint32_t views = (scene.views > 1) ? scene.views : 1;
 		if (views > 1) {
-			bb::rhi::viewport view_ports[max_views];
+			blitzllvm::runtime::rhi::viewport view_ports[max_views];
 			int32_rect_t view_scissors[max_views];
 			for (uint32_t v = 0; v < views; v++) {
 				scene_view_record const & view = scene_views[scene.first_view + v];
@@ -327,28 +327,28 @@ namespace bb::gfx {
 					clear_area(view.color, view.area);
 				}
 				if (view.clear_depth) {
-					bb::rhi::clear_depth(0.0f, view.area.x, view.area.y, view.area.w, view.area.h);
+					blitzllvm::runtime::rhi::clear_depth(0.0f, view.area.x, view.area.y, view.area.w, view.area.h);
 				}
 				view_ports[v] = {float(view.area.x) + 0.5f, float(view.area.y) + 0.5f, float(view.area.w), float(view.area.h)};
 				view_scissors[v] = view.area;
 			}
-			bb::rhi::set_viewports(view_ports, view_scissors, views);
+			blitzllvm::runtime::rhi::set_viewports(view_ports, view_scissors, views);
 		}
 		if (scene.clear_color) {
 			clear_area(scene.color, scene.area);
 		}
 		if (scene.clear_depth) {
-			bb::rhi::clear_depth(scene.depth_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+			blitzllvm::runtime::rhi::clear_depth(scene.depth_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 		if (scene.stencil && scene.clear_stencil && !depth_only) {
-			bb::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
+			blitzllvm::runtime::rhi::clear_stencil(scene.stencil_value, scene.area.x, scene.area.y, scene.area.w, scene.area.h);
 		}
 
 		uint32_t scene_offset = scene.slot * scene_stride;
-		bb::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
+		blitzllvm::runtime::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
 
-		bb::rhi::bind_group(g.layout3d, 2, g.entity_set);
-		bb::rhi::bind_group(g.layout3d, 3, g.sets[TEXTURE_WHITE]); // Nothing to read the depth of yet.
+		blitzllvm::runtime::rhi::bind_group(g.layout3d, 2, g.entity_set);
+		blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, g.sets[TEXTURE_WHITE]); // Nothing to read the depth of yet.
 
 		// The data of every draw goes to the buffer in the order of the draws, and the number of the draw is the first
 		// instance of its call: draws that are the same in everything but their data are one call of many instances.
@@ -363,19 +363,19 @@ namespace bb::gfx {
 			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, size_t(parameter_pushes.size) * sizeof(vector4));
 		}
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
-		std::map<std::pair<uint32_t, bb::rhi::binding_group>, bb::rhi::binding_group> layered_sets;
-		auto set_for_draw = [&](int texture_handle, uint32_t group) -> bb::rhi::binding_group {
+		std::map<std::pair<uint32_t, blitzllvm::runtime::rhi::binding_group>, blitzllvm::runtime::rhi::binding_group> layered_sets;
+		auto set_for_draw = [&](int texture_handle, uint32_t group) -> blitzllvm::runtime::rhi::binding_group {
 			auto usable = [&](texture_entry* tex) {
 				return tex && tex->set && (tex->cube || (tex->image.image != target.image->image));
 			};
 			texture_entry* tex = texture_of(texture_handle);
-			bb::rhi::binding_group set = usable(tex) ? tex->set : g.sets[TEXTURE_WHITE_3D];
+			blitzllvm::runtime::rhi::binding_group set = usable(tex) ? tex->set : g.sets[TEXTURE_WHITE_3D];
 			if (!group) {
 				return set;
 			}
-			bb::rhi::binding_group& made = layered_sets[{group, set}];
+			blitzllvm::runtime::rhi::binding_group& made = layered_sets[{group, set}];
 			if (!made) {
-				bb::rhi::binding_group layer_sets[max_texture_layers];
+				blitzllvm::runtime::rhi::binding_group layer_sets[max_texture_layers];
 				// A slot that a custom shader leaves empty between its textures (0) gets white, like a texture that is not there.
 				std::array<int, max_texture_layers> const & handles = layer_groups[group - 1];
 				uint32_t count = 0;
@@ -391,8 +391,8 @@ namespace bb::gfx {
 			return made;
 		};
 
-		bb::rhi::pipeline bound_pipeline;
-		bb::rhi::binding_group bound_set;
+		blitzllvm::runtime::rhi::pipeline bound_pipeline;
+		blitzllvm::runtime::rhi::binding_group bound_set;
 		uint64_t bound_vertices = 0;
 		uint64_t bound_second = 0;
 		uint64_t bound_indices = 0;
@@ -424,89 +424,89 @@ namespace bb::gfx {
 
 		// Order-independent transparency: the draws that are marked for it go to four images of their own, in a pass of their own, and the
 		// pass that follows them puts what they made on the picture (see graphics/oit.cpp).
-		bb::rhi::pass_desc oit_info = info;
+		blitzllvm::runtime::rhi::pass_desc oit_info = info;
 		bool oit_mode = false;
 		uint32_t oit_modes = 0;
 		// The moment based kind draws what is see-through twice: first (phase 1) to the sums of the optical depth and the moments, then (phase 2) the colors.
 		int oit_phase = 0;
 		uint32_t oit_begin = 0;
 		uint32_t oit_end = 0;
-		bb::rhi::pass_desc moment_info = info;
+		blitzllvm::runtime::rhi::pass_desc moment_info = info;
 		// The slots of samples kind draws the alpha-blended things (phase 3) to a multisampled color and depth, then the multiplied and added ones (phase 4) to the sums.
-		bb::rhi::pass_desc slot_info = info;
+		blitzllvm::runtime::rhi::pass_desc slot_info = info;
 		// The depth peeling (the exact reference) draws the alpha-blended things once per layer, from the farthest, and blends each layer into a float image.
-		bb::rhi::pass_desc peel_info = info;
-		bb::rhi::pass_desc accumulate_info = info;
+		blitzllvm::runtime::rhi::pass_desc peel_info = info;
+		blitzllvm::runtime::rhi::pass_desc accumulate_info = info;
 		uint32_t peel_layer = 0;
 		const uint32_t oit_w = target_width(target);
 		const uint32_t oit_h = target_height(target);
-		auto oit_bit = [&](bb::rhi::pipeline pipeline) -> uint32_t {
+		auto oit_bit = [&](blitzllvm::runtime::rhi::pipeline pipeline) -> uint32_t {
 			return (pipeline == g.add3d) ? 2u : ((pipeline == g.mul3d || pipeline == g.mul2x3d) ? 1u : 0u);
 		};
-		auto oit_index = [&](bb::rhi::pipeline pipeline) -> int {
+		auto oit_index = [&](blitzllvm::runtime::rhi::pipeline pipeline) -> int {
 			return (pipeline == g.blend3d) ? 0 : ((pipeline == g.mul3d) ? 1 : ((pipeline == g.add3d) ? 2 : 3));
 		};
 		auto leave_oit = [&]() {
-			bb::rhi::end_pass();
+			blitzllvm::runtime::rhi::end_pass();
 			oit_to_sampled(oit_w, oit_h);
-			depth.load = bb::rhi::load_op::load;
+			depth.load = blitzllvm::runtime::rhi::load_op::load;
 			oit_mode = false;
 			oit_phase = 0;
 			begin_shared(info);
-			bb::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
-			bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
-			bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+			blitzllvm::runtime::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
+			blitzllvm::runtime::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
+			blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 			oit_composite(target.image->format, oit_w, oit_h, oit_modes);
-			bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+			blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 			// The pass over the picture had a pipeline layout of its own, so what the 3D pipelines read has to be bound again.
-			bb::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
-			bb::rhi::bind_group(g.layout3d, 2, g.entity_set);
-			bb::rhi::binding_group depth_bound = read_only ? depth_set_for(depth_image) : g.sets[TEXTURE_WHITE];
-			bb::rhi::bind_group(g.layout3d, 3, depth_bound);
-			bound_pipeline = bb::rhi::pipeline();
-			bound_set = bb::rhi::binding_group();
+			blitzllvm::runtime::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
+			blitzllvm::runtime::rhi::bind_group(g.layout3d, 2, g.entity_set);
+			blitzllvm::runtime::rhi::binding_group depth_bound = read_only ? depth_set_for(depth_image) : g.sets[TEXTURE_WHITE];
+			blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, depth_bound);
+			bound_pipeline = blitzllvm::runtime::rhi::pipeline();
+			bound_set = blitzllvm::runtime::rhi::binding_group();
 			forget_state();
 		};
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
 				// This layer is drawn: it goes into the accumulated layers, and the next one is peeled off, or the accumulated layers go on the picture.
-				bb::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
-				bb::rhi::end_pass();
+				blitzllvm::runtime::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
+				blitzllvm::runtime::rhi::end_pass();
 				oit_peel_to_sampled(oit_w, oit_h, peel_layer);
 				accumulate_info = info;
 				accumulate_info.color_count = 1;
 				oit_accumulate_begin(oit_w, oit_h, peel_layer, &accumulate_info.colors[0]);
-				depth.load = bb::rhi::load_op::load;
+				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(accumulate_info);
-				bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
-				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+				blitzllvm::runtime::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
+				blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 				oit_composite_layer(oit_w, oit_h);
-				bb::rhi::end_pass();
+				blitzllvm::runtime::rhi::end_pass();
 				peel_layer++;
-				bound_pipeline = bb::rhi::pipeline();
+				bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 				forget_state();
 				if (peel_layer < oit_peel_layers()) {
 					peel_info = info;
 					peel_info.color_count = 1;
 					peel_info.has_depth = true;
-					bb::rhi::binding_group before = oit_peel_begin(oit_w, oit_h, peel_layer, &peel_info.colors[0], &peel_info.depth);
-					bb::rhi::begin_pass(peel_info);
-					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+					blitzllvm::runtime::rhi::binding_group before = oit_peel_begin(oit_w, oit_h, peel_layer, &peel_info.colors[0], &peel_info.depth);
+					blitzllvm::runtime::rhi::begin_pass(peel_info);
+					blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+					blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 					// The pass over the layer had a pipeline layout of its own, so what the 3D pipelines read has to be bound again.
-					bb::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
-					bb::rhi::bind_group(g.layout3d, 2, g.entity_set);
-					bb::rhi::bind_group(g.layout3d, 3, before);
-					bound_set = bb::rhi::binding_group();
+					blitzllvm::runtime::rhi::bind_group_at(g.layout3d, 1, g.scene_set, scene_offset);
+					blitzllvm::runtime::rhi::bind_group(g.layout3d, 2, g.entity_set);
+					blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, before);
+					bound_set = blitzllvm::runtime::rhi::binding_group();
 					i = oit_begin;
 					continue;
 				}
 				oit_accumulated_to_sampled(oit_w, oit_h);
 				begin_shared(info);
-				bb::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
-				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+				blitzllvm::runtime::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
+				blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 				oit_composite_accumulated(target.image->format, oit_w, oit_h);
-				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+				blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
 				oit_modes = 0; // The draws of the layers added their blend modes; nothing is left for leave_oit to put on the picture.
 				oit_phase = 0; // The pass that is open is the one of the scene, and leave_oit closes it when the next draw is not see-through.
 				i = oit_end;
@@ -514,19 +514,19 @@ namespace bb::gfx {
 			}
 			if ((oit_phase == 3) && (i >= oit_end)) {
 				// The slots are filled: the multiplied and added things are drawn to the sums, then both are put on the picture.
-				bb::rhi::end_pass();
+				blitzllvm::runtime::rhi::end_pass();
 				oit_slots_to_sampled(oit_w, oit_h);
 				oit_info = info;
 				oit_info.color_count = 4;
 				oit_attachments(oit_w, oit_h, oit_info.colors);
-				depth.load = bb::rhi::load_op::load;
+				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(oit_info);
-				for (bb::rhi::pass_attachment& attachment : oit_info.colors) {
-					attachment.load = bb::rhi::load_op::load;
+				for (blitzllvm::runtime::rhi::pass_attachment& attachment : oit_info.colors) {
+					attachment.load = blitzllvm::runtime::rhi::load_op::load;
 				}
-				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-				bound_pipeline = bb::rhi::pipeline();
+				blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+				blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+				bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 				forget_state();
 				oit_phase = 4;
 				i = oit_begin;
@@ -534,38 +534,38 @@ namespace bb::gfx {
 			}
 			if ((oit_phase == 1) && (i >= oit_end)) {
 				// The sums are done: the second pass draws the same range again, with the colors.
-				bb::rhi::end_pass();
+				blitzllvm::runtime::rhi::end_pass();
 				oit_moments_to_sampled(oit_w, oit_h);
 				oit_info = info;
 				oit_info.color_count = 4;
 				oit_attachments_color(oit_w, oit_h, oit_info.colors);
-				depth.load = bb::rhi::load_op::load;
+				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(oit_info);
-				for (bb::rhi::pass_attachment& attachment : oit_info.colors) {
-					attachment.load = bb::rhi::load_op::load;
+				for (blitzllvm::runtime::rhi::pass_attachment& attachment : oit_info.colors) {
+					attachment.load = blitzllvm::runtime::rhi::load_op::load;
 				}
-				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-				bb::rhi::binding_group moment_set = oit_moment_set(oit_w, oit_h);
-				bb::rhi::bind_group(oit_layout3d(), 4, moment_set);
-				bound_pipeline = bb::rhi::pipeline();
+				blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+				blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+				blitzllvm::runtime::rhi::binding_group moment_set = oit_moment_set(oit_w, oit_h);
+				blitzllvm::runtime::rhi::bind_group(oit_layout3d(), 4, moment_set);
+				bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 				forget_state();
 				oit_phase = 2;
 				i = oit_begin;
 				continue;
 			}
 			if ((i == soft_first) && !read_only) {
-				bb::rhi::end_pass();
-				barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
+				blitzllvm::runtime::rhi::end_pass();
+				barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
 				depth.read_only = true;
-				depth.load = bb::rhi::load_op::load;
+				depth.load = blitzllvm::runtime::rhi::load_op::load;
 				begin_shared(oit_mode ? oit_info : info);
-				bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-				bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-				bb::rhi::binding_group depth_set = depth_set_for(depth_image);
-				bb::rhi::bind_group(g.layout3d, 3, depth_set);
+				blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+				blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+				blitzllvm::runtime::rhi::binding_group depth_set = depth_set_for(depth_image);
+				blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, depth_set);
 				read_only = true;
-				bound_pipeline = bb::rhi::pipeline();
+				bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 				forget_state();
 			}
 			draw_record& d = draws[scene.first_draw + i];
@@ -593,7 +593,7 @@ namespace bb::gfx {
 			}
 			if (d.oit != oit_mode) {
 				if (d.oit && oit_peel()) {
-					bb::rhi::end_pass();
+					blitzllvm::runtime::rhi::end_pass();
 					oit_begin = i;
 					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
@@ -601,11 +601,11 @@ namespace bb::gfx {
 					}
 					if (!read_only) {
 						// The first layer tests against the depth of the scene in the shader, so it is only read from here on.
-						barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
+						barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
 						depth.read_only = true;
 						read_only = true;
 					}
-					depth.load = bb::rhi::load_op::load;
+					depth.load = blitzllvm::runtime::rhi::load_op::load;
 					peel_layer = 0;
 					peel_info = info;
 					peel_info.color_count = 1;
@@ -613,15 +613,15 @@ namespace bb::gfx {
 					oit_mode = true;
 					oit_modes = 0;
 					oit_phase = 5;
-					bb::rhi::begin_pass(peel_info);
-					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-					bb::rhi::binding_group scene_set = depth_set_for(depth_image);
-					bb::rhi::bind_group(g.layout3d, 3, scene_set);
-					bound_pipeline = bb::rhi::pipeline();
+					blitzllvm::runtime::rhi::begin_pass(peel_info);
+					blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+					blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+					blitzllvm::runtime::rhi::binding_group scene_set = depth_set_for(depth_image);
+					blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, scene_set);
+					bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 					forget_state();
 				} else if (d.oit && oit_slots()) {
-					bb::rhi::end_pass();
+					blitzllvm::runtime::rhi::end_pass();
 					oit_begin = i;
 					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
@@ -629,25 +629,25 @@ namespace bb::gfx {
 					}
 					if (!read_only) {
 						// The slots test against the depth of the scene in the shader, so it is only read from here on (as with a depth fade).
-						barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
+						barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
 						depth.read_only = true;
 						read_only = true;
 					}
-					bb::rhi::binding_group depth_set = depth_set_for(depth_image);
-					bb::rhi::bind_group(g.layout3d, 3, depth_set);
+					blitzllvm::runtime::rhi::binding_group depth_set = depth_set_for(depth_image);
+					blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, depth_set);
 					slot_info = info;
 					slot_info.color_count = 2;
 					oit_attachments_slots(oit_w, oit_h, slot_info.colors, &slot_info.depth);
 					oit_mode = true;
 					oit_modes = 0;
 					oit_phase = 3;
-					bb::rhi::begin_pass(slot_info);
-					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-					bound_pipeline = bb::rhi::pipeline();
+					blitzllvm::runtime::rhi::begin_pass(slot_info);
+					blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+					blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+					bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 					forget_state();
 				} else if (d.oit && oit_moments()) {
-					bb::rhi::end_pass();
+					blitzllvm::runtime::rhi::end_pass();
 					oit_begin = i;
 					oit_end = i;
 					while ((oit_end < scene.draw_count) && draws[scene.first_draw + oit_end].oit) {
@@ -655,39 +655,39 @@ namespace bb::gfx {
 					}
 					if ((soft_first < oit_end) && !read_only) {
 						// The sprites with a depth fade read the depth buffer, in both passes: it is only read from here on.
-						barrier(depth_image.image, bb::rhi::image_state::depth_target, bb::rhi::image_state::depth_read, true);
+						barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
 						depth.read_only = true;
-						bb::rhi::binding_group depth_set = depth_set_for(depth_image);
-						bb::rhi::bind_group(g.layout3d, 3, depth_set);
+						blitzllvm::runtime::rhi::binding_group depth_set = depth_set_for(depth_image);
+						blitzllvm::runtime::rhi::bind_group(g.layout3d, 3, depth_set);
 						read_only = true;
 					}
 					moment_info = info;
 					moment_info.color_count = 2;
 					oit_attachments_moments(oit_w, oit_h, moment_info.colors);
-					depth.load = bb::rhi::load_op::load;
+					depth.load = blitzllvm::runtime::rhi::load_op::load;
 					oit_mode = true;
 					oit_modes = 0;
 					oit_phase = 1;
 					begin_shared(moment_info);
-					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-					bound_pipeline = bb::rhi::pipeline();
+					blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+					blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+					bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 					forget_state();
 				} else if (d.oit) {
-					bb::rhi::end_pass();
+					blitzllvm::runtime::rhi::end_pass();
 					oit_info = info;
 					oit_info.color_count = 4;
 					oit_attachments(oit_w, oit_h, oit_info.colors);
-					depth.load = bb::rhi::load_op::load;
+					depth.load = blitzllvm::runtime::rhi::load_op::load;
 					oit_mode = true;
 					oit_modes = 0;
 					begin_shared(oit_info);
-					for (bb::rhi::pass_attachment& attachment : oit_info.colors) {
-						attachment.load = bb::rhi::load_op::load; // For when a depth fade restarts the pass.
+					for (blitzllvm::runtime::rhi::pass_attachment& attachment : oit_info.colors) {
+						attachment.load = blitzllvm::runtime::rhi::load_op::load; // For when a depth fade restarts the pass.
 					}
-					bb::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
-					bb::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
-					bound_pipeline = bb::rhi::pipeline();
+					blitzllvm::runtime::rhi::set_viewport(viewport.x, viewport.y, viewport.w, viewport.h);
+					blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+					bound_pipeline = blitzllvm::runtime::rhi::pipeline();
 					forget_state();
 				} else {
 					leave_oit();
@@ -698,7 +698,7 @@ namespace bb::gfx {
 			}
 			// Draws with texture layers have a pipeline of their own (the shader of the others does not have the layers). A custom shader has
 			// its own version of each.
-			bb::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
+			blitzllvm::runtime::rhi::pipeline wanted = (d.layer_group && !d.oit) ? layered_pipeline_of(d.pipeline) : d.pipeline;
 			if (d.merged == 1) {
 				wanted = merged_pipeline_of(d.pipeline, d.layer_group != 0); // Its vertices name their entities (graphics/triangle_sort.cpp).
 			}
@@ -709,71 +709,71 @@ namespace bb::gfx {
 				wanted = d.oit ? user_oit_pipeline_3d(*custom, ((oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5)) ? oit_phase : 0, oit_index(d.pipeline)) : user_pipeline_3d(*custom, d.pipeline, d.layer_group != 0);
 			}
 			if (wanted != bound_pipeline) {
-				bb::rhi::bind_pipeline(wanted, target.image->format);
+				blitzllvm::runtime::rhi::bind_pipeline(wanted, target.image->format);
 				bound_pipeline = wanted;
 				stats3d.pipelines++;
 				bound_color = -1; // A pipeline that blends with the blend color takes it after it is bound.
 			}
 			if (d.uses_color && (int64_t(d.blend_color) != bound_color)) {
 				const uint32_t c = d.blend_color;
-				bb::rhi::set_blend_constants(vector4{float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f});
+				blitzllvm::runtime::rhi::set_blend_constants(vector4{float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f});
 				bound_color = int64_t(c);
 			}
 			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.
-			int cull = d.cull ? int(((d.cull == 2) != scene.reflected) ? bb::rhi::cull_mode::front : bb::rhi::cull_mode::back) : int(bb::rhi::cull_mode::none);
+			int cull = d.cull ? int(((d.cull == 2) != scene.reflected) ? blitzllvm::runtime::rhi::cull_mode::front : blitzllvm::runtime::rhi::cull_mode::back) : int(blitzllvm::runtime::rhi::cull_mode::none);
 			if (cull != bound_cull) {
-				bb::rhi::set_cull(bb::rhi::cull_mode(cull));
+				blitzllvm::runtime::rhi::set_cull(blitzllvm::runtime::rhi::cull_mode(cull));
 				bound_cull = cull;
 			}
 			// The depth of the slots picks the nearest fragment of each, so it is always tested and written there.
 			bool test_now = d.depth_test || (oit_phase == 3) || (oit_phase == 5);
 			if (int(test_now) != bound_test) {
-				bb::rhi::set_depth_test(test_now);
+				blitzllvm::runtime::rhi::set_depth_test(test_now);
 				bound_test = test_now;
 			}
 			bool write = (oit_phase == 3) || (oit_phase == 5) || (d.depth_write && !read_only);
 			if (int(write) != bound_write) {
-				bb::rhi::set_depth_write(write);
+				blitzllvm::runtime::rhi::set_depth_write(write);
 				bound_write = write;
 			}
 			// A layer of the depth peeling keeps the farthest fragment (the depth is nearest at 1).
-			const int compare = int((oit_phase == 5) ? bb::rhi::compare::less : d.depth_compare);
+			const int compare = int((oit_phase == 5) ? blitzllvm::runtime::rhi::compare::less : d.depth_compare);
 			if (compare != bound_compare) {
-				bb::rhi::set_depth_compare(bb::rhi::compare(compare));
+				blitzllvm::runtime::rhi::set_depth_compare(blitzllvm::runtime::rhi::compare(compare));
 				bound_compare = compare;
 			}
 			if (!bias_known || (d.bias != bound_bias) || (d.slope != bound_slope)) {
-				bb::rhi::set_depth_bias(d.bias, d.slope);
+				blitzllvm::runtime::rhi::set_depth_bias(d.bias, d.slope);
 				bound_bias = d.bias;
 				bound_slope = d.slope;
 				bias_known = true;
 			}
 			use_stencil(d.stencil);
-			bb::rhi::binding_group set = set_for_draw(d.texture, d.layer_group);
+			blitzllvm::runtime::rhi::binding_group set = set_for_draw(d.texture, d.layer_group);
 			if (set != bound_set) {
-				bb::rhi::bind_group(g.layout3d, 0, set);
+				blitzllvm::runtime::rhi::bind_group(g.layout3d, 0, set);
 				bound_set = set;
 				stats3d.textures++;
 			}
 			if ((d.vertex_buffer != bound_vertices) || (d.vertex_second != bound_second) || (d.index_buffer != bound_indices)) {
-				bb::rhi::bind_vertex_buffer(uint64_t(d.vertex_buffer), d.vertex_second);
-				bb::rhi::bind_index_buffer(uint64_t(d.index_buffer));
+				blitzllvm::runtime::rhi::bind_vertex_buffer(uint64_t(d.vertex_buffer), d.vertex_second);
+				blitzllvm::runtime::rhi::bind_index_buffer(uint64_t(d.index_buffer));
 				bound_vertices = d.vertex_buffer;
 				bound_second = d.vertex_second;
 				bound_indices = d.index_buffer;
 				stats3d.buffers++;
 			}
 			// The instances of a draw to several views take turns between them (shaders/vertex_3d.bbs): instance / views is the draw.
-			bb::rhi::draw_indexed(d.index_count, instances * views, d.first_index, d.base_vertex, (scene.first_draw + i) * views);
+			blitzllvm::runtime::rhi::draw_indexed(d.index_count, instances * views, d.first_index, d.base_vertex, (scene.first_draw + i) * views);
 			stats3d.draws++;
 			i += instances;
 		}
 		if (oit_mode) {
 			leave_oit();
 		}
-		bb::rhi::end_pass();
+		blitzllvm::runtime::rhi::end_pass();
 		if (read_only) {
-			barrier(depth_image.image, bb::rhi::image_state::depth_read, bb::rhi::image_state::depth_target, true);
+			barrier(depth_image.image, blitzllvm::runtime::rhi::image_state::depth_read, blitzllvm::runtime::rhi::image_state::depth_target, true);
 		}
 	}
 
@@ -787,32 +787,32 @@ namespace bb::gfx {
 		}
 		refresh_for_level_recorded(*from.image, from.level);
 		refresh_for_level_recorded(*to.image, to.level);
-		bb::rhi::image_state previous_from = from.image->layout;
-		bb::rhi::image_state previous_to = to.image->layout;
+		blitzllvm::runtime::rhi::image_state previous_from = from.image->layout;
+		blitzllvm::runtime::rhi::image_state previous_to = to.image->layout;
 		mark_level_written(*to.image, to.level);
 		if (from.image->image == to.image->image) {
 			// The parts may overlap, so the pixels take a detour through a buffer.
-			bb::rhi::buffer_image_copy part;
+			blitzllvm::runtime::rhi::buffer_image_copy part;
 			part.image.mip = from.level;
 			part.image.layer = from.layer;
 			part.image.x = from.area.x + c.area.x;
 			part.image.y = from.area.y + c.area.y;
 			part.w = uint32_t(c.area.w);
 			part.h = uint32_t(c.area.h);
-			transition(*from.image, bb::rhi::image_state::copy_src);
-			bb::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
-			transition(*to.image, bb::rhi::image_state::copy_dst);
-			bb::rhi::sync_copy_writes();
+			transition(*from.image, blitzllvm::runtime::rhi::image_state::copy_src);
+			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
+			transition(*to.image, blitzllvm::runtime::rhi::image_state::copy_dst);
+			blitzllvm::runtime::rhi::sync_copy_writes();
 			part.image.mip = to.level;
 			part.image.layer = to.layer;
 			part.image.x = to.area.x + c.at.x;
 			part.image.y = to.area.y + c.at.y;
-			bb::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
+			blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;
 		}
-		transition(*from.image, bb::rhi::image_state::copy_src);
-		transition(*to.image, bb::rhi::image_state::copy_dst);
+		transition(*from.image, blitzllvm::runtime::rhi::image_state::copy_src);
+		transition(*to.image, blitzllvm::runtime::rhi::image_state::copy_dst);
 		copy_region(*from.image, from.area.x + c.area.x, from.area.y + c.area.y, *to.image, to.area.x + c.at.x, to.area.y + c.at.y, c.area.w, c.area.h, from.layer, to.layer, from.level, to.level);
 		transition(*from.image, previous_from);
 		transition(*to.image, previous_to);

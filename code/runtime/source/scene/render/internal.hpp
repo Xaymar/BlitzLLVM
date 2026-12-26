@@ -30,30 +30,30 @@ namespace bb::gfx {
 
 	// The pipelines of 3D drawing, custom shaders and the depth buffers (scene/render/pipelines_3d.cpp).
 	/** The pipeline of a custom blend (see bb::custom_blend), made when first needed; wire for the wireframe version. */
-	bb::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire);
+	blitzllvm::runtime::rhi::pipeline custom_pipeline_3d(int32_t custom, bool wire);
 	/** The pipeline to draw what has texture layers with the same state as the pipeline: its shader has the layers, made when this is first asked. */
-	bb::rhi::pipeline layered_pipeline_of(bb::rhi::pipeline base);
+	blitzllvm::runtime::rhi::pipeline layered_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
 	/** The pipeline of a merged draw of see-through draws (graphics/triangle_sort.cpp) with the state of the pipeline: its vertex shader reads the
 		entity of each vertex (constant 22), which the other pipelines leave out. Made when it is first asked. */
-	bb::rhi::pipeline merged_pipeline_of(bb::rhi::pipeline base, bool layered);
+	blitzllvm::runtime::rhi::pipeline merged_pipeline_of(blitzllvm::runtime::rhi::pipeline base, bool layered);
 	// The pipeline of a custom shader that draws what the built-in pipeline (the one of a draw_record) draws: a version of the same
 	// state with its shaders. The key is the built-in pipeline and whether the draw has texture layers.
-	bb::rhi::pipeline user_pipeline_3d(user_shader& shader, bb::rhi::pipeline builtin, bool layered);
+	blitzllvm::runtime::rhi::pipeline user_pipeline_3d(user_shader& shader, blitzllvm::runtime::rhi::pipeline builtin, bool layered);
 	// The pipeline of a custom shader for a pass of order-independent transparency: phase as in record_scene (1 the moments, 3 the slots, 5
 	// a layer of the depth peeling, 0 the sums) and index the blend mode (oit_index: alpha, multiply, add, multiply twice).
-	bb::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index);
+	blitzllvm::runtime::rhi::pipeline user_oit_pipeline_3d(user_shader& shader, int phase, int index);
 	// The handle of the custom shader that a draw of the entity with that look (of its surface) uses, made for the device; 0 for the
 	// built-in one. The entity's shader wins over the brush of the surface, as everywhere (issue #1063).
 	// values is the shader or shader instance whose parameters the draw has (see user_shader_use).
 	int32_t user_shader_for(bb::entity const & e, bb::material const & look, int32_t& values);
 	/** The version of a 3D pipeline that draws lines (surfaces with AddLine), made the first time a line surface is drawn with it. */
-	bb::rhi::pipeline line_pipeline_of(bb::rhi::pipeline base);
+	blitzllvm::runtime::rhi::pipeline line_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
 	/** The version of a 3D pipeline that draws lines wider than 1 pixel as quads (BB_WIDE_LINES), made when first needed. */
-	bb::rhi::pipeline wide_pipeline_of(bb::rhi::pipeline base);
+	blitzllvm::runtime::rhi::pipeline wide_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
 	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
-	void masked_clear(vector4 const & rgba, uint8_t channels, bb::rhi::format format);
+	void masked_clear(vector4 const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format);
 	/** A depth buffer as something to sample, made when a sprite with a depth fade needs it. */
-	bb::rhi::binding_group depth_set_for(gpu_image& depth);
+	blitzllvm::runtime::rhi::binding_group depth_set_for(gpu_image& depth);
 	// The view that a pass draws to a depth buffer through: one of both depth and stencil, where the backend has a view of the depth alone for sampling.
 	uint64_t depth_target_view(gpu_image const & depth);
 

@@ -18,7 +18,7 @@
 #include "rhi/backend.hpp"
 #include "core/environment.h"
 
-namespace bb::rhi {
+namespace blitzllvm::runtime::rhi {
 	namespace backend_selection {
 		static const char* name_of(backend which) {
 			switch (which) {
@@ -127,14 +127,14 @@ namespace bb::rhi {
 	const char* backend_name() {
 		return backend_selection::name_of(selected_backend());
 	}
-} // namespace bb::rhi
+} // namespace blitzllvm::runtime::rhi
 
 extern "C" const char* bb_renderer_name(void) {
-	return bb::rhi::backend_name();
+	return blitzllvm::runtime::rhi::backend_name();
 }
 
 // Every call of the list goes to the backend that draws.
-namespace bb::rhi {
+namespace blitzllvm::runtime::rhi {
 	const backend_table* active_backend = &vulkan_backend;
 
 #define BB_RHI_CALL(result, name, parameters, arguments) \
@@ -145,14 +145,15 @@ namespace bb::rhi {
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
-} // namespace bb::rhi
+} // namespace blitzllvm::runtime::rhi
 
 namespace bb::gfx {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) \
 	result name parameters { \
-		return bb::rhi::active_backend->gfx_##name arguments; \
+		return blitzllvm::runtime::rhi::active_backend->gfx_##name arguments; \
 	}
+#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

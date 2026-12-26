@@ -120,7 +120,7 @@ extern "C" {
 				bb_runtime_error("SetCameraBuffer: the texture is not a render target, give it flag 4096 when it is made.");
 				return;
 			}
-			if (bb::rhi::is_depth(tex->image.format)) {
+			if (blitzllvm::runtime::rhi::is_depth(tex->image.format)) {
 				bb_runtime_error("SetCameraBuffer: the texture holds depth, give it to SetCameraDepthBuffer.");
 				return;
 			}
@@ -142,7 +142,7 @@ extern "C" {
 				bb_runtime_error("SetCameraDepthBuffer: the buffer is not the buffer of a texture.");
 				return;
 			}
-			if (tex->image.format != bb::rhi::format::d32f) {
+			if (tex->image.format != blitzllvm::runtime::rhi::format::d32f) {
 				bb_runtime_error("SetCameraDepthBuffer: the texture does not hold depth, make it with CreateTexture and format BB_FORMAT_D32F.");
 				return;
 			}
