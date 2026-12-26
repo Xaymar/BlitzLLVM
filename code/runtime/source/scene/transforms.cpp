@@ -13,11 +13,10 @@
 
 // Matrices, angles, and moving points between the spaces of entities.
 
-#include "core/namespace_bridge.hpp"
 #include "math/matrix.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::scene {
@@ -180,7 +179,7 @@ namespace blitzllvm::runtime::scene {
 	}
 } // namespace blitzllvm::runtime::scene
 
-namespace bb {
+namespace blitzllvm::runtime {
 	float tweened_alpha(entity const & e) {
 		if ((render_tween != 1.0f) && e.captured) {
 			return (e.look.color.w - e.capt_color.w) * render_tween + e.capt_color.w;
@@ -196,10 +195,10 @@ namespace bb {
 		}
 		return out;
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 // Pitch, yaw and roll that produce the given rotation matrix (columns are the entity's axes).
-vector3 bb::euler_from_matrix(matrix4x4 const & m) {
+vector3 blitzllvm::runtime::euler_from_matrix(matrix4x4 const & m) {
 	vector3 x = {m[0], m[1], m[2]};
 	vector3 y = {m[4], m[5], m[6]};
 	vector3 z = {m[8], m[9], m[10]};
@@ -223,7 +222,7 @@ extern "C" {
 	}
 
 	extern "C" float bb_delta_yaw_p(bb_handle_header* typed, bb_handle_header* target) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaYaw");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaYaw");
 		return bb_delta_yaw_of(e, e->self, bb_entity_need(target, "DeltaYaw"));
 	}
 
@@ -241,7 +240,7 @@ extern "C" {
 	}
 
 	extern "C" float bb_delta_pitch_p(bb_handle_header* typed, bb_handle_header* target) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaPitch");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "DeltaPitch");
 		return bb_delta_pitch_of(e, e->self, bb_entity_need(target, "DeltaPitch"));
 	}
 
@@ -288,11 +287,11 @@ extern "C" {
 	}
 
 	extern "C++" {
-		matrix3x3 bb::euler_to_rotation(vector3 euler) {
+		matrix3x3 blitzllvm::runtime::euler_to_rotation(vector3 euler) {
 			return rotation_matrix(euler);
 		}
 
-		quaternion bb::rotation_to_quaternion(matrix3x3 const & rotation) {
+		quaternion blitzllvm::runtime::rotation_to_quaternion(matrix3x3 const & rotation) {
 			quaternion q = quaternion_from_rotation(rotation);
 			// The quaternions of Blitz3D, and so of the animation keys, are the conjugates of the usual ones (see compose).
 			return {.x = -q.x, .y = -q.y, .z = -q.z, .w = q.w};

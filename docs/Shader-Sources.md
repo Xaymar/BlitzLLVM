@@ -206,7 +206,7 @@ keeps its C++ ABI and its library names out of the runtime, and only those funct
   `oit_layer.bbs` (`BB_BINDING` 5 or 0) and `oit_resolve.bbs` (`BB_SLOTS` 4 or 8). One file holds both stages where a pass has both,
   under `#ifdef BB_VERTEX` and `BB_FRAGMENT`.
 - `code/runtime/embed_shaders.cmake` puts them into the runtime as strings, with `#include "file"` replaced by the file.
-  `shaders/sources.cpp` joins version line, stage, defines, prelude and shader, and `bb::gfx::create_shader_source(file, stage, defines)`
+  `shaders/sources.cpp` joins version line, stage, defines, prelude and shader, and `blitzllvm::runtime::gfx::create_shader_source(file, stage, defines)`
   is the RHI call that makes a shader from that; the old `create_shader(words)` stays for the shaders that are not ported yet.
 - Stage inputs and outputs are X-macro lists (`BB_VERTEX_INPUTS`, `BB_VARYINGS`, `BB_TARGETS`) followed by `BB_STAGE_IO`, and the body
   is `BB_MAIN`. On Direct3D 11 the prelude makes the input and output structs from the lists (TEXCOORD semantics), copies them into

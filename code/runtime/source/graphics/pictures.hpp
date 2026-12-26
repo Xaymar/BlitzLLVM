@@ -15,7 +15,6 @@
 
 #include <string>
 #include "core/mapped_file.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {

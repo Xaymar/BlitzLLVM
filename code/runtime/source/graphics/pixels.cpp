@@ -14,7 +14,6 @@
 // Reading and writing pixels, and copying them between buffers.
 
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "kernels/kernels.h"
 
@@ -227,7 +226,7 @@ extern "C" {
 					uint8_t* pixel = l->pixels + i * bytes;
 					memcpy(pixel, data + i * 8, 8);
 					if (!buffer_has_alpha(buffer)) {
-						memcpy(pixel + 6, &bb::half_one, 2);
+						memcpy(pixel + 6, &blitzllvm::runtime::half_one, 2);
 					}
 					continue;
 				} else if (is_ex_format(l->format)) {
@@ -509,7 +508,7 @@ extern "C" {
 	static void store_halves(int32_t x, int32_t y, int32_t buffer, uint16_t (&halves)[4]) {
 		buffer = buffer_or_current(buffer);
 		if (!buffer_has_alpha(buffer)) {
-			halves[3] = bb::half_one;
+			halves[3] = blitzllvm::runtime::half_one;
 		}
 		if (locked_buffer* l = find_lock(buffer)) {
 			if ((x < 0) || (y < 0) || (x >= l->region.area.w) || (y >= l->region.area.h)) {
@@ -686,7 +685,7 @@ extern "C" {
 
 	// CopyRect source_x, source_y, width, height, destination_x, destination_y [, source buffer] [, destination buffer]
 	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination) {
-		bb::profile_scope timer(bb::PROFILE_COPY_RECT);
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_COPY_RECT);
 		if (!active()) {
 			copy_rect_in_memory(sx, sy, w, h, dx, dy, source, destination);
 			return;

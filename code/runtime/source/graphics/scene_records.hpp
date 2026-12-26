@@ -14,7 +14,6 @@
 // sort and smooth on the GPU.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -313,10 +312,10 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	struct draw_list {
-		bb::buffer<draw_item> behind; // Higher entity orders, drawn first and without a depth test.
-		bb::buffer<draw_item> opaque;
-		bb::buffer<draw_item> blended; // Far to near.
-		bb::buffer<draw_item> front; // Lower entity orders, drawn last and without a depth test.
+		blitzllvm::runtime::buffer<draw_item> behind; // Higher entity orders, drawn first and without a depth test.
+		blitzllvm::runtime::buffer<draw_item> opaque;
+		blitzllvm::runtime::buffer<draw_item> blended; // Far to near.
+		blitzllvm::runtime::buffer<draw_item> front; // Lower entity orders, drawn last and without a depth test.
 
 		void release() {
 			behind.release();
@@ -351,7 +350,7 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	struct camera_collector {
-		bb::buffer<int> handles;
+		blitzllvm::runtime::buffer<int> handles;
 	};
 
 	// Posing animated meshes on the GPU (graphics/pose.cpp, #959).
@@ -363,7 +362,7 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	/** Makes sure the GPU has the surface (gpu is its buffers then, for the triangles) and poses it in this flush, and says where the draw reads it. False when the GPU does not pose it: it is drawn from its own buffers, as before. */
-	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out);
+	bool pose_surface(blitzllvm::runtime::entity& e, blitzllvm::runtime::surface& s, surface_gpu*& gpu, posed_draw& out);
 	/** Gives back what a surface had in the blocks, once the GPU is done with it. */
 	void pose_release(surface_pose*& pose);
 	/** Deletes what the GPU posed for a surface without giving its parts back: for when the blocks go with the device (destroy_poses). */
@@ -394,7 +393,7 @@ namespace blitzllvm::runtime::gfx {
 	/** Records the copies from the staging buffers into the mesh buffers that this flush filled (scene/render/surface_gpu.cpp), before anything that draws them. */
 	void record_mesh_writes();
 	/** Fills the buffers of a surface with what it has now, if it changed (scene/render/surface_gpu.cpp). */
-	surface_gpu* upload_surface(bb::surface& s);
+	surface_gpu* upload_surface(blitzllvm::runtime::surface& s);
 	/** The frame slot that is recorded into now. */
 	uint32_t frame_slot_index();
 	void record_scene(uint32_t index, int target_handle);

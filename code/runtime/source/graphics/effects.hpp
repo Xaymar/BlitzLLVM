@@ -14,7 +14,6 @@
 // order-independent transparency.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {

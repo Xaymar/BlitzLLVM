@@ -37,7 +37,6 @@
 #include "core/environment.h"
 #include "core/handle_check.h"
 #include "core/mapped_file.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 

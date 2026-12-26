@@ -16,7 +16,6 @@
 #include <algorithm>
 #include "core/compatibility.h"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 

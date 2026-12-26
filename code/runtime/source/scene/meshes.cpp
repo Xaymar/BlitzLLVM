@@ -20,7 +20,6 @@
 #include <vector>
 #include "core/compatibility.h"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
@@ -31,7 +30,7 @@
 	#include <arm_neon.h>
 #endif
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::scene {
@@ -62,7 +61,7 @@ namespace blitzllvm::runtime::scene {
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v) {
 		push_vertex(*s, vertex3d::make(x, y, z, nx, ny, nz, u, v));
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 		return s->vertices.size - 1;
 	}
 
@@ -91,7 +90,7 @@ namespace blitzllvm::runtime::scene {
 		s->indices.push(b);
 		s->indices.push(c);
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 	}
 
 	// Adds a triangle as it is, the way the original adds the triangles of its primitives: the order of the triangles and of their
@@ -101,7 +100,7 @@ namespace blitzllvm::runtime::scene {
 		s->indices.push(b);
 		s->indices.push(c);
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 	}
 
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
@@ -244,9 +243,9 @@ namespace blitzllvm::runtime::scene {
 		if (s->lines) {
 			return; // Lines have no faces: they keep the normals that VertexNormal gave them.
 		}
-		bb::compute_normals(s->vertices, s->indices);
+		blitzllvm::runtime::compute_normals(s->vertices, s->indices);
 		s->dirty = true;
-		bb::surface_vertices_changed(*s);
+		blitzllvm::runtime::surface_vertices_changed(*s);
 	}
 
 	static void compute_normals_impl(vertex_array& vertices, buffer<uint32_t> const & indices) {
@@ -314,7 +313,7 @@ namespace blitzllvm::runtime::scene {
 			exit(1);
 		}
 		s->dirty = true;
-		bb::surface_vertices_changed(*s);
+		blitzllvm::runtime::surface_vertices_changed(*s);
 		return s->vertices[uint32_t(index)];
 	}
 
@@ -326,7 +325,7 @@ namespace blitzllvm::runtime::scene {
 			surface* s = e->surfaces[i];
 			apply(s->vertices.data, s->vertices.size, arg);
 			s->dirty = true;
-			bb::surface_vertices_changed(*s);
+			blitzllvm::runtime::surface_vertices_changed(*s);
 		}
 	}
 
@@ -357,15 +356,15 @@ namespace blitzllvm::runtime::scene {
 	}
 } // namespace blitzllvm::runtime::scene
 
-bb::surface* bb::create_surface(int mesh_handle) {
+blitzllvm::runtime::surface* blitzllvm::runtime::create_surface(int mesh_handle) {
 	return surface_of(new_surface(mesh_handle));
 }
 
-void bb::compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices) {
+void blitzllvm::runtime::compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices) {
 	compute_normals_impl(vertices, indices);
 }
 
-void bb::recalculate_normals(surface* s) {
+void blitzllvm::runtime::recalculate_normals(surface* s) {
 	update_normals(s);
 }
 
@@ -526,11 +525,11 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
 	return any;
 }
 
-bool bb::mesh_bounds(entity& e, float* lo, float* hi) {
+bool blitzllvm::runtime::mesh_bounds(entity& e, float* lo, float* hi) {
 	return surfaces_bounds(e, lo, hi, false);
 }
 
-bool bb::mesh_draw_bounds(entity& e, float* lo, float* hi) {
+bool blitzllvm::runtime::mesh_draw_bounds(entity& e, float* lo, float* hi) {
 	return surfaces_bounds(e, lo, hi, true);
 }
 
@@ -606,7 +605,7 @@ extern "C" {
 		s->indices.push(uint32_t(b));
 		s->indices.push(uint32_t(c));
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 		return int32_t(s->indices.size / 3) - 1;
 	}
 
@@ -625,7 +624,7 @@ extern "C" {
 		s->indices.push(uint32_t(a));
 		s->indices.push(uint32_t(b));
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 		return int32_t(s->indices.size / 2) - 1;
 	}
 
@@ -681,7 +680,7 @@ extern "C" {
 				s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
 			}
 			s->dirty = true;
-			bb::surface_changed(*s);
+			blitzllvm::runtime::surface_changed(*s);
 		}
 	}
 
@@ -701,7 +700,7 @@ extern "C" {
 			surface* s = e->surfaces[i];
 			kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
 			s->dirty = true;
-			bb::surface_changed(*s);
+			blitzllvm::runtime::surface_changed(*s);
 		}
 	}
 
@@ -727,12 +726,12 @@ extern "C" {
 	}
 
 	int32_t bb_count_triangles(int32_t surface) {
-		bb::surface const * s = need_surface(surface, "CountTriangles");
+		blitzllvm::runtime::surface const * s = need_surface(surface, "CountTriangles");
 		return s->lines ? 0 : int32_t(s->indices.size / 3);
 	}
 
 	int32_t bb_count_lines(int32_t surface) {
-		bb::surface const * s = need_surface(surface, "CountLines");
+		blitzllvm::runtime::surface const * s = need_surface(surface, "CountLines");
 		return s->lines ? int32_t(s->indices.size / 2) : 0;
 	}
 
@@ -851,7 +850,7 @@ extern "C" {
 				into = surface_of(new_surface(destination));
 				into->paint = from.paint;
 				into->painted = from.painted;
-				bb::surface_epoch_changed();
+				blitzllvm::runtime::surface_epoch_changed();
 			}
 			if (limit_message) {
 				need_original_room(*into, from.vertices.size, limit_message);
@@ -867,7 +866,7 @@ extern "C" {
 				into->indices.push(from.indices[t] + base);
 			}
 			into->dirty = true;
-			bb::surface_changed(*into);
+			blitzllvm::runtime::surface_changed(*into);
 			into->bound_valid = false;
 		}
 	}
@@ -892,7 +891,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_copy_mesh_p(bb_handle_header* typed, bb_handle_header* parent) {
-		bb::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_type_p(typed, entity_type::MESH, "CopyMesh");
 		return bb_entity_handle(bb_copy_mesh_of(e, e->self, bb_entity_maybe(parent, "CopyMesh")));
 	}
 
@@ -929,7 +928,7 @@ extern "C" {
 			surface* s = e->surfaces[i];
 			kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
 			s->dirty = true;
-			bb::surface_vertices_changed(*s);
+			blitzllvm::runtime::surface_vertices_changed(*s);
 			s->bound_valid = false;
 		}
 	}
@@ -953,7 +952,7 @@ extern "C" {
 			s->lines = false; // Undecided again: the next AddTriangle or AddLine decides.
 		}
 		s->dirty = true;
-		bb::surface_changed(*s);
+		blitzllvm::runtime::surface_changed(*s);
 		s->bound_valid = false;
 	}
 
@@ -967,7 +966,7 @@ extern "C" {
 		v.y = y;
 		v.z = z;
 		s->dirty = true;
-		bb::surface_vertices_changed(*s);
+		blitzllvm::runtime::surface_vertices_changed(*s);
 		s->bound_valid = false;
 	}
 
@@ -1009,7 +1008,7 @@ extern "C" {
 				vert.set_color(color[0], color[1], color[2], color[3]);
 			}
 			s->dirty = true;
-			bb::surface_vertices_changed(*s);
+			blitzllvm::runtime::surface_vertices_changed(*s);
 		}
 	}
 }

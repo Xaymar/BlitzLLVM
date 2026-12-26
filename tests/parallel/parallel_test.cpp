@@ -26,7 +26,7 @@ static void check(bool ok, const char* what, uint32_t round) {
 }
 
 int main() {
-	bb::work_pool& pool = bb::pool();
+	blitzllvm::runtime::work_pool& pool = blitzllvm::runtime::pool();
 	printf("work pool with %u threads\n", pool.count());
 
 	std::vector<std::atomic<uint32_t>> hits(4096);

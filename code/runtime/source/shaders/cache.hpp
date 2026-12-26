@@ -23,7 +23,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::shader_cache {
 	// The folder (UTF-8, ending with a separator), empty when the cache is off or there is no cache folder. Worked out once.

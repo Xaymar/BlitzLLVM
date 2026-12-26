@@ -7,7 +7,7 @@ Status: design agreed (24 Nov 2026), not implemented. Nothing in the runtime cha
 
 ## Why
 
-Every 3D vertex is a `bb::vertex3d` (`code/runtime/source/scene/scene.hpp`), 48 bytes:
+Every 3D vertex is a `blitzllvm::runtime::vertex3d` (`code/runtime/source/scene/scene.hpp`), 48 bytes:
 
 | Bytes | Field          | Kept as              |
 |------:|----------------|----------------------|
@@ -152,7 +152,7 @@ of the CPU (AVX on x86-64, NEON on ARM64).
   more than today. So the split is no longer just the smaller option, it is the one that keeps the rule without padding. If one
   buffer is preferred anyway, it becomes a 64-byte vertex (main 32 + uv2 8 + 24 spare), twice the size of the split main stream.
 
-Alignment: one constant, `bb::vertex_alignment = 64`, for every vertex array on every platform. 64 covers AVX and AVX2 (32), AVX-512
+Alignment: one constant, `blitzllvm::runtime::vertex_alignment = 64`, for every vertex array on every platform. 64 covers AVX and AVX2 (32), AVX-512
 (64), NEON (16) and the cache line, so one value meets all of them and there is nothing per platform to get wrong. Where that has to
 be done:
 
@@ -168,7 +168,7 @@ With both sides aligned and the same layout, the upload copy runs on whole lines
 x86-64 is the strict case (Xaymar, 24 Nov): an unaligned load or store that crosses a line costs double, two cache lines and two
 pipeline stalls. On AMD before Zen 2 it is up to four times (through the slower die interconnect), on older Intel generations up to
 thirteen times, and aligned SIMD instructions (`movaps`, `vmovdqa` and friends) fault outright on an unaligned address. So there are no
-exceptions: every vertex allocation starts at `bb::vertex_alignment`, every sub-range of one (a place in an upload ring or staging
+exceptions: every vertex allocation starts at `blitzllvm::runtime::vertex_alignment`, every sub-range of one (a place in an upload ring or staging
 buffer, a copy for clipped long triangles, a range handed to a worker thread) starts at a multiple of 64 bytes, and every vertex stride
 is 8, 16, 32 or 64 bytes (a size that divides 64), never 40 or 48, and a `static_assert` on `sizeof(vertex3d)` and
 `sizeof(vertex3d_extra)` dividing 64 keeps later changes from breaking the rule.
@@ -221,7 +221,7 @@ same source as they do today.
 One PR per step, each with its own commits:
 
 1. Accessors and alignment: `set_normal`/`normal` and second-set helpers on `vertex3d`, every reader and writer moved to them, and
-   vertex memory on every side allocated at `bb::vertex_alignment`. No change in layout or behavior; pixels and tests identical.
+   vertex memory on every side allocated at `blitzllvm::runtime::vertex_alignment`. No change in layout or behavior; pixels and tests identical.
 2. Packed main stream: oct32P normal and RGBA8 color behind the accessors, the three backends' attributes, the vertex shader, the
    long-triangle clipper. Pixel tests need checking for small lighting differences; known-good images may need regenerating.
 3. Extra stream: `vertex3d_extra`, binding 1 in the three backends, the stride-0 default buffer, set selection in the renderer,

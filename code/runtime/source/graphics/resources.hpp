@@ -13,7 +13,6 @@
 // Textures, images, samplers and the frames of the GPU, as the parts of the graphics code keep them.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {
@@ -36,7 +35,7 @@ namespace blitzllvm::runtime::gfx {
 		bool valid = false;
 		int count = 0;
 		float point[8][2] = {}; // Corners in the coordinates of the sprite (-1 to 1, y up), counterclockwise.
-		void* geometry = nullptr; // The bb::surface that the renderer draws, made when it is first needed.
+		void* geometry = nullptr; // The blitzllvm::runtime::surface that the renderer draws, made when it is first needed.
 	};
 
 	struct texture_entry {

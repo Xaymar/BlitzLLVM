@@ -19,12 +19,11 @@
 #include "core/load_pool.hpp"
 #include "core/mapped_file.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "models/build.hpp"
 #include "models/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::anim;
 using namespace blitzllvm::runtime::models;
 
@@ -144,7 +143,7 @@ namespace blitzllvm::runtime::models::load {
 using namespace blitzllvm::runtime::models::load;
 
 // A model that is parsed on a loader thread: the entity exists, with nothing in it, until the first time something asks for it.
-struct bb::model_load {
+struct blitzllvm::runtime::model_load {
 	struct job_t : gfx::load_job {
 		bb_mapped_file file = {};
 		char* path = nullptr;
@@ -241,7 +240,7 @@ namespace blitzllvm::runtime::models::load {
 } // namespace blitzllvm::runtime::models::load
 
 // Waits for the parsing of a model and builds it into the entity that stands in for it.
-void bb::resolve_model(int handle, entity& e) {
+void blitzllvm::runtime::resolve_model(int handle, entity& e) {
 	model_load* l = e.loading;
 	auto* job = l->job;
 	e.unresolved = false;
@@ -262,7 +261,7 @@ void bb::resolve_model(int handle, entity& e) {
 }
 
 // Builds one model whose parsing is done. False if there was none.
-bool bb::models_pump_one() {
+bool blitzllvm::runtime::models_pump_one() {
 	for (uint32_t i = 0; i < waiting_models.size; i++) {
 		int handle = waiting_models[i];
 		entity* e = get_entity_raw(handle);
@@ -274,7 +273,7 @@ bool bb::models_pump_one() {
 	return false;
 }
 
-void bb::destroy_model_load(model_load* l, int handle) {
+void blitzllvm::runtime::destroy_model_load(model_load* l, int handle) {
 	if (l->job) {
 		forget_waiting(handle);
 		gfx::async_discard(l->job);

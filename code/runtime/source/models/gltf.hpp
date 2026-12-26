@@ -16,7 +16,6 @@
 #include <stdint.h>
 #include <string>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::models {
 	/** Whether the reference names a glTF file ("a.glb" or "a.gltf", with an optional "#3" that picks one of the images in it), and if so, the file and the index of the image (0 if none was named). */

@@ -25,7 +25,6 @@
 //   4. the levels that were made back to the image.
 
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {

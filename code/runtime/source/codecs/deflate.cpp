@@ -23,7 +23,6 @@
 #include <vector>
 #include "codecs/save.hpp"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::gfx {
 

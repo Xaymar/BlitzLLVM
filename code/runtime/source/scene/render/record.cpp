@@ -18,7 +18,6 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -89,14 +88,14 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
 	}
 
-	bb::buffer<draw_record> draws;
-	bb::buffer<entity_push> pushes; // The data of the draws, in the order they were made: the draws point to it, so that they are small to move.
+	blitzllvm::runtime::buffer<draw_record> draws;
+	blitzllvm::runtime::buffer<entity_push> pushes; // The data of the draws, in the order they were made: the draws point to it, so that they are small to move.
 	// What the layers after the first need of the draws that wait (the buffer of them is filled when the draws are recorded), and the groups of textures
 	// that those draws have: draws with the same group are one state, and the group is made into a set when it is drawn.
-	bb::buffer<layer_data> layer_pushes;
+	blitzllvm::runtime::buffer<layer_data> layer_pushes;
 	// The blocks of parameters of custom shaders of the draws that wait, and where the block of each shader or instance is, with the
 	// user_parameter_changes() it was made at: a value that changes between two renders of a flush makes a new block for the draws after.
-	static bb::buffer<vector4> parameter_pushes;
+	static blitzllvm::runtime::buffer<vector4> parameter_pushes;
 	static std::unordered_map<int32_t, std::pair<uint32_t, uint64_t>> parameter_blocks;
 
 	size_t mark_waiting_shaders(std::vector<uint8_t>& used) {
@@ -130,10 +129,10 @@ namespace blitzllvm::runtime::gfx {
 
 	static std::vector<std::array<int, max_texture_layers>> layer_groups;
 	static std::map<std::array<int, max_texture_layers>, uint32_t> layer_group_ids;
-	bb::buffer<scene_record> scenes;
-	bb::buffer<scene_view_record> scene_views;
-	bb::buffer<copy_record> copies;
-	bb::buffer<antialias_record> antialiases;
+	blitzllvm::runtime::buffer<scene_record> scenes;
+	blitzllvm::runtime::buffer<scene_view_record> scene_views;
+	blitzllvm::runtime::buffer<copy_record> copies;
+	blitzllvm::runtime::buffer<antialias_record> antialiases;
 
 	void forget_recorded() {
 		surface_buffers_flushed();

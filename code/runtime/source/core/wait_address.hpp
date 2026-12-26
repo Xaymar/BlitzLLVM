@@ -28,7 +28,7 @@
 	#include <windows.h>
 #endif
 
-namespace bb {
+namespace blitzllvm::runtime {
 #if defined(_WIN32)
 	namespace address_detail {
 		struct functions {
@@ -92,4 +92,4 @@ namespace bb {
 		value.notify_all();
 	}
 #endif
-} // namespace bb
+} // namespace blitzllvm::runtime

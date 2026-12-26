@@ -20,11 +20,10 @@
 
 #include <unordered_map>
 #include "core/internal.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::scene::animation_build {

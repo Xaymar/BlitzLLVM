@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::d3dcompile {
 	// Whether D3DCompile is there. Loads the DLL, once. error says why not.

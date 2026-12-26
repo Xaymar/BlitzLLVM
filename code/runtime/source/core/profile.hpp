@@ -18,7 +18,7 @@
 // Measures how long the parts of the runtime take. ProfileFPS prints the sums once a second, together with the fps.
 // The timers only run in programs that were compiled with --profile (or -d), as they sit in per-call paths such as EntityInView and CopyRect.
 // ProfileEnable, ProfileFPS and ProfileSample change at run time what the environment variables set at the start; without --profile they do nothing.
-namespace bb {
+namespace blitzllvm::runtime {
 	enum profile_slot { PROFILE_UPDATE_WORLD, PROFILE_ANIMATION, PROFILE_RENDER_WORLD, PROFILE_IN_VIEW, PROFILE_COPY_RECT, PROFILE_FLIP, PROFILE_DELAY, PROFILE_SCAN, PROFILE_COLLECT, PROFILE_DRAWS, PROFILE_GROUP, PROFILE_RECORD, PROFILE_COUNT };
 
 	inline bool profile_compiled = false; // The program was compiled with --profile (or -d), so the commands of profiling work.
@@ -79,9 +79,9 @@ namespace bb {
 			}
 		}
 	};
-} // namespace bb
+} // namespace blitzllvm::runtime
 
-#define BB_PROFILE_NOW() (bb::profile_enabled ? SDL_GetPerformanceCounter() : uint64_t(0))
+#define BB_PROFILE_NOW() (blitzllvm::runtime::profile_enabled ? SDL_GetPerformanceCounter() : uint64_t(0))
 
 #ifdef _WIN32
 	#include <stdio.h>
@@ -89,7 +89,7 @@ namespace bb {
 	#include <windows.h>
 	#include "core/environment.h"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// ProfileSample <file> samples where the program is spent every millisecond, and writes the addresses to the file.
 	inline HANDLE sampled_thread = nullptr;
 	inline HANDLE sampler_handle = nullptr;
@@ -284,11 +284,11 @@ namespace bb {
 		DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sampled_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
 		sampler_handle = CreateThread(nullptr, 0, sampler_main, nullptr, 0, nullptr);
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 #else
-namespace bb {
+namespace blitzllvm::runtime {
 	inline void profile_start_sampler(const char*) {}
 
 	inline void profile_stop_sampler() {}
-} // namespace bb
+} // namespace blitzllvm::runtime
 #endif

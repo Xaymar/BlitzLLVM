@@ -17,7 +17,6 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #ifdef _WIN32
 	#ifndef WIN32_LEAN_AND_MEAN

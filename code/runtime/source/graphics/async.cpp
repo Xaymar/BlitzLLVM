@@ -18,7 +18,6 @@
 #include "core/environment.h"
 #include "core/handle_check.h"
 #include "core/mpmc_queue.hpp"
-#include "core/namespace_bridge.hpp"
 #include "core/wait_address.hpp"
 #include "graphics/internal.hpp"
 
@@ -27,7 +26,7 @@ namespace blitzllvm::runtime::gfx {
 	namespace async {
 		// The jobs, taken by the loader threads in order. A null job tells a loader thread to end. Waiting for a job happens on
 		// finished_count, which goes up with every job that is done, so nothing touches a job after it is done.
-		static bb::mpmc_queue<load_job*>* queue = nullptr;
+		static blitzllvm::runtime::mpmc_queue<load_job*>* queue = nullptr;
 		static SDL_Thread* workers[4] = {};
 		static int worker_count = 0;
 		static std::atomic<uint32_t> finished_count{0};
@@ -58,7 +57,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			open_codec_libraries(); // The codecs are opened once, before more than one thread decodes.
 			// Programs that load a lot at once put in more than fits only after the threads got that far: push waits then.
-			queue = new bb::mpmc_queue<load_job*>(4096);
+			queue = new blitzllvm::runtime::mpmc_queue<load_job*>(4096);
 			int cores = SDL_GetNumLogicalCPUCores() - 1;
 			worker_count = cores < 1 ? 1 : (cores > 4 ? 4 : cores);
 			for (int i = 0; i < worker_count; i++) {
@@ -111,7 +110,7 @@ namespace blitzllvm::runtime::gfx {
 		leftover = true; // Until the tables were read to their end.
 		// A frame spares about two milliseconds for uploads; what is left over is done by a later frame or by whatever needs it.
 		Uint64 limit = SDL_GetPerformanceCounter() + SDL_GetPerformanceFrequency() / 500;
-		while (bb::models_pump_one()) { // Models first, as building one starts the loading of its textures.
+		while (blitzllvm::runtime::models_pump_one()) { // Models first, as building one starts the loading of its textures.
 			if (SDL_GetPerformanceCounter() > limit) {
 				return;
 			}

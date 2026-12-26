@@ -22,7 +22,7 @@
 #include "math/quaternion.hpp"
 #include "math/vector.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	namespace turn {
 		using blitzllvm::matrix3x3;
 		using blitzllvm::quaternion;
@@ -202,4 +202,4 @@ namespace bb {
 			return inverse(q);
 		}
 	} // namespace turn
-} // namespace bb
+} // namespace blitzllvm::runtime

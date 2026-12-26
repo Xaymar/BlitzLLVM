@@ -20,7 +20,6 @@
 #include <SDL3/SDL.h>
 #include <stdint.h>
 #include <string.h>
-#include "core/namespace_bridge.hpp"
 
 extern "C" {
 	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);

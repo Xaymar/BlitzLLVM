@@ -15,7 +15,6 @@
 #pragma once
 
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {

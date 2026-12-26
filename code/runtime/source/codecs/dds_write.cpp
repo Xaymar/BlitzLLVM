@@ -18,7 +18,6 @@
 #include <cstdint>
 #include <cstring>
 #include "codecs/save.hpp"
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::gfx {
 

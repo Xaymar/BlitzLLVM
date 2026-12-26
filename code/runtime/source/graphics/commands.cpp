@@ -17,7 +17,6 @@
 #include "core/affinity.h"
 #include "core/environment.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -35,7 +34,7 @@ namespace blitzllvm::runtime::gfx {
 	// Between rectangles of the same image, the pixels take a detour through this buffer.
 	rhi::gpu_buffer scratch;
 	uint64_t scratch_size = 0;
-	bb::buffer<graveyard_entry> graveyard;
+	blitzllvm::runtime::buffer<graveyard_entry> graveyard;
 	frame_slot frames[frame_slots];
 	static uint32_t current_slot = 0;
 	static bool slot_acquired = false; // The GPU is done with what the current slot has been used for.
@@ -273,7 +272,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Makes the query pool when it is the first time, and starts the marks for the frame. Expects an open command buffer.
 	static void profile_gpu_begin() {
-		if (!bb::profile_enabled || profile_mark_state == 0) {
+		if (!blitzllvm::runtime::profile_enabled || profile_mark_state == 0) {
 			return;
 		}
 		if (profile_mark_state < 0) {
@@ -365,7 +364,7 @@ namespace blitzllvm::runtime::gfx {
 
 	void wait_gpu() {
 		if (wait_gpu_busy()) {
-			bb::profile_count(bb::PROFILE_GPU_DRAINS);
+			blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_GPU_DRAINS);
 		}
 	}
 
@@ -478,7 +477,7 @@ namespace blitzllvm::runtime::gfx {
 	// Sends the command buffer and waits for it to be done. Used when the program needs the result.
 	void submit_commands(uint64_t wait, uint64_t signal) {
 		wait_gpu_busy();
-		bb::profile_count(bb::PROFILE_GPU_DRAINS); // What was recorded is waited for, whether or not the GPU had anything else to do.
+		blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_GPU_DRAINS); // What was recorded is waited for, whether or not the GPU had anything else to do.
 		Uint64 wait_start = BB_PROFILE_NOW();
 		if (!blitzllvm::runtime::rhi::submit_and_wait(wait, signal)) {
 			// Nothing can be sent to a device that is lost. The graphics are made again where the next frame begins.
@@ -627,7 +626,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Replays the collected operations into the command buffer, in the order they were asked for.
 	void record_operations() {
-		bb::profile_scope timer(bb::PROFILE_RECORD);
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RECORD);
 		if (device_lost()) {
 			// What was asked for can't be drawn. The frame is dropped, the program draws the next one on the graphics that are made again.
 			g.op_count = 0;

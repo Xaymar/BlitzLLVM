@@ -17,7 +17,6 @@
 #include "core/compatibility.h"
 #include "core/environment.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 
@@ -30,9 +29,9 @@ using blitzllvm::vector4;
 namespace blitzllvm::runtime::gfx {
 
 	constinit thread_local state g{};
-	bb::buffer<texture_entry> texture_table;
-	bb::buffer<image_entry> image_table;
-	bb::buffer<sampler_entry> sampler_table;
+	blitzllvm::runtime::buffer<texture_entry> texture_table;
+	blitzllvm::runtime::buffer<image_entry> image_table;
+	blitzllvm::runtime::buffer<sampler_entry> sampler_table;
 
 	image_entry* image_of(int handle) {
 		if ((handle < 1) || (uint32_t(handle) > image_table.size) || !image_table[uint32_t(handle) - 1].used) {

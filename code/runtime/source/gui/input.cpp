@@ -9,7 +9,6 @@
 
 #include "core/compatibility.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"
 #include "text/cp1252.h"

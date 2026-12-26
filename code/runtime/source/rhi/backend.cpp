@@ -153,7 +153,6 @@ namespace blitzllvm::runtime::gfx {
 	result name parameters { \
 		return blitzllvm::runtime::rhi::active_backend->gfx_##name arguments; \
 	}
-#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

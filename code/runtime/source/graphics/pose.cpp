@@ -15,7 +15,7 @@
 // from data that stays on the GPU, so the vertices of animated meshes are no longer sent to the GPU every frame.
 //
 // The data is in blocks: buffers in video memory, each a few MiB, that hold for each posed surface
-//   - its posed vertices: a copy of its vertices (bb::vertex3d, and its second set of texture coordinates after them at a cache line),
+//   - its posed vertices: a copy of its vertices (blitzllvm::runtime::vertex3d, and its second set of texture coordinates after them at a cache line),
 //     whose positions and normals the shader writes. The draw reads them straight from the block, at a base vertex.
 //   - for a skinned mesh, its rest pose: 20 words a vertex (position, normal, how many bones, 8 bones as 16-bit numbers, 8 weights).
 //   - for an .md2 model, the pose that a change of animation started from (6 words a vertex: position and normal), and the frames of the
@@ -31,7 +31,6 @@
 #include <utility>
 #include <vector>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "scene/animation_internal.hpp"
 
@@ -91,7 +90,7 @@ namespace blitzllvm::runtime::gfx {
 		static std::vector<pending_free> pending;
 		static std::vector<pose_copy> pose_copies;
 		static std::vector<pose_job> jobs;
-		static bb::buffer<uint8_t, 64> frame_bytes; // What goes to the buffer of the frame slot.
+		static blitzllvm::runtime::buffer<uint8_t, 64> frame_bytes; // What goes to the buffer of the frame slot.
 		static rhi::gpu_buffer frame_buffers[frame_slots];
 		static rhi::pipeline_layout layout;
 		static rhi::pipeline skin_pipeline;
@@ -216,7 +215,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Finds room for the parts of a surface in one block, with the frames of its .md2 file if the block does not have them yet.
-		static bool place_parts(surface_pose& p, uint64_t vertices_size, uint64_t rest_size, bb::md2_pose const * md2) {
+		static bool place_parts(surface_pose& p, uint64_t vertices_size, uint64_t rest_size, blitzllvm::runtime::md2_pose const * md2) {
 			const uint64_t frames_size = md2 ? aligned(uint64_t(md2->frames) * md2->vertices * md2_words * 4) : 0;
 			for (uint32_t pass = 0; pass < 2; pass++) {
 				for (uint32_t b = 0; b <= uint32_t(blocks.size()); b++) {
@@ -280,7 +279,7 @@ namespace blitzllvm::runtime::gfx {
 
 		// The rest pose of a skinned surface in the layout of the shader, from vertex first to before end, and the vertices that no bone moves
 		// pointed at the first matrix.
-		static void send_rest(surface_pose& p, bb::skin_data const & sk, uint32_t first, uint32_t end) {
+		static void send_rest(surface_pose& p, blitzllvm::runtime::skin_data const & sk, uint32_t first, uint32_t end) {
 			if (end <= first) {
 				return;
 			}
@@ -312,10 +311,10 @@ namespace blitzllvm::runtime::gfx {
 		}
 	} // namespace pose
 
-	bool pose_surface(bb::entity& e, bb::surface& s, surface_gpu*& gpu, posed_draw& out) {
+	bool pose_surface(blitzllvm::runtime::entity& e, blitzllvm::runtime::surface& s, surface_gpu*& gpu, posed_draw& out) {
 		// What poses the surface, and whether the GPU can do it the way the CPU did.
-		bb::skin_data* sk = s.skin;
-		bb::md2_pose md2 = {};
+		blitzllvm::runtime::skin_data* sk = s.skin;
+		blitzllvm::runtime::md2_pose md2 = {};
 		const uint32_t count = s.vertices.size;
 		uint32_t* chain = nullptr;
 		if (sk) {
@@ -323,7 +322,7 @@ namespace blitzllvm::runtime::gfx {
 				return false;
 			}
 			chain = &sk->pose_version;
-		} else if (md2_of(e) && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && bb::md2_shown_pose(e, md2) && (md2.vertices == count)) {
+		} else if (md2_of(e) && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && blitzllvm::runtime::md2_shown_pose(e, md2) && (md2.vertices == count)) {
 			chain = md2.pose_version;
 		} else {
 			return false;
@@ -332,8 +331,8 @@ namespace blitzllvm::runtime::gfx {
 			return false;
 		}
 
-		const uint32_t geometry = bb::geometry_version(s);
-		const uint32_t version = bb::vertex_version(s);
+		const uint32_t geometry = blitzllvm::runtime::geometry_version(s);
+		const uint32_t version = blitzllvm::runtime::vertex_version(s);
 		gpu = static_cast<surface_gpu*>(s.gpu);
 		surface_pose* p = gpu ? gpu->pose : nullptr;
 		// Two poses of the same surface in one flush (it was drawn, animated and drawn again before the frame was sent): the block has room
@@ -353,9 +352,9 @@ namespace blitzllvm::runtime::gfx {
 				gpu->pose = new surface_pose();
 			}
 			p = gpu->pose;
-			const uint64_t main = uint64_t(count) * sizeof(bb::vertex3d);
+			const uint64_t main = uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d);
 			const uint64_t second = s.has_second ? aligned(main) : 0;
-			const uint64_t vertices_size = aligned(s.has_second ? second + uint64_t(count) * sizeof(bb::vertex3d_second) : main);
+			const uint64_t vertices_size = aligned(s.has_second ? second + uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_second) : main);
 			const uint64_t rest_size = aligned(uint64_t(count) * (sk ? skin_words : md2_words) * 4);
 			if ((p->block == UINT32_MAX) || (p->count != count) || ((p->second != 0) != s.has_second) || (p->md2_data != (sk ? nullptr : md2.data))) {
 				release_parts(*p);
@@ -369,7 +368,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			upload(p->block, p->vertices, s.vertices.data, main);
 			if (s.has_second) {
-				upload(p->block, p->vertices + second, s.second.data, uint64_t(count) * sizeof(bb::vertex3d_second));
+				upload(p->block, p->vertices + second, s.second.data, uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_second));
 			}
 			if (sk && (!p->rest_sent || (p->skin_serial != sk->serial))) {
 				send_rest(*p, *sk, 0, count);
@@ -425,7 +424,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		out.buffer = blocks[p->block]->buffer.vk;
-		out.base_vertex = int32_t(p->vertices / sizeof(bb::vertex3d));
+		out.base_vertex = int32_t(p->vertices / sizeof(blitzllvm::runtime::vertex3d));
 		// The second set is read at base_vertex too, 16 bytes a vertex: it is bound that much before where it is.
 		out.second = p->second ? (p->vertices / 2 + p->second) : 0;
 		return true;

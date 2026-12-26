@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::shader_text {
 	enum class target { vulkan, opengl, d3d11 };

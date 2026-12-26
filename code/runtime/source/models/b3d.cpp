@@ -16,7 +16,6 @@
 
 #include <string.h>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 
 namespace blitzllvm::runtime::models {

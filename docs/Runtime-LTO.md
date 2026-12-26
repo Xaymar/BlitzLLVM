@@ -32,8 +32,8 @@ Each `VertexNormal` call then does the same bookkeeping again (`code/runtime/sou
 surface* s = need_surface(handle, what);       // handle -> pointer, bounds check
 if (index out of range) { bb_runtime_error(...); exit(1); }
 s->dirty = true;
-bb::surface_epoch++;                           // global read-modify-write
-bb::surface_vertices_changed(*s);              // bound_valid = false, geometry_version++, cull_cached check, vertex_version++
+blitzllvm::runtime::surface_epoch++;                           // global read-modify-write
+blitzllvm::runtime::surface_vertices_changed(*s);              // bound_valid = false, geometry_version++, cull_cached check, vertex_version++
 ```
 
 The optimizer never sees the call and the loop together, so nothing of it is hoisted, and the increments make every
@@ -252,7 +252,7 @@ Some runtime code must not go through LTO:
 
 ## Inlining is not enough: bookkeeping once per surface, not once per call
 
-With the runtime inlined, the loop above still increments `bb::surface_epoch`, `s.geometry_version` and
+With the runtime inlined, the loop above still increments `blitzllvm::runtime::surface_epoch`, `s.geometry_version` and
 `s.vertex_version` and checks `s.cull_cached` on every vertex. The increments are read-modify-writes of memory, so each
 iteration waits for the previous one, and LLVM can't vectorize or hoist them. The change makes every writer store
 constants instead, and moves the counting to the readers:
@@ -262,7 +262,7 @@ constants instead, and moves the counting to the readers:
 s->dirty            = true;
 s->bound_valid      = false;
 s->pending_vertices = true;      // or pending_topology for AddVertex/AddTriangle/ClearSurface
-bb::surfaces_pending = true;
+blitzllvm::runtime::surfaces_pending = true;
 
 // Readers (renderer, pick tree, collision, physics mesh): settle first.
 inline void settle(surface& s) {

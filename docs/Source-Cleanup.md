@@ -377,8 +377,8 @@ Rule, for all C++ in the repository:
 
 * **File-local functions and variables are `static`.** In C files that is already the only way.
 * **File-local types get a unique name in the component's named namespace** (`blitzllvm::runtime::rhi::d3d11::recorded_call`,
-  `blitzllvm::runtime::models::x::token`, `bb::` until rule 11 is done), where the namespace says whose they are. The backends already define their RHI calls in
-  `bb::rhi::<backend>` (see `rhi_backend.hpp`); this extends it to their helpers.
+  `blitzllvm::runtime::models::x::token`), where the namespace says whose they are. The backends already define their RHI calls in
+  `blitzllvm::runtime::rhi::<backend>` (see `rhi/backend.hpp`); this extends it to their helpers.
 * **No unnamed namespaces.** The rule replaces them; a check in the pre-commit hook and CI keeps new ones out.
 
 Why this and not "everything into a named `detail` namespace": that would give the 734 helper functions external

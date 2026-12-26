@@ -569,9 +569,9 @@ namespace blitzllvm::runtime::gfx {
 			return blitzllvm::runtime::rhi::shader{uint64_t(made_shaders.size())};
 		}
 
-		// The copy in system memory of a buffer (and of what was last sent of it), which starts at bb::vertex_alignment like the vertices copied into it.
+		// The copy in system memory of a buffer (and of what was last sent of it), which starts at blitzllvm::runtime::vertex_alignment like the vertices copied into it.
 		static uint8_t* zeroed_aligned(size_t size) {
-			uint8_t* made = static_cast<uint8_t*>(bb_aligned_alloc(bb::vertex_alignment, size));
+			uint8_t* made = static_cast<uint8_t*>(bb_aligned_alloc(blitzllvm::runtime::vertex_alignment, size));
 			if (made) {
 				memset(made, 0, size);
 			}
@@ -973,15 +973,15 @@ namespace blitzllvm::runtime::gfx {
 			}
 			if (p->desc.vertices != blitzllvm::runtime::rhi::vertex_layout::none) {
 				const bool lines = p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
-				UINT stride = (p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(bb::vertex3d_wide)) : UINT(sizeof(bb::vertex3d)));
+				UINT stride = (p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(blitzllvm::runtime::vertex3d_wide)) : UINT(sizeof(blitzllvm::runtime::vertex3d)));
 				UINT offset = 0;
 				sync_buffer(dx.vertex_buffer);
 				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu : nullptr;
 				c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
 				if (blitzllvm::runtime::rhi::reads_vertex3d(p->desc.vertices)) {
 					// The second set of texture coordinates is slot 2 (1 is the instance numbers): the block of the surface, or the first set.
-					UINT second_stride = dx.vertex_second ? UINT(sizeof(bb::vertex3d_second)) : stride;
-					UINT second_offset = dx.vertex_second ? UINT(dx.vertex_second) : UINT(offsetof(bb::vertex3d, u));
+					UINT second_stride = dx.vertex_second ? UINT(sizeof(blitzllvm::runtime::vertex3d_second)) : stride;
+					UINT second_offset = dx.vertex_second ? UINT(dx.vertex_second) : UINT(offsetof(blitzllvm::runtime::vertex3d, u));
 					c->IASetVertexBuffers(2, 1, &vb, &second_stride, &second_offset);
 				}
 				if (p->vsi->uses_instance) {
@@ -1237,18 +1237,18 @@ namespace blitzllvm::runtime::gfx {
 					add("TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, offsetof(vertex, u));
 					add("TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(vertex, r));
 				} else {
-					add("TEXCOORD", 0, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d, x));
-					add("TEXCOORD", 1, DXGI_FORMAT_R16G16_SINT, offsetof(bb::vertex3d, stored_normal)); // Octahedral, see bb::normal_encode.
-					add("TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, offsetof(bb::vertex3d, u));
-					add("TEXCOORD", 3, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(bb::vertex3d, stored_color));
+					add("TEXCOORD", 0, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(blitzllvm::runtime::vertex3d, x));
+					add("TEXCOORD", 1, DXGI_FORMAT_R16G16_SINT, offsetof(blitzllvm::runtime::vertex3d, stored_normal)); // Octahedral, see blitzllvm::runtime::normal_encode.
+					add("TEXCOORD", 2, DXGI_FORMAT_R32G32_FLOAT, offsetof(blitzllvm::runtime::vertex3d, u));
+					add("TEXCOORD", 3, DXGI_FORMAT_R8G8B8A8_UNORM, offsetof(blitzllvm::runtime::vertex3d, stored_color));
 					add("TEXCOORD", 4, DXGI_FORMAT_R32G32_FLOAT, 0, 2); // The second set, see apply_draw_state.
 					if (desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines) {
-						// The points that the corner of a wide line is moved with, and how it joins (bb::vertex3d_wide).
-						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, previous));
-						add("TEXCOORD", 6, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(bb::vertex3d_wide, next));
-						add("TEXCOORD", 7, DXGI_FORMAT_R32_FLOAT, offsetof(bb::vertex3d, w));
+						// The points that the corner of a wide line is moved with, and how it joins (blitzllvm::runtime::vertex3d_wide).
+						add("TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(blitzllvm::runtime::vertex3d_wide, previous));
+						add("TEXCOORD", 6, DXGI_FORMAT_R32G32B32_FLOAT, offsetof(blitzllvm::runtime::vertex3d_wide, next));
+						add("TEXCOORD", 7, DXGI_FORMAT_R32_FLOAT, offsetof(blitzllvm::runtime::vertex3d, w));
 					} else {
-						add("TEXCOORD", 5, DXGI_FORMAT_R32_UINT, offsetof(bb::vertex3d, w)); // The draw of a merged vertex, see graphics/triangle_sort.cpp.
+						add("TEXCOORD", 5, DXGI_FORMAT_R32_UINT, offsetof(blitzllvm::runtime::vertex3d, w)); // The draw of a merged vertex, see graphics/triangle_sort.cpp.
 					}
 				}
 				if (p.vsi->uses_instance) {
@@ -3808,7 +3808,6 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 const blitzllvm::runtime::rhi::backend_table blitzllvm::runtime::rhi::d3d11_backend = {
 #define BB_RHI_CALL(result, name, parameters, arguments) &blitzllvm::runtime::rhi::d3d11::name,
 #define BB_GFX_CALL(result, name, parameters, arguments) &blitzllvm::runtime::gfx::d3d11::name,
-#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL

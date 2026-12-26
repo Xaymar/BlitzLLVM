@@ -14,10 +14,9 @@
 // Terrains.
 
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 namespace blitzllvm::runtime::scene {
@@ -66,7 +65,7 @@ namespace blitzllvm::runtime::scene {
 	}
 } // namespace blitzllvm::runtime::scene
 
-void bb::update_terrain(entity& e) {
+void blitzllvm::runtime::update_terrain(entity& e) {
 	if (!terrain_of(e) || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
 		return;
 	}
@@ -126,7 +125,7 @@ void bb::update_terrain(entity& e) {
 		}
 	}
 	s->dirty = true;
-	bb::surface_changed(*s);
+	blitzllvm::runtime::surface_changed(*s);
 }
 
 extern "C" {

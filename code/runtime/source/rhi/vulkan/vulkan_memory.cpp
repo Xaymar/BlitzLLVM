@@ -25,7 +25,6 @@
 #include <mutex>
 #include <unordered_map>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 
@@ -53,10 +52,10 @@ namespace blitzllvm::runtime::gfx {
 		// operating system to page them in or out before it runs the frame that uses them.
 		static const VmaDeviceMemoryCallbacks memory_callbacks = {
 			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) {
-				bb::profile_count(bb::PROFILE_MEMORY_BLOCKS);
+				blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_MEMORY_BLOCKS);
 			},
 			[](VmaAllocator, uint32_t, VkDeviceMemory, VkDeviceSize, void*) {
-				bb::profile_count(bb::PROFILE_MEMORY_FREED);
+				blitzllvm::runtime::profile_count(blitzllvm::runtime::PROFILE_MEMORY_FREED);
 			},
 			nullptr,
 		};
@@ -305,7 +304,7 @@ namespace blitzllvm::runtime::gfx {
 		mesh_allocation_info(alloc);
 		VmaAllocationInfo result;
 		// At least vertex_alignment, so the mapped memory that the vertices are copied into starts on a cache line as they do.
-		VkResult created = vmaCreateBufferWithAlignment(vkd.allocator, &info, &alloc, bb::vertex_alignment, &buffer, &allocation, &result);
+		VkResult created = vmaCreateBufferWithAlignment(vkd.allocator, &info, &alloc, blitzllvm::runtime::vertex_alignment, &buffer, &allocation, &result);
 		if (is_out_of_memory(created)) {
 			video_memory_exhausted("a mesh buffer", size);
 		}
@@ -421,7 +420,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		info.size = size;
 		info.usage = ((usage & vertex_data) ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0) | ((usage & index_data) ? VK_BUFFER_USAGE_INDEX_BUFFER_BIT : 0);
 		VmaAllocationInfo result;
-		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, bb::vertex_alignment, blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation}, &result) != VK_SUCCESS) {
+		if (vmaCreateBufferWithAlignment(allocator, &info, &alloc, blitzllvm::runtime::vertex_alignment, blitzllvm::runtime::gfx::vk_out<VkBuffer>{buffer.vk}, blitzllvm::runtime::gfx::vk_out<VmaAllocation>{buffer.allocation}, &result) != VK_SUCCESS) {
 			buffer.vk = 0;
 			buffer.allocation = 0;
 			return false;

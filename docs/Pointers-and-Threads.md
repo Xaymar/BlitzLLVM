@@ -299,7 +299,7 @@ Print WaitThread(a) + WaitThread(b)
 - The number of threads is capped (`BLITZLLVM_MAX_THREADS`, default 64): a program that starts one per frame and never waits ends with
   a clear runtime error instead of exhausting the system.
 
-A **job pool** is the cheaper form for many small tasks, and reuses the runtime's `bb::work_pool`:
+A **job pool** is the cheaper form for many small tasks, and reuses the runtime's `blitzllvm::runtime::work_pool`:
 
 ```blitzbasic
 RunParallel(ProcessChunk, 0, chunks - 1)   ; calls ProcessChunk(i) for every i, on all cores, returns when all are done

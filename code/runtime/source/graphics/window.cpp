@@ -19,7 +19,6 @@
 #include "core/environment.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.h"
 
@@ -559,76 +558,76 @@ extern "C" {
 
 	// A program compiled with --profile (or -d) turns the timers of core/profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
 	extern "C" void bb_set_profile(int32_t profile) {
-		bb::profile_compiled = ((profile & 1) != 0);
-		bb::profile_enabled = bb::profile_compiled;
-		bb::profile_symbols = ((profile & 2) != 0);
+		blitzllvm::runtime::profile_compiled = ((profile & 1) != 0);
+		blitzllvm::runtime::profile_enabled = blitzllvm::runtime::profile_compiled;
+		blitzllvm::runtime::profile_symbols = ((profile & 2) != 0);
 	}
 
 	// ProfileEnable on: Turns the timers of the runtime on or off. Off, they cost nothing, and neither the report of ProfileFPS nor the sampling of ProfileSample sees them.
 	// Does nothing in a program that was not compiled with --profile.
 	extern "C" void bb_profile_enable(int32_t on) {
-		if (bb::profile_compiled) {
-			bb::profile_enabled = (on != 0);
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_enabled = (on != 0);
 		}
 	}
 
 	// ProfileFPS on: Prints the frames per second and the timers once a second.
 	extern "C" void bb_profile_fps(int32_t on) {
-		if (bb::profile_compiled) {
-			bb::profile_report = (on != 0);
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_report = (on != 0);
 		}
 	}
 
 	// ProfileSample file$: Samples where the program spends its time into the file. An empty name stops it.
 	extern "C" void bb_profile_sample(const char* file) {
-		if (bb::profile_compiled) {
-			bb::profile_start_sampler(file);
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_start_sampler(file);
 		}
 	}
 
 	// ProfileSlow milliseconds: Lists every frame that takes longer than this. 0 stops it.
 	extern "C" void bb_profile_slow(float milliseconds) {
-		if (bb::profile_compiled) {
-			bb::profile_slow_ms = (milliseconds > 0.0f) ? double(milliseconds) : 0.0;
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_slow_ms = (milliseconds > 0.0f) ? double(milliseconds) : 0.0;
 		}
 	}
 
 	// ProfileOutput file$: Sends what the profiling says to a file instead of the standard error output. An empty name goes back to stderr.
 	extern "C" void bb_profile_output(const char* file) {
-		if (bb::profile_compiled) {
-			bb::profile_set_output(file);
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_set_output(file);
 		}
 	}
 
 	// ProfileFlipCount, ProfileValue key$: what the last measured frame took, from one Flip to the next, by the name of the item, without any text to parse.
 	extern "C" int32_t bb_profile_flip_count(void) {
-		return bb::profile_compiled ? bb::profile_last_frame_number() : 0;
+		return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_number() : 0;
 	}
 
 	extern "C" float bb_profile_value(const char* key) {
-		return bb::profile_compiled ? bb::profile_last_frame_value(bb_s(key)) : 0.0f;
+		return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_value(bb_s(key)) : 0.0f;
 	}
 
 	// ProfileBegin key$ / ProfileEnd key$: Times a part of the program, which gets a key of its own next to the ones of the runtime.
 	// The time that a key collects between two Flips is its number for that frame. A key that is started again after it ended adds up.
 	extern "C" void bb_profile_begin(const char* key) {
-		if (bb::profile_compiled) {
-			bb::profile_section_start(bb_s(key));
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_section_start(bb_s(key));
 		}
 	}
 
 	extern "C" void bb_profile_end(const char* key) {
-		if (bb::profile_compiled) {
-			bb::profile_section_end(bb_s(key));
+		if (blitzllvm::runtime::profile_compiled) {
+			blitzllvm::runtime::profile_section_end(bb_s(key));
 		}
 	}
 
 	extern "C" int32_t bb_profile_item_count(void) {
-		return bb::PROFILE_ITEMS + bb::profile_section_count();
+		return blitzllvm::runtime::PROFILE_ITEMS + blitzllvm::runtime::profile_section_count();
 	}
 
 	extern "C" const char* bb_profile_item_name(int32_t item) {
-		const char* name = bb::profile_item_name(item);
+		const char* name = blitzllvm::runtime::profile_item_name(item);
 		return bb_copy(name, strlen(name));
 	}
 
@@ -637,7 +636,7 @@ extern "C" {
 		// slow frames and the numbers of the last frame can all use the same counters.
 		struct profile_counters {
 			Uint64 time;
-			Uint64 ticks[bb::PROFILE_COUNT];
+			Uint64 ticks[blitzllvm::runtime::PROFILE_COUNT];
 			Uint64 wait;
 			Uint64 submit;
 			Uint64 present;
@@ -645,14 +644,14 @@ extern "C" {
 			double idle;
 			int submits;
 			int overlap;
-			uint32_t events[bb::PROFILE_EVENTS];
+			uint32_t events[blitzllvm::runtime::PROFILE_EVENTS];
 		};
 
 		static profile_counters profile_now() {
 			profile_counters now = {};
 			now.time = SDL_GetPerformanceCounter();
-			for (int i = 0; i < bb::PROFILE_COUNT; i++) {
-				now.ticks[i] = bb::profile_ticks[i];
+			for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+				now.ticks[i] = blitzllvm::runtime::profile_ticks[i];
 			}
 			now.wait = profile_wait;
 			now.submit = profile_gpu_submit;
@@ -663,8 +662,8 @@ extern "C" {
 			now.idle = profile_gpu_idle;
 			now.submits = profile_submits;
 			now.overlap = profile_overlap;
-			for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
-				now.events[i] = bb::profile_events[i].load(std::memory_order_relaxed);
+			for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
+				now.events[i] = blitzllvm::runtime::profile_events[i].load(std::memory_order_relaxed);
 			}
 			return now;
 		}
@@ -677,7 +676,7 @@ extern "C" {
 		static bool profile_was_enabled = false;
 
 		static void profile_flip() {
-			if (!bb::profile_enabled) {
+			if (!blitzllvm::runtime::profile_enabled) {
 				profile_was_enabled = false;
 				return;
 			}
@@ -696,10 +695,10 @@ extern "C" {
 				profile_was_enabled = true;
 			}
 			if (have_frame) {
-				double values[bb::PROFILE_ITEMS];
+				double values[blitzllvm::runtime::PROFILE_ITEMS];
 				int at = 0;
 				values[at++] = profile_ms(now.time - last_frame.time);
-				for (int i = 0; i < bb::PROFILE_COUNT; i++) {
+				for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 					values[at++] = profile_ms(now.ticks[i] - last_frame.ticks[i]);
 				}
 				values[at++] = profile_ms(now.wait - last_frame.wait);
@@ -709,41 +708,41 @@ extern "C" {
 				values[at++] = profile_ms(now.submit - last_frame.submit);
 				values[at++] = profile_ms(now.present - last_frame.present);
 				values[at++] = (now.idle - last_frame.idle) * 1e-6;
-				for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
+				for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 					values[at++] = double(now.events[i] - last_frame.events[i]);
 				}
-				bb::profile_set_last_frame(bb::profile_frame, values);
+				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values);
 				// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
-				if (bb::profile_slow_ms > 0.0 && values[0] >= bb::profile_slow_ms) {
-					bb::profile_print("slow frame %u: %.1f ms:", unsigned(bb::profile_frame), values[0]);
-					for (int i = 0; i < bb::PROFILE_COUNT; i++) {
+				if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
+					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", unsigned(blitzllvm::runtime::profile_frame), values[0]);
+					for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 						if (values[1 + i] >= 0.5) {
-							const char* name = bb::profile_names[i];
+							const char* name = blitzllvm::runtime::profile_names[i];
 							while (*name == ' ') {
 								name++;
 							}
-							bb::profile_print(" %s %.1f,", name, values[1 + i]);
+							blitzllvm::runtime::profile_print(" %s %.1f,", name, values[1 + i]);
 						}
 					}
-					bb::profile_print(" waiting for the GPU %.1f", values[1 + bb::PROFILE_COUNT]);
-					const double* events = values + bb::PROFILE_ITEMS - bb::PROFILE_EVENTS;
-					for (int i = 0; i < bb::PROFILE_EVENTS; i++) {
+					blitzllvm::runtime::profile_print(" waiting for the GPU %.1f", values[1 + blitzllvm::runtime::PROFILE_COUNT]);
+					const double* events = values + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
+					for (int i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 						if (events[i] > 0.0) {
-							bb::profile_print(", %s %d", bb::profile_event_names[i], int(events[i]));
+							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], int(events[i]));
 						}
 					}
-					for (int i = 0; i < bb::profile_section_count(); i++) {
-						if (bb::profile_section_last(i) >= 0.5) {
-							bb::profile_print(", %s %.1f", bb::profile_section_key(i), bb::profile_section_last(i));
+					for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+						if (blitzllvm::runtime::profile_section_last(i) >= 0.5) {
+							blitzllvm::runtime::profile_print(", %s %.1f", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_last(i));
 						}
 					}
-					bb::profile_print("\n");
+					blitzllvm::runtime::profile_print("\n");
 					slow_follow = 4;
 				}
 				// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
 				if (slow_follow > 0) {
-					const double* gpu = values + 2 + bb::PROFILE_COUNT;
-					bb::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
+					const double* gpu = values + 2 + blitzllvm::runtime::PROFILE_COUNT;
+					blitzllvm::runtime::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
 					slow_follow--;
 				}
 			}
@@ -751,16 +750,16 @@ extern "C" {
 			have_frame = true;
 
 			// ProfileFPS: the frames per second and the timers, for the last second.
-			bool report = bb::profile_report;
+			bool report = blitzllvm::runtime::profile_report;
 			if (report && !report_was_on) {
 				char cpu[512];
 				bb_cpu_describe(cpu, sizeof(cpu));
-				bb::profile_print("cpu: %s\n", cpu);
+				blitzllvm::runtime::profile_print("cpu: %s\n", cpu);
 				report_frames = 0;
 				report_time = SDL_GetTicks();
 				last_report = now;
-				for (int i = 0; i < bb::profile_section_count(); i++) {
-					section_report[i] = bb::profile_section_total(i);
+				for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+					section_report[i] = blitzllvm::runtime::profile_section_total(i);
 				}
 			}
 			report_was_on = report;
@@ -768,15 +767,15 @@ extern "C" {
 				report_frames++;
 				Uint64 ticks = SDL_GetTicks();
 				if (ticks - report_time >= 1000) {
-					bb::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
-					bb::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
-					bb::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
-					for (int i = 0; i < bb::PROFILE_COUNT; i++) {
-						bb::profile_print("  %s: %.1f ms\n", bb::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
+					blitzllvm::runtime::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
+					blitzllvm::runtime::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
+					blitzllvm::runtime::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
+					for (int i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
+						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
 					}
-					for (int i = 0; i < bb::profile_section_count(); i++) {
-						bb::profile_print("  %s: %.1f ms\n", bb::profile_section_key(i), bb::profile_section_total(i) - section_report[i]);
-						section_report[i] = bb::profile_section_total(i);
+					for (int i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_total(i) - section_report[i]);
+						section_report[i] = blitzllvm::runtime::profile_section_total(i);
 					}
 					report_frames = 0;
 					report_time = ticks;
@@ -860,9 +859,9 @@ extern "C" {
 
 	// Flip [vwait]: show what was drawn to the back buffer. 0 shows at once, 1 syncs with the display, 2 syncs only the picture.
 	static void flip_once(int32_t vwait, bool show) {
-		bb::profile_scope timer(bb::PROFILE_FLIP);
-		if (bb::profile_enabled) {
-			bb::profile_frame = bb::profile_frame + 1;
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_FLIP);
+		if (blitzllvm::runtime::profile_enabled) {
+			blitzllvm::runtime::profile_frame = blitzllvm::runtime::profile_frame + 1;
 		}
 		flip_serial++;
 		bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.

@@ -11,18 +11,17 @@
 #include <unordered_map>
 #include <vector>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* text);
 extern "C" int32_t bb_is_debug(void);
 
-namespace bb {
+namespace blitzllvm::runtime {
 	buffer<uint8_t> grid_flags;
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::scene::grid {
-	using namespace bb;
+	using namespace blitzllvm::runtime;
 
 	// Below this many meshes reading all of them is quick enough, and nothing is done.
 	static constexpr uint32_t min_meshes = 4096;
@@ -208,7 +207,7 @@ namespace blitzllvm::runtime::scene::grid {
 
 using namespace blitzllvm::runtime::scene::grid;
 
-void bb::grid_entity_added(int handle, entity_type type) {
+void blitzllvm::runtime::grid_entity_added(int handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	while (grid_flags.size <= index) {
 		grid_flags.push(0);
@@ -225,7 +224,7 @@ void bb::grid_entity_added(int handle, entity_type type) {
 	}
 }
 
-void bb::grid_entity_removed(int handle, entity_type type) {
+void blitzllvm::runtime::grid_entity_removed(int handle, entity_type type) {
 	uint32_t index = uint32_t(handle) - 1;
 	if (grid_flags[index] & 1) {
 		grid_leave(handle);
@@ -237,7 +236,7 @@ void bb::grid_entity_removed(int handle, entity_type type) {
 	}
 }
 
-void bb::grid_type_changed(int handle, entity_type was, entity_type now) {
+void blitzllvm::runtime::grid_type_changed(int handle, entity_type was, entity_type now) {
 	if (is_drawn(was) == is_drawn(now)) {
 		return;
 	}
@@ -257,7 +256,7 @@ void bb::grid_type_changed(int handle, entity_type was, entity_type now) {
 	}
 }
 
-void bb::grid_leave(int handle) {
+void blitzllvm::runtime::grid_leave(int handle) {
 	uint32_t index = uint32_t(handle) - 1;
 	grid_flags[index] &= uint8_t(~1);
 	generations[index]++;
@@ -302,7 +301,7 @@ static void promote_loose() {
 	}
 }
 
-bool bb::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int, entity&, void*), void* user, bool (*outside)(int, entity&, void*)) {
+bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int, entity&, void*), void* user, bool (*outside)(int, entity&, void*)) {
 	if (!planes || (mesh_count < min_meshes) || suppressed) {
 		if (!suppressed) {
 			deactivate();
@@ -411,11 +410,11 @@ bool bb::grid_visit(const vector4* planes, vector3 const & origin, float camera_
 	return true;
 }
 
-void bb::grid_touched(int handle) {
+void blitzllvm::runtime::grid_touched(int handle) {
 	touched.push_back(uint32_t(handle));
 }
 
-void bb::grid_begin_frame() {
+void blitzllvm::runtime::grid_begin_frame() {
 	moved = touched.size();
 	double limit = move_share * double(mesh_count);
 	if (!suppressed && double(moved) > limit) {
@@ -427,7 +426,7 @@ void bb::grid_begin_frame() {
 	}
 }
 
-void bb::grid_end_frame() {
+void blitzllvm::runtime::grid_end_frame() {
 	for (uint32_t h : touched) {
 		if (h - 1 < grid_flags.size) {
 			grid_flags[h - 1] &= uint8_t(~2);

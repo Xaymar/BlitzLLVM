@@ -15,7 +15,6 @@
 
 #include "core/compatibility.h"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -45,21 +44,21 @@ namespace blitzllvm::runtime::gfx {
 	// The stencil of a draw as the backend wants it, for the camera that draws: none if the camera has no stencil or nothing asked for one.
 	// SetEntityStencil wins, then the stencil of a brush that PaintEntity put on the entity, then SetBrushStencil of the surface's brush.
 	// Seen in a mirror the triangles turn around, so the front faces are the ones that were the back ones.
-	static blitzllvm::runtime::rhi::stencil_state entity_stencil(bb::entity const & e, uint32_t brush_render) {
+	static blitzllvm::runtime::rhi::stencil_state entity_stencil(blitzllvm::runtime::entity const & e, uint32_t brush_render) {
 		blitzllvm::runtime::rhi::stencil_state st;
 		if (!current_stencil) {
 			return st;
 		}
-		bb::stencil_setting const * from = &e.look.stencil;
-		if (e.look.stencil.compare[0] & bb::stencil_unset) {
-			bb::render_state const & mine = bb::render_state_of(e.look.render);
-			bb::render_state const & brush = bb::render_state_of(brush_render);
+		blitzllvm::runtime::stencil_setting const * from = &e.look.stencil;
+		if (e.look.stencil.compare[0] & blitzllvm::runtime::stencil_unset) {
+			blitzllvm::runtime::render_state const & mine = blitzllvm::runtime::render_state_of(e.look.render);
+			blitzllvm::runtime::render_state const & brush = blitzllvm::runtime::render_state_of(brush_render);
 			from = mine.has_stencil ? &mine.stencil : (brush.has_stencil ? &brush.stencil : nullptr);
 			if (!from) {
 				return st;
 			}
 		}
-		bb::stencil_setting const & s = *from;
+		blitzllvm::runtime::stencil_setting const & s = *from;
 		blitzllvm::runtime::rhi::stencil_face faces[2];
 		bool used = false;
 		for (int i = 0; i < 2; i++) {
@@ -100,12 +99,12 @@ namespace blitzllvm::runtime::gfx {
 	// Where an entity can be on the screen, as left, bottom, right and top between -1 and 1: the box around it as seen by
 	// the camera, made a little bigger. It is the whole screen when that can not be told (no box, or a corner near or behind
 	// the camera, or a camera that is scaled).
-	static void screen_bounds(bb::entity& e, matrix4x4 const & m, vector4& out) {
+	static void screen_bounds(blitzllvm::runtime::entity& e, matrix4x4 const & m, vector4& out) {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
 		vector3 lo;
 		vector3 hi;
-		if (plane_of(e) || !bb::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (plane_of(e) || !blitzllvm::runtime::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
 		vector3 c[3] = {
@@ -159,11 +158,11 @@ namespace blitzllvm::runtime::gfx {
 
 	// The part of a plane that the camera sees: a grid over the far end of the view that is let down onto the ground,
 	// and cut off where it is above the horizon. Returns nothing if the camera is below the plane.
-	static bb::surface* build_plane(bb::entity& e, matrix4x4 const & model) {
+	static blitzllvm::runtime::surface* build_plane(blitzllvm::runtime::entity& e, matrix4x4 const & model) {
 		if (!e.look.plane->draw) {
-			e.look.plane->draw = new bb::surface();
+			e.look.plane->draw = new blitzllvm::runtime::surface();
 		}
-		bb::surface& s = *e.look.plane->draw;
+		blitzllvm::runtime::surface& s = *e.look.plane->draw;
 		s.vertices.clear();
 		s.indices.clear();
 		s.dirty = true;
@@ -251,14 +250,14 @@ namespace blitzllvm::runtime::gfx {
 				}
 				uint32_t first = s.vertices.size;
 				for (int k = 0; k < count; k++) {
-					bb::vertex3d v = bb::vertex3d::make(out[k][0], 0, out[k][2], 0, 1, 0, out[k][0], out[k][2]);
+					blitzllvm::runtime::vertex3d v = blitzllvm::runtime::vertex3d::make(out[k][0], 0, out[k][2], 0, 1, 0, out[k][0], out[k][2]);
 					s.vertices.push(v);
 				}
 				for (int k = 2; k < count; k++) {
 					uint32_t corners[3] = {first, first + uint32_t(k) - 1, first + uint32_t(k)};
-					bb::vertex3d const & a = s.vertices[corners[0]];
-					bb::vertex3d const & b = s.vertices[corners[1]];
-					bb::vertex3d const & c = s.vertices[corners[2]];
+					blitzllvm::runtime::vertex3d const & a = s.vertices[corners[0]];
+					blitzllvm::runtime::vertex3d const & b = s.vertices[corners[1]];
+					blitzllvm::runtime::vertex3d const & c = s.vertices[corners[2]];
 					// Seen from above, which is where it is drawn from, the front is clockwise.
 					float facing = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
 					if (facing < 0) {
@@ -290,16 +289,16 @@ namespace blitzllvm::runtime::gfx {
 	float blended_scale = 0.0f;
 
 	void draw_entity(draw_item const & item, int pass, bool depth_test) {
-		bb::entity* e = bb::get_entity(item.handle);
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(item.handle);
 		if (!e) {
 			return;
 		}
-		matrix4x4 m = bb::world_matrix(item.handle);
+		matrix4x4 m = blitzllvm::runtime::world_matrix(item.handle);
 		bool fullbright = (e->look.fx & 1) != 0;
 		bool two_sided = (e->look.fx & 16) != 0;
 
 		float sprite_pixels = 0.0f;
-		if (e->type == bb::entity_type::SPRITE) {
+		if (e->type == blitzllvm::runtime::entity_type::SPRITE) {
 			// Sprites are a square of 2 by 2 that is turned by what the mode says, rolled and then scaled.
 			vector3 cm[3] = {
 				{current_camera[0], current_camera[1],  current_camera[2]},
@@ -313,7 +312,7 @@ namespace blitzllvm::runtime::gfx {
 			};
 			vector3 t[3];
 			memcpy(t, em, sizeof(t));
-			if (e->drawn.sprite_mode == bb::sprite_facing) {
+			if (e->drawn.sprite_mode == blitzllvm::runtime::sprite_facing) {
 				// Faces the camera from any side.
 				memcpy(t, cm, sizeof(t));
 				if (current_reflected) {
@@ -323,7 +322,7 @@ namespace blitzllvm::runtime::gfx {
 						t[0][k] = -t[0][k];
 					}
 				}
-			} else if (e->drawn.sprite_mode == bb::sprite_free) {
+			} else if (e->drawn.sprite_mode == blitzllvm::runtime::sprite_free) {
 				// Faces the camera, but stays up like the entity says.
 				t[2] = cm[2];
 				normalize3(t[2]);
@@ -337,7 +336,7 @@ namespace blitzllvm::runtime::gfx {
 				t[1][0] = t[2][1] * t[0][2] - t[2][2] * t[0][1];
 				t[1][1] = t[2][2] * t[0][0] - t[2][0] * t[0][2];
 				t[1][2] = t[2][0] * t[0][1] - t[2][1] * t[0][0];
-			} else if (e->drawn.sprite_mode == bb::sprite_upright) {
+			} else if (e->drawn.sprite_mode == blitzllvm::runtime::sprite_upright) {
 				// Turns around the way the camera looks, but not further than that.
 				float yaw_x = cm[2][0];
 				float yaw_z = cm[2][2];
@@ -393,8 +392,8 @@ namespace blitzllvm::runtime::gfx {
 		entity_push push = {};
 		// EntityCrossFade: the part of a shared pattern of thresholds on the screen that this entity keeps (see crossfade_of), 0 for all of it.
 		float crossfade = 0;
-		if (bb::crossfade_any()) {
-			bb::crossfade_of(item.handle, crossfade);
+		if (blitzllvm::runtime::crossfade_any()) {
+			blitzllvm::runtime::crossfade_of(item.handle, crossfade);
 		}
 		// The rows of the 4x3 matrix: row r is (m[0 + r], m[4 + r], m[8 + r], m[12 + r]) in column-major order. The
 		// matrix moves vertices to where they are relative to the camera, which is subtracted in double precision
@@ -414,7 +413,7 @@ namespace blitzllvm::runtime::gfx {
 			float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
-			bool have_sphere = (current_light_count > draw_lights) && !fullbright && !plane_of(*e) && !terrain_of(*e) && bb::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+			bool have_sphere = (current_light_count > draw_lights) && !fullbright && !plane_of(*e) && !terrain_of(*e) && blitzllvm::runtime::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				vector3 world;
@@ -430,7 +429,7 @@ namespace blitzllvm::runtime::gfx {
 					radius += column * 0.5f * (hi[axis] - lo[axis]);
 				}
 				// An entity that did not move, with lights that did not, has the same lights as the last time.
-				bb::cull_record& record = bb::cull_record_of(item.handle);
+				blitzllvm::runtime::cull_record& record = blitzllvm::runtime::cull_record_of(item.handle);
 				bool hit = (record.light_hash == current_light_hash) && (record.light_channel == channel) && (record.light_radius == radius) && (record.light_center[0] == world[0]) && (record.light_center[1] == world[1]) && (record.light_center[2] == world[2]);
 				if (hit) {
 					memcpy(push.lights.data(), record.light_places, sizeof(push.lights));
@@ -455,9 +454,9 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 
-		bb::surface** surfaces = e->surfaces.data;
+		blitzllvm::runtime::surface** surfaces = e->surfaces.data;
 		uint32_t count = e->surfaces.size;
-		bb::surface* plane[1];
+		blitzllvm::runtime::surface* plane[1];
 		if (plane_of(*e)) {
 			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
@@ -472,12 +471,12 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// Blitz3D takes the surfaces of an entity from the back of its queue, so the last surface is drawn first.
 		for (uint32_t n = 0; n < count; n++) {
-			bb::surface& surface = *surfaces[count - 1 - n];
+			blitzllvm::runtime::surface& surface = *surfaces[count - 1 - n];
 			// Skinned meshes and .md2 models are posed by the GPU (graphics/pose.cpp), apart from .md2 models whose long triangles are cut
 			// to the view on the CPU (see clip_surface below).
 			posed_draw posed;
 			surface_gpu* gpu = nullptr;
-			const bool may_pose = (e->type != bb::entity_type::SPRITE) && !plane_of(*e) && (surface.skin || (md2_of(*e) && !(current_clip_ok && bb::is_drawn(e->type) && md2_has_long_edges(surface))));
+			const bool may_pose = (e->type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(*e) && (surface.skin || (md2_of(*e) && !(current_clip_ok && blitzllvm::runtime::is_drawn(e->type) && md2_has_long_edges(surface))));
 			const bool on_gpu = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);
@@ -487,13 +486,13 @@ namespace blitzllvm::runtime::gfx {
 			}
 
 			// A painted surface changes what the entity looks like.
-			bb::material paint = bb::surface_look(*e, surface);
+			blitzllvm::runtime::material paint = blitzllvm::runtime::surface_look(*e, surface);
 			int texture_handle = layer_texture(*e, &paint, 0);
 			int blend = surface_blend(*e, surface.painted ? &paint : nullptr);
 			// Direct3D 7 gets the stages of Blitz3D without the layers that have no texture or a TextureBlend of 0, so the layers that follow
 			// move up: the first texture that counts is the first stage, whatever layer it is on, and the others are the stages after it.
 			// The faces of a level keep their first layer as it is: the ambient light and the color of the level are made from it.
-			const bool bsp = e->type == bb::entity_type::BSP;
+			const bool bsp = e->type == blitzllvm::runtime::entity_type::BSP;
 			int stages[8];
 			int stage_count = 0;
 			if (bsp) {
@@ -533,7 +532,7 @@ namespace blitzllvm::runtime::gfx {
 				continue;
 			}
 
-			vector3 tween_color = bb::tweened_color(*e);
+			vector3 tween_color = blitzllvm::runtime::tweened_color(*e);
 			push.material[0] = tween_color[0] * paint.color[0];
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];
@@ -584,13 +583,13 @@ namespace blitzllvm::runtime::gfx {
 			// (frames, other layers, scaling, turning, generated coordinates) or has a mesh of its own keeps the square. Compatibility
 			// mode draws the square like the original, which has the same picture but more to fill in.
 			surface_gpu* shape = gpu;
-			if (!BB_COMPATIBILITY && !user_shader && (e->type == bb::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~bb::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas && texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
+			if (!BB_COMPATIBILITY && !user_shader && (e->type == blitzllvm::runtime::entity_type::SPRITE) && !surface.lines && sprite_pixels >= sprite_hull_min_pixels && texture && texture->hull.valid && texture->set && !paint.texture && surface.vertices.size == 4 && !(texture_handle & ~blitzllvm::runtime::texture_handle_mask) && texture->frames == 1 && texture->frame_size.x == 0 && !texture->atlas && texture->uv[0] == 1 && texture->uv[1] == 1 && texture->uv[2] == 0 && texture->uv[3] == 0 && texture->rotation == 0 && !(texture->flags & (64 | 128))) {
 				bool layered = false;
 				for (uint32_t layer = 0; layer < 7; layer++) {
 					layered = layered || paint.layers[layer] || e->look.layers[layer];
 				}
 				if (!layered) {
-					if (bb::surface* hull = sprite_hull_surface(texture->hull)) {
+					if (blitzllvm::runtime::surface* hull = sprite_hull_surface(texture->hull)) {
 						if (surface_gpu* hull_gpu = upload_surface(*hull)) {
 							shape = hull_gpu;
 						}
@@ -604,8 +603,8 @@ namespace blitzllvm::runtime::gfx {
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && (e->type != bb::entity_type::SPRITE) && !plane_of(*e) && bb::is_drawn(e->type) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
-				if (bb::surface* cut = clip_surface(surface, m)) {
+			if (current_clip_ok && (e->type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(*e) && blitzllvm::runtime::is_drawn(e->type) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
+				if (blitzllvm::runtime::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;
 					}
@@ -659,7 +658,7 @@ namespace blitzllvm::runtime::gfx {
 			int mode = surface_blended ? ((blend == 2) ? 2 : ((blend == 3) ? 3 : 1)) : 0;
 			// A custom blend has a pipeline of its own, and is not order independent: it is drawn in its place among the sorted see-through
 			// draws, between the order-independent ones that are behind it and those in front (which ends a pass of those, see record_scene).
-			const bool custom = surface_blended && bb::is_custom_blend(blend);
+			const bool custom = surface_blended && blitzllvm::runtime::is_custom_blend(blend);
 			draw_record record;
 			record.push_index = pushes.size;
 			pushes.push(push);
@@ -679,15 +678,15 @@ namespace blitzllvm::runtime::gfx {
 			const bool lines = surface.lines;
 			bool wire = g.wireframe && !lines;
 			if ((e->look.render || paint.render) && !wire && !lines) {
-				const int fill = (bb::render_state_of(e->look.render).fill >= 0) ? bb::render_state_of(e->look.render).fill : bb::render_state_of(paint.render).fill;
+				const int fill = (blitzllvm::runtime::render_state_of(e->look.render).fill >= 0) ? blitzllvm::runtime::render_state_of(e->look.render).fill : blitzllvm::runtime::render_state_of(paint.render).fill;
 				wire = (fill == 1);
 			}
 			record.pipeline = custom ? custom_pipeline_3d(blend, wire && g.wire3d[1]) : ((wire && g.wire3d[mode]) ? g.wire3d[mode] : (mode == 0 ? (cutout ? g.opaque3d : g.solid3d) : (mode == 1 ? g.blend3d : (mode == 2 ? g.mul3d : g.add3d))));
 			if (lines) {
 				// SetEntityLineWidth / SetBrushLineWidth above 1 (the entity wins) draws the lines as quads of that many pixels (wide_shape). A
 				// surface whose vertices the GPU poses (bones) has no quads of its pose, so it keeps lines of one pixel.
-				const float mine = bb::render_state_of(e->look.render).line_width;
-				const float width = (mine > 0.0f) ? mine : bb::render_state_of(paint.render).line_width;
+				const float mine = blitzllvm::runtime::render_state_of(e->look.render).line_width;
+				const float width = (mine > 0.0f) ? mine : blitzllvm::runtime::render_state_of(paint.render).line_width;
 				surface_gpu::wide_lines* wide = ((width > 1.0f) && !on_gpu && (shape == gpu)) ? wide_shape(surface, gpu) : nullptr;
 				if (wide) {
 					record.pipeline = wide_pipeline_of(record.pipeline);
@@ -702,8 +701,8 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			record.triangles = !lines;
-			record.blend_color = custom && bb::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
-			record.uses_color = custom && bb::custom_blend_uses_color(blend);
+			record.blend_color = custom && blitzllvm::runtime::custom_blend_uses_color(blend) ? surface_blend_color(*e, surface.painted ? &paint : nullptr) : 0;
+			record.uses_color = custom && blitzllvm::runtime::custom_blend_uses_color(blend);
 			record.cull = (lines || two_sided || ((e->look.fx | paint.fx) & 16)) ? 0 : 1;
 			record.depth_test = depth_test;
 			record.depth_write = !surface_blended && depth_test && current_depth_write;
@@ -712,10 +711,10 @@ namespace blitzllvm::runtime::gfx {
 			record.slope = 0.0f;
 			// SetEntityDepthTest and the rest: the entity wins over the brush of the surface, which wins over the camera and the defaults above.
 			// A render state that only sets a custom shader changes nothing here.
-			const bool render_state = (e->look.render && bb::render_state_of(e->look.render).sets_depth()) || (paint.render && bb::render_state_of(paint.render).sets_depth());
+			const bool render_state = (e->look.render && blitzllvm::runtime::render_state_of(e->look.render).sets_depth()) || (paint.render && blitzllvm::runtime::render_state_of(paint.render).sets_depth());
 			if (render_state) {
-				bb::render_state const & mine = bb::render_state_of(e->look.render);
-				bb::render_state const & brush = bb::render_state_of(paint.render);
+				blitzllvm::runtime::render_state const & mine = blitzllvm::runtime::render_state_of(e->look.render);
+				blitzllvm::runtime::render_state const & brush = blitzllvm::runtime::render_state_of(paint.render);
 				const int test = (mine.depth_test >= 0) ? mine.depth_test : brush.depth_test;
 				const int write = (mine.depth_write >= 0) ? mine.depth_write : brush.depth_write;
 				const int cull = (mine.cull >= 0) ? mine.cull : brush.cull;
@@ -735,7 +734,7 @@ namespace blitzllvm::runtime::gfx {
 				if ((cull >= 0) && !lines) { // Lines have no faces to cull (and the corners of wide ones go either way round).
 					record.cull = uint8_t(cull);
 				}
-				bb::render_state const & biased = mine.has_bias ? mine : brush;
+				blitzllvm::runtime::render_state const & biased = mine.has_bias ? mine : brush;
 				if (biased.has_bias) {
 					record.bias = biased.depth_bias;
 					record.slope = biased.depth_slope;

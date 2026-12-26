@@ -18,7 +18,6 @@
 #include <mutex>
 #include <string>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 
 #if defined(_WIN32)
 	#ifndef WIN32_LEAN_AND_MEAN

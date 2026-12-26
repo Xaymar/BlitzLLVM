@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include <intrin.h>

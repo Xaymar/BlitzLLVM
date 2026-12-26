@@ -24,7 +24,6 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <utility>
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::wnd {
 	// True if the windows belong to the thread of the window system.

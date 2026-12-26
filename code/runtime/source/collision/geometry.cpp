@@ -17,7 +17,6 @@
 #include <math.h>
 #include <stdint.h>
 #include "collision/internal.hpp"
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::collision {
 	// Box that is the mesh of the entity before it is moved. Boxes set with EntityBox are used when there is one.

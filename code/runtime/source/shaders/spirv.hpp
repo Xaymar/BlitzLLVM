@@ -15,7 +15,6 @@
 #include <string>
 #include <vector>
 #include "blitzshaders.h"
-#include "core/namespace_bridge.hpp"
 
 namespace blitzllvm::runtime::spirv {
 	struct request {

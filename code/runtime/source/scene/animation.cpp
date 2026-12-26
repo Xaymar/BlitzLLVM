@@ -19,12 +19,11 @@
 
 #include <algorithm>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	void destroy_skin(skin_data* s) {
 		s->bind_position.release();
 		s->bind_normal.release();
@@ -399,7 +398,7 @@ namespace bb {
 			md2_pose_vertices(surf, *surf.pose_md2);
 		}
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::anim {
 	[[noreturn]]
@@ -844,14 +843,14 @@ namespace blitzllvm::runtime::anim {
 
 } // namespace blitzllvm::runtime::anim
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// The handles of the entities that have an animation or an .md2 model, smallest first, so UpdateWorld does not read every entity of
 	// the scene to find the few that move. A handle is added when its entity gets one, and is dropped by UpdateWorld once its entity is
 	// gone or has none: a handle that a new entity took over is either still wanted or dropped then, and is never in the list twice.
 	static buffer<int> animated_entities;
-} // namespace bb
+} // namespace blitzllvm::runtime
 
-void bb::note_animated(int handle) {
+void blitzllvm::runtime::note_animated(int handle) {
 	// Models are made one after the other, so their handles almost always go at the end.
 	uint32_t at = animated_entities.size;
 	while ((at > 0) && (animated_entities[at - 1] > handle)) {
@@ -867,7 +866,7 @@ void bb::note_animated(int handle) {
 	animated_entities[at] = handle;
 }
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::anim;
 
 ////////////////////////////////////////////////////////////////////////////////

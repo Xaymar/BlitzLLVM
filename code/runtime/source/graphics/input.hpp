@@ -13,7 +13,6 @@
 // Keyboards, mice and joysticks: the keys of Blitz, and what each device did.
 #pragma once
 
-#include "core/namespace_bridge.hpp"
 #include "graphics/state.hpp"
 
 namespace blitzllvm::runtime::gfx {

@@ -30,17 +30,16 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uns
 #include "core/handle_check.h"
 #include "core/internal.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
 #include "scene/internal.hpp"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 
 extern "C" int32_t bb_shader_exists(int32_t handle); // shaders/custom.cpp
 
-namespace bb {
+namespace blitzllvm::runtime {
 	uint32_t mesh_epoch = 1;
 	uint32_t surface_epoch_count = 1;
 	uint32_t surface_epoch_pending = false;
@@ -76,9 +75,9 @@ namespace bb {
 	}
 
 	bool rendering_world = false;
-} // namespace bb
+} // namespace blitzllvm::runtime
 
-bb::entity_slot_range bb::entity_slots;
+blitzllvm::runtime::entity_slot_range blitzllvm::runtime::entity_slots;
 
 namespace blitzllvm::runtime::scene {
 
@@ -636,7 +635,7 @@ namespace blitzllvm::runtime::scene {
 				own->lines = original->lines;
 				own->painted = original->painted;
 				own->paint = original->paint;
-				bb::surface_epoch_changed();
+				blitzllvm::runtime::surface_epoch_changed();
 				own->skin = original->skin ? clone_skin(*original->skin) : nullptr;
 				own->blend = original->blend ? clone_blend(*original->blend) : nullptr; // The shapes are shared, the weights are its own.
 				own->weights = original->weights ? clone_weights(*original->weights) : nullptr; // Its bones are found below.
@@ -691,13 +690,13 @@ namespace blitzllvm::runtime::scene {
 ////////////////////////////////////////////////////////////////////////////////
 // Shared with the renderer
 ////////////////////////////////////////////////////////////////////////////////
-int bb::create_entity(entity_type type, int parent) {
+int blitzllvm::runtime::create_entity(entity_type type, int parent) {
 	return add_entity(type, parent);
 }
 
-uint32_t bb::child_list_version = 0;
+uint32_t blitzllvm::runtime::child_list_version = 0;
 
-void bb::pick_count_add(int handle, int delta) {
+void blitzllvm::runtime::pick_count_add(int handle, int delta) {
 	for (int h = handle; h;) {
 		entity* e = get_entity_raw(h);
 		if (!e) {
@@ -711,7 +710,7 @@ void bb::pick_count_add(int handle, int delta) {
 	}
 }
 
-void bb::link_child(int handle) {
+void blitzllvm::runtime::link_child(int handle) {
 	child_list_version++;
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
@@ -729,7 +728,7 @@ void bb::link_child(int handle) {
 	parent->children++;
 }
 
-void bb::unlink_child(int handle) {
+void blitzllvm::runtime::unlink_child(int handle) {
 	child_list_version++;
 	entity* e = get_entity_raw(handle);
 	entity* parent = get_entity_raw(e->parent);
@@ -750,36 +749,36 @@ void bb::unlink_child(int handle) {
 	parent->children--;
 }
 
-void bb::children_of(int handle, buffer<int>& out) {
+void blitzllvm::runtime::children_of(int handle, buffer<int>& out) {
 	for (int child = get_entity_raw(handle)->first_child; child; child = get_entity_raw(child)->next_sibling) {
 		out.push(child);
 	}
 }
 
-int bb::entity_count() {
+int blitzllvm::runtime::entity_count() {
 	return int(entity_slots.count);
 }
 
 // What get_entity does for an entity that is still loading or is a lazy node of an animation: out of line, so that the common case
 // (nearly every call, many times per entity in a frame) needs no stack frame.
 [[gnu::noinline, gnu::cold]]
-bb::entity* bb::get_entity_finish(int handle, bb::entity* e) {
+blitzllvm::runtime::entity* blitzllvm::runtime::get_entity_finish(int handle, blitzllvm::runtime::entity* e) {
 	if (e->unresolved) {
-		bb::resolve_model(handle, *e);
+		blitzllvm::runtime::resolve_model(handle, *e);
 	}
 	if (e->pose_linked) {
-		bb::pose_link_sync(handle, *e);
+		blitzllvm::runtime::pose_link_sync(handle, *e);
 	}
 	return e;
 }
 
-void bb::name_entity(entity& e, const char* text, size_t length) {
+void blitzllvm::runtime::name_entity(entity& e, const char* text, size_t length) {
 	char* name = bb_copy(text, length);
 	bb_str_free(e.name);
 	e.name = name;
 }
 
-void bb::set_entity_type(int handle, entity_type type) {
+void blitzllvm::runtime::set_entity_type(int handle, entity_type type) {
 	entity* e = entity_slot(uint32_t(handle) - 1);
 	if (e->pose_linked) {
 		pose_link_epoch++; // Only pivots are linked.
@@ -797,7 +796,7 @@ void bb::set_entity_type(int handle, entity_type type) {
 	entity_types[uint32_t(handle) - 1] = type;
 }
 
-bb::cull_record& bb::cull_record_of(int handle) {
+blitzllvm::runtime::cull_record& blitzllvm::runtime::cull_record_of(int handle) {
 	return cull_records[uint32_t(handle) - 1];
 }
 
@@ -878,7 +877,7 @@ namespace blitzllvm::runtime::scene::entities {
 
 using namespace blitzllvm::runtime::scene::entities;
 
-matrix4x4 bb::world_matrix(int handle) {
+matrix4x4 blitzllvm::runtime::world_matrix(int handle) {
 	uint64_t stamp;
 	matrix4x4 scratch;
 	return cached_world(handle, stamp, scratch);
@@ -967,24 +966,24 @@ namespace blitzllvm::runtime::scene::entities {
 	}
 } // namespace blitzllvm::runtime::scene::entities
 
-void bb::set_entity_hidden(int handle, bool hidden) {
+void blitzllvm::runtime::set_entity_hidden(int handle, bool hidden) {
 	entity_slot(uint32_t(handle) - 1)->hidden = hidden;
 	link_state_changed(handle);
 }
 
-bool bb::entity_has_parent(int handle) {
+bool blitzllvm::runtime::entity_has_parent(int handle) {
 	return (entity_links[uint32_t(handle) - 1] >> 1) != 0;
 }
 
-uint32_t bb::begin_visibility_scan() {
+uint32_t blitzllvm::runtime::begin_visibility_scan() {
 	return next_shown_scan();
 }
 
-bool bb::entity_shown(int handle, uint32_t scan) {
+bool blitzllvm::runtime::entity_shown(int handle, uint32_t scan) {
 	return links_shown(uint32_t(handle) - 1, scan);
 }
 
-void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), void* user) {
+void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), void* user) {
 	const uint32_t scan = next_shown_scan();
 	const bool check = bb_is_debug() != 0;
 	if (buffer<int>* list = type_list(type)) {
@@ -1015,10 +1014,10 @@ void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), 
 			shown[later & (prefetch_distance - 1)] = will;
 			if (will) {
 				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
-				bb::prefetch(ahead);
+				blitzllvm::runtime::prefetch(ahead);
 				if (type == entity_type::MESH) { // The other types are few, and are found by their first line.
 					for (size_t line : {size_t(1), size_t(2)}) {
-						bb::prefetch(ahead + line * 64);
+						blitzllvm::runtime::prefetch(ahead + line * 64);
 					}
 				}
 			}
@@ -1032,7 +1031,7 @@ void bb::for_each_visible(entity_type type, void (*visit)(int, entity&, void*), 
 	}
 }
 
-void bb::mirror_added(int handle) {
+void blitzllvm::runtime::mirror_added(int handle) {
 	mirror_list.push(handle);
 	for (uint32_t i = mirror_list.size - 1; i > 0 && mirror_list[i - 1] > handle; i--) {
 		mirror_list[i] = mirror_list[i - 1];
@@ -1040,7 +1039,7 @@ void bb::mirror_added(int handle) {
 	}
 }
 
-void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user) {
+void blitzllvm::runtime::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user) {
 	const uint32_t scan = next_shown_scan();
 	for (uint32_t i = 0; i < mirror_list.size; i++) {
 		int handle = mirror_list[i];
@@ -1052,7 +1051,7 @@ void bb::for_each_visible_mirror(void (*visit)(int, entity&, void*), void* user)
 	}
 }
 
-void bb::for_each_visible_in_tree(entity_type type, void (*visit)(int, entity&, void*), void* user) {
+void blitzllvm::runtime::for_each_visible_in_tree(entity_type type, void (*visit)(int, entity&, void*), void* user) {
 	if (buffer<int>* list = type_list(type)) {
 		// The few entities of the type, in the order a walk of the tree would find them (see below), without walking the whole tree:
 		// each one's place is the handle of its root and then, at every level down to it, how many siblings come before it.
@@ -1121,7 +1120,7 @@ void bb::for_each_visible_in_tree(entity_type type, void (*visit)(int, entity&, 
 	}
 }
 
-void bb::reset_movement(int handle) {
+void blitzllvm::runtime::reset_movement(int handle) {
 	entity* e = get_entity(handle);
 	if (!e) {
 		return;
@@ -1133,9 +1132,9 @@ void bb::reset_movement(int handle) {
 	e->old_valid = true;
 }
 
-int bb::crossfade_links = 0;
+int blitzllvm::runtime::crossfade_links = 0;
 
-bool bb::crossfade_of(int handle, float& value) {
+bool blitzllvm::runtime::crossfade_of(int handle, float& value) {
 	value = 0;
 	for (int h = handle; h;) {
 		auto found = crossfades.find(h);
@@ -1183,7 +1182,7 @@ extern "C" {
 		return get_entity_raw(number) ? entity_header(uint32_t(number) - 1) : nullptr;
 	}
 
-	// Called at the start of a program that was built with entity-overrides, see bb::entity_overrides.
+	// Called at the start of a program that was built with entity-overrides, see blitzllvm::runtime::entity_overrides.
 	void bb_set_entity_overrides(int32_t on) {
 		entity_overrides = (on != 0);
 	}
@@ -1298,7 +1297,7 @@ extern "C" {
 	}
 
 	extern "C" void bb_entity_parent_p(bb_handle_header* typed, bb_handle_header* parent, int32_t global) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityParent");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityParent");
 		bb_entity_parent_of(e, e->self, bb_entity_maybe(parent, "EntityParent"), global);
 	}
 
@@ -1552,7 +1551,7 @@ extern "C" {
 	}
 
 	extern "C" void bb_point_entity_p(bb_handle_header* typed, bb_handle_header* target, float roll) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "PointEntity");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "PointEntity");
 		bb_point_entity_of(e, e->self, bb_entity_need(target, "PointEntity"), roll);
 	}
 
@@ -1596,7 +1595,7 @@ extern "C" {
 	}
 
 	extern "C" bb_handle_header* bb_copy_entity_p(bb_handle_header* typed, bb_handle_header* parent) {
-		bb::entity* e = blitzllvm::runtime::scene::need_p(typed, "CopyEntity");
+		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "CopyEntity");
 		return bb_entity_handle(bb_copy_entity_of(e, e->self, bb_entity_maybe(parent, "CopyEntity")));
 	}
 

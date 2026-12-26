@@ -11,7 +11,7 @@
 //   BB_EMIT      the triangles in the order of their keys, as the index buffer that is drawn.
 // The sort is a radix sort of a byte at a time from the lowest, which keeps the order of keys that are the same.
 
-// The work of the frame, in 32-bit words: the merged vertices (bb::vertex3d, 8 words each) from the first word on, the triangles, the keys
+// The work of the frame, in 32-bit words: the merged vertices (blitzllvm::runtime::vertex3d, 8 words each) from the first word on, the triangles, the keys
 // (2 or 3 words each, see BB_PREPARE) twice, the counts of the tiles, the index buffer that is drawn, and the vertices and triangles that
 // more draws use, copied once.
 BB_RW_BUFFER_UINT(bb_work, 0, 0)

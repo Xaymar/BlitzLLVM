@@ -18,7 +18,6 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
@@ -43,14 +42,14 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	// Kept from frame to frame, like the lists, so sorting allocates nothing once they are big enough.
-	static bb::buffer<radix_entry> radix_keys;
-	static bb::buffer<radix_entry> radix_other;
-	static bb::buffer<draw_item> radix_items;
+	static blitzllvm::runtime::buffer<radix_entry> radix_keys;
+	static blitzllvm::runtime::buffer<radix_entry> radix_other;
+	static blitzllvm::runtime::buffer<draw_item> radix_items;
 
 	// Far to near by the sort distance, in the order they came in where it is the same: an LSD radix sort of 8 bits at a time, which keeps
 	// that order by itself. It sorts the keys with the index of their draw (8 bytes, not the 20 of a draw), skips the bytes that all keys
 	// share (distances in one range often have the same top byte), and puts the draws in their place once at the end.
-	static void sort_items_far_first(bb::buffer<draw_item>& items) {
+	static void sort_items_far_first(blitzllvm::runtime::buffer<draw_item>& items) {
 		uint32_t n = items.size;
 		radix_keys.reserve(n);
 		radix_other.reserve(n);
@@ -91,7 +90,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
-	void sort_items(bb::buffer<draw_item>& items, bool by_order) {
+	void sort_items(blitzllvm::runtime::buffer<draw_item>& items, bool by_order) {
 		if (items.size < 2) {
 			return;
 		}
@@ -340,13 +339,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 	};
 
-	static bb::buffer<unit_key> group_keys; // Kept from frame to frame, so that grouping allocates nothing once they are big enough.
-	static bb::buffer<draw_record> group_scratch;
-	static bb::buffer<uint32_t> group_table; // Open addressing: which distinct state is in a slot (~0 is empty), later where each state starts.
-	static bb::buffer<uint32_t> group_first; // Per distinct state: the first unit that has it.
-	static bb::buffer<uint32_t> group_count; // Per distinct state: how many units have it.
-	static bb::buffer<uint32_t> group_state; // Per unit: its distinct state.
-	static bb::buffer<uint32_t> group_order; // The distinct states in sorted order, later the units in the order they are drawn in.
+	static blitzllvm::runtime::buffer<unit_key> group_keys; // Kept from frame to frame, so that grouping allocates nothing once they are big enough.
+	static blitzllvm::runtime::buffer<draw_record> group_scratch;
+	static blitzllvm::runtime::buffer<uint32_t> group_table; // Open addressing: which distinct state is in a slot (~0 is empty), later where each state starts.
+	static blitzllvm::runtime::buffer<uint32_t> group_first; // Per distinct state: the first unit that has it.
+	static blitzllvm::runtime::buffer<uint32_t> group_count; // Per distinct state: how many units have it.
+	static blitzllvm::runtime::buffer<uint32_t> group_state; // Per unit: its distinct state.
+	static blitzllvm::runtime::buffer<uint32_t> group_order; // The distinct states in sorted order, later the units in the order they are drawn in.
 
 	// The units in the order of operator<, without sorting all of them: most share their state with many others (72 states for 1,832 units in
 	// the forest benchmark), so each distinct state is found once with a hash, only those are sorted, and the units go after them by counting,

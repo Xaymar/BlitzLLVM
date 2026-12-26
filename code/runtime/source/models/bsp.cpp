@@ -25,7 +25,6 @@
 #include <vector>
 #include "core/mapped_file.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/offscreen_hold.hpp"
 #include "math/int_vector.hpp"
@@ -40,7 +39,7 @@ extern "C" {
 	int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels);
 }
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using blitzllvm::int32_vector2_t;
 
 namespace blitzllvm::runtime::models::bsp {
@@ -560,7 +559,7 @@ extern "C" {
 				}
 			}
 			s.dirty = true;
-			bb::surface_changed(s);
+			blitzllvm::runtime::surface_changed(s);
 			s.bound_valid = false;
 		}
 

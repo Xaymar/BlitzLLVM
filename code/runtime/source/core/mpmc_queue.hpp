@@ -40,7 +40,7 @@
 	#define BB_MPMC_PAUSE() ((void)0)
 #endif
 
-namespace bb {
+namespace blitzllvm::runtime {
 	template<class T>
 	class mpmc_queue {
 		public:
@@ -177,6 +177,6 @@ namespace bb {
 		alignas(64) std::atomic<uint64_t> tail_{0};
 		char pad_[64 - sizeof(std::atomic<uint64_t>)] = {};
 	};
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 #undef BB_MPMC_PAUSE

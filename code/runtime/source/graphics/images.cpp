@@ -17,7 +17,6 @@
 #include "codecs/save.hpp"
 #include "core/handle_check.h"
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 
@@ -428,7 +427,7 @@ namespace blitzllvm::runtime::gfx {
 		rhi::destroy_buffer(staging);
 	}
 
-	bb::buffer<upload_record> uploads;
+	blitzllvm::runtime::buffer<upload_record> uploads;
 
 	void queue_pixels(int buffer, gpu_image& img, int x, int y, int w, int h, const uint8_t* rgba, bool native, uint32_t layer, uint32_t level) {
 		if (img.cpu || !img.image) {
@@ -1255,7 +1254,7 @@ extern "C" {
 			return 0; // There is no buffer for a frame that the texture doesn't have.
 		}
 		if (level == 0) {
-			return texture_buffer_base + (handle & bb::texture_handle_mask) * 1024 + frame;
+			return texture_buffer_base + (handle & blitzllvm::runtime::texture_handle_mask) * 1024 + frame;
 		}
 		// The smaller mip levels (flag 8). A level the texture can't give a buffer of is 0, like a frame it doesn't have, and an error in a debug build.
 		const char* missing = nullptr;
@@ -1276,7 +1275,7 @@ extern "C" {
 			}
 			return 0;
 		}
-		return level_buffer_of(handle & bb::texture_handle_mask, frame, uint32_t(level));
+		return level_buffer_of(handle & blitzllvm::runtime::texture_handle_mask, frame, uint32_t(level));
 	}
 
 	// TextureLevels(texture): how many mip levels the texture has, 1 without flag 8. Each one has a buffer, TextureBuffer(texture, frame, level).

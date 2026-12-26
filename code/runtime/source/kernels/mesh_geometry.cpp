@@ -15,7 +15,7 @@
 #include "kernels/vertex_neon.hpp"
 #include "kernels/vertex_x86.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	// The same as length_normalize (scene/transforms.cpp), here so that it is inlined into every tier.
 	[[gnu::always_inline]]
 	static inline void normalize_inline(vector3& v) {
@@ -196,7 +196,7 @@ namespace bb {
 		skin_finish(job, v, lo, hi);
 	}
 
-	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, &skin_sse41, nullptr, &skin_avx2, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, &skin_sse41, nullptr, &skin_avx2, nullptr, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): skin_sse41 with arm64 registers; the sums one vertex per register, the encoding four at a time.
 	[[gnu::always_inline]]
@@ -275,9 +275,9 @@ namespace bb {
 		job->box_hi = box_hi;
 	}
 
-	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &skin_neon);
+	static const blitzllvm::runtime::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &skin_neon);
 #else
-	static const bb::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(skin_job*)> skin_kernel(BB_KERNEL_USE_ALL, &skin_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	BB_KERNEL_BODY void multiply_matrices_body(matrix4x4* out, matrix4x4 const * left, const matrix4x4* right, uint32_t count) {
@@ -336,7 +336,7 @@ namespace bb {
 		}
 	}
 
-	static const bb::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
+	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, &multiply_matrices_avx, nullptr, &multiply_matrices_avx512, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): one column of r per register, each number of it taken by lane (vmulq_laneq_f32 then vaddq_f32, never vmlaq_f32 or
 	// vfmaq_laneq_f32, which fuse on arm64), in the same order as operator*.
@@ -361,9 +361,9 @@ namespace bb {
 		}
 	}
 
-	static const bb::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &multiply_matrices_neon);
+	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &multiply_matrices_neon);
 #else
-	static const bb::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(matrix4x4*, matrix4x4 const *, const matrix4x4*, uint32_t)> multiply_matrices_kernel(BB_KERNEL_USE_ALL, &multiply_matrices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	BB_KERNEL_BODY void rotate_vertices_body(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
@@ -460,7 +460,7 @@ namespace bb {
 		rotate_vertices_avx2(vertices + v, count - v, matrix);
 	}
 
-	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, &rotate_vertices_sse41, nullptr, &rotate_vertices_avx2, &rotate_vertices_avx512, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): rotate_vertices_sse41 with arm64 registers.
 	static void rotate_vertices_neon(vertex3d* vertices, uint32_t count, matrix3x3 const * matrix) {
@@ -487,9 +487,9 @@ namespace bb {
 		rotate_vertices_body(vertices + v, count - v, matrix);
 	}
 
-	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &rotate_vertices_neon);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &rotate_vertices_neon);
 #else
-	static const bb::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, matrix3x3 const *)> rotate_vertices_kernel(BB_KERNEL_USE_ALL, &rotate_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	BB_KERNEL_BODY void scale_vertices_body(vertex3d* vertices, uint32_t count, const float* scale) {
@@ -646,7 +646,7 @@ namespace bb {
 		fit_vertices_avx2(vertices + v, count - v, from, scale, to);
 	}
 
-	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, &fit_vertices_avx512, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, &fit_vertices_sse41, nullptr, &fit_vertices_avx2, &fit_vertices_avx512, nullptr);
 #elif BB_KERNEL_NEON_HAND
 	// NEON (#988): fit_vertices_sse41 with arm64 registers.
 	static void fit_vertices_neon(vertex3d* vertices, uint32_t count, const float* from, const float* scale, const float* to) {
@@ -682,9 +682,9 @@ namespace bb {
 		fit_vertices_body(vertices + v, count - v, from, scale, to);
 	}
 
-	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &fit_vertices_neon);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, &fit_vertices_neon);
 #else
-	static const bb::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(vertex3d*, uint32_t, const float*, const float*, const float*)> fit_vertices_kernel(BB_KERNEL_USE_ALL, &fit_vertices_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	BB_KERNEL_BODY void smooth_normals_body(smooth_normals_job const * job) {
@@ -935,9 +935,9 @@ namespace bb {
 		smooth_normals_finish(job, v);
 	}
 
-	static const bb::kernel<void(smooth_normals_job const *)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, &smooth_normals_sse41, nullptr, &smooth_normals_avx2, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(smooth_normals_job const *)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, &smooth_normals_sse41, nullptr, &smooth_normals_avx2, nullptr, nullptr);
 #else
-	static const bb::kernel<void(smooth_normals_job const *)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+	static const blitzllvm::runtime::kernel<void(smooth_normals_job const *)> smooth_normals_kernel(BB_KERNEL_USE_ALL, &smooth_normals_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
 
 	void kernel_skin(skin_job& job) {
@@ -995,4 +995,4 @@ namespace bb {
 	void kernel_smooth_normals_with(int tier, smooth_normals_job const & job) {
 		smooth_normals_kernel.with(tier)(&job);
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime

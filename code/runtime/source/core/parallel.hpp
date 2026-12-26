@@ -26,7 +26,7 @@
 #include "core/affinity.h"
 #include "core/wait_address.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	class work_pool {
 		public:
 		work_pool() {
@@ -113,4 +113,4 @@ namespace bb {
 		static work_pool* made = new work_pool();
 		return *made;
 	}
-} // namespace bb
+} // namespace blitzllvm::runtime

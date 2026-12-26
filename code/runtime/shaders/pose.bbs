@@ -8,7 +8,7 @@
 // multiply-adds (precise), so that the GPU gives the vertices that VertexX and the others read, and normal_encode of scene/scene.hpp packs the
 // normal the same way.
 
-// A block of rest poses and posed vertices, in 32-bit words. A posed vertex is a bb::vertex3d (8 words): the position and the packed normal
+// A block of rest poses and posed vertices, in 32-bit words. A posed vertex is a blitzllvm::runtime::vertex3d (8 words): the position and the packed normal
 // are written, the color and the texture coordinates are what the CPU sent.
 BB_RW_BUFFER_UINT(bb_block, 0, 0)
 

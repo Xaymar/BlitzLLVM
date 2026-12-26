@@ -9,7 +9,6 @@
 
 #include "core/environment.h"
 #include "core/internal.h"
-#include "core/namespace_bridge.hpp"
 #include "files/path.h"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"

@@ -21,7 +21,6 @@
 #include <type_traits>
 #include <vector>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/device.hpp"
 
 namespace blitzllvm::runtime::rhi {

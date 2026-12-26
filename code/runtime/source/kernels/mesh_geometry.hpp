@@ -16,7 +16,7 @@
 #pragma once
 #include "scene/scene.hpp"
 
-namespace bb {
+namespace blitzllvm::runtime {
 	/** Moves the vertices of a skinned surface to where its bones are (scene/animation.cpp, apply_pose). */
 	struct skin_job {
 		const vector3* position; // The bind pose in the space of the model, one per vertex.
@@ -70,4 +70,4 @@ namespace bb {
 
 	void kernel_smooth_normals(smooth_normals_job const & job);
 	void kernel_smooth_normals_with(int tier, smooth_normals_job const & job);
-} // namespace bb
+} // namespace blitzllvm::runtime

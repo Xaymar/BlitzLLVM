@@ -15,7 +15,6 @@
 // The loaders of each file type fill it, models/load.cpp picks the loader, and models/build.cpp builds the entities of it.
 #pragma once
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "math/vector.hpp"
 #include "scene/animation_internal.hpp"
 

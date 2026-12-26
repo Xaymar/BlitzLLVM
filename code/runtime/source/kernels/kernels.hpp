@@ -22,7 +22,7 @@
 // roundings everywhere; what is left are the same IEEE operations in other registers.
 //
 // A kernel can also be written by hand per tier (issue #988), with intrinsics in a function that carries the BB_KERNEL_TARGET_ of its
-// tier; such a kernel builds its bb::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels/mesh_geometry.cpp).
+// tier; such a kernel builds its blitzllvm::runtime::kernel table itself instead of using BB_KERNEL_VERSIONS (rotate_vertices in kernels/mesh_geometry.cpp).
 // Its scalar version stays the always-inline body, which the hand-written ones also run for the vertices left over at the end.
 #pragma once
 #include <atomic>
@@ -50,7 +50,7 @@
 	#define BB_KERNEL_BODY static inline __attribute__((always_inline))
 #endif
 
-namespace bb {
+namespace blitzllvm::runtime {
 	/** The versions of one kernel, one per tier (nullptr where it has none), and the one that this CPU runs. */
 	template<typename Fn>
 	class kernel {
@@ -93,7 +93,7 @@ namespace bb {
 			return made_;
 		}
 	};
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 // The tier masks for BB_KERNEL_VERSIONS.
 #define BB_KERNEL_USE(tier) (1u << BB_KERNEL_##tier)
@@ -102,7 +102,7 @@ namespace bb {
 // The version of a tier that use lists, or nullptr. A version that no table holds is never referenced, so the optimizer drops it.
 #define BB_KERNEL_PICK(use, tier, fn) (((use) & BB_KERNEL_USE(tier)) ? &fn : nullptr)
 
-// Defines name##_kernel, a bb::kernel with one version per x86-64 tier, from the always-inline (BB_KERNEL_BODY) function name##_body.
+// Defines name##_kernel, a blitzllvm::runtime::kernel with one version per x86-64 tier, from the always-inline (BB_KERNEL_BODY) function name##_body.
 // use says which tiers get a version of their own: only those that were measured faster than the tier below them on real hardware
 // (issue #927), such as BB_KERNEL_USE(SSE41) | BB_KERNEL_USE(AVX512). params is the parameter list in parentheses and args the same
 // names as arguments, such as
@@ -124,11 +124,11 @@ namespace bb {
 		BB_KERNEL_TARGET_AVX512 static void name##_avx512 params { \
 			name##_body args; \
 		} \
-		static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, BB_KERNEL_PICK(use, SSE41, name##_sse41), BB_KERNEL_PICK(use, AVX, name##_avx), BB_KERNEL_PICK(use, AVX2, name##_avx2), BB_KERNEL_PICK(use, AVX512, name##_avx512), nullptr)
+		static const blitzllvm::runtime::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, BB_KERNEL_PICK(use, SSE41, name##_sse41), BB_KERNEL_PICK(use, AVX, name##_avx), BB_KERNEL_PICK(use, AVX2, name##_avx2), BB_KERNEL_PICK(use, AVX512, name##_avx512), nullptr)
 #else
 	#define BB_KERNEL_VERSIONS(name, use, params, args) \
 		static void name##_scalar params { \
 			name##_body args; \
 		} \
-		static const bb::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
+		static const blitzllvm::runtime::kernel<void params> name##_kernel(use, &name##_scalar, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr)
 #endif

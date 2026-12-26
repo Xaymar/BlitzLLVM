@@ -14,7 +14,6 @@
 #include <vector>
 #include "collision/internal.hpp"
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 
@@ -243,7 +242,7 @@ namespace blitzllvm::runtime::collision {
 			return false;
 		}
 		uint32_t count = uint32_t(entity_count());
-		uint32_t surfaces = bb::surface_epoch_now();
+		uint32_t surfaces = blitzllvm::runtime::surface_epoch_now();
 		// Whatever changes an entity says so (entity_moved, which puts it on body_touched_list, as making and freeing it do), so only
 		// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface_changed) is not on the
 		// list, as a surface can be in many entities: then every entity is.

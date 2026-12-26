@@ -18,11 +18,10 @@
 #include <unordered_map>
 #include <vector>
 #include "core/memory.h"
-#include "core/namespace_bridge.hpp"
 #include "models/internal.hpp"
 #include "ufbx.h"
 
-using namespace bb;
+using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::anim;
 
 namespace blitzllvm::runtime::models {

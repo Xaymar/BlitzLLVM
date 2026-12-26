@@ -19,7 +19,6 @@
 #include <string>
 #include <vector>
 #include "core/environment.h"
-#include "core/namespace_bridge.hpp"
 #include "graphics/internal.hpp"
 
 #ifdef _WIN32

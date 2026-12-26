@@ -25,7 +25,6 @@
 #include <string>
 #include <time.h>
 #include <vector>
-#include "core/namespace_bridge.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
@@ -37,7 +36,7 @@ extern "C" {
 	void bb_name_entity(int32_t handle, const char* name);
 }
 
-namespace bb {
+namespace blitzllvm::runtime {
 	struct key3 {
 		float frame;
 		vector3 v;
@@ -240,7 +239,7 @@ namespace bb {
 	/** Gives a node keys of its own before it changes them, when it shares them with copies of its model (see key_share). */
 	void own_keys(anim_node& n);
 
-} // namespace bb
+} // namespace blitzllvm::runtime
 
 namespace blitzllvm::runtime::anim {
 	[[noreturn]]

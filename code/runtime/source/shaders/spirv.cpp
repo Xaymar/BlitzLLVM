@@ -4,7 +4,6 @@
 
 #include "shaders/spirv.hpp"
 #include <cstring>
-#include "core/namespace_bridge.hpp"
 #include "shaders/cache.hpp"
 
 namespace blitzllvm::runtime::spirv {

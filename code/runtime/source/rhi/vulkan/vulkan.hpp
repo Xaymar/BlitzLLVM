@@ -180,7 +180,6 @@ namespace blitzllvm::runtime::rhi::vulkan {
 namespace blitzllvm::runtime::gfx::vulkan {
 #define BB_RHI_CALL(result, name, parameters, arguments)
 #define BB_GFX_CALL(result, name, parameters, arguments) result name parameters;
-#include "core/namespace_bridge.hpp"
 #include "rhi/backend.inc"
 #undef BB_RHI_CALL
 #undef BB_GFX_CALL
