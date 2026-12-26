@@ -64,7 +64,7 @@ extern "C" {
 	}
 
 	EXPORT void* pvalloc(size_t size) {
-		return bb_aligned_alloc(4096, (size + 4095) & ~(size_t)4095);
+		return bb_aligned_alloc(4096, (size + 4095) & ~static_cast<size_t>(4095));
 	}
 
 	EXPORT size_t malloc_usable_size(void* ptr) {

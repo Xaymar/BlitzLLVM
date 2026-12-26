@@ -29,13 +29,13 @@ namespace blitzllvm::runtime::scene {
 	static buffer<brush_entry> brush_table;
 
 	static brush_entry& need_brush(int32_t handle, const char* what) {
-		if ((handle < 1) || (uint32_t(handle) > brush_table.size) || !brush_table[uint32_t(handle) - 1].used) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > brush_table.size) || !brush_table[static_cast<uint32_t>(handle) - 1].used) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the brush does not exist.", what);
 			bb_runtime_error(message);
 			exit(1);
 		}
-		return brush_table[uint32_t(handle) - 1];
+		return brush_table[static_cast<uint32_t>(handle) - 1];
 	}
 } // namespace blitzllvm::runtime::scene
 
@@ -53,15 +53,15 @@ namespace blitzllvm::runtime {
 			uint32_t slope;
 			memcpy(&bias, &r.depth_bias, sizeof(bias));
 			memcpy(&slope, &r.depth_slope, sizeof(slope));
-			uint64_t h = uint64_t(uint8_t(r.depth_test)) | (uint64_t(uint8_t(r.depth_write)) << 8) | (uint64_t(uint8_t(r.cull)) << 16) | (uint64_t(uint8_t(r.has_bias)) << 24) | (uint64_t(uint8_t(r.fill)) << 32);
+			uint64_t h = static_cast<uint64_t>(static_cast<uint8_t>(r.depth_test)) | (static_cast<uint64_t>(static_cast<uint8_t>(r.depth_write)) << 8) | (static_cast<uint64_t>(static_cast<uint8_t>(r.cull)) << 16) | (static_cast<uint64_t>(static_cast<uint8_t>(r.has_bias)) << 24) | (static_cast<uint64_t>(static_cast<uint8_t>(r.fill)) << 32);
 			uint32_t width;
 			memcpy(&width, &r.line_width, sizeof(width));
-			h ^= (uint64_t(bias) << 32) ^ (uint64_t(slope) * 0x9E3779B97F4A7C15ull) ^ (uint64_t(uint32_t(r.shader)) * 0xD6E8FEB86659FD93ull) ^ (uint64_t(width) * 0x2545F4914F6CDD1Dull);
+			h ^= (static_cast<uint64_t>(bias) << 32) ^ (static_cast<uint64_t>(slope) * 0x9E3779B97F4A7C15ull) ^ (static_cast<uint64_t>(static_cast<uint32_t>(r.shader)) * 0xD6E8FEB86659FD93ull) ^ (static_cast<uint64_t>(width) * 0x2545F4914F6CDD1Dull);
 			uint64_t stencil[2] = {};
 			memcpy(stencil, &r.stencil, sizeof(r.stencil));
-			h ^= (stencil[0] + uint64_t(uint8_t(r.has_stencil))) * 0x94D049BB133111EBull ^ stencil[1];
+			h ^= (stencil[0] + static_cast<uint64_t>(static_cast<uint8_t>(r.has_stencil))) * 0x94D049BB133111EBull ^ stencil[1];
 			h ^= h >> 29;
-			return size_t(h * 0xBF58476D1CE4E5B9ull);
+			return static_cast<size_t>(h * 0xBF58476D1CE4E5B9ull);
 		}
 	};
 
@@ -77,7 +77,7 @@ namespace blitzllvm::runtime {
 		std::vector<uint8_t> used(render_states.size(), 0);
 		used[0] = 1;
 		for (uint32_t i = 0; i < entity_slots.count; i++) {
-			if (entity const * e = get_entity_raw(int32_t(i) + 1); e && is_drawn(e->type)) {
+			if (entity const * e = get_entity_raw(static_cast<int32_t>(i) + 1); e && is_drawn(e->type)) {
 				used[e->look.render] = 1;
 			}
 		}
@@ -97,13 +97,13 @@ namespace blitzllvm::runtime {
 		render_states_free.clear();
 		for (size_t i = render_states.size(); i-- > 0;) { // From the end, so that the lowest numbers are given out first.
 			if (used[i]) {
-				render_state_ids.emplace(render_states[i], uint32_t(i));
+				render_state_ids.emplace(render_states[i], static_cast<uint32_t>(i));
 			} else {
-				render_states_free.push_back(uint32_t(i));
+				render_states_free.push_back(static_cast<uint32_t>(i));
 			}
 		}
 		// The next time is after so many new states that looking at everything is a small part of what making them cost.
-		const size_t looked_at = size_t(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
+		const size_t looked_at = static_cast<size_t>(entity_slots.count) + surface_table.size + brush_table.size + render_states.size();
 		render_states_new = 0;
 		render_states_new_limit = std::max<size_t>(4096, looked_at / 4);
 		return looked_at;
@@ -112,7 +112,7 @@ namespace blitzllvm::runtime {
 	size_t render_states_mark_shaders(std::vector<uint8_t>& used) {
 		const size_t looked_at = render_states_collect();
 		for (auto const & state : render_state_ids) {
-			used[size_t(state.first.shader)] = 1;
+			used[static_cast<size_t>(state.first.shader)] = 1;
 		}
 		return looked_at;
 	}
@@ -136,7 +136,7 @@ namespace blitzllvm::runtime {
 				bb_runtime_error("Too many different render states (SetEntityDepthTest, SetEntityDepthBias and the like) in use at once: at most 16777215.");
 				exit(1);
 			}
-			id = uint32_t(render_states.size());
+			id = static_cast<uint32_t>(render_states.size());
 			render_states.push_back(state);
 		}
 		render_state_ids.emplace(state, id);
@@ -153,7 +153,7 @@ namespace blitzllvm::runtime::scene {
 		auto check_factor = [&](int32_t value, const char* name) {
 			if ((value != 0) && !is_custom_blend_factor(value)) {
 				char message[160];
-				snprintf(message, sizeof(message), "%s: the %s has to be 0 to 11, 14 or 15, not %d.", what, name, int32_t(value));
+				snprintf(message, sizeof(message), "%s: the %s has to be 0 to 11, 14 or 15, not %d.", what, name, (value));
 				bb_runtime_error(message);
 			}
 		};
@@ -161,7 +161,7 @@ namespace blitzllvm::runtime::scene {
 		check_factor(destination, "destination factor");
 		if ((op < 0) || (op > custom_blend_ops)) {
 			char message[160];
-			snprintf(message, sizeof(message), "%s: the operation has to be 0 to %d, not %d.", what, custom_blend_ops, int32_t(op));
+			snprintf(message, sizeof(message), "%s: the operation has to be 0 to %d, not %d.", what, custom_blend_ops, (op));
 			bb_runtime_error(message);
 		}
 		check_factor(source_alpha, "alpha source factor");
@@ -183,17 +183,17 @@ namespace blitzllvm::runtime::scene {
 		const uint32_t g = (color >> 8) & 255u;
 		const uint32_t b = (color >> 16) & 255u;
 		const uint32_t a = color >> 24;
-		return int32_t((a << 24) | (r << 16) | (g << 8) | b);
+		return static_cast<int32_t>((a << 24) | (r << 16) | (g << 8) | b);
 	}
 
 	int8_t render_state_value(int32_t value, int32_t low, int32_t high, const char* what, const char* name) {
 		if ((value < low) || (value > high)) {
 			char message[160];
-			snprintf(message, sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, int32_t(low), int32_t(high), int32_t(value));
+			snprintf(message, sizeof(message), "%s: the %s has to be %d to %d, not %d.", what, name, (low), (high), (value));
 			bb_runtime_error(message);
-			return int8_t(-1);
+			return static_cast<int8_t>(-1);
 		}
-		return int8_t(value);
+		return static_cast<int8_t>(value);
 	}
 
 	float render_state_line_width(float width, const char* what) {
@@ -201,7 +201,7 @@ namespace blitzllvm::runtime::scene {
 			return width;
 		}
 		char message[160];
-		snprintf(message, sizeof(message), "%s: the width has to be above 0 (pixels), or -1 to unset it, not %g.", what, double(width));
+		snprintf(message, sizeof(message), "%s: the width has to be above 0 (pixels), or -1 to unset it, not %g.", what, static_cast<double>(width));
 		bb_runtime_error(message);
 		return -1.0f;
 	}
@@ -219,16 +219,16 @@ namespace blitzllvm::runtime::scene {
 	// The numbers of the stencil commands: a comparison (0 never, 1 less, 2 equal, 3 less or equal, 4 greater, 5 not equal, 6 greater or equal,
 	// 7 always) or an operation (0 keep, 1 zero, 2 replace, 3 increment, 4 decrement, 5 invert, 6 increment and wrap, 7 decrement and wrap).
 	static uint8_t stencil_code(int32_t value, const char* what, const char* name) {
-		return uint8_t(render_state_value(value, 0, 7, what, name));
+		return static_cast<uint8_t>(render_state_value(value, 0, 7, what, name));
 	}
 
 	static uint8_t stencil_byte(int32_t value, const char* what, const char* name) {
 		if ((value < 0) || (value > 255)) {
 			char message[128];
-			snprintf(message, sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, int32_t(value));
+			snprintf(message, sizeof(message), "%s: the %s has to be 0 to 255, not %d.", what, name, (value));
 			bb_runtime_error(message);
 		}
-		return uint8_t(value);
+		return static_cast<uint8_t>(value);
 	}
 
 	stencil_setting stencil_of(int32_t compare, int32_t reference, int32_t read_mask, int32_t write_mask, int32_t fail, int32_t depth_fail, int32_t pass, const char* what) {
@@ -272,7 +272,7 @@ namespace blitzllvm::runtime::scene {
 
 	uint32_t blend_color_of(float r, float g, float b, float a) {
 		auto byte = [](float v) {
-			return uint32_t(clamp255(v) * 255.0f + 0.5f) & 255u;
+			return static_cast<uint32_t>(clamp255(v) * 255.0f + 0.5f) & 255u;
 		};
 		return byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
 	}
@@ -289,11 +289,11 @@ extern "C" {
 		for (uint32_t i = 0; i < brush_table.size; i++) {
 			if (!brush_table[i].used) {
 				brush_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		brush_table.push(entry);
-		return int32_t(brush_table.size);
+		return static_cast<int32_t>(brush_table.size);
 	}
 
 	void bb_free_brush(int32_t handle) {
@@ -489,7 +489,7 @@ extern "C" {
 	}
 
 	void bb_brush_fx(int32_t handle, int32_t fx) {
-		need_brush(handle, "BrushFX").look.fx = uint8_t(fx);
+		need_brush(handle, "BrushFX").look.fx = static_cast<uint8_t>(fx);
 	}
 
 	// Only the first texture of a brush is used.
@@ -508,7 +508,7 @@ extern "C" {
 		if (index == 0) {
 			e.look.texture = texture;
 		} else {
-			e.look.layers[size_t(index - 1)] = texture;
+			e.look.layers[static_cast<size_t>(index - 1)] = texture;
 		}
 	}
 
@@ -616,10 +616,10 @@ extern "C" {
 		surface* s = need_surface(surface_handle, "GetSurfaceBrush");
 		int32_t b = bb_create_brush(255, 255, 255);
 		if (s->painted) {
-			brush_table[uint32_t(b) - 1].look = s->paint;
-			brush_table[uint32_t(b) - 1].layers[0] = s->paint.texture;
+			brush_table[static_cast<uint32_t>(b) - 1].look = s->paint;
+			brush_table[static_cast<uint32_t>(b) - 1].layers[0] = s->paint.texture;
 			for (uint32_t k = 0; k < 7; k++) {
-				brush_table[uint32_t(b) - 1].layers[k + 1] = s->paint.layers[k];
+				brush_table[static_cast<uint32_t>(b) - 1].layers[k + 1] = s->paint.layers[k];
 			}
 		}
 		return b;
@@ -643,7 +643,7 @@ extern "C" {
 	// A brush that has how an entity looks.
 	BB_ENTITY_COMMAND(int32_t, bb_get_entity_brush, "GetEntityBrush", (), ()) {
 		int32_t brush = bb_create_brush(255, 255, 255);
-		brush_entry& b = brush_table[uint32_t(brush) - 1];
+		brush_entry& b = brush_table[static_cast<uint32_t>(brush) - 1];
 		if (!is_drawn(e->type)) { // It has no look: the brush is that of an entity that nothing was set on.
 			b.look.blend = 1;
 			return brush;
@@ -654,7 +654,7 @@ extern "C" {
 		b.look.layers = e->look.layers;
 		b.look.blend = entity_blend(*e);
 		b.look.blend_color = e->look.blend_color;
-		b.look.fx = uint8_t(e->look.fx);
+		b.look.fx = static_cast<uint8_t>(e->look.fx);
 		b.look.render = e->look.render;
 		b.layers[0] = e->look.texture;
 		for (uint32_t k = 0; k < 7; k++) {
@@ -682,7 +682,7 @@ extern "C" {
 	void bb_clear_brushes(void) {
 		for (uint32_t i = 0; i < brush_table.size; i++) {
 			if (brush_table[i].used) {
-				bb_free_brush(int32_t(i) + 1);
+				bb_free_brush(static_cast<int32_t>(i) + 1);
 			}
 		}
 	}

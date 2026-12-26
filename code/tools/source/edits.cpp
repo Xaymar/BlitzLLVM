@@ -32,7 +32,7 @@ blitzllvm::tools::edit blitzllvm::tools::make_edit(std::string const & text, siz
 
 bool blitzllvm::tools::check_edits(std::string const & text, std::vector<edit> const & edits, std::string& error) {
 	std::vector<size_t> order(edits.size());
-	std::iota(order.begin(), order.end(), size_t(0));
+	std::iota(order.begin(), order.end(), static_cast<size_t>(0));
 	std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
 		return edits[a].begin < edits[b].begin;
 	});

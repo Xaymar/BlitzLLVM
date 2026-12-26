@@ -44,10 +44,10 @@ namespace blitzllvm::runtime::gfx {
 		if (g.entity_buffer) {
 			graveyard.push({g.entity_buffer.vk, g.entity_buffer.allocation});
 		}
-		rhi::create_buffer(g.entity_buffer, uint64_t(capacity) * sizeof(entity_push), rhi::storage_data, rhi::memory::mapped);
+		rhi::create_buffer(g.entity_buffer, static_cast<uint64_t>(capacity) * sizeof(entity_push), rhi::storage_data, rhi::memory::mapped);
 		g.entity_capacity = capacity;
 
-		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 0, uint64_t(g.entity_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 0, (g.entity_buffer.vk), 0, false);
 	}
 
 	// Makes room in the buffer of what the texture layers need, like ensure_entities does for the draws. Written when the draws are recorded.
@@ -63,10 +63,10 @@ namespace blitzllvm::runtime::gfx {
 		if (g.layer_buffer) {
 			graveyard.push({g.layer_buffer.vk, g.layer_buffer.allocation});
 		}
-		rhi::create_buffer(g.layer_buffer, uint64_t(capacity) * sizeof(layer_data), rhi::storage_data, rhi::memory::mapped);
+		rhi::create_buffer(g.layer_buffer, static_cast<uint64_t>(capacity) * sizeof(layer_data), rhi::storage_data, rhi::memory::mapped);
 		g.layer_capacity = capacity;
 
-		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 1, uint64_t(g.layer_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 1, (g.layer_buffer.vk), 0, false);
 	}
 
 	// Makes room in the buffer of the parameters of custom shaders (in float4), like ensure_layers. Written when the draws are recorded.
@@ -82,10 +82,10 @@ namespace blitzllvm::runtime::gfx {
 		if (g.parameter_buffer) {
 			graveyard.push({g.parameter_buffer.vk, g.parameter_buffer.allocation});
 		}
-		rhi::create_buffer(g.parameter_buffer, uint64_t(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
+		rhi::create_buffer(g.parameter_buffer, static_cast<uint64_t>(capacity) * sizeof(vector4), rhi::storage_data, rhi::memory::mapped);
 		g.parameter_capacity = capacity;
 
-		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 2, uint64_t(g.parameter_buffer.vk), 0, false);
+		blitzllvm::runtime::rhi::set_group_buffer(g.entity_set, 2, (g.parameter_buffer.vk), 0, false);
 	}
 
 	blitzllvm::runtime::buffer<draw_record> draws;
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::gfx {
 
 	size_t mark_waiting_shaders(std::vector<uint8_t>& used) {
 		for (uint32_t i = 0; i < draws.size; i++) {
-			used[size_t(draws[i].shader)] = 1;
+			used[static_cast<size_t>(draws[i].shader)] = 1;
 		}
 		return draws.size;
 	}
@@ -165,7 +165,7 @@ namespace blitzllvm::runtime::gfx {
 			return found->second;
 		}
 		layer_groups.push_back(key);
-		return layer_group_ids[key] = uint32_t(layer_groups.size());
+		return layer_group_ids[key] = static_cast<uint32_t>(layer_groups.size());
 	}
 
 	// Copies the faces of a cube map into its sheet, where 3D samples them from.
@@ -183,9 +183,9 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::image_copy region;
 			region.dst.x = (i % 3) * t.width;
 			region.dst.y = (i / 3) * t.height;
-			region.w = uint32_t(t.width);
-			region.h = uint32_t(t.height);
-			blitzllvm::runtime::rhi::copy_image(uint64_t(face(i).image), uint64_t(c.sheet.image), &region, 1);
+			region.w = static_cast<uint32_t>(t.width);
+			region.h = static_cast<uint32_t>(t.height);
+			blitzllvm::runtime::rhi::copy_image((face(i).image), (c.sheet.image), &region, 1);
 		}
 		transition(c.sheet, blitzllvm::runtime::rhi::image_state::sampled);
 	}
@@ -253,7 +253,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Direct3D 7 has the centers of its pixels on whole numbers and Vulkan half a pixel further, so the picture moves by that to land where Blitz3D puts it.
-		blitzllvm::runtime::rhi::viewport viewport = {float(scene.area.x) + 0.5f, float(scene.area.y) + 0.5f, float(scene.area.w), float(scene.area.h)};
+		blitzllvm::runtime::rhi::viewport viewport = {static_cast<float>(scene.area.x) + 0.5f, static_cast<float>(scene.area.y) + 0.5f, static_cast<float>(scene.area.w), static_cast<float>(scene.area.h)};
 		int32_rect_t scissor = scene.scissor;
 
 		// The depth is shared by the passes of the scene: its state (loaded or cleared, read only) follows what has happened so far.
@@ -264,7 +264,7 @@ namespace blitzllvm::runtime::gfx {
 
 		blitzllvm::runtime::rhi::pass_desc info;
 		if (!depth_only) {
-			info.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
+			info.colors[0].view = (target_view_of(*target.image, target.layer, target.level));
 			info.color_count = 1;
 		} else {
 			info.color_count = 0;
@@ -303,7 +303,7 @@ namespace blitzllvm::runtime::gfx {
 			vector4 rgba_clear = color;
 			if (g.buffer_depth == 8) {
 				// The buffer only holds colors of the palette.
-				uint8_t rgba[4] = {uint8_t(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), uint8_t(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
+				uint8_t rgba[4] = {static_cast<uint8_t>(fminf(fmaxf(color[0], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[1], 0.0f), 1.0f) * 255.0f + 0.5f), static_cast<uint8_t>(fminf(fmaxf(color[2], 0.0f), 1.0f) * 255.0f + 0.5f), 255};
 				palette_snap(rgba, 1);
 				rgba_clear[0] = rgba[0] / 255.0f;
 				rgba_clear[1] = rgba[1] / 255.0f;
@@ -329,7 +329,7 @@ namespace blitzllvm::runtime::gfx {
 				if (view.clear_depth) {
 					blitzllvm::runtime::rhi::clear_depth(0.0f, view.area.x, view.area.y, view.area.w, view.area.h);
 				}
-				view_ports[v] = {float(view.area.x) + 0.5f, float(view.area.y) + 0.5f, float(view.area.w), float(view.area.h)};
+				view_ports[v] = {static_cast<float>(view.area.x) + 0.5f, static_cast<float>(view.area.y) + 0.5f, static_cast<float>(view.area.w), static_cast<float>(view.area.h)};
 				view_scissors[v] = view.area;
 			}
 			blitzllvm::runtime::rhi::set_viewports(view_ports, view_scissors, views);
@@ -357,10 +357,10 @@ namespace blitzllvm::runtime::gfx {
 			entities[scene.first_draw + i] = pushes[draws[scene.first_draw + i].push_index];
 		}
 		if (layer_pushes.size) {
-			memcpy(g.layer_buffer.mapped, layer_pushes.data, size_t(layer_pushes.size) * sizeof(layer_data));
+			memcpy(g.layer_buffer.mapped, layer_pushes.data, static_cast<size_t>(layer_pushes.size) * sizeof(layer_data));
 		}
 		if (parameter_pushes.size) {
-			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, size_t(parameter_pushes.size) * sizeof(vector4));
+			memcpy(g.parameter_buffer.mapped, parameter_pushes.data, static_cast<size_t>(parameter_pushes.size) * sizeof(vector4));
 		}
 		// The textures of draws with layers are in sets of their own (the first texture and the layers after it), made when the first draw needs one.
 		std::map<std::pair<uint32_t, blitzllvm::runtime::rhi::binding_group>, blitzllvm::runtime::rhi::binding_group> layered_sets;
@@ -453,7 +453,7 @@ namespace blitzllvm::runtime::gfx {
 			oit_mode = false;
 			oit_phase = 0;
 			begin_shared(info);
-			blitzllvm::runtime::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
+			blitzllvm::runtime::rhi::viewport whole = {static_cast<float>(scene.area.x), static_cast<float>(scene.area.y), static_cast<float>(scene.area.w), static_cast<float>(scene.area.h)};
 			blitzllvm::runtime::rhi::set_viewport(whole.x, whole.y, whole.w, whole.h);
 			blitzllvm::runtime::rhi::set_scissor(scissor.x, scissor.y, scissor.w, scissor.h);
 			oit_composite(target.image->format, oit_w, oit_h, oit_modes);
@@ -470,7 +470,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t i = 0; (i < scene.draw_count) || (oit_phase == 1) || (oit_phase == 3) || (oit_phase == 5);) {
 			if ((oit_phase == 5) && (i >= oit_end)) {
 				// This layer is drawn: it goes into the accumulated layers, and the next one is peeled off, or the accumulated layers go on the picture.
-				blitzllvm::runtime::rhi::viewport whole = {float(scene.area.x), float(scene.area.y), float(scene.area.w), float(scene.area.h)};
+				blitzllvm::runtime::rhi::viewport whole = {static_cast<float>(scene.area.x), static_cast<float>(scene.area.y), static_cast<float>(scene.area.w), static_cast<float>(scene.area.h)};
 				blitzllvm::runtime::rhi::end_pass();
 				oit_peel_to_sampled(oit_w, oit_h, peel_layer);
 				accumulate_info = info;
@@ -714,32 +714,32 @@ namespace blitzllvm::runtime::gfx {
 				stats3d.pipelines++;
 				bound_color = -1; // A pipeline that blends with the blend color takes it after it is bound.
 			}
-			if (d.uses_color && (int64_t(d.blend_color) != bound_color)) {
+			if (d.uses_color && (static_cast<int64_t>(d.blend_color) != bound_color)) {
 				const uint32_t c = d.blend_color;
-				blitzllvm::runtime::rhi::set_blend_constants(vector4{float(c & 255) / 255.0f, float((c >> 8) & 255) / 255.0f, float((c >> 16) & 255) / 255.0f, float(c >> 24) / 255.0f});
-				bound_color = int64_t(c);
+				blitzllvm::runtime::rhi::set_blend_constants(vector4{static_cast<float>(c & 255) / 255.0f, static_cast<float>((c >> 8) & 255) / 255.0f, static_cast<float>((c >> 16) & 255) / 255.0f, static_cast<float>(c >> 24) / 255.0f});
+				bound_color = static_cast<int64_t>(c);
 			}
 			// Seen in a mirror the triangles turn around, so the faces that are culled are the other ones.
-			int32_t cull = d.cull ? int32_t(((d.cull == 2) != scene.reflected) ? blitzllvm::runtime::rhi::cull_mode::front : blitzllvm::runtime::rhi::cull_mode::back) : int32_t(blitzllvm::runtime::rhi::cull_mode::none);
+			int32_t cull = d.cull ? static_cast<int32_t>(((d.cull == 2) != scene.reflected) ? blitzllvm::runtime::rhi::cull_mode::front : blitzllvm::runtime::rhi::cull_mode::back) : static_cast<int32_t>(blitzllvm::runtime::rhi::cull_mode::none);
 			if (cull != bound_cull) {
-				blitzllvm::runtime::rhi::set_cull(blitzllvm::runtime::rhi::cull_mode(cull));
+				blitzllvm::runtime::rhi::set_cull(static_cast<blitzllvm::runtime::rhi::cull_mode>(cull));
 				bound_cull = cull;
 			}
 			// The depth of the slots picks the nearest fragment of each, so it is always tested and written there.
 			bool test_now = d.depth_test || (oit_phase == 3) || (oit_phase == 5);
-			if (int32_t(test_now) != bound_test) {
+			if (static_cast<int32_t>(test_now) != bound_test) {
 				blitzllvm::runtime::rhi::set_depth_test(test_now);
 				bound_test = test_now;
 			}
 			bool write = (oit_phase == 3) || (oit_phase == 5) || (d.depth_write && !read_only);
-			if (int32_t(write) != bound_write) {
+			if (static_cast<int32_t>(write) != bound_write) {
 				blitzllvm::runtime::rhi::set_depth_write(write);
 				bound_write = write;
 			}
 			// A layer of the depth peeling keeps the farthest fragment (the depth is nearest at 1).
-			const int32_t compare = int32_t((oit_phase == 5) ? blitzllvm::runtime::rhi::compare::less : d.depth_compare);
+			const int32_t compare = static_cast<int32_t>((oit_phase == 5) ? blitzllvm::runtime::rhi::compare::less : d.depth_compare);
 			if (compare != bound_compare) {
-				blitzllvm::runtime::rhi::set_depth_compare(blitzllvm::runtime::rhi::compare(compare));
+				blitzllvm::runtime::rhi::set_depth_compare(static_cast<blitzllvm::runtime::rhi::compare>(compare));
 				bound_compare = compare;
 			}
 			if (!bias_known || (d.bias != bound_bias) || (d.slope != bound_slope)) {
@@ -756,8 +756,8 @@ namespace blitzllvm::runtime::gfx {
 				stats3d.textures++;
 			}
 			if ((d.vertex_buffer != bound_vertices) || (d.vertex_second != bound_second) || (d.index_buffer != bound_indices)) {
-				blitzllvm::runtime::rhi::bind_vertex_buffer(uint64_t(d.vertex_buffer), d.vertex_second);
-				blitzllvm::runtime::rhi::bind_index_buffer(uint64_t(d.index_buffer));
+				blitzllvm::runtime::rhi::bind_vertex_buffer((d.vertex_buffer), d.vertex_second);
+				blitzllvm::runtime::rhi::bind_index_buffer((d.index_buffer));
 				bound_vertices = d.vertex_buffer;
 				bound_second = d.vertex_second;
 				bound_indices = d.index_buffer;
@@ -797,17 +797,17 @@ namespace blitzllvm::runtime::gfx {
 			part.image.layer = from.layer;
 			part.image.x = from.area.x + c.area.x;
 			part.image.y = from.area.y + c.area.y;
-			part.w = uint32_t(c.area.w);
-			part.h = uint32_t(c.area.h);
+			part.w = static_cast<uint32_t>(c.area.w);
+			part.h = static_cast<uint32_t>(c.area.h);
 			transition(*from.image, blitzllvm::runtime::rhi::image_state::copy_src);
-			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(from.image->image), uint64_t(scratch.vk), &part, 1);
+			blitzllvm::runtime::rhi::copy_image_to_buffer((from.image->image), (scratch.vk), &part, 1);
 			transition(*to.image, blitzllvm::runtime::rhi::image_state::copy_dst);
 			blitzllvm::runtime::rhi::sync_copy_writes();
 			part.image.mip = to.level;
 			part.image.layer = to.layer;
 			part.image.x = to.area.x + c.at.x;
 			part.image.y = to.area.y + c.at.y;
-			blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(scratch.vk), uint64_t(to.image->image), &part, 1);
+			blitzllvm::runtime::rhi::copy_buffer_to_image((scratch.vk), (to.image->image), &part, 1);
 			transition(*to.image, previous_to);
 			return;
 		}

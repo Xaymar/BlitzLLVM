@@ -55,7 +55,7 @@ extern "C" {
 	static Uint64 SDLCALL bb_timer_wake_tick(void* userdata, SDL_TimerID id, Uint64 interval) {
 		(void)id;
 		(void)interval;
-		bb_timer_wake* wake = (bb_timer_wake*)userdata;
+		bb_timer_wake* wake = static_cast<bb_timer_wake*>(userdata);
 		if (SDL_GetAtomicInt(&wake->stop)) {
 			free(wake);
 			return 0;
@@ -63,8 +63,8 @@ extern "C" {
 		SDL_SignalSemaphore(bb_timer_signal);
 		// The next tick, from tick 0, so that the wakeups don't drift away from the ticks when SDL calls late.
 		Uint64 now = SDL_GetTicksNS();
-		double next = floor((double)(now - wake->origin) / wake->period + 1.0) * wake->period;
-		Uint64 at = wake->origin + (Uint64)ceil(next);
+		double next = floor(static_cast<double>(now - wake->origin) / wake->period + 1.0) * wake->period;
+		Uint64 at = wake->origin + static_cast<Uint64>(ceil(next));
 		return (at > now) ? (at - now) : 1;
 	}
 
@@ -84,17 +84,17 @@ extern "C" {
 
 	static bb_timer* bb_timer_get(int32_t handle, const char* what) {
 		// 0 and negative handles wrap past every slot.
-		if (((uint32_t)handle - 1u >= bb_timer_count - 1u) || !bb_timers[(uint32_t)handle].used) {
+		if ((static_cast<uint32_t>(handle) - 1u >= bb_timer_count - 1u) || !bb_timers[static_cast<uint32_t>(handle)].used) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the timer does not exist.", what);
 			bb_runtime_error(message);
 		}
-		return &bb_timers[(uint32_t)handle];
+		return &bb_timers[static_cast<uint32_t>(handle)];
 	}
 
 	// When tick 0 was, on the clock of Microseconds. As if it had never been paused.
 	static int64_t bb_timer_origin(bb_timer* timer) {
-		return (int64_t)timer->resumed - (int64_t)timer->elapsed;
+		return static_cast<int64_t>(timer->resumed) - static_cast<int64_t>(timer->elapsed);
 	}
 
 	// Starts the timer of SDL that wakes WaitTimer, at the ticks of the timer from where they are now.
@@ -105,16 +105,16 @@ extern "C" {
 				return; // WaitTimer still waits for the time of the next tick, only without being woken up.
 			}
 		}
-		bb_timer_wake* wake = (bb_timer_wake*)malloc(sizeof(*wake)); // From the C library, as the thread of SDL frees it.
+		bb_timer_wake* wake = static_cast<bb_timer_wake*>(malloc(sizeof(*wake))); // From the C library, as the thread of SDL frees it.
 		if (!wake) {
 			return;
 		}
 		SDL_SetAtomicInt(&wake->stop, 0);
-		int64_t since = (int64_t)bb_microseconds() - bb_timer_origin(timer);
-		wake->origin = SDL_GetTicksNS() - (Uint64)since * 1000u;
+		int64_t since = static_cast<int64_t>(bb_microseconds()) - bb_timer_origin(timer);
+		wake->origin = SDL_GetTicksNS() - static_cast<Uint64>(since) * 1000u;
 		wake->period = 1e9 / timer->frequency;
-		double next = floor((double)since * 1000.0 / wake->period + 1.0) * wake->period - (double)since * 1000.0;
-		if (!SDL_AddTimerNS((Uint64)ceil(next) + 1, bb_timer_wake_tick, wake)) {
+		double next = floor(static_cast<double>(since) * 1000.0 / wake->period + 1.0) * wake->period - static_cast<double>(since) * 1000.0;
+		if (!SDL_AddTimerNS(static_cast<Uint64>(ceil(next)) + 1, bb_timer_wake_tick, wake)) {
 			free(wake);
 			return;
 		}
@@ -131,7 +131,7 @@ extern "C" {
 	static int64_t bb_timer_ticks(bb_timer* timer) {
 		// The clock that only goes forward, so that changing the time of the system can't stop or rush a timer.
 		uint64_t us = timer->elapsed + (timer->paused ? 0u : bb_microseconds() - timer->resumed);
-		return (int64_t)((double)us * timer->frequency / 1e6);
+		return static_cast<int64_t>(static_cast<double>(us) * timer->frequency / 1e6);
 	}
 
 	int32_t bb_create_timer(float hertz) {
@@ -143,10 +143,10 @@ extern "C" {
 			slot++;
 		}
 		if (slot == bb_timer_count) {
-			if (bb_timer_count > (uint32_t)INT32_MAX) {
+			if (bb_timer_count > static_cast<uint32_t>(INT32_MAX)) {
 				bb_runtime_error("CreateTimer: too many timers.");
 			}
-			bb_timers = (bb_timer*)bb_realloc(bb_timers, (size_t)(bb_timer_count + 1) * sizeof(bb_timer));
+			bb_timers = static_cast<bb_timer*>(bb_realloc(bb_timers, static_cast<size_t>(bb_timer_count + 1) * sizeof(bb_timer)));
 			if (!bb_timers) {
 				bb_runtime_error("Out of memory.");
 			}
@@ -158,7 +158,7 @@ extern "C" {
 		timer->frequency = hertz;
 		timer->resumed = bb_microseconds();
 		bb_timer_wake_start(timer);
-		return (int32_t)slot;
+		return static_cast<int32_t>(slot);
 	}
 
 	void bb_free_timer(int32_t handle) {
@@ -179,22 +179,22 @@ extern "C" {
 		for (;;) {
 			int64_t ticks = bb_timer_ticks(timer);
 			if (ticks > timer->delivered) {
-				int32_t ticks_passed = (int32_t)(ticks - timer->delivered);
+				int32_t ticks_passed = static_cast<int32_t>(ticks - timer->delivered);
 				timer->delivered = ticks;
 				return ticks_passed;
 			}
 			bb_graphics_idle();
 			timer = bb_timer_get(handle, "WaitTimer"); // The program can't free it meanwhile, but the table can move.
 			// When the next tick comes: the first microsecond where the ticks are one more than were given out.
-			int64_t next = bb_timer_origin(timer) + (int64_t)ceil((double)(timer->delivered + 1) * 1e6 / timer->frequency);
-			int64_t left = next - (int64_t)bb_microseconds();
+			int64_t next = bb_timer_origin(timer) + static_cast<int64_t>(ceil(static_cast<double>(timer->delivered + 1) * 1e6 / timer->frequency));
+			int64_t left = next - static_cast<int64_t>(bb_microseconds());
 			if (left <= 0) {
 				continue;
 			}
 			if ((left <= 2000) || !bb_timer_signal) {
 				// Close to it, or without a semaphore: wait for exactly that long. Without a semaphore, in steps, so that
 				// the window stays alive.
-				SDL_DelayNS((Uint64)((left < 10000) ? left : 10000) * 1000u);
+				SDL_DelayNS(static_cast<Uint64>((left < 10000) ? left : 10000) * 1000u);
 				continue;
 			}
 			// Wait for a timer of SDL to say that a tick came (of this timer or another), at most for the whole milliseconds
@@ -202,12 +202,12 @@ extern "C" {
 			// alive. What was signalled before is old news.
 			while (SDL_TryWaitSemaphore(bb_timer_signal)) {
 			}
-			SDL_WaitSemaphoreTimeout(bb_timer_signal, (Sint32)((left < 10000) ? left : 10000) / 1000);
+			SDL_WaitSemaphoreTimeout(bb_timer_signal, static_cast<Sint32>((left < 10000) ? left : 10000) / 1000);
 		}
 	}
 
 	int32_t bb_timer_ticks_of(int32_t handle) {
-		return (int32_t)bb_timer_ticks(bb_timer_get(handle, "TimerTicks"));
+		return static_cast<int32_t>(bb_timer_ticks(bb_timer_get(handle, "TimerTicks")));
 	}
 
 	void bb_reset_timer(int32_t handle) {
@@ -232,7 +232,7 @@ extern "C" {
 			int64_t ticks = bb_timer_ticks(timer);
 			if (ticks > timer->announced) {
 				timer->announced = ticks;
-				post((int32_t)slot, (int32_t)ticks);
+				post(static_cast<int32_t>(slot), static_cast<int32_t>(ticks));
 			}
 		}
 	}
@@ -242,7 +242,7 @@ extern "C" {
 		for (uint32_t slot = 1; slot < bb_timer_count; slot++) {
 			count += bb_timers[slot].used ? 1u : 0u;
 		}
-		return (int32_t)count;
+		return static_cast<int32_t>(count);
 	}
 
 	void bb_pause_timer(int32_t handle) {

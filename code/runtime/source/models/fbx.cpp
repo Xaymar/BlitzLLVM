@@ -41,16 +41,16 @@ namespace blitzllvm::runtime::models {
 
 		// A position of the file as the model has it: x mirrored.
 		static vector3 point_in(ufbx_vec3 const & v) {
-			return {-float(v.x), float(v.y), float(v.z)};
+			return {-static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
 		}
 
 		// A rotation of the file as the model has it, mirrored in x like the positions.
 		static quaternion rotation_in(ufbx_quat const & q) {
-			float len = float(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
+			float len = static_cast<float>(sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
 			if (len < 1e-12f) {
 				return quaternion::identity();
 			}
-			return {.x = -float(q.x) / len, .y = float(q.y) / len, .z = float(q.z) / len, .w = float(q.w) / len};
+			return {.x = -static_cast<float>(q.x) / len, .y = static_cast<float>(q.y) / len, .z = static_cast<float>(q.z) / len, .w = static_cast<float>(q.w) / len};
 		}
 
 		// An affine matrix of the file as the model has it (columns of four), mirrored in x: (F M F) for F that flips x.
@@ -59,7 +59,7 @@ namespace blitzllvm::runtime::models {
 			for (uint32_t col = 0; col < 4; col++) {
 				for (uint32_t row = 0; row < 3; row++) {
 					float sign = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
-					out[col * 4 + row] = sign * float(m.cols[col].v[row]);
+					out[col * 4 + row] = sign * static_cast<float>(m.cols[col].v[row]);
 				}
 				out[col * 4 + 3] = col == 3 ? 1.0f : 0.0f;
 			}
@@ -89,9 +89,9 @@ namespace blitzllvm::runtime::models {
 
 		struct vertex_key_hash {
 			size_t operator()(const vertex_key& k) const {
-				uint64_t h = mix(uint64_t(k.pos) | (uint64_t(k.normal) << 32));
-				h = mix(h ^ (uint64_t(k.uv) | (uint64_t(k.uv2) << 32)));
-				return size_t(mix(h ^ k.color));
+				uint64_t h = mix(static_cast<uint64_t>(k.pos) | (static_cast<uint64_t>(k.normal) << 32));
+				h = mix(h ^ (static_cast<uint64_t>(k.uv) | (static_cast<uint64_t>(k.uv2) << 32)));
+				return static_cast<size_t>(mix(h ^ k.color));
 			}
 		};
 
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int32_t index = int32_t(m.textures.size) - 1;
+				int32_t index = static_cast<int32_t>(m.textures.size) - 1;
 				texture_numbers[key] = index;
 				return index;
 			}
@@ -170,21 +170,21 @@ namespace blitzllvm::runtime::models {
 				if (material) {
 					const ufbx_material_pbr_maps& pbr = material->pbr;
 					const ufbx_material_fbx_maps& fbx = material->fbx;
-					float factor = pbr.base_factor.has_value ? float(pbr.base_factor.value_real) : 1.0f;
+					float factor = pbr.base_factor.has_value ? static_cast<float>(pbr.base_factor.value_real) : 1.0f;
 					if (pbr.base_color.has_value) {
 						for (uint32_t c = 0; c < 3; c++) {
-							b.color[c] = std::min(std::max(float(pbr.base_color.value_vec4.v[c]) * factor, 0.0f), 1.0f);
+							b.color[c] = std::min(std::max(static_cast<float>(pbr.base_color.value_vec4.v[c]) * factor, 0.0f), 1.0f);
 						}
 					}
-					float opacity = pbr.opacity.has_value ? float(pbr.opacity.value_real) : 1.0f;
+					float opacity = pbr.opacity.has_value ? static_cast<float>(pbr.opacity.value_real) : 1.0f;
 					b.color[3] = std::min(std::max(opacity, 0.0f), 1.0f);
 					// The highlight: none without a specular color, else as strong as the surface is smooth.
 					float specular = 1;
 					if (fbx.specular_color.has_value) {
-						float f = fbx.specular_factor.has_value ? float(fbx.specular_factor.value_real) : 1.0f;
-						specular = std::max({float(fbx.specular_color.value_vec3.x), float(fbx.specular_color.value_vec3.y), float(fbx.specular_color.value_vec3.z)}) * f;
+						float f = fbx.specular_factor.has_value ? static_cast<float>(fbx.specular_factor.value_real) : 1.0f;
+						specular = std::max({static_cast<float>(fbx.specular_color.value_vec3.x), static_cast<float>(fbx.specular_color.value_vec3.y), static_cast<float>(fbx.specular_color.value_vec3.z)}) * f;
 					}
-					float rough = pbr.roughness.has_value ? float(pbr.roughness.value_real) : 1.0f;
+					float rough = pbr.roughness.has_value ? static_cast<float>(pbr.roughness.value_real) : 1.0f;
 					b.shininess = specular > 0 ? std::min(std::max(1 - rough, 0.0f), 1.0f) : 0.0f;
 					const ufbx_texture* picture = pbr.base_color.texture ? pbr.base_color.texture : fbx.diffuse_color.texture;
 					const ufbx_texture* alpha = pbr.opacity.texture ? pbr.opacity.texture : fbx.transparency_factor.texture;
@@ -212,7 +212,7 @@ namespace blitzllvm::runtime::models {
 					return -1;
 				}
 				m.brushes.push(b);
-				int32_t index = int32_t(m.brushes.size) - 1;
+				int32_t index = static_cast<int32_t>(m.brushes.size) - 1;
 				cache[material] = index;
 				return index;
 			}
@@ -252,7 +252,7 @@ namespace blitzllvm::runtime::models {
 					for (uint32_t t = 0; t < triangles; t++) {
 						uint32_t made[3];
 						for (int32_t k = 0; k < 3; k++) {
-							uint32_t ix = corners[t * 3 + uint32_t(k)];
+							uint32_t ix = corners[t * 3 + static_cast<uint32_t>(k)];
 							vertex_key key = {
 								mesh.vertex_position.indices.data[ix], mesh.vertex_normal.exists ? mesh.vertex_normal.indices.data[ix] : none, mesh.vertex_uv.exists ? mesh.vertex_uv.indices.data[ix] : none, (uv2 && uv2->exists) ? uv2->indices.data[ix] : none, colored ? mesh.vertex_color.indices.data[ix] : none,
 							};
@@ -268,16 +268,16 @@ namespace blitzllvm::runtime::models {
 							}
 							if (mesh.vertex_uv.exists) {
 								ufbx_vec2 uv = ufbx_get_vertex_vec2(&mesh.vertex_uv, ix);
-								v.uv = {float(uv.x), 1 - float(uv.y)};
+								v.uv = {static_cast<float>(uv.x), 1 - static_cast<float>(uv.y)};
 								v.uv2 = v.uv;
 							}
 							if (uv2 && uv2->exists) {
 								ufbx_vec2 uv = ufbx_get_vertex_vec2(uv2, ix);
-								v.uv2 = {float(uv.x), 1 - float(uv.y)};
+								v.uv2 = {static_cast<float>(uv.x), 1 - static_cast<float>(uv.y)};
 							}
 							if (colored) {
 								ufbx_vec4 c = ufbx_get_vertex_vec4(&mesh.vertex_color, ix);
-								v.color = {float(c.x), float(c.y), float(c.z), float(c.w)};
+								v.color = {static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z), static_cast<float>(c.w)};
 							}
 							if (skin) {
 								v.pos = transform_point(to_world, v.pos);
@@ -290,7 +290,7 @@ namespace blitzllvm::runtime::models {
 									ufbx_skin_vertex sv = skin->vertices.data[vertex];
 									for (uint32_t i = 0; i < sv.num_weights; i++) {
 										ufbx_skin_weight sw = skin->weights.data[sv.weight_begin + i];
-										float weight = float(sw.weight);
+										float weight = static_cast<float>(sw.weight);
 										// Keep the eight heaviest: replace the lightest one if this is heavier.
 										int32_t lightest = 0;
 										for (int32_t s = 1; s < 8; s++) {
@@ -299,7 +299,7 @@ namespace blitzllvm::runtime::models {
 										}
 										if (weight > w[lightest]) {
 											w[lightest] = weight;
-											j[lightest] = int32_t(sw.cluster_index);
+											j[lightest] = static_cast<int32_t>(sw.cluster_index);
 										}
 									}
 								}
@@ -328,7 +328,7 @@ namespace blitzllvm::runtime::models {
 					}
 					triangle_group* group = new triangle_group();
 					group->brush = brush_of(g < materials.count ? materials.data[g] : nullptr, colored);
-					group->indices.reserve(uint32_t(groups[g].size()));
+					group->indices.reserve(static_cast<uint32_t>(groups[g].size()));
 					for (uint32_t i : groups[g]) {
 						group->indices.push(i);
 					}
@@ -347,7 +347,7 @@ namespace blitzllvm::runtime::models {
 				n->parent = parent;
 				n->rot = {.x = 0, .y = 1, .z = 0, .w = 0}; // A half turn about y.
 				std::string own = text(name);
-				std::string label = !own.empty() ? own : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
+				std::string label = !own.empty() ? own : (m.nodes[static_cast<uint32_t>(parent)]->name ? std::string(m.nodes[static_cast<uint32_t>(parent)]->name) + fallback : std::string(fallback + 1));
 				n->name = duplicate(label);
 				m.nodes.push(n);
 				return n;
@@ -359,25 +359,25 @@ namespace blitzllvm::runtime::models {
 				}
 				node_info* n = attachment(light.name, " light", parent);
 				n->light = light.type == UFBX_LIGHT_DIRECTIONAL ? 1 : (light.type == UFBX_LIGHT_SPOT ? 3 : 2);
-				n->light_color = {std::min(std::max(float(light.color.x), 0.0f), 1.0f), std::min(std::max(float(light.color.y), 0.0f), 1.0f), std::min(std::max(float(light.color.z), 0.0f), 1.0f)};
+				n->light_color = {std::min(std::max(static_cast<float>(light.color.x), 0.0f), 1.0f), std::min(std::max(static_cast<float>(light.color.y), 0.0f), 1.0f), std::min(std::max(static_cast<float>(light.color.z), 0.0f), 1.0f)};
 				if (n->light == 3) {
 					// The angles of FBX are across the cone, like those of Blitz3D.
-					n->light_cone = {float(light.inner_angle), float(light.outer_angle)};
+					n->light_cone = {static_cast<float>(light.inner_angle), static_cast<float>(light.outer_angle)};
 				}
 			}
 
 			void add_camera(const ufbx_camera& camera, int32_t parent) {
 				node_info* n = attachment(camera.name, " camera", parent);
-				n->cam_near = std::max(float(camera.near_plane), 1e-4f);
-				n->cam_far = float(camera.far_plane) > n->cam_near ? float(camera.far_plane) : 1000.0f;
+				n->cam_near = std::max(static_cast<float>(camera.near_plane), 1e-4f);
+				n->cam_far = static_cast<float>(camera.far_plane) > n->cam_near ? static_cast<float>(camera.far_plane) : 1000.0f;
 				if (camera.projection_mode == UFBX_PROJECTION_MODE_ORTHOGRAPHIC) {
 					n->camera = 2;
-					float half = float(camera.orthographic_size.x) * 0.5f;
+					float half = static_cast<float>(camera.orthographic_size.x) * 0.5f;
 					n->cam_zoom = half > 1e-6f ? n->cam_near / half : 1.0f;
 				} else {
 					// The zoom of Blitz3D is for the width: 1 is 90 degrees.
 					n->camera = 1;
-					float half = float(camera.field_of_view_tan.x);
+					float half = static_cast<float>(camera.field_of_view_tan.x);
 					n->cam_zoom = half > 1e-6f ? 1.0f / half : 1.0f;
 				}
 			}
@@ -393,11 +393,11 @@ namespace blitzllvm::runtime::models {
 					n->name = duplicate(name);
 				}
 				n->pos = point_in(node->local_transform.translation);
-				n->scale = {float(node->local_transform.scale.x), float(node->local_transform.scale.y), float(node->local_transform.scale.z)};
+				n->scale = {static_cast<float>(node->local_transform.scale.x), static_cast<float>(node->local_transform.scale.y), static_cast<float>(node->local_transform.scale.z)};
 				n->rot = rotation_in(node->local_transform.rotation);
 				n->hidden = !node->visible;
 				m.nodes.push(n);
-				int32_t index = int32_t(m.nodes.size) - 1;
+				int32_t index = static_cast<int32_t>(m.nodes.size) - 1;
 				node_map[node] = index;
 				if (node->mesh) {
 					bool skinned = (node->mesh->skin_deformers.count > 0) && (node->mesh->skin_deformers.data[0]->clusters.count > 0);
@@ -425,17 +425,17 @@ namespace blitzllvm::runtime::models {
 			////////////////////////////////////////////////////////////////////////
 			matrix4x4 const & bind_of(uint32_t index) {
 				while (binds.size() <= index) {
-					uint32_t i = uint32_t(binds.size());
+					uint32_t i = static_cast<uint32_t>(binds.size());
 					node_info& n = *m.nodes[i];
 					matrix4x4 local = compose(n.pos, n.scale, n.rot);
-					binds.push_back(n.parent >= 0 ? binds[size_t(n.parent)] * local : local);
+					binds.push_back(n.parent >= 0 ? binds[static_cast<size_t>(n.parent)] * local : local);
 				}
 				return binds[index];
 			}
 
 			void finish_skins() {
 				for (pending_skin const & pending : skins) {
-					node_info& n = *m.nodes[uint32_t(pending.node)];
+					node_info& n = *m.nodes[static_cast<uint32_t>(pending.node)];
 					bool any = false;
 					for (size_t c = 0; c < pending.skin->clusters.count; c++) {
 						const ufbx_skin_cluster* cluster = pending.skin->clusters.data[c];
@@ -445,7 +445,7 @@ namespace blitzllvm::runtime::models {
 						if (found < 0) {
 							continue;
 						}
-						node_info& joint = *m.nodes[uint32_t(found)];
+						node_info& joint = *m.nodes[static_cast<uint32_t>(found)];
 						joint.is_bone = true;
 						any = true;
 						// Where the vertices (which are in the world now) go into the space of the joint: the opposite of where it was bound.
@@ -462,7 +462,7 @@ namespace blitzllvm::runtime::models {
 					}
 					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 					// the animation puts back in, so they are moved by the opposite of it here (as for glTF).
-					matrix4x4 inverse = affine_inverse(bind_of(uint32_t(pending.node)));
+					matrix4x4 inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
 					for (uint32_t v = 0; v < n.vertices.size; v++) {
 						vertex_info& vertex = n.vertices[v];
 						vertex.pos = transform_point(inverse, vertex.pos);
@@ -509,7 +509,7 @@ namespace blitzllvm::runtime::models {
 						ufbx_free_baked_anim(anim);
 						continue;
 					}
-					float end = start + float(duration) * frames_per_second;
+					float end = start + static_cast<float>(duration) * frames_per_second;
 					list.push_back({anim, start, end});
 					start = end + 1;
 				}
@@ -542,7 +542,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				for (auto& entry : by_node) {
-					node_info& node = *m.nodes[uint32_t(entry.first)];
+					node_info& node = *m.nodes[static_cast<uint32_t>(entry.first)];
 					for (int32_t path = 0; path < 3; path++) {
 						std::vector<sample> keys;
 						for (size_t a = 0; a < list.size(); a++) {
@@ -566,7 +566,7 @@ namespace blitzllvm::runtime::models {
 							} else if (path == 1) {
 								for (size_t k = 0; k < bn->rotation_keys.count; k++) {
 									sample s = {};
-									s.frame = list[a].start + float(bn->rotation_keys.data[k].time) * frames_per_second;
+									s.frame = list[a].start + static_cast<float>(bn->rotation_keys.data[k].time) * frames_per_second;
 									quaternion q = rotation_in(bn->rotation_keys.data[k].value);
 									memcpy(s.v, q.data(), sizeof(q));
 									run.push_back(s);
@@ -575,8 +575,8 @@ namespace blitzllvm::runtime::models {
 								const ufbx_baked_vec3_list& list3 = path == 0 ? bn->translation_keys : bn->scale_keys;
 								for (size_t k = 0; k < list3.count; k++) {
 									sample s = {};
-									s.frame = list[a].start + float(list3.data[k].time) * frames_per_second;
-									vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3{float(list3.data[k].value.x), float(list3.data[k].value.y), float(list3.data[k].value.z)};
+									s.frame = list[a].start + static_cast<float>(list3.data[k].time) * frames_per_second;
+									vector3 v = path == 0 ? point_in(list3.data[k].value) : vector3{static_cast<float>(list3.data[k].value.x), static_cast<float>(list3.data[k].value.y), static_cast<float>(list3.data[k].value.z)};
 									memcpy(s.v, v.data(), sizeof(v));
 									run.push_back(s);
 								}

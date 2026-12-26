@@ -135,7 +135,7 @@ extern "C" {
 			return 0;
 		}
 		matrix4x4 world = world_matrix(handle);
-		return world[size_t(row * 4 + column)];
+		return world[static_cast<size_t>(row * 4 + column)];
 	}
 
 	// A mirror is only an entity: there is no reflection drawn.

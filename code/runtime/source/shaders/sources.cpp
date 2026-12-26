@@ -305,7 +305,7 @@ namespace blitzllvm::runtime::shader_text {
 				if (names(code_text, "bb_user_fragment")) {
 					user_defines += "#define BB_USER_FRAGMENT 1\n";
 				}
-				const size_t line_after = size_t(std::count(code.begin(), code.begin() + std::ptrdiff_t(hook), '\n')) + 1; // The line of the hook, whose rest follows the code.
+				const size_t line_after = static_cast<size_t>(std::count(code.begin(), code.begin() + static_cast<std::ptrdiff_t>(hook), '\n')) + 1; // The line of the hook, whose rest follows the code.
 				inserted = user->defines ? user->defines : "";
 				inserted += parameter_functions(list);
 				if (to == target::d3d11) {

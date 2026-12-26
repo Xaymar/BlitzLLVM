@@ -134,7 +134,7 @@ namespace blitzllvm::physics::library {
 		if (!shape) {
 			return 0;
 		}
-		BodyCreationSettings settings(shape, RVec3(to_vec(position)), to_quat(rotation), moves ? EMotionType::Kinematic : EMotionType::Static, moves ? layer_moving : layer_static);
+		BodyCreationSettings settings(shape, static_cast<RVec3>(to_vec(position)), to_quat(rotation), moves ? EMotionType::Kinematic : EMotionType::Static, moves ? layer_moving : layer_static);
 		settings.mUserData = entry.user;
 		if (moves) {
 			// A kinematic body never answers to forces, but Jolt asks the shape for its mass, which a mesh cannot give.
@@ -313,7 +313,7 @@ extern "C" {
 		if (!positions || !indices || !triangle_count || !vertex_count) {
 			return nullptr;
 		}
-		for (uint64_t i = 0; i < uint64_t(triangle_count) * 3; i++) {
+		for (uint64_t i = 0; i < static_cast<uint64_t>(triangle_count) * 3; i++) {
 			if (indices[i] >= vertex_count) {
 				return nullptr;
 			}
@@ -454,7 +454,7 @@ extern "C" {
 			entry.scale = new_scale;
 			interface.SetShape(entry.id, make_shape(entry), false, EActivation::DontActivate);
 		}
-		interface.SetPositionAndRotation(entry.id, RVec3(to_vec(position)), to_quat(rotation), EActivation::DontActivate);
+		interface.SetPositionAndRotation(entry.id, static_cast<RVec3>(to_vec(position)), to_quat(rotation), EActivation::DontActivate);
 		world->dirty = true;
 	}
 

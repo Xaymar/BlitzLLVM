@@ -144,7 +144,7 @@ namespace blitzllvm::frontend::parser_declarations {
 			name.pop_back();
 		}
 		std::transform(name.begin(), name.end(), name.begin(), [](uint8_t c) {
-			return char(std::toupper(c));
+			return static_cast<char>(std::toupper(c));
 		});
 		if ((name == "CON") || (name == "PRN") || (name == "AUX") || (name == "NUL") || (name == "CONIN$") || (name == "CONOUT$")) {
 			return true;
@@ -152,7 +152,7 @@ namespace blitzllvm::frontend::parser_declarations {
 		if ((name.size() >= 4) && ((name.compare(0, 3, "COM") == 0) || (name.compare(0, 3, "LPT") == 0))) {
 			std::string number = name.substr(3);
 			// A digit, or the superscript 1, 2 and 3 (UTF-8), which Windows also takes.
-			return ((number.size() == 1) && std::isdigit((uint8_t)number[0])) || (number == "\xC2\xB9") || (number == "\xC2\xB2") || (number == "\xC2\xB3");
+			return ((number.size() == 1) && std::isdigit(static_cast<uint8_t>(number[0]))) || (number == "\xC2\xB9") || (number == "\xC2\xB2") || (number == "\xC2\xB3");
 		}
 		return false;
 	}

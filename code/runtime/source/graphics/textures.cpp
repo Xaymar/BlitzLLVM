@@ -47,20 +47,20 @@ namespace blitzllvm::runtime::gfx {
 
 	texture_entry* texture_of(int32_t reference) {
 		int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
-		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > texture_table.size) || !texture_table[static_cast<uint32_t>(handle) - 1].used) {
 			return nullptr;
 		}
-		texture_entry* t = &texture_table[uint32_t(handle) - 1];
+		texture_entry* t = &texture_table[static_cast<uint32_t>(handle) - 1];
 		if (t->alias) {
 			// A handle that GetBrushTexture made is the same texture, with the same scale, blend and pixels.
-			t = &texture_table[uint32_t(t->alias) - 1];
+			t = &texture_table[static_cast<uint32_t>(t->alias) - 1];
 		}
 		if (t->pending) {
 			resolve_texture(*t);
 		}
 		if (t->atlas) {
 			// A view samples the image of its atlas, which may have been loaded, or turned into another format, since the view was made.
-			texture_entry& a = texture_table[uint32_t(t->atlas) - 1];
+			texture_entry& a = texture_table[static_cast<uint32_t>(t->atlas) - 1];
 			if (a.pending) {
 				resolve_texture(a);
 			}
@@ -76,7 +76,7 @@ namespace blitzllvm::runtime::gfx {
 
 	texture_entry* live_texture_of(int32_t reference) {
 		int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
-		if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used || texture_table[uint32_t(handle) - 1].freed) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > texture_table.size) || !texture_table[static_cast<uint32_t>(handle) - 1].used || texture_table[static_cast<uint32_t>(handle) - 1].freed) {
 			return nullptr;
 		}
 		return texture_of(reference);
@@ -94,27 +94,27 @@ namespace blitzllvm::runtime::gfx {
 			int32_t cols = t->width / t->frame_size.x;
 			cols = cols > 0 ? cols : 1;
 			int32_t cell = t->first_frame + frame;
-			float fx = float(t->frame_size.x) / float(t->width);
-			float fy = float(t->frame_size.y) / float(t->height);
+			float fx = static_cast<float>(t->frame_size.x) / static_cast<float>(t->width);
+			float fy = static_cast<float>(t->frame_size.y) / static_cast<float>(t->height);
 			uv[0] *= fx;
 			uv[1] *= fy;
-			uv[2] = uv[2] * fx + float(cell % cols) * fx;
-			uv[3] = uv[3] * fy + float(cell / cols) * fy;
+			uv[2] = uv[2] * fx + static_cast<float>(cell % cols) * fx;
+			uv[3] = uv[3] * fy + static_cast<float>(cell / cols) * fy;
 		}
 		if (t && t->atlas) {
 			// The rectangle of an atlas view. Linear filtering reads half a texel past what it is given, so the edge of the rectangle
 			// is half a texel in, which keeps the neighbouring tiles out; the nearest texel (flag 1024) has nothing to bleed.
 			float inset = ((t->flags & TEXTURE_POINT) || t->gutter > 0) ? 0.0f : 0.5f;
-			float aw = float(t->width);
-			float ah = float(t->height);
-			float w = float(t->atlas_rect.w) - 2.0f * inset;
-			float h = float(t->atlas_rect.h) - 2.0f * inset;
+			float aw = static_cast<float>(t->width);
+			float ah = static_cast<float>(t->height);
+			float w = static_cast<float>(t->atlas_rect.w) - 2.0f * inset;
+			float h = static_cast<float>(t->atlas_rect.h) - 2.0f * inset;
 			w = w < 0.0f ? 0.0f : w;
 			h = h < 0.0f ? 0.0f : h;
 			uv[0] *= w / aw;
 			uv[1] *= h / ah;
-			uv[2] = uv[2] * w / aw + (float(t->atlas_rect.x) + inset) / aw;
-			uv[3] = uv[3] * h / ah + (float(t->atlas_rect.y) + inset) / ah;
+			uv[2] = uv[2] * w / aw + (static_cast<float>(t->atlas_rect.x) + inset) / aw;
+			uv[3] = uv[3] * h / ah + (static_cast<float>(t->atlas_rect.y) + inset) / ah;
 		}
 	}
 
@@ -138,14 +138,14 @@ namespace blitzllvm::runtime::gfx {
 		} else if (cube && !sphere && t->cube) {
 			int32_t mode = t->cube_mode & 3;
 			texgen[0] = 2;
-			texgen[1] = (mode == 2 || mode == 3) ? float(mode) : 1.0f;
+			texgen[1] = (mode == 2 || mode == 3) ? static_cast<float>(mode) : 1.0f;
 			texgen[2] = (t->cube_mode & 4) ? 1.0f : 0.0f;
-			texgen[3] = 0.5f / float(t->width);
+			texgen[3] = 0.5f / static_cast<float>(t->width);
 		}
 	}
 
 	void free_image(image_entry& e) {
-		buffer_objects_image_freed(int32_t(&e - image_table.data) + 1); // A modern program that still holds one of its buffers gets an error.
+		buffer_objects_image_freed(static_cast<int32_t>(&e - image_table.data) + 1); // A modern program that still holds one of its buffers gets an error.
 		if (e.pending) {
 			async_discard(e.pending);
 			e.pending = nullptr;
@@ -163,8 +163,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void free_texture(texture_entry& t) {
-		buffer_objects_texture_freed(int32_t(&t - texture_table.data) + 1);
-		camera_buffers_forget(int32_t(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
+		buffer_objects_texture_freed(static_cast<int32_t>(&t - texture_table.data) + 1);
+		camera_buffers_forget(static_cast<int32_t>(&t - texture_table.data) + 1); // The slot can be used by a new texture, which the cameras must not draw to.
 		if (t.pending) {
 			async_discard(t.pending);
 			t.pending = nullptr;
@@ -206,26 +206,26 @@ namespace blitzllvm::runtime::gfx {
 	static void make_cube(texture_entry& entry, const uint8_t* strip, int32_t strip_width) {
 		int32_t w = entry.width;
 		int32_t h = entry.height;
-		uint8_t* face_pixels = static_cast<uint8_t*>(bb_calloc(size_t(w) * size_t(h), 4));
+		uint8_t* face_pixels = static_cast<uint8_t*>(bb_calloc(static_cast<size_t>(w) * static_cast<size_t>(h), 4));
 		entry.cube = new cube_data();
 		for (uint32_t face = 0; face < 6; face++) {
 			for (int32_t y = 0; y < h; y++) {
 				for (int32_t x = 0; x < w; x++) {
-					uint8_t* px = face_pixels + (size_t(y) * size_t(w) + size_t(x)) * 4;
+					uint8_t* px = face_pixels + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
 					if (strip) {
-						memcpy(px, strip + (size_t(y) * size_t(strip_width) + size_t(face) * size_t(w) + size_t(x)) * 4, 4);
+						memcpy(px, strip + (static_cast<size_t>(y) * static_cast<size_t>(strip_width) + static_cast<size_t>(face) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4, 4);
 					} else {
 						px[0] = px[1] = px[2] = 0;
 						px[3] = 255;
 					}
 				}
 			}
-			create_pixel_image(entry.cube->faces[face], uint32_t(w), uint32_t(h), face_pixels);
+			create_pixel_image(entry.cube->faces[face], static_cast<uint32_t>(w), static_cast<uint32_t>(h), face_pixels);
 		}
 		bb_free(face_pixels);
-		uint8_t* blank = static_cast<uint8_t*>(bb_calloc(size_t(w) * 3 * size_t(h) * 2, 4));
+		uint8_t* blank = static_cast<uint8_t*>(bb_calloc(static_cast<size_t>(w) * 3 * static_cast<size_t>(h) * 2, 4));
 		entry.cube->sheet.array_sets = true;
-		upload_texture(entry.cube->sheet, entry.set, uint32_t(w * 3), uint32_t(h * 2), blank, g.sampler_clamp);
+		upload_texture(entry.cube->sheet, entry.set, static_cast<uint32_t>(w * 3), static_cast<uint32_t>(h * 2), blank, g.sampler_clamp);
 		bb_free(blank);
 		entry.image = entry.cube->faces[entry.cube->face];
 	}
@@ -250,7 +250,7 @@ namespace blitzllvm::runtime::gfx {
 			return 0.0f;
 		}
 		int32_t frame = reference >> blitzllvm::runtime::texture_frame_shift;
-		return float(frame >= int32_t(t->image.layers) ? int32_t(t->image.layers) - 1 : frame);
+		return static_cast<float>(frame >= static_cast<int32_t>(t->image.layers) ? static_cast<int32_t>(t->image.layers) - 1 : frame);
 	}
 
 	// Puts the frames of a texture that is a sheet into the layers of one image, each with its own mip levels, so that filtering and wrapping
@@ -266,14 +266,14 @@ namespace blitzllvm::runtime::gfx {
 		flush();
 		ensure_color_image(t.image, t.set);
 		uint8_t* sheet = read_pixels(t.image, 0, 0, t.width, t.height);
-		size_t row = size_t(t.frame_size.x) * 4;
-		size_t layer_bytes = row * size_t(t.frame_size.y);
+		size_t row = static_cast<size_t>(t.frame_size.x) * 4;
+		size_t layer_bytes = row * static_cast<size_t>(t.frame_size.y);
 		int32_t cols = t.width / t.frame_size.x;
-		std::vector<uint8_t> stack(layer_bytes * size_t(t.frames));
+		std::vector<uint8_t> stack(layer_bytes * static_cast<size_t>(t.frames));
 		for (int32_t frame = 0; frame < t.frames; frame++) {
 			int32_t cell = t.first_frame + frame;
 			for (int32_t y = 0; y < t.frame_size.y; y++) {
-				memcpy(stack.data() + layer_bytes * size_t(frame) + row * size_t(y), sheet + (size_t(cell / cols) * size_t(t.frame_size.y) + size_t(y)) * size_t(t.width) * 4 + size_t(cell % cols) * row, row);
+				memcpy(stack.data() + layer_bytes * static_cast<size_t>(frame) + row * static_cast<size_t>(y), sheet + (static_cast<size_t>(cell / cols) * static_cast<size_t>(t.frame_size.y) + static_cast<size_t>(y)) * static_cast<size_t>(t.width) * 4 + static_cast<size_t>(cell % cols) * row, row);
 			}
 		}
 		bb_free(sheet);
@@ -282,7 +282,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::binding_group set;
 		blitzllvm::runtime::rhi::sampler sampler = t.image.sampler;
 		fresh.array_sets = true;
-		upload_texture(fresh, set, uint32_t(t.frame_size.x), uint32_t(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, uint32_t(t.frames), false, t.image.coverage, t.image.premultiplied);
+		upload_texture(fresh, set, static_cast<uint32_t>(t.frame_size.x), static_cast<uint32_t>(t.frame_size.y), stack.data(), sampler, t.image.mips > 1, t.image.srgb, false, static_cast<uint32_t>(t.frames), false, t.image.coverage, t.image.premultiplied);
 		gpu_idle();
 		free_group(t.set);
 		destroy_image(t.image);
@@ -304,7 +304,7 @@ namespace blitzllvm::runtime::gfx {
 		w = t.width;
 		h = t.height;
 		if (layer) {
-			*layer = t.image.layers > 1 ? uint32_t(frame) : 0;
+			*layer = t.image.layers > 1 ? static_cast<uint32_t>(frame) : 0;
 		}
 		if ((t.frame_size.x > 0) && (t.frame_size.y > 0)) {
 			int32_t cols = t.width / t.frame_size.x;
@@ -349,7 +349,7 @@ namespace blitzllvm::runtime::gfx {
 			while (*end && (*end != '/') && (*end != '\\')) {
 				end++;
 			}
-			size_t size = size_t(end - part);
+			size_t size = static_cast<size_t>(end - part);
 			if ((size == 2) && (part[0] == '.') && (part[1] == '.')) {
 				// Back to the separator before the last part, but not past the start.
 				if (used > base) {
@@ -391,11 +391,11 @@ extern "C" {
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			if (!texture_table[i].used) {
 				texture_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		texture_table.push(entry);
-		return int32_t(texture_table.size);
+		return static_cast<int32_t>(texture_table.size);
 	}
 
 	// An empty texture of RGBA8 (CreateTexture), stored as sRGB for the format BB_FORMAT_RGBA8_SRGB.
@@ -412,14 +412,14 @@ extern "C" {
 			entry.frames = 1;
 			make_cube(entry, nullptr, 0);
 		} else if (active()) {
-			size_t pixel_count = size_t(width) * size_t(height) * size_t(frames);
+			size_t pixel_count = static_cast<size_t>(width) * static_cast<size_t>(height) * static_cast<size_t>(frames);
 			uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(pixel_count, 4));
 			for (size_t i = 0; i < pixel_count; i++) {
 				pixels[i * 4 + 3] = 255;
 			}
 			entry.image.array_sets = true;
 			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-			upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, srgb, false, uint32_t(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
+			upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, srgb, false, static_cast<uint32_t>(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
 			bb_free(pixels);
 		}
 		return store_texture(entry);
@@ -468,7 +468,7 @@ extern "C" {
 			const bool linear = (blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::d32f) & blitzllvm::runtime::rhi::format_linear) != 0;
 			entry.image.array_sets = true;
 			image_spill_scope spill(false, true);
-			create_depth_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
+			create_depth_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
 		}
 		return store_texture(entry);
 	}
@@ -483,7 +483,7 @@ extern "C" {
 		if (frames <= 0) {
 			bb_runtime_error("CreateTexture: Illegal number of texture frames.");
 		}
-		constexpr int32_t format_count = int32_t(sizeof(texture_ex_formats) / sizeof(texture_ex_formats[0]));
+		constexpr int32_t format_count = static_cast<int32_t>(sizeof(texture_ex_formats) / sizeof(texture_ex_formats[0]));
 		if ((format < 0) || (format >= format_count)) {
 			std::string message = "CreateTexture: unknown format " + std::to_string(format) + ". The formats are";
 			for (int32_t i = 0; i < format_count; i++) {
@@ -524,7 +524,7 @@ extern "C" {
 			const int32_t sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
 			entry.image.array_sets = true;
 			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
-			create_format_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, uint32_t(frames));
+			create_format_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, static_cast<uint32_t>(frames));
 		}
 		return store_texture(entry);
 	}
@@ -541,16 +541,16 @@ extern "C" {
 		if (active()) {
 			entry.image.array_sets = true;
 			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-			upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0);
+			upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0);
 		}
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			if (!texture_table[i].used) {
 				texture_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		texture_table.push(entry);
-		return int32_t(texture_table.size);
+		return static_cast<int32_t>(texture_table.size);
 	}
 
 	int32_t bb_filter_texture_flags(const char* file, int32_t flags) {
@@ -561,7 +561,7 @@ extern "C" {
 		char* lower = static_cast<char*>(bb_malloc(length + 1));
 		for (size_t i = 0; i <= length; i++) {
 			char c = file[i];
-			lower[i] = (c >= 'A' && c <= 'Z') ? char(c + 32) : c;
+			lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
 		}
 		for (uint32_t i = 0; i < texture_filters.size; i++) {
 			if (strstr(lower, texture_filters[i].match)) {
@@ -576,11 +576,11 @@ extern "C" {
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			if (!texture_table[i].used) {
 				texture_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		texture_table.push(entry);
-		return int32_t(texture_table.size);
+		return static_cast<int32_t>(texture_table.size);
 	}
 
 	extern "C++" {
@@ -599,7 +599,7 @@ extern "C" {
 				static bool uniform_alpha(SDL_Surface* rgba) {
 					const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
 					for (int32_t y = 0; y < rgba->h; y++) {
-						const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+						const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
 						for (int32_t x = 0; x < rgba->w; x++) {
 							if (row[x * 4 + 3] != first) {
 								return false;
@@ -618,9 +618,9 @@ extern "C" {
 					constexpr int32_t steps = 8;
 					const int32_t w = rgba->w;
 					const int32_t h = rgba->h;
-					const size_t count = size_t(w) * size_t(h);
+					const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
 					auto texel = [&](size_t i) {
-						return static_cast<uint8_t*>(rgba->pixels) + (i / size_t(w)) * size_t(rgba->pitch) + (i % size_t(w)) * 4;
+						return static_cast<uint8_t*>(rgba->pixels) + (i / static_cast<size_t>(w)) * static_cast<size_t>(rgba->pitch) + (i % static_cast<size_t>(w)) * 4;
 					};
 
 					// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
@@ -645,8 +645,8 @@ extern "C" {
 					std::vector<size_t> front;
 					std::vector<size_t> next;
 					auto queue = [&](size_t i, std::vector<size_t>& into) {
-						int32_t x = int32_t(i % size_t(w));
-						int32_t y = int32_t(i / size_t(w));
+						int32_t x = static_cast<int32_t>(i % static_cast<size_t>(w));
+						int32_t y = static_cast<int32_t>(i / static_cast<size_t>(w));
 						for (int32_t dy = -1; dy <= 1; dy++) {
 							for (int32_t dx = -1; dx <= 1; dx++) {
 								int32_t nx = x + dx;
@@ -654,7 +654,7 @@ extern "C" {
 								if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
 									continue;
 								}
-								size_t n = size_t(ny) * size_t(w) + size_t(nx);
+								size_t n = static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx);
 								if (!known[n]) {
 									known[n] = 2;
 									into.push_back(n);
@@ -672,18 +672,18 @@ extern "C" {
 						// Each texel of the front takes the average of its neighbours that were known before this step.
 						colors.assign(front.size() * 3, 0);
 						for (size_t f = 0; f < front.size(); f++) {
-							int32_t x = int32_t(front[f] % size_t(w));
-							int32_t y = int32_t(front[f] / size_t(w));
+							int32_t x = static_cast<int32_t>(front[f] % static_cast<size_t>(w));
+							int32_t y = static_cast<int32_t>(front[f] / static_cast<size_t>(w));
 							uint32_t c[3] = {};
 							uint32_t n = 0;
 							for (int32_t dy = -1; dy <= 1; dy++) {
 								for (int32_t dx = -1; dx <= 1; dx++) {
 									int32_t nx = x + dx;
 									int32_t ny = y + dy;
-									if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[size_t(ny) * size_t(w) + size_t(nx)] != 1)) {
+									if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx)] != 1)) {
 										continue;
 									}
-									const uint8_t* px = texel(size_t(ny) * size_t(w) + size_t(nx));
+									const uint8_t* px = texel(static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx));
 									c[0] += px[0];
 									c[1] += px[1];
 									c[2] += px[2];
@@ -691,7 +691,7 @@ extern "C" {
 								}
 							}
 							for (uint32_t k = 0; k < 3; k++) {
-								colors[f * 3 + size_t(k)] = uint8_t((c[k] + n / 2) / n);
+								colors[f * 3 + static_cast<size_t>(k)] = static_cast<uint8_t>((c[k] + n / 2) / n);
 							}
 						}
 						for (size_t f = 0; f < front.size(); f++) {
@@ -707,7 +707,7 @@ extern "C" {
 						}
 						front.swap(next);
 					}
-					const uint8_t average[3] = {uint8_t((sum[0] + drawn / 2) / drawn), uint8_t((sum[1] + drawn / 2) / drawn), uint8_t((sum[2] + drawn / 2) / drawn)};
+					const uint8_t average[3] = {static_cast<uint8_t>((sum[0] + drawn / 2) / drawn), static_cast<uint8_t>((sum[1] + drawn / 2) / drawn), static_cast<uint8_t>((sum[2] + drawn / 2) / drawn)};
 					for (size_t i = 0; i < count; i++) {
 						if (known[i] != 1) {
 							uint8_t* px = texel(i);
@@ -764,7 +764,7 @@ extern "C" {
 					// Pictures with a palette can have see-through colors, which only shows once they are converted.
 					if (!has_alpha) {
 						for (int32_t y = 0; y < rgba->h && !has_alpha; y++) {
-							const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+							const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
 							for (int32_t x = 0; x < rgba->w; x++) {
 								if (row[x * 4 + 3] != 255) {
 									has_alpha = true;
@@ -785,7 +785,7 @@ extern "C" {
 					}
 					bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
 					for (int32_t y = 0; y < rgba->h && !file_cut; y++) {
-						uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+						uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
 						for (int32_t x = 0; x < rgba->w; x++) {
 							uint8_t* px = row + x * 4;
 							if (!(flags & TEXTURE_ALPHA)) {
@@ -793,7 +793,7 @@ extern "C" {
 							} else if (flags & TEXTURE_MASKED) {
 								px[3] = (px[0] || px[1] || px[2]) ? 255 : 0; // Black is not there.
 							} else if (!has_alpha) {
-								px[3] = uint8_t((px[0] + px[1] + px[2]) / 3);
+								px[3] = static_cast<uint8_t>((px[0] + px[1] + px[2]) / 3);
 								if (whiten) {
 									px[0] = px[1] = px[2] = 255;
 								}
@@ -802,24 +802,24 @@ extern "C" {
 					}
 					out.rgba = rgba;
 					if (!(flags & (64 | 128))) {
-						sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, size_t(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
+						sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, static_cast<size_t>(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
 					}
 					if (wide) {
 						// The first level is the 16 bits of the file with what the flags make of its alpha, as for the 8 bit pixels above, which
 						// the decisions come from: a mask cuts where those are black, and a cut by the file's alpha takes the spread colors
 						// where it cuts. Every mip level is made here from the 16 bits, like the levels of masks (keep_coverage).
 						bool mips = (flags & TEXTURE_MIPMAPS) != 0;
-						uint32_t levels = mips ? mip_count(uint32_t(rgba->w), uint32_t(rgba->h)) : 1;
+						uint32_t levels = mips ? mip_count(static_cast<uint32_t>(rgba->w), static_cast<uint32_t>(rgba->h)) : 1;
 						size_t total = 0;
 						for (uint32_t level = 0; level < levels; level++) {
-							total += size_t((rgba->w >> level) ? (rgba->w >> level) : 1) * size_t((rgba->h >> level) ? (rgba->h >> level) : 1);
+							total += static_cast<size_t>((rgba->w >> level) ? (rgba->w >> level) : 1) * static_cast<size_t>((rgba->h >> level) ? (rgba->h >> level) : 1);
 						}
 						out.wide = static_cast<uint16_t*>(bb_malloc(total * 8));
 						if (out.wide) {
 							for (int32_t y = 0; y < rgba->h; y++) {
-								const uint16_t* from = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + size_t(y) * size_t(wide->pitch));
-								const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
-								uint16_t* to = out.wide + size_t(y) * size_t(rgba->w) * 4;
+								const uint16_t* from = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + static_cast<size_t>(y) * static_cast<size_t>(wide->pitch));
+								const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
+								uint16_t* to = out.wide + static_cast<size_t>(y) * static_cast<size_t>(rgba->w) * 4;
 								for (int32_t x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
 									uint16_t r = from[0];
 									uint16_t g = from[1];
@@ -827,14 +827,14 @@ extern "C" {
 									uint16_t a = from[3];
 									if (file_cut) {
 										if (eight[3] <= 128) { // Cut: the color that spread_colors gave it.
-											r = uint16_t(eight[0] * 257), g = uint16_t(eight[1] * 257), b = uint16_t(eight[2] * 257);
+											r = static_cast<uint16_t>(eight[0] * 257), g = static_cast<uint16_t>(eight[1] * 257), b = static_cast<uint16_t>(eight[2] * 257);
 										}
 									} else if (!(flags & TEXTURE_ALPHA)) {
 										a = 65535;
 									} else if (flags & TEXTURE_MASKED) {
 										a = eight[3] ? 65535 : 0;
 									} else if (!has_alpha) {
-										a = uint16_t((uint32_t(r) + g + b) / 3);
+										a = static_cast<uint16_t>((static_cast<uint32_t>(r) + g + b) / 3);
 										if (whiten) {
 											r = g = b = 65535;
 										}
@@ -843,7 +843,7 @@ extern "C" {
 								}
 							}
 							const uint16_t* current = out.wide;
-							uint16_t* next = out.wide + size_t(rgba->w) * size_t(rgba->h) * 4;
+							uint16_t* next = out.wide + static_cast<size_t>(rgba->w) * static_cast<size_t>(rgba->h) * 4;
 							int32_t w = rgba->w;
 							int32_t h = rgba->h;
 							for (uint32_t level = 1; level < levels; level++) {
@@ -859,15 +859,15 @@ extern "C" {
 													int32_t sy = y * 2 + dy;
 													sx = sx < w ? sx : w - 1;
 													sy = sy < h ? sy : h - 1;
-													sum += current[(size_t(sy) * size_t(w) + size_t(sx)) * 4 + size_t(k)];
+													sum += current[(static_cast<size_t>(sy) * static_cast<size_t>(w) + static_cast<size_t>(sx)) * 4 + static_cast<size_t>(k)];
 												}
 											}
-											next[(size_t(y) * size_t(nw) + size_t(x)) * 4 + size_t(k)] = uint16_t((sum + 2) / 4);
+											next[(static_cast<size_t>(y) * static_cast<size_t>(nw) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(k)] = static_cast<uint16_t>((sum + 2) / 4);
 										}
 									}
 								}
 								current = next;
-								next += size_t(nw) * size_t(nh) * 4;
+								next += static_cast<size_t>(nw) * static_cast<size_t>(nh) * 4;
 								w = nw;
 								h = nh;
 							}
@@ -902,7 +902,7 @@ extern "C" {
 							return;
 						}
 						bb_unmap_file(&file);
-						ok = prepare_texture(source, flags, true, block_ok[int32_t(source.block)], wide_ok, out);
+						ok = prepare_texture(source, flags, true, block_ok[static_cast<int32_t>(source.block)], wide_ok, out);
 						free_picture(source);
 					}
 				};
@@ -926,7 +926,7 @@ extern "C" {
 						bool wide = p.wide != nullptr;
 						entry.image.array_sets = true;
 						image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-						upload_texture(entry.image, entry.set, uint32_t(p.rgba->w), uint32_t(p.rgba->h), wide ? reinterpret_cast<const uint8_t*>(p.wide) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, wide, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
+						upload_texture(entry.image, entry.set, static_cast<uint32_t>(p.rgba->w), static_cast<uint32_t>(p.rgba->h), wide ? reinterpret_cast<const uint8_t*>(p.wide) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, wide, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
 						SDL_DestroySurface(p.rgba);
 						p.rgba = nullptr;
 						bb_free(p.wide);
@@ -971,7 +971,7 @@ extern "C" {
 					free_picture(source);
 					int32_t w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
 					int32_t h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
-					if ((uint32_t(w) != recipe.width) || (uint32_t(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
+					if ((static_cast<uint32_t>(w) != recipe.width) || (static_cast<uint32_t>(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
 						problem = "the picture in the file has another size or format now";
 					} else if (prepared.compressed) {
 						recipe.data.assign(prepared.source.blocks, prepared.source.blocks + prepared.source.size);
@@ -979,16 +979,16 @@ extern "C" {
 						uint32_t levels = recipe.mipmaps ? mip_count(recipe.width, recipe.height) : 1;
 						size_t total = 0;
 						for (uint32_t level = 0; level < levels; level++) {
-							total += size_t((recipe.width >> level) ? (recipe.width >> level) : 1) * size_t((recipe.height >> level) ? (recipe.height >> level) : 1);
+							total += static_cast<size_t>((recipe.width >> level) ? (recipe.width >> level) : 1) * static_cast<size_t>((recipe.height >> level) ? (recipe.height >> level) : 1);
 						}
 						recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.wide), reinterpret_cast<uint8_t*>(prepared.wide) + total * 8);
 					} else {
-						recipe.data.resize(size_t(w) * size_t(h) * 4);
+						recipe.data.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
 						for (int32_t y = 0; y < h; y++) {
-							memcpy(recipe.data.data() + size_t(y) * size_t(w) * 4, static_cast<const uint8_t*>(prepared.rgba->pixels) + size_t(y) * size_t(prepared.rgba->pitch), size_t(w) * 4);
+							memcpy(recipe.data.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 4, static_cast<const uint8_t*>(prepared.rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(prepared.rgba->pitch), static_cast<size_t>(w) * 4);
 						}
 					}
-					if (!problem && ((uint64_t(info.size) != recipe.file_size) || (int64_t(info.modify_time) != recipe.file_time))) {
+					if (!problem && ((static_cast<uint64_t>(info.size) != recipe.file_size) || (static_cast<int64_t>(info.modify_time) != recipe.file_time))) {
 						fprintf(stderr, "warning: the file '%s' was changed since it was loaded, the texture has the picture that is in it now.\n", recipe.file.c_str());
 					}
 					if (prepared.compressed) {
@@ -1005,7 +1005,7 @@ extern "C" {
 					recipe.block = block_format::none;
 					recipe.wide = false;
 					recipe.from_file = false;
-					recipe.data.resize(size_t(recipe.width) * size_t(recipe.height) * 4);
+					recipe.data.resize(static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
 					for (size_t i = 0; i < recipe.data.size(); i += 4) {
 						recipe.data[i] = recipe.data[i + 2] = recipe.data[i + 3] = 255;
 						recipe.data[i + 1] = 0;
@@ -1031,15 +1031,15 @@ extern "C" {
 			// 1 once the texture is decoded and on the GPU, which this does not wait for but does finish if the decoding is done.
 			bool texture_is_ready(int32_t reference) {
 				int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
-				if ((handle < 1) || (uint32_t(handle) > texture_table.size) || !texture_table[uint32_t(handle) - 1].used) {
+				if ((handle < 1) || (static_cast<uint32_t>(handle) > texture_table.size) || !texture_table[static_cast<uint32_t>(handle) - 1].used) {
 					return false;
 				}
-				texture_entry* t = &texture_table[uint32_t(handle) - 1];
+				texture_entry* t = &texture_table[static_cast<uint32_t>(handle) - 1];
 				if (t->alias) {
-					t = &texture_table[uint32_t(t->alias) - 1];
+					t = &texture_table[static_cast<uint32_t>(t->alias) - 1];
 				}
 				if (t->atlas) {
-					t = &texture_table[uint32_t(t->atlas) - 1]; // A view is ready when its atlas is.
+					t = &texture_table[static_cast<uint32_t>(t->atlas) - 1]; // A view is ready when its atlas is.
 				}
 				if (t->pending) {
 					if (!async_finished(t->pending)) {
@@ -1061,8 +1061,8 @@ extern "C" {
 				return false;
 			}
 			// The frames of a texture that is not a sheet of cells are layers (CreateTexture with frames), as on the GPU.
-			uint32_t layers = ((t.frame_size.x > 0) && (t.frame_size.y > 0)) ? 1u : uint32_t(t.frames > 1 ? t.frames : 1);
-			size_t count = size_t(t.width) * size_t(t.height) * layers;
+			uint32_t layers = ((t.frame_size.x > 0) && (t.frame_size.y > 0)) ? 1u : static_cast<uint32_t>(t.frames > 1 ? t.frames : 1);
+			size_t count = static_cast<size_t>(t.width) * static_cast<size_t>(t.height) * layers;
 			uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(count, 4));
 			bool loaded = false;
 			if (t.file && (layers == 1)) {
@@ -1074,7 +1074,7 @@ extern "C" {
 						SDL_Surface* rgba = prepared.rgba;
 						if ((rgba->w == t.width) && (rgba->h == t.height)) {
 							for (int32_t y = 0; y < rgba->h; y++) {
-								memcpy(pixels + size_t(y) * size_t(t.width) * 4, static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch), size_t(t.width) * 4);
+								memcpy(pixels + static_cast<size_t>(y) * static_cast<size_t>(t.width) * 4, static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch), static_cast<size_t>(t.width) * 4);
 							}
 							loaded = true;
 						}
@@ -1090,8 +1090,8 @@ extern "C" {
 				}
 			}
 			t.image.cpu = pixels;
-			t.image.width = uint32_t(t.width);
-			t.image.height = uint32_t(t.height);
+			t.image.width = static_cast<uint32_t>(t.width);
+			t.image.height = static_cast<uint32_t>(t.height);
 			t.image.layers = layers;
 			t.image.format = blitzllvm::runtime::rhi::format::rgba8;
 			return true;
@@ -1198,7 +1198,7 @@ extern "C" {
 	// 1 while a texture is still being loaded, 0 if it is done or does not exist (for EntityReady, which does not wait for textures that are gone).
 	int32_t bb_texture_loading(int32_t handle) {
 		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
-		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
+		if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
 			return 0;
 		}
 		return texture_is_ready(handle) ? 0 : 1;
@@ -1216,20 +1216,20 @@ extern "C" {
 	// A new handle for the texture of this one. Both have the same pixels, scale and blend, and each is freed on its own.
 	int32_t bb_texture_alias(int32_t handle) {
 		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
-		if ((index < 1) || (uint32_t(index) > texture_table.size) || !texture_table[uint32_t(index) - 1].used) {
+		if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
 			return 0;
 		}
 		texture_entry entry;
 		entry.used = true;
-		entry.alias = texture_table[uint32_t(index) - 1].alias ? texture_table[uint32_t(index) - 1].alias : index;
+		entry.alias = texture_table[static_cast<uint32_t>(index) - 1].alias ? texture_table[static_cast<uint32_t>(index) - 1].alias : index;
 		for (uint32_t i = 0; i < texture_table.size; i++) {
 			if (!texture_table[i].used) {
 				texture_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		texture_table.push(entry);
-		return int32_t(texture_table.size);
+		return static_cast<int32_t>(texture_table.size);
 	}
 
 	// FreeTexture while entities or brushes still use the texture only takes the handle away, what uses it keeps it until it
@@ -1240,12 +1240,12 @@ extern "C" {
 			changed = false;
 			for (uint32_t i = 0; i < texture_table.size; i++) {
 				texture_entry& t = texture_table[i];
-				if (!t.used || !t.freed || bb_texture_in_use(int32_t(i) + 1)) {
+				if (!t.used || !t.freed || bb_texture_in_use(static_cast<int32_t>(i) + 1)) {
 					continue;
 				}
 				bool shared = false;
 				for (uint32_t k = 0; k < texture_table.size; k++) {
-					shared |= texture_table[k].used && ((texture_table[k].alias == int32_t(i) + 1) || (texture_table[k].atlas == int32_t(i) + 1));
+					shared |= texture_table[k].used && ((texture_table[k].alias == static_cast<int32_t>(i) + 1) || (texture_table[k].atlas == static_cast<int32_t>(i) + 1));
 				}
 				if (!shared) {
 					free_texture(t);
@@ -1265,9 +1265,9 @@ extern "C" {
 			BB_DEBUG_HANDLE_MISSING("FreeTexture", "texture", handle);
 			return;
 		}
-		texture_entry& t = texture_table[uint32_t(handle & blitzllvm::runtime::texture_handle_mask) - 1];
+		texture_entry& t = texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1];
 		t.freed = true;
-		buffer_objects_texture_freed(int32_t(handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
+		buffer_objects_texture_freed((handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
 		bb_collect_textures();
 	}
 
@@ -1277,7 +1277,7 @@ extern "C" {
 		if (level == 0) {
 			return size;
 		}
-		if ((level < 0) || (uint32_t(level) >= texture_level_count(t)) || t.atlas || (t.frame_size.x > 0)) {
+		if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(t)) || t.atlas || (t.frame_size.x > 0)) {
 			return 0;
 		}
 		return (size >> level) > 0 ? (size >> level) : 1;
@@ -1355,7 +1355,7 @@ extern "C" {
 		int32_t handle = bb_load_texture(file, flags | TEXTURE_CLAMP_U | TEXTURE_CLAMP_V);
 		if (handle) {
 			texture_of(handle)->is_atlas = true;
-			texture_table[uint32_t(handle & blitzllvm::runtime::texture_handle_mask) - 1].gutter = gutter;
+			texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1].gutter = gutter;
 		}
 		return handle;
 	}
@@ -1476,7 +1476,7 @@ extern "C" {
 		char* lower = static_cast<char*>(bb_malloc(length + 1));
 		for (size_t i = 0; i <= length; i++) {
 			char c = text[i];
-			lower[i] = (c >= 'A' && c <= 'Z') ? char(c + 32) : c;
+			lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
 		}
 		texture_filters.push({lower, flags});
 	}
@@ -1509,12 +1509,12 @@ extern "C" {
 ////////////////////////////////////////////////////////////////////////////////
 namespace blitzllvm::runtime::gfx::textures {
 	static sampler_entry* need_sampler(int32_t handle, const char* what) {
-		if ((handle < 1) || (uint32_t(handle) > sampler_table.size) || !sampler_table[uint32_t(handle) - 1].used) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > sampler_table.size) || !sampler_table[static_cast<uint32_t>(handle) - 1].used) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the sampler does not exist.", what);
 			bb_runtime_error(message);
 		}
-		return &sampler_table[uint32_t(handle) - 1];
+		return &sampler_table[static_cast<uint32_t>(handle) - 1];
 	}
 
 	// The sampler of a sampler, made when it is needed (the cache gives the same one for the same settings).
@@ -1524,7 +1524,7 @@ namespace blitzllvm::runtime::gfx::textures {
 
 	// Every texture that is read through this sampler uses the new settings.
 	static void apply_sampler(int32_t handle) {
-		sampler_entry& s = sampler_table[uint32_t(handle) - 1];
+		sampler_entry& s = sampler_table[static_cast<uint32_t>(handle) - 1];
 		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
@@ -1555,11 +1555,11 @@ extern "C" {
 		for (uint32_t i = 0; i < sampler_table.size; i++) {
 			if (!sampler_table[i].used) {
 				sampler_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		sampler_table.push(entry);
-		return int32_t(sampler_table.size);
+		return static_cast<int32_t>(sampler_table.size);
 	}
 
 	// Textures that use the sampler go back to the one that their flags pick.
@@ -1574,7 +1574,7 @@ extern "C" {
 				}
 			}
 		}
-		sampler_table[uint32_t(handle) - 1] = sampler_entry();
+		sampler_table[static_cast<uint32_t>(handle) - 1] = sampler_entry();
 	}
 
 	void bb_set_sampler_filter_min(int32_t handle, int32_t mode) {
@@ -1649,7 +1649,7 @@ extern "C" {
 		}
 		t->sampler = handle;
 		if (blitzllvm::runtime::rhi::has_device() && t->set) {
-			set_descriptor_sampler(t->image, t->set, handle ? sampler_vk(sampler_table[uint32_t(handle) - 1]) : texture_sampler(t->flags));
+			set_descriptor_sampler(t->image, t->set, handle ? sampler_vk(sampler_table[static_cast<uint32_t>(handle) - 1]) : texture_sampler(t->flags));
 		}
 	}
 
@@ -1784,7 +1784,7 @@ namespace blitzllvm::runtime::gfx {
 			texture_entry& t = texture_table[i];
 			// Atlas views and cube map faces hold copies of the handles of another image.
 			if (t.used && !t.atlas && !t.is_atlas && !t.cube && !t.pending && t.set && !t.alias && movable(t.image)) {
-				owners[t.image.allocation] = {&t.image, &t.set, t.sampler ? sampler_vk(sampler_table[uint32_t(t.sampler) - 1]) : texture_sampler(t.flags)};
+				owners[t.image.allocation] = {&t.image, &t.set, t.sampler ? sampler_vk(sampler_table[static_cast<uint32_t>(t.sampler) - 1]) : texture_sampler(t.flags)};
 			}
 		}
 		for (uint32_t i = 0; i < image_table.size; i++) {
@@ -1823,7 +1823,7 @@ namespace blitzllvm::runtime::gfx {
 	// Moves textures that may use system memory to it: their images are made again there from their recipes, and the set that samples them is written again.
 	bool textures_evict(uint64_t needed) {
 		auto size_of = [](texture_entry const & t) {
-			return uint64_t(t.image.width) * t.image.height * 4 * t.image.layers;
+			return static_cast<uint64_t>(t.image.width) * t.image.height * 4 * t.image.layers;
 		};
 		// A texture that the GPU drew to holds more than its recipe (gpu_written): made again from it, the drawing would be gone (#1022).
 		auto movable = [](texture_entry const & t) {
@@ -1871,7 +1871,7 @@ namespace blitzllvm::runtime::gfx {
 				wait_gpu();
 				synced = true;
 			}
-			blitzllvm::runtime::rhi::sampler chosen = best->sampler ? sampler_vk(sampler_table[uint32_t(best->sampler) - 1]) : texture_sampler(best->flags);
+			blitzllvm::runtime::rhi::sampler chosen = best->sampler ? sampler_vk(sampler_table[static_cast<uint32_t>(best->sampler) - 1]) : texture_sampler(best->flags);
 			freed += size_of(*best);
 			release_image(best->image);
 			{
@@ -1902,7 +1902,7 @@ namespace blitzllvm::runtime::gfx {
 			if (!t.used || t.atlas) {
 				continue;
 			}
-			blitzllvm::runtime::rhi::sampler chosen = t.sampler ? sampler_vk(sampler_table[uint32_t(t.sampler) - 1]) : texture_sampler(t.flags);
+			blitzllvm::runtime::rhi::sampler chosen = t.sampler ? sampler_vk(sampler_table[static_cast<uint32_t>(t.sampler) - 1]) : texture_sampler(t.flags);
 			if (t.cube) {
 				for (gpu_image& face : t.cube->faces) {
 					rebuild_image(face);
@@ -1922,7 +1922,7 @@ namespace blitzllvm::runtime::gfx {
 			if (!t.used || !t.atlas) {
 				continue;
 			}
-			texture_entry& a = texture_table[uint32_t(t.atlas) - 1];
+			texture_entry& a = texture_table[static_cast<uint32_t>(t.atlas) - 1];
 			if (a.used && a.image.recipe) {
 				t.image = a.image;
 				describe(t.image, t.set, view_sampler(t));

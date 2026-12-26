@@ -81,7 +81,7 @@ extern "C" {
 
 	static int32_t equals_ignoring_case(const char* a, const char* b) {
 		for (; *a && *b; a++, b++) {
-			if (tolower((uint8_t)*a) != tolower((uint8_t)*b)) {
+			if (tolower(static_cast<uint8_t>(*a)) != tolower(static_cast<uint8_t>(*b))) {
 				return 0;
 			}
 		}
@@ -117,6 +117,6 @@ extern "C" {
 		}
 		char* end;
 		int64_t number = strtoll(value, &end, 0);
-		return (end != value) ? (int32_t)number : fallback;
+		return (end != value) ? static_cast<int32_t>(number) : fallback;
 	}
 }

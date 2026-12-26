@@ -142,7 +142,7 @@ namespace blitzllvm::runtime::gfx {
 		if (!known) {
 			known = true;
 			for (int32_t i = 0; i < 7; i++) {
-				ok[i] = compressed_supported(block_format(i));
+				ok[i] = compressed_supported(static_cast<block_format>(i));
 			}
 		}
 		return ok;

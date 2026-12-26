@@ -82,7 +82,7 @@ namespace blitzllvm::runtime::collision {
 		vertex3d const & a = surf.vertices[surf.indices[i]];
 		vertex3d const & b = surf.vertices[surf.indices[i + 1]];
 		vertex3d const & c = surf.vertices[surf.indices[i + 2]];
-		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), int32_t(s) + 1, int32_t(i / 3)};
+		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), static_cast<int32_t>(s) + 1, static_cast<int32_t>(i / 3)};
 	}
 
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
@@ -97,10 +97,10 @@ namespace blitzllvm::runtime::collision {
 				local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 			}
 			int32_t n = e.look.terrain->size;
-			int32_t x0 = int32_t(floorf(local.lo.x)) - 1;
-			int32_t x1 = int32_t(ceilf(local.hi.x)) + 1;
-			int32_t z0 = int32_t(floorf(local.lo.z)) - 1;
-			int32_t z1 = int32_t(ceilf(local.hi.z)) + 1;
+			int32_t x0 = static_cast<int32_t>(floorf(local.lo.x)) - 1;
+			int32_t x1 = static_cast<int32_t>(ceilf(local.hi.x)) + 1;
+			int32_t z0 = static_cast<int32_t>(floorf(local.lo.z)) - 1;
+			int32_t z1 = static_cast<int32_t>(ceilf(local.hi.z)) + 1;
 			x0 = x0 < 0 ? 0 : x0;
 			z0 = z0 < 0 ? 0 : z0;
 			x1 = x1 > n - 1 ? n - 1 : x1;
@@ -108,10 +108,10 @@ namespace blitzllvm::runtime::collision {
 			const float* h = e.look.terrain->heights;
 			for (int32_t z = z0; z <= z1; z++) {
 				for (int32_t x = x0; x <= x1; x++) {
-					vector3 p00 = transform_point(m, {float(x), h[z * (n + 1) + x], float(z)});
-					vector3 p10 = transform_point(m, {float(x + 1), h[z * (n + 1) + x + 1], float(z)});
-					vector3 p01 = transform_point(m, {float(x), h[(z + 1) * (n + 1) + x], float(z + 1)});
-					vector3 p11 = transform_point(m, {float(x + 1), h[(z + 1) * (n + 1) + x + 1], float(z + 1)});
+					vector3 p00 = transform_point(m, {static_cast<float>(x), h[z * (n + 1) + x], static_cast<float>(z)});
+					vector3 p10 = transform_point(m, {static_cast<float>(x + 1), h[z * (n + 1) + x + 1], static_cast<float>(z)});
+					vector3 p01 = transform_point(m, {static_cast<float>(x), h[(z + 1) * (n + 1) + x], static_cast<float>(z + 1)});
+					vector3 p11 = transform_point(m, {static_cast<float>(x + 1), h[(z + 1) * (n + 1) + x + 1], static_cast<float>(z + 1)});
 					// The same triangles as the mesh (update_terrain), in the same order, wound clockwise seen from above.
 					if (terrain_cell_splits_main(x, z)) {
 						visit(triangle{p00, p11, p10, 0, (z * n + x) * 2});

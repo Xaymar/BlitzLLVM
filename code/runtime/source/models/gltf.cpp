@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::models {
 				std::lock_guard<std::mutex> lock(open_files_lock);
 				open_files.emplace(file.data, file);
 			}
-			*size = cgltf_size(file.size);
+			*size = static_cast<cgltf_size>(file.size);
 			*data = const_cast<uint8_t*>(file.data); // cgltf does not write to them.
 			return cgltf_result_success;
 		}
@@ -203,9 +203,9 @@ namespace blitzllvm::runtime::models {
 			if (!a || !a->count || (a->count > 100000000)) {
 				return false;
 			}
-			comps = int32_t(cgltf_num_components(a->type));
-			count = uint32_t(a->count);
-			out.resize(size_t(count) * size_t(comps));
+			comps = static_cast<int32_t>(cgltf_num_components(a->type));
+			count = static_cast<uint32_t>(a->count);
+			out.resize(static_cast<size_t>(count) * static_cast<size_t>(comps));
 			return cgltf_accessor_unpack_floats(a, out.data(), out.size()) == out.size();
 		}
 
@@ -376,14 +376,14 @@ namespace blitzllvm::runtime::models {
 					return false;
 				}
 				out.texture = view.texture;
-				out.coord = int32_t(view.texcoord);
+				out.coord = static_cast<int32_t>(view.texcoord);
 				if (view.has_transform) {
 					out.transform = true;
 					memcpy(out.offset.data(), view.transform.offset, sizeof(out.offset));
 					memcpy(out.scale.data(), view.transform.scale, sizeof(out.scale));
 					out.rotation = view.transform.rotation;
 					if (view.transform.has_texcoord) {
-						out.coord = int32_t(view.transform.texcoord);
+						out.coord = static_cast<int32_t>(view.transform.texcoord);
 					}
 				}
 				return true;
@@ -395,7 +395,7 @@ namespace blitzllvm::runtime::models {
 				if (!image) {
 					return -1;
 				}
-				int32_t number = int32_t(image - d->images);
+				int32_t number = static_cast<int32_t>(image - d->images);
 				if (texture->sampler) {
 					if (texture->sampler->wrap_s == 33071)
 						flags |= 16;
@@ -416,7 +416,7 @@ namespace blitzllvm::runtime::models {
 				info.flags = flags;
 				info.blend = blend;
 				m.textures.push(info);
-				int32_t index = int32_t(m.textures.size) - 1;
+				int32_t index = static_cast<int32_t>(m.textures.size) - 1;
 				texture_cache[key] = index;
 				return index;
 			}
@@ -480,7 +480,7 @@ namespace blitzllvm::runtime::models {
 
 			// The brush of a material, for primitives with or without vertex colors.
 			int32_t brush_of(const cgltf_material* material, bool colored) {
-				material_data* data = material ? &materials[size_t(material - d->materials)] : &fallback;
+				material_data* data = material ? &materials[static_cast<size_t>(material - d->materials)] : &fallback;
 				int32_t& slot = data->made[colored ? 1 : 0];
 				if (slot < 0) {
 					brush_info b = data->brush;
@@ -488,7 +488,7 @@ namespace blitzllvm::runtime::models {
 						b.fx |= 2;
 					}
 					m.brushes.push(b);
-					slot = int32_t(m.brushes.size) - 1;
+					slot = static_cast<int32_t>(m.brushes.size) - 1;
 				}
 				return slot;
 			}
@@ -526,7 +526,7 @@ namespace blitzllvm::runtime::models {
 						std::vector<vector3>& into = point ? n.morph_position[t] : n.morph_normal[t];
 						into.resize(n.vertices.size, vector3{0, 0, 0});
 						for (uint32_t v = 0; v < count; v++) {
-							into[base + v] = {-values[size_t(v) * 3], values[size_t(v) * 3 + 1], values[size_t(v) * 3 + 2]};
+							into[base + v] = {-values[static_cast<size_t>(v) * 3], values[static_cast<size_t>(v) * 3 + 1], values[static_cast<size_t>(v) * 3 + 2]};
 						}
 					}
 				}
@@ -608,7 +608,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				for (int32_t s = 0; s < 2; s++) {
-					if ((weights[s].size() != size_t(count) * 4) || (joints[s].size() != size_t(count) * 4)) {
+					if ((weights[s].size() != static_cast<size_t>(count) * 4) || (joints[s].size() != static_cast<size_t>(count) * 4)) {
 						weights[s].clear();
 						joints[s].clear();
 					}
@@ -616,10 +616,10 @@ namespace blitzllvm::runtime::models {
 
 				// The corners of the triangles.
 				std::vector<uint32_t> order;
-				uint32_t total = prim.indices ? uint32_t(prim.indices->count) : count;
+				uint32_t total = prim.indices ? static_cast<uint32_t>(prim.indices->count) : count;
 				order.reserve(total);
 				for (uint32_t i = 0; i < total; i++) {
-					order.push_back(prim.indices ? uint32_t(cgltf_accessor_read_index(prim.indices, i)) : i);
+					order.push_back(prim.indices ? static_cast<uint32_t>(cgltf_accessor_read_index(prim.indices, i)) : i);
 				}
 				std::vector<uint32_t> corners;
 				// Lines become pairs of ends (a surface of lines, like AddLine): strips and loops are made into one pair per segment.
@@ -684,12 +684,12 @@ namespace blitzllvm::runtime::models {
 
 				// Normals that the file does not have: each vertex gets those of its faces together. Lines have no faces: theirs point up.
 				if (!has_normal && lines) {
-					normal.assign(size_t(count) * 3, 0.0f);
+					normal.assign(static_cast<size_t>(count) * 3, 0.0f);
 					for (uint32_t v = 0; v < count; v++) {
-						normal[size_t(v) * 3 + 1] = 1.0f;
+						normal[static_cast<size_t>(v) * 3 + 1] = 1.0f;
 					}
 				} else if (!has_normal) {
-					normal.assign(size_t(count) * 3, 0.0f);
+					normal.assign(static_cast<size_t>(count) * 3, 0.0f);
 					for (size_t i = 0; i < kept.size(); i += 3) {
 						const float* p0 = &position[kept[i] * 3];
 						const float* p1 = &position[kept[i + 1] * 3];
@@ -697,12 +697,12 @@ namespace blitzllvm::runtime::models {
 						vector3 f = cross(vector3::from(p1) - vector3::from(p0), vector3::from(p2) - vector3::from(p0));
 						for (uint32_t k = 0; k < 3; k++) {
 							for (uint32_t c = 0; c < 3; c++) {
-								normal[kept[i + size_t(k)] * 3 + size_t(c)] += f[c];
+								normal[kept[i + static_cast<size_t>(k)] * 3 + static_cast<size_t>(c)] += f[c];
 							}
 						}
 					}
 					for (uint32_t v = 0; v < count; v++) {
-						float* nv = &normal[size_t(v) * 3];
+						float* nv = &normal[static_cast<size_t>(v) * 3];
 						float len = sqrtf(nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]);
 						if (len > 1e-20f) {
 							nv[0] /= len;
@@ -712,7 +712,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 
-				material_data& data = prim.material ? materials[size_t(prim.material - d->materials)] : fallback;
+				material_data& data = prim.material ? materials[static_cast<size_t>(prim.material - d->materials)] : fallback;
 				// Which set of coordinates the picture of the material uses, and the other one for the second.
 				int32_t first_set = (data.base.texture) ? data.base.coord : 0;
 				auto set_of = [&](int32_t set) -> std::vector<float>* {
@@ -730,19 +730,19 @@ namespace blitzllvm::runtime::models {
 				n.vertices.reserve(base + count);
 				for (uint32_t v = 0; v < count; v++) {
 					vertex_info out;
-					out.pos[0] = -position[size_t(v) * 3];
-					out.pos[1] = position[size_t(v) * 3 + 1];
-					out.pos[2] = position[size_t(v) * 3 + 2];
-					out.normal[0] = -normal[size_t(v) * 3];
-					out.normal[1] = normal[size_t(v) * 3 + 1];
-					out.normal[2] = normal[size_t(v) * 3 + 2];
+					out.pos[0] = -position[static_cast<size_t>(v) * 3];
+					out.pos[1] = position[static_cast<size_t>(v) * 3 + 1];
+					out.pos[2] = position[static_cast<size_t>(v) * 3 + 2];
+					out.normal[0] = -normal[static_cast<size_t>(v) * 3];
+					out.normal[1] = normal[static_cast<size_t>(v) * 3 + 1];
+					out.normal[2] = normal[static_cast<size_t>(v) * 3 + 2];
 					if (has_color) {
 						for (int32_t c = 0; c < c_color; c++)
-							out.color[size_t(c)] = color[size_t(v) * size_t(c_color) + size_t(c)];
+							out.color[static_cast<size_t>(c)] = color[static_cast<size_t>(v) * static_cast<size_t>(c_color) + static_cast<size_t>(c)];
 					}
 					if (primary) {
-						float u = (*primary)[size_t(v) * 2];
-						float w = (*primary)[size_t(v) * 2 + 1];
+						float u = (*primary)[static_cast<size_t>(v) * 2];
+						float w = (*primary)[static_cast<size_t>(v) * 2 + 1];
 						out.uv2[0] = u;
 						out.uv2[1] = w;
 						if (data.base.transform && data.base.texture) {
@@ -755,8 +755,8 @@ namespace blitzllvm::runtime::models {
 						out.uv[1] = w;
 					}
 					if (secondary) {
-						out.uv2[0] = (*secondary)[size_t(v) * 2];
-						out.uv2[1] = (*secondary)[size_t(v) * 2 + 1];
+						out.uv2[0] = (*secondary)[static_cast<size_t>(v) * 2];
+						out.uv2[1] = (*secondary)[static_cast<size_t>(v) * 2 + 1];
 					}
 					n.vertices.push(out);
 					// The joints and weights: eight for each vertex, those that the file does not have are zero.
@@ -768,8 +768,8 @@ namespace blitzllvm::runtime::models {
 							if (weights[s].empty())
 								continue;
 							for (int32_t k = 0; k < 4; k++) {
-								w[s * 4 + k] = weights[s][size_t(v) * 4 + size_t(k)];
-								j[s * 4 + k] = int32_t(joints[s][size_t(v) * 4 + size_t(k)]);
+								w[s * 4 + k] = weights[s][static_cast<size_t>(v) * 4 + static_cast<size_t>(k)];
+								j[s * 4 + k] = static_cast<int32_t>(joints[s][static_cast<size_t>(v) * 4 + static_cast<size_t>(k)]);
 							}
 						}
 						for (int32_t k = 0; k < 8; k++) {
@@ -822,7 +822,7 @@ namespace blitzllvm::runtime::models {
 				}
 				node_transform(*node, n->pos, n->scale, n->rot);
 				m.nodes.push(n);
-				int32_t index = int32_t(m.nodes.size) - 1;
+				int32_t index = static_cast<int32_t>(m.nodes.size) - 1;
 				node_map[node] = index;
 				bool skinned = node->mesh && node->skin;
 				if (node->mesh) {
@@ -864,7 +864,7 @@ namespace blitzllvm::runtime::models {
 				node_info* n = new node_info();
 				n->parent = parent;
 				n->rot = {.x = 0, .y = 1, .z = 0, .w = 0}; // A half turn about y.
-				std::string label = (name && name[0]) ? name : (m.nodes[uint32_t(parent)]->name ? std::string(m.nodes[uint32_t(parent)]->name) + fallback : std::string(fallback + 1));
+				std::string label = (name && name[0]) ? name : (m.nodes[static_cast<uint32_t>(parent)]->name ? std::string(m.nodes[static_cast<uint32_t>(parent)]->name) + fallback : std::string(fallback + 1));
 				n->name = duplicate(label);
 				m.nodes.push(n);
 				return n;
@@ -911,17 +911,17 @@ namespace blitzllvm::runtime::models {
 			// Where a node of the model is when nothing moves.
 			matrix4x4 const & bind_of(uint32_t index) {
 				while (binds.size() <= index) {
-					uint32_t i = uint32_t(binds.size());
+					uint32_t i = static_cast<uint32_t>(binds.size());
 					node_info& n = *m.nodes[i];
 					matrix4x4 local = compose(n.pos, n.scale, n.rot);
-					binds.push_back(n.parent >= 0 ? binds[size_t(n.parent)] * local : local);
+					binds.push_back(n.parent >= 0 ? binds[static_cast<size_t>(n.parent)] * local : local);
 				}
 				return binds[index];
 			}
 
 			void finish_skins() {
 				for (pending_skin const & pending : skins) {
-					node_info& n = *m.nodes[uint32_t(pending.node)];
+					node_info& n = *m.nodes[static_cast<uint32_t>(pending.node)];
 					const cgltf_skin* skin = pending.skin;
 					if (skin->joints_count == 0) {
 						n.skin_joint.release();
@@ -940,7 +940,7 @@ namespace blitzllvm::runtime::models {
 						int32_t found = (at != node_map.end()) ? at->second : -1;
 						n.skin_nodes.push(found);
 						if (found >= 0) {
-							node_info& joint = *m.nodes[uint32_t(found)];
+							node_info& joint = *m.nodes[static_cast<uint32_t>(found)];
 							joint.is_bone = true;
 							any = true;
 							// Where the vertices go into the space of the joint, mirrored in x like everything else: (F M F) for F that flips x.
@@ -948,7 +948,7 @@ namespace blitzllvm::runtime::models {
 								for (uint32_t col = 0; col < 4; col++) {
 									for (uint32_t row = 0; row < 4; row++) {
 										float sign = ((row == 0) != (col == 0)) ? -1.0f : 1.0f;
-										joint.inverse_bind[col * 4 + row] = sign * matrices[j * 16 + size_t(col) * 4 + size_t(row)];
+										joint.inverse_bind[col * 4 + row] = sign * matrices[j * 16 + static_cast<size_t>(col) * 4 + static_cast<size_t>(row)];
 									}
 								}
 								joint.has_inverse_bind = true;
@@ -963,7 +963,7 @@ namespace blitzllvm::runtime::models {
 					}
 					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 					// the animation puts back in, so they are moved by the opposite of it here.
-					matrix4x4 inverse = affine_inverse(bind_of(uint32_t(pending.node)));
+					matrix4x4 inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
 					for (uint32_t v = 0; v < n.vertices.size; v++) {
 						vertex_info& vertex = n.vertices[v];
 						vertex.pos = transform_point(inverse, vertex.pos);
@@ -1003,7 +1003,7 @@ namespace blitzllvm::runtime::models {
 				if (!info.sampler || (at == node_map.end())) {
 					return;
 				}
-				node_info& node = *m.nodes[uint32_t(at->second)];
+				node_info& node = *m.nodes[static_cast<uint32_t>(at->second)];
 				weight_channel ch;
 				ch.node = at->second;
 				ch.targets = node.morph_names.size();
@@ -1015,7 +1015,7 @@ namespace blitzllvm::runtime::models {
 				if (!ch.targets || !floats(info.sampler->input, ch.times, in_comps, in_count) || (in_comps != 1) || !in_count) {
 					return;
 				}
-				if (!floats(info.sampler->output, ch.values, out_comps, out_count) || (out_comps != 1) || (size_t(out_count) != size_t(in_count) * ch.targets * (ch.interpolation == 2 ? 3u : 1u))) {
+				if (!floats(info.sampler->output, ch.values, out_comps, out_count) || (out_comps != 1) || (static_cast<size_t>(out_count) != static_cast<size_t>(in_count) * ch.targets * (ch.interpolation == 2 ? 3u : 1u))) {
 					return;
 				}
 				for (uint32_t i = 1; i < in_count; i++) {
@@ -1039,7 +1039,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				for (auto& entry : by_node) {
-					node_info& node = *m.nodes[uint32_t(entry.first)];
+					node_info& node = *m.nodes[static_cast<uint32_t>(entry.first)];
 					size_t targets = node.morph_names.size();
 					node.weight_keys.assign(targets, {});
 					for (size_t a = 0; a < list.size(); a++) {
@@ -1079,7 +1079,7 @@ namespace blitzllvm::runtime::models {
 									float dt = ch->times[i + 1] - ch->times[i];
 									const int32_t steps = 8;
 									for (int32_t k = 1; k < steps; k++) {
-										float s = float(k) / steps;
+										float s = static_cast<float>(k) / steps;
 										float s2 = s * s;
 										float s3 = s2 * s;
 										float v = (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 * dt + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1 * dt;
@@ -1090,7 +1090,7 @@ namespace blitzllvm::runtime::models {
 							if (multiple) {
 								// The ends hold, so that the animations do not blend into each other.
 								if (keys[first].frame > animation.start + 0.001f) {
-									keys.insert(keys.begin() + ptrdiff_t(first), key1{animation.start, keys[first].v});
+									keys.insert(keys.begin() + static_cast<ptrdiff_t>(first), key1{animation.start, keys[first].v});
 								}
 								if (keys.back().frame < animation.end - 0.001f) {
 									keys.push_back({animation.end, keys.back().v});
@@ -1188,7 +1188,7 @@ namespace blitzllvm::runtime::models {
 					}
 				}
 				for (auto& entry : targets) {
-					node_info& node = *m.nodes[uint32_t(entry.first.first)];
+					node_info& node = *m.nodes[static_cast<uint32_t>(entry.first.first)];
 					int32_t path = entry.first.second;
 					std::vector<sample> keys;
 					for (size_t a = 0; a < list.size(); a++) {
@@ -1215,7 +1215,7 @@ namespace blitzllvm::runtime::models {
 							auto value = [&](size_t i, int32_t part, float* out) {
 								// part: 0 the value, 1 its tangent going in, 2 its tangent going out (only with a cubic spline).
 								size_t at = ch->interpolation == 2 ? (i * 3 + (part == 0 ? 1 : (part == 1 ? 0 : 2))) : i;
-								convert(path, &ch->values[at * size_t(comps)], out);
+								convert(path, &ch->values[at * static_cast<size_t>(comps)], out);
 							};
 							for (size_t i = 0; i < n; i++) {
 								sample s = {};
@@ -1242,7 +1242,7 @@ namespace blitzllvm::runtime::models {
 									float dt = ch->times[i + 1] - ch->times[i];
 									const int32_t steps = 8;
 									for (int32_t k = 1; k < steps; k++) {
-										float t = float(k) / steps;
+										float t = static_cast<float>(k) / steps;
 										float t2 = t * t;
 										float t3 = t2 * t;
 										sample between = {};
@@ -1369,7 +1369,7 @@ namespace blitzllvm::runtime::models {
 		}
 		gltf::document d;
 		// Not every buffer has to be there: only the ones that hold the picture are used.
-		if (!open_document(whole.data(), whole.size(), file.c_str(), d, false) || (index < 0) || (size_t(index) >= d.data->images_count)) {
+		if (!open_document(whole.data(), whole.size(), file.c_str(), d, false) || (index < 0) || (static_cast<size_t>(index) >= d.data->images_count)) {
 			return false;
 		}
 		const cgltf_image& image = d.data->images[index];

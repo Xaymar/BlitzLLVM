@@ -69,7 +69,7 @@ extern "C" {
 		if (failures > 20) {
 			return;
 		}
-		const char* t = (const char*)text;
+		const char* t = reinterpret_cast<const char*>(text);
 
 		size_t ascii = 0;
 		while ((ascii < length) && (text[ascii] < 0x80)) {
@@ -82,7 +82,7 @@ extern "C" {
 		}
 
 		size_t count = 0;
-		size_t got_count = (size_t)-1;
+		size_t got_count = static_cast<size_t>(-1);
 		int32_t valid = reference_count(text, length, &count);
 		int32_t got = bb_kernel_utf8_count_with(tier, t, length, &got_count);
 		if ((got != valid) || (valid && (got_count != count))) {
@@ -102,7 +102,7 @@ extern "C" {
 		for (size_t k = 0; k <= count + 2; k++) {
 			size_t expected = at;
 			size_t expected_passed = (k < count) ? k : count;
-			size_t passed = (size_t)-1;
+			size_t passed = static_cast<size_t>(-1);
 			size_t got_at = bb_kernel_utf8_skip_with(tier, t, length, k, &passed);
 			if ((got_at != expected) || (passed != expected_passed)) {
 				fprintf(stderr, "%s: utf8_skip tier %d length %zu count %zu: %zu/%zu instead of %zu/%zu\n", what, tier, length, k, got_at, passed, expected, expected_passed);
@@ -143,22 +143,22 @@ extern "C" {
 			c = 0x10000 + random32() % (0x110000 - 0x10000);
 		}
 		if (c < 0x80) {
-			out[0] = (uint8_t)c;
+			out[0] = static_cast<uint8_t>(c);
 			return 1;
 		} else if (c < 0x800) {
-			out[0] = (uint8_t)(0xC0 | (c >> 6));
-			out[1] = (uint8_t)(0x80 | (c & 0x3F));
+			out[0] = static_cast<uint8_t>(0xC0 | (c >> 6));
+			out[1] = static_cast<uint8_t>(0x80 | (c & 0x3F));
 			return 2;
 		} else if (c < 0x10000) {
-			out[0] = (uint8_t)(0xE0 | (c >> 12));
-			out[1] = (uint8_t)(0x80 | ((c >> 6) & 0x3F));
-			out[2] = (uint8_t)(0x80 | (c & 0x3F));
+			out[0] = static_cast<uint8_t>(0xE0 | (c >> 12));
+			out[1] = static_cast<uint8_t>(0x80 | ((c >> 6) & 0x3F));
+			out[2] = static_cast<uint8_t>(0x80 | (c & 0x3F));
 			return 3;
 		}
-		out[0] = (uint8_t)(0xF0 | (c >> 18));
-		out[1] = (uint8_t)(0x80 | ((c >> 12) & 0x3F));
-		out[2] = (uint8_t)(0x80 | ((c >> 6) & 0x3F));
-		out[3] = (uint8_t)(0x80 | (c & 0x3F));
+		out[0] = static_cast<uint8_t>(0xF0 | (c >> 18));
+		out[1] = static_cast<uint8_t>(0x80 | ((c >> 12) & 0x3F));
+		out[2] = static_cast<uint8_t>(0x80 | ((c >> 6) & 0x3F));
+		out[3] = static_cast<uint8_t>(0x80 | (c & 0x3F));
 		return 4;
 	}
 
@@ -189,8 +189,8 @@ extern "C" {
 						if (at < place) {
 							buffer[at++] = 'x';
 						}
-						buffer[at++] = (uint8_t)a;
-						buffer[at++] = (uint8_t)b;
+						buffer[at++] = static_cast<uint8_t>(a);
+						buffer[at++] = static_cast<uint8_t>(b);
 						check(tier, buffer, at, "two bytes at the end");
 						memcpy(buffer + at, "tail of ascii text", 18);
 						check(tier, buffer, at + 18, "two bytes");
@@ -222,7 +222,7 @@ extern "C" {
 			check(tier, buffer, length, "random");
 			size_t changes = 1 + random32() % 2;
 			for (size_t k = 0; k < changes && length; k++) {
-				buffer[random32() % length] = (uint8_t)random32();
+				buffer[random32() % length] = static_cast<uint8_t>(random32());
 			}
 			check(tier, buffer, length, "random, changed");
 		}
@@ -232,7 +232,7 @@ extern "C" {
 			for (size_t at = 0; at <= length; at++) {
 				memset(buffer, 'q', length);
 				if (at < length) {
-					buffer[at] = 0x80 | (uint8_t)(random32() & 0x7F);
+					buffer[at] = 0x80 | static_cast<uint8_t>(random32() & 0x7F);
 				}
 				check(tier, buffer, length, "ascii");
 			}

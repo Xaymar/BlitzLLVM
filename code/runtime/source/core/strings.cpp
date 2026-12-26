@@ -43,7 +43,7 @@ extern "C" {
 	// working. The String commands (StringLength, StringLeft, StringRight, StringMid, StringContains) and Char and CodePoint count
 	// characters: 1 to 4 bytes of UTF-8, and a byte that is not valid UTF-8 is a character of its own.
 	int32_t bb_len(const char* s) {
-		return (int32_t)bb_slen(s);
+		return static_cast<int32_t>(bb_slen(s));
 	}
 
 	// Strings compare like memcmp on the common part, and the shorter one is less if that part is equal. NUL is a character.
@@ -69,7 +69,7 @@ extern "C" {
 	// Fills in a string in a buffer of the program's stack: the length in the first 4 bytes (with BB_STRING_ASCII if ascii), the
 	// characters, and a NUL.
 	static const char* bb_str_in(char* buffer, const char* data, size_t length, int32_t ascii) {
-		uint32_t stored = (uint32_t)length | (ascii ? BB_STRING_ASCII : 0u);
+		uint32_t stored = static_cast<uint32_t>(length) | (ascii ? BB_STRING_ASCII : 0u);
 		memcpy(buffer, &stored, sizeof(stored));
 		char* s = buffer + BB_STRING_HEADER;
 		if (!ascii && (length >= BB_UTF8_PLACE_MIN)) {
@@ -88,8 +88,8 @@ extern "C" {
 	const char* bb_str_concat_into(const char* a, const char* b, char* buffer, int32_t size) {
 		size_t la = bb_slen(a);
 		size_t lb = bb_slen(b);
-		if (BB_STRING_HEADER + la + lb + 1 > (size_t)size) {
-			char* r = (char*)bb_str_concat(a, b);
+		if (BB_STRING_HEADER + la + lb + 1 > static_cast<size_t>(size)) {
+			char* r = const_cast<char*>(bb_str_concat(a, b));
 			bb_pool_push(r);
 			return r;
 		}
@@ -105,7 +105,7 @@ extern "C" {
 	static char* bb_str_digits(char* end, uint64_t u, bool negative) {
 		char* p = end;
 		do {
-			*--p = (char)('0' + (u % 10));
+			*--p = static_cast<char>('0' + (u % 10));
 			u /= 10;
 		} while (u);
 		if (negative) {
@@ -117,15 +117,15 @@ extern "C" {
 	const char* bb_str_from_i64(int64_t v) {
 		char buf[32];
 		char* end = buf + sizeof(buf);
-		char* p = bb_str_digits(end, (v < 0) ? (0 - (uint64_t)v) : (uint64_t)v, v < 0);
-		return bb_set_ascii(bb_copy(p, (size_t)(end - p)));
+		char* p = bb_str_digits(end, (v < 0) ? (0 - static_cast<uint64_t>(v)) : static_cast<uint64_t>(v), v < 0);
+		return bb_set_ascii(bb_copy(p, static_cast<size_t>(end - p)));
 	}
 
 	const char* bb_str_from_u64(uint64_t v) {
 		char buf[32];
 		char* end = buf + sizeof(buf);
 		char* p = bb_str_digits(end, v, false);
-		return bb_set_ascii(bb_copy(p, (size_t)(end - p)));
+		return bb_set_ascii(bb_copy(p, static_cast<size_t>(end - p)));
 	}
 
 	// Reals print with up to 6 significant digits, and always show a fractional part ("1.0", "0.5").
@@ -137,11 +137,11 @@ extern "C" {
 			const char* text = (v < 0) ? "-Infinity" : "Infinity";
 			size_t n = strlen(text);
 			memcpy(buf, text, n + 1);
-			return (int32_t)n;
+			return static_cast<int32_t>(n);
 		}
 		int32_t n = snprintf(buf, size, "%.6g", v);
 		if (!strpbrk(buf, ".eE")) {
-			n += snprintf(buf + n, size - (size_t)n, ".0");
+			n += snprintf(buf + n, size - static_cast<size_t>(n), ".0");
 		}
 		return n;
 	}
@@ -149,27 +149,27 @@ extern "C" {
 	const char* bb_str_from_f64(double v) {
 		char buf[64];
 		int32_t n = bb_str_format_f64(buf, sizeof(buf), v);
-		return bb_set_ascii(bb_copy(buf, (size_t)n));
+		return bb_set_ascii(bb_copy(buf, static_cast<size_t>(n)));
 	}
 
 	// Numbers as strings in a buffer of 32 bytes on the stack of the program (see bb_str_concat_into). The longest are 20
 	// characters ("-9223372036854775808") and 12 ("-1.23457e+308"), which leaves room for the length and the NUL.
 	const char* bb_str_from_i64_into(int64_t v, char* buffer) {
 		char* end = buffer + 32 - 1;
-		char* p = bb_str_digits(end, (v < 0) ? (0 - (uint64_t)v) : (uint64_t)v, v < 0);
-		return bb_str_in(buffer, p, (size_t)(end - p), 1);
+		char* p = bb_str_digits(end, (v < 0) ? (0 - static_cast<uint64_t>(v)) : static_cast<uint64_t>(v), v < 0);
+		return bb_str_in(buffer, p, static_cast<size_t>(end - p), 1);
 	}
 
 	const char* bb_str_from_u64_into(uint64_t v, char* buffer) {
 		char* end = buffer + 32 - 1;
 		char* p = bb_str_digits(end, v, false);
-		return bb_str_in(buffer, p, (size_t)(end - p), 1);
+		return bb_str_in(buffer, p, static_cast<size_t>(end - p), 1);
 	}
 
 	const char* bb_str_from_f64_into(double v, char* buffer) {
 		char text[64];
 		int32_t n = bb_str_format_f64(text, sizeof(text), v);
-		return bb_str_in(buffer, text, (size_t)n, 1);
+		return bb_str_in(buffer, text, static_cast<size_t>(n), 1);
 	}
 
 	// Like atoi in the original: optional white space and sign, then digits, and the first other character ends the number.
@@ -179,7 +179,7 @@ extern "C" {
 	// Int, 4294967295 as a UInt, and a prefix without digits ("$", "0x", "0bz") is 0.
 	static uint64_t bb_str_parse(const char* s, bool* prefixed, bool* negative) {
 		s = bb_s(s);
-		while (isspace((uint8_t)*s)) {
+		while (isspace(static_cast<uint8_t>(*s))) {
 			s++;
 		}
 		*negative = false;
@@ -203,11 +203,11 @@ extern "C" {
 		for (;; s++) {
 			uint32_t digit;
 			if ((*s >= '0') && (*s <= '9')) {
-				digit = (uint32_t)(*s - '0');
+				digit = static_cast<uint32_t>(*s - '0');
 			} else if ((base == 16) && (*s >= 'a') && (*s <= 'f')) {
-				digit = (uint32_t)(*s - 'a') + 10;
+				digit = static_cast<uint32_t>(*s - 'a') + 10;
 			} else if ((base == 16) && (*s >= 'A') && (*s <= 'F')) {
-				digit = (uint32_t)(*s - 'A') + 10;
+				digit = static_cast<uint32_t>(*s - 'A') + 10;
 			} else {
 				break;
 			}
@@ -227,23 +227,23 @@ extern "C" {
 		bool negative;
 		uint64_t v = bb_str_parse(s, &prefixed, &negative);
 		if (!prefixed) {
-			uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
+			uint64_t limit = negative ? static_cast<uint64_t>(INT64_MAX) + 1 : static_cast<uint64_t>(INT64_MAX);
 			v = (v > limit) ? limit : v;
 		}
-		return negative ? (int64_t)(0 - v) : (int64_t)v;
+		return negative ? static_cast<int64_t>(0 - v) : static_cast<int64_t>(v);
 	}
 
 	// The same for 32 bits, which is what Int and the implicit conversion of the original give.
 	int32_t bb_str_to_i32(const char* s) {
 		bool prefixed;
 		bool negative;
-		int64_t v = (int64_t)bb_str_parse(s, &prefixed, &negative);
+		int64_t v = static_cast<int64_t>(bb_str_parse(s, &prefixed, &negative));
 		if (prefixed) {
-			v = (int64_t)(negative ? (0 - (uint64_t)v) : (uint64_t)v);
-			return (int32_t)(uint32_t)((uint64_t)v & 0xFFFFFFFFu);
+			v = static_cast<int64_t>(negative ? (0 - static_cast<uint64_t>(v)) : static_cast<uint64_t>(v));
+			return static_cast<int32_t>(static_cast<uint32_t>(static_cast<uint64_t>(v) & 0xFFFFFFFFu));
 		}
 		v = bb_str_to_i64(s);
-		return (v > INT32_MAX) ? INT32_MAX : ((v < INT32_MIN) ? INT32_MIN : (int32_t)v);
+		return (v > INT32_MAX) ? INT32_MAX : ((v < INT32_MIN) ? INT32_MIN : static_cast<int32_t>(v));
 	}
 
 	// For UInt and ULong targets, which have the whole range of positive numbers: "4294967295" is not cut off at the largest
@@ -252,7 +252,7 @@ extern "C" {
 		bool prefixed;
 		bool negative;
 		uint64_t v = bb_str_parse(s, &prefixed, &negative);
-		return negative ? (uint64_t)bb_str_to_i64(s) : v;
+		return negative ? static_cast<uint64_t>(bb_str_to_i64(s)) : v;
 	}
 
 	uint32_t bb_str_to_u32(const char* s) {
@@ -260,12 +260,12 @@ extern "C" {
 		bool negative;
 		uint64_t v = bb_str_parse(s, &prefixed, &negative);
 		if (prefixed) {
-			return (uint32_t)(negative ? (0 - v) : v);
+			return static_cast<uint32_t>(negative ? (0 - v) : v);
 		}
 		if (negative) {
-			return (uint32_t)bb_str_to_i32(s);
+			return static_cast<uint32_t>(bb_str_to_i32(s));
 		}
-		return (v > UINT32_MAX) ? UINT32_MAX : (uint32_t)v;
+		return (v > UINT32_MAX) ? UINT32_MAX : static_cast<uint32_t>(v);
 	}
 
 	double bb_str_to_f64(const char* s) {
@@ -277,7 +277,7 @@ extern "C" {
 		if (n < 0) {
 			n = 0;
 		}
-		return bb_copy(bb_s(s), ((size_t)n < len) ? (size_t)n : len);
+		return bb_copy(bb_s(s), (static_cast<size_t>(n) < len) ? static_cast<size_t>(n) : len);
 	}
 
 	const char* bb_right(const char* s, int32_t n) {
@@ -285,7 +285,7 @@ extern "C" {
 		if (n < 0) {
 			n = 0;
 		}
-		size_t take = ((size_t)n < len) ? (size_t)n : len;
+		size_t take = (static_cast<size_t>(n) < len) ? static_cast<size_t>(n) : len;
 		return bb_copy(bb_s(s) + (len - take), take);
 	}
 
@@ -295,11 +295,11 @@ extern "C" {
 		if (start < 1) {
 			start = 1;
 		}
-		if ((size_t)(start - 1) >= len) {
+		if (static_cast<size_t>(start - 1) >= len) {
 			return bb_copy("", 0);
 		}
-		size_t avail = len - (size_t)(start - 1);
-		size_t take = (count < 0 || (size_t)count > avail) ? avail : (size_t)count;
+		size_t avail = len - static_cast<size_t>(start - 1);
+		size_t take = (count < 0 || static_cast<size_t>(count) > avail) ? avail : static_cast<size_t>(count);
 		return bb_copy(bb_s(s) + (start - 1), take);
 	}
 
@@ -331,12 +331,12 @@ extern "C" {
 			return bb_set_ascii(ascii);
 		}
 		bb_str_free(ascii);
-		char* buffer = (char*)bb_malloc_or_fail(len + len / 2 + 4);
+		char* buffer = static_cast<char*>(bb_malloc_or_fail(len + len / 2 + 4));
 		size_t n = 0;
 		for (size_t at = 0; at < len;) {
 			size_t used = 1;
 			uint32_t c = bb_utf8_decode(text + at, len - at, &used);
-			if ((used == 1) && ((uint8_t)text[at] & 0x80)) {
+			if ((used == 1) && (static_cast<uint8_t>(text[at]) & 0x80)) {
 				buffer[n++] = text[at];
 			} else {
 				n += bb_utf8_encode(upper ? bb_unicode_upper(c) : bb_unicode_lower(c), buffer + n);
@@ -360,11 +360,11 @@ extern "C" {
 	const char* bb_trim(const char* s) {
 		const char* b = bb_s(s);
 		size_t len = bb_slen(s);
-		while (len && isspace((uint8_t)*b)) {
+		while (len && isspace(static_cast<uint8_t>(*b))) {
 			b++;
 			len--;
 		}
-		while (len && isspace((uint8_t)b[len - 1])) {
+		while (len && isspace(static_cast<uint8_t>(b[len - 1]))) {
 			len--;
 		}
 		char* r = bb_copy(b, len);
@@ -376,7 +376,7 @@ extern "C" {
 		if (!bb_slen(s)) {
 			return -1;
 		}
-		return (int32_t)(uint8_t)bb_s(s)[0];
+		return static_cast<int32_t>(static_cast<uint8_t>(bb_s(s)[0]));
 	}
 
 	// Chr: the byte for 0 to 255, like the original (negative numbers are the byte they end in, as the original kept only that).
@@ -386,16 +386,16 @@ extern "C" {
 		char buf[4];
 		size_t n = 1;
 #if defined(BLITZLLVM_COMPATIBILITY)
-		buf[0] = (char)c;
+		buf[0] = static_cast<char>(c);
 #else
 		if (c < 0x100) {
-			buf[0] = (char)c;
+			buf[0] = static_cast<char>(c);
 		} else {
-			n = bb_utf8_encode((uint32_t)c, buf);
+			n = bb_utf8_encode(static_cast<uint32_t>(c), buf);
 		}
 #endif
 		char* r = bb_copy(buf, n);
-		return ((n == 1) && !((uint8_t)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
+		return ((n == 1) && !(static_cast<uint8_t>(buf[0]) & 0x80)) ? bb_set_ascii(r) : r;
 	}
 
 	// Instr(s, find[, start]), 1-based, 0 if not found. The search looks at 16 or 32 places at once (bb_kernel_find).
@@ -409,11 +409,11 @@ extern "C" {
 		if (start < 1) {
 			start = 1;
 		}
-		if ((size_t)(start - 1) > len) {
+		if (static_cast<size_t>(start - 1) > len) {
 			return 0;
 		}
-		const char* p = bb_memmem(bb_s(s) + (start - 1), len - (size_t)(start - 1), bb_s(find), bb_slen(find));
-		return p ? (int32_t)(p - bb_s(s)) + 1 : 0;
+		const char* p = bb_memmem(bb_s(s) + (start - 1), len - static_cast<size_t>(start - 1), bb_s(find), bb_slen(find));
+		return p ? static_cast<int32_t>(p - bb_s(s)) + 1 : 0;
 	}
 
 	const char* bb_replace(const char* s, const char* from, const char* to) {
@@ -429,24 +429,24 @@ extern "C" {
 		size_t left = ls;
 		while ((p = bb_memmem(rest, left, bb_s(from), lf))) {
 			count++;
-			left -= (size_t)(p - rest) + lf;
+			left -= static_cast<size_t>(p - rest) + lf;
 			rest = p + lf;
 		}
 		// 64 bits, as the sum is larger than size_t on 32 bit targets and would wrap to a small allocation.
-		uint64_t total = (uint64_t)ls + (uint64_t)count * lt - (uint64_t)count * lf;
+		uint64_t total = static_cast<uint64_t>(ls) + static_cast<uint64_t>(count) * lt - static_cast<uint64_t>(count) * lf;
 		if (total > INT32_MAX) {
 			bb_runtime_error("String is too long.");
 		}
-		char* r = bb_alloc((size_t)total);
+		char* r = bb_alloc(static_cast<size_t>(total));
 		char* out = r;
 		rest = bb_s(s);
 		left = ls;
 		while ((p = bb_memmem(rest, left, bb_s(from), lf))) {
-			memcpy(out, rest, (size_t)(p - rest));
+			memcpy(out, rest, static_cast<size_t>(p - rest));
 			out += p - rest;
 			memcpy(out, bb_s(to), lt);
 			out += lt;
-			left -= (size_t)(p - rest) + lf;
+			left -= static_cast<size_t>(p - rest) + lf;
 			rest = p + lf;
 		}
 		memcpy(out, rest, left);
@@ -459,13 +459,13 @@ extern "C" {
 			n = 0;
 		}
 		// 64 bits, as the product is larger than size_t on 32 bit targets and would wrap to a small allocation.
-		uint64_t total = (uint64_t)len * (uint64_t)n;
+		uint64_t total = static_cast<uint64_t>(len) * static_cast<uint64_t>(n);
 		if (total > INT32_MAX) {
 			bb_runtime_error("String is too long.");
 		}
-		char* r = bb_alloc((size_t)total);
+		char* r = bb_alloc(static_cast<size_t>(total));
 		for (int32_t i = 0; i < n; i++) {
-			memcpy(r + len * (size_t)i, bb_s(s), len);
+			memcpy(r + len * static_cast<size_t>(i), bb_s(s), len);
 		}
 		return bb_sascii(s) ? bb_set_ascii(r) : r;
 	}
@@ -486,16 +486,16 @@ extern "C" {
 	static bb_utf8_place bb_utf8_places[BB_UTF8_PLACES];
 
 	static inline size_t bb_utf8_slot(const char* s) {
-		uintptr_t a = (uintptr_t)s;
-		return (size_t)((a >> 4) ^ (a >> 10)) & (BB_UTF8_PLACES - 1);
+		uintptr_t a = reinterpret_cast<uintptr_t>(s);
+		return static_cast<size_t>((a >> 4) ^ (a >> 10)) & (BB_UTF8_PLACES - 1);
 	}
 
 	// The place of a string; a string that isn't there takes its slot over and starts at its beginning.
 	static inline bb_utf8_place* bb_utf8_place_of(const char* s, size_t length) {
 		bb_utf8_place* p = &bb_utf8_places[bb_utf8_slot(s)];
-		if ((p->s != s) || (p->length != (uint32_t)length)) {
+		if ((p->s != s) || (p->length != static_cast<uint32_t>(length))) {
 			p->s = s;
-			p->length = (uint32_t)length;
+			p->length = static_cast<uint32_t>(length);
 			p->chars = UINT32_MAX;
 			p->index = 0;
 			p->byte = 0;
@@ -517,7 +517,7 @@ extern "C" {
 		size_t at = 0;
 		size_t n = 0;
 		while ((at < length) && (n < count)) {
-			uint8_t c = (uint8_t)text[at];
+			uint8_t c = static_cast<uint8_t>(text[at]);
 			if (c < 0x80) {
 				at++; // Nearly all text is ASCII.
 			} else {
@@ -538,7 +538,7 @@ extern "C" {
 	static size_t bb_utf8_count(const char* text, size_t length) {
 		size_t n = 0;
 		if (!bb_kernel_utf8_count(text, length, &n)) {
-			bb_utf8_skip(text, length, (size_t)-1, &n);
+			bb_utf8_skip(text, length, static_cast<size_t>(-1), &n);
 		}
 		return n;
 	}
@@ -551,9 +551,9 @@ extern "C" {
 				p->valid = 1;
 			} else {
 				p->valid = 0; // Has a byte that is not UTF-8, read as Windows-1252 (see bb_utf8_decode).
-				bb_utf8_skip(text, length, (size_t)-1, &n);
+				bb_utf8_skip(text, length, static_cast<size_t>(-1), &n);
 			}
-			p->chars = (uint32_t)n;
+			p->chars = static_cast<uint32_t>(n);
 		}
 		return p->valid == 1;
 	}
@@ -576,8 +576,8 @@ extern "C" {
 			if (p->valid == 2) {
 				bb_utf8_place_valid(p, text, length); // Counts the characters too.
 			} else {
-				bb_utf8_skip(text + p->byte, length - p->byte, (size_t)-1, &n);
-				p->chars = p->index + (uint32_t)n;
+				bb_utf8_skip(text + p->byte, length - p->byte, static_cast<size_t>(-1), &n);
+				p->chars = p->index + static_cast<uint32_t>(n);
 			}
 		}
 		return p->chars;
@@ -609,17 +609,17 @@ extern "C" {
 			for (n = p->index; n > index; n--) {
 				do {
 					at--;
-				} while (((uint8_t)text[at] & 0xC0) == 0x80);
+				} while ((static_cast<uint8_t>(text[at]) & 0xC0) == 0x80);
 			}
 		} else if (valid) {
 			at = bb_kernel_utf8_skip(text, length, index, &n);
 		} else {
 			at = bb_utf8_skip(text, length, index, &n);
 		}
-		p->index = (uint32_t)n;
-		p->byte = (uint32_t)at;
+		p->index = static_cast<uint32_t>(n);
+		p->byte = static_cast<uint32_t>(at);
 		if (at == length) {
-			p->chars = (uint32_t)n;
+			p->chars = static_cast<uint32_t>(n);
 		}
 		if (passed) {
 			*passed = n;
@@ -640,51 +640,51 @@ extern "C" {
 		if (bb_kernel_ascii_length(s, len) != len) {
 			return 0;
 		}
-		bb_set_ascii((char*)s);
+		bb_set_ascii(const_cast<char*>(s));
 		return 1;
 	}
 
 	int32_t bb_string_length(const char* s) {
 		if (bb_ascii(s)) {
-			return (int32_t)bb_slen(s);
+			return static_cast<int32_t>(bb_slen(s));
 		}
-		return (int32_t)bb_utf8_chars(s);
+		return static_cast<int32_t>(bb_utf8_chars(s));
 	}
 
 	const char* bb_string_left(const char* s, int32_t n) {
 		if (bb_ascii(s)) {
-			return bb_set_ascii((char*)bb_left(s, n));
+			return bb_set_ascii(const_cast<char*>(bb_left(s, n)));
 		}
-		return bb_copy(bb_s(s), bb_utf8_at(s, (n < 0) ? 0 : (size_t)n, NULL));
+		return bb_copy(bb_s(s), bb_utf8_at(s, (n < 0) ? 0 : static_cast<size_t>(n), NULL));
 	}
 
 	const char* bb_string_right(const char* s, int32_t n) {
 		if (bb_ascii(s)) {
-			return bb_set_ascii((char*)bb_right(s, n));
+			return bb_set_ascii(const_cast<char*>(bb_right(s, n)));
 		}
 		const char* text = bb_s(s);
 		size_t length = bb_slen(s);
 		size_t total = bb_utf8_chars(s);
-		size_t take = (n < 0) ? 0 : (((size_t)n < total) ? (size_t)n : total);
+		size_t take = (n < 0) ? 0 : ((static_cast<size_t>(n) < total) ? static_cast<size_t>(n) : total);
 		size_t start = bb_utf8_at(s, total - take, NULL);
 		return bb_copy(text + start, length - start);
 	}
 
 	const char* bb_string_mid(const char* s, int32_t start, int32_t count) {
 		if (bb_ascii(s)) {
-			return bb_set_ascii((char*)bb_mid(s, start, count));
+			return bb_set_ascii(const_cast<char*>(bb_mid(s, start, count)));
 		}
 		const char* text = bb_s(s);
 		size_t length = bb_slen(s);
-		size_t from = bb_utf8_at(s, (start < 1) ? 0 : (size_t)(start - 1), NULL);
+		size_t from = bb_utf8_at(s, (start < 1) ? 0 : static_cast<size_t>(start - 1), NULL);
 		size_t end = length;
 		if (count >= 0) {
 			// A long string was checked by bb_utf8_at: when it is valid UTF-8, the kernel finds the end.
 			bb_utf8_place* p = (length >= BB_UTF8_PLACE_MIN) ? bb_utf8_place_of(s, length) : NULL;
 			if (p && (p->valid == 1)) {
-				end = from + bb_kernel_utf8_skip(text + from, length - from, (size_t)count, NULL);
+				end = from + bb_kernel_utf8_skip(text + from, length - from, static_cast<size_t>(count), NULL);
 			} else {
-				end = from + bb_utf8_skip(text + from, length - from, (size_t)count, NULL);
+				end = from + bb_utf8_skip(text + from, length - from, static_cast<size_t>(count), NULL);
 			}
 		}
 		return bb_copy(text + from, end - from);
@@ -699,21 +699,21 @@ extern "C" {
 		const char* text = bb_s(s);
 		size_t length = bb_slen(s);
 		size_t passed = 0;
-		size_t from = bb_utf8_at(s, (start < 1) ? 0 : (size_t)(start - 1), &passed);
-		if ((start > 1) && (passed < (size_t)(start - 1))) {
+		size_t from = bb_utf8_at(s, (start < 1) ? 0 : static_cast<size_t>(start - 1), &passed);
+		if ((start > 1) && (passed < static_cast<size_t>(start - 1))) {
 			return 0; // Starts after the end.
 		}
-		int32_t at = bb_instr(s, find, (int32_t)from + 1);
-		return at ? (int32_t)(passed + bb_utf8_count(text + from, (size_t)(at - 1) - from)) + 1 : 0;
+		int32_t at = bb_instr(s, find, static_cast<int32_t>(from) + 1);
+		return at ? static_cast<int32_t>(passed + bb_utf8_count(text + from, static_cast<size_t>(at - 1) - from)) + 1 : 0;
 	}
 
 	// Char and CodePoint: Chr and Asc for Unicode code points only, without the Windows-1252 codes of 0 to 255 (Char(128) is U+0080,
 	// CodePoint("€") is 8364). A byte that is not UTF-8 is its Windows-1252 character, like for every string command.
 	const char* bb_char(int32_t c) {
 		char buf[4];
-		size_t n = bb_utf8_encode((c < 0) ? 0xFFFDu : (uint32_t)c, buf);
+		size_t n = bb_utf8_encode((c < 0) ? 0xFFFDu : static_cast<uint32_t>(c), buf);
 		char* r = bb_copy(buf, n);
-		return ((n == 1) && !((uint8_t)buf[0] & 0x80)) ? bb_set_ascii(r) : r;
+		return ((n == 1) && !(static_cast<uint8_t>(buf[0]) & 0x80)) ? bb_set_ascii(r) : r;
 	}
 
 	int32_t bb_codepoint(const char* s) {
@@ -722,19 +722,19 @@ extern "C" {
 			return -1;
 		}
 		size_t used = 1;
-		return (int32_t)bb_utf8_decode(bb_s(s), length, &used);
+		return static_cast<int32_t>(bb_utf8_decode(bb_s(s), length, &used));
 	}
 
 	const char* bb_hex(int32_t v) {
 		char buf[16];
-		int32_t n = snprintf(buf, sizeof(buf), "%08X", (uint32_t)v);
-		return bb_set_ascii(bb_copy(buf, (size_t)n));
+		int32_t n = snprintf(buf, sizeof(buf), "%08X", static_cast<uint32_t>(v));
+		return bb_set_ascii(bb_copy(buf, static_cast<size_t>(n)));
 	}
 
 	const char* bb_bin(int32_t v) {
 		char buf[33];
 		for (int32_t i = 0; i < 32; i++) {
-			buf[i] = ((uint32_t)v & (1u << (31 - i))) ? '1' : '0';
+			buf[i] = (static_cast<uint32_t>(v) & (1u << (31 - i))) ? '1' : '0';
 		}
 		return bb_set_ascii(bb_copy(buf, 32));
 	}

@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 			ready = true;
 			for (uint32_t c = 0; c < 3; c++) {
 				for (uint32_t i = 0; i < 256; i++) {
-					working[c][i] = applied[c][i] = float(i);
+					working[c][i] = applied[c][i] = static_cast<float>(i);
 				}
 			}
 		}
@@ -88,9 +88,9 @@ namespace blitzllvm::runtime::gfx::gamma {
 	// All the colors there are with 3 bits of red and green and 2 of blue, from 0,0,0 to 255,255,255, with the blue in the lowest 2 bits of the index.
 	static void default_palette() {
 		for (uint32_t i = 0; i < 256; i++) {
-			palette[i][0] = uint8_t(((i >> 5) * 255 + 3) / 7);
-			palette[i][1] = uint8_t((((i >> 2) & 7) * 255 + 3) / 7);
-			palette[i][2] = uint8_t(((i & 3) * 255 + 1) / 3);
+			palette[i][0] = static_cast<uint8_t>(((i >> 5) * 255 + 3) / 7);
+			palette[i][1] = static_cast<uint8_t>((((i >> 2) & 7) * 255 + 3) / 7);
+			palette[i][2] = static_cast<uint8_t>(((i & 3) * 255 + 1) / 3);
 		}
 		palette_dirty = true;
 	}
@@ -114,20 +114,20 @@ namespace blitzllvm::runtime::gfx::gamma {
 					count++;
 				}
 			}
-			palette_steps[c] = (count > 1) ? 255.0f / float(count - 1) : 255.0f;
+			palette_steps[c] = (count > 1) ? 255.0f / static_cast<float>(count - 1) : 255.0f;
 		}
 		palette_tree.prepare(palette);
 	}
 
 	// The lookup texture: for every color of 6 bits per channel, the color of the palette that is nearest to the middle of it.
 	static void update_palette_lookup() {
-		std::vector<uint8_t> pixels(size_t(4096) * 68 * 4);
+		std::vector<uint8_t> pixels(static_cast<size_t>(4096) * 68 * 4);
 		for (uint32_t z = 0; z < 64; z++) {
 			for (uint32_t y = 0; y < 64; y++) {
 				for (uint32_t x = 0; x < 64; x++) {
-					uint8_t rgb[3] = {uint8_t((x * 255 + 31) / 63), uint8_t((y * 255 + 31) / 63), uint8_t((z * 255 + 31) / 63)};
+					uint8_t rgb[3] = {static_cast<uint8_t>((x * 255 + 31) / 63), static_cast<uint8_t>((y * 255 + 31) / 63), static_cast<uint8_t>((z * 255 + 31) / 63)};
 					int32_t index = palette_nearest(rgb[0], rgb[1], rgb[2]);
-					uint8_t* out = &pixels[(size_t(y) * 4096 + size_t(z) * 64 + size_t(x)) * 4];
+					uint8_t* out = &pixels[(static_cast<size_t>(y) * 4096 + static_cast<size_t>(z) * 64 + static_cast<size_t>(x)) * 4];
 					out[0] = palette[index][0];
 					out[1] = palette[index][1];
 					out[2] = palette[index][2];
@@ -139,9 +139,9 @@ namespace blitzllvm::runtime::gfx::gamma {
 		// add the noise of Dither in steps of them. Its second pixel says whether the palette is a grid, a palette with every combination
 		// of the levels of its channels (the default one is), for which the rows 65 to 67 have the nearest level of red, green and blue
 		// for every value of 8 bits, so that it is found exactly instead of by the 6 bit lookup.
-		uint8_t* gap_row = &pixels[size_t(64) * 4096 * 4];
+		uint8_t* gap_row = &pixels[static_cast<size_t>(64) * 4096 * 4];
 		for (uint32_t c = 0; c < 3; c++) {
-			gap_row[c] = uint8_t(palette_steps[c] + 0.5f);
+			gap_row[c] = static_cast<uint8_t>(palette_steps[c] + 0.5f);
 		}
 		gap_row[3] = 255;
 		std::vector<int32_t> levels[3];
@@ -158,10 +158,10 @@ namespace blitzllvm::runtime::gfx::gamma {
 		}
 		std::vector<uint32_t> colors;
 		for (uint32_t i = 0; i < 256; i++) {
-			colors.push_back(uint32_t(palette[i][0]) | (uint32_t(palette[i][1]) << 8) | (uint32_t(palette[i][2]) << 16));
+			colors.push_back(static_cast<uint32_t>(palette[i][0]) | (static_cast<uint32_t>(palette[i][1]) << 8) | (static_cast<uint32_t>(palette[i][2]) << 16));
 		}
 		std::sort(colors.begin(), colors.end());
-		size_t distinct = size_t(std::unique(colors.begin(), colors.end()) - colors.begin());
+		size_t distinct = static_cast<size_t>(std::unique(colors.begin(), colors.end()) - colors.begin());
 		bool grid = (levels[0].size() * levels[1].size() * levels[2].size() == distinct);
 		gap_row[4] = grid ? 255 : 0;
 		gap_row[7] = 255;
@@ -174,8 +174,8 @@ namespace blitzllvm::runtime::gfx::gamma {
 							best = level;
 						}
 					}
-					uint8_t* out = &pixels[(size_t(65 + c) * 4096 + size_t(v)) * 4];
-					out[0] = out[1] = out[2] = uint8_t(best);
+					uint8_t* out = &pixels[(static_cast<size_t>(65 + c) * 4096 + static_cast<size_t>(v)) * 4];
+					out[0] = out[1] = out[2] = static_cast<uint8_t>(best);
 					out[3] = 255;
 				}
 			}
@@ -196,7 +196,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 	static bool is_identity() {
 		for (uint32_t c = 0; c < 3; c++) {
 			for (uint32_t i = 0; i < 256; i++) {
-				if (applied[c][i] != float(i)) {
+				if (applied[c][i] != static_cast<float>(i)) {
 					return false;
 				}
 			}
@@ -244,7 +244,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 		table_mapped = static_cast<float*>(mapped);
 
 		table_set = blitzllvm::runtime::rhi::create_group(blitzllvm::runtime::rhi::group_kind::scene);
-		blitzllvm::runtime::rhi::set_group_buffer(table_set, 0, uint64_t(table_buffer.vk), 0, true);
+		blitzllvm::runtime::rhi::set_group_buffer(table_set, 0, (table_buffer.vk), 0, true);
 
 		allocate_descriptor(front_set);
 	}
@@ -260,7 +260,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// How far the noise is moved in the picture that is made now: 0 when it stays where it is.
 	static float dither_shift() {
-		return dither_temporal() ? 5.588238f * float(presented % 64u) : 0.0f;
+		return dither_temporal() ? 5.588238f * static_cast<float>(presented % 64u) : 0.0f;
 	}
 
 	float dither_code() {
@@ -299,9 +299,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		uint32_t frame = dither_temporal() ? presented : 0;
 		uint32_t colors = 1u << (2 * bayer);
-		out[0] = float(frame % uint32_t(bayer));
-		out[1] = float(frame % uint32_t(bayer / 2 > 1 ? bayer / 2 : 1));
-		out[2] = float(frame % colors);
+		out[0] = static_cast<float>(frame % static_cast<uint32_t>(bayer));
+		out[1] = static_cast<float>(frame % static_cast<uint32_t>(bayer / 2 > 1 ? bayer / 2 : 1));
+		out[2] = static_cast<float>(frame % colors);
 	}
 
 	// The 3D pipelines read the lookup texture, so a Graphics of depth 8 has it before the first one is made.
@@ -339,15 +339,15 @@ namespace blitzllvm::runtime::gfx {
 		uint32_t last_in = 0xFFFFFFFFu;
 		uint32_t last_out = 0;
 		for (size_t i = 0; i < count; i++) {
-			uint32_t key = uint32_t(rgba[i * 4 + 0]) | (uint32_t(rgba[i * 4 + 1]) << 8) | (uint32_t(rgba[i * 4 + 2]) << 16);
+			uint32_t key = static_cast<uint32_t>(rgba[i * 4 + 0]) | (static_cast<uint32_t>(rgba[i * 4 + 1]) << 8) | (static_cast<uint32_t>(rgba[i * 4 + 2]) << 16);
 			if (key != last_in) {
 				int32_t index = palette_nearest(rgba[i * 4 + 0], rgba[i * 4 + 1], rgba[i * 4 + 2]);
 				last_in = key;
-				last_out = uint32_t(palette[index][0]) | (uint32_t(palette[index][1]) << 8) | (uint32_t(palette[index][2]) << 16);
+				last_out = static_cast<uint32_t>(palette[index][0]) | (static_cast<uint32_t>(palette[index][1]) << 8) | (static_cast<uint32_t>(palette[index][2]) << 16);
 			}
-			rgba[i * 4 + 0] = uint8_t(last_out);
-			rgba[i * 4 + 1] = uint8_t(last_out >> 8);
-			rgba[i * 4 + 2] = uint8_t(last_out >> 16);
+			rgba[i * 4 + 0] = static_cast<uint8_t>(last_out);
+			rgba[i * 4 + 1] = static_cast<uint8_t>(last_out >> 8);
+			rgba[i * 4 + 2] = static_cast<uint8_t>(last_out >> 16);
 		}
 	}
 
@@ -407,15 +407,15 @@ namespace blitzllvm::runtime::gfx {
 		barrier(shown.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 
 		blitzllvm::runtime::rhi::pass_desc pass;
-		pass.colors[0].view = uint64_t(shown.view);
+		pass.colors[0].view = (shown.view);
 		pass.colors[0].load = blitzllvm::runtime::rhi::load_op::dont_care;
 		pass.color_count = 1;
 		pass.width = shown.width;
 		pass.height = shown.height;
-		pass.viewport[2] = float(shown.width);
-		pass.viewport[3] = float(shown.height);
-		pass.scissor.w = int32_t(shown.width);
-		pass.scissor.h = int32_t(shown.height);
+		pass.viewport[2] = static_cast<float>(shown.width);
+		pass.viewport[3] = static_cast<float>(shown.height);
+		pass.scissor.w = static_cast<int32_t>(shown.width);
+		pass.scissor.h = static_cast<int32_t>(shown.height);
 		blitzllvm::runtime::rhi::begin_pass(pass);
 		blitzllvm::runtime::rhi::pipeline_layout used = palettized ? palette_layout : layout;
 		blitzllvm::runtime::rhi::bind_pipeline(palettized ? palette_pipeline : (floating ? pipeline_float : pipeline), blitzllvm::runtime::rhi::format::undefined);
@@ -426,7 +426,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::bind_group(used, 2, palette_set);
 		}
 		// The noise moves every frame (and repeats after 64): the same offset is added to x and y. It stays with DitherTemporal 0.
-		float push[5] = {dither_shift(), 0, 0, 0, float(bayer)}; // Then the steps and levels of the Bayer pattern.
+		float push[5] = {dither_shift(), 0, 0, 0, static_cast<float>(bayer)}; // Then the steps and levels of the Bayer pattern.
 		dither_steps(push + 1);
 		presented++;
 		blitzllvm::runtime::rhi::push_constants(used, blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(push), push);
@@ -450,7 +450,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::buffer_image_copy copy;
 			copy.w = shown.width;
 			copy.h = shown.height;
-			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(shown.image), uint64_t(dump_buffer.vk), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image_to_buffer((shown.image), (dump_buffer.vk), &copy, 1);
 		}
 		return &shown;
 	}
@@ -585,7 +585,7 @@ extern "C" {
 				return;
 			}
 			for (uint32_t y = 0; y < 16; y++) {
-				const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+				const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
 				for (uint32_t x = 0; x < 16; x++) {
 					memcpy(palette[y * 16 + x], row + x * 4, 3);
 				}

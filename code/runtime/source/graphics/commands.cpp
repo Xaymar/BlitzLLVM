@@ -243,7 +243,7 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		blitzllvm::runtime::rhi::write_timestamp(current_slot * profile_marks_max + count);
-		profile_mark_pass[current_slot][count++] = uint8_t(pass);
+		profile_mark_pass[current_slot][count++] = static_cast<uint8_t>(pass);
 	}
 
 	// Adds up what the slot wrote the last time it was used.
@@ -568,20 +568,20 @@ namespace blitzllvm::runtime::gfx {
 		// Drawing is limited to the part of the image that this buffer is.
 		int32_rect_t scissor = target.area;
 		blitzllvm::runtime::rhi::pass_desc pass;
-		pass.colors[0].view = uint64_t(target_view_of(*target.image, target.layer, target.level));
+		pass.colors[0].view = (target_view_of(*target.image, target.layer, target.level));
 		pass.color_count = 1;
-		pass.width = target.level ? uint32_t(target.area.w) : target.image->width; // A level is the whole layer at its size.
-		pass.height = target.level ? uint32_t(target.area.h) : target.image->height;
-		pass.viewport[0] = float(target.area.x);
-		pass.viewport[1] = float(target.area.y);
-		pass.viewport[2] = float(target.area.w);
-		pass.viewport[3] = float(target.area.h);
+		pass.width = target.level ? static_cast<uint32_t>(target.area.w) : target.image->width; // A level is the whole layer at its size.
+		pass.height = target.level ? static_cast<uint32_t>(target.area.h) : target.image->height;
+		pass.viewport[0] = static_cast<float>(target.area.x);
+		pass.viewport[1] = static_cast<float>(target.area.y);
+		pass.viewport[2] = static_cast<float>(target.area.w);
+		pass.viewport[3] = static_cast<float>(target.area.h);
 		pass.scissor = scissor;
 		blitzllvm::runtime::rhi::begin_pass(pass);
 
-		vector2 scale = {1.0f / float(target.area.w), 1.0f / float(target.area.h)};
+		vector2 scale = {1.0f / static_cast<float>(target.area.w), 1.0f / static_cast<float>(target.area.h)};
 		blitzllvm::runtime::rhi::push_constants(g.layout, blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(scale), scale.data());
-		blitzllvm::runtime::rhi::bind_vertex_buffer(uint64_t(g.vertex_buffer.vk));
+		blitzllvm::runtime::rhi::bind_vertex_buffer((g.vertex_buffer.vk));
 
 		int32_rect_t current = scissor;
 		for (uint32_t i = first; i < end; i++) {
@@ -721,7 +721,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::image_copy copy;
 			copy.w = front.width;
 			copy.h = front.height;
-			blitzllvm::runtime::rhi::copy_image(uint64_t(back.image), uint64_t(front.image), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image((back.image), (front.image), &copy, 1);
 			barrier(back.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::color_target);
 			barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::copy_src);
 		} else {
@@ -735,33 +735,33 @@ namespace blitzllvm::runtime::gfx {
 		}
 		gpu_image& shown = *picture;
 
-		barrier(uint64_t(surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
-		buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
+		barrier((surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		buffer_rect area = fit_buffer(static_cast<float>(surface().chain.width), static_cast<float>(surface().chain.height));
 		blitzllvm::runtime::rhi::filter filter = blitzllvm::runtime::rhi::filter::nearest;
 		if (surface().fullscreen) {
 			// Black around the buffer. Whole-number sizes stay sharp, others are smoothed.
 			const vector4 black = {0, 0, 0, 0};
-			blitzllvm::runtime::rhi::clear_image(uint64_t(surface().chain.images[index]), black, 1, 1);
+			blitzllvm::runtime::rhi::clear_image((surface().chain.images[index]), black, 1, 1);
 			const char* rule = bb_env("BLITZLLVM_FULLSCREEN_FILTER"); // "nearest" or "linear" instead of the choice by size.
 			if (rule && (strcmp(rule, "linear") == 0)) {
 				filter = blitzllvm::runtime::rhi::filter::linear;
 			} else if (!rule || (strcmp(rule, "nearest") != 0)) {
-				filter = (fmodf(area.w, float(front.width)) == 0.0f && fmodf(area.h, float(front.height)) == 0.0f) ? blitzllvm::runtime::rhi::filter::nearest : blitzllvm::runtime::rhi::filter::linear;
+				filter = (fmodf(area.w, static_cast<float>(front.width)) == 0.0f && fmodf(area.h, static_cast<float>(front.height)) == 0.0f) ? blitzllvm::runtime::rhi::filter::nearest : blitzllvm::runtime::rhi::filter::linear;
 			}
 		}
 		blitzllvm::runtime::rhi::image_blit blit;
-		blit.src[2] = int32_t(shown.width);
-		blit.src[3] = int32_t(shown.height);
-		blit.dst[0] = int32_t(area.x);
-		blit.dst[1] = int32_t(area.y);
-		blit.dst[2] = int32_t(area.x + area.w);
-		blit.dst[3] = int32_t(area.y + area.h);
-		blitzllvm::runtime::rhi::blit_image(uint64_t(shown.image), uint64_t(surface().chain.images[index]), &blit, 1, filter);
-		barrier(uint64_t(surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
+		blit.src[2] = static_cast<int32_t>(shown.width);
+		blit.src[3] = static_cast<int32_t>(shown.height);
+		blit.dst[0] = static_cast<int32_t>(area.x);
+		blit.dst[1] = static_cast<int32_t>(area.y);
+		blit.dst[2] = static_cast<int32_t>(area.x + area.w);
+		blit.dst[3] = static_cast<int32_t>(area.y + area.h);
+		blitzllvm::runtime::rhi::blit_image((shown.image), (surface().chain.images[index]), &blit, 1, filter);
+		barrier((surface().chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
 		barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::color_target);
 
 		profile_gpu_mark(3);
-		submit_async(surface().acquired, uint64_t(surface().chain.done[index]), true, index);
+		submit_async(surface().acquired, (surface().chain.done[index]), true, index);
 		gamma_after_present();
 		hdr_after_present();
 	}
@@ -883,7 +883,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	void set_vertex(vertex& v, float x, float y, float u, float vv) {
-		v = {x + float(g.draw2d.origin.x), y + float(g.draw2d.origin.y), u, vv, g.draw2d.color[0], g.draw2d.color[1], g.draw2d.color[2], 255};
+		v = {x + static_cast<float>(g.draw2d.origin.x), y + static_cast<float>(g.draw2d.origin.y), u, vv, g.draw2d.color[0], g.draw2d.color[1], g.draw2d.color[2], 255};
 	}
 
 	void add_rect(float x, float y, float w, float h) {

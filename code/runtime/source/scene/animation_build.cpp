@@ -52,7 +52,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 		std::unordered_map<int32_t, int32_t> node_of; // The node of each bone, by the handle of its entity.
 		for (uint32_t i = 0; i < a.nodes.size; i++) {
 			if (a.nodes[i]->is_bone) {
-				node_of[a.nodes[i]->handle] = int32_t(i);
+				node_of[a.nodes[i]->handle] = static_cast<int32_t>(i);
 			}
 		}
 		entity* e = get_entity(mesh);
@@ -133,7 +133,7 @@ void blitzllvm::runtime::anim::implicit_rest_pose(int32_t handle, bool keys, con
 		fail(message);
 	}
 	capture(mesh, !(e->drawn.skeleton & skeleton_nodes), !keys);
-	get_entity(mesh)->drawn.skeleton |= keys ? skeleton_nodes : uint8_t(skeleton_nodes | skeleton_rest);
+	get_entity(mesh)->drawn.skeleton |= keys ? skeleton_nodes : static_cast<uint8_t>(skeleton_nodes | skeleton_rest);
 }
 
 extern "C" {
@@ -171,7 +171,7 @@ extern "C" {
 	// bone off. A vertex keeps the max_vertex_bones heaviest: a weight heavier than the lightest of them replaces it, a lighter one is dropped.
 	void bb_vertex_weight(int32_t handle, int32_t vertex, int32_t bone, float weight) {
 		surface* s = need_surface(handle, "VertexWeight");
-		if ((vertex < 0) || (uint32_t(vertex) >= s->vertices.size)) {
+		if ((vertex < 0) || (static_cast<uint32_t>(vertex) >= s->vertices.size)) {
 			anim::fail("VertexWeight: the vertex does not exist.");
 		}
 		entity* b = need(bone, "VertexWeight");
@@ -191,10 +191,10 @@ extern "C" {
 			s->weights = new vertex_weights();
 		}
 		buffer<vertex_bones>& vertices = s->weights->vertices;
-		while (vertices.size <= uint32_t(vertex)) {
+		while (vertices.size <= static_cast<uint32_t>(vertex)) {
 			vertices.push(vertex_bones{});
 		}
-		vertex_bones& v = vertices[uint32_t(vertex)];
+		vertex_bones& v = vertices[static_cast<uint32_t>(vertex)];
 		for (uint32_t k = 0; k < v.count; k++) {
 			if (v.bone[k] != bone) {
 				continue;

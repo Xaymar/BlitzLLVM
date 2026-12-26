@@ -11,14 +11,14 @@ namespace blitzllvm::tools::recompiler::module_reading {
 		if (o + 2 > d.size()) {
 			throw blitzllvm::tools::recompiler::not_blitz("truncated file");
 		}
-		return uint16_t(d[o] | (d[o + 1] << 8));
+		return static_cast<uint16_t>(d[o] | (d[o + 1] << 8));
 	}
 
 	static uint32_t u32(std::vector<uint8_t> const & d, size_t o) {
 		if (o + 4 > d.size()) {
 			throw blitzllvm::tools::recompiler::not_blitz("truncated file");
 		}
-		return uint32_t(d[o]) | (uint32_t(d[o + 1]) << 8) | (uint32_t(d[o + 2]) << 16) | (uint32_t(d[o + 3]) << 24);
+		return static_cast<uint32_t>(d[o]) | (static_cast<uint32_t>(d[o + 1]) << 8) | (static_cast<uint32_t>(d[o + 2]) << 16) | (static_cast<uint32_t>(d[o + 3]) << 24);
 	}
 
 	static constexpr uint32_t RT_RCDATA = 10;
@@ -66,7 +66,7 @@ namespace blitzllvm::tools::recompiler {
 			if (o + 4 > size) {
 				fail("truncated");
 			}
-			return uint32_t(data[o]) | (uint32_t(data[o + 1]) << 8) | (uint32_t(data[o + 2]) << 16) | (uint32_t(data[o + 3]) << 24);
+			return static_cast<uint32_t>(data[o]) | (static_cast<uint32_t>(data[o + 1]) << 8) | (static_cast<uint32_t>(data[o + 2]) << 16) | (static_cast<uint32_t>(data[o + 3]) << 24);
 		};
 		blitz_module m;
 		uint32_t code_size = rd32(0);
@@ -74,7 +74,7 @@ namespace blitzllvm::tools::recompiler {
 			fail("code is larger than the resource");
 		}
 		m.code.assign(data + 4, data + 4 + code_size);
-		size_t p = 4 + size_t(code_size);
+		size_t p = 4 + static_cast<size_t>(code_size);
 		for (auto* table : {&m.labels, &m.relative, &m.absolute}) {
 			uint32_t n = rd32(p);
 			p += 4;
@@ -87,7 +87,7 @@ namespace blitzllvm::tools::recompiler {
 				if (!end) {
 					fail("unterminated name");
 				}
-				size_t len = size_t(end - (data + p));
+				size_t len = static_cast<size_t>(end - (data + p));
 				symbol s{std::string(reinterpret_cast<char const *>(data + p), len), 0};
 				p += len + 1;
 				s.offset = rd32(p);
@@ -116,9 +116,9 @@ namespace blitzllvm::tools::recompiler {
 		}
 		auto word = [&]() {
 			size_t b = p;
-			if (p < t.size() && (std::isalpha(uint8_t(t[p])) || t[p] == '_')) {
+			if (p < t.size() && (std::isalpha(static_cast<uint8_t>(t[p])) || t[p] == '_')) {
 				p++;
-				while (p < t.size() && (std::isalnum(uint8_t(t[p])) || t[p] == '_')) {
+				while (p < t.size() && (std::isalnum(static_cast<uint8_t>(t[p])) || t[p] == '_')) {
 					p++;
 				}
 			}
@@ -149,7 +149,7 @@ namespace blitzllvm::tools::recompiler {
 					p = e + 1;
 				} else {
 					size_t b = p;
-					while (p < t.size() && (std::isdigit(uint8_t(t[p])) || t[p] == '-' || t[p] == '.' || t[p] == 'e' || t[p] == 'E' || t[p] == '+')) {
+					while (p < t.size() && (std::isdigit(static_cast<uint8_t>(t[p])) || t[p] == '-' || t[p] == '.' || t[p] == 'e' || t[p] == 'E' || t[p] == '+')) {
 						p++;
 					}
 					if (p == b) {
@@ -192,8 +192,8 @@ namespace blitzllvm::tools::recompiler {
 		}
 		auto offset = [&](size_t rva) {
 			for (auto const & s : secs) {
-				if (rva >= s.va && rva < size_t(s.va) + s.size) {
-					return size_t(rva - s.va + s.raw);
+				if (rva >= s.va && rva < static_cast<size_t>(s.va) + s.size) {
+					return (rva - s.va + s.raw);
 				}
 			}
 			throw not_blitz("bad resource address");
@@ -204,7 +204,7 @@ namespace blitzllvm::tools::recompiler {
 		size_t base = offset(res_rva);
 		auto entries = [&](size_t dir) {
 			std::vector<std::pair<uint32_t, uint32_t>> list;
-			size_t n = size_t(u16(d, dir + 12)) + u16(d, dir + 14);
+			size_t n = static_cast<size_t>(u16(d, dir + 12)) + u16(d, dir + 14);
 			for (size_t i = 0; i < n; i++) {
 				list.emplace_back(u32(d, dir + 16 + i * 8), u32(d, dir + 20 + i * 8));
 			}
@@ -242,7 +242,7 @@ namespace blitzllvm::tools::recompiler {
 							if (parse_declaration(text, decl)) {
 								std::string key = decl.name;
 								for (auto& c : key) {
-									c = char(std::tolower(uint8_t(c)));
+									c = static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
 								}
 								// A name without parameters and result is also an ordinary word: take it only if nothing better is known.
 								auto it = m.declarations.find(key);

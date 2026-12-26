@@ -48,7 +48,7 @@ namespace blitzllvm::runtime::collision {
 		uint32_t base = 0;
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface const & surf = *e.surfaces[s];
-			first_triangle.push(int32_t(indices.size() / 3));
+			first_triangle.push(static_cast<int32_t>(indices.size() / 3));
 			for (uint32_t v = 0; v < surf.vertices.size; v++) {
 				positions.push_back({surf.vertices[v].x, surf.vertices[v].y, surf.vertices[v].z});
 			}
@@ -62,6 +62,6 @@ namespace blitzllvm::runtime::collision {
 		if (indices.empty()) {
 			return nullptr;
 		}
-		return bp_mesh_create(positions.data(), uint32_t(positions.size()), indices.data(), uint32_t(indices.size() / 3));
+		return bp_mesh_create(positions.data(), static_cast<uint32_t>(positions.size()), indices.data(), static_cast<uint32_t>(indices.size() / 3));
 	}
 } // namespace blitzllvm::runtime::collision

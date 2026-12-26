@@ -49,14 +49,14 @@ extern "C" {
 
 	static void swap_rb_ssse3(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 		const __m128i shuffle = _mm_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
-		const __m128i opaque = _mm_set1_epi32((int32_t)0xFF000000u);
+		const __m128i opaque = _mm_set1_epi32(static_cast<int32_t>(0xFF000000u));
 		size_t i = 0;
 		for (; i + 4 <= count; i += 4) {
-			__m128i v = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(src + i * 4)), shuffle);
+			__m128i v = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i * 4)), shuffle);
 			if (!keep_alpha) {
 				v = _mm_or_si128(v, opaque);
 			}
-			_mm_storeu_si128((__m128i*)(dst + i * 4), v);
+			_mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i * 4), v);
 		}
 		swap_rb_scalar(dst + i * 4, src + i * 4, count - i, keep_alpha);
 	}
@@ -65,14 +65,14 @@ extern "C" {
 
 	static void swap_rb_avx2(uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha) {
 		const __m256i shuffle = _mm256_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15, 2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
-		const __m256i opaque = _mm256_set1_epi32((int32_t)0xFF000000u);
+		const __m256i opaque = _mm256_set1_epi32(static_cast<int32_t>(0xFF000000u));
 		size_t i = 0;
 		for (; i + 8 <= count; i += 8) {
-			__m256i v = _mm256_shuffle_epi8(_mm256_loadu_si256((const __m256i*)(src + i * 4)), shuffle);
+			__m256i v = _mm256_shuffle_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(src + i * 4)), shuffle);
 			if (!keep_alpha) {
 				v = _mm256_or_si256(v, opaque);
 			}
-			_mm256_storeu_si256((__m256i*)(dst + i * 4), v);
+			_mm256_storeu_si256(reinterpret_cast<__m256i*>(dst + i * 4), v);
 		}
 		swap_rb_scalar(dst + i * 4, src + i * 4, count - i, keep_alpha);
 	}
@@ -121,7 +121,7 @@ extern "C" {
 #if defined(BB_KERNEL_X86) || defined(BB_KERNEL_ARM)
 	// The number of zero bits below the lowest set bit of a mask that is not 0.
 	static inline uint32_t lowest_bit(uint64_t mask) {
-		return (uint32_t)__builtin_ctzll(mask);
+		return static_cast<uint32_t>(__builtin_ctzll(mask));
 	}
 
 	// Whether find is at text, where its first and its last byte were found the same already.
@@ -141,9 +141,9 @@ extern "C" {
 		const __m128i last = _mm_set1_epi8(find[find_length - 1]);
 		size_t i = start;
 		for (; i + 16 <= places; i += 16) {
-			__m128i a = _mm_loadu_si128((const __m128i*)(text + i));
-			__m128i b = _mm_loadu_si128((const __m128i*)(text + i + find_length - 1));
-			uint64_t mask = (uint32_t)_mm_movemask_epi8(_mm_and_si128(_mm_cmpeq_epi8(a, first), _mm_cmpeq_epi8(b, last)));
+			__m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i));
+			__m128i b = _mm_loadu_si128(reinterpret_cast<const __m128i*>(text + i + find_length - 1));
+			uint64_t mask = static_cast<uint32_t>(_mm_movemask_epi8(_mm_and_si128(_mm_cmpeq_epi8(a, first), _mm_cmpeq_epi8(b, last))));
 			while (mask) {
 				size_t at = i + lowest_bit(mask);
 				if (find_middle_is(text + at, find, find_length)) {
@@ -170,9 +170,9 @@ extern "C" {
 		const __m256i last = _mm256_set1_epi8(find[find_length - 1]);
 		size_t i = 0;
 		for (; i + 32 <= places; i += 32) {
-			__m256i a = _mm256_loadu_si256((const __m256i*)(text + i));
-			__m256i b = _mm256_loadu_si256((const __m256i*)(text + i + find_length - 1));
-			uint64_t mask = (uint32_t)_mm256_movemask_epi8(_mm256_and_si256(_mm256_cmpeq_epi8(a, first), _mm256_cmpeq_epi8(b, last)));
+			__m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i));
+			__m256i b = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i + find_length - 1));
+			uint64_t mask = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_and_si256(_mm256_cmpeq_epi8(a, first), _mm256_cmpeq_epi8(b, last))));
 			while (mask) {
 				size_t at = i + lowest_bit(mask);
 				if (find_middle_is(text + at, find, find_length)) {
@@ -191,12 +191,12 @@ extern "C" {
 			return find_scalar(text, length, find, find_length);
 		}
 		const size_t places = length - find_length + 1;
-		const uint8x16_t first = vdupq_n_u8((uint8_t)find[0]);
-		const uint8x16_t last = vdupq_n_u8((uint8_t)find[find_length - 1]);
+		const uint8x16_t first = vdupq_n_u8(static_cast<uint8_t>(find[0]));
+		const uint8x16_t last = vdupq_n_u8(static_cast<uint8_t>(find[find_length - 1]));
 		size_t i = 0;
 		for (; i + 16 <= places; i += 16) {
-			uint8x16_t a = vld1q_u8((const uint8_t*)text + i);
-			uint8x16_t b = vld1q_u8((const uint8_t*)text + i + find_length - 1);
+			uint8x16_t a = vld1q_u8(reinterpret_cast<const uint8_t*>(text) + i);
+			uint8x16_t b = vld1q_u8(reinterpret_cast<const uint8_t*>(text) + i + find_length - 1);
 			uint8x16_t both = vandq_u8(vceqq_u8(a, first), vceqq_u8(b, last));
 			// Four bits for each place: the bytes narrowed to their middle.
 			uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(both), 4)), 0);
@@ -206,7 +206,7 @@ extern "C" {
 				if (find_middle_is(text + at, find, find_length)) {
 					return at;
 				}
-				mask &= ~((uint64_t)0xF << (bit & ~3u));
+				mask &= ~(static_cast<uint64_t>(0xF) << (bit & ~3u));
 			}
 		}
 		return find_scalar_from(text, length, find, find_length, i);
@@ -220,9 +220,9 @@ extern "C" {
 		const uint8_t from = upper ? 'a' : 'A';
 		uint8_t all = 0;
 		for (size_t i = 0; i < count; i++) {
-			uint8_t c = (uint8_t)src[i];
+			uint8_t c = static_cast<uint8_t>(src[i]);
 			all |= c;
-			dst[i] = (char)(((uint8_t)(c - from) < 26) ? (upper ? c - 32 : c + 32) : c);
+			dst[i] = static_cast<char>((static_cast<uint8_t>(c - from) < 26) ? (upper ? c - 32 : c + 32) : c);
 		}
 		return !(all & 0x80);
 	}
@@ -234,8 +234,8 @@ extern "C" {
 	static inline uint64_t ascii_case_8(uint64_t x, int32_t upper) {
 		const uint64_t ones = 0x0101010101010101ull;
 		const uint64_t low7 = x & (0x7F * ones);
-		const uint64_t at_least = low7 + (uint64_t)(0x80 - (upper ? 'a' : 'A')) * ones;
-		const uint64_t past = low7 + (uint64_t)(0x80 - (upper ? 'z' : 'Z') - 1) * ones;
+		const uint64_t at_least = low7 + static_cast<uint64_t>(0x80 - (upper ? 'a' : 'A')) * ones;
+		const uint64_t past = low7 + static_cast<uint64_t>(0x80 - (upper ? 'z' : 'Z') - 1) * ones;
 		const uint64_t letters = at_least & ~past & ~x & (0x80 * ones);
 		return x ^ (letters >> 2);
 	}
@@ -263,16 +263,16 @@ extern "C" {
 	// call would cost short texts more than the work.
 	BB_INLINE int32_t ascii_case_sse2_body(char* dst, const char* src, size_t count, int32_t upper) {
 		// Signed compares only: the bytes minus (from + 128) are below -128 + 26 exactly for the letters.
-		const __m128i shift = _mm_set1_epi8((char)((upper ? 'a' : 'A') + 128));
-		const __m128i below = _mm_set1_epi8((char)(-128 + 26));
+		const __m128i shift = _mm_set1_epi8(static_cast<char>((upper ? 'a' : 'A') + 128));
+		const __m128i below = _mm_set1_epi8(static_cast<char>(-128 + 26));
 		const __m128i step = _mm_set1_epi8(upper ? -32 : 32);
 		__m128i all = _mm_setzero_si128();
 		size_t i = 0;
 		for (; i + 16 <= count; i += 16) {
-			__m128i v = _mm_loadu_si128((const __m128i*)(src + i));
+			__m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i));
 			__m128i letter = _mm_cmplt_epi8(_mm_sub_epi8(v, shift), below);
 			all = _mm_or_si128(all, v);
-			_mm_storeu_si128((__m128i*)(dst + i), _mm_add_epi8(v, _mm_and_si128(letter, step)));
+			_mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i), _mm_add_epi8(v, _mm_and_si128(letter, step)));
 		}
 		return ascii_case_tail(dst + i, src + i, count - i, upper) & !_mm_movemask_epi8(all);
 	}
@@ -284,16 +284,16 @@ extern "C" {
 	BB_TARGET("avx2")
 
 	static int32_t ascii_case_avx2(char* dst, const char* src, size_t count, int32_t upper) {
-		const __m256i shift = _mm256_set1_epi8((char)((upper ? 'a' : 'A') + 128));
-		const __m256i below = _mm256_set1_epi8((char)(-128 + 26));
+		const __m256i shift = _mm256_set1_epi8(static_cast<char>((upper ? 'a' : 'A') + 128));
+		const __m256i below = _mm256_set1_epi8(static_cast<char>(-128 + 26));
 		const __m256i step = _mm256_set1_epi8(upper ? -32 : 32);
 		__m256i all = _mm256_setzero_si256();
 		size_t i = 0;
 		for (; i + 32 <= count; i += 32) {
-			__m256i v = _mm256_loadu_si256((const __m256i*)(src + i));
+			__m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(src + i));
 			__m256i letter = _mm256_cmpgt_epi8(below, _mm256_sub_epi8(v, shift));
 			all = _mm256_or_si256(all, v);
-			_mm256_storeu_si256((__m256i*)(dst + i), _mm256_add_epi8(v, _mm256_and_si256(letter, step)));
+			_mm256_storeu_si256(reinterpret_cast<__m256i*>(dst + i), _mm256_add_epi8(v, _mm256_and_si256(letter, step)));
 		}
 		return ascii_case_sse2_body(dst + i, src + i, count - i, upper) & !_mm256_movemask_epi8(all);
 	}
@@ -303,14 +303,14 @@ extern "C" {
 	static int32_t ascii_case_neon(char* dst, const char* src, size_t count, int32_t upper) {
 		const uint8x16_t from = vdupq_n_u8(upper ? 'a' : 'A');
 		const uint8x16_t span = vdupq_n_u8(26);
-		const uint8x16_t step = vdupq_n_u8(upper ? (uint8_t)-32 : 32);
+		const uint8x16_t step = vdupq_n_u8(upper ? static_cast<uint8_t>(-32) : 32);
 		uint8x16_t all = vdupq_n_u8(0);
 		size_t i = 0;
 		for (; i + 16 <= count; i += 16) {
-			uint8x16_t v = vld1q_u8((const uint8_t*)src + i);
+			uint8x16_t v = vld1q_u8(reinterpret_cast<const uint8_t*>(src) + i);
 			uint8x16_t letter = vcltq_u8(vsubq_u8(v, from), span);
 			all = vorrq_u8(all, v);
-			vst1q_u8((uint8_t*)dst + i, vaddq_u8(v, vandq_u8(letter, step)));
+			vst1q_u8(reinterpret_cast<uint8_t*>(dst) + i, vaddq_u8(v, vandq_u8(letter, step)));
 		}
 		return ascii_case_tail(dst + i, src + i, count - i, upper) & !(vmaxvq_u8(all) & 0x80);
 	}

@@ -30,7 +30,7 @@ using namespace blitzllvm::runtime::gfx;
 namespace blitzllvm::runtime::gfx::dds_read {
 
 	static constexpr uint32_t fourcc(char a, char b, char c, char d) {
-		return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
+		return static_cast<uint32_t>(static_cast<uint8_t>(a)) | (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) | (static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) | (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
 	}
 
 	static constexpr uint32_t PF_ALPHAPIXELS = 0x1;
@@ -41,7 +41,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	static constexpr int32_t max_size = 16384;
 
 	static uint32_t read32(const uint8_t* p) {
-		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+		return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
 	}
 
 	struct format {
@@ -55,7 +55,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	// Converts a value of some bits to 8 bits by repeating its top bits.
 	static uint8_t expand(uint32_t value, int32_t bits) {
 		if (bits >= 8) {
-			return uint8_t(value >> (bits - 8));
+			return static_cast<uint8_t>(value >> (bits - 8));
 		}
 		if (bits <= 0) {
 			return 0;
@@ -64,7 +64,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		for (int32_t shift = bits; shift < 8; shift <<= 1) {
 			out |= out >> shift;
 		}
-		return uint8_t(out);
+		return static_cast<uint8_t>(out);
 	}
 
 	struct rgba {
@@ -77,18 +77,18 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	// The colors of a block. With transparency (DXT1) the block has 4 colors when the first is bigger than the second and 3 and
 	// see-through black otherwise. BC2 and BC3 blocks always have 4.
 	static void decode_bc1_colors(const uint8_t* src, rgba* palette, bool transparency) {
-		uint32_t c0 = uint32_t(src[0] | (src[1] << 8));
-		uint32_t c1 = uint32_t(src[2] | (src[3] << 8));
+		uint32_t c0 = static_cast<uint32_t>(src[0] | (src[1] << 8));
+		uint32_t c1 = static_cast<uint32_t>(src[2] | (src[3] << 8));
 		auto unpack = [](uint32_t c) {
 			return rgba{expand((c >> 11) & 31, 5), expand((c >> 5) & 63, 6), expand(c & 31, 5), 255};
 		};
 		palette[0] = unpack(c0);
 		palette[1] = unpack(c1);
 		if (!transparency || (c0 > c1)) {
-			palette[2] = {uint8_t((2 * palette[0].r + palette[1].r) / 3), uint8_t((2 * palette[0].g + palette[1].g) / 3), uint8_t((2 * palette[0].b + palette[1].b) / 3), 255};
-			palette[3] = {uint8_t((palette[0].r + 2 * palette[1].r) / 3), uint8_t((palette[0].g + 2 * palette[1].g) / 3), uint8_t((palette[0].b + 2 * palette[1].b) / 3), 255};
+			palette[2] = {static_cast<uint8_t>((2 * palette[0].r + palette[1].r) / 3), static_cast<uint8_t>((2 * palette[0].g + palette[1].g) / 3), static_cast<uint8_t>((2 * palette[0].b + palette[1].b) / 3), 255};
+			palette[3] = {static_cast<uint8_t>((palette[0].r + 2 * palette[1].r) / 3), static_cast<uint8_t>((palette[0].g + 2 * palette[1].g) / 3), static_cast<uint8_t>((palette[0].b + 2 * palette[1].b) / 3), 255};
 		} else {
-			palette[2] = {uint8_t((palette[0].r + palette[1].r) / 2), uint8_t((palette[0].g + palette[1].g) / 2), uint8_t((palette[0].b + palette[1].b) / 2), 255};
+			palette[2] = {static_cast<uint8_t>((palette[0].r + palette[1].r) / 2), static_cast<uint8_t>((palette[0].g + palette[1].g) / 2), static_cast<uint8_t>((palette[0].b + palette[1].b) / 2), 255};
 			palette[3] = {0, 0, 0, 0};
 		}
 	}
@@ -100,18 +100,18 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		v[1] = src[1];
 		if (v[0] > v[1]) {
 			for (int32_t i = 1; i < 7; i++) {
-				v[i + 1] = uint8_t(((7 - i) * v[0] + i * v[1]) / 7);
+				v[i + 1] = static_cast<uint8_t>(((7 - i) * v[0] + i * v[1]) / 7);
 			}
 		} else {
 			for (int32_t i = 1; i < 5; i++) {
-				v[i + 1] = uint8_t(((5 - i) * v[0] + i * v[1]) / 5);
+				v[i + 1] = static_cast<uint8_t>(((5 - i) * v[0] + i * v[1]) / 5);
 			}
 			v[6] = 0;
 			v[7] = 255;
 		}
 		uint64_t bits = 0;
 		for (int32_t i = 0; i < 6; i++) {
-			bits |= uint64_t(src[2 + i]) << (8 * i);
+			bits |= static_cast<uint64_t>(src[2 + i]) << (8 * i);
 		}
 		for (int32_t i = 0; i < 16; i++) {
 			out[i] = v[(bits >> (3 * i)) & 7];
@@ -146,7 +146,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			}
 		} else {
 			for (int32_t i = 0; i < 16; i++) {
-				out[i].a = uint8_t(((src[i / 2] >> (4 * (i & 1))) & 15) * 17);
+				out[i].a = static_cast<uint8_t>(((src[i / 2] >> (4 * (i & 1))) & 15) * 17);
 			}
 		}
 	}
@@ -167,11 +167,11 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		decode_bc4_block(src, x);
 		decode_bc4_block(src + 8, y);
 		for (int32_t i = 0; i < 16; i++) {
-			float nx = float(x[i]) / 127.5f - 1.0f;
-			float ny = float(y[i]) / 127.5f - 1.0f;
+			float nx = static_cast<float>(x[i]) / 127.5f - 1.0f;
+			float ny = static_cast<float>(y[i]) / 127.5f - 1.0f;
 			float nz = 1.0f - nx * nx - ny * ny;
 			nz = (nz > 0.0f) ? sqrtf(nz) : 0.0f;
-			out[i] = {x[i], y[i], uint8_t(nz * 127.5f + 127.5f + 0.5f), 255};
+			out[i] = {x[i], y[i], static_cast<uint8_t>(nz * 127.5f + 127.5f + 0.5f), 255};
 		}
 	}
 
@@ -230,7 +230,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		uint32_t read(int32_t count) {
 			uint32_t out = 0;
 			for (int32_t i = 0; i < count; i++, position++) {
-				out |= uint32_t((data[position >> 3] >> (position & 7)) & 1) << i;
+				out |= static_cast<uint32_t>((data[position >> 3] >> (position & 7)) & 1) << i;
 			}
 			return out;
 		}
@@ -259,13 +259,13 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		int32_t bits[4] = {m.color_bits, m.color_bits, m.color_bits, m.alpha_bits};
 		for (int32_t channel = 0; channel < 4; channel++) {
 			for (int32_t e = 0; e < endpoints; e++) {
-				color[e][channel] = uint8_t(in.read(bits[channel]));
+				color[e][channel] = static_cast<uint8_t>(in.read(bits[channel]));
 			}
 		}
 		int32_t pbits = m.endpoint_pbits ? endpoints : (m.shared_pbits ? m.subsets : 0);
 		uint8_t pbit[6] = {0, 0, 0, 0, 0, 0};
 		for (int32_t p = 0; p < pbits; p++) {
-			pbit[p] = uint8_t(in.read(1));
+			pbit[p] = static_cast<uint8_t>(in.read(1));
 		}
 		for (int32_t e = 0; e < endpoints; e++) {
 			for (int32_t channel = 0; channel < 4; channel++) {
@@ -308,11 +308,11 @@ namespace blitzllvm::runtime::gfx::dds_read {
 		uint8_t index[16];
 		uint8_t index2[16];
 		for (int32_t i = 0; i < 16; i++) {
-			index[i] = uint8_t(in.read(m.index_bits - (is_anchor(i) ? 1 : 0)));
+			index[i] = static_cast<uint8_t>(in.read(m.index_bits - (is_anchor(i) ? 1 : 0)));
 		}
 		if (m.index2_bits) {
 			for (int32_t i = 0; i < 16; i++) {
-				index2[i] = uint8_t(in.read(m.index2_bits - (i == 0 ? 1 : 0)));
+				index2[i] = static_cast<uint8_t>(in.read(m.index2_bits - (i == 0 ? 1 : 0)));
 			}
 		}
 
@@ -342,9 +342,9 @@ namespace blitzllvm::runtime::gfx::dds_read {
 			int32_t wa = bc7_weights(ab)[ai];
 			uint8_t px[4];
 			for (int32_t channel = 0; channel < 3; channel++) {
-				px[channel] = uint8_t((a[channel] * (64 - wc) + b[channel] * wc + 32) >> 6);
+				px[channel] = static_cast<uint8_t>((a[channel] * (64 - wc) + b[channel] * wc + 32) >> 6);
 			}
-			px[3] = uint8_t((a[3] * (64 - wa) + b[3] * wa + 32) >> 6);
+			px[3] = static_cast<uint8_t>((a[3] * (64 - wa) + b[3] * wa + 32) >> 6);
 			if (rotation) {
 				uint8_t t = px[3];
 				px[3] = px[rotation - 1];
@@ -492,7 +492,7 @@ namespace blitzllvm::runtime::gfx::dds_read {
 	static int32_t mask_bits(uint32_t mask) {
 		int32_t n = 0;
 		for (; mask; mask >>= 1) {
-			n += int32_t(mask & 1);
+			n += static_cast<int32_t>(mask & 1);
 		}
 		return n;
 	}
@@ -514,7 +514,7 @@ namespace blitzllvm::runtime::gfx {
 
 	size_t block_bytes(block_format format, int32_t width, int32_t height) {
 		size_t per_block = (format == block_format::bc1 || format == block_format::bc4) ? 8 : 16;
-		return size_t((width + 3) / 4) * size_t((height + 3) / 4) * per_block;
+		return static_cast<size_t>((width + 3) / 4) * static_cast<size_t>((height + 3) / 4) * per_block;
 	}
 
 	void decode_blocks(block_format format, int32_t width, int32_t height, const uint8_t* data, uint8_t* out) {
@@ -523,7 +523,7 @@ namespace blitzllvm::runtime::gfx {
 		rgba tile[16];
 		for (int32_t by = 0; by < (height + 3) / 4; by++) {
 			for (int32_t bx = 0; bx < (width + 3) / 4; bx++) {
-				const uint8_t* src = data + (size_t(by) * size_t((width + 3) / 4) + size_t(bx)) * per_block;
+				const uint8_t* src = data + (static_cast<size_t>(by) * static_cast<size_t>((width + 3) / 4) + static_cast<size_t>(bx)) * per_block;
 				switch (format) {
 				case block_format::bc1:
 					decode_bc1_block(src, tile, unused);
@@ -548,7 +548,7 @@ namespace blitzllvm::runtime::gfx {
 					int32_t x = bx * 4 + (i & 3);
 					int32_t y = by * 4 + (i >> 2);
 					if ((x < width) && (y < height)) {
-						memcpy(out + (size_t(y) * size_t(width) + size_t(x)) * 4, &tile[i], 4);
+						memcpy(out + (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4, &tile[i], 4);
 					}
 				}
 			}
@@ -563,8 +563,8 @@ namespace blitzllvm::runtime::gfx {
 				return nullptr;
 			}
 			for (int32_t y = 0; y < height; y++) {
-				uint8_t* row = static_cast<uint8_t*>(surface->pixels) + size_t(y) * size_t(surface->pitch);
-				memcpy(row, pixels + size_t(y) * size_t(width) * 4, size_t(width) * 4);
+				uint8_t* row = static_cast<uint8_t*>(surface->pixels) + static_cast<size_t>(y) * static_cast<size_t>(surface->pitch);
+				memcpy(row, pixels + static_cast<size_t>(y) * static_cast<size_t>(width) * 4, static_cast<size_t>(width) * 4);
 				if (!has_alpha) {
 					for (int32_t x = 0; x < width; x++) {
 						row[x * 4 + 3] = 255;
@@ -604,12 +604,12 @@ namespace blitzllvm::runtime::gfx {
 				uint32_t stored = (read32(header + 4) & 0x20000) ? read32(header + 24) : 1;
 				uint32_t levels = 1; // DDSD_MIPMAPCOUNT
 				stored = stored > 1 ? stored : 1;
-				size_t bytes = block_bytes(f.type, int32_t(width), int32_t(height));
+				size_t bytes = block_bytes(f.type, static_cast<int32_t>(width), static_cast<int32_t>(height));
 				if (available < bytes) {
 					return false;
 				}
 				for (uint32_t level = 1; level < stored && level < mip_count(width, height); level++) {
-					size_t more = block_bytes(f.type, int32_t(std::max(width >> level, 1u)), int32_t(std::max(height >> level, 1u)));
+					size_t more = block_bytes(f.type, static_cast<int32_t>(std::max(width >> level, 1u)), static_cast<int32_t>(std::max(height >> level, 1u)));
 					if (available < bytes + more) {
 						break;
 					}
@@ -617,10 +617,10 @@ namespace blitzllvm::runtime::gfx {
 					levels++;
 				}
 				out.block = f.type;
-				out.width = int32_t(width);
-				out.height = int32_t(height);
+				out.width = static_cast<int32_t>(width);
+				out.height = static_cast<int32_t>(height);
 				out.size = bytes;
-				out.mips = int32_t(levels);
+				out.mips = static_cast<int32_t>(levels);
 				out.blocks = static_cast<uint8_t*>(bb_malloc(bytes));
 				if (!out.blocks) {
 					return false;
@@ -630,10 +630,10 @@ namespace blitzllvm::runtime::gfx {
 				if ((f.type == block_format::bc2) || (f.type == block_format::bc3)) {
 					out.has_alpha = true;
 				} else if ((f.type == block_format::bc1) || (f.type == block_format::bc7)) {
-					uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(width) * height * 4));
+					uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(width) * height * 4));
 					if (pixels) {
-						decode_blocks(f.type, int32_t(width), int32_t(height), data, pixels);
-						for (size_t i = 0; i < size_t(width) * height; i++) {
+						decode_blocks(f.type, static_cast<int32_t>(width), static_cast<int32_t>(height), data, pixels);
+						for (size_t i = 0; i < static_cast<size_t>(width) * height; i++) {
 							if (pixels[i * 4 + 3] != 255) {
 								out.has_alpha = true;
 								break;
@@ -644,15 +644,15 @@ namespace blitzllvm::runtime::gfx {
 				}
 				return true;
 			}
-			if (available < size_t(width) * height * (f.bits / 8)) {
+			if (available < static_cast<size_t>(width) * height * (f.bits / 8)) {
 				return false;
 			}
 
-			uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(width) * height * 4));
+			uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(width) * height * 4));
 			if (!pixels) {
 				return false;
 			}
-			int32_t bytes = int32_t(f.bits / 8);
+			int32_t bytes = static_cast<int32_t>(f.bits / 8);
 			int32_t shift[4];
 			int32_t count[4];
 			for (int32_t c = 0; c < 4; c++) {
@@ -662,12 +662,12 @@ namespace blitzllvm::runtime::gfx {
 			bool has_alpha = f.mask[3] != 0;
 			for (uint32_t y = 0; y < height; y++) {
 				for (uint32_t x = 0; x < width; x++) {
-					const uint8_t* src = data + (size_t(y) * width + x) * size_t(bytes);
+					const uint8_t* src = data + (static_cast<size_t>(y) * width + x) * static_cast<size_t>(bytes);
 					uint32_t v = 0;
 					for (int32_t i = 0; i < bytes; i++) {
-						v |= uint32_t(src[i]) << (8 * i);
+						v |= static_cast<uint32_t>(src[i]) << (8 * i);
 					}
-					uint8_t* dst = pixels + (size_t(y) * width + x) * 4;
+					uint8_t* dst = pixels + (static_cast<size_t>(y) * width + x) * 4;
 					for (int32_t c = 0; c < 4; c++) {
 						if (f.mask[c]) {
 							dst[c] = expand((v & f.mask[c]) >> shift[c], count[c]);
@@ -680,9 +680,9 @@ namespace blitzllvm::runtime::gfx {
 					}
 				}
 			}
-			out.surface = make_surface(pixels, int32_t(width), int32_t(height), has_alpha);
-			out.width = int32_t(width);
-			out.height = int32_t(height);
+			out.surface = make_surface(pixels, static_cast<int32_t>(width), static_cast<int32_t>(height), has_alpha);
+			out.width = static_cast<int32_t>(width);
+			out.height = static_cast<int32_t>(height);
 			out.has_alpha = has_alpha;
 			bb_free(pixels);
 			return out.surface != nullptr;
@@ -700,7 +700,7 @@ namespace blitzllvm::runtime::gfx {
 	SDL_Surface* picture_surface(picture& p) {
 		SDL_Surface* surface = p.surface;
 		if (!surface && p.blocks) {
-			uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(p.width) * size_t(p.height) * 4));
+			uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(p.width) * static_cast<size_t>(p.height) * 4));
 			if (pixels) {
 				decode_blocks(p.block, p.width, p.height, p.blocks, pixels);
 				surface = make_surface(pixels, p.width, p.height, p.has_alpha);
@@ -717,10 +717,10 @@ namespace blitzllvm::runtime::gfx {
 		if (!p.blocks || p.width <= 0 || p.height <= 0) {
 			return;
 		}
-		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(p.width) * size_t(p.height) * 4));
+		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(p.width) * static_cast<size_t>(p.height) * 4));
 		if (pixels) {
 			decode_blocks(p.block, p.width, p.height, p.blocks, pixels);
-			sprite_hull_compute(hull, pixels, p.width, p.height, size_t(p.width), flags);
+			sprite_hull_compute(hull, pixels, p.width, p.height, static_cast<size_t>(p.width), flags);
 			bb_free(pixels);
 		}
 	}
@@ -805,7 +805,7 @@ namespace blitzllvm::runtime::gfx {
 				alpha = 0;
 				SDL_Surface* rgba = (out.surface->format == SDL_PIXELFORMAT_RGBA32) ? out.surface : nullptr;
 				for (int32_t y = 0; rgba && !alpha && (y < rgba->h); y++) {
-					const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch);
+					const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
 					for (int32_t x = 0; x < rgba->w; x++) {
 						if (row[x * 4 + 3] != 255) {
 							alpha = 1;
@@ -926,7 +926,7 @@ namespace blitzllvm::runtime::gfx {
 					fprintf(stderr, "warning: Can't load '%s': %d frames of %dx%d do not fit in a texture of %d pixels.\n", file, n, w, h, animation_sheet_limit);
 				} else {
 					SDL_Surface* sheet = SDL_CreateSurface(cols * w, rows * h, SDL_PIXELFORMAT_RGBA32);
-					out.delays = static_cast<int32_t*>(bb_malloc(sizeof(int32_t) * size_t(n)));
+					out.delays = static_cast<int32_t*>(bb_malloc(sizeof(int32_t) * static_cast<size_t>(n)));
 					bool alpha = false;
 					for (int32_t i = 0; sheet && (i < n); i++) {
 						SDL_Surface* frame = SDL_ConvertSurface(anim->frames[first + i], SDL_PIXELFORMAT_RGBA32);
@@ -938,7 +938,7 @@ namespace blitzllvm::runtime::gfx {
 						SDL_BlitSurface(frame, nullptr, sheet, &dest);
 						for (int32_t y = 0; !alpha && (y < frame->h); y++) {
 							for (int32_t x = 0; x < frame->w; x++) {
-								if (static_cast<uint8_t*>(frame->pixels)[size_t(y) * size_t(frame->pitch) + size_t(x) * 4 + 3] != 255) {
+								if (static_cast<uint8_t*>(frame->pixels)[static_cast<size_t>(y) * static_cast<size_t>(frame->pitch) + static_cast<size_t>(x) * 4 + 3] != 255) {
 									alpha = true;
 									break;
 								}

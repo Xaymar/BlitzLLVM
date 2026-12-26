@@ -59,7 +59,7 @@ namespace blitzllvm::runtime::gfx {
 			return false; // Not directly next to the program.
 		}
 		for (auto& c : name) {
-			c = char(tolower(static_cast<uint8_t>(c)));
+			c = static_cast<char>(tolower(static_cast<uint8_t>(c)));
 		}
 		if (name.compare(0, 3, "lib") == 0) {
 			name.erase(0, 3);
@@ -167,7 +167,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		std::string extension = std::string(" ") + (dot + 1) + " ";
 		for (auto& c : extension) {
-			c = char(tolower(static_cast<uint8_t>(c)));
+			c = static_cast<char>(tolower(static_cast<uint8_t>(c)));
 		}
 		for (auto& family : codec_families) {
 			if (!family.found && (strstr(family.extensions, extension.c_str()) != nullptr)) {

@@ -31,17 +31,17 @@ void bb_affinity_main(void) {
 	}
 	allowed = process;
 	for (main_cpu = 0; main_cpu < sizeof(DWORD_PTR) * 8; main_cpu++) {
-		if (process & ((DWORD_PTR)1 << main_cpu)) {
+		if (process & (static_cast<DWORD_PTR>(1) << main_cpu)) {
 			break;
 		}
 	}
-	avoid_mask = (DWORD_PTR)1 << main_cpu;
+	avoid_mask = static_cast<DWORD_PTR>(1) << main_cpu;
 
 	// The CPUs on the same core (SMT) share its execution units: helpers on them would slow the main thread down.
 	DWORD size = 0;
 	GetLogicalProcessorInformation(NULL, &size);
 	if (size) {
-		SYSTEM_LOGICAL_PROCESSOR_INFORMATION* info = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION*)HeapAlloc(GetProcessHeap(), 0, size);
+		SYSTEM_LOGICAL_PROCESSOR_INFORMATION* info = static_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION*>(HeapAlloc(GetProcessHeap(), 0, size));
 		if (info && GetLogicalProcessorInformation(info, &size)) {
 			for (DWORD i = 0; i < size / sizeof(*info); i++) {
 				if (info[i].Relationship == RelationProcessorCore && (info[i].ProcessorMask & avoid_mask)) {
@@ -56,7 +56,7 @@ void bb_affinity_main(void) {
 	// Only the first group (up to 64 CPUs) is handled; the hint is for the CPU the process starts on.
 	PROCESSOR_NUMBER number = {0};
 	number.Group = 0;
-	number.Number = (BYTE)main_cpu;
+	number.Number = static_cast<BYTE>(main_cpu);
 	SetThreadIdealProcessorEx(GetCurrentThread(), &number, NULL);
 	pin_ready = 1;
 }
@@ -79,7 +79,7 @@ void bb_affinity_helper(uint32_t index) {
 			if (pick-- == 0) {
 				PROCESSOR_NUMBER number = {0};
 				number.Group = 0;
-				number.Number = (BYTE)i;
+				number.Number = static_cast<BYTE>(i);
 				SetThreadIdealProcessorEx(GetCurrentThread(), &number, NULL);
 				return;
 			}
@@ -105,10 +105,10 @@ void bb_affinity_helper(uint32_t index) {
 extern "C" {
 
 	uint32_t bb_work_threads(uint32_t cores) {
-		int32_t total = (int32_t)(cores / 2 < 8 ? cores / 2 : 8);
+		int32_t total = static_cast<int32_t>(cores / 2 < 8 ? cores / 2 : 8);
 #if defined(BB_TEST_HOOKS)
 		total = bb_env_int("BLITZLLVM_TEST_THREADS", total); // The tests run the pool with other counts, up to 16.
 #endif
-		return total < 1 ? 1u : (total > 16 ? 16u : (uint32_t)total);
+		return total < 1 ? 1u : (total > 16 ? 16u : static_cast<uint32_t>(total));
 	}
 }

@@ -129,7 +129,7 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::rhi::format rhi_format(VkFormat format);
 
 	inline VkShaderModule vk_shader(blitzllvm::runtime::rhi::shader shader) {
-		return VkShaderModule(shader.id);
+		return reinterpret_cast<VkShaderModule>(shader.id);
 	}
 
 	/** Makes the pipeline of a description: the one translation to Vulkan state, see rhi/rhi.hpp. */
@@ -143,15 +143,15 @@ namespace blitzllvm::runtime::gfx {
 	gpu_image create_image_vk(uint32_t width, uint32_t height, VkImageUsageFlags usage, VkFormat format, VkImageAspectFlags aspect, const VkComponentMapping* components, uint32_t mips, uint32_t layers, uint32_t samples);
 
 	inline VkDescriptorSet vk_set(blitzllvm::runtime::rhi::binding_group g) {
-		return VkDescriptorSet(g.id);
+		return reinterpret_cast<VkDescriptorSet>(g.id);
 	}
 
 	inline blitzllvm::runtime::rhi::binding_group make_group(VkDescriptorSet s) {
-		return blitzllvm::runtime::rhi::binding_group{uint64_t(s)};
+		return blitzllvm::runtime::rhi::binding_group{reinterpret_cast<uint64_t>(s)};
 	}
 
 	inline VkPipelineLayout vk_layout(blitzllvm::runtime::rhi::pipeline_layout layout) {
-		return VkPipelineLayout(layout.id);
+		return reinterpret_cast<VkPipelineLayout>(layout.id);
 	}
 
 	/** The set layout that a kind of group has on Vulkan. */
@@ -164,7 +164,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	inline VkSampler vk_sampler(blitzllvm::runtime::rhi::sampler s) {
-		return VkSampler(s.id);
+		return reinterpret_cast<VkSampler>(s.id);
 	}
 } // namespace blitzllvm::runtime::gfx
 

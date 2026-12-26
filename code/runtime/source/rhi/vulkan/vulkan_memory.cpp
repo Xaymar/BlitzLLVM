@@ -83,7 +83,7 @@ namespace blitzllvm::runtime::gfx {
 			VmaTotalStatistics stats;
 			vmaCalculateStatistics(vkd.allocator, &stats);
 			if (stats.total.statistics.allocationCount) {
-				fprintf(stderr, "GPU memory leak: %u allocations (%" PRIu64 " bytes) were not freed.\n", uint32_t(stats.total.statistics.allocationCount), uint64_t(stats.total.statistics.allocationBytes));
+				fprintf(stderr, "GPU memory leak: %u allocations (%" PRIu64 " bytes) were not freed.\n", (stats.total.statistics.allocationCount), static_cast<uint64_t>(stats.total.statistics.allocationBytes));
 			}
 		}
 		vmaDestroyAllocator(vkd.allocator);
@@ -170,7 +170,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static VkDeviceSize image_size_estimate(const VkImageCreateInfo& info) {
-		VkDeviceSize size = VkDeviceSize(info.extent.width) * info.extent.height * 4 * info.arrayLayers * VkDeviceSize(info.samples);
+		VkDeviceSize size = static_cast<VkDeviceSize>(info.extent.width) * info.extent.height * 4 * info.arrayLayers * static_cast<VkDeviceSize>(info.samples);
 		return (info.mipLevels > 1) ? size + size / 3 : size;
 	}
 
@@ -278,7 +278,7 @@ namespace blitzllvm::runtime::gfx {
 			buffer = VK_NULL_HANDLE;
 			allocation = VK_NULL_HANDLE;
 			if (mapped) {
-				*mapped = lost_dummy_memory(size_t(size));
+				*mapped = lost_dummy_memory(static_cast<size_t>(size));
 			}
 			return;
 		}
@@ -313,7 +313,7 @@ namespace blitzllvm::runtime::gfx {
 		if (created != VK_SUCCESS) {
 			buffer = VK_NULL_HANDLE;
 			allocation = VK_NULL_HANDLE;
-			*mapped = lost_dummy_memory(size_t(size));
+			*mapped = lost_dummy_memory(static_cast<size_t>(size));
 			return;
 		}
 		if (bb_env_bool("BLITZLLVM_MESH_REPORT", false)) {
@@ -321,7 +321,7 @@ namespace blitzllvm::runtime::gfx {
 			if (reports++ < 4) {
 				VkMemoryPropertyFlags flags = 0;
 				vmaGetAllocationMemoryProperties(vkd.allocator, allocation, &flags);
-				fprintf(stderr, "mesh buffer %" PRIu64 " bytes: memory flags 0x%x (device local %d, host cached %d)\n", uint64_t(size), uint32_t(flags), (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0);
+				fprintf(stderr, "mesh buffer %" PRIu64 " bytes: memory flags 0x%x (device local %d, host cached %d)\n", static_cast<uint64_t>(size), static_cast<uint32_t>(flags), (flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0);
 			}
 		}
 		*mapped = result.pMappedData;
@@ -389,7 +389,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			}
 			for (uint32_t i = 0; i < pass.moveCount; i++) {
 				VmaDefragmentationMove& move = pass.pMoves[i];
-				if (!move_one(uint64_t(move.srcAllocation), uint64_t(move.dstTmpAllocation))) {
+				if (!move_one(reinterpret_cast<uint64_t>(move.srcAllocation), reinterpret_cast<uint64_t>(move.dstTmpAllocation))) {
 					move.operation = VMA_DEFRAGMENTATION_MOVE_OPERATION_IGNORE;
 				}
 			}
@@ -404,7 +404,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	void destroy_retired_buffer(uint64_t buffer, uint64_t allocation) {
-		vmaDestroyBuffer(blitzllvm::runtime::gfx::vkd.allocator, VkBuffer(buffer), VmaAllocation(allocation));
+		vmaDestroyBuffer(blitzllvm::runtime::gfx::vkd.allocator, reinterpret_cast<VkBuffer>(buffer), reinterpret_cast<VmaAllocation>(allocation));
 	}
 
 	bool create_buffer_any_thread(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {
@@ -433,7 +433,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 	}
 
 	bool move_buffer(gpu_buffer& buffer, uint64_t destination_handle) {
-		VmaAllocation destination = VmaAllocation(destination_handle);
+		VmaAllocation destination = reinterpret_cast<VmaAllocation>(destination_handle);
 		if (!buffer.vk || !buffer.mapped || !buffer.size) {
 			return false;
 		}
@@ -449,10 +449,10 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			}
 			return false;
 		}
-		memcpy(to, buffer.mapped, size_t(buffer.size));
+		memcpy(to, buffer.mapped, static_cast<size_t>(buffer.size));
 		vmaUnmapMemory(blitzllvm::runtime::gfx::vkd.allocator, destination);
-		vkDestroyBuffer(blitzllvm::runtime::gfx::vkd.device, VkBuffer(buffer.vk), nullptr); // The allocation stays: the allocator hands it the memory that it was moved to.
-		buffer.vk = uint64_t(fresh);
+		vkDestroyBuffer(blitzllvm::runtime::gfx::vkd.device, reinterpret_cast<VkBuffer>(buffer.vk), nullptr); // The allocation stays: the allocator hands it the memory that it was moved to.
+		buffer.vk = reinterpret_cast<uint64_t>(fresh);
 		return true;
 	}
 
@@ -463,14 +463,14 @@ namespace blitzllvm::runtime::rhi::vulkan {
 
 	void buffer_moved(gpu_buffer& buffer) {
 		VmaAllocationInfo now;
-		vmaGetAllocationInfo(blitzllvm::runtime::gfx::vkd.allocator, VmaAllocation(buffer.allocation), &now);
+		vmaGetAllocationInfo(blitzllvm::runtime::gfx::vkd.allocator, reinterpret_cast<VmaAllocation>(buffer.allocation), &now);
 		buffer.mapped = now.pMappedData;
 	}
 
 	void destroy_buffer_any_thread(gpu_buffer& buffer) {
 		std::shared_lock<std::shared_mutex> gate(blitzllvm::runtime::gfx::prebuild_gate);
 		if (buffer.vk && blitzllvm::runtime::gfx::prebuild_allocator) {
-			vmaDestroyBuffer(blitzllvm::runtime::gfx::prebuild_allocator, VkBuffer(buffer.vk), VmaAllocation(buffer.allocation));
+			vmaDestroyBuffer(blitzllvm::runtime::gfx::prebuild_allocator, reinterpret_cast<VkBuffer>(buffer.vk), reinterpret_cast<VmaAllocation>(buffer.allocation));
 		}
 		buffer = gpu_buffer();
 	}

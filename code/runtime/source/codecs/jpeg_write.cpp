@@ -53,8 +53,8 @@ namespace blitzllvm::runtime::gfx {
 				int32_t index = 0;
 				for (int32_t len = 1; len <= 16; len++) {
 					for (int32_t i = 0; i < bits[len - 1]; i++) {
-						code[values[index]] = uint16_t(next++);
-						length[values[index]] = uint8_t(len);
+						code[values[index]] = static_cast<uint16_t>(next++);
+						length[values[index]] = static_cast<uint8_t>(len);
 						index++;
 					}
 					next <<= 1;
@@ -77,7 +77,7 @@ namespace blitzllvm::runtime::gfx {
 				buffer = (buffer << count) | (value & ((1u << count) - 1));
 				used += count;
 				while (used >= 8) {
-					uint8_t byte = uint8_t(buffer >> (used - 8));
+					uint8_t byte = static_cast<uint8_t>(buffer >> (used - 8));
 					out.push_back(byte);
 					if (byte == 0xFF) {
 						out.push_back(0); // A 0xFF in the data is told from a marker by a 0 after it.
@@ -123,19 +123,19 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		static void put16(std::vector<uint8_t>& out, int32_t value) {
-			out.push_back(uint8_t(value >> 8));
-			out.push_back(uint8_t(value));
+			out.push_back(static_cast<uint8_t>(value >> 8));
+			out.push_back(static_cast<uint8_t>(value));
 		}
 
 		static void marker(std::vector<uint8_t>& out, int32_t code) {
 			out.push_back(0xFF);
-			out.push_back(uint8_t(code));
+			out.push_back(static_cast<uint8_t>(code));
 		}
 
 		static void define_huffman(std::vector<uint8_t>& out, int32_t cls_and_id, const huffman_table& table) {
 			marker(out, 0xC4);
 			put16(out, 2 + 1 + 16 + table.count);
-			out.push_back(uint8_t(cls_and_id));
+			out.push_back(static_cast<uint8_t>(cls_and_id));
 			out.insert(out.end(), table.bits, table.bits + 16);
 			out.insert(out.end(), table.values, table.values + table.count);
 		}
@@ -146,7 +146,7 @@ namespace blitzllvm::runtime::gfx {
 			previous = value;
 			int32_t size = bit_length(diff < 0 ? -diff : diff);
 			w.symbol(table, size);
-			w.put(uint32_t(diff < 0 ? diff - 1 : diff), size);
+			w.put(static_cast<uint32_t>(diff < 0 ? diff - 1 : diff), size);
 		}
 
 		static void put_ac(bit_writer& w, const huffman_table& table, const int16_t* block, int32_t first, int32_t last) {
@@ -163,7 +163,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 				int32_t size = bit_length(value < 0 ? -value : value);
 				w.symbol(table, (run << 4) | size);
-				w.put(uint32_t(value < 0 ? value - 1 : value), size);
+				w.put(static_cast<uint32_t>(value < 0 ? value - 1 : value), size);
 				run = 0;
 			}
 			if (run) {
@@ -180,7 +180,7 @@ namespace blitzllvm::runtime::gfx {
 				dct_table() {
 					for (int32_t u = 0; u < 8; u++) {
 						for (int32_t x = 0; x < 8; x++) {
-							entry[u][x] = float(std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0) * (u == 0 ? std::sqrt(0.125) : 0.5));
+							entry[u][x] = static_cast<float>(std::cos((2 * x + 1) * u * 3.14159265358979323846 / 16.0) * (u == 0 ? std::sqrt(0.125) : 0.5));
 						}
 					}
 				}
@@ -219,8 +219,8 @@ namespace blitzllvm::runtime::gfx {
 		for (int32_t i = 0; i < 64; i++) {
 			int32_t l = (jpeg_write::quant_luma[jpeg_write::zigzag[i]] * scale + 50) / 100;
 			int32_t c = (jpeg_write::quant_chroma[jpeg_write::zigzag[i]] * scale + 50) / 100;
-			quant[0][i] = uint8_t(l < 1 ? 1 : (l > 255 ? 255 : l));
-			quant[1][i] = uint8_t(c < 1 ? 1 : (c > 255 ? 255 : c));
+			quant[0][i] = static_cast<uint8_t>(l < 1 ? 1 : (l > 255 ? 255 : l));
+			quant[1][i] = static_cast<uint8_t>(c < 1 ? 1 : (c > 255 ? 255 : c));
 		}
 
 		// Luma is sampled h by v times as often as the chroma; 4:4:4 is 1x1, 4:2:2 is 2x1 and 4:2:0 is 2x2.
@@ -238,7 +238,7 @@ namespace blitzllvm::runtime::gfx {
 			int32_t plane_h = (height * comps[c].v + vmax - 1) / vmax;
 			comps[c].real_w = (plane_w + 7) / 8;
 			comps[c].real_h = (plane_h + 7) / 8;
-			comps[c].coefficients.assign(size_t(comps[c].blocks_w) * size_t(comps[c].blocks_h) * 64, 0);
+			comps[c].coefficients.assign(static_cast<size_t>(comps[c].blocks_w) * static_cast<size_t>(comps[c].blocks_h) * 64, 0);
 		}
 
 		// The planes at full resolution with the edge repeated to the padded size, then the chroma is averaged down.
@@ -246,16 +246,16 @@ namespace blitzllvm::runtime::gfx {
 		int32_t ph = mcuy * 8 * vmax;
 		std::vector<float> plane[3];
 		for (auto& p : plane) {
-			p.resize(size_t(pw) * size_t(ph));
+			p.resize(static_cast<size_t>(pw) * static_cast<size_t>(ph));
 		}
 		for (int32_t y = 0; y < ph; y++) {
-			const uint8_t* row = rgba + size_t(y < height ? y : height - 1) * size_t(width) * 4;
+			const uint8_t* row = rgba + static_cast<size_t>(y < height ? y : height - 1) * static_cast<size_t>(width) * 4;
 			for (int32_t x = 0; x < pw; x++) {
-				const uint8_t* px = row + size_t(x < width ? x : width - 1) * 4;
+				const uint8_t* px = row + static_cast<size_t>(x < width ? x : width - 1) * 4;
 				float r = px[0];
 				float g = px[1];
 				float b = px[2];
-				size_t i = size_t(y) * size_t(pw) + size_t(x);
+				size_t i = static_cast<size_t>(y) * static_cast<size_t>(pw) + static_cast<size_t>(x);
 				plane[0][i] = 0.299f * r + 0.587f * g + 0.114f * b - 128.0f;
 				plane[1][i] = -0.168736f * r - 0.331264f * g + 0.5f * b;
 				plane[2][i] = 0.5f * r - 0.418688f * g - 0.081312f * b;
@@ -274,18 +274,18 @@ namespace blitzllvm::runtime::gfx {
 							float sum = 0;
 							for (int32_t dy = 0; dy < fy; dy++) {
 								for (int32_t dx = 0; dx < fx; dx++) {
-									sum += plane[c][size_t((by * 8 + y) * fy + dy) * size_t(pw) + size_t((bx * 8 + x) * fx + dx)];
+									sum += plane[c][static_cast<size_t>((by * 8 + y) * fy + dy) * static_cast<size_t>(pw) + static_cast<size_t>((bx * 8 + x) * fx + dx)];
 								}
 							}
-							in[y * 8 + x] = sum / float(fx * fy);
+							in[y * 8 + x] = sum / static_cast<float>(fx * fy);
 						}
 					}
 					jpeg_write::forward_dct(in, coeffs);
-					int16_t* block = &comp.coefficients[(size_t(by) * size_t(comp.blocks_w) + size_t(bx)) * 64];
+					int16_t* block = &comp.coefficients[(static_cast<size_t>(by) * static_cast<size_t>(comp.blocks_w) + static_cast<size_t>(bx)) * 64];
 					const uint8_t* q = quant[c ? 1 : 0];
 					for (int32_t i = 0; i < 64; i++) {
-						float v = coeffs[jpeg_write::zigzag[i]] / float(q[i]);
-						block[i] = int16_t(v < 0 ? -int32_t(-v + 0.5f) : int32_t(v + 0.5f));
+						float v = coeffs[jpeg_write::zigzag[i]] / static_cast<float>(q[i]);
+						block[i] = static_cast<int16_t>(v < 0 ? -static_cast<int32_t>(-v + 0.5f) : static_cast<int32_t>(v + 0.5f));
 					}
 				}
 			}
@@ -306,7 +306,7 @@ namespace blitzllvm::runtime::gfx {
 		out.insert(out.end(), jfif, jfif + sizeof(jfif));
 		if (!exif.empty() && (exif.size() + 8 <= 65535)) {
 			jpeg_write::marker(out, 0xE1);
-			jpeg_write::put16(out, int32_t(exif.size() + 8));
+			jpeg_write::put16(out, static_cast<int32_t>(exif.size() + 8));
 			static const uint8_t header[] = {'E', 'x', 'i', 'f', 0, 0};
 			out.insert(out.end(), header, header + sizeof(header));
 			out.insert(out.end(), exif.begin(), exif.end());
@@ -314,7 +314,7 @@ namespace blitzllvm::runtime::gfx {
 		for (int32_t t = 0; t < 2; t++) {
 			jpeg_write::marker(out, 0xDB);
 			jpeg_write::put16(out, 67);
-			out.push_back(uint8_t(t));
+			out.push_back(static_cast<uint8_t>(t));
 			out.insert(out.end(), quant[t], quant[t] + 64);
 		}
 		jpeg_write::marker(out, options.progressive ? 0xC2 : 0xC0);
@@ -324,9 +324,9 @@ namespace blitzllvm::runtime::gfx {
 		jpeg_write::put16(out, width);
 		out.push_back(3);
 		for (int32_t c = 0; c < 3; c++) {
-			out.push_back(uint8_t(c + 1));
-			out.push_back(uint8_t((comps[c].h << 4) | comps[c].v));
-			out.push_back(uint8_t(c ? 1 : 0));
+			out.push_back(static_cast<uint8_t>(c + 1));
+			out.push_back(static_cast<uint8_t>((comps[c].h << 4) | comps[c].v));
+			out.push_back(static_cast<uint8_t>(c ? 1 : 0));
 		}
 		define_huffman(out, 0x00, dc[0]);
 		define_huffman(out, 0x10, ac[0]);
@@ -336,17 +336,17 @@ namespace blitzllvm::runtime::gfx {
 		auto start_scan = [&](const int32_t* ids, int32_t count, int32_t ss, int32_t se) {
 			jpeg_write::marker(out, 0xDA);
 			jpeg_write::put16(out, 6 + 2 * count);
-			out.push_back(uint8_t(count));
+			out.push_back(static_cast<uint8_t>(count));
 			for (int32_t i = 0; i < count; i++) {
-				out.push_back(uint8_t(ids[i] + 1));
-				out.push_back(uint8_t(ids[i] ? 0x11 : 0x00));
+				out.push_back(static_cast<uint8_t>(ids[i] + 1));
+				out.push_back(static_cast<uint8_t>(ids[i] ? 0x11 : 0x00));
 			}
-			out.push_back(uint8_t(ss));
-			out.push_back(uint8_t(se));
+			out.push_back(static_cast<uint8_t>(ss));
+			out.push_back(static_cast<uint8_t>(se));
 			out.push_back(0);
 		};
 		auto block_of = [&](int32_t c, int32_t bx, int32_t by) {
-			return &comps[c].coefficients[(size_t(by) * size_t(comps[c].blocks_w) + size_t(bx)) * 64];
+			return &comps[c].coefficients[(static_cast<size_t>(by) * static_cast<size_t>(comps[c].blocks_w) + static_cast<size_t>(bx)) * 64];
 		};
 
 		// The scan of the DC coefficients of all components, which the MCUs of a baseline file carry along with the AC coefficients.

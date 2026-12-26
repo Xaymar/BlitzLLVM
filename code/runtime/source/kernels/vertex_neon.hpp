@@ -107,7 +107,7 @@ namespace blitzllvm::runtime::simd {
 		const int32x4_t iy = vcvtq_s32_f32(vsubq_f32(vaddq_f32(cy, rounding), rounding));
 		// (ix & 0xFFFF) | (iy << 16) in one shift-and-insert.
 		const int32x4_t code = vsliq_n_s32(ix, iy, 16);
-		return vbslq_s32(valid, code, vdupq_n_s32(uint16_t(normal_none)));
+		return vbslq_s32(valid, code, vdupq_n_s32(static_cast<uint16_t>(normal_none)));
 	}
 } // namespace blitzllvm::runtime::simd
 #endif

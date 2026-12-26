@@ -63,8 +63,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 			if (count <= leaf) {
 				int32_t slot = leaves++;
-				b.slot = uint8_t(slot);
-				b.groups = uint8_t((count + 3) / 4);
+				b.slot = static_cast<uint8_t>(slot);
+				b.groups = static_cast<uint8_t>((count + 3) / 4);
 				for (int32_t i = 0; i < leaf; i++) {
 					const entry& e = entries[first + ((i < count) ? i : 0)];
 					int32_t at = slot * leaf + i;
@@ -111,7 +111,7 @@ namespace blitzllvm::runtime::gfx {
 			uint32_t gap = 0;
 			for (int32_t c = 0; c < 3; c++) {
 				int32_t d = (q.c[c] < b.low[c]) ? (b.low[c] - q.c[c]) : ((q.c[c] > b.high[c]) ? (q.c[c] - b.high[c]) : 0);
-				gap += uint32_t(d * d);
+				gap += static_cast<uint32_t>(d * d);
 			}
 			return gap;
 		}
@@ -141,7 +141,7 @@ namespace blitzllvm::runtime::gfx {
 			other = _mm_shuffle_epi32(best, _MM_SHUFFLE(2, 3, 0, 1));
 			less = _mm_cmplt_epi32(other, best);
 			best = _mm_or_si128(_mm_and_si128(less, other), _mm_andnot_si128(less, best));
-			q.gap = uint32_t(_mm_cvtsi128_si32(best));
+			q.gap = static_cast<uint32_t>(_mm_cvtsi128_si32(best));
 #else
 			for (int32_t at = first; at < end; at++) {
 				int32_t d0 = slot_rg[at * 2] - q.c[0];
@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!again) {
 					entries[used++] = {
 						{palette[i][0], palette[i][1], palette[i][2]},
-                        uint8_t(i)
+                        static_cast<uint8_t>(i)
 					};
 				}
 			}
@@ -204,8 +204,8 @@ namespace blitzllvm::runtime::gfx {
 			q.c[2] = blue;
 			q.gap = ~0u;
 #ifdef BB_PALETTE_SSE2
-			q.rg = _mm_set1_epi32(int32_t(red) | (int32_t(green) << 16));
-			q.b = _mm_set1_epi32(int32_t(blue));
+			q.rg = _mm_set1_epi32(static_cast<int32_t>(red) | (static_cast<int32_t>(green) << 16));
+			q.b = _mm_set1_epi32(static_cast<int32_t>(blue));
 			q.lane_gap = _mm_set1_epi32(0x7FFFFFFF);
 			q.lane_index = _mm_setzero_si128();
 			visit(q, 0);

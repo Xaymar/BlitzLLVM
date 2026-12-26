@@ -73,13 +73,13 @@ static void free_program_graphics() {
 // The original Blitz windows have square corners; Windows 11 rounds every top-level window unless asked not to.
 static void disable_rounded_corners(SDL_Window* window) {
 #ifdef _WIN32
-	HWND hwnd = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+	HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 	HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll"); // Loaded at runtime, so older Windows versions keep working.
 	if (!hwnd || !dwmapi) {
 		return;
 	}
 	using set_attribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-	if (auto set_attribute = (set_attribute_t)GetProcAddress(dwmapi, "DwmSetWindowAttribute")) {
+	if (auto set_attribute = reinterpret_cast<set_attribute_t>(GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
 		const DWORD DWMWA_WINDOW_CORNER_PREFERENCE = 33;
 		const DWORD DWMWCP_DONOTROUND = 1;
 		DWORD preference = DWMWCP_DONOTROUND;
@@ -116,11 +116,11 @@ extern "C" {
 		ensure_color_image(image, set);
 		std::vector<uint8_t> data;
 		for (uint32_t layer = 0; layer < image.layers; layer++) {
-			uint8_t* pixels = read_pixels(image, 0, 0, int32_t(recipe.width), int32_t(recipe.height), false, layer);
+			uint8_t* pixels = read_pixels(image, 0, 0, static_cast<int32_t>(recipe.width), static_cast<int32_t>(recipe.height), false, layer);
 			if (!pixels) {
 				return;
 			}
-			data.insert(data.end(), pixels, pixels + size_t(recipe.width) * size_t(recipe.height) * 4);
+			data.insert(data.end(), pixels, pixels + static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
 			bb_free(pixels);
 		}
 		recipe.data = std::move(data);
@@ -218,8 +218,8 @@ extern "C" {
 			g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
 		}
 		g.headless = bb_env_bool("BLITZLLVM_HEADLESS", 0) != 0;
-		g.width = uint32_t(width);
-		g.height = uint32_t(height);
+		g.width = static_cast<uint32_t>(width);
+		g.height = static_cast<uint32_t>(height);
 		g.created = true;
 		g.target = back_buffer;
 		// From now on Print, Write and Input show their text in the window (see core/internal.hpp).
@@ -287,7 +287,7 @@ extern "C" {
 		} else {
 			blitzllvm::runtime::rhi::create_device();
 		}
-		create_buffers(uint32_t(width), uint32_t(height));
+		create_buffers(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
 		create_swapchain();
 		if (keep) {
 			g.wireframe = wireframe && g.can.wireframe;
@@ -440,8 +440,8 @@ bool blitzllvm::runtime::gfx::ensure_offscreen() {
 	g.buffer_depth = 32;
 	g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
 	g.headless = false;
-	g.width = uint32_t(offscreen_size);
-	g.height = uint32_t(offscreen_size);
+	g.width = static_cast<uint32_t>(offscreen_size);
+	g.height = static_cast<uint32_t>(offscreen_size);
 	g.created = true;
 	g.offscreen = true;
 	g.target = back_buffer;
@@ -452,7 +452,7 @@ bool blitzllvm::runtime::gfx::ensure_offscreen() {
 	} else {
 		blitzllvm::runtime::rhi::create_device();
 	}
-	create_buffers(uint32_t(offscreen_size), uint32_t(offscreen_size));
+	create_buffers(static_cast<uint32_t>(offscreen_size), static_cast<uint32_t>(offscreen_size));
 	return true;
 }
 
@@ -512,18 +512,18 @@ extern "C" {
 		}
 		SDL_PropertiesID properties = SDL_GetWindowProperties(surface().window);
 #if defined(_WIN32)
-		return int32_t(reinterpret_cast<intptr_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)));
+		return static_cast<int32_t>(reinterpret_cast<intptr_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)));
 #else
-		return int32_t(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+		return static_cast<int32_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
 #endif
 	}
 
 	int32_t bb_graphics_width(void) {
-		return int32_t(g.width);
+		return static_cast<int32_t>(g.width);
 	}
 
 	int32_t bb_graphics_height(void) {
-		return int32_t(g.height);
+		return static_cast<int32_t>(g.height);
 	}
 
 	int32_t bb_front_buffer(void) {
@@ -589,7 +589,7 @@ extern "C" {
 	// ProfileSlow milliseconds: Lists every frame that takes longer than this. 0 stops it.
 	extern "C" void bb_profile_slow(float milliseconds) {
 		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_slow_ms = (milliseconds > 0.0f) ? double(milliseconds) : 0.0;
+			blitzllvm::runtime::profile_slow_ms = (milliseconds > 0.0f) ? static_cast<double>(milliseconds) : 0.0;
 		}
 	}
 
@@ -670,7 +670,7 @@ extern "C" {
 		}
 
 		static double profile_ms(Uint64 ticks) {
-			return double(ticks) * 1000.0 / double(SDL_GetPerformanceFrequency());
+			return static_cast<double>(ticks) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
 		}
 
 		// The profiling of one Flip: the numbers of the frame that ends here, the list of slow frames and the report of a second.
@@ -710,12 +710,12 @@ extern "C" {
 				values[at++] = profile_ms(now.present - last_frame.present);
 				values[at++] = (now.idle - last_frame.idle) * 1e-6;
 				for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
-					values[at++] = double(now.events[i] - last_frame.events[i]);
+					values[at++] = static_cast<double>(now.events[i] - last_frame.events[i]);
 				}
 				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values);
 				// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
 				if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
-					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", uint32_t(blitzllvm::runtime::profile_frame), values[0]);
+					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", (blitzllvm::runtime::profile_frame), values[0]);
 					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_COUNT; i++) {
 						if (values[1 + i] >= 0.5) {
 							const char* name = blitzllvm::runtime::profile_names[i];
@@ -729,7 +729,7 @@ extern "C" {
 					const double* events = values + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
 					for (int32_t i = 0; i < blitzllvm::runtime::PROFILE_EVENTS; i++) {
 						if (events[i] > 0.0) {
-							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], int32_t(events[i]));
+							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], static_cast<int32_t>(events[i]));
 						}
 					}
 					for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
@@ -802,7 +802,7 @@ extern "C" {
 			limit_deadline_ns = 0; // Starts over when the limit is turned on again.
 			return true;
 		}
-		uint64_t period = uint64_t(1000000000.0 / double(rate));
+		uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
 		uint64_t now = SDL_GetTicksNS();
 		if (now < limit_deadline_ns) {
 			return false;
@@ -829,7 +829,7 @@ extern "C" {
 			limit_flip_deadline_ns = 0;
 			return;
 		}
-		uint64_t period = uint64_t(1000000000.0 / double(rate));
+		uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
 		uint64_t margin = (period / 4) < 1000000ull ? (period / 4) : 1000000ull;
 		uint64_t now = SDL_GetTicksNS();
 		if (limit_flip_deadline_ns == 0) {
@@ -959,16 +959,16 @@ extern "C" {
 	// The Int versions give the 64-bit answer, cut off at what an Int can hold.
 	int32_t bb_total_vid_mem(void) {
 		uint64_t total = bb_total_vid_mem64();
-		return total > 0x7FFFFFFFull ? 0x7FFFFFFF : int32_t(total);
+		return total > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(total);
 	}
 
 	int32_t bb_avail_vid_mem(void) {
 		uint64_t left = bb_avail_vid_mem64();
-		return left > 0x7FFFFFFFull ? 0x7FFFFFFF : int32_t(left);
+		return left > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(left);
 	}
 
 	int32_t bb_tris_rendered(void) {
-		return int32_t(g.triangles_drawn);
+		return static_cast<int32_t>(g.triangles_drawn);
 	}
 
 	int32_t bb_active_textures(void) {

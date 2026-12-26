@@ -11,11 +11,11 @@
 
 // A byte that was not UTF-8 (U+DC80 to U+DCFF, see text/cp1252.hpp) and every other surrogate stay as they are.
 uint32_t bb_unicode_upper(uint32_t codepoint) {
-	return (codepoint > 0x10FFFF) ? codepoint : (uint32_t)utf8proc_toupper((utf8proc_int32_t)codepoint);
+	return (codepoint > 0x10FFFF) ? codepoint : static_cast<uint32_t>(utf8proc_toupper(static_cast<utf8proc_int32_t>(codepoint)));
 }
 
 uint32_t bb_unicode_lower(uint32_t codepoint) {
-	return (codepoint > 0x10FFFF) ? codepoint : (uint32_t)utf8proc_tolower((utf8proc_int32_t)codepoint);
+	return (codepoint > 0x10FFFF) ? codepoint : static_cast<uint32_t>(utf8proc_tolower(static_cast<utf8proc_int32_t>(codepoint)));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -37,13 +37,13 @@ extern "C" {
 		size_t length = bb_slen(string);
 		size_t cap = length + 16;
 		size_t used = 0;
-		char* out = (char*)bb_malloc_or_fail(cap);
+		char* out = static_cast<char*>(bb_malloc_or_fail(cap));
 		for (size_t at = 0; at < length;) {
 			size_t start = at;
 			while (at < length) {
 				size_t size = 1;
 				bb_utf8_decode(text + at, length - at, &size);
-				if ((size == 1) && ((uint8_t)text[at] & 0x80)) {
+				if ((size == 1) && (static_cast<uint8_t>(text[at]) & 0x80)) {
 					break; // Not valid UTF-8.
 				}
 				at += size;
@@ -52,10 +52,10 @@ extern "C" {
 			size_t piece = 0;
 			const char* from = text + start;
 			if (at > start) {
-				utf8proc_ssize_t got = utf8proc_map((const utf8proc_uint8_t*)from, (utf8proc_ssize_t)(at - start), &mapped, options);
+				utf8proc_ssize_t got = utf8proc_map(reinterpret_cast<const utf8proc_uint8_t*>(from), static_cast<utf8proc_ssize_t>(at - start), &mapped, options);
 				if (got >= 0) {
-					from = (const char*)mapped;
-					piece = (size_t)got;
+					from = reinterpret_cast<const char*>(mapped);
+					piece = static_cast<size_t>(got);
 				} else {
 					piece = at - start; // Can't happen for valid UTF-8; keep the text as it is.
 				}
@@ -63,7 +63,7 @@ extern "C" {
 			size_t extra = (at < length) ? 1 : 0; // The byte that is not UTF-8.
 			if (used + piece + extra > cap) {
 				cap = (used + piece + extra) * 2;
-				out = (char*)bb_realloc_or_fail(out, cap);
+				out = static_cast<char*>(bb_realloc_or_fail(out, cap));
 			}
 			memcpy(out + used, from, piece);
 			used += piece;
@@ -85,7 +85,7 @@ extern "C" {
 		char upper[8];
 		size_t index = 0;
 		for (; name[index] && (index + 1 < sizeof(upper)); index++) {
-			upper[index] = (char)toupper((uint8_t)name[index]);
+			upper[index] = static_cast<char>(toupper(static_cast<uint8_t>(name[index])));
 		}
 		upper[index] = 0;
 		utf8proc_option_t options;
@@ -115,7 +115,7 @@ extern "C" {
 			size_t length = bb_slen(string);
 			char* copy = bb_copy(bb_s(string), length);
 			for (size_t i = 0; i < length; i++) {
-				copy[i] = (char)tolower((uint8_t)copy[i]);
+				copy[i] = static_cast<char>(tolower(static_cast<uint8_t>(copy[i])));
 			}
 			return bb_set_ascii(copy);
 		}
@@ -132,7 +132,7 @@ extern "C" {
 	static size_t bb_grapheme_end(const char* text, size_t length, size_t at) {
 		size_t used = 1;
 		uint32_t codepoint = bb_utf8_decode(text + at, length - at, &used);
-		if ((used == 1) && ((uint8_t)text[at] & 0x80)) {
+		if ((used == 1) && (static_cast<uint8_t>(text[at]) & 0x80)) {
 			return at + 1;
 		}
 		utf8proc_int32_t state = 0;
@@ -140,7 +140,7 @@ extern "C" {
 		while (at < length) {
 			size_t next_used = 1;
 			uint32_t next = bb_utf8_decode(text + at, length - at, &next_used);
-			if (((next_used == 1) && ((uint8_t)text[at] & 0x80)) || utf8proc_grapheme_break_stateful((utf8proc_int32_t)codepoint, (utf8proc_int32_t)next, &state)) {
+			if (((next_used == 1) && (static_cast<uint8_t>(text[at]) & 0x80)) || utf8proc_grapheme_break_stateful(static_cast<utf8proc_int32_t>(codepoint), static_cast<utf8proc_int32_t>(next), &state)) {
 				break;
 			}
 			codepoint = next;

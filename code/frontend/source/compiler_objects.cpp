@@ -29,7 +29,7 @@ bool blitzllvm::frontend::compiler::fold_int(ast::expression const * expr, int64
 			out = l->i;
 			return true;
 		} else if (l->kind == ast::literal::variant::UNSIGNED_INTEGER) {
-			out = int64_t(l->u);
+			out = static_cast<int64_t>(l->u);
 			return true;
 		}
 	} else if (auto r = dynamic_cast<ast::reference const *>(expr)) {
@@ -47,7 +47,7 @@ bool blitzllvm::frontend::compiler::fold_int(ast::expression const * expr, int64
 		int64_t v;
 		if (fold_int(u->operand.get(), v)) {
 			if (u->kind == ast::unary::op::NEGATE) {
-				out = int64_t(0 - uint64_t(v)); // Wraps around, as the program does.
+				out = static_cast<int64_t>(0 - static_cast<uint64_t>(v)); // Wraps around, as the program does.
 				return true;
 			} else if (u->kind == ast::unary::op::PLUS) {
 				out = v;
@@ -60,18 +60,18 @@ bool blitzllvm::frontend::compiler::fold_int(ast::expression const * expr, int64
 		if (fold_int(b->lhs.get(), l) && fold_int(b->rhs.get(), r)) {
 			switch (b->kind) {
 			case ast::binary::op::ADD:
-				out = int64_t(uint64_t(l) + uint64_t(r));
+				out = static_cast<int64_t>(static_cast<uint64_t>(l) + static_cast<uint64_t>(r));
 				return true;
 			case ast::binary::op::SUBTRACT:
-				out = int64_t(uint64_t(l) - uint64_t(r));
+				out = static_cast<int64_t>(static_cast<uint64_t>(l) - static_cast<uint64_t>(r));
 				return true;
 			case ast::binary::op::MULTIPLY:
-				out = int64_t(uint64_t(l) * uint64_t(r));
+				out = static_cast<int64_t>(static_cast<uint64_t>(l) * static_cast<uint64_t>(r));
 				return true;
 			case ast::binary::op::DIVIDE:
 				if (r != 0) {
 					// The smallest number divided by -1 does not fit, it wraps around to itself.
-					out = (r == -1) ? int64_t(0 - uint64_t(l)) : (l / r);
+					out = (r == -1) ? static_cast<int64_t>(0 - static_cast<uint64_t>(l)) : (l / r);
 					return true;
 				}
 				break;
@@ -137,7 +137,7 @@ void blitzllvm::frontend::compiler::register_types(ast::program const & program)
 				if (!fold_int(f.array_size.get(), size) || (size < 0) || (size > 100000000)) {
 					throw err(f.where, "The size of an array in a Type has to be a constant number.");
 				}
-				field.count = uint32_t(size) + 1; // Like Dim, the upper bound is included.
+				field.count = static_cast<uint32_t>(size) + 1; // Like Dim, the upper bound is included.
 			}
 			if (!f.shape.empty()) {
 				if (f.array_size || (f.type == type::STRING) || (f.type == type::STRUCT) || (f.type == type::HANDLE)) {

@@ -132,9 +132,9 @@ namespace blitzllvm::runtime::gfx {
 
 	// Makes a vertex or index buffer of a surface on the thread of the program.
 	static void create_mesh_buffer(rhi::gpu_buffer& buffer, uint64_t size, rhi::buffer_usage usage) {
-		usage = rhi::buffer_usage(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics/triangle_sort.cpp).
+		usage = static_cast<rhi::buffer_usage>(usage | rhi::transfer_source); // The sort of see-through triangles copies from them (graphics/triangle_sort.cpp).
 		if (rhi::mesh_staging()) {
-			rhi::create_buffer(buffer, size, rhi::buffer_usage(usage | rhi::transfer_destination), rhi::memory::device);
+			rhi::create_buffer(buffer, size, static_cast<rhi::buffer_usage>(usage | rhi::transfer_destination), rhi::memory::device);
 		} else {
 			rhi::create_buffer(buffer, size, usage, rhi::memory::mesh);
 		}
@@ -151,7 +151,7 @@ namespace blitzllvm::runtime::gfx {
 		for (chunk& c : chunks) {
 			if (c.used_by_flush == flush_number) {
 				// In use by this flush already: what is left after the last write, at a cache line so that copy_vertices writes whole lines.
-				const uint64_t at = (c.used + blitzllvm::runtime::vertex_alignment - 1) & ~uint64_t(blitzllvm::runtime::vertex_alignment - 1);
+				const uint64_t at = (c.used + blitzllvm::runtime::vertex_alignment - 1) & ~static_cast<uint64_t>(blitzllvm::runtime::vertex_alignment - 1);
 				if (at + size <= c.buffer.size) {
 					c.used = at;
 					take = &c;
@@ -195,7 +195,7 @@ namespace blitzllvm::runtime::gfx {
 				for (auto const & range : ranges) {
 					if ((r.dst_offset < range.second) && (range.first < r.dst_offset + r.size)) {
 						if (!regions.empty()) {
-							rhi::copy_buffer(source, destination, regions.data(), uint32_t(regions.size()));
+							rhi::copy_buffer(source, destination, regions.data(), static_cast<uint32_t>(regions.size()));
 							regions.clear();
 						}
 						rhi::sync_copy_writes();
@@ -207,7 +207,7 @@ namespace blitzllvm::runtime::gfx {
 				regions.push_back(r);
 			}
 			if (source && destination && !regions.empty()) {
-				rhi::copy_buffer(source, destination, regions.data(), uint32_t(regions.size()));
+				rhi::copy_buffer(source, destination, regions.data(), static_cast<uint32_t>(regions.size()));
 			}
 		}
 		rhi::sync_copy_writes();
@@ -275,13 +275,13 @@ namespace blitzllvm::runtime::gfx {
 	// The size of a vertex buffer for that many vertices, and where the second set of texture coordinates goes in it: after the vertices,
 	// at a cache line (blitzllvm::runtime::vertex_alignment). Without a second set it is only the vertices.
 	static uint64_t vertex_buffer_size(uint32_t capacity, bool second, uint64_t& second_offset) {
-		uint64_t main = uint64_t(capacity) * sizeof(blitzllvm::runtime::vertex3d);
+		uint64_t main = static_cast<uint64_t>(capacity) * sizeof(blitzllvm::runtime::vertex3d);
 		if (!second) {
 			second_offset = 0;
 			return main;
 		}
 		second_offset = (main + blitzllvm::runtime::vertex_alignment - 1) / blitzllvm::runtime::vertex_alignment * blitzllvm::runtime::vertex_alignment;
-		return second_offset + uint64_t(capacity) * sizeof(blitzllvm::runtime::vertex3d_second);
+		return second_offset + static_cast<uint64_t>(capacity) * sizeof(blitzllvm::runtime::vertex3d_second);
 	}
 
 	// Makes sure the GPU has the current geometry of the surface.
@@ -294,16 +294,16 @@ namespace blitzllvm::runtime::gfx {
 		gpu->vertex_capacity = vertex_count + vertex_count / 4 + 16;
 		gpu->index_capacity = index_count + index_count / 4 + 48;
 		uint64_t vertex_bytes = vertex_buffer_size(gpu->vertex_capacity, second != nullptr, gpu->second_offset);
-		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, rhi::buffer_usage(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh) || !rhi::create_buffer_any_thread(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::buffer_usage(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
+		if (!rhi::create_buffer_any_thread(gpu->vertex_buffer, vertex_bytes, static_cast<rhi::buffer_usage>(rhi::vertex_data | rhi::transfer_source), rhi::memory::mesh) || !rhi::create_buffer_any_thread(gpu->index_buffer, static_cast<uint64_t>(gpu->index_capacity) * sizeof(uint32_t), static_cast<rhi::buffer_usage>(rhi::index_data | rhi::transfer_source), rhi::memory::mesh)) {
 			rhi::destroy_buffer_any_thread(gpu->vertex_buffer);
 			delete gpu;
 			return nullptr;
 		}
-		memcpy(gpu->vertex_buffer.mapped, vertices, size_t(vertex_count) * sizeof(blitzllvm::runtime::vertex3d));
+		memcpy(gpu->vertex_buffer.mapped, vertices, static_cast<size_t>(vertex_count) * sizeof(blitzllvm::runtime::vertex3d));
 		if (second) {
-			memcpy(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, second, size_t(vertex_count) * sizeof(blitzllvm::runtime::vertex3d_second));
+			memcpy(static_cast<uint8_t*>(gpu->vertex_buffer.mapped) + gpu->second_offset, second, static_cast<size_t>(vertex_count) * sizeof(blitzllvm::runtime::vertex3d_second));
 		}
-		memcpy(gpu->index_buffer.mapped, indices, size_t(index_count) * sizeof(uint32_t));
+		memcpy(gpu->index_buffer.mapped, indices, static_cast<size_t>(index_count) * sizeof(uint32_t));
 		gpu->index_count = index_count;
 		gpu->vertex_count = vertex_count;
 
@@ -375,10 +375,10 @@ namespace blitzllvm::runtime::gfx {
 	static void copy_vertices(void* to, const void* from, size_t bytes) {
 		constexpr size_t grain = 256 * 1024;
 		blitzllvm::runtime::work_pool& threads = blitzllvm::runtime::pool();
-		const uint32_t chunks = uint32_t((bytes + grain - 1) / grain);
+		const uint32_t chunks = static_cast<uint32_t>((bytes + grain - 1) / grain);
 		threads.split(threads.parts(chunks, 16), chunks, [&](uint32_t, uint32_t first, uint32_t last) {
-			const size_t begin = size_t(first) * grain;
-			const size_t end = std::min(bytes, size_t(last) * grain);
+			const size_t begin = static_cast<size_t>(first) * grain;
+			const size_t end = std::min(bytes, static_cast<size_t>(last) * grain);
 			memcpy(static_cast<char*>(to) + begin, static_cast<const char*>(from) + begin, end - begin);
 		});
 	}
@@ -387,7 +387,7 @@ namespace blitzllvm::runtime::gfx {
 	// that the GPU is done with and that is big enough, or to a new buffer, and the buffer that was in use becomes a spare. The index
 	// buffer is kept when the triangles are the same (nothing writes to it), otherwise it is replaced as before.
 	static surface_gpu* refill_surface(blitzllvm::runtime::surface& s, surface_gpu* gpu, bool unused, bool same_triangles, bool second) {
-		const uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
+		const uint64_t isize = static_cast<uint64_t>(s.indices.size) * sizeof(uint32_t);
 		const uint32_t busy = gpu->used_by_flush;
 
 		// The buffer in use becomes a spare, unless it is too small or of the other layout, which nothing would take again.
@@ -443,20 +443,20 @@ namespace blitzllvm::runtime::gfx {
 			drop_spare(current);
 		}
 
-		copy_vertices(mesh_target(gpu->vertex_buffer, 0, uint64_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d)), s.vertices.data, size_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d));
+		copy_vertices(mesh_target(gpu->vertex_buffer, 0, static_cast<uint64_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d)), s.vertices.data, static_cast<size_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d));
 		if (second) {
-			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
+			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, static_cast<uint64_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, static_cast<size_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
 		}
 		if (!same_triangles) {
 			if (unused && gpu->index_buffer && (s.indices.size <= gpu->index_capacity)) {
-				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, static_cast<size_t>(isize));
 			} else {
 				if (gpu->index_buffer) {
 					graveyard.push({gpu->index_buffer.vk, gpu->index_buffer.allocation});
 				}
 				gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
-				create_mesh_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
-				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
+				create_mesh_buffer(gpu->index_buffer, static_cast<uint64_t>(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, static_cast<size_t>(isize));
 			}
 		}
 		// used_by_flush stays: the new vertex buffer is not drawn yet, but a kept index buffer is, and the next change must not write to it before
@@ -482,8 +482,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Changing the contents is only fine if nothing that waits to be drawn looks at the buffers, and they are big enough.
-		uint64_t vsize = uint64_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d);
-		uint64_t isize = uint64_t(s.indices.size) * sizeof(uint32_t);
+		uint64_t vsize = static_cast<uint64_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d);
+		uint64_t isize = static_cast<uint64_t>(s.indices.size) * sizeof(uint32_t);
 		// When only what is in the vertices changed since the buffers were filled, the index buffer still has the right triangles. A surface
 		// that was made dirty without a new geometry_version (the renderer's own, see build_plane) is copied whole.
 		const uint32_t changes = gpu ? blitzllvm::runtime::geometry_version(s) - gpu->uploaded_geometry : 0;
@@ -493,12 +493,12 @@ namespace blitzllvm::runtime::gfx {
 		// A surface that gets or loses its second set of texture coordinates gets a new buffer, so that draws of one buffer always read it the same way.
 		bool second = s.has_second;
 		if (unused && (s.vertices.size <= gpu->vertex_capacity) && (s.indices.size <= gpu->index_capacity) && (second == (gpu->second_offset != 0))) {
-			copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, size_t(vsize));
+			copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, static_cast<size_t>(vsize));
 			if (second) {
-				copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
+				copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, static_cast<uint64_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, static_cast<size_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
 			}
 			if (!same_triangles) {
-				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
+				memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, static_cast<size_t>(isize));
 			}
 			gpu->index_count = s.indices.size;
 			gpu->vertex_count = s.vertices.size;
@@ -527,15 +527,15 @@ namespace blitzllvm::runtime::gfx {
 		// A bit of room, so that surfaces that grow and shrink do not need new buffers all the time.
 		gpu->vertex_capacity = s.vertices.size + s.vertices.size / 4 + 16;
 		create_mesh_buffer(gpu->vertex_buffer, vertex_buffer_size(gpu->vertex_capacity, second, gpu->second_offset), rhi::vertex_data);
-		copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, size_t(vsize));
+		copy_vertices(mesh_target(gpu->vertex_buffer, 0, vsize), s.vertices.data, static_cast<size_t>(vsize));
 		if (second) {
-			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, uint64_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, size_t(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
+			copy_vertices(mesh_target(gpu->vertex_buffer, gpu->second_offset, static_cast<uint64_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second)), s.second.data, static_cast<size_t>(s.vertices.size) * sizeof(blitzllvm::runtime::vertex3d_second));
 		}
 
 		if (!same_triangles) {
 			gpu->index_capacity = s.indices.size + s.indices.size / 4 + 48;
-			create_mesh_buffer(gpu->index_buffer, uint64_t(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
-			memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, size_t(isize));
+			create_mesh_buffer(gpu->index_buffer, static_cast<uint64_t>(gpu->index_capacity) * sizeof(uint32_t), rhi::index_data);
+			memcpy(mesh_target(gpu->index_buffer, 0, isize), s.indices.data, static_cast<size_t>(isize));
 		}
 
 		gpu->index_count = s.indices.size;
@@ -598,7 +598,7 @@ namespace blitzllvm::runtime::gfx {
 				count += 2;
 			}
 		}
-		std::vector<uint32_t> own_pairs(size_t(lines) * 2, none); // The pairs of the ends that more than two lines share.
+		std::vector<uint32_t> own_pairs(static_cast<size_t>(lines) * 2, none); // The pairs of the ends that more than two lines share.
 		for (uint32_t i = 0; i < lines * 2; i++) {
 			if (uses[index[i]] > 2) {
 				own_pairs[i] = count;
@@ -607,11 +607,11 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		const bool has_second = s.has_second;
-		uint64_t main_size = uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_wide);
+		uint64_t main_size = static_cast<uint64_t>(count) * sizeof(blitzllvm::runtime::vertex3d_wide);
 		wide->second_offset = has_second ? (main_size + blitzllvm::runtime::vertex_alignment - 1) / blitzllvm::runtime::vertex_alignment * blitzllvm::runtime::vertex_alignment : 0;
-		rhi::create_buffer(wide->vertices, has_second ? wide->second_offset + uint64_t(count) * sizeof(blitzllvm::runtime::vertex3d_second) : main_size, rhi::vertex_data, rhi::memory::mesh);
+		rhi::create_buffer(wide->vertices, has_second ? wide->second_offset + static_cast<uint64_t>(count) * sizeof(blitzllvm::runtime::vertex3d_second) : main_size, rhi::vertex_data, rhi::memory::mesh);
 		const uint32_t index_count = (lines + joints) * 6;
-		rhi::create_buffer(wide->indices, uint64_t(index_count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
+		rhi::create_buffer(wide->indices, static_cast<uint64_t>(index_count) * sizeof(uint32_t), rhi::index_data, rhi::memory::mesh);
 		blitzllvm::runtime::vertex3d_wide* vertices = static_cast<blitzllvm::runtime::vertex3d_wide*>(wide->vertices.mapped);
 		blitzllvm::runtime::vertex3d_second* seconds = has_second ? reinterpret_cast<blitzllvm::runtime::vertex3d_second*>(static_cast<uint8_t*>(wide->vertices.mapped) + wide->second_offset) : nullptr;
 		uint32_t* indices = static_cast<uint32_t*>(wide->indices.mapped);

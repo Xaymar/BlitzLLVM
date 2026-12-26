@@ -40,7 +40,7 @@ namespace blitzllvm::runtime::rhi {
 	};
 
 	constexpr buffer_usage operator|(buffer_usage a, buffer_usage b) {
-		return buffer_usage(uint32_t(a) | uint32_t(b));
+		return static_cast<buffer_usage>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
 	}
 
 	/** Where a buffer lives. */
@@ -120,7 +120,7 @@ namespace blitzllvm::runtime::rhi {
 	};
 
 	constexpr image_usage operator|(image_usage a, image_usage b) {
-		return image_usage(uint32_t(a) | uint32_t(b));
+		return static_cast<image_usage>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
 	}
 
 	/** What a sampler reads for a channel of an image: itself, another channel, or a constant. */

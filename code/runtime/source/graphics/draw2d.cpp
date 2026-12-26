@@ -36,43 +36,43 @@ namespace blitzllvm::runtime::gfx {
 	static blitzllvm::runtime::buffer<font_entry> font_table;
 
 	static font_entry* font_of(int32_t handle) {
-		if ((handle < 1) || (uint32_t(handle) > font_table.size) || !font_table[uint32_t(handle) - 1].used) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > font_table.size) || !font_table[static_cast<uint32_t>(handle) - 1].used) {
 			return nullptr;
 		}
-		return &font_table[uint32_t(handle) - 1];
+		return &font_table[static_cast<uint32_t>(handle) - 1];
 	}
 
 	// How much bigger than its 8x13 cell the built-in font is drawn: not at all when no font is set, which is the size of the
 	// Courier raster font that the originals use then, and as high as was asked for when a font is not on the system.
 	static float font_scale() {
 		font_entry* f = font_of(g.draw2d.font);
-		return f ? float(f->height) / float(BB_FONT_HEIGHT) : 1.0f;
+		return f ? static_cast<float>(f->height) / static_cast<float>(BB_FONT_HEIGHT) : 1.0f;
 	}
 
 	// The height of a line of the font that text is drawn with, and the width of its widest character.
 	static int32_t current_height() {
 		font_entry* f = font_of(g.draw2d.font);
-		return (f && f->ttf) ? ttf_height(f->ttf) : int32_t(BB_FONT_HEIGHT * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_height(f->ttf) : static_cast<int32_t>(BB_FONT_HEIGHT * font_scale() + 0.5f);
 	}
 
 	static int32_t current_width() {
 		font_entry* f = font_of(g.draw2d.font);
-		return (f && f->ttf) ? ttf_width(f->ttf) : int32_t(BB_FONT_WIDTH * font_scale() + 0.5f);
+		return (f && f->ttf) ? ttf_width(f->ttf) : static_cast<int32_t>(BB_FONT_WIDTH * font_scale() + 0.5f);
 	}
 
 	// The two triangles of a character of the built-in font, c being its Windows-1252 byte, scale times as big as its cell.
 	static void glyph_vertices(vertex* v, float x, float y, int32_t c, float scale) {
-		float atlas_w = float(font_columns * BB_FONT_WIDTH);
-		float atlas_h = float(font_rows * BB_FONT_HEIGHT);
+		float atlas_w = static_cast<float>(font_columns * BB_FONT_WIDTH);
+		float atlas_h = static_cast<float>(font_rows * BB_FONT_HEIGHT);
 		float u0 = 0;
 		float v0 = 0;
 		float u1 = 0;
 		float v1 = 0;
 		if ((c > 32) && (c < BB_FONT_GLYPHS)) {
-			u0 = float((uint32_t(c) % font_columns) * BB_FONT_WIDTH) / atlas_w;
-			v0 = float((uint32_t(c) / font_columns) * BB_FONT_HEIGHT) / atlas_h;
-			u1 = u0 + float(BB_FONT_WIDTH) / atlas_w;
-			v1 = v0 + float(BB_FONT_HEIGHT) / atlas_h;
+			u0 = static_cast<float>((static_cast<uint32_t>(c) % font_columns) * BB_FONT_WIDTH) / atlas_w;
+			v0 = static_cast<float>((static_cast<uint32_t>(c) / font_columns) * BB_FONT_HEIGHT) / atlas_h;
+			u1 = u0 + static_cast<float>(BB_FONT_WIDTH) / atlas_w;
+			v1 = v0 + static_cast<float>(BB_FONT_HEIGHT) / atlas_h;
 		}
 		float w = BB_FONT_WIDTH * scale;
 		float h = BB_FONT_HEIGHT * scale;
@@ -99,20 +99,20 @@ extern "C" {
 	}
 
 	void bb_color(int32_t r, int32_t g_, int32_t b) {
-		g.draw2d.color[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
-		g.draw2d.color[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-		g.draw2d.color[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
+		g.draw2d.color[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+		g.draw2d.color[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+		g.draw2d.color[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
 	}
 
 	void bb_clscolor(int32_t r, int32_t g_, int32_t b) {
-		g.draw2d.clscolor[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
-		g.draw2d.clscolor[1] = uint8_t(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-		g.draw2d.clscolor[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
+		g.draw2d.clscolor[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+		g.draw2d.clscolor[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+		g.draw2d.clscolor[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
 	}
 
 	void bb_plot(int32_t x, int32_t y) {
 		if (active()) {
-			add_rect(float(x), float(y), 1, 1);
+			add_rect(static_cast<float>(x), static_cast<float>(y), 1, 1);
 		}
 	}
 
@@ -152,42 +152,42 @@ extern "C" {
 			if ((clip0 & clip1) != 0)
 				return;
 			if (clip0 & 1) {
-				x1 = x1 + int32_t(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
+				x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
 				y1 = cy1;
 				continue;
 			}
 			if (clip0 & 2) {
-				x1 = x1 + int32_t(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
+				x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
 				y1 = 0;
 				continue;
 			}
 			if (clip0 & 4) {
-				y1 = y1 + int32_t(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
+				y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
 				x1 = cx1;
 				continue;
 			}
 			if (clip0 & 8) {
-				y1 = y1 + int32_t(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
+				y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
 				x1 = 0;
 				continue;
 			}
 			if (clip1 & 1) {
-				x2 = x1 + int32_t(int64_t(x2 - x1) * (cy1 - y1) / (y2 - y1));
+				x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
 				y2 = cy1;
 				continue;
 			}
 			if (clip1 & 2) {
-				x2 = x1 + int32_t(int64_t(x2 - x1) * (0 - y1) / (y2 - y1));
+				x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
 				y2 = 0;
 				continue;
 			}
 			if (clip1 & 4) {
-				y2 = y1 + int32_t(int64_t(y2 - y1) * (cx1 - x1) / (x2 - x1));
+				y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
 				x2 = cx1;
 				continue;
 			}
 			if (clip1 & 8) {
-				y2 = y1 + int32_t(int64_t(y2 - y1) * (0 - x1) / (x2 - x1));
+				y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
 				x2 = 0;
 				continue;
 			}
@@ -195,7 +195,7 @@ extern "C" {
 		int32_t dx = x2 - x1;
 		int32_t dy = y2 - y1;
 		if ((dx | dy) == 0) {
-			add_rect(float(x1), float(y1), 1, 1);
+			add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
 			return;
 		}
 		int32_t sx = dx >= 0 ? 1 : -1;
@@ -207,7 +207,7 @@ extern "C" {
 			int32_t sadj = ax + ax;
 			int32_t padj = ay + ay;
 			while (ax-- >= 0) {
-				add_rect(float(x1), float(y1), 1, 1);
+				add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
 				x1 += sx;
 				ddf += padj;
 				if (ddf >= 0) {
@@ -220,7 +220,7 @@ extern "C" {
 			int32_t sadj = ay + ay;
 			int32_t padj = ax + ax;
 			while (ay-- >= 0) {
-				add_rect(float(x1), float(y1), 1, 1);
+				add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
 				y1 += sy;
 				ddf += padj;
 				if (ddf >= 0) {
@@ -236,14 +236,14 @@ extern "C" {
 			return;
 		}
 		if (solid) {
-			add_rect(float(x), float(y), float(w), float(h));
+			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
 		} else if ((w <= 2) || (h <= 2)) {
-			add_rect(float(x), float(y), float(w), float(h));
+			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
 		} else {
-			add_rect(float(x), float(y), float(w), 1);
-			add_rect(float(x), float(y + h - 1), float(w), 1);
-			add_rect(float(x), float(y + 1), 1, float(h - 2));
-			add_rect(float(x + w - 1), float(y + 1), 1, float(h - 2));
+			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), 1);
+			add_rect(static_cast<float>(x), static_cast<float>(y + h - 1), static_cast<float>(w), 1);
+			add_rect(static_cast<float>(x), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
+			add_rect(static_cast<float>(x + w - 1), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
 		}
 	}
 
@@ -251,29 +251,29 @@ extern "C" {
 		if (!active() || (w <= 0) || (h <= 0)) {
 			return;
 		}
-		float cx = float(x) + float(w) / 2;
-		float cy = float(y) + float(h) / 2;
-		float rx = float(w) / 2;
-		float ry = float(h) / 2;
-		int32_t segments = int32_t(ceilf((rx + ry) * 1.5f));
+		float cx = static_cast<float>(x) + static_cast<float>(w) / 2;
+		float cy = static_cast<float>(y) + static_cast<float>(h) / 2;
+		float rx = static_cast<float>(w) / 2;
+		float ry = static_cast<float>(h) / 2;
+		int32_t segments = static_cast<int32_t>(ceilf((rx + ry) * 1.5f));
 		if (segments < 12) {
 			segments = 12;
 		}
 		const float tau = 6.28318530717958647692f;
 		if (solid) {
-			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, uint32_t(segments) * 3);
+			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 3);
 			for (int32_t i = 0; i < segments; i++) {
-				float a0 = tau * float(i) / float(segments);
-				float a1 = tau * float(i + 1) / float(segments);
+				float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
+				float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
 				set_vertex(v[i * 3 + 0], cx, cy, 0.5f, 0.5f);
 				set_vertex(v[i * 3 + 1], cx + cosf(a0) * rx, cy + sinf(a0) * ry, 0.5f, 0.5f);
 				set_vertex(v[i * 3 + 2], cx + cosf(a1) * rx, cy + sinf(a1) * ry, 0.5f, 0.5f);
 			}
 		} else {
-			vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, uint32_t(segments) * 2);
+			vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 2);
 			for (int32_t i = 0; i < segments; i++) {
-				float a0 = tau * float(i) / float(segments);
-				float a1 = tau * float(i + 1) / float(segments);
+				float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
+				float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
 				set_vertex(v[i * 2 + 0], cx + cosf(a0) * (rx - 0.5f), cy + sinf(a0) * (ry - 0.5f), 0.5f, 0.5f);
 				set_vertex(v[i * 2 + 1], cx + cosf(a1) * (rx - 0.5f), cy + sinf(a1) * (ry - 0.5f), 0.5f, 0.5f);
 			}
@@ -301,7 +301,7 @@ extern "C" {
 		if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 			return ttf_string_width(f->ttf, s);
 		}
-		return s ? int32_t(float(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
+		return s ? static_cast<int32_t>(static_cast<float>(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
 	}
 
 	int32_t bb_string_height(const char* s) {
@@ -316,14 +316,14 @@ extern "C" {
 		}
 		size_t length = strlen(s);
 		float scale = font_scale();
-		float px = float(x);
-		float py = float(y);
+		float px = static_cast<float>(x);
+		float py = static_cast<float>(y);
 		if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 			if (center_x) {
-				px -= float(ttf_string_width(f->ttf, s)) / 2;
+				px -= static_cast<float>(ttf_string_width(f->ttf, s)) / 2;
 			}
 			if (center_y) {
-				py -= float(ttf_height(f->ttf)) / 2;
+				py -= static_cast<float>(ttf_height(f->ttf)) / 2;
 			}
 			ttf_draw(f->ttf, floorf(px), floorf(py), s);
 			return;
@@ -332,10 +332,10 @@ extern "C" {
 		uint32_t count = char_count(s, length);
 		float advance = BB_FONT_WIDTH * scale;
 		if (center_x) {
-			px -= float(int32_t(float(count) * advance + 0.5f) / 2);
+			px -= static_cast<float>(static_cast<int32_t>(static_cast<float>(count) * advance + 0.5f) / 2);
 		}
 		if (center_y) {
-			py -= float(current_height() / 2);
+			py -= static_cast<float>(current_height() / 2);
 		}
 		px = floorf(px);
 		py = floorf(py);
@@ -343,7 +343,7 @@ extern "C" {
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 		size_t at = 0;
 		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), scale);
+			glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), scale);
 		}
 	}
 
@@ -368,16 +368,16 @@ extern "C" {
 			return;
 		}
 		if (ttf_font* t = gui_ttf(font)) {
-			ttf_draw(t, float(x), float(y), s);
+			ttf_draw(t, static_cast<float>(x), static_cast<float>(y), s);
 			return;
 		}
 		size_t length = strlen(s);
 		uint32_t count = char_count(s, length);
-		float scale = float(size) / float(BB_FONT_HEIGHT);
+		float scale = static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT);
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 		size_t at = 0;
 		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, float(x) + float(i) * BB_FONT_WIDTH * scale, float(y), next_glyph(s, length, &at), scale);
+			glyph_vertices(v + i * 6, static_cast<float>(x) + static_cast<float>(i) * BB_FONT_WIDTH * scale, static_cast<float>(y), next_glyph(s, length, &at), scale);
 		}
 	}
 
@@ -403,7 +403,7 @@ extern "C" {
 			height = f->height;
 			style = f->style;
 		}
-		height = int32_t(lroundf(float(height) * scale));
+		height = static_cast<int32_t>(lroundf(static_cast<float>(height) * scale));
 		height = height < 1 ? 1 : height;
 		for (uint32_t i = 0; i < scaled.size; i++) {
 			if ((scaled[i].height == height) && (scaled[i].style == style) && !strcmp(scaled[i].name, name)) {
@@ -431,20 +431,20 @@ extern "C" {
 		if (!active() || !s || !*s || (size < 1) || (scale <= 0.0f)) {
 			return;
 		}
-		float px = float(lroundf(float(x) * scale));
-		float py = float(lroundf(float(y) * scale));
+		float px = static_cast<float>(lroundf(static_cast<float>(x) * scale));
+		float py = static_cast<float>(lroundf(static_cast<float>(y) * scale));
 		if (ttf_font* t = gui_ttf_scaled(font, scale)) {
 			ttf_draw(t, px, py, s);
 			return;
 		}
 		size_t length = strlen(s);
 		uint32_t count = char_count(s, length);
-		float glyph = float(size) * scale / float(BB_FONT_HEIGHT);
+		float glyph = static_cast<float>(size) * scale / static_cast<float>(BB_FONT_HEIGHT);
 		float advance = BB_FONT_WIDTH * glyph;
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
 		size_t at = 0;
 		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, px + float(i) * advance, py, next_glyph(s, length, &at), glyph);
+			glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), glyph);
 		}
 	}
 
@@ -457,8 +457,8 @@ extern "C" {
 			return ttf_string_width_n(t, s, length);
 		}
 		size_t end = strlen(s);
-		uint32_t count = char_count(s, (size_t(length) < end) ? size_t(length) : end);
-		return int32_t(float(count) * BB_FONT_WIDTH * float(size) / float(BB_FONT_HEIGHT) + 0.5f);
+		uint32_t count = char_count(s, (static_cast<size_t>(length) < end) ? static_cast<size_t>(length) : end);
+		return static_cast<int32_t>(static_cast<float>(count) * BB_FONT_WIDTH * static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT) + 0.5f);
 	}
 
 	// What size a font was loaded in, 0 for the one that is built in.
@@ -482,11 +482,11 @@ extern "C" {
 		for (uint32_t i = 0; i < font_table.size; i++) {
 			if (!font_table[i].used) {
 				font_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		font_table.push(entry);
-		return int32_t(font_table.size);
+		return static_cast<int32_t>(font_table.size);
 	}
 
 	void bb_set_font(int32_t handle) {
@@ -617,8 +617,8 @@ extern "C" {
 			return;
 		}
 		gpu_image& front = g.buffers[0];
-		int32_t w = front.width ? int32_t(front.width) : int32_t(g.width);
-		int32_t h = front.height ? int32_t(front.height) : int32_t(g.height);
+		int32_t w = front.width ? static_cast<int32_t>(front.width) : static_cast<int32_t>(g.width);
+		int32_t h = front.height ? static_cast<int32_t>(front.height) : static_cast<int32_t>(g.height);
 		g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
 	}
 
@@ -660,8 +660,8 @@ extern "C" {
 		}
 		int32_t height = current_height();
 		gpu_image& front = g.buffers[0];
-		int32_t width = int32_t(front.width);
-		int32_t screen = int32_t(front.height);
+		int32_t width = static_cast<int32_t>(front.width);
+		int32_t screen = static_cast<int32_t>(front.height);
 
 		front_drawing drawing;
 		int32_t scroll = g.draw2d.cursor.y + height - screen;
@@ -669,7 +669,7 @@ extern "C" {
 			g.draw2d.cursor.y = screen - height;
 			bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
 			g.draw2d.color = g.draw2d.clscolor;
-			add_rect(0, float(screen - scroll), float(width), float(scroll));
+			add_rect(0, static_cast<float>(screen - scroll), static_cast<float>(width), static_cast<float>(scroll));
 			g.draw2d.color = drawing.color;
 		}
 		if (s && *s) {
@@ -694,7 +694,7 @@ extern "C" {
 
 		constexpr int32_t capacity = 1024;
 		int32_t height = current_height();
-		int32_t width = int32_t(g.buffers[0].width);
+		int32_t width = static_cast<int32_t>(g.buffers[0].width);
 		int32_t x = g.draw2d.cursor.x;
 		int32_t y = g.draw2d.cursor.y;
 
@@ -723,7 +723,7 @@ extern "C" {
 					break;
 				} else if (key == 8) {
 					if (cursor) {
-						memmove(line + cursor - 1, line + cursor, size_t(length - cursor + 1));
+						memmove(line + cursor - 1, line + cursor, static_cast<size_t>(length - cursor + 1));
 						cursor--, length--;
 					}
 				} else if (key == 27) {
@@ -731,7 +731,7 @@ extern "C" {
 					cursor = length = 0;
 				} else if (key == 4) {
 					if (cursor < length) {
-						memmove(line + cursor, line + cursor + 1, size_t(length - cursor));
+						memmove(line + cursor, line + cursor + 1, static_cast<size_t>(length - cursor));
 						length--;
 					}
 				} else if (key == 1) {
@@ -743,13 +743,13 @@ extern "C" {
 				} else if (key == 30) {
 					cursor += (cursor < length) ? 1 : 0;
 				} else if ((key >= 32) && (length < capacity)) {
-					memmove(line + cursor + 1, line + cursor, size_t(length - cursor + 1));
-					line[cursor++] = char(key);
+					memmove(line + cursor + 1, line + cursor, static_cast<size_t>(length - cursor + 1));
+					line[cursor++] = static_cast<char>(key);
 					length++;
 				}
 			}
 
-			int32_t blink = int32_t(((now - start) / 320) & 1);
+			int32_t blink = static_cast<int32_t>(((now - start) / 320) & 1);
 			if (!changed && (blink == phase)) {
 				SDL_Delay(5);
 				continue;
@@ -765,7 +765,7 @@ extern "C" {
 				int32_t cx = x + bb_string_width(line);
 				line[cursor] = under;
 				for (uint32_t c = 0; c < 3; c++) {
-					g.draw2d.color[c] = uint8_t(g.draw2d.clscolor[c] ^ 0xFF);
+					g.draw2d.color[c] = static_cast<uint8_t>(g.draw2d.clscolor[c] ^ 0xFF);
 				}
 				bb_rect(cx, y, current_width(), height, 1);
 				if (under) {
@@ -779,14 +779,14 @@ extern "C" {
 
 		bb_free_image(behind);
 		g.draw2d.cursor = {0, y + height};
-		return bb_copy(line, size_t(length));
+		return bb_copy(line, static_cast<size_t>(length));
 	}
 
 	// Graphics and EndGraphics free every font of the program, as the original did.
 	void bb_free_fonts(void) {
 		for (uint32_t i = 0; i < font_table.size; i++) {
 			if (font_table[i].used) {
-				bb_free_font(int32_t(i) + 1);
+				bb_free_font(static_cast<int32_t>(i) + 1);
 			}
 		}
 	}

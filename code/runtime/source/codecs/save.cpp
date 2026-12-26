@@ -58,8 +58,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		static void put16le(std::vector<uint8_t>& v, uint32_t x) {
-			v.push_back(uint8_t(x));
-			v.push_back(uint8_t(x >> 8));
+			v.push_back(static_cast<uint8_t>(x));
+			v.push_back(static_cast<uint8_t>(x >> 8));
 		}
 
 		static void put32le(std::vector<uint8_t>& v, uint32_t x) {
@@ -68,10 +68,10 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		static void put32be(std::vector<uint8_t>& v, uint32_t x) {
-			v.push_back(uint8_t(x >> 24));
-			v.push_back(uint8_t(x >> 16));
-			v.push_back(uint8_t(x >> 8));
-			v.push_back(uint8_t(x));
+			v.push_back(static_cast<uint8_t>(x >> 24));
+			v.push_back(static_cast<uint8_t>(x >> 16));
+			v.push_back(static_cast<uint8_t>(x >> 8));
+			v.push_back(static_cast<uint8_t>(x));
 		}
 
 		static uint32_t crc32(const uint8_t* data, size_t size, uint32_t crc = 0) {
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::gfx {
 		static std::string lower(const char* text) {
 			std::string out = text ? text : "";
 			for (auto& c : out) {
-				c = char(tolower(static_cast<uint8_t>(c)));
+				c = static_cast<char>(tolower(static_cast<uint8_t>(c)));
 			}
 			return out;
 		}
@@ -171,7 +171,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 100");
 				} else {
-					out.quality = int32_t(number < 0 ? 0 : (number > 100 ? 100 : std::lround(number)));
+					out.quality = static_cast<int32_t>(number < 0 ? 0 : (number > 100 ? 100 : std::lround(number)));
 				}
 			} else if (key == "progressive") {
 				if (!save::parse_bool(value, flag)) {
@@ -201,19 +201,19 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 25");
 				} else {
-					out.distance = float(number < 0 ? 0 : (number > 25 ? 25 : number));
+					out.distance = static_cast<float>(number < 0 ? 0 : (number > 25 ? 25 : number));
 				}
 			} else if (key == "effort") {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 1 to 9");
 				} else {
-					out.effort = int32_t(number < 1 ? 1 : (number > 9 ? 9 : std::lround(number)));
+					out.effort = static_cast<int32_t>(number < 1 ? 1 : (number > 9 ? 9 : std::lround(number)));
 				}
 			} else if (key == "compression" || key == "level") {
 				if (!save::parse_number(value, number)) {
 					bad("needs a number from 0 to 9");
 				} else {
-					out.compression = int32_t(number < 0 ? 0 : (number > 9 ? 9 : std::lround(number)));
+					out.compression = static_cast<int32_t>(number < 0 ? 0 : (number > 9 ? 9 : std::lround(number)));
 				}
 			} else if (key == "rle") {
 				if (!save::parse_bool(value, flag)) {
@@ -235,7 +235,7 @@ namespace blitzllvm::runtime::gfx {
 				if (!save::parse_number(value, number) || number < 1) {
 					bad("needs a number from 1 (no mip maps) to 16");
 				} else {
-					out.dds.levels = int32_t(number > 16 ? 16 : std::lround(number));
+					out.dds.levels = static_cast<int32_t>(number > 16 ? 16 : std::lround(number));
 				}
 			} else if (key == "srgb") {
 				if (!save::parse_bool(value, flag)) {
@@ -299,9 +299,9 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t tag : {0x010Eu, 0x0131u}) {
 			save::put16le(v, tag);
 			save::put16le(v, 2); // ASCII.
-			save::put32le(v, uint32_t(text.size() + 1));
+			save::put32le(v, static_cast<uint32_t>(text.size() + 1));
 			save::put32le(v, data);
-			data += uint32_t(text.size() + 1);
+			data += static_cast<uint32_t>(text.size() + 1);
 			if (data & 1) {
 				data++; // Strings start on even offsets.
 			}
@@ -319,7 +319,7 @@ namespace blitzllvm::runtime::gfx {
 
 	namespace save {
 		static void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_t>& data) {
-			put32be(out, uint32_t(data.size()));
+			put32be(out, static_cast<uint32_t>(data.size()));
 			size_t start = out.size();
 			out.insert(out.end(), type, type + 4);
 			out.insert(out.end(), data.begin(), data.end());
@@ -414,12 +414,12 @@ namespace blitzllvm::runtime::gfx {
 			const uint8_t* pixels = rgba;
 			int32_t stride = w * 4;
 			if (!alpha) {
-				rgb = packed_rgb(rgba, size_t(w) * size_t(h));
+				rgb = packed_rgb(rgba, static_cast<size_t>(w) * static_cast<size_t>(h));
 				pixels = rgb.data();
 				stride = w * 3;
 			}
 			uint8_t* data = nullptr;
-			size_t size = lossless ? lossless_encode(pixels, w, h, stride, &data) : lossy_encode(pixels, w, h, stride, float(s.quality < 0 ? 90 : s.quality), &data);
+			size_t size = lossless ? lossless_encode(pixels, w, h, stride, &data) : lossy_encode(pixels, w, h, stride, static_cast<float>(s.quality < 0 ? 90 : s.quality), &data);
 			if (!size || !data) {
 				return false;
 			}
@@ -434,28 +434,28 @@ namespace blitzllvm::runtime::gfx {
 			} else {
 				std::vector<uint8_t> header = {'V', 'P', '8', 'X'};
 				put32le(header, 10);
-				header.push_back(uint8_t(0x08 | (alpha ? 0x10 : 0)));
+				header.push_back(static_cast<uint8_t>(0x08 | (alpha ? 0x10 : 0)));
 				header.push_back(0);
 				header.push_back(0);
 				header.push_back(0);
-				for (uint32_t d : {uint32_t(w - 1), uint32_t(h - 1)}) {
-					header.push_back(uint8_t(d));
-					header.push_back(uint8_t(d >> 8));
-					header.push_back(uint8_t(d >> 16));
+				for (uint32_t d : {static_cast<uint32_t>(w - 1), static_cast<uint32_t>(h - 1)}) {
+					header.push_back(static_cast<uint8_t>(d));
+					header.push_back(static_cast<uint8_t>(d >> 8));
+					header.push_back(static_cast<uint8_t>(d >> 16));
 				}
 				out.insert(out.begin() + 12, header.begin(), header.end());
 			}
 			out.insert(out.end(), {'E', 'X', 'I', 'F'});
-			put32le(out, uint32_t(exif.size()));
+			put32le(out, static_cast<uint32_t>(exif.size()));
 			out.insert(out.end(), exif.begin(), exif.end());
 			if (exif.size() & 1) {
 				out.push_back(0);
 			}
-			uint32_t riff = uint32_t(out.size() - 8);
-			out[4] = uint8_t(riff);
-			out[5] = uint8_t(riff >> 8);
-			out[6] = uint8_t(riff >> 16);
-			out[7] = uint8_t(riff >> 24);
+			uint32_t riff = static_cast<uint32_t>(out.size() - 8);
+			out[4] = static_cast<uint8_t>(riff);
+			out[5] = static_cast<uint8_t>(riff >> 8);
+			out[6] = static_cast<uint8_t>(riff >> 16);
+			out[7] = static_cast<uint8_t>(riff >> 24);
 			return true;
 		}
 
@@ -499,7 +499,7 @@ namespace blitzllvm::runtime::gfx {
 			float distance = s.distance;
 			if (distance < 0) {
 				int32_t q = s.quality < 0 ? 90 : s.quality;
-				distance = (q >= 100) ? 0.0f : ((q >= 30) ? 0.1f + float(100 - q) * 0.09f : 53.0f / 3000.0f * float(q * q) - 23.0f / 20.0f * float(q) + 25.0f);
+				distance = (q >= 100) ? 0.0f : ((q >= 30) ? 0.1f + static_cast<float>(100 - q) * 0.09f : 53.0f / 3000.0f * static_cast<float>(q * q) - 23.0f / 20.0f * static_cast<float>(q) + 25.0f);
 			}
 			bool lossless = (s.lossless == 1) || ((s.lossless == -1) && (distance == 0.0f));
 			if (!lossless && (distance < 0.1f)) {
@@ -512,8 +512,8 @@ namespace blitzllvm::runtime::gfx {
 			jxl_basic_info info;
 			memset(&info, 0, sizeof(info));
 			init(&info);
-			info.xsize = uint32_t(w);
-			info.ysize = uint32_t(h);
+			info.xsize = static_cast<uint32_t>(w);
+			info.ysize = static_cast<uint32_t>(h);
 			info.bits_per_sample = 8;
 			info.exponent_bits_per_sample = 0;
 			info.uses_original_profile = lossless ? 1 : 0;
@@ -535,9 +535,9 @@ namespace blitzllvm::runtime::gfx {
 			jxl_pixel_format format = {alpha ? 4u : 3u, 2, 0, 0};
 			if (ok) {
 				if (!alpha) {
-					rgb = packed_rgb(rgba, size_t(w) * size_t(h));
+					rgb = packed_rgb(rgba, static_cast<size_t>(w) * static_cast<size_t>(h));
 				}
-				ok = add_frame(frame, &format, alpha ? static_cast<const void*>(rgba) : rgb.data(), size_t(w) * size_t(h) * (alpha ? 4 : 3)) == 0;
+				ok = add_frame(frame, &format, alpha ? static_cast<const void*>(rgba) : rgb.data(), static_cast<size_t>(w) * static_cast<size_t>(h) * (alpha ? 4 : 3)) == 0;
 			}
 			if (ok && metadata) {
 				std::vector<uint8_t> box = {0, 0, 0, 0}; // The offset of the TIFF header within the data: none.
@@ -586,7 +586,7 @@ namespace blitzllvm::runtime::gfx {
 			error = "there is nothing to save";
 			return false;
 		}
-		size_t count = size_t(width) * size_t(height);
+		size_t count = static_cast<size_t>(width) * static_cast<size_t>(height);
 		bool alpha = !save::all_opaque(rgba, count);
 		bool meta = settings.metadata;
 		std::vector<uint8_t> exif = meta ? make_exif(title) : std::vector<uint8_t>();
@@ -630,7 +630,7 @@ namespace blitzllvm::runtime::gfx {
 			done = save::encode_jxl(rgba, width, height, alpha, settings, exif, meta, out);
 			break;
 		case save_format::dds:
-			done = dds_encode(rgba, uint32_t(width), uint32_t(height), settings.dds, out);
+			done = dds_encode(rgba, static_cast<uint32_t>(width), static_cast<uint32_t>(height), settings.dds, out);
 			break;
 		case save_format::avif:
 			error = "AVIF files can't be written, the encoder is not part of BlitzLLVM";
@@ -747,7 +747,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		save::save_job* job = new save::save_job();
-		job->pixels.assign(pixels.get(), pixels.get() + size_t(width) * size_t(height) * 4);
+		job->pixels.assign(pixels.get(), pixels.get() + static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
 		job->width = width;
 		job->height = height;
 		job->path = path;
@@ -762,7 +762,7 @@ namespace blitzllvm::runtime::gfx {
 
 	int32_t save_pending_count() {
 		save::prune_jobs();
-		return int32_t(save::jobs.size());
+		return static_cast<int32_t>(save::jobs.size());
 	}
 
 	int32_t save_failed_count() {

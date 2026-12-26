@@ -28,7 +28,7 @@ extern "C" {
 		static char buffer[64];
 		int32_t at = 0;
 		for (; text[at] && at < 62; at++) {
-			buffer[at] = (char)toupper((uint8_t)text[at]);
+			buffer[at] = static_cast<char>(toupper(static_cast<uint8_t>(text[at])));
 		}
 		buffer[at] = '!';
 		buffer[at + 1] = 0;

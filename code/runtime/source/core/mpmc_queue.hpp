@@ -47,7 +47,7 @@ namespace blitzllvm::runtime {
 		/** capacity is how many items fit before push waits; at least 1. */
 		explicit mpmc_queue(size_t capacity)
 			: capacity_(capacity < 1 ? 1 : capacity) {
-			slots_ = static_cast<slot*>(::operator new[](sizeof(slot) * capacity_, std::align_val_t(alignof(slot))));
+			slots_ = static_cast<slot*>(::operator new[](sizeof(slot) * capacity_, static_cast<std::align_val_t>(alignof(slot))));
 			for (size_t i = 0; i < capacity_; i++) {
 				new (&slots_[i]) slot();
 			}
@@ -57,7 +57,7 @@ namespace blitzllvm::runtime {
 			for (size_t i = 0; i < capacity_; i++) {
 				slots_[i].~slot();
 			}
-			::operator delete[](slots_, std::align_val_t(alignof(slot)));
+			::operator delete[](slots_, static_cast<std::align_val_t>(alignof(slot)));
 		}
 
 		mpmc_queue(const mpmc_queue&) = delete;
@@ -141,7 +141,7 @@ namespace blitzllvm::runtime {
 
 		// Turns count up by two per round through the slots and wrap at 2^31, which both sides compute the same way.
 		uint32_t push_turn(uint64_t ticket) const {
-			return uint32_t((ticket / capacity_) * 2) & ~waiting;
+			return static_cast<uint32_t>((ticket / capacity_) * 2) & ~waiting;
 		}
 
 		static uint32_t next(uint32_t turn) {

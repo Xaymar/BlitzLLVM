@@ -77,12 +77,12 @@ namespace blitzllvm::runtime::gfx {
 	// them are instances of the same call.
 	inline uintptr_t texture_set_of(int32_t handle) {
 		texture_entry* t = texture_of(handle);
-		return (t && t->set) ? uintptr_t(t->set.id) : 0;
+		return (t && t->set) ? static_cast<uintptr_t>(t->set.id) : 0;
 	}
 
 	// What draws are grouped by for their pipeline: the built-in one, and the custom shader that has a version of it.
 	inline uintptr_t pipeline_key(draw_record const & d) {
-		return uintptr_t(d.pipeline.id) ^ (uintptr_t(uint32_t(d.shader)) << 20);
+		return static_cast<uintptr_t>(d.pipeline.id) ^ (static_cast<uintptr_t>(static_cast<uint32_t>(d.shader)) << 20);
 	}
 
 	// Whether two draws only differ in their data, which makes them instances of the same call.
@@ -157,8 +157,8 @@ namespace blitzllvm::runtime::gfx {
 	// texture that LoadMesh found for the model, or PaintSurface), and the surface only shows through on layers the entity has
 	// nothing on. The faces of a level keep their own textures and lightmap.
 	inline int32_t layer_texture(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint, int32_t layer) {
-		int32_t own = (layer == 0) ? e.look.texture : e.look.layers[size_t(layer - 1)];
-		int32_t painted = paint ? ((layer == 0) ? paint->texture : paint->layers[size_t(layer - 1)]) : 0;
+		int32_t own = (layer == 0) ? e.look.texture : e.look.layers[static_cast<size_t>(layer - 1)];
+		int32_t painted = paint ? ((layer == 0) ? paint->texture : paint->layers[static_cast<size_t>(layer - 1)]) : 0;
 		if (e.type == blitzllvm::runtime::entity_type::BSP) {
 			return painted ? painted : own;
 		}

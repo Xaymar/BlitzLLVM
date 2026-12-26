@@ -40,14 +40,14 @@ namespace blitzllvm::runtime::scene {
 	// collisions did not match either; the wiki page of TerrainY says by how much.
 	static float terrain_local_height(entity const & e, float x, float z) {
 		int32_t n = e.look.terrain->size;
-		x = x < 0 ? 0 : (x > float(n) ? float(n) : x);
-		z = z < 0 ? 0 : (z > float(n) ? float(n) : z);
-		int32_t x0 = int32_t(x);
-		int32_t z0 = int32_t(z);
+		x = x < 0 ? 0 : (x > static_cast<float>(n) ? static_cast<float>(n) : x);
+		z = z < 0 ? 0 : (z > static_cast<float>(n) ? static_cast<float>(n) : z);
+		int32_t x0 = static_cast<int32_t>(x);
+		int32_t z0 = static_cast<int32_t>(z);
 		int32_t x1 = x0 < n ? x0 + 1 : x0;
 		int32_t z1 = z0 < n ? z0 + 1 : z0;
-		float fx = x - float(x0);
-		float fz = z - float(z0);
+		float fx = x - static_cast<float>(x0);
+		float fz = z - static_cast<float>(z0);
 		const float* h = e.look.terrain->heights;
 		float top = h[z0 * (n + 1) + x0] * (1 - fx) + h[z0 * (n + 1) + x1] * fx;
 		float bottom = h[z1 * (n + 1) + x0] * (1 - fx) + h[z1 * (n + 1) + x1] * fx;
@@ -80,14 +80,14 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 		for (int32_t z = 0; z <= n; z++) {
 			for (int32_t x = 0; x <= n; x++) {
 				// Like in the original the coordinates count the cells, and go from the far side, which ScaleTexture then stretches.
-				add_vertex(s, float(x), 0, float(z), 0, 1, 0, float(x), float(n - z));
+				add_vertex(s, static_cast<float>(x), 0, static_cast<float>(z), 0, 1, 0, static_cast<float>(x), static_cast<float>(n - z));
 			}
 		}
 		for (int32_t z = 0; z < n; z++) {
 			for (int32_t x = 0; x < n; x++) {
-				uint32_t a = uint32_t(z * (n + 1) + x);
+				uint32_t a = static_cast<uint32_t>(z * (n + 1) + x);
 				uint32_t b = a + 1;
-				uint32_t c = a + uint32_t(n + 1);
+				uint32_t c = a + static_cast<uint32_t>(n + 1);
 				uint32_t d = c + 1;
 				if (terrain_cell_splits_main(x, z)) {
 					add_oriented_triangle(s, a, b, d);
@@ -101,7 +101,7 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 	}
 	for (int32_t z = 0; z <= n; z++) {
 		for (int32_t x = 0; x <= n; x++) {
-			vertex3d& v = s->vertices[uint32_t(z * (n + 1) + x)];
+			vertex3d& v = s->vertices[static_cast<uint32_t>(z * (n + 1) + x)];
 			v.y = t.heights[z * (n + 1) + x];
 		}
 	}
@@ -120,7 +120,7 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 			float nz = (hu - hd) / 2.0f * sy / sz / sz;
 			float ny = 1 / sy;
 			float len = sqrtf(nx * nx + ny * ny + nz * nz);
-			vertex3d& v = s->vertices[uint32_t(z * (n + 1) + x)];
+			vertex3d& v = s->vertices[static_cast<uint32_t>(z * (n + 1) + x)];
 			v.set_normal(nx / len, ny / len, nz / len);
 		}
 	}
@@ -138,7 +138,7 @@ extern "C" {
 		entity* e = get_entity(mesh);
 		e->look.terrain = new terrain_data();
 		e->look.terrain->size = size;
-		e->look.terrain->heights = static_cast<float*>(bb_calloc(size_t(size + 1) * size_t(size + 1), sizeof(float)));
+		e->look.terrain->heights = static_cast<float*>(bb_calloc(static_cast<size_t>(size + 1) * static_cast<size_t>(size + 1), sizeof(float)));
 		new_surface(mesh);
 		return mesh;
 	}
@@ -223,9 +223,9 @@ extern "C" {
 		int32_t terrain = bb_create_terrain(width, parent);
 		for (int32_t y = 0; y < height; y++) {
 			for (int32_t x = 0; x < width; x++) {
-				const uint8_t* p = pixels + (size_t(y) * size_t(width) + size_t(x)) * 4;
+				const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
 				uint8_t m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
-				bb_modify_terrain(terrain, x, height - 1 - y, float(m) / 255.0f, 0);
+				bb_modify_terrain(terrain, x, height - 1 - y, static_cast<float>(m) / 255.0f, 0);
 			}
 		}
 		bb_free(pixels);

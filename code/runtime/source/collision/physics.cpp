@@ -44,7 +44,7 @@ namespace blitzllvm::runtime::collision {
 
 		// Changes when the vertices of any surface may have changed: a posed surface only moves the pose count (see track_pose).
 		static uint64_t epoch_now() {
-			return (uint64_t(blitzllvm::runtime::surface_epoch_now()) << 32) | blitzllvm::runtime::surface_pose_now();
+			return (static_cast<uint64_t>(blitzllvm::runtime::surface_epoch_now()) << 32) | blitzllvm::runtime::surface_pose_now();
 		}
 
 		// Makes the mesh current. False if the entity is not for the library.
@@ -81,10 +81,10 @@ namespace blitzllvm::runtime::collision {
 		}
 
 		static void forget(int32_t handle) {
-			if ((handle <= 0) || (uint32_t(handle) > caches.size) || !caches[uint32_t(handle) - 1]) {
+			if ((handle <= 0) || (static_cast<uint32_t>(handle) > caches.size) || !caches[static_cast<uint32_t>(handle) - 1]) {
 				return;
 			}
-			cache*& c = caches[uint32_t(handle) - 1];
+			cache*& c = caches[static_cast<uint32_t>(handle) - 1];
 			drop(*c);
 			delete c;
 			c = nullptr;
@@ -111,10 +111,10 @@ namespace blitzllvm::runtime::collision {
 		if (!enabled || (e.surfaces.size == 0) || area.empty) {
 			return false;
 		}
-		while (caches.size < uint32_t(handle)) {
+		while (caches.size < static_cast<uint32_t>(handle)) {
 			caches.push(nullptr);
 		}
-		cache*& c = caches[uint32_t(handle) - 1];
+		cache*& c = caches[static_cast<uint32_t>(handle) - 1];
 		if (!c) {
 			c = new cache();
 		}
@@ -144,18 +144,18 @@ namespace blitzllvm::runtime::collision {
 		if (found.size() < 4096) {
 			found.resize(4096);
 		}
-		uint32_t count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
+		uint32_t count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), static_cast<uint32_t>(found.size()));
 		if (count > found.size()) {
 			found.resize(count);
-			count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), uint32_t(found.size()));
+			count = bp_mesh_query_box(c->mesh, physics::to_library(lo), physics::to_library(hi), found.data(), static_cast<uint32_t>(found.size()));
 		}
 		out.clear();
 		uint32_t surface = 0;
 		for (uint32_t k = 0; k < count; k++) {
-			while ((surface + 1 < c->first_triangle.size) && (int32_t(found[k]) >= c->first_triangle[surface + 1])) {
+			while ((surface + 1 < c->first_triangle.size) && (static_cast<int32_t>(found[k]) >= c->first_triangle[surface + 1])) {
 				surface++;
 			}
-			out.push({surface, found[k] - uint32_t(c->first_triangle[surface])});
+			out.push({surface, found[k] - static_cast<uint32_t>(c->first_triangle[surface])});
 		}
 		return true;
 	}

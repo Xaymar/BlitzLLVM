@@ -29,6 +29,6 @@ extern "C" {
 #define BB_DEBUG_HANDLE_MISSING(what, kind, handle) \
 	do { \
 		if (__builtin_expect(bb_is_debug() != 0, 0)) { \
-			bb_handle_error((what), (kind), (int32_t)(handle)); \
+			bb_handle_error((what), (kind), static_cast<int32_t>(handle)); \
 		} \
 	} while (0)

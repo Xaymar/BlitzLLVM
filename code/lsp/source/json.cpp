@@ -66,7 +66,7 @@ namespace blitzllvm::tools::lsp {
 					snprintf(buffer, sizeof(buffer), "\\u%04x", c);
 					out += buffer;
 				} else {
-					out += char(c);
+					out += static_cast<char>(c);
 				}
 			}
 		}
@@ -156,19 +156,19 @@ namespace blitzllvm::tools::lsp {
 
 			static void utf8(std::string& out, uint32_t cp) {
 				if (cp < 0x80)
-					out += char(cp);
+					out += static_cast<char>(cp);
 				else if (cp < 0x800) {
-					out += char(0xC0 | (cp >> 6));
-					out += char(0x80 | (cp & 0x3F));
+					out += static_cast<char>(0xC0 | (cp >> 6));
+					out += static_cast<char>(0x80 | (cp & 0x3F));
 				} else if (cp < 0x10000) {
-					out += char(0xE0 | (cp >> 12));
-					out += char(0x80 | ((cp >> 6) & 0x3F));
-					out += char(0x80 | (cp & 0x3F));
+					out += static_cast<char>(0xE0 | (cp >> 12));
+					out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+					out += static_cast<char>(0x80 | (cp & 0x3F));
 				} else {
-					out += char(0xF0 | (cp >> 18));
-					out += char(0x80 | ((cp >> 12) & 0x3F));
-					out += char(0x80 | ((cp >> 6) & 0x3F));
-					out += char(0x80 | (cp & 0x3F));
+					out += static_cast<char>(0xF0 | (cp >> 18));
+					out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+					out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+					out += static_cast<char>(0x80 | (cp & 0x3F));
 				}
 			}
 
@@ -304,7 +304,7 @@ namespace blitzllvm::tools::lsp {
 				double number = std::strtod(s.c_str() + at, &end);
 				if (end == s.c_str() + at)
 					fail("unexpected character");
-				at = size_t(end - s.c_str());
+				at = static_cast<size_t>(end - s.c_str());
 				return json(number);
 			}
 		};

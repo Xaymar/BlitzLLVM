@@ -174,14 +174,14 @@ namespace blitzllvm::runtime::gfx::smaa {
 		multiply(move, inverse, a);
 		multiply(before, a, b);
 		for (uint32_t i = 0; i < 16; i++) {
-			out[i] = float(b[i]);
+			out[i] = static_cast<float>(b[i]);
 		}
 		return true;
 	}
 
 	// Whether the picture of the one before is the one that this blends with.
 	static bool continues(slot const & s, int32_t width, int32_t height) {
-		return s.has_last && (s.serial + 1 == frame_serial) && (s.last_width == uint32_t(width)) && (s.last_height == uint32_t(height));
+		return s.has_last && (s.serial + 1 == frame_serial) && (s.last_width == static_cast<uint32_t>(width)) && (s.last_height == static_cast<uint32_t>(height));
 	}
 
 	static int32_t find_slot(int32_t camera) {
@@ -213,7 +213,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 		blitzllvm::runtime::rhi::buffer_image_copy copy;
 		copy.w = width;
 		copy.h = height;
-		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(image.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image((staging.vk), (image.image), &copy, 1);
 		transition(image, blitzllvm::runtime::rhi::image_state::sampled);
 		return image;
 	}
@@ -250,7 +250,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 				return pipelines[i];
 			}
 			if ((free_index < 0) && (pipelines[i].format == blitzllvm::runtime::rhi::format::undefined)) {
-				free_index = int32_t(i);
+				free_index = static_cast<int32_t>(i);
 			}
 		}
 		if (free_index < 0) {
@@ -267,9 +267,9 @@ namespace blitzllvm::runtime::gfx::smaa {
 	}
 
 	static void write_set(blitzllvm::runtime::rhi::binding_group set, gpu_image const * a, blitzllvm::runtime::rhi::sampler sa, gpu_image const * b, blitzllvm::runtime::rhi::sampler sb, uint64_t c, blitzllvm::runtime::rhi::sampler sc) {
-		blitzllvm::runtime::rhi::set_group_image(set, 0, uint64_t(a->view), sa);
-		blitzllvm::runtime::rhi::set_group_image(set, 1, uint64_t(b->view), sb);
-		blitzllvm::runtime::rhi::set_group_image(set, 2, uint64_t(c), sc);
+		blitzllvm::runtime::rhi::set_group_image(set, 0, (a->view), sa);
+		blitzllvm::runtime::rhi::set_group_image(set, 1, (b->view), sb);
+		blitzllvm::runtime::rhi::set_group_image(set, 2, (c), sc);
 	}
 
 	static void allocate_set(blitzllvm::runtime::rhi::binding_group& set) {
@@ -330,15 +330,15 @@ namespace blitzllvm::runtime::gfx::smaa {
 
 	static void begin_pass(gpu_image& image, int32_rect_t area, bool clear, bool load = false) {
 		blitzllvm::runtime::rhi::pass_desc pass;
-		pass.colors[0].view = uint64_t(image.view);
+		pass.colors[0].view = (image.view);
 		pass.colors[0].load = clear ? blitzllvm::runtime::rhi::load_op::clear : (load ? blitzllvm::runtime::rhi::load_op::load : blitzllvm::runtime::rhi::load_op::dont_care);
 		pass.color_count = 1;
 		pass.width = image.width;
 		pass.height = image.height;
-		pass.viewport[0] = float(area.x);
-		pass.viewport[1] = float(area.y);
-		pass.viewport[2] = float(area.w);
-		pass.viewport[3] = float(area.h);
+		pass.viewport[0] = static_cast<float>(area.x);
+		pass.viewport[1] = static_cast<float>(area.y);
+		pass.viewport[2] = static_cast<float>(area.w);
+		pass.viewport[3] = static_cast<float>(area.h);
 		pass.scissor = area;
 		blitzllvm::runtime::rhi::begin_pass(pass);
 	}
@@ -412,8 +412,8 @@ namespace blitzllvm::runtime::gfx {
 			// so the picture moves left and up. Unless the one before is not there to blend with.
 			plan.phase = continues(s, viewport.w, viewport.h) ? (s.phase ^ 1) : 0;
 			float shift = plan.phase ? 0.25f : -0.25f;
-			plan.jitter[0] = shift * 2.0f / float(viewport.w);
-			plan.jitter[1] = shift * 2.0f / float(viewport.h);
+			plan.jitter[0] = shift * 2.0f / static_cast<float>(viewport.w);
+			plan.jitter[1] = shift * 2.0f / static_cast<float>(viewport.h);
 		}
 		return plan;
 	}
@@ -439,8 +439,8 @@ namespace blitzllvm::runtime::gfx {
 			s.phase = plan.phase;
 			s.serial = frame_serial;
 			s.has_last = true;
-			s.last_width = uint32_t(viewport.w);
-			s.last_height = uint32_t(viewport.h);
+			s.last_width = static_cast<uint32_t>(viewport.w);
+			s.last_height = static_cast<uint32_t>(viewport.h);
 		}
 		antialiases.push(record);
 		operation& op = add_operation(OP_ANTIALIAS, 0, 0);
@@ -458,7 +458,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		gpu_image& depth = depth_for(target_width(target), target_height(target));
 		slot& s = slots[r.slot];
-		prepare_slot(s, r.camera, uint32_t(r.area.w), uint32_t(r.area.h), target.image->format, r.temporal, depth);
+		prepare_slot(s, r.camera, static_cast<uint32_t>(r.area.w), static_cast<uint32_t>(r.area.h), target.image->format, r.temporal, depth);
 		float weight = (r.temporal && s.history) ? r.history_weight : 0.0f;
 
 		// The part of the target that the camera drew.
@@ -469,22 +469,22 @@ namespace blitzllvm::runtime::gfx {
 		copy.src.layer = r.layer;
 		copy.src.x = r.area.x;
 		copy.src.y = r.area.y;
-		copy.w = uint32_t(r.area.w);
-		copy.h = uint32_t(r.area.h);
-		blitzllvm::runtime::rhi::copy_image(uint64_t(target.image->image), uint64_t(s.src.image), &copy, 1);
+		copy.w = static_cast<uint32_t>(r.area.w);
+		copy.h = static_cast<uint32_t>(r.area.h);
+		blitzllvm::runtime::rhi::copy_image((target.image->image), (s.src.image), &copy, 1);
 		transition(s.src, blitzllvm::runtime::rhi::image_state::sampled);
 
 		constants c = {};
-		c.metrics[0] = 1.0f / float(r.area.w);
-		c.metrics[1] = 1.0f / float(r.area.h);
-		c.metrics[2] = float(r.area.w);
-		c.metrics[3] = float(r.area.h);
+		c.metrics[0] = 1.0f / static_cast<float>(r.area.w);
+		c.metrics[1] = 1.0f / static_cast<float>(r.area.h);
+		c.metrics[2] = static_cast<float>(r.area.w);
+		c.metrics[3] = static_cast<float>(r.area.h);
 		c.resolve[0] = weight;
 		c.resolve[1] = r.masked ? 1.0f : 0.0f;
-		c.depthmap[0] = float(r.area.x) / float(depth.width);
-		c.depthmap[1] = float(r.area.y) / float(depth.height);
-		c.depthmap[2] = float(r.area.w) / float(depth.width);
-		c.depthmap[3] = float(r.area.h) / float(depth.height);
+		c.depthmap[0] = static_cast<float>(r.area.x) / static_cast<float>(depth.width);
+		c.depthmap[1] = static_cast<float>(r.area.y) / static_cast<float>(depth.height);
+		c.depthmap[2] = static_cast<float>(r.area.w) / static_cast<float>(depth.width);
+		c.depthmap[3] = static_cast<float>(r.area.h) / static_cast<float>(depth.height);
 		if (r.temporal) {
 			c.subsample[0] = c.subsample[1] = c.subsample[2] = r.phase ? 2.0f : 1.0f;
 			memcpy(c.reproject.data(), r.reproject.data(), sizeof(c.reproject));
@@ -513,7 +513,7 @@ namespace blitzllvm::runtime::gfx {
 		c.subsample[0] = steps[0];
 		c.subsample[1] = steps[1];
 		c.subsample[2] = steps[2];
-		c.subsample[3] = float(bayer_levels());
+		c.subsample[3] = static_cast<float>(bayer_levels());
 		c.resolve[2] = r.temporal ? 0.0f : dither_for_pass;
 		if (reads_depth) {
 			barrier(depth.image, blitzllvm::runtime::rhi::image_state::depth_target, blitzllvm::runtime::rhi::image_state::depth_read, true);
@@ -523,14 +523,14 @@ namespace blitzllvm::runtime::gfx {
 		if (!r.temporal) {
 			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
 			blitzllvm::runtime::rhi::pass_desc pass;
-			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
+			pass.colors[0].view = (target_view_of(*target.image, r.layer, r.level));
 			pass.color_count = 1;
 			pass.width = target_width(target);
 			pass.height = target_height(target);
-			pass.viewport[0] = float(r.area.x);
-			pass.viewport[1] = float(r.area.y);
-			pass.viewport[2] = float(r.area.w);
-			pass.viewport[3] = float(r.area.h);
+			pass.viewport[0] = static_cast<float>(r.area.x);
+			pass.viewport[1] = static_cast<float>(r.area.y);
+			pass.viewport[2] = static_cast<float>(r.area.w);
+			pass.viewport[3] = static_cast<float>(r.area.h);
 			pass.scissor = r.area;
 			blitzllvm::runtime::rhi::begin_pass(pass);
 			draw_pass(p.blend, s.blend_set, c);
@@ -545,14 +545,14 @@ namespace blitzllvm::runtime::gfx {
 			transition(now, blitzllvm::runtime::rhi::image_state::sampled);
 			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
 			blitzllvm::runtime::rhi::pass_desc pass;
-			pass.colors[0].view = uint64_t(target_view_of(*target.image, r.layer, r.level));
+			pass.colors[0].view = (target_view_of(*target.image, r.layer, r.level));
 			pass.color_count = 1;
 			pass.width = target_width(target);
 			pass.height = target_height(target);
-			pass.viewport[0] = float(r.area.x);
-			pass.viewport[1] = float(r.area.y);
-			pass.viewport[2] = float(r.area.w);
-			pass.viewport[3] = float(r.area.h);
+			pass.viewport[0] = static_cast<float>(r.area.x);
+			pass.viewport[1] = static_cast<float>(r.area.y);
+			pass.viewport[2] = static_cast<float>(r.area.w);
+			pass.viewport[3] = static_cast<float>(r.area.h);
 			pass.scissor = r.area;
 			blitzllvm::runtime::rhi::begin_pass(pass);
 			c.resolve[2] = dither_for_pass;

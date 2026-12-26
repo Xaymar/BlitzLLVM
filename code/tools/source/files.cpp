@@ -51,14 +51,14 @@ void blitzllvm::tools::write_file(std::filesystem::path const & file, std::strin
 		if (!stream.is_open()) {
 			// A file that can be written to in a folder that can't: the file itself is all there is to write to.
 			std::ofstream direct(target, std::ios_base::binary | std::ios_base::trunc);
-			direct.write(data.data(), (std::streamsize)data.size());
+			direct.write(data.data(), static_cast<std::streamsize>(data.size()));
 			direct.flush();
 			if (!direct.good()) {
 				throw std::runtime_error("Writing '" + file.generic_string() + "' failed.");
 			}
 			return;
 		}
-		stream.write(data.data(), (std::streamsize)data.size());
+		stream.write(data.data(), static_cast<std::streamsize>(data.size()));
 		stream.flush();
 		if (!stream.good()) {
 			stream.close();
@@ -96,7 +96,7 @@ std::vector<std::filesystem::path> blitzllvm::tools::find_sources(std::filesyste
 		}
 		std::string extension = it->path().extension().string();
 		for (auto& c : extension) {
-			c = (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+			c = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
 		}
 		// Only .bb: .b3d is a model format as well, and .bp is not source code either.
 		if (extension == ".bb") {

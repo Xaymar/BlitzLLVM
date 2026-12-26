@@ -89,7 +89,7 @@ namespace blitzllvm::runtime::scene::grid {
 		loose.clear();
 		cell_size = 0;
 		for (uint32_t i = 0; i < grid_flags.size; i++) {
-			grid_flags[i] &= uint8_t(~1);
+			grid_flags[i] &= static_cast<uint8_t>(~1);
 		}
 	}
 
@@ -105,9 +105,9 @@ namespace blitzllvm::runtime::scene::grid {
 			if (!(fabsf(at) < 1000000.0f)) {
 				return false;
 			}
-			part[k] = int64_t(at) + (1 << 20);
+			part[k] = static_cast<int64_t>(at) + (1 << 20);
 		}
-		key = (uint64_t(part[0]) << 42) | (uint64_t(part[1]) << 21) | uint64_t(part[2]);
+		key = (static_cast<uint64_t>(part[0]) << 42) | (static_cast<uint64_t>(part[1]) << 21) | static_cast<uint64_t>(part[2]);
 		return true;
 	}
 
@@ -121,7 +121,7 @@ namespace blitzllvm::runtime::scene::grid {
 		auto found = cell_index.find(key);
 		uint32_t index;
 		if (found == cell_index.end()) {
-			index = uint32_t(cells.size());
+			index = static_cast<uint32_t>(cells.size());
 			cells.emplace_back();
 			reset_cell(cells.back());
 			cell_index.emplace(key, index);
@@ -139,10 +139,10 @@ namespace blitzllvm::runtime::scene::grid {
 			c.radius = fmaxf(c.radius, r.radius);
 		}
 		c.live++;
-		generations[uint32_t(handle) - 1]++;
-		c.members.push_back({uint32_t(handle), generations[uint32_t(handle) - 1]});
-		cell_of[uint32_t(handle) - 1] = index;
-		grid_flags[uint32_t(handle) - 1] |= 1;
+		generations[static_cast<uint32_t>(handle) - 1]++;
+		c.members.push_back({static_cast<uint32_t>(handle), generations[static_cast<uint32_t>(handle) - 1]});
+		cell_of[static_cast<uint32_t>(handle) - 1] = index;
+		grid_flags[static_cast<uint32_t>(handle) - 1] |= 1;
 		(void)e;
 		return true;
 	}
@@ -153,17 +153,17 @@ namespace blitzllvm::runtime::scene::grid {
 		double sum = 0;
 		uint32_t count = 0;
 		for (size_t i = 0; i < loose.size() && count < 4096; i += 1 + loose.size() / 8192) {
-			if (entity_has_parent(int32_t(loose[i].handle))) {
+			if (entity_has_parent(static_cast<int32_t>(loose[i].handle))) {
 				continue; // Never in a cell, and not read: a scene under a few pivots would be read here on every look.
 			}
-			entity* e = get_entity_raw(int32_t(loose[i].handle));
-			if (e && record_holds(int32_t(loose[i].handle), *e)) {
-				sum += cull_record_of(int32_t(loose[i].handle)).radius;
+			entity* e = get_entity_raw(static_cast<int32_t>(loose[i].handle));
+			if (e && record_holds(static_cast<int32_t>(loose[i].handle), *e)) {
+				sum += cull_record_of(static_cast<int32_t>(loose[i].handle)).radius;
 				count++;
 			}
 		}
 		if (count) {
-			cell_size = fmaxf(float(sum / count) * 6.0f, 1e-3f);
+			cell_size = fmaxf(static_cast<float>(sum / count) * 6.0f, 1e-3f);
 		}
 	}
 
@@ -173,8 +173,8 @@ namespace blitzllvm::runtime::scene::grid {
 		for (int32_t h = 1; h <= entity_count(); h++) {
 			entity* e = get_entity_raw(h);
 			if (e && is_drawn(e->type)) {
-				grid_flags[uint32_t(h) - 1] = 0; // The looks before this one made the records, so what was touched before does not matter.
-				loose.push_back({uint32_t(h), generations[uint32_t(h) - 1]});
+				grid_flags[static_cast<uint32_t>(h) - 1] = 0; // The looks before this one made the records, so what was touched before does not matter.
+				loose.push_back({static_cast<uint32_t>(h), generations[static_cast<uint32_t>(h) - 1]});
 			}
 		}
 	}
@@ -184,7 +184,7 @@ namespace blitzllvm::runtime::scene::grid {
 		vector3 middle;
 		vector3 half;
 		for (uint32_t k = 0; k < 3; k++) {
-			middle[k] = float(0.5 * (double(c.lo[k]) + double(c.hi[k])) - double(origin[k]));
+			middle[k] = static_cast<float>(0.5 * (static_cast<double>(c.lo[k]) + static_cast<double>(c.hi[k])) - static_cast<double>(origin[k]));
 			half[k] = 0.5f * (c.hi[k] - c.lo[k]);
 		}
 		for (int32_t plane = 0; plane < 6; plane++) {
@@ -208,7 +208,7 @@ namespace blitzllvm::runtime::scene::grid {
 using namespace blitzllvm::runtime::scene::grid;
 
 void blitzllvm::runtime::grid_entity_added(int32_t handle, entity_type type) {
-	uint32_t index = uint32_t(handle) - 1;
+	uint32_t index = static_cast<uint32_t>(handle) - 1;
 	while (grid_flags.size <= index) {
 		grid_flags.push(0);
 		generations.push_back(0);
@@ -219,13 +219,13 @@ void blitzllvm::runtime::grid_entity_added(int32_t handle, entity_type type) {
 	if (is_drawn(type)) {
 		mesh_count++;
 		if (active) {
-			loose.push_back({uint32_t(handle), generations[index]});
+			loose.push_back({static_cast<uint32_t>(handle), generations[index]});
 		}
 	}
 }
 
 void blitzllvm::runtime::grid_entity_removed(int32_t handle, entity_type type) {
-	uint32_t index = uint32_t(handle) - 1;
+	uint32_t index = static_cast<uint32_t>(handle) - 1;
 	if (grid_flags[index] & 1) {
 		grid_leave(handle);
 	}
@@ -240,7 +240,7 @@ void blitzllvm::runtime::grid_type_changed(int32_t handle, entity_type was, enti
 	if (is_drawn(was) == is_drawn(now)) {
 		return;
 	}
-	uint32_t index = uint32_t(handle) - 1;
+	uint32_t index = static_cast<uint32_t>(handle) - 1;
 	if (grid_flags[index] & 1) {
 		grid_leave(handle);
 	}
@@ -249,7 +249,7 @@ void blitzllvm::runtime::grid_type_changed(int32_t handle, entity_type was, enti
 	if (is_drawn(now)) {
 		mesh_count++;
 		if (active) {
-			loose.push_back({uint32_t(handle), generations[index]});
+			loose.push_back({static_cast<uint32_t>(handle), generations[index]});
 		}
 	} else {
 		mesh_count--;
@@ -257,14 +257,14 @@ void blitzllvm::runtime::grid_type_changed(int32_t handle, entity_type was, enti
 }
 
 void blitzllvm::runtime::grid_leave(int32_t handle) {
-	uint32_t index = uint32_t(handle) - 1;
-	grid_flags[index] &= uint8_t(~1);
+	uint32_t index = static_cast<uint32_t>(handle) - 1;
+	grid_flags[index] &= static_cast<uint8_t>(~1);
 	generations[index]++;
 	cell& c = cells[cell_of[index]];
 	if (--c.live == 0) {
 		reset_cell(c);
 	}
-	loose.push_back({uint32_t(handle), generations[index]});
+	loose.push_back({static_cast<uint32_t>(handle), generations[index]});
 }
 
 static void promote_loose() {
@@ -283,18 +283,18 @@ static void promote_loose() {
 			}
 			// Meshes with a parent never go in a cell (see record_holds); they are passed over without reading them, which matters
 			// when the scene hangs off a few pivots and so all of it is loose.
-			if (entity_has_parent(int32_t(m.handle)) && !(grid_flags[index] & 2)) {
+			if (entity_has_parent(static_cast<int32_t>(m.handle)) && !(grid_flags[index] & 2)) {
 				loose[kept++] = m;
 				continue;
 			}
-			entity* e = get_entity_raw(int32_t(m.handle));
+			entity* e = get_entity_raw(static_cast<int32_t>(m.handle));
 			if (!e) {
 				continue;
 			}
-			if (!(grid_flags[index] & 2) && record_holds(int32_t(m.handle), *e) && promote(int32_t(m.handle), *e)) {
+			if (!(grid_flags[index] & 2) && record_holds(static_cast<int32_t>(m.handle), *e) && promote(static_cast<int32_t>(m.handle), *e)) {
 				continue;
 			}
-			grid_flags[index] &= uint8_t(~2);
+			grid_flags[index] &= static_cast<uint8_t>(~2);
 			loose[kept++] = m;
 		}
 		loose.resize(kept);
@@ -338,7 +338,7 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 	if (debug) {
 		fprintf(stderr, "grid: candidates %zu of %u\n", seen_live, mesh_count);
 	}
-	if (seen_live > size_t(double(mesh_count) * scan_share)) {
+	if (seen_live > static_cast<size_t>(static_cast<double>(mesh_count) * scan_share)) {
 		// The look at everything makes the records, so the meshes can go in cells after it.
 		promote_loose();
 		return false;
@@ -375,10 +375,10 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 	const uint32_t scan = begin_visibility_scan();
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
-		if (i + ahead < candidates.size() && entity_shown(int32_t(candidates[i + ahead]), scan)) {
-			prefetch(get_entity_raw(int32_t(candidates[i + ahead])));
+		if (i + ahead < candidates.size() && entity_shown(static_cast<int32_t>(candidates[i + ahead]), scan)) {
+			prefetch(get_entity_raw(static_cast<int32_t>(candidates[i + ahead])));
 		}
-		int32_t handle = int32_t(candidates[i]);
+		int32_t handle = static_cast<int32_t>(candidates[i]);
 		if (!entity_shown(handle, scan)) {
 			continue;
 		}
@@ -391,10 +391,10 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 		// Everything that was not asked about has to be outside of the view, and be where the grid thinks it is.
 		for (int32_t handle = 1; handle <= entity_count(); handle++) {
 			entity* e = get_entity_raw(handle);
-			if (!e || !is_drawn(e->type) || std::binary_search(candidates.begin(), candidates.end(), uint32_t(handle))) {
+			if (!e || !is_drawn(e->type) || std::binary_search(candidates.begin(), candidates.end(), static_cast<uint32_t>(handle))) {
 				continue;
 			}
-			if (!(grid_flags[uint32_t(handle) - 1] & 1)) {
+			if (!(grid_flags[static_cast<uint32_t>(handle) - 1] & 1)) {
 				fail_verify(handle, "it is not in a cell");
 			}
 			if (!record_holds(handle, *e)) {
@@ -411,16 +411,16 @@ bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origi
 }
 
 void blitzllvm::runtime::grid_touched(int32_t handle) {
-	touched.push_back(uint32_t(handle));
+	touched.push_back(static_cast<uint32_t>(handle));
 }
 
 void blitzllvm::runtime::grid_begin_frame() {
 	moved = touched.size();
-	double limit = move_share * double(mesh_count);
-	if (!suppressed && double(moved) > limit) {
+	double limit = move_share * static_cast<double>(mesh_count);
+	if (!suppressed && static_cast<double>(moved) > limit) {
 		suppressed = true;
 		deactivate();
-	} else if (suppressed && double(moved) < limit * move_hysteresis) {
+	} else if (suppressed && static_cast<double>(moved) < limit * move_hysteresis) {
 		suppressed = false;
 		settled = 0;
 	}
@@ -429,7 +429,7 @@ void blitzllvm::runtime::grid_begin_frame() {
 void blitzllvm::runtime::grid_end_frame() {
 	for (uint32_t h : touched) {
 		if (h - 1 < grid_flags.size) {
-			grid_flags[h - 1] &= uint8_t(~2);
+			grid_flags[h - 1] &= static_cast<uint8_t>(~2);
 		}
 	}
 	touched.clear();

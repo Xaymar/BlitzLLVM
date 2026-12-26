@@ -101,12 +101,12 @@ namespace blitzllvm::frontend::compiler_numeric {
 		if (!t::is_signed(to)) {
 			return "0";
 		}
-		return "-" + std::to_string(uint64_t(1) << (t::bits(to) - 1)); // -2^(bits-1), also for 64 bits.
+		return "-" + std::to_string(static_cast<uint64_t>(1) << (t::bits(to) - 1)); // -2^(bits-1), also for 64 bits.
 	}
 
 	static std::string int_max(type to) {
 		uint32_t bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
-		return (bits == 64) ? std::string("18446744073709551615") : std::to_string((uint64_t(1) << bits) - 1);
+		return (bits == 64) ? std::string("18446744073709551615") : std::to_string((static_cast<uint64_t>(1) << bits) - 1);
 	}
 } // namespace blitzllvm::frontend::compiler_numeric
 

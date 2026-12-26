@@ -452,7 +452,7 @@ namespace blitzllvm::compiler::program {
 		CloseHandle(process.hThread);
 		CloseHandle(process.hProcess);
 		process_result result;
-		result.code = int32_t(code);
+		result.code = static_cast<int32_t>(code);
 		result.crashed = (code & 0xF0000000u) == 0xC0000000u;
 		return result;
 	}
@@ -550,7 +550,7 @@ namespace blitzllvm::compiler::program {
 
 	static void write_file(std::filesystem::path const & path, std::string const & data) {
 		std::ofstream stream(path, std::ios_base::binary);
-		stream.write(data.data(), std::streamsize(data.size()));
+		stream.write(data.data(), static_cast<std::streamsize>(data.size()));
 		if (!stream.good()) {
 			throw std::runtime_error("Writing file '" + path.generic_string() + "' failed.");
 		}
@@ -565,7 +565,7 @@ namespace blitzllvm::compiler::program {
 			std::string arg = argv[idx];
 			std::string lowered = arg;
 			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
-				return char(std::tolower(c));
+				return static_cast<char>(std::tolower(c));
 			});
 			if ((arg == "--args") || (arg == "--")) {
 				break;
@@ -595,7 +595,7 @@ namespace blitzllvm::compiler::program {
 
 			std::string lowered = arg;
 			std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
-				return char(std::tolower(c));
+				return static_cast<char>(std::tolower(c));
 			});
 			// After the source file, a word that only looks like a -W option (-windowed) is the first argument of the program.
 			auto parse_warning = [&](std::string const & option) {
@@ -1268,7 +1268,7 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 			}
 			command.push_back("-Wl,-z,relro,-z,now");
 #endif
-			bool x86 = opt.target.empty() ? bool(
+			bool x86 = opt.target.empty() ? (
 #if defined(__x86_64__) || defined(__i386__)
 												true
 #else
@@ -1561,7 +1561,7 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 		}
 		if (!inline_sources.empty()) {
 			auto with = command;
-			with.insert(with.begin() + std::ptrdiff_t(ir_at), inline_sources.begin(), inline_sources.end());
+			with.insert(with.begin() + static_cast<std::ptrdiff_t>(ir_at), inline_sources.begin(), inline_sources.end());
 			if (!apple_target) {
 				with.insert(with.begin() + 2, "-fuse-ld=lld");
 			}

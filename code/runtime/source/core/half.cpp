@@ -43,7 +43,7 @@ extern "C" {
 	float HALF_EXTEND(float half) {
 		uint32_t bits;
 		memcpy(&bits, &half, 4);
-		return bb_half_to_float((uint16_t)(bits & 0xFFFFu));
+		return bb_half_to_float(static_cast<uint16_t>(bits & 0xFFFFu));
 	}
 
 #endif

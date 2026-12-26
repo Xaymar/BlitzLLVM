@@ -171,13 +171,13 @@ namespace blitzllvm::runtime::gfx {
 				return entry.blitz;
 			}
 		}
-		return ((code > 0) && (code < SDL_SCANCODE_COUNT)) ? (key_extended + int32_t(code)) : 0;
+		return ((code > 0) && (code < SDL_SCANCODE_COUNT)) ? (key_extended + static_cast<int32_t>(code)) : 0;
 	}
 
 	// The other way around, for the key presses that tests make up. SDL_SCANCODE_UNKNOWN if no key has the code.
 	static SDL_Scancode sdl_key(int32_t blitz) {
 		if (blitz >= key_extended) {
-			return ((blitz - key_extended) < SDL_SCANCODE_COUNT) ? SDL_Scancode(blitz - key_extended) : SDL_SCANCODE_UNKNOWN;
+			return ((blitz - key_extended) < SDL_SCANCODE_COUNT) ? static_cast<SDL_Scancode>(blitz - key_extended) : SDL_SCANCODE_UNKNOWN;
 		}
 		for (const key_map& entry : key_table) {
 			if (entry.blitz == blitz) {
@@ -392,7 +392,7 @@ namespace blitzllvm::runtime::gfx {
 	// focus, 5 lost it, 6 minimized, 7 maximized, 8 restored, 9 the mouse came in, 10 it left, 11 is scaled differently now (it
 	// moved to another display). Places and sizes are in the units of the program, which the display scales (surface_state::units).
 	static int32_t in_program_units(int32_t value, float units) {
-		return int32_t(lroundf(float(value) / (units > 0.0f ? units : 1.0f)));
+		return static_cast<int32_t>(lroundf(static_cast<float>(value) / (units > 0.0f ? units : 1.0f)));
 	}
 
 	static void gui_window_event(surface_state& extra, int32_t handle, SDL_Event const & event) {
@@ -498,8 +498,8 @@ namespace blitzllvm::runtime::gfx {
 			// desktop of the GUI for one of its windows.
 			auto at = [&](float ex, float ey, int32_t* x, int32_t* y) {
 				if (gui_window) {
-					*x = gui_x + int32_t(floorf(ex));
-					*y = gui_y + int32_t(floorf(ey));
+					*x = gui_x + static_cast<int32_t>(floorf(ex));
+					*y = gui_y + static_cast<int32_t>(floorf(ey));
 				} else {
 					window_to_buffer(ex, ey, x, y);
 				}
@@ -655,7 +655,7 @@ namespace blitzllvm::runtime::gfx {
 					}
 					int32_t code = bb_1252_from_codepoint(codepoint);
 					if ((code < 0) && !BB_COMPATIBILITY) {
-						code = int32_t(codepoint);
+						code = static_cast<int32_t>(codepoint);
 					}
 					if (code > 0) {
 						push_key(code);
@@ -669,27 +669,27 @@ namespace blitzllvm::runtime::gfx {
 					device->dz += event.wheel.y;
 					if (g.input.raw_input) {
 						device->z_frac += event.wheel.y;
-						int32_t whole = int32_t(device->z_frac);
-						device->z_frac -= float(whole);
+						int32_t whole = static_cast<int32_t>(device->z_frac);
+						device->z_frac -= static_cast<float>(whole);
 						device->z += whole;
 					} else {
-						device->z += int32_t(event.wheel.y);
+						device->z += static_cast<int32_t>(event.wheel.y);
 					}
 				}
 				g.input.mouse_dz += event.wheel.y;
 				if (g.input.raw_input) {
 					// Wheels and touchpads that turn in small steps add up to whole ones.
 					g.input.mouse_z_frac += event.wheel.y;
-					int32_t whole = int32_t(g.input.mouse_z_frac);
-					g.input.mouse_z_frac -= float(whole);
+					int32_t whole = static_cast<int32_t>(g.input.mouse_z_frac);
+					g.input.mouse_z_frac -= static_cast<float>(whole);
 					g.input.mouse_z += whole;
 					if (whole) {
 						bb_event_post(0x204, whole, g.input.mouse_position.x, g.input.mouse_position.y, 0, 0);
 					}
 					break;
 				}
-				g.input.mouse_z += int32_t(event.wheel.y);
-				bb_event_post(0x204, int32_t(event.wheel.y), g.input.mouse_position.x, g.input.mouse_position.y, 0, 0);
+				g.input.mouse_z += static_cast<int32_t>(event.wheel.y);
+				bb_event_post(0x204, static_cast<int32_t>(event.wheel.y), g.input.mouse_position.x, g.input.mouse_position.y, 0, 0);
 				break;
 			case SDL_EVENT_KEY_UP: {
 				device_used(false, event.key.which);
@@ -716,18 +716,18 @@ namespace blitzllvm::runtime::gfx {
 				if (device_input* device = mouse_device_input(event.motion.which)) {
 					if (!device->placed) {
 						device->placed = true;
-						device->px = float(g.width - 1) / 2;
-						device->py = float(g.height - 1) / 2;
+						device->px = static_cast<float>(g.width - 1) / 2;
+						device->py = static_cast<float>(g.height - 1) / 2;
 					}
-					device->px = fminf(fmaxf(device->px + dx, 0.0f), float(g.width - 1));
-					device->py = fminf(fmaxf(device->py + dy, 0.0f), float(g.height - 1));
+					device->px = fminf(fmaxf(device->px + dx, 0.0f), static_cast<float>(g.width - 1));
+					device->py = fminf(fmaxf(device->py + dy, 0.0f), static_cast<float>(g.height - 1));
 					device->dx += dx;
 					device->dy += dy;
 				}
 				if (g.input.mouse_relative && !gui_window) {
-					g.input.mouse_px = fminf(fmaxf(g.input.mouse_px + dx, 0.0f), float(g.width - 1));
-					g.input.mouse_py = fminf(fmaxf(g.input.mouse_py + dy, 0.0f), float(g.height - 1));
-					g.input.mouse_position = {int32_t(g.input.mouse_px), int32_t(g.input.mouse_py)};
+					g.input.mouse_px = fminf(fmaxf(g.input.mouse_px + dx, 0.0f), static_cast<float>(g.width - 1));
+					g.input.mouse_py = fminf(fmaxf(g.input.mouse_py + dy, 0.0f), static_cast<float>(g.height - 1));
+					g.input.mouse_position = {static_cast<int32_t>(g.input.mouse_px), static_cast<int32_t>(g.input.mouse_py)};
 				} else {
 					at(event.motion.x, event.motion.y, &g.input.mouse_position.x, &g.input.mouse_position.y);
 				}
@@ -783,7 +783,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, false);
 			float wx = 0;
 			float wy = 0;
-			buffer_to_window(float(g.input.mouse_position.x), float(g.input.mouse_position.y), &wx, &wy);
+			buffer_to_window(static_cast<float>(g.input.mouse_position.x), static_cast<float>(g.input.mouse_position.y), &wx, &wy);
 			SDL_WarpMouseInWindow(surface().window, wx, wy);
 			g.input.mouse_dx = g.input.mouse_dy = 0;
 		}
@@ -815,15 +815,15 @@ namespace blitzllvm::runtime::gfx {
 					if (area) {
 						window = static_cast<SDL_Window*>(bb_gui_window_sdl(area));
 						float units = bb_gui_window_units(area); // The gadget is in the units of the program, the mouse in those of SDL.
-						rect = {int32_t(floorf(float(x) * units)), int32_t(floorf(float(y) * units)), std::max(1, int32_t(ceilf(float(w) * units))), std::max(1, int32_t(ceilf(float(h) * units)))};
+						rect = {static_cast<int32_t>(floorf(static_cast<float>(x) * units)), static_cast<int32_t>(floorf(static_cast<float>(y) * units)), std::max(1, static_cast<int32_t>(ceilf(static_cast<float>(w) * units))), std::max(1, static_cast<int32_t>(ceilf(static_cast<float>(h) * units)))};
 					} else {
 						float x0;
 						float y0;
 						float x1;
 						float y1;
-						buffer_to_window(float(x), float(y), &x0, &y0);
-						buffer_to_window(float(x + w), float(y + h), &x1, &y1);
-						rect = {int32_t(floorf(x0)), int32_t(floorf(y0)), std::max(1, int32_t(ceilf(x1 - x0))), std::max(1, int32_t(ceilf(y1 - y0)))};
+						buffer_to_window(static_cast<float>(x), static_cast<float>(y), &x0, &y0);
+						buffer_to_window(static_cast<float>(x + w), static_cast<float>(y + h), &x1, &y1);
+						rect = {static_cast<int32_t>(floorf(x0)), static_cast<int32_t>(floorf(y0)), std::max(1, static_cast<int32_t>(ceilf(x1 - x0))), std::max(1, static_cast<int32_t>(ceilf(y1 - y0)))};
 					}
 				}
 			}
@@ -978,8 +978,8 @@ extern "C" {
 		if (!g.input.mouse_relative) {
 			g.input.mouse_relative = true;
 			g.input.mouse_dx = g.input.mouse_dy = 0;
-			g.input.mouse_px = float(g.input.mouse_position.x);
-			g.input.mouse_py = float(g.input.mouse_position.y);
+			g.input.mouse_px = static_cast<float>(g.input.mouse_position.x);
+			g.input.mouse_py = static_cast<float>(g.input.mouse_position.y);
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "1"); // Asking for the speed does not hide the pointer.
@@ -998,8 +998,8 @@ extern "C" {
 			return device_mouse_speed(device, 0);
 		}
 		if (g.input.mouse_relative) {
-			int32_t speed = int32_t(g.input.mouse_dx);
-			g.input.mouse_dx -= float(speed);
+			int32_t speed = static_cast<int32_t>(g.input.mouse_dx);
+			g.input.mouse_dx -= static_cast<float>(speed);
 			return speed;
 		}
 		int32_t speed = g.input.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
@@ -1017,8 +1017,8 @@ extern "C" {
 			return device_mouse_speed(device, 1);
 		}
 		if (g.input.mouse_relative) {
-			int32_t speed = int32_t(g.input.mouse_dy);
-			g.input.mouse_dy -= float(speed);
+			int32_t speed = static_cast<int32_t>(g.input.mouse_dy);
+			g.input.mouse_dy -= static_cast<float>(speed);
 			return speed;
 		}
 		int32_t speed = g.input.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
@@ -1033,8 +1033,8 @@ extern "C" {
 		if (device >= 0) {
 			return device_mouse_speed(device, 2);
 		}
-		int32_t speed = int32_t(g.input.mouse_dz);
-		g.input.mouse_dz -= float(speed);
+		int32_t speed = static_cast<int32_t>(g.input.mouse_dz);
+		g.input.mouse_dz -= static_cast<float>(speed);
 		return speed;
 	}
 
@@ -1094,8 +1094,8 @@ extern "C" {
 			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "0");
 			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
 		}
-		g.input.mouse_px = float(x);
-		g.input.mouse_py = float(y);
+		g.input.mouse_px = static_cast<float>(x);
+		g.input.mouse_py = static_cast<float>(y);
 		g.input.mouse_position = {x, y};
 		mouse_ref = {x, y};
 	}
@@ -1203,7 +1203,7 @@ extern "C" {
 	}
 
 	static int32_t sdl_key_index(int32_t sdl) {
-		return ((sdl > 0) && (sdl < SDL_SCANCODE_COUNT)) ? blitz_key(SDL_Scancode(sdl)) : 0;
+		return ((sdl > 0) && (sdl < SDL_SCANCODE_COUNT)) ? blitz_key(static_cast<SDL_Scancode>(sdl)) : 0;
 	}
 
 	int32_t bb_key_down(int32_t key, int32_t device) {

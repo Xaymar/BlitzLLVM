@@ -70,7 +70,7 @@ static double now(void) {
 	LARGE_INTEGER c;
 	QueryPerformanceFrequency(&f);
 	QueryPerformanceCounter(&c);
-	return (double)c.QuadPart / (double)f.QuadPart;
+	return static_cast<double>(c.QuadPart) / static_cast<double>(f.QuadPart);
 #else
 	struct timespec t;
 	clock_gettime(CLOCK_MONOTONIC, &t);
@@ -94,7 +94,7 @@ static double cpu_seconds(void) {
 	k.HighPart = kernel.dwHighDateTime;
 	u.LowPart = user.dwLowDateTime;
 	u.HighPart = user.dwHighDateTime;
-	return (double)(k.QuadPart + u.QuadPart) * 1e-7;
+	return static_cast<double>(k.QuadPart + u.QuadPart) * 1e-7;
 #else
 	struct rusage r;
 	if (getrusage(RUSAGE_SELF, &r)) {
@@ -131,13 +131,13 @@ static DWORD WINAPI work(LPVOID arg)
 static void* work(void* arg)
 #endif
 {
-	struct worker* w = (struct worker*)arg;
+	struct worker* w = static_cast<struct worker*>(arg);
 	pin(w->cpu);
 	size_t lines = w->bytes / LINE;
 	if (lines < 2) {
 		lines = 2;
 	}
-	char* buffer = (char*)malloc(lines * LINE);
+	char* buffer = static_cast<char*>(malloc(lines * LINE));
 	if (!buffer) {
 		fprintf(stderr, "memload: out of memory\n");
 		exit(1);
@@ -145,19 +145,19 @@ static void* work(void* arg)
 	memset(buffer, 1, lines * LINE);
 	if (w->mode == CHASE) {
 		// A single random cycle through all lines (Sattolo's shuffle), stored as the index of the next line at the start of each.
-		size_t* order = (size_t*)malloc(lines * sizeof(size_t));
-		uint64_t seed = 0x9E3779B97F4A7C15ull ^ (uint64_t)(uintptr_t)w;
+		size_t* order = static_cast<size_t*>(malloc(lines * sizeof(size_t)));
+		uint64_t seed = 0x9E3779B97F4A7C15ull ^ static_cast<uint64_t>(reinterpret_cast<uintptr_t>(w));
 		for (size_t i = 0; i < lines; i++) {
 			order[i] = i;
 		}
 		for (size_t i = lines - 1; i > 0; i--) {
-			size_t j = (size_t)(rng_next(&seed) % i);
+			size_t j = static_cast<size_t>(rng_next(&seed) % i);
 			size_t t = order[i];
 			order[i] = order[j];
 			order[j] = t;
 		}
 		for (size_t i = 0; i < lines; i++) {
-			*(size_t*)(buffer + order[i] * LINE) = order[(i + 1) % lines];
+			*reinterpret_cast<size_t*>(buffer + order[i] * LINE) = order[(i + 1) % lines];
 		}
 		free(order);
 	}
@@ -165,7 +165,7 @@ static void* work(void* arg)
 	double start = now();
 	uint64_t steps = 0;
 	size_t at = 0;
-	uint64_t x = 0x9E3779B97F4A7C15ull * (uint64_t)((uintptr_t)w / sizeof(*w) + 1);
+	uint64_t x = 0x9E3779B97F4A7C15ull * static_cast<uint64_t>(reinterpret_cast<uintptr_t>(w) / sizeof(*w) + 1);
 	while (!*w->stop) {
 		if (w->mode == STREAM) {
 			for (size_t i = 0; i < lines; i++) {
@@ -178,20 +178,20 @@ static void* work(void* arg)
 				x ^= (x << 13) ^ (x >> 7) ^ (x << 17);
 			}
 			for (size_t i = 0; i < lines; i++) {
-				*(uint64_t*)(buffer + i * LINE) += x;
+				*reinterpret_cast<uint64_t*>(buffer + i * LINE) += x;
 			}
-			at += *(volatile uint64_t*)(buffer + (size_t)(x % lines) * LINE);
+			at += *reinterpret_cast<volatile uint64_t*>(buffer + static_cast<size_t>(x % lines) * LINE);
 			steps += 1;
 		} else {
 			for (int32_t i = 0; i < 4096; i++) {
-				at = *(volatile size_t*)(buffer + at * LINE);
+				at = *reinterpret_cast<volatile size_t*>(buffer + at * LINE);
 			}
 			steps += 4096;
 		}
 	}
 	w->seconds = now() - start;
 	w->steps = steps;
-	if (at == (size_t)-1) {
+	if (at == static_cast<size_t>(-1)) {
 		puts(""); // Uses the end of the walk, so that it is not left out.
 	}
 	free(buffer);
@@ -202,9 +202,9 @@ static int32_t logical_processors(void) {
 #if defined(_WIN32)
 	SYSTEM_INFO info;
 	GetSystemInfo(&info);
-	int32_t n = (int32_t)info.dwNumberOfProcessors;
+	int32_t n = static_cast<int32_t>(info.dwNumberOfProcessors);
 #else
-	int32_t n = (int32_t)sysconf(_SC_NPROCESSORS_ONLN);
+	int32_t n = static_cast<int32_t>(sysconf(_SC_NPROCESSORS_ONLN));
 #endif
 	return (n < 1) ? 1 : (n > MAX_THREADS) ? MAX_THREADS : n;
 }
@@ -307,7 +307,7 @@ int main(int argc, char** argv) {
 	for (int32_t i = 0; i < threads; i++) {
 		workers[i].cpu = cpu_count ? cpus[i] : -1;
 		workers[i].mode = mode;
-		workers[i].bytes = (size_t)(kb * 1024);
+		workers[i].bytes = static_cast<size_t>(kb * 1024);
 		workers[i].stop = &stop;
 		workers[i].ready = &ready;
 #if defined(_WIN32)
@@ -331,9 +331,9 @@ int main(int argc, char** argv) {
 	double cpu_start = cpu_seconds();
 	if (seconds > 0) {
 #if defined(_WIN32)
-		Sleep((DWORD)(seconds * 1000));
+		Sleep(static_cast<DWORD>(seconds * 1000));
 #else
-		usleep((useconds_t)(seconds * 1e6));
+		usleep(static_cast<useconds_t>(seconds * 1e6));
 #endif
 	} else {
 		// Until stdin closes or the process is stopped: ab.py stops it by closing stdin, which lets it print the rates.

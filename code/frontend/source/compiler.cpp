@@ -149,7 +149,7 @@ std::string blitzllvm::frontend::compiler::string_constant(std::string const & t
 	for (uint8_t c : text) {
 		// Only ASCII as it is: isalnum() of a byte above 0x7F depends on the C library and its locale (true for 0xC4 on macOS).
 		if (((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z')) || c == ' ' || c == '_' || c == '.' || c == ',' || c == '!' || c == '-') {
-			escaped += char(c);
+			escaped += static_cast<char>(c);
 		} else {
 			escaped += blitzllvm::frontend::format("\\%02X", c);
 		}
@@ -159,9 +159,9 @@ std::string blitzllvm::frontend::compiler::string_constant(std::string const & t
 	bool ascii = std::all_of(text.begin(), text.end(), [](char c) {
 		return !(static_cast<uint8_t>(c) & 0x80);
 	});
-	uint32_t stored = uint32_t(text.size()) | (ascii ? 0x80000000u : 0u);
+	uint32_t stored = static_cast<uint32_t>(text.size()) | (ascii ? 0x80000000u : 0u);
 	std::string layout = "<{ i32, [" + std::to_string(text.size() + 1) + " x i8] }>";
-	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << int32_t(stored) << ", [" << (text.size() + 1) << " x i8] c\"" << escaped << "\\00\" }>\n";
+	_constants << name << " = private unnamed_addr constant " << layout << " <{ i32 " << static_cast<int32_t>(stored) << ", [" << (text.size() + 1) << " x i8] c\"" << escaped << "\\00\" }>\n";
 	std::string value = "getelementptr inbounds (" + layout + ", ptr " + name + ", i32 0, i32 1)";
 	_strings[text] = value;
 	return value;
@@ -181,7 +181,7 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::zero(type t)
 
 blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::constant(type t, double number) {
 	if (blitzllvm::frontend::types::is_integer(t)) {
-		return {std::to_string((int64_t)number), t};
+		return {std::to_string(static_cast<int64_t>(number)), t};
 	} else if (t == type::FLOAT16) {
 		auto base = constant(type::FLOAT32, number);
 		auto r = tmp();
@@ -189,9 +189,9 @@ blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::constant(typ
 		return {r, t};
 	}
 
-	double rounded = (t == type::FLOAT32) ? double(float(number)) : number;
+	double rounded = (t == type::FLOAT32) ? static_cast<double>(static_cast<float>(number)) : number;
 	uint64_t bits = std::bit_cast<uint64_t>(rounded);
-	return {blitzllvm::frontend::format("0x%016" PRIX64, (uint64_t)bits), t};
+	return {blitzllvm::frontend::format("0x%016" PRIX64, static_cast<uint64_t>(bits)), t};
 }
 
 blitzllvm::frontend::compiler::value blitzllvm::frontend::compiler::call_runtime(const char* symbol, type ret, std::vector<value> const & args) {
@@ -281,9 +281,9 @@ bool blitzllvm::frontend::compiler::known_integer(type from, std::string const &
 		if (width >= 64) {
 			return t::is_signed(from) || (known >= 0);
 		} else if (t::is_signed(from)) {
-			return (known >= -(int64_t(1) << (width - 1))) && (known < (int64_t(1) << (width - 1)));
+			return (known >= -(static_cast<int64_t>(1) << (width - 1))) && (known < (static_cast<int64_t>(1) << (width - 1)));
 		}
-		return (known >= 0) && (known < (int64_t(1) << width));
+		return (known >= 0) && (known < (static_cast<int64_t>(1) << width));
 	}
 	bool digits = !literal.empty() && (literal.find_first_not_of("0123456789") == std::string::npos || (literal[0] == '-' && literal.size() > 1 && literal.find_first_not_of("0123456789", 1) == std::string::npos));
 	if (digits && literal.size() < 19) {
@@ -302,9 +302,9 @@ bool blitzllvm::frontend::compiler::is_lossy(type from, type to, std::string con
 	if (t::is_integer(from) && t::is_integer(to)) {
 		uint32_t bits = t::bits(to) - (t::is_signed(to) ? 1 : 0);
 		if (fixed) {
-			long double value = (long double)known;
-			long double low = t::is_signed(to) ? -std::ldexp(1.0l, int32_t(bits)) : 0;
-			long double high = std::ldexp(1.0l, int32_t(bits)) - 1;
+			long double value = static_cast<long double>(known);
+			long double low = t::is_signed(to) ? -std::ldexp(1.0l, static_cast<int32_t>(bits)) : 0;
+			long double high = std::ldexp(1.0l, static_cast<int32_t>(bits)) - 1;
 			return (value < low) || (value > high);
 		}
 		// All values of the source have to fit, which for a source with a sign needs a target with a sign.
@@ -314,14 +314,14 @@ bool blitzllvm::frontend::compiler::is_lossy(type from, type to, std::string con
 		uint32_t mantissa = (to == type::FLOAT16) ? 11 : ((to == type::FLOAT32) ? 24 : 53);
 		if (fixed) {
 			// It is exact if the significant bits fit into the mantissa, so 16777218 is fine for a Float but 16777217 is not.
-			uint64_t magnitude = (known < 0) ? (0 - uint64_t(known)) : uint64_t(known);
+			uint64_t magnitude = (known < 0) ? (0 - static_cast<uint64_t>(known)) : static_cast<uint64_t>(known);
 			if ((to == type::FLOAT16) && (magnitude > 65504)) {
 				return true;
 			}
 			while ((magnitude != 0) && ((magnitude & 1) == 0)) {
 				magnitude >>= 1;
 			}
-			return magnitude >= (uint64_t(1) << mantissa);
+			return magnitude >= (static_cast<uint64_t>(1) << mantissa);
 		}
 		return t::bits(from) - (t::is_signed(from) ? 1 : 0) > mantissa;
 	}
@@ -624,13 +624,13 @@ blitzllvm::frontend::compiler::variable blitzllvm::frontend::compiler::create_lo
 	auto llvm = blitzllvm::frontend::types::to_llvm(t);
 	if (!shape.empty()) {
 		// A vector or matrix is the same as an array of its elements in memory, but it is no array to the program.
-		count = uint32_t(shape_total(shape));
+		count = static_cast<uint32_t>(shape_total(shape));
 	}
 	if (count) {
 		// Arrays too big for the stack (1 MB on Windows) live on the heap, made zeroed when the function starts and freed when it ends.
 		// The main program has no end to free them at, it keeps them until the program ends.
 		uint64_t element = array_element_size(t);
-		if (uint64_t(count) * element > 65536) {
+		if (static_cast<uint64_t>(count) * element > 65536) {
 			declare("bb_array_alloc", "declare ptr @bb_array_alloc(i64, i64)");
 			_allocas << "  " << ptr << " = call ptr @bb_array_alloc(i64 " << count << ", i64 " << element << ")\n";
 			if (!_in_main) {
@@ -967,7 +967,7 @@ void blitzllvm::frontend::compiler::collect_globals(ast::block const & block) {
 					if (d->constant) {
 						throw err(decl.where, "A vector or matrix can't be a Const, use Global.");
 					}
-					count = uint32_t(shape_total(decl.shape));
+					count = static_cast<uint32_t>(shape_total(decl.shape));
 				}
 				auto debug_attachment = di_global(decl.name, t, lower(decl.struct_name), count, decl.where);
 				if (count) {
@@ -1009,8 +1009,8 @@ void blitzllvm::frontend::compiler::collect_globals(ast::block const & block) {
 				}
 				auto symbol = "@bb.d" + std::to_string(_counter++);
 				auto element = (decl.type == type::UNKNOWN) ? type::INT32 : decl.type;
-				_globals << symbol << " = internal global { ptr, i32, i32, i32, i32, i32 } zeroinitializer" << di_global_dim(decl.name, element, decl.struct_name, uint32_t(decl.sizes.size()), decl.where) << "\n";
-				variable var{symbol, (decl.type == type::UNKNOWN) ? type::INT32 : decl.type, false, lower(decl.struct_name), 0, uint32_t(decl.sizes.size())};
+				_globals << symbol << " = internal global { ptr, i32, i32, i32, i32, i32 } zeroinitializer" << di_global_dim(decl.name, element, decl.struct_name, static_cast<uint32_t>(decl.sizes.size()), decl.where) << "\n";
+				variable var{symbol, (decl.type == type::UNKNOWN) ? type::INT32 : decl.type, false, lower(decl.struct_name), 0, static_cast<uint32_t>(decl.sizes.size())};
 				_arrays[key] = var;
 			}
 		} else if (auto i = dynamic_cast<ast::if_statement const *>(stmt.get())) {
@@ -1132,7 +1132,7 @@ void blitzllvm::frontend::compiler::apply_warning_pragmas(ast::program const & p
 			return;
 		}
 		auto& points = _warning_points[key];
-		points.emplace_back(std::make_pair(uint64_t(0), uint64_t(0)), current);
+		points.emplace_back(std::make_pair(static_cast<uint64_t>(0), static_cast<uint64_t>(0)), current);
 		// The pragmas and Includes of this file, by place.
 		std::vector<std::pair<std::pair<uint64_t, uint64_t>, std::variant<ast::pragma const *, ast::include const *>>> steps;
 		for (auto const & p : program.pragmas) {
@@ -1373,7 +1373,7 @@ void blitzllvm::frontend::compiler::check_original_command(ast::location const &
 	if (count < 0) {
 		throw err(where, "'" + name + "' is a command of " + (blitzplus ? "Blitz3D" : "BlitzPlus") + ", the original " + target + " doesn't have it (compatibility mode checks against " + target + (blitzplus ? ")." : ", --blitzplus checks against BlitzPlus)."));
 	}
-	if (args > size_t(count)) {
+	if (args > static_cast<size_t>(count)) {
 		throw err(where, "'" + name + "' takes " + std::to_string(count) + (count == 1 ? " argument" : " arguments") + " in the original " + target + ", the others are a BlitzLLVM extension (compatibility mode).");
 	}
 }

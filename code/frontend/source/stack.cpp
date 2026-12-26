@@ -24,7 +24,7 @@
 
 namespace blitzllvm::frontend::stack {
 	// Large enough for hundreds of thousands of nested terms, small enough to be reserved on 32 bit systems too.
-	static constexpr size_t stack_size = (sizeof(void*) >= 8) ? (size_t(512) << 20) : (size_t(128) << 20);
+	static constexpr size_t stack_size = (sizeof(void*) >= 8) ? (static_cast<size_t>(512) << 20) : (static_cast<size_t>(128) << 20);
 
 	struct job {
 		int32_t (*entry)(int32_t, char**);

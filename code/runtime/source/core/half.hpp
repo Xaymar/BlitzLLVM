@@ -38,11 +38,11 @@ static inline uint16_t bb_float_to_half(float value) {
 	uint32_t result = (abs < 0x38800000u) ? small : normal;
 	result = (abs >= 0x47800000u) ? 0x7C00u : result; // 65536 or more, and infinity.
 	result = (abs > 0x7F800000u) ? (0x7E00u | ((abs >> 13) & 0x1FFu)) : result; // NaN keeps the top of its payload.
-	return (uint16_t)(result | ((bits >> 16) & 0x8000u));
+	return static_cast<uint16_t>(result | ((bits >> 16) & 0x8000u));
 }
 
 static inline float bb_half_to_float(uint16_t half) {
-	uint32_t sign = ((uint32_t)half & 0x8000u) << 16;
+	uint32_t sign = (static_cast<uint32_t>(half) & 0x8000u) << 16;
 	uint32_t exponent = (half >> 10) & 0x1Fu;
 	uint32_t mantissa = half & 0x3FFu;
 	uint32_t bits;
@@ -51,7 +51,7 @@ static inline float bb_half_to_float(uint16_t half) {
 	} else if (exponent != 0) {
 		bits = sign | ((exponent + 112u) << 23) | (mantissa << 13);
 	} else { // Zero and subnormal halves, which are mantissa * 2^-24 (exact, and a normal float).
-		float value = (float)mantissa * (1.0f / 16777216.0f);
+		float value = static_cast<float>(mantissa) * (1.0f / 16777216.0f);
 		memcpy(&bits, &value, 4);
 		bits |= sign;
 	}

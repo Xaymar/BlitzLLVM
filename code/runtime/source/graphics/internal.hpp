@@ -96,7 +96,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// A size of SDL in units, of a display mode with the given pixel density, in pixels.
 	inline int32_t pixels_of(int32_t units, float density) {
-		return (density > 0.0f) ? int32_t(float(units) * density + 0.5f) : units;
+		return (density > 0.0f) ? static_cast<int32_t>(static_cast<float>(units) * density + 0.5f) : units;
 	}
 
 	void flush();

@@ -46,7 +46,7 @@ namespace blitzllvm::runtime::models {
 		static uint32_t u16(reader& r) {
 			uint32_t v = 0;
 			if (r.have(2)) {
-				v = uint32_t(r.data[r.pos] | (r.data[r.pos + 1] << 8));
+				v = static_cast<uint32_t>(r.data[r.pos] | (r.data[r.pos + 1] << 8));
 				r.pos += 2;
 			}
 			return v;
@@ -55,7 +55,7 @@ namespace blitzllvm::runtime::models {
 		static uint32_t u32(reader& r) {
 			uint32_t v = 0;
 			if (r.have(4)) {
-				v = uint32_t(r.data[r.pos]) | (uint32_t(r.data[r.pos + 1]) << 8) | (uint32_t(r.data[r.pos + 2]) << 16) | (uint32_t(r.data[r.pos + 3]) << 24);
+				v = static_cast<uint32_t>(r.data[r.pos]) | (static_cast<uint32_t>(r.data[r.pos + 1]) << 8) | (static_cast<uint32_t>(r.data[r.pos + 2]) << 16) | (static_cast<uint32_t>(r.data[r.pos + 3]) << 24);
 				r.pos += 4;
 			}
 			return v;
@@ -83,11 +83,11 @@ namespace blitzllvm::runtime::models {
 			buffer<float> data;
 
 			uint32_t count() const {
-				return width ? data.size / uint32_t(width + 1) : 0;
+				return width ? data.size / static_cast<uint32_t>(width + 1) : 0;
 			}
 
 			const float* at(uint32_t key) const {
-				return data.data + size_t(key) * size_t(width + 1);
+				return data.data + static_cast<size_t>(key) * static_cast<size_t>(width + 1);
 			}
 		};
 
@@ -210,7 +210,7 @@ namespace blitzllvm::runtime::models {
 			}
 			if ((id == 0x0011) || (id == 0x0012)) {
 				for (uint32_t i = 0; i < 3; i++) {
-					out[i] = float(u8(r)) / 255.0f;
+					out[i] = static_cast<float>(u8(r)) / 255.0f;
 				}
 				return true;
 			}
@@ -222,7 +222,7 @@ namespace blitzllvm::runtime::models {
 			float value = 0;
 			each_chunk(r, end, [&](uint32_t id, size_t) {
 				if (id == 0x0030) {
-					value = float(u16(r));
+					value = static_cast<float>(u16(r));
 				} else if (id == 0x0031) {
 					value = r.read_float();
 				}
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime::models {
 							m.map = r.read_string();
 							break;
 						case 0xA351:
-							m.map_flags = int32_t(u16(r));
+							m.map_flags = static_cast<int32_t>(u16(r));
 							break;
 						case 0xA354:
 							m.tile[0] = r.read_float();
@@ -307,7 +307,7 @@ namespace blitzllvm::runtime::models {
 					uint32_t count = u16(r);
 					for (uint32_t i = 0; (i < count) && !r.failed; i++) {
 						for (int32_t c = 0; c < 3; c++) {
-							mesh.faces.push(uint16_t(u16(r)));
+							mesh.faces.push(static_cast<uint16_t>(u16(r)));
 						}
 						u16(r); // The flags of the edges
 					}
@@ -323,7 +323,7 @@ namespace blitzllvm::runtime::models {
 							int32_t found = -1;
 							for (uint32_t m = 0; name && (m < scene.materials.size); m++) {
 								if (scene.materials[m]->name && !strcmp(scene.materials[m]->name, name)) {
-									found = int32_t(m);
+									found = static_cast<int32_t>(m);
 									break;
 								}
 							}
@@ -402,7 +402,7 @@ namespace blitzllvm::runtime::models {
 			u32(r);
 			uint32_t keys = u32(r);
 			for (uint32_t k = 0; (k < keys) && (r.pos + 6 <= end) && !r.failed; k++) {
-				float frame = float(u32(r));
+				float frame = static_cast<float>(u32(r));
 				uint32_t flags = u16(r);
 				for (int32_t bit = 0; bit < 5; bit++) {
 					if (flags & (1u << bit)) {
@@ -419,7 +419,7 @@ namespace blitzllvm::runtime::models {
 		static void read_node(reader& r, size_t end, uint32_t tag, scene3ds& scene) {
 			node3ds* n = new node3ds();
 			n->tag = tag;
-			n->id = int32_t(scene.nodes.size);
+			n->id = static_cast<int32_t>(scene.nodes.size);
 			each_chunk(r, end, [&](uint32_t id, size_t stop) {
 				switch (id) {
 				case 0xB010: {
@@ -428,7 +428,7 @@ namespace blitzllvm::runtime::models {
 					n->flags = u16(r);
 					u16(r);
 					uint32_t parent = u16(r);
-					n->parent = parent == 0xFFFF ? -1 : int32_t(parent);
+					n->parent = parent == 0xFFFF ? -1 : static_cast<int32_t>(parent);
 					break;
 				}
 				case 0xB011:
@@ -457,7 +457,7 @@ namespace blitzllvm::runtime::models {
 					read_track(r, stop, n->fall, 1);
 					break;
 				case 0xB030:
-					n->id = int32_t(u16(r));
+					n->id = static_cast<int32_t>(u16(r));
 					break;
 				}
 			});
@@ -483,8 +483,8 @@ namespace blitzllvm::runtime::models {
 				} else if (id == 0xB000) {
 					each_chunk(r, stop, [&](uint32_t sub, size_t sub_stop) {
 						if (sub == 0xB008) {
-							scene.first = float(u32(r));
-							scene.last = float(u32(r));
+							scene.first = static_cast<float>(u32(r));
+							scene.last = static_cast<float>(u32(r));
 							scene.has_range = true;
 						} else if ((sub >= 0xB002) && (sub <= 0xB007)) {
 							read_node(r, sub_stop, sub, scene);
@@ -530,9 +530,9 @@ namespace blitzllvm::runtime::models {
 				next++;
 			}
 			if (next == 0) {
-				memcpy(out, t.at(0) + 1, size_t(t.width) * sizeof(float));
+				memcpy(out, t.at(0) + 1, static_cast<size_t>(t.width) * sizeof(float));
 			} else if (next >= count) {
-				memcpy(out, t.at(count - 1) + 1, size_t(t.width) * sizeof(float));
+				memcpy(out, t.at(count - 1) + 1, static_cast<size_t>(t.width) * sizeof(float));
 			} else {
 				const float* a = t.at(next - 1);
 				const float* b = t.at(next);
@@ -606,7 +606,7 @@ namespace blitzllvm::runtime::models {
 					tex_info t;
 					t.name = copy_string(in.map);
 					t.flags = 1 | 8 | ((in.map_flags & 0x11) ? 16 | 32 : 0); // Color and mip maps, and no tiling if the map says so.
-					b.texture = int32_t(m.textures.size);
+					b.texture = static_cast<int32_t>(m.textures.size);
 					m.textures.push(t);
 					// A material with a texture is not tinted by its diffuse colour: like Blitz3D, the texture shows as it is.
 					b.color[0] = b.color[1] = b.color[2] = 1;
@@ -705,7 +705,7 @@ namespace blitzllvm::runtime::models {
 			auto corners_of = [&](uint32_t f, uint32_t* corner) {
 				bool valid = true;
 				for (int32_t c = 0; c < 3; c++) {
-					corner[c] = mesh.faces[f * 3 + uint32_t(winding[c])];
+					corner[c] = mesh.faces[f * 3 + static_cast<uint32_t>(winding[c])];
 					valid = valid && (corner[c] < count);
 				}
 				return valid;
@@ -717,11 +717,11 @@ namespace blitzllvm::runtime::models {
 					continue;
 				}
 				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
-				int32_t* slot = (material >= 0) ? &group_of_material[uint32_t(material)] : &default_group;
+				int32_t* slot = (material >= 0) ? &group_of_material[static_cast<uint32_t>(material)] : &default_group;
 				if (*slot < 0) {
 					triangle_group* group = new triangle_group();
 					group->brush = material;
-					*slot = int32_t(node.groups.size);
+					*slot = static_cast<int32_t>(node.groups.size);
 					node.groups.push(group);
 					buffer<float>* sum = new buffer<float>();
 					buffer<int32_t>* map = new buffer<int32_t>();
@@ -734,7 +734,7 @@ namespace blitzllvm::runtime::models {
 					sums.push(sum);
 					made.push(map);
 				}
-				uint32_t g = uint32_t(*slot);
+				uint32_t g = static_cast<uint32_t>(*slot);
 
 				const float* a = position.data + corner[0] * 3;
 				const float* b = position.data + corner[1] * 3;
@@ -744,7 +744,7 @@ namespace blitzllvm::runtime::models {
 				if (length > 1e-6f) { // A triangle without an area has no direction to add.
 					for (uint32_t c2 = 0; c2 < 3; c2++) {
 						for (uint32_t i = 0; i < 3; i++) {
-							(*sums[g])[place[corner[c2]] * 3 + uint32_t(i)] += n[i] / length;
+							(*sums[g])[place[corner[c2]] * 3 + (i)] += n[i] / length;
 						}
 					}
 				}
@@ -756,9 +756,9 @@ namespace blitzllvm::runtime::models {
 					continue;
 				}
 				int32_t material = (f < mesh.face_material.size) ? mesh.face_material[f] : -1;
-				uint32_t g = uint32_t((material >= 0) ? group_of_material[uint32_t(material)] : default_group);
+				uint32_t g = static_cast<uint32_t>((material >= 0) ? group_of_material[static_cast<uint32_t>(material)] : default_group);
 				triangle_group& group = *node.groups[g];
-				material3ds* paint = material >= 0 ? scene.materials[uint32_t(material)] : nullptr;
+				material3ds* paint = material >= 0 ? scene.materials[static_cast<uint32_t>(material)] : nullptr;
 
 				for (int32_t c = 0; c < 3; c++) {
 					uint32_t v = corner[c];
@@ -793,15 +793,15 @@ namespace blitzllvm::runtime::models {
 							uv[1] = 1 - uv[1]; // Pictures in 3D Studio start at the bottom.
 						}
 						for (uint32_t i = 0; i < 3; i++) {
-							out.pos[i] = position[v * 3 + uint32_t(i)];
+							out.pos[i] = position[v * 3 + (i)];
 							out.normal[i] = n[i];
 						}
 						out.uv[0] = out.uv2[0] = uv[0];
 						out.uv[1] = out.uv2[1] = uv[1];
-						slot = int32_t(node.vertices.size);
+						slot = static_cast<int32_t>(node.vertices.size);
 						node.vertices.push(out);
 					}
-					group.indices.push(uint32_t(slot));
+					group.indices.push(static_cast<uint32_t>(slot));
 				}
 			}
 			for (uint32_t g = 0; g < sums.size; g++) {
@@ -966,7 +966,7 @@ namespace blitzllvm::runtime::models {
 		static int32_t find_object(scene3ds& scene, const char* name, int32_t kind) {
 			for (uint32_t i = 0; name && (i < scene.objects.size); i++) {
 				if (scene.objects[i]->name && !strcmp(scene.objects[i]->name, name) && (scene.objects[i]->kind == kind)) {
-					return int32_t(i);
+					return static_cast<int32_t>(i);
 				}
 			}
 			return -1;
@@ -975,7 +975,7 @@ namespace blitzllvm::runtime::models {
 		static int32_t find_node(scene3ds& scene, int32_t id) {
 			for (uint32_t i = 0; i < scene.nodes.size; i++) {
 				if (scene.nodes[i]->id == id) {
-					return int32_t(i);
+					return static_cast<int32_t>(i);
 				}
 			}
 			return -1;
@@ -1027,7 +1027,7 @@ namespace blitzllvm::runtime::models {
 				for (uint32_t t = 0; t < scene.nodes.size; t++) {
 					studio3d::node3ds& other = *scene.nodes[t];
 					if (((other.tag == 0xB004 && n.tag == 0xB003) || (other.tag == 0xB006 && n.tag != 0xB003)) && other.name && n.name && !strcmp(other.name, n.name)) {
-						n.target = int32_t(t);
+						n.target = static_cast<int32_t>(t);
 					}
 				}
 			}
@@ -1040,14 +1040,14 @@ namespace blitzllvm::runtime::models {
 					continue;
 				}
 				int32_t parent = n.parent >= 0 ? find_node(scene, n.parent) : -1;
-				if (parent >= 0 && (scene.nodes[uint32_t(parent)]->tag == 0xB004 || scene.nodes[uint32_t(parent)]->tag == 0xB006)) {
+				if (parent >= 0 && (scene.nodes[static_cast<uint32_t>(parent)]->tag == 0xB004 || scene.nodes[static_cast<uint32_t>(parent)]->tag == 0xB006)) {
 					parent = -1;
 				}
-				if ((parent >= 0) && !scene.nodes[uint32_t(parent)]->placed) {
+				if ((parent >= 0) && !scene.nodes[static_cast<uint32_t>(parent)]->placed) {
 					continue;
 				}
 				n.placed = true;
-				order.push(int32_t(i));
+				order.push(static_cast<int32_t>(i));
 				progress = true;
 			}
 		}
@@ -1057,7 +1057,7 @@ namespace blitzllvm::runtime::models {
 			if (!n.placed && n.tag != 0xB004 && n.tag != 0xB006) {
 				n.parent = -1;
 				n.placed = true;
-				order.push(int32_t(i));
+				order.push(static_cast<int32_t>(i));
 			}
 		}
 
@@ -1067,9 +1067,9 @@ namespace blitzllvm::runtime::models {
 		}
 
 		for (uint32_t o = 0; o < order.size; o++) {
-			studio3d::node3ds& tag = *scene.nodes[uint32_t(order[o])];
+			studio3d::node3ds& tag = *scene.nodes[static_cast<uint32_t>(order[o])];
 			int32_t parent_tag = tag.parent >= 0 ? find_node(scene, tag.parent) : -1;
-			studio3d::node3ds* up = parent_tag >= 0 ? scene.nodes[uint32_t(parent_tag)] : nullptr;
+			studio3d::node3ds* up = parent_tag >= 0 ? scene.nodes[static_cast<uint32_t>(parent_tag)] : nullptr;
 			bool dummy = tag.name && !strcmp(tag.name, "$$$DUMMY");
 			const char* name = dummy ? tag.instance : tag.name;
 
@@ -1083,7 +1083,7 @@ namespace blitzllvm::runtime::models {
 			if (tag.pos.count()) {
 				pos = vector3::from(tag.pos.at(0) + 1);
 			} else if ((object >= 0) && kind) {
-				pos = scene.objects[uint32_t(object)]->position;
+				pos = scene.objects[static_cast<uint32_t>(object)]->position;
 			}
 			if (tag.scale.count()) {
 				scale = vector3::from(tag.scale.at(0) + 1);
@@ -1098,29 +1098,29 @@ namespace blitzllvm::runtime::models {
 			tag.world = up ? up->world * local : local;
 
 			node_info* out = studio3d::add_node(m, up ? up->made : 0, name);
-			tag.made = int32_t(m.nodes.size) - 1;
+			tag.made = static_cast<int32_t>(m.nodes.size) - 1;
 			out->hidden = (tag.flags & 0x800) != 0;
 			set_pose(*out, tag, shift, pos, scale, turn);
 
 			if (kind == 0 && object >= 0) {
 				matrix4x4 inverse = affine_inverse(tag.world);
-				make_mesh(scene, scene.objects[uint32_t(object)]->mesh, &inverse, *out);
-				mesh_used[uint32_t(object)] = 1;
+				make_mesh(scene, scene.objects[static_cast<uint32_t>(object)]->mesh, &inverse, *out);
+				mesh_used[static_cast<uint32_t>(object)] = 1;
 			} else if (kind) {
 				if (kind == 1 && object >= 0) {
-					set_light(*out, *scene.objects[uint32_t(object)], &tag);
+					set_light(*out, *scene.objects[static_cast<uint32_t>(object)], &tag);
 				}
 				// Cameras and lights keep their turn from the target, not from the rotation of the tag.
-				bool looks = kind == 2 || (object >= 0 && scene.objects[uint32_t(object)]->has_target) || tag.tag == 0xB007;
+				bool looks = kind == 2 || (object >= 0 && scene.objects[static_cast<uint32_t>(object)]->has_target) || tag.tag == 0xB007;
 				if (looks) {
 					out->rot_keys.release();
-					aim(*out, tag, tag.target >= 0 ? scene.nodes[uint32_t(tag.target)] : nullptr, object >= 0 ? scene.objects[uint32_t(object)] : nullptr, shift);
+					aim(*out, tag, tag.target >= 0 ? scene.nodes[static_cast<uint32_t>(tag.target)] : nullptr, object >= 0 ? scene.objects[static_cast<uint32_t>(object)] : nullptr, shift);
 					if (tag.tag == 0xB007 && out->light == 2) {
 						out->light = 3;
 					}
 				}
 				if (object >= 0) {
-					mesh_used[uint32_t(object)] = 1;
+					mesh_used[static_cast<uint32_t>(object)] = 1;
 				}
 			}
 		}

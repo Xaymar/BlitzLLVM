@@ -40,7 +40,7 @@ extern "C" {
 
 	// A plain C string for the code of the runtime itself (paths and the like), not a string of the program: it has no length in front.
 	static inline char* bb_dup(const char* data, size_t length) {
-		char* mem = (char*)bb_malloc(length + 1);
+		char* mem = static_cast<char*>(bb_malloc(length + 1));
 		if (!mem) {
 			bb_runtime_error("Out of memory.");
 		}

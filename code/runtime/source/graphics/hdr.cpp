@@ -135,7 +135,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 			color.header.id = paths[i].targetInfo.id;
 			if (DisplayConfigGetDeviceInfo(&color.header) == ERROR_SUCCESS) {
 				hdr = (color.value & 2u) != 0;
-				bits_out = int32_t(color.bits_per_channel);
+				bits_out = static_cast<int32_t>(color.bits_per_channel);
 			}
 			sdr_white_info level = {};
 			level.header.type = static_cast<DISPLAYCONFIG_DEVICE_INFO_TYPE>(11); // DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL
@@ -143,7 +143,7 @@ namespace blitzllvm::runtime::gfx::hdr {
 			level.header.adapterId = paths[i].targetInfo.adapterId;
 			level.header.id = paths[i].targetInfo.id;
 			if (DisplayConfigGetDeviceInfo(&level.header) == ERROR_SUCCESS && level.level > 0) {
-				white_nits_out = float(level.level) / 1000.0f * scrgb_white_nits;
+				white_nits_out = static_cast<float>(level.level) / 1000.0f * scrgb_white_nits;
 			}
 			break;
 		}
@@ -312,7 +312,7 @@ namespace blitzllvm::runtime::gfx {
 			SDL_DisplayID first = SDL_GetPrimaryDisplay();
 			system_levels seen = ask_system();
 			char line[640];
-			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? int32_t(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, uint32_t(shown), shown ? int32_t(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, uint32_t(first), first ? int32_t(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, int32_t(s.chain.hdr_offered), int32_t(s.chain.hdr), int32_t(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
+			snprintf(line, sizeof(line), "AutoHDR: mode %d, window HDR %d (SDR white %.2f, headroom %.2f), display of the window %u HDR %d, primary display %u HDR %d, driver offers scRGB %d, in HDR %d, seen by AutoHDR: HDR %d, SDR white %.0f nits, peak %.0f nits\n", mode, wp ? static_cast<int32_t>(SDL_GetBooleanProperty(wp, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false)) : -1, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0.0f) : 0.0f, wp ? SDL_GetFloatProperty(wp, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0.0f) : 0.0f, static_cast<uint32_t>(shown), shown ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(shown), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<uint32_t>(first), first ? static_cast<int32_t>(SDL_GetBooleanProperty(SDL_GetDisplayProperties(first), SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false)) : -1, static_cast<int32_t>(s.chain.hdr_offered), static_cast<int32_t>(s.chain.hdr), static_cast<int32_t>(seen.hdr), seen.white, (seen.hdr && seen.white > 0.0f) ? seen.white * seen.headroom : 0.0f);
 			fputs(line, stderr); // A program without a console shows nothing there, so the line is also appended to autohdr_debug.txt in the folder of the program.
 			// Next to the program, which is the same wherever it is started from (the working folder of a program started from an editor is not obvious).
 			std::string debug_path = "autohdr_debug.txt";
@@ -373,7 +373,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t bits = levels.bits;
 #endif
 		float code = dither_code();
-		float step = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / float((1u << bits) - 1u) : 0.0f;
+		float step = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / static_cast<float>((1u << bits) - 1u) : 0.0f;
 		vector4 push = {white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f}; // Values above the peak are cut.
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
@@ -388,15 +388,15 @@ namespace blitzllvm::runtime::gfx {
 		barrier(scrgb.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::color_target);
 
 		blitzllvm::runtime::rhi::pass_desc pass;
-		pass.colors[0].view = uint64_t(scrgb.view);
+		pass.colors[0].view = (scrgb.view);
 		pass.colors[0].load = blitzllvm::runtime::rhi::load_op::dont_care;
 		pass.color_count = 1;
 		pass.width = scrgb.width;
 		pass.height = scrgb.height;
-		pass.viewport[2] = float(scrgb.width);
-		pass.viewport[3] = float(scrgb.height);
-		pass.scissor.w = int32_t(scrgb.width);
-		pass.scissor.h = int32_t(scrgb.height);
+		pass.viewport[2] = static_cast<float>(scrgb.width);
+		pass.viewport[3] = static_cast<float>(scrgb.height);
+		pass.scissor.w = static_cast<int32_t>(scrgb.width);
+		pass.scissor.h = static_cast<int32_t>(scrgb.height);
 		blitzllvm::runtime::rhi::begin_pass(pass);
 		blitzllvm::runtime::rhi::bind_pipeline(pipeline, blitzllvm::runtime::rhi::format::undefined);
 		blitzllvm::runtime::rhi::bind_group(layout, 0, set);
@@ -419,7 +419,7 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::buffer_image_copy copy;
 			copy.w = scrgb.width;
 			copy.h = scrgb.height;
-			blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(scrgb.image), uint64_t(dump_buffer.vk), &copy, 1);
+			blitzllvm::runtime::rhi::copy_image_to_buffer((scrgb.image), (dump_buffer.vk), &copy, 1);
 			dumped = true;
 		}
 		return &scrgb;

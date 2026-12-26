@@ -32,7 +32,7 @@ extern "C" {
 			first = now;
 			started = 1;
 		}
-		double since = (double)(now.tv_sec - first.tv_sec) + (double)(now.tv_nsec - first.tv_nsec) / 1e9;
+		double since = static_cast<double>(now.tv_sec - first.tv_sec) + static_cast<double>(now.tv_nsec - first.tv_nsec) / 1e9;
 		return (since > 0.3) ? 3600 : 0;
 	}
 

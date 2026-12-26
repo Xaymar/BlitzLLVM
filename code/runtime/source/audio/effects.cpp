@@ -205,12 +205,12 @@ extern "C" {
 		if (now <= fade->start) {
 			return fade->from;
 		}
-		float progress = (float)(now - fade->start) / (float)fade->length;
+		float progress = static_cast<float>(now - fade->start) / static_cast<float>(fade->length);
 		return fade->from + (fade->to - fade->from) * progress;
 	}
 
 	bb_fx* bb_fx_create(int32_t type) {
-		bb_fx* fx = (bb_fx*)bb_malloc_or_fail(sizeof(bb_fx));
+		bb_fx* fx = static_cast<bb_fx*>(bb_malloc_or_fail(sizeof(bb_fx)));
 		memset(fx, 0, sizeof(*fx));
 		fx->type = type;
 		fx->active = 1.0f;
@@ -271,7 +271,7 @@ extern "C" {
 #define BB_FX_STEREO_SPREAD 23
 
 	static int32_t bb_fx_scaled(int32_t samples, int32_t rate) {
-		int32_t scaled = (int32_t)((double)samples * (double)rate / 44100.0 + 0.5);
+		int32_t scaled = static_cast<int32_t>(static_cast<double>(samples) * static_cast<double>(rate) / 44100.0 + 0.5);
 		return scaled > 1 ? scaled : 1;
 	}
 
@@ -298,21 +298,21 @@ extern "C" {
 		fx->channels = channels;
 		if (fx->type == BB_FX_ECHO) {
 			fx->line_length = BB_FX_ECHO_LONGEST * rate + 4;
-			fx->memory = (float*)SDL_calloc((size_t)fx->line_length * (size_t)SDL_min(channels, BB_FX_CHANNELS), sizeof(float));
+			fx->memory = static_cast<float*>(SDL_calloc(static_cast<size_t>(fx->line_length) * static_cast<size_t>(SDL_min(channels, BB_FX_CHANNELS)), sizeof(float)));
 			fx->broken = fx->memory == NULL;
 		} else if (fx->type == BB_FX_REVERB) {
 			size_t total = 0;
 			for (int32_t side = 0; side < 2; side++) {
 				for (int32_t i = 0; i < 8; i++) {
-					total += (size_t)bb_fx_scaled(bb_fx_comb_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
+					total += static_cast<size_t>(bb_fx_scaled(bb_fx_comb_tuning[i] + side * BB_FX_STEREO_SPREAD, rate));
 				}
 				for (int32_t i = 0; i < 4; i++) {
-					total += (size_t)bb_fx_scaled(bb_fx_allpass_tuning[i] + side * BB_FX_STEREO_SPREAD, rate);
+					total += static_cast<size_t>(bb_fx_scaled(bb_fx_allpass_tuning[i] + side * BB_FX_STEREO_SPREAD, rate));
 				}
 			}
 			fx->predelay_length = BB_FX_PREDELAY * rate + 2;
-			total += (size_t)fx->predelay_length;
-			fx->memory = (float*)SDL_calloc(total, sizeof(float));
+			total += static_cast<size_t>(fx->predelay_length);
+			fx->memory = static_cast<float*>(SDL_calloc(total, sizeof(float)));
 			fx->broken = fx->memory == NULL;
 			if (fx->memory) {
 				float* at = fx->memory;
@@ -351,7 +351,7 @@ extern "C" {
 		fx->made[2] = gain;
 		fx->made_known = 1;
 
-		double f = SDL_min((double)frequency, 0.49 * fx->rate);
+		double f = SDL_min(static_cast<double>(frequency), 0.49 * fx->rate);
 		double w0 = 2.0 * SDL_PI_D * f / fx->rate;
 		double cw = cos(w0);
 		double sw = sin(w0);
@@ -398,11 +398,11 @@ extern "C" {
 			a2 = (A + 1) - (A - 1) * cw - 2 * sA * alpha;
 			break;
 		}
-		fx->b0 = (float)(b0 / a0);
-		fx->b1 = (float)(b1 / a0);
-		fx->b2 = (float)(b2 / a0);
-		fx->a1 = (float)(a1 / a0);
-		fx->a2 = (float)(a2 / a0);
+		fx->b0 = static_cast<float>(b0 / a0);
+		fx->b1 = static_cast<float>(b1 / a0);
+		fx->b2 = static_cast<float>(b2 / a0);
+		fx->a1 = static_cast<float>(a1 / a0);
+		fx->a2 = static_cast<float>(a2 / a0);
 	}
 
 	// Moves the parameters toward where their fades are at `when`.
@@ -451,7 +451,7 @@ extern "C" {
 					x1 = x;
 					y2 = y1;
 					y1 = y;
-					out[frame * used + channel] = (float)y;
+					out[frame * used + channel] = static_cast<float>(y);
 				}
 				fx->x1[channel] = x1;
 				fx->x2[channel] = x2;
@@ -509,7 +509,7 @@ extern "C" {
 			break;
 		}
 		case BB_FX_LOFI: {
-			float step = fx->now[BB_FXP_RATE] / (float)fx->rate;
+			float step = fx->now[BB_FXP_RATE] / static_cast<float>(fx->rate);
 			float steps = powf(2.0f, fx->now[BB_FXP_BITS] - 1.0f);
 			for (int32_t frame = 0; frame < frames; frame++) {
 				fx->phase += step;
@@ -537,21 +537,21 @@ extern "C" {
 		float damping = fx->now[BB_FXP_DAMPING] * 0.95f;
 		int32_t length = fx->line_length;
 		for (int32_t frame = 0; frame < frames; frame++) {
-			float progress = (float)(frame + 1) / (float)frames;
+			float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
 			float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 			float delay = fx->before[BB_FXP_DELAY] + (fx->now[BB_FXP_DELAY] - fx->before[BB_FXP_DELAY]) * progress;
 			fx->active += SDL_clamp(target - fx->active, -glide, glide);
 			float wet = SDL_min(1.0f, 2.0f * mix);
 			float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * fx->active;
-			float delay_frames = SDL_clamp(delay * (float)fx->rate, 1.0f, (float)(length - 3));
-			int32_t whole = (int32_t)delay_frames;
-			float part = delay_frames - (float)whole;
+			float delay_frames = SDL_clamp(delay * static_cast<float>(fx->rate), 1.0f, static_cast<float>(length - 3));
+			int32_t whole = static_cast<int32_t>(delay_frames);
+			float part = delay_frames - static_cast<float>(whole);
 			int32_t newer_tap = fx->line_at - whole;
 			int32_t older_tap = newer_tap - 1;
 			newer_tap += newer_tap < 0 ? length : 0;
 			older_tap += older_tap < 0 ? length : 0;
 			for (int32_t channel = 0; channel < used; channel++) {
-				float* line = fx->memory + (size_t)channel * (size_t)length;
+				float* line = fx->memory + static_cast<size_t>(channel) * static_cast<size_t>(length);
 				float read = line[newer_tap] + (line[older_tap] - line[newer_tap]) * part;
 				float x = pcm[frame * channels + channel];
 				fx->damped[channel] = bb_fx_quiet(read * (1.0f - damping) + fx->damped[channel] * damping);
@@ -573,11 +573,11 @@ extern "C" {
 		float width = fx->now[BB_FXP_WIDTH];
 		float wet1 = width / 2.0f + 0.5f;
 		float wet2 = (1.0f - width) / 2.0f;
-		float in_scale = 0.015f * 2.0f / (float)used;
-		int32_t pre = (int32_t)(fx->now[BB_FXP_PREDELAY] * (float)fx->rate + 0.5f);
+		float in_scale = 0.015f * 2.0f / static_cast<float>(used);
+		int32_t pre = static_cast<int32_t>(fx->now[BB_FXP_PREDELAY] * static_cast<float>(fx->rate) + 0.5f);
 		pre = SDL_clamp(pre, 0, fx->predelay_length - 1);
 		for (int32_t frame = 0; frame < frames; frame++) {
-			float progress = (float)(frame + 1) / (float)frames;
+			float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
 			float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 			fx->active += SDL_clamp(target - fx->active, -glide, glide);
 			float wet = SDL_min(1.0f, 2.0f * mix);
@@ -635,13 +635,13 @@ extern "C" {
 			return;
 		}
 		int32_t used = SDL_min(channels, BB_FX_CHANNELS);
-		float pull = 1.0f - expf(-(float)BB_FX_CHUNK / (BB_FX_SMOOTHING * (float)rate));
-		float glide = 1.0f / (BB_FX_SMOOTHING * (float)rate);
+		float pull = 1.0f - expf(-static_cast<float>(BB_FX_CHUNK) / (BB_FX_SMOOTHING * static_cast<float>(rate)));
+		float glide = 1.0f / (BB_FX_SMOOTHING * static_cast<float>(rate));
 		float out[BB_FX_CHUNK * BB_FX_CHANNELS];
 		for (int32_t start = 0; start < frames; start += BB_FX_CHUNK) {
 			int32_t count = SDL_min(BB_FX_CHUNK, frames - start);
-			float* at = pcm + (size_t)start * (size_t)channels;
-			bb_fx_follow(fx, now + (uint64_t)((double)length * start / frames), pull);
+			float* at = pcm + static_cast<size_t>(start) * static_cast<size_t>(channels);
+			bb_fx_follow(fx, now + static_cast<uint64_t>(static_cast<double>(length) * start / frames), pull);
 			if (fx->type == BB_FX_ECHO) {
 				bb_fx_echo(fx, at, count, channels, used, glide);
 				continue;
@@ -656,7 +656,7 @@ extern "C" {
 			}
 			bb_fx_process(fx, at, out, count, channels, used);
 			for (int32_t frame = 0; frame < count; frame++) {
-				float progress = (float)(frame + 1) / (float)count;
+				float progress = static_cast<float>(frame + 1) / static_cast<float>(count);
 				float mix = fx->before[BB_FXP_MIX] + (fx->now[BB_FXP_MIX] - fx->before[BB_FXP_MIX]) * progress;
 				fx->active += SDL_clamp(target - fx->active, -glide, glide);
 				float wet = mix * fx->active;

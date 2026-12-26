@@ -48,7 +48,7 @@ namespace blitzllvm::runtime::gui {
 		static modal_state dialog;
 
 		static constexpr int32_t font_sizes[] = {8, 10, 12, 14, 16, 18, 20, 24, 28, 32};
-		static constexpr int32_t font_count = int32_t(sizeof(font_sizes) / sizeof(font_sizes[0]));
+		static constexpr int32_t font_count = static_cast<int32_t>(sizeof(font_sizes) / sizeof(font_sizes[0]));
 
 		static int32_vector2_t box_size() {
 			return dialog.kind ? int32_vector2_t{260, 60 + font_count * 20 + 40} : int32_vector2_t{340, 190};
@@ -144,8 +144,8 @@ namespace blitzllvm::runtime::gui {
 		static void mouse_position(SDL_Event const & e, int32_t* x, int32_t* y) {
 			float ex = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.x : e.button.x;
 			float ey = e.type == SDL_EVENT_MOUSE_MOTION ? e.motion.y : e.button.y;
-			*x = int32_t(floorf(ex)); // The requester is in a window of the computer: the mouse is where it is in that window.
-			*y = int32_t(floorf(ey));
+			*x = static_cast<int32_t>(floorf(ex)); // The requester is in a window of the computer: the mouse is where it is in that window.
+			*y = static_cast<int32_t>(floorf(ey));
 		}
 
 		// What the windows tell while the requester is shown, with the window of the computer it came from (0 for the one of
@@ -439,7 +439,7 @@ extern "C" {
 			while (*p && (*p != ';') && (*p != ',') && (*p != ' ')) {
 				p++;
 			}
-			size_t length = size_t(p - start);
+			size_t length = static_cast<size_t>(p - start);
 			if (length && (n + length + 2 < sizeof(pattern))) {
 				if (n) {
 					pattern[n++] = ';';

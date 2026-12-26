@@ -115,7 +115,7 @@ namespace blitzllvm::runtime::models::bsp {
 		memcpy(b.v + 3, in.texture_coordinates, 4 * sizeof(float));
 		memcpy(b.v + 7, in.normal.data(), 3 * sizeof(float));
 		for (int32_t i = 0; i < 4; i++) {
-			b.v[10 + i] = float(in.color[i]);
+			b.v[10 + i] = static_cast<float>(in.color[i]);
 		}
 		return b;
 	}
@@ -166,11 +166,11 @@ namespace blitzllvm::runtime::models::bsp {
 
 	// The texture of one lightmap of the level, with the gamma of LoadBSP applied.
 	static int32_t make_lightmap(const uint8_t* rgb, float gamma) {
-		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(size_t(lightmap_size) * lightmap_size * 4));
+		uint8_t* pixels = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(lightmap_size) * lightmap_size * 4));
 		uint8_t curve[256];
 		float power = 1.0f - (gamma < 0 ? 0.0f : (gamma > 1 ? 1.0f : gamma)); // Each value is raised to 1 - gamma, as in the original.
 		for (int32_t i = 0; i < 256; i++) {
-			curve[i] = uint8_t(255.0f * powf(float(i) / 255.0f, power) + 0.5f);
+			curve[i] = static_cast<uint8_t>(255.0f * powf(static_cast<float>(i) / 255.0f, power) + 0.5f);
 		}
 		for (int32_t i = 0; i < lightmap_size * lightmap_size; i++) {
 			pixels[i * 4 + 0] = curve[rgb[i * 3 + 0]];
@@ -184,7 +184,7 @@ namespace blitzllvm::runtime::models::bsp {
 	}
 
 	static bool in_file(lump const & l, size_t size) {
-		return (l.offset >= 0) && (l.length >= 0) && (size_t(l.offset) + size_t(l.length) <= size);
+		return (l.offset >= 0) && (l.length >= 0) && (static_cast<size_t>(l.offset) + static_cast<size_t>(l.length) <= size);
 	}
 
 	static bool exists(const char* path) {
@@ -390,7 +390,7 @@ extern "C" {
 			return 0;
 		}
 		size_t size = mapped.size();
-		if ((size < sizeof(header)) || (size > size_t(512) * 1024 * 1024)) {
+		if ((size < sizeof(header)) || (size > static_cast<size_t>(512) * 1024 * 1024)) {
 			return 0;
 		}
 		const uint8_t* data = mapped.data();
@@ -408,13 +408,13 @@ extern "C" {
 		const level_vertex* vertices = reinterpret_cast<const level_vertex*>(data + h.lumps[LUMP_VERTICES].offset);
 		const int32_t* meshverts = reinterpret_cast<const int32_t*>(data + h.lumps[LUMP_MESHVERTS].offset);
 		const level_face* faces = reinterpret_cast<const level_face*>(data + h.lumps[LUMP_FACES].offset);
-		int32_t texture_count = h.lumps[LUMP_TEXTURES].length / int32_t(sizeof(texture_info));
-		int32_t vertex_count = h.lumps[LUMP_VERTICES].length / int32_t(sizeof(level_vertex));
-		int32_t meshvert_count = h.lumps[LUMP_MESHVERTS].length / int32_t(sizeof(int32_t));
-		int32_t face_count = h.lumps[LUMP_FACES].length / int32_t(sizeof(level_face));
+		int32_t texture_count = h.lumps[LUMP_TEXTURES].length / static_cast<int32_t>(sizeof(texture_info));
+		int32_t vertex_count = h.lumps[LUMP_VERTICES].length / static_cast<int32_t>(sizeof(level_vertex));
+		int32_t meshvert_count = h.lumps[LUMP_MESHVERTS].length / static_cast<int32_t>(sizeof(int32_t));
+		int32_t face_count = h.lumps[LUMP_FACES].length / static_cast<int32_t>(sizeof(level_face));
 		const uint8_t* lightmaps = data + h.lumps[LUMP_LIGHTMAPS].offset;
 		int32_t lightmap_count = h.lumps[LUMP_LIGHTMAPS].length / (lightmap_size * lightmap_size * 3);
-		int32_t* lightmap_handle = static_cast<int32_t*>(bb_calloc(size_t(lightmap_count > 0 ? lightmap_count : 1), sizeof(int32_t)));
+		int32_t* lightmap_handle = static_cast<int32_t*>(bb_calloc(static_cast<size_t>(lightmap_count > 0 ? lightmap_count : 1), sizeof(int32_t)));
 		std::map<uint64_t, surface*> surface_of; // By texture and lightmap.
 
 		// Where the level is, for finding the textures.
@@ -434,10 +434,10 @@ extern "C" {
 		e->look.level = new level_data();
 		// The lights of the map, which are children of the level. The lightmaps hold their light already, so only the colors of the
 		// vertices are lit by them when the lightmaps are not used (BSPLighting).
-		e->look.level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), size_t(h.lumps[LUMP_ENTITIES].length));
+		e->look.level->lights = make_lights(handle, reinterpret_cast<const char*>(data + h.lumps[LUMP_ENTITIES].offset), static_cast<size_t>(h.lumps[LUMP_ENTITIES].length));
 		e->look.fx = 1; // It is not lit by lights. What lights it is a lightmap, or the colors of its vertices where there is none.
-		int32_t* handle_of_texture = static_cast<int32_t*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(int32_t)));
-		bool* tried = static_cast<bool*>(bb_calloc(size_t(texture_count > 0 ? texture_count : 1) + 1, sizeof(bool)));
+		int32_t* handle_of_texture = static_cast<int32_t*>(bb_calloc(static_cast<size_t>(texture_count > 0 ? texture_count : 1) + 1, sizeof(int32_t)));
+		bool* tried = static_cast<bool*>(bb_calloc(static_cast<size_t>(texture_count > 0 ? texture_count : 1) + 1, sizeof(bool)));
 
 		for (int32_t k = 0; k < face_count; k++) {
 			level_face const & face = faces[k];
@@ -463,9 +463,9 @@ extern "C" {
 
 			int32_t lightmap = (face.lightmap >= 0 && face.lightmap < lightmap_count) ? face.lightmap : -1;
 			if ((lightmap >= 0) && !lightmap_handle[lightmap]) {
-				lightmap_handle[lightmap] = make_lightmap(lightmaps + size_t(lightmap) * lightmap_size * lightmap_size * 3, gamma);
+				lightmap_handle[lightmap] = make_lightmap(lightmaps + static_cast<size_t>(lightmap) * lightmap_size * lightmap_size * 3, gamma);
 			}
-			uint64_t key = (uint64_t(uint32_t(face.texture + 1)) << 32) | uint32_t(lightmap + 1);
+			uint64_t key = (static_cast<uint64_t>(static_cast<uint32_t>(face.texture + 1)) << 32) | static_cast<uint32_t>(lightmap + 1);
 			surface*& slot_value = surface_of[key];
 			surface** slot = &slot_value;
 			if (!*slot) {
@@ -506,7 +506,7 @@ extern "C" {
 				int32_t step = 1 << tessellation;
 				int32_t sx = (px - 1) * step + 1;
 				int32_t sy = (py - 1) * step + 1;
-				blend_vertex* grid = static_cast<blend_vertex*>(bb_calloc(size_t(sx) * size_t(sy), sizeof(blend_vertex)));
+				blend_vertex* grid = static_cast<blend_vertex*>(bb_calloc(static_cast<size_t>(sx) * static_cast<size_t>(sy), sizeof(blend_vertex)));
 				const level_vertex* control = vertices + face.vertex;
 				for (int32_t y = 0; y < sy; y += step) {
 					for (int32_t x = 0; x < sx; x += step) {
@@ -527,14 +527,14 @@ extern "C" {
 					add_vertex(s, grid[i]);
 				}
 				for (int32_t y = 0; y < sy - 1; y++) {
-					uint32_t n = base + uint32_t(y * sx);
+					uint32_t n = base + static_cast<uint32_t>(y * sx);
 					for (int32_t x = 0; x < sx - 1; x++, n++) {
 						s.indices.push(n);
-						s.indices.push(n + uint32_t(sx));
+						s.indices.push(n + static_cast<uint32_t>(sx));
 						s.indices.push(n + 1);
-						s.indices.push(n + uint32_t(sx) + 1);
+						s.indices.push(n + static_cast<uint32_t>(sx) + 1);
 						s.indices.push(n + 1);
-						s.indices.push(n + uint32_t(sx));
+						s.indices.push(n + static_cast<uint32_t>(sx));
 					}
 				}
 				bb_free(grid);
@@ -555,7 +555,7 @@ extern "C" {
 					add_vertex(s, to_blend(vertices[face.vertex + j]));
 				}
 				for (int32_t j = 0; j < face.meshverts; j++) {
-					s.indices.push(base + uint32_t(meshverts[face.meshvert + j]));
+					s.indices.push(base + static_cast<uint32_t>(meshverts[face.meshvert + j]));
 				}
 			}
 			s.dirty = true;

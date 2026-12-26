@@ -86,7 +86,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t i = 0; i < n; i++) {
 			radix_items[i] = items[from[i].index];
 		}
-		memcpy(items.data, radix_items.data, size_t(n) * sizeof(draw_item));
+		memcpy(items.data, radix_items.data, static_cast<size_t>(n) * sizeof(draw_item));
 	}
 
 	// Far to near for depth, and from the highest order to the lowest. Equal ones keep their order.
@@ -164,7 +164,7 @@ namespace blitzllvm::runtime::gfx {
 				h ^= h >> 32;
 				h *= 0xD6E8FEB86659FD93ull;
 				h ^= h >> 32;
-				return size_t(h);
+				return static_cast<size_t>(h);
 			}
 
 			size_t operator()(state_key const & k) const {
@@ -174,7 +174,7 @@ namespace blitzllvm::runtime::gfx {
 				h = mix(h, k.index_count);
 				h = mix(h, k.texture_set);
 				h = mix(h, k.layer_group);
-				return mix(h, k.cull + (k.depth_write ? 4u : 0u) + (k.stencil.enable ? 8u : 0u) + (uint32_t(k.depth_compare) << 4));
+				return mix(h, k.cull + (k.depth_write ? 4u : 0u) + (k.stencil.enable ? 8u : 0u) + (static_cast<uint32_t>(k.depth_compare) << 4));
 			}
 		};
 
@@ -190,11 +190,11 @@ namespace blitzllvm::runtime::gfx {
 		int32_t recent_count = 0;
 		int32_t recent_next = 0;
 		auto cell = [&](float v) {
-			return std::min(grid - 1, std::max(0, int32_t(floorf((v * 0.5f + 0.5f) * grid))));
+			return std::min(grid - 1, std::max(0, static_cast<int32_t>(floorf((v * 0.5f + 0.5f) * grid))));
 		};
 		for (size_t u = 0; u < units.size(); u++) {
 			draw_record const & d = draws[units[u]];
-			state_key k = {pipeline_key(d), uintptr_t(d.vertex_buffer), uintptr_t(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope};
+			state_key k = {pipeline_key(d), static_cast<uintptr_t>(d.vertex_buffer), static_cast<uintptr_t>(d.index_buffer), d.index_count, d.texture_set, d.layer_group, d.cull, d.depth_write, d.stencil, d.blend_color, d.depth_compare, d.bias, d.slope};
 			// The same few states come again and again, so the last ones are looked at before the table is.
 			int32_t found = -1;
 			for (int32_t r = 0; r < recent_count; r++) {
@@ -204,7 +204,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			if (found < 0) {
-				found = states.emplace(k, int32_t(states.size())).first->second;
+				found = states.emplace(k, static_cast<int32_t>(states.size())).first->second;
 				recent_key[recent_next % 4] = k;
 				recent_id[recent_next % 4] = found;
 				recent_next++;
@@ -218,7 +218,7 @@ namespace blitzllvm::runtime::gfx {
 			int32_t at = 0;
 			for (int32_t y = y0; y <= y1; y++) {
 				for (int32_t x = x0; x <= x1; x++) {
-					size_t i = size_t(y * grid + x);
+					size_t i = static_cast<size_t>(y * grid + x);
 					if (cell_layer[i] >= 0) {
 						at = std::max(at, (cell_state[i] == state[u]) ? cell_layer[i] : cell_layer[i] + 1);
 					}
@@ -227,8 +227,8 @@ namespace blitzllvm::runtime::gfx {
 			layer[u] = at;
 			for (int32_t y = y0; y <= y1; y++) {
 				for (int32_t x = x0; x <= x1; x++) {
-					cell_layer[size_t(y * grid + x)] = at;
-					cell_state[size_t(y * grid + x)] = state[u];
+					cell_layer[static_cast<size_t>(y * grid + x)] = at;
+					cell_state[static_cast<size_t>(y * grid + x)] = state[u];
 				}
 			}
 		}
@@ -240,20 +240,20 @@ namespace blitzllvm::runtime::gfx {
 			layers = std::max(layers, l + 1);
 		}
 		std::vector<uint32_t> order(units.size());
-		if (size_t(layers) * states_count <= (size_t(1) << 20)) {
-			std::vector<uint32_t> start(size_t(layers) * states_count + 1, 0);
+		if (static_cast<size_t>(layers) * states_count <= (static_cast<size_t>(1) << 20)) {
+			std::vector<uint32_t> start(static_cast<size_t>(layers) * states_count + 1, 0);
 			for (size_t u = 0; u < units.size(); u++) {
-				start[size_t(layer[u]) * states_count + size_t(state[u]) + 1]++;
+				start[static_cast<size_t>(layer[u]) * states_count + static_cast<size_t>(state[u]) + 1]++;
 			}
 			for (size_t k = 1; k < start.size(); k++) {
 				start[k] += start[k - 1];
 			}
 			for (size_t u = 0; u < units.size(); u++) {
-				order[start[size_t(layer[u]) * states_count + size_t(state[u])]++] = uint32_t(u);
+				order[start[static_cast<size_t>(layer[u]) * states_count + static_cast<size_t>(state[u])]++] = static_cast<uint32_t>(u);
 			}
 		} else {
 			for (size_t u = 0; u < order.size(); u++) {
-				order[u] = uint32_t(u);
+				order[u] = static_cast<uint32_t>(u);
 			}
 			std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
 				return std::make_pair(layer[a], state[a]) < std::make_pair(layer[b], state[b]);
@@ -326,9 +326,9 @@ namespace blitzllvm::runtime::gfx {
 				return (h ^ v) * 0x9E3779B97F4A7C15ull;
 			};
 			auto bits = [](float f) {
-				return (f == 0.0f) ? uint64_t(0) : uint64_t(std::bit_cast<uint32_t>(f));
+				return (f == 0.0f) ? static_cast<uint64_t>(0) : static_cast<uint64_t>(std::bit_cast<uint32_t>(f));
 			};
-			uint64_t h = uint64_t(opaque) | (uint64_t(cull) << 8) | (uint64_t(depth_write) << 16) | (uint64_t(layer_group) << 32);
+			uint64_t h = static_cast<uint64_t>(opaque) | (static_cast<uint64_t>(cull) << 8) | (static_cast<uint64_t>(depth_write) << 16) | (static_cast<uint64_t>(layer_group) << 32);
 			h = mix(h, pipeline);
 			h = mix(h, texture_set);
 			h = mix(h, (bits(bias) << 32) | bits(slope));
@@ -369,13 +369,13 @@ namespace blitzllvm::runtime::gfx {
 		}
 		group_table.reserve(slots);
 		group_table.size = slots;
-		memset(group_table.data, 0xFF, size_t(slots) * sizeof(uint32_t));
+		memset(group_table.data, 0xFF, static_cast<size_t>(slots) * sizeof(uint32_t));
 		group_first.clear();
 		group_count.clear();
 		group_state.reserve(n);
 		group_state.size = n;
 		for (uint32_t u = 0; u < n; u++) {
-			uint32_t slot = uint32_t(group_keys[u].state_hash()) & (slots - 1);
+			uint32_t slot = static_cast<uint32_t>(group_keys[u].state_hash()) & (slots - 1);
 			for (;;) {
 				uint32_t s = group_table[slot];
 				if (s == UINT32_MAX) {
@@ -437,12 +437,12 @@ namespace blitzllvm::runtime::gfx {
 		group_order_units();
 		uint32_t count = last - begin;
 		group_scratch.reserve(count);
-		memcpy(group_scratch.data, draws.data + begin, size_t(count) * sizeof(draw_record));
+		memcpy(group_scratch.data, draws.data + begin, static_cast<size_t>(count) * sizeof(draw_record));
 		uint32_t at = begin;
 		for (uint32_t u = 0; u < group_keys.size; u++) {
 			unit_key const & k = group_keys[group_order[u]];
 			uint32_t n = k.end - k.start;
-			memcpy(draws.data + at, group_scratch.data + (k.start - begin), size_t(n) * sizeof(draw_record));
+			memcpy(draws.data + at, group_scratch.data + (k.start - begin), static_cast<size_t>(n) * sizeof(draw_record));
 			at += n;
 		}
 	}

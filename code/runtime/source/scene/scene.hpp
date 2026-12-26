@@ -83,22 +83,22 @@ namespace blitzllvm::runtime {
 		void reserve(uint32_t count) {
 			if (count > cap) {
 				// In 64 bits: the doubling and the size in bytes can be more than 32 bits, and a failed allocation is not a buffer to write to.
-				uint64_t grown = cap ? uint64_t(cap) * 2 : 16;
+				uint64_t grown = cap ? static_cast<uint64_t>(cap) * 2 : 16;
 				grown = grown > count ? grown : count;
-				grown = grown > UINT32_MAX ? uint64_t(UINT32_MAX) : grown;
+				grown = grown > UINT32_MAX ? static_cast<uint64_t>(UINT32_MAX) : grown;
 				uint64_t bytes = grown * sizeof(T);
 				void* made = nullptr;
 				if (bytes <= SIZE_MAX) {
 					if constexpr (Align > 16) {
-						made = bb_aligned_realloc(data, Align, size_t(bytes));
+						made = bb_aligned_realloc(data, Align, static_cast<size_t>(bytes));
 					} else {
-						made = bb_realloc(data, size_t(bytes));
+						made = bb_realloc(data, static_cast<size_t>(bytes));
 					}
 				}
 				if (!made) {
 					bb_runtime_error("Out of memory.");
 				}
-				cap = uint32_t(grown);
+				cap = static_cast<uint32_t>(grown);
 				data = static_cast<T*>(made);
 			}
 		}
@@ -163,7 +163,7 @@ namespace blitzllvm::runtime {
 	 *  Adding 1.5 * 2^23 leaves no bits below the point, so the FPU itself rounds. lrintf is no inline instruction with MinGW: the call
 	 *  into the UCRT saves and restores the floating point environment, which made it most of the time of skinned meshes. */
 	inline int32_t round_small(float v) {
-		return int32_t((v + 12582912.0f) - 12582912.0f);
+		return static_cast<int32_t>((v + 12582912.0f) - 12582912.0f);
 	}
 
 	inline void normal_encode(float x, float y, float z, int16_t* code) {
@@ -183,8 +183,8 @@ namespace blitzllvm::runtime {
 		}
 		// Rounded to the nearest: worst error 0.0037 degrees. The precise encoder (the best of the four ways to round) would be 0.0025
 		// degrees, but only with a careful error measure, and it took four times as long, which large meshes notice when they are made.
-		code[0] = int16_t(round_small((px < -1 ? -1 : (px > 1 ? 1 : px)) * 32767.0f));
-		code[1] = int16_t(round_small((py < -1 ? -1 : (py > 1 ? 1 : py)) * 32767.0f));
+		code[0] = static_cast<int16_t>(round_small((px < -1 ? -1 : (px > 1 ? 1 : px)) * 32767.0f));
+		code[1] = static_cast<int16_t>(round_small((py < -1 ? -1 : (py > 1 ? 1 : py)) * 32767.0f));
 	}
 
 	// A vertex of a surface, as the CPU keeps it and the GPU reads it (the same bytes, so an upload is a copy). The normal and the color are
@@ -222,7 +222,7 @@ namespace blitzllvm::runtime {
 			const vector4 in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
 				float value = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
-				stored_color[k] = uint8_t(value * 255.0f + 0.5f);
+				stored_color[k] = static_cast<uint8_t>(value * 255.0f + 0.5f);
 			}
 		}
 
@@ -231,7 +231,7 @@ namespace blitzllvm::runtime {
 			const vector4 in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
 				float value = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
-				stored_color[k] = uint8_t(value);
+				stored_color[k] = static_cast<uint8_t>(value);
 			}
 		}
 
@@ -569,7 +569,7 @@ namespace blitzllvm::runtime {
 
 	/** Whether entities of the type have surfaces and a look. The mesh commands take all of them, not only MESH. */
 	constexpr bool is_drawn(entity_type type) {
-		return (uint8_t(type) & 8) != 0;
+		return (static_cast<uint8_t>(type) & 8) != 0;
 	}
 
 	/** Whether the type is one that was asked for. Asking for MESH means everything that is drawn: to a program sprites, planes, terrains
@@ -611,7 +611,7 @@ namespace blitzllvm::runtime {
 
 	/** The type of a light from the number of a program or a model: everything that is none is DIRECTIONAL. */
 	constexpr light_type light_type_of(int32_t type) {
-		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : light_type(type);
+		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : static_cast<light_type>(type);
 	}
 
 	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
@@ -795,7 +795,7 @@ namespace blitzllvm::runtime {
 		buffer<surface*> surfaces;
 		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
 		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
-		uint64_t light_channel = ~uint64_t(0);
+		uint64_t light_channel = ~static_cast<uint64_t>(0);
 		// Of the ellipsoid that collides, and of the sphere that is picked. Here and not with the rest of the collisions, as picks read it for
 		// everything that moved, and it needs no line of its own beside what drawing reads anyway.
 		vector2 radius = {1, 1};
@@ -881,7 +881,7 @@ namespace blitzllvm::runtime {
 			e.drawn.blend = blend_is_custom;
 			e.look.custom_blend = blend;
 		} else {
-			e.drawn.blend = uint8_t(blend - 1);
+			e.drawn.blend = static_cast<uint8_t>(blend - 1);
 		}
 	}
 
@@ -979,17 +979,17 @@ namespace blitzllvm::runtime {
 
 	/** The slot of handle index + 1, whether or not it holds an entity. index must be below entity_slots.count. */
 	inline entity* entity_slot(uint32_t index) {
-		return reinterpret_cast<entity*>(entity_slots.base + size_t(index) * entity_stride);
+		return reinterpret_cast<entity*>(entity_slots.base + static_cast<size_t>(index) * entity_stride);
 	}
 
 	/** The header of the handle of the slot of handle index + 1, which a modern program holds (see entity_header_offset). */
 	inline bb_handle_header* entity_header(uint32_t index) {
-		return reinterpret_cast<bb_handle_header*>(entity_slots.base + size_t(index) * entity_stride + entity_header_offset);
+		return reinterpret_cast<bb_handle_header*>(entity_slots.base + static_cast<size_t>(index) * entity_stride + entity_header_offset);
 	}
 
 	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
 	inline entity* get_entity_raw(int32_t handle) {
-		const uint32_t index = uint32_t(handle) - 1; // 0 and negative handles wrap past every slot.
+		const uint32_t index = static_cast<uint32_t>(handle) - 1; // 0 and negative handles wrap past every slot.
 		if (index >= entity_slots.count) {
 			return nullptr;
 		}
@@ -1313,7 +1313,7 @@ namespace blitzllvm::runtime {
 	extern buffer<uint8_t> body_touched_flags;
 
 	inline void touched_into(buffer<int32_t>& list, buffer<uint8_t>& flags, int32_t handle) {
-		uint32_t index = uint32_t(handle) - 1;
+		uint32_t index = static_cast<uint32_t>(handle) - 1;
 		while (flags.size <= index) {
 			flags.push(0);
 		}
@@ -1337,8 +1337,8 @@ namespace blitzllvm::runtime {
 	 * the bones of an animated model (apply_pose).
 	 */
 	inline void entity_moved_unpicked(int32_t handle) {
-		if (uint32_t(handle) - 1 < grid_flags.size) {
-			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
+		if (static_cast<uint32_t>(handle) - 1 < grid_flags.size) {
+			uint8_t& flags = grid_flags[static_cast<uint32_t>(handle) - 1];
 			if (flags & 1) {
 				grid_leave(handle);
 			}
@@ -1352,8 +1352,8 @@ namespace blitzllvm::runtime {
 	/** To be called when an entity (or the numbers a cull_record is made from) may have changed. */
 	inline void entity_moved(int32_t handle) {
 		pick_touched(handle);
-		if (uint32_t(handle) - 1 < grid_flags.size) {
-			uint8_t& flags = grid_flags[uint32_t(handle) - 1];
+		if (static_cast<uint32_t>(handle) - 1 < grid_flags.size) {
+			uint8_t& flags = grid_flags[static_cast<uint32_t>(handle) - 1];
 			if (flags & 1) {
 				grid_leave(handle);
 			}

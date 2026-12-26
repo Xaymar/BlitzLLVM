@@ -334,7 +334,7 @@ namespace blitzllvm::tools::recompiler {
 			std::string thunk_command(command const & c, declaration const & d, std::string const & name);
 
 			uint32_t extras_base() const {
-				return IMG + uint32_t((m.code.size() + 15) & ~size_t(15));
+				return IMG + static_cast<uint32_t>((m.code.size() + 15) & ~static_cast<size_t>(15));
 			}
 		};
 
@@ -344,7 +344,7 @@ namespace blitzllvm::tools::recompiler {
 		uint32_t unit::extra_address(std::string const & name) {
 			for (size_t k = 0; k < 4; k++) {
 				if (name == type_tags[k].symbol) {
-					return extras_base() + uint32_t(k) * 16;
+					return extras_base() + static_cast<uint32_t>(k) * 16;
 				}
 			}
 			throw unsupported("the program refers to '" + name + "', which is not known");
@@ -353,9 +353,9 @@ namespace blitzllvm::tools::recompiler {
 		uint32_t unit::address_of(symbol const & s, int32_t addend) const {
 			auto it = m.defined.find(s.name);
 			if (it != m.defined.end()) {
-				return IMG + it->second + uint32_t(addend);
+				return IMG + it->second + static_cast<uint32_t>(addend);
 			}
-			return const_cast<unit*>(this)->extra_address(s.name) + uint32_t(addend);
+			return const_cast<unit*>(this)->extra_address(s.name) + static_cast<uint32_t>(addend);
 		}
 
 		std::string unit::message(std::string const & text) {
@@ -369,16 +369,16 @@ namespace blitzllvm::tools::recompiler {
 				return std::nullopt;
 			}
 			if (i.a.pos >= 0) {
-				auto it = u.rel_at.find(uint32_t(i.a.pos));
+				auto it = u.rel_at.find(static_cast<uint32_t>(i.a.pos));
 				if (it != u.rel_at.end()) {
 					auto d = u.m.defined.find(it->second->name);
 					if (d == u.m.defined.end()) {
 						return std::nullopt;
 					}
-					return uint32_t(int64_t(d->second) + i.a.value + 4);
+					return static_cast<uint32_t>(static_cast<int64_t>(d->second) + i.a.value + 4);
 				}
 			}
-			return uint32_t(int64_t(i.address) + i.size + i.a.value);
+			return static_cast<uint32_t>(static_cast<int64_t>(i.address) + i.size + i.a.value);
 		}
 
 		void unit::decode(function& f) {
@@ -408,12 +408,12 @@ namespace blitzllvm::tools::recompiler {
 					} else if (i.code == op::RET) {
 						break;
 					} else if (i.code == op::CALL && i.a.type == operand::kind::imm && i.a.pos >= 0) {
-						auto it = rel_at.find(uint32_t(i.a.pos));
+						auto it = rel_at.find(static_cast<uint32_t>(i.a.pos));
 						if (it != rel_at.end()) {
 							auto d = m.defined.find(it->second->name);
 							if (d != m.defined.end() && blitz_module::kind(it->second->name) != symbol_kind::function && blitz_module::kind(it->second->name) != symbol_kind::section) {
 								// Gosub: the subroutine is part of this function.
-								uint32_t target = uint32_t(int64_t(d->second) + i.a.value + 4);
+								uint32_t target = static_cast<uint32_t>(static_cast<int64_t>(d->second) + i.a.value + 4);
 								f.subroutines.insert(target);
 								f.call_sites.emplace_back(target, next);
 								starts.insert(target);
@@ -666,9 +666,9 @@ namespace blitzllvm::tools::recompiler {
 				} else {
 					double dv = n < c.defaults.size() ? c.defaults[n] : 0;
 					if (k == 'i') {
-						v = std::to_string(int64_t(dv));
+						v = std::to_string(static_cast<int64_t>(dv));
 					} else if (k == 'f') {
-						uint64_t bits = std::bit_cast<uint64_t>(double(float(dv)));
+						uint64_t bits = std::bit_cast<uint64_t>(static_cast<double>(static_cast<float>(dv)));
 						char b[40];
 						std::snprintf(b, sizeof(b), "0x%016" PRIX64, static_cast<uint64_t>(bits));
 						v = b;
@@ -733,7 +733,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 			symbol const * sym = nullptr;
 			if (i.a.pos >= 0) {
-				auto it = rel_at.find(uint32_t(i.a.pos));
+				auto it = rel_at.find(static_cast<uint32_t>(i.a.pos));
 				if (it != rel_at.end()) {
 					sym = it->second;
 				}
@@ -746,7 +746,7 @@ namespace blitzllvm::tools::recompiler {
 					for (auto const & s : supports) {
 						if (n == s.symbol) {
 							c.name = "t." + n;
-							c.pop = 4 * int32_t(std::strlen(s.sig) - 1);
+							c.pop = 4 * static_cast<int32_t>(std::strlen(s.sig) - 1);
 							c.ret = s.sig[0] == 'f' ? 'f' : 'i';
 							if (!thunks.count(c.name)) {
 								thunks[c.name] = thunk_support(s, c.name);
@@ -772,7 +772,7 @@ namespace blitzllvm::tools::recompiler {
 						d.ret = cmd->ret == 'u' ? 'i' : cmd->ret;
 					}
 					c.name = "t.cmd." + cmd->name;
-					c.pop = 4 * int32_t(d.params.size());
+					c.pop = 4 * static_cast<int32_t>(d.params.size());
 					c.ret = d.ret == 'f' ? 'f' : 'i';
 					if (!thunks.count(c.name)) {
 						thunks[c.name] = thunk_command(*cmd, d, c.name);
@@ -783,9 +783,9 @@ namespace blitzllvm::tools::recompiler {
 			}
 			uint32_t target;
 			if (sym) {
-				target = uint32_t(int64_t(m.defined.at(sym->name)) + i.a.value + 4);
+				target = static_cast<uint32_t>(static_cast<int64_t>(m.defined.at(sym->name)) + i.a.value + 4);
 			} else {
-				target = uint32_t(int64_t(i.address) + i.size + i.a.value);
+				target = static_cast<uint32_t>(static_cast<int64_t>(i.address) + i.size + i.a.value);
 			}
 			if (f.subroutines.count(target) && !by_entry.count(target)) {
 				c.type = callee::kind::local;
@@ -815,7 +815,7 @@ namespace blitzllvm::tools::recompiler {
 			auto text = [&](size_t& p) {
 				std::string r;
 				while (p < m.code.size() && m.code[p]) {
-					r += char(m.code[p++]);
+					r += static_cast<char>(m.code[p++]);
 				}
 				p++;
 				return r;
@@ -825,7 +825,7 @@ namespace blitzllvm::tools::recompiler {
 				std::string lib = text(p);
 				while (p < m.code.size() && m.code[p]) {
 					std::string proc = text(p);
-					auto it = abs_at.find(uint32_t(p));
+					auto it = abs_at.find(static_cast<uint32_t>(p));
 					if (it != abs_at.end()) {
 						lib_slots[it->second->name] = {lib, proc};
 					}
@@ -842,7 +842,7 @@ namespace blitzllvm::tools::recompiler {
 			std::map<int32_t, std::string> local;
 			auto slot_of = [&](operand const & o) -> std::string {
 				if (o.type == operand::kind::mem && o.base == NONE && o.index == NONE && o.pos >= 0) {
-					auto it = abs_at.find(uint32_t(o.pos));
+					auto it = abs_at.find(static_cast<uint32_t>(o.pos));
 					if (it != abs_at.end() && lib_slots.count(it->second->name)) {
 						return it->second->name;
 					}
@@ -914,7 +914,7 @@ namespace blitzllvm::tools::recompiler {
 			std::string ident = slot.substr(2);
 			auto low = [](std::string t) {
 				std::transform(t.begin(), t.end(), t.begin(), [](uint8_t c) {
-					return char(std::tolower(c));
+					return static_cast<char>(std::tolower(c));
 				});
 				return t;
 			};
@@ -945,7 +945,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 			callee c;
 			c.name = "t.ul." + ident;
-			c.pop = 4 * int32_t(found->params.size());
+			c.pop = 4 * static_cast<int32_t>(found->params.size());
 			c.ret = found->ret == blitzllvm::frontend::types::type::FLOAT32 ? 'f' : 'i';
 			if (!thunks.count(c.name)) {
 				thunks[c.name] = thunk_userlib(*found, lib, proc, c.name);
@@ -1084,7 +1084,7 @@ namespace blitzllvm::tools::recompiler {
 
 		val emitter::add(val a, val b) {
 			if (a.k == val::kind::constant && b.k == val::kind::constant) {
-				return konst(int32_t(uint32_t(a.c) + uint32_t(b.c)));
+				return konst(static_cast<int32_t>(static_cast<uint32_t>(a.c) + static_cast<uint32_t>(b.c)));
 			}
 			if (a.k == val::kind::stack && b.k == val::kind::constant) {
 				return stack_at(a.c + b.c);
@@ -1108,7 +1108,7 @@ namespace blitzllvm::tools::recompiler {
 				return a;
 			}
 			if (a.k == val::kind::constant) {
-				return konst(int32_t(uint32_t(a.c) * uint32_t(scale)));
+				return konst(static_cast<int32_t>(static_cast<uint32_t>(a.c) * static_cast<uint32_t>(scale)));
 			}
 			std::string r = t();
 			e(r + " = mul i32 " + str(a) + ", " + std::to_string(scale));
@@ -1180,7 +1180,7 @@ namespace blitzllvm::tools::recompiler {
 			std::string keep = t();
 			std::string put = t();
 			std::string res = t();
-			e(keep + " = and i32 " + str(old) + ", " + std::to_string(int32_t(~(0xFFu << shift))));
+			e(keep + " = and i32 " + str(old) + ", " + std::to_string(static_cast<int32_t>(~(0xFFu << shift))));
 			if (shift) {
 				std::string sh = t();
 				e(sh + " = shl i32 " + v + ", 8");
@@ -1217,7 +1217,7 @@ namespace blitzllvm::tools::recompiler {
 			}
 			std::string p = t();
 			if (a.k == val::kind::constant) {
-				e(p + " = getelementptr i8, ptr %mem, i64 " + std::to_string(uint32_t(a.c)));
+				e(p + " = getelementptr i8, ptr %mem, i64 " + std::to_string(static_cast<uint32_t>(a.c)));
 				return p;
 			}
 			std::string z = t();
@@ -1228,11 +1228,11 @@ namespace blitzllvm::tools::recompiler {
 
 		int32_t emitter::with_reloc(operand const & o) {
 			if (o.pos >= 0) {
-				auto it = u.abs_at.find(uint32_t(o.pos));
+				auto it = u.abs_at.find(static_cast<uint32_t>(o.pos));
 				if (it != u.abs_at.end()) {
-					return int32_t(u.address_of(*it->second, (o.type == operand::kind::mem) ? o.disp : o.value));
+					return static_cast<int32_t>(u.address_of(*it->second, (o.type == operand::kind::mem) ? o.disp : o.value));
 				}
-				if (u.rel_at.count(uint32_t(o.pos))) {
+				if (u.rel_at.count(static_cast<uint32_t>(o.pos))) {
 					throw unsupported("a distance is used as a value");
 				}
 			}
@@ -1528,7 +1528,7 @@ namespace blitzllvm::tools::recompiler {
 				int32_t id = 0;
 				for (size_t k = 0; k < f.call_sites.size(); k++) {
 					if (f.call_sites[k].first == c->target && f.call_sites[k].second == next) {
-						id = int32_t(k);
+						id = static_cast<int32_t>(k);
 					}
 				}
 				esp_off -= 4;
@@ -1856,11 +1856,11 @@ namespace blitzllvm::tools::recompiler {
 			case op::FMULP:
 			case op::FDIVP:
 			case op::FDIVRP: {
-				if (fp.size() < size_t(i.fpi) + 1 || i.fpi == 0) {
+				if (fp.size() < static_cast<size_t>(i.fpi) + 1 || i.fpi == 0) {
 					throw unsupported("x87 operation on a register that is not there");
 				}
 				std::string st0 = fp.back();
-				std::string& sti = fp[fp.size() - 1 - size_t(i.fpi)];
+				std::string& sti = fp[fp.size() - 1 - static_cast<size_t>(i.fpi)];
 				std::string n = t();
 				switch (i.code) {
 				case op::FADDP:
@@ -1906,10 +1906,10 @@ namespace blitzllvm::tools::recompiler {
 				break;
 			}
 			case op::FXCH: {
-				if (fp.size() < size_t(i.fpi) + 1) {
+				if (fp.size() < static_cast<size_t>(i.fpi) + 1) {
 					throw unsupported("x87 operation on a register that is not there");
 				}
-				std::swap(fp.back(), fp[fp.size() - 1 - size_t(i.fpi)]);
+				std::swap(fp.back(), fp[fp.size() - 1 - static_cast<size_t>(i.fpi)]);
 				break;
 			}
 			case op::FUCOMPP: {
@@ -2171,10 +2171,10 @@ namespace blitzllvm::tools::recompiler {
 				if (covered[s.offset]) {
 					continue;
 				}
-				uint32_t v = uint32_t(image[s.offset]) | (uint32_t(image[s.offset + 1]) << 8) | (uint32_t(image[s.offset + 2]) << 16) | (uint32_t(image[s.offset + 3]) << 24);
-				v = address_of(s, int32_t(v));
+				uint32_t v = static_cast<uint32_t>(image[s.offset]) | (static_cast<uint32_t>(image[s.offset + 1]) << 8) | (static_cast<uint32_t>(image[s.offset + 2]) << 16) | (static_cast<uint32_t>(image[s.offset + 3]) << 24);
+				v = address_of(s, static_cast<int32_t>(v));
 				for (int32_t k = 0; k < 4; k++) {
-					image[s.offset + size_t(k)] = uint8_t(v >> (8 * k));
+					image[s.offset + static_cast<size_t>(k)] = static_cast<uint8_t>(v >> (8 * k));
 				}
 			}
 			std::ostringstream segs;
@@ -2228,7 +2228,7 @@ namespace blitzllvm::tools::recompiler {
 				for (uint8_t c : strings[k]) {
 					char b[8];
 					if (c >= 32 && c < 127 && c != '"' && c != '\\') {
-						o << char(c);
+						o << static_cast<char>(c);
 					} else {
 						std::snprintf(b, sizeof(b), "\\%02X", c);
 						o << b;

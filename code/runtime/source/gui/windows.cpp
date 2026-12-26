@@ -428,7 +428,7 @@ extern "C" {
 				bb_gui_window_set_shape(g->surface, g->shape.x, g->shape.y, g->shape.w, g->shape.h);
 			}
 			if (g->visible && !own) {
-				post_to(event_window_scale, handle, int32_t(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
+				post_to(event_window_scale, handle, static_cast<int32_t>(lroundf(bb_gui_window_display_scale(g->surface) * 100.0f)));
 			}
 			dirty();
 			break;

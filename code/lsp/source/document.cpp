@@ -50,7 +50,7 @@ namespace blitzllvm::tools::lsp {
 		_tokens = tools::tokenize(text);
 		_offsets.clear();
 		_words.clear();
-		_word_of.assign(_tokens.size(), size_t(-1));
+		_word_of.assign(_tokens.size(), static_cast<size_t>(-1));
 		size_t at = 0;
 		for (size_t i = 0; i < _tokens.size(); i++) {
 			_offsets.push_back(at);
@@ -93,14 +93,14 @@ namespace blitzllvm::tools::lsp {
 	position document::to_position(size_t offset) const {
 		offset = std::min(offset, text.size());
 		auto it = std::upper_bound(_starts.begin(), _starts.end(), offset);
-		size_t line = size_t(it - _starts.begin()) - 1;
+		size_t line = static_cast<size_t>(it - _starts.begin()) - 1;
 		uint32_t units = 0;
 		for (size_t at = _starts[line]; at < offset;) {
 			size_t len = document_parsing::sequence_length(static_cast<uint8_t>(text[at]));
 			units += (len == 4) ? 2 : 1;
 			at += len;
 		}
-		return position{uint32_t(line), units};
+		return position{static_cast<uint32_t>(line), units};
 	}
 
 	size_t document::offset_of(uint64_t line, uint64_t column) const {
@@ -108,7 +108,7 @@ namespace blitzllvm::tools::lsp {
 			return 0;
 		if (line > _starts.size())
 			return text.size();
-		size_t at = _starts[line - 1] + (column > 0 ? size_t(column - 1) : 0);
+		size_t at = _starts[line - 1] + (column > 0 ? static_cast<size_t>(column - 1) : 0);
 		size_t end = (line < _starts.size()) ? _starts[line] : text.size();
 		return std::min(at, end);
 	}
@@ -132,7 +132,7 @@ namespace blitzllvm::tools::lsp {
 			if (!_tokens[token].is(tools::kind::space))
 				return token;
 		}
-		return size_t(-1);
+		return static_cast<size_t>(-1);
 	}
 
 	size_t document::next_token(size_t token) const {
@@ -140,7 +140,7 @@ namespace blitzllvm::tools::lsp {
 			if (!_tokens[i].is(tools::kind::space))
 				return i;
 		}
-		return size_t(-1);
+		return static_cast<size_t>(-1);
 	}
 
 	namespace document_parsing {
@@ -160,7 +160,7 @@ namespace blitzllvm::tools::lsp {
 			if (l == "function") {
 				// A line that starts with Function (the word may also be a `Function` field name, which a backslash would precede).
 				size_t p = previous_token(i);
-				if (p != size_t(-1) && _tokens[p].is_symbol("\\"))
+				if (p != static_cast<size_t>(-1) && _tokens[p].is_symbol("\\"))
 					continue;
 				if (inside) {
 					current.end = _offsets[i]; // Not closed: it ends where the next one starts
@@ -170,7 +170,7 @@ namespace blitzllvm::tools::lsp {
 				current.begin = _offsets[i];
 				current.end = text.size();
 				size_t n = next_token(i);
-				current.name = (n != size_t(-1)) ? lower(_tokens[n].text) : std::string();
+				current.name = (n != static_cast<size_t>(-1)) ? lower(_tokens[n].text) : std::string();
 				while (!current.name.empty() && (current.name.back() == '%' || current.name.back() == '#' || current.name.back() == '$'))
 					current.name.pop_back();
 				inside = true;
@@ -178,7 +178,7 @@ namespace blitzllvm::tools::lsp {
 				bool closes = (l == "endfunction");
 				if (l == "end") {
 					size_t n = next_token(i);
-					closes = (n != size_t(-1)) && document_parsing::is_word(_tokens[n], "function");
+					closes = (n != static_cast<size_t>(-1)) && document_parsing::is_word(_tokens[n], "function");
 				}
 				if (closes) {
 					current.end = _offsets[i] + _tokens[i].text.size();
@@ -219,7 +219,7 @@ namespace blitzllvm::tools::lsp {
 			if (filter && w.name != *filter)
 				continue;
 			size_t p = previous_token(w.token);
-			if (p == size_t(-1))
+			if (p == static_cast<size_t>(-1))
 				continue;
 			auto const & before = _tokens[p];
 			declaration d;
@@ -254,14 +254,14 @@ namespace blitzllvm::tools::lsp {
 			} else if (before.is_symbol(".")) {
 				// A label is `.name` at the start of a line.
 				size_t pp = previous_token(p);
-				bool start = (pp == size_t(-1)) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator);
+				bool start = (pp == static_cast<size_t>(-1)) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator);
 				if (start)
 					d.what = declaration::kind::label;
 			} else if (before.is(tools::kind::separator) || before.is_symbol(",")) {
 				// `Local a, b`, `Global x, y`, `Const a = 1, b = 2`: walk back over the list to the keyword on the same statement.
 				size_t i = p;
 				int32_t depth = 0;
-				while (i != size_t(-1)) {
+				while (i != static_cast<size_t>(-1)) {
 					auto const & t = _tokens[i];
 					if (t.is(tools::kind::newline))
 						break;
@@ -299,7 +299,7 @@ namespace blitzllvm::tools::lsp {
 			if (!document_parsing::is_word(_tokens[i], "function"))
 				continue;
 			size_t p = previous_token(i);
-			if (p != size_t(-1) && _tokens[p].is_symbol("\\"))
+			if (p != static_cast<size_t>(-1) && _tokens[p].is_symbol("\\"))
 				continue;
 			size_t open = i;
 			while (open < _tokens.size() && !_tokens[open].is_symbol("(") && !_tokens[open].is(tools::kind::newline))
@@ -316,7 +316,7 @@ namespace blitzllvm::tools::lsp {
 				bool name_position = (pk == open) || _tokens[pk].is_symbol(",");
 				if (!name_position)
 					continue;
-				if (_word_of[k] != size_t(-1)) {
+				if (_word_of[k] != static_cast<size_t>(-1)) {
 					auto const & w = _words[_word_of[k]];
 					if (!filter || w.name == *filter) {
 						declaration d;
@@ -356,9 +356,9 @@ namespace blitzllvm::tools::lsp {
 		const std::string name = at->name;
 		size_t p = previous_token(at->token);
 		size_t n = next_token(at->token);
-		bool after_backslash = (p != size_t(-1)) && _tokens[p].is_symbol("\\");
-		bool after_dot = (p != size_t(-1)) && _tokens[p].is_symbol(".");
-		bool called = (n != size_t(-1)) && _tokens[n].is_symbol("(");
+		bool after_backslash = (p != static_cast<size_t>(-1)) && _tokens[p].is_symbol("\\");
+		bool after_dot = (p != static_cast<size_t>(-1)) && _tokens[p].is_symbol(".");
+		bool called = (n != static_cast<size_t>(-1)) && _tokens[n].is_symbol("(");
 		auto decls = declarations_of(name);
 
 		auto has = [&](declaration::kind k) {
@@ -368,7 +368,7 @@ namespace blitzllvm::tools::lsp {
 		};
 		auto previous_is = [&](size_t token, std::initializer_list<const char*> keywords) {
 			size_t q = previous_token(token);
-			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word))
+			if (q == static_cast<size_t>(-1) || !_tokens[q].is(tools::kind::word))
 				return false;
 			auto l = lower(_tokens[q].text);
 			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
@@ -381,8 +381,8 @@ namespace blitzllvm::tools::lsp {
 			role = what::field;
 		} else if (previous_is(at->token, {"type", "new", "each", "first", "last"}) || (after_dot && !called)) {
 			// `Type Name`, `New Name`, `Each Name`, and `x.Name`; but `.name` at the start of a line is a label.
-			size_t pp = (p != size_t(-1)) ? previous_token(p) : size_t(-1);
-			bool label = after_dot && (pp == size_t(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
+			size_t pp = (p != static_cast<size_t>(-1)) ? previous_token(p) : static_cast<size_t>(-1);
+			bool label = after_dot && (pp == static_cast<size_t>(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
 			role = label ? what::label : what::type;
 		} else if (previous_is(at->token, {"function"}) || (called && (has(declaration::kind::function) || (function_known && !has(declaration::kind::dim))))) {
 			role = what::function;
@@ -443,7 +443,7 @@ namespace blitzllvm::tools::lsp {
 		};
 		auto previous_is = [&](size_t token, std::initializer_list<const char*> keywords) {
 			size_t q = previous_token(token);
-			if (q == size_t(-1) || !_tokens[q].is(tools::kind::word))
+			if (q == static_cast<size_t>(-1) || !_tokens[q].is(tools::kind::word))
 				return false;
 			auto l = lower(_tokens[q].text);
 			return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
@@ -456,17 +456,17 @@ namespace blitzllvm::tools::lsp {
 				continue;
 			size_t wp = previous_token(w.token);
 			size_t wn = next_token(w.token);
-			bool w_backslash = (wp != size_t(-1)) && _tokens[wp].is_symbol("\\");
-			bool w_dot = (wp != size_t(-1)) && _tokens[wp].is_symbol(".");
-			bool w_called = (wn != size_t(-1)) && _tokens[wn].is_symbol("(");
+			bool w_backslash = (wp != static_cast<size_t>(-1)) && _tokens[wp].is_symbol("\\");
+			bool w_dot = (wp != static_cast<size_t>(-1)) && _tokens[wp].is_symbol(".");
+			bool w_called = (wn != static_cast<size_t>(-1)) && _tokens[wn].is_symbol("(");
 			bool match = false;
 			switch (role) {
 			case what::field:
 				match = w_backslash || previous_is(w.token, {"field"});
 				break;
 			case what::type: {
-				size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
-				bool label = w_dot && (wpp == size_t(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
+				size_t wpp = (wp != static_cast<size_t>(-1)) ? previous_token(wp) : static_cast<size_t>(-1);
+				bool label = w_dot && (wpp == static_cast<size_t>(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
 				match = previous_is(w.token, {"type", "new", "each", "first", "last"}) || (w_dot && !label);
 				break;
 			}
@@ -475,8 +475,8 @@ namespace blitzllvm::tools::lsp {
 				match = previous_is(w.token, {"function"}) || (!w_backslash && !w_dot && !previous_is(w.token, {"type", "new", "each", "first", "last", "field", "goto", "gosub", "restore"}));
 				break;
 			case what::label: {
-				size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
-				bool decl = w_dot && (wpp == size_t(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
+				size_t wpp = (wp != static_cast<size_t>(-1)) ? previous_token(wp) : static_cast<size_t>(-1);
+				bool decl = w_dot && (wpp == static_cast<size_t>(-1) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator));
 				match = decl || previous_is(w.token, {"goto", "gosub", "restore"});
 				break;
 			}
@@ -486,8 +486,8 @@ namespace blitzllvm::tools::lsp {
 				if (previous_is(w.token, {"function", "type", "field", "new", "each", "first", "last", "goto", "gosub", "restore"}))
 					break;
 				if (w_dot) {
-					size_t wpp = (wp != size_t(-1)) ? previous_token(wp) : size_t(-1);
-					bool label = (wpp == size_t(-1)) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator);
+					size_t wpp = (wp != static_cast<size_t>(-1)) ? previous_token(wp) : static_cast<size_t>(-1);
+					bool label = (wpp == static_cast<size_t>(-1)) || _tokens[wpp].is(tools::kind::newline) || _tokens[wpp].is(tools::kind::separator);
 					if (!label)
 						break; // `x.TypeName`
 					break;
@@ -495,7 +495,7 @@ namespace blitzllvm::tools::lsp {
 				if (w_called && !has(declaration::kind::dim) && has(declaration::kind::function))
 					break;
 				// A type after a colon (x:Name) is a type name, not a variable.
-				if (wp != size_t(-1) && _tokens[wp].is(tools::kind::separator) && _tokens[wp].text == ":") {
+				if (wp != static_cast<size_t>(-1) && _tokens[wp].is(tools::kind::separator) && _tokens[wp].text == ":") {
 					size_t adjacent_before = w.begin;
 					if (adjacent_before > 0 && text[adjacent_before - 1] == ':' && adjacent_before > 1 && !std::isspace(static_cast<uint8_t>(text[adjacent_before - 2])))
 						break;
@@ -544,11 +544,11 @@ namespace blitzllvm::tools::lsp {
 			};
 			size_t p = previous_token(w.token);
 			size_t n = next_token(w.token);
-			bool after_backslash = (p != size_t(-1)) && _tokens[p].is_symbol("\\");
-			bool after_dot = (p != size_t(-1)) && _tokens[p].is_symbol(".");
-			bool called = (n != size_t(-1)) && _tokens[n].is_symbol("(");
+			bool after_backslash = (p != static_cast<size_t>(-1)) && _tokens[p].is_symbol("\\");
+			bool after_dot = (p != static_cast<size_t>(-1)) && _tokens[p].is_symbol(".");
+			bool called = (n != static_cast<size_t>(-1)) && _tokens[n].is_symbol("(");
 			auto previous_is = [&](std::initializer_list<const char*> keywords) {
-				if (p == size_t(-1) || !_tokens[p].is(tools::kind::word))
+				if (p == static_cast<size_t>(-1) || !_tokens[p].is(tools::kind::word))
 					return false;
 				auto l = lower(_tokens[p].text);
 				return std::any_of(keywords.begin(), keywords.end(), [&](const char* k) {
@@ -571,8 +571,8 @@ namespace blitzllvm::tools::lsp {
 			if (after_backslash || previous_is({"field"})) {
 				r.type = semantic_type::property;
 			} else if (previous_is({"type", "new", "each", "first", "last"}) || (after_dot && !called)) {
-				size_t pp = (p != size_t(-1)) ? previous_token(p) : size_t(-1);
-				bool label = after_dot && (pp == size_t(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
+				size_t pp = (p != static_cast<size_t>(-1)) ? previous_token(p) : static_cast<size_t>(-1);
+				bool label = after_dot && (pp == static_cast<size_t>(-1) || _tokens[pp].is(tools::kind::newline) || _tokens[pp].is(tools::kind::separator));
 				r.type = label ? semantic_type::label : semantic_type::type;
 				// `.Type` after a name and `Local x.Type`: the dot is part of the declaration
 			} else if (previous_is({"function"}) || (called && (has(declaration::kind::function) || (outside_function && !has(declaration::kind::dim))))) {
@@ -653,7 +653,7 @@ namespace blitzllvm::tools::lsp {
 			if (!document_parsing::is_word(_tokens[i], "include"))
 				continue;
 			size_t n = next_token(i);
-			if (n == size_t(-1) || !_tokens[n].is(tools::kind::string))
+			if (n == static_cast<size_t>(-1) || !_tokens[n].is(tools::kind::string))
 				continue;
 			std::string const & t = _tokens[n].text;
 			size_t open = (!t.empty() && t.front() == '"') ? 1 : 0;

@@ -47,15 +47,15 @@ namespace blitzllvm::runtime::scene {
 		for (uint32_t i = 0; i < surface_table.size; i++) {
 			if (!surface_table[i]) {
 				surface_table[i] = s;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		surface_table.push(s);
-		return int32_t(surface_table.size);
+		return static_cast<int32_t>(surface_table.size);
 	}
 
 	surface* surface_of(int32_t handle) {
-		return surface_table[uint32_t(handle) - 1];
+		return surface_table[static_cast<uint32_t>(handle) - 1];
 	}
 
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v) {
@@ -126,8 +126,8 @@ namespace blitzllvm::runtime::scene {
 				int32_t c = corners[k + j];
 				add_vertex(s, (c & 1) ? 1.0f : -1.0f, (c & 2) ? 1.0f : -1.0f, (c & 4) ? 1.0f : -1.0f, n[0], n[1], n[2], uvs[j][0], uvs[j][1]);
 			}
-			add_triangle(s, uint32_t(k), uint32_t(k + 1), uint32_t(k + 2));
-			add_triangle(s, uint32_t(k), uint32_t(k + 2), uint32_t(k + 3));
+			add_triangle(s, static_cast<uint32_t>(k), static_cast<uint32_t>(k + 1), static_cast<uint32_t>(k + 2));
+			add_triangle(s, static_cast<uint32_t>(k), static_cast<uint32_t>(k + 2), static_cast<uint32_t>(k + 3));
 		}
 	}
 
@@ -137,29 +137,29 @@ namespace blitzllvm::runtime::scene {
 		int32_t lon = segments * 2;
 		int32_t lat = segments;
 		for (int32_t i = 0; i < lon; i++) {
-			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(lon), 0);
+			add_vertex(s, 0, 1, 0, 0, 1, 0, (static_cast<float>(i) + 0.5f) / static_cast<float>(lon), 0);
 		}
 		for (int32_t j = 1; j < lat; j++) {
-			float phi = pi * float(j) / float(lat);
+			float phi = pi * static_cast<float>(j) / static_cast<float>(lat);
 			for (int32_t i = 0; i <= lon; i++) {
-				float theta = 2 * pi * float(i % lon) / float(lon);
+				float theta = 2 * pi * static_cast<float>(i % lon) / static_cast<float>(lon);
 				float x = -sinf(phi) * sinf(theta);
 				float y = cosf(phi);
 				float z = sinf(phi) * cosf(theta);
-				add_vertex(s, x, y, z, x, y, z, float(i) / float(lon), float(j) / float(lat));
+				add_vertex(s, x, y, z, x, y, z, static_cast<float>(i) / static_cast<float>(lon), static_cast<float>(j) / static_cast<float>(lat));
 			}
 		}
 		for (int32_t i = 0; i < lon; i++) {
-			add_vertex(s, 0, -1, 0, 0, -1, 0, (float(i) + 0.5f) / float(lon), 1);
+			add_vertex(s, 0, -1, 0, 0, -1, 0, (static_cast<float>(i) + 0.5f) / static_cast<float>(lon), 1);
 		}
-		uint32_t ring = uint32_t(lon + 1);
+		uint32_t ring = static_cast<uint32_t>(lon + 1);
 		// The first ring is lon vertices in, the rings that follow are lon + 1 apart.
 		for (int32_t i = 0; i < lon; i++) {
-			add_triangle(s, uint32_t(i), uint32_t(i) + ring, uint32_t(i) + ring - 1);
+			add_triangle(s, static_cast<uint32_t>(i), static_cast<uint32_t>(i) + ring, static_cast<uint32_t>(i) + ring - 1);
 		}
 		for (int32_t j = 1; j < lat - 1; j++) {
 			for (int32_t i = 0; i < lon; i++) {
-				uint32_t a = uint32_t(j) * ring + uint32_t(i) - 1;
+				uint32_t a = static_cast<uint32_t>(j) * ring + static_cast<uint32_t>(i) - 1;
 				uint32_t b = a + 1;
 				uint32_t c = b + ring;
 				uint32_t d = c - 1;
@@ -168,7 +168,7 @@ namespace blitzllvm::runtime::scene {
 			}
 		}
 		for (int32_t i = 0; i < lon; i++) {
-			uint32_t a = uint32_t(lat - 1) * ring + uint32_t(i) - 1;
+			uint32_t a = static_cast<uint32_t>(lat - 1) * ring + static_cast<uint32_t>(i) - 1;
 			uint32_t b = a + 1;
 			add_triangle(s, a, b, b + ring - 1);
 		}
@@ -179,15 +179,15 @@ namespace blitzllvm::runtime::scene {
 	static void make_cylinder(int32_t mesh, int32_t segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
 		for (int32_t i = 0; i <= segments; i++) {
-			float theta = 2 * pi * float(i % segments) / float(segments);
+			float theta = 2 * pi * static_cast<float>(i % segments) / static_cast<float>(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
-			float u = float(i) / float(segments);
+			float u = static_cast<float>(i) / static_cast<float>(segments);
 			add_vertex(s, x, 1, z, x, 0, z, u, 0);
 			add_vertex(s, x, -1, z, x, 0, z, u, 1);
 		}
 		for (int32_t i = 0; i < segments; i++) {
-			uint32_t t0 = uint32_t(i * 2);
+			uint32_t t0 = static_cast<uint32_t>(i * 2);
 			add_triangle(s, t0, t0 + 2, t0 + 3);
 			add_triangle(s, t0, t0 + 3, t0 + 1);
 		}
@@ -196,44 +196,44 @@ namespace blitzllvm::runtime::scene {
 		}
 		s = surface_of(new_surface(mesh));
 		for (int32_t i = 0; i < segments; i++) {
-			float theta = 2 * pi * float(i) / float(segments);
+			float theta = 2 * pi * static_cast<float>(i) / static_cast<float>(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
 			add_vertex(s, x, 1, z, 0, 1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 			add_vertex(s, x, -1, z, 0, -1, 0, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
 		for (int32_t i = 2; i < segments; i++) {
-			add_triangle(s, 0, uint32_t(i * 2), uint32_t((i - 1) * 2));
-			add_triangle(s, 1, uint32_t((i - 1) * 2 + 1), uint32_t(i * 2 + 1));
+			add_triangle(s, 0, static_cast<uint32_t>(i * 2), static_cast<uint32_t>((i - 1) * 2));
+			add_triangle(s, 1, static_cast<uint32_t>((i - 1) * 2 + 1), static_cast<uint32_t>(i * 2 + 1));
 		}
 	}
 
 	static void make_cone(int32_t mesh, int32_t segments, bool solid) {
 		surface* s = surface_of(new_surface(mesh));
 		for (int32_t i = 0; i < segments; i++) {
-			add_vertex(s, 0, 1, 0, 0, 1, 0, (float(i) + 0.5f) / float(segments), 0);
+			add_vertex(s, 0, 1, 0, 0, 1, 0, (static_cast<float>(i) + 0.5f) / static_cast<float>(segments), 0);
 		}
 		for (int32_t i = 0; i <= segments; i++) {
-			float theta = 2 * pi * float(i % segments) / float(segments);
+			float theta = 2 * pi * static_cast<float>(i % segments) / static_cast<float>(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
-			add_vertex(s, x, -1, z, x, 0, z, float(i) / float(segments), 1);
+			add_vertex(s, x, -1, z, x, 0, z, static_cast<float>(i) / static_cast<float>(segments), 1);
 		}
 		for (int32_t i = 0; i < segments; i++) {
-			add_triangle(s, uint32_t(i), uint32_t(i + segments + 1), uint32_t(i + segments));
+			add_triangle(s, static_cast<uint32_t>(i), static_cast<uint32_t>(i + segments + 1), static_cast<uint32_t>(i + segments));
 		}
 		if (!solid) {
 			return;
 		}
 		s = surface_of(new_surface(mesh));
 		for (int32_t i = 0; i < segments; i++) {
-			float theta = 2 * pi * float(i) / float(segments);
+			float theta = 2 * pi * static_cast<float>(i) / static_cast<float>(segments);
 			float x = -sinf(theta);
 			float z = cosf(theta);
 			add_vertex(s, x, -1, z, x, 0, z, x * 0.5f + 0.5f, z * 0.5f + 0.5f);
 		}
 		for (int32_t i = 2; i < segments; i++) {
-			add_triangle(s, 0, uint32_t(i - 1), uint32_t(i));
+			add_triangle(s, 0, static_cast<uint32_t>(i - 1), static_cast<uint32_t>(i));
 		}
 	}
 
@@ -283,7 +283,7 @@ namespace blitzllvm::runtime::scene {
 			}
 			group[keys[i].index] = groups;
 		}
-		std::vector<float> sums(count ? size_t(groups + 1) * 3 : 0, 0.0f);
+		std::vector<float> sums(count ? static_cast<size_t>(groups + 1) * 3 : 0, 0.0f);
 		std::vector<char> hit(count ? groups + 1 : 0, 0);
 		smooth_normals_job job = {};
 		job.vertices = vertices.data;
@@ -308,13 +308,13 @@ namespace blitzllvm::runtime::scene {
 
 	static vertex3d& vertex_of(int32_t handle, int32_t index, const char* what) {
 		surface* s = need_surface(handle, what);
-		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
+		if ((index < 0) || (static_cast<uint32_t>(index) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
 			exit(1);
 		}
 		s->dirty = true;
 		blitzllvm::runtime::surface_vertices_changed(*s);
-		return s->vertices[uint32_t(index)];
+		return s->vertices[static_cast<uint32_t>(index)];
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
@@ -331,10 +331,10 @@ namespace blitzllvm::runtime::scene {
 
 	static vertex3d const & read_vertex(int32_t handle, int32_t index, const char* what) {
 		surface* s = need_surface(handle, what);
-		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
+		if ((index < 0) || (static_cast<uint32_t>(index) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
 		}
-		return s->vertices[uint32_t(index)];
+		return s->vertices[static_cast<uint32_t>(index)];
 	}
 
 	static void check_set(int32_t set) {
@@ -578,7 +578,7 @@ extern "C" {
 	constexpr uint32_t original_max_vertices = 65535;
 
 	static void need_original_room(surface const & s, uint32_t more, const char* message) {
-		if (BB_COMPATIBILITY && (uint64_t(s.vertices.size) + more > original_max_vertices)) {
+		if (BB_COMPATIBILITY && (static_cast<uint64_t>(s.vertices.size) + more > original_max_vertices)) {
 			bb_runtime_error(message);
 		}
 	}
@@ -587,13 +587,13 @@ extern "C" {
 		(void)w;
 		surface* s = need_surface(handle, "AddVertex");
 		need_original_room(*s, 1, "AddVertex: a surface holds at most 65535 vertices in compatibility mode, like in the original.");
-		return int32_t(add_vertex(s, x, y, z, 0, 0, 0, u, v));
+		return static_cast<int32_t>(add_vertex(s, x, y, z, 0, 0, 0, u, v));
 	}
 
 	int32_t bb_add_triangle(int32_t handle, int32_t a, int32_t b, int32_t c) {
 		surface* s = need_surface(handle, "AddTriangle");
 		uint32_t n = s->vertices.size;
-		if ((a < 0) || (b < 0) || (c < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n) || (uint32_t(c) >= n)) {
+		if ((a < 0) || (b < 0) || (c < 0) || (static_cast<uint32_t>(a) >= n) || (static_cast<uint32_t>(b) >= n) || (static_cast<uint32_t>(c) >= n)) {
 			bb_runtime_error("AddTriangle: vertex index out of range.");
 			exit(1);
 		}
@@ -601,12 +601,12 @@ extern "C" {
 			bb_runtime_error("AddTriangle: the surface has lines (AddLine); a surface holds triangles or lines, not both. ClearSurface its lines first, or use another surface.");
 		}
 		s->lines = false;
-		s->indices.push(uint32_t(a));
-		s->indices.push(uint32_t(b));
-		s->indices.push(uint32_t(c));
+		s->indices.push(static_cast<uint32_t>(a));
+		s->indices.push(static_cast<uint32_t>(b));
+		s->indices.push(static_cast<uint32_t>(c));
 		s->dirty = true;
 		blitzllvm::runtime::surface_changed(*s);
-		return int32_t(s->indices.size / 3) - 1;
+		return static_cast<int32_t>(s->indices.size / 3) - 1;
 	}
 
 	// AddLine surface, v0, v1: a line between two vertices of the surface, like AddTriangle. The first AddLine or AddTriangle decides what the
@@ -614,18 +614,18 @@ extern "C" {
 	int32_t bb_add_line(int32_t handle, int32_t a, int32_t b) {
 		surface* s = need_surface(handle, "AddLine");
 		uint32_t n = s->vertices.size;
-		if ((a < 0) || (b < 0) || (uint32_t(a) >= n) || (uint32_t(b) >= n)) {
+		if ((a < 0) || (b < 0) || (static_cast<uint32_t>(a) >= n) || (static_cast<uint32_t>(b) >= n)) {
 			bb_runtime_error("AddLine: vertex index out of range.");
 		}
 		if (!s->lines && s->indices.size) {
 			bb_runtime_error("AddLine: the surface has triangles; a surface holds triangles or lines, not both. Use another surface for the lines.");
 		}
 		s->lines = true;
-		s->indices.push(uint32_t(a));
-		s->indices.push(uint32_t(b));
+		s->indices.push(static_cast<uint32_t>(a));
+		s->indices.push(static_cast<uint32_t>(b));
 		s->dirty = true;
 		blitzllvm::runtime::surface_changed(*s);
-		return int32_t(s->indices.size / 2) - 1;
+		return static_cast<int32_t>(s->indices.size / 2) - 1;
 	}
 
 	void bb_vertex_color(int32_t handle, int32_t index, float r, float g, float b, float a) {
@@ -645,8 +645,8 @@ extern "C" {
 		surface& s = *need_surface(handle, "VertexTexCoords");
 		if (set == 1) {
 			second_make(s); // Only now does the surface need a second set of its own.
-			s.second[uint32_t(index)].u = u;
-			s.second[uint32_t(index)].v = v;
+			s.second[static_cast<uint32_t>(index)].u = u;
+			s.second[static_cast<uint32_t>(index)].v = v;
 		} else {
 			if (!s.has_second && ((vert.u != u) || (vert.v != v))) {
 				second_make(s); // The second set keeps what the first was.
@@ -709,30 +709,30 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////
 	BB_ENTITY_COMMAND_TYPE(int32_t, bb_count_surfaces, "CountSurfaces", MESH, (), ()) {
 		const int32_t mesh = handle;
-		return int32_t(e->surfaces.size);
+		return static_cast<int32_t>(e->surfaces.size);
 	}
 
 	// Surfaces are counted from 1 here, as they are in Blitz.
 	BB_ENTITY_COMMAND_TYPE(int32_t, bb_get_surface, "GetSurface", MESH, (int32_t index), (index)) {
 		const int32_t mesh = handle;
-		if ((index < 1) || (uint32_t(index) > e->surfaces.size)) {
+		if ((index < 1) || (static_cast<uint32_t>(index) > e->surfaces.size)) {
 			bb_runtime_error("GetSurface: the mesh does not have that surface.");
 		}
-		return surface_handle(e->surfaces[uint32_t(index) - 1]);
+		return surface_handle(e->surfaces[static_cast<uint32_t>(index) - 1]);
 	}
 
 	int32_t bb_count_vertices(int32_t surface) {
-		return int32_t(need_surface(surface, "CountVertices")->vertices.size);
+		return static_cast<int32_t>(need_surface(surface, "CountVertices")->vertices.size);
 	}
 
 	int32_t bb_count_triangles(int32_t surface) {
 		blitzllvm::runtime::surface const * s = need_surface(surface, "CountTriangles");
-		return s->lines ? 0 : int32_t(s->indices.size / 3);
+		return s->lines ? 0 : static_cast<int32_t>(s->indices.size / 3);
 	}
 
 	int32_t bb_count_lines(int32_t surface) {
 		blitzllvm::runtime::surface const * s = need_surface(surface, "CountLines");
-		return s->lines ? int32_t(s->indices.size / 2) : 0;
+		return s->lines ? static_cast<int32_t>(s->indices.size / 2) : 0;
 	}
 
 	float bb_vertex_x(int32_t surface, int32_t index) {
@@ -768,25 +768,25 @@ extern "C" {
 	float bb_vertex_u(int32_t surface, int32_t index, int32_t set) {
 		vertex3d const & v = read_vertex(surface, index, "VertexU");
 		check_set(set);
-		return set == 1 ? second_of(*need_surface(surface, "VertexU"), uint32_t(index)).u : v.u;
+		return set == 1 ? second_of(*need_surface(surface, "VertexU"), static_cast<uint32_t>(index)).u : v.u;
 	}
 
 	float bb_vertex_v(int32_t surface, int32_t index, int32_t set) {
 		vertex3d const & v = read_vertex(surface, index, "VertexV");
 		check_set(set);
-		return set == 1 ? second_of(*need_surface(surface, "VertexV"), uint32_t(index)).v : v.v;
+		return set == 1 ? second_of(*need_surface(surface, "VertexV"), static_cast<uint32_t>(index)).v : v.v;
 	}
 
 	float bb_vertex_red(int32_t surface, int32_t index) {
-		return float(read_vertex(surface, index, "VertexRed").color_255(0));
+		return static_cast<float>(read_vertex(surface, index, "VertexRed").color_255(0));
 	}
 
 	float bb_vertex_green(int32_t surface, int32_t index) {
-		return float(read_vertex(surface, index, "VertexGreen").color_255(1));
+		return static_cast<float>(read_vertex(surface, index, "VertexGreen").color_255(1));
 	}
 
 	float bb_vertex_blue(int32_t surface, int32_t index) {
-		return float(read_vertex(surface, index, "VertexBlue").color_255(2));
+		return static_cast<float>(read_vertex(surface, index, "VertexBlue").color_255(2));
 	}
 
 	float bb_vertex_alpha(int32_t surface, int32_t index) {
@@ -796,19 +796,19 @@ extern "C" {
 	// The vertex at a corner (0, 1 or 2) of a triangle.
 	int32_t bb_triangle_vertex(int32_t handle, int32_t triangle, int32_t corner) {
 		surface* s = need_surface(handle, "TriangleVertex");
-		if (s->lines || (triangle < 0) || (uint32_t(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
+		if (s->lines || (triangle < 0) || (static_cast<uint32_t>(triangle) * 3 + 2 >= s->indices.size) || (corner < 0) || (corner > 2)) {
 			bb_runtime_error("TriangleVertex: there is no such triangle or corner.");
 		}
-		return int32_t(s->indices[uint32_t(triangle) * 3 + uint32_t(corner)]);
+		return static_cast<int32_t>(s->indices[static_cast<uint32_t>(triangle) * 3 + static_cast<uint32_t>(corner)]);
 	}
 
 	// The vertex at an end (0 or 1) of a line.
 	int32_t bb_line_vertex(int32_t handle, int32_t line, int32_t corner) {
 		surface* s = need_surface(handle, "LineVertex");
-		if (!s->lines || (line < 0) || (uint32_t(line) * 2 + 1 >= s->indices.size) || (corner < 0) || (corner > 1)) {
+		if (!s->lines || (line < 0) || (static_cast<uint32_t>(line) * 2 + 1 >= s->indices.size) || (corner < 0) || (corner > 1)) {
 			bb_runtime_error("LineVertex: there is no such line or end.");
 		}
-		return int32_t(s->indices[uint32_t(line) * 2 + uint32_t(corner)]);
+		return static_cast<int32_t>(s->indices[static_cast<uint32_t>(line) * 2 + static_cast<uint32_t>(corner)]);
 	}
 
 	BB_ENTITY_COMMAND_TYPE(float, bb_mesh_width, "MeshWidth", MESH, (), ()) {
@@ -958,10 +958,10 @@ extern "C" {
 
 	void bb_vertex_coords(int32_t handle, int32_t index, float x, float y, float z) {
 		surface* s = need_surface(handle, "VertexCoords");
-		if ((index < 0) || (uint32_t(index) >= s->vertices.size)) {
+		if ((index < 0) || (static_cast<uint32_t>(index) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");
 		}
-		vertex3d& v = s->vertices[uint32_t(index)];
+		vertex3d& v = s->vertices[static_cast<uint32_t>(index)];
 		v.x = x;
 		v.y = y;
 		v.z = z;

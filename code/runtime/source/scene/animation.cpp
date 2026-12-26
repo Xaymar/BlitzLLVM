@@ -176,11 +176,11 @@ namespace blitzllvm::runtime {
 		}
 		// The first key that is not before the frame, like the other keys (find_keys): where two sequences meet, the frame belongs to
 		// the one before.
-		size_t high = size_t(std::lower_bound(keys.begin(), keys.end(), frame,
-											  [](key1 const & k, float f) {
-												  return k.frame < f;
-											  })
-							 - keys.begin());
+		size_t high = static_cast<size_t>(std::lower_bound(keys.begin(), keys.end(), frame,
+														   [](key1 const & k, float f) {
+															   return k.frame < f;
+														   })
+										  - keys.begin());
 		key1 const & a = keys[high - 1];
 		key1 const & b = keys[high];
 		float span = b.frame - a.frame;
@@ -253,7 +253,7 @@ namespace blitzllvm::runtime {
 	}
 
 	void pose_link_sync(int32_t handle, entity& e) {
-		uint32_t index = uint32_t(handle) - 1;
+		uint32_t index = static_cast<uint32_t>(handle) - 1;
 		if ((index >= pose_links.size) || !pose_links[index].anim) {
 			e.pose_linked = false;
 			return;
@@ -268,7 +268,7 @@ namespace blitzllvm::runtime {
 	}
 
 	void pose_link_drop(int32_t handle) {
-		uint32_t index = uint32_t(handle) - 1;
+		uint32_t index = static_cast<uint32_t>(handle) - 1;
 		if (index < pose_links.size) {
 			pose_links[index] = pose_link();
 		}
@@ -277,13 +277,13 @@ namespace blitzllvm::runtime {
 
 	// Whether an entity is linked to this node of this animation.
 	static bool linked_to(animation const & a, uint32_t node, int32_t handle) {
-		uint32_t index = uint32_t(handle) - 1;
+		uint32_t index = static_cast<uint32_t>(handle) - 1;
 		return (index < pose_links.size) && (pose_links[index].anim == &a) && (pose_links[index].node == node);
 	}
 
 	// Makes an entity a lazy node: from now on it gets the pose of the node when it is read.
 	static void link_node(animation& a, uint32_t node, int32_t handle, entity& e) {
-		uint32_t index = uint32_t(handle) - 1;
+		uint32_t index = static_cast<uint32_t>(handle) - 1;
 		while (pose_links.size <= index) {
 			pose_links.push(pose_link());
 		}
@@ -294,7 +294,7 @@ namespace blitzllvm::runtime {
 	// Writes the last pose into an entity that stops being a lazy node, so it is where the animation put it.
 	static void unlink_node(int32_t handle, entity& e) {
 		pose_link_sync(handle, e);
-		pose_links[uint32_t(handle) - 1] = pose_link();
+		pose_links[static_cast<uint32_t>(handle) - 1] = pose_link();
 		e.pose_linked = false;
 	}
 
@@ -623,8 +623,8 @@ namespace blitzllvm::runtime::anim {
 				continue;
 			}
 			for (uint32_t w = sk.start[v]; w < sk.start[v + 1]; w++) {
-				if (uint32_t(sk.bone[w]) + 1 < matrices) {
-					add(uint32_t(sk.bone[w]) + 1, p);
+				if (static_cast<uint32_t>(sk.bone[w]) + 1 < matrices) {
+					add(static_cast<uint32_t>(sk.bone[w]) + 1, p);
 				}
 			}
 			lo = total < lo ? total : lo;
@@ -717,7 +717,7 @@ namespace blitzllvm::runtime::anim {
 		}
 		a.pose.reserve(count);
 		a.pose.size = count;
-		matrix4x4* models = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+		matrix4x4* models = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
 		bool any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
@@ -765,7 +765,7 @@ namespace blitzllvm::runtime::anim {
 
 		if (any_bones) {
 			// Bone matrices: from the bind pose to now.
-			matrix4x4* skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+			matrix4x4* skin = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
 			matrix4x4* local_skin = nullptr; // Made for the first mesh that is skinned.
 			for (uint32_t i = 0; i < count; i++) {
 				skin[i] = models[i] * a.nodes[i]->inverse_bind;
@@ -780,7 +780,7 @@ namespace blitzllvm::runtime::anim {
 				// The bones of this mesh, from the bind pose straight into the space of the mesh: one matrix per bone instead of
 				// a second pair of transforms per vertex.
 				if (!local_skin) {
-					local_skin = static_cast<matrix4x4*>(bb_malloc(size_t(count) * sizeof(matrix4x4)));
+					local_skin = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
 				}
 				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
@@ -810,7 +810,7 @@ namespace blitzllvm::runtime::anim {
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;
 					sk->palette[0] = pose_inverse;
-					memcpy(sk->palette.data + 1, local_skin, size_t(count) * sizeof(matrix4x4));
+					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(matrix4x4));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version, n.handle);
 					if (skin_draw_box(*sk, surf->pose_box)) {
@@ -902,7 +902,7 @@ extern "C" {
 			if (a.mode == 0) {
 				continue;
 			}
-			seq_range range = a.sequences[uint32_t(a.sequence)];
+			seq_range range = a.sequences[static_cast<uint32_t>(a.sequence)];
 			float length = range.last - range.first;
 			a.time += a.direction * a.speed * world_speed;
 
@@ -975,7 +975,7 @@ extern "C" {
 		if (a.nodes.size == 0) {
 			return;
 		}
-		if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
+		if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
 			fail("Animate: that animation sequence does not exist.");
 		}
 		if ((mode < 0) || (mode > 3)) {
@@ -986,7 +986,7 @@ extern "C" {
 		a.speed = speed;
 		a.sequence = sequence;
 		if (restart && (mode != 0)) {
-			seq_range r = a.sequences[uint32_t(sequence)];
+			seq_range r = a.sequences[static_cast<uint32_t>(sequence)];
 			a.direction = 1;
 			// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
 			// new animation waits at its first frame.
@@ -1024,7 +1024,7 @@ extern "C" {
 		if (a.nodes.size == 0) {
 			return -1;
 		}
-		seq_range r = a.sequences[uint32_t(a.sequence)];
+		seq_range r = a.sequences[static_cast<uint32_t>(a.sequence)];
 		return r.last - r.first;
 	}
 
@@ -1033,7 +1033,7 @@ extern "C" {
 		if (a.nodes.size == 0) {
 			return -1;
 		}
-		return a.time - a.sequences[uint32_t(a.sequence)].first;
+		return a.time - a.sequences[static_cast<uint32_t>(a.sequence)].first;
 	}
 
 	// Shows the model as it is at a time of a sequence, without playing it.
@@ -1043,11 +1043,11 @@ extern "C" {
 		if (a.nodes.size == 0) {
 			return;
 		}
-		if ((sequence < 0) || (uint32_t(sequence) >= a.sequences.size)) {
+		if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
 			fail("SetAnimTime: that animation sequence does not exist.");
 		}
 		a.sequence = sequence;
-		a.time = a.sequences[uint32_t(sequence)].first + time;
+		a.time = a.sequences[static_cast<uint32_t>(sequence)].first + time;
 		a.trans_length = 0; // Showing a time directly ends a change in progress.
 		apply_pose(a, a.time);
 	}
@@ -1058,24 +1058,24 @@ extern "C" {
 		if (a.nodes.size == 0) {
 			return -1; // Nothing there to take a part of.
 		}
-		if ((source < 0) || (uint32_t(source) >= a.sequences.size)) {
+		if ((source < 0) || (static_cast<uint32_t>(source) >= a.sequences.size)) {
 			fail("ExtractAnimSeq: that animation sequence does not exist.");
 		}
-		float offset = a.sequences[uint32_t(source)].first;
-		a.sequences.push({offset + float(first), offset + float(last)});
-		return int32_t(a.sequences.size) - 1;
+		float offset = a.sequences[static_cast<uint32_t>(source)].first;
+		a.sequences.push({offset + static_cast<float>(first), offset + static_cast<float>(last)});
+		return static_cast<int32_t>(a.sequences.size) - 1;
 	}
 
 	static void set_key3(buffer<key3>& keys, int32_t frame, vector3 v) {
 		uint32_t at = 0;
-		while ((at < keys.size) && (keys[at].frame < float(frame))) {
+		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
 			at++;
 		}
-		if ((at < keys.size) && (keys[at].frame == float(frame))) {
+		if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
 			keys[at].v = v;
 			return;
 		}
-		key3 key = {float(frame), v};
+		key3 key = {static_cast<float>(frame), v};
 		keys.push(key); // Makes room, the key is put where it belongs.
 		for (uint32_t i = keys.size - 1; i > at; i--) {
 			keys[i] = keys[i - 1];
@@ -1085,14 +1085,14 @@ extern "C" {
 
 	static void set_key4(buffer<key4>& keys, int32_t frame, quaternion q) {
 		uint32_t at = 0;
-		while ((at < keys.size) && (keys[at].frame < float(frame))) {
+		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
 			at++;
 		}
-		if ((at < keys.size) && (keys[at].frame == float(frame))) {
+		if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
 			keys[at].q = q;
 			return;
 		}
-		key4 key = {float(frame), q};
+		key4 key = {static_cast<float>(frame), q};
 		keys.push(key);
 		for (uint32_t i = keys.size - 1; i > at; i--) {
 			keys[i] = keys[i - 1];
@@ -1137,7 +1137,7 @@ extern "C" {
 						first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
 					}
 					if (first) {
-						set_weight_key(weight_track_of(keys.weights, name), float(frame), s.blend->weights[t]);
+						set_weight_key(weight_track_of(keys.weights, name), static_cast<float>(frame), s.blend->weights[t]);
 					}
 				}
 			}
@@ -1157,9 +1157,9 @@ extern "C" {
 			n->rot = e->rotation;
 			n->user_keys = true;
 			matrix4x4 local = compose(n->pos, n->scale, n->rot);
-			n->bind_model = (parent >= 0) ? a.nodes[uint32_t(parent)]->bind_model * local : local;
+			n->bind_model = (parent >= 0) ? a.nodes[static_cast<uint32_t>(parent)]->bind_model * local : local;
 			n->inverse_bind = affine_inverse(n->bind_model);
-			int32_t index = int32_t(a.nodes.size);
+			int32_t index = static_cast<int32_t>(a.nodes.size);
 			a.nodes.push(n);
 			buffer<int32_t> kids;
 			children_of(handle, kids);
@@ -1225,25 +1225,25 @@ extern "C" {
 			add_nodes(*a, handle, -1);
 			get_entity(handle)->anim = a;
 			note_animated(handle);
-			a->sequences.push({0, float(length)});
+			a->sequences.push({0, static_cast<float>(length)});
 			for (uint32_t i = 0; i < a->nodes.size; i++) {
 				take_pending_keys(*a->nodes[i], 0);
 			}
-			a->frames = float(length);
+			a->frames = static_cast<float>(length);
 			return 0;
 		}
 		if (a->nodes.size == 0) {
 			return 0;
 		}
 		float offset = a->frames;
-		a->sequences.push({offset, offset + float(length)});
-		a->frames += float(length);
+		a->sequences.push({offset, offset + static_cast<float>(length)});
+		a->frames += static_cast<float>(length);
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
 			if (take_pending_keys(*a->nodes[i], offset)) {
 				a->nodes[i]->user_keys = true; // Even the first node moves by keys that the program made.
 			}
 		}
-		return int32_t(a->sequences.size) - 1;
+		return static_cast<int32_t>(a->sequences.size) - 1;
 	}
 }
 

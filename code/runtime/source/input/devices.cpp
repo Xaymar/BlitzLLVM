@@ -101,7 +101,7 @@ namespace blitzllvm::runtime::input::devices {
 
 	static void mark(device_list& devices, usage& use, device* entry) {
 		use.any = true;
-		use.last = entry ? int32_t(entry - devices.list) : -1;
+		use.last = entry ? static_cast<int32_t>(entry - devices.list) : -1;
 		if (entry) {
 			entry->input.changed = true;
 		}
@@ -140,7 +140,7 @@ namespace blitzllvm::runtime::input::devices {
 
 	// The device an event came from. A device that SDL didn't announce yet is added.
 	static device* from_event(device_list& devices, bool mouse, Uint32 which) {
-		if (which == Uint32(SDL_TOUCH_MOUSEID) || which == Uint32(SDL_PEN_MOUSEID)) {
+		if (which == static_cast<Uint32>(SDL_TOUCH_MOUSEID) || which == static_cast<Uint32>(SDL_PEN_MOUSEID)) {
 			return nullptr;
 		}
 		scan(devices, mouse);
@@ -157,7 +157,7 @@ namespace blitzllvm::runtime::input::devices {
 	static device* get(device_list& devices, bool mouse, int32_t index) {
 		scan(devices, mouse);
 		bb_input_pump();
-		return ((index >= 0) && ((uint32_t)index < devices.count)) ? &devices.list[index] : nullptr;
+		return ((index >= 0) && (static_cast<uint32_t>(index) < devices.count)) ? &devices.list[index] : nullptr;
 	}
 
 	static const char* name_copy(const device* entry) {
@@ -201,8 +201,8 @@ namespace blitzllvm::runtime::gfx {
 	static void place(device_input& input) {
 		if (!input.placed) {
 			input.placed = true;
-			input.px = float(g.width - 1) / 2;
-			input.py = float(g.height - 1) / 2;
+			input.px = static_cast<float>(g.width - 1) / 2;
+			input.py = static_cast<float>(g.height - 1) / 2;
 		}
 	}
 
@@ -242,7 +242,7 @@ namespace blitzllvm::runtime::gfx {
 			return 0;
 		}
 		place(*mouse_input);
-		return int32_t(y ? mouse_input->py : mouse_input->px);
+		return static_cast<int32_t>(y ? mouse_input->py : mouse_input->px);
 	}
 
 	int32_t device_mouse_speed(int32_t device, int32_t axis) {
@@ -251,8 +251,8 @@ namespace blitzllvm::runtime::gfx {
 			return 0;
 		}
 		float& v = (axis == 0) ? mouse_input->dx : ((axis == 1) ? mouse_input->dy : mouse_input->dz);
-		int32_t whole = int32_t(v);
-		v -= float(whole);
+		int32_t whole = static_cast<int32_t>(v);
+		v -= static_cast<float>(whole);
 		return whole;
 	}
 
@@ -356,12 +356,12 @@ extern "C" {
 	// How many mice there are, including the ones that were removed again. At least 1.
 	int32_t bb_mouse_device_count(void) {
 		get(mice, true, 0);
-		return (int32_t)mice.count;
+		return static_cast<int32_t>(mice.count);
 	}
 
 	int32_t bb_keyboard_device_count(void) {
 		get(keyboards, false, 0);
-		return (int32_t)keyboards.count;
+		return static_cast<int32_t>(keyboards.count);
 	}
 
 	const char* bb_mouse_device_name(int32_t device_index) {

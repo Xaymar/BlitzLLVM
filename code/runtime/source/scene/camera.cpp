@@ -184,7 +184,7 @@ extern "C" {
 			viewport.h = (h > 0) ? h : 1;
 		}
 		matrix4x4 p;
-		projection(p, *cam, float(viewport.w), float(viewport.h)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
+		projection(p, *cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
 
 		// The renderer's matrix has Y down and the depth reversed, which is undone the same way it was done.
 		for (uint32_t c = 0; c < 4; c++) {
@@ -234,10 +234,10 @@ extern "C" {
 	static int32_t clip_plane_index(int32_t index, const char* what) {
 		if ((index < 0) || (index > 5)) {
 			char message[96];
-			snprintf(message, sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, int32_t(index));
+			snprintf(message, sizeof(message), "%s: the clip plane has to be 0 to 5, not %d.", what, (index));
 			bb_runtime_error(message);
 		}
-		return int32_t(index);
+		return (index);
 	}
 
 	// SetCameraClipPlane camera, index, a, b, c, d: one of the 6 clip planes of a camera, in the world. What has a*x + b*y + c*z + d below 0 is
@@ -284,11 +284,11 @@ extern "C" {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraStencilClear");
 		if ((value < 0) || (value > 255)) {
 			char message[96];
-			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", int32_t(value));
+			snprintf(message, sizeof(message), "SetCameraStencilClear: the value has to be 0 to 255, not %d.", (value));
 			bb_runtime_error(message);
 		}
 		cam->cam->cam_stencil_clear = clear != 0;
-		cam->cam->cam_stencil_value = uint8_t(value);
+		cam->cam->cam_stencil_value = static_cast<uint8_t>(value);
 	}
 
 	// GetCameraStencilClear(camera): 1 if the camera clears the stencil when it starts drawing (SetCameraStencilClear).
@@ -305,7 +305,7 @@ extern "C" {
 	// draws only red and one that draws green and blue make an anaglyph picture; all False draws only depth. Entities can't draw more than
 	// the camera's. A camera with fewer colors draws what is see-through sorted, without order-independent transparency. A BlitzLLVM extension.
 	void bb_set_camera_channels(int32_t camera, int32_t red, int32_t green, int32_t blue, int32_t alpha) {
-		need_camera(camera, "SetCameraChannels")->cam->cam_channels = uint8_t((red ? 1 : 0) | (green ? 2 : 0) | (blue ? 4 : 0) | (alpha ? 8 : 0));
+		need_camera(camera, "SetCameraChannels")->cam->cam_channels = static_cast<uint8_t>((red ? 1 : 0) | (green ? 2 : 0) | (blue ? 4 : 0) | (alpha ? 8 : 0));
 	}
 
 	// GetCameraChannels(camera): the colors of SetCameraChannels as bits: 1 red, 2 green, 4 blue, 8 alpha.
@@ -320,11 +320,11 @@ extern "C" {
 		blitzllvm::runtime::entity* cam = need_camera(camera, what);
 		if ((compare < 0) || (compare > 7)) {
 			char message[96];
-			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, int32_t(compare));
+			snprintf(message, sizeof(message), "%s: the comparison has to be 0 to 7, not %d.", what, (compare));
 			bb_runtime_error(message);
 			return;
 		}
-		cam->cam->cam_depth_test = uint8_t(compare);
+		cam->cam->cam_depth_test = static_cast<uint8_t>(compare);
 	}
 
 	int32_t bb_get_camera_depth_test(int32_t camera) {
@@ -345,7 +345,7 @@ extern "C" {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraClsDepth");
 		if (!(depth >= 0.0f) || (depth > 1.0f)) {
 			char message[96];
-			snprintf(message, sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", double(depth));
+			snprintf(message, sizeof(message), "SetCameraClsDepth: the depth has to be 0 to 1, not %g.", static_cast<double>(depth));
 			bb_runtime_error(message);
 			return;
 		}
@@ -362,7 +362,7 @@ extern "C" {
 	void bb_camera_dither(int32_t camera, int32_t mode) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraDither");
 		int32_t set = (mode < 0) ? -1 : ((mode == 0) ? 0 : 1); // Any other value is on, as for Dither.
-		cam->cam->cam_dither = int8_t(set);
+		cam->cam->cam_dither = static_cast<int8_t>(set);
 		if (set == 1) {
 			camera_dither_on();
 		}
@@ -374,7 +374,7 @@ extern "C" {
 	void bb_camera_anti_alias(int32_t camera, int32_t mode) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraAntiAlias");
 		int32_t set = (mode < 0) ? -1 : ((mode >= 2) ? 2 : mode);
-		cam->cam->cam_antialias = int8_t(set);
+		cam->cam->cam_antialias = static_cast<int8_t>(set);
 		camera_antialias_on(set);
 	}
 

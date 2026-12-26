@@ -16,11 +16,11 @@ namespace blitzllvm::tools::config {
 
 	static std::string trim(std::string text) {
 		size_t begin = 0;
-		while ((begin < text.size()) && std::isspace((uint8_t)text[begin])) {
+		while ((begin < text.size()) && std::isspace(static_cast<uint8_t>(text[begin]))) {
 			begin++;
 		}
 		size_t end = text.size();
-		while ((end > begin) && std::isspace((uint8_t)text[end - 1])) {
+		while ((end > begin) && std::isspace(static_cast<uint8_t>(text[end - 1]))) {
 			end--;
 		}
 		return text.substr(begin, end - begin);
@@ -36,7 +36,7 @@ namespace blitzllvm::tools::config {
 			while (at < text.size()) {
 				if (text[at] == '\n') {
 					line++;
-				} else if (!std::isspace((uint8_t)text[at])) {
+				} else if (!std::isspace(static_cast<uint8_t>(text[at]))) {
 					break;
 				}
 				at++;
@@ -91,17 +91,17 @@ namespace blitzllvm::tools::config {
 					if (at + 4 > text.size()) {
 						fail(name, line, "bad \\u escape");
 					}
-					uint32_t code = (uint32_t)std::stoul(text.substr(at, 4), nullptr, 16);
+					uint32_t code = static_cast<uint32_t>(std::stoul(text.substr(at, 4), nullptr, 16));
 					at += 4;
 					if (code < 0x80) {
-						out += char(code);
+						out += static_cast<char>(code);
 					} else if (code < 0x800) {
-						out += char(0xC0 | (code >> 6));
-						out += char(0x80 | (code & 0x3F));
+						out += static_cast<char>(0xC0 | (code >> 6));
+						out += static_cast<char>(0x80 | (code & 0x3F));
 					} else {
-						out += char(0xE0 | (code >> 12));
-						out += char(0x80 | ((code >> 6) & 0x3F));
-						out += char(0x80 | (code & 0x3F));
+						out += static_cast<char>(0xE0 | (code >> 12));
+						out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+						out += static_cast<char>(0x80 | (code & 0x3F));
 					}
 					break;
 				}
@@ -118,7 +118,7 @@ using namespace blitzllvm::tools::config;
 
 std::string blitzllvm::tools::normalize_key(std::string key) {
 	for (auto& c : key) {
-		c = (c == '-') ? '_' : char(std::tolower((uint8_t)c));
+		c = (c == '-') ? '_' : static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
 	}
 	return key;
 }

@@ -46,7 +46,7 @@ extern "C" {
 
 	void bb_console_write(FILE* stream, const char* text, size_t length) {
 		size_t i = 0;
-		while ((i < length) && ((uint8_t)text[i] < 0x80)) {
+		while ((i < length) && (static_cast<uint8_t>(text[i]) < 0x80)) {
 			i++;
 		}
 		if (i == length) { // ASCII is the same in both, and nearly every line is ASCII.
@@ -69,7 +69,7 @@ extern "C" {
 	}
 
 	uint16_t* bb_text_to_utf16(const char* text, size_t length) {
-		uint16_t* wide = (uint16_t*)bb_malloc_or_fail((length * 2 + 1) * sizeof(uint16_t)); // Up to two for each byte.
+		uint16_t* wide = static_cast<uint16_t*>(bb_malloc_or_fail((length * 2 + 1) * sizeof(uint16_t))); // Up to two for each byte.
 		size_t n = 0;
 		for (size_t i = 0; i < length;) {
 			size_t used = 1;
@@ -77,10 +77,10 @@ extern "C" {
 			i += used;
 			if (c >= 0x10000) {
 				c -= 0x10000;
-				wide[n++] = (uint16_t)(0xD800 + (c >> 10));
-				wide[n++] = (uint16_t)(0xDC00 + (c & 0x3FF));
+				wide[n++] = static_cast<uint16_t>(0xD800 + (c >> 10));
+				wide[n++] = static_cast<uint16_t>(0xDC00 + (c & 0x3FF));
 			} else {
-				wide[n++] = (uint16_t)c;
+				wide[n++] = static_cast<uint16_t>(c);
 			}
 		}
 		wide[n] = 0;
@@ -172,7 +172,7 @@ extern "C" {
 		double k = rounded - magic;
 		uint64_t bits;
 		memcpy(&bits, &rounded, sizeof(bits));
-		uint32_t quadrant = (uint32_t)bits + cosine;
+		uint32_t quadrant = static_cast<uint32_t>(bits) + cosine;
 		double t = (x - k * 90.0) * bb_deg; // Exact up to the multiplication: at most 45 degrees in radians.
 		double t2 = t * t;
 		// sin t = t + t * t2 * S(t2) and cos t = 1 + 1 * t2 * C(t2), with the terms of their series up to t^15 and t^16 (the next ones are
@@ -189,20 +189,20 @@ extern "C" {
 		double r = u + u * t2 * p;
 		r = (t2 == 0.0) ? u : r; // Keeps the sign of a sine of -0 (the product with the negative p is +0).
 		// 0 - r and not -r in the two negative quadrants, so that a result of 0 is +0 there (as sin and cos of the C library give).
-		return (float)((quadrant & 2) ? 0.0 - r : r);
+		return static_cast<float>((quadrant & 2) ? 0.0 - r : r);
 	}
 
 #if defined(__GNUC__)
 	__attribute__((const, noinline, cold))
 #endif
 	static float bb_sin_cos_far(float v, uint32_t cosine) {
-		return bb_sin_cos_near(bb_degrees_reduce((double)v), cosine);
+		return bb_sin_cos_near(bb_degrees_reduce(static_cast<double>(v)), cosine);
 	}
 
 	// The polynomial is worked out before the check for big angles, so that it only depends on the angle: then a Sin and a Cos of the same
 	// angle share it after inlining.
 	static inline float bb_sin_cos(float v, uint32_t cosine) {
-		float r = bb_sin_cos_near((double)v, cosine);
+		float r = bb_sin_cos_near(static_cast<double>(v), cosine);
 #if defined(__GNUC__)
 		if (__builtin_expect(!(fabsf(v) < 1099511627776.0f), 0)) {
 #else
@@ -223,23 +223,23 @@ extern "C" {
 	}
 
 	float bb_tan(float v) {
-		return (float)tan((double)v * bb_deg);
+		return static_cast<float>(tan(static_cast<double>(v) * bb_deg));
 	}
 
 	float bb_asin(float v) {
-		return (float)(asin((double)v) / bb_deg);
+		return static_cast<float>(asin(static_cast<double>(v)) / bb_deg);
 	}
 
 	float bb_acos(float v) {
-		return (float)(acos((double)v) / bb_deg);
+		return static_cast<float>(acos(static_cast<double>(v)) / bb_deg);
 	}
 
 	float bb_atan(float v) {
-		return (float)(atan((double)v) / bb_deg);
+		return static_cast<float>(atan(static_cast<double>(v)) / bb_deg);
 	}
 
 	float bb_atan2(float y, float x) {
-		return (float)(atan2((double)y, (double)x) / bb_deg);
+		return static_cast<float>(atan2(static_cast<double>(y), static_cast<double>(x)) / bb_deg);
 	}
 
 	float bb_sqr(float v) {
@@ -353,7 +353,7 @@ extern "C" {
 			lo = hi;
 			hi = t;
 		}
-		return (int32_t)(bb_rng_unit() * (float)(hi - lo + 1)) + lo;
+		return static_cast<int32_t>(bb_rng_unit() * static_cast<float>(hi - lo + 1)) + lo;
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -370,11 +370,11 @@ extern "C" {
 		}
 		QueryPerformanceCounter(&counter);
 		// Split in seconds and the rest, as counter * 1000000 can overflow after a few days of uptime at 10 MHz.
-		return (uint64_t)(counter / frequency) * 1000000u + (uint64_t)(((counter % frequency) * 1000000) / frequency);
+		return static_cast<uint64_t>(counter / frequency) * 1000000u + static_cast<uint64_t>(((counter % frequency) * 1000000) / frequency);
 #else
 		struct timespec ts;
 		clock_gettime(CLOCK_MONOTONIC, &ts);
-		return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)(ts.tv_nsec / 1000);
+		return static_cast<uint64_t>(ts.tv_sec) * 1000000u + static_cast<uint64_t>(ts.tv_nsec / 1000);
 #endif
 	}
 
@@ -396,7 +396,7 @@ extern "C" {
 	// The same clock, but from its own start (the start of the system, like the original) and not from the start of the program,
 	// so that SeedRnd MilliSecs() gives a different seed every run. Whole milliseconds, wrapping to 0 after 24.8 days.
 	int32_t bb_millisecs(void) {
-		return (int32_t)((bb_clock_now() / 1000u) & 0x7FFFFFFFu);
+		return static_cast<int32_t>((bb_clock_now() / 1000u) & 0x7FFFFFFFu);
 	}
 
 	void bb_graphics_idle(void);
@@ -410,9 +410,9 @@ extern "C" {
 			int32_t step = (ms > 10) ? 10 : ms;
 			if (step > 0) {
 #if defined(_WIN32)
-				Sleep((uint32_t)step);
+				Sleep(static_cast<uint32_t>(step));
 #else
-				usleep((useconds_t)step * 1000);
+				usleep(static_cast<useconds_t>(step) * 1000);
 #endif
 			}
 			ms -= step;
@@ -435,7 +435,7 @@ extern "C" {
 			const char* p = path;
 			const char* name = names[which];
 			for (; *name; p++, name++) {
-				char c = ((*p >= 'A') && (*p <= 'Z')) ? (char)(*p - 'A' + 'a') : *p; // ASCII only, whatever the locale.
+				char c = ((*p >= 'A') && (*p <= 'Z')) ? static_cast<char>(*p - 'A' + 'a') : *p; // ASCII only, whatever the locale.
 				if (c != *name) {
 					break;
 				}

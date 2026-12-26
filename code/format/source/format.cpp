@@ -147,7 +147,7 @@ namespace blitzllvm::tools::format::formatter {
 		case keyword_style::upper: {
 			std::string t = it.tok.text;
 			for (auto& c : t) {
-				c = char(std::toupper((uint8_t)c));
+				c = static_cast<char>(std::toupper(static_cast<uint8_t>(c)));
 			}
 			return t;
 		}
@@ -582,9 +582,9 @@ namespace blitzllvm::tools::format::formatter {
 		classify_items(line.items);
 		std::vector<size_t> starts;
 		std::string text = render_line(line, line.items, o, &starts);
-		size_t indent_cols = size_t(depth) * size_t(o.indent_width);
-		size_t total = indent_cols + text.size() + (line.has_comment ? (o.comment_gap > 0 ? size_t(o.comment_gap) : line.comment_gap.size()) + line.comment.size() : 0);
-		if (total <= size_t(o.wrap_after)) {
+		size_t indent_cols = static_cast<size_t>(depth) * static_cast<size_t>(o.indent_width);
+		size_t total = indent_cols + text.size() + (line.has_comment ? (o.comment_gap > 0 ? static_cast<size_t>(o.comment_gap) : line.comment_gap.size()) + line.comment.size() : 0);
+		if (total <= static_cast<size_t>(o.wrap_after)) {
 			return false;
 		}
 
@@ -611,22 +611,22 @@ namespace blitzllvm::tools::format::formatter {
 		}
 		size_t at = candidates.front();
 		for (auto c : candidates) {
-			if (indent_cols + starts[c] <= size_t(o.wrap_after)) {
+			if (indent_cols + starts[c] <= static_cast<size_t>(o.wrap_after)) {
 				at = c;
 			}
 		}
 
 		source_line first;
 		source_line second;
-		first.items.assign(items.begin(), items.begin() + std::ptrdiff_t(at));
-		second.items.assign(items.begin() + std::ptrdiff_t(at) + 1, items.end());
+		first.items.assign(items.begin(), items.begin() + static_cast<std::ptrdiff_t>(at));
+		second.items.assign(items.begin() + static_cast<std::ptrdiff_t>(at) + 1, items.end());
 		second.items.front().space_before = false;
 		second.comment = line.comment;
 		second.comment_gap = line.comment_gap;
 		second.has_comment = line.has_comment;
 		second.trailing = line.trailing;
 		lines[n] = std::move(first);
-		lines.insert(lines.begin() + std::ptrdiff_t(n) + 1, std::move(second));
+		lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(n) + 1, std::move(second));
 		return true;
 	}
 
@@ -636,7 +636,7 @@ namespace blitzllvm::tools::format::formatter {
 				text.pop_back();
 			}
 		}
-		if (o.comment_space && (text.size() > 1) && (std::isalnum((uint8_t)text[1]) || (text[1] == '_'))) {
+		if (o.comment_space && (text.size() > 1) && (std::isalnum(static_cast<uint8_t>(text[1])) || (text[1] == '_'))) {
 			text.insert(1, " ");
 		}
 		return text;
@@ -756,7 +756,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 		if (line.has_comment) {
 			std::string gap;
 			if (has_code) {
-				gap = (o.comment_gap > 0) ? std::string(size_t(o.comment_gap), ' ') : line.comment_gap;
+				gap = (o.comment_gap > 0) ? std::string(static_cast<size_t>(o.comment_gap), ' ') : line.comment_gap;
 			}
 			text += gap + render_comment(line.comment, o);
 		} else if (!o.trim_trailing_space) {
@@ -846,7 +846,7 @@ std::string blitzllvm::tools::format::format_source(std::string const & source_i
 		break;
 	}
 
-	std::string indent_unit = o.indent_with_tabs ? "\t" : std::string(size_t(o.indent_width), ' ');
+	std::string indent_unit = o.indent_with_tabs ? "\t" : std::string(static_cast<size_t>(o.indent_width), ' ');
 	std::string text;
 	for (size_t i = 0; i < result.size(); i++) {
 		auto const & l = result[i];

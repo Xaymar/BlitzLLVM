@@ -38,7 +38,7 @@ namespace blitzllvm::runtime::gfx {
 
 		// The entry of a handle, freed ones too, or null.
 		static user_shader* entry_of(int32_t handle) {
-			return ((handle >= 1) && (size_t(handle) <= shaders.size())) ? &shaders[size_t(handle) - 1] : nullptr;
+			return ((handle >= 1) && (static_cast<size_t>(handle) <= shaders.size())) ? &shaders[static_cast<size_t>(handle) - 1] : nullptr;
 		}
 
 		// Finds the freed shaders and instances that nothing has any more: no entity, surface or brush, no draw that waits, and no instance.
@@ -54,7 +54,7 @@ namespace blitzllvm::runtime::gfx {
 						continue;
 					}
 					if (shader.alive || used[i + 1]) {
-						used[size_t(shader.parent)] = 1;
+						used[static_cast<size_t>(shader.parent)] = 1;
 						continue;
 					}
 					retire_user_shader(shader);
@@ -63,7 +63,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			for (size_t i = shaders.size(); i-- > 0;) {
 				if (!shaders[i].alive && !used[i + 1]) {
-					unused.push_back(int32_t(i + 1));
+					unused.push_back(static_cast<int32_t>(i + 1));
 				}
 			}
 			// The next time is after so many were freed that looking at everything is a small part of what making them cost.
@@ -78,11 +78,11 @@ namespace blitzllvm::runtime::gfx {
 			}
 			if (unused.empty()) {
 				shaders.push_back(std::move(made));
-				return int32_t(shaders.size());
+				return static_cast<int32_t>(shaders.size());
 			}
 			const int32_t handle = unused.back();
 			unused.pop_back();
-			shaders[size_t(handle) - 1] = std::move(made);
+			shaders[static_cast<size_t>(handle) - 1] = std::move(made);
 			parameter_changes++; // The draws that wait may have a block of parameters by this handle.
 			return handle;
 		}
@@ -213,7 +213,7 @@ namespace blitzllvm::runtime::gfx {
 		if (from->parent && !(from->own_textures & (1u << slot))) {
 			from = custom_shaders::entry_of(from->parent);
 		}
-		return from ? from->textures[size_t(slot)] : 0;
+		return from ? from->textures[static_cast<size_t>(slot)] : 0;
 	}
 
 	uint64_t user_parameter_changes() {
@@ -253,7 +253,7 @@ extern "C" {
 			code.append(chunk, got);
 		}
 		fclose(opened);
-		if ((code.size() >= 3) && ((uint8_t)code[0] == 0xEF) && ((uint8_t)code[1] == 0xBB) && ((uint8_t)code[2] == 0xBF)) {
+		if ((code.size() >= 3) && (static_cast<uint8_t>(code[0]) == 0xEF) && (static_cast<uint8_t>(code[1]) == 0xBB) && (static_cast<uint8_t>(code[2]) == 0xBF)) {
 			code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
 		}
 		return blitzllvm::runtime::gfx::custom_shaders::make_shader("LoadShader", file, std::move(code), defines);
@@ -338,7 +338,7 @@ namespace blitzllvm::runtime::gfx {
 			float* to = of->values[p->offset].data();
 			for (uint32_t i = 0; (i < count) && (first + i < p->components); i++) {
 				if (p->integer) {
-					int32_t whole = int32_t(values[i]);
+					int32_t whole = static_cast<int32_t>(values[i]);
 					memcpy(&to[first + i], &whole, sizeof(whole));
 				} else {
 					to[first + i] = values[i];
@@ -359,7 +359,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			size_t index = 0;
 			blitzllvm::runtime::shader_text::parameter const * p = parameter_of(*of, name, what, &index);
-			if (!p || (component < 0) || (uint32_t(component) >= p->components)) {
+			if (!p || (component < 0) || (static_cast<uint32_t>(component) >= p->components)) {
 				return false;
 			}
 			user_shader* from = (of->parent && of->own[index]) ? of : (of->parent ? entry_of(of->parent) : of);
@@ -367,7 +367,7 @@ namespace blitzllvm::runtime::gfx {
 			if (p->integer) {
 				int32_t whole = 0;
 				memcpy(&whole, at, sizeof(whole));
-				value = float(whole);
+				value = static_cast<float>(whole);
 			} else {
 				value = *at;
 			}
@@ -468,7 +468,7 @@ extern "C" {
 
 	// SetShaderInt shader, name$, value%: the same for a whole number.
 	void bb_set_shader_int(int32_t handle, const char* name, int32_t value) {
-		const float as_float = float(value);
+		const float as_float = static_cast<float>(value);
 		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
 		size_t index = 0;
 		blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
@@ -501,7 +501,7 @@ extern "C" {
 			return;
 		}
 		const float values[4] = {x, y, z, w};
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values, uint32_t(row) * 4, 4, "SetShaderMatrix", true);
+		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values, static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
 	}
 
 	// ClearShaderParameter instance, name$: the instance follows the default of its shader for that parameter again.
@@ -537,7 +537,7 @@ extern "C" {
 		if (of && of->alive && !p) {
 			return 0;
 		}
-		if (p && p->integer && (index >= 0) && (uint32_t(index) < p->components)) {
+		if (p && p->integer && (index >= 0) && (static_cast<uint32_t>(index) < p->components)) {
 			blitzllvm::runtime::gfx::user_shader* from = (of->parent && of->own[k]) ? of : (of->parent ? blitzllvm::runtime::gfx::custom_shaders::entry_of(of->parent) : of);
 			int32_t whole = 0;
 			memcpy(&whole, from->values[p->offset].data() + index, sizeof(whole));
@@ -545,7 +545,7 @@ extern "C" {
 		}
 		float value = 0.0f;
 		blitzllvm::runtime::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderInt", value);
-		return int32_t(value);
+		return static_cast<int32_t>(value);
 	}
 
 	int32_t bb_texture_exists(int32_t handle); // graphics/textures.cpp
@@ -571,9 +571,9 @@ extern "C" {
 		if (texture && (frame > 0)) {
 			texture |= frame << blitzllvm::runtime::texture_frame_shift;
 		}
-		of->textures[size_t(slot)] = texture;
+		of->textures[static_cast<size_t>(slot)] = texture;
 		if (of->parent) {
-			of->own_textures = uint8_t(of->own_textures | (1u << slot));
+			of->own_textures = static_cast<uint8_t>(of->own_textures | (1u << slot));
 		}
 	}
 
@@ -598,9 +598,9 @@ extern "C" {
 			return;
 		}
 		if (of->parent) {
-			of->own_textures = uint8_t(of->own_textures & ~(1u << slot));
+			of->own_textures = static_cast<uint8_t>(of->own_textures & ~(1u << slot));
 		}
-		of->textures[size_t(slot)] = 0;
+		of->textures[static_cast<size_t>(slot)] = 0;
 	}
 
 } // extern "C"

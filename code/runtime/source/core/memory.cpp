@@ -82,11 +82,11 @@ namespace blitzllvm::runtime::core::memory {
 	static constexpr int32_t RESERVE_SPANS = 1; // Empty spans that stay per class, so that a program which frees and allocates in turns finds one.
 
 #if UINTPTR_MAX > 0xFFFFFFFFu
-	static constexpr size_t REGION_TRY[] = {size_t(16) << 30, size_t(4) << 30, size_t(1) << 30, size_t(256) << 20};
+	static constexpr size_t REGION_TRY[] = {static_cast<size_t>(16) << 30, static_cast<size_t>(4) << 30, static_cast<size_t>(1) << 30, static_cast<size_t>(256) << 20};
 #else
 	static constexpr size_t REGION_TRY[] = {size_t(192) << 20, size_t(64) << 20};
 #endif
-	static constexpr size_t MAX_GRANULES = (size_t(16) << 30) / GRANULE;
+	static constexpr size_t MAX_GRANULES = (static_cast<size_t>(16) << 30) / GRANULE;
 
 	// Free blocks are kept as their addresses, packed in arrays, and never written to: the arrays of the threads, and batches in the
 	// pools (a segmented list). The release sweep only reads the addresses, so it does not have to visit every free block, which is a
@@ -202,19 +202,19 @@ namespace blitzllvm::runtime::core::memory {
 	static void init_classes() {
 		for (int32_t c = 0; c < CLASSES; c++) {
 			if (c < 8) {
-				g_class_size[c] = size_t(c + 1) * 16;
+				g_class_size[c] = static_cast<size_t>(c + 1) * 16;
 			} else {
 				int32_t k = c - 8;
 				int32_t lg = 7 + k / 4;
-				g_class_size[c] = size_t(4 + k % 4 + 1) << (lg - 2);
+				g_class_size[c] = static_cast<size_t>(4 + k % 4 + 1) << (lg - 2);
 			}
 			size_t batch = 16384 / g_class_size[c];
-			g_batch[c] = batch < 4 ? 4 : (batch > 62 ? 62 : uint32_t(batch));
+			g_batch[c] = batch < 4 ? 4 : (batch > 62 ? 62 : static_cast<uint32_t>(batch));
 			// The header and the addresses fill whole lines: 62 addresses make 8 lines.
-			size_t bytes = (offsetof(struct batch, items) + g_batch[c] * sizeof(void*) + 63) & ~size_t(63);
-			g_batch[c] = uint32_t((bytes - offsetof(struct batch, items)) / sizeof(void*));
+			size_t bytes = (offsetof(struct batch, items) + g_batch[c] * sizeof(void*) + 63) & ~static_cast<size_t>(63);
+			g_batch[c] = static_cast<uint32_t>((bytes - offsetof(struct batch, items)) / sizeof(void*));
 			g_items_at[c] = g_items_bytes;
-			g_items_bytes += size_t(g_batch[c]) * 3 * sizeof(void*);
+			g_items_bytes += static_cast<size_t>(g_batch[c]) * 3 * sizeof(void*);
 		}
 	}
 
@@ -275,24 +275,24 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline int32_t log2_floor(size_t n) {
-		return int32_t(sizeof(size_t) * 8 - 1) - (sizeof(size_t) > sizeof(uint32_t) ? __builtin_clzll(n) : __builtin_clz(uint32_t(n)));
+		return static_cast<int32_t>(sizeof(size_t) * 8 - 1) - (sizeof(size_t) > sizeof(uint32_t) ? __builtin_clzll(n) : __builtin_clz(static_cast<uint32_t>(n)));
 	}
 
 	static inline int32_t class_of(size_t size) {
 		if (size <= 128) {
-			return size ? int32_t((size - 1) >> 4) : 0;
+			return size ? static_cast<int32_t>((size - 1) >> 4) : 0;
 		}
 		size_t n = size - 1;
 		int32_t lg = log2_floor(n);
-		return 8 + (lg - 7) * 4 + int32_t((n >> (lg - 2)) & 3);
+		return 8 + (lg - 7) * 4 + static_cast<int32_t>((n >> (lg - 2)) & 3);
 	}
 
 	static inline bool ours(const void* p) {
-		return uintptr_t(p) - g_base < g_size;
+		return reinterpret_cast<uintptr_t>(p) - g_base < g_size;
 	}
 
 	static inline int32_t class_at(size_t granule) {
-		return int32_t(g_class_of[granule] & 63) - 1;
+		return static_cast<int32_t>(g_class_of[granule] & 63) - 1;
 	}
 
 	// Poison for freed memory in debug mode.
@@ -313,7 +313,7 @@ namespace blitzllvm::runtime::core::memory {
 
 	static void mark_span(size_t first, size_t granules, int32_t c) {
 		for (size_t g = 0; g < granules; g++) {
-			g_class_of[first + g] = uint8_t(size_t(c + 1) | (g << 6));
+			g_class_of[first + g] = static_cast<uint8_t>(static_cast<size_t>(c + 1) | (g << 6));
 		}
 	}
 
@@ -337,7 +337,7 @@ namespace blitzllvm::runtime::core::memory {
 #if defined(_WIN32)
 				if (!VirtualAlloc(span, bytes, 0x1000 /*MEM_COMMIT*/, 4)) {
 					spare_lock();
-					(tiny ? g_spare_tiny : g_spare_small)[count++] = uint32_t(first);
+					(tiny ? g_spare_tiny : g_spare_small)[count++] = static_cast<uint32_t>(first);
 					spare_unlock();
 					g_spare_spans.fetch_add(1, std::memory_order_relaxed);
 					return nullptr;
@@ -603,7 +603,7 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline void free_region(void* ptr) {
-		int32_t c = class_at((uintptr_t(ptr) - g_base) / GRANULE);
+		int32_t c = class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE);
 		if (BB_UNLIKELY(g_stats)) {
 			size_t cs = g_class_size[c];
 			if (g_debug) {
@@ -643,14 +643,14 @@ namespace blitzllvm::runtime::core::memory {
 		void* raw; // What the system returned.
 	};
 
-	static constexpr uintptr_t LARGE_KEY = uintptr_t(0x9E3779B97F4A7C15ull);
+	static constexpr uintptr_t LARGE_KEY = static_cast<uintptr_t>(0x9E3779B97F4A7C15ull);
 
 	static inline size_t large_padding(size_t alignment) {
 		return alignment + sizeof(large_header);
 	}
 
 	static inline void* large_place(void* raw, size_t alignment, size_t size) {
-		uintptr_t at = (uintptr_t(raw) + sizeof(large_header) + alignment - 1) & ~uintptr_t(alignment - 1);
+		uintptr_t at = (reinterpret_cast<uintptr_t>(raw) + sizeof(large_header) + alignment - 1) & ~static_cast<uintptr_t>(alignment - 1);
 		auto* h = reinterpret_cast<large_header*>(at) - 1;
 		h->key = at ^ LARGE_KEY;
 		h->raw = raw;
@@ -659,11 +659,11 @@ namespace blitzllvm::runtime::core::memory {
 	}
 
 	static inline large_header* large_of(const void* p) {
-		if (uintptr_t(p) & (LINE - 1)) {
+		if (reinterpret_cast<uintptr_t>(p) & (LINE - 1)) {
 			return nullptr;
 		}
 		auto* h = reinterpret_cast<large_header*>(const_cast<void*>(p)) - 1;
-		return (h->key == (uintptr_t(p) ^ LARGE_KEY)) ? h : nullptr;
+		return (h->key == (reinterpret_cast<uintptr_t>(p) ^ LARGE_KEY)) ? h : nullptr;
 	}
 
 	static inline void large_free(large_header* h) {
@@ -689,11 +689,11 @@ namespace blitzllvm::runtime::core::memory {
 
 	static uint32_t now_ms() {
 #if defined(_WIN32)
-		return uint32_t(GetTickCount64());
+		return static_cast<uint32_t>(GetTickCount64());
 #else
 		struct timespec ts;
 		clock_gettime(CLOCK_MONOTONIC, &ts);
-		return uint32_t(uint64_t(ts.tv_sec) * 1000u + uint64_t(ts.tv_nsec) / 1000000u);
+		return static_cast<uint32_t>(static_cast<uint64_t>(ts.tv_sec) * 1000u + static_cast<uint64_t>(ts.tv_nsec) / 1000000u);
 #endif
 	}
 
@@ -760,12 +760,12 @@ namespace blitzllvm::runtime::core::memory {
 			bool any = false;
 			for (int32_t c = 0; c < CLASSES; c++) {
 				size_t nblocks = (c < TINY_CLASSES ? TINY_SPAN : SMALL_SPAN) / g_class_size[c];
-				size_t free_at_most = size_t(g_pool[c].count.load(std::memory_order_relaxed)) * g_batch[c] + t.count[c];
+				size_t free_at_most = static_cast<size_t>(g_pool[c].count.load(std::memory_order_relaxed)) * g_batch[c] + t.count[c];
 				look[c] = false;
 				reset[c] = free_at_most < nblocks; // Not enough free blocks for an empty span: whatever was found before is stale.
 				lists[c] = nullptr;
 				empties[c] = seen[c] = 0;
-				if (!reset[c] && int32_t(stamp - g_next_sweep[c]) >= 0) {
+				if (!reset[c] && static_cast<int32_t>(stamp - g_next_sweep[c]) >= 0) {
 					look[c] = true;
 					any = true;
 				}
@@ -787,7 +787,7 @@ namespace blitzllvm::runtime::core::memory {
 					// Only the addresses are read, line after line: the free blocks themselves stay where they are.
 					auto count_in = [&](void* const * items, uint32_t n) {
 						for (uint32_t i = 0; i < n; i++) {
-							size_t g = (uintptr_t(items[i]) - g_base) / GRANULE;
+							size_t g = (reinterpret_cast<uintptr_t>(items[i]) - g_base) / GRANULE;
 							if (g < granules) { // Spans that were taken since the sweep began are left alone.
 								counts[g - (g_class_of[g] >> 6)]++;
 							}
@@ -837,7 +837,7 @@ namespace blitzllvm::runtime::core::memory {
 					auto keep = [&](void** items, uint32_t n) {
 						uint32_t k = 0;
 						for (uint32_t i = 0; i < n; i++) {
-							size_t g = (uintptr_t(items[i]) - g_base) / GRANULE;
+							size_t g = (reinterpret_cast<uintptr_t>(items[i]) - g_base) / GRANULE;
 							if (g >= granules || counts[g - (g_class_of[g] >> 6)] != 0xFFFF) {
 								items[k++] = items[i];
 							}
@@ -874,9 +874,9 @@ namespace blitzllvm::runtime::core::memory {
 						if (decommit(reinterpret_cast<void*>(g_base + g * GRANULE), span_granules * GRANULE)) {
 							spare_lock();
 							if (tiny) {
-								g_spare_tiny[g_spare_tiny_count++] = uint32_t(g);
+								g_spare_tiny[g_spare_tiny_count++] = static_cast<uint32_t>(g);
 							} else {
-								g_spare_small[g_spare_small_count++] = uint32_t(g);
+								g_spare_small[g_spare_small_count++] = static_cast<uint32_t>(g);
 							}
 							spare_unlock();
 							g_spare_spans.fetch_add(1, std::memory_order_relaxed);
@@ -891,7 +891,7 @@ namespace blitzllvm::runtime::core::memory {
 		}
 		g_sweep_lock.store(0, std::memory_order_release);
 		if (g_log_release && released) {
-			fprintf(stderr, "alloc: gave back %zu spans at %u ms, the longest was empty for %zu ms\n", released, uint32_t(stamp0), oldest);
+			fprintf(stderr, "alloc: gave back %zu spans at %u ms, the longest was empty for %zu ms\n", released, (stamp0), oldest);
 		}
 		return released;
 	}
@@ -955,7 +955,7 @@ extern "C" {
 			return bb_malloc(size);
 		}
 		if (ours(ptr)) {
-			size_t cs = g_class_size[class_at((uintptr_t(ptr) - g_base) / GRANULE)];
+			size_t cs = g_class_size[class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE)];
 			if (size <= cs && (size > cs / 2 || cs <= 16) && size) {
 				return ptr; // Still fits, and does not waste more than half.
 			}
@@ -984,14 +984,14 @@ extern "C" {
 		if (size > SIZE_MAX - pad) {
 			return nullptr;
 		}
-		size_t offset = uintptr_t(ptr) - uintptr_t(h->raw);
+		size_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(h->raw);
 		h->key = 0;
 		void* raw = SYS_REALLOC(h->raw, size + pad);
 		if (!raw) {
-			h->key = uintptr_t(ptr) ^ LARGE_KEY; // The old block is still there and still ours.
+			h->key = reinterpret_cast<uintptr_t>(ptr) ^ LARGE_KEY; // The old block is still there and still ours.
 			return nullptr;
 		}
-		size_t now = ((uintptr_t(raw) + sizeof(large_header) + LINE - 1) & ~uintptr_t(LINE - 1)) - uintptr_t(raw);
+		size_t now = ((reinterpret_cast<uintptr_t>(raw) + sizeof(large_header) + LINE - 1) & ~static_cast<uintptr_t>(LINE - 1)) - reinterpret_cast<uintptr_t>(raw);
 		if (now != offset) {
 			memmove(static_cast<char*>(raw) + now, static_cast<char*>(raw) + offset, size); // Both fit: the padding is more than either offset.
 		}
@@ -1044,7 +1044,7 @@ extern "C" {
 
 	size_t bb_malloc_size(void* ptr) {
 		if (ptr && ours(ptr)) {
-			return g_class_size[class_at((uintptr_t(ptr) - g_base) / GRANULE)];
+			return g_class_size[class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE)];
 		}
 		return 0;
 	}
@@ -1055,7 +1055,7 @@ extern "C" {
 		size_t asked = 0;
 		if (large_header* h = ptr ? large_of(ptr) : nullptr) {
 			raw = h->raw;
-			skip = uintptr_t(ptr) - uintptr_t(raw);
+			skip = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(raw);
 			asked = h->size;
 		}
 		size_t usable = 0;
@@ -1151,19 +1151,19 @@ void* operator new[](size_t size, const std::nothrow_t&) noexcept {
 }
 	#if defined(__cpp_aligned_new)
 void* operator new(size_t size, std::align_val_t a) {
-	return new_aligned_or_die(size, size_t(a));
+	return new_aligned_or_die(size, static_cast<size_t>(a));
 }
 
 void* operator new[](size_t size, std::align_val_t a) {
-	return new_aligned_or_die(size, size_t(a));
+	return new_aligned_or_die(size, static_cast<size_t>(a));
 }
 
 void* operator new(size_t size, std::align_val_t a, const std::nothrow_t&) noexcept {
-	return bb_aligned_alloc(size_t(a), size);
+	return bb_aligned_alloc(static_cast<size_t>(a), size);
 }
 
 void* operator new[](size_t size, std::align_val_t a, const std::nothrow_t&) noexcept {
-	return bb_aligned_alloc(size_t(a), size);
+	return bb_aligned_alloc(static_cast<size_t>(a), size);
 }
 	#endif
 

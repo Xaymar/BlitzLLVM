@@ -38,7 +38,7 @@ extern "C" {
 	int32_t bb_file_size(const char* path) {
 		char* real = bb_path(path);
 		int64_t size = 0;
-		int32_t result = (bb_name_type(real, &size) == 1) ? (int32_t)size : 0;
+		int32_t result = (bb_name_type(real, &size) == 1) ? static_cast<int32_t>(size) : 0;
 		bb_free(real);
 		return result;
 	}
@@ -121,7 +121,7 @@ extern "C" {
 			return bb_copy("", 0);
 		}
 		size_t len = strlen(current);
-		char* buffer = (char*)bb_malloc_or_fail(len + 2);
+		char* buffer = static_cast<char*>(bb_malloc_or_fail(len + 2));
 		memcpy(buffer, current, len);
 		bb_free(current);
 		if (len && (buffer[len - 1] != separator)) {
@@ -155,7 +155,7 @@ extern "C" {
 		} else {
 			const char* dir = bb_current_dir();
 			size_t dir_size = strlen(dir);
-			char* joined = (char*)bb_malloc_or_fail(dir_size + length + 1);
+			char* joined = static_cast<char*>(bb_malloc_or_fail(dir_size + length + 1));
 			memcpy(joined, dir, dir_size);
 			memcpy(joined + dir_size, text, length + 1);
 			bb_str_free(dir);
@@ -192,11 +192,11 @@ extern "C" {
 	// NextFile gives it, so it waits in the user data of the stream until then.
 	static char* bb_dir_advance(bb_stream* stream) {
 		if (stream->user) {
-			char* name = (char*)stream->user;
+			char* name = static_cast<char*>(stream->user);
 			stream->user = NULL;
 			return name;
 		}
-		char* entry = bb_name_dir_next((bb_name_dir*)stream->dir_handle);
+		char* entry = bb_name_dir_next(static_cast<bb_name_dir*>(stream->dir_handle));
 		if (!entry) {
 			return NULL;
 		}
@@ -234,7 +234,7 @@ extern "C" {
 	void bb_close_dir(int32_t handle) {
 		bb_stream* stream = bb_stream_get(handle, "CloseDir");
 		bb_free(stream->user);
-		bb_name_dir_close((bb_name_dir*)stream->dir_handle);
+		bb_name_dir_close(static_cast<bb_name_dir*>(stream->dir_handle));
 		bb_stream_remove(handle);
 	}
 

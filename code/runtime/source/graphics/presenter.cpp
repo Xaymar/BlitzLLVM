@@ -115,9 +115,9 @@ namespace blitzllvm::runtime::gfx {
 			int32_t h = 0;
 			SDL_GetWindowSizeInPixels(s.window, &w, &h);
 			blitzllvm::runtime::rhi::swapchain_desc desc;
-			desc.surface = uint64_t(s.surface);
-			desc.width = uint32_t(w > 0 ? w : 0);
-			desc.height = uint32_t(h > 0 ? h : 0);
+			desc.surface = (s.surface);
+			desc.width = static_cast<uint32_t>(w > 0 ? w : 0);
+			desc.height = static_cast<uint32_t>(h > 0 ? h : 0);
 			desc.vsync = s.vsync;
 			desc.own_thread = true;
 			desc.device = p.wp.device;
@@ -198,7 +198,7 @@ namespace blitzllvm::runtime::gfx {
 				// instead of rushing to catch up.
 				float limit = bb_get_graphics_refresh_rate();
 				if (limit > 0.0f) {
-					uint64_t period = uint64_t(1000000000.0 / double(limit));
+					uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(limit));
 					uint64_t now = SDL_GetTicksNS();
 					if (p.limit_deadline_ns == 0) {
 						p.limit_deadline_ns = now + period;
@@ -288,8 +288,8 @@ namespace blitzllvm::runtime::gfx {
 			if (!p) {
 				return true;
 			}
-			uint32_t w = uint32_t(event->window.data1 > 0 ? event->window.data1 : 0);
-			uint32_t h = uint32_t(event->window.data2 > 0 ? event->window.data2 : 0);
+			uint32_t w = static_cast<uint32_t>(event->window.data1 > 0 ? event->window.data1 : 0);
+			uint32_t h = static_cast<uint32_t>(event->window.data2 > 0 ? event->window.data2 : 0);
 			SDL_LockMutex(p->mutex);
 			if ((p->chain_w != w) || (p->chain_h != h)) {
 				p->needs_swapchain = true;
@@ -348,16 +348,16 @@ namespace blitzllvm::runtime::gfx {
 		p->s = &s;
 		const uint32_t queue_index = (g.queue_count > 1) ? 1 + (presenters_made++ % (g.queue_count - 1)) : 0; // Queue 0 stays with Graphics where it can.
 		if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(s.window)); mode && (mode->refresh_rate > 1.0f)) {
-			p->period_ns = uint64_t(1000000000.0 / mode->refresh_rate);
+			p->period_ns = static_cast<uint64_t>(1000000000.0 / mode->refresh_rate);
 		}
 		int32_t w = 1;
 		int32_t h = 1;
 		SDL_GetWindowSizeInPixels(s.window, &w, &h);
-		p->frame_w = uint32_t(w > 0 ? w : 1);
-		p->frame_h = uint32_t(h > 0 ? h : 1);
+		p->frame_w = static_cast<uint32_t>(w > 0 ? w : 1);
+		p->frame_h = static_cast<uint32_t>(h > 0 ? h : 1);
 		for (int32_t i = 0; i < 3; i++) {
-			p->frames[i] = make_internal_target(int32_t(p->frame_w), int32_t(p->frame_h));
-			p->frame_images[i] = uint64_t(image_of(p->frames[i])->image.image);
+			p->frames[i] = make_internal_target(static_cast<int32_t>(p->frame_w), static_cast<int32_t>(p->frame_h));
+			p->frame_images[i] = (image_of(p->frames[i])->image.image);
 		}
 		blitzllvm::runtime::rhi::create_window_presenter(p->wp, queue_index);
 		p->mutex = SDL_CreateMutex();
@@ -402,8 +402,8 @@ namespace blitzllvm::runtime::gfx {
 	// shows nothing until the next handover (the stretched old picture would only flicker before the new one).
 	void presenter_resize(surface_state& s, int32_t width, int32_t height) {
 		presenter* p = s.show;
-		uint32_t w = uint32_t(width > 0 ? width : 1);
-		uint32_t h = uint32_t(height > 0 ? height : 1);
+		uint32_t w = static_cast<uint32_t>(width > 0 ? width : 1);
+		uint32_t h = static_cast<uint32_t>(height > 0 ? height : 1);
 		if (!p || ((p->frame_w == w) && (p->frame_h == h))) {
 			return;
 		}
@@ -415,8 +415,8 @@ namespace blitzllvm::runtime::gfx {
 		p->drawing = 0;
 		int32_t old[3] = {p->frames[0], p->frames[1], p->frames[2]};
 		for (int32_t i = 0; i < 3; i++) {
-			p->frames[i] = make_internal_target(int32_t(w), int32_t(h));
-			p->frame_images[i] = uint64_t(image_of(p->frames[i])->image.image);
+			p->frames[i] = make_internal_target(static_cast<int32_t>(w), static_cast<int32_t>(h));
+			p->frame_images[i] = (image_of(p->frames[i])->image.image);
 		}
 		p->frame_w = w;
 		p->frame_h = h;
@@ -452,8 +452,8 @@ namespace blitzllvm::runtime::gfx {
 		// for longer than a few refreshes.
 		uint64_t until = SDL_GetTicksNS() + 250000000;
 		while (wait && !p.quit && !p.needs_swapchain && (p.presented < number)) {
-			int64_t left = int64_t(until - SDL_GetTicksNS());
-			if ((left <= 0) || !SDL_WaitConditionTimeout(p.cond, p.mutex, int32_t(left / 1000000 + 1))) {
+			int64_t left = static_cast<int64_t>(until - SDL_GetTicksNS());
+			if ((left <= 0) || !SDL_WaitConditionTimeout(p.cond, p.mutex, static_cast<int32_t>(left / 1000000 + 1))) {
 				break;
 			}
 		}
@@ -472,7 +472,7 @@ namespace blitzllvm::runtime::gfx {
 		switch (event.type) {
 		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 			// The watch of the events usually had the swapchain made again already, when the event came from the window system.
-			if ((p->chain_w != uint32_t(event.window.data1)) || (p->chain_h != uint32_t(event.window.data2))) {
+			if ((p->chain_w != static_cast<uint32_t>(event.window.data1)) || (p->chain_h != static_cast<uint32_t>(event.window.data2))) {
 				p->needs_swapchain = true;
 			}
 			p->dirty = true;

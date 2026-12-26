@@ -40,7 +40,7 @@ static void test_single_thread() {
 static void test_threads(int32_t producers, int32_t consumers, size_t capacity, bool use_try) {
 	blitzllvm::runtime::mpmc_queue<uint32_t> q(capacity);
 	const uint32_t per_producer = 100000;
-	const uint32_t total = per_producer * uint32_t(producers);
+	const uint32_t total = per_producer * static_cast<uint32_t>(producers);
 	std::vector<std::atomic<uint8_t>> seen(total);
 	std::atomic<uint32_t> taken{0};
 	std::vector<std::thread> threads;
@@ -67,7 +67,7 @@ static void test_threads(int32_t producers, int32_t consumers, size_t capacity, 
 	for (int32_t p = 0; p < producers; p++) {
 		makers.emplace_back([&, p] {
 			for (uint32_t i = 0; i < per_producer; i++) {
-				uint32_t item = uint32_t(p) * per_producer + i + 1;
+				uint32_t item = static_cast<uint32_t>(p) * per_producer + i + 1;
 				if (use_try) {
 					while (!q.try_push(item)) {
 						std::this_thread::yield();

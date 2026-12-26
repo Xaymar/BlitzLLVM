@@ -104,14 +104,14 @@ namespace blitzllvm::runtime {
 		out.data = &d;
 		out.positions = d.positions.data;
 		out.normals = d.normals.data;
-		out.frames = uint32_t(d.frames);
-		out.vertices = uint32_t(d.verts);
+		out.frames = static_cast<uint32_t>(d.frames);
+		out.vertices = static_cast<uint32_t>(d.verts);
 		out.from = s.shown_from;
 		out.from_positions = s.from_positions.data;
 		out.from_normals = s.from_normals.data;
 		out.from_serial = s.from_serial;
-		out.frame_a = uint32_t(s.shown_a);
-		out.frame_b = uint32_t(s.shown_b);
+		out.frame_a = static_cast<uint32_t>(s.shown_a);
+		out.frame_b = static_cast<uint32_t>(s.shown_b);
 		out.blend = s.shown_blend;
 		out.pose_version = &s.pose_version;
 		return !s.shown_from || (s.from_positions.size == out.vertices * 3);
@@ -120,7 +120,7 @@ namespace blitzllvm::runtime {
 	static void copy_floats(buffer<float>& to, buffer<float> const & from) {
 		to.reserve(from.size);
 		if (from.size) {
-			memcpy(to.data, from.data, size_t(from.size) * sizeof(float));
+			memcpy(to.data, from.data, static_cast<size_t>(from.size) * sizeof(float));
 		}
 		to.size = from.size;
 	}
@@ -155,11 +155,11 @@ namespace blitzllvm::runtime {
 
 	// How the model looks, between two frames, as positions and normals for the vertices.
 	static void pose(md2_data const & d, int32_t frame_a, int32_t frame_b, float blend, float* positions, float* normals) {
-		const float* pa = d.positions.data + size_t(frame_a) * size_t(d.verts) * 3;
-		const float* pb = d.positions.data + size_t(frame_b) * size_t(d.verts) * 3;
-		const float* na = d.normals.data + size_t(frame_a) * size_t(d.verts) * 3;
-		const float* nb = d.normals.data + size_t(frame_b) * size_t(d.verts) * 3;
-		for (size_t i = 0; i < size_t(d.verts) * 3; i++) {
+		const float* pa = d.positions.data + static_cast<size_t>(frame_a) * static_cast<size_t>(d.verts) * 3;
+		const float* pb = d.positions.data + static_cast<size_t>(frame_b) * static_cast<size_t>(d.verts) * 3;
+		const float* na = d.normals.data + static_cast<size_t>(frame_a) * static_cast<size_t>(d.verts) * 3;
+		const float* nb = d.normals.data + static_cast<size_t>(frame_b) * static_cast<size_t>(d.verts) * 3;
+		for (size_t i = 0; i < static_cast<size_t>(d.verts) * 3; i++) {
 			positions[i] = (pb[i] - pa[i]) * blend + pa[i];
 			normals[i] = (nb[i] - na[i]) * blend + na[i];
 		}
@@ -170,13 +170,13 @@ namespace blitzllvm::runtime {
 		md2_data const & d = *s.data;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
-			int32_t frame = int32_t(s.time);
+			int32_t frame = static_cast<int32_t>(s.time);
 			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
-			const float* pf = d.positions.data + size_t(frame) * size_t(d.verts) * 3;
-			const float* nf = d.normals.data + size_t(frame) * size_t(d.verts) * 3;
-			for (size_t i = 0; i < size_t(d.verts) * 3; i++) {
-				positions[i] = (pf[i] - s.from_positions[uint32_t(i)]) * s.transition_time + s.from_positions[uint32_t(i)];
-				normals[i] = (nf[i] - s.from_normals[uint32_t(i)]) * s.transition_time + s.from_normals[uint32_t(i)];
+			const float* pf = d.positions.data + static_cast<size_t>(frame) * static_cast<size_t>(d.verts) * 3;
+			const float* nf = d.normals.data + static_cast<size_t>(frame) * static_cast<size_t>(d.verts) * 3;
+			for (size_t i = 0; i < static_cast<size_t>(d.verts) * 3; i++) {
+				positions[i] = (pf[i] - s.from_positions[static_cast<uint32_t>(i)]) * s.transition_time + s.from_positions[static_cast<uint32_t>(i)];
+				normals[i] = (nf[i] - s.from_normals[static_cast<uint32_t>(i)]) * s.transition_time + s.from_normals[static_cast<uint32_t>(i)];
 			}
 		} else {
 			pose(d, s.frame_a, s.frame_b, s.blend, positions, normals);
@@ -187,9 +187,9 @@ namespace blitzllvm::runtime {
 	static void measure_pose(md2_data const & d, const float* positions, float* box, float& edge) {
 		box[0] = box[1] = box[2] = 1e30f;
 		box[3] = box[4] = box[5] = -1e30f;
-		for (size_t i = 0; i < size_t(d.verts); i++) {
+		for (size_t i = 0; i < static_cast<size_t>(d.verts); i++) {
 			for (int32_t k = 0; k < 3; k++) {
-				float p = positions[i * 3 + size_t(k)];
+				float p = positions[i * 3 + static_cast<size_t>(k)];
 				box[k] = p < box[k] ? p : box[k];
 				box[3 + k] = p > box[3 + k] ? p : box[3 + k];
 			}
@@ -197,13 +197,13 @@ namespace blitzllvm::runtime {
 		edge = 0;
 		for (uint32_t t = 0; t + 2 < d.indices.size; t += 3) {
 			for (int32_t k = 0; k < 3; k++) {
-				uint32_t a = d.indices[t + uint32_t(k)];
-				uint32_t b = d.indices[t + uint32_t((k + 1) % 3)];
-				if ((a >= uint32_t(d.verts)) || (b >= uint32_t(d.verts))) {
+				uint32_t a = d.indices[t + static_cast<uint32_t>(k)];
+				uint32_t b = d.indices[t + static_cast<uint32_t>((k + 1) % 3)];
+				if ((a >= static_cast<uint32_t>(d.verts)) || (b >= static_cast<uint32_t>(d.verts))) {
 					continue;
 				}
-				const float* pa = positions + size_t(a) * 3;
-				const float* pb = positions + size_t(b) * 3;
+				const float* pa = positions + static_cast<size_t>(a) * 3;
+				const float* pb = positions + static_cast<size_t>(b) * 3;
 				float dx = pa[0] - pb[0];
 				float dy = pa[1] - pb[1];
 				float dz = pa[2] - pb[2];
@@ -216,16 +216,16 @@ namespace blitzllvm::runtime {
 	// The two poses that the surface shows (what show recorded): the positions and normals of the first, of the second, and the blend.
 	static void shown_poses(md2_state const & s, const float*& pa, const float*& na, const float*& pb, const float*& nb) {
 		md2_data const & d = *s.data;
-		const size_t frame = size_t(d.verts) * 3;
+		const size_t frame = static_cast<size_t>(d.verts) * 3;
 		if (s.shown_from) {
 			pa = s.from_positions.data;
 			na = s.from_normals.data;
 		} else {
-			pa = d.positions.data + size_t(s.shown_a) * frame;
-			na = d.normals.data + size_t(s.shown_a) * frame;
+			pa = d.positions.data + static_cast<size_t>(s.shown_a) * frame;
+			na = d.normals.data + static_cast<size_t>(s.shown_a) * frame;
 		}
-		pb = d.positions.data + size_t(s.shown_b) * frame;
-		nb = d.normals.data + size_t(s.shown_b) * frame;
+		pb = d.positions.data + static_cast<size_t>(s.shown_b) * frame;
+		nb = d.normals.data + static_cast<size_t>(s.shown_b) * frame;
 	}
 
 	// Writes the pose that the model shows into its surface, straight from the frames of the file: every vertex is a blend of two positions
@@ -238,9 +238,9 @@ namespace blitzllvm::runtime {
 		const float* nb;
 		shown_poses(s, pa, na, pb, nb);
 		const float blend = s.shown_blend;
-		for (int32_t i = 0; i < d.verts && uint32_t(i) < surf.vertices.size; i++) {
-			vertex3d& v = surf.vertices[uint32_t(i)];
-			const size_t k = size_t(i) * 3;
+		for (int32_t i = 0; i < d.verts && static_cast<uint32_t>(i) < surf.vertices.size; i++) {
+			vertex3d& v = surf.vertices[static_cast<uint32_t>(i)];
+			const size_t k = static_cast<size_t>(i) * 3;
 			v.x = (pb[k + 0] - pa[k + 0]) * blend + pa[k + 0];
 			v.y = (pb[k + 1] - pa[k + 1]) * blend + pa[k + 1];
 			v.z = (pb[k + 2] - pa[k + 2]) * blend + pa[k + 2];
@@ -254,8 +254,8 @@ namespace blitzllvm::runtime {
 		md2_state const & s = *surf.pose_md2;
 		md2_data const & d = *s.data;
 		// An edge of a blend of two poses is the same blend of the edge in both, so it is no longer than the longer of the two.
-		float a = s.shown_from ? s.from_edge : d.frame_edges[uint32_t(s.shown_a)];
-		float b = d.frame_edges[uint32_t(s.shown_b)];
+		float a = s.shown_from ? s.from_edge : d.frame_edges[static_cast<uint32_t>(s.shown_a)];
+		float b = d.frame_edges[static_cast<uint32_t>(s.shown_b)];
 		return (a > b ? a : b) > limit * 0.99f;
 	}
 
@@ -271,7 +271,7 @@ namespace blitzllvm::runtime {
 		float blend;
 		if (s.mode & 0x8000) {
 			// On the way from the old pose to the first frame of the new one.
-			int32_t frame = int32_t(s.time);
+			int32_t frame = static_cast<int32_t>(s.time);
 			frame = frame < 0 ? 0 : (frame >= d.frames ? d.frames - 1 : frame);
 			blend = s.transition_time;
 			s.shown_from = true;
@@ -285,12 +285,12 @@ namespace blitzllvm::runtime {
 		}
 		s.shown_blend = blend;
 		if (d.frame_boxes.size == 0) {
-			d.frame_boxes.reserve(uint32_t(d.frames) * 6);
-			d.frame_edges.reserve(uint32_t(d.frames));
-			d.frame_boxes.size = uint32_t(d.frames) * 6;
-			d.frame_edges.size = uint32_t(d.frames);
+			d.frame_boxes.reserve(static_cast<uint32_t>(d.frames) * 6);
+			d.frame_edges.reserve(static_cast<uint32_t>(d.frames));
+			d.frame_boxes.size = static_cast<uint32_t>(d.frames) * 6;
+			d.frame_edges.size = static_cast<uint32_t>(d.frames);
 			for (int32_t f = 0; f < d.frames; f++) {
-				measure_pose(d, d.positions.data + size_t(f) * size_t(d.verts) * 3, d.frame_boxes.data + size_t(f) * 6, d.frame_edges.data[f]);
+				measure_pose(d, d.positions.data + static_cast<size_t>(f) * static_cast<size_t>(d.verts) * 3, d.frame_boxes.data + static_cast<size_t>(f) * 6, d.frame_edges.data[f]);
 			}
 		}
 		surf.dirty = true;
@@ -298,9 +298,9 @@ namespace blitzllvm::runtime {
 		surf.bound_valid = false;
 		// Every vertex is between its places in the two poses, so the box is the one around the boxes of both. Not for a blend outside of
 		// them, or a model that the frames do not fit, which are worked out right away.
-		const float* box_a = s.shown_from ? s.from_box : d.frame_boxes.data + size_t(s.shown_a) * 6;
-		const float* box_b = d.frame_boxes.data + size_t(s.shown_b) * 6;
-		if ((blend >= 0) && (blend <= 1) && (surf.vertices.size == uint32_t(d.verts)) && (d.verts > 0)) {
+		const float* box_a = s.shown_from ? s.from_box : d.frame_boxes.data + static_cast<size_t>(s.shown_a) * 6;
+		const float* box_b = d.frame_boxes.data + static_cast<size_t>(s.shown_b) * 6;
+		if ((blend >= 0) && (blend <= 1) && (surf.vertices.size == static_cast<uint32_t>(d.verts)) && (d.verts > 0)) {
 			for (uint32_t k = 0; k < 3; k++) {
 				float lo = box_a[k] < box_b[k] ? box_a[k] : box_b[k];
 				float hi = box_a[3 + k] > box_b[3 + k] ? box_a[3 + k] : box_b[3 + k];
@@ -338,25 +338,25 @@ namespace blitzllvm::runtime {
 		s.time += s.speed * elapsed;
 		// Past the end of the frames, whatever the mode says happens as often as it takes.
 		for (int32_t guard = 0; guard < 64; guard++) {
-			if (s.time < float(s.first)) {
+			if (s.time < static_cast<float>(s.first)) {
 				if (s.mode == 1) {
-					s.time += float(s.length);
+					s.time += static_cast<float>(s.length);
 				} else if (s.mode == 2) {
-					s.time = float(s.first) + (float(s.first) - s.time);
+					s.time = static_cast<float>(s.first) + (static_cast<float>(s.first) - s.time);
 					s.speed = -s.speed;
 				} else {
-					s.time = float(s.first);
+					s.time = static_cast<float>(s.first);
 					s.mode = 0;
 					break;
 				}
-			} else if (s.time >= float(s.last)) {
+			} else if (s.time >= static_cast<float>(s.last)) {
 				if (s.mode == 1) {
-					s.time -= float(s.length);
+					s.time -= static_cast<float>(s.length);
 				} else if (s.mode == 2) {
-					s.time = float(s.last) - (s.time - float(s.last));
+					s.time = static_cast<float>(s.last) - (s.time - static_cast<float>(s.last));
 					s.speed = -s.speed;
 				} else {
-					s.time = float(s.last);
+					s.time = static_cast<float>(s.last);
 					s.mode = 0;
 					break;
 				}
@@ -364,7 +364,7 @@ namespace blitzllvm::runtime {
 				break;
 			}
 		}
-		s.frame_a = int32_t(floorf(s.time));
+		s.frame_a = static_cast<int32_t>(floorf(s.time));
 		s.frame_b = s.frame_a + 1;
 		if (s.mode == 1 && s.frame_b == s.last) {
 			s.frame_b = s.first;
@@ -428,7 +428,7 @@ namespace blitzllvm::runtime::models::md2 {
 
 	// The file is read where it is mapped (see core/mapped_file.hpp); the parts are copied out, as the file need not keep them aligned.
 	static bool read_at(bb_mapped_file_scope const & f, int64_t offset, void* into, size_t size) {
-		if ((offset < 0) || (size_t(offset) > f.size()) || (size > f.size() - size_t(offset))) {
+		if ((offset < 0) || (static_cast<size_t>(offset) > f.size()) || (size > f.size() - static_cast<size_t>(offset))) {
 			return false;
 		}
 		memcpy(into, f.data() + offset, size);
@@ -436,7 +436,7 @@ namespace blitzllvm::runtime::models::md2 {
 	}
 
 	// How much memory the positions and normals of the frames of a model can take.
-	static constexpr uint64_t max_data_bytes = uint64_t(256) << 20;
+	static constexpr uint64_t max_data_bytes = static_cast<uint64_t>(256) << 20;
 
 	static md2_data* read_md2(const char* path) {
 		bb_mapped_file_scope f;
@@ -448,16 +448,16 @@ namespace blitzllvm::runtime::models::md2 {
 			return nullptr;
 		}
 		// Counts from a file can say anything, so they have to fit in it.
-		int64_t size = int64_t(f.size());
-		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (int64_t(h.frames_at) < 0) || (int64_t(h.frames_at) + int64_t(h.frames) * int64_t(h.frame_size) > size) || (h.frame_size < int64_t(40 + h.vertices * 4)) || (int64_t(h.texture_coordinates_at) + int64_t(h.texture_coordinates) * 4 > size) || (int64_t(h.triangles_at) + int64_t(h.triangles) * 12 > size)) {
+		int64_t size = static_cast<int64_t>(f.size());
+		if ((h.frames < 1) || (h.frames > 4096) || (h.vertices < 1) || (h.vertices > 8192) || (h.triangles < 1) || (h.triangles > 65535) || (h.texture_coordinates < 1) || (h.texture_coordinates > 65535) || (h.skin_width < 1) || (h.skin_height < 1) || (static_cast<int64_t>(h.frames_at) < 0) || (static_cast<int64_t>(h.frames_at) + static_cast<int64_t>(h.frames) * static_cast<int64_t>(h.frame_size) > size) || (h.frame_size < static_cast<int64_t>(40 + h.vertices * 4)) || (static_cast<int64_t>(h.texture_coordinates_at) + static_cast<int64_t>(h.texture_coordinates) * 4 > size) || (static_cast<int64_t>(h.triangles_at) + static_cast<int64_t>(h.triangles) * 12 > size)) {
 			return nullptr;
 		}
 
 		buffer<texture_coordinate> uvs;
-		uvs.reserve(uint32_t(h.texture_coordinates));
+		uvs.reserve(static_cast<uint32_t>(h.texture_coordinates));
 		buffer<file_triangle> tris;
-		tris.reserve(uint32_t(h.triangles));
-		if (!read_at(f, h.texture_coordinates_at, uvs.data, size_t(h.texture_coordinates) * sizeof(texture_coordinate)) || !read_at(f, h.triangles_at, tris.data, size_t(h.triangles) * sizeof(file_triangle))) {
+		tris.reserve(static_cast<uint32_t>(h.triangles));
+		if (!read_at(f, h.texture_coordinates_at, uvs.data, static_cast<size_t>(h.texture_coordinates) * sizeof(texture_coordinate)) || !read_at(f, h.triangles_at, tris.data, static_cast<size_t>(h.triangles) * sizeof(file_triangle))) {
 			uvs.release();
 			tris.release();
 			return nullptr;
@@ -478,27 +478,27 @@ namespace blitzllvm::runtime::models::md2 {
 					k = {0, 0};
 				}
 				uint32_t found = corners.size;
-				auto known = corner_of.find((uint32_t(k.vertex) << 16) | k.texture_coordinate);
+				auto known = corner_of.find((static_cast<uint32_t>(k.vertex) << 16) | k.texture_coordinate);
 				if (known != corner_of.end()) {
 					found = known->second;
 				}
 				if (found == corners.size) {
-					corner_of.emplace((uint32_t(k.vertex) << 16) | k.texture_coordinate, corners.size);
+					corner_of.emplace((static_cast<uint32_t>(k.vertex) << 16) | k.texture_coordinate, corners.size);
 					corners.push(k);
-					d->uvs.push(float(uvs.data[k.texture_coordinate].u) / float(h.skin_width));
-					d->uvs.push(float(uvs.data[k.texture_coordinate].v) / float(h.skin_height));
+					d->uvs.push(static_cast<float>(uvs.data[k.texture_coordinate].u) / static_cast<float>(h.skin_width));
+					d->uvs.push(static_cast<float>(uvs.data[k.texture_coordinate].v) / static_cast<float>(h.skin_height));
 				}
-				triangle[c] = uint16_t(found);
+				triangle[c] = static_cast<uint16_t>(found);
 			}
 			// The corners are turned around to face the way they do in Blitz.
 			d->indices.push(triangle[0]);
 			d->indices.push(triangle[2]);
 			d->indices.push(triangle[1]);
 		}
-		d->verts = int32_t(corners.size);
+		d->verts = static_cast<int32_t>(corners.size);
 		// A frame is a position and a normal for each corner, and the file has few bytes for each frame: 65535 triangles with no corner
 		// in common and 4096 frames that share their bytes are 2.4 GB of floats from a file of 1 MB.
-		if (uint64_t(d->frames) * uint64_t(d->verts) * 3 * sizeof(float) * 2 > max_data_bytes) {
+		if (static_cast<uint64_t>(d->frames) * static_cast<uint64_t>(d->verts) * 3 * sizeof(float) * 2 > max_data_bytes) {
 			uvs.release();
 			tris.release();
 			corners.release();
@@ -507,15 +507,15 @@ namespace blitzllvm::runtime::models::md2 {
 			return nullptr;
 		}
 
-		d->positions.reserve(uint32_t(d->frames) * uint32_t(d->verts) * 3);
-		d->normals.reserve(uint32_t(d->frames) * uint32_t(d->verts) * 3);
+		d->positions.reserve(static_cast<uint32_t>(d->frames) * static_cast<uint32_t>(d->verts) * 3);
+		d->normals.reserve(static_cast<uint32_t>(d->frames) * static_cast<uint32_t>(d->verts) * 3);
 		buffer<file_vertex> raw;
-		raw.reserve(uint32_t(h.vertices));
+		raw.reserve(static_cast<uint32_t>(h.vertices));
 		bool ok = true;
 		for (int32_t frame = 0; frame < d->frames && ok; frame++) {
 			uint8_t block[40];
-			int64_t at = int64_t(h.frames_at) + int64_t(frame) * int64_t(h.frame_size);
-			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, size_t(h.vertices) * sizeof(file_vertex))) {
+			int64_t at = static_cast<int64_t>(h.frames_at) + static_cast<int64_t>(frame) * static_cast<int64_t>(h.frame_size);
+			if (!read_at(f, at, block, sizeof(block)) || !read_at(f, at + 40, raw.data, static_cast<size_t>(h.vertices) * sizeof(file_vertex))) {
 				ok = false;
 				break;
 			}
@@ -527,30 +527,30 @@ namespace blitzllvm::runtime::models::md2 {
 			vector3 s = {scale[1], scale[2], scale[0]};
 			vector3 t = {translate[1], translate[2], translate[0]};
 
-			float* positions = d->positions.data + size_t(frame) * size_t(d->verts) * 3;
-			float* normals = d->normals.data + size_t(frame) * size_t(d->verts) * 3;
+			float* positions = d->positions.data + static_cast<size_t>(frame) * static_cast<size_t>(d->verts) * 3;
+			float* normals = d->normals.data + static_cast<size_t>(frame) * static_cast<size_t>(d->verts) * 3;
 			for (int32_t i = 0; i < d->verts; i++) {
-				file_vertex const & v = raw.data[corners[uint32_t(i)].vertex];
-				positions[i * 3 + 0] = float(v.y) * s[0] + t[0];
-				positions[i * 3 + 1] = float(v.z) * s[1] + t[1];
-				positions[i * 3 + 2] = float(v.x) * s[2] + t[2];
+				file_vertex const & v = raw.data[corners[static_cast<uint32_t>(i)].vertex];
+				positions[i * 3 + 0] = static_cast<float>(v.y) * s[0] + t[0];
+				positions[i * 3 + 1] = static_cast<float>(v.z) * s[1] + t[1];
+				positions[i * 3 + 2] = static_cast<float>(v.x) * s[2] + t[2];
 			}
 
 			// Normals from the faces, for the vertices of the file so that the corners that were split keep together.
 			buffer<float> sums;
-			sums.reserve(uint32_t(h.vertices) * 3);
-			memset(sums.data, 0, size_t(h.vertices) * 3 * sizeof(float));
+			sums.reserve(static_cast<uint32_t>(h.vertices) * 3);
+			memset(sums.data, 0, static_cast<size_t>(h.vertices) * 3 * sizeof(float));
 			for (int32_t t3 = 0; t3 < d->tris; t3++) {
-				uint32_t a = d->indices[uint32_t(t3) * 3];
-				uint32_t b = d->indices[uint32_t(t3) * 3 + 1];
-				uint32_t c = d->indices[uint32_t(t3) * 3 + 2];
+				uint32_t a = d->indices[static_cast<uint32_t>(t3) * 3];
+				uint32_t b = d->indices[static_cast<uint32_t>(t3) * 3 + 1];
+				uint32_t c = d->indices[static_cast<uint32_t>(t3) * 3 + 2];
 				const float* pa = positions + a * 3;
 				const float* pb = positions + b * 3;
 				const float* pc = positions + c * 3;
 				vector3 n = cross(vector3::from(pb) - vector3::from(pa), vector3::from(pc) - vector3::from(pa));
 				uint32_t ids[3] = {a, b, c};
 				for (uint32_t id : ids) {
-					float* sum = sums.data + size_t(corners[id].vertex) * 3;
+					float* sum = sums.data + static_cast<size_t>(corners[id].vertex) * 3;
 					sum[0] += n[0];
 					sum[1] += n[1];
 					sum[2] += n[2];
@@ -558,7 +558,7 @@ namespace blitzllvm::runtime::models::md2 {
 			}
 			for (int32_t i = 0; i < d->verts; i++) {
 				vector3 n;
-				memcpy(n.data(), sums.data + size_t(corners[uint32_t(i)].vertex) * 3, sizeof(n));
+				memcpy(n.data(), sums.data + static_cast<size_t>(corners[static_cast<uint32_t>(i)].vertex) * 3, sizeof(n));
 				normalize(n);
 				memcpy(normals + i * 3, n.data(), sizeof(n));
 			}
@@ -573,7 +573,7 @@ namespace blitzllvm::runtime::models::md2 {
 			release_data(d);
 			return nullptr;
 		}
-		d->positions.size = uint32_t(d->frames) * uint32_t(d->verts) * 3;
+		d->positions.size = static_cast<uint32_t>(d->frames) * static_cast<uint32_t>(d->verts) * 3;
 		d->normals.size = d->positions.size;
 		return d;
 	}
@@ -612,8 +612,8 @@ extern "C" {
 		surface* s = create_surface(handle);
 		for (int32_t i = 0; i < d->verts; i++) {
 			vertex3d v = {};
-			v.u = d->uvs[uint32_t(i) * 2];
-			v.v = d->uvs[uint32_t(i) * 2 + 1];
+			v.u = d->uvs[static_cast<uint32_t>(i) * 2];
+			v.v = d->uvs[static_cast<uint32_t>(i) * 2 + 1];
 			v.set_white();
 			s->vertices.push(v);
 		}
@@ -638,7 +638,7 @@ extern "C" {
 		last = last < 0 ? 0 : (last >= frames ? frames - 1 : last);
 
 		if (transition > 0) {
-			uint32_t count = uint32_t(s.data->verts) * 3;
+			uint32_t count = static_cast<uint32_t>(s.data->verts) * 3;
 			buffer<float> positions;
 			buffer<float> normals;
 			positions.reserve(count);
@@ -662,10 +662,10 @@ extern "C" {
 		s.last = last;
 		s.length = last - first;
 		s.speed = speed;
-		s.time = (((mode & 0x7FFF) == 1) || (speed >= 0)) ? float(first) : float(last);
+		s.time = (((mode & 0x7FFF) == 1) || (speed >= 0)) ? static_cast<float>(first) : static_cast<float>(last);
 		s.mode = mode;
 		if ((speed == 0) || (s.length == 0)) {
-			s.frame_a = s.frame_b = int32_t(s.time);
+			s.frame_a = s.frame_b = static_cast<int32_t>(s.time);
 			s.blend = 0;
 			s.mode &= 0x8000;
 		}

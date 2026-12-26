@@ -36,9 +36,9 @@ namespace blitzllvm::runtime::shader_cache {
 	static constexpr uint32_t entry_format = 1;
 	// Entries that were not written for this long are deleted, once per process, when something new is stored. A shader that is still
 	// used is then compiled again once: cheaper than writing the time of every use.
-	static constexpr int64_t stale_seconds = int64_t(90) * 24 * 60 * 60;
+	static constexpr int64_t stale_seconds = static_cast<int64_t>(90) * 24 * 60 * 60;
 	// No entry is this big; a header that says so is damaged.
-	static constexpr uint64_t largest_entry = uint64_t(256) << 20;
+	static constexpr uint64_t largest_entry = static_cast<uint64_t>(256) << 20;
 
 // Files, folders and the user's cache folder by UTF-8 paths, without SDL and without std::filesystem (which the runtime does not use).
 #if defined(_WIN32)
@@ -103,10 +103,10 @@ namespace blitzllvm::runtime::shader_cache {
 		}
 		FILETIME now_file;
 		GetSystemTimeAsFileTime(&now_file);
-		uint64_t now = (uint64_t(now_file.dwHighDateTime) << 32) | now_file.dwLowDateTime;
+		uint64_t now = (static_cast<uint64_t>(now_file.dwHighDateTime) << 32) | now_file.dwLowDateTime;
 		do {
 			if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-				uint64_t written = (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+				uint64_t written = (static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
 				found(utf8(data.cFileName), (now > written) ? int64_t((now - written) / 10000000u) : 0);
 			}
 		} while (FindNextFileW(find, &data));
@@ -162,7 +162,7 @@ namespace blitzllvm::runtime::shader_cache {
 			std::string name = entry->d_name;
 			struct stat info;
 			if ((name.size() > suffix_length) && (name.compare(name.size() - suffix_length, suffix_length, suffix) == 0) && (::stat((dir + name).c_str(), &info) == 0) && S_ISREG(info.st_mode)) {
-				found(name, (now > info.st_mtime) ? int64_t(now - info.st_mtime) : 0);
+				found(name, (now > info.st_mtime) ? static_cast<int64_t>(now - info.st_mtime) : 0);
 			}
 		}
 		::closedir(handle);
@@ -183,7 +183,7 @@ namespace blitzllvm::runtime::shader_cache {
 #if defined(_WIN32)
 		return GetCurrentProcessId();
 #else
-		return uint64_t(::getpid());
+		return static_cast<uint64_t>(::getpid());
 #endif
 	}
 
@@ -210,7 +210,7 @@ namespace blitzllvm::runtime::shader_cache {
 
 	static std::string entry_name(std::string const & key) {
 		char name[32];
-		std::snprintf(name, sizeof(name), "%016" PRIx64 ".bin", uint64_t(hash(key.data(), key.size())));
+		std::snprintf(name, sizeof(name), "%016" PRIx64 ".bin", (hash(key.data(), key.size())));
 		return name;
 	}
 
@@ -279,7 +279,7 @@ namespace blitzllvm::runtime::shader_cache {
 		if ((!stored.empty() && (std::fread(stored.data(), stored.size(), 1, file.file) != 1)) || (stored != key)) {
 			return false;
 		}
-		data.resize(size_t(head.data_size));
+		data.resize(static_cast<size_t>(head.data_size));
 		if ((!data.empty() && (std::fread(data.data(), data.size(), 1, file.file) != 1)) || (hash(data.data(), data.size()) != head.data_hash)) {
 			data.clear();
 			return false;

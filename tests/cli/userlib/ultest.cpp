@@ -39,19 +39,19 @@ extern "C" {
 
 	// Every size of number: Narrow ones are extended by the caller and come back extended by the callee.
 	UL_EXPORT int8_t UlByte(int8_t value) {
-		return (int8_t)-value;
+		return static_cast<int8_t>(-value);
 	}
 
 	UL_EXPORT uint8_t UlUByte(uint8_t value) {
-		return (uint8_t)(value + 100);
+		return static_cast<uint8_t>(value + 100);
 	}
 
 	UL_EXPORT int16_t UlShort(int16_t value) {
-		return (int16_t)-value;
+		return static_cast<int16_t>(-value);
 	}
 
 	UL_EXPORT uint16_t UlUShort(uint16_t value) {
-		return (uint16_t)(value + 10000);
+		return static_cast<uint16_t>(value + 10000);
 	}
 
 	UL_EXPORT uint32_t UlUInt(uint32_t value) {
@@ -76,6 +76,6 @@ extern "C" {
 	}
 
 	UL_EXPORT float UlSecondFloat(const void* fields) {
-		return fields ? ((const float*)fields)[1] : -1.0f;
+		return fields ? (reinterpret_cast<const float*>(fields))[1] : -1.0f;
 	}
 }

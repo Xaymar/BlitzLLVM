@@ -38,7 +38,7 @@ namespace blitzllvm::runtime::models {
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t size = r.read_int();
-			size_t stop = r.pos + size_t(size);
+			size_t stop = r.pos + static_cast<size_t>(size);
 			if ((size < 0) || (stop > end)) {
 				r.failed = true;
 				return;
@@ -68,7 +68,7 @@ namespace blitzllvm::runtime::models {
 						}
 					}
 					for (int32_t s = 0; s < sets; s++) {
-						for (uint32_t i = 0; i < uint32_t(set_size); i++) {
+						for (uint32_t i = 0; i < static_cast<uint32_t>(set_size); i++) {
 							float c = r.read_float();
 							if ((s == 0) && (i < 2)) {
 								v.uv[i] = c;
@@ -89,7 +89,7 @@ namespace blitzllvm::runtime::models {
 				group->brush = r.read_int();
 				while ((r.pos + 12 <= stop) && !r.failed) {
 					for (uint32_t i = 0; i < 3; i++) {
-						group->indices.push(uint32_t(r.read_int()));
+						group->indices.push(static_cast<uint32_t>(r.read_int()));
 					}
 				}
 				node.groups.push(group);
@@ -114,7 +114,7 @@ namespace blitzllvm::runtime::models {
 		for (uint32_t i = 0; i < 4; i++)
 			wxyz[i] = r.read_float();
 		node->rot = quaternion::from_wxyz(wxyz);
-		int32_t index = int32_t(m.nodes.size);
+		int32_t index = static_cast<int32_t>(m.nodes.size);
 		m.nodes.push(node);
 
 		while ((r.pos + 8 <= end) && !r.failed) {
@@ -122,7 +122,7 @@ namespace blitzllvm::runtime::models {
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t size = r.read_int();
-			size_t stop = r.pos + size_t(size);
+			size_t stop = r.pos + static_cast<size_t>(size);
 			if ((size < 0) || (stop > end)) {
 				r.failed = true;
 				return;
@@ -138,7 +138,7 @@ namespace blitzllvm::runtime::models {
 			} else if (!strcmp(tag, "KEYS")) {
 				int32_t flags = r.read_int();
 				while ((r.pos + 4 <= stop) && !r.failed) {
-					float frame = float(r.read_int());
+					float frame = static_cast<float>(r.read_int());
 					if (flags & 1) {
 						key3 k = {
 							frame, {r.read_float(), r.read_float(), r.read_float()}
@@ -159,7 +159,7 @@ namespace blitzllvm::runtime::models {
 				}
 			} else if (!strcmp(tag, "ANIM")) {
 				r.read_int(); // Flags
-				float frames = float(r.read_int());
+				float frames = static_cast<float>(r.read_int());
 				float fps = r.read_float();
 				if (index == 0) {
 					m.frames = frames;
@@ -176,7 +176,7 @@ namespace blitzllvm::runtime::models {
 		reader r = {data, got, 0, false};
 		r.pos = 4;
 		int32_t size = r.read_int();
-		size_t end = 8 + size_t(size);
+		size_t end = 8 + static_cast<size_t>(size);
 		if (end > got) {
 			end = got;
 		}
@@ -186,7 +186,7 @@ namespace blitzllvm::runtime::models {
 			memcpy(tag, r.data + r.pos, 4);
 			r.pos += 4;
 			int32_t chunk = r.read_int();
-			size_t stop = r.pos + size_t(chunk);
+			size_t stop = r.pos + static_cast<size_t>(chunk);
 			if ((chunk < 0) || (stop > end)) {
 				r.failed = true;
 				break;

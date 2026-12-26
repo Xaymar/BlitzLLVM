@@ -146,9 +146,9 @@ namespace blitzllvm::runtime::gfx {
 			} else if (kind == 2) {
 				uint16_t v;
 				memcpy(&v, texel + c * 2, 2);
-				rgba[c] = float(v) * (1.0f / 65535.0f);
+				rgba[c] = static_cast<float>(v) * (1.0f / 65535.0f);
 			} else {
-				rgba[c] = float(texel[c]) * (1.0f / 255.0f);
+				rgba[c] = static_cast<float>(texel[c]) * (1.0f / 255.0f);
 			}
 		}
 	}
@@ -167,10 +167,10 @@ namespace blitzllvm::runtime::gfx {
 			} else {
 				v = (v > 0.0f) ? ((v < 1.0f) ? v : 1.0f) : 0.0f; // NaN is 0 too.
 				if (kind == 2) {
-					uint16_t u = uint16_t(v * 65535.0f + 0.5f);
+					uint16_t u = static_cast<uint16_t>(v * 65535.0f + 0.5f);
 					memcpy(texel + c * 2, &u, 2);
 				} else {
-					texel[c] = uint8_t(v * 255.0f + 0.5f);
+					texel[c] = static_cast<uint8_t>(v * 255.0f + 0.5f);
 				}
 			}
 		}
@@ -182,12 +182,12 @@ namespace blitzllvm::runtime::gfx {
 		texel_to_float4(format, texel, f);
 		for (uint32_t c = 0; c < 4; c++) {
 			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
-			rgba[c] = uint8_t(v * 255.0f + 0.5f);
+			rgba[c] = static_cast<uint8_t>(v * 255.0f + 0.5f);
 		}
 	}
 
 	static void rgba8_to_ex(blitzllvm::runtime::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
-		const float f[4] = {float(rgba[0]) * (1.0f / 255.0f), float(rgba[1]) * (1.0f / 255.0f), float(rgba[2]) * (1.0f / 255.0f), float(rgba[3]) * (1.0f / 255.0f)};
+		const float f[4] = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
 		float4_to_texel(format, f, texel);
 	}
 
@@ -214,36 +214,36 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t filled = bits; filled < 8; filled *= 2) {
 			v |= v >> filled;
 		}
-		return uint8_t(v);
+		return static_cast<uint8_t>(v);
 	}
 
 	static uint32_t narrow_field(uint8_t value, uint32_t bits) {
 		uint32_t max = (1u << bits) - 1u;
-		return (uint32_t(value) * max + 127u) / 255u;
+		return (static_cast<uint32_t>(value) * max + 127u) / 255u;
 	}
 
 	// Copies the pixels of a rectangle of an image into new memory, as RGBA.
 	// Headless: the rectangle of the pixels in memory, row by row. They are RGBA8, which is what both native and not native are then.
 	static void cpu_rect(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t layer, uint8_t* pixels, bool store) {
-		size_t row = size_t(w) * 4;
-		uint8_t* first = img.cpu + ((size_t(layer) * img.height + size_t(y)) * img.width + size_t(x)) * 4;
+		size_t row = static_cast<size_t>(w) * 4;
+		uint8_t* first = img.cpu + ((static_cast<size_t>(layer) * img.height + static_cast<size_t>(y)) * img.width + static_cast<size_t>(x)) * 4;
 		for (int32_t r = 0; r < h; r++) {
-			uint8_t* at = first + size_t(r) * img.width * 4;
+			uint8_t* at = first + static_cast<size_t>(r) * img.width * 4;
 			if (store) {
-				memcpy(at, pixels + size_t(r) * row, row);
+				memcpy(at, pixels + static_cast<size_t>(r) * row, row);
 			} else {
-				memcpy(pixels + size_t(r) * row, at, row);
+				memcpy(pixels + static_cast<size_t>(r) * row, at, row);
 			}
 		}
 	}
 
 	uint8_t* read_pixels(gpu_image& img, int32_t x, int32_t y, int32_t w, int32_t h, bool native, uint32_t layer, uint32_t level) {
 		if (img.cpu) {
-			uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(w) * size_t(h) * 4));
+			uint8_t* out = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(w) * static_cast<size_t>(h) * 4));
 			cpu_rect(img, x, y, w, h, layer, out, false);
 			return out;
 		}
-		uint64_t size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
+		uint64_t size = static_cast<uint64_t>(w) * static_cast<uint64_t>(h) * pixel_bytes(img.format);
 		rhi::gpu_buffer staging;
 		void* mapped;
 		rhi::create_buffer(staging, size, rhi::transfer_destination, rhi::memory::mapped);
@@ -258,13 +258,13 @@ namespace blitzllvm::runtime::gfx {
 		copy.image.layer = layer;
 		copy.image.x = x;
 		copy.image.y = y;
-		copy.w = uint32_t(w);
-		copy.h = uint32_t(h);
-		blitzllvm::runtime::rhi::copy_image_to_buffer(uint64_t(img.image), uint64_t(staging.vk), &copy, 1);
+		copy.w = static_cast<uint32_t>(w);
+		copy.h = static_cast<uint32_t>(h);
+		blitzllvm::runtime::rhi::copy_image_to_buffer((img.image), (staging.vk), &copy, 1);
 		transition(img, previous);
 		submit_commands();
 
-		size_t count = size_t(w) * size_t(h);
+		size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
 		uint8_t* out = static_cast<uint8_t*>(bb_malloc(count * (native ? pixel_bytes(img.format) : 4)));
 		if (native) {
 			memcpy(out, mapped, count * pixel_bytes(img.format));
@@ -272,10 +272,10 @@ namespace blitzllvm::runtime::gfx {
 			const uint32_t* packed = static_cast<const uint32_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
 				uint32_t v = packed[i];
-				out[i * 4 + 0] = uint8_t(((v & 1023) * 255 + 511) / 1023);
-				out[i * 4 + 1] = uint8_t((((v >> 10) & 1023) * 255 + 511) / 1023);
-				out[i * 4 + 2] = uint8_t((((v >> 20) & 1023) * 255 + 511) / 1023);
-				out[i * 4 + 3] = uint8_t((v >> 30) * 85);
+				out[i * 4 + 0] = static_cast<uint8_t>(((v & 1023) * 255 + 511) / 1023);
+				out[i * 4 + 1] = static_cast<uint8_t>((((v >> 10) & 1023) * 255 + 511) / 1023);
+				out[i * 4 + 2] = static_cast<uint8_t>((((v >> 20) & 1023) * 255 + 511) / 1023);
+				out[i * 4 + 3] = static_cast<uint8_t>((v >> 30) * 85);
 			}
 		} else if (const packed_layout* l = packed_layout_of(img.format)) {
 			const uint16_t* packed = static_cast<const uint16_t*>(mapped);
@@ -287,7 +287,7 @@ namespace blitzllvm::runtime::gfx {
 		} else if (img.format == blitzllvm::runtime::rhi::format::rgba16f) {
 			const uint16_t* wide = static_cast<const uint16_t*>(mapped);
 			for (size_t i = 0; i < count * 4; i++) {
-				out[i] = uint8_t((uint32_t(half_to_unorm16(wide[i])) * 255 + 32767) / 65535);
+				out[i] = static_cast<uint8_t>((static_cast<uint32_t>(half_to_unorm16(wide[i])) * 255 + 32767) / 65535);
 			}
 		} else if (is_ex_format(img.format)) {
 			const uint8_t* texels = static_cast<const uint8_t*>(mapped);
@@ -314,7 +314,7 @@ namespace blitzllvm::runtime::gfx {
 		if (recipe.kind == image_recipe::content::blocks) {
 			return; // Drawn to or written, such an image is turned into RGBA first.
 		}
-		if ((x < 0) || (y < 0) || (w <= 0) || (h <= 0) || (uint32_t(x + w) > recipe.width) || (uint32_t(y + h) > recipe.height)) {
+		if ((x < 0) || (y < 0) || (w <= 0) || (h <= 0) || (static_cast<uint32_t>(x + w) > recipe.width) || (static_cast<uint32_t>(y + h) > recipe.height)) {
 			return;
 		}
 		if (recipe.from_file) {
@@ -322,10 +322,10 @@ namespace blitzllvm::runtime::gfx {
 			recipe.from_file = false;
 			if (img.image && !device_lost()) {
 				flush(); // What waits to be drawn or copied to it is part of it.
-				size_t layer_bytes = size_t(recipe.width) * recipe.height * 4;
+				size_t layer_bytes = static_cast<size_t>(recipe.width) * recipe.height * 4;
 				recipe.data.resize(layer_bytes * recipe.layers);
 				for (uint32_t each = 0; each < recipe.layers; each++) {
-					uint8_t* current = read_pixels(img, 0, 0, int32_t(recipe.width), int32_t(recipe.height), false, each);
+					uint8_t* current = read_pixels(img, 0, 0, static_cast<int32_t>(recipe.width), static_cast<int32_t>(recipe.height), false, each);
 					memcpy(recipe.data.data() + layer_bytes * each, current, layer_bytes);
 					bb_free(current);
 				}
@@ -340,10 +340,10 @@ namespace blitzllvm::runtime::gfx {
 			recipe.kind = image_recipe::content::pixels;
 			recipe.mipmaps = recipe.mips > 1;
 			recipe.srgb = img.srgb;
-			recipe.data.assign(size_t(recipe.width) * recipe.height * 4 * recipe.layers, 0);
+			recipe.data.assign(static_cast<size_t>(recipe.width) * recipe.height * 4 * recipe.layers, 0);
 		}
 		for (int32_t row = 0; row < h; row++) {
-			memcpy(recipe.data.data() + (size_t(recipe.width) * recipe.height * layer + size_t(y + row) * recipe.width + size_t(x)) * 4, rgba + size_t(row) * size_t(w) * 4, size_t(w) * 4);
+			memcpy(recipe.data.data() + (static_cast<size_t>(recipe.width) * recipe.height * layer + static_cast<size_t>(y + row) * recipe.width + static_cast<size_t>(x)) * 4, rgba + static_cast<size_t>(row) * static_cast<size_t>(w) * 4, static_cast<size_t>(w) * 4);
 		}
 	}
 
@@ -356,18 +356,18 @@ namespace blitzllvm::runtime::gfx {
 
 	// Puts the pixels into a new staging buffer in the format of the image.
 	static rhi::gpu_buffer stage_pixels(gpu_image& img, int32_t w, int32_t h, const uint8_t* rgba, bool native) {
-		uint64_t size = uint64_t(w) * uint64_t(h) * pixel_bytes(img.format);
+		uint64_t size = static_cast<uint64_t>(w) * static_cast<uint64_t>(h) * pixel_bytes(img.format);
 		rhi::gpu_buffer staging;
 		rhi::create_buffer(staging, size, rhi::transfer_source, rhi::memory::mapped);
 		void* mapped = staging.mapped;
-		size_t count = size_t(w) * size_t(h);
+		size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
 		if (native) {
 			memcpy(mapped, rgba, count * pixel_bytes(img.format));
 		} else if (img.format == blitzllvm::runtime::rhi::format::a2bgr10) {
 			uint32_t* packed = static_cast<uint32_t*>(mapped);
 			for (size_t i = 0; i < count; i++) {
-				uint32_t a = (uint32_t(rgba[i * 4 + 3]) + 42) / 85;
-				packed[i] = ((uint32_t(rgba[i * 4 + 0]) * 1023 + 127) / 255) | (((uint32_t(rgba[i * 4 + 1]) * 1023 + 127) / 255) << 10) | (((uint32_t(rgba[i * 4 + 2]) * 1023 + 127) / 255) << 20) | ((a > 3 ? 3 : a) << 30);
+				uint32_t a = (static_cast<uint32_t>(rgba[i * 4 + 3]) + 42) / 85;
+				packed[i] = ((static_cast<uint32_t>(rgba[i * 4 + 0]) * 1023 + 127) / 255) | (((static_cast<uint32_t>(rgba[i * 4 + 1]) * 1023 + 127) / 255) << 10) | (((static_cast<uint32_t>(rgba[i * 4 + 2]) * 1023 + 127) / 255) << 20) | ((a > 3 ? 3 : a) << 30);
 			}
 		} else if (const packed_layout* l = packed_layout_of(img.format)) {
 			uint16_t* packed = static_cast<uint16_t*>(mapped);
@@ -376,12 +376,12 @@ namespace blitzllvm::runtime::gfx {
 				for (uint32_t c = 0; c < 4; c++) {
 					word |= l->bits[c] ? (narrow_field(rgba[i * 4 + c], l->bits[c]) << l->shift[c]) : 0u;
 				}
-				packed[i] = uint16_t(word);
+				packed[i] = static_cast<uint16_t>(word);
 			}
 		} else if (img.format == blitzllvm::runtime::rhi::format::rgba16f) {
 			uint16_t* wide = static_cast<uint16_t*>(mapped);
 			for (size_t i = 0; i < count * 4; i++) {
-				wide[i] = unorm16_to_half(uint16_t(rgba[i] * 257)); // 255 * 257 = 65535.
+				wide[i] = unorm16_to_half(static_cast<uint16_t>(rgba[i] * 257)); // 255 * 257 = 65535.
 			}
 		} else if (is_ex_format(img.format)) {
 			uint8_t* texels = static_cast<uint8_t*>(mapped);
@@ -418,9 +418,9 @@ namespace blitzllvm::runtime::gfx {
 		copy.image.layer = layer;
 		copy.image.x = x;
 		copy.image.y = y;
-		copy.w = uint32_t(w);
-		copy.h = uint32_t(h);
-		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(staging.vk), uint64_t(img.image), &copy, 1);
+		copy.w = static_cast<uint32_t>(w);
+		copy.h = static_cast<uint32_t>(h);
+		blitzllvm::runtime::rhi::copy_buffer_to_image((staging.vk), (img.image), &copy, 1);
 		transition(img, previous);
 		submit_commands();
 
@@ -442,11 +442,11 @@ namespace blitzllvm::runtime::gfx {
 		graveyard.push({staging.vk, staging.allocation}); // Freed once the flush that records the copy is done on the GPU.
 		upload_record u;
 		u.buffer = buffer;
-		u.image = uint64_t(img.image);
+		u.image = (img.image);
 		u.area = {x, y, w, h};
 		u.layer = layer;
 		u.level = level;
-		u.staging = uint64_t(staging.vk);
+		u.staging = (staging.vk);
 		add_upload_operation(buffer, uploads.size);
 		uploads.push(u);
 	}
@@ -454,7 +454,7 @@ namespace blitzllvm::runtime::gfx {
 	void record_upload(uint32_t index) {
 		upload_record& u = uploads[index];
 		target_ref t = resolve_target(u.buffer);
-		if (!t.image || (uint64_t(t.image->image) != u.image)) {
+		if (!t.image || ((t.image->image) != u.image)) {
 			return; // Freed or made again since.
 		}
 		gpu_image& img = *t.image;
@@ -467,9 +467,9 @@ namespace blitzllvm::runtime::gfx {
 		copy.image.layer = u.layer;
 		copy.image.x = u.area.x;
 		copy.image.y = u.area.y;
-		copy.w = uint32_t(u.area.w);
-		copy.h = uint32_t(u.area.h);
-		blitzllvm::runtime::rhi::copy_buffer_to_image(u.staging, uint64_t(img.image), &copy, 1);
+		copy.w = static_cast<uint32_t>(u.area.w);
+		copy.h = static_cast<uint32_t>(u.area.h);
+		blitzllvm::runtime::rhi::copy_buffer_to_image(u.staging, (img.image), &copy, 1);
 		transition(img, previous);
 	}
 
@@ -477,11 +477,11 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t i = 0; i < image_table.size; i++) {
 			if (!image_table[i].used) {
 				image_table[i] = entry;
-				return int32_t(i) + 1;
+				return static_cast<int32_t>(i) + 1;
 			}
 		}
 		image_table.push(entry);
-		return int32_t(image_table.size);
+		return static_cast<int32_t>(image_table.size);
 	}
 
 	int32_t make_internal_image(int32_t width, int32_t height, const uint8_t* rgba) {
@@ -490,7 +490,7 @@ namespace blitzllvm::runtime::gfx {
 		entry.internal = true;
 		entry.frame_size = {width, height};
 		entry.sheet_size = entry.frame_size;
-		upload_texture(entry.image, entry.set, uint32_t(width), uint32_t(height), rgba, g.sampler);
+		upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), rgba, g.sampler);
 		return add_image(entry);
 	}
 
@@ -532,14 +532,14 @@ namespace blitzllvm::runtime::gfx {
 			if (compressed) {
 				upload_compressed(entry.image, entry.set, *compressed, g.sampler, false, false);
 			} else {
-				upload_texture(entry.image, entry.set, uint32_t(sheet_w), uint32_t(sheet_h), pixels, g.sampler);
+				upload_texture(entry.image, entry.set, static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(sheet_h), pixels, g.sampler);
 			}
 		} else if (pixels && !blitzllvm::runtime::rhi::has_device()) {
 			// Headless: what was loaded or made is kept, so that the pixel commands read it (cpu_image_pixels).
-			size_t bytes = size_t(sheet_w) * size_t(sheet_h) * 4;
+			size_t bytes = static_cast<size_t>(sheet_w) * static_cast<size_t>(sheet_h) * 4;
 			entry.image.cpu = static_cast<uint8_t*>(bb_malloc(bytes));
-			entry.image.width = uint32_t(sheet_w);
-			entry.image.height = uint32_t(sheet_h);
+			entry.image.width = static_cast<uint32_t>(sheet_w);
+			entry.image.height = static_cast<uint32_t>(sheet_h);
 			memcpy(entry.image.cpu, pixels, bytes);
 		}
 		return add_image(entry);
@@ -557,9 +557,9 @@ namespace blitzllvm::runtime::gfx {
 		}
 		width = rgba->w;
 		height = rgba->h;
-		uint8_t* out = static_cast<uint8_t*>(bb_malloc(size_t(width) * size_t(height) * 4));
+		uint8_t* out = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(width) * static_cast<size_t>(height) * 4));
 		for (int32_t y = 0; y < height; y++) {
-			memcpy(out + size_t(y) * size_t(width) * 4, static_cast<uint8_t*>(rgba->pixels) + size_t(y) * size_t(rgba->pitch), size_t(width) * 4);
+			memcpy(out + static_cast<size_t>(y) * static_cast<size_t>(width) * 4, static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch), static_cast<size_t>(width) * 4);
 		}
 		SDL_DestroySurface(rgba);
 		return out;
@@ -602,7 +602,7 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 			bb_unmap_file(&file);
-			if (source.blocks && (source.block != block_format::bc5) && block_ok[int32_t(source.block)]) {
+			if (source.blocks && (source.block != block_format::bc5) && block_ok[static_cast<int32_t>(source.block)]) {
 				w = source.width;
 				h = source.height;
 				blocks = source;
@@ -635,16 +635,16 @@ namespace blitzllvm::runtime::gfx {
 		if (job->blocks.blocks) {
 			upload_compressed(e.image, e.set, job->blocks, g.sampler, false, false);
 		} else {
-			upload_texture(e.image, e.set, uint32_t(job->w), uint32_t(job->h), job->pixels, g.sampler);
+			upload_texture(e.image, e.set, static_cast<uint32_t>(job->w), static_cast<uint32_t>(job->h), job->pixels, g.sampler);
 		}
 		delete job;
 	}
 
 	bool image_is_ready(int32_t handle) {
-		if ((handle < 1) || (uint32_t(handle) > image_table.size) || !image_table[uint32_t(handle) - 1].used) {
+		if ((handle < 1) || (static_cast<uint32_t>(handle) > image_table.size) || !image_table[static_cast<uint32_t>(handle) - 1].used) {
 			return false;
 		}
-		image_entry* e = &image_table[uint32_t(handle) - 1];
+		image_entry* e = &image_table[static_cast<uint32_t>(handle) - 1];
 		if (e->pending) {
 			if (!async_finished(e->pending)) {
 				return false;
@@ -661,8 +661,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// Stretched to dw by dh where those are given (the GUI in a window that the display scales): what is cut off the part at the
 		// edges of the frame is cut off the stretched part in the same proportion.
-		float stretch_x = (dw > 0) && (rw > 0) ? float(dw) / float(rw) : 1.0f;
-		float stretch_y = (dh > 0) && (rh > 0) ? float(dh) / float(rh) : 1.0f;
+		float stretch_x = (dw > 0) && (rw > 0) ? static_cast<float>(dw) / static_cast<float>(rw) : 1.0f;
+		float stretch_y = (dh > 0) && (rh > 0) ? static_cast<float>(dh) / static_cast<float>(rh) : 1.0f;
 		if ((frame < 0) || (frame >= e->frames)) {
 			bb_runtime_error("DrawImage: the frame does not exist.");
 		}
@@ -686,20 +686,20 @@ namespace blitzllvm::runtime::gfx {
 		int32_t cx;
 		int32_t cy;
 		frame_position(*e, frame, cx, cy);
-		float u0 = float(cx + rx) / float(e->sheet_size.x);
-		float v0 = float(cy + ry) / float(e->sheet_size.y);
-		float u1 = float(cx + rx + rw) / float(e->sheet_size.x);
-		float v1 = float(cy + ry + rh) / float(e->sheet_size.y);
-		float x0 = float(dx + g.draw2d.origin.x);
-		float y0 = float(dy + g.draw2d.origin.y);
-		float x1 = x0 + float(rw) * stretch_x;
-		float y1 = y0 + float(rh) * stretch_y;
+		float u0 = static_cast<float>(cx + rx) / static_cast<float>(e->sheet_size.x);
+		float v0 = static_cast<float>(cy + ry) / static_cast<float>(e->sheet_size.y);
+		float u1 = static_cast<float>(cx + rx + rw) / static_cast<float>(e->sheet_size.x);
+		float v1 = static_cast<float>(cy + ry + rh) / static_cast<float>(e->sheet_size.y);
+		float x0 = static_cast<float>(dx + g.draw2d.origin.x);
+		float y0 = static_cast<float>(dy + g.draw2d.origin.y);
+		float x1 = x0 + static_cast<float>(rw) * stretch_x;
+		float y1 = y0 + static_cast<float>(rh) * stretch_y;
 
 		vector4 mask = {0, 0, 0, 0};
 		if (masked && e->masked) {
-			mask[0] = float(e->mask[0]) / 255.0f;
-			mask[1] = float(e->mask[1]) / 255.0f;
-			mask[2] = float(e->mask[2]) / 255.0f;
+			mask[0] = static_cast<float>(e->mask[0]) / 255.0f;
+			mask[1] = static_cast<float>(e->mask[1]) / 255.0f;
+			mask[2] = static_cast<float>(e->mask[2]) / 255.0f;
 			mask[3] = 1.0f;
 		}
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
@@ -717,12 +717,12 @@ namespace blitzllvm::runtime::gfx {
 		if (!e || !active() || (w <= 0) || (h <= 0)) {
 			return;
 		}
-		float x0 = float(x);
-		float y0 = float(y);
-		float x1 = float(x + w);
-		float y1 = float(y + h);
-		float u1 = float(e->frame_size.x) / float(e->sheet_size.x);
-		float v1 = float(e->frame_size.y) / float(e->sheet_size.y);
+		float x0 = static_cast<float>(x);
+		float y0 = static_cast<float>(y);
+		float x1 = static_cast<float>(x + w);
+		float y1 = static_cast<float>(y + h);
+		float u1 = static_cast<float>(e->frame_size.x) / static_cast<float>(e->sheet_size.x);
+		float v1 = static_cast<float>(e->frame_size.y) / static_cast<float>(e->sheet_size.y);
 		vector4 mask = {0, 0, 0, 0};
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0] = {x0, y0, 0, 0, 255, 255, 255, 255};
@@ -736,10 +736,10 @@ namespace blitzllvm::runtime::gfx {
 	bool cpu_image_pixels(image_entry& e) {
 		if (!e.image.cpu && (e.sheet_size.x > 0) && (e.sheet_size.y > 0)) {
 			// Every image keeps what it was made with (make_image), so this is one that never had pixels: blank, like CreateImage.
-			size_t count = size_t(e.sheet_size.x) * size_t(e.sheet_size.y);
+			size_t count = static_cast<size_t>(e.sheet_size.x) * static_cast<size_t>(e.sheet_size.y);
 			e.image.cpu = static_cast<uint8_t*>(bb_calloc(count, 4));
-			e.image.width = uint32_t(e.sheet_size.x);
-			e.image.height = uint32_t(e.sheet_size.y);
+			e.image.width = static_cast<uint32_t>(e.sheet_size.x);
+			e.image.height = static_cast<uint32_t>(e.sheet_size.y);
 			for (size_t i = 0; i < count; i++) {
 				e.image.cpu[i * 4 + 3] = 255;
 			}
@@ -759,12 +759,12 @@ namespace blitzllvm::runtime::gfx {
 namespace blitzllvm::runtime::gfx {
 	// A black picture, which is what is masked by default.
 	static int32_t blank_image(int32_t width, int32_t height, int32_t frames, bool internal) {
-		size_t sheet_w = size_t(width) * size_t(frames);
-		uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(sheet_w * size_t(height), 4));
-		for (size_t i = 0; i < sheet_w * size_t(height); i++) {
+		size_t sheet_w = static_cast<size_t>(width) * static_cast<size_t>(frames);
+		uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(sheet_w * static_cast<size_t>(height), 4));
+		for (size_t i = 0; i < sheet_w * static_cast<size_t>(height); i++) {
 			pixels[i * 4 + 3] = 255;
 		}
-		int32_t handle = make_image(int32_t(sheet_w), height, width, height, frames, 0, pixels);
+		int32_t handle = make_image(static_cast<int32_t>(sheet_w), height, width, height, frames, 0, pixels);
 		bb_free(pixels);
 		if (internal) {
 			image_of(handle)->internal = true;
@@ -786,11 +786,11 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	static std::vector<level_buffer> level_buffers;
-	static constexpr size_t max_level_buffers = size_t(0x7FFFFFFF - texture_level_buffer_base);
+	static constexpr size_t max_level_buffers = static_cast<size_t>(0x7FFFFFFF - texture_level_buffer_base);
 
 	bool texture_buffer_of(int32_t buffer, texture_buffer_parts& parts) {
 		if (buffer >= texture_level_buffer_base) {
-			size_t index = size_t(buffer - texture_level_buffer_base);
+			size_t index = static_cast<size_t>(buffer - texture_level_buffer_base);
 			if (index >= level_buffers.size()) {
 				return false;
 			}
@@ -816,14 +816,14 @@ namespace blitzllvm::runtime::gfx {
 	static int32_t level_buffer_of(int32_t texture, int32_t frame, uint32_t level) {
 		for (size_t i = 0; i < level_buffers.size(); i++) {
 			if ((level_buffers[i].texture == texture) && (level_buffers[i].frame == frame) && (level_buffers[i].level == level)) {
-				return texture_level_buffer_base + int32_t(i);
+				return texture_level_buffer_base + static_cast<int32_t>(i);
 			}
 		}
 		if (level_buffers.size() >= max_level_buffers) {
 			return 0;
 		}
 		level_buffers.push_back({texture, frame, level});
-		return texture_level_buffer_base + int32_t(level_buffers.size() - 1);
+		return texture_level_buffer_base + static_cast<int32_t>(level_buffers.size() - 1);
 	}
 
 	uint32_t texture_level_count(texture_entry const & t) {
@@ -833,7 +833,7 @@ namespace blitzllvm::runtime::gfx {
 		if (t.image.image) {
 			return t.image.mips + (t.image.recipe ? t.image.recipe->drop : 0); // Streaming may have left the biggest levels out for now.
 		}
-		return (t.flags & TEXTURE_MIPMAPS) ? mip_count(uint32_t(t.width > 0 ? t.width : 1), uint32_t(t.height > 0 ? t.height : 1)) : 1;
+		return (t.flags & TEXTURE_MIPMAPS) ? mip_count(static_cast<uint32_t>(t.width > 0 ? t.width : 1), static_cast<uint32_t>(t.height > 0 ? t.height : 1)) : 1;
 	}
 } // namespace blitzllvm::runtime::gfx
 
@@ -961,7 +961,7 @@ extern "C" {
 			bool same = true;
 			for (int32_t y = 0; same && (y < sz); y++) {
 				for (int32_t x = i * sz; same && (x < (i + 1) * sz); x++) {
-					const uint8_t* p = pixels + (size_t(y) * size_t(w) + size_t(x)) * 4;
+					const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
 					same = (p[0] == trans[0]) && (p[1] == trans[1]) && (p[2] == trans[2]);
 				}
 			}
@@ -1056,9 +1056,9 @@ extern "C" {
 
 	void bb_mask_image(int32_t handle, int32_t r, int32_t green, int32_t b) {
 		image_entry* e = need_image(handle, "MaskImage");
-		e->mask[0] = uint8_t(r < 0 ? 0 : (r > 255 ? 255 : r));
-		e->mask[1] = uint8_t(green < 0 ? 0 : (green > 255 ? 255 : green));
-		e->mask[2] = uint8_t(b < 0 ? 0 : (b > 255 ? 255 : b));
+		e->mask[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+		e->mask[1] = static_cast<uint8_t>(green < 0 ? 0 : (green > 255 ? 255 : green));
+		e->mask[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
 		e->masked = true;
 		image_generation++;
 	}
@@ -1124,18 +1124,18 @@ extern "C" {
 	}
 
 	void bb_resize_image(int32_t handle, float new_width, float new_height) {
-		int32_t width = int32_t(new_width + 0.5f);
-		int32_t height = int32_t(new_height + 0.5f);
+		int32_t width = static_cast<int32_t>(new_width + 0.5f);
+		int32_t height = static_cast<int32_t>(new_height + 0.5f);
 		image_entry* e = need_image(handle, "ResizeImage");
 		if ((width <= 0) || (height <= 0)) {
 			bb_runtime_error("ResizeImage: needs a size.");
 		}
-		int32_t sheet_w = int32_t(int64_t(e->sheet_size.x) * width / e->frame_size.x);
-		int32_t sheet_h = int32_t(int64_t(e->sheet_size.y) * height / e->frame_size.y);
+		int32_t sheet_w = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.x) * width / e->frame_size.x);
+		int32_t sheet_h = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.y) * height / e->frame_size.y);
 		if (active() && e->set) {
 			flush();
 			ensure_color_image(e->image, e->set);
-			gpu_image target = create_image(uint32_t(sheet_w), uint32_t(sheet_h), blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target);
+			gpu_image target = create_image(static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(sheet_h), blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target);
 
 			begin_commands();
 			transition(e->image, blitzllvm::runtime::rhi::image_state::copy_src);
@@ -1145,7 +1145,7 @@ extern "C" {
 			blit.src[3] = e->sheet_size.y;
 			blit.dst[2] = sheet_w;
 			blit.dst[3] = sheet_h;
-			blitzllvm::runtime::rhi::blit_image(uint64_t(e->image.image), uint64_t(target.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
+			blitzllvm::runtime::rhi::blit_image((e->image.image), (target.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
 			barrier(target.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
 			target.layout = blitzllvm::runtime::rhi::image_state::sampled;
 			submit_commands();
@@ -1153,21 +1153,21 @@ extern "C" {
 			gpu_idle();
 			destroy_image(e->image);
 			e->image = target;
-			blitzllvm::runtime::rhi::set_group_image(e->set, 0, uint64_t(e->image.view), g.sampler);
+			blitzllvm::runtime::rhi::set_group_image(e->set, 0, (e->image.view), g.sampler);
 		} else if (e->image.cpu) {
 			// Headless: the nearest pixel of the old sheet.
-			uint8_t* resized = static_cast<uint8_t*>(bb_malloc(size_t(sheet_w) * size_t(sheet_h) * 4));
+			uint8_t* resized = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(sheet_w) * static_cast<size_t>(sheet_h) * 4));
 			for (int32_t y = 0; y < sheet_h; y++) {
-				uint32_t sy = uint32_t(uint64_t(y) * e->image.height / uint32_t(sheet_h));
+				uint32_t sy = static_cast<uint32_t>(static_cast<uint64_t>(y) * e->image.height / static_cast<uint32_t>(sheet_h));
 				for (int32_t x = 0; x < sheet_w; x++) {
-					uint32_t sx = uint32_t(uint64_t(x) * e->image.width / uint32_t(sheet_w));
-					memcpy(resized + (size_t(y) * size_t(sheet_w) + size_t(x)) * 4, e->image.cpu + (size_t(sy) * e->image.width + sx) * 4, 4);
+					uint32_t sx = static_cast<uint32_t>(static_cast<uint64_t>(x) * e->image.width / static_cast<uint32_t>(sheet_w));
+					memcpy(resized + (static_cast<size_t>(y) * static_cast<size_t>(sheet_w) + static_cast<size_t>(x)) * 4, e->image.cpu + (static_cast<size_t>(sy) * e->image.width + sx) * 4, 4);
 				}
 			}
 			bb_free(e->image.cpu);
 			e->image.cpu = resized;
-			e->image.width = uint32_t(sheet_w);
-			e->image.height = uint32_t(sheet_h);
+			e->image.width = static_cast<uint32_t>(sheet_w);
+			e->image.height = static_cast<uint32_t>(sheet_h);
 		}
 		e->handle = {e->handle.x * width / e->frame_size.x, e->handle.y * height / e->frame_size.y};
 		e->sheet_size = {sheet_w, sheet_h};
@@ -1223,7 +1223,7 @@ extern "C" {
 		blitzllvm::runtime::rhi::image_state previous_source = source.image->layout;
 		transition(*source.image, blitzllvm::runtime::rhi::image_state::copy_src);
 		transition(e->image, blitzllvm::runtime::rhi::image_state::copy_dst);
-		copy_region(*source.image, source.area.x + int32_t(sx), source.area.y + int32_t(sy), e->image, fx + int32_t(dx), fy + int32_t(dy), int32_t(w), int32_t(h), source.layer);
+		copy_region(*source.image, source.area.x + static_cast<int32_t>(sx), source.area.y + static_cast<int32_t>(sy), e->image, fx + static_cast<int32_t>(dx), fy + static_cast<int32_t>(dy), static_cast<int32_t>(w), static_cast<int32_t>(h), source.layer);
 		transition(*source.image, previous_source);
 		transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
 		submit_commands();
@@ -1258,7 +1258,7 @@ extern "C" {
 		}
 		// The smaller mip levels (flag 8). A level the texture can't give a buffer of is 0, like a frame it doesn't have, and an error in a debug build.
 		const char* missing = nullptr;
-		if ((level < 0) || (uint32_t(level) >= texture_level_count(*t))) {
+		if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(*t))) {
 			missing = "TextureBuffer: the texture does not have this mip level (TextureLevels tells how many it has).";
 		} else if ((t->frame_size.x > 0) && (t->frame_size.y > 0)) {
 			missing = "TextureBuffer: the frames of this texture are cells of one picture, which only have the first mip level as a buffer.";
@@ -1275,7 +1275,7 @@ extern "C" {
 			}
 			return 0;
 		}
-		return level_buffer_of(handle & blitzllvm::runtime::texture_handle_mask, frame, uint32_t(level));
+		return level_buffer_of(handle & blitzllvm::runtime::texture_handle_mask, frame, static_cast<uint32_t>(level));
 	}
 
 	// TextureLevels(texture): how many mip levels the texture has, 1 without flag 8. Each one has a buffer, TextureBuffer(texture, frame, level).
@@ -1285,7 +1285,7 @@ extern "C" {
 			BB_DEBUG_HANDLE_MISSING("TextureLevels", "texture", handle);
 			return 0;
 		}
-		return int32_t(texture_level_count(*t));
+		return static_cast<int32_t>(texture_level_count(*t));
 	}
 
 	int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const char* settings) {
@@ -1353,7 +1353,7 @@ extern "C" {
 			return e->solid;
 		}
 		bb_free(e->solid);
-		size_t count = size_t(e->sheet_size.x) * size_t(e->sheet_size.y);
+		size_t count = static_cast<size_t>(e->sheet_size.x) * static_cast<size_t>(e->sheet_size.y);
 		e->solid = static_cast<uint8_t*>(bb_malloc(count ? count : 1));
 		memset(e->solid, 1, count);
 		if (active() && e->set && e->masked) {
@@ -1373,7 +1373,7 @@ extern "C" {
 		int32_t fx;
 		int32_t fy;
 		frame_position(*e, frame, fx, fy);
-		return solid_pixels(e)[size_t(fy + y) * size_t(e->sheet_size.x) + size_t(fx + x)] != 0;
+		return solid_pixels(e)[static_cast<size_t>(fy + y) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + x)] != 0;
 	}
 
 	// Whether the rectangles of two images touch, and with pixels also whether pixels that are not masked do.
@@ -1461,7 +1461,7 @@ extern "C" {
 		}
 		image_entry copy;
 		if (e->image.cpu) {
-			size_t bytes = size_t(e->image.width) * e->image.height * 4;
+			size_t bytes = static_cast<size_t>(e->image.width) * e->image.height * 4;
 			copy.image.cpu = static_cast<uint8_t*>(bb_malloc(bytes));
 			copy.image.width = e->image.width;
 			copy.image.height = e->image.height;
@@ -1476,7 +1476,7 @@ extern "C" {
 		copy.mask = e->mask;
 		copy.masked = e->masked;
 		if (pixels) {
-			upload_texture(copy.image, copy.set, uint32_t(copy.sheet_size.x), uint32_t(copy.sheet_size.y), pixels, g.sampler);
+			upload_texture(copy.image, copy.set, static_cast<uint32_t>(copy.sheet_size.x), static_cast<uint32_t>(copy.sheet_size.y), pixels, g.sampler);
 			bb_free(pixels);
 		}
 		return add_image(copy);
@@ -1505,10 +1505,10 @@ extern "C" {
 		inverse[1][1] = dt * m[0][0];
 
 		// Where the corners of a frame go.
-		float ox = float(e->handle.x);
-		float oy = float(e->handle.y);
-		vector4 cx = {-ox, float(e->frame_size.x) - ox, float(e->frame_size.x) - ox, -ox};
-		vector4 cy = {-oy, -oy, float(e->frame_size.y) - oy, float(e->frame_size.y) - oy};
+		float ox = static_cast<float>(e->handle.x);
+		float oy = static_cast<float>(e->handle.y);
+		vector4 cx = {-ox, static_cast<float>(e->frame_size.x) - ox, static_cast<float>(e->frame_size.x) - ox, -ox};
+		vector4 cy = {-oy, -oy, static_cast<float>(e->frame_size.y) - oy, static_cast<float>(e->frame_size.y) - oy};
 		float minx = 1e30f;
 		float miny = 1e30f;
 		float maxx = -1e30f;
@@ -1525,22 +1525,22 @@ extern "C" {
 		miny = floorf(miny);
 		maxx = ceilf(maxx);
 		maxy = ceilf(maxy);
-		int32_t iw = int32_t(maxx - minx);
-		int32_t ih = int32_t(maxy - miny);
+		int32_t iw = static_cast<int32_t>(maxx - minx);
+		int32_t ih = static_cast<int32_t>(maxy - miny);
 		if ((iw < 1) || (ih < 1) || (iw > 8192) || (ih > 8192)) {
 			bb_runtime_error("TFormImage: the result would be too big or too small.");
 		}
 
 		int32_t frames = e->frames;
-		size_t sheet_w = size_t(iw) * size_t(frames);
-		uint8_t* out = static_cast<uint8_t*>(bb_calloc(sheet_w * size_t(ih), 4));
+		size_t sheet_w = static_cast<size_t>(iw) * static_cast<size_t>(frames);
+		uint8_t* out = static_cast<uint8_t*>(bb_calloc(sheet_w * static_cast<size_t>(ih), 4));
 		uint8_t* old = nullptr;
 		if (active() && e->set) {
 			flush();
 			ensure_color_image(e->image, e->set);
 			old = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
 		}
-		uint8_t outside[3] = {e->masked ? e->mask[0] : uint8_t(0), e->masked ? e->mask[1] : uint8_t(0), e->masked ? e->mask[2] : uint8_t(0)};
+		uint8_t outside[3] = {e->masked ? e->mask[0] : static_cast<uint8_t>(0), e->masked ? e->mask[1] : static_cast<uint8_t>(0), e->masked ? e->mask[2] : static_cast<uint8_t>(0)};
 
 		for (int32_t frame = 0; frame < frames; frame++) {
 			int32_t fx;
@@ -1551,22 +1551,22 @@ extern "C" {
 				if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
 					return outside[channel];
 				}
-				return old[(size_t(fy + py) * size_t(e->sheet_size.x) + size_t(fx + px)) * 4 + channel];
+				return old[(static_cast<size_t>(fy + py) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + px)) * 4 + channel];
 			};
 			for (int32_t y = 0; y < ih; y++) {
 				for (int32_t x = 0; x < iw; x++) {
-					float vx = minx + float(x) + 0.5f;
-					float vy = miny + float(y) + 0.5f;
+					float vx = minx + static_cast<float>(x) + 0.5f;
+					float vy = miny + static_cast<float>(y) + 0.5f;
 					float qx = inverse[0][0] * vx + inverse[0][1] * vy + ox;
 					float qy = inverse[1][0] * vx + inverse[1][1] * vy + oy;
-					uint8_t* pixel = out + (size_t(y) * sheet_w + size_t(frame) * size_t(iw) + size_t(x)) * 4;
+					uint8_t* pixel = out + (static_cast<size_t>(y) * sheet_w + static_cast<size_t>(frame) * static_cast<size_t>(iw) + static_cast<size_t>(x)) * 4;
 					if (transform_filter) {
 						float sx = qx - 0.5f;
 						float sy = qy - 0.5f;
 						float flx = floorf(sx);
 						float fly = floorf(sy);
-						int32_t ix = int32_t(flx);
-						int32_t iy = int32_t(fly);
+						int32_t ix = static_cast<int32_t>(flx);
+						int32_t iy = static_cast<int32_t>(fly);
 						float tx = sx - flx;
 						float ty = sy - fly;
 						float w1 = (1 - tx) * (1 - ty);
@@ -1575,11 +1575,11 @@ extern "C" {
 						float w4 = tx * ty;
 						for (uint32_t ch = 0; ch < 3; ch++) {
 							float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
-							pixel[ch] = uint8_t(int32_t(v + 0.5f));
+							pixel[ch] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
 						}
 					} else {
 						for (uint32_t ch = 0; ch < 3; ch++) {
-							pixel[ch] = uint8_t(fetch(int32_t(floorf(qx)), int32_t(floorf(qy)), ch));
+							pixel[ch] = static_cast<uint8_t>(fetch(static_cast<int32_t>(floorf(qx)), static_cast<int32_t>(floorf(qy)), ch));
 						}
 					}
 					pixel[3] = 255;
@@ -1592,13 +1592,13 @@ extern "C" {
 			gpu_idle();
 			free_group(e->set);
 			destroy_image(e->image);
-			upload_texture(e->image, e->set, uint32_t(sheet_w), uint32_t(ih), out, g.sampler);
+			upload_texture(e->image, e->set, static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(ih), out, g.sampler);
 		}
 		bb_free(out);
-		e->sheet_size = {int32_t(sheet_w), ih};
+		e->sheet_size = {static_cast<int32_t>(sheet_w), ih};
 		e->frame_size = {iw, ih};
 		e->first = 0;
-		e->handle = {int32_t(-minx), int32_t(-miny)};
+		e->handle = {static_cast<int32_t>(-minx), static_cast<int32_t>(-miny)};
 		image_generation++;
 	}
 
@@ -1642,23 +1642,23 @@ extern "C" {
 		}
 
 		// Looks every pixel of the buffer up in the picture, blending the four around it.
-		uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(size_t(target.area.w) * size_t(target.area.h) * 4));
+		uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(target.area.w) * static_cast<size_t>(target.area.h) * 4));
 		for (int32_t y = 0; y < target.area.h; y++) {
-			float sy = (float(y) + 0.5f) * float(height) / float(target.area.h) - 0.5f;
-			int32_t y0 = int32_t(floorf(sy));
-			float fy = sy - float(y0);
+			float sy = (static_cast<float>(y) + 0.5f) * static_cast<float>(height) / static_cast<float>(target.area.h) - 0.5f;
+			int32_t y0 = static_cast<int32_t>(floorf(sy));
+			float fy = sy - static_cast<float>(y0);
 			for (int32_t x = 0; x < target.area.w; x++) {
-				float sx = (float(x) + 0.5f) * float(width) / float(target.area.w) - 0.5f;
-				int32_t x0 = int32_t(floorf(sx));
-				float fx = sx - float(x0);
+				float sx = (static_cast<float>(x) + 0.5f) * static_cast<float>(width) / static_cast<float>(target.area.w) - 0.5f;
+				int32_t x0 = static_cast<int32_t>(floorf(sx));
+				float fx = sx - static_cast<float>(x0);
 				for (uint32_t ch = 0; ch < 4; ch++) {
 					auto at = [&](int32_t px, int32_t py) -> float {
 						px = px < 0 ? 0 : (px >= width ? width - 1 : px);
 						py = py < 0 ? 0 : (py >= height ? height - 1 : py);
-						return pixels[(size_t(py) * size_t(width) + size_t(px)) * 4 + size_t(ch)];
+						return pixels[(static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)) * 4 + static_cast<size_t>(ch)];
 					};
 					float v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
-					scaled[(size_t(y) * size_t(target.area.w) + size_t(x)) * 4 + size_t(ch)] = uint8_t(int32_t(v + 0.5f));
+					scaled[(static_cast<size_t>(y) * static_cast<size_t>(target.area.w) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(ch)] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
 				}
 			}
 		}

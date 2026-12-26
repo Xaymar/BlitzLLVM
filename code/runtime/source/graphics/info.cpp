@@ -96,12 +96,12 @@ namespace blitzllvm::runtime::gfx::info {
 
 	static mode& mode_at(int32_t index, const char* what) {
 		list_modes();
-		if ((index < 1) || (uint32_t(index) > modes.size)) {
+		if ((index < 1) || (static_cast<uint32_t>(index) > modes.size)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the graphics mode does not exist.", what);
 			bb_runtime_error(message);
 		}
-		return modes[uint32_t(index) - 1];
+		return modes[static_cast<uint32_t>(index) - 1];
 	}
 
 	// The GPUs of the backend that draws. Which backend that is has to be decided first, or the list would be the one of Vulkan.
@@ -112,7 +112,7 @@ namespace blitzllvm::runtime::gfx::info {
 
 	static void need_driver(int32_t driver, const char* what) {
 		list_drivers();
-		if ((driver < 1) || (uint32_t(driver) > gpu_total)) {
+		if ((driver < 1) || (static_cast<uint32_t>(driver) > gpu_total)) {
 			char message[96];
 			snprintf(message, sizeof(message), "%s: the graphics driver does not exist.", what);
 			bb_runtime_error(message);
@@ -144,7 +144,7 @@ extern "C" {
 
 	int32_t bb_count_gfx_drivers(void) {
 		list_drivers();
-		return int32_t(gpu_total);
+		return static_cast<int32_t>(gpu_total);
 	}
 
 	const char* bb_gfx_driver_name(int32_t driver) {
@@ -199,7 +199,7 @@ extern "C" {
 
 	int32_t bb_count_gfx_modes(void) {
 		list_modes();
-		return int32_t(modes.size);
+		return static_cast<int32_t>(modes.size);
 	}
 
 	int32_t bb_count_gfx_modes_3d(void) {

@@ -125,7 +125,7 @@ namespace blitzllvm::frontend::type_rules {
 
 	static std::string lower_ascii(std::string text) {
 		std::transform(text.begin(), text.end(), text.begin(), [](char c) {
-			return (c & 0b10000000) ? c : (char)std::tolower(c);
+			return (c & 0b10000000) ? c : static_cast<char>(std::tolower(c));
 		});
 		return text;
 	}
@@ -198,7 +198,7 @@ namespace blitzllvm::frontend::type_rules {
 	static std::string lower_long_name(blitzllvm::frontend::types::type type) {
 		std::string name = blitzllvm::frontend::types::long_name(type);
 		std::transform(name.begin(), name.end(), name.begin(), [](char c) {
-			return (char)std::tolower(c);
+			return static_cast<char>(std::tolower(c));
 		});
 		return name;
 	}
@@ -285,7 +285,7 @@ std::string blitzllvm::frontend::types::long_name(blitzllvm::frontend::types::ty
 bool blitzllvm::frontend::types::is_sized_name(std::string const & text) {
 	std::string name = text;
 	std::transform(name.begin(), name.end(), name.begin(), [](char c) {
-		return (c & 0b10000000) ? c : (char)std::tolower(c);
+		return (c & 0b10000000) ? c : static_cast<char>(std::tolower(c));
 	});
 	auto type = from_string(name);
 	return (type != type::UNKNOWN) && (name == lower_long_name(type));
@@ -300,7 +300,7 @@ blitzllvm::frontend::types::type blitzllvm::frontend::types::from_string(std::st
 		if (from & 0b10000000) { // Exclude Unicode
 			return from;
 		}
-		return (char)std::tolower(from);
+		return static_cast<char>(std::tolower(from));
 	});
 
 	for (auto kv : _map_to) {
@@ -393,7 +393,7 @@ bool blitzllvm::frontend::types::from_shape_name(std::string text, blitzllvm::fr
 	// `<number type>Vector<N>` or `<number type>Matrix<C>x<R>`, in any case: FloatVector4, Int8Vector3, DoubleMatrix4x4.
 	std::string key = text;
 	for (auto& c : key) {
-		c = char(std::tolower((uint8_t)c));
+		c = static_cast<char>(std::tolower(static_cast<uint8_t>(c)));
 	}
 	size_t axes = 1;
 	auto kind = key.rfind("vector");
@@ -414,13 +414,13 @@ bool blitzllvm::frontend::types::from_shape_name(std::string text, blitzllvm::fr
 	size_t at = kind + len;
 	while (true) {
 		size_t end = at;
-		while ((end < text.size()) && std::isdigit((uint8_t)text[end])) {
+		while ((end < text.size()) && std::isdigit(static_cast<uint8_t>(text[end]))) {
 			end++;
 		}
 		if ((end == at) || (end - at > 6)) {
 			return false;
 		}
-		dims.push_back(uint32_t(std::stoul(text.substr(at, end - at))));
+		dims.push_back(static_cast<uint32_t>(std::stoul(text.substr(at, end - at))));
 		if (end == text.size()) {
 			break;
 		}

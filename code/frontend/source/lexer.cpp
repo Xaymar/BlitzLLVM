@@ -85,7 +85,7 @@ void blitzllvm::frontend::lexer::set_default_encoding(source_encoding encoding) 
 bool blitzllvm::frontend::parse_source_encoding(std::string_view name, source_encoding& out) {
 	std::string lowered(name);
 	std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](uint8_t c) {
-		return char(std::tolower(c));
+		return static_cast<char>(std::tolower(c));
 	});
 	if (lowered == "auto") {
 		out = source_encoding::automatic;
@@ -105,7 +105,7 @@ blitzllvm::frontend::lexer::lexer(std::filesystem::path file)
 	: _file(file),
 	  _data(),
 	  _offset(0),
-	  _text_end(size_t(-1)),
+	  _text_end(static_cast<size_t>(-1)),
 	  _utf8(false),
 	  _encoding(default_encoding),
 	  _location{1, 1} {
@@ -189,7 +189,7 @@ bool blitzllvm::frontend::lexer::utf8() const {
 
 blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 	auto at = [&](size_t off = 0) -> int32_t {
-		return (_offset + off < _data.size()) ? (uint8_t)_data[_offset + off] : EOF;
+		return (_offset + off < _data.size()) ? static_cast<uint8_t>(_data[_offset + off]) : EOF;
 	};
 	auto advance = [&](size_t count = 1) {
 		_offset += count;
@@ -330,7 +330,7 @@ blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 		} // Blitz lets a string end with the line, so a missing closing quote is fine.
 	} else if (chr < 32) {
 		token.type = blitzllvm::frontend::token::variant::CONTROL;
-		token.text = std::string(1, char(chr));
+		token.text = std::string(1, static_cast<char>(chr));
 		advance();
 	} else if (blitzllvm::frontend::utility::is_symbol(chr)) {
 		token.type = blitzllvm::frontend::token::variant::SYMBOL;
@@ -341,14 +341,14 @@ blitzllvm::frontend::token blitzllvm::frontend::lexer::scan() {
 			advance(2);
 		} else if (((chr == '<') && ((nxt == '>') || (nxt == '='))) || ((chr == '>') && (nxt == '=')) || ((chr == '=') && (nxt == '=')) || ((chr == '%') && (nxt == '%')) || ((chr == '#') && (nxt == '#')) || ((nxt == '=') && ((chr == '+') || (chr == '-') || (chr == '*') || (chr == '/') || (chr == '^')))) {
 			// `+=`, `-=`, `*=`, `/=` and `^=` are compound assignments, which no valid program of the original has (`a + = b` is an error there).
-			token.text = {char(chr), char(nxt)};
+			token.text = {static_cast<char>(chr), static_cast<char>(nxt)};
 			advance(2);
 		} else {
-			token.text = std::string(1, char(chr));
+			token.text = std::string(1, static_cast<char>(chr));
 			advance();
 		}
 	} else {
-		throw blitzllvm::frontend::error(_file, _location, _location, blitzllvm::frontend::format("Unexpected character '%c' (0x%02x).", (chr >= 32 && chr < 127) ? char(chr) : '?', chr));
+		throw blitzllvm::frontend::error(_file, _location, _location, blitzllvm::frontend::format("Unexpected character '%c' (0x%02x).", (chr >= 32 && chr < 127) ? static_cast<char>(chr) : '?', chr));
 	}
 	return token;
 }

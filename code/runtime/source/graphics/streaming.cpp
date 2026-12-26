@@ -59,13 +59,13 @@ namespace blitzllvm::runtime::gfx {
 			const char* text = nullptr;
 #endif
 			if (text && *text) {
-				known = int64_t(atof(text) * 1024.0 * 1024.0);
+				known = static_cast<int64_t>(atof(text) * 1024.0 * 1024.0);
 				known = known < 0 ? 0 : known;
 			} else {
-				known = ((blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::d3d11) || (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::opengl)) ? int64_t(4) << 20 : 0;
+				known = ((blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::d3d11) || (blitzllvm::runtime::rhi::selected_backend() == blitzllvm::runtime::rhi::backend::opengl)) ? static_cast<int64_t>(4) << 20 : 0;
 			}
 		}
-		return uint64_t(known);
+		return static_cast<uint64_t>(known);
 	}
 
 	static uint64_t texture_budget() {
@@ -76,10 +76,10 @@ namespace blitzllvm::runtime::gfx {
 #else
 			const char* text = nullptr;
 #endif
-			known = (text && *text) ? int64_t(atof(text) * 1024.0 * 1024.0) : 0;
+			known = (text && *text) ? static_cast<int64_t>(atof(text) * 1024.0 * 1024.0) : 0;
 			known = known < 0 ? 0 : known;
 		}
-		return uint64_t(known);
+		return static_cast<uint64_t>(known);
 	}
 
 	// How many of the biggest levels can be left out of a picture of this size.
@@ -96,7 +96,7 @@ namespace blitzllvm::runtime::gfx {
 	static uint64_t resident_bytes(image_recipe const & r, uint32_t drop) {
 		uint32_t w = (r.width >> drop) ? (r.width >> drop) : 1;
 		uint32_t h = (r.height >> drop) ? (r.height >> drop) : 1;
-		uint64_t first = (r.kind == image_recipe::content::blocks) ? uint64_t(block_bytes(r.block, int32_t(w), int32_t(h))) : uint64_t(w) * h * 4 * r.layers;
+		uint64_t first = (r.kind == image_recipe::content::blocks) ? static_cast<uint64_t>(block_bytes(r.block, static_cast<int32_t>(w), static_cast<int32_t>(h))) : static_cast<uint64_t>(w) * h * 4 * r.layers;
 		return r.mipmaps ? first + first / 3 : first;
 	}
 
@@ -119,7 +119,7 @@ namespace blitzllvm::runtime::gfx {
 		image_recipe const & r = *t.image.recipe;
 		uint32_t limit = droppable(r.width, r.height);
 		if (r.kind == image_recipe::content::blocks) {
-			limit = std::min<uint32_t>(limit, uint32_t(r.block_mips) - 1); // Only the levels that the file has.
+			limit = std::min<uint32_t>(limit, static_cast<uint32_t>(r.block_mips) - 1); // Only the levels that the file has.
 		}
 		return r.drop < limit;
 	}
@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::gfx {
 			if (t.image.recipe && ((t.image.recipe->kind == image_recipe::content::pixels) || (t.image.recipe->kind == image_recipe::content::blocks))) {
 				used += resident_bytes(*t.image.recipe, t.image.recipe->drop);
 			} else {
-				used += uint64_t(t.image.width) * t.image.height * 4 * t.image.layers;
+				used += static_cast<uint64_t>(t.image.width) * t.image.height * 4 * t.image.layers;
 			}
 		}
 	}
@@ -366,17 +366,17 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		uint64_t budget = upload_budget();
-		uint32_t rows = budget ? uint32_t(std::max<uint64_t>(1, budget / (uint64_t(job.top_w) * 4))) : job.top_h;
+		uint32_t rows = budget ? static_cast<uint32_t>(std::max<uint64_t>(1, budget / (static_cast<uint64_t>(job.top_w) * 4))) : job.top_h;
 		rows = std::min(rows, job.top_h - job.rows_done);
 		begin_commands();
 		blitzllvm::runtime::rhi::buffer_image_copy copy;
-		copy.buffer_offset = uint64_t(job.rows_done) * job.top_w * 4;
+		copy.buffer_offset = static_cast<uint64_t>(job.rows_done) * job.top_w * 4;
 		copy.image.mip = 0;
 		copy.image.x = 0;
-		copy.image.y = int32_t(job.rows_done);
+		copy.image.y = static_cast<int32_t>(job.rows_done);
 		copy.w = job.top_w;
 		copy.h = rows;
-		blitzllvm::runtime::rhi::copy_buffer_to_image(uint64_t(job.staging.vk), uint64_t(job.next.image), &copy, 1);
+		blitzllvm::runtime::rhi::copy_buffer_to_image((job.staging.vk), (job.next.image), &copy, 1);
 		submit_commands();
 		job.rows_done += rows;
 		if (job.rows_done >= job.top_h) {
@@ -397,14 +397,14 @@ namespace blitzllvm::runtime::gfx {
 		if (from_file) {
 			reload_recipe_file(r);
 		}
-		if (r.data.size() >= size_t(r.width) * r.height * 4) {
-			level = new_drop ? shrink_pixels(r.data.data(), r.width, r.height, 1, new_drop, r.coverage, r.srgb, r.premultiplied) : std::vector<uint8_t>(r.data.data(), r.data.data() + size_t(r.width) * r.height * 4);
+		if (r.data.size() >= static_cast<size_t>(r.width) * r.height * 4) {
+			level = new_drop ? shrink_pixels(r.data.data(), r.width, r.height, 1, new_drop, r.coverage, r.srgb, r.premultiplied) : std::vector<uint8_t>(r.data.data(), r.data.data() + static_cast<size_t>(r.width) * r.height * 4);
 		}
 		if (from_file && r.from_file) {
 			r.data.clear(); // The file has it.
 			r.data.shrink_to_fit();
 		}
-		if (level.size() != size_t(w) * h * 4) {
+		if (level.size() != static_cast<size_t>(w) * h * 4) {
 			return false;
 		}
 		sync();
@@ -443,7 +443,7 @@ namespace blitzllvm::runtime::gfx {
 		begin_commands();
 		barrier(t.image.image, t.image.layout, blitzllvm::runtime::rhi::image_state::copy_src);
 		barrier(fresh.next.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
-		blitzllvm::runtime::rhi::copy_image(t.image.image, fresh.next.image, copies.data(), uint32_t(copies.size()));
+		blitzllvm::runtime::rhi::copy_image(t.image.image, fresh.next.image, copies.data(), static_cast<uint32_t>(copies.size()));
 		barrier(t.image.image, blitzllvm::runtime::rhi::image_state::copy_src, t.image.layout);
 		submit_commands();
 		fresh.next.layout = blitzllvm::runtime::rhi::image_state::copy_dst;

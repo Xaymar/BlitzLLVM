@@ -41,7 +41,7 @@ static float number() {
 	if ((r & 15) == 0) {
 		return awkward[(r >> 4) % (sizeof(awkward) / sizeof(awkward[0]))];
 	}
-	return (float(r & 0xFFFF) / 65536.0f - 0.5f) * float(1 << ((r >> 16) & 7));
+	return (static_cast<float>(r & 0xFFFF) / 65536.0f - 0.5f) * static_cast<float>(1 << ((r >> 16) & 7));
 }
 
 static std::vector<vertex3d> make_vertices(uint32_t count) {
@@ -53,7 +53,7 @@ static std::vector<vertex3d> make_vertices(uint32_t count) {
 		}
 		// Copies of earlier positions, so that UpdateNormals has vertices to group.
 		if ((next() & 3) == 0 && &v != out.data()) {
-			const vertex3d& earlier = out[next() % uint32_t(&v - out.data())];
+			const vertex3d& earlier = out[next() % static_cast<uint32_t>(&v - out.data())];
 			v.x = earlier.x, v.y = earlier.y, v.z = earlier.z;
 		}
 	}
@@ -127,12 +127,12 @@ static void test_normal_codes(int32_t tier) {
 	for (int32_t a = -32768; a < 32768; a += 257) {
 		for (int32_t b = -32768; b < 32768; b += 1031) {
 			vertex3d v = vertex3d::make(number(), number(), number(), 0, 0, 1, 0, 0);
-			v.stored_normal[0] = int16_t(a);
-			v.stored_normal[1] = int16_t(b);
+			v.stored_normal[0] = static_cast<int16_t>(a);
+			v.stored_normal[1] = static_cast<int16_t>(b);
 			source.push_back(v);
 		}
 	}
-	const uint32_t count = uint32_t(source.size());
+	const uint32_t count = static_cast<uint32_t>(source.size());
 	matrix3x3 identity = {};
 	matrix3x3 turn = {};
 	identity[0] = identity[4] = identity[8] = 1.0f;
@@ -182,13 +182,13 @@ static void test_smooth_normals(int32_t tier, uint32_t count) {
 	std::vector<vertex3d> actual = source;
 	for (int32_t run = 0; run < 2; run++) {
 		std::vector<vertex3d>& vertices = run ? actual : expected;
-		std::vector<float> sums(size_t(groups + 1) * 3, 0.0f);
+		std::vector<float> sums(static_cast<size_t>(groups + 1) * 3, 0.0f);
 		std::vector<char> hit(groups + 1, 0);
 		smooth_normals_job job = {};
 		job.vertices = vertices.data();
 		job.count = count;
 		job.indices = indices.data();
-		job.index_count = uint32_t(indices.size());
+		job.index_count = static_cast<uint32_t>(indices.size());
 		job.group = group.data();
 		job.sums = sums.data();
 		job.hit = hit.data();
@@ -212,14 +212,14 @@ static void test_skin(int32_t tier, uint32_t count) {
 	for (uint32_t v = 0; v < count; v++) {
 		position[v] = {number(), number(), number()};
 		normal[v] = {number(), number(), number()};
-		start[v] = uint32_t(bone.size());
+		start[v] = static_cast<uint32_t>(bone.size());
 		// 0 to 4 weights, some of them 0 (and some vertices without any weight at all).
 		for (uint32_t w = next() % 5; w > 0; w--) {
-			bone.push_back(int32_t(next() % bone_count));
+			bone.push_back(static_cast<int32_t>(next() % bone_count));
 			weight.push_back((next() & 3) ? number() : 0.0f);
 		}
 	}
-	start[count] = uint32_t(bone.size());
+	start[count] = static_cast<uint32_t>(bone.size());
 	std::vector<vertex3d> expected(count);
 	std::vector<vertex3d> actual(count);
 	skin_job jobs[2];

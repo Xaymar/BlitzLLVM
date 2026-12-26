@@ -70,7 +70,7 @@ namespace blitzllvm::tools::lsp::program {
 				_buffer.erase(0, _at);
 				_at = 0;
 			}
-			_buffer.append(buffer, size_t(got));
+			_buffer.append(buffer, static_cast<size_t>(got));
 			return true;
 		}
 
@@ -145,10 +145,10 @@ namespace blitzllvm::tools::lsp::program {
 #else
 					ssize_t put = ::write(out, packet.data() + done, packet.size() - done);
 #endif
-					trace("written", (int64_t)put);
+					trace("written", static_cast<int64_t>(put));
 					if (put <= 0)
 						break;
-					done += size_t(put);
+					done += static_cast<size_t>(put);
 				}
 			},
 			find_data("BLITZLLVM_USERLIBS", "userlibs", true), find_data("BLITZLLVM_HELP", "help.json", false)
@@ -173,13 +173,13 @@ namespace blitzllvm::tools::lsp::program {
 				if (line.empty())
 					break;
 				if (line.compare(0, 15, "Content-Length:") == 0) {
-					length = size_t(std::strtoull(line.c_str() + 15, nullptr, 10));
+					length = static_cast<size_t>(std::strtoull(line.c_str() + 15, nullptr, 10));
 					have_length = true;
 				}
 			}
 			if (!have_length)
 				continue;
-			trace("message of", (int64_t)length);
+			trace("message of", static_cast<int64_t>(length));
 			std::string body;
 			if (!in.read_bytes(length, body))
 				return server.exit_code();

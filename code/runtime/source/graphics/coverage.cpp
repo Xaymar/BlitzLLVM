@@ -105,15 +105,15 @@ namespace blitzllvm::runtime::gfx {
 		std::vector<uint32_t> heights(image.mips);
 		uint64_t words = 0;
 		for (uint32_t level = 0, lw = w, lh = h; level < image.mips; level++) {
-			first[level] = uint32_t(words);
+			first[level] = static_cast<uint32_t>(words);
 			widths[level] = lw;
 			heights[level] = lh;
-			words += uint64_t(lw) * lh * layers;
+			words += static_cast<uint64_t>(lw) * lh * layers;
 			lw = lw > 1 ? lw / 2 : 1;
 			lh = lh > 1 ? lh / 2 : 1;
 		}
-		const uint32_t stats = uint32_t(words);
-		words += uint64_t(stats_words) * layers;
+		const uint32_t stats = static_cast<uint32_t>(words);
+		words += static_cast<uint64_t>(stats_words) * layers;
 		if (words > UINT32_MAX) {
 			return false;
 		}
@@ -122,11 +122,11 @@ namespace blitzllvm::runtime::gfx {
 			if (work) {
 				graveyard.push({work.vk, work.allocation});
 			}
-			uint64_t size = uint64_t(1) << 20;
+			uint64_t size = static_cast<uint64_t>(1) << 20;
 			while (size < bytes) {
 				size *= 2;
 			}
-			rhi::create_buffer(work, size, rhi::buffer_usage(rhi::storage_data | rhi::transfer_source | rhi::transfer_destination), rhi::memory::device);
+			rhi::create_buffer(work, size, static_cast<rhi::buffer_usage>(rhi::storage_data | rhi::transfer_source | rhi::transfer_destination), rhi::memory::device);
 		}
 		const uint32_t slot = frame_slot_index();
 		if (!groups[slot]) {
@@ -145,7 +145,7 @@ namespace blitzllvm::runtime::gfx {
 		for (uint32_t level = 0; level < image.mips; level++) {
 			if ((level == 0) || written(level)) {
 				rhi::buffer_image_copy copy;
-				copy.buffer_offset = uint64_t(first[level]) * 4;
+				copy.buffer_offset = static_cast<uint64_t>(first[level]) * 4;
 				copy.image.mip = level;
 				copy.image.layers = layers;
 				copy.w = widths[level];
@@ -155,7 +155,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 		rhi::sync_copy_writes(); // What used the buffer before is done with it.
 		transition(image, rhi::image_state::copy_src);
-		rhi::copy_image_to_buffer(uint64_t(image.image), uint64_t(work.vk), copies.data(), uint32_t(copies.size()));
+		rhi::copy_image_to_buffer((image.image), (work.vk), copies.data(), static_cast<uint32_t>(copies.size()));
 		rhi::sync_copy_writes();
 
 		rhi::bind_compute_group(layout, 0, groups[slot]);
@@ -184,7 +184,7 @@ namespace blitzllvm::runtime::gfx {
 			run(PICK, push, 0);
 			run(SCALE, push, texels);
 			rhi::buffer_image_copy copy;
-			copy.buffer_offset = uint64_t(first[level]) * 4;
+			copy.buffer_offset = static_cast<uint64_t>(first[level]) * 4;
 			copy.image.mip = level;
 			copy.image.layers = layers;
 			copy.w = widths[level];
@@ -194,7 +194,7 @@ namespace blitzllvm::runtime::gfx {
 		rhi::sync_copy_writes(); // What the kernels wrote is there for the copies back to the image.
 		if (!copies.empty()) {
 			transition(image, rhi::image_state::copy_dst);
-			rhi::copy_buffer_to_image(uint64_t(work.vk), uint64_t(image.image), copies.data(), uint32_t(copies.size()));
+			rhi::copy_buffer_to_image((work.vk), (image.image), copies.data(), static_cast<uint32_t>(copies.size()));
 		}
 		transition(image, rhi::image_state::sampled);
 		image.mips_stale = false;

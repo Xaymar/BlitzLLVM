@@ -37,7 +37,7 @@ uint32_t blitzllvm::frontend::compiler::array_count(ast::expression const * size
 	if (!fold_int(size, bound) || (bound < 0) || (bound > 100000000)) {
 		throw err(where, "The size of this array has to be a constant number, use Dim for others.");
 	}
-	return uint32_t(bound) + 1; // Like Dim, the upper bound is included.
+	return static_cast<uint32_t>(bound) + 1; // Like Dim, the upper bound is included.
 }
 
 blitzllvm::frontend::compiler::address blitzllvm::frontend::compiler::gen_dim_address(ast::call const * node) {
@@ -183,7 +183,7 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 			out = {data_value::INTEGER, l->i, 0.0, {}};
 			return true;
 		case ast::literal::variant::UNSIGNED_INTEGER:
-			out = {data_value::INTEGER, int64_t(l->u), 0.0, {}};
+			out = {data_value::INTEGER, static_cast<int64_t>(l->u), 0.0, {}};
 			return true;
 		case ast::literal::variant::REAL:
 			out = {data_value::REAL, 0, l->f, {}};
@@ -211,7 +211,7 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 		case ast::unary::op::PLUS:
 			return true;
 		case ast::unary::op::NEGATE:
-			out.i = int32_t(-v.i);
+			out.i = static_cast<int32_t>(-v.i);
 			out.f = -v.f;
 			return true;
 		case ast::unary::op::NOT:
@@ -221,7 +221,7 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 			if (v.kind == data_value::REAL) {
 				return false;
 			}
-			out.i = int32_t(~v.i);
+			out.i = static_cast<int32_t>(~v.i);
 			return true;
 		}
 	} else if (auto b = dynamic_cast<ast::binary const *>(expr)) {
@@ -243,12 +243,12 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 			return true;
 		}
 		bool real = (l.kind == data_value::REAL) || (r.kind == data_value::REAL);
-		double lf = (l.kind == data_value::REAL) ? l.f : double(l.i);
-		double rf = (r.kind == data_value::REAL) ? r.f : double(r.i);
-		int64_t li = int32_t(l.i);
-		int64_t ri = int32_t(r.i);
+		double lf = (l.kind == data_value::REAL) ? l.f : static_cast<double>(l.i);
+		double rf = (r.kind == data_value::REAL) ? r.f : static_cast<double>(r.i);
+		int64_t li = static_cast<int32_t>(l.i);
+		int64_t ri = static_cast<int32_t>(r.i);
 		auto number = [&](double f, int64_t i) {
-			out = real ? data_value{data_value::REAL, 0, f, {}} : data_value{data_value::INTEGER, int32_t(i), 0.0, {}};
+			out = real ? data_value{data_value::REAL, 0, f, {}} : data_value{data_value::INTEGER, static_cast<int32_t>(i), 0.0, {}};
 		};
 		auto flag = [&](bool v) {
 			out = {data_value::INTEGER, v ? 1 : 0, 0.0, {}};
@@ -273,7 +273,7 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 			if (real || (ri == 0)) {
 				return false;
 			}
-			out = {data_value::INTEGER, int32_t(li % ri), 0.0, {}};
+			out = {data_value::INTEGER, static_cast<int32_t>(li % ri), 0.0, {}};
 			return true;
 		case ast::binary::op::POWER:
 			out = {data_value::REAL, 0, std::pow(lf, rf), {}};
@@ -287,27 +287,27 @@ bool blitzllvm::frontend::compiler::fold_data(ast::expression const * expr, data
 			if (real) {
 				return false;
 			}
-			uint32_t lu = uint32_t(li);
-			uint32_t amount = uint32_t(ri) & 31;
+			uint32_t lu = static_cast<uint32_t>(li);
+			uint32_t amount = static_cast<uint32_t>(ri) & 31;
 			int32_t v = 0;
 			switch (b->kind) {
 			case ast::binary::op::SHL:
-				v = int32_t(lu << amount);
+				v = static_cast<int32_t>(lu << amount);
 				break;
 			case ast::binary::op::SHR:
-				v = int32_t(lu >> amount);
+				v = static_cast<int32_t>(lu >> amount);
 				break;
 			case ast::binary::op::SAR:
-				v = int32_t(li) >> amount;
+				v = static_cast<int32_t>(li) >> amount;
 				break;
 			case ast::binary::op::AND:
-				v = int32_t(li & ri);
+				v = static_cast<int32_t>(li & ri);
 				break;
 			case ast::binary::op::OR:
-				v = int32_t(li | ri);
+				v = static_cast<int32_t>(li | ri);
 				break;
 			default:
-				v = int32_t(li ^ ri);
+				v = static_cast<int32_t>(li ^ ri);
 				break;
 			}
 			out = {data_value::INTEGER, v, 0.0, {}};
@@ -351,7 +351,7 @@ void blitzllvm::frontend::compiler::collect_data(std::string const & scope, ast:
 					break;
 				case data_value::REAL: {
 					uint64_t bits = std::bit_cast<uint64_t>(value.f);
-					_data_items.push_back("{ i32 1, i64 " + std::to_string((int64_t)bits) + " }");
+					_data_items.push_back("{ i32 1, i64 " + std::to_string(static_cast<int64_t>(bits)) + " }");
 					break;
 				}
 				case data_value::STRING:

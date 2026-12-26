@@ -50,29 +50,29 @@ namespace blitzllvm::tools::diff {
 			out.push_back({' ', i});
 		}
 
-		int32_t n = int32_t(a.size() - head - tail);
-		int32_t m = int32_t(b.size() - head - tail);
+		int32_t n = static_cast<int32_t>(a.size() - head - tail);
+		int32_t m = static_cast<int32_t>(b.size() - head - tail);
 		auto A = [&](int32_t i) -> std::string const & {
-			return a[head + size_t(i)];
+			return a[head + static_cast<size_t>(i)];
 		};
 		auto B = [&](int32_t i) -> std::string const & {
-			return b[head + size_t(i)];
+			return b[head + static_cast<size_t>(i)];
 		};
 
 		std::vector<edit> middle;
 		if ((n == 0) || (m == 0)) {
 			for (int32_t i = 0; i < n; i++) {
-				middle.push_back({'-', head + size_t(i)});
+				middle.push_back({'-', head + static_cast<size_t>(i)});
 			}
 			for (int32_t j = 0; j < m; j++) {
-				middle.push_back({'+', head + size_t(j)});
+				middle.push_back({'+', head + static_cast<size_t>(j)});
 			}
 		} else {
 			int32_t max = n + m;
-			std::vector<int32_t> v(size_t(2 * max + 2), 0);
+			std::vector<int32_t> v(static_cast<size_t>(2 * max + 2), 0);
 			std::vector<std::vector<int32_t>> trace;
 			auto idx = [&](int32_t k) {
-				return size_t(k + max);
+				return static_cast<size_t>(k + max);
 			};
 			int32_t found = -1;
 			for (int32_t d = 0; d <= max && found < 0; d++) {
@@ -100,7 +100,7 @@ namespace blitzllvm::tools::diff {
 			int32_t x = n;
 			int32_t y = m;
 			for (int32_t d = found; d > 0; d--) {
-				auto const & pv = trace[size_t(d)];
+				auto const & pv = trace[static_cast<size_t>(d)];
 				int32_t k = x - y;
 				int32_t pk = ((k == -d) || ((k != d) && (pv[idx(k - 1)] < pv[idx(k + 1)]))) ? k + 1 : k - 1;
 				int32_t px = pv[idx(pk)];
@@ -108,20 +108,20 @@ namespace blitzllvm::tools::diff {
 				while ((x > px) && (y > py)) {
 					x--;
 					y--;
-					middle.push_back({' ', head + size_t(x)});
+					middle.push_back({' ', head + static_cast<size_t>(x)});
 				}
 				if (x == px) {
 					y--;
-					middle.push_back({'+', head + size_t(y)});
+					middle.push_back({'+', head + static_cast<size_t>(y)});
 				} else {
 					x--;
-					middle.push_back({'-', head + size_t(x)});
+					middle.push_back({'-', head + static_cast<size_t>(x)});
 				}
 			}
 			while ((x > 0) && (y > 0)) {
 				x--;
 				y--;
-				middle.push_back({' ', head + size_t(x)});
+				middle.push_back({' ', head + static_cast<size_t>(x)});
 			}
 			std::reverse(middle.begin(), middle.end());
 		}

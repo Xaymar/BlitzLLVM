@@ -29,7 +29,7 @@ std::string blitzllvm::tools::lower(std::string_view text) {
 	std::string out(text);
 	for (auto& c : out) {
 		if ((c >= 'A') && (c <= 'Z')) {
-			c = char(c - 'A' + 'a');
+			c = static_cast<char>(c - 'A' + 'a');
 		}
 	}
 	return out;
@@ -48,10 +48,10 @@ std::string blitzllvm::tools::join(std::vector<token> const & tokens) {
 std::vector<blitzllvm::tools::token> blitzllvm::tools::tokenize(std::string_view data) {
 	std::vector<token> tokens;
 	size_t at = 0;
-	size_t text_end = size_t(-1); // Where the last name ended, to tell `Name$` apart from `$Hex`.
+	size_t text_end = static_cast<size_t>(-1); // Where the last name ended, to tell `Name$` apart from `$Hex`.
 
 	auto chr = [&](size_t off = 0) -> int32_t {
-		return (at + off < data.size()) ? (uint8_t)data[at + off] : -1;
+		return (at + off < data.size()) ? static_cast<uint8_t>(data[at + off]) : -1;
 	};
 	auto emit = [&](kind type, size_t start) {
 		tokens.push_back(token{type, std::string(data.substr(start, at - start))});

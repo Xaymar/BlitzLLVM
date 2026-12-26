@@ -65,9 +65,9 @@ namespace blitzllvm::runtime::collision {
 					physics = false; // Nothing was asked of the library, so the runtime picks everything.
 				}
 			}
-			uint32_t count = near_entities ? near_entities->size : uint32_t(entity_count());
+			uint32_t count = near_entities ? near_entities->size : static_cast<uint32_t>(entity_count());
 			for (uint32_t n = 0; n < count; n++) {
-				int32_t handle = near_entities ? (*near_entities)[n] : int32_t(n) + 1;
+				int32_t handle = near_entities ? (*near_entities)[n] : static_cast<int32_t>(n) + 1;
 				entity* e = get_entity(handle);
 				if (!e || (handle == ignore) || (handle == ignore2) || (e->pick_mode == 0) || !is_enabled(handle)) {
 					continue;
@@ -136,7 +136,7 @@ extern "C" {
 		if ((e->pick_mode != 0) != (mode != 0)) {
 			pick_count_add(handle, mode ? 1 : -1);
 		}
-		e->pick_mode = uint8_t(mode);
+		e->pick_mode = static_cast<uint8_t>(mode);
 		e->pick_ignored = obscurer == 0;
 		entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
 	}
@@ -206,10 +206,10 @@ extern "C" {
 	// The same handle that GetSurface gives for the entity that was picked; 0 when there is none.
 	int32_t bb_picked_surface(void) {
 		entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
-		if (!e || (uint32_t(last_pick.surface) > e->surfaces.size)) {
+		if (!e || (static_cast<uint32_t>(last_pick.surface) > e->surfaces.size)) {
 			return 0;
 		}
-		return blitzllvm::runtime::scene::surface_handle(e->surfaces[uint32_t(last_pick.surface) - 1]);
+		return blitzllvm::runtime::scene::surface_handle(e->surfaces[static_cast<uint32_t>(last_pick.surface) - 1]);
 	}
 
 	int32_t bb_picked_triangle(void) {

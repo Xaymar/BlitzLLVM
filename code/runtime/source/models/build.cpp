@@ -43,10 +43,10 @@ namespace blitzllvm::runtime::models {
 
 	// The texture of the model, loaded the first time it is needed. 0 if it could not be found.
 	static int32_t texture_of_model(model& m, int32_t index) {
-		if ((index < 0) || (uint32_t(index) >= m.textures.size)) {
+		if ((index < 0) || (static_cast<uint32_t>(index) >= m.textures.size)) {
 			return 0;
 		}
-		tex_info& t = m.textures[uint32_t(index)];
+		tex_info& t = m.textures[static_cast<uint32_t>(index)];
 		if (t.handle >= 0) {
 			return t.handle;
 		}
@@ -96,10 +96,10 @@ namespace blitzllvm::runtime::models {
 	}
 
 	static bool material_of(model& m, int32_t brush, material& out) {
-		if ((brush < 0) || (uint32_t(brush) >= m.brushes.size)) {
+		if ((brush < 0) || (static_cast<uint32_t>(brush) >= m.brushes.size)) {
 			return false;
 		}
-		brush_info const & b = m.brushes[uint32_t(brush)];
+		brush_info const & b = m.brushes[static_cast<uint32_t>(brush)];
 		out.color[0] = b.color[0];
 		out.color[1] = b.color[1];
 		out.color[2] = b.color[2];
@@ -115,7 +115,7 @@ namespace blitzllvm::runtime::models {
 			}
 		}
 		out.blend = (b.blend == 3 || b.blend == 2) ? b.blend : 0;
-		out.fx = uint8_t(b.fx);
+		out.fx = static_cast<uint8_t>(b.fx);
 		return true;
 	}
 
@@ -150,13 +150,13 @@ namespace blitzllvm::runtime::models {
 					turn = transform_normal(*matrix, turn);
 				}
 				uint32_t slot = blend_slot(s, base + i);
-				blend_target& target = s.blend->shapes->targets[size_t(shape)];
+				blend_target& target = s.blend->shapes->targets[static_cast<size_t>(shape)];
 				target.slot.push_back(slot); // The slots of new vertices come after all others, so they stay in order.
 				target.position.push_back(move);
 				target.normal.push_back(turn);
 			}
 			// Slots that an earlier shape made for vertices of this one come before those made here: the slots of a shape are kept in order.
-			blend_target& target = s.blend->shapes->targets[size_t(shape)];
+			blend_target& target = s.blend->shapes->targets[static_cast<size_t>(shape)];
 			if (!std::is_sorted(target.slot.begin(), target.slot.end())) {
 				std::vector<size_t> order(target.slot.size());
 				for (size_t k = 0; k < order.size(); k++) {
@@ -175,7 +175,7 @@ namespace blitzllvm::runtime::models {
 				target = std::move(sorted);
 			}
 			float weight = t < node.morph_weights.size() ? node.morph_weights[t] : 0;
-			s.blend->weights[size_t(shape)] = weight;
+			s.blend->weights[static_cast<size_t>(shape)] = weight;
 			if (weight != 0) {
 				blend_changed(s);
 			}
@@ -219,13 +219,13 @@ namespace blitzllvm::runtime::models {
 					out.u = v.uv[0];
 					out.v = v.uv[1];
 					out.set_color(v.color[0], v.color[1], v.color[2], v.color[3]);
-					remap[original] = int32_t(made.vertices.size);
+					remap[original] = static_cast<int32_t>(made.vertices.size);
 					made.vertices.push(out);
 					made.second.push({v.uv2[0], v.uv2[1], 0, 0});
 					made.has_second = made.has_second || (v.uv2[0] != v.uv[0]) || (v.uv2[1] != v.uv[1]);
 					made.source.push(original);
 				}
-				made.indices.push(uint32_t(remap[original]));
+				made.indices.push(static_cast<uint32_t>(remap[original]));
 			}
 			remap.release();
 			if (!made.has_second) { // The second set is the first: the surface does not keep it.
@@ -246,11 +246,11 @@ namespace blitzllvm::runtime::models {
 		if (a == b) {
 			return true;
 		}
-		if ((a < 0) || (b < 0) || (uint32_t(a) >= m.brushes.size) || (uint32_t(b) >= m.brushes.size)) {
+		if ((a < 0) || (b < 0) || (static_cast<uint32_t>(a) >= m.brushes.size) || (static_cast<uint32_t>(b) >= m.brushes.size)) {
 			return false;
 		}
-		brush_info const & x = m.brushes[uint32_t(a)];
-		brush_info const & y = m.brushes[uint32_t(b)];
+		brush_info const & x = m.brushes[static_cast<uint32_t>(a)];
+		brush_info const & y = m.brushes[static_cast<uint32_t>(b)];
 		if (memcmp(x.color.data(), y.color.data(), sizeof(x.color)) || (x.shininess != y.shininess) || (x.blend != y.blend) || (x.fx != y.fx) || (x.normal != y.normal)) {
 			return false;
 		}
@@ -312,7 +312,7 @@ namespace blitzllvm::runtime::models {
 			node_info& n = *m.nodes[i];
 			if (!hierarchy) {
 				matrix4x4 local = compose(n.pos, n.scale, n.rot);
-				models.push(n.parent >= 0 ? models[uint32_t(n.parent)] * local : local);
+				models.push(n.parent >= 0 ? models[static_cast<uint32_t>(n.parent)] * local : local);
 			}
 			prepared_node made = {};
 			if (n.has_mesh && (hierarchy || !n.hidden)) {
@@ -344,7 +344,7 @@ namespace blitzllvm::runtime::models {
 		buffer<int32_t> handles;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
-			int32_t up = n.parent >= 0 ? handles[uint32_t(n.parent)] : parent;
+			int32_t up = n.parent >= 0 ? handles[static_cast<uint32_t>(n.parent)] : parent;
 			entity_type type = n.has_mesh ? entity_type::MESH : (n.light ? entity_type::LIGHT : (n.camera ? entity_type::CAMERA : entity_type::PIVOT));
 			int32_t handle = i == 0 && reuse ? reuse : create_entity(type, up);
 			if (reuse && (handle == reuse)) {
@@ -393,7 +393,7 @@ namespace blitzllvm::runtime::models {
 
 			// Where the node is in the model when nothing moves.
 			matrix4x4 local = compose(n.pos, n.scale, n.rot);
-			node->bind_model = (n.parent >= 0) ? anim->nodes[uint32_t(n.parent)]->bind_model * local : local;
+			node->bind_model = (n.parent >= 0) ? anim->nodes[static_cast<uint32_t>(n.parent)]->bind_model * local : local;
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
 			} else {
@@ -420,9 +420,9 @@ namespace blitzllvm::runtime::models {
 				if (!m.nodes[b]->is_bone) {
 					continue;
 				}
-				for (int32_t up = int32_t(b); up >= 0; up = m.nodes[uint32_t(up)]->parent) {
-					if (m.nodes[uint32_t(up)]->has_mesh) {
-						skinned = skinned || (up == int32_t(i));
+				for (int32_t up = static_cast<int32_t>(b); up >= 0; up = m.nodes[static_cast<uint32_t>(up)]->parent) {
+					if (m.nodes[static_cast<uint32_t>(up)]->has_mesh) {
+						skinned = skinned || (up == static_cast<int32_t>(i));
 						break;
 					}
 				}
@@ -460,8 +460,8 @@ namespace blitzllvm::runtime::models {
 						for (uint32_t k = 0; k < 8; k++) {
 							float weight = n.skin_weight[ids[v] * 8 + k];
 							int32_t joint = n.skin_joint[ids[v] * 8 + k];
-							if ((weight > 0) && (joint >= 0) && (uint32_t(joint) < n.skin_nodes.size) && (n.skin_nodes[uint32_t(joint)] >= 0)) {
-								skin->bone.push(n.skin_nodes[uint32_t(joint)]);
+							if ((weight > 0) && (joint >= 0) && (static_cast<uint32_t>(joint) < n.skin_nodes.size) && (n.skin_nodes[static_cast<uint32_t>(joint)] >= 0)) {
+								skin->bone.push(n.skin_nodes[static_cast<uint32_t>(joint)]);
 								skin->weight.push(weight);
 							}
 						}
@@ -473,16 +473,16 @@ namespace blitzllvm::runtime::models {
 							continue;
 						}
 						// Does this bone belong to this mesh?
-						int32_t owner = int32_t(b);
-						while ((owner >= 0) && !m.nodes[uint32_t(owner)]->has_mesh) {
-							owner = m.nodes[uint32_t(owner)]->parent;
+						int32_t owner = static_cast<int32_t>(b);
+						while ((owner >= 0) && !m.nodes[static_cast<uint32_t>(owner)]->has_mesh) {
+							owner = m.nodes[static_cast<uint32_t>(owner)]->parent;
 						}
-						if (owner != int32_t(i)) {
+						if (owner != static_cast<int32_t>(i)) {
 							continue;
 						}
 						for (uint32_t w = 0; w < bone.bone_vertex.size; w++) {
-							if (uint32_t(bone.bone_vertex[w]) == ids[v]) {
-								skin->bone.push(int32_t(b));
+							if (static_cast<uint32_t>(bone.bone_vertex[w]) == ids[v]) {
+								skin->bone.push(static_cast<int32_t>(b));
 								skin->weight.push(bone.bone_weight[w]);
 							}
 						}
@@ -527,8 +527,8 @@ namespace blitzllvm::runtime::models {
 		for (uint32_t i = m.nodes.size; i > 0; i--) {
 			int32_t p = m.nodes[i - 1]->parent;
 			if (p >= 0) {
-				next_sibling[i - 1] = first_child[uint32_t(p)];
-				first_child[uint32_t(p)] = int32_t(i - 1);
+				next_sibling[i - 1] = first_child[static_cast<uint32_t>(p)];
+				first_child[static_cast<uint32_t>(p)] = static_cast<int32_t>(i - 1);
 			}
 		}
 		for (uint32_t top = 0; top < m.nodes.size; top++) {
@@ -536,18 +536,18 @@ namespace blitzllvm::runtime::models {
 				continue;
 			}
 			// Down to the first leaf, and then back up through the siblings.
-			int32_t at = int32_t(top);
+			int32_t at = static_cast<int32_t>(top);
 			for (;;) {
-				while (first_child[uint32_t(at)] >= 0) {
-					at = first_child[uint32_t(at)];
+				while (first_child[static_cast<uint32_t>(at)] >= 0) {
+					at = first_child[static_cast<uint32_t>(at)];
 				}
 				for (;;) {
 					order.push(at);
-					if (next_sibling[uint32_t(at)] >= 0) {
-						at = next_sibling[uint32_t(at)];
+					if (next_sibling[static_cast<uint32_t>(at)] >= 0) {
+						at = next_sibling[static_cast<uint32_t>(at)];
 						break;
 					}
-					at = m.nodes[uint32_t(at)]->parent;
+					at = m.nodes[static_cast<uint32_t>(at)]->parent;
 					if (at < 0) {
 						break;
 					}
@@ -570,7 +570,7 @@ namespace blitzllvm::runtime::models {
 		buffer<target> targets;
 		buffer<uint32_t> choice; // For each (node, group) in the order, the target.
 		for (uint32_t k = 0; k < order.size; k++) {
-			node_info& n = *m.nodes[uint32_t(order[k])];
+			node_info& n = *m.nodes[static_cast<uint32_t>(order[k])];
 			if (!n.has_mesh || n.hidden) {
 				continue;
 			}
@@ -591,11 +591,11 @@ namespace blitzllvm::runtime::models {
 		}
 		uint32_t at_group = 0;
 		for (uint32_t k = 0; k < order.size; k++) {
-			node_info& n = *m.nodes[uint32_t(order[k])];
+			node_info& n = *m.nodes[static_cast<uint32_t>(order[k])];
 			if (!n.has_mesh || n.hidden) {
 				continue;
 			}
-			prepared_node& from = prepared.nodes[uint32_t(order[k])];
+			prepared_node& from = prepared.nodes[static_cast<uint32_t>(order[k])];
 			for (uint32_t g = 0; g < n.groups.size; g++) {
 				target& t = targets[choice[at_group++]];
 				prepared_group& part = from.groups[g];
@@ -630,8 +630,8 @@ namespace blitzllvm::runtime::models {
 				if (!n.morph_position.empty()) {
 					// The shapes go through the same matrix as the vertices did (prepare_model).
 					matrix4x4 world = compose(n.pos, n.scale, n.rot);
-					for (int32_t up = n.parent; up >= 0; up = m.nodes[uint32_t(up)]->parent) {
-						node_info const & above = *m.nodes[uint32_t(up)];
+					for (int32_t up = n.parent; up >= 0; up = m.nodes[static_cast<uint32_t>(up)]->parent) {
+						node_info const & above = *m.nodes[static_cast<uint32_t>(up)];
 						world = compose(above.pos, above.scale, above.rot) * world;
 					}
 					add_shapes(n, *s, part.source, base, &world);

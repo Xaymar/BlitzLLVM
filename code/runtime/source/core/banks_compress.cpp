@@ -308,21 +308,21 @@ namespace blitzllvm::runtime::core::banks_compress {
 		if (count == -1) {
 			count = size - offset;
 		}
-		if ((count < 0) || (int64_t(offset) + count > size)) {
+		if ((count < 0) || (static_cast<int64_t>(offset) + count > size)) {
 			fail(command, "the count is outside of the bank.");
 		}
 		return data + offset;
 	}
 
 	static void put32(uint8_t* p, uint32_t v) {
-		p[0] = uint8_t(v);
-		p[1] = uint8_t(v >> 8);
-		p[2] = uint8_t(v >> 16);
-		p[3] = uint8_t(v >> 24);
+		p[0] = static_cast<uint8_t>(v);
+		p[1] = static_cast<uint8_t>(v >> 8);
+		p[2] = static_cast<uint8_t>(v >> 16);
+		p[3] = static_cast<uint8_t>(v >> 24);
 	}
 
 	static uint32_t get32(const uint8_t* p) {
-		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+		return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -338,18 +338,18 @@ namespace blitzllvm::runtime::core::banks_compress {
 	static size_t lz4_compress(const lz4_api* l, const uint8_t* src, size_t size, uint8_t* out, size_t capacity, int32_t level) {
 		const char* in = reinterpret_cast<const char*>(src);
 		char* dest = reinterpret_cast<char*>(out);
-		int32_t length = (level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, int32_t(size), int32_t(capacity), level) : l->LZ4_compress_fast(in, dest, int32_t(size), int32_t(capacity), (level < 0) ? 1 - level : 1);
-		return (length > 0) ? size_t(length) : 0;
+		int32_t length = (level >= lz4_hc_level) ? l->LZ4_compress_HC(in, dest, static_cast<int32_t>(size), static_cast<int32_t>(capacity), level) : l->LZ4_compress_fast(in, dest, static_cast<int32_t>(size), static_cast<int32_t>(capacity), (level < 0) ? 1 - level : 1);
+		return (length > 0) ? static_cast<size_t>(length) : 0;
 	}
 
 	// The block has to give exactly size bytes. LZ4_decompress_safe never writes past the bank and fails on anything broken, also on a
 	// block that does not end where the data ends.
 	static bool lz4_decompress(const lz4_api* l, const uint8_t* src, size_t length, uint8_t* out, size_t size) {
-		if (length > size_t(INT32_MAX)) {
+		if (length > static_cast<size_t>(INT32_MAX)) {
 			return false;
 		}
-		int32_t result = l->LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(out), int32_t(length), int32_t(size));
-		return (result >= 0) && (size_t(result) == size);
+		int32_t result = l->LZ4_decompress_safe(reinterpret_cast<const char*>(src), reinterpret_cast<char*>(out), static_cast<int32_t>(length), static_cast<int32_t>(size));
+		return (result >= 0) && (static_cast<size_t>(result) == size);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -361,9 +361,9 @@ namespace blitzllvm::runtime::core::banks_compress {
 			return false;
 		}
 		stream.next_in = src;
-		stream.avail_in = uint32_t(length);
+		stream.avail_in = static_cast<uint32_t>(length);
 		stream.next_out = out;
-		stream.avail_out = uint32_t(size);
+		stream.avail_out = static_cast<uint32_t>(size);
 		int32_t result = z->zng_inflate(&stream, Z_FINISH);
 		// The stream has to end (which checks its Adler-32), fill the bank exactly, and be all of the data.
 		bool ok = (result == Z_STREAM_END) && (stream.avail_out == 0) && (stream.avail_in == 0);
@@ -451,10 +451,10 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 		fail(command, "the level has to be from 0 to 9.");
 	}
 	const uint8_t* src = bank_range(command, bank, offset, count);
-	if (uint32_t(count) > max_size) {
+	if (static_cast<uint32_t>(count) > max_size) {
 		fail(command, "the data is bigger than 256 MiB, which DecompressBank refuses.");
 	}
-	size_t bound = zlib ? zlib->zng_compressBound(size_t(count)) : zst ? zst->ZSTD_compressBound(size_t(count)) : bro ? bro->BrotliEncoderMaxCompressedSize(size_t(count)) : size_t(lz->LZ4_compressBound(int32_t(count)));
+	size_t bound = zlib ? zlib->zng_compressBound(static_cast<size_t>(count)) : zst ? zst->ZSTD_compressBound(static_cast<size_t>(count)) : bro ? bro->BrotliEncoderMaxCompressedSize(static_cast<size_t>(count)) : static_cast<size_t>(lz->LZ4_compressBound((count)));
 	if (bound == 0) { // brotli and LZ4 say 0 for sizes they can not bound, which 256 MiB is far from.
 		fail(command, "the data is too big for this format.");
 	}
@@ -464,34 +464,34 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	}
 	size_t length = bound;
 	if (zlib) {
-		if (zlib->zng_compress2(work + header_size, &length, src, size_t(count), level) != Z_OK) {
+		if (zlib->zng_compress2(work + header_size, &length, src, static_cast<size_t>(count), level) != Z_OK) {
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
 		}
 	} else if (zst) {
-		length = zstd_compress(zst, src, size_t(count), work + header_size, bound, level);
+		length = zstd_compress(zst, src, static_cast<size_t>(count), work + header_size, bound, level);
 		if (length == 0) { // With room for the bound, only a failed allocation is left.
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
 		}
 	} else if (bro) {
-		if (!bro->BrotliEncoderCompress(level, brotli_window, brotli_mode_generic, size_t(count), src, &length, work + header_size)) {
+		if (!bro->BrotliEncoderCompress(level, brotli_window, brotli_mode_generic, static_cast<size_t>(count), src, &length, work + header_size)) {
 			bb_free(work);
 			bb_runtime_error("Out of memory."); // With room for the bound, only a failed allocation is left.
 		}
 	} else {
-		length = lz4_compress(lz, src, size_t(count), work + header_size, bound, level);
+		length = lz4_compress(lz, src, static_cast<size_t>(count), work + header_size, bound, level);
 		if (length == 0) { // With room for the bound, only a failed allocation (of LZ4HC's state) is left.
 			bb_free(work);
 			bb_runtime_error("Out of memory.");
 		}
 	}
-	put32(work, uint32_t(count));
-	if (header_size + length > size_t(INT32_MAX)) {
+	put32(work, static_cast<uint32_t>(count));
+	if (header_size + length > static_cast<size_t>(INT32_MAX)) {
 		bb_free(work);
 		fail(command, "the result is too big for a bank.");
 	}
-	int32_t result = bb_create_bank(int32_t(header_size + length));
+	int32_t result = bb_create_bank(static_cast<int32_t>(header_size + length));
 	int32_t size = 0;
 	uint8_t* data = bb_bank_data(result, &size);
 	memcpy(data, work, header_size + length);
@@ -505,15 +505,15 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4), 2 (zstd) or 3 (brotli).");
 	}
 	const uint8_t* src = bank_range(command, bank, offset, count);
-	if (uint32_t(count) < header_size + 1) {
+	if (static_cast<uint32_t>(count) < header_size + 1) {
 		return 0; // Not even a header and one byte of a stream.
 	}
 	uint32_t size = get32(src);
-	size_t length = size_t(count) - header_size;
+	size_t length = static_cast<size_t>(count) - header_size;
 	// The most that the stream can give: deflate repeats at most 258 bytes for every 2 bits, LZ4 at most 255 bytes for every byte, and zstd
 	// at most a block of 128 KiB for every 4 bytes (an RLE block: 3 bytes of header and the byte to repeat). brotli has no such limit (14
 	// bytes of it give 16 MiB of zeros), so only the 256 MiB hold for it.
-	uint64_t most = (format == format_zlib) ? uint64_t(length) * 1032 : (format == format_zstd) ? uint64_t(length) * 32768 : (format == format_brotli) ? uint64_t(max_size) : uint64_t(length) * 255 + 16;
+	uint64_t most = (format == format_zlib) ? static_cast<uint64_t>(length) * 1032 : (format == format_zstd) ? static_cast<uint64_t>(length) * 32768 : (format == format_brotli) ? static_cast<uint64_t>(max_size) : static_cast<uint64_t>(length) * 255 + 16;
 	if ((size > max_size) || (size > most)) {
 		return 0;
 	}
@@ -522,7 +522,7 @@ extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t coun
 	const zstd_api* zst = (format == format_zstd) ? zstd(command) : nullptr;
 	const brotli_decoder_api* bro = (format == format_brotli) ? brotli_decoder(command) : nullptr;
 	// Creating a bank never moves the data of the other banks, so src stays valid.
-	int32_t result = bb_create_bank(int32_t(size));
+	int32_t result = bb_create_bank(static_cast<int32_t>(size));
 	int32_t ignore = 0;
 	uint8_t* out = bb_bank_data(result, &ignore);
 	bool ok = zlib ? zlib_decompress(zlib, src + header_size, length, out, size) : zst ? zstd_decompress(zst, src + header_size, length, out, size) : bro ? brotli_decompress(bro, src + header_size, length, out, size) : lz4_decompress(lz, src + header_size, length, out, size);

@@ -31,7 +31,7 @@ extern "C" {
 
 	// The functions of the runtime take and give a float whose lowest 16 bits are the half.
 	static uint16_t half_of(float f) {
-		return (uint16_t)(float_bits(f) & 0xFFFFu);
+		return static_cast<uint16_t>(float_bits(f) & 0xFFFFu);
 	}
 
 	static float float_of_half(uint16_t h) {
@@ -60,9 +60,9 @@ int main(void) {
 	// Every half, converted up (exact) and back down.
 	for (uint32_t h = 0; h < 0x10000u; h++) {
 		_Float16 half;
-		uint16_t h16 = (uint16_t)h;
+		uint16_t h16 = static_cast<uint16_t>(h);
 		memcpy(&half, &h16, 2);
-		float want = (float)half;
+		float want = static_cast<float>(half);
 		float got = blitz_extendhfsf2(float_of_half(h16));
 		int32_t nan = (h & 0x7FFFu) > 0x7C00u;
 		if (nan ? (got == got) : (float_bits(got) != float_bits(want))) {
@@ -77,17 +77,17 @@ int main(void) {
 		}
 		// The halfway point to the next half and its neighbours, where rounding to even decides.
 		uint32_t mid = float_bits(blitz_extendhfsf2(float_of_half(h16)));
-		uint32_t next = float_bits(blitz_extendhfsf2(float_of_half((uint16_t)(h + 1u))));
+		uint32_t next = float_bits(blitz_extendhfsf2(float_of_half(static_cast<uint16_t>(h + 1u))));
 		if (!nan && ((h + 1u) & 0x7FFFu) <= 0x7C00u && (h & 0x8000u) == ((h + 1u) & 0x8000u)) {
-			uint32_t halfway = (uint32_t)(((uint64_t)(mid & 0x7FFFFFFFu) + (uint64_t)(next & 0x7FFFFFFFu)) / 2u) | (mid & 0x80000000u);
+			uint32_t halfway = static_cast<uint32_t>((static_cast<uint64_t>(mid & 0x7FFFFFFFu) + static_cast<uint64_t>(next & 0x7FFFFFFFu)) / 2u) | (mid & 0x80000000u);
 			for (int32_t d = -2; d <= 2; d++) {
-				check_trunc(halfway + (uint32_t)d);
+				check_trunc(halfway + static_cast<uint32_t>(d));
 			}
 		}
 	}
 	// A spread over every float, and the edges of the exponents.
 	for (uint64_t b = 0; b < 0x100000000ull; b += 257u) {
-		check_trunc((uint32_t)b);
+		check_trunc(static_cast<uint32_t>(b));
 	}
 	for (uint32_t e = 0; e < 512u; e++) {
 		for (uint32_t d = 0; d < 3u; d++) {

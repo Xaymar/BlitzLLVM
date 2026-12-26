@@ -56,7 +56,7 @@ extern "C" {
 	void bb_kernel_swap_rb_with(int32_t tier, uint8_t* dst, const uint8_t* src, size_t count, int32_t keep_alpha);
 
 /** What bb_kernel_find answers when the text does not hold what is searched for. */
-#define BB_KERNEL_NOT_FOUND ((size_t)-1)
+#define BB_KERNEL_NOT_FOUND (static_cast<size_t>(-1))
 
 	/**
 	 * Where find (find_length bytes) is first in text (length bytes), as the number of bytes before it, or BB_KERNEL_NOT_FOUND. Bytes are

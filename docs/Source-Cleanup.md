@@ -365,6 +365,11 @@ than less:
     test in the compiler's IR tests keeps it out. The flag goes into the LTO manifest with the others. Today no build of the repository runs a sanitizer. A Linux CI job with
     `-fsanitize=address,undefined` over the test suite comes in phase 1, before the moves and before whole-runtime
     ThinLTO, which Runtime-LTO.md already warns can expose UB that the prebuilt library hides.
+25. **C++ casts, no C casts.** `static_cast` for value conversions and `void*`, `reinterpret_cast` for pointers to
+    unrelated types, pointers to and from integers and function pointers, `const_cast` only to drop a `const` that a C
+    interface forgot. A `reinterpret_cast` stands out on purpose: it is where rule 24's pointer reinterpretation would
+    hide. Only `(void)value`, which marks a value as unused, keeps the C form. Done in December 2026, after the last C
+    files became C++; the generated code did not change.
 
 Xaymar's summary of all of it (26 Nov): the runtime is mostly C with a C++ frame around it, so the cleanup is largely
 turning it into C++: real structs and classes with their own functions, pointers instead of handles inside the
@@ -561,7 +566,7 @@ The alignment items of the same notes (padding the `float[3]` members, merging `
 ### Phase 7: code style and C++ usage
 
 See *Code style and C++ usage*. Order: `.clang-format` per area (after the area's moves, so a move PR is never also a
-format PR), one declaration per line, `blitzllvm::` namespaces, fixed-width integers, CMake platform defines; then the
+format PR), one declaration per line, `blitzllvm::` namespaces, fixed-width integers, C++ casts, CMake platform defines; then the
 shared vector and matrix types, owner types and `ComPtr`, and member functions. Each is one area per PR.
 
 ### Not in this plan

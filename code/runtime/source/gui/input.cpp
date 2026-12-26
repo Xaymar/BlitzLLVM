@@ -115,8 +115,8 @@ namespace blitzllvm::runtime::gui {
 		////////////////////////////////////////////////////////////////////
 		static int32_t pick_gadget(int32_t group, int32_t px, int32_t py) {
 			gadget* parent = gadget_of(group);
-			for (int32_t k = int32_t(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
-				int32_t handle = parent->kids[uint32_t(k)];
+			for (int32_t k = static_cast<int32_t>(parent ? parent->kids.size : 0) - 1; k >= 0; k--) {
+				int32_t handle = parent->kids[static_cast<uint32_t>(k)];
 				gadget* kid = gadget_of(handle);
 				if (!kid || !kid->visible || !inside(px, py, kid->shape.x, kid->shape.y, kid->shape.w, kid->shape.h)) {
 					continue;
@@ -141,8 +141,8 @@ namespace blitzllvm::runtime::gui {
 		static target pick(int32_t x, int32_t y) {
 			target t;
 			gadget* desk = gadget_of(desktop_handle());
-			for (int32_t k = int32_t(desk ? desk->kids.size : 0) - 1; k >= 0; k--) {
-				int32_t handle = desk->kids[uint32_t(k)];
+			for (int32_t k = static_cast<int32_t>(desk ? desk->kids.size : 0) - 1; k >= 0; k--) {
+				int32_t handle = desk->kids[static_cast<uint32_t>(k)];
 				gadget* w = gadget_of(handle);
 				if (!w || !w->visible) {
 					continue;
@@ -255,7 +255,7 @@ namespace blitzllvm::runtime::gui {
 				}
 				if (w->style & 4) {
 					menu* root = menu_of(w->menu);
-					for (int32_t i = 0; root && (i < int32_t(root->kids.size)); i++) {
+					for (int32_t i = 0; root && (i < static_cast<int32_t>(root->kids.size)); i++) {
 						int32_t bx;
 						int32_t by;
 						int32_t bw;
@@ -297,7 +297,7 @@ namespace blitzllvm::runtime::gui {
 		// What is in a menu at a position, or -1.
 		static int32_t menu_row_at(int32_t window, int32_t level, int32_t x, int32_t y) {
 			gadget* g = gadget_of(window);
-			menu* m = menu_of(ui.menu_path[uint32_t(level)]);
+			menu* m = menu_of(ui.menu_path[static_cast<uint32_t>(level)]);
 			int32_t px;
 			int32_t py;
 			int32_t pw;
@@ -307,7 +307,7 @@ namespace blitzllvm::runtime::gui {
 				return -1;
 			}
 			int32_t row = (y - g->shape.y - py - 2) / menu_row_height();
-			return (row >= 0) && (row < int32_t(m->kids.size)) ? row : -1;
+			return (row >= 0) && (row < static_cast<int32_t>(m->kids.size)) ? row : -1;
 		}
 
 		// Press or move over menus that are open. Says whether the mouse is in them.
@@ -317,27 +317,27 @@ namespace blitzllvm::runtime::gui {
 			if (!g) {
 				return false;
 			}
-			for (int32_t level = int32_t(ui.menu_path.size) - 1; level >= 0; level--) {
+			for (int32_t level = static_cast<int32_t>(ui.menu_path.size) - 1; level >= 0; level--) {
 				int32_t row = menu_row_at(window, level, x, y);
 				if (row < 0) {
 					continue;
 				}
-				menu* m = menu_of(ui.menu_path[uint32_t(level)]);
-				int32_t item = m->kids[uint32_t(row)];
+				menu* m = menu_of(ui.menu_path[static_cast<uint32_t>(level)]);
+				int32_t item = m->kids[static_cast<uint32_t>(row)];
 				menu* kid = menu_of(item);
 				if (!kid || !kid->text || !*kid->text) {
 					return true;
 				}
 				if (kid->kids.size) {
-					if ((ui.menu_path.size != uint32_t(level + 2)) || (ui.menu_path[uint32_t(level + 1)] != item)) {
-						ui.menu_path.size = uint32_t(level + 1);
+					if ((ui.menu_path.size != static_cast<uint32_t>(level + 2)) || (ui.menu_path[static_cast<uint32_t>(level + 1)] != item)) {
+						ui.menu_path.size = static_cast<uint32_t>(level + 1);
 						ui.menu_path.push(item);
 						dirty();
 					}
 				} else if (press) {
 					fire_menu(window, item);
-				} else if (ui.menu_path.size != uint32_t(level + 1)) {
-					ui.menu_path.size = uint32_t(level + 1);
+				} else if (ui.menu_path.size != static_cast<uint32_t>(level + 1)) {
+					ui.menu_path.size = static_cast<uint32_t>(level + 1);
 					dirty();
 				}
 				return true;
@@ -348,10 +348,10 @@ namespace blitzllvm::runtime::gui {
 		static void open_menu_bar(int32_t window, int32_t index) {
 			gadget* g = gadget_of(window);
 			menu* root = g ? menu_of(g->menu) : nullptr;
-			if (!root || (index < 0) || (index >= int32_t(root->kids.size))) {
+			if (!root || (index < 0) || (index >= static_cast<int32_t>(root->kids.size))) {
 				return;
 			}
-			int32_t item = root->kids[uint32_t(index)];
+			int32_t item = root->kids[static_cast<uint32_t>(index)];
 			menu* m = menu_of(item);
 			if (m && m->kids.size) {
 				ui.menu_window = window;
@@ -367,7 +367,7 @@ namespace blitzllvm::runtime::gui {
 		// Text
 		////////////////////////////////////////////////////////////////////
 		static int32_t text_len(gadget const & g) {
-			return g.text ? int32_t(strlen(g.text)) : 0;
+			return g.text ? static_cast<int32_t>(strlen(g.text)) : 0;
 		}
 
 		// Which character a position in a text field or text area is at.
@@ -382,13 +382,13 @@ namespace blitzllvm::runtime::gui {
 			buffer<visual_line> lines;
 			build_lines(g, lines);
 			int32_t row = g.scroll_y + (ly - 2) / row_height(g);
-			row = clampi(row, 0, int32_t(lines.size) - 1);
+			row = clampi(row, 0, static_cast<int32_t>(lines.size) - 1);
 			int32_t shown_x = (g.style & 1) ? 0 : g.scroll_x;
-			int32_t col = char_at(g, g.text + lines[uint32_t(row)].start, lines[uint32_t(row)].length, lx - 2 + shown_x);
-			col = clampi(col, 0, lines[uint32_t(row)].length);
-			int32_t result = lines[uint32_t(row)].start + col;
+			int32_t col = char_at(g, g.text + lines[static_cast<uint32_t>(row)].start, lines[static_cast<uint32_t>(row)].length, lx - 2 + shown_x);
+			col = clampi(col, 0, lines[static_cast<uint32_t>(row)].length);
+			int32_t result = lines[static_cast<uint32_t>(row)].start + col;
 			// The end of a wrapped line that goes on is the start of the next.
-			if ((g.style & 1) && (col == lines[uint32_t(row)].length) && (row + 1 < int32_t(lines.size)) && (lines[uint32_t(row + 1)].start == result) && (col > 0)) {
+			if ((g.style & 1) && (col == lines[static_cast<uint32_t>(row)].length) && (row + 1 < static_cast<int32_t>(lines.size)) && (lines[static_cast<uint32_t>(row + 1)].start == result) && (col > 0)) {
 				result--;
 			}
 			lines.release();
@@ -414,11 +414,11 @@ namespace blitzllvm::runtime::gui {
 						break;
 					}
 				}
-				int32_t add = int32_t(strlen(clean));
-				char* body = static_cast<char*>(bb_malloc(size_t(before - (hi - lo) + add) + 1));
-				memcpy(body, g.text, size_t(lo));
-				memcpy(body + lo, clean, size_t(add));
-				memcpy(body + lo + add, g.text + hi, size_t(before - hi));
+				int32_t add = static_cast<int32_t>(strlen(clean));
+				char* body = static_cast<char*>(bb_malloc(static_cast<size_t>(before - (hi - lo) + add) + 1));
+				memcpy(body, g.text, static_cast<size_t>(lo));
+				memcpy(body + lo, clean, static_cast<size_t>(add));
+				memcpy(body + lo + add, g.text + hi, static_cast<size_t>(before - hi));
 				body[before - (hi - lo) + add] = 0;
 				bb_free(g.text);
 				g.text = body;
@@ -440,7 +440,7 @@ namespace blitzllvm::runtime::gui {
 
 		static void move_caret(int32_t handle, gadget& g, int32_t to, bool extend) {
 			to = clampi(to, 0, text_len(g));
-			to = int32_t(bb_text_start(g.text, size_t(text_len(g)), size_t(to))); // Never into the middle of a character.
+			to = static_cast<int32_t>(bb_text_start(g.text, static_cast<size_t>(text_len(g)), static_cast<size_t>(to))); // Never into the middle of a character.
 			bool moved = (g.caret != to) || (!extend && (g.anchor != to));
 			g.caret = to;
 			if (!extend) {
@@ -457,7 +457,7 @@ namespace blitzllvm::runtime::gui {
 			int32_t row = 0;
 			for (uint32_t i = 0; i < lines.size; i++) {
 				if ((pos >= lines[i].start) && (pos <= lines[i].start + lines[i].length)) {
-					row = int32_t(i);
+					row = static_cast<int32_t>(i);
 					if ((pos < lines[i].start + lines[i].length) || !(g.style & 1) || (i + 1 == lines.size) || (g.text[pos] == '\r')) {
 						break;
 					}
@@ -478,7 +478,7 @@ namespace blitzllvm::runtime::gui {
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, lo, false);
 				} else {
-					int32_t to = int32_t(bb_text_prev(g.text, size_t(g.caret)));
+					int32_t to = static_cast<int32_t>(bb_text_prev(g.text, static_cast<size_t>(g.caret)));
 					if (ctrl) {
 						while ((to > 0) && (g.text[to - 1] != ' ') && (g.text[to - 1] != '\r')) {
 							to--;
@@ -491,7 +491,7 @@ namespace blitzllvm::runtime::gui {
 				if (!shift && (hi > lo)) {
 					move_caret(handle, g, hi, false);
 				} else {
-					int32_t to = int32_t(bb_text_next(g.text, size_t(n), size_t(g.caret)));
+					int32_t to = static_cast<int32_t>(bb_text_next(g.text, static_cast<size_t>(n), static_cast<size_t>(g.caret)));
 					if (ctrl) {
 						while ((to < n) && (g.text[to] != ' ') && (g.text[to] != '\r')) {
 							to++;
@@ -508,7 +508,7 @@ namespace blitzllvm::runtime::gui {
 				} else {
 					buffer<visual_line> lines;
 					build_lines(g, lines);
-					visual_line l = lines[uint32_t(visual_row(lines, g.caret, g))];
+					visual_line l = lines[static_cast<uint32_t>(visual_row(lines, g.caret, g))];
 					lines.release();
 					move_caret(handle, g, home ? l.start : l.start + l.length, shift);
 				}
@@ -524,10 +524,10 @@ namespace blitzllvm::runtime::gui {
 				buffer<visual_line> lines;
 				build_lines(g, lines);
 				int32_t row = visual_row(lines, g.caret, g);
-				int32_t col = g.caret - lines[uint32_t(row)].start;
+				int32_t col = g.caret - lines[static_cast<uint32_t>(row)].start;
 				int32_t step = (key == SDL_SCANCODE_UP || key == SDL_SCANCODE_DOWN) ? 1 : visible_rows(g);
-				int32_t to = clampi(row + ((key == SDL_SCANCODE_UP || key == SDL_SCANCODE_PAGEUP) ? -step : step), 0, int32_t(lines.size) - 1);
-				int32_t pos = lines[uint32_t(to)].start + (col < lines[uint32_t(to)].length ? col : lines[uint32_t(to)].length);
+				int32_t to = clampi(row + ((key == SDL_SCANCODE_UP || key == SDL_SCANCODE_PAGEUP) ? -step : step), 0, static_cast<int32_t>(lines.size) - 1);
+				int32_t pos = lines[static_cast<uint32_t>(to)].start + (col < lines[static_cast<uint32_t>(to)].length ? col : lines[static_cast<uint32_t>(to)].length);
 				lines.release();
 				move_caret(handle, g, pos, shift);
 				return true;
@@ -537,7 +537,7 @@ namespace blitzllvm::runtime::gui {
 					if (lo == 0) {
 						return true;
 					}
-					g.anchor = int32_t(bb_text_prev(g.text, size_t(lo)));
+					g.anchor = static_cast<int32_t>(bb_text_prev(g.text, static_cast<size_t>(lo)));
 					g.caret = lo;
 				}
 				last_char = 8;
@@ -549,7 +549,7 @@ namespace blitzllvm::runtime::gui {
 						return true;
 					}
 					g.anchor = lo;
-					g.caret = int32_t(bb_text_next(g.text, size_t(n), size_t(lo)));
+					g.caret = static_cast<int32_t>(bb_text_next(g.text, static_cast<size_t>(n), static_cast<size_t>(lo)));
 				}
 				replace_selection(handle, g, "", last_char);
 				return true;
@@ -580,8 +580,8 @@ namespace blitzllvm::runtime::gui {
 			case SDL_SCANCODE_X:
 				if (ctrl) {
 					if (hi > lo) {
-						char* part = static_cast<char*>(bb_malloc(size_t(hi - lo) + 1));
-						memcpy(part, g.text + lo, size_t(hi - lo));
+						char* part = static_cast<char*>(bb_malloc(static_cast<size_t>(hi - lo) + 1));
+						memcpy(part, g.text + lo, static_cast<size_t>(hi - lo));
 						part[hi - lo] = 0;
 						for (char* p = part; *p; p++) {
 							// Text areas keep line ends as Chr(13), and the clipboard has the ones of the system.
@@ -589,7 +589,7 @@ namespace blitzllvm::runtime::gui {
 								*p = '\n';
 							}
 						}
-						char* utf8 = bb_text_to_utf8(part, size_t(hi - lo)); // The clipboard of the system has UTF-8.
+						char* utf8 = bb_text_to_utf8(part, static_cast<size_t>(hi - lo)); // The clipboard of the system has UTF-8.
 						SDL_SetClipboardText(utf8);
 						bb_free(utf8);
 						bb_free(part);
@@ -658,7 +658,7 @@ namespace blitzllvm::runtime::gui {
 		}
 
 		static bool list_key(int32_t handle, gadget& g, SDL_Scancode key) {
-			int32_t n = int32_t(g.items.size);
+			int32_t n = static_cast<int32_t>(g.items.size);
 			switch (g.kind) {
 			case K_LISTBOX:
 			case K_COMBOBOX:
@@ -727,28 +727,28 @@ namespace blitzllvm::runtime::gui {
 				int32_t at = -1;
 				for (uint32_t i = 0; i < rows.size; i++) {
 					if (rows[i].node == g.selected_node) {
-						at = int32_t(i);
+						at = static_cast<int32_t>(i);
 					}
 				}
 				bool used = true;
 				switch (key) {
 				case SDL_SCANCODE_UP:
 					if (at > 0)
-						select_tree_node(rows[uint32_t(at - 1)].node, true);
+						select_tree_node(rows[static_cast<uint32_t>(at - 1)].node, true);
 					break;
 				case SDL_SCANCODE_DOWN:
-					if (at + 1 < int32_t(rows.size))
-						select_tree_node(rows[uint32_t(at + 1)].node, true);
+					if (at + 1 < static_cast<int32_t>(rows.size))
+						select_tree_node(rows[static_cast<uint32_t>(at + 1)].node, true);
 					break;
 				case SDL_SCANCODE_RIGHT:
-					if ((at >= 0) && node_of(rows[uint32_t(at)].node)->kids.size)
-						expand_node(rows[uint32_t(at)].node, true);
+					if ((at >= 0) && node_of(rows[static_cast<uint32_t>(at)].node)->kids.size)
+						expand_node(rows[static_cast<uint32_t>(at)].node, true);
 					break;
 				case SDL_SCANCODE_LEFT:
 					if (at >= 0) {
-						node* nd = node_of(rows[uint32_t(at)].node);
+						node* nd = node_of(rows[static_cast<uint32_t>(at)].node);
 						if (nd->expanded) {
-							expand_node(rows[uint32_t(at)].node, false);
+							expand_node(rows[static_cast<uint32_t>(at)].node, false);
 						} else if (nd->parent && node_of(nd->parent)->parent) {
 							select_tree_node(nd->parent, true);
 						}
@@ -765,10 +765,10 @@ namespace blitzllvm::runtime::gui {
 					build_tree_rows(g, again);
 					for (uint32_t i = 0; i < again.size; i++) {
 						if (again[i].node == g.selected_node) {
-							if (int32_t(i) < g.scroll)
-								g.scroll = int32_t(i);
-							if (int32_t(i) >= g.scroll + visible_rows(g))
-								g.scroll = int32_t(i) - visible_rows(g) + 1;
+							if (static_cast<int32_t>(i) < g.scroll)
+								g.scroll = static_cast<int32_t>(i);
+							if (static_cast<int32_t>(i) >= g.scroll + visible_rows(g))
+								g.scroll = static_cast<int32_t>(i) - visible_rows(g) + 1;
 						}
 					}
 					again.release();
@@ -853,12 +853,12 @@ namespace blitzllvm::runtime::gui {
 				int32_t at = -1;
 				for (uint32_t i = 0; i < all.size; i++) {
 					if (all[i] == ui.focus) {
-						at = int32_t(i);
+						at = static_cast<int32_t>(i);
 					}
 				}
-				int32_t n = int32_t(all.size);
+				int32_t n = static_cast<int32_t>(all.size);
 				at = at < 0 ? (backwards ? n - 1 : 0) : ((at + (backwards ? n - 1 : 1)) % n);
-				ui.focus = all[uint32_t(at)];
+				ui.focus = all[static_cast<uint32_t>(at)];
 				gadget* f = gadget_of(ui.focus);
 				if (f && ((f->kind == K_TEXTFIELD) || (f->kind == K_TEXTAREA)) && (f->text != nullptr)) {
 					f->anchor = 0;
@@ -989,7 +989,7 @@ namespace blitzllvm::runtime::gui {
 					scroll_thumb(scroll_of(*g), visible, total, sh, &start, &size);
 					int32_t track = sh - 2 * bar_width - size;
 					if ((track > 0) && (total > visible)) {
-						scroll_of(*g) = int32_t(int64_t(along - bar_width) * (total - visible) / track);
+						scroll_of(*g) = static_cast<int32_t>(static_cast<int64_t>(along - bar_width) * (total - visible) / track);
 						clamp_scroll(*g);
 						dirty();
 					}
@@ -1013,7 +1013,7 @@ namespace blitzllvm::runtime::gui {
 					scroll_thumb(g->scroll_x, hw, total, hw, &start, &size);
 					int32_t track = hw - 2 * bar_width - size;
 					if ((track > 0) && (total > hw)) {
-						g->scroll_x = int32_t(int64_t(x - (ax + hx) - drag.grab - bar_width) * (total - hw) / track);
+						g->scroll_x = static_cast<int32_t>(static_cast<int64_t>(x - (ax + hx) - drag.grab - bar_width) * (total - hw) / track);
 						clamp_scroll(*g);
 						dirty();
 					}
@@ -1036,7 +1036,7 @@ namespace blitzllvm::runtime::gui {
 					scroll_thumb(g->state, visible, limit + visible, length, &start, &size);
 					int32_t track = length - 2 * bar_width - size;
 					if (track > 0) {
-						slider_set(drag.handle, *g, int32_t(int64_t(along - bar_width) * limit / track), true);
+						slider_set(drag.handle, *g, static_cast<int32_t>(static_cast<int64_t>(along - bar_width) * limit / track), true);
 					}
 				}
 				return;
@@ -1068,7 +1068,7 @@ namespace blitzllvm::runtime::gui {
 				if ((t.part == PART_MENUBAR) && (t.window == ui.menu_window)) {
 					gadget* w = gadget_of(t.window);
 					menu* root = w ? menu_of(w->menu) : nullptr;
-					if (root && ((ui.menu_path.size == 0) || (ui.menu_path[0] != root->kids[uint32_t(t.index)]))) {
+					if (root && ((ui.menu_path.size == 0) || (ui.menu_path[0] != root->kids[static_cast<uint32_t>(t.index)]))) {
 						open_menu_bar(t.window, t.index);
 					}
 				}
@@ -1097,7 +1097,7 @@ namespace blitzllvm::runtime::gui {
 					int32_t ax;
 					int32_t ay;
 					absolute_position(ui.combo, &ax, &ay);
-					int32_t rows = c ? (int32_t(c->items.size) < 8 ? int32_t(c->items.size) : 8) : 0;
+					int32_t rows = c ? (static_cast<int32_t>(c->items.size) < 8 ? static_cast<int32_t>(c->items.size) : 8) : 0;
 					if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
 						hover = ui.combo;
 					}
@@ -1262,7 +1262,7 @@ namespace blitzllvm::runtime::gui {
 					break;
 				}
 				int32_t row = g.scroll + (ly - 2) / row_height(g);
-				if ((ly >= 2) && (row >= 0) && (row < int32_t(g.items.size))) {
+				if ((ly >= 2) && (row >= 0) && (row < static_cast<int32_t>(g.items.size))) {
 					select_item(handle, row, true);
 				}
 				break;
@@ -1274,7 +1274,7 @@ namespace blitzllvm::runtime::gui {
 				break;
 			case K_TABBER:
 				ui.focus = handle;
-				for (int32_t i = 0; i < int32_t(g.items.size); i++) {
+				for (int32_t i = 0; i < static_cast<int32_t>(g.items.size); i++) {
 					int32_t rx;
 					int32_t ry;
 					int32_t rw;
@@ -1294,13 +1294,13 @@ namespace blitzllvm::runtime::gui {
 				buffer<tree_row> rows;
 				build_tree_rows(g, rows);
 				int32_t row = g.scroll + (ly - 2) / row_height(g);
-				if ((ly >= 2) && (row >= 0) && (row < int32_t(rows.size))) {
-					node* n = node_of(rows[uint32_t(row)].node);
-					int32_t rx = 2 + 4 + rows[uint32_t(row)].depth * 16;
+				if ((ly >= 2) && (row >= 0) && (row < static_cast<int32_t>(rows.size))) {
+					node* n = node_of(rows[static_cast<uint32_t>(row)].node);
+					int32_t rx = 2 + 4 + rows[static_cast<uint32_t>(row)].depth * 16;
 					if (n && n->kids.size && (lx >= rx) && (lx < rx + 12)) {
-						expand_node(rows[uint32_t(row)].node, !n->expanded);
+						expand_node(rows[static_cast<uint32_t>(row)].node, !n->expanded);
 					} else {
-						select_tree_node(rows[uint32_t(row)].node, true);
+						select_tree_node(rows[static_cast<uint32_t>(row)].node, true);
 					}
 				}
 				rows.release();
@@ -1370,12 +1370,12 @@ namespace blitzllvm::runtime::gui {
 				int32_t ax;
 				int32_t ay;
 				absolute_position(ui.combo, &ax, &ay);
-				int32_t rows = c ? (int32_t(c->items.size) < 8 ? int32_t(c->items.size) : 8) : 0;
+				int32_t rows = c ? (static_cast<int32_t>(c->items.size) < 8 ? static_cast<int32_t>(c->items.size) : 8) : 0;
 				if (c && inside(x, y, ax, ay + c->shape.h, c->shape.w, rows * row_height(*c) + 4)) {
 					int32_t row = c->scroll + (y - ay - c->shape.h - 2) / row_height(*c);
 					int32_t handle = ui.combo;
 					ui.combo = 0;
-					if ((row >= 0) && (row < int32_t(c->items.size))) {
+					if ((row >= 0) && (row < static_cast<int32_t>(c->items.size))) {
 						select_item(handle, row, true);
 					}
 					swallow = true;
@@ -1400,7 +1400,7 @@ namespace blitzllvm::runtime::gui {
 				if ((t.part == PART_MENUBAR) && (t.window == ui.menu_window)) {
 					gadget* w = gadget_of(t.window);
 					menu* root = menu_of(w->menu);
-					bool same = ui.menu_path.size && (ui.menu_path[0] == root->kids[uint32_t(t.index)]);
+					bool same = ui.menu_path.size && (ui.menu_path[0] == root->kids[static_cast<uint32_t>(t.index)]);
 					close_menus();
 					if (!same) {
 						open_menu_bar(t.window, t.index);
@@ -1508,7 +1508,7 @@ namespace blitzllvm::runtime::gui {
 						int32_t bh;
 						tool_button_rect(*g, i, &bx, &by, &bw, &bh);
 						int32_t index = tool_button_index(*g, i);
-						if ((index >= 0) && inside(x - ax, y - ay, bx, by, bw, bh) && (index < int32_t(g->tool_enabled.size)) && g->tool_enabled[uint32_t(index)]) {
+						if ((index >= 0) && inside(x - ax, y - ay, bx, by, bw, bh) && (index < static_cast<int32_t>(g->tool_enabled.size)) && g->tool_enabled[static_cast<uint32_t>(index)]) {
 							post_action(pressed, index);
 						}
 					}
@@ -1541,7 +1541,7 @@ namespace blitzllvm::runtime::gui {
 			} else if ((g->kind == K_LISTBOX) || (g->kind == K_TREEVIEW) || (g->kind == K_TEXTAREA) || (g->kind == K_COMBOBOX)) {
 				scroll_of(*g) -= amount * 3;
 				if (g->kind == K_COMBOBOX) {
-					int32_t most = int32_t(g->items.size) - 8;
+					int32_t most = static_cast<int32_t>(g->items.size) - 8;
 					g->scroll = clampi(g->scroll, 0, most < 0 ? 0 : most);
 				} else {
 					clamp_scroll(*g);
@@ -1639,9 +1639,9 @@ namespace blitzllvm::runtime::gui {
 					if (BB_COMPATIBILITY) {
 						continue;
 					}
-					code = int32_t(c);
+					code = static_cast<int32_t>(c);
 				}
-				n += int32_t(bb_text_encode(c, out + n));
+				n += static_cast<int32_t>(bb_text_encode(c, out + n));
 				last_char = code;
 			}
 			out[n] = 0;
@@ -1679,8 +1679,8 @@ namespace blitzllvm::runtime::gui {
 		int32_t ox = w->shape.x;
 		int32_t oy = w->shape.y;
 		auto at = [&](float ex, float ey, int32_t* x, int32_t* y) {
-			*x = ox + int32_t(floorf(ex));
-			*y = oy + int32_t(floorf(ey));
+			*x = ox + static_cast<int32_t>(floorf(ex));
+			*y = oy + static_cast<int32_t>(floorf(ey));
 		};
 		SDL_Event const & e = *static_cast<SDL_Event const *>(data);
 		switch (e.type) {
@@ -1709,7 +1709,7 @@ namespace blitzllvm::runtime::gui {
 			return false;
 		}
 		case SDL_EVENT_MOUSE_WHEEL:
-			input::on_wheel(int32_t(e.wheel.y));
+			input::on_wheel(static_cast<int32_t>(e.wheel.y));
 			return false;
 		case SDL_EVENT_KEY_DOWN:
 			return input::on_key(e.key.scancode, SDL_GetModState());

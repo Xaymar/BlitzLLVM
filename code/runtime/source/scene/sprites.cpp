@@ -64,7 +64,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_sprite_view_mode, "SpriteViewMode", MESH, (int32_t mode), (mode)) {
 		if (e->type == entity_type::SPRITE) {
-			e->drawn.sprite_mode = (mode < 1 || mode > 4) ? sprite_fixed : uint8_t(mode - 1); // Any other number turns it neither way, which is fixed.
+			e->drawn.sprite_mode = (mode < 1 || mode > 4) ? sprite_fixed : static_cast<uint8_t>(mode - 1); // Any other number turns it neither way, which is fixed.
 		}
 	}
 

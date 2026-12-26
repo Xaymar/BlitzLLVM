@@ -234,6 +234,6 @@ namespace blitzllvm::runtime::wnd {
 			SDL_WaitEventTimeout(nullptr, milliseconds);
 			return;
 		}
-		SDL_Delay(Uint32(milliseconds < 5 ? milliseconds : 5));
+		SDL_Delay(static_cast<Uint32>(milliseconds < 5 ? milliseconds : 5));
 	}
 } // namespace blitzllvm::runtime::wnd
