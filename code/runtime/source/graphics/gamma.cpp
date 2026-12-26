@@ -23,10 +23,10 @@
 #include "graphics/palette_search.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx::gamma {
 	static std::array<std::array<float, 256>, 3> working; // What SetGamma changes and GammaRed and the others read.
@@ -45,7 +45,7 @@ namespace blitzllvm::runtime::gfx::gamma {
 	static bool palette_changed = true; // The lookup texture does not have the palette yet.
 	static palette_search palette_tree; // Finds the nearest color of the palette; palette_prepare builds it.
 	static bool palette_dirty = true; // The palette changed since palette_prepare looked at it.
-	static vector3 palette_steps; // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
+	static float32_vector3_t palette_steps; // How far apart the colors of a channel are on average, in the 0 to 255 of a color: the noise of Dither.
 	static blitzllvm::runtime::rhi::pipeline_layout palette_layout;
 	static blitzllvm::runtime::rhi::pipeline palette_pipeline;
 	static gpu_image palette_lookup;

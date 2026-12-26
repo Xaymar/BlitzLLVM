@@ -42,7 +42,7 @@ namespace blitzllvm::runtime::gfx {
 	struct texture_entry {
 		sprite_hull hull;
 		bool used = false;
-		// These two flags after used, and rotation before uv, fill what would be holes: uv is a vector4, aligned to 16.
+		// These two flags after used, and rotation before uv, fill what would be holes: uv is a float32_vector4_t, aligned to 16.
 		bool is_atlas = false; // Loaded with LoadAtlas, which AtlasTexture makes views of.
 		bool freed = false; // FreeTexture was called while something still uses it, so it only goes once nothing does.
 		load_job* pending = nullptr; // Still being decoded: the picture is not here yet, see resolve_texture.
@@ -50,7 +50,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t width = 0;
 		int32_t height = 0;
 		float rotation = 0; // RotateTexture, in radians.
-		vector4 uv = {1, 1, 0, 0}; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
+		float32_vector4_t uv = {1, 1, 0, 0}; // Scale (ScaleTexture) and offset (PositionTexture) of the coordinates.
 		int32_t blend = 2; // What a texture on a later layer does with what is below: 1 alpha, 2 multiply, 3 add, 5 twice multiply.
 		int32_t frames = 1; // More than one for a texture that is a sheet of frames, see LoadAnimTexture.
 		int32_vector2_t frame_size = {}; // The size of a frame, if there are frames.
@@ -79,7 +79,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t filter_mip = 1;
 		std::array<int32_t, 3> address = {0, 0, 0}; // U, V and W: 0 repeat, 1 mirror, 2 clamp, 3 border (opaque black).
 		float anisotropy = 1.0f;
-		vector4 border = {0.0f, 0.0f, 0.0f, 1.0f}; // Where the address mode is border: red, green, blue, alpha.
+		float32_vector4_t border = {0.0f, 0.0f, 0.0f, 1.0f}; // Where the address mode is border: red, green, blue, alpha.
 		float lod_bias = 0.0f;
 		float lod_min = 0.0f;
 		float lod_max = 1000.0f;

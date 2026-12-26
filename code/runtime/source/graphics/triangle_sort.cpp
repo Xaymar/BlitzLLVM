@@ -51,14 +51,14 @@ namespace blitzllvm::runtime::gfx {
 
 		// A draw of a run, as the table of the shaders has it, and where its parts come from.
 		struct merged_draw {
-			std::array<vector4, 3> model;
+			std::array<float32_vector4_t, 3> model;
 			uint32_t first_triangle;
 			uint32_t triangles;
 			uint32_t first_vertex;
 			uint32_t vertices;
-			vector4 base; // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
+			float32_vector4_t base; // x: the distance of the entity, as the draws are sorted by; y, z: where its vertices and its triangles are in the
 			// shared ones, or all bits set when they are copied to their place (as bits, set in record_sorts); w: the run, as its bits.
-			vector4 ahead; // w: the entity, as its bits, with bit 22 set when the pixels may read the entity of the first draw of the run.
+			float32_vector4_t ahead; // w: the entity, as its bits, with bit 22 set when the pixels may read the entity of the first draw of the run.
 			uint64_t vertex_buffer;
 			uint64_t second;
 			uint64_t index_buffer;
@@ -110,8 +110,8 @@ namespace blitzllvm::runtime::gfx {
 			if (head.shader != 0) {
 				return false;
 			}
-			auto same = [](vector4 const & x, vector4 const & y) {
-				return memcmp(&x, &y, sizeof(vector4)) == 0;
+			auto same = [](float32_vector4_t const & x, float32_vector4_t const & y) {
+				return memcmp(&x, &y, sizeof(float32_vector4_t)) == 0;
 			};
 			bool pixel_lights = a.extra[3] > 0.5f; // EntityLighting 1: the fragment shader lights it.
 			return same(a.uv, b.uv) && same(a.mask, b.mask) && same(a.extra, b.extra) && same(a.texgen, b.texgen) && same(a.layers, b.layers) && (a.soft[0] == b.soft[0]) && (a.soft[1] == b.soft[1]) && (!pixel_lights || (same(a.params, b.params) && same(a.lights, b.lights)));
@@ -125,7 +125,7 @@ namespace blitzllvm::runtime::gfx {
 
 	using namespace triangle_sort;
 
-	void merge_blended(uint32_t first, uint32_t last, entity_push const * pushes, vector3 const & ahead, bool by_axis) {
+	void merge_blended(uint32_t first, uint32_t last, entity_push const * pushes, float32_vector3_t const & ahead, bool by_axis) {
 		uint32_t i = first;
 		while (i < last) {
 			if (!can_merge(i, last, pushes)) {

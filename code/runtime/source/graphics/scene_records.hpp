@@ -54,7 +54,7 @@ namespace blitzllvm::runtime::gfx {
 		// A shader instance (CreateShaderInstance) is in the same table, with the shader it belongs to as parent and nothing compiled.
 		int32_t parent = 0;
 		std::vector<blitzllvm::runtime::shader_text::parameter> parameters; // Of a shader: its BB_PARAMETERS list.
-		std::vector<vector4> values; // Of a shader: its defaults; of an instance: the values it has of its own.
+		std::vector<float32_vector4_t> values; // Of a shader: its defaults; of an instance: the values it has of its own.
 		std::vector<uint8_t> own; // Of an instance: 1 for each parameter it has a value of its own for.
 		// SetShaderTexture: the texture of each slot (with its frame above the handle, as EntityTexture keeps it), 0 for none. Of a shader
 		// the defaults; of an instance its own, for the slots whose bit is in own_textures.
@@ -74,7 +74,7 @@ namespace blitzllvm::runtime::gfx {
 	/** How many float4 the parameters of the shader take (0 without BB_PARAMETERS). */
 	uint32_t user_parameter_vectors(int32_t shader);
 	/** The block of parameters of a shader or instance (from user_shader_use): the instance's values over the shader's defaults. */
-	void user_parameter_block(int32_t values, vector4* out);
+	void user_parameter_block(int32_t values, float32_vector4_t* out);
 	/** The texture of a slot (0 to 7) that a draw with the values of user_shader_use gets (the instance's own, else the shader's), with
 	 * its frame above the handle, or 0 where neither has one: the brush texture of that slot stays then. */
 	int32_t user_shader_texture(int32_t values, int32_t slot);
@@ -96,45 +96,45 @@ namespace blitzllvm::runtime::gfx {
 	// What the vertex shader reads as the scene: matches the uniform block in shaders/scene_3d.bbs. What belongs to the camera is there for
 	// each view that a draw goes to (views[0]); a scene of one camera only uses the first.
 	struct scene_data {
-		std::array<matrix4x4, max_views> viewprojection;
-		vector4 ambient;
-		std::array<vector4, max_views> fog; // Near, far, whether it is on and whether it is measured to the camera.
-		std::array<vector4, max_views> fog_color;
-		std::array<vector4, max_views> eye; // Where the camera is, for the highlights of lights.
-		std::array<std::array<vector4, max_views>, 3> camera; // The right, up and forward axes of the camera, for textures that are made from the view.
-		std::array<vector4, max_lights> light_position;
-		std::array<vector4, max_lights> light_color;
-		std::array<vector4, max_lights> light_direction; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
-		std::array<vector4, max_views> projection; // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
-		vector4 dither; // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
-		std::array<std::array<vector4, 6>, max_views> clip_planes; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
-		vector4 time; // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
-		vector4 views; // x: how many views each draw goes to (at least 1).
-		std::array<vector4, max_views> viewport; // The size of the viewport in pixels (x, y), for lines wider than a pixel (SetEntityLineWidth).
+		std::array<float32_matrix4x4_t, max_views> viewprojection;
+		float32_vector4_t ambient;
+		std::array<float32_vector4_t, max_views> fog; // Near, far, whether it is on and whether it is measured to the camera.
+		std::array<float32_vector4_t, max_views> fog_color;
+		std::array<float32_vector4_t, max_views> eye; // Where the camera is, for the highlights of lights.
+		std::array<std::array<float32_vector4_t, max_views>, 3> camera; // The right, up and forward axes of the camera, for textures that are made from the view.
+		std::array<float32_vector4_t, max_lights> light_position;
+		std::array<float32_vector4_t, max_lights> light_color;
+		std::array<float32_vector4_t, max_lights> light_direction; // Where a spot light shines to, and the cosine of half its outer angle (below -1 if not a spot).
+		std::array<float32_vector4_t, max_views> projection; // Near and far plane, and 1 if orthographic: turns depth back into distance for soft sprite edges. Fourth: see dither_code.
+		float32_vector4_t dither; // The steps of the Bayer pattern of this picture (DitherMode 1), see dither_steps.
+		std::array<std::array<float32_vector4_t, 6>, max_views> clip_planes; // SetCameraClipPlane, relative to the origin like everything else: 0, 0, 0, 1 for a plane that is off.
+		float32_vector4_t time; // x: the seconds since the program started, from 0 again every 4096 seconds (bb_time of the custom shaders).
+		float32_vector4_t views; // x: how many views each draw goes to (at least 1).
+		std::array<float32_vector4_t, max_views> viewport; // The size of the viewport in pixels (x, y), for lines wider than a pixel (SetEntityLineWidth).
 	};
 
 	static_assert(sizeof(scene_data) <= scene_stride, "The scene data has to fit in the stride that is between the cameras.");
 
 	// Per-entity values, pushed to the vertex shader.
 	struct entity_push {
-		std::array<vector4, 3> model; // Rows of the model matrix.
-		vector4 material;
-		vector4 params;
-		vector4 uv; // Scale and offset of the texture coordinates.
-		vector4 mask; // For the fragment shader: where pixels are cut off, whether there is fog, flat shading and whether black is not there.
-		vector4 extra; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
-		vector4 texgen; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
-		vector4 lights; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
-		vector4 soft; // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
-		vector4 layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none, w: where the block of parameters of its custom shader starts (in float4), 0 without one.
+		std::array<float32_vector4_t, 3> model; // Rows of the model matrix.
+		float32_vector4_t material;
+		float32_vector4_t params;
+		float32_vector4_t uv; // Scale and offset of the texture coordinates.
+		float32_vector4_t mask; // For the fragment shader: where pixels are cut off, whether there is fog, flat shading and whether black is not there.
+		float32_vector4_t extra; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
+		float32_vector4_t texgen; // x: 1 for a sphere map and 2 for a cube map, y: what the cube map shows, z: whether in the space of the camera, w: half a texel of a face.
+		float32_vector4_t lights; // Which lights of the scene light this, two to a float: the place of the first plus 256 times the place of the second.
+		float32_vector4_t soft; // x: SpriteDepthFade distance for the fragment shader, 0 if off. y: the layer of the texture (its frame, if it has them). z: the place among the see-through entities, 0 (far) to 1 (near). w: the places per unit of distance across them, for fragments that are nearer or farther than the origin.
+		float32_vector4_t layers; // x: where the texture layers after the first are in the buffer of layers (layer_data), y: how many there are, z: the EntityCrossFade of the entity (see crossfade_of), 0 for none, w: where the block of parameters of its custom shader starts (in float4), 0 without one.
 	};
 
 	// What a texture layer after the first needs of its own, read by the fragment shader (see bb_layer in shaders/fragment_3d.bbs): the draws that have layers point into a buffer of these.
 	struct layer_data {
-		vector4 uv; // Scale and offset of the texture coordinates.
-		vector4 extra; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
-		vector4 texgen; // As in entity_push.
-		vector4 blend; // x: what TextureBlend asks (0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply), y: the layer of the texture (its frame), z: 1 if black is not there, w: 1 if the texture has an alpha channel.
+		float32_vector4_t uv; // Scale and offset of the texture coordinates.
+		float32_vector4_t extra; // x: whether the texture uses the second set of coordinates, y and z: sine and cosine minus one of the rotation.
+		float32_vector4_t texgen; // As in entity_push.
+		float32_vector4_t blend; // x: what TextureBlend asks (0 multiply, 1 alpha, 2 add, 3 dot3, 4 twice multiply), y: the layer of the texture (its frame), z: 1 if black is not there, w: 1 if the texture has an alpha channel.
 	};
 
 	// What the draws of a frame cost the GPU: calls, and how often what they use had to change.
@@ -219,7 +219,7 @@ namespace blitzllvm::runtime::gfx {
 		float depth; // Distance in front of the camera of the entity, which orders what is see-through.
 		bool unit_start; // First of the draws of a surface: the ones after it that are not are layers over it and stay behind it.
 		uint32_t blend_color; // SetEntityBlendColor or SetBrushBlendColor as bytes (red lowest), 0 for draws that don't use it.
-		vector4 screen; // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
+		float32_vector4_t screen; // Where it can be on the screen as left, bottom, right and top between -1 and 1, for what is see-through.
 		bool oit; // Blended by the pass of order-independent transparency (see graphics/oit.cpp), with the pipeline of its blend mode in oit3d.
 		blitzllvm::runtime::rhi::stencil_state stencil; // SetEntityStencil, for a camera with SetCameraStencil; disabled otherwise.
 		// SetEntityDepthBias, for the backend (steps toward the camera, and times the slope); 0 for none.
@@ -246,7 +246,7 @@ namespace blitzllvm::runtime::gfx {
 		uint8_t channels; // SetCameraChannels: the colors that are drawn and cleared (bits 0 to 3 red, green, blue, alpha).
 		float depth_value; // SetCameraClsDepth: what the depth is cleared to, for the backend (1 at the near plane).
 		bool reflected; // Seen in a mirror, which turns the triangles around.
-		vector4 color; // CameraClsColor, with its alpha.
+		float32_vector4_t color; // CameraClsColor, with its alpha.
 		int32_rect_t area; // Area of the target image that it draws to.
 		int32_rect_t scissor; // The part of the area that its draws may change, the whole area or less (a mirror); clears keep to the area.
 		// Above 1: it draws each draw to this many views at once, whose areas and clears are scene_views from first_view on.
@@ -256,7 +256,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// A view of a scene that draws to several at once (the solid entities that the cameras of a shared pass all draw, see render_group).
 	struct scene_view_record {
-		vector4 color; // CameraClsColor, with its alpha.
+		float32_vector4_t color; // CameraClsColor, with its alpha.
 		int32_rect_t area;
 		bool clear_color;
 		bool clear_depth;
@@ -286,7 +286,7 @@ namespace blitzllvm::runtime::gfx {
 		int32_t mode = 0;
 		int32_t phase = 0;
 		int32_t slot = -1;
-		vector2 jitter = {0, 0};
+		float32_vector2_t jitter = {0, 0};
 	};
 
 	// A camera that was drawn and waits for its picture to be smoothed.
@@ -300,7 +300,7 @@ namespace blitzllvm::runtime::gfx {
 		bool masked; // The camera did not clear the picture, so what 3D did not draw (no depth) is left as it is.
 		int32_t phase;
 		float history_weight;
-		matrix4x4 reproject;
+		float32_matrix4x4_t reproject;
 	};
 
 	// Collects what has to be drawn.
@@ -342,12 +342,12 @@ namespace blitzllvm::runtime::gfx {
 
 	struct mesh_collector {
 		draw_list* list;
-		matrix4x4 const * view;
-		vector3 const * origin; // Where the camera is, which positions are relative to on the GPU.
-		const vector4* planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
+		float32_matrix4x4_t const * view;
+		float32_vector3_t const * origin; // Where the camera is, which positions are relative to on the GPU.
+		const float32_vector4_t* planes; // 6 planes of what the camera sees (4 floats each) for camera-relative positions, or nothing.
 		plane_lanes const * lanes; // The same planes by component, when there are planes.
 		float camera_growth; // How much longer than 1 the axes of the camera are (at least 1), which sprites that face it are scaled by.
-		vector3 const * eye = nullptr; // Where the camera is when that is not the origin (cameras that share a pass, see render_group), for distances.
+		float32_vector3_t const * eye = nullptr; // Where the camera is when that is not the origin (cameras that share a pass, see render_group), for distances.
 	};
 
 	struct camera_collector {
@@ -378,7 +378,7 @@ namespace blitzllvm::runtime::gfx {
 		triangles the GPU sorts far to near across all of them in this flush (graphics/triangle_sort.cpp). Called once the draws of a camera are in their order,
 		with the data of the draws, the direction of the view (in the space of the camera's draws, where the model matrices are), and whether the
 		entities are sorted along it (TransparencyDistanceSortMode) and not by their distance in space. */
-	void merge_blended(uint32_t first, uint32_t last, entity_push const * pushes, vector3 const & ahead, bool by_axis);
+	void merge_blended(uint32_t first, uint32_t last, entity_push const * pushes, float32_vector3_t const & ahead, bool by_axis);
 	/** Records the copies and dispatches that sort the triangles of the merged draws of the flush, after the poses and before anything that draws them. */
 	void record_sorts();
 	/** After a flush: forgets its merged draws. */
@@ -407,7 +407,7 @@ namespace blitzllvm::runtime::gfx {
 	/** Decides what AntiAlias does for the camera about to be drawn to the target, which is the shift its projection gets. */
 	antialias_plan antialias_begin(int32_t mode, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport);
 	/** Queues the smoothing of what the camera drew: vp is its view and projection without the shift, origin where it is. */
-	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked);
+	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, float32_matrix4x4_t const & vp, const double* origin, bool masked);
 	/** What AntiAlias was set to: 0 off, 1 SMAA, 2 SMAA T2x. Dither 2 is 1 while it is not 0. */
 	int32_t antialias_mode();
 	/** What AntiAlias does for a camera: its CameraAntiAlias (0 to 2), or AntiAlias for -1. */

@@ -22,10 +22,10 @@
 #include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx::surfaces {
 	static std::array<surface_state*, max_extra_surfaces> extras; // Handle n is extras[n - 1].
@@ -160,7 +160,7 @@ namespace blitzllvm::runtime::gfx {
 
 		begin_commands();
 		barrier((s->chain.images[index]), blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
-		const vector4 color = {r, gr, b, 1.0f};
+		const float32_vector4_t color = {r, gr, b, 1.0f};
 		blitzllvm::runtime::rhi::clear_image((s->chain.images[index]), color, 1, 1);
 		barrier((s->chain.images[index]), blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::present);
 		submit_commands(s->acquired, (s->chain.done[index]));
