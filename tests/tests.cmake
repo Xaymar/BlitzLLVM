@@ -314,6 +314,8 @@ endif()
 if(Python3_FOUND)
 	add_test(NAME include-keys-generated COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/generate_include_keys.py" --check)
 	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/../..")
+	# blitzllvm.h, the C API of the runtime, declares every function of the table of builtins (tools/check_c_api.py).
+	add_test(NAME c-api-coverage COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_c_api.py" "${PROJECT_SOURCE_DIR}/../..")
 	# No source outside third_party has an unnamed namespace (docs/Source-Cleanup.md); the pre-commit hook checks the staged files too.
 	add_test(NAME unnamed-namespaces COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_unnamed_namespaces.py" "${PROJECT_SOURCE_DIR}/../..")
 	# Every source outside third_party is formatted as .clang-format says (docs/Source-Cleanup.md, rule 15); the pre-commit hook checks the
