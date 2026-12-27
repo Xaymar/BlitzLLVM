@@ -851,7 +851,7 @@ namespace blitzllvm::runtime::gui {
 			} else if (g.style & 1) {
 				edge(x, y, g.shape.w, g.shape.h, false);
 				int32_t frame = (g.style & 2) ? frame_width : 3;
-				fill(x + frame, y + frame, g.shape.w - 2 * frame, title_bar_height(g), active ? highlight : shadow);
+				fill(x + frame, y + frame, g.shape.w - 2 * frame, g.title_bar_height(), active ? highlight : shadow);
 				std::array<char, 1024> text;
 				shown_text(g.text, text.data(), sizeof(text));
 				int32_t size = 12;
@@ -861,12 +861,12 @@ namespace blitzllvm::runtime::gui {
 				int32_t min_x;
 				int32_t by;
 				int32_t buttons = window_buttons(g, &close_x, &max_x, &min_x, &by);
-				clip_to(intersect(saved, {x + frame, y + frame, g.shape.w - 2 * frame - buttons * title_box_width(g), title_bar_height(g)}));
-				text_run(x + frame + 4, y + frame + (title_bar_height(g) - size) / 2, text.data(), static_cast<int32_t>(strlen(text.data())), 0, size, white);
+				clip_to(intersect(saved, {x + frame, y + frame, g.shape.w - 2 * frame - buttons * g.title_box_width(), g.title_bar_height()}));
+				text_run(x + frame + 4, y + frame + (g.title_bar_height() - size) / 2, text.data(), static_cast<int32_t>(strlen(text.data())), 0, size, white);
 				clip_to(saved);
 				if (buttons) {
-					int32_t bw = title_box_width(g);
-					int32_t bh = title_box_height(g);
+					int32_t bw = g.title_box_width();
+					int32_t bh = g.title_box_height();
 					title_box(x + close_x, y + by, 0, bw, bh);
 					if (buttons == 3) {
 						title_box(x + max_x, y + by, 1, bw, bh);
@@ -904,7 +904,7 @@ namespace blitzllvm::runtime::gui {
 			}
 			// The status bar.
 			if (g.style & 8) {
-				int32_t frame = window_frame(g);
+				int32_t frame = g.window_frame();
 				int32_t sy = y + g.shape.h - frame - status_height;
 				fill(x + frame, sy, g.shape.w - 2 * frame, status_height, face);
 				edge(x + frame, sy + 1, g.shape.w - 2 * frame, status_height - 1, true);

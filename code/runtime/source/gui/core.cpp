@@ -227,9 +227,9 @@ namespace blitzllvm::runtime::gui {
 	}
 
 	void window_decoration(gadget const & g, int32_t* left, int32_t* top, int32_t* right, int32_t* bottom) {
-		int32_t frame = window_frame(g);
+		int32_t frame = g.window_frame();
 		*left = *right = frame;
-		*top = frame + ((g.style & 1) ? title_bar_height(g) : 0) + ((g.style & 4) ? menu_height : 0);
+		*top = frame + ((g.style & 1) ? g.title_bar_height() : 0) + ((g.style & 4) ? menu_height : 0);
 		*bottom = frame + ((g.style & 8) ? status_height : 0);
 	}
 

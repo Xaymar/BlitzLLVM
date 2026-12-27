@@ -274,6 +274,12 @@ namespace blitzllvm::runtime::gui {
 		int32_t canvas_image = 0;
 		int32_vector2_t canvas_size = {};
 		int32_vector2_t painted_size = {}; // The size of the canvas when the window system asked for it last (paint_canvases), 0 by 0 while it is not seen.
+
+		// Operations on the gadget (docs/Source-Cleanup.md, rule 18), defined below.
+		int32_t title_bar_height() const;
+		int32_t window_frame() const;
+		int32_t title_box_width() const;
+		int32_t title_box_height() const;
 	};
 
 	struct menu {
@@ -366,20 +372,20 @@ namespace blitzllvm::runtime::gui {
 	// window of the computer has the title and the frame of the computer, so none of its own.
 	constexpr int32_t tool_title_height = 16;
 
-	inline int32_t title_bar_height(gadget const & g) {
-		return g.surface ? 0 : ((g.style & 16) ? tool_title_height : title_height);
+	inline int32_t gadget::title_bar_height() const {
+		return this->surface ? 0 : ((this->style & 16) ? tool_title_height : title_height);
 	}
 
-	inline int32_t window_frame(gadget const & g) {
-		return g.surface ? 0 : ((g.style & 1) ? ((g.style & 2) ? frame_width : 3) : 1);
+	inline int32_t gadget::window_frame() const {
+		return this->surface ? 0 : ((this->style & 1) ? ((this->style & 2) ? frame_width : 3) : 1);
 	}
 
-	inline int32_t title_box_width(gadget const & g) {
-		return (g.style & 16) ? 14 : 18;
+	inline int32_t gadget::title_box_width() const {
+		return (this->style & 16) ? 14 : 18;
 	}
 
-	inline int32_t title_box_height(gadget const & g) {
-		return (g.style & 16) ? 12 : 16;
+	inline int32_t gadget::title_box_height() const {
+		return (this->style & 16) ? 12 : 16;
 	}
 
 	void window_decoration(gadget const & g, int32_t* left, int32_t* top, int32_t* right, int32_t* bottom);
