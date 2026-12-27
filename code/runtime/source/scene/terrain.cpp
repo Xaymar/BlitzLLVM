@@ -14,6 +14,7 @@
 // Terrains.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/memory.hpp"
 #include "scene/internal.hpp"
 

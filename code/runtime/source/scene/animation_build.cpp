@@ -20,6 +20,7 @@
 
 #include <array>
 #include <unordered_map>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"

@@ -6,6 +6,7 @@
 // error for Null or a freed one) and gives back a handle for an entity it gives. Made by tools/entity_entries.py from
 // code/frontend/source/builtins.inc; run it again after adding an entity command, or write the command with BB_ENTITY_COMMAND.
 #include <stdint.h>
+#include "blitzllvm.h"
 #include "core/handles.hpp"
 
 extern "C" {

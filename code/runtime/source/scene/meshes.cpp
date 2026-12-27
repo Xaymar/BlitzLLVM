@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "kernels/mesh_geometry.hpp"
