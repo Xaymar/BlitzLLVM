@@ -16,6 +16,7 @@
 // device made before there is a window of Graphics, or without one (ensure_device, see BLITZLLVM_TEST_LAZY_DEVICE).
 
 #include <array>
+#include "blitzllvm/types/owner.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
@@ -215,9 +216,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		destroy_extra_surfaces();
-		if (FILE* file = fopen(path, "w")) {
-			fprintf(file, "%d\n%d\n%d\n%d\n%d\n%d\n", opened, shown, first_w, first_h, left, loops);
-			fclose(file);
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			fprintf(file.get(), "%d\n%d\n%d\n%d\n%d\n%d\n", opened, shown, first_w, first_h, left, loops);
 		}
 	}
 
@@ -237,16 +237,14 @@ namespace blitzllvm::runtime::gfx {
 			destroy_extra_surface(handle);
 		}
 		lazy_device = devices_made;
-		if (FILE* file = fopen(path, "w")) {
-			fprintf(file, "%d\n%d\n%d\n", made, handle ? 1 : 0, shown);
-			fclose(file);
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			fprintf(file.get(), "%d\n%d\n%d\n", made, handle ? 1 : 0, shown);
 		}
 	}
 
 	void test_lazy_device_finish(const char* path) {
-		if (FILE* file = fopen(path, "a")) {
-			fprintf(file, "%d\n", (blitzllvm::runtime::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0);
-			fclose(file);
+		if (blitzllvm::types::owner_file file{fopen(path, "a")}) {
+			fprintf(file.get(), "%d\n", (blitzllvm::runtime::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0);
 		}
 	}
 #endif

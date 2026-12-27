@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <vector>
+#include "blitzllvm/types/owner.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/palette_search.hpp"
@@ -464,15 +465,15 @@ namespace blitzllvm::runtime::gfx {
 		wait_gpu();
 		std::array<char, 1024> temporary;
 		snprintf(temporary.data(), sizeof(temporary), "%s.tmp", dump_path());
-		FILE* file = fopen(temporary.data(), "wb");
+		blitzllvm::types::owner_file file(fopen(temporary.data(), "wb"));
 		if (!file) {
 			return;
 		}
-		fprintf(file, "P6\n%u %u\n255\n", shown.width, shown.height);
+		fprintf(file.get(), "P6\n%u %u\n255\n", shown.width, shown.height);
 		for (uint32_t i = 0; i < shown.width * shown.height; i++) {
-			fwrite(dump_mapped + i * 4, 1, 3, file);
+			fwrite(dump_mapped + i * 4, 1, 3, file.get());
 		}
-		fclose(file);
+		file.reset(); // Closed before it takes its name.
 		rename(temporary.data(), dump_path());
 	}
 

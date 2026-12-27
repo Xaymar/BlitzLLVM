@@ -19,6 +19,7 @@
 #include <bit>
 #include <string>
 #include <vector>
+#include "blitzllvm/types/owner.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "system/names.hpp"
@@ -320,9 +321,8 @@ namespace blitzllvm::runtime::gfx {
 				debug_path = std::string(base) + "autohdr_debug.txt";
 			}
 			fprintf(stderr, "AutoHDR: this line is also in %s\n", debug_path.c_str());
-			if (FILE* file = bb_name_fopen(debug_path.c_str(), "ab")) {
-				fputs(line.data(), file);
-				fclose(file);
+			if (blitzllvm::types::owner_file file{bb_name_fopen(debug_path.c_str(), "ab")}) {
+				fputs(line.data(), file.get());
 			}
 		}
 		if (s.chain.hdr) {
@@ -378,9 +378,8 @@ namespace blitzllvm::runtime::gfx {
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
 			std::string info = std::string(test_path()) + ".info";
-			if (FILE* file = fopen(info.c_str(), "wb")) {
-				fprintf(file, "bits %d (system %d) code %g step %g shift %g white %g limit %g", bits, levels.bits, code, step, push[3], push[0], push[1]);
-				fclose(file);
+			if (blitzllvm::types::owner_file file{fopen(info.c_str(), "wb")}) {
+				fprintf(file.get(), "bits %d (system %d) code %g step %g shift %g white %g limit %g", bits, levels.bits, code, step, push[3], push[0], push[1]);
 			}
 		}
 
@@ -434,17 +433,17 @@ namespace blitzllvm::runtime::gfx {
 		wait_gpu();
 		std::array<char, 1024> temporary;
 		snprintf(temporary.data(), sizeof(temporary), "%s.tmp", test_path());
-		FILE* file = fopen(temporary.data(), "wb");
+		blitzllvm::types::owner_file file(fopen(temporary.data(), "wb"));
 		if (!file) {
 			return;
 		}
-		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
+		fprintf(file.get(), "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
 			float32_vector3_t rgb = {bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2])};
-			fwrite(rgb.data(), sizeof(float), 3, file);
+			fwrite(rgb.data(), sizeof(float), 3, file.get());
 		}
-		fclose(file);
+		file.reset(); // Closed before it takes its name.
 		rename(temporary.data(), test_path());
 	}
 

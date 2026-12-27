@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <cinttypes>
+#include "blitzllvm/types/owner.hpp"
 #include "codecs/save.hpp"
 #include "core/cpu.hpp"
 #include "core/environment.hpp"
@@ -269,9 +270,8 @@ extern "C" {
 #if defined(BB_TEST_HOOKS)
 		if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
 			// Test hook: the flags SDL gave the window, as a number in the named file.
-			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
-				fclose(file);
+			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+				fprintf(file.get(), "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
 			}
 		}
 #endif
@@ -313,9 +313,9 @@ extern "C" {
 		if (const char* path = bb_env("BLITZLLVM_TEST_LAYOUT")) {
 			// Test hook: the size of the window in pixels, where the buffer is shown in it, and the buffer coordinates of
 			// the window corners and center, one number per line in the named file.
-			if (FILE* file = fopen(path, "w")) {
+			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
 				buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
-				fprintf(file, "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int32_t(area.x), int32_t(area.y), int32_t(area.w), int32_t(area.h));
+				fprintf(file.get(), "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int32_t(area.x), int32_t(area.y), int32_t(area.w), int32_t(area.h));
 				int32_t ww = 1;
 				int32_t wh = 1;
 				SDL_GetWindowSize(surface().window, &ww, &wh);
@@ -326,9 +326,8 @@ extern "C" {
 					int32_t x;
 					int32_t y;
 					window_to_buffer(point[0], point[1], &x, &y);
-					fprintf(file, "%d\n%d\n", x, y);
+					fprintf(file.get(), "%d\n%d\n", x, y);
 				}
-				fclose(file);
 			}
 		}
 #endif
