@@ -15,6 +15,7 @@
 
 #include <array>
 #include <inttypes.h>
+#include "blitzllvm.h"
 #include "blitzllvm/types/owner_file.hpp"
 #include "core/memory.hpp"
 #include "files/internal.hpp"

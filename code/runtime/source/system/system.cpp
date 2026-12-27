@@ -23,6 +23,7 @@
 #include <string.h>
 #include <utility>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/memory.hpp"
 
 #if defined(_WIN32)
