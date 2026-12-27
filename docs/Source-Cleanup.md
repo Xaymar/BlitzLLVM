@@ -614,15 +614,26 @@ What is left, counted on root on 27 December 2026. Items are crossed off here wh
 1. **Rule 24, from phase 1:** the sanitizer job (ASan and UBSan, Linux, the test suite) and `-fno-finite-loops` for
    the runtime and the inline runtime. Neither exists yet. It comes before the larger refactors below, so that they run
    under it.
-2. **Rule 22:** paths are still `char const*` inside the runtime (about 120 path parameters, one use of
+2. **Splits found by Xaymar (27 December):**
+   * `audio/effects.cpp` holds every effect in one `bb_fx` with a switch on the type (biquad filters and EQ, echo, reverb,
+     compressor and limiter, distortion, lo-fi). Each effect becomes a class of its own in `audio/effects/<effect>.cpp`,
+     derived from one base with virtual functions for preparing, new coefficients and processing; the parameters, fades and
+     smoothing stay in the base (`audio/effects.cpp`). Virtual calls are fine here: the effects run once per chunk of 32
+     frames on the audio thread, not per sample. The `bb_fx_*` functions keep their signatures.
+   * `audio/movie.cpp` is not audio: it loads FFmpeg and Opus, demuxes and decodes, queues the sound, turns pictures into
+     textures and holds the movie commands. It becomes a folder `movie/` with `loader.cpp` (loading FFmpeg and Opus),
+     `decoder.cpp` (packets, clock, seeking), `soundtrack.cpp` (the audio stream and Opus), `frames.cpp` (pictures to
+     textures) and `playback.cpp` (the `bb_` movie commands); `libraries`, `sound`, `pictures` and `commands` are taken
+     by other files of the runtime (rule 2).
+3. **Rule 22:** paths are still `char const*` inside the runtime (about 120 path parameters, one use of
    `std::filesystem`).
-3. **Rule 17, rest:** the Vulkan objects (32 `vkDestroy*` calls), SDL streams and surfaces, and threads have no owner
+4. **Rule 17, rest:** the Vulkan objects (32 `vkDestroy*` calls), SDL streams and surfaces, and threads have no owner
    type yet.
-4. **Rule 18, later rounds:** the static helpers of a type in one `.cpp` (gadget layout, `gpu_image`, `texture_entry`)
+5. **Rule 18, later rounds:** the static helpers of a type in one `.cpp` (gadget layout, `gpu_image`, `texture_entry`)
    and the other candidates of the survey.
-5. **Rule 23:** about 260 internal functions still take an `int` handle and look it up again.
-6. **Rule 8:** about 1,200 one-letter parameter names outside of loop counters and coordinates.
-7. **Rules 19 to 21:** the layouts of `gfx::state` (40 `bool`s), `gadget`, `movie`, `image_recipe` and the backend
+6. **Rule 23:** about 260 internal functions still take an `int` handle and look it up again.
+7. **Rule 8:** about 1,200 one-letter parameter names outside of loop counters and coordinates.
+8. **Rules 19 to 21:** the layouts of `gfx::state` (40 `bool`s), `gadget`, `movie`, `image_recipe` and the backend
    states, with numbers from a physical machine where a hot path reads them.
 
 ### Not in this plan
