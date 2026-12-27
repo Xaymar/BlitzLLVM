@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <random>
-#include "graphics/palette_search.hpp"
+#include "blitzllvm/runtime/graphics/palette_search.hpp"
 
 static std::array<std::array<uint8_t, 3>, 256> palette;
 static int32_t failures = 0;

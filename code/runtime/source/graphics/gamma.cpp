@@ -20,13 +20,13 @@
 #include <vector>
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/graphics/palette_search.hpp"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzllvm/types/float32_vector4.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "graphics/internal.hpp"
-#include "graphics/palette_search.hpp"
 
 using namespace blitzllvm::runtime::gfx;
 using blitzllvm::types::float32_matrix4x4_t;
