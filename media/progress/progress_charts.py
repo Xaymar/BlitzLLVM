@@ -16,13 +16,16 @@ only need to be made again after a release. A baseline can carry a "value" of it
 results (the native original that is too slow to finish the forest). "notes" maps a tag to a footnote, for bars whose
 number needs a warning; bars with the same footnote share its mark.
 
-Tags in a row whose numbers differ by no more than the noise of the machine are drawn as one bar, the first tag of the
-run with its number: a later tag that changes nothing merges into the one before it. The tooltip of that bar names the
-tags it stands for. A run ends at the first tag that would make its highest and lowest number differ by more than
-"noise_ms" (default 1 ms) or "noise_percent" of the lowest (default 4 %), whichever is larger, at a tag with a different
-footnote, or at a full release. "releases" at the top of the config lists the tags of the full releases (not the
-prereleases), so each of them always has its own bar; add the tag of a new release there. The noise can be set for all
-charts at the top of the config or for one chart; setting both values to 0 draws every tag.
+A tag whose result is not a real change is merged into the bar before it: the bar keeps the first tag of the run and its
+number, and its tooltip names the tags it stands for. Each tag is compared with the tag that keeps the bar, so small
+changes can't add up unseen. A change is real if it is at least "min_percent" (default 3 %, as on the Performance History
+page) and Welch's t-test over the separate benchmark runs of both tags gives a p below "significance" (default 0.05).
+Both limits are needed: the runs of a tag are made one after the other, so they agree with each other better than with
+runs of the same version on another day, and the test alone takes differences of half a percent for real ones. Without
+two runs of both tags there is nothing to test, and "min_percent" alone decides. Both can be set for all charts at the
+top of the config or for one chart; "min_percent" 0 with "significance" 1 draws every tag. A tag with a different
+footnote starts a new bar, and so does a full release: "releases" at the top of the config lists the tags of the full
+releases (not the prereleases), so each of them always has its own bar; add the tag of a new release there.
 
 One chart is one machine: numbers of different machines are never put next to each other. The chart names the hardware,
 CPU and GPU, from the "cpu" and "gpu" of the machine.json in the machine folder (a part folder such as shibela/vega takes
@@ -40,6 +43,7 @@ import json
 import math
 import os
 import re
+import statistics
 import sys
 from xml.sax.saxutils import escape
 
@@ -134,37 +138,62 @@ def collect(history, chart):
         if not os.path.exists(res_path):
             continue
         res = load_json(res_path)["benchmarks"].get(chart["benchmark"], {})
-        value = res.get(chart["metric"], {}).get("value")
+        result = res.get(chart["metric"], {})
+        value = result.get("value")
         if value is not None:
-            bars.append({"label": labels.get(name, name), "tag": name, "value": float(value), "kind": "l",
+            bars.append({"label": labels.get(name, name), "tag": name, "value": float(value), "runs": result.get("runs", []), "kind": "l",
                          "note": chart.get("notes", {}).get(name)})
     return bars
 
 
-def merge_noise(bars, noise_ms, noise_percent, releases=()):
-    """Joins BlitzLLVM bars in a row whose numbers only differ by noise into the first of them. A full release always starts a new bar."""
+def incomplete_beta(a, b, x):
+    """The regularized incomplete beta function, by its continued fraction (Lentz's method)."""
+    if x <= 0 or x >= 1:
+        return 0.0 if x <= 0 else 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1 - incomplete_beta(b, a, 1 - x)
+    tiny = 1e-30
+    c, d = 1.0, 1 / ((1 - (a + b) * x / (a + 1)) or tiny)
+    h = d
+    for m in range(1, 500):
+        for k in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)), -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1 / ((1 + k * d) or tiny)
+            c = (1 + k / c) or tiny
+            h *= c * d
+        if abs(c * d - 1) < 1e-12:
+            break
+    return h * math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)) / a
+
+
+def welch_p(a, b):
+    """Two-sided p of Welch's t-test: how likely two groups of runs differ this much by chance. None with fewer than two runs in one."""
+    if len(a) < 2 or len(b) < 2:
+        return None
+    va, vb = statistics.variance(a) / len(a), statistics.variance(b) / len(b)
+    diff = statistics.fmean(a) - statistics.fmean(b)
+    if va + vb == 0:
+        return 0.0 if diff else 1.0
+    df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1))
+    return incomplete_beta(df / 2, 0.5, df / (df + diff ** 2 / (va + vb)))
+
+
+def real_change(old, new, min_percent, significance):
+    if abs(new["value"] - old["value"]) < old["value"] * min_percent / 100.0:
+        return False
+    p = welch_p(old["runs"], new["runs"])
+    return p is None or p <= significance
+
+
+def merge_unchanged(bars, min_percent, significance, releases=()):
+    """Joins BlitzLLVM bars that are not a real change into the bar before them. A full release always starts a new bar."""
     out = []
-    run = []
-
-    def flush():
-        if run:
-            first = dict(run[0])
-            first["covers"] = [b["label"] for b in run[1:]]
-            out.append(first)
-            run.clear()
-
     for b in bars:
-        if b["kind"] != "l":
-            flush()
-            out.append(b)
-            continue
-        if run:
-            lo = min([r["value"] for r in run] + [b["value"]])
-            hi = max([r["value"] for r in run] + [b["value"]])
-            if hi - lo > max(noise_ms, lo * noise_percent / 100.0) or b.get("note") != run[0].get("note") or b.get("tag") in releases:
-                flush()
-        run.append(b)
-    flush()
+        last = out[-1] if out else None
+        if (b["kind"] == "l" and last and last["kind"] == "l" and b["tag"] not in releases and b.get("note") == last.get("note")
+                and not real_change(last, b, min_percent, significance)):
+            last["covers"].append(b["label"])
+        else:
+            out.append(dict(b, covers=[]))
     return out
 
 
@@ -237,7 +266,7 @@ def draw(chart, bars, width, height, theme):
         covers = b.get("covers")
         tip = f'{b["label"]}: {fmt(b["value"])} ms'
         if covers:
-            tip += f' (within noise of {", ".join(covers)})'
+            tip += f' (no real change in {", ".join(covers)})'
         tip = f'<title>{escape(tip)}</title>'
         clipped = b["value"] > ymax
         if clipped:
@@ -294,8 +323,8 @@ def main():
     for chart in cfg["charts"]:
         bars = collect(args.history, chart)
         chart = dict(chart, hardware=hardware(args.history, chart))
-        bars = merge_noise(bars, float(chart.get("noise_ms", cfg.get("noise_ms", 1.0))),
-                           float(chart.get("noise_percent", cfg.get("noise_percent", 4.0))), cfg.get("releases", ()))
+        bars = merge_unchanged(bars, float(chart.get("min_percent", cfg.get("min_percent", 3.0))),
+                               float(chart.get("significance", cfg.get("significance", 0.05))), cfg.get("releases", ()))
         if not bars:
             print(f"{chart['output']}: no numbers for {chart['benchmark']} in {chart['machine']}", file=sys.stderr)
             continue

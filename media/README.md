@@ -43,10 +43,11 @@ Versions before 1.0 (2026.11.5.23019) are left out, because they have random ren
 * `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360. The native original is too slow to finish the 3000 frames, so its
   bar is the average of the first 600 frames and is cut off.
 * `progress/rpg-6600m.svg`, `progress/space-6600m.svg`, `progress/tornado-6600m.svg`, `progress/tornado-vega.svg`: the score of the
-  journeys, 1920x1080, one bar per release.
+  journeys, 1920x1080.
 
 `progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
-`progress/progress_charts.json`; run it again after a release has its results. A tag that changes nothing is merged into the bar of the
-tag before it. A full release always keeps its own bar, so add its tag to `releases` in that file first:
+`progress/progress_charts.json`; run it again after a release has its results. A tag without a real change (at least 3 %, and
+significant over its runs) is merged into the bar before it. A full release always keeps its own bar, so add its tag to
+`releases` in that file first:
 
     python3 media/progress/progress_charts.py --history ../performance-history

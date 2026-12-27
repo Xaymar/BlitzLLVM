@@ -48,27 +48,21 @@
       "title": "RPG journey score, 1920x1080",
       "machine": "shibela",
       "benchmark": "rpg",
-      "metric": "score_ms",
-      "noise_ms": 0,
-      "noise_percent": 0
+      "metric": "score_ms"
     },
     {
       "output": "space-6600m.svg",
       "title": "Space journey score, 1920x1080",
       "machine": "shibela",
       "benchmark": "space",
-      "metric": "score_ms",
-      "noise_ms": 0,
-      "noise_percent": 0
+      "metric": "score_ms"
     },
     {
       "output": "tornado-6600m.svg",
       "title": "Tornado score, 1920x1080",
       "machine": "shibela",
       "benchmark": "tornado",
-      "metric": "score_ms",
-      "noise_ms": 0,
-      "noise_percent": 0
+      "metric": "score_ms"
     },
     {
       "output": "tornado-vega.svg",
@@ -76,9 +70,7 @@
       "machine": "shibela/vega",
       "gpu": "AMD Radeon Vega 8 (integrated)",
       "benchmark": "tornado",
-      "metric": "score_ms",
-      "noise_ms": 0,
-      "noise_percent": 0
+      "metric": "score_ms"
     }
   ]
 }
