@@ -44,6 +44,8 @@
 #include <unordered_map>
 #include <vector>
 #include <windows.h>
+#include <wrl/client.h>
+#include "blitzllvm/types/win32_owner.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "rhi/backend.hpp"
@@ -84,19 +86,20 @@ using namespace blitzllvm::runtime::gfx;
 
 namespace blitzllvm::runtime::gfx {
 	namespace d3d11_device {
+		// COM objects that the device owns are held in ComPtr (docs/Source-Cleanup.md, rule 17), which releases them.
 		template<class T>
-		static void release(T*& object) {
-			if (object) {
-				object->Release();
-				object = nullptr;
-			}
+		using com = Microsoft::WRL::ComPtr<T>;
+
+		template<class T>
+		static void release(com<T>& object) {
+			object.Reset();
 		}
 
 		// An image: a texture, or the picture of a window (chain is set, the texture is its back buffer).
 		struct d3d_chain;
 
 		struct d3d_image {
-			ID3D11Texture2D* texture = nullptr;
+			com<ID3D11Texture2D> texture;
 			blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::undefined;
 			uint32_t width = 0;
 			uint32_t height = 0;
@@ -116,14 +119,14 @@ namespace blitzllvm::runtime::gfx {
 		// What the shared code calls a view: how an image is sampled and drawn to.
 		struct d3d_view {
 			d3d_image* image = nullptr;
-			ID3D11ShaderResourceView* srv = nullptr;
-			ID3D11RenderTargetView* rtv = nullptr;
-			ID3D11DepthStencilView* dsv = nullptr;
-			ID3D11DepthStencilView* dsv_read = nullptr; // Depth that the pass reads and does not write.
+			com<ID3D11ShaderResourceView> srv;
+			com<ID3D11RenderTargetView> rtv;
+			com<ID3D11DepthStencilView> dsv;
+			com<ID3D11DepthStencilView> dsv_read; // Depth that the pass reads and does not write.
 		};
 
 		struct d3d_buffer {
-			ID3D11Buffer* gpu = nullptr; // Null for buffers that are only copied to and from images.
+			com<ID3D11Buffer> gpu; // Null for buffers that are only copied to and from images.
 			uint8_t* shadow = nullptr; // The memory that the CPU sees.
 			uint8_t* sent = nullptr; // What the buffer of the device holds of the shadow.
 			uint64_t size = 0;
@@ -134,8 +137,8 @@ namespace blitzllvm::runtime::gfx {
 			uint64_t written_from = 0;
 			uint64_t written_to = UINT64_MAX;
 			uint64_t synced = 0; // The play that last sent it.
-			ID3D11ShaderResourceView* srv = nullptr;
-			ID3D11UnorderedAccessView* uav = nullptr;
+			com<ID3D11ShaderResourceView> srv;
+			com<ID3D11UnorderedAccessView> uav;
 		};
 
 		struct d3d_slot {
@@ -158,13 +161,13 @@ namespace blitzllvm::runtime::gfx {
 			ID3D11VertexShader* vs = nullptr;
 			ID3D11PixelShader* ps = nullptr;
 			ID3D11ComputeShader* cs = nullptr;
-			ID3D11InputLayout* layout = nullptr;
-			ID3D11Buffer* vs_constants = nullptr;
-			ID3D11Buffer* ps_constants = nullptr;
-			ID3D11BlendState* blend = nullptr;
-			std::array<ID3D11DepthStencilState*, 4> depth = {}; // By test (bit 0) and write (bit 1).
-			std::array<ID3D11RasterizerState*, 6> raster = {}; // By cull_mode and wire.
-			mutable std::array<ID3D11BlendState*, 15> masked = {}; // A 3D pipeline: the blend state with the color masks of set_color_mask (0 to 14), made when first used.
+			com<ID3D11InputLayout> layout;
+			com<ID3D11Buffer> vs_constants;
+			com<ID3D11Buffer> ps_constants;
+			com<ID3D11BlendState> blend;
+			std::array<com<ID3D11DepthStencilState>, 4> depth = {}; // By test (bit 0) and write (bit 1).
+			std::array<com<ID3D11RasterizerState>, 6> raster = {}; // By cull_mode and wire.
+			mutable std::array<com<ID3D11BlendState>, 15> masked = {}; // A 3D pipeline: the blend state with the color masks of set_color_mask (0 to 14), made when first used.
 		};
 
 		struct pipeline_object {
@@ -175,7 +178,7 @@ namespace blitzllvm::runtime::gfx {
 		};
 
 		struct d3d_fence {
-			ID3D11Query* query = nullptr;
+			com<ID3D11Query> query;
 			bool pending = false;
 		};
 
@@ -191,11 +194,11 @@ namespace blitzllvm::runtime::gfx {
 
 		struct d3d_chain {
 			SDL_Window* window = nullptr;
-			IDXGISwapChain* swap = nullptr;
+			com<IDXGISwapChain> swap;
 			d3d_image* image = nullptr;
 			UINT interval = 0;
 			UINT present_flags = 0; // DXGI_PRESENT_ALLOW_TEARING for Flip 0, so that it does not wait for the display.
-			HANDLE latency = nullptr; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
+			blitzllvm::types::owner_handle latency; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
 			bool hdr = false; // The buffers are scRGB (16-bit floats, 1.0 = 80 nits).
 		};
 
@@ -203,34 +206,34 @@ namespace blitzllvm::runtime::gfx {
 		static constexpr uint32_t ramp_size = 1u << 22; // Instances that a draw can start at, at first: it grows for a draw that goes further (draws to several views have views times as many).
 
 		struct d3d_state {
-			ID3D11Device* device = nullptr;
-			ID3D11DeviceContext* context = nullptr;
-			ID3D11Device1* device1 = nullptr;
-			ID3D11DeviceContext1* context1 = nullptr;
-			IDXGIFactory2* factory = nullptr;
+			com<ID3D11Device> device;
+			com<ID3D11DeviceContext> context;
+			com<ID3D11Device1> device1;
+			com<ID3D11DeviceContext1> context1;
+			com<IDXGIFactory2> factory;
 			bool tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
-			IDXGIAdapter1* adapter = nullptr;
-			IDXGIAdapter3* adapter3 = nullptr;
+			com<IDXGIAdapter1> adapter;
+			com<IDXGIAdapter3> adapter3;
 			HMODULE d3d11_library = nullptr;
 			HMODULE dxgi_library = nullptr;
 			SDL_ThreadID thread = 0;
 			uint32_t feature_level = 0;
-			ID3D11BlendState* clear_blend = nullptr; // The states of the draw that clears a part of the depth attachment.
-			ID3D11DepthStencilState* clear_depth_state = nullptr;
-			ID3D11DepthStencilState* clear_stencil_state = nullptr; // The draw that clears a part of the stencil.
-			std::unordered_map<uint64_t, ID3D11DepthStencilState*> stencil_states; // The depth and stencil states of 3D draws, by the key of depth_state_for.
-			std::array<std::unordered_map<uint64_t, ID3D11RasterizerState*>, 6> raster_states; // The rasterizer states of 3D draws, by cull_mode and wire, then by the key of raster_state_for.
-			ID3D11RasterizerState* clear_raster = nullptr;
+			com<ID3D11BlendState> clear_blend; // The states of the draw that clears a part of the depth attachment.
+			com<ID3D11DepthStencilState> clear_depth_state;
+			com<ID3D11DepthStencilState> clear_stencil_state; // The draw that clears a part of the stencil.
+			std::unordered_map<uint64_t, com<ID3D11DepthStencilState>> stencil_states; // The depth and stencil states of 3D draws, by the key of depth_state_for.
+			std::array<std::unordered_map<uint64_t, com<ID3D11RasterizerState>>, 6> raster_states; // The rasterizer states of 3D draws, by cull_mode and wire, then by the key of raster_state_for.
+			com<ID3D11RasterizerState> clear_raster;
 
-			ID3D11Buffer* push_buffer = nullptr;
-			ID3D11Buffer* ramp = nullptr;
+			com<ID3D11Buffer> push_buffer;
+			com<ID3D11Buffer> ramp;
 			uint32_t ramp_count = 0; // How many numbers it has.
 			// The viewports of a draw to several views (set_viewports), with their scissors; viewport and scissor are the first. 1 otherwise.
 			UINT view_count = 1;
 			std::array<D3D11_VIEWPORT, blitzllvm::runtime::gfx::max_views> views = {};
 			std::array<D3D11_RECT, blitzllvm::runtime::gfx::max_views> view_rects = {};
-			ID3D11Buffer* blit_vertices = nullptr;
-			ID3D11Buffer* upload_ring = nullptr; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
+			com<ID3D11Buffer> blit_vertices;
+			com<ID3D11Buffer> upload_ring; // Where send_bytes puts what goes to buffers of the device before the GPU copies it (made on first use).
 			uint64_t upload_at = 0; // Where in upload_ring the next bytes go; at the end the ring is discarded and starts over.
 			uint8_t* upload_data = nullptr; // What upload_ring is mapped to, while it is (mesh_write keeps it mapped until the next play).
 			std::array<uint8_t, push_bytes> push_data = {};
@@ -277,7 +280,7 @@ namespace blitzllvm::runtime::gfx {
 
 		static std::vector<pipeline_object> pipeline_objects;
 		static std::vector<blitzllvm::runtime::rhi::layout_desc> layouts;
-		static std::unordered_map<uint64_t, ID3D11DeviceChild*> shader_objects; // By shader id and kind of object.
+		static std::unordered_map<uint64_t, com<ID3D11DeviceChild>> shader_objects; // By shader id and kind of object.
 		static std::mutex buffer_lock;
 		static std::vector<d3d_buffer*> orphans; // Buffers that another thread gave back.
 
@@ -595,7 +598,7 @@ namespace blitzllvm::runtime::gfx {
 
 		static void ring_unmap() {
 			if (dx.upload_data) {
-				dx.context->Unmap(dx.upload_ring, 0);
+				dx.context->Unmap(dx.upload_ring.Get(), 0);
 				dx.upload_data = nullptr;
 			}
 		}
@@ -621,13 +624,13 @@ namespace blitzllvm::runtime::gfx {
 				copy_ring_writes(); // Unmaps: what waits is copied from the memory that the ring has now, before it gets new memory.
 				at = 0;
 				D3D11_MAPPED_SUBRESOURCE mapped = {};
-				if (dx.context->Map(dx.upload_ring, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped) < 0) {
+				if (dx.context->Map(dx.upload_ring.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped) < 0) {
 					return nullptr;
 				}
 				dx.upload_data = static_cast<uint8_t*>(mapped.pData);
 			} else if (!dx.upload_data) {
 				D3D11_MAPPED_SUBRESOURCE mapped = {};
-				if (dx.context->Map(dx.upload_ring, 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped) < 0) {
+				if (dx.context->Map(dx.upload_ring.Get(), 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped) < 0) {
 					return nullptr;
 				}
 				dx.upload_data = static_cast<uint8_t*>(mapped.pData);
@@ -650,7 +653,7 @@ namespace blitzllvm::runtime::gfx {
 			memcpy(place, data, size_t(size));
 			ring_unmap();
 			D3D11_BOX box = {UINT(at), 0, 0, UINT(at + size), 1, 1};
-			dx.context->CopySubresourceRegion(to, 0, UINT(offset), 0, 0, dx.upload_ring, 0, &box);
+			dx.context->CopySubresourceRegion(to, 0, UINT(offset), 0, 0, dx.upload_ring.Get(), 0, &box);
 		}
 
 		static void copy_ring_writes() {
@@ -661,10 +664,10 @@ namespace blitzllvm::runtime::gfx {
 				}
 				if (c.shadow) {
 					D3D11_BOX box = {UINT(c.offset), 0, 0, UINT(c.offset + c.size), 1, 1};
-					dx.context->UpdateSubresource(c.to->gpu, 0, &box, c.to->shadow + c.offset, 0, 0);
+					dx.context->UpdateSubresource(c.to->gpu.Get(), 0, &box, c.to->shadow + c.offset, 0, 0);
 				} else {
 					D3D11_BOX box = {UINT(c.at), 0, 0, UINT(c.at + c.size), 1, 1};
-					dx.context->CopySubresourceRegion(c.to->gpu, 0, UINT(c.offset), 0, 0, dx.upload_ring, 0, &box);
+					dx.context->CopySubresourceRegion(c.to->gpu.Get(), 0, UINT(c.offset), 0, 0, dx.upload_ring.Get(), 0, &box);
 				}
 			}
 			ring_copies.clear();
@@ -691,7 +694,7 @@ namespace blitzllvm::runtime::gfx {
 					b->written_to = 0;
 				}
 				if (to > from) {
-					send_bytes(b->gpu, from, b->shadow + from, to - from);
+					send_bytes(b->gpu.Get(), from, b->shadow + from, to - from);
 				}
 				return;
 			}
@@ -705,11 +708,11 @@ namespace blitzllvm::runtime::gfx {
 			auto flush = [&] {
 				if (to > from) {
 					if (b->constant) {
-						dx.context->UpdateSubresource(b->gpu, 0, nullptr, b->shadow, 0, 0);
+						dx.context->UpdateSubresource(b->gpu.Get(), 0, nullptr, b->shadow, 0, 0);
 						memcpy(b->sent, b->shadow, size_t(b->size));
 						from = to = b->size; // All of it was sent.
 					} else {
-						send_bytes(b->gpu, from, b->shadow + from, to - from);
+						send_bytes(b->gpu.Get(), from, b->shadow + from, to - from);
 						memcpy(b->sent + from, b->shadow + from, size_t(to - from));
 					}
 				}
@@ -739,9 +742,9 @@ namespace blitzllvm::runtime::gfx {
 				desc.BufferEx.FirstElement = 0;
 				desc.BufferEx.NumElements = UINT(b->size / 4);
 				desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
-				check(dx.device->CreateShaderResourceView(b->gpu, &desc, &b->srv), "CreateShaderResourceView (buffer)");
+				check(dx.device->CreateShaderResourceView(b->gpu.Get(), &desc, &b->srv), "CreateShaderResourceView (buffer)");
 			}
-			return b->srv;
+			return b->srv.Get();
 		}
 
 		static ID3D11UnorderedAccessView* buffer_uav(d3d_buffer* b) {
@@ -752,15 +755,15 @@ namespace blitzllvm::runtime::gfx {
 				desc.Buffer.FirstElement = 0;
 				desc.Buffer.NumElements = UINT(b->size / 4);
 				desc.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
-				check(dx.device->CreateUnorderedAccessView(b->gpu, &desc, &b->uav), "CreateUnorderedAccessView (buffer)");
+				check(dx.device->CreateUnorderedAccessView(b->gpu.Get(), &desc, &b->uav), "CreateUnorderedAccessView (buffer)");
 			}
-			return b->uav;
+			return b->uav.Get();
 		}
 
 		enum class stage_kind { vertex, pixel, compute };
 
 		static void set_cbuffer(stage_kind stage, UINT reg, ID3D11Buffer* buffer, UINT first, UINT count) {
-			ID3D11DeviceContext1* c1 = dx.context1;
+			ID3D11DeviceContext1* c1 = dx.context1.Get();
 			switch (stage) {
 			case stage_kind::vertex:
 				if (c1 && count) {
@@ -839,7 +842,7 @@ namespace blitzllvm::runtime::gfx {
 						uint64_t bytes = slot.size ? slot.size : (slot.buffer->size - offset);
 						bytes = std::min<uint64_t>((bytes + 255) & ~uint64_t(255), slot.buffer->size - offset);
 						bytes = std::min<uint64_t>(bytes, 65536);
-						set_cbuffer(stage, UINT(r.reg), slot.buffer->gpu, UINT(offset / 16), UINT(bytes / 16));
+						set_cbuffer(stage, UINT(r.reg), slot.buffer->gpu.Get(), UINT(offset / 16), UINT(bytes / 16));
 					} else {
 						set_cbuffer(stage, UINT(r.reg), nullptr, 0, 0);
 					}
@@ -854,7 +857,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			if (info->push_register >= 0) {
-				set_cbuffer(stage, UINT(info->push_register), dx.push_buffer, 0, 0);
+				set_cbuffer(stage, UINT(info->push_register), dx.push_buffer.Get(), 0, 0);
 			}
 			if ((info->constants_register >= 0) && own_constants) {
 				set_cbuffer(stage, UINT(info->constants_register), own_constants, 0, 0);
@@ -864,9 +867,9 @@ namespace blitzllvm::runtime::gfx {
 		static void upload_push_constants() {
 			if (dx.push_dirty) {
 				D3D11_MAPPED_SUBRESOURCE mapped;
-				check(dx.context->Map(dx.push_buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map (push constants)");
+				check(dx.context->Map(dx.push_buffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map (push constants)");
 				memcpy(mapped.pData, dx.push_data.data(), push_bytes);
-				dx.context->Unmap(dx.push_buffer, 0);
+				dx.context->Unmap(dx.push_buffer.Get(), 0);
 				dx.push_dirty = false;
 			}
 		}
@@ -887,7 +890,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			auto found = dx.stencil_states.find(key);
 			if (found != dx.stencil_states.end()) {
-				return found->second;
+				return found->second.Get();
 			}
 			auto face = [](const blitzllvm::runtime::rhi::stencil_face& f) {
 				D3D11_DEPTH_STENCILOP_DESC out = {};
@@ -909,7 +912,8 @@ namespace blitzllvm::runtime::gfx {
 			ds.BackFace = face(stencil ? st.back : blitzllvm::runtime::rhi::stencil_face());
 			ID3D11DepthStencilState* made = nullptr;
 			check(dx.device->CreateDepthStencilState(&ds, &made), "CreateDepthStencilState (3D)");
-			return dx.stencil_states[key] = made;
+			dx.stencil_states[key].Attach(made); // The map owns it.
+			return made;
 		}
 
 		// The rasterizer state of a 3D draw: its culling, wireframe and depth bias (the constant in whole steps, as Direct3D 11 takes it), made the first time that it is needed.
@@ -922,7 +926,7 @@ namespace blitzllvm::runtime::gfx {
 			auto& states = dx.raster_states[uint32_t(dx.cull) + (wire ? 3 : 0)];
 			auto found = states.find(key);
 			if (found != states.end()) {
-				return found->second;
+				return found->second.Get();
 			}
 			D3D11_RASTERIZER_DESC rs = {};
 			rs.FillMode = wire ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
@@ -934,14 +938,15 @@ namespace blitzllvm::runtime::gfx {
 			rs.ScissorEnable = TRUE;
 			ID3D11RasterizerState* made = nullptr;
 			check(dx.device->CreateRasterizerState(&rs, &made), "CreateRasterizerState (3D)");
-			return states[key] = made;
+			states[key].Attach(made); // The map owns it.
+			return made;
 		}
 
 		// The blend state of a pipeline with the color mask of set_color_mask on its colour attachment 0 (a 3D pipeline), made the first time that it is needed.
 		static ID3D11BlendState* blend_state_for(const d3d_pipeline* p) {
 			const uint8_t mask = dx.color_mask & 15;
 			if (!p->desc.depth || (mask == 15)) {
-				return p->blend;
+				return p->blend.Get();
 			}
 			if (!p->masked[mask]) {
 				D3D11_BLEND_DESC bd;
@@ -949,32 +954,32 @@ namespace blitzllvm::runtime::gfx {
 				bd.RenderTarget[0].RenderTargetWriteMask &= mask;
 				check(dx.device->CreateBlendState(&bd, &p->masked[mask]), "CreateBlendState (color mask)");
 			}
-			return p->masked[mask];
+			return p->masked[mask].Get();
 		}
 
 		// Readies everything for a draw of the pipeline that is bound.
 		static void apply_draw_state(bool indexed, uint32_t instance_end) {
 			const d3d_pipeline* p = dx.pipeline;
-			ID3D11DeviceContext* c = dx.context;
+			ID3D11DeviceContext* c = dx.context.Get();
 			upload_push_constants();
 			c->VSSetShader(p->vs, nullptr, 0);
 			c->PSSetShader(p->ps, nullptr, 0);
-			c->IASetInputLayout(p->layout);
+			c->IASetInputLayout(p->layout.Get());
 			c->IASetPrimitiveTopology((p->desc.primitives == blitzllvm::runtime::rhi::topology::lines) ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 			c->OMSetBlendState(blend_state_for(p), dx.blend_constants.data(), 0xFFFFFFFFu);
 			if (p->desc.depth) {
 				c->OMSetDepthStencilState(depth_state_for(), (dx.pass_stencil && dx.stencil.enable) ? dx.stencil.reference : 0);
 				c->RSSetState(raster_state_for(p->desc.wire));
 			} else {
-				c->OMSetDepthStencilState(p->depth[0], 0);
-				c->RSSetState(p->raster[p->desc.wire ? 3 : 0]);
+				c->OMSetDepthStencilState(p->depth[0].Get(), 0);
+				c->RSSetState(p->raster[p->desc.wire ? 3 : 0].Get());
 			}
 			if (p->desc.vertices != blitzllvm::runtime::rhi::vertex_layout::none) {
 				const bool lines = p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
 				UINT stride = (p->desc.vertices == blitzllvm::runtime::rhi::vertex_layout::flat) ? UINT(sizeof(vertex)) : (lines ? UINT(sizeof(blitzllvm::runtime::vertex3d_wide)) : UINT(sizeof(blitzllvm::runtime::vertex3d)));
 				UINT offset = 0;
 				sync_buffer(dx.vertex_buffer);
-				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu : nullptr;
+				ID3D11Buffer* vb = dx.vertex_buffer ? dx.vertex_buffer->gpu.Get() : nullptr;
 				c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
 				if (blitzllvm::runtime::rhi::reads_vertex3d(p->desc.vertices)) {
 					// The second set of texture coordinates is slot 2 (1 is the instance numbers): the block of the surface, or the first set.
@@ -1003,15 +1008,15 @@ namespace blitzllvm::runtime::gfx {
 						check(dx.device->CreateBuffer(&bd, &init, &dx.ramp), "CreateBuffer (instance numbers)");
 					}
 					UINT ramp_stride = 4;
-					c->IASetVertexBuffers(1, 1, &dx.ramp, &ramp_stride, &offset);
+					c->IASetVertexBuffers(1, 1, dx.ramp.GetAddressOf(), &ramp_stride, &offset);
 				}
 			}
 			if (indexed) {
 				sync_buffer(dx.index_buffer);
-				c->IASetIndexBuffer(dx.index_buffer ? dx.index_buffer->gpu : nullptr, DXGI_FORMAT_R32_UINT, 0);
+				c->IASetIndexBuffer(dx.index_buffer ? dx.index_buffer->gpu.Get() : nullptr, DXGI_FORMAT_R32_UINT, 0);
 			}
-			apply_bindings(stage_kind::vertex, p->vsi, p->vs_constants, dx.groups.data(), dx.offsets.data());
-			apply_bindings(stage_kind::pixel, p->psi, p->ps_constants, dx.groups.data(), dx.offsets.data());
+			apply_bindings(stage_kind::vertex, p->vsi, p->vs_constants.Get(), dx.groups.data(), dx.offsets.data());
+			apply_bindings(stage_kind::pixel, p->psi, p->ps_constants.Get(), dx.groups.data(), dx.offsets.data());
 		}
 
 		static void restore_viewports() {
@@ -1028,9 +1033,9 @@ namespace blitzllvm::runtime::gfx {
 		static void apply_pass_state() {
 			std::array<ID3D11RenderTargetView*, 4> rtvs = {};
 			for (uint32_t i = 0; i < dx.color_count; i++) {
-				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv : nullptr;
+				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv.Get() : nullptr;
 			}
-			ID3D11DepthStencilView* dsv = dx.depth_view ? (dx.depth_read_only ? dx.depth_view->dsv_read : dx.depth_view->dsv) : nullptr;
+			ID3D11DepthStencilView* dsv = dx.depth_view ? (dx.depth_read_only ? dx.depth_view->dsv_read.Get() : dx.depth_view->dsv.Get()) : nullptr;
 			dx.context->OMSetRenderTargets(dx.color_count, rtvs.data(), dsv);
 			restore_viewports();
 		}
@@ -1115,7 +1120,7 @@ namespace blitzllvm::runtime::gfx {
 			uint64_t key = (s.id << 2) | uint64_t(kind);
 			auto found = shader_objects.find(key);
 			if (found != shader_objects.end()) {
-				return found->second;
+				return found->second.Get();
 			}
 			const bb_d3d11_shader* info = shader_info(s);
 			ID3D11DeviceChild* object = nullptr;
@@ -1130,7 +1135,7 @@ namespace blitzllvm::runtime::gfx {
 				check(dx.device->CreateComputeShader(info->dxbc, info->dxbc_size, nullptr, reinterpret_cast<ID3D11ComputeShader**>(&object)), "CreateComputeShader");
 				break;
 			}
-			shader_objects[key] = object;
+			shader_objects[key].Attach(object);
 			return object;
 		}
 
@@ -1163,7 +1168,7 @@ namespace blitzllvm::runtime::gfx {
 			return fallback;
 		}
 
-		static ID3D11Buffer* make_constants(const bb_d3d11_shader* info, const blitzllvm::runtime::rhi::pipeline_desc& desc, bool fragment) {
+		static com<ID3D11Buffer> make_constants(const bb_d3d11_shader* info, const blitzllvm::runtime::rhi::pipeline_desc& desc, bool fragment) {
 			if (info->constants_register < 0 || info->constant_count == 0) {
 				return nullptr;
 			}
@@ -1179,7 +1184,7 @@ namespace blitzllvm::runtime::gfx {
 			bd.Usage = D3D11_USAGE_IMMUTABLE;
 			bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 			D3D11_SUBRESOURCE_DATA init = {data.data(), 0, 0};
-			ID3D11Buffer* buffer = nullptr;
+			com<ID3D11Buffer> buffer;
 			check(dx.device->CreateBuffer(&bd, &init, &buffer), "CreateBuffer (constants)");
 			return buffer;
 		}
@@ -1340,7 +1345,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		// Direct3D 11 has no swizzle of a view: the swizzle that the shared code asks for blocks (one channel shown as grey, alpha forced to 1) is not done, see the notes at the top of the file.
-		static ID3D11RenderTargetView* make_rtv(const d3d_image* image, const format_info* info, uint32_t mip, uint32_t layer, bool srgb_view = false) {
+		static com<ID3D11RenderTargetView> make_rtv(const d3d_image* image, const format_info* info, uint32_t mip, uint32_t layer, bool srgb_view = false) {
 			D3D11_RENDER_TARGET_VIEW_DESC desc = {};
 			desc.Format = srgb_view ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : info->target;
 			if (image->samples > 1) {
@@ -1351,8 +1356,8 @@ namespace blitzllvm::runtime::gfx {
 				desc.Texture2DArray.FirstArraySlice = layer;
 				desc.Texture2DArray.ArraySize = 1;
 			}
-			ID3D11RenderTargetView* rtv = nullptr;
-			check(dx.device->CreateRenderTargetView(image->texture, &desc, &rtv), "CreateRenderTargetView");
+			com<ID3D11RenderTargetView> rtv;
+			check(dx.device->CreateRenderTargetView(image->texture.Get(), &desc, &rtv), "CreateRenderTargetView");
 			return rtv;
 		}
 
@@ -1497,8 +1502,8 @@ namespace blitzllvm::runtime::gfx {
 					sd.Texture2D.MostDetailedMip = 0;
 					sd.Texture2D.MipLevels = mips;
 				}
-				ID3D11ShaderResourceView* srv = nullptr;
-				check(dx.device->CreateShaderResourceView(image->texture, &sd, &srv), "CreateShaderResourceView");
+				com<ID3D11ShaderResourceView> srv;
+				check(dx.device->CreateShaderResourceView(image->texture.Get(), &sd, &srv), "CreateShaderResourceView");
 				return srv;
 			};
 
@@ -1512,9 +1517,9 @@ namespace blitzllvm::runtime::gfx {
 				dd.Format = info->target;
 				// A view of a multisampled texture has its own dimension, Direct3D refuses the other one (E_INVALIDARG).
 				dd.ViewDimension = (samples > 1) ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D;
-				check(dx.device->CreateDepthStencilView(image->texture, &dd, &whole->dsv), "CreateDepthStencilView");
+				check(dx.device->CreateDepthStencilView(image->texture.Get(), &dd, &whole->dsv), "CreateDepthStencilView");
 				dd.Flags = D3D11_DSV_READ_ONLY_DEPTH; // The stencil stays writable.
-				check(dx.device->CreateDepthStencilView(image->texture, &dd, &whole->dsv_read), "CreateDepthStencilView (read only)");
+				check(dx.device->CreateDepthStencilView(image->texture.Get(), &dd, &whole->dsv_read), "CreateDepthStencilView (read only)");
 			} else if (!info->block) {
 				whole->rtv = make_rtv(image, info, 0, 0);
 			}
@@ -1684,20 +1689,20 @@ namespace blitzllvm::runtime::gfx {
 			};
 			HMODULE library = LoadLibraryA("dxgi.dll");
 			auto create = library ? reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(library, "CreateDXGIFactory1")) : nullptr;
-			IDXGIFactory1* factory = nullptr;
-			if (!create || (create(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory)) < 0)) {
+			com<IDXGIFactory1> factory;
+			if (!create || (create(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(factory.ReleaseAndGetAddressOf())) < 0)) {
 				none();
 				return;
 			}
 			std::vector<uint32_t> indices;
 			for (UINT a = 0; (gpu_total < max_gpus); a++) {
-				IDXGIAdapter1* adapter = nullptr;
+				com<IDXGIAdapter1> adapter;
 				if (factory->EnumAdapters1(a, &adapter) < 0) {
 					break;
 				}
 				DXGI_ADAPTER_DESC1 desc;
 				adapter->GetDesc1(&desc);
-				adapter->Release();
+				adapter.Reset();
 				gpu_entry& entry = gpus[gpu_total];
 				entry = {};
 				WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, entry.name.data(), int32_t(sizeof(entry.name)) - 1, nullptr, nullptr);
@@ -1715,7 +1720,7 @@ namespace blitzllvm::runtime::gfx {
 				adapter_of_gpu[gpu_total] = a;
 				gpu_total++;
 			}
-			factory->Release();
+			factory.Reset();
 			if (gpu_total == 0) {
 				none();
 				return;
@@ -1739,18 +1744,17 @@ namespace blitzllvm::runtime::gfx {
 			if (bb_env_bool("BLITZLLVM_HEADLESS", 0)) {
 				return true;
 			}
-			HMODULE library = LoadLibraryA("d3d11.dll");
+			blitzllvm::types::owner_library library(LoadLibraryA("d3d11.dll"));
 			if (!library) {
 				return false;
 			}
 			// The shaders are compiled when they are first used, by D3DCompile of the system.
 			std::string why;
 			if (!blitzllvm::runtime::d3dcompile::available(&why)) {
-				FreeLibrary(library);
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				return false;
 			}
-			FreeLibrary(library);
+			library.reset();
 			list_gpus();
 			for (uint32_t i = 0; i < gpu_total; i++) {
 				if (!gpus[i].fallback) {
@@ -1769,7 +1773,7 @@ namespace blitzllvm::runtime::gfx {
 namespace blitzllvm::runtime::rhi::d3d11 {
 	struct sampler_cache_entry {
 		sampler_desc desc;
-		ID3D11SamplerState* state;
+		com<ID3D11SamplerState> state;
 	};
 
 	static std::vector<sampler_cache_entry> sampler_cache;
@@ -1781,7 +1785,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	sampler get_sampler(const sampler_desc& s) {
 		for (const sampler_cache_entry& e : sampler_cache) {
 			if (e.desc == s) {
-				return sampler{uint64_t(uintptr_t(e.state))};
+				return sampler{uint64_t(uintptr_t(e.state.Get()))};
 			}
 		}
 		static const std::array<D3D11_TEXTURE_ADDRESS_MODE, 4> modes = {
@@ -1804,10 +1808,10 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		memcpy(desc.BorderColor, s.border.data(), sizeof(desc.BorderColor));
 		desc.MinLOD = s.lod_min;
 		desc.MaxLOD = (s.lod_max < s.lod_min) ? s.lod_min : s.lod_max; // lod_max 0 is the first level only.
-		ID3D11SamplerState* state = nullptr;
+		com<ID3D11SamplerState> state;
 		check(dx.device->CreateSamplerState(&desc, &state), "CreateSamplerState");
 		sampler_cache.push_back({s, state});
-		return sampler{uint64_t(uintptr_t(state))};
+		return sampler{uint64_t(uintptr_t(state.Get()))};
 	}
 
 	void destroy_samplers() {
@@ -1902,11 +1906,6 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			}
 		}
 		pipeline_objects.clear();
-		for (auto& entry : shader_objects) {
-			if (free) {
-				entry.second->Release();
-			}
-		}
 		shader_objects.clear();
 		if (free && blit_pipeline_made) {
 			drop_pipeline(blit_pipeline);
@@ -1974,7 +1973,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		d3d_slot& slot = group_of(group)->slots[place];
 		slot = d3d_slot();
 		if (const d3d_view* v = view_of(view)) {
-			slot.srv = v->srv;
+			slot.srv = v->srv.Get();
 		}
 		slot.sampler = reinterpret_cast<ID3D11SamplerState*>(uintptr_t(s.id));
 	}
@@ -2016,8 +2015,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			fail("internal error: a blit to or from a depth image or a compressed image, which the Direct3D 11 renderer cannot do.");
 		}
 		// What is sampled is a single level of a single layer: a texture of one layer when the image has more.
-		ID3D11Texture2D* temporary = nullptr;
-		ID3D11ShaderResourceView* srv = nullptr;
+		com<ID3D11Texture2D> temporary;
+		com<ID3D11ShaderResourceView> srv;
 		uint32_t src_mip = r.mip_src;
 		uint32_t src_layer = r.layer_src + layer;
 		uint32_t src_w = mip_dimension(from->width, src_mip);
@@ -2026,7 +2025,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			D3D11_SHADER_RESOURCE_VIEW_DESC sd = {};
 			sd.Format = from_info->sampled;
 			sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-			ID3D11Texture2D* source = from->texture;
+			ID3D11Texture2D* source = from->texture.Get();
 			if ((from->layers > 1) || from->chain) {
 				D3D11_TEXTURE2D_DESC td = {};
 				td.Width = src_w;
@@ -2038,8 +2037,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				td.Usage = D3D11_USAGE_DEFAULT;
 				td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 				check(dx.device->CreateTexture2D(&td, nullptr, &temporary), "CreateTexture2D (blit source)");
-				dx.context->CopySubresourceRegion(temporary, 0, 0, 0, 0, from->texture, subresource(src_mip, src_layer, from->mips), nullptr);
-				source = temporary;
+				dx.context->CopySubresourceRegion(temporary.Get(), 0, 0, 0, 0, from->texture.Get(), subresource(src_mip, src_layer, from->mips), nullptr);
+				source = temporary.Get();
 				sd.Texture2D.MostDetailedMip = 0;
 				sd.Texture2D.MipLevels = 1;
 			} else {
@@ -2049,7 +2048,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			check(dx.device->CreateShaderResourceView(source, &sd, &srv), "CreateShaderResourceView (blit)");
 		}
 		bool srgb_target = (to->format == format::rgba8_srgb);
-		ID3D11RenderTargetView* rtv = make_rtv(to, to_info, r.mip_dst, r.layer_dst + layer, srgb_target);
+		com<ID3D11RenderTargetView> rtv = make_rtv(to, to_info, r.mip_dst, r.layer_dst + layer, srgb_target);
 		uint32_t dst_w = mip_dimension(to->width, r.mip_dst);
 		uint32_t dst_h = mip_dimension(to->height, r.mip_dst);
 
@@ -2059,7 +2058,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		sampler smp = blitzllvm::runtime::rhi::d3d11::get_sampler(sd);
 
 		d3d_group group;
-		group.slots[0].srv = srv;
+		group.slots[0].srv = srv.Get();
 		group.slots[0].sampler = reinterpret_cast<ID3D11SamplerState*>(uintptr_t(smp.id));
 
 		const d3d_pipeline* saved_pipeline = dx.pipeline;
@@ -2093,12 +2092,12 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		put(corners[4], x1, y1, u1, v1);
 		put(corners[5], x0, y1, u0, v1);
 		D3D11_MAPPED_SUBRESOURCE mapped;
-		check(dx.context->Map(dx.blit_vertices, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map (blit vertices)");
+		check(dx.context->Map(dx.blit_vertices.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map (blit vertices)");
 		memcpy(mapped.pData, corners.data(), sizeof(corners));
-		dx.context->Unmap(dx.blit_vertices, 0);
+		dx.context->Unmap(dx.blit_vertices.Get(), 0);
 
 		unbind_resources();
-		dx.context->OMSetRenderTargets(1, &rtv, nullptr);
+		dx.context->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
 		D3D11_VIEWPORT viewport = {0, 0, float(dst_w), float(dst_h), 0, 1};
 		D3D11_RECT scissor = {LONG(std::min(r.dst[0], r.dst[2])), LONG(std::min(r.dst[1], r.dst[3])), LONG(std::max(r.dst[0], r.dst[2])), LONG(std::max(r.dst[1], r.dst[3]))};
 		dx.context->RSSetViewports(1, &viewport);
@@ -2125,7 +2124,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 
 	// The cache of the staging textures that readbacks go through.
 	struct staging_texture {
-		ID3D11Texture2D* texture = nullptr;
+		com<ID3D11Texture2D> texture;
 		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 		uint32_t width = 0;
 		uint32_t height = 0;
@@ -2138,7 +2137,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	static ID3D11Texture2D* staging_for(DXGI_FORMAT format, uint32_t w, uint32_t h, uint32_t mips = 1, uint32_t layers = 1) {
 		for (staging_texture& s : staging_textures) {
 			if ((s.format == format) && (s.width == w) && (s.height == h) && (s.mips == mips) && (s.layers == layers)) {
-				return s.texture;
+				return s.texture.Get();
 			}
 		}
 		D3D11_TEXTURE2D_DESC td = {};
@@ -2150,14 +2149,14 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		td.SampleDesc.Count = 1;
 		td.Usage = D3D11_USAGE_STAGING;
 		td.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-		ID3D11Texture2D* texture = nullptr;
+		com<ID3D11Texture2D> texture;
 		check(dx.device->CreateTexture2D(&td, nullptr, &texture), "CreateTexture2D (staging)");
 		if (staging_textures.size() >= 8) {
 			release(staging_textures.front().texture);
 			staging_textures.erase(staging_textures.begin());
 		}
 		staging_textures.push_back({texture, format, w, h, mips, layers});
-		return texture;
+		return texture.Get();
 	}
 
 	// The calls that are recorded, as they are done when the recording ends.
@@ -2208,11 +2207,11 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			apply_pass_state();
 			for (uint32_t i = 0; i < desc.color_count; i++) {
 				if (dx.colors[i] && dx.colors[i]->rtv && (desc.colors[i].load == load_op::clear)) {
-					dx.context->ClearRenderTargetView(dx.colors[i]->rtv, desc.colors[i].clear.data());
+					dx.context->ClearRenderTargetView(dx.colors[i]->rtv.Get(), desc.colors[i].clear.data());
 				}
 			}
 			if (dx.depth_view && dx.depth_view->dsv && !dx.depth_read_only && (desc.depth.load == load_op::clear)) {
-				dx.context->ClearDepthStencilView(dx.depth_view->dsv, D3D11_CLEAR_DEPTH | (dx.pass_stencil ? D3D11_CLEAR_STENCIL : 0), desc.depth.clear[0], desc.stencil_clear);
+				dx.context->ClearDepthStencilView(dx.depth_view->dsv.Get(), D3D11_CLEAR_DEPTH | (dx.pass_stencil ? D3D11_CLEAR_STENCIL : 0), desc.depth.clear[0], desc.stencil_clear);
 			}
 		}
 
@@ -2285,10 +2284,10 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				return;
 			}
 			if ((x <= 0) && (y <= 0) && (uint32_t(x + w) >= dx.pass_w) && (uint32_t(y + h) >= dx.pass_h)) {
-				dx.context->ClearRenderTargetView(dx.colors[0]->rtv, rgba.data());
+				dx.context->ClearRenderTargetView(dx.colors[0]->rtv.Get(), rgba.data());
 			} else if (dx.context1) {
 				D3D11_RECT rect = {LONG(x), LONG(y), LONG(x + w), LONG(y + h)};
-				dx.context1->ClearView(dx.colors[0]->rtv, rgba.data(), &rect, 1);
+				dx.context1->ClearView(dx.colors[0]->rtv.Get(), rgba.data(), &rect, 1);
 			} else {
 				fail("internal error: a part of a colour attachment was asked to be cleared, which this Direct3D 11 device cannot do (it has no ClearView).");
 			}
@@ -2338,12 +2337,12 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		// and stencil state given. The viewport maps that 0 to the depth (MinDepth = MaxDepth = depth), and the scissor is the rectangle. What a draw sets again
 		// is not restored here, only the viewport and scissor of the tape.
 		void clear_part(ID3D11DepthStencilState* state, UINT reference, float depth, int32_t x, int32_t y, int32_t w, int32_t h) {
-			ID3D11DeviceContext* c = dx.context;
+			ID3D11DeviceContext* c = dx.context.Get();
 			make_clear_states();
-			ID3D11DepthStencilView* dsv = dx.depth_view->dsv;
+			ID3D11DepthStencilView* dsv = dx.depth_view->dsv.Get();
 			std::array<ID3D11RenderTargetView*, 4> rtvs = {};
 			for (uint32_t i = 0; i < dx.color_count; i++) {
-				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv : nullptr;
+				rtvs[i] = dx.colors[i] ? dx.colors[i]->rtv.Get() : nullptr;
 			}
 			c->OMSetRenderTargets(dx.color_count, rtvs.data(), dsv); // The pass may have bound its depth read only.
 			// The triangle covers the part that is cleared, which need not be inside the viewport of the pass (a scene of several views clears
@@ -2358,9 +2357,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			c->IASetInputLayout(nullptr);
 			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 			static const float32_vector4_t factor = {1, 1, 1, 1};
-			c->OMSetBlendState(dx.clear_blend, factor.data(), 0xFFFFFFFFu);
+			c->OMSetBlendState(dx.clear_blend.Get(), factor.data(), 0xFFFFFFFFu);
 			c->OMSetDepthStencilState(state, reference);
-			c->RSSetState(dx.clear_raster);
+			c->RSSetState(dx.clear_raster.Get());
 			c->Draw(3, 0);
 			apply_pass_state(); // Its viewports and scissors too. // The render targets of the pass again, with the depth as the pass has it (read only or not).
 		}
@@ -2370,10 +2369,10 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				return;
 			}
 			if ((x <= 0) && (y <= 0) && (uint32_t(x + w) >= dx.pass_w) && (uint32_t(y + h) >= dx.pass_h)) {
-				dx.context->ClearDepthStencilView(dx.depth_view->dsv, D3D11_CLEAR_DEPTH, depth, 0);
+				dx.context->ClearDepthStencilView(dx.depth_view->dsv.Get(), D3D11_CLEAR_DEPTH, depth, 0);
 			} else {
 				make_clear_states();
-				clear_part(dx.clear_depth_state, 0, depth, x, y, w, h);
+				clear_part(dx.clear_depth_state.Get(), 0, depth, x, y, w, h);
 			}
 		}
 
@@ -2382,10 +2381,10 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				return;
 			}
 			if ((x <= 0) && (y <= 0) && (uint32_t(x + w) >= dx.pass_w) && (uint32_t(y + h) >= dx.pass_h)) {
-				dx.context->ClearDepthStencilView(dx.depth_view->dsv, D3D11_CLEAR_STENCIL, 0.0f, value);
+				dx.context->ClearDepthStencilView(dx.depth_view->dsv.Get(), D3D11_CLEAR_STENCIL, 0.0f, value);
 			} else {
 				make_clear_states();
-				clear_part(dx.clear_stencil_state, value, 0.0f, x, y, w, h);
+				clear_part(dx.clear_stencil_state.Get(), value, 0.0f, x, y, w, h);
 			}
 		}
 
@@ -2417,7 +2416,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				const image_copy& r = regions[i];
 				D3D11_BOX box = {UINT(r.src.x), UINT(r.src.y), 0, UINT(r.src.x) + r.w, UINT(r.src.y) + r.h, 1};
 				for (uint32_t layer = 0; layer < r.src.layers; layer++) {
-					dx.context->CopySubresourceRegion(to->texture, subresource(r.dst.mip, r.dst.layer + layer, to->mips), UINT(r.dst.x), UINT(r.dst.y), 0, from->texture, subresource(r.src.mip, r.src.layer + layer, from->mips), &box);
+					dx.context->CopySubresourceRegion(to->texture.Get(), subresource(r.dst.mip, r.dst.layer + layer, to->mips), UINT(r.dst.x), UINT(r.dst.y), 0, from->texture.Get(), subresource(r.src.mip, r.src.layer + layer, from->mips), &box);
 				}
 			}
 		}
@@ -2436,7 +2435,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				for (uint32_t layer = 0; layer < r.layers; layer++) {
 					if (plain) {
 						D3D11_BOX box = {UINT(r.src[0]), UINT(r.src[1]), 0, UINT(r.src[2]), UINT(r.src[3]), 1};
-						dx.context->CopySubresourceRegion(to->texture, subresource(r.mip_dst, r.layer_dst + layer, to->mips), UINT(r.dst[0]), UINT(r.dst[1]), 0, from->texture, subresource(r.mip_src, r.layer_src + layer, from->mips), &box);
+						dx.context->CopySubresourceRegion(to->texture.Get(), subresource(r.mip_dst, r.layer_dst + layer, to->mips), UINT(r.dst[0]), UINT(r.dst[1]), 0, from->texture.Get(), subresource(r.mip_src, r.layer_src + layer, from->mips), &box);
 					} else {
 						blit_by_drawing(from, to, r, layer, mode);
 					}
@@ -2449,8 +2448,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			const format_info* info = info_of(target->format);
 			for (uint32_t mip = 0; mip < mips; mip++) {
 				for (uint32_t layer = 0; layer < layers; layer++) {
-					ID3D11RenderTargetView* rtv = make_rtv(target, info, mip, layer);
-					dx.context->ClearRenderTargetView(rtv, rgba.data());
+					com<ID3D11RenderTargetView> rtv = make_rtv(target, info, mip, layer);
+					dx.context->ClearRenderTargetView(rtv.Get(), rgba.data());
 					release(rtv);
 				}
 			}
@@ -2468,13 +2467,13 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				const buffer_copy& r = regions[i];
 				D3D11_BOX box = {UINT(r.src_offset), 0, 0, UINT(r.src_offset + r.size), 1, 1};
 				if (from->gpu) {
-					dx.context->CopySubresourceRegion(to->gpu, 0, UINT(r.dst_offset), 0, 0, from->gpu, 0, &box);
+					dx.context->CopySubresourceRegion(to->gpu.Get(), 0, UINT(r.dst_offset), 0, 0, from->gpu.Get(), 0, &box);
 				} else if (from->shadow) {
 					if (to->constant) {
 						D3D11_BOX part = {UINT(r.dst_offset), 0, 0, UINT(r.dst_offset + r.size), 1, 1};
-						dx.context->UpdateSubresource(to->gpu, 0, &part, from->shadow + r.src_offset, 0, 0);
+						dx.context->UpdateSubresource(to->gpu.Get(), 0, &part, from->shadow + r.src_offset, 0, 0);
 					} else {
-						send_bytes(to->gpu, r.dst_offset, from->shadow + r.src_offset, r.size);
+						send_bytes(to->gpu.Get(), r.dst_offset, from->shadow + r.src_offset, r.size);
 					}
 				}
 			}
@@ -2538,7 +2537,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 						}
 						D3D11_BOX part = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
 						bool all = (r.image.x == 0) && (r.image.y == 0) && (r.w == mip_w) && (r.h == mip_h);
-						dx.context->UpdateSubresource(to->texture, subresource(r.image.mip, r.image.layer + layer, to->mips), all ? nullptr : &part, decoded.data(), r.w * 4, r.w * r.h * 4);
+						dx.context->UpdateSubresource(to->texture.Get(), subresource(r.image.mip, r.image.layer + layer, to->mips), all ? nullptr : &part, decoded.data(), r.w * 4, r.w * r.h * 4);
 					}
 					continue;
 				}
@@ -2555,7 +2554,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				D3D11_BOX box = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
 				for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 					const uint8_t* data = from->shadow + r.buffer_offset + uint64_t(layer) * layer_bytes;
-					dx.context->UpdateSubresource(to->texture, subresource(r.image.mip, r.image.layer + layer, to->mips), whole ? nullptr : &box, data, pitch, layer_bytes);
+					dx.context->UpdateSubresource(to->texture.Get(), subresource(r.image.mip, r.image.layer + layer, to->mips), whole ? nullptr : &box, data, pitch, layer_bytes);
 				}
 			}
 		}
@@ -2595,7 +2594,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 					uint32_t row_bytes = blocks_x * info->bytes;
 					for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 						UINT sub = subresource(r.image.mip, r.image.layer + layer, source->mips);
-						dx.context->CopySubresourceRegion(staging, sub, 0, 0, 0, source->texture, sub, nullptr);
+						dx.context->CopySubresourceRegion(staging, sub, 0, 0, 0, source->texture.Get(), sub, nullptr);
 						D3D11_MAPPED_SUBRESOURCE mapped;
 						check(dx.context->Map(staging, sub, D3D11_MAP_READ, 0, &mapped), "Map (readback of blocks)");
 						uint8_t* out = to->shadow + r.buffer_offset + uint64_t(layer) * row_bytes * blocks_y;
@@ -2613,7 +2612,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				for (uint32_t layer = 0; layer < r.image.layers; layer++) {
 					ID3D11Texture2D* staging = staging_for(info->texture, r.w, r.h);
 					D3D11_BOX box = {UINT(r.image.x), UINT(r.image.y), 0, UINT(r.image.x) + r.w, UINT(r.image.y) + r.h, 1};
-					dx.context->CopySubresourceRegion(staging, 0, 0, 0, 0, source->texture, subresource(r.image.mip, r.image.layer + layer, source->mips), &box);
+					dx.context->CopySubresourceRegion(staging, 0, 0, 0, 0, source->texture.Get(), subresource(r.image.mip, r.image.layer + layer, source->mips), &box);
 					D3D11_MAPPED_SUBRESOURCE mapped;
 					check(dx.context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped), "Map (readback)");
 					uint8_t* out = to->shadow + r.buffer_offset + uint64_t(layer) * pitch * r.h;
@@ -2628,7 +2627,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		// The picture of a window is shown when its image changes to present.
 		static void show_window(d3d_chain* chain) {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
-			if (chain->latency && (WaitForSingleObject(chain->latency, 0) != WAIT_OBJECT_0)) {
+			if (chain->latency && (WaitForSingleObject(chain->latency.get(), 0) != WAIT_OBJECT_0)) {
 				return; // Flip 2: the display still has a picture waiting, so this one is not shown and the program goes on drawing.
 			}
 			HRESULT result = chain->swap->Present(chain->interval, chain->present_flags);
@@ -2885,8 +2884,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	// GPU timestamps (ProfileFPS): a timestamp query per slot. Direct3D 11 only says how fast its clock ticks, and whether it ticked evenly, through a
 	// disjoint query around them: reset_timestamps begins one for the group of slots that it resets (a frame), and the next reset ends it, or the
 	// read when nothing was reset since. The calls go on the tape like the draws, so the timestamps fall between the passes they mark.
-	static std::vector<ID3D11Query*> timestamp_queries;
-	static std::unordered_map<uint32_t, ID3D11Query*> timestamp_disjoint; // By the first slot of the group.
+	static std::vector<com<ID3D11Query>> timestamp_queries;
+	static std::unordered_map<uint32_t, com<ID3D11Query>> timestamp_disjoint; // By the first slot of the group.
 	static ID3D11Query* timestamp_open = nullptr; // The disjoint query that has begun and not ended (as played).
 
 	static void end_open_disjoint() {
@@ -2927,7 +2926,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	}
 
 	void reset_timestamps(uint32_t first, uint32_t) {
-		ID3D11Query*& disjoint = timestamp_disjoint[first];
+		com<ID3D11Query>& disjoint = timestamp_disjoint[first];
 		if (!disjoint) {
 			D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
 			if (dx.device->CreateQuery(&qd, &disjoint) < 0) {
@@ -2935,7 +2934,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				return;
 			}
 		}
-		ID3D11Query* q = disjoint;
+		ID3D11Query* q = disjoint.Get();
 		calls.record([=] {
 			end_open_disjoint();
 			dx.context->Begin(q);
@@ -2947,7 +2946,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		if (index >= timestamp_queries.size() || !timestamp_queries[index]) {
 			return;
 		}
-		ID3D11Query* q = timestamp_queries[index];
+		ID3D11Query* q = timestamp_queries[index].Get();
 		calls.record([=] {
 			dx.context->End(q);
 		});
@@ -2959,17 +2958,17 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		if (found == timestamp_disjoint.end() || !found->second || (uint64_t(first) + count > timestamp_queries.size())) {
 			return false;
 		}
-		if (timestamp_open == found->second) {
+		if (timestamp_open == found->second.Get()) {
 			end_open_disjoint(); // Nothing was reset since its frame: it ends here, after what was played of it.
 		}
 		D3D11_QUERY_DATA_TIMESTAMP_DISJOINT clock = {};
-		if ((dx.context->GetData(found->second, &clock, sizeof(clock), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) || clock.Disjoint || !clock.Frequency) {
+		if ((dx.context->GetData(found->second.Get(), &clock, sizeof(clock), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) || clock.Disjoint || !clock.Frequency) {
 			return false;
 		}
 		double scale = 1e9 / double(clock.Frequency);
 		for (uint32_t i = 0; i < count; i++) {
 			UINT64 ticks = 0;
-			if (dx.context->GetData(timestamp_queries[first + i], &ticks, sizeof(ticks), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) {
+			if (dx.context->GetData(timestamp_queries[first + i].Get(), &ticks, sizeof(ticks), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK) {
 				return false;
 			}
 			nanoseconds[i] = double(ticks) * scale;
@@ -2983,15 +2982,15 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	static void finish() {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		D3D11_QUERY_DESC qd = {D3D11_QUERY_EVENT, 0};
-		ID3D11Query* q = nullptr;
+		com<ID3D11Query> q;
 		if (dx.device->CreateQuery(&qd, &q) < 0) {
 			dx.context->Flush();
 			return;
 		}
-		dx.context->End(q);
+		dx.context->End(q.Get());
 		BOOL done = FALSE;
 		while (true) {
-			HRESULT r = dx.context->GetData(q, &done, sizeof(done), 0);
+			HRESULT r = dx.context->GetData(q.Get(), &done, sizeof(done), 0);
 			if ((r == S_OK) && done) {
 				break;
 			}
@@ -3000,7 +2999,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			}
 			Sleep(0);
 		}
-		q->Release();
+		q.Reset();
 	}
 
 	static bool fence_done(d3d_fence* fence) {
@@ -3009,7 +3008,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		}
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
 		BOOL done = FALSE;
-		HRESULT result = dx.context->GetData(fence->query, &done, sizeof(done), 0);
+		HRESULT result = dx.context->GetData(fence->query.Get(), &done, sizeof(done), 0);
 		if ((result == S_OK) && done) {
 			fence->pending = false;
 		} else if (result < 0) {
@@ -3044,7 +3043,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 				check(dx.device->CreateQuery(&qd, &dx.fence->query), "CreateQuery");
 			}
 			if (dx.fence->query) {
-				dx.context->End(dx.fence->query);
+				dx.context->End(dx.fence->query.Get());
 				dx.fence->pending = true;
 			}
 		}
@@ -3157,14 +3156,14 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		desc.BufferCount = (d.vsync == 1) && !d.own_thread ? 2 : 3;
 		desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 		desc.Flags = flags;
-		IDXGISwapChain1* swap1 = nullptr;
-		if (FAILED(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1)) || !swap1) {
+		com<IDXGISwapChain1> swap1;
+		if (FAILED(dx.factory->CreateSwapChainForHwnd(dx.device.Get(), hwnd, &desc, nullptr, nullptr, &swap1)) || !swap1) {
 			// The blit model is the one that every version of Windows has.
 			release(swap1);
 			desc.BufferCount = 1;
 			desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
 			desc.Flags = 0;
-			check(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
+			check(dx.factory->CreateSwapChainForHwnd(dx.device.Get(), hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
 			if (!swap1) {
 				return false;
 			}
@@ -3177,8 +3176,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		sc.hdr_offered = true;
 		if (d.hdr) {
 			// One window has one swapchain: the 8-bit one goes, and comes back if the HDR one is refused.
-			IDXGISwapChain1* hdr_swap = nullptr;
-			IDXGISwapChain3* hdr_swap3 = nullptr;
+			com<IDXGISwapChain1> hdr_swap;
+			com<IDXGISwapChain3> hdr_swap3;
 			UINT support = 0;
 			release(swap1);
 			DXGI_SWAP_CHAIN_DESC1 hdr_desc = desc;
@@ -3186,12 +3185,12 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			hdr_desc.BufferCount = (desc.BufferCount > 1) ? desc.BufferCount : 2;
 			hdr_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 			hdr_desc.Flags = flags;
-			if (SUCCEEDED(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &hdr_desc, nullptr, nullptr, &hdr_swap)) && hdr_swap && SUCCEEDED(hdr_swap->QueryInterface(__uuidof(IDXGISwapChain3), reinterpret_cast<void**>(&hdr_swap3))) && hdr_swap3 && SUCCEEDED(hdr_swap3->CheckColorSpaceSupport(scrgb, &support)) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) && SUCCEEDED(hdr_swap3->SetColorSpace1(scrgb))) {
+			if (SUCCEEDED(dx.factory->CreateSwapChainForHwnd(dx.device.Get(), hwnd, &hdr_desc, nullptr, nullptr, &hdr_swap)) && hdr_swap && SUCCEEDED(hdr_swap->QueryInterface(__uuidof(IDXGISwapChain3), reinterpret_cast<void**>(hdr_swap3.ReleaseAndGetAddressOf()))) && hdr_swap3 && SUCCEEDED(hdr_swap3->CheckColorSpaceSupport(scrgb, &support)) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) && SUCCEEDED(hdr_swap3->SetColorSpace1(scrgb))) {
 				swap1 = hdr_swap;
 				hdr = true;
 			} else {
 				release(hdr_swap);
-				check(dx.factory->CreateSwapChainForHwnd(dx.device, hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
+				check(dx.factory->CreateSwapChainForHwnd(dx.device.Get(), hwnd, &desc, nullptr, nullptr, &swap1), "IDXGIFactory2::CreateSwapChainForHwnd");
 				if (!swap1) {
 					release(hdr_swap3);
 					return false;
@@ -3208,15 +3207,15 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		DXGI_SWAP_CHAIN_DESC1 made = {};
 		swap1->GetDesc1(&made);
 		chain->present_flags = (flip_now && (made.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING)) ? DXGI_PRESENT_ALLOW_TEARING : 0;
-		IDXGISwapChain2* swap2 = nullptr;
-		if (flip_sync && (made.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT) && SUCCEEDED(swap1->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(&swap2))) && swap2) {
+		com<IDXGISwapChain2> swap2;
+		if (flip_sync && (made.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT) && SUCCEEDED(swap1->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(swap2.ReleaseAndGetAddressOf()))) && swap2) {
 			swap2->SetMaximumFrameLatency(1);
-			chain->latency = swap2->GetFrameLatencyWaitableObject();
+			chain->latency.reset(swap2->GetFrameLatencyWaitableObject());
 			chain->interval = 1;
 		}
 		release(swap2);
 		chain->image = new d3d_image();
-		check(swap1->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&chain->image->texture)), "IDXGISwapChain::GetBuffer");
+		check(swap1->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(chain->image->texture.ReleaseAndGetAddressOf())), "IDXGISwapChain::GetBuffer");
 		chain->image->width = uint32_t(w);
 		chain->image->height = uint32_t(h);
 		chain->image->format = hdr ? format::rgba16f : format::rgba8;
@@ -3233,8 +3232,8 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		if (!chain || !chain->hdr) {
 			return;
 		}
-		IDXGISwapChain4* swap4 = nullptr;
-		if (SUCCEEDED(chain->swap->QueryInterface(__uuidof(IDXGISwapChain4), reinterpret_cast<void**>(&swap4))) && swap4) {
+		com<IDXGISwapChain4> swap4;
+		if (SUCCEEDED(chain->swap->QueryInterface(__uuidof(IDXGISwapChain4), reinterpret_cast<void**>(swap4.ReleaseAndGetAddressOf()))) && swap4) {
 			DXGI_HDR_METADATA_HDR10 data = {};
 			data.RedPrimary[0] = UINT16(0.640f / 0.00002f);
 			data.RedPrimary[1] = UINT16(0.330f / 0.00002f);
@@ -3265,9 +3264,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.pipeline = nullptr;
 			release(chain->image->texture);
 			delete chain->image;
-			if (chain->latency) {
-				CloseHandle(chain->latency);
-			}
+			chain->latency.reset();
 			release(chain->swap);
 			delete chain;
 		}
@@ -3343,7 +3340,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
 			d3d_image* from = image_of(picture);
 			if ((w == chain.width) && (h == chain.height) && (from->format == target->image->format)) {
-				dx.context->CopySubresourceRegion(target->image->texture, 0, 0, 0, 0, from->texture, 0, nullptr);
+				dx.context->CopySubresourceRegion(target->image->texture.Get(), 0, 0, 0, 0, from->texture.Get(), 0, nullptr);
 			} else {
 				// The picture fills the window. Until the program draws one of the new size after a resize, the old one is stretched.
 				image_blit blit;
@@ -3409,17 +3406,17 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		if (!create_device_function || !create_factory) {
 			fail("No Direct3D 11 found (d3d11.dll or dxgi.dll is missing).");
 		}
-		IDXGIFactory1* factory1 = nullptr;
-		check(create_factory(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory1)), "CreateDXGIFactory1");
-		if (factory1->QueryInterface(__uuidof(IDXGIFactory2), reinterpret_cast<void**>(&dx.factory)) < 0) {
+		com<IDXGIFactory1> factory1;
+		check(create_factory(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(factory1.ReleaseAndGetAddressOf())), "CreateDXGIFactory1");
+		if (factory1->QueryInterface(__uuidof(IDXGIFactory2), reinterpret_cast<void**>(dx.factory.ReleaseAndGetAddressOf())) < 0) {
 			fail("No Direct3D 11.1 found (the DXGI of this system has no IDXGIFactory2).");
 		}
-		factory1->Release();
-		IDXGIFactory5* factory5 = nullptr;
-		if (SUCCEEDED(dx.factory->QueryInterface(__uuidof(IDXGIFactory5), reinterpret_cast<void**>(&factory5))) && factory5) {
+		factory1.Reset();
+		com<IDXGIFactory5> factory5;
+		if (SUCCEEDED(dx.factory->QueryInterface(__uuidof(IDXGIFactory5), reinterpret_cast<void**>(factory5.ReleaseAndGetAddressOf()))) && factory5) {
 			BOOL allowed = FALSE;
 			dx.tearing = SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowed, sizeof(allowed))) && allowed;
-			factory5->Release();
+			factory5.Reset();
 		}
 
 		// The GPU that SetGfxDriver chose (or the best), as an adapter of DXGI.
@@ -3438,9 +3435,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			flags |= D3D11_CREATE_DEVICE_DEBUG;
 		}
 		D3D_FEATURE_LEVEL got = D3D_FEATURE_LEVEL_11_0;
-		HRESULT made = create_device_function(dx.adapter, dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels.data(), 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
+		HRESULT made = create_device_function(dx.adapter.Get(), dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels.data(), 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
 		if ((made < 0) && (flags & D3D11_CREATE_DEVICE_DEBUG)) {
-			made = create_device_function(dx.adapter, dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags & ~UINT(D3D11_CREATE_DEVICE_DEBUG), levels.data(), 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
+			made = create_device_function(dx.adapter.Get(), dx.adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags & ~UINT(D3D11_CREATE_DEVICE_DEBUG), levels.data(), 2, D3D11_SDK_VERSION, &dx.device, &got, &dx.context);
 		}
 		if (made < 0) {
 			std::array<char, 256> message;
@@ -3449,26 +3446,26 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		}
 		dx.feature_level = uint32_t(got);
 		dx.thread = SDL_GetCurrentThreadID();
-		dx.device->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void**>(&dx.device1));
-		dx.context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&dx.context1));
+		dx.device->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void**>(dx.device1.ReleaseAndGetAddressOf()));
+		dx.context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(dx.context1.ReleaseAndGetAddressOf()));
 		{
-			ID3D11Multithread* multithread = nullptr;
-			if (dx.context->QueryInterface(__uuidof(ID3D11Multithread), reinterpret_cast<void**>(&multithread)) >= 0) {
+			com<ID3D11Multithread> multithread;
+			if (dx.context->QueryInterface(__uuidof(ID3D11Multithread), reinterpret_cast<void**>(multithread.ReleaseAndGetAddressOf())) >= 0) {
 				multithread->SetMultithreadProtected(TRUE);
-				multithread->Release();
+				multithread.Reset();
 			}
 		}
 		if (!dx.adapter) {
-			IDXGIDevice* dxgi_device = nullptr;
-			IDXGIAdapter* adapter = nullptr;
-			if ((dx.device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&dxgi_device)) >= 0) && (dxgi_device->GetAdapter(&adapter) >= 0)) {
-				adapter->QueryInterface(__uuidof(IDXGIAdapter1), reinterpret_cast<void**>(&dx.adapter));
-				adapter->Release();
+			com<IDXGIDevice> dxgi_device;
+			com<IDXGIAdapter> adapter;
+			if ((dx.device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(dxgi_device.ReleaseAndGetAddressOf())) >= 0) && (dxgi_device->GetAdapter(&adapter) >= 0)) {
+				adapter->QueryInterface(__uuidof(IDXGIAdapter1), reinterpret_cast<void**>(dx.adapter.ReleaseAndGetAddressOf()));
+				adapter.Reset();
 			}
 			release(dxgi_device);
 		}
 		if (dx.adapter) {
-			dx.adapter->QueryInterface(__uuidof(IDXGIAdapter3), reinterpret_cast<void**>(&dx.adapter3));
+			dx.adapter->QueryInterface(__uuidof(IDXGIAdapter3), reinterpret_cast<void**>(dx.adapter3.ReleaseAndGetAddressOf()));
 		}
 		if (bb_env_bool("BLITZLLVM_DEBUG_D3D11", 0)) {
 			DXGI_ADAPTER_DESC1 desc = {};
@@ -3628,6 +3625,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			release(dx.push_buffer);
 			release(dx.ramp);
 			release(dx.blit_vertices);
+			release(blit_vertex_buffer.gpu);
 			if (dx.context) {
 				ring_unmap();
 			}

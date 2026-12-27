@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include "blitzllvm/types/owner.hpp"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
@@ -1147,9 +1148,8 @@ extern "C" {
 		if (const char* path = bb_env("BLITZLLVM_TEST_POINTER")) {
 			// Test hook: if SDL shows the pointer, and if the thread that changed it owns the windows (on Windows the change is lost
 			// otherwise), as two numbers in the named file.
-			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "%d %d", SDL_CursorVisible() ? 1 : 0, blitzllvm::runtime::wnd::cursor_changed_by_owner() ? 1 : 0);
-				fclose(file);
+			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+				fprintf(file.get(), "%d %d", SDL_CursorVisible() ? 1 : 0, blitzllvm::runtime::wnd::cursor_changed_by_owner() ? 1 : 0);
 			}
 		}
 #endif

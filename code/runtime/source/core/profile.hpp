@@ -16,6 +16,7 @@
 #include <atomic>
 #include <cinttypes>
 #include <stdint.h>
+#include "blitzllvm/types/owner.hpp"
 
 // Measures how long the parts of the runtime take. ProfileFPS prints the sums once a second, together with the fps.
 // The timers only run in programs that were compiled with --profile (or -d), as they sit in per-call paths such as EntityInView and CopyRect.
@@ -166,31 +167,29 @@ namespace blitzllvm::runtime {
 				// Appends the samples that are new to <file>.stacks, see the wiki page Environment-Variables.
 				std::array<char, 600> stacks_path;
 				snprintf(stacks_path.data(), sizeof(stacks_path), "%s.stacks", sample_path);
-				FILE* g = bb_name_fopen(stacks_path.data(), stacks_written ? "ab" : "wb");
+				blitzllvm::types::owner_file g(bb_name_fopen(stacks_path.data(), stacks_written ? "ab" : "wb"));
 				if (g) {
 					if (!stacks_written) {
 						stack_header header = {
 							{'B', 'B', 'S', 'T'},
                             1, STACK_FRAMES, reinterpret_cast<uint64_t>(GetModuleHandleA(nullptr))
 						};
-						fwrite(&header, sizeof(header), 1, g);
+						fwrite(&header, sizeof(header), 1, g.get());
 					}
-					fwrite(stacks.data() + stacks_written, sizeof(stack_sample), count - stacks_written, g);
+					fwrite(stacks.data() + stacks_written, sizeof(stack_sample), count - stacks_written, g.get());
 					stacks_written = count;
-					fclose(g);
 				}
 			}
-			FILE* f = bb_name_fopen(sample_path, "wb");
+			blitzllvm::types::owner_file f(bb_name_fopen(sample_path, "wb"));
 			if (f) {
 				uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
-				fwrite(&base, sizeof(base), 1, f);
-				fwrite(samples.data(), sizeof(uintptr_t), count, f);
-				fclose(f);
+				fwrite(&base, sizeof(base), 1, f.get());
+				fwrite(samples.data(), sizeof(uintptr_t), count, f.get());
 			}
 			// Where the samples outside of the program are: which library, and where in it.
 			std::array<char, 600> path;
 			snprintf(path.data(), sizeof(path), "%s.txt", sample_path);
-			FILE* text = bb_name_fopen(path.data(), "w");
+			blitzllvm::types::owner_file text(bb_name_fopen(path.data(), "w"));
 			if (text) {
 				struct entry {
 					HMODULE module;
@@ -220,9 +219,8 @@ namespace blitzllvm::runtime {
 				for (uint32_t j = 0; j < used; j++) {
 					std::array<char, 300> name = {"?"};
 					GetModuleFileNameA(entries[j].module, name.data(), sizeof(name));
-					fprintf(text, "%d %s +%" PRIx64 "\n", entries[j].count, name.data(), static_cast<uint64_t>(entries[j].offset));
+					fprintf(text.get(), "%d %s +%" PRIx64 "\n", entries[j].count, name.data(), static_cast<uint64_t>(entries[j].offset));
 				}
-				fclose(text);
 			}
 		};
 		DWORD last = GetTickCount();

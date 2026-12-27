@@ -15,6 +15,7 @@
 
 #include <array>
 #include <inttypes.h>
+#include "blitzllvm/types/owner.hpp"
 #include "core/memory.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
@@ -278,14 +279,14 @@ extern "C" {
 			length = strnlen(buffer.data(), size);
 		}
 #else
-		FILE* file = fopen("/proc/cpuinfo", "r");
+		blitzllvm::types::owner_file file(fopen("/proc/cpuinfo", "r"));
 		if (file) {
 			// x86 says "model name", ARM says "Model" or "Hardware", PowerPC says "cpu".
 			static auto keys = std::to_array<const char*>({"model name", "Model", "Hardware", "cpu"});
 			for (size_t k = 0; k < (keys.size()) && !length; k++) {
 				std::array<char, 512> line;
-				rewind(file);
-				while (fgets(line.data(), sizeof(line), file)) {
+				rewind(file.get());
+				while (fgets(line.data(), sizeof(line), file.get())) {
 					size_t key = strlen(keys[k]);
 					if (strncmp(line.data(), keys[k], key) != 0) {
 						continue;
@@ -307,7 +308,6 @@ extern "C" {
 					break;
 				}
 			}
-			fclose(file);
 		}
 #endif
 		while (length && (buffer[length - 1] == '\n' || buffer[length - 1] == '\r' || buffer[length - 1] == ' ' || buffer[length - 1] == '\t')) {
@@ -381,13 +381,13 @@ extern "C" {
 		}
 #else
 		std::array<char, 200> name = {0};
-		FILE* file = fopen("/etc/os-release", "r");
+		blitzllvm::types::owner_file file(fopen("/etc/os-release", "r"));
 		if (!file) {
-			file = fopen("/usr/lib/os-release", "r");
+			file.reset(fopen("/usr/lib/os-release", "r"));
 		}
 		if (file) {
 			std::array<char, 400> line;
-			while (fgets(line.data(), sizeof(line), file)) {
+			while (fgets(line.data(), sizeof(line), file.get())) {
 				if (strncmp(line.data(), "PRETTY_NAME=", 12) == 0) {
 					const char* value = line.data() + 12;
 					size_t value_length = strlen(value);
@@ -406,7 +406,6 @@ extern "C" {
 					break;
 				}
 			}
-			fclose(file);
 		}
 		struct utsname un;
 		if (uname(&un) == 0) {

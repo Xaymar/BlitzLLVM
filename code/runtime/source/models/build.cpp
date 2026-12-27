@@ -17,6 +17,7 @@
 #include "models/build.hpp"
 #include <algorithm>
 #include <array>
+#include "blitzllvm/types/owner.hpp"
 #include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
@@ -34,9 +35,8 @@ namespace blitzllvm::runtime::models {
 		if (gltf_split(path, inside, number)) {
 			path = inside.c_str();
 		}
-		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
+		blitzllvm::types::owner_file f(bb_name_fopen(bb_native_path(path), "rb"));
 		if (f) {
-			fclose(f);
 			return true;
 		}
 		return false;

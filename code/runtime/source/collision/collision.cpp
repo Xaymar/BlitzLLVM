@@ -31,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blitzllvm/types/owner.hpp"
 #include "collision/internal.hpp"
 #include "core/environment.hpp"
 #include "core/profile.hpp"
@@ -1130,10 +1131,9 @@ namespace blitzllvm::runtime::collision {
 		if (!path || !*path) {
 			return;
 		}
-		if (FILE* f = bb_name_fopen(path, "w")) {
-			fprintf(f, "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, static_cast<uint64_t>(pick_tree.calls), static_cast<uint64_t>(pick_tree.used), static_cast<uint64_t>(pick_tree.few), static_cast<uint64_t>(pick_tree.cooled), static_cast<uint64_t>(pick_tree.builds), static_cast<uint64_t>(pick_tree.overflow), static_cast<uint64_t>(pick_tree.count_changed), static_cast<uint64_t>(pick_tree.full_checks), static_cast<uint64_t>(pick_tree.touched_checks), static_cast<uint64_t>(pick_tree.refits), static_cast<uint64_t>(pick_tree.refit_items), static_cast<uint64_t>(pick_tree.refit_worse), entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? static_cast<double>(pick_tree.found_total) / static_cast<double>(pick_tree.used) : 0.0);
-			pick_physics_stats(f);
-			fclose(f);
+		if (blitzllvm::types::owner_file f{bb_name_fopen(path, "w")}) {
+			fprintf(f.get(), "runtime built %s %s\ncalls %" PRIu64 " used %" PRIu64 " few %" PRIu64 " cooled %" PRIu64 " builds %" PRIu64 " overflow %" PRIu64 " count_changed %" PRIu64 " full_checks %" PRIu64 " touched_checks %" PRIu64 " refits %" PRIu64 " refit_items %" PRIu64 " refit_worse %" PRIu64 "\nentities %d items %u loose %u always %u found_avg %.1f\n", __DATE__, __TIME__, static_cast<uint64_t>(pick_tree.calls), static_cast<uint64_t>(pick_tree.used), static_cast<uint64_t>(pick_tree.few), static_cast<uint64_t>(pick_tree.cooled), static_cast<uint64_t>(pick_tree.builds), static_cast<uint64_t>(pick_tree.overflow), static_cast<uint64_t>(pick_tree.count_changed), static_cast<uint64_t>(pick_tree.full_checks), static_cast<uint64_t>(pick_tree.touched_checks), static_cast<uint64_t>(pick_tree.refits), static_cast<uint64_t>(pick_tree.refit_items), static_cast<uint64_t>(pick_tree.refit_worse), entity_count(), pick_tree.items.size, pick_tree.loose_list.size, pick_tree.always.size, pick_tree.used ? static_cast<double>(pick_tree.found_total) / static_cast<double>(pick_tree.used) : 0.0);
+			pick_physics_stats(f.get());
 		}
 	}
 

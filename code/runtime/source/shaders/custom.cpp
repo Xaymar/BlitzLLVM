@@ -20,6 +20,7 @@
 #include <array>
 #include <cstring>
 #include <deque>
+#include "blitzllvm/types/owner.hpp"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "files/path.hpp"
@@ -238,7 +239,7 @@ extern "C" {
 
 	// LoadShader(file$, defines$): a custom shader from a .bbs file, or 0 if it cannot be read or does not compile (ShaderError$ says why).
 	int32_t bb_load_shader(const char* file, const char* defines) {
-		FILE* opened = bb_name_fopen(bb_native_path(file), "rb");
+		blitzllvm::types::owner_file opened(bb_name_fopen(bb_native_path(file), "rb"));
 		if (!opened) {
 			blitzllvm::runtime::gfx::custom_shaders::last_error = std::string(file) + " cannot be read.";
 			if (bb_is_debug()) {
@@ -250,10 +251,9 @@ extern "C" {
 		std::string code;
 		std::array<char, 4096> chunk;
 		size_t got = 0;
-		while ((got = fread(chunk.data(), 1, sizeof(chunk), opened)) > 0) {
+		while ((got = fread(chunk.data(), 1, sizeof(chunk), opened.get())) > 0) {
 			code.append(chunk.data(), got);
 		}
-		fclose(opened);
 		if ((code.size() >= 3) && (static_cast<uint8_t>(code[0]) == 0xEF) && (static_cast<uint8_t>(code[1]) == 0xBB) && (static_cast<uint8_t>(code[2]) == 0xBF)) {
 			code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
 		}

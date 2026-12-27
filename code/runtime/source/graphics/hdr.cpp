@@ -19,14 +19,17 @@
 #include <bit>
 #include <string>
 #include <vector>
+#include "blitzllvm/types/owner.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "system/names.hpp"
 
 #ifdef _WIN32
 	#include <windows.h>
+	#include "blitzllvm/types/win32_owner.hpp"
 	#if __has_include(<dxgi1_6.h>)
 		#include <dxgi1_6.h>
+		#include <wrl/client.h>
 		#define BB_HAVE_DXGI16 1
 	#endif
 #endif
@@ -151,32 +154,26 @@ namespace blitzllvm::runtime::gfx::hdr {
 	#ifdef BB_HAVE_DXGI16
 		if (hdr) {
 			using create_factory = HRESULT(WINAPI*)(REFIID, void**);
-			HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
-			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
-			IDXGIFactory1* factory = nullptr;
-			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory)))) {
-				IDXGIAdapter1* adapter = nullptr;
-				for (UINT a = 0; (peak_nits_out == 0.0f) && SUCCEEDED(factory->EnumAdapters1(a, &adapter)); a++) {
-					IDXGIOutput* output = nullptr;
-					for (UINT o = 0; (peak_nits_out == 0.0f) && SUCCEEDED(adapter->EnumOutputs(o, &output)); o++) {
-						IDXGIOutput6* output6 = nullptr;
-						if (SUCCEEDED(output->QueryInterface(__uuidof(IDXGIOutput6), reinterpret_cast<void**>(&output6)))) {
+			// Made before the objects that come from it, so that it is freed after them.
+			blitzllvm::types::owner_library dxgi(LoadLibraryW(L"dxgi.dll"));
+			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi.get(), "CreateDXGIFactory1")) : nullptr;
+			Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(factory.GetAddressOf())))) {
+				Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+				for (UINT a = 0; (peak_nits_out == 0.0f) && SUCCEEDED(factory->EnumAdapters1(a, adapter.ReleaseAndGetAddressOf())); a++) {
+					Microsoft::WRL::ComPtr<IDXGIOutput> output;
+					for (UINT o = 0; (peak_nits_out == 0.0f) && SUCCEEDED(adapter->EnumOutputs(o, output.ReleaseAndGetAddressOf())); o++) {
+						Microsoft::WRL::ComPtr<IDXGIOutput6> output6;
+						if (SUCCEEDED(output.As(&output6))) {
 							DXGI_OUTPUT_DESC1 desc = {};
 							if (SUCCEEDED(output6->GetDesc1(&desc)) && (desc.Monitor == monitor)) {
 								// The desktop of ordinary color management ("advanced color" without HDR) is not in the HDR colorspace.
 								hdr = (desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
 								peak_nits_out = hdr ? desc.MaxLuminance : 0.0f;
 							}
-							output6->Release();
 						}
-						output->Release();
 					}
-					adapter->Release();
 				}
-				factory->Release();
-			}
-			if (dxgi) {
-				FreeLibrary(dxgi);
 			}
 		}
 	#endif
@@ -320,9 +317,8 @@ namespace blitzllvm::runtime::gfx {
 				debug_path = std::string(base) + "autohdr_debug.txt";
 			}
 			fprintf(stderr, "AutoHDR: this line is also in %s\n", debug_path.c_str());
-			if (FILE* file = bb_name_fopen(debug_path.c_str(), "ab")) {
-				fputs(line.data(), file);
-				fclose(file);
+			if (blitzllvm::types::owner_file file{bb_name_fopen(debug_path.c_str(), "ab")}) {
+				fputs(line.data(), file.get());
 			}
 		}
 		if (s.chain.hdr) {
@@ -378,9 +374,8 @@ namespace blitzllvm::runtime::gfx {
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
 			std::string info = std::string(test_path()) + ".info";
-			if (FILE* file = fopen(info.c_str(), "wb")) {
-				fprintf(file, "bits %d (system %d) code %g step %g shift %g white %g limit %g", bits, levels.bits, code, step, push[3], push[0], push[1]);
-				fclose(file);
+			if (blitzllvm::types::owner_file file{fopen(info.c_str(), "wb")}) {
+				fprintf(file.get(), "bits %d (system %d) code %g step %g shift %g white %g limit %g", bits, levels.bits, code, step, push[3], push[0], push[1]);
 			}
 		}
 
@@ -434,17 +429,17 @@ namespace blitzllvm::runtime::gfx {
 		wait_gpu();
 		std::array<char, 1024> temporary;
 		snprintf(temporary.data(), sizeof(temporary), "%s.tmp", test_path());
-		FILE* file = fopen(temporary.data(), "wb");
+		blitzllvm::types::owner_file file(fopen(temporary.data(), "wb"));
 		if (!file) {
 			return;
 		}
-		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
+		fprintf(file.get(), "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
 			float32_vector3_t rgb = {bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2])};
-			fwrite(rgb.data(), sizeof(float), 3, file);
+			fwrite(rgb.data(), sizeof(float), 3, file.get());
 		}
-		fclose(file);
+		file.reset(); // Closed before it takes its name.
 		rename(temporary.data(), test_path());
 	}
 

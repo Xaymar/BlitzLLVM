@@ -301,9 +301,16 @@ Rules, numbered on from the naming rules:
     passes the same defines when it compiles the inline C, and the LTO manifest records them per target.
 17. **Resources belong to an owner type.** A type that holds a GPU object, a file, a thread or a library handle frees
     it in its destructor and can be moved but not copied, so nothing is freed by hand on every path. COM objects are
-    held in `Microsoft::WRL::ComPtr` (`wrl/client.h`, to be confirmed in the llvm-mingw headers in that PR; ATL's `CComPtr` is not part of MinGW, which the Windows build
-    uses). The runtime builds without exceptions, so constructors that can fail become a `create` function that
-    returns an empty owner.
+    held in `Microsoft::WRL::ComPtr` (`wrl/client.h`, which llvm-mingw has and which works without exceptions; ATL's
+    `CComPtr` is not part of MinGW, which the Windows build uses). A new COM object goes into its `ComPtr` through
+    `&` or `ReleaseAndGetAddressOf()` of the creating call, or `Attach()`: assigning a raw pointer adds a reference
+    and leaks the one of the creation. Files, handles and libraries use `blitzllvm::types::owner` (code/types,
+    `blitzllvm/types/owner.hpp`): `owner_file` for a `FILE*`, `owner_handle`, `owner_file_handle` and `owner_library`
+    in `win32_owner.hpp`, `owner_fd` in `posix_owner.hpp`. The runtime builds without exceptions, so an owner is made
+    from what a C function returned and tests as false when that failed. Left by hand: the files that the inline
+    runtime compiles with a program (no C++ library there), the streams of `files.cpp` (a C struct of the stream table),
+    `bb_finish_write` (it reports whether closing worked), the jobs of tied programs (never closed, on purpose) and the
+    single-path handles of the compiler and tools.
 18. **Operations on a type are its member functions** where they only touch that type (an entity's transform, a
     surface's bounds), and `class` is used where a type has invariants that only its functions may change.
     **`virtual`/`override` only where nothing else works** (Xaymar, 26 Nov): a vtable call costs an indirect load and

@@ -36,6 +36,7 @@
 #include <array>
 #include <cinttypes>
 #include <mutex>
+#include "blitzllvm/types/owner.hpp"
 #include "core/affinity.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
@@ -548,9 +549,8 @@ namespace blitzllvm::runtime::gfx {
 		surface_state* A = extra_surface(a);
 		surface_state* B = extra_surface(b);
 		if (!A || !B || !start_presenter(*A) || !start_presenter(*B)) {
-			if (FILE* file = fopen(path, "w")) {
-				fprintf(file, "0\n");
-				fclose(file);
+			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+				fprintf(file.get(), "0\n");
 			}
 			return;
 		}
@@ -618,9 +618,8 @@ namespace blitzllvm::runtime::gfx {
 		}
 		int32_t shown_alone = (shown_width(*A) == 320) ? 1 : 0;
 
-		if (FILE* file = fopen(path, "w")) {
-			fprintf(file, "%" PRIu64 "\n%u\n%" PRIu64 "\n%u\n%u\n%d\n%u\n%d\n%d\n", frames_a, shows_a, frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
-			fclose(file);
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			fprintf(file.get(), "%" PRIu64 "\n%u\n%" PRIu64 "\n%u\n%u\n%d\n%u\n%d\n%d\n", frames_a, shows_a, frames_b, shows_b, idle_shows, waited, width, shown_resized, shown_alone);
 		}
 		destroy_extra_surface(a);
 		destroy_extra_surface(b);
