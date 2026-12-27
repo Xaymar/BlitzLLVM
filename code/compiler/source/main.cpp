@@ -1570,6 +1570,10 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 			if (compatible) {
 				with.insert(with.begin() + 2, "-DBLITZLLVM_COMPATIBILITY");
 			}
+			if (windows_target) {
+				// The platform defines that the runtime is built with (blitz_platform_definitions in the top CMakeLists.txt).
+				with.insert(with.begin() + 2, {"-DNOMINMAX", "-DNOINOUT", "-DWIN32_LEAN_AND_MEAN", "-D_WIN32_WINNT=0x0A00"});
+			}
 			result = link(with);
 			if ((result.code != 0) && !opt.quiet) {
 				std::cerr << "warning: Optimizing the runtime together with the program failed (" << cc << " " << describe(result) << "), building without it." << std::endl;
