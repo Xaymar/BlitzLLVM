@@ -45,6 +45,7 @@
 #include <vector>
 #include <windows.h>
 #include <wrl/client.h>
+#include "blitzllvm/types/win32_owner.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "rhi/backend.hpp"
@@ -197,7 +198,7 @@ namespace blitzllvm::runtime::gfx {
 			d3d_image* image = nullptr;
 			UINT interval = 0;
 			UINT present_flags = 0; // DXGI_PRESENT_ALLOW_TEARING for Flip 0, so that it does not wait for the display.
-			HANDLE latency = nullptr; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
+			blitzllvm::types::owner_handle latency; // Flip 2: signalled when the display took the last picture, so that the next one may be presented.
 			bool hdr = false; // The buffers are scRGB (16-bit floats, 1.0 = 80 nits).
 		};
 
@@ -1743,18 +1744,17 @@ namespace blitzllvm::runtime::gfx {
 			if (bb_env_bool("BLITZLLVM_HEADLESS", 0)) {
 				return true;
 			}
-			HMODULE library = LoadLibraryA("d3d11.dll");
+			blitzllvm::types::owner_library library(LoadLibraryA("d3d11.dll"));
 			if (!library) {
 				return false;
 			}
 			// The shaders are compiled when they are first used, by D3DCompile of the system.
 			std::string why;
 			if (!blitzllvm::runtime::d3dcompile::available(&why)) {
-				FreeLibrary(library);
 				fprintf(stderr, "Direct3D 11: %s\n", why.c_str());
 				return false;
 			}
-			FreeLibrary(library);
+			library.reset();
 			list_gpus();
 			for (uint32_t i = 0; i < gpu_total; i++) {
 				if (!gpus[i].fallback) {
@@ -2627,7 +2627,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		// The picture of a window is shown when its image changes to present.
 		static void show_window(d3d_chain* chain) {
 			std::lock_guard<std::recursive_mutex> guard(context_lock);
-			if (chain->latency && (WaitForSingleObject(chain->latency, 0) != WAIT_OBJECT_0)) {
+			if (chain->latency && (WaitForSingleObject(chain->latency.get(), 0) != WAIT_OBJECT_0)) {
 				return; // Flip 2: the display still has a picture waiting, so this one is not shown and the program goes on drawing.
 			}
 			HRESULT result = chain->swap->Present(chain->interval, chain->present_flags);
@@ -3210,7 +3210,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		com<IDXGISwapChain2> swap2;
 		if (flip_sync && (made.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT) && SUCCEEDED(swap1->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(swap2.ReleaseAndGetAddressOf()))) && swap2) {
 			swap2->SetMaximumFrameLatency(1);
-			chain->latency = swap2->GetFrameLatencyWaitableObject();
+			chain->latency.reset(swap2->GetFrameLatencyWaitableObject());
 			chain->interval = 1;
 		}
 		release(swap2);
@@ -3264,9 +3264,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.pipeline = nullptr;
 			release(chain->image->texture);
 			delete chain->image;
-			if (chain->latency) {
-				CloseHandle(chain->latency);
-			}
+			chain->latency.reset();
 			release(chain->swap);
 			delete chain;
 		}
