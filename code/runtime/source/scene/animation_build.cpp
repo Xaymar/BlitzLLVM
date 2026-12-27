@@ -59,7 +59,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 		entity* e = get_entity(mesh);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
-			realize_pose(*s); // The rest pose is where the vertices are now, which is the last pose if they were posed.
+			s->realize_pose(); // The rest pose is where the vertices are now, which is the last pose if they were posed.
 			if (s->skin) {
 				destroy_skin(s->skin);
 				s->skin = nullptr;
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 			s->skin = sk;
 			s->dirty = true;
 			posed_models_made.store(true, std::memory_order_relaxed);
-			surface_vertices_changed(*s);
+			s->vertices_changed();
 		}
 	}
 

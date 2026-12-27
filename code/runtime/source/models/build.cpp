@@ -279,7 +279,7 @@ namespace blitzllvm::runtime::models {
 			from.second = {};
 			from.indices = {};
 			s->dirty = true;
-			blitzllvm::runtime::surface_changed(*s);
+			s->changed();
 			if (from.gpu) {
 				gfx::surface_adopt(*s, from.gpu); // The first draw has nothing left to upload.
 				from.gpu = nullptr;
@@ -622,7 +622,7 @@ namespace blitzllvm::runtime::models {
 				} else {
 					for (uint32_t i = 0; i < part.vertices.size; i++) {
 						vertex3d const & v = part.vertices[i];
-						push_vertex(*s, v, part.has_second ? part.second[i] : vertex3d_second{v.u, v.v, v.w, 0});
+						s->push_vertex(v, part.has_second ? part.second[i] : vertex3d_second{v.u, v.v, v.w, 0});
 					}
 					for (uint32_t i = 0; i < part.indices.size; i++) {
 						s->indices.push(base + part.indices[i]);
@@ -638,7 +638,7 @@ namespace blitzllvm::runtime::models {
 					add_shapes(n, *s, part.source, base, &world);
 				}
 				s->dirty = true;
-				blitzllvm::runtime::surface_changed(*s);
+				s->changed();
 				if (part.gpu) {
 					if (t.groups == 1) {
 						gfx::surface_adopt(*s, part.gpu); // The first draw has nothing left to upload.

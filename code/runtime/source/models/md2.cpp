@@ -295,7 +295,7 @@ namespace blitzllvm::runtime {
 			}
 		}
 		surf.dirty = true;
-		track_pose(surf, s.pose_version, handle);
+		surf.track_pose(s.pose_version, handle);
 		surf.bound_valid = false;
 		// Every vertex is between its places in the two poses, so the box is the one around the boxes of both. Not for a blend outside of
 		// them, or a model that the frames do not fit, which are worked out right away.

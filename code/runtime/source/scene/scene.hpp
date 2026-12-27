@@ -448,12 +448,12 @@ namespace blitzllvm::runtime {
 
 		int32_t refs = 1; // Copies of an entity share its surfaces.
 
-		// Counts up whenever the vertices or the triangles change (surface_changed), for what is made from them and kept, like the mesh of the physics library.
-		// Read it through geometry_version(s), which first counts the changes that are still pending.
+		// Counts up whenever the vertices or the triangles change (surface::changed), for what is made from them and kept, like the mesh of the physics library.
+		// Read it through s.geometry_version(), which first counts the changes that are still pending.
 		mutable uint32_t geometry_count = 0;
-		// Counts the changes of geometry_count that only changed vertices (surface_vertices_changed): the triangles and how many vertices there
+		// Counts the changes of geometry_count that only changed vertices (surface::vertices_changed): the triangles and how many vertices there
 		// are stayed the same. When both went up by the same, the renderer fits what it made from the triangles to the vertices instead of making it new.
-		// Read it through vertex_version(s).
+		// Read it through s.vertex_version().
 		mutable uint32_t vertex_count = 0;
 		// The changes since the counts were read last. The commands that change a surface only set these (stores of constants, the same on every
 		// call), so a loop of VertexCoords or VertexNormal has no count that every call has to wait for; the counts go up once when they are read.
@@ -497,54 +497,68 @@ namespace blitzllvm::runtime {
 
 		// The weights that VertexWeight gave the vertices of a surface of a CreateAnimMesh, which CaptureRestPose makes the skin of.
 		vertex_weights* weights = nullptr;
+
+		// Operations on the surface (docs/Source-Cleanup.md, rule 18), defined below.
+		vertex3d_second second_of(uint32_t index) const;
+		void make_second();
+		void drop_second();
+		void push_vertex(vertex3d const & v);
+		void push_vertex(vertex3d const & v, vertex3d_second const & second);
+		void settle() const;
+		uint32_t geometry_version() const;
+		uint32_t vertex_version() const;
+		void vertices_changed();
+		void track_pose(uint32_t& pose_version, int32_t handle);
+		void realize_pose() const;
+		void changed();
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
-	inline vertex3d_second second_of(surface const & s, uint32_t index) {
-		if (s.has_second) {
-			return s.second[index];
+	inline vertex3d_second surface::second_of(uint32_t index) const {
+		if (this->has_second) {
+			return this->second[index];
 		}
-		vertex3d const & v = s.vertices[index];
+		vertex3d const & v = this->vertices[index];
 		return {v.u, v.v, v.w, 0};
 	}
 
 	/** Gives the surface its own second set (a copy of the first) if it has none yet, so that it can be changed. */
-	inline void second_make(surface& s) {
-		if (s.has_second) {
+	inline void surface::make_second() {
+		if (this->has_second) {
 			return;
 		}
-		s.second.clear();
-		s.second.reserve(s.vertices.size);
-		for (uint32_t i = 0; i < s.vertices.size; i++) {
-			vertex3d const & v = s.vertices[i];
-			s.second.data[i] = {v.u, v.v, v.w, 0};
+		this->second.clear();
+		this->second.reserve(this->vertices.size);
+		for (uint32_t i = 0; i < this->vertices.size; i++) {
+			vertex3d const & v = this->vertices[i];
+			this->second.data[i] = {v.u, v.v, v.w, 0};
 		}
-		s.second.size = s.vertices.size;
-		s.has_second = true;
+		this->second.size = this->vertices.size;
+		this->has_second = true;
 	}
 
 	/** Takes the second set off a surface, which then uses its first set for both. */
-	inline void second_drop(surface& s) {
-		s.second.release();
-		s.has_second = false;
+	inline void surface::drop_second() {
+		this->second.release();
+		this->has_second = false;
 	}
 
 	/** Adds a vertex whose second set is its first, and keeps the second set of the surface as long as the vertices. */
-	inline void push_vertex(surface& s, vertex3d const & v) {
-		s.vertices.push(v);
-		if (s.has_second) {
-			s.second.push({v.u, v.v, v.w, 0});
+	inline void surface::push_vertex(vertex3d const & v) {
+		this->vertices.push(v);
+		if (this->has_second) {
+			this->second.push({v.u, v.v, v.w, 0});
 		}
 	}
 
 	/** Adds a vertex with a second set of its own. */
-	inline void push_vertex(surface& s, vertex3d const & v, vertex3d_second const & second) {
-		if (!s.has_second && ((second.u != v.u) || (second.v != v.v) || (second.w != v.w))) {
-			second_make(s);
+	inline void surface::push_vertex(vertex3d const & v, vertex3d_second const & second) {
+		if (!this->has_second && ((second.u != v.u) || (second.v != v.v) || (second.w != v.w))) {
+			this->make_second();
 		}
-		s.vertices.push(v);
-		if (s.has_second) {
-			s.second.push(second);
+		this->vertices.push(v);
+		if (this->has_second) {
+			this->second.push(second);
 		}
 	}
 
@@ -1083,61 +1097,61 @@ namespace blitzllvm::runtime {
 	inline void pick_touched(int32_t handle);
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
-	inline void surface_settle(surface const & s) {
-		if (s.pending_change) {
-			s.geometry_count++;
-			if (!s.pending_topology) {
-				s.vertex_count++;
+	inline void surface::settle() const {
+		if (this->pending_change) {
+			this->geometry_count++;
+			if (!this->pending_topology) {
+				this->vertex_count++;
 			}
-			s.pending_change = false;
-			s.pending_topology = false;
+			this->pending_change = false;
+			this->pending_topology = false;
 		}
 	}
 
-	inline uint32_t geometry_version(surface const & s) {
-		surface_settle(s);
-		return s.geometry_count;
+	inline uint32_t surface::geometry_version() const {
+		this->settle();
+		return this->geometry_count;
 	}
 
-	inline uint32_t vertex_version(surface const & s) {
-		surface_settle(s);
-		return s.vertex_count;
+	inline uint32_t surface::vertex_version() const {
+		this->settle();
+		return this->vertex_count;
 	}
 
-	/** To be called instead of surface_changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
-	inline void surface_vertices_changed(surface& s) {
-		s.bound_valid = false;
-		s.pending_change = true;
+	/** To be called instead of surface::changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
+	inline void surface::vertices_changed() {
+		this->bound_valid = false;
+		this->pending_change = true;
 		surface_epoch_changed();
 		// Records that were made from the box of the vertices are made again. Only the first change after one was made takes the branch.
-		if (s.cull_cached) {
-			s.cull_cached = false;
+		if (this->cull_cached) {
+			this->cull_cached = false;
 			mesh_epoch++;
 		}
 	}
 
 	/**
-	 * To be called instead of surface_vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
+	 * To be called instead of surface::vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
 	 * pose_version is the vertex_version up to which every change of the vertices was a pose: the renderer sets it when it sent the vertices
 	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics/pose.cpp, #959). Any
 	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
-	inline void track_pose(surface& s, uint32_t& pose_version, int32_t handle) {
-		const uint32_t before = vertex_version(s);
-		if ((s.refs == 1) && handle) {
+	inline void surface::track_pose(uint32_t& pose_version, int32_t handle) {
+		const uint32_t before = this->vertex_version();
+		if ((this->refs == 1) && handle) {
 			// Only this entity shows the surface: the readers that keep something about it are told about the entity, as when it moves.
-			s.bound_valid = false;
-			s.pending_change = true;
+			this->bound_valid = false;
+			this->pending_change = true;
 			surface_pose_pending = true;
 			pick_touched(handle);
-			if (s.cull_cached) {
-				s.cull_cached = false;
+			if (this->cull_cached) {
+				this->cull_cached = false;
 				mesh_epoch++;
 			}
 		} else {
-			surface_vertices_changed(s);
+			this->vertices_changed();
 		}
-		const uint32_t after = vertex_version(s);
+		const uint32_t after = this->vertex_version();
 		if (pose_version == before) {
 			pose_version = after;
 		}
@@ -1157,22 +1171,22 @@ namespace blitzllvm::runtime {
 	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
 	 */
-	inline void realize_pose(surface const & s) {
-		if (s.pose_pending | s.blend_pending) [[unlikely]] {
-			pose_pending_vertices(const_cast<surface&>(s));
+	inline void surface::realize_pose() const {
+		if (this->pose_pending | this->blend_pending) [[unlikely]] {
+			pose_pending_vertices(const_cast<surface&>((*this)));
 		}
 	}
 
 	inline void realize_poses(entity const & e) {
 		for (uint32_t i = 0; i < e.surfaces.size; i++) {
-			realize_pose(*e.surfaces[i]);
+			e.surfaces[i]->realize_pose();
 		}
 	}
 
 	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
-	inline void surface_changed(surface& s) {
-		surface_vertices_changed(s);
-		s.pending_topology = true;
+	inline void surface::changed() {
+		this->vertices_changed();
+		this->pending_topology = true;
 	}
 
 	/**

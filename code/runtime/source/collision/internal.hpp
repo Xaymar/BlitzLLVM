@@ -128,7 +128,7 @@ namespace blitzllvm::runtime::collision {
 
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface& surf = *e.surfaces[s];
-			realize_pose(surf);
+			surf.realize_pose();
 			for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
 				triangle t = world_triangle(e, s, i / 3, m);
 				box3 tb;

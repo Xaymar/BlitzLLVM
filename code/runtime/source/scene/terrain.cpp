@@ -126,7 +126,7 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 		}
 	}
 	s->dirty = true;
-	blitzllvm::runtime::surface_changed(*s);
+	s->changed();
 }
 
 extern "C" {

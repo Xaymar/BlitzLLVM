@@ -197,10 +197,10 @@ namespace blitzllvm::runtime {
 			anim::make_bone_boxes(*sk, sk->palette.size ? sk->palette.size : sk->bone_boxes.size);
 			if (sk->palette.size) {
 				s.dirty = true;
-				track_pose(s, sk->pose_version, 0);
+				s.track_pose(sk->pose_version, 0);
 				s.pose_pending = true;
 				if (!anim::skin_draw_box(*sk, s.pose_box.data())) {
-					realize_pose(s);
+					s.realize_pose();
 				}
 			}
 			return;
@@ -226,7 +226,7 @@ namespace blitzllvm::runtime {
 			}
 		}
 		s.dirty = true;
-		surface_vertices_changed(s);
+		s.vertices_changed();
 	}
 
 	void blend_flush() {

@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::scene {
 		}
 		// Every command on a surface reads or changes its vertices as they are after the last pose.
 		surface* s = surface_table[static_cast<uint32_t>(handle) - 1];
-		realize_pose(*s);
+		s->realize_pose();
 		return s;
 	}
 
@@ -616,7 +616,7 @@ namespace blitzllvm::runtime::scene {
 		reset_movement(handle); // It starts where it is, not where the original was at the last UpdateWorld.
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
-			realize_pose(*original); // Its vertices are copied as they are after the last pose.
+			original->realize_pose(); // Its vertices are copied as they are after the last pose.
 			if (original->skin || md2_of(*from) || original->blend || is_anim_mesh(*from)) {
 				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
 				// shapes its weights, so they can not be shared. Neither can those of a mesh of CreateAnimMesh, which may become skinned later.

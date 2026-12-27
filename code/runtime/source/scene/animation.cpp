@@ -815,7 +815,7 @@ namespace blitzllvm::runtime::anim {
 					sk->palette[0] = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(float32_matrix4x4_t));
 					surf->dirty = true;
-					track_pose(*surf, sk->pose_version, n.handle);
+					surf->track_pose(sk->pose_version, n.handle);
 					if (skin_draw_box(*sk, surf->pose_box.data())) {
 						surf->pose_pending = true;
 					} else {

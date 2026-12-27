@@ -332,8 +332,8 @@ namespace blitzllvm::runtime::gfx {
 			return false;
 		}
 
-		const uint32_t geometry = blitzllvm::runtime::geometry_version(s);
-		const uint32_t version = blitzllvm::runtime::vertex_version(s);
+		const uint32_t geometry = s.geometry_version();
+		const uint32_t version = s.vertex_version();
 		gpu = static_cast<surface_gpu*>(s.gpu);
 		surface_pose* p = gpu ? gpu->pose : nullptr;
 		// Two poses of the same surface in one flush (it was drawn, animated and drawn again before the frame was sent): the block has room

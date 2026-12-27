@@ -161,7 +161,7 @@ namespace blitzllvm::runtime::gfx {
 		// Where the second set of texture coordinates is in the vertex buffer (after the vertices, at a cache line), 0 if the surface has none.
 		uint64_t second_offset = 0;
 		uint32_t used_by_flush = no_flush; // The flush that has draws waiting which use the buffers.
-		// What the surface was when the buffers were filled last: when only its vertices changed since (see surface_vertices_changed), the
+		// What the surface was when the buffers were filled last: when only its vertices changed since (see surface::vertices_changed), the
 		// indices in the buffer are still right and only the vertices are copied again.
 		uint32_t uploaded_geometry = 0;
 		uint32_t uploaded_vertex_version = 0;
