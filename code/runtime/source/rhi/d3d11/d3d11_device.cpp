@@ -3007,6 +3007,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			return true;
 		}
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		if (!fence->pending) {
+			return true; // Given back in the meantime (destroy_frame_sync), so its query is gone.
+		}
 		BOOL done = FALSE;
 		HRESULT result = dx.context->GetData(fence->query.Get(), &done, sizeof(done), 0);
 		if ((result == S_OK) && done) {
@@ -3103,7 +3106,11 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.fence = nullptr;
 		}
 		if (fence) {
-			fence->pending = false;
+			{
+				std::lock_guard<std::recursive_mutex> guard(context_lock);
+				fence->pending = false;
+				fence->query.Reset(); // It belongs to the device, and the next user of the fence can have another one (a lost device is made again).
+			}
 			std::lock_guard<std::mutex> guard(fence_lock);
 			spare_fences.push_back(fence);
 		}
