@@ -1222,6 +1222,9 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 			// Without it clang fuses a*b+c of the inline runtime C into one FMA on the CPUs that have it, so the result would depend on the CPU.
 			command.push_back("-ffp-contract=off");
 		}
+		// No loop of the inline runtime is assumed to end (docs/Source-Cleanup.md, rule 24): clang would otherwise mark the loops of C++ and
+		// C11 mustprogress and could delete one without side effects. The runtime library is built with the same flag.
+		command.push_back("-fno-finite-loops");
 		if (opt.optimization != "-O0") {
 			// O3 already vectorizes; unrolling loops of a known length is what it leaves to the heuristics at -Os/-Oz.
 			command.push_back("-funroll-loops");

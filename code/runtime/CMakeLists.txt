@@ -339,6 +339,14 @@ if(MSVC)
 else()
 	blitzrt_compile_options(PRIVATE -ffp-contract=off)
 endif()
+# A loop without side effects may still be meant to run until another thread changes something: C++ (and C11 for a condition that is
+# not a constant) lets the compiler assume every loop ends, and clang marks such loops mustprogress and may delete them. The runtime
+# makes no use of that assumption (docs/Source-Cleanup.md, rule 24); the inline runtime is compiled the same way by blitzcc.
+if(MSVC)
+	blitzrt_compile_options(PRIVATE /clang:-fno-finite-loops)
+else()
+	blitzrt_compile_options(PRIVATE -fno-finite-loops)
+endif()
 if(MSVC)
 	# No C++ runtime dependencies: the library is linked by clang into programs.
 	blitzrt_compile_options(PRIVATE /GR- /EHs-c-)
