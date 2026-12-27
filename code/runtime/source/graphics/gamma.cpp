@@ -18,7 +18,11 @@
 #include <algorithm>
 #include <array>
 #include <vector>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/float32_matrix4x4.hpp"
+#include "blitzllvm/types/float32_vector2.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
+#include "blitzllvm/types/float32_vector4.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/palette_search.hpp"

@@ -27,7 +27,7 @@
 
 #if defined(_WIN32)
 	#include <windows.h>
-	#include "blitzllvm/types/win32_owner.hpp"
+	#include "blitzllvm/types/owner_handle.hpp"
 #else
 	#include <fcntl.h>
 	#include <poll.h>
@@ -37,7 +37,7 @@
 	#include <sys/wait.h>
 	#include <time.h>
 	#include <unistd.h>
-	#include "blitzllvm/types/posix_owner.hpp"
+	#include "blitzllvm/types/owner_fd.hpp"
 
 	#if defined(__linux__)
 		#include <sys/prctl.h>

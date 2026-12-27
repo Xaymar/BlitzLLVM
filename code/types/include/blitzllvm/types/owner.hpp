@@ -16,10 +16,10 @@
 //   static handle empty();               the value that holds nothing
 //   static void free(handle);            frees a value that is not empty()
 // The runtime builds without exceptions, so an owner is made from what a C function returned and tests as false when
-// that failed. owner_file below holds a FILE*; blitzllvm/types/win32_owner.hpp has those of Windows.
+// that failed. Each owner type has a header of its own: owner_file.hpp, owner_handle.hpp, owner_file_handle.hpp,
+// owner_library.hpp (Windows) and owner_fd.hpp (POSIX).
 #pragma once
 
-#include <cstdio>
 #include <utility>
 
 namespace blitzllvm::types {
@@ -75,19 +75,4 @@ namespace blitzllvm::types {
 		private:
 		handle value_ = Traits::empty();
 	};
-
-	struct file_traits {
-		using handle = std::FILE*;
-
-		static handle empty() {
-			return nullptr;
-		}
-
-		static void free(handle file) {
-			std::fclose(file);
-		}
-	};
-
-	// A file opened with fopen (or bb_name_fopen), closed with fclose.
-	using owner_file = owner<file_traits>;
 } // namespace blitzllvm::types

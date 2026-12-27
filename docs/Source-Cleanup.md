@@ -281,7 +281,7 @@ Rules, numbered on from the naming rules:
     operators the code writes out by hand today. They replace `float[3]`, `vec3` and the loose triples. Their storage
     (12 or 16 bytes for `float32_vector3_t`, see the `entity` alignment
     work) is decided by the optimization work, and this rule takes whatever it decides. They live in `code/types`
-    (the header-only target `blitzllvm_types`, `#include "blitzllvm/types/vector.hpp"`), in `blitzllvm::types`, so that
+    (the header-only target `blitzllvm_types`, one header per type: `#include "blitzllvm/types/float32_vector3.hpp"`), in `blitzllvm::types`, so that
     every library can use them; `float64_vector3_t/4` are there for the doubles of the renderer. The runtime brings them
     into `blitzllvm::runtime` with using declarations (`scene/scene.hpp`). The C interfaces (`bp_vector3`,
     `bp_quaternion`, the `bb_` functions) keep their plain C structs and floats, and are converted where they are
@@ -306,7 +306,7 @@ Rules, numbered on from the naming rules:
     `&` or `ReleaseAndGetAddressOf()` of the creating call, or `Attach()`: assigning a raw pointer adds a reference
     and leaks the one of the creation. Files, handles and libraries use `blitzllvm::types::owner` (code/types,
     `blitzllvm/types/owner.hpp`): `owner_file` for a `FILE*`, `owner_handle`, `owner_file_handle` and `owner_library`
-    in `win32_owner.hpp`, `owner_fd` in `posix_owner.hpp`. The runtime builds without exceptions, so an owner is made
+    on Windows, `owner_fd` on POSIX, each in a header named after it. The runtime builds without exceptions, so an owner is made
     from what a C function returned and tests as false when that failed. Left by hand: the files that the inline
     runtime compiles with a program (no C++ library there), the streams of `files.cpp` (a C struct of the stream table),
     `bb_finish_write` (it reports whether closing worked), the jobs of tied programs (never closed, on purpose) and the

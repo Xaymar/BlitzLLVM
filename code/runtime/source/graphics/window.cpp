@@ -16,7 +16,7 @@
 #include <array>
 #include <atomic>
 #include <cinttypes>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "codecs/save.hpp"
 #include "core/cpu.hpp"
 #include "core/environment.hpp"
@@ -70,7 +70,11 @@ static void free_program_graphics() {
 
 #ifdef _WIN32
 	#include <windows.h>
-	#include "blitzllvm/types/win32_owner.hpp"
+	#include "blitzllvm/types/float32_matrix4x4.hpp"
+	#include "blitzllvm/types/float32_vector2.hpp"
+	#include "blitzllvm/types/float32_vector3.hpp"
+	#include "blitzllvm/types/float32_vector4.hpp"
+	#include "blitzllvm/types/owner_library.hpp"
 #endif
 
 // The original Blitz windows have square corners; Windows 11 rounds every top-level window unless asked not to.

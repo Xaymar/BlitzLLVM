@@ -21,14 +21,15 @@
 
 #if defined(_WIN32)
 	#include <windows.h>
-	#include "blitzllvm/types/win32_owner.hpp"
+	#include "blitzllvm/types/owner_file_handle.hpp"
+	#include "blitzllvm/types/owner_handle.hpp"
 #else
 	#include <errno.h>
 	#include <fcntl.h>
 	#include <sys/mman.h>
 	#include <sys/stat.h>
 	#include <unistd.h>
-	#include "blitzllvm/types/posix_owner.hpp"
+	#include "blitzllvm/types/owner_fd.hpp"
 #endif
 
 extern "C" {

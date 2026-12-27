@@ -31,7 +31,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/float32_matrix4x4.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "collision/internal.hpp"
 #include "core/environment.hpp"
 #include "core/profile.hpp"

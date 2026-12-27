@@ -25,7 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "audio/effects.hpp"
-#include "blitzllvm/types/vector.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "core/handle_check.hpp"

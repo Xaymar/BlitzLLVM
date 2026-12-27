@@ -24,8 +24,10 @@
 #include <string.h>
 #include <string>
 #include <vector>
-#include "blitzllvm/types/int_vector.hpp"
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/float32_vector2.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
+#include "blitzllvm/types/int32_vector2.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/mapped_file.hpp"
 #include "core/memory.hpp"
 #include "files/path.hpp"

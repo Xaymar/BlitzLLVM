@@ -19,14 +19,18 @@
 #include <bit>
 #include <string>
 #include <vector>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "system/names.hpp"
 
 #ifdef _WIN32
 	#include <windows.h>
-	#include "blitzllvm/types/win32_owner.hpp"
+	#include "blitzllvm/types/float32_matrix4x4.hpp"
+	#include "blitzllvm/types/float32_vector2.hpp"
+	#include "blitzllvm/types/float32_vector3.hpp"
+	#include "blitzllvm/types/float32_vector4.hpp"
+	#include "blitzllvm/types/owner_library.hpp"
 	#if __has_include(<dxgi1_6.h>)
 		#include <dxgi1_6.h>
 		#include <wrl/client.h>
