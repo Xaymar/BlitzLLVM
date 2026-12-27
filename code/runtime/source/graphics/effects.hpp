@@ -32,6 +32,8 @@ namespace blitzllvm::runtime::gfx {
 	/** Turns the picture that is shown into scRGB (HDR) for the swapchain. Expects an open command buffer and the picture in the transfer source layout, returns the image to present. */
 	gpu_image* apply_hdr(gpu_image& picture);
 	void destroy_hdr();
+	/** Graphics made another window on the same device: the system is told about the picture again. */
+	void hdr_window_changed();
 	/** Whether the HDR pass runs for BLITZLLVM_TEST_HDR even without an HDR swapchain, so that tests can read what it makes. */
 	bool hdr_test();
 	/** Writes the picture of the HDR pass to the file of BLITZLLVM_TEST_HDR, for tests. */

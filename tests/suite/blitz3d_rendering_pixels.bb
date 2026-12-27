@@ -2695,6 +2695,7 @@ Function Test_preload_shader_pixels:Void()
 	Local folder:String = temp + "blitzllvm_preload_shader_" + MilliSecs() + "/"
 	ShaderCacheFolder folder
 
+	EndGraphics ; A Graphics3D that keeps the device has compiled everything already, and writes nothing to the folder.
 	Graphics3D 64, 64, 0, 2
 	SetBuffer BackBuffer()
 	Local writes:Int32 = (SystemProperty("renderer") <> "opengl")

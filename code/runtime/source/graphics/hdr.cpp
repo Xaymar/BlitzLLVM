@@ -443,6 +443,10 @@ namespace blitzllvm::runtime::gfx {
 		rename(temporary.data(), test_path());
 	}
 
+	void hdr_window_changed() {
+		meta_dirty = true;
+	}
+
 	void destroy_hdr() {
 		destroy_image(scrgb);
 		if (dump_buffer) {
