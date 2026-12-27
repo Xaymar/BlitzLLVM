@@ -24,8 +24,6 @@
 #include "system/names.hpp"
 
 #ifdef _WIN32
-	#define WIN32_LEAN_AND_MEAN
-	#define NOMINMAX
 	#include <windows.h>
 	#if __has_include(<dxgi1_6.h>)
 		#include <dxgi1_6.h>

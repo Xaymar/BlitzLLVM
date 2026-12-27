@@ -92,6 +92,23 @@ set(PROJECT_AUTHORS "Xaymar <info@xaymar.com>") # ToDo: Generate from AUTHORS
 set(PROJECT_COPYRIGHT "All Rights Reserved. See LICENSE file for more information") # ToDo: Generate from LICENSE
 set(PROJECT_TRADEMARKS "")
 
+# The defines that the system headers need, set here and never in a source file (docs/Source-Cleanup.md, rule 16). blitzcc passes the same
+# ones when it compiles the inline runtime with a program (code/compiler/source/main.cpp), and the runtime's LTO manifest takes them from the
+# compile commands.
+function(blitz_platform_definitions TARGET)
+	if(WIN32)
+		target_compile_definitions(${TARGET} PRIVATE
+			# windows.h: no min and max macros, no IN and OUT macros, and without the parts that are rarely used (winsock 1, the dialogs,
+			# the shell); a file that needs one of those includes its header itself.
+			NOMINMAX
+			NOINOUT
+			WIN32_LEAN_AND_MEAN
+			# BlitzLLVM needs Windows 10, so the headers declare everything up to it (PrefetchVirtualMemory, for one).
+			_WIN32_WINNT=0x0A00
+		)
+	endif()
+endfunction()
+
 function(init_project TARGET)
 	set_target_properties(${TARGET} PROPERTIES
 		# Always generate position independent code.
@@ -115,15 +132,7 @@ function(init_project TARGET)
 		__STDC_WANT_LIB_EXT1__=1
 	)
 
-	if(WIN32)
-		target_compile_definitions(${TARGET} PRIVATE
-			# windows.h
-			#- Disable MIN/MAX macro as this breaks a lot of code.
-			NOMINMAX
-			#- Disable IN/OUT macro as this breaks a lot of code.
-			NOINOUT
-		)
-	endif()
+	blitz_platform_definitions(${TARGET})
 
 	if(WIN32 AND NOT MSVC AND NOT MINGW) # clang (GNU-style driver) targeting the MSVC ABI
 		target_compile_definitions(${TARGET} PRIVATE

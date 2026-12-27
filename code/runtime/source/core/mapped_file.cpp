@@ -20,10 +20,6 @@
 #include "system/names.hpp"
 
 #if defined(_WIN32)
-	#if !defined(_WIN32_WINNT) || (_WIN32_WINNT < 0x0602)
-		#undef _WIN32_WINNT
-		#define _WIN32_WINNT 0x0A00 // PrefetchVirtualMemory is Windows 8 and later; BlitzLLVM needs Windows 10.
-	#endif
 	#include <windows.h>
 #else
 	#include <errno.h>

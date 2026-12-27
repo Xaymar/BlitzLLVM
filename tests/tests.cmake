@@ -698,3 +698,12 @@ if(_KNOWN_FAILURES)
 		endif()
 	endforeach()
 endif()
+
+# The test programs compile sources of the runtime and the tools themselves, so they get the same platform defines (rule 16).
+get_property(_TEST_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_TARGET IN LISTS _TEST_TARGETS)
+	get_target_property(_TYPE ${_TARGET} TYPE)
+	if(_TYPE MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
+		blitz_platform_definitions(${_TARGET})
+	endif()
+endforeach()
