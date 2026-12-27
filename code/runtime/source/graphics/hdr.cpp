@@ -21,6 +21,7 @@
 #include <vector>
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
+#include "system/names.hpp"
 
 #ifdef _WIN32
 	#define WIN32_LEAN_AND_MEAN
@@ -321,7 +322,7 @@ namespace blitzllvm::runtime::gfx {
 				debug_path = std::string(base) + "autohdr_debug.txt";
 			}
 			fprintf(stderr, "AutoHDR: this line is also in %s\n", debug_path.c_str());
-			if (FILE* file = fopen(debug_path.c_str(), "ab")) {
+			if (FILE* file = bb_name_fopen(debug_path.c_str(), "ab")) {
 				fputs(line.data(), file);
 				fclose(file);
 			}
