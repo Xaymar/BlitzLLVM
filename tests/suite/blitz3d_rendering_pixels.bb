@@ -2734,7 +2734,39 @@ Function Test_preload_shader_pixels:Void()
 	Flip
 
 	EndGraphics
+
+	; AntiAlias smooths the edges the same whether or not PreloadShader made what it needs (its lookup textures were empty then).
+	Local plainEdges:Int32 = SmoothedPixels(False)
+	Local preloadedEdges:Int32 = SmoothedPixels(True)
+	CheckTrue "AntiAlias smooths the edges of a square", plainEdges > 20
+	Check "AntiAlias smooths as many pixels after PreloadShader", preloadedEdges, plainEdges, 0
 	Clear folder
+End Function
+
+; The pixels of a tilted white square on black that AntiAlias made gray.
+Function SmoothedPixels:Int32(preload:Int32)
+	Graphics3D 64, 64, 0, 2
+	SetBuffer BackBuffer()
+	If preload Then PreloadShader 0, 1
+	AntiAlias 1
+	Local camera:CameraEntity = CreateCamera()
+	CameraClsColor camera, 0, 0, 0
+	Local cube:MeshEntity = CreateCube()
+	EntityFX cube, 1
+	PositionEntity cube, 0, 0, 4
+	RotateEntity cube, 0, 0, 20
+	RenderWorld
+	Local count:Int32 = 0
+	Local x:Int32, y:Int32
+	For y = 0 To 63
+		For x = 0 To 63
+			Local blue:Int32 = ReadPixel(x, y, BackBuffer()) And 255
+			If blue > 0 And blue < 255 Then count = count + 1
+		Next
+	Next
+	AntiAlias 0
+	EndGraphics
+	Return count
 End Function
 
 ; --- render_camera_pixels ---
