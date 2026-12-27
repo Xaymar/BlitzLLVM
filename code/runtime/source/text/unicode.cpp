@@ -6,6 +6,7 @@
 // text/cp1252.hpp declares is used by the rest of the runtime.
 
 #define UTF8PROC_STATIC
+#include "blitzllvm.h"
 #include "text/cp1252.hpp"
 #include "utf8proc.h"
 
