@@ -16,6 +16,7 @@
 
 #include <array>
 #include <mutex>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/load_pool.hpp"
 #include "core/mapped_file.hpp"
