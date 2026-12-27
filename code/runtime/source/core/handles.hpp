@@ -8,6 +8,7 @@
 // then bb_handle_unheld gives its memory back. An object that was never freed is never given back by losing its holders.
 #pragma once
 #include <stdint.h>
+#include "blitzllvm.h"
 
 extern "C" {
 
@@ -26,14 +27,6 @@ extern "C" {
 
 	// A variable, field, array element or parameter starts or stops holding the object (the compiler emits the same inline).
 	void bb_handle_hold(bb_handle_header* handle);
-	void bb_handle_drop(bb_handle_header* handle);
-	void bb_handle_drop_array(bb_handle_header** elements, int64_t count);
-
-	// What a function that gives back a handle gives back: Null for one that was freed, whose memory its locals may be about to free.
-	bb_handle_header* bb_handle_alive(bb_handle_header* handle);
-
-	// The generated code let go of the last holder of a freed object.
-	void bb_handle_unheld(bb_handle_header* handle);
 
 	// The object that a command was given, or a runtime error if it is Null or was freed. `what` is the command, such as "LockBuffer".
 	__attribute__((cold, noreturn)) void bb_handle_fail(const bb_handle_header* handle, const char* what, const char* kind);

@@ -36,13 +36,13 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "blitzllvm.h"
 
 extern "C" {
 
 	void* bb_malloc(size_t size);
 	void* bb_calloc(size_t count, size_t size);
 	void* bb_realloc(void* ptr, size_t size);
-	void bb_free(void* ptr);
 	void* bb_aligned_alloc(size_t alignment, size_t size); // A power of two; up to 64 from the classes, beyond from the system.
 	void* bb_aligned_realloc(void* ptr, size_t alignment, size_t size); // For blocks of bb_aligned_alloc with the same alignment.
 	void bb_aligned_free(void* ptr); // The same as bb_free.

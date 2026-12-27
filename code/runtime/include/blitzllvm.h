@@ -56,9 +56,11 @@ extern "C" {
 	int32_t bb_write_bank_bytes(int32_t bank, int32_t file, int32_t offset, int32_t count);
 	int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format);
 	int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t count, int32_t format);
+	// What a function that gives back a handle gives back: Null for one that was freed, whose memory its locals may be about to free.
 	bb_handle_header* bb_handle_alive(bb_handle_header* handle);
 	void bb_handle_drop(bb_handle_header* handle);
 	void bb_handle_drop_array(bb_handle_header** elements, int64_t count);
+	// The generated code let go of the last holder of a freed object.
 	void bb_handle_unheld(bb_handle_header* handle);
 	void bb_free(void* ptr);
 	void bb_check_index(int32_t index, int32_t count);
