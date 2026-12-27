@@ -19,7 +19,8 @@
 // (blitzcc copies them there when the program plays movies), and in the places the system looks in after that (not on Windows, where they are
 // only opened by their path next to the program, with a search that leaves out the current directory and PATH).
 #include <string>
-#include "movie/internal.hpp"
+#include "graphics/pictures.hpp"
+#include "movie/movie.hpp"
 
 namespace blitzllvm::runtime::movie {
 

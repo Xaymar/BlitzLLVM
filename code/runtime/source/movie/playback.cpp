@@ -19,8 +19,9 @@
 #include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "files/path.hpp"
+#include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
-#include "movie/internal.hpp"
+#include "movie/movie.hpp"
 
 namespace blitzllvm::runtime::movie {
 

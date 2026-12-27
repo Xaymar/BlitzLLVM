@@ -10,34 +10,19 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// What the files of movie/ share: the functions of FFmpeg and libopus, which are loaded when the first movie is opened
-// (movie/loader.cpp), and a movie with its decoders, its sound stream and its pictures. A movie decodes its file
-// (movie/decoder.cpp), turns the pictures into RGBA (movie/frames.cpp) and feeds its sound to a channel of the mixer
-// (movie/soundtrack.cpp); the commands of the program are in movie/playback.cpp.
+// A movie: its decoders, its sound stream and its pictures. A movie decodes its file (movie/decoder.cpp), turns the
+// pictures into RGBA (movie/frames.cpp) and feeds its sound to a channel of the mixer (movie/soundtrack.cpp); the
+// commands of the program are in movie/playback.cpp.
 #pragma once
 
 #include <SDL3/SDL.h>
 #include <array>
-#include <cstring>
+#include <cstdint>
 #include <deque>
-#include <string>
 #include <vector>
-
-extern "C" {
-#include <libavcodec/avcodec.h>
-#include <libavformat/avformat.h>
-#include <libavutil/channel_layout.h>
-#include <libavutil/imgutils.h>
-#include <libavutil/log.h>
-#include <libavutil/samplefmt.h>
-#include <libswscale/swscale.h>
-}
-
-#include <opus_multistream.h>
-#include "core/handle_check.hpp"
-#include "files/path.hpp"
-#include "graphics/internal.hpp"
-#include "graphics/offscreen_hold.hpp"
+#include "movie/ffmpeg.hpp"
+#include "movie/opus_api.hpp"
+#include "movie/picture.hpp"
 
 // The sound of a movie plays on a channel of the mixer (audio/sound.cpp), so that it goes through the buses and can come from an entity.
 extern "C" {
@@ -50,31 +35,6 @@ extern "C" {
 }
 
 namespace blitzllvm::runtime::movie {
-	// The functions of FFmpeg that are used. Each is a pointer that is filled in when the libraries are loaded.
-#define BB_FFMPEG_FUNCTIONS(X) X(avutil, av_log_set_level) X(avutil, av_frame_alloc) X(avutil, av_frame_free) X(avutil, av_frame_unref) X(avutil, av_rescale_q) X(avutil, av_channel_layout_channel_from_index) X(avutil, av_sample_fmt_is_planar) X(swscale, sws_getCachedContext) X(swscale, sws_scale) X(swscale, sws_freeContext) X(avcodec, avcodec_find_decoder) X(avcodec, avcodec_alloc_context3) X(avcodec, avcodec_free_context) X(avcodec, avcodec_parameters_to_context) X(avcodec, avcodec_open2) X(avcodec, avcodec_send_packet) X(avcodec, avcodec_receive_frame) X(avcodec, av_packet_alloc) X(avcodec, av_packet_free) X(avcodec, av_packet_unref) X(avcodec, avcodec_flush_buffers) X(avformat, avformat_open_input) X(avformat, avformat_close_input) X(avformat, avformat_find_stream_info) X(avformat, av_read_frame) X(avformat, av_seek_frame)
-
-	struct ffmpeg {
-#define X(library, name) decltype(&::name) name = nullptr;
-		BB_FFMPEG_FUNCTIONS(X)
-#undef X
-	};
-
-	extern ffmpeg ff;
-
-	// libopus is a shared library too (the one that SDL_mixer's opusfile uses for .opus files), loaded when a movie has Opus sound.
-	struct opus_api {
-		decltype(&::opus_multistream_decoder_create) create = nullptr;
-		decltype(&::opus_multistream_decoder_destroy) destroy = nullptr;
-		decltype(&::opus_multistream_decode_float) decode_float = nullptr;
-		decltype(&::opus_multistream_decoder_ctl) ctl = nullptr;
-	};
-
-	extern opus_api opus_fn;
-
-	// Load the libraries the first time they are wanted; false when they are not there.
-	bool load_ffmpeg();
-	bool load_opus();
-
 	// The bytes of one sample of a format. SDL_AUDIO_BYTESIZE mixes an int with an unsigned mask, which -Wsign-conversion reports.
 	inline size_t sample_bytes(SDL_AudioFormat format) {
 		return static_cast<size_t>(static_cast<Uint16>(format) & static_cast<Uint16>(SDL_AUDIO_MASK_BITSIZE)) / 8;
@@ -84,11 +44,6 @@ namespace blitzllvm::runtime::movie {
 	constexpr double audio_ahead = 0.6; // How many seconds of sound are queued in front of the clock.
 	constexpr size_t frames_ahead = 12; // How many pictures are decoded in front of the clock normally.
 	constexpr size_t pictures_bytes = 96u << 20; // How many bytes of pictures are kept when the sound is behind them (the file puts it later than the pictures).
-
-	struct picture {
-		double time;
-		std::vector<uint8_t> rgba;
-	};
 
 	struct movie {
 		bool used = false;

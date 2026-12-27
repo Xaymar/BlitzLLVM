@@ -14,7 +14,8 @@
 // movie started (or was resumed). Seeking puts the decoders at a position; update() shows the newest picture whose time has come.
 // Everything is decoded on the thread of the program, when DrawMovie, MoviePlaying or Delay is called.
 #include <utility>
-#include "movie/internal.hpp"
+#include "graphics/internal.hpp"
+#include "movie/movie.hpp"
 
 namespace blitzllvm::runtime::movie {
 

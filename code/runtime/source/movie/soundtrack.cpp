@@ -14,7 +14,7 @@
 // mixer (audio/sound.cpp) a bit ahead of the clock of the movie.
 #include <array>
 #include <cstring>
-#include "movie/internal.hpp"
+#include "movie/movie.hpp"
 
 namespace blitzllvm::runtime::movie {
 
