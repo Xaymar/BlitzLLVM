@@ -16,15 +16,18 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <errno.h>
+#include <memory>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 #include <vector>
 #include "core/memory.hpp"
 
 #if defined(_WIN32)
 	#include <windows.h>
+	#include "blitzllvm/types/win32_owner.hpp"
 #else
 	#include <fcntl.h>
 	#include <poll.h>
@@ -34,6 +37,7 @@
 	#include <sys/wait.h>
 	#include <time.h>
 	#include <unistd.h>
+	#include "blitzllvm/types/posix_owner.hpp"
 
 	#if defined(__linux__)
 		#include <sys/prctl.h>
@@ -179,9 +183,9 @@ extern "C" {
 	namespace blitzllvm::runtime::system::host {
 		struct pipe_end {
 #if defined(_WIN32)
-			HANDLE system = nullptr;
+			blitzllvm::types::owner_handle system;
 #else
-			int32_t system = -1;
+			blitzllvm::types::owner_fd system;
 #endif
 			bool done = false;
 			int32_t refs = 1;
@@ -189,13 +193,13 @@ extern "C" {
 
 		static pipe_end* pipe_end_new(
 #if defined(_WIN32)
-			HANDLE system
+			blitzllvm::types::owner_handle system
 #else
-			int32_t system
+			blitzllvm::types::owner_fd system
 #endif
 		) {
 			pipe_end* end = new pipe_end();
-			end->system = system;
+			end->system = std::move(system);
 			return end;
 		}
 
@@ -203,12 +207,7 @@ extern "C" {
 			if (!end || (--end->refs > 0)) {
 				return;
 			}
-#if defined(_WIN32)
-			CloseHandle(end->system);
-#else
-			close(end->system);
-#endif
-			delete end;
+			delete end; // Closes its end of the pipe.
 		}
 
 		struct process_pipes {
@@ -216,7 +215,7 @@ extern "C" {
 			pipe_end* out = nullptr; // The program's standard input.
 			pipe_end* errors = nullptr; // The program's standard error, only with BB_PROCESS_ERRORS.
 #if defined(_WIN32)
-			HANDLE process = nullptr; // Kept until the stream is closed, so that the program can be asked about and ended.
+			blitzllvm::types::owner_handle process; // Kept until the stream is closed, so that the program can be asked about and ended.
 #else
 			pid_t pid = -1; // The program itself: the shell runs it with exec where it can (see shell_line).
 			bool ended = false; // Waited for, so the exit code is known and the pid is free again.
@@ -227,7 +226,7 @@ extern "C" {
 #if defined(_WIN32)
 		static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
 			DWORD got = 0;
-			if (end->done || !ReadFile(end->system, data, static_cast<DWORD>(size), &got, nullptr)) {
+			if (end->done || !ReadFile(end->system.get(), data, static_cast<DWORD>(size), &got, nullptr)) {
 				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
 			}
 			return got;
@@ -235,7 +234,7 @@ extern "C" {
 
 		static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
 			DWORD sent = 0;
-			if (end->done || !WriteFile(end->system, data, static_cast<DWORD>(size), &sent, nullptr)) {
+			if (end->done || !WriteFile(end->system.get(), data, static_cast<DWORD>(size), &sent, nullptr)) {
 				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
 			}
 			return sent;
@@ -246,7 +245,7 @@ extern "C" {
 			if (end->done) {
 				return 0;
 			}
-			if (!PeekNamedPipe(end->system, nullptr, 0, nullptr, &waiting, nullptr)) {
+			if (!PeekNamedPipe(end->system.get(), nullptr, 0, nullptr, &waiting, nullptr)) {
 				end->done = true;
 				return 0;
 			}
@@ -262,7 +261,7 @@ extern "C" {
 		// pipe on Windows and the originals, so a game loop that reads what ReadAvail says is there never waits.
 		static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
 			while (!end->done && (size > 0)) {
-				ssize_t count = read(end->system, data, size);
+				ssize_t count = read(end->system.get(), data, size);
 				if (count < 0 && errno == EINTR) {
 					continue;
 				}
@@ -278,7 +277,7 @@ extern "C" {
 		static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
 			size_t sent = 0;
 			while (sent < size) {
-				ssize_t count = write(end->system, static_cast<const char*>(data) + sent, size - sent);
+				ssize_t count = write(end->system.get(), static_cast<const char*>(data) + sent, size - sent);
 				if (count < 0 && errno == EINTR) {
 					continue;
 				}
@@ -292,7 +291,7 @@ extern "C" {
 
 		static int32_t pipe_end_available(pipe_end* end) {
 			int32_t waiting = 0;
-			if (end->done || (ioctl(end->system, FIONREAD, &waiting) < 0)) {
+			if (end->done || (ioctl(end->system.get(), FIONREAD, &waiting) < 0)) {
 				return 0;
 			}
 			return waiting;
@@ -307,11 +306,11 @@ extern "C" {
 			if (pipe_end_available(end) > 0) {
 				return 0;
 			}
-			pollfd fd = {end->system, POLLIN, 0};
+			pollfd fd = {end->system.get(), POLLIN, 0};
 			if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR))) {
 				// Readable with nothing in it is the end of the file.
 				int32_t waiting = 0;
-				if ((ioctl(end->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
+				if ((ioctl(end->system.get(), FIONREAD, &waiting) < 0) || (waiting == 0)) {
 					end->done = true;
 				}
 			}
@@ -381,13 +380,23 @@ extern "C" {
 			pipe_end_release(pipes->in);
 			pipe_end_release(pipes->out);
 			pipe_end_release(pipes->errors);
-			CloseHandle(pipes->process);
-			delete pipes;
+			delete pipes; // Closes the handle of the program.
 		}
 #else
 		// Programs whose stream was closed while they still ran. They are waited for later, without waiting, so that none of
 		// them stays behind as a zombie until this program ends.
 		static std::vector<pid_t> process_orphans;
+
+		// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
+		static bool make_pipe(blitzllvm::types::owner_fd& read, blitzllvm::types::owner_fd& write) {
+			std::array<int32_t, 2> ends;
+			if (pipe(ends.data()) < 0) {
+				return false;
+			}
+			read.reset(ends[0]);
+			write.reset(ends[1]);
+			return true;
+		}
 
 		static void process_reap_orphans() {
 			for (size_t i = 0; i < process_orphans.size();) {
@@ -537,6 +546,18 @@ extern "C" {
 		// The jobs of tied programs. A job ends its programs when its last handle is closed, which the system does when this
 		// program ends, so the handles are never closed here (closing the stream must not end the program).
 		static std::vector<HANDLE> process_jobs;
+
+		// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
+		static bool make_pipe(blitzllvm::types::owner_handle& read, blitzllvm::types::owner_handle& write, SECURITY_ATTRIBUTES* security) {
+			HANDLE read_end = nullptr;
+			HANDLE write_end = nullptr;
+			if (!CreatePipe(&read_end, &write_end, security, 0)) {
+				return false;
+			}
+			read.reset(read_end);
+			write.reset(write_end);
+			return true;
+		}
 	} // namespace blitzllvm::runtime::system::host
 #elif defined(__APPLE__)
 	namespace blitzllvm::runtime::system::host {
@@ -597,123 +618,89 @@ extern "C" {
 		} converted{bb_program_to_system(text, strlen(text))};
 
 		const char* command = converted.value;
-		process_pipes* pipes = new process_pipes();
+		std::unique_ptr<process_pipes> pipes(new process_pipes());
 #if defined(_WIN32)
 		SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
-		HANDLE our_in = nullptr;
-		HANDLE program_out = nullptr;
-		HANDLE program_in = nullptr;
-		HANDLE our_out = nullptr;
-		if (!CreatePipe(&our_in, &program_out, &security, 0)) {
-			delete pipes;
-			return 0;
-		}
-		if (!CreatePipe(&program_in, &our_out, &security, 0)) {
-			CloseHandle(our_in);
-			CloseHandle(program_out);
-			delete pipes;
+		blitzllvm::types::owner_handle our_in;
+		blitzllvm::types::owner_handle program_out;
+		blitzllvm::types::owner_handle program_in;
+		blitzllvm::types::owner_handle our_out;
+		if (!make_pipe(our_in, program_out, &security) || !make_pipe(program_in, our_out, &security)) {
 			return 0;
 		}
 		bool separate = (flags & process_separate_errors) != 0;
-		HANDLE our_errors = nullptr;
-		HANDLE program_errors = nullptr;
-		if (separate && !CreatePipe(&our_errors, &program_errors, &security, 0)) {
-			CloseHandle(our_in);
-			CloseHandle(program_out);
-			CloseHandle(program_in);
-			CloseHandle(our_out);
-			delete pipes;
+		blitzllvm::types::owner_handle our_errors;
+		blitzllvm::types::owner_handle program_errors;
+		if (separate && !make_pipe(our_errors, program_errors, &security)) {
 			return 0;
 		}
 		// The ends that stay here are not for the program.
-		SetHandleInformation(our_in, HANDLE_FLAG_INHERIT, 0);
-		SetHandleInformation(our_out, HANDLE_FLAG_INHERIT, 0);
+		SetHandleInformation(our_in.get(), HANDLE_FLAG_INHERIT, 0);
+		SetHandleInformation(our_out.get(), HANDLE_FLAG_INHERIT, 0);
 		if (separate) {
-			SetHandleInformation(our_errors, HANDLE_FLAG_INHERIT, 0);
+			SetHandleInformation(our_errors.get(), HANDLE_FLAG_INHERIT, 0);
 		}
 		wchar_t* line = bb_name_to_wide(command); // The W function, so every character of the command works.
 		STARTUPINFOW startup = {sizeof(startup)};
 		startup.dwFlags = STARTF_USESTDHANDLES;
-		startup.hStdInput = program_in;
-		startup.hStdOutput = program_out;
-		startup.hStdError = separate ? program_errors : program_out;
-		PROCESS_INFORMATION process = {};
+		startup.hStdInput = program_in.get();
+		startup.hStdOutput = program_out.get();
+		startup.hStdError = separate ? program_errors.get() : program_out.get();
+		PROCESS_INFORMATION started_process = {};
 		// A tied program starts suspended and is put into a job of its own before it runs, so that the programs it starts are
 		// in the job too.
 		bool tied = (flags & process_tied) != 0;
 		DWORD how = DETACHED_PROCESS | (tied ? CREATE_SUSPENDED : 0);
-		BOOL started = line && CreateProcessW(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &process);
+		BOOL started = line && CreateProcessW(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &started_process);
 		bb_free(line);
-		CloseHandle(program_in);
-		CloseHandle(program_out);
-		if (separate) {
-			CloseHandle(program_errors);
+		// The ends of the program are its own now.
+		program_in.reset();
+		program_out.reset();
+		program_errors.reset();
+		if (!started) {
+			return 0;
 		}
-		if (started && tied) {
-			HANDLE job = CreateJobObjectA(nullptr, nullptr);
+		blitzllvm::types::owner_handle process(started_process.hProcess);
+		blitzllvm::types::owner_handle thread(started_process.hThread);
+		if (tied) {
+			blitzllvm::types::owner_handle job(CreateJobObjectA(nullptr, nullptr));
 			JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
 			info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-			if (job && SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info)) && AssignProcessToJobObject(job, process.hProcess)) {
-				process_jobs.push_back(job);
-				ResumeThread(process.hThread);
-			} else {
+			if (!job || !SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &info, sizeof(info)) || !AssignProcessToJobObject(job.get(), process.get())) {
 				// A program that can't be tied is not started at all, as it would outlive this one.
-				if (job) {
-					CloseHandle(job);
-				}
-				TerminateProcess(process.hProcess, 1);
-				CloseHandle(process.hThread);
-				CloseHandle(process.hProcess);
-				started = FALSE;
+				TerminateProcess(process.get(), 1);
+				return 0;
 			}
+			process_jobs.push_back(job.release());
+			ResumeThread(thread.get());
 		}
-		if (!started) {
-			CloseHandle(our_in);
-			CloseHandle(our_out);
-			if (separate) {
-				CloseHandle(our_errors);
-			}
-			delete pipes;
-			return 0;
-		}
-		CloseHandle(process.hThread);
-		pipes->errors = separate ? pipe_end_new(our_errors) : nullptr;
-		pipes->in = pipe_end_new(our_in);
-		pipes->out = pipe_end_new(our_out);
-		pipes->process = process.hProcess;
+		pipes->errors = separate ? pipe_end_new(std::move(our_errors)) : nullptr;
+		pipes->in = pipe_end_new(std::move(our_in));
+		pipes->out = pipe_end_new(std::move(our_out));
+		pipes->process = std::move(process);
 #else
 		if (!command_exists(command)) {
-			delete pipes;
 			return 0;
 		}
-		std::array<int32_t, 2> to_program;
-		std::array<int32_t, 2> from_program;
-		if (pipe(to_program.data()) < 0) {
-			delete pipes;
-			return 0;
-		}
-		if (pipe(from_program.data()) < 0) {
-			close(to_program[0]);
-			close(to_program[1]);
-			delete pipes;
+		blitzllvm::types::owner_fd program_in;
+		blitzllvm::types::owner_fd our_out;
+		blitzllvm::types::owner_fd our_in;
+		blitzllvm::types::owner_fd program_out;
+		if (!make_pipe(program_in, our_out) || !make_pipe(our_in, program_out)) {
 			return 0;
 		}
 		bool separate = (flags & process_separate_errors) != 0;
-		std::array<int32_t, 2> errors_from_program = {-1, -1};
-		if (separate && (pipe(errors_from_program.data()) < 0)) {
-			close(to_program[0]);
-			close(to_program[1]);
-			close(from_program[0]);
-			close(from_program[1]);
-			delete pipes;
+		blitzllvm::types::owner_fd our_errors;
+		blitzllvm::types::owner_fd program_errors;
+		if (separate && !make_pipe(our_errors, program_errors)) {
 			return 0;
 		}
 		// Writing to a program that is gone is a short write, and not the end of this one.
 		signal(SIGPIPE, SIG_IGN);
-		fcntl(to_program[1], F_SETFD, FD_CLOEXEC);
-		fcntl(from_program[0], F_SETFD, FD_CLOEXEC);
+		fcntl(our_out.get(), F_SETFD, FD_CLOEXEC);
+		fcntl(our_in.get(), F_SETFD, FD_CLOEXEC);
 		if (separate) {
-			fcntl(errors_from_program[0], F_SETFD, FD_CLOEXEC);
+			fcntl(our_errors.get(), F_SETFD, FD_CLOEXEC);
 		}
 		process_reap_orphans();
 		// One fork, so that the program is a child of this one: it can be asked whether it still runs, waited for and ended.
@@ -740,25 +727,17 @@ extern "C" {
 		pid_t child = fork();
 		if (child < 0) {
 			bb_free(line);
-			close(to_program[0]);
-			close(to_program[1]);
-			close(from_program[0]);
-			close(from_program[1]);
-			if (separate) {
-				close(errors_from_program[0]);
-				close(errors_from_program[1]);
-			}
-			delete pipes;
 			return 0;
 		}
 		if (child == 0) {
-			dup2(to_program[0], 0);
-			dup2(from_program[1], 1);
-			dup2(separate ? errors_from_program[1] : from_program[1], 2);
-			close(to_program[0]);
-			close(from_program[1]);
+			// The child ends with _exit or exec, so no owner closes anything here.
+			dup2(program_in.get(), 0);
+			dup2(program_out.get(), 1);
+			dup2(separate ? program_errors.get() : program_out.get(), 2);
+			close(program_in.get());
+			close(program_out.get());
 			if (separate) {
-				close(errors_from_program[1]);
+				close(program_errors.get());
 			}
 			signal(SIGPIPE, SIG_DFL); // As programs expect it, and not as this one has it.
 	#if defined(__linux__)
@@ -782,20 +761,21 @@ extern "C" {
 			_exit(127);
 		}
 		bb_free(line);
-		close(to_program[0]);
-		close(from_program[1]);
+		// The ends of the program are its own now.
+		program_in.reset();
+		program_out.reset();
+		program_errors.reset();
 		if (separate) {
-			close(errors_from_program[1]);
-			pipes->errors = pipe_end_new(errors_from_program[0]);
+			pipes->errors = pipe_end_new(std::move(our_errors));
 		}
-		pipes->in = pipe_end_new(from_program[0]);
-		pipes->out = pipe_end_new(to_program[1]);
+		pipes->in = pipe_end_new(std::move(our_in));
+		pipes->out = pipe_end_new(std::move(our_out));
 		pipes->pid = child;
 #endif
 		bb_stream stream;
 		memset(&stream, 0, sizeof(stream));
 		stream.kind = BB_STREAM_NET;
-		stream.user = pipes;
+		stream.user = pipes.release(); // process_close deletes it.
 		stream.read = process_read;
 		stream.write = process_write;
 		stream.available = process_available;
@@ -818,7 +798,7 @@ extern "C" {
 
 #if defined(_WIN32)
 		static bool process_ended(process_pipes* pipes) {
-			return WaitForSingleObject(pipes->process, 0) == WAIT_OBJECT_0;
+			return WaitForSingleObject(pipes->process.get(), 0) == WAIT_OBJECT_0;
 		}
 #endif
 	} // namespace blitzllvm::runtime::system::host
@@ -895,7 +875,7 @@ extern "C" {
 		process_pipes* pipes = process_of(process, "ProcessExitCode");
 #if defined(_WIN32)
 		DWORD code = 0;
-		if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process, &code)) {
+		if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process.get(), &code)) {
 			return -1;
 		}
 		return static_cast<int32_t>(code);
@@ -911,7 +891,7 @@ extern "C" {
 		process_pipes* pipes = process_of(process, "KillProcess");
 #if defined(_WIN32)
 		if (!process_ended(pipes)) {
-			TerminateProcess(pipes->process, force ? 137 : 143);
+			TerminateProcess(pipes->process.get(), force ? 137 : 143);
 		}
 #else
 		// Until it is waited for, the pid stays the program's even when it has ended, so the signal can't hit another.
@@ -926,7 +906,7 @@ extern "C" {
 	int32_t bb_wait_process(int32_t process, int32_t timeout) {
 		process_pipes* pipes = process_of(process, "WaitProcess");
 #if defined(_WIN32)
-		return WaitForSingleObject(pipes->process, timeout < 0 ? INFINITE : static_cast<DWORD>(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
+		return WaitForSingleObject(pipes->process.get(), timeout < 0 ? INFINITE : static_cast<DWORD>(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
 #else
 		if (timeout < 0) {
 			return process_reap(pipes, true) ? 1 : 0;
@@ -952,7 +932,7 @@ extern "C" {
 	int32_t bb_process_id(int32_t process) {
 		process_pipes* pipes = process_of(process, "ProcessID");
 #if defined(_WIN32)
-		return static_cast<int32_t>(GetProcessId(pipes->process));
+		return static_cast<int32_t>(GetProcessId(pipes->process.get()));
 #else
 		return static_cast<int32_t>(pipes->pid);
 #endif
