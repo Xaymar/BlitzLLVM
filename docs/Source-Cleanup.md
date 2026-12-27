@@ -607,6 +607,24 @@ format PR), one declaration per line, `blitzllvm::` namespaces, fixed-width inte
 defines; then the shared vector and matrix types, owner types and `ComPtr`, and member functions. A mechanical change
 across all areas is one PR with one commit per area; a change that rewrites how code works goes area by area.
 
+### Open work
+
+What is left, counted on root on 27 December 2026. Items are crossed off here when their PR merges.
+
+1. **Rule 24, from phase 1:** the sanitizer job (ASan and UBSan, Linux, the test suite) and `-fno-finite-loops` for
+   the runtime and the inline runtime. Neither exists yet. It comes before the larger refactors below, so that they run
+   under it.
+2. **Rule 22:** paths are still `char const*` inside the runtime (about 120 path parameters, one use of
+   `std::filesystem`).
+3. **Rule 17, rest:** the Vulkan objects (32 `vkDestroy*` calls), SDL streams and surfaces, and threads have no owner
+   type yet.
+4. **Rule 18, later rounds:** the static helpers of a type in one `.cpp` (gadget layout, `gpu_image`, `texture_entry`)
+   and the other candidates of the survey.
+5. **Rule 23:** about 260 internal functions still take an `int` handle and look it up again.
+6. **Rule 8:** about 1,200 one-letter parameter names outside of loop counters and coordinates.
+7. **Rules 19 to 21:** the layouts of `gfx::state` (40 `bool`s), `gadget`, `movie`, `image_recipe` and the backend
+   states, with numbers from a physical machine where a hot path reads them.
+
 ### Not in this plan
 
 The performance findings (memcpy where an assignment would do, memcpy on unaligned data, loops that SSE2 and later do
