@@ -13,6 +13,7 @@
 // After windows.h, which it needs.
 #include <d3d11shader.h>
 #include <d3dcompiler.h>
+#include <wrl/client.h>
 
 namespace blitzllvm::runtime::d3dcompile {
 	static std::mutex lock;
@@ -124,10 +125,10 @@ namespace blitzllvm::runtime::d3dcompile {
 			macros.push_back({names[i].c_str(), values[i].c_str()});
 		}
 		macros.push_back({nullptr, nullptr});
-		ID3DBlob* code = nullptr;
-		ID3DBlob* errors = nullptr;
-		HRESULT hr = function(what.source.data(), what.source.size(), what.name, macros.data(), nullptr, what.entry ? what.entry : "main", what.profile, flags, 0, &code, &errors);
-		out.log = text_of(errors);
+		Microsoft::WRL::ComPtr<ID3DBlob> code;
+		Microsoft::WRL::ComPtr<ID3DBlob> errors;
+		HRESULT hr = function(what.source.data(), what.source.size(), what.name, macros.data(), nullptr, what.entry ? what.entry : "main", what.profile, flags, 0, code.GetAddressOf(), errors.GetAddressOf());
+		out.log = text_of(errors.Get());
 		if (SUCCEEDED(hr) && code && code->GetBufferSize()) {
 			auto bytes = static_cast<const uint8_t*>(code->GetBufferPointer());
 			out.bytecode.assign(bytes, bytes + code->GetBufferSize());
@@ -136,12 +137,6 @@ namespace blitzllvm::runtime::d3dcompile {
 			char text[64];
 			std::snprintf(text, sizeof(text), "D3DCompile failed (0x%08" PRIX32 ").", static_cast<uint32_t>(hr));
 			out.log = text;
-		}
-		if (code) {
-			code->Release();
-		}
-		if (errors) {
-			errors->Release();
 		}
 		if (out.ok && !key.empty()) {
 			shader_cache::store(key, out.bytecode.data(), out.bytecode.size());
@@ -167,8 +162,8 @@ namespace blitzllvm::runtime::d3dcompile {
 		static const GUID iid = {
 			0x8D536CA1, 0x0CCA, 0x4956, {0xA8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84}
 		};
-		ID3D11ShaderReflection* reflector = nullptr;
-		HRESULT hr = reflect(bytecode.data(), bytecode.size(), iid, reinterpret_cast<void**>(&reflector));
+		Microsoft::WRL::ComPtr<ID3D11ShaderReflection> reflector;
+		HRESULT hr = reflect(bytecode.data(), bytecode.size(), iid, reinterpret_cast<void**>(reflector.GetAddressOf()));
 		if (FAILED(hr) || !reflector) {
 			if (error) {
 				char text[64];
@@ -216,7 +211,6 @@ namespace blitzllvm::runtime::d3dcompile {
 				}
 			}
 		}
-		reflector->Release();
 		return true;
 	}
 } // namespace blitzllvm::runtime::d3dcompile
