@@ -12,65 +12,41 @@
 
 // The filter and EQ effects: low-pass, high-pass, band-pass, peak EQ, low shelf and high shelf. All are the biquad of Robert
 // Bristow-Johnson's Audio EQ Cookbook, with the coefficients of the type.
-#include "audio/effects/effect.hpp"
+#include "audio/effects/filter.hpp"
 
 namespace blitzllvm::runtime::audio {
 
-	class biquad_filter final : public replacing_effect {
-		public:
-		explicit biquad_filter(int32_t effect_type)
-			: replacing_effect(effect_type) {}
+	bool biquad_filter::reset() {
+		x1 = {};
+		x2 = {};
+		y1 = {};
+		y2 = {};
+		made_known = 0;
+		return true;
+	}
 
-		protected:
-		bool reset() override {
-			x1 = {};
-			x2 = {};
-			y1 = {};
-			y2 = {};
-			made_known = 0;
-			return true;
-		}
-
-		void process(float const * in, float* out, uint32_t frames, uint32_t channel_count, uint32_t used) override {
-			coefficients();
-			for (uint32_t channel = 0; channel < used; channel++) {
-				double last_in = x1[channel];
-				double second_in = x2[channel];
-				double last_out = y1[channel];
-				double second_out = y2[channel];
-				for (uint32_t frame = 0; frame < frames; frame++) {
-					double x = in[frame * channel_count + channel];
-					double y = b0 * x + b1 * last_in + b2 * second_in - a1 * last_out - a2 * second_out;
-					second_in = last_in;
-					last_in = x;
-					second_out = last_out;
-					last_out = y;
-					out[frame * used + channel] = static_cast<float>(y);
-				}
-				x1[channel] = last_in;
-				x2[channel] = second_in;
-				y1[channel] = fabs(last_out) < 1e-30 ? 0.0 : last_out;
-				y2[channel] = fabs(second_out) < 1e-30 ? 0.0 : second_out;
+	void biquad_filter::process(float const * in, float* out, uint32_t frames, uint32_t channel_count, uint32_t used) {
+		coefficients();
+		for (uint32_t channel = 0; channel < used; channel++) {
+			double last_in = x1[channel];
+			double second_in = x2[channel];
+			double last_out = y1[channel];
+			double second_out = y2[channel];
+			for (uint32_t frame = 0; frame < frames; frame++) {
+				double x = in[frame * channel_count + channel];
+				double y = b0 * x + b1 * last_in + b2 * second_in - a1 * last_out - a2 * second_out;
+				second_in = last_in;
+				last_in = x;
+				second_out = last_out;
+				last_out = y;
+				out[frame * used + channel] = static_cast<float>(y);
 			}
+			x1[channel] = last_in;
+			x2[channel] = second_in;
+			y1[channel] = fabs(last_out) < 1e-30 ? 0.0 : last_out;
+			y2[channel] = fabs(second_out) < 1e-30 ? 0.0 : second_out;
 		}
-
-		private:
-		// Direct form I: the last two inputs and outputs, which stay right when the coefficients change (the states of the transposed forms
-		// would not, and click when a filter moves fast).
-		std::array<double, effect_channels> x1{};
-		std::array<double, effect_channels> x2{};
-		std::array<double, effect_channels> y1{};
-		std::array<double, effect_channels> y2{};
-		float b0 = 0.0f;
-		float b1 = 0.0f;
-		float b2 = 0.0f;
-		float a1 = 0.0f;
-		float a2 = 0.0f;
-		std::array<float, 3> made{}; // The frequency, resonance and gain the coefficients were made for.
-		int32_t made_known = 0;
-
-		void coefficients();
-	};
+	}
 
 	void biquad_filter::coefficients() {
 		float frequency = now[BB_FXP_FREQUENCY];
@@ -136,10 +112,6 @@ namespace blitzllvm::runtime::audio {
 		b2 = static_cast<float>(nb2 / a0);
 		a1 = static_cast<float>(na1 / a0);
 		a2 = static_cast<float>(na2 / a0);
-	}
-
-	effect* make_filter(int32_t type) {
-		return make_effect<biquad_filter>(type);
 	}
 
 } // namespace blitzllvm::runtime::audio

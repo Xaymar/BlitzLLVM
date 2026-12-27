@@ -20,9 +20,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <new>
 #include "audio/effects.hpp"
-#include "core/internal.hpp"
 
 namespace blitzllvm::runtime::audio {
 
@@ -87,20 +85,5 @@ namespace blitzllvm::runtime::audio {
 	inline float quiet(float value) {
 		return (fabsf(value) < 1e-20f) ? 0.0f : value;
 	}
-
-	// Effects live in the memory of the runtime and are freed with bb_fx_free.
-	template<class T, class... Arguments>
-	T* make_effect(Arguments... arguments) {
-		return new (bb_malloc_or_fail(sizeof(T))) T(arguments...);
-	}
-
-	// One per file of audio/effects/.
-	effect* make_filter(int32_t type); // Low-pass, high-pass, band-pass, peak EQ and the shelves.
-	effect* make_echo();
-	effect* make_reverb();
-	effect* make_compressor();
-	effect* make_limiter();
-	effect* make_distortion();
-	effect* make_lofi();
 
 } // namespace blitzllvm::runtime::audio

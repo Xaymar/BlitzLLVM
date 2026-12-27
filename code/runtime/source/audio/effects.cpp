@@ -30,7 +30,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include "audio/effects/compressor.hpp"
+#include "audio/effects/distortion.hpp"
+#include "audio/effects/echo.hpp"
 #include "audio/effects/effect.hpp"
+#include "audio/effects/filter.hpp"
+#include "audio/effects/limiter.hpp"
+#include "audio/effects/lofi.hpp"
+#include "audio/effects/reverb.hpp"
 #include "core/memory.hpp"
 
 using namespace blitzllvm::runtime::audio;
@@ -145,27 +152,24 @@ extern "C" {
 		case BB_FX_PEAK:
 		case BB_FX_LOWSHELF:
 		case BB_FX_HIGHSHELF:
-			return make_filter(type);
+			return new biquad_filter(type);
 		case BB_FX_ECHO:
-			return make_echo();
+			return new echo();
 		case BB_FX_REVERB:
-			return make_reverb();
+			return new reverb();
 		case BB_FX_COMPRESSOR:
-			return make_compressor();
+			return new compressor();
 		case BB_FX_LIMITER:
-			return make_limiter();
+			return new limiter();
 		case BB_FX_DISTORTION:
-			return make_distortion();
+			return new distortion();
 		default:
-			return make_lofi();
+			return new lofi();
 		}
 	}
 
 	void bb_fx_free(bb_fx* fx) {
-		if (fx) {
-			fx->~effect();
-			bb_free(fx);
-		}
+		delete fx; // operator new and delete of the runtime use its allocator (core/memory.cpp).
 	}
 
 	int32_t bb_fx_type(const bb_fx* fx) {

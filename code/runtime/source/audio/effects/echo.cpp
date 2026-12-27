@@ -13,73 +13,56 @@
 // The echo effect: a delay line with feedback, and a one-pole low-pass in the loop that makes each repeat darker. The repeats come on
 // top of the sound: MIX 0 is only the sound, 0.5 the sound and the repeats at full level, 1 only the repeats. When it is bypassed,
 // nothing new goes into the delay line, and what is in it rings out.
-#include "audio/effects/effect.hpp"
+#include "audio/effects/echo.hpp"
 
 namespace blitzllvm::runtime::audio {
 
-	constexpr int32_t echo_longest = 4; // Seconds, the most that BB_EFFECTPARAM_DELAY can be.
+	static constexpr int32_t echo_longest = 4; // Seconds, the most that BB_EFFECTPARAM_DELAY can be.
 
-	class echo final : public effect {
-		public:
-		echo()
-			: effect(BB_FX_ECHO) {}
+	echo::~echo() {
+		SDL_free(memory); // Made on the audio thread, with SDL's allocator.
+	}
 
-		~echo() override {
-			SDL_free(memory); // Made on the audio thread, with SDL's allocator.
-		}
+	bool echo::reset() {
+		SDL_free(memory);
+		damped = {};
+		line_at = 0;
+		line_length = echo_longest * rate + 4;
+		memory = static_cast<float*>(SDL_calloc(static_cast<size_t>(line_length) * static_cast<size_t>(SDL_min(channels, static_cast<int32_t>(effect_channels))), sizeof(float)));
+		return memory != nullptr;
+	}
 
-		protected:
-		bool reset() override {
-			SDL_free(memory);
-			damped = {};
-			line_at = 0;
-			line_length = echo_longest * rate + 4;
-			memory = static_cast<float*>(SDL_calloc(static_cast<size_t>(line_length) * static_cast<size_t>(SDL_min(channels, static_cast<int32_t>(effect_channels))), sizeof(float)));
-			return memory != nullptr;
-		}
-
-		void chunk(float* pcm, uint32_t frames, uint32_t channel_count, uint32_t used, float glide) override {
-			float target = bypass ? 0.0f : 1.0f;
-			float feedback = now[BB_FXP_FEEDBACK];
-			float damping = now[BB_FXP_DAMPING] * 0.95f;
-			int32_t length = line_length;
-			for (uint32_t frame = 0; frame < frames; frame++) {
-				float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
-				float mix = before[BB_FXP_MIX] + (now[BB_FXP_MIX] - before[BB_FXP_MIX]) * progress;
-				float delay = before[BB_FXP_DELAY] + (now[BB_FXP_DELAY] - before[BB_FXP_DELAY]) * progress;
-				active += SDL_clamp(target - active, -glide, glide);
-				float wet = SDL_min(1.0f, 2.0f * mix);
-				float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * active;
-				float delay_frames = SDL_clamp(delay * static_cast<float>(rate), 1.0f, static_cast<float>(length - 3));
-				int32_t whole = static_cast<int32_t>(delay_frames);
-				float part = delay_frames - static_cast<float>(whole);
-				int32_t newer_tap = line_at - whole;
-				int32_t older_tap = newer_tap - 1;
-				newer_tap += newer_tap < 0 ? length : 0;
-				older_tap += older_tap < 0 ? length : 0;
-				for (uint32_t channel = 0; channel < used; channel++) {
-					float* line = memory + static_cast<size_t>(channel) * static_cast<size_t>(length);
-					float read = line[newer_tap] + (line[older_tap] - line[newer_tap]) * part;
-					float x = pcm[frame * channel_count + channel];
-					damped[channel] = quiet(read * (1.0f - damping) + damped[channel] * damping);
-					line[line_at] = quiet(x * active + damped[channel] * feedback);
-					pcm[frame * channel_count + channel] = x * dry + read * wet;
-				}
-				if (++line_at >= length) {
-					line_at = 0;
-				}
+	void echo::chunk(float* pcm, uint32_t frames, uint32_t channel_count, uint32_t used, float glide) {
+		float target = bypass ? 0.0f : 1.0f;
+		float feedback = now[BB_FXP_FEEDBACK];
+		float damping = now[BB_FXP_DAMPING] * 0.95f;
+		int32_t length = line_length;
+		for (uint32_t frame = 0; frame < frames; frame++) {
+			float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
+			float mix = before[BB_FXP_MIX] + (now[BB_FXP_MIX] - before[BB_FXP_MIX]) * progress;
+			float delay = before[BB_FXP_DELAY] + (now[BB_FXP_DELAY] - before[BB_FXP_DELAY]) * progress;
+			active += SDL_clamp(target - active, -glide, glide);
+			float wet = SDL_min(1.0f, 2.0f * mix);
+			float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * active;
+			float delay_frames = SDL_clamp(delay * static_cast<float>(rate), 1.0f, static_cast<float>(length - 3));
+			int32_t whole = static_cast<int32_t>(delay_frames);
+			float part = delay_frames - static_cast<float>(whole);
+			int32_t newer_tap = line_at - whole;
+			int32_t older_tap = newer_tap - 1;
+			newer_tap += newer_tap < 0 ? length : 0;
+			older_tap += older_tap < 0 ? length : 0;
+			for (uint32_t channel = 0; channel < used; channel++) {
+				float* line = memory + static_cast<size_t>(channel) * static_cast<size_t>(length);
+				float read = line[newer_tap] + (line[older_tap] - line[newer_tap]) * part;
+				float x = pcm[frame * channel_count + channel];
+				damped[channel] = quiet(read * (1.0f - damping) + damped[channel] * damping);
+				line[line_at] = quiet(x * active + damped[channel] * feedback);
+				pcm[frame * channel_count + channel] = x * dry + read * wet;
+			}
+			if (++line_at >= length) {
+				line_at = 0;
 			}
 		}
-
-		private:
-		float* memory = nullptr; // One line per channel that is worked on.
-		int32_t line_length = 0;
-		int32_t line_at = 0;
-		std::array<float, effect_channels> damped{};
-	};
-
-	effect* make_echo() {
-		return make_effect<echo>();
 	}
 
 } // namespace blitzllvm::runtime::audio

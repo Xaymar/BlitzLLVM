@@ -12,27 +12,14 @@
 
 // The reverb effect: the layout of Freeverb (Jezar at Dreampoint, public domain), 8 comb and 4 all-pass filters per side, with a
 // pre-delay line. It hears all channels and plays on the front pair. MIX works as for the echo (audio/effects/echo.cpp).
-#include "audio/effects/effect.hpp"
+#include "audio/effects/reverb.hpp"
 
 namespace blitzllvm::runtime::audio {
 
-	constexpr int32_t reverb_predelay_longest = 1; // Seconds, the most that BB_EFFECTPARAM_PREDELAY can be.
-	constexpr int32_t reverb_stereo_spread = 23;
+	static constexpr int32_t reverb_predelay_longest = 1; // Seconds, the most that BB_EFFECTPARAM_PREDELAY can be.
+	static constexpr int32_t reverb_stereo_spread = 23;
 	static constexpr std::array<int32_t, 8> reverb_comb_tuning = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
 	static constexpr std::array<int32_t, 4> reverb_allpass_tuning = {556, 441, 341, 225};
-
-	struct reverb_comb {
-		float* buffer = nullptr;
-		int32_t length = 0;
-		int32_t at = 0;
-		float store = 0.0f;
-	};
-
-	struct reverb_allpass {
-		float* buffer = nullptr;
-		int32_t length = 0;
-		int32_t at = 0;
-	};
 
 	// The tunings are for 44100 Hz.
 	static int32_t reverb_scaled(int32_t samples, int32_t rate) {
@@ -40,129 +27,110 @@ namespace blitzllvm::runtime::audio {
 		return scaled > 1 ? scaled : 1;
 	}
 
-	class reverb final : public effect {
-		public:
-		reverb()
-			: effect(BB_FX_REVERB) {}
+	reverb::~reverb() {
+		SDL_free(memory); // Made on the audio thread, with SDL's allocator.
+	}
 
-		~reverb() override {
-			SDL_free(memory); // Made on the audio thread, with SDL's allocator.
+	bool reverb::reset() {
+		SDL_free(memory);
+		memory = nullptr;
+		predelay_at = 0;
+		size_t total = 0;
+		for (int32_t side = 0; side < 2; side++) {
+			for (uint32_t i = 0; i < 8; i++) {
+				total += static_cast<size_t>(reverb_scaled(reverb_comb_tuning[i] + side * reverb_stereo_spread, rate));
+			}
+			for (uint32_t i = 0; i < 4; i++) {
+				total += static_cast<size_t>(reverb_scaled(reverb_allpass_tuning[i] + side * reverb_stereo_spread, rate));
+			}
 		}
+		predelay_length = reverb_predelay_longest * rate + 2;
+		total += static_cast<size_t>(predelay_length);
+		memory = static_cast<float*>(SDL_calloc(total, sizeof(float)));
+		if (!memory) {
+			return false;
+		}
+		float* at = memory;
+		for (uint32_t side = 0; side < 2; side++) {
+			for (uint32_t i = 0; i < 8; i++) {
+				comb_filter& filter = comb[side][i];
+				filter.length = reverb_scaled(reverb_comb_tuning[i] + static_cast<int32_t>(side) * reverb_stereo_spread, rate);
+				filter.buffer = at;
+				filter.at = 0;
+				filter.store = 0.0f;
+				at += filter.length;
+			}
+			for (uint32_t i = 0; i < 4; i++) {
+				allpass_filter& filter = allpass[side][i];
+				filter.length = reverb_scaled(reverb_allpass_tuning[i] + static_cast<int32_t>(side) * reverb_stereo_spread, rate);
+				filter.buffer = at;
+				filter.at = 0;
+				at += filter.length;
+			}
+		}
+		predelay = at;
+		return true;
+	}
 
-		protected:
-		bool reset() override {
-			SDL_free(memory);
-			memory = nullptr;
-			predelay_at = 0;
-			size_t total = 0;
-			for (int32_t side = 0; side < 2; side++) {
-				for (uint32_t i = 0; i < 8; i++) {
-					total += static_cast<size_t>(reverb_scaled(reverb_comb_tuning[i] + side * reverb_stereo_spread, rate));
-				}
-				for (uint32_t i = 0; i < 4; i++) {
-					total += static_cast<size_t>(reverb_scaled(reverb_allpass_tuning[i] + side * reverb_stereo_spread, rate));
-				}
+	void reverb::chunk(float* pcm, uint32_t frames, uint32_t channel_count, uint32_t used, float glide) {
+		float target = bypass ? 0.0f : 1.0f;
+		float room = now[BB_FXP_SIZE] * 0.28f + 0.7f;
+		float damp1 = now[BB_FXP_DAMPING] * 0.4f;
+		float damp2 = 1.0f - damp1;
+		float width = now[BB_FXP_WIDTH];
+		float wet1 = width / 2.0f + 0.5f;
+		float wet2 = (1.0f - width) / 2.0f;
+		float in_scale = 0.015f * 2.0f / static_cast<float>(used);
+		int32_t pre = static_cast<int32_t>(now[BB_FXP_PREDELAY] * static_cast<float>(rate) + 0.5f);
+		pre = SDL_clamp(pre, 0, predelay_length - 1);
+		for (uint32_t frame = 0; frame < frames; frame++) {
+			float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
+			float mix = before[BB_FXP_MIX] + (now[BB_FXP_MIX] - before[BB_FXP_MIX]) * progress;
+			active += SDL_clamp(target - active, -glide, glide);
+			float wet = SDL_min(1.0f, 2.0f * mix);
+			float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * active;
+			float input = 0.0f;
+			for (uint32_t channel = 0; channel < used; channel++) {
+				input += pcm[frame * channel_count + channel];
 			}
-			predelay_length = reverb_predelay_longest * rate + 2;
-			total += static_cast<size_t>(predelay_length);
-			memory = static_cast<float*>(SDL_calloc(total, sizeof(float)));
-			if (!memory) {
-				return false;
+			input *= in_scale * active;
+			predelay[predelay_at] = input;
+			int32_t from = predelay_at - pre;
+			from += from < 0 ? predelay_length : 0;
+			input = predelay[from];
+			if (++predelay_at >= predelay_length) {
+				predelay_at = 0;
 			}
-			float* at = memory;
+			std::array<float, 2> out = {0.0f, 0.0f};
 			for (uint32_t side = 0; side < 2; side++) {
 				for (uint32_t i = 0; i < 8; i++) {
-					reverb_comb& filter = comb[side][i];
-					filter.length = reverb_scaled(reverb_comb_tuning[i] + static_cast<int32_t>(side) * reverb_stereo_spread, rate);
-					filter.buffer = at;
-					filter.at = 0;
-					filter.store = 0.0f;
-					at += filter.length;
+					comb_filter& filter = comb[side][i];
+					float output = filter.buffer[filter.at];
+					filter.store = quiet(output * damp2 + filter.store * damp1);
+					filter.buffer[filter.at] = quiet(input + filter.store * room);
+					filter.at = filter.at + 1 >= filter.length ? 0 : filter.at + 1;
+					out[side] += output;
 				}
 				for (uint32_t i = 0; i < 4; i++) {
-					reverb_allpass& filter = allpass[side][i];
-					filter.length = reverb_scaled(reverb_allpass_tuning[i] + static_cast<int32_t>(side) * reverb_stereo_spread, rate);
-					filter.buffer = at;
-					filter.at = 0;
-					at += filter.length;
+					allpass_filter& filter = allpass[side][i];
+					float output = filter.buffer[filter.at];
+					filter.buffer[filter.at] = quiet(out[side] + output * 0.5f);
+					filter.at = filter.at + 1 >= filter.length ? 0 : filter.at + 1;
+					out[side] = output - out[side];
 				}
 			}
-			predelay = at;
-			return true;
-		}
-
-		void chunk(float* pcm, uint32_t frames, uint32_t channel_count, uint32_t used, float glide) override {
-			float target = bypass ? 0.0f : 1.0f;
-			float room = now[BB_FXP_SIZE] * 0.28f + 0.7f;
-			float damp1 = now[BB_FXP_DAMPING] * 0.4f;
-			float damp2 = 1.0f - damp1;
-			float width = now[BB_FXP_WIDTH];
-			float wet1 = width / 2.0f + 0.5f;
-			float wet2 = (1.0f - width) / 2.0f;
-			float in_scale = 0.015f * 2.0f / static_cast<float>(used);
-			int32_t pre = static_cast<int32_t>(now[BB_FXP_PREDELAY] * static_cast<float>(rate) + 0.5f);
-			pre = SDL_clamp(pre, 0, predelay_length - 1);
-			for (uint32_t frame = 0; frame < frames; frame++) {
-				float progress = static_cast<float>(frame + 1) / static_cast<float>(frames);
-				float mix = before[BB_FXP_MIX] + (now[BB_FXP_MIX] - before[BB_FXP_MIX]) * progress;
-				active += SDL_clamp(target - active, -glide, glide);
-				float wet = SDL_min(1.0f, 2.0f * mix);
-				float dry = 1.0f + (SDL_min(1.0f, 2.0f * (1.0f - mix)) - 1.0f) * active;
-				float input = 0.0f;
-				for (uint32_t channel = 0; channel < used; channel++) {
-					input += pcm[frame * channel_count + channel];
-				}
-				input *= in_scale * active;
-				predelay[predelay_at] = input;
-				int32_t from = predelay_at - pre;
-				from += from < 0 ? predelay_length : 0;
-				input = predelay[from];
-				if (++predelay_at >= predelay_length) {
-					predelay_at = 0;
-				}
-				std::array<float, 2> out = {0.0f, 0.0f};
-				for (uint32_t side = 0; side < 2; side++) {
-					for (uint32_t i = 0; i < 8; i++) {
-						reverb_comb& filter = comb[side][i];
-						float output = filter.buffer[filter.at];
-						filter.store = quiet(output * damp2 + filter.store * damp1);
-						filter.buffer[filter.at] = quiet(input + filter.store * room);
-						filter.at = filter.at + 1 >= filter.length ? 0 : filter.at + 1;
-						out[side] += output;
-					}
-					for (uint32_t i = 0; i < 4; i++) {
-						reverb_allpass& filter = allpass[side][i];
-						float output = filter.buffer[filter.at];
-						filter.buffer[filter.at] = quiet(out[side] + output * 0.5f);
-						filter.at = filter.at + 1 >= filter.length ? 0 : filter.at + 1;
-						out[side] = output - out[side];
-					}
-				}
-				float left = (out[0] * wet1 + out[1] * wet2) * wet;
-				float right = (out[1] * wet1 + out[0] * wet2) * wet;
-				for (uint32_t channel = 0; channel < used; channel++) {
-					pcm[frame * channel_count + channel] *= dry;
-				}
-				if (used >= 2) {
-					pcm[frame * channel_count + 0] += left;
-					pcm[frame * channel_count + 1] += right;
-				} else {
-					pcm[frame * channel_count] += (left + right) * 0.5f;
-				}
+			float left = (out[0] * wet1 + out[1] * wet2) * wet;
+			float right = (out[1] * wet1 + out[0] * wet2) * wet;
+			for (uint32_t channel = 0; channel < used; channel++) {
+				pcm[frame * channel_count + channel] *= dry;
+			}
+			if (used >= 2) {
+				pcm[frame * channel_count + 0] += left;
+				pcm[frame * channel_count + 1] += right;
+			} else {
+				pcm[frame * channel_count] += (left + right) * 0.5f;
 			}
 		}
-
-		private:
-		float* memory = nullptr; // The combs, all-passes and pre-delay, one after the other.
-		std::array<std::array<reverb_comb, 8>, 2> comb{};
-		std::array<std::array<reverb_allpass, 4>, 2> allpass{};
-		float* predelay = nullptr;
-		int32_t predelay_length = 0;
-		int32_t predelay_at = 0;
-	};
-
-	effect* make_reverb() {
-		return make_effect<reverb>();
 	}
 
 } // namespace blitzllvm::runtime::audio

@@ -12,49 +12,35 @@
 
 // The compressor effect: a peak follower with attack and release, and the gain worked out in dB from the threshold and the ratio, with
 // make-up gain after it.
-#include "audio/effects/effect.hpp"
+#include "audio/effects/compressor.hpp"
 
 namespace blitzllvm::runtime::audio {
 
-	class compressor final : public replacing_effect {
-		public:
-		compressor()
-			: replacing_effect(BB_FX_COMPRESSOR) {}
+	bool compressor::reset() {
+		envelope = 0.0f;
+		return true;
+	}
 
-		protected:
-		bool reset() override {
-			envelope = 0.0f;
-			return true;
-		}
-
-		void process(float const * in, float* out, uint32_t frames, uint32_t channel_count, uint32_t used) override {
-			float attack = now[BB_FXP_ATTACK] > 0.0f ? expf(-1.0f / (now[BB_FXP_ATTACK] * rate)) : 0.0f;
-			float release = now[BB_FXP_RELEASE] > 0.0f ? expf(-1.0f / (now[BB_FXP_RELEASE] * rate)) : 0.0f;
-			float threshold = now[BB_FXP_THRESHOLD];
-			float slope = 1.0f - 1.0f / now[BB_FXP_RATIO];
-			float makeup = now[BB_FXP_GAIN];
-			for (uint32_t frame = 0; frame < frames; frame++) {
-				float level = 0.0f;
-				for (uint32_t channel = 0; channel < used; channel++) {
-					level = SDL_max(level, fabsf(in[frame * channel_count + channel]));
-				}
-				float smoothing = level > envelope ? attack : release;
-				envelope = quiet(smoothing * envelope + (1.0f - smoothing) * level);
-				float over = 20.0f * log10f(envelope + 1e-30f) - threshold;
-				float reduced = over > 0.0f ? over * slope : 0.0f;
-				float gain = powf(10.0f, (makeup - reduced) / 20.0f);
-				for (uint32_t channel = 0; channel < used; channel++) {
-					out[frame * used + channel] = in[frame * channel_count + channel] * gain;
-				}
+	void compressor::process(float const * in, float* out, uint32_t frames, uint32_t channel_count, uint32_t used) {
+		float attack = now[BB_FXP_ATTACK] > 0.0f ? expf(-1.0f / (now[BB_FXP_ATTACK] * rate)) : 0.0f;
+		float release = now[BB_FXP_RELEASE] > 0.0f ? expf(-1.0f / (now[BB_FXP_RELEASE] * rate)) : 0.0f;
+		float threshold = now[BB_FXP_THRESHOLD];
+		float slope = 1.0f - 1.0f / now[BB_FXP_RATIO];
+		float makeup = now[BB_FXP_GAIN];
+		for (uint32_t frame = 0; frame < frames; frame++) {
+			float level = 0.0f;
+			for (uint32_t channel = 0; channel < used; channel++) {
+				level = SDL_max(level, fabsf(in[frame * channel_count + channel]));
+			}
+			float smoothing = level > envelope ? attack : release;
+			envelope = quiet(smoothing * envelope + (1.0f - smoothing) * level);
+			float over = 20.0f * log10f(envelope + 1e-30f) - threshold;
+			float reduced = over > 0.0f ? over * slope : 0.0f;
+			float gain = powf(10.0f, (makeup - reduced) / 20.0f);
+			for (uint32_t channel = 0; channel < used; channel++) {
+				out[frame * used + channel] = in[frame * channel_count + channel] * gain;
 			}
 		}
-
-		private:
-		float envelope = 0.0f;
-	};
-
-	effect* make_compressor() {
-		return make_effect<compressor>();
 	}
 
 } // namespace blitzllvm::runtime::audio
