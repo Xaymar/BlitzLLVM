@@ -147,7 +147,7 @@ namespace blitzllvm::runtime::models {
 					continue; // Sparse: only the vertices that the shape moves.
 				}
 				if (matrix) {
-					move = transform_direction(*matrix, move);
+					move = matrix->transform_direction(move);
 					turn = transform_normal(*matrix, turn);
 				}
 				uint32_t slot = blend_slot(s, base + i);
@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::models {
 					vertex_info const & v = node.vertices[original];
 					vertex3d out = {};
 					if (matrix) {
-						float32_vector3_t p = transform_point(*matrix, v.pos);
+						float32_vector3_t p = matrix->transform_point(v.pos);
 						float32_vector3_t n = transform_normal(*matrix, v.normal);
 						out.x = p[0];
 						out.y = p[1];
@@ -398,7 +398,7 @@ namespace blitzllvm::runtime::models {
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
 			} else {
-				node->inverse_bind = affine_inverse(node->bind_model);
+				node->inverse_bind = node->bind_model.affine_inverse();
 			}
 			anim->nodes.push(node);
 		}

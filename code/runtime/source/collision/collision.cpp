@@ -175,7 +175,7 @@ namespace blitzllvm::runtime::collision {
 		entity_moved(handle);
 		if (e.parent) {
 			float32_matrix4x4_t m = world_matrix(e.parent);
-			float32_vector3_t local = transform_point(affine_inverse(m), world);
+			float32_vector3_t local = m.affine_inverse().transform_point(world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -225,7 +225,7 @@ namespace blitzllvm::runtime::collision {
 				}
 				box3 world;
 				for (int32_t corner = 0; corner < 8; corner++) {
-					world.add(transform_point(tform, {(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
+					world.add(tform.transform_point({(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
 				}
 				if (!world.overlaps(area)) {
 					return false;
@@ -403,7 +403,7 @@ namespace blitzllvm::runtime::collision {
 				return false;
 			}
 			for (int32_t corner = 0; corner < 8; corner++) {
-				box.add(transform_point(tform, {(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
+				box.add(tform.transform_point({(corner & 1) ? hi.x : lo.x, (corner & 2) ? hi.y : lo.y, (corner & 4) ? hi.z : lo.z}));
 			}
 			break;
 		}

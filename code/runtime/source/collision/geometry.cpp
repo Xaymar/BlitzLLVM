@@ -46,7 +46,7 @@ namespace blitzllvm::runtime::collision {
 			return result;
 		}
 		for (int32_t corner = 0; corner < 8; corner++) {
-			result.add(transform_point(m, {(corner & 1) ? local.hi.x : local.lo.x, (corner & 2) ? local.hi.y : local.lo.y, (corner & 4) ? local.hi.z : local.lo.z}));
+			result.add(m.transform_point({(corner & 1) ? local.hi.x : local.lo.x, (corner & 2) ? local.hi.y : local.lo.y, (corner & 4) ? local.hi.z : local.lo.z}));
 		}
 		return result;
 	}

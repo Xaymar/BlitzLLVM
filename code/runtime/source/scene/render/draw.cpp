@@ -174,7 +174,7 @@ namespace blitzllvm::runtime::gfx {
 		s.painted = e.surfaces[0]->painted;
 		s.paint = e.surfaces[0]->paint;
 
-		float32_matrix4x4_t inverse = affine_inverse(model);
+		float32_matrix4x4_t inverse = model.affine_inverse();
 		auto to_local = [&](float x, float y, float z, float32_vector3_t& out) {
 			float32_vector3_t world;
 			float32_vector3_t p = {x, y, z};

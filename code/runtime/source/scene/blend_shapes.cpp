@@ -176,8 +176,8 @@ namespace blitzllvm::runtime {
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
 			uint32_t v = b.vertex[slot];
 			if (v < sk->posed_position.size) {
-				sk->posed_position[v] = transform_point(sk->bind, position[slot]);
-				sk->posed_normal[v] = transform_direction(sk->bind, normal[slot]);
+				sk->posed_position[v] = sk->bind.transform_point(position[slot]);
+				sk->posed_normal[v] = sk->bind.transform_direction(normal[slot]);
 			}
 		}
 		sk->rest_serial++;

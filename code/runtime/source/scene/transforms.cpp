@@ -134,7 +134,7 @@ namespace blitzllvm::runtime::scene {
 
 	// Blitz offers "global" variants of many functions, which work in world space instead of the parent's.
 	float32_vector3_t world_to_local_point(entity const & e, float32_vector3_t world) {
-		return transform_point(affine_inverse(parent_matrix(e)), world);
+		return parent_matrix(e).affine_inverse().transform_point(world);
 	}
 
 	void length_normalize(float32_vector3_t& v) {
@@ -165,11 +165,11 @@ namespace blitzllvm::runtime::scene {
 		if (source) {
 			float32_matrix4x4_t scratch;
 			float32_matrix4x4_t const & from = world_matrix_of(source, scratch);
-			p = point ? transform_point(from, p) : transform_direction(from, p);
+			p = point ? from.transform_point(p) : from.transform_direction(p);
 		}
 		if (destination) {
-			float32_matrix4x4_t inverse = affine_inverse(world_matrix(destination));
-			p = point ? transform_point(inverse, p) : transform_direction(inverse, p);
+			float32_matrix4x4_t inverse = world_matrix(destination).affine_inverse();
+			p = point ? inverse.transform_point(p) : inverse.transform_direction(p);
 		}
 		if (normalize) {
 			length_normalize(p);

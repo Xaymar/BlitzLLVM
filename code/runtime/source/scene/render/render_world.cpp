@@ -391,11 +391,11 @@ namespace blitzllvm::runtime::gfx {
 	void camera_view(int32_t handle, blitzllvm::runtime::entity const & cam, float32_matrix4x4_t& world, float32_matrix4x4_t& view) {
 		if (cam.cam->cam_custom_view) {
 			view = cam.cam->cam_view_matrix;
-			world = affine_inverse(view);
+			world = view.affine_inverse();
 			return;
 		}
 		world = blitzllvm::runtime::world_matrix(handle);
-		view = affine_inverse(world);
+		view = world.affine_inverse();
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
@@ -1104,8 +1104,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 			float32_matrix4x4_t flip = float32_matrix4x4_t::identity();
 			flip[5] = -1;
-			float32_matrix4x4_t mirrored = t * flip * affine_inverse(t) * world;
-			float32_matrix4x4_t mirrored_view = affine_inverse(mirrored);
+			float32_matrix4x4_t mirrored = t * flip * t.affine_inverse() * world;
+			float32_matrix4x4_t mirrored_view = mirrored.affine_inverse();
 			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target, whole_world ? nullptr : &seen);
 			clear_color = clear_depth = clear_stencil = false;
 			drew_mirror = true;
