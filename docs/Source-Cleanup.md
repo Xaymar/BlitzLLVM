@@ -420,6 +420,35 @@ than less:
     `code/compiler/CMakeLists.txt`): blitzcc compiles it with each program against the MinGW sysroot of the package, which
     has no headers of the C++ library. Done in December 2026.
 
+27. **Constructors and destructors set an object up and tear it down**, not `init_`, `create_`, `free_`, `destroy_` or
+    `release_` functions around a plain struct (about 414 such functions in December 2026).
+28. **No `make_X` functions.** A class is constructed directly: a constructor, `new` (the runtime replaces the global
+    allocator, so plain `new` and `delete` are fine), or a member of the object that owns the result (43 in December 2026).
+29. **Types with invariants are classes** with private data and member functions; a plain `struct` is only for plain
+    data that anything may read and write (443 structs and 10 classes in December 2026). Rule 18 is part of this.
+30. **One type per header, and a header and a source file for every type**, named after it. A file does only what its
+    name says; helpers of a type are its members or live in a file of their own (102 `.cpp` files had no `.hpp`).
+31. **`enum class`, no plain `enum`** (32 in December 2026).
+32. **`constexpr` values and inline functions, no `#define`** for constants and function-like macros (243). Macros
+    stay only for what the preprocessor alone can do (platform checks, include guards of C headers).
+33. **`std::span` and `std::string_view`** instead of a pointer and a length, or a `char const*` that is only read
+    (160 and 613 parameters).
+34. **Virtual functions or `std::variant` instead of a switch on a kind field** where the path is not hot (31 switches);
+    the audio effects are the example.
+35. **RAII instead of `malloc`, `free` and naked `new`/`delete`.** Memory belongs to a container, an owner type (rule 17)
+    or `std::unique_ptr` (553 `malloc`/`free`/`memset` calls, about 355 `new`/`delete`, 2 `unique_ptr`).
+36. **`nullptr`, no `NULL`, and no `typedef struct`** (254 and 48).
+37. **State lives in objects**, not in file-level statics and globals (about 600). What the whole runtime shares is one
+    object that is passed or reached through one accessor.
+38. **Results are return values**, a struct or `std::optional`, not out-parameters (about 250).
+39. **Const correctness.** Members that change nothing are `const`, parameters that are only read are `const&` or a
+    pointer to `const`.
+40. **`extern "C"` only at the `bb_` boundary.** The C API is declared in one public header, `blitzllvm.h`; everything
+    behind it is C++ without C linkage (109 files had `extern "C"` blocks).
+
+Exceptions to rules 27 to 40 are the hot data layouts (`bb::entity`, see phase 6 and #1369; the kernels) and the inline
+runtime files, which are compiled without the C++ library. Each exception says in a comment why.
+
 Xaymar's summary of all of it (26 Nov): the runtime is mostly C with a C++ frame around it, so the cleanup is largely
 turning it into C++: real structs and classes with their own functions, pointers instead of handles inside the
 runtime, shared types.
