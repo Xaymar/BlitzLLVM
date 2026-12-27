@@ -394,7 +394,7 @@ set_tests_properties("cli-gosub_many" PROPERTIES TIMEOUT 240)
 # The allocator of the runtime, on its own: sizes, reuse, foreign pointers, threads, operator new/delete.
 add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/memory.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(memory_test PRIVATE BB_ALLOC_NO_SDL)
-target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 if(BLITZ_REPLACE_MALLOC)
 	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/memory_interpose.cpp")
 	target_compile_definitions(memory_test PRIVATE BB_INTERPOSE_MALLOC)
@@ -414,7 +414,7 @@ set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
 add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/affinity.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(parallel_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_THREADS, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
 target_link_libraries(parallel_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -427,7 +427,7 @@ set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 1
 
 # The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
 add_executable(mpmc_test "${TEST_DIRECTORY}/parallel/mpmc_test.cpp")
-target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(mpmc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(mpmc_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -439,7 +439,7 @@ set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
 # The nearest color search of GraphicsPalette, against trying all 256 colors: with SSE2 and the plain version of ARM.
 foreach(variant IN ITEMS sse2 plain)
 	add_executable(palette_test_${variant} "${TEST_DIRECTORY}/palette/palette_test.cpp")
-	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 	set_target_properties(palette_test_${variant} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 	if(variant STREQUAL "plain")
 		target_compile_definitions(palette_test_${variant} PRIVATE BB_PALETTE_NO_SSE2)

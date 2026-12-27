@@ -310,6 +310,8 @@ elseif(BLITZ_REPLACE_MALLOC)
 	target_sources(blitzrt_objects PRIVATE "source/core/memory_interpose.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_INTERPOSE_MALLOC)
 endif()
+# include/ holds the public header (blitzllvm.h, the C API that programs call); source/ is private to the runtime.
+blitzrt_include_directories(PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 blitzrt_include_directories(PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
 	"${PROJECT_SOURCE_DIR}/code/physics/include"
