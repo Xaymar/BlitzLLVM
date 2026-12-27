@@ -77,7 +77,7 @@ cmake --build build
 
 On Windows the nightly builds pass llvm-mingw's compilers (`-DCMAKE_C_COMPILER=x86_64-w64-mingw32-clang -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-clang++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres -DCMAKE_LINKER_TYPE=LLD`). The presets in `CMakePresets.json` (`windows-x64-llvm` with `cmake/toolchains/llvm.cmake`, and `windows-x64-msvc2022`) are not what the nightly builds use, and FFmpeg can not be built with them at the moment.
 
-The compiler ends up in the build directory as `blitzcc` (`blitzcc.exe`), with the runtime in a `runtime` directory next to it (an install puts it in `lib/blitzllvm/runtime`).
+The compiler ends up in the build directory as `blitzcc` (`blitzcc.exe`), with the runtime in a `runtime` directory next to it (an install puts it in `lib/blitzllvm/runtime`). On Windows `clang.txt` next to it names the clang of the llvm-mingw that built it. `blitzcc` uses that one instead of the clang on `PATH` or in `BLITZLLVM_CC`, because a build directory has no MinGW headers and libraries for another clang, as an install does; `--cc <path>` still picks a different one.
 
 The version that `blitzcc -v` and the tools print is the UTC date of the commit with the short commit hash after a dash, such as `2026.11.25.27127-793240a`. Outside of a git checkout (a source archive) there is no commit and the date is the time of the build. Both can be given: `-DBlitzLLVM_VERSION=2026.11.25.27127 -DBlitzLLVM_COMMIT=793240a`, or the first and second line of a `version.ignore` file in the source directory.
 
