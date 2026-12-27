@@ -262,6 +262,21 @@ elseif(CASE STREQUAL "profile")
 		endif()
 	endforeach()
 
+elseif(CASE STREQUAL "no_mustprogress")
+	# Blitz loops may run forever without a side effect (a busy wait on a timer, an empty Forever): the IR of the compiler never marks a
+	# function or loop mustprogress, which would let LLVM delete such a loop (docs/Source-Cleanup.md, rule 24). The runtime and the inline
+	# runtime are compiled with -fno-finite-loops for the same reason.
+	file(WRITE "${WORK}/loops.bb" "Global Ticks = 0\nFunction Spin()\n\tWhile Ticks = 0\n\tWend\nEnd Function\nFor I = 1 To 3\nNext\nRepeat\nUntil Ticks = 0\nIf Ticks Then Spin()\nRepeat\nForever\n")
+	foreach(_ARGS IN ITEMS "-O3" "-O0" "-d")
+		blitzcc(-S ${_ARGS} "${WORK}/loops.bb" -o "${WORK}/loops.ll")
+		expect_ok()
+		file(READ "${WORK}/loops.ll" _IR)
+		string(FIND "${_IR}" "mustprogress" _AT)
+		if(NOT _AT EQUAL -1)
+			message(FATAL_ERROR "The IR of '${_ARGS}' has mustprogress, which lets LLVM delete a loop without side effects.")
+		endif()
+	endforeach()
+
 elseif(CASE STREQUAL "debug_info")
 	# -d and -g describe the program to debuggers, in the files, lines and columns of the source.
 	set(DEBUG_PROGRAM "${TESTS}/cli/debug.bb")
