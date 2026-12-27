@@ -17,20 +17,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blitzllvm.h"
 #include "blitzllvm/types/int32_rect.hpp"
 #include "blitzllvm/types/int32_vector2.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 	void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
 	int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
-	int32_t bb_create_image(int32_t width, int32_t height, int32_t frames);
-	void bb_free_image(int32_t handle);
-	int32_t bb_image_width(int32_t handle);
-	int32_t bb_image_height(int32_t handle);
-	int32_t bb_image_buffer(int32_t handle, int32_t frame);
-	int32_t bb_load_image(const char* file);
 
 	// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
 	// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
