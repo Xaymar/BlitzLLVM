@@ -16,6 +16,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string>
+#include "blitzllvm/types/owner.hpp"
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "system/names.hpp"
@@ -23,7 +24,7 @@
 // Where the text of the profiling goes (stderr, a file, a string the program can take) and the numbers of the last frame.
 namespace blitzllvm::runtime {
 	namespace profile {
-		static FILE* output_file = nullptr;
+		static blitzllvm::types::owner_file output_file;
 
 		// Sections of the program (ProfileSectionStart/End): their keys come after the ones above, in the order they were first used.
 		static constexpr uint32_t custom_max = 64;
@@ -93,18 +94,15 @@ namespace blitzllvm::runtime {
 		if (length <= 0) {
 			return;
 		}
-		FILE* target = profile::output_file ? profile::output_file : stderr;
+		FILE* target = profile::output_file ? profile::output_file.get() : stderr;
 		fwrite(text, 1, static_cast<size_t>(length), target);
 		fflush(target);
 	}
 
 	void profile_set_output(const char* path) {
-		if (profile::output_file) {
-			fclose(profile::output_file);
-			profile::output_file = nullptr;
-		}
+		profile::output_file.reset();
 		if (path && *path) {
-			profile::output_file = bb_name_fopen(path, "wb");
+			profile::output_file.reset(bb_name_fopen(path, "wb"));
 			if (!profile::output_file) {
 				fprintf(stderr, "warning: the profiling output file %s could not be opened, using stderr\n", path);
 			}
