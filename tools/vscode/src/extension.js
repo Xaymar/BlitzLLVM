@@ -328,9 +328,8 @@ function wordAtCursor() {
 async function showHelp(word) {
   const folder = helpFolder();
   if (!folder) {
-    const choice = await vscode.window.showErrorMessage('The help of BlitzLLVM was not found. Set "blitz.installPath" or "blitz.help.path" to where BlitzLLVM is installed, or open the help online.', 'Open Online', 'Open Settings');
-    if (choice === 'Open Online') vscode.env.openExternal(vscode.Uri.parse('https://github.com/Xaymar/BlitzLLVM/wiki/Command-Index'));
-    else if (choice === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', 'blitz.help');
+    const choice = await vscode.window.showErrorMessage('The help of BlitzLLVM was not found. Set "blitz.installPath" to the folder BlitzLLVM is installed in, or "blitz.help.path" to the folder of the help.', 'Open Settings');
+    if (choice === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', 'blitz.help');
     return;
   }
   const page = help.pageFor(folder, typeof word === 'string' ? word : wordAtCursor());

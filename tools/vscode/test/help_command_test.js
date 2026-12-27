@@ -62,8 +62,8 @@ const vscode = {
     },
     createOutputChannel: () => ({ dispose() {} }),
     createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
-    showErrorMessage: async (message) => {
-      calls.push(['error', message]);
+    showErrorMessage: async (message, ...buttons) => {
+      calls.push(['error', message, ...buttons]);
       return undefined;
     },
   },
@@ -162,11 +162,13 @@ async function main() {
   assert.match(call[1], /^http:\/\/127\.0\.0\.1:\d+\/commands\/CreateCube\.html$/);
   remoteName = undefined;
 
-  // No help: an error with a way out
+  // No help: an error that names the settings, and a button for them
   config = { installPath: path.join(root, 'none'), 'compiler.path': path.join(root, 'none') };
   await commands.get('blitz.help')();
   call = calls.pop();
   assert.strictEqual(call[0], 'error');
+  assert.match(call[1], /blitz\.installPath.*blitz\.help\.path/);
+  assert.deepStrictEqual(call.slice(2), ['Open Settings']);
 
   for (const d of context.subscriptions) if (d && d.dispose) d.dispose();
   console.log('help_command_test: ok');
