@@ -33,7 +33,7 @@ surface* s = need_surface(handle, what);       // handle -> pointer, bounds chec
 if (index out of range) { bb_runtime_error(...); exit(1); }
 s->dirty = true;
 blitzllvm::runtime::surface_epoch++;                           // global read-modify-write
-blitzllvm::runtime::surface_vertices_changed(*s);              // bound_valid = false, geometry_version++, cull_cached check, vertex_version++
+blitzllvm::runtime::surface::vertices_changed(*s);              // bound_valid = false, geometry_version++, cull_cached check, vertex_version++
 ```
 
 The optimizer never sees the call and the loop together, so nothing of it is hoisted, and the increments make every
@@ -268,7 +268,7 @@ blitzllvm::runtime::surfaces_pending = true;
 inline void settle(surface& s) {
 	if (s.pending_vertices | s.pending_topology) {
 		s.geometry_version++;
-		if (!s.pending_topology) s.vertex_version++;   // same rule as surface_vertices_changed today
+		if (!s.pending_topology) s.vertex_version++;   // same rule as surface::vertices_changed today
 		if (s.cull_cached) { s.cull_cached = false; mesh_epoch++; }
 		s.pending_vertices = s.pending_topology = false;
 	}
@@ -361,7 +361,7 @@ What this says, to be checked on the real machines:
 
 One change per PR, in this order:
 
-1. **Bookkeeping once per surface** (`surface_settle`, constant stores in the writers). Independent of the rest:
+1. **Bookkeeping once per surface** (`surface::settle`, constant stores in the writers). Independent of the rest:
    [#802](https://github.com/Xaymar/BlitzLLVM/pull/802).
 2. to 4. **The cached runtime**, one PR, one commit each: the manifest and shipped sources (`tools/runtime_sources.py`,
    no behaviour change), the cache in blitzcc (`runtime_cache.cpp`: key, `deps.txt` check, lock, parallel prepare,

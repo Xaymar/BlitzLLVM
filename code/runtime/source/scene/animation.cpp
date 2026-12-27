@@ -651,10 +651,10 @@ namespace blitzllvm::runtime::anim {
 			}
 			// The box through the matrix: its center moved, and its half size along each axis out of the turned axes.
 			float32_matrix4x4_t const & m = sk.palette[b];
-			float32_vector3_t center = transform_point(m, (box.lo + box.hi) * 0.5f);
+			float32_vector3_t center = m.transform_point((box.lo + box.hi) * 0.5f);
 			float32_vector3_t half = (box.hi - box.lo) * 0.5f;
 			std::array<float32_vector3_t, 3> axes = {
-				{transform_direction(m, {1, 0, 0}), transform_direction(m, {0, 1, 0}), transform_direction(m, {0, 0, 1})}
+				{m.transform_direction({1, 0, 0}), m.transform_direction({0, 1, 0}), m.transform_direction({0, 0, 1})}
 			};
 			float32_vector3_t& lo = b ? moved_lo : still_lo;
 			float32_vector3_t& hi = b ? moved_hi : still_hi;
@@ -779,7 +779,7 @@ namespace blitzllvm::runtime::anim {
 				if (!e) {
 					continue;
 				}
-				float32_matrix4x4_t pose_inverse = affine_inverse(models[i]);
+				float32_matrix4x4_t pose_inverse = models[i].affine_inverse();
 				// The bones of this mesh, from the bind pose straight into the space of the mesh: one matrix per bone instead of
 				// a second pair of transforms per vertex.
 				if (!local_skin) {
@@ -798,8 +798,8 @@ namespace blitzllvm::runtime::anim {
 						sk->posed_normal.reserve(surf->vertices.size);
 						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size;
 						for (uint32_t v = 0; v < surf->vertices.size; v++) {
-							sk->posed_position[v] = transform_point(bind, sk->bind_position[v]);
-							sk->posed_normal[v] = transform_direction(bind, sk->bind_normal[v]);
+							sk->posed_position[v] = bind.transform_point(sk->bind_position[v]);
+							sk->posed_normal[v] = bind.transform_direction(sk->bind_normal[v]);
 						}
 						sk->bind = bind;
 						if (surf->blend) {
@@ -815,7 +815,7 @@ namespace blitzllvm::runtime::anim {
 					sk->palette[0] = pose_inverse;
 					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(float32_matrix4x4_t));
 					surf->dirty = true;
-					track_pose(*surf, sk->pose_version, n.handle);
+					surf->track_pose(sk->pose_version, n.handle);
 					if (skin_draw_box(*sk, surf->pose_box.data())) {
 						surf->pose_pending = true;
 					} else {
@@ -886,7 +886,7 @@ extern "C" {
 		for (uint32_t i = 0; i < animated_entities.size; i++) {
 			int32_t handle = animated_entities[i];
 			entity* e = get_entity(handle);
-			if (!e || (!e->anim && !md2_of(*e))) {
+			if (!e || (!e->anim && !e->md2_of())) {
 				continue;
 			}
 			animated_entities[kept++] = handle;
@@ -946,7 +946,7 @@ extern "C" {
 		// Models from .md2 files are moved on in the same time.
 		for (uint32_t i = 0; i < animated_entities.size; i++) {
 			entity* e = get_entity(animated_entities[i]);
-			if (e && md2_of(*e)) {
+			if (e && e->md2_of()) {
 				md2_animate(animated_entities[i], world_speed);
 			}
 		}
@@ -1161,7 +1161,7 @@ extern "C" {
 			n->user_keys = true;
 			float32_matrix4x4_t local = compose(n->pos, n->scale, n->rot);
 			n->bind_model = (parent >= 0) ? a.nodes[static_cast<uint32_t>(parent)]->bind_model * local : local;
-			n->inverse_bind = affine_inverse(n->bind_model);
+			n->inverse_bind = n->bind_model.affine_inverse();
 			int32_t index = static_cast<int32_t>(a.nodes.size);
 			a.nodes.push(n);
 			buffer<int32_t> kids;
@@ -1275,7 +1275,7 @@ animation& blitzllvm::runtime::anim::capture_nodes(int32_t handle) {
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
 		anim_node& n = *a->nodes[i];
 		entity* ne = get_entity(n.handle);
-		n.is_bone = ne && is_bone(*ne);
+		n.is_bone = ne && ne->is_bone();
 		for (uint32_t k = 0; k < old.size; k++) {
 			anim_node* o = old[k];
 			if (o && (o->handle == n.handle)) {

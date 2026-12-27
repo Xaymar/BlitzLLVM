@@ -118,6 +118,54 @@ namespace blitzllvm::types {
 		float operator[](size_t i) const {
 			return values[i];
 		}
+
+		// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
+		[[gnu::always_inline]]
+		float32_vector3_t transform_point(float32_vector3_t p) const {
+			float4 r = columns[0] * simd::splat(p.x) + columns[1] * simd::splat(p.y) + columns[2] * simd::splat(p.z) + columns[3];
+			float32_vector3_t out;
+			simd::store3(out.data(), r);
+			return out;
+		}
+
+		// A direction through the matrix: turned and scaled, not moved.
+		[[gnu::always_inline]]
+		float32_vector3_t transform_direction(float32_vector3_t p) const {
+			float4 r = columns[0] * simd::splat(p.x) + columns[1] * simd::splat(p.y) + columns[2] * simd::splat(p.z);
+			float32_vector3_t out;
+			simd::store3(out.data(), r);
+			return out;
+		}
+
+		// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
+		// everything (determinant 1e-12 or less) gives a 3x3 part of zeros.
+		[[gnu::always_inline]]
+		float32_matrix4x4_t affine_inverse() const {
+			float a = values[0];
+			float b = values[4];
+			float c = values[8];
+			float d = values[1];
+			float e = values[5];
+			float f = values[9];
+			float g = values[2];
+			float h = values[6];
+			float i = values[10];
+			float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+			float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
+			std::array<float, 9> r = {
+				(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
+			};
+			float32_matrix4x4_t out = float32_matrix4x4_t::identity();
+			for (uint32_t row = 0; row < 3; row++) {
+				for (uint32_t col = 0; col < 3; col++) {
+					out[col * 4 + row] = r[row * 3 + col];
+				}
+			}
+			out[12] = -(out[0] * values[12] + out[4] * values[13] + out[8] * values[14]);
+			out[13] = -(out[1] * values[12] + out[5] * values[13] + out[9] * values[14]);
+			out[14] = -(out[2] * values[12] + out[6] * values[13] + out[10] * values[14]);
+			return out;
+		}
 	};
 
 	static_assert(sizeof(float32_matrix3x3_t) == 9 * sizeof(float) && alignof(float32_matrix3x3_t) == alignof(float));
@@ -184,54 +232,6 @@ namespace blitzllvm::types {
 			r.columns[c] = sum;
 		}
 		return r;
-	}
-
-	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
-	[[gnu::always_inline]]
-	inline float32_vector3_t transform_point(float32_matrix4x4_t const & m, float32_vector3_t p) {
-		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z) + m.columns[3];
-		float32_vector3_t out;
-		simd::store3(out.data(), r);
-		return out;
-	}
-
-	// A direction through the matrix: turned and scaled, not moved.
-	[[gnu::always_inline]]
-	inline float32_vector3_t transform_direction(float32_matrix4x4_t const & m, float32_vector3_t p) {
-		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z);
-		float32_vector3_t out;
-		simd::store3(out.data(), r);
-		return out;
-	}
-
-	// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
-	// everything (determinant 1e-12 or less) gives a 3x3 part of zeros.
-	[[gnu::always_inline]]
-	inline float32_matrix4x4_t affine_inverse(float32_matrix4x4_t const & m) {
-		float a = m[0];
-		float b = m[4];
-		float c = m[8];
-		float d = m[1];
-		float e = m[5];
-		float f = m[9];
-		float g = m[2];
-		float h = m[6];
-		float i = m[10];
-		float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-		float inv = (fabsf(det) > 1e-12f) ? 1.0f / det : 0.0f;
-		std::array<float, 9> r = {
-			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
-		};
-		float32_matrix4x4_t out = float32_matrix4x4_t::identity();
-		for (uint32_t row = 0; row < 3; row++) {
-			for (uint32_t col = 0; col < 3; col++) {
-				out[col * 4 + row] = r[row * 3 + col];
-			}
-		}
-		out[12] = -(out[0] * m[12] + out[4] * m[13] + out[8] * m[14]);
-		out[13] = -(out[1] * m[12] + out[5] * m[13] + out[9] * m[14]);
-		out[14] = -(out[2] * m[12] + out[6] * m[13] + out[10] * m[14]);
-		return out;
 	}
 
 } // namespace blitzllvm::types

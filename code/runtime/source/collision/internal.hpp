@@ -83,19 +83,19 @@ namespace blitzllvm::runtime::collision {
 		vertex3d const & a = surf.vertices[surf.indices[i]];
 		vertex3d const & b = surf.vertices[surf.indices[i + 1]];
 		vertex3d const & c = surf.vertices[surf.indices[i + 2]];
-		return {transform_point(m, {a.x, a.y, a.z}), transform_point(m, {b.x, b.y, b.z}), transform_point(m, {c.x, c.y, c.z}), static_cast<int32_t>(s) + 1, static_cast<int32_t>(i / 3)};
+		return {m.transform_point({a.x, a.y, a.z}), m.transform_point({b.x, b.y, b.z}), m.transform_point({c.x, c.y, c.z}), static_cast<int32_t>(s) + 1, static_cast<int32_t>(i / 3)};
 	}
 
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
 	template<typename F>
 	void each_triangle_matrix(entity& e, float32_matrix4x4_t const & m, box3 const & area, F&& visit) {
-		if (terrain_of(e)) {
+		if (e.terrain_of()) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
-			float32_matrix4x4_t inverse = affine_inverse(m);
+			float32_matrix4x4_t inverse = m.affine_inverse();
 			box3 local;
 			for (int32_t corner = 0; corner < 8; corner++) {
-				local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
+				local.add(inverse.transform_point({(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 			}
 			int32_t n = e.look.terrain->size;
 			int32_t x0 = static_cast<int32_t>(floorf(local.lo.x)) - 1;
@@ -109,10 +109,10 @@ namespace blitzllvm::runtime::collision {
 			const float* h = e.look.terrain->heights;
 			for (int32_t z = z0; z <= z1; z++) {
 				for (int32_t x = x0; x <= x1; x++) {
-					float32_vector3_t p00 = transform_point(m, {static_cast<float>(x), h[z * (n + 1) + x], static_cast<float>(z)});
-					float32_vector3_t p10 = transform_point(m, {static_cast<float>(x + 1), h[z * (n + 1) + x + 1], static_cast<float>(z)});
-					float32_vector3_t p01 = transform_point(m, {static_cast<float>(x), h[(z + 1) * (n + 1) + x], static_cast<float>(z + 1)});
-					float32_vector3_t p11 = transform_point(m, {static_cast<float>(x + 1), h[(z + 1) * (n + 1) + x + 1], static_cast<float>(z + 1)});
+					float32_vector3_t p00 = m.transform_point({static_cast<float>(x), h[z * (n + 1) + x], static_cast<float>(z)});
+					float32_vector3_t p10 = m.transform_point({static_cast<float>(x + 1), h[z * (n + 1) + x + 1], static_cast<float>(z)});
+					float32_vector3_t p01 = m.transform_point({static_cast<float>(x), h[(z + 1) * (n + 1) + x], static_cast<float>(z + 1)});
+					float32_vector3_t p11 = m.transform_point({static_cast<float>(x + 1), h[(z + 1) * (n + 1) + x + 1], static_cast<float>(z + 1)});
 					// The same triangles as the mesh (update_terrain), in the same order, wound clockwise seen from above.
 					if (terrain_cell_splits_main(x, z)) {
 						visit(triangle{p00, p11, p10, 0, (z * n + x) * 2});
@@ -128,7 +128,7 @@ namespace blitzllvm::runtime::collision {
 
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface& surf = *e.surfaces[s];
-			realize_pose(surf);
+			surf.realize_pose();
 			for (uint32_t i = 0; !surf.lines && (i + 2 < surf.indices.size); i += 3) {
 				triangle t = world_triangle(e, s, i / 3, m);
 				box3 tb;
@@ -157,7 +157,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		std::array<float32_vector3_t, 8> c = {};
 		for (uint32_t i = 0; i < 8; i++) {
-			c[i] = transform_point(m, {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z});
+			c[i] = m.transform_point({(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z});
 		}
 		static const std::array<std::array<uint32_t, 3>, 12> faces = {
 			{

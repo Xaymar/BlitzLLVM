@@ -634,7 +634,7 @@ namespace blitzllvm::runtime::models {
 			for (uint32_t v = 0; v < count; v++) {
 				float32_vector3_t p = float32_vector3_t::from(mesh.vertices.data + v * 3);
 				if (inverse) {
-					p = transform_point(*inverse, p);
+					p = inverse->transform_point(p);
 				}
 				position.push(p[0]);
 				position.push(p[2]);
@@ -1104,7 +1104,7 @@ namespace blitzllvm::runtime::models {
 			set_pose(*out, tag, shift, pos, scale, turn);
 
 			if (kind == 0 && object >= 0) {
-				float32_matrix4x4_t inverse = affine_inverse(tag.world);
+				float32_matrix4x4_t inverse = tag.world.affine_inverse();
 				make_mesh(scene, scene.objects[static_cast<uint32_t>(object)]->mesh, &inverse, *out);
 				mesh_used[static_cast<uint32_t>(object)] = 1;
 			} else if (kind) {

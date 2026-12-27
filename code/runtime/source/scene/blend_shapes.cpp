@@ -176,8 +176,8 @@ namespace blitzllvm::runtime {
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
 			uint32_t v = b.vertex[slot];
 			if (v < sk->posed_position.size) {
-				sk->posed_position[v] = transform_point(sk->bind, position[slot]);
-				sk->posed_normal[v] = transform_direction(sk->bind, normal[slot]);
+				sk->posed_position[v] = sk->bind.transform_point(position[slot]);
+				sk->posed_normal[v] = sk->bind.transform_direction(normal[slot]);
 			}
 		}
 		sk->rest_serial++;
@@ -197,10 +197,10 @@ namespace blitzllvm::runtime {
 			anim::make_bone_boxes(*sk, sk->palette.size ? sk->palette.size : sk->bone_boxes.size);
 			if (sk->palette.size) {
 				s.dirty = true;
-				track_pose(s, sk->pose_version, 0);
+				s.track_pose(sk->pose_version, 0);
 				s.pose_pending = true;
 				if (!anim::skin_draw_box(*sk, s.pose_box.data())) {
-					realize_pose(s);
+					s.realize_pose();
 				}
 			}
 			return;
@@ -226,7 +226,7 @@ namespace blitzllvm::runtime {
 			}
 		}
 		s.dirty = true;
-		surface_vertices_changed(s);
+		s.vertices_changed();
 	}
 
 	void blend_flush() {

@@ -281,8 +281,8 @@ namespace blitzllvm::runtime::models {
 								v.color = {static_cast<float>(c.x), static_cast<float>(c.y), static_cast<float>(c.z), static_cast<float>(c.w)};
 							}
 							if (skin) {
-								v.pos = transform_point(to_world, v.pos);
-								v.normal = transform_direction(to_world, v.normal);
+								v.pos = to_world.transform_point(v.pos);
+								v.normal = to_world.transform_direction(v.normal);
 								// Up to eight joints, the heaviest, made to add up to 1.
 								std::array<float, 8> w = {};
 								std::array<int32_t, 8> j = {};
@@ -451,7 +451,7 @@ namespace blitzllvm::runtime::models {
 						any = true;
 						// Where the vertices (which are in the world now) go into the space of the joint: the opposite of where it was bound.
 						if (!joint.has_inverse_bind) {
-							joint.inverse_bind = affine_inverse(matrix_in(cluster->bind_to_world));
+							joint.inverse_bind = matrix_in(cluster->bind_to_world).affine_inverse();
 							joint.has_inverse_bind = true;
 						}
 					}
@@ -463,11 +463,11 @@ namespace blitzllvm::runtime::models {
 					}
 					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 					// the animation puts back in, so they are moved by the opposite of it here (as for glTF).
-					float32_matrix4x4_t inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
+					float32_matrix4x4_t inverse = bind_of(static_cast<uint32_t>(pending.node)).affine_inverse();
 					for (uint32_t v = 0; v < n.vertices.size; v++) {
 						vertex_info& vertex = n.vertices[v];
-						vertex.pos = transform_point(inverse, vertex.pos);
-						float32_vector3_t q = transform_direction(inverse, vertex.normal);
+						vertex.pos = inverse.transform_point(vertex.pos);
+						float32_vector3_t q = inverse.transform_direction(vertex.normal);
 						float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 						if (len > 1e-20f) {
 							for (uint32_t c = 0; c < 3; c++)

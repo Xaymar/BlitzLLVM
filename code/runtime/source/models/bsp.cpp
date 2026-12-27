@@ -163,7 +163,7 @@ namespace blitzllvm::runtime::models::bsp {
 		v.u = b.v[3];
 		v.v = b.v[4];
 		v.set_color(b.v[10] / 255.0f, b.v[11] / 255.0f, b.v[12] / 255.0f, 1);
-		push_vertex(s, v, {b.v[5], b.v[6], 0, 0}); // The second set is where the lightmap is.
+		s.push_vertex(v, {b.v[5], b.v[6], 0, 0}); // The second set is where the lightmap is.
 	}
 
 	// The texture of one lightmap of the level, with the gamma of LoadBSP applied.
@@ -560,7 +560,7 @@ extern "C" {
 				}
 			}
 			s.dirty = true;
-			blitzllvm::runtime::surface_changed(s);
+			s.changed();
 			s.bound_valid = false;
 		}
 

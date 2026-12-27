@@ -39,15 +39,15 @@ namespace blitzllvm::runtime {
 			float total = 0;
 			for (uint32_t w = job->start[v]; w < job->start[v + 1]; w++) {
 				float32_matrix4x4_t const & m = job->bones[job->bone[w]];
-				moved += transform_point(m, p) * job->weight[w];
-				moved_normal += transform_direction(m, n3) * job->weight[w];
+				moved += m.transform_point(p) * job->weight[w];
+				moved_normal += m.transform_direction(n3) * job->weight[w];
 				total += job->weight[w];
 			}
 			float32_vector3_t local;
 			float32_vector3_t local_normal;
 			if (total < 1e-6f) {
-				local = transform_point(*job->unbound, p);
-				local_normal = transform_direction(*job->unbound, n3);
+				local = job->unbound->transform_point(p);
+				local_normal = job->unbound->transform_direction(n3);
 			} else {
 				local = moved;
 				local_normal = moved_normal;

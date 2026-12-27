@@ -171,7 +171,7 @@ namespace blitzllvm::runtime::gfx {
 	// surface (from the model or PaintSurface) is, if it has one.
 	inline int32_t surface_blend(blitzllvm::runtime::entity const & e, blitzllvm::runtime::material const * paint) {
 		if (e.drawn.blend_set || !paint || !paint->blend) {
-			return blitzllvm::runtime::entity_blend(e);
+			return e.blend_mode();
 		}
 		return paint->blend;
 	}

@@ -94,11 +94,11 @@ namespace blitzllvm::runtime::gfx {
 		if (s.lines) {
 			return false; // Lines are clipped to the view by the GPU however long they are.
 		}
-		const uint32_t version = blitzllvm::runtime::geometry_version(s);
+		const uint32_t version = s.geometry_version();
 		if (s.long_edges_version == version) {
 			return s.long_edges;
 		}
-		const uint32_t vertices = blitzllvm::runtime::vertex_version(s);
+		const uint32_t vertices = s.vertex_version();
 		const bool only_moved = (s.long_edges_version != 0xFFFFFFFFu) && (version - s.long_edges_version == vertices - s.long_edges_vertices);
 		const bool have_from = only_moved && !s.long_edges && (s.long_edges_from.size == s.vertices.size * 3);
 		s.long_edges_version = version;
@@ -160,7 +160,7 @@ namespace blitzllvm::runtime::gfx {
 		if (s.pose_pending && s.pose_md2 && !blitzllvm::runtime::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
 			return false;
 		}
-		blitzllvm::runtime::realize_pose(s);
+		s.realize_pose();
 		return surface_has_long_edges(s);
 	}
 
@@ -193,12 +193,12 @@ namespace blitzllvm::runtime::gfx {
 		memcpy(key.data() + 32, current_view.data(), sizeof(float) * 3);
 		key[35] = current_near;
 		// The last value of the key is not compared: it says whether anything was cut.
-		if (src.clip_key_valid && (src.clip_key_version == blitzllvm::runtime::geometry_version(src)) && !memcmp(src.clip_key.data(), key.data(), sizeof(key) - sizeof(float))) {
+		if (src.clip_key_valid && (src.clip_key_version == src.geometry_version()) && !memcmp(src.clip_key.data(), key.data(), sizeof(key) - sizeof(float))) {
 			return (src.clip_key[39] > 0.5f) ? src.clip_draw : nullptr;
 		}
 		memcpy(src.clip_key.data(), key.data(), sizeof(key));
 		src.clip_key_valid = true;
-		src.clip_key_version = blitzllvm::runtime::geometry_version(src);
+		src.clip_key_version = src.geometry_version();
 		src.clip_key[39] = 0.0f;
 
 		const uint32_t count = src.vertices.size;
@@ -320,7 +320,7 @@ namespace blitzllvm::runtime::gfx {
 			memcpy(out.second.data, src.second.data, static_cast<size_t>(count) * sizeof(blitzllvm::runtime::vertex3d_second));
 			out.second.size = count;
 		} else {
-			blitzllvm::runtime::second_drop(out);
+			out.drop_second();
 		}
 		out.has_second = src.has_second;
 		out.indices.reserve(src.indices.size);
@@ -363,7 +363,7 @@ namespace blitzllvm::runtime::gfx {
 				float32_vector4_t color;
 				v.get_normal(n.data());
 				v.get_color(color.data());
-				blitzllvm::runtime::vertex3d_second second = blitzllvm::runtime::second_of(src, ids[k]);
+				blitzllvm::runtime::vertex3d_second second = src.second_of(ids[k]);
 				const std::array<double, 10> values = {v.x, v.y, v.z, n[0], n[1], n[2], v.u, v.v, second.u, second.v};
 				memcpy(p.v.data(), values.data(), sizeof(values));
 				for (uint32_t c = 0; c < 4; c++) {
@@ -440,7 +440,7 @@ namespace blitzllvm::runtime::gfx {
 					v.u = static_cast<float>(p.v[6]);
 					v.v = static_cast<float>(p.v[7]);
 					v.set_color(static_cast<float>(p.color[0]), static_cast<float>(p.color[1]), static_cast<float>(p.color[2]), static_cast<float>(p.color[3]));
-					blitzllvm::runtime::push_vertex(out, v, {static_cast<float>(p.v[8]), static_cast<float>(p.v[9]), 0, 0});
+					out.push_vertex(v, {static_cast<float>(p.v[8]), static_cast<float>(p.v[9]), 0, 0});
 					out.indices.push(first + static_cast<uint32_t>(k));
 				}
 			}

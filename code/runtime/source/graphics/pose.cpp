@@ -323,7 +323,7 @@ namespace blitzllvm::runtime::gfx {
 				return false;
 			}
 			chain = &sk->pose_version;
-		} else if (md2_of(e) && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && blitzllvm::runtime::md2_shown_pose(e, md2) && (md2.vertices == count)) {
+		} else if (e.md2_of() && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && blitzllvm::runtime::md2_shown_pose(e, md2) && (md2.vertices == count)) {
 			chain = md2.pose_version;
 		} else {
 			return false;
@@ -332,8 +332,8 @@ namespace blitzllvm::runtime::gfx {
 			return false;
 		}
 
-		const uint32_t geometry = blitzllvm::runtime::geometry_version(s);
-		const uint32_t version = blitzllvm::runtime::vertex_version(s);
+		const uint32_t geometry = s.geometry_version();
+		const uint32_t version = s.vertex_version();
 		gpu = static_cast<surface_gpu*>(s.gpu);
 		surface_pose* p = gpu ? gpu->pose : nullptr;
 		// Two poses of the same surface in one flush (it was drawn, animated and drawn again before the frame was sent): the block has room

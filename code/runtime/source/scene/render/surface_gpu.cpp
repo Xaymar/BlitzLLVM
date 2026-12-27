@@ -364,8 +364,8 @@ namespace blitzllvm::runtime::gfx {
 		s.gpu = gpu;
 		s.dirty = false;
 		s.bound_valid = false;
-		gpu->uploaded_geometry = blitzllvm::runtime::geometry_version(s);
-		gpu->uploaded_vertex_version = blitzllvm::runtime::vertex_version(s);
+		gpu->uploaded_geometry = s.geometry_version();
+		gpu->uploaded_vertex_version = s.vertex_version();
 		return true;
 	}
 
@@ -464,13 +464,13 @@ namespace blitzllvm::runtime::gfx {
 		// that flush is done. For the vertices that only means that a second change before the next draw takes another buffer.
 		gpu->index_count = s.indices.size;
 		gpu->vertex_count = s.vertices.size;
-		gpu->uploaded_geometry = blitzllvm::runtime::geometry_version(s);
-		gpu->uploaded_vertex_version = blitzllvm::runtime::vertex_version(s);
+		gpu->uploaded_geometry = s.geometry_version();
+		gpu->uploaded_vertex_version = s.vertex_version();
 		return gpu;
 	}
 
 	surface_gpu* upload_surface(blitzllvm::runtime::surface& s) {
-		blitzllvm::runtime::realize_pose(s); // What is sent are the vertices of the last pose.
+		s.realize_pose(); // What is sent are the vertices of the last pose.
 		if (!s.dirty && s.gpu && static_cast<surface_gpu*>(s.gpu)->vertex_buffer) { // No buffer: the device was lost, see destroy_surface_buffers.
 			return static_cast<surface_gpu*>(s.gpu);
 		}
@@ -487,8 +487,8 @@ namespace blitzllvm::runtime::gfx {
 		uint64_t isize = static_cast<uint64_t>(s.indices.size) * sizeof(uint32_t);
 		// When only what is in the vertices changed since the buffers were filled, the index buffer still has the right triangles. A surface
 		// that was made dirty without a new geometry_version (the renderer's own, see build_plane) is copied whole.
-		const uint32_t changes = gpu ? blitzllvm::runtime::geometry_version(s) - gpu->uploaded_geometry : 0;
-		const bool same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == blitzllvm::runtime::vertex_version(s) - gpu->uploaded_vertex_version) && (s.indices.size == gpu->index_count);
+		const uint32_t changes = gpu ? s.geometry_version() - gpu->uploaded_geometry : 0;
+		const bool same_triangles = gpu && gpu->index_buffer && (changes != 0) && (changes == s.vertex_version() - gpu->uploaded_vertex_version) && (s.indices.size == gpu->index_count);
 		// The GPU may still read it for the flushes that were sent and are not done, and the draws that wait use it as well.
 		bool unused = gpu && buffer_is_free(gpu->used_by_flush);
 		// A surface that gets or loses its second set of texture coordinates gets a new buffer, so that draws of one buffer always read it the same way.
@@ -503,8 +503,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 			gpu->index_count = s.indices.size;
 			gpu->vertex_count = s.vertices.size;
-			gpu->uploaded_geometry = blitzllvm::runtime::geometry_version(s);
-			gpu->uploaded_vertex_version = blitzllvm::runtime::vertex_version(s);
+			gpu->uploaded_geometry = s.geometry_version();
+			gpu->uploaded_vertex_version = s.vertex_version();
 			return gpu;
 		}
 		if (gpu && gpu->vertex_buffer) {
@@ -541,8 +541,8 @@ namespace blitzllvm::runtime::gfx {
 
 		gpu->index_count = s.indices.size;
 		gpu->vertex_count = s.vertices.size;
-		gpu->uploaded_geometry = blitzllvm::runtime::geometry_version(s);
-		gpu->uploaded_vertex_version = blitzllvm::runtime::vertex_version(s);
+		gpu->uploaded_geometry = s.geometry_version();
+		gpu->uploaded_vertex_version = s.vertex_version();
 		s.gpu = gpu;
 		return gpu;
 	}

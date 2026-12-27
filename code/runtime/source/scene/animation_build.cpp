@@ -40,7 +40,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 			if (!e) {
 				return 0;
 			}
-			if (is_anim_mesh(*e)) {
+			if (e->is_anim_mesh()) {
 				return h;
 			}
 			h = e->parent;
@@ -59,7 +59,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 		entity* e = get_entity(mesh);
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
-			realize_pose(*s); // The rest pose is where the vertices are now, which is the last pose if they were posed.
+			s->realize_pose(); // The rest pose is where the vertices are now, which is the last pose if they were posed.
 			if (s->skin) {
 				destroy_skin(s->skin);
 				s->skin = nullptr;
@@ -98,7 +98,7 @@ namespace blitzllvm::runtime::scene::animation_build {
 			s->skin = sk;
 			s->dirty = true;
 			posed_models_made.store(true, std::memory_order_relaxed);
-			surface_vertices_changed(*s);
+			s->vertices_changed();
 		}
 	}
 
@@ -157,7 +157,7 @@ extern "C" {
 	// CreateBone(parent[, name$]): a bone below a mesh of CreateAnimMesh or below another bone of one.
 	int32_t bb_create_bone(int32_t parent, const char* name) {
 		entity* p = need(parent, "CreateBone");
-		if (!is_anim_mesh(*p) && !is_bone(*p)) {
+		if (!p->is_anim_mesh() && !p->is_bone()) {
 			anim::fail("CreateBone: the parent has to be a mesh of CreateAnimMesh or a bone below one.");
 		}
 		int32_t handle = add_entity(entity_type::PIVOT, parent);
@@ -176,7 +176,7 @@ extern "C" {
 			anim::fail("VertexWeight: the vertex does not exist.");
 		}
 		entity* b = need(bone, "VertexWeight");
-		if (!is_bone(*b)) {
+		if (!b->is_bone()) {
 			anim::fail("VertexWeight: the entity is not a bone of CreateBone.");
 		}
 		int32_t mesh = anim_mesh_of(bone);
@@ -234,7 +234,7 @@ extern "C" {
 	// weights that VertexWeight gave. What changes after this (VertexCoords, VertexWeight, moving bones, new bones) counts from the next call.
 	BB_ENTITY_COMMAND(void, bb_capture_rest_pose, "CaptureRestPose", (), ()) {
 		const int32_t mesh = handle;
-		if (!is_anim_mesh(*e)) {
+		if (!e->is_anim_mesh()) {
 			anim::fail("CaptureRestPose: the entity is not a mesh of CreateAnimMesh.");
 		}
 		capture(mesh, true, true);

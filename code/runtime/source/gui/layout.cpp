@@ -427,8 +427,8 @@ namespace blitzllvm::runtime::gui {
 			}
 			at += width;
 		}
-		int32_t frame = g ? window_frame(*g) : 0;
-		*y = frame + ((g && (g->style & 1)) ? title_bar_height(*g) : 0);
+		int32_t frame = g ? g->window_frame() : 0;
+		*y = frame + ((g && (g->style & 1)) ? g->title_bar_height() : 0);
 		*h = menu_height;
 	}
 
@@ -490,8 +490,8 @@ namespace blitzllvm::runtime::gui {
 			return 0; // A window of the computer has the boxes of the computer.
 		}
 		int32_t frame = (g.style & 2) ? frame_width : 3;
-		int32_t bw = title_box_width(g);
-		*y = frame + (title_bar_height(g) - title_box_height(g)) / 2;
+		int32_t bw = g.title_box_width();
+		*y = frame + (g.title_bar_height() - g.title_box_height()) / 2;
 		*close_x = g.shape.w - frame - 2 - bw;
 		*max_x = *close_x - bw;
 		*min_x = *max_x - bw;

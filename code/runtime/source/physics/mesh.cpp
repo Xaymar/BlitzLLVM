@@ -12,7 +12,7 @@
 
 namespace blitzllvm::runtime::collision {
 	bool physics_mesh_usable(entity const & e, uint32_t min_triangles) {
-		if (terrain_of(e) || !e.surfaces.size) {
+		if (e.terrain_of() || !e.surfaces.size) {
 			return false;
 		}
 		uint32_t triangles = 0;
@@ -34,7 +34,7 @@ namespace blitzllvm::runtime::collision {
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			surface const & surf = *e.surfaces[s];
 			mix(reinterpret_cast<uintptr_t>(&surf));
-			mix(blitzllvm::runtime::geometry_version(surf));
+			mix(surf.geometry_version());
 			mix(surf.vertices.size);
 			mix(surf.indices.size);
 		}

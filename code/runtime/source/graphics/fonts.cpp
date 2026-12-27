@@ -56,6 +56,8 @@ namespace blitzllvm::runtime::gfx {
 	// The size of the pictures for more characters: room for about 400 characters of a font 32 pixels high.
 	constexpr int32_t page_size = 1024;
 
+	struct raster;
+
 	struct ttf_font {
 		int32_t height = 0;
 		int32_t ascent = 0;
@@ -73,6 +75,13 @@ namespace blitzllvm::runtime::gfx {
 		std::unordered_map<uint32_t, glyph> more; // By code point. A character the file lacks gets the glyph of '?'.
 		std::array<bool, char_count> lacks = {}; // The file has no glyph for this character of Windows-1252.
 		ttf_font* fallback = nullptr; // SetFontFallback: where the characters the file lacks come from.
+
+		// Operations on the ttf_font (docs/Source-Cleanup.md, rule 18), defined below.
+		void rasterize(int32_t glyph_index, raster& r, glyph& g_) const;
+		atlas_page& room_for(int32_t w, int32_t h, int32_t& x, int32_t& y);
+		const glyph* more_glyph(uint32_t c);
+		const glyph* glyph_of(int32_t c) const;
+		const glyph* next_glyph(const char* text, size_t length, size_t* at);
 	};
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -380,36 +389,36 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// The bitmap and metrics of a glyph of the font file, in the style that is made from the plain one.
-	static void rasterize(ttf_font const * font, int32_t glyph_index, raster& r, glyph& g_) {
+	void ttf_font::rasterize(int32_t glyph_index, raster& r, glyph& g_) const {
 		int32_t advance;
 		int32_t bearing;
-		stbtt_GetGlyphHMetrics(&font->info, glyph_index, &advance, &bearing);
-		g_.advance = static_cast<int32_t>(floorf(static_cast<float>(advance) * font->scale + 0.5f));
+		stbtt_GetGlyphHMetrics(&this->info, glyph_index, &advance, &bearing);
+		g_.advance = static_cast<int32_t>(floorf(static_cast<float>(advance) * this->scale + 0.5f));
 		int32_t x0;
 		int32_t y0;
 		int32_t x1;
 		int32_t y1;
-		stbtt_GetGlyphBitmapBox(&font->info, glyph_index, font->scale, font->scale, &x0, &y0, &x1, &y1);
+		stbtt_GetGlyphBitmapBox(&this->info, glyph_index, this->scale, this->scale, &x0, &y0, &x1, &y1);
 		r.w = x1 - x0;
 		r.h = y1 - y0;
 		// The size of a glyph is whatever the font file says, scaled by the height of the font: a glyph that is far bigger than the
 		// text it is in is made of a broken font, and would be bigger than the picture it has to fit in.
-		if ((r.w > 4 * font->height) || (r.h > 4 * font->height)) {
+		if ((r.w > 4 * this->height) || (r.h > 4 * this->height)) {
 			r.w = r.h = 0;
 		}
 		if ((r.w > 0) && (r.h > 0)) {
 			r.bitmap = static_cast<uint8_t*>(bb_calloc(static_cast<size_t>(r.w) * static_cast<size_t>(r.h), 1));
-			stbtt_MakeGlyphBitmap(&font->info, r.bitmap, r.w, r.h, r.w, font->scale, font->scale, glyph_index);
+			stbtt_MakeGlyphBitmap(&this->info, r.bitmap, r.w, r.h, r.w, this->scale, this->scale, glyph_index);
 			r.left = x0;
 			r.top = y0; // From the baseline, which is above for negative numbers.
-			if (font->make_bold) {
+			if (this->make_bold) {
 				embolden(r);
 			}
-			if (font->make_italic) {
+			if (this->make_italic) {
 				slant(r);
 			}
 		}
-		if (font->make_bold) {
+		if (this->make_bold) {
 			g_.advance += 1;
 		}
 	}
@@ -487,7 +496,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 			glyph& g_ = font->glyphs[static_cast<uint32_t>(c - first_char)];
 			raster& r = rasters[static_cast<uint32_t>(c - first_char)];
-			rasterize(font, glyph_index, r, g_);
+			font->rasterize(glyph_index, r, g_);
 			font->widest = g_.advance > font->widest ? g_.advance : font->widest;
 			area += (r.w + 1) * (r.h + 1);
 		}
@@ -537,8 +546,8 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Finds room for a glyph of w by h pixels in the pictures for more characters, starting a new one where the last is full.
-	static atlas_page& room_for(ttf_font* font, int32_t w, int32_t h, int32_t& x, int32_t& y) {
-		atlas_page* page = (font->pages.size() > 1) ? &font->pages.back() : nullptr;
+	atlas_page& ttf_font::room_for(int32_t w, int32_t h, int32_t& x, int32_t& y) {
+		atlas_page* page = (this->pages.size() > 1) ? &this->pages.back() : nullptr;
 		if (page && (page->x + w + 1 > page->w)) {
 			page->x = 0;
 			page->y += page->row + 1;
@@ -551,8 +560,8 @@ namespace blitzllvm::runtime::gfx {
 				more.w = more.h = more.w * 2;
 			}
 			more.pixels = static_cast<uint8_t*>(bb_calloc(static_cast<size_t>(more.w) * static_cast<size_t>(more.h), 4));
-			font->pages.push_back(more);
-			page = &font->pages.back();
+			this->pages.push_back(more);
+			page = &this->pages.back();
 		}
 		x = page->x;
 		y = page->y;
@@ -577,23 +586,23 @@ namespace blitzllvm::runtime::gfx {
 	// The glyph of a character that Windows-1252 does not have, or that the font file lacks, drawn into a picture the first time it
 	// is needed. It comes from the font file, or else from a fallback font (in that font's size and style). One that none of them
 	// has is drawn as '?'.
-	static const glyph* more_glyph(ttf_font* font, uint32_t c) {
-		auto found = font->more.find(c);
-		if (found != font->more.end()) {
+	const glyph* ttf_font::more_glyph(uint32_t c) {
+		auto found = this->more.find(c);
+		if (found != this->more.end()) {
 			return &found->second;
 		}
-		glyph g_ = font->glyphs['?' - first_char];
+		glyph g_ = this->glyphs['?' - first_char];
 		int32_t glyph_index = 0;
-		ttf_font const * owner = font_with(font, c, glyph_index);
+		ttf_font const * owner = font_with(this, c, glyph_index);
 		if (owner) {
 			raster r;
 			g_ = glyph();
-			rasterize(owner, glyph_index, r, g_);
+			owner->rasterize(glyph_index, r, g_);
 			if (r.bitmap) {
 				int32_t x = 0;
 				int32_t y = 0;
-				atlas_page& page = room_for(font, r.w, r.h, x, y);
-				g_.page = static_cast<int32_t>(&page - font->pages.data());
+				atlas_page& page = this->room_for(r.w, r.h, x, y);
+				g_.page = static_cast<int32_t>(&page - this->pages.data());
 				g_.x = x, g_.y = y, g_.w = r.w, g_.h = r.h, g_.left = r.left, g_.top = r.top;
 				if (page.image) {
 					uint8_t* rgba = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(r.w) * static_cast<size_t>(r.h) * 4));
@@ -606,7 +615,7 @@ namespace blitzllvm::runtime::gfx {
 				bb_free(r.bitmap);
 			}
 		}
-		return &font->more.emplace(c, g_).first->second;
+		return &this->more.emplace(c, g_).first->second;
 	}
 
 	void ttf_free(ttf_font* font) {
@@ -648,23 +657,23 @@ namespace blitzllvm::runtime::gfx {
 		return font->descent;
 	}
 
-	static const glyph* glyph_of(ttf_font const * font, int32_t c) {
+	const glyph* ttf_font::glyph_of(int32_t c) const {
 		if ((c < first_char) || (c > last_char)) {
 			return nullptr;
 		}
-		return &font->glyphs[static_cast<uint32_t>(c - first_char)];
+		return &this->glyphs[static_cast<uint32_t>(c - first_char)];
 	}
 
 	// The glyph of the character at text[*at] (of length bytes), and moves *at past the character. Control characters have none.
-	static const glyph* next_glyph(ttf_font* font, const char* text, size_t length, size_t* at) {
+	const glyph* ttf_font::next_glyph(const char* text, size_t length, size_t* at) {
 		size_t used = 1;
 		uint32_t c = bb_text_decode(text + *at, length - *at, &used);
 		*at += used;
 		int32_t byte = bb_1252_from_codepoint(c);
-		if ((byte >= 0) && !((byte >= first_char) && font->lacks[static_cast<uint32_t>(byte - first_char)] && font->fallback)) {
-			return glyph_of(font, byte);
+		if ((byte >= 0) && !((byte >= first_char) && this->lacks[static_cast<uint32_t>(byte - first_char)] && this->fallback)) {
+			return this->glyph_of(byte);
 		}
-		return more_glyph(font, c);
+		return this->more_glyph(c);
 	}
 
 	// The width of the first bytes of a text, or of all of it if the length is negative.
@@ -676,7 +685,7 @@ namespace blitzllvm::runtime::gfx {
 		end = ((length >= 0) && (static_cast<size_t>(length) < end)) ? static_cast<size_t>(length) : end;
 		int32_t width = 0;
 		for (size_t at = 0; at < end;) {
-			const glyph* g_ = next_glyph(font, text, end, &at);
+			const glyph* g_ = font->next_glyph(text, end, &at);
 			width += g_ ? g_->advance : 0;
 		}
 		return width;
@@ -695,7 +704,7 @@ namespace blitzllvm::runtime::gfx {
 		glyphs.clear();
 		size_t length = strlen(text);
 		for (size_t at = 0; at < length;) {
-			glyphs.push_back(next_glyph(font, text, length, &at));
+			glyphs.push_back(font->next_glyph(text, length, &at));
 		}
 		if (active()) {
 			for (atlas_page& page : font->pages) {

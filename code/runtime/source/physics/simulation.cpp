@@ -334,7 +334,7 @@ namespace blitzllvm::runtime::physics::simulation {
 	// The points of the corners of the hull of the entity: up to 126 of those that reach furthest in a spread of directions, and the six along the axes.
 	static void hull_points(entity const & e, float32_vector3_t scale, std::vector<bp_vector3>& out) {
 		std::vector<const vertex3d*> all;
-		realize_poses(e);
+		e.realize_poses();
 		for (uint32_t s = 0; s < e.surfaces.size; s++) {
 			for (uint32_t v = 0; v < e.surfaces[s]->vertices.size; v++) {
 				all.push_back(&e.surfaces[s]->vertices[v]);
@@ -632,7 +632,7 @@ extern "C" {
 		bool has_geometry = false;
 		float32_vector3_t lo = {1e30f, 1e30f, 1e30f};
 		float32_vector3_t hi = {-1e30f, -1e30f, -1e30f};
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t s = 0; s < e->surfaces.size; s++) {
 			for (uint32_t v = 0; v < e->surfaces[s]->vertices.size; v++) {
 				vertex3d const & vert = e->surfaces[s]->vertices[v];
@@ -644,7 +644,7 @@ extern "C" {
 				has_geometry = true;
 			}
 		}
-		if (!has_geometry || terrain_of(*e)) {
+		if (!has_geometry || e->terrain_of()) {
 			die("CreatePhysicsBodyFromEntity", "the entity has no geometry to make a body from.");
 		}
 		if (shape == 0) {

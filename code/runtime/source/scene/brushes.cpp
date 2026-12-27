@@ -605,7 +605,7 @@ extern "C" {
 		e->look.shininess = look.shininess;
 		e->look.texture = look.texture;
 		e->look.layers = look.layers;
-		set_blend(*e, look.blend ? look.blend : 1);
+		e->set_blend(look.blend ? look.blend : 1);
 		e->drawn.blend_set = look.blend != 0; // A brush with a blend of its own puts it over the blend of the surfaces, like EntityBlend.
 		e->look.blend_color = look.blend_color;
 		e->look.fx = look.fx;
@@ -653,7 +653,7 @@ extern "C" {
 		b.look.shininess = e->look.shininess;
 		b.look.texture = e->look.texture;
 		b.look.layers = e->look.layers;
-		b.look.blend = entity_blend(*e);
+		b.look.blend = e->blend_mode();
 		b.look.blend_color = e->look.blend_color;
 		b.look.fx = static_cast<uint8_t>(e->look.fx);
 		b.look.render = e->look.render;

@@ -319,6 +319,15 @@ Rules, numbered on from the naming rules:
     keep their function table. Today the code has 6 `virtual` and 38 `override`: the Jolt interfaces in
     `code/physics` (needed, Jolt calls them), the loader jobs in `load_pool.hpp` (once per file, not hot) and the AST
     node destructor of the compiler. Those stay; nothing new is added without a reason in its PR.
+    First round (clear cases): the 4x4 matrix (`transform_point`, `transform_direction`, `affine_inverse`), `surface`
+    (`settle`, `geometry_version`, `vertex_version`, `changed`, `vertices_changed`, `track_pose`, `realize_pose`,
+    `second_of`, `make_second`, `drop_second`, `push_vertex`), `entity` (`blend_mode`, `set_blend`, `start_type_data`,
+    `terrain_of`, `plane_of`, `level_of`, `md2_of`, `is_anim_mesh`, `is_bone`, `is_mirror`, `realize_poses`), `ttf_font`
+    (the glyph helpers of fonts.cpp) and `gadget` (title and frame sizes). Members are declared in the type and defined
+    after it, where the free function was, so the order of the code (and what each definition sees) stays the same. A
+    function that walks to other objects of the type (`font_with` follows the fallback chain) stays free. Still free,
+    for later rounds: the static helpers of a type in one .cpp (gadget layout, gpu_image, texture_entry), and functions
+    of the C ABI (`bb_*`).
 
 Structure layout, counted (Xaymar's second list, 26 Nov):
 

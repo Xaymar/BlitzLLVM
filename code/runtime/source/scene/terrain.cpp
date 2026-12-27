@@ -27,7 +27,7 @@ namespace blitzllvm::runtime::scene {
 	////////////////////////////////////////////////////////////////////////////////
 	static entity* need_terrain(int32_t handle, const char* what) {
 		entity* e = need_type(handle, entity_type::MESH, what);
-		if (!terrain_of(*e)) {
+		if (!e->terrain_of()) {
 			std::array<char, 96> message;
 			snprintf(message.data(), sizeof(message), "%s: this is not a terrain.", what);
 			bb_runtime_error(message.data());
@@ -59,15 +59,15 @@ namespace blitzllvm::runtime::scene {
 	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what) {
 		entity* e = need_terrain(handle, what);
 		float32_matrix4x4_t world = world_matrix(handle);
-		float32_vector3_t local = transform_point(affine_inverse(world), {x, y, z});
+		float32_vector3_t local = world.affine_inverse().transform_point({x, y, z});
 		float32_vector3_t on_terrain = {local.x, terrain_local_height(*e, local.x, local.z), local.z};
-		float32_vector3_t r = transform_point(world, on_terrain);
+		float32_vector3_t r = world.transform_point(on_terrain);
 		memcpy(out, r.data(), sizeof(r));
 	}
 } // namespace blitzllvm::runtime::scene
 
 void blitzllvm::runtime::update_terrain(entity& e) {
-	if (!terrain_of(e) || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
+	if (!e.terrain_of() || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
 		return;
 	}
 	terrain_data& t = *e.look.terrain;
@@ -126,7 +126,7 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 		}
 	}
 	s->dirty = true;
-	blitzllvm::runtime::surface_changed(*s);
+	s->changed();
 }
 
 extern "C" {

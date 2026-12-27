@@ -190,7 +190,7 @@ namespace blitzllvm::runtime::gui {
 					return t;
 				}
 				// Around the client area. A window of the computer has none of this: its frame and title are the computer's.
-				int32_t frame = window_frame(*w);
+				int32_t frame = w->window_frame();
 				if ((w->style & 2) && !w->maximized && !w->surface) {
 					int32_t e = 0;
 					int32_t corner = 16;
@@ -235,8 +235,8 @@ namespace blitzllvm::runtime::gui {
 					int32_t min_x;
 					int32_t by;
 					int32_t buttons = window_buttons(*w, &close_x, &max_x, &min_x, &by);
-					int32_t bw = title_box_width(*w);
-					int32_t bh = title_box_height(*w);
+					int32_t bw = w->title_box_width();
+					int32_t bh = w->title_box_height();
 					if (inside(rx, ry, close_x, by, bw, bh)) {
 						t.part = PART_CLOSE;
 						return t;
@@ -249,7 +249,7 @@ namespace blitzllvm::runtime::gui {
 						t.part = PART_MIN;
 						return t;
 					}
-					if (inside(rx, ry, frame, frame, w->shape.w - 2 * frame, title_bar_height(*w))) {
+					if (inside(rx, ry, frame, frame, w->shape.w - 2 * frame, w->title_bar_height())) {
 						t.part = PART_TITLE;
 						return t;
 					}

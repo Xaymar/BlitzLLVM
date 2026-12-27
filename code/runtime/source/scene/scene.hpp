@@ -448,12 +448,12 @@ namespace blitzllvm::runtime {
 
 		int32_t refs = 1; // Copies of an entity share its surfaces.
 
-		// Counts up whenever the vertices or the triangles change (surface_changed), for what is made from them and kept, like the mesh of the physics library.
-		// Read it through geometry_version(s), which first counts the changes that are still pending.
+		// Counts up whenever the vertices or the triangles change (surface::changed), for what is made from them and kept, like the mesh of the physics library.
+		// Read it through s.geometry_version(), which first counts the changes that are still pending.
 		mutable uint32_t geometry_count = 0;
-		// Counts the changes of geometry_count that only changed vertices (surface_vertices_changed): the triangles and how many vertices there
+		// Counts the changes of geometry_count that only changed vertices (surface::vertices_changed): the triangles and how many vertices there
 		// are stayed the same. When both went up by the same, the renderer fits what it made from the triangles to the vertices instead of making it new.
-		// Read it through vertex_version(s).
+		// Read it through s.vertex_version().
 		mutable uint32_t vertex_count = 0;
 		// The changes since the counts were read last. The commands that change a surface only set these (stores of constants, the same on every
 		// call), so a loop of VertexCoords or VertexNormal has no count that every call has to wait for; the counts go up once when they are read.
@@ -497,54 +497,68 @@ namespace blitzllvm::runtime {
 
 		// The weights that VertexWeight gave the vertices of a surface of a CreateAnimMesh, which CaptureRestPose makes the skin of.
 		vertex_weights* weights = nullptr;
+
+		// Operations on the surface (docs/Source-Cleanup.md, rule 18), defined below.
+		vertex3d_second second_of(uint32_t index) const;
+		void make_second();
+		void drop_second();
+		void push_vertex(vertex3d const & v);
+		void push_vertex(vertex3d const & v, vertex3d_second const & second);
+		void settle() const;
+		uint32_t geometry_version() const;
+		uint32_t vertex_version() const;
+		void vertices_changed();
+		void track_pose(uint32_t& pose_version, int32_t handle);
+		void realize_pose() const;
+		void changed();
 	};
 
 	// The second set of texture coordinates of a surface (see vertex3d_second): what it is for a vertex, and how it is changed.
-	inline vertex3d_second second_of(surface const & s, uint32_t index) {
-		if (s.has_second) {
-			return s.second[index];
+	inline vertex3d_second surface::second_of(uint32_t index) const {
+		if (this->has_second) {
+			return this->second[index];
 		}
-		vertex3d const & v = s.vertices[index];
+		vertex3d const & v = this->vertices[index];
 		return {v.u, v.v, v.w, 0};
 	}
 
 	/** Gives the surface its own second set (a copy of the first) if it has none yet, so that it can be changed. */
-	inline void second_make(surface& s) {
-		if (s.has_second) {
+	inline void surface::make_second() {
+		if (this->has_second) {
 			return;
 		}
-		s.second.clear();
-		s.second.reserve(s.vertices.size);
-		for (uint32_t i = 0; i < s.vertices.size; i++) {
-			vertex3d const & v = s.vertices[i];
-			s.second.data[i] = {v.u, v.v, v.w, 0};
+		this->second.clear();
+		this->second.reserve(this->vertices.size);
+		for (uint32_t i = 0; i < this->vertices.size; i++) {
+			vertex3d const & v = this->vertices[i];
+			this->second.data[i] = {v.u, v.v, v.w, 0};
 		}
-		s.second.size = s.vertices.size;
-		s.has_second = true;
+		this->second.size = this->vertices.size;
+		this->has_second = true;
 	}
 
 	/** Takes the second set off a surface, which then uses its first set for both. */
-	inline void second_drop(surface& s) {
-		s.second.release();
-		s.has_second = false;
+	inline void surface::drop_second() {
+		this->second.release();
+		this->has_second = false;
 	}
 
 	/** Adds a vertex whose second set is its first, and keeps the second set of the surface as long as the vertices. */
-	inline void push_vertex(surface& s, vertex3d const & v) {
-		s.vertices.push(v);
-		if (s.has_second) {
-			s.second.push({v.u, v.v, v.w, 0});
+	inline void surface::push_vertex(vertex3d const & v) {
+		this->vertices.push(v);
+		if (this->has_second) {
+			this->second.push({v.u, v.v, v.w, 0});
 		}
 	}
 
 	/** Adds a vertex with a second set of its own. */
-	inline void push_vertex(surface& s, vertex3d const & v, vertex3d_second const & second) {
-		if (!s.has_second && ((second.u != v.u) || (second.v != v.v) || (second.w != v.w))) {
-			second_make(s);
+	inline void surface::push_vertex(vertex3d const & v, vertex3d_second const & second) {
+		if (!this->has_second && ((second.u != v.u) || (second.v != v.v) || (second.w != v.w))) {
+			this->make_second();
 		}
-		s.vertices.push(v);
-		if (s.has_second) {
-			s.second.push(second);
+		this->vertices.push(v);
+		if (this->has_second) {
+			this->second.push(second);
 		}
 	}
 
@@ -766,7 +780,7 @@ namespace blitzllvm::runtime {
 						uint8_t overrides: 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
 						uint8_t lighting: 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
 						bool blend_set: 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity_blend.
+						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity::blend_mode.
 						uint8_t sprite_mode: 2; // Of a SPRITE: sprite_facing and the rest.
 						uint8_t skeleton: 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
 						bool has_cull_box: 1; // MeshCullBox: see cull_box.
@@ -838,6 +852,19 @@ namespace blitzllvm::runtime {
 
 		entity()
 			: cam(nullptr) {}
+
+		// Operations on the entity (docs/Source-Cleanup.md, rule 18), defined below.
+		int32_t blend_mode() const;
+		void set_blend(int32_t blend);
+		void start_type_data();
+		terrain_data* terrain_of() const;
+		plane_data* plane_of() const;
+		level_data* level_of() const;
+		md2_state* md2_of() const;
+		bool is_anim_mesh() const;
+		bool is_bone() const;
+		bool is_mirror() const;
+		void realize_poses() const;
 	};
 
 	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
@@ -873,56 +900,56 @@ namespace blitzllvm::runtime {
 	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
 	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
-	inline int32_t entity_blend(entity const & e) {
-		return (e.drawn.blend == blend_is_custom) ? e.look.custom_blend : (e.drawn.blend + 1);
+	inline int32_t entity::blend_mode() const {
+		return (this->drawn.blend == blend_is_custom) ? this->look.custom_blend : (this->drawn.blend + 1);
 	}
 
-	/** Gives a drawn entity a blend, in the numbers of entity_blend. */
-	inline void set_blend(entity& e, int32_t blend) {
+	/** Gives a drawn entity a blend, in the numbers of entity::blend_mode. */
+	inline void entity::set_blend(int32_t blend) {
 		if (is_custom_blend(blend)) {
-			e.drawn.blend = blend_is_custom;
-			e.look.custom_blend = blend;
+			this->drawn.blend = blend_is_custom;
+			this->look.custom_blend = blend;
 		} else {
-			e.drawn.blend = static_cast<uint8_t>(blend - 1);
+			this->drawn.blend = static_cast<uint8_t>(blend - 1);
 		}
 	}
 
 	/** Gives an entity that has its type what only that type has, as it starts out. What it had before must have been let go of. */
-	inline void start_type_data(entity& e) {
-		if (is_drawn(e.type)) {
-			new (&e.look) look_data(e.type);
-		} else if (e.type == entity_type::LIGHT) {
-			new (&e.light) light_data();
+	inline void entity::start_type_data() {
+		if (is_drawn(this->type)) {
+			new (&this->look) look_data(this->type);
+		} else if (this->type == entity_type::LIGHT) {
+			new (&this->light) light_data();
 		} else {
-			e.cam = (e.type == entity_type::CAMERA) ? new camera_data() : nullptr;
+			this->cam = (this->type == entity_type::CAMERA) ? new camera_data() : nullptr;
 		}
 	}
 
 	/** What only one type has, for an entity that can be of any type: null if it is of another one. */
-	inline terrain_data* terrain_of(entity const & e) {
-		return (e.type == entity_type::TERRAIN) ? e.look.terrain : nullptr;
+	inline terrain_data* entity::terrain_of() const {
+		return (this->type == entity_type::TERRAIN) ? this->look.terrain : nullptr;
 	}
 
-	inline plane_data* plane_of(entity const & e) {
-		return (e.type == entity_type::PLANE) ? e.look.plane : nullptr;
+	inline plane_data* entity::plane_of() const {
+		return (this->type == entity_type::PLANE) ? this->look.plane : nullptr;
 	}
 
-	inline level_data* level_of(entity const & e) {
-		return (e.type == entity_type::BSP) ? e.look.level : nullptr;
+	inline level_data* entity::level_of() const {
+		return (this->type == entity_type::BSP) ? this->look.level : nullptr;
 	}
 
-	inline md2_state* md2_of(entity const & e) {
-		return (e.type == entity_type::MESH) ? e.look.md2 : nullptr;
+	inline md2_state* entity::md2_of() const {
+		return (this->type == entity_type::MESH) ? this->look.md2 : nullptr;
 	}
 
 	/** Whether the entity is a mesh of CreateAnimMesh. */
-	inline bool is_anim_mesh(entity const & e) {
-		return (e.type == entity_type::MESH) && (e.drawn.skeleton & skeleton_mesh);
+	inline bool entity::is_anim_mesh() const {
+		return (this->type == entity_type::MESH) && (this->drawn.skeleton & skeleton_mesh);
 	}
 
 	/** Whether the entity is a bone of CreateBone. */
-	inline bool is_bone(entity const & e) {
-		return (e.type == entity_type::PIVOT) && e.pivot.is_bone;
+	inline bool entity::is_bone() const {
+		return (this->type == entity_type::PIVOT) && this->pivot.is_bone;
 	}
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
@@ -932,8 +959,8 @@ namespace blitzllvm::runtime {
 	void for_each_visible_mirror(void (*visit)(int32_t, entity&, void*), void* user);
 
 	/** Whether an entity is of the class Mirror (CreateMirror). */
-	inline bool is_mirror(entity const & e) {
-		return e.type == entity_type::MIRROR;
+	inline bool entity::is_mirror() const {
+		return this->type == entity_type::MIRROR;
 	}
 
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
@@ -1083,61 +1110,61 @@ namespace blitzllvm::runtime {
 	inline void pick_touched(int32_t handle);
 
 	/** Counts the pending changes of a surface (see pending_change): all of them together are one change, which is what every reader can tell apart. */
-	inline void surface_settle(surface const & s) {
-		if (s.pending_change) {
-			s.geometry_count++;
-			if (!s.pending_topology) {
-				s.vertex_count++;
+	inline void surface::settle() const {
+		if (this->pending_change) {
+			this->geometry_count++;
+			if (!this->pending_topology) {
+				this->vertex_count++;
 			}
-			s.pending_change = false;
-			s.pending_topology = false;
+			this->pending_change = false;
+			this->pending_topology = false;
 		}
 	}
 
-	inline uint32_t geometry_version(surface const & s) {
-		surface_settle(s);
-		return s.geometry_count;
+	inline uint32_t surface::geometry_version() const {
+		this->settle();
+		return this->geometry_count;
 	}
 
-	inline uint32_t vertex_version(surface const & s) {
-		surface_settle(s);
-		return s.vertex_count;
+	inline uint32_t surface::vertex_version() const {
+		this->settle();
+		return this->vertex_count;
 	}
 
-	/** To be called instead of surface_changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
-	inline void surface_vertices_changed(surface& s) {
-		s.bound_valid = false;
-		s.pending_change = true;
+	/** To be called instead of surface::changed when only what is in the vertices was changed: not how many there are, and not the triangles. */
+	inline void surface::vertices_changed() {
+		this->bound_valid = false;
+		this->pending_change = true;
 		surface_epoch_changed();
 		// Records that were made from the box of the vertices are made again. Only the first change after one was made takes the branch.
-		if (s.cull_cached) {
-			s.cull_cached = false;
+		if (this->cull_cached) {
+			this->cull_cached = false;
 			mesh_epoch++;
 		}
 	}
 
 	/**
-	 * To be called instead of surface_vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
+	 * To be called instead of surface::vertices_changed when an animation posed the surface (moved its positions and normals, nothing else).
 	 * pose_version is the vertex_version up to which every change of the vertices was a pose: the renderer sets it when it sent the vertices
 	 * to the GPU, and while it holds, the GPU poses the vertices itself and nothing has to be sent again (graphics/pose.cpp, #959). Any
 	 * other change of the vertices breaks the chain. handle is the entity that has the surface.
 	 */
-	inline void track_pose(surface& s, uint32_t& pose_version, int32_t handle) {
-		const uint32_t before = vertex_version(s);
-		if ((s.refs == 1) && handle) {
+	inline void surface::track_pose(uint32_t& pose_version, int32_t handle) {
+		const uint32_t before = this->vertex_version();
+		if ((this->refs == 1) && handle) {
 			// Only this entity shows the surface: the readers that keep something about it are told about the entity, as when it moves.
-			s.bound_valid = false;
-			s.pending_change = true;
+			this->bound_valid = false;
+			this->pending_change = true;
 			surface_pose_pending = true;
 			pick_touched(handle);
-			if (s.cull_cached) {
-				s.cull_cached = false;
+			if (this->cull_cached) {
+				this->cull_cached = false;
 				mesh_epoch++;
 			}
 		} else {
-			surface_vertices_changed(s);
+			this->vertices_changed();
 		}
-		const uint32_t after = vertex_version(s);
+		const uint32_t after = this->vertex_version();
 		if (pose_version == before) {
 			pose_version = after;
 		}
@@ -1157,22 +1184,22 @@ namespace blitzllvm::runtime {
 	 * CopyMesh, the CPU draw path, ...), since the GPU poses what it draws itself. Every such reader calls this first. It does not count as
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
 	 */
-	inline void realize_pose(surface const & s) {
-		if (s.pose_pending | s.blend_pending) [[unlikely]] {
-			pose_pending_vertices(const_cast<surface&>(s));
+	inline void surface::realize_pose() const {
+		if (this->pose_pending | this->blend_pending) [[unlikely]] {
+			pose_pending_vertices(const_cast<surface&>((*this)));
 		}
 	}
 
-	inline void realize_poses(entity const & e) {
-		for (uint32_t i = 0; i < e.surfaces.size; i++) {
-			realize_pose(*e.surfaces[i]);
+	inline void entity::realize_poses() const {
+		for (uint32_t i = 0; i < this->surfaces.size; i++) {
+			this->surfaces[i]->realize_pose();
 		}
 	}
 
 	/** To be called after the vertices of a surface (and so the box around them) were changed, or how many there are, or its triangles. */
-	inline void surface_changed(surface& s) {
-		surface_vertices_changed(s);
-		s.pending_topology = true;
+	inline void surface::changed() {
+		this->vertices_changed();
+		this->pending_topology = true;
 	}
 
 	/**

@@ -244,7 +244,7 @@ namespace blitzllvm::runtime::collision {
 		uint32_t count = static_cast<uint32_t>(entity_count());
 		uint32_t surfaces = blitzllvm::runtime::surface_epoch_now();
 		// Whatever changes an entity says so (entity_moved, which puts it on body_touched_list, as making and freeing it do), so only
-		// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface_changed) is not on the
+		// those and their children (whose place in the world follows them) are looked at. A changed mesh (surface::changed) is not on the
 		// list, as a surface can be in many entities: then every entity is.
 		bool everything = !body_touch_tracking || (surfaces != seen_surfaces) || (count < seen_entities);
 		if (!everything && !body_touched_list.size) {

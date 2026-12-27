@@ -122,10 +122,10 @@ namespace blitzllvm::runtime::collision {
 			return false;
 		}
 		// The box in the space of the mesh, a little larger as the tests of the runtime have an epsilon of their own.
-		float32_matrix4x4_t inverse = affine_inverse(m);
+		float32_matrix4x4_t inverse = m.affine_inverse();
 		box3 local;
 		for (int32_t corner = 0; corner < 8; corner++) {
-			local.add(transform_point(inverse, {(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
+			local.add(inverse.transform_point({(corner & 1) ? area.hi.x : area.lo.x, (corner & 2) ? area.hi.y : area.lo.y, (corner & 4) ? area.hi.z : area.lo.z}));
 		}
 		float shortest = fminf(length(float32_vector3_t{m[0], m[1], m[2]}), fminf(length(float32_vector3_t{m[4], m[5], m[6]}), length(float32_vector3_t{m[8], m[9], m[10]})));
 		if (!(shortest > 1e-6f) || !isfinite(shortest)) {

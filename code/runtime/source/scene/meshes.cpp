@@ -59,9 +59,9 @@ namespace blitzllvm::runtime::scene {
 	}
 
 	uint32_t add_vertex(surface* s, float x, float y, float z, float nx, float ny, float nz, float u, float v) {
-		push_vertex(*s, vertex3d::make(x, y, z, nx, ny, nz, u, v));
+		s->push_vertex(vertex3d::make(x, y, z, nx, ny, nz, u, v));
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 		return s->vertices.size - 1;
 	}
 
@@ -90,7 +90,7 @@ namespace blitzllvm::runtime::scene {
 		s->indices.push(b);
 		s->indices.push(c);
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 	}
 
 	// Adds a triangle as it is, the way the original adds the triangles of its primitives: the order of the triangles and of their
@@ -100,7 +100,7 @@ namespace blitzllvm::runtime::scene {
 		s->indices.push(b);
 		s->indices.push(c);
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 	}
 
 	// Made the way the original does: each face has its own four corners (in the original's order) and two triangles.
@@ -237,7 +237,7 @@ namespace blitzllvm::runtime::scene {
 		}
 		blitzllvm::runtime::compute_normals(s->vertices, s->indices);
 		s->dirty = true;
-		blitzllvm::runtime::surface_vertices_changed(*s);
+		s->vertices_changed();
 	}
 
 	static void compute_normals_impl(vertex_array& vertices, buffer<uint32_t> const & indices) {
@@ -305,19 +305,19 @@ namespace blitzllvm::runtime::scene {
 			exit(1);
 		}
 		s->dirty = true;
-		blitzllvm::runtime::surface_vertices_changed(*s);
+		s->vertices_changed();
 		return s->vertices[static_cast<uint32_t>(index)];
 	}
 
 	// Transforms the vertices of a mesh itself, instead of the entity.
 	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, float32_vector3_t), float32_vector3_t arg) {
 		entity* e = need_type(mesh, entity_type::MESH, what);
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			apply(s->vertices.data, s->vertices.size, arg);
 			s->dirty = true;
-			blitzllvm::runtime::surface_vertices_changed(*s);
+			s->vertices_changed();
 		}
 	}
 
@@ -498,8 +498,8 @@ static bool surfaces_bounds(entity& e, float* lo, float* hi, bool drawing) {
 			any = true;
 			continue;
 		}
-		realize_pose(s);
-		// The box of a surface is kept until it changes, which is when surface_changed makes it invalid.
+		s.realize_pose();
+		// The box of a surface is kept until it changes, which is when surface::changed makes it invalid.
 		if (!s.bound_valid) {
 			float32_vector3_t slo;
 			float32_vector3_t shi;
@@ -597,7 +597,7 @@ extern "C" {
 		s->indices.push(static_cast<uint32_t>(b));
 		s->indices.push(static_cast<uint32_t>(c));
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 		return static_cast<int32_t>(s->indices.size / 3) - 1;
 	}
 
@@ -616,7 +616,7 @@ extern "C" {
 		s->indices.push(static_cast<uint32_t>(a));
 		s->indices.push(static_cast<uint32_t>(b));
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 		return static_cast<int32_t>(s->indices.size / 2) - 1;
 	}
 
@@ -636,12 +636,12 @@ extern "C" {
 		check_set(set);
 		surface& s = *need_surface(handle, "VertexTexCoords");
 		if (set == 1) {
-			second_make(s); // Only now does the surface need a second set of its own.
+			s.make_second(); // Only now does the surface need a second set of its own.
 			s.second[static_cast<uint32_t>(index)].u = u;
 			s.second[static_cast<uint32_t>(index)].v = v;
 		} else {
 			if (!s.has_second && ((vert.u != u) || (vert.v != v))) {
-				second_make(s); // The second set keeps what the first was.
+				s.make_second(); // The second set keeps what the first was.
 			}
 			vert.u = u;
 			vert.v = v;
@@ -650,7 +650,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_update_normals, "UpdateNormals", MESH, (), ()) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			update_normals(e->surfaces[i]);
 		}
@@ -658,7 +658,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_flip_mesh, "FlipMesh", MESH, (), ()) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
@@ -672,7 +672,7 @@ extern "C" {
 				s->vertices[v].set_normal(-n[0], -n[1], -n[2]);
 			}
 			s->dirty = true;
-			blitzllvm::runtime::surface_changed(*s);
+			s->changed();
 		}
 	}
 
@@ -686,13 +686,13 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_matrix3x3_t r = rotation_matrix({pitch, yaw, roll});
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			kernel_rotate_vertices(s->vertices.data, s->vertices.size, r);
 			s->dirty = true;
-			blitzllvm::runtime::surface_changed(*s);
+			s->changed();
 		}
 	}
 
@@ -760,13 +760,13 @@ extern "C" {
 	float bb_vertex_u(int32_t surface, int32_t index, int32_t set) {
 		vertex3d const & v = read_vertex(surface, index, "VertexU");
 		check_set(set);
-		return set == 1 ? second_of(*need_surface(surface, "VertexU"), static_cast<uint32_t>(index)).u : v.u;
+		return set == 1 ? need_surface(surface, "VertexU")->second_of(static_cast<uint32_t>(index)).u : v.u;
 	}
 
 	float bb_vertex_v(int32_t surface, int32_t index, int32_t set) {
 		vertex3d const & v = read_vertex(surface, index, "VertexV");
 		check_set(set);
-		return set == 1 ? second_of(*need_surface(surface, "VertexV"), static_cast<uint32_t>(index)).v : v.v;
+		return set == 1 ? need_surface(surface, "VertexV")->second_of(static_cast<uint32_t>(index)).v : v.v;
 	}
 
 	float bb_vertex_red(int32_t surface, int32_t index) {
@@ -826,8 +826,8 @@ extern "C" {
 	// Puts the surfaces of a mesh into another, where surfaces that look the same become one.
 	static void add_surfaces(int32_t destination, entity const & source, const char* limit_message = nullptr) {
 		entity* to = get_entity(destination);
-		realize_poses(source);
-		realize_poses(*to);
+		source.realize_poses();
+		to->realize_poses();
 		for (uint32_t i = 0; i < source.surfaces.size; i++) {
 			surface const & from = *source.surfaces[i];
 			surface* into = nullptr;
@@ -849,7 +849,7 @@ extern "C" {
 			}
 			uint32_t base = into->vertices.size;
 			for (uint32_t v = 0; v < from.vertices.size; v++) {
-				push_vertex(*into, from.vertices[v], second_of(from, v));
+				into->push_vertex(from.vertices[v], from.second_of(v));
 			}
 			if (from.indices.size) {
 				into->lines = from.lines;
@@ -858,7 +858,7 @@ extern "C" {
 				into->indices.push(from.indices[t] + base);
 			}
 			into->dirty = true;
-			blitzllvm::runtime::surface_changed(*into);
+			into->changed();
 			into->bound_valid = false;
 		}
 	}
@@ -890,7 +890,7 @@ extern "C" {
 	// Scales and moves the mesh until its box is the one that was given.
 	BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_vector3_t lo;
 		float32_vector3_t hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
@@ -920,7 +920,7 @@ extern "C" {
 			surface* s = e->surfaces[i];
 			kernel_fit_vertices(s->vertices.data, s->vertices.size, from, scale, to);
 			s->dirty = true;
-			blitzllvm::runtime::surface_vertices_changed(*s);
+			s->vertices_changed();
 			s->bound_valid = false;
 		}
 	}
@@ -936,7 +936,7 @@ extern "C" {
 		surface* s = need_surface(handle, "ClearSurface");
 		if (vertices) {
 			s->vertices.clear();
-			second_drop(*s);
+			s->drop_second();
 			destroy_blend(*s); // The vertices that the shapes move are gone.
 		}
 		if (triangles) {
@@ -944,7 +944,7 @@ extern "C" {
 			s->lines = false; // Undecided again: the next AddTriangle or AddLine decides.
 		}
 		s->dirty = true;
-		blitzllvm::runtime::surface_changed(*s);
+		s->changed();
 		s->bound_valid = false;
 	}
 
@@ -958,7 +958,7 @@ extern "C" {
 		v.y = y;
 		v.z = z;
 		s->dirty = true;
-		blitzllvm::runtime::surface_vertices_changed(*s);
+		s->vertices_changed();
 		s->bound_valid = false;
 	}
 
@@ -972,7 +972,7 @@ extern "C" {
 	// Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
 	BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_vector3_t light = {r / 255.0f, g / 255.0f, b / 255.0f};
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
@@ -1000,7 +1000,7 @@ extern "C" {
 				vert.set_color(color[0], color[1], color[2], color[3]);
 			}
 			s->dirty = true;
-			blitzllvm::runtime::surface_vertices_changed(*s);
+			s->vertices_changed();
 		}
 	}
 }

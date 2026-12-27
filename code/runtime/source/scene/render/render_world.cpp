@@ -90,7 +90,7 @@ namespace blitzllvm::runtime::gfx {
 		using blitzllvm::types::simd::splat;
 		float32_vector3_t lo;
 		float32_vector3_t hi;
-		if (!planes || plane_of(mesh) || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (!planes || mesh.plane_of() || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return false;
 		}
 		// Corner k has hi in x where bit 0 of k is set, in y where bit 1 is and in z where bit 2 is: corners 0-3 have lo in z, 4-7 hi.
@@ -148,7 +148,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::cull_record& r = blitzllvm::runtime::cull_record_of(handle);
 		float32_vector3_t lo;
 		float32_vector3_t hi;
-		if (mesh.parent || plane_of(mesh) || terrain_of(mesh) || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (mesh.parent || mesh.plane_of() || mesh.terrain_of() || !blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			r.epoch = 0;
 			return;
 		}
@@ -391,11 +391,11 @@ namespace blitzllvm::runtime::gfx {
 	void camera_view(int32_t handle, blitzllvm::runtime::entity const & cam, float32_matrix4x4_t& world, float32_matrix4x4_t& view) {
 		if (cam.cam->cam_custom_view) {
 			view = cam.cam->cam_view_matrix;
-			world = affine_inverse(view);
+			world = view.affine_inverse();
 			return;
 		}
 		world = blitzllvm::runtime::world_matrix(handle);
-		view = affine_inverse(world);
+		view = world.affine_inverse();
 	}
 
 	// The part of a buffer of the given size that the camera draws to. Returns false if there is none.
@@ -831,7 +831,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 
 		bool shareable(blitzllvm::runtime::entity& e) const {
-			if ((e.type == blitzllvm::runtime::entity_type::SPRITE) || plane_of(e) || (e.look.fade_far > 0)) {
+			if ((e.type == blitzllvm::runtime::entity_type::SPRITE) || e.plane_of() || (e.look.fade_far > 0)) {
 				return false;
 			}
 			if (!clips || !blitzllvm::runtime::is_drawn(e.type)) {
@@ -842,7 +842,7 @@ namespace blitzllvm::runtime::gfx {
 				if (surface.skin) {
 					continue; // Posed by the GPU and never cut.
 				}
-				if (md2_of(e) ? md2_has_long_edges(surface) : surface_has_long_edges(surface)) {
+				if (e.md2_of() ? md2_has_long_edges(surface) : surface_has_long_edges(surface)) {
 					return false;
 				}
 			}
@@ -1104,8 +1104,8 @@ namespace blitzllvm::runtime::gfx {
 			}
 			float32_matrix4x4_t flip = float32_matrix4x4_t::identity();
 			flip[5] = -1;
-			float32_matrix4x4_t mirrored = t * flip * affine_inverse(t) * world;
-			float32_matrix4x4_t mirrored_view = affine_inverse(mirrored);
+			float32_matrix4x4_t mirrored = t * flip * t.affine_inverse() * world;
+			float32_matrix4x4_t mirrored_view = mirrored.affine_inverse();
 			render_pass(cam, culling, data, mirrored, mirrored_view, true, clear_color, clear_depth, clear_stencil, viewport, target, whole_world ? nullptr : &seen);
 			clear_color = clear_depth = clear_stencil = false;
 			drew_mirror = true;
@@ -1405,7 +1405,7 @@ namespace blitzllvm::runtime::gfx {
 		c.position = {m[12], m[13], m[14]};
 		float32_vector3_t lo;
 		float32_vector3_t hi;
-		c.boxed = (mesh.type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(mesh) && blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+		c.boxed = (mesh.type != blitzllvm::runtime::entity_type::SPRITE) && !mesh.plane_of() && blitzllvm::runtime::mesh_draw_bounds(mesh, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 		if (c.boxed) {
 			for (uint32_t corner = 0; corner < 8; corner++) {
 				float32_vector3_t local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};

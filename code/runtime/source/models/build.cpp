@@ -147,7 +147,7 @@ namespace blitzllvm::runtime::models {
 					continue; // Sparse: only the vertices that the shape moves.
 				}
 				if (matrix) {
-					move = transform_direction(*matrix, move);
+					move = matrix->transform_direction(move);
 					turn = transform_normal(*matrix, turn);
 				}
 				uint32_t slot = blend_slot(s, base + i);
@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::models {
 					vertex_info const & v = node.vertices[original];
 					vertex3d out = {};
 					if (matrix) {
-						float32_vector3_t p = transform_point(*matrix, v.pos);
+						float32_vector3_t p = matrix->transform_point(v.pos);
 						float32_vector3_t n = transform_normal(*matrix, v.normal);
 						out.x = p[0];
 						out.y = p[1];
@@ -279,7 +279,7 @@ namespace blitzllvm::runtime::models {
 			from.second = {};
 			from.indices = {};
 			s->dirty = true;
-			blitzllvm::runtime::surface_changed(*s);
+			s->changed();
 			if (from.gpu) {
 				gfx::surface_adopt(*s, from.gpu); // The first draw has nothing left to upload.
 				from.gpu = nullptr;
@@ -398,7 +398,7 @@ namespace blitzllvm::runtime::models {
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
 			} else {
-				node->inverse_bind = affine_inverse(node->bind_model);
+				node->inverse_bind = node->bind_model.affine_inverse();
 			}
 			anim->nodes.push(node);
 		}
@@ -622,7 +622,7 @@ namespace blitzllvm::runtime::models {
 				} else {
 					for (uint32_t i = 0; i < part.vertices.size; i++) {
 						vertex3d const & v = part.vertices[i];
-						push_vertex(*s, v, part.has_second ? part.second[i] : vertex3d_second{v.u, v.v, v.w, 0});
+						s->push_vertex(v, part.has_second ? part.second[i] : vertex3d_second{v.u, v.v, v.w, 0});
 					}
 					for (uint32_t i = 0; i < part.indices.size; i++) {
 						s->indices.push(base + part.indices[i]);
@@ -638,7 +638,7 @@ namespace blitzllvm::runtime::models {
 					add_shapes(n, *s, part.source, base, &world);
 				}
 				s->dirty = true;
-				blitzllvm::runtime::surface_changed(*s);
+				s->changed();
 				if (part.gpu) {
 					if (t.groups == 1) {
 						gfx::surface_adopt(*s, part.gpu); // The first draw has nothing left to upload.
