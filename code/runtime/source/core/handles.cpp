@@ -5,6 +5,7 @@
 #include <array>
 #include <stddef.h>
 #include <stdio.h>
+#include "blitzllvm.h"
 
 extern "C" {
 

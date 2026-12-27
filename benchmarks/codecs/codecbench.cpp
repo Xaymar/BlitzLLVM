@@ -46,7 +46,7 @@
 #include <vector>
 
 // What core/banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
-void bb_runtime_error(const char* message) {
+extern "C" void bb_runtime_error(const char* message) {
 	fprintf(stderr, "runtime error: %s\n", message);
 	exit(1);
 }

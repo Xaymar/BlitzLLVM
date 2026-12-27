@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blitzllvm.h"
 #include "core/environment.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)

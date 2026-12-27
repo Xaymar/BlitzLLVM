@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "blitzllvm.h"
 #include "core/affinity.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
