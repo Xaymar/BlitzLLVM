@@ -26,15 +26,13 @@
 #include <string>
 #include <time.h>
 #include <vector>
+#include "blitzllvm.h"
 #include "scene/scene.hpp"
 
 extern "C" {
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 	int32_t bb_load_texture_flags(const char* file, int32_t flags);
 	int32_t bb_texture_loading(int32_t handle);
 	int32_t bb_filter_texture_flags(const char* file, int32_t flags);
-	void bb_texture_blend(int32_t handle, int32_t mode);
-	void bb_name_entity(int32_t handle, const char* name);
 }
 
 namespace blitzllvm::runtime {
