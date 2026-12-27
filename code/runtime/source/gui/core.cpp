@@ -8,6 +8,7 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

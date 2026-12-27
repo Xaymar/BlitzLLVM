@@ -8,6 +8,7 @@
 // there is none or it is too small for them, and nothing else can be used while they are shown.
 
 #include <array>
+#include "blitzllvm.h"
 #include "blitzllvm/types/int32_rect.hpp"
 #include "blitzllvm/types/int32_vector2.hpp"
 #include "core/environment.hpp"
