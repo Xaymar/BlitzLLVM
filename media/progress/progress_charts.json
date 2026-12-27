@@ -2,7 +2,6 @@
   "_comment": "Charts made by media/progress/progress_charts.py from the performance-history branch. One machine per chart; machine is a folder of that branch.",
   "width": 550,
   "height": 200,
-  "releases": ["2026.11.5.23019", "2026.11.27.28792", "2026.12.4.25447"],
   "charts": [
     {
       "output": "spacebattle-vega.svg",

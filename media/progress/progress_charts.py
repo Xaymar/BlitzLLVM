@@ -6,7 +6,7 @@
 Draws bar charts of how a benchmark's frame time changed over the releases, as SVG files, from the results on the
 performance-history branch.
 
-    python3 media/progress/progress_charts.py [--history DIR] [--config FILE] [--out DIR] [--theme auto|light|dark]
+    python3 media/progress/progress_charts.py [--history DIR] [--config FILE] [--out DIR] [--theme auto|light|dark] [--offline]
 
 --history is a checkout of the performance-history branch (PERF_HISTORY, default ../performance-history next to the
 repository). --out is where the SVG files go (default: the folder of this script). --config lists the charts (default
@@ -24,8 +24,10 @@ Both limits are needed: the runs of a tag are made one after the other, so they 
 runs of the same version on another day, and the test alone takes differences of half a percent for real ones. Without
 two runs of both tags there is nothing to test, and "min_percent" alone decides. Both can be set for all charts at the
 top of the config or for one chart; "min_percent" 0 with "significance" 1 draws every tag. A tag with a different
-footnote starts a new bar, and so does a full release: "releases" at the top of the config lists the tags of the full
-releases (not the prereleases), so each of them always has its own bar; add the tag of a new release there.
+footnote starts a new bar, and so does a full release, so each of them always has its own bar. Full releases are the
+published releases on GitHub that are not marked as a prerelease. The script asks GitHub for them and saves the list in
+releases.json next to this script; without network, or with --offline, it uses that saved list. GITHUB_TOKEN or GH_TOKEN
+is used if it is set, but is not needed.
 
 One chart is one machine: numbers of different machines are never put next to each other. The chart names the hardware,
 CPU and GPU, from the "cpu" and "gpu" of the machine.json in the machine folder (a part folder such as shibela/vega takes
@@ -45,9 +47,12 @@ import os
 import re
 import statistics
 import sys
+import urllib.request
 from xml.sax.saxutils import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+RELEASES_FILE = os.path.join(HERE, "releases.json")
+RELEASES_URL = "https://api.github.com/repos/Xaymar/BlitzLLVM/releases?per_page=100&page=%d"
 
 # Colors: text and grid inks for each mode, gray for the original, blue for BlitzLLVM. Each bar runs from the light
 # (_hi) shade at its top to the dark (_lo) one at its foot, so bars next to each other stand apart.
@@ -90,6 +95,36 @@ def fmt(v):
 def load_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def full_releases(offline):
+    """The tags of the published releases that are not prereleases, from GitHub, or from releases.json when GitHub can't be asked."""
+    saved = load_json(RELEASES_FILE) if os.path.exists(RELEASES_FILE) else []
+    if offline:
+        return saved
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "progress_charts.py"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    tags, page = [], 1
+    try:
+        while True:
+            with urllib.request.urlopen(urllib.request.Request(RELEASES_URL % page, headers=headers), timeout=20) as r:
+                found = json.load(r)
+            tags += [x["tag_name"] for x in found if not x["draft"] and not x["prerelease"]]
+            if len(found) < 100:
+                break
+            page += 1
+    except (OSError, ValueError) as e:
+        print(f"GitHub did not give the list of releases ({e}), using the saved one: {', '.join(saved) or 'empty'}", file=sys.stderr)
+        return saved
+    tags = sorted(set(tags), key=tag_key)
+    if tags != saved:
+        with open(RELEASES_FILE, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(tags, f, indent=2)
+            f.write("\n")
+        print(f"{RELEASES_FILE}: {', '.join(tags)}")
+    return tags
 
 
 def tag_key(name):
@@ -317,14 +352,16 @@ def main():
     ap.add_argument("--config", default=os.path.join(HERE, "progress_charts.json"))
     ap.add_argument("--out", default=HERE)
     ap.add_argument("--theme", choices=("auto", "light", "dark"), default="auto")
+    ap.add_argument("--offline", action="store_true", help="use the saved list of full releases instead of asking GitHub")
     args = ap.parse_args()
     cfg = load_json(args.config)
     os.makedirs(args.out, exist_ok=True)
+    releases = full_releases(args.offline)
     for chart in cfg["charts"]:
         bars = collect(args.history, chart)
         chart = dict(chart, hardware=hardware(args.history, chart))
         bars = merge_unchanged(bars, float(chart.get("min_percent", cfg.get("min_percent", 3.0))),
-                               float(chart.get("significance", cfg.get("significance", 0.05))), cfg.get("releases", ()))
+                               float(chart.get("significance", cfg.get("significance", 0.05))), releases)
         if not bars:
             print(f"{chart['output']}: no numbers for {chart['benchmark']} in {chart['machine']}", file=sys.stderr)
             continue
