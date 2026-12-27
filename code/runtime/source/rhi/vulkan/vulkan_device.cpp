@@ -3141,7 +3141,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		}
 	}
 
-	void destroy_device() {
+	void destroy_device(bool) {
 		using namespace gfx;
 		vkDestroyCommandPool(vkd.device, vkd.pool, nullptr);
 		destroy_allocator();

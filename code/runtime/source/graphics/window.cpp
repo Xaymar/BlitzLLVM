@@ -164,7 +164,7 @@ extern "C" {
 		textures_release();
 		images_release();
 		save_finish_all();
-		destroy_device_objects();
+		destroy_device_objects(true); // bb_graphics makes the next one.
 		if (surface().window) {
 			blitzllvm::runtime::wnd::destroy_window(surface().window);
 		}
@@ -342,7 +342,7 @@ extern "C" {
 
 // Gives back everything the device made and then the device, the surface and the instance, and not the window. The images of
 // textures and images are gone before this (freed, or released if they are made again), so are the buffers.
-void blitzllvm::runtime::gfx::destroy_device_objects() {
+void blitzllvm::runtime::gfx::destroy_device_objects(bool another_follows) {
 	destroy_extra_surfaces(); // Their swapchains are of this device.
 	close_prebuild(); // Before the buffers of the surfaces go: no loader thread makes another one from here on.
 	for (uint32_t i = 0; i < 2; i++) {
@@ -381,7 +381,7 @@ void blitzllvm::runtime::gfx::destroy_device_objects() {
 		profile_mark_state = -1;
 	}
 	destroy_frame_slots();
-	blitzllvm::runtime::rhi::destroy_device();
+	blitzllvm::runtime::rhi::destroy_device(another_follows);
 }
 
 // A device while there is no window of Graphics, for windows of their own (see graphics/surfaces.cpp). The GPU is picked by

@@ -856,8 +856,9 @@ namespace blitzllvm::runtime::rhi {
 		False if nothing was started. The caller has waited for the GPU. */
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move);
 
-	/** The last frees of the device, once everything made with it is gone: the command pool, the allocator, the device, the window surface and the instance. */
-	void destroy_device();
+	/** The last frees of the device, once everything made with it is gone: the command pool, the allocator, the device, the window surface and the instance.
+		another_follows: the caller makes the next device right away (Graphics again), so what makes that faster may be kept until then. */
+	void destroy_device(bool another_follows);
 
 	/** Clears every handle of the device and of what hangs directly from it without freeing anything, for a device that is gone (lost) and whose objects were freed or are forgotten. */
 	void forget_device();

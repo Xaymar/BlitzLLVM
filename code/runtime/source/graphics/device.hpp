@@ -39,8 +39,9 @@ namespace blitzllvm::runtime::gfx {
 	/** Loader threads make buffers with the allocator while this is open: it is handed to them when it is made, and taken back (waiting for them) here. */
 	void close_prebuild();
 
-	/** Gives back everything the Vulkan device made, and the device with its surface (if there is one) and instance. The window stays. */
-	void destroy_device_objects();
+	/** Gives back everything the Vulkan device made, and the device with its surface (if there is one) and instance. The window stays.
+		another_follows: the next device is made right away. */
+	void destroy_device_objects(bool another_follows = false);
 	/** The depth buffers of the sizes that were drawn to, and the sets that sample them. */
 	void destroy_depth_cache();
 	/** A lost device: let go of what the textures and images have on the GPU, keeping what it takes to make them again, and make them again on the new device. */

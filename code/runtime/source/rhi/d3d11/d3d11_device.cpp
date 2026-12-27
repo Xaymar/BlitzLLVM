@@ -3458,6 +3458,11 @@ namespace blitzllvm::runtime::gfx::d3d11 {
 } // namespace blitzllvm::runtime::gfx::d3d11
 
 namespace blitzllvm::runtime::rhi::d3d11 {
+	// While Graphics makes the graphics again: the device from before, emptied (see drop_device) and freed once the new one is there. Without a
+	// device the driver seems to be unloaded, and Graphics takes 0.1 s longer (GeForce RTX 4070). EndGraphics frees the device at once. Not a
+	// com: nothing should call the driver while the program exits.
+	static ID3D11Device* previous_device = nullptr;
+
 	static void create_context() {
 		using namespace gfx;
 		gfx::d3d11::list_gpus();
@@ -3505,6 +3510,10 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			std::array<char, 256> message;
 			snprintf(message.data(), sizeof(message), "No Direct3D 11 device with feature level 11_0 found (HRESULT 0x%08X).", uint32_t(made));
 			fail(message.data());
+		}
+		if (previous_device) {
+			previous_device->Release();
+			previous_device = nullptr;
 		}
 		dx.feature_level = uint32_t(got);
 		dx.thread = SDL_GetCurrentThreadID();
@@ -3658,7 +3667,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	}
 
 	// Everything that was made with the device goes with it.
-	static void drop_device(bool free) {
+	static void drop_device(bool free, bool another_follows) {
 		calls.clear();
 		if (free && dx.context) {
 			dx.context->ClearState();
@@ -3702,15 +3711,18 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			release(dx.dxgi_device2);
 			release(dx.device1);
 			release(dx.context);
+			if (another_follows && dx.device && !previous_device && (dx.device->GetDeviceRemovedReason() == S_OK)) {
+				previous_device = dx.device.Detach();
+			}
 			release(dx.device);
 			release(dx.factory);
 		}
 		dx = d3d_state();
 	}
 
-	void destroy_device() {
+	void destroy_device(bool another_follows) {
 		gfx::surface().surface = 0;
-		drop_device(true);
+		drop_device(true, another_follows);
 	}
 
 	void forget_device() {
@@ -3718,7 +3730,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		sampler_cache.clear();
 		layouts.clear();
 		gfx::surface().surface = 0;
-		drop_device(false);
+		drop_device(false, false);
 	}
 
 	void create_buffer(gpu_buffer& buffer, uint64_t size, buffer_usage usage, memory where) {

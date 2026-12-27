@@ -2445,7 +2445,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		calls.clear();
 	}
 
-	void destroy_device() {
+	void destroy_device(bool) {
 		gfx::surface().surface = 0;
 		drop_context();
 	}
