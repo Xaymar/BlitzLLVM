@@ -107,7 +107,7 @@ namespace blitzllvm::runtime::gfx {
 		out[2] = out[3] = 1.0f;
 		float32_vector3_t lo;
 		float32_vector3_t hi;
-		if (plane_of(e) || !blitzllvm::runtime::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
+		if (e.plane_of() || !blitzllvm::runtime::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
 		std::array<float32_vector3_t, 3> c = {
@@ -408,7 +408,7 @@ namespace blitzllvm::runtime::gfx {
 			float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
-			bool have_sphere = (current_light_count > draw_lights) && !fullbright && !plane_of(*e) && !terrain_of(*e) && blitzllvm::runtime::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
+			bool have_sphere = (current_light_count > draw_lights) && !fullbright && !e->plane_of() && !e->terrain_of() && blitzllvm::runtime::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
 				float32_vector3_t world;
@@ -452,7 +452,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::surface** surfaces = e->surfaces.data;
 		uint32_t count = e->surfaces.size;
 		std::array<blitzllvm::runtime::surface*, 1> plane;
-		if (plane_of(*e)) {
+		if (e->plane_of()) {
 			plane[0] = build_plane(*e, m);
 			if (!plane[0]) {
 				return;
@@ -471,7 +471,7 @@ namespace blitzllvm::runtime::gfx {
 			// to the view on the CPU (see clip_surface below).
 			posed_draw posed;
 			surface_gpu* gpu = nullptr;
-			const bool may_pose = (e->type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(*e) && (surface.skin || (md2_of(*e) && !(current_clip_ok && blitzllvm::runtime::is_drawn(e->type) && md2_has_long_edges(surface))));
+			const bool may_pose = (e->type != blitzllvm::runtime::entity_type::SPRITE) && !e->plane_of() && (surface.skin || (e->md2_of() && !(current_clip_ok && blitzllvm::runtime::is_drawn(e->type) && md2_has_long_edges(surface))));
 			const bool on_gpu = may_pose && pose_surface(*e, surface, gpu, posed);
 			if (!on_gpu) {
 				gpu = upload_surface(surface);
@@ -598,7 +598,7 @@ namespace blitzllvm::runtime::gfx {
 			push.soft[3] = blended_scale;
 
 			// Triangles with long edges are cut to the view first, which is drawn instead of the surface (see clip_surface).
-			if (current_clip_ok && (e->type != blitzllvm::runtime::entity_type::SPRITE) && !plane_of(*e) && blitzllvm::runtime::is_drawn(e->type) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
+			if (current_clip_ok && (e->type != blitzllvm::runtime::entity_type::SPRITE) && !e->plane_of() && blitzllvm::runtime::is_drawn(e->type) && !surface.skin && !on_gpu && (shape == gpu) && surface_has_long_edges(surface)) {
 				if (blitzllvm::runtime::surface* cut = clip_surface(surface, m)) {
 					if (cut->indices.size == 0) {
 						continue;
@@ -752,7 +752,7 @@ namespace blitzllvm::runtime::gfx {
 
 			// The color of a level, BSPLightmapColor, multiplies what has been drawn so far, whether that came from a
 			// lightmap, a texture or the colors of the vertices.
-			if (level_of(*e) && !surface_blended && (e->look.level->tint[0] < 1 || e->look.level->tint[1] < 1 || e->look.level->tint[2] < 1)) {
+			if (e->level_of() && !surface_blended && (e->look.level->tint[0] < 1 || e->look.level->tint[1] < 1 || e->look.level->tint[2] < 1)) {
 				draw_record tint = record;
 				entity_push tint_push = pushes[record.push_index];
 				tint_push.material[0] = e->look.level->tint[0];
@@ -783,7 +783,7 @@ namespace blitzllvm::runtime::gfx {
 
 			// The ambient light of a level, BSPAmbientLight, is light like the lightmap is, so it is added to what the
 			// texture of the face gets: the texture drawn again in the color of the ambient light, added on.
-			if (level_of(*e) && !surface_blended && (e->look.level->ambient[0] > 0 || e->look.level->ambient[1] > 0 || e->look.level->ambient[2] > 0)) {
+			if (e->level_of() && !surface_blended && (e->look.level->ambient[0] > 0 || e->look.level->ambient[1] > 0 || e->look.level->ambient[2] > 0)) {
 				draw_record ambient = record;
 				entity_push ambient_push = pushes[record.push_index];
 				ambient_push.material[0] = e->look.level->ambient[0];

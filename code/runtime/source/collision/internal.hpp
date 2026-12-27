@@ -89,7 +89,7 @@ namespace blitzllvm::runtime::collision {
 	// Calls the function for the triangles of the entity that are in the world box, in world coordinates.
 	template<typename F>
 	void each_triangle_matrix(entity& e, float32_matrix4x4_t const & m, box3 const & area, F&& visit) {
-		if (terrain_of(e)) {
+		if (e.terrain_of()) {
 			// Terrains have too many triangles to look at all of them, so only the cells in the area are looked at.
 			update_terrain(e);
 			float32_matrix4x4_t inverse = m.affine_inverse();

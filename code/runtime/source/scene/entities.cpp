@@ -315,7 +315,7 @@ namespace blitzllvm::runtime::scene {
 		e->type = type;
 		e->self = static_cast<int32_t>(index) + 1;
 		e->parent = parent;
-		start_type_data(*e);
+		e->start_type_data();
 		const int32_t handle = static_cast<int32_t>(index) + 1;
 		entity_types[index] = type;
 		entity_links[index] = link_of(*e);
@@ -471,7 +471,7 @@ namespace blitzllvm::runtime::scene {
 			physics_entity_destroyed(handle);
 		}
 		collision_entity_destroyed(handle);
-		if (is_mirror(*e)) {
+		if (e->is_mirror()) {
 			mirror_removed(handle);
 		}
 		bb_str_free(e->name);
@@ -579,7 +579,7 @@ namespace blitzllvm::runtime::scene {
 		case entity_type::SPRITE:
 			break; // Its numbers were copied with the rest.
 		default:
-			start_type_data(copy); // Nothing of a camera, a light or a terrain stays with the pivot that is made of it.
+			copy.start_type_data(); // Nothing of a camera, a light or a terrain stays with the pivot that is made of it.
 			break;
 		}
 		copy.parent = parent;
@@ -607,7 +607,7 @@ namespace blitzllvm::runtime::scene {
 			pick_count_add(handle, 1);
 		}
 		to->captured = false;
-		if (is_mirror(*to)) {
+		if (to->is_mirror()) {
 			mirror_added(handle);
 		}
 		if (to->coll_type != 0) {
@@ -617,7 +617,7 @@ namespace blitzllvm::runtime::scene {
 		for (uint32_t i = 0; !plain && i < from->surfaces.size; i++) {
 			surface* original = from->surfaces[i];
 			original->realize_pose(); // Its vertices are copied as they are after the last pose.
-			if (original->skin || md2_of(*from) || original->blend || is_anim_mesh(*from)) {
+			if (original->skin || from->md2_of() || original->blend || from->is_anim_mesh()) {
 				// The vertices of a skinned mesh follow the bones of this copy, those of an .md2 model its frames, and those with blend
 				// shapes its weights, so they can not be shared. Neither can those of a mesh of CreateAnimMesh, which may become skinned later.
 				surface* own = create_surface(handle);
@@ -664,7 +664,7 @@ namespace blitzllvm::runtime::scene {
 			to->anim = clone_animation(*from->anim, copy_was, copy_now);
 		}
 		// The weights of VertexWeight name the bones of the copy, which are known now that everything below it was copied.
-		for (uint32_t i = 0; is_anim_mesh(*from) && (i < to->surfaces.size); i++) {
+		for (uint32_t i = 0; from->is_anim_mesh() && (i < to->surfaces.size); i++) {
 			vertex_weights* w = to->surfaces[i]->weights;
 			for (uint32_t v = 0; w && (v < w->vertices.size); v++) {
 				vertex_bones& bones = w->vertices[v];
@@ -678,10 +678,10 @@ namespace blitzllvm::runtime::scene {
 				}
 			}
 		}
-		if (md2_of(*from)) {
+		if (from->md2_of()) {
 			to->look.md2 = clone_md2(*from->look.md2);
 		}
-		if (to->anim || md2_of(*to)) {
+		if (to->anim || to->md2_of()) {
 			note_animated(handle);
 		}
 		return handle;
@@ -792,7 +792,7 @@ void blitzllvm::runtime::set_entity_type(int32_t handle, entity_type type) {
 		release_type_data(*e);
 		e->drawn = {};
 		e->type = type;
-		start_type_data(*e);
+		e->start_type_data();
 	}
 	entity_types[static_cast<uint32_t>(handle) - 1] = type;
 }
@@ -1403,7 +1403,7 @@ extern "C" {
 	}
 
 	BB_ENTITY_COMMAND(void, bb_scale_entity, "ScaleEntity", (float x, float y, float z, int32_t global), (x, y, z, global)) {
-		if (terrain_of(*e)) {
+		if (e->terrain_of()) {
 			e->look.terrain->dirty = true; // Its normals depend on the scale.
 		}
 		float32_vector3_t target = {x, y, z};
@@ -1702,7 +1702,7 @@ extern "C" {
 		if (!is_drawn(e->type)) {
 			return;
 		}
-		set_blend(*e, (blend < 1 || blend > 3) ? 1 : blend);
+		e->set_blend((blend < 1 || blend > 3) ? 1 : blend);
 		e->drawn.blend_set = true;
 	}
 
@@ -1713,7 +1713,7 @@ extern "C" {
 		const char* what = "SetEntityBlend";
 		const int32_t custom = custom_blend_of(source, destination, op, source_alpha, destination_alpha, what);
 		// No custom blend is the entity as it is made: alpha, and the blends of its surfaces count.
-		set_blend(*e, custom ? custom : 1);
+		e->set_blend(custom ? custom : 1);
 		e->drawn.blend_set = custom != 0;
 	}
 

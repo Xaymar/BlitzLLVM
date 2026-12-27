@@ -27,7 +27,7 @@ namespace blitzllvm::runtime::scene {
 	////////////////////////////////////////////////////////////////////////////////
 	static entity* need_terrain(int32_t handle, const char* what) {
 		entity* e = need_type(handle, entity_type::MESH, what);
-		if (!terrain_of(*e)) {
+		if (!e->terrain_of()) {
 			std::array<char, 96> message;
 			snprintf(message.data(), sizeof(message), "%s: this is not a terrain.", what);
 			bb_runtime_error(message.data());
@@ -67,7 +67,7 @@ namespace blitzllvm::runtime::scene {
 } // namespace blitzllvm::runtime::scene
 
 void blitzllvm::runtime::update_terrain(entity& e) {
-	if (!terrain_of(e) || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
+	if (!e.terrain_of() || !e.look.terrain->dirty || (e.surfaces.size == 0)) {
 		return;
 	}
 	terrain_data& t = *e.look.terrain;

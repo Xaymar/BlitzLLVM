@@ -312,7 +312,7 @@ namespace blitzllvm::runtime::scene {
 	// Transforms the vertices of a mesh itself, instead of the entity.
 	static void transform_mesh(int32_t mesh, const char* what, void (*apply)(vertex3d*, uint32_t, float32_vector3_t), float32_vector3_t arg) {
 		entity* e = need_type(mesh, entity_type::MESH, what);
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			apply(s->vertices.data, s->vertices.size, arg);
@@ -650,7 +650,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_update_normals, "UpdateNormals", MESH, (), ()) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			update_normals(e->surfaces[i]);
 		}
@@ -658,7 +658,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_flip_mesh, "FlipMesh", MESH, (), ()) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
 			for (uint32_t t = 0; !s->lines && (t + 2 < s->indices.size); t += 3) {
@@ -686,7 +686,7 @@ extern "C" {
 
 	BB_ENTITY_COMMAND_TYPE(void, bb_rotate_mesh, "RotateMesh", MESH, (float pitch, float yaw, float roll), (pitch, yaw, roll)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_matrix3x3_t r = rotation_matrix({pitch, yaw, roll});
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];
@@ -826,8 +826,8 @@ extern "C" {
 	// Puts the surfaces of a mesh into another, where surfaces that look the same become one.
 	static void add_surfaces(int32_t destination, entity const & source, const char* limit_message = nullptr) {
 		entity* to = get_entity(destination);
-		realize_poses(source);
-		realize_poses(*to);
+		source.realize_poses();
+		to->realize_poses();
 		for (uint32_t i = 0; i < source.surfaces.size; i++) {
 			surface const & from = *source.surfaces[i];
 			surface* into = nullptr;
@@ -890,7 +890,7 @@ extern "C" {
 	// Scales and moves the mesh until its box is the one that was given.
 	BB_ENTITY_COMMAND_TYPE(void, bb_fit_mesh, "FitMesh", MESH, (float x, float y, float z, float w, float h, float d, int32_t uniform), (x, y, z, w, h, d, uniform)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_vector3_t lo;
 		float32_vector3_t hi;
 		if (!mesh_bounds(*e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
@@ -972,7 +972,7 @@ extern "C" {
 	// Adds the light of a point to the colors of the vertices, as a light that is not part of the world would.
 	BB_ENTITY_COMMAND_TYPE(void, bb_light_mesh, "LightMesh", MESH, (float r, float g, float b, float range, float x, float y, float z), (r, g, b, range, x, y, z)) {
 		const int32_t mesh = handle;
-		realize_poses(*e);
+		e->realize_poses();
 		float32_vector3_t light = {r / 255.0f, g / 255.0f, b / 255.0f};
 		for (uint32_t i = 0; i < e->surfaces.size; i++) {
 			surface* s = e->surfaces[i];

@@ -217,7 +217,7 @@ namespace blitzllvm::runtime::collision {
 			area.lo = area.lo - float32_vector3_t{radius, radius, radius};
 			area.hi = area.hi + float32_vector3_t{radius, radius, radius};
 			// Most objects are nowhere near, so they are skipped from the box around them before looking at triangles.
-			if (!terrain_of(e)) {
+			if (!e.terrain_of()) {
 				float32_vector3_t lo;
 				float32_vector3_t hi;
 				if (!mesh_bounds(e, lo.data(), hi.data())) {
@@ -242,8 +242,8 @@ namespace blitzllvm::runtime::collision {
 			};
 			// The physics library can tell which triangles are near the path: those are the ones that the box would let through as well.
 			static buffer<candidate_triangle> near_triangles;
-			realize_poses(e);
-			if (handle && !terrain_of(e) && collision_triangles(handle, e, tform, area, near_triangles)) {
+			e.realize_poses();
+			if (handle && !e.terrain_of() && collision_triangles(handle, e, tform, area, near_triangles)) {
 				for (uint32_t k = 0; k < near_triangles.size; k++) {
 					triangle t = world_triangle(e, near_triangles[k].surface, near_triangles[k].index, tform);
 					box3 tb;
@@ -474,7 +474,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		s.parent = e->parent;
 		s.moves = moves_in_update(*e);
-		s.terrain = terrain_of(*e) != nullptr;
+		s.terrain = e->terrain_of() != nullptr;
 		if (s.moves || s.terrain) {
 			return; // Always tested, so its numbers do not matter.
 		}
@@ -575,7 +575,7 @@ namespace blitzllvm::runtime::collision {
 			bp_box was;
 			bp_box now;
 			// Terrains are too big for a box to help, and what moves during the update is not where the tree has it.
-			if (!e || ((method == 2) && terrain_of(*e)) || moves_in_update(*e)) {
+			if (!e || ((method == 2) && e->terrain_of()) || moves_in_update(*e)) {
 				bp->always.push(static_cast<int32_t>(k));
 				continue;
 			}
@@ -756,7 +756,7 @@ namespace blitzllvm::runtime::collision {
 		}
 		s.parent = e->parent;
 		s.hidden = e->hidden;
-		s.terrain = terrain_of(*e) != nullptr;
+		s.terrain = e->terrain_of() != nullptr;
 		keep_place(s.state, *e);
 		s.radius = e->radius;
 		if (e->has_box) { // Nothing reads the box without it, and it is on another cache line than the rest.
@@ -881,7 +881,7 @@ namespace blitzllvm::runtime::collision {
 		if (!e || (e->pick_mode == 0)) {
 			return pick_slot_none;
 		}
-		if (sig.deep || (e->pick_mode == 2 && terrain_of(*e))) {
+		if (sig.deep || (e->pick_mode == 2 && e->terrain_of())) {
 			return pick_slot_always;
 		}
 		float32_matrix4x4_t m = world_matrix(handle);

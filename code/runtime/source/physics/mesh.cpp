@@ -12,7 +12,7 @@
 
 namespace blitzllvm::runtime::collision {
 	bool physics_mesh_usable(entity const & e, uint32_t min_triangles) {
-		if (terrain_of(e) || !e.surfaces.size) {
+		if (e.terrain_of() || !e.surfaces.size) {
 			return false;
 		}
 		uint32_t triangles = 0;

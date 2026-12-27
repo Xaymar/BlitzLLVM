@@ -323,7 +323,7 @@ namespace blitzllvm::runtime::gfx {
 				return false;
 			}
 			chain = &sk->pose_version;
-		} else if (md2_of(e) && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && blitzllvm::runtime::md2_shown_pose(e, md2) && (md2.vertices == count)) {
+		} else if (e.md2_of() && (e.surfaces.size > 0) && (e.surfaces[0] == &s) && blitzllvm::runtime::md2_shown_pose(e, md2) && (md2.vertices == count)) {
 			chain = md2.pose_version;
 		} else {
 			return false;

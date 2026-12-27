@@ -97,7 +97,7 @@ namespace blitzllvm::runtime {
 	}
 
 	bool md2_shown_pose(entity const & e, md2_pose& out) {
-		if (!md2_of(e) || !e.look.md2->data || (e.surfaces.size == 0)) {
+		if (!e.md2_of() || !e.look.md2->data || (e.surfaces.size == 0)) {
 			return false;
 		}
 		md2_state& s = *e.look.md2;
@@ -320,7 +320,7 @@ namespace blitzllvm::runtime {
 	// Moves the animation of a model on by some frames.
 	void md2_animate(int32_t handle, float elapsed) {
 		entity* e = get_entity(handle);
-		if (!e || !md2_of(*e) || !e->look.md2->mode) {
+		if (!e || !e->md2_of() || !e->look.md2->mode) {
 			return;
 		}
 		md2_state& s = *e->look.md2;
@@ -581,7 +581,7 @@ namespace blitzllvm::runtime::models::md2 {
 
 	static md2_state& need_md2(int32_t handle, const char* what) {
 		entity* e = get_entity(handle);
-		if (!e || !md2_of(*e)) {
+		if (!e || !e->md2_of()) {
 			std::array<char, 96> message;
 			snprintf(message.data(), sizeof(message), "%s: the entity is not an MD2 model.", what);
 			bb_runtime_error(message.data());
@@ -646,7 +646,7 @@ extern "C" {
 			normals.reserve(count);
 			current_pose(s, positions.data, normals.data);
 			// The surface may still show the old pose from these, if nothing read it.
-			realize_poses(*get_entity(handle));
+			get_entity(handle)->realize_poses();
 			s.from_positions.release();
 			s.from_normals.release();
 			s.from_positions = positions;

@@ -780,7 +780,7 @@ namespace blitzllvm::runtime {
 						uint8_t overrides: 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
 						uint8_t lighting: 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
 						bool blend_set: 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity_blend.
+						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity::blend_mode.
 						uint8_t sprite_mode: 2; // Of a SPRITE: sprite_facing and the rest.
 						uint8_t skeleton: 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
 						bool has_cull_box: 1; // MeshCullBox: see cull_box.
@@ -852,6 +852,19 @@ namespace blitzllvm::runtime {
 
 		entity()
 			: cam(nullptr) {}
+
+		// Operations on the entity (docs/Source-Cleanup.md, rule 18), defined below.
+		int32_t blend_mode() const;
+		void set_blend(int32_t blend);
+		void start_type_data();
+		terrain_data* terrain_of() const;
+		plane_data* plane_of() const;
+		level_data* level_of() const;
+		md2_state* md2_of() const;
+		bool is_anim_mesh() const;
+		bool is_bone() const;
+		bool is_mirror() const;
+		void realize_poses() const;
 	};
 
 	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
@@ -887,56 +900,56 @@ namespace blitzllvm::runtime {
 	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
 
 	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
-	inline int32_t entity_blend(entity const & e) {
-		return (e.drawn.blend == blend_is_custom) ? e.look.custom_blend : (e.drawn.blend + 1);
+	inline int32_t entity::blend_mode() const {
+		return (this->drawn.blend == blend_is_custom) ? this->look.custom_blend : (this->drawn.blend + 1);
 	}
 
-	/** Gives a drawn entity a blend, in the numbers of entity_blend. */
-	inline void set_blend(entity& e, int32_t blend) {
+	/** Gives a drawn entity a blend, in the numbers of entity::blend_mode. */
+	inline void entity::set_blend(int32_t blend) {
 		if (is_custom_blend(blend)) {
-			e.drawn.blend = blend_is_custom;
-			e.look.custom_blend = blend;
+			this->drawn.blend = blend_is_custom;
+			this->look.custom_blend = blend;
 		} else {
-			e.drawn.blend = static_cast<uint8_t>(blend - 1);
+			this->drawn.blend = static_cast<uint8_t>(blend - 1);
 		}
 	}
 
 	/** Gives an entity that has its type what only that type has, as it starts out. What it had before must have been let go of. */
-	inline void start_type_data(entity& e) {
-		if (is_drawn(e.type)) {
-			new (&e.look) look_data(e.type);
-		} else if (e.type == entity_type::LIGHT) {
-			new (&e.light) light_data();
+	inline void entity::start_type_data() {
+		if (is_drawn(this->type)) {
+			new (&this->look) look_data(this->type);
+		} else if (this->type == entity_type::LIGHT) {
+			new (&this->light) light_data();
 		} else {
-			e.cam = (e.type == entity_type::CAMERA) ? new camera_data() : nullptr;
+			this->cam = (this->type == entity_type::CAMERA) ? new camera_data() : nullptr;
 		}
 	}
 
 	/** What only one type has, for an entity that can be of any type: null if it is of another one. */
-	inline terrain_data* terrain_of(entity const & e) {
-		return (e.type == entity_type::TERRAIN) ? e.look.terrain : nullptr;
+	inline terrain_data* entity::terrain_of() const {
+		return (this->type == entity_type::TERRAIN) ? this->look.terrain : nullptr;
 	}
 
-	inline plane_data* plane_of(entity const & e) {
-		return (e.type == entity_type::PLANE) ? e.look.plane : nullptr;
+	inline plane_data* entity::plane_of() const {
+		return (this->type == entity_type::PLANE) ? this->look.plane : nullptr;
 	}
 
-	inline level_data* level_of(entity const & e) {
-		return (e.type == entity_type::BSP) ? e.look.level : nullptr;
+	inline level_data* entity::level_of() const {
+		return (this->type == entity_type::BSP) ? this->look.level : nullptr;
 	}
 
-	inline md2_state* md2_of(entity const & e) {
-		return (e.type == entity_type::MESH) ? e.look.md2 : nullptr;
+	inline md2_state* entity::md2_of() const {
+		return (this->type == entity_type::MESH) ? this->look.md2 : nullptr;
 	}
 
 	/** Whether the entity is a mesh of CreateAnimMesh. */
-	inline bool is_anim_mesh(entity const & e) {
-		return (e.type == entity_type::MESH) && (e.drawn.skeleton & skeleton_mesh);
+	inline bool entity::is_anim_mesh() const {
+		return (this->type == entity_type::MESH) && (this->drawn.skeleton & skeleton_mesh);
 	}
 
 	/** Whether the entity is a bone of CreateBone. */
-	inline bool is_bone(entity const & e) {
-		return (e.type == entity_type::PIVOT) && e.pivot.is_bone;
+	inline bool entity::is_bone() const {
+		return (this->type == entity_type::PIVOT) && this->pivot.is_bone;
 	}
 
 	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
@@ -946,8 +959,8 @@ namespace blitzllvm::runtime {
 	void for_each_visible_mirror(void (*visit)(int32_t, entity&, void*), void* user);
 
 	/** Whether an entity is of the class Mirror (CreateMirror). */
-	inline bool is_mirror(entity const & e) {
-		return e.type == entity_type::MIRROR;
+	inline bool entity::is_mirror() const {
+		return this->type == entity_type::MIRROR;
 	}
 
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
@@ -1177,9 +1190,9 @@ namespace blitzllvm::runtime {
 		}
 	}
 
-	inline void realize_poses(entity const & e) {
-		for (uint32_t i = 0; i < e.surfaces.size; i++) {
-			e.surfaces[i]->realize_pose();
+	inline void entity::realize_poses() const {
+		for (uint32_t i = 0; i < this->surfaces.size; i++) {
+			this->surfaces[i]->realize_pose();
 		}
 	}
 

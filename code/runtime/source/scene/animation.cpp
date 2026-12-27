@@ -886,7 +886,7 @@ extern "C" {
 		for (uint32_t i = 0; i < animated_entities.size; i++) {
 			int32_t handle = animated_entities[i];
 			entity* e = get_entity(handle);
-			if (!e || (!e->anim && !md2_of(*e))) {
+			if (!e || (!e->anim && !e->md2_of())) {
 				continue;
 			}
 			animated_entities[kept++] = handle;
@@ -946,7 +946,7 @@ extern "C" {
 		// Models from .md2 files are moved on in the same time.
 		for (uint32_t i = 0; i < animated_entities.size; i++) {
 			entity* e = get_entity(animated_entities[i]);
-			if (e && md2_of(*e)) {
+			if (e && e->md2_of()) {
 				md2_animate(animated_entities[i], world_speed);
 			}
 		}
@@ -1275,7 +1275,7 @@ animation& blitzllvm::runtime::anim::capture_nodes(int32_t handle) {
 	for (uint32_t i = 0; i < a->nodes.size; i++) {
 		anim_node& n = *a->nodes[i];
 		entity* ne = get_entity(n.handle);
-		n.is_bone = ne && is_bone(*ne);
+		n.is_bone = ne && ne->is_bone();
 		for (uint32_t k = 0; k < old.size; k++) {
 			anim_node* o = old[k];
 			if (o && (o->handle == n.handle)) {
