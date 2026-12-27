@@ -625,6 +625,18 @@ What is left, counted on root on 27 December 2026. Items are crossed off here wh
      `decoder.cpp` (packets, clock, seeking), `soundtrack.cpp` (the audio stream and Opus), `frames.cpp` (pictures to
      textures) and `playback.cpp` (the `bb_` movie commands); `libraries`, `sound`, `pictures` and `commands` are taken
      by other files of the runtime (rule 2).
+   * `audio/sound.cpp` (2,428 lines) holds far more than sounds: 3D sound, buses, the commands of bus effects, channel
+     effects with sends and air absorption, audio scenes and the sound of movies. Loading and playing sounds and channels
+     stay in `audio/sound.cpp`; the rest goes to `audio/positional.cpp`, `audio/buses.cpp`, `audio/effect_chain.cpp`,
+     `audio/routing.cpp` and `audio/scenes.cpp`, with the state they share in `audio/internal.hpp`. The sound of movies
+     goes to `movie/soundtrack.cpp` with the movie split.
+   * `codecs/dds_read.cpp` and `codecs/dds_write.cpp` each have their own header layout, FourCCs and pixel format flags.
+     They become one class in `codecs/dds.hpp` that knows the format once and both reads and writes it.
+   * `codecs/save.cpp` has helpers that other files copied or need: CRC-32 (and `deflate.cpp` its own Adler-32), the
+     byte writers `put16le`/`put32le`/`put32be` (also in `dds_write.cpp`, `jpeg_write.cpp`, `core/banks_compress.cpp`
+     and `network/multiplayer.cpp`, with readers in `models/3ds.cpp`), and `lower` (also in `scene/blend_shapes.cpp`,
+     next to four case-insensitive compares in `models/x.cpp`, `core/environment.cpp` and `core/profile.cpp`). They go to
+     `core/checksums.hpp` (or zlib-ng's, which the runtime already links), `core/bytes.hpp` and `text/ascii.hpp`.
 3. **Rule 22:** paths are still `char const*` inside the runtime (about 120 path parameters, one use of
    `std::filesystem`).
 4. **Rule 17, rest:** the Vulkan objects (32 `vkDestroy*` calls), SDL streams and surfaces, and threads have no owner
