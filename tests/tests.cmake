@@ -490,7 +490,7 @@ target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code
 	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
 add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-target_link_libraries(shader_test PRIVATE blitzshaders Threads::Threads)
+target_link_libraries(shader_test PRIVATE blitzshaders blitzllvm_types Threads::Threads)
 if(WIN32)
 	target_link_libraries(shader_test PRIVATE shell32 ole32 uuid)
 endif()

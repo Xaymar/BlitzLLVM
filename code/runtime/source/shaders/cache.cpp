@@ -11,6 +11,7 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
+#include "blitzllvm/types/owner.hpp"
 #if defined(_WIN32)
 	#include <windows.h>
 	// After windows.h, which they need.
@@ -229,16 +230,6 @@ namespace blitzllvm::runtime::shader_cache {
 		});
 	}
 
-	struct closer {
-		FILE* file;
-
-		~closer() {
-			if (file) {
-				std::fclose(file);
-			}
-		}
-	};
-
 	uint64_t hash(const void* data, size_t size, uint64_t hash) {
 		auto bytes = static_cast<const uint8_t*>(data);
 		for (size_t i = 0; i < size; i++) {
@@ -268,20 +259,20 @@ namespace blitzllvm::runtime::shader_cache {
 		if (dir.empty()) {
 			return false;
 		}
-		closer file{open_file(dir + entry_name(key), false)};
-		if (!file.file) {
+		blitzllvm::types::owner_file file{open_file(dir + entry_name(key), false)};
+		if (!file) {
 			return false;
 		}
 		header head{};
-		if ((std::fread(&head, sizeof(head), 1, file.file) != 1) || std::memcmp(head.magic.data(), "BBSC", 4) || (head.format != entry_format) || (head.key_size != key.size()) || (head.data_size > largest_entry)) {
+		if ((std::fread(&head, sizeof(head), 1, file.get()) != 1) || std::memcmp(head.magic.data(), "BBSC", 4) || (head.format != entry_format) || (head.key_size != key.size()) || (head.data_size > largest_entry)) {
 			return false;
 		}
 		std::string stored(key.size(), '\0');
-		if ((!stored.empty() && (std::fread(stored.data(), stored.size(), 1, file.file) != 1)) || (stored != key)) {
+		if ((!stored.empty() && (std::fread(stored.data(), stored.size(), 1, file.get()) != 1)) || (stored != key)) {
 			return false;
 		}
 		data.resize(static_cast<size_t>(head.data_size));
-		if ((!data.empty() && (std::fread(data.data(), data.size(), 1, file.file) != 1)) || (hash(data.data(), data.size()) != head.data_hash)) {
+		if ((!data.empty() && (std::fread(data.data(), data.size(), 1, file.get()) != 1)) || (hash(data.data(), data.size()) != head.data_hash)) {
 			data.clear();
 			return false;
 		}
@@ -307,8 +298,8 @@ namespace blitzllvm::runtime::shader_cache {
 		std::string partial = target + "." + std::to_string(process_id()) + "-" + std::to_string(counter.fetch_add(1)) + ".part";
 		bool written = false;
 		{
-			closer file{open_file(partial, true)};
-			if (!file.file) {
+			blitzllvm::types::owner_file file{open_file(partial, true)};
+			if (!file) {
 				return;
 			}
 			header head{};
@@ -317,7 +308,7 @@ namespace blitzllvm::runtime::shader_cache {
 			head.key_size = key.size();
 			head.data_size = size;
 			head.data_hash = hash(data, size);
-			written = (std::fwrite(&head, sizeof(head), 1, file.file) == 1) && (key.empty() || (std::fwrite(key.data(), key.size(), 1, file.file) == 1)) && ((size == 0) || (std::fwrite(data, size, 1, file.file) == 1)) && (std::fflush(file.file) == 0);
+			written = (std::fwrite(&head, sizeof(head), 1, file.get()) == 1) && (key.empty() || (std::fwrite(key.data(), key.size(), 1, file.get()) == 1)) && ((size == 0) || (std::fwrite(data, size, 1, file.get()) == 1)) && (std::fflush(file.get()) == 0);
 		}
 		if (!written || !replace_file(partial, target)) {
 			remove_file(partial);
