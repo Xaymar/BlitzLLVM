@@ -17,6 +17,7 @@
 #include <array>
 #include <math.h>
 #include <stdint.h>
+#include "blitzllvm.h"
 #include "collision/internal.hpp"
 
 namespace blitzllvm::runtime::collision {
