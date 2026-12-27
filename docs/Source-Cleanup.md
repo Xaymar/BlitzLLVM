@@ -671,9 +671,12 @@ What is left, counted on root on 27 December 2026. Items are crossed off here wh
    type yet.
 5. **Rule 18, later rounds:** the static helpers of a type in one `.cpp` (gadget layout, `gpu_image`, `texture_entry`)
    and the other candidates of the survey.
-6. **Rule 23:** about 260 internal functions still take an `int` handle and look it up again.
-7. **Rule 8:** about 1,200 one-letter parameter names outside of loop counters and coordinates.
-8. **Rules 19 to 21:** the layouts of `gfx::state` (40 `bool`s), `gadget`, `movie`, `image_recipe` and the backend
+6. **No `make_X` functions:** 43 distinct `make_` functions build objects outside of their type (graphics 10 files,
+   scene 8, gui 5, rhi 4, models 4, collision 3, codecs 3, shaders 2, system, physics and core 1 each). They become
+   constructors, or members of the object that owns the result, as the audio effects did.
+7. **Rule 23:** about 260 internal functions still take an `int` handle and look it up again.
+8. **Rule 8:** about 1,200 one-letter parameter names outside of loop counters and coordinates.
+9. **Rules 19 to 21:** the layouts of `gfx::state` (40 `bool`s), `gadget`, `movie`, `image_recipe` and the backend
    states, with numbers from a physical machine where a hot path reads them.
 
 ### Not in this plan
