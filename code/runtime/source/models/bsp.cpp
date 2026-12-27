@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 #include "blitzllvm/types/int_vector.hpp"
+#include "blitzllvm/types/owner.hpp"
 #include "core/mapped_file.hpp"
 #include "core/memory.hpp"
 #include "files/path.hpp"
@@ -189,9 +190,8 @@ namespace blitzllvm::runtime::models::bsp {
 	}
 
 	static bool exists(const char* path) {
-		FILE* f = bb_name_fopen(bb_native_path(path), "rb");
+		blitzllvm::types::owner_file f(bb_name_fopen(bb_native_path(path), "rb"));
 		if (f) {
-			fclose(f);
 			return true;
 		}
 		return false;
