@@ -36,7 +36,7 @@
 #include <array>
 #include <cinttypes>
 #include <mutex>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/affinity.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"

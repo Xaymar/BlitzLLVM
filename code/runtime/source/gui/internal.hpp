@@ -17,7 +17,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "blitzllvm/types/int_vector.hpp"
+#include "blitzllvm/types/int32_rect.hpp"
+#include "blitzllvm/types/int32_vector2.hpp"
 #include "scene/scene.hpp"
 
 extern "C" {

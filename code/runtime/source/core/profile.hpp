@@ -16,7 +16,7 @@
 #include <atomic>
 #include <cinttypes>
 #include <stdint.h>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 
 // Measures how long the parts of the runtime take. ProfileFPS prints the sums once a second, together with the fps.
 // The timers only run in programs that were compiled with --profile (or -d), as they sit in per-call paths such as EntityInView and CopyRect.

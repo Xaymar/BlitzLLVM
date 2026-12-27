@@ -18,9 +18,9 @@
 #pragma once
 
 #include <math.h>
-#include "blitzllvm/types/matrix.hpp"
-#include "blitzllvm/types/quaternion.hpp"
-#include "blitzllvm/types/vector.hpp"
+#include "blitzllvm/types/float32_matrix3x3.hpp"
+#include "blitzllvm/types/float32_quaternion.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
 
 namespace blitzllvm::runtime {
 	namespace turn {

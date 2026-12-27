@@ -45,7 +45,11 @@
 #include <vector>
 #include <windows.h>
 #include <wrl/client.h>
-#include "blitzllvm/types/win32_owner.hpp"
+#include "blitzllvm/types/float32_vector2.hpp"
+#include "blitzllvm/types/float32_vector4.hpp"
+#include "blitzllvm/types/int32_rect.hpp"
+#include "blitzllvm/types/owner_handle.hpp"
+#include "blitzllvm/types/owner_library.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
 #include "rhi/backend.hpp"

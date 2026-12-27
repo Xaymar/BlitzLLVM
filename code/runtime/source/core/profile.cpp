@@ -16,7 +16,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "system/names.hpp"

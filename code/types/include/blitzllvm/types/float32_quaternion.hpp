@@ -18,14 +18,14 @@
 
 #include <cstddef>
 #include <type_traits>
-#include "blitzllvm/types/matrix.hpp"
+#include "blitzllvm/types/float32_matrix3x3.hpp"
 
 namespace blitzllvm::types {
 	// The storage is exactly the four floats of a float[4] in the order x, y, z, w, aligned like a float, so the type can
 	// take the place of those arrays without changing a layout. Like them a quaternion declared without a value is not
 	// set to anything. data() gives the floats to code that still takes a float pointer, and from() makes a quaternion
 	// of such floats (from_wxyz() of floats in the order w, x, y, z). Make one with designated initializers
-	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of blitzllvm/types/vector.hpp and blitzllvm/types/matrix.hpp.
+	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of the vector and matrix types.
 	struct float32_quaternion_t {
 		float x;
 		float y;

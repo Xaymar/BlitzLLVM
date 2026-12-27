@@ -11,7 +11,7 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #if defined(_WIN32)
 	#include <windows.h>
 	// After windows.h, which they need.

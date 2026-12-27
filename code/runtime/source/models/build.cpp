@@ -17,7 +17,9 @@
 #include "models/build.hpp"
 #include <algorithm>
 #include <array>
-#include "blitzllvm/types/owner.hpp"
+#include "blitzllvm/types/float32_matrix4x4.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
+#include "blitzllvm/types/owner_file.hpp"
 #include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"

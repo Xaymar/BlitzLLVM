@@ -9,7 +9,8 @@
 //
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-// The owners of Windows resources (blitzllvm/types/owner.hpp): include after windows.h.
+
+// blitzllvm::types::owner_handle (blitzllvm/types/owner.hpp), Windows only: include after windows.h.
 #pragma once
 
 #include "blitzllvm/types/owner.hpp"
@@ -30,34 +31,4 @@ namespace blitzllvm::types {
 	};
 
 	using owner_handle = owner<handle_traits>;
-
-	// A handle of CreateFile, which is INVALID_HANDLE_VALUE (not null) when there is none.
-	struct file_handle_traits {
-		using handle = HANDLE;
-
-		static handle empty() {
-			return INVALID_HANDLE_VALUE;
-		}
-
-		static void free(handle value) {
-			CloseHandle(value);
-		}
-	};
-
-	using owner_file_handle = owner<file_handle_traits>;
-
-	// A library of LoadLibrary, freed with FreeLibrary.
-	struct library_traits {
-		using handle = HMODULE;
-
-		static handle empty() {
-			return nullptr;
-		}
-
-		static void free(handle value) {
-			FreeLibrary(value);
-		}
-	};
-
-	using owner_library = owner<library_traits>;
 } // namespace blitzllvm::types

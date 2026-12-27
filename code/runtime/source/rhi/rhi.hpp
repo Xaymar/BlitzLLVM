@@ -21,8 +21,10 @@
 #include <functional>
 #include <stdint.h>
 #include <vector>
-#include "blitzllvm/types/int_vector.hpp"
-#include "blitzllvm/types/vector.hpp"
+#include "blitzllvm/types/float32_vector2.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
+#include "blitzllvm/types/float32_vector4.hpp"
+#include "blitzllvm/types/int32_rect.hpp"
 
 namespace blitzllvm::runtime::rhi {
 	using blitzllvm::types::float32_vector2_t;

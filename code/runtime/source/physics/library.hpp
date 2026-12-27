@@ -6,8 +6,8 @@
 // types of the runtime into those of the library and back.
 #pragma once
 
-#include "blitzllvm/types/quaternion.hpp"
-#include "blitzllvm/types/vector.hpp"
+#include "blitzllvm/types/float32_quaternion.hpp"
+#include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzphysics.hpp"
 
 namespace blitzllvm::runtime::physics {
