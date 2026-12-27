@@ -27,6 +27,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "blitzllvm.h"
 
 extern "C" {
 
@@ -95,7 +96,6 @@ extern "C" {
 	uint32_t bb_unicode_lower(uint32_t codepoint);
 	// ConvertString(text, from, to): the bytes of text in the encoding from, in the encoding to. Names: utf-8, windows-1252 (cp1252),
 	// iso-8859-1 (latin-1), utf-16le, utf-16be, system (the code page of Windows for programs that are not Unicode, UTF-8 elsewhere).
-	const char* bb_convert_string(const char* text, const char* from, const char* to);
 }
 
 #endif
