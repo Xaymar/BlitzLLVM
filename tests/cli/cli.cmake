@@ -1935,6 +1935,39 @@ elseif(CASE STREQUAL "cc_crash")
 		endif()
 	endif()
 
+elseif(CASE STREQUAL "build_tree_clang")
+	# A build tree for MinGW has a clang.txt next to blitzcc that names the clang that built it. It is used instead of BLITZLLVM_CC and
+	# PATH, but not instead of --cc, and not when that clang does not exist. Shell scripts stand in for clang, so not on Windows.
+	if(NOT CMAKE_HOST_WIN32)
+		get_filename_component(_NAME "${BLITZCC}" NAME)
+		get_filename_component(_DIRECTORY "${BLITZCC}" DIRECTORY)
+		file(COPY "${BLITZCC}" DESTINATION "${WORK}/bin")
+		file(WRITE "${WORK}/recorded.sh" "#!/bin/sh\nexit 3\n")
+		file(WRITE "${WORK}/other.sh" "#!/bin/sh\nexit 4\n")
+		file(CHMOD "${WORK}/recorded.sh" "${WORK}/other.sh" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+		set(ENV{BLITZLLVM_CC} "${WORK}/other.sh")
+		set(BLITZCC "${WORK}/bin/${_NAME}")
+		set(_ARGS -q --runtime-dir "${_DIRECTORY}/runtime" "${PROGRAM}" -o "${EXE}")
+
+		macro(expect_clang CODE)
+			string(FIND "${ERR}" "returned ${CODE}" _AT)
+			if(_AT EQUAL -1)
+				message(FATAL_ERROR "Expected the clang that returns ${CODE}, got:\n${ERR}")
+			endif()
+		endmacro()
+
+		blitzcc(${_ARGS})
+		expect_clang(4)
+		file(WRITE "${WORK}/bin/clang.txt" "${WORK}/recorded.sh\n")
+		blitzcc(${_ARGS})
+		expect_clang(3)
+		blitzcc(--cc "${WORK}/other.sh" ${_ARGS})
+		expect_clang(4)
+		file(WRITE "${WORK}/bin/clang.txt" "${WORK}/no-such-folder/clang\n")
+		blitzcc(${_ARGS})
+		expect_clang(4)
+	endif()
+
 elseif(CASE STREQUAL "gosub_many")
 	# A program with many Gosubs and Returns: each Return used to have a switch over every Gosub, so the IR grew with Returns times
 	# Gosubs, and clang took minutes (hours for bigger programs) with no message. Now it builds in seconds (see the TIMEOUT of the test).

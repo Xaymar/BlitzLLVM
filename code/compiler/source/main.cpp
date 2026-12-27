@@ -191,6 +191,7 @@ namespace blitzllvm::compiler::program {
 				  << "                        or -fuse-ld=lld. Can be given multiple times.\n"
 				  << "  --llvm-arg <arg>      Pass <arg> to LLVM itself (clang -mllvm <arg>). Can be given multiple times.\n"
 				  << "  --cc <path>           Which clang to use. Defaults to $BLITZLLVM_CC, then 'clang'.\n"
+				  << "                        A MinGW build tree of BlitzLLVM defaults to the clang that built it.\n"
 				  << "  --sane-evaluation-order\n"
 				  << "                        Evaluate arguments and operands from left to right, like other languages. The default is the\n"
 				  << "                        order of the original Blitz3D (the part that needs more registers first, so F(a(), b(), c()) calls b, c, a).\n"
@@ -1057,6 +1058,15 @@ static int32_t compiler_main(int32_t argc, char** argv) {
 
 		// Back-end: LLVM IR + Runtime -> Executable
 		std::string cc = opt.cc;
+		if (cc.empty()) {
+			// A build tree for MinGW names the clang that built it in clang.txt (code/compiler/CMakeLists.txt), because no other one finds the
+			// headers and libraries of MinGW there. Not used when it is gone (a build tree that was copied to another computer).
+			std::ifstream file(blitzllvm::tools::executable_path().parent_path() / "clang.txt");
+			std::error_code ec;
+			if (!std::getline(file, cc) || !std::filesystem::exists(cc, ec)) {
+				cc.clear();
+			}
+		}
 		if (cc.empty()) {
 			const char* env = std::getenv("BLITZLLVM_CC");
 			cc = env ? env : "clang";

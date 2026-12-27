@@ -80,8 +80,22 @@ endif()
 install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES}
 	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitzrt_install_inline(runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
+# A package for Windows brings the MinGW headers and libraries that programs need (packaging/install.cmake), the build tree doesn't, so only
+# the toolchain that built the runtime can link programs here. clang.txt next to blitzcc and the compiler of the tests names its clang, which
+# they use instead of the one on PATH or in BLITZLLVM_CC: that is often the one of the LLVM installer, which builds for MSVC.
+set(_CLANG_FILE "")
+if(MINGW)
+	get_filename_component(_CLANG "${CMAKE_C_COMPILER}" DIRECTORY)
+	set(_CLANG "${_CLANG}/clang${CMAKE_EXECUTABLE_SUFFIX}")
+	if(EXISTS "${_CLANG}")
+		set(_CLANG_FILE "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/clang.txt")
+		file(CONFIGURE OUTPUT "${_CLANG_FILE}" CONTENT "${_CLANG}\n" @ONLY)
+		install(FILES "${_CLANG_FILE}" DESTINATION . COMPONENT build_runtime EXCLUDE_FROM_ALL)
+		install(FILES "${_CLANG_FILE}" DESTINATION test COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
+	endif()
+endif()
 blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS blitzrt blitzrt_compatibility blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	DEPENDS blitzrt blitzrt_compatibility blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
 	COMMENT "Installing the runtime next to blitzcc")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
@@ -125,7 +139,7 @@ install(FILES "$<TARGET_FILE:blitzrt_compatibility_test>" DESTINATION "test/runt
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitzrt_install_inline(test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_test_compiler COMPONENT build_test_compiler PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS ${PROJECT_NAME} blitzrt_test blitzrt_compatibility_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES}
+	DEPENDS ${PROJECT_NAME} blitzrt_test blitzrt_compatibility_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
 	COMMENT "Installing blitzcc and the runtime of the tests to test/")
 set(_TEST_COMPILER_STAMP "${${PROJECT_NAME}_test_compiler_STAMP}")
 if(BLITZRT_LTO_DIRECTORY)
