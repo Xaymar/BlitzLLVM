@@ -637,6 +637,22 @@ What is left, counted on root on 27 December 2026. Items are crossed off here wh
      and `network/multiplayer.cpp`, with readers in `models/3ds.cpp`), and `lower` (also in `scene/blend_shapes.cpp`,
      next to four case-insensitive compares in `models/x.cpp`, `core/environment.cpp` and `core/profile.cpp`). They go to
      `core/checksums.hpp` (or zlib-ng's, which the runtime already links), `core/bytes.hpp` and `text/ascii.hpp`.
+   * `collision/collision.cpp` holds the collision rules, the contact lists, the broad phase of UpdateWorld, the tree of
+     the pick phase, the sweep itself and the commands. The broad phase goes to `collision/broad_phase.cpp`, the pick
+     tree to `collision/pick_tree.cpp`, the contact lists and their commands (CountCollisions, CollisionX, ...) to
+     `collision/contacts.cpp`; helpers about one entity (`radii_of`, `collision_box`, `moves_in_update`) become members of
+     `entity` (rule 18) or move with the part that uses them.
+   * The same check over the whole runtime (27 December: files over about 900 lines, or with six or more types, or four
+     or more sections), each to be read and split like the ones above, one PR per file: the three RHI devices
+     (`rhi/d3d11/d3d11_device.cpp` 3,814 lines and 19 types, `rhi/vulkan/vulkan_device.cpp` 3,183,
+     `rhi/opengl/opengl_device.cpp` 2,556 and 18 types: resources, pipelines and command recording),
+     `scene/render/render_world.cpp` (2,167), `graphics/textures.cpp` (1,936, samplers and lost devices inside),
+     `scene/entities.cpp` (1,888), `gui/input.cpp` (1,842), `graphics/images.cpp` (1,711), `physics/simulation.cpp`
+     (1,578, 148 functions, 9 sections), `graphics/resources.cpp`, `input/keyboard_mouse.cpp`, `scene/animation.cpp`,
+     `core/memory.cpp`, `system/system.cpp` (processes and pipes next to the rest), `network/network.cpp` (TCP and UDP),
+     `graphics/window.cpp`, `graphics/pixels.cpp` and `scene/render/pipelines_3d.cpp`; and the model loaders with many
+     types (`models/x.cpp`, `gltf.cpp`, `obj.cpp`, `3ds.cpp`, `fbx.cpp`, `md2.cpp`, `bsp.cpp`), where the reader, the
+     builder and the format's types can each have a file.
 3. **Rule 22:** paths are still `char const*` inside the runtime (about 120 path parameters, one use of
    `std::filesystem`).
 4. **Rule 17, rest:** the Vulkan objects (32 `vkDestroy*` calls), SDL streams and surfaces, and threads have no owner
