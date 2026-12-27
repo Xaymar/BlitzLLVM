@@ -47,7 +47,7 @@ Versions before 1.0 (2026.11.5.23019) are left out, because they have random ren
 
 `progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
 `progress/progress_charts.json`; run it again after a release has its results. A tag without a real change (at least 3 %, and
-significant over its runs) is merged into the bar before it. A full release always keeps its own bar, so add its tag to
-`releases` in that file first:
+significant over its runs) is merged into the bar before it. A full release always keeps its own bar: the script asks GitHub
+which releases are not prereleases and saves the list in `progress/releases.json`, which it uses when there is no network:
 
     python3 media/progress/progress_charts.py --history ../performance-history
