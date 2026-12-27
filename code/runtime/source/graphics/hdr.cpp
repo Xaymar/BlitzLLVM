@@ -19,6 +19,7 @@
 #include <bit>
 #include <string>
 #include <vector>
+#include "blitzllvm.h"
 #include "blitzllvm/types/owner_file.hpp"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"

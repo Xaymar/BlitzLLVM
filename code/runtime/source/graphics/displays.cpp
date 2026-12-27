@@ -19,6 +19,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

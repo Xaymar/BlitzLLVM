@@ -18,6 +18,7 @@
 
 #include <array>
 #include <map>
+#include "blitzllvm.h"
 #include "core/environment.hpp"
 #include "graphics/internal.hpp"
 

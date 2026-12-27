@@ -18,6 +18,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/environment.hpp"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"

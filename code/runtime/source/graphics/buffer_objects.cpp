@@ -6,6 +6,7 @@
 // that the pixel commands don't search for it. Freeing the image or texture frees its buffer objects (they are reference counted,
 // core/handles.hpp), so a program that still holds one gets an error instead of drawing into whatever has the number now.
 #include <unordered_map>
+#include "blitzllvm.h"
 #include "graphics/internal.hpp"
 
 extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene/entities.cpp

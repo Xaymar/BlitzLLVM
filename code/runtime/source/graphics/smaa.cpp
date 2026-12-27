@@ -23,6 +23,7 @@
 #include "graphics/generated/smaa.inc"
 #include <array>
 #include <cmath>
+#include "blitzllvm.h"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
