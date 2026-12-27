@@ -26,6 +26,7 @@
 
 #ifdef _WIN32
 	#include <windows.h>
+	#include "blitzllvm/types/win32_owner.hpp"
 	#if __has_include(<dxgi1_6.h>)
 		#include <dxgi1_6.h>
 		#include <wrl/client.h>
@@ -153,8 +154,9 @@ namespace blitzllvm::runtime::gfx::hdr {
 	#ifdef BB_HAVE_DXGI16
 		if (hdr) {
 			using create_factory = HRESULT(WINAPI*)(REFIID, void**);
-			HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
-			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
+			// Made before the objects that come from it, so that it is freed after them.
+			blitzllvm::types::owner_library dxgi(LoadLibraryW(L"dxgi.dll"));
+			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi.get(), "CreateDXGIFactory1")) : nullptr;
 			Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
 			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(factory.GetAddressOf())))) {
 				Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
@@ -172,12 +174,6 @@ namespace blitzllvm::runtime::gfx::hdr {
 						}
 					}
 				}
-				// Released before the library that made them.
-				adapter.Reset();
-				factory.Reset();
-			}
-			if (dxgi) {
-				FreeLibrary(dxgi);
 			}
 		}
 	#endif

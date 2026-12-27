@@ -70,24 +70,24 @@ static void free_program_graphics() {
 
 #ifdef _WIN32
 	#include <windows.h>
+	#include "blitzllvm/types/win32_owner.hpp"
 #endif
 
 // The original Blitz windows have square corners; Windows 11 rounds every top-level window unless asked not to.
 static void disable_rounded_corners(SDL_Window* window) {
 #ifdef _WIN32
 	HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-	HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll"); // Loaded at runtime, so older Windows versions keep working.
+	blitzllvm::types::owner_library dwmapi(LoadLibraryW(L"dwmapi.dll")); // Loaded at runtime, so older Windows versions keep working.
 	if (!hwnd || !dwmapi) {
 		return;
 	}
 	using set_attribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-	if (auto set_attribute = reinterpret_cast<set_attribute_t>(GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
+	if (auto set_attribute = reinterpret_cast<set_attribute_t>(GetProcAddress(dwmapi.get(), "DwmSetWindowAttribute"))) {
 		const DWORD DWMWA_WINDOW_CORNER_PREFERENCE = 33;
 		const DWORD DWMWCP_DONOTROUND = 1;
 		DWORD preference = DWMWCP_DONOTROUND;
 		set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference)); // Fails on versions before Windows 11; ignored.
 	}
-	FreeLibrary(dwmapi);
 #else
 	(void)window;
 #endif
