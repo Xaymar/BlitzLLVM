@@ -288,12 +288,20 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void mesh_allocation_info(VmaAllocationCreateInfo& alloc) {
+	static VkPhysicalDeviceType device_type(VmaAllocator allocator) {
+		const VkPhysicalDeviceProperties* props = nullptr;
+		vmaGetPhysicalDeviceProperties(allocator, &props);
+		return props ? props->deviceType : VK_PHYSICAL_DEVICE_TYPE_OTHER;
+	}
+
+	void mesh_allocation_info(VmaAllocator allocator, VmaAllocationCreateInfo& alloc) {
 		alloc = {};
 		alloc.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 		// The CPU only writes these in order (memcpy) and never reads them, so the memory the GPU reads from, in video memory when the
 		// host can reach it (resizable BAR), is the one to ask for. Random access asks for cached memory in RAM, which the GPU reads over PCIe.
-		alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+		// An integrated GPU reads all RAM equally well, while the part of it that is set aside as its video memory can be very slow to write
+		// for the CPU (Radeon Vega 8: 0.4 GB/s, against 18 GB/s for other RAM), so its mesh buffers go to ordinary RAM where there is a choice.
+		alloc.usage = (device_type(allocator) == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) ? VMA_MEMORY_USAGE_AUTO_PREFER_HOST : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
 		alloc.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 	}
 
@@ -303,7 +311,7 @@ namespace blitzllvm::runtime::gfx {
 		info.usage = usage;
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		VmaAllocationCreateInfo alloc;
-		mesh_allocation_info(alloc);
+		mesh_allocation_info(vkd.allocator, alloc);
 		VmaAllocationInfo result;
 		// At least vertex_alignment, so the mapped memory that the vertices are copied into starts on a cache line as they do.
 		VkResult created = vmaCreateBufferWithAlignment(vkd.allocator, &info, &alloc, blitzllvm::runtime::vertex_alignment, &buffer, &allocation, &result);
@@ -371,9 +379,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		if (!blitzllvm::runtime::gfx::vkd.allocator) {
 			return false;
 		}
-		const VkPhysicalDeviceProperties* props = nullptr;
-		vmaGetPhysicalDeviceProperties(blitzllvm::runtime::gfx::vkd.allocator, &props);
-		return props && (props->deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+		return blitzllvm::runtime::gfx::device_type(blitzllvm::runtime::gfx::vkd.allocator) == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
 	}
 
 	bool defragment_memory(const std::function<bool(uint64_t allocation, uint64_t destination)>& move_one) {
@@ -416,7 +422,7 @@ namespace blitzllvm::runtime::rhi::vulkan {
 			return false;
 		}
 		VmaAllocationCreateInfo alloc;
-		blitzllvm::runtime::gfx::mesh_allocation_info(alloc);
+		blitzllvm::runtime::gfx::mesh_allocation_info(allocator, alloc);
 		VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
 		info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		info.size = size;
