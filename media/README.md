@@ -46,6 +46,7 @@ Versions before 1.0 (2026.11.5.23019) are left out, because they have random ren
   journeys, 1920x1080, one bar per release.
 
 `progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
-`progress/progress_charts.json`; run it again after a release has its results:
+`progress/progress_charts.json`; run it again after a release has its results. A tag that changes nothing is merged into the bar of the
+tag before it. A full release always keeps its own bar, so add its tag to `releases` in that file first:
 
     python3 media/progress/progress_charts.py --history ../performance-history
