@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include "blitzllvm.h"
 #include "core/memory.hpp"
 #include "kernels/mesh_geometry.hpp"
 #include "scene/animation_internal.hpp"

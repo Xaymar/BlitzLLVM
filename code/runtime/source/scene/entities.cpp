@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include <unordered_map>
 #include <vector>
+#include "blitzllvm.h"
 #if defined(_WIN32)
 extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uint32_t, uint32_t);
 #else

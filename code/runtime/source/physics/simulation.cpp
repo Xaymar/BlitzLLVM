@@ -19,6 +19,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include "blitzllvm.h"
 #include "collision/internal.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include "blitzllvm.h"
 #include "blitzllvm/types/int32_vector2.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "core/compatibility.hpp"

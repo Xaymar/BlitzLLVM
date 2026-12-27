@@ -24,6 +24,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "blitzllvm.h"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzllvm/types/int32_vector2.hpp"

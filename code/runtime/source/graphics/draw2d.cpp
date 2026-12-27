@@ -14,6 +14,7 @@
 // Drawing of lines, shapes and text.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

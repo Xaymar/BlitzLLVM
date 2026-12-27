@@ -19,6 +19,7 @@
 
 #include <array>
 #include <stdint.h>
+#include "blitzllvm.h"
 #include "core/compatibility.hpp"
 #include "core/memory.hpp"
 #include "files/internal.hpp"

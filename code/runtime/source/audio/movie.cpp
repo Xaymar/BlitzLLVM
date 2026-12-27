@@ -20,6 +20,7 @@
 #include <deque>
 #include <string>
 #include <vector>
+#include "blitzllvm.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>

@@ -35,7 +35,7 @@ function(_list_headers)
 	set(_DEPENDENCIES "${_DEPENDENCIES}\n${_OUTPUT}" PARENT_SCOPE)
 endfunction()
 
-_list_headers(-D__STDC_WANT_LIB_EXT1__=1 "-I${SOURCE_DIRECTORY}" ${SOURCES})
+_list_headers(-D__STDC_WANT_LIB_EXT1__=1 "-I${SOURCE_DIRECTORY}" "-I${SOURCE_DIRECTORY}/../include" ${SOURCES})
 
 if(LTO_DIRECTORY)
 	if(NOT EXISTS "${LTO_DIRECTORY}/manifest.txt")

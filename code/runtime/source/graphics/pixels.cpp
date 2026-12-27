@@ -14,6 +14,7 @@
 // Reading and writing pixels, and copying them between buffers.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "kernels/functions.hpp"

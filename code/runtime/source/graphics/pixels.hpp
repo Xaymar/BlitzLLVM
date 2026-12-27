@@ -33,12 +33,18 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::format format = blitzllvm::runtime::rhi::format::rgba8; // What the pixels are: RGBA8 (4 bytes), or as the buffer has them if it is deeper (4 or 8 bytes).
 	};
 
-	// The object of a buffer that a modern program holds in place of its number (typed handles, graphics/buffer_objects.cpp).
-	struct buffer_object {
-		bb_handle_header header{};
-		int32_t buffer = 0; // The number of the buffer.
-		locked_buffer* lock = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics/pixels.cpp).
-	};
+} // namespace blitzllvm::runtime::gfx
+
+// The object of a buffer that a modern program holds in place of its number (typed handles, graphics/buffer_objects.cpp). It is
+// bb_buffer of the C API (blitzllvm.h), which passes it as a pointer.
+struct bb_buffer {
+	bb_handle_header header{};
+	int32_t buffer = 0; // The number of the buffer.
+	blitzllvm::runtime::gfx::locked_buffer* lock = nullptr; // Where its lock was last seen, checked before it is used (lock_of in graphics/pixels.cpp).
+};
+
+namespace blitzllvm::runtime::gfx {
+	using buffer_object = ::bb_buffer;
 
 	/** The object of a buffer number, made the first time it is asked for. Null for 0. */
 	buffer_object* buffer_object_for(int32_t buffer);

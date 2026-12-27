@@ -9,6 +9,7 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #include "graphics/offscreen_hold.hpp"

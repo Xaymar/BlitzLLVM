@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <vector>
+#include "blitzllvm.h"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"

@@ -6,6 +6,7 @@
 // Tree views and the nodes in them. A tree view has a root node that is not shown and that all other nodes are in.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

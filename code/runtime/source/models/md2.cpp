@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unordered_map>
+#include "blitzllvm.h"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "core/mapped_file.hpp"
 #include "files/path.hpp"

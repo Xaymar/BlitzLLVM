@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/internal.hpp"

@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include "blitzllvm.h"
 #include "scene/internal.hpp"
 #include "scene/render/internal.hpp"
 

@@ -20,6 +20,7 @@
 #include <array>
 #include <cstring>
 #include <deque>
+#include "blitzllvm.h"
 #include "blitzllvm/types/float32_vector4.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "core/handle_check.hpp"

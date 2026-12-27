@@ -14,6 +14,7 @@
 // Sprites and planes.
 
 #include <array>
+#include "blitzllvm.h"
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"
 

@@ -16,6 +16,7 @@
 #include <array>
 #include <stdio.h>
 #include <string.h>
+#include "blitzllvm.h"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "core/internal.hpp"

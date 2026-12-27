@@ -16,6 +16,7 @@
 // device that is removed keeps its number and reports as not connected, a new device gets a new number.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"

@@ -13,6 +13,7 @@
 
 // The clipboard.
 
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"

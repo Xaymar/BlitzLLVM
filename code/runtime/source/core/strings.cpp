@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "blitzllvm.h"
 
 #if defined(_WIN32)
 extern "C" __declspec(dllimport) void __stdcall Sleep(uint32_t);

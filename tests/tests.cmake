@@ -314,6 +314,8 @@ endif()
 if(Python3_FOUND)
 	add_test(NAME include-keys-generated COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/generate_include_keys.py" --check)
 	add_test(NAME environment-variables COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_environment.py" "${PROJECT_SOURCE_DIR}/../..")
+	# blitzllvm.h, the C API of the runtime, declares every function of the table of builtins (tools/check_c_api.py).
+	add_test(NAME c-api-coverage COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_c_api.py" "${PROJECT_SOURCE_DIR}/../..")
 	# No source outside third_party has an unnamed namespace (docs/Source-Cleanup.md); the pre-commit hook checks the staged files too.
 	add_test(NAME unnamed-namespaces COMMAND ${Python3_EXECUTABLE} -I "${PROJECT_SOURCE_DIR}/../../tools/check_unnamed_namespaces.py" "${PROJECT_SOURCE_DIR}/../..")
 	# Every source outside third_party is formatted as .clang-format says (docs/Source-Cleanup.md, rule 15); the pre-commit hook checks the
@@ -394,7 +396,7 @@ set_tests_properties("cli-gosub_many" PROPERTIES TIMEOUT 240)
 # The allocator of the runtime, on its own: sizes, reuse, foreign pointers, threads, operator new/delete.
 add_executable(memory_test "${TEST_DIRECTORY}/memory/memory_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/memory.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(memory_test PRIVATE BB_ALLOC_NO_SDL)
-target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 if(BLITZ_REPLACE_MALLOC)
 	target_sources(memory_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/memory_interpose.cpp")
 	target_compile_definitions(memory_test PRIVATE BB_INTERPOSE_MALLOC)
@@ -414,7 +416,7 @@ set_tests_properties(memory-allocator memory-allocator-debug PROPERTIES LABELS "
 # The work pool of the runtime, on its own: every element of every split exactly once, with the helpers awake and asleep.
 add_executable(parallel_test "${TEST_DIRECTORY}/parallel/parallel_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/affinity.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(parallel_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_THREADS, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(parallel_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(parallel_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON) # std::atomic::wait, as in the runtime.
 target_link_libraries(parallel_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -427,7 +429,7 @@ set_tests_properties(work-pool work-pool-16 PROPERTIES LABELS "memory" TIMEOUT 1
 
 # The MPMC queue of the runtime, on its own: order, full and empty, and many producers and consumers on a small queue.
 add_executable(mpmc_test "${TEST_DIRECTORY}/parallel/mpmc_test.cpp")
-target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(mpmc_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set_target_properties(mpmc_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(mpmc_test PRIVATE Threads::Threads)
 if(MINGW)
@@ -439,7 +441,7 @@ set_tests_properties(mpmc-queue PROPERTIES LABELS "memory" TIMEOUT 180)
 # The nearest color search of GraphicsPalette, against trying all 256 colors: with SSE2 and the plain version of ARM.
 foreach(variant IN ITEMS sse2 plain)
 	add_executable(palette_test_${variant} "${TEST_DIRECTORY}/palette/palette_test.cpp")
-	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+	target_include_directories(palette_test_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 	set_target_properties(palette_test_${variant} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 	if(variant STREQUAL "plain")
 		target_compile_definitions(palette_test_${variant} PRIVATE BB_PALETTE_NO_SSE2)
@@ -486,7 +488,7 @@ if(WIN32)
 endif()
 add_executable(shader_test ${_SHADER_TEST_SOURCES})
 # The shader sources of the runtime (shader_files.inc, made by code/runtime/CMakeLists.txt).
-target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source" "${PROJECT_SOURCE_DIR}/../../code/shaders/include"
+target_include_directories(shader_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source" "${PROJECT_SOURCE_DIR}/../../code/shaders/include"
 	"$<TARGET_PROPERTY:blitzrt,BINARY_DIR>/shaders")
 add_dependencies(shader_test blitzrt_shader_files)
 set_target_properties(shader_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
@@ -511,7 +513,7 @@ set_tests_properties(shader-compilers PROPERTIES LABELS "shaders" TIMEOUT 300)
 # every setting, which must never report more than the CPU has. Built on its own, it needs nothing but the C library.
 add_executable(cpu_test "${TEST_DIRECTORY}/cpu/cpu_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(cpu_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(cpu_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 add_test(NAME cpu-rules COMMAND cpu_test rules)
 foreach(_SETTING IN ITEMS "baseline" "v2" "v3" "v4" "native" "-avx2" "v3,-fma" "-sse4.1,-popcnt")
 	string(REGEX REPLACE "[^a-z0-9]+" "_" _NAME "${_SETTING}")
@@ -522,15 +524,15 @@ add_test(NAME cpu-host-default COMMAND cpu_test host)
 set_tests_properties(cpu-rules cpu-host-default PROPERTIES LABELS "cpu")
 add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 # The UTF-8 kernels of kernels/utf8.cpp, compared tier by tier with a decoder written out the long way.
 add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/utf8.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 # The kernels of kernels/mesh_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.
 add_executable(kernels_geometry_test "${TEST_DIRECTORY}/cpu/kernels_geometry_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/mesh_geometry.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
 target_compile_definitions(kernels_geometry_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
-target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(kernels_geometry_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 target_link_libraries(kernels_geometry_test PRIVATE blitzllvm_types)
 set_target_properties(kernels_geometry_test PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 # The same rule as the runtime: no fused multiply-add, or the tiers that have one would round differently.
@@ -551,13 +553,13 @@ include(CheckCSourceCompiles)
 check_c_source_compiles("int main(void) { _Float16 h = (_Float16)1.5f; return (int)h - 1; }" BLITZ_HAS_FLOAT16)
 if(BLITZ_HAS_FLOAT16)
 	add_executable(half_test "${TEST_DIRECTORY}/cpu/half_test.cpp")
-	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+	target_include_directories(half_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 	add_test(NAME half-conversions COMMAND half_test)
 	set_tests_properties(half-conversions PROPERTIES LABELS "cpu")
 endif()
 # The slots that objects are made in, whose numbers are the handles (core/objects.cpp, which the test includes).
 add_executable(slots_test "${TEST_DIRECTORY}/objects/slots_test.cpp")
-target_include_directories(slots_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
+target_include_directories(slots_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include" "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 add_test(NAME object-slots COMMAND slots_test)
 
 # blitz-recompiler: the user libraries that a recompiled program calls. Each case is in tests/recompiler/recompiler.cmake.

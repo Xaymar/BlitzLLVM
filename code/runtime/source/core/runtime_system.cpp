@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "blitzllvm.h"
 #include "core/handle_check.hpp"
 #include "core/memory.hpp"
 

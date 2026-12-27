@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <cinttypes>
+#include "blitzllvm.h"
 #include "blitzllvm/types/owner_file.hpp"
 #include "codecs/save.hpp"
 #include "core/cpu.hpp"

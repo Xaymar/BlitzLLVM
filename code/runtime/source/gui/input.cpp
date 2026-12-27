@@ -8,6 +8,7 @@
 // program, with positions inside of the canvas.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/compatibility.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"

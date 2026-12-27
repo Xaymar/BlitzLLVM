@@ -35,6 +35,7 @@
 #include <lz4hc.h>
 #include <zlib-ng.h>
 #include <zstd.h>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #ifdef BB_COMPRESS_LINKED

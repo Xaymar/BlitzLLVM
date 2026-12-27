@@ -310,6 +310,19 @@ elseif(BLITZ_REPLACE_MALLOC)
 	target_sources(blitzrt_objects PRIVATE "source/core/memory_interpose.cpp")
 	blitzrt_compile_definitions(PRIVATE BB_INTERPOSE_MALLOC)
 endif()
+# include/ holds the public header (blitzllvm.h, the C API that programs call); source/ is private to the runtime.
+blitzrt_include_directories(PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+# blitzllvm.h is plain C, for any compiler that calls the runtime: the build compiles it alone as C99, so that nothing of C++ or of the
+# runtime's private headers gets into it.
+set(_C_API_STAMP "${CMAKE_CURRENT_BINARY_DIR}/blitzllvm_h_c99.stamp")
+add_custom_command(OUTPUT "${_C_API_STAMP}"
+	COMMAND "${CMAKE_C_COMPILER}" -x c-header -std=c99 -fsyntax-only "${CMAKE_CURRENT_SOURCE_DIR}/include/blitzllvm.h"
+	COMMAND ${CMAKE_COMMAND} -E touch "${_C_API_STAMP}"
+	DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/blitzllvm.h"
+	COMMENT "Checking that blitzllvm.h is plain C"
+	VERBATIM
+)
+add_custom_target(blitzllvm_h_c99 ALL DEPENDS "${_C_API_STAMP}")
 blitzrt_include_directories(PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
 	"${PROJECT_SOURCE_DIR}/code/physics/include"

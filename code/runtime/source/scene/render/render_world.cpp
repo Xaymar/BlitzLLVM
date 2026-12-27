@@ -27,6 +27,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <vector>
+#include "blitzllvm.h"
 #include "core/compatibility.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"

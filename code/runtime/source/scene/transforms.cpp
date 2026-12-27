@@ -14,6 +14,7 @@
 // Matrices, angles, and moving points between the spaces of entities.
 
 #include <array>
+#include "blitzllvm.h"
 #include "blitzllvm/types/float32_matrix3x3.hpp"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_quaternion.hpp"

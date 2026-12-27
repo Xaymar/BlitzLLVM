@@ -16,6 +16,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "blitzllvm.h"
 
 // A string is a pointer to its first character. The 4 bytes in front of it hold the length, so strings can contain NUL (Chr(0)),
 // and a NUL follows the last character, so C code can read it as a C string (up to the first NUL). The empty string is NULL.
@@ -38,12 +39,10 @@ extern "C" {
 	char* bb_own(const char* s);
 	void bb_str_forget(const char* s); // Forgets the places remembered for a string that is freed or written again.
 	void bb_pool_push(char* s);
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 	// Allocation that ends the program with the runtime error "Out of memory." instead of returning NULL.
 	void* bb_malloc_or_fail(size_t size);
 	void* bb_calloc_or_fail(size_t count, size_t size);
 	void* bb_realloc_or_fail(void* ptr, size_t size);
-	void bb_debug_log(const char* text);
 	// Writes length bytes of Windows-1252 text (a string of the program) to the console as UTF-8, which is what terminals and the
 	// Windows console (set to code page 65001) show.
 	void bb_console_write(FILE* stream, const char* text, size_t length);
@@ -51,7 +50,6 @@ extern "C" {
 	// is one UTF-16 unit), so that what is shown does not depend on the code page the system is set to.
 	uint16_t* bb_text_to_utf16(const char* text, size_t length);
 	void bb_log_text(const char* text);
-	void bb_str_free(const char* s);
 	// Starts the count of Microseconds (bb_init does, at the start of the program); without it the count starts at the first call.
 	void bb_time_start(void);
 	// Print, Write and Input show their text in the window of Graphics when there is one. They reach the graphics part of the runtime

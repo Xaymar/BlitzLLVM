@@ -9,6 +9,7 @@
 // activated last is on top.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/environment.hpp"
 #include "core/internal.hpp"
 #include "core/memory.hpp"

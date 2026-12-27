@@ -30,6 +30,7 @@
 
 #include <array>
 #include <chrono>
+#include "blitzllvm.h"
 #include "codecs/save.hpp"
 #include "core/environment.hpp"
 #include "core/memory.hpp"
