@@ -84,7 +84,7 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-network", selected)
 
     def test_every_compile_and_run_pair_is_selected_together(self):
-        for f in ("code/runtime/source/audio/movie.cpp", "code/runtime/source/gui/widgets.cpp", "code/runtime/source/network/network.cpp", "tests/suite/images/pixels.webp"):
+        for f in ("code/runtime/source/movie/playback.cpp", "code/runtime/source/gui/widgets.cpp", "code/runtime/source/network/network.cpp", "tests/suite/images/pixels.webp"):
             _, selected, _ = run(f)
             for n in selected:
                 if "-compile-" in n and not n.endswith(("coverage",)) and n.replace("-compile-", "-run-") in suite_names():
@@ -121,7 +121,7 @@ class Selection(unittest.TestCase):
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_drawn_pixels"), "graphics")
-        _, selected, _ = run("code/runtime/source/audio/movie.cpp")
+        _, selected, _ = run("code/runtime/source/movie/playback.cpp")
         self.assertNotIn("suite-run-graphics_drawn_pixels", selected)
 
     def test_sample_change_only_compiles_the_samples(self):

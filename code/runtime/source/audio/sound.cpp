@@ -2305,7 +2305,7 @@ extern "C" {
 	////////////////////////////////////////////////////////////////////////////////
 	// The sound of movies
 	////////////////////////////////////////////////////////////////////////////////
-	// A movie queues its sound on an audio stream (audio/movie.cpp), which a channel of the mixer plays. So its sound goes through the buses like
+	// A movie queues its sound on an audio stream (movie/soundtrack.cpp), which a channel of the mixer plays. So its sound goes through the buses like
 	// every other channel, and can come from an entity in the world. The movie plays, pauses and stops it.
 
 	int32_t bb_movie_channel_open(SDL_AudioStream* stream) {
