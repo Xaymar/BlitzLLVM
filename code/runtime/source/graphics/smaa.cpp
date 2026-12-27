@@ -66,9 +66,11 @@ namespace blitzllvm::runtime::gfx::smaa {
 		std::array<gpu_image, 2> out;
 		blitzllvm::runtime::rhi::binding_group edges_set;
 		blitzllvm::runtime::rhi::binding_group weights_set;
-		blitzllvm::runtime::rhi::binding_group blend_set;
+		blitzllvm::runtime::rhi::binding_group blend_set; // Without the depth, which stays a target then: the picture is in its place, and the shader does not look.
+		blitzllvm::runtime::rhi::binding_group blend_depth_set;
 		std::array<blitzllvm::runtime::rhi::binding_group, 2> resolve_set;
 		uint64_t depth_view = 0;
+		blitzllvm::runtime::rhi::format depth_format = blitzllvm::runtime::rhi::format::undefined;
 		int32_t current = 0; // The one of out that this picture goes to.
 		bool history = false; // The other one has the picture before.
 	};
@@ -268,10 +270,10 @@ namespace blitzllvm::runtime::gfx::smaa {
 		return p;
 	}
 
-	static void write_set(blitzllvm::runtime::rhi::binding_group set, gpu_image const * a, blitzllvm::runtime::rhi::sampler sa, gpu_image const * b, blitzllvm::runtime::rhi::sampler sb, uint64_t c, blitzllvm::runtime::rhi::sampler sc) {
+	static void write_set(blitzllvm::runtime::rhi::binding_group set, gpu_image const * a, blitzllvm::runtime::rhi::sampler sa, gpu_image const * b, blitzllvm::runtime::rhi::sampler sb, uint64_t c, blitzllvm::runtime::rhi::sampler sc, bool c_is_depth = false) {
 		blitzllvm::runtime::rhi::set_group_image(set, 0, (a->view), sa);
 		blitzllvm::runtime::rhi::set_group_image(set, 1, (b->view), sb);
-		blitzllvm::runtime::rhi::set_group_image(set, 2, (c), sc);
+		blitzllvm::runtime::rhi::set_group_image(set, 2, (c), sc, c_is_depth);
 	}
 
 	static void allocate_set(blitzllvm::runtime::rhi::binding_group& set) {
@@ -284,10 +286,10 @@ namespace blitzllvm::runtime::gfx::smaa {
 		destroy_image(s.blend);
 		destroy_image(s.out[0]);
 		destroy_image(s.out[1]);
-		for (blitzllvm::runtime::rhi::binding_group set : {s.edges_set, s.weights_set, s.blend_set, s.resolve_set[0], s.resolve_set[1]}) {
+		for (blitzllvm::runtime::rhi::binding_group set : {s.edges_set, s.weights_set, s.blend_set, s.blend_depth_set, s.resolve_set[0], s.resolve_set[1]}) {
 			blitzllvm::runtime::rhi::destroy_group(set);
 		}
-		s.edges_set = s.weights_set = s.blend_set = s.resolve_set[0] = s.resolve_set[1] = blitzllvm::runtime::rhi::binding_group();
+		s.edges_set = s.weights_set = s.blend_set = s.blend_depth_set = s.resolve_set[0] = s.resolve_set[1] = blitzllvm::runtime::rhi::binding_group();
 		s.owner = 0;
 		s.width = s.height = 0;
 		s.depth_view = 0;
@@ -310,8 +312,10 @@ namespace blitzllvm::runtime::gfx::smaa {
 			allocate_set(s.edges_set);
 			allocate_set(s.weights_set);
 			allocate_set(s.blend_set);
+			allocate_set(s.blend_depth_set);
 			write_set(s.edges_set, &s.src, linear, &s.src, linear, s.src.view, linear);
 			write_set(s.weights_set, &s.edges, linear, &area_texture, linear, search_texture.view, nearest);
+			write_set(s.blend_set, &s.src, linear, &s.blend, linear, s.src.view, nearest);
 			if (temporal) {
 				allocate_set(s.resolve_set[0]);
 				allocate_set(s.resolve_set[1]);
@@ -319,13 +323,16 @@ namespace blitzllvm::runtime::gfx::smaa {
 			s.owner = camera, s.width = width, s.height = height, s.format = format, s.temporal = temporal;
 			s.depth_view = 0;
 		}
-		if (s.depth_view != depth.view) {
+		// The format as well: a depth buffer that was made again with stencil (want_stencil_depth) is read in another layout, and can have the
+		// view handle of the one before.
+		if ((s.depth_view != depth.view) || (s.depth_format != depth.format)) {
 			wait_gpu();
 			s.depth_view = depth.view;
-			write_set(s.blend_set, &s.src, linear, &s.blend, linear, depth.view, nearest);
+			s.depth_format = depth.format;
+			write_set(s.blend_depth_set, &s.src, linear, &s.blend, linear, depth.view, nearest, true);
 			if (temporal) {
-				write_set(s.resolve_set[0], &s.out[0], linear, &s.out[1], linear, depth.view, nearest);
-				write_set(s.resolve_set[1], &s.out[1], linear, &s.out[0], linear, depth.view, nearest);
+				write_set(s.resolve_set[0], &s.out[0], linear, &s.out[1], linear, depth.view, nearest, true);
+				write_set(s.resolve_set[1], &s.out[1], linear, &s.out[0], linear, depth.view, nearest, true);
 			}
 		}
 	}
@@ -535,7 +542,7 @@ namespace blitzllvm::runtime::gfx {
 			pass.viewport[3] = static_cast<float>(r.area.h);
 			pass.scissor = r.area;
 			blitzllvm::runtime::rhi::begin_pass(pass);
-			draw_pass(p.blend, s.blend_set, c);
+			draw_pass(p.blend, reads_depth ? s.blend_depth_set : s.blend_set, c);
 		} else {
 			gpu_image& now = s.out[static_cast<uint32_t>(s.current)];
 			gpu_image& before = s.out[static_cast<uint32_t>(1 - s.current)];
@@ -543,7 +550,7 @@ namespace blitzllvm::runtime::gfx {
 			transition(before, blitzllvm::runtime::rhi::image_state::sampled);
 			c.resolve[2] = 0.0f;
 			begin_pass(now, whole, false);
-			draw_pass(p.blend, s.blend_set, c);
+			draw_pass(p.blend, s.blend_depth_set, c);
 			transition(now, blitzllvm::runtime::rhi::image_state::sampled);
 			transition(*target.image, blitzllvm::runtime::rhi::image_state::color_target);
 			blitzllvm::runtime::rhi::pass_desc pass;
