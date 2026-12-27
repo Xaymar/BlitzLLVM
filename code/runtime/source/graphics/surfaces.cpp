@@ -16,13 +16,13 @@
 // device made before there is a window of Graphics, or without one (ensure_device, see BLITZLLVM_TEST_LAZY_DEVICE).
 
 #include <array>
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzllvm/types/float32_vector4.hpp"
 #include "blitzllvm/types/owner_file.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.hpp"
 

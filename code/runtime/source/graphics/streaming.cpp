@@ -29,7 +29,7 @@
 #include <array>
 #include <cinttypes>
 #include <vector>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {

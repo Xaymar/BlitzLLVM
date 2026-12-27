@@ -14,13 +14,13 @@
 // What models/b3d.cpp, models/3ds.cpp, models/x.cpp and models/gltf.cpp share: a model that was read from a file, as a tree of nodes with meshes, brushes and keys.
 // The loaders of each file type fill it, models/load.cpp picks the loader, and models/build.cpp builds the entities of it.
 #pragma once
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_matrix3x3.hpp"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_quaternion.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzllvm/types/float32_vector4.hpp"
-#include "core/memory.hpp"
 #include "scene/animation_internal.hpp"
 
 namespace blitzllvm::runtime::models {

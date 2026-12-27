@@ -15,9 +15,9 @@
 
 #include <array>
 #include <utility>
-#include "core/affinity.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/affinity.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

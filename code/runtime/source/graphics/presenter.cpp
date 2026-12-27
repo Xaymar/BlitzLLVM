@@ -36,9 +36,9 @@
 #include <array>
 #include <cinttypes>
 #include <mutex>
+#include "blitzllvm/runtime/core/affinity.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "blitzllvm/types/owner_file.hpp"
-#include "core/affinity.hpp"
-#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

@@ -31,7 +31,7 @@
 #include <map>
 #include <utility>
 #include <vector>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "scene/animation_internal.hpp"
 

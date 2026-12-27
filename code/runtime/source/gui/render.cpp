@@ -7,10 +7,10 @@
 // window, which is then shown. What is on the desktop is drawn back to front: the window that was active last is last.
 
 #include <array>
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/int32_rect.hpp"
 #include "blitzllvm/types/int32_vector2.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"

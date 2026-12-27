@@ -26,7 +26,7 @@
 #include <cinttypes>
 #include <mutex>
 #include <unordered_map>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 

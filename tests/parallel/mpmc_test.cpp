@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <thread>
 #include <vector>
-#include "core/mpmc_queue.hpp"
+#include "blitzllvm/runtime/core/mpmc_queue.hpp"
 
 static int32_t failures = 0;
 

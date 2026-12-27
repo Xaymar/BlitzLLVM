@@ -17,10 +17,10 @@
 #include <stdio.h>
 #include <string.h>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "kernels/functions.hpp"
 
 #if defined(_WIN32)

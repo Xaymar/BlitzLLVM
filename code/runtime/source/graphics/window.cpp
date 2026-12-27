@@ -17,12 +17,12 @@
 #include <atomic>
 #include <cinttypes>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/cpu.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "codecs/save.hpp"
-#include "core/cpu.hpp"
-#include "core/environment.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.hpp"
 

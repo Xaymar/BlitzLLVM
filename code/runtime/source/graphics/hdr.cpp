@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "blitzllvm/types/owner_file.hpp"
-#include "core/environment.hpp"
 #include "graphics/internal.hpp"
 #include "system/names.hpp"
 

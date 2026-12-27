@@ -15,7 +15,7 @@
 
 #include <array>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "kernels/functions.hpp"
 

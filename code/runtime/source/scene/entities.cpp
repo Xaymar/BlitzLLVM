@@ -27,11 +27,11 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uin
 	#include <sys/mman.h>
 #endif
 #include <cmath>
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "scene/animation_internal.hpp"
 #include "scene/blend_shapes.hpp"
 #include "scene/internal.hpp"

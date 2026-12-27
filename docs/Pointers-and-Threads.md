@@ -461,7 +461,7 @@ code.
 - **`End`.** Ending the program while threads run stops them: the exit hooks wait up to one second for threads that are inside a
   blocking wait, then the process ends. Threads are never killed while they hold a runtime lock.
 - **Debugger and profiler.** The debug stack used by `-d` for source lines becomes per thread; the profiler marks each thread.
-- **Allocator.** Already thread-safe with per-thread free lists (`core/memory.hpp`), nothing to do.
+- **Allocator.** Already thread-safe with per-thread free lists (`blitzllvm/runtime/core/memory.hpp`), nothing to do.
 - **Physics, async loading, the window thread** already run their own threads; program threads reach them through the same commands as
   the main thread, under the locks above.
 

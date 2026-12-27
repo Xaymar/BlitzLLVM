@@ -25,12 +25,12 @@
 #include <string>
 #include <vector>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "blitzllvm/types/int32_vector2.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "core/mapped_file.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "scene/internal.hpp"

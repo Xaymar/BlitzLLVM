@@ -15,8 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

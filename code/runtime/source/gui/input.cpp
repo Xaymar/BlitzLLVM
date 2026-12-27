@@ -9,8 +9,8 @@
 
 #include <array>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/compatibility.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "gui/internal.hpp"
 #include "text/cp1252.hpp"

@@ -16,7 +16,7 @@
 
 #include <array>
 #include <string.h>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "models/internal.hpp"
 
 namespace blitzllvm::runtime::models {

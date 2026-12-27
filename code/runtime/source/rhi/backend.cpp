@@ -17,7 +17,7 @@
 // The calls of the backends go through a table (rhi/backend.hpp); the functions at the end of this file call through it.
 #include "rhi/backend.hpp"
 #include <array>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 
 namespace blitzllvm::runtime::rhi {
 	namespace backend_selection {

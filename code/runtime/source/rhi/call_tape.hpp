@@ -20,7 +20,7 @@
 #include <new>
 #include <type_traits>
 #include <vector>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "graphics/device.hpp"
 
 namespace blitzllvm::runtime::rhi {

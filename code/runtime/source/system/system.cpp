@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 #if defined(_WIN32)
 	#include <windows.h>
@@ -50,7 +50,7 @@
 #endif
 
 extern "C" {
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "files/streams.hpp"
 #include "system/names.hpp"
 #include "text/cp1252.hpp"

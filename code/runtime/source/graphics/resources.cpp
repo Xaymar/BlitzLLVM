@@ -15,9 +15,9 @@
 #include <array>
 #include <math.h>
 #include <vector>
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 #include "scene/scene.hpp"
 

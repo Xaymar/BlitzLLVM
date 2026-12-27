@@ -28,10 +28,10 @@
 #include <unordered_map>
 #include <vector>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
+#include "blitzllvm/runtime/core/parallel.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
-#include "core/parallel.hpp"
 #include "scene/render/internal.hpp"
 extern "C" int32_t bb_is_debug(void);
 

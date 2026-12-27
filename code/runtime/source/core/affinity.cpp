@@ -11,7 +11,7 @@
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 	#define _GNU_SOURCE
 #endif
-#include "core/affinity.hpp"
+#include "blitzllvm/runtime/core/affinity.hpp"
 #include <stdint.h>
 
 #if defined(_WIN32)
@@ -98,7 +98,7 @@ void bb_affinity_helper(uint32_t index) {
 #endif
 
 #if defined(BB_TEST_HOOKS)
-	#include "core/environment.hpp"
+	#include "blitzllvm/runtime/core/environment.hpp"
 #endif
 
 extern "C" {

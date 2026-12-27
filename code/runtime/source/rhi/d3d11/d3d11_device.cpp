@@ -45,13 +45,13 @@
 #include <vector>
 #include <windows.h>
 #include <wrl/client.h>
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_vector2.hpp"
 #include "blitzllvm/types/float32_vector4.hpp"
 #include "blitzllvm/types/int32_rect.hpp"
 #include "blitzllvm/types/owner_handle.hpp"
 #include "blitzllvm/types/owner_library.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
 #include "rhi/backend.hpp"
 #include "rhi/call_tape.hpp"
 #include "scene/scene.hpp"

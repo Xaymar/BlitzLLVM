@@ -22,7 +22,7 @@
 #include <string.h>
 #include <time.h>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 #if defined(_WIN32)
 extern "C" __declspec(dllimport) void __stdcall Sleep(uint32_t);

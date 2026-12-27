@@ -14,8 +14,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "collision/internal.hpp"
-#include "core/environment.hpp"
 #include "physics/library.hpp"
 #include "scene/internal.hpp"
 

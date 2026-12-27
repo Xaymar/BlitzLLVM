@@ -36,8 +36,8 @@
 #include <zlib-ng.h>
 #include <zstd.h>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #ifdef BB_COMPRESS_LINKED
 	#include <brotli/decode.h>
 	#include <brotli/encode.h>

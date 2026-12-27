@@ -10,9 +10,9 @@
 
 #include <array>
 #include "blitzllvm.h"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

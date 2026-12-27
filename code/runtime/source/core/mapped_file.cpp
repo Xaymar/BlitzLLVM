@@ -15,8 +15,8 @@
 #include "core/mapped_file.hpp"
 #include <array>
 #include <string.h>
-#include "core/environment.hpp"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "system/names.hpp"
 
 #if defined(_WIN32)

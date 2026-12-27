@@ -23,8 +23,8 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
-#include "core/affinity.hpp"
-#include "core/wait_address.hpp"
+#include "blitzllvm/runtime/core/affinity.hpp"
+#include "blitzllvm/runtime/core/wait_address.hpp"
 
 namespace blitzllvm::runtime {
 	class work_pool {

@@ -29,8 +29,8 @@ extern "C" __declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
 	#include <unistd.h>
 #endif
 
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "kernels/functions.hpp"
 #include "text/cp1252.hpp"
 

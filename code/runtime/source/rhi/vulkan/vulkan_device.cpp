@@ -22,8 +22,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-#include "core/environment.hpp"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "rhi/vulkan/vulkan.hpp"
 #include "scene/scene.hpp"
 #include "shaders/sources.hpp"

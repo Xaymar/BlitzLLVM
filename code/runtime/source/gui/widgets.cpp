@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 

@@ -15,7 +15,7 @@
 // float whose lowest 16 bits are the half. That also builds with MSVC, which has no _Float16.
 // BLITZ_HALF_TEST builds them on any system under other names, to compare them with the compiler's own conversion.
 
-#include "core/half.hpp"
+#include "blitzllvm/runtime/core/half.hpp"
 
 extern "C" {
 

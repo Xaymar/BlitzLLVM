@@ -19,7 +19,7 @@
 #include <array>
 #include <map>
 #include "blitzllvm.h"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
