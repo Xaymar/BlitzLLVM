@@ -30,8 +30,8 @@ extern "C" __declspec(dllimport) int32_t __stdcall SetConsoleOutputCP(uint32_t);
 #endif
 
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "blitzllvm/runtime/kernels/functions.hpp"
 #include "core/internal.hpp"
-#include "kernels/functions.hpp"
 #include "text/cp1252.hpp"
 
 extern "C" {

@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "blitzllvm/runtime/core/cpu.hpp"
-#include "kernels/functions.hpp"
+#include "blitzllvm/runtime/kernels/functions.hpp"
 
 extern "C" {
 

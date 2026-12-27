@@ -142,7 +142,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/core/banks_compress.cpp"
 	"include/blitzllvm/runtime/core/cpu.hpp"
 	"source/kernels/kernels.cpp"
-	"source/kernels/functions.hpp"
+	"include/blitzllvm/runtime/kernels/functions.hpp"
 	"source/kernels/kernels.hpp"
 	"source/kernels/utf8.cpp"
 	"source/kernels/mesh_geometry.cpp"

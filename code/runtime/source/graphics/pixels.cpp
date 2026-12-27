@@ -16,8 +16,8 @@
 #include <array>
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "blitzllvm/runtime/kernels/functions.hpp"
 #include "graphics/internal.hpp"
-#include "kernels/functions.hpp"
 
 extern "C" int32_t bb_is_debug(void);
 
