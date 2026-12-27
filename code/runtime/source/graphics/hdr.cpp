@@ -27,6 +27,7 @@
 	#include <windows.h>
 	#if __has_include(<dxgi1_6.h>)
 		#include <dxgi1_6.h>
+		#include <wrl/client.h>
 		#define BB_HAVE_DXGI16 1
 	#endif
 #endif
@@ -153,27 +154,26 @@ namespace blitzllvm::runtime::gfx::hdr {
 			using create_factory = HRESULT(WINAPI*)(REFIID, void**);
 			HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
 			auto make = dxgi ? reinterpret_cast<create_factory>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
-			IDXGIFactory1* factory = nullptr;
-			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory)))) {
-				IDXGIAdapter1* adapter = nullptr;
-				for (UINT a = 0; (peak_nits_out == 0.0f) && SUCCEEDED(factory->EnumAdapters1(a, &adapter)); a++) {
-					IDXGIOutput* output = nullptr;
-					for (UINT o = 0; (peak_nits_out == 0.0f) && SUCCEEDED(adapter->EnumOutputs(o, &output)); o++) {
-						IDXGIOutput6* output6 = nullptr;
-						if (SUCCEEDED(output->QueryInterface(__uuidof(IDXGIOutput6), reinterpret_cast<void**>(&output6)))) {
+			Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+			if (make && SUCCEEDED(make(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(factory.GetAddressOf())))) {
+				Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+				for (UINT a = 0; (peak_nits_out == 0.0f) && SUCCEEDED(factory->EnumAdapters1(a, adapter.ReleaseAndGetAddressOf())); a++) {
+					Microsoft::WRL::ComPtr<IDXGIOutput> output;
+					for (UINT o = 0; (peak_nits_out == 0.0f) && SUCCEEDED(adapter->EnumOutputs(o, output.ReleaseAndGetAddressOf())); o++) {
+						Microsoft::WRL::ComPtr<IDXGIOutput6> output6;
+						if (SUCCEEDED(output.As(&output6))) {
 							DXGI_OUTPUT_DESC1 desc = {};
 							if (SUCCEEDED(output6->GetDesc1(&desc)) && (desc.Monitor == monitor)) {
 								// The desktop of ordinary color management ("advanced color" without HDR) is not in the HDR colorspace.
 								hdr = (desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
 								peak_nits_out = hdr ? desc.MaxLuminance : 0.0f;
 							}
-							output6->Release();
 						}
-						output->Release();
 					}
-					adapter->Release();
 				}
-				factory->Release();
+				// Released before the library that made them.
+				adapter.Reset();
+				factory.Reset();
 			}
 			if (dxgi) {
 				FreeLibrary(dxgi);
