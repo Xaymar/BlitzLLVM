@@ -21,6 +21,7 @@
 #include "text/cp1252.hpp"
 #if defined(_WIN32)
 	#include <knownfolders.h>
+	#include <shellapi.h> // CommandLineToArgvW, which windows.h leaves out with WIN32_LEAN_AND_MEAN.
 	#include <shlobj.h>
 #else
 	#include <pwd.h>
