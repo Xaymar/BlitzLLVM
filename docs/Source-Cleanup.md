@@ -446,7 +446,21 @@ than less:
 40. **`extern "C"` only at the `bb_` boundary.** The C API is declared in one public header, `blitzllvm.h`; everything
     behind it is C++ without C linkage (109 files had `extern "C"` blocks).
 
-Exceptions to rules 27 to 40 are the hot data layouts (`bb::entity`, see phase 6 and #1369; the kernels) and the inline
+41. **The runtime's own value types are real types.** What is today only described in comments and `#define`s gets a
+    struct or class that says it: the Blitz string (a `char*` with the length and the ASCII bit in the 4 bytes in front,
+    `BB_STRING_HEADER`, about 124 `bb_s`/`bb_slen` calls) becomes a `string_header` (length and flag, then the
+    characters) and a `string` class around the pointer with `size()`, `ascii()`, a `std::string_view` and ownership. The
+    layout stays, because the code the compiler generates relies on it; `blitzllvm.h` keeps a plain C pointer type for
+    it. The type objects and their lists (`bb_object`, `bb_list`) and the banks follow the same way.
+42. **Common building blocks exist once.** Containers and helpers that several files write for themselves move to one
+    place and are used from there: intrusive single and double linked lists (today the effect chain of a bus, the
+    allocator's batches, the GPU surface list and the type objects with their free chunks each link by hand; the
+    allocator's list must not allocate, so the helpers are intrusive and allocate nothing), CRC-32 (`codecs/save.cpp`
+    and `core/cpu.cpp`), ASCII case and comparison (`tolower`/`toupper` in 9 files), and the byte readers and writers
+    of the codecs. They are header-only templates with no cost over the hand-written code, and the compiler can use the
+    same lists for the code it generates.
+
+Exceptions to rules 27 to 42 are the hot data layouts (`bb::entity`, see phase 6 and #1369; the kernels) and the inline
 runtime files, which are compiled without the C++ library. Each exception says in a comment why.
 
 Xaymar's summary of all of it (26 Nov): the runtime is mostly C with a C++ frame around it, so the cleanup is largely
