@@ -13,6 +13,7 @@
 
 // Directories, copying and deleting, and what is in the file system.
 
+#include "blitzllvm.h"
 #include "core/mapped_file.hpp"
 #include "core/memory.hpp"
 #include "files/internal.hpp"
