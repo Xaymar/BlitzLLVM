@@ -346,7 +346,7 @@ def category_page(dialect, category, cmds):
 
 # The groups of the sidebar, in order, and the hand written pages in each. A page that is in no group and is not a
 # command, a category or a difference is listed last, under "More", so that a new page never goes missing.
-GROUPS = [("Getting started", ["Installation", "Building"]),
+GROUPS = [("Getting started", ["Installation", "Building", "Using-blitzcc"]),
           ("Language", ["Language", "Types", "Vectors-and-Matrices", "Parameter-Modes", "Language-Quirks", "Modern-Mode", "Source-Encoding", "Include-Files", "Userlib-Declarations"]),
           ("Tools", ["Warnings", "blitz-format", "Blitz-Tidy", "Blitz-Recompiler", "Environment-Variables"])]
 
