@@ -1008,7 +1008,7 @@ namespace blitzllvm::runtime::gfx {
 						check(dx.device->CreateBuffer(&bd, &init, &dx.ramp), "CreateBuffer (instance numbers)");
 					}
 					UINT ramp_stride = 4;
-					c->IASetVertexBuffers(1, 1, &dx.ramp, &ramp_stride, &offset);
+					c->IASetVertexBuffers(1, 1, dx.ramp.GetAddressOf(), &ramp_stride, &offset);
 				}
 			}
 			if (indexed) {
@@ -2097,7 +2097,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		dx.context->Unmap(dx.blit_vertices.Get(), 0);
 
 		unbind_resources();
-		dx.context->OMSetRenderTargets(1, &rtv, nullptr);
+		dx.context->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
 		D3D11_VIEWPORT viewport = {0, 0, float(dst_w), float(dst_h), 0, 1};
 		D3D11_RECT scissor = {LONG(std::min(r.dst[0], r.dst[2])), LONG(std::min(r.dst[1], r.dst[3])), LONG(std::max(r.dst[0], r.dst[2])), LONG(std::max(r.dst[1], r.dst[3]))};
 		dx.context->RSSetViewports(1, &viewport);
