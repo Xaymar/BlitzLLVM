@@ -399,7 +399,7 @@ Bus pause/stop go through the runtime's own channel list (it knows which channel
 
 ### DSP
 
-The effects are written in the runtime (`code/runtime/source/audio/effects.cpp`), not taken from SDL3_mixer (it has none)
+The effects are written in the runtime (`code/runtime/source/audio/effects.cpp` for what every effect has, one class per effect in `audio/effects/`), not taken from SDL3_mixer (it has none)
 and not from SoLoud's sources (decided, see *Decisions*). SoLoud's filters were never reachable from Blitz3D code, and
 they are written against SoLoud's own `Filter`/`FilterInstance` classes and sample layout, so using them would mean
 rewriting them anyway. The algorithms are standard and public:
