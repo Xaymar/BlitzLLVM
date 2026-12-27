@@ -19,6 +19,10 @@
 
 #include <stdint.h>
 
+namespace blitzllvm::runtime::audio {
+	class effect;
+} // namespace blitzllvm::runtime::audio
+
 extern "C" {
 
 	// Effect types (BB_EFFECT_* in audio.bb).
@@ -27,7 +31,8 @@ extern "C" {
 	// Parameters, shared by all effects (BB_EFFECTPARAM_* in audio.bb).
 	enum { BB_FXP_MIX = 1, BB_FXP_FREQUENCY, BB_FXP_RESONANCE, BB_FXP_GAIN, BB_FXP_DELAY, BB_FXP_FEEDBACK, BB_FXP_DAMPING, BB_FXP_SIZE, BB_FXP_WIDTH, BB_FXP_PREDELAY, BB_FXP_THRESHOLD, BB_FXP_RATIO, BB_FXP_ATTACK, BB_FXP_RELEASE, BB_FXP_CEILING, BB_FXP_DRIVE, BB_FXP_RATE, BB_FXP_BITS, BB_FXP_COUNT = BB_FXP_BITS };
 
-	typedef struct bb_fx bb_fx;
+	// An effect, a class of audio/effects/effect.hpp.
+	using bb_fx = blitzllvm::runtime::audio::effect;
 
 	// What the program side asks.
 	int32_t bb_fx_has(int32_t type, int32_t param); // Whether an effect of the type has the parameter.
