@@ -111,7 +111,7 @@
 		{"match": "^code/runtime/source/audio/((sound|effects)\\.(cpp|hpp)|effects/)", "areas": "audio"},
 		{"match": "^code/runtime/source/network/", "areas": "network"},
 		{"match": "^code/runtime/source/files/|^code/runtime/source/core/banks\\.cpp$", "areas": "files"},
-		{"match": "^code/runtime/source/audio/movie\\.cpp$", "areas": "movies"},
+		{"match": "^code/runtime/source/movie/", "areas": "movies"},
 		{"match": "^code/runtime/source/gui/", "areas": "gui"},
 		{"match": "^code/runtime/source/scene/render/", "areas": "gpu", "note": "The 3D renderer records into the same frames as everything else that draws"},
 		{"match": "^code/runtime/source/(models|collision|scene)/", "areas": "3d"},
