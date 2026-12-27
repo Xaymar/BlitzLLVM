@@ -15,6 +15,7 @@
 // a program first asks for one are the ones it has, in the order they are found.
 
 #include <array>
+#include "blitzllvm.h"
 #include "core/internal.hpp"
 #include "core/memory.hpp"
 #include "graphics/internal.hpp"
