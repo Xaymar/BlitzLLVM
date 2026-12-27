@@ -25,10 +25,10 @@
 #include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 uint32_t blitzllvm::runtime::gfx::flip_serial = 0;
 
@@ -319,7 +319,7 @@ extern "C" {
 				int32_t ww = 1;
 				int32_t wh = 1;
 				SDL_GetWindowSize(surface().window, &ww, &wh);
-				std::array<vector2, 3> points = {
+				std::array<float32_vector2_t, 3> points = {
 					{{0, 0}, {float(ww) * 0.5f, float(wh) * 0.5f}, {float(ww - 1), float(wh - 1)}}
 				};
 				for (auto& point : points) {

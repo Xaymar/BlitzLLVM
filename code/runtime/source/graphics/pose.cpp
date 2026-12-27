@@ -392,8 +392,8 @@ namespace blitzllvm::runtime::gfx {
 			job.md2 = !sk;
 			job.vertices = count;
 			if (sk) {
-				uint64_t at = frame_space(static_cast<uint64_t>(sk->palette.size) * sizeof(matrix4x4));
-				memcpy(frame_bytes.data + at, sk->palette.data, static_cast<size_t>(sk->palette.size) * sizeof(matrix4x4));
+				uint64_t at = frame_space(static_cast<uint64_t>(sk->palette.size) * sizeof(float32_matrix4x4_t));
+				memcpy(frame_bytes.data + at, sk->palette.data, static_cast<size_t>(sk->palette.size) * sizeof(float32_matrix4x4_t));
 				job.push[0] = static_cast<uint32_t>(p->rest / 4);
 				job.push[1] = static_cast<uint32_t>(p->vertices / 4);
 				job.push[2] = count;

@@ -22,8 +22,8 @@ namespace blitzllvm::runtime::collision {
 	namespace picking {
 		struct pick {
 			int32_t entity = 0;
-			vector3 point = {};
-			vector3 normal = {};
+			float32_vector3_t point = {};
+			float32_vector3_t normal = {};
 			float time = 0;
 			int32_t surface = 0;
 			int32_t triangle = 0;
@@ -43,7 +43,7 @@ namespace blitzllvm::runtime::collision {
 		// Finds what is first along the line. If only_obscuring, what can not be seen through is the only thing that counts.
 		// This is the same test that collisions use, as in the original: a sphere of the given radius moves along the line and is tested
 		// against the sphere, the polygons or the box of every entity that can be picked, so the numbers are the same as there.
-		static pick find_pick(vector3 origin, vector3 direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring) {
+		static pick find_pick(float32_vector3_t origin, float32_vector3_t direction, float radius, int32_t ignore, int32_t ignore2, bool only_obscuring) {
 			pick best;
 			hit_info hit;
 			// EntityVisible has a record of its own in the original, so it does not read or change the one of the picks.
@@ -78,7 +78,7 @@ namespace blitzllvm::runtime::collision {
 				if (only_obscuring && e->pick_ignored) {
 					continue;
 				}
-				matrix4x4 m = world_matrix(handle);
+				float32_matrix4x4_t m = world_matrix(handle);
 				int32_t surface = hit.surface;
 				int32_t triangle = hit.triangle;
 				if (hit_entity(hit, {origin, direction}, radius, *e, m, e->pick_mode)) {
@@ -149,8 +149,8 @@ extern "C" {
 
 	// Looks along the Z axis of the entity, as far as the range.
 	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range)) {
-		matrix4x4 m = world_matrix(handle);
-		vector3 forward = {m[8], m[9], m[10]}; // Not made one long, so a scaled entity looks further.
+		float32_matrix4x4_t m = world_matrix(handle);
+		float32_vector3_t forward = {m[8], m[9], m[10]}; // Not made one long, so a scaled entity looks further.
 		return set_pick(find_pick({m[12], m[13], m[14]}, forward * range, 0, handle, 0, false));
 	}
 
@@ -163,10 +163,10 @@ extern "C" {
 	BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
 		const int32_t source = handle;
 		const int32_t destination = other_handle;
-		matrix4x4 a = world_matrix(source);
-		matrix4x4 b = world_matrix(destination);
-		vector3 from = {a[12], a[13], a[14]};
-		vector3 to = {b[12], b[13], b[14]};
+		float32_matrix4x4_t a = world_matrix(source);
+		float32_matrix4x4_t b = world_matrix(destination);
+		float32_vector3_t from = {a[12], a[13], a[14]};
+		float32_vector3_t to = {b[12], b[13], b[14]};
 		pick p = find_pick(from, to - from, 0, source, destination, true);
 		return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
 	}

@@ -22,10 +22,10 @@
 #include "scene/scene.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -740,7 +740,7 @@ namespace blitzllvm::runtime::gfx {
 			// What CreateTexture starts with: black and opaque, every level and layer.
 			begin_commands();
 			barrier(image.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
-			const vector4 black = {0, 0, 0, 1};
+			const float32_vector4_t black = {0, 0, 0, 1};
 			blitzllvm::runtime::rhi::clear_image((image.image), black, image.mips, layers);
 			barrier(image.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
 			image.layout = blitzllvm::runtime::rhi::image_state::sampled;
@@ -962,7 +962,7 @@ namespace blitzllvm::runtime::gfx {
 				begin_commands();
 				barrier(fresh.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst, depth);
 				if (!depth) {
-					const vector4 clear = {0, 0, 0, 0};
+					const float32_vector4_t clear = {0, 0, 0, 0};
 					blitzllvm::runtime::rhi::clear_image((fresh.image), clear, recipe->mips, recipe->layers);
 				}
 				barrier(fresh.image, blitzllvm::runtime::rhi::image_state::copy_dst, layout, depth);
@@ -1111,7 +1111,7 @@ namespace blitzllvm::runtime::gfx {
 		submit_commands();
 		g.op_count = 0;
 		g.vertex_count = 0;
-		vector4 black = {0, 0, 0, 1};
+		float32_vector4_t black = {0, 0, 0, 1};
 		for (int32_t i = 0; i < 2; i++) {
 			g.target = i == 0 ? front_buffer : back_buffer;
 			operation& op = add_operation(OP_CLEAR, 0, 0);

@@ -114,7 +114,7 @@ namespace blitzllvm::runtime::models {
 		std::array<float, 4> wxyz;
 		for (uint32_t i = 0; i < 4; i++)
 			wxyz[i] = r.read_float();
-		node->rot = quaternion::from_wxyz(wxyz.data());
+		node->rot = float32_quaternion_t::from_wxyz(wxyz.data());
 		int32_t index = static_cast<int32_t>(m.nodes.size);
 		m.nodes.push(node);
 
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::models {
 					}
 					if (flags & 4) {
 						std::array<float, 4> wxyz = {r.read_float(), r.read_float(), r.read_float(), r.read_float()};
-						key4 k = {frame, quaternion::from_wxyz(wxyz.data())};
+						key4 k = {frame, float32_quaternion_t::from_wxyz(wxyz.data())};
 						node->rot_keys.push(k);
 					}
 				}

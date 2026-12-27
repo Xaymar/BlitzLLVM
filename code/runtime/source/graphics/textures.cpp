@@ -27,10 +27,10 @@
 #include "text/cp1252.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -1660,7 +1660,7 @@ extern "C" {
 	// Colors go from 0 to 1, what is outside of it is kept inside.
 	void bb_set_sampler_border_color(int32_t handle, float r, float g, float b, float a) {
 		sampler_entry* s = need_sampler(handle, "SetSamplerBorderColor");
-		vector4 v = {r, g, b, a};
+		float32_vector4_t v = {r, g, b, a};
 		for (uint32_t i = 0; i < 4; i++) {
 			s->border[i] = v[i] < 0.0f ? 0.0f : (v[i] > 1.0f ? 1.0f : v[i]);
 		}

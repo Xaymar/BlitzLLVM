@@ -10,7 +10,7 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The matrix types that the runtime and the libraries share (code/types): blitzllvm::types::matrix3x3 and matrix4x4, named like a program's
+// The matrix types that the runtime and the libraries share (code/types): blitzllvm::types::float32_matrix3x3_t and float32_matrix4x4_t, named like a program's
 // FloatMatrix3x3 and FloatMatrix4x4 (columns x rows). They replace the float[9] and float[16] arrays and the copies of
 // the same matrix functions in several files (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
@@ -34,12 +34,12 @@ namespace blitzllvm::types {
 	// The functions are always inlined: a matrix that code still keeps as a float[16] is copied in with from() and the
 	// result copied out, and only inlined do those copies go away (a call to the 4x4 product alone was 34 instructions
 	// of copying around it).
-	struct matrix3x3 {
+	struct float32_matrix3x3_t {
 		std::array<float, 9> values;
 
 		[[gnu::always_inline]]
-		static matrix3x3 from(const float* m) {
-			matrix3x3 r;
+		static float32_matrix3x3_t from(const float* m) {
+			float32_matrix3x3_t r;
 			memcpy(r.values.data(), m, sizeof(r.values));
 			return r;
 		}
@@ -66,35 +66,35 @@ namespace blitzllvm::types {
 
 		// One column: one axis of the space.
 		[[gnu::always_inline]]
-		vector3 column(size_t c) const {
+		float32_vector3_t column(size_t c) const {
 			return {values[c * 3], values[c * 3 + 1], values[c * 3 + 2]};
 		}
 	};
 
 	// Its four columns are float4s, aligned to 16, which the products and transforms load whole. `values` is the same
-	// memory as 16 floats, the first member so that `matrix4x4 m = { 16 floats };` sets them.
-	struct alignas(16) matrix4x4 {
+	// memory as 16 floats, the first member so that `float32_matrix4x4_t m = { 16 floats };` sets them.
+	struct alignas(16) float32_matrix4x4_t {
 		union {
 			std::array<float, 16> values;
 			std::array<float4, 4> columns;
 		};
 
 		[[gnu::always_inline]]
-		static matrix4x4 from(const float* m) {
-			matrix4x4 r;
+		static float32_matrix4x4_t from(const float* m) {
+			float32_matrix4x4_t r;
 			memcpy(r.values.data(), m, sizeof(r.values));
 			return r;
 		}
 
 		// The matrix with these axes and this position as its columns, and 0 0 0 1 as its last row.
 		[[gnu::always_inline]]
-		static matrix4x4 from_axes(vector3 x, vector3 y, vector3 z, vector3 position) {
+		static float32_matrix4x4_t from_axes(float32_vector3_t x, float32_vector3_t y, float32_vector3_t z, float32_vector3_t position) {
 			return {x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, position.x, position.y, position.z, 1};
 		}
 
 		[[gnu::always_inline]]
-		static matrix4x4 identity() {
-			matrix4x4 r = {};
+		static float32_matrix4x4_t identity() {
+			float32_matrix4x4_t r = {};
 			r[0] = r[5] = r[10] = r[15] = 1;
 			return r;
 		}
@@ -120,9 +120,9 @@ namespace blitzllvm::types {
 		}
 	};
 
-	static_assert(sizeof(matrix3x3) == 9 * sizeof(float) && alignof(matrix3x3) == alignof(float));
-	static_assert(sizeof(matrix4x4) == 16 * sizeof(float) && alignof(matrix4x4) == 16);
-	static_assert(std::is_standard_layout_v<matrix4x4> && std::is_trivial_v<matrix4x4>);
+	static_assert(sizeof(float32_matrix3x3_t) == 9 * sizeof(float) && alignof(float32_matrix3x3_t) == alignof(float));
+	static_assert(sizeof(float32_matrix4x4_t) == 16 * sizeof(float) && alignof(float32_matrix4x4_t) == 16);
+	static_assert(std::is_standard_layout_v<float32_matrix4x4_t> && std::is_trivial_v<float32_matrix4x4_t>);
 
 	// The functions below work on whole columns in a float4 (blitzllvm/types/vector.hpp): a column of the result is the columns of a
 	// scaled by the numbers of a column of b (or of a vector) and added up in the same order as one number at a time,
@@ -131,7 +131,7 @@ namespace blitzllvm::types {
 	// The three columns of a 3x3. The first two are read 4 floats wide (their fourth is the first of the next column,
 	// which is never stored), the last only 3 so nothing past the matrix is read.
 	[[gnu::always_inline]]
-	inline void columns_of(matrix3x3 const & a, float4& c0, float4& c1, float4& c2) {
+	inline void columns_of(float32_matrix3x3_t const & a, float4& c0, float4& c1, float4& c2) {
 		c0 = simd::load4(a.values.data());
 		c1 = simd::load4(a.values.data() + 3);
 		c2 = simd::load3(a.values.data() + 6);
@@ -139,7 +139,7 @@ namespace blitzllvm::types {
 
 	// a * b: b first, then a.
 	[[gnu::always_inline]]
-	inline matrix3x3 operator*(matrix3x3 const & a, matrix3x3 const & b) {
+	inline float32_matrix3x3_t operator*(float32_matrix3x3_t const & a, float32_matrix3x3_t const & b) {
 		float4 c0;
 		float4 c1;
 		float4 c2;
@@ -148,7 +148,7 @@ namespace blitzllvm::types {
 		for (uint32_t col = 0; col < 3; col++) {
 			r[col] = c0 * simd::splat(b[col * 3]) + c1 * simd::splat(b[col * 3 + 1]) + c2 * simd::splat(b[col * 3 + 2]);
 		}
-		matrix3x3 out;
+		float32_matrix3x3_t out;
 		for (uint32_t col = 0; col < 3; col++) {
 			simd::store3(out.values.data() + col * 3, r[col]);
 		}
@@ -156,25 +156,25 @@ namespace blitzllvm::types {
 	}
 
 	[[gnu::always_inline]]
-	inline vector3 operator*(matrix3x3 const & a, vector3 v) {
+	inline float32_vector3_t operator*(float32_matrix3x3_t const & a, float32_vector3_t v) {
 		float4 c0;
 		float4 c1;
 		float4 c2;
 		columns_of(a, c0, c1, c2);
 		float4 r = c0 * simd::splat(v.x) + c1 * simd::splat(v.y) + c2 * simd::splat(v.z);
-		vector3 out;
+		float32_vector3_t out;
 		simd::store3(out.data(), r);
 		return out;
 	}
 
 	// a * b: b first, then a. Each element is summed up from 0, as the code before did (0 + -0 is +0).
 	[[gnu::always_inline]]
-	inline matrix4x4 operator*(matrix4x4 const & a, matrix4x4 const & b) {
+	inline float32_matrix4x4_t operator*(float32_matrix4x4_t const & a, float32_matrix4x4_t const & b) {
 		float4 c0 = a.columns[0];
 		float4 c1 = a.columns[1];
 		float4 c2 = a.columns[2];
 		float4 c3 = a.columns[3];
-		matrix4x4 r;
+		float32_matrix4x4_t r;
 		for (uint32_t c = 0; c < 4; c++) {
 			float4 sum = {};
 			sum += c0 * simd::splat(b[c * 4]);
@@ -188,18 +188,18 @@ namespace blitzllvm::types {
 
 	// A point through the matrix: turned, scaled and moved. The last row is taken to be 0 0 0 1.
 	[[gnu::always_inline]]
-	inline vector3 transform_point(matrix4x4 const & m, vector3 p) {
+	inline float32_vector3_t transform_point(float32_matrix4x4_t const & m, float32_vector3_t p) {
 		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z) + m.columns[3];
-		vector3 out;
+		float32_vector3_t out;
 		simd::store3(out.data(), r);
 		return out;
 	}
 
 	// A direction through the matrix: turned and scaled, not moved.
 	[[gnu::always_inline]]
-	inline vector3 transform_direction(matrix4x4 const & m, vector3 p) {
+	inline float32_vector3_t transform_direction(float32_matrix4x4_t const & m, float32_vector3_t p) {
 		float4 r = m.columns[0] * simd::splat(p.x) + m.columns[1] * simd::splat(p.y) + m.columns[2] * simd::splat(p.z);
-		vector3 out;
+		float32_vector3_t out;
 		simd::store3(out.data(), r);
 		return out;
 	}
@@ -207,7 +207,7 @@ namespace blitzllvm::types {
 	// The inverse of an affine matrix (turn, scale and position), by the cofactors of its 3x3 part. A matrix that flattens
 	// everything (determinant 1e-12 or less) gives a 3x3 part of zeros.
 	[[gnu::always_inline]]
-	inline matrix4x4 affine_inverse(matrix4x4 const & m) {
+	inline float32_matrix4x4_t affine_inverse(float32_matrix4x4_t const & m) {
 		float a = m[0];
 		float b = m[4];
 		float c = m[8];
@@ -222,7 +222,7 @@ namespace blitzllvm::types {
 		std::array<float, 9> r = {
 			(e * i - f * h) * inv, (c * h - b * i) * inv, (b * f - c * e) * inv, (f * g - d * i) * inv, (a * i - c * g) * inv, (c * d - a * f) * inv, (d * h - e * g) * inv, (b * g - a * h) * inv, (a * e - b * d) * inv,
 		};
-		matrix4x4 out = matrix4x4::identity();
+		float32_matrix4x4_t out = float32_matrix4x4_t::identity();
 		for (uint32_t row = 0; row < 3; row++) {
 			for (uint32_t col = 0; col < 3; col++) {
 				out[col * 4 + row] = r[row * 3 + col];
@@ -233,4 +233,5 @@ namespace blitzllvm::types {
 		out[14] = -(out[2] * m[12] + out[6] * m[13] + out[10] * m[14]);
 		return out;
 	}
+
 } // namespace blitzllvm::types

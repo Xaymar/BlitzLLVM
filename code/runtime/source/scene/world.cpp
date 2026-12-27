@@ -134,7 +134,7 @@ extern "C" {
 		if ((row < 0) || (row > 3) || (column < 0) || (column > 2)) {
 			return 0;
 		}
-		matrix4x4 world = world_matrix(handle);
+		float32_matrix4x4_t world = world_matrix(handle);
 		return world[static_cast<size_t>(row * 4 + column)];
 	}
 

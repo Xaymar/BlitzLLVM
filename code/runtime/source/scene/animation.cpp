@@ -361,8 +361,8 @@ namespace blitzllvm::runtime {
 		if (!sk || (sk->palette.size == 0) || !sk->posed) {
 			return;
 		}
-		matrix4x4 const & pose_inverse = sk->palette[0];
-		matrix4x4 const * local_skin = sk->palette.data + 1;
+		float32_matrix4x4_t const & pose_inverse = sk->palette[0];
+		float32_matrix4x4_t const * local_skin = sk->palette.data + 1;
 		uint32_t vertices = surf.vertices.size;
 		vertices = vertices < sk->posed_position.size ? vertices : sk->posed_position.size;
 		vertices = vertices + 1 < sk->start.size ? vertices : (sk->start.size ? sk->start.size - 1 : 0);
@@ -412,7 +412,7 @@ namespace blitzllvm::runtime::anim {
 	// Matrices and quaternions
 	////////////////////////////////////////////////////////////////////////////
 	// Matrix for a position, a scale and a rotation: scaled along the turned axes, then moved.
-	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q) {
+	float32_matrix4x4_t compose(float32_vector3_t pos, float32_vector3_t scale, float32_quaternion_t q) {
 		float w = q.w;
 		float x = q.x;
 		float y = q.y;
@@ -436,10 +436,10 @@ namespace blitzllvm::runtime::anim {
 		// The axes of the turned space, one per column. The matrices of the original hold them as columns, which is the
 		// transpose of the usual quaternion matrix: the same quaternion turns the other way round than it would in a
 		// right-handed library.
-		matrix3x3 turn = {
+		float32_matrix3x3_t turn = {
 			1 - 2 * (yy + zz), 2 * (xy - wz), 2 * (xz + wy), 2 * (xy + wz), 1 - 2 * (xx + zz), 2 * (yz - wx), 2 * (xz - wy), 2 * (yz + wx), 1 - 2 * (xx + yy),
 		};
-		return matrix4x4::from_axes(turn.column(0) * scale.x, turn.column(1) * scale.y, turn.column(2) * scale.z, pos);
+		return float32_matrix4x4_t::from_axes(turn.column(0) * scale.x, turn.column(1) * scale.y, turn.column(2) * scale.z, pos);
 	}
 
 	////////////////////////////////////////////////////////////////////////////
@@ -509,7 +509,7 @@ namespace blitzllvm::runtime::anim {
 		blend = span > 1e-6f ? (frame - keys[i - 1].frame) / span : 0;
 	}
 
-	void sample_vector(buffer<key3> const & keys, key_cache& cache, float frame, vector3& out) {
+	void sample_vector(buffer<key3> const & keys, key_cache& cache, float frame, float32_vector3_t& out) {
 		if (keys.size == 0) {
 			return;
 		}
@@ -520,7 +520,7 @@ namespace blitzllvm::runtime::anim {
 		out = keys[a].v + (keys[b].v - keys[a].v) * t;
 	}
 
-	void sample_rotation(buffer<key4> const & keys, key_cache& cache, float frame, quaternion& out) {
+	void sample_rotation(buffer<key4> const & keys, key_cache& cache, float frame, float32_quaternion_t& out) {
 		if (keys.size == 0) {
 			return;
 		}
@@ -563,7 +563,7 @@ namespace blitzllvm::runtime::anim {
 			p.scale = from.scale + (p.scale - from.scale) * t;
 		}
 		if (n.rot_keys.size) {
-			quaternion& rot = p.rot;
+			float32_quaternion_t& rot = p.rot;
 			float d = dot(from.rot, rot);
 			float sign = d < 0 ? -1.0f : 1.0f;
 			d *= sign;
@@ -575,7 +575,7 @@ namespace blitzllvm::runtime::anim {
 				w0 = sinf((1 - t) * angle) / sine;
 				w1 = sinf(t * angle) / sine * sign;
 			}
-			quaternion q;
+			float32_quaternion_t q;
 			for (uint32_t k = 0; k < 4; k++) {
 				q[k] = from.rot[k] * w0 + rot[k] * w1;
 			}
@@ -606,7 +606,7 @@ namespace blitzllvm::runtime::anim {
 		}
 		float lo = 1e30f;
 		float hi = 0;
-		auto add = [&](uint32_t b, vector3 const & p) {
+		auto add = [&](uint32_t b, float32_vector3_t const & p) {
 			skin_data::bone_box& box = sk.bone_boxes[b];
 			for (uint32_t k = 0; k < 3; k++) {
 				box.lo[k] = p[k] < box.lo[k] ? p[k] : box.lo[k];
@@ -614,7 +614,7 @@ namespace blitzllvm::runtime::anim {
 			}
 		};
 		for (uint32_t v = 0; v < vertices && v < sk.posed_position.size; v++) {
-			vector3 const & p = sk.posed_position[v];
+			float32_vector3_t const & p = sk.posed_position[v];
 			float total = 0;
 			for (uint32_t w = sk.start[v]; w < sk.start[v + 1]; w++) {
 				total += sk.weight[w];
@@ -636,28 +636,28 @@ namespace blitzllvm::runtime::anim {
 	}
 
 	// The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none.
-	bool skin_draw_box(skin_data& sk, vector3* box) {
+	bool skin_draw_box(skin_data& sk, float32_vector3_t* box) {
 		if (sk.bone_boxes.size != sk.palette.size) {
 			return false;
 		}
-		vector3 moved_lo = {1e30f, 1e30f, 1e30f};
-		vector3 moved_hi = {-1e30f, -1e30f, -1e30f};
-		vector3 still_lo = moved_lo;
-		vector3 still_hi = moved_hi;
+		float32_vector3_t moved_lo = {1e30f, 1e30f, 1e30f};
+		float32_vector3_t moved_hi = {-1e30f, -1e30f, -1e30f};
+		float32_vector3_t still_lo = moved_lo;
+		float32_vector3_t still_hi = moved_hi;
 		for (uint32_t b = 0; b < sk.bone_boxes.size; b++) {
 			skin_data::bone_box const & box = sk.bone_boxes[b];
 			if (box.lo[0] > box.hi[0]) {
 				continue;
 			}
 			// The box through the matrix: its center moved, and its half size along each axis out of the turned axes.
-			matrix4x4 const & m = sk.palette[b];
-			vector3 center = transform_point(m, (box.lo + box.hi) * 0.5f);
-			vector3 half = (box.hi - box.lo) * 0.5f;
-			std::array<vector3, 3> axes = {
+			float32_matrix4x4_t const & m = sk.palette[b];
+			float32_vector3_t center = transform_point(m, (box.lo + box.hi) * 0.5f);
+			float32_vector3_t half = (box.hi - box.lo) * 0.5f;
+			std::array<float32_vector3_t, 3> axes = {
 				{transform_direction(m, {1, 0, 0}), transform_direction(m, {0, 1, 0}), transform_direction(m, {0, 0, 1})}
 			};
-			vector3& lo = b ? moved_lo : still_lo;
-			vector3& hi = b ? moved_hi : still_hi;
+			float32_vector3_t& lo = b ? moved_lo : still_lo;
+			float32_vector3_t& hi = b ? moved_hi : still_hi;
 			for (uint32_t k = 0; k < 3; k++) {
 				float reach = fabsf(axes[0][k]) * half[0] + fabsf(axes[1][k]) * half[1] + fabsf(axes[2][k]) * half[2];
 				lo[k] = center[k] - reach < lo[k] ? center[k] - reach : lo[k];
@@ -720,7 +720,7 @@ namespace blitzllvm::runtime::anim {
 		}
 		a.pose.reserve(count);
 		a.pose.size = count;
-		matrix4x4* models = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
+		float32_matrix4x4_t* models = static_cast<float32_matrix4x4_t*>(bb_malloc(static_cast<size_t>(count) * sizeof(float32_matrix4x4_t)));
 		bool any_bones = false;
 		for (uint32_t i = 0; i < count; i++) {
 			anim_node& n = *a.nodes[i];
@@ -728,7 +728,7 @@ namespace blitzllvm::runtime::anim {
 			if (i > 0) {
 				transition_pose(a, i, p);
 			}
-			matrix4x4 local = compose(p.pos, p.scale, p.rot);
+			float32_matrix4x4_t local = compose(p.pos, p.scale, p.rot);
 			models[i] = (n.parent >= 0) ? models[n.parent] * local : local;
 			any_bones = any_bones || n.is_bone;
 			a.pose[i] = p;
@@ -768,8 +768,8 @@ namespace blitzllvm::runtime::anim {
 
 		if (any_bones) {
 			// Bone matrices: from the bind pose to now.
-			matrix4x4* skin = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
-			matrix4x4* local_skin = nullptr; // Made for the first mesh that is skinned.
+			float32_matrix4x4_t* skin = static_cast<float32_matrix4x4_t*>(bb_malloc(static_cast<size_t>(count) * sizeof(float32_matrix4x4_t)));
+			float32_matrix4x4_t* local_skin = nullptr; // Made for the first mesh that is skinned.
 			for (uint32_t i = 0; i < count; i++) {
 				skin[i] = models[i] * a.nodes[i]->inverse_bind;
 			}
@@ -779,11 +779,11 @@ namespace blitzllvm::runtime::anim {
 				if (!e) {
 					continue;
 				}
-				matrix4x4 pose_inverse = affine_inverse(models[i]);
+				float32_matrix4x4_t pose_inverse = affine_inverse(models[i]);
 				// The bones of this mesh, from the bind pose straight into the space of the mesh: one matrix per bone instead of
 				// a second pair of transforms per vertex.
 				if (!local_skin) {
-					local_skin = static_cast<matrix4x4*>(bb_malloc(static_cast<size_t>(count) * sizeof(matrix4x4)));
+					local_skin = static_cast<float32_matrix4x4_t*>(bb_malloc(static_cast<size_t>(count) * sizeof(float32_matrix4x4_t)));
 				}
 				kernel_multiply_matrices(local_skin, pose_inverse, skin, count);
 				for (uint32_t s = 0; s < e->surfaces.size; s++) {
@@ -793,7 +793,7 @@ namespace blitzllvm::runtime::anim {
 						continue;
 					}
 					if (!sk->posed) {
-						matrix4x4 const & bind = a.nodes[sk->mesh_node]->bind_model;
+						float32_matrix4x4_t const & bind = a.nodes[sk->mesh_node]->bind_model;
 						sk->posed_position.reserve(surf->vertices.size);
 						sk->posed_normal.reserve(surf->vertices.size);
 						sk->posed_position.size = sk->posed_normal.size = surf->vertices.size;
@@ -813,7 +813,7 @@ namespace blitzllvm::runtime::anim {
 					sk->palette.reserve(count + 1);
 					sk->palette.size = count + 1;
 					sk->palette[0] = pose_inverse;
-					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(matrix4x4));
+					memcpy(sk->palette.data + 1, local_skin, static_cast<size_t>(count) * sizeof(float32_matrix4x4_t));
 					surf->dirty = true;
 					track_pose(*surf, sk->pose_version, n.handle);
 					if (skin_draw_box(*sk, surf->pose_box.data())) {
@@ -1069,7 +1069,7 @@ extern "C" {
 		return static_cast<int32_t>(a.sequences.size) - 1;
 	}
 
-	static void set_key3(buffer<key3>& keys, int32_t frame, vector3 v) {
+	static void set_key3(buffer<key3>& keys, int32_t frame, float32_vector3_t v) {
 		uint32_t at = 0;
 		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
 			at++;
@@ -1086,7 +1086,7 @@ extern "C" {
 		keys[at] = key;
 	}
 
-	static void set_key4(buffer<key4>& keys, int32_t frame, quaternion q) {
+	static void set_key4(buffer<key4>& keys, int32_t frame, float32_quaternion_t q) {
 		uint32_t at = 0;
 		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
 			at++;
@@ -1159,7 +1159,7 @@ extern "C" {
 			n->scale = e->scale;
 			n->rot = e->rotation;
 			n->user_keys = true;
-			matrix4x4 local = compose(n->pos, n->scale, n->rot);
+			float32_matrix4x4_t local = compose(n->pos, n->scale, n->rot);
 			n->bind_model = (parent >= 0) ? a.nodes[static_cast<uint32_t>(parent)]->bind_model * local : local;
 			n->inverse_bind = affine_inverse(n->bind_model);
 			int32_t index = static_cast<int32_t>(a.nodes.size);

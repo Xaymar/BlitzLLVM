@@ -32,7 +32,7 @@ namespace blitzllvm::runtime::models::load {
 
 	// The matrix of LoaderMatrix for .x files, which loader threads read.
 	static std::mutex x_matrix_lock;
-	static matrix3x3 x_matrix;
+	static float32_matrix3x3_t x_matrix;
 	static bool x_matrix_set = false;
 
 	// The bytes of a file, mapped where it can be (see core/mapped_file.hpp), which the caller closes with bb_unmap_file. False if there is no
@@ -75,7 +75,7 @@ namespace blitzllvm::runtime::models::load {
 		{[](const char*, const uint8_t* data, size_t size) {
 			 return (size > 16) && !memcmp(data, "xof ", 4);
 		 }, [](const char*, const uint8_t* data, size_t size, model& m) {
-			 matrix3x3 matrix;
+			 float32_matrix3x3_t matrix;
 			 bool turned;
 			 {
 				 std::lock_guard<std::mutex> guard(x_matrix_lock);
@@ -393,7 +393,7 @@ extern "C" {
 			extension++;
 		}
 		if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
-			const matrix3x3 matrix = {xx, xy, xz, yx, yy, yz, zx, zy, zz};
+			const float32_matrix3x3_t matrix = {xx, xy, xz, yx, yy, yz, zx, zy, zz};
 			std::lock_guard<std::mutex> guard(x_matrix_lock);
 			x_matrix = matrix;
 			x_matrix_set = true;

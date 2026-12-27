@@ -26,21 +26,21 @@
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx::smaa {
 	static constexpr uint32_t max_slots = 8; // Cameras that are smoothed at once.
 
 	struct constants {
-		vector4 metrics; // 1 / width, 1 / height, width, height.
-		vector4 subsample;
-		matrix4x4 reproject;
-		vector4 resolve; // Weight of the picture before, whether to leave out what has no depth.
-		vector4 depthmap; // Where the picture is in the depth.
+		float32_vector4_t metrics; // 1 / width, 1 / height, width, height.
+		float32_vector4_t subsample;
+		float32_matrix4x4_t reproject;
+		float32_vector4_t resolve; // Weight of the picture before, whether to leave out what has no depth.
+		float32_vector4_t depthmap; // Where the picture is in the depth.
 	};
 
 	struct slot {
@@ -48,8 +48,8 @@ namespace blitzllvm::runtime::gfx::smaa {
 		int32_t camera = 0;
 		uint32_t serial = 0; // The RenderWorld it was last drawn by.
 		int32_t phase = 0;
-		matrix4x4 vp; // View and projection without the shift of the last time.
-		double_vector3 origin;
+		float32_matrix4x4_t vp; // View and projection without the shift of the last time.
+		float64_vector3_t origin;
 		bool has_last = false;
 		uint32_t last_width = 0;
 		uint32_t last_height = 0;
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::gfx::smaa {
 	// picture to the clip space of the one before. The shift of the two pictures is left in on purpose: the same pixel
 	// of both looks at two different places in it, which is what the second sample is. Returns false if the matrix can
 	// not be inverted.
-	static bool reprojection(slot const & s, matrix4x4 const & vp, const double* origin, matrix4x4& out) {
+	static bool reprojection(slot const & s, float32_matrix4x4_t const & vp, const double* origin, float32_matrix4x4_t& out) {
 		std::array<double, 16> now;
 		std::array<double, 16> before;
 		std::array<double, 16> inverse;
@@ -419,7 +419,7 @@ namespace blitzllvm::runtime::gfx {
 		return plan;
 	}
 
-	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, matrix4x4 const & vp, const double* origin, bool masked) {
+	void antialias_end(antialias_plan const & plan, int32_t camera, int32_t target_handle, target_ref const & target, int32_rect_t viewport, float32_matrix4x4_t const & vp, const double* origin, bool masked) {
 		(void)target_handle;
 		antialias_record record = {};
 		record.camera = camera;
@@ -509,7 +509,7 @@ namespace blitzllvm::runtime::gfx {
 		// again, so the last pass dithers what it makes (only a target of 8 bits per channel, the others are dithered when they are shown).
 		// The blend of T2x only makes the picture that the resolve then mixes, so that one is not rounded with noise.
 		float dither_for_pass = (target.image->format == blitzllvm::runtime::rhi::format::rgba8) ? dither_code() : 0.0f;
-		vector3 steps = {0, 0, 0};
+		float32_vector3_t steps = {0, 0, 0};
 		dither_steps(steps.data());
 		c.subsample[0] = steps[0];
 		c.subsample[1] = steps[1];

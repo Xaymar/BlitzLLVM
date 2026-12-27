@@ -21,11 +21,11 @@
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -580,7 +580,7 @@ namespace blitzllvm::runtime::gfx {
 		pass.scissor = scissor;
 		blitzllvm::runtime::rhi::begin_pass(pass);
 
-		vector2 scale = {1.0f / static_cast<float>(target.area.w), 1.0f / static_cast<float>(target.area.h)};
+		float32_vector2_t scale = {1.0f / static_cast<float>(target.area.w), 1.0f / static_cast<float>(target.area.h)};
 		blitzllvm::runtime::rhi::push_constants(g.layout, blitzllvm::runtime::rhi::stage_vertex | blitzllvm::runtime::rhi::stage_fragment, 0, sizeof(scale), scale.data());
 		blitzllvm::runtime::rhi::bind_vertex_buffer((g.vertex_buffer.vk));
 
@@ -741,7 +741,7 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::filter filter = blitzllvm::runtime::rhi::filter::nearest;
 		if (surface().fullscreen) {
 			// Black around the buffer. Whole-number sizes stay sharp, others are smoothed.
-			const vector4 black = {0, 0, 0, 0};
+			const float32_vector4_t black = {0, 0, 0, 0};
 			blitzllvm::runtime::rhi::clear_image((surface().chain.images[index]), black, 1, 1);
 			const char* rule = bb_env("BLITZLLVM_FULLSCREEN_FILTER"); // "nearest" or "linear" instead of the choice by size.
 			if (rule && (strcmp(rule, "linear") == 0)) {
@@ -816,7 +816,7 @@ namespace blitzllvm::runtime::gfx {
 	// Operations
 	////////////////////////////////////////////////////////////////////////////
 	operation& add_operation(op_kind kind, int32_t texture, uint32_t vertices, int32_t image, const float* mask) {
-		static const vector4 no_mask = {0, 0, 0, 0};
+		static const float32_vector4_t no_mask = {0, 0, 0, 0};
 		if (!mask) {
 			mask = no_mask.data();
 		}

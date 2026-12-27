@@ -122,27 +122,27 @@ namespace blitzllvm::runtime::models {
 
 	// A normal that goes through a matrix the way the original does it: by the cofactor matrix, whose columns are the cross products
 	// of the other two columns, and without making it one long again. For a turn it is the same, and for a scale of s it is s * s.
-	static vector3 transform_normal(matrix4x4 const & m, vector3 n) {
-		vector3 i = {m[0], m[1], m[2]};
-		vector3 j = {m[4], m[5], m[6]};
-		vector3 k = {m[8], m[9], m[10]};
+	static float32_vector3_t transform_normal(float32_matrix4x4_t const & m, float32_vector3_t n) {
+		float32_vector3_t i = {m[0], m[1], m[2]};
+		float32_vector3_t j = {m[4], m[5], m[6]};
+		float32_vector3_t k = {m[8], m[9], m[10]};
 		return cross(j, k) * n.x + cross(k, i) * n.y + cross(i, j) * n.z;
 	}
 
 	// The blend shapes of a node (morph targets) for the vertices of a surface from base on, which came from the vertices of the node in
 	// source, passed through the matrix (or as they are) like the vertices. Shapes of the same name become one; their weight is the node's.
-	static void add_shapes(node_info const & node, surface& s, buffer<uint32_t> const & source, uint32_t base, matrix4x4 const * matrix) {
+	static void add_shapes(node_info const & node, surface& s, buffer<uint32_t> const & source, uint32_t base, float32_matrix4x4_t const * matrix) {
 		for (size_t t = 0; t < node.morph_position.size() && t < node.morph_names.size(); t++) {
-			std::vector<vector3> const & moves = node.morph_position[t];
-			std::vector<vector3> const & turns = node.morph_normal[t];
+			std::vector<float32_vector3_t> const & moves = node.morph_position[t];
+			std::vector<float32_vector3_t> const & turns = node.morph_normal[t];
 			int32_t shape = s.blend ? blend_find(*s.blend->shapes, node.morph_names[t].c_str()) : -1;
 			if (shape < 0) {
 				shape = blend_add(s, node.morph_names[t].c_str());
 			}
 			for (uint32_t i = 0; i < source.size; i++) {
 				uint32_t from = source[i];
-				vector3 move = from < moves.size() ? moves[from] : vector3{0, 0, 0};
-				vector3 turn = from < turns.size() ? turns[from] : vector3{0, 0, 0};
+				float32_vector3_t move = from < moves.size() ? moves[from] : float32_vector3_t{0, 0, 0};
+				float32_vector3_t turn = from < turns.size() ? turns[from] : float32_vector3_t{0, 0, 0};
 				if ((move.x == 0) && (move.y == 0) && (move.z == 0) && (turn.x == 0) && (turn.y == 0) && (turn.z == 0)) {
 					continue; // Sparse: only the vertices that the shape moves.
 				}
@@ -185,7 +185,7 @@ namespace blitzllvm::runtime::models {
 
 	// Vertices and indices for the triangle groups of a node, with vertices passed through the matrix (or as they are).
 	// A node that has no normals gets them made like UpdateNormals does.
-	static void prepare_surfaces(node_info& node, matrix4x4 const * matrix, bool upload, prepared_node& into) {
+	static void prepare_surfaces(node_info& node, float32_matrix4x4_t const * matrix, bool upload, prepared_node& into) {
 		for (uint32_t g = 0; g < node.groups.size; g++) {
 			triangle_group& group = *node.groups[g];
 			prepared_group made = {};
@@ -205,8 +205,8 @@ namespace blitzllvm::runtime::models {
 					vertex_info const & v = node.vertices[original];
 					vertex3d out = {};
 					if (matrix) {
-						vector3 p = transform_point(*matrix, v.pos);
-						vector3 n = transform_normal(*matrix, v.normal);
+						float32_vector3_t p = transform_point(*matrix, v.pos);
+						float32_vector3_t n = transform_normal(*matrix, v.normal);
 						out.x = p[0];
 						out.y = p[1];
 						out.z = p[2];
@@ -308,11 +308,11 @@ namespace blitzllvm::runtime::models {
 	// The world matrices of the nodes of a model, which are the same as long as it is not changed.
 	void prepare_model(model& m, bool hierarchy, bool upload, prepared_model& out) {
 		// The world matrix of every node, when the model is flattened into one mesh.
-		buffer<matrix4x4> models;
+		buffer<float32_matrix4x4_t> models;
 		for (uint32_t i = 0; i < m.nodes.size; i++) {
 			node_info& n = *m.nodes[i];
 			if (!hierarchy) {
-				matrix4x4 local = compose(n.pos, n.scale, n.rot);
+				float32_matrix4x4_t local = compose(n.pos, n.scale, n.rot);
 				models.push(n.parent >= 0 ? models[static_cast<uint32_t>(n.parent)] * local : local);
 			}
 			prepared_node made = {};
@@ -393,7 +393,7 @@ namespace blitzllvm::runtime::models {
 			has_motion = has_motion || n.pos_keys.size || n.scale_keys.size || n.rot_keys.size || n.is_bone || node->weights;
 
 			// Where the node is in the model when nothing moves.
-			matrix4x4 local = compose(n.pos, n.scale, n.rot);
+			float32_matrix4x4_t local = compose(n.pos, n.scale, n.rot);
 			node->bind_model = (n.parent >= 0) ? anim->nodes[static_cast<uint32_t>(n.parent)]->bind_model * local : local;
 			if (n.has_inverse_bind) {
 				node->inverse_bind = n.inverse_bind;
@@ -450,7 +450,7 @@ namespace blitzllvm::runtime::models {
 					vertex_info const & original = n.vertices[ids[v]];
 					skin->bind_position.push(original.pos);
 					vertex3d const & built = surf->vertices[v];
-					vector3 built_normal;
+					float32_vector3_t built_normal;
 					built.get_normal(built_normal.data());
 					skin->bind_normal.push(built_normal);
 				}
@@ -630,7 +630,7 @@ namespace blitzllvm::runtime::models {
 				}
 				if (!n.morph_position.empty()) {
 					// The shapes go through the same matrix as the vertices did (prepare_model).
-					matrix4x4 world = compose(n.pos, n.scale, n.rot);
+					float32_matrix4x4_t world = compose(n.pos, n.scale, n.rot);
 					for (int32_t up = n.parent; up >= 0; up = m.nodes[static_cast<uint32_t>(up)]->parent) {
 						node_info const & above = *m.nodes[static_cast<uint32_t>(up)];
 						world = compose(above.pos, above.scale, above.rot) * world;

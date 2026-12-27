@@ -10,8 +10,8 @@
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-// The quaternion type that the runtime and the libraries share (code/types): blitzllvm::types::quaternion, a rotation as x, y, z, w like the
-// quaternions of the physics library (Jolt), glTF and the GPU, so that x, y and z sit where those of a vector4 do. The
+// The quaternion type that the runtime and the libraries share (code/types): blitzllvm::types::float32_quaternion_t, a rotation as x, y, z, w like the
+// quaternions of the physics library (Jolt), glTF and the GPU, so that x, y and z sit where those of a float32_vector4_t do. The
 // .b3d, .x and .3ds formats and the original store w first: their loaders turn that order around once, with from_wxyz().
 // It replaces the float[4] arrays that held one (docs/Source-Cleanup.md, rule 13), one area at a time.
 #pragma once
@@ -26,7 +26,7 @@ namespace blitzllvm::types {
 	// set to anything. data() gives the floats to code that still takes a float pointer, and from() makes a quaternion
 	// of such floats (from_wxyz() of floats in the order w, x, y, z). Make one with designated initializers
 	// ({ .x = ..., .y = ..., .z = ..., .w = ... }), so the compiler checks the order. Every function is always inlined, like those of blitzllvm/types/vector.hpp and blitzllvm/types/matrix.hpp.
-	struct quaternion {
+	struct float32_quaternion_t {
 		float x;
 		float y;
 		float z;
@@ -34,18 +34,18 @@ namespace blitzllvm::types {
 
 		// Four floats in the order of the type: x, y, z, w.
 		[[gnu::always_inline]]
-		static quaternion from(const float* q) {
+		static float32_quaternion_t from(const float* q) {
 			return {.x = q[0], .y = q[1], .z = q[2], .w = q[3]};
 		}
 
 		// Four floats in the order of the .b3d, .x and .3ds formats and of the original: w, x, y, z.
 		[[gnu::always_inline]]
-		static quaternion from_wxyz(const float* q) {
+		static float32_quaternion_t from_wxyz(const float* q) {
 			return {.x = q[1], .y = q[2], .z = q[3], .w = q[0]};
 		}
 
 		[[gnu::always_inline]]
-		static quaternion identity() {
+		static float32_quaternion_t identity() {
 			return {.x = 0, .y = 0, .z = 0, .w = 1};
 		}
 
@@ -70,19 +70,19 @@ namespace blitzllvm::types {
 		}
 	};
 
-	static_assert(sizeof(quaternion) == 4 * sizeof(float) && alignof(quaternion) == alignof(float));
-	static_assert(std::is_standard_layout_v<quaternion> && std::is_trivial_v<quaternion>);
-	static_assert(offsetof(quaternion, w) == 3 * sizeof(float));
+	static_assert(sizeof(float32_quaternion_t) == 4 * sizeof(float) && alignof(float32_quaternion_t) == alignof(float));
+	static_assert(std::is_standard_layout_v<float32_quaternion_t> && std::is_trivial_v<float32_quaternion_t>);
+	static_assert(offsetof(float32_quaternion_t, w) == 3 * sizeof(float));
 
 	// The dot product, summed in the order w, x, y, z.
 	[[gnu::always_inline]]
-	inline float dot(quaternion a, quaternion b) {
+	inline float dot(float32_quaternion_t a, float32_quaternion_t b) {
 		return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
 	}
 
 	// The turn of a rotation matrix (3x3, columns) as a quaternion, and back.
 	[[gnu::always_inline]]
-	inline quaternion quaternion_from_rotation(matrix3x3 const & r) {
+	inline float32_quaternion_t quaternion_from_rotation(float32_matrix3x3_t const & r) {
 		float m00 = r[0];
 		float m10 = r[1];
 		float m20 = r[2];
@@ -109,8 +109,8 @@ namespace blitzllvm::types {
 	}
 
 	[[gnu::always_inline]]
-	inline matrix3x3 rotation_from_quaternion(quaternion q) {
-		matrix3x3 r;
+	inline float32_matrix3x3_t rotation_from_quaternion(float32_quaternion_t q) {
+		float32_matrix3x3_t r;
 		float w = q.w;
 		float x = q.x;
 		float y = q.y;
@@ -126,4 +126,5 @@ namespace blitzllvm::types {
 		r[8] = 1 - 2 * (x * x + y * y);
 		return r;
 	}
+
 } // namespace blitzllvm::types

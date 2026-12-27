@@ -52,7 +52,7 @@ namespace blitzllvm::runtime::gfx {
 	/** The version of a 3D pipeline that draws lines wider than 1 pixel as quads (BB_WIDE_LINES), made when first needed. */
 	blitzllvm::runtime::rhi::pipeline wide_pipeline_of(blitzllvm::runtime::rhi::pipeline base);
 	/** Clears the colors of channels of the target of the pass (of that format) in the scissor of the pass to rgba. */
-	void masked_clear(vector4 const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format);
+	void masked_clear(float32_vector4_t const & rgba, uint8_t channels, blitzllvm::runtime::rhi::format format);
 	/** A depth buffer as something to sample, made when a sprite with a depth fade needs it. */
 	blitzllvm::runtime::rhi::binding_group depth_set_for(gpu_image& depth);
 	// The view that a pass draws to a depth buffer through: one of both depth and stencil, where the backend has a view of the depth alone for sampling.
@@ -130,14 +130,14 @@ namespace blitzllvm::runtime::gfx {
 	// Picks the eight lights that light a sphere (relative to the camera) the most, see light_effect. Nothing that is left out
 	// could have changed a pixel unless more than eight lights reach the sphere, so scenes with eight lights or fewer are lit as
 	// they always were.
-	void choose_lights(float* out, bool have_sphere, vector3 const & center, float radius, uint64_t channel);
+	void choose_lights(float* out, bool have_sphere, float32_vector3_t const & center, float radius, uint64_t channel);
 
 	// The camera that is drawn now, as the passes set it for the draws (scene/render/render_world.cpp).
-	extern matrix4x4 current_camera; // Where the camera is, for sprites that face it.
-	extern vector3 current_origin; // The same place: everything is sent to the GPU relative to it, see render_pass.
-	extern vector3 current_view; // Zoom, far plane and height divided by width of the camera, for planes.
+	extern float32_matrix4x4_t current_camera; // Where the camera is, for sprites that face it.
+	extern float32_vector3_t current_origin; // The same place: everything is sent to the GPU relative to it, see render_pass.
+	extern float32_vector3_t current_view; // Zoom, far plane and height divided by width of the camera, for planes.
 	extern float current_near; // The near plane of the camera.
-	extern matrix4x4 current_view_rotation; // The view without its translation, which turns what is relative to the camera into what the camera sees.
+	extern float32_matrix4x4_t current_view_rotation; // The view without its translation, which turns what is relative to the camera into what the camera sees.
 
 	// Triangles with very long edges, cut to the view before they are drawn (scene/render/clipping.cpp).
 	// Whether a surface has triangles with long edges, and which they are. Only they can need cutting, so the work per frame is
@@ -150,7 +150,7 @@ namespace blitzllvm::runtime::gfx {
 	bool md2_has_long_edges(blitzllvm::runtime::surface& s);
 	// Makes the copy of a surface that is drawn instead of it, with the triangles that have long edges cut to the view. Null if there is
 	// nothing to cut. 'm' is the matrix of the entity.
-	blitzllvm::runtime::surface* clip_surface(blitzllvm::runtime::surface& src, matrix4x4 const & m);
+	blitzllvm::runtime::surface* clip_surface(blitzllvm::runtime::surface& src, float32_matrix4x4_t const & m);
 
 	// How the surfaces of an entity are painted, which finding the meshes of a pass and drawing them both ask.
 	// The texture on a layer (0 is the first) of a surface of an entity. Blitz3D puts the brush of the entity over the brush of the
@@ -229,7 +229,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	// Where a mesh is outside of the view (scene/render/render_world.cpp).
-	bool mesh_outside_view(blitzllvm::runtime::entity& mesh, matrix4x4 const & m, vector3 const & origin, const vector4* planes);
+	bool mesh_outside_view(blitzllvm::runtime::entity& mesh, float32_matrix4x4_t const & m, float32_vector3_t const & origin, const float32_vector4_t* planes);
 
 	// The state of the camera that the draws of a pass read, and drawing an entity (scene/render/draw.cpp).
 	extern bool current_reflected; // Whether the camera is the mirrored one of a mirror, which turns the other way around.
@@ -237,8 +237,8 @@ namespace blitzllvm::runtime::gfx {
 	extern int32_t current_depth_test; // SetCameraDepthTest: the comparison of the draws that set none, in the program's terms (0 never .. 7 always).
 	extern bool current_depth_write; // SetCameraDepthWrite: whether the draws that set nothing write depth.
 	extern bool current_plain; // The camera has the depth test and the channels that order-independent transparency needs (it has its own).
-	extern std::array<vector4, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
-	extern vector2 current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
+	extern std::array<float32_vector4_t, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
+	extern float32_vector2_t current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
 	extern bool current_clip_ok; // Whether triangles are cut to the view (perspective cameras only).
 	// Where the entity that is drawn is among the see-through ones of the scene, from 0 for the farthest to 1 for the nearest (what order-independent transparency weighs by).
 	extern float blended_rank;
@@ -256,7 +256,7 @@ namespace blitzllvm::runtime::gfx {
 	/** The part of a buffer of the given size that the camera draws to. Returns false if there is none. */
 	bool camera_viewport(blitzllvm::runtime::entity const & cam, int32_t buffer_w, int32_t buffer_h, int32_rect_t& viewport);
 	/** Where the camera is in the world and the view from there: its entity, or the matrix of SetCameraViewMatrix. */
-	void camera_view(int32_t handle, blitzllvm::runtime::entity const & cam, matrix4x4& world, matrix4x4& view);
+	void camera_view(int32_t handle, blitzllvm::runtime::entity const & cam, float32_matrix4x4_t& world, float32_matrix4x4_t& view);
 	/** The projection matrix of the renderer (Y down, depth reversed) for a viewport of that size. */
-	void projection(matrix4x4& p, blitzllvm::runtime::entity const & cam, float width, float height);
+	void projection(float32_matrix4x4_t& p, blitzllvm::runtime::entity const & cam, float width, float height);
 } // namespace blitzllvm::runtime::gfx

@@ -41,15 +41,15 @@
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace blitzllvm::runtime {
-	using blitzllvm::types::double_vector3;
-	using blitzllvm::types::double_vector4;
+	using blitzllvm::types::float32_matrix3x3_t;
+	using blitzllvm::types::float32_matrix4x4_t;
+	using blitzllvm::types::float32_quaternion_t;
+	using blitzllvm::types::float32_vector2_t;
+	using blitzllvm::types::float32_vector3_t;
+	using blitzllvm::types::float32_vector4_t;
+	using blitzllvm::types::float64_vector3_t;
+	using blitzllvm::types::float64_vector4_t;
 	using blitzllvm::types::int32_rect_t;
-	using blitzllvm::types::matrix3x3;
-	using blitzllvm::types::matrix4x4;
-	using blitzllvm::types::quaternion;
-	using blitzllvm::types::vector2;
-	using blitzllvm::types::vector3;
-	using blitzllvm::types::vector4;
 
 	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
 	inline void prefetch(const void* address) {
@@ -211,7 +211,7 @@ namespace blitzllvm::runtime {
 			set_normal(n[0], n[1], n[2]);
 		}
 
-		void set_normal(vector3 n) {
+		void set_normal(float32_vector3_t n) {
 			set_normal(n.x, n.y, n.z);
 		}
 
@@ -221,7 +221,7 @@ namespace blitzllvm::runtime {
 
 		/** Red, green, blue and alpha from 0 to 1, rounded to the nearest of 256 steps. */
 		void set_color(float r, float g, float b, float a) {
-			const vector4 in = {r, g, b, a};
+			const float32_vector4_t in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
 				float value = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
 				stored_color[k] = static_cast<uint8_t>(value * 255.0f + 0.5f);
@@ -230,7 +230,7 @@ namespace blitzllvm::runtime {
 
 		/** Red, green, blue and alpha from 0 to 255, cut to whole numbers as the original's VertexColor does. */
 		void set_color_255(float r, float g, float b, float a) {
-			const vector4 in = {r, g, b, a};
+			const float32_vector4_t in = {r, g, b, a};
 			for (uint32_t k = 0; k < 4; k++) {
 				float value = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
 				stored_color[k] = static_cast<uint8_t>(value);
@@ -292,8 +292,8 @@ namespace blitzllvm::runtime {
 	 * is the other end; each line goes on by half its width there). */
 	struct vertex3d_wide {
 		vertex3d vertex;
-		vector3 previous;
-		vector3 next;
+		float32_vector3_t previous;
+		float32_vector3_t next;
 	};
 
 	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
@@ -407,7 +407,7 @@ namespace blitzllvm::runtime {
 
 	// What a brush says about how something looks, and what a surface remembers of the brush it was painted with.
 	struct material {
-		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
+		float32_vector4_t color = {1, 1, 1, 1}; // Red, green, blue and alpha.
 		float shininess = 0;
 		int32_t texture = 0; // Handle, 0 for none.
 		std::array<int32_t, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
@@ -422,7 +422,7 @@ namespace blitzllvm::runtime {
 	// A triangle of a surface that has an edge that is long enough for the renderer to look at it (see clip_surface in scene/render/clipping.cpp).
 	struct long_triangle {
 		uint32_t first; // The index of its first corner.
-		vector3 center; // Where its corners are around, in the space of the surface.
+		float32_vector3_t center; // Where its corners are around, in the space of the surface.
 		float length; // The longest of its edges.
 	};
 
@@ -431,9 +431,9 @@ namespace blitzllvm::runtime {
 		// The flags that the commands which change vertices write (bound_valid, pending_change, pending_topology, dirty) are 32 bits wide, not bool:
 		// a loop of VertexCoords or VertexNormal stores them on every call, and on Zen 3 a byte store costs much more than a dword store there.
 		uint32_t bound_valid = false; // The box around the vertices below, which the renderer lets go of when the vertices change.
-		vector3 bound_min = {0, 0, 0};
-		vector3 bound_max = {0, 0, 0};
-		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a vector4).
+		float32_vector3_t bound_min = {0, 0, 0};
+		float32_vector3_t bound_max = {0, 0, 0};
+		// lightmap, painted and has_second fill the space up to paint, which is aligned to 16 (its colour is a float32_vector4_t).
 		int32_t lightmap = 0; // The texture of the lightmap of a face of a level, which BSPLighting puts on the first layer or takes off.
 		bool painted = false;
 		bool has_second = false; // The surface keeps a second set of texture coordinates of its own (second below).
@@ -490,7 +490,7 @@ namespace blitzllvm::runtime {
 
 		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger), and the
 		// .md2 model that posed it, if it is one.
-		std::array<vector3, 2> pose_box = {};
+		std::array<float32_vector3_t, 2> pose_box = {};
 		md2_state* pose_md2 = nullptr;
 
 		blend_shape_state* blend = nullptr; // The blend shapes of the surface and their weights, if it has any (scene/blend_shapes.hpp).
@@ -619,16 +619,16 @@ namespace blitzllvm::runtime {
 	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
 	struct light_data {
 		light_type type = light_type::DIRECTIONAL;
-		vector3 color = {1, 1, 1};
+		float32_vector3_t color = {1, 1, 1};
 		float range = 1000;
-		vector2 cone = {0, 90}; // Inner and outer angle of a spot light, in degrees.
+		float32_vector2_t cone = {0, 90}; // Inner and outer angle of a spot light, in degrees.
 	};
 
 	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
 	struct level_data {
-		vector3 ambient = {0, 0, 0}; // BSPAmbientLight, which is added to the light of the level.
+		float32_vector3_t ambient = {0, 0, 0}; // BSPAmbientLight, which is added to the light of the level.
 		int32_t lights = 0; // How many light entities of the map became point lights.
-		vector3 tint = {1, 1, 1}; // BSPLightmapColor, which the whole level is multiplied with.
+		float32_vector3_t tint = {1, 1, 1}; // BSPLightmapColor, which the whole level is multiplied with.
 	};
 
 	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
@@ -645,7 +645,7 @@ namespace blitzllvm::runtime {
 		float cam_near = 1;
 		float cam_far = 1000;
 		float cam_zoom = 1;
-		vector4 cam_color = {0, 0, 0, 1}; // CameraClsColor: red, green, blue and alpha between 0 and 1.
+		float32_vector4_t cam_color = {0, 0, 0, 1}; // CameraClsColor: red, green, blue and alpha between 0 and 1.
 		bool cam_clear_color = true;
 		bool cam_clear_depth = true;
 		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
@@ -666,27 +666,27 @@ namespace blitzllvm::runtime {
 		uint8_t cam_depth_test = 3; // SetCameraDepthTest: the comparison of the draws that set none, 0 never .. 7 always (3 less or equal, nearer or as near).
 		bool cam_depth_write = true; // SetCameraDepthWrite: whether the draws that set nothing write depth.
 		float cam_cls_depth = 1.0f; // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
-		matrix4x4 cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
-		matrix4x4 cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
-		std::array<vector4, 6> cam_clip_planes = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
+		float32_matrix4x4_t cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
+		float32_matrix4x4_t cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
+		std::array<float32_vector4_t, 6> cam_clip_planes = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
 		int32_t cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
 		uint8_t cam_stencil_value = 0;
 		int32_t fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
 		float fog_near = 1;
 		float fog_far = 1000;
-		vector3 fog_color = {0, 0, 0};
+		float32_vector3_t fog_color = {0, 0, 0};
 	};
 
 	// What only a sprite has.
 	struct sprite_data {
-		vector2 scale = {1, 1};
-		vector2 handle = {0, 0}; // Where the sprite is held, in half the size of it.
+		float32_vector2_t scale = {1, 1};
+		float32_vector2_t handle = {0, 0}; // Where the sprite is held, in half the size of it.
 		float angle = 0;
 	};
 
 	// How an entity looks: what only the types that are drawn have (is_drawn).
 	struct look_data {
-		vector4 color = {1, 1, 1, 1}; // Red, green, blue and alpha.
+		float32_vector4_t color = {1, 1, 1, 1}; // Red, green, blue and alpha.
 		int32_t texture = 0; // Handle, 0 for none.
 		std::array<int32_t, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
 		int32_t fx = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
@@ -708,7 +708,7 @@ namespace blitzllvm::runtime {
 			md2_state* md2; // MESH: null if it is not from an .md2 file, see models/md2.cpp
 		};
 
-		std::array<vector3, 2> cull_box = {}; // The corner (x, y, z) and the size (width, height, depth)
+		std::array<float32_vector3_t, 2> cull_box = {}; // The corner (x, y, z) and the size (width, height, depth)
 		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
 		stencil_setting stencil = {
 			{7 | stencil_unset, 7},
@@ -785,10 +785,10 @@ namespace blitzllvm::runtime {
 		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
 		// turn_matrix in scene/transforms.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
 		// EntityRoll read the angles back from it, like the original.
-		quaternion rotation = quaternion::identity();
-		vector3 position = {0, 0, 0};
+		float32_quaternion_t rotation = float32_quaternion_t::identity();
+		float32_vector3_t position = {0, 0, 0};
 		int32_t order = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		vector3 scale = {1, 1, 1};
+		float32_vector3_t scale = {1, 1, 1};
 		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
 		// that the arrays beside the entities are indexed by without working it out of the address.
 		int32_t self = 0;
@@ -800,7 +800,7 @@ namespace blitzllvm::runtime {
 		uint64_t light_channel = ~static_cast<uint64_t>(0);
 		// Of the ellipsoid that collides, and of the sphere that is picked. Here and not with the rest of the collisions, as picks read it for
 		// everything that moved, and it needs no line of its own beside what drawing reads anyway.
-		vector2 radius = {1, 1};
+		float32_vector2_t radius = {1, 1};
 
 		// What only some types have shares its place, so an entity is as big as the biggest of them and not as all of them together. Only
 		// read or write the member of the type that the entity has: start_type_data sets it up when the type is set.
@@ -824,17 +824,17 @@ namespace blitzllvm::runtime {
 		uint32_t pick_count = 0;
 
 		// Where it was at CaptureWorld, to draw it between there and where it is now. Whether it was captured is a flag in the first line.
-		vector4 capt_color = {1, 1, 1, 1};
-		quaternion capt_rot = quaternion::identity();
-		vector3 capt_pos = {0, 0, 0};
+		float32_vector4_t capt_color = {1, 1, 1, 1};
+		float32_quaternion_t capt_rot = float32_quaternion_t::identity();
+		float32_vector3_t capt_pos = {0, 0, 0};
 		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
-		vector3 capt_scl = {1, 1, 1};
+		float32_vector3_t capt_scl = {1, 1, 1};
 
 		// Collisions and picking, see collision/collision.cpp.
-		matrix4x4 old_matrix = {}; // Where it was, for what collides with it.
-		vector3 old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
+		float32_matrix4x4_t old_matrix = {}; // Where it was, for what collides with it.
+		float32_vector3_t old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
 		int32_t coll_type = 0; // 0 = does not collide
-		std::array<vector3, 2> box = {}; // The corner (x, y, z) and the size (width, height, depth)
+		std::array<float32_vector3_t, 2> box = {}; // The corner (x, y, z) and the size (width, height, depth)
 
 		entity()
 			: cam(nullptr) {}
@@ -1029,7 +1029,7 @@ namespace blitzllvm::runtime {
 	void set_entity_type(int32_t handle, entity_type type);
 	/** Gives an entity a copy of the text as its name. The text of model files ends at its NUL, but that of a program can hold some. */
 	void name_entity(entity& e, const char* text, size_t length);
-	matrix4x4 world_matrix(int32_t handle);
+	float32_matrix4x4_t world_matrix(int32_t handle);
 	/** The handles of the children of an entity, in the order they became its children. */
 	void children_of(int32_t handle, buffer<int32_t>& out);
 	/** Changes whenever the children of any entity change, so that what was found in them can be kept until then. */
@@ -1183,12 +1183,12 @@ namespace blitzllvm::runtime {
 	struct cull_record {
 		entity_state state; // Rotation, position and scale of the entity.
 		uint32_t epoch;
-		vector3 center;
+		float32_vector3_t center;
 		float radius;
 		uint32_t sprite; // 1 for a sprite, whose size also depends on how big the camera is.
 		// The lights that were picked for the entity with more than eight in the scene: they are the same as long as the sphere
 		// around the entity (in the world) and the lights stay as they are, so they are not picked again.
-		vector3 light_center;
+		float32_vector3_t light_center;
 		float light_radius;
 		uint32_t light_hash; // Of the lights they were picked from, 0 if none were.
 		uint64_t light_channel; // The light channels of the entity that they were picked for.
@@ -1204,7 +1204,7 @@ namespace blitzllvm::runtime {
 	bool mesh_draw_bounds(entity& e, float* lo, float* hi);
 	/** Makes where an entity is now the place that it moves from for collisions, like ResetEntity. */
 	void reset_movement(int32_t handle);
-	extern vector3 ambient_light;
+	extern float32_vector3_t ambient_light;
 	/** How far between CaptureWorld and now entities are drawn, 1 for where they are. Set by RenderWorld. */
 	extern float render_tween;
 	/** The program was built with the feature entity-overrides (`;#pragma modern`): what it set with EntityColor, EntityAlpha, EntityFX,
@@ -1216,7 +1216,7 @@ namespace blitzllvm::runtime {
 	extern bool rendering_world; // RenderWorld is drawing, which is the only time that the bodies of the physics simulation are shown between their steps (tween_alpha).
 	/** The alpha and color of an entity as RenderWorld draws them: between where they were at CaptureWorld and now. */
 	float tweened_alpha(entity const & e);
-	vector3 tweened_color(entity const & e);
+	float32_vector3_t tweened_color(entity const & e);
 
 	// For loading models (scene/animation.cpp), which builds entities and surfaces itself.
 	int32_t create_entity(entity_type type, int32_t parent);
@@ -1224,7 +1224,7 @@ namespace blitzllvm::runtime {
 	void recalculate_normals(surface* s);
 	/** The normals of UpdateNormals for vertices that are not in a surface (yet), which loader threads may call. */
 	void compute_normals(vertex_array& vertices, buffer<uint32_t> const & indices);
-	vector3 euler_from_matrix(matrix4x4 const & m);
+	float32_vector3_t euler_from_matrix(float32_matrix4x4_t const & m);
 	void destroy_animation(animation* a);
 	/** Tells UpdateWorld that an entity was given an animation or an .md2 model (scene/animation.cpp), so it is among those it moves on. */
 	void note_animated(int32_t handle);
@@ -1234,8 +1234,8 @@ namespace blitzllvm::runtime {
 	void destroy_md2(md2_state* s);
 	void destroy_pending_keys(anim_node* n);
 	/** The turn of euler angles as a rotation matrix (3x3, columns), and of such a matrix as a quaternion of w, x, y and z. */
-	matrix3x3 euler_to_rotation(vector3 euler);
-	quaternion rotation_to_quaternion(matrix3x3 const & rotation);
+	float32_matrix3x3_t euler_to_rotation(float32_vector3_t euler);
+	float32_quaternion_t rotation_to_quaternion(float32_matrix3x3_t const & rotation);
 	md2_state* clone_md2(md2_state const & s);
 
 	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics/pose.cpp). */
@@ -1375,5 +1375,5 @@ namespace blitzllvm::runtime {
 	 * planes are those of the camera, relative to the origin. If outside is not null, it is asked about every mesh that was
 	 * skipped (in debug programs), and has to say whether it can really not be seen.
 	 */
-	bool grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int32_t handle, entity& e, void* user), void* user, bool (*outside)(int32_t handle, entity& e, void* user));
+	bool grid_visit(const float32_vector4_t* planes, float32_vector3_t const & origin, float camera_growth, void (*visit)(int32_t handle, entity& e, void* user), void* user, bool (*outside)(int32_t handle, entity& e, void* user));
 } // namespace blitzllvm::runtime

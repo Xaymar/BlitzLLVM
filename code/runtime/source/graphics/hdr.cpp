@@ -34,10 +34,10 @@
 #endif
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx::hdr {
 	static constexpr float scrgb_white_nits = 80.0f; // 1.0 in scRGB.
@@ -376,7 +376,7 @@ namespace blitzllvm::runtime::gfx {
 #endif
 		float code = dither_code();
 		float step = ((code > 0.0f) && (bits >= 6) && (bits <= 12)) ? 1.0f / static_cast<float>((1u << bits) - 1u) : 0.0f;
-		vector4 push = {white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f}; // Values above the peak are cut.
+		float32_vector4_t push = {white / scrgb_white_nits, peak / scrgb_white_nits, step, (code > 0.0f) ? code - 1.0f : 0.0f}; // Values above the peak are cut.
 
 		if (hdr_test()) { // What the pass was given, next to the dump (tests that look for the noise say it when it is missing).
 			std::string info = std::string(test_path()) + ".info";
@@ -443,7 +443,7 @@ namespace blitzllvm::runtime::gfx {
 		fprintf(file, "HDR\n%u %u\n", scrgb.width, scrgb.height);
 		const uint16_t* halves = reinterpret_cast<const uint16_t*>(dump_mapped);
 		for (uint32_t i = 0; i < scrgb.width * scrgb.height; i++) {
-			vector3 rgb = {bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2])};
+			float32_vector3_t rgb = {bb_half_to_float(halves[i * 4 + 0]), bb_half_to_float(halves[i * 4 + 1]), bb_half_to_float(halves[i * 4 + 2])};
 			fwrite(rgb.data(), sizeof(float), 3, file);
 		}
 		fclose(file);

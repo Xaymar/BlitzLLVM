@@ -19,11 +19,11 @@
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
 
 namespace blitzllvm::runtime::gfx {
 	// A sprite that covers fewer pixels than this keeps the square: two big triangles fill the 8x8 or so pixel blocks that the GPU works
@@ -90,27 +90,27 @@ namespace blitzllvm::runtime::gfx {
 		return st;
 	}
 
-	vector3 current_origin; // The same place: everything is sent to the GPU relative to it, see render_pass.
+	float32_vector3_t current_origin; // The same place: everything is sent to the GPU relative to it, see render_pass.
 
-	std::array<vector4, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
-	vector2 current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
-	vector3 current_view; // Zoom, far plane and height divided by width of the camera, for planes.
+	std::array<float32_vector4_t, 6> current_planes; // The planes of what the camera sees, see mesh_collector.
+	float32_vector2_t current_pixels; // Pixels per unit at a depth of 1 (perspective) or at any depth (orthographic), and whether it is orthographic.
+	float32_vector3_t current_view; // Zoom, far plane and height divided by width of the camera, for planes.
 	float current_near = 0.1f; // The near plane of the camera.
-	matrix4x4 current_view_rotation; // The view without its translation, which turns what is relative to the camera into what the camera sees.
+	float32_matrix4x4_t current_view_rotation; // The view without its translation, which turns what is relative to the camera into what the camera sees.
 	bool current_clip_ok; // Whether triangles are cut to the view (perspective cameras only).
 
 	// Where an entity can be on the screen, as left, bottom, right and top between -1 and 1: the box around it as seen by
 	// the camera, made a little bigger. It is the whole screen when that can not be told (no box, or a corner near or behind
 	// the camera, or a camera that is scaled).
-	static void screen_bounds(blitzllvm::runtime::entity& e, matrix4x4 const & m, vector4& out) {
+	static void screen_bounds(blitzllvm::runtime::entity& e, float32_matrix4x4_t const & m, float32_vector4_t& out) {
 		out[0] = out[1] = -1.0f;
 		out[2] = out[3] = 1.0f;
-		vector3 lo;
-		vector3 hi;
+		float32_vector3_t lo;
+		float32_vector3_t hi;
 		if (plane_of(e) || !blitzllvm::runtime::mesh_draw_bounds(e, lo.data(), hi.data()) || (lo[0] > hi[0])) {
 			return;
 		}
-		std::array<vector3, 3> c = {
+		std::array<float32_vector3_t, 3> c = {
 			{{current_camera[0], current_camera[1], current_camera[2]}, {current_camera[4], current_camera[5], current_camera[6]}, {current_camera[8], current_camera[9], current_camera[10]}}
 		};
 		for (uint32_t k = 0; k < 3; k++) {
@@ -121,14 +121,14 @@ namespace blitzllvm::runtime::gfx {
 		}
 		// The box in the space of the camera is a box of its own around the one that is turned: its middle is the middle of
 		// the model's box moved there, and it reaches as far as the axes of the model do along each of the axes of the camera.
-		vector3 lc = {0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2])};
-		vector3 hl = {0.5f * (hi[0] - lo[0]), 0.5f * (hi[1] - lo[1]), 0.5f * (hi[2] - lo[2])};
-		vector3 rel;
+		float32_vector3_t lc = {0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2])};
+		float32_vector3_t hl = {0.5f * (hi[0] - lo[0]), 0.5f * (hi[1] - lo[1]), 0.5f * (hi[2] - lo[2])};
+		float32_vector3_t rel;
 		for (uint32_t row = 0; row < 3; row++) {
 			rel[row] = m[0 + row] * lc[0] + m[4 + row] * lc[1] + m[8 + row] * lc[2] + static_cast<float>(static_cast<double>(m[12 + row]) - static_cast<double>(current_origin[row]));
 		}
-		vector3 centre;
-		vector3 reach;
+		float32_vector3_t centre;
+		float32_vector3_t reach;
 		for (uint32_t j = 0; j < 3; j++) {
 			centre[j] = c[j][0] * rel[0] + c[j][1] * rel[1] + c[j][2] * rel[2];
 			reach[j] = 0;
@@ -159,7 +159,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// The part of a plane that the camera sees: a grid over the far end of the view that is let down onto the ground,
 	// and cut off where it is above the horizon. Returns nothing if the camera is below the plane.
-	static blitzllvm::runtime::surface* build_plane(blitzllvm::runtime::entity& e, matrix4x4 const & model) {
+	static blitzllvm::runtime::surface* build_plane(blitzllvm::runtime::entity& e, float32_matrix4x4_t const & model) {
 		if (!e.look.plane->draw) {
 			e.look.plane->draw = new blitzllvm::runtime::surface();
 		}
@@ -174,10 +174,10 @@ namespace blitzllvm::runtime::gfx {
 		s.painted = e.surfaces[0]->painted;
 		s.paint = e.surfaces[0]->paint;
 
-		matrix4x4 inverse = affine_inverse(model);
-		auto to_local = [&](float x, float y, float z, vector3& out) {
-			vector3 world;
-			vector3 p = {x, y, z};
+		float32_matrix4x4_t inverse = affine_inverse(model);
+		auto to_local = [&](float x, float y, float z, float32_vector3_t& out) {
+			float32_vector3_t world;
+			float32_vector3_t p = {x, y, z};
 			for (uint32_t r = 0; r < 3; r++) {
 				world[r] = current_camera[r] * p[0] + current_camera[4 + r] * p[1] + current_camera[8 + r] * p[2] + current_camera[12 + r];
 			}
@@ -185,8 +185,8 @@ namespace blitzllvm::runtime::gfx {
 				out[r] = inverse[r] * world[0] + inverse[4 + r] * world[1] + inverse[8 + r] * world[2] + inverse[12 + r];
 			}
 		};
-		vector3 eye;
-		std::array<vector3, 4> corner;
+		float32_vector3_t eye;
+		std::array<float32_vector3_t, 4> corner;
 		to_local(0, 0, 0, eye);
 		if (eye[1] <= 0) {
 			return nullptr;
@@ -201,7 +201,7 @@ namespace blitzllvm::runtime::gfx {
 
 		// The grid has no upper size, so its points are worked out when a square needs them instead of being kept in a table.
 		const int32_t divs = e.look.plane->divisions;
-		auto point = [&](int32_t x, int32_t y, vector3& out) {
+		auto point = [&](int32_t x, int32_t y, float32_vector3_t& out) {
 			float t = static_cast<float>(x) / static_cast<float>(divs);
 			float u = static_cast<float>(y) / static_cast<float>(divs);
 			for (uint32_t k = 0; k < 3; k++) {
@@ -212,18 +212,18 @@ namespace blitzllvm::runtime::gfx {
 		};
 		for (int32_t x = 0; x < divs; x++) {
 			for (int32_t y = 0; y < divs; y++) {
-				std::array<vector3, 4> grid;
+				std::array<float32_vector3_t, 4> grid;
 				point(x, y, grid[0]);
 				point(x + 1, y, grid[1]);
 				point(x + 1, y + 1, grid[2]);
 				point(x, y + 1, grid[3]);
-				std::array<vector3, 5> out;
+				std::array<float32_vector3_t, 5> out;
 				uint32_t count = 0;
 				for (uint32_t k = 0; k < 4; k++) {
-					const vector3& vert = grid[k];
-					const vector3& previous = grid[(k + 3) & 3];
+					const float32_vector3_t& vert = grid[k];
+					const float32_vector3_t& previous = grid[(k + 3) & 3];
 					// Where the edge to the previous corner crosses the ground.
-					auto cross_ground = [&](vector3& result) {
+					auto cross_ground = [&](float32_vector3_t& result) {
 						float t = previous[1] / (previous[1] - vert[1]);
 						for (uint32_t a = 0; a < 3; a++) {
 							result[a] = (vert[a] - previous[a]) * t + previous[a];
@@ -275,7 +275,7 @@ namespace blitzllvm::runtime::gfx {
 		return s.indices.size ? &s : nullptr;
 	}
 
-	static void normalize3(vector3& v) {
+	static void normalize3(float32_vector3_t& v) {
 		float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (len > 1e-9f) {
 			v[0] /= len;
@@ -294,20 +294,20 @@ namespace blitzllvm::runtime::gfx {
 		if (!e) {
 			return;
 		}
-		matrix4x4 m = blitzllvm::runtime::world_matrix(item.handle);
+		float32_matrix4x4_t m = blitzllvm::runtime::world_matrix(item.handle);
 		bool fullbright = (e->look.fx & 1) != 0;
 		bool two_sided = (e->look.fx & 16) != 0;
 
 		float sprite_pixels = 0.0f;
 		if (e->type == blitzllvm::runtime::entity_type::SPRITE) {
 			// Sprites are a square of 2 by 2 that is turned by what the mode says, rolled and then scaled.
-			std::array<vector3, 3> cm = {
+			std::array<float32_vector3_t, 3> cm = {
 				{{current_camera[0], current_camera[1], current_camera[2]}, {current_camera[4], current_camera[5], current_camera[6]}, {current_camera[8], current_camera[9], current_camera[10]}}
 			};
-			std::array<vector3, 3> em = {
+			std::array<float32_vector3_t, 3> em = {
 				{{m[0], m[1], m[2]}, {m[4], m[5], m[6]}, {m[8], m[9], m[10]}}
 			};
-			std::array<vector3, 3> t;
+			std::array<float32_vector3_t, 3> t;
 			memcpy(t.data(), em.data(), sizeof(t));
 			if (e->drawn.sprite_mode == blitzllvm::runtime::sprite_facing) {
 				// Faces the camera from any side.
@@ -346,7 +346,7 @@ namespace blitzllvm::runtime::gfx {
 					yaw_z = 1;
 				}
 				// The matrix of that yaw, with its columns in the order of the entity.
-				std::array<vector3, 3> r = {
+				std::array<float32_vector3_t, 3> r = {
 					{{yaw_z, 0, -yaw_x}, {0, 1, 0}, {yaw_x, 0, yaw_z}}
 				};
 				for (uint32_t col = 0; col < 3; col++) {
@@ -358,12 +358,12 @@ namespace blitzllvm::runtime::gfx {
 			float angle = e->look.sprite.angle * 3.14159265358979f / 180.0f;
 			float ca = cosf(angle);
 			float sa = sinf(angle);
-			vector3 position = {m[12], m[13], m[14]};
+			float32_vector3_t position = {m[12], m[13], m[14]};
 			{
 				// How many pixels the square covers: the lengths of its sides in the world, as big as they look from the depth it is at.
 				float depth = 1.0f;
 				if (current_pixels[1] == 0.0f) {
-					vector3 forward = {current_camera[8], current_camera[9], current_camera[10]};
+					float32_vector3_t forward = {current_camera[8], current_camera[9], current_camera[10]};
 					float length = sqrtf(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
 					depth = length > 0 ? ((position[0] - current_camera[12]) * forward[0] + (position[1] - current_camera[13]) * forward[1] + (position[2] - current_camera[14]) * forward[2]) / length : 0.0f;
 				}
@@ -402,16 +402,16 @@ namespace blitzllvm::runtime::gfx {
 
 		// The eight lights that reach this entity: from the sphere around its box (planes and terrain have none).
 		{
-			vector3 lo;
-			vector3 hi;
-			vector3 center = {};
+			float32_vector3_t lo;
+			float32_vector3_t hi;
+			float32_vector3_t center = {};
 			float radius = 0;
 			// The exact box (which poses a skinned mesh on the CPU), so the same lights are picked as from its vertices; only looked at when
 			// there are more lights than reach an entity.
 			bool have_sphere = (current_light_count > draw_lights) && !fullbright && !plane_of(*e) && !terrain_of(*e) && blitzllvm::runtime::mesh_bounds(*e, lo.data(), hi.data()) && (lo[0] <= hi[0]);
 			if (have_sphere) {
 				uint64_t channel = e->light_channel;
-				vector3 world;
+				float32_vector3_t world;
 				for (uint32_t row = 0; row < 3; row++) {
 					world[row] = m[12 + row];
 					for (uint32_t axis = 0; axis < 3; axis++) {
@@ -430,7 +430,7 @@ namespace blitzllvm::runtime::gfx {
 					memcpy(push.lights.data(), record.light_places.data(), sizeof(push.lights));
 					static const bool check = bb_env_bool("BLITZLLVM_DEBUG_CHECK_LIGHTS", false);
 					if (check) {
-						vector4 again;
+						float32_vector4_t again;
 						choose_lights(again.data(), true, center, radius, channel);
 						if (memcmp(again.data(), push.lights.data(), sizeof(again))) {
 							fail("The lights that were kept for an entity are not the lights of its sphere.");
@@ -460,7 +460,7 @@ namespace blitzllvm::runtime::gfx {
 			surfaces = plane.data();
 			count = 1;
 		}
-		vector4 screen = {-1, -1, 1, 1};
+		float32_vector4_t screen = {-1, -1, 1, 1};
 		if (pass == 1 && blended_bounds_wanted) {
 			screen_bounds(*e, m, screen);
 		}
@@ -527,7 +527,7 @@ namespace blitzllvm::runtime::gfx {
 				continue;
 			}
 
-			vector3 tween_color = blitzllvm::runtime::tweened_color(*e);
+			float32_vector3_t tween_color = blitzllvm::runtime::tweened_color(*e);
 			push.material[0] = tween_color[0] * paint.color[0];
 			push.material[1] = tween_color[1] * paint.color[1];
 			push.material[2] = tween_color[2] * paint.color[2];

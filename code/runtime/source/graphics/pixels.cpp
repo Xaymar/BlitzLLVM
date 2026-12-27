@@ -91,7 +91,7 @@ namespace blitzllvm::runtime::gfx {
 
 	static uint64_t raw_to_canonical(blitzllvm::runtime::rhi::format format, const uint8_t* p) {
 		if (is_ex_format(format)) {
-			vector4 f;
+			float32_vector4_t f;
 			texel_to_float4(format, p, f);
 			return make_canonical(float_to_unorm16(f[3]), float_to_unorm16(f[0]), float_to_unorm16(f[1]), float_to_unorm16(f[2]));
 		}
@@ -110,7 +110,7 @@ namespace blitzllvm::runtime::gfx {
 
 	static void canonical_to_raw(blitzllvm::runtime::rhi::format format, uint8_t* p, uint64_t c) {
 		if (is_ex_format(format)) {
-			const vector4 f = {static_cast<float>((c >> 32) & 0xFFFF) / 65535.0f, static_cast<float>((c >> 16) & 0xFFFF) / 65535.0f, static_cast<float>(c & 0xFFFF) / 65535.0f, static_cast<float>((c >> 48) & 0xFFFF) / 65535.0f};
+			const float32_vector4_t f = {static_cast<float>((c >> 32) & 0xFFFF) / 65535.0f, static_cast<float>((c >> 16) & 0xFFFF) / 65535.0f, static_cast<float>(c & 0xFFFF) / 65535.0f, static_cast<float>((c >> 48) & 0xFFFF) / 65535.0f};
 			float4_to_texel(format, f, p);
 		} else if (format == blitzllvm::runtime::rhi::format::a2bgr10) {
 			uint32_t v = narrow(c, 32, 1023) | (narrow(c, 16, 1023) << 10) | (narrow(c, 0, 1023) << 20) | (narrow(c, 48, 3) << 30);
@@ -478,7 +478,7 @@ extern "C" {
 		}
 		if (is_ex_format(format) && is_float_format(format)) {
 			// The floats of CreateTexture with a format as they are, not limited to 0 to 1 (a float beyond the range of half floats is infinity).
-			blitzllvm::types::vector4 f;
+			blitzllvm::types::float32_vector4_t f;
 			texel_to_float4(format, raw, f);
 			for (uint32_t c = 0; c < 4; c++) {
 				halves[c] = bb_float_to_half(f[c]);
@@ -498,7 +498,7 @@ extern "C" {
 			return;
 		}
 		if (is_ex_format(format) && is_float_format(format)) {
-			const blitzllvm::types::vector4 f = {bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3])};
+			const blitzllvm::types::float32_vector4_t f = {bb_half_to_float(halves[0]), bb_half_to_float(halves[1]), bb_half_to_float(halves[2]), bb_half_to_float(halves[3])};
 			float4_to_texel(format, f, raw);
 			return;
 		}

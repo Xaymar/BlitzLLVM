@@ -48,8 +48,8 @@ namespace blitzllvm::runtime::scene::grid {
 
 	struct cell {
 		// The box around the centers of the meshes in it.
-		vector3 lo;
-		vector3 hi;
+		float32_vector3_t lo;
+		float32_vector3_t hi;
 		float radius; // The largest sphere of a mesh in it.
 		float sprite_radius; // The same for sprites, which grow with the camera.
 		uint32_t live; // How many entries count.
@@ -181,15 +181,15 @@ namespace blitzllvm::runtime::scene::grid {
 	}
 
 	// Whether the plane test cannot rule a sphere out: the same as the one the renderer makes for each mesh, but for a box around many.
-	static bool box_may_be_seen(const cell& c, vector3 const & origin, const vector4* planes, float inflate) {
-		vector3 middle;
-		vector3 half;
+	static bool box_may_be_seen(const cell& c, float32_vector3_t const & origin, const float32_vector4_t* planes, float inflate) {
+		float32_vector3_t middle;
+		float32_vector3_t half;
 		for (uint32_t k = 0; k < 3; k++) {
 			middle[k] = static_cast<float>(0.5 * (static_cast<double>(c.lo[k]) + static_cast<double>(c.hi[k])) - static_cast<double>(origin[k]));
 			half[k] = 0.5f * (c.hi[k] - c.lo[k]);
 		}
 		for (int32_t plane = 0; plane < 6; plane++) {
-			vector4 const & p = planes[plane];
+			float32_vector4_t const & p = planes[plane];
 			float reach = fabsf(p[0]) * half[0] + fabsf(p[1]) * half[1] + fabsf(p[2]) * half[2];
 			if (p[0] * middle[0] + p[1] * middle[1] + p[2] * middle[2] + p[3] < -(inflate + reach + 0.01f)) {
 				return false;
@@ -302,7 +302,7 @@ static void promote_loose() {
 	}
 }
 
-bool blitzllvm::runtime::grid_visit(const vector4* planes, vector3 const & origin, float camera_growth, void (*visit)(int32_t, entity&, void*), void* user, bool (*outside)(int32_t, entity&, void*)) {
+bool blitzllvm::runtime::grid_visit(const float32_vector4_t* planes, float32_vector3_t const & origin, float camera_growth, void (*visit)(int32_t, entity&, void*), void* user, bool (*outside)(int32_t, entity&, void*)) {
 	if (!planes || (mesh_count < min_meshes) || suppressed) {
 		if (!suppressed) {
 			deactivate();

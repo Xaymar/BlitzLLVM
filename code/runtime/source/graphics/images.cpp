@@ -22,10 +22,10 @@
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;
-using blitzllvm::types::matrix4x4;
-using blitzllvm::types::vector2;
-using blitzllvm::types::vector3;
-using blitzllvm::types::vector4;
+using blitzllvm::types::float32_matrix4x4_t;
+using blitzllvm::types::float32_vector2_t;
+using blitzllvm::types::float32_vector3_t;
+using blitzllvm::types::float32_vector4_t;
 
 namespace blitzllvm::runtime::gfx {
 
@@ -131,7 +131,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, vector4& rgba) {
+	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float32_vector4_t& rgba) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
@@ -154,7 +154,7 @@ namespace blitzllvm::runtime::gfx {
 		}
 	}
 
-	void float4_to_texel(blitzllvm::runtime::rhi::format format, const vector4& rgba, uint8_t* texel) {
+	void float4_to_texel(blitzllvm::runtime::rhi::format format, const float32_vector4_t& rgba, uint8_t* texel) {
 		int32_t channels;
 		int32_t kind;
 		ex_layout(format, channels, kind);
@@ -179,7 +179,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// A pixel of the formats of CreateTexture with a format as RGBA8 and back, for the pixel commands that work with 8 bits per channel.
 	static void ex_to_rgba8(blitzllvm::runtime::rhi::format format, const uint8_t* texel, uint8_t* rgba) {
-		vector4 f;
+		float32_vector4_t f;
 		texel_to_float4(format, texel, f);
 		for (uint32_t c = 0; c < 4; c++) {
 			float v = (f[c] > 0.0f) ? ((f[c] < 1.0f) ? f[c] : 1.0f) : 0.0f;
@@ -188,7 +188,7 @@ namespace blitzllvm::runtime::gfx {
 	}
 
 	static void rgba8_to_ex(blitzllvm::runtime::rhi::format format, const uint8_t* rgba, uint8_t* texel) {
-		const vector4 f = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
+		const float32_vector4_t f = {static_cast<float>(rgba[0]) * (1.0f / 255.0f), static_cast<float>(rgba[1]) * (1.0f / 255.0f), static_cast<float>(rgba[2]) * (1.0f / 255.0f), static_cast<float>(rgba[3]) * (1.0f / 255.0f)};
 		float4_to_texel(format, f, texel);
 	}
 
@@ -696,7 +696,7 @@ namespace blitzllvm::runtime::gfx {
 		float x1 = x0 + static_cast<float>(rw) * stretch_x;
 		float y1 = y0 + static_cast<float>(rh) * stretch_y;
 
-		vector4 mask = {0, 0, 0, 0};
+		float32_vector4_t mask = {0, 0, 0, 0};
 		if (masked && e->masked) {
 			mask[0] = static_cast<float>(e->mask[0]) / 255.0f;
 			mask[1] = static_cast<float>(e->mask[1]) / 255.0f;
@@ -724,7 +724,7 @@ namespace blitzllvm::runtime::gfx {
 		float y1 = static_cast<float>(y + h);
 		float u1 = static_cast<float>(e->frame_size.x) / static_cast<float>(e->sheet_size.x);
 		float v1 = static_cast<float>(e->frame_size.y) / static_cast<float>(e->sheet_size.y);
-		vector4 mask = {0, 0, 0, 0};
+		float32_vector4_t mask = {0, 0, 0, 0};
 		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, 6, handle, mask.data());
 		v[0] = {x0, y0, 0, 0, 255, 255, 255, 255};
 		v[1] = {x1, y0, u1, 0, 255, 255, 255, 255};
@@ -1507,8 +1507,8 @@ extern "C" {
 		// Where the corners of a frame go.
 		float ox = static_cast<float>(e->handle.x);
 		float oy = static_cast<float>(e->handle.y);
-		vector4 cx = {-ox, static_cast<float>(e->frame_size.x) - ox, static_cast<float>(e->frame_size.x) - ox, -ox};
-		vector4 cy = {-oy, -oy, static_cast<float>(e->frame_size.y) - oy, static_cast<float>(e->frame_size.y) - oy};
+		float32_vector4_t cx = {-ox, static_cast<float>(e->frame_size.x) - ox, static_cast<float>(e->frame_size.x) - ox, -ox};
+		float32_vector4_t cy = {-oy, -oy, static_cast<float>(e->frame_size.y) - oy, static_cast<float>(e->frame_size.y) - oy};
 		float minx = 1e30f;
 		float miny = 1e30f;
 		float maxx = -1e30f;

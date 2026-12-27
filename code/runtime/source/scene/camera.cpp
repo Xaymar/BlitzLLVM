@@ -23,8 +23,8 @@
 using namespace blitzllvm::runtime;
 using namespace blitzllvm::runtime::scene;
 using namespace blitzllvm::runtime::gfx;
+using blitzllvm::types::float32_matrix4x4_t;
 using blitzllvm::types::int32_rect_t;
-using blitzllvm::types::matrix4x4;
 
 extern "C" {
 
@@ -164,7 +164,7 @@ extern "C" {
 	// far plane. A BlitzLLVM extension.
 	void bb_set_camera_projection_matrix(int32_t camera, const float* matrix) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraProjectionMatrix");
-		cam->cam->cam_projection_matrix = blitzllvm::types::matrix4x4::from(matrix);
+		cam->cam->cam_projection_matrix = blitzllvm::types::float32_matrix4x4_t::from(matrix);
 		cam->cam->cam_custom_projection = true;
 	}
 
@@ -184,7 +184,7 @@ extern "C" {
 			viewport.w = (w > 0) ? w : 1;
 			viewport.h = (h > 0) ? h : 1;
 		}
-		matrix4x4 p;
+		float32_matrix4x4_t p;
 		projection(p, *cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h)); // Mode 0 draws nothing, but still has the perspective matrix of mode 1.
 
 		// The renderer's matrix has Y down and the depth reversed, which is undone the same way it was done.
@@ -205,7 +205,7 @@ extern "C" {
 	// where its entity is. A BlitzLLVM extension.
 	void bb_set_camera_view_matrix(int32_t camera, const float* matrix) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "SetCameraViewMatrix");
-		cam->cam->cam_view_matrix = blitzllvm::types::matrix4x4::identity();
+		cam->cam->cam_view_matrix = blitzllvm::types::float32_matrix4x4_t::identity();
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t r = 0; r < 3; r++) {
 				cam->cam->cam_view_matrix[c * 4 + r] = matrix[c * 3 + r];
@@ -217,8 +217,8 @@ extern "C" {
 	// GetCameraViewMatrix(camera): the matrix of SetCameraViewMatrix, or the one that the camera entity has (the inverse of where it is).
 	void bb_get_camera_view_matrix(float* out, int32_t camera) {
 		blitzllvm::runtime::entity* cam = need_camera(camera, "GetCameraViewMatrix");
-		matrix4x4 world;
-		matrix4x4 view;
+		float32_matrix4x4_t world;
+		float32_matrix4x4_t view;
 		camera_view(camera, *cam, world, view);
 		for (uint32_t c = 0; c < 4; c++) {
 			for (uint32_t r = 0; r < 3; r++) {

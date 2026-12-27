@@ -205,7 +205,7 @@ namespace blitzllvm::runtime::models {
 		};
 
 		struct material_info {
-			vector4 color = {1, 1, 1, 1};
+			float32_vector4_t color = {1, 1, 1, 1};
 			float specular = 0; // The strongest part of Ks.
 			float exponent = 0; // Ns
 			int32_t illum = 2;
@@ -243,12 +243,12 @@ namespace blitzllvm::runtime::models {
 				if (same_word(option, "-clamp")) {
 					out.clamp = same_word(line.word(), "on");
 				} else if (same_word(option, "-o")) {
-					vector3 v = {0, 0, 0};
+					float32_vector3_t v = {0, 0, 0};
 					numbers(3, v.data());
 					out.offset[0] = v[0];
 					out.offset[1] = v[1];
 				} else if (same_word(option, "-s")) {
-					vector3 v = {1, 1, 1};
+					float32_vector3_t v = {1, 1, 1};
 					numbers(3, v.data());
 					out.scale[0] = v[0];
 					out.scale[1] = v[1];
@@ -399,7 +399,7 @@ namespace blitzllvm::runtime::models {
 			std::vector<int32_t> made_normal; // For each vertex: -1 if the file has its normal, else its entry in normals.
 			std::unordered_map<vertex_key, uint32_t, vertex_key_hash> lookup;
 			std::unordered_map<smooth_key, uint32_t, smooth_key_hash> smooth_lookup;
-			std::vector<vector3> normals; // The normals that are made, added up from the faces.
+			std::vector<float32_vector3_t> normals; // The normals that are made, added up from the faces.
 			// For each material.
 			std::vector<std::vector<uint32_t>> triangles;
 			std::vector<std::vector<uint32_t>> lines;
@@ -410,11 +410,11 @@ namespace blitzllvm::runtime::models {
 			model& m;
 			std::string folder; // The folder of the model, where the .mtl files are.
 
-			std::vector<vector3> positions;
-			std::vector<vector4> colors;
+			std::vector<float32_vector3_t> positions;
+			std::vector<float32_vector4_t> colors;
 			bool colored = false;
-			std::vector<vector2> uvs;
-			std::vector<vector3> file_normals;
+			std::vector<float32_vector2_t> uvs;
+			std::vector<float32_vector3_t> file_normals;
 			std::vector<std::string> material_names; // Each used one, in the order they first come.
 			std::unordered_map<std::string, uint32_t> material_numbers;
 			std::unordered_map<std::string, material_info> materials;
@@ -504,17 +504,17 @@ namespace blitzllvm::runtime::models {
 					return it->second;
 				}
 				vertex_info v;
-				vector3 pos = positions[static_cast<size_t>(c.pos)];
+				float32_vector3_t pos = positions[static_cast<size_t>(c.pos)];
 				v.pos = {-pos[0], pos[1], pos[2]};
 				if (c.normal >= 0) {
-					vector3 n = file_normals[static_cast<size_t>(c.normal)];
+					float32_vector3_t n = file_normals[static_cast<size_t>(c.normal)];
 					v.normal = {-n[0], n[1], n[2]};
 				}
 				if (colored) {
 					v.color = colors[static_cast<size_t>(c.pos)];
 				}
 				if (c.uv >= 0) {
-					vector2 uv = uvs[static_cast<size_t>(c.uv)];
+					float32_vector2_t uv = uvs[static_cast<size_t>(c.uv)];
 					v.uv = {uv[0], 1 - uv[1]};
 					v.uv2 = v.uv;
 				}
@@ -552,10 +552,10 @@ namespace blitzllvm::runtime::models {
 					return;
 				}
 				// The normal of the face by Newell's method, and the two axes of the plane it is most in.
-				vector3 n = {0, 0, 0};
+				float32_vector3_t n = {0, 0, 0};
 				for (size_t i = 0; i < count; i++) {
-					const vector3& a = positions[static_cast<size_t>(corners[i].pos)];
-					const vector3& b = positions[static_cast<size_t>(corners[(i + 1) % count].pos)];
+					const float32_vector3_t& a = positions[static_cast<size_t>(corners[i].pos)];
+					const float32_vector3_t& b = positions[static_cast<size_t>(corners[(i + 1) % count].pos)];
 					n[0] += (a[1] - b[1]) * (a[2] + b[2]);
 					n[1] += (a[2] - b[2]) * (a[0] + b[0]);
 					n[2] += (a[0] - b[0]) * (a[1] + b[1]);
@@ -570,7 +570,7 @@ namespace blitzllvm::runtime::models {
 				uint32_t ay = (drop + 2) % 3;
 				float sign = n[drop] < 0 ? -1.0f : 1.0f; // So that the face goes around counter-clockwise in the plane.
 				auto at = [&](size_t i, float& x, float& y) {
-					const vector3& p = positions[static_cast<size_t>(corners[i].pos)];
+					const float32_vector3_t& p = positions[static_cast<size_t>(corners[i].pos)];
 					x = p[ax];
 					y = p[ay] * sign;
 				};
@@ -660,10 +660,10 @@ namespace blitzllvm::runtime::models {
 					uint32_t vb = vertex_of(p, b, smoothing);
 					uint32_t vc = vertex_of(p, c, smoothing);
 					// The normal of the face (as large as it is), for the corners whose normals are made here.
-					const vector3& pa = positions[static_cast<size_t>(a.pos)];
-					const vector3& pb = positions[static_cast<size_t>(b.pos)];
-					const vector3& pc = positions[static_cast<size_t>(c.pos)];
-					vector3 f = cross(pb - pa, pc - pa);
+					const float32_vector3_t& pa = positions[static_cast<size_t>(a.pos)];
+					const float32_vector3_t& pb = positions[static_cast<size_t>(b.pos)];
+					const float32_vector3_t& pc = positions[static_cast<size_t>(c.pos)];
+					float32_vector3_t f = cross(pb - pa, pc - pa);
 					for (uint32_t v : {va, vb, vc}) {
 						int32_t made = p.made_normal[v];
 						if (made >= 0) {
@@ -756,7 +756,7 @@ namespace blitzllvm::runtime::models {
 						continue;
 					}
 					if (command == "v") {
-						vector3 p = {0, 0, 0};
+						float32_vector3_t p = {0, 0, 0};
 						std::array<float, 4> v;
 						uint32_t got = 0;
 						while ((got < 4) && line.number(v[got])) {
@@ -767,7 +767,7 @@ namespace blitzllvm::runtime::models {
 						}
 						p = {v[0], v[1], v[2]};
 						positions.push_back(p);
-						vector4 c = {1, 1, 1, 1};
+						float32_vector4_t c = {1, 1, 1, 1};
 						if (got == 4) {
 							// A color has three numbers after the position; a fourth number alone is the weight of a rational curve.
 							float g;
@@ -779,12 +779,12 @@ namespace blitzllvm::runtime::models {
 						}
 						colors.push_back(c);
 					} else if (command == "vt") {
-						vector2 uv = {0, 0};
+						float32_vector2_t uv = {0, 0};
 						line.number(uv[0]);
 						line.number(uv[1]);
 						uvs.push_back(uv);
 					} else if (command == "vn") {
-						vector3 n = {0, 0, 0};
+						float32_vector3_t n = {0, 0, 0};
 						line.number(n[0]);
 						line.number(n[1]);
 						line.number(n[2]);
@@ -910,7 +910,7 @@ namespace blitzllvm::runtime::models {
 						if (made < 0) {
 							continue;
 						}
-						vector3 n = p->normals[static_cast<size_t>(made)];
+						float32_vector3_t n = p->normals[static_cast<size_t>(made)];
 						float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
 						if (len > 1e-20f) {
 							p->vertices[v].normal = {-n[0] / len, n[1] / len, n[2] / len};

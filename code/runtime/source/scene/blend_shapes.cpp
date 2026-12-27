@@ -98,8 +98,8 @@ namespace blitzllvm::runtime {
 		// skin are not its rest, which is the bind pose.
 		uint32_t slot = static_cast<uint32_t>(b.vertex.size());
 		vertex3d const & v = s.vertices[vertex];
-		vector3 position;
-		vector3 normal;
+		float32_vector3_t position;
+		float32_vector3_t normal;
 		if (shape_blending::rest_from_skin(s)) {
 			position = s.skin->bind_position[vertex];
 			normal = s.skin->bind_normal[vertex];
@@ -133,7 +133,7 @@ namespace blitzllvm::runtime {
 	namespace shape_blending {
 		// Where the vertices of the slots are with the weights as they are now. moved says which slots a shape moved at all: the others are
 		// given back exactly as they were at rest.
-		static void mix(blend_shape_state const & st, std::vector<vector3>& position, std::vector<vector3>& normal, std::vector<uint8_t>& moved) {
+		static void mix(blend_shape_state const & st, std::vector<float32_vector3_t>& position, std::vector<float32_vector3_t>& normal, std::vector<uint8_t>& moved) {
 			blend_shapes const & b = *st.shapes;
 			position = b.rest_position;
 			normal = b.rest_normal;
@@ -153,7 +153,7 @@ namespace blitzllvm::runtime {
 			}
 			for (size_t slot = 0; slot < moved.size(); slot++) {
 				if (moved[slot]) {
-					vector3& n = normal[slot];
+					float32_vector3_t& n = normal[slot];
 					float len = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
 					if (len > 1e-20f) {
 						n = n * (1.0f / len);
@@ -169,8 +169,8 @@ namespace blitzllvm::runtime {
 			return; // Called by apply_pose right after it made posed_position, before it sets posed.
 		}
 		blend_shapes const & b = *s.blend->shapes;
-		std::vector<vector3> position;
-		std::vector<vector3> normal;
+		std::vector<float32_vector3_t> position;
+		std::vector<float32_vector3_t> normal;
 		std::vector<uint8_t> moved;
 		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
@@ -206,8 +206,8 @@ namespace blitzllvm::runtime {
 			return;
 		}
 		blend_shapes const & b = *s.blend->shapes;
-		std::vector<vector3> position;
-		std::vector<vector3> normal;
+		std::vector<float32_vector3_t> position;
+		std::vector<float32_vector3_t> normal;
 		std::vector<uint8_t> moved;
 		shape_blending::mix(*s.blend, position, normal, moved);
 		for (size_t slot = 0; slot < b.vertex.size(); slot++) {
@@ -289,13 +289,13 @@ namespace blitzllvm::runtime::shape_blending {
 		size_t index = static_cast<size_t>(at - t.slot.begin());
 		if ((at == t.slot.end()) || (*at != slot)) {
 			t.slot.insert(at, slot);
-			t.position.insert(t.position.begin() + static_cast<ptrdiff_t>(index), vector3{0, 0, 0});
-			t.normal.insert(t.normal.begin() + static_cast<ptrdiff_t>(index), vector3{0, 0, 0});
+			t.position.insert(t.position.begin() + static_cast<ptrdiff_t>(index), float32_vector3_t{0, 0, 0});
+			t.normal.insert(t.normal.begin() + static_cast<ptrdiff_t>(index), float32_vector3_t{0, 0, 0});
 		}
 		return index;
 	}
 
-	static void set_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, vector3 value, bool normal, const char* what) {
+	static void set_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, float32_vector3_t value, bool normal, const char* what) {
 		surface* s = need_surface(handle, what);
 		if ((vertex < 0) || (static_cast<uint32_t>(vertex) >= s->vertices.size)) {
 			bb_runtime_error("Vertex index out of range.");

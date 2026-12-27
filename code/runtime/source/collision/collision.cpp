@@ -61,8 +61,8 @@ namespace blitzllvm::runtime::collision {
 
 	struct contact {
 		int32_t entity;
-		vector3 point = {};
-		vector3 normal = {};
+		float32_vector3_t point = {};
+		float32_vector3_t normal = {};
 		float time;
 		int32_t surface;
 		int32_t triangle;
@@ -113,7 +113,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// The radii that the original uses: the one for the width is also the one for the depth.
-	vector3 radii_of(entity const & e) {
+	float32_vector3_t radii_of(entity const & e) {
 		return {e.radius[0], e.radius[1] > 0 ? e.radius[1] : e.radius[0], e.radius[0]};
 	}
 
@@ -170,11 +170,11 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Sets where an entity is in the world, without changing anything else.
-	void put_in_world(int32_t handle, entity& e, vector3 world) {
+	void put_in_world(int32_t handle, entity& e, float32_vector3_t world) {
 		entity_moved(handle);
 		if (e.parent) {
-			matrix4x4 m = world_matrix(e.parent);
-			vector3 local = transform_point(affine_inverse(m), world);
+			float32_matrix4x4_t m = world_matrix(e.parent);
+			float32_vector3_t local = transform_point(affine_inverse(m), world);
 			e.position[0] = local.x;
 			e.position[1] = local.y;
 			e.position[2] = local.z;
@@ -199,7 +199,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// Tests one entity that is collided with.
-	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, matrix4x4 const & tform, int32_t method, int32_t handle) {
+	bool hit_entity(hit_info& c, line3 const & line, float radius, entity& e, float32_matrix4x4_t const & tform, int32_t method, int32_t handle) {
 		switch (method) {
 		case 1:
 			if (hit_sphere(c, line, radius, {tform[12], tform[13], tform[14]}, e.radius[0])) {
@@ -213,12 +213,12 @@ namespace blitzllvm::runtime::collision {
 			box3 area;
 			area.add(line.o);
 			area.add(line.o + line.d);
-			area.lo = area.lo - vector3{radius, radius, radius};
-			area.hi = area.hi + vector3{radius, radius, radius};
+			area.lo = area.lo - float32_vector3_t{radius, radius, radius};
+			area.hi = area.hi + float32_vector3_t{radius, radius, radius};
 			// Most objects are nowhere near, so they are skipped from the box around them before looking at triangles.
 			if (!terrain_of(e)) {
-				vector3 lo;
-				vector3 hi;
+				float32_vector3_t lo;
+				float32_vector3_t hi;
 				if (!mesh_bounds(e, lo.data(), hi.data())) {
 					return false;
 				}
@@ -260,9 +260,9 @@ namespace blitzllvm::runtime::collision {
 		}
 		default: {
 			// The box is in the space of the entity, with its axes one long so that the box is not stretched.
-			matrix4x4 m = tform;
+			float32_matrix4x4_t m = tform;
 			for (uint32_t axis = 0; axis < 3; axis++) {
-				vector3 col = {m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2]};
+				float32_vector3_t col = {m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2]};
 				float len = length(col);
 				if (len > 1e-12f) {
 					m[axis * 4] /= len;
@@ -270,16 +270,16 @@ namespace blitzllvm::runtime::collision {
 					m[axis * 4 + 2] /= len;
 				}
 			}
-			vector3 position = {m[12], m[13], m[14]};
-			auto inverse_rotate = [&](vector3 p) {
-				return vector3{m[0] * p.x + m[1] * p.y + m[2] * p.z, m[4] * p.x + m[5] * p.y + m[6] * p.z, m[8] * p.x + m[9] * p.y + m[10] * p.z};
+			float32_vector3_t position = {m[12], m[13], m[14]};
+			auto inverse_rotate = [&](float32_vector3_t p) {
+				return float32_vector3_t{m[0] * p.x + m[1] * p.y + m[2] * p.z, m[4] * p.x + m[5] * p.y + m[6] * p.z, m[8] * p.x + m[9] * p.y + m[10] * p.z};
 			};
-			auto rotate = [&](vector3 p) {
-				return vector3{m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z};
+			auto rotate = [&](float32_vector3_t p) {
+				return float32_vector3_t{m[0] * p.x + m[4] * p.y + m[8] * p.z, m[1] * p.x + m[5] * p.y + m[9] * p.z, m[2] * p.x + m[6] * p.y + m[10] * p.z};
 			};
 			line3 local = {inverse_rotate(line.o - position), inverse_rotate(line.d)};
 			box3 box = collision_box(e);
-			std::array<vector3, 8> corners = {};
+			std::array<float32_vector3_t, 8> corners = {};
 			for (uint32_t i = 0; i < 8; i++) {
 				corners[i] = {(i & 1) ? box.hi.x : box.lo.x, (i & 2) ? box.hi.y : box.lo.y, (i & 4) ? box.hi.z : box.lo.z};
 			}
@@ -300,8 +300,8 @@ namespace blitzllvm::runtime::collision {
 	// when the first mover needs it, and a mover only looks at the entities whose box touches the box around its path.
 	// The tree is only a filter: what it lets through is tested the same as before, and in the same order.
 	struct bp_box {
-		vector3 lo;
-		vector3 hi;
+		float32_vector3_t lo;
+		float32_vector3_t hi;
 	};
 
 	struct bp_node {
@@ -325,12 +325,12 @@ namespace blitzllvm::runtime::collision {
 		int32_t handle;
 		int32_t parent;
 		entity_place state; // Rotation, position and scale.
-		matrix4x4 world; // Only for what has a parent, as without it the matrix is made from the state.
-		matrix4x4 old_matrix;
+		float32_matrix4x4_t world; // Only for what has a parent, as without it the matrix is made from the state.
+		float32_matrix4x4_t old_matrix;
 		float radius;
-		std::array<vector3, 2> box;
-		vector3 mesh_lo;
-		vector3 mesh_hi;
+		std::array<float32_vector3_t, 2> box;
+		float32_vector3_t mesh_lo;
+		float32_vector3_t mesh_hi;
 		bool old_valid;
 		bool moves;
 		bool terrain;
@@ -371,7 +371,7 @@ namespace blitzllvm::runtime::collision {
 
 	// The matrix that is used for what is collided with: where it was (as the original does), squashed like the mover.
 	// With now, where it is instead.
-	void destination_matrix(entity const & dst, int32_t handle, float y_scale, bool now, matrix4x4& m) {
+	void destination_matrix(entity const & dst, int32_t handle, float y_scale, bool now, float32_matrix4x4_t& m) {
 		if (dst.old_valid && !now) {
 			m = dst.old_matrix;
 		} else {
@@ -386,7 +386,7 @@ namespace blitzllvm::runtime::collision {
 	}
 
 	// The box around what hit_entity can hit, with the matrix that it is given. False if it can not hit anything.
-	bool destination_box(entity& e, matrix4x4 const & tform, int32_t method, bp_box& out) {
+	bool destination_box(entity& e, float32_matrix4x4_t const & tform, int32_t method, bp_box& out) {
 		box3 box;
 		switch (method) {
 		case 1: {
@@ -396,8 +396,8 @@ namespace blitzllvm::runtime::collision {
 			break;
 		}
 		case 2: {
-			vector3 lo;
-			vector3 hi;
+			float32_vector3_t lo;
+			float32_vector3_t hi;
 			if (!mesh_bounds(e, lo.data(), hi.data())) {
 				return false;
 			}
@@ -408,9 +408,9 @@ namespace blitzllvm::runtime::collision {
 		}
 		default: {
 			// Like hit_entity: the axes are made one long, then the corners are turned.
-			matrix4x4 m = tform;
+			float32_matrix4x4_t m = tform;
 			for (uint32_t axis = 0; axis < 3; axis++) {
-				vector3 col = {m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2]};
+				float32_vector3_t col = {m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2]};
 				float len = length(col);
 				if (len > 1e-12f) {
 					m[axis * 4] /= len;
@@ -432,14 +432,14 @@ namespace blitzllvm::runtime::collision {
 			box3 local = collision_box(e);
 			float reach = 0;
 			for (int32_t i = 0; i < 8; i++) {
-				vector3 p = {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z};
+				float32_vector3_t p = {(i & 1) ? local.hi.x : local.lo.x, (i & 2) ? local.hi.y : local.lo.y, (i & 4) ? local.hi.z : local.lo.z};
 				box.add({m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]});
 				reach = fmaxf(reach, length(p));
 			}
 			// For what the check of the axes lets through.
 			float grow = 1e-3f + 1e-4f * reach;
-			box.lo = box.lo - vector3{grow, grow, grow};
-			box.hi = box.hi + vector3{grow, grow, grow};
+			box.lo = box.lo - float32_vector3_t{grow, grow, grow};
+			box.hi = box.hi + float32_vector3_t{grow, grow, grow};
 			break;
 		}
 		}
@@ -528,8 +528,8 @@ namespace blitzllvm::runtime::collision {
 			return self;
 		}
 		// Split at the middle of the boxes along the longest side of the box around their centers.
-		vector3 clo;
-		vector3 chi;
+		float32_vector3_t clo;
+		float32_vector3_t chi;
 		for (uint32_t k = 0; k < 3; k++) {
 			clo[k] = chi[k] = bp.items[first].box.lo[k] + bp.items[first].box.hi[k];
 		}
@@ -579,7 +579,7 @@ namespace blitzllvm::runtime::collision {
 				continue;
 			}
 			// Where it is now is where the ones after it in the update see it, and where it was is what the ones before see.
-			matrix4x4 m;
+			float32_matrix4x4_t m;
 			destination_matrix(*e, handle, y_scale, false, m);
 			bool has_was = destination_box(*e, m, method, was);
 			destination_matrix(*e, handle, y_scale, true, m);
@@ -817,8 +817,8 @@ namespace blitzllvm::runtime::collision {
 		if (count <= 4) {
 			return self;
 		}
-		vector3 clo;
-		vector3 chi;
+		float32_vector3_t clo;
+		float32_vector3_t chi;
 		for (uint32_t k = 0; k < 3; k++) {
 			clo[k] = chi[k] = pick_tree.items[first].box.lo[k] + pick_tree.items[first].box.hi[k];
 		}
@@ -883,7 +883,7 @@ namespace blitzllvm::runtime::collision {
 		if (sig.deep || (e->pick_mode == 2 && terrain_of(*e))) {
 			return pick_slot_always;
 		}
-		matrix4x4 m = world_matrix(handle);
+		float32_matrix4x4_t m = world_matrix(handle);
 		if (!destination_box(*e, m, e->pick_mode, box)) {
 			return pick_slot_none; // Can not hit anything.
 		}
@@ -1137,7 +1137,7 @@ namespace blitzllvm::runtime::collision {
 		}
 	}
 
-	bool pick_candidates(vector3 origin, vector3 direction, float radius, buffer<int32_t> const *& out) {
+	bool pick_candidates(float32_vector3_t origin, float32_vector3_t direction, float radius, buffer<int32_t> const *& out) {
 		pick_tree.calls++;
 		if ((pick_tree.calls % 1000) == 1) {
 			write_pick_stats();
@@ -1209,15 +1209,15 @@ namespace blitzllvm::runtime::collision {
 
 	// Moves one entity from where it was to where it is now, the way the original does it.
 	void collide(int32_t handle, entity& src) {
-		matrix4x4 now_matrix = world_matrix(handle);
-		vector3 dv = {now_matrix[12], now_matrix[13], now_matrix[14]};
-		vector3 sv = {src.old_pos[0], src.old_pos[1], src.old_pos[2]};
+		float32_matrix4x4_t now_matrix = world_matrix(handle);
+		float32_vector3_t dv = {now_matrix[12], now_matrix[13], now_matrix[14]};
+		float32_vector3_t sv = {src.old_pos[0], src.old_pos[1], src.old_pos[2]};
 		if ((sv.x == dv.x) && (sv.y == dv.y) && (sv.z == dv.z)) {
 			return;
 		}
-		vector3 panic = sv;
+		float32_vector3_t panic = sv;
 
-		vector3 radii = radii_of(src);
+		float32_vector3_t radii = radii_of(src);
 		float radius = radii.x;
 		float y_scale = 1;
 		float inv_y_scale = 1;
@@ -1231,9 +1231,9 @@ namespace blitzllvm::runtime::collision {
 		uint32_t n_hit = 0;
 		std::array<plane3, 2> planes;
 		line3 coll_line = {sv, dv - sv};
-		vector3 dir = coll_line.d;
+		float32_vector3_t dir = coll_line.d;
 		float td = length(coll_line.d);
-		float td_xz = length(vector3{coll_line.d.x, 0, coll_line.d.z});
+		float td_xz = length(float32_vector3_t{coll_line.d.x, 0, coll_line.d.z});
 		int32_t hits = 0;
 		const int32_t max_hits = 10;
 
@@ -1260,7 +1260,7 @@ namespace blitzllvm::runtime::collision {
 						continue;
 					}
 					entity* dst = get_entity(other);
-					matrix4x4 m;
+					float32_matrix4x4_t m;
 					destination_matrix(*dst, other, y_scale, false, m); // Where it was, as the original does.
 					if (hit_entity(coll, coll_line, radius, *dst, m, rules[r].method, other)) {
 						coll_object = other;
@@ -1306,7 +1306,7 @@ namespace blitzllvm::runtime::collision {
 			}
 
 			// The nearest point on the plane to where it wanted to go.
-			vector3 nv = coll_plane.nearest(dv);
+			float32_vector3_t nv = coll_plane.nearest(dv);
 			if (n_hit == 0) {
 				dv = nv;
 			} else if (n_hit == 1) {
@@ -1327,7 +1327,7 @@ namespace blitzllvm::runtime::collision {
 				break;
 			}
 
-			vector3 dd = dv - sv;
+			float32_vector3_t dd = dv - sv;
 
 			// Not going backwards.
 			if (dot(dd, dir) <= 0) {
@@ -1345,7 +1345,7 @@ namespace blitzllvm::runtime::collision {
 					dd = dd * (td / d);
 				}
 			} else if (coll_response == 3) {
-				float d = length(vector3{dd.x, 0, dd.z});
+				float d = length(float32_vector3_t{dd.x, 0, dd.z});
 				if (d <= 0.0001f) {
 					dv = sv;
 					break;
@@ -1408,7 +1408,7 @@ namespace blitzllvm::runtime::collision {
 			if (!is_enabled(handle)) {
 				continue;
 			}
-			matrix4x4 m = world_matrix(handle);
+			float32_matrix4x4_t m = world_matrix(handle);
 			if (!e->old_valid) {
 				// It was just made or reset: nothing to sweep from.
 				e->old_matrix = m;

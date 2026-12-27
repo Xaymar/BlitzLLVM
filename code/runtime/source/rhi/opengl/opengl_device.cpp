@@ -1464,7 +1464,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 			apply_state();
 		}
 
-		void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
+		void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba) {
 			gl::BlendColor(rgba[0], rgba[1], rgba[2], rgba[3]);
 		}
 
@@ -1505,7 +1505,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 			}
 		}
 
-		void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+		void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
 			const int32_rect_t rect = {x, y, w, h};
 			clear_attachment(GL_COLOR, 0, rgba.data(), &rect);
 		}
@@ -1577,7 +1577,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 			apply_state();
 		}
 
-		void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
+		void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers) {
 			const gl_image* target = image_of(image);
 			for (uint32_t mip = 0; mip < mips; mip++) {
 				for (uint32_t layer = 0; layer < layers; layer++) {
@@ -1775,7 +1775,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		});
 	}
 
-	void set_blend_constants(blitzllvm::types::vector4 const & rgba) {
+	void set_blend_constants(blitzllvm::types::float32_vector4_t const & rgba) {
 		calls.record([=] {
 			direct::set_blend_constants(rgba);
 		});
@@ -1811,8 +1811,8 @@ namespace blitzllvm::runtime::rhi::opengl {
 		});
 	}
 
-	void clear_color(vector4 const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
-		vector4 color = rgba;
+	void clear_color(float32_vector4_t const & rgba, int32_t x, int32_t y, int32_t w, int32_t h) {
+		float32_vector4_t color = rgba;
 		calls.record([=] {
 			direct::clear_color(color, x, y, w, h);
 		});
@@ -1878,8 +1878,8 @@ namespace blitzllvm::runtime::rhi::opengl {
 		});
 	}
 
-	void clear_image(uint64_t image, vector4 const & rgba, uint32_t mips, uint32_t layers) {
-		vector4 color = rgba;
+	void clear_image(uint64_t image, float32_vector4_t const & rgba, uint32_t mips, uint32_t layers) {
+		float32_vector4_t color = rgba;
 		calls.record([=] {
 			direct::clear_image(image, color, mips, layers);
 		});

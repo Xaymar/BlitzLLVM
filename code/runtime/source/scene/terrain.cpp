@@ -58,10 +58,10 @@ namespace blitzllvm::runtime::scene {
 	// The point of the terrain that is above or below a point in the world.
 	static void terrain_point(int32_t handle, float x, float y, float z, float* out, const char* what) {
 		entity* e = need_terrain(handle, what);
-		matrix4x4 world = world_matrix(handle);
-		vector3 local = transform_point(affine_inverse(world), {x, y, z});
-		vector3 on_terrain = {local.x, terrain_local_height(*e, local.x, local.z), local.z};
-		vector3 r = transform_point(world, on_terrain);
+		float32_matrix4x4_t world = world_matrix(handle);
+		float32_vector3_t local = transform_point(affine_inverse(world), {x, y, z});
+		float32_vector3_t on_terrain = {local.x, terrain_local_height(*e, local.x, local.z), local.z};
+		float32_vector3_t r = transform_point(world, on_terrain);
 		memcpy(out, r.data(), sizeof(r));
 	}
 } // namespace blitzllvm::runtime::scene
@@ -181,19 +181,19 @@ extern "C" {
 	}
 
 	float bb_terrain_x(int32_t handle, float x, float y, float z) {
-		vector3 p;
+		float32_vector3_t p;
 		terrain_point(handle, x, y, z, p.data(), "TerrainX");
 		return p[0];
 	}
 
 	float bb_terrain_y(int32_t handle, float x, float y, float z) {
-		vector3 p;
+		float32_vector3_t p;
 		terrain_point(handle, x, y, z, p.data(), "TerrainY");
 		return p[1];
 	}
 
 	float bb_terrain_z(int32_t handle, float x, float y, float z) {
-		vector3 p;
+		float32_vector3_t p;
 		terrain_point(handle, x, y, z, p.data(), "TerrainZ");
 		return p[2];
 	}

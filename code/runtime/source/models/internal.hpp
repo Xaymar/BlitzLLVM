@@ -19,8 +19,8 @@
 #include "scene/animation_internal.hpp"
 
 namespace blitzllvm::runtime::models {
-	using blitzllvm::types::vector2;
-	using blitzllvm::types::vector3;
+	using blitzllvm::types::float32_vector2_t;
+	using blitzllvm::types::float32_vector3_t;
 
 	struct reader {
 		const uint8_t* data;
@@ -81,7 +81,7 @@ namespace blitzllvm::runtime::models {
 	};
 
 	struct brush_info {
-		vector4 color = {1, 1, 1, 1};
+		float32_vector4_t color = {1, 1, 1, 1};
 		float shininess = 0;
 		int32_t blend = 1;
 		int32_t fx = 0;
@@ -90,11 +90,11 @@ namespace blitzllvm::runtime::models {
 	};
 
 	struct vertex_info {
-		vector3 pos = {0, 0, 0};
-		vector3 normal = {0, 0, 0};
-		vector4 color = {1, 1, 1, 1};
-		vector2 uv = {0, 0};
-		vector2 uv2 = {0, 0}; // The second set, the first if there is none.
+		float32_vector3_t pos = {0, 0, 0};
+		float32_vector3_t normal = {0, 0, 0};
+		float32_vector4_t color = {1, 1, 1, 1};
+		float32_vector2_t uv = {0, 0};
+		float32_vector2_t uv2 = {0, 0}; // The second set, the first if there is none.
 	};
 
 	struct triangle_group {
@@ -106,19 +106,19 @@ namespace blitzllvm::runtime::models {
 	struct node_info {
 		char* name = nullptr;
 		int32_t parent = -1;
-		vector3 pos = {0, 0, 0};
-		vector3 scale = {1, 1, 1};
-		quaternion rot = quaternion::identity();
+		float32_vector3_t pos = {0, 0, 0};
+		float32_vector3_t scale = {1, 1, 1};
+		float32_quaternion_t rot = float32_quaternion_t::identity();
 		bool has_mesh = false;
 		bool has_normals = true;
 		bool is_bone = false;
 		bool hidden = false;
 		bool has_inverse_bind = false; // A joint that says itself how the vertices go into its space (the inverse bind matrix of glTF), instead of where it is at the start.
-		matrix4x4 inverse_bind = {};
+		float32_matrix4x4_t inverse_bind = {};
 		int32_t light = 0; // 0 = not a light, otherwise the light type: 1 = directional, 2 = point, 3 = spot
-		vector3 light_color = {1, 1, 1};
+		float32_vector3_t light_color = {1, 1, 1};
 		float light_range = 1000;
-		vector2 light_cone = {0, 90};
+		float32_vector2_t light_cone = {0, 90};
 		int32_t camera = 0; // 0 = not a camera, 1 = perspective, 2 = orthographic. A camera of a model is made without a view (CameraProjMode 0), so it does not draw by itself.
 		float cam_zoom = 1;
 		float cam_near = 1;
@@ -141,8 +141,8 @@ namespace blitzllvm::runtime::models {
 		// weight_keys: how the weights change over time, a track for each shape (empty for none).
 		std::vector<std::string> morph_names;
 		std::vector<float> morph_weights;
-		std::vector<std::vector<vector3>> morph_position;
-		std::vector<std::vector<vector3>> morph_normal;
+		std::vector<std::vector<float32_vector3_t>> morph_position;
+		std::vector<std::vector<float32_vector3_t>> morph_normal;
 		std::vector<std::vector<key1>> weight_keys;
 	};
 
@@ -194,7 +194,7 @@ namespace blitzllvm::runtime::models {
 	/** Reads the 3D Studio model in the data into the model. False if it is not one. */
 	bool read_3ds(const uint8_t* data, size_t size, model& m);
 	/** Reads the DirectX model (text, binary or compressed) in the data into the model, with the matrix of LoaderMatrix (nine floats, or null). False if it is not one. */
-	bool read_x(const uint8_t* data, size_t size, model& m, matrix3x3 const * matrix);
+	bool read_x(const uint8_t* data, size_t size, model& m, float32_matrix3x3_t const * matrix);
 	/** Reads the glTF 2.0 model (.gltf as JSON or .glb as binary) in the data into the model. The path is the file that it came from, which names the buffers and pictures next to it. False if it is not one. */
 	bool read_gltf(const char* path, const uint8_t* data, size_t size, model& m);
 	/** Reads the Autodesk FBX model (binary or text) in the data into the model. False if it is not one. */

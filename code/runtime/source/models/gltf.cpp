@@ -213,21 +213,21 @@ namespace blitzllvm::runtime::models {
 		// glTF to Blitz3D
 		////////////////////////////////////////////////////////////////////////////
 		// A quaternion of glTF as the model has it, mirrored in x like the positions.
-		static quaternion quaternion_in(const float* q) {
+		static float32_quaternion_t quaternion_in(const float* q) {
 			return {.x = -q[0], .y = q[1], .z = q[2], .w = q[3]};
 		}
 
 		// The position, scale and rotation of a node, from its matrix or its parts.
-		static void node_transform(const cgltf_node& node, vector3& pos, vector3& scale, quaternion& rot) {
-			vector3 t = {0, 0, 0};
-			vector3 s = {1, 1, 1};
-			quaternion q = {.x = 0, .y = 0, .z = 0, .w = 1};
+		static void node_transform(const cgltf_node& node, float32_vector3_t& pos, float32_vector3_t& scale, float32_quaternion_t& rot) {
+			float32_vector3_t t = {0, 0, 0};
+			float32_vector3_t s = {1, 1, 1};
+			float32_quaternion_t q = {.x = 0, .y = 0, .z = 0, .w = 1};
 			if (node.has_matrix) {
 				const float* m = node.matrix;
 				t[0] = m[12];
 				t[1] = m[13];
 				t[2] = m[14];
-				std::array<vector3, 3> col;
+				std::array<float32_vector3_t, 3> col;
 				for (uint32_t c = 0; c < 3; c++) {
 					float len = sqrtf(m[c * 4] * m[c * 4] + m[c * 4 + 1] * m[c * 4 + 1] + m[c * 4 + 2] * m[c * 4 + 2]);
 					s[c] = len;
@@ -294,7 +294,7 @@ namespace blitzllvm::runtime::models {
 				q[3] = 1;
 			}
 			pos = {-t[0], t[1], t[2]};
-			scale = vector3::from(s.data());
+			scale = float32_vector3_t::from(s.data());
 			rot = quaternion_in(q.data());
 		}
 
@@ -305,8 +305,8 @@ namespace blitzllvm::runtime::models {
 			const cgltf_texture* texture = nullptr;
 			int32_t coord = 0;
 			bool transform = false;
-			vector2 offset = {0, 0};
-			vector2 scale = {1, 1};
+			float32_vector2_t offset = {0, 0};
+			float32_vector2_t scale = {1, 1};
 			float rotation = 0;
 		};
 
@@ -361,7 +361,7 @@ namespace blitzllvm::runtime::models {
 			material_data fallback;
 			std::map<std::pair<int32_t, int32_t>, int32_t> texture_cache;
 			std::vector<pending_skin> skins;
-			std::vector<matrix4x4> binds; // Where the nodes are in the model when nothing moves.
+			std::vector<float32_matrix4x4_t> binds; // Where the nodes are in the model when nothing moves.
 
 			builder(const cgltf_data* doc, model& mod, const char* path)
 				: d(doc),
@@ -504,9 +504,9 @@ namespace blitzllvm::runtime::models {
 					n.morph_normal.resize(prim.targets_count);
 				}
 				for (size_t t = 0; t < n.morph_position.size(); t++) {
-					n.morph_position[t].resize(n.vertices.size, vector3{0, 0, 0});
+					n.morph_position[t].resize(n.vertices.size, float32_vector3_t{0, 0, 0});
 					if (!n.morph_normal[t].empty()) {
-						n.morph_normal[t].resize(n.vertices.size, vector3{0, 0, 0});
+						n.morph_normal[t].resize(n.vertices.size, float32_vector3_t{0, 0, 0});
 					}
 				}
 				for (size_t t = 0; t < prim.targets_count; t++) {
@@ -523,8 +523,8 @@ namespace blitzllvm::runtime::models {
 						if (!floats(a.data, values, comps, got) || (comps != 3) || (got != count)) {
 							continue;
 						}
-						std::vector<vector3>& into = point ? n.morph_position[t] : n.morph_normal[t];
-						into.resize(n.vertices.size, vector3{0, 0, 0});
+						std::vector<float32_vector3_t>& into = point ? n.morph_position[t] : n.morph_normal[t];
+						into.resize(n.vertices.size, float32_vector3_t{0, 0, 0});
 						for (uint32_t v = 0; v < count; v++) {
 							into[base + v] = {-values[static_cast<size_t>(v) * 3], values[static_cast<size_t>(v) * 3 + 1], values[static_cast<size_t>(v) * 3 + 2]};
 						}
@@ -695,7 +695,7 @@ namespace blitzllvm::runtime::models {
 						const float* p0 = &position[kept[i] * 3];
 						const float* p1 = &position[kept[i + 1] * 3];
 						const float* p2 = &position[kept[i + 2] * 3];
-						vector3 f = cross(vector3::from(p1) - vector3::from(p0), vector3::from(p2) - vector3::from(p0));
+						float32_vector3_t f = cross(float32_vector3_t::from(p1) - float32_vector3_t::from(p0), float32_vector3_t::from(p2) - float32_vector3_t::from(p0));
 						for (uint32_t k = 0; k < 3; k++) {
 							for (uint32_t c = 0; c < 3; c++) {
 								normal[kept[i + static_cast<size_t>(k)] * 3 + static_cast<size_t>(c)] += f[c];
@@ -910,11 +910,11 @@ namespace blitzllvm::runtime::models {
 			// Skins
 			////////////////////////////////////////////////////////////////////////
 			// Where a node of the model is when nothing moves.
-			matrix4x4 const & bind_of(uint32_t index) {
+			float32_matrix4x4_t const & bind_of(uint32_t index) {
 				while (binds.size() <= index) {
 					uint32_t i = static_cast<uint32_t>(binds.size());
 					node_info& n = *m.nodes[i];
-					matrix4x4 local = compose(n.pos, n.scale, n.rot);
+					float32_matrix4x4_t local = compose(n.pos, n.scale, n.rot);
 					binds.push_back(n.parent >= 0 ? binds[static_cast<size_t>(n.parent)] * local : local);
 				}
 				return binds[index];
@@ -964,11 +964,11 @@ namespace blitzllvm::runtime::models {
 					}
 					// The vertices of a skinned mesh are where the joints put them and not where the node is: the node is left out, which
 					// the animation puts back in, so they are moved by the opposite of it here.
-					matrix4x4 inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
+					float32_matrix4x4_t inverse = affine_inverse(bind_of(static_cast<uint32_t>(pending.node)));
 					for (uint32_t v = 0; v < n.vertices.size; v++) {
 						vertex_info& vertex = n.vertices[v];
 						vertex.pos = transform_point(inverse, vertex.pos);
-						vector3 q = transform_direction(inverse, vertex.normal);
+						float32_vector3_t q = transform_direction(inverse, vertex.normal);
 						float len = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 						if (len > 1e-20f) {
 							for (uint32_t c = 0; c < 3; c++)
@@ -993,7 +993,7 @@ namespace blitzllvm::runtime::models {
 					out[1] = in[1];
 					out[2] = in[2];
 				} else {
-					quaternion q = quaternion_in(in);
+					float32_quaternion_t q = quaternion_in(in);
 					memcpy(out, q.data(), sizeof(q));
 				}
 			}
@@ -1289,7 +1289,7 @@ namespace blitzllvm::runtime::models {
 						if (path == 1) {
 							key4 k;
 							k.frame = s.frame;
-							k.q = quaternion::from(s.v.data());
+							k.q = float32_quaternion_t::from(s.v.data());
 							node.rot_keys.push(k);
 						} else {
 							key3 k;

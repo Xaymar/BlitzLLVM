@@ -138,8 +138,8 @@ namespace blitzllvm::runtime::gfx {
 	// the GPU when something needs the result: showing the frame, reading pixels or freeing what is used.
 	// The vector4s come first: they are aligned to 16, and after them the rest packs into 80 bytes without holes.
 	struct operation {
-		vector4 color; // OP_CLEAR only
-		vector4 mask; // The mask color of the image, and whether it is on.
+		float32_vector4_t color; // OP_CLEAR only
+		float32_vector4_t mask; // The mask color of the image, and whether it is on.
 		int32_rect_t clip; // The viewport when it was drawn, with a width below 0 for none.
 		op_kind kind;
 		int32_t target; // Buffer that this is for.

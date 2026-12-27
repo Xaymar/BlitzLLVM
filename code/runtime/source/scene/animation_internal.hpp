@@ -40,12 +40,12 @@ extern "C" {
 namespace blitzllvm::runtime {
 	struct key3 {
 		float frame;
-		vector3 v;
+		float32_vector3_t v;
 	};
 
 	struct key4 {
 		float frame;
-		quaternion q;
+		float32_quaternion_t q;
 	};
 
 	// What is known about the keys of one channel of a node, so that finding the keys of a frame does not read all of them: whether they
@@ -99,9 +99,9 @@ namespace blitzllvm::runtime {
 		bool is_bone = false;
 		bool user_keys = false; // The keys came from SetAnimKey, so even the first node is moved by them.
 		bool lazy = false; // Its entity is pose_linked: apply_pose keeps its pose in animation::pose instead of writing it there.
-		vector3 pos = {0, 0, 0};
-		vector3 scale = {1, 1, 1};
-		quaternion rot = quaternion::identity();
+		float32_vector3_t pos = {0, 0, 0};
+		float32_vector3_t scale = {1, 1, 1};
+		float32_quaternion_t rot = float32_quaternion_t::identity();
 		buffer<key3> pos_keys;
 		buffer<key3> scale_keys;
 		buffer<key4> rot_keys;
@@ -110,15 +110,15 @@ namespace blitzllvm::runtime {
 		mutable key_cache pos_cache;
 		mutable key_cache scale_cache;
 		mutable key_cache rot_cache;
-		matrix4x4 bind_model; // Where the node is in the model, when nothing is animated.
-		matrix4x4 inverse_bind;
+		float32_matrix4x4_t bind_model; // Where the node is in the model, when nothing is animated.
+		float32_matrix4x4_t inverse_bind;
 	};
 
 	// Where a node is at a time.
 	struct node_pose {
-		vector3 pos;
-		vector3 scale;
-		quaternion rot;
+		float32_vector3_t pos;
+		float32_vector3_t scale;
+		float32_quaternion_t rot;
 	};
 
 	struct seq_range {
@@ -152,7 +152,7 @@ namespace blitzllvm::runtime {
 
 	// For each vertex of a surface: where it was and by which bones it is moved.
 	struct skin_data {
-		using vertex_vectors = buffer<vector3, vertex_alignment>; // One per vertex, so aligned like the vertices.
+		using vertex_vectors = buffer<float32_vector3_t, vertex_alignment>; // One per vertex, so aligned like the vertices.
 		uint32_t mesh_node = 0;
 		vertex_vectors bind_position;
 		vertex_vectors bind_normal;
@@ -167,7 +167,7 @@ namespace blitzllvm::runtime {
 		// For posing on the GPU (graphics/pose.cpp): the bone matrices of the last pose, from the bind pose into the space of the mesh, one
 		// more than there are nodes (the first is the one of the vertices that no bone moves, node n is n + 1), and the vertex_version of
 		// the surface up to which every change of its vertices was a pose (see track_pose in scene/scene.hpp).
-		buffer<matrix4x4> palette;
+		buffer<float32_matrix4x4_t> palette;
 		uint32_t pose_version = UINT32_MAX;
 
 		// For culling a pose whose vertices were not worked out on the CPU (see realize_pose in scene/scene.hpp): for each matrix of the palette,
@@ -176,8 +176,8 @@ namespace blitzllvm::runtime {
 		// within the boxes of its bones through their matrices, scaled by its sum (surface::pose_box for the last pose).
 		// Skins with a negative weight have no such box (bone_boxes is empty) and are posed on the CPU right away.
 		struct bone_box {
-			vector3 lo;
-			vector3 hi;
+			float32_vector3_t lo;
+			float32_vector3_t hi;
 		};
 
 		buffer<bone_box> bone_boxes;
@@ -186,7 +186,7 @@ namespace blitzllvm::runtime {
 		// Blend shapes (scene/blend_shapes.hpp) move the bind pose: the bind matrix of the mesh node that posed_position was made with, and a number
 		// that changes whenever the shapes changed posed_position, from rest_lo to rest_hi (vertices), so that the GPU gets that part of its
 		// rest pose again (graphics/pose.cpp).
-		matrix4x4 bind = {};
+		float32_matrix4x4_t bind = {};
 		uint32_t rest_serial = 0;
 		uint32_t rest_lo = 0;
 		uint32_t rest_hi = 0;
@@ -246,14 +246,14 @@ namespace blitzllvm::runtime::anim {
 	[[noreturn]]
 	void fail(const char* what);
 	/** The matrix for a position, a scale and a rotation. */
-	matrix4x4 compose(vector3 pos, vector3 scale, quaternion q);
+	float32_matrix4x4_t compose(float32_vector3_t pos, float32_vector3_t scale, float32_quaternion_t q);
 	/** The animation of the model that an entity is part of: the closest one above it that has one. */
 	animation* animation_of(int32_t handle);
 
 	/** The boxes of the bind pose of the vertices that each matrix of the palette of a skin moves (see skin_data::bone_boxes). */
 	void make_bone_boxes(skin_data& sk, uint32_t matrices);
 	/** The box that holds every vertex of the last pose of a skin (palette), from the boxes of its bones. False if it has none. */
-	bool skin_draw_box(skin_data& sk, vector3* box);
+	bool skin_draw_box(skin_data& sk, float32_vector3_t* box);
 
 	/**
 	 * Makes the nodes of an animation again from an entity and everything below it, each where its entity is now (its rest pose), for
