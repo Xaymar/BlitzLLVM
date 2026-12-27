@@ -585,31 +585,16 @@ After the moves and splits, one area per PR, because renames touch every line th
 
 #### `bb::entity`
 
-Today one struct holds everything any entity can be: a camera carries a blend mode, a brush and an alpha, a pivot
-carries light ranges and camera zoom, and the field order is the order they were added in (Xaymar, 26 Nov). `kind`
-(`PIVOT`, `CAMERA`, `LIGHT`, `MESH`) is already the first member, so the tag exists; what is missing is the split.
+The layout of `bb::entity` is designed and measured in issue #1369, not here; that issue is the source of truth. Parts
+behind pointers or indexes (camera, light, mesh, collision) were measured slower and are not used. The cleanup does
+the moves and splits around the entity (one header per type, the splits of `scene/entities.cpp`, `collision`,
+`render_world` and `physics/simulation`) and rule 23 for the functions that take an entity; #1369 then changes the
+members.
 
-The target:
-
-* `bb::entity` keeps only what every entity has and what the hot loops over all entities read: `kind`, the tree
-  (parent, children, siblings), the transform and its cached matrices, the flags (hidden, order, pick and collision
-  type), the name. Grouped by what is read together.
-* What only some kinds have goes into its own struct: `camera_part` (viewport, range, zoom, projection, clear, fog,
-  buffer, clip planes, stencil), `light_part` (type, range, cone, color, channels), `render_part` for what is drawn
-  (color, alpha, FX, texture layers, blend, shininess, order, depth fade, stencil, cull box; meshes, sprites, planes
-  and terrains), `mesh_part` (surfaces, animation, MD2, BSP lighting, loading state), and the small sprite, plane and
-  terrain parts (`sprite_mode`, `sprite_scale`, `plane_divs`, `terrain`). The tween capture (`capt_*`) and collision
-  data (`coll_type`, `radius`, `box`, `old_*`) stay with every entity, as UpdateWorld and the tween read them for all.
-* How the parts are attached is decided in that PR, by measuring: inheritance without virtual functions (`struct camera : entity`, with `kind`
-  saying which, as Xaymar suggests) gives one allocation and no indirection; parts in tables of their own (indexed
-  by handle) keep `entity` small and the loops over all entities dense. One constraint either way: the model loaders
-  change the kind of an entity after it was made (`set_entity_kind`, `b3d.cpp`), so a node that turns out to be a mesh
-  has to be able to get its part later.
-* `scene_internal.hpp` gets typed accessors (`camera_of(handle)`, `light_of(handle)`) that check the kind, so a camera
-  command on a mesh still gives the same error it gives today.
-
-The alignment items of the same notes (padding the `float[3]` members, merging `color[3]` and `alpha` into
-`color[4]`) are done by the optimization work, not here; this split builds on whatever layout that leaves.
+`bb::entity` is an exception to some C++ rules, because its slots are reused without destructors and its layout is
+checked with `offsetof` and `static_assert`: no private data, no destructor and no owner members (it stays trivially
+destructible), and no virtual functions (the table pointer would take 8 bytes of the first cache line; the type stays
+in `flags_and_type`). Constructors and member functions are fine, and what it points to follows all the rules.
 
 
 ### Phase 7: code style and C++ usage
