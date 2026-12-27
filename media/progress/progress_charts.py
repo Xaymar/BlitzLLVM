@@ -16,11 +16,13 @@ only need to be made again after a release. A baseline can carry a "value" of it
 results (the native original that is too slow to finish the forest). "notes" maps a tag to a footnote, for bars whose
 number needs a warning; bars with the same footnote share its mark.
 
-Tags in a row whose numbers differ by no more than the noise of the machine are drawn as one bar, the latest tag of the
-run with its number; the tooltip of that bar names the tags it stands for. A run ends at the first tag that would make
-its highest and lowest number differ by more than "noise_ms" (default 1 ms) or "noise_percent" of the lowest (default
-4 %), whichever is larger, or at a tag with a different footnote. Both can be set for all charts at the top of the
-config or for one chart; setting both to 0 draws every tag.
+Tags in a row whose numbers differ by no more than the noise of the machine are drawn as one bar, the first tag of the
+run with its number: a later tag that changes nothing merges into the one before it. The tooltip of that bar names the
+tags it stands for. A run ends at the first tag that would make its highest and lowest number differ by more than
+"noise_ms" (default 1 ms) or "noise_percent" of the lowest (default 4 %), whichever is larger, at a tag with a different
+footnote, or at a full release. "releases" at the top of the config lists the tags of the full releases (not the
+prereleases), so each of them always has its own bar; add the tag of a new release there. The noise can be set for all
+charts at the top of the config or for one chart; setting both values to 0 draws every tag.
 
 One chart is one machine: numbers of different machines are never put next to each other. The chart names the hardware,
 CPU and GPU, from the "cpu" and "gpu" of the machine.json in the machine folder (a part folder such as shibela/vega takes
@@ -134,21 +136,21 @@ def collect(history, chart):
         res = load_json(res_path)["benchmarks"].get(chart["benchmark"], {})
         value = res.get(chart["metric"], {}).get("value")
         if value is not None:
-            bars.append({"label": labels.get(name, name), "value": float(value), "kind": "l",
+            bars.append({"label": labels.get(name, name), "tag": name, "value": float(value), "kind": "l",
                          "note": chart.get("notes", {}).get(name)})
     return bars
 
 
-def merge_noise(bars, noise_ms, noise_percent):
-    """Joins BlitzLLVM bars in a row whose numbers only differ by noise into the latest of them."""
+def merge_noise(bars, noise_ms, noise_percent, releases=()):
+    """Joins BlitzLLVM bars in a row whose numbers only differ by noise into the first of them. A full release always starts a new bar."""
     out = []
     run = []
 
     def flush():
         if run:
-            last = dict(run[-1])
-            last["covers"] = [b["label"] for b in run[:-1]]
-            out.append(last)
+            first = dict(run[0])
+            first["covers"] = [b["label"] for b in run[1:]]
+            out.append(first)
             run.clear()
 
     for b in bars:
@@ -159,7 +161,7 @@ def merge_noise(bars, noise_ms, noise_percent):
         if run:
             lo = min([r["value"] for r in run] + [b["value"]])
             hi = max([r["value"] for r in run] + [b["value"]])
-            if hi - lo > max(noise_ms, lo * noise_percent / 100.0) or b.get("note") != run[0].get("note"):
+            if hi - lo > max(noise_ms, lo * noise_percent / 100.0) or b.get("note") != run[0].get("note") or b.get("tag") in releases:
                 flush()
         run.append(b)
     flush()
@@ -293,7 +295,7 @@ def main():
         bars = collect(args.history, chart)
         chart = dict(chart, hardware=hardware(args.history, chart))
         bars = merge_noise(bars, float(chart.get("noise_ms", cfg.get("noise_ms", 1.0))),
-                           float(chart.get("noise_percent", cfg.get("noise_percent", 4.0))))
+                           float(chart.get("noise_percent", cfg.get("noise_percent", 4.0))), cfg.get("releases", ()))
         if not bars:
             print(f"{chart['output']}: no numbers for {chart['benchmark']} in {chart['machine']}", file=sys.stderr)
             continue
