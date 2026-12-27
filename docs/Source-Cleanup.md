@@ -294,9 +294,11 @@ Rules, numbered on from the naming rules:
     PR. The file needs clang-format 23 or newer; CI uses 23 (the one of the pinned llvm-mingw on Windows, the one of
     apt.llvm.org on Linux) in the test `source-format` (`tools/check_format.py`). Not formatted: third_party, the code generator data in `*.inc` and the
     shader-language headers `code/runtime/shaders/bb_*.h`.
-16. **Platform defines come from CMake**: `NOMINMAX`, `WIN32_LEAN_AND_MEAN` (and `UNICODE` if wanted) as
-    `target_compile_definitions` on Windows, never in a source file. blitzcc passes the same defines when it compiles
-    the inline C, and the LTO manifest records them per target.
+16. **Platform defines come from CMake**: `NOMINMAX`, `NOINOUT`, `WIN32_LEAN_AND_MEAN` and `_WIN32_WINNT=0x0A00`
+    (and `UNICODE` if wanted) as `target_compile_definitions` on Windows, never in a source file: the function
+    `blitz_platform_definitions` in the top `CMakeLists.txt`, which `init_project` and the test programs use. A file
+    that needs a header that `WIN32_LEAN_AND_MEAN` leaves out (`shellapi.h`, for one) includes it itself. blitzcc
+    passes the same defines when it compiles the inline C, and the LTO manifest records them per target.
 17. **Resources belong to an owner type.** A type that holds a GPU object, a file, a thread or a library handle frees
     it in its destructor and can be moved but not copied, so nothing is freed by hand on every path. COM objects are
     held in `Microsoft::WRL::ComPtr` (`wrl/client.h`, to be confirmed in the llvm-mingw headers in that PR; ATL's `CComPtr` is not part of MinGW, which the Windows build
