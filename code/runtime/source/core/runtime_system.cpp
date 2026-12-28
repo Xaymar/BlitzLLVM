@@ -420,6 +420,16 @@ extern "C" {
 		} while (ms > 0);
 	}
 
+	// Here for the same reason as bb_std_name below: this file is compiled for both modes.
+	void bb_handle_zero(const char* what, const char* kind) {
+#ifdef BLITZLLVM_COMPATIBILITY
+		(void)what;
+		(void)kind;
+#else
+		bb_handle_error(what, kind, 0);
+#endif
+	}
+
 	////////////////////////////////////////////////////////////////////////////////
 	// Names of the standard streams
 	////////////////////////////////////////////////////////////////////////////////

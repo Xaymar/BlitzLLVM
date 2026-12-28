@@ -1,6 +1,6 @@
 blitz3d_3ds_pixels: 25 checks passed.
-blitz3d_async_load_pixels: 21 checks passed.
-blitz3d_async_mesh_pixels: 38 checks passed.
+blitz3d_async_load_pixels: 19 checks passed.
+blitz3d_async_mesh_pixels: 37 checks passed.
 blitz3d_bsp_lights_pixels: 18 checks passed.
 blitz3d_directx_pixels: 5 checks passed.
 blitz3d_entity_lighting_pixels: 21 checks passed.
@@ -12,4 +12,4 @@ blitz3d_light_channels_pixels: 10 checks passed.
 blitz3d_lighting_original_pixels: 159 checks passed.
 blitz3d_lighting_pixels: 64 checks passed.
 blitz3d_obj_pixels: 11 checks passed.
-blitz3d_models_pixels: 452 checks passed.
+blitz3d_models_pixels: 449 checks passed.

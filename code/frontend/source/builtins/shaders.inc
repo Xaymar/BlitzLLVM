@@ -60,7 +60,7 @@
 		{ "TextureWidth", "bb_texture_width", 'i', "ii", 1, { 0, 0 }, false, "texture,level" },
 		{ "TextureReady", "bb_texture_ready", 'i', "i", 1, {}, false, "texture" },
 		{ "ImageReady", "bb_image_ready", 'i', "i", 1, {}, false, "image" },
-		{ "EntityReady", "bb_entity_ready", 'i', "i", 1, {}, false, "entity", "|Entity?" },
+		{ "EntityReady", "bb_entity_ready", 'i', "i", 1, {}, false, "entity", "|Entity" },
 		{ "AsyncLoading", "bb_async_loading", 'v', "i", 1, {}, false, "enable" },
 		{ "TextureHeight", "bb_texture_height", 'i', "ii", 1, { 0, 0 }, false, "texture,level" },
 		{ "EntityDistance", "bb_entity_distance", 'f', "ii", 2, {}, false, "from,to", "|Entity,Entity" },

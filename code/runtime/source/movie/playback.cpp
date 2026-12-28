@@ -35,7 +35,7 @@ namespace blitzllvm::runtime::movie {
 	static movie* need_movie(int32_t handle, const char* what) {
 		movie* clip = movie_of(handle);
 		if (!clip) {
-			BB_DEBUG_HANDLE_MISSING(what, "movie", handle);
+			bb_handle_missing(what, "movie", handle);
 		}
 		return clip;
 	}
@@ -160,10 +160,14 @@ extern "C" {
 	}
 
 	void bb_close_movie(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseMovie", "movie");
+			return;
+		}
 		if (movie* clip = movie_of(handle)) {
 			clip->release();
 		} else {
-			BB_DEBUG_HANDLE_MISSING("CloseMovie", "movie", handle);
+			bb_handle_missing("CloseMovie", "movie", handle);
 		}
 	}
 

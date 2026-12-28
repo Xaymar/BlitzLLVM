@@ -843,6 +843,9 @@ extern "C" {
 
 	// IMAGE_READY: 1 once the image is loaded, without waiting for it.
 	int32_t bb_image_ready(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_missing("ImageReady", "image", handle);
+		}
 		return image_is_ready(handle) ? 1 : 0;
 	}
 
@@ -1004,12 +1007,16 @@ extern "C" {
 	}
 
 	void bb_free_image(int32_t handle) {
-		// Freeing what is already gone (or never was, 0 included) does nothing, as programs rely on, except in a debug build.
+		if (handle == 0) {
+			bb_handle_zero("FreeImage", "image");
+			return;
+		}
+		// Freeing what is already gone does nothing, as programs rely on, except in a debug build.
 		image_entry* e = image_of(handle);
 		if (e) {
 			free_image(*e);
 		} else {
-			BB_DEBUG_HANDLE_MISSING("FreeImage", "image", handle);
+			bb_handle_missing("FreeImage", "image", handle);
 		}
 	}
 
@@ -1284,7 +1291,7 @@ extern "C" {
 	int32_t bb_texture_levels(int32_t handle) {
 		texture_entry* t = live_texture_of(handle);
 		if (!t) {
-			BB_DEBUG_HANDLE_MISSING("TextureLevels", "texture", handle);
+			bb_handle_missing("TextureLevels", "texture", handle);
 			return 0;
 		}
 		return static_cast<int32_t>(texture_level_count(*t));
@@ -1305,6 +1312,9 @@ extern "C" {
 	}
 
 	int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings) {
+		if (buffer == 0) {
+			bb_handle_missing("SaveBuffer", "buffer", buffer);
+		}
 		if (!active() || !file) {
 			return 0;
 		}
@@ -1626,6 +1636,9 @@ extern "C" {
 
 	// Fills a buffer with a picture, stretched to the size of the buffer. Returns whether the file could be loaded.
 	int32_t bb_load_buffer(int32_t buffer, const char* file) {
+		if (buffer == 0) {
+			bb_handle_missing("LoadBuffer", "buffer", buffer);
+		}
 		int32_t width = 0;
 		int32_t height = 0;
 		uint8_t* pixels = load_pixels(file, width, height);

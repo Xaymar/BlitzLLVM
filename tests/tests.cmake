@@ -149,6 +149,11 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			add_test(NAME "${_PREFIX}-run-${_NAME}-mapped" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
 			set_tests_properties("${_PREFIX}-run-${_NAME}-mapped" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=1;BLITZLLVM_TEST_MAP_SMALL_FILES=1;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
 		endif()
+		if(_NAME STREQUAL "audio")
+			# Again with a sound device that plays into nothing: without one PlaySound gives no channel, so what is done to channels is left out.
+			add_test(NAME "${_PREFIX}-run-${_NAME}-device" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+			set_tests_properties("${_PREFIX}-run-${_NAME}-device" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=0;SDL_AUDIO_DRIVER=dummy;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
+		endif()
 		if(BLITZ_TEST_GPU AND UNIX AND NOT APPLE AND _NAME MATCHES "^(plusgui_scale_pixels|plusgui_pixels|plusgui_windows_pixels|plusgui_canvas_pixels|input_pixels|input_pointer_pixels|graphics_presenters_pixels)$")
 			# Again with the windows on the thread of the window system (what Windows does by default, so that a window that is dragged does not
 			# stop the program), which has to give the same pictures.
@@ -251,6 +256,25 @@ if(Python3_FOUND)
 		add_test(NAME "gui-focus-click-window-thread" COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/gui/focus_click.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/gui/focus-click-window-thread")
 		set_tests_properties("gui-focus-click-window-thread" PROPERTIES LABELS "gui;gpu" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE ENVIRONMENT "BLITZLLVM_TEST_WINDOW_THREAD=1")
 	endif()
+endif()
+
+# Every command stops on the handle 0, unless 0 means something to it, and in compatibility mode ignores it where the original does
+# (tests/null_handles). The debug build is left out on Windows, where programs built with -d do not link (known_failures_windows.txt).
+if(Python3_FOUND)
+	foreach(_MODE IN ITEMS release debug Blitz3D BlitzPlus)
+		if(WIN32 AND _MODE STREQUAL "debug")
+			continue()
+		endif()
+		set(_OPTIONS ${_MODE})
+		if(_MODE STREQUAL "release")
+			set(_OPTIONS)
+		elseif(_MODE STREQUAL "debug")
+			set(_OPTIONS -d)
+		endif()
+		string(TOLOWER "null-handles-${_MODE}" _NAME)
+		add_test(NAME "${_NAME}" COMMAND ${Python3_EXECUTABLE} -I "${TEST_DIRECTORY}/null_handles/null_handles.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/${_NAME}" ${_OPTIONS})
+		set_tests_properties("${_NAME}" PROPERTIES LABELS "suite" TIMEOUT 600 PROCESSORS 4)
+	endforeach()
 endif()
 
 # The benchmark, test and tool scripts must not leave processes behind when they end (tools/procutil.py).

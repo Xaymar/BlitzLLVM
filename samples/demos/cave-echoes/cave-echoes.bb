@@ -182,12 +182,15 @@ If soundWind Then LoopSound soundWind : SoundBus soundWind, ambienceBus
 If soundStep Then SoundBus soundStep, worldBus
 If soundClap Then SoundBus soundClap, worldBus
 
-; The looping sounds play all the time; the occluded ones get a low-pass each.
+; The looping sounds play all the time; the occluded ones get a low-pass each. Without a sound device every channel is 0.
 Global channelFire = 0, channelDrip = 0, channelRiver = 0, channelWind = 0
 Global occludeFire = 0, occludeDrip = 0, occludeRiver = 0
-If soundFire Then channelFire = EmitSound(soundFire, firePivot) : occludeFire = AddChannelEffect(channelFire, BB_EFFECT_LOWPASS)
-If soundDrip Then channelDrip = EmitSound(soundDrip, dripPivot) : occludeDrip = AddChannelEffect(channelDrip, BB_EFFECT_LOWPASS)
-If soundRiver Then channelRiver = EmitSound(soundRiver, riverPivot) : occludeRiver = AddChannelEffect(channelRiver, BB_EFFECT_LOWPASS)
+If soundFire Then channelFire = EmitSound(soundFire, firePivot)
+If channelFire Then occludeFire = AddChannelEffect(channelFire, BB_EFFECT_LOWPASS)
+If soundDrip Then channelDrip = EmitSound(soundDrip, dripPivot)
+If channelDrip Then occludeDrip = AddChannelEffect(channelDrip, BB_EFFECT_LOWPASS)
+If soundRiver Then channelRiver = EmitSound(soundRiver, riverPivot)
+If channelRiver Then occludeRiver = AddChannelEffect(channelRiver, BB_EFFECT_LOWPASS)
 If soundWind Then channelWind = PlaySound(soundWind)
 Global fireBlocked = False, dripBlocked = False, riverBlocked = False
 ApplyOptions()
@@ -286,6 +289,7 @@ End Function
 Function PlayStep()
 	If soundStep = 0 Then Return
 	Local channel = PlaySound(soundStep)
+	If channel = 0 Then Return
 	ChannelVolume channel, Rnd(0.45, 0.6)
 	If soundSource(KIND_STEP) = "" Then ChannelPitch channel, Rand(19000, 25000) ; Only the made-up step is 22050 Hz.
 	If optEcho Then ChannelSend channel, echoBus, 0.5
@@ -294,7 +298,7 @@ End Function
 Function Clap()
 	If soundClap = 0 Then Return
 	Local channel = PlaySound(soundClap)
-	If optEcho Then ChannelSend channel, echoBus, 1
+	If channel <> 0 And optEcho Then ChannelSend channel, echoBus, 1
 End Function
 
 ; --- Audio, every frame --------------------------------------------------------------------------------------------

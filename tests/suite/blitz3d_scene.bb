@@ -848,8 +848,7 @@ Function Test_cameras:Void()
 	PositionEntity source, 0, 0, 5
 	Local channel:Int32 = EmitSound(sound, source)
 	CheckTrue "EmitSound", channel >= 0
-	StopChannel channel
-	Check "EmitSound without a sound", EmitSound(0, source), 0
+	If channel <> 0 Then StopChannel channel
 	FreeSound sound
 	FreeEntity source
 	DeleteFile folder + "/silence.wav"

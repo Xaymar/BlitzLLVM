@@ -8,5 +8,5 @@ movie = OpenMovie("advert.mp4")
 ChannelPan MovieChannel(movie), -1 ; only on the left speaker
 ```
 @param movie  A movie handle from [OpenMovie](OpenMovie).
-@returns The channel, `0` for a movie without sound or without a sound device. It stays the same until [CloseMovie](CloseMovie), across [SeekMovie](SeekMovie) and loops.
+@returns The channel, `0` for a movie without sound or without a sound device. Check for it before you give it to a channel command, which stops on `0`. It stays the same until [CloseMovie](CloseMovie), across [SeekMovie](SeekMovie) and loops.
 @gap The movie plays, pauses and stops its sound: [StopChannel](StopChannel), [PauseChannel](PauseChannel), [ResumeChannel](ResumeChannel) and [ChannelPitch](ChannelPitch) on it are runtime errors, and [StopAudioBus](StopAudioBus) leaves it alone.

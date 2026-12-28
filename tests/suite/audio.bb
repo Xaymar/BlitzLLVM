@@ -57,16 +57,6 @@ SoundPan sound, 0
 SoundPan sound, 1
 suite_checks = suite_checks + 7
 
-; The 0 of a sound that failed to load does nothing, in every build. PlaySound gives no channel for it.
-Local bad:Int32 = LoadSound(folder + "/missing.wav")
-LoopSound bad
-SoundPitch bad, 44100
-SoundVolume bad, 0.5
-SoundPan bad, 0.5
-Check "PlaySound without a sound", PlaySound(bad), 0
-FreeSound bad
-suite_checks = suite_checks + 1
-
 ; Playing gives a channel, 0 if there is no sound device.
 Local channel:Int32 = PlaySound(sound)
 If channel <> 0 Then
@@ -81,15 +71,7 @@ If channel <> 0 Then
 	CheckFalse "A stopped channel", ChannelPlaying(channel)
 	suite_checks = suite_checks + 4
 Else
-	; Without a device, the functions still accept channels that do not exist.
-	CheckFalse "ChannelPlaying without a channel", ChannelPlaying(0)
-	ChannelVolume 0, 1
-	ChannelPan 0, 0
-	ChannelPitch 0, 22050
-	PauseChannel 0
-	ResumeChannel 0
-	StopChannel 0
-	suite_checks = suite_checks + 6
+	suite_checks = suite_checks + 4
 EndIf
 
 ; Music plays like a sound, from any file. A file that is not there gives no channel, and neither does a CD that is not there.
@@ -142,8 +124,6 @@ If channel <> 0
 Else
 	suite_checks = suite_checks + 3
 EndIf
-Check "GetChannelFalloff without a channel", GetChannelFalloff(0), 2
-SetChannelFalloff 0, 1
 SetFalloff 0
 Check "SetFalloff new", GetFalloff(), 0
 
@@ -193,7 +173,7 @@ Else
 EndIf
 Check "ListenerFalloff back", GetFalloff(), 0
 
-; ChannelDoppler and ChannelRadius are per channel. A channel that does not exist gives the defaults.
+; ChannelDoppler and ChannelRadius are per channel.
 channel = PlaySound(sound)
 If channel <> 0
 	Check "ChannelDoppler starts", GetChannelDoppler(channel), 1
@@ -206,10 +186,6 @@ If channel <> 0
 Else
 	suite_checks = suite_checks + 4
 EndIf
-ChannelDoppler 0, 0
-ChannelRadius 0, 1
-Check "GetChannelDoppler without a channel", GetChannelDoppler(0), 1
-Check "GetChannelRadius without a channel", GetChannelRadius(0), 0
 
 ; SoundRange is what the channels of a sound start with, ChannelRange changes one channel. 0 and 0 (the default) is no range.
 Check "SoundRange starts near", GetSoundRangeNear(sound), 0
@@ -229,9 +205,6 @@ Else
 	suite_checks = suite_checks + 4
 EndIf
 SoundRange sound, 0, 0
-ChannelRange 0, 1, 2
-Check "GetChannelRangeNear without a channel", GetChannelRangeNear(0), 0
-Check "GetChannelRangeFar without a channel", GetChannelRangeFar(0), 0
 
 ; Buses (BlitzLLVM). Bus 0 is the master bus, which everything plays on until it is moved. Buses feed other buses, and work without a
 ; sound device too: only what plays on them is silent then.
@@ -260,7 +233,6 @@ AudioBusParent cave, world
 ; A bus that is freed gives its children to its parent.
 FreeAudioBus world
 Check "FreeAudioBus moves the children", GetAudioBusParent(cave), 0
-FreeAudioBus 0
 Local again:Int32 = CreateAudioBus()
 CheckTrue "CreateAudioBus reuses a freed handle", again > 0
 
@@ -298,9 +270,6 @@ If channel <> 0
 Else
 	suite_checks = suite_checks + 1
 EndIf
-ChannelBus 0, cave
-Check "GetChannelBus without a channel", GetChannelBus(0), 0
-SoundBus 0, cave
 FreeAudioBus cave
 FreeAudioBus other
 FreeAudioBus again
@@ -370,7 +339,6 @@ FreeAudioScene paused
 FreeAudioScene normal
 FreeAudioScene other
 FreeAudioScene copy
-FreeAudioScene 0
 FreeAudioBus again
 FreeAudioBus music
 
@@ -447,33 +415,31 @@ FreeAudioScene under
 FreeAudioScene captured
 FreeAudioScene empty
 FreeAudioEffect reverb
-FreeAudioEffect 0
 
-; Effects on channels (BlitzLLVM) take the same commands as effects on buses. Without a sound device there is no channel, and an effect
-; on none still takes its commands, which then change nothing, like the commands of a channel that ended.
+; Effects on channels (BlitzLLVM) take the same commands as effects on buses.
 channel = PlaySound(sound)
-Local wall:Int32 = AddChannelEffect(channel, BB_EFFECT_LOWPASS)
-CheckTrue "AddChannelEffect", wall >= 65536
-Check "AddChannelEffect frequency", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 20000
-AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 800
-Check "AudioEffectParam on a channel effect", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 800
-AudioEffectBypass wall, True
-Local front:Int32 = AddChannelEffect(channel, BB_EFFECT_PEAK, 0)
-CheckTrue "AddChannelEffect handles", front <> wall
-Local held:Int32 = CreateAudioScene()
-CaptureAudioScene held
-AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 900
-ApplyAudioScene held
-Check "CaptureAudioScene leaves channel effects out", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 900
-AudioSceneParam held, wall, BB_EFFECTPARAM_FREQUENCY, 700
-ApplyAudioScene held
-Check "AudioSceneParam on a channel effect", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 700
-FreeAudioScene held
-FreeAudioEffect front
-; Sends: up to 4 buses per channel, a level of 0 removes one.
-Check "GetChannelSend without one", GetChannelSend(channel, world), 0
-ChannelSend channel, world, 0.5
-If channel Then
+If channel <> 0
+	Local wall:Int32 = AddChannelEffect(channel, BB_EFFECT_LOWPASS)
+	CheckTrue "AddChannelEffect", wall >= 65536
+	Check "AddChannelEffect frequency", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 20000
+	AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 800
+	Check "AudioEffectParam on a channel effect", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 800
+	AudioEffectBypass wall, True
+	Local front:Int32 = AddChannelEffect(channel, BB_EFFECT_PEAK, 0)
+	CheckTrue "AddChannelEffect handles", front <> wall
+	Local held:Int32 = CreateAudioScene()
+	CaptureAudioScene held
+	AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 900
+	ApplyAudioScene held
+	Check "CaptureAudioScene leaves channel effects out", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 900
+	AudioSceneParam held, wall, BB_EFFECTPARAM_FREQUENCY, 700
+	ApplyAudioScene held
+	Check "AudioSceneParam on a channel effect", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 700
+	FreeAudioScene held
+	FreeAudioEffect front
+	; Sends: up to 4 buses per channel, a level of 0 removes one.
+	Check "GetChannelSend without one", GetChannelSend(channel, world), 0
+	ChannelSend channel, world, 0.5
 	Check "ChannelSend", GetChannelSend(channel, world), 0.5
 	ChannelSend channel, world, 0
 	Check "ChannelSend 0 removes it", GetChannelSend(channel, world), 0
@@ -483,10 +449,11 @@ If channel Then
 	ChannelSend channel, world, 0 ; Removing one that is not there is fine at the limit.
 	StopChannel channel
 	Check "AudioEffectParam after the channel ended", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 700
+	AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 600
+	Check "A channel effect takes commands after its channel ended", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 600
+	FreeAudioEffect wall
 EndIf
-AudioEffectParam wall, BB_EFFECTPARAM_FREQUENCY, 600
-Check "A channel effect takes commands after its channel ended", GetAudioEffectParam(wall, BB_EFFECTPARAM_FREQUENCY), 600
-FreeAudioEffect wall
+
 ; Air absorption (BlitzLLVM).
 Check "GetListenerAirAbsorption starts", GetListenerAirAbsorption(), 0
 ListenerAirAbsorption 2

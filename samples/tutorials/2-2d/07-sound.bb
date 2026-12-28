@@ -54,10 +54,13 @@ While Not KeyHit(BB_KEY_ESCAPE)
 		If KeyHit(keys(i))
 			; PlaySound starts the sound and gives back a channel. The channel controls this one playing copy.
 			channel = PlaySound(sounds(current))
-			; ChannelPitch sets the playback rate in samples per second. Twice the rate is one octave higher.
-			ChannelPitch channel, Int(RATE * ratios(i))
-			ChannelVolume channel, volume ; 0 is silent, 1 is full volume.
-			ChannelPan channel, pan       ; -1 is left, 0 the middle, 1 right.
+			; The channel is 0 when the sound can't play, for example without a sound device. The commands below would stop the program then.
+			If channel <> 0
+				; ChannelPitch sets the playback rate in samples per second. Twice the rate is one octave higher.
+				ChannelPitch channel, Int(RATE * ratios(i))
+				ChannelVolume channel, volume ; 0 is silent, 1 is full volume.
+				ChannelPan channel, pan       ; -1 is left, 0 the middle, 1 right.
+			EndIf
 			lastNote = i
 		EndIf
 	Next

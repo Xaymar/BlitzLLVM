@@ -6,4 +6,4 @@ Frees an audio scene. What it set stays where it is. This is a BlitzLLVM extensi
 ```blitzbasic
 FreeAudioScene space
 ```
-@param scene  A scene from [CreateAudioScene](CreateAudioScene). `0` is ignored.
+@param scene  A scene from [CreateAudioScene](CreateAudioScene). Anything else, `0` included, is a runtime error.

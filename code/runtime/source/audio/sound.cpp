@@ -347,20 +347,19 @@ extern "C" {
 	}
 
 	static bb_sound* bb_sound_get(int32_t handle, const char* what) {
-		static bb_sound none; // Programs pass the 0 of a sound that failed to load, which Blitz ignores (also in a debug build).
-		if (handle == 0) {
-			memset(&none, 0, sizeof(none));
-			return &none;
-		}
-		if ((handle < 0) || (static_cast<uint32_t>(handle) >= bb_audio.sound_count) || !bb_audio.sounds[handle].used) {
+		if ((handle <= 0) || (static_cast<uint32_t>(handle) >= bb_audio.sound_count) || !bb_audio.sounds[handle].used) {
 			bb_handle_error(what, "sound", handle);
 		}
 		return &bb_audio.sounds[handle];
 	}
 
 	static bb_channel* bb_channel_get(int32_t handle, const char* what) {
+		if (handle == 0) {
+			bb_handle_zero(what, "channel"); // Also without a sound device, where PlaySound gives 0: a program has to check for it.
+			return NULL;
+		}
 		if (((handle < 0) || (static_cast<uint32_t>(handle) >= bb_audio.channel_count)) && bb_audio.channel_count > 0) {
-			BB_DEBUG_HANDLE_MISSING(what, "channel", handle); // A channel that was never given out. The ones that are over are fine to ask about.
+			bb_handle_missing(what, "channel", handle); // A channel that was never given out. The ones that are over are fine to ask about.
 		}
 		if ((handle <= 0) || (static_cast<uint32_t>(handle) >= bb_audio.channel_count) || !bb_audio.channels[handle].used) {
 			return NULL; // Channels end by themselves, programs can still hold on to them.
@@ -486,8 +485,12 @@ extern "C" {
 	}
 
 	void bb_free_sound(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("FreeSound", "sound");
+			return;
+		}
 		if ((handle > 0) && (static_cast<uint32_t>(handle) < bb_audio.sound_count) && !bb_audio.sounds[handle].used) {
-			BB_DEBUG_HANDLE_MISSING("FreeSound", "sound", handle); // Freed already: only a debug build stops, like FreeImage.
+			bb_handle_missing("FreeSound", "sound", handle); // Freed already: only a debug build stops, like FreeImage.
 			return;
 		}
 		bb_sound* sound = bb_sound_get(handle, "FreeSound");
@@ -503,18 +506,34 @@ extern "C" {
 	}
 
 	void bb_loop_sound(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("LoopSound", "sound");
+			return;
+		}
 		bb_sound_get(handle, "LoopSound")->loop = 1;
 	}
 
 	void bb_sound_volume(int32_t handle, float volume) {
+		if (handle == 0) {
+			bb_handle_zero("SoundVolume", "sound");
+			return;
+		}
 		bb_sound_get(handle, "SoundVolume")->volume = bb_clamp(volume, 0.0f, 1.0f);
 	}
 
 	void bb_sound_pan(int32_t handle, float pan) {
+		if (handle == 0) {
+			bb_handle_zero("SoundPan", "sound");
+			return;
+		}
 		bb_sound_get(handle, "SoundPan")->pan = bb_clamp(pan, -1.0f, 1.0f);
 	}
 
 	void bb_sound_pitch(int32_t handle, int32_t hertz) {
+		if (handle == 0) {
+			bb_handle_zero("SoundPitch", "sound");
+			return;
+		}
 		bb_sound_get(handle, "SoundPitch")->pitch = hertz;
 	}
 
@@ -561,6 +580,10 @@ extern "C" {
 	static void bb_scenes_forget(int32_t kind, int32_t target);
 
 	static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
+		if (handle == 0) {
+			bb_handle_zero(what, "sound");
+			return 0;
+		}
 		bb_sound* sound = bb_sound_get(handle, what);
 		if (!bb_audio.mixer || !sound->audio) {
 			return 0;
@@ -661,6 +684,9 @@ extern "C" {
 	}
 
 	int32_t bb_emit_sound(int32_t handle, int32_t entity) {
+		if (entity == 0) {
+			bb_handle_missing("EmitSound", "entity", entity);
+		}
 		return bb_play(handle, entity, "EmitSound");
 	}
 
@@ -1432,7 +1458,7 @@ extern "C" {
 	// Its channels, child buses and sounds go to its parent, which also takes over playing them without a gap.
 	void bb_free_audio_bus(int32_t handle) {
 		if (handle == 0) {
-			return;
+			bb_runtime_error("FreeAudioBus: the master bus (0) can't be freed.");
 		}
 		bb_bus* bus = bb_bus_get(handle, "FreeAudioBus");
 		int32_t parent = bus->parent;
@@ -1584,10 +1610,7 @@ extern "C" {
 
 	void bb_sound_bus(int32_t handle, int32_t bus) {
 		bb_bus_get(bus, "SoundBus");
-		bb_sound* sound = bb_sound_get(handle, "SoundBus");
-		if (handle) {
-			sound->bus = bus;
-		}
+		bb_sound_get(handle, "SoundBus")->bus = bus;
 	}
 
 	void bb_music_bus(int32_t bus) {
@@ -1733,9 +1756,6 @@ extern "C" {
 	}
 
 	void bb_free_audio_effect(int32_t handle) {
-		if (handle == 0) {
-			return;
-		}
 		bb_effect* effect = bb_effect_get(handle, "FreeAudioEffect");
 		if (!effect->ended) {
 			bb_bus_lock();
@@ -1853,11 +1873,11 @@ extern "C" {
 		channel->mix = NULL;
 	}
 
-	// The channel of an effect handle: an effect on a channel that ended, or on none (no sound device), still takes its commands, which then
+	// The channel of an effect handle: an effect on a channel that ended still takes its commands, which then
 	// change nothing that is heard, like channel commands on a channel that ended.
 	int32_t bb_add_channel_effect(int32_t handle, int32_t type, int32_t position) {
+		int32_t slot = bb_effect_new(type, position, "AddChannelEffect"); // First, as it also checks the type.
 		bb_channel* channel = bb_channel_get(handle, "AddChannelEffect");
-		int32_t slot = bb_effect_new(type, position, "AddChannelEffect");
 		bb_effect* effect = &bb_audio.effects[slot];
 		effect->bus = -1;
 		if (!channel) {
@@ -2091,9 +2111,6 @@ extern "C" {
 	}
 
 	void bb_free_audio_scene(int32_t handle) {
-		if (handle == 0) {
-			return;
-		}
 		bb_scene* scene = bb_scene_get(handle, "FreeAudioScene");
 		bb_free(scene->values);
 		memset(scene, 0, sizeof(*scene));

@@ -1252,7 +1252,17 @@ extern "C" {
 		crossfade_links = static_cast<int32_t>(crossfades.size());
 	}
 
-	BB_ENTITY_COMMAND(void, bb_free_entity, "FreeEntity", (), ()) {
+	extern "C" void bb_free_entity_p(bb_handle_header* typed) {
+		destroy_entity(need_p(typed, "FreeEntity")->self);
+		bb_collect_textures();
+	}
+
+	extern "C" void bb_free_entity(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("FreeEntity", "entity");
+			return;
+		}
+		need(handle, "FreeEntity");
 		destroy_entity(handle);
 		bb_collect_textures();
 	}
@@ -1512,7 +1522,7 @@ extern "C" {
 			return;
 		}
 		if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
-			BB_DEBUG_HANDLE_MISSING("EntityTexture", "texture", texture);
+			bb_handle_missing("EntityTexture", "texture", texture);
 		}
 		if (texture && (frame > 0)) {
 			texture |= frame << texture_frame_shift;

@@ -96,6 +96,7 @@
 		{"match": "^tests/clipboard/", "areas": "graphics", "note": "The user32 declarations of suite-run-clipboard_user32"},
 		{"match": "^tests/suite/check_compat\\.bb$", "areas": "3d", "note": "Only the blitz3d_compatibility_ programs include it"},
 		{"match": "^tests/suite/(?P<suite>.+)\\.bb$", "areas": []},
+		{"match": "^tests/null_handles/", "areas": [], "note": "Only the tests null-handles-*, which no area owns, run"},
 		{"match": "^tests/objects/", "areas": "language", "note": "object-slots: the slots that objects are made in, whose numbers are the handles"},
 		{"match": "^tests/audio/", "areas": "audio"},
 		{"match": "^tests/gui/", "areas": "gui"},

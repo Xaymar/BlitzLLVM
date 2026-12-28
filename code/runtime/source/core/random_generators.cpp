@@ -225,10 +225,6 @@ extern "C" {
 	}
 
 	void bb_free_random(int32_t handle) {
-		if (handle == 0) {
-			BB_DEBUG_HANDLE_MISSING("FreeRandom", "random generator", handle); // Any other build leaves the 0 of a generator alone.
-			return;
-		}
 		bb_random* rng = bb_random_get(handle, "FreeRandom");
 		if (rng->engine == BB_RANDOM_MT19937) {
 			bb_free(rng->state.mt);

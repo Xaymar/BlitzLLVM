@@ -49,6 +49,7 @@ typedef int32_t bb_socket;
 #endif
 
 #include "blitzllvm/runtime/core/environment.hpp"
+#include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "files/streams.hpp"
 
@@ -455,6 +456,10 @@ extern "C" {
 	}
 
 	void bb_close_tcp_stream(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseTCPStream", "TCP stream");
+			return;
+		}
 		bb_tcp_get(handle, "CloseTCPStream", 0);
 		bb_stream* stream = bb_stream_get(handle, "CloseTCPStream");
 		stream->close(stream);
@@ -501,6 +506,10 @@ extern "C" {
 	}
 
 	void bb_close_tcp_server(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseTCPServer", "TCP server");
+			return;
+		}
 		bb_tcp_get(handle, "CloseTCPServer", 1);
 		bb_stream* stream = bb_stream_get(handle, "CloseTCPServer");
 		stream->close(stream);
@@ -847,6 +856,10 @@ extern "C" {
 	}
 
 	void bb_close_udp_stream(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseUDPStream", "UDP stream");
+			return;
+		}
 		bb_udp_get(handle, "CloseUDPStream");
 		bb_stream* stream = bb_stream_get(handle, "CloseUDPStream");
 		stream->close(stream);

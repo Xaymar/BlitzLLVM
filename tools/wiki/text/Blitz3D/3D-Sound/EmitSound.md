@@ -8,4 +8,4 @@ The example is the one under [CreateListener](CreateListener).
 @param sound  A sound handle.
 @param entity  The entity the sound comes from.
 @returns A channel handle for the playing sound.
-@gap A debug build (`-d`) stops the program when the sound is 0 (a sound that failed to load) or does not exist, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a sound that failed to load, or a sound that does not exist, stops the program, see [Debug handle checks](Debug-Handle-Checks).

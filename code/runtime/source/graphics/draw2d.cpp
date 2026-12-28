@@ -499,8 +499,8 @@ extern "C" {
 	}
 
 	void bb_free_font(int32_t handle) {
-		if (!handle) {
-			BB_DEBUG_HANDLE_MISSING("FreeFont", "font", handle);
+		if (handle == 0) {
+			bb_handle_zero("FreeFont", "font");
 			return;
 		}
 		font_entry* f = font_of(handle);

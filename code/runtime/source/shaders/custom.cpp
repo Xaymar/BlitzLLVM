@@ -568,7 +568,7 @@ extern "C" {
 			return;
 		}
 		if (texture && !bb_texture_exists(texture)) {
-			BB_DEBUG_HANDLE_MISSING("SetShaderTexture", "texture", texture);
+			bb_handle_missing("SetShaderTexture", "texture", texture);
 		}
 		texture &= blitzllvm::runtime::texture_handle_mask;
 		if (texture && (frame > 0)) {

@@ -602,7 +602,6 @@ Function Test_generators:Void()
 	FreeRandom e
 	Local g:Int32 = CreateRandom(0, 1)
 	CheckS "Handle reused", g, e
-	FreeRandom 0
 
 	; xoshiro128** (engine 2) has numbers of its own, and a state of 32 digits.
 	x = CreateRandom(2, 12345)

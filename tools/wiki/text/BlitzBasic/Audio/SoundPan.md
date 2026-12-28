@@ -5,4 +5,4 @@
 Sets the stereo position that channels of this sound start with. Channels that are already playing keep theirs: use [ChannelPan](ChannelPan) for those.
 @param sound  A handle from [LoadSound](LoadSound).
 @param pan    -1 is only left, 0 the middle and 1 only right.
-@gap A debug build (`-d`) stops the program when the sound is 0 (a sound that failed to load) or does not exist, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a sound that failed to load, or a sound that does not exist, stops the program, see [Debug handle checks](Debug-Handle-Checks).

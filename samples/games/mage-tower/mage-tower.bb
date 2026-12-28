@@ -375,6 +375,7 @@ End Function
 Function PlaySfx(sound, pitch# = 1.0)
 	If sound = 0 Or optVolume = 0 Then Return
 	Local channel = PlaySound(sound)
+	If channel = 0 Then Return ; There is no sound device.
 	ChannelVolume channel, optVolume / 4.0
 	If pitch <> 1.0 Then ChannelPitch channel, Int(22050 * pitch)
 End Function

@@ -457,6 +457,7 @@ End Function
 Function PlaySfx(sound)
 	If sound = 0 Or optVolume = 0 Then Return
 	Local channel = PlaySound(sound)
+	If channel = 0 Then Return ; There is no sound device.
 	ChannelVolume channel, optVolume / 4.0
 End Function
 
@@ -2237,7 +2238,7 @@ Function StartEngine()
 	StopEngine()
 	If soundEngine = 0 Or optVolume = 0 Or Not optEngine Then Return
 	engineChannel = PlaySound(soundEngine)
-	ChannelVolume engineChannel, optVolume / 4.0 * 0.35
+	If engineChannel <> 0 Then ChannelVolume engineChannel, optVolume / 4.0 * 0.35
 End Function
 
 Function StopEngine()
@@ -2259,9 +2260,9 @@ End Function
 Function UpdateLoops()
 	Local racing = state = STATE_RACE And optVolume > 0
 	If racing And player\shield > 0 And player\respawn = 0
-		If shieldChannel = 0
+		If shieldChannel = 0 And soundShieldHum <> 0
 			shieldChannel = PlaySound(soundShieldHum)
-			ChannelVolume shieldChannel, optVolume / 4.0 * 0.5
+			If shieldChannel <> 0 Then ChannelVolume shieldChannel, optVolume / 4.0 * 0.5
 		EndIf
 	ElseIf shieldChannel <> 0
 		StopChannel shieldChannel
@@ -2269,9 +2270,9 @@ Function UpdateLoops()
 		If racing Then PlaySfx(soundShieldDown)
 	EndIf
 	If racing And player\autopilot > 0 And player\respawn = 0
-		If computerChannel = 0
+		If computerChannel = 0 And soundComputer <> 0
 			computerChannel = PlaySound(soundComputer)
-			ChannelVolume computerChannel, optVolume / 4.0 * 0.6
+			If computerChannel <> 0 Then ChannelVolume computerChannel, optVolume / 4.0 * 0.6
 		EndIf
 	ElseIf computerChannel <> 0
 		StopChannel computerChannel

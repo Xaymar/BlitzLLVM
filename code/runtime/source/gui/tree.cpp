@@ -197,8 +197,8 @@ extern "C" {
 	}
 
 	void bb_free_tree_view_node(int32_t handle) {
-		if (!handle) {
-			BB_DEBUG_HANDLE_MISSING("FreeTreeViewNode", "tree view node", handle);
+		if (handle == 0) {
+			bb_handle_zero("FreeTreeViewNode", "tree view node");
 			return;
 		}
 		node* n = need_node(handle, "FreeTreeViewNode");

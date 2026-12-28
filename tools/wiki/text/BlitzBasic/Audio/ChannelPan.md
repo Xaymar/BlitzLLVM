@@ -18,4 +18,4 @@ StopChannel ch
 @param channel  A channel handle from [PlaySound](PlaySound) or [PlayMusic](PlayMusic).
 @param pan      -1 is only left, 0 the middle and 1 only right. Values outside that range are limited to it.
 @gap Panning is done by turning down the opposite speaker, so the sound does not get louder when it is panned to one side.
-@gap A debug build (`-d`) stops the program when the channel was never given out. A channel that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
+@gap The channel 0, which [PlaySound](PlaySound) gives when there is no sound device, stops the program: check for it. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).

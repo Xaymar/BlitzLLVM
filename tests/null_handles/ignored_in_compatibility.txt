@@ -1,0 +1,31 @@
+# What the originals ignore when it is given 0: these commands stop the program everywhere but in compatibility mode, which carries on like
+# the original. The name behind a command says that only that original has it.
+FreeSound.sound
+LoopSound.sound
+SoundVolume.sound
+SoundPan.sound
+SoundPitch.sound
+PlaySound.sound
+EmitSound.sound Blitz3D
+StopChannel.channel
+PauseChannel.channel
+ResumeChannel.channel
+ChannelPlaying.channel
+ChannelVolume.channel
+ChannelPan.channel
+ChannelPitch.channel
+FreeBank.bank
+FreeTimer.timer
+FreeImage.image
+FreeTexture.texture Blitz3D
+FreeBrush.brush Blitz3D
+FreeEntity.entity Blitz3D
+CloseMovie.movie Blitz3D
+CloseDir.directory
+FreeFont.font
+FreeGadget.gadget BlitzPlus
+FreeTreeViewNode.node BlitzPlus
+CloseFile.stream
+CloseTCPStream.tcpStream
+CloseTCPServer.tcpServer
+CloseUDPStream.udpStream

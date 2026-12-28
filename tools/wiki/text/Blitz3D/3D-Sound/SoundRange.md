@@ -14,4 +14,4 @@ Next
 @param sound  A sound handle from [Load3DSound](Load3DSound).
 @param near  Up to this distance, in units of the world, the sound plays at full volume.
 @param far  From this distance on, in units of the world, the sound is silent. `0` is no end. Otherwise it has to be past `near`.
-@gap `0, 0` (the default) is no range, the falloff of the original. How the volume falls between the two is described at [ChannelRange](ChannelRange). Distances below 0, or a far distance that is not past the near one, are a runtime error. The 0 of a sound that failed to load is ignored.
+@gap `0, 0` (the default) is no range, the falloff of the original. How the volume falls between the two is described at [ChannelRange](ChannelRange). Distances below 0, or a far distance that is not past the near one, are a runtime error. So is the 0 of a sound that failed to load.

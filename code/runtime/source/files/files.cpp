@@ -22,6 +22,7 @@
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/memory.hpp"
 #include "core/compatibility.hpp"
+#include "core/handle_check.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
 #include "text/cp1252.hpp"
@@ -277,6 +278,10 @@ extern "C" {
 	}
 
 	void bb_close_file(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseFile", "file or stream");
+			return;
+		}
 		bb_stream* stream = bb_stream_get(handle, "CloseFile");
 		if (stream->kind == BB_STREAM_FILE) {
 			fclose(stream->file);

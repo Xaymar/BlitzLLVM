@@ -15,6 +15,7 @@
 
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "core/handle_check.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
 #include "text/cp1252.hpp"
@@ -100,6 +101,10 @@ extern "C" {
 	}
 
 	void bb_free_bank(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("FreeBank", "bank");
+			return;
+		}
 		bb_bank* bank = bb_bank_get(handle, "FreeBank");
 		bb_free(bank->data);
 		bank->data = NULL;

@@ -299,6 +299,10 @@ extern "C" {
 	}
 
 	void bb_free_brush(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("FreeBrush", "brush");
+			return;
+		}
 		need_brush(handle, "FreeBrush") = brush_entry();
 		bb_collect_textures();
 	}
@@ -498,7 +502,7 @@ extern "C" {
 	void bb_brush_texture(int32_t handle, int32_t texture, int32_t frame, int32_t index) {
 		brush_entry& e = need_brush(handle, "BrushTexture");
 		if (texture && !bb_texture_exists(texture)) { // A 0 takes the texture off.
-			BB_DEBUG_HANDLE_MISSING("BrushTexture", "texture", texture);
+			bb_handle_missing("BrushTexture", "texture", texture);
 		}
 		if (texture && (frame > 0)) {
 			texture |= frame << texture_frame_shift;

@@ -577,8 +577,8 @@ extern "C" {
 	// What all gadgets have
 	////////////////////////////////////////////////////////////////////////////////
 	void bb_free_gadget(int32_t handle) {
-		if (!handle) {
-			BB_DEBUG_HANDLE_MISSING("FreeGadget", "gadget", handle);
+		if (handle == 0) {
+			bb_handle_zero("FreeGadget", "gadget");
 			return;
 		}
 		need_gadget(handle, "FreeGadget");

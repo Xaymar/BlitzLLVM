@@ -7,11 +7,9 @@ cli-verbose_long_only
 suite-compile-blitz3d_negative_light_pixels
 suite-compile-graphics_depth_pixels
 suite-debug-compile-fail-brushtexture_freed
-suite-debug-compile-fail-closemovie_zero
 suite-debug-compile-fail-entitytexture_freed
 suite-debug-compile-fail-freeimage_twice
 suite-debug-compile-fail-freetexture_twice
-suite-debug-compile-fail-freetexture_zero
 suite-debug-compile-fail-moviewidth_never
 suite-debug-compile-fail-pixel_fast_copypixelfast_unlocked_pixels
 suite-debug-compile-fail-pixel_fast_readpixelfast64_unlocked_pixels
@@ -23,11 +21,9 @@ suite-debug-compile-fail-stopchannel_never
 suite-debug-compile-fail-texturewidth_freed
 suite-debug-compile-graphics_save_async_pixels
 suite-debug-run-fail-brushtexture_freed
-suite-debug-run-fail-closemovie_zero
 suite-debug-run-fail-entitytexture_freed
 suite-debug-run-fail-freeimage_twice
 suite-debug-run-fail-freetexture_twice
-suite-debug-run-fail-freetexture_zero
 suite-debug-run-fail-moviewidth_never
 suite-debug-run-fail-pixel_fast_copypixelfast_unlocked_pixels
 suite-debug-run-fail-pixel_fast_readpixelfast64_unlocked_pixels

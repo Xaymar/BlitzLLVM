@@ -32,6 +32,17 @@ COMPATIBILITY_FAILURES = {
     # AnimateEntity is not a command of the original Blitz3D (it has Animate), so the sample doesn't build there either.
     "blitz3d/_release/samples/mak/anim/makbot/MAK-sfx.bb",
 }
+# Programs that give 0 to a sound or channel command, which only compatibility mode ignores like the original, so they are built in it to run.
+# The others are built without it, as most people build them.
+NEEDS_COMPATIBILITY = {
+    # StopChannel and ChannelVolume before anything played.
+    "blitzplus_msvc2017/_release/samples/Rob/BlitzAlarm/Blitz Alarm Clock.bb",
+    "blitzplus_msvc2017/_release/samples/TeraBit/dj3/DJ3.bb",
+    # ChannelVolume, ChannelPlaying and PauseChannel on what PlaySound gave, which is 0 without a sound device.
+    "blitz3d/_release/samples/Hi-Toro/Death Island/deathisland.bb",
+    "blitz3d/_release/samples/RobHutchinson/SkyPlateau/SkyPlateau.bb",
+    "blitzplus_msvc2017/_release/games/Aristoids/aristoids.bb",
+}
 INCLUDE = re.compile(r'^\s*include\s+"([^"]+)"', re.IGNORECASE | re.MULTILINE)
 
 
@@ -123,6 +134,8 @@ def compile_one(blitzcc, program, out):
     try:
         # BlitzPlus kept images and fonts across Graphics, Blitz3D freed them.
         mode = ["--blitzplus"] if program.replace("\\", "/").startswith("blitzplus_msvc2017/") else []
+        if program.replace("\\", "/") in NEEDS_COMPATIBILITY:
+            mode.append("--compatibility")
         run = procutil.run([blitzcc, source, "-o", exe] + mode, cwd=os.path.dirname(source), capture_output=True, text=True, timeout=300)
         text = (run.stdout + run.stderr).strip()
         return program, run.returncode == 0, text

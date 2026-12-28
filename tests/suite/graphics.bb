@@ -191,7 +191,6 @@ SetFont font
 FreeFont font
 Check "FreeFont while in use", FontHeight(), 13
 FreeFont second
-If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then FreeFont 0
 suite_checks = suite_checks + 1
 
 ; Handles, and which rectangles touch. An image is drawn with its handle at the position it is given.
@@ -321,18 +320,8 @@ CheckTrue "VWait waits", MilliSecs() - start >= 40
 Check "Stats3D", Stats3D(0), 0
 Check "Stats3D other", Stats3D(5), 0
 
-; A movie that can't be played is no movie, which every function can take (the movies that can be played are in graphics_movies.bb).
-Local movie:Int32 = OpenMovie("suite_does_not_exist.avi")
-Check "OpenMovie", movie, 0
-; A debug build (-d) stops the program at a command that is given the 0 of a movie that could not be opened, see tests/suite/fail.
-If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then
-	Check "MovieWidth", MovieWidth(movie), 0
-	Check "MovieHeight", MovieHeight(movie), 0
-	Check "MoviePlaying", MoviePlaying(movie), 0
-	DrawMovie movie, 0, 0
-	DrawMovie movie, 10, 10, 50, 50
-	CloseMovie movie
-EndIf
+; A movie that can't be played is no movie (the movies that can be played are in graphics_movies.bb).
+Check "OpenMovie", OpenMovie("suite_does_not_exist.avi"), 0
 suite_checks = suite_checks + 1
 
 ; A picture that is not there does not fill anything.

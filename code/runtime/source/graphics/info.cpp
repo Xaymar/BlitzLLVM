@@ -19,6 +19,7 @@
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/environment.hpp"
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "graphics/internal.hpp"
 
@@ -286,7 +287,9 @@ extern "C" {
 
 	// A buffer is never copied to a system memory backup, so there is nothing to tell it about.
 	void bb_buffer_dirty(int32_t buffer) {
-		(void)buffer;
+		if (buffer == 0) {
+			bb_handle_missing("BufferDirty", "buffer", buffer);
+		}
 	}
 
 	// How BlitzPlus names the format of the screen.
