@@ -20,23 +20,22 @@ at every whole frame, as .b3d has only whole frames. Surfaces of more than 65535
 
 The skeleton of a skinned mesh hangs below the mesh, which is the top node and has the animation, as .b3d wants it, and its joints are where the inverse bind matrices of the file
 put them; every joint has a key on every frame, so the animation decides where it is, as in BlitzLLVM.
-Needs numpy.
+Plain Python, no packages needed.
 """
 import argparse
+import bisect
 import json
 import math
 import os
 import struct
 import sys
 
-import numpy as np
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 60
 MAX_VERTS = 65535
 
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
-TYPES = {5120: (np.int8, 127.0), 5121: (np.uint8, 255.0), 5122: (np.int16, 32767.0), 5123: (np.uint16, 65535.0), 5125: (np.uint32, None), 5126: (np.float32, None)}
+TYPES = {5120: ("b", 127.0), 5121: ("B", 255.0), 5122: ("h", 32767.0), 5123: ("H", 65535.0), 5125: ("I", None), 5126: ("f", None)}
 
 
 class Glb:
@@ -61,27 +60,24 @@ class Glb:
         return self.bin[start:start + v["byteLength"]], v.get("byteStride", 0)
 
     def accessor(self, index):
-        """The values of an accessor as floats (normalized integers as 0 to 1) or integers, one row per element."""
+        """The values of an accessor as floats (normalized integers as 0 to 1) or integers, one list per element."""
         a = self.j["accessors"][index]
         if "sparse" in a:
             raise ValueError("sparse accessors are not supported")
-        dtype, norm = TYPES[a["componentType"]]
+        code, norm = TYPES[a["componentType"]]
         comps = COMPONENTS[a["type"]]
         count = a["count"]
         raw, stride = self.view(a["bufferView"])
-        itemsize = np.dtype(dtype).itemsize
-        stride = stride or comps * itemsize
+        fmt = struct.Struct("<%d%s" % (comps, code))
+        stride = stride or fmt.size
         offset = a.get("byteOffset", 0)
-        out = np.empty((count, comps), dtype=dtype)
-        row = np.frombuffer(raw, dtype=np.uint8)
-        for i in range(count):  # Strided views are rare and small here; plain ones go through the fast path below.
-            if stride == comps * itemsize:
-                out = np.frombuffer(raw, dtype=dtype, count=count * comps, offset=offset).reshape(count, comps).copy()
-                break
-            out[i] = np.frombuffer(row[offset + i * stride:offset + i * stride + comps * itemsize].tobytes(), dtype=dtype)
+        if stride == fmt.size:
+            rows = [list(r) for r in fmt.iter_unpack(raw[offset:offset + count * stride])]
+        else:
+            rows = [list(fmt.unpack_from(raw, offset + i * stride)) for i in range(count)]
         if a.get("normalized") and norm:
-            return out.astype(np.float64) / norm
-        return out.astype(np.float64) if dtype == np.float32 else out
+            return [[v / norm for v in r] for r in rows]
+        return rows
 
     def image(self, index):
         img = self.j["images"][index]
@@ -89,40 +85,79 @@ class Glb:
         return raw, (".png" if img.get("mimeType") == "image/png" else ".jpg")
 
 
-# Matrices of glTF (4x4, numpy, column vectors).
+# Matrices of glTF: 4x4 lists of rows (m[row][column]), column vectors.
+def identity():
+    return [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+
+
+def column_major(v):
+    """A matrix from 16 values in the column order of glTF."""
+    return [[float(v[c * 4 + r]) for c in range(4)] for r in range(4)]
+
+
+def matmul(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def inverse(m):
+    """The inverse of a 4x4 matrix (Gauss-Jordan with partial pivoting)."""
+    a = [list(m[r]) + [1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+    for c in range(4):
+        p = max(range(c, 4), key=lambda r: abs(a[r][c]))
+        if abs(a[p][c]) < 1e-300:
+            raise ValueError("a matrix that has no inverse")
+        a[c], a[p] = a[p], a[c]
+        d = a[c][c]
+        a[c] = [v / d for v in a[c]]
+        for r in range(4):
+            if r != c and a[r][c] != 0.0:
+                f = a[r][c]
+                a[r] = [x - f * y for x, y in zip(a[r], a[c])]
+    return [row[4:] for row in a]
+
+
+def length(v):
+    return math.sqrt(sum(c * c for c in v))
+
+
 def compose(t, q, s):
     x, y, z, w = q
-    r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-                  [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-                  [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
-    m = np.identity(4)
-    m[:3, :3] = r * np.array(s)[None, :]
-    m[:3, 3] = t
+    r = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    m = identity()
+    for i in range(3):
+        for j in range(3):
+            m[i][j] = r[i][j] * s[j]
+        m[i][3] = float(t[i])
     return m
 
 
 def decompose(m):
     """The translation, rotation (x, y, z, w) and scale of a matrix of glTF, as BlitzLLVM's loader takes a node matrix apart."""
-    t = m[:3, 3].copy()
-    cols = [m[:3, c] for c in range(3)]
-    s = [float(np.linalg.norm(c)) for c in cols]
-    r = np.array([c / l if l > 1e-12 else np.eye(3)[i] for i, (c, l) in enumerate(zip(cols, s))]).T
-    if np.linalg.det(r) < 0:
+    t = [m[0][3], m[1][3], m[2][3]]
+    cols = [[m[0][c], m[1][c], m[2][c]] for c in range(3)]
+    s = [length(c) for c in cols]
+    cols = [[v / l for v in c] if l > 1e-12 else [1.0 if k == i else 0.0 for k in range(3)] for i, (c, l) in enumerate(zip(cols, s))]
+    det = (cols[0][0] * (cols[1][1] * cols[2][2] - cols[2][1] * cols[1][2]) - cols[1][0] * (cols[0][1] * cols[2][2] - cols[2][1] * cols[0][2])
+           + cols[2][0] * (cols[0][1] * cols[1][2] - cols[1][1] * cols[0][2]))
+    if det < 0:
         s[0] = -s[0]
-        r[:, 0] = -r[:, 0]
-    tr = r[0, 0] + r[1, 1] + r[2, 2]
+        cols[0] = [-v for v in cols[0]]
+    r = [[cols[c][i] for c in range(3)] for i in range(3)]
+    tr = r[0][0] + r[1][1] + r[2][2]
     if tr > 0:
         S = math.sqrt(tr + 1) * 2
-        q = [(r[2, 1] - r[1, 2]) / S, (r[0, 2] - r[2, 0]) / S, (r[1, 0] - r[0, 1]) / S, 0.25 * S]
-    elif r[0, 0] > r[1, 1] and r[0, 0] > r[2, 2]:
-        S = math.sqrt(1 + r[0, 0] - r[1, 1] - r[2, 2]) * 2
-        q = [0.25 * S, (r[0, 1] + r[1, 0]) / S, (r[0, 2] + r[2, 0]) / S, (r[2, 1] - r[1, 2]) / S]
-    elif r[1, 1] > r[2, 2]:
-        S = math.sqrt(1 + r[1, 1] - r[0, 0] - r[2, 2]) * 2
-        q = [(r[0, 1] + r[1, 0]) / S, 0.25 * S, (r[1, 2] + r[2, 1]) / S, (r[0, 2] - r[2, 0]) / S]
+        q = [(r[2][1] - r[1][2]) / S, (r[0][2] - r[2][0]) / S, (r[1][0] - r[0][1]) / S, 0.25 * S]
+    elif r[0][0] > r[1][1] and r[0][0] > r[2][2]:
+        S = math.sqrt(1 + r[0][0] - r[1][1] - r[2][2]) * 2
+        q = [0.25 * S, (r[0][1] + r[1][0]) / S, (r[0][2] + r[2][0]) / S, (r[2][1] - r[1][2]) / S]
+    elif r[1][1] > r[2][2]:
+        S = math.sqrt(1 + r[1][1] - r[0][0] - r[2][2]) * 2
+        q = [(r[0][1] + r[1][0]) / S, 0.25 * S, (r[1][2] + r[2][1]) / S, (r[0][2] - r[2][0]) / S]
     else:
-        S = math.sqrt(1 + r[2, 2] - r[0, 0] - r[1, 1]) * 2
-        q = [(r[0, 2] + r[2, 0]) / S, (r[1, 2] + r[2, 1]) / S, 0.25 * S, (r[1, 0] - r[0, 1]) / S]
+        S = math.sqrt(1 + r[2][2] - r[0][0] - r[1][1]) * 2
+        q = [(r[0][2] + r[2][0]) / S, (r[1][2] + r[2][1]) / S, 0.25 * S, (r[1][0] - r[0][1]) / S]
     return t, normalized(q), s
 
 
@@ -133,7 +168,7 @@ def normalized(q):
 
 def node_parts(node):
     if "matrix" in node:
-        return decompose(np.array(node["matrix"], dtype=np.float64).reshape(4, 4).T)
+        return decompose(column_major(node["matrix"]))
     return (list(node.get("translation", [0, 0, 0])), normalized(node.get("rotation", [0, 0, 0, 1])), list(node.get("scale", [1, 1, 1])))
 
 
@@ -249,46 +284,53 @@ class Converter:
         if p.get("mode", 4) != 4:
             return None
         at = p["attributes"]
-        pos = self.g.accessor(at["POSITION"])[:, :3]
+        pos = [r[:3] for r in self.g.accessor(at["POSITION"])]
         count = len(pos)
-        idx = self.g.accessor(p["indices"]).reshape(-1).astype(np.int64) if "indices" in p else np.arange(count)
-        tris = idx[:len(idx) // 3 * 3].reshape(-1, 3)
-        tris = tris[(tris[:, 0] != tris[:, 1]) & (tris[:, 1] != tris[:, 2]) & (tris[:, 0] != tris[:, 2])]
+        idx = [r[0] for r in self.g.accessor(p["indices"])] if "indices" in p else list(range(count))
+        tris = [tuple(idx[i:i + 3]) for i in range(0, len(idx) // 3 * 3, 3)]
+        tris = [t for t in tris if t[0] != t[1] and t[1] != t[2] and t[0] != t[2]]
         if "NORMAL" in at:
-            nrm = self.g.accessor(at["NORMAL"])[:, :3]
+            nrm = [r[:3] for r in self.g.accessor(at["NORMAL"])]
         else:  # Made from the faces, as BlitzLLVM does (before the mirror, which does not change them but for the sign of x).
-            nrm = np.zeros_like(pos)
-            f = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+            nrm = [[0.0, 0.0, 0.0] for _ in range(count)]
+            faces = []
+            for a, b, c in tris:
+                e = [pos[b][k] - pos[a][k] for k in range(3)]
+                g = [pos[c][k] - pos[a][k] for k in range(3)]
+                faces.append((e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]))
             for k in range(3):
-                np.add.at(nrm, tris[:, k], f)
-            l = np.linalg.norm(nrm, axis=1)
-            nrm[l > 1e-20] /= l[l > 1e-20, None]
+                for t, f in zip(tris, faces):
+                    n = nrm[t[k]]
+                    n[0] += f[0]
+                    n[1] += f[1]
+                    n[2] += f[2]
+            for n in nrm:
+                l = length(n)
+                if l > 1e-20:
+                    n[0], n[1], n[2] = n[0] / l, n[1] / l, n[2] / l
         col = None
         if "COLOR_0" in at:
             col = self.g.accessor(at["COLOR_0"])
-            if col.shape[1] == 3:
-                col = np.hstack([col, np.ones((count, 1))])
+            if len(col[0]) == 3:
+                col = [r + [1.0] for r in col]
         mat = self.material(p.get("material"))
-        uvs = [self.g.accessor(at["TEXCOORD_%d" % s])[:, :2] if "TEXCOORD_%d" % s in at else None for s in (0, 1)]
+        uvs = [[r[:2] for r in self.g.accessor(at["TEXCOORD_%d" % s])] if "TEXCOORD_%d" % s in at else None for s in (0, 1)]
         first = mat["coord"] if mat["tex"] >= 0 else 0
         primary = uvs[first] if first in (0, 1) and uvs[first] is not None else uvs[0]
         secondary = uvs[1 if first == 0 else 0]
-        uv = primary.copy() if primary is not None else np.zeros((count, 2))
-        uv2 = secondary.copy() if secondary is not None else (primary.copy() if primary is not None else np.zeros((count, 2)))
-        if secondary is None:
-            uv2 = uv.copy()
+        uv = [list(r) for r in primary] if primary is not None else [[0.0, 0.0] for _ in range(count)]
+        uv2 = [list(r) for r in secondary] if secondary is not None else [list(r) for r in uv]
         if mat["transform"] and mat["tex"] >= 0 and primary is not None:
             (ox, oy), (sx, sy), rot = mat["transform"]
             cs, sn = math.cos(rot), math.sin(rot)
-            su, sv = uv[:, 0] * sx, uv[:, 1] * sy
-            uv = np.stack([cs * su - sn * sv + ox, sn * su + cs * sv + oy], axis=1)
+            uv = [[cs * (u * sx) - sn * (v * sy) + ox, sn * (u * sx) + cs * (v * sy) + oy] for u, v in uv]
         joints = weights = None
         if "JOINTS_0" in at and "WEIGHTS_0" in at:
-            joints = self.g.accessor(at["JOINTS_0"]).astype(np.int64)
+            joints = self.g.accessor(at["JOINTS_0"])
             weights = self.g.accessor(at["WEIGHTS_0"])
-        pos = pos * np.array([-1, 1, 1])
-        nrm = nrm * np.array([-1, 1, 1])
-        tris = tris[:, [0, 2, 1]]  # The front of a face goes around the other way in Blitz3D.
+        pos = [[-x, y, z] for x, y, z in pos]
+        nrm = [[-x, y, z] for x, y, z in nrm]
+        tris = [(a, c, b) for a, b, c in tris]  # The front of a face goes around the other way in Blitz3D.
         return {"pos": pos, "nrm": nrm, "col": col, "uv": uv, "uv2": uv2, "two": secondary is not None, "joints": joints, "weights": weights,
                 "tris": tris, "material": p.get("material")}
 
@@ -301,7 +343,7 @@ class Converter:
                 continue
             # Triangles in order, a new part whenever the vertices would pass the limit.
             remap, tris = {}, []
-            for t in prim["tris"].tolist():
+            for t in prim["tris"]:
                 new = sum(1 for v in t if v not in remap)
                 if used + len(remap) + new > MAX_VERTS:
                     if tris:
@@ -375,11 +417,11 @@ class Converter:
                 if "node" not in target or target["path"] not in ("translation", "rotation", "scale"):
                     continue
                 smp = a["samplers"][ch["sampler"]]
-                times = self.g.accessor(smp["input"]).reshape(-1)
+                times = [r[0] for r in self.g.accessor(smp["input"])]
                 values = self.g.accessor(smp["output"])
                 interp = smp.get("interpolation", "LINEAR")
-                if interp == "CUBICSPLINE":
-                    values = values.reshape(len(times), 3, -1)[:, 1, :]
+                if interp == "CUBICSPLINE":  # In-tangent, value, out-tangent per key: the values only.
+                    values = values[1::3]
                 channels[(target["node"], target["path"])] = (times, values, interp)
                 duration = max(duration, float(times[-1]))
             if not channels:
@@ -396,7 +438,7 @@ class Converter:
             return list(values[0])
         if t >= times[-1]:
             return list(values[-1])
-        i = int(np.searchsorted(times, t, side="right")) - 1
+        i = bisect.bisect_right(times, t) - 1
         a, b = list(values[i]), list(values[i + 1])
         if interp == "STEP":
             return a
@@ -409,8 +451,8 @@ class Converter:
         """A model with a skin: the mesh at the top, the tree of nodes with the joints below it."""
         skin = self.j["skins"][self.nodes[mesh_node]["skin"]]
         joints = skin["joints"]
-        ibm = self.g.accessor(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1) if "inverseBindMatrices" in skin else None
-        bind_world = {j: (np.linalg.inv(ibm[k]) if ibm is not None else None) for k, j in enumerate(joints)}
+        ibm = [column_major(r) for r in self.g.accessor(skin["inverseBindMatrices"])] if "inverseBindMatrices" in skin else None
+        bind_world = {j: (inverse(ibm[k]) if ibm is not None else None) for k, j in enumerate(joints)}
         bones = {}
         parts = self.mesh_parts(self.nodes[mesh_node]["mesh"])
         if len(parts) != 1:
@@ -430,12 +472,12 @@ class Converter:
             t, q, s = node_parts(n)
             rest = compose(t, q, s)
             if bind_world.get(i) is not None:
-                local = np.linalg.inv(parent_world) @ bind_world[i]
+                local = matmul(inverse(parent_world), bind_world[i])
                 lt, lq, ls = decompose(local)
                 world = bind_world[i]
             else:
                 lt, lq, ls = t, q, s
-                world = parent_world @ rest
+                world = matmul(parent_world, rest)
             body = cstr(n.get("name", "node%d" % i)) + floats(*b3d_pos(lt)) + floats(*ls) + floats(*b3d_rot(lq))
             if i in bind_world:
                 k = joints.index(i)
@@ -462,7 +504,7 @@ class Converter:
         if anims:
             skin_body += chunk("ANIM", ints(0, frames) + floats(FPS))
         for r in roots:
-            skin_body += chunk("NODE", emit(r, np.identity(4)))
+            skin_body += chunk("NODE", emit(r, identity()))
         return chunk("NODE", skin_body), [(a[0], a[1]) for a in anims]
 
     def convert(self):
