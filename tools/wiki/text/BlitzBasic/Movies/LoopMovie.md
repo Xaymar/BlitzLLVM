@@ -14,4 +14,4 @@ Wend
 ```
 @param movie  A movie handle from [OpenMovie](OpenMovie).
 @param loop  1 to loop the movie, 0 to play it once. The default is 1.
-@gap A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).

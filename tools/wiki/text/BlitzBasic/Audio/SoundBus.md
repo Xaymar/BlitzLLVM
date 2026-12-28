@@ -7,5 +7,5 @@ Picks the bus that the channels of a sound start on, the way [SoundVolume](Sound
 SoundBus footsteps, world
 PlaySound footsteps ; plays on the world bus
 ```
-@param sound  A sound from [LoadSound](LoadSound) or [Load3DSound](Load3DSound). `0` is ignored.
+@param sound  A sound from [LoadSound](LoadSound) or [Load3DSound](Load3DSound). Anything else, `0` included, is a runtime error.
 @param bus  A bus from [CreateAudioBus](CreateAudioBus), or `0` for the master bus. Anything else is a runtime error.

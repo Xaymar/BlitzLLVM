@@ -6,4 +6,4 @@ The height of the pictures of a movie in pixels.
 @param movie  A movie handle from [OpenMovie](OpenMovie).
 @returns The height in pixels.
 @gap Nothing, the same as the original. It is the size of the picture in the file.
-@gap A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).

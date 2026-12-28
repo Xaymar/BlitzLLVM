@@ -5,4 +5,4 @@
 @returns The width of the texture in pixels, as it was created or loaded. For a texture made with LoadAnimTexture it is the width of one frame. With a level it is the width of that mip level: half of the one above it, and at least 1; 0 for a level that has no buffer (see [TextureBuffer](TextureBuffer)). Returns 0 for a handle that does not exist.
 @param texture  The texture.
 @param level    Mip level, 0 (the default) for the full size. A BlitzLLVM extension, see [TextureLevels](TextureLevels).
-@gap A debug build (`-d`) stops the program when the texture does not exist, other builds give 0, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a texture that failed to load stops the program. Any other texture that does not exist stops a debug build (`-d`) and gives 0 in other builds, see [Debug handle checks](Debug-Handle-Checks).

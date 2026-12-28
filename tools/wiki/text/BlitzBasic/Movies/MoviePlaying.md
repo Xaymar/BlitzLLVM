@@ -6,4 +6,4 @@ Tells whether a movie is still playing. It becomes 0 when the movie reaches its 
 @param movie  A movie handle from [OpenMovie](OpenMovie).
 @returns 1 while the movie plays, otherwise 0.
 @gap Nothing, the same as the original. It becomes 0 once the last picture has been shown and its sound has played, and calling it is what starts a movie that was not drawn yet. Movies do not loop: open the movie again to play it again.
-@gap A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+@gap The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).

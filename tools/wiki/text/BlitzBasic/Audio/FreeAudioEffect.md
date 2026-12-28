@@ -6,5 +6,5 @@ Takes an effect out of the chain of its bus or channel and frees it. A reverb or
 ```blitzbasic
 FreeAudioEffect muffle
 ```
-@param effect  An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). `0` is ignored, anything else that is not an effect is a runtime error.
+@param effect  An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). Anything else, `0` included, is a runtime error.
 @gap Every [audio scene](Audio-Scenes) forgets the effect, so an old scene never changes the effect that gets the same handle later. [FreeAudioBus](FreeAudioBus) frees the effects of the bus too. The effects of a channel that ended are let go of once a new effect needs their place.
