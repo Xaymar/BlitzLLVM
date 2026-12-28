@@ -38,6 +38,10 @@ NEEDS_COMPATIBILITY = {
     # StopChannel and ChannelVolume before anything played.
     "blitzplus_msvc2017/_release/samples/Rob/BlitzAlarm/Blitz Alarm Clock.bb",
     "blitzplus_msvc2017/_release/samples/TeraBit/dj3/DJ3.bb",
+    # ChannelVolume, ChannelPlaying and PauseChannel on what PlaySound gave, which is 0 without a sound device.
+    "blitz3d/_release/samples/Hi-Toro/Death Island/deathisland.bb",
+    "blitz3d/_release/samples/RobHutchinson/SkyPlateau/SkyPlateau.bb",
+    "blitzplus_msvc2017/_release/games/Aristoids/aristoids.bb",
 }
 INCLUDE = re.compile(r'^\s*include\s+"([^"]+)"', re.IGNORECASE | re.MULTILINE)
 
