@@ -310,6 +310,7 @@ End Function
 Function PlaySfx(sound)
 	If sound = 0 Or optVolume = 0 Then Return
 	Local channel = PlaySound(sound)
+	If channel = 0 Then Return ; There is no sound device.
 	ChannelVolume channel, optVolume / 4.0
 End Function
 
@@ -990,7 +991,7 @@ End Function
 Function StartEngine()
 	If optEngine And optVolume > 0 And soundEngine <> 0 And engineChannel = 0
 		engineChannel = PlaySound(soundEngine)
-		ChannelVolume engineChannel, optVolume / 4.0 * 0.5
+		If engineChannel <> 0 Then ChannelVolume engineChannel, optVolume / 4.0 * 0.5
 	EndIf
 End Function
 
