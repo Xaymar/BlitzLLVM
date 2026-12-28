@@ -49,19 +49,3 @@ runs:
           rm -f "$RUNNER_TEMP/selected.txt" "$RUNNER_TEMP/skipped.json"
           echo "MODE=all" >> "$GITHUB_ENV"
         fi
-    - name: Create tests/checker.png
-      shell: bash
-      # Some of the suite loads this 64 by 64 picture. It is not in the repository (tests/.gitignore ignores pictures).
-      env:
-        PY: ${{ inputs.python }}
-      run: |
-        $PY - <<'PYTHON'
-        import struct, zlib
-        size = 64
-        rows = b"".join(b"\x00" + b"".join((b"\xff\xff\xff" if ((x // 8) + (y // 8)) % 2 else b"\x20\x20\x20") for x in range(size)) for y in range(size))
-        def chunk(kind, data):
-            body = kind + data
-            return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
-        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
-        open("tests/checker.png", "wb").write(png)
-        PYTHON
