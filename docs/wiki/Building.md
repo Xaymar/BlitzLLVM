@@ -122,7 +122,7 @@ This compiles and runs every program in `tests/` and the function test suite in 
 The `Build` workflow (`.github/workflows/build.yml`) runs the tests on Linux, Windows and macOS (all of them, or only the ones a change can affect, see below), for every pull request to `root` and for every push to `root`. It also runs the tests that need a window and a GPU (`-DBLITZ_TEST_GPU=ON`): the runners have no GPU, so Mesa's llvmpipe renders Vulkan on the CPU inside a virtual X server (`xvfb-run`). To run the same thing on your own Linux machine:
 
 ```sh
-sudo apt-get install -y mesa-vulkan-drivers xvfb xdotool x11-utils
+sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers xvfb xdotool x11-utils
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBLITZ_TEST_GPU=ON
 cmake --build build
 cd build/code/compiler && xvfb-run -a -s "-noreset" ctest -j8 --output-on-failure

@@ -4,3 +4,6 @@
 # Full video memory: BLITZLLVM_TEST_VRAM_LIMIT_MB, textures that go to system memory or make room, and moving images together are the work
 # of the allocator of the Vulkan renderer. OpenGL leaves video memory to the driver.
 vram_pixels
+
+# The Vulkan validation layers.
+vulkan-validation_pixels

@@ -1474,6 +1474,9 @@ namespace blitzllvm::runtime::gfx {
 		g.can.anisotropy = supported.samplerAnisotropy == VK_TRUE;
 		g.can.compute_coverage = true;
 		enabled.samplerAnisotropy = supported.samplerAnisotropy;
+		// The pipelines of order-independent transparency blend each of their attachments in another way (see graphics/oit.cpp). It is optional in
+		// Vulkan, but desktop drivers have it, and Direct3D 11 and OpenGL 4 always do.
+		enabled.independentBlend = supported.independentBlend;
 		// The clip planes of SetCameraClipPlane are clip distances; without them the 3D vertex shader is the one that has none, and the planes do nothing.
 		g.can.clip_planes = supported.shaderClipDistance == VK_TRUE;
 		enabled.shaderClipDistance = supported.shaderClipDistance;

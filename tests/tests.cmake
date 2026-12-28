@@ -355,6 +355,15 @@ if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	set_tests_properties(vram_pixels PROPERTIES LABELS "gpu")
 endif()
 
+# The Vulkan validation layers find no errors in what the renderer does. Skipped (77) where the layers are not installed.
+if(Python3_FOUND AND BLITZ_TEST_GPU AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	add_test(
+		NAME vulkan-validation_pixels
+		COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/vulkan_validation.py" "${BLITZCC_TEST}" "${TEST_DIRECTORY}/cli/vulkan_validation.bb" "${PROJECT_BINARY_DIR}/cli/vulkan_validation"
+	)
+	set_tests_properties(vulkan-validation_pixels PROPERTIES LABELS "gpu" SKIP_RETURN_CODE 77 TIMEOUT 600)
+endif()
+
 # Texture streaming on every renderer: levels dropped under BLITZLLVM_TEST_TEXTURE_BUDGET_MB, given back in pieces (BLITZLLVM_TEST_UPLOAD_BUDGET_MB).
 if(Python3_FOUND AND BLITZ_TEST_GPU AND NOT WIN32)
 	add_test(
