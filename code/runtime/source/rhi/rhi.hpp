@@ -549,11 +549,10 @@ namespace blitzllvm::runtime::rhi {
 	/** Reports a result code of the backend that is not 0 the way a failed call of the backend is reported: a lost device is noted, so that the graphics are made again, and everything else ends the program with what as the name of the call. */
 	void check_result(int32_t native, const char* what);
 
-	/** What a frame slot needs to record, send and wait for its work: a command buffer, a fence that tells when the GPU is done, and a semaphore for the acquired window image. Backend handles for now. */
+	/** What a frame slot needs to record, send and wait for its work: a command buffer, and a fence that tells when the GPU is done. Backend handles for now. */
 	struct frame_sync {
 		uint64_t cmd = 0;
 		uint64_t fence = 0;
-		uint64_t acquired = 0;
 	};
 
 	frame_sync create_frame_sync();
@@ -837,7 +836,7 @@ namespace blitzllvm::runtime::rhi {
 	/** Whether the queue of the device, which was picked with another window, can show pictures on the surface. */
 	bool can_present_to(uint64_t surface);
 
-	/** A semaphore that an acquired window image signals (frame_sync::acquired is one), for a window that has no frame slots. destroy_semaphore leaves 0. */
+	/** A semaphore that an acquired window image signals. destroy_semaphore leaves 0. */
 	uint64_t create_semaphore();
 	void destroy_semaphore(uint64_t& semaphore);
 

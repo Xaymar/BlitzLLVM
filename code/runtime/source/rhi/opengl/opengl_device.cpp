@@ -2018,7 +2018,6 @@ namespace blitzllvm::runtime::rhi::opengl {
 		}
 		sync.cmd = 1;
 		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(fence ? fence : new gl_fence()));
-		sync.acquired = 1;
 		return sync;
 	}
 

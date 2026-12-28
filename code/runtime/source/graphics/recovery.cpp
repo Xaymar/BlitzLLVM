@@ -108,7 +108,6 @@ namespace blitzllvm::runtime::gfx::recovery {
 	static void reset_device_state() {
 		blitzllvm::runtime::rhi::forget_device(); // The handles of the device, the instance and the surface, and the layouts and pipelines that hang from it.
 		surface().chain = {};
-		surface().acquired = 0;
 
 		g.layout = blitzllvm::runtime::rhi::pipeline_layout();
 		g.triangles = blitzllvm::runtime::rhi::pipeline();

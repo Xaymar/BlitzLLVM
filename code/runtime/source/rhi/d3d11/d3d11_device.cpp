@@ -3147,7 +3147,6 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		}
 		sync.cmd = 1;
 		sync.fence = uint64_t(uintptr_t(fence ? fence : new d3d_fence()));
-		sync.acquired = 1;
 		return sync;
 	}
 

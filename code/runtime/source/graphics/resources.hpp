@@ -195,7 +195,7 @@ namespace blitzllvm::runtime::gfx {
 	};
 
 	struct frame_slot {
-		blitzllvm::runtime::rhi::frame_sync sync; // Command buffer, fence and the acquire semaphore (see rhi/rhi.hpp).
+		blitzllvm::runtime::rhi::frame_sync sync; // Command buffer and fence (see rhi/rhi.hpp).
 		rhi::gpu_buffer entity_buffer;
 		uint32_t entity_capacity = 0;
 		blitzllvm::runtime::rhi::binding_group entity_set;

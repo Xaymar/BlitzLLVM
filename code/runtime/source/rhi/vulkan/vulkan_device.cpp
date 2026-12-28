@@ -2539,17 +2539,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		cmd_info.commandBufferCount = 1;
 		VkCommandBuffer cmd = VK_NULL_HANDLE;
 		gfx::check(vkAllocateCommandBuffers(gfx::vkd.device, &cmd_info, &cmd), "vkAllocateCommandBuffers");
-		VkSemaphoreCreateInfo sem_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-		VkSemaphore acquired = VK_NULL_HANDLE;
-		gfx::check(vkCreateSemaphore(gfx::vkd.device, &sem_info, nullptr, &acquired), "vkCreateSemaphore");
 		sync.cmd = reinterpret_cast<uint64_t>(cmd);
 		sync.fence = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(make_timeline())); // A timeline semaphore, not a fence (vk_timeline)static_cast<vk_timeline>(.)
-		sync.acquired = reinterpret_cast<uint64_t>(acquired);
 		return sync;
 	}
 
 	void destroy_frame_sync(frame_sync& sync) {
-		vkDestroySemaphore(gfx::vkd.device, reinterpret_cast<VkSemaphore>(sync.acquired), nullptr);
 		gfx::vk_timeline* timeline = reinterpret_cast<gfx::vk_timeline*>(static_cast<uintptr_t>(sync.fence));
 		if (gfx::vkd.timeline == timeline) {
 			gfx::vkd.timeline = nullptr;
