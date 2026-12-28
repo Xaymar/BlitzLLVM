@@ -195,94 +195,91 @@ namespace blitzllvm::runtime::gfx::display_list {
 
 using namespace blitzllvm::runtime::gfx::display_list;
 
-extern "C" {
+// The displays are looked at again each time a program asks how many there are, so that it sees a display that was
+// plugged in or out. Numbers it got before may then be another display.
+int32_t bb_count_displays(void) {
+	list_displays();
+	return static_cast<int32_t>(displays.size());
+}
 
-	// The displays are looked at again each time a program asks how many there are, so that it sees a display that was
-	// plugged in or out. Numbers it got before may then be another display.
-	int32_t bb_count_displays(void) {
+int32_t bb_primary_display(void) {
+	if (!listed) {
 		list_displays();
-		return static_cast<int32_t>(displays.size());
 	}
+	return primary;
+}
 
-	int32_t bb_primary_display(void) {
-		if (!listed) {
-			list_displays();
-		}
-		return primary;
-	}
+const char* bb_display_name(int32_t display) {
+	const display_info* info = display_at(display);
+	return text(info ? info->name : std::string());
+}
 
-	const char* bb_display_name(int32_t display) {
-		const display_info* info = display_at(display);
-		return text(info ? info->name : std::string());
-	}
+// Where the display is on the desktop, which is where the display to the left of this one ends and can be negative.
+int32_t bb_display_x(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->x : 0;
+}
 
-	// Where the display is on the desktop, which is where the display to the left of this one ends and can be negative.
-	int32_t bb_display_x(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->x : 0;
-	}
+int32_t bb_display_y(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->y : 0;
+}
 
-	int32_t bb_display_y(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->y : 0;
-	}
+int32_t bb_display_width(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->current.width : 0;
+}
 
-	int32_t bb_display_width(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->current.width : 0;
-	}
+int32_t bb_display_height(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->current.height : 0;
+}
 
-	int32_t bb_display_height(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->current.height : 0;
-	}
+int32_t bb_display_depth(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->current.depth : 0;
+}
 
-	int32_t bb_display_depth(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->current.depth : 0;
-	}
+int32_t bb_display_refresh_rate(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->current.rate : 0;
+}
 
-	int32_t bb_display_refresh_rate(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->current.rate : 0;
-	}
+float bb_display_scale(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? info->scale : 0.0f;
+}
 
-	float bb_display_scale(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? info->scale : 0.0f;
-	}
+int32_t bb_count_display_modes(int32_t display) {
+	const display_info* info = display_at(display);
+	return info ? static_cast<int32_t>(info->modes.size()) : 0;
+}
 
-	int32_t bb_count_display_modes(int32_t display) {
-		const display_info* info = display_at(display);
-		return info ? static_cast<int32_t>(info->modes.size()) : 0;
-	}
+int32_t bb_display_mode_width(int32_t display, int32_t mode) {
+	const display_mode* found = mode_of(display, mode);
+	return found ? found->width : 0;
+}
 
-	int32_t bb_display_mode_width(int32_t display, int32_t mode) {
-		const display_mode* found = mode_of(display, mode);
-		return found ? found->width : 0;
-	}
+int32_t bb_display_mode_height(int32_t display, int32_t mode) {
+	const display_mode* found = mode_of(display, mode);
+	return found ? found->height : 0;
+}
 
-	int32_t bb_display_mode_height(int32_t display, int32_t mode) {
-		const display_mode* found = mode_of(display, mode);
-		return found ? found->height : 0;
-	}
+int32_t bb_display_mode_depth(int32_t display, int32_t mode) {
+	const display_mode* found = mode_of(display, mode);
+	return found ? found->depth : 0;
+}
 
-	int32_t bb_display_mode_depth(int32_t display, int32_t mode) {
-		const display_mode* found = mode_of(display, mode);
-		return found ? found->depth : 0;
-	}
+int32_t bb_display_mode_refresh_rate(int32_t display, int32_t mode) {
+	const display_mode* found = mode_of(display, mode);
+	return found ? found->rate : 0;
+}
 
-	int32_t bb_display_mode_refresh_rate(int32_t display, int32_t mode) {
-		const display_mode* found = mode_of(display, mode);
-		return found ? found->rate : 0;
-	}
+int32_t bb_count_refresh_rates(int32_t display, int32_t width, int32_t height) {
+	return static_cast<int32_t>(rates_of(display, width, height).size());
+}
 
-	int32_t bb_count_refresh_rates(int32_t display, int32_t width, int32_t height) {
-		return static_cast<int32_t>(rates_of(display, width, height).size());
-	}
-
-	int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index) {
-		std::vector<int32_t> rates = rates_of(display, width, height);
-		return ((index < 1) || (static_cast<size_t>(index) > rates.size())) ? 0 : rates[static_cast<size_t>(index) - 1];
-	}
+int32_t bb_refresh_rate_at(int32_t display, int32_t width, int32_t height, int32_t index) {
+	std::vector<int32_t> rates = rates_of(display, width, height);
+	return ((index < 1) || (static_cast<size_t>(index) > rates.size())) ? 0 : rates[static_cast<size_t>(index) - 1];
 }

@@ -21,287 +21,284 @@
 	#include <unistd.h>
 #endif
 
-extern "C" {
-
 #if defined(_WIN32)
-	////////////////////////////////////////////////////////////////////////////////
-	// Windows: the W functions.
-	////////////////////////////////////////////////////////////////////////////////
-	wchar_t* bb_name_to_wide(const char* name) {
-		// Invalid UTF-8 becomes U+FFFD (no MB_ERR_INVALID_CHARS): bb_program_to_system already read such names in the code page
-		// of the program, so only UTF-8 gets here.
-		int32_t units = MultiByteToWideChar(CP_UTF8, 0, name, -1, NULL, 0);
-		wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units > 0 ? units : 1) * sizeof(wchar_t)));
+////////////////////////////////////////////////////////////////////////////////
+// Windows: the W functions.
+////////////////////////////////////////////////////////////////////////////////
+wchar_t* bb_name_to_wide(const char* name) {
+	// Invalid UTF-8 becomes U+FFFD (no MB_ERR_INVALID_CHARS): bb_program_to_system already read such names in the code page
+	// of the program, so only UTF-8 gets here.
+	int32_t units = MultiByteToWideChar(CP_UTF8, 0, name, -1, NULL, 0);
+	wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units > 0 ? units : 1) * sizeof(wchar_t)));
+	if (!wide) {
+		return NULL;
+	}
+	if ((units <= 0) || !MultiByteToWideChar(CP_UTF8, 0, name, -1, wide, units)) {
+		wide[0] = 0;
+	}
+	return wide;
+}
+
+char* bb_name_from_wide(const wchar_t* wide, int32_t length) {
+	int32_t size = length ? WideCharToMultiByte(CP_UTF8, 0, wide, length, NULL, 0, NULL, NULL) : 0;
+	char* name = static_cast<char*>(bb_malloc(static_cast<size_t>(size > 0 ? size : 0) + 1));
+	if (!name) {
+		return NULL;
+	}
+	if ((size <= 0) || !WideCharToMultiByte(CP_UTF8, 0, wide, length, name, size, NULL, NULL)) {
+		size = 0;
+	}
+	name[size] = 0;
+	if ((length < 0) && (size > 0)) {
+		name[size - 1] = 0; // The NUL that came along with the text.
+	}
+	return name;
+}
+
+FILE* bb_name_fopen(const char* name, const char* mode) {
+	std::array<wchar_t, 16> wide_mode;
+	wchar_t* wide = bb_name_to_wide(name);
+	size_t i = 0;
+	for (; mode[i] && (i + 1 < wide_mode.size()); i++) {
+		wide_mode[i] = static_cast<wchar_t>(static_cast<uint8_t>(mode[i]));
+	}
+	wide_mode[i] = 0;
+	FILE* file = wide ? _wfopen(wide, wide_mode.data()) : NULL;
+	bb_free(wide);
+	return file;
+}
+
+int32_t bb_name_chdir(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	int32_t result = wide ? _wchdir(wide) : -1;
+	bb_free(wide);
+	return result;
+}
+
+char* bb_name_getenv(const char* name) {
+	// The wide environment of the C runtime, which it keeps in step with the narrow one that getenv reads.
+	wchar_t* wide = bb_name_to_wide(name);
+	const wchar_t* value = wide ? _wgetenv(wide) : NULL;
+	bb_free(wide);
+	return value ? bb_name_from_wide(value, -1) : NULL;
+}
+
+int32_t bb_name_setenv(const char* name, const char* value) {
+	wchar_t* wide_name = bb_name_to_wide(name);
+	wchar_t* wide_value = bb_name_to_wide(value);
+	int32_t result = (wide_name && wide_value) ? static_cast<int32_t>(_wputenv_s(wide_name, wide_value)) : -1;
+	bb_free(wide_name);
+	bb_free(wide_value);
+	return result;
+}
+
+int32_t bb_name_system(const char* command) {
+	wchar_t* wide = bb_name_to_wide(command);
+	int32_t result = wide ? _wsystem(wide) : -1;
+	bb_free(wide);
+	return result;
+}
+
+void* bb_name_load_library(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	void* module = wide ? static_cast<void*>(LoadLibraryW(wide)) : NULL;
+	bb_free(wide);
+	return module;
+}
+
+void* bb_name_find_library(const char* name) {
+	wchar_t* wide = bb_name_to_wide(name);
+	void* module = wide ? static_cast<void*>(GetModuleHandleW(wide)) : NULL;
+	bb_free(wide);
+	return module;
+}
+
+char* bb_name_app_path(void) {
+	// Paths can be longer than MAX_PATH; the buffer grows until the whole name fits.
+	for (DWORD units = MAX_PATH; units <= 32768; units *= 2) {
+		wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
 		if (!wide) {
 			return NULL;
 		}
-		if ((units <= 0) || !MultiByteToWideChar(CP_UTF8, 0, name, -1, wide, units)) {
-			wide[0] = 0;
+		DWORD length = GetModuleFileNameW(NULL, wide, units);
+		if ((length > 0) && (length < units)) {
+			char* name = bb_name_from_wide(wide, static_cast<int32_t>(length));
+			bb_free(wide);
+			return name;
 		}
-		return wide;
-	}
-
-	char* bb_name_from_wide(const wchar_t* wide, int32_t length) {
-		int32_t size = length ? WideCharToMultiByte(CP_UTF8, 0, wide, length, NULL, 0, NULL, NULL) : 0;
-		char* name = static_cast<char*>(bb_malloc(static_cast<size_t>(size > 0 ? size : 0) + 1));
-		if (!name) {
+		bb_free(wide);
+		if (!length) {
 			return NULL;
 		}
-		if ((size <= 0) || !WideCharToMultiByte(CP_UTF8, 0, wide, length, name, size, NULL, NULL)) {
-			size = 0;
-		}
-		name[size] = 0;
-		if ((length < 0) && (size > 0)) {
-			name[size - 1] = 0; // The NUL that came along with the text.
-		}
-		return name;
 	}
-
-	FILE* bb_name_fopen(const char* name, const char* mode) {
-		std::array<wchar_t, 16> wide_mode;
-		wchar_t* wide = bb_name_to_wide(name);
-		size_t i = 0;
-		for (; mode[i] && (i + 1 < wide_mode.size()); i++) {
-			wide_mode[i] = static_cast<wchar_t>(static_cast<uint8_t>(mode[i]));
-		}
-		wide_mode[i] = 0;
-		FILE* file = wide ? _wfopen(wide, wide_mode.data()) : NULL;
-		bb_free(wide);
-		return file;
-	}
-
-	int32_t bb_name_chdir(const char* name) {
-		wchar_t* wide = bb_name_to_wide(name);
-		int32_t result = wide ? _wchdir(wide) : -1;
-		bb_free(wide);
-		return result;
-	}
-
-	char* bb_name_getenv(const char* name) {
-		// The wide environment of the C runtime, which it keeps in step with the narrow one that getenv reads.
-		wchar_t* wide = bb_name_to_wide(name);
-		const wchar_t* value = wide ? _wgetenv(wide) : NULL;
-		bb_free(wide);
-		return value ? bb_name_from_wide(value, -1) : NULL;
-	}
-
-	int32_t bb_name_setenv(const char* name, const char* value) {
-		wchar_t* wide_name = bb_name_to_wide(name);
-		wchar_t* wide_value = bb_name_to_wide(value);
-		int32_t result = (wide_name && wide_value) ? static_cast<int32_t>(_wputenv_s(wide_name, wide_value)) : -1;
-		bb_free(wide_name);
-		bb_free(wide_value);
-		return result;
-	}
-
-	int32_t bb_name_system(const char* command) {
-		wchar_t* wide = bb_name_to_wide(command);
-		int32_t result = wide ? _wsystem(wide) : -1;
-		bb_free(wide);
-		return result;
-	}
-
-	void* bb_name_load_library(const char* name) {
-		wchar_t* wide = bb_name_to_wide(name);
-		void* module = wide ? static_cast<void*>(LoadLibraryW(wide)) : NULL;
-		bb_free(wide);
-		return module;
-	}
-
-	void* bb_name_find_library(const char* name) {
-		wchar_t* wide = bb_name_to_wide(name);
-		void* module = wide ? static_cast<void*>(GetModuleHandleW(wide)) : NULL;
-		bb_free(wide);
-		return module;
-	}
-
-	char* bb_name_app_path(void) {
-		// Paths can be longer than MAX_PATH; the buffer grows until the whole name fits.
-		for (DWORD units = MAX_PATH; units <= 32768; units *= 2) {
-			wchar_t* wide = static_cast<wchar_t*>(bb_malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
-			if (!wide) {
-				return NULL;
-			}
-			DWORD length = GetModuleFileNameW(NULL, wide, units);
-			if ((length > 0) && (length < units)) {
-				char* name = bb_name_from_wide(wide, static_cast<int32_t>(length));
-				bb_free(wide);
-				return name;
-			}
-			bb_free(wide);
-			if (!length) {
-				return NULL;
-			}
-		}
-		return NULL;
-	}
+	return NULL;
+}
 
 #else
-	////////////////////////////////////////////////////////////////////////////////
-	// Elsewhere names are UTF-8 for the system as they are.
-	////////////////////////////////////////////////////////////////////////////////
-	static char* bb_name_copy(const char* text) {
+////////////////////////////////////////////////////////////////////////////////
+// Elsewhere names are UTF-8 for the system as they are.
+////////////////////////////////////////////////////////////////////////////////
+static char* bb_name_copy(const char* text) {
+	size_t length = strlen(text);
+	char* copy = static_cast<char*>(bb_malloc(length + 1));
+	if (copy) {
+		memcpy(copy, text, length + 1);
+	}
+	return copy;
+}
+
+FILE* bb_name_fopen(const char* name, const char* mode) {
+	return fopen(name, mode);
+}
+
+int32_t bb_name_chdir(const char* name) {
+	return chdir(name);
+}
+
+char* bb_name_getenv(const char* name) {
+	const char* value = getenv(name);
+	return value ? bb_name_copy(value) : NULL;
+}
+
+int32_t bb_name_setenv(const char* name, const char* value) {
+	return setenv(name, value, 1);
+}
+
+int32_t bb_name_system(const char* command) {
+	return system(command);
+}
+
+void* bb_name_load_library(const char* name) {
+	return dlopen(name, RTLD_NOW);
+}
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+// Everywhere: SDL, which gives UTF-8 names to the W functions on Windows itself. What SDL gives back is copied into memory from bb_malloc.
+////////////////////////////////////////////////////////////////////////////////
+static char* bb_name_from_sdl(char* text) {
+	char* copy = NULL;
+	if (text) {
 		size_t length = strlen(text);
-		char* copy = static_cast<char*>(bb_malloc(length + 1));
+		copy = static_cast<char*>(bb_malloc(length + 1));
 		if (copy) {
 			memcpy(copy, text, length + 1);
 		}
-		return copy;
+		SDL_free(text);
 	}
+	return copy;
+}
 
-	FILE* bb_name_fopen(const char* name, const char* mode) {
-		return fopen(name, mode);
+int32_t bb_name_type(const char* name, int64_t* size) {
+	SDL_PathInfo info;
+	if (!SDL_GetPathInfo(name, &info) || (info.type == SDL_PATHTYPE_NONE)) {
+		return 0;
 	}
-
-	int32_t bb_name_chdir(const char* name) {
-		return chdir(name);
+	if (size) {
+		*size = static_cast<int64_t>(info.size);
 	}
+	return (info.type == SDL_PATHTYPE_DIRECTORY) ? 2 : 1;
+}
 
-	char* bb_name_getenv(const char* name) {
-		const char* value = getenv(name);
-		return value ? bb_name_copy(value) : NULL;
-	}
+// SDL_RemovePath takes files and folders alike, so these look at what is there first: DeleteFile leaves folders alone and DeleteDir files.
+int32_t bb_name_remove(const char* name) {
+	int32_t type = bb_name_type(name, NULL);
+	return ((type == 1) && SDL_RemovePath(name)) ? 0 : -1;
+}
 
-	int32_t bb_name_setenv(const char* name, const char* value) {
-		return setenv(name, value, 1);
-	}
+int32_t bb_name_rmdir(const char* name) {
+	int32_t type = bb_name_type(name, NULL);
+	return ((type == 2) && SDL_RemovePath(name)) ? 0 : -1;
+}
 
-	int32_t bb_name_system(const char* command) {
-		return system(command);
-	}
-
-	void* bb_name_load_library(const char* name) {
-		return dlopen(name, RTLD_NOW);
-	}
-
-#endif
-
-	////////////////////////////////////////////////////////////////////////////////
-	// Everywhere: SDL, which gives UTF-8 names to the W functions on Windows itself. What SDL gives back is copied into memory from bb_malloc.
-	////////////////////////////////////////////////////////////////////////////////
-	static char* bb_name_from_sdl(char* text) {
-		char* copy = NULL;
-		if (text) {
-			size_t length = strlen(text);
-			copy = static_cast<char*>(bb_malloc(length + 1));
-			if (copy) {
-				memcpy(copy, text, length + 1);
-			}
-			SDL_free(text);
-		}
-		return copy;
-	}
-
-	int32_t bb_name_type(const char* name, int64_t* size) {
-		SDL_PathInfo info;
-		if (!SDL_GetPathInfo(name, &info) || (info.type == SDL_PATHTYPE_NONE)) {
-			return 0;
-		}
-		if (size) {
-			*size = static_cast<int64_t>(info.size);
-		}
-		return (info.type == SDL_PATHTYPE_DIRECTORY) ? 2 : 1;
-	}
-
-	// SDL_RemovePath takes files and folders alike, so these look at what is there first: DeleteFile leaves folders alone and DeleteDir files.
-	int32_t bb_name_remove(const char* name) {
-		int32_t type = bb_name_type(name, NULL);
-		return ((type == 1) && SDL_RemovePath(name)) ? 0 : -1;
-	}
-
-	int32_t bb_name_rmdir(const char* name) {
-		int32_t type = bb_name_type(name, NULL);
-		return ((type == 2) && SDL_RemovePath(name)) ? 0 : -1;
-	}
-
-	// SDL_CreateDirectory also makes the folders above it, which CreateDir only does when asked to (files/filesystem.cpp), so a missing parent
-	// fails here, and so does a folder or file that is there already.
-	static bool bb_name_separator(char character) {
+// SDL_CreateDirectory also makes the folders above it, which CreateDir only does when asked to (files/filesystem.cpp), so a missing parent
+// fails here, and so does a folder or file that is there already.
+static bool bb_name_separator(char character) {
 #if defined(_WIN32)
-		return (character == '/') || (character == '\\');
+	return (character == '/') || (character == '\\');
 #else
-		return character == '/';
+	return character == '/';
 #endif
-	}
+}
 
-	int32_t bb_name_mkdir(const char* name) {
-		size_t length = strlen(name);
-		while (length && bb_name_separator(name[length - 1])) {
-			length--;
-		}
-		size_t parent = length;
-		while (parent && !bb_name_separator(name[parent - 1])) {
-			parent--;
-		}
-		if (!length || bb_name_type(name, NULL)) {
+int32_t bb_name_mkdir(const char* name) {
+	size_t length = strlen(name);
+	while (length && bb_name_separator(name[length - 1])) {
+		length--;
+	}
+	size_t parent = length;
+	while (parent && !bb_name_separator(name[parent - 1])) {
+		parent--;
+	}
+	if (!length || bb_name_type(name, NULL)) {
+		return -1;
+	}
+	if (parent) {
+		char* above = static_cast<char*>(bb_malloc(parent + 1));
+		if (!above) {
 			return -1;
 		}
-		if (parent) {
-			char* above = static_cast<char*>(bb_malloc(parent + 1));
-			if (!above) {
-				return -1;
-			}
-			memcpy(above, name, parent);
-			above[parent] = 0;
-			int32_t type = bb_name_type(above, NULL);
-			bb_free(above);
-			if (type != 2) {
-				return -1;
-			}
+		memcpy(above, name, parent);
+		above[parent] = 0;
+		int32_t type = bb_name_type(above, NULL);
+		bb_free(above);
+		if (type != 2) {
+			return -1;
 		}
-		return SDL_CreateDirectory(name) ? 0 : -1;
 	}
+	return SDL_CreateDirectory(name) ? 0 : -1;
+}
 
-	char* bb_name_getcwd(void) {
-		return bb_name_from_sdl(SDL_GetCurrentDirectory());
+char* bb_name_getcwd(void) {
+	return bb_name_from_sdl(SDL_GetCurrentDirectory());
+}
+
+// SDL_EnumerateDirectory reads the whole folder at once and leaves out "." and "..", which come first here.
+struct bb_name_dir {
+	std::vector<char*> names;
+	size_t next;
+};
+
+static SDL_EnumerationResult bb_name_dir_add(void* userdata, const char* folder, const char* name) {
+	(void)folder;
+	auto dir = static_cast<bb_name_dir*>(userdata);
+	size_t length = strlen(name);
+	char* copy = static_cast<char*>(bb_malloc(length + 1));
+	if (!copy) {
+		return SDL_ENUM_FAILURE;
 	}
+	memcpy(copy, name, length + 1);
+	dir->names.push_back(copy);
+	return SDL_ENUM_CONTINUE;
+}
 
-	// SDL_EnumerateDirectory reads the whole folder at once and leaves out "." and "..", which come first here.
-	struct bb_name_dir {
-		std::vector<char*> names;
-		size_t next;
-	};
-
-	static SDL_EnumerationResult bb_name_dir_add(void* userdata, const char* folder, const char* name) {
-		(void)folder;
-		auto dir = static_cast<bb_name_dir*>(userdata);
-		size_t length = strlen(name);
-		char* copy = static_cast<char*>(bb_malloc(length + 1));
-		if (!copy) {
-			return SDL_ENUM_FAILURE;
-		}
-		memcpy(copy, name, length + 1);
-		dir->names.push_back(copy);
-		return SDL_ENUM_CONTINUE;
+bb_name_dir* bb_name_dir_open(const char* name) {
+	auto dir = new bb_name_dir{};
+	for (const char* dots : {".", ".."}) {
+		bb_name_dir_add(dir, name, dots);
 	}
-
-	bb_name_dir* bb_name_dir_open(const char* name) {
-		auto dir = new bb_name_dir{};
-		for (const char* dots : {".", ".."}) {
-			bb_name_dir_add(dir, name, dots);
-		}
-		if ((dir->names.size() != 2) || !SDL_EnumerateDirectory(name, bb_name_dir_add, dir)) {
-			bb_name_dir_close(dir);
-			return NULL;
-		}
-		return dir;
+	if ((dir->names.size() != 2) || !SDL_EnumerateDirectory(name, bb_name_dir_add, dir)) {
+		bb_name_dir_close(dir);
+		return NULL;
 	}
+	return dir;
+}
 
-	char* bb_name_dir_next(bb_name_dir* dir) {
-		if (dir->next >= dir->names.size()) {
-			return NULL;
-		}
-		char* name = dir->names[dir->next];
-		dir->names[dir->next++] = NULL; // The caller frees it.
-		return name;
+char* bb_name_dir_next(bb_name_dir* dir) {
+	if (dir->next >= dir->names.size()) {
+		return NULL;
 	}
+	char* name = dir->names[dir->next];
+	dir->names[dir->next++] = NULL; // The caller frees it.
+	return name;
+}
 
-	void bb_name_dir_close(bb_name_dir* dir) {
-		if (dir) {
-			for (char* name : dir->names) {
-				bb_free(name);
-			}
-			delete dir;
+void bb_name_dir_close(bb_name_dir* dir) {
+	if (dir) {
+		for (char* name : dir->names) {
+			bb_free(name);
 		}
+		delete dir;
 	}
 }

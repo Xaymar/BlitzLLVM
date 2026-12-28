@@ -35,6 +35,8 @@ extern "C" {
 
 	// The program: the code of the main file, which the runtime calls once it is set up.
 	int32_t bb_program(void);
+	// Sets the runtime up before the program runs: called by the start-up code of the runtime and by programs that the recompiler made.
+	void bb_init(int32_t argc, char** argv);
 	// Core: program start, errors, strings, objects, banks, memory
 
 	uint8_t* bb_bank_pointer(int32_t handle);

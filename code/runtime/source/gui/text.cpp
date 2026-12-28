@@ -207,143 +207,140 @@ namespace blitzllvm::runtime::gui {
 
 using namespace blitzllvm::runtime::gui;
 
-extern "C" {
+const char* bb_text_field_text(int32_t handle) {
+	return string_result(need_kind(handle, K_TEXTFIELD, "TextFieldText")->text);
+}
 
-	const char* bb_text_field_text(int32_t handle) {
-		return string_result(need_kind(handle, K_TEXTFIELD, "TextFieldText")->text);
+void bb_set_text_area_tabs(int32_t handle, int32_t tabs) {
+	gadget* g = area(handle, "SetTextAreaTabs");
+	g->tabs = tabs < 1 ? 1 : tabs;
+	dirty();
+}
+
+void bb_set_text_area_font(int32_t handle, int32_t font) {
+	gadget* g = area(handle, "SetTextAreaFont");
+	g->font = font;
+	dirty();
+}
+
+void bb_set_text_area_color(int32_t handle, int32_t r, int32_t green, int32_t b, int32_t background) {
+	gadget* g = area(handle, "SetTextAreaColor");
+	if (background) {
+		g->back_color[0] = r & 255;
+		g->back_color[1] = green & 255;
+		g->back_color[2] = b & 255;
+		g->has_back = true;
+	} else {
+		g->text_color[0] = r & 255;
+		g->text_color[1] = green & 255;
+		g->text_color[2] = b & 255;
+		g->has_text_color = true;
 	}
+	dirty();
+}
 
-	void bb_set_text_area_tabs(int32_t handle, int32_t tabs) {
-		gadget* g = area(handle, "SetTextAreaTabs");
-		g->tabs = tabs < 1 ? 1 : tabs;
-		dirty();
+int32_t bb_text_area_len(int32_t handle, int32_t units) {
+	gadget* g = area(handle, "TextAreaLen");
+	return units == 2 ? line_count(*g) : text_area_length(*g);
+}
+
+int32_t bb_text_area_line_len(int32_t handle, int32_t line) {
+	gadget* g = area(handle, "TextAreaLineLen");
+	return line_start(*g, line + 1) - line_start(*g, line);
+}
+
+int32_t bb_text_area_char(int32_t handle, int32_t line) {
+	return line_start(*area(handle, "TextAreaChar"), line);
+}
+
+int32_t bb_text_area_line(int32_t handle, int32_t pos) {
+	return line_of(*area(handle, "TextAreaLine"), pos);
+}
+
+int32_t bb_text_area_cursor(int32_t handle, int32_t units) {
+	gadget* g = area(handle, "TextAreaCursor");
+	int32_t pos = g->caret < g->anchor ? g->caret : g->anchor;
+	return units == 2 ? line_of(*g, pos) : pos;
+}
+
+int32_t bb_text_area_sel_len(int32_t handle, int32_t units) {
+	gadget* g = area(handle, "TextAreaSelLen");
+	int32_t lo = g->caret < g->anchor ? g->caret : g->anchor;
+	int32_t hi = g->caret < g->anchor ? g->anchor : g->caret;
+	if (units == 2) {
+		return line_of(*g, hi) - line_of(*g, lo) + 1;
 	}
+	return hi - lo;
+}
 
-	void bb_set_text_area_font(int32_t handle, int32_t font) {
-		gadget* g = area(handle, "SetTextAreaFont");
-		g->font = font;
-		dirty();
+void bb_add_text_area_text(int32_t handle, const char* text) {
+	gadget* g = area(handle, "AddTextAreaText");
+	int32_t n = text_area_length(*g);
+	text_area_insert(*g, n, 0, text);
+	g->caret = g->anchor = text_area_length(*g);
+	caret_to_view(*g);
+}
+
+void bb_set_text_area_text(int32_t handle, const char* text, int32_t pos, int32_t len, int32_t units) {
+	gadget* g = area(handle, "SetTextAreaText");
+	adjust_range(*g, &pos, &len, units);
+	text_area_insert(*g, pos, len, text);
+}
+
+void bb_format_text_area_text(int32_t handle, int32_t r, int32_t green, int32_t b, int32_t flags, int32_t pos, int32_t len, int32_t units) {
+	gadget* g = area(handle, "FormatTextAreaText");
+	if (!adjust_range(*g, &pos, &len, units)) {
+		return;
 	}
-
-	void bb_set_text_area_color(int32_t handle, int32_t r, int32_t green, int32_t b, int32_t background) {
-		gadget* g = area(handle, "SetTextAreaColor");
-		if (background) {
-			g->back_color[0] = r & 255;
-			g->back_color[1] = green & 255;
-			g->back_color[2] = b & 255;
-			g->has_back = true;
-		} else {
-			g->text_color[0] = r & 255;
-			g->text_color[1] = green & 255;
-			g->text_color[2] = b & 255;
-			g->has_text_color = true;
+	// What was formatted there before is replaced.
+	text_format fresh;
+	fresh.pos = pos;
+	fresh.len = len;
+	fresh.r = r & 255;
+	fresh.g = green & 255;
+	fresh.b = b & 255;
+	fresh.flags = flags;
+	buffer<text_format> kept;
+	for (uint32_t i = 0; i < g->formats.size; i++) {
+		text_format f = g->formats[i];
+		int32_t end = f.pos + f.len;
+		if ((end <= pos) || (f.pos >= pos + len)) {
+			kept.push(f);
+			continue;
 		}
-		dirty();
-	}
-
-	int32_t bb_text_area_len(int32_t handle, int32_t units) {
-		gadget* g = area(handle, "TextAreaLen");
-		return units == 2 ? line_count(*g) : text_area_length(*g);
-	}
-
-	int32_t bb_text_area_line_len(int32_t handle, int32_t line) {
-		gadget* g = area(handle, "TextAreaLineLen");
-		return line_start(*g, line + 1) - line_start(*g, line);
-	}
-
-	int32_t bb_text_area_char(int32_t handle, int32_t line) {
-		return line_start(*area(handle, "TextAreaChar"), line);
-	}
-
-	int32_t bb_text_area_line(int32_t handle, int32_t pos) {
-		return line_of(*area(handle, "TextAreaLine"), pos);
-	}
-
-	int32_t bb_text_area_cursor(int32_t handle, int32_t units) {
-		gadget* g = area(handle, "TextAreaCursor");
-		int32_t pos = g->caret < g->anchor ? g->caret : g->anchor;
-		return units == 2 ? line_of(*g, pos) : pos;
-	}
-
-	int32_t bb_text_area_sel_len(int32_t handle, int32_t units) {
-		gadget* g = area(handle, "TextAreaSelLen");
-		int32_t lo = g->caret < g->anchor ? g->caret : g->anchor;
-		int32_t hi = g->caret < g->anchor ? g->anchor : g->caret;
-		if (units == 2) {
-			return line_of(*g, hi) - line_of(*g, lo) + 1;
+		if (f.pos < pos) {
+			text_format before = f;
+			before.len = pos - f.pos;
+			kept.push(before);
 		}
-		return hi - lo;
-	}
-
-	void bb_add_text_area_text(int32_t handle, const char* text) {
-		gadget* g = area(handle, "AddTextAreaText");
-		int32_t n = text_area_length(*g);
-		text_area_insert(*g, n, 0, text);
-		g->caret = g->anchor = text_area_length(*g);
-		caret_to_view(*g);
-	}
-
-	void bb_set_text_area_text(int32_t handle, const char* text, int32_t pos, int32_t len, int32_t units) {
-		gadget* g = area(handle, "SetTextAreaText");
-		adjust_range(*g, &pos, &len, units);
-		text_area_insert(*g, pos, len, text);
-	}
-
-	void bb_format_text_area_text(int32_t handle, int32_t r, int32_t green, int32_t b, int32_t flags, int32_t pos, int32_t len, int32_t units) {
-		gadget* g = area(handle, "FormatTextAreaText");
-		if (!adjust_range(*g, &pos, &len, units)) {
-			return;
+		if (end > pos + len) {
+			text_format after = f;
+			after.pos = pos + len;
+			after.len = end - (pos + len);
+			kept.push(after);
 		}
-		// What was formatted there before is replaced.
-		text_format fresh;
-		fresh.pos = pos;
-		fresh.len = len;
-		fresh.r = r & 255;
-		fresh.g = green & 255;
-		fresh.b = b & 255;
-		fresh.flags = flags;
-		buffer<text_format> kept;
-		for (uint32_t i = 0; i < g->formats.size; i++) {
-			text_format f = g->formats[i];
-			int32_t end = f.pos + f.len;
-			if ((end <= pos) || (f.pos >= pos + len)) {
-				kept.push(f);
-				continue;
-			}
-			if (f.pos < pos) {
-				text_format before = f;
-				before.len = pos - f.pos;
-				kept.push(before);
-			}
-			if (end > pos + len) {
-				text_format after = f;
-				after.pos = pos + len;
-				after.len = end - (pos + len);
-				kept.push(after);
-			}
-		}
-		kept.push(fresh);
-		g->formats.release();
-		g->formats = kept;
-		dirty();
 	}
+	kept.push(fresh);
+	g->formats.release();
+	g->formats = kept;
+	dirty();
+}
 
-	const char* bb_text_area_text(int32_t handle, int32_t pos, int32_t len, int32_t units) {
-		gadget* g = area(handle, "TextAreaText");
-		if (!adjust_range(*g, &pos, &len, units)) {
-			return string_result("");
-		}
-		return bb_copy(g->text + pos, static_cast<size_t>(len));
+const char* bb_text_area_text(int32_t handle, int32_t pos, int32_t len, int32_t units) {
+	gadget* g = area(handle, "TextAreaText");
+	if (!adjust_range(*g, &pos, &len, units)) {
+		return string_result("");
 	}
+	return bb_copy(g->text + pos, static_cast<size_t>(len));
+}
 
-	void bb_lock_text_area(int32_t handle) {
-		area(handle, "LockTextArea")->locked++;
-	}
+void bb_lock_text_area(int32_t handle) {
+	area(handle, "LockTextArea")->locked++;
+}
 
-	void bb_unlock_text_area(int32_t handle) {
-		gadget* g = area(handle, "UnlockTextArea");
-		if (g->locked > 0) {
-			g->locked--;
-		}
+void bb_unlock_text_area(int32_t handle) {
+	gadget* g = area(handle, "UnlockTextArea");
+	if (g->locked > 0) {
+		g->locked--;
 	}
 }

@@ -15,35 +15,33 @@
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 
-extern "C" {
-	void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep);
-	int32_t bb_graphics_width(void);
-	int32_t bb_graphics_height(void);
-	int32_t bb_back_buffer(void);
-	int32_t bb_set_buffer(int32_t buffer);
-	int32_t bb_graphics_buffer(void);
-	void bb_color(int32_t r, int32_t g, int32_t b);
-	void bb_clscolor(int32_t r, int32_t g, int32_t b);
-	void bb_cls(void);
-	void bb_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid);
-	void bb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
-	void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid);
-	void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h);
-	void bb_origin(int32_t x, int32_t y);
-	void bb_flip(int32_t vwait);
-	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
-	void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size);
-	int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
-	void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame);
-	void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame);
-	void bb_tile_image(int32_t handle, int32_t x, int32_t y, int32_t frame);
-	int32_t bb_image_width(int32_t handle);
-	int32_t bb_image_height(int32_t handle);
-	int32_t bb_millisecs(void);
-	int32_t bb_gui_live(void);
-	int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
-	void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
-}
+void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep);
+int32_t bb_graphics_width(void);
+int32_t bb_graphics_height(void);
+int32_t bb_back_buffer(void);
+int32_t bb_set_buffer(int32_t buffer);
+int32_t bb_graphics_buffer(void);
+void bb_color(int32_t r, int32_t g, int32_t b);
+void bb_clscolor(int32_t r, int32_t g, int32_t b);
+void bb_cls(void);
+void bb_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid);
+void bb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid);
+void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h);
+void bb_origin(int32_t x, int32_t y);
+void bb_flip(int32_t vwait);
+void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
+void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size);
+int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
+void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame);
+void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame);
+void bb_tile_image(int32_t handle, int32_t x, int32_t y, int32_t frame);
+int32_t bb_image_width(int32_t handle);
+int32_t bb_image_height(int32_t handle);
+int32_t bb_millisecs(void);
+int32_t bb_gui_live(void);
+int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings);
+void bb_copy_rect(int32_t sx, int32_t sy, int32_t w, int32_t h, int32_t dx, int32_t dy, int32_t source, int32_t destination);
 
 using blitzllvm::types::int32_rect_t;
 using blitzllvm::types::int32_vector2_t;
@@ -1370,6 +1368,6 @@ namespace blitzllvm::runtime::gui {
 	}
 } // namespace blitzllvm::runtime::gui
 
-extern "C" void bb_gui_idle(void) {
+void bb_gui_idle(void) {
 	blitzllvm::runtime::gui::update();
 }

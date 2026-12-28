@@ -839,858 +839,855 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// IMAGE_READY: 1 once the image is loaded, without waiting for it.
-	int32_t bb_image_ready(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_missing("ImageReady", "image", handle);
-		}
-		return image_is_ready(handle) ? 1 : 0;
+// IMAGE_READY: 1 once the image is loaded, without waiting for it.
+int32_t bb_image_ready(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_missing("ImageReady", "image", handle);
 	}
+	return image_is_ready(handle) ? 1 : 0;
+}
 
-	int32_t bb_load_image(const char* file) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		if (async_loading() && active() && file) {
-			// Like LoadTexture: the file is read now and the decoding goes on another thread.
-			bb_mapped_file bytes;
-			if (!read_picture_file(file, bytes, true)) {
+int32_t bb_load_image(const char* file) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	if (async_loading() && active() && file) {
+		// Like LoadTexture: the file is read now and the decoding goes on another thread.
+		bb_mapped_file bytes;
+		if (!read_picture_file(file, bytes, true)) {
+			return 0;
+		}
+		if (picture_recognized(bytes.data, bytes.size)) {
+			image_job* job = new image_job();
+			job->file = bytes;
+			job->name = file;
+			job->mid = auto_mid_handle;
+			memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
+			image_entry entry;
+			entry.used = true;
+			entry.pending = job;
+			async_submit(job);
+			return add_image(entry);
+		}
+		bb_unmap_file(&bytes);
+	}
+	picture source;
+	if (!file || !load_picture(file, source)) {
+		return 0;
+	}
+	if (keeps_blocks(source)) {
+		int32_t handle = make_image(source.width, source.height, source.width, source.height, 1, 0, nullptr, &source);
+		free_picture(source);
+		return handle;
+	}
+	int32_t w = 0;
+	int32_t h = 0;
+	uint8_t* pixels = picture_pixels(source, w, h);
+	if (!pixels) {
+		return 0;
+	}
+	int32_t handle = make_image(w, h, w, h, 1, 0, pixels);
+	bb_free(pixels);
+	return handle;
+}
+
+// LoadAnimImage(file, width, height, first, count): a sheet of frames that are width x height.
+int32_t bb_load_anim_image(const char* file, int32_t frame_w, int32_t frame_h, int32_t first, int32_t count) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
+	if (file && ((frame_w < 1) || (frame_h < 1))) {
+		animation_sheet animation;
+		int32_t loaded = load_animation_sheet(file, first, count, animation);
+		if (loaded < 0) {
+			return 0;
+		}
+		if (loaded > 0) {
+			int32_t w = 0;
+			int32_t h = 0;
+			uint8_t* pixels = picture_pixels(animation.sheet, w, h);
+			if (!pixels) {
+				bb_free(animation.delays);
 				return 0;
 			}
-			if (picture_recognized(bytes.data, bytes.size)) {
-				image_job* job = new image_job();
-				job->file = bytes;
-				job->name = file;
-				job->mid = auto_mid_handle;
-				memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
-				image_entry entry;
-				entry.used = true;
-				entry.pending = job;
-				async_submit(job);
-				return add_image(entry);
+			int32_t handle = make_image(w, h, animation.frame_size.x, animation.frame_size.y, animation.frames, 0, pixels);
+			bb_free(pixels);
+			if (image_entry* e = image_of(handle)) {
+				e->delays = animation.delays;
+			} else {
+				bb_free(animation.delays);
 			}
-			bb_unmap_file(&bytes);
-		}
-		picture source;
-		if (!file || !load_picture(file, source)) {
-			return 0;
-		}
-		if (keeps_blocks(source)) {
-			int32_t handle = make_image(source.width, source.height, source.width, source.height, 1, 0, nullptr, &source);
-			free_picture(source);
 			return handle;
 		}
-		int32_t w = 0;
-		int32_t h = 0;
-		uint8_t* pixels = picture_pixels(source, w, h);
-		if (!pixels) {
-			return 0;
+	}
+	picture source;
+	if (!file || !load_picture(file, source)) {
+		return 0;
+	}
+	if (keeps_blocks(source)) {
+		int32_t handle = 0;
+		if ((frame_w > 0) && (frame_h > 0) && (count > 0) && (frame_w <= source.width) && (frame_h <= source.height) && (first >= 0)) {
+			handle = make_image(source.width, source.height, frame_w, frame_h, count, first, nullptr, &source);
 		}
-		int32_t handle = make_image(w, h, w, h, 1, 0, pixels);
-		bb_free(pixels);
+		free_picture(source);
 		return handle;
 	}
-
-	// LoadAnimImage(file, width, height, first, count): a sheet of frames that are width x height.
-	int32_t bb_load_anim_image(const char* file, int32_t frame_w, int32_t frame_h, int32_t first, int32_t count) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
-		if (file && ((frame_w < 1) || (frame_h < 1))) {
-			animation_sheet animation;
-			int32_t loaded = load_animation_sheet(file, first, count, animation);
-			if (loaded < 0) {
-				return 0;
-			}
-			if (loaded > 0) {
-				int32_t w = 0;
-				int32_t h = 0;
-				uint8_t* pixels = picture_pixels(animation.sheet, w, h);
-				if (!pixels) {
-					bb_free(animation.delays);
-					return 0;
-				}
-				int32_t handle = make_image(w, h, animation.frame_size.x, animation.frame_size.y, animation.frames, 0, pixels);
-				bb_free(pixels);
-				if (image_entry* e = image_of(handle)) {
-					e->delays = animation.delays;
-				} else {
-					bb_free(animation.delays);
-				}
-				return handle;
-			}
-		}
-		picture source;
-		if (!file || !load_picture(file, source)) {
-			return 0;
-		}
-		if (keeps_blocks(source)) {
-			int32_t handle = 0;
-			if ((frame_w > 0) && (frame_h > 0) && (count > 0) && (frame_w <= source.width) && (frame_h <= source.height) && (first >= 0)) {
-				handle = make_image(source.width, source.height, frame_w, frame_h, count, first, nullptr, &source);
-			}
-			free_picture(source);
-			return handle;
-		}
-		int32_t w = 0;
-		int32_t h = 0;
-		uint8_t* pixels = picture_pixels(source, w, h);
-		if (!pixels) {
-			return 0;
-		}
-		if ((frame_w <= 0) || (frame_h <= 0) || (count <= 0) || (frame_w > w) || (frame_h > h) || (first < 0)) {
-			bb_free(pixels);
-			return 0;
-		}
-		int32_t handle = make_image(w, h, frame_w, frame_h, count, first, pixels);
+	int32_t w = 0;
+	int32_t h = 0;
+	uint8_t* pixels = picture_pixels(source, w, h);
+	if (!pixels) {
+		return 0;
+	}
+	if ((frame_w <= 0) || (frame_h <= 0) || (count <= 0) || (frame_w > w) || (frame_h > h) || (first < 0)) {
 		bb_free(pixels);
-		return handle;
+		return 0;
 	}
+	int32_t handle = make_image(w, h, frame_w, frame_h, count, first, pixels);
+	bb_free(pixels);
+	return handle;
+}
 
-	// For the GUI: a file of square icons next to each other, whose background is the color of the first pixel. Says how
-	// many icons there are and how big they are, and which of them are blank, which is how toolbars have spaces.
-	int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max) {
-		int32_t w = 0;
-		int32_t h = 0;
-		uint8_t* pixels = load_pixels(file, w, h);
-		if (!pixels) {
-			return 0;
-		}
-		int32_t sz = h;
-		int32_t n = w / sz;
-		if ((sz < 1) || (n < 1)) {
-			bb_free(pixels);
-			return 0;
-		}
-		std::array<uint8_t, 3> trans = {pixels[0], pixels[1], pixels[2]};
-		for (int32_t i = 0; (i < n) && (i < max); i++) {
-			bool same = true;
-			for (int32_t y = 0; same && (y < sz); y++) {
-				for (int32_t x = i * sz; same && (x < (i + 1) * sz); x++) {
-					const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
-					same = (p[0] == trans[0]) && (p[1] == trans[1]) && (p[2] == trans[2]);
-				}
-			}
-			blank[i] = same ? 1 : 0;
-		}
-		int32_t handle = make_image(w, h, w, h, 1, 0, pixels);
+// For the GUI: a file of square icons next to each other, whose background is the color of the first pixel. Says how
+// many icons there are and how big they are, and which of them are blank, which is how toolbars have spaces.
+int32_t bb_gui_load_strip(const char* file, int32_t* size, int32_t* count, char* blank, int32_t max) {
+	int32_t w = 0;
+	int32_t h = 0;
+	uint8_t* pixels = load_pixels(file, w, h);
+	if (!pixels) {
+		return 0;
+	}
+	int32_t sz = h;
+	int32_t n = w / sz;
+	if ((sz < 1) || (n < 1)) {
 		bb_free(pixels);
-		if (image_entry* e = image_of(handle)) {
-			e->mask[0] = trans[0];
-			e->mask[1] = trans[1];
-			e->mask[2] = trans[2];
-			e->masked = true;
-		}
-		*size = sz;
-		*count = n;
-		return handle;
+		return 0;
 	}
-
-	int32_t bb_create_image(int32_t width, int32_t height, int32_t frames) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		if ((width <= 0) || (height <= 0) || (frames <= 0)) {
-			bb_runtime_error("CreateImage: needs a size and at least one frame.");
-		}
-		return blank_image(width, height, frames, false);
-	}
-
-	// Pictures of the runtime's own (the canvases of the GUI): RGBA8 render targets that are no image of the program's, whatever
-	// the depth of Graphics.
-	int32_t bb_internal_target(int32_t width, int32_t height) {
-		ensure_offscreen();
-		return make_internal_target(width, height);
-	}
-
-	void bb_free_internal_image(int32_t handle) {
-		if (handle) {
-			free_internal_image(handle);
-		}
-	}
-
-	void bb_free_image(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("FreeImage", "image");
-			return;
-		}
-		// Freeing what is already gone does nothing, as programs rely on, except in a debug build.
-		image_entry* e = image_of(handle);
-		if (e) {
-			free_image(*e);
-		} else {
-			bb_handle_missing("FreeImage", "image", handle);
-		}
-	}
-
-	// Graphics and EndGraphics free every image of the program, as the original did. The runtime's own images (the pictures of the
-	// canvases of the GUI, for instance) stay.
-	void bb_free_images(void) {
-		for (uint32_t i = 0; i < image_table.size; i++) {
-			if (image_table[i].used && !image_table[i].internal) {
-				free_image(image_table[i]);
+	std::array<uint8_t, 3> trans = {pixels[0], pixels[1], pixels[2]};
+	for (int32_t i = 0; (i < n) && (i < max); i++) {
+		bool same = true;
+		for (int32_t y = 0; same && (y < sz); y++) {
+			for (int32_t x = i * sz; same && (x < (i + 1) * sz); x++) {
+				const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4;
+				same = (p[0] == trans[0]) && (p[1] == trans[1]) && (p[2] == trans[2]);
 			}
 		}
+		blank[i] = same ? 1 : 0;
 	}
-
-	int32_t bb_image_width(int32_t handle) {
-		return need_image(handle, "ImageWidth")->frame_size.x;
-	}
-
-	// ImageFrames(image): how many frames the image has, which is 1 for one without.
-	int32_t bb_image_frames(int32_t handle) {
-		return need_image(handle, "ImageFrames")->frames;
-	}
-
-	// ImageFrameDelay(image, frame): how long the frame of an animated picture lasts in milliseconds, 0 for anything else.
-	int32_t bb_image_frame_delay(int32_t handle, int32_t frame) {
-		image_entry* e = need_image(handle, "ImageFrameDelay");
-		return (e->delays && (frame >= 0) && (frame < e->frames)) ? e->delays[frame] : 0;
-	}
-
-	int32_t bb_image_height(int32_t handle) {
-		return need_image(handle, "ImageHeight")->frame_size.y;
-	}
-
-	void bb_handle_image(int32_t handle, int32_t x, int32_t y) {
-		image_entry* e = need_image(handle, "HandleImage");
-		e->handle = {x, y};
-	}
-
-	void bb_mid_handle(int32_t handle) {
-		image_entry* e = need_image(handle, "MidHandle");
-		e->handle = {e->frame_size.x / 2, e->frame_size.y / 2};
-	}
-
-	void bb_auto_mid_handle(int32_t on) {
-		auto_mid_handle = on != 0;
-	}
-
-	void bb_mask_image(int32_t handle, int32_t r, int32_t green, int32_t b) {
-		image_entry* e = need_image(handle, "MaskImage");
-		e->mask[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
-		e->mask[1] = static_cast<uint8_t>(green < 0 ? 0 : (green > 255 ? 255 : green));
-		e->mask[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+	int32_t handle = make_image(w, h, w, h, 1, 0, pixels);
+	bb_free(pixels);
+	if (image_entry* e = image_of(handle)) {
+		e->mask[0] = trans[0];
+		e->mask[1] = trans[1];
+		e->mask[2] = trans[2];
 		e->masked = true;
-		image_generation++;
 	}
+	*size = sz;
+	*count = n;
+	return handle;
+}
 
-	void bb_draw_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
-		image_entry* e = need_image(handle, "DrawImage");
-		draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, true);
+int32_t bb_create_image(int32_t width, int32_t height, int32_t frames) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	if ((width <= 0) || (height <= 0) || (frames <= 0)) {
+		bb_runtime_error("CreateImage: needs a size and at least one frame.");
 	}
+	return blank_image(width, height, frames, false);
+}
 
-	void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame) {
-		image_entry* e = need_image(handle, "DrawBlock");
-		draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, false);
+// Pictures of the runtime's own (the canvases of the GUI): RGBA8 render targets that are no image of the program's, whatever
+// the depth of Graphics.
+int32_t bb_internal_target(int32_t width, int32_t height) {
+	ensure_offscreen();
+	return make_internal_target(width, height);
+}
+
+void bb_free_internal_image(int32_t handle) {
+	if (handle) {
+		free_internal_image(handle);
 	}
+}
 
-	void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame) {
-		draw_part(need_image(handle, "DrawImageRect"), handle, x, y, rx, ry, rw, rh, frame, true);
+void bb_free_image(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("FreeImage", "image");
+		return;
 	}
-
-	// For the GUI: the part rx, ry, rw, rh of the first frame of an image, stretched to w by h pixels at x, y (pixels as well).
-	void bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
-		image_entry* e = image_of(handle);
-		if (!e || (w <= 0) || (h <= 0)) {
-			return;
-		}
-		draw_part(e, handle, x, y, rx, ry, rw, rh, 0, true, w, h);
+	// Freeing what is already gone does nothing, as programs rely on, except in a debug build.
+	image_entry* e = image_of(handle);
+	if (e) {
+		free_image(*e);
+	} else {
+		bb_handle_missing("FreeImage", "image", handle);
 	}
+}
 
-	void bb_draw_block_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame) {
-		draw_part(need_image(handle, "DrawBlockRect"), handle, x, y, rx, ry, rw, rh, frame, false);
-	}
-
-	// Fills the whole buffer with the image, as many times as needed.
-	static void tile(int32_t handle, int32_t x, int32_t y, int32_t frame, bool masked, const char* what) {
-		image_entry* e = need_image(handle, what);
-		if (!active()) {
-			return;
-		}
-		target_ref target = resolve_target(g.target);
-		if (!target.image || (e->frame_size.x <= 0) || (e->frame_size.y <= 0)) {
-			return;
-		}
-		int32_t start_x = x % e->frame_size.x;
-		int32_t start_y = y % e->frame_size.y;
-		if (start_x > 0) {
-			start_x -= e->frame_size.x;
-		}
-		if (start_y > 0) {
-			start_y -= e->frame_size.y;
-		}
-		for (int32_t ty = start_y; ty < target.area.h; ty += e->frame_size.y) {
-			for (int32_t tx = start_x; tx < target.area.w; tx += e->frame_size.x) {
-				draw_part(e, handle, tx, ty, 0, 0, e->frame_size.x, e->frame_size.y, frame, masked);
-			}
+// Graphics and EndGraphics free every image of the program, as the original did. The runtime's own images (the pictures of the
+// canvases of the GUI, for instance) stay.
+void bb_free_images(void) {
+	for (uint32_t i = 0; i < image_table.size; i++) {
+		if (image_table[i].used && !image_table[i].internal) {
+			free_image(image_table[i]);
 		}
 	}
+}
 
-	void bb_tile_block(int32_t handle, int32_t x, int32_t y, int32_t frame) {
-		tile(handle, x, y, frame, false, "TileBlock");
+int32_t bb_image_width(int32_t handle) {
+	return need_image(handle, "ImageWidth")->frame_size.x;
+}
+
+// ImageFrames(image): how many frames the image has, which is 1 for one without.
+int32_t bb_image_frames(int32_t handle) {
+	return need_image(handle, "ImageFrames")->frames;
+}
+
+// ImageFrameDelay(image, frame): how long the frame of an animated picture lasts in milliseconds, 0 for anything else.
+int32_t bb_image_frame_delay(int32_t handle, int32_t frame) {
+	image_entry* e = need_image(handle, "ImageFrameDelay");
+	return (e->delays && (frame >= 0) && (frame < e->frames)) ? e->delays[frame] : 0;
+}
+
+int32_t bb_image_height(int32_t handle) {
+	return need_image(handle, "ImageHeight")->frame_size.y;
+}
+
+void bb_handle_image(int32_t handle, int32_t x, int32_t y) {
+	image_entry* e = need_image(handle, "HandleImage");
+	e->handle = {x, y};
+}
+
+void bb_mid_handle(int32_t handle) {
+	image_entry* e = need_image(handle, "MidHandle");
+	e->handle = {e->frame_size.x / 2, e->frame_size.y / 2};
+}
+
+void bb_auto_mid_handle(int32_t on) {
+	auto_mid_handle = on != 0;
+}
+
+void bb_mask_image(int32_t handle, int32_t r, int32_t green, int32_t b) {
+	image_entry* e = need_image(handle, "MaskImage");
+	e->mask[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+	e->mask[1] = static_cast<uint8_t>(green < 0 ? 0 : (green > 255 ? 255 : green));
+	e->mask[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+	e->masked = true;
+	image_generation++;
+}
+
+void bb_draw_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
+	image_entry* e = need_image(handle, "DrawImage");
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, true);
+}
+
+void bb_draw_block(int32_t handle, int32_t x, int32_t y, int32_t frame) {
+	image_entry* e = need_image(handle, "DrawBlock");
+	draw_part(e, handle, x - e->handle.x, y - e->handle.y, 0, 0, e->frame_size.x, e->frame_size.y, frame, false);
+}
+
+void bb_draw_image_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame) {
+	draw_part(need_image(handle, "DrawImageRect"), handle, x, y, rx, ry, rw, rh, frame, true);
+}
+
+// For the GUI: the part rx, ry, rw, rh of the first frame of an image, stretched to w by h pixels at x, y (pixels as well).
+void bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
+	image_entry* e = image_of(handle);
+	if (!e || (w <= 0) || (h <= 0)) {
+		return;
 	}
+	draw_part(e, handle, x, y, rx, ry, rw, rh, 0, true, w, h);
+}
 
-	void bb_tile_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
-		tile(handle, x, y, frame, true, "TileImage");
+void bb_draw_block_rect(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh, int32_t frame) {
+	draw_part(need_image(handle, "DrawBlockRect"), handle, x, y, rx, ry, rw, rh, frame, false);
+}
+
+// Fills the whole buffer with the image, as many times as needed.
+static void tile(int32_t handle, int32_t x, int32_t y, int32_t frame, bool masked, const char* what) {
+	image_entry* e = need_image(handle, what);
+	if (!active()) {
+		return;
 	}
-
-	void bb_resize_image(int32_t handle, float new_width, float new_height) {
-		int32_t width = static_cast<int32_t>(new_width + 0.5f);
-		int32_t height = static_cast<int32_t>(new_height + 0.5f);
-		image_entry* e = need_image(handle, "ResizeImage");
-		if ((width <= 0) || (height <= 0)) {
-			bb_runtime_error("ResizeImage: needs a size.");
-		}
-		int32_t sheet_w = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.x) * width / e->frame_size.x);
-		int32_t sheet_h = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.y) * height / e->frame_size.y);
-		if (active() && e->set) {
-			flush();
-			ensure_color_image(e->image, e->set);
-			gpu_image target = create_image(static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(sheet_h), blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target);
-
-			begin_commands();
-			transition(e->image, blitzllvm::runtime::rhi::image_state::copy_src);
-			barrier(target.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
-			blitzllvm::runtime::rhi::image_blit blit;
-			blit.src[2] = e->sheet_size.x;
-			blit.src[3] = e->sheet_size.y;
-			blit.dst[2] = sheet_w;
-			blit.dst[3] = sheet_h;
-			blitzllvm::runtime::rhi::blit_image((e->image.image), (target.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
-			barrier(target.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
-			target.layout = blitzllvm::runtime::rhi::image_state::sampled;
-			submit_commands();
-
-			gpu_idle();
-			destroy_image(e->image);
-			e->image = target;
-			blitzllvm::runtime::rhi::set_group_image(e->set, 0, (e->image.view), g.sampler);
-		} else if (e->image.cpu) {
-			// Headless: the nearest pixel of the old sheet.
-			uint8_t* resized = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(sheet_w) * static_cast<size_t>(sheet_h) * 4));
-			for (int32_t y = 0; y < sheet_h; y++) {
-				uint32_t sy = static_cast<uint32_t>(static_cast<uint64_t>(y) * e->image.height / static_cast<uint32_t>(sheet_h));
-				for (int32_t x = 0; x < sheet_w; x++) {
-					uint32_t sx = static_cast<uint32_t>(static_cast<uint64_t>(x) * e->image.width / static_cast<uint32_t>(sheet_w));
-					memcpy(resized + (static_cast<size_t>(y) * static_cast<size_t>(sheet_w) + static_cast<size_t>(x)) * 4, e->image.cpu + (static_cast<size_t>(sy) * e->image.width + sx) * 4, 4);
-				}
-			}
-			bb_free(e->image.cpu);
-			e->image.cpu = resized;
-			e->image.width = static_cast<uint32_t>(sheet_w);
-			e->image.height = static_cast<uint32_t>(sheet_h);
-		}
-		e->handle = {e->handle.x * width / e->frame_size.x, e->handle.y * height / e->frame_size.y};
-		e->sheet_size = {sheet_w, sheet_h};
-		e->frame_size = {width, height};
+	target_ref target = resolve_target(g.target);
+	if (!target.image || (e->frame_size.x <= 0) || (e->frame_size.y <= 0)) {
+		return;
 	}
-
-	// Copies what is in the current buffer, starting at x and y, into the first frame of the image.
-	void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
-		image_entry* e = need_image(handle, "GrabImage");
-		if (!active() || !e->set) {
-			return;
+	int32_t start_x = x % e->frame_size.x;
+	int32_t start_y = y % e->frame_size.y;
+	if (start_x > 0) {
+		start_x -= e->frame_size.x;
+	}
+	if (start_y > 0) {
+		start_y -= e->frame_size.y;
+	}
+	for (int32_t ty = start_y; ty < target.area.h; ty += e->frame_size.y) {
+		for (int32_t tx = start_x; tx < target.area.w; tx += e->frame_size.x) {
+			draw_part(e, handle, tx, ty, 0, 0, e->frame_size.x, e->frame_size.y, frame, masked);
 		}
+	}
+}
+
+void bb_tile_block(int32_t handle, int32_t x, int32_t y, int32_t frame) {
+	tile(handle, x, y, frame, false, "TileBlock");
+}
+
+void bb_tile_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
+	tile(handle, x, y, frame, true, "TileImage");
+}
+
+void bb_resize_image(int32_t handle, float new_width, float new_height) {
+	int32_t width = static_cast<int32_t>(new_width + 0.5f);
+	int32_t height = static_cast<int32_t>(new_height + 0.5f);
+	image_entry* e = need_image(handle, "ResizeImage");
+	if ((width <= 0) || (height <= 0)) {
+		bb_runtime_error("ResizeImage: needs a size.");
+	}
+	int32_t sheet_w = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.x) * width / e->frame_size.x);
+	int32_t sheet_h = static_cast<int32_t>(static_cast<int64_t>(e->sheet_size.y) * height / e->frame_size.y);
+	if (active() && e->set) {
 		flush();
-		target_ref source = resolve_target(g.target);
-		if (!source.image) {
-			return;
-		}
-		// In 64 bits, as x and y are the numbers of the program, and the sum of them and the size can be more than 32 bits hold.
-		int64_t sx = x;
-		int64_t sy = y;
-		int64_t dx = 0;
-		int64_t dy = 0;
-		int64_t w = e->frame_size.x;
-		int64_t h = e->frame_size.y;
-		if (sx < 0) {
-			dx -= sx;
-			w += sx;
-			sx = 0;
-		}
-		if (sy < 0) {
-			dy -= sy;
-			h += sy;
-			sy = 0;
-		}
-		if (sx + w > source.area.w) {
-			w = source.area.w - sx;
-		}
-		if (sy + h > source.area.h) {
-			h = source.area.h - sy;
-		}
-		if ((w <= 0) || (h <= 0)) {
-			return;
-		}
-		if ((frame < 0) || (frame >= e->frames)) {
-			bb_runtime_error("GrabImage: the frame does not exist.");
-		}
-		int32_t fx;
-		int32_t fy;
-		frame_position(*e, frame, fx, fy);
-
 		ensure_color_image(e->image, e->set);
+		gpu_image target = create_image(static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(sheet_h), blitzllvm::runtime::rhi::image_sampled | blitzllvm::runtime::rhi::image_copy_destination | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_color_target);
+
 		begin_commands();
-		blitzllvm::runtime::rhi::image_state previous_source = source.image->layout;
-		transition(*source.image, blitzllvm::runtime::rhi::image_state::copy_src);
-		transition(e->image, blitzllvm::runtime::rhi::image_state::copy_dst);
-		copy_region(*source.image, source.area.x + static_cast<int32_t>(sx), source.area.y + static_cast<int32_t>(sy), e->image, fx + static_cast<int32_t>(dx), fy + static_cast<int32_t>(dy), static_cast<int32_t>(w), static_cast<int32_t>(h), source.layer);
-		transition(*source.image, previous_source);
-		transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
+		transition(e->image, blitzllvm::runtime::rhi::image_state::copy_src);
+		barrier(target.image, blitzllvm::runtime::rhi::image_state::undefined, blitzllvm::runtime::rhi::image_state::copy_dst);
+		blitzllvm::runtime::rhi::image_blit blit;
+		blit.src[2] = e->sheet_size.x;
+		blit.src[3] = e->sheet_size.y;
+		blit.dst[2] = sheet_w;
+		blit.dst[3] = sheet_h;
+		blitzllvm::runtime::rhi::blit_image((e->image.image), (target.image), &blit, 1, blitzllvm::runtime::rhi::filter::linear);
+		barrier(target.image, blitzllvm::runtime::rhi::image_state::copy_dst, blitzllvm::runtime::rhi::image_state::sampled);
+		target.layout = blitzllvm::runtime::rhi::image_state::sampled;
 		submit_commands();
-	}
 
-	// The buffer that draws to a frame of an image.
-	int32_t bb_image_buffer(int32_t handle, int32_t frame) {
-		image_entry* e = need_image(handle, "ImageBuffer");
-		if ((frame < 0) || (frame >= e->frames) || (frame > 1023)) {
-			bb_runtime_error("ImageBuffer: the frame does not exist.");
-		}
-		return image_buffer_base + handle * 1024 + frame;
-	}
-
-	int32_t bb_texture_buffer(int32_t handle, int32_t frame, int32_t level) {
-		texture_entry* t = live_texture_of(handle);
-		if (!t) {
-			bb_runtime_error("TextureBuffer: the texture does not exist.");
-		}
-		if (t->atlas) {
-			bb_runtime_error("TextureBuffer: a view made by AtlasTexture has no buffer, use the atlas.");
-		}
-		int32_t x;
-		int32_t y;
-		int32_t w;
-		int32_t h;
-		if ((frame < 0) || (frame > 1023) || !texture_frame_rect(*t, frame, x, y, w, h)) {
-			return 0; // There is no buffer for a frame that the texture doesn't have.
-		}
-		if (level == 0) {
-			return texture_buffer_base + (handle & blitzllvm::runtime::texture_handle_mask) * 1024 + frame;
-		}
-		// The smaller mip levels (flag 8). A level the texture can't give a buffer of is 0, like a frame it doesn't have, and an error in a debug build.
-		const char* missing = nullptr;
-		if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(*t))) {
-			missing = "TextureBuffer: the texture does not have this mip level (TextureLevels tells how many it has).";
-		} else if ((t->frame_size.x > 0) && (t->frame_size.y > 0)) {
-			missing = "TextureBuffer: the frames of this texture are cells of one picture, which only have the first mip level as a buffer.";
-		} else if (t->cube) {
-			missing = "TextureBuffer: the faces of a cube map only have the first mip level as a buffer.";
-		} else if (t->image.block != block_format::none) {
-			missing = "TextureBuffer: the levels below the first that a compressed DDS file stores have no buffer.";
-		} else if (!blitzllvm::runtime::rhi::has_device()) {
-			missing = "TextureBuffer: without a graphics device only the first mip level has a buffer.";
-		}
-		if (missing) {
-			if (__builtin_expect(bb_is_debug() != 0, 0)) {
-				bb_runtime_error(missing);
+		gpu_idle();
+		destroy_image(e->image);
+		e->image = target;
+		blitzllvm::runtime::rhi::set_group_image(e->set, 0, (e->image.view), g.sampler);
+	} else if (e->image.cpu) {
+		// Headless: the nearest pixel of the old sheet.
+		uint8_t* resized = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(sheet_w) * static_cast<size_t>(sheet_h) * 4));
+		for (int32_t y = 0; y < sheet_h; y++) {
+			uint32_t sy = static_cast<uint32_t>(static_cast<uint64_t>(y) * e->image.height / static_cast<uint32_t>(sheet_h));
+			for (int32_t x = 0; x < sheet_w; x++) {
+				uint32_t sx = static_cast<uint32_t>(static_cast<uint64_t>(x) * e->image.width / static_cast<uint32_t>(sheet_w));
+				memcpy(resized + (static_cast<size_t>(y) * static_cast<size_t>(sheet_w) + static_cast<size_t>(x)) * 4, e->image.cpu + (static_cast<size_t>(sy) * e->image.width + sx) * 4, 4);
 			}
-			return 0;
 		}
-		return level_buffer_of(handle & blitzllvm::runtime::texture_handle_mask, frame, static_cast<uint32_t>(level));
+		bb_free(e->image.cpu);
+		e->image.cpu = resized;
+		e->image.width = static_cast<uint32_t>(sheet_w);
+		e->image.height = static_cast<uint32_t>(sheet_h);
 	}
+	e->handle = {e->handle.x * width / e->frame_size.x, e->handle.y * height / e->frame_size.y};
+	e->sheet_size = {sheet_w, sheet_h};
+	e->frame_size = {width, height};
+}
 
-	// TextureLevels(texture): how many mip levels the texture has, 1 without flag 8. Each one has a buffer, TextureBuffer(texture, frame, level).
-	int32_t bb_texture_levels(int32_t handle) {
-		texture_entry* t = live_texture_of(handle);
-		if (!t) {
-			bb_handle_missing("TextureLevels", "texture", handle);
-			return 0;
+// Copies what is in the current buffer, starting at x and y, into the first frame of the image.
+void bb_grab_image(int32_t handle, int32_t x, int32_t y, int32_t frame) {
+	image_entry* e = need_image(handle, "GrabImage");
+	if (!active() || !e->set) {
+		return;
+	}
+	flush();
+	target_ref source = resolve_target(g.target);
+	if (!source.image) {
+		return;
+	}
+	// In 64 bits, as x and y are the numbers of the program, and the sum of them and the size can be more than 32 bits hold.
+	int64_t sx = x;
+	int64_t sy = y;
+	int64_t dx = 0;
+	int64_t dy = 0;
+	int64_t w = e->frame_size.x;
+	int64_t h = e->frame_size.y;
+	if (sx < 0) {
+		dx -= sx;
+		w += sx;
+		sx = 0;
+	}
+	if (sy < 0) {
+		dy -= sy;
+		h += sy;
+		sy = 0;
+	}
+	if (sx + w > source.area.w) {
+		w = source.area.w - sx;
+	}
+	if (sy + h > source.area.h) {
+		h = source.area.h - sy;
+	}
+	if ((w <= 0) || (h <= 0)) {
+		return;
+	}
+	if ((frame < 0) || (frame >= e->frames)) {
+		bb_runtime_error("GrabImage: the frame does not exist.");
+	}
+	int32_t fx;
+	int32_t fy;
+	frame_position(*e, frame, fx, fy);
+
+	ensure_color_image(e->image, e->set);
+	begin_commands();
+	blitzllvm::runtime::rhi::image_state previous_source = source.image->layout;
+	transition(*source.image, blitzllvm::runtime::rhi::image_state::copy_src);
+	transition(e->image, blitzllvm::runtime::rhi::image_state::copy_dst);
+	copy_region(*source.image, source.area.x + static_cast<int32_t>(sx), source.area.y + static_cast<int32_t>(sy), e->image, fx + static_cast<int32_t>(dx), fy + static_cast<int32_t>(dy), static_cast<int32_t>(w), static_cast<int32_t>(h), source.layer);
+	transition(*source.image, previous_source);
+	transition(e->image, blitzllvm::runtime::rhi::image_state::sampled);
+	submit_commands();
+}
+
+// The buffer that draws to a frame of an image.
+int32_t bb_image_buffer(int32_t handle, int32_t frame) {
+	image_entry* e = need_image(handle, "ImageBuffer");
+	if ((frame < 0) || (frame >= e->frames) || (frame > 1023)) {
+		bb_runtime_error("ImageBuffer: the frame does not exist.");
+	}
+	return image_buffer_base + handle * 1024 + frame;
+}
+
+int32_t bb_texture_buffer(int32_t handle, int32_t frame, int32_t level) {
+	texture_entry* t = live_texture_of(handle);
+	if (!t) {
+		bb_runtime_error("TextureBuffer: the texture does not exist.");
+	}
+	if (t->atlas) {
+		bb_runtime_error("TextureBuffer: a view made by AtlasTexture has no buffer, use the atlas.");
+	}
+	int32_t x;
+	int32_t y;
+	int32_t w;
+	int32_t h;
+	if ((frame < 0) || (frame > 1023) || !texture_frame_rect(*t, frame, x, y, w, h)) {
+		return 0; // There is no buffer for a frame that the texture doesn't have.
+	}
+	if (level == 0) {
+		return texture_buffer_base + (handle & blitzllvm::runtime::texture_handle_mask) * 1024 + frame;
+	}
+	// The smaller mip levels (flag 8). A level the texture can't give a buffer of is 0, like a frame it doesn't have, and an error in a debug build.
+	const char* missing = nullptr;
+	if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(*t))) {
+		missing = "TextureBuffer: the texture does not have this mip level (TextureLevels tells how many it has).";
+	} else if ((t->frame_size.x > 0) && (t->frame_size.y > 0)) {
+		missing = "TextureBuffer: the frames of this texture are cells of one picture, which only have the first mip level as a buffer.";
+	} else if (t->cube) {
+		missing = "TextureBuffer: the faces of a cube map only have the first mip level as a buffer.";
+	} else if (t->image.block != block_format::none) {
+		missing = "TextureBuffer: the levels below the first that a compressed DDS file stores have no buffer.";
+	} else if (!blitzllvm::runtime::rhi::has_device()) {
+		missing = "TextureBuffer: without a graphics device only the first mip level has a buffer.";
+	}
+	if (missing) {
+		if (__builtin_expect(bb_is_debug() != 0, 0)) {
+			bb_runtime_error(missing);
 		}
-		return static_cast<int32_t>(texture_level_count(*t));
+		return 0;
 	}
+	return level_buffer_of(handle & blitzllvm::runtime::texture_handle_mask, frame, static_cast<uint32_t>(level));
+}
 
-	int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const char* settings) {
-		image_entry* e = need_image(handle, "SaveImage");
-		if (!active() || !e->set || !file || (frame < 0) || (frame >= e->frames)) {
-			return 0;
-		}
-		flush();
-		int32_t fx;
-		int32_t fy;
-		frame_position(*e, frame, fx, fy);
-		ensure_color_image(e->image, e->set);
-		uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_size.x, e->frame_size.y);
-		return save_submit(pixels, e->frame_size.x, e->frame_size.y, file, settings);
+// TextureLevels(texture): how many mip levels the texture has, 1 without flag 8. Each one has a buffer, TextureBuffer(texture, frame, level).
+int32_t bb_texture_levels(int32_t handle) {
+	texture_entry* t = live_texture_of(handle);
+	if (!t) {
+		bb_handle_missing("TextureLevels", "texture", handle);
+		return 0;
 	}
+	return static_cast<int32_t>(texture_level_count(*t));
+}
 
-	int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings) {
-		if (buffer == 0) {
-			bb_handle_missing("SaveBuffer", "buffer", buffer);
-		}
-		if (!active() || !file) {
-			return 0;
-		}
-		flush();
-		target_ref target = resolve_target(buffer);
-		if (!target.image) {
-			return 0;
-		}
-		uint8_t* pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, false, target.layer, target.level);
-		return save_submit(pixels, target.area.w, target.area.h, file, settings);
+int32_t bb_save_image(int32_t handle, const char* file, int32_t frame, const char* settings) {
+	image_entry* e = need_image(handle, "SaveImage");
+	if (!active() || !e->set || !file || (frame < 0) || (frame >= e->frames)) {
+		return 0;
 	}
+	flush();
+	int32_t fx;
+	int32_t fy;
+	frame_position(*e, frame, fx, fy);
+	ensure_color_image(e->image, e->set);
+	uint8_t* pixels = read_pixels(e->image, fx, fy, e->frame_size.x, e->frame_size.y);
+	return save_submit(pixels, e->frame_size.x, e->frame_size.y, file, settings);
+}
 
-	// SAVE_TEXTURE: one frame of a texture, which is its buffer saved.
-	int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const char* settings) {
-		int32_t buffer = bb_texture_buffer(handle, frame, 0);
-		return buffer ? bb_save_buffer(buffer, file, settings) : 0;
+int32_t bb_save_buffer(int32_t buffer, const char* file, const char* settings) {
+	if (buffer == 0) {
+		bb_handle_missing("SaveBuffer", "buffer", buffer);
 	}
-
-	// ASYNC_SAVING: whether the encoding and writing of saved pictures go on another thread.
-	void bb_async_saving(int32_t enabled) {
-		save_async_set(enabled != 0);
+	if (!active() || !file) {
+		return 0;
 	}
-
-	int32_t bb_saves_pending(void) {
-		return save_pending_count();
+	flush();
+	target_ref target = resolve_target(buffer);
+	if (!target.image) {
+		return 0;
 	}
+	uint8_t* pixels = read_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, false, target.layer, target.level);
+	return save_submit(pixels, target.area.w, target.area.h, file, settings);
+}
 
-	int32_t bb_saves_failed(void) {
-		return save_failed_count();
-	}
+// SAVE_TEXTURE: one frame of a texture, which is its buffer saved.
+int32_t bb_save_texture(int32_t handle, const char* file, int32_t frame, const char* settings) {
+	int32_t buffer = bb_texture_buffer(handle, frame, 0);
+	return buffer ? bb_save_buffer(buffer, file, settings) : 0;
+}
 
-	int32_t bb_image_x_handle(int32_t handle) {
-		return need_image(handle, "ImageXHandle")->handle.x;
-	}
+// ASYNC_SAVING: whether the encoding and writing of saved pictures go on another thread.
+void bb_async_saving(int32_t enabled) {
+	save_async_set(enabled != 0);
+}
 
-	int32_t bb_image_y_handle(int32_t handle) {
-		return need_image(handle, "ImageYHandle")->handle.y;
-	}
+int32_t bb_saves_pending(void) {
+	return save_pending_count();
+}
 
-	int32_t bb_rects_overlap(int32_t x1, int32_t y1, int32_t w1, int32_t h1, int32_t x2, int32_t y2, int32_t w2, int32_t h2) {
-		return ((x1 + w1 <= x2) || (x1 >= x2 + w2) || (y1 + h1 <= y2) || (y1 >= y2 + h2)) ? 0 : 1;
-	}
+int32_t bb_saves_failed(void) {
+	return save_failed_count();
+}
 
-	// Which pixels of a frame count in collisions: the ones that are not the mask color. The mask is made once, and again
-	// after anything was drawn to an image.
-	static const uint8_t* solid_pixels(image_entry* e) {
-		if (e->solid && (e->solid_generation == image_generation)) {
-			return e->solid;
-		}
-		bb_free(e->solid);
-		size_t count = static_cast<size_t>(e->sheet_size.x) * static_cast<size_t>(e->sheet_size.y);
-		e->solid = static_cast<uint8_t*>(bb_malloc(count ? count : 1));
-		memset(e->solid, 1, count);
-		if (active() && e->set && e->masked) {
-			flush();
-			ensure_color_image(e->image, e->set);
-			uint8_t* rgba = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
-			for (size_t i = 0; i < count; i++) {
-				e->solid[i] = (rgba[i * 4] == e->mask[0] && rgba[i * 4 + 1] == e->mask[1] && rgba[i * 4 + 2] == e->mask[2]) ? 0 : 1;
-			}
-			bb_free(rgba);
-		}
-		e->solid_generation = image_generation;
+int32_t bb_image_x_handle(int32_t handle) {
+	return need_image(handle, "ImageXHandle")->handle.x;
+}
+
+int32_t bb_image_y_handle(int32_t handle) {
+	return need_image(handle, "ImageYHandle")->handle.y;
+}
+
+int32_t bb_rects_overlap(int32_t x1, int32_t y1, int32_t w1, int32_t h1, int32_t x2, int32_t y2, int32_t w2, int32_t h2) {
+	return ((x1 + w1 <= x2) || (x1 >= x2 + w2) || (y1 + h1 <= y2) || (y1 >= y2 + h2)) ? 0 : 1;
+}
+
+// Which pixels of a frame count in collisions: the ones that are not the mask color. The mask is made once, and again
+// after anything was drawn to an image.
+static const uint8_t* solid_pixels(image_entry* e) {
+	if (e->solid && (e->solid_generation == image_generation)) {
 		return e->solid;
 	}
+	bb_free(e->solid);
+	size_t count = static_cast<size_t>(e->sheet_size.x) * static_cast<size_t>(e->sheet_size.y);
+	e->solid = static_cast<uint8_t*>(bb_malloc(count ? count : 1));
+	memset(e->solid, 1, count);
+	if (active() && e->set && e->masked) {
+		flush();
+		ensure_color_image(e->image, e->set);
+		uint8_t* rgba = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
+		for (size_t i = 0; i < count; i++) {
+			e->solid[i] = (rgba[i * 4] == e->mask[0] && rgba[i * 4 + 1] == e->mask[1] && rgba[i * 4 + 2] == e->mask[2]) ? 0 : 1;
+		}
+		bb_free(rgba);
+	}
+	e->solid_generation = image_generation;
+	return e->solid;
+}
 
-	static bool frame_solid(image_entry* e, int32_t frame, int32_t x, int32_t y) {
+static bool frame_solid(image_entry* e, int32_t frame, int32_t x, int32_t y) {
+	int32_t fx;
+	int32_t fy;
+	frame_position(*e, frame, fx, fy);
+	return solid_pixels(e)[static_cast<size_t>(fy + y) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + x)] != 0;
+}
+
+// Whether the rectangles of two images touch, and with pixels also whether pixels that are not masked do.
+static int32_t images_touch(int32_t first, int32_t x1, int32_t y1, int32_t f1, int32_t second, int32_t x2, int32_t y2, int32_t f2, bool pixels, const char* what) {
+	image_entry* a = need_image(first, what);
+	image_entry* b = need_image(second, what);
+	if ((f1 < 0) || (f1 >= a->frames) || (f2 < 0) || (f2 >= b->frames)) {
+		bb_runtime_error("The frame of the image does not exist.");
+	}
+	x1 -= a->handle.x;
+	y1 -= a->handle.y;
+	x2 -= b->handle.x;
+	y2 -= b->handle.y;
+	if ((x1 + a->frame_size.x <= x2) || (x1 >= x2 + b->frame_size.x) || (y1 + a->frame_size.y <= y2) || (y1 >= y2 + b->frame_size.y)) {
+		return 0;
+	}
+	if (!pixels) {
+		return 1;
+	}
+	int32_t left = x1 > x2 ? x1 : x2;
+	int32_t right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
+	int32_t top = y1 > y2 ? y1 : y2;
+	int32_t bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
+	for (int32_t y = top; y < bottom; y++) {
+		for (int32_t x = left; x < right; x++) {
+			if (frame_solid(a, f1, x - x1, y - y1) && frame_solid(b, f2, x - x2, y - y2)) {
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+int32_t bb_images_overlap(int32_t first, int32_t x1, int32_t y1, int32_t second, int32_t x2, int32_t y2) {
+	return images_touch(first, x1, y1, 0, second, x2, y2, 0, false, "ImagesOverlap");
+}
+
+int32_t bb_images_collide(int32_t first, int32_t x1, int32_t y1, int32_t f1, int32_t second, int32_t x2, int32_t y2, int32_t f2) {
+	return images_touch(first, x1, y1, f1, second, x2, y2, f2, true, "ImagesCollide");
+}
+
+static int32_t image_touches_rect(int32_t handle, int32_t x, int32_t y, int32_t frame, int32_t rx, int32_t ry, int32_t rw, int32_t rh, bool pixels, const char* what) {
+	image_entry* e = need_image(handle, what);
+	if ((frame < 0) || (frame >= e->frames)) {
+		bb_runtime_error("The frame of the image does not exist.");
+	}
+	x -= e->handle.x;
+	y -= e->handle.y;
+	if ((x + e->frame_size.x <= rx) || (x >= rx + rw) || (y + e->frame_size.y <= ry) || (y >= ry + rh)) {
+		return 0;
+	}
+	if (!pixels) {
+		return 1;
+	}
+	int32_t left = x > rx ? x : rx;
+	int32_t right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
+	int32_t top = y > ry ? y : ry;
+	int32_t bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
+	for (int32_t yy = top; yy < bottom; yy++) {
+		for (int32_t xx = left; xx < right; xx++) {
+			if (frame_solid(e, frame, xx - x, yy - y)) {
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+int32_t bb_image_rect_overlap(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
+	return image_touches_rect(handle, x, y, 0, rx, ry, rw, rh, false, "ImageRectOverlap");
+}
+
+int32_t bb_image_rect_collide(int32_t handle, int32_t x, int32_t y, int32_t frame, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
+	return image_touches_rect(handle, x, y, frame, rx, ry, rw, rh, true, "ImageRectCollide");
+}
+
+// A new image with the same frames, handle and mask.
+int32_t bb_copy_image(int32_t handle) {
+	image_entry* e = need_image(handle, "CopyImage");
+	uint8_t* pixels = nullptr;
+	if (active() && e->set) {
+		flush();
+		ensure_color_image(e->image, e->set);
+		pixels = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
+	}
+	image_entry copy;
+	if (e->image.cpu) {
+		size_t bytes = static_cast<size_t>(e->image.width) * e->image.height * 4;
+		copy.image.cpu = static_cast<uint8_t*>(bb_malloc(bytes));
+		copy.image.width = e->image.width;
+		copy.image.height = e->image.height;
+		memcpy(copy.image.cpu, e->image.cpu, bytes);
+	}
+	copy.used = true;
+	copy.frames = e->frames;
+	copy.frame_size = e->frame_size;
+	copy.sheet_size = e->sheet_size;
+	copy.first = e->first;
+	copy.handle = e->handle;
+	copy.mask = e->mask;
+	copy.masked = e->masked;
+	if (pixels) {
+		upload_texture(copy.image, copy.set, static_cast<uint32_t>(copy.sheet_size.x), static_cast<uint32_t>(copy.sheet_size.y), pixels, g.sampler);
+		bb_free(pixels);
+	}
+	return add_image(copy);
+}
+
+void bb_tform_filter(int32_t enable) {
+	transform_filter = enable != 0;
+}
+
+// Makes the frames of an image from a matrix: every pixel of the result is looked up in the image through the inverse.
+void bb_tform_image(int32_t handle, float a, float b, float c, float d) {
+	image_entry* e = need_image(handle, "TFormImage");
+	float determinant = a * d - c * b;
+	if (determinant == 0.0f) {
+		bb_runtime_error("TFormImage: the matrix can't be undone.");
+	}
+	std::array<std::array<float, 2>, 2> m = {
+		{{a, c}, {b, d}}
+	};
+	std::array<std::array<float, 2>, 2> inverse;
+	float dt = 1.0f / determinant;
+	inverse[0][0] = dt * m[1][1];
+	inverse[1][0] = -dt * m[1][0];
+	inverse[0][1] = -dt * m[0][1];
+	inverse[1][1] = dt * m[0][0];
+
+	// Where the corners of a frame go.
+	float ox = static_cast<float>(e->handle.x);
+	float oy = static_cast<float>(e->handle.y);
+	float32_vector4_t cx = {-ox, static_cast<float>(e->frame_size.x) - ox, static_cast<float>(e->frame_size.x) - ox, -ox};
+	float32_vector4_t cy = {-oy, -oy, static_cast<float>(e->frame_size.y) - oy, static_cast<float>(e->frame_size.y) - oy};
+	float minx = 1e30f;
+	float miny = 1e30f;
+	float maxx = -1e30f;
+	float maxy = -1e30f;
+	for (uint32_t i = 0; i < 4; i++) {
+		float x = m[0][0] * cx[i] + m[0][1] * cy[i];
+		float y = m[1][0] * cx[i] + m[1][1] * cy[i];
+		minx = x < minx ? x : minx;
+		maxx = x > maxx ? x : maxx;
+		miny = y < miny ? y : miny;
+		maxy = y > maxy ? y : maxy;
+	}
+	minx = floorf(minx);
+	miny = floorf(miny);
+	maxx = ceilf(maxx);
+	maxy = ceilf(maxy);
+	int32_t iw = static_cast<int32_t>(maxx - minx);
+	int32_t ih = static_cast<int32_t>(maxy - miny);
+	if ((iw < 1) || (ih < 1) || (iw > 8192) || (ih > 8192)) {
+		bb_runtime_error("TFormImage: the result would be too big or too small.");
+	}
+
+	int32_t frames = e->frames;
+	size_t sheet_w = static_cast<size_t>(iw) * static_cast<size_t>(frames);
+	uint8_t* out = static_cast<uint8_t*>(bb_calloc(sheet_w * static_cast<size_t>(ih), 4));
+	uint8_t* old = nullptr;
+	if (active() && e->set) {
+		flush();
+		ensure_color_image(e->image, e->set);
+		old = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
+	}
+	std::array<uint8_t, 3> outside = {e->masked ? e->mask[0] : static_cast<uint8_t>(0), e->masked ? e->mask[1] : static_cast<uint8_t>(0), e->masked ? e->mask[2] : static_cast<uint8_t>(0)};
+
+	for (int32_t frame = 0; frame < frames; frame++) {
 		int32_t fx;
 		int32_t fy;
 		frame_position(*e, frame, fx, fy);
-		return solid_pixels(e)[static_cast<size_t>(fy + y) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + x)] != 0;
-	}
-
-	// Whether the rectangles of two images touch, and with pixels also whether pixels that are not masked do.
-	static int32_t images_touch(int32_t first, int32_t x1, int32_t y1, int32_t f1, int32_t second, int32_t x2, int32_t y2, int32_t f2, bool pixels, const char* what) {
-		image_entry* a = need_image(first, what);
-		image_entry* b = need_image(second, what);
-		if ((f1 < 0) || (f1 >= a->frames) || (f2 < 0) || (f2 >= b->frames)) {
-			bb_runtime_error("The frame of the image does not exist.");
-		}
-		x1 -= a->handle.x;
-		y1 -= a->handle.y;
-		x2 -= b->handle.x;
-		y2 -= b->handle.y;
-		if ((x1 + a->frame_size.x <= x2) || (x1 >= x2 + b->frame_size.x) || (y1 + a->frame_size.y <= y2) || (y1 >= y2 + b->frame_size.y)) {
-			return 0;
-		}
-		if (!pixels) {
-			return 1;
-		}
-		int32_t left = x1 > x2 ? x1 : x2;
-		int32_t right = (x1 + a->frame_size.x < x2 + b->frame_size.x) ? x1 + a->frame_size.x : x2 + b->frame_size.x;
-		int32_t top = y1 > y2 ? y1 : y2;
-		int32_t bottom = (y1 + a->frame_size.y < y2 + b->frame_size.y) ? y1 + a->frame_size.y : y2 + b->frame_size.y;
-		for (int32_t y = top; y < bottom; y++) {
-			for (int32_t x = left; x < right; x++) {
-				if (frame_solid(a, f1, x - x1, y - y1) && frame_solid(b, f2, x - x2, y - y2)) {
-					return 1;
-				}
+		// A pixel of this frame, outside of it there is nothing.
+		auto fetch = [&](int32_t px, int32_t py, uint32_t channel) -> float {
+			if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
+				return outside[channel];
 			}
-		}
-		return 0;
-	}
-
-	int32_t bb_images_overlap(int32_t first, int32_t x1, int32_t y1, int32_t second, int32_t x2, int32_t y2) {
-		return images_touch(first, x1, y1, 0, second, x2, y2, 0, false, "ImagesOverlap");
-	}
-
-	int32_t bb_images_collide(int32_t first, int32_t x1, int32_t y1, int32_t f1, int32_t second, int32_t x2, int32_t y2, int32_t f2) {
-		return images_touch(first, x1, y1, f1, second, x2, y2, f2, true, "ImagesCollide");
-	}
-
-	static int32_t image_touches_rect(int32_t handle, int32_t x, int32_t y, int32_t frame, int32_t rx, int32_t ry, int32_t rw, int32_t rh, bool pixels, const char* what) {
-		image_entry* e = need_image(handle, what);
-		if ((frame < 0) || (frame >= e->frames)) {
-			bb_runtime_error("The frame of the image does not exist.");
-		}
-		x -= e->handle.x;
-		y -= e->handle.y;
-		if ((x + e->frame_size.x <= rx) || (x >= rx + rw) || (y + e->frame_size.y <= ry) || (y >= ry + rh)) {
-			return 0;
-		}
-		if (!pixels) {
-			return 1;
-		}
-		int32_t left = x > rx ? x : rx;
-		int32_t right = (x + e->frame_size.x < rx + rw) ? x + e->frame_size.x : rx + rw;
-		int32_t top = y > ry ? y : ry;
-		int32_t bottom = (y + e->frame_size.y < ry + rh) ? y + e->frame_size.y : ry + rh;
-		for (int32_t yy = top; yy < bottom; yy++) {
-			for (int32_t xx = left; xx < right; xx++) {
-				if (frame_solid(e, frame, xx - x, yy - y)) {
-					return 1;
-				}
-			}
-		}
-		return 0;
-	}
-
-	int32_t bb_image_rect_overlap(int32_t handle, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
-		return image_touches_rect(handle, x, y, 0, rx, ry, rw, rh, false, "ImageRectOverlap");
-	}
-
-	int32_t bb_image_rect_collide(int32_t handle, int32_t x, int32_t y, int32_t frame, int32_t rx, int32_t ry, int32_t rw, int32_t rh) {
-		return image_touches_rect(handle, x, y, frame, rx, ry, rw, rh, true, "ImageRectCollide");
-	}
-
-	// A new image with the same frames, handle and mask.
-	int32_t bb_copy_image(int32_t handle) {
-		image_entry* e = need_image(handle, "CopyImage");
-		uint8_t* pixels = nullptr;
-		if (active() && e->set) {
-			flush();
-			ensure_color_image(e->image, e->set);
-			pixels = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
-		}
-		image_entry copy;
-		if (e->image.cpu) {
-			size_t bytes = static_cast<size_t>(e->image.width) * e->image.height * 4;
-			copy.image.cpu = static_cast<uint8_t*>(bb_malloc(bytes));
-			copy.image.width = e->image.width;
-			copy.image.height = e->image.height;
-			memcpy(copy.image.cpu, e->image.cpu, bytes);
-		}
-		copy.used = true;
-		copy.frames = e->frames;
-		copy.frame_size = e->frame_size;
-		copy.sheet_size = e->sheet_size;
-		copy.first = e->first;
-		copy.handle = e->handle;
-		copy.mask = e->mask;
-		copy.masked = e->masked;
-		if (pixels) {
-			upload_texture(copy.image, copy.set, static_cast<uint32_t>(copy.sheet_size.x), static_cast<uint32_t>(copy.sheet_size.y), pixels, g.sampler);
-			bb_free(pixels);
-		}
-		return add_image(copy);
-	}
-
-	void bb_tform_filter(int32_t enable) {
-		transform_filter = enable != 0;
-	}
-
-	// Makes the frames of an image from a matrix: every pixel of the result is looked up in the image through the inverse.
-	void bb_tform_image(int32_t handle, float a, float b, float c, float d) {
-		image_entry* e = need_image(handle, "TFormImage");
-		float determinant = a * d - c * b;
-		if (determinant == 0.0f) {
-			bb_runtime_error("TFormImage: the matrix can't be undone.");
-		}
-		std::array<std::array<float, 2>, 2> m = {
-			{{a, c}, {b, d}}
+			return old[(static_cast<size_t>(fy + py) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + px)) * 4 + channel];
 		};
-		std::array<std::array<float, 2>, 2> inverse;
-		float dt = 1.0f / determinant;
-		inverse[0][0] = dt * m[1][1];
-		inverse[1][0] = -dt * m[1][0];
-		inverse[0][1] = -dt * m[0][1];
-		inverse[1][1] = dt * m[0][0];
-
-		// Where the corners of a frame go.
-		float ox = static_cast<float>(e->handle.x);
-		float oy = static_cast<float>(e->handle.y);
-		float32_vector4_t cx = {-ox, static_cast<float>(e->frame_size.x) - ox, static_cast<float>(e->frame_size.x) - ox, -ox};
-		float32_vector4_t cy = {-oy, -oy, static_cast<float>(e->frame_size.y) - oy, static_cast<float>(e->frame_size.y) - oy};
-		float minx = 1e30f;
-		float miny = 1e30f;
-		float maxx = -1e30f;
-		float maxy = -1e30f;
-		for (uint32_t i = 0; i < 4; i++) {
-			float x = m[0][0] * cx[i] + m[0][1] * cy[i];
-			float y = m[1][0] * cx[i] + m[1][1] * cy[i];
-			minx = x < minx ? x : minx;
-			maxx = x > maxx ? x : maxx;
-			miny = y < miny ? y : miny;
-			maxy = y > maxy ? y : maxy;
-		}
-		minx = floorf(minx);
-		miny = floorf(miny);
-		maxx = ceilf(maxx);
-		maxy = ceilf(maxy);
-		int32_t iw = static_cast<int32_t>(maxx - minx);
-		int32_t ih = static_cast<int32_t>(maxy - miny);
-		if ((iw < 1) || (ih < 1) || (iw > 8192) || (ih > 8192)) {
-			bb_runtime_error("TFormImage: the result would be too big or too small.");
-		}
-
-		int32_t frames = e->frames;
-		size_t sheet_w = static_cast<size_t>(iw) * static_cast<size_t>(frames);
-		uint8_t* out = static_cast<uint8_t*>(bb_calloc(sheet_w * static_cast<size_t>(ih), 4));
-		uint8_t* old = nullptr;
-		if (active() && e->set) {
-			flush();
-			ensure_color_image(e->image, e->set);
-			old = read_pixels(e->image, 0, 0, e->sheet_size.x, e->sheet_size.y);
-		}
-		std::array<uint8_t, 3> outside = {e->masked ? e->mask[0] : static_cast<uint8_t>(0), e->masked ? e->mask[1] : static_cast<uint8_t>(0), e->masked ? e->mask[2] : static_cast<uint8_t>(0)};
-
-		for (int32_t frame = 0; frame < frames; frame++) {
-			int32_t fx;
-			int32_t fy;
-			frame_position(*e, frame, fx, fy);
-			// A pixel of this frame, outside of it there is nothing.
-			auto fetch = [&](int32_t px, int32_t py, uint32_t channel) -> float {
-				if (!old || (px < 0) || (py < 0) || (px >= e->frame_size.x) || (py >= e->frame_size.y)) {
-					return outside[channel];
-				}
-				return old[(static_cast<size_t>(fy + py) * static_cast<size_t>(e->sheet_size.x) + static_cast<size_t>(fx + px)) * 4 + channel];
-			};
-			for (int32_t y = 0; y < ih; y++) {
-				for (int32_t x = 0; x < iw; x++) {
-					float vx = minx + static_cast<float>(x) + 0.5f;
-					float vy = miny + static_cast<float>(y) + 0.5f;
-					float qx = inverse[0][0] * vx + inverse[0][1] * vy + ox;
-					float qy = inverse[1][0] * vx + inverse[1][1] * vy + oy;
-					uint8_t* pixel = out + (static_cast<size_t>(y) * sheet_w + static_cast<size_t>(frame) * static_cast<size_t>(iw) + static_cast<size_t>(x)) * 4;
-					if (transform_filter) {
-						float sx = qx - 0.5f;
-						float sy = qy - 0.5f;
-						float flx = floorf(sx);
-						float fly = floorf(sy);
-						int32_t ix = static_cast<int32_t>(flx);
-						int32_t iy = static_cast<int32_t>(fly);
-						float tx = sx - flx;
-						float ty = sy - fly;
-						float w1 = (1 - tx) * (1 - ty);
-						float w2 = tx * (1 - ty);
-						float w3 = (1 - tx) * ty;
-						float w4 = tx * ty;
-						for (uint32_t ch = 0; ch < 3; ch++) {
-							float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
-							pixel[ch] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
-						}
-					} else {
-						for (uint32_t ch = 0; ch < 3; ch++) {
-							pixel[ch] = static_cast<uint8_t>(fetch(static_cast<int32_t>(floorf(qx)), static_cast<int32_t>(floorf(qy)), ch));
-						}
+		for (int32_t y = 0; y < ih; y++) {
+			for (int32_t x = 0; x < iw; x++) {
+				float vx = minx + static_cast<float>(x) + 0.5f;
+				float vy = miny + static_cast<float>(y) + 0.5f;
+				float qx = inverse[0][0] * vx + inverse[0][1] * vy + ox;
+				float qy = inverse[1][0] * vx + inverse[1][1] * vy + oy;
+				uint8_t* pixel = out + (static_cast<size_t>(y) * sheet_w + static_cast<size_t>(frame) * static_cast<size_t>(iw) + static_cast<size_t>(x)) * 4;
+				if (transform_filter) {
+					float sx = qx - 0.5f;
+					float sy = qy - 0.5f;
+					float flx = floorf(sx);
+					float fly = floorf(sy);
+					int32_t ix = static_cast<int32_t>(flx);
+					int32_t iy = static_cast<int32_t>(fly);
+					float tx = sx - flx;
+					float ty = sy - fly;
+					float w1 = (1 - tx) * (1 - ty);
+					float w2 = tx * (1 - ty);
+					float w3 = (1 - tx) * ty;
+					float w4 = tx * ty;
+					for (uint32_t ch = 0; ch < 3; ch++) {
+						float v = fetch(ix, iy, ch) * w1 + fetch(ix + 1, iy, ch) * w2 + fetch(ix, iy + 1, ch) * w3 + fetch(ix + 1, iy + 1, ch) * w4;
+						pixel[ch] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
 					}
-					pixel[3] = 255;
+				} else {
+					for (uint32_t ch = 0; ch < 3; ch++) {
+						pixel[ch] = static_cast<uint8_t>(fetch(static_cast<int32_t>(floorf(qx)), static_cast<int32_t>(floorf(qy)), ch));
+					}
 				}
+				pixel[3] = 255;
 			}
 		}
-		bb_free(old);
-
-		if (active() && e->set) {
-			gpu_idle();
-			free_group(e->set);
-			destroy_image(e->image);
-			upload_texture(e->image, e->set, static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(ih), out, g.sampler);
-		}
-		bb_free(out);
-		e->sheet_size = {static_cast<int32_t>(sheet_w), ih};
-		e->frame_size = {iw, ih};
-		e->first = 0;
-		e->handle = {static_cast<int32_t>(-minx), static_cast<int32_t>(-miny)};
-		image_generation++;
 	}
+	bb_free(old);
 
-	void bb_scale_image(int32_t handle, float w, float h) {
-		need_image(handle, "ScaleImage");
-		bb_tform_image(handle, w, 0, 0, h);
+	if (active() && e->set) {
+		gpu_idle();
+		free_group(e->set);
+		destroy_image(e->image);
+		upload_texture(e->image, e->set, static_cast<uint32_t>(sheet_w), static_cast<uint32_t>(ih), out, g.sampler);
 	}
+	bb_free(out);
+	e->sheet_size = {static_cast<int32_t>(sheet_w), ih};
+	e->frame_size = {iw, ih};
+	e->first = 0;
+	e->handle = {static_cast<int32_t>(-minx), static_cast<int32_t>(-miny)};
+	image_generation++;
+}
 
-	void bb_rotate_image(int32_t handle, float angle) {
-		need_image(handle, "RotateImage");
-		float radians = -angle * 3.14159265358979f / 180.0f;
-		bb_tform_image(handle, cosf(radians), -sinf(radians), sinf(radians), cosf(radians));
+void bb_scale_image(int32_t handle, float w, float h) {
+	need_image(handle, "ScaleImage");
+	bb_tform_image(handle, w, 0, 0, h);
+}
+
+void bb_rotate_image(int32_t handle, float angle) {
+	need_image(handle, "RotateImage");
+	float radians = -angle * 3.14159265358979f / 180.0f;
+	bb_tform_image(handle, cosf(radians), -sinf(radians), sinf(radians), cosf(radians));
+}
+
+// The pixels of a picture file as RGBA, which are to be freed, or nothing if it can't be loaded.
+uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height) {
+	int32_t w = 0;
+	int32_t h = 0;
+	uint8_t* pixels = load_pixels(file, w, h);
+	*width = w;
+	*height = h;
+	return pixels;
+}
+
+// Fills a buffer with a picture, stretched to the size of the buffer. Returns whether the file could be loaded.
+int32_t bb_load_buffer(int32_t buffer, const char* file) {
+	if (buffer == 0) {
+		bb_handle_missing("LoadBuffer", "buffer", buffer);
 	}
-
-	// The pixels of a picture file as RGBA, which are to be freed, or nothing if it can't be loaded.
-	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height) {
-		int32_t w = 0;
-		int32_t h = 0;
-		uint8_t* pixels = load_pixels(file, w, h);
-		*width = w;
-		*height = h;
-		return pixels;
+	int32_t width = 0;
+	int32_t height = 0;
+	uint8_t* pixels = load_pixels(file, width, height);
+	if (!pixels) {
+		return 0;
 	}
-
-	// Fills a buffer with a picture, stretched to the size of the buffer. Returns whether the file could be loaded.
-	int32_t bb_load_buffer(int32_t buffer, const char* file) {
-		if (buffer == 0) {
-			bb_handle_missing("LoadBuffer", "buffer", buffer);
-		}
-		int32_t width = 0;
-		int32_t height = 0;
-		uint8_t* pixels = load_pixels(file, width, height);
-		if (!pixels) {
-			return 0;
-		}
-		if (!active()) {
-			bb_free(pixels);
-			return 1;
-		}
-		target_ref target = resolve_target(buffer);
-		if (!target.image) {
-			bb_free(pixels);
-			bb_runtime_error("LoadBuffer: the buffer does not exist.");
-		}
-
-		// Looks every pixel of the buffer up in the picture, blending the four around it.
-		uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(target.area.w) * static_cast<size_t>(target.area.h) * 4));
-		for (int32_t y = 0; y < target.area.h; y++) {
-			float sy = (static_cast<float>(y) + 0.5f) * static_cast<float>(height) / static_cast<float>(target.area.h) - 0.5f;
-			int32_t y0 = static_cast<int32_t>(floorf(sy));
-			float fy = sy - static_cast<float>(y0);
-			for (int32_t x = 0; x < target.area.w; x++) {
-				float sx = (static_cast<float>(x) + 0.5f) * static_cast<float>(width) / static_cast<float>(target.area.w) - 0.5f;
-				int32_t x0 = static_cast<int32_t>(floorf(sx));
-				float fx = sx - static_cast<float>(x0);
-				for (uint32_t ch = 0; ch < 4; ch++) {
-					auto at = [&](int32_t px, int32_t py) -> float {
-						px = px < 0 ? 0 : (px >= width ? width - 1 : px);
-						py = py < 0 ? 0 : (py >= height ? height - 1 : py);
-						return pixels[(static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)) * 4 + static_cast<size_t>(ch)];
-					};
-					float v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
-					scaled[(static_cast<size_t>(y) * static_cast<size_t>(target.area.w) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(ch)] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
-				}
-			}
-		}
+	if (!active()) {
 		bb_free(pixels);
-
-		flush();
-		write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, scaled, false, true, target.layer, target.level);
-		bb_free(scaled);
 		return 1;
 	}
-
-	int32_t bb_live_images(void) {
-		int32_t count = 0;
-		for (uint32_t i = 0; i < image_table.size; i++) {
-			count += (image_table[i].used && !image_table[i].internal) ? 1 : 0;
-		}
-		return count;
+	target_ref target = resolve_target(buffer);
+	if (!target.image) {
+		bb_free(pixels);
+		bb_runtime_error("LoadBuffer: the buffer does not exist.");
 	}
+
+	// Looks every pixel of the buffer up in the picture, blending the four around it.
+	uint8_t* scaled = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(target.area.w) * static_cast<size_t>(target.area.h) * 4));
+	for (int32_t y = 0; y < target.area.h; y++) {
+		float sy = (static_cast<float>(y) + 0.5f) * static_cast<float>(height) / static_cast<float>(target.area.h) - 0.5f;
+		int32_t y0 = static_cast<int32_t>(floorf(sy));
+		float fy = sy - static_cast<float>(y0);
+		for (int32_t x = 0; x < target.area.w; x++) {
+			float sx = (static_cast<float>(x) + 0.5f) * static_cast<float>(width) / static_cast<float>(target.area.w) - 0.5f;
+			int32_t x0 = static_cast<int32_t>(floorf(sx));
+			float fx = sx - static_cast<float>(x0);
+			for (uint32_t ch = 0; ch < 4; ch++) {
+				auto at = [&](int32_t px, int32_t py) -> float {
+					px = px < 0 ? 0 : (px >= width ? width - 1 : px);
+					py = py < 0 ? 0 : (py >= height ? height - 1 : py);
+					return pixels[(static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)) * 4 + static_cast<size_t>(ch)];
+				};
+				float v = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
+				scaled[(static_cast<size_t>(y) * static_cast<size_t>(target.area.w) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(ch)] = static_cast<uint8_t>(static_cast<int32_t>(v + 0.5f));
+			}
+		}
+	}
+	bb_free(pixels);
+
+	flush();
+	write_pixels(*target.image, target.area.x, target.area.y, target.area.w, target.area.h, scaled, false, true, target.layer, target.level);
+	bb_free(scaled);
+	return 1;
+}
+
+int32_t bb_live_images(void) {
+	int32_t count = 0;
+	for (uint32_t i = 0; i < image_table.size; i++) {
+		count += (image_table[i].used && !image_table[i].internal) ? 1 : 0;
+	}
+	return count;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

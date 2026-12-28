@@ -127,98 +127,95 @@ namespace blitzllvm::runtime::gui {
 
 using namespace blitzllvm::runtime::gui;
 
-extern "C" {
+int32_t bb_create_tree_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+	int32_t handle = make_gadget(K_TREEVIEW, style, group, x, y, w, h, "CreateTreeView");
+	gadget* g = gadget_of(handle);
+	g->root = new_node(handle, 0, "", -1);
+	return handle;
+}
 
-	int32_t bb_create_tree_view(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int32_t handle = make_gadget(K_TREEVIEW, style, group, x, y, w, h, "CreateTreeView");
-		gadget* g = gadget_of(handle);
-		g->root = new_node(handle, 0, "", -1);
-		return handle;
+int32_t bb_tree_view_root(int32_t handle) {
+	return need_kind(handle, K_TREEVIEW, "TreeViewRoot")->root;
+}
+
+int32_t bb_selected_tree_view_node(int32_t handle) {
+	return need_kind(handle, K_TREEVIEW, "SelectedTreeViewNode")->selected_node;
+}
+
+int32_t bb_count_tree_view_nodes(int32_t handle) {
+	return static_cast<int32_t>(need_node(handle, "CountTreeViewNodes")->kids.size);
+}
+
+int32_t bb_add_tree_view_node(const char* text, int32_t parent, int32_t icon) {
+	node* p = need_node(parent, "AddTreeViewNode");
+	int32_t h = new_node(p->tree, parent, text, icon);
+	p->kids.push(h);
+	dirty();
+	return h;
+}
+
+int32_t bb_insert_tree_view_node(int32_t index, const char* text, int32_t parent, int32_t icon) {
+	node* p = need_node(parent, "InsertTreeViewNode");
+	int32_t h = new_node(p->tree, parent, text, icon);
+	// What the original does: the node goes after the child that is at index - 1, and index 0 or less is the first.
+	int32_t at = index <= 0 ? 0 : (index >= static_cast<int32_t>(p->kids.size) ? static_cast<int32_t>(p->kids.size) : index);
+	p->kids.push(h);
+	for (int32_t i = static_cast<int32_t>(p->kids.size) - 1; i > at; i--) {
+		p->kids[static_cast<uint32_t>(i)] = p->kids[static_cast<uint32_t>(i - 1)];
 	}
+	p->kids[static_cast<uint32_t>(at)] = h;
+	dirty();
+	return h;
+}
 
-	int32_t bb_tree_view_root(int32_t handle) {
-		return need_kind(handle, K_TREEVIEW, "TreeViewRoot")->root;
-	}
-
-	int32_t bb_selected_tree_view_node(int32_t handle) {
-		return need_kind(handle, K_TREEVIEW, "SelectedTreeViewNode")->selected_node;
-	}
-
-	int32_t bb_count_tree_view_nodes(int32_t handle) {
-		return static_cast<int32_t>(need_node(handle, "CountTreeViewNodes")->kids.size);
-	}
-
-	int32_t bb_add_tree_view_node(const char* text, int32_t parent, int32_t icon) {
-		node* p = need_node(parent, "AddTreeViewNode");
-		int32_t h = new_node(p->tree, parent, text, icon);
-		p->kids.push(h);
-		dirty();
-		return h;
-	}
-
-	int32_t bb_insert_tree_view_node(int32_t index, const char* text, int32_t parent, int32_t icon) {
-		node* p = need_node(parent, "InsertTreeViewNode");
-		int32_t h = new_node(p->tree, parent, text, icon);
-		// What the original does: the node goes after the child that is at index - 1, and index 0 or less is the first.
-		int32_t at = index <= 0 ? 0 : (index >= static_cast<int32_t>(p->kids.size) ? static_cast<int32_t>(p->kids.size) : index);
-		p->kids.push(h);
-		for (int32_t i = static_cast<int32_t>(p->kids.size) - 1; i > at; i--) {
-			p->kids[static_cast<uint32_t>(i)] = p->kids[static_cast<uint32_t>(i - 1)];
+void bb_modify_tree_view_node(int32_t handle, const char* text, int32_t icon) {
+	node* n = need_node(handle, "ModifyTreeViewNode");
+	if (n->parent) {
+		set_string(n->text, text);
+		if (icon > -1) {
+			n->icon = icon;
 		}
-		p->kids[static_cast<uint32_t>(at)] = h;
-		dirty();
-		return h;
 	}
+	dirty();
+}
 
-	void bb_modify_tree_view_node(int32_t handle, const char* text, int32_t icon) {
-		node* n = need_node(handle, "ModifyTreeViewNode");
-		if (n->parent) {
-			set_string(n->text, text);
-			if (icon > -1) {
-				n->icon = icon;
-			}
+void bb_select_tree_view_node(int32_t handle) {
+	need_node(handle, "SelectTreeViewNode");
+	select_tree_node(handle, false);
+}
+
+void bb_expand_tree_view_node(int32_t handle) {
+	need_node(handle, "ExpandTreeViewNode");
+	expand_node(handle, true);
+}
+
+void bb_collapse_tree_view_node(int32_t handle) {
+	need_node(handle, "CollapseTreeViewNode");
+	expand_node(handle, false);
+}
+
+void bb_free_tree_view_node(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("FreeTreeViewNode", "tree view node");
+		return;
+	}
+	node* n = need_node(handle, "FreeTreeViewNode");
+	if (!n->parent) {
+		// The root is kept, what is in it goes.
+		while (n->kids.size) {
+			free_node(n->kids[n->kids.size - 1]);
 		}
-		dirty();
+		return;
 	}
+	free_node(handle);
+}
 
-	void bb_select_tree_view_node(int32_t handle) {
-		need_node(handle, "SelectTreeViewNode");
-		select_tree_node(handle, false);
-	}
+const char* bb_tree_view_node_text(int32_t handle) {
+	return string_result(need_node(handle, "TreeViewNodeText")->text);
+}
 
-	void bb_expand_tree_view_node(int32_t handle) {
-		need_node(handle, "ExpandTreeViewNode");
-		expand_node(handle, true);
-	}
-
-	void bb_collapse_tree_view_node(int32_t handle) {
-		need_node(handle, "CollapseTreeViewNode");
-		expand_node(handle, false);
-	}
-
-	void bb_free_tree_view_node(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("FreeTreeViewNode", "tree view node");
-			return;
-		}
-		node* n = need_node(handle, "FreeTreeViewNode");
-		if (!n->parent) {
-			// The root is kept, what is in it goes.
-			while (n->kids.size) {
-				free_node(n->kids[n->kids.size - 1]);
-			}
-			return;
-		}
-		free_node(handle);
-	}
-
-	const char* bb_tree_view_node_text(int32_t handle) {
-		return string_result(need_node(handle, "TreeViewNodeText")->text);
-	}
-
-	int32_t bb_create_text_area(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
-		int32_t handle = make_gadget(K_TEXTAREA, style, group, x, y, w, h, "CreateTextArea");
-		set_string(gadget_of(handle)->text, "");
-		return handle;
-	}
+int32_t bb_create_text_area(int32_t x, int32_t y, int32_t w, int32_t h, int32_t group, int32_t style) {
+	int32_t handle = make_gadget(K_TEXTAREA, style, group, x, y, w, h, "CreateTextArea");
+	set_string(gadget_of(handle)->text, "");
+	return handle;
 }

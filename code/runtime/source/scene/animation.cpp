@@ -876,379 +876,377 @@ using namespace blitzllvm::runtime::anim;
 ////////////////////////////////////////////////////////////////////////////////
 // Updating animations
 ////////////////////////////////////////////////////////////////////////////////
-extern "C" {
-	// Like in the original, an animation moves on by its speed in frames each time this is called, scaled by the
-	// elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
-	void bb_animation_update(float world_speed) {
-		blend_flush(); // Blend shapes whose weights changed go into the bind poses before the bones move them.
+// Like in the original, an animation moves on by its speed in frames each time this is called, scaled by the
+// elapsed time that UpdateWorld is given (1 for a frame), and does not look at the clock.
+void bb_animation_update(float world_speed) {
+	blend_flush(); // Blend shapes whose weights changed go into the bind poses before the bones move them.
 
-		// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
-		uint32_t kept = 0;
-		for (uint32_t i = 0; i < animated_entities.size; i++) {
-			int32_t handle = animated_entities[i];
-			entity* e = get_entity(handle);
-			if (!e || (!e->anim && !e->md2_of())) {
+	// In the order of the handles, like reading every entity did. Handles whose entity no longer animates are dropped on the way.
+	uint32_t kept = 0;
+	for (uint32_t i = 0; i < animated_entities.size; i++) {
+		int32_t handle = animated_entities[i];
+		entity* e = get_entity(handle);
+		if (!e || (!e->anim && !e->md2_of())) {
+			continue;
+		}
+		animated_entities[kept++] = handle;
+		if (!e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
+			continue;
+		}
+		animation& a = *e->anim;
+		if ((a.trans_length > 0) && (a.trans_time < a.trans_length)) {
+			// Changing into the new animation: its first frame is not played until the change is done.
+			a.trans_time += world_speed;
+			if (a.trans_time < a.trans_length) {
+				apply_pose(a, a.time);
 				continue;
 			}
-			animated_entities[kept++] = handle;
-			if (!e->anim || ((e->anim->mode == 0) && !(e->anim->trans_time < e->anim->trans_length))) {
-				continue;
-			}
-			animation& a = *e->anim;
-			if ((a.trans_length > 0) && (a.trans_time < a.trans_length)) {
-				// Changing into the new animation: its first frame is not played until the change is done.
-				a.trans_time += world_speed;
-				if (a.trans_time < a.trans_length) {
-					apply_pose(a, a.time);
-					continue;
-				}
-			}
-			if (a.mode == 0) {
-				continue;
-			}
-			seq_range range = a.sequences[static_cast<uint32_t>(a.sequence)];
-			float length = range.last - range.first;
-			a.time += a.direction * a.speed * world_speed;
+		}
+		if (a.mode == 0) {
+			continue;
+		}
+		seq_range range = a.sequences[static_cast<uint32_t>(a.sequence)];
+		float length = range.last - range.first;
+		a.time += a.direction * a.speed * world_speed;
 
-			switch (a.mode) {
-			case 1: // Loop
-				if (length > 1e-6f) {
-					if (a.time > range.last) {
-						a.time = range.first + fmodf(a.time - range.first, length);
-					} else if (a.time < range.first) {
-						a.time = range.last - fmodf(range.first - a.time, length);
-					}
-				}
-				break;
-			case 2: // Back and forth
+		switch (a.mode) {
+		case 1: // Loop
+			if (length > 1e-6f) {
 				if (a.time > range.last) {
-					a.time = range.last - (a.time - range.last);
-					a.direction = -a.direction;
+					a.time = range.first + fmodf(a.time - range.first, length);
 				} else if (a.time < range.first) {
-					a.time = range.first + (range.first - a.time);
-					a.direction = -a.direction;
+					a.time = range.last - fmodf(range.first - a.time, length);
 				}
-				a.time = a.time < range.first ? range.first : (a.time > range.last ? range.last : a.time);
-				break;
-			default: // Once
-				if ((a.direction * a.speed >= 0) && (a.time >= range.last)) {
-					a.time = range.last;
-					a.mode = 0;
-				} else if ((a.direction * a.speed < 0) && (a.time <= range.first)) {
-					a.time = range.first;
-					a.mode = 0;
-				}
-				break;
 			}
-			apply_pose(a, a.time);
-		}
-		animated_entities.size = kept;
-
-		// Models from .md2 files are moved on in the same time.
-		for (uint32_t i = 0; i < animated_entities.size; i++) {
-			entity* e = get_entity(animated_entities[i]);
-			if (e && e->md2_of()) {
-				md2_animate(animated_entities[i], world_speed);
+			break;
+		case 2: // Back and forth
+			if (a.time > range.last) {
+				a.time = range.last - (a.time - range.last);
+				a.direction = -a.direction;
+			} else if (a.time < range.first) {
+				a.time = range.first + (range.first - a.time);
+				a.direction = -a.direction;
 			}
-		}
-	}
-
-	static animation& need_animation(int32_t handle, const char* what) {
-		if (!get_entity(handle)) {
-			std::array<char, 96> message;
-			snprintf(message.data(), sizeof(message), "%s: the entity does not exist.", what);
-			fail(message.data());
-		}
-		animation* a = animation_of(handle);
-		if (!a || (a->sequences.size == 0)) {
-			// Nothing to animate, or nodes without a sequence yet (CaptureRestPose before the first AddAnimSeq).
-			static animation none;
-			if (none.sequences.size == 0) {
-				none.sequences.push({0, 0});
-				none.mode = 0;
+			a.time = a.time < range.first ? range.first : (a.time > range.last ? range.last : a.time);
+			break;
+		default: // Once
+			if ((a.direction * a.speed >= 0) && (a.time >= range.last)) {
+				a.time = range.last;
+				a.mode = 0;
+			} else if ((a.direction * a.speed < 0) && (a.time <= range.first)) {
+				a.time = range.first;
+				a.mode = 0;
 			}
-			return none; // Entities that can not be animated just do nothing.
+			break;
 		}
-		return *a;
-	}
-
-	// Animate(entity, mode, speed, sequence, transition): 0 stops, 1 loops, 2 goes back and forth, 3 plays once.
-	void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, float transition) {
-		implicit_rest_pose(handle, false, "Animate");
-		animation& a = need_animation(handle, "Animate");
-		if (a.nodes.size == 0) {
-			return;
-		}
-		if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
-			fail("Animate: that animation sequence does not exist.");
-		}
-		if ((mode < 0) || (mode > 3)) {
-			mode = 1;
-		}
-		bool restart = (a.sequence != sequence) || (a.mode == 0) || (a.mode != mode);
-		a.mode = mode;
-		a.speed = speed;
-		a.sequence = sequence;
-		if (restart && (mode != 0)) {
-			seq_range r = a.sequences[static_cast<uint32_t>(sequence)];
-			a.direction = 1;
-			// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
-			// new animation waits at its first frame.
-			if (transition > 0) {
-				buffer<node_pose> now;
-				now.reserve(a.nodes.size);
-				now.size = a.nodes.size;
-				for (uint32_t i = 0; i < a.nodes.size; i++) {
-					now[i] = pose_at(*a.nodes[i], a.time);
-					if (i > 0) {
-						transition_pose(a, i, now[i]); // A change that was not done yet.
-					}
-				}
-				a.trans_from.release();
-				a.trans_from = now;
-			}
-			a.trans_length = transition > 0 ? transition : 0;
-			a.trans_time = 0;
-			a.time = speed >= 0 ? r.first : r.last;
-		}
-	}
-
-	int32_t bb_animating(int32_t handle) {
-		animation& a = need_animation(handle, "Animating");
-		return (a.nodes.size && (a.mode != 0)) ? 1 : 0;
-	}
-
-	int32_t bb_anim_seq(int32_t handle) {
-		animation& a = need_animation(handle, "AnimSeq");
-		return a.nodes.size ? a.sequence : -1;
-	}
-
-	float bb_anim_length(int32_t handle) {
-		animation& a = need_animation(handle, "AnimLength");
-		if (a.nodes.size == 0) {
-			return -1;
-		}
-		seq_range r = a.sequences[static_cast<uint32_t>(a.sequence)];
-		return r.last - r.first;
-	}
-
-	float bb_anim_time(int32_t handle) {
-		animation& a = need_animation(handle, "AnimTime");
-		if (a.nodes.size == 0) {
-			return -1;
-		}
-		return a.time - a.sequences[static_cast<uint32_t>(a.sequence)].first;
-	}
-
-	// Shows the model as it is at a time of a sequence, without playing it.
-	void bb_set_anim_time(int32_t handle, float time, int32_t sequence) {
-		implicit_rest_pose(handle, false, "SetAnimTime");
-		animation& a = need_animation(handle, "SetAnimTime");
-		if (a.nodes.size == 0) {
-			return;
-		}
-		if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
-			fail("SetAnimTime: that animation sequence does not exist.");
-		}
-		a.sequence = sequence;
-		a.time = a.sequences[static_cast<uint32_t>(sequence)].first + time;
-		a.trans_length = 0; // Showing a time directly ends a change in progress.
 		apply_pose(a, a.time);
 	}
+	animated_entities.size = kept;
 
-	// Makes a part of the frames a sequence of its own. Returns its number.
-	int32_t bb_extract_anim_seq(int32_t handle, int32_t first, int32_t last, int32_t source) {
-		animation& a = need_animation(handle, "ExtractAnimSeq");
-		if (a.nodes.size == 0) {
-			return -1; // Nothing there to take a part of.
+	// Models from .md2 files are moved on in the same time.
+	for (uint32_t i = 0; i < animated_entities.size; i++) {
+		entity* e = get_entity(animated_entities[i]);
+		if (e && e->md2_of()) {
+			md2_animate(animated_entities[i], world_speed);
 		}
-		if ((source < 0) || (static_cast<uint32_t>(source) >= a.sequences.size)) {
-			fail("ExtractAnimSeq: that animation sequence does not exist.");
-		}
-		float offset = a.sequences[static_cast<uint32_t>(source)].first;
-		a.sequences.push({offset + static_cast<float>(first), offset + static_cast<float>(last)});
-		return static_cast<int32_t>(a.sequences.size) - 1;
 	}
+}
 
-	static void set_key3(buffer<key3>& keys, int32_t frame, float32_vector3_t v) {
-		uint32_t at = 0;
-		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
-			at++;
-		}
-		if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
-			keys[at].v = v;
-			return;
-		}
-		key3 key = {static_cast<float>(frame), v};
-		keys.push(key); // Makes room, the key is put where it belongs.
-		for (uint32_t i = keys.size - 1; i > at; i--) {
-			keys[i] = keys[i - 1];
-		}
-		keys[at] = key;
+static animation& need_animation(int32_t handle, const char* what) {
+	if (!get_entity(handle)) {
+		std::array<char, 96> message;
+		snprintf(message.data(), sizeof(message), "%s: the entity does not exist.", what);
+		fail(message.data());
 	}
-
-	static void set_key4(buffer<key4>& keys, int32_t frame, float32_quaternion_t q) {
-		uint32_t at = 0;
-		while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
-			at++;
+	animation* a = animation_of(handle);
+	if (!a || (a->sequences.size == 0)) {
+		// Nothing to animate, or nodes without a sequence yet (CaptureRestPose before the first AddAnimSeq).
+		static animation none;
+		if (none.sequences.size == 0) {
+			none.sequences.push({0, 0});
+			none.mode = 0;
 		}
-		if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
-			keys[at].q = q;
-			return;
-		}
-		key4 key = {static_cast<float>(frame), q};
-		keys.push(key);
-		for (uint32_t i = keys.size - 1; i > at; i--) {
-			keys[i] = keys[i - 1];
-		}
-		keys[at] = key;
+		return none; // Entities that can not be animated just do nothing.
 	}
+	return *a;
+}
 
-	// SetAnimKey entity, frame, position key, rotation key, scale key, weight key: remembers how the entity is now as a key of a frame,
-	// which AddAnimSeq makes the animation of a new sequence. The weight key (a BlitzLLVM extension) keys the weights of all blend shapes
-	// of the mesh.
-	void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale, int32_t weights) {
+// Animate(entity, mode, speed, sequence, transition): 0 stops, 1 loops, 2 goes back and forth, 3 plays once.
+void bb_animate(int32_t handle, int32_t mode, float speed, int32_t sequence, float transition) {
+	implicit_rest_pose(handle, false, "Animate");
+	animation& a = need_animation(handle, "Animate");
+	if (a.nodes.size == 0) {
+		return;
+	}
+	if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
+		fail("Animate: that animation sequence does not exist.");
+	}
+	if ((mode < 0) || (mode > 3)) {
+		mode = 1;
+	}
+	bool restart = (a.sequence != sequence) || (a.mode == 0) || (a.mode != mode);
+	a.mode = mode;
+	a.speed = speed;
+	a.sequence = sequence;
+	if (restart && (mode != 0)) {
+		seq_range r = a.sequences[static_cast<uint32_t>(sequence)];
+		a.direction = 1;
+		// The pose now, which the model changes from over the next `transition` frames (UpdateWorld counts a frame as 1) while the
+		// new animation waits at its first frame.
+		if (transition > 0) {
+			buffer<node_pose> now;
+			now.reserve(a.nodes.size);
+			now.size = a.nodes.size;
+			for (uint32_t i = 0; i < a.nodes.size; i++) {
+				now[i] = pose_at(*a.nodes[i], a.time);
+				if (i > 0) {
+					transition_pose(a, i, now[i]); // A change that was not done yet.
+				}
+			}
+			a.trans_from.release();
+			a.trans_from = now;
+		}
+		a.trans_length = transition > 0 ? transition : 0;
+		a.trans_time = 0;
+		a.time = speed >= 0 ? r.first : r.last;
+	}
+}
+
+int32_t bb_animating(int32_t handle) {
+	animation& a = need_animation(handle, "Animating");
+	return (a.nodes.size && (a.mode != 0)) ? 1 : 0;
+}
+
+int32_t bb_anim_seq(int32_t handle) {
+	animation& a = need_animation(handle, "AnimSeq");
+	return a.nodes.size ? a.sequence : -1;
+}
+
+float bb_anim_length(int32_t handle) {
+	animation& a = need_animation(handle, "AnimLength");
+	if (a.nodes.size == 0) {
+		return -1;
+	}
+	seq_range r = a.sequences[static_cast<uint32_t>(a.sequence)];
+	return r.last - r.first;
+}
+
+float bb_anim_time(int32_t handle) {
+	animation& a = need_animation(handle, "AnimTime");
+	if (a.nodes.size == 0) {
+		return -1;
+	}
+	return a.time - a.sequences[static_cast<uint32_t>(a.sequence)].first;
+}
+
+// Shows the model as it is at a time of a sequence, without playing it.
+void bb_set_anim_time(int32_t handle, float time, int32_t sequence) {
+	implicit_rest_pose(handle, false, "SetAnimTime");
+	animation& a = need_animation(handle, "SetAnimTime");
+	if (a.nodes.size == 0) {
+		return;
+	}
+	if ((sequence < 0) || (static_cast<uint32_t>(sequence) >= a.sequences.size)) {
+		fail("SetAnimTime: that animation sequence does not exist.");
+	}
+	a.sequence = sequence;
+	a.time = a.sequences[static_cast<uint32_t>(sequence)].first + time;
+	a.trans_length = 0; // Showing a time directly ends a change in progress.
+	apply_pose(a, a.time);
+}
+
+// Makes a part of the frames a sequence of its own. Returns its number.
+int32_t bb_extract_anim_seq(int32_t handle, int32_t first, int32_t last, int32_t source) {
+	animation& a = need_animation(handle, "ExtractAnimSeq");
+	if (a.nodes.size == 0) {
+		return -1; // Nothing there to take a part of.
+	}
+	if ((source < 0) || (static_cast<uint32_t>(source) >= a.sequences.size)) {
+		fail("ExtractAnimSeq: that animation sequence does not exist.");
+	}
+	float offset = a.sequences[static_cast<uint32_t>(source)].first;
+	a.sequences.push({offset + static_cast<float>(first), offset + static_cast<float>(last)});
+	return static_cast<int32_t>(a.sequences.size) - 1;
+}
+
+static void set_key3(buffer<key3>& keys, int32_t frame, float32_vector3_t v) {
+	uint32_t at = 0;
+	while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
+		at++;
+	}
+	if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
+		keys[at].v = v;
+		return;
+	}
+	key3 key = {static_cast<float>(frame), v};
+	keys.push(key); // Makes room, the key is put where it belongs.
+	for (uint32_t i = keys.size - 1; i > at; i--) {
+		keys[i] = keys[i - 1];
+	}
+	keys[at] = key;
+}
+
+static void set_key4(buffer<key4>& keys, int32_t frame, float32_quaternion_t q) {
+	uint32_t at = 0;
+	while ((at < keys.size) && (keys[at].frame < static_cast<float>(frame))) {
+		at++;
+	}
+	if ((at < keys.size) && (keys[at].frame == static_cast<float>(frame))) {
+		keys[at].q = q;
+		return;
+	}
+	key4 key = {static_cast<float>(frame), q};
+	keys.push(key);
+	for (uint32_t i = keys.size - 1; i > at; i--) {
+		keys[i] = keys[i - 1];
+	}
+	keys[at] = key;
+}
+
+// SetAnimKey entity, frame, position key, rotation key, scale key, weight key: remembers how the entity is now as a key of a frame,
+// which AddAnimSeq makes the animation of a new sequence. The weight key (a BlitzLLVM extension) keys the weights of all blend shapes
+// of the mesh.
+void bb_set_anim_key(int32_t handle, int32_t frame, int32_t position, int32_t rotation, int32_t scale, int32_t weights) {
+	entity* e = get_entity(handle);
+	if (!e) {
+		fail("SetAnimKey: the entity does not exist.");
+	}
+	if (frame < 0) {
+		fail("SetAnimKey: the frame can't be negative.");
+	}
+	implicit_rest_pose(handle, true, "SetAnimKey");
+	if (!e->pending_keys) {
+		e->pending_keys = new anim_node();
+	}
+	anim_node& keys = *e->pending_keys;
+	if (position) {
+		set_key3(keys.pos_keys, frame, e->position);
+	}
+	if (scale) {
+		set_key3(keys.scale_keys, frame, e->scale);
+	}
+	if (rotation) {
+		set_key4(keys.rot_keys, frame, e->rotation);
+	}
+	if (weights) {
+		// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
+		for (uint32_t i = 0; i < e->surfaces.size; i++) {
+			surface const & s = *e->surfaces[i];
+			for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
+				const char* name = s.blend->shapes->targets[t].name.c_str();
+				bool first = true;
+				for (uint32_t k = 0; first && (k < i); k++) {
+					surface const & before = *e->surfaces[k];
+					first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
+				}
+				if (first) {
+					set_weight_key(weight_track_of(keys.weights, name), static_cast<float>(frame), s.blend->weights[t]);
+				}
+			}
+		}
+	}
+}
+
+namespace blitzllvm::runtime::scene::animation_nodes {
+	// Nodes for an entity and everything below it, parents before the children.
+	static void add_nodes(animation& a, int32_t handle, int32_t parent) {
 		entity* e = get_entity(handle);
-		if (!e) {
-			fail("SetAnimKey: the entity does not exist.");
+		anim_node* n = new anim_node();
+		n->parent = parent;
+		n->handle = handle;
+		n->has_mesh = is_drawn(e->type);
+		n->pos = e->position;
+		n->scale = e->scale;
+		n->rot = e->rotation;
+		n->user_keys = true;
+		float32_matrix4x4_t local = compose(n->pos, n->scale, n->rot);
+		n->bind_model = (parent >= 0) ? a.nodes[static_cast<uint32_t>(parent)]->bind_model * local : local;
+		n->inverse_bind = n->bind_model.affine_inverse();
+		int32_t index = static_cast<int32_t>(a.nodes.size);
+		a.nodes.push(n);
+		buffer<int32_t> kids;
+		children_of(handle, kids);
+		for (uint32_t i = 0; i < kids.size; i++) {
+			add_nodes(a, kids[i], index);
 		}
-		if (frame < 0) {
-			fail("SetAnimKey: the frame can't be negative.");
-		}
-		implicit_rest_pose(handle, true, "SetAnimKey");
-		if (!e->pending_keys) {
-			e->pending_keys = new anim_node();
+		kids.release();
+	}
+
+	// Moves the keys of the entity of a node to the node, for the frames from an offset on, and forgets them.
+	static bool take_pending_keys(anim_node& n, float offset) {
+		entity* e = get_entity(n.handle);
+		if (!e || !e->pending_keys) {
+			return false;
 		}
 		anim_node& keys = *e->pending_keys;
-		if (position) {
-			set_key3(keys.pos_keys, frame, e->position);
+		own_keys(n);
+		for (uint32_t i = 0; i < keys.pos_keys.size; i++) {
+			key3 k = keys.pos_keys[i];
+			k.frame += offset;
+			n.pos_keys.push(k);
 		}
-		if (scale) {
-			set_key3(keys.scale_keys, frame, e->scale);
+		for (uint32_t i = 0; i < keys.scale_keys.size; i++) {
+			key3 k = keys.scale_keys[i];
+			k.frame += offset;
+			n.scale_keys.push(k);
 		}
-		if (rotation) {
-			set_key4(keys.rot_keys, frame, e->rotation);
+		for (uint32_t i = 0; i < keys.rot_keys.size; i++) {
+			key4 k = keys.rot_keys[i];
+			k.frame += offset;
+			n.rot_keys.push(k);
 		}
-		if (weights) {
-			// Each name once: the weight of the first surface that has the shape, as GetBlendShapeWeight reads it.
-			for (uint32_t i = 0; i < e->surfaces.size; i++) {
-				surface const & s = *e->surfaces[i];
-				for (size_t t = 0; s.blend && (t < s.blend->shapes->targets.size()); t++) {
-					const char* name = s.blend->shapes->targets[t].name.c_str();
-					bool first = true;
-					for (uint32_t k = 0; first && (k < i); k++) {
-						surface const & before = *e->surfaces[k];
-						first = !before.blend || (blend_find(*before.blend->shapes, name) < 0);
-					}
-					if (first) {
-						set_weight_key(weight_track_of(keys.weights, name), static_cast<float>(frame), s.blend->weights[t]);
-					}
-				}
+		for (size_t t = 0; keys.weights && (t < keys.weights->tracks.size()); t++) {
+			weight_track const & from = keys.weights->tracks[t];
+			weight_track& into = weight_track_of(n.weights, from.name.c_str());
+			for (key1 k : from.keys) {
+				append_weight_key(into, k.frame + offset, k.v);
 			}
 		}
+		destroy_pending_keys(e->pending_keys);
+		e->pending_keys = nullptr;
+		return true;
 	}
+} // namespace blitzllvm::runtime::scene::animation_nodes
 
-	namespace blitzllvm::runtime::scene::animation_nodes {
-		// Nodes for an entity and everything below it, parents before the children.
-		static void add_nodes(animation& a, int32_t handle, int32_t parent) {
-			entity* e = get_entity(handle);
-			anim_node* n = new anim_node();
-			n->parent = parent;
-			n->handle = handle;
-			n->has_mesh = is_drawn(e->type);
-			n->pos = e->position;
-			n->scale = e->scale;
-			n->rot = e->rotation;
-			n->user_keys = true;
-			float32_matrix4x4_t local = compose(n->pos, n->scale, n->rot);
-			n->bind_model = (parent >= 0) ? a.nodes[static_cast<uint32_t>(parent)]->bind_model * local : local;
-			n->inverse_bind = n->bind_model.affine_inverse();
-			int32_t index = static_cast<int32_t>(a.nodes.size);
-			a.nodes.push(n);
-			buffer<int32_t> kids;
-			children_of(handle, kids);
-			for (uint32_t i = 0; i < kids.size; i++) {
-				add_nodes(a, kids[i], index);
-			}
-			kids.release();
-		}
+using namespace blitzllvm::runtime::scene::animation_nodes;
 
-		// Moves the keys of the entity of a node to the node, for the frames from an offset on, and forgets them.
-		static bool take_pending_keys(anim_node& n, float offset) {
-			entity* e = get_entity(n.handle);
-			if (!e || !e->pending_keys) {
-				return false;
-			}
-			anim_node& keys = *e->pending_keys;
-			own_keys(n);
-			for (uint32_t i = 0; i < keys.pos_keys.size; i++) {
-				key3 k = keys.pos_keys[i];
-				k.frame += offset;
-				n.pos_keys.push(k);
-			}
-			for (uint32_t i = 0; i < keys.scale_keys.size; i++) {
-				key3 k = keys.scale_keys[i];
-				k.frame += offset;
-				n.scale_keys.push(k);
-			}
-			for (uint32_t i = 0; i < keys.rot_keys.size; i++) {
-				key4 k = keys.rot_keys[i];
-				k.frame += offset;
-				n.rot_keys.push(k);
-			}
-			for (size_t t = 0; keys.weights && (t < keys.weights->tracks.size()); t++) {
-				weight_track const & from = keys.weights->tracks[t];
-				weight_track& into = weight_track_of(n.weights, from.name.c_str());
-				for (key1 k : from.keys) {
-					append_weight_key(into, k.frame + offset, k.v);
-				}
-			}
-			destroy_pending_keys(e->pending_keys);
-			e->pending_keys = nullptr;
-			return true;
-		}
-	} // namespace blitzllvm::runtime::scene::animation_nodes
-
-	using namespace blitzllvm::runtime::scene::animation_nodes;
-
-	// AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
-	// that has no animation yet gets one, for itself and everything below it.
-	int32_t bb_add_anim_seq(int32_t handle, int32_t length) {
-		if (!get_entity(handle)) {
-			fail("AddAnimSeq: the entity does not exist.");
-		}
-		if (length < 0) {
-			fail("AddAnimSeq: the length can't be negative.");
-		}
-		implicit_rest_pose(handle, false, "AddAnimSeq");
-		animation* a = animation_of(handle);
-		if (!a) {
-			a = new animation();
-			a->frames = 0;
-			a->fps = 60;
-			add_nodes(*a, handle, -1);
-			get_entity(handle)->anim = a;
-			note_animated(handle);
-			a->sequences.push({0, static_cast<float>(length)});
-			for (uint32_t i = 0; i < a->nodes.size; i++) {
-				take_pending_keys(*a->nodes[i], 0);
-			}
-			a->frames = static_cast<float>(length);
-			return 0;
-		}
-		if (a->nodes.size == 0) {
-			return 0;
-		}
-		float offset = a->frames;
-		a->sequences.push({offset, offset + static_cast<float>(length)});
-		a->frames += static_cast<float>(length);
+// AddAnimSeq entity, length: a new sequence of frames, with the keys that SetAnimKey made since the last one. An entity
+// that has no animation yet gets one, for itself and everything below it.
+int32_t bb_add_anim_seq(int32_t handle, int32_t length) {
+	if (!get_entity(handle)) {
+		fail("AddAnimSeq: the entity does not exist.");
+	}
+	if (length < 0) {
+		fail("AddAnimSeq: the length can't be negative.");
+	}
+	implicit_rest_pose(handle, false, "AddAnimSeq");
+	animation* a = animation_of(handle);
+	if (!a) {
+		a = new animation();
+		a->frames = 0;
+		a->fps = 60;
+		add_nodes(*a, handle, -1);
+		get_entity(handle)->anim = a;
+		note_animated(handle);
+		a->sequences.push({0, static_cast<float>(length)});
 		for (uint32_t i = 0; i < a->nodes.size; i++) {
-			if (take_pending_keys(*a->nodes[i], offset)) {
-				a->nodes[i]->user_keys = true; // Even the first node moves by keys that the program made.
-			}
+			take_pending_keys(*a->nodes[i], 0);
 		}
-		return static_cast<int32_t>(a->sequences.size) - 1;
+		a->frames = static_cast<float>(length);
+		return 0;
 	}
+	if (a->nodes.size == 0) {
+		return 0;
+	}
+	float offset = a->frames;
+	a->sequences.push({offset, offset + static_cast<float>(length)});
+	a->frames += static_cast<float>(length);
+	for (uint32_t i = 0; i < a->nodes.size; i++) {
+		if (take_pending_keys(*a->nodes[i], offset)) {
+			a->nodes[i]->user_keys = true; // Even the first node moves by keys that the program made.
+		}
+	}
+	return static_cast<int32_t>(a->sequences.size) - 1;
 }
 
 // Nodes again for an entity and everything below it, where they are now. The keys of an entity that was a node stay with its node.

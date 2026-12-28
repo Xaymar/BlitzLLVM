@@ -25,14 +25,12 @@
 #include "movie/picture.hpp"
 
 // The sound of a movie plays on a channel of the mixer (audio/sound.cpp), so that it goes through the buses and can come from an entity.
-extern "C" {
-	int32_t bb_movie_channel_open(SDL_AudioStream* stream);
-	void bb_movie_channel_close(int32_t channel);
-	void bb_movie_channel_run(int32_t channel, int32_t running);
-	void bb_movie_channel_keep(int32_t channel);
-	void bb_movie_channel_volume(int32_t channel, float volume);
-	void bb_movie_channel_emit(int32_t channel, int32_t entity);
-}
+int32_t bb_movie_channel_open(SDL_AudioStream* stream);
+void bb_movie_channel_close(int32_t channel);
+void bb_movie_channel_run(int32_t channel, int32_t running);
+void bb_movie_channel_keep(int32_t channel);
+void bb_movie_channel_volume(int32_t channel, float volume);
+void bb_movie_channel_emit(int32_t channel, int32_t entity);
 
 namespace blitzllvm::runtime::movie {
 	// The bytes of one sample of a format. SDL_AUDIO_BYTESIZE mixes an int with an unsigned mask, which -Wsign-conversion reports.

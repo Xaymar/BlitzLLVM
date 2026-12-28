@@ -417,30 +417,28 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-	// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).
-	// It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
-	void bb_graphics_order_independent_transparency(int32_t enable) {
-		int32_t now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
-		if (now != asked) {
-			bool live = g.created && !g.headless;
-			if (live) {
-				// What was drawn since the last flush (a RenderWorld before Flip) was set up for the kind in use: it is recorded with that
-				// kind and its pipelines before they change, as the recording looks at the kind to pick them (else a pipeline of the new
-				// kind that was never made is bound).
-				flush();
-			}
-			asked = now;
-			if (live) {
-				rebuild_pipelines_3d(); // Dither 2 and this do not blend the same way.
-				oit_destroy(); // The images and the passes over the picture depend on the kind (the device is idle after the rebuild).
-			}
+// GraphicsOrderIndependentTransparency enable: whether blended things are added up without looking at their order (see the notes above).
+// It takes effect with the next picture, and does nothing where HWOrderIndependentTransparency is 0.
+void bb_graphics_order_independent_transparency(int32_t enable) {
+	int32_t now = (enable >= 5) ? 5 : ((enable < 0) ? 0 : enable);
+	if (now != asked) {
+		bool live = g.created && !g.headless;
+		if (live) {
+			// What was drawn since the last flush (a RenderWorld before Flip) was set up for the kind in use: it is recorded with that
+			// kind and its pipelines before they change, as the recording looks at the kind to pick them (else a pipeline of the new
+			// kind that was never made is bound).
+			flush();
+		}
+		asked = now;
+		if (live) {
+			rebuild_pipelines_3d(); // Dither 2 and this do not blend the same way.
+			oit_destroy(); // The images and the passes over the picture depend on the kind (the device is idle after the rebuild).
 		}
 	}
+}
 
-	// 1 if the graphics driver in use can add up blended things without their order (needs 4 color attachments of half floats, which every driver
-	// that is able to run the 3D drawing has), else 0.
-	int32_t bb_hw_order_independent_transparency(void) {
-		return 1;
-	}
+// 1 if the graphics driver in use can add up blended things without their order (needs 4 color attachments of half floats, which every driver
+// that is able to run the 3D drawing has), else 0.
+int32_t bb_hw_order_independent_transparency(void) {
+	return 1;
 }

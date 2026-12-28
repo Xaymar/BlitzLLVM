@@ -26,7 +26,7 @@
 using namespace blitzllvm::runtime::gfx;
 
 #if defined(BB_TEST_HOOKS)
-extern "C" int32_t bb_test_events_dirty;
+extern int32_t bb_test_events_dirty;
 #endif
 
 namespace blitzllvm::runtime::gfx {
@@ -899,434 +899,431 @@ namespace blitzllvm::runtime::gfx {
 	static int32_vector2_t mouse_ref = {0, 0}; // Where the mouse was when its speed was asked for last.
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	int32_t bb_wait_key(void) {
-		if (!active()) {
-			return 0;
-		}
-		flush();
-		// Whatever was typed before doesn't count: WaitKey waits for a key to be pressed now.
+int32_t bb_wait_key(void) {
+	if (!active()) {
+		return 0;
+	}
+	flush();
+	// Whatever was typed before doesn't count: WaitKey waits for a key to be pressed now.
+	pump();
+	g.input.key_head = g.input.key_tail;
+	while (true) {
 		pump();
-		g.input.key_head = g.input.key_tail;
-		while (true) {
-			pump();
-			if (g.input.key_head != g.input.key_tail) {
-				int32_t code = g.input.key_queue[g.input.key_head];
-				g.input.key_head = (g.input.key_head + 1) % 64;
-				return code;
-			}
-			SDL_Delay(5);
+		if (g.input.key_head != g.input.key_tail) {
+			int32_t code = g.input.key_queue[g.input.key_head];
+			g.input.key_head = (g.input.key_head + 1) % 64;
+			return code;
 		}
+		SDL_Delay(5);
 	}
+}
 
-	// The next character that was typed, or 0 if there is none.
-	int32_t bb_get_key(void) {
-		if (!active()) {
-			return 0;
-		}
+// The next character that was typed, or 0 if there is none.
+int32_t bb_get_key(void) {
+	if (!active()) {
+		return 0;
+	}
+	pump();
+	if (g.input.key_head == g.input.key_tail) {
+		return 0;
+	}
+	int32_t code = g.input.key_queue[g.input.key_head];
+	g.input.key_head = (g.input.key_head + 1) % 64;
+	return code;
+}
+
+void bb_flush_keys(int32_t device) {
+	if (!active()) {
+		return;
+	}
+	pump();
+	if (device >= 0) {
+		device_flush_keys(device);
+		return;
+	}
+	g.input.key_head = g.input.key_tail;
+	memset(g.input.keys.data(), 0, sizeof(g.input.keys));
+	memset(g.input.key_hits.data(), 0, sizeof(g.input.key_hits));
+}
+
+// The next mouse button that was pressed (1 = left, 2 = right, 3 = middle), or 0.
+int32_t bb_get_mouse(void) {
+	if (!active()) {
+		return 0;
+	}
+	pump();
+	if (g.input.mouse_head == g.input.mouse_tail) {
+		return 0;
+	}
+	int32_t button = g.input.mouse_queue[g.input.mouse_head];
+	g.input.mouse_head = (g.input.mouse_head + 1) % 16;
+	return button;
+}
+
+void bb_flush_mouse(int32_t device) {
+	if (!active()) {
+		return;
+	}
+	pump();
+	if (device >= 0) {
+		device_flush_mouse(device);
+		return;
+	}
+	g.input.mouse_head = g.input.mouse_tail;
+	memset(g.input.mouse_hits.data(), 0, sizeof(g.input.mouse_hits));
+	g.input.mouse_dx = g.input.mouse_dy = g.input.mouse_dz = 0;
+}
+
+// With RawInput the window keeps the pointer for as long as the speed is asked for, and the movement is the one the
+// hardware reports, without the acceleration of the system. Like with MoveMouse it is let go after a while.
+static void capture_for_speed() {
+	if (!g.input.raw_input || !active() || !bb_hw_raw_input()) {
+		return;
+	}
+	g.input.mouse_move_tick = SDL_GetTicks();
+	if (!g.input.mouse_relative) {
+		g.input.mouse_relative = true;
+		g.input.mouse_dx = g.input.mouse_dy = 0;
+		g.input.mouse_px = static_cast<float>(g.input.mouse_position.x);
+		g.input.mouse_py = static_cast<float>(g.input.mouse_position.y);
+		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
+		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
+		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "1"); // Asking for the speed does not hide the pointer.
+		blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
+	}
+}
+
+// How far the mouse moved since the last time this was asked.
+int32_t bb_mouse_x_speed(int32_t canvas, int32_t device) {
+	(void)canvas;
+	capture_for_speed();
+	if (active()) {
 		pump();
-		if (g.input.key_head == g.input.key_tail) {
-			return 0;
-		}
-		int32_t code = g.input.key_queue[g.input.key_head];
-		g.input.key_head = (g.input.key_head + 1) % 64;
-		return code;
 	}
-
-	void bb_flush_keys(int32_t device) {
-		if (!active()) {
-			return;
-		}
-		pump();
-		if (device >= 0) {
-			device_flush_keys(device);
-			return;
-		}
-		g.input.key_head = g.input.key_tail;
-		memset(g.input.keys.data(), 0, sizeof(g.input.keys));
-		memset(g.input.key_hits.data(), 0, sizeof(g.input.key_hits));
+	if (device >= 0) {
+		return device_mouse_speed(device, 0);
 	}
-
-	// The next mouse button that was pressed (1 = left, 2 = right, 3 = middle), or 0.
-	int32_t bb_get_mouse(void) {
-		if (!active()) {
-			return 0;
-		}
-		pump();
-		if (g.input.mouse_head == g.input.mouse_tail) {
-			return 0;
-		}
-		int32_t button = g.input.mouse_queue[g.input.mouse_head];
-		g.input.mouse_head = (g.input.mouse_head + 1) % 16;
-		return button;
-	}
-
-	void bb_flush_mouse(int32_t device) {
-		if (!active()) {
-			return;
-		}
-		pump();
-		if (device >= 0) {
-			device_flush_mouse(device);
-			return;
-		}
-		g.input.mouse_head = g.input.mouse_tail;
-		memset(g.input.mouse_hits.data(), 0, sizeof(g.input.mouse_hits));
-		g.input.mouse_dx = g.input.mouse_dy = g.input.mouse_dz = 0;
-	}
-
-	// With RawInput the window keeps the pointer for as long as the speed is asked for, and the movement is the one the
-	// hardware reports, without the acceleration of the system. Like with MoveMouse it is let go after a while.
-	static void capture_for_speed() {
-		if (!g.input.raw_input || !active() || !bb_hw_raw_input()) {
-			return;
-		}
-		g.input.mouse_move_tick = SDL_GetTicks();
-		if (!g.input.mouse_relative) {
-			g.input.mouse_relative = true;
-			g.input.mouse_dx = g.input.mouse_dy = 0;
-			g.input.mouse_px = static_cast<float>(g.input.mouse_position.x);
-			g.input.mouse_py = static_cast<float>(g.input.mouse_position.y);
-			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
-			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
-			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "1"); // Asking for the speed does not hide the pointer.
-			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
-		}
-	}
-
-	// How far the mouse moved since the last time this was asked.
-	int32_t bb_mouse_x_speed(int32_t canvas, int32_t device) {
-		(void)canvas;
-		capture_for_speed();
-		if (active()) {
-			pump();
-		}
-		if (device >= 0) {
-			return device_mouse_speed(device, 0);
-		}
-		if (g.input.mouse_relative) {
-			int32_t speed = static_cast<int32_t>(g.input.mouse_dx);
-			g.input.mouse_dx -= static_cast<float>(speed);
-			return speed;
-		}
-		int32_t speed = g.input.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
-		mouse_ref.x = g.input.mouse_position.x;
+	if (g.input.mouse_relative) {
+		int32_t speed = static_cast<int32_t>(g.input.mouse_dx);
+		g.input.mouse_dx -= static_cast<float>(speed);
 		return speed;
 	}
+	int32_t speed = g.input.mouse_position.x - mouse_ref.x; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.x = g.input.mouse_position.x;
+	return speed;
+}
 
-	int32_t bb_mouse_y_speed(int32_t canvas, int32_t device) {
-		(void)canvas;
-		capture_for_speed();
-		if (active()) {
-			pump();
-		}
-		if (device >= 0) {
-			return device_mouse_speed(device, 1);
-		}
-		if (g.input.mouse_relative) {
-			int32_t speed = static_cast<int32_t>(g.input.mouse_dy);
-			g.input.mouse_dy -= static_cast<float>(speed);
-			return speed;
-		}
-		int32_t speed = g.input.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
-		mouse_ref.y = g.input.mouse_position.y;
+int32_t bb_mouse_y_speed(int32_t canvas, int32_t device) {
+	(void)canvas;
+	capture_for_speed();
+	if (active()) {
+		pump();
+	}
+	if (device >= 0) {
+		return device_mouse_speed(device, 1);
+	}
+	if (g.input.mouse_relative) {
+		int32_t speed = static_cast<int32_t>(g.input.mouse_dy);
+		g.input.mouse_dy -= static_cast<float>(speed);
 		return speed;
 	}
+	int32_t speed = g.input.mouse_position.y - mouse_ref.y; // Moving the mouse with MoveMouse is not speed.
+	mouse_ref.y = g.input.mouse_position.y;
+	return speed;
+}
 
-	int32_t bb_mouse_z_speed(int32_t device) {
-		if (active()) {
-			pump();
-		}
-		if (device >= 0) {
-			return device_mouse_speed(device, 2);
-		}
-		int32_t speed = static_cast<int32_t>(g.input.mouse_dz);
-		g.input.mouse_dz -= static_cast<float>(speed);
-		return speed;
+int32_t bb_mouse_z_speed(int32_t device) {
+	if (active()) {
+		pump();
 	}
-
-	// A BlitzLLVM extension: asks for the mouse as the hardware reports it, see bb_mouse_x_speed and the wheel in drain.
-	void bb_raw_input(int32_t enable) {
-		g.input.raw_input = enable != 0;
-		if (!g.input.raw_input) {
-			g.input.mouse_z_frac = 0;
-		}
+	if (device >= 0) {
+		return device_mouse_speed(device, 2);
 	}
+	int32_t speed = static_cast<int32_t>(g.input.mouse_dz);
+	g.input.mouse_dz -= static_cast<float>(speed);
+	return speed;
+}
 
-	int32_t bb_raw_input_enabled(void) {
-		return g.input.raw_input ? 1 : 0;
+// A BlitzLLVM extension: asks for the mouse as the hardware reports it, see bb_mouse_x_speed and the wheel in drain.
+void bb_raw_input(int32_t enable) {
+	g.input.raw_input = enable != 0;
+	if (!g.input.raw_input) {
+		g.input.mouse_z_frac = 0;
 	}
+}
 
-	// 1 if the mouse can be asked for without the acceleration of the system, else 0. Only a mouse of a desktop window system can.
-	int32_t bb_hw_raw_input(void) {
-		if (g.created && g.headless) {
-			return 0;
-		}
-		if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
-			return 0;
-		}
-		const char* driver = SDL_GetCurrentVideoDriver();
-		bool ok = driver && SDL_strcmp(driver, "dummy") && SDL_strcmp(driver, "offscreen") && SDL_HasMouse();
-		blitzllvm::runtime::wnd::quit(SDL_INIT_VIDEO);
-		return ok ? 1 : 0;
+int32_t bb_raw_input_enabled(void) {
+	return g.input.raw_input ? 1 : 0;
+}
+
+// 1 if the mouse can be asked for without the acceleration of the system, else 0. Only a mouse of a desktop window system can.
+int32_t bb_hw_raw_input(void) {
+	if (g.created && g.headless) {
+		return 0;
 	}
-
-	int32_t bb_mouse_z(int32_t device) {
-		if (active()) {
-			pump();
-		}
-		if (device >= 0) {
-			return device_mouse_z(device);
-		}
-		return g.input.mouse_z;
+	if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO)) {
+		return 0;
 	}
+	const char* driver = SDL_GetCurrentVideoDriver();
+	bool ok = driver && SDL_strcmp(driver, "dummy") && SDL_strcmp(driver, "offscreen") && SDL_HasMouse();
+	blitzllvm::runtime::wnd::quit(SDL_INIT_VIDEO);
+	return ok ? 1 : 0;
+}
 
-	void bb_move_mouse(int32_t x, int32_t y, int32_t canvas) {
-		if (canvas) {
-			int32_t ox = 0;
-			int32_t oy = 0;
-			bb_gui_mouse_in(canvas, &ox, &oy);
-			x -= ox;
-			y -= oy;
-		}
-		if (!active()) {
-			return;
-		}
-		// A program that puts the mouse somewhere every frame is looking at how far it moves. Warping it does not work for
-		// that, as the warp is an event as well, so the mouse is kept in the window and the position is made up.
-		g.input.mouse_move_tick = SDL_GetTicks();
-		if (!g.input.mouse_relative) {
-			g.input.mouse_relative = true;
-			g.input.mouse_dx = g.input.mouse_dy = 0;
-			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "0");
-			blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
-		}
-		g.input.mouse_px = static_cast<float>(x);
-		g.input.mouse_py = static_cast<float>(y);
-		g.input.mouse_position = {x, y};
-		mouse_ref = {x, y};
+int32_t bb_mouse_z(int32_t device) {
+	if (active()) {
+		pump();
 	}
-
-	// A BlitzLLVM extension: keeps the pointer in the window of Graphics (window 0) or in the window or gadget given, until
-	// UnlockMouse. Without a Graphics window the lock is remembered and applies as soon as there is one.
-	void bb_lock_mouse(int32_t window) {
-		int32_t area;
-		int32_t x;
-		int32_t y;
-		int32_t w;
-		int32_t h;
-		if (window && !bb_gui_area(window, &area, &x, &y, &w, &h)) {
-			bb_runtime_error("LockMouse: the window does not exist.");
-			return;
-		}
-		g.input.mouse_locked = true;
-		g.input.mouse_lock_window = window;
-		if (active()) {
-			apply_mouse_lock();
-		}
+	if (device >= 0) {
+		return device_mouse_z(device);
 	}
+	return g.input.mouse_z;
+}
 
-	void bb_unlock_mouse(void) {
-		g.input.mouse_locked = false;
-		g.input.mouse_lock_window = 0;
-		if (active()) {
-			apply_mouse_lock();
-		}
+void bb_move_mouse(int32_t x, int32_t y, int32_t canvas) {
+	if (canvas) {
+		int32_t ox = 0;
+		int32_t oy = 0;
+		bb_gui_mouse_in(canvas, &ox, &oy);
+		x -= ox;
+		y -= oy;
 	}
+	if (!active()) {
+		return;
+	}
+	// A program that puts the mouse somewhere every frame is looking at how far it moves. Warping it does not work for
+	// that, as the warp is an event as well, so the mouse is kept in the window and the position is made up.
+	g.input.mouse_move_tick = SDL_GetTicks();
+	if (!g.input.mouse_relative) {
+		g.input.mouse_relative = true;
+		g.input.mouse_dx = g.input.mouse_dy = 0;
+		SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_CURSOR_VISIBLE, "0");
+		blitzllvm::runtime::wnd::set_relative_mouse_mode(surface().window, true);
+	}
+	g.input.mouse_px = static_cast<float>(x);
+	g.input.mouse_py = static_cast<float>(y);
+	g.input.mouse_position = {x, y};
+	mouse_ref = {x, y};
+}
 
-	// HidePointer before Graphics is remembered and applies as soon as the window is made (Blitz3D does the same).
-	void bb_apply_pointer(void) {
-		if (!active()) {
-			return;
-		}
-		// Asked of SDL rather than remembered here: SDL forgets it when EndGraphics takes the window system down, and shows the pointer again.
-		bool want = !g.input.pointer_hidden;
-		if (want == SDL_CursorVisible()) {
-			return;
-		}
-		blitzllvm::runtime::wnd::set_cursor_visible(want);
+// A BlitzLLVM extension: keeps the pointer in the window of Graphics (window 0) or in the window or gadget given, until
+// UnlockMouse. Without a Graphics window the lock is remembered and applies as soon as there is one.
+void bb_lock_mouse(int32_t window) {
+	int32_t area;
+	int32_t x;
+	int32_t y;
+	int32_t w;
+	int32_t h;
+	if (window && !bb_gui_area(window, &area, &x, &y, &w, &h)) {
+		bb_runtime_error("LockMouse: the window does not exist.");
+		return;
+	}
+	g.input.mouse_locked = true;
+	g.input.mouse_lock_window = window;
+	if (active()) {
+		apply_mouse_lock();
+	}
+}
+
+void bb_unlock_mouse(void) {
+	g.input.mouse_locked = false;
+	g.input.mouse_lock_window = 0;
+	if (active()) {
+		apply_mouse_lock();
+	}
+}
+
+// HidePointer before Graphics is remembered and applies as soon as the window is made (Blitz3D does the same).
+void bb_apply_pointer(void) {
+	if (!active()) {
+		return;
+	}
+	// Asked of SDL rather than remembered here: SDL forgets it when EndGraphics takes the window system down, and shows the pointer again.
+	bool want = !g.input.pointer_hidden;
+	if (want == SDL_CursorVisible()) {
+		return;
+	}
+	blitzllvm::runtime::wnd::set_cursor_visible(want);
 #if defined(BB_TEST_HOOKS)
-		if (const char* path = bb_env("BLITZLLVM_TEST_POINTER")) {
-			// Test hook: if SDL shows the pointer, and if the thread that changed it owns the windows (on Windows the change is lost
-			// otherwise), as two numbers in the named file.
-			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
-				fprintf(file.get(), "%d %d", SDL_CursorVisible() ? 1 : 0, blitzllvm::runtime::wnd::cursor_changed_by_owner() ? 1 : 0);
-			}
+	if (const char* path = bb_env("BLITZLLVM_TEST_POINTER")) {
+		// Test hook: if SDL shows the pointer, and if the thread that changed it owns the windows (on Windows the change is lost
+		// otherwise), as two numbers in the named file.
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			fprintf(file.get(), "%d %d", SDL_CursorVisible() ? 1 : 0, blitzllvm::runtime::wnd::cursor_changed_by_owner() ? 1 : 0);
 		}
+	}
 #endif
-	}
+}
 
-	void bb_hide_pointer(int32_t canvas) {
-		(void)canvas;
-		g.input.pointer_hidden = true;
-		bb_apply_pointer();
-	}
+void bb_hide_pointer(int32_t canvas) {
+	(void)canvas;
+	g.input.pointer_hidden = true;
+	bb_apply_pointer();
+}
 
-	void bb_show_pointer(int32_t canvas) {
-		(void)canvas;
-		g.input.pointer_hidden = false;
-		bb_apply_pointer();
-	}
+void bb_show_pointer(int32_t canvas) {
+	(void)canvas;
+	g.input.pointer_hidden = false;
+	bb_apply_pointer();
+}
 
-	// For the device lists: brings in what happened, and says if there is a window to ask.
-	void bb_input_pump(void) {
-		if (active()) {
-			pump();
-		}
-	}
-
-	int32_t bb_input_active(void) {
-		return active() ? 1 : 0;
-	}
-
-	// KeyDown and KeyHit take the codes of the original (1 to 255). VKeyDown and VKeyHit take an SDL scancode instead, which
-	// every key has, and ask the same state by the index that blitz_key gives the key.
-	static int32_t key_down_at(int32_t key, int32_t device) {
-		if (!active()) {
-			return 0;
-		}
+// For the device lists: brings in what happened, and says if there is a window to ask.
+void bb_input_pump(void) {
+	if (active()) {
 		pump();
-		if (device >= 0) {
-			return device_key_down(device, key);
-		}
-		return ((key > 0) && (key < key_count) && g.input.keys[static_cast<uint32_t>(key)]) ? 1 : 0;
 	}
+}
 
-	static int32_t key_hit_at(int32_t key, int32_t device) {
-		if (!active()) {
-			return 0;
-		}
-		pump();
-		if (device >= 0) {
-			return device_key_hit(device, key);
-		}
-		if ((key > 0) && (key < key_count)) {
-			int32_t hits = g.input.key_hits[static_cast<uint32_t>(key)];
-			g.input.key_hits[static_cast<uint32_t>(key)] = 0;
-			return hits;
-		}
+int32_t bb_input_active(void) {
+	return active() ? 1 : 0;
+}
+
+// KeyDown and KeyHit take the codes of the original (1 to 255). VKeyDown and VKeyHit take an SDL scancode instead, which
+// every key has, and ask the same state by the index that blitz_key gives the key.
+static int32_t key_down_at(int32_t key, int32_t device) {
+	if (!active()) {
 		return 0;
 	}
-
-	static int32_t sdl_key_index(int32_t sdl) {
-		return ((sdl > 0) && (sdl < SDL_SCANCODE_COUNT)) ? blitz_key(static_cast<SDL_Scancode>(sdl)) : 0;
+	pump();
+	if (device >= 0) {
+		return device_key_down(device, key);
 	}
+	return ((key > 0) && (key < key_count) && g.input.keys[static_cast<uint32_t>(key)]) ? 1 : 0;
+}
 
-	int32_t bb_key_down(int32_t key, int32_t device) {
-		return ((key > 0) && (key < key_extended)) ? key_down_at(key, device) : 0;
-	}
-
-	int32_t bb_key_hit(int32_t key, int32_t device) {
-		return ((key > 0) && (key < key_extended)) ? key_hit_at(key, device) : 0;
-	}
-
-	int32_t bb_vkey_down(int32_t sdl, int32_t device) {
-		return key_down_at(sdl_key_index(sdl), device);
-	}
-
-	int32_t bb_vkey_hit(int32_t sdl, int32_t device) {
-		return key_hit_at(sdl_key_index(sdl), device);
-	}
-
-	// MouseX [canvas]: in the window, or in a canvas if one is given.
-	int32_t bb_mouse_x(int32_t canvas, int32_t device) {
-		if (active()) {
-			pump();
-		}
-		int32_t x = g.input.mouse_position.x;
-		int32_t y = g.input.mouse_position.y;
-		if (device >= 0) {
-			x = device_mouse_pos(device, false);
-			y = device_mouse_pos(device, true);
-		}
-		if (canvas) {
-			bb_gui_mouse_in(canvas, &x, &y);
-		}
-		return x;
-	}
-
-	int32_t bb_mouse_y(int32_t canvas, int32_t device) {
-		if (active()) {
-			pump();
-		}
-		int32_t x = g.input.mouse_position.x;
-		int32_t y = g.input.mouse_position.y;
-		if (device >= 0) {
-			x = device_mouse_pos(device, false);
-			y = device_mouse_pos(device, true);
-		}
-		if (canvas) {
-			bb_gui_mouse_in(canvas, &x, &y);
-		}
-		return y;
-	}
-
-	int32_t bb_mouse_down(int32_t button, int32_t device) {
-		if (!active()) {
-			return 0;
-		}
-		pump();
-		if (device >= 0) {
-			return device_mouse_down(device, button);
-		}
-		return ((button > 0) && (button <= 5) && g.input.mouse[static_cast<uint32_t>(button)]) ? 1 : 0;
-	}
-
-	int32_t bb_mouse_hit(int32_t button, int32_t device) {
-		if (!active()) {
-			return 0;
-		}
-		pump();
-		if (device >= 0) {
-			return device_mouse_hit(device, button);
-		}
-		if ((button > 0) && (button <= 5)) {
-			int32_t hits = g.input.mouse_hits[static_cast<uint32_t>(button)];
-			g.input.mouse_hits[static_cast<uint32_t>(button)] = 0;
-			return hits;
-		}
+static int32_t key_hit_at(int32_t key, int32_t device) {
+	if (!active()) {
 		return 0;
 	}
-
-	// Waits for a mouse button to be pressed, and says which. The ones that were pressed earlier count.
-	int32_t bb_wait_mouse(void) {
-		if (!active()) {
-			return 0;
-		}
-		flush();
-		for (;;) {
-			if (int32_t button = bb_get_mouse()) {
-				return button;
-			}
-			SDL_Delay(5);
-		}
+	pump();
+	if (device >= 0) {
+		return device_key_hit(device, key);
 	}
+	if ((key > 0) && (key < key_count)) {
+		int32_t hits = g.input.key_hits[static_cast<uint32_t>(key)];
+		g.input.key_hits[static_cast<uint32_t>(key)] = 0;
+		return hits;
+	}
+	return 0;
+}
 
-	// SetPointer id: 0 hides the pointer, 1 is the arrow, 2 waiting, 3 to the sides, 4 up and down, 5 across and 6 a cross.
-	void bb_set_pointer(int32_t id, int32_t canvas) {
-		(void)canvas;
-		if ((id < 0) || (id > 6)) {
-			bb_runtime_error("SetPointer: there is no such pointer.");
+static int32_t sdl_key_index(int32_t sdl) {
+	return ((sdl > 0) && (sdl < SDL_SCANCODE_COUNT)) ? blitz_key(static_cast<SDL_Scancode>(sdl)) : 0;
+}
+
+int32_t bb_key_down(int32_t key, int32_t device) {
+	return ((key > 0) && (key < key_extended)) ? key_down_at(key, device) : 0;
+}
+
+int32_t bb_key_hit(int32_t key, int32_t device) {
+	return ((key > 0) && (key < key_extended)) ? key_hit_at(key, device) : 0;
+}
+
+int32_t bb_vkey_down(int32_t sdl, int32_t device) {
+	return key_down_at(sdl_key_index(sdl), device);
+}
+
+int32_t bb_vkey_hit(int32_t sdl, int32_t device) {
+	return key_hit_at(sdl_key_index(sdl), device);
+}
+
+// MouseX [canvas]: in the window, or in a canvas if one is given.
+int32_t bb_mouse_x(int32_t canvas, int32_t device) {
+	if (active()) {
+		pump();
+	}
+	int32_t x = g.input.mouse_position.x;
+	int32_t y = g.input.mouse_position.y;
+	if (device >= 0) {
+		x = device_mouse_pos(device, false);
+		y = device_mouse_pos(device, true);
+	}
+	if (canvas) {
+		bb_gui_mouse_in(canvas, &x, &y);
+	}
+	return x;
+}
+
+int32_t bb_mouse_y(int32_t canvas, int32_t device) {
+	if (active()) {
+		pump();
+	}
+	int32_t x = g.input.mouse_position.x;
+	int32_t y = g.input.mouse_position.y;
+	if (device >= 0) {
+		x = device_mouse_pos(device, false);
+		y = device_mouse_pos(device, true);
+	}
+	if (canvas) {
+		bb_gui_mouse_in(canvas, &x, &y);
+	}
+	return y;
+}
+
+int32_t bb_mouse_down(int32_t button, int32_t device) {
+	if (!active()) {
+		return 0;
+	}
+	pump();
+	if (device >= 0) {
+		return device_mouse_down(device, button);
+	}
+	return ((button > 0) && (button <= 5) && g.input.mouse[static_cast<uint32_t>(button)]) ? 1 : 0;
+}
+
+int32_t bb_mouse_hit(int32_t button, int32_t device) {
+	if (!active()) {
+		return 0;
+	}
+	pump();
+	if (device >= 0) {
+		return device_mouse_hit(device, button);
+	}
+	if ((button > 0) && (button <= 5)) {
+		int32_t hits = g.input.mouse_hits[static_cast<uint32_t>(button)];
+		g.input.mouse_hits[static_cast<uint32_t>(button)] = 0;
+		return hits;
+	}
+	return 0;
+}
+
+// Waits for a mouse button to be pressed, and says which. The ones that were pressed earlier count.
+int32_t bb_wait_mouse(void) {
+	if (!active()) {
+		return 0;
+	}
+	flush();
+	for (;;) {
+		if (int32_t button = bb_get_mouse()) {
+			return button;
 		}
-		g.input.pointer_hidden = (id == 0);
-		if (!active()) {
-			return;
-		}
-		static std::array<SDL_Cursor*, 7> cursors;
-		static const std::array<SDL_SystemCursor, 7> kinds = {
-			{SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_WAIT, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE, SDL_SYSTEM_CURSOR_CROSSHAIR}
-		};
-		if (id == 0) {
-			bb_apply_pointer();
-			return;
-		}
-		if (!cursors[static_cast<uint32_t>(id)]) {
-			cursors[static_cast<uint32_t>(id)] = SDL_CreateSystemCursor(kinds[static_cast<uint32_t>(id)]);
-		}
-		if (cursors[static_cast<uint32_t>(id)]) {
-			blitzllvm::runtime::wnd::set_cursor(cursors[static_cast<uint32_t>(id)]);
-		}
+		SDL_Delay(5);
+	}
+}
+
+// SetPointer id: 0 hides the pointer, 1 is the arrow, 2 waiting, 3 to the sides, 4 up and down, 5 across and 6 a cross.
+void bb_set_pointer(int32_t id, int32_t canvas) {
+	(void)canvas;
+	if ((id < 0) || (id > 6)) {
+		bb_runtime_error("SetPointer: there is no such pointer.");
+	}
+	g.input.pointer_hidden = (id == 0);
+	if (!active()) {
+		return;
+	}
+	static std::array<SDL_Cursor*, 7> cursors;
+	static const std::array<SDL_SystemCursor, 7> kinds = {
+		{SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_WAIT, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE, SDL_SYSTEM_CURSOR_CROSSHAIR}
+	};
+	if (id == 0) {
 		bb_apply_pointer();
+		return;
 	}
+	if (!cursors[static_cast<uint32_t>(id)]) {
+		cursors[static_cast<uint32_t>(id)] = SDL_CreateSystemCursor(kinds[static_cast<uint32_t>(id)]);
+	}
+	if (cursors[static_cast<uint32_t>(id)]) {
+		blitzllvm::runtime::wnd::set_cursor(cursors[static_cast<uint32_t>(id)]);
+	}
+	bb_apply_pointer();
 }

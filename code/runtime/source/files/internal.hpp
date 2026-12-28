@@ -34,23 +34,20 @@
 #include "core/internal.hpp"
 #include "files/streams.hpp"
 
-extern "C" {
-
-	// A plain C string for the code of the runtime itself (paths and the like), not a string of the program: it has no length in front.
-	static inline char* bb_dup(const char* data, size_t length) {
-		char* mem = static_cast<char*>(bb_malloc(length + 1));
-		if (!mem) {
-			bb_runtime_error("Out of memory.");
-		}
-		memcpy(mem, data, length);
-		mem[length] = 0;
-		return mem;
+// A plain C string for the code of the runtime itself (paths and the like), not a string of the program: it has no length in front.
+static inline char* bb_dup(const char* data, size_t length) {
+	char* mem = static_cast<char*>(bb_malloc(length + 1));
+	if (!mem) {
+		bb_runtime_error("Out of memory.");
 	}
-
-	char* bb_path(const char* path);
-	char* bb_path_utf8(const char* path);
-	int32_t bb_open(const char* path, const char* mode);
-	FILE* bb_file(int32_t handle, const char* what);
-	size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what);
-	void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what);
+	memcpy(mem, data, length);
+	mem[length] = 0;
+	return mem;
 }
+
+char* bb_path(const char* path);
+char* bb_path_utf8(const char* path);
+int32_t bb_open(const char* path, const char* mode);
+FILE* bb_file(int32_t handle, const char* what);
+size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what);
+void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what);

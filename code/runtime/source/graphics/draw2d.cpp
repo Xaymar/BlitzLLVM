@@ -87,717 +87,714 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
+void bb_cls(void) {
+	if (!active()) {
+		return;
+	}
+	operation& op = add_operation(OP_CLEAR, 0, 0);
+	op.color[0] = g.draw2d.clscolor[0] / 255.0f;
+	op.color[1] = g.draw2d.clscolor[1] / 255.0f;
+	op.color[2] = g.draw2d.clscolor[2] / 255.0f;
+	op.color[3] = 1.0f;
+}
 
-	void bb_cls(void) {
-		if (!active()) {
+void bb_color(int32_t r, int32_t g_, int32_t b) {
+	g.draw2d.color[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+	g.draw2d.color[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+	g.draw2d.color[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+}
+
+void bb_clscolor(int32_t r, int32_t g_, int32_t b) {
+	g.draw2d.clscolor[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
+	g.draw2d.clscolor[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
+	g.draw2d.clscolor[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+}
+
+void bb_plot(int32_t x, int32_t y) {
+	if (active()) {
+		add_rect(static_cast<float>(x), static_cast<float>(y), 1, 1);
+	}
+}
+
+void bb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	if (!active()) {
+		return;
+	}
+	// Lines are made of whole pixels with both ends included, the way the original draws them, which the GPU does not
+	// do for lines. The part of the line outside the buffer is cut off first.
+	target_ref target = resolve_target(g.target);
+	if (!target.image) {
+		return;
+	}
+	int32_t cx1 = target.area.w - 1;
+	int32_t cy1 = target.area.h - 1;
+	for (;;) {
+		int32_t clip0 = 0;
+		int32_t clip1 = 0;
+		if (y1 > cy1)
+			clip0 |= 1;
+		else if (y1 < 0)
+			clip0 |= 2;
+		if (x1 > cx1)
+			clip0 |= 4;
+		else if (x1 < 0)
+			clip0 |= 8;
+		if (y2 > cy1)
+			clip1 |= 1;
+		else if (y2 < 0)
+			clip1 |= 2;
+		if (x2 > cx1)
+			clip1 |= 4;
+		else if (x2 < 0)
+			clip1 |= 8;
+		if ((clip0 | clip1) == 0)
+			break;
+		if ((clip0 & clip1) != 0)
 			return;
+		if (clip0 & 1) {
+			x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
+			y1 = cy1;
+			continue;
 		}
-		operation& op = add_operation(OP_CLEAR, 0, 0);
-		op.color[0] = g.draw2d.clscolor[0] / 255.0f;
-		op.color[1] = g.draw2d.clscolor[1] / 255.0f;
-		op.color[2] = g.draw2d.clscolor[2] / 255.0f;
-		op.color[3] = 1.0f;
+		if (clip0 & 2) {
+			x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
+			y1 = 0;
+			continue;
+		}
+		if (clip0 & 4) {
+			y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
+			x1 = cx1;
+			continue;
+		}
+		if (clip0 & 8) {
+			y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
+			x1 = 0;
+			continue;
+		}
+		if (clip1 & 1) {
+			x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
+			y2 = cy1;
+			continue;
+		}
+		if (clip1 & 2) {
+			x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
+			y2 = 0;
+			continue;
+		}
+		if (clip1 & 4) {
+			y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
+			x2 = cx1;
+			continue;
+		}
+		if (clip1 & 8) {
+			y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
+			x2 = 0;
+			continue;
+		}
 	}
-
-	void bb_color(int32_t r, int32_t g_, int32_t b) {
-		g.draw2d.color[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
-		g.draw2d.color[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-		g.draw2d.color[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
+	int32_t dx = x2 - x1;
+	int32_t dy = y2 - y1;
+	if ((dx | dy) == 0) {
+		add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
+		return;
 	}
-
-	void bb_clscolor(int32_t r, int32_t g_, int32_t b) {
-		g.draw2d.clscolor[0] = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
-		g.draw2d.clscolor[1] = static_cast<uint8_t>(g_ < 0 ? 0 : (g_ > 255 ? 255 : g_));
-		g.draw2d.clscolor[2] = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
-	}
-
-	void bb_plot(int32_t x, int32_t y) {
-		if (active()) {
-			add_rect(static_cast<float>(x), static_cast<float>(y), 1, 1);
-		}
-	}
-
-	void bb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-		if (!active()) {
-			return;
-		}
-		// Lines are made of whole pixels with both ends included, the way the original draws them, which the GPU does not
-		// do for lines. The part of the line outside the buffer is cut off first.
-		target_ref target = resolve_target(g.target);
-		if (!target.image) {
-			return;
-		}
-		int32_t cx1 = target.area.w - 1;
-		int32_t cy1 = target.area.h - 1;
-		for (;;) {
-			int32_t clip0 = 0;
-			int32_t clip1 = 0;
-			if (y1 > cy1)
-				clip0 |= 1;
-			else if (y1 < 0)
-				clip0 |= 2;
-			if (x1 > cx1)
-				clip0 |= 4;
-			else if (x1 < 0)
-				clip0 |= 8;
-			if (y2 > cy1)
-				clip1 |= 1;
-			else if (y2 < 0)
-				clip1 |= 2;
-			if (x2 > cx1)
-				clip1 |= 4;
-			else if (x2 < 0)
-				clip1 |= 8;
-			if ((clip0 | clip1) == 0)
-				break;
-			if ((clip0 & clip1) != 0)
-				return;
-			if (clip0 & 1) {
-				x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
-				y1 = cy1;
-				continue;
-			}
-			if (clip0 & 2) {
-				x1 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
-				y1 = 0;
-				continue;
-			}
-			if (clip0 & 4) {
-				y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
-				x1 = cx1;
-				continue;
-			}
-			if (clip0 & 8) {
-				y1 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
-				x1 = 0;
-				continue;
-			}
-			if (clip1 & 1) {
-				x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (cy1 - y1) / (y2 - y1));
-				y2 = cy1;
-				continue;
-			}
-			if (clip1 & 2) {
-				x2 = x1 + static_cast<int32_t>(static_cast<int64_t>(x2 - x1) * (0 - y1) / (y2 - y1));
-				y2 = 0;
-				continue;
-			}
-			if (clip1 & 4) {
-				y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (cx1 - x1) / (x2 - x1));
-				x2 = cx1;
-				continue;
-			}
-			if (clip1 & 8) {
-				y2 = y1 + static_cast<int32_t>(static_cast<int64_t>(y2 - y1) * (0 - x1) / (x2 - x1));
-				x2 = 0;
-				continue;
-			}
-		}
-		int32_t dx = x2 - x1;
-		int32_t dy = y2 - y1;
-		if ((dx | dy) == 0) {
+	int32_t sx = dx >= 0 ? 1 : -1;
+	int32_t ax = dx >= 0 ? dx : -dx;
+	int32_t sy = dy >= 0 ? 1 : -1;
+	int32_t ay = dy >= 0 ? dy : -dy;
+	if (ax > ay) {
+		int32_t ddf = -ax;
+		int32_t sadj = ax + ax;
+		int32_t padj = ay + ay;
+		while (ax-- >= 0) {
 			add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
-			return;
-		}
-		int32_t sx = dx >= 0 ? 1 : -1;
-		int32_t ax = dx >= 0 ? dx : -dx;
-		int32_t sy = dy >= 0 ? 1 : -1;
-		int32_t ay = dy >= 0 ? dy : -dy;
-		if (ax > ay) {
-			int32_t ddf = -ax;
-			int32_t sadj = ax + ax;
-			int32_t padj = ay + ay;
-			while (ax-- >= 0) {
-				add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
-				x1 += sx;
-				ddf += padj;
-				if (ddf >= 0) {
-					y1 += sy;
-					ddf -= sadj;
-				}
-			}
-		} else {
-			int32_t ddf = -ay;
-			int32_t sadj = ay + ay;
-			int32_t padj = ax + ax;
-			while (ay-- >= 0) {
-				add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
+			x1 += sx;
+			ddf += padj;
+			if (ddf >= 0) {
 				y1 += sy;
-				ddf += padj;
-				if (ddf >= 0) {
-					x1 += sx;
-					ddf -= sadj;
-				}
+				ddf -= sadj;
+			}
+		}
+	} else {
+		int32_t ddf = -ay;
+		int32_t sadj = ay + ay;
+		int32_t padj = ax + ax;
+		while (ay-- >= 0) {
+			add_rect(static_cast<float>(x1), static_cast<float>(y1), 1, 1);
+			y1 += sy;
+			ddf += padj;
+			if (ddf >= 0) {
+				x1 += sx;
+				ddf -= sadj;
 			}
 		}
 	}
+}
 
-	void bb_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid) {
-		if (!active() || (w <= 0) || (h <= 0)) {
-			return;
+void bb_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid) {
+	if (!active() || (w <= 0) || (h <= 0)) {
+		return;
+	}
+	if (solid) {
+		add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
+	} else if ((w <= 2) || (h <= 2)) {
+		add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
+	} else {
+		add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), 1);
+		add_rect(static_cast<float>(x), static_cast<float>(y + h - 1), static_cast<float>(w), 1);
+		add_rect(static_cast<float>(x), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
+		add_rect(static_cast<float>(x + w - 1), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
+	}
+}
+
+void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid) {
+	if (!active() || (w <= 0) || (h <= 0)) {
+		return;
+	}
+	float cx = static_cast<float>(x) + static_cast<float>(w) / 2;
+	float cy = static_cast<float>(y) + static_cast<float>(h) / 2;
+	float rx = static_cast<float>(w) / 2;
+	float ry = static_cast<float>(h) / 2;
+	int32_t segments = static_cast<int32_t>(ceilf((rx + ry) * 1.5f));
+	if (segments < 12) {
+		segments = 12;
+	}
+	const float tau = 6.28318530717958647692f;
+	if (solid) {
+		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 3);
+		for (int32_t i = 0; i < segments; i++) {
+			float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
+			float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
+			set_vertex(v[i * 3 + 0], cx, cy, 0.5f, 0.5f);
+			set_vertex(v[i * 3 + 1], cx + cosf(a0) * rx, cy + sinf(a0) * ry, 0.5f, 0.5f);
+			set_vertex(v[i * 3 + 2], cx + cosf(a1) * rx, cy + sinf(a1) * ry, 0.5f, 0.5f);
 		}
-		if (solid) {
-			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
-		} else if ((w <= 2) || (h <= 2)) {
-			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
-		} else {
-			add_rect(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), 1);
-			add_rect(static_cast<float>(x), static_cast<float>(y + h - 1), static_cast<float>(w), 1);
-			add_rect(static_cast<float>(x), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
-			add_rect(static_cast<float>(x + w - 1), static_cast<float>(y + 1), 1, static_cast<float>(h - 2));
+	} else {
+		vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 2);
+		for (int32_t i = 0; i < segments; i++) {
+			float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
+			float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
+			set_vertex(v[i * 2 + 0], cx + cosf(a0) * (rx - 0.5f), cy + sinf(a0) * (ry - 0.5f), 0.5f, 0.5f);
+			set_vertex(v[i * 2 + 1], cx + cosf(a1) * (rx - 0.5f), cy + sinf(a1) * (ry - 0.5f), 0.5f, 0.5f);
 		}
 	}
+}
 
-	void bb_oval(int32_t x, int32_t y, int32_t w, int32_t h, int32_t solid) {
-		if (!active() || (w <= 0) || (h <= 0)) {
-			return;
-		}
-		float cx = static_cast<float>(x) + static_cast<float>(w) / 2;
-		float cy = static_cast<float>(y) + static_cast<float>(h) / 2;
-		float rx = static_cast<float>(w) / 2;
-		float ry = static_cast<float>(h) / 2;
-		int32_t segments = static_cast<int32_t>(ceilf((rx + ry) * 1.5f));
-		if (segments < 12) {
-			segments = 12;
-		}
-		const float tau = 6.28318530717958647692f;
-		if (solid) {
-			vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 3);
-			for (int32_t i = 0; i < segments; i++) {
-				float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
-				float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
-				set_vertex(v[i * 3 + 0], cx, cy, 0.5f, 0.5f);
-				set_vertex(v[i * 3 + 1], cx + cosf(a0) * rx, cy + sinf(a0) * ry, 0.5f, 0.5f);
-				set_vertex(v[i * 3 + 2], cx + cosf(a1) * rx, cy + sinf(a1) * ry, 0.5f, 0.5f);
-			}
-		} else {
-			vertex* v = add_vertices(OP_LINES, TEXTURE_WHITE, static_cast<uint32_t>(segments) * 2);
-			for (int32_t i = 0; i < segments; i++) {
-				float a0 = tau * static_cast<float>(i) / static_cast<float>(segments);
-				float a1 = tau * static_cast<float>(i + 1) / static_cast<float>(segments);
-				set_vertex(v[i * 2 + 0], cx + cosf(a0) * (rx - 0.5f), cy + sinf(a0) * (ry - 0.5f), 0.5f, 0.5f);
-				set_vertex(v[i * 2 + 1], cx + cosf(a1) * (rx - 0.5f), cy + sinf(a1) * (ry - 0.5f), 0.5f, 0.5f);
-			}
-		}
+// How many characters the first length bytes of a text have, and the glyph of the built-in font for the character at
+// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text/cp1252.hpp).
+static uint32_t char_count(const char* s, size_t length) {
+	uint32_t n = 0;
+	for (size_t at = 0; at < length; n++) {
+		at = bb_text_next(s, length, at);
 	}
+	return n;
+}
 
-	// How many characters the first length bytes of a text have, and the glyph of the built-in font for the character at
-	// s[*at], which moves *at past it. The font has the 256 characters of Windows-1252; others are drawn as '?' (text/cp1252.hpp).
-	static uint32_t char_count(const char* s, size_t length) {
-		uint32_t n = 0;
-		for (size_t at = 0; at < length; n++) {
-			at = bb_text_next(s, length, at);
-		}
-		return n;
+static int32_t next_glyph(const char* s, size_t length, size_t* at) {
+	size_t used = 1;
+	uint32_t c = bb_text_decode(s + *at, length - *at, &used);
+	*at += used;
+	return bb_text_glyph(c);
+}
+
+int32_t bb_string_width(const char* s) {
+	if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
+		return ttf_string_width(f->ttf, s);
 	}
+	return s ? static_cast<int32_t>(static_cast<float>(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
+}
 
-	static int32_t next_glyph(const char* s, size_t length, size_t* at) {
-		size_t used = 1;
-		uint32_t c = bb_text_decode(s + *at, length - *at, &used);
-		*at += used;
-		return bb_text_glyph(c);
+int32_t bb_string_height(const char* s) {
+	(void)s;
+	return current_height();
+}
+
+// Text x, y, string [, center x] [, center y]
+void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t center_y) {
+	if (!active() || !s || !*s) {
+		return;
 	}
-
-	int32_t bb_string_width(const char* s) {
-		if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
-			return ttf_string_width(f->ttf, s);
-		}
-		return s ? static_cast<int32_t>(static_cast<float>(char_count(s, strlen(s))) * BB_FONT_WIDTH * font_scale() + 0.5f) : 0;
-	}
-
-	int32_t bb_string_height(const char* s) {
-		(void)s;
-		return current_height();
-	}
-
-	// Text x, y, string [, center x] [, center y]
-	void bb_text(int32_t x, int32_t y, const char* s, int32_t center_x, int32_t center_y) {
-		if (!active() || !s || !*s) {
-			return;
-		}
-		size_t length = strlen(s);
-		float scale = font_scale();
-		float px = static_cast<float>(x);
-		float py = static_cast<float>(y);
-		if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
-			if (center_x) {
-				px -= static_cast<float>(ttf_string_width(f->ttf, s)) / 2;
-			}
-			if (center_y) {
-				py -= static_cast<float>(ttf_height(f->ttf)) / 2;
-			}
-			ttf_draw(f->ttf, floorf(px), floorf(py), s);
-			return;
-		}
-		// Centred like the original, by half the width and height in whole pixels, rounded down.
-		uint32_t count = char_count(s, length);
-		float advance = BB_FONT_WIDTH * scale;
+	size_t length = strlen(s);
+	float scale = font_scale();
+	float px = static_cast<float>(x);
+	float py = static_cast<float>(y);
+	if (font_entry* f = font_of(g.draw2d.font); f && f->ttf) {
 		if (center_x) {
-			px -= static_cast<float>(static_cast<int32_t>(static_cast<float>(count) * advance + 0.5f) / 2);
+			px -= static_cast<float>(ttf_string_width(f->ttf, s)) / 2;
 		}
 		if (center_y) {
-			py -= static_cast<float>(current_height() / 2);
+			py -= static_cast<float>(ttf_height(f->ttf)) / 2;
 		}
-		px = floorf(px);
-		py = floorf(py);
-
-		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
-		size_t at = 0;
-		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), scale);
-		}
+		ttf_draw(f->ttf, floorf(px), floorf(py), s);
+		return;
 	}
-
-	// For the GUI: text in a font of its own, so that gadgets don't change the font that programs draw with. A gadget that has
-	// no font of its own gets the default font of the GUI, a real one if the system has it. Without a real font the text is
-	// the built-in bitmap font, where the size is the height of a character.
-	static ttf_font* gui_ttf(int32_t font) {
-		if (font_entry* f = font_of(font)) {
-			return f->ttf;
-		}
-		static ttf_font* fallback = nullptr;
-		static bool tried = false;
-		if (!tried) {
-			tried = true;
-			fallback = ttf_open("Tahoma", 12, 0);
-		}
-		return fallback;
+	// Centred like the original, by half the width and height in whole pixels, rounded down.
+	uint32_t count = char_count(s, length);
+	float advance = BB_FONT_WIDTH * scale;
+	if (center_x) {
+		px -= static_cast<float>(static_cast<int32_t>(static_cast<float>(count) * advance + 0.5f) / 2);
 	}
-
-	void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size) {
-		if (!active() || !s || !*s || (size < 1)) {
-			return;
-		}
-		if (ttf_font* t = gui_ttf(font)) {
-			ttf_draw(t, static_cast<float>(x), static_cast<float>(y), s);
-			return;
-		}
-		size_t length = strlen(s);
-		uint32_t count = char_count(s, length);
-		float scale = static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT);
-		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
-		size_t at = 0;
-		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, static_cast<float>(x) + static_cast<float>(i) * BB_FONT_WIDTH * scale, static_cast<float>(y), next_glyph(s, length, &at), scale);
-		}
+	if (center_y) {
+		py -= static_cast<float>(current_height() / 2);
 	}
+	px = floorf(px);
+	py = floorf(py);
 
-	// The GUI's text in a window that the display scales: the font that many times bigger, drawn where x, y are in pixels then. The
-	// fonts are kept, one for every font and scale that was drawn with (a few: the windows of a program are on one or two displays).
-	static ttf_font* gui_ttf_scaled(int32_t font, float scale) {
-		struct scaled_font {
-			char* name = nullptr;
-			int32_t height = 0;
-			int32_t style = 0;
-			ttf_font* ttf = nullptr;
-		};
+	vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t at = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), scale);
+	}
+}
 
-		static blitzllvm::runtime::buffer<scaled_font> scaled;
-		const char* name = "Tahoma";
-		int32_t height = 12;
+// For the GUI: text in a font of its own, so that gadgets don't change the font that programs draw with. A gadget that has
+// no font of its own gets the default font of the GUI, a real one if the system has it. Without a real font the text is
+// the built-in bitmap font, where the size is the height of a character.
+static ttf_font* gui_ttf(int32_t font) {
+	if (font_entry* f = font_of(font)) {
+		return f->ttf;
+	}
+	static ttf_font* fallback = nullptr;
+	static bool tried = false;
+	if (!tried) {
+		tried = true;
+		fallback = ttf_open("Tahoma", 12, 0);
+	}
+	return fallback;
+}
+
+void bb_gui_text(int32_t x, int32_t y, const char* s, int32_t font, int32_t size) {
+	if (!active() || !s || !*s || (size < 1)) {
+		return;
+	}
+	if (ttf_font* t = gui_ttf(font)) {
+		ttf_draw(t, static_cast<float>(x), static_cast<float>(y), s);
+		return;
+	}
+	size_t length = strlen(s);
+	uint32_t count = char_count(s, length);
+	float scale = static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT);
+	vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t at = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, static_cast<float>(x) + static_cast<float>(i) * BB_FONT_WIDTH * scale, static_cast<float>(y), next_glyph(s, length, &at), scale);
+	}
+}
+
+// The GUI's text in a window that the display scales: the font that many times bigger, drawn where x, y are in pixels then. The
+// fonts are kept, one for every font and scale that was drawn with (a few: the windows of a program are on one or two displays).
+static ttf_font* gui_ttf_scaled(int32_t font, float scale) {
+	struct scaled_font {
+		char* name = nullptr;
+		int32_t height = 0;
 		int32_t style = 0;
-		if (font_entry* f = font_of(font)) {
-			if (!f->ttf) {
-				return nullptr; // A font that the system has not is the bitmap font at every scale.
-			}
-			name = f->name ? f->name : name;
-			height = f->height;
-			style = f->style;
+		ttf_font* ttf = nullptr;
+	};
+
+	static blitzllvm::runtime::buffer<scaled_font> scaled;
+	const char* name = "Tahoma";
+	int32_t height = 12;
+	int32_t style = 0;
+	if (font_entry* f = font_of(font)) {
+		if (!f->ttf) {
+			return nullptr; // A font that the system has not is the bitmap font at every scale.
 		}
-		height = static_cast<int32_t>(lroundf(static_cast<float>(height) * scale));
-		height = height < 1 ? 1 : height;
-		for (uint32_t i = 0; i < scaled.size; i++) {
-			if ((scaled[i].height == height) && (scaled[i].style == style) && !strcmp(scaled[i].name, name)) {
-				return scaled[i].ttf;
-			}
+		name = f->name ? f->name : name;
+		height = f->height;
+		style = f->style;
+	}
+	height = static_cast<int32_t>(lroundf(static_cast<float>(height) * scale));
+	height = height < 1 ? 1 : height;
+	for (uint32_t i = 0; i < scaled.size; i++) {
+		if ((scaled[i].height == height) && (scaled[i].style == style) && !strcmp(scaled[i].name, name)) {
+			return scaled[i].ttf;
 		}
-		if (scaled.size >= 64) {
-			return nullptr; // Something is drawing at ever new scales: the bitmap font then, rather than a font cache that grows forever.
-		}
-		scaled_font entry;
+	}
+	if (scaled.size >= 64) {
+		return nullptr; // Something is drawing at ever new scales: the bitmap font then, rather than a font cache that grows forever.
+	}
+	scaled_font entry;
+	entry.name = static_cast<char*>(bb_malloc(strlen(name) + 1));
+	entry.height = height;
+	entry.style = style;
+	entry.ttf = ttf_open(name, height, style);
+	memcpy(entry.name, name, strlen(name) + 1);
+	scaled.push(entry);
+	return entry.ttf;
+}
+
+void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale) {
+	if (fabsf(scale - 1.0f) < 0.001f) {
+		bb_gui_text(x, y, s, font, size);
+		return;
+	}
+	if (!active() || !s || !*s || (size < 1) || (scale <= 0.0f)) {
+		return;
+	}
+	float px = static_cast<float>(lroundf(static_cast<float>(x) * scale));
+	float py = static_cast<float>(lroundf(static_cast<float>(y) * scale));
+	if (ttf_font* t = gui_ttf_scaled(font, scale)) {
+		ttf_draw(t, px, py, s);
+		return;
+	}
+	size_t length = strlen(s);
+	uint32_t count = char_count(s, length);
+	float glyph = static_cast<float>(size) * scale / static_cast<float>(BB_FONT_HEIGHT);
+	float advance = BB_FONT_WIDTH * glyph;
+	vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
+	size_t at = 0;
+	for (uint32_t i = 0; i < count; i++) {
+		glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), glyph);
+	}
+}
+
+// How wide the first length bytes of a text are in the font of a gadget.
+int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size) {
+	if (!s || (length <= 0)) {
+		return 0;
+	}
+	if (ttf_font* t = gui_ttf(font)) {
+		return ttf_string_width_n(t, s, length);
+	}
+	size_t end = strlen(s);
+	uint32_t count = char_count(s, (static_cast<size_t>(length) < end) ? static_cast<size_t>(length) : end);
+	return static_cast<int32_t>(static_cast<float>(count) * BB_FONT_WIDTH * static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT) + 0.5f);
+}
+
+// What size a font was loaded in, 0 for the one that is built in.
+int32_t bb_gui_font_size(int32_t font) {
+	font_entry* f = font_of(font);
+	return f ? f->height : 0;
+}
+
+// Fonts. The name and the style are only remembered: text is always drawn with the built-in font, in the height
+// that was asked for.
+int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline) {
+	font_entry entry;
+	entry.used = true;
+	entry.height = height < 1 ? 1 : height;
+	entry.style = (bold ? 1 : 0) | (italic ? 2 : 0) | (underline ? 4 : 0);
+	entry.ttf = ttf_open(name, entry.height, entry.style);
+	if (name) {
 		entry.name = static_cast<char*>(bb_malloc(strlen(name) + 1));
-		entry.height = height;
-		entry.style = style;
-		entry.ttf = ttf_open(name, height, style);
-		memcpy(entry.name, name, strlen(name) + 1);
-		scaled.push(entry);
-		return entry.ttf;
+		strcpy(entry.name, name);
 	}
-
-	void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale) {
-		if (fabsf(scale - 1.0f) < 0.001f) {
-			bb_gui_text(x, y, s, font, size);
-			return;
-		}
-		if (!active() || !s || !*s || (size < 1) || (scale <= 0.0f)) {
-			return;
-		}
-		float px = static_cast<float>(lroundf(static_cast<float>(x) * scale));
-		float py = static_cast<float>(lroundf(static_cast<float>(y) * scale));
-		if (ttf_font* t = gui_ttf_scaled(font, scale)) {
-			ttf_draw(t, px, py, s);
-			return;
-		}
-		size_t length = strlen(s);
-		uint32_t count = char_count(s, length);
-		float glyph = static_cast<float>(size) * scale / static_cast<float>(BB_FONT_HEIGHT);
-		float advance = BB_FONT_WIDTH * glyph;
-		vertex* v = add_vertices(OP_TRIANGLES, TEXTURE_FONT, count * 6);
-		size_t at = 0;
-		for (uint32_t i = 0; i < count; i++) {
-			glyph_vertices(v + i * 6, px + static_cast<float>(i) * advance, py, next_glyph(s, length, &at), glyph);
+	for (uint32_t i = 0; i < font_table.size; i++) {
+		if (!font_table[i].used) {
+			font_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
 		}
 	}
+	font_table.push(entry);
+	return static_cast<int32_t>(font_table.size);
+}
 
-	// How wide the first length bytes of a text are in the font of a gadget.
-	int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size) {
-		if (!s || (length <= 0)) {
-			return 0;
-		}
-		if (ttf_font* t = gui_ttf(font)) {
-			return ttf_string_width_n(t, s, length);
-		}
-		size_t end = strlen(s);
-		uint32_t count = char_count(s, (static_cast<size_t>(length) < end) ? static_cast<size_t>(length) : end);
-		return static_cast<int32_t>(static_cast<float>(count) * BB_FONT_WIDTH * static_cast<float>(size) / static_cast<float>(BB_FONT_HEIGHT) + 0.5f);
+void bb_set_font(int32_t handle) {
+	if (handle && !font_of(handle)) {
+		bb_runtime_error("SetFont: the font does not exist.");
 	}
+	g.draw2d.font = handle;
+}
 
-	// What size a font was loaded in, 0 for the one that is built in.
-	int32_t bb_gui_font_size(int32_t font) {
-		font_entry* f = font_of(font);
-		return f ? f->height : 0;
+void bb_free_font(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("FreeFont", "font");
+		return;
 	}
-
-	// Fonts. The name and the style are only remembered: text is always drawn with the built-in font, in the height
-	// that was asked for.
-	int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline) {
-		font_entry entry;
-		entry.used = true;
-		entry.height = height < 1 ? 1 : height;
-		entry.style = (bold ? 1 : 0) | (italic ? 2 : 0) | (underline ? 4 : 0);
-		entry.ttf = ttf_open(name, entry.height, entry.style);
-		if (name) {
-			entry.name = static_cast<char*>(bb_malloc(strlen(name) + 1));
-			strcpy(entry.name, name);
-		}
-		for (uint32_t i = 0; i < font_table.size; i++) {
-			if (!font_table[i].used) {
-				font_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
+	font_entry* f = font_of(handle);
+	if (!f) {
+		bb_runtime_error("FreeFont: the font does not exist.");
+	}
+	bb_free(f->name);
+	ttf_free(f->ttf);
+	*f = font_entry();
+	if (g.draw2d.font == handle) {
+		g.draw2d.font = 0;
+	}
+	// Fonts that fell back on this one have no fallback any more.
+	for (uint32_t i = 0; i < font_table.size; i++) {
+		if (font_table[i].used && (font_table[i].fallback == handle)) {
+			font_table[i].fallback = 0;
+			if (font_table[i].ttf) {
+				ttf_set_fallback(font_table[i].ttf, nullptr);
 			}
 		}
-		font_table.push(entry);
-		return static_cast<int32_t>(font_table.size);
 	}
+}
 
-	void bb_set_font(int32_t handle) {
-		if (handle && !font_of(handle)) {
-			bb_runtime_error("SetFont: the font does not exist.");
-		}
-		g.draw2d.font = handle;
+// SetFontFallback font, fallback: the characters that the file of a font lacks are drawn with the fallback font instead of as
+// '?', such as a font for Japanese or emoji behind a Latin one. The fallback can have a fallback of its own. 0 removes it. Fonts
+// that are not TrueType fonts of the system (the built-in bitmap font) have no fallback.
+void bb_set_font_fallback(int32_t handle, int32_t fallback) {
+	font_entry* f = font_of(handle);
+	if (!f) {
+		bb_runtime_error("SetFontFallback: the font does not exist.");
 	}
+	font_entry* other = fallback ? font_of(fallback) : nullptr;
+	if (fallback && !other) {
+		bb_runtime_error("SetFontFallback: the fallback font does not exist.");
+	}
+	f->fallback = fallback;
+	if (f->ttf) {
+		ttf_set_fallback(f->ttf, (other && (fallback != handle)) ? other->ttf : nullptr);
+	}
+}
 
-	void bb_free_font(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("FreeFont", "font");
-			return;
+// GetFontFallback(font): the fallback font that SetFontFallback set, or 0.
+int32_t bb_get_font_fallback(int32_t handle) {
+	font_entry* f = font_of(handle);
+	if (!f) {
+		bb_runtime_error("GetFontFallback: the font does not exist.");
+	}
+	return f->fallback;
+}
+
+// The width of every character of the built-in font, which has a fixed pitch, and the height of a line.
+int32_t bb_font_width(void) {
+	return current_width();
+}
+
+int32_t bb_font_height(void) {
+	return current_height();
+}
+
+static font_entry* need_font(int32_t handle, const char* what) {
+	font_entry* f = font_of(handle);
+	if (!f) {
+		std::array<char, 96> message;
+		snprintf(message.data(), sizeof(message), "%s: the font does not exist.", what);
+		bb_runtime_error(message.data());
+	}
+	return f;
+}
+
+const char* bb_font_name(int32_t handle) {
+	const char* name = need_font(handle, "FontName")->name;
+	return bb_copy(name ? name : "", strlen(name ? name : ""));
+}
+
+int32_t bb_font_size(int32_t handle) {
+	return need_font(handle, "FontSize")->height;
+}
+
+int32_t bb_font_style(int32_t handle) {
+	return need_font(handle, "FontStyle")->style;
+}
+
+int32_t bb_font_ascent(int32_t handle) {
+	font_entry* f = need_font(handle, "FontAscent");
+	return f->ttf ? ttf_ascent(f->ttf) : f->height * 3 / 4;
+}
+
+int32_t bb_font_descent(int32_t handle) {
+	font_entry* f = need_font(handle, "FontDescent");
+	return f->ttf ? ttf_descent(f->ttf) : f->height - f->height * 3 / 4;
+}
+
+// Origin x, y: where 0, 0 is for what is drawn after.
+void bb_origin(int32_t x, int32_t y) {
+	g.draw2d.origin = {x, y};
+}
+
+// Viewport x, y, width, height: drawing is limited to this part of the buffer.
+void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h) {
+	if (!active()) {
+		return;
+	}
+	target_ref target = resolve_target(g.target);
+	int32_t x1 = x + w;
+	int32_t y1 = y + h;
+	x = x < 0 ? 0 : x;
+	y = y < 0 ? 0 : y;
+	x1 = x1 > target.area.w ? target.area.w : x1;
+	y1 = y1 > target.area.h ? target.area.h : y1;
+	g.draw2d.view = {x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0};
+}
+
+// Locate x, y: where Print and Write continue, in the window.
+void bb_locate(int32_t x, int32_t y) {
+	if (!g.created) {
+		return;
+	}
+	gpu_image& front = g.buffers[0];
+	int32_t w = front.width ? static_cast<int32_t>(front.width) : static_cast<int32_t>(g.width);
+	int32_t h = front.height ? static_cast<int32_t>(front.height) : static_cast<int32_t>(g.height);
+	g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
+}
+
+namespace blitzllvm::runtime::gfx::draw2d {
+	// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
+	// it back when they are done.
+	struct front_drawing {
+		int32_t target;
+		int32_vector2_t origin;
+		int32_rect_t view;
+		std::array<uint8_t, 3> color;
+
+		front_drawing()
+			: target(g.target),
+			  origin(g.draw2d.origin),
+			  view(g.draw2d.view),
+			  color(g.draw2d.color) {
+			g.target = front_buffer;
+			g.draw2d.origin = {0, 0};
+			g.draw2d.view = {0, 0, -1, -1};
 		}
-		font_entry* f = font_of(handle);
-		if (!f) {
-			bb_runtime_error("FreeFont: the font does not exist.");
+
+		~front_drawing() {
+			g.target = target;
+			g.draw2d.origin = origin;
+			g.draw2d.view = view;
+			g.draw2d.color = color;
 		}
-		bb_free(f->name);
-		ttf_free(f->ttf);
-		*f = font_entry();
-		if (g.draw2d.font == handle) {
-			g.draw2d.font = 0;
-		}
-		// Fonts that fell back on this one have no fallback any more.
-		for (uint32_t i = 0; i < font_table.size; i++) {
-			if (font_table[i].used && (font_table[i].fallback == handle)) {
-				font_table[i].fallback = 0;
-				if (font_table[i].ttf) {
-					ttf_set_fallback(font_table[i].ttf, nullptr);
+	};
+} // namespace blitzllvm::runtime::gfx::draw2d
+
+using namespace blitzllvm::runtime::gfx::draw2d;
+
+// Print and Write show their text in the window, from where Locate put the cursor, on the front buffer. Returns 0 if
+// there is no window to show it in.
+int32_t bb_screen_print(const char* s, int32_t newline) {
+	if (!active() || g.offscreen) {
+		return 0;
+	}
+	int32_t height = current_height();
+	gpu_image& front = g.buffers[0];
+	int32_t width = static_cast<int32_t>(front.width);
+	int32_t screen = static_cast<int32_t>(front.height);
+
+	front_drawing drawing;
+	int32_t scroll = g.draw2d.cursor.y + height - screen;
+	if (scroll > 0) {
+		g.draw2d.cursor.y = screen - height;
+		bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
+		g.draw2d.color = g.draw2d.clscolor;
+		add_rect(0, static_cast<float>(screen - scroll), static_cast<float>(width), static_cast<float>(scroll));
+		g.draw2d.color = drawing.color;
+	}
+	if (s && *s) {
+		bb_text(g.draw2d.cursor.x, g.draw2d.cursor.y, s, 0, 0);
+	}
+	if (newline) {
+		g.draw2d.cursor = {0, g.draw2d.cursor.y + height};
+	} else {
+		g.draw2d.cursor.x += bb_string_width(s);
+	}
+	return 1;
+}
+
+// Input shows its prompt and what is typed in the window like Print does, with a blinking block as the cursor, and gives
+// back the line once Return is pressed. Escape clears it, and the cursor keys, Home, End, Backspace and Delete edit it.
+// Returns null if there is no window to do it in.
+const char* bb_screen_input(const char* prompt) {
+	if (!active() || g.offscreen) {
+		return nullptr;
+	}
+	bb_screen_print(prompt, 0);
+
+	constexpr int32_t capacity = 1024;
+	int32_t height = current_height();
+	int32_t width = static_cast<int32_t>(g.buffers[0].width);
+	int32_t x = g.draw2d.cursor.x;
+	int32_t y = g.draw2d.cursor.y;
+
+	// What is behind the line is kept, so that it can be put back whenever the line changes.
+	int32_t behind = bb_create_image(width, height, 1);
+	bb_copy_rect(0, y, width, height, 0, 0, front_buffer, bb_image_buffer(behind, 0));
+
+	std::array<char, capacity + 1> line = {};
+	uint32_t length = 0;
+	uint32_t cursor = 0;
+	int32_t phase = -1;
+	Uint64 start = SDL_GetTicks();
+	bool changed = true;
+	bool done = false;
+	front_drawing drawing;
+
+	while (!done) {
+		bb_graphics_idle();
+		Uint64 now = SDL_GetTicks();
+
+		// The codes are the ones GetKey gives: 1 Home, 2 End, 4 Delete, 30 Right and 31 Left, the rest edits as typed.
+		while (int32_t key = bb_get_key()) {
+			changed = true;
+			if (key == 13) {
+				done = true;
+				break;
+			} else if (key == 8) {
+				if (cursor) {
+					memmove(line.data() + cursor - 1, line.data() + cursor, length - cursor + 1);
+					cursor--, length--;
 				}
+			} else if (key == 27) {
+				line[0] = 0;
+				cursor = length = 0;
+			} else if (key == 4) {
+				if (cursor < length) {
+					memmove(line.data() + cursor, line.data() + cursor + 1, length - cursor);
+					length--;
+				}
+			} else if (key == 1) {
+				cursor = 0;
+			} else if (key == 2) {
+				cursor = length;
+			} else if (key == 31) {
+				cursor -= cursor ? 1 : 0;
+			} else if (key == 30) {
+				cursor += (cursor < length) ? 1 : 0;
+			} else if ((key >= 32) && (length < capacity)) {
+				memmove(line.data() + cursor + 1, line.data() + cursor, length - cursor + 1);
+				line[cursor++] = static_cast<char>(key);
+				length++;
 			}
 		}
-	}
 
-	// SetFontFallback font, fallback: the characters that the file of a font lacks are drawn with the fallback font instead of as
-	// '?', such as a font for Japanese or emoji behind a Latin one. The fallback can have a fallback of its own. 0 removes it. Fonts
-	// that are not TrueType fonts of the system (the built-in bitmap font) have no fallback.
-	void bb_set_font_fallback(int32_t handle, int32_t fallback) {
-		font_entry* f = font_of(handle);
-		if (!f) {
-			bb_runtime_error("SetFontFallback: the font does not exist.");
+		int32_t blink = static_cast<int32_t>(((now - start) / 320) & 1);
+		if (!changed && (blink == phase)) {
+			SDL_Delay(5);
+			continue;
 		}
-		font_entry* other = fallback ? font_of(fallback) : nullptr;
-		if (fallback && !other) {
-			bb_runtime_error("SetFontFallback: the fallback font does not exist.");
-		}
-		f->fallback = fallback;
-		if (f->ttf) {
-			ttf_set_fallback(f->ttf, (other && (fallback != handle)) ? other->ttf : nullptr);
-		}
-	}
+		changed = false;
+		phase = blink;
 
-	// GetFontFallback(font): the fallback font that SetFontFallback set, or 0.
-	int32_t bb_get_font_fallback(int32_t handle) {
-		font_entry* f = font_of(handle);
-		if (!f) {
-			bb_runtime_error("GetFontFallback: the font does not exist.");
-		}
-		return f->fallback;
-	}
-
-	// The width of every character of the built-in font, which has a fixed pitch, and the height of a line.
-	int32_t bb_font_width(void) {
-		return current_width();
-	}
-
-	int32_t bb_font_height(void) {
-		return current_height();
-	}
-
-	static font_entry* need_font(int32_t handle, const char* what) {
-		font_entry* f = font_of(handle);
-		if (!f) {
-			std::array<char, 96> message;
-			snprintf(message.data(), sizeof(message), "%s: the font does not exist.", what);
-			bb_runtime_error(message.data());
-		}
-		return f;
-	}
-
-	const char* bb_font_name(int32_t handle) {
-		const char* name = need_font(handle, "FontName")->name;
-		return bb_copy(name ? name : "", strlen(name ? name : ""));
-	}
-
-	int32_t bb_font_size(int32_t handle) {
-		return need_font(handle, "FontSize")->height;
-	}
-
-	int32_t bb_font_style(int32_t handle) {
-		return need_font(handle, "FontStyle")->style;
-	}
-
-	int32_t bb_font_ascent(int32_t handle) {
-		font_entry* f = need_font(handle, "FontAscent");
-		return f->ttf ? ttf_ascent(f->ttf) : f->height * 3 / 4;
-	}
-
-	int32_t bb_font_descent(int32_t handle) {
-		font_entry* f = need_font(handle, "FontDescent");
-		return f->ttf ? ttf_descent(f->ttf) : f->height - f->height * 3 / 4;
-	}
-
-	// Origin x, y: where 0, 0 is for what is drawn after.
-	void bb_origin(int32_t x, int32_t y) {
-		g.draw2d.origin = {x, y};
-	}
-
-	// Viewport x, y, width, height: drawing is limited to this part of the buffer.
-	void bb_viewport(int32_t x, int32_t y, int32_t w, int32_t h) {
-		if (!active()) {
-			return;
-		}
-		target_ref target = resolve_target(g.target);
-		int32_t x1 = x + w;
-		int32_t y1 = y + h;
-		x = x < 0 ? 0 : x;
-		y = y < 0 ? 0 : y;
-		x1 = x1 > target.area.w ? target.area.w : x1;
-		y1 = y1 > target.area.h ? target.area.h : y1;
-		g.draw2d.view = {x, y, x1 > x ? x1 - x : 0, y1 > y ? y1 - y : 0};
-	}
-
-	// Locate x, y: where Print and Write continue, in the window.
-	void bb_locate(int32_t x, int32_t y) {
-		if (!g.created) {
-			return;
-		}
-		gpu_image& front = g.buffers[0];
-		int32_t w = front.width ? static_cast<int32_t>(front.width) : static_cast<int32_t>(g.width);
-		int32_t h = front.height ? static_cast<int32_t>(front.height) : static_cast<int32_t>(g.height);
-		g.draw2d.cursor = {x < 0 ? 0 : (x > w ? w : x), y < 0 ? 0 : (y > h ? h : y)};
-	}
-
-	namespace blitzllvm::runtime::gfx::draw2d {
-		// Print, Write and Input draw on the front buffer from the top left, whatever the program set up, and put all of
-		// it back when they are done.
-		struct front_drawing {
-			int32_t target;
-			int32_vector2_t origin;
-			int32_rect_t view;
-			std::array<uint8_t, 3> color;
-
-			front_drawing()
-				: target(g.target),
-				  origin(g.draw2d.origin),
-				  view(g.draw2d.view),
-				  color(g.draw2d.color) {
-				g.target = front_buffer;
-				g.draw2d.origin = {0, 0};
-				g.draw2d.view = {0, 0, -1, -1};
+		bb_copy_rect(0, 0, width, height, 0, y, bb_image_buffer(behind, 0), front_buffer);
+		bb_text(x, y, line.data(), 0, 0);
+		if (!blink && !done) {
+			char under = line[cursor];
+			line[cursor] = 0;
+			int32_t cx = x + bb_string_width(line.data());
+			line[cursor] = under;
+			for (uint32_t c = 0; c < 3; c++) {
+				g.draw2d.color[c] = static_cast<uint8_t>(g.draw2d.clscolor[c] ^ 0xFF);
 			}
-
-			~front_drawing() {
-				g.target = target;
-				g.draw2d.origin = origin;
-				g.draw2d.view = view;
-				g.draw2d.color = color;
+			bb_rect(cx, y, current_width(), height, 1);
+			if (under) {
+				std::array<char, 2> shown = {under, 0};
+				g.draw2d.color = g.draw2d.clscolor;
+				bb_text(cx, y, shown.data(), 0, 0);
 			}
-		};
-	} // namespace blitzllvm::runtime::gfx::draw2d
-
-	using namespace blitzllvm::runtime::gfx::draw2d;
-
-	// Print and Write show their text in the window, from where Locate put the cursor, on the front buffer. Returns 0 if
-	// there is no window to show it in.
-	int32_t bb_screen_print(const char* s, int32_t newline) {
-		if (!active() || g.offscreen) {
-			return 0;
-		}
-		int32_t height = current_height();
-		gpu_image& front = g.buffers[0];
-		int32_t width = static_cast<int32_t>(front.width);
-		int32_t screen = static_cast<int32_t>(front.height);
-
-		front_drawing drawing;
-		int32_t scroll = g.draw2d.cursor.y + height - screen;
-		if (scroll > 0) {
-			g.draw2d.cursor.y = screen - height;
-			bb_copy_rect(0, scroll, width, screen - scroll, 0, 0, front_buffer, front_buffer);
-			g.draw2d.color = g.draw2d.clscolor;
-			add_rect(0, static_cast<float>(screen - scroll), static_cast<float>(width), static_cast<float>(scroll));
 			g.draw2d.color = drawing.color;
 		}
-		if (s && *s) {
-			bb_text(g.draw2d.cursor.x, g.draw2d.cursor.y, s, 0, 0);
-		}
-		if (newline) {
-			g.draw2d.cursor = {0, g.draw2d.cursor.y + height};
-		} else {
-			g.draw2d.cursor.x += bb_string_width(s);
-		}
-		return 1;
 	}
 
-	// Input shows its prompt and what is typed in the window like Print does, with a blinking block as the cursor, and gives
-	// back the line once Return is pressed. Escape clears it, and the cursor keys, Home, End, Backspace and Delete edit it.
-	// Returns null if there is no window to do it in.
-	const char* bb_screen_input(const char* prompt) {
-		if (!active() || g.offscreen) {
-			return nullptr;
-		}
-		bb_screen_print(prompt, 0);
+	bb_free_image(behind);
+	g.draw2d.cursor = {0, y + height};
+	return bb_copy(line.data(), length);
+}
 
-		constexpr int32_t capacity = 1024;
-		int32_t height = current_height();
-		int32_t width = static_cast<int32_t>(g.buffers[0].width);
-		int32_t x = g.draw2d.cursor.x;
-		int32_t y = g.draw2d.cursor.y;
-
-		// What is behind the line is kept, so that it can be put back whenever the line changes.
-		int32_t behind = bb_create_image(width, height, 1);
-		bb_copy_rect(0, y, width, height, 0, 0, front_buffer, bb_image_buffer(behind, 0));
-
-		std::array<char, capacity + 1> line = {};
-		uint32_t length = 0;
-		uint32_t cursor = 0;
-		int32_t phase = -1;
-		Uint64 start = SDL_GetTicks();
-		bool changed = true;
-		bool done = false;
-		front_drawing drawing;
-
-		while (!done) {
-			bb_graphics_idle();
-			Uint64 now = SDL_GetTicks();
-
-			// The codes are the ones GetKey gives: 1 Home, 2 End, 4 Delete, 30 Right and 31 Left, the rest edits as typed.
-			while (int32_t key = bb_get_key()) {
-				changed = true;
-				if (key == 13) {
-					done = true;
-					break;
-				} else if (key == 8) {
-					if (cursor) {
-						memmove(line.data() + cursor - 1, line.data() + cursor, length - cursor + 1);
-						cursor--, length--;
-					}
-				} else if (key == 27) {
-					line[0] = 0;
-					cursor = length = 0;
-				} else if (key == 4) {
-					if (cursor < length) {
-						memmove(line.data() + cursor, line.data() + cursor + 1, length - cursor);
-						length--;
-					}
-				} else if (key == 1) {
-					cursor = 0;
-				} else if (key == 2) {
-					cursor = length;
-				} else if (key == 31) {
-					cursor -= cursor ? 1 : 0;
-				} else if (key == 30) {
-					cursor += (cursor < length) ? 1 : 0;
-				} else if ((key >= 32) && (length < capacity)) {
-					memmove(line.data() + cursor + 1, line.data() + cursor, length - cursor + 1);
-					line[cursor++] = static_cast<char>(key);
-					length++;
-				}
-			}
-
-			int32_t blink = static_cast<int32_t>(((now - start) / 320) & 1);
-			if (!changed && (blink == phase)) {
-				SDL_Delay(5);
-				continue;
-			}
-			changed = false;
-			phase = blink;
-
-			bb_copy_rect(0, 0, width, height, 0, y, bb_image_buffer(behind, 0), front_buffer);
-			bb_text(x, y, line.data(), 0, 0);
-			if (!blink && !done) {
-				char under = line[cursor];
-				line[cursor] = 0;
-				int32_t cx = x + bb_string_width(line.data());
-				line[cursor] = under;
-				for (uint32_t c = 0; c < 3; c++) {
-					g.draw2d.color[c] = static_cast<uint8_t>(g.draw2d.clscolor[c] ^ 0xFF);
-				}
-				bb_rect(cx, y, current_width(), height, 1);
-				if (under) {
-					std::array<char, 2> shown = {under, 0};
-					g.draw2d.color = g.draw2d.clscolor;
-					bb_text(cx, y, shown.data(), 0, 0);
-				}
-				g.draw2d.color = drawing.color;
-			}
-		}
-
-		bb_free_image(behind);
-		g.draw2d.cursor = {0, y + height};
-		return bb_copy(line.data(), length);
-	}
-
-	// Graphics and EndGraphics free every font of the program, as the original did.
-	void bb_free_fonts(void) {
-		for (uint32_t i = 0; i < font_table.size; i++) {
-			if (font_table[i].used) {
-				bb_free_font(static_cast<int32_t>(i) + 1);
-			}
+// Graphics and EndGraphics free every font of the program, as the original did.
+void bb_free_fonts(void) {
+	for (uint32_t i = 0; i < font_table.size; i++) {
+		if (font_table[i].used) {
+			bb_free_font(static_cast<int32_t>(i) + 1);
 		}
 	}
+}
 
-	int32_t bb_live_fonts(void) {
-		int32_t count = 0;
-		for (uint32_t i = 0; i < font_table.size; i++) {
-			count += font_table[i].used ? 1 : 0;
-		}
-		return count;
+int32_t bb_live_fonts(void) {
+	int32_t count = 0;
+	for (uint32_t i = 0; i < font_table.size; i++) {
+		count += font_table[i].used ? 1 : 0;
 	}
+	return count;
 }

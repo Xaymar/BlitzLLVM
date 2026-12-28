@@ -37,21 +37,21 @@ uint32_t blitzllvm::runtime::gfx::flip_serial = 0;
 
 static constexpr int32_t offscreen_size = 64; // The buffers of Graphics that was never called; images and textures have sizes of their own.
 
-extern "C" int32_t bb_is_debug(void);
-extern "C" void bb_reset_world(void);
-extern "C" void bb_close_movies(void);
-extern "C" void bb_free_images(void);
-extern "C" void bb_free_fonts(void);
-extern "C" void bb_dither(int32_t enable);
-extern "C" void bb_anti_alias(int32_t enable);
-extern "C" void bb_wire_frame(int32_t on);
-extern "C" int32_t bb_screen_print(const char* s, int32_t newline);
-extern "C" const char* bb_screen_input(const char* prompt);
+int32_t bb_is_debug(void);
+void bb_reset_world(void);
+void bb_close_movies(void);
+void bb_free_images(void);
+void bb_free_fonts(void);
+void bb_dither(int32_t enable);
+void bb_anti_alias(int32_t enable);
+void bb_wire_frame(int32_t on);
+int32_t bb_screen_print(const char* s, int32_t newline);
+const char* bb_screen_input(const char* prompt);
 
 // A program compiled with --blitzplus runs like BlitzPlus did, whose Graphics and EndGraphics kept the images and fonts.
 static int32_t blitzplus_mode = 0;
 
-extern "C" void bb_set_blitzplus(int32_t on) {
+void bb_set_blitzplus(int32_t on) {
 	blitzplus_mode = on;
 }
 
@@ -99,277 +99,273 @@ static void disable_rounded_corners(SDL_Window* window) {
 #endif
 }
 
-extern "C" {
-
-	// Takes down what the window system of Graphics started (video, events and the joysticks), and nothing else: SDL_Quit would also take down the
-	// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/sound.cpp). Its mixer would then be destroyed twice.
-	static void quit_window_system() {
-		const SDL_InitFlags mask = SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD;
-		// Every start of a subsystem counts, so it is quit until it is gone, as SDL_Quit would have.
-		while (SDL_WasInit(mask)) {
-			blitzllvm::runtime::wnd::quit(mask);
-		}
+// Takes down what the window system of Graphics started (video, events and the joysticks), and nothing else: SDL_Quit would also take down the
+// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/sound.cpp). Its mixer would then be destroyed twice.
+static void quit_window_system() {
+	const SDL_InitFlags mask = SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD;
+	// Every start of a subsystem counts, so it is quit until it is gone, as SDL_Quit would have.
+	while (SDL_WasInit(mask)) {
+		blitzllvm::runtime::wnd::quit(mask);
 	}
+}
 
-	// What a second call of Graphics takes down before it makes everything again, where the device can't stay (release_window): the window, the device and what the buffers drew. Images and textures stay, with
-	// the pixels they have now as the recipe to make them again from (see graphics/recovery.cpp, which does the same for a lost device).
-	static void keep_pixels(gpu_image& image, blitzllvm::runtime::rhi::binding_group set) {
-		if (!image.image || !image.recipe) {
+// What a second call of Graphics takes down before it makes everything again, where the device can't stay (release_window): the window, the device and what the buffers drew. Images and textures stay, with
+// the pixels they have now as the recipe to make them again from (see graphics/recovery.cpp, which does the same for a lost device).
+static void keep_pixels(gpu_image& image, blitzllvm::runtime::rhi::binding_group set) {
+	if (!image.image || !image.recipe) {
+		return;
+	}
+	image_recipe& recipe = *image.recipe;
+	if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != blitzllvm::runtime::rhi::format::rgba8) || recipe.wide || recipe.srgb) {
+		return; // Kept as it was made.
+	}
+	ensure_color_image(image, set);
+	std::vector<uint8_t> data;
+	for (uint32_t layer = 0; layer < image.layers; layer++) {
+		uint8_t* pixels = read_pixels(image, 0, 0, static_cast<int32_t>(recipe.width), static_cast<int32_t>(recipe.height), false, layer);
+		if (!pixels) {
 			return;
 		}
-		image_recipe& recipe = *image.recipe;
-		if ((recipe.kind == image_recipe::content::blocks) || (recipe.format != blitzllvm::runtime::rhi::format::rgba8) || recipe.wide || recipe.srgb) {
-			return; // Kept as it was made.
-		}
-		ensure_color_image(image, set);
-		std::vector<uint8_t> data;
-		for (uint32_t layer = 0; layer < image.layers; layer++) {
-			uint8_t* pixels = read_pixels(image, 0, 0, static_cast<int32_t>(recipe.width), static_cast<int32_t>(recipe.height), false, layer);
-			if (!pixels) {
-				return;
-			}
-			data.insert(data.end(), pixels, pixels + static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
-			bb_free(pixels);
-		}
-		recipe.data = std::move(data);
-		recipe.kind = image_recipe::content::pixels;
-		recipe.from_file = false;
+		data.insert(data.end(), pixels, pixels + static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
+		bb_free(pixels);
 	}
+	recipe.data = std::move(data);
+	recipe.kind = image_recipe::content::pixels;
+	recipe.from_file = false;
+}
 
-	// Forgets the state of the window and what was drawn in it. The close prompt of AppTitle and HidePointer belong to the program, not to
-	// the window, so they stay: a program may call AppTitle or HidePointer once, then Graphics, EndGraphics and Graphics again (the samples
-	// of Blitz3D do).
-	static void reset_state() {
-		std::array<char, sizeof(g.close_prompt)> close_prompt;
-		memcpy(close_prompt.data(), g.close_prompt.data(), sizeof(close_prompt));
-		bool pointer_hidden = g.input.pointer_hidden;
-		g = state();
-		memcpy(g.close_prompt.data(), close_prompt.data(), sizeof(close_prompt));
-		g.input.pointer_hidden = pointer_hidden;
+// Forgets the state of the window and what was drawn in it. The close prompt of AppTitle and HidePointer belong to the program, not to
+// the window, so they stay: a program may call AppTitle or HidePointer once, then Graphics, EndGraphics and Graphics again (the samples
+// of Blitz3D do).
+static void reset_state() {
+	std::array<char, sizeof(g.close_prompt)> close_prompt;
+	memcpy(close_prompt.data(), g.close_prompt.data(), sizeof(close_prompt));
+	bool pointer_hidden = g.input.pointer_hidden;
+	g = state();
+	memcpy(g.close_prompt.data(), close_prompt.data(), sizeof(close_prompt));
+	g.input.pointer_hidden = pointer_hidden;
+}
+
+static void release_for_new_graphics() {
+	flush(); // What was asked for is drawn first, as it can be in an image.
+	gpu_idle();
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		texture_entry& t = texture_table[i];
+		if (t.used && !t.atlas && !t.cube) {
+			keep_pixels(t.image, t.set);
+		}
 	}
-
-	static void release_for_new_graphics() {
-		flush(); // What was asked for is drawn first, as it can be in an image.
-		gpu_idle();
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			texture_entry& t = texture_table[i];
-			if (t.used && !t.atlas && !t.cube) {
-				keep_pixels(t.image, t.set);
-			}
+	for (uint32_t i = 0; i < image_table.size; i++) {
+		if (image_table[i].used) {
+			keep_pixels(image_table[i].image, image_table[i].set);
 		}
-		for (uint32_t i = 0; i < image_table.size; i++) {
-			if (image_table[i].used) {
-				keep_pixels(image_table[i].image, image_table[i].set);
-			}
-		}
-		textures_release();
-		images_release();
-		save_finish_all();
-		destroy_device_objects();
-		if (surface().window) {
-			blitzllvm::runtime::wnd::destroy_window(surface().window);
-		}
-		bb_free(g.ops);
-		forget_recorded();
-		reset_state(); // Keeps what belongs to the program.
-		blitzllvm::runtime::rhi::forget_backend_state();
 	}
-
-	// What a second call of Graphics takes down where the device stays: the window and what has its size. Pipelines, images, textures and the
-	// other windows are of the device, so they stay as they are.
-	static void release_window() {
-		flush(); // What was asked for is drawn first, as it can be in an image.
-		gpu_idle();
-		save_finish_all();
-		for (gpu_image& buffer : g.buffers) {
-			destroy_image(buffer);
-		}
-		destroy_depth_cache();
-		destroy_antialias();
-		oit_destroy();
-		empty_graveyard();
-		destroy_swapchain();
-		blitzllvm::runtime::rhi::destroy_surface(surface().surface);
-		if (surface().window) {
-			blitzllvm::runtime::wnd::destroy_window(surface().window);
-		}
-		gamma_window_changed();
-		hdr_window_changed();
-		bb_free(g.ops);
-		forget_recorded();
-		const device_state device = g;
-		const int32_t vsync = surface().vsync; // What Flip asked for last, or the first Flip 0 would make the swapchain of the new window again.
-		reset_state(); // Keeps what belongs to the program.
-		static_cast<device_state&>(g) = device;
-		surface().vsync = vsync;
+	textures_release();
+	images_release();
+	save_finish_all();
+	destroy_device_objects();
+	if (surface().window) {
+		blitzllvm::runtime::wnd::destroy_window(surface().window);
 	}
+	bb_free(g.ops);
+	forget_recorded();
+	reset_state(); // Keeps what belongs to the program.
+	blitzllvm::runtime::rhi::forget_backend_state();
+}
 
-	// Graphics width, height, depth, mode, keep. Graphics3D is this same function: there is no 2D-only mode, so the 3D commands work
-	// after either of them. Like the original, it frees the entities, brushes, textures, images, fonts and movies of the program and
-	// puts the 3D world back to how it started. keep (a BlitzLLVM extension) keeps all of it instead, which makes a change of the
-	// resolution cheap.
-	// Modes: 0 = windowed, 1 = fullscreen, 2 = windowed, 3 = resizable window,
-	// 4 = window without a border (a BlitzLLVM extension). The depth picks what the buffers are made of: 8 is a palette of 256 colors
-	// (see GraphicsPalette), 12 is R4G4B4A4, 15 is A1R5G5B5, 16 is R5G6B5, 24 is R8G8B8X8, 30 is R10G10B10A2, 32 (and 0) is R8G8B8A8 and
-	// 64 is R16G16B16A16 as half precision floats.
-	void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep) {
-		if ((width <= 0) || (height <= 0)) {
-			fail("Graphics needs a width and height of at least 1.");
-		}
-		if (!keep) {
-			free_program_graphics();
-		}
-		// A second call changes the resolution: the window and the buffers are made again, on the same device unless it is
-		// lost, and the images and textures that are left (all of them with keep) keep what they had.
-		const bool first = !g.created;
-		const bool wireframe = g.wireframe; // Kept with keep: the state of Graphics is made new below.
-		const bool reuse = g.created && !g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && !device_lost();
-		const bool remake = g.created && !g.headless && !reuse;
-		if (reuse) {
-			release_window();
-		} else if (remake) {
-			release_for_new_graphics();
-		} else if (g.created) {
-			bb_end_graphics();
-		}
-		bb_on_exit(bb_end_graphics); // The program ends with the graphics taken down, while the Vulkan driver's threads still have what they need.
+// What a second call of Graphics takes down where the device stays: the window and what has its size. Pipelines, images, textures and the
+// other windows are of the device, so they stay as they are.
+static void release_window() {
+	flush(); // What was asked for is drawn first, as it can be in an image.
+	gpu_idle();
+	save_finish_all();
+	for (gpu_image& buffer : g.buffers) {
+		destroy_image(buffer);
+	}
+	destroy_depth_cache();
+	destroy_antialias();
+	oit_destroy();
+	empty_graveyard();
+	destroy_swapchain();
+	blitzllvm::runtime::rhi::destroy_surface(surface().surface);
+	if (surface().window) {
+		blitzllvm::runtime::wnd::destroy_window(surface().window);
+	}
+	gamma_window_changed();
+	hdr_window_changed();
+	bb_free(g.ops);
+	forget_recorded();
+	const device_state device = g;
+	const int32_t vsync = surface().vsync; // What Flip asked for last, or the first Flip 0 would make the swapchain of the new window again.
+	reset_state(); // Keeps what belongs to the program.
+	static_cast<device_state&>(g) = device;
+	surface().vsync = vsync;
+}
 
-		if (!keep || first) {
-			bb_reset_texture_filters(); // With keep, the filters of the program stay as well.
-		}
+// Graphics width, height, depth, mode, keep. Graphics3D is this same function: there is no 2D-only mode, so the 3D commands work
+// after either of them. Like the original, it frees the entities, brushes, textures, images, fonts and movies of the program and
+// puts the 3D world back to how it started. keep (a BlitzLLVM extension) keeps all of it instead, which makes a change of the
+// resolution cheap.
+// Modes: 0 = windowed, 1 = fullscreen, 2 = windowed, 3 = resizable window,
+// 4 = window without a border (a BlitzLLVM extension). The depth picks what the buffers are made of: 8 is a palette of 256 colors
+// (see GraphicsPalette), 12 is R4G4B4A4, 15 is A1R5G5B5, 16 is R5G6B5, 24 is R8G8B8X8, 30 is R10G10B10A2, 32 (and 0) is R8G8B8A8 and
+// 64 is R16G16B16A16 as half precision floats.
+void bb_graphics(int32_t width, int32_t height, int32_t depth, int32_t mode, int32_t keep) {
+	if ((width <= 0) || (height <= 0)) {
+		fail("Graphics needs a width and height of at least 1.");
+	}
+	if (!keep) {
+		free_program_graphics();
+	}
+	// A second call changes the resolution: the window and the buffers are made again, on the same device unless it is
+	// lost, and the images and textures that are left (all of them with keep) keep what they had.
+	const bool first = !g.created;
+	const bool wireframe = g.wireframe; // Kept with keep: the state of Graphics is made new below.
+	const bool reuse = g.created && !g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && !device_lost();
+	const bool remake = g.created && !g.headless && !reuse;
+	if (reuse) {
+		release_window();
+	} else if (remake) {
+		release_for_new_graphics();
+	} else if (g.created) {
+		bb_end_graphics();
+	}
+	bb_on_exit(bb_end_graphics); // The program ends with the graphics taken down, while the Vulkan driver's threads still have what they need.
+
+	if (!keep || first) {
+		bb_reset_texture_filters(); // With keep, the filters of the program stay as well.
+	}
 #if defined(BB_TEST_HOOKS)
-		if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
-			test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics/surfaces.cpp).
-		}
+	if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
+		test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics/surfaces.cpp).
+	}
 #endif
-		// A device from before there was a window of Graphics (ensure_device) is kept as well: the window gets a surface on it.
-		const bool keep_device = blitzllvm::runtime::rhi::has_device();
-		if (!keep_device) { // set_buffer_depth does it for the device that is there, once the window is.
-			g.requested_depth = depth;
-			g.buffer_depth = (depth == 8 || depth == 12 || depth == 15 || depth == 16 || depth == 24 || depth == 30 || depth == 64) ? depth : 32;
-			g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
-		}
-		g.headless = bb_env_bool("BLITZLLVM_HEADLESS", 0) != 0;
-		g.width = static_cast<uint32_t>(width);
-		g.height = static_cast<uint32_t>(height);
-		g.created = true;
-		g.target = back_buffer;
-		// From now on Print, Write and Input show their text in the window (see core/internal.hpp).
-		bb_screen_print_hook = bb_screen_print;
-		bb_screen_input_hook = bb_screen_input;
-		if (g.headless) {
-			return;
-		}
+	// A device from before there was a window of Graphics (ensure_device) is kept as well: the window gets a surface on it.
+	const bool keep_device = blitzllvm::runtime::rhi::has_device();
+	if (!keep_device) { // set_buffer_depth does it for the device that is there, once the window is.
+		g.requested_depth = depth;
+		g.buffer_depth = (depth == 8 || depth == 12 || depth == 15 || depth == 16 || depth == 24 || depth == 30 || depth == 64) ? depth : 32;
+		g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
+	}
+	g.headless = bb_env_bool("BLITZLLVM_HEADLESS", 0) != 0;
+	g.width = static_cast<uint32_t>(width);
+	g.height = static_cast<uint32_t>(height);
+	g.created = true;
+	g.target = back_buffer;
+	// From now on Print, Write and Input show their text in the window (see core/internal.hpp).
+	bb_screen_print_hook = bb_screen_print;
+	bb_screen_input_hook = bb_screen_input;
+	if (g.headless) {
+		return;
+	}
 
-		// Only the first time: SDL counts the starts in 8 bits, and after 255 of them it would start the video again, which takes down every
-		// window and the Vulkan library that the device is still using.
-		const SDL_InitFlags video = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
-		if ((SDL_WasInit(video) != video) && !blitzllvm::runtime::wnd::init(video)) {
+	// Only the first time: SDL counts the starts in 8 bits, and after 255 of them it would start the video again, which takes down every
+	// window and the Vulkan library that the device is still using.
+	const SDL_InitFlags video = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
+	if ((SDL_WasInit(video) != video) && !blitzllvm::runtime::wnd::init(video)) {
+		fail(SDL_GetError());
+	}
+	SDL_WindowFlags flags = blitzllvm::runtime::rhi::window_flags();
+	if (mode == 1) {
+		// Borderless over the whole display with no change of its video mode; the buffer is shown with its aspect ratio kept.
+		// The window has every pixel of the display: without the high pixel density a display with more pixels than units
+		// (Retina on macOS, a scaled display on Wayland) gives a swapchain of the size in units, which the system enlarges.
+		flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	} else if (mode == 3) {
+		flags |= SDL_WINDOW_RESIZABLE;
+	} else if (mode == 4) {
+		flags |= SDL_WINDOW_BORDERLESS;
+	}
+	// Fullscreen covers the main display, whatever size the buffer is.
+	SDL_Rect bounds = {0, 0, width, height};
+	if (mode == 1) {
+		SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &bounds);
+	}
+	// An AppTitle before Graphics names the window, BlitzLLVM until the program sets one.
+	surface().window = blitzllvm::runtime::wnd::create_window(save_title().c_str(), bounds.w, bounds.h, flags);
+	if (!surface().window) {
+		fail(SDL_GetError());
+	}
+	if (mode == 1) {
+		SDL_SetWindowFullscreenMode(surface().window, nullptr); // The desktop mode, not a mode of the size asked for.
+		surface().fullscreen = true;
+		SDL_SetWindowPosition(surface().window, bounds.x, bounds.y); // For systems that do not move a fullscreen window.
+		blitzllvm::runtime::wnd::sync_window(surface().window);
+	}
+	if (mode != 1) {
+		disable_rounded_corners(surface().window);
+	}
+	SDL_StartTextInput(surface().window);
+	bb_apply_pointer(); // A HidePointer from before the window.
+	g.auto_suspend = (mode == 1); // Fullscreen programs are suspended when they are not in front, unless they say not.
+#if defined(BB_TEST_HOOKS)
+	if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
+		// Test hook: the flags SDL gave the window, as a number in the named file.
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			fprintf(file.get(), "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
+		}
+	}
+#endif
+
+	if (keep_device) {
+		if (!blitzllvm::runtime::rhi::create_surface(surface().window, surface().surface)) {
 			fail(SDL_GetError());
 		}
-		SDL_WindowFlags flags = blitzllvm::runtime::rhi::window_flags();
-		if (mode == 1) {
-			// Borderless over the whole display with no change of its video mode; the buffer is shown with its aspect ratio kept.
-			// The window has every pixel of the display: without the high pixel density a display with more pixels than units
-			// (Retina on macOS, a scaled display on Wayland) gives a swapchain of the size in units, which the system enlarges.
-			flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-		} else if (mode == 3) {
-			flags |= SDL_WINDOW_RESIZABLE;
-		} else if (mode == 4) {
-			flags |= SDL_WINDOW_BORDERLESS;
+		// The queue of the device was picked with another window; the window system does not give one that cannot show pictures
+		// in this one, so that is an error of the driver.
+		if (!blitzllvm::runtime::rhi::can_present_to(surface().surface)) {
+			fail("The graphics device that was picked before the window cannot show pictures in it.");
 		}
-		// Fullscreen covers the main display, whatever size the buffer is.
-		SDL_Rect bounds = {0, 0, width, height};
-		if (mode == 1) {
-			SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &bounds);
-		}
-		// An AppTitle before Graphics names the window, BlitzLLVM until the program sets one.
-		surface().window = blitzllvm::runtime::wnd::create_window(save_title().c_str(), bounds.w, bounds.h, flags);
-		if (!surface().window) {
-			fail(SDL_GetError());
-		}
-		if (mode == 1) {
-			SDL_SetWindowFullscreenMode(surface().window, nullptr); // The desktop mode, not a mode of the size asked for.
-			surface().fullscreen = true;
-			SDL_SetWindowPosition(surface().window, bounds.x, bounds.y); // For systems that do not move a fullscreen window.
-			blitzllvm::runtime::wnd::sync_window(surface().window);
-		}
-		if (mode != 1) {
-			disable_rounded_corners(surface().window);
-		}
-		SDL_StartTextInput(surface().window);
-		bb_apply_pointer(); // A HidePointer from before the window.
-		g.auto_suspend = (mode == 1); // Fullscreen programs are suspended when they are not in front, unless they say not.
-#if defined(BB_TEST_HOOKS)
-		if (const char* path = bb_env("BLITZLLVM_TEST_WINDOW_FLAGS")) {
-			// Test hook: the flags SDL gave the window, as a number in the named file.
-			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
-				fprintf(file.get(), "%" PRIu64, uint64_t(SDL_GetWindowFlags(surface().window)));
-			}
-		}
-#endif
-
-		if (keep_device) {
-			if (!blitzllvm::runtime::rhi::create_surface(surface().window, surface().surface)) {
-				fail(SDL_GetError());
-			}
-			// The queue of the device was picked with another window; the window system does not give one that cannot show pictures
-			// in this one, so that is an error of the driver.
-			if (!blitzllvm::runtime::rhi::can_present_to(surface().surface)) {
-				fail("The graphics device that was picked before the window cannot show pictures in it.");
-			}
-		} else {
-			blitzllvm::runtime::rhi::create_device();
-		}
-		if (keep_device) {
-			set_buffer_depth(depth);
-		}
-		create_buffers(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-		create_swapchain();
-		if (keep) {
-			g.wireframe = wireframe && g.can.wireframe;
-		}
-		if (remake) {
-			textures_rebuild();
-			images_rebuild();
-		}
-		if (remake || !keep_device) {
-			bb_gui_windows_reopen(); // The windows of the GUI went with the old device (destroy_device_objects): they are made again on this one.
-		}
-#if defined(BB_TEST_HOOKS)
-		if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
-			test_lazy_device_finish(path);
-		}
-		if (const char* path = bb_env("BLITZLLVM_TEST_EXTRA_SURFACES")) {
-			test_extra_surfaces(path); // Test hook: see graphics/surfaces.cpp.
-		}
-		if (const char* path = bb_env("BLITZLLVM_TEST_PRESENTERS")) {
-			test_presenters(path); // Test hook: see graphics/presenter.cpp.
-		}
-		if (const char* path = bb_env("BLITZLLVM_TEST_LAYOUT")) {
-			// Test hook: the size of the window in pixels, where the buffer is shown in it, and the buffer coordinates of
-			// the window corners and center, one number per line in the named file.
-			if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
-				buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
-				fprintf(file.get(), "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int32_t(area.x), int32_t(area.y), int32_t(area.w), int32_t(area.h));
-				int32_t ww = 1;
-				int32_t wh = 1;
-				SDL_GetWindowSize(surface().window, &ww, &wh);
-				std::array<float32_vector2_t, 3> points = {
-					{{0, 0}, {float(ww) * 0.5f, float(wh) * 0.5f}, {float(ww - 1), float(wh - 1)}}
-				};
-				for (auto& point : points) {
-					int32_t x;
-					int32_t y;
-					window_to_buffer(point[0], point[1], &x, &y);
-					fprintf(file.get(), "%d\n%d\n", x, y);
-				}
-			}
-		}
-#endif
+	} else {
+		blitzllvm::runtime::rhi::create_device();
 	}
-
-} // extern "C"
+	if (keep_device) {
+		set_buffer_depth(depth);
+	}
+	create_buffers(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+	create_swapchain();
+	if (keep) {
+		g.wireframe = wireframe && g.can.wireframe;
+	}
+	if (remake) {
+		textures_rebuild();
+		images_rebuild();
+	}
+	if (remake || !keep_device) {
+		bb_gui_windows_reopen(); // The windows of the GUI went with the old device (destroy_device_objects): they are made again on this one.
+	}
+#if defined(BB_TEST_HOOKS)
+	if (const char* path = bb_env("BLITZLLVM_TEST_LAZY_DEVICE")) {
+		test_lazy_device_finish(path);
+	}
+	if (const char* path = bb_env("BLITZLLVM_TEST_EXTRA_SURFACES")) {
+		test_extra_surfaces(path); // Test hook: see graphics/surfaces.cpp.
+	}
+	if (const char* path = bb_env("BLITZLLVM_TEST_PRESENTERS")) {
+		test_presenters(path); // Test hook: see graphics/presenter.cpp.
+	}
+	if (const char* path = bb_env("BLITZLLVM_TEST_LAYOUT")) {
+		// Test hook: the size of the window in pixels, where the buffer is shown in it, and the buffer coordinates of
+		// the window corners and center, one number per line in the named file.
+		if (blitzllvm::types::owner_file file{fopen(path, "w")}) {
+			buffer_rect area = fit_buffer(float(surface().chain.width), float(surface().chain.height));
+			fprintf(file.get(), "%u\n%u\n%d\n%d\n%d\n%d\n", surface().chain.width, surface().chain.height, int32_t(area.x), int32_t(area.y), int32_t(area.w), int32_t(area.h));
+			int32_t ww = 1;
+			int32_t wh = 1;
+			SDL_GetWindowSize(surface().window, &ww, &wh);
+			std::array<float32_vector2_t, 3> points = {
+				{{0, 0}, {float(ww) * 0.5f, float(wh) * 0.5f}, {float(ww - 1), float(wh - 1)}}
+			};
+			for (auto& point : points) {
+				int32_t x;
+				int32_t y;
+				window_to_buffer(point[0], point[1], &x, &y);
+				fprintf(file.get(), "%d\n%d\n", x, y);
+			}
+		}
+	}
+#endif
+}
 
 // Gives back everything the device made and then the device, the surface and the instance, and not the window. The images of
 // textures and images are gone before this (freed, or released if they are made again), so are the buffers.
@@ -448,7 +444,7 @@ bool blitzllvm::runtime::gfx::ensure_device() {
 // that stays hidden, the first time it makes one. The window is only there for the device to be picked with.
 static std::atomic<int32_t> offscreen_held{0};
 
-extern "C" void bb_offscreen_hold(int32_t delta) {
+void bb_offscreen_hold(int32_t delta) {
 	offscreen_held += delta;
 }
 
@@ -493,529 +489,526 @@ bool blitzllvm::runtime::gfx::ensure_offscreen() {
 	return true;
 }
 
-extern "C" {
+// EndGraphics: frees what Graphics frees (free_program_graphics), then takes the window down as bb_end_graphics does.
+void bb_close_graphics(void) {
+	free_program_graphics();
+	bb_end_graphics();
+}
 
-	// EndGraphics: frees what Graphics frees (free_program_graphics), then takes the window down as bb_end_graphics does.
-	void bb_close_graphics(void) {
-		free_program_graphics();
-		bb_end_graphics();
+// Takes down the window of Graphics and the device, also a device that was made without a window (ensure_device). The runtime
+// itself uses it, also when the program ends, so it frees only what the device has to give back.
+void bb_end_graphics(void) {
+	if (!g.created && !blitzllvm::runtime::rhi::has_device()) {
+		return;
+	}
+	if (!g.headless && !blitzllvm::runtime::rhi::has_device()) {
+		// Graphics failed before there was a device (no Vulkan driver, or no GPU that does Vulkan 1.3): nothing was made on a GPU, and the
+		// Vulkan functions were not loaded, so only the window goes away. Calling them would crash while the error is being reported.
+		if (surface().window) {
+			blitzllvm::runtime::wnd::destroy_window(surface().window);
+		}
+		quit_window_system();
+	} else if (!g.headless) {
+		flush(); // What was asked for is drawn before it all goes away.
+		destroy_extra_surfaces(); // The threads of the other windows stop before the pictures that they show are freed with the images.
+		gpu_idle();
+		for (uint32_t i = 0; i < texture_table.size; i++) {
+			if (texture_table[i].used) {
+				free_texture(texture_table[i]);
+			}
+		}
+		for (uint32_t i = 0; i < image_table.size; i++) {
+			if (image_table[i].used) {
+				free_image(image_table[i]);
+			}
+		}
+		save_finish_all(); // The pictures that are still being written are written before the program ends.
+		async_shutdown(); // The pictures that were still loading went with the freed handles.
+		destroy_device_objects();
+		if (surface().window) {
+			blitzllvm::runtime::wnd::destroy_window(surface().window);
+		}
+		quit_window_system();
+	}
+	bb_free(g.ops);
+	forget_recorded();
+	reset_state(); // Keeps what belongs to the program.
+	blitzllvm::runtime::rhi::forget_backend_state();
+}
+
+// The window of the program as the system knows it (HWND on Windows, the window number on X11), 0 where there is none.
+int32_t bb_native_window(void) {
+	if (!surface().window) {
+		return 0;
+	}
+	SDL_PropertiesID properties = SDL_GetWindowProperties(surface().window);
+#if defined(_WIN32)
+	return static_cast<int32_t>(reinterpret_cast<intptr_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)));
+#else
+	return static_cast<int32_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+#endif
+}
+
+int32_t bb_graphics_width(void) {
+	return static_cast<int32_t>(g.width);
+}
+
+int32_t bb_graphics_height(void) {
+	return static_cast<int32_t>(g.height);
+}
+
+int32_t bb_front_buffer(void) {
+	return front_buffer;
+}
+
+int32_t bb_back_buffer(void) {
+	return back_buffer;
+}
+
+int32_t bb_set_buffer(int32_t buffer) {
+	if (buffer == 0) {
+		bb_handle_missing("SetBuffer", "buffer", buffer);
+	}
+	// 2D drawing and the pixel commands work on every texture buffer. Only RenderWorld needs a render target (flag 4096), it checks that itself.
+	int32_t previous = g.target;
+	if (active() && !resolve_target(buffer).image) {
+		fail("SetBuffer: the buffer does not exist.");
+	}
+	g.target = buffer; // What is drawn to it is only recorded for now, each operation knows its buffer.
+	g.draw2d.origin = {0, 0};
+	g.draw2d.view = {0, 0, -1, -1};
+	g.draw2d.cursor = {0, 0};
+	return previous;
+}
+
+void bb_app_title(const char* title, const char* close_prompt) {
+	snprintf(g.close_prompt.data(), sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
+	save_set_title(title); // Saved pictures say which program made them.
+	if (active()) {
+		char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
+		SDL_SetWindowTitle(surface().window, utf8);
+		bb_free(utf8);
+	}
+}
+
+// A program compiled with --profile (or -d) turns the timers of core/profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
+void bb_set_profile(int32_t profile) {
+	blitzllvm::runtime::profile_compiled = ((profile & 1) != 0);
+	blitzllvm::runtime::profile_enabled = blitzllvm::runtime::profile_compiled;
+	blitzllvm::runtime::profile_symbols = ((profile & 2) != 0);
+}
+
+// ProfileEnable on: Turns the timers of the runtime on or off. Off, they cost nothing, and neither the report of ProfileFPS nor the sampling of ProfileSample sees them.
+// Does nothing in a program that was not compiled with --profile.
+void bb_profile_enable(int32_t on) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_enabled = (on != 0);
+	}
+}
+
+// ProfileFPS on: Prints the frames per second and the timers once a second.
+void bb_profile_fps(int32_t on) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_report = (on != 0);
+	}
+}
+
+// ProfileSample file$: Samples where the program spends its time into the file. An empty name stops it.
+void bb_profile_sample(const char* file) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_start_sampler(file);
+	}
+}
+
+// ProfileSlow milliseconds: Lists every frame that takes longer than this. 0 stops it.
+void bb_profile_slow(float milliseconds) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_slow_ms = (milliseconds > 0.0f) ? static_cast<double>(milliseconds) : 0.0;
+	}
+}
+
+// ProfileOutput file$: Sends what the profiling says to a file instead of the standard error output. An empty name goes back to stderr.
+void bb_profile_output(const char* file) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_set_output(file);
+	}
+}
+
+// ProfileFlipCount, ProfileValue key$: what the last measured frame took, from one Flip to the next, by the name of the item, without any text to parse.
+int32_t bb_profile_flip_count(void) {
+	return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_number() : 0;
+}
+
+float bb_profile_value(const char* key) {
+	return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_value(bb_s(key)) : 0.0f;
+}
+
+// ProfileBegin key$ / ProfileEnd key$: Times a part of the program, which gets a key of its own next to the ones of the runtime.
+// The time that a key collects between two Flips is its number for that frame. A key that is started again after it ended adds up.
+void bb_profile_begin(const char* key) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_section_start(bb_s(key));
+	}
+}
+
+void bb_profile_end(const char* key) {
+	if (blitzllvm::runtime::profile_compiled) {
+		blitzllvm::runtime::profile_section_end(bb_s(key));
+	}
+}
+
+int32_t bb_profile_item_count(void) {
+	return blitzllvm::runtime::PROFILE_ITEMS + blitzllvm::runtime::profile_section_count();
+}
+
+const char* bb_profile_item_name(int32_t item) {
+	const char* name = blitzllvm::runtime::profile_item_name(item);
+	return bb_copy(name, strlen(name));
+}
+
+namespace blitzllvm::runtime::gfx::window {
+	// Everything the profiling counts only goes up (the reports take the difference to the last time), so that the report of a second, the list of the
+	// slow frames and the numbers of the last frame can all use the same counters.
+	struct profile_counters {
+		Uint64 time;
+		std::array<Uint64, blitzllvm::runtime::PROFILE_COUNT> ticks;
+		Uint64 wait;
+		Uint64 submit;
+		Uint64 present;
+		std::array<double, 5> pass;
+		double idle;
+		int32_t submits;
+		int32_t overlap;
+		std::array<uint32_t, blitzllvm::runtime::PROFILE_EVENTS> events;
+	};
+
+	static profile_counters profile_now() {
+		profile_counters now = {};
+		now.time = SDL_GetPerformanceCounter();
+		for (uint32_t i = 0; i < now.ticks.size(); i++) {
+			now.ticks[i] = blitzllvm::runtime::profile_ticks[i];
+		}
+		now.wait = profile_wait;
+		now.submit = profile_gpu_submit;
+		now.present = profile_gpu_present;
+		for (uint32_t i = 0; i < 5; i++) {
+			now.pass[i] = profile_gpu_pass[i];
+		}
+		now.idle = profile_gpu_idle;
+		now.submits = profile_submits;
+		now.overlap = profile_overlap;
+		for (uint32_t i = 0; i < now.events.size(); i++) {
+			now.events[i] = blitzllvm::runtime::profile_events[i].load(std::memory_order_relaxed);
+		}
+		return now;
 	}
 
-	// Takes down the window of Graphics and the device, also a device that was made without a window (ensure_device). The runtime
-	// itself uses it, also when the program ends, so it frees only what the device has to give back.
-	void bb_end_graphics(void) {
-		if (!g.created && !blitzllvm::runtime::rhi::has_device()) {
+	static double profile_ms(Uint64 ticks) {
+		return static_cast<double>(ticks) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
+	}
+
+	// The profiling of one Flip: the numbers of the frame that ends here, the list of slow frames and the report of a second.
+	static bool profile_was_enabled = false;
+
+	static void profile_flip() {
+		if (!blitzllvm::runtime::profile_enabled) {
+			profile_was_enabled = false;
 			return;
 		}
-		if (!g.headless && !blitzllvm::runtime::rhi::has_device()) {
-			// Graphics failed before there was a device (no Vulkan driver, or no GPU that does Vulkan 1.3): nothing was made on a GPU, and the
-			// Vulkan functions were not loaded, so only the window goes away. Calling them would crash while the error is being reported.
-			if (surface().window) {
-				blitzllvm::runtime::wnd::destroy_window(surface().window);
-			}
-			quit_window_system();
-		} else if (!g.headless) {
-			flush(); // What was asked for is drawn before it all goes away.
-			destroy_extra_surfaces(); // The threads of the other windows stop before the pictures that they show are freed with the images.
-			gpu_idle();
-			for (uint32_t i = 0; i < texture_table.size; i++) {
-				if (texture_table[i].used) {
-					free_texture(texture_table[i]);
-				}
-			}
-			for (uint32_t i = 0; i < image_table.size; i++) {
-				if (image_table[i].used) {
-					free_image(image_table[i]);
-				}
-			}
-			save_finish_all(); // The pictures that are still being written are written before the program ends.
-			async_shutdown(); // The pictures that were still loading went with the freed handles.
-			destroy_device_objects();
-			if (surface().window) {
-				blitzllvm::runtime::wnd::destroy_window(surface().window);
-			}
-			quit_window_system();
+		static profile_counters last_frame = {};
+		static bool have_frame = false;
+		static int32_t slow_follow = 0;
+		static profile_counters last_report = {};
+		static std::array<double, 64> section_report = {}; // The totals of the sections at the last report.
+		static Uint64 report_time = 0;
+		static int32_t report_frames = 0;
+		static bool report_was_on = false;
+		profile_counters now = profile_now();
+		if (!profile_was_enabled) {
+			// Profiling was off (ProfileEnable 0): the first frame after it has nothing to be measured against.
+			have_frame = false;
+			profile_was_enabled = true;
 		}
-		bb_free(g.ops);
-		forget_recorded();
-		reset_state(); // Keeps what belongs to the program.
-		blitzllvm::runtime::rhi::forget_backend_state();
-	}
-
-	// The window of the program as the system knows it (HWND on Windows, the window number on X11), 0 where there is none.
-	int32_t bb_native_window(void) {
-		if (!surface().window) {
-			return 0;
-		}
-		SDL_PropertiesID properties = SDL_GetWindowProperties(surface().window);
-#if defined(_WIN32)
-		return static_cast<int32_t>(reinterpret_cast<intptr_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)));
-#else
-		return static_cast<int32_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
-#endif
-	}
-
-	int32_t bb_graphics_width(void) {
-		return static_cast<int32_t>(g.width);
-	}
-
-	int32_t bb_graphics_height(void) {
-		return static_cast<int32_t>(g.height);
-	}
-
-	int32_t bb_front_buffer(void) {
-		return front_buffer;
-	}
-
-	int32_t bb_back_buffer(void) {
-		return back_buffer;
-	}
-
-	int32_t bb_set_buffer(int32_t buffer) {
-		if (buffer == 0) {
-			bb_handle_missing("SetBuffer", "buffer", buffer);
-		}
-		// 2D drawing and the pixel commands work on every texture buffer. Only RenderWorld needs a render target (flag 4096), it checks that itself.
-		int32_t previous = g.target;
-		if (active() && !resolve_target(buffer).image) {
-			fail("SetBuffer: the buffer does not exist.");
-		}
-		g.target = buffer; // What is drawn to it is only recorded for now, each operation knows its buffer.
-		g.draw2d.origin = {0, 0};
-		g.draw2d.view = {0, 0, -1, -1};
-		g.draw2d.cursor = {0, 0};
-		return previous;
-	}
-
-	void bb_app_title(const char* title, const char* close_prompt) {
-		snprintf(g.close_prompt.data(), sizeof(g.close_prompt), "%s", close_prompt ? close_prompt : "");
-		save_set_title(title); // Saved pictures say which program made them.
-		if (active()) {
-			char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
-			SDL_SetWindowTitle(surface().window, utf8);
-			bb_free(utf8);
-		}
-	}
-
-	// A program compiled with --profile (or -d) turns the timers of core/profile.hpp on, which ProfileFPS, ProfileSlow and ProfileSample then report.
-	extern "C" void bb_set_profile(int32_t profile) {
-		blitzllvm::runtime::profile_compiled = ((profile & 1) != 0);
-		blitzllvm::runtime::profile_enabled = blitzllvm::runtime::profile_compiled;
-		blitzllvm::runtime::profile_symbols = ((profile & 2) != 0);
-	}
-
-	// ProfileEnable on: Turns the timers of the runtime on or off. Off, they cost nothing, and neither the report of ProfileFPS nor the sampling of ProfileSample sees them.
-	// Does nothing in a program that was not compiled with --profile.
-	extern "C" void bb_profile_enable(int32_t on) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_enabled = (on != 0);
-		}
-	}
-
-	// ProfileFPS on: Prints the frames per second and the timers once a second.
-	extern "C" void bb_profile_fps(int32_t on) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_report = (on != 0);
-		}
-	}
-
-	// ProfileSample file$: Samples where the program spends its time into the file. An empty name stops it.
-	extern "C" void bb_profile_sample(const char* file) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_start_sampler(file);
-		}
-	}
-
-	// ProfileSlow milliseconds: Lists every frame that takes longer than this. 0 stops it.
-	extern "C" void bb_profile_slow(float milliseconds) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_slow_ms = (milliseconds > 0.0f) ? static_cast<double>(milliseconds) : 0.0;
-		}
-	}
-
-	// ProfileOutput file$: Sends what the profiling says to a file instead of the standard error output. An empty name goes back to stderr.
-	extern "C" void bb_profile_output(const char* file) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_set_output(file);
-		}
-	}
-
-	// ProfileFlipCount, ProfileValue key$: what the last measured frame took, from one Flip to the next, by the name of the item, without any text to parse.
-	extern "C" int32_t bb_profile_flip_count(void) {
-		return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_number() : 0;
-	}
-
-	extern "C" float bb_profile_value(const char* key) {
-		return blitzllvm::runtime::profile_compiled ? blitzllvm::runtime::profile_last_frame_value(bb_s(key)) : 0.0f;
-	}
-
-	// ProfileBegin key$ / ProfileEnd key$: Times a part of the program, which gets a key of its own next to the ones of the runtime.
-	// The time that a key collects between two Flips is its number for that frame. A key that is started again after it ended adds up.
-	extern "C" void bb_profile_begin(const char* key) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_section_start(bb_s(key));
-		}
-	}
-
-	extern "C" void bb_profile_end(const char* key) {
-		if (blitzllvm::runtime::profile_compiled) {
-			blitzllvm::runtime::profile_section_end(bb_s(key));
-		}
-	}
-
-	extern "C" int32_t bb_profile_item_count(void) {
-		return blitzllvm::runtime::PROFILE_ITEMS + blitzllvm::runtime::profile_section_count();
-	}
-
-	extern "C" const char* bb_profile_item_name(int32_t item) {
-		const char* name = blitzllvm::runtime::profile_item_name(item);
-		return bb_copy(name, strlen(name));
-	}
-
-	namespace blitzllvm::runtime::gfx::window {
-		// Everything the profiling counts only goes up (the reports take the difference to the last time), so that the report of a second, the list of the
-		// slow frames and the numbers of the last frame can all use the same counters.
-		struct profile_counters {
-			Uint64 time;
-			std::array<Uint64, blitzllvm::runtime::PROFILE_COUNT> ticks;
-			Uint64 wait;
-			Uint64 submit;
-			Uint64 present;
-			std::array<double, 5> pass;
-			double idle;
-			int32_t submits;
-			int32_t overlap;
-			std::array<uint32_t, blitzllvm::runtime::PROFILE_EVENTS> events;
-		};
-
-		static profile_counters profile_now() {
-			profile_counters now = {};
-			now.time = SDL_GetPerformanceCounter();
+		if (have_frame) {
+			std::array<double, blitzllvm::runtime::PROFILE_ITEMS> values;
+			uint32_t at = 0;
+			values[at++] = profile_ms(now.time - last_frame.time);
 			for (uint32_t i = 0; i < now.ticks.size(); i++) {
-				now.ticks[i] = blitzllvm::runtime::profile_ticks[i];
+				values[at++] = profile_ms(now.ticks[i] - last_frame.ticks[i]);
 			}
-			now.wait = profile_wait;
-			now.submit = profile_gpu_submit;
-			now.present = profile_gpu_present;
+			values[at++] = profile_ms(now.wait - last_frame.wait);
 			for (uint32_t i = 0; i < 5; i++) {
-				now.pass[i] = profile_gpu_pass[i];
+				values[at++] = (now.pass[i] - last_frame.pass[i]) * 1e-6;
 			}
-			now.idle = profile_gpu_idle;
-			now.submits = profile_submits;
-			now.overlap = profile_overlap;
+			values[at++] = profile_ms(now.submit - last_frame.submit);
+			values[at++] = profile_ms(now.present - last_frame.present);
+			values[at++] = (now.idle - last_frame.idle) * 1e-6;
 			for (uint32_t i = 0; i < now.events.size(); i++) {
-				now.events[i] = blitzllvm::runtime::profile_events[i].load(std::memory_order_relaxed);
+				values[at++] = static_cast<double>(now.events[i] - last_frame.events[i]);
 			}
-			return now;
-		}
-
-		static double profile_ms(Uint64 ticks) {
-			return static_cast<double>(ticks) * 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
-		}
-
-		// The profiling of one Flip: the numbers of the frame that ends here, the list of slow frames and the report of a second.
-		static bool profile_was_enabled = false;
-
-		static void profile_flip() {
-			if (!blitzllvm::runtime::profile_enabled) {
-				profile_was_enabled = false;
-				return;
-			}
-			static profile_counters last_frame = {};
-			static bool have_frame = false;
-			static int32_t slow_follow = 0;
-			static profile_counters last_report = {};
-			static std::array<double, 64> section_report = {}; // The totals of the sections at the last report.
-			static Uint64 report_time = 0;
-			static int32_t report_frames = 0;
-			static bool report_was_on = false;
-			profile_counters now = profile_now();
-			if (!profile_was_enabled) {
-				// Profiling was off (ProfileEnable 0): the first frame after it has nothing to be measured against.
-				have_frame = false;
-				profile_was_enabled = true;
-			}
-			if (have_frame) {
-				std::array<double, blitzllvm::runtime::PROFILE_ITEMS> values;
-				uint32_t at = 0;
-				values[at++] = profile_ms(now.time - last_frame.time);
+			blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values.data());
+			// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
+			if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
+				blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", (blitzllvm::runtime::profile_frame), values[0]);
 				for (uint32_t i = 0; i < now.ticks.size(); i++) {
-					values[at++] = profile_ms(now.ticks[i] - last_frame.ticks[i]);
-				}
-				values[at++] = profile_ms(now.wait - last_frame.wait);
-				for (uint32_t i = 0; i < 5; i++) {
-					values[at++] = (now.pass[i] - last_frame.pass[i]) * 1e-6;
-				}
-				values[at++] = profile_ms(now.submit - last_frame.submit);
-				values[at++] = profile_ms(now.present - last_frame.present);
-				values[at++] = (now.idle - last_frame.idle) * 1e-6;
-				for (uint32_t i = 0; i < now.events.size(); i++) {
-					values[at++] = static_cast<double>(now.events[i] - last_frame.events[i]);
-				}
-				blitzllvm::runtime::profile_set_last_frame(blitzllvm::runtime::profile_frame, values.data());
-				// A frame that takes longer than ProfileSlow lists where its time went. The Flip of the frame before is part of the frame.
-				if (blitzllvm::runtime::profile_slow_ms > 0.0 && values[0] >= blitzllvm::runtime::profile_slow_ms) {
-					blitzllvm::runtime::profile_print("slow frame %u: %.1f ms:", (blitzllvm::runtime::profile_frame), values[0]);
-					for (uint32_t i = 0; i < now.ticks.size(); i++) {
-						if (values[1 + i] >= 0.5) {
-							const char* name = blitzllvm::runtime::profile_names[i];
-							while (*name == ' ') {
-								name++;
-							}
-							blitzllvm::runtime::profile_print(" %s %.1f,", name, values[1 + i]);
+					if (values[1 + i] >= 0.5) {
+						const char* name = blitzllvm::runtime::profile_names[i];
+						while (*name == ' ') {
+							name++;
 						}
+						blitzllvm::runtime::profile_print(" %s %.1f,", name, values[1 + i]);
 					}
-					blitzllvm::runtime::profile_print(" waiting for the GPU %.1f", values[1 + blitzllvm::runtime::PROFILE_COUNT]);
-					const double* events = values.data() + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
-					for (uint32_t i = 0; i < blitzllvm::runtime::profile_event_names.size(); i++) {
-						if (events[i] > 0.0) {
-							blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], static_cast<int32_t>(events[i]));
-						}
-					}
-					for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
-						if (blitzllvm::runtime::profile_section_last(i) >= 0.5) {
-							blitzllvm::runtime::profile_print(", %s %.1f", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_last(i));
-						}
-					}
-					blitzllvm::runtime::profile_print("\n");
-					slow_follow = 4;
 				}
-				// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
-				if (slow_follow > 0) {
-					const double* gpu = values.data() + 2 + blitzllvm::runtime::PROFILE_COUNT;
-					blitzllvm::runtime::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
-					slow_follow--;
+				blitzllvm::runtime::profile_print(" waiting for the GPU %.1f", values[1 + blitzllvm::runtime::PROFILE_COUNT]);
+				const double* events = values.data() + blitzllvm::runtime::PROFILE_ITEMS - blitzllvm::runtime::PROFILE_EVENTS;
+				for (uint32_t i = 0; i < blitzllvm::runtime::profile_event_names.size(); i++) {
+					if (events[i] > 0.0) {
+						blitzllvm::runtime::profile_print(", %s %d", blitzllvm::runtime::profile_event_names[i], static_cast<int32_t>(events[i]));
+					}
 				}
+				for (int32_t i = 0; i < blitzllvm::runtime::profile_section_count(); i++) {
+					if (blitzllvm::runtime::profile_section_last(i) >= 0.5) {
+						blitzllvm::runtime::profile_print(", %s %.1f", blitzllvm::runtime::profile_section_key(i), blitzllvm::runtime::profile_section_last(i));
+					}
+				}
+				blitzllvm::runtime::profile_print("\n");
+				slow_follow = 4;
 			}
-			last_frame = now;
-			have_frame = true;
+			// The GPU times come back a frame or two late, so the slow frame and the three after it each list what the GPU finished since the Flip before.
+			if (slow_follow > 0) {
+				const double* gpu = values.data() + 2 + blitzllvm::runtime::PROFILE_COUNT;
+				blitzllvm::runtime::profile_print("  gpu finished since the Flip before: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms, vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, idle between command buffers %.1f ms\n", gpu[0], gpu[1], gpu[2], gpu[3], gpu[4], gpu[5], gpu[6], gpu[7]);
+				slow_follow--;
+			}
+		}
+		last_frame = now;
+		have_frame = true;
 
-			// ProfileFPS: the frames per second and the timers, for the last second.
-			bool report = blitzllvm::runtime::profile_report;
-			if (report && !report_was_on) {
-				std::array<char, 512> cpu;
-				bb_cpu_describe(cpu.data(), sizeof(cpu));
-				blitzllvm::runtime::profile_print("cpu: %s\n", cpu.data());
-				report_frames = 0;
-				report_time = SDL_GetTicks();
-				last_report = now;
+		// ProfileFPS: the frames per second and the timers, for the last second.
+		bool report = blitzllvm::runtime::profile_report;
+		if (report && !report_was_on) {
+			std::array<char, 512> cpu;
+			bb_cpu_describe(cpu.data(), sizeof(cpu));
+			blitzllvm::runtime::profile_print("cpu: %s\n", cpu.data());
+			report_frames = 0;
+			report_time = SDL_GetTicks();
+			last_report = now;
+			for (uint32_t i = 0; i < static_cast<uint32_t>(blitzllvm::runtime::profile_section_count()); i++) {
+				section_report[i] = blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i));
+			}
+		}
+		report_was_on = report;
+		if (report) {
+			report_frames++;
+			Uint64 ticks = SDL_GetTicks();
+			if (ticks - report_time >= 1000) {
+				blitzllvm::runtime::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
+				blitzllvm::runtime::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
+				blitzllvm::runtime::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
+				for (uint32_t i = 0; i < now.ticks.size(); i++) {
+					blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
+				}
 				for (uint32_t i = 0; i < static_cast<uint32_t>(blitzllvm::runtime::profile_section_count()); i++) {
+					blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(static_cast<int32_t>(i)), blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i)) - section_report[i]);
 					section_report[i] = blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i));
 				}
-			}
-			report_was_on = report;
-			if (report) {
-				report_frames++;
-				Uint64 ticks = SDL_GetTicks();
-				if (ticks - report_time >= 1000) {
-					blitzllvm::runtime::profile_print("fps: %d, submits: %d, waiting: %.1f ms\n", report_frames, now.submits - last_report.submits, profile_ms(now.wait - last_report.wait));
-					blitzllvm::runtime::profile_print("  gpu thread: vkQueueSubmit %.1f ms, vkQueuePresentKHR %.1f ms, frames that had to be waited for %d\n", profile_ms(now.submit - last_report.submit), profile_ms(now.present - last_report.present), now.overlap - last_report.overlap);
-					blitzllvm::runtime::profile_print("  gpu passes: scene %.1f ms, 2d %.1f ms, copy %.1f ms, present %.1f ms, frame %.1f ms\n", (now.pass[0] - last_report.pass[0]) * 1e-6, (now.pass[1] - last_report.pass[1]) * 1e-6, (now.pass[2] - last_report.pass[2]) * 1e-6, (now.pass[3] - last_report.pass[3]) * 1e-6, (now.pass[4] - last_report.pass[4]) * 1e-6);
-					for (uint32_t i = 0; i < now.ticks.size(); i++) {
-						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_names[i], profile_ms(now.ticks[i] - last_report.ticks[i]));
-					}
-					for (uint32_t i = 0; i < static_cast<uint32_t>(blitzllvm::runtime::profile_section_count()); i++) {
-						blitzllvm::runtime::profile_print("  %s: %.1f ms\n", blitzllvm::runtime::profile_section_key(static_cast<int32_t>(i)), blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i)) - section_report[i]);
-						section_report[i] = blitzllvm::runtime::profile_section_total(static_cast<int32_t>(i));
-					}
-					report_frames = 0;
-					report_time = ticks;
-					last_report = now;
-				}
+				report_frames = 0;
+				report_time = ticks;
+				last_report = now;
 			}
 		}
-	} // namespace blitzllvm::runtime::gfx::window
+	}
+} // namespace blitzllvm::runtime::gfx::window
 
-	using namespace blitzllvm::runtime::gfx::window;
+using namespace blitzllvm::runtime::gfx::window;
 
-	// SetGraphicsRefreshRate: the most frames per second that Flip 1 and Flip 2 show. 0 is no limit. Flip 1 waits for the limit. Flip 2 never
-	// makes the program wait: a frame that is flipped before the next one may be shown is drawn and sent to the GPU but not presented (the
-	// program renders as fast as it can, and the display gets the newest frame at most as often as the limit). The deadlines are absolute,
-	// one period after each other, so a late frame is not made up for by a sleep that drifts, and the sleep of Flip 1 is SDL_DelayPrecise,
-	// not a 1 ms poll.
-	static std::atomic<float> refresh_limit{0.0f};
-	static uint64_t limit_deadline_ns = 0; // The time the next frame of Flip 2 may be shown; 0 starts over.
+// SetGraphicsRefreshRate: the most frames per second that Flip 1 and Flip 2 show. 0 is no limit. Flip 1 waits for the limit. Flip 2 never
+// makes the program wait: a frame that is flipped before the next one may be shown is drawn and sent to the GPU but not presented (the
+// program renders as fast as it can, and the display gets the newest frame at most as often as the limit). The deadlines are absolute,
+// one period after each other, so a late frame is not made up for by a sleep that drifts, and the sleep of Flip 1 is SDL_DelayPrecise,
+// not a 1 ms poll.
+static std::atomic<float> refresh_limit{0.0f};
+static uint64_t limit_deadline_ns = 0; // The time the next frame of Flip 2 may be shown; 0 starts over.
 
-	static bool flip2_may_present() {
-		float rate = refresh_limit.load();
-		if (!(rate > 0.0f)) {
-			limit_deadline_ns = 0; // Starts over when the limit is turned on again.
-			return true;
-		}
-		uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
-		uint64_t now = SDL_GetTicksNS();
-		if (now < limit_deadline_ns) {
-			return false;
-		}
-		if ((limit_deadline_ns == 0) || (now - limit_deadline_ns > period * 4)) {
-			limit_deadline_ns = now + period; // Far behind (a pause, a load): do not rush to catch up.
-		} else {
-			limit_deadline_ns += period;
-		}
+static bool flip2_may_present() {
+	float rate = refresh_limit.load();
+	if (!(rate > 0.0f)) {
+		limit_deadline_ns = 0; // Starts over when the limit is turned on again.
 		return true;
 	}
-
-	// Flip 1 waits for the display in the present. A limit kept by the clock after that would beat against the refresh (a limit of 60 on a
-	// 60 Hz display lost frames: the clock wakes a hair before the display does, the sleep runs into the next refresh and a frame is
-	// missed). So with Flip 1 the wait is before the present, and wakes a little early so that the present is in time for the refresh it is
-	// aimed at. The deadlines are absolute, one period of the limit after the one before: counted from when the last Flip returned, the early
-	// wake was lost on every frame on a display that takes a frame at once (a display that varies its refresh rate), which kept 60 at 64 fps and
-	// 120 at 135 fps (Areldir, Irkela).
-	static uint64_t limit_flip_deadline_ns = 0; // The deadline of the last Flip 1; 0 starts over.
-
-	static void wait_for_refresh_limit_before_present() {
-		float rate = refresh_limit.load();
-		if (!(rate > 0.0f)) {
-			limit_flip_deadline_ns = 0;
-			return;
-		}
-		uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
-		uint64_t margin = (period / 4) < 1000000ull ? (period / 4) : 1000000ull;
-		uint64_t now = SDL_GetTicksNS();
-		if (limit_flip_deadline_ns == 0) {
-			limit_flip_deadline_ns = now; // The first frame goes out at once.
-		}
-		limit_flip_deadline_ns += period;
-		if (now > limit_flip_deadline_ns + period * 4) {
-			limit_flip_deadline_ns = now; // Far behind (a pause, a load): do not rush to catch up.
-		}
-		uint64_t wake = limit_flip_deadline_ns - margin;
-		if (now < wake) {
-			SDL_DelayPrecise(wake - now);
-		}
+	uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
+	uint64_t now = SDL_GetTicksNS();
+	if (now < limit_deadline_ns) {
+		return false;
 	}
+	if ((limit_deadline_ns == 0) || (now - limit_deadline_ns > period * 4)) {
+		limit_deadline_ns = now + period; // Far behind (a pause, a load): do not rush to catch up.
+	} else {
+		limit_deadline_ns += period;
+	}
+	return true;
+}
 
-	void bb_set_graphics_refresh_rate(float rate) {
-		if (!(rate >= 0.0f) || (rate > 100000.0f)) {
-			bb_runtime_error("SetGraphicsRefreshRate: the rate has to be 0 (no limit) or up to 100000.");
-		}
-		refresh_limit.store(rate);
-		limit_deadline_ns = 0;
+// Flip 1 waits for the display in the present. A limit kept by the clock after that would beat against the refresh (a limit of 60 on a
+// 60 Hz display lost frames: the clock wakes a hair before the display does, the sleep runs into the next refresh and a frame is
+// missed). So with Flip 1 the wait is before the present, and wakes a little early so that the present is in time for the refresh it is
+// aimed at. The deadlines are absolute, one period of the limit after the one before: counted from when the last Flip returned, the early
+// wake was lost on every frame on a display that takes a frame at once (a display that varies its refresh rate), which kept 60 at 64 fps and
+// 120 at 135 fps (Areldir, Irkela).
+static uint64_t limit_flip_deadline_ns = 0; // The deadline of the last Flip 1; 0 starts over.
+
+static void wait_for_refresh_limit_before_present() {
+	float rate = refresh_limit.load();
+	if (!(rate > 0.0f)) {
 		limit_flip_deadline_ns = 0;
+		return;
 	}
-
-	float bb_get_graphics_refresh_rate(void) {
-		return refresh_limit.load();
+	uint64_t period = static_cast<uint64_t>(1000000000.0 / static_cast<double>(rate));
+	uint64_t margin = (period / 4) < 1000000ull ? (period / 4) : 1000000ull;
+	uint64_t now = SDL_GetTicksNS();
+	if (limit_flip_deadline_ns == 0) {
+		limit_flip_deadline_ns = now; // The first frame goes out at once.
 	}
+	limit_flip_deadline_ns += period;
+	if (now > limit_flip_deadline_ns + period * 4) {
+		limit_flip_deadline_ns = now; // Far behind (a pause, a load): do not rush to catch up.
+	}
+	uint64_t wake = limit_flip_deadline_ns - margin;
+	if (now < wake) {
+		SDL_DelayPrecise(wake - now);
+	}
+}
 
-	// Flip [vwait]: show what was drawn to the back buffer. 0 shows at once, 1 syncs with the display, 2 syncs only the picture.
-	static void flip_once(int32_t vwait, bool show) {
-		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_FLIP);
-		if (blitzllvm::runtime::profile_enabled) {
-			blitzllvm::runtime::profile_frame = blitzllvm::runtime::profile_frame + 1;
-		}
-		flip_serial++;
-		bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
-		bb_sound_update(); // Sounds of entities follow them in programs that never call RenderWorld.
-		if (!active()) {
-			return;
-		}
-		recovery_flip_begin(); // Where a device that was lost is made good again.
-		async_pump();
-		profile_flip();
-		pump();
+void bb_set_graphics_refresh_rate(float rate) {
+	if (!(rate >= 0.0f) || (rate > 100000.0f)) {
+		bb_runtime_error("SetGraphicsRefreshRate: the rate has to be 0 (no limit) or up to 100000.");
+	}
+	refresh_limit.store(rate);
+	limit_deadline_ns = 0;
+	limit_flip_deadline_ns = 0;
+}
 
-		int32_t vsync = (vwait == 0) ? 0 : ((vwait == 2) ? 2 : 1);
-		if (vsync != surface().vsync) {
-			surface().vsync = vsync;
-			surface().resized = true;
-		}
-		poll_resized(); // To know whether the last present wants a new swapchain.
-		ensure_swapchain();
-		if (surface().chain.handle == 0) {
-			flush();
-			return; // Minimized
-		}
-		if (!show) {
-			// Flip 2 between two frames that the limit lets through: what was drawn is sent, the picture is not shown.
-			flush();
-			recovery_flip_end();
-			textures_stream_frame();
-			return;
-		}
-		// What was asked for and the present are sent together.
-		prepare_palette();
-		begin_commands();
-		record_operations();
-		g.front_touched = false;
-		present_front(true);
+float bb_get_graphics_refresh_rate(void) {
+	return refresh_limit.load();
+}
+
+// Flip [vwait]: show what was drawn to the back buffer. 0 shows at once, 1 syncs with the display, 2 syncs only the picture.
+static void flip_once(int32_t vwait, bool show) {
+	blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_FLIP);
+	if (blitzllvm::runtime::profile_enabled) {
+		blitzllvm::runtime::profile_frame = blitzllvm::runtime::profile_frame + 1;
+	}
+	flip_serial++;
+	bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
+	bb_sound_update(); // Sounds of entities follow them in programs that never call RenderWorld.
+	if (!active()) {
+		return;
+	}
+	recovery_flip_begin(); // Where a device that was lost is made good again.
+	async_pump();
+	profile_flip();
+	pump();
+
+	int32_t vsync = (vwait == 0) ? 0 : ((vwait == 2) ? 2 : 1);
+	if (vsync != surface().vsync) {
+		surface().vsync = vsync;
+		surface().resized = true;
+	}
+	poll_resized(); // To know whether the last present wants a new swapchain.
+	ensure_swapchain();
+	if (surface().chain.handle == 0) {
+		flush();
+		return; // Minimized
+	}
+	if (!show) {
+		// Flip 2 between two frames that the limit lets through: what was drawn is sent, the picture is not shown.
+		flush();
 		recovery_flip_end();
 		textures_stream_frame();
+		return;
 	}
+	// What was asked for and the present are sent together.
+	prepare_palette();
+	begin_commands();
+	record_operations();
+	g.front_touched = false;
+	present_front(true);
+	recovery_flip_end();
+	textures_stream_frame();
+}
 
-	void bb_flip(int32_t vwait) {
-		if (vwait == 0) {
-			limit_flip_deadline_ns = 0;
-			flip_once(vwait, true); // Flip 0 is not held by the limit.
-			return;
-		}
-		if (vwait == 2) {
-			limit_flip_deadline_ns = 0;
-			flip_once(vwait, flip2_may_present());
-			return;
-		}
-		limit_deadline_ns = 0;
-		wait_for_refresh_limit_before_present();
-		flip_once(vwait, true);
+void bb_flip(int32_t vwait) {
+	if (vwait == 0) {
+		limit_flip_deadline_ns = 0;
+		flip_once(vwait, true); // Flip 0 is not held by the limit.
+		return;
 	}
+	if (vwait == 2) {
+		limit_flip_deadline_ns = 0;
+		flip_once(vwait, flip2_may_present());
+		return;
+	}
+	limit_deadline_ns = 0;
+	wait_for_refresh_limit_before_present();
+	flip_once(vwait, true);
+}
 
-	////////////////////////////////////////////////////////////////////////////////
-	// Information about the graphics
-	////////////////////////////////////////////////////////////////////////////////
-	int32_t bb_graphics_depth(void) {
-		return g.buffer_depth;
-	}
+////////////////////////////////////////////////////////////////////////////////
+// Information about the graphics
+////////////////////////////////////////////////////////////////////////////////
+int32_t bb_graphics_depth(void) {
+	return g.buffer_depth;
+}
 
-	int32_t bb_windowed_3d(void) {
-		return 1;
-	}
+int32_t bb_windowed_3d(void) {
+	return 1;
+}
 
-	// Video memory in bytes, as much as the GPU says it has. AvailVidMem is what is left of the budget of this program. The 64-bit variants are not cut off at 2 GB.
-	static uint64_t total_vid_mem() {
-		if (!active()) {
-			return 0;
-		}
-		return blitzllvm::runtime::rhi::total_video_memory();
+// Video memory in bytes, as much as the GPU says it has. AvailVidMem is what is left of the budget of this program. The 64-bit variants are not cut off at 2 GB.
+static uint64_t total_vid_mem() {
+	if (!active()) {
+		return 0;
 	}
+	return blitzllvm::runtime::rhi::total_video_memory();
+}
 
-	static uint64_t avail_vid_mem() {
-		if (!active()) {
-			return 0;
-		}
-		uint64_t used;
-		uint64_t total;
-		blitzllvm::runtime::rhi::memory_budget(used, total);
-		return total > used ? total - used : 0;
+static uint64_t avail_vid_mem() {
+	if (!active()) {
+		return 0;
 	}
+	uint64_t used;
+	uint64_t total;
+	blitzllvm::runtime::rhi::memory_budget(used, total);
+	return total > used ? total - used : 0;
+}
 
-	uint64_t bb_total_vid_mem64(void) {
-		return total_vid_mem();
-	}
+uint64_t bb_total_vid_mem64(void) {
+	return total_vid_mem();
+}
 
-	uint64_t bb_avail_vid_mem64(void) {
-		return avail_vid_mem();
-	}
+uint64_t bb_avail_vid_mem64(void) {
+	return avail_vid_mem();
+}
 
-	// The Int versions give the 64-bit answer, cut off at what an Int can hold.
-	int32_t bb_total_vid_mem(void) {
-		uint64_t total = bb_total_vid_mem64();
-		return total > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(total);
-	}
+// The Int versions give the 64-bit answer, cut off at what an Int can hold.
+int32_t bb_total_vid_mem(void) {
+	uint64_t total = bb_total_vid_mem64();
+	return total > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(total);
+}
 
-	int32_t bb_avail_vid_mem(void) {
-		uint64_t left = bb_avail_vid_mem64();
-		return left > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(left);
-	}
+int32_t bb_avail_vid_mem(void) {
+	uint64_t left = bb_avail_vid_mem64();
+	return left > 0x7FFFFFFFull ? 0x7FFFFFFF : static_cast<int32_t>(left);
+}
 
-	int32_t bb_tris_rendered(void) {
-		return static_cast<int32_t>(g.triangles_drawn);
-	}
+int32_t bb_tris_rendered(void) {
+	return static_cast<int32_t>(g.triangles_drawn);
+}
 
-	int32_t bb_active_textures(void) {
-		int32_t count = 0;
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			count += (texture_table[i].used && !texture_table[i].alias) ? 1 : 0;
-		}
-		return count;
+int32_t bb_active_textures(void) {
+	int32_t count = 0;
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		count += (texture_table[i].used && !texture_table[i].alias) ? 1 : 0;
 	}
+	return count;
 }

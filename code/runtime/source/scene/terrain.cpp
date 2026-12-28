@@ -130,107 +130,104 @@ void blitzllvm::runtime::update_terrain(entity& e) {
 	s->changed();
 }
 
-extern "C" {
-
-	int32_t bb_create_terrain(int32_t size, int32_t parent) {
-		if ((size < 2) || (size > 4096)) {
-			bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
-		}
-		int32_t mesh = new_mesh(parent, entity_type::TERRAIN);
-		entity* e = get_entity(mesh);
-		e->look.terrain = new terrain_data();
-		e->look.terrain->size = size;
-		e->look.terrain->heights = static_cast<float*>(bb_calloc(static_cast<size_t>(size + 1) * static_cast<size_t>(size + 1), sizeof(float)));
-		new_surface(mesh);
-		return mesh;
+int32_t bb_create_terrain(int32_t size, int32_t parent) {
+	if ((size < 2) || (size > 4096)) {
+		bb_runtime_error("CreateTerrain: the size has to be between 2 and 4096.");
 	}
+	int32_t mesh = new_mesh(parent, entity_type::TERRAIN);
+	entity* e = get_entity(mesh);
+	e->look.terrain = new terrain_data();
+	e->look.terrain->size = size;
+	e->look.terrain->heights = static_cast<float*>(bb_calloc(static_cast<size_t>(size + 1) * static_cast<size_t>(size + 1), sizeof(float)));
+	new_surface(mesh);
+	return mesh;
+}
 
-	void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime) {
-		(void)realtime; // The terrain is always updated when it is drawn next.
-		entity* e = need_terrain(handle, "ModifyTerrain");
-		int32_t n = e->look.terrain->size;
-		if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
-			return;
-		}
-		e->look.terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
-		e->look.terrain->dirty = true;
+void bb_modify_terrain(int32_t handle, int32_t x, int32_t z, float height, int32_t realtime) {
+	(void)realtime; // The terrain is always updated when it is drawn next.
+	entity* e = need_terrain(handle, "ModifyTerrain");
+	int32_t n = e->look.terrain->size;
+	if ((x < 0) || (z < 0) || (x > n) || (z > n)) {
+		return;
 	}
+	e->look.terrain->heights[z * (n + 1) + x] = height < 0 ? 0 : (height > 1 ? 1 : height);
+	e->look.terrain->dirty = true;
+}
 
-	float bb_terrain_height(int32_t handle, int32_t x, int32_t z) {
-		entity* e = need_terrain(handle, "TerrainHeight");
-		int32_t n = e->look.terrain->size;
-		x = x < 0 ? 0 : (x > n ? n : x);
-		z = z < 0 ? 0 : (z > n ? n : z);
-		return e->look.terrain->heights[z * (n + 1) + x];
+float bb_terrain_height(int32_t handle, int32_t x, int32_t z) {
+	entity* e = need_terrain(handle, "TerrainHeight");
+	int32_t n = e->look.terrain->size;
+	x = x < 0 ? 0 : (x > n ? n : x);
+	z = z < 0 ? 0 : (z > n ? n : z);
+	return e->look.terrain->heights[z * (n + 1) + x];
+}
+
+int32_t bb_terrain_size(int32_t handle) {
+	return need_terrain(handle, "TerrainSize")->look.terrain->size;
+}
+
+void bb_terrain_shading(int32_t handle, int32_t smooth) {
+	entity* e = need_terrain(handle, "TerrainShading");
+	e->look.terrain->smooth = smooth != 0;
+	e->look.terrain->dirty = true;
+}
+
+// Terrains are always drawn in full detail, this is accepted for programs that set it.
+void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph) {
+	(void)detail;
+	(void)morph;
+	need_terrain(handle, "TerrainDetail");
+}
+
+float bb_terrain_x(int32_t handle, float x, float y, float z) {
+	float32_vector3_t p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainX");
+	return p[0];
+}
+
+float bb_terrain_y(int32_t handle, float x, float y, float z) {
+	float32_vector3_t p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainY");
+	return p[1];
+}
+
+float bb_terrain_z(int32_t handle, float x, float y, float z) {
+	float32_vector3_t p;
+	terrain_point(handle, x, y, z, p.data(), "TerrainZ");
+	return p[2];
+}
+
+// A terrain from a picture: how high each point is, is how bright its brightest color is.
+int32_t bb_load_terrain(const char* file, int32_t parent) {
+	if (parent) {
+		need(parent, "LoadTerrain");
 	}
-
-	int32_t bb_terrain_size(int32_t handle) {
-		return need_terrain(handle, "TerrainSize")->look.terrain->size;
+	int32_t width = 0;
+	int32_t height = 0;
+	uint8_t* pixels = bb_file_pixels(file, &width, &height);
+	if (!pixels) {
+		bb_runtime_error("Unable to load heightmap image");
 	}
-
-	void bb_terrain_shading(int32_t handle, int32_t smooth) {
-		entity* e = need_terrain(handle, "TerrainShading");
-		e->look.terrain->smooth = smooth != 0;
-		e->look.terrain->dirty = true;
+	int32_t shift = 0;
+	while ((1 << shift) < width) {
+		shift++;
 	}
-
-	// Terrains are always drawn in full detail, this is accepted for programs that set it.
-	void bb_terrain_detail(int32_t handle, int32_t detail, int32_t morph) {
-		(void)detail;
-		(void)morph;
-		need_terrain(handle, "TerrainDetail");
-	}
-
-	float bb_terrain_x(int32_t handle, float x, float y, float z) {
-		float32_vector3_t p;
-		terrain_point(handle, x, y, z, p.data(), "TerrainX");
-		return p[0];
-	}
-
-	float bb_terrain_y(int32_t handle, float x, float y, float z) {
-		float32_vector3_t p;
-		terrain_point(handle, x, y, z, p.data(), "TerrainY");
-		return p[1];
-	}
-
-	float bb_terrain_z(int32_t handle, float x, float y, float z) {
-		float32_vector3_t p;
-		terrain_point(handle, x, y, z, p.data(), "TerrainZ");
-		return p[2];
-	}
-
-	// A terrain from a picture: how high each point is, is how bright its brightest color is.
-	int32_t bb_load_terrain(const char* file, int32_t parent) {
-		if (parent) {
-			need(parent, "LoadTerrain");
-		}
-		int32_t width = 0;
-		int32_t height = 0;
-		uint8_t* pixels = bb_file_pixels(file, &width, &height);
-		if (!pixels) {
-			bb_runtime_error("Unable to load heightmap image");
-		}
-		int32_t shift = 0;
-		while ((1 << shift) < width) {
-			shift++;
-		}
-		if (width != height) {
-			bb_free(pixels);
-			bb_runtime_error("Terrain must be square");
-		}
-		if ((1 << shift) != width) {
-			bb_free(pixels);
-			bb_runtime_error("Illegal terrain size");
-		}
-		int32_t terrain = bb_create_terrain(width, parent);
-		for (int32_t y = 0; y < height; y++) {
-			for (int32_t x = 0; x < width; x++) {
-				const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
-				uint8_t m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
-				bb_modify_terrain(terrain, x, height - 1 - y, static_cast<float>(m) / 255.0f, 0);
-			}
-		}
+	if (width != height) {
 		bb_free(pixels);
-		return terrain;
+		bb_runtime_error("Terrain must be square");
 	}
+	if ((1 << shift) != width) {
+		bb_free(pixels);
+		bb_runtime_error("Illegal terrain size");
+	}
+	int32_t terrain = bb_create_terrain(width, parent);
+	for (int32_t y = 0; y < height; y++) {
+		for (int32_t x = 0; x < width; x++) {
+			const uint8_t* p = pixels + (static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)) * 4;
+			uint8_t m = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
+			bb_modify_terrain(terrain, x, height - 1 - y, static_cast<float>(m) / 255.0f, 0);
+		}
+	}
+	bb_free(pixels);
+	return terrain;
 }

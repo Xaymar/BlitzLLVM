@@ -43,4 +43,4 @@ namespace blitzllvm::runtime::shader_cache {
 } // namespace blitzllvm::runtime::shader_cache
 
 // For the runtime, which is C: shader_cache::set_folder (folder UTF-8, NULL or empty: off).
-extern "C" void bb_shader_cache_use_folder(const char* folder);
+void bb_shader_cache_use_folder(const char* folder);

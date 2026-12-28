@@ -175,10 +175,10 @@ namespace blitzllvm::runtime::gfx {
 } // namespace blitzllvm::runtime::gfx
 
 // Opus sounds are loaded by SDL_mixer (audio/sound.cpp), whose libopusfile is next to the program like the codecs of SDL_image and has to be opened by its path first.
-extern "C" void bb_open_audio_codecs(void) {
+void bb_open_audio_codecs(void) {
 	blitzllvm::runtime::gfx::open_codec_libraries();
 }
 
-extern "C" void bb_report_missing_audio_codec(const char* file) {
+void bb_report_missing_audio_codec(const char* file) {
 	blitzllvm::runtime::gfx::report_missing_codec(file);
 }

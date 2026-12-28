@@ -286,56 +286,54 @@ namespace blitzllvm::runtime::collision {
 
 using namespace blitzllvm::runtime::collision;
 
-extern "C" {
-	// Do the polygons of the two meshes touch?
-	int32_t bb_meshes_intersect(int32_t first, int32_t second) {
-		entity* a = need(first, "MeshesIntersect");
-		entity* b = need(second, "MeshesIntersect");
-		float32_matrix4x4_t ma = world_matrix(first);
-		float32_matrix4x4_t mb = world_matrix(second);
-		box3 wa = world_bounds(*a, ma);
-		box3 wb = world_bounds(*b, mb);
-		if (!wa.overlaps(wb)) {
-			return 0;
-		}
-		box3 overlap;
-		overlap.add({fmaxf(wa.lo.x, wb.lo.x), fmaxf(wa.lo.y, wb.lo.y), fmaxf(wa.lo.z, wb.lo.z)});
-		overlap.add({fminf(wa.hi.x, wb.hi.x), fminf(wa.hi.y, wb.hi.y), fminf(wa.hi.z, wb.hi.z)});
-
-		// Triangles of the second mesh that are in the overlap, tested against the edges of the first mesh's, and back.
-		buffer<triangle> from_b;
-		each_triangle(second, *b, overlap, [&](triangle const & t) {
-			from_b.push(t);
-		});
-		bool hit = false;
-		each_triangle(first, *a, overlap, [&](triangle const & t) {
-			if (hit) {
-				return;
-			}
-			std::array<std::array<float32_vector3_t, 2>, 3> edges = {
-				{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}
-			};
-			for (uint32_t i = 0; i < from_b.size && !hit; i++) {
-				triangle const & u = from_b[i];
-				float time;
-				for (auto& edge : edges) {
-					if (ray_triangle(edge[0], edge[1] - edge[0], u.a, u.b, u.c, time)) {
-						hit = true;
-						return;
-					}
-				}
-				std::array<std::array<float32_vector3_t, 2>, 3> other_edges = {
-					{{u.a, u.b}, {u.b, u.c}, {u.c, u.a}}
-				};
-				for (auto& edge : other_edges) {
-					if (ray_triangle(edge[0], edge[1] - edge[0], t.a, t.b, t.c, time)) {
-						hit = true;
-						return;
-					}
-				}
-			}
-		});
-		from_b.release();
-		return hit ? 1 : 0;
+// Do the polygons of the two meshes touch?
+int32_t bb_meshes_intersect(int32_t first, int32_t second) {
+	entity* a = need(first, "MeshesIntersect");
+	entity* b = need(second, "MeshesIntersect");
+	float32_matrix4x4_t ma = world_matrix(first);
+	float32_matrix4x4_t mb = world_matrix(second);
+	box3 wa = world_bounds(*a, ma);
+	box3 wb = world_bounds(*b, mb);
+	if (!wa.overlaps(wb)) {
+		return 0;
 	}
+	box3 overlap;
+	overlap.add({fmaxf(wa.lo.x, wb.lo.x), fmaxf(wa.lo.y, wb.lo.y), fmaxf(wa.lo.z, wb.lo.z)});
+	overlap.add({fminf(wa.hi.x, wb.hi.x), fminf(wa.hi.y, wb.hi.y), fminf(wa.hi.z, wb.hi.z)});
+
+	// Triangles of the second mesh that are in the overlap, tested against the edges of the first mesh's, and back.
+	buffer<triangle> from_b;
+	each_triangle(second, *b, overlap, [&](triangle const & t) {
+		from_b.push(t);
+	});
+	bool hit = false;
+	each_triangle(first, *a, overlap, [&](triangle const & t) {
+		if (hit) {
+			return;
+		}
+		std::array<std::array<float32_vector3_t, 2>, 3> edges = {
+			{{t.a, t.b}, {t.b, t.c}, {t.c, t.a}}
+		};
+		for (uint32_t i = 0; i < from_b.size && !hit; i++) {
+			triangle const & u = from_b[i];
+			float time;
+			for (auto& edge : edges) {
+				if (ray_triangle(edge[0], edge[1] - edge[0], u.a, u.b, u.c, time)) {
+					hit = true;
+					return;
+				}
+			}
+			std::array<std::array<float32_vector3_t, 2>, 3> other_edges = {
+				{{u.a, u.b}, {u.b, u.c}, {u.c, u.a}}
+			};
+			for (auto& edge : other_edges) {
+				if (ray_triangle(edge[0], edge[1] - edge[0], t.a, t.b, t.c, time)) {
+					hit = true;
+					return;
+				}
+			}
+		}
+	});
+	from_b.release();
+	return hit ? 1 : 0;
 }

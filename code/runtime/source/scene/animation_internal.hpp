@@ -29,11 +29,9 @@
 #include "blitzllvm.h"
 #include "scene/scene.hpp"
 
-extern "C" {
-	int32_t bb_load_texture_flags(const char* file, int32_t flags);
-	int32_t bb_texture_loading(int32_t handle);
-	int32_t bb_filter_texture_flags(const char* file, int32_t flags);
-}
+int32_t bb_load_texture_flags(const char* file, int32_t flags);
+int32_t bb_texture_loading(int32_t handle);
+int32_t bb_filter_texture_flags(const char* file, int32_t flags);
 
 namespace blitzllvm::runtime {
 	struct key3 {

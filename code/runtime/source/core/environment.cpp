@@ -8,12 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern "C" {
-
 #if defined(_WIN32)
 	#define environ _environ
 #endif
-	extern char** environ;
+extern char** environ;
 
 // The BLITZLLVM_ variables as they were when the program started. A program that changes the environment with SetEnv does
 // not change how the runtime behaves, only what GetEnv and the programs it starts see.
@@ -23,101 +21,100 @@ extern "C" {
 // Static storage: the allocator of the runtime reads its settings through here, so this can't allocate.
 #define SNAPSHOT_MAX_ENTRIES 256
 #define SNAPSHOT_MAX_BYTES 32768
-	static std::array<const char*, SNAPSHOT_MAX_ENTRIES> snapshot;
-	static std::array<char, SNAPSHOT_MAX_BYTES> snapshot_text;
-	static size_t snapshot_count = 0;
-	static int32_t snapshot_taken = 0;
+static std::array<const char*, SNAPSHOT_MAX_ENTRIES> snapshot;
+static std::array<char, SNAPSHOT_MAX_BYTES> snapshot_text;
+static size_t snapshot_count = 0;
+static int32_t snapshot_taken = 0;
 #if defined(BB_TEST_HOOKS)
-	static int32_t snapshot_live = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
+static int32_t snapshot_live = 0; // BLITZLLVM_TEST_LIVE_ENV=1 at the start: the test programs set the variables they test with SetEnv.
 #endif
 
-	void bb_env_snapshot(void) {
-		if (snapshot_taken) {
-			return;
-		}
-		snapshot_taken = 1;
+void bb_env_snapshot(void) {
+	if (snapshot_taken) {
+		return;
+	}
+	snapshot_taken = 1;
 #if defined(BB_TEST_HOOKS)
-		const char* live = getenv(LIVE_ENV);
-		snapshot_live = live && !strcmp(live, "1");
+	const char* live = getenv(LIVE_ENV);
+	snapshot_live = live && !strcmp(live, "1");
 #endif
-		size_t used = 0;
-		for (char** entry = environ; entry && *entry; entry++) {
-			if (strncmp(*entry, "BLITZLLVM_", 10)) {
-				continue;
-			}
-			size_t length = strlen(*entry) + 1;
-			if (snapshot_count >= SNAPSHOT_MAX_ENTRIES || used + length > SNAPSHOT_MAX_BYTES) {
-				break;
-			}
-			memcpy(snapshot_text.data() + used, *entry, length);
-			snapshot[snapshot_count++] = snapshot_text.data() + used;
-			used += length;
+	size_t used = 0;
+	for (char** entry = environ; entry && *entry; entry++) {
+		if (strncmp(*entry, "BLITZLLVM_", 10)) {
+			continue;
 		}
+		size_t length = strlen(*entry) + 1;
+		if (snapshot_count >= SNAPSHOT_MAX_ENTRIES || used + length > SNAPSHOT_MAX_BYTES) {
+			break;
+		}
+		memcpy(snapshot_text.data() + used, *entry, length);
+		snapshot[snapshot_count++] = snapshot_text.data() + used;
+		used += length;
 	}
+}
 
-	static const char* snapshot_get(const char* name) {
-		bb_env_snapshot();
+static const char* snapshot_get(const char* name) {
+	bb_env_snapshot();
 #if defined(BB_TEST_HOOKS)
-		if (snapshot_live) {
-			return getenv(name);
-		}
+	if (snapshot_live) {
+		return getenv(name);
+	}
 #endif
-		size_t length = strlen(name);
-		for (size_t index = 0; index < snapshot_count; index++) {
-			if (!strncmp(snapshot[index], name, length) && snapshot[index][length] == '=') {
-				return snapshot[index] + length + 1;
-			}
+	size_t length = strlen(name);
+	for (size_t index = 0; index < snapshot_count; index++) {
+		if (!strncmp(snapshot[index], name, length) && snapshot[index][length] == '=') {
+			return snapshot[index] + length + 1;
 		}
-		return NULL;
 	}
+	return NULL;
+}
 
-	static const char* lookup(const char* name) {
-		const char* value = snapshot_get(name);
-		return (value && *value) ? value : NULL;
-	}
+static const char* lookup(const char* name) {
+	const char* value = snapshot_get(name);
+	return (value && *value) ? value : NULL;
+}
 
-	const char* bb_env(const char* name) {
-		return lookup(name);
-	}
+const char* bb_env(const char* name) {
+	return lookup(name);
+}
 
-	static int32_t equals_ignoring_case(const char* a, const char* b) {
-		for (; *a && *b; a++, b++) {
-			if (tolower(static_cast<uint8_t>(*a)) != tolower(static_cast<uint8_t>(*b))) {
-				return 0;
-			}
+static int32_t equals_ignoring_case(const char* a, const char* b) {
+	for (; *a && *b; a++, b++) {
+		if (tolower(static_cast<uint8_t>(*a)) != tolower(static_cast<uint8_t>(*b))) {
+			return 0;
 		}
-		return *a == *b;
 	}
+	return *a == *b;
+}
 
-	static int32_t is_false(const char* value) {
-		return !strcmp(value, "0") || equals_ignoring_case(value, "false") || equals_ignoring_case(value, "no") || equals_ignoring_case(value, "off");
-	}
+static int32_t is_false(const char* value) {
+	return !strcmp(value, "0") || equals_ignoring_case(value, "false") || equals_ignoring_case(value, "no") || equals_ignoring_case(value, "off");
+}
 
-	int32_t bb_env_bool(const char* name, int32_t fallback) {
-		const char* value = lookup(name);
-		if (!value) {
-			return fallback;
-		}
-		return !is_false(value);
+int32_t bb_env_bool(const char* name, int32_t fallback) {
+	const char* value = lookup(name);
+	if (!value) {
+		return fallback;
 	}
+	return !is_false(value);
+}
 
-	double bb_env_double(const char* name, double fallback) {
-		const char* value = lookup(name);
-		if (!value) {
-			return fallback;
-		}
-		char* end;
-		double number = strtod(value, &end);
-		return (end != value) ? number : fallback;
+double bb_env_double(const char* name, double fallback) {
+	const char* value = lookup(name);
+	if (!value) {
+		return fallback;
 	}
+	char* end;
+	double number = strtod(value, &end);
+	return (end != value) ? number : fallback;
+}
 
-	int32_t bb_env_int(const char* name, int32_t fallback) {
-		const char* value = lookup(name);
-		if (!value) {
-			return fallback;
-		}
-		char* end;
-		int64_t number = strtoll(value, &end, 0);
-		return (end != value) ? static_cast<int32_t>(number) : fallback;
+int32_t bb_env_int(const char* name, int32_t fallback) {
+	const char* value = lookup(name);
+	if (!value) {
+		return fallback;
 	}
+	char* end;
+	int64_t number = strtoll(value, &end, 0);
+	return (end != value) ? static_cast<int32_t>(number) : fallback;
 }

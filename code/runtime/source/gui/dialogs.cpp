@@ -18,12 +18,10 @@
 #include "gui/internal.hpp"
 #include "text/cp1252.hpp"
 
-extern "C" {
-	void bb_graphics_idle(void);
-	void bb_color(int32_t r, int32_t g, int32_t b);
-	int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline);
-	int32_t bb_gui_live(void);
-}
+void bb_graphics_idle(void);
+void bb_color(int32_t r, int32_t g, int32_t b);
+int32_t bb_load_font(const char* name, int32_t height, int32_t bold, int32_t italic, int32_t underline);
+int32_t bb_gui_live(void);
 
 using blitzllvm::types::int32_rect_t;
 using blitzllvm::types::int32_vector2_t;
@@ -357,102 +355,99 @@ namespace blitzllvm::runtime::gui {
 using namespace blitzllvm::runtime::gui;
 using namespace blitzllvm::runtime::gui::dialogs;
 
-extern "C" {
-
-	// The window that a requester of the system is put in front of: the program's active window where that is a window of the
-	// computer, else the window of Graphics, else none.
-	void* bb_gui_dialog_window(void) {
-		if (gadget* g = gadget_of(active_window()); g && g->surface) {
-			return bb_gui_window_sdl(g->surface);
-		}
-		return blitzllvm::runtime::gfx::active() ? blitzllvm::runtime::gfx::surface().window : nullptr;
+// The window that a requester of the system is put in front of: the program's active window where that is a window of the
+// computer, else the window of Graphics, else none.
+void* bb_gui_dialog_window(void) {
+	if (gadget* g = gadget_of(active_window()); g && g->surface) {
+		return bb_gui_window_sdl(g->surface);
 	}
+	return blitzllvm::runtime::gfx::active() ? blitzllvm::runtime::gfx::surface().window : nullptr;
+}
 
-	int32_t bb_request_color(int32_t r, int32_t g, int32_t b) {
-		bool accepted = false;
-		if (answered(accepted)) {
-			requested[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
-			requested[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-			requested[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
-			return accepted ? 1 : 0;
-		}
-		if (!bb_gui_live()) {
-			return 0;
-		}
-		ensure_graphics();
-		dialog = modal_state();
-		dialog.kind = 0;
-		dialog.value[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
-		dialog.value[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-		dialog.value[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
-		if (!run_modal()) {
-			return 0;
-		}
-		requested[0] = dialog.value[0];
-		requested[1] = dialog.value[1];
-		requested[2] = dialog.value[2];
-		return 1;
+int32_t bb_request_color(int32_t r, int32_t g, int32_t b) {
+	bool accepted = false;
+	if (answered(accepted)) {
+		requested[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
+		requested[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+		requested[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+		return accepted ? 1 : 0;
 	}
-
-	int32_t bb_requested_red(void) {
-		return requested[0];
+	if (!bb_gui_live()) {
+		return 0;
 	}
-
-	int32_t bb_requested_green(void) {
-		return requested[1];
+	ensure_graphics();
+	dialog = modal_state();
+	dialog.kind = 0;
+	dialog.value[0] = r < 0 ? 0 : (r > 255 ? 255 : r);
+	dialog.value[1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+	dialog.value[2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+	if (!run_modal()) {
+		return 0;
 	}
+	requested[0] = dialog.value[0];
+	requested[1] = dialog.value[1];
+	requested[2] = dialog.value[2];
+	return 1;
+}
 
-	int32_t bb_requested_blue(void) {
-		return requested[2];
+int32_t bb_requested_red(void) {
+	return requested[0];
+}
+
+int32_t bb_requested_green(void) {
+	return requested[1];
+}
+
+int32_t bb_requested_blue(void) {
+	return requested[2];
+}
+
+// The font that was picked, or 0 for none. Fonts here are the built-in one in a height.
+int32_t bb_request_font(void) {
+	bool accepted = false;
+	if (answered(accepted)) {
+		return accepted ? bb_load_font("Arial", font_sizes[2], 0, 0, 0) : 0;
 	}
+	if (!bb_gui_live()) {
+		return 0;
+	}
+	ensure_graphics();
+	dialog = modal_state();
+	dialog.kind = 1;
+	dialog.choice = 2;
+	if (!run_modal()) {
+		return 0;
+	}
+	return bb_load_font("Arial", font_sizes[static_cast<uint32_t>(dialog.choice)], 0, 0, 0);
+}
 
-	// The font that was picked, or 0 for none. Fonts here are the built-in one in a height.
-	int32_t bb_request_font(void) {
-		bool accepted = false;
-		if (answered(accepted)) {
-			return accepted ? bb_load_font("Arial", font_sizes[2], 0, 0, 0) : 0;
+const char* bb_request_dir(const char* prompt, const char* path) {
+	return ask_file(SDL_FILEDIALOG_OPENFOLDER, prompt, path, nullptr, 0);
+}
+
+const char* bb_request_file(const char* prompt, const char* exts, int32_t save, const char* defname) {
+	// "png;*.jpg;*.bmp,*": the names of extensions in lists, with a star in front or not.
+	static std::array<char, 512> pattern;
+	pattern[0] = 0;
+	size_t n = 0;
+	for (const char* p = exts ? exts : ""; *p;) {
+		while ((*p == ';') || (*p == ',') || (*p == ' ') || (*p == '*') || (*p == '.')) {
+			p++;
 		}
-		if (!bb_gui_live()) {
-			return 0;
+		const char* start = p;
+		while (*p && (*p != ';') && (*p != ',') && (*p != ' ')) {
+			p++;
 		}
-		ensure_graphics();
-		dialog = modal_state();
-		dialog.kind = 1;
-		dialog.choice = 2;
-		if (!run_modal()) {
-			return 0;
-		}
-		return bb_load_font("Arial", font_sizes[static_cast<uint32_t>(dialog.choice)], 0, 0, 0);
-	}
-
-	const char* bb_request_dir(const char* prompt, const char* path) {
-		return ask_file(SDL_FILEDIALOG_OPENFOLDER, prompt, path, nullptr, 0);
-	}
-
-	const char* bb_request_file(const char* prompt, const char* exts, int32_t save, const char* defname) {
-		// "png;*.jpg;*.bmp,*": the names of extensions in lists, with a star in front or not.
-		static std::array<char, 512> pattern;
-		pattern[0] = 0;
-		size_t n = 0;
-		for (const char* p = exts ? exts : ""; *p;) {
-			while ((*p == ';') || (*p == ',') || (*p == ' ') || (*p == '*') || (*p == '.')) {
-				p++;
+		size_t length = static_cast<size_t>(p - start);
+		if (length && (n + length + 2 < sizeof(pattern))) {
+			if (n) {
+				pattern[n++] = ';';
 			}
-			const char* start = p;
-			while (*p && (*p != ';') && (*p != ',') && (*p != ' ')) {
-				p++;
-			}
-			size_t length = static_cast<size_t>(p - start);
-			if (length && (n + length + 2 < sizeof(pattern))) {
-				if (n) {
-					pattern[n++] = ';';
-				}
-				memcpy(pattern.data() + n, start, length);
-				n += length;
-				pattern[n] = 0;
-			}
+			memcpy(pattern.data() + n, start, length);
+			n += length;
+			pattern[n] = 0;
 		}
-		SDL_DialogFileFilter filter = {"Files", pattern.data()};
-		return ask_file(save ? SDL_FILEDIALOG_SAVEFILE : SDL_FILEDIALOG_OPENFILE, prompt, defname, &filter, n ? 1 : 0);
 	}
+	SDL_DialogFileFilter filter = {"Files", pattern.data()};
+	return ask_file(save ? SDL_FILEDIALOG_SAVEFILE : SDL_FILEDIALOG_OPENFILE, prompt, defname, &filter, n ? 1 : 0);
 }

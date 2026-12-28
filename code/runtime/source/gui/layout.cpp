@@ -8,10 +8,8 @@
 
 #include "gui/internal.hpp"
 
-extern "C" {
-	int32_t bb_gui_font_size(int32_t font);
-	int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
-}
+int32_t bb_gui_font_size(int32_t font);
+int32_t bb_gui_text_width(int32_t font, const char* s, int32_t length, int32_t size);
 
 namespace blitzllvm::runtime::gui {
 	thread_local ui_state ui;

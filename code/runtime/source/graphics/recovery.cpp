@@ -281,16 +281,13 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// 1 once for each loss of the graphics device that was made good again since the last call, then 0. Programs that keep their own
-	// copies of what they draw to images can draw it again then.
-	int32_t bb_graphics_lost(void) {
-		recover_if_lost();
-		if (unreported > 0) {
-			unreported = 0;
-			return 1;
-		}
-		return 0;
+// 1 once for each loss of the graphics device that was made good again since the last call, then 0. Programs that keep their own
+// copies of what they draw to images can draw it again then.
+int32_t bb_graphics_lost(void) {
+	recover_if_lost();
+	if (unreported > 0) {
+		unreported = 0;
+		return 1;
 	}
+	return 0;
 }

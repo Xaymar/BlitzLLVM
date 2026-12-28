@@ -9,7 +9,7 @@
 #include "blitzllvm.h"
 #include "graphics/internal.hpp"
 
-extern "C" int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene/entities.cpp
+int32_t bb_entity_need(bb_handle_header* handle, const char* what); // scene/entities.cpp
 
 using namespace blitzllvm::runtime::gfx;
 
@@ -79,71 +79,67 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
+buffer_object* bb_front_buffer_p(void) {
+	return buffer_object_for(bb_front_buffer());
+}
 
-	buffer_object* bb_front_buffer_p(void) {
-		return buffer_object_for(bb_front_buffer());
-	}
+buffer_object* bb_back_buffer_p(void) {
+	return buffer_object_for(bb_back_buffer());
+}
 
-	buffer_object* bb_back_buffer_p(void) {
-		return buffer_object_for(bb_back_buffer());
-	}
+buffer_object* bb_graphics_buffer_p(void) {
+	return buffer_object_for(bb_graphics_buffer());
+}
 
-	buffer_object* bb_graphics_buffer_p(void) {
-		return buffer_object_for(bb_graphics_buffer());
-	}
+buffer_object* bb_set_buffer_p(buffer_object* buffer) {
+	return buffer_object_for(bb_set_buffer(buffer_number(buffer, "SetBuffer")));
+}
 
-	buffer_object* bb_set_buffer_p(buffer_object* buffer) {
-		return buffer_object_for(bb_set_buffer(buffer_number(buffer, "SetBuffer")));
-	}
+buffer_object* bb_image_buffer_p(int32_t image, int32_t frame) {
+	return buffer_object_for(bb_image_buffer(image, frame));
+}
 
-	buffer_object* bb_image_buffer_p(int32_t image, int32_t frame) {
-		return buffer_object_for(bb_image_buffer(image, frame));
-	}
+buffer_object* bb_texture_buffer_p(int32_t texture, int32_t frame, int32_t level) {
+	return buffer_object_for(bb_texture_buffer(texture, frame, level));
+}
 
-	buffer_object* bb_texture_buffer_p(int32_t texture, int32_t frame, int32_t level) {
-		return buffer_object_for(bb_texture_buffer(texture, frame, level));
-	}
+// The camera is a typed entity handle too (bb_entity_need gives its number).
+buffer_object* bb_get_camera_buffer_p(bb_handle_header* camera) {
+	return buffer_object_for(bb_get_camera_buffer(bb_entity_need(camera, "GetCameraBuffer")));
+}
 
-	// The camera is a typed entity handle too (bb_entity_need gives its number).
-	buffer_object* bb_get_camera_buffer_p(bb_handle_header* camera) {
-		return buffer_object_for(bb_get_camera_buffer(bb_entity_need(camera, "GetCameraBuffer")));
-	}
+void bb_set_camera_buffer_p(bb_handle_header* camera, buffer_object* buffer) {
+	bb_set_camera_buffer(bb_entity_need(camera, "SetCameraBuffer"), buffer_number(buffer, "SetCameraBuffer"));
+}
 
-	void bb_set_camera_buffer_p(bb_handle_header* camera, buffer_object* buffer) {
-		bb_set_camera_buffer(bb_entity_need(camera, "SetCameraBuffer"), buffer_number(buffer, "SetCameraBuffer"));
-	}
+buffer_object* bb_get_camera_depth_buffer_p(bb_handle_header* camera) {
+	return buffer_object_for(bb_get_camera_depth_buffer(bb_entity_need(camera, "GetCameraDepthBuffer")));
+}
 
-	buffer_object* bb_get_camera_depth_buffer_p(bb_handle_header* camera) {
-		return buffer_object_for(bb_get_camera_depth_buffer(bb_entity_need(camera, "GetCameraDepthBuffer")));
-	}
+void bb_set_camera_depth_buffer_p(bb_handle_header* camera, buffer_object* buffer) {
+	bb_set_camera_depth_buffer(bb_entity_need(camera, "SetCameraDepthBuffer"), buffer_number(buffer, "SetCameraDepthBuffer"));
+}
 
-	void bb_set_camera_depth_buffer_p(bb_handle_header* camera, buffer_object* buffer) {
-		bb_set_camera_depth_buffer(bb_entity_need(camera, "SetCameraDepthBuffer"), buffer_number(buffer, "SetCameraDepthBuffer"));
-	}
+buffer_object* bb_canvas_buffer_p(int32_t canvas) {
+	return buffer_object_for(bb_canvas_buffer(canvas));
+}
 
-	buffer_object* bb_canvas_buffer_p(int32_t canvas) {
-		return buffer_object_for(bb_canvas_buffer(canvas));
-	}
+buffer_object* bb_desktop_buffer_p(void) {
+	return buffer_object_for(bb_desktop_buffer());
+}
 
-	buffer_object* bb_desktop_buffer_p(void) {
-		return buffer_object_for(bb_desktop_buffer());
-	}
+int32_t bb_load_buffer_p(buffer_object* buffer, const char* file) {
+	return bb_load_buffer(buffer_number(buffer, "LoadBuffer"), file);
+}
 
-	int32_t bb_load_buffer_p(buffer_object* buffer, const char* file) {
-		return bb_load_buffer(buffer_number(buffer, "LoadBuffer"), file);
-	}
+void bb_buffer_dirty_p(buffer_object* buffer) {
+	bb_buffer_dirty(buffer_number(buffer, "BufferDirty"));
+}
 
-	void bb_buffer_dirty_p(buffer_object* buffer) {
-		bb_buffer_dirty(buffer_number(buffer, "BufferDirty"));
-	}
+int32_t bb_save_buffer_p(buffer_object* buffer, const char* file, const char* settings) {
+	return bb_save_buffer(buffer_number(buffer, "SaveBuffer"), file, settings);
+}
 
-	int32_t bb_save_buffer_p(buffer_object* buffer, const char* file, const char* settings) {
-		return bb_save_buffer(buffer_number(buffer, "SaveBuffer"), file, settings);
-	}
-
-	void bb_copy_rect_p(int32_t source_x, int32_t source_y, int32_t width, int32_t height, int32_t destination_x, int32_t destination_y, buffer_object* source, buffer_object* destination) {
-		bb_copy_rect(source_x, source_y, width, height, destination_x, destination_y, buffer_number(source, "CopyRect"), buffer_number(destination, "CopyRect"));
-	}
-
-} // extern "C"
+void bb_copy_rect_p(int32_t source_x, int32_t source_y, int32_t width, int32_t height, int32_t destination_x, int32_t destination_y, buffer_object* source, buffer_object* destination) {
+	bb_copy_rect(source_x, source_y, width, height, destination_x, destination_y, buffer_number(source, "CopyRect"), buffer_number(destination, "CopyRect"));
+}

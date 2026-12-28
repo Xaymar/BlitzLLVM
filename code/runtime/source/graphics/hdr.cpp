@@ -475,71 +475,68 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// SetGraphicsHDR mode, minimum, average, maximum
-	// mode: 0 shows the window as it always was. 1 is the default: where the display has HDR switched on and the driver offers it
-	// (HWHDRSupported) the window is shown in HDR, the same picture with SDR white at the brightness the system has set; elsewhere it does
-	// nothing. 2 also shows 64 bit and 30 bit buffers directly. Can be set before Graphics.
-	// minimum, average, maximum in nits: the black level, the SDR white and the peak. They are what the system is told about the picture,
-	// and the average and the maximum are what the picture is scaled and cut at. 0 keeps the default of each (no black level, the SDR
-	// white of the system, the peak of the display).
-	void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum) {
-		int32_t level = std::clamp(value, 0, 2);
-		if (level != mode) {
-			bool was = mode > 0;
-			mode = level;
-			if (g.created && !g.headless && ((level > 0) != was)) {
-				surface().resized = true; // The swapchain changes format at the next Flip.
-			}
-		}
-		meta_min = std::clamp(minimum, 0.0f, 10000.0f);
-		white_nits = std::clamp(average, 0.0f, 10000.0f);
-		meta_max = std::clamp(maximum, 0.0f, 10000.0f);
-		meta_dirty = true;
-	}
-
-	// GetGraphicsHDR Out mode, Out minimum, Out average, Out maximum: the mode and the values in nits that are in use (the SDR white and the peak
-	// are the ones of the system when none were set). Arguments that are left out are not written.
-	void bb_get_graphics_hdr(int32_t* out_mode, float* out_minimum, float* out_average, float* out_maximum) {
-		system_levels levels = ask_system();
-		float white = effective_white(levels);
-		if (out_mode) {
-			*out_mode = mode;
-		}
-		if (out_minimum) {
-			*out_minimum = meta_min;
-		}
-		if (out_average) {
-			*out_average = white;
-		}
-		if (out_maximum) {
-			*out_maximum = effective_peak(levels, white);
+// SetGraphicsHDR mode, minimum, average, maximum
+// mode: 0 shows the window as it always was. 1 is the default: where the display has HDR switched on and the driver offers it
+// (HWHDRSupported) the window is shown in HDR, the same picture with SDR white at the brightness the system has set; elsewhere it does
+// nothing. 2 also shows 64 bit and 30 bit buffers directly. Can be set before Graphics.
+// minimum, average, maximum in nits: the black level, the SDR white and the peak. They are what the system is told about the picture,
+// and the average and the maximum are what the picture is scaled and cut at. 0 keeps the default of each (no black level, the SDR
+// white of the system, the peak of the display).
+void bb_set_graphics_hdr(int32_t value, float minimum, float average, float maximum) {
+	int32_t level = std::clamp(value, 0, 2);
+	if (level != mode) {
+		bool was = mode > 0;
+		mode = level;
+		if (g.created && !g.headless && ((level > 0) != was)) {
+			surface().resized = true; // The swapchain changes format at the next Flip.
 		}
 	}
+	meta_min = std::clamp(minimum, 0.0f, 10000.0f);
+	white_nits = std::clamp(average, 0.0f, 10000.0f);
+	meta_max = std::clamp(maximum, 0.0f, 10000.0f);
+	meta_dirty = true;
+}
 
-	// HWHDRSupported: 1 if the display has HDR switched on (and, once there is a window, the driver offers an HDR swapchain for it). Checked every
-	// time: the display can be changed or switched while the program runs.
-	int32_t bb_hw_hdr_supported(void) {
-		system_levels levels = ask_system();
-		if (!levels.hdr) {
-			return 0;
-		}
-		if (g.created && !g.headless) {
-			return surface().chain.hdr_offered ? 1 : 0;
-		}
-		return 1;
+// GetGraphicsHDR Out mode, Out minimum, Out average, Out maximum: the mode and the values in nits that are in use (the SDR white and the peak
+// are the ones of the system when none were set). Arguments that are left out are not written.
+void bb_get_graphics_hdr(int32_t* out_mode, float* out_minimum, float* out_average, float* out_maximum) {
+	system_levels levels = ask_system();
+	float white = effective_white(levels);
+	if (out_mode) {
+		*out_mode = mode;
 	}
+	if (out_minimum) {
+		*out_minimum = meta_min;
+	}
+	if (out_average) {
+		*out_average = white;
+	}
+	if (out_maximum) {
+		*out_maximum = effective_peak(levels, white);
+	}
+}
 
-	// HWHDRPeakNits: the brightest the display shows in nits as the system says (SDR white times the room above it), or 0 if it has no HDR or the
-	// system does not say, or there is no window yet.
-	float bb_hw_hdr_peak_nits(void) {
-		system_levels levels = ask_system();
-		return (levels.hdr && (levels.white > 0.0f) && (levels.headroom > 1.0f)) ? levels.white * levels.headroom : 0.0f;
+// HWHDRSupported: 1 if the display has HDR switched on (and, once there is a window, the driver offers an HDR swapchain for it). Checked every
+// time: the display can be changed or switched while the program runs.
+int32_t bb_hw_hdr_supported(void) {
+	system_levels levels = ask_system();
+	if (!levels.hdr) {
+		return 0;
 	}
+	if (g.created && !g.headless) {
+		return surface().chain.hdr_offered ? 1 : 0;
+	}
+	return 1;
+}
 
-	// HWHDRActive: 1 if the window is shown in HDR now (AutoHDR is on, and it was supported when the swapchain was made).
-	int32_t bb_hw_hdr_active(void) {
-		return (g.created && !g.headless && surface().chain.hdr) ? 1 : 0;
-	}
+// HWHDRPeakNits: the brightest the display shows in nits as the system says (SDR white times the room above it), or 0 if it has no HDR or the
+// system does not say, or there is no window yet.
+float bb_hw_hdr_peak_nits(void) {
+	system_levels levels = ask_system();
+	return (levels.hdr && (levels.white > 0.0f) && (levels.headroom > 1.0f)) ? levels.white * levels.headroom : 0.0f;
+}
+
+// HWHDRActive: 1 if the window is shown in HDR now (AutoHDR is on, and it was supported when the swapchain was made).
+int32_t bb_hw_hdr_active(void) {
+	return (g.created && !g.headless && surface().chain.hdr) ? 1 : 0;
 }

@@ -42,167 +42,164 @@
 
 using namespace blitzllvm::runtime::audio;
 
-extern "C" {
+////////////////////////////////////////////////////////////////////////////////
+// What the effects have
+////////////////////////////////////////////////////////////////////////////////
 
-	////////////////////////////////////////////////////////////////////////////////
-	// What the effects have
-	////////////////////////////////////////////////////////////////////////////////
+typedef struct bb_fx_param_default {
+	int32_t param;
+	float value;
+} bb_fx_param_default;
 
-	typedef struct bb_fx_param_default {
-		int32_t param;
-		float value;
-	} bb_fx_param_default;
+static const std::array<std::array<bb_fx_param_default, 7>, BB_FX_TYPES + 1> bb_fx_params = {
+	{
+	 {{{0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 20000}, {BB_FXP_RESONANCE, 0.70710678f}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 20}, {BB_FXP_RESONANCE, 0.70710678f}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 1000}, {BB_FXP_RESONANCE, 1}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 1000}, {BB_FXP_RESONANCE, 1}, {BB_FXP_GAIN, 0}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 200}, {BB_FXP_GAIN, 0}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 4000}, {BB_FXP_GAIN, 0}, {0, 0}}},
+	 {{{BB_FXP_MIX, 0.5f}, {BB_FXP_DELAY, 0.3f}, {BB_FXP_FEEDBACK, 0.4f}, {BB_FXP_DAMPING, 0.3f}, {0, 0}}},
+	 {{{BB_FXP_MIX, 0.3f}, {BB_FXP_SIZE, 0.5f}, {BB_FXP_DAMPING, 0.5f}, {BB_FXP_WIDTH, 1}, {BB_FXP_PREDELAY, 0}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_THRESHOLD, -12}, {BB_FXP_RATIO, 4}, {BB_FXP_ATTACK, 0.01f}, {BB_FXP_RELEASE, 0.2f}, {BB_FXP_GAIN, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_CEILING, -0.3f}, {BB_FXP_RELEASE, 0.05f}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_DRIVE, 0.5f}, {0, 0}}},
+	 {{{BB_FXP_MIX, 1}, {BB_FXP_RATE, 8000}, {BB_FXP_BITS, 8}, {0, 0}}},
+	 }
+};
 
-	static const std::array<std::array<bb_fx_param_default, 7>, BB_FX_TYPES + 1> bb_fx_params = {
-		{
-		 {{{0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 20000}, {BB_FXP_RESONANCE, 0.70710678f}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 20}, {BB_FXP_RESONANCE, 0.70710678f}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 1000}, {BB_FXP_RESONANCE, 1}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 1000}, {BB_FXP_RESONANCE, 1}, {BB_FXP_GAIN, 0}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 200}, {BB_FXP_GAIN, 0}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_FREQUENCY, 4000}, {BB_FXP_GAIN, 0}, {0, 0}}},
-		 {{{BB_FXP_MIX, 0.5f}, {BB_FXP_DELAY, 0.3f}, {BB_FXP_FEEDBACK, 0.4f}, {BB_FXP_DAMPING, 0.3f}, {0, 0}}},
-		 {{{BB_FXP_MIX, 0.3f}, {BB_FXP_SIZE, 0.5f}, {BB_FXP_DAMPING, 0.5f}, {BB_FXP_WIDTH, 1}, {BB_FXP_PREDELAY, 0}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_THRESHOLD, -12}, {BB_FXP_RATIO, 4}, {BB_FXP_ATTACK, 0.01f}, {BB_FXP_RELEASE, 0.2f}, {BB_FXP_GAIN, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_CEILING, -0.3f}, {BB_FXP_RELEASE, 0.05f}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_DRIVE, 0.5f}, {0, 0}}},
-		 {{{BB_FXP_MIX, 1}, {BB_FXP_RATE, 8000}, {BB_FXP_BITS, 8}, {0, 0}}},
-		 }
-	};
+static const std::array<std::array<float, 2>, BB_FXP_COUNT + 1> bb_fx_ranges = {
+	{
+	 {0, 0}, // -
+		{0, 1}, // mix
+		{1, 100000}, // frequency, in Hz (above half the rate of the device it acts as half of that)
+		{0.05f, 40}, // resonance, Q
+		{-60, 60}, // gain, dB
+		{0, 4}, // delay, seconds
+		{0, 0.99f}, // feedback
+		{0, 1}, // damping
+		{0, 1}, // size
+		{0, 1}, // width
+		{0, 1}, // predelay, seconds
+		{-96, 0}, // threshold, dB
+		{1, 100}, // ratio
+		{0, 5}, // attack, seconds
+		{0, 5}, // release, seconds
+		{-60, 0}, // ceiling, dB
+		{0, 1}, // drive
+		{100, 192000}, // rate, Hz
+		{1, 24}, // bits
+	}
+};
 
-	static const std::array<std::array<float, 2>, BB_FXP_COUNT + 1> bb_fx_ranges = {
-		{
-		 {0, 0}, // -
-			{0, 1}, // mix
-			{1, 100000}, // frequency, in Hz (above half the rate of the device it acts as half of that)
-			{0.05f, 40}, // resonance, Q
-			{-60, 60}, // gain, dB
-			{0, 4}, // delay, seconds
-			{0, 0.99f}, // feedback
-			{0, 1}, // damping
-			{0, 1}, // size
-			{0, 1}, // width
-			{0, 1}, // predelay, seconds
-			{-96, 0}, // threshold, dB
-			{1, 100}, // ratio
-			{0, 5}, // attack, seconds
-			{0, 5}, // release, seconds
-			{-60, 0}, // ceiling, dB
-			{0, 1}, // drive
-			{100, 192000}, // rate, Hz
-			{1, 24}, // bits
-		}
-	};
+static const std::array<const char*, BB_FX_TYPES + 1> bb_fx_type_names = {"", "low-pass", "high-pass", "band-pass", "peak EQ", "low shelf", "high shelf", "echo", "reverb", "compressor", "limiter", "distortion", "lo-fi"};
 
-	static const std::array<const char*, BB_FX_TYPES + 1> bb_fx_type_names = {"", "low-pass", "high-pass", "band-pass", "peak EQ", "low shelf", "high shelf", "echo", "reverb", "compressor", "limiter", "distortion", "lo-fi"};
+static const std::array<const char*, BB_FXP_COUNT + 1> bb_fx_param_names = {
+	"", "BB_EFFECTPARAM_MIX", "BB_EFFECTPARAM_FREQUENCY", "BB_EFFECTPARAM_RESONANCE", "BB_EFFECTPARAM_GAIN", "BB_EFFECTPARAM_DELAY", "BB_EFFECTPARAM_FEEDBACK", "BB_EFFECTPARAM_DAMPING", "BB_EFFECTPARAM_SIZE", "BB_EFFECTPARAM_WIDTH", "BB_EFFECTPARAM_PREDELAY", "BB_EFFECTPARAM_THRESHOLD", "BB_EFFECTPARAM_RATIO", "BB_EFFECTPARAM_ATTACK", "BB_EFFECTPARAM_RELEASE", "BB_EFFECTPARAM_CEILING", "BB_EFFECTPARAM_DRIVE", "BB_EFFECTPARAM_RATE", "BB_EFFECTPARAM_BITS",
+};
 
-	static const std::array<const char*, BB_FXP_COUNT + 1> bb_fx_param_names = {
-		"", "BB_EFFECTPARAM_MIX", "BB_EFFECTPARAM_FREQUENCY", "BB_EFFECTPARAM_RESONANCE", "BB_EFFECTPARAM_GAIN", "BB_EFFECTPARAM_DELAY", "BB_EFFECTPARAM_FEEDBACK", "BB_EFFECTPARAM_DAMPING", "BB_EFFECTPARAM_SIZE", "BB_EFFECTPARAM_WIDTH", "BB_EFFECTPARAM_PREDELAY", "BB_EFFECTPARAM_THRESHOLD", "BB_EFFECTPARAM_RATIO", "BB_EFFECTPARAM_ATTACK", "BB_EFFECTPARAM_RELEASE", "BB_EFFECTPARAM_CEILING", "BB_EFFECTPARAM_DRIVE", "BB_EFFECTPARAM_RATE", "BB_EFFECTPARAM_BITS",
-	};
-
-	static const bb_fx_param_default* bb_fx_find(int32_t type, int32_t param) {
-		if ((type < 1) || (type > BB_FX_TYPES) || (param < 1) || (param > BB_FXP_COUNT)) {
-			return NULL;
-		}
-		const auto& defaults = bb_fx_params[static_cast<size_t>(type)];
-		for (uint32_t i = 0; (i < 7) && defaults[i].param; i++) {
-			if (defaults[i].param == param) {
-				return &defaults[i];
-			}
-		}
+static const bb_fx_param_default* bb_fx_find(int32_t type, int32_t param) {
+	if ((type < 1) || (type > BB_FX_TYPES) || (param < 1) || (param > BB_FXP_COUNT)) {
 		return NULL;
 	}
-
-	int32_t bb_fx_has(int32_t type, int32_t param) {
-		return bb_fx_find(type, param) != NULL;
-	}
-
-	float bb_fx_default(int32_t type, int32_t param) {
-		const bb_fx_param_default* known = bb_fx_find(type, param);
-		return known ? known->value : 0.0f;
-	}
-
-	const char* bb_fx_type_name(int32_t type) {
-		return ((type >= 1) && (type <= BB_FX_TYPES)) ? bb_fx_type_names[static_cast<uint32_t>(type)] : "";
-	}
-
-	const char* bb_fx_param_name(int32_t param) {
-		return ((param >= 1) && (param <= BB_FXP_COUNT)) ? bb_fx_param_names[static_cast<uint32_t>(param)] : "";
-	}
-
-	int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high) {
-		if ((param < 1) || (param > BB_FXP_COUNT)) {
-			return 0;
-		}
-		*low = bb_fx_ranges[static_cast<uint32_t>(param)][0];
-		*high = bb_fx_ranges[static_cast<uint32_t>(param)][1];
-		return (value >= *low) && (value <= *high); // NaN is outside.
-	}
-
-	////////////////////////////////////////////////////////////////////////////////
-	// The program side
-	////////////////////////////////////////////////////////////////////////////////
-
-	bb_fx* bb_fx_create(int32_t type) {
-		switch (type) {
-		case BB_FX_LOWPASS:
-		case BB_FX_HIGHPASS:
-		case BB_FX_BANDPASS:
-		case BB_FX_PEAK:
-		case BB_FX_LOWSHELF:
-		case BB_FX_HIGHSHELF:
-			return new biquad_filter(type);
-		case BB_FX_ECHO:
-			return new echo();
-		case BB_FX_REVERB:
-			return new reverb();
-		case BB_FX_COMPRESSOR:
-			return new compressor();
-		case BB_FX_LIMITER:
-			return new limiter();
-		case BB_FX_DISTORTION:
-			return new distortion();
-		default:
-			return new lofi();
+	const auto& defaults = bb_fx_params[static_cast<size_t>(type)];
+	for (uint32_t i = 0; (i < 7) && defaults[i].param; i++) {
+		if (defaults[i].param == param) {
+			return &defaults[i];
 		}
 	}
+	return NULL;
+}
 
-	void bb_fx_free(bb_fx* fx) {
-		delete fx; // operator new and delete of the runtime use its allocator (core/memory.cpp).
-	}
+int32_t bb_fx_has(int32_t type, int32_t param) {
+	return bb_fx_find(type, param) != NULL;
+}
 
-	int32_t bb_fx_type(const bb_fx* fx) {
-		return fx->type;
-	}
+float bb_fx_default(int32_t type, int32_t param) {
+	const bb_fx_param_default* known = bb_fx_find(type, param);
+	return known ? known->value : 0.0f;
+}
 
-	bb_fx** bb_fx_next(bb_fx* fx) {
-		return &fx->next;
-	}
+const char* bb_fx_type_name(int32_t type) {
+	return ((type >= 1) && (type <= BB_FX_TYPES)) ? bb_fx_type_names[static_cast<uint32_t>(type)] : "";
+}
 
-	void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length) {
-		effect_fade& fade = fx->params[static_cast<uint32_t>(param)];
-		fade.from = fade.value(now);
-		fade.to = value;
-		fade.start = now;
-		fade.length = length;
-	}
+const char* bb_fx_param_name(int32_t param) {
+	return ((param >= 1) && (param <= BB_FXP_COUNT)) ? bb_fx_param_names[static_cast<uint32_t>(param)] : "";
+}
 
-	float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now) {
-		return fx->params[static_cast<uint32_t>(param)].value(now);
+int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high) {
+	if ((param < 1) || (param > BB_FXP_COUNT)) {
+		return 0;
 	}
+	*low = bb_fx_ranges[static_cast<uint32_t>(param)][0];
+	*high = bb_fx_ranges[static_cast<uint32_t>(param)][1];
+	return (value >= *low) && (value <= *high); // NaN is outside.
+}
 
-	void bb_fx_bypass(bb_fx* fx, int32_t bypass) {
-		fx->bypass = bypass ? 1 : 0;
-	}
+////////////////////////////////////////////////////////////////////////////////
+// The program side
+////////////////////////////////////////////////////////////////////////////////
 
-	int32_t bb_fx_bypassed(const bb_fx* fx) {
-		return fx->bypass;
+bb_fx* bb_fx_create(int32_t type) {
+	switch (type) {
+	case BB_FX_LOWPASS:
+	case BB_FX_HIGHPASS:
+	case BB_FX_BANDPASS:
+	case BB_FX_PEAK:
+	case BB_FX_LOWSHELF:
+	case BB_FX_HIGHSHELF:
+		return new biquad_filter(type);
+	case BB_FX_ECHO:
+		return new echo();
+	case BB_FX_REVERB:
+		return new reverb();
+	case BB_FX_COMPRESSOR:
+		return new compressor();
+	case BB_FX_LIMITER:
+		return new limiter();
+	case BB_FX_DISTORTION:
+		return new distortion();
+	default:
+		return new lofi();
 	}
+}
 
-	void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length) {
-		fx->run(pcm, frames, channels, rate, now, length);
-	}
+void bb_fx_free(bb_fx* fx) {
+	delete fx; // operator new and delete of the runtime use its allocator (core/memory.cpp).
+}
+
+int32_t bb_fx_type(const bb_fx* fx) {
+	return fx->type;
+}
+
+bb_fx** bb_fx_next(bb_fx* fx) {
+	return &fx->next;
+}
+
+void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length) {
+	effect_fade& fade = fx->params[static_cast<uint32_t>(param)];
+	fade.from = fade.value(now);
+	fade.to = value;
+	fade.start = now;
+	fade.length = length;
+}
+
+float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now) {
+	return fx->params[static_cast<uint32_t>(param)].value(now);
+}
+
+void bb_fx_bypass(bb_fx* fx, int32_t bypass) {
+	fx->bypass = bypass ? 1 : 0;
+}
+
+int32_t bb_fx_bypassed(const bb_fx* fx) {
+	return fx->bypass;
+}
+
+void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length) {
+	fx->run(pcm, frames, channels, rate, now, length);
 }
 
 namespace blitzllvm::runtime::audio {

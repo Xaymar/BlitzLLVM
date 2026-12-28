@@ -149,380 +149,377 @@ static char* bb_match_case(char* path) {
 }
 #endif
 
-extern "C" {
-
-	// Turns a path from a Blitz program into one for this system. Where names are not found as written, the ones that differ only in case
-	// are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, through the W functions of
-	// system/names.hpp).
-	char* bb_path(const char* path) {
-		const char* text = bb_s(path);
-		char* out = bb_program_to_system(text, strlen(text));
+// Turns a path from a Blitz program into one for this system. Where names are not found as written, the ones that differ only in case
+// are used, as Windows would. The program has names in its code page, the system in UTF-8 (on Windows too, through the W functions of
+// system/names.hpp).
+char* bb_path(const char* path) {
+	const char* text = bb_s(path);
+	char* out = bb_program_to_system(text, strlen(text));
 #if !defined(_WIN32)
-		for (char* cursor = out; *cursor; cursor++) {
-			if (*cursor == '\\') {
-				*cursor = '/';
-			}
+	for (char* cursor = out; *cursor; cursor++) {
+		if (*cursor == '\\') {
+			*cursor = '/';
 		}
-		if (*out && !bb_name_type(out, NULL)) {
-			out = bb_match_case(out);
-		}
+	}
+	if (*out && !bb_name_type(out, NULL)) {
+		out = bb_match_case(out);
+	}
 #endif
-		return out;
-	}
+	return out;
+}
 
-	// The same path for libraries that take UTF-8 on every system (SDL, SDL_mixer and FFmpeg), whatever the code page of the process.
-	// bb_path gives UTF-8 everywhere now, so this is the same.
-	char* bb_path_utf8(const char* path) {
-		return bb_path(path);
-	}
+// The same path for libraries that take UTF-8 on every system (SDL, SDL_mixer and FFmpeg), whatever the code page of the process.
+// bb_path gives UTF-8 everywhere now, so this is the same.
+char* bb_path_utf8(const char* path) {
+	return bb_path(path);
+}
 
-	////////////////////////////////////////////////////////////////////////////////
-	// Streams
-	//
-	// Files, directories and (see network/network.cpp) connections are all handles into this table. Index 0 is never used.
-	////////////////////////////////////////////////////////////////////////////////
-	// The file and stream handles of the running program. thread_local, as the program runs on one thread.
-	typedef struct bb_file_state {
-		bb_stream* streams;
-		uint32_t stream_count; // The slots in use or free again, slot 0 included.
-		uint32_t stream_cap;
-	} bb_file_state;
+////////////////////////////////////////////////////////////////////////////////
+// Streams
+//
+// Files, directories and (see network/network.cpp) connections are all handles into this table. Index 0 is never used.
+////////////////////////////////////////////////////////////////////////////////
+// The file and stream handles of the running program. thread_local, as the program runs on one thread.
+typedef struct bb_file_state {
+	bb_stream* streams;
+	uint32_t stream_count; // The slots in use or free again, slot 0 included.
+	uint32_t stream_cap;
+} bb_file_state;
 
-	static thread_local bb_file_state bb_files = {NULL, 1, 0};
+static thread_local bb_file_state bb_files = {NULL, 1, 0};
 
-	void bb_on_exit(void (*hook)(void));
+void bb_on_exit(void (*hook)(void));
 
-	// Closes the files and network streams that the program left open, so that what was written reaches the disk and the sockets
-	// are shut down before the libraries are, not whenever exit() gets to them. Directories hold nothing that needs closing.
-	static void bb_close_all_streams(void) {
-		for (uint32_t i = 1; i < bb_files.stream_count; i++) {
-			bb_stream* stream = &bb_files.streams[i];
-			if (stream->kind == BB_STREAM_FILE) {
-				fclose(stream->file);
-			} else if ((stream->kind != BB_STREAM_NONE) && stream->close) {
-				stream->close(stream);
-			}
-			memset(stream, 0, sizeof(bb_stream));
-		}
-	}
-
-	int32_t bb_stream_add(bb_stream stream) {
-		bb_on_exit(bb_close_all_streams);
-		for (uint32_t i = 1; i < bb_files.stream_count; i++) {
-			if (bb_files.streams[i].kind == BB_STREAM_NONE) {
-				bb_files.streams[i] = stream;
-				return static_cast<int32_t>(i);
-			}
-		}
-		if (bb_files.stream_count >= bb_files.stream_cap) {
-			bb_files.stream_cap = bb_files.stream_cap ? bb_files.stream_cap * 2 : 64u;
-			bb_files.streams = static_cast<bb_stream*>(bb_realloc(bb_files.streams, static_cast<size_t>(bb_files.stream_cap) * sizeof(bb_stream)));
-			if (!bb_files.streams) {
-				bb_runtime_error("Out of memory.");
-			}
-		}
-		if (bb_files.stream_count > static_cast<uint32_t>(INT32_MAX)) {
-			bb_runtime_error("Too many files and streams are open.");
-		}
-		bb_files.streams[bb_files.stream_count] = stream;
-		return static_cast<int32_t>(bb_files.stream_count++);
-	}
-
-	bb_stream* bb_stream_get(int32_t handle, const char* what) {
-		// 0 and negative handles wrap past every slot.
-		if ((static_cast<uint32_t>(handle) - 1u >= bb_files.stream_count - 1u) || (bb_files.streams[static_cast<uint32_t>(handle)].kind == BB_STREAM_NONE)) {
-			std::array<char, 96> message;
-			snprintf(message.data(), sizeof(message), "%s: the file or stream does not exist.", what);
-			bb_runtime_error(message.data());
-		}
-		return &bb_files.streams[static_cast<uint32_t>(handle)];
-	}
-
-	void bb_stream_remove(int32_t handle) {
-		if (static_cast<uint32_t>(handle) - 1u < bb_files.stream_count - 1u) {
-			memset(&bb_files.streams[static_cast<uint32_t>(handle)], 0, sizeof(bb_stream));
-		}
-	}
-
-	////////////////////////////////////////////////////////////////////////////////
-	// Files
-	////////////////////////////////////////////////////////////////////////////////
-	int32_t bb_open(const char* path, const char* mode) {
-		int32_t std = bb_std_open(path);
-		if (std >= 0) {
-			return std;
-		}
-		char* real = bb_path(path);
-		FILE* file = bb_name_fopen(real, mode);
-		bb_free(real);
-		if (!file) {
-			return 0;
-		}
-		bb_stream stream;
-		memset(&stream, 0, sizeof(stream));
-		stream.kind = BB_STREAM_FILE;
-		stream.file = file;
-		return bb_stream_add(stream);
-	}
-
-	int32_t bb_read_file(const char* path) {
-		return bb_open(path, "rb");
-	}
-
-	int32_t bb_write_file(const char* path) {
-		return bb_open(path, "wb");
-	}
-
-	int32_t bb_open_file(const char* path) {
-		return bb_open(path, "r+b"); // Like the original, this does not make a file that is missing.
-	}
-
-	void bb_close_file(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("CloseFile", "file or stream");
-			return;
-		}
-		bb_stream* stream = bb_stream_get(handle, "CloseFile");
+// Closes the files and network streams that the program left open, so that what was written reaches the disk and the sockets
+// are shut down before the libraries are, not whenever exit() gets to them. Directories hold nothing that needs closing.
+static void bb_close_all_streams(void) {
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
+		bb_stream* stream = &bb_files.streams[i];
 		if (stream->kind == BB_STREAM_FILE) {
 			fclose(stream->file);
-		} else if (stream->close) {
+		} else if ((stream->kind != BB_STREAM_NONE) && stream->close) {
 			stream->close(stream);
 		}
-		bb_stream_remove(handle);
+		memset(stream, 0, sizeof(bb_stream));
 	}
+}
 
-	// FlushFile: what was written to a file and is still in the runtime's buffer goes to the file now, so that it is there even if the
-	// program is ended from outside or crashes. Other streams (TCP, UDP, processes, std:out) have no buffer of their own: nothing to do.
-	void bb_flush_file(int32_t handle) {
-		bb_stream* stream = bb_stream_get(handle, "FlushFile");
-		if (stream->kind == BB_STREAM_FILE) {
-			fflush(stream->file);
+int32_t bb_stream_add(bb_stream stream) {
+	bb_on_exit(bb_close_all_streams);
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
+		if (bb_files.streams[i].kind == BB_STREAM_NONE) {
+			bb_files.streams[i] = stream;
+			return static_cast<int32_t>(i);
 		}
 	}
-
-	FILE* bb_file(int32_t handle, const char* what) {
-		bb_stream* stream = bb_stream_get(handle, what);
-		if (stream->kind != BB_STREAM_FILE) {
-			std::array<char, 96> message;
-			snprintf(message.data(), sizeof(message), "%s: this is not a file.", what);
-			bb_runtime_error(message.data());
-		}
-		return stream->file;
-	}
-
-	int32_t bb_eof(int32_t handle) {
-		bb_stream* stream = bb_stream_get(handle, "Eof");
-		if (stream->kind == BB_STREAM_FILE) {
-			int32_t next = fgetc(stream->file);
-			if (next == EOF) {
-				return 1;
-			}
-			ungetc(next, stream->file);
-			return 0;
-		}
-		return bb_stream_eof(stream);
-	}
-
-	int32_t bb_file_pos(int32_t handle) {
-		return static_cast<int32_t>(bb_file_tell(bb_file(handle, "FilePos")));
-	}
-
-	int32_t bb_seek_file(int32_t handle, int32_t position) {
-		FILE* file = bb_file(handle, "SeekFile");
-		if (bb_file_seek(file, position, SEEK_SET) != 0) {
-			return -1;
-		}
-		return static_cast<int32_t>(bb_file_tell(file));
-	}
-
-	// Reads from a stream, returns how many bytes it managed to read.
-	size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what) {
-		bb_stream* stream = bb_stream_get(handle, what);
-		if (stream->kind == BB_STREAM_FILE) {
-			return fread(data, 1, size, stream->file);
-		}
-		return bb_stream_read(stream, data, size);
-	}
-
-	void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what) {
-		bb_stream* stream = bb_stream_get(handle, what);
-		if (stream->kind == BB_STREAM_FILE) {
-			fwrite(data, 1, size, stream->file);
-		} else {
-			bb_stream_write(stream, data, size);
+	if (bb_files.stream_count >= bb_files.stream_cap) {
+		bb_files.stream_cap = bb_files.stream_cap ? bb_files.stream_cap * 2 : 64u;
+		bb_files.streams = static_cast<bb_stream*>(bb_realloc(bb_files.streams, static_cast<size_t>(bb_files.stream_cap) * sizeof(bb_stream)));
+		if (!bb_files.streams) {
+			bb_runtime_error("Out of memory.");
 		}
 	}
+	if (bb_files.stream_count > static_cast<uint32_t>(INT32_MAX)) {
+		bb_runtime_error("Too many files and streams are open.");
+	}
+	bb_files.streams[bb_files.stream_count] = stream;
+	return static_cast<int32_t>(bb_files.stream_count++);
+}
 
-	// Copies from one stream to the other until one of them has nothing more to give or take.
-	void bb_copy_stream(int32_t source, int32_t destination, int32_t buffer_size) {
-		if ((buffer_size < 1) || (buffer_size > 1024 * 1024)) {
-			bb_runtime_error("CopyStream: the buffer size is not valid.");
+bb_stream* bb_stream_get(int32_t handle, const char* what) {
+	// 0 and negative handles wrap past every slot.
+	if ((static_cast<uint32_t>(handle) - 1u >= bb_files.stream_count - 1u) || (bb_files.streams[static_cast<uint32_t>(handle)].kind == BB_STREAM_NONE)) {
+		std::array<char, 96> message;
+		snprintf(message.data(), sizeof(message), "%s: the file or stream does not exist.", what);
+		bb_runtime_error(message.data());
+	}
+	return &bb_files.streams[static_cast<uint32_t>(handle)];
+}
+
+void bb_stream_remove(int32_t handle) {
+	if (static_cast<uint32_t>(handle) - 1u < bb_files.stream_count - 1u) {
+		memset(&bb_files.streams[static_cast<uint32_t>(handle)], 0, sizeof(bb_stream));
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Files
+////////////////////////////////////////////////////////////////////////////////
+int32_t bb_open(const char* path, const char* mode) {
+	int32_t std = bb_std_open(path);
+	if (std >= 0) {
+		return std;
+	}
+	char* real = bb_path(path);
+	FILE* file = bb_name_fopen(real, mode);
+	bb_free(real);
+	if (!file) {
+		return 0;
+	}
+	bb_stream stream;
+	memset(&stream, 0, sizeof(stream));
+	stream.kind = BB_STREAM_FILE;
+	stream.file = file;
+	return bb_stream_add(stream);
+}
+
+int32_t bb_read_file(const char* path) {
+	return bb_open(path, "rb");
+}
+
+int32_t bb_write_file(const char* path) {
+	return bb_open(path, "wb");
+}
+
+int32_t bb_open_file(const char* path) {
+	return bb_open(path, "r+b"); // Like the original, this does not make a file that is missing.
+}
+
+void bb_close_file(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("CloseFile", "file or stream");
+		return;
+	}
+	bb_stream* stream = bb_stream_get(handle, "CloseFile");
+	if (stream->kind == BB_STREAM_FILE) {
+		fclose(stream->file);
+	} else if (stream->close) {
+		stream->close(stream);
+	}
+	bb_stream_remove(handle);
+}
+
+// FlushFile: what was written to a file and is still in the runtime's buffer goes to the file now, so that it is there even if the
+// program is ended from outside or crashes. Other streams (TCP, UDP, processes, std:out) have no buffer of their own: nothing to do.
+void bb_flush_file(int32_t handle) {
+	bb_stream* stream = bb_stream_get(handle, "FlushFile");
+	if (stream->kind == BB_STREAM_FILE) {
+		fflush(stream->file);
+	}
+}
+
+FILE* bb_file(int32_t handle, const char* what) {
+	bb_stream* stream = bb_stream_get(handle, what);
+	if (stream->kind != BB_STREAM_FILE) {
+		std::array<char, 96> message;
+		snprintf(message.data(), sizeof(message), "%s: this is not a file.", what);
+		bb_runtime_error(message.data());
+	}
+	return stream->file;
+}
+
+int32_t bb_eof(int32_t handle) {
+	bb_stream* stream = bb_stream_get(handle, "Eof");
+	if (stream->kind == BB_STREAM_FILE) {
+		int32_t next = fgetc(stream->file);
+		if (next == EOF) {
+			return 1;
 		}
-		bb_stream* target = bb_stream_get(destination, "CopyStream");
-		uint8_t* buffer = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(buffer_size)));
-		if (!buffer) {
-			bb_runtime_error("CopyStream: out of memory.");
+		ungetc(next, stream->file);
+		return 0;
+	}
+	return bb_stream_eof(stream);
+}
+
+int32_t bb_file_pos(int32_t handle) {
+	return static_cast<int32_t>(bb_file_tell(bb_file(handle, "FilePos")));
+}
+
+int32_t bb_seek_file(int32_t handle, int32_t position) {
+	FILE* file = bb_file(handle, "SeekFile");
+	if (bb_file_seek(file, position, SEEK_SET) != 0) {
+		return -1;
+	}
+	return static_cast<int32_t>(bb_file_tell(file));
+}
+
+// Reads from a stream, returns how many bytes it managed to read.
+size_t bb_read_bytes(int32_t handle, void* data, size_t size, const char* what) {
+	bb_stream* stream = bb_stream_get(handle, what);
+	if (stream->kind == BB_STREAM_FILE) {
+		return fread(data, 1, size, stream->file);
+	}
+	return bb_stream_read(stream, data, size);
+}
+
+void bb_write_bytes(int32_t handle, const void* data, size_t size, const char* what) {
+	bb_stream* stream = bb_stream_get(handle, what);
+	if (stream->kind == BB_STREAM_FILE) {
+		fwrite(data, 1, size, stream->file);
+	} else {
+		bb_stream_write(stream, data, size);
+	}
+}
+
+// Copies from one stream to the other until one of them has nothing more to give or take.
+void bb_copy_stream(int32_t source, int32_t destination, int32_t buffer_size) {
+	if ((buffer_size < 1) || (buffer_size > 1024 * 1024)) {
+		bb_runtime_error("CopyStream: the buffer size is not valid.");
+	}
+	bb_stream* target = bb_stream_get(destination, "CopyStream");
+	uint8_t* buffer = static_cast<uint8_t*>(bb_malloc(static_cast<size_t>(buffer_size)));
+	if (!buffer) {
+		bb_runtime_error("CopyStream: out of memory.");
+	}
+	// A file that is written to is always "at the end", which does not stop anything. A connection that is gone does.
+	while (!bb_eof(source) && ((target->kind == BB_STREAM_FILE) || !bb_eof(destination))) {
+		size_t count = bb_read_bytes(source, buffer, static_cast<size_t>(buffer_size), "CopyStream");
+		bb_write_bytes(destination, buffer, count, "CopyStream");
+		if (count < static_cast<size_t>(buffer_size)) {
+			break;
 		}
-		// A file that is written to is always "at the end", which does not stop anything. A connection that is gone does.
-		while (!bb_eof(source) && ((target->kind == BB_STREAM_FILE) || !bb_eof(destination))) {
-			size_t count = bb_read_bytes(source, buffer, static_cast<size_t>(buffer_size), "CopyStream");
-			bb_write_bytes(destination, buffer, count, "CopyStream");
-			if (count < static_cast<size_t>(buffer_size)) {
-				break;
-			}
+	}
+	bb_free(buffer);
+}
+
+int32_t bb_read_byte(int32_t handle) {
+	uint8_t byte = 0;
+	bb_read_bytes(handle, &byte, 1, "ReadByte");
+	return byte;
+}
+
+int32_t bb_read_short(int32_t handle) {
+	std::array<uint8_t, 2> b = {0, 0};
+	bb_read_bytes(handle, b.data(), 2, "ReadShort");
+	return static_cast<int32_t>(b[0] | (b[1] << 8));
+}
+
+int32_t bb_read_int(int32_t handle) {
+	std::array<uint8_t, 4> b = {0, 0, 0, 0};
+	bb_read_bytes(handle, b.data(), 4, "ReadInt");
+	return static_cast<int32_t>(static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) | (static_cast<uint32_t>(b[2]) << 16) | (static_cast<uint32_t>(b[3]) << 24));
+}
+
+float bb_read_float(int32_t handle) {
+	int32_t bits = bb_read_int(handle);
+	float number;
+	memcpy(&number, &bits, sizeof(number));
+	return number;
+}
+
+// Text read from a file or stream becomes a string. Outside compatibility mode a string holds UTF-8, so a byte that is not
+// part of valid UTF-8 (a file in Windows-1252, as the original wrote it) becomes the UTF-8 of its Windows-1252 character: the
+// line then compares equal to the same text in the source ("Über" = "Über"), and Instr and Replace find it.
+static const char* bb_read_text(const char* data, size_t length) {
+	if (BB_COMPATIBILITY || bb_utf8_valid(data, length)) {
+		return bb_copy(data, length);
+	}
+	size_t converted_length = 0;
+	char* converted = bb_text_to_utf8_n(data, length, &converted_length);
+	char* result = bb_copy(converted, converted_length);
+	bb_free(converted);
+	return result;
+}
+
+// A line, without the line break. Both \r\n and \n end a line.
+const char* bb_read_line(int32_t handle) {
+	size_t cap = 128;
+	size_t len = 0;
+	char* buffer = static_cast<char*>(bb_malloc_or_fail(cap));
+	uint8_t byte;
+	while (bb_read_bytes(handle, &byte, 1, "ReadLine") == 1) {
+		if (byte == '\n') {
+			break;
 		}
-		bb_free(buffer);
-	}
-
-	int32_t bb_read_byte(int32_t handle) {
-		uint8_t byte = 0;
-		bb_read_bytes(handle, &byte, 1, "ReadByte");
-		return byte;
-	}
-
-	int32_t bb_read_short(int32_t handle) {
-		std::array<uint8_t, 2> b = {0, 0};
-		bb_read_bytes(handle, b.data(), 2, "ReadShort");
-		return static_cast<int32_t>(b[0] | (b[1] << 8));
-	}
-
-	int32_t bb_read_int(int32_t handle) {
-		std::array<uint8_t, 4> b = {0, 0, 0, 0};
-		bb_read_bytes(handle, b.data(), 4, "ReadInt");
-		return static_cast<int32_t>(static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) | (static_cast<uint32_t>(b[2]) << 16) | (static_cast<uint32_t>(b[3]) << 24));
-	}
-
-	float bb_read_float(int32_t handle) {
-		int32_t bits = bb_read_int(handle);
-		float number;
-		memcpy(&number, &bits, sizeof(number));
-		return number;
-	}
-
-	// Text read from a file or stream becomes a string. Outside compatibility mode a string holds UTF-8, so a byte that is not
-	// part of valid UTF-8 (a file in Windows-1252, as the original wrote it) becomes the UTF-8 of its Windows-1252 character: the
-	// line then compares equal to the same text in the source ("Über" = "Über"), and Instr and Replace find it.
-	static const char* bb_read_text(const char* data, size_t length) {
-		if (BB_COMPATIBILITY || bb_utf8_valid(data, length)) {
-			return bb_copy(data, length);
+		if (len + 1 >= 16 * 1024 * 1024) {
+			break; // A line that never ends, from a stream that never stops.
 		}
-		size_t converted_length = 0;
-		char* converted = bb_text_to_utf8_n(data, length, &converted_length);
-		char* result = bb_copy(converted, converted_length);
-		bb_free(converted);
-		return result;
-	}
-
-	// A line, without the line break. Both \r\n and \n end a line.
-	const char* bb_read_line(int32_t handle) {
-		size_t cap = 128;
-		size_t len = 0;
-		char* buffer = static_cast<char*>(bb_malloc_or_fail(cap));
-		uint8_t byte;
-		while (bb_read_bytes(handle, &byte, 1, "ReadLine") == 1) {
-			if (byte == '\n') {
-				break;
-			}
-			if (len + 1 >= 16 * 1024 * 1024) {
-				break; // A line that never ends, from a stream that never stops.
-			}
-			if (len + 1 >= cap) {
-				cap *= 2;
-				buffer = static_cast<char*>(bb_realloc_or_fail(buffer, cap));
-			}
-			buffer[len++] = static_cast<char>(byte);
+		if (len + 1 >= cap) {
+			cap *= 2;
+			buffer = static_cast<char*>(bb_realloc_or_fail(buffer, cap));
 		}
-		if (len && (buffer[len - 1] == '\r')) {
-			len--;
-		}
-		const char* result = bb_read_text(buffer, len); // A line can contain NUL.
-		bb_free(buffer);
-		return result;
+		buffer[len++] = static_cast<char>(byte);
 	}
-
-	// Strings in files start with their length, as a 32 bit number.
-	const char* bb_read_string(int32_t handle) {
-		int32_t length = bb_read_int(handle);
-		if (length < 0) {
-			length = 0;
-		}
-		// A length that is more than what is there, as in a broken file or from a stranger on the network, is the end.
-		bb_stream* stream = bb_stream_get(handle, "ReadString");
-		size_t limit = 16 * 1024 * 1024;
-		if (stream->kind == BB_STREAM_FILE) {
-			int64_t here = bb_file_tell(stream->file);
-			if (here >= 0) {
-				bb_file_seek(stream->file, 0, SEEK_END);
-				int64_t end = bb_file_tell(stream->file);
-				bb_file_seek(stream->file, here, SEEK_SET);
-				limit = (end > here) ? static_cast<size_t>(end - here) : 0;
-			}
-		}
-		if (static_cast<size_t>(length) > limit) {
-			length = static_cast<int32_t>(limit);
-		}
-		char* buffer = bb_alloc(static_cast<size_t>(length));
-		size_t got = bb_read_bytes(handle, buffer, static_cast<size_t>(length), "ReadString");
-		if ((got < static_cast<size_t>(length)) || (!BB_COMPATIBILITY && !bb_utf8_valid(buffer, got))) {
-			const char* text = bb_read_text(buffer, got); // The file ended early: what was there is the string.
-			bb_str_free(buffer);
-			return text;
-		}
-		return buffer;
+	if (len && (buffer[len - 1] == '\r')) {
+		len--;
 	}
+	const char* result = bb_read_text(buffer, len); // A line can contain NUL.
+	bb_free(buffer);
+	return result;
+}
 
-	void bb_write_byte(int32_t handle, int32_t value) {
-		uint8_t byte = static_cast<uint8_t>(value);
-		bb_write_bytes(handle, &byte, 1, "WriteByte");
+// Strings in files start with their length, as a 32 bit number.
+const char* bb_read_string(int32_t handle) {
+	int32_t length = bb_read_int(handle);
+	if (length < 0) {
+		length = 0;
 	}
-
-	void bb_write_short(int32_t handle, int32_t value) {
-		std::array<uint8_t, 2> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8)};
-		bb_write_bytes(handle, b.data(), 2, "WriteShort");
-	}
-
-	void bb_write_int(int32_t handle, int32_t value) {
-		std::array<uint8_t, 4> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
-		bb_write_bytes(handle, b.data(), 4, "WriteInt");
-	}
-
-	void bb_write_float(int32_t handle, float value) {
-		int32_t bits;
-		memcpy(&bits, &value, sizeof(bits));
-		bb_write_int(handle, bits);
-	}
-
-	void bb_write_line(int32_t handle, const char* text) {
-		bb_write_bytes(handle, bb_s(text), bb_slen(text), "WriteLine");
-		bb_write_bytes(handle, "\r\n", 2, "WriteLine");
-	}
-
-	void bb_write_string(int32_t handle, const char* text) {
-		int32_t length = static_cast<int32_t>(bb_slen(text));
-		bb_write_int(handle, length);
-		bb_write_bytes(handle, bb_s(text), static_cast<size_t>(length), "WriteString");
-	}
-
-	int32_t bb_read_avail(int32_t handle) {
-		bb_stream* stream = bb_stream_get(handle, "ReadAvail");
-		if (stream->kind == BB_STREAM_FILE) {
-			int64_t here = bb_file_tell(stream->file);
+	// A length that is more than what is there, as in a broken file or from a stranger on the network, is the end.
+	bb_stream* stream = bb_stream_get(handle, "ReadString");
+	size_t limit = 16 * 1024 * 1024;
+	if (stream->kind == BB_STREAM_FILE) {
+		int64_t here = bb_file_tell(stream->file);
+		if (here >= 0) {
 			bb_file_seek(stream->file, 0, SEEK_END);
 			int64_t end = bb_file_tell(stream->file);
 			bb_file_seek(stream->file, here, SEEK_SET);
-			int64_t left = end - here;
-			return (left > INT32_MAX) ? INT32_MAX : static_cast<int32_t>(left); // More than a Blitz Int holds is as much as it holds.
+			limit = (end > here) ? static_cast<size_t>(end - here) : 0;
 		}
-		return bb_stream_available(stream);
 	}
-
-	////////////////////////////////////////////////////////////////////////////////
-
-	int32_t bb_live_streams(void) {
-		uint32_t count = 0;
-		for (uint32_t i = 1; i < bb_files.stream_count; i++) {
-			count += (bb_files.streams[i].kind != BB_STREAM_NONE) ? 1u : 0u;
-		}
-		return static_cast<int32_t>(count);
+	if (static_cast<size_t>(length) > limit) {
+		length = static_cast<int32_t>(limit);
 	}
+	char* buffer = bb_alloc(static_cast<size_t>(length));
+	size_t got = bb_read_bytes(handle, buffer, static_cast<size_t>(length), "ReadString");
+	if ((got < static_cast<size_t>(length)) || (!BB_COMPATIBILITY && !bb_utf8_valid(buffer, got))) {
+		const char* text = bb_read_text(buffer, got); // The file ended early: what was there is the string.
+		bb_str_free(buffer);
+		return text;
+	}
+	return buffer;
+}
+
+void bb_write_byte(int32_t handle, int32_t value) {
+	uint8_t byte = static_cast<uint8_t>(value);
+	bb_write_bytes(handle, &byte, 1, "WriteByte");
+}
+
+void bb_write_short(int32_t handle, int32_t value) {
+	std::array<uint8_t, 2> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8)};
+	bb_write_bytes(handle, b.data(), 2, "WriteShort");
+}
+
+void bb_write_int(int32_t handle, int32_t value) {
+	std::array<uint8_t, 4> b = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
+	bb_write_bytes(handle, b.data(), 4, "WriteInt");
+}
+
+void bb_write_float(int32_t handle, float value) {
+	int32_t bits;
+	memcpy(&bits, &value, sizeof(bits));
+	bb_write_int(handle, bits);
+}
+
+void bb_write_line(int32_t handle, const char* text) {
+	bb_write_bytes(handle, bb_s(text), bb_slen(text), "WriteLine");
+	bb_write_bytes(handle, "\r\n", 2, "WriteLine");
+}
+
+void bb_write_string(int32_t handle, const char* text) {
+	int32_t length = static_cast<int32_t>(bb_slen(text));
+	bb_write_int(handle, length);
+	bb_write_bytes(handle, bb_s(text), static_cast<size_t>(length), "WriteString");
+}
+
+int32_t bb_read_avail(int32_t handle) {
+	bb_stream* stream = bb_stream_get(handle, "ReadAvail");
+	if (stream->kind == BB_STREAM_FILE) {
+		int64_t here = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, 0, SEEK_END);
+		int64_t end = bb_file_tell(stream->file);
+		bb_file_seek(stream->file, here, SEEK_SET);
+		int64_t left = end - here;
+		return (left > INT32_MAX) ? INT32_MAX : static_cast<int32_t>(left); // More than a Blitz Int holds is as much as it holds.
+	}
+	return bb_stream_available(stream);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+int32_t bb_live_streams(void) {
+	uint32_t count = 0;
+	for (uint32_t i = 1; i < bb_files.stream_count; i++) {
+		count += (bb_files.streams[i].kind != BB_STREAM_NONE) ? 1u : 0u;
+	}
+	return static_cast<int32_t>(count);
 }

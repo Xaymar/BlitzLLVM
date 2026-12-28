@@ -33,7 +33,7 @@
 #include "blitzllvm/runtime/core/parallel.hpp"
 #include "core/compatibility.hpp"
 #include "scene/render/internal.hpp"
-extern "C" int32_t bb_is_debug(void);
+int32_t bb_is_debug(void);
 
 using namespace blitzllvm::runtime::gfx;
 using blitzllvm::types::float32_matrix4x4_t;
@@ -1764,405 +1764,402 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// PreloadShader shader, all: compiles shaders and builds their pipelines now instead of at the first draw that needs them, so that a
-	// program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
-	// layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
-	// 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
-	// device it does nothing. A shader of the program (LoadShader, CreateShader): its versions of the 3D pipelines that the current settings
-	// use, and with all 1 the ones of every kind of order-independent transparency too (see preload_user_shader).
-	void bb_preload_shader(int32_t shader, int32_t all) {
-		const bool every = (all != 0);
-		if (shader != 0) {
-			int32_t values = 0;
-			blitzllvm::runtime::gfx::user_shader* custom = blitzllvm::runtime::gfx::user_shader_of(blitzllvm::runtime::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
-			if (!custom) {
-				bb_runtime_error("PreloadShader: the shader does not exist.");
-				return;
-			}
-			if (!blitzllvm::runtime::rhi::has_device()) {
-				return;
-			}
-			std::string log;
-			if (!blitzllvm::runtime::gfx::preload_user_shader(*custom, every, log)) {
-				std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
-				bb_runtime_error(message.c_str());
-				custom->alive = false;
-			}
+// PreloadShader shader, all: compiles shaders and builds their pipelines now instead of at the first draw that needs them, so that a
+// program can do it on a loading screen. Shader 0 is the shaders of BlitzLLVM itself: the versions of the 3D pipelines with texture
+// layers, the passes of order-independent transparency and SMAA where they are on, and the compute shaders that pose meshes. With all
+// 1 the shaders of the settings that are off go to the shader cache too, so turning them on later compiles less. Without a graphics
+// device it does nothing. A shader of the program (LoadShader, CreateShader): its versions of the 3D pipelines that the current settings
+// use, and with all 1 the ones of every kind of order-independent transparency too (see preload_user_shader).
+void bb_preload_shader(int32_t shader, int32_t all) {
+	const bool every = (all != 0);
+	if (shader != 0) {
+		int32_t values = 0;
+		blitzllvm::runtime::gfx::user_shader* custom = blitzllvm::runtime::gfx::user_shader_of(blitzllvm::runtime::gfx::user_shader_use(shader, values)); // A shader instance preloads its shader.
+		if (!custom) {
+			bb_runtime_error("PreloadShader: the shader does not exist.");
 			return;
 		}
 		if (!blitzllvm::runtime::rhi::has_device()) {
 			return;
 		}
-		blitzllvm::runtime::gfx::preload_pipelines_3d(every);
-		blitzllvm::runtime::gfx::preload_oit(every);
-		blitzllvm::runtime::gfx::preload_antialias(every);
-		blitzllvm::runtime::gfx::preload_pose();
-		blitzllvm::runtime::gfx::preload_sort();
+		std::string log;
+		if (!blitzllvm::runtime::gfx::preload_user_shader(*custom, every, log)) {
+			std::string message = "PreloadShader: the shader " + custom->name + " does not compile for this device:\n" + log;
+			bb_runtime_error(message.c_str());
+			custom->alive = false;
+		}
+		return;
 	}
-
-	// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
-	void bb_default_entity_lighting(int32_t mode) {
-		blitzllvm::runtime::gfx::set_entity_lighting_default(mode);
+	if (!blitzllvm::runtime::rhi::has_device()) {
+		return;
 	}
+	blitzllvm::runtime::gfx::preload_pipelines_3d(every);
+	blitzllvm::runtime::gfx::preload_oit(every);
+	blitzllvm::runtime::gfx::preload_antialias(every);
+	blitzllvm::runtime::gfx::preload_pose();
+	blitzllvm::runtime::gfx::preload_sort();
+}
 
-	int32_t bb_get_default_entity_lighting(void) {
-		return blitzllvm::runtime::gfx::entity_lighting_default();
+// DefaultEntityLighting: the EntityLighting mode of every entity that was not given one of its own, from the next render on.
+void bb_default_entity_lighting(int32_t mode) {
+	blitzllvm::runtime::gfx::set_entity_lighting_default(mode);
+}
+
+int32_t bb_get_default_entity_lighting(void) {
+	return blitzllvm::runtime::gfx::entity_lighting_default();
+}
+
+void bb_camera_project(int32_t camera, float x, float y, float z) {
+	project_point(*need_camera(camera, "CameraProject"), camera, x, y, z, projected);
+}
+
+float bb_projected_x(void) {
+	return projected[0];
+}
+
+float bb_projected_y(void) {
+	return projected[1];
+}
+
+float bb_projected_z(void) {
+	return projected[2];
+}
+
+// Whether any part of the entity is in the picture of the camera. Meshes count with a sphere around them.
+int32_t bb_entity_in_view(int32_t entity, int32_t camera) {
+	blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_IN_VIEW);
+	blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(entity);
+	if (!e) {
+		bb_runtime_error("EntityInView: the entity does not exist.");
 	}
-
-	void bb_camera_project(int32_t camera, float x, float y, float z) {
-		project_point(*need_camera(camera, "CameraProject"), camera, x, y, z, projected);
-	}
-
-	float bb_projected_x(void) {
-		return projected[0];
-	}
-
-	float bb_projected_y(void) {
-		return projected[1];
-	}
-
-	float bb_projected_z(void) {
-		return projected[2];
-	}
-
-	// Whether any part of the entity is in the picture of the camera. Meshes count with a sphere around them.
-	int32_t bb_entity_in_view(int32_t entity, int32_t camera) {
-		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_IN_VIEW);
-		blitzllvm::runtime::entity* e = blitzllvm::runtime::get_entity(entity);
-		if (!e) {
-			bb_runtime_error("EntityInView: the entity does not exist.");
-		}
-		blitzllvm::runtime::entity* cam = need_camera(camera, "EntityInView");
-		int32_rect_t viewport;
-		if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
-			return 0;
-		}
-
-		// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
-		float32_vector3_t lo = {0, 0, 0};
-		float32_vector3_t hi = {0, 0, 0};
-		if (blitzllvm::runtime::is_drawn(e->type)) {
-			blitzllvm::runtime::update_terrain(*e);
-			float32_vector3_t mesh_lo;
-			float32_vector3_t mesh_hi;
-			bool any = blitzllvm::runtime::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
-			if (e->drawn.has_cull_box) {
-				// MeshCullBox says what box decides.
-				for (uint32_t k = 0; k < 3; k++) {
-					mesh_lo[k] = e->look.cull_box[0][k];
-					mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
-				}
-				any = true;
-			}
-			if (any) {
-				memcpy(lo.data(), mesh_lo.data(), sizeof(lo));
-				memcpy(hi.data(), mesh_hi.data(), sizeof(hi));
-			}
-		}
-
-		float32_matrix4x4_t m = blitzllvm::runtime::world_matrix(entity);
-		std::array<float32_vector3_t, 8> corners;
-		for (uint32_t corner = 0; corner < 8; corner++) {
-			float32_vector3_t local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
-			for (uint32_t row = 0; row < 3; row++) {
-				corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
-			}
-		}
-
-		float32_matrix4x4_t world;
-		float32_matrix4x4_t view;
-		float32_matrix4x4_t proj;
-		float32_matrix4x4_t vp;
-		camera_view(camera, *cam, world, view);
-		projection(proj, *cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
-		vp = proj * view;
-
-		// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
-		std::array<float32_vector4_t, 4> row;
-		for (uint32_t r = 0; r < 4; r++) {
-			for (uint32_t c = 0; c < 4; c++) {
-				row[r][c] = vp[c * 4 + r];
-			}
-		}
-		std::array<float32_vector4_t, 6> planes;
-		for (uint32_t c = 0; c < 4; c++) {
-			planes[0][c] = row[3][c] + row[0][c];
-			planes[1][c] = row[3][c] - row[0][c];
-			planes[2][c] = row[3][c] + row[1][c];
-			planes[3][c] = row[3][c] - row[1][c];
-			planes[4][c] = row[2][c];
-			planes[5][c] = row[3][c] - row[2][c];
-		}
-		// It is seen unless all of the corners of the box are on the outside of one of the planes.
-		for (uint32_t i = 0; i < 6; i++) {
-			int32_t outside = 0;
-			for (uint32_t corner = 0; corner < 8; corner++) {
-				float distance = planes[i][0] * corners[corner][0] + planes[i][1] * corners[corner][1] + planes[i][2] * corners[corner][2] + planes[i][3];
-				outside += distance < 0 ? 1 : 0;
-			}
-			if (outside == 8) {
-				return 0;
-			}
-		}
-		return 1;
-	}
-
-	// Stats3D 1000 to 1003: draw calls, pipeline binds, texture binds and buffer binds of what RenderWorld drew since it began.
-	int32_t bb_draw_stats(int32_t which) {
-		if (!active()) {
-			return 0;
-		}
-		flush(); // What waits to be drawn counts too.
-		switch (which) {
-		case 0:
-			return static_cast<int32_t>(stats3d.draws);
-		case 1:
-			return static_cast<int32_t>(stats3d.pipelines);
-		case 2:
-			return static_cast<int32_t>(stats3d.textures);
-		case 3:
-			return static_cast<int32_t>(stats3d.buffers);
-		}
+	blitzllvm::runtime::entity* cam = need_camera(camera, "EntityInView");
+	int32_rect_t viewport;
+	if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
 		return 0;
 	}
 
-	// Draw only the edges of everything, if the GPU can.
-	// A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
-	// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
-	// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics/triangle_sort.cpp). It
-	// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
-	void bb_transparency_distance_sort_mode(int32_t mode) {
-		sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
+	// The box around the surfaces, in the space of the entity. Like in the original, what is not a mesh is a point.
+	float32_vector3_t lo = {0, 0, 0};
+	float32_vector3_t hi = {0, 0, 0};
+	if (blitzllvm::runtime::is_drawn(e->type)) {
+		blitzllvm::runtime::update_terrain(*e);
+		float32_vector3_t mesh_lo;
+		float32_vector3_t mesh_hi;
+		bool any = blitzllvm::runtime::mesh_bounds(*e, mesh_lo.data(), mesh_hi.data());
+		if (e->drawn.has_cull_box) {
+			// MeshCullBox says what box decides.
+			for (uint32_t k = 0; k < 3; k++) {
+				mesh_lo[k] = e->look.cull_box[0][k];
+				mesh_hi[k] = e->look.cull_box[0][k] + e->look.cull_box[1][k];
+			}
+			any = true;
+		}
+		if (any) {
+			memcpy(lo.data(), mesh_lo.data(), sizeof(lo));
+			memcpy(hi.data(), mesh_hi.data(), sizeof(hi));
+		}
 	}
 
-	void bb_wire_frame(int32_t on) {
-		g.wireframe = (on != 0) && g.can.wireframe;
+	float32_matrix4x4_t m = blitzllvm::runtime::world_matrix(entity);
+	std::array<float32_vector3_t, 8> corners;
+	for (uint32_t corner = 0; corner < 8; corner++) {
+		float32_vector3_t local = {(corner & 1) ? hi[0] : lo[0], (corner & 2) ? hi[1] : lo[1], (corner & 4) ? hi[2] : lo[2]};
+		for (uint32_t row = 0; row < 3; row++) {
+			corners[corner][row] = m[0 + row] * local[0] + m[4 + row] * local[1] + m[8 + row] * local[2] + m[12 + row];
+		}
 	}
 
-	// Picks what is under a pixel of the camera's view.
-	int32_t bb_camera_pick(int32_t camera, float x, float y) {
-		blitzllvm::runtime::entity* cam = need_camera(camera, "CameraPick");
-		int32_rect_t viewport;
-		if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
+	float32_matrix4x4_t world;
+	float32_matrix4x4_t view;
+	float32_matrix4x4_t proj;
+	float32_matrix4x4_t vp;
+	camera_view(camera, *cam, world, view);
+	projection(proj, *cam, static_cast<float>(viewport.w), static_cast<float>(viewport.h));
+	vp = proj * view;
+
+	// The planes of the view, from the rows of the matrix: left, right, bottom, top, far and near (the depth is reversed).
+	std::array<float32_vector4_t, 4> row;
+	for (uint32_t r = 0; r < 4; r++) {
+		for (uint32_t c = 0; c < 4; c++) {
+			row[r][c] = vp[c * 4 + r];
+		}
+	}
+	std::array<float32_vector4_t, 6> planes;
+	for (uint32_t c = 0; c < 4; c++) {
+		planes[0][c] = row[3][c] + row[0][c];
+		planes[1][c] = row[3][c] - row[0][c];
+		planes[2][c] = row[3][c] + row[1][c];
+		planes[3][c] = row[3][c] - row[1][c];
+		planes[4][c] = row[2][c];
+		planes[5][c] = row[3][c] - row[2][c];
+	}
+	// It is seen unless all of the corners of the box are on the outside of one of the planes.
+	for (uint32_t i = 0; i < 6; i++) {
+		int32_t outside = 0;
+		for (uint32_t corner = 0; corner < 8; corner++) {
+			float distance = planes[i][0] * corners[corner][0] + planes[i][1] * corners[corner][1] + planes[i][2] * corners[corner][2] + planes[i][3];
+			outside += distance < 0 ? 1 : 0;
+		}
+		if (outside == 8) {
 			return 0;
 		}
-		float sx = cam->cam->cam_zoom;
-		float sy = cam->cam->cam_zoom * (static_cast<float>(viewport.w) / static_cast<float>(viewport.h));
-		float ndc_x = (x - static_cast<float>(viewport.x)) / static_cast<float>(viewport.w) * 2 - 1;
-		float ndc_y = (y - static_cast<float>(viewport.y)) / static_cast<float>(viewport.h) * 2 - 1;
-		float32_vector3_t local = {ndc_x / sx, -ndc_y / sy, 1};
-		float32_matrix4x4_t m;
-		float32_matrix4x4_t view;
-		camera_view(camera, *cam, m, view);
-		if (cam->cam->cam_custom_projection) {
-			// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
-			std::array<double, 16> inverse;
-			if (!invert_matrix(cam->cam->cam_projection_matrix, inverse.data())) {
+	}
+	return 1;
+}
+
+// Stats3D 1000 to 1003: draw calls, pipeline binds, texture binds and buffer binds of what RenderWorld drew since it began.
+int32_t bb_draw_stats(int32_t which) {
+	if (!active()) {
+		return 0;
+	}
+	flush(); // What waits to be drawn counts too.
+	switch (which) {
+	case 0:
+		return static_cast<int32_t>(stats3d.draws);
+	case 1:
+		return static_cast<int32_t>(stats3d.pipelines);
+	case 2:
+		return static_cast<int32_t>(stats3d.textures);
+	case 3:
+		return static_cast<int32_t>(stats3d.buffers);
+	}
+	return 0;
+}
+
+// Draw only the edges of everything, if the GPU can.
+// A BlitzLLVM extension: how see-through draws are ordered: along the view axis of the camera (the distance in front of it, as the
+// depth buffer sees it) and not by the distance in space like the original does. Mode 0 is the default, mode 1 the view distance; 2 and 3
+// are 0 and 1 with the triangles of see-through draws of the same state sorted far to near together on the GPU (graphics/triangle_sort.cpp). It
+// applies from the next RenderWorld, and does not change fading with EntityAutoFade, which keeps going by the distance in space.
+void bb_transparency_distance_sort_mode(int32_t mode) {
+	sort_view = ((mode >= 0) && (mode <= 3)) ? mode : 0;
+}
+
+void bb_wire_frame(int32_t on) {
+	g.wireframe = (on != 0) && g.can.wireframe;
+}
+
+// Picks what is under a pixel of the camera's view.
+int32_t bb_camera_pick(int32_t camera, float x, float y) {
+	blitzllvm::runtime::entity* cam = need_camera(camera, "CameraPick");
+	int32_rect_t viewport;
+	if (!camera_viewport(*cam, static_cast<int32_t>(g.width), static_cast<int32_t>(g.height), viewport)) {
+		return 0;
+	}
+	float sx = cam->cam->cam_zoom;
+	float sy = cam->cam->cam_zoom * (static_cast<float>(viewport.w) / static_cast<float>(viewport.h));
+	float ndc_x = (x - static_cast<float>(viewport.x)) / static_cast<float>(viewport.w) * 2 - 1;
+	float ndc_y = (y - static_cast<float>(viewport.y)) / static_cast<float>(viewport.h) * 2 - 1;
+	float32_vector3_t local = {ndc_x / sx, -ndc_y / sy, 1};
+	float32_matrix4x4_t m;
+	float32_matrix4x4_t view;
+	camera_view(camera, *cam, m, view);
+	if (cam->cam->cam_custom_projection) {
+		// The line goes from the near to the far plane of the matrix, through the pixel: both ends are found with its inverse.
+		std::array<double, 16> inverse;
+		if (!invert_matrix(cam->cam->cam_projection_matrix, inverse.data())) {
+			return 0;
+		}
+		std::array<blitzllvm::types::float64_vector3_t, 2> ends;
+		for (uint32_t end = 0; end < 2; end++) {
+			blitzllvm::types::float64_vector4_t clip = {ndc_x, -ndc_y, static_cast<double>(end), 1};
+			blitzllvm::types::float64_vector4_t p;
+			for (uint32_t r = 0; r < 4; r++) {
+				p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
+			}
+			if (fabs(p[3]) < 1e-12) {
 				return 0;
 			}
-			std::array<blitzllvm::types::float64_vector3_t, 2> ends;
-			for (uint32_t end = 0; end < 2; end++) {
-				blitzllvm::types::float64_vector4_t clip = {ndc_x, -ndc_y, static_cast<double>(end), 1};
-				blitzllvm::types::float64_vector4_t p;
-				for (uint32_t r = 0; r < 4; r++) {
-					p[r] = inverse[r] * clip[0] + inverse[4 + r] * clip[1] + inverse[8 + r] * clip[2] + inverse[12 + r] * clip[3];
-				}
-				if (fabs(p[3]) < 1e-12) {
-					return 0;
-				}
-				for (uint32_t r = 0; r < 3; r++) {
-					ends[end][r] = p[r] / p[3];
-				}
-			}
-			blitzllvm::types::float64_vector3_t start;
-			blitzllvm::types::float64_vector3_t finish;
 			for (uint32_t r = 0; r < 3; r++) {
-				start[r] = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
-				finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
-			}
-			return bb_line_pick(static_cast<float>(start[0]), static_cast<float>(start[1]), static_cast<float>(start[2]), static_cast<float>(finish[0] - start[0]), static_cast<float>(finish[1] - start[1]), static_cast<float>(finish[2] - start[2]), 0);
-		}
-		// Like the original the line ends as far along the view direction as the far plane, so its time is the depth over the far plane.
-		float range = cam->cam->cam_far;
-		float dx = (m[0] * local[0] + m[4] * local[1] + m[8] * local[2]) * range;
-		float dy = (m[1] * local[0] + m[5] * local[1] + m[9] * local[2]) * range;
-		float dz = (m[2] * local[0] + m[6] * local[1] + m[10] * local[2]) * range;
-		return bb_line_pick(m[12], m[13], m[14], dx, dy, dz, 0);
-	}
-
-	// The checks that RenderWorld and RenderCamera make of the buffer they draw into.
-	static void check_world_target(int32_t buffer, const char* what) {
-		std::array<char, 160> message;
-		// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
-		if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
-			texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
-			if (tex && !(tex->flags & TEXTURE_TARGET)) {
-				snprintf(message.data(), sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
-				bb_runtime_error(message.data());
+				ends[end][r] = p[r] / p[3];
 			}
 		}
-		if (active() && resolve_target(buffer).image && (buffer >= image_buffer_base) && (buffer < texture_buffer_base)) {
-			snprintf(message.data(), sizeof(message), "%s can not draw to an image, use a texture.", what);
-			fail(message.data());
+		blitzllvm::types::float64_vector3_t start;
+		blitzllvm::types::float64_vector3_t finish;
+		for (uint32_t r = 0; r < 3; r++) {
+			start[r] = m[r] * ends[0][0] + m[4 + r] * ends[0][1] + m[8 + r] * ends[0][2] + m[12 + r];
+			finish[r] = m[r] * ends[1][0] + m[4 + r] * ends[1][1] + m[8 + r] * ends[1][2] + m[12 + r];
+		}
+		return bb_line_pick(static_cast<float>(start[0]), static_cast<float>(start[1]), static_cast<float>(start[2]), static_cast<float>(finish[0] - start[0]), static_cast<float>(finish[1] - start[1]), static_cast<float>(finish[2] - start[2]), 0);
+	}
+	// Like the original the line ends as far along the view direction as the far plane, so its time is the depth over the far plane.
+	float range = cam->cam->cam_far;
+	float dx = (m[0] * local[0] + m[4] * local[1] + m[8] * local[2]) * range;
+	float dy = (m[1] * local[0] + m[5] * local[1] + m[9] * local[2]) * range;
+	float dz = (m[2] * local[0] + m[6] * local[1] + m[10] * local[2]) * range;
+	return bb_line_pick(m[12], m[13], m[14], dx, dy, dz, 0);
+}
+
+// The checks that RenderWorld and RenderCamera make of the buffer they draw into.
+static void check_world_target(int32_t buffer, const char* what) {
+	std::array<char, 160> message;
+	// A texture that was not made as a render target can be drawn on in 2D, but the world is only rendered into one that was (flag 4096).
+	if (__builtin_expect(bb_is_debug() != 0, 0) && (buffer >= texture_buffer_base)) {
+		texture_entry* tex = live_texture_of(texture_of_buffer(buffer));
+		if (tex && !(tex->flags & TEXTURE_TARGET)) {
+			snprintf(message.data(), sizeof(message), "%s: the texture is not a render target, give it flag 4096 when it is made.", what);
+			bb_runtime_error(message.data());
 		}
 	}
+	if (active() && resolve_target(buffer).image && (buffer >= image_buffer_base) && (buffer < texture_buffer_base)) {
+		snprintf(message.data(), sizeof(message), "%s can not draw to an image, use a texture.", what);
+		fail(message.data());
+	}
+}
 
-	// What is the same for every camera that draws the world: the lights, the mirrors and the tween. What is only done once a frame (movies, sounds,
-	// the statistics and the frame of antialiasing) is done when every_call is set (RenderWorld), and otherwise only for the first call after a Flip.
-	static uint32_t prepared_flip = ~0u;
+// What is the same for every camera that draws the world: the lights, the mirrors and the tween. What is only done once a frame (movies, sounds,
+// the statistics and the frame of antialiasing) is done when every_call is set (RenderWorld), and otherwise only for the first call after a Flip.
+static uint32_t prepared_flip = ~0u;
 
-	static bool world_begin(float tween, bool every_call, scene_data& data, camera_collector& mirrors) {
-		if (!active()) {
-			return false;
-		}
-		blitzllvm::runtime::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
-		bool new_frame = every_call || (prepared_flip != flip_serial);
-		prepared_flip = flip_serial;
-		if (new_frame) {
-			bb_movie_update(); // The textures of movies are up to date for this frame.
-			bb_sound_update(); // Programs that render every frame never wait with Delay, the sounds of entities follow them here.
-		}
-		acquire_frame(); // The buffers that the scene is written to are not read by the frame before any more.
-		if (new_frame) {
-			antialias_new_frame();
-			g.triangles_drawn = 0;
-			stats3d = {};
-		}
+static bool world_begin(float tween, bool every_call, scene_data& data, camera_collector& mirrors) {
+	if (!active()) {
+		return false;
+	}
+	blitzllvm::runtime::blend_flush(); // Blend shapes whose weights changed are mixed into what is drawn.
+	bool new_frame = every_call || (prepared_flip != flip_serial);
+	prepared_flip = flip_serial;
+	if (new_frame) {
+		bb_movie_update(); // The textures of movies are up to date for this frame.
+		bb_sound_update(); // Programs that render every frame never wait with Delay, the sounds of entities follow them here.
+	}
+	acquire_frame(); // The buffers that the scene is written to are not read by the frame before any more.
+	if (new_frame) {
+		antialias_new_frame();
+		g.triangles_drawn = 0;
+		stats3d = {};
+	}
 
-		data = {};
-		data.ambient[0] = blitzllvm::runtime::ambient_light[0];
-		data.ambient[1] = blitzllvm::runtime::ambient_light[1];
-		data.ambient[2] = blitzllvm::runtime::ambient_light[2];
-		data.ambient[3] = 1;
-		// Things captured by CaptureWorld are drawn between where they were and where they are.
-		blitzllvm::runtime::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
-		blitzllvm::runtime::rendering_world = true;
-		blitzllvm::runtime::grid_begin_frame();
-		light_collector lights = {&data, 0};
+	data = {};
+	data.ambient[0] = blitzllvm::runtime::ambient_light[0];
+	data.ambient[1] = blitzllvm::runtime::ambient_light[1];
+	data.ambient[2] = blitzllvm::runtime::ambient_light[2];
+	data.ambient[3] = 1;
+	// Things captured by CaptureWorld are drawn between where they were and where they are.
+	blitzllvm::runtime::render_tween = tween < 0 ? 0 : (tween > 1 ? 1 : tween);
+	blitzllvm::runtime::rendering_world = true;
+	blitzllvm::runtime::grid_begin_frame();
+	light_collector lights = {&data, 0};
+	{
+		blitzllvm::runtime::profile_scope scan(blitzllvm::runtime::PROFILE_SCAN);
+		// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
+		// original (gxScene::begin); the others light nothing.
+		if (BB_COMPATIBILITY) {
+			blitzllvm::runtime::for_each_visible_in_tree(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
+		} else {
+			blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
+		}
+		current_light_count = lights.count;
+		channel_answer_count = 0;
 		{
-			blitzllvm::runtime::profile_scope scan(blitzllvm::runtime::PROFILE_SCAN);
-			// Compatibility mode keeps the first eight lights in the order of the tree for every draw, like the eight hardware lights of the
-			// original (gxScene::begin); the others light nothing.
-			if (BB_COMPATIBILITY) {
-				blitzllvm::runtime::for_each_visible_in_tree(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
-			} else {
-				blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::LIGHT, collect_light, &lights);
-			}
-			current_light_count = lights.count;
-			channel_answer_count = 0;
-			{
-				// FNV-1a over what decides how much each light does (not the cones, they are not part of that).
-				uint32_t hash = 2166136261u;
-				for (uint32_t i = 0; i < lights.count; i++) {
-					std::array<const uint8_t*, 2> bytes = {reinterpret_cast<const uint8_t*>(data.light_position[i].data()), reinterpret_cast<const uint8_t*>(data.light_color[i].data())};
-					for (const uint8_t* b : bytes) {
-						for (size_t k = 0; k < sizeof(float) * 4; k++) {
-							hash = (hash ^ b[k]) * 16777619u;
-						}
-					}
-					for (int32_t k = 0; k < 8; k++) {
-						hash = (hash ^ static_cast<uint32_t>((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
+			// FNV-1a over what decides how much each light does (not the cones, they are not part of that).
+			uint32_t hash = 2166136261u;
+			for (uint32_t i = 0; i < lights.count; i++) {
+				std::array<const uint8_t*, 2> bytes = {reinterpret_cast<const uint8_t*>(data.light_position[i].data()), reinterpret_cast<const uint8_t*>(data.light_color[i].data())};
+				for (const uint8_t* b : bytes) {
+					for (size_t k = 0; k < sizeof(float) * 4; k++) {
+						hash = (hash ^ b[k]) * 16777619u;
 					}
 				}
-				current_light_hash = hash | 1u;
+				for (int32_t k = 0; k < 8; k++) {
+					hash = (hash ^ static_cast<uint32_t>((light_channels[i] >> (8 * k)) & 255u)) * 16777619u;
+				}
 			}
-			blitzllvm::runtime::for_each_visible_mirror(collect_mirror, &mirrors);
+			current_light_hash = hash | 1u;
 		}
-		return true;
+		blitzllvm::runtime::for_each_visible_mirror(collect_mirror, &mirrors);
 	}
+	return true;
+}
 
-	static void world_end(camera_collector& mirrors) {
-		mirrors.handles.release();
-		blitzllvm::runtime::grid_end_frame();
-		blitzllvm::runtime::render_tween = 1.0f;
-		blitzllvm::runtime::rendering_world = false;
+static void world_end(camera_collector& mirrors) {
+	mirrors.handles.release();
+	blitzllvm::runtime::grid_end_frame();
+	blitzllvm::runtime::render_tween = 1.0f;
+	blitzllvm::runtime::rendering_world = false;
+}
+
+// RenderWorld: draws everything the cameras see into the current buffer.
+void bb_render_world(float tween) {
+	blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
+	check_world_target(g.target, "RenderWorld");
+	refresh_coverage_mips();
+	scene_data data;
+	camera_collector mirrors;
+	if (!world_begin(tween, true, data, mirrors)) {
+		return;
 	}
-
-	// RenderWorld: draws everything the cameras see into the current buffer.
-	void bb_render_world(float tween) {
-		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
-		check_world_target(g.target, "RenderWorld");
-		refresh_coverage_mips();
-		scene_data data;
-		camera_collector mirrors;
-		if (!world_begin(tween, true, data, mirrors)) {
-			return;
-		}
-		if (blitzllvm::runtime::posed_models_made.load(std::memory_order_relaxed)) {
-			blitzllvm::runtime::gfx::preload_pose(); // Nothing once they are there.
-		}
-		camera_collector cameras;
-		blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::CAMERA, collect_camera, &cameras);
-		// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
-		// have the same order keep the order they were made in.
-		std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int32_t a, int32_t b) {
-			blitzllvm::runtime::entity* ea = blitzllvm::runtime::get_entity(a);
-			blitzllvm::runtime::entity* eb = blitzllvm::runtime::get_entity(b);
-			return (ea ? ea->order : 0) > (eb ? eb->order : 0);
-		});
-		blitzllvm::runtime::buffer<int32_t> roots;
-		order_views(cameras.handles, roots);
-		for (uint32_t i = 0; i < cameras.handles.size; i++) {
-			blitzllvm::runtime::entity* cam = blitzllvm::runtime::get_entity(cameras.handles[i]);
-			if (!cam) {
-				continue;
-			}
-			// Cameras that look at nearly the same thing share a pass (see render_group). Mirrors draw a picture of their own for each camera.
-			static std::array<group_view, max_group> views;
-			std::array<float32_vector4_t, 6> planes;
-			bool walk_all = false;
-			uint32_t grouped = mirrors.handles.size ? 1 : form_group(cameras.handles, roots, i, views.data(), planes.data(), walk_all);
-			if (grouped > 1) {
-				render_group(views.data(), grouped, data, walk_all ? nullptr : planes.data());
-				i += grouped - 1;
-			} else {
-				render_camera(cameras.handles[i], *cam, data, mirrors.handles);
-			}
-		}
-		cameras.handles.release();
-		roots.release();
-		world_end(mirrors);
+	if (blitzllvm::runtime::posed_models_made.load(std::memory_order_relaxed)) {
+		blitzllvm::runtime::gfx::preload_pose(); // Nothing once they are there.
 	}
-
-	// RenderCamera camera [, tween]: draws the world as this one camera sees it, into its buffer (SetCameraBuffer) or the current one, and no other
-	// camera. The camera is drawn even if it is hidden, so hidden cameras can be left to RenderCamera while RenderWorld draws the others. A camera
-	// with CameraProjMode 0 draws nothing. Movies and the sounds of entities are brought up to date once a frame, by the first RenderWorld or
-	// RenderCamera after a Flip, and TrisRendered counts what all RenderCamera calls of a frame drew. A BlitzLLVM extension.
-	void bb_render_camera(int32_t camera, float tween) {
-		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
-		blitzllvm::runtime::entity* cam = need_camera(camera, "RenderCamera");
-		check_world_target(cam->cam->cam_buffer ? cam->cam->cam_buffer : g.target, "RenderCamera");
-		if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
-			return;
+	camera_collector cameras;
+	blitzllvm::runtime::for_each_visible(blitzllvm::runtime::entity_type::CAMERA, collect_camera, &cameras);
+	// The cameras draw from the highest EntityOrder to the lowest, so the one with the lowest is drawn last and on top. Cameras that
+	// have the same order keep the order they were made in.
+	std::stable_sort(cameras.handles.data, cameras.handles.data + cameras.handles.size, [](int32_t a, int32_t b) {
+		blitzllvm::runtime::entity* ea = blitzllvm::runtime::get_entity(a);
+		blitzllvm::runtime::entity* eb = blitzllvm::runtime::get_entity(b);
+		return (ea ? ea->order : 0) > (eb ? eb->order : 0);
+	});
+	blitzllvm::runtime::buffer<int32_t> roots;
+	order_views(cameras.handles, roots);
+	for (uint32_t i = 0; i < cameras.handles.size; i++) {
+		blitzllvm::runtime::entity* cam = blitzllvm::runtime::get_entity(cameras.handles[i]);
+		if (!cam) {
+			continue;
 		}
-		refresh_coverage_mips();
-		scene_data data;
-		camera_collector mirrors;
-		if (!world_begin(tween, false, data, mirrors)) {
-			return;
-		}
-		render_camera(camera, *cam, data, mirrors.handles);
-		world_end(mirrors);
-	}
-
-	// The scene lets go of a surface: its GPU buffers go with it.
-	void bb_release_surface_gpu(void* gpu) {
-		if (gpu && blitzllvm::runtime::rhi::has_device()) {
-			release_surface_gpu(static_cast<surface_gpu*>(gpu));
+		// Cameras that look at nearly the same thing share a pass (see render_group). Mirrors draw a picture of their own for each camera.
+		static std::array<group_view, max_group> views;
+		std::array<float32_vector4_t, 6> planes;
+		bool walk_all = false;
+		uint32_t grouped = mirrors.handles.size ? 1 : form_group(cameras.handles, roots, i, views.data(), planes.data(), walk_all);
+		if (grouped > 1) {
+			render_group(views.data(), grouped, data, walk_all ? nullptr : planes.data());
+			i += grouped - 1;
+		} else {
+			render_camera(cameras.handles[i], *cam, data, mirrors.handles);
 		}
 	}
+	cameras.handles.release();
+	roots.release();
+	world_end(mirrors);
+}
 
-	// Called by Delay, so programs that wait keep their window alive and showing what they drew.
-	void bb_graphics_idle(void) {
-		bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
-		bb_sound_update();
-		bb_movie_update();
-		if (active()) {
-			flush();
-			pump();
-			bb_gui_idle(); // Gadgets that changed are drawn.
-		}
+// RenderCamera camera [, tween]: draws the world as this one camera sees it, into its buffer (SetCameraBuffer) or the current one, and no other
+// camera. The camera is drawn even if it is hidden, so hidden cameras can be left to RenderCamera while RenderWorld draws the others. A camera
+// with CameraProjMode 0 draws nothing. Movies and the sounds of entities are brought up to date once a frame, by the first RenderWorld or
+// RenderCamera after a Flip, and TrisRendered counts what all RenderCamera calls of a frame drew. A BlitzLLVM extension.
+void bb_render_camera(int32_t camera, float tween) {
+	blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_RENDER_WORLD);
+	blitzllvm::runtime::entity* cam = need_camera(camera, "RenderCamera");
+	check_world_target(cam->cam->cam_buffer ? cam->cam->cam_buffer : g.target, "RenderCamera");
+	if ((cam->cam->cam_projection == 0) && !cam->cam->cam_custom_projection) {
+		return;
+	}
+	refresh_coverage_mips();
+	scene_data data;
+	camera_collector mirrors;
+	if (!world_begin(tween, false, data, mirrors)) {
+		return;
+	}
+	render_camera(camera, *cam, data, mirrors.handles);
+	world_end(mirrors);
+}
+
+// The scene lets go of a surface: its GPU buffers go with it.
+void bb_release_surface_gpu(void* gpu) {
+	if (gpu && blitzllvm::runtime::rhi::has_device()) {
+		release_surface_gpu(static_cast<surface_gpu*>(gpu));
+	}
+}
+
+// Called by Delay, so programs that wait keep their window alive and showing what they drew.
+void bb_graphics_idle(void) {
+	bb_mem_tick(); // Gives back the allocator's spans that stayed empty for a second.
+	bb_sound_update();
+	bb_movie_update();
+	if (active()) {
+		flush();
+		pump();
+		bb_gui_idle(); // Gadgets that changed are drawn.
 	}
 }

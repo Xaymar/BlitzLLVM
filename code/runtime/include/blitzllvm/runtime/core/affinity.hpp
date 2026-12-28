@@ -12,21 +12,18 @@
 
 #include <stdint.h>
 
-extern "C" {
+// Which CPU the threads of the program prefer. The first CPU the process may use is the one that boosts highest on modern machines, so
+// the thread that runs the program (and so the Blitz code, the culling and the recording of the frame) prefers it, and the helper threads
+// (the work pool, the loaders, the submission and window threads) prefer the other CPUs, and not the SMT sibling of that CPU.
+//
+// Windows: a soft hint (SetThreadIdealProcessorEx), the scheduler may still move a thread when its CPU is busy. Default on.
+// Other systems: nothing is done (the Linux scheduler already places threads well, and macOS has no way to ask for a CPU).
 
-	// Which CPU the threads of the program prefer. The first CPU the process may use is the one that boosts highest on modern machines, so
-	// the thread that runs the program (and so the Blitz code, the culling and the recording of the frame) prefers it, and the helper threads
-	// (the work pool, the loaders, the submission and window threads) prefer the other CPUs, and not the SMT sibling of that CPU.
-	//
-	// Windows: a soft hint (SetThreadIdealProcessorEx), the scheduler may still move a thread when its CPU is busy. Default on.
-	// Other systems: nothing is done (the Linux scheduler already places threads well, and macOS has no way to ask for a CPU).
+/** The thread that runs the program calls this once at startup. */
+void bb_affinity_main(void);
 
-	/** The thread that runs the program calls this once at startup. */
-	void bb_affinity_main(void);
+/** Every other thread of the runtime calls this first thing: it moves the thread away from the CPU of bb_affinity_main (and its SMT sibling). */
+void bb_affinity_helper(uint32_t index);
 
-	/** Every other thread of the runtime calls this first thing: it moves the thread away from the CPU of bb_affinity_main (and its SMT sibling). */
-	void bb_affinity_helper(uint32_t index);
-
-	/** How many threads the work pool (core/parallel.hpp) has, the one that asks included: half of the cores, at most 8. */
-	uint32_t bb_work_threads(uint32_t cores);
-}
+/** How many threads the work pool (core/parallel.hpp) has, the one that asks included: half of the cores, at most 8. */
+uint32_t bb_work_threads(uint32_t cores);

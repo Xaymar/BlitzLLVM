@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-extern "C" void bb_offscreen_hold(int32_t delta);
+void bb_offscreen_hold(int32_t delta);
 
 struct offscreen_hold {
 	offscreen_hold() {

@@ -17,50 +17,46 @@
 #include <stdint.h>
 #include "blitzllvm.h"
 
-extern "C" {
-	void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
-	int32_t bb_events_used(void);
-	int32_t bb_event_hotkey(int32_t scan, int32_t mods);
-	uint8_t* bb_bank_data(int32_t handle, int32_t* size);
-	void bb_sound_update(void);
-	void bb_movie_update(void);
-	int32_t bb_gui_event(const void* event, int32_t window);
-	int32_t bb_gui_used(void);
-	int32_t bb_gui_window_origin(int32_t window, int32_t* x, int32_t* y);
-	void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b);
-	int32_t bb_gui_window_surface(int32_t gadget);
-	void bb_gui_windows_reopen(void);
-	float bb_gui_desktop_scale(void);
-	float bb_gui_window_display_scale(int32_t handle);
-	void bb_gui_scaling(int32_t on);
-	void* bb_gui_window_sdl(int32_t handle);
-	float bb_gui_window_units(int32_t handle);
-	int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y);
-	int32_t bb_gui_area(int32_t handle, int32_t* surface, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
-	int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
-	void bb_gui_idle(void);
-}
+void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
+int32_t bb_events_used(void);
+int32_t bb_event_hotkey(int32_t scan, int32_t mods);
+uint8_t* bb_bank_data(int32_t handle, int32_t* size);
+void bb_sound_update(void);
+void bb_movie_update(void);
+int32_t bb_gui_event(const void* event, int32_t window);
+int32_t bb_gui_used(void);
+int32_t bb_gui_window_origin(int32_t window, int32_t* x, int32_t* y);
+void bb_gui_window_event(int32_t window, int32_t kind, int32_t a, int32_t b);
+int32_t bb_gui_window_surface(int32_t gadget);
+void bb_gui_windows_reopen(void);
+float bb_gui_desktop_scale(void);
+float bb_gui_window_display_scale(int32_t handle);
+void bb_gui_scaling(int32_t on);
+void* bb_gui_window_sdl(int32_t handle);
+float bb_gui_window_units(int32_t handle);
+int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y);
+int32_t bb_gui_area(int32_t handle, int32_t* surface, int32_t* x, int32_t* y, int32_t* w, int32_t* h);
+int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
+void bb_gui_idle(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 // What the parts call each other through
 ////////////////////////////////////////////////////////////////////////////////
-extern "C" {
-	void bb_input_pump(void);
-	int32_t bb_input_active(void);
-	void bb_joy_virtual_input(int32_t kind, int32_t index, int32_t value);
-	void bb_joy_attach_virtual(int32_t attach);
-	void bb_apply_pointer(void); // Passes the pointer visibility on to the window system once a window exists.
-	int32_t bb_filter_texture_flags(const char* file, int32_t flags);
-	void bb_reset_texture_filters(void);
-	int32_t bb_texture_alias(int32_t handle);
-	void bb_collect_textures(void);
-	int32_t bb_texture_in_use(int32_t handle);
-	int32_t bb_load_texture_flags(const char* file, int32_t flags);
-	int32_t bb_texture_loading(int32_t handle);
-	void bb_release_surface_gpu(void* gpu);
-	void bb_graphics_idle(void);
-	void bb_end_graphics(void);
-	void bb_exit(void);
-	void bb_on_exit(void (*hook)(void));
-	void bb_shutdown(void);
-}
+void bb_input_pump(void);
+int32_t bb_input_active(void);
+void bb_joy_virtual_input(int32_t kind, int32_t index, int32_t value);
+void bb_joy_attach_virtual(int32_t attach);
+void bb_apply_pointer(void); // Passes the pointer visibility on to the window system once a window exists.
+int32_t bb_filter_texture_flags(const char* file, int32_t flags);
+void bb_reset_texture_filters(void);
+int32_t bb_texture_alias(int32_t handle);
+void bb_collect_textures(void);
+int32_t bb_texture_in_use(int32_t handle);
+int32_t bb_load_texture_flags(const char* file, int32_t flags);
+int32_t bb_texture_loading(int32_t handle);
+void bb_release_surface_gpu(void* gpu);
+void bb_graphics_idle(void);
+void bb_end_graphics(void);
+void bb_exit(void);
+void bb_on_exit(void (*hook)(void));
+void bb_shutdown(void);

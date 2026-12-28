@@ -49,30 +49,26 @@
 	#endif
 #endif
 
-extern "C" {
 #include "blitzllvm/runtime/core/environment.hpp"
 #include "files/streams.hpp"
 #include "system/names.hpp"
 #include "text/cp1252.hpp"
-}
 
-extern "C" {
-	void bb_log_text(const char* text);
-	uint16_t* bb_text_to_utf16(const char* text, size_t length);
-	int32_t bb_is_debug(void);
-	void bb_console_write(FILE* stream, const char* text, size_t length);
-	int32_t bb_live_banks(void);
-	int32_t bb_live_streams(void);
-	int32_t bb_live_sounds(void);
-	int32_t bb_live_images(void);
-	int32_t bb_live_textures(void);
-	int32_t bb_live_fonts(void);
-	int32_t bb_live_timers(void);
-	int32_t bb_live_objects(void);
-	int32_t bb_gui_query(int32_t handle, int32_t query);
-	void* bb_gui_dialog_window(void);
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
-}
+void bb_log_text(const char* text);
+uint16_t* bb_text_to_utf16(const char* text, size_t length);
+int32_t bb_is_debug(void);
+void bb_console_write(FILE* stream, const char* text, size_t length);
+int32_t bb_live_banks(void);
+int32_t bb_live_streams(void);
+int32_t bb_live_sounds(void);
+int32_t bb_live_images(void);
+int32_t bb_live_textures(void);
+int32_t bb_live_fonts(void);
+int32_t bb_live_timers(void);
+int32_t bb_live_objects(void);
+int32_t bb_gui_query(int32_t handle, int32_t query);
+void* bb_gui_dialog_window(void);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 
 namespace blitzllvm::runtime::system::host {
 	// Without a window to show it in (and a person to answer) nothing is asked: the question is written to the error
@@ -125,1074 +121,1071 @@ namespace blitzllvm::runtime::system::host {
 
 using namespace blitzllvm::runtime::system::host;
 
-extern "C" {
+// Tells something, with one button to close it.
+void bb_notify(const char* text, int32_t serious) {
+	static const auto labels = std::to_array<const char*>({"OK"});
+	ask(serious ? "Error" : "Notice", text, serious != 0, labels.data(), 1);
+}
 
-	// Tells something, with one button to close it.
-	void bb_notify(const char* text, int32_t serious) {
-		static const auto labels = std::to_array<const char*>({"OK"});
-		ask(serious ? "Error" : "Notice", text, serious != 0, labels.data(), 1);
-	}
+// Asks to go on or not. Gives 1 for going on, and 0 for stopping, which is also what it gives without a window.
+int32_t bb_confirm(const char* text, int32_t serious) {
+	static const auto labels = std::to_array<const char*>({"OK", "Cancel"});
+	return ask(serious ? "Error" : "Confirm", text, serious != 0, labels.data(), 2) == 0 ? 1 : 0;
+}
 
-	// Asks to go on or not. Gives 1 for going on, and 0 for stopping, which is also what it gives without a window.
-	int32_t bb_confirm(const char* text, int32_t serious) {
-		static const auto labels = std::to_array<const char*>({"OK", "Cancel"});
-		return ask(serious ? "Error" : "Confirm", text, serious != 0, labels.data(), 2) == 0 ? 1 : 0;
-	}
+// Asks yes or no, and can be cancelled: 1 for yes, 0 for no and -1 for cancelling, which is also what it gives without
+// a window.
+int32_t bb_proceed(const char* text, int32_t serious) {
+	static const auto labels = std::to_array<const char*>({"Yes", "No", "Cancel"});
+	int32_t pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels.data(), 3);
+	return pressed == 0 ? 1 : (pressed == 1 ? 0 : -1);
+}
 
-	// Asks yes or no, and can be cancelled: 1 for yes, 0 for no and -1 for cancelling, which is also what it gives without
-	// a window.
-	int32_t bb_proceed(const char* text, int32_t serious) {
-		static const auto labels = std::to_array<const char*>({"Yes", "No", "Cancel"});
-		int32_t pressed = ask(serious ? "Error" : "Proceed", text, serious != 0, labels.data(), 3);
-		return pressed == 0 ? 1 : (pressed == 1 ? 0 : -1);
-	}
+// Host (2), join (1) or neither (0), for StartNetGame.
+int32_t bb_ask_net_game(void) {
+	static const auto labels = std::to_array<const char*>({"Host", "Join", "Cancel"});
+	int32_t pressed = ask("Multiplayer", "Host a game, or join one?", false, labels.data(), 3);
+	return pressed == 0 ? 2 : (pressed == 1 ? 1 : 0);
+}
 
-	// Host (2), join (1) or neither (0), for StartNetGame.
-	int32_t bb_ask_net_game(void) {
-		static const auto labels = std::to_array<const char*>({"Host", "Join", "Cancel"});
-		int32_t pressed = ask("Multiplayer", "Host a game, or join one?", false, labels.data(), 3);
-		return pressed == 0 ? 2 : (pressed == 1 ? 1 : 0);
-	}
-
-	// Shows a runtime error of a debug build (-d) in a message box, like the debugger of the originals: a program of the GUI subsystem (the
-	// default) has its error output in a terminal or in the output of an IDE at best, behind its own window, so the box is shown whether
-	// there is one or not. A release build, a console program (--console) and a program without a window (BLITZLLVM_HEADLESS) only write
-	// it to the error output, and so do the tests (BB_TEST_HOOKS), which must never wait for a person. Called after the runtime is shut
-	// down, so no window of the program covers it.
-	void bb_show_runtime_error(const char* text) {
+// Shows a runtime error of a debug build (-d) in a message box, like the debugger of the originals: a program of the GUI subsystem (the
+// default) has its error output in a terminal or in the output of an IDE at best, behind its own window, so the box is shown whether
+// there is one or not. A release build, a console program (--console) and a program without a window (BLITZLLVM_HEADLESS) only write
+// it to the error output, and so do the tests (BB_TEST_HOOKS), which must never wait for a person. Called after the runtime is shut
+// down, so no window of the program covers it.
+void bb_show_runtime_error(const char* text) {
 #if defined(_WIN32) && !defined(BB_TEST_HOOKS)
-		if (!bb_is_debug() || !can_ask()) {
-			return;
-		}
-		auto const * image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
-		auto const * dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
-		auto const * nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
-		if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
-			return;
-		}
-		uint16_t* wide = bb_text_to_utf16(text, strlen(text));
-		MessageBoxW(nullptr, reinterpret_cast<const wchar_t*>(wide), L"Runtime Error", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
-		bb_free(wide);
+	if (!bb_is_debug() || !can_ask()) {
+		return;
+	}
+	auto const * image = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+	auto const * dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+	auto const * nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
+	if (nt->OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
+		return;
+	}
+	uint16_t* wide = bb_text_to_utf16(text, strlen(text));
+	MessageBoxW(nullptr, reinterpret_cast<const wchar_t*>(wide), L"Runtime Error", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+	bb_free(wide);
 #else
-		(void)text;
+	(void)text;
 #endif
+}
+
+// What a program that was started with CreateProcess is to the stream: what it writes comes out of the stream, and what
+// is written to the stream is what it reads. ReadProcessStream and WriteProcessStream give streams of their own on the
+// same pipes, so each end is shared and closed once the last stream on it is closed.
+namespace blitzllvm::runtime::system::host {
+	struct pipe_end {
+#if defined(_WIN32)
+		blitzllvm::types::owner_handle system;
+#else
+		blitzllvm::types::owner_fd system;
+#endif
+		bool done = false;
+		int32_t refs = 1;
+	};
+
+	static pipe_end* pipe_end_new(
+#if defined(_WIN32)
+		blitzllvm::types::owner_handle system
+#else
+		blitzllvm::types::owner_fd system
+#endif
+	) {
+		pipe_end* end = new pipe_end();
+		end->system = std::move(system);
+		return end;
 	}
 
-	// What a program that was started with CreateProcess is to the stream: what it writes comes out of the stream, and what
-	// is written to the stream is what it reads. ReadProcessStream and WriteProcessStream give streams of their own on the
-	// same pipes, so each end is shared and closed once the last stream on it is closed.
-	namespace blitzllvm::runtime::system::host {
-		struct pipe_end {
+	static void pipe_end_release(pipe_end* end) {
+		if (!end || (--end->refs > 0)) {
+			return;
+		}
+		delete end; // Closes its end of the pipe.
+	}
+
+	struct process_pipes {
+		pipe_end* in = nullptr; // What the program writes to its standard output (and error, without BB_PROCESS_ERRORS).
+		pipe_end* out = nullptr; // The program's standard input.
+		pipe_end* errors = nullptr; // The program's standard error, only with BB_PROCESS_ERRORS.
 #if defined(_WIN32)
-			blitzllvm::types::owner_handle system;
+		blitzllvm::types::owner_handle process; // Kept until the stream is closed, so that the program can be asked about and ended.
 #else
-			blitzllvm::types::owner_fd system;
+		pid_t pid = -1; // The program itself: the shell runs it with exec where it can (see shell_line).
+		bool ended = false; // Waited for, so the exit code is known and the pid is free again.
+		int32_t status = -1; // The exit code, or 128 and the signal that ended it, once ended.
 #endif
-			bool done = false;
-			int32_t refs = 1;
-		};
+	};
 
-		static pipe_end* pipe_end_new(
 #if defined(_WIN32)
-			blitzllvm::types::owner_handle system
+	static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
+		DWORD got = 0;
+		if (end->done || !ReadFile(end->system.get(), data, static_cast<DWORD>(size), &got, nullptr)) {
+			end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
+		}
+		return got;
+	}
+
+	static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
+		DWORD sent = 0;
+		if (end->done || !WriteFile(end->system.get(), data, static_cast<DWORD>(size), &sent, nullptr)) {
+			end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
+		}
+		return sent;
+	}
+
+	static int32_t pipe_end_available(pipe_end* end) {
+		DWORD waiting = 0;
+		if (end->done) {
+			return 0;
+		}
+		if (!PeekNamedPipe(end->system.get(), nullptr, 0, nullptr, &waiting, nullptr)) {
+			end->done = true;
+			return 0;
+		}
+		return static_cast<int32_t>(waiting);
+	}
+
+	static int32_t pipe_end_at_end(pipe_end* end) {
+		pipe_end_available(end);
+		return end->done ? 1 : 0;
+	}
 #else
-			blitzllvm::types::owner_fd system
-#endif
-		) {
-			pipe_end* end = new pipe_end();
-			end->system = std::move(system);
-			return end;
-		}
-
-		static void pipe_end_release(pipe_end* end) {
-			if (!end || (--end->refs > 0)) {
-				return;
+	// Gives what the program has written, up to the size, and only waits while nothing has come yet: like ReadFile of a
+	// pipe on Windows and the originals, so a game loop that reads what ReadAvail says is there never waits.
+	static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
+		while (!end->done && (size > 0)) {
+			ssize_t count = read(end->system.get(), data, size);
+			if (count < 0 && errno == EINTR) {
+				continue;
 			}
-			delete end; // Closes its end of the pipe.
-		}
-
-		struct process_pipes {
-			pipe_end* in = nullptr; // What the program writes to its standard output (and error, without BB_PROCESS_ERRORS).
-			pipe_end* out = nullptr; // The program's standard input.
-			pipe_end* errors = nullptr; // The program's standard error, only with BB_PROCESS_ERRORS.
-#if defined(_WIN32)
-			blitzllvm::types::owner_handle process; // Kept until the stream is closed, so that the program can be asked about and ended.
-#else
-			pid_t pid = -1; // The program itself: the shell runs it with exec where it can (see shell_line).
-			bool ended = false; // Waited for, so the exit code is known and the pid is free again.
-			int32_t status = -1; // The exit code, or 128 and the signal that ended it, once ended.
-#endif
-		};
-
-#if defined(_WIN32)
-		static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
-			DWORD got = 0;
-			if (end->done || !ReadFile(end->system.get(), data, static_cast<DWORD>(size), &got, nullptr)) {
-				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
-			}
-			return got;
-		}
-
-		static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
-			DWORD sent = 0;
-			if (end->done || !WriteFile(end->system.get(), data, static_cast<DWORD>(size), &sent, nullptr)) {
-				end->done = end->done || (GetLastError() == ERROR_BROKEN_PIPE);
-			}
-			return sent;
-		}
-
-		static int32_t pipe_end_available(pipe_end* end) {
-			DWORD waiting = 0;
-			if (end->done) {
-				return 0;
-			}
-			if (!PeekNamedPipe(end->system.get(), nullptr, 0, nullptr, &waiting, nullptr)) {
+			if (count <= 0) {
 				end->done = true;
+				break;
+			}
+			return static_cast<size_t>(count);
+		}
+		return 0;
+	}
+
+	static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
+		size_t sent = 0;
+		while (sent < size) {
+			ssize_t count = write(end->system.get(), static_cast<const char*>(data) + sent, size - sent);
+			if (count < 0 && errno == EINTR) {
+				continue;
+			}
+			if (count <= 0) {
+				break; // The program does not read any more.
+			}
+			sent += static_cast<size_t>(count);
+		}
+		return sent;
+	}
+
+	static int32_t pipe_end_available(pipe_end* end) {
+		int32_t waiting = 0;
+		if (end->done || (ioctl(end->system.get(), FIONREAD, &waiting) < 0)) {
+			return 0;
+		}
+		return waiting;
+	}
+
+	// The program is done when what it wrote is read and it closed its end. Nothing to read and not hung up is a program
+	// that is still running.
+	static int32_t pipe_end_at_end(pipe_end* end) {
+		if (end->done) {
+			return 1;
+		}
+		if (pipe_end_available(end) > 0) {
+			return 0;
+		}
+		pollfd fd = {end->system.get(), POLLIN, 0};
+		if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR))) {
+			// Readable with nothing in it is the end of the file.
+			int32_t waiting = 0;
+			if ((ioctl(end->system.get(), FIONREAD, &waiting) < 0) || (waiting == 0)) {
+				end->done = true;
+			}
+		}
+		return end->done ? 1 : 0;
+	}
+#endif
+
+	// A debug build of a program in modern mode says once that the stream of CreateProcess is used itself (see
+	// bb_deprecate_direct_process_streams). Never in a release build.
+	static bool process_direct_deprecated = false;
+
+	static void process_direct_use() {
+		if (process_direct_deprecated) {
+			process_direct_deprecated = false;
+			fprintf(stderr,
+					"warning: Reading or writing the stream of CreateProcess itself is deprecated in modern mode "
+					"(forbid-direct-process-streams): use ReadProcessStream(process, \"std:out\") and "
+					"WriteProcessStream(process, \"std:in\").\n");
+			fflush(stderr);
+		}
+	}
+
+	static size_t process_read(bb_stream* stream, void* data, size_t size) {
+		process_direct_use();
+		return pipe_end_read(static_cast<process_pipes*>(stream->user)->in, data, size);
+	}
+
+	static size_t process_write(bb_stream* stream, const void* data, size_t size) {
+		process_direct_use();
+		return pipe_end_write(static_cast<process_pipes*>(stream->user)->out, data, size);
+	}
+
+	static int32_t process_available(bb_stream* stream) {
+		process_direct_use();
+		return pipe_end_available(static_cast<process_pipes*>(stream->user)->in);
+	}
+
+	static int32_t process_at_end(bb_stream* stream) {
+		process_direct_use();
+		return pipe_end_at_end(static_cast<process_pipes*>(stream->user)->in);
+	}
+
+	// The streams of ReadProcessStream and WriteProcessStream: one end of the program's pipes each.
+	static size_t pipe_stream_read(bb_stream* stream, void* data, size_t size) {
+		return pipe_end_read(static_cast<pipe_end*>(stream->user), data, size);
+	}
+
+	static size_t pipe_stream_write(bb_stream* stream, const void* data, size_t size) {
+		return pipe_end_write(static_cast<pipe_end*>(stream->user), data, size);
+	}
+
+	static int32_t pipe_stream_available(bb_stream* stream) {
+		return pipe_end_available(static_cast<pipe_end*>(stream->user));
+	}
+
+	static int32_t pipe_stream_at_end(bb_stream* stream) {
+		return pipe_end_at_end(static_cast<pipe_end*>(stream->user));
+	}
+
+	static void pipe_stream_close(bb_stream* stream) {
+		pipe_end_release(static_cast<pipe_end*>(stream->user));
+	}
+
+#if defined(_WIN32)
+	static void process_close(bb_stream* stream) {
+		process_pipes* pipes = static_cast<process_pipes*>(stream->user);
+		pipe_end_release(pipes->in);
+		pipe_end_release(pipes->out);
+		pipe_end_release(pipes->errors);
+		delete pipes; // Closes the handle of the program.
+	}
+#else
+	// Programs whose stream was closed while they still ran. They are waited for later, without waiting, so that none of
+	// them stays behind as a zombie until this program ends.
+	static std::vector<pid_t> process_orphans;
+
+	// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
+	static bool make_pipe(blitzllvm::types::owner_fd& read, blitzllvm::types::owner_fd& write) {
+		std::array<int32_t, 2> ends;
+		if (pipe(ends.data()) < 0) {
+			return false;
+		}
+		read.reset(ends[0]);
+		write.reset(ends[1]);
+		return true;
+	}
+
+	static void process_reap_orphans() {
+		for (size_t i = 0; i < process_orphans.size();) {
+			int32_t status = 0;
+			pid_t result = waitpid(process_orphans[i], &status, WNOHANG);
+			if ((result == process_orphans[i]) || ((result < 0) && (errno != EINTR))) {
+				process_orphans[i] = process_orphans.back();
+				process_orphans.pop_back();
+			} else {
+				i++;
+			}
+		}
+	}
+
+	// Whether the program has ended, waiting for it if asked to. Only this pid is waited for, never any child, so
+	// ExecFile and others that wait for their own programs are not disturbed.
+	static bool process_reap(process_pipes* pipes, bool wait) {
+		while (!pipes->ended) {
+			int32_t status = 0;
+			pid_t result = waitpid(pipes->pid, &status, wait ? 0 : WNOHANG);
+			if (result == 0) {
+				return false;
+			}
+			if (result < 0) {
+				if (errno == EINTR) {
+					continue;
+				}
+				pipes->ended = true; // Already waited for by someone else: ended, with no exit code to tell.
+				break;
+			}
+			pipes->ended = true;
+			pipes->status = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);
+		}
+		return true;
+	}
+
+	static void process_close(bb_stream* stream) {
+		process_pipes* pipes = static_cast<process_pipes*>(stream->user);
+		pipe_end_release(pipes->in);
+		pipe_end_release(pipes->out);
+		pipe_end_release(pipes->errors);
+		// Closing the stream does not end the program, as it never did.
+		if (!process_reap(pipes, false)) {
+			process_orphans.push_back(pipes->pid);
+		}
+		delete pipes;
+		process_reap_orphans();
+	}
+
+	static bool is_word_end(char c) {
+		return (c == 0) || (c == ' ') || (c == '\t');
+	}
+
+	// The command line for /bin/sh: with "exec" in front when it is one plain command, so that the shell becomes the
+	// program and its pid is the program's (signals then reach the program and not the shell). Lists, pipes, groups,
+	// substitutions, shell keywords, built-in commands and variable assignments in front are left as they are, as exec
+	// would change what they do; their pid is the shell's.
+	static char* shell_line(const char* command) {
+		static const auto keep = std::to_array<const char*>({"if", "for", "while", "until", "case", "!", "{", "exec", "cd", "export", "set", "unset", "alias", "read", "eval", "source", ".", "ulimit", "umask", "trap", "shift", "exit", "wait", "readonly", "command", "builtin", "local", "return"});
+		bool plain = (strpbrk(command, ";&|\n`(){}") == nullptr);
+		const char* first = command;
+		while ((*first == ' ') || (*first == '\t')) {
+			first++;
+		}
+		size_t length = 0;
+		while (!is_word_end(first[length])) {
+			length++;
+		}
+		if (memchr(first, '=', length)) {
+			plain = false;
+		}
+		for (const char* word : keep) {
+			if ((strlen(word) == length) && (memcmp(word, first, length) == 0)) {
+				plain = false;
+			}
+		}
+		char* line = static_cast<char*>(bb_malloc(strlen(command) + 6));
+		strcpy(line, plain ? "exec " : "");
+		strcat(line, command);
+		return line;
+	}
+
+	// Whether a program can be found for the command, as Windows does not start one that it can't find (a shell would
+	// start anyway, and say so in the stream).
+	static bool command_exists(const char* command) {
+		while (*command == ' ') {
+			command++;
+		}
+		std::array<char, 1024> name;
+		size_t length = 0;
+		const char* cursor = command;
+		if (*cursor == '"') {
+			for (cursor++; *cursor && (*cursor != '"') && (length < sizeof(name) - 1); cursor++) {
+				name[length++] = *cursor;
+			}
+		} else {
+			for (; *cursor && (*cursor != ' ') && (length < sizeof(name) - 1); cursor++) {
+				name[length++] = *cursor;
+			}
+		}
+		name[length] = 0;
+		if (!length) {
+			return false;
+		}
+		if (strchr(name.data(), '/')) {
+			return access(name.data(), X_OK) == 0;
+		}
+		const char* path = getenv("PATH");
+		if (!path) {
+			path = "/usr/bin:/bin";
+		}
+		while (*path) {
+			const char* end = strchr(path, ':');
+			size_t count = end ? static_cast<size_t>(end - path) : strlen(path);
+			std::array<char, 2048> candidate;
+			if (count && (count + length + 2 < sizeof(candidate))) {
+				memcpy(candidate.data(), path, count);
+				candidate[count] = '/';
+				strcpy(candidate.data() + count + 1, name.data());
+				if (access(candidate.data(), X_OK) == 0) {
+					return true;
+				}
+			}
+			path += count + (end ? 1 : 0);
+		}
+		return false;
+	}
+#endif
+} // namespace blitzllvm::runtime::system::host
+
+// Called by a debug build of a program with forbid-direct-process-streams (part of modern), before the program starts:
+// the first read, write, ReadAvail or Eof of the stream of CreateProcess itself warns on the error output.
+void bb_deprecate_direct_process_streams(void) {
+	process_direct_deprecated = true;
+}
+
+// With this flag the program is ended when this one ends, however it ends (End, a runtime error, a crash, or being
+// killed): BB_PROCESS_TIED in process.bb.
+enum : int32_t { process_tied = 1 };
+
+// With this flag the program's standard error does not come out of its stream, but out of ReadProcessStream with
+// std:err: BB_PROCESS_ERRORS in process.bb.
+enum : int32_t { process_separate_errors = 2 };
+
+#if defined(_WIN32)
+namespace blitzllvm::runtime::system::host {
+	// The jobs of tied programs. A job ends its programs when its last handle is closed, which the system does when this
+	// program ends, so the handles are never closed here (closing the stream must not end the program).
+	static std::vector<HANDLE> process_jobs;
+
+	// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
+	static bool make_pipe(blitzllvm::types::owner_handle& read, blitzllvm::types::owner_handle& write, SECURITY_ATTRIBUTES* security) {
+		HANDLE read_end = nullptr;
+		HANDLE write_end = nullptr;
+		if (!CreatePipe(&read_end, &write_end, security, 0)) {
+			return false;
+		}
+		read.reset(read_end);
+		write.reset(write_end);
+		return true;
+	}
+} // namespace blitzllvm::runtime::system::host
+#elif defined(__APPLE__)
+namespace blitzllvm::runtime::system::host {
+	// macOS has no signal for the death of the parent. A BlitzLLVM program started tied finds the id of its parent in
+	// BLITZLLVM_PARENT_PID and watches it with kqueue, ending itself with SIGTERM when the parent is gone.
+	static void* process_watch_parent(void* data) {
+		pid_t parent = pid_t(intptr_t(data));
+		int32_t queue = kqueue();
+		struct kevent change;
+		EV_SET(&change, parent, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, nullptr);
+		if ((queue < 0) || (kevent(queue, &change, 1, nullptr, 0, nullptr) < 0)) {
+			if (errno == ESRCH) {
+				kill(getpid(), SIGTERM); // Already gone.
+			}
+			return nullptr;
+		}
+		struct kevent event;
+		while ((kevent(queue, nullptr, 0, &event, 1, nullptr) < 0) && (errno == EINTR)) {
+		}
+		kill(getpid(), SIGTERM);
+		return nullptr;
+	}
+} // namespace blitzllvm::runtime::system::host
+#endif
+
+// Called once at the start, after the snapshot of the environment: on macOS a program started tied by a BlitzLLVM program ends
+// with its parent. The variable is removed, so that the programs this one starts don't watch the wrong parent.
+void bb_process_watch_parent(void) {
+#if defined(__APPLE__)
+	pid_t parent = pid_t(bb_env_int("BLITZLLVM_PARENT_PID", 0));
+	unsetenv("BLITZLLVM_PARENT_PID");
+	if (parent <= 1) {
+		return;
+	}
+	pthread_t thread;
+	if (pthread_create(&thread, nullptr, process_watch_parent, reinterpret_cast<void*>(intptr_t(parent))) == 0) {
+		pthread_detach(thread);
+	}
+#endif
+}
+
+// Starts another program with the command, without waiting for it. Gives a stream to its input and output (what it
+// writes is read with ReadLine and the others, what is written to the stream is what it reads), or 0 if it could not
+// start. With BB_PROCESS_TIED in the flags the program ends when this one ends. With BB_PROCESS_ERRORS its standard
+// error is kept apart, for ReadProcessStream with std:err.
+int32_t bb_create_process(const char* text, int32_t flags) {
+	if (!text || !*text) {
+		return 0;
+	}
+
+	// The system takes the command as UTF-8, the program has it in its code page (see bb_program_to_system).
+	struct system_command {
+		char* value;
+
+		~system_command() {
+			bb_free(value);
+		}
+	} converted{bb_program_to_system(text, strlen(text))};
+
+	const char* command = converted.value;
+	std::unique_ptr<process_pipes> pipes(new process_pipes());
+#if defined(_WIN32)
+	SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
+	blitzllvm::types::owner_handle our_in;
+	blitzllvm::types::owner_handle program_out;
+	blitzllvm::types::owner_handle program_in;
+	blitzllvm::types::owner_handle our_out;
+	if (!make_pipe(our_in, program_out, &security) || !make_pipe(program_in, our_out, &security)) {
+		return 0;
+	}
+	bool separate = (flags & process_separate_errors) != 0;
+	blitzllvm::types::owner_handle our_errors;
+	blitzllvm::types::owner_handle program_errors;
+	if (separate && !make_pipe(our_errors, program_errors, &security)) {
+		return 0;
+	}
+	// The ends that stay here are not for the program.
+	SetHandleInformation(our_in.get(), HANDLE_FLAG_INHERIT, 0);
+	SetHandleInformation(our_out.get(), HANDLE_FLAG_INHERIT, 0);
+	if (separate) {
+		SetHandleInformation(our_errors.get(), HANDLE_FLAG_INHERIT, 0);
+	}
+	wchar_t* line = bb_name_to_wide(command); // The W function, so every character of the command works.
+	STARTUPINFOW startup = {sizeof(startup)};
+	startup.dwFlags = STARTF_USESTDHANDLES;
+	startup.hStdInput = program_in.get();
+	startup.hStdOutput = program_out.get();
+	startup.hStdError = separate ? program_errors.get() : program_out.get();
+	PROCESS_INFORMATION started_process = {};
+	// A tied program starts suspended and is put into a job of its own before it runs, so that the programs it starts are
+	// in the job too.
+	bool tied = (flags & process_tied) != 0;
+	DWORD how = DETACHED_PROCESS | (tied ? CREATE_SUSPENDED : 0);
+	BOOL started = line && CreateProcessW(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &started_process);
+	bb_free(line);
+	// The ends of the program are its own now.
+	program_in.reset();
+	program_out.reset();
+	program_errors.reset();
+	if (!started) {
+		return 0;
+	}
+	blitzllvm::types::owner_handle process(started_process.hProcess);
+	blitzllvm::types::owner_handle thread(started_process.hThread);
+	if (tied) {
+		blitzllvm::types::owner_handle job(CreateJobObjectA(nullptr, nullptr));
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+		info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		if (!job || !SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &info, sizeof(info)) || !AssignProcessToJobObject(job.get(), process.get())) {
+			// A program that can't be tied is not started at all, as it would outlive this one.
+			TerminateProcess(process.get(), 1);
+			return 0;
+		}
+		process_jobs.push_back(job.release());
+		ResumeThread(thread.get());
+	}
+	pipes->errors = separate ? pipe_end_new(std::move(our_errors)) : nullptr;
+	pipes->in = pipe_end_new(std::move(our_in));
+	pipes->out = pipe_end_new(std::move(our_out));
+	pipes->process = std::move(process);
+#else
+	if (!command_exists(command)) {
+		return 0;
+	}
+	blitzllvm::types::owner_fd program_in;
+	blitzllvm::types::owner_fd our_out;
+	blitzllvm::types::owner_fd our_in;
+	blitzllvm::types::owner_fd program_out;
+	if (!make_pipe(program_in, our_out) || !make_pipe(our_in, program_out)) {
+		return 0;
+	}
+	bool separate = (flags & process_separate_errors) != 0;
+	blitzllvm::types::owner_fd our_errors;
+	blitzllvm::types::owner_fd program_errors;
+	if (separate && !make_pipe(our_errors, program_errors)) {
+		return 0;
+	}
+	// Writing to a program that is gone is a short write, and not the end of this one.
+	signal(SIGPIPE, SIG_IGN);
+	fcntl(our_out.get(), F_SETFD, FD_CLOEXEC);
+	fcntl(our_in.get(), F_SETFD, FD_CLOEXEC);
+	if (separate) {
+		fcntl(our_errors.get(), F_SETFD, FD_CLOEXEC);
+	}
+	process_reap_orphans();
+	// One fork, so that the program is a child of this one: it can be asked whether it still runs, waited for and ended.
+	// The line is made before the fork, as the child may only call what is safe after one.
+	char* line = shell_line(command);
+	bool tied = (flags & process_tied) != 0;
+	pid_t parent = getpid();
+	#if defined(__APPLE__)
+	// The environment of a tied program says who its parent is, made here as the child may not allocate.
+	extern char** environ;
+	std::vector<char*> environment;
+	std::array<char, 48> parent_variable;
+	if (tied) {
+		snprintf(parent_variable.data(), sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int32_t(parent));
+		for (char** variable = environ; *variable; variable++) {
+			if (strncmp(*variable, "BLITZLLVM_PARENT_PID=", 21) != 0) {
+				environment.push_back(*variable);
+			}
+		}
+		environment.push_back(parent_variable.data());
+		environment.push_back(nullptr);
+	}
+	#endif
+	pid_t child = fork();
+	if (child < 0) {
+		bb_free(line);
+		return 0;
+	}
+	if (child == 0) {
+		// The child ends with _exit or exec, so no owner closes anything here.
+		dup2(program_in.get(), 0);
+		dup2(program_out.get(), 1);
+		dup2(separate ? program_errors.get() : program_out.get(), 2);
+		close(program_in.get());
+		close(program_out.get());
+		if (separate) {
+			close(program_errors.get());
+		}
+		signal(SIGPIPE, SIG_DFL); // As programs expect it, and not as this one has it.
+	#if defined(__linux__)
+		if (tied) {
+			// SIGTERM when this program (the thread that started it, which is the one of the program) ends. If it already
+			// ended between the fork and here, the signal will never come.
+			prctl(PR_SET_PDEATHSIG, SIGTERM);
+			if (getppid() != parent) {
+				_exit(127);
+			}
+		}
+	#elif defined(__APPLE__)
+		if (tied) {
+			execle("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr), environment.data());
+			_exit(127);
+		}
+	#endif
+		(void)tied;
+		(void)parent;
+		execl("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr));
+		_exit(127);
+	}
+	bb_free(line);
+	// The ends of the program are its own now.
+	program_in.reset();
+	program_out.reset();
+	program_errors.reset();
+	if (separate) {
+		pipes->errors = pipe_end_new(std::move(our_errors));
+	}
+	pipes->in = pipe_end_new(std::move(our_in));
+	pipes->out = pipe_end_new(std::move(our_out));
+	pipes->pid = child;
+#endif
+	bb_stream stream;
+	memset(&stream, 0, sizeof(stream));
+	stream.kind = BB_STREAM_NET;
+	stream.user = pipes.release(); // process_close deletes it.
+	stream.read = process_read;
+	stream.write = process_write;
+	stream.available = process_available;
+	stream.at_end = process_at_end;
+	stream.close = process_close;
+	return bb_stream_add(stream);
+}
+
+namespace blitzllvm::runtime::system::host {
+	// The program behind a stream from CreateProcess. Any other stream is an error, as it has no program.
+	static process_pipes* process_of(int32_t process, const char* what) {
+		bb_stream* stream = bb_stream_get(process, what);
+		if (stream->close != process_close) {
+			std::array<char, 128> message;
+			snprintf(message.data(), sizeof(message), "%s: the stream is not a program started with CreateProcess.", what);
+			bb_runtime_error(message.data());
+		}
+		return static_cast<process_pipes*>(stream->user);
+	}
+
+#if defined(_WIN32)
+	static bool process_ended(process_pipes* pipes) {
+		return WaitForSingleObject(pipes->process.get(), 0) == WAIT_OBJECT_0;
+	}
+#endif
+} // namespace blitzllvm::runtime::system::host
+
+namespace blitzllvm::runtime::system::host {
+	static bool process_stream_name_is(const char* name, const char* expected) {
+		for (; *expected; name++, expected++) {
+			char c = *name;
+			if ((c >= 'A') && (c <= 'Z')) {
+				c = static_cast<char>(c - 'A' + 'a');
+			}
+			if (c != *expected) {
+				return false;
+			}
+		}
+		return *name == 0;
+	}
+
+	static int32_t process_stream(pipe_end* end, bool reading) {
+		bb_stream stream;
+		memset(&stream, 0, sizeof(stream));
+		stream.kind = BB_STREAM_NET;
+		stream.user = end;
+		stream.read = reading ? pipe_stream_read : nullptr;
+		stream.write = reading ? nullptr : pipe_stream_write;
+		stream.available = reading ? pipe_stream_available : nullptr;
+		stream.at_end = reading ? pipe_stream_at_end : nullptr;
+		stream.close = pipe_stream_close;
+		end->refs++;
+		return bb_stream_add(stream);
+	}
+} // namespace blitzllvm::runtime::system::host
+
+// A stream to read what the program writes: std:out for its standard output, std:err for its standard error (only for a
+// program started with BB_PROCESS_ERRORS, 0 otherwise, as its errors come out with the output). Like the stream of
+// CreateProcess, ReadAvail never waits and a read gives what is there. Every call gives a new stream on the same pipe,
+// which stays open until the last stream on it, the program's own included, is closed.
+int32_t bb_read_process_stream(int32_t process, const char* name) {
+	process_pipes* pipes = process_of(process, "ReadProcessStream");
+	if (name && process_stream_name_is(name, "std:out")) {
+		return process_stream(pipes->in, true);
+	}
+	if (name && process_stream_name_is(name, "std:err")) {
+		return pipes->errors ? process_stream(pipes->errors, true) : 0;
+	}
+	bb_runtime_error("ReadProcessStream: the name must be std:out or std:err.");
+	return 0;
+}
+
+// A stream to write to the program's standard input: std:in. The program sees the end of its input once the last stream
+// on it, the program's own included, is closed.
+int32_t bb_write_process_stream(int32_t process, const char* name) {
+	process_pipes* pipes = process_of(process, "WriteProcessStream");
+	if (name && process_stream_name_is(name, "std:in")) {
+		return process_stream(pipes->out, false);
+	}
+	bb_runtime_error("WriteProcessStream: the name must be std:in.");
+	return 0;
+}
+
+// 1 while the program runs, 0 once it has ended. Never waits.
+int32_t bb_process_running(int32_t process) {
+	process_pipes* pipes = process_of(process, "ProcessRunning");
+#if defined(_WIN32)
+	return process_ended(pipes) ? 0 : 1;
+#else
+	return process_reap(pipes, false) ? 0 : 1;
+#endif
+}
+
+// The exit code of the program once it has ended, and -1 while it runs. A program ended by a signal gives 128 and the
+// signal, as shells do.
+int32_t bb_process_exit_code(int32_t process) {
+	process_pipes* pipes = process_of(process, "ProcessExitCode");
+#if defined(_WIN32)
+	DWORD code = 0;
+	if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process.get(), &code)) {
+		return -1;
+	}
+	return static_cast<int32_t>(code);
+#else
+	return process_reap(pipes, false) ? pipes->status : -1;
+#endif
+}
+
+// Ends the program: SIGTERM, or SIGKILL with force, on Linux and macOS, where the program may take a moment to end.
+// Windows has no polite way for a program without a console, so it is ended at once, with the exit code that the
+// signal would give elsewhere (143, or 137 with force). Nothing happens when it has already ended.
+void bb_kill_process(int32_t process, int32_t force) {
+	process_pipes* pipes = process_of(process, "KillProcess");
+#if defined(_WIN32)
+	if (!process_ended(pipes)) {
+		TerminateProcess(pipes->process.get(), force ? 137 : 143);
+	}
+#else
+	// Until it is waited for, the pid stays the program's even when it has ended, so the signal can't hit another.
+	if (!process_reap(pipes, false)) {
+		kill(pipes->pid, force ? SIGKILL : SIGTERM);
+	}
+#endif
+}
+
+// Waits until the program has ended, for at most the timeout in milliseconds (-1 waits as long as it takes). Gives 1
+// when it has ended, and 0 when it still runs.
+int32_t bb_wait_process(int32_t process, int32_t timeout) {
+	process_pipes* pipes = process_of(process, "WaitProcess");
+#if defined(_WIN32)
+	return WaitForSingleObject(pipes->process.get(), timeout < 0 ? INFINITE : static_cast<DWORD>(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
+#else
+	if (timeout < 0) {
+		return process_reap(pipes, true) ? 1 : 0;
+	}
+	// There is no waitpid with a timeout, so it is asked every millisecond until the time is up.
+	timespec start;
+	clock_gettime(CLOCK_MONOTONIC, &start);
+	while (!process_reap(pipes, false)) {
+		timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		int64_t elapsed = static_cast<int64_t>(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
+		if (elapsed >= timeout) {
+			return 0;
+		}
+		timespec pause = {0, 1000000};
+		nanosleep(&pause, nullptr);
+	}
+	return 1;
+#endif
+}
+
+// The id the system gave the program, for logs and other tools.
+int32_t bb_process_id(int32_t process) {
+	process_pipes* pipes = process_of(process, "ProcessID");
+#if defined(_WIN32)
+	return static_cast<int32_t>(GetProcessId(pipes->process.get()));
+#else
+	return static_cast<int32_t>(pipes->pid);
+#endif
+}
+
+// The program's own standard input, output and error as streams, for a program that was started by another one with
+// pipes (CreateProcess, a shell) and talks to it. They work without a window, with BLITZLLVM_HEADLESS=1 and after
+// Graphics, as they never go through the window. Bytes are passed as they are, like in a file.
+namespace blitzllvm::runtime::system::host {
+	struct std_stream {
+#if defined(_WIN32)
+		HANDLE system = nullptr; // nullptr where there is none (a GUI program started without them): reads end, writes vanish.
+#else
+		int32_t system = -1;
+#endif
+		bool done = false;
+	};
+
+	static std::array<std_stream, 3> std_streams;
+
+#if defined(_WIN32)
+	// What a console has ready: only a whole line, as reading it waits for Enter.
+	static int32_t std_console_available(HANDLE console) {
+		DWORD count = 0;
+		if (!GetNumberOfConsoleInputEvents(console, &count) || (count == 0)) {
+			return 0;
+		}
+		std::vector<INPUT_RECORD> records(count);
+		DWORD got = 0;
+		if (!PeekConsoleInputA(console, records.data(), count, &got)) {
+			return 0;
+		}
+		int32_t characters = 0;
+		for (DWORD i = 0; i < got; i++) {
+			const KEY_EVENT_RECORD& key = records[i].Event.KeyEvent;
+			if ((records[i].EventType == KEY_EVENT) && key.bKeyDown && key.uChar.AsciiChar) {
+				characters += key.wRepeatCount;
+				if (key.uChar.AsciiChar == '\r') {
+					return characters + 1; // Enter gives \r\n.
+				}
+			}
+		}
+		return 0;
+	}
+
+	static int32_t std_available(bb_stream* stream) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->done || !state->system) {
+			return 0;
+		}
+		switch (GetFileType(state->system)) {
+		case FILE_TYPE_PIPE: {
+			DWORD waiting = 0;
+			if (!PeekNamedPipe(state->system, nullptr, 0, nullptr, &waiting, nullptr)) {
+				state->done = true;
 				return 0;
 			}
 			return static_cast<int32_t>(waiting);
 		}
-
-		static int32_t pipe_end_at_end(pipe_end* end) {
-			pipe_end_available(end);
-			return end->done ? 1 : 0;
-		}
-#else
-		// Gives what the program has written, up to the size, and only waits while nothing has come yet: like ReadFile of a
-		// pipe on Windows and the originals, so a game loop that reads what ReadAvail says is there never waits.
-		static size_t pipe_end_read(pipe_end* end, void* data, size_t size) {
-			while (!end->done && (size > 0)) {
-				ssize_t count = read(end->system.get(), data, size);
-				if (count < 0 && errno == EINTR) {
-					continue;
-				}
-				if (count <= 0) {
-					end->done = true;
-					break;
-				}
-				return static_cast<size_t>(count);
+		case FILE_TYPE_CHAR:
+			return std_console_available(state->system);
+		case FILE_TYPE_DISK: {
+			LARGE_INTEGER size = {};
+			LARGE_INTEGER here = {};
+			LARGE_INTEGER zero = {};
+			if (GetFileSizeEx(state->system, &size) && SetFilePointerEx(state->system, zero, &here, FILE_CURRENT)) {
+				int64_t left = size.QuadPart - here.QuadPart;
+				return static_cast<int32_t>(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
 			}
 			return 0;
 		}
-
-		static size_t pipe_end_write(pipe_end* end, const void* data, size_t size) {
-			size_t sent = 0;
-			while (sent < size) {
-				ssize_t count = write(end->system.get(), static_cast<const char*>(data) + sent, size - sent);
-				if (count < 0 && errno == EINTR) {
-					continue;
-				}
-				if (count <= 0) {
-					break; // The program does not read any more.
-				}
-				sent += static_cast<size_t>(count);
-			}
-			return sent;
+		default:
+			return 0;
 		}
+	}
 
-		static int32_t pipe_end_available(pipe_end* end) {
+	static int32_t std_at_end(bb_stream* stream) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (!state->system) {
+			return 1;
+		}
+		DWORD type = GetFileType(state->system);
+		int32_t ready = std_available(stream);
+		if (type == FILE_TYPE_DISK) {
+			return ready == 0 ? 1 : 0;
+		}
+		return (state->done && (ready == 0)) ? 1 : 0; // A console never ends.
+	}
+
+	static size_t std_read(bb_stream* stream, void* data, size_t size) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		DWORD got = 0;
+		if (state->done || !state->system || !size) {
+			return 0;
+		}
+		if (!ReadFile(state->system, data, static_cast<DWORD>(size), &got, nullptr) || ((got == 0) && (GetFileType(state->system) != FILE_TYPE_CHAR))) {
+			state->done = true;
+		}
+		return got;
+	}
+
+	static size_t std_write(bb_stream* stream, const void* data, size_t size) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (!state->system) {
+			return size; // Nobody to read it.
+		}
+		fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		DWORD sent = 0;
+		if (!WriteFile(state->system, data, static_cast<DWORD>(size), &sent, nullptr)) {
+			state->done = true;
+		}
+		return sent;
+	}
+
+	static void std_open(std_stream* state, int32_t which) {
+		static const auto ids = std::to_array<DWORD>({STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE});
+		HANDLE h = GetStdHandle(ids[static_cast<uint32_t>(which)]);
+		state->system = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
+	}
+#else
+	static int32_t std_available(bb_stream* stream) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		int32_t waiting = 0;
+		if (state->done || (state->system < 0) || (ioctl(state->system, FIONREAD, &waiting) < 0)) {
+			return 0;
+		}
+		return waiting;
+	}
+
+	// The end is there when reading would not wait and gives nothing: the writer closed its end, or the file is read.
+	static int32_t std_at_end(bb_stream* stream) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->done || (state->system < 0)) {
+			return 1;
+		}
+		if (std_available(stream) > 0) {
+			return 0;
+		}
+		pollfd fd = {state->system, POLLIN, 0};
+		if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL))) {
 			int32_t waiting = 0;
-			if (end->done || (ioctl(end->system.get(), FIONREAD, &waiting) < 0)) {
-				return 0;
-			}
-			return waiting;
-		}
-
-		// The program is done when what it wrote is read and it closed its end. Nothing to read and not hung up is a program
-		// that is still running.
-		static int32_t pipe_end_at_end(pipe_end* end) {
-			if (end->done) {
-				return 1;
-			}
-			if (pipe_end_available(end) > 0) {
-				return 0;
-			}
-			pollfd fd = {end->system.get(), POLLIN, 0};
-			if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR))) {
-				// Readable with nothing in it is the end of the file.
-				int32_t waiting = 0;
-				if ((ioctl(end->system.get(), FIONREAD, &waiting) < 0) || (waiting == 0)) {
-					end->done = true;
-				}
-			}
-			return end->done ? 1 : 0;
-		}
-#endif
-
-		// A debug build of a program in modern mode says once that the stream of CreateProcess is used itself (see
-		// bb_deprecate_direct_process_streams). Never in a release build.
-		static bool process_direct_deprecated = false;
-
-		static void process_direct_use() {
-			if (process_direct_deprecated) {
-				process_direct_deprecated = false;
-				fprintf(stderr,
-						"warning: Reading or writing the stream of CreateProcess itself is deprecated in modern mode "
-						"(forbid-direct-process-streams): use ReadProcessStream(process, \"std:out\") and "
-						"WriteProcessStream(process, \"std:in\").\n");
-				fflush(stderr);
+			if ((fd.revents & POLLNVAL) || (ioctl(state->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
+				state->done = true;
 			}
 		}
-
-		static size_t process_read(bb_stream* stream, void* data, size_t size) {
-			process_direct_use();
-			return pipe_end_read(static_cast<process_pipes*>(stream->user)->in, data, size);
-		}
-
-		static size_t process_write(bb_stream* stream, const void* data, size_t size) {
-			process_direct_use();
-			return pipe_end_write(static_cast<process_pipes*>(stream->user)->out, data, size);
-		}
-
-		static int32_t process_available(bb_stream* stream) {
-			process_direct_use();
-			return pipe_end_available(static_cast<process_pipes*>(stream->user)->in);
-		}
-
-		static int32_t process_at_end(bb_stream* stream) {
-			process_direct_use();
-			return pipe_end_at_end(static_cast<process_pipes*>(stream->user)->in);
-		}
-
-		// The streams of ReadProcessStream and WriteProcessStream: one end of the program's pipes each.
-		static size_t pipe_stream_read(bb_stream* stream, void* data, size_t size) {
-			return pipe_end_read(static_cast<pipe_end*>(stream->user), data, size);
-		}
-
-		static size_t pipe_stream_write(bb_stream* stream, const void* data, size_t size) {
-			return pipe_end_write(static_cast<pipe_end*>(stream->user), data, size);
-		}
-
-		static int32_t pipe_stream_available(bb_stream* stream) {
-			return pipe_end_available(static_cast<pipe_end*>(stream->user));
-		}
-
-		static int32_t pipe_stream_at_end(bb_stream* stream) {
-			return pipe_end_at_end(static_cast<pipe_end*>(stream->user));
-		}
-
-		static void pipe_stream_close(bb_stream* stream) {
-			pipe_end_release(static_cast<pipe_end*>(stream->user));
-		}
-
-#if defined(_WIN32)
-		static void process_close(bb_stream* stream) {
-			process_pipes* pipes = static_cast<process_pipes*>(stream->user);
-			pipe_end_release(pipes->in);
-			pipe_end_release(pipes->out);
-			pipe_end_release(pipes->errors);
-			delete pipes; // Closes the handle of the program.
-		}
-#else
-		// Programs whose stream was closed while they still ran. They are waited for later, without waiting, so that none of
-		// them stays behind as a zombie until this program ends.
-		static std::vector<pid_t> process_orphans;
-
-		// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
-		static bool make_pipe(blitzllvm::types::owner_fd& read, blitzllvm::types::owner_fd& write) {
-			std::array<int32_t, 2> ends;
-			if (pipe(ends.data()) < 0) {
-				return false;
-			}
-			read.reset(ends[0]);
-			write.reset(ends[1]);
-			return true;
-		}
-
-		static void process_reap_orphans() {
-			for (size_t i = 0; i < process_orphans.size();) {
-				int32_t status = 0;
-				pid_t result = waitpid(process_orphans[i], &status, WNOHANG);
-				if ((result == process_orphans[i]) || ((result < 0) && (errno != EINTR))) {
-					process_orphans[i] = process_orphans.back();
-					process_orphans.pop_back();
-				} else {
-					i++;
-				}
-			}
-		}
-
-		// Whether the program has ended, waiting for it if asked to. Only this pid is waited for, never any child, so
-		// ExecFile and others that wait for their own programs are not disturbed.
-		static bool process_reap(process_pipes* pipes, bool wait) {
-			while (!pipes->ended) {
-				int32_t status = 0;
-				pid_t result = waitpid(pipes->pid, &status, wait ? 0 : WNOHANG);
-				if (result == 0) {
-					return false;
-				}
-				if (result < 0) {
-					if (errno == EINTR) {
-						continue;
-					}
-					pipes->ended = true; // Already waited for by someone else: ended, with no exit code to tell.
-					break;
-				}
-				pipes->ended = true;
-				pipes->status = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? 128 + WTERMSIG(status) : -1);
-			}
-			return true;
-		}
-
-		static void process_close(bb_stream* stream) {
-			process_pipes* pipes = static_cast<process_pipes*>(stream->user);
-			pipe_end_release(pipes->in);
-			pipe_end_release(pipes->out);
-			pipe_end_release(pipes->errors);
-			// Closing the stream does not end the program, as it never did.
-			if (!process_reap(pipes, false)) {
-				process_orphans.push_back(pipes->pid);
-			}
-			delete pipes;
-			process_reap_orphans();
-		}
-
-		static bool is_word_end(char c) {
-			return (c == 0) || (c == ' ') || (c == '\t');
-		}
-
-		// The command line for /bin/sh: with "exec" in front when it is one plain command, so that the shell becomes the
-		// program and its pid is the program's (signals then reach the program and not the shell). Lists, pipes, groups,
-		// substitutions, shell keywords, built-in commands and variable assignments in front are left as they are, as exec
-		// would change what they do; their pid is the shell's.
-		static char* shell_line(const char* command) {
-			static const auto keep = std::to_array<const char*>({"if", "for", "while", "until", "case", "!", "{", "exec", "cd", "export", "set", "unset", "alias", "read", "eval", "source", ".", "ulimit", "umask", "trap", "shift", "exit", "wait", "readonly", "command", "builtin", "local", "return"});
-			bool plain = (strpbrk(command, ";&|\n`(){}") == nullptr);
-			const char* first = command;
-			while ((*first == ' ') || (*first == '\t')) {
-				first++;
-			}
-			size_t length = 0;
-			while (!is_word_end(first[length])) {
-				length++;
-			}
-			if (memchr(first, '=', length)) {
-				plain = false;
-			}
-			for (const char* word : keep) {
-				if ((strlen(word) == length) && (memcmp(word, first, length) == 0)) {
-					plain = false;
-				}
-			}
-			char* line = static_cast<char*>(bb_malloc(strlen(command) + 6));
-			strcpy(line, plain ? "exec " : "");
-			strcat(line, command);
-			return line;
-		}
-
-		// Whether a program can be found for the command, as Windows does not start one that it can't find (a shell would
-		// start anyway, and say so in the stream).
-		static bool command_exists(const char* command) {
-			while (*command == ' ') {
-				command++;
-			}
-			std::array<char, 1024> name;
-			size_t length = 0;
-			const char* cursor = command;
-			if (*cursor == '"') {
-				for (cursor++; *cursor && (*cursor != '"') && (length < sizeof(name) - 1); cursor++) {
-					name[length++] = *cursor;
-				}
-			} else {
-				for (; *cursor && (*cursor != ' ') && (length < sizeof(name) - 1); cursor++) {
-					name[length++] = *cursor;
-				}
-			}
-			name[length] = 0;
-			if (!length) {
-				return false;
-			}
-			if (strchr(name.data(), '/')) {
-				return access(name.data(), X_OK) == 0;
-			}
-			const char* path = getenv("PATH");
-			if (!path) {
-				path = "/usr/bin:/bin";
-			}
-			while (*path) {
-				const char* end = strchr(path, ':');
-				size_t count = end ? static_cast<size_t>(end - path) : strlen(path);
-				std::array<char, 2048> candidate;
-				if (count && (count + length + 2 < sizeof(candidate))) {
-					memcpy(candidate.data(), path, count);
-					candidate[count] = '/';
-					strcpy(candidate.data() + count + 1, name.data());
-					if (access(candidate.data(), X_OK) == 0) {
-						return true;
-					}
-				}
-				path += count + (end ? 1 : 0);
-			}
-			return false;
-		}
-#endif
-	} // namespace blitzllvm::runtime::system::host
-
-	// Called by a debug build of a program with forbid-direct-process-streams (part of modern), before the program starts:
-	// the first read, write, ReadAvail or Eof of the stream of CreateProcess itself warns on the error output.
-	void bb_deprecate_direct_process_streams(void) {
-		process_direct_deprecated = true;
+		return state->done ? 1 : 0;
 	}
 
-	// With this flag the program is ended when this one ends, however it ends (End, a runtime error, a crash, or being
-	// killed): BB_PROCESS_TIED in process.bb.
-	enum : int32_t { process_tied = 1 };
-
-	// With this flag the program's standard error does not come out of its stream, but out of ReadProcessStream with
-	// std:err: BB_PROCESS_ERRORS in process.bb.
-	enum : int32_t { process_separate_errors = 2 };
-
-#if defined(_WIN32)
-	namespace blitzllvm::runtime::system::host {
-		// The jobs of tied programs. A job ends its programs when its last handle is closed, which the system does when this
-		// program ends, so the handles are never closed here (closing the stream must not end the program).
-		static std::vector<HANDLE> process_jobs;
-
-		// A pipe whose two ends belong to read and write, or false (and nothing changed) if the system made none.
-		static bool make_pipe(blitzllvm::types::owner_handle& read, blitzllvm::types::owner_handle& write, SECURITY_ATTRIBUTES* security) {
-			HANDLE read_end = nullptr;
-			HANDLE write_end = nullptr;
-			if (!CreatePipe(&read_end, &write_end, security, 0)) {
-				return false;
+	static size_t std_read(bb_stream* stream, void* data, size_t size) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		while (!state->done && (state->system >= 0) && (size > 0)) {
+			ssize_t count = read(state->system, data, size);
+			if (count < 0 && errno == EINTR) {
+				continue;
 			}
-			read.reset(read_end);
-			write.reset(write_end);
-			return true;
-		}
-	} // namespace blitzllvm::runtime::system::host
-#elif defined(__APPLE__)
-	namespace blitzllvm::runtime::system::host {
-		// macOS has no signal for the death of the parent. A BlitzLLVM program started tied finds the id of its parent in
-		// BLITZLLVM_PARENT_PID and watches it with kqueue, ending itself with SIGTERM when the parent is gone.
-		static void* process_watch_parent(void* data) {
-			pid_t parent = pid_t(intptr_t(data));
-			int32_t queue = kqueue();
-			struct kevent change;
-			EV_SET(&change, parent, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, nullptr);
-			if ((queue < 0) || (kevent(queue, &change, 1, nullptr, 0, nullptr) < 0)) {
-				if (errno == ESRCH) {
-					kill(getpid(), SIGTERM); // Already gone.
-				}
-				return nullptr;
+			if (count <= 0) {
+				state->done = true;
+				break;
 			}
-			struct kevent event;
-			while ((kevent(queue, nullptr, 0, &event, 1, nullptr) < 0) && (errno == EINTR)) {
-			}
-			kill(getpid(), SIGTERM);
-			return nullptr;
+			return static_cast<size_t>(count);
 		}
-	} // namespace blitzllvm::runtime::system::host
-#endif
-
-	// Called once at the start, after the snapshot of the environment: on macOS a program started tied by a BlitzLLVM program ends
-	// with its parent. The variable is removed, so that the programs this one starts don't watch the wrong parent.
-	void bb_process_watch_parent(void) {
-#if defined(__APPLE__)
-		pid_t parent = pid_t(bb_env_int("BLITZLLVM_PARENT_PID", 0));
-		unsetenv("BLITZLLVM_PARENT_PID");
-		if (parent <= 1) {
-			return;
-		}
-		pthread_t thread;
-		if (pthread_create(&thread, nullptr, process_watch_parent, reinterpret_cast<void*>(intptr_t(parent))) == 0) {
-			pthread_detach(thread);
-		}
-#endif
+		return 0;
 	}
 
-	// Starts another program with the command, without waiting for it. Gives a stream to its input and output (what it
-	// writes is read with ReadLine and the others, what is written to the stream is what it reads), or 0 if it could not
-	// start. With BB_PROCESS_TIED in the flags the program ends when this one ends. With BB_PROCESS_ERRORS its standard
-	// error is kept apart, for ReadProcessStream with std:err.
-	int32_t bb_create_process(const char* text, int32_t flags) {
-		if (!text || !*text) {
-			return 0;
+	static size_t std_write(bb_stream* stream, const void* data, size_t size) {
+		std_stream* state = static_cast<std_stream*>(stream->user);
+		if (state->system < 0) {
+			return size;
 		}
+		fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
+		size_t sent = 0;
+		while (sent < size) {
+			ssize_t count = write(state->system, static_cast<const char*>(data) + sent, size - sent);
+			if (count < 0 && errno == EINTR) {
+				continue;
+			}
+			if (count <= 0) {
+				break; // Nobody reads any more.
+			}
+			sent += static_cast<size_t>(count);
+		}
+		return sent;
+	}
 
-		// The system takes the command as UTF-8, the program has it in its code page (see bb_program_to_system).
-		struct system_command {
-			char* value;
-
-			~system_command() {
-				bb_free(value);
-			}
-		} converted{bb_program_to_system(text, strlen(text))};
-
-		const char* command = converted.value;
-		std::unique_ptr<process_pipes> pipes(new process_pipes());
-#if defined(_WIN32)
-		SECURITY_ATTRIBUTES security = {sizeof(security), nullptr, TRUE};
-		blitzllvm::types::owner_handle our_in;
-		blitzllvm::types::owner_handle program_out;
-		blitzllvm::types::owner_handle program_in;
-		blitzllvm::types::owner_handle our_out;
-		if (!make_pipe(our_in, program_out, &security) || !make_pipe(program_in, our_out, &security)) {
-			return 0;
+	static void std_open(std_stream* state, int32_t which) {
+		state->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
+		if (which != 0) {
+			// Writing when nobody reads any more is a short write, and not the end of the program.
+			signal(SIGPIPE, SIG_IGN);
 		}
-		bool separate = (flags & process_separate_errors) != 0;
-		blitzllvm::types::owner_handle our_errors;
-		blitzllvm::types::owner_handle program_errors;
-		if (separate && !make_pipe(our_errors, program_errors, &security)) {
-			return 0;
-		}
-		// The ends that stay here are not for the program.
-		SetHandleInformation(our_in.get(), HANDLE_FLAG_INHERIT, 0);
-		SetHandleInformation(our_out.get(), HANDLE_FLAG_INHERIT, 0);
-		if (separate) {
-			SetHandleInformation(our_errors.get(), HANDLE_FLAG_INHERIT, 0);
-		}
-		wchar_t* line = bb_name_to_wide(command); // The W function, so every character of the command works.
-		STARTUPINFOW startup = {sizeof(startup)};
-		startup.dwFlags = STARTF_USESTDHANDLES;
-		startup.hStdInput = program_in.get();
-		startup.hStdOutput = program_out.get();
-		startup.hStdError = separate ? program_errors.get() : program_out.get();
-		PROCESS_INFORMATION started_process = {};
-		// A tied program starts suspended and is put into a job of its own before it runs, so that the programs it starts are
-		// in the job too.
-		bool tied = (flags & process_tied) != 0;
-		DWORD how = DETACHED_PROCESS | (tied ? CREATE_SUSPENDED : 0);
-		BOOL started = line && CreateProcessW(nullptr, line, nullptr, nullptr, TRUE, how, nullptr, nullptr, &startup, &started_process);
-		bb_free(line);
-		// The ends of the program are its own now.
-		program_in.reset();
-		program_out.reset();
-		program_errors.reset();
-		if (!started) {
-			return 0;
-		}
-		blitzllvm::types::owner_handle process(started_process.hProcess);
-		blitzllvm::types::owner_handle thread(started_process.hThread);
-		if (tied) {
-			blitzllvm::types::owner_handle job(CreateJobObjectA(nullptr, nullptr));
-			JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
-			info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-			if (!job || !SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &info, sizeof(info)) || !AssignProcessToJobObject(job.get(), process.get())) {
-				// A program that can't be tied is not started at all, as it would outlive this one.
-				TerminateProcess(process.get(), 1);
-				return 0;
-			}
-			process_jobs.push_back(job.release());
-			ResumeThread(thread.get());
-		}
-		pipes->errors = separate ? pipe_end_new(std::move(our_errors)) : nullptr;
-		pipes->in = pipe_end_new(std::move(our_in));
-		pipes->out = pipe_end_new(std::move(our_out));
-		pipes->process = std::move(process);
-#else
-		if (!command_exists(command)) {
-			return 0;
-		}
-		blitzllvm::types::owner_fd program_in;
-		blitzllvm::types::owner_fd our_out;
-		blitzllvm::types::owner_fd our_in;
-		blitzllvm::types::owner_fd program_out;
-		if (!make_pipe(program_in, our_out) || !make_pipe(our_in, program_out)) {
-			return 0;
-		}
-		bool separate = (flags & process_separate_errors) != 0;
-		blitzllvm::types::owner_fd our_errors;
-		blitzllvm::types::owner_fd program_errors;
-		if (separate && !make_pipe(our_errors, program_errors)) {
-			return 0;
-		}
-		// Writing to a program that is gone is a short write, and not the end of this one.
-		signal(SIGPIPE, SIG_IGN);
-		fcntl(our_out.get(), F_SETFD, FD_CLOEXEC);
-		fcntl(our_in.get(), F_SETFD, FD_CLOEXEC);
-		if (separate) {
-			fcntl(our_errors.get(), F_SETFD, FD_CLOEXEC);
-		}
-		process_reap_orphans();
-		// One fork, so that the program is a child of this one: it can be asked whether it still runs, waited for and ended.
-		// The line is made before the fork, as the child may only call what is safe after one.
-		char* line = shell_line(command);
-		bool tied = (flags & process_tied) != 0;
-		pid_t parent = getpid();
-	#if defined(__APPLE__)
-		// The environment of a tied program says who its parent is, made here as the child may not allocate.
-		extern char** environ;
-		std::vector<char*> environment;
-		std::array<char, 48> parent_variable;
-		if (tied) {
-			snprintf(parent_variable.data(), sizeof(parent_variable), "BLITZLLVM_PARENT_PID=%d", int32_t(parent));
-			for (char** variable = environ; *variable; variable++) {
-				if (strncmp(*variable, "BLITZLLVM_PARENT_PID=", 21) != 0) {
-					environment.push_back(*variable);
-				}
-			}
-			environment.push_back(parent_variable.data());
-			environment.push_back(nullptr);
-		}
-	#endif
-		pid_t child = fork();
-		if (child < 0) {
-			bb_free(line);
-			return 0;
-		}
-		if (child == 0) {
-			// The child ends with _exit or exec, so no owner closes anything here.
-			dup2(program_in.get(), 0);
-			dup2(program_out.get(), 1);
-			dup2(separate ? program_errors.get() : program_out.get(), 2);
-			close(program_in.get());
-			close(program_out.get());
-			if (separate) {
-				close(program_errors.get());
-			}
-			signal(SIGPIPE, SIG_DFL); // As programs expect it, and not as this one has it.
-	#if defined(__linux__)
-			if (tied) {
-				// SIGTERM when this program (the thread that started it, which is the one of the program) ends. If it already
-				// ended between the fork and here, the signal will never come.
-				prctl(PR_SET_PDEATHSIG, SIGTERM);
-				if (getppid() != parent) {
-					_exit(127);
-				}
-			}
-	#elif defined(__APPLE__)
-			if (tied) {
-				execle("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr), environment.data());
-				_exit(127);
-			}
-	#endif
-			(void)tied;
-			(void)parent;
-			execl("/bin/sh", "sh", "-c", line, static_cast<char*>(nullptr));
-			_exit(127);
-		}
-		bb_free(line);
-		// The ends of the program are its own now.
-		program_in.reset();
-		program_out.reset();
-		program_errors.reset();
-		if (separate) {
-			pipes->errors = pipe_end_new(std::move(our_errors));
-		}
-		pipes->in = pipe_end_new(std::move(our_in));
-		pipes->out = pipe_end_new(std::move(our_out));
-		pipes->pid = child;
+	}
 #endif
+
+	// Every open gives a new stream; closing it leaves the system's handle open, so that Print, Input, DebugLog and
+	// the other streams on it still work.
+	static int32_t std_get(int32_t which) {
+		std_stream* state = &std_streams[static_cast<uint32_t>(which)];
+		std_open(state, which);
+		state->done = false;
 		bb_stream stream;
 		memset(&stream, 0, sizeof(stream));
 		stream.kind = BB_STREAM_NET;
-		stream.user = pipes.release(); // process_close deletes it.
-		stream.read = process_read;
-		stream.write = process_write;
-		stream.available = process_available;
-		stream.at_end = process_at_end;
-		stream.close = process_close;
+		stream.user = state;
+		stream.read = which == 0 ? std_read : nullptr;
+		stream.write = which == 0 ? nullptr : std_write;
+		stream.available = which == 0 ? std_available : nullptr;
+		stream.at_end = which == 0 ? std_at_end : nullptr;
 		return bb_stream_add(stream);
 	}
+} // namespace blitzllvm::runtime::system::host
 
-	namespace blitzllvm::runtime::system::host {
-		// The program behind a stream from CreateProcess. Any other stream is an error, as it has no program.
-		static process_pipes* process_of(int32_t process, const char* what) {
-			bb_stream* stream = bb_stream_get(process, what);
-			if (stream->close != process_close) {
-				std::array<char, 128> message;
-				snprintf(message.data(), sizeof(message), "%s: the stream is not a program started with CreateProcess.", what);
-				bb_runtime_error(message.data());
-			}
-			return static_cast<process_pipes*>(stream->user);
-		}
+// The names ReadFile, WriteFile and OpenFile take for the program's own standard input, output and error: std:in,
+// std:out and std:err, in any case. On Windows these are not plain files (after a colon comes a data stream of the
+// file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
+// Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
+// while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
+// written, and every write goes out at once. Which name it is, bb_std_name decides (core/runtime_system.cpp, built with the
+// program, where compatibility mode turns the names off).
+int32_t bb_std_open(const char* path) {
+	int32_t which = bb_std_name(path);
+	return (which < 0) ? -1 : std_get(which);
+}
 
-#if defined(_WIN32)
-		static bool process_ended(process_pipes* pipes) {
-			return WaitForSingleObject(pipes->process.get(), 0) == WAIT_OBJECT_0;
-		}
-#endif
-	} // namespace blitzllvm::runtime::system::host
+// How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
+// timers and objects of its own types.
+int32_t bb_active_objects(void) {
+	return bb_live_banks() + bb_live_streams() + bb_live_sounds() + bb_live_images() + bb_live_textures() + bb_live_fonts() + bb_live_timers() + bb_live_objects();
+}
 
-	namespace blitzllvm::runtime::system::host {
-		static bool process_stream_name_is(const char* name, const char* expected) {
-			for (; *expected; name++, expected++) {
-				char c = *name;
-				if ((c >= 'A') && (c <= 'Z')) {
-					c = static_cast<char>(c - 'A' + 'a');
-				}
-				if (c != *expected) {
-					return false;
-				}
-			}
-			return *name == 0;
-		}
+// Writes how many of each there are to the debug log.
+void bb_debug_objects(void) {
+	struct row {
+		const char* name;
+		int32_t count;
+	};
 
-		static int32_t process_stream(pipe_end* end, bool reading) {
-			bb_stream stream;
-			memset(&stream, 0, sizeof(stream));
-			stream.kind = BB_STREAM_NET;
-			stream.user = end;
-			stream.read = reading ? pipe_stream_read : nullptr;
-			stream.write = reading ? nullptr : pipe_stream_write;
-			stream.available = reading ? pipe_stream_available : nullptr;
-			stream.at_end = reading ? pipe_stream_at_end : nullptr;
-			stream.close = pipe_stream_close;
-			end->refs++;
-			return bb_stream_add(stream);
-		}
-	} // namespace blitzllvm::runtime::system::host
+	auto rows = std::to_array<row>({
+		{   "Banks",    bb_live_banks()},
+		{ "Streams",  bb_live_streams()},
+		{  "Sounds",   bb_live_sounds()},
+		{  "Images",   bb_live_images()},
+		{"Textures", bb_live_textures()},
+		{   "Fonts",    bb_live_fonts()},
+		{  "Timers",   bb_live_timers()},
+		{ "Objects",  bb_live_objects()},
+	});
 
-	// A stream to read what the program writes: std:out for its standard output, std:err for its standard error (only for a
-	// program started with BB_PROCESS_ERRORS, 0 otherwise, as its errors come out with the output). Like the stream of
-	// CreateProcess, ReadAvail never waits and a read gives what is there. Every call gives a new stream on the same pipe,
-	// which stays open until the last stream on it, the program's own included, is closed.
-	int32_t bb_read_process_stream(int32_t process, const char* name) {
-		process_pipes* pipes = process_of(process, "ReadProcessStream");
-		if (name && process_stream_name_is(name, "std:out")) {
-			return process_stream(pipes->in, true);
-		}
-		if (name && process_stream_name_is(name, "std:err")) {
-			return pipes->errors ? process_stream(pipes->errors, true) : 0;
-		}
-		bb_runtime_error("ReadProcessStream: the name must be std:out or std:err.");
-		return 0;
+	bb_log_text("Object type                   Count");
+	for (const row& r : rows) {
+		std::array<char, 96> line;
+		snprintf(line.data(), sizeof(line), "%-28s %d", r.name, (r.count));
+		bb_log_text(line.data());
 	}
+}
 
-	// A stream to write to the program's standard input: std:in. The program sees the end of its input once the last stream
-	// on it, the program's own included, is closed.
-	int32_t bb_write_process_stream(int32_t process, const char* name) {
-		process_pipes* pipes = process_of(process, "WriteProcessStream");
-		if (name && process_stream_name_is(name, "std:in")) {
-			return process_stream(pipes->out, false);
-		}
-		bb_runtime_error("WriteProcessStream: the name must be std:in.");
-		return 0;
-	}
-
-	// 1 while the program runs, 0 once it has ended. Never waits.
-	int32_t bb_process_running(int32_t process) {
-		process_pipes* pipes = process_of(process, "ProcessRunning");
-#if defined(_WIN32)
-		return process_ended(pipes) ? 0 : 1;
-#else
-		return process_reap(pipes, false) ? 0 : 1;
-#endif
-	}
-
-	// The exit code of the program once it has ended, and -1 while it runs. A program ended by a signal gives 128 and the
-	// signal, as shells do.
-	int32_t bb_process_exit_code(int32_t process) {
-		process_pipes* pipes = process_of(process, "ProcessExitCode");
-#if defined(_WIN32)
-		DWORD code = 0;
-		if (!process_ended(pipes) || !GetExitCodeProcess(pipes->process.get(), &code)) {
-			return -1;
-		}
-		return static_cast<int32_t>(code);
-#else
-		return process_reap(pipes, false) ? pipes->status : -1;
-#endif
-	}
-
-	// Ends the program: SIGTERM, or SIGKILL with force, on Linux and macOS, where the program may take a moment to end.
-	// Windows has no polite way for a program without a console, so it is ended at once, with the exit code that the
-	// signal would give elsewhere (143, or 137 with force). Nothing happens when it has already ended.
-	void bb_kill_process(int32_t process, int32_t force) {
-		process_pipes* pipes = process_of(process, "KillProcess");
-#if defined(_WIN32)
-		if (!process_ended(pipes)) {
-			TerminateProcess(pipes->process.get(), force ? 137 : 143);
-		}
-#else
-		// Until it is waited for, the pid stays the program's even when it has ended, so the signal can't hit another.
-		if (!process_reap(pipes, false)) {
-			kill(pipes->pid, force ? SIGKILL : SIGTERM);
-		}
-#endif
-	}
-
-	// Waits until the program has ended, for at most the timeout in milliseconds (-1 waits as long as it takes). Gives 1
-	// when it has ended, and 0 when it still runs.
-	int32_t bb_wait_process(int32_t process, int32_t timeout) {
-		process_pipes* pipes = process_of(process, "WaitProcess");
-#if defined(_WIN32)
-		return WaitForSingleObject(pipes->process.get(), timeout < 0 ? INFINITE : static_cast<DWORD>(timeout)) == WAIT_OBJECT_0 ? 1 : 0;
-#else
-		if (timeout < 0) {
-			return process_reap(pipes, true) ? 1 : 0;
-		}
-		// There is no waitpid with a timeout, so it is asked every millisecond until the time is up.
-		timespec start;
-		clock_gettime(CLOCK_MONOTONIC, &start);
-		while (!process_reap(pipes, false)) {
-			timespec now;
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			int64_t elapsed = static_cast<int64_t>(now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000;
-			if (elapsed >= timeout) {
-				return 0;
-			}
-			timespec pause = {0, 1000000};
-			nanosleep(&pause, nullptr);
-		}
-		return 1;
-#endif
-	}
-
-	// The id the system gave the program, for logs and other tools.
-	int32_t bb_process_id(int32_t process) {
-		process_pipes* pipes = process_of(process, "ProcessID");
-#if defined(_WIN32)
-		return static_cast<int32_t>(GetProcessId(pipes->process.get()));
-#else
-		return static_cast<int32_t>(pipes->pid);
-#endif
-	}
-
-	// The program's own standard input, output and error as streams, for a program that was started by another one with
-	// pipes (CreateProcess, a shell) and talks to it. They work without a window, with BLITZLLVM_HEADLESS=1 and after
-	// Graphics, as they never go through the window. Bytes are passed as they are, like in a file.
-	namespace blitzllvm::runtime::system::host {
-		struct std_stream {
-#if defined(_WIN32)
-			HANDLE system = nullptr; // nullptr where there is none (a GUI program started without them): reads end, writes vanish.
-#else
-			int32_t system = -1;
-#endif
-			bool done = false;
-		};
-
-		static std::array<std_stream, 3> std_streams;
-
-#if defined(_WIN32)
-		// What a console has ready: only a whole line, as reading it waits for Enter.
-		static int32_t std_console_available(HANDLE console) {
-			DWORD count = 0;
-			if (!GetNumberOfConsoleInputEvents(console, &count) || (count == 0)) {
-				return 0;
-			}
-			std::vector<INPUT_RECORD> records(count);
-			DWORD got = 0;
-			if (!PeekConsoleInputA(console, records.data(), count, &got)) {
-				return 0;
-			}
-			int32_t characters = 0;
-			for (DWORD i = 0; i < got; i++) {
-				const KEY_EVENT_RECORD& key = records[i].Event.KeyEvent;
-				if ((records[i].EventType == KEY_EVENT) && key.bKeyDown && key.uChar.AsciiChar) {
-					characters += key.wRepeatCount;
-					if (key.uChar.AsciiChar == '\r') {
-						return characters + 1; // Enter gives \r\n.
-					}
-				}
-			}
-			return 0;
-		}
-
-		static int32_t std_available(bb_stream* stream) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			if (state->done || !state->system) {
-				return 0;
-			}
-			switch (GetFileType(state->system)) {
-			case FILE_TYPE_PIPE: {
-				DWORD waiting = 0;
-				if (!PeekNamedPipe(state->system, nullptr, 0, nullptr, &waiting, nullptr)) {
-					state->done = true;
-					return 0;
-				}
-				return static_cast<int32_t>(waiting);
-			}
-			case FILE_TYPE_CHAR:
-				return std_console_available(state->system);
-			case FILE_TYPE_DISK: {
-				LARGE_INTEGER size = {};
-				LARGE_INTEGER here = {};
-				LARGE_INTEGER zero = {};
-				if (GetFileSizeEx(state->system, &size) && SetFilePointerEx(state->system, zero, &here, FILE_CURRENT)) {
-					int64_t left = size.QuadPart - here.QuadPart;
-					return static_cast<int32_t>(left > 0x7FFFFFFF ? 0x7FFFFFFF : (left < 0 ? 0 : left));
-				}
-				return 0;
-			}
-			default:
-				return 0;
-			}
-		}
-
-		static int32_t std_at_end(bb_stream* stream) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			if (!state->system) {
-				return 1;
-			}
-			DWORD type = GetFileType(state->system);
-			int32_t ready = std_available(stream);
-			if (type == FILE_TYPE_DISK) {
-				return ready == 0 ? 1 : 0;
-			}
-			return (state->done && (ready == 0)) ? 1 : 0; // A console never ends.
-		}
-
-		static size_t std_read(bb_stream* stream, void* data, size_t size) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			DWORD got = 0;
-			if (state->done || !state->system || !size) {
-				return 0;
-			}
-			if (!ReadFile(state->system, data, static_cast<DWORD>(size), &got, nullptr) || ((got == 0) && (GetFileType(state->system) != FILE_TYPE_CHAR))) {
-				state->done = true;
-			}
-			return got;
-		}
-
-		static size_t std_write(bb_stream* stream, const void* data, size_t size) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			if (!state->system) {
-				return size; // Nobody to read it.
-			}
-			fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
-			DWORD sent = 0;
-			if (!WriteFile(state->system, data, static_cast<DWORD>(size), &sent, nullptr)) {
-				state->done = true;
-			}
-			return sent;
-		}
-
-		static void std_open(std_stream* state, int32_t which) {
-			static const auto ids = std::to_array<DWORD>({STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE});
-			HANDLE h = GetStdHandle(ids[static_cast<uint32_t>(which)]);
-			state->system = (h == INVALID_HANDLE_VALUE) ? nullptr : h;
-		}
-#else
-		static int32_t std_available(bb_stream* stream) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			int32_t waiting = 0;
-			if (state->done || (state->system < 0) || (ioctl(state->system, FIONREAD, &waiting) < 0)) {
-				return 0;
-			}
-			return waiting;
-		}
-
-		// The end is there when reading would not wait and gives nothing: the writer closed its end, or the file is read.
-		static int32_t std_at_end(bb_stream* stream) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			if (state->done || (state->system < 0)) {
-				return 1;
-			}
-			if (std_available(stream) > 0) {
-				return 0;
-			}
-			pollfd fd = {state->system, POLLIN, 0};
-			if ((poll(&fd, 1, 0) > 0) && (fd.revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL))) {
-				int32_t waiting = 0;
-				if ((fd.revents & POLLNVAL) || (ioctl(state->system, FIONREAD, &waiting) < 0) || (waiting == 0)) {
-					state->done = true;
-				}
-			}
-			return state->done ? 1 : 0;
-		}
-
-		static size_t std_read(bb_stream* stream, void* data, size_t size) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			while (!state->done && (state->system >= 0) && (size > 0)) {
-				ssize_t count = read(state->system, data, size);
-				if (count < 0 && errno == EINTR) {
-					continue;
-				}
-				if (count <= 0) {
-					state->done = true;
-					break;
-				}
-				return static_cast<size_t>(count);
-			}
-			return 0;
-		}
-
-		static size_t std_write(bb_stream* stream, const void* data, size_t size) {
-			std_stream* state = static_cast<std_stream*>(stream->user);
-			if (state->system < 0) {
-				return size;
-			}
-			fflush(state == &std_streams[1] ? stdout : stderr); // After what Print and the others wrote before.
-			size_t sent = 0;
-			while (sent < size) {
-				ssize_t count = write(state->system, static_cast<const char*>(data) + sent, size - sent);
-				if (count < 0 && errno == EINTR) {
-					continue;
-				}
-				if (count <= 0) {
-					break; // Nobody reads any more.
-				}
-				sent += static_cast<size_t>(count);
-			}
-			return sent;
-		}
-
-		static void std_open(std_stream* state, int32_t which) {
-			state->system = (fcntl(which, F_GETFD) < 0) ? -1 : which;
-			if (which != 0) {
-				// Writing when nobody reads any more is a short write, and not the end of the program.
-				signal(SIGPIPE, SIG_IGN);
-			}
-		}
-#endif
-
-		// Every open gives a new stream; closing it leaves the system's handle open, so that Print, Input, DebugLog and
-		// the other streams on it still work.
-		static int32_t std_get(int32_t which) {
-			std_stream* state = &std_streams[static_cast<uint32_t>(which)];
-			std_open(state, which);
-			state->done = false;
-			bb_stream stream;
-			memset(&stream, 0, sizeof(stream));
-			stream.kind = BB_STREAM_NET;
-			stream.user = state;
-			stream.read = which == 0 ? std_read : nullptr;
-			stream.write = which == 0 ? nullptr : std_write;
-			stream.available = which == 0 ? std_available : nullptr;
-			stream.at_end = which == 0 ? std_at_end : nullptr;
-			return bb_stream_add(stream);
-		}
-	} // namespace blitzllvm::runtime::system::host
-
-	// The names ReadFile, WriteFile and OpenFile take for the program's own standard input, output and error: std:in,
-	// std:out and std:err, in any case. On Windows these are not plain files (after a colon comes a data stream of the
-	// file std), so no program had a reason to use them before. Gives the new stream, or -1 for any other name.
-	// Standard input can only be read: ReadAvail never waits, reading gives what is there up to the size and only waits
-	// while nothing has come yet, and Eof turns 1 once the writing end was closed. Standard output and error can only be
-	// written, and every write goes out at once. Which name it is, bb_std_name decides (core/runtime_system.cpp, built with the
-	// program, where compatibility mode turns the names off).
-	int32_t bb_std_open(const char* path) {
-		int32_t which = bb_std_name(path);
-		return (which < 0) ? -1 : std_get(which);
-	}
-
-	// How many things the program has made that it has not freed yet: banks, streams, images, textures, fonts, sounds,
-	// timers and objects of its own types.
-	int32_t bb_active_objects(void) {
-		return bb_live_banks() + bb_live_streams() + bb_live_sounds() + bb_live_images() + bb_live_textures() + bb_live_fonts() + bb_live_timers() + bb_live_objects();
-	}
-
-	// Writes how many of each there are to the debug log.
-	void bb_debug_objects(void) {
-		struct row {
-			const char* name;
-			int32_t count;
-		};
-
-		auto rows = std::to_array<row>({
-			{   "Banks",    bb_live_banks()},
-			{ "Streams",  bb_live_streams()},
-			{  "Sounds",   bb_live_sounds()},
-			{  "Images",   bb_live_images()},
-			{"Textures", bb_live_textures()},
-			{   "Fonts",    bb_live_fonts()},
-			{  "Timers",   bb_live_timers()},
-			{ "Objects",  bb_live_objects()},
-		});
-
-		bb_log_text("Object type                   Count");
-		for (const row& r : rows) {
-			std::array<char, 96> line;
-			snprintf(line.data(), sizeof(line), "%-28s %d", r.name, (r.count));
-			bb_log_text(line.data());
-		}
-	}
-
-	// The system's own handle for an object of the program. The window of the program is what every gadget is in (query 1
-	// and 2), so they are its handle (an HWND on Windows). Fonts (3) are drawn here and have none. What is not an object
-	// that has one gives 0.
-	int32_t bb_query_object(int32_t object, int32_t query) {
-		return bb_gui_query(object, query);
-	}
+// The system's own handle for an object of the program. The window of the program is what every gadget is in (query 1
+// and 2), so they are its handle (an HWND on Windows). Fonts (3) are drawn here and have none. What is not an object
+// that has one gives 0.
+int32_t bb_query_object(int32_t object, int32_t query) {
+	return bb_gui_query(object, query);
 }

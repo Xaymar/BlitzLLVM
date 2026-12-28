@@ -319,60 +319,58 @@ namespace blitzllvm::runtime::shape_blending {
 
 using namespace blitzllvm::runtime::shape_blending;
 
-extern "C" {
-	// AddBlendShape(surface, name$): a new blend shape of the surface, which does not move any vertex yet. Its index, from 0; the index of the
-	// shape of that name if the surface has one already.
-	int32_t bb_add_blend_shape(int32_t handle, const char* name) {
-		surface* s = need_surface(handle, "AddBlendShape");
-		if (s->blend) {
-			int32_t found = blend_find(*s->blend->shapes, name);
-			if (found >= 0) {
-				return found;
+// AddBlendShape(surface, name$): a new blend shape of the surface, which does not move any vertex yet. Its index, from 0; the index of the
+// shape of that name if the surface has one already.
+int32_t bb_add_blend_shape(int32_t handle, const char* name) {
+	surface* s = need_surface(handle, "AddBlendShape");
+	if (s->blend) {
+		int32_t found = blend_find(*s->blend->shapes, name);
+		if (found >= 0) {
+			return found;
+		}
+	}
+	return blend_add(*s, name);
+}
+
+int32_t bb_count_blend_shapes(int32_t handle) {
+	surface* s = need_surface(handle, "CountBlendShapes");
+	return s->blend ? static_cast<int32_t>(s->blend->shapes->targets.size()) : 0;
+}
+
+const char* bb_blend_shape_name(int32_t handle, int32_t shape) {
+	surface* s = need_surface(handle, "BlendShapeName");
+	std::string const & name = need_target(*s, shape, "BlendShapeName").name;
+	return bb_copy(name.c_str(), name.size());
+}
+
+int32_t bb_find_blend_shape(int32_t handle, const char* name) {
+	surface* s = need_surface(handle, "FindBlendShape");
+	return s->blend ? blend_find(*s->blend->shapes, name) : -1;
+}
+
+void bb_set_blend_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, float x, float y, float z) {
+	set_shape_vertex(handle, shape, vertex, {x, y, z}, false, "SetBlendShapeVertex");
+}
+
+void bb_set_blend_shape_normal(int32_t handle, int32_t shape, int32_t vertex, float nx, float ny, float nz) {
+	set_shape_vertex(handle, shape, vertex, {nx, ny, nz}, true, "SetBlendShapeNormal");
+}
+
+// SetBlendShapeWeight entity, name$, weight#: how much of the shape of that name every surface of the mesh mixes in. Any number: 0 is
+// none, 1 all of it, and others go below or beyond.
+BB_ENTITY_COMMAND(void, bb_set_blend_shape_weight, "SetBlendShapeWeight", (const char* name, float weight), (name, weight)) {
+	blend_set_weight(*e, name ? name : "", weight);
+}
+
+BB_ENTITY_COMMAND(float, bb_get_blend_shape_weight, "GetBlendShapeWeight", (const char* name), (name)) {
+	for (uint32_t i = 0; i < e->surfaces.size; i++) {
+		surface const & s = *e->surfaces[i];
+		if (s.blend) {
+			int32_t shape = blend_find(*s.blend->shapes, name);
+			if (shape >= 0) {
+				return s.blend->weights[static_cast<size_t>(shape)];
 			}
 		}
-		return blend_add(*s, name);
 	}
-
-	int32_t bb_count_blend_shapes(int32_t handle) {
-		surface* s = need_surface(handle, "CountBlendShapes");
-		return s->blend ? static_cast<int32_t>(s->blend->shapes->targets.size()) : 0;
-	}
-
-	const char* bb_blend_shape_name(int32_t handle, int32_t shape) {
-		surface* s = need_surface(handle, "BlendShapeName");
-		std::string const & name = need_target(*s, shape, "BlendShapeName").name;
-		return bb_copy(name.c_str(), name.size());
-	}
-
-	int32_t bb_find_blend_shape(int32_t handle, const char* name) {
-		surface* s = need_surface(handle, "FindBlendShape");
-		return s->blend ? blend_find(*s->blend->shapes, name) : -1;
-	}
-
-	void bb_set_blend_shape_vertex(int32_t handle, int32_t shape, int32_t vertex, float x, float y, float z) {
-		set_shape_vertex(handle, shape, vertex, {x, y, z}, false, "SetBlendShapeVertex");
-	}
-
-	void bb_set_blend_shape_normal(int32_t handle, int32_t shape, int32_t vertex, float nx, float ny, float nz) {
-		set_shape_vertex(handle, shape, vertex, {nx, ny, nz}, true, "SetBlendShapeNormal");
-	}
-
-	// SetBlendShapeWeight entity, name$, weight#: how much of the shape of that name every surface of the mesh mixes in. Any number: 0 is
-	// none, 1 all of it, and others go below or beyond.
-	BB_ENTITY_COMMAND(void, bb_set_blend_shape_weight, "SetBlendShapeWeight", (const char* name, float weight), (name, weight)) {
-		blend_set_weight(*e, name ? name : "", weight);
-	}
-
-	BB_ENTITY_COMMAND(float, bb_get_blend_shape_weight, "GetBlendShapeWeight", (const char* name), (name)) {
-		for (uint32_t i = 0; i < e->surfaces.size; i++) {
-			surface const & s = *e->surfaces[i];
-			if (s.blend) {
-				int32_t shape = blend_find(*s.blend->shapes, name);
-				if (shape >= 0) {
-					return s.blend->weights[static_cast<size_t>(shape)];
-				}
-			}
-		}
-		return 0;
-	}
+	return 0;
 }

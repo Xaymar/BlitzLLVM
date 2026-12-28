@@ -903,208 +903,204 @@ namespace blitzllvm::runtime::core::memory {
 
 using namespace blitzllvm::runtime::core::memory;
 
-extern "C" {
-
-	void* bb_malloc(size_t size) {
-		ensure_init();
-		if (size <= MAX_SMALL && g_base) {
-			bool fresh;
-			void* p = alloc_region(size, &fresh);
-			if (p) {
-				return p;
-			}
+void* bb_malloc(size_t size) {
+	ensure_init();
+	if (size <= MAX_SMALL && g_base) {
+		bool fresh;
+		void* p = alloc_region(size, &fresh);
+		if (p) {
+			return p;
 		}
-		return system_alloc(size);
 	}
+	return system_alloc(size);
+}
 
-	void* bb_calloc(size_t count, size_t size) {
-		if (size && count > SIZE_MAX / size) {
-			return nullptr;
-		}
-		size_t total = count * size;
-		ensure_init();
-		if (total <= MAX_SMALL && g_base) {
-			bool fresh;
-			void* p = alloc_region(total, &fresh);
-			if (p) {
-				if (!fresh) { // Memory that came out of the span for the first time is still zero.
-					memset(p, 0, total);
-				}
-				return p;
-			}
-		}
-		return system_alloc(total, LINE, true);
+void* bb_calloc(size_t count, size_t size) {
+	if (size && count > SIZE_MAX / size) {
+		return nullptr;
 	}
-
-	void bb_free(void* ptr) {
-		if (!ptr) {
-			return;
+	size_t total = count * size;
+	ensure_init();
+	if (total <= MAX_SMALL && g_base) {
+		bool fresh;
+		void* p = alloc_region(total, &fresh);
+		if (p) {
+			if (!fresh) { // Memory that came out of the span for the first time is still zero.
+				memset(p, 0, total);
+			}
+			return p;
 		}
-		if (ours(ptr)) {
-			free_region(ptr);
-			return;
-		}
-		if (g_stats && g_state.load(std::memory_order_relaxed) == 2) {
-			g_system_blocks.fetch_sub(1, std::memory_order_relaxed);
-		}
-		if (large_header* h = large_of(ptr)) {
-			large_free(h);
-			return;
-		}
-		SYS_FREE(ptr);
 	}
+	return system_alloc(total, LINE, true);
+}
 
-	void* bb_realloc(void* ptr, size_t size) {
-		if (!ptr) {
-			return bb_malloc(size);
-		}
-		if (ours(ptr)) {
-			size_t cs = g_class_size[static_cast<uint32_t>(class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE))];
-			if (size <= cs && (size > cs / 2 || cs <= 16) && size) {
-				return ptr; // Still fits, and does not waste more than half.
-			}
-			if (!size) {
-				bb_free(ptr);
-				return nullptr;
-			}
-			void* n = bb_malloc(size);
-			if (!n) {
-				return nullptr;
-			}
-			memcpy(n, ptr, cs < size ? cs : size);
-			bb_free(ptr);
-			return n;
-		}
-		large_header* h = large_of(ptr);
-		if (!h) {
-			return SYS_REALLOC(ptr, size); // Not made here: it stays as the system has it.
+void bb_free(void* ptr) {
+	if (!ptr) {
+		return;
+	}
+	if (ours(ptr)) {
+		free_region(ptr);
+		return;
+	}
+	if (g_stats && g_state.load(std::memory_order_relaxed) == 2) {
+		g_system_blocks.fetch_sub(1, std::memory_order_relaxed);
+	}
+	if (large_header* h = large_of(ptr)) {
+		large_free(h);
+		return;
+	}
+	SYS_FREE(ptr);
+}
+
+void* bb_realloc(void* ptr, size_t size) {
+	if (!ptr) {
+		return bb_malloc(size);
+	}
+	if (ours(ptr)) {
+		size_t cs = g_class_size[static_cast<uint32_t>(class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE))];
+		if (size <= cs && (size > cs / 2 || cs <= 16) && size) {
+			return ptr; // Still fits, and does not waste more than half.
 		}
 		if (!size) {
 			bb_free(ptr);
 			return nullptr;
 		}
-		// The system may move the block to an address that puts the line at another distance from its start: what was kept is moved there.
-		size_t pad = large_padding(LINE);
-		if (size > SIZE_MAX - pad) {
+		void* n = bb_malloc(size);
+		if (!n) {
 			return nullptr;
 		}
-		size_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(h->raw);
-		h->key = 0;
-		void* raw = SYS_REALLOC(h->raw, size + pad);
-		if (!raw) {
-			h->key = reinterpret_cast<uintptr_t>(ptr) ^ LARGE_KEY; // The old block is still there and still ours.
-			return nullptr;
-		}
-		size_t now = ((reinterpret_cast<uintptr_t>(raw) + sizeof(large_header) + LINE - 1) & ~static_cast<uintptr_t>(LINE - 1)) - reinterpret_cast<uintptr_t>(raw);
-		if (now != offset) {
-			memmove(static_cast<char*>(raw) + now, static_cast<char*>(raw) + offset, size); // Both fit: the padding is more than either offset.
-		}
-		return large_place(raw, LINE, size);
+		memcpy(n, ptr, cs < size ? cs : size);
+		bb_free(ptr);
+		return n;
 	}
-
-	void* bb_aligned_alloc(size_t alignment, size_t size) {
-		if (alignment <= 16) {
-			return bb_malloc(size);
-		}
-		if (alignment & (alignment - 1)) {
-			size_t power = 32; // Not a power of two (which memalign accepts): the next one up.
-			while (power < alignment) {
-				power <<= 1;
-			}
-			alignment = power;
-		}
-		if (alignment <= LINE) {
-			// Every class that is a multiple of the alignment (up to a line) starts on a multiple of it, as spans are cut from their
-			// start and are 64 KiB aligned, and the class for a size that is a multiple of it is one of those. Bigger blocks are on a line.
-			size_t rounded = (size + alignment - 1) & ~(alignment - 1);
-			return bb_malloc(rounded ? rounded : alignment);
-		}
-		ensure_init();
-		return system_alloc(size, alignment);
+	large_header* h = large_of(ptr);
+	if (!h) {
+		return SYS_REALLOC(ptr, size); // Not made here: it stays as the system has it.
 	}
-
-	void* bb_aligned_realloc(void* ptr, size_t alignment, size_t size) {
-		if (alignment <= 16) {
-			return bb_realloc(ptr, size);
-		}
-		if (alignment <= LINE) {
-			// Neither keeping a block that still fits, nor a new block of the classes, nor a block of the system leaves the line.
-			size_t rounded = (size + alignment - 1) & ~(alignment - 1);
-			return bb_realloc(ptr, (rounded || !size) ? rounded : alignment);
-		}
-		void* made = bb_aligned_alloc(alignment, size);
-		if (made && ptr) {
-			size_t had = bb_malloc_size(ptr);
-			had = had ? had : bb_system_usable_size(ptr);
-			memcpy(made, ptr, had < size ? had : size);
-			bb_free(ptr);
-		}
-		return made;
+	if (!size) {
+		bb_free(ptr);
+		return nullptr;
 	}
-
-	void bb_aligned_free(void* ptr) {
-		bb_free(ptr); // The blocks of bb_aligned_alloc are of the classes or of the system with a header, like those of bb_malloc.
+	// The system may move the block to an address that puts the line at another distance from its start: what was kept is moved there.
+	size_t pad = large_padding(LINE);
+	if (size > SIZE_MAX - pad) {
+		return nullptr;
 	}
+	size_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(h->raw);
+	h->key = 0;
+	void* raw = SYS_REALLOC(h->raw, size + pad);
+	if (!raw) {
+		h->key = reinterpret_cast<uintptr_t>(ptr) ^ LARGE_KEY; // The old block is still there and still ours.
+		return nullptr;
+	}
+	size_t now = ((reinterpret_cast<uintptr_t>(raw) + sizeof(large_header) + LINE - 1) & ~static_cast<uintptr_t>(LINE - 1)) - reinterpret_cast<uintptr_t>(raw);
+	if (now != offset) {
+		memmove(static_cast<char*>(raw) + now, static_cast<char*>(raw) + offset, size); // Both fit: the padding is more than either offset.
+	}
+	return large_place(raw, LINE, size);
+}
 
-	size_t bb_malloc_size(void* ptr) {
-		if (ptr && ours(ptr)) {
-			return g_class_size[static_cast<uint32_t>(class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE))];
+void* bb_aligned_alloc(size_t alignment, size_t size) {
+	if (alignment <= 16) {
+		return bb_malloc(size);
+	}
+	if (alignment & (alignment - 1)) {
+		size_t power = 32; // Not a power of two (which memalign accepts): the next one up.
+		while (power < alignment) {
+			power <<= 1;
 		}
+		alignment = power;
+	}
+	if (alignment <= LINE) {
+		// Every class that is a multiple of the alignment (up to a line) starts on a multiple of it, as spans are cut from their
+		// start and are 64 KiB aligned, and the class for a size that is a multiple of it is one of those. Bigger blocks are on a line.
+		size_t rounded = (size + alignment - 1) & ~(alignment - 1);
+		return bb_malloc(rounded ? rounded : alignment);
+	}
+	ensure_init();
+	return system_alloc(size, alignment);
+}
+
+void* bb_aligned_realloc(void* ptr, size_t alignment, size_t size) {
+	if (alignment <= 16) {
+		return bb_realloc(ptr, size);
+	}
+	if (alignment <= LINE) {
+		// Neither keeping a block that still fits, nor a new block of the classes, nor a block of the system leaves the line.
+		size_t rounded = (size + alignment - 1) & ~(alignment - 1);
+		return bb_realloc(ptr, (rounded || !size) ? rounded : alignment);
+	}
+	void* made = bb_aligned_alloc(alignment, size);
+	if (made && ptr) {
+		size_t had = bb_malloc_size(ptr);
+		had = had ? had : bb_system_usable_size(ptr);
+		memcpy(made, ptr, had < size ? had : size);
+		bb_free(ptr);
+	}
+	return made;
+}
+
+void bb_aligned_free(void* ptr) {
+	bb_free(ptr); // The blocks of bb_aligned_alloc are of the classes or of the system with a header, like those of bb_malloc.
+}
+
+size_t bb_malloc_size(void* ptr) {
+	if (ptr && ours(ptr)) {
+		return g_class_size[static_cast<uint32_t>(class_at((reinterpret_cast<uintptr_t>(ptr) - g_base) / GRANULE))];
+	}
+	return 0;
+}
+
+size_t bb_system_usable_size(void* ptr) {
+	void* raw = ptr;
+	size_t skip = 0;
+	size_t asked = 0;
+	if (large_header* h = ptr ? large_of(ptr) : nullptr) {
+		raw = h->raw;
+		skip = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(raw);
+		asked = h->size;
+	}
+	size_t usable = 0;
+#if defined(_WIN32)
+	usable = raw ? _msize(raw) : 0;
+#elif defined(BB_INTERPOSE_MALLOC)
+	using fn = size_t (*)(void*);
+	static fn real = reinterpret_cast<fn>(dlsym(RTLD_NEXT, "malloc_usable_size"));
+	usable = real && raw ? real(raw) : 0;
+#endif
+	usable = usable > skip ? usable - skip : 0;
+	return usable > asked ? usable : asked; // A block made here is at least as big as was asked for, where the system can not tell.
+}
+
+void bb_mem_get_stats(bb_mem_stats* out) {
+	out->tiny_spans = g_tiny_spans.load();
+	out->small_spans = g_small_spans.load();
+	out->live_blocks = g_live_blocks.load();
+	out->live_bytes = g_live_bytes.load();
+	out->system_blocks = g_system_blocks.load();
+	out->released_spans = g_released_spans.load();
+	out->reused_spans = g_reused_spans.load();
+	out->spare_spans = g_spare_spans.load();
+}
+
+size_t bb_mem_release_idle(uint32_t now_ms) {
+	if (g_state.load(std::memory_order_acquire) != 2 || !g_base) {
 		return 0;
 	}
+	return sweep(now_ms);
+}
 
-	size_t bb_system_usable_size(void* ptr) {
-		void* raw = ptr;
-		size_t skip = 0;
-		size_t asked = 0;
-		if (large_header* h = ptr ? large_of(ptr) : nullptr) {
-			raw = h->raw;
-			skip = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(raw);
-			asked = h->size;
-		}
-		size_t usable = 0;
-#if defined(_WIN32)
-		usable = raw ? _msize(raw) : 0;
-#elif defined(BB_INTERPOSE_MALLOC)
-		using fn = size_t (*)(void*);
-		static fn real = reinterpret_cast<fn>(dlsym(RTLD_NEXT, "malloc_usable_size"));
-		usable = real && raw ? real(raw) : 0;
-#endif
-		usable = usable > skip ? usable - skip : 0;
-		return usable > asked ? usable : asked; // A block made here is at least as big as was asked for, where the system can not tell.
+void bb_mem_tick(void) {
+	if (g_state.load(std::memory_order_relaxed) != 2 || !g_base) {
+		return;
 	}
-
-	void bb_mem_get_stats(bb_mem_stats* out) {
-		out->tiny_spans = g_tiny_spans.load();
-		out->small_spans = g_small_spans.load();
-		out->live_blocks = g_live_blocks.load();
-		out->live_bytes = g_live_bytes.load();
-		out->system_blocks = g_system_blocks.load();
-		out->released_spans = g_released_spans.load();
-		out->reused_spans = g_reused_spans.load();
-		out->spare_spans = g_spare_spans.load();
+	uint32_t now = now_ms();
+	if (now - g_last_tick.load(std::memory_order_relaxed) < SWEEP_MS) {
+		return;
 	}
-
-	size_t bb_mem_release_idle(uint32_t now_ms) {
-		if (g_state.load(std::memory_order_acquire) != 2 || !g_base) {
-			return 0;
-		}
-		return sweep(now_ms);
-	}
-
-	void bb_mem_tick(void) {
-		if (g_state.load(std::memory_order_relaxed) != 2 || !g_base) {
-			return;
-		}
-		uint32_t now = now_ms();
-		if (now - g_last_tick.load(std::memory_order_relaxed) < SWEEP_MS) {
-			return;
-		}
-		g_last_tick.store(now, std::memory_order_relaxed);
-		sweep(now);
-	}
-
-} // extern "C"
+	g_last_tick.store(now, std::memory_order_relaxed);
+	sweep(now);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // operator new and delete

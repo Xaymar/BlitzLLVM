@@ -386,1134 +386,1131 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// The texture table keeps the entry in the first free place, and the handle is that place plus one.
-	static int32_t store_texture(texture_entry const & entry) {
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			if (!texture_table[i].used) {
-				texture_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
-			}
+// The texture table keeps the entry in the first free place, and the handle is that place plus one.
+static int32_t store_texture(texture_entry const & entry) {
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (!texture_table[i].used) {
+			texture_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
 		}
-		texture_table.push(entry);
-		return static_cast<int32_t>(texture_table.size);
 	}
+	texture_table.push(entry);
+	return static_cast<int32_t>(texture_table.size);
+}
 
-	// An empty texture of RGBA8 (CreateTexture), stored as sRGB for the format BB_FORMAT_RGBA8_SRGB.
-	static int32_t create_rgba8_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, bool srgb) {
-		flags = texture_implied_flags(flags); // 8192 only marks the texture: the program draws premultiplied pixels into it itself.
-		// Every frame is a layer of the one image, which has its own mip levels and is filtered and wrapped by itself.
-		texture_entry entry;
-		entry.used = true;
-		entry.flags = flags;
-		entry.width = width;
-		entry.height = height;
-		entry.frames = frames;
-		if (active() && (flags & 128) && !(flags & 64)) {
-			entry.frames = 1;
-			make_cube(entry, nullptr, 0);
-		} else if (active()) {
-			size_t pixel_count = static_cast<size_t>(width) * static_cast<size_t>(height) * static_cast<size_t>(frames);
-			uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(pixel_count, 4));
-			for (size_t i = 0; i < pixel_count; i++) {
-				pixels[i * 4 + 3] = 255;
-			}
-			entry.image.array_sets = true;
-			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-			upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, srgb, false, static_cast<uint32_t>(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
-			bb_free(pixels);
-		}
-		return store_texture(entry);
-	}
-
-	// The formats of CreateTexture, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
-	struct texture_ex_format {
-		const char* name;
-		blitzllvm::runtime::rhi::format format;
-	};
-
-	static const auto texture_ex_formats = std::to_array<texture_ex_format>({
-		{     "RGBA8",      blitzllvm::runtime::rhi::format::rgba8}, // 0
-		{"RGBA8_SRGB", blitzllvm::runtime::rhi::format::rgba8_srgb}, // 1
-		{   "RGB10A2",    blitzllvm::runtime::rhi::format::a2bgr10}, // 2
-		{   "RGBA16F",    blitzllvm::runtime::rhi::format::rgba16f}, // 3
-		{   "RGBA32F",    blitzllvm::runtime::rhi::format::rgba32f}, // 4
-		{       "RG8",        blitzllvm::runtime::rhi::format::rg8}, // 5
-		{        "R8",         blitzllvm::runtime::rhi::format::r8}, // 6
-		{      "RG16",       blitzllvm::runtime::rhi::format::rg16}, // 7
-		{       "R16",        blitzllvm::runtime::rhi::format::r16}, // 8
-		{     "RG16F",      blitzllvm::runtime::rhi::format::rg16f}, // 9
-		{      "R16F",       blitzllvm::runtime::rhi::format::r16f}, // 10
-		{     "RG32F",      blitzllvm::runtime::rhi::format::rg32f}, // 11
-		{      "R32F",       blitzllvm::runtime::rhi::format::r32f}, // 12
-		{    "RGBA16",     blitzllvm::runtime::rhi::format::rgba16}, // 13
-		{      "D32F",       blitzllvm::runtime::rhi::format::d32f}, // 14: depth, see create_depth_texture_entry
-	});
-
-	// CreateTexture with D32F: a depth texture, which a camera keeps its depth in (SetCameraDepthBuffer) and shaders sample like other textures, its
-	// depth in red. It has one frame and no mip maps, and is not drawn to in 2D (SetBuffer, LockBuffer and the like leave it alone).
-	static int32_t create_depth_texture_entry(int32_t width, int32_t height, int32_t flags, int32_t frames) {
-		if (frames != 1) {
-			bb_runtime_error("CreateTexture: a depth texture (D32F) has one frame.");
-		}
-		if (flags & (64 | 128 | 32768)) {
-			bb_runtime_error("CreateTexture: a depth texture (D32F) can not be a sphere map, cube map or 3D texture.");
-		}
-		flags = (texture_implied_flags(flags) & ~(TEXTURE_MIPMAPS | TEXTURE_MASKED)) | TEXTURE_TARGET;
-		texture_entry entry;
-		entry.used = true;
-		entry.flags = flags;
-		entry.width = width;
-		entry.height = height;
+// An empty texture of RGBA8 (CreateTexture), stored as sRGB for the format BB_FORMAT_RGBA8_SRGB.
+static int32_t create_rgba8_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, bool srgb) {
+	flags = texture_implied_flags(flags); // 8192 only marks the texture: the program draws premultiplied pixels into it itself.
+	// Every frame is a layer of the one image, which has its own mip levels and is filtered and wrapped by itself.
+	texture_entry entry;
+	entry.used = true;
+	entry.flags = flags;
+	entry.width = width;
+	entry.height = height;
+	entry.frames = frames;
+	if (active() && (flags & 128) && !(flags & 64)) {
 		entry.frames = 1;
-		if (active()) {
-			// A format without a linear filter is sampled with the nearest texel, as flag 1024 does.
-			const bool linear = (blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::d32f) & blitzllvm::runtime::rhi::format_linear) != 0;
-			entry.image.array_sets = true;
-			image_spill_scope spill(false, true);
-			create_depth_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
+		make_cube(entry, nullptr, 0);
+	} else if (active()) {
+		size_t pixel_count = static_cast<size_t>(width) * static_cast<size_t>(height) * static_cast<size_t>(frames);
+		uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(pixel_count, 4));
+		for (size_t i = 0; i < pixel_count; i++) {
+			pixels[i * 4 + 3] = 255;
 		}
-		return store_texture(entry);
+		entry.image.array_sets = true;
+		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
+		upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, srgb, false, static_cast<uint32_t>(frames), false, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0); // Masked with mip maps: the levels keep the coverage, also after drawing.
+		bb_free(pixels);
+	}
+	return store_texture(entry);
+}
+
+// The formats of CreateTexture, by their number (BB_FORMAT_ of texture.bb), named by channels and bits as the graphics APIs name them.
+struct texture_ex_format {
+	const char* name;
+	blitzllvm::runtime::rhi::format format;
+};
+
+static const auto texture_ex_formats = std::to_array<texture_ex_format>({
+	{     "RGBA8",      blitzllvm::runtime::rhi::format::rgba8}, // 0
+	{"RGBA8_SRGB", blitzllvm::runtime::rhi::format::rgba8_srgb}, // 1
+	{   "RGB10A2",    blitzllvm::runtime::rhi::format::a2bgr10}, // 2
+	{   "RGBA16F",    blitzllvm::runtime::rhi::format::rgba16f}, // 3
+	{   "RGBA32F",    blitzllvm::runtime::rhi::format::rgba32f}, // 4
+	{       "RG8",        blitzllvm::runtime::rhi::format::rg8}, // 5
+	{        "R8",         blitzllvm::runtime::rhi::format::r8}, // 6
+	{      "RG16",       blitzllvm::runtime::rhi::format::rg16}, // 7
+	{       "R16",        blitzllvm::runtime::rhi::format::r16}, // 8
+	{     "RG16F",      blitzllvm::runtime::rhi::format::rg16f}, // 9
+	{      "R16F",       blitzllvm::runtime::rhi::format::r16f}, // 10
+	{     "RG32F",      blitzllvm::runtime::rhi::format::rg32f}, // 11
+	{      "R32F",       blitzllvm::runtime::rhi::format::r32f}, // 12
+	{    "RGBA16",     blitzllvm::runtime::rhi::format::rgba16}, // 13
+	{      "D32F",       blitzllvm::runtime::rhi::format::d32f}, // 14: depth, see create_depth_texture_entry
+});
+
+// CreateTexture with D32F: a depth texture, which a camera keeps its depth in (SetCameraDepthBuffer) and shaders sample like other textures, its
+// depth in red. It has one frame and no mip maps, and is not drawn to in 2D (SetBuffer, LockBuffer and the like leave it alone).
+static int32_t create_depth_texture_entry(int32_t width, int32_t height, int32_t flags, int32_t frames) {
+	if (frames != 1) {
+		bb_runtime_error("CreateTexture: a depth texture (D32F) has one frame.");
+	}
+	if (flags & (64 | 128 | 32768)) {
+		bb_runtime_error("CreateTexture: a depth texture (D32F) can not be a sphere map, cube map or 3D texture.");
+	}
+	flags = (texture_implied_flags(flags) & ~(TEXTURE_MIPMAPS | TEXTURE_MASKED)) | TEXTURE_TARGET;
+	texture_entry entry;
+	entry.used = true;
+	entry.flags = flags;
+	entry.width = width;
+	entry.height = height;
+	entry.frames = 1;
+	if (active()) {
+		// A format without a linear filter is sampled with the nearest texel, as flag 1024 does.
+		const bool linear = (blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::d32f) & blitzllvm::runtime::rhi::format_linear) != 0;
+		entry.image.array_sets = true;
+		image_spill_scope spill(false, true);
+		create_depth_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), texture_sampler(linear ? flags : (flags | TEXTURE_POINT)));
+	}
+	return store_texture(entry);
+}
+
+// CreateTexture(width, height, flags, frames, format): an empty texture to draw on, with TextureBuffer. The format is chosen by its number
+// (BB_FORMAT_ of texture.bb): 0 (RGBA8) is the texture of the originals, the others are made by create_format_texture.
+int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, int32_t format) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	if ((width <= 0) || (height <= 0)) {
+		bb_runtime_error("CreateTexture: needs a size.");
+	}
+	if (frames <= 0) {
+		bb_runtime_error("CreateTexture: Illegal number of texture frames.");
+	}
+	constexpr int32_t format_count = static_cast<int32_t>(texture_ex_formats.size());
+	if ((format < 0) || (format >= format_count)) {
+		std::string message = "CreateTexture: unknown format " + std::to_string(format) + ". The formats are";
+		for (uint32_t i = 0; i < texture_ex_formats.size(); i++) {
+			message += std::string(i ? ", " : " ") + std::to_string(i) + " " + texture_ex_formats[i].name;
+		}
+		message += " (the BB_FORMAT_ constants of texture.bb).";
+		bb_runtime_error(message.c_str());
+	}
+	const texture_ex_format& wanted = texture_ex_formats[static_cast<uint32_t>(format)];
+	const blitzllvm::runtime::rhi::format chosen = wanted.format;
+	if (chosen == blitzllvm::runtime::rhi::format::d32f) {
+		return create_depth_texture_entry(width, height, flags, frames);
+	}
+	if ((chosen == blitzllvm::runtime::rhi::format::rgba8) || (chosen == blitzllvm::runtime::rhi::format::rgba8_srgb)) {
+		return create_rgba8_texture(width, height, flags, frames, chosen == blitzllvm::runtime::rhi::format::rgba8_srgb);
+	}
+	if (flags & 32768) {
+		bb_runtime_error("CreateTexture: 3D textures (flag 32768) are not there yet.");
+	}
+	if (flags & (64 | 128)) {
+		bb_runtime_error("CreateTexture: sphere maps (flag 64) and cube maps (flag 128) are RGBA8 for now.");
 	}
 
-	// CreateTexture(width, height, flags, frames, format): an empty texture to draw on, with TextureBuffer. The format is chosen by its number
-	// (BB_FORMAT_ of texture.bb): 0 (RGBA8) is the texture of the originals, the others are made by create_format_texture.
-	int32_t bb_create_texture(int32_t width, int32_t height, int32_t flags, int32_t frames, int32_t format) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		if ((width <= 0) || (height <= 0)) {
-			bb_runtime_error("CreateTexture: needs a size.");
+	flags = texture_implied_flags(flags);
+	texture_entry entry;
+	entry.used = true;
+	entry.flags = flags;
+	entry.width = width;
+	entry.height = height;
+	entry.frames = frames;
+	if (active()) {
+		const uint32_t features = blitzllvm::runtime::rhi::format_features(chosen);
+		if ((features & (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) != (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) {
+			std::array<char, 160> message;
+			snprintf(message.data(), sizeof(message), "CreateTexture: the graphics card can not draw to and sample textures of the format %s.", wanted.name);
+			bb_runtime_error(message.data());
 		}
-		if (frames <= 0) {
-			bb_runtime_error("CreateTexture: Illegal number of texture frames.");
-		}
-		constexpr int32_t format_count = static_cast<int32_t>(texture_ex_formats.size());
-		if ((format < 0) || (format >= format_count)) {
-			std::string message = "CreateTexture: unknown format " + std::to_string(format) + ". The formats are";
-			for (uint32_t i = 0; i < texture_ex_formats.size(); i++) {
-				message += std::string(i ? ", " : " ") + std::to_string(i) + " " + texture_ex_formats[i].name;
-			}
-			message += " (the BB_FORMAT_ constants of texture.bb).";
-			bb_runtime_error(message.c_str());
-		}
-		const texture_ex_format& wanted = texture_ex_formats[static_cast<uint32_t>(format)];
-		const blitzllvm::runtime::rhi::format chosen = wanted.format;
-		if (chosen == blitzllvm::runtime::rhi::format::d32f) {
-			return create_depth_texture_entry(width, height, flags, frames);
-		}
-		if ((chosen == blitzllvm::runtime::rhi::format::rgba8) || (chosen == blitzllvm::runtime::rhi::format::rgba8_srgb)) {
-			return create_rgba8_texture(width, height, flags, frames, chosen == blitzllvm::runtime::rhi::format::rgba8_srgb);
-		}
-		if (flags & 32768) {
-			bb_runtime_error("CreateTexture: 3D textures (flag 32768) are not there yet.");
-		}
-		if (flags & (64 | 128)) {
-			bb_runtime_error("CreateTexture: sphere maps (flag 64) and cube maps (flag 128) are RGBA8 for now.");
-		}
-
-		flags = texture_implied_flags(flags);
-		texture_entry entry;
-		entry.used = true;
-		entry.flags = flags;
-		entry.width = width;
-		entry.height = height;
-		entry.frames = frames;
-		if (active()) {
-			const uint32_t features = blitzllvm::runtime::rhi::format_features(chosen);
-			if ((features & (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) != (blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_target)) {
-				std::array<char, 160> message;
-				snprintf(message.data(), sizeof(message), "CreateTexture: the graphics card can not draw to and sample textures of the format %s.", wanted.name);
-				bb_runtime_error(message.data());
-			}
-			// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
-			const int32_t sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
-			entry.image.array_sets = true;
-			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
-			create_format_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, static_cast<uint32_t>(frames));
-		}
-		return store_texture(entry);
+		// A format without a linear filter (32 bit floats need not have one) is sampled with the nearest texel, as flag 1024 does.
+		const int32_t sampled_as = (features & blitzllvm::runtime::rhi::format_linear) ? flags : (flags | TEXTURE_POINT);
+		entry.image.array_sets = true;
+		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true);
+		create_format_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), chosen, texture_sampler(sampled_as), (flags & TEXTURE_MIPMAPS) != 0, static_cast<uint32_t>(frames));
 	}
+	return store_texture(entry);
+}
 
-	// A texture from pixels that are already in memory (4 bytes each, red first), for what the runtime builds itself, such as the
-	// lightmaps of a level. The flags are the ones of CreateTexture, and blend is what it does on a later layer.
-	int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels) {
-		texture_entry entry;
-		entry.used = true;
-		entry.flags = flags;
-		entry.blend = blend;
-		entry.width = width;
-		entry.height = height;
-		if (active()) {
-			entry.image.array_sets = true;
-			image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-			upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0);
-		}
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			if (!texture_table[i].used) {
-				texture_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
-			}
-		}
-		texture_table.push(entry);
-		return static_cast<int32_t>(texture_table.size);
+// A texture from pixels that are already in memory (4 bytes each, red first), for what the runtime builds itself, such as the
+// lightmaps of a level. The flags are the ones of CreateTexture, and blend is what it does on a later layer.
+int32_t bb_texture_from_rgba(int32_t width, int32_t height, int32_t flags, int32_t blend, const uint8_t* pixels) {
+	texture_entry entry;
+	entry.used = true;
+	entry.flags = flags;
+	entry.blend = blend;
+	entry.width = width;
+	entry.height = height;
+	if (active()) {
+		entry.image.array_sets = true;
+		image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
+		upload_texture(entry.image, entry.set, static_cast<uint32_t>(width), static_cast<uint32_t>(height), pixels, texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0);
 	}
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (!texture_table[i].used) {
+			texture_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
+		}
+	}
+	texture_table.push(entry);
+	return static_cast<int32_t>(texture_table.size);
+}
 
-	int32_t bb_filter_texture_flags(const char* file, int32_t flags) {
-		if (!file) {
-			return flags;
-		}
-		size_t length = strlen(file);
-		char* lower = static_cast<char*>(bb_malloc(length + 1));
-		for (size_t i = 0; i <= length; i++) {
-			char c = file[i];
-			lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
-		}
-		for (uint32_t i = 0; i < texture_filters.size; i++) {
-			if (strstr(lower, texture_filters[i].match)) {
-				flags |= texture_filters[i].flags;
-			}
-		}
-		bb_free(lower);
+int32_t bb_filter_texture_flags(const char* file, int32_t flags) {
+	if (!file) {
 		return flags;
 	}
-
-	static int32_t add_texture(texture_entry const & entry) {
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			if (!texture_table[i].used) {
-				texture_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
-			}
-		}
-		texture_table.push(entry);
-		return static_cast<int32_t>(texture_table.size);
+	size_t length = strlen(file);
+	char* lower = static_cast<char*>(bb_malloc(length + 1));
+	for (size_t i = 0; i <= length; i++) {
+		char c = file[i];
+		lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
 	}
+	for (uint32_t i = 0; i < texture_filters.size; i++) {
+		if (strstr(lower, texture_filters[i].match)) {
+			flags |= texture_filters[i].flags;
+		}
+	}
+	bb_free(lower);
+	return flags;
+}
 
-	extern "C++" {
-		namespace blitzllvm::runtime::gfx {
-			namespace textures {
-				// What the flags make of a decoded picture: either blocks that go to the GPU as they are, or RGBA pixels.
-				struct prepared_texture {
-					picture source;
-					bool compressed = false;
-					SDL_Surface* rgba = nullptr;
-					sprite_hull hull; // Where sprites with this texture can be seen, found with the pixels so that the loader threads do it.
-					uint16_t* wide = nullptr; // malloc'ed: RGBA16 pixels of rgba with every mip level, for a picture of more than 8 bits per channel.
+static int32_t add_texture(texture_entry const & entry) {
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (!texture_table[i].used) {
+			texture_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
+		}
+	}
+	texture_table.push(entry);
+	return static_cast<int32_t>(texture_table.size);
+}
+
+extern "C++" {
+	namespace blitzllvm::runtime::gfx {
+		namespace textures {
+			// What the flags make of a decoded picture: either blocks that go to the GPU as they are, or RGBA pixels.
+			struct prepared_texture {
+				picture source;
+				bool compressed = false;
+				SDL_Surface* rgba = nullptr;
+				sprite_hull hull; // Where sprites with this texture can be seen, found with the pixels so that the loader threads do it.
+				uint16_t* wide = nullptr; // malloc'ed: RGBA16 pixels of rgba with every mip level, for a picture of more than 8 bits per channel.
+			};
+
+			// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
+			static bool uniform_alpha(SDL_Surface* rgba) {
+				const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
+				for (int32_t y = 0; y < rgba->h; y++) {
+					const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
+					for (int32_t x = 0; x < rgba->w; x++) {
+						if (row[x * 4 + 3] != first) {
+							return false;
+						}
+					}
+				}
+				return true;
+			}
+
+			// For a texture that is cut by the alpha of its file: the texels that the cut leaves out often have a color that is not the one
+			// of the picture (white or green where the alpha is 0), which filtering would blend into the edge of what is drawn. They get the
+			// colors of the drawn texels next to them instead, spread out a few texels (enough for the edges of the first mip levels, whose
+			// colors are averaged by alpha), and whatever is further away the average color of the drawn ones. The alpha stays as it is.
+			static void spread_colors(SDL_Surface* rgba) {
+				constexpr uint32_t cut = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
+				constexpr int32_t steps = 8;
+				const int32_t w = rgba->w;
+				const int32_t h = rgba->h;
+				const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+				auto texel = [&](size_t i) {
+					return static_cast<uint8_t*>(rgba->pixels) + (i / static_cast<size_t>(w)) * static_cast<size_t>(rgba->pitch) + (i % static_cast<size_t>(w)) * 4;
 				};
 
-				// Whether every texel of the picture has the same alpha, which then says nothing about where the picture is.
-				static bool uniform_alpha(SDL_Surface* rgba) {
-					const uint8_t first = static_cast<const uint8_t*>(rgba->pixels)[3];
-					for (int32_t y = 0; y < rgba->h; y++) {
-						const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
-						for (int32_t x = 0; x < rgba->w; x++) {
-							if (row[x * 4 + 3] != first) {
-								return false;
+				// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
+				std::vector<uint8_t> known(count, 0);
+				std::array<uint64_t, 3> sum = {};
+				uint64_t drawn = 0;
+				for (size_t i = 0; i < count; i++) {
+					const uint8_t* px = texel(i);
+					if (px[3] > cut) {
+						known[i] = 1;
+						sum[0] += px[0];
+						sum[1] += px[1];
+						sum[2] += px[2];
+						drawn++;
+					}
+				}
+				if (!drawn || (drawn == count)) {
+					return;
+				}
+
+				// The texels next to known ones, which the next step colors.
+				std::vector<size_t> front;
+				std::vector<size_t> next;
+				auto queue = [&](size_t i, std::vector<size_t>& into) {
+					int32_t x = static_cast<int32_t>(i % static_cast<size_t>(w));
+					int32_t y = static_cast<int32_t>(i / static_cast<size_t>(w));
+					for (int32_t dy = -1; dy <= 1; dy++) {
+						for (int32_t dx = -1; dx <= 1; dx++) {
+							int32_t nx = x + dx;
+							int32_t ny = y + dy;
+							if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
+								continue;
+							}
+							size_t n = static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx);
+							if (!known[n]) {
+								known[n] = 2;
+								into.push_back(n);
 							}
 						}
 					}
-					return true;
+				};
+				for (size_t i = 0; i < count; i++) {
+					if (known[i] == 1) {
+						queue(i, front);
+					}
 				}
-
-				// For a texture that is cut by the alpha of its file: the texels that the cut leaves out often have a color that is not the one
-				// of the picture (white or green where the alpha is 0), which filtering would blend into the edge of what is drawn. They get the
-				// colors of the drawn texels next to them instead, spread out a few texels (enough for the edges of the first mip levels, whose
-				// colors are averaged by alpha), and whatever is further away the average color of the drawn ones. The alpha stays as it is.
-				static void spread_colors(SDL_Surface* rgba) {
-					constexpr uint32_t cut = 128; // The cut of masked textures: a texel is drawn when its alpha is greater.
-					constexpr int32_t steps = 8;
-					const int32_t w = rgba->w;
-					const int32_t h = rgba->h;
-					const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
-					auto texel = [&](size_t i) {
-						return static_cast<uint8_t*>(rgba->pixels) + (i / static_cast<size_t>(w)) * static_cast<size_t>(rgba->pitch) + (i % static_cast<size_t>(w)) * 4;
-					};
-
-					// 0: not known yet, 1: drawn or given a color in an earlier step, 2: queued for the current step.
-					std::vector<uint8_t> known(count, 0);
-					std::array<uint64_t, 3> sum = {};
-					uint64_t drawn = 0;
-					for (size_t i = 0; i < count; i++) {
-						const uint8_t* px = texel(i);
-						if (px[3] > cut) {
-							known[i] = 1;
-							sum[0] += px[0];
-							sum[1] += px[1];
-							sum[2] += px[2];
-							drawn++;
-						}
-					}
-					if (!drawn || (drawn == count)) {
-						return;
-					}
-
-					// The texels next to known ones, which the next step colors.
-					std::vector<size_t> front;
-					std::vector<size_t> next;
-					auto queue = [&](size_t i, std::vector<size_t>& into) {
-						int32_t x = static_cast<int32_t>(i % static_cast<size_t>(w));
-						int32_t y = static_cast<int32_t>(i / static_cast<size_t>(w));
+				std::vector<uint8_t> colors;
+				for (int32_t step = 0; (step < steps) && !front.empty(); step++) {
+					// Each texel of the front takes the average of its neighbours that were known before this step.
+					colors.assign(front.size() * 3, 0);
+					for (size_t f = 0; f < front.size(); f++) {
+						int32_t x = static_cast<int32_t>(front[f] % static_cast<size_t>(w));
+						int32_t y = static_cast<int32_t>(front[f] / static_cast<size_t>(w));
+						std::array<uint32_t, 3> c = {};
+						uint32_t n = 0;
 						for (int32_t dy = -1; dy <= 1; dy++) {
 							for (int32_t dx = -1; dx <= 1; dx++) {
 								int32_t nx = x + dx;
 								int32_t ny = y + dy;
-								if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h)) {
+								if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx)] != 1)) {
 									continue;
 								}
-								size_t n = static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx);
-								if (!known[n]) {
-									known[n] = 2;
-									into.push_back(n);
-								}
+								const uint8_t* px = texel(static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx));
+								c[0] += px[0];
+								c[1] += px[1];
+								c[2] += px[2];
+								n++;
 							}
 						}
-					};
-					for (size_t i = 0; i < count; i++) {
-						if (known[i] == 1) {
-							queue(i, front);
+						for (uint32_t k = 0; k < 3; k++) {
+							colors[f * 3 + static_cast<size_t>(k)] = static_cast<uint8_t>((c[k] + n / 2) / n);
 						}
 					}
-					std::vector<uint8_t> colors;
-					for (int32_t step = 0; (step < steps) && !front.empty(); step++) {
-						// Each texel of the front takes the average of its neighbours that were known before this step.
-						colors.assign(front.size() * 3, 0);
-						for (size_t f = 0; f < front.size(); f++) {
-							int32_t x = static_cast<int32_t>(front[f] % static_cast<size_t>(w));
-							int32_t y = static_cast<int32_t>(front[f] / static_cast<size_t>(w));
-							std::array<uint32_t, 3> c = {};
-							uint32_t n = 0;
-							for (int32_t dy = -1; dy <= 1; dy++) {
-								for (int32_t dx = -1; dx <= 1; dx++) {
-									int32_t nx = x + dx;
-									int32_t ny = y + dy;
-									if ((nx < 0) || (ny < 0) || (nx >= w) || (ny >= h) || (known[static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx)] != 1)) {
-										continue;
-									}
-									const uint8_t* px = texel(static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx));
-									c[0] += px[0];
-									c[1] += px[1];
-									c[2] += px[2];
-									n++;
-								}
-							}
-							for (uint32_t k = 0; k < 3; k++) {
-								colors[f * 3 + static_cast<size_t>(k)] = static_cast<uint8_t>((c[k] + n / 2) / n);
-							}
-						}
-						for (size_t f = 0; f < front.size(); f++) {
-							uint8_t* px = texel(front[f]);
-							px[0] = colors[f * 3];
-							px[1] = colors[f * 3 + 1];
-							px[2] = colors[f * 3 + 2];
-							known[front[f]] = 1;
-						}
-						next.clear();
-						for (size_t i : front) {
-							queue(i, next);
-						}
-						front.swap(next);
+					for (size_t f = 0; f < front.size(); f++) {
+						uint8_t* px = texel(front[f]);
+						px[0] = colors[f * 3];
+						px[1] = colors[f * 3 + 1];
+						px[2] = colors[f * 3 + 2];
+						known[front[f]] = 1;
 					}
-					const std::array<uint8_t, 3> average = {static_cast<uint8_t>((sum[0] + drawn / 2) / drawn), static_cast<uint8_t>((sum[1] + drawn / 2) / drawn), static_cast<uint8_t>((sum[2] + drawn / 2) / drawn)};
-					for (size_t i = 0; i < count; i++) {
-						if (known[i] != 1) {
-							uint8_t* px = texel(i);
-							px[0] = average[0];
-							px[1] = average[1];
-							px[2] = average[2];
-						}
+					next.clear();
+					for (size_t i : front) {
+						queue(i, next);
+					}
+					front.swap(next);
+				}
+				const std::array<uint8_t, 3> average = {static_cast<uint8_t>((sum[0] + drawn / 2) / drawn), static_cast<uint8_t>((sum[1] + drawn / 2) / drawn), static_cast<uint8_t>((sum[2] + drawn / 2) / drawn)};
+				for (size_t i = 0; i < count; i++) {
+					if (known[i] != 1) {
+						uint8_t* px = texel(i);
+						px[0] = average[0];
+						px[1] = average[1];
+						px[2] = average[2];
 					}
 				}
+			}
 
-				// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
-				// are depends on the device, so the caller says (block_ok) instead of this asking the device.
-				static bool prepare_texture(picture& source, int32_t flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out) {
-					flags = texture_implied_flags(flags);
-					// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
-					// made 1 by the image view, and with it the file needs alpha of its own. Masks, brightness as alpha and BC5, whose third
-					// channel is rebuilt, need the pixels, which are decoded then. So do mip maps (flag 8) that the file does not have, as
-					// they are made from pixels: the ones that are stored in the file are used where there are some. Premultiplied alpha (8192) is
-					// what the file holds already, so it changes nothing here.
-					if (gpu && !(flags & 128) && source.blocks && !(flags & TEXTURE_MASKED) && (source.block != block_format::bc5) && (!(flags & TEXTURE_ALPHA) || source.has_alpha) && (!(flags & TEXTURE_MIPMAPS) || (source.mips > 1)) && block_ok) {
-						if ((flags & TEXTURE_ALPHA) && !(flags & (64 | 128)) && source.has_alpha) {
-							picture_sprite_hull(source, flags, out.hull);
-						}
-						out.source = source;
-						source = picture();
-						out.compressed = true;
-						return true;
+			// The part of a load that only needs the CPU, which is what the loader threads do. Whether the blocks can be used as they
+			// are depends on the device, so the caller says (block_ok) instead of this asking the device.
+			static bool prepare_texture(picture& source, int32_t flags, bool gpu, bool block_ok, bool wide_ok, prepared_texture& out) {
+				flags = texture_implied_flags(flags);
+				// A compressed picture goes to the GPU as it is when it has what the flags ask for: without the alpha flag the alpha is
+				// made 1 by the image view, and with it the file needs alpha of its own. Masks, brightness as alpha and BC5, whose third
+				// channel is rebuilt, need the pixels, which are decoded then. So do mip maps (flag 8) that the file does not have, as
+				// they are made from pixels: the ones that are stored in the file are used where there are some. Premultiplied alpha (8192) is
+				// what the file holds already, so it changes nothing here.
+				if (gpu && !(flags & 128) && source.blocks && !(flags & TEXTURE_MASKED) && (source.block != block_format::bc5) && (!(flags & TEXTURE_ALPHA) || source.has_alpha) && (!(flags & TEXTURE_MIPMAPS) || (source.mips > 1)) && block_ok) {
+					if ((flags & TEXTURE_ALPHA) && !(flags & (64 | 128)) && source.has_alpha) {
+						picture_sprite_hull(source, flags, out.hull);
 					}
-
-					// Whether the file has alpha is what the loader found in it: 16 bit PNG files are decoded to RGBA64 also without alpha.
-					const bool file_alpha = source.has_alpha;
-					SDL_Surface* loaded = picture_surface(source);
-					if (!loaded) {
-						return false;
-					}
-					bool has_alpha = file_alpha && SDL_ISPIXELFORMAT_ALPHA(loaded->format);
-					// Pictures with more than 8 bits per channel (16 bit PNG and TIFF, 10 and 12 bit AVIF) keep 16 bits in RGBA16, alpha included.
-					// Pictures of 8 bits get nothing from it, so they stay RGBA8. So do cube maps (128, RGBA8 only), sRGB (2048, which RGBA16 has
-					// no variant of) and masks with mip maps, whose levels keep the coverage of the picture in RGBA8 (keep_coverage).
-					SDL_Surface* wide = nullptr;
-					SDL_PixelFormatDetails const * details = SDL_GetPixelFormatDetails(loaded->format);
-					if (gpu && wide_ok && !(flags & (128 | TEXTURE_SRGB)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && !((flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS))) {
-						wide = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA64);
-					}
-					SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
-					SDL_DestroySurface(loaded);
-					if (!rgba) {
-						if (wide) {
-							SDL_DestroySurface(wide);
-						}
-						return false;
-					}
-
-					// Pictures with a palette can have see-through colors, which only shows once they are converted.
-					if (!has_alpha) {
-						for (int32_t y = 0; y < rgba->h && !has_alpha; y++) {
-							const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
-							for (int32_t x = 0; x < rgba->w; x++) {
-								if (row[x * 4 + 3] != 255) {
-									has_alpha = true;
-									break;
-								}
-							}
-						}
-					}
-					// With 2 + 4 the mask cuts by the alpha of the file, if it has alpha that says where the picture is: alpha that is the same
-					// everywhere (all solid, or all 0 as some programs write it) does not, and black is not there, as in the original.
-					bool file_cut = has_alpha && (flags & TEXTURE_MASKED) && (flags & TEXTURE_FILE_ALPHA_CUT) && !uniform_alpha(rgba);
-					// A premultiplied file (8192) needs no spreading: the texels it cuts have no color, so filtering adds none (and spread colors with
-					// an alpha of 0 would not be premultiplied).
-					if (file_cut) {
-						if (!(flags & TEXTURE_PREMULTIPLIED)) {
-							spread_colors(rgba);
-						}
-					}
-					bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
-					for (int32_t y = 0; y < rgba->h && !file_cut; y++) {
-						uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
-						for (int32_t x = 0; x < rgba->w; x++) {
-							uint8_t* px = row + x * 4;
-							if (!(flags & TEXTURE_ALPHA)) {
-								px[3] = 255;
-							} else if (flags & TEXTURE_MASKED) {
-								px[3] = (px[0] || px[1] || px[2]) ? 255 : 0; // Black is not there.
-							} else if (!has_alpha) {
-								px[3] = static_cast<uint8_t>((px[0] + px[1] + px[2]) / 3);
-								if (whiten) {
-									px[0] = px[1] = px[2] = 255;
-								}
-							}
-						}
-					}
-					out.rgba = rgba;
-					if (!(flags & (64 | 128))) {
-						sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, static_cast<size_t>(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
-					}
-					if (wide) {
-						// The first level is the 16 bits of the file with what the flags make of its alpha, as for the 8 bit pixels above, which
-						// the decisions come from: a mask cuts where those are black, and a cut by the file's alpha takes the spread colors
-						// where it cuts. Every mip level is made here from the 16 bits, like the levels of masks (keep_coverage).
-						bool mips = (flags & TEXTURE_MIPMAPS) != 0;
-						uint32_t levels = mips ? mip_count(static_cast<uint32_t>(rgba->w), static_cast<uint32_t>(rgba->h)) : 1;
-						size_t total = 0;
-						for (uint32_t level = 0; level < levels; level++) {
-							total += static_cast<size_t>((rgba->w >> level) ? (rgba->w >> level) : 1) * static_cast<size_t>((rgba->h >> level) ? (rgba->h >> level) : 1);
-						}
-						out.wide = static_cast<uint16_t*>(bb_malloc(total * 8));
-						if (out.wide) {
-							for (int32_t y = 0; y < rgba->h; y++) {
-								const uint16_t* from = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + static_cast<size_t>(y) * static_cast<size_t>(wide->pitch));
-								const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
-								uint16_t* to = out.wide + static_cast<size_t>(y) * static_cast<size_t>(rgba->w) * 4;
-								for (int32_t x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
-									uint16_t r = from[0];
-									uint16_t g = from[1];
-									uint16_t b = from[2];
-									uint16_t a = from[3];
-									if (file_cut) {
-										if (eight[3] <= 128) { // Cut: the color that spread_colors gave it.
-											r = static_cast<uint16_t>(eight[0] * 257), g = static_cast<uint16_t>(eight[1] * 257), b = static_cast<uint16_t>(eight[2] * 257);
-										}
-									} else if (!(flags & TEXTURE_ALPHA)) {
-										a = 65535;
-									} else if (flags & TEXTURE_MASKED) {
-										a = eight[3] ? 65535 : 0;
-									} else if (!has_alpha) {
-										a = static_cast<uint16_t>((static_cast<uint32_t>(r) + g + b) / 3);
-										if (whiten) {
-											r = g = b = 65535;
-										}
-									}
-									to[0] = r, to[1] = g, to[2] = b, to[3] = a;
-								}
-							}
-							const uint16_t* current = out.wide;
-							uint16_t* next = out.wide + static_cast<size_t>(rgba->w) * static_cast<size_t>(rgba->h) * 4;
-							int32_t w = rgba->w;
-							int32_t h = rgba->h;
-							for (uint32_t level = 1; level < levels; level++) {
-								int32_t nw = w > 1 ? w / 2 : 1;
-								int32_t nh = h > 1 ? h / 2 : 1;
-								for (int32_t y = 0; y < nh; y++) {
-									for (int32_t x = 0; x < nw; x++) {
-										for (uint32_t k = 0; k < 4; k++) {
-											uint32_t sum = 0;
-											for (int32_t dy = 0; dy < 2; dy++) {
-												for (int32_t dx = 0; dx < 2; dx++) {
-													int32_t sx = x * 2 + dx;
-													int32_t sy = y * 2 + dy;
-													sx = sx < w ? sx : w - 1;
-													sy = sy < h ? sy : h - 1;
-													sum += current[(static_cast<size_t>(sy) * static_cast<size_t>(w) + static_cast<size_t>(sx)) * 4 + static_cast<size_t>(k)];
-												}
-											}
-											next[(static_cast<size_t>(y) * static_cast<size_t>(nw) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(k)] = static_cast<uint16_t>((sum + 2) / 4);
-										}
-									}
-								}
-								current = next;
-								next += static_cast<size_t>(nw) * static_cast<size_t>(nh) * 4;
-								w = nw;
-								h = nh;
-							}
-						}
-					}
-					if (wide) {
-						SDL_DestroySurface(wide);
-					}
+					out.source = source;
+					source = picture();
+					out.compressed = true;
 					return true;
 				}
 
-				struct texture_job : load_job {
-					bb_mapped_file file = {};
-					std::string name;
-					int32_t flags = 0;
-					std::array<bool, 7> block_ok = {};
-					bool wide_ok = false;
-					prepared_texture out;
-
-					~texture_job() override {
-						bb_unmap_file(&file);
-						free_picture(out.source);
-						if (out.rgba) {
-							SDL_DestroySurface(out.rgba);
-						}
-						bb_free(out.wide);
-					}
-
-					void run() override {
-						picture source;
-						if (!load_picture_memory(name.c_str(), file.data, file.size, source)) {
-							return;
-						}
-						bb_unmap_file(&file);
-						ok = prepare_texture(source, flags, true, block_ok[static_cast<uint32_t>(source.block)], wide_ok, out);
-						free_picture(source);
-					}
-				};
-
-				// Gives the texture its GPU data from a prepared picture.
-				static void finish_texture(texture_entry& entry, prepared_texture& p, int32_t flags) {
-					if (p.compressed) {
-						entry.width = p.source.width;
-						entry.height = p.source.height;
-						entry.hull = p.hull;
-						p.hull = sprite_hull();
-						entry.image.array_sets = true;
-						image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-						upload_compressed(entry.image, entry.set, p.source, texture_sampler(flags), !(flags & TEXTURE_ALPHA), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, true);
-						free_picture(p.source);
-					} else {
-						entry.width = p.rgba->w;
-						entry.height = p.rgba->h;
-						entry.hull = p.hull;
-						p.hull = sprite_hull();
-						bool wide = p.wide != nullptr;
-						entry.image.array_sets = true;
-						image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
-						upload_texture(entry.image, entry.set, static_cast<uint32_t>(p.rgba->w), static_cast<uint32_t>(p.rgba->h), wide ? reinterpret_cast<const uint8_t*>(p.wide) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, wide, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
-						SDL_DestroySurface(p.rgba);
-						p.rgba = nullptr;
-						bb_free(p.wide);
-						p.wide = nullptr;
-					}
-					// What the file has is not kept in memory too: after a lost device the file is read again.
-					image_recipe* recipe = entry.image.recipe;
-					SDL_PathInfo info;
-					if (recipe && entry.file && (recipe->kind != image_recipe::content::blank) && !recipe->data.empty() && SDL_GetPathInfo(bb_utf8_path(entry.file), &info) && (info.type == SDL_PATHTYPE_FILE)) {
-						recipe->from_file = true;
-						recipe->file = entry.file;
-						recipe->file_flags = flags;
-						recipe->file_size = info.size;
-						recipe->file_time = info.modify_time;
-						recipe->data.clear();
-						recipe->data.shrink_to_fit();
-					}
-				}
-			} // namespace textures
-
-			using namespace textures;
-
-			bool wide_supported() {
-				const uint32_t needed = blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_linear | blitzllvm::runtime::rhi::format_target;
-				return blitzllvm::runtime::rhi::has_device() && ((blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::rgba16) & needed) == needed);
-			}
-
-			void reload_recipe_file(image_recipe& recipe) {
-				const char* problem = nullptr;
-				SDL_PathInfo info;
-				picture source;
-				prepared_texture prepared;
-				recipe.data.clear();
-				if (!SDL_GetPathInfo(bb_utf8_path(recipe.file.c_str()), &info) || (info.type != SDL_PATHTYPE_FILE)) {
-					problem = "the file is gone";
-				} else if (!load_picture(recipe.file.c_str(), source)) {
-					problem = "the file can't be read as a picture";
-				} else if (!prepare_texture(source, recipe.file_flags, true, recipe.kind == image_recipe::content::blocks && compressed_supported(recipe.block), wide_supported(), prepared)) {
-					free_picture(source);
-					problem = "the file can't be decoded";
-				} else {
-					free_picture(source);
-					int32_t w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
-					int32_t h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
-					if ((static_cast<uint32_t>(w) != recipe.width) || (static_cast<uint32_t>(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
-						problem = "the picture in the file has another size or format now";
-					} else if (prepared.compressed) {
-						recipe.data.assign(prepared.source.blocks, prepared.source.blocks + prepared.source.size);
-					} else if (prepared.wide) {
-						uint32_t levels = recipe.mipmaps ? mip_count(recipe.width, recipe.height) : 1;
-						size_t total = 0;
-						for (uint32_t level = 0; level < levels; level++) {
-							total += static_cast<size_t>((recipe.width >> level) ? (recipe.width >> level) : 1) * static_cast<size_t>((recipe.height >> level) ? (recipe.height >> level) : 1);
-						}
-						recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.wide), reinterpret_cast<uint8_t*>(prepared.wide) + total * 8);
-					} else {
-						recipe.data.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
-						for (int32_t y = 0; y < h; y++) {
-							memcpy(recipe.data.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 4, static_cast<const uint8_t*>(prepared.rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(prepared.rgba->pitch), static_cast<size_t>(w) * 4);
-						}
-					}
-					if (!problem && ((static_cast<uint64_t>(info.size) != recipe.file_size) || (static_cast<int64_t>(info.modify_time) != recipe.file_time))) {
-						fprintf(stderr, "warning: the file '%s' was changed since it was loaded, the texture has the picture that is in it now.\n", recipe.file.c_str());
-					}
-					if (prepared.compressed) {
-						free_picture(prepared.source);
-					}
-					if (prepared.rgba) {
-						SDL_DestroySurface(prepared.rgba);
-					}
-					bb_free(prepared.wide);
-				}
-				if (problem) {
-					fprintf(stderr, "warning: the texture from '%s' can't be had back after the lost graphics device (%s), it is magenta now.\n", recipe.file.c_str(), problem);
-					recipe.kind = image_recipe::content::pixels;
-					recipe.block = block_format::none;
-					recipe.wide = false;
-					recipe.from_file = false;
-					recipe.data.resize(static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
-					for (size_t i = 0; i < recipe.data.size(); i += 4) {
-						recipe.data[i] = recipe.data[i + 2] = recipe.data[i + 3] = 255;
-						recipe.data[i + 1] = 0;
-					}
-				}
-			}
-
-			void resolve_texture(texture_entry& t) {
-				texture_job* job = static_cast<texture_job*>(t.pending);
-				t.pending = nullptr;
-				async_wait(job);
-				if (!job->ok) {
-					std::array<char, 400> message;
-					snprintf(message.data(), sizeof(message), "Can't load texture '%s': the picture can't be decoded.", job->name.c_str());
-					delete job;
-					bb_runtime_error(message.data());
-					return;
-				}
-				finish_texture(t, job->out, t.flags);
-				delete job;
-			}
-
-			// 1 once the texture is decoded and on the GPU, which this does not wait for but does finish if the decoding is done.
-			bool texture_is_ready(int32_t reference) {
-				int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
-				if ((handle < 1) || (static_cast<uint32_t>(handle) > texture_table.size) || !texture_table[static_cast<uint32_t>(handle) - 1].used) {
+				// Whether the file has alpha is what the loader found in it: 16 bit PNG files are decoded to RGBA64 also without alpha.
+				const bool file_alpha = source.has_alpha;
+				SDL_Surface* loaded = picture_surface(source);
+				if (!loaded) {
 					return false;
 				}
-				texture_entry* t = &texture_table[static_cast<uint32_t>(handle) - 1];
-				if (t->alias) {
-					t = &texture_table[static_cast<uint32_t>(t->alias) - 1];
+				bool has_alpha = file_alpha && SDL_ISPIXELFORMAT_ALPHA(loaded->format);
+				// Pictures with more than 8 bits per channel (16 bit PNG and TIFF, 10 and 12 bit AVIF) keep 16 bits in RGBA16, alpha included.
+				// Pictures of 8 bits get nothing from it, so they stay RGBA8. So do cube maps (128, RGBA8 only), sRGB (2048, which RGBA16 has
+				// no variant of) and masks with mip maps, whose levels keep the coverage of the picture in RGBA8 (keep_coverage).
+				SDL_Surface* wide = nullptr;
+				SDL_PixelFormatDetails const * details = SDL_GetPixelFormatDetails(loaded->format);
+				if (gpu && wide_ok && !(flags & (128 | TEXTURE_SRGB)) && details && ((details->Rbits > 8) || (details->bits_per_pixel > 32)) && !((flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS))) {
+					wide = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA64);
 				}
-				if (t->atlas) {
-					t = &texture_table[static_cast<uint32_t>(t->atlas) - 1]; // A view is ready when its atlas is.
-				}
-				if (t->pending) {
-					if (!async_finished(t->pending)) {
-						return false;
+				SDL_Surface* rgba = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
+				SDL_DestroySurface(loaded);
+				if (!rgba) {
+					if (wide) {
+						SDL_DestroySurface(wide);
 					}
-					resolve_texture(*t);
+					return false;
 				}
-				return true;
-			}
-		} // namespace blitzllvm::runtime::gfx
-	}
 
-	extern "C++" namespace blitzllvm::runtime::gfx {
-		bool cpu_texture_pixels(texture_entry & t) {
-			if (t.image.cpu) {
+				// Pictures with a palette can have see-through colors, which only shows once they are converted.
+				if (!has_alpha) {
+					for (int32_t y = 0; y < rgba->h && !has_alpha; y++) {
+						const uint8_t* row = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
+						for (int32_t x = 0; x < rgba->w; x++) {
+							if (row[x * 4 + 3] != 255) {
+								has_alpha = true;
+								break;
+							}
+						}
+					}
+				}
+				// With 2 + 4 the mask cuts by the alpha of the file, if it has alpha that says where the picture is: alpha that is the same
+				// everywhere (all solid, or all 0 as some programs write it) does not, and black is not there, as in the original.
+				bool file_cut = has_alpha && (flags & TEXTURE_MASKED) && (flags & TEXTURE_FILE_ALPHA_CUT) && !uniform_alpha(rgba);
+				// A premultiplied file (8192) needs no spreading: the texels it cuts have no color, so filtering adds none (and spread colors with
+				// an alpha of 0 would not be premultiplied).
+				if (file_cut) {
+					if (!(flags & TEXTURE_PREMULTIPLIED)) {
+						spread_colors(rgba);
+					}
+				}
+				bool whiten = !(flags & 1); // Only alpha was asked for, so the picture has no color of its own.
+				for (int32_t y = 0; y < rgba->h && !file_cut; y++) {
+					uint8_t* row = static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
+					for (int32_t x = 0; x < rgba->w; x++) {
+						uint8_t* px = row + x * 4;
+						if (!(flags & TEXTURE_ALPHA)) {
+							px[3] = 255;
+						} else if (flags & TEXTURE_MASKED) {
+							px[3] = (px[0] || px[1] || px[2]) ? 255 : 0; // Black is not there.
+						} else if (!has_alpha) {
+							px[3] = static_cast<uint8_t>((px[0] + px[1] + px[2]) / 3);
+							if (whiten) {
+								px[0] = px[1] = px[2] = 255;
+							}
+						}
+					}
+				}
+				out.rgba = rgba;
+				if (!(flags & (64 | 128))) {
+					sprite_hull_compute(out.hull, static_cast<const uint8_t*>(rgba->pixels), rgba->w, rgba->h, static_cast<size_t>(rgba->pitch) / 4, file_cut ? (flags & ~TEXTURE_MASKED) : flags); // Cut by alpha, black can be there.
+				}
+				if (wide) {
+					// The first level is the 16 bits of the file with what the flags make of its alpha, as for the 8 bit pixels above, which
+					// the decisions come from: a mask cuts where those are black, and a cut by the file's alpha takes the spread colors
+					// where it cuts. Every mip level is made here from the 16 bits, like the levels of masks (keep_coverage).
+					bool mips = (flags & TEXTURE_MIPMAPS) != 0;
+					uint32_t levels = mips ? mip_count(static_cast<uint32_t>(rgba->w), static_cast<uint32_t>(rgba->h)) : 1;
+					size_t total = 0;
+					for (uint32_t level = 0; level < levels; level++) {
+						total += static_cast<size_t>((rgba->w >> level) ? (rgba->w >> level) : 1) * static_cast<size_t>((rgba->h >> level) ? (rgba->h >> level) : 1);
+					}
+					out.wide = static_cast<uint16_t*>(bb_malloc(total * 8));
+					if (out.wide) {
+						for (int32_t y = 0; y < rgba->h; y++) {
+							const uint16_t* from = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(wide->pixels) + static_cast<size_t>(y) * static_cast<size_t>(wide->pitch));
+							const uint8_t* eight = static_cast<const uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch);
+							uint16_t* to = out.wide + static_cast<size_t>(y) * static_cast<size_t>(rgba->w) * 4;
+							for (int32_t x = 0; x < rgba->w; x++, from += 4, eight += 4, to += 4) {
+								uint16_t r = from[0];
+								uint16_t g = from[1];
+								uint16_t b = from[2];
+								uint16_t a = from[3];
+								if (file_cut) {
+									if (eight[3] <= 128) { // Cut: the color that spread_colors gave it.
+										r = static_cast<uint16_t>(eight[0] * 257), g = static_cast<uint16_t>(eight[1] * 257), b = static_cast<uint16_t>(eight[2] * 257);
+									}
+								} else if (!(flags & TEXTURE_ALPHA)) {
+									a = 65535;
+								} else if (flags & TEXTURE_MASKED) {
+									a = eight[3] ? 65535 : 0;
+								} else if (!has_alpha) {
+									a = static_cast<uint16_t>((static_cast<uint32_t>(r) + g + b) / 3);
+									if (whiten) {
+										r = g = b = 65535;
+									}
+								}
+								to[0] = r, to[1] = g, to[2] = b, to[3] = a;
+							}
+						}
+						const uint16_t* current = out.wide;
+						uint16_t* next = out.wide + static_cast<size_t>(rgba->w) * static_cast<size_t>(rgba->h) * 4;
+						int32_t w = rgba->w;
+						int32_t h = rgba->h;
+						for (uint32_t level = 1; level < levels; level++) {
+							int32_t nw = w > 1 ? w / 2 : 1;
+							int32_t nh = h > 1 ? h / 2 : 1;
+							for (int32_t y = 0; y < nh; y++) {
+								for (int32_t x = 0; x < nw; x++) {
+									for (uint32_t k = 0; k < 4; k++) {
+										uint32_t sum = 0;
+										for (int32_t dy = 0; dy < 2; dy++) {
+											for (int32_t dx = 0; dx < 2; dx++) {
+												int32_t sx = x * 2 + dx;
+												int32_t sy = y * 2 + dy;
+												sx = sx < w ? sx : w - 1;
+												sy = sy < h ? sy : h - 1;
+												sum += current[(static_cast<size_t>(sy) * static_cast<size_t>(w) + static_cast<size_t>(sx)) * 4 + static_cast<size_t>(k)];
+											}
+										}
+										next[(static_cast<size_t>(y) * static_cast<size_t>(nw) + static_cast<size_t>(x)) * 4 + static_cast<size_t>(k)] = static_cast<uint16_t>((sum + 2) / 4);
+									}
+								}
+							}
+							current = next;
+							next += static_cast<size_t>(nw) * static_cast<size_t>(nh) * 4;
+							w = nw;
+							h = nh;
+						}
+					}
+				}
+				if (wide) {
+					SDL_DestroySurface(wide);
+				}
 				return true;
 			}
-			if (t.cube || t.atlas || t.is_atlas || (t.width <= 0) || (t.height <= 0)) {
-				return false;
-			}
-			// The frames of a texture that is not a sheet of cells are layers (CreateTexture with frames), as on the GPU.
-			uint32_t layers = ((t.frame_size.x > 0) && (t.frame_size.y > 0)) ? 1u : static_cast<uint32_t>(t.frames > 1 ? t.frames : 1);
-			size_t count = static_cast<size_t>(t.width) * static_cast<size_t>(t.height) * layers;
-			uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(count, 4));
-			bool loaded = false;
-			if (t.file && (layers == 1)) {
-				// Loading kept nothing, to save the memory a headless program does not use: the file is read again, the way loading read it.
-				picture source;
-				if (load_picture(t.file, source)) {
-					prepared_texture prepared;
-					if (prepare_texture(source, t.flags, false, false, false, prepared) && prepared.rgba) {
-						SDL_Surface* rgba = prepared.rgba;
-						if ((rgba->w == t.width) && (rgba->h == t.height)) {
-							for (int32_t y = 0; y < rgba->h; y++) {
-								memcpy(pixels + static_cast<size_t>(y) * static_cast<size_t>(t.width) * 4, static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch), static_cast<size_t>(t.width) * 4);
-							}
-							loaded = true;
-						}
-						SDL_DestroySurface(rgba);
+
+			struct texture_job : load_job {
+				bb_mapped_file file = {};
+				std::string name;
+				int32_t flags = 0;
+				std::array<bool, 7> block_ok = {};
+				bool wide_ok = false;
+				prepared_texture out;
+
+				~texture_job() override {
+					bb_unmap_file(&file);
+					free_picture(out.source);
+					if (out.rgba) {
+						SDL_DestroySurface(out.rgba);
 					}
-					bb_free(prepared.wide);
+					bb_free(out.wide);
+				}
+
+				void run() override {
+					picture source;
+					if (!load_picture_memory(name.c_str(), file.data, file.size, source)) {
+						return;
+					}
+					bb_unmap_file(&file);
+					ok = prepare_texture(source, flags, true, block_ok[static_cast<uint32_t>(source.block)], wide_ok, out);
 					free_picture(source);
 				}
-			}
-			if (!loaded) {
-				for (size_t i = 0; i < count; i++) {
-					pixels[i * 4 + 3] = 255; // What CreateTexture starts with.
+			};
+
+			// Gives the texture its GPU data from a prepared picture.
+			static void finish_texture(texture_entry& entry, prepared_texture& p, int32_t flags) {
+				if (p.compressed) {
+					entry.width = p.source.width;
+					entry.height = p.source.height;
+					entry.hull = p.hull;
+					p.hull = sprite_hull();
+					entry.image.array_sets = true;
+					image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
+					upload_compressed(entry.image, entry.set, p.source, texture_sampler(flags), !(flags & TEXTURE_ALPHA), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, true);
+					free_picture(p.source);
+				} else {
+					entry.width = p.rgba->w;
+					entry.height = p.rgba->h;
+					entry.hull = p.hull;
+					p.hull = sprite_hull();
+					bool wide = p.wide != nullptr;
+					entry.image.array_sets = true;
+					image_spill_scope spill(!(flags & (TEXTURE_VRAM | TEXTURE_TARGET)), true); // Flag 256 keeps the texture in video memory (other textures make room for it); without it, it may use system memory when that is full.
+					upload_texture(entry.image, entry.set, static_cast<uint32_t>(p.rgba->w), static_cast<uint32_t>(p.rgba->h), wide ? reinterpret_cast<const uint8_t*>(p.wide) : static_cast<const uint8_t*>(p.rgba->pixels), texture_sampler(flags), (flags & TEXTURE_MIPMAPS) != 0, (flags & TEXTURE_SRGB) != 0, wide, 1, true, (flags & TEXTURE_MASKED) && (flags & TEXTURE_MIPMAPS), (flags & TEXTURE_PREMULTIPLIED) != 0);
+					SDL_DestroySurface(p.rgba);
+					p.rgba = nullptr;
+					bb_free(p.wide);
+					p.wide = nullptr;
+				}
+				// What the file has is not kept in memory too: after a lost device the file is read again.
+				image_recipe* recipe = entry.image.recipe;
+				SDL_PathInfo info;
+				if (recipe && entry.file && (recipe->kind != image_recipe::content::blank) && !recipe->data.empty() && SDL_GetPathInfo(bb_utf8_path(entry.file), &info) && (info.type == SDL_PATHTYPE_FILE)) {
+					recipe->from_file = true;
+					recipe->file = entry.file;
+					recipe->file_flags = flags;
+					recipe->file_size = info.size;
+					recipe->file_time = info.modify_time;
+					recipe->data.clear();
+					recipe->data.shrink_to_fit();
 				}
 			}
-			t.image.cpu = pixels;
-			t.image.width = static_cast<uint32_t>(t.width);
-			t.image.height = static_cast<uint32_t>(t.height);
-			t.image.layers = layers;
-			t.image.format = blitzllvm::runtime::rhi::format::rgba8;
+		} // namespace textures
+
+		using namespace textures;
+
+		bool wide_supported() {
+			const uint32_t needed = blitzllvm::runtime::rhi::format_sampled | blitzllvm::runtime::rhi::format_linear | blitzllvm::runtime::rhi::format_target;
+			return blitzllvm::runtime::rhi::has_device() && ((blitzllvm::runtime::rhi::format_features(blitzllvm::runtime::rhi::format::rgba16) & needed) == needed);
+		}
+
+		void reload_recipe_file(image_recipe& recipe) {
+			const char* problem = nullptr;
+			SDL_PathInfo info;
+			picture source;
+			prepared_texture prepared;
+			recipe.data.clear();
+			if (!SDL_GetPathInfo(bb_utf8_path(recipe.file.c_str()), &info) || (info.type != SDL_PATHTYPE_FILE)) {
+				problem = "the file is gone";
+			} else if (!load_picture(recipe.file.c_str(), source)) {
+				problem = "the file can't be read as a picture";
+			} else if (!prepare_texture(source, recipe.file_flags, true, recipe.kind == image_recipe::content::blocks && compressed_supported(recipe.block), wide_supported(), prepared)) {
+				free_picture(source);
+				problem = "the file can't be decoded";
+			} else {
+				free_picture(source);
+				int32_t w = prepared.compressed ? prepared.source.width : prepared.rgba->w;
+				int32_t h = prepared.compressed ? prepared.source.height : prepared.rgba->h;
+				if ((static_cast<uint32_t>(w) != recipe.width) || (static_cast<uint32_t>(h) != recipe.height) || (prepared.compressed != (recipe.kind == image_recipe::content::blocks)) || ((prepared.wide != nullptr) != recipe.wide)) {
+					problem = "the picture in the file has another size or format now";
+				} else if (prepared.compressed) {
+					recipe.data.assign(prepared.source.blocks, prepared.source.blocks + prepared.source.size);
+				} else if (prepared.wide) {
+					uint32_t levels = recipe.mipmaps ? mip_count(recipe.width, recipe.height) : 1;
+					size_t total = 0;
+					for (uint32_t level = 0; level < levels; level++) {
+						total += static_cast<size_t>((recipe.width >> level) ? (recipe.width >> level) : 1) * static_cast<size_t>((recipe.height >> level) ? (recipe.height >> level) : 1);
+					}
+					recipe.data.assign(reinterpret_cast<uint8_t*>(prepared.wide), reinterpret_cast<uint8_t*>(prepared.wide) + total * 8);
+				} else {
+					recipe.data.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+					for (int32_t y = 0; y < h; y++) {
+						memcpy(recipe.data.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 4, static_cast<const uint8_t*>(prepared.rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(prepared.rgba->pitch), static_cast<size_t>(w) * 4);
+					}
+				}
+				if (!problem && ((static_cast<uint64_t>(info.size) != recipe.file_size) || (static_cast<int64_t>(info.modify_time) != recipe.file_time))) {
+					fprintf(stderr, "warning: the file '%s' was changed since it was loaded, the texture has the picture that is in it now.\n", recipe.file.c_str());
+				}
+				if (prepared.compressed) {
+					free_picture(prepared.source);
+				}
+				if (prepared.rgba) {
+					SDL_DestroySurface(prepared.rgba);
+				}
+				bb_free(prepared.wide);
+			}
+			if (problem) {
+				fprintf(stderr, "warning: the texture from '%s' can't be had back after the lost graphics device (%s), it is magenta now.\n", recipe.file.c_str(), problem);
+				recipe.kind = image_recipe::content::pixels;
+				recipe.block = block_format::none;
+				recipe.wide = false;
+				recipe.from_file = false;
+				recipe.data.resize(static_cast<size_t>(recipe.width) * static_cast<size_t>(recipe.height) * 4);
+				for (size_t i = 0; i < recipe.data.size(); i += 4) {
+					recipe.data[i] = recipe.data[i + 2] = recipe.data[i + 3] = 255;
+					recipe.data[i + 1] = 0;
+				}
+			}
+		}
+
+		void resolve_texture(texture_entry& t) {
+			texture_job* job = static_cast<texture_job*>(t.pending);
+			t.pending = nullptr;
+			async_wait(job);
+			if (!job->ok) {
+				std::array<char, 400> message;
+				snprintf(message.data(), sizeof(message), "Can't load texture '%s': the picture can't be decoded.", job->name.c_str());
+				delete job;
+				bb_runtime_error(message.data());
+				return;
+			}
+			finish_texture(t, job->out, t.flags);
+			delete job;
+		}
+
+		// 1 once the texture is decoded and on the GPU, which this does not wait for but does finish if the decoding is done.
+		bool texture_is_ready(int32_t reference) {
+			int32_t handle = reference & blitzllvm::runtime::texture_handle_mask;
+			if ((handle < 1) || (static_cast<uint32_t>(handle) > texture_table.size) || !texture_table[static_cast<uint32_t>(handle) - 1].used) {
+				return false;
+			}
+			texture_entry* t = &texture_table[static_cast<uint32_t>(handle) - 1];
+			if (t->alias) {
+				t = &texture_table[static_cast<uint32_t>(t->alias) - 1];
+			}
+			if (t->atlas) {
+				t = &texture_table[static_cast<uint32_t>(t->atlas) - 1]; // A view is ready when its atlas is.
+			}
+			if (t->pending) {
+				if (!async_finished(t->pending)) {
+					return false;
+				}
+				resolve_texture(*t);
+			}
 			return true;
 		}
 	} // namespace blitzllvm::runtime::gfx
+}
 
-	static int32_t texture_from_picture(const char* file, int32_t flags, picture& source);
-
-	// Loads a texture with exactly these flags. Where alpha comes from is what the original does: nothing, if the flag is
-	// not there, and with it the alpha channel of the image if it has one, and otherwise how bright each pixel is.
-	int32_t bb_load_texture_flags(const char* file, int32_t flags) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		if (!file) {
-			return 0;
+extern "C++" namespace blitzllvm::runtime::gfx {
+	bool cpu_texture_pixels(texture_entry & t) {
+		if (t.image.cpu) {
+			return true;
 		}
-		// The original makes flag 4 add 1 and 2, so 4 and 2 + 4 were the same there and both made black see-through. Here 2 + 4 cuts by
-		// the alpha channel of a file that has one (foliage PNGs), which is remembered before 4 adds the 2.
-		flags &= ~TEXTURE_FILE_ALPHA_CUT;
-		if ((flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) == (TEXTURE_ALPHA | TEXTURE_MASKED)) {
-			flags |= TEXTURE_FILE_ALPHA_CUT;
+		if (t.cube || t.atlas || t.is_atlas || (t.width <= 0) || (t.height <= 0)) {
+			return false;
 		}
-		if (flags & TEXTURE_MASKED) {
-			flags |= 1 | TEXTURE_ALPHA;
-		}
-		flags = texture_implied_flags(flags); // After the cut by file alpha, which only 2 + 4 that the program gave asks for.
-
-		if (async_loading() && active() && !(flags & 128)) {
-			// The file is read now, so it can be deleted or replaced right after, and so a missing file or one that is no picture
-			// gives 0 as ever. The decoding is what goes on another thread.
-			bb_mapped_file bytes;
-			if (!read_picture_file(file, bytes, true)) {
-				return 0;
+		// The frames of a texture that is not a sheet of cells are layers (CreateTexture with frames), as on the GPU.
+		uint32_t layers = ((t.frame_size.x > 0) && (t.frame_size.y > 0)) ? 1u : static_cast<uint32_t>(t.frames > 1 ? t.frames : 1);
+		size_t count = static_cast<size_t>(t.width) * static_cast<size_t>(t.height) * layers;
+		uint8_t* pixels = static_cast<uint8_t*>(bb_calloc(count, 4));
+		bool loaded = false;
+		if (t.file && (layers == 1)) {
+			// Loading kept nothing, to save the memory a headless program does not use: the file is read again, the way loading read it.
+			picture source;
+			if (load_picture(t.file, source)) {
+				prepared_texture prepared;
+				if (prepare_texture(source, t.flags, false, false, false, prepared) && prepared.rgba) {
+					SDL_Surface* rgba = prepared.rgba;
+					if ((rgba->w == t.width) && (rgba->h == t.height)) {
+						for (int32_t y = 0; y < rgba->h; y++) {
+							memcpy(pixels + static_cast<size_t>(y) * static_cast<size_t>(t.width) * 4, static_cast<uint8_t*>(rgba->pixels) + static_cast<size_t>(y) * static_cast<size_t>(rgba->pitch), static_cast<size_t>(t.width) * 4);
+						}
+						loaded = true;
+					}
+					SDL_DestroySurface(rgba);
+				}
+				bb_free(prepared.wide);
+				free_picture(source);
 			}
-			if (picture_recognized(bytes.data, bytes.size)) {
-				texture_job* job = new texture_job();
-				job->file = bytes;
-				job->name = file;
-				job->flags = flags;
-				memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
-				job->wide_ok = wide_supported();
-				texture_entry entry;
-				entry.used = true;
-				entry.flags = flags;
-				entry.file = full_path(file);
-				entry.pending = job;
-				async_submit(job);
-				return add_texture(entry);
+		}
+		if (!loaded) {
+			for (size_t i = 0; i < count; i++) {
+				pixels[i * 4 + 3] = 255; // What CreateTexture starts with.
 			}
-			bb_unmap_file(&bytes);
 		}
-
-		picture source;
-		if (!load_picture(file, source)) {
-			return 0; // Blitz gives 0 for missing files.
-		}
-		return texture_from_picture(file, flags, source);
+		t.image.cpu = pixels;
+		t.image.width = static_cast<uint32_t>(t.width);
+		t.image.height = static_cast<uint32_t>(t.height);
+		t.image.layers = layers;
+		t.image.format = blitzllvm::runtime::rhi::format::rgba8;
+		return true;
 	}
+} // namespace blitzllvm::runtime::gfx
 
-	// Makes the texture of a picture, which it takes over.
-	static int32_t texture_from_picture(const char* file, int32_t flags, picture& source) {
-		flags = texture_implied_flags(flags);
-		prepared_texture prepared;
-		if (!prepare_texture(source, flags, active(), active() && compressed_supported(source.block), active() && wide_supported(), prepared)) {
-			free_picture(source);
+static int32_t texture_from_picture(const char* file, int32_t flags, picture& source);
+
+// Loads a texture with exactly these flags. Where alpha comes from is what the original does: nothing, if the flag is
+// not there, and with it the alpha channel of the image if it has one, and otherwise how bright each pixel is.
+int32_t bb_load_texture_flags(const char* file, int32_t flags) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	if (!file) {
+		return 0;
+	}
+	// The original makes flag 4 add 1 and 2, so 4 and 2 + 4 were the same there and both made black see-through. Here 2 + 4 cuts by
+	// the alpha channel of a file that has one (foliage PNGs), which is remembered before 4 adds the 2.
+	flags &= ~TEXTURE_FILE_ALPHA_CUT;
+	if ((flags & (TEXTURE_ALPHA | TEXTURE_MASKED)) == (TEXTURE_ALPHA | TEXTURE_MASKED)) {
+		flags |= TEXTURE_FILE_ALPHA_CUT;
+	}
+	if (flags & TEXTURE_MASKED) {
+		flags |= 1 | TEXTURE_ALPHA;
+	}
+	flags = texture_implied_flags(flags); // After the cut by file alpha, which only 2 + 4 that the program gave asks for.
+
+	if (async_loading() && active() && !(flags & 128)) {
+		// The file is read now, so it can be deleted or replaced right after, and so a missing file or one that is no picture
+		// gives 0 as ever. The decoding is what goes on another thread.
+		bb_mapped_file bytes;
+		if (!read_picture_file(file, bytes, true)) {
 			return 0;
 		}
-
-		texture_entry entry;
-		entry.used = true;
-		entry.flags = flags;
-		entry.file = full_path(file);
-		if (prepared.compressed) {
-			finish_texture(entry, prepared, flags);
+		if (picture_recognized(bytes.data, bytes.size)) {
+			texture_job* job = new texture_job();
+			job->file = bytes;
+			job->name = file;
+			job->flags = flags;
+			memcpy(job->block_ok.data(), async_block_support(), sizeof(job->block_ok));
+			job->wide_ok = wide_supported();
+			texture_entry entry;
+			entry.used = true;
+			entry.flags = flags;
+			entry.file = full_path(file);
+			entry.pending = job;
+			async_submit(job);
 			return add_texture(entry);
 		}
+		bb_unmap_file(&bytes);
+	}
 
-		SDL_Surface* rgba = prepared.rgba;
-		entry.width = rgba->w;
-		entry.height = rgba->h;
-		if (active() && (flags & 128) && !(flags & 64)) {
-			// Six faces next to each other.
-			if (rgba->w % 6) {
-				SDL_DestroySurface(rgba);
-				bb_free(entry.file);
-				return 0;
-			}
-			entry.width = rgba->w / 6;
-			make_cube(entry, static_cast<const uint8_t*>(rgba->pixels), rgba->pitch / 4);
-			SDL_DestroySurface(rgba);
-		} else if (active()) {
-			finish_texture(entry, prepared, flags);
-		} else {
-			SDL_DestroySurface(rgba);
-		}
+	picture source;
+	if (!load_picture(file, source)) {
+		return 0; // Blitz gives 0 for missing files.
+	}
+	return texture_from_picture(file, flags, source);
+}
 
+// Makes the texture of a picture, which it takes over.
+static int32_t texture_from_picture(const char* file, int32_t flags, picture& source) {
+	flags = texture_implied_flags(flags);
+	prepared_texture prepared;
+	if (!prepare_texture(source, flags, active(), active() && compressed_supported(source.block), active() && wide_supported(), prepared)) {
+		free_picture(source);
+		return 0;
+	}
+
+	texture_entry entry;
+	entry.used = true;
+	entry.flags = flags;
+	entry.file = full_path(file);
+	if (prepared.compressed) {
+		finish_texture(entry, prepared, flags);
 		return add_texture(entry);
 	}
 
-	// TextureReady(texture): 1 once the texture is loaded, without waiting for it.
-	int32_t bb_texture_ready(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_missing("TextureReady", "texture", handle);
-		}
-		return texture_is_ready(handle) ? 1 : 0;
-	}
-
-	// 1 while a texture is still being loaded, 0 if it is done or does not exist (for EntityReady, which does not wait for textures that are gone).
-	int32_t bb_texture_loading(int32_t handle) {
-		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
-		if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
+	SDL_Surface* rgba = prepared.rgba;
+	entry.width = rgba->w;
+	entry.height = rgba->h;
+	if (active() && (flags & 128) && !(flags & 64)) {
+		// Six faces next to each other.
+		if (rgba->w % 6) {
+			SDL_DestroySurface(rgba);
+			bb_free(entry.file);
 			return 0;
 		}
-		return texture_is_ready(handle) ? 0 : 1;
+		entry.width = rgba->w / 6;
+		make_cube(entry, static_cast<const uint8_t*>(rgba->pixels), rgba->pitch / 4);
+		SDL_DestroySurface(rgba);
+	} else if (active()) {
+		finish_texture(entry, prepared, flags);
+	} else {
+		SDL_DestroySurface(rgba);
 	}
 
-	// AsyncLoading(enabled): whether LoadTexture and LoadImage decode on other threads and let the program go on.
-	void bb_async_loading(int32_t enabled) {
-		async_set_loading(enabled != 0);
-	}
+	return add_texture(entry);
+}
 
-	int32_t bb_load_texture(const char* file, int32_t flags) {
-		return bb_load_texture_flags(file, bb_filter_texture_flags(file, flags));
+// TextureReady(texture): 1 once the texture is loaded, without waiting for it.
+int32_t bb_texture_ready(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_missing("TextureReady", "texture", handle);
 	}
+	return texture_is_ready(handle) ? 1 : 0;
+}
 
-	// A new handle for the texture of this one. Both have the same pixels, scale and blend, and each is freed on its own.
-	int32_t bb_texture_alias(int32_t handle) {
-		int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
-		if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
-			return 0;
+// 1 while a texture is still being loaded, 0 if it is done or does not exist (for EntityReady, which does not wait for textures that are gone).
+int32_t bb_texture_loading(int32_t handle) {
+	int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
+	if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
+		return 0;
+	}
+	return texture_is_ready(handle) ? 0 : 1;
+}
+
+// AsyncLoading(enabled): whether LoadTexture and LoadImage decode on other threads and let the program go on.
+void bb_async_loading(int32_t enabled) {
+	async_set_loading(enabled != 0);
+}
+
+int32_t bb_load_texture(const char* file, int32_t flags) {
+	return bb_load_texture_flags(file, bb_filter_texture_flags(file, flags));
+}
+
+// A new handle for the texture of this one. Both have the same pixels, scale and blend, and each is freed on its own.
+int32_t bb_texture_alias(int32_t handle) {
+	int32_t index = handle & blitzllvm::runtime::texture_handle_mask;
+	if ((index < 1) || (static_cast<uint32_t>(index) > texture_table.size) || !texture_table[static_cast<uint32_t>(index) - 1].used) {
+		return 0;
+	}
+	texture_entry entry;
+	entry.used = true;
+	entry.alias = texture_table[static_cast<uint32_t>(index) - 1].alias ? texture_table[static_cast<uint32_t>(index) - 1].alias : index;
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (!texture_table[i].used) {
+			texture_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
 		}
-		texture_entry entry;
-		entry.used = true;
-		entry.alias = texture_table[static_cast<uint32_t>(index) - 1].alias ? texture_table[static_cast<uint32_t>(index) - 1].alias : index;
+	}
+	texture_table.push(entry);
+	return static_cast<int32_t>(texture_table.size);
+}
+
+// FreeTexture while entities or brushes still use the texture only takes the handle away, what uses it keeps it until it
+// does not need it any more, like the original which counts how often it is used.
+void bb_collect_textures(void) {
+	bool changed = true;
+	while (changed) {
+		changed = false;
 		for (uint32_t i = 0; i < texture_table.size; i++) {
-			if (!texture_table[i].used) {
-				texture_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
+			texture_entry& t = texture_table[i];
+			if (!t.used || !t.freed || bb_texture_in_use(static_cast<int32_t>(i) + 1)) {
+				continue;
 			}
-		}
-		texture_table.push(entry);
-		return static_cast<int32_t>(texture_table.size);
-	}
-
-	// FreeTexture while entities or brushes still use the texture only takes the handle away, what uses it keeps it until it
-	// does not need it any more, like the original which counts how often it is used.
-	void bb_collect_textures(void) {
-		bool changed = true;
-		while (changed) {
-			changed = false;
-			for (uint32_t i = 0; i < texture_table.size; i++) {
-				texture_entry& t = texture_table[i];
-				if (!t.used || !t.freed || bb_texture_in_use(static_cast<int32_t>(i) + 1)) {
-					continue;
-				}
-				bool shared = false;
-				for (uint32_t k = 0; k < texture_table.size; k++) {
-					shared |= texture_table[k].used && ((texture_table[k].alias == static_cast<int32_t>(i) + 1) || (texture_table[k].atlas == static_cast<int32_t>(i) + 1));
-				}
-				if (!shared) {
-					free_texture(t);
-					changed = true;
-				}
+			bool shared = false;
+			for (uint32_t k = 0; k < texture_table.size; k++) {
+				shared |= texture_table[k].used && ((texture_table[k].alias == static_cast<int32_t>(i) + 1) || (texture_table[k].atlas == static_cast<int32_t>(i) + 1));
+			}
+			if (!shared) {
+				free_texture(t);
+				changed = true;
 			}
 		}
 	}
+}
 
-	// Whether a texture handle (with or without the frame of a brush) names a texture that was made and not freed yet.
-	int32_t bb_texture_exists(int32_t handle) {
-		return live_texture_of(handle) != nullptr;
+// Whether a texture handle (with or without the frame of a brush) names a texture that was made and not freed yet.
+int32_t bb_texture_exists(int32_t handle) {
+	return live_texture_of(handle) != nullptr;
+}
+
+void bb_free_texture(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("FreeTexture", "texture");
+		return;
 	}
-
-	void bb_free_texture(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("FreeTexture", "texture");
-			return;
-		}
-		if (!live_texture_of(handle)) {
-			bb_handle_missing("FreeTexture", "texture", handle);
-			return;
-		}
-		texture_entry& t = texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1];
-		t.freed = true;
-		buffer_objects_texture_freed((handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
-		bb_collect_textures();
+	if (!live_texture_of(handle)) {
+		bb_handle_missing("FreeTexture", "texture", handle);
+		return;
 	}
+	texture_entry& t = texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1];
+	t.freed = true;
+	buffer_objects_texture_freed((handle & blitzllvm::runtime::texture_handle_mask)); // Its buffers are gone for the program, even while entities still use it.
+	bb_collect_textures();
+}
 
-	// A texture with frames is as big as one of them.
-	// The size of a mip level of a texture's frames: halved for each level, and at least 1. 0 for a level that has no buffer (see TextureBuffer).
-	static int32_t level_size(texture_entry const & t, int32_t size, int32_t level) {
-		if (level == 0) {
-			return size;
-		}
-		if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(t)) || t.atlas || (t.frame_size.x > 0)) {
+// A texture with frames is as big as one of them.
+// The size of a mip level of a texture's frames: halved for each level, and at least 1. 0 for a level that has no buffer (see TextureBuffer).
+static int32_t level_size(texture_entry const & t, int32_t size, int32_t level) {
+	if (level == 0) {
+		return size;
+	}
+	if ((level < 0) || (static_cast<uint32_t>(level) >= texture_level_count(t)) || t.atlas || (t.frame_size.x > 0)) {
+		return 0;
+	}
+	return (size >> level) > 0 ? (size >> level) : 1;
+}
+
+int32_t bb_texture_width(int32_t handle, int32_t level) {
+	texture_entry* t = live_texture_of(handle);
+	if (!t) {
+		bb_handle_missing("TextureWidth", "texture", handle);
+	}
+	return t ? level_size(*t, t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width), level) : 0;
+}
+
+int32_t bb_texture_height(int32_t handle, int32_t level) {
+	texture_entry* t = live_texture_of(handle);
+	if (!t) {
+		bb_handle_missing("TextureHeight", "texture", handle);
+	}
+	return t ? level_size(*t, t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height), level) : 0;
+}
+
+// LoadAnimTexture(file, flags, width, height, first, count): a picture that is a sheet of frames of this size, with
+// count of them from the first. 0 if there are not that many frames in the picture. Where the coordinates wrap around, they do so over the whole sheet.
+int32_t bb_load_anim_texture(const char* file, int32_t flags, int32_t width, int32_t height, int32_t first, int32_t count) {
+	ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
+	// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
+	if (file && ((width < 1) || (height < 1))) {
+		animation_sheet animation;
+		int32_t loaded = load_animation_sheet(file, first, count, animation);
+		if (loaded < 0) {
 			return 0;
 		}
-		return (size >> level) > 0 ? (size >> level) : 1;
-	}
-
-	int32_t bb_texture_width(int32_t handle, int32_t level) {
-		texture_entry* t = live_texture_of(handle);
-		if (!t) {
-			bb_handle_missing("TextureWidth", "texture", handle);
-		}
-		return t ? level_size(*t, t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width), level) : 0;
-	}
-
-	int32_t bb_texture_height(int32_t handle, int32_t level) {
-		texture_entry* t = live_texture_of(handle);
-		if (!t) {
-			bb_handle_missing("TextureHeight", "texture", handle);
-		}
-		return t ? level_size(*t, t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height), level) : 0;
-	}
-
-	// LoadAnimTexture(file, flags, width, height, first, count): a picture that is a sheet of frames of this size, with
-	// count of them from the first. 0 if there are not that many frames in the picture. Where the coordinates wrap around, they do so over the whole sheet.
-	int32_t bb_load_anim_texture(const char* file, int32_t flags, int32_t width, int32_t height, int32_t first, int32_t count) {
-		ensure_offscreen(); // No Graphics yet: these are made on the GPU all the same.
-		// An animated file with no frame size is its frames, packed into a sheet: the extension of the original.
-		if (file && ((width < 1) || (height < 1))) {
-			animation_sheet animation;
-			int32_t loaded = load_animation_sheet(file, first, count, animation);
-			if (loaded < 0) {
-				return 0;
+		if (loaded > 0) {
+			int32_t handle = texture_from_picture(file, bb_filter_texture_flags(file, flags), animation.sheet);
+			if (texture_entry* t = handle ? texture_of(handle) : nullptr) {
+				t->frames = animation.frames;
+				t->frame_size = animation.frame_size;
+				t->delays = animation.delays;
+				texture_into_layers(*t);
+			} else {
+				bb_free(animation.delays);
 			}
-			if (loaded > 0) {
-				int32_t handle = texture_from_picture(file, bb_filter_texture_flags(file, flags), animation.sheet);
-				if (texture_entry* t = handle ? texture_of(handle) : nullptr) {
-					t->frames = animation.frames;
-					t->frame_size = animation.frame_size;
-					t->delays = animation.delays;
-					texture_into_layers(*t);
-				} else {
-					bb_free(animation.delays);
-				}
-				return handle;
-			}
-		}
-		int32_t handle = bb_load_texture(file, flags);
-		if (!handle) {
-			return 0;
-		}
-		texture_entry* t = texture_of(handle);
-		if ((width < 1) || (height < 1) || (count < 1) || (first < 0)) {
-			return handle; // Like the original, this is the whole picture as one frame.
-		}
-		int32_t cells = (t->width / width) * (t->height / height);
-		if (first + count > cells) {
-			bb_free_texture(handle);
-			return 0; // The frames don't fit in the picture.
-		}
-		t->frames = count;
-		t->frame_size = {width, height};
-		t->first_frame = first;
-		texture_into_layers(*t);
-		return handle;
-	}
-
-	// LoadAtlas(file, flags): a picture that AtlasTexture cuts tiles out of. It is a texture like any other, but it clamps at its
-	// edges and its flags are the ones of LoadTexture.
-	int32_t bb_load_atlas(const char* file, int32_t flags, int32_t gutter) {
-		if (gutter < 0) {
-			bb_runtime_error("LoadAtlas: The gutter can't be negative.");
-		}
-		if (flags & (64 | 128)) {
-			bb_runtime_error("LoadAtlas: Sphere and cube maps can't be atlases.");
-		}
-		int32_t handle = bb_load_texture(file, flags | TEXTURE_CLAMP_U | TEXTURE_CLAMP_V);
-		if (handle) {
-			texture_of(handle)->is_atlas = true;
-			texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1].gutter = gutter;
-		}
-		return handle;
-	}
-
-	// AtlasTexture(atlas, x, y, width, height): a texture that shows this rectangle of the atlas (in pixels). It has no picture
-	// of its own, only its own scale, rotation and blend, so any number of them cost one image. 0 if the rectangle is not in the atlas.
-	// FreeTexture on the atlas only takes its handle away while views exist; the picture goes with the last of them.
-	int32_t bb_atlas_texture(int32_t atlas, int32_t x, int32_t y, int32_t w, int32_t h) {
-		texture_entry* a = live_texture_of(atlas);
-		if (!a || !a->is_atlas) {
-			bb_runtime_error("AtlasTexture: needs a texture from LoadAtlas.");
-			return 0;
-		}
-		if ((w < 1) || (h < 1) || (x < 0) || (y < 0) || (x > a->width - w) || (y > a->height - h)) {
-			return 0;
-		}
-		int32_t index = atlas & blitzllvm::runtime::texture_handle_mask;
-		texture_entry entry;
-		entry.used = true;
-		entry.atlas = index;
-		entry.flags = a->flags & ~TEXTURE_MIPMAPS; // Without a gutter lower levels would mix neighbouring tiles.
-		entry.gutter = a->gutter;
-		entry.blend = a->blend;
-		entry.file = a->file ? full_path(a->file) : nullptr;
-		entry.width = a->width;
-		entry.height = a->height;
-		entry.image = a->image;
-		entry.atlas_rect = {x, y, w, h};
-		if (active() && a->image.view) {
-			allocate_descriptor(entry.set);
-			blitzllvm::runtime::rhi::sampler sampler = view_sampler(entry);
-			describe_image(entry.set, a->image, sampler);
-			entry.image.sampler = sampler;
-		}
-		return add_texture(entry);
-	}
-
-	// TextureFrames(texture): how many frames the texture has, which is 1 for one without.
-	int32_t bb_texture_frames(int32_t handle) {
-		texture_entry* t = need_texture(handle, "TextureFrames");
-		return (t->frames > 0) ? t->frames : 1;
-	}
-
-	// TextureFrameDelay(texture, frame): how long the frame of an animated picture lasts in milliseconds, 0 for anything else.
-	int32_t bb_texture_frame_delay(int32_t handle, int32_t frame) {
-		texture_entry* t = need_texture(handle, "TextureFrameDelay");
-		return (t->delays && (frame >= 0) && (frame < t->frames)) ? t->delays[frame] : 0;
-	}
-
-	// The full path of the file a texture was loaded from, and nothing for one that was made.
-	const char* bb_texture_name(int32_t handle) {
-		texture_entry* t = need_texture(handle, "TextureName");
-		const char* name = t->file ? t->file : "";
-		return bb_copy(name, strlen(name));
-	}
-
-	// Which set of texture coordinates the texture uses. There is only one set.
-	void bb_texture_coords(int32_t handle, int32_t coords) {
-		// Like flag 65536 of LoadTexture, a 1 makes the texture read the second set of coordinates.
-		texture_entry* t = need_texture(handle, "TextureCoords");
-		t->flags = coords ? (t->flags | 0x10000) : (t->flags & ~0x10000);
-	}
-
-	// SetCubeMode: 1 reflection, 2 normal, 3 position, plus 4 for the space of the camera instead of the world.
-	void bb_set_cube_mode(int32_t handle, int32_t mode) {
-		need_texture(handle, "SetCubeMode")->cube_mode = mode;
-	}
-
-	void bb_clear_texture_filters(void) {
-		for (uint32_t i = 0; i < texture_filters.size; i++) {
-			bb_free(texture_filters[i].match);
-		}
-		texture_filters.clear();
-	}
-
-	// What Graphics3D starts with: every texture has color (1) and mipmaps (8).
-	void bb_reset_texture_filters(void) {
-		bb_clear_texture_filters();
-		bb_texture_filter("", 1 | 8);
-	}
-
-	// ClearWorld takes all textures away.
-	void bb_clear_textures(void) {
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			if (texture_table[i].used) {
-				free_texture(texture_table[i]);
-			}
+			return handle;
 		}
 	}
-
-	// ScaleTexture makes the texture bigger for numbers above 1: the coordinates are divided.
-	void bb_scale_texture(int32_t handle, float u, float v) {
-		texture_entry* t = need_texture(handle, "ScaleTexture");
-		t->uv[0] = (u != 0) ? 1.0f / u : 1.0f;
-		t->uv[1] = (v != 0) ? 1.0f / v : 1.0f;
+	int32_t handle = bb_load_texture(file, flags);
+	if (!handle) {
+		return 0;
 	}
-
-	// PositionTexture moves the picture by the offset: like the original, the coordinates are moved by the negated offset, so a
-	// growing V makes the picture slide towards larger V (down on a surface whose V goes down).
-	void bb_position_texture(int32_t handle, float u, float v) {
-		texture_entry* t = need_texture(handle, "PositionTexture");
-		t->uv[2] = -u;
-		t->uv[3] = -v;
+	texture_entry* t = texture_of(handle);
+	if ((width < 1) || (height < 1) || (count < 1) || (first < 0)) {
+		return handle; // Like the original, this is the whole picture as one frame.
 	}
-
-	// The original keeps the negated angle in radians.
-	void bb_rotate_texture(int32_t handle, float angle) {
-		need_texture(handle, "RotateTexture")->rotation = -angle * 0.017453292519943295f;
+	int32_t cells = (t->width / width) * (t->height / height);
+	if (first + count > cells) {
+		bb_free_texture(handle);
+		return 0; // The frames don't fit in the picture.
 	}
+	t->frames = count;
+	t->frame_size = {width, height};
+	t->first_frame = first;
+	texture_into_layers(*t);
+	return handle;
+}
 
-	void bb_texture_blend(int32_t handle, int32_t mode) {
-		need_texture(handle, "TextureBlend")->blend = mode;
+// LoadAtlas(file, flags): a picture that AtlasTexture cuts tiles out of. It is a texture like any other, but it clamps at its
+// edges and its flags are the ones of LoadTexture.
+int32_t bb_load_atlas(const char* file, int32_t flags, int32_t gutter) {
+	if (gutter < 0) {
+		bb_runtime_error("LoadAtlas: The gutter can't be negative.");
 	}
+	if (flags & (64 | 128)) {
+		bb_runtime_error("LoadAtlas: Sphere and cube maps can't be atlases.");
+	}
+	int32_t handle = bb_load_texture(file, flags | TEXTURE_CLAMP_U | TEXTURE_CLAMP_V);
+	if (handle) {
+		texture_of(handle)->is_atlas = true;
+		texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1].gutter = gutter;
+	}
+	return handle;
+}
 
-	void bb_texture_filter(const char* match, int32_t flags) {
-		const char* text = match ? match : "";
-		size_t length = strlen(text);
-		char* lower = static_cast<char*>(bb_malloc(length + 1));
-		for (size_t i = 0; i <= length; i++) {
-			char c = text[i];
-			lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
+// AtlasTexture(atlas, x, y, width, height): a texture that shows this rectangle of the atlas (in pixels). It has no picture
+// of its own, only its own scale, rotation and blend, so any number of them cost one image. 0 if the rectangle is not in the atlas.
+// FreeTexture on the atlas only takes its handle away while views exist; the picture goes with the last of them.
+int32_t bb_atlas_texture(int32_t atlas, int32_t x, int32_t y, int32_t w, int32_t h) {
+	texture_entry* a = live_texture_of(atlas);
+	if (!a || !a->is_atlas) {
+		bb_runtime_error("AtlasTexture: needs a texture from LoadAtlas.");
+		return 0;
+	}
+	if ((w < 1) || (h < 1) || (x < 0) || (y < 0) || (x > a->width - w) || (y > a->height - h)) {
+		return 0;
+	}
+	int32_t index = atlas & blitzllvm::runtime::texture_handle_mask;
+	texture_entry entry;
+	entry.used = true;
+	entry.atlas = index;
+	entry.flags = a->flags & ~TEXTURE_MIPMAPS; // Without a gutter lower levels would mix neighbouring tiles.
+	entry.gutter = a->gutter;
+	entry.blend = a->blend;
+	entry.file = a->file ? full_path(a->file) : nullptr;
+	entry.width = a->width;
+	entry.height = a->height;
+	entry.image = a->image;
+	entry.atlas_rect = {x, y, w, h};
+	if (active() && a->image.view) {
+		allocate_descriptor(entry.set);
+		blitzllvm::runtime::rhi::sampler sampler = view_sampler(entry);
+		describe_image(entry.set, a->image, sampler);
+		entry.image.sampler = sampler;
+	}
+	return add_texture(entry);
+}
+
+// TextureFrames(texture): how many frames the texture has, which is 1 for one without.
+int32_t bb_texture_frames(int32_t handle) {
+	texture_entry* t = need_texture(handle, "TextureFrames");
+	return (t->frames > 0) ? t->frames : 1;
+}
+
+// TextureFrameDelay(texture, frame): how long the frame of an animated picture lasts in milliseconds, 0 for anything else.
+int32_t bb_texture_frame_delay(int32_t handle, int32_t frame) {
+	texture_entry* t = need_texture(handle, "TextureFrameDelay");
+	return (t->delays && (frame >= 0) && (frame < t->frames)) ? t->delays[frame] : 0;
+}
+
+// The full path of the file a texture was loaded from, and nothing for one that was made.
+const char* bb_texture_name(int32_t handle) {
+	texture_entry* t = need_texture(handle, "TextureName");
+	const char* name = t->file ? t->file : "";
+	return bb_copy(name, strlen(name));
+}
+
+// Which set of texture coordinates the texture uses. There is only one set.
+void bb_texture_coords(int32_t handle, int32_t coords) {
+	// Like flag 65536 of LoadTexture, a 1 makes the texture read the second set of coordinates.
+	texture_entry* t = need_texture(handle, "TextureCoords");
+	t->flags = coords ? (t->flags | 0x10000) : (t->flags & ~0x10000);
+}
+
+// SetCubeMode: 1 reflection, 2 normal, 3 position, plus 4 for the space of the camera instead of the world.
+void bb_set_cube_mode(int32_t handle, int32_t mode) {
+	need_texture(handle, "SetCubeMode")->cube_mode = mode;
+}
+
+void bb_clear_texture_filters(void) {
+	for (uint32_t i = 0; i < texture_filters.size; i++) {
+		bb_free(texture_filters[i].match);
+	}
+	texture_filters.clear();
+}
+
+// What Graphics3D starts with: every texture has color (1) and mipmaps (8).
+void bb_reset_texture_filters(void) {
+	bb_clear_texture_filters();
+	bb_texture_filter("", 1 | 8);
+}
+
+// ClearWorld takes all textures away.
+void bb_clear_textures(void) {
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		if (texture_table[i].used) {
+			free_texture(texture_table[i]);
 		}
-		texture_filters.push({lower, flags});
 	}
+}
 
-	// SetCubeFace chooses which face of a cube map the buffer of the texture is. The faces are -X, +Z, +X, -Z, +Y and -Y.
-	void bb_set_cube_face(int32_t handle, int32_t face) {
-		texture_entry* t = need_texture(handle, "SetCubeFace");
-		if (!t->cube || (face < 0) || (face > 5) || (face == t->cube->face)) {
-			return;
-		}
-		if (active()) {
-			flush(); // What was asked to be drawn is for the face that was chosen until now.
-		}
-		cube_store(*t);
-		t->cube->face = face;
-		t->image = t->cube->faces[static_cast<uint32_t>(face)];
-	}
+// ScaleTexture makes the texture bigger for numbers above 1: the coordinates are divided.
+void bb_scale_texture(int32_t handle, float u, float v) {
+	texture_entry* t = need_texture(handle, "ScaleTexture");
+	t->uv[0] = (u != 0) ? 1.0f / u : 1.0f;
+	t->uv[1] = (v != 0) ? 1.0f / v : 1.0f;
+}
 
-	int32_t bb_live_textures(void) {
-		int32_t count = 0;
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			count += (texture_table[i].used && !texture_table[i].alias) ? 1 : 0;
-		}
-		return count;
+// PositionTexture moves the picture by the offset: like the original, the coordinates are moved by the negated offset, so a
+// growing V makes the picture slide towards larger V (down on a surface whose V goes down).
+void bb_position_texture(int32_t handle, float u, float v) {
+	texture_entry* t = need_texture(handle, "PositionTexture");
+	t->uv[2] = -u;
+	t->uv[3] = -v;
+}
+
+// The original keeps the negated angle in radians.
+void bb_rotate_texture(int32_t handle, float angle) {
+	need_texture(handle, "RotateTexture")->rotation = -angle * 0.017453292519943295f;
+}
+
+void bb_texture_blend(int32_t handle, int32_t mode) {
+	need_texture(handle, "TextureBlend")->blend = mode;
+}
+
+void bb_texture_filter(const char* match, int32_t flags) {
+	const char* text = match ? match : "";
+	size_t length = strlen(text);
+	char* lower = static_cast<char*>(bb_malloc(length + 1));
+	for (size_t i = 0; i <= length; i++) {
+		char c = text[i];
+		lower[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c + 32) : c;
 	}
+	texture_filters.push({lower, flags});
+}
+
+// SetCubeFace chooses which face of a cube map the buffer of the texture is. The faces are -X, +Z, +X, -Z, +Y and -Y.
+void bb_set_cube_face(int32_t handle, int32_t face) {
+	texture_entry* t = need_texture(handle, "SetCubeFace");
+	if (!t->cube || (face < 0) || (face > 5) || (face == t->cube->face)) {
+		return;
+	}
+	if (active()) {
+		flush(); // What was asked to be drawn is for the face that was chosen until now.
+	}
+	cube_store(*t);
+	t->cube->face = face;
+	t->image = t->cube->faces[static_cast<uint32_t>(face)];
+}
+
+int32_t bb_live_textures(void) {
+	int32_t count = 0;
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		count += (texture_table[i].used && !texture_table[i].alias) ? 1 : 0;
+	}
+	return count;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1559,178 +1556,175 @@ namespace blitzllvm::runtime::gfx::textures {
 
 using namespace blitzllvm::runtime::gfx::textures;
 
-extern "C" {
+int32_t bb_create_sampler(void) {
+	sampler_entry entry;
+	entry.used = true;
+	for (uint32_t i = 0; i < sampler_table.size; i++) {
+		if (!sampler_table[i].used) {
+			sampler_table[i] = entry;
+			return static_cast<int32_t>(i) + 1;
+		}
+	}
+	sampler_table.push(entry);
+	return static_cast<int32_t>(sampler_table.size);
+}
 
-	int32_t bb_create_sampler(void) {
-		sampler_entry entry;
-		entry.used = true;
-		for (uint32_t i = 0; i < sampler_table.size; i++) {
-			if (!sampler_table[i].used) {
-				sampler_table[i] = entry;
-				return static_cast<int32_t>(i) + 1;
+// Textures that use the sampler go back to the one that their flags pick.
+void bb_free_sampler(int32_t handle) {
+	need_sampler(handle, "FreeSampler");
+	for (uint32_t i = 0; i < texture_table.size; i++) {
+		texture_entry& t = texture_table[i];
+		if (t.used && (t.sampler == handle)) {
+			t.sampler = 0;
+			if (blitzllvm::runtime::rhi::has_device() && t.set) {
+				set_descriptor_sampler(t.image, t.set, texture_sampler(t.flags));
 			}
 		}
-		sampler_table.push(entry);
-		return static_cast<int32_t>(sampler_table.size);
 	}
+	sampler_table[static_cast<uint32_t>(handle) - 1] = sampler_entry();
+}
 
-	// Textures that use the sampler go back to the one that their flags pick.
-	void bb_free_sampler(int32_t handle) {
-		need_sampler(handle, "FreeSampler");
-		for (uint32_t i = 0; i < texture_table.size; i++) {
-			texture_entry& t = texture_table[i];
-			if (t.used && (t.sampler == handle)) {
-				t.sampler = 0;
-				if (blitzllvm::runtime::rhi::has_device() && t.set) {
-					set_descriptor_sampler(t.image, t.set, texture_sampler(t.flags));
-				}
-			}
-		}
-		sampler_table[static_cast<uint32_t>(handle) - 1] = sampler_entry();
-	}
+void bb_set_sampler_filter_min(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerFilterMin");
+	check_mode("SetSamplerFilterMin", mode, 2);
+	s->filter_min = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_filter_min(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerFilterMin");
-		check_mode("SetSamplerFilterMin", mode, 2);
-		s->filter_min = mode;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_filter_mag(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerFilterMag");
+	check_mode("SetSamplerFilterMag", mode, 2);
+	s->filter_mag = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_filter_mag(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerFilterMag");
-		check_mode("SetSamplerFilterMag", mode, 2);
-		s->filter_mag = mode;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_filter_mip(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerFilterMip");
+	check_mode("SetSamplerFilterMip", mode, 2);
+	s->filter_mip = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_filter_mip(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerFilterMip");
-		check_mode("SetSamplerFilterMip", mode, 2);
-		s->filter_mip = mode;
-		apply_sampler(handle);
-	}
+// Below 1 is 1, and the device limit is the most.
+void bb_set_sampler_anisotropy(int32_t handle, float anisotropy) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerAnisotropy");
+	s->anisotropy = anisotropy < 1.0f ? 1.0f : anisotropy;
+	apply_sampler(handle);
+}
 
-	// Below 1 is 1, and the device limit is the most.
-	void bb_set_sampler_anisotropy(int32_t handle, float anisotropy) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerAnisotropy");
-		s->anisotropy = anisotropy < 1.0f ? 1.0f : anisotropy;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_address_mode_u(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeU");
+	check_mode("SetSamplerAddressModeU", mode, 4);
+	s->address[0] = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_address_mode_u(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeU");
-		check_mode("SetSamplerAddressModeU", mode, 4);
-		s->address[0] = mode;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_address_mode_v(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeV");
+	check_mode("SetSamplerAddressModeV", mode, 4);
+	s->address[1] = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_address_mode_v(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeV");
-		check_mode("SetSamplerAddressModeV", mode, 4);
-		s->address[1] = mode;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_address_mode_w(int32_t handle, int32_t mode) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeW");
+	check_mode("SetSamplerAddressModeW", mode, 4);
+	s->address[2] = mode;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_address_mode_w(int32_t handle, int32_t mode) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerAddressModeW");
-		check_mode("SetSamplerAddressModeW", mode, 4);
-		s->address[2] = mode;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_lod_bias(int32_t handle, float bias) {
+	need_sampler(handle, "SetSamplerLodBias")->lod_bias = bias;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_lod_bias(int32_t handle, float bias) {
-		need_sampler(handle, "SetSamplerLodBias")->lod_bias = bias;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_lod_min(int32_t handle, float lod) {
+	need_sampler(handle, "SetSamplerLodMin")->lod_min = lod < 0.0f ? 0.0f : lod;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_lod_min(int32_t handle, float lod) {
-		need_sampler(handle, "SetSamplerLodMin")->lod_min = lod < 0.0f ? 0.0f : lod;
-		apply_sampler(handle);
-	}
+void bb_set_sampler_lod_max(int32_t handle, float lod) {
+	need_sampler(handle, "SetSamplerLodMax")->lod_max = lod < 0.0f ? 0.0f : lod;
+	apply_sampler(handle);
+}
 
-	void bb_set_sampler_lod_max(int32_t handle, float lod) {
-		need_sampler(handle, "SetSamplerLodMax")->lod_max = lod < 0.0f ? 0.0f : lod;
-		apply_sampler(handle);
+// A sampler of 0 takes the sampler away, and the flags of the texture pick it again.
+void bb_set_texture_sampler(int32_t texture, int32_t handle) {
+	texture_entry* t = need_texture(texture, "SetTextureSampler");
+	if (handle) {
+		need_sampler(handle, "SetTextureSampler");
 	}
+	t->sampler = handle;
+	if (blitzllvm::runtime::rhi::has_device() && t->set) {
+		set_descriptor_sampler(t->image, t->set, handle ? sampler_vk(sampler_table[static_cast<uint32_t>(handle) - 1]) : texture_sampler(t->flags));
+	}
+}
 
-	// A sampler of 0 takes the sampler away, and the flags of the texture pick it again.
-	void bb_set_texture_sampler(int32_t texture, int32_t handle) {
-		texture_entry* t = need_texture(texture, "SetTextureSampler");
-		if (handle) {
-			need_sampler(handle, "SetTextureSampler");
-		}
-		t->sampler = handle;
-		if (blitzllvm::runtime::rhi::has_device() && t->set) {
-			set_descriptor_sampler(t->image, t->set, handle ? sampler_vk(sampler_table[static_cast<uint32_t>(handle) - 1]) : texture_sampler(t->flags));
-		}
+// Colors go from 0 to 1, what is outside of it is kept inside.
+void bb_set_sampler_border_color(int32_t handle, float r, float g, float b, float a) {
+	sampler_entry* s = need_sampler(handle, "SetSamplerBorderColor");
+	float32_vector4_t v = {r, g, b, a};
+	for (uint32_t i = 0; i < 4; i++) {
+		s->border[i] = v[i] < 0.0f ? 0.0f : (v[i] > 1.0f ? 1.0f : v[i]);
 	}
+	apply_sampler(handle);
+}
 
-	// Colors go from 0 to 1, what is outside of it is kept inside.
-	void bb_set_sampler_border_color(int32_t handle, float r, float g, float b, float a) {
-		sampler_entry* s = need_sampler(handle, "SetSamplerBorderColor");
-		float32_vector4_t v = {r, g, b, a};
-		for (uint32_t i = 0; i < 4; i++) {
-			s->border[i] = v[i] < 0.0f ? 0.0f : (v[i] > 1.0f ? 1.0f : v[i]);
-		}
-		apply_sampler(handle);
-	}
+// What the setters above were given (after being kept inside what they accept).
+int32_t bb_get_sampler_filter_min(int32_t h) {
+	return need_sampler(h, "GetSamplerFilterMin")->filter_min;
+}
 
-	// What the setters above were given (after being kept inside what they accept).
-	int32_t bb_get_sampler_filter_min(int32_t h) {
-		return need_sampler(h, "GetSamplerFilterMin")->filter_min;
-	}
+int32_t bb_get_sampler_filter_mag(int32_t h) {
+	return need_sampler(h, "GetSamplerFilterMag")->filter_mag;
+}
 
-	int32_t bb_get_sampler_filter_mag(int32_t h) {
-		return need_sampler(h, "GetSamplerFilterMag")->filter_mag;
-	}
+int32_t bb_get_sampler_filter_mip(int32_t h) {
+	return need_sampler(h, "GetSamplerFilterMip")->filter_mip;
+}
 
-	int32_t bb_get_sampler_filter_mip(int32_t h) {
-		return need_sampler(h, "GetSamplerFilterMip")->filter_mip;
-	}
+float bb_get_sampler_anisotropy(int32_t h) {
+	return need_sampler(h, "GetSamplerAnisotropy")->anisotropy;
+}
 
-	float bb_get_sampler_anisotropy(int32_t h) {
-		return need_sampler(h, "GetSamplerAnisotropy")->anisotropy;
-	}
+int32_t bb_get_sampler_address_mode_u(int32_t h) {
+	return need_sampler(h, "GetSamplerAddressModeU")->address[0];
+}
 
-	int32_t bb_get_sampler_address_mode_u(int32_t h) {
-		return need_sampler(h, "GetSamplerAddressModeU")->address[0];
-	}
+int32_t bb_get_sampler_address_mode_v(int32_t h) {
+	return need_sampler(h, "GetSamplerAddressModeV")->address[1];
+}
 
-	int32_t bb_get_sampler_address_mode_v(int32_t h) {
-		return need_sampler(h, "GetSamplerAddressModeV")->address[1];
-	}
+int32_t bb_get_sampler_address_mode_w(int32_t h) {
+	return need_sampler(h, "GetSamplerAddressModeW")->address[2];
+}
 
-	int32_t bb_get_sampler_address_mode_w(int32_t h) {
-		return need_sampler(h, "GetSamplerAddressModeW")->address[2];
-	}
+float bb_get_sampler_lod_bias(int32_t h) {
+	return need_sampler(h, "GetSamplerLodBias")->lod_bias;
+}
 
-	float bb_get_sampler_lod_bias(int32_t h) {
-		return need_sampler(h, "GetSamplerLodBias")->lod_bias;
-	}
+float bb_get_sampler_lod_min(int32_t h) {
+	return need_sampler(h, "GetSamplerLodMin")->lod_min;
+}
 
-	float bb_get_sampler_lod_min(int32_t h) {
-		return need_sampler(h, "GetSamplerLodMin")->lod_min;
-	}
+float bb_get_sampler_lod_max(int32_t h) {
+	return need_sampler(h, "GetSamplerLodMax")->lod_max;
+}
 
-	float bb_get_sampler_lod_max(int32_t h) {
-		return need_sampler(h, "GetSamplerLodMax")->lod_max;
-	}
+float bb_get_sampler_border_color_r(int32_t h) {
+	return need_sampler(h, "GetSamplerBorderColorR")->border[0];
+}
 
-	float bb_get_sampler_border_color_r(int32_t h) {
-		return need_sampler(h, "GetSamplerBorderColorR")->border[0];
-	}
+float bb_get_sampler_border_color_g(int32_t h) {
+	return need_sampler(h, "GetSamplerBorderColorG")->border[1];
+}
 
-	float bb_get_sampler_border_color_g(int32_t h) {
-		return need_sampler(h, "GetSamplerBorderColorG")->border[1];
-	}
+float bb_get_sampler_border_color_b(int32_t h) {
+	return need_sampler(h, "GetSamplerBorderColorB")->border[2];
+}
 
-	float bb_get_sampler_border_color_b(int32_t h) {
-		return need_sampler(h, "GetSamplerBorderColorB")->border[2];
-	}
-
-	float bb_get_sampler_border_color_a(int32_t h) {
-		return need_sampler(h, "GetSamplerBorderColorA")->border[3];
-	}
+float bb_get_sampler_border_color_a(int32_t h) {
+	return need_sampler(h, "GetSamplerBorderColorA")->border[3];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
