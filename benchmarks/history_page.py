@@ -303,7 +303,7 @@ def render_tags(results_dir, out):
     text = [
         "# Performance History",
         "",
-        "The original Blitz3D is the baseline at the top, then one row per version tag of BlitzLLVM%s, built and benchmarked on its own with %s, 3 runs, "
+        "The original Blitz3D is the baseline at the top, then one row per version tag of BlitzLLVM%s, built and benchmarked on its own with %s, at least 3 runs, "
         "mean ± standard deviation). What changed in a version is in its release notes. 📈 is better, 📉 is worse and ➖ is the same as the baseline "
         "(a change under 3%%, or one under two standard deviations of the difference, counts as the same). Last updated %s."
         % (" and the root that is not released yet as the last row" if any(t["tag"] == "root" for t in all_tags) else "", what, datetime.date.today().isoformat()),
