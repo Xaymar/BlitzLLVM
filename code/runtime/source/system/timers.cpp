@@ -165,7 +165,7 @@ extern "C" {
 
 	void bb_free_timer(int32_t handle) {
 		if (handle == 0) {
-			BB_DEBUG_HANDLE_MISSING("FreeTimer", "timer", handle); // Any other build leaves the 0 of a timer alone.
+			bb_handle_zero("FreeTimer", "timer");
 			return;
 		}
 		bb_timer* timer = bb_timer_get(handle, "FreeTimer");
