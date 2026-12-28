@@ -171,7 +171,7 @@ namespace blitzllvm::runtime::gfx {
 		bool suspended = false; // Whether the window is not in front (or is minimized).
 
 		blitzllvm::runtime::rhi::swapchain chain; // The pictures of the window: handle, images, semaphores and size.
-		uint64_t acquired = 0; // A backend semaphore.
+		uint64_t acquired = 0; // A backend semaphore, of the windows of graphics/surfaces.cpp. The main one takes turns with several (see graphics/commands.cpp).
 		int32_t vsync = 1; // Flip's argument: 0 shows at once, 1 waits for the display, 2 syncs the picture only.
 		struct presenter* show = nullptr; // The thread that shows the window's pictures, where the window has one (graphics/presenter.cpp).
 		bool gui = false; // A window of the BlitzPlus GUI: its events go to the gadgets (bb_gui_event, bb_gui_window_event).

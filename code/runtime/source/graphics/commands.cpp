@@ -80,6 +80,12 @@ namespace blitzllvm::runtime::gfx {
 	static bool gpu_quit = false;
 	static SDL_Mutex* swapchain_mutex = nullptr; // vkAcquireNextImageKHR and vkQueuePresentKHR need the swapchain to be externally synchronized.
 	static bool gpu_resized = false; // The present asked for a new swapchain.
+	// What the acquired window images signal, taken in turns by the presents. There is one more than frames that can be on their way: the
+	// submission thread sends and presents in order, so once the frame that used the slot before was sent (acquire_frame waits for that),
+	// the present before it was made as well, and the semaphore of that one is the next. The slots can't have one each: a slot is free
+	// again as soon as the GPU is done, which can be before its image was presented.
+	static std::array<uint64_t, frame_slots + 1> acquire_semaphores = {};
+	static uint32_t acquire_next = 0;
 	static int32_t gpu_error = 0; // The backend's result code of what failed in the thread, 0 for nothing.
 	static std::array<SDL_Mutex*, 8> queue_mutex = {}; // One for each queue: vkQueueSubmit and vkQueuePresentKHR on it, from whichever thread, one at a time.
 	static const char* gpu_error_what = "";
@@ -397,7 +403,6 @@ namespace blitzllvm::runtime::gfx {
 	// The fields of the state that belong to the slot that is used now are copied from and to the slots.
 	static void store_slot(frame_slot& s) {
 		blitzllvm::runtime::rhi::store_frame_sync(s.sync);
-		s.sync.acquired = surface().acquired;
 		s.entity_buffer = g.entity_buffer;
 		s.entity_capacity = g.entity_capacity;
 		s.entity_set = g.entity_set;
@@ -411,7 +416,6 @@ namespace blitzllvm::runtime::gfx {
 
 	static void load_slot(frame_slot const & s) {
 		blitzllvm::runtime::rhi::use_frame_sync(s.sync);
-		surface().acquired = s.sync.acquired;
 		g.entity_buffer = s.entity_buffer;
 		g.entity_capacity = s.entity_capacity;
 		g.entity_set = s.entity_set;
@@ -443,6 +447,10 @@ namespace blitzllvm::runtime::gfx {
 			slot = frame_slot();
 			slot.sync = blitzllvm::runtime::rhi::create_frame_sync();
 		}
+		for (uint64_t& semaphore : acquire_semaphores) {
+			semaphore = blitzllvm::runtime::rhi::create_semaphore();
+		}
+		acquire_next = 0;
 		load_slot(frames[0]);
 	}
 
@@ -463,10 +471,12 @@ namespace blitzllvm::runtime::gfx {
 			blitzllvm::runtime::rhi::destroy_frame_sync(slot.sync);
 			slot = frame_slot();
 		}
+		for (uint64_t& semaphore : acquire_semaphores) {
+			blitzllvm::runtime::rhi::destroy_semaphore(semaphore);
+		}
 		current_slot = 0;
 		slot_acquired = false;
 		blitzllvm::runtime::rhi::use_frame_sync(blitzllvm::runtime::rhi::frame_sync());
-		surface().acquired = 0;
 	}
 
 	void begin_commands() {
@@ -684,13 +694,14 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		uint32_t index = 0;
+		const uint64_t semaphore = acquire_semaphores[acquire_next];
 		// The present of the frame before runs in the GPU thread and uses the swapchain, so the acquire can't wait for an image
 		// while holding it (the present may be what frees one): it asks for one for a millisecond at a time instead. Drivers
 		// are also known to answer VK_NOT_READY or VK_TIMEOUT even when asked to wait, nothing was acquired then and the
 		// semaphore is not signaled, so asking again is correct.
 		blitzllvm::runtime::rhi::present_result acquired = {blitzllvm::runtime::rhi::present_status::not_ready, 0, false};
 		for (int32_t retry = 0; acquired.status == blitzllvm::runtime::rhi::present_status::not_ready; retry++) {
-			acquired = blitzllvm::runtime::rhi::acquire_image(surface().chain, surface().acquired, 1000000, true, index);
+			acquired = blitzllvm::runtime::rhi::acquire_image(surface().chain, semaphore, 1000000, true, index);
 			if (acquired.immediate) {
 				// Returned at once instead of after the timeout, give the present a chance to take the lock.
 				fprintf(stderr, "vkAcquireNextImageKHR returned VK_NOT_READY (try %d), retrying.\n", retry + 1);
@@ -712,6 +723,8 @@ namespace blitzllvm::runtime::gfx {
 				return;
 			}
 		}
+
+		acquire_next = (acquire_next + 1) % acquire_semaphores.size(); // An image was acquired, so the semaphore is in use now.
 
 		gpu_image& front = g.buffers[0];
 		gpu_image& back = g.buffers[1];
@@ -762,7 +775,7 @@ namespace blitzllvm::runtime::gfx {
 		barrier(front.image, blitzllvm::runtime::rhi::image_state::copy_src, blitzllvm::runtime::rhi::image_state::color_target);
 
 		profile_gpu_mark(3);
-		submit_async(surface().acquired, (surface().chain.done[index]), true, index);
+		submit_async(semaphore, (surface().chain.done[index]), true, index);
 		gamma_after_present();
 		hdr_after_present();
 	}
