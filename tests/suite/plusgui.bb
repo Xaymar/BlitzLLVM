@@ -371,7 +371,6 @@ FreeGadget pn
 FreeGadget tab
 FreeGadget plain
 FreeGadget win
-If GetEnv("BLITZLLVM_TEST_DEBUG") = "" Then FreeGadget 0
 
 ; Requesters that have nobody to ask give nothing.
 CheckFalse "RequestColor without a window", RequestColor(10, 20, 30)
