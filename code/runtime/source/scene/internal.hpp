@@ -22,11 +22,9 @@
 #include "blitzllvm.h"
 #include "scene/scene.hpp"
 
-extern "C" {
-	void bb_release_surface_gpu(void* gpu);
-	int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
-	bb_handle_header* bb_entity_handle(int32_t number);
-}
+void bb_release_surface_gpu(void* gpu);
+int32_t bb_entity_maybe(bb_handle_header* handle, const char* what);
+bb_handle_header* bb_entity_handle(int32_t number);
 
 namespace blitzllvm::runtime::scene {
 
@@ -138,10 +136,10 @@ namespace blitzllvm::runtime::scene {
 // BB_ENTITY_COMMAND_TYPE is the same for a command that only takes one type of entity (need_type).
 #define BB_ENTITY_COMMAND_TYPE(ret, name, what, type, params, args) \
 	static inline ret name##_of(blitzllvm::runtime::entity* e, int32_t handle BB_ENTITY_AFTER params); \
-	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+	ret name(int32_t handle BB_ENTITY_AFTER params) { \
 		return name##_of(blitzllvm::runtime::scene::need_type(handle, blitzllvm::runtime::entity_type::type, what), handle BB_ENTITY_AFTER args); \
 	} \
-	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
+	ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
 		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_type_p(typed, blitzllvm::runtime::entity_type::type, what); \
 		return name##_of(e, e->self BB_ENTITY_AFTER args); \
 	} \
@@ -150,11 +148,11 @@ namespace blitzllvm::runtime::scene {
 // first, other and other_handle for the second.
 #define BB_ENTITY_COMMAND_PAIR(ret, name, what, params, args) \
 	static inline ret name##_of(blitzllvm::runtime::entity* e, int32_t handle, blitzllvm::runtime::entity* other, int32_t other_handle BB_ENTITY_AFTER params); \
-	extern "C" ret name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params) { \
+	ret name(int32_t handle, int32_t other_handle BB_ENTITY_AFTER params) { \
 		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need(handle, what); \
 		return name##_of(e, handle, blitzllvm::runtime::scene::need(other_handle, what), other_handle BB_ENTITY_AFTER args); \
 	} \
-	extern "C" ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params) { \
+	ret name##_p(bb_handle_header* typed, bb_handle_header* other_typed BB_ENTITY_AFTER params) { \
 		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, what); \
 		blitzllvm::runtime::entity* other = blitzllvm::runtime::scene::need_p(other_typed, what); \
 		return name##_of(e, e->self, other, other->self BB_ENTITY_AFTER args); \
@@ -164,23 +162,23 @@ namespace blitzllvm::runtime::scene {
 // written by hand because it takes or gives other entities (EntityParent, GetChild): name_of is there for it.
 #define BB_ENTITY_COMMAND_NUMBER(ret, name, what, params, args) \
 	static inline ret name##_of(blitzllvm::runtime::entity* e, int32_t handle BB_ENTITY_AFTER params); \
-	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+	ret name(int32_t handle BB_ENTITY_AFTER params) { \
 		return name##_of(blitzllvm::runtime::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] blitzllvm::runtime::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_COMMAND_TYPE_NUMBER(ret, name, what, type, params, args) \
 	static inline ret name##_of(blitzllvm::runtime::entity* e, int32_t handle BB_ENTITY_AFTER params); \
-	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+	ret name(int32_t handle BB_ENTITY_AFTER params) { \
 		return name##_of(blitzllvm::runtime::scene::need_type(handle, blitzllvm::runtime::entity_type::type, what), handle BB_ENTITY_AFTER args); \
 	} \
 	static inline ret name##_of([[maybe_unused]] blitzllvm::runtime::entity* e, [[maybe_unused]] int32_t handle BB_ENTITY_AFTER params)
 #define BB_ENTITY_AFTER(...) __VA_OPT__(, ) __VA_ARGS__
 #define BB_ENTITY_COMMAND(ret, name, what, params, args) \
 	static inline ret name##_of(blitzllvm::runtime::entity* e, int32_t handle BB_ENTITY_AFTER params); \
-	extern "C" ret name(int32_t handle BB_ENTITY_AFTER params) { \
+	ret name(int32_t handle BB_ENTITY_AFTER params) { \
 		return name##_of(blitzllvm::runtime::scene::need(handle, what), handle BB_ENTITY_AFTER args); \
 	} \
-	extern "C" ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
+	ret name##_p(bb_handle_header* typed BB_ENTITY_AFTER params) { \
 		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, what); \
 		return name##_of(e, e->self BB_ENTITY_AFTER args); \
 	} \
@@ -204,11 +202,9 @@ namespace blitzllvm::runtime {
 ////////////////////////////////////////////////////////////////////////////////
 // The Blitz API, which the parts call each other through
 ////////////////////////////////////////////////////////////////////////////////
-extern "C" {
-	int32_t bb_texture_alias(int32_t handle);
-	int32_t bb_texture_exists(int32_t handle);
-	void bb_collect_textures(void);
-	uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height);
-	int32_t bb_entity_world_matrix(int32_t handle, float* matrix);
-	int32_t bb_create_listener_entity(int32_t parent);
-}
+int32_t bb_texture_alias(int32_t handle);
+int32_t bb_texture_exists(int32_t handle);
+void bb_collect_textures(void);
+uint8_t* bb_file_pixels(const char* file, int32_t* width, int32_t* height);
+int32_t bb_entity_world_matrix(int32_t handle, float* matrix);
+int32_t bb_create_listener_entity(int32_t parent);

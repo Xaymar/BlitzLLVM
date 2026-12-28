@@ -18,17 +18,14 @@
 #pragma once
 #include <stdint.h>
 
-extern "C" {
+int32_t bb_is_debug(void);
 
-	int32_t bb_is_debug(void);
+// Stops the program with "<what>: the <kind> <handle> does not exist (never made, already freed, or 0)." Does not return.
+__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle);
 
-	// Stops the program with "<what>: the <kind> <handle> does not exist (never made, already freed, or 0)." Does not return.
-	__attribute__((noreturn, cold)) void bb_handle_error(const char* what, const char* kind, int32_t handle);
-
-	// The same for the 0 of a command that does nothing with it in the originals (FreeTexture, PlaySound). Comes back in compatibility
-	// mode, and the command then does nothing as well.
-	__attribute__((cold)) void bb_handle_zero(const char* what, const char* kind);
-}
+// The same for the 0 of a command that does nothing with it in the originals (FreeTexture, PlaySound). Comes back in compatibility
+// mode, and the command then does nothing as well.
+__attribute__((cold)) void bb_handle_zero(const char* what, const char* kind);
 
 // Where a command found no object for a handle: comes back only for a handle that is not 0, in a build that is not a debug one.
 inline void bb_handle_missing(const char* what, const char* kind, int32_t handle) {

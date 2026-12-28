@@ -611,16 +611,13 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-
-	// AntiAlias 1: SMAA, 2: SMAA T2x (SMAA with the pictures of two RenderWorlds blended, the BackBuffer only), 0: off.
-	void bb_anti_alias(int32_t enable) {
-		int32_t mode = enable <= 0 ? 0 : (enable >= 2 ? 2 : 1);
-		if ((mode == 0) && (setting != 0) && (camera_most == 0) && ready) {
-			// What it held is no longer needed. What waits to be drawn has to be drawn with it first.
-			flush();
-			destroy_antialias();
-		}
-		setting = mode;
+// AntiAlias 1: SMAA, 2: SMAA T2x (SMAA with the pictures of two RenderWorlds blended, the BackBuffer only), 0: off.
+void bb_anti_alias(int32_t enable) {
+	int32_t mode = enable <= 0 ? 0 : (enable >= 2 ? 2 : 1);
+	if ((mode == 0) && (setting != 0) && (camera_most == 0) && ready) {
+		// What it held is no longer needed. What waits to be drawn has to be drawn with it first.
+		flush();
+		destroy_antialias();
 	}
+	setting = mode;
 }

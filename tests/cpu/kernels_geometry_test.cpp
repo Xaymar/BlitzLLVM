@@ -21,7 +21,7 @@
 #include "blitzllvm/runtime/kernels/functions.hpp"
 #include "kernels/mesh_geometry.hpp"
 
-extern "C" int32_t bb_is_debug(void) {
+int32_t bb_is_debug(void) {
 	return 0;
 }
 

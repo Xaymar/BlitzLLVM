@@ -15,16 +15,14 @@
 #include "graphics/offscreen_hold.hpp"
 #include "gui/internal.hpp"
 
-extern "C" {
-	int32_t bb_graphics_width(void);
-	int32_t bb_graphics_height(void);
-	int32_t bb_graphics_buffer(void);
-	int32_t bb_native_window(void);
-	int32_t bb_gui_window_surface(int32_t handle);
-	int32_t bb_set_buffer(int32_t buffer);
-	void bb_clscolor(int32_t r, int32_t g, int32_t b);
-	void bb_cls(void);
-}
+int32_t bb_graphics_width(void);
+int32_t bb_graphics_height(void);
+int32_t bb_graphics_buffer(void);
+int32_t bb_native_window(void);
+int32_t bb_gui_window_surface(int32_t handle);
+int32_t bb_set_buffer(int32_t buffer);
+void bb_clscolor(int32_t r, int32_t g, int32_t b);
+void bb_cls(void);
 
 namespace blitzllvm::runtime::gui {
 	thread_local bool gui_used = false;
@@ -571,251 +569,246 @@ namespace blitzllvm::runtime::gui {
 
 using namespace blitzllvm::runtime::gui;
 
-extern "C" {
-
-	////////////////////////////////////////////////////////////////////////////////
-	// What all gadgets have
-	////////////////////////////////////////////////////////////////////////////////
-	void bb_free_gadget(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("FreeGadget", "gadget");
-			return;
-		}
-		need_gadget(handle, "FreeGadget");
-		if (handle == desktop_handle()) {
-			gui_error("FreeGadget: the desktop can't be freed.");
-		}
-		free_gadget_tree(handle);
+////////////////////////////////////////////////////////////////////////////////
+// What all gadgets have
+////////////////////////////////////////////////////////////////////////////////
+void bb_free_gadget(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("FreeGadget", "gadget");
+		return;
 	}
-
-	void bb_set_gadget_font(int32_t handle, int32_t font) {
-		gadget* g = need_gadget(handle, "SetGadgetFont");
-		g->font = font;
-		dirty();
+	need_gadget(handle, "FreeGadget");
+	if (handle == desktop_handle()) {
+		gui_error("FreeGadget: the desktop can't be freed.");
 	}
-
-	void bb_set_gadget_text(int32_t handle, const char* text) {
-		gadget* g = need_gadget(handle, "SetGadgetText");
-		switch (g->kind) {
-		case K_TEXTFIELD:
-			set_text_field(*g, text);
-			break;
-		case K_TEXTAREA:
-			text_area_insert(*g, 0, text_area_length(*g), text);
-			break;
-		default:
-			set_string(g->text, text);
-			if ((g->kind == K_WINDOW) && g->surface) {
-				bb_gui_window_set_title(g->surface, g->text);
-			}
-			break;
-		}
-		dirty();
-	}
-
-	void bb_set_gadget_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
-		gadget* g = need_gadget(handle, "SetGadgetShape");
-		if (g->kind == K_DESKTOP) {
-			gui_error("SetGadgetShape: the desktop can't be changed.");
-		}
-		if (g->kind == K_WINDOW) {
-			// What was asked for is the size of the client area for windows with style 32.
-			if (g->style & 32) {
-				int32_t l;
-				int32_t t;
-				int32_t r;
-				int32_t b;
-				window_decoration(*g, &l, &t, &r, &b);
-				w += l + r;
-				h += t + b;
-			}
-			if (g->maximized || g->minimized) {
-				g->maximized = g->minimized = false;
-			}
-			// A window can't be made smaller than SetMinWindowSize says, which is the size with the frame.
-			if (w < g->min_size.x) {
-				w = g->min_size.x;
-			}
-			if (h < g->min_size.y) {
-				h = g->min_size.y;
-			}
-			// Nor bigger than SetWindowSizeLimit says.
-			if (g->max_size.x && (w > g->max_size.x)) {
-				w = g->max_size.x;
-			}
-			if (g->max_size.y && (h > g->max_size.y)) {
-				h = g->max_size.y;
-			}
-		}
-		set_shape(handle, x, y, w, h);
-		lock_layout(*gadget_of(handle));
-	}
-
-	void bb_set_gadget_layout(int32_t handle, int32_t left, int32_t right, int32_t top, int32_t bottom) {
-		gadget* g = need_gadget(handle, "SetGadgetLayout");
-		g->left = left;
-		g->right = right;
-		g->top = top;
-		g->bottom = bottom;
-		lock_layout(*g);
-	}
-
-	void bb_show_gadget(int32_t handle) {
-		gadget* g = need_gadget(handle, "ShowGadget");
-		g->visible = true;
-		if (g->surface) {
-			bb_gui_window_show(g->surface, 1);
-		}
-		dirty();
-	}
-
-	void bb_hide_gadget(int32_t handle) {
-		gadget* g = need_gadget(handle, "HideGadget");
-		g->visible = false;
-		if (g->surface) {
-			bb_gui_window_show(g->surface, 0);
-		}
-		dirty();
-	}
-
-	void bb_enable_gadget(int32_t handle) {
-		gadget* g = need_gadget(handle, "EnableGadget");
-		g->enabled = true;
-		dirty();
-	}
-
-	void bb_disable_gadget(int32_t handle) {
-		gadget* g = need_gadget(handle, "DisableGadget");
-		g->enabled = false;
-		dirty();
-	}
-
-	int32_t bb_gadget_font(int32_t handle) {
-		return need_gadget(handle, "GadgetFont")->font;
-	}
-
-	const char* bb_gadget_text(int32_t handle) {
-		gadget* g = need_gadget(handle, "GadgetText");
-		if (g->kind == K_TEXTAREA) {
-			return string_result(g->text);
-		}
-		return string_result(g->text);
-	}
-
-	int32_t bb_gadget_x(int32_t handle) {
-		return need_gadget(handle, "GadgetX")->shape.x;
-	}
-
-	int32_t bb_gadget_y(int32_t handle) {
-		return need_gadget(handle, "GadgetY")->shape.y;
-	}
-
-	int32_t bb_gadget_width(int32_t handle) {
-		gadget* g = need_gadget(handle, "GadgetWidth");
-		if (g->kind == K_DESKTOP) {
-			int32_t w;
-			int32_t h;
-			screen_size(&w, &h);
-			return w;
-		}
-		return g->shape.w;
-	}
-
-	int32_t bb_gadget_height(int32_t handle) {
-		gadget* g = need_gadget(handle, "GadgetHeight");
-		if (g->kind == K_DESKTOP) {
-			int32_t w;
-			int32_t h;
-			screen_size(&w, &h);
-			return h;
-		}
-		return g->shape.h;
-	}
-
-	int32_t bb_gadget_group(int32_t handle) {
-		return need_gadget(handle, "GadgetGroup")->parent;
-	}
-
-	int32_t bb_client_width(int32_t handle) {
-		gadget* g = need_gadget(handle, "ClientWidth");
-		int32_t x;
-		int32_t y;
-		int32_t w;
-		int32_t h;
-		if (g->kind == K_DESKTOP) {
-			screen_size(&w, &h);
-			return w;
-		}
-		client_rect(handle, &x, &y, &w, &h);
-		return w;
-	}
-
-	int32_t bb_client_height(int32_t handle) {
-		gadget* g = need_gadget(handle, "ClientHeight");
-		int32_t x;
-		int32_t y;
-		int32_t w;
-		int32_t h;
-		if (g->kind == K_DESKTOP) {
-			screen_size(&w, &h);
-			return h;
-		}
-		client_rect(handle, &x, &y, &w, &h);
-		return h;
-	}
-
-	// What the system has for a gadget: the window it is in (1 and 2), which is the one window of the program. There is no
-	// handle for fonts (3), or for what is not a gadget.
-	// 1 and 2 are the window of the computer that the gadget is in, which is the window of its window where that has one of its
-	// own, and the window of Graphics for the rest. There is no handle of the system to be had for them.
-	int32_t bb_gui_query(int32_t handle, int32_t query) {
-		if (!gadget_of(handle) || ((query != 1) && (query != 2))) {
-			return 0;
-		}
-		if (int32_t surface = bb_gui_window_surface(handle)) {
-			return surface;
-		}
-		return bb_native_window();
-	}
-
-	int32_t bb_desktop(void) {
-		gui_used = true;
-		ensure_graphics();
-		return desktop_handle();
-	}
+	free_gadget_tree(handle);
 }
 
-extern "C" {
-	// The buffer of the desktop, which has nothing to draw on or read from.
-	int32_t bb_desktop_buffer(void) {
-		gui_used = true;
-		ensure_graphics();
-		return blitzllvm::runtime::gui::desktop_buffer();
-	}
+void bb_set_gadget_font(int32_t handle, int32_t font) {
+	gadget* g = need_gadget(handle, "SetGadgetFont");
+	g->font = font;
+	dirty();
+}
 
-	////////////////////////////////////////////////////////////////////////////////
-	// What the graphics side asks (input/keyboard_mouse.cpp): the windows of the computer and what is in them.
-	////////////////////////////////////////////////////////////////////////////////
-	// Whether the program made gadgets, which is when closing the window of Graphics is for the program to answer.
-	int32_t bb_gui_used(void) {
-		return gui_used ? 1 : 0;
-	}
-
-	// Where a window of the computer is on the desktop of the GUI, which is where the mouse in it is for the program. 0 for one
-	// that has no gadget any more, or whose gadget is hidden.
-	int32_t bb_gui_window_origin(int32_t window, int32_t* x, int32_t* y) {
-		gadget* g = gadget_of(gadget_of_surface(window));
-		if (!g || !g->visible) {
-			return 0;
+void bb_set_gadget_text(int32_t handle, const char* text) {
+	gadget* g = need_gadget(handle, "SetGadgetText");
+	switch (g->kind) {
+	case K_TEXTFIELD:
+		set_text_field(*g, text);
+		break;
+	case K_TEXTAREA:
+		text_area_insert(*g, 0, text_area_length(*g), text);
+		break;
+	default:
+		set_string(g->text, text);
+		if ((g->kind == K_WINDOW) && g->surface) {
+			bb_gui_window_set_title(g->surface, g->text);
 		}
-		*x = g->shape.x;
-		*y = g->shape.y;
-		return 1;
+		break;
 	}
+	dirty();
+}
 
-	// The window of the computer that a gadget is in, 0 for one on the desktop of the window of Graphics.
-	int32_t bb_gui_window_surface(int32_t handle) {
-		gadget* w = gadget_of(window_of(handle));
-		return w ? w->surface : 0;
+void bb_set_gadget_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
+	gadget* g = need_gadget(handle, "SetGadgetShape");
+	if (g->kind == K_DESKTOP) {
+		gui_error("SetGadgetShape: the desktop can't be changed.");
 	}
+	if (g->kind == K_WINDOW) {
+		// What was asked for is the size of the client area for windows with style 32.
+		if (g->style & 32) {
+			int32_t l;
+			int32_t t;
+			int32_t r;
+			int32_t b;
+			window_decoration(*g, &l, &t, &r, &b);
+			w += l + r;
+			h += t + b;
+		}
+		if (g->maximized || g->minimized) {
+			g->maximized = g->minimized = false;
+		}
+		// A window can't be made smaller than SetMinWindowSize says, which is the size with the frame.
+		if (w < g->min_size.x) {
+			w = g->min_size.x;
+		}
+		if (h < g->min_size.y) {
+			h = g->min_size.y;
+		}
+		// Nor bigger than SetWindowSizeLimit says.
+		if (g->max_size.x && (w > g->max_size.x)) {
+			w = g->max_size.x;
+		}
+		if (g->max_size.y && (h > g->max_size.y)) {
+			h = g->max_size.y;
+		}
+	}
+	set_shape(handle, x, y, w, h);
+	lock_layout(*gadget_of(handle));
+}
+
+void bb_set_gadget_layout(int32_t handle, int32_t left, int32_t right, int32_t top, int32_t bottom) {
+	gadget* g = need_gadget(handle, "SetGadgetLayout");
+	g->left = left;
+	g->right = right;
+	g->top = top;
+	g->bottom = bottom;
+	lock_layout(*g);
+}
+
+void bb_show_gadget(int32_t handle) {
+	gadget* g = need_gadget(handle, "ShowGadget");
+	g->visible = true;
+	if (g->surface) {
+		bb_gui_window_show(g->surface, 1);
+	}
+	dirty();
+}
+
+void bb_hide_gadget(int32_t handle) {
+	gadget* g = need_gadget(handle, "HideGadget");
+	g->visible = false;
+	if (g->surface) {
+		bb_gui_window_show(g->surface, 0);
+	}
+	dirty();
+}
+
+void bb_enable_gadget(int32_t handle) {
+	gadget* g = need_gadget(handle, "EnableGadget");
+	g->enabled = true;
+	dirty();
+}
+
+void bb_disable_gadget(int32_t handle) {
+	gadget* g = need_gadget(handle, "DisableGadget");
+	g->enabled = false;
+	dirty();
+}
+
+int32_t bb_gadget_font(int32_t handle) {
+	return need_gadget(handle, "GadgetFont")->font;
+}
+
+const char* bb_gadget_text(int32_t handle) {
+	gadget* g = need_gadget(handle, "GadgetText");
+	if (g->kind == K_TEXTAREA) {
+		return string_result(g->text);
+	}
+	return string_result(g->text);
+}
+
+int32_t bb_gadget_x(int32_t handle) {
+	return need_gadget(handle, "GadgetX")->shape.x;
+}
+
+int32_t bb_gadget_y(int32_t handle) {
+	return need_gadget(handle, "GadgetY")->shape.y;
+}
+
+int32_t bb_gadget_width(int32_t handle) {
+	gadget* g = need_gadget(handle, "GadgetWidth");
+	if (g->kind == K_DESKTOP) {
+		int32_t w;
+		int32_t h;
+		screen_size(&w, &h);
+		return w;
+	}
+	return g->shape.w;
+}
+
+int32_t bb_gadget_height(int32_t handle) {
+	gadget* g = need_gadget(handle, "GadgetHeight");
+	if (g->kind == K_DESKTOP) {
+		int32_t w;
+		int32_t h;
+		screen_size(&w, &h);
+		return h;
+	}
+	return g->shape.h;
+}
+
+int32_t bb_gadget_group(int32_t handle) {
+	return need_gadget(handle, "GadgetGroup")->parent;
+}
+
+int32_t bb_client_width(int32_t handle) {
+	gadget* g = need_gadget(handle, "ClientWidth");
+	int32_t x;
+	int32_t y;
+	int32_t w;
+	int32_t h;
+	if (g->kind == K_DESKTOP) {
+		screen_size(&w, &h);
+		return w;
+	}
+	client_rect(handle, &x, &y, &w, &h);
+	return w;
+}
+
+int32_t bb_client_height(int32_t handle) {
+	gadget* g = need_gadget(handle, "ClientHeight");
+	int32_t x;
+	int32_t y;
+	int32_t w;
+	int32_t h;
+	if (g->kind == K_DESKTOP) {
+		screen_size(&w, &h);
+		return h;
+	}
+	client_rect(handle, &x, &y, &w, &h);
+	return h;
+}
+
+// What the system has for a gadget: the window it is in (1 and 2), which is the one window of the program. There is no
+// handle for fonts (3), or for what is not a gadget.
+// 1 and 2 are the window of the computer that the gadget is in, which is the window of its window where that has one of its
+// own, and the window of Graphics for the rest. There is no handle of the system to be had for them.
+int32_t bb_gui_query(int32_t handle, int32_t query) {
+	if (!gadget_of(handle) || ((query != 1) && (query != 2))) {
+		return 0;
+	}
+	if (int32_t surface = bb_gui_window_surface(handle)) {
+		return surface;
+	}
+	return bb_native_window();
+}
+
+int32_t bb_desktop(void) {
+	gui_used = true;
+	ensure_graphics();
+	return desktop_handle();
+}
+
+// The buffer of the desktop, which has nothing to draw on or read from.
+int32_t bb_desktop_buffer(void) {
+	gui_used = true;
+	ensure_graphics();
+	return blitzllvm::runtime::gui::desktop_buffer();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// What the graphics side asks (input/keyboard_mouse.cpp): the windows of the computer and what is in them.
+////////////////////////////////////////////////////////////////////////////////
+// Whether the program made gadgets, which is when closing the window of Graphics is for the program to answer.
+int32_t bb_gui_used(void) {
+	return gui_used ? 1 : 0;
+}
+
+// Where a window of the computer is on the desktop of the GUI, which is where the mouse in it is for the program. 0 for one
+// that has no gadget any more, or whose gadget is hidden.
+int32_t bb_gui_window_origin(int32_t window, int32_t* x, int32_t* y) {
+	gadget* g = gadget_of(gadget_of_surface(window));
+	if (!g || !g->visible) {
+		return 0;
+	}
+	*x = g->shape.x;
+	*y = g->shape.y;
+	return 1;
+}
+
+// The window of the computer that a gadget is in, 0 for one on the desktop of the window of Graphics.
+int32_t bb_gui_window_surface(int32_t handle) {
+	gadget* w = gadget_of(window_of(handle));
+	return w ? w->surface : 0;
 }

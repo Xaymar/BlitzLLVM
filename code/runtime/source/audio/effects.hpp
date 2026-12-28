@@ -23,34 +23,31 @@ namespace blitzllvm::runtime::audio {
 	class effect;
 } // namespace blitzllvm::runtime::audio
 
-extern "C" {
+// Effect types (BB_EFFECT_* in audio.bb).
+enum { BB_FX_LOWPASS = 1, BB_FX_HIGHPASS, BB_FX_BANDPASS, BB_FX_PEAK, BB_FX_LOWSHELF, BB_FX_HIGHSHELF, BB_FX_ECHO, BB_FX_REVERB, BB_FX_COMPRESSOR, BB_FX_LIMITER, BB_FX_DISTORTION, BB_FX_LOFI, BB_FX_TYPES = BB_FX_LOFI };
 
-	// Effect types (BB_EFFECT_* in audio.bb).
-	enum { BB_FX_LOWPASS = 1, BB_FX_HIGHPASS, BB_FX_BANDPASS, BB_FX_PEAK, BB_FX_LOWSHELF, BB_FX_HIGHSHELF, BB_FX_ECHO, BB_FX_REVERB, BB_FX_COMPRESSOR, BB_FX_LIMITER, BB_FX_DISTORTION, BB_FX_LOFI, BB_FX_TYPES = BB_FX_LOFI };
+// Parameters, shared by all effects (BB_EFFECTPARAM_* in audio.bb).
+enum { BB_FXP_MIX = 1, BB_FXP_FREQUENCY, BB_FXP_RESONANCE, BB_FXP_GAIN, BB_FXP_DELAY, BB_FXP_FEEDBACK, BB_FXP_DAMPING, BB_FXP_SIZE, BB_FXP_WIDTH, BB_FXP_PREDELAY, BB_FXP_THRESHOLD, BB_FXP_RATIO, BB_FXP_ATTACK, BB_FXP_RELEASE, BB_FXP_CEILING, BB_FXP_DRIVE, BB_FXP_RATE, BB_FXP_BITS, BB_FXP_COUNT = BB_FXP_BITS };
 
-	// Parameters, shared by all effects (BB_EFFECTPARAM_* in audio.bb).
-	enum { BB_FXP_MIX = 1, BB_FXP_FREQUENCY, BB_FXP_RESONANCE, BB_FXP_GAIN, BB_FXP_DELAY, BB_FXP_FEEDBACK, BB_FXP_DAMPING, BB_FXP_SIZE, BB_FXP_WIDTH, BB_FXP_PREDELAY, BB_FXP_THRESHOLD, BB_FXP_RATIO, BB_FXP_ATTACK, BB_FXP_RELEASE, BB_FXP_CEILING, BB_FXP_DRIVE, BB_FXP_RATE, BB_FXP_BITS, BB_FXP_COUNT = BB_FXP_BITS };
+// An effect, a class of audio/effects/effect.hpp.
+using bb_fx = blitzllvm::runtime::audio::effect;
 
-	// An effect, a class of audio/effects/effect.hpp.
-	using bb_fx = blitzllvm::runtime::audio::effect;
+// What the program side asks.
+int32_t bb_fx_has(int32_t type, int32_t param); // Whether an effect of the type has the parameter.
+float bb_fx_default(int32_t type, int32_t param); // What a new effect of the type starts with.
+const char* bb_fx_type_name(int32_t type); // "low-pass", ...
+const char* bb_fx_param_name(int32_t param); // "BB_EFFECTPARAM_MIX", ...
+int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high);
 
-	// What the program side asks.
-	int32_t bb_fx_has(int32_t type, int32_t param); // Whether an effect of the type has the parameter.
-	float bb_fx_default(int32_t type, int32_t param); // What a new effect of the type starts with.
-	const char* bb_fx_type_name(int32_t type); // "low-pass", ...
-	const char* bb_fx_param_name(int32_t param); // "BB_EFFECTPARAM_MIX", ...
-	int32_t bb_fx_in_range(int32_t param, float value, float* low, float* high);
+bb_fx* bb_fx_create(int32_t type);
+void bb_fx_free(bb_fx* fx);
+int32_t bb_fx_type(const bb_fx* fx);
+bb_fx** bb_fx_next(bb_fx* fx);
+// With the mixer locked. `now` and `length` are in nanoseconds of SDL_GetTicksNS.
+void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length);
+float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now);
+void bb_fx_bypass(bb_fx* fx, int32_t bypass);
+int32_t bb_fx_bypassed(const bb_fx* fx);
 
-	bb_fx* bb_fx_create(int32_t type);
-	void bb_fx_free(bb_fx* fx);
-	int32_t bb_fx_type(const bb_fx* fx);
-	bb_fx** bb_fx_next(bb_fx* fx);
-	// With the mixer locked. `now` and `length` are in nanoseconds of SDL_GetTicksNS.
-	void bb_fx_set(bb_fx* fx, int32_t param, float value, uint64_t now, uint64_t length);
-	float bb_fx_get(const bb_fx* fx, int32_t param, uint64_t now);
-	void bb_fx_bypass(bb_fx* fx, int32_t bypass);
-	int32_t bb_fx_bypassed(const bb_fx* fx);
-
-	// On the audio thread: runs the effect on `frames` interleaved frames that start at `now` and last `length` nanoseconds.
-	void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length);
-}
+// On the audio thread: runs the effect on `frames` interleaved frames that start at `now` and last `length` nanoseconds.
+void bb_fx_run(bb_fx* fx, float* pcm, int32_t frames, int32_t channels, int32_t rate, uint64_t now, uint64_t length);

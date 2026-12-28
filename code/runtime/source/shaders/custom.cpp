@@ -231,62 +231,58 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
+// Whether the handle is a shader or a shader instance that is there (SetEntityShader and SetBrushShader check what they get with it).
+int32_t bb_shader_exists(int32_t handle) {
+	blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
+	return (found && found->alive) ? 1 : 0;
+}
 
-	// Whether the handle is a shader or a shader instance that is there (SetEntityShader and SetBrushShader check what they get with it).
-	int32_t bb_shader_exists(int32_t handle) {
-		blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
-		return (found && found->alive) ? 1 : 0;
-	}
-
-	// LoadShader(file$, defines$): a custom shader from a .bbs file, or 0 if it cannot be read or does not compile (ShaderError$ says why).
-	int32_t bb_load_shader(const char* file, const char* defines) {
-		blitzllvm::types::owner_file opened(bb_name_fopen(bb_native_path(file), "rb"));
-		if (!opened) {
-			blitzllvm::runtime::gfx::custom_shaders::last_error = std::string(file) + " cannot be read.";
-			if (bb_is_debug()) {
-				std::string message = "LoadShader: " + blitzllvm::runtime::gfx::custom_shaders::last_error;
-				bb_runtime_error(message.c_str());
-			}
-			return 0;
+// LoadShader(file$, defines$): a custom shader from a .bbs file, or 0 if it cannot be read or does not compile (ShaderError$ says why).
+int32_t bb_load_shader(const char* file, const char* defines) {
+	blitzllvm::types::owner_file opened(bb_name_fopen(bb_native_path(file), "rb"));
+	if (!opened) {
+		blitzllvm::runtime::gfx::custom_shaders::last_error = std::string(file) + " cannot be read.";
+		if (bb_is_debug()) {
+			std::string message = "LoadShader: " + blitzllvm::runtime::gfx::custom_shaders::last_error;
+			bb_runtime_error(message.c_str());
 		}
-		std::string code;
-		std::array<char, 4096> chunk;
-		size_t got = 0;
-		while ((got = fread(chunk.data(), 1, sizeof(chunk), opened.get())) > 0) {
-			code.append(chunk.data(), got);
-		}
-		if ((code.size() >= 3) && (static_cast<uint8_t>(code[0]) == 0xEF) && (static_cast<uint8_t>(code[1]) == 0xBB) && (static_cast<uint8_t>(code[2]) == 0xBF)) {
-			code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
-		}
-		return blitzllvm::runtime::gfx::custom_shaders::make_shader("LoadShader", file, std::move(code), defines);
+		return 0;
 	}
-
-	// CreateShader(code$, defines$): the same from the code in a string.
-	int32_t bb_create_shader(const char* code, const char* defines) {
-		return blitzllvm::runtime::gfx::custom_shaders::make_shader("CreateShader", "CreateShader", code ? code : "", defines);
+	std::string code;
+	std::array<char, 4096> chunk;
+	size_t got = 0;
+	while ((got = fread(chunk.data(), 1, sizeof(chunk), opened.get())) > 0) {
+		code.append(chunk.data(), got);
 	}
-
-	// ShaderError$(): what the compiler said about the last shader that LoadShader or CreateShader could not make, empty after one that it could.
-	const char* bb_shader_error(void) {
-		return bb_copy(blitzllvm::runtime::gfx::custom_shaders::last_error.c_str(), blitzllvm::runtime::gfx::custom_shaders::last_error.size());
+	if ((code.size() >= 3) && (static_cast<uint8_t>(code[0]) == 0xEF) && (static_cast<uint8_t>(code[1]) == 0xBB) && (static_cast<uint8_t>(code[2]) == 0xBF)) {
+		code.erase(0, 3); // The byte order mark of UTF-8, which the compilers do not take.
 	}
+	return blitzllvm::runtime::gfx::custom_shaders::make_shader("LoadShader", file, std::move(code), defines);
+}
 
-	// FreeShader shader: what still has it draws with the built-in shaders again. Its pipelines stay until nothing has it any more (see
-	// custom_shaders::collect), and until the frames that may use them are done.
-	void bb_free_shader(int32_t handle) {
-		blitzllvm::runtime::gfx::user_shader* shader = blitzllvm::runtime::gfx::user_shader_of(handle);
-		if (!shader) {
-			bb_runtime_error("FreeShader: the shader does not exist.");
-			return;
-		}
-		shader->alive = false;
-		shader->code.clear();
-		shader->code.shrink_to_fit();
-		blitzllvm::runtime::gfx::custom_shaders::freed++;
+// CreateShader(code$, defines$): the same from the code in a string.
+int32_t bb_create_shader(const char* code, const char* defines) {
+	return blitzllvm::runtime::gfx::custom_shaders::make_shader("CreateShader", "CreateShader", code ? code : "", defines);
+}
+
+// ShaderError$(): what the compiler said about the last shader that LoadShader or CreateShader could not make, empty after one that it could.
+const char* bb_shader_error(void) {
+	return bb_copy(blitzllvm::runtime::gfx::custom_shaders::last_error.c_str(), blitzllvm::runtime::gfx::custom_shaders::last_error.size());
+}
+
+// FreeShader shader: what still has it draws with the built-in shaders again. Its pipelines stay until nothing has it any more (see
+// custom_shaders::collect), and until the frames that may use them are done.
+void bb_free_shader(int32_t handle) {
+	blitzllvm::runtime::gfx::user_shader* shader = blitzllvm::runtime::gfx::user_shader_of(handle);
+	if (!shader) {
+		bb_runtime_error("FreeShader: the shader does not exist.");
+		return;
 	}
-
-} // extern "C"
+	shader->alive = false;
+	shader->code.clear();
+	shader->code.shrink_to_fit();
+	blitzllvm::runtime::gfx::custom_shaders::freed++;
+}
 
 namespace blitzllvm::runtime::gfx {
 	namespace custom_shaders {
@@ -394,216 +390,212 @@ namespace blitzllvm::runtime::gfx {
 	} // namespace custom_shaders
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
+// CreateShaderInstance(shader): a new instance of the shader (or of the shader of an instance), with no values of its own: every
+// parameter follows the shader's default until the instance is given one.
+int32_t bb_create_shader_instance(int32_t shader) {
+	return blitzllvm::runtime::gfx::custom_shaders::make_instance(shader, "CreateShaderInstance");
+}
 
-	// CreateShaderInstance(shader): a new instance of the shader (or of the shader of an instance), with no values of its own: every
-	// parameter follows the shader's default until the instance is given one.
-	int32_t bb_create_shader_instance(int32_t shader) {
-		return blitzllvm::runtime::gfx::custom_shaders::make_instance(shader, "CreateShaderInstance");
-	}
-
-	// CopyShaderInstance(instance): a new instance of the same shader with the same values of its own.
-	int32_t bb_copy_shader_instance(int32_t instance) {
-		blitzllvm::runtime::gfx::user_shader* from = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(instance, "CopyShaderInstance");
-		if (!from) {
-			return 0;
-		}
-		if (!from->parent) {
-			bb_runtime_error("CopyShaderInstance: that is a shader, not a shader instance (CreateShaderInstance makes one).");
-			return 0;
-		}
-		std::vector<blitzllvm::types::float32_vector4_t> values = from->values; // The table may move what it holds when it grows.
-		std::vector<uint8_t> own = from->own;
-		std::array<int32_t, 8> textures = from->textures;
-		uint8_t own_textures = from->own_textures;
-		int32_t made = blitzllvm::runtime::gfx::custom_shaders::make_instance(instance, "CopyShaderInstance");
-		blitzllvm::runtime::gfx::user_shader* copy = blitzllvm::runtime::gfx::custom_shaders::entry_of(made);
-		copy->values = std::move(values);
-		copy->own = std::move(own);
-		copy->textures = textures;
-		copy->own_textures = own_textures;
-		blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
-		return made;
-	}
-
-	// FreeShaderInstance instance: what still has it draws with its shader and the shader's defaults.
-	void bb_free_shader_instance(int32_t instance) {
-		blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(instance);
-		if (!found || !found->alive || !found->parent) {
-			bb_runtime_error("FreeShaderInstance: the shader instance does not exist.");
-			return;
-		}
-		found->alive = false;
-		blitzllvm::runtime::gfx::custom_shaders::freed++;
-		blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
-	}
-
-	// GetShaderInstanceShader(instance): the shader the instance belongs to.
-	int32_t bb_get_shader_instance_shader(int32_t instance) {
-		blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(instance);
-		if (!found || !found->alive || !found->parent) {
-			bb_runtime_error("GetShaderInstanceShader: the shader instance does not exist.");
-			return 0;
-		}
-		return found->parent;
-	}
-
-	// ShaderParameterExists(shader, name$): 1 if the shader (or the shader of the instance) has a parameter of that name in BB_PARAMETERS.
-	int32_t bb_shader_parameter_exists(int32_t handle, const char* name) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "ShaderParameterExists");
-		if (!of) {
-			return 0;
-		}
-		blitzllvm::runtime::gfx::user_shader* shader = of->parent ? blitzllvm::runtime::gfx::custom_shaders::entry_of(of->parent) : of;
-		for (blitzllvm::runtime::shader_text::parameter const & p : shader->parameters) {
-			if (p.name == (name ? name : "")) {
-				return 1;
-			}
-		}
+// CopyShaderInstance(instance): a new instance of the same shader with the same values of its own.
+int32_t bb_copy_shader_instance(int32_t instance) {
+	blitzllvm::runtime::gfx::user_shader* from = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(instance, "CopyShaderInstance");
+	if (!from) {
 		return 0;
 	}
-
-	// SetShaderFloat shader, name$, value#: the first value of a parameter (a float, or x of a vector). On a shader it is the default that
-	// every instance follows that has none of its own; on an instance its own value. An int parameter gets the value without its fraction.
-	void bb_set_shader_float(int32_t handle, const char* name, float value) {
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", &value, 0, 1, "SetShaderFloat", false);
+	if (!from->parent) {
+		bb_runtime_error("CopyShaderInstance: that is a shader, not a shader instance (CreateShaderInstance makes one).");
+		return 0;
 	}
+	std::vector<blitzllvm::types::float32_vector4_t> values = from->values; // The table may move what it holds when it grows.
+	std::vector<uint8_t> own = from->own;
+	std::array<int32_t, 8> textures = from->textures;
+	uint8_t own_textures = from->own_textures;
+	int32_t made = blitzllvm::runtime::gfx::custom_shaders::make_instance(instance, "CopyShaderInstance");
+	blitzllvm::runtime::gfx::user_shader* copy = blitzllvm::runtime::gfx::custom_shaders::entry_of(made);
+	copy->values = std::move(values);
+	copy->own = std::move(own);
+	copy->textures = textures;
+	copy->own_textures = own_textures;
+	blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
+	return made;
+}
 
-	// SetShaderInt shader, name$, value%: the same for a whole number.
-	void bb_set_shader_int(int32_t handle, const char* name, int32_t value) {
-		const float as_float = static_cast<float>(value);
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
-		size_t index = 0;
-		blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
-		if (of && of->alive && !p) {
-			return; // Not a parameter of the shader (a runtime error in a debug build).
-		}
-		if (p && p->integer && (p->vectors == 1)) {
-			// Exactly, also where a float could not hold the number.
-			memcpy(of->values[p->offset].data(), &value, sizeof(value));
-			if (of->parent) {
-				of->own[index] = 1;
-			}
-			blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
-			return;
-		}
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", &as_float, 0, 1, "SetShaderInt", false);
+// FreeShaderInstance instance: what still has it draws with its shader and the shader's defaults.
+void bb_free_shader_instance(int32_t instance) {
+	blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(instance);
+	if (!found || !found->alive || !found->parent) {
+		bb_runtime_error("FreeShaderInstance: the shader instance does not exist.");
+		return;
 	}
+	found->alive = false;
+	blitzllvm::runtime::gfx::custom_shaders::freed++;
+	blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
+}
 
-	// SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
-	void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w) {
-		const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), 0, 4, "SetShaderVector", false);
+// GetShaderInstanceShader(instance): the shader the instance belongs to.
+int32_t bb_get_shader_instance_shader(int32_t instance) {
+	blitzllvm::runtime::gfx::user_shader* found = blitzllvm::runtime::gfx::custom_shaders::entry_of(instance);
+	if (!found || !found->alive || !found->parent) {
+		bb_runtime_error("GetShaderInstanceShader: the shader instance does not exist.");
+		return 0;
 	}
+	return found->parent;
+}
 
-	// SetShaderMatrix shader, name$, row%, x#, y#, z#, w#: one row (0 to 3) of a float4x4 parameter, as BB_MUL(m, v) uses it: row i of the
-	// result is the dot product of row i and v.
-	void bb_set_shader_matrix(int32_t handle, const char* name, int32_t row, float x, float y, float z, float w) {
-		if ((row < 0) || (row > 3)) {
-			bb_runtime_error("SetShaderMatrix: the row is 0 to 3.");
-			return;
-		}
-		const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
-		blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
+// ShaderParameterExists(shader, name$): 1 if the shader (or the shader of the instance) has a parameter of that name in BB_PARAMETERS.
+int32_t bb_shader_parameter_exists(int32_t handle, const char* name) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "ShaderParameterExists");
+	if (!of) {
+		return 0;
 	}
-
-	// ClearShaderParameter instance, name$: the instance follows the default of its shader for that parameter again.
-	void bb_clear_shader_parameter(int32_t instance, const char* name) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(instance, "ClearShaderParameter");
-		if (!of) {
-			return;
-		}
-		if (!of->parent) {
-			bb_runtime_error("ClearShaderParameter: that is a shader; only a shader instance has values of its own to clear.");
-			return;
-		}
-		size_t index = 0;
-		if (blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "ClearShaderParameter", &index)) {
-			of->own[index] = 0;
-			blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
+	blitzllvm::runtime::gfx::user_shader* shader = of->parent ? blitzllvm::runtime::gfx::custom_shaders::entry_of(of->parent) : of;
+	for (blitzllvm::runtime::shader_text::parameter const & p : shader->parameters) {
+		if (p.name == (name ? name : "")) {
+			return 1;
 		}
 	}
+	return 0;
+}
 
-	// GetShaderFloat(shader, name$, index%): a value of a parameter (index 0 to 3 of a vector, 0 to 15 of a matrix as row * 4 + column): of an
-	// instance its own, or the shader's default where it has none. 0 for a parameter or index that is not there.
-	float bb_get_shader_float(int32_t handle, const char* name, int32_t index) {
-		float value = 0.0f;
-		blitzllvm::runtime::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderFloat", value);
-		return value;
+// SetShaderFloat shader, name$, value#: the first value of a parameter (a float, or x of a vector). On a shader it is the default that
+// every instance follows that has none of its own; on an instance its own value. An int parameter gets the value without its fraction.
+void bb_set_shader_float(int32_t handle, const char* name, float value) {
+	blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", &value, 0, 1, "SetShaderFloat", false);
+}
+
+// SetShaderInt shader, name$, value%: the same for a whole number.
+void bb_set_shader_int(int32_t handle, const char* name, int32_t value) {
+	const float as_float = static_cast<float>(value);
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
+	size_t index = 0;
+	blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "SetShaderInt", &index) : nullptr;
+	if (of && of->alive && !p) {
+		return; // Not a parameter of the shader (a runtime error in a debug build).
 	}
-
-	// GetShaderInt(shader, name$, index%): the same as a whole number.
-	int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
-		size_t k = 0;
-		blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
-		if (of && of->alive && !p) {
-			return 0;
-		}
-		if (p && p->integer && (index >= 0) && (static_cast<uint32_t>(index) < p->components)) {
-			blitzllvm::runtime::gfx::user_shader* from = (of->parent && of->own[k]) ? of : (of->parent ? blitzllvm::runtime::gfx::custom_shaders::entry_of(of->parent) : of);
-			int32_t whole = 0;
-			memcpy(&whole, from->values[p->offset].data() + index, sizeof(whole));
-			return whole;
-		}
-		float value = 0.0f;
-		blitzllvm::runtime::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderInt", value);
-		return static_cast<int32_t>(value);
-	}
-
-	int32_t bb_texture_exists(int32_t handle); // graphics/textures.cpp
-
-	// SetShaderTexture shader, slot%, texture, frame%: the texture a custom shader reads in a slot (0 to 7, BB_TEXTURE2D_USER(name, slot)). On
-	// a shader it is the default that every instance follows that has none of its own; on an instance its own. The slots share their places
-	// with the textures of the brush (EntityTexture, BrushTexture): a slot with a texture of the shader takes the place of the brush texture of
-	// that index, a slot without one keeps it. A texture of 0 is no texture of the shader for that slot (on an instance: none of its own, but
-	// still in place of its shader's, see ClearShaderTexture).
-	void bb_set_shader_texture(int32_t handle, int32_t slot, int32_t texture, int32_t frame) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "SetShaderTexture");
-		if (!of) {
-			return;
-		}
-		if ((slot < 0) || (slot > 7)) {
-			bb_runtime_error("SetShaderTexture: the slot is 0 to 7.");
-			return;
-		}
-		if (texture && !bb_texture_exists(texture)) {
-			bb_handle_missing("SetShaderTexture", "texture", texture);
-		}
-		texture &= blitzllvm::runtime::texture_handle_mask;
-		if (texture && (frame > 0)) {
-			texture |= frame << blitzllvm::runtime::texture_frame_shift;
-		}
-		of->textures[static_cast<size_t>(slot)] = texture;
+	if (p && p->integer && (p->vectors == 1)) {
+		// Exactly, also where a float could not hold the number.
+		memcpy(of->values[p->offset].data(), &value, sizeof(value));
 		if (of->parent) {
-			of->own_textures = static_cast<uint8_t>(of->own_textures | (1u << slot));
+			of->own[index] = 1;
 		}
+		blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
+		return;
 	}
+	blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", &as_float, 0, 1, "SetShaderInt", false);
+}
 
-	// GetShaderTexture(shader, slot%): the texture of a slot: of an instance its own, or its shader's where it has none of its own. 0 for none.
-	int32_t bb_get_shader_texture(int32_t handle, int32_t slot) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "GetShaderTexture");
-		if (!of || (slot < 0) || (slot > 7)) {
-			return 0;
-		}
-		return blitzllvm::runtime::gfx::user_shader_texture(handle, slot) & blitzllvm::runtime::texture_handle_mask;
+// SetShaderVector shader, name$, x#, y#, z#, w#: the values of a vector parameter (as many as it has; a float takes x).
+void bb_set_shader_vector(int32_t handle, const char* name, float x, float y, float z, float w) {
+	const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
+	blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), 0, 4, "SetShaderVector", false);
+}
+
+// SetShaderMatrix shader, name$, row%, x#, y#, z#, w#: one row (0 to 3) of a float4x4 parameter, as BB_MUL(m, v) uses it: row i of the
+// result is the dot product of row i and v.
+void bb_set_shader_matrix(int32_t handle, const char* name, int32_t row, float x, float y, float z, float w) {
+	if ((row < 0) || (row > 3)) {
+		bb_runtime_error("SetShaderMatrix: the row is 0 to 3.");
+		return;
 	}
+	const blitzllvm::types::float32_vector4_t values = {x, y, z, w};
+	blitzllvm::runtime::gfx::custom_shaders::set_values(handle, name ? name : "", values.data(), static_cast<uint32_t>(row) * 4, 4, "SetShaderMatrix", true);
+}
 
-	// ClearShaderTexture shader, slot%: an instance follows the texture of its shader for the slot again; a shader has no texture there any
-	// more (the brush texture of that index is drawn).
-	void bb_clear_shader_texture(int32_t handle, int32_t slot) {
-		blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "ClearShaderTexture");
-		if (!of) {
-			return;
-		}
-		if ((slot < 0) || (slot > 7)) {
-			bb_runtime_error("ClearShaderTexture: the slot is 0 to 7.");
-			return;
-		}
-		if (of->parent) {
-			of->own_textures = static_cast<uint8_t>(of->own_textures & ~(1u << slot));
-		}
-		of->textures[static_cast<size_t>(slot)] = 0;
+// ClearShaderParameter instance, name$: the instance follows the default of its shader for that parameter again.
+void bb_clear_shader_parameter(int32_t instance, const char* name) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(instance, "ClearShaderParameter");
+	if (!of) {
+		return;
 	}
+	if (!of->parent) {
+		bb_runtime_error("ClearShaderParameter: that is a shader; only a shader instance has values of its own to clear.");
+		return;
+	}
+	size_t index = 0;
+	if (blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "ClearShaderParameter", &index)) {
+		of->own[index] = 0;
+		blitzllvm::runtime::gfx::custom_shaders::parameter_changes++;
+	}
+}
 
-} // extern "C"
+// GetShaderFloat(shader, name$, index%): a value of a parameter (index 0 to 3 of a vector, 0 to 15 of a matrix as row * 4 + column): of an
+// instance its own, or the shader's default where it has none. 0 for a parameter or index that is not there.
+float bb_get_shader_float(int32_t handle, const char* name, int32_t index) {
+	float value = 0.0f;
+	blitzllvm::runtime::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderFloat", value);
+	return value;
+}
+
+// GetShaderInt(shader, name$, index%): the same as a whole number.
+int32_t bb_get_shader_int(int32_t handle, const char* name, int32_t index) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::entry_of(handle);
+	size_t k = 0;
+	blitzllvm::runtime::shader_text::parameter const * p = (of && of->alive) ? blitzllvm::runtime::gfx::custom_shaders::parameter_of(*of, name ? name : "", "GetShaderInt", &k) : nullptr;
+	if (of && of->alive && !p) {
+		return 0;
+	}
+	if (p && p->integer && (index >= 0) && (static_cast<uint32_t>(index) < p->components)) {
+		blitzllvm::runtime::gfx::user_shader* from = (of->parent && of->own[k]) ? of : (of->parent ? blitzllvm::runtime::gfx::custom_shaders::entry_of(of->parent) : of);
+		int32_t whole = 0;
+		memcpy(&whole, from->values[p->offset].data() + index, sizeof(whole));
+		return whole;
+	}
+	float value = 0.0f;
+	blitzllvm::runtime::gfx::custom_shaders::get_value(handle, name ? name : "", index, "GetShaderInt", value);
+	return static_cast<int32_t>(value);
+}
+
+int32_t bb_texture_exists(int32_t handle); // graphics/textures.cpp
+
+// SetShaderTexture shader, slot%, texture, frame%: the texture a custom shader reads in a slot (0 to 7, BB_TEXTURE2D_USER(name, slot)). On
+// a shader it is the default that every instance follows that has none of its own; on an instance its own. The slots share their places
+// with the textures of the brush (EntityTexture, BrushTexture): a slot with a texture of the shader takes the place of the brush texture of
+// that index, a slot without one keeps it. A texture of 0 is no texture of the shader for that slot (on an instance: none of its own, but
+// still in place of its shader's, see ClearShaderTexture).
+void bb_set_shader_texture(int32_t handle, int32_t slot, int32_t texture, int32_t frame) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "SetShaderTexture");
+	if (!of) {
+		return;
+	}
+	if ((slot < 0) || (slot > 7)) {
+		bb_runtime_error("SetShaderTexture: the slot is 0 to 7.");
+		return;
+	}
+	if (texture && !bb_texture_exists(texture)) {
+		bb_handle_missing("SetShaderTexture", "texture", texture);
+	}
+	texture &= blitzllvm::runtime::texture_handle_mask;
+	if (texture && (frame > 0)) {
+		texture |= frame << blitzllvm::runtime::texture_frame_shift;
+	}
+	of->textures[static_cast<size_t>(slot)] = texture;
+	if (of->parent) {
+		of->own_textures = static_cast<uint8_t>(of->own_textures | (1u << slot));
+	}
+}
+
+// GetShaderTexture(shader, slot%): the texture of a slot: of an instance its own, or its shader's where it has none of its own. 0 for none.
+int32_t bb_get_shader_texture(int32_t handle, int32_t slot) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "GetShaderTexture");
+	if (!of || (slot < 0) || (slot > 7)) {
+		return 0;
+	}
+	return blitzllvm::runtime::gfx::user_shader_texture(handle, slot) & blitzllvm::runtime::texture_handle_mask;
+}
+
+// ClearShaderTexture shader, slot%: an instance follows the texture of its shader for the slot again; a shader has no texture there any
+// more (the brush texture of that index is drawn).
+void bb_clear_shader_texture(int32_t handle, int32_t slot) {
+	blitzllvm::runtime::gfx::user_shader* of = blitzllvm::runtime::gfx::custom_shaders::need_shader_or_instance(handle, "ClearShaderTexture");
+	if (!of) {
+		return;
+	}
+	if ((slot < 0) || (slot > 7)) {
+		bb_runtime_error("ClearShaderTexture: the slot is 0 to 7.");
+		return;
+	}
+	if (of->parent) {
+		of->own_textures = static_cast<uint8_t>(of->own_textures & ~(1u << slot));
+	}
+	of->textures[static_cast<size_t>(slot)] = 0;
+}

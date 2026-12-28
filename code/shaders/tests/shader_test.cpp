@@ -39,7 +39,7 @@ namespace blitzllvm::runtime::gfx {
 } // namespace blitzllvm::runtime::gfx
 
 // core/environment.cpp asks whether the program is a debug build; this is none.
-extern "C" int32_t bb_is_debug(void) {
+int32_t bb_is_debug(void) {
 	return 0;
 }
 

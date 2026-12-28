@@ -316,6 +316,6 @@ namespace blitzllvm::runtime::shader_cache {
 	}
 } // namespace blitzllvm::runtime::shader_cache
 
-extern "C" void bb_shader_cache_use_folder(const char* folder) {
+void bb_shader_cache_use_folder(const char* folder) {
 	blitzllvm::runtime::shader_cache::set_folder(folder ? std::string(folder) : std::string());
 }

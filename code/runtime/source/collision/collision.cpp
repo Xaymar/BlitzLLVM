@@ -41,11 +41,9 @@
 #include "scene/internal.hpp"
 #include "system/names.hpp"
 
-extern "C" {
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
-	void bb_animation_update(float speed);
-	void bb_sound_update(void);
-}
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+void bb_animation_update(float speed);
+void bb_sound_update(void);
 
 namespace blitzllvm::runtime::collision {
 	uint32_t triangles_tested = 0; // For Stats3D.
@@ -1451,178 +1449,176 @@ void blitzllvm::runtime::collision_entity_destroyed(int32_t handle) {
 	}
 }
 
-extern "C" {
-	int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius);
+int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius);
 
-	extern "C" int32_t bb_draw_stats(int32_t which);
+int32_t bb_draw_stats(int32_t which);
 
-	// Stats3D: 0 is how many triangles the collisions of the last UpdateWorld looked at. The original also counts the
-	// vertices and triangles of terrains that were drawn, which are not counted here.
-	float bb_stats_3d(int32_t type) {
-		if ((type >= 1000) && (type <= 1004)) {
-			return bb_draw_stats(type - 1000);
+// Stats3D: 0 is how many triangles the collisions of the last UpdateWorld looked at. The original also counts the
+// vertices and triangles of terrains that were drawn, which are not counted here.
+float bb_stats_3d(int32_t type) {
+	if ((type >= 1000) && (type <= 1004)) {
+		return bb_draw_stats(type - 1000);
+	}
+	return type == 0 ? static_cast<float>(triangles_tested) : 0.0f;
+}
+
+// UpdateWorld: collisions, and what is animated.
+void bb_update_world(float speed) {
+	triangles_tested = 0;
+	bb_sound_update(); // Sounds of entities follow them in programs that never call RenderWorld.
+	{
+		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_ANIMATION);
+		bb_animation_update(speed);
+	}
+	blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_UPDATE_WORLD);
+	update_collisions();
+}
+
+// ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
+BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ()) {
+	reset_movement(handle);
+	if (handle <= static_cast<int32_t>(contact_lists.size)) {
+		contact_lists[static_cast<uint32_t>(handle) - 1].contacts.clear();
+	}
+}
+
+BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t recursive), (type, recursive)) {
+	if ((type < 0) || (type > 999)) {
+		fail("EntityType: the type has to be between 0 and 999.");
+	}
+	e->coll_type = type;
+	if (e->pose_linked) {
+		pose_link_epoch++; // A bone that collides is written right away again.
+	}
+	rules_version++;
+	if (type != 0) {
+		add_collider(handle);
+	}
+	reset_movement(handle);
+	if (recursive) {
+		buffer<int32_t> kids;
+		children_of(handle, kids);
+		for (uint32_t i = 0; i < kids.size; i++) {
+			bb_entity_type(kids[i], type, 1);
 		}
-		return type == 0 ? static_cast<float>(triangles_tested) : 0.0f;
+		kids.release();
 	}
+}
 
-	// UpdateWorld: collisions, and what is animated.
-	void bb_update_world(float speed) {
-		triangles_tested = 0;
-		bb_sound_update(); // Sounds of entities follow them in programs that never call RenderWorld.
-		{
-			blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_ANIMATION);
-			bb_animation_update(speed);
-		}
-		blitzllvm::runtime::profile_scope timer(blitzllvm::runtime::PROFILE_UPDATE_WORLD);
-		update_collisions();
+BB_ENTITY_COMMAND(void, bb_entity_radius, "EntityRadius", (float x_radius, float y_radius), (x_radius, y_radius)) {
+	e->radius[0] = x_radius;
+	e->radius[1] = y_radius > 0 ? y_radius : x_radius;
+}
+
+BB_ENTITY_COMMAND(void, bb_entity_box, "EntityBox", (float x, float y, float z, float w, float h, float d), (x, y, z, w, h, d)) {
+	e->has_box = true;
+	e->box[0] = {x, y, z};
+	e->box[1] = {w, h, d};
+}
+
+// Response: 1 = stop, 2 = slide, 3 = slide, but not down slopes. Any other value slides like 2 without limiting how far, as in the original.
+void bb_collisions(int32_t source, int32_t destination, int32_t method, int32_t response) {
+	if ((source < 0) || (source > 999) || (destination < 0) || (destination > 999)) {
+		fail("Collisions: the types have to be between 0 and 999.");
 	}
-
-	// ResetEntity: forgets where it was, so that the way to where it is now is not collided with.
-	BB_ENTITY_COMMAND(void, bb_reset_entity, "ResetEntity", (), ()) {
-		reset_movement(handle);
-		if (handle <= static_cast<int32_t>(contact_lists.size)) {
-			contact_lists[static_cast<uint32_t>(handle) - 1].contacts.clear();
-		}
+	if ((method < 1) || (method > 3)) {
+		fail("Collisions: the method has to be between 1 and 3.");
 	}
-
-	BB_ENTITY_COMMAND(void, bb_entity_type, "EntityType", (int32_t type, int32_t recursive), (type, recursive)) {
-		if ((type < 0) || (type > 999)) {
-			fail("EntityType: the type has to be between 0 and 999.");
-		}
-		e->coll_type = type;
-		if (e->pose_linked) {
-			pose_link_epoch++; // A bone that collides is written right away again.
-		}
-		rules_version++;
-		if (type != 0) {
-			add_collider(handle);
-		}
-		reset_movement(handle);
-		if (recursive) {
-			buffer<int32_t> kids;
-			children_of(handle, kids);
-			for (uint32_t i = 0; i < kids.size; i++) {
-				bb_entity_type(kids[i], type, 1);
-			}
-			kids.release();
+	for (uint32_t r = 0; r < rules.size; r++) {
+		if ((rules[r].source == source) && (rules[r].destination == destination)) {
+			return; // A pair of types has one rule, the first one, until ClearCollisions.
 		}
 	}
+	rules.push({source, destination, method, response});
+	rules_version++;
+}
 
-	BB_ENTITY_COMMAND(void, bb_entity_radius, "EntityRadius", (float x_radius, float y_radius), (x_radius, y_radius)) {
-		e->radius[0] = x_radius;
-		e->radius[1] = y_radius > 0 ? y_radius : x_radius;
+void bb_clear_collisions(void) {
+	rules.clear();
+	rules_version++;
+	release_broad_phases();
+	release_pick_phase();
+}
+
+BB_ENTITY_COMMAND(int32_t, bb_count_collisions, "CountCollisions", (), ()) {
+	return (handle <= static_cast<int32_t>(contact_lists.size)) ? static_cast<int32_t>(contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size) : 0;
+}
+
+// The contact of an entity that a command was given (BB_ENTITY_COMMAND looked the entity up).
+static contact const & contact_at(int32_t handle, int32_t index) {
+	if ((handle > static_cast<int32_t>(contact_lists.size)) || (index < 1) || (static_cast<uint32_t>(index) > contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size)) {
+		fail("There is no such collision.");
 	}
+	return contact_lists[static_cast<uint32_t>(handle) - 1].contacts[static_cast<uint32_t>(index) - 1];
+}
 
-	BB_ENTITY_COMMAND(void, bb_entity_box, "EntityBox", (float x, float y, float z, float w, float h, float d), (x, y, z, w, h, d)) {
-		e->has_box = true;
-		e->box[0] = {x, y, z};
-		e->box[1] = {w, h, d};
-	}
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) {
+	return contact_at(handle, index).entity;
+}
 
-	// Response: 1 = stop, 2 = slide, 3 = slide, but not down slopes. Any other value slides like 2 without limiting how far, as in the original.
-	void bb_collisions(int32_t source, int32_t destination, int32_t method, int32_t response) {
-		if ((source < 0) || (source > 999) || (destination < 0) || (destination > 999)) {
-			fail("Collisions: the types have to be between 0 and 999.");
-		}
-		if ((method < 1) || (method > 3)) {
-			fail("Collisions: the method has to be between 1 and 3.");
-		}
-		for (uint32_t r = 0; r < rules.size; r++) {
-			if ((rules[r].source == source) && (rules[r].destination == destination)) {
-				return; // A pair of types has one rule, the first one, until ClearCollisions.
-			}
-		}
-		rules.push({source, destination, method, response});
-		rules_version++;
-	}
+bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index) {
+	blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "CollisionEntity");
+	return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
+}
 
-	void bb_clear_collisions(void) {
-		rules.clear();
-		rules_version++;
-		release_broad_phases();
-		release_pick_phase();
-	}
+BB_ENTITY_COMMAND(float, bb_collision_x, "CollisionX", (int32_t index), (index)) {
+	return contact_at(handle, index).point.x;
+}
 
-	BB_ENTITY_COMMAND(int32_t, bb_count_collisions, "CountCollisions", (), ()) {
-		return (handle <= static_cast<int32_t>(contact_lists.size)) ? static_cast<int32_t>(contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size) : 0;
-	}
+BB_ENTITY_COMMAND(float, bb_collision_y, "CollisionY", (int32_t index), (index)) {
+	return contact_at(handle, index).point.y;
+}
 
-	// The contact of an entity that a command was given (BB_ENTITY_COMMAND looked the entity up).
-	static contact const & contact_at(int32_t handle, int32_t index) {
-		if ((handle > static_cast<int32_t>(contact_lists.size)) || (index < 1) || (static_cast<uint32_t>(index) > contact_lists[static_cast<uint32_t>(handle) - 1].contacts.size)) {
-			fail("There is no such collision.");
-		}
-		return contact_lists[static_cast<uint32_t>(handle) - 1].contacts[static_cast<uint32_t>(index) - 1];
-	}
+BB_ENTITY_COMMAND(float, bb_collision_z, "CollisionZ", (int32_t index), (index)) {
+	return contact_at(handle, index).point.z;
+}
 
-	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_collision_entity, "CollisionEntity", (int32_t index), (index)) {
-		return contact_at(handle, index).entity;
-	}
+BB_ENTITY_COMMAND(float, bb_collision_nx, "CollisionNX", (int32_t index), (index)) {
+	return contact_at(handle, index).normal.x;
+}
 
-	extern "C" bb_handle_header* bb_collision_entity_p(bb_handle_header* typed, int32_t index) {
-		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "CollisionEntity");
-		return bb_entity_handle(bb_collision_entity_of(e, e->self, index));
-	}
+BB_ENTITY_COMMAND(float, bb_collision_ny, "CollisionNY", (int32_t index), (index)) {
+	return contact_at(handle, index).normal.y;
+}
 
-	BB_ENTITY_COMMAND(float, bb_collision_x, "CollisionX", (int32_t index), (index)) {
-		return contact_at(handle, index).point.x;
-	}
+BB_ENTITY_COMMAND(float, bb_collision_nz, "CollisionNZ", (int32_t index), (index)) {
+	return contact_at(handle, index).normal.z;
+}
 
-	BB_ENTITY_COMMAND(float, bb_collision_y, "CollisionY", (int32_t index), (index)) {
-		return contact_at(handle, index).point.y;
-	}
+BB_ENTITY_COMMAND(float, bb_collision_time, "CollisionTime", (int32_t index), (index)) {
+	return contact_at(handle, index).time;
+}
 
-	BB_ENTITY_COMMAND(float, bb_collision_z, "CollisionZ", (int32_t index), (index)) {
-		return contact_at(handle, index).point.z;
-	}
-
-	BB_ENTITY_COMMAND(float, bb_collision_nx, "CollisionNX", (int32_t index), (index)) {
-		return contact_at(handle, index).normal.x;
-	}
-
-	BB_ENTITY_COMMAND(float, bb_collision_ny, "CollisionNY", (int32_t index), (index)) {
-		return contact_at(handle, index).normal.y;
-	}
-
-	BB_ENTITY_COMMAND(float, bb_collision_nz, "CollisionNZ", (int32_t index), (index)) {
-		return contact_at(handle, index).normal.z;
-	}
-
-	BB_ENTITY_COMMAND(float, bb_collision_time, "CollisionTime", (int32_t index), (index)) {
-		return contact_at(handle, index).time;
-	}
-
-	// The surface is the same handle that GetSurface gives for the entity that was hit; 0 when there is none (spheres, boxes, terrains).
-	BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t index), (index)) {
-		contact const & c = contact_at(handle, index);
-		entity* hit = (c.surface > 0) ? get_entity(c.entity) : nullptr;
-		if (!hit || (static_cast<uint32_t>(c.surface) > hit->surfaces.size)) {
-			return 0;
-		}
-		return blitzllvm::runtime::scene::surface_handle(hit->surfaces[static_cast<uint32_t>(c.surface) - 1]);
-	}
-
-	BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) {
-		return contact_at(handle, index).triangle;
-	}
-
-	// The entity of the given type that this one collided with, or 0.
-	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type)) {
-		if (handle > static_cast<int32_t>(contact_lists.size)) {
-			return 0;
-		}
-		buffer<contact>& list = contact_lists[static_cast<uint32_t>(handle) - 1].contacts;
-		for (uint32_t i = 0; i < list.size; i++) {
-			entity* other = get_entity(list[i].entity);
-			if (other && (other->coll_type == type)) {
-				return list[i].entity;
-			}
-		}
+// The surface is the same handle that GetSurface gives for the entity that was hit; 0 when there is none (spheres, boxes, terrains).
+BB_ENTITY_COMMAND(int32_t, bb_collision_surface, "CollisionSurface", (int32_t index), (index)) {
+	contact const & c = contact_at(handle, index);
+	entity* hit = (c.surface > 0) ? get_entity(c.entity) : nullptr;
+	if (!hit || (static_cast<uint32_t>(c.surface) > hit->surfaces.size)) {
 		return 0;
 	}
+	return blitzllvm::runtime::scene::surface_handle(hit->surfaces[static_cast<uint32_t>(c.surface) - 1]);
+}
 
-	extern "C" bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type) {
-		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityCollided");
-		return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
+BB_ENTITY_COMMAND(int32_t, bb_collision_triangle, "CollisionTriangle", (int32_t index), (index)) {
+	return contact_at(handle, index).triangle;
+}
+
+// The entity of the given type that this one collided with, or 0.
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_collided, "EntityCollided", (int32_t type), (type)) {
+	if (handle > static_cast<int32_t>(contact_lists.size)) {
+		return 0;
 	}
+	buffer<contact>& list = contact_lists[static_cast<uint32_t>(handle) - 1].contacts;
+	for (uint32_t i = 0; i < list.size; i++) {
+		entity* other = get_entity(list[i].entity);
+		if (other && (other->coll_type == type)) {
+			return list[i].entity;
+		}
+	}
+	return 0;
+}
+
+bb_handle_header* bb_entity_collided_p(bb_handle_header* typed, int32_t type) {
+	blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityCollided");
+	return bb_entity_handle(bb_entity_collided_of(e, e->self, type));
 }

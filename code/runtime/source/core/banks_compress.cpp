@@ -59,11 +59,9 @@ namespace blitzllvm::runtime::gfx {
 } // namespace blitzllvm::runtime::gfx
 #endif
 
-extern "C" {
-	int32_t bb_create_bank(int32_t size);
-	uint8_t* bb_bank_data(int32_t handle, int32_t* size);
-	void bb_free_bank(int32_t handle);
-}
+int32_t bb_create_bank(int32_t size);
+uint8_t* bb_bank_data(int32_t handle, int32_t* size);
+void bb_free_bank(int32_t handle);
 
 namespace blitzllvm::runtime::core::banks_compress {
 	static constexpr uint32_t header_size = 4;
@@ -422,7 +420,7 @@ namespace blitzllvm::runtime::core::banks_compress {
 
 using namespace blitzllvm::runtime::core::banks_compress;
 
-extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format) {
+int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count, int32_t level, int32_t format) {
 	const char* command = "CompressBank";
 	if ((format < 0) || (format >= format_count)) {
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4), 2 (zstd) or 3 (brotli).");
@@ -501,7 +499,7 @@ extern "C" int32_t bb_compress_bank(int32_t bank, int32_t offset, int32_t count,
 	return result;
 }
 
-extern "C" int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t count, int32_t format) {
+int32_t bb_decompress_bank(int32_t bank, int32_t offset, int32_t count, int32_t format) {
 	const char* command = "DecompressBank";
 	if ((format < 0) || (format >= format_count)) {
 		fail(command, "the format has to be 0 (zlib), 1 (LZ4), 2 (zstd) or 3 (brotli).");

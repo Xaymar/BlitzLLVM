@@ -130,7 +130,7 @@ namespace blitzllvm::runtime::rhi {
 	}
 } // namespace blitzllvm::runtime::rhi
 
-extern "C" const char* bb_renderer_name(void) {
+const char* bb_renderer_name(void) {
 	return blitzllvm::runtime::rhi::backend_name();
 }
 

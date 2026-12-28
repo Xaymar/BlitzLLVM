@@ -14,8 +14,8 @@
 #include "blitzllvm/runtime/core/environment.hpp"
 #include "scene/scene.hpp"
 
-extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* text);
-extern "C" int32_t bb_is_debug(void);
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* text);
+int32_t bb_is_debug(void);
 
 namespace blitzllvm::runtime {
 	buffer<uint8_t> grid_flags;

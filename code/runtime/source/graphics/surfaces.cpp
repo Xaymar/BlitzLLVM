@@ -331,183 +331,180 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
+// How many units of SDL a unit of the desktop of the GUI is, for the GUI (its desktop is the display in the units of the program).
+float bb_gui_desktop_scale(void) {
+	return gui_desktop_units();
+}
 
-	// How many units of SDL a unit of the desktop of the GUI is, for the GUI (its desktop is the display in the units of the program).
-	float bb_gui_desktop_scale(void) {
-		return gui_desktop_units();
+// Opens a window for a gadget. flags: 1 the window can be sized, 2 it has no frame, 4 it is a tool window, 8 it starts hidden.
+// 0 where no window can be made (no graphics, or headless): CreateWindow then gives 0 (headless: a gadget shown nowhere). The place and
+// the size are in the units of the program, the window is scaled from them (update_gui_scale).
+int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags) {
+	if (!active()) {
+		return 0;
 	}
+	float units = gui_desktop_units();
+	int32_t handle = create_extra_surface(title, in_units(w, units), in_units(h, units), (flags & 1) ? 1 : 0, (flags & 2) ? 1 : 0, 1);
+	surface_state* s = extra_surface(handle);
+	if (!s) {
+		return 0;
+	}
+	s->gui = true;
+	SDL_SetWindowPosition(s->window, in_units(x, units), in_units(y, units));
+	update_gui_scale(*s);
+	size_window(*s, w, h); // The display the window landed on may scale differently from the guess.
+	SDL_StartTextInput(s->window);
+	if (flags & 4) {
+		SDL_SetWindowParent(s->window, surface().window);
+	}
+	if (flags & 8) {
+		SDL_HideWindow(s->window);
+	}
+	if (!start_presenter(*s)) {
+		destroy_extra_surface(handle);
+		return 0;
+	}
+	return handle;
+}
 
-	// Opens a window for a gadget. flags: 1 the window can be sized, 2 it has no frame, 4 it is a tool window, 8 it starts hidden.
-	// 0 where no window can be made (no graphics, or headless): CreateWindow then gives 0 (headless: a gadget shown nowhere). The place and
-	// the size are in the units of the program, the window is scaled from them (update_gui_scale).
-	int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags) {
-		if (!active()) {
-			return 0;
-		}
+void bb_gui_window_close(int32_t handle) {
+	destroy_extra_surface(handle);
+}
+
+void bb_gui_window_set_title(int32_t handle, const char* title) {
+	if (surface_state* s = extra_surface(handle)) {
+		char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
+		SDL_SetWindowTitle(s->window, utf8);
+		bb_free(utf8);
+	}
+}
+
+// In the units of the program: the place is scaled like the desktop, the size like the window.
+void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
+	if (surface_state* s = extra_surface(handle)) {
 		float units = gui_desktop_units();
-		int32_t handle = create_extra_surface(title, in_units(w, units), in_units(h, units), (flags & 1) ? 1 : 0, (flags & 2) ? 1 : 0, 1);
-		surface_state* s = extra_surface(handle);
-		if (!s) {
-			return 0;
+		int32_t cx = 0;
+		int32_t cy = 0;
+		int32_t sx = in_units(x, units);
+		int32_t sy = in_units(y, units);
+		SDL_GetWindowPosition(s->window, &cx, &cy);
+		if ((cx != sx) || (cy != sy)) {
+			SDL_SetWindowPosition(s->window, sx, sy);
 		}
-		s->gui = true;
-		SDL_SetWindowPosition(s->window, in_units(x, units), in_units(y, units));
-		update_gui_scale(*s);
-		size_window(*s, w, h); // The display the window landed on may scale differently from the guess.
-		SDL_StartTextInput(s->window);
-		if (flags & 4) {
-			SDL_SetWindowParent(s->window, surface().window);
-		}
-		if (flags & 8) {
+		size_window(*s, w, h);
+	}
+}
+
+void bb_gui_window_show(int32_t handle, int32_t show) {
+	if (surface_state* s = extra_surface(handle)) {
+		if (show) {
+			SDL_ShowWindow(s->window);
+		} else {
 			SDL_HideWindow(s->window);
 		}
-		if (!start_presenter(*s)) {
-			destroy_extra_surface(handle);
-			return 0;
-		}
-		return handle;
 	}
+}
 
-	void bb_gui_window_close(int32_t handle) {
-		destroy_extra_surface(handle);
+void bb_gui_window_raise(int32_t handle) {
+	if (surface_state* s = extra_surface(handle)) {
+		SDL_RaiseWindow(s->window);
 	}
+}
 
-	void bb_gui_window_set_title(int32_t handle, const char* title) {
-		if (surface_state* s = extra_surface(handle)) {
-			char* utf8 = bb_text_to_utf8(title, title ? strlen(title) : 0); // The system takes UTF-8.
-			SDL_SetWindowTitle(s->window, utf8);
-			bb_free(utf8);
-		}
-	}
-
-	// In the units of the program: the place is scaled like the desktop, the size like the window.
-	void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
-		if (surface_state* s = extra_surface(handle)) {
-			float units = gui_desktop_units();
-			int32_t cx = 0;
-			int32_t cy = 0;
-			int32_t sx = in_units(x, units);
-			int32_t sy = in_units(y, units);
-			SDL_GetWindowPosition(s->window, &cx, &cy);
-			if ((cx != sx) || (cy != sy)) {
-				SDL_SetWindowPosition(s->window, sx, sy);
-			}
-			size_window(*s, w, h);
+// 0 restores the window, 1 minimizes it, 2 maximizes it.
+void bb_gui_window_state(int32_t handle, int32_t state) {
+	if (surface_state* s = extra_surface(handle)) {
+		switch (state) {
+		case 1:
+			SDL_MinimizeWindow(s->window);
+			break;
+		case 2:
+			SDL_MaximizeWindow(s->window);
+			break;
+		default:
+			SDL_RestoreWindow(s->window);
+			break;
 		}
 	}
+}
 
-	void bb_gui_window_show(int32_t handle, int32_t show) {
-		if (surface_state* s = extra_surface(handle)) {
-			if (show) {
-				SDL_ShowWindow(s->window);
-			} else {
-				SDL_HideWindow(s->window);
-			}
+void bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h) {
+	if (surface_state* s = extra_surface(handle)) {
+		SDL_SetWindowMinimumSize(s->window, w > 0 ? in_units(w, s->units) : 0, h > 0 ? in_units(h, s->units) : 0);
+	}
+}
+
+// The window system keeps the window from getting bigger, also while the user drags its edge. 0 is no limit.
+void bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h) {
+	if (surface_state* s = extra_surface(handle)) {
+		SDL_SetWindowMaximumSize(s->window, w > 0 ? in_units(w, s->units) : 0, h > 0 ? in_units(h, s->units) : 0);
+	}
+}
+
+// How many pixels a unit of the program is in a window of the GUI, which its gadgets are drawn with.
+float bb_gui_window_scale(int32_t handle) {
+	surface_state* s = extra_surface(handle);
+	return s ? s->scale : 1.0f;
+}
+
+// How many units of SDL (where the mouse of the window is) a unit of the program is in a window of the GUI.
+float bb_gui_window_units(int32_t handle) {
+	surface_state* s = extra_surface(handle);
+	return s ? s->units : 1.0f;
+}
+
+// The scale of the display a window of the GUI is on, whether or not the runtime scales the window by it.
+float bb_gui_window_display_scale(int32_t handle) {
+	surface_state* s = extra_surface(handle);
+	return s ? s->display : 1.0f;
+}
+
+// WindowScaling: whether the runtime scales the windows of the GUI by their display (1), or the program does it (0). The
+// windows that are open change at once, and tell their gadgets (kind 11) so that they keep their size in units.
+void bb_gui_scaling(int32_t on) {
+	gui_scaling = on != 0;
+	for (int32_t i = 1; i <= max_extra_surfaces; i++) {
+		if (surface_state* s = extra_surface(i); s && s->gui && s->window && update_gui_scale(*s)) {
+			bb_gui_window_event(i, 11, 0, 0);
 		}
 	}
+}
 
-	void bb_gui_window_raise(int32_t handle) {
-		if (surface_state* s = extra_surface(handle)) {
-			SDL_RaiseWindow(s->window);
-		}
-	}
-
-	// 0 restores the window, 1 minimizes it, 2 maximizes it.
-	void bb_gui_window_state(int32_t handle, int32_t state) {
-		if (surface_state* s = extra_surface(handle)) {
-			switch (state) {
-			case 1:
-				SDL_MinimizeWindow(s->window);
-				break;
-			case 2:
-				SDL_MaximizeWindow(s->window);
-				break;
-			default:
-				SDL_RestoreWindow(s->window);
-				break;
-			}
-		}
-	}
-
-	void bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h) {
-		if (surface_state* s = extra_surface(handle)) {
-			SDL_SetWindowMinimumSize(s->window, w > 0 ? in_units(w, s->units) : 0, h > 0 ? in_units(h, s->units) : 0);
-		}
-	}
-
-	// The window system keeps the window from getting bigger, also while the user drags its edge. 0 is no limit.
-	void bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h) {
-		if (surface_state* s = extra_surface(handle)) {
-			SDL_SetWindowMaximumSize(s->window, w > 0 ? in_units(w, s->units) : 0, h > 0 ? in_units(h, s->units) : 0);
-		}
-	}
-
-	// How many pixels a unit of the program is in a window of the GUI, which its gadgets are drawn with.
-	float bb_gui_window_scale(int32_t handle) {
-		surface_state* s = extra_surface(handle);
-		return s ? s->scale : 1.0f;
-	}
-
-	// How many units of SDL (where the mouse of the window is) a unit of the program is in a window of the GUI.
-	float bb_gui_window_units(int32_t handle) {
-		surface_state* s = extra_surface(handle);
-		return s ? s->units : 1.0f;
-	}
-
-	// The scale of the display a window of the GUI is on, whether or not the runtime scales the window by it.
-	float bb_gui_window_display_scale(int32_t handle) {
-		surface_state* s = extra_surface(handle);
-		return s ? s->display : 1.0f;
-	}
-
-	// WindowScaling: whether the runtime scales the windows of the GUI by their display (1), or the program does it (0). The
-	// windows that are open change at once, and tell their gadgets (kind 11) so that they keep their size in units.
-	void bb_gui_scaling(int32_t on) {
-		gui_scaling = on != 0;
-		for (int32_t i = 1; i <= max_extra_surfaces; i++) {
-			if (surface_state* s = extra_surface(i); s && s->gui && s->window && update_gui_scale(*s)) {
-				bb_gui_window_event(i, 11, 0, 0);
-			}
-		}
-	}
-
-	// The size of the window in pixels, which is what its picture has to be.
-	void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h) {
-		*w = *h = 0;
-		if (surface_state* s = extra_surface(handle)) {
-			int32_t pw = 0;
-			int32_t ph = 0;
-			SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
-			*w = pw;
-			*h = ph;
-		}
-	}
-
-	// The buffer to draw the window into (for SetBuffer), with its pictures as big as the window is.
-	int32_t bb_gui_window_buffer(int32_t handle) {
-		surface_state* s = extra_surface(handle);
-		if (!s || !s->show) {
-			return 0;
-		}
+// The size of the window in pixels, which is what its picture has to be.
+void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h) {
+	*w = *h = 0;
+	if (surface_state* s = extra_surface(handle)) {
 		int32_t pw = 0;
 		int32_t ph = 0;
 		SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
-		presenter_resize(*s, pw, ph);
-		return presenter_buffer(*s);
+		*w = pw;
+		*h = ph;
 	}
+}
 
-	// What was drawn into the buffer is shown: handed to the thread of the window, which never makes the program wait, unless wait
-	// is asked for (FlipCanvas c, 1): then it returns once the picture was shown, or once that took longer than it should.
-	void bb_gui_window_show_picture(int32_t handle, int32_t wait) {
-		if (surface_state* s = extra_surface(handle); s && s->show) {
-			presenter_handover(*s, wait != 0);
-		}
+// The buffer to draw the window into (for SetBuffer), with its pictures as big as the window is.
+int32_t bb_gui_window_buffer(int32_t handle) {
+	surface_state* s = extra_surface(handle);
+	if (!s || !s->show) {
+		return 0;
 	}
+	int32_t pw = 0;
+	int32_t ph = 0;
+	SDL_GetWindowSizeInPixels(s->window, &pw, &ph);
+	presenter_resize(*s, pw, ph);
+	return presenter_buffer(*s);
+}
 
-	// The window of SDL that a window of the GUI is, for the requesters of the system to be in front of it; null without one.
-	void* bb_gui_window_sdl(int32_t handle) {
-		surface_state* s = extra_surface(handle);
-		return s ? s->window : nullptr;
+// What was drawn into the buffer is shown: handed to the thread of the window, which never makes the program wait, unless wait
+// is asked for (FlipCanvas c, 1): then it returns once the picture was shown, or once that took longer than it should.
+void bb_gui_window_show_picture(int32_t handle, int32_t wait) {
+	if (surface_state* s = extra_surface(handle); s && s->show) {
+		presenter_handover(*s, wait != 0);
 	}
+}
+
+// The window of SDL that a window of the GUI is, for the requesters of the system to be in front of it; null without one.
+void* bb_gui_window_sdl(int32_t handle) {
+	surface_state* s = extra_surface(handle);
+	return s ? s->window : nullptr;
 }

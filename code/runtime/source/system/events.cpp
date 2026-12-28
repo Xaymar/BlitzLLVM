@@ -23,12 +23,10 @@
 #include <string.h>
 #include "blitzllvm.h"
 
-extern "C" {
-	__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
-	void bb_graphics_idle(void);
-	int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
-	void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks));
-}
+__attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
+void bb_graphics_idle(void);
+int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source);
+void bb_timers_poll(void (*post)(int32_t timer, int32_t ticks));
 
 namespace blitzllvm::runtime::system::events {
 	// What kinds of events there are. The high digits say what group a kind is in, which FlushEvents can use.
@@ -177,141 +175,138 @@ namespace blitzllvm::runtime::system::events {
 
 using namespace blitzllvm::runtime::system::events;
 
-extern "C" {
-
-	// For the code that reads the window.
-	void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source) {
-		// What the window made is for the canvas that the mouse is on or the keys are going to, when there are gadgets.
-		if (!source && !bb_gui_translate(kind, &x, &y, &source)) {
-			return;
-		}
-		event posted;
-		posted.kind = kind;
-		posted.data = data;
-		posted.x = x;
-		posted.y = y;
-		posted.z = z;
-		posted.source = source;
-		if (kind == 0x203) {
-			// A mouse that moves a lot is one move to where it ended.
-			if (event* item = normal.last()) {
-				if ((item->kind == 0x203) && (item->source == source)) {
-					*item = posted;
-					return;
-				}
-			}
-		}
-		normal.add(posted);
+// For the code that reads the window.
+void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source) {
+	// What the window made is for the canvas that the mouse is on or the keys are going to, when there are gadgets.
+	if (!source && !bb_gui_translate(kind, &x, &y, &source)) {
+		return;
 	}
-
-	int32_t bb_events_used(void) {
-		return used ? 1 : 0;
-	}
-
-	// A key that was pressed with the modifiers (1 shift, 2 control, 4 alt) can be an event of its own.
-	int32_t bb_event_hotkey(int32_t scan, int32_t mods) {
-		for (uint32_t k = 0; k < hotkey_count; k++) {
-			if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mods)) {
-				event const & item = hotkeys[k].ev;
-				bb_event_post(item.kind, item.data, item.x, item.y, item.z, item.source);
-				return 1;
-			}
-		}
-		return 0;
-	}
-
-	// The kind of the next event, or 0 if there is none. It stays where it is.
-	int32_t bb_peek_event(void) {
-		used = true;
-		poll();
-		return next_event(nullptr, false);
-	}
-
-	// Takes the next event and says what kind it is. Waits for one for up to the timeout in milliseconds, forever for -1.
-	int32_t bb_wait_event(int32_t timeout) {
-		used = true;
-		current = event();
-		Uint64 start = SDL_GetTicks();
-		for (;;) {
-			poll();
-			if (int32_t kind = next_event(&current, true)) {
-				return kind;
-			}
-			if (timeout == 0) {
-				return 0;
-			}
-			if ((timeout > 0) && (SDL_GetTicks() - start >= static_cast<Uint64>(timeout))) {
-				return 0;
-			}
-			SDL_Delay(1);
-		}
-	}
-
-	int32_t bb_event_id(void) {
-		return current.kind;
-	}
-
-	int32_t bb_event_data(void) {
-		return current.data;
-	}
-
-	int32_t bb_event_x(void) {
-		return current.x;
-	}
-
-	int32_t bb_event_y(void) {
-		return current.y;
-	}
-
-	int32_t bb_event_z(void) {
-		return current.z;
-	}
-
-	int32_t bb_event_source(void) {
-		return current.source;
-	}
-
-	// Whether an event that is waiting, the current one or a hotkey is from this source, whose handle the GUI does not give to a new gadget then.
-	int32_t bb_event_refers_to(int32_t source) {
-		if ((current.source == source) || normal.has(source) || idle.has(source)) {
-			return 1;
-		}
-		for (uint32_t k = 0; k < hotkey_count; k++) {
-			if (hotkeys[k].ev.source == source) {
-				return 1;
-			}
-		}
-		return 0;
-	}
-
-	// Takes events out that are waiting. A kind of -1 is all of them, the kind of a group (like $100 for keys) is all in
-	// the group, and a source limits it to what came from there.
-	void bb_flush_events(int32_t kind, int32_t source) {
-		used = true;
-		int32_t before;
-		do {
-			poll();
-			before = static_cast<int32_t>(normal.size() + idle.size());
-			normal.flush(kind, source);
-			idle.flush(kind, source);
-		} while (static_cast<int32_t>(normal.size() + idle.size()) != before);
-	}
-
-	// Makes a key with modifiers into an event.
-	void bb_hotkey_event(int32_t scan, int32_t mod, int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source) {
-		used = true;
-		for (uint32_t k = 0; k < hotkey_count; k++) {
-			if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mod)) {
-				hotkeys[k].ev = {kind, data, x, y, z, source};
+	event posted;
+	posted.kind = kind;
+	posted.data = data;
+	posted.x = x;
+	posted.y = y;
+	posted.z = z;
+	posted.source = source;
+	if (kind == 0x203) {
+		// A mouse that moves a lot is one move to where it ended.
+		if (event* item = normal.last()) {
+			if ((item->kind == 0x203) && (item->source == source)) {
+				*item = posted;
 				return;
 			}
 		}
-		if (hotkey_count == max_hotkeys) {
-			bb_runtime_error("Too many hotkey events registered");
-		}
-		hotkeys[hotkey_count].scan = scan;
-		hotkeys[hotkey_count].mod = mod;
-		hotkeys[hotkey_count].ev = {kind, data, x, y, z, source};
-		hotkey_count++;
 	}
+	normal.add(posted);
+}
+
+int32_t bb_events_used(void) {
+	return used ? 1 : 0;
+}
+
+// A key that was pressed with the modifiers (1 shift, 2 control, 4 alt) can be an event of its own.
+int32_t bb_event_hotkey(int32_t scan, int32_t mods) {
+	for (uint32_t k = 0; k < hotkey_count; k++) {
+		if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mods)) {
+			event const & item = hotkeys[k].ev;
+			bb_event_post(item.kind, item.data, item.x, item.y, item.z, item.source);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+// The kind of the next event, or 0 if there is none. It stays where it is.
+int32_t bb_peek_event(void) {
+	used = true;
+	poll();
+	return next_event(nullptr, false);
+}
+
+// Takes the next event and says what kind it is. Waits for one for up to the timeout in milliseconds, forever for -1.
+int32_t bb_wait_event(int32_t timeout) {
+	used = true;
+	current = event();
+	Uint64 start = SDL_GetTicks();
+	for (;;) {
+		poll();
+		if (int32_t kind = next_event(&current, true)) {
+			return kind;
+		}
+		if (timeout == 0) {
+			return 0;
+		}
+		if ((timeout > 0) && (SDL_GetTicks() - start >= static_cast<Uint64>(timeout))) {
+			return 0;
+		}
+		SDL_Delay(1);
+	}
+}
+
+int32_t bb_event_id(void) {
+	return current.kind;
+}
+
+int32_t bb_event_data(void) {
+	return current.data;
+}
+
+int32_t bb_event_x(void) {
+	return current.x;
+}
+
+int32_t bb_event_y(void) {
+	return current.y;
+}
+
+int32_t bb_event_z(void) {
+	return current.z;
+}
+
+int32_t bb_event_source(void) {
+	return current.source;
+}
+
+// Whether an event that is waiting, the current one or a hotkey is from this source, whose handle the GUI does not give to a new gadget then.
+int32_t bb_event_refers_to(int32_t source) {
+	if ((current.source == source) || normal.has(source) || idle.has(source)) {
+		return 1;
+	}
+	for (uint32_t k = 0; k < hotkey_count; k++) {
+		if (hotkeys[k].ev.source == source) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+// Takes events out that are waiting. A kind of -1 is all of them, the kind of a group (like $100 for keys) is all in
+// the group, and a source limits it to what came from there.
+void bb_flush_events(int32_t kind, int32_t source) {
+	used = true;
+	int32_t before;
+	do {
+		poll();
+		before = static_cast<int32_t>(normal.size() + idle.size());
+		normal.flush(kind, source);
+		idle.flush(kind, source);
+	} while (static_cast<int32_t>(normal.size() + idle.size()) != before);
+}
+
+// Makes a key with modifiers into an event.
+void bb_hotkey_event(int32_t scan, int32_t mod, int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source) {
+	used = true;
+	for (uint32_t k = 0; k < hotkey_count; k++) {
+		if ((hotkeys[k].scan == scan) && (hotkeys[k].mod == mod)) {
+			hotkeys[k].ev = {kind, data, x, y, z, source};
+			return;
+		}
+	}
+	if (hotkey_count == max_hotkeys) {
+		bb_runtime_error("Too many hotkey events registered");
+	}
+	hotkeys[hotkey_count].scan = scan;
+	hotkeys[hotkey_count].mod = mod;
+	hotkeys[hotkey_count].ev = {kind, data, x, y, z, source};
+	hotkey_count++;
 }

@@ -32,211 +32,349 @@
 	#include "blitzllvm/types/owner_fd.hpp"
 #endif
 
-extern "C" {
+// What an empty file points at, so that data is never null for a file that is open.
+static const std::array<uint8_t, 1> bb_mapped_empty = {0};
 
-	// What an empty file points at, so that data is never null for a file that is open.
-	static const std::array<uint8_t, 1> bb_mapped_empty = {0};
-
-	// The size from which files are mapped. BLITZLLVM_TEST_MAP_SMALL_FILES=1 maps every file that is not empty, so that the tests, whose
-	// files are small, go through the mapping as well.
-	static size_t bb_mapped_min_size(void) {
+// The size from which files are mapped. BLITZLLVM_TEST_MAP_SMALL_FILES=1 maps every file that is not empty, so that the tests, whose
+// files are small, go through the mapping as well.
+static size_t bb_mapped_min_size(void) {
 #if defined(BB_TEST_HOOKS)
-		if (bb_env_bool("BLITZLLVM_TEST_MAP_SMALL_FILES", 0)) {
-			return 1;
-		}
-#endif
-		return BB_MAPPED_FILE_MIN_SIZE;
-	}
-
-	static void bb_mapped_set_empty(bb_mapped_file* out) {
-		out->data = bb_mapped_empty.data();
-		out->size = 0;
-		out->base = NULL;
-		out->kind = BB_MAPPED_HEAP;
-	}
-
-#if defined(_WIN32)
-	// Reads what is left of a file into memory: for small files and for files that can't be mapped. size is what the file says it
-	// has; the file may give fewer bytes, never more.
-	static int32_t bb_mapped_read(HANDLE file, size_t size, bb_mapped_file* out) {
-		if (size == 0) {
-			bb_mapped_set_empty(out);
-			return 1;
-		}
-		uint8_t* data = static_cast<uint8_t*>(bb_malloc(size));
-		if (!data) {
-			return 0;
-		}
-		size_t got = 0;
-		while (got < size) {
-			DWORD want = (size - got > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(size - got);
-			DWORD read = 0;
-			if (!ReadFile(file, data + got, want, &read, NULL) || (read == 0)) {
-				break;
-			}
-			got += read;
-		}
-		out->data = data;
-		out->size = got;
-		out->base = data;
-		out->kind = BB_MAPPED_HEAP;
+	if (bb_env_bool("BLITZLLVM_TEST_MAP_SMALL_FILES", 0)) {
 		return 1;
 	}
+#endif
+	return BB_MAPPED_FILE_MIN_SIZE;
+}
 
-	static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_file* out) {
+static void bb_mapped_set_empty(bb_mapped_file* out) {
+	out->data = bb_mapped_empty.data();
+	out->size = 0;
+	out->base = NULL;
+	out->kind = BB_MAPPED_HEAP;
+}
+
+#if defined(_WIN32)
+// Reads what is left of a file into memory: for small files and for files that can't be mapped. size is what the file says it
+// has; the file may give fewer bytes, never more.
+static int32_t bb_mapped_read(HANDLE file, size_t size, bb_mapped_file* out) {
+	if (size == 0) {
+		bb_mapped_set_empty(out);
+		return 1;
+	}
+	uint8_t* data = static_cast<uint8_t*>(bb_malloc(size));
+	if (!data) {
+		return 0;
+	}
+	size_t got = 0;
+	while (got < size) {
+		DWORD want = (size - got > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(size - got);
+		DWORD read = 0;
+		if (!ReadFile(file, data + got, want, &read, NULL) || (read == 0)) {
+			break;
+		}
+		got += read;
+	}
+	out->data = data;
+	out->size = got;
+	out->base = data;
+	out->kind = BB_MAPPED_HEAP;
+	return 1;
+}
+
+static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_file* out) {
+	memset(out, 0, sizeof(*out));
+	if (!path) {
+		return 0;
+	}
+	// The name is UTF-8 and goes to the W function, as in system/names.hpp. The same sharing as fopen gives: other programs may
+	// read and write the file while it is open.
+	wchar_t* wide = bb_name_to_wide(path);
+	if (!wide) {
+		return 0;
+	}
+	blitzllvm::types::owner_file_handle file(CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL));
+	bb_free(wide);
+	if (!file) {
+		return 0;
+	}
+	LARGE_INTEGER length;
+	if (!GetFileSizeEx(file.get(), &length) || (length.QuadPart < 0) || (static_cast<uint64_t>(length.QuadPart) > static_cast<uint64_t>(SIZE_MAX))) {
+		return 0;
+	}
+	size_t size = static_cast<size_t>(length.QuadPart);
+	int32_t done = 0;
+	if (may_map && (size >= bb_mapped_min_size())) {
+		// The view keeps the mapping alive after its handle is closed.
+		blitzllvm::types::owner_handle mapping(CreateFileMappingA(file.get(), NULL, PAGE_READONLY, 0, 0, NULL));
+		void* view = mapping ? MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, 0) : NULL;
+		if (view) {
+			// Asks the system to read the whole file in now, in large reads, instead of one page fault at a time.
+			WIN32_MEMORY_RANGE_ENTRY range = {view, size};
+			PrefetchVirtualMemory(GetCurrentProcess(), 1, &range, 0);
+			out->data = static_cast<const uint8_t*>(view);
+			out->size = size;
+			out->base = view;
+			out->kind = BB_MAPPED_VIEW;
+			done = 1;
+		}
+	}
+	if (!done) {
+		done = bb_mapped_read(file.get(), size, out);
+	}
+	return done;
+}
+
+int32_t bb_map_file(const char* path, bb_mapped_file* out) {
+	return bb_open_whole_file(path, 1, out);
+}
+
+int32_t bb_read_whole_file(const char* path, bb_mapped_file* out) {
+	return bb_open_whole_file(path, 0, out);
+}
+
+void bb_unmap_file(bb_mapped_file* file) {
+	if (file->kind == BB_MAPPED_VIEW) {
+		UnmapViewOfFile(file->base);
+	} else if (file->kind == BB_MAPPED_HEAP) {
+		bb_free(file->base);
+	}
+	memset(file, 0, sizeof(*file));
+}
+
+int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
+	memset(out, 0, sizeof(*out));
+	if (!path) {
+		return 0;
+	}
+	// The name goes to the W function, as in system/names.hpp. The same sharing as fopen gives.
+	wchar_t* name = bb_name_to_wide(path);
+	if (!name) {
+		return 0;
+	}
+	blitzllvm::types::owner_file_handle file(CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL));
+	bb_free(name);
+	if (!file) {
+		return 0;
+	}
+	out->size = size;
+	if ((size >= bb_mapped_min_size())) {
+		// Making the mapping as large as the file is to be sets the size of the file and takes the room on the disk, so a full disk fails
+		// here and not while the pages are written.
+		uint64_t wide = static_cast<uint64_t>(size);
+		// The view keeps the mapping alive after its handle is closed.
+		blitzllvm::types::owner_handle mapping(CreateFileMappingA(file.get(), NULL, PAGE_READWRITE, static_cast<DWORD>(wide >> 32), static_cast<DWORD>(wide), NULL));
+		void* view = mapping ? MapViewOfFile(mapping.get(), FILE_MAP_WRITE, 0, 0, size) : NULL;
+		if (view) {
+			out->file = reinterpret_cast<intptr_t>(file.release()); // bb_finish_write closes it.
+			out->data = static_cast<uint8_t*>(view);
+			out->base = view;
+			out->kind = BB_MAPPED_VIEW;
+			return 1;
+		}
+		// The mapping may have made the file longer before it failed.
+		LARGE_INTEGER zero = {0};
+		SetFilePointerEx(file.get(), zero, NULL, FILE_BEGIN);
+		SetEndOfFile(file.get());
+	}
+	out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
+	if (!out->data) {
 		memset(out, 0, sizeof(*out));
-		if (!path) {
-			return 0;
-		}
-		// The name is UTF-8 and goes to the W function, as in system/names.hpp. The same sharing as fopen gives: other programs may
-		// read and write the file while it is open.
-		wchar_t* wide = bb_name_to_wide(path);
-		if (!wide) {
-			return 0;
-		}
-		blitzllvm::types::owner_file_handle file(CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL));
-		bb_free(wide);
-		if (!file) {
-			return 0;
-		}
-		LARGE_INTEGER length;
-		if (!GetFileSizeEx(file.get(), &length) || (length.QuadPart < 0) || (static_cast<uint64_t>(length.QuadPart) > static_cast<uint64_t>(SIZE_MAX))) {
-			return 0;
-		}
-		size_t size = static_cast<size_t>(length.QuadPart);
-		int32_t done = 0;
-		if (may_map && (size >= bb_mapped_min_size())) {
-			// The view keeps the mapping alive after its handle is closed.
-			blitzllvm::types::owner_handle mapping(CreateFileMappingA(file.get(), NULL, PAGE_READONLY, 0, 0, NULL));
-			void* view = mapping ? MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, 0) : NULL;
-			if (view) {
-				// Asks the system to read the whole file in now, in large reads, instead of one page fault at a time.
-				WIN32_MEMORY_RANGE_ENTRY range = {view, size};
-				PrefetchVirtualMemory(GetCurrentProcess(), 1, &range, 0);
-				out->data = static_cast<const uint8_t*>(view);
-				out->size = size;
-				out->base = view;
-				out->kind = BB_MAPPED_VIEW;
-				done = 1;
+		return 0;
+	}
+	out->file = reinterpret_cast<intptr_t>(file.release()); // bb_finish_write closes it.
+	out->base = out->data;
+	out->kind = BB_MAPPED_HEAP;
+	return 1;
+}
+
+int32_t bb_finish_write(bb_mapped_write* write) {
+	int32_t done = 0;
+	HANDLE file = reinterpret_cast<HANDLE>(write->file);
+	if (write->kind == BB_MAPPED_VIEW) {
+		done = UnmapViewOfFile(write->base) ? 1 : 0;
+	} else if (write->kind == BB_MAPPED_HEAP) {
+		size_t put = 0;
+		while (put < write->size) {
+			DWORD want = (write->size - put > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(write->size - put);
+			DWORD written = 0;
+			if (!WriteFile(file, write->data + put, want, &written, NULL) || (written == 0)) {
+				break;
 			}
+			put += written;
 		}
-		if (!done) {
-			done = bb_mapped_read(file.get(), size, out);
-		}
-		return done;
+		done = (put == write->size) ? 1 : 0;
+		bb_free(write->base);
 	}
-
-	int32_t bb_map_file(const char* path, bb_mapped_file* out) {
-		return bb_open_whole_file(path, 1, out);
+	if (write->kind != BB_MAPPED_NONE) {
+		done = CloseHandle(file) ? done : 0;
 	}
-
-	int32_t bb_read_whole_file(const char* path, bb_mapped_file* out) {
-		return bb_open_whole_file(path, 0, out);
+	memset(write, 0, sizeof(*write));
+	return done;
+}
+#else
+// Reads what is left of a file into memory: for small files and for files that can't be mapped. size is what the file says it
+// has (0 for pipes and the like, which are read until they end).
+static int32_t bb_mapped_read(int32_t fd, size_t size, bb_mapped_file* out) {
+	size_t cap = size ? size : 64u * 1024u;
+	size_t got = 0;
+	uint8_t* data = static_cast<uint8_t*>(bb_malloc(cap));
+	if (!data) {
+		return 0;
 	}
-
-	void bb_unmap_file(bb_mapped_file* file) {
-		if (file->kind == BB_MAPPED_VIEW) {
-			UnmapViewOfFile(file->base);
-		} else if (file->kind == BB_MAPPED_HEAP) {
-			bb_free(file->base);
+	while (1) {
+		if (got == cap) {
+			if (size) {
+				break; // Read what the file said it has: a file that grows meanwhile is not followed.
+			}
+			uint8_t* bigger = static_cast<uint8_t*>(bb_realloc(data, cap * 2));
+			if (!bigger) {
+				bb_free(data);
+				return 0;
+			}
+			data = bigger;
+			cap *= 2;
 		}
-		memset(file, 0, sizeof(*file));
+		ssize_t n = read(fd, data + got, cap - got);
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			break;
+		}
+		if (n == 0) {
+			break;
+		}
+		got += static_cast<size_t>(n);
 	}
+	if (got == 0) {
+		bb_free(data);
+		bb_mapped_set_empty(out);
+		return 1;
+	}
+	out->data = data;
+	out->size = got;
+	out->base = data;
+	out->kind = BB_MAPPED_HEAP;
+	return 1;
+}
 
-	int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
-		memset(out, 0, sizeof(*out));
-		if (!path) {
-			return 0;
+static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_file* out) {
+	memset(out, 0, sizeof(*out));
+	if (!path) {
+		return 0;
+	}
+	blitzllvm::types::owner_fd fd(open(path, O_RDONLY | O_CLOEXEC));
+	if (fd.get() < 0) {
+		return 0;
+	}
+	struct stat info;
+	if ((fstat(fd.get(), &info) != 0) || S_ISDIR(info.st_mode) || (info.st_size < 0) || (static_cast<uint64_t>(info.st_size) > static_cast<uint64_t>(SIZE_MAX))) {
+		return 0;
+	}
+	size_t size = S_ISREG(info.st_mode) ? static_cast<size_t>(info.st_size) : 0;
+	int32_t done = 0;
+	if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size())) {
+	#if defined(MAP_POPULATE)
+		// Reads the whole file in and fills the page tables now, instead of one page fault for every few pages while it is parsed.
+		int32_t flags = MAP_PRIVATE | MAP_POPULATE;
+	#else
+		int32_t flags = MAP_PRIVATE;
+	#endif
+		void* view = mmap(NULL, size, PROT_READ, flags, fd.get(), 0);
+		if (view != MAP_FAILED) {
+	#if !defined(MAP_POPULATE)
+			madvise(view, size, MADV_WILLNEED);
+	#endif
+			out->data = static_cast<const uint8_t*>(view);
+			out->size = size;
+			out->base = view;
+			out->kind = BB_MAPPED_VIEW;
+			done = 1;
 		}
-		// The name goes to the W function, as in system/names.hpp. The same sharing as fopen gives.
-		wchar_t* name = bb_name_to_wide(path);
-		if (!name) {
-			return 0;
-		}
-		blitzllvm::types::owner_file_handle file(CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL));
-		bb_free(name);
-		if (!file) {
-			return 0;
-		}
-		out->size = size;
-		if ((size >= bb_mapped_min_size())) {
-			// Making the mapping as large as the file is to be sets the size of the file and takes the room on the disk, so a full disk fails
-			// here and not while the pages are written.
-			uint64_t wide = static_cast<uint64_t>(size);
-			// The view keeps the mapping alive after its handle is closed.
-			blitzllvm::types::owner_handle mapping(CreateFileMappingA(file.get(), NULL, PAGE_READWRITE, static_cast<DWORD>(wide >> 32), static_cast<DWORD>(wide), NULL));
-			void* view = mapping ? MapViewOfFile(mapping.get(), FILE_MAP_WRITE, 0, 0, size) : NULL;
-			if (view) {
-				out->file = reinterpret_cast<intptr_t>(file.release()); // bb_finish_write closes it.
+	}
+	if (!done) {
+		done = bb_mapped_read(fd.get(), size, out);
+	}
+	return done;
+}
+
+int32_t bb_map_file(const char* path, bb_mapped_file* out) {
+	return bb_open_whole_file(path, 1, out);
+}
+
+int32_t bb_read_whole_file(const char* path, bb_mapped_file* out) {
+	return bb_open_whole_file(path, 0, out);
+}
+
+void bb_unmap_file(bb_mapped_file* file) {
+	if (file->kind == BB_MAPPED_VIEW) {
+		munmap(file->base, file->size);
+	} else if (file->kind == BB_MAPPED_HEAP) {
+		bb_free(file->base);
+	}
+	memset(file, 0, sizeof(*file));
+}
+
+// Takes the room for size bytes on the disk. Without it a mapped file that does not fit (a full disk, a quota) is only found out when the
+// system writes the pages, and the program is killed by SIGBUS; with it the write goes through memory instead and fails as an error.
+static int32_t bb_mapped_reserve(int32_t fd, size_t size) {
+	#if defined(__linux__)
+	return fallocate(fd, 0, 0, static_cast<off_t>(size)) == 0; // Not posix_fallocate: where the file system can't, it writes zeros, which is what we save.
+	#elif defined(__APPLE__)
+	fstore_t store = {F_ALLOCATEALL, F_PEOFPOSMODE, 0, static_cast<off_t>(size), 0};
+	return (fcntl(fd, F_PREALLOCATE, &store) != -1) && (ftruncate(fd, static_cast<off_t>(size)) == 0);
+	#else
+	(void)fd;
+	(void)size;
+	return 0;
+	#endif
+}
+
+int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
+	memset(out, 0, sizeof(*out));
+	if (!path) {
+		return 0;
+	}
+	blitzllvm::types::owner_fd fd(open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666));
+	if (fd.get() < 0) {
+		return 0;
+	}
+	out->size = size;
+	if ((size >= bb_mapped_min_size())) {
+		if (bb_mapped_reserve(fd.get(), size)) {
+			void* view = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0);
+			if (view != MAP_FAILED) {
+				out->file = fd.release(); // bb_finish_write closes it.
 				out->data = static_cast<uint8_t*>(view);
 				out->base = view;
 				out->kind = BB_MAPPED_VIEW;
 				return 1;
 			}
-			// The mapping may have made the file longer before it failed.
-			LARGE_INTEGER zero = {0};
-			SetFilePointerEx(file.get(), zero, NULL, FILE_BEGIN);
-			SetEndOfFile(file.get());
 		}
-		out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
-		if (!out->data) {
-			memset(out, 0, sizeof(*out));
-			return 0;
+		if (ftruncate(fd.get(), 0) != 0) {
+			// Written from the start below all the same; what is left after it is cut off by bb_finish_write.
 		}
-		out->file = reinterpret_cast<intptr_t>(file.release()); // bb_finish_write closes it.
-		out->base = out->data;
-		out->kind = BB_MAPPED_HEAP;
-		return 1;
 	}
+	out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
+	if (!out->data) {
+		memset(out, 0, sizeof(*out));
+		return 0;
+	}
+	out->file = fd.release(); // bb_finish_write closes it.
+	out->base = out->data;
+	out->kind = BB_MAPPED_HEAP;
+	return 1;
+}
 
-	int32_t bb_finish_write(bb_mapped_write* write) {
-		int32_t done = 0;
-		HANDLE file = reinterpret_cast<HANDLE>(write->file);
-		if (write->kind == BB_MAPPED_VIEW) {
-			done = UnmapViewOfFile(write->base) ? 1 : 0;
-		} else if (write->kind == BB_MAPPED_HEAP) {
-			size_t put = 0;
-			while (put < write->size) {
-				DWORD want = (write->size - put > 0x40000000u) ? 0x40000000u : static_cast<DWORD>(write->size - put);
-				DWORD written = 0;
-				if (!WriteFile(file, write->data + put, want, &written, NULL) || (written == 0)) {
-					break;
-				}
-				put += written;
-			}
-			done = (put == write->size) ? 1 : 0;
-			bb_free(write->base);
-		}
-		if (write->kind != BB_MAPPED_NONE) {
-			done = CloseHandle(file) ? done : 0;
-		}
-		memset(write, 0, sizeof(*write));
-		return done;
-	}
-#else
-	// Reads what is left of a file into memory: for small files and for files that can't be mapped. size is what the file says it
-	// has (0 for pipes and the like, which are read until they end).
-	static int32_t bb_mapped_read(int32_t fd, size_t size, bb_mapped_file* out) {
-		size_t cap = size ? size : 64u * 1024u;
-		size_t got = 0;
-		uint8_t* data = static_cast<uint8_t*>(bb_malloc(cap));
-		if (!data) {
-			return 0;
-		}
-		while (1) {
-			if (got == cap) {
-				if (size) {
-					break; // Read what the file said it has: a file that grows meanwhile is not followed.
-				}
-				uint8_t* bigger = static_cast<uint8_t*>(bb_realloc(data, cap * 2));
-				if (!bigger) {
-					bb_free(data);
-					return 0;
-				}
-				data = bigger;
-				cap *= 2;
-			}
-			ssize_t n = read(fd, data + got, cap - got);
+int32_t bb_finish_write(bb_mapped_write* write) {
+	int32_t done = 0;
+	int32_t fd = static_cast<int32_t>(write->file);
+	if (write->kind == BB_MAPPED_VIEW) {
+		done = (munmap(write->base, write->size) == 0) ? 1 : 0;
+	} else if (write->kind == BB_MAPPED_HEAP) {
+		size_t put = 0;
+		while (put < write->size) {
+			ssize_t n = pwrite(fd, write->data + put, write->size - put, static_cast<off_t>(put));
 			if (n < 0) {
 				if (errno == EINTR) {
 					continue;
@@ -246,167 +384,26 @@ extern "C" {
 			if (n == 0) {
 				break;
 			}
-			got += static_cast<size_t>(n);
+			put += static_cast<size_t>(n);
 		}
-		if (got == 0) {
-			bb_free(data);
-			bb_mapped_set_empty(out);
-			return 1;
-		}
-		out->data = data;
-		out->size = got;
-		out->base = data;
-		out->kind = BB_MAPPED_HEAP;
-		return 1;
+		done = ((put == write->size) && (ftruncate(fd, static_cast<off_t>(put)) == 0)) ? 1 : 0;
+		bb_free(write->base);
 	}
-
-	static int32_t bb_open_whole_file(const char* path, int32_t may_map, bb_mapped_file* out) {
-		memset(out, 0, sizeof(*out));
-		if (!path) {
-			return 0;
-		}
-		blitzllvm::types::owner_fd fd(open(path, O_RDONLY | O_CLOEXEC));
-		if (fd.get() < 0) {
-			return 0;
-		}
-		struct stat info;
-		if ((fstat(fd.get(), &info) != 0) || S_ISDIR(info.st_mode) || (info.st_size < 0) || (static_cast<uint64_t>(info.st_size) > static_cast<uint64_t>(SIZE_MAX))) {
-			return 0;
-		}
-		size_t size = S_ISREG(info.st_mode) ? static_cast<size_t>(info.st_size) : 0;
-		int32_t done = 0;
-		if (may_map && S_ISREG(info.st_mode) && (size >= bb_mapped_min_size())) {
-	#if defined(MAP_POPULATE)
-			// Reads the whole file in and fills the page tables now, instead of one page fault for every few pages while it is parsed.
-			int32_t flags = MAP_PRIVATE | MAP_POPULATE;
-	#else
-			int32_t flags = MAP_PRIVATE;
-	#endif
-			void* view = mmap(NULL, size, PROT_READ, flags, fd.get(), 0);
-			if (view != MAP_FAILED) {
-	#if !defined(MAP_POPULATE)
-				madvise(view, size, MADV_WILLNEED);
-	#endif
-				out->data = static_cast<const uint8_t*>(view);
-				out->size = size;
-				out->base = view;
-				out->kind = BB_MAPPED_VIEW;
-				done = 1;
-			}
-		}
-		if (!done) {
-			done = bb_mapped_read(fd.get(), size, out);
-		}
-		return done;
+	if (write->kind != BB_MAPPED_NONE) {
+		done = (close(fd) == 0) ? done : 0;
 	}
-
-	int32_t bb_map_file(const char* path, bb_mapped_file* out) {
-		return bb_open_whole_file(path, 1, out);
-	}
-
-	int32_t bb_read_whole_file(const char* path, bb_mapped_file* out) {
-		return bb_open_whole_file(path, 0, out);
-	}
-
-	void bb_unmap_file(bb_mapped_file* file) {
-		if (file->kind == BB_MAPPED_VIEW) {
-			munmap(file->base, file->size);
-		} else if (file->kind == BB_MAPPED_HEAP) {
-			bb_free(file->base);
-		}
-		memset(file, 0, sizeof(*file));
-	}
-
-	// Takes the room for size bytes on the disk. Without it a mapped file that does not fit (a full disk, a quota) is only found out when the
-	// system writes the pages, and the program is killed by SIGBUS; with it the write goes through memory instead and fails as an error.
-	static int32_t bb_mapped_reserve(int32_t fd, size_t size) {
-	#if defined(__linux__)
-		return fallocate(fd, 0, 0, static_cast<off_t>(size)) == 0; // Not posix_fallocate: where the file system can't, it writes zeros, which is what we save.
-	#elif defined(__APPLE__)
-		fstore_t store = {F_ALLOCATEALL, F_PEOFPOSMODE, 0, static_cast<off_t>(size), 0};
-		return (fcntl(fd, F_PREALLOCATE, &store) != -1) && (ftruncate(fd, static_cast<off_t>(size)) == 0);
-	#else
-		(void)fd;
-		(void)size;
-		return 0;
-	#endif
-	}
-
-	int32_t bb_begin_write(const char* path, size_t size, bb_mapped_write* out) {
-		memset(out, 0, sizeof(*out));
-		if (!path) {
-			return 0;
-		}
-		blitzllvm::types::owner_fd fd(open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666));
-		if (fd.get() < 0) {
-			return 0;
-		}
-		out->size = size;
-		if ((size >= bb_mapped_min_size())) {
-			if (bb_mapped_reserve(fd.get(), size)) {
-				void* view = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd.get(), 0);
-				if (view != MAP_FAILED) {
-					out->file = fd.release(); // bb_finish_write closes it.
-					out->data = static_cast<uint8_t*>(view);
-					out->base = view;
-					out->kind = BB_MAPPED_VIEW;
-					return 1;
-				}
-			}
-			if (ftruncate(fd.get(), 0) != 0) {
-				// Written from the start below all the same; what is left after it is cut off by bb_finish_write.
-			}
-		}
-		out->data = static_cast<uint8_t*>(bb_malloc(size ? size : 1));
-		if (!out->data) {
-			memset(out, 0, sizeof(*out));
-			return 0;
-		}
-		out->file = fd.release(); // bb_finish_write closes it.
-		out->base = out->data;
-		out->kind = BB_MAPPED_HEAP;
-		return 1;
-	}
-
-	int32_t bb_finish_write(bb_mapped_write* write) {
-		int32_t done = 0;
-		int32_t fd = static_cast<int32_t>(write->file);
-		if (write->kind == BB_MAPPED_VIEW) {
-			done = (munmap(write->base, write->size) == 0) ? 1 : 0;
-		} else if (write->kind == BB_MAPPED_HEAP) {
-			size_t put = 0;
-			while (put < write->size) {
-				ssize_t n = pwrite(fd, write->data + put, write->size - put, static_cast<off_t>(put));
-				if (n < 0) {
-					if (errno == EINTR) {
-						continue;
-					}
-					break;
-				}
-				if (n == 0) {
-					break;
-				}
-				put += static_cast<size_t>(n);
-			}
-			done = ((put == write->size) && (ftruncate(fd, static_cast<off_t>(put)) == 0)) ? 1 : 0;
-			bb_free(write->base);
-		}
-		if (write->kind != BB_MAPPED_NONE) {
-			done = (close(fd) == 0) ? done : 0;
-		}
-		memset(write, 0, sizeof(*write));
-		return done;
-	}
+	memset(write, 0, sizeof(*write));
+	return done;
+}
 #endif
 
-	int32_t bb_write_whole_file(const char* path, const void* data, size_t size) {
-		bb_mapped_write write;
-		if (!bb_begin_write(path, size, &write)) {
-			return 0;
-		}
-		if (size) {
-			memcpy(write.data, data, size);
-		}
-		return bb_finish_write(&write);
+int32_t bb_write_whole_file(const char* path, const void* data, size_t size) {
+	bb_mapped_write write;
+	if (!bb_begin_write(path, size, &write)) {
+		return 0;
 	}
+	if (size) {
+		memcpy(write.data, data, size);
+	}
+	return bb_finish_write(&write);
 }

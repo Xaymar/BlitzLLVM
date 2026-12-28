@@ -285,129 +285,127 @@ void blitzllvm::runtime::destroy_model_load(model_load* l, int32_t handle) {
 	delete l;
 }
 
-extern "C" {
-	int32_t bb_load_anim_mesh(const char* file, int32_t parent) {
-		return load_model(file, parent, true, "LoadAnimMesh: the file is not a model that can be read.");
-	}
+int32_t bb_load_anim_mesh(const char* file, int32_t parent) {
+	return load_model(file, parent, true, "LoadAnimMesh: the file is not a model that can be read.");
+}
 
-	int32_t bb_load_mesh(const char* file, int32_t parent) {
-		return load_model(file, parent, false, "LoadMesh: the file is not a model that can be read.");
-	}
+int32_t bb_load_mesh(const char* file, int32_t parent) {
+	return load_model(file, parent, false, "LoadMesh: the file is not a model that can be read.");
+}
 
-	// EntityReady(entity): 1 once a model from LoadMesh or LoadAnimMesh is built and its textures are loaded, without waiting for it.
-	// Every other entity is ready all the time.
-	int32_t bb_entity_ready(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_missing("EntityReady", "entity", handle);
-		}
-		entity* e = get_entity_raw(handle);
-		if (!e) {
-			return 0;
-		}
-		if (!e->loading) {
-			return 1;
-		}
-		if (e->loading->job) {
-			if (!gfx::async_finished(e->loading->job)) {
-				return 0;
-			}
-			resolve_model(handle, *e);
-		}
-		buffer<int32_t>& list = e->loading->textures;
-		for (uint32_t i = 0; i < list.size; i++) {
-			if (bb_texture_loading(list[i])) {
-				return 0;
-			}
-		}
+// EntityReady(entity): 1 once a model from LoadMesh or LoadAnimMesh is built and its textures are loaded, without waiting for it.
+// Every other entity is ready all the time.
+int32_t bb_entity_ready(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_missing("EntityReady", "entity", handle);
+	}
+	entity* e = get_entity_raw(handle);
+	if (!e) {
+		return 0;
+	}
+	if (!e->loading) {
 		return 1;
 	}
+	if (e->loading->job) {
+		if (!gfx::async_finished(e->loading->job)) {
+			return 0;
+		}
+		resolve_model(handle, *e);
+	}
+	buffer<int32_t>& list = e->loading->textures;
+	for (uint32_t i = 0; i < list.size; i++) {
+		if (bb_texture_loading(list[i])) {
+			return 0;
+		}
+	}
+	return 1;
+}
 
-	// LoadAnimSeq entity, file: the animation of a model in a file becomes a new sequence of the entity, for the parts that
-	// have the same names, with the weights of their blend shapes by the names of the shapes. Gives the number of the new sequence, or -1 if the entity has no animation.
-	int32_t bb_load_anim_seq(int32_t handle, const char* file) {
-		if (!get_entity(handle)) {
-			fail("LoadAnimSeq: the entity does not exist.");
-		}
-		animation* a = animation_of(handle);
-		if (!a) {
-			return -1;
-		}
-		model m;
-		if (!file || !read_model(file, m)) {
-			m.release();
-			return static_cast<int32_t>(a->sequences.size) - 1;
-		}
-		float length = m.frames > 0 ? m.frames : 1;
-		float offset = a->frames;
-		for (uint32_t i = 0; i < a->nodes.size; i++) {
-			anim_node& n = *a->nodes[i];
-			entity* e = get_entity(n.handle);
-			const char* own = e ? e->name : nullptr;
-			if (!own) {
-				continue;
-			}
-			size_t own_length = bb_slen(own); // The program can have named it, also with a NUL in the name.
-			for (uint32_t k = 0; k < m.nodes.size; k++) {
-				node_info& source = *m.nodes[k];
-				if (!source.name || strlen(source.name) != own_length || memcmp(source.name, own, own_length) != 0) {
-					continue;
-				}
-				own_keys(n);
-				for (uint32_t j = 0; j < source.pos_keys.size; j++) {
-					key3 key = source.pos_keys[j];
-					key.frame += offset;
-					n.pos_keys.push(key);
-				}
-				for (uint32_t j = 0; j < source.scale_keys.size; j++) {
-					key3 key = source.scale_keys[j];
-					key.frame += offset;
-					n.scale_keys.push(key);
-				}
-				for (uint32_t j = 0; j < source.rot_keys.size; j++) {
-					key4 key = source.rot_keys[j];
-					key.frame += offset;
-					n.rot_keys.push(key);
-				}
-				// The weights of the blend shapes, by the names of the shapes. Like the other keys, a key at the frame where the new
-				// sequence starts goes after the key of the sequence before at that frame, so that neither replaces the other.
-				for (size_t t = 0; t < source.weight_keys.size() && t < source.morph_names.size(); t++) {
-					if (source.weight_keys[t].empty()) {
-						continue;
-					}
-					weight_track& into = weight_track_of(n.weights, source.morph_names[t].c_str());
-					for (key1 const & key : source.weight_keys[t]) {
-						append_weight_key(into, key.frame + offset, key.v);
-					}
-				}
-				break;
-			}
-		}
-		a->sequences.push({offset, offset + length});
-		a->frames += length;
+// LoadAnimSeq entity, file: the animation of a model in a file becomes a new sequence of the entity, for the parts that
+// have the same names, with the weights of their blend shapes by the names of the shapes. Gives the number of the new sequence, or -1 if the entity has no animation.
+int32_t bb_load_anim_seq(int32_t handle, const char* file) {
+	if (!get_entity(handle)) {
+		fail("LoadAnimSeq: the entity does not exist.");
+	}
+	animation* a = animation_of(handle);
+	if (!a) {
+		return -1;
+	}
+	model m;
+	if (!file || !read_model(file, m)) {
 		m.release();
 		return static_cast<int32_t>(a->sequences.size) - 1;
 	}
-
-	// LoaderMatrix extension, the nine numbers of a matrix: how models of that file type are turned when they are loaded.
-	// Only the one for .x files is used. 3D Studio models always have y and z swapped, and .b3d files are never turned, as in the original.
-	void bb_loader_matrix(const char* extension, float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz) {
-		if (!extension) {
-			return;
+	float length = m.frames > 0 ? m.frames : 1;
+	float offset = a->frames;
+	for (uint32_t i = 0; i < a->nodes.size; i++) {
+		anim_node& n = *a->nodes[i];
+		entity* e = get_entity(n.handle);
+		const char* own = e ? e->name : nullptr;
+		if (!own) {
+			continue;
 		}
-		if (extension[0] == '.') {
-			extension++;
-		}
-		if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
-			const float32_matrix3x3_t matrix = {xx, xy, xz, yx, yy, yz, zx, zy, zz};
-			std::lock_guard<std::mutex> guard(x_matrix_lock);
-			x_matrix = matrix;
-			x_matrix_set = true;
+		size_t own_length = bb_slen(own); // The program can have named it, also with a NUL in the name.
+		for (uint32_t k = 0; k < m.nodes.size; k++) {
+			node_info& source = *m.nodes[k];
+			if (!source.name || strlen(source.name) != own_length || memcmp(source.name, own, own_length) != 0) {
+				continue;
+			}
+			own_keys(n);
+			for (uint32_t j = 0; j < source.pos_keys.size; j++) {
+				key3 key = source.pos_keys[j];
+				key.frame += offset;
+				n.pos_keys.push(key);
+			}
+			for (uint32_t j = 0; j < source.scale_keys.size; j++) {
+				key3 key = source.scale_keys[j];
+				key.frame += offset;
+				n.scale_keys.push(key);
+			}
+			for (uint32_t j = 0; j < source.rot_keys.size; j++) {
+				key4 key = source.rot_keys[j];
+				key.frame += offset;
+				n.rot_keys.push(key);
+			}
+			// The weights of the blend shapes, by the names of the shapes. Like the other keys, a key at the frame where the new
+			// sequence starts goes after the key of the sequence before at that frame, so that neither replaces the other.
+			for (size_t t = 0; t < source.weight_keys.size() && t < source.morph_names.size(); t++) {
+				if (source.weight_keys[t].empty()) {
+					continue;
+				}
+				weight_track& into = weight_track_of(n.weights, source.morph_names[t].c_str());
+				for (key1 const & key : source.weight_keys[t]) {
+					append_weight_key(into, key.frame + offset, key.v);
+				}
+			}
+			break;
 		}
 	}
+	a->sequences.push({offset, offset + length});
+	a->frames += length;
+	m.release();
+	return static_cast<int32_t>(a->sequences.size) - 1;
+}
 
-	// Graphics and EndGraphics forget what LoaderMatrix set, as the original did.
-	void bb_reset_loader_matrix(void) {
+// LoaderMatrix extension, the nine numbers of a matrix: how models of that file type are turned when they are loaded.
+// Only the one for .x files is used. 3D Studio models always have y and z swapped, and .b3d files are never turned, as in the original.
+void bb_loader_matrix(const char* extension, float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz) {
+	if (!extension) {
+		return;
+	}
+	if (extension[0] == '.') {
+		extension++;
+	}
+	if ((extension[0] == 'x' || extension[0] == 'X') && !extension[1]) {
+		const float32_matrix3x3_t matrix = {xx, xy, xz, yx, yy, yz, zx, zy, zz};
 		std::lock_guard<std::mutex> guard(x_matrix_lock);
-		x_matrix_set = false;
+		x_matrix = matrix;
+		x_matrix_set = true;
 	}
+}
+
+// Graphics and EndGraphics forget what LoaderMatrix set, as the original did.
+void bb_reset_loader_matrix(void) {
+	std::lock_guard<std::mutex> guard(x_matrix_lock);
+	x_matrix_set = false;
 }

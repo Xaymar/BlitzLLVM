@@ -22,37 +22,35 @@
 #include "blitzllvm/types/int32_vector2.hpp"
 #include "scene/scene.hpp"
 
-extern "C" {
-	void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
-	int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
+void bb_event_post(int32_t kind, int32_t data, int32_t x, int32_t y, int32_t z, int32_t source);
+int32_t bb_event_refers_to(int32_t source); // Whether an event that is waiting, the current one or a hotkey is from this source.
 
-	// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
-	// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
-	int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
-	void bb_gui_window_close(int32_t handle);
-	void bb_gui_window_set_title(int32_t handle, const char* title);
-	void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
-	void bb_gui_window_show(int32_t handle, int32_t show);
-	void bb_gui_window_raise(int32_t handle);
-	void bb_gui_window_state(int32_t handle, int32_t state);
-	void bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h);
-	void bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h);
-	void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h);
-	int32_t bb_gui_window_buffer(int32_t handle);
-	void bb_gui_window_show_picture(int32_t handle, int32_t wait);
-	void* bb_gui_window_sdl(int32_t handle);
-	float bb_gui_window_scale(int32_t handle); // How many pixels a unit of the program is in the window, which its gadgets are drawn with.
-	float bb_gui_desktop_scale(void);
-	float bb_gui_window_display_scale(int32_t handle); // The scale of the display the window is on, whether or not the window is scaled by it.
-	void bb_gui_scaling(int32_t on); // Whether the runtime scales the windows by their display (WindowScaling).
-	// Drawing for the GUI at a scale (graphics/draw2d.cpp, graphics/images.cpp): text in a font that is as many times bigger, and an image
-	// stretched to w by h pixels.
-	void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale);
-	void bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh);
-	void* bb_gui_dialog_window(void); // The window of SDL that a requester of the system is put in front of: the active window, else the one of Graphics, else null.
-	int32_t bb_internal_target(int32_t width, int32_t height); // An RGBA8 picture of the runtime's own to draw into (the canvases), no image of the program's.
-	void bb_free_internal_image(int32_t handle);
-}
+// The windows of the computer that windows of the GUI have (graphics/surfaces.cpp). Every one is a window of its own, with a
+// thread that shows its picture, and tells the GUI what happens to it (bb_gui_window_event in gui/windows.cpp).
+int32_t bb_gui_window_open(const char* title, int32_t x, int32_t y, int32_t w, int32_t h, int32_t flags);
+void bb_gui_window_close(int32_t handle);
+void bb_gui_window_set_title(int32_t handle, const char* title);
+void bb_gui_window_set_shape(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h);
+void bb_gui_window_show(int32_t handle, int32_t show);
+void bb_gui_window_raise(int32_t handle);
+void bb_gui_window_state(int32_t handle, int32_t state);
+void bb_gui_window_min_size(int32_t handle, int32_t w, int32_t h);
+void bb_gui_window_max_size(int32_t handle, int32_t w, int32_t h);
+void bb_gui_window_pixel_size(int32_t handle, int32_t* w, int32_t* h);
+int32_t bb_gui_window_buffer(int32_t handle);
+void bb_gui_window_show_picture(int32_t handle, int32_t wait);
+void* bb_gui_window_sdl(int32_t handle);
+float bb_gui_window_scale(int32_t handle); // How many pixels a unit of the program is in the window, which its gadgets are drawn with.
+float bb_gui_desktop_scale(void);
+float bb_gui_window_display_scale(int32_t handle); // The scale of the display the window is on, whether or not the window is scaled by it.
+void bb_gui_scaling(int32_t on); // Whether the runtime scales the windows by their display (WindowScaling).
+// Drawing for the GUI at a scale (graphics/draw2d.cpp, graphics/images.cpp): text in a font that is as many times bigger, and an image
+// stretched to w by h pixels.
+void bb_gui_text_scaled(int32_t x, int32_t y, const char* s, int32_t font, int32_t size, float scale);
+void bb_gui_draw_image(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h, int32_t rx, int32_t ry, int32_t rw, int32_t rh);
+void* bb_gui_dialog_window(void); // The window of SDL that a requester of the system is put in front of: the active window, else the one of Graphics, else null.
+int32_t bb_internal_target(int32_t width, int32_t height); // An RGBA8 picture of the runtime's own to draw into (the canvases), no image of the program's.
+void bb_free_internal_image(int32_t handle);
 
 namespace blitzllvm::runtime::gui {
 	using blitzllvm::runtime::buffer;

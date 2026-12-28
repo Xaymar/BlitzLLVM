@@ -30,7 +30,7 @@
 #include "blitzllvm/runtime/core/memory.hpp"
 
 // What the runtime has in core/runtime.cpp; core/environment.cpp asks it whether this is a debug build.
-extern "C" int32_t bb_is_debug(void) {
+int32_t bb_is_debug(void) {
 	return 0;
 }
 

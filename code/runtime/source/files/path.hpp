@@ -8,11 +8,9 @@
 
 // Turns a path from a Blitz program into one for this system (files/files.cpp): backslashes become slashes, and names that are not found as written
 // are replaced with the ones that differ only in case, as on Windows. The result is bb_free()d by the caller.
-extern "C" {
-	char* bb_path(const char* path);
-	// The same path in UTF-8, for SDL, SDL_mixer and FFmpeg, which take UTF-8 on Windows as well (where bb_path gives the ANSI code page).
-	char* bb_path_utf8(const char* path);
-}
+char* bb_path(const char* path);
+// The same path in UTF-8, for SDL, SDL_mixer and FFmpeg, which take UTF-8 on Windows as well (where bb_path gives the ANSI code page).
+char* bb_path_utf8(const char* path);
 
 // The path for this system of a path of a program, for as long as it lives.
 class bb_native_path {

@@ -15,11 +15,9 @@
 #include "gui/internal.hpp"
 #include "text/cp1252.hpp"
 
-extern "C" {
-	void bb_minimize_window(int32_t handle);
-	void bb_maximize_window(int32_t handle);
-	void bb_restore_window(int32_t handle);
-}
+void bb_minimize_window(int32_t handle);
+void bb_maximize_window(int32_t handle);
+void bb_restore_window(int32_t handle);
 
 namespace blitzllvm::runtime::gui {
 	thread_local bool (*modal_handler)(void const * event, int32_t window) = nullptr;
@@ -1767,77 +1765,73 @@ namespace blitzllvm::runtime::gui {
 	}
 } // namespace blitzllvm::runtime::gui
 
-extern "C" {
-	int32_t bb_gui_live(void) {
-		return blitzllvm::runtime::gfx::active() ? 1 : 0;
-	}
-
-	int32_t bb_gui_event(const void* event, int32_t window) {
-		return blitzllvm::runtime::gui::handle_event(event, window) ? 1 : 0;
-	}
-
-	int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source) {
-		int32_t ix = *x;
-		int32_t iy = *y;
-		int32_t is = *source;
-		bool keep = blitzllvm::runtime::gui::translate(kind, &ix, &iy, &is);
-		*x = ix;
-		*y = iy;
-		*source = is;
-		return keep ? 1 : 0;
-	}
-
-	// Used by MouseX and MouseY: the position of the mouse in a canvas, or in the window for 0.
-	int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y) {
-		int32_t ix = *x;
-		int32_t iy = *y;
-		blitzllvm::runtime::gui::canvas_mouse(canvas, &ix, &iy);
-		*x = ix;
-		*y = iy;
-		return 1;
-	}
+int32_t bb_gui_live(void) {
+	return blitzllvm::runtime::gfx::active() ? 1 : 0;
 }
 
-extern "C" {
-	// Where the usable area of a window or gadget is, for LockMouse: in the window of the computer that the gadget is in
-	// (surface, 0 for the window of Graphics, then in buffer pixels), else in that window. 0 if there is no such gadget.
-	int32_t bb_gui_area(int32_t handle, int32_t* surface, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
-		blitzllvm::runtime::gui::gadget* g = blitzllvm::runtime::gui::gadget_of(handle);
-		if (!g) {
-			return 0;
-		}
-		int32_t ix = 0;
-		int32_t iy = 0;
-		int32_t iw = 0;
-		int32_t ih = 0;
-		if (g->kind == blitzllvm::runtime::gui::K_WINDOW) {
-			blitzllvm::runtime::gui::absolute_client(handle, &ix, &iy);
-			int32_t cx;
-			int32_t cy;
-			blitzllvm::runtime::gui::client_rect(handle, &cx, &cy, &iw, &ih);
-		} else {
-			blitzllvm::runtime::gui::absolute_position(handle, &ix, &iy);
-			iw = g->shape.w;
-			ih = g->shape.h;
-		}
-		*surface = bb_gui_window_surface(handle);
-		if (*surface) { // The position is on the desktop, the window of the computer starts at the window gadget.
-			int32_t wx = 0;
-			int32_t wy = 0;
-			blitzllvm::runtime::gui::absolute_client(blitzllvm::runtime::gui::window_of(handle), &wx, &wy);
-			ix -= wx;
-			iy -= wy;
-		}
-		*x = ix;
-		*y = iy;
-		*w = iw;
-		*h = ih;
-		return 1;
-	}
+int32_t bb_gui_event(const void* event, int32_t window) {
+	return blitzllvm::runtime::gui::handle_event(event, window) ? 1 : 0;
+}
 
-	void bb_activate_gadget(int32_t handle) {
-		blitzllvm::runtime::gui::need_gadget(handle, "ActivateGadget");
-		blitzllvm::runtime::gui::ui.focus = handle;
-		blitzllvm::runtime::gui::dirty();
+int32_t bb_gui_translate(int32_t kind, int32_t* x, int32_t* y, int32_t* source) {
+	int32_t ix = *x;
+	int32_t iy = *y;
+	int32_t is = *source;
+	bool keep = blitzllvm::runtime::gui::translate(kind, &ix, &iy, &is);
+	*x = ix;
+	*y = iy;
+	*source = is;
+	return keep ? 1 : 0;
+}
+
+// Used by MouseX and MouseY: the position of the mouse in a canvas, or in the window for 0.
+int32_t bb_gui_mouse_in(int32_t canvas, int32_t* x, int32_t* y) {
+	int32_t ix = *x;
+	int32_t iy = *y;
+	blitzllvm::runtime::gui::canvas_mouse(canvas, &ix, &iy);
+	*x = ix;
+	*y = iy;
+	return 1;
+}
+
+// Where the usable area of a window or gadget is, for LockMouse: in the window of the computer that the gadget is in
+// (surface, 0 for the window of Graphics, then in buffer pixels), else in that window. 0 if there is no such gadget.
+int32_t bb_gui_area(int32_t handle, int32_t* surface, int32_t* x, int32_t* y, int32_t* w, int32_t* h) {
+	blitzllvm::runtime::gui::gadget* g = blitzllvm::runtime::gui::gadget_of(handle);
+	if (!g) {
+		return 0;
 	}
+	int32_t ix = 0;
+	int32_t iy = 0;
+	int32_t iw = 0;
+	int32_t ih = 0;
+	if (g->kind == blitzllvm::runtime::gui::K_WINDOW) {
+		blitzllvm::runtime::gui::absolute_client(handle, &ix, &iy);
+		int32_t cx;
+		int32_t cy;
+		blitzllvm::runtime::gui::client_rect(handle, &cx, &cy, &iw, &ih);
+	} else {
+		blitzllvm::runtime::gui::absolute_position(handle, &ix, &iy);
+		iw = g->shape.w;
+		ih = g->shape.h;
+	}
+	*surface = bb_gui_window_surface(handle);
+	if (*surface) { // The position is on the desktop, the window of the computer starts at the window gadget.
+		int32_t wx = 0;
+		int32_t wy = 0;
+		blitzllvm::runtime::gui::absolute_client(blitzllvm::runtime::gui::window_of(handle), &wx, &wy);
+		ix -= wx;
+		iy -= wy;
+	}
+	*x = ix;
+	*y = iy;
+	*w = iw;
+	*h = ih;
+	return 1;
+}
+
+void bb_activate_gadget(int32_t handle) {
+	blitzllvm::runtime::gui::need_gadget(handle, "ActivateGadget");
+	blitzllvm::runtime::gui::ui.focus = handle;
+	blitzllvm::runtime::gui::dirty();
 }

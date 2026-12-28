@@ -310,77 +310,75 @@ namespace blitzllvm::runtime::gfx {
 	}
 } // namespace blitzllvm::runtime::gfx
 
-extern "C" {
-	// True if the mouse (or any mouse, for -1) did something since this was asked last.
-	int32_t bb_mouse_changed(int32_t device_index) {
-		get(mice, true, 0);
-		if (device_index < 0) {
-			bool changed = mouse_use.any;
-			mouse_use.any = false;
-			return changed ? 1 : 0;
-		}
-		device* entry = get(mice, true, device_index);
-		if (!entry) {
-			return 0;
-		}
-		bool changed = entry->input.changed;
-		entry->input.changed = false;
+// True if the mouse (or any mouse, for -1) did something since this was asked last.
+int32_t bb_mouse_changed(int32_t device_index) {
+	get(mice, true, 0);
+	if (device_index < 0) {
+		bool changed = mouse_use.any;
+		mouse_use.any = false;
 		return changed ? 1 : 0;
 	}
+	device* entry = get(mice, true, device_index);
+	if (!entry) {
+		return 0;
+	}
+	bool changed = entry->input.changed;
+	entry->input.changed = false;
+	return changed ? 1 : 0;
+}
 
-	int32_t bb_keyboard_changed(int32_t device_index) {
-		get(keyboards, false, 0);
-		if (device_index < 0) {
-			bool changed = keyboard_use.any;
-			keyboard_use.any = false;
-			return changed ? 1 : 0;
-		}
-		device* entry = get(keyboards, false, device_index);
-		if (!entry) {
-			return 0;
-		}
-		bool changed = entry->input.changed;
-		entry->input.changed = false;
+int32_t bb_keyboard_changed(int32_t device_index) {
+	get(keyboards, false, 0);
+	if (device_index < 0) {
+		bool changed = keyboard_use.any;
+		keyboard_use.any = false;
 		return changed ? 1 : 0;
 	}
-
-	// The device that did something last, or -1 if none did or the system doesn't say which it was.
-	int32_t bb_last_mouse_device(void) {
-		get(mice, true, 0);
-		return mouse_use.last;
+	device* entry = get(keyboards, false, device_index);
+	if (!entry) {
+		return 0;
 	}
+	bool changed = entry->input.changed;
+	entry->input.changed = false;
+	return changed ? 1 : 0;
+}
 
-	int32_t bb_last_keyboard_device(void) {
-		get(keyboards, false, 0);
-		return keyboard_use.last;
-	}
+// The device that did something last, or -1 if none did or the system doesn't say which it was.
+int32_t bb_last_mouse_device(void) {
+	get(mice, true, 0);
+	return mouse_use.last;
+}
 
-	// How many mice there are, including the ones that were removed again. At least 1.
-	int32_t bb_mouse_device_count(void) {
-		get(mice, true, 0);
-		return static_cast<int32_t>(mice.count);
-	}
+int32_t bb_last_keyboard_device(void) {
+	get(keyboards, false, 0);
+	return keyboard_use.last;
+}
 
-	int32_t bb_keyboard_device_count(void) {
-		get(keyboards, false, 0);
-		return static_cast<int32_t>(keyboards.count);
-	}
+// How many mice there are, including the ones that were removed again. At least 1.
+int32_t bb_mouse_device_count(void) {
+	get(mice, true, 0);
+	return static_cast<int32_t>(mice.count);
+}
 
-	const char* bb_mouse_device_name(int32_t device_index) {
-		return name_copy(get(mice, true, device_index));
-	}
+int32_t bb_keyboard_device_count(void) {
+	get(keyboards, false, 0);
+	return static_cast<int32_t>(keyboards.count);
+}
 
-	const char* bb_keyboard_device_name(int32_t device_index) {
-		return name_copy(get(keyboards, false, device_index));
-	}
+const char* bb_mouse_device_name(int32_t device_index) {
+	return name_copy(get(mice, true, device_index));
+}
 
-	int32_t bb_mouse_device_connected(int32_t device_index) {
-		device* entry = get(mice, true, device_index);
-		return (entry && entry->connected) ? 1 : 0;
-	}
+const char* bb_keyboard_device_name(int32_t device_index) {
+	return name_copy(get(keyboards, false, device_index));
+}
 
-	int32_t bb_keyboard_device_connected(int32_t device_index) {
-		device* entry = get(keyboards, false, device_index);
-		return (entry && entry->connected) ? 1 : 0;
-	}
+int32_t bb_mouse_device_connected(int32_t device_index) {
+	device* entry = get(mice, true, device_index);
+	return (entry && entry->connected) ? 1 : 0;
+}
+
+int32_t bb_keyboard_device_connected(int32_t device_index) {
+	device* entry = get(keyboards, false, device_index);
+	return (entry && entry->connected) ? 1 : 0;
 }

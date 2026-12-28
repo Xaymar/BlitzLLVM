@@ -128,92 +128,89 @@ namespace blitzllvm::runtime::collision {
 
 using namespace blitzllvm::runtime::collision;
 
-extern "C" {
-
-	BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer)) {
-		if ((mode < 0) || (mode > 3)) {
-			fail("EntityPickMode: the mode has to be between 0 and 3.");
-		}
-		if ((e->pick_mode != 0) != (mode != 0)) {
-			pick_count_add(handle, mode ? 1 : -1);
-		}
-		e->pick_mode = static_cast<uint8_t>(mode);
-		e->pick_ignored = obscurer == 0;
-		entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
+BB_ENTITY_COMMAND(void, bb_entity_pick_mode, "EntityPickMode", (int32_t mode, int32_t obscurer), (mode, obscurer)) {
+	if ((mode < 0) || (mode > 3)) {
+		fail("EntityPickMode: the mode has to be between 0 and 3.");
 	}
-
-	// Collisions between type, and what it can hit. Method: 1 = sphere, 2 = polygons, 3 = box.
-
-	int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius) {
-		return set_pick(find_pick({x, y, z}, {dx, dy, dz}, radius, 0, 0, false));
+	if ((e->pick_mode != 0) != (mode != 0)) {
+		pick_count_add(handle, mode ? 1 : -1);
 	}
+	e->pick_mode = static_cast<uint8_t>(mode);
+	e->pick_ignored = obscurer == 0;
+	entity_moved(handle); // The grid and the bodies of the physics library have to look at it again.
+}
 
-	// Looks along the Z axis of the entity, as far as the range.
-	BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range)) {
-		float32_matrix4x4_t m = world_matrix(handle);
-		float32_vector3_t forward = {m[8], m[9], m[10]}; // Not made one long, so a scaled entity looks further.
-		return set_pick(find_pick({m[12], m[13], m[14]}, forward * range, 0, handle, 0, false));
-	}
+// Collisions between type, and what it can hit. Method: 1 = sphere, 2 = polygons, 3 = box.
 
-	extern "C" bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range) {
-		blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityPick");
-		return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
-	}
+int32_t bb_line_pick(float x, float y, float z, float dx, float dy, float dz, float radius) {
+	return set_pick(find_pick({x, y, z}, {dx, dy, dz}, radius, 0, 0, false));
+}
 
-	// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
-	BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
-		const int32_t source = handle;
-		const int32_t destination = other_handle;
-		float32_matrix4x4_t a = world_matrix(source);
-		float32_matrix4x4_t b = world_matrix(destination);
-		float32_vector3_t from = {a[12], a[13], a[14]};
-		float32_vector3_t to = {b[12], b[13], b[14]};
-		pick p = find_pick(from, to - from, 0, source, destination, true);
-		return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
-	}
+// Looks along the Z axis of the entity, as far as the range.
+BB_ENTITY_COMMAND_NUMBER(int32_t, bb_entity_pick, "EntityPick", (float range), (range)) {
+	float32_matrix4x4_t m = world_matrix(handle);
+	float32_vector3_t forward = {m[8], m[9], m[10]}; // Not made one long, so a scaled entity looks further.
+	return set_pick(find_pick({m[12], m[13], m[14]}, forward * range, 0, handle, 0, false));
+}
 
-	int32_t bb_picked_entity(void) {
-		return last_pick.entity;
-	}
+bb_handle_header* bb_entity_pick_p(bb_handle_header* typed, float range) {
+	blitzllvm::runtime::entity* e = blitzllvm::runtime::scene::need_p(typed, "EntityPick");
+	return bb_entity_handle(bb_entity_pick_of(e, e->self, range));
+}
 
-	float bb_picked_x(void) {
-		return last_pick.point.x;
-	}
+// Is there a clear line between the two? Everything that can be picked and is not see-through is in the way.
+BB_ENTITY_COMMAND_PAIR(int32_t, bb_entity_visible, "EntityVisible", (), ()) {
+	const int32_t source = handle;
+	const int32_t destination = other_handle;
+	float32_matrix4x4_t a = world_matrix(source);
+	float32_matrix4x4_t b = world_matrix(destination);
+	float32_vector3_t from = {a[12], a[13], a[14]};
+	float32_vector3_t to = {b[12], b[13], b[14]};
+	pick p = find_pick(from, to - from, 0, source, destination, true);
+	return ((p.entity == 0) || (p.time > 1)) ? 1 : 0;
+}
 
-	float bb_picked_y(void) {
-		return last_pick.point.y;
-	}
+int32_t bb_picked_entity(void) {
+	return last_pick.entity;
+}
 
-	float bb_picked_z(void) {
-		return last_pick.point.z;
-	}
+float bb_picked_x(void) {
+	return last_pick.point.x;
+}
 
-	float bb_picked_nx(void) {
-		return last_pick.normal.x;
-	}
+float bb_picked_y(void) {
+	return last_pick.point.y;
+}
 
-	float bb_picked_ny(void) {
-		return last_pick.normal.y;
-	}
+float bb_picked_z(void) {
+	return last_pick.point.z;
+}
 
-	float bb_picked_nz(void) {
-		return last_pick.normal.z;
-	}
+float bb_picked_nx(void) {
+	return last_pick.normal.x;
+}
 
-	float bb_picked_time(void) {
-		return last_pick.time;
-	}
+float bb_picked_ny(void) {
+	return last_pick.normal.y;
+}
 
-	// The same handle that GetSurface gives for the entity that was picked; 0 when there is none.
-	int32_t bb_picked_surface(void) {
-		entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
-		if (!e || (static_cast<uint32_t>(last_pick.surface) > e->surfaces.size)) {
-			return 0;
-		}
-		return blitzllvm::runtime::scene::surface_handle(e->surfaces[static_cast<uint32_t>(last_pick.surface) - 1]);
-	}
+float bb_picked_nz(void) {
+	return last_pick.normal.z;
+}
 
-	int32_t bb_picked_triangle(void) {
-		return last_pick.triangle;
+float bb_picked_time(void) {
+	return last_pick.time;
+}
+
+// The same handle that GetSurface gives for the entity that was picked; 0 when there is none.
+int32_t bb_picked_surface(void) {
+	entity* e = (last_pick.surface > 0) ? get_entity(last_pick.surface_entity) : nullptr;
+	if (!e || (static_cast<uint32_t>(last_pick.surface) > e->surfaces.size)) {
+		return 0;
 	}
+	return blitzllvm::runtime::scene::surface_handle(e->surfaces[static_cast<uint32_t>(last_pick.surface) - 1]);
+}
+
+int32_t bb_picked_triangle(void) {
+	return last_pick.triangle;
 }

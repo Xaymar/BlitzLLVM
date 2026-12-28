@@ -88,253 +88,250 @@ namespace blitzllvm::runtime::movie {
 
 using namespace blitzllvm::runtime::movie;
 
-extern "C" {
+// The movie is opened, which needs the libraries of FFmpeg and a file that has a picture they can decode. 0 if either is not there.
+int32_t bb_open_movie(const char* file) {
+	if (!file || !load_ffmpeg()) {
+		return 0;
+	}
+	bb_on_exit(release_all);
+	size_t slot = 1;
+	while ((slot < movies.size()) && movies[slot].used) {
+		slot++;
+	}
+	if (slot == movies.size()) {
+		movies.emplace_back();
+	}
+	movie& clip = movies[slot];
+	clip = movie();
+	clip.used = true;
 
-	// The movie is opened, which needs the libraries of FFmpeg and a file that has a picture they can decode. 0 if either is not there.
-	int32_t bb_open_movie(const char* file) {
-		if (!file || !load_ffmpeg()) {
-			return 0;
+	bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
+	for (uint32_t i = 0; opened && (i < clip.format->nb_streams); i++) {
+		AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
+		if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+			clip.video_index = static_cast<int32_t>(i);
+		} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
+			clip.audio_index = static_cast<int32_t>(i);
 		}
-		bb_on_exit(release_all);
-		size_t slot = 1;
-		while ((slot < movies.size()) && movies[slot].used) {
-			slot++;
-		}
-		if (slot == movies.size()) {
-			movies.emplace_back();
-		}
-		movie& clip = movies[slot];
-		clip = movie();
-		clip.used = true;
+	}
+	if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
+		clip.release();
+		return 0;
+	}
+	AVStream* stream = clip.format->streams[clip.video_index];
+	clip.width = clip.video->width;
+	clip.height = clip.video->height;
+	clip.video_base = static_cast<double>(stream->time_base.num) / static_cast<double>(stream->time_base.den);
+	clip.origin = (clip.format->start_time != AV_NOPTS_VALUE) ? static_cast<double>(clip.format->start_time) / static_cast<double>(AV_TIME_BASE) : 0.0;
+	if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
+		clip.frame_time = static_cast<double>(stream->avg_frame_rate.den) / static_cast<double>(stream->avg_frame_rate.num);
+	}
+	if ((clip.width <= 0) || (clip.height <= 0)) {
+		clip.release();
+		return 0;
+	}
+	clip.packet = ff.av_packet_alloc();
+	clip.frame = ff.av_frame_alloc();
 
-		bool opened = (ff.avformat_open_input(&clip.format, bb_utf8_path(file), nullptr, nullptr) >= 0) && (ff.avformat_find_stream_info(clip.format, nullptr) >= 0);
-		for (uint32_t i = 0; opened && (i < clip.format->nb_streams); i++) {
-			AVCodecParameters* parameters = clip.format->streams[i]->codecpar;
-			if ((parameters->codec_type == AVMEDIA_TYPE_VIDEO) && (clip.video_index < 0) && !(clip.format->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
-				clip.video_index = static_cast<int32_t>(i);
-			} else if ((parameters->codec_type == AVMEDIA_TYPE_AUDIO) && (clip.audio_index < 0)) {
-				clip.audio_index = static_cast<int32_t>(i);
-			}
+	// The sound is optional: without a device or a decoder the movie plays without it.
+	bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && clip.open_opus(clip.format->streams[clip.audio_index]->codecpar);
+	if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
+		clip.audio_base = static_cast<double>(clip.format->streams[clip.audio_index]->time_base.num) / static_cast<double>(clip.format->streams[clip.audio_index]->time_base.den);
+		clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
+		if (clip.stream) {
+			// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
+			SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(clip.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
 		}
-		if (!opened || (clip.video_index < 0) || !open_decoder(clip.format, clip.video_index, clip.video)) {
-			clip.release();
-			return 0;
+		clip.channel = bb_movie_channel_open(clip.stream);
+		if (!clip.channel && clip.stream) {
+			SDL_DestroyAudioStream(clip.stream); // No sound device: the movie plays without its sound.
+			clip.stream = nullptr;
 		}
-		AVStream* stream = clip.format->streams[clip.video_index];
-		clip.width = clip.video->width;
-		clip.height = clip.video->height;
-		clip.video_base = static_cast<double>(stream->time_base.num) / static_cast<double>(stream->time_base.den);
-		clip.origin = (clip.format->start_time != AV_NOPTS_VALUE) ? static_cast<double>(clip.format->start_time) / static_cast<double>(AV_TIME_BASE) : 0.0;
-		if ((stream->avg_frame_rate.num > 0) && (stream->avg_frame_rate.den > 0)) {
-			clip.frame_time = static_cast<double>(stream->avg_frame_rate.den) / static_cast<double>(stream->avg_frame_rate.num);
-		}
-		if ((clip.width <= 0) || (clip.height <= 0)) {
-			clip.release();
-			return 0;
-		}
-		clip.packet = ff.av_packet_alloc();
-		clip.frame = ff.av_frame_alloc();
+	}
 
-		// The sound is optional: without a device or a decoder the movie plays without it.
-		bool opus_sound = (clip.audio_index >= 0) && (clip.format->streams[clip.audio_index]->codecpar->codec_id == AV_CODEC_ID_OPUS) && clip.open_opus(clip.format->streams[clip.audio_index]->codecpar);
-		if ((clip.audio_index >= 0) && (opus_sound || open_decoder(clip.format, clip.audio_index, clip.audio))) {
-			clip.audio_base = static_cast<double>(clip.format->streams[clip.audio_index]->time_base.num) / static_cast<double>(clip.format->streams[clip.audio_index]->time_base.den);
-			clip.stream = SDL_CreateAudioStream(&clip.input, &clip.input);
-			if (clip.stream) {
-				// The movie frees it, also after the sound system went down at the end of the program, which would free it first otherwise.
-				SDL_SetBooleanProperty(SDL_GetAudioStreamProperties(clip.stream), SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false);
-			}
-			clip.channel = bb_movie_channel_open(clip.stream);
-			if (!clip.channel && clip.stream) {
-				SDL_DestroyAudioStream(clip.stream); // No sound device: the movie plays without its sound.
-				clip.stream = nullptr;
-			}
-		}
+	clip.current.assign(static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4, 0);
+	{
+		offscreen_hold hold;
+		clip.image = bb_create_image(clip.width, clip.height, 1);
+	}
+	return static_cast<int32_t>(slot);
+}
 
-		clip.current.assign(static_cast<size_t>(clip.width) * static_cast<size_t>(clip.height) * 4, 0);
+void bb_close_movie(int32_t handle) {
+	if (handle == 0) {
+		bb_handle_zero("CloseMovie", "movie");
+		return;
+	}
+	if (movie* clip = movie_of(handle)) {
+		clip->release();
+	} else {
+		bb_handle_missing("CloseMovie", "movie", handle);
+	}
+}
+
+// Graphics and EndGraphics close every movie, as the original did.
+void bb_close_movies(void) {
+	release_all();
+}
+
+// Gives 1 while the movie is still playing and 0 once it has ended or was stopped, like MoviePlaying.
+int32_t bb_draw_movie(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
+	movie* clip = need_movie(handle, "DrawMovie");
+	if (!clip) {
+		return 0;
+	}
+	clip->update();
+	if (clip->changed) {
+		blitzllvm::runtime::gfx::replace_pixels(clip->image, clip->current.data());
+		clip->changed = false;
+	}
+	blitzllvm::runtime::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
+	return (clip->finished || clip->stopped) ? 0 : 1;
+}
+
+int32_t bb_movie_width(int32_t handle) {
+	movie* clip = need_movie(handle, "MovieWidth");
+	return clip ? clip->width : 0;
+}
+
+int32_t bb_movie_height(int32_t handle) {
+	movie* clip = need_movie(handle, "MovieHeight");
+	return clip ? clip->height : 0;
+}
+
+int32_t bb_movie_playing(int32_t handle) {
+	movie* clip = need_movie(handle, "MoviePlaying");
+	if (!clip) {
+		return 0;
+	}
+	clip->update();
+	return (clip->finished || clip->stopped) ? 0 : 1;
+}
+
+// How long the movie is in seconds. The file says how long it is, which some formats estimate from their bit rate. Once the end has
+// been decoded the time of the last picture is known, and the longer of the two is used.
+float bb_movie_length(int32_t handle) {
+	movie* clip = need_movie(handle, "MovieLength");
+	if (!clip) {
+		return 0.0f;
+	}
+	double length = (clip->format->duration > 0) ? static_cast<double>(clip->format->duration) / static_cast<double>(AV_TIME_BASE) : 0.0;
+	if (clip->ended_input && (clip->end_time > length)) {
+		length = clip->end_time;
+	}
+	return static_cast<float>(length);
+}
+
+// Where the movie is in seconds, which is the clock that the pictures and the sound follow.
+float bb_movie_position(int32_t handle) {
+	movie* clip = need_movie(handle, "MoviePosition");
+	if (!clip) {
+		return 0.0f;
+	}
+	clip->update();
+	double position = clip->clock();
+	if (clip->finished && (position > clip->end_time)) {
+		position = clip->end_time;
+	}
+	return static_cast<float>(position);
+}
+
+void bb_seek_movie(int32_t handle, float seconds) {
+	if (movie* clip = need_movie(handle, "SeekMovie")) {
+		clip->seek(static_cast<double>(seconds));
+		clip->started = true;
+		if (!clip->paused) {
+			clip->start_clock();
+		}
+		clip->update();
+	}
+}
+
+// The picture of the movie as a texture of its size, which shows the movie while the program draws it, renders the world or waits.
+// The movie owns the texture: it is freed with the movie.
+int32_t bb_get_movie_texture(int32_t handle) {
+	movie* clip = need_movie(handle, "GetMovieTexture");
+	if (!clip) {
+		return 0;
+	}
+	if (!clip->texture) {
 		{
 			offscreen_hold hold;
-			clip.image = bb_create_image(clip.width, clip.height, 1);
+			clip->texture = bb_create_texture(clip->width, clip->height, 1, 1, 0);
 		}
-		return static_cast<int32_t>(slot);
+		clip->texture_changed = true;
 	}
-
-	void bb_close_movie(int32_t handle) {
-		if (handle == 0) {
-			bb_handle_zero("CloseMovie", "movie");
-			return;
-		}
-		if (movie* clip = movie_of(handle)) {
-			clip->release();
-		} else {
-			bb_handle_missing("CloseMovie", "movie", handle);
-		}
-	}
-
-	// Graphics and EndGraphics close every movie, as the original did.
-	void bb_close_movies(void) {
-		release_all();
-	}
-
-	// Gives 1 while the movie is still playing and 0 once it has ended or was stopped, like MoviePlaying.
-	int32_t bb_draw_movie(int32_t handle, int32_t x, int32_t y, int32_t w, int32_t h) {
-		movie* clip = need_movie(handle, "DrawMovie");
-		if (!clip) {
-			return 0;
-		}
-		clip->update();
-		if (clip->changed) {
-			blitzllvm::runtime::gfx::replace_pixels(clip->image, clip->current.data());
-			clip->changed = false;
-		}
-		blitzllvm::runtime::gfx::draw_stretched(clip->image, x, y, w > 0 ? w : clip->width, h > 0 ? h : clip->height);
-		return (clip->finished || clip->stopped) ? 0 : 1;
-	}
-
-	int32_t bb_movie_width(int32_t handle) {
-		movie* clip = need_movie(handle, "MovieWidth");
-		return clip ? clip->width : 0;
-	}
-
-	int32_t bb_movie_height(int32_t handle) {
-		movie* clip = need_movie(handle, "MovieHeight");
-		return clip ? clip->height : 0;
-	}
-
-	int32_t bb_movie_playing(int32_t handle) {
-		movie* clip = need_movie(handle, "MoviePlaying");
-		if (!clip) {
-			return 0;
-		}
-		clip->update();
-		return (clip->finished || clip->stopped) ? 0 : 1;
-	}
-
-	// How long the movie is in seconds. The file says how long it is, which some formats estimate from their bit rate. Once the end has
-	// been decoded the time of the last picture is known, and the longer of the two is used.
-	float bb_movie_length(int32_t handle) {
-		movie* clip = need_movie(handle, "MovieLength");
-		if (!clip) {
-			return 0.0f;
-		}
-		double length = (clip->format->duration > 0) ? static_cast<double>(clip->format->duration) / static_cast<double>(AV_TIME_BASE) : 0.0;
-		if (clip->ended_input && (clip->end_time > length)) {
-			length = clip->end_time;
-		}
-		return static_cast<float>(length);
-	}
-
-	// Where the movie is in seconds, which is the clock that the pictures and the sound follow.
-	float bb_movie_position(int32_t handle) {
-		movie* clip = need_movie(handle, "MoviePosition");
-		if (!clip) {
-			return 0.0f;
-		}
-		clip->update();
-		double position = clip->clock();
-		if (clip->finished && (position > clip->end_time)) {
-			position = clip->end_time;
-		}
-		return static_cast<float>(position);
-	}
-
-	void bb_seek_movie(int32_t handle, float seconds) {
-		if (movie* clip = need_movie(handle, "SeekMovie")) {
-			clip->seek(static_cast<double>(seconds));
-			clip->started = true;
-			if (!clip->paused) {
-				clip->start_clock();
-			}
-			clip->update();
-		}
-	}
-
-	// The picture of the movie as a texture of its size, which shows the movie while the program draws it, renders the world or waits.
-	// The movie owns the texture: it is freed with the movie.
-	int32_t bb_get_movie_texture(int32_t handle) {
-		movie* clip = need_movie(handle, "GetMovieTexture");
-		if (!clip) {
-			return 0;
-		}
-		if (!clip->texture) {
-			{
-				offscreen_hold hold;
-				clip->texture = bb_create_texture(clip->width, clip->height, 1, 1, 0);
-			}
-			clip->texture_changed = true;
-		}
-		if (!clip->started) {
-			clip->started = true;
-			if (!clip->paused) {
-				clip->start_clock();
-			}
-		}
-		clip->update();
-		return clip->texture;
-	}
-
-	void bb_movie_volume(int32_t handle, float volume) {
-		if (movie* clip = need_movie(handle, "MovieVolume")) {
-			clip->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
-			bb_movie_channel_volume(clip->channel, clip->volume); // The same as ChannelVolume on MovieChannel.
-		}
-	}
-
-	void bb_loop_movie(int32_t handle, int32_t loop) {
-		if (movie* clip = need_movie(handle, "LoopMovie")) {
-			clip->loop = (loop != 0);
-		}
-	}
-
-	void bb_stop_movie(int32_t handle) {
-		if (movie* clip = need_movie(handle, "StopMovie")) {
-			clip->seek(0.0);
-			clip->started = true;
-			clip->paused = true;
-			clip->stopped = true;
-			clip->stop_clock();
-			clip->update();
-		}
-	}
-
-	void bb_play_movie(int32_t handle) {
-		if (movie* clip = need_movie(handle, "PlayMovie")) {
-			if (clip->finished) {
-				clip->seek(0.0);
-			}
-			clip->paused = false;
-			clip->stopped = false;
-			clip->started = true;
+	if (!clip->started) {
+		clip->started = true;
+		if (!clip->paused) {
 			clip->start_clock();
 		}
 	}
+	clip->update();
+	return clip->texture;
+}
 
-	void bb_pause_movie(int32_t handle) {
-		if (movie* clip = need_movie(handle, "PauseMovie")) {
-			clip->paused = true;
-			clip->stop_clock();
+void bb_movie_volume(int32_t handle, float volume) {
+	if (movie* clip = need_movie(handle, "MovieVolume")) {
+		clip->volume = (volume < 0.0f) ? 0.0f : (volume > 1.0f ? 1.0f : volume);
+		bb_movie_channel_volume(clip->channel, clip->volume); // The same as ChannelVolume on MovieChannel.
+	}
+}
+
+void bb_loop_movie(int32_t handle, int32_t loop) {
+	if (movie* clip = need_movie(handle, "LoopMovie")) {
+		clip->loop = (loop != 0);
+	}
+}
+
+void bb_stop_movie(int32_t handle) {
+	if (movie* clip = need_movie(handle, "StopMovie")) {
+		clip->seek(0.0);
+		clip->started = true;
+		clip->paused = true;
+		clip->stopped = true;
+		clip->stop_clock();
+		clip->update();
+	}
+}
+
+void bb_play_movie(int32_t handle) {
+	if (movie* clip = need_movie(handle, "PlayMovie")) {
+		if (clip->finished) {
+			clip->seek(0.0);
 		}
+		clip->paused = false;
+		clip->stopped = false;
+		clip->started = true;
+		clip->start_clock();
 	}
+}
 
-	// The channel that the sound of the movie plays on, for ChannelVolume, ChannelPan, ChannelBus and the 3D sound commands. 0 without sound.
-	int32_t bb_movie_channel_of(int32_t handle) {
-		movie* clip = need_movie(handle, "MovieChannel");
-		return clip ? clip->channel : 0;
+void bb_pause_movie(int32_t handle) {
+	if (movie* clip = need_movie(handle, "PauseMovie")) {
+		clip->paused = true;
+		clip->stop_clock();
 	}
+}
 
-	// The sound of the movie comes from an entity, or from the speakers again with 0.
-	void bb_emit_movie(int32_t handle, int32_t entity) {
-		if (movie* clip = need_movie(handle, "EmitMovie")) {
-			bb_movie_channel_emit(clip->channel, entity);
-		}
+// The channel that the sound of the movie plays on, for ChannelVolume, ChannelPan, ChannelBus and the 3D sound commands. 0 without sound.
+int32_t bb_movie_channel_of(int32_t handle) {
+	movie* clip = need_movie(handle, "MovieChannel");
+	return clip ? clip->channel : 0;
+}
+
+// The sound of the movie comes from an entity, or from the speakers again with 0.
+void bb_emit_movie(int32_t handle, int32_t entity) {
+	if (movie* clip = need_movie(handle, "EmitMovie")) {
+		bb_movie_channel_emit(clip->channel, entity);
 	}
+}
 
-	// Keeps the sound of the movies going while the program waits.
-	void bb_movie_update(void) {
-		for (size_t i = 1; i < movies.size(); i++) {
-			if (movies[i].used && movies[i].started) {
-				movies[i].update();
-			}
+// Keeps the sound of the movies going while the program waits.
+void bb_movie_update(void) {
+	for (size_t i = 1; i < movies.size(); i++) {
+		if (movies[i].used && movies[i].started) {
+			movies[i].update();
 		}
 	}
 }
