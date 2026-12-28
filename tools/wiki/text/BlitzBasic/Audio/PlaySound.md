@@ -17,5 +17,5 @@ While Not KeyHit(1)
 Wend
 ```
 @param sound  A handle from [LoadSound](LoadSound).
-@returns The channel handle, or 0 if the sound could not be played (for example without a sound device).
+@returns The channel handle, or 0 if the sound could not be played (for example without a sound device). Check for 0 before you give it to a channel command, which stops on it.
 @gap The 0 of a sound that failed to load, or a sound that does not exist, stops the program, see [Debug handle checks](Debug-Handle-Checks).

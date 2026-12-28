@@ -51,11 +51,17 @@ If channel Then start = Not ChannelPlaying(channel)
 If start Then channel = PlaySound(music)
 ```
 
+`PlaySound` also gives 0 when there is no sound device, so a game has to check its channels to run on a computer without one:
+
+```blitzbasic
+channel = PlaySound(shot)
+If channel Then ChannelVolume channel, 0.5
+```
+
 0 is fine where it means something:
 
 * It empties a slot or puts the default back: `EntityTexture`, `BrushTexture` and `SetShaderTexture` with the texture 0, `EntityParent` with the parent 0, `SetEntityShader` with the shader 0, `SetFont` with the font 0, `SetCameraBuffer` with the buffer 0.
 * It stands for something: the current buffer in `ReadPixel` and `LockBuffer`, the world in `TFormPoint`, the master bus in `ChannelBus`, no parent in the `Create` and `Load` commands.
-* The channel commands take the channel 0 when there is no sound device, as `PlaySound` gives nothing else there.
 
 With `--compatibility` the commands that ignore 0 in the original do so as well: the `Free` and `Close` commands it has, and its sound and channel commands.
 

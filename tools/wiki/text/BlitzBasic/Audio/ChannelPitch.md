@@ -18,4 +18,4 @@ StopChannel ch
 @param channel A channel handle from [PlaySound](PlaySound).
 @param pitch   The new playback frequency, for example 8000 to 44100. Values of 0 or less are ignored.
 @gap Changing the pitch also changes the speed, because the sound is resampled. There is no way to keep the speed.
-@gap The channel 0 stops the program, except without a sound device, where every channel is 0. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
+@gap The channel 0, which [PlaySound](PlaySound) gives when there is no sound device, stops the program: check for it. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).

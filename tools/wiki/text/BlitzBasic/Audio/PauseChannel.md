@@ -17,4 +17,4 @@ Delay 500
 StopChannel ch
 ```
 @param channel  A channel handle from [PlaySound](PlaySound) or [PlayMusic](PlayMusic).
-@gap The channel 0 stops the program, except without a sound device, where every channel is 0. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
+@gap The channel 0, which [PlaySound](PlaySound) gives when there is no sound device, stops the program: check for it. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
