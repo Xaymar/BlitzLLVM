@@ -192,6 +192,7 @@ extern "C" {
 		if (surface().window) {
 			blitzllvm::runtime::wnd::destroy_window(surface().window);
 		}
+		gamma_window_changed();
 		hdr_window_changed();
 		bb_free(g.ops);
 		forget_recorded();

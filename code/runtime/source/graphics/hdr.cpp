@@ -448,8 +448,13 @@ namespace blitzllvm::runtime::gfx {
 		rename(temporary.data(), test_path());
 	}
 
+	void hdr_picture_gone() {
+		set_view = 0;
+	}
+
 	void hdr_window_changed() {
 		meta_dirty = true;
+		hdr_picture_gone(); // It can read the front buffer itself (hdr_reads_directly).
 	}
 
 	void destroy_hdr() {
