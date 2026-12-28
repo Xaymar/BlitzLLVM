@@ -22,8 +22,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "codecs/save.hpp"
-#include "core/memory.hpp"
 
 namespace blitzllvm::runtime::gfx {
 

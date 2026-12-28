@@ -15,11 +15,11 @@
 // worker threads. Whatever needs the picture waits for it, see texture_of and image_of.
 
 #include <array>
-#include "core/affinity.hpp"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/affinity.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/mpmc_queue.hpp"
+#include "blitzllvm/runtime/core/wait_address.hpp"
 #include "core/handle_check.hpp"
-#include "core/mpmc_queue.hpp"
-#include "core/wait_address.hpp"
 #include "graphics/internal.hpp"
 
 namespace blitzllvm::runtime::gfx {

@@ -20,6 +20,8 @@
 #include <string.h>
 #include <type_traits>
 #include <vector>
+#include "blitzllvm/runtime/core/half.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_matrix3x3.hpp"
 #include "blitzllvm/types/float32_matrix4x4.hpp"
 #include "blitzllvm/types/float32_quaternion.hpp"
@@ -29,9 +31,7 @@
 #include "blitzllvm/types/float64_vector3.hpp"
 #include "blitzllvm/types/float64_vector4.hpp"
 #include "blitzllvm/types/int32_rect.hpp"
-#include "core/half.hpp"
 #include "core/handles.hpp"
-#include "core/memory.hpp"
 #include "scene/turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 	#include <xmmintrin.h>

@@ -19,10 +19,10 @@
 #include <unordered_map>
 #include <vector>
 #include "blitzllvm.h"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.hpp"

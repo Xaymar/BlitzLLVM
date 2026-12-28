@@ -21,8 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "system/names.hpp"
 #if defined(_WIN32)
 	#include <windows.h>

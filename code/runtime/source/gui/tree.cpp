@@ -7,9 +7,9 @@
 
 #include <array>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/handle_check.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

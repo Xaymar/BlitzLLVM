@@ -11,8 +11,8 @@
 
 #include <array>
 #include <string.h>
-#include "core/cpu.hpp"
-#include "kernels/functions.hpp"
+#include "blitzllvm/runtime/core/cpu.hpp"
+#include "blitzllvm/runtime/kernels/functions.hpp"
 
 #if defined(__x86_64__) || defined(_M_X64)
 	#define BB_KERNEL_X86 1

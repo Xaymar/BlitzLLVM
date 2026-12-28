@@ -23,7 +23,7 @@
 // Meshes are stored in the world, so each is moved back by where its tag puts it at the first frame, and then the tag moves it.
 
 #include <array>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "models/internal.hpp"
 
 using namespace blitzllvm::runtime;

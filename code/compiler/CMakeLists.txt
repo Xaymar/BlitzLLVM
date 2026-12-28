@@ -26,10 +26,10 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE BLITZLLVM_VERSION="${BlitzLLV
 # The hot parts of the runtime also come as source, which blitzcc compiles together with the program so that they can be inlined into it.
 set(_RT "${PROJECT_SOURCE_DIR}/../../code/runtime/source")
 set(BLITZRT_INLINE_FILES "${_RT}/core/runtime.cpp" "${_RT}/core/objects.cpp" "${_RT}/core/strings.cpp" "${_RT}/core/runtime_system.cpp" "${_RT}/core/banks.cpp"
-	"${_RT}/core/internal.hpp" "${_RT}/core/handle_check.hpp" "${_RT}/core/handles.hpp" "${_RT}/files/internal.hpp" "${_RT}/files/streams.hpp" "${_RT}/core/memory.hpp" "${_RT}/core/environment.hpp" "${_RT}/core/compatibility.hpp" "${_RT}/core/affinity.hpp"
-	"${_RT}/text/cp1252.hpp" "${_RT}/system/names.hpp" "${_RT}/kernels/functions.hpp" "${_RT}/../include/blitzllvm.h")
+	"${_RT}/core/internal.hpp" "${_RT}/core/handle_check.hpp" "${_RT}/core/handles.hpp" "${_RT}/files/internal.hpp" "${_RT}/files/streams.hpp" "${_RT}/../include/blitzllvm/runtime/core/memory.hpp" "${_RT}/../include/blitzllvm/runtime/core/environment.hpp" "${_RT}/core/compatibility.hpp" "${_RT}/../include/blitzllvm/runtime/core/affinity.hpp"
+	"${_RT}/text/cp1252.hpp" "${_RT}/system/names.hpp" "${_RT}/../include/blitzllvm/runtime/kernels/functions.hpp" "${_RT}/../include/blitzllvm.h")
 # They include only C headers, so that compiling them with a program needs no headers of the C++ library. They keep their folders under runtime/inline, as they include each other by their path from code/runtime/source (files/streams.hpp).
-# The public header of the runtime (code/runtime/include/blitzllvm.h) goes to the top of runtime/inline, where blitzcc points -I.
+# The public header of the runtime (code/runtime/include/blitzllvm.h) and its public building blocks (code/runtime/include/blitzllvm/runtime/...) go to the top of runtime/inline, where blitzcc points -I.
 # sources.txt next to them names the sources that blitzcc compiles, so that a file left behind by an older layout (an install over
 # an older one, or a build folder of before the move) is not compiled too.
 set(_INLINE_SOURCES "")

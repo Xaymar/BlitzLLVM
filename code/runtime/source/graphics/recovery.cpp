@@ -31,9 +31,9 @@
 #include <array>
 #include <chrono>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "codecs/save.hpp"
-#include "core/environment.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

@@ -14,7 +14,7 @@
 // Banks: blocks of memory that programs read and write like files.
 
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
 #include "text/cp1252.hpp"

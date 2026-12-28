@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 #if defined(_WIN32)
 	#include <direct.h>

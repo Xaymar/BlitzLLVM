@@ -13,7 +13,7 @@
 
 // See core/memory.hpp for the design.
 
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include <array>
 #include <atomic>
 #include <new>
@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "blitzllvm.h"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 
 #if defined(_MSC_VER) && !defined(__clang__)
 	#include <intrin.h>
@@ -48,7 +48,7 @@ extern "C" {
 
 #if !defined(BB_INTERPOSE_MALLOC) && !defined(BB_ALLOC_NO_SDL)
 	#include <SDL3/SDL_stdinc.h>
-	#include "core/environment.hpp"
+	#include "blitzllvm/runtime/core/environment.hpp"
 #endif
 
 #if defined(BB_INTERPOSE_MALLOC)

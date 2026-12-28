@@ -27,8 +27,8 @@ uint32_t bb_unicode_lower(uint32_t codepoint) {
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 
 extern "C" {
 

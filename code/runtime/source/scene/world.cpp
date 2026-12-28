@@ -14,8 +14,8 @@
 // The tree that entities are in, what kind of entity something is, and the world as a whole.
 
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "scene/internal.hpp"
 
 using namespace blitzllvm::runtime;

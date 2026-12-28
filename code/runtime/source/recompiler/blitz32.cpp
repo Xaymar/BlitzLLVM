@@ -17,8 +17,8 @@ extern "C" __declspec(dllimport) void* __stdcall VirtualAlloc(void*, size_t, uin
 	#include <sys/mman.h>
 #endif
 
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "recompiler/blitz32.hpp"
 
 extern "C" {

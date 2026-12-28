@@ -15,7 +15,7 @@
 
 #include <array>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "scene/internal.hpp"
 
 using namespace blitzllvm::runtime;

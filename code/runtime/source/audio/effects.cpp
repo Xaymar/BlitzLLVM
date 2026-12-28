@@ -38,7 +38,7 @@
 #include "audio/effects/limiter.hpp"
 #include "audio/effects/lofi.hpp"
 #include "audio/effects/reverb.hpp"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 using namespace blitzllvm::runtime::audio;
 

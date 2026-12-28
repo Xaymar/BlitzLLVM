@@ -26,12 +26,12 @@
 #include <string.h>
 #include "audio/effects.hpp"
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/float32_vector3.hpp"
 #include "core/compatibility.hpp"
-#include "core/environment.hpp"
 #include "core/handle_check.hpp"
 #include "core/mapped_file.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 
 extern "C" {

@@ -18,7 +18,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "models/internal.hpp"
 #include "ufbx.h"
 

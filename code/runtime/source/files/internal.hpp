@@ -21,7 +21,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 #if defined(_WIN32)
 	#include <direct.h>

@@ -17,7 +17,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 
 #if defined(_WIN32)
 	#include <windows.h>

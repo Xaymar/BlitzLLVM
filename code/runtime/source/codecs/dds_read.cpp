@@ -21,7 +21,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "files/path.hpp"
 #include "graphics/internal.hpp"
 #include "models/gltf.hpp"

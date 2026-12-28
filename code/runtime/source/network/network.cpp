@@ -24,7 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "blitzllvm.h"
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 #if defined(_WIN32)
 	#include <winsock2.h>
@@ -48,7 +48,7 @@ typedef int32_t bb_socket;
 	#define bb_close_socket close
 #endif
 
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "core/internal.hpp"
 #include "files/streams.hpp"
 

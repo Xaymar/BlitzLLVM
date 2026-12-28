@@ -17,9 +17,9 @@
 #include <algorithm>
 #include <array>
 #include "blitzllvm.h"
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "graphics/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

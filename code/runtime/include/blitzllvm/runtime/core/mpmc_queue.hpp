@@ -31,7 +31,7 @@
 #include <cstdint>
 #include <new>
 #include <utility>
-#include "core/wait_address.hpp"
+#include "blitzllvm/runtime/core/wait_address.hpp"
 
 #if defined(__x86_64__) || defined(__i386__)
 	#define BB_MPMC_PAUSE() __builtin_ia32_pause()

@@ -10,8 +10,8 @@
 // is wrapped at the edge of a text area is still one line.
 
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
-#include "core/memory.hpp"
 #include "gui/internal.hpp"
 
 namespace blitzllvm::runtime::gui {

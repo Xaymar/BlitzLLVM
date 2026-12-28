@@ -27,7 +27,7 @@
 #pragma once
 #include <array>
 #include <atomic>
-#include "kernels/functions.hpp"
+#include "blitzllvm/runtime/kernels/functions.hpp"
 
 #if defined(__x86_64__) || defined(_M_X64)
 	#if defined(_MSC_VER) && !defined(__clang__)

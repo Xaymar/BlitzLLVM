@@ -17,10 +17,10 @@
 #include <array>
 #include <mutex>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/internal.hpp"
 #include "core/load_pool.hpp"
 #include "core/mapped_file.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 #include "models/build.hpp"
 #include "models/internal.hpp"

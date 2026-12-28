@@ -90,7 +90,7 @@ namespace blitzllvm::runtime {
 	#include <stdio.h>
 	#include <stdlib.h>
 	#include <windows.h>
-	#include "core/environment.hpp"
+	#include "blitzllvm/runtime/core/environment.hpp"
 	#include "system/names.hpp"
 
 namespace blitzllvm::runtime {

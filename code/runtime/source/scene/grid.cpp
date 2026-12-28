@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <unordered_map>
 #include <vector>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "scene/scene.hpp"
 
 extern "C" __attribute__((noreturn, cold)) void bb_runtime_error(const char* text);

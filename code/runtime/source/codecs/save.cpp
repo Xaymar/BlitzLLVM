@@ -24,7 +24,7 @@
 #define STBIW_ZLIB_COMPRESS(data, length, out_length, level) blitzllvm::runtime::gfx::zlib_compress(data, length, out_length, level)
 // zlib_compress returns memory of bb_malloc, and stb_image_write frees it with STBIW_FREE. Where malloc and free are not replaced (everything
 // but glibc) the default free() would be handed a block that it never allocated, which corrupts the heap.
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #define STBIW_MALLOC(size) bb_malloc(size)
 #define STBIW_REALLOC(ptr, size) bb_realloc(ptr, size)
 #define STBIW_FREE(ptr) bb_free(ptr)
@@ -35,7 +35,7 @@
 #include <mutex>
 #include <set>
 #include <stb_image_write.h>
-#include "core/environment.hpp"
+#include "blitzllvm/runtime/core/environment.hpp"
 #include "core/handle_check.hpp"
 #include "core/mapped_file.hpp"
 #include "files/path.hpp"

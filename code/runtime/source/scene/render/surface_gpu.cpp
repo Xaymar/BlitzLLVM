@@ -19,8 +19,8 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "core/memory.hpp"
-#include "core/parallel.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
+#include "blitzllvm/runtime/core/parallel.hpp"
 #include "scene/render/internal.hpp"
 
 using namespace blitzllvm::runtime::gfx;

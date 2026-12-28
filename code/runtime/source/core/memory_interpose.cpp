@@ -17,7 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include "core/memory.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 
 extern "C" {
 

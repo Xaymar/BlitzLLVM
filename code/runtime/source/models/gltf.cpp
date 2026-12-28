@@ -22,8 +22,8 @@
 // corners of each triangle change places. The pictures of glTF start at the top, as those of Blitz3D do.
 
 #include "models/gltf.hpp"
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/mapped_file.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 #include "models/internal.hpp"
 #include "text/cp1252.hpp"

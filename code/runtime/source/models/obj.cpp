@@ -32,8 +32,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "blitzllvm/runtime/core/memory.hpp"
 #include "core/mapped_file.hpp"
-#include "core/memory.hpp"
 #include "files/path.hpp"
 #include "models/internal.hpp"
 
