@@ -71,7 +71,7 @@ namespace blitzllvm::runtime::gfx {
 	blitzllvm::runtime::rhi::shader create_user_shader_source(const char* name, char stage, const char* defines, const blitzllvm::runtime::shader_text::user_code& user, std::string& log);
 	void destroy_shader(blitzllvm::runtime::rhi::shader shader);
 	/** The format of the buffers that a depth of Graphics gives, or the closest one the device can draw to; actual is the depth that it stands for. */
-	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual);
+	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual, bool warn = true);
 	/** The pipeline of a pass over a whole image that replaces what is there (one triangle that covers the target, no vertices), drawing to an image of the format. */
 	blitzllvm::runtime::rhi::pipeline create_flat_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::topology topology, blitzllvm::runtime::rhi::pipeline_layout layout);
 	blitzllvm::runtime::rhi::pipeline create_fullscreen_pipeline(blitzllvm::runtime::rhi::shader vs, blitzllvm::runtime::rhi::shader fs, blitzllvm::runtime::rhi::pipeline_layout layout, blitzllvm::runtime::rhi::format format);

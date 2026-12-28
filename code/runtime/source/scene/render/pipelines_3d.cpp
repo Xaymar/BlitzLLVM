@@ -891,7 +891,8 @@ namespace blitzllvm::runtime::gfx {
 	void destroy_depth_cache() {
 		for (uint32_t i = 0; i < max_depths; i++) {
 			destroy_image(depth_cache[i]);
-			depth_sets[i] = blitzllvm::runtime::rhi::binding_group(); // The pool they came from is going.
+			blitzllvm::runtime::rhi::destroy_group(depth_sets[i]);
+			depth_sets[i] = blitzllvm::runtime::rhi::binding_group();
 		}
 	}
 

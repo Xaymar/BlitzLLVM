@@ -110,7 +110,7 @@ extern "C" {
 		}
 	}
 
-	// What a second call of Graphics takes down before it makes everything again: the window, the device and what the buffers drew. Images and textures stay, with
+	// What a second call of Graphics takes down before it makes everything again, where the device can't stay (release_window): the window, the device and what the buffers drew. Images and textures stay, with
 	// the pixels they have now as the recipe to make them again from (see graphics/recovery.cpp, which does the same for a lost device).
 	static void keep_pixels(gpu_image& image, blitzllvm::runtime::rhi::binding_group set) {
 		if (!image.image || !image.recipe) {
@@ -174,6 +174,43 @@ extern "C" {
 		blitzllvm::runtime::rhi::forget_backend_state();
 	}
 
+	// Whether the device that is there can draw a Graphics of the depth. The format of the buffers and the palette
+	// of a depth of 8 are built into the pipelines of the device, so another one of them needs another device.
+	static bool device_fits(int32_t depth) {
+		int32_t actual = 32;
+		return (pick_buffer_format(depth, actual, false) == g.buffer_format) && ((actual == 8) == (g.buffer_depth == 8));
+	}
+
+	// What a second call of Graphics takes down where the device stays: the window and what has its size. Pipelines, images, textures and the
+	// other windows are of the device, so they stay as they are.
+	static void release_window() {
+		flush(); // What was asked for is drawn first, as it can be in an image.
+		gpu_idle();
+		save_finish_all();
+		for (gpu_image& buffer : g.buffers) {
+			destroy_image(buffer);
+		}
+		destroy_depth_cache();
+		destroy_antialias();
+		oit_destroy();
+		empty_graveyard();
+		destroy_swapchain();
+		blitzllvm::runtime::rhi::destroy_surface(surface().surface);
+		if (surface().window) {
+			blitzllvm::runtime::wnd::destroy_window(surface().window);
+		}
+		hdr_window_changed();
+		bb_free(g.ops);
+		forget_recorded();
+		const device_state device = g;
+		const uint64_t acquired = surface().acquired; // Of the frame slot that is in use, which stays as well.
+		const int32_t vsync = surface().vsync; // What Flip asked for last, or the first Flip 0 would make the swapchain of the new window again.
+		reset_state(); // Keeps what belongs to the program.
+		static_cast<device_state&>(g) = device;
+		surface().acquired = acquired;
+		surface().vsync = vsync;
+	}
+
 	// Graphics width, height, depth, mode, keep. Graphics3D is this same function: there is no 2D-only mode, so the 3D commands work
 	// after either of them. Like the original, it frees the entities, brushes, textures, images, fonts and movies of the program and
 	// puts the 3D world back to how it started. keep (a BlitzLLVM extension) keeps all of it instead, which makes a change of the
@@ -189,12 +226,15 @@ extern "C" {
 		if (!keep) {
 			free_program_graphics();
 		}
-		// A second call changes the resolution: the window and the buffers are made again, and the images and textures that are left
-		// (all of them with keep) keep what they had.
+		// A second call changes the resolution: the window and the buffers are made again, on the same device where it can draw with the
+		// depth asked for, and the images and textures that are left (all of them with keep) keep what they had.
 		const bool first = !g.created;
 		const bool wireframe = g.wireframe; // Kept with keep: the state of Graphics is made new below.
-		const bool remake = g.created && !g.headless;
-		if (remake) {
+		const bool reuse = g.created && !g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && !device_lost() && device_fits(depth);
+		const bool remake = g.created && !g.headless && !reuse;
+		if (reuse) {
+			release_window();
+		} else if (remake) {
 			release_for_new_graphics();
 		} else if (g.created) {
 			bb_end_graphics();
@@ -209,17 +249,16 @@ extern "C" {
 			test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics/surfaces.cpp).
 		}
 #endif
-		// A device from before there was a window of Graphics (ensure_device) is kept, if it draws with the depth asked for: the
+		// A device from before there was a window of Graphics (ensure_device) is kept as well, if it draws with the depth asked for: the
 		// window gets a surface on it. Otherwise the device is made again, for the depth.
 		bool keep_device = blitzllvm::runtime::rhi::has_device();
-		int32_t actual_depth = 32;
-		if (keep_device && (pick_buffer_format(depth, actual_depth) != g.buffer_format)) {
+		if (keep_device && !reuse && !device_fits(depth)) {
 			bb_end_graphics();
 			keep_device = false;
 		}
 		g.requested_depth = depth;
 		if (keep_device) {
-			g.buffer_depth = actual_depth; // The format stays, create_device would pick the same.
+			pick_buffer_format(depth, g.buffer_depth); // The format stays, create_device would pick the same.
 		} else {
 			g.buffer_depth = (depth == 8 || depth == 12 || depth == 15 || depth == 16 || depth == 24 || depth == 30 || depth == 64) ? depth : 32;
 			g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
@@ -236,7 +275,10 @@ extern "C" {
 			return;
 		}
 
-		if (!blitzllvm::runtime::wnd::init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+		// Only the first time: SDL counts the starts in 8 bits, and after 255 of them it would start the video again, which takes down every
+		// window and the Vulkan library that the device is still using.
+		const SDL_InitFlags video = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
+		if ((SDL_WasInit(video) != video) && !blitzllvm::runtime::wnd::init(video)) {
 			fail(SDL_GetError());
 		}
 		SDL_WindowFlags flags = blitzllvm::runtime::rhi::window_flags();

@@ -412,6 +412,7 @@ namespace blitzllvm::runtime::gfx {
 				}
 			}
 			composites.clear();
+			layout3d_moments = blitzllvm::runtime::rhi::pipeline_layout(); // It can go with the device after this, and get_layout has it otherwise.
 		}
 	}
 } // namespace blitzllvm::runtime::gfx

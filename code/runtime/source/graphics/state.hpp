@@ -238,20 +238,8 @@ namespace blitzllvm::runtime::gfx {
 		int32_t font = 0; // What text is drawn with, 0 is the built-in font.
 	};
 
-	struct state {
-		bool headless = false;
-		bool created = false;
-		bool offscreen = false; // Made by ensure_offscreen, not by Graphics: there is no window to show anything in, so Print and Input stay on the console.
-		int32_t requested_depth = 32; // The depth that Graphics was asked for.
-		int32_t buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
-		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
-		std::array<char, 256> close_prompt = {}; // What AppTitle asks before the window is closed, empty to close without asking.
-
-		// Window
-		surface_state surf;
-		bool auto_suspend = false; // Whether the program waits while its window is not in front.
-
-		// The device
+	// What belongs to the device and stays when Graphics makes the window again on the same one (release_window_of_graphics).
+	struct device_state {
 		int32_t driver_used = 0; // The driver of the GPU that is in use.
 		uint32_t family = 0;
 		uint32_t queue_count = 1; // How many queues of the family were made; the others are for the threads of windows.
@@ -279,11 +267,7 @@ namespace blitzllvm::runtime::gfx {
 		vertex* vertices_alt = nullptr;
 		rhi::gpu_buffer vertex_buffer_alt2;
 		vertex* vertices_alt2 = nullptr;
-		uint32_t vertex_count = 0;
-		bool front_touched = false; // Something was drawn to the front buffer, which has to be shown.
-
-		// Buffers
-		std::array<gpu_image, 2> buffers; // [0] front, [1] back
+		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
 
 		// 3D
 		blitzllvm::runtime::rhi::binding_group scene_set;
@@ -309,8 +293,28 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::pipeline add3d;
 		std::array<blitzllvm::runtime::rhi::pipeline, 4> wire3d; // The same, drawing only the edges.
 		device_capabilities can; // What the device can do: g.can.wireframe and the others.
-		bool wireframe = false;
 		rhi::gpu_buffer scene_buffer; // One block of scene data for each scene that is waiting.
+	};
+
+	struct state : device_state {
+		bool headless = false;
+		bool created = false;
+		bool offscreen = false; // Made by ensure_offscreen, not by Graphics: there is no window to show anything in, so Print and Input stay on the console.
+		int32_t requested_depth = 32; // The depth that Graphics was asked for.
+		int32_t buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
+		std::array<char, 256> close_prompt = {}; // What AppTitle asks before the window is closed, empty to close without asking.
+
+		// Window
+		surface_state surf;
+		bool auto_suspend = false; // Whether the program waits while its window is not in front.
+
+		uint32_t vertex_count = 0;
+		bool front_touched = false; // Something was drawn to the front buffer, which has to be shown.
+
+		// Buffers
+		std::array<gpu_image, 2> buffers; // [0] front, [1] back
+
+		bool wireframe = false;
 		int32_t target = back_buffer;
 		uint32_t width = 0;
 		uint32_t height = 0;

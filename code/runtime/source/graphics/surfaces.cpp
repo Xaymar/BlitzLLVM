@@ -231,7 +231,7 @@ namespace blitzllvm::runtime::gfx {
 
 	// Test hook: the device is made before the window of Graphics, as it will be for programs that open their own windows
 	// first, and shows a color in a window of its own. Writes to the file whether there is a device, whether the window
-	// opened and whether the color was shown; test_lazy_device_finish adds whether Graphics then kept the device.
+	// opened and whether the color was shown; test_lazy_device_finish adds whether Graphics then kept the device, and how many devices were made so far.
 	void test_lazy_device(const char* path) {
 		int32_t made = ensure_device() ? 1 : 0;
 		int32_t shown = 0;
@@ -248,7 +248,7 @@ namespace blitzllvm::runtime::gfx {
 
 	void test_lazy_device_finish(const char* path) {
 		if (blitzllvm::types::owner_file file{fopen(path, "a")}) {
-			fprintf(file.get(), "%d\n", (blitzllvm::runtime::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0);
+			fprintf(file.get(), "%d\n%u\n", (blitzllvm::runtime::rhi::has_device() && (devices_made == lazy_device)) ? 1 : 0, devices_made);
 		}
 	}
 #endif

@@ -1049,7 +1049,7 @@ namespace blitzllvm::runtime::gfx {
 	// precision floats. 16 is R5G6B5, 15 is A1R5G5B5 and 12 is R4G4B4A4, which 3D drawing and 2D drawing fill with the precision they have.
 	// 8 is a palette of 256 colors (GraphicsPalette): the buffer is RGBA8 as it is drawn to, and what is shown and read is the nearest color
 	// of the palette. 0 is what the original takes to be the best the display has, which is 32.
-	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual) {
+	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual, bool warn) {
 		struct choice {
 			int32_t depth;
 			blitzllvm::runtime::rhi::format format;
@@ -1072,7 +1072,9 @@ namespace blitzllvm::runtime::gfx {
 			actual = 8;
 			return blitzllvm::runtime::rhi::format::rgba8;
 		} else if ((depth != 12) && (depth != 15) && (depth != 16) && (depth != 24) && (depth != 30) && (depth != 32) && (depth != 64)) {
-			fprintf(stderr, "warning: Graphics: the depth %d is not 8, 12, 15, 16, 24, 30, 32 or 64, so 32 is used.\n", depth);
+			if (warn) {
+				fprintf(stderr, "warning: Graphics: the depth %d is not 8, 12, 15, 16, 24, 30, 32 or 64, so 32 is used.\n", depth);
+			}
 			wanted = 32;
 		} else if (depth == 24) {
 			wanted = 32;
@@ -1082,14 +1084,16 @@ namespace blitzllvm::runtime::gfx {
 				continue; // A smaller depth is what is left when the larger ones are not available.
 			}
 			if (blitzllvm::runtime::rhi::format_fits_buffers(c.format)) {
-				if (c.depth != wanted) {
+				if (warn && (c.depth != wanted)) {
 					fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so %d is used.\n", wanted, c.depth);
 				}
 				actual = (depth == 24) ? 24 : c.depth;
 				return c.format;
 			}
 		}
-		fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so 32 is used.\n", wanted);
+		if (warn) {
+			fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so 32 is used.\n", wanted);
+		}
 		actual = 32;
 		return blitzllvm::runtime::rhi::format::rgba8;
 	}

@@ -86,7 +86,7 @@ namespace blitzllvm::runtime::gfx {
 	void destroy_extra_surfaces();
 	bool show_color_in_extra_surface(int32_t handle, float r, float g, float b);
 	void test_extra_surfaces(const char* path);
-	/** Test hook BLITZLLVM_TEST_LAZY_DEVICE: a device before the window of Graphics, used by a window of its own; then whether Graphics kept it. */
+	/** Test hook BLITZLLVM_TEST_LAZY_DEVICE: a device before the window of Graphics, used by a window of its own; then whether Graphics kept it, and how many devices were made so far. */
 	void test_lazy_device(const char* path);
 	void test_lazy_device_finish(const char* path);
 
