@@ -199,9 +199,11 @@ extern "C" {
 		forget_recorded();
 		const device_state device = g;
 		const uint64_t acquired = surface().acquired; // Of the frame slot that is in use, which stays as well.
+		const int32_t vsync = surface().vsync; // What Flip asked for last, or the first Flip 0 would make the swapchain of the new window again.
 		reset_state(); // Keeps what belongs to the program.
 		static_cast<device_state&>(g) = device;
 		surface().acquired = acquired;
+		surface().vsync = vsync;
 	}
 
 	// Graphics width, height, depth, mode, keep. Graphics3D is this same function: there is no 2D-only mode, so the 3D commands work
