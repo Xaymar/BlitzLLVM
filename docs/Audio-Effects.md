@@ -454,8 +454,8 @@ Decided while implementing (phase 4):
   `GetListenerAirAbsorption` was added next to the other listener getters.
 - **Ended channels.** When a channel is over, its effects leave the chain but keep their handles and settings, so
   commands on them do nothing harmful, like channel commands on a channel that is over. Their slots are used again
-  only when a new effect needs one, the same way channel slots are. `AddChannelEffect` on a channel that is over (or
-  `0`, without a sound device) gives such an effect too, after checking the type.
+  only when a new effect needs one, the same way channel slots are. `AddChannelEffect` on a channel that is over
+  gives such an effect too. The channel `0` (without a sound device) is a runtime error.
 - **Scenes.** `CaptureAudioScene` leaves channel effects out, as they end with their sounds; `AudioSceneParam` and
   `AudioSceneBypass` still take them.
 - **Sends.** `GetChannelSend` tells the level. A new send fades in, a level change glides and a removed send fades

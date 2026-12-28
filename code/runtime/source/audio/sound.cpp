@@ -355,10 +355,7 @@ extern "C" {
 
 	static bb_channel* bb_channel_get(int32_t handle, const char* what) {
 		if (handle == 0) {
-			// PlaySound gives 0 where there is no sound device, so a program that is right has to run on there.
-			if (!bb_audio.tried || bb_audio.mixer) {
-				bb_handle_zero(what, "channel");
-			}
+			bb_handle_zero(what, "channel"); // Also without a sound device, where PlaySound gives 0: a program has to check for it.
 			return NULL;
 		}
 		if (((handle < 0) || (static_cast<uint32_t>(handle) >= bb_audio.channel_count)) && bb_audio.channel_count > 0) {
@@ -1876,7 +1873,7 @@ extern "C" {
 		channel->mix = NULL;
 	}
 
-	// The channel of an effect handle: an effect on a channel that ended, or on none (no sound device), still takes its commands, which then
+	// The channel of an effect handle: an effect on a channel that ended still takes its commands, which then
 	// change nothing that is heard, like channel commands on a channel that ended.
 	int32_t bb_add_channel_effect(int32_t handle, int32_t type, int32_t position) {
 		int32_t slot = bb_effect_new(type, position, "AddChannelEffect"); // First, as it also checks the type.

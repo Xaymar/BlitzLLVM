@@ -139,9 +139,7 @@ def main():
 		sys.exit((built.stdout + built.stderr).decode("utf-8", "replace"))
 
 	def run(number):
-		# Without a sound device PlaySound gives 0, which the commands of channels then have to take: those run with one that plays into nothing.
-		sound = all_cases[number][0].endswith(".channel") and not compatibility
-		environment = {**os.environ, "BLITZLLVM_HEADLESS": "0" if sound else "1", "SDL_AUDIO_DRIVER": "dummy", "SDL_VIDEO_DRIVER": "dummy"}
+		environment = {**os.environ, "BLITZLLVM_HEADLESS": "1", "SDL_VIDEO_DRIVER": "dummy"}
 		with tempfile.TemporaryDirectory(dir=work) as folder:
 			try:
 				done = subprocess.run([str(exe), str(number)], cwd=folder, capture_output=True, timeout=60, env=environment)

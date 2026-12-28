@@ -149,6 +149,11 @@ foreach(_FILE IN LISTS _SUITE_TESTS)
 			add_test(NAME "${_PREFIX}-run-${_NAME}-mapped" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
 			set_tests_properties("${_PREFIX}-run-${_NAME}-mapped" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=1;BLITZLLVM_TEST_MAP_SMALL_FILES=1;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
 		endif()
+		if(_NAME STREQUAL "audio")
+			# Again with a sound device that plays into nothing: without one PlaySound gives no channel, so what is done to channels is left out.
+			add_test(NAME "${_PREFIX}-run-${_NAME}-device" COMMAND "${_EXE}" WORKING_DIRECTORY "${TEST_DIRECTORY}/suite")
+			set_tests_properties("${_PREFIX}-run-${_NAME}-device" PROPERTIES FIXTURES_REQUIRED "${_PREFIX}-${_NAME}" LABELS "suite" ENVIRONMENT "BLITZLLVM_HEADLESS=0;SDL_AUDIO_DRIVER=dummy;BLITZLLVM_TEST_PROGRAM=${_EXE};BLITZLLVM_TEST_LIVE_ENV=1" RESOURCE_LOCK "suite-${_NAME}")
+		endif()
 		if(BLITZ_TEST_GPU AND UNIX AND NOT APPLE AND _NAME MATCHES "^(plusgui_scale_pixels|plusgui_pixels|plusgui_windows_pixels|plusgui_canvas_pixels|input_pixels|input_pointer_pixels|graphics_presenters_pixels)$")
 			# Again with the windows on the thread of the window system (what Windows does by default, so that a window that is dragged does not
 			# stop the program), which has to give the same pictures.
