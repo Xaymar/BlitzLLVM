@@ -39,7 +39,7 @@ Check "Drawn with the device", ReadPixel(15, 15) And $FFFFFF, $FF0000
 Flip
 CheckTrue "Graphics is there", GraphicsWidth() = 320
 
-; Graphics with another depth makes the device again, for that depth: the one from before the window is not kept, and the window draws all the same.
+; Graphics with another depth keeps the device as well, and the window draws all the same.
 SetEnv "BLITZLLVM_TEST_LAZY_DEVICE", "lazy_device2.tmp"
 Graphics 320, 240, 64, 2
 AutoSuspend False
@@ -51,13 +51,9 @@ shown = Int32(ReadLine(f))
 kept = Int32(ReadLine(f))
 CloseFile f
 DeleteFile "lazy_device2.tmp"
-Check "Device made again without a window", made, 1
+Check "A device is there", made, 1
 Check "Color shown in a window of its own again", shown, 1
-If GraphicsDepth() = 64 Then
-	Check "A device for a depth of 32 is not kept for 64", kept, 0
-Else
-	Check "The device is kept where 64 is not to be had", kept, 1
-EndIf
+Check "The device is kept for another depth", kept, 1
 Cls
 Color 0, 255, 0
 Rect 10, 10, 20, 20

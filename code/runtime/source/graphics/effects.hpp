@@ -70,6 +70,10 @@ namespace blitzllvm::runtime::gfx {
 	void set_entity_lighting_default(int32_t mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
+	/** Builds the 3D pipelines for the format and the palette that the buffers have now, where they are not there yet. */
+	void prebuild_buffer_depth_3d();
+	/** Gives the 3D shaders the lookup texture of the palette, for a device that was made without one. */
+	void bind_palette_lookup();
 	void preload_pipelines_3d(bool all); // PreloadShader 0 (shaders/custom.cpp).
 	void preload_oit(bool all);
 	void preload_antialias(bool all);

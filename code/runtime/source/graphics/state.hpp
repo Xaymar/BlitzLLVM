@@ -248,6 +248,8 @@ namespace blitzllvm::runtime::gfx {
 		blitzllvm::runtime::rhi::pipeline_layout layout;
 		blitzllvm::runtime::rhi::pipeline triangles;
 		blitzllvm::runtime::rhi::pipeline lines;
+		blitzllvm::runtime::rhi::shader flat_vs; // The shaders of these two, for the versions of them that draw to buffers of another format.
+		blitzllvm::runtime::rhi::shader flat_fs;
 		blitzllvm::runtime::rhi::sampler sampler;
 		blitzllvm::runtime::rhi::sampler sampler_repeat; // Linear, for 3D textures.
 		blitzllvm::runtime::rhi::sampler sampler_clamp;
@@ -268,6 +270,8 @@ namespace blitzllvm::runtime::gfx {
 		rhi::gpu_buffer vertex_buffer_alt2;
 		vertex* vertices_alt2 = nullptr;
 		blitzllvm::runtime::rhi::format buffer_format = blitzllvm::runtime::rhi::format::rgba8; // What the front and back buffer are made of, which the depth of Graphics decides.
+		int32_t requested_depth = 32; // The depth that Graphics was asked for.
+		int32_t buffer_depth = 32; // The depth that the buffers have: 8 (a palette), 12, 15, 16, 24, 30, 32 or 64.
 
 		// 3D
 		blitzllvm::runtime::rhi::binding_group scene_set;
@@ -300,8 +304,6 @@ namespace blitzllvm::runtime::gfx {
 		bool headless = false;
 		bool created = false;
 		bool offscreen = false; // Made by ensure_offscreen, not by Graphics: there is no window to show anything in, so Print and Input stay on the console.
-		int32_t requested_depth = 32; // The depth that Graphics was asked for.
-		int32_t buffer_depth = 32; // The depth that the buffers have: 24, 30, 32 or 64.
 		std::array<char, 256> close_prompt = {}; // What AppTitle asks before the window is closed, empty to close without asking.
 
 		// Window

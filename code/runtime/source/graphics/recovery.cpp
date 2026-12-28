@@ -113,6 +113,7 @@ namespace blitzllvm::runtime::gfx::recovery {
 		g.layout = blitzllvm::runtime::rhi::pipeline_layout();
 		g.triangles = blitzllvm::runtime::rhi::pipeline();
 		g.lines = blitzllvm::runtime::rhi::pipeline();
+		g.flat_vs = g.flat_fs = blitzllvm::runtime::rhi::shader();
 		blitzllvm::runtime::rhi::forget_samplers(); // The samplers went with the device.
 		blitzllvm::runtime::rhi::forget_layouts();
 		g.sampler = g.sampler_repeat = g.sampler_clamp = g.sampler_repeat_mips = g.sampler_clamp_mips = blitzllvm::runtime::rhi::sampler();
