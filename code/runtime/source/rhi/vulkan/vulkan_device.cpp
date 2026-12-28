@@ -1113,9 +1113,12 @@ namespace blitzllvm::runtime::rhi::vulkan {
 		}
 		info.minLod = s.lod_min;
 		info.maxLod = s.lod_max < s.lod_min ? s.lod_min : s.lod_max;
-		// Without the extension the border is the closest of transparent black, opaque black and opaque white.
+		// A sampler that never reads the border has none of its own: a custom one without a format is not allowed for pictures of B4G4R4A4 (the
+		// buffers of Graphics with a depth of 12), and a device has only so many samplers with one. Only textures get a sampler that reads it,
+		// and they are never of such a format. Without the extension the border is the closest of transparent black, opaque black and opaque white.
+		const bool reads_border = (s.address[0] == wrap::border) || (s.address[1] == wrap::border) || (s.address[2] == wrap::border);
 		VkSamplerCustomBorderColorCreateInfoEXT custom = {VK_STRUCTURE_TYPE_SAMPLER_CUSTOM_BORDER_COLOR_CREATE_INFO_EXT};
-		if (g.can.custom_border) {
+		if (g.can.custom_border && reads_border) {
 			for (uint32_t i = 0; i < 4; i++) {
 				custom.customBorderColor.float32[i] = s.border[i];
 			}

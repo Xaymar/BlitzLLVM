@@ -54,4 +54,20 @@ For smooth = 1 To 2
 		Next
 	Next
 Next
+
+; The buffers with 12, 15 and 16 bits per pixel, which some samplers are not allowed for.
+Local depth:Int32
+For depth = 12 To 16
+	If depth <> 13 And depth <> 14 Then
+		Graphics 64, 64, depth, 2
+		SetBuffer BackBuffer()
+		Local copy:Int32 = CreateImage(32, 32)
+		For picture = 1 To 2
+			Rect 8, 8, 40, 40
+			GrabImage copy, 0, 0
+			DrawImage copy, 16, 16
+			Flip 0
+		Next
+	EndIf
+Next
 DebugLog "drawn"
