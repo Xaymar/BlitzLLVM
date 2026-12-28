@@ -29,6 +29,10 @@ published releases on GitHub that are not marked as a prerelease. The script ask
 releases.json next to this script; without network, or with --offline, it uses that saved list. GITHUB_TOKEN or GH_TOKEN
 is used if it is set, but is not needed.
 
+Next to the number of a bar is the standard deviation (of a sample, n - 1) over its separate benchmark runs, not over the
+frames, also drawn as a whisker where it is large enough to see. A bar that stands for several tags shows the runs of its
+own tag. A bar with fewer than two runs, or with a "value" from the config, has none. The line under the title says so.
+
 One chart is one machine: numbers of different machines are never put next to each other. The chart names the hardware,
 CPU and GPU, from the "cpu" and "gpu" of the machine.json in the machine folder (a part folder such as shibela/vega takes
 the CPU of the folder above it), without the details in brackets; "cpu" and "gpu" of a chart replace them, for a GPU
@@ -77,7 +81,7 @@ def text_width(text, size, spacing=0.0):
 
 def style(theme):
     def rules(c):
-        return (f".t{{fill:{c['text']}}}.m{{fill:{c['muted']}}}.g{{stroke:{c['grid']}}}.a{{stroke:{c['axis']}}}"
+        return (f".t{{fill:{c['text']}}}.m{{fill:{c['muted']}}}.g{{stroke:{c['grid']}}}.e{{stroke:{c['text']}}}.a{{stroke:{c['axis']}}}"
                 f".so{{stop-color:{c['orig']}}}.sl{{stop-color:{c['llvm']}}}.do{{stroke:{c['orig']}}}.dl{{stroke:{c['llvm']}}}"
                 f".oh{{stop-color:{c['orig_hi']}}}.ol{{stop-color:{c['orig_lo']}}}.lh{{stop-color:{c['llvm_hi']}}}"
                 f".ll{{stop-color:{c['llvm_lo']}}}.o{{fill:{c['orig']}}}.l{{fill:{c['llvm']}}}.w{{fill:{c['on_bar']}}}")
@@ -90,6 +94,15 @@ def style(theme):
 
 def fmt(v):
     return f"{v:.0f}" if v >= 1000 else f"{v:.1f}"
+
+
+def fmt_sd(v):
+    return f"{v:.1f}" if v >= 0.1 else f"{v:.2f}"
+
+
+def spread(runs):
+    """Standard deviation over the runs of a bar, None with fewer than two."""
+    return statistics.stdev(runs) if len(runs) >= 2 else None
 
 
 def load_json(path):
@@ -158,12 +171,12 @@ def collect(history, chart):
     base = os.path.join(history, chart["machine"])
     bars = []
     for b in chart.get("baselines", []):
-        value = b.get("value")
+        value, runs = b.get("value"), []
         if value is None:
             res = load_json(os.path.join(base, b["file"]))["benchmarks"].get(chart["benchmark"], {})
-            value = res.get(chart["metric"], {}).get("value")
+            value, runs = res.get(chart["metric"], {}).get("value"), res.get(chart["metric"], {}).get("runs", [])
         if value is not None:
-            bars.append({"label": b["label"], "value": float(value), "kind": "o", "note": b.get("note")})
+            bars.append({"label": b["label"], "value": float(value), "runs": runs, "kind": "o", "note": b.get("note")})
     tags_dir = os.path.join(base, "tags")
     names = [n[:-5] for n in os.listdir(tags_dir) if n.endswith(".json") and n != "root.json"]
     labels = chart.get("labels", {})
@@ -238,6 +251,8 @@ def draw(chart, bars, width, height, theme):
     base_y = top + ph
     fs_name, fs_value, fs_axis = 9, 8.5, 9
 
+    for b in bars:
+        b["sd"] = spread(b["runs"])
     values = sorted(b["value"] for b in bars)
     # A bar more than three times the next one runs out of the picture, so the others keep their size.
     vmax = values[-1]
@@ -252,6 +267,29 @@ def draw(chart, bars, width, height, theme):
     if not clip and ymax - vmax < grid * 0.25:
         ymax += grid  # room for the value above the tallest bar
 
+    # The line under the title: the hardware, what the deviation is taken over, and the footnotes.
+    notes = list(dict.fromkeys(b["note"] for b in bars if b.get("note")))
+    text = chart["hardware"]
+    counts = [len(b["runs"]) for b in bars if b["sd"] is not None]
+    if counts:
+        text += f" · ± standard deviation of {min(counts)}{f'-{max(counts)}' if max(counts) > min(counts) else ''} runs"
+    if notes:
+        text += " · " + "  ".join("*" * (i + 1) + " " + n for i, n in enumerate(notes))
+
+    # Every bar gets an equal slot of the width, but no more than max_slot, so a chart with only a few bars keeps them
+    # at the usual spacing on the left instead of spreading them across the picture.
+    slot = min(pw / len(bars), float(chart.get("max_slot", 64)))
+    bw = max(4.0, min(slot - 3, 40))
+
+    # More room at the top where the name above a bar would run into the line under the title.
+    text_left = width - right - text_width(text, 8.5)
+    while True:
+        heights = [(left + slot * (i + 0.5), min(b["value"] + (b["sd"] or 0), ymax) / ymax * ph, text_width(b["label"], fs_name, NAME_SPACING))
+                   for i, b in enumerate(bars)]
+        if ymax >= 2 * vmax or not any(x + fs_name > text_left and name + 8 > h and base_y - h - 14 - name < 25 for x, h, name in heights):
+            break
+        ymax += grid
+
     def y(v):
         return base_y - min(v, ymax) / ymax * ph
 
@@ -262,7 +300,7 @@ def draw(chart, bars, width, height, theme):
     out.append('<defs>' + ''.join(f'<linearGradient id="bar_{k}" x1="0" y1="0" x2="0" y2="1">'
                                   f'<stop offset="0" class="{k}h"/><stop offset="1" class="{k}l"/></linearGradient>'
                                   for k in ("o", "l")) + '</defs>')
-    desc = "; ".join(f"{b['label']} {fmt(b['value'])} ms" for b in bars)
+    desc = "; ".join(f"{b['label']} {fmt(b['value'])}{' ± ' + fmt_sd(b['sd']) if b['sd'] is not None else ''} ms" for b in bars)
     out.append(f"<title>{escape(chart['title'])}, milliseconds per frame on {escape(chart['hardware'])}</title>")
     out.append(f"<desc>{escape(desc)}</desc>")
 
@@ -287,11 +325,6 @@ def draw(chart, bars, width, height, theme):
     out.append(f'<text class="t" x="{width - right}" y="11" font-size="11" text-anchor="end" font-weight="600">'
                f'{escape(chart["title"])}<tspan class="m" font-weight="400"> · ms per frame, lower is better</tspan></text>')
 
-    # Every bar gets an equal slot of the width, but no more than max_slot, so a chart with only a few bars keeps them
-    # at the usual spacing on the left instead of spreading them across the picture.
-    slot = min(pw / len(bars), float(chart.get("max_slot", 64)))
-    bw = max(4.0, min(slot - 3, 40))
-    notes = []
     for i, b in enumerate(bars):
         cx = left + slot * (i + 0.5)
         x0 = cx - bw / 2
@@ -300,6 +333,8 @@ def draw(chart, bars, width, height, theme):
         r = min(3.0, bw / 2, h)
         covers = b.get("covers")
         tip = f'{b["label"]}: {fmt(b["value"])} ms'
+        if b["sd"] is not None:
+            tip += f' ± {fmt_sd(b["sd"])} over {len(b["runs"])} runs'
         if covers:
             tip += f' (no real change in {", ".join(covers)})'
         tip = f'<title>{escape(tip)}</title>'
@@ -319,14 +354,20 @@ def draw(chart, bars, width, height, theme):
         else:
             out.append(f'<path fill="url(#bar_{b["kind"]})" d="M{x0:.1f},{base_y} V{yt + r:.1f} Q{x0:.1f},{yt:.1f} {x0 + r:.1f},{yt:.1f} '
                        f'H{x0 + bw - r:.1f} Q{x0 + bw:.1f},{yt:.1f} {x0 + bw:.1f},{yt + r:.1f} V{base_y} Z">{tip}</path>')
+        if b["sd"] is not None and not clipped:
+            y_hi, y_lo = y(b["value"] + b["sd"]), y(b["value"] - b["sd"])
+            if y_lo - y_hi >= 2:  # a shorter whisker is only a blot on the edge of the bar
+                w = min(4.0, bw / 4)
+                out.append(f'<path class="e" d="M{cx - w:.1f},{y_hi:.1f} H{cx + w:.1f} M{cx:.1f},{y_hi:.1f} V{y_lo:.1f} M{cx - w:.1f},{y_lo:.1f} H{cx + w:.1f}" '
+                           f'fill="none" stroke-width="1"/>')
+                yt = y_hi  # the value goes above the whisker
         mark = ""
         if b.get("note"):
-            if b["note"] not in notes:
-                notes.append(b["note"])
             mark = "*" * (notes.index(b["note"]) + 1)
-        value_text = fmt(b["value"]) + mark
-        out.append(f'<text class="t" x="{cx:.1f}" y="{yt - 3:.1f}" font-size="{fs_value}" text-anchor="middle">'
-                   f'{escape(value_text)}</text>')
+        value_text = escape(fmt(b["value"]) + mark)
+        if b["sd"] is not None:
+            value_text += f'<tspan class="m" font-size="{fs_value - 1}"> ±{fmt_sd(b["sd"])}</tspan>'
+        out.append(f'<text class="t" x="{cx:.1f}" y="{yt - 3:.1f}" font-size="{fs_value}" text-anchor="middle">{value_text}</text>')
         name_len = text_width(b["label"], fs_name, NAME_SPACING)
         if name_len + 8 <= h:
             out.append(f'<text class="w" font-size="{fs_name}" letter-spacing="{NAME_SPACING}em" text-anchor="start" dominant-baseline="central" '
@@ -335,9 +376,6 @@ def draw(chart, bars, width, height, theme):
             out.append(f'<text class="t" font-size="{fs_name}" letter-spacing="{NAME_SPACING}em" text-anchor="start" dominant-baseline="central" '
                        f'transform="translate({cx:.1f},{yt - 14:.1f}) rotate(-90)">{escape(b["label"])}</text>')
     out.append(f'<line class="a" x1="{left}" x2="{width - right}" y1="{base_y}" y2="{base_y}" stroke-width="1"/>')
-    text = chart["hardware"]
-    if notes:
-        text += " · " + "  ".join("*" * (i + 1) + " " + n for i, n in enumerate(notes))
     if text:
         out.append(f'<text class="m" x="{width - right}" y="22" font-size="8.5" text-anchor="end">{escape(text)}</text>')
     out.append("</svg>")
