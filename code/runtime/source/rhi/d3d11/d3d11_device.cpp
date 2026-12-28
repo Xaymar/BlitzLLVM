@@ -183,6 +183,8 @@ namespace blitzllvm::runtime::gfx {
 
 		struct d3d_fence {
 			com<ID3D11Query> query;
+			blitzllvm::types::owner_handle event; // Set by Windows once the GPU is done (see set_when_done), so that the wait can sleep.
+			bool event_queued = false; // For what the query was last ended for.
 			bool pending = false;
 		};
 
@@ -213,6 +215,8 @@ namespace blitzllvm::runtime::gfx {
 			com<ID3D11Device> device;
 			com<ID3D11DeviceContext> context;
 			com<ID3D11Device1> device1;
+			com<IDXGIDevice2> dxgi_device2; // For EnqueueSetEvent.
+			blitzllvm::types::owner_handle finish_event; // For finish(). One is enough: context_lock is held until its wait is over.
 			com<ID3D11DeviceContext1> context1;
 			com<IDXGIFactory2> factory;
 			bool tearing = false; // Swapchains of the flip model may show a picture at once (DXGI_FEATURE_PRESENT_ALLOW_TEARING).
@@ -2982,6 +2986,48 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 } // namespace blitzllvm::runtime::rhi::d3d11
 
 namespace blitzllvm::runtime::rhi::d3d11 {
+	// Sends the commands so far to the GPU and has Windows set the event (made here the first time) once they are done. False if it can't:
+	// then nothing was sent.
+	static bool set_when_done(blitzllvm::types::owner_handle& event) {
+		if (!dx.dxgi_device2) {
+			return false;
+		}
+		if (!event) {
+			event.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr)); // A wait that it ends resets it.
+		}
+		if (!event) {
+			return false;
+		}
+		ResetEvent(event.get());
+		return SUCCEEDED(dx.dxgi_device2->EnqueueSetEvent(event.get()));
+	}
+
+	// Waits until done() says that the GPU is done. A loop that only asks would keep a core busy for as long as the GPU draws, and an
+	// integrated GPU shares its power with the cores. But most waits are over after some 10 us, and a sleep takes many times that. So it asks
+	// without a sleep for 0.1 ms, then sleeps until the event that event_of() returns (null if there is none). The event only ends the sleep,
+	// done() decides: the event can still come from the frame before (whose query was seen done first), or a moment before the query says so.
+	// So it asks without a sleep again for up to 0.5 ms after the event, and every 0.2 ms from then on. The time limit of the sleep is for a
+	// device that was lost, which done() finds out.
+	template<typename function, typename event_function>
+	static void sleep_until_done(const function& done, const event_function& event_of) {
+		uint64_t ask_until = SDL_GetTicksNS() + 100000;
+		HANDLE event = nullptr;
+		bool asked_for_event = false;
+		while (!done()) {
+			if (SDL_GetTicksNS() < ask_until) {
+				Sleep(0);
+			} else if (!asked_for_event) {
+				asked_for_event = true;
+				event = event_of();
+			} else if (!event) {
+				SDL_DelayNS(200000);
+			} else if (WaitForSingleObject(event, 100) != WAIT_TIMEOUT) {
+				event = nullptr;
+				ask_until = SDL_GetTicksNS() + 500000;
+			}
+		}
+	}
+
 	// Waits until the GPU has done everything that was sent (a query that ends the commands so far).
 	static void finish() {
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
@@ -2992,18 +3038,14 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			return;
 		}
 		dx.context->End(q.Get());
-		BOOL done = FALSE;
-		while (true) {
-			HRESULT r = dx.context->GetData(q.Get(), &done, sizeof(done), 0);
-			if ((r == S_OK) && done) {
-				break;
-			}
-			if (r < 0) {
-				break; // The device is gone: nothing more will be done.
-			}
-			Sleep(0);
-		}
-		q.Reset();
+		auto done = [&] {
+			BOOL value = FALSE;
+			HRESULT r = dx.context->GetData(q.Get(), &value, sizeof(value), 0); // The first one sends the commands.
+			return (r < 0) || ((r == S_OK) && value); // Below 0 the device is gone: nothing more will be done.
+		};
+		sleep_until_done(done, [] {
+			return set_when_done(dx.finish_event) ? dx.finish_event.get() : nullptr; // Only for a wait that takes longer, as it costs 10 to 20 us.
+		});
 	}
 
 	static bool fence_done(d3d_fence* fence) {
@@ -3011,6 +3053,9 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			return true;
 		}
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		if (!fence->pending) {
+			return true; // Given back in the meantime (destroy_frame_sync), so its query is gone.
+		}
 		BOOL done = FALSE;
 		HRESULT result = dx.context->GetData(fence->query.Get(), &done, sizeof(done), 0);
 		if ((result == S_OK) && done) {
@@ -3041,6 +3086,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 	void end_commands() {
 		play();
 		std::lock_guard<std::recursive_mutex> guard(context_lock);
+		bool sent = false;
 		if (dx.fence) {
 			if (!dx.fence->query) {
 				D3D11_QUERY_DESC qd = {D3D11_QUERY_EVENT, 0};
@@ -3049,9 +3095,13 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			if (dx.fence->query) {
 				dx.context->End(dx.fence->query.Get());
 				dx.fence->pending = true;
+				sent = set_when_done(dx.fence->event);
+				dx.fence->event_queued = sent;
 			}
 		}
-		dx.context->Flush();
+		if (!sent) {
+			dx.context->Flush();
+		}
 	}
 
 	void check_result(int32_t native, const char* what) {
@@ -3107,7 +3157,11 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			dx.fence = nullptr;
 		}
 		if (fence) {
-			fence->pending = false;
+			{
+				std::lock_guard<std::recursive_mutex> guard(context_lock);
+				fence->pending = false;
+				fence->query.Reset(); // It belongs to the device, and the next user of the fence can have another one (a lost device is made again).
+			}
 			std::lock_guard<std::mutex> guard(fence_lock);
 			spare_fences.push_back(fence);
 		}
@@ -3116,9 +3170,13 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 
 	void wait_frame_sync(const frame_sync& sync) {
 		d3d_fence* fence = reinterpret_cast<d3d_fence*>(uintptr_t(sync.fence));
-		while (!fence_done(fence)) {
-			Sleep(0);
-		}
+		auto done = [&] {
+			return fence_done(fence);
+		};
+		// Its event was queued with the frame (end_commands). One that is queued now would wait for the frames sent since, too.
+		sleep_until_done(done, [&] {
+			return fence->event_queued ? fence->event.get() : nullptr; // There is a fence, or done() would have said so.
+		});
 	}
 
 	void wait_idle() {
@@ -3451,6 +3509,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 		dx.feature_level = uint32_t(got);
 		dx.thread = SDL_GetCurrentThreadID();
 		dx.device->QueryInterface(__uuidof(ID3D11Device1), reinterpret_cast<void**>(dx.device1.ReleaseAndGetAddressOf()));
+		dx.device->QueryInterface(__uuidof(IDXGIDevice2), reinterpret_cast<void**>(dx.dxgi_device2.ReleaseAndGetAddressOf()));
 		dx.context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(dx.context1.ReleaseAndGetAddressOf()));
 		{
 			com<ID3D11Multithread> multithread;
@@ -3640,6 +3699,7 @@ namespace blitzllvm::runtime::rhi::d3d11 {
 			release(dx.adapter3);
 			release(dx.adapter);
 			release(dx.context1);
+			release(dx.dxgi_device2);
 			release(dx.device1);
 			release(dx.context);
 			release(dx.device);
