@@ -18,6 +18,7 @@
 #include <mutex>
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "core/load_pool.hpp"
 #include "core/mapped_file.hpp"
@@ -296,6 +297,9 @@ extern "C" {
 	// EntityReady(entity): 1 once a model from LoadMesh or LoadAnimMesh is built and its textures are loaded, without waiting for it.
 	// Every other entity is ready all the time.
 	int32_t bb_entity_ready(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_missing("EntityReady", "entity", handle);
+		}
 		entity* e = get_entity_raw(handle);
 		if (!e) {
 			return 0;

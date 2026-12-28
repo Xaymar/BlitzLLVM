@@ -137,7 +137,7 @@ extern "C" {
 	int32_t bb_entity_ready(int32_t handle);
 
 	int32_t bb_entity_ready_p(bb_handle_header* handle) {
-		return bb_entity_ready(bb_entity_maybe(handle, "EntityReady"));
+		return bb_entity_ready(bb_entity_need(handle, "EntityReady"));
 	}
 
 	int32_t bb_find_child(int32_t parent, const char* name);

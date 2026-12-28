@@ -1197,6 +1197,9 @@ extern "C" {
 
 	// TextureReady(texture): 1 once the texture is loaded, without waiting for it.
 	int32_t bb_texture_ready(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_missing("TextureReady", "texture", handle);
+		}
 		return texture_is_ready(handle) ? 1 : 0;
 	}
 
@@ -1266,8 +1269,12 @@ extern "C" {
 	}
 
 	void bb_free_texture(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("FreeTexture", "texture");
+			return;
+		}
 		if (!live_texture_of(handle)) {
-			BB_DEBUG_HANDLE_MISSING("FreeTexture", "texture", handle);
+			bb_handle_missing("FreeTexture", "texture", handle);
 			return;
 		}
 		texture_entry& t = texture_table[static_cast<uint32_t>(handle & blitzllvm::runtime::texture_handle_mask) - 1];
@@ -1291,7 +1298,7 @@ extern "C" {
 	int32_t bb_texture_width(int32_t handle, int32_t level) {
 		texture_entry* t = live_texture_of(handle);
 		if (!t) {
-			BB_DEBUG_HANDLE_MISSING("TextureWidth", "texture", handle);
+			bb_handle_missing("TextureWidth", "texture", handle);
 		}
 		return t ? level_size(*t, t->atlas ? t->atlas_rect.w : (t->frame_size.x > 0 ? t->frame_size.x : t->width), level) : 0;
 	}
@@ -1299,7 +1306,7 @@ extern "C" {
 	int32_t bb_texture_height(int32_t handle, int32_t level) {
 		texture_entry* t = live_texture_of(handle);
 		if (!t) {
-			BB_DEBUG_HANDLE_MISSING("TextureHeight", "texture", handle);
+			bb_handle_missing("TextureHeight", "texture", handle);
 		}
 		return t ? level_size(*t, t->atlas ? t->atlas_rect.h : (t->frame_size.y > 0 ? t->frame_size.y : t->height), level) : 0;
 	}

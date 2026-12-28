@@ -118,7 +118,6 @@ Function Test_async_load_pixels:Void()
 	Check "TextureWidth of an async texture", TextureWidth(async), 64
 	Check "TextureHeight of an async texture", TextureHeight(async), 64
 	Check "An async texture is ready once it was used", TextureReady(async), 1
-	Check "TextureReady of what is no texture", TextureReady(0), 0
 
 	; The pixels are the ones of the blocking load.
 	Local same:Int32 = True
@@ -167,7 +166,6 @@ Function Test_async_load_pixels:Void()
 	Check "ImageWidth of an async image", ImageWidth(image), 64
 	Check "ImageHeight of an async image", ImageHeight(image), 64
 	Check "ImageReady", ImageReady(image), 1
-	Check "ImageReady of what is no image", ImageReady(0), 0
 	Local other:Int32 = LoadImage("../checker.png")
 	SetBuffer ImageBuffer(other)
 	Local a:Int32 = ReadPixel(10, 10)
@@ -206,7 +204,6 @@ Function Test_async_mesh_pixels:Void()
 	Local blocking_anim:Entity = LoadAnimMesh("models/anim.3ds")
 	Check "EntityReady of a model without threads", EntityReady(blocking_mesh), 1
 	Check "EntityReady of a pivot", EntityReady(CreatePivot()), 1
-	Check "EntityReady of no entity", EntityReady(Null), 0
 
 	AsyncLoading True
 	Local mesh:MeshEntity = LoadMesh("models/textured.3ds")

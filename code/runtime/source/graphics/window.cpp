@@ -22,6 +22,7 @@
 #include "blitzllvm/runtime/core/memory.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "codecs/save.hpp"
+#include "core/handle_check.hpp"
 #include "core/internal.hpp"
 #include "graphics/internal.hpp"
 #include "text/cp1252.hpp"
@@ -580,6 +581,9 @@ extern "C" {
 	}
 
 	int32_t bb_set_buffer(int32_t buffer) {
+		if (buffer == 0) {
+			bb_handle_missing("SetBuffer", "buffer", buffer);
+		}
 		// 2D drawing and the pixel commands work on every texture buffer. Only RenderWorld needs a render target (flag 4096), it checks that itself.
 		int32_t previous = g.target;
 		if (active() && !resolve_target(buffer).image) {
