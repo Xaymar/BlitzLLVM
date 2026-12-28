@@ -29,7 +29,7 @@ Gives the 3D sounds that a sound starts from now on a range: full volume up to t
 
 ## Differences
 
-* `0, 0` (the default) is no range, the falloff of the original. How the volume falls between the two is described at [ChannelRange](ChannelRange). Distances below 0, or a far distance that is not past the near one, are a runtime error. The 0 of a sound that failed to load is ignored.
+* `0, 0` (the default) is no range, the falloff of the original. How the volume falls between the two is described at [ChannelRange](ChannelRange). Distances below 0, or a far distance that is not past the near one, are a runtime error. So is the 0 of a sound that failed to load.
 
 ## Examples
 

@@ -30,7 +30,7 @@ The decoders go to the picture before the position that stands on its own and de
 
 ## Differences
 
-* A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

@@ -17,7 +17,7 @@ FreeAudioScene:Void scene:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `scene` | In | Int32 | required | A scene from [CreateAudioScene](CreateAudioScene). `0` is ignored. |
+| `scene` | In | Int32 | required | A scene from [CreateAudioScene](CreateAudioScene). Anything else, `0` included, is a runtime error. |
 
 ## Description
 

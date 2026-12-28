@@ -19,7 +19,7 @@ PlaySound:Int32 sound:Int32
 |---|---|---|---|---|
 | `sound` | In | Int32 | required | A handle from [LoadSound](LoadSound). |
 
-**Returns:** The channel handle, or 0 if the sound could not be played (for example without a sound device).
+**Returns:** The channel handle, or 0 if the sound could not be played (for example without a sound device). Check for 0 before you give it to a channel command, which stops on it.
 
 ## Description
 
@@ -27,7 +27,7 @@ Starts a sound and returns the channel it plays on. Every call starts a new chan
 
 ## Differences
 
-* A debug build (`-d`) stops the program when the sound is 0 (a sound that failed to load) or does not exist, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a sound that failed to load, or a sound that does not exist, stops the program, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

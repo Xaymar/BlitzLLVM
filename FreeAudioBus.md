@@ -17,7 +17,7 @@ FreeAudioBus:Void bus:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `bus` | In | Int32 | required | A bus from [CreateAudioBus](CreateAudioBus). `0` (the master bus) is ignored, anything else that is not a bus is a runtime error. |
+| `bus` | In | Int32 | required | A bus from [CreateAudioBus](CreateAudioBus). The master bus (`0`) can't be freed: it is a runtime error, like anything else that is not a bus. |
 
 ## Description
 

@@ -17,7 +17,7 @@ SoundBus:Void sound:Int32, bus:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `sound` | In | Int32 | required | A sound from [LoadSound](LoadSound) or [Load3DSound](Load3DSound). `0` is ignored. |
+| `sound` | In | Int32 | required | A sound from [LoadSound](LoadSound) or [Load3DSound](Load3DSound). Anything else, `0` included, is a runtime error. |
 | `bus` | In | Int32 | required | A bus from [CreateAudioBus](CreateAudioBus), or `0` for the master bus. Anything else is a runtime error. |
 
 ## Description

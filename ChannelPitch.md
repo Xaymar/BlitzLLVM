@@ -27,7 +27,7 @@ Changes the speed and the pitch of a channel that is playing or paused. The valu
 ## Differences
 
 * Changing the pitch also changes the speed, because the sound is resampled. There is no way to keep the speed.
-* A debug build (`-d`) stops the program when the channel was never given out. A channel that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
+* The channel 0, which [PlaySound](PlaySound) gives when there is no sound device, stops the program: check for it. A channel that was never given out stops a debug build (`-d`), and one that is over is fine everywhere, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

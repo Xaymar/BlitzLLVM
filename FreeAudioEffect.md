@@ -17,7 +17,7 @@ FreeAudioEffect:Void effect:Int32
 
 | Parameter | Mode | Type | Default | Description |
 |---|---|---|---|---|
-| `effect` | In | Int32 | required | An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). `0` is ignored, anything else that is not an effect is a runtime error. |
+| `effect` | In | Int32 | required | An effect from [AddAudioEffect](AddAudioEffect) or [AddChannelEffect](AddChannelEffect). Anything else, `0` included, is a runtime error. |
 
 ## Description
 

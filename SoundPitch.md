@@ -26,7 +26,7 @@ Sets the playback frequency that channels of this sound start with, in hertz. Ch
 
 ## Differences
 
-* A debug build (`-d`) stops the program when the sound is 0 (a sound that failed to load) or does not exist, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a sound that failed to load, or a sound that does not exist, stops the program, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

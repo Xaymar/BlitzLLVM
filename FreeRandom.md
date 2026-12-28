@@ -23,7 +23,7 @@ FreeRandom:Void random:Int32
 
 <img class="product" src="media/bl-20x14.png" alt="BlitzLLVM" title="BlitzLLVM" width="20" height="14"> This command does not exist in the original Blitz products. BlitzLLVM adds it.
 
-Frees a generator that [CreateRandom](CreateRandom) made. Its handle can be given to the next generator that is made, so don't use it after this. `FreeRandom 0` does nothing, except in a debug build, which stops with an error.
+Frees a generator that [CreateRandom](CreateRandom) made. Its handle can be given to the next generator that is made, so don't use it after this. `FreeRandom 0` is a runtime error.
 
 ## Differences
 

@@ -19,7 +19,7 @@ MovieChannel:Int32 movie:Int32
 |---|---|---|---|---|
 | `movie` | In | Int32 | required | A movie handle from [OpenMovie](OpenMovie). |
 
-**Returns:** The channel, `0` for a movie without sound or without a sound device. It stays the same until [CloseMovie](CloseMovie), across [SeekMovie](SeekMovie) and loops.
+**Returns:** The channel, `0` for a movie without sound or without a sound device. Check for it before you give it to a channel command, which stops on `0`. It stays the same until [CloseMovie](CloseMovie), across [SeekMovie](SeekMovie) and loops.
 
 ## Description
 

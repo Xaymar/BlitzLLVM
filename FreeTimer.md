@@ -21,7 +21,7 @@ FreeTimer:Void timer:Int32
 
 ## Description
 
-Deletes a timer you no longer need. Passing 0 does nothing.
+Deletes a timer you no longer need. 0 is a runtime error.
 
 ## Related Commands
 

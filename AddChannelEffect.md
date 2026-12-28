@@ -29,7 +29,7 @@ Adds an effect to the chain of one channel, such as a low-pass for a sound behin
 
 ## Differences
 
-* The chain runs on the sound after its volume and pitch, before its pan. An echo or reverb on a channel stops with the sound: put the channel on a bus with the effect when the tail should ring out. When the channel ends, its effects still take their commands, which then change nothing, like the commands of a channel that is over. A channel that is over, or no channel (`0`, when there is no sound device), gives such an effect too.
+* The chain runs on the sound after its volume and pitch, before its pan. An echo or reverb on a channel stops with the sound: put the channel on a bus with the effect when the tail should ring out. When the channel ends, its effects still take their commands, which then change nothing, like the commands of a channel that is over. A channel that is over gives such an effect too. The channel `0` is a runtime error, also when there is no sound device.
 
 ## Examples
 

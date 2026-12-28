@@ -29,7 +29,7 @@ Sets the volume of the sound of a movie, from 0 (silent) to 1 (the sound of the 
 ## Differences
 
 * The sound of a movie plays on a channel of its own ([MovieChannel](MovieChannel)), so [ChannelVolume](ChannelVolume) on it sets the same volume, and the volume of its [audio bus](Audio-Buses) applies on top.
-* A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

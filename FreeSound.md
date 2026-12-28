@@ -25,7 +25,7 @@ Throws a loaded sound away and frees its memory. Channels that are playing this 
 
 ## Differences
 
-* FreeSound with a handle that was freed already, or with 0, is ignored. A program compiled with `-d` stops with an error message instead, see [Debug-Handle-Checks](Debug-Handle-Checks).
+* The 0 of a sound that failed to load stops the program. A sound that was freed already is ignored, except in a debug build (`-d`), which stops, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 

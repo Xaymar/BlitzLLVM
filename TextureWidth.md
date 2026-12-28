@@ -28,7 +28,7 @@ _Not documented yet._
 
 ## Differences
 
-* A debug build (`-d`) stops the program when the texture does not exist, other builds give 0, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a texture that failed to load stops the program. Any other texture that does not exist stops a debug build (`-d`) and gives 0 in other builds, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Related Commands
 

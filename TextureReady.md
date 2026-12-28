@@ -19,7 +19,7 @@ TextureReady:Int32 texture:Int32
 |---|---|---|---|---|
 | `texture` | In | Int32 | required | The texture to ask about. |
 
-**Returns:** 1 if the texture is loaded, and 0 if it is still loading or does not exist.
+**Returns:** 1 if the texture is loaded, and 0 if it is still loading or was freed. The texture 0 is a runtime error.
 
 ## Description
 

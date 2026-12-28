@@ -19,7 +19,7 @@ ImageReady:Int32 image:Int32
 |---|---|---|---|---|
 | `image` | In | Int32 | required | The image to ask about. |
 
-**Returns:** 1 if the image is loaded, and 0 if it is still loading or does not exist.
+**Returns:** 1 if the image is loaded, and 0 if it is still loading or was freed. The image 0 is a runtime error.
 
 ## Description
 

@@ -19,7 +19,7 @@ EntityReady:Int32 entity:Int32
 |---|---|---|---|---|
 | `entity` | In | Int32 | required | The entity to ask about. |
 
-**Returns:** 1 if the entity is loaded, and 0 if it is still loading or does not exist.
+**Returns:** 1 if the entity is loaded, and 0 if it is still loading or was freed. The entity 0 is a runtime error.
 
 ## Description
 

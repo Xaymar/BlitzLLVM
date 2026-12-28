@@ -32,7 +32,7 @@ Draws the current picture of a movie into the current buffer. For a video the mo
 ## Differences
 
 * Draws the newest picture whose time has come, stretched to the size given (smooth, not pixel by pixel). It does not look at the origin and viewport, like the original, and a movie that goes over the edge of the screen is cut at it. What a program shows at the start, in the middle and at the end of a 3 second movie, drawn at its size, at a smaller size and at a bigger one, is in [drawmovie_start.webp](media/movies/drawmovie_start.webp), [drawmovie_middle.webp](media/movies/drawmovie_middle.webp) and [drawmovie_end.webp](media/movies/drawmovie_end.webp) (made by tools/render_movie_samples.py).
-* A debug build (`-d`) stops the program when the movie does not exist, for example the 0 of a movie that failed to open, other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
+* The 0 of a movie that failed to open stops the program. A movie that was closed stops only a debug build (`-d`), other builds ignore the command, see [Debug handle checks](Debug-Handle-Checks).
 
 ## Examples
 
