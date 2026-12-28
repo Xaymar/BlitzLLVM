@@ -371,7 +371,9 @@ namespace blitzllvm::runtime::gfx {
 			return;
 		}
 		if (!ready) {
+			begin_commands(); // The lookup textures are uploaded, and unlike in record_antialias nothing is being recorded here.
 			create_resources();
+			submit_commands();
 		}
 		pipelines_for(blitzllvm::runtime::rhi::format::rgba8);
 		pipelines_for(g.buffer_format);
