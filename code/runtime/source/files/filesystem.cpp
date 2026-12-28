@@ -15,6 +15,7 @@
 
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/memory.hpp"
+#include "core/handle_check.hpp"
 #include "core/mapped_file.hpp"
 #include "files/internal.hpp"
 #include "system/names.hpp"
@@ -233,6 +234,10 @@ extern "C" {
 	}
 
 	void bb_close_dir(int32_t handle) {
+		if (handle == 0) {
+			bb_handle_zero("CloseDir", "directory");
+			return;
+		}
 		bb_stream* stream = bb_stream_get(handle, "CloseDir");
 		bb_free(stream->user);
 		bb_name_dir_close(static_cast<bb_name_dir*>(stream->dir_handle));
