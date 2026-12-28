@@ -107,7 +107,7 @@ keeps the two in step and means the help only has to explain each feature once.
 the modern set of the BlitzLLVM it is built with. A feature that joins the set later (see *Later candidates*) is also
 turned on by `modern` from then on, and there are no editions such as `modern 2.0`. A program that must not change on an
 update lists the single features it wants instead of `modern`, or turns off the ones it doesn't want
-(`;#pragma modern no-short-circuit`).
+(`;#pragma modern no-entity-overrides`).
 
 The `no-` forms are only useful together with `modern` or with a CLI option, as every feature is off unless something
 turns it on.
@@ -191,8 +191,9 @@ EntityAlpha mesh, 1.0       ; Fully opaque (modern), instead of 0.5 (original).
 
 Not part of this design, only listed to check that the scheme has room for them. Each would get its own design first.
 
-* `short-circuit`: `And` and `Or` stop as soon as the result is known, like `AndAlso`/`OrElse` elsewhere. The original
-  always evaluates both sides, and they are bitwise.
+* ~~`short-circuit`~~: replaced by the idea of separate operators `&&` and `||`
+  ([#1551](https://github.com/Xaymar/BlitzLLVM/issues/1551)). `And` and `Or` stay bitwise and evaluate both sides in
+  every mode.
 * ~~`strict`~~: done as `forbid-implicit-variables` (#965).
 * Anything else where the original does something surprising that a program can't rely on in a useful way.
 
