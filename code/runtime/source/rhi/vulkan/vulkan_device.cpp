@@ -1632,13 +1632,13 @@ namespace blitzllvm::runtime::gfx {
 		set_info.pBindings = binding.data();
 		check(vkCreateDescriptorSetLayout(vkd.device, &set_info, nullptr, &vkd.set_layout), "vkCreateDescriptorSetLayout");
 
-		// Next to the textures: the groups of SMAA (5 of 3 images for each of 8 cameras) and of the transparency (one of 8 images for each of 4 sizes).
+		// Next to the textures: the groups of SMAA (6 of 3 images for each of 8 cameras) and of the transparency (one of 8 images for each of 4 sizes).
 		std::array<VkDescriptorPoolSize, 3> pool_sizes = {
-			{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 5 * 3 + 4 * 8}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 + frame_slots}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8 * frame_slots}}
+			{{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, device_pool_textures * texture_layer_bindings + 8 * 6 * 3 + 4 * 8}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 + frame_slots}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8 * frame_slots}}
 		}; // Storage: the three of the draw data (set 2) per slot, and the rest.
 		VkDescriptorPoolCreateInfo dpool_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
 		dpool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-		dpool_info.maxSets = device_pool_textures + 2 + 4 * frame_slots + 8 * 5 + 4;
+		dpool_info.maxSets = device_pool_textures + 2 + 4 * frame_slots + 8 * 6 + 4;
 		dpool_info.poolSizeCount = 3;
 		dpool_info.pPoolSizes = pool_sizes.data();
 		check(vkCreateDescriptorPool(vkd.device, &dpool_info, nullptr, &vkd.set_pool), "vkCreateDescriptorPool");
