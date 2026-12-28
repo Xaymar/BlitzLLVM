@@ -403,7 +403,8 @@ Function ShipCreate()
 	EntityTexture sp_hull, sp_cubetex, 0, 0
 	EntityTexture sp_hull, panel, 0, 1
 	sp_cubecam = CreateCamera()
-	CameraRange sp_cubecam, 1, 8000
+	; Starts past the hull (12 m long), so that the ship does not reflect its own wings.
+	CameraRange sp_cubecam, 7, 8000
 	CameraViewport sp_cubecam, 0, 0, 128, 128
 	CameraClsColor sp_cubecam, 0, 0, 0
 	EntityOrder sp_cubecam, 40
