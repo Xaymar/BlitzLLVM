@@ -36,11 +36,3 @@ inline void bb_handle_missing(const char* what, const char* kind, int32_t handle
 		bb_handle_error(what, kind, handle);
 	}
 }
-
-// What the areas that are not moved over yet still use: only a debug build stops, also on 0.
-#define BB_DEBUG_HANDLE_MISSING(what, kind, handle) \
-	do { \
-		if (__builtin_expect(bb_is_debug() != 0, 0)) { \
-			bb_handle_error((what), (kind), static_cast<int32_t>(handle)); \
-		} \
-	} while (0)
