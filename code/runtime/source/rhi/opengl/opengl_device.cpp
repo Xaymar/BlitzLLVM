@@ -164,9 +164,10 @@ namespace blitzllvm::runtime::gfx {
 
 		struct pipeline_object {
 			blitzllvm::runtime::rhi::pipeline_recipe recipe;
-			std::unordered_map<blitzllvm::runtime::rhi::format, gl_pipeline> built;
+			std::unordered_map<uint32_t, gl_pipeline> built; // By the format of the target, plus palette_key for a 3D pipeline with a palette.
 			bool alive = false;
 			bool fixed = false;
+			bool is3d = false; // A 3D pipeline (pipeline_desc.depth), known once a version of it was built.
 		};
 
 		// Tells when the GPU is done with what a frame slot sent. A thread of a window looks at it too (under fence_lock), so one is never freed, only used again.
@@ -735,11 +736,14 @@ namespace blitzllvm::runtime::gfx {
 			pipeline_object& object = pipeline_objects[pipeline.id - 1];
 			// A target that is not the format of the buffers (when those are not RGBA8) gets the one made for RGBA8, as on Vulkan.
 			blitzllvm::runtime::rhi::format key = object.fixed ? blitzllvm::runtime::rhi::format::undefined : (((format == g.buffer_format) || has_own_pipelines(format)) && (format != blitzllvm::runtime::rhi::format::rgba8) ? format : blitzllvm::runtime::rhi::format::rgba8);
-			auto found = object.built.find(key);
+			const uint32_t palette = ((g.buffer_depth == 8) && !object.fixed) ? palette_key : 0u;
+			auto found = object.built.find(static_cast<uint32_t>(key) | (object.is3d ? palette : 0u));
 			if (found != object.built.end()) {
 				return found->second;
 			}
-			return object.built[key] = build_pipeline(object.recipe(key));
+			const blitzllvm::runtime::rhi::pipeline_desc desc = object.recipe(key);
+			object.is3d = desc.depth;
+			return object.built[static_cast<uint32_t>(key) | (object.is3d ? palette : 0u)] = build_pipeline(desc);
 		}
 
 		static void use_program(const gl_program* program) {
@@ -1218,7 +1222,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 	pipeline create_fixed_pipeline(const pipeline_desc& desc) {
 		pipeline_object object;
 		object.fixed = true;
-		object.built[format::undefined] = build_pipeline(desc);
+		object.built[static_cast<uint32_t>(format::undefined)] = build_pipeline(desc);
 		return new_pipeline(std::move(object));
 	}
 
@@ -1228,7 +1232,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 		gl_pipeline built;
 		built.compute = true;
 		built.program = program_of(compute, shader(), nullptr);
-		object.built[format::undefined] = built;
+		object.built[static_cast<uint32_t>(format::undefined)] = built;
 		return new_pipeline(std::move(object));
 	}
 
@@ -1721,7 +1725,7 @@ namespace blitzllvm::runtime::rhi::opengl {
 	}
 
 	void bind_compute_pipeline(pipeline p) {
-		const gl_pipeline* built = &pipeline_objects[p.id - 1].built[format::undefined];
+		const gl_pipeline* built = &pipeline_objects[p.id - 1].built[static_cast<uint32_t>(format::undefined)];
 		calls.record([=] {
 			direct::bind_compute_pipeline(built);
 		});

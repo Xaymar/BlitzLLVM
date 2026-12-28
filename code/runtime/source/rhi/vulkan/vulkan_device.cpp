@@ -701,7 +701,8 @@ namespace blitzllvm::runtime::gfx {
 
 	namespace vulkan_device {
 		// A version of a pipeline for a target: the format of the target, plus stencil_key when the depth attachment of the pass has stencil,
-		// plus 15 minus the color mask (set_color_mask) of a 3D pipeline from mask_shift on, which is 0 for all colors.
+		// plus 15 minus the color mask (set_color_mask) of a 3D pipeline from mask_shift on, which is 0 for all colors,
+		// plus palette_key for a 3D pipeline with a palette.
 		static constexpr uint32_t stencil_key = 0x100;
 		static constexpr uint32_t mask_shift = 9;
 
@@ -737,7 +738,8 @@ namespace blitzllvm::runtime::gfx {
 		stencil = stencil && (!object.depth_known || object.has_depth);
 		// Only 3D pipelines have versions for other color masks; the mask of the others stays as it is.
 		mask = (object.depth_known && !object.is3d) ? 15 : (mask & 15);
-		uint32_t key = static_cast<uint32_t>(target) | (stencil ? stencil_key : 0u) | (static_cast<uint32_t>(15 - mask) << mask_shift);
+		const bool palette = (g.buffer_depth == 8) && !object.fixed && (!object.depth_known || object.is3d);
+		uint32_t key = static_cast<uint32_t>(target) | (palette ? palette_key : 0u) | (stencil ? stencil_key : 0u) | (static_cast<uint32_t>(15 - mask) << mask_shift);
 		auto found = object.built.find(key);
 		if (found != object.built.end()) {
 			return found->second;
@@ -748,7 +750,7 @@ namespace blitzllvm::runtime::gfx {
 		object.is3d = desc.depth;
 		object.scene3d = blitzllvm::runtime::rhi::reads_vertex3d(desc.vertices);
 		object.lines3d = desc.vertices == blitzllvm::runtime::rhi::vertex_layout::scene3d_lines;
-		if ((stencil && !object.has_depth) || ((mask != 15) && !object.is3d)) {
+		if ((stencil && !object.has_depth) || (((mask != 15) || palette) && !object.is3d)) {
 			return vk_built_pipeline(pipeline, format, stencil && object.has_depth, object.is3d ? mask : 15);
 		}
 		built_pipeline made;

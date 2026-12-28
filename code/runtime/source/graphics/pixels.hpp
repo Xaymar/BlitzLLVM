@@ -85,6 +85,10 @@ namespace blitzllvm::runtime::gfx {
 		return is_ex_format(format) || (format == blitzllvm::runtime::rhi::format::rgba16f) || (format == blitzllvm::runtime::rhi::format::a2bgr10) || (format == blitzllvm::runtime::rhi::format::d32f);
 	}
 
+	/** Added to the format of the target in the number of a version of a 3D pipeline: the one for a Graphics with a depth of 8, whose shader draws
+		with the palette. Each backend keeps both versions, so a change of the depth to 8 and back makes nothing again. */
+	constexpr uint32_t palette_key = 0x2000;
+
 	/** A pixel of one of the formats of is_ex_format as R, G, B and A. Channels the format does not have are 0, and alpha 1, as the shaders sample them. */
 	void texel_to_float4(blitzllvm::runtime::rhi::format format, const uint8_t* texel, float32_vector4_t& rgba);
 	/** The other way around: channels of 0 to 1 are limited to that and rounded, floats are stored as they are (half floats rounded to the nearest). */
