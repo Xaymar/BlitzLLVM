@@ -253,6 +253,25 @@ if(Python3_FOUND)
 	endif()
 endif()
 
+# Every command stops on the handle 0, unless 0 means something to it, and in compatibility mode ignores it where the original does
+# (tests/null_handles). The debug build is left out on Windows, where programs built with -d do not link (known_failures_windows.txt).
+if(Python3_FOUND)
+	foreach(_MODE IN ITEMS release debug Blitz3D BlitzPlus)
+		if(WIN32 AND _MODE STREQUAL "debug")
+			continue()
+		endif()
+		set(_OPTIONS ${_MODE})
+		if(_MODE STREQUAL "release")
+			set(_OPTIONS)
+		elseif(_MODE STREQUAL "debug")
+			set(_OPTIONS -d)
+		endif()
+		string(TOLOWER "null-handles-${_MODE}" _NAME)
+		add_test(NAME "${_NAME}" COMMAND ${Python3_EXECUTABLE} -I "${TEST_DIRECTORY}/null_handles/null_handles.py" ${BLITZCC_TEST} "${PROJECT_BINARY_DIR}/${_NAME}" ${_OPTIONS})
+		set_tests_properties("${_NAME}" PROPERTIES LABELS "suite" TIMEOUT 600 PROCESSORS 4)
+	endforeach()
+endif()
+
 # The benchmark, test and tool scripts must not leave processes behind when they end (tools/procutil.py).
 if(Python3_FOUND)
 	add_test(NAME procutil COMMAND ${Python3_EXECUTABLE} "${TEST_DIRECTORY}/cli/procutil.py")

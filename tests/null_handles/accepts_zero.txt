@@ -1,0 +1,58 @@
+# The handle parameters that take 0 (Null in modern mode), as <command>.<parameter>; * stands for anything. Everything else stops the
+# program (see null_handles.py), and so does what a ! in front takes out again. A command belongs here only if 0 has a meaning of its own there.
+
+# Takes something out of a slot, or puts the default back: no parent, no texture, no shader, no sampler, no buffer of its own, the built-in font.
+EntityParent.parent
+EntityTexture.texture
+BrushTexture.texture
+SetEntityShader.shader
+SetBrushShader.shader
+SetShaderTexture.texture
+SetTextureSampler.sampler
+SetCameraBuffer.buffer
+SetCameraDepthBuffer.buffer
+SetCameraViewOf.primary
+CameraCullingSource.cameraB
+EntityCrossFade.second
+SetFont.font
+SetFontFallback.fallback
+SetGadgetFont.font
+SetTextAreaFont.font
+EmitMovie.entity
+
+# Made without a parent, a brush, a group or a second body.
+C*.parent
+!CreateBone.parent
+Load*.parent
+CreateSurface.brush
+CreateWindow.group
+CreatePhysics*Constraint.entityB
+
+# Left out: the current buffer, any window or canvas, no bank.
+LockBuffer.buffer
+UnlockBuffer.buffer
+Locked*.buffer
+ReadPixel*.buffer
+WritePixel*.buffer
+CopyPixel*.*Buffer
+CopyRect.*Buffer
+Mouse*.canvas
+MoveMouse.canvas
+HidePointer.canvas
+ShowPointer.canvas
+SetPointer.canvas
+LockMouse.window
+OpenClipboard.window
+CallDLL.*Bank
+ClearAudioScene.target
+
+# 0 is a real thing here: the world, the first physics world, the master bus, the shaders of BlitzLLVM.
+TForm*.*Entity
+*.world
+!FreePhysicsWorld.world
+*.bus
+!FreeAudioBus.bus
+!AudioBusParent.bus
+AudioBusParent.parent
+CreateAudioBus.parent
+PreloadShader.shader
