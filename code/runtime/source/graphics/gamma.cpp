@@ -407,6 +407,7 @@ namespace blitzllvm::runtime::gfx {
 		if ((shown.width != front.width) || (shown.height != front.height) || (shown.format != target)) {
 			wait_gpu(); // The frame before may still read it.
 			destroy_image(shown);
+			hdr_picture_gone();
 			shown = create_image(front.width, front.height, blitzllvm::runtime::rhi::image_color_target | blitzllvm::runtime::rhi::image_copy_source | blitzllvm::runtime::rhi::image_sampled, target); // The HDR pass samples it.
 		}
 
@@ -480,6 +481,10 @@ namespace blitzllvm::runtime::gfx {
 		}
 		file.reset(); // Closed before it takes its name.
 		rename(temporary.data(), dump_path());
+	}
+
+	void gamma_window_changed() {
+		front_view = 0;
 	}
 
 	void destroy_gamma() {

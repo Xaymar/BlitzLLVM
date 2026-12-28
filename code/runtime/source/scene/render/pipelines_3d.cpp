@@ -876,6 +876,25 @@ namespace blitzllvm::runtime::gfx {
 		build_pipelines_3d();
 	}
 
+	void prebuild_buffer_depth_3d() {
+		for (blitzllvm::runtime::rhi::pipeline pipeline : {g.opaque3d, g.solid3d, g.blend3d, g.mul3d, g.add3d, g.mul2x3d, g.wire3d[0], g.wire3d[1], g.wire3d[2], g.wire3d[3]}) {
+			if (pipeline) {
+				prebuilt(pipeline);
+			}
+		}
+	}
+
+	void bind_palette_lookup() {
+		ensure_palette_lookup();
+		// The scene of each frame has the white texture instead of the lookup texture until there is a palette (see create_3d).
+		const uint32_t current = frame_slot_index();
+		for (uint32_t slot = 0; slot < frame_slots; slot++) {
+			select_frame_slot(slot);
+			blitzllvm::runtime::rhi::set_group_image(g.scene_set, 1, palette_lookup_view(), g.sampler_point_clamp);
+		}
+		select_frame_slot(current);
+	}
+
 	std::array<gpu_image, max_depths> depth_cache;
 	static std::array<blitzllvm::runtime::rhi::binding_group, max_depths> depth_sets; // Each depth buffer as something to sample, made when a sprite with a depth fade needs it.
 

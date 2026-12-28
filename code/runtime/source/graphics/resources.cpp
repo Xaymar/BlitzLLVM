@@ -1049,7 +1049,7 @@ namespace blitzllvm::runtime::gfx {
 	// precision floats. 16 is R5G6B5, 15 is A1R5G5B5 and 12 is R4G4B4A4, which 3D drawing and 2D drawing fill with the precision they have.
 	// 8 is a palette of 256 colors (GraphicsPalette): the buffer is RGBA8 as it is drawn to, and what is shown and read is the nearest color
 	// of the palette. 0 is what the original takes to be the best the display has, which is 32.
-	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual, bool warn) {
+	blitzllvm::runtime::rhi::format pick_buffer_format(int32_t depth, int32_t& actual) {
 		struct choice {
 			int32_t depth;
 			blitzllvm::runtime::rhi::format format;
@@ -1072,9 +1072,7 @@ namespace blitzllvm::runtime::gfx {
 			actual = 8;
 			return blitzllvm::runtime::rhi::format::rgba8;
 		} else if ((depth != 12) && (depth != 15) && (depth != 16) && (depth != 24) && (depth != 30) && (depth != 32) && (depth != 64)) {
-			if (warn) {
-				fprintf(stderr, "warning: Graphics: the depth %d is not 8, 12, 15, 16, 24, 30, 32 or 64, so 32 is used.\n", depth);
-			}
+			fprintf(stderr, "warning: Graphics: the depth %d is not 8, 12, 15, 16, 24, 30, 32 or 64, so 32 is used.\n", depth);
 			wanted = 32;
 		} else if (depth == 24) {
 			wanted = 32;
@@ -1084,18 +1082,33 @@ namespace blitzllvm::runtime::gfx {
 				continue; // A smaller depth is what is left when the larger ones are not available.
 			}
 			if (blitzllvm::runtime::rhi::format_fits_buffers(c.format)) {
-				if (warn && (c.depth != wanted)) {
+				if (c.depth != wanted) {
 					fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so %d is used.\n", wanted, c.depth);
 				}
 				actual = (depth == 24) ? 24 : c.depth;
 				return c.format;
 			}
 		}
-		if (warn) {
-			fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so 32 is used.\n", wanted);
-		}
+		fprintf(stderr, "warning: Graphics: this device can't draw with a depth of %d, so 32 is used.\n", wanted);
 		actual = 32;
 		return blitzllvm::runtime::rhi::format::rgba8;
+	}
+
+	void set_buffer_depth(int32_t depth) {
+		const blitzllvm::runtime::rhi::format was = g.buffer_format;
+		const bool palette = (g.buffer_depth == 8);
+		g.requested_depth = depth;
+		g.buffer_format = pick_buffer_format(depth, g.buffer_depth);
+		if ((g.buffer_depth == 8) && !palette) {
+			bind_palette_lookup();
+		}
+		if ((g.buffer_format != was) || ((g.buffer_depth == 8) != palette)) {
+			prebuild_buffer_depth_3d();
+		}
+		if (g.buffer_format != was) {
+			blitzllvm::runtime::rhi::prebuild_pipeline(g.triangles, g.buffer_format);
+			blitzllvm::runtime::rhi::prebuild_pipeline(g.lines, g.buffer_format);
+		}
 	}
 
 	void create_buffers(uint32_t width, uint32_t height) {
@@ -1396,12 +1409,10 @@ namespace blitzllvm::runtime::gfx {
 
 		g.buffer_format = pick_buffer_format(g.requested_depth, g.buffer_depth);
 
-		blitzllvm::runtime::rhi::shader vs = create_shader_source("draw2d.bbs", 'v');
-		blitzllvm::runtime::rhi::shader fs = create_shader_source("draw2d.bbs", 'f');
-		g.triangles = create_flat_pipeline(vs, fs, blitzllvm::runtime::rhi::topology::triangles, g.layout);
-		g.lines = create_flat_pipeline(vs, fs, blitzllvm::runtime::rhi::topology::lines, g.layout);
-		destroy_shader(vs);
-		destroy_shader(fs);
+		g.flat_vs = create_shader_source("draw2d.bbs", 'v');
+		g.flat_fs = create_shader_source("draw2d.bbs", 'f');
+		g.triangles = create_flat_pipeline(g.flat_vs, g.flat_fs, blitzllvm::runtime::rhi::topology::triangles, g.layout);
+		g.lines = create_flat_pipeline(g.flat_vs, g.flat_fs, blitzllvm::runtime::rhi::topology::lines, g.layout);
 
 		// Textures: a white pixel for untextured drawing, and the font.
 		const std::array<uint8_t, 4> white = {255, 255, 255, 255};

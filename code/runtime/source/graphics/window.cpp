@@ -174,13 +174,6 @@ extern "C" {
 		blitzllvm::runtime::rhi::forget_backend_state();
 	}
 
-	// Whether the device that is there can draw a Graphics of the depth. The format of the buffers and the palette
-	// of a depth of 8 are built into the pipelines of the device, so another one of them needs another device.
-	static bool device_fits(int32_t depth) {
-		int32_t actual = 32;
-		return (pick_buffer_format(depth, actual, false) == g.buffer_format) && ((actual == 8) == (g.buffer_depth == 8));
-	}
-
 	// What a second call of Graphics takes down where the device stays: the window and what has its size. Pipelines, images, textures and the
 	// other windows are of the device, so they stay as they are.
 	static void release_window() {
@@ -199,6 +192,7 @@ extern "C" {
 		if (surface().window) {
 			blitzllvm::runtime::wnd::destroy_window(surface().window);
 		}
+		gamma_window_changed();
 		hdr_window_changed();
 		bb_free(g.ops);
 		forget_recorded();
@@ -224,11 +218,11 @@ extern "C" {
 		if (!keep) {
 			free_program_graphics();
 		}
-		// A second call changes the resolution: the window and the buffers are made again, on the same device where it can draw with the
-		// depth asked for, and the images and textures that are left (all of them with keep) keep what they had.
+		// A second call changes the resolution: the window and the buffers are made again, on the same device unless it is
+		// lost, and the images and textures that are left (all of them with keep) keep what they had.
 		const bool first = !g.created;
 		const bool wireframe = g.wireframe; // Kept with keep: the state of Graphics is made new below.
-		const bool reuse = g.created && !g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && !device_lost() && device_fits(depth);
+		const bool reuse = g.created && !g.headless && !bb_env_bool("BLITZLLVM_HEADLESS", 0) && !device_lost();
 		const bool remake = g.created && !g.headless && !reuse;
 		if (reuse) {
 			release_window();
@@ -247,17 +241,10 @@ extern "C" {
 			test_lazy_device(path); // Test hook: a device before the window, as a program that opens its own windows first would have (see graphics/surfaces.cpp).
 		}
 #endif
-		// A device from before there was a window of Graphics (ensure_device) is kept as well, if it draws with the depth asked for: the
-		// window gets a surface on it. Otherwise the device is made again, for the depth.
-		bool keep_device = blitzllvm::runtime::rhi::has_device();
-		if (keep_device && !reuse && !device_fits(depth)) {
-			bb_end_graphics();
-			keep_device = false;
-		}
-		g.requested_depth = depth;
-		if (keep_device) {
-			pick_buffer_format(depth, g.buffer_depth); // The format stays, create_device would pick the same.
-		} else {
+		// A device from before there was a window of Graphics (ensure_device) is kept as well: the window gets a surface on it.
+		const bool keep_device = blitzllvm::runtime::rhi::has_device();
+		if (!keep_device) { // set_buffer_depth does it for the device that is there, once the window is.
+			g.requested_depth = depth;
 			g.buffer_depth = (depth == 8 || depth == 12 || depth == 15 || depth == 16 || depth == 24 || depth == 30 || depth == 64) ? depth : 32;
 			g.buffer_format = blitzllvm::runtime::rhi::format::rgba8;
 		}
@@ -332,6 +319,9 @@ extern "C" {
 			}
 		} else {
 			blitzllvm::runtime::rhi::create_device();
+		}
+		if (keep_device) {
+			set_buffer_depth(depth);
 		}
 		create_buffers(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
 		create_swapchain();
@@ -412,6 +402,9 @@ void blitzllvm::runtime::gfx::destroy_device_objects() {
 	rhi::destroy_buffer(g.vertex_buffer);
 	rhi::destroy_buffer(g.vertex_buffer_alt);
 	rhi::destroy_buffer(g.vertex_buffer_alt2);
+	destroy_shader(g.flat_vs);
+	destroy_shader(g.flat_fs);
+	g.flat_vs = g.flat_fs = blitzllvm::runtime::rhi::shader();
 	blitzllvm::runtime::rhi::destroy_pipelines();
 	blitzllvm::runtime::rhi::destroy_layouts();
 	blitzllvm::runtime::rhi::destroy_group_pool();
@@ -426,7 +419,7 @@ void blitzllvm::runtime::gfx::destroy_device_objects() {
 
 // A device while there is no window of Graphics, for windows of their own (see graphics/surfaces.cpp). The GPU is picked by
 // what can show pictures in a window, so a hidden one stands in for the windows to come and goes away again at once. The
-// device draws with a depth of 32 until Graphics asks for another one, which makes it again.
+// device draws with a depth of 32 until Graphics asks for another one.
 bool blitzllvm::runtime::gfx::ensure_device() {
 	if (blitzllvm::runtime::rhi::has_device()) {
 		return true;

@@ -32,6 +32,10 @@ namespace blitzllvm::runtime::gfx {
 	/** Turns the picture that is shown into scRGB (HDR) for the swapchain. Expects an open command buffer and the picture in the transfer source layout, returns the image to present. */
 	gpu_image* apply_hdr(gpu_image& picture);
 	void destroy_hdr();
+	/** Graphics made other buffers on the same device: what the gamma pass read is gone, and another picture can be where it was. */
+	void gamma_window_changed();
+	/** The picture that the HDR pass read is gone, and another one can be where it was. */
+	void hdr_picture_gone();
 	/** Graphics made another window on the same device: the system is told about the picture again. */
 	void hdr_window_changed();
 	/** Whether the HDR pass runs for BLITZLLVM_TEST_HDR even without an HDR swapchain, so that tests can read what it makes. */
@@ -70,6 +74,10 @@ namespace blitzllvm::runtime::gfx {
 	void set_entity_lighting_default(int32_t mode);
 	/** Makes the 3D pipelines again, as whether they dither is part of them. */
 	void rebuild_pipelines_3d();
+	/** Builds the 3D pipelines for the format and the palette that the buffers have now, where they are not there yet. */
+	void prebuild_buffer_depth_3d();
+	/** Gives the 3D shaders the lookup texture of the palette, for a device that was made without one. */
+	void bind_palette_lookup();
 	void preload_pipelines_3d(bool all); // PreloadShader 0 (shaders/custom.cpp).
 	void preload_oit(bool all);
 	void preload_antialias(bool all);
