@@ -128,6 +128,29 @@ Function SpFly(u#)
 	RotateEntity sp_ship, EntityPitch(sp_ship), yaw, sp_bank
 End Function
 
+; Sectors (JourneyOrigin): over Arden the local layer's coordinates reach thousands of km (the approach starts 3,800 km out), where
+; a float only resolves a quarter of a metre and the original Blitz3D's matrices shake the ship and the camera. As Blitz3D games do it,
+; the scene is moved so that the ship stays within SP_SECTOR of the origin, in steps of 1 km; within SP_NEAR of the pole (the ground,
+; the city) it stays where it is.
+Const SP_SECTOR# = 10000.0, SP_NEAR# = 50000.0
+Function SpSector()
+	x# = 0 : y# = 0 : z# = 0
+	If SpPole Then
+		sx# = EntityX(sp_ship) : sy# = EntityY(sp_ship) : sz# = EntityZ(sp_ship)
+		If sx * sx + sy * sy + sz * sz > SP_NEAR * SP_NEAR Then
+			x = JourneyOrX : y = JourneyOrY : z = JourneyOrZ
+			If Abs(sx - x) > SP_SECTOR Or Abs(sy - y) > SP_SECTOR Or Abs(sz - z) > SP_SECTOR Then
+				x = Floor(sx / 1000 + 0.5) * 1000 : y = Floor(sy / 1000 + 0.5) * 1000 : z = Floor(sz / 1000 + 0.5) * 1000
+			EndIf
+		EndIf
+	EndIf
+	If JourneyOrigin(x, y, z) Then
+		; The cameras are in the world, not in the scene: they move with it.
+		TranslateEntity sp_cam, JourneyShiftX, JourneyShiftY, JourneyShiftZ
+		TrailsShift JourneyShiftX, JourneyShiftY, JourneyShiftZ
+	EndIf
+End Function
+
 ; The places of the script in the system: out of the jump near Tauros, the belt on the way to Arden, the battle just past it (all on
 ; one line, the line the ship flies); the entry over Arden and where the cruise ends.
 Function SpPlan()
@@ -178,7 +201,7 @@ End Function
 ; The ship over Arden: from its place in the pole frame (the local layer), where it is in the system layer.
 Function SpOverArden()
 	SpPole = True
-	SpQX = EntityX(sp_ship, True) : SpQY = EntityY(sp_ship, True) : SpQZ = EntityZ(sp_ship, True)
+	SpQX = EntityX(sp_ship) : SpQY = EntityY(sp_ship) : SpQZ = EntityZ(sp_ship)
 	SyWhere SY_ARDEN, SpT
 	SpSX = SyKX + SpQX / SP_KM
 	SpSY = SyKY + (SP_ARDENR * 1000 + SpQY) / SP_KM
@@ -513,6 +536,7 @@ Function SegmentUpdate(segment, frame, u#)
 			Next
 	End Select
 	If segment = 7 And u < 0.88 Then ShipChase 30, 8, 0
+	SpSector()
 
 	; In the air: the sky, the fog, the height over the ground, the far layers switched off once the sky hides them.
 	; Over Arden: the air thickens from 100 km down (the sky, the fog over the ground of the local layer and the orbit layer alike), the

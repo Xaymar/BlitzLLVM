@@ -357,7 +357,7 @@ Function SpDome(a#)
 	If a <= 0.001 Then HideEntity sp_dome : Return
 	ShowEntity sp_dome
 	EntityAlpha sp_dome, a
-	PositionEntity sp_dome, EntityX(sp_cam, True), EntityY(sp_cam, True), EntityZ(sp_cam, True)
+	PositionEntity sp_dome, EntityX(sp_cam, True), EntityY(sp_cam, True), EntityZ(sp_cam, True), True
 	; The colours follow the sun now and then.
 	If Abs(SpFrame - sp_domeframe) < 30 Then Return
 	sp_domeframe = SpFrame
@@ -430,7 +430,7 @@ End Function
 
 ; Every frame after the script placed the ship: its speed, the flame, the reflection, the engine's sound.
 Function ShipUpdate(thrust#)
-	x# = EntityX(sp_ship, True) : y# = EntityY(sp_ship, True) : z# = EntityZ(sp_ship, True)
+	x# = EntityX(sp_ship) : y# = EntityY(sp_ship) : z# = EntityZ(sp_ship)
 	SpSpeed = Sqr((x - SpLastX) * (x - SpLastX) + (y - SpLastY) * (y - SpLastY) + (z - SpLastZ) * (z - SpLastZ))
 	SpLastX = x : SpLastY = y : SpLastZ = z
 	If thrust > 0 And sp_hullshown Then

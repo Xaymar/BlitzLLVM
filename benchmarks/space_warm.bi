@@ -18,7 +18,7 @@ Function SpWarmCreate()
 	EntityOrder sp_warmcam, 45
 	SetCameraBuffer sp_warmcam, TextureBuffer(sp_warmtex)
 	CameraProjMode sp_warmcam, 0
-	sp_warmpiv = CreatePivot(JourneyScene)
+	sp_warmpiv = CreatePivot(JourneyFree)
 	PositionEntity sp_warmpiv, 0, SP_WARMY, 0
 	sp_warmn = 0 : sp_warmi = 0 : sp_warmcopy = 0 : sp_warmed = 0
 End Function

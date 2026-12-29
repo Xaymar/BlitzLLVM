@@ -19,7 +19,7 @@ Function TrailsCreate()
 	glow = JourneyTexture(TEX_PARTICLE, 32)
 	tr_dustn = Int(900 * JourneyScale * TR_CPU) + 100
 	If tr_dustn > TR_DUSTMAX Then tr_dustn = TR_DUSTMAX
-	tr_dust = CreateMesh(JourneyScene)
+	tr_dust = CreateMesh(JourneyFree)
 	tr_dusts = CreateSurface(tr_dust)
 	For k = 0 To tr_dustn - 1
 		TrDX(k) = BenchRnd(-TR_BOX, TR_BOX) : TrDY(k) = BenchRnd(-TR_BOX, TR_BOX) : TrDZ(k) = BenchRnd(-TR_BOX, TR_BOX)
@@ -32,7 +32,7 @@ Function TrailsCreate()
 	EntityFX tr_dust, 1 + 2 + 16 + 32
 	HideEntity tr_dust
 	; The ribbons: two vertices per point, the newest point first.
-	tr_ribbon = CreateMesh(JourneyScene)
+	tr_ribbon = CreateMesh(JourneyFree)
 	tr_rs = CreateSurface(tr_ribbon)
 	For r = 0 To TR_RIBBONS - 1
 		For i = 0 To TR_LEN - 1
@@ -55,6 +55,16 @@ Function TrSource(r)
 		Default : TFormPoint 5.4, -0.2, -1.9, sp_ship, 0
 	End Select
 	TrPX(r) = TFormedX() : TrPY(r) = TFormedY() : TrPZ(r) = TFormedZ()
+End Function
+
+; The scene moved to another sector (JourneyOrigin): the trails, kept in coordinates of the world, move with it.
+Function TrailsShift(dx#, dy#, dz#)
+	For r = 0 To TR_RIBBONS - 1
+		For i = 0 To TR_LEN - 1
+			TrX(r, i) = TrX(r, i) + dx : TrY(r, i) = TrY(r, i) + dy : TrZ(r, i) = TrZ(r, i) + dz
+		Next
+	Next
+	tr_lx = tr_lx + dx : tr_ly = tr_ly + dy : tr_lz = tr_lz + dz
 End Function
 
 ; Every frame after the ship and the camera moved: dust (space only), the engines' trails (thrust 0 to 1), the vapour.

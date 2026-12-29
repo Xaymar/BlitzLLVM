@@ -297,7 +297,8 @@ Function TeBuild(n.TeNode)
 					f = CopyEntity(TeTree(k, 0), n\nearp)
 					For q = 0 To 1
 						If q = 0 Then g = e Else g = f
-						PositionEntity g, x, h - 0.5, z, True
+						TFormPoint x, h - 0.5, z, JourneyScene, 0
+						PositionEntity g, TFormedX(), TFormedY(), TFormedZ(), True
 						TurnEntity g, 0, yaw, 0
 						ScaleEntity g, sc, sc, sc
 					Next
@@ -523,7 +524,8 @@ Function TerrainUpdate(on)
 		Return
 	EndIf
 	If te_root = Null Then te_root = TeNew(-TE_HALF, -TE_HALF, TE_HALF * 2, 0)
-	cx# = EntityX(sp_cam, True) : cy# = EntityY(sp_cam, True) : cz# = EntityZ(sp_cam, True)
+	; The camera in the scene's coordinates (the scene may be moved to another sector, JourneyOrigin).
+	cx# = EntityX(sp_cam, True) + JourneyOrX : cy# = EntityY(sp_cam, True) + JourneyOrY : cz# = EntityZ(sp_cam, True) + JourneyOrZ
 	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_shown = 0
 	TeWalk te_root, cx, cy, cz
@@ -567,7 +569,7 @@ Function TeTreeLod(cx#, cy#, cz#)
 			If near Then
 				For i = 1 To CountChildren(n\farp)
 					f = GetChild(n\farp, i) : e = GetChild(n\nearp, i)
-					ex# = EntityX(f, True) - cx : ey# = EntityY(f, True) - cy : ez# = EntityZ(f, True) - cz
+					ex# = EntityX(f, True) + JourneyOrX - cx : ey# = EntityY(f, True) + JourneyOrY - cy : ez# = EntityZ(f, True) + JourneyOrZ - cz
 					If ex * ex + ey * ey + ez * ez < te_near * te_near Then
 						ShowEntity e : HideEntity f : te_fulltrees = te_fulltrees + 1
 					Else
