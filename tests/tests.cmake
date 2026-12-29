@@ -559,7 +559,10 @@ add_executable(kernels_test "${TEST_DIRECTORY}/cpu/kernels_test.cpp" "${PROJECT_
 target_compile_definitions(kernels_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
 target_include_directories(kernels_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include")
 # The UTF-8 kernels of kernels/utf8.cpp, compared tier by tier with a decoder written out the long way.
-add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/utf8.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp")
+add_executable(kernels_utf8_test "${TEST_DIRECTORY}/cpu/kernels_utf8_test.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/utf8.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/kernels/kernels.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/cpu.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/core/environment.cpp" "${PROJECT_SOURCE_DIR}/../../code/runtime/source/text/simdutf_source.cpp")
+# The simdutf settings of code/runtime/CMakeLists.txt, which the long text of the UTF-8 kernels goes to.
+target_compile_definitions(kernels_utf8_test PRIVATE SIMDUTF_FEATURE_UTF16=0 SIMDUTF_FEATURE_UTF32=0 SIMDUTF_FEATURE_BASE64=0 SIMDUTF_FEATURE_DETECT_ENCODING=0 SIMDUTF_FEATURE_LATIN1=0 SIMDUTF_FEATURE_ASCII=0 SIMDUTF_IMPLEMENTATION_ICELAKE=0)
+target_include_directories(kernels_utf8_test SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/../../third_party/simdutf/include" "${PROJECT_SOURCE_DIR}/../../third_party/simdutf/src")
 target_compile_definitions(kernels_utf8_test PRIVATE BB_TEST_HOOKS) # Reads BLITZLLVM_TEST_CPU, see core/affinity.cpp and core/cpu.cpp.
 target_include_directories(kernels_utf8_test PRIVATE "${PROJECT_SOURCE_DIR}/../../code/runtime/include")
 # The kernels of kernels/mesh_geometry.cpp, compared tier by tier with their scalar versions. C++ like the runtime, without the rest of it.

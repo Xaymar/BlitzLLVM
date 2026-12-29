@@ -29,6 +29,11 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/utf8proc/utf8proc.c")
 	message(FATAL_ERROR "The submodule 'third_party/utf8proc' is missing, run 'git submodule update --init' first.")
 endif()
 
+# simdutf is compiled into the runtime from its sources (text/simdutf_source.cpp), so it is not built on its own either.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/simdutf/src/simdutf.cpp")
+	message(FATAL_ERROR "The submodule 'third_party/simdutf' is missing, run 'git submodule update --init' first.")
+endif()
+
 # cgltf is a single header that is compiled into the runtime (models/gltf.cpp), so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/cgltf/cgltf.h")
 	message(FATAL_ERROR "The submodule 'third_party/cgltf' is missing, run 'git submodule update --init' first.")

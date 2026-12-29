@@ -131,6 +131,7 @@ target_sources(blitzrt_objects PRIVATE
 	"source/text/cp1252.hpp"
 	"source/text/unicode.cpp"
 	"source/text/utf8proc_source.c"
+	"source/text/simdutf_source.cpp"
 	"source/core/internal.hpp"
 	"source/core/handle_check.hpp"
 	"source/files/files.cpp"
@@ -340,6 +341,8 @@ blitzrt_include_directories(SYSTEM PRIVATE
 	${BLITZRT_INCLUDE_DIRECTORIES}
 	"${PROJECT_SOURCE_DIR}/third_party/stb"
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
+	"${PROJECT_SOURCE_DIR}/third_party/simdutf/include"
+	"${PROJECT_SOURCE_DIR}/third_party/simdutf/src"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
 	"${PROJECT_SOURCE_DIR}/third_party/ufbx"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
@@ -353,6 +356,10 @@ if(WIN32 AND NOT MSVC AND NOT MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 	# clang uses the STL of Visual Studio on Windows, see dependencies.cmake.
 	blitzrt_compile_definitions(PRIVATE _USE_STD_VECTOR_ALGORITHMS=0 _USE_STD_VECTOR_FLOATING_ALGORITHMS=0)
 endif()
+# simdutf (text/simdutf_source.cpp): only its UTF-8 part is built. Its AVX-512 kernels are left out, as the runtime has no AVX-512 text
+# kernel that was measured, and its own choice of CPU is not used (kernels/utf8.cpp picks by the runtime's tiers).
+blitzrt_compile_definitions(PRIVATE SIMDUTF_FEATURE_UTF16=0 SIMDUTF_FEATURE_UTF32=0 SIMDUTF_FEATURE_BASE64=0 SIMDUTF_FEATURE_DETECT_ENCODING=0
+	SIMDUTF_FEATURE_LATIN1=0 SIMDUTF_FEATURE_ASCII=0 SIMDUTF_IMPLEMENTATION_ICELAKE=0)
 # Float results have to be the same on every CPU (they are compared across the network): no fused multiply-add where the CPU has one,
 # which GCC does by default and clang within an expression. clang-cl contracts like clang does, and /fp:precise does not turn that off.
 if(MSVC)

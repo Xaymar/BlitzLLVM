@@ -19,6 +19,7 @@
 // count of the bits of its mask.
 
 #include <array>
+#include <simdutf.h>
 #include <string.h>
 #include "blitzllvm/runtime/kernels/functions.hpp"
 
@@ -544,6 +545,36 @@ static utf8_skip_fn utf8_skip_for(int32_t tier) {
 	}
 }
 
+// Long text goes to simdutf (third_party/simdutf), which works on more registers per step than the kernels above and is up to twice
+// (NEON: four times) as fast there. Short text stays with the kernels, which are faster for it, and so does SSE4.1, where simdutf is
+// slower at some lengths and texts. The lengths are where it was never slower (Zen 3 and Apple M1, issue of the PR that added this).
+#ifdef BB_KERNEL_ARM
+static const size_t utf8_long = 64;
+#else
+static const size_t utf8_long = 512;
+#endif
+
+// simdutf's implementation for a tier, or NULL where the kernel above is used. Its own choice of CPU is not used, so that
+// BLITZLLVM_TEST_CPU reaches every one.
+static const simdutf::implementation* simdutf_for(int32_t tier) {
+	const char* name = (tier == BB_KERNEL_AVX2) ? "haswell" : ((tier == BB_KERNEL_NEON) ? "arm64" : NULL);
+	if (!name) {
+		return NULL;
+	}
+	const simdutf::implementation* found = simdutf::get_available_implementations()[name];
+	return (found && found->supported_by_runtime_system()) ? found : NULL;
+}
+
+static int32_t utf8_count_long(const simdutf::implementation* with, const char* text, size_t length, size_t* count) {
+	if (!with->validate_utf8(text, length)) {
+		return 0;
+	}
+	if (count) {
+		*count = with->count_utf8(text, length);
+	}
+	return 1;
+}
+
 // Each is picked on its first call. Two threads that pick at once pick the same function, so the race is harmless.
 size_t bb_kernel_ascii_length(const char* text, size_t length) {
 	static ascii_length_fn chosen = NULL;
@@ -556,6 +587,12 @@ size_t bb_kernel_ascii_length(const char* text, size_t length) {
 }
 
 int32_t bb_kernel_utf8_count(const char* text, size_t length, size_t* count) {
+	if (length >= utf8_long) {
+		static const simdutf::implementation* const long_text = simdutf_for(bb_kernel_resolve(UTF8_MADE, -1));
+		if (long_text) {
+			return utf8_count_long(long_text, text, length, count);
+		}
+	}
 	static utf8_count_fn chosen = NULL;
 	utf8_count_fn fn = chosen;
 	if (!fn) {
@@ -580,7 +617,14 @@ size_t bb_kernel_ascii_length_with(int32_t tier, const char* text, size_t length
 }
 
 int32_t bb_kernel_utf8_count_with(int32_t tier, const char* text, size_t length, size_t* count) {
-	return utf8_count_for(bb_kernel_resolve(UTF8_MADE, tier))(text, length, count);
+	const int32_t resolved = bb_kernel_resolve(UTF8_MADE, tier);
+	if (length >= utf8_long) {
+		const simdutf::implementation* long_text = simdutf_for(resolved);
+		if (long_text) {
+			return utf8_count_long(long_text, text, length, count);
+		}
+	}
+	return utf8_count_for(resolved)(text, length, count);
 }
 
 size_t bb_kernel_utf8_skip_with(int32_t tier, const char* text, size_t length, size_t count, size_t* passed) {

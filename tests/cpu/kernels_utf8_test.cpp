@@ -163,6 +163,34 @@ static size_t put_character(uint8_t* out) {
 
 enum { MAX = 160 };
 
+// Long text, which some tiers hand to simdutf (from 64 bytes on NEON, 512 on AVX2): around those lengths and far past them, valid,
+// with a byte changed (also the first and the last), and cut off in a character.
+static void test_long(int32_t tier) {
+	static const auto lengths = std::to_array<size_t>({63, 64, 65, 127, 128, 511, 512, 513, 640, 1024, 1500});
+	std::array<uint8_t, 1600> text;
+	for (size_t l = 0; l < lengths.size(); l++) {
+		size_t length = lengths[l];
+		for (int32_t round = 0; round < 40; round++) {
+			size_t at = 0;
+			while (at < length) {
+				at += put_character(text.data() + at);
+			}
+			while (at > length) { // The last character does not fit: take it out and fill with ASCII.
+				do {
+					at--;
+				} while ((text[at] & 0xC0) == 0x80);
+				memset(text.data() + at, 'a', length - at);
+				at = length;
+			}
+			check(tier, text.data(), length, "long");
+			check(tier, text.data(), length - 1, "long, cut");
+			size_t where = (round == 0) ? 0 : ((round == 1) ? length - 1 : random32() % length);
+			text[where] = static_cast<uint8_t>(random32() | 0x80);
+			check(tier, text.data(), length, "long, changed");
+		}
+	}
+}
+
 static void test_tier(int32_t tier) {
 	std::array<uint8_t, MAX + 64> buffer;
 
@@ -249,6 +277,7 @@ int main(void) {
 		if (own && (tiers & (1u << tier))) {
 			printf("tier %s\n", bb_kernel_tier_name(tier));
 			test_tier(tier);
+			test_long(tier);
 		}
 	}
 	return failures ? 1 : 0;

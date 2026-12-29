@@ -94,3 +94,7 @@
 [submodule "third_party/libdeflate"]
 	path = third_party/libdeflate
 	url = https://github.com/ebiggers/libdeflate
+[submodule "third_party/simdutf"]
+	path = third_party/simdutf
+	url = https://github.com/simdutf/simdutf
+	shallow = true
