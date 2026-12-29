@@ -1275,6 +1275,8 @@ foreach(_CODEC IN ITEMS "ZLIB_NG|zlib-ng|z-ng|zlib-ng/LICENSE.md" "ZSTD|libzstd|
 	endif()
 	# Each of these installs the one static library that was asked for, under a name that differs between platforms.
 	file(GLOB _FOUND "${${_NAME}_INSTALL_PATH}/lib/*.a" "${${_NAME}_INSTALL_PATH}/lib/*.lib")
+	# A build folder from when these were shared libraries still has their import libraries.
+	list(FILTER _FOUND EXCLUDE REGEX "\\.dll\\.a$")
 	list(LENGTH _FOUND _COUNT)
 	if(NOT _COUNT EQUAL 1)
 		message(FATAL_ERROR "A dependency was not built: expected one static library in '${${_NAME}_INSTALL_PATH}/lib', found '${_FOUND}'.")
