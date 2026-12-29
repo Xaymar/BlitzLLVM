@@ -157,7 +157,7 @@ namespace blitzllvm::runtime::gfx {
 	// surface_has_long_edges for the surface of an .md2 model, which does not work out a pose that the CPU left for later (realize_pose) when
 	// the frames of the pose tell that it has no long edges.
 	bool md2_has_long_edges(blitzllvm::runtime::surface& s) {
-		if (s.pose_pending && s.pose_md2 && !blitzllvm::runtime::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
+		if ((s.pending & surface::PENDING_POSE) && s.pose_md2 && !blitzllvm::runtime::md2_pose_may_have_long_edges(s, clip_edge_limit * clip_edge_limit)) {
 			return false;
 		}
 		s.realize_pose();

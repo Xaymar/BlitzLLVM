@@ -206,7 +206,15 @@ namespace blitzllvm::runtime::scene {
 		}
 		// Every command on a surface reads or changes its vertices as they are after the last pose.
 		surface* s = surface_table[static_cast<uint32_t>(handle) - 1];
-		s->realize_pose();
+		if (s->pending) [[unlikely]] {
+			pose_pending_vertices(*s);
+			// What holds after the call, for the optimizer: nothing is pending, and it is still the surface of the handle. Without it, a loop with
+			// several commands on the same surface looks the surface up again for each of them.
+			s->pending = 0;
+			if ((static_cast<uint32_t>(handle) > surface_table.size) || (surface_table[static_cast<uint32_t>(handle) - 1] != s)) {
+				__builtin_unreachable();
+			}
+		}
 		return s;
 	}
 
