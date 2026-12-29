@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -40,9 +41,13 @@ extern char** environ;
 
 // How the cache works is described in docs/Runtime-LTO.md. In short:
 //
-//   <cache>/runtime/<key>/      one runtime: objects/ (ThinLTO bitcode, the allocator as machine code), deps.txt, key.txt, complete
-//   <cache>/runtime/<key>.lock  held while that runtime is made
-//   <cache>/thinlto/            lld's own cache of the code it made, shared by everything
+//   <cache>/runtime/<version>/<key>/          one runtime: objects/ (ThinLTO bitcode, the allocator as machine code), deps.txt, key.txt, complete
+//   <cache>/runtime/<version>/<key>/thinlto/  lld's own cache of the code it made with this runtime
+//   <cache>/runtime/<version>/<key>.lock      held while that runtime is made
+//
+// Every version of blitzcc and every set of flags has a runtime and a ThinLTO cache of its own, so that a build with other flags or an
+// update of BlitzLLVM never throws away what the others made. Versions always have a dot (2026.12.29.12345), which keeps the folders
+// away from the blitzcc of 2.1, whose runtimes were <cache>/runtime/<key>/ with a shared <cache>/thinlto/ and which skips names with dots.
 //
 // The key is a hash of everything that changes the objects: this format, blitzcc, the manifest (which has the hash of every shipped file),
 // the clang (what it says it is, and its file), and the flags of the program that change the code of the runtime too. The headers of the
@@ -50,7 +55,8 @@ extern char** environ;
 // runtime whose headers changed is made again.
 namespace blitzllvm::compiler::runtime_cache {
 	static constexpr const char* format = "blitzllvm-runtime-cache 1";
-	static constexpr size_t keep = 4; // runtimes, the most recently used ones.
+	static constexpr size_t keep = 8; // runtimes of one version, the most recently used ones: normal and debug, each with and without --compatibility, and flags of the user.
+	static constexpr size_t keep_versions = 4; // versions of blitzcc, the most recently used ones, so that going back to an older one finds its runtimes.
 	static constexpr auto unused = static_cast<std::chrono::hours>(24 * 30); // A runtime not used for that long is deleted when another is made.
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -473,36 +479,47 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 	}
 
-	/** Deletes the runtimes that were not used for a long time, and all but the most recently used ones. */
-	static void prune(std::filesystem::path const & runtimes, std::string const & current) {
+	/** When a runtime was last used: its `used` file, else its folder. */
+	static std::filesystem::file_time_type used_time(std::filesystem::path const & entry) {
+		std::error_code ec;
+		auto time = std::filesystem::last_write_time(entry / "used", ec);
+		if (ec) {
+			time = std::filesystem::last_write_time(entry, ec);
+		}
+		return time;
+	}
+
+	/** The finished runtimes in a folder (no lock, failure or unfinished folder), the most recently used first. */
+	static std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> runtimes_in(std::filesystem::path const & folder) {
 		std::error_code ec;
 		std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> entries;
-		for (auto const & item : std::filesystem::directory_iterator(runtimes, ec)) {
-			auto name = item.path().filename().string();
-			if (!item.is_directory(ec) || (name == current) || (name.find('.') != std::string::npos)) {
-				continue;
+		for (auto const & item : std::filesystem::directory_iterator(folder, ec)) {
+			if (item.is_directory(ec) && std::filesystem::exists(item.path() / "complete", ec)) {
+				entries.push_back({used_time(item.path()), item.path()});
 			}
-			auto time = std::filesystem::last_write_time(item.path() / "used", ec);
-			if (ec) {
-				time = std::filesystem::last_write_time(item.path(), ec);
-			}
-			entries.push_back({time, item.path()});
 		}
 		std::sort(entries.begin(), entries.end(), [](auto const & a, auto const & b) {
 			return a.first > b.first;
 		});
-		auto now = std::filesystem::file_time_type::clock::now();
-		for (size_t i = 0; i < entries.size(); i++) {
-			if ((i + 1 >= keep) || (now - entries[i].first > unused)) {
-				// Another blitzcc may be using it right now; it is only deleted when its lock can be had.
-				file_lock lock(entries[i].second.string() + ".lock");
-				if (lock.held()) {
-					std::filesystem::remove_all(entries[i].second, ec);
-				}
-			}
+		return entries;
+	}
+
+	/** Deletes a runtime, with its ThinLTO cache, unless another blitzcc holds its lock right now. Returns whether it is gone. */
+	static bool remove_runtime(std::filesystem::path const & entry) {
+		std::error_code ec;
+		file_lock lock(entry.string() + ".lock");
+		if (!lock.held()) {
+			return false;
 		}
-		// Folders of runtimes that were never finished (a blitzcc that was killed while it made one).
-		for (auto const & item : std::filesystem::directory_iterator(runtimes, ec)) {
+		std::filesystem::remove_all(entry, ec);
+		return !std::filesystem::exists(entry, ec);
+	}
+
+	/** Deletes what a killed blitzcc left in a folder of runtimes: unfinished runtimes, and failures that are old enough to try again. */
+	static void remove_leftovers(std::filesystem::path const & folder) {
+		std::error_code ec;
+		auto now = std::filesystem::file_time_type::clock::now();
+		for (auto const & item : std::filesystem::directory_iterator(folder, ec)) {
 			auto name = item.path().filename().string();
 			if (item.is_directory(ec) && (name.find(".tmp-") != std::string::npos) && (now - std::filesystem::last_write_time(item.path(), ec) > std::chrono::hours(24))) {
 				std::filesystem::remove_all(item.path(), ec);
@@ -510,6 +527,82 @@ namespace blitzllvm::compiler::runtime_cache {
 				std::filesystem::remove(item.path(), ec);
 			}
 		}
+	}
+
+	/** Deletes the runtimes that were not used for a long time, all but the most recently used ones of a version, and all but the most
+	 *  recently used versions. The runtime that is in use (`current`) and its version stay. The runtimes of 2.1, directly in `runtimes`,
+	 *  are deleted once they were not used for a long time, and lld's cache of 2.1 with the last of them. */
+	static void prune(std::filesystem::path const & runtimes, std::filesystem::path const & current) {
+		std::error_code ec;
+		auto now = std::filesystem::file_time_type::clock::now();
+		auto current_version = current.parent_path();
+
+		// The versions, by the runtime of theirs that was used last.
+		std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> versions;
+		for (auto const & item : std::filesystem::directory_iterator(runtimes, ec)) {
+			auto name = item.path().filename().string();
+			if (!item.is_directory(ec) || (name.find(".tmp-") != std::string::npos) || std::filesystem::exists(item.path() / "complete", ec)) {
+				continue; // An unfinished or a finished runtime of 2.1.
+			}
+			auto entries = runtimes_in(item.path());
+			auto time = entries.empty() ? std::filesystem::last_write_time(item.path(), ec) : entries.front().first;
+			versions.push_back({time, item.path()});
+		}
+		std::sort(versions.begin(), versions.end(), [](auto const & a, auto const & b) {
+			return a.first > b.first;
+		});
+		size_t kept_versions = 1; // The current one.
+		for (auto const& [time, version] : versions) {
+			bool is_current = std::filesystem::equivalent(version, current_version, ec);
+			bool whole = !is_current && ((kept_versions >= keep_versions) || (now - time > unused));
+			if (!is_current && !whole) {
+				kept_versions++;
+			}
+			size_t kept = is_current ? 1 : 0;
+			for (auto const& [used, entry] : runtimes_in(version)) {
+				if (entry == current) {
+					continue;
+				}
+				if (whole || (kept >= keep) || (now - used > unused)) {
+					remove_runtime(entry);
+				} else {
+					kept++;
+				}
+			}
+			remove_leftovers(version);
+			if (whole && runtimes_in(version).empty()) {
+				// Nothing of it is left but its locks and failures; another blitzcc of that version makes the folder again.
+				std::filesystem::remove_all(version, ec);
+			}
+		}
+
+		// The runtimes of 2.1, which are still used while that version is.
+		bool old_left = false;
+		for (auto const& [used, entry] : runtimes_in(runtimes)) {
+			if ((now - used <= unused) || !remove_runtime(entry)) {
+				old_left = true;
+			}
+		}
+		remove_leftovers(runtimes);
+		if (!old_left) {
+			std::filesystem::remove_all(runtimes.parent_path() / "thinlto", ec);
+			for (auto const & item : std::filesystem::directory_iterator(runtimes, ec)) {
+				if (item.is_regular_file(ec) && (item.path().extension() == ".lock")) {
+					std::filesystem::remove(item.path(), ec);
+				}
+			}
+		}
+	}
+
+	/** The name of the folder of a version: the version, with anything but letters, digits, '.', '-' and '_' replaced by '_'. */
+	static std::string version_folder(std::string const & version) {
+		std::string name = version.empty() ? std::string("unknown") : version;
+		for (auto& c : name) {
+			if (!(std::isalnum(static_cast<unsigned char>(c)) || (c == '.') || (c == '-') || (c == '_'))) {
+				c = '_';
+			}
+		}
+		return name;
 	}
 
 	std::filesystem::path default_cache_dir() {
@@ -562,7 +655,8 @@ namespace blitzllvm::compiler::runtime_cache {
 		}
 
 		// What clang is: what it says (version, target, the folder it is installed in) and its file.
-		auto runtimes = with.cache_dir / "runtime";
+		auto all_runtimes = with.cache_dir / "runtime";
+		auto runtimes = all_runtimes / version_folder(with.version);
 		std::filesystem::create_directories(runtimes, ec);
 		if (ec) {
 			error = "the cache folder '" + runtimes.generic_string() + "' can't be made: " + ec.message();
@@ -601,8 +695,7 @@ namespace blitzllvm::compiler::runtime_cache {
 
 		prepared result;
 		result.key = key;
-		result.thinlto = with.cache_dir / "thinlto";
-		std::filesystem::create_directories(result.thinlto, ec);
+		result.thinlto = entry / "thinlto";
 		auto object_files = [&](std::filesystem::path const & root) {
 			std::vector<std::string> objects;
 			for (auto const & s : list.sources) {
@@ -613,10 +706,15 @@ namespace blitzllvm::compiler::runtime_cache {
 		auto objects_of = [&](std::filesystem::path const & root) {
 			return with.archive ? std::vector<std::string>{(root / "runtime.a").generic_string()} : object_files(root);
 		};
-		if (std::filesystem::exists(entry / "complete", ec) && system_headers_unchanged(entry)) {
+		auto ready = [&]() {
+			std::error_code ec;
+			std::filesystem::create_directories(result.thinlto, ec);
 			result.objects = objects_of(entry);
 			touch_used(entry);
 			return result;
+		};
+		if (std::filesystem::exists(entry / "complete", ec) && system_headers_unchanged(entry)) {
+			return ready();
 		}
 
 		// A runtime that this clang could not compile is not tried again on every build, only once the key changes or the cache is cleared.
@@ -632,14 +730,10 @@ namespace blitzllvm::compiler::runtime_cache {
 			error = "the cache folder '" + runtimes.generic_string() + "' can't be locked";
 			return std::nullopt;
 		}
-		if (std::filesystem::exists(entry / "complete", ec)) {
-			if (system_headers_unchanged(entry)) {
-				result.objects = objects_of(entry);
-				touch_used(entry);
-				return result;
-			}
-			std::filesystem::remove_all(entry, ec); // The headers of the system changed: made again.
+		if (std::filesystem::exists(entry / "complete", ec) && system_headers_unchanged(entry)) {
+			return ready();
 		}
+		// Not there yet, or the headers of the system changed: made again, below. What lld made stays: its keys say what it was made of.
 
 		auto building = runtimes / (key + ".tmp-" + std::to_string(random()));
 		std::filesystem::create_directories(building / "objects", ec);
@@ -758,6 +852,7 @@ namespace blitzllvm::compiler::runtime_cache {
 		write_text(building / "key.txt", key_text);
 		write_text(building / "used", "");
 		write_text(building / "complete", first_line + "\n");
+		std::filesystem::rename(entry / "thinlto", building / "thinlto", ec);
 		std::filesystem::remove_all(entry, ec);
 		std::filesystem::rename(building, entry, ec);
 		if (ec) {
@@ -769,9 +864,8 @@ namespace blitzllvm::compiler::runtime_cache {
 			auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 			std::cout << "Prepared the runtime in " << static_cast<int32_t>(seconds + 0.5) << " s." << std::endl;
 		}
-		prune(runtimes, key);
-		result.objects = objects_of(entry);
-		return result;
+		prune(all_runtimes, entry);
+		return ready();
 	}
 
 	bool clear(std::filesystem::path const & cache_dir, std::string& error) {

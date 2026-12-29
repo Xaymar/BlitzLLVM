@@ -71,14 +71,14 @@ Windows. lld stays the linker on every platform; a faster linker would only shor
                      once per cache key                                 every build
  runtime sources ──► clang -flto=thin -c (parallel) ──► cache/<key>/ ─┐
                                                                      ├─► clang -flto=thin -fuse-ld=lld
- program.ll ─────────────────────────────────────────────────────────┘     --thinlto-cache-dir=cache/thinlto
+ program.ll ─────────────────────────────────────────────────────────┘     --thinlto-cache-dir=cache/<key>/thinlto
                                                                                     │
                                     prebuilt SDL3, SDL_image, SDL_mixer, codecs ────┘──► program
 ```
 
-1. blitzcc works out the cache key (below) and looks for `<cache>/runtime/<key>/complete`.
+1. blitzcc works out the cache key (below) and looks for `<cache>/runtime/<version>/<key>/complete`.
 2. If it is missing, blitzcc *prepares the runtime*: it compiles every runtime source with the flags from the manifest
-   (below) into `<cache>/runtime/<key>.tmp-<pid>/`, in parallel on all cores, then renames the folder to `<key>` and
+   (below) into `<cache>/runtime/<version>/<key>.tmp-<pid>/`, in parallel on all cores, then renames the folder to `<key>` and
    writes `complete`. It says so once: `Preparing the runtime for clang 23.1.0 (only once): 41/96`.
 3. The program is linked with the runtime's objects instead of `blitzrt.a`, between `--start-lib`/`--end-lib` so that
    only what the program needs is pulled in, as from an archive. The MinGW driver of lld has no `--start-lib` (its
@@ -87,7 +87,7 @@ Windows. lld stays the linker on every platform; a faster linker would only shor
    The third-party libraries (SDL3, SDL_image, SDL_mixer
    and their codecs), `blitzphysics` and `blitzshaders` stay prebuilt; they are C behind a stable interface and are not what the hot
    loops call.
-4. lld gets the ThinLTO cache (`-Wl,--thinlto-cache-dir=<cache>/thinlto` for ELF and MinGW, `-Wl,/lldltocache:` for
+4. lld gets the ThinLTO cache (`-Wl,--thinlto-cache-dir=<entry>/thinlto` for ELF and MinGW, `-Wl,/lldltocache:` for
    lld-link) and a pruning policy (`--thinlto-cache-policy=cache_size_bytes=1g:prune_after=1209600`, two weeks).
 
 Which runtime a build uses, from best to plainest:
@@ -179,16 +179,23 @@ Linux, `~/Library/Caches/Xaymar/BlitzLLVM` on macOS (`code/frontend/source/user_
 ```
 <cache>/
   runtime/
-    <key>/
-      key.txt          everything that went into the key, readable, for --verbose and bug reports
-      deps.txt         every header the sources included (from clang -MD), with size and modification time
-      objects/*.o      one ThinLTO bitcode object per source; native objects for the files below
-      used             touched at most once an hour by a build that uses it, for which entries are kept
-      complete         written last: an entry without it is unfinished and gets made again
-    <key>.lock         held while the entry is made
-    <key>.failed       why this clang could not compile it: not tried again until the key changes or --clear-cache
-  thinlto/             lld's own cache, shared by all keys (its keys include the LLVM version and everything else)
+    <version>/           one folder per version of blitzcc (2026.12.29.12345-abcdef)
+      <key>/
+        key.txt          everything that went into the key, readable, for --verbose and bug reports
+        deps.txt         every header the sources included (from clang -MD), with size and modification time
+        objects/*.o      one ThinLTO bitcode object per source; native objects for the files below
+        thinlto/         lld's own cache of the code it made with this runtime
+        used             touched at most once an hour by a build that uses it, for which entries are kept
+        complete         written last: an entry without it is unfinished and gets made again
+      <key>.lock         held while the entry is made
+      <key>.failed       why this clang could not compile it: not tried again until the key changes or --clear-cache
 ```
+
+Every version and every set of flags has a runtime and a ThinLTO cache of its own. A build with flags of the user
+(`--llvm-flag -mtune=...`) makes a second entry next to the first instead of pushing it out, and an update of BlitzLLVM
+leaves the entries of the version before it in place, for as long as that one is still used. 2.1 kept its entries in
+`<cache>/runtime/<key>/` with one `<cache>/thinlto/` for all of them; the folders of versions always have a dot in their
+name, which the cleanup of 2.1 skips, so both versions can be used side by side.
 
 ### The key
 
@@ -212,10 +219,13 @@ every header every time.
 
 ### Invalidation and cleanup
 
-* A new clang, a new BlitzLLVM or other flags give a new key. Entries that were not used for 30 days are deleted at the
-  next prepare, and at most four are kept (e.g. two clang versions × two targets).
-* The ThinLTO cache prunes itself with the policy above.
-* `--clear-cache` deletes both.
+* A new clang or other flags give a new key, a new BlitzLLVM a new folder. When an entry is made, the others are
+  cleaned up: entries that were not used for 30 days are deleted, at most eight are kept per version (normal and
+  debug, each with and without `--compatibility`, and flags of the user), and the entries of at most four versions,
+  the most recently used ones. The entry in use and its version always stay. An entry goes with its ThinLTO cache.
+* The entries of 2.1 are deleted once they were not used for 30 days, and its shared `thinlto/` with the last of them.
+* Each ThinLTO cache prunes itself with the policy above.
+* `--clear-cache` deletes all of it.
 
 ### Several builds at once
 
