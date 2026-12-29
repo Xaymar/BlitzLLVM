@@ -113,16 +113,21 @@ Function UiMakeAtlas()
 	SetBuffer BackBuffer()
 End Function
 
-; Puts the UI in front of cam: one pixel of the window is one unit of the mesh, at distance 1 with the scale 2 / width, which with the
-; standard zoom (1) of the camera fills the window exactly.
+; Makes the UI's own camera, as Blitz3D programs do it: at 0, 0, 0, drawn after the world's cameras (lowest EntityOrder) and clearing
+; only the depth, so the HUD goes over the frame; its range reaches only the UI mesh. The mesh is in front of it: one pixel of the
+; window is one unit of the mesh, at distance 1 with the scale 2 / width, which with the standard zoom (1) fills the window exactly.
+; cam is the segment's camera; the UI does not move with it.
 Function UiAttach(cam)
 	UiW = GraphicsWidth() : UiH = GraphicsHeight()
 	; The letters of the default font are small: they are drawn bigger on bigger windows.
 	UiFontScale = UiH / 480.0
 	If UiFontScale < 1 Then UiFontScale = 1
-	UiCamera = cam
+	UiCamera = CreateCamera()
+	CameraClsMode UiCamera, False, True
+	CameraRange UiCamera, 0.9, 1.1
+	EntityOrder UiCamera, -100
 	UiMakeAtlas()
-	UiMesh = CreateMesh(cam)
+	UiMesh = CreateMesh(UiCamera)
 	UiSurf = CreateSurface(UiMesh)
 	PositionEntity UiMesh, 0, 0, 1
 	ScaleEntity UiMesh, 2.0 / UiW, 2.0 / UiW, 1

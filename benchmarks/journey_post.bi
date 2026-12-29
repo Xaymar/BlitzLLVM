@@ -3,8 +3,8 @@
 ;   the scene, the blurred copy over it towards the edges of the screen (a faked depth of field: sharp in the middle),
 ;   bloom: the blurred copy cubed (multiplied with itself, so that bright parts stand out) added in offset copies,
 ;   god rays: that bright copy added again in copies scaled around the sun on the screen (a radial blur), for outdoor segments.
-; All of it is GPU work (render targets and overdraw); the CPU only renders the extra cameras. The HUD goes onto the last camera,
-; so that it is neither blurred nor glows. As games do it, the post cameras draw in one more RenderWorld with the scene hidden
+; All of it is GPU work (render targets and overdraw); the CPU only renders the extra cameras. The UI's camera draws after the last
+; one, so that the HUD is neither blurred nor glows. As games do it, the post cameras draw in one more RenderWorld with the scene hidden
 ; (the segment's entities are under the scene pivot JourneyScene), each into its own buffer (SetCameraBuffer) in EntityOrder.
 ;
 ; JourneyPostCreate(cam, bloom#, rays#, dof#)   after the segment's camera and UiAttach; 0 turns a part off
@@ -69,6 +69,7 @@ Function JpPostCameras(mode)
 	CameraProjMode jp_camb, mode
 	CameraProjMode jp_camc, mode
 	If JourneyPostSide Then CameraProjMode JourneyPostSide, mode
+	If UiCamera Then CameraProjMode UiCamera, mode
 End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
@@ -163,7 +164,8 @@ Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 		EntityFX jp_raymesh, 1 + 2 + 8 + 16
 		MeshCullBox jp_raymesh, -100, -100, -100, 200, 200, 200
 	EndIf
-	If UiMesh Then EntityParent UiMesh, jp_camc, False
+	; The UI's camera draws with the post cameras, after the frame (jp_camc), so that the HUD is neither blurred nor glows.
+	If UiCamera Then CameraProjMode UiCamera, 0
 End Function
 
 ; The god rays: the copies around where the sun is on the screen, fainter the farther they reach and the farther the sun is from
