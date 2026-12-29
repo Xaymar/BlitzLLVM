@@ -13,6 +13,11 @@
 ; JourneyPostSide = a camera with its own buffer that draws with the post cameras (scene hidden), set after JourneyPostCreate
 ; JourneyPostLayer(cam)                         a camera that draws the scene with the segment's camera (layers drawn on top of each
 ;                                               other, cube map faces): it is switched off for the post cameras, as the segment's is
+; JourneyPass(cam, root)                        a far layer drawn before the scene in a RenderWorld of its own, as Blitz3D programs
+;                                               do it: only root (not under JourneyScene) and cam are shown then, in the order added;
+;                                               hidden for every other RenderWorld, shown again in between
+; JourneyRenderScene()                          the far layers and then the scene, each in its own RenderWorld (JourneyPostRender
+;                                               calls it)
 
 Global JourneyPost = Int(Env$("BENCH_POST", "1"))
 Global jp_on, jp_cam, jp_scene, jp_blur, jp_bright, jp_cama, jp_camb, jp_camc, jp_w, jp_h, jp_sw, jp_sh, jp_sun
@@ -21,13 +26,26 @@ Global jp_bloomtaps, jp_dofmesh, jp_tris, JourneyPostSide
 Const JP_LAYERMAX = 7
 Dim JpLayer(JP_LAYERMAX), JpLayerMode(JP_LAYERMAX)
 Global jp_layers
+Const JP_PASSMAX = 3
+Dim JpPassCam(JP_PASSMAX), JpPassRoot(JP_PASSMAX), JpPassMode(JP_PASSMAX)
+Global jp_npass, jp_draws
 
 Function JourneyPostLayer(cam)
 	If jp_layers <= JP_LAYERMAX Then JpLayer(jp_layers) = cam : JpLayerMode(jp_layers) = 1 : jp_layers = jp_layers + 1
 End Function
 
+Function JourneyPass(cam, root)
+	If jp_npass > JP_PASSMAX Then Return
+	JpPassCam(jp_npass) = cam : JpPassRoot(jp_npass) = root : JpPassMode(jp_npass) = 1
+	CameraProjMode cam, 0
+	jp_npass = jp_npass + 1
+End Function
+
 ; Switches a layer camera on (mode 1) or off (0): CameraProjMode that the post-processing knows of.
 Function JourneyLayerMode(cam, mode)
+	For i = 0 To jp_npass - 1
+		If JpPassCam(i) = cam Then JpPassMode(i) = mode : Return
+	Next
 	CameraProjMode cam, mode
 	For i = 0 To jp_layers - 1
 		If JpLayer(i) = cam Then JpLayerMode(i) = mode
@@ -74,7 +92,7 @@ End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 	jp_on = JourneyPost And (bloom > 0 Or rays > 0 Or dof > 0)
-	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : JourneyPostSide = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0 : jp_layers = 0
+	jp_cam = cam : jp_sun = 0 : jp_rays = 0 : jp_passes = 0 : JourneyPostSide = 0 : jp_raymesh = 0 : jp_dofmesh = 0 : jp_tris = 0 : jp_layers = 0 : jp_npass = 0
 	If rays > 0 Then jp_sun = JourneySunLight
 	JourneySunLight = 0
 	If jp_on = False Then Return
@@ -204,37 +222,84 @@ Function JpRays()
 	Next
 End Function
 
+Function JourneyRenderScene()
+	jp_tris = 0 : jp_draws = 0
+	If jp_npass > 0 Then
+		; Each far layer alone: the scene, the other layers and every other camera hidden or off.
+		CameraProjMode jp_cam, 0
+		For i = 0 To jp_layers - 1
+			CameraProjMode JpLayer(i), 0
+		Next
+		If UiCamera Then CameraProjMode UiCamera, 0
+		If JourneyScene Then HideEntity JourneyScene
+		For i = 0 To jp_npass - 1
+			HideEntity JpPassRoot(i)
+		Next
+		For i = 0 To jp_npass - 1
+			If JpPassMode(i) Then
+				ShowEntity JpPassRoot(i)
+				CameraProjMode JpPassCam(i), 1
+				RenderWorld
+				jp_tris = jp_tris + TrisRendered() : jp_draws = jp_draws + BenchDraws()
+				CameraProjMode JpPassCam(i), 0
+				HideEntity JpPassRoot(i)
+				jp_passes = jp_passes + 1
+			EndIf
+		Next
+		If JourneyScene Then ShowEntity JourneyScene
+		CameraProjMode jp_cam, 1
+		For i = 0 To jp_layers - 1
+			CameraProjMode JpLayer(i), JpLayerMode(i)
+		Next
+		If UiCamera And jp_on = False Then CameraProjMode UiCamera, 1
+	EndIf
+	; The scene, with the far layers still hidden; they are shown again afterwards, for the game code (EntityInView and the like).
+	RenderWorld
+	jp_tris = jp_tris + TrisRendered() : jp_draws = jp_draws + BenchDraws()
+	For i = 0 To jp_npass - 1
+		ShowEntity JpPassRoot(i)
+	Next
+End Function
+
 Function JourneyPostRender()
 	If jp_on = False Then
-		RenderWorld
+		JourneyRenderScene()
 		Return
 	EndIf
 	JpRays()
 	; The scene into its texture: the segment's camera alone.
 	SetBuffer TextureBuffer(jp_scene)
-	RenderWorld
+	JourneyRenderScene()
 	SetBuffer BackBuffer()
-	jp_tris = TrisRendered()
 	; The post cameras (blurred copy, bright copy, the frame) with the scene hidden, in one RenderWorld.
 	CameraProjMode jp_cam, 0
 	For i = 0 To jp_layers - 1
 		CameraProjMode JpLayer(i), 0
 	Next
 	If JourneyScene Then HideEntity JourneyScene
+	For i = 0 To jp_npass - 1
+		HideEntity JpPassRoot(i)
+	Next
 	JpPostCameras 1
 	RenderWorld
 	JpPostCameras 0
 	If JourneyScene Then ShowEntity JourneyScene
+	For i = 0 To jp_npass - 1
+		ShowEntity JpPassRoot(i)
+	Next
 	CameraProjMode jp_cam, 1
 	For i = 0 To jp_layers - 1
 		CameraProjMode JpLayer(i), JpLayerMode(i)
 	Next
 	jp_passes = jp_passes + 2
-	jp_tris = jp_tris + TrisRendered()
+	jp_tris = jp_tris + TrisRendered() : jp_draws = jp_draws + BenchDraws()
 End Function
 
-; The triangles of the last frame: TrisRendered counts only the last RenderWorld, here the scene and the post passes together.
+; The triangles and draws of the last frame: TrisRendered and Stats3D count only the last RenderWorld, here all of them together.
 Function JourneyTrisRendered()
-	If jp_on Then Return jp_tris
-	Return TrisRendered()
+	Return jp_tris
+End Function
+
+Function JourneyDrawsRendered()
+	Return jp_draws
 End Function

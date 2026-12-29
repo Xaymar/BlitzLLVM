@@ -1,14 +1,14 @@
 ; The world of the space journey (space.bb): one world for the whole journey, made once, that streams what is near in and out as the
-; journey goes on. Three layers are drawn on top of each other in one RenderWorld, each by its own camera that turns with the player's:
+; journey goes on. Three layers are drawn on top of each other, as Blitz3D programs do it: all of them at the origin, each in a
+; RenderWorld of its own with the others hidden (JourneyPass), by its own camera that turns with the player's:
 ;
-;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; far behind the rest (SP_GAL_Z), drawn
-;            first, clears the frame
-;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, far below
-;            the rest (SP_SYS_Y), drawn second over the galaxy (clears only the depth)
-;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, far to the side (SP_ORB_X), drawn third, while the ship is near it
-;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last
+;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; drawn first, clears the frame
+;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, drawn
+;            second over the galaxy (clears only the depth)
+;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, drawn third, while the ship is near it
+;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last; the HUD has its own camera
 ;
-; A camera only reaches as far as its own layer, so none of them draws what another layer has. The far layers turn with the frame of
+; The far layers turn with the frame of
 ; the journey (SpSetFrame): the local layer flies along its own axes, and the frame turns the universe so that where the ship flies
 ; there is where it goes. Over Arden the frame is the planet's own (the local layer is the ground below, its y the height over the
 ; north pole). In the atmosphere the sky turns opaque and the far layers are switched off. A cube map camera renders one face of
@@ -20,9 +20,6 @@ Function SpHidden(part$)
 	Return Instr(SpHideList, "," + part + ",") > 0
 End Function
 
-Const SP_SYS_Y# = -500000.0
-Const SP_GAL_Z# = -500000.0
-Const SP_ORB_X# = 600000.0
 Const SP_KM# = 100000.0              ; metres per unit of the system layer
 Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
@@ -208,17 +205,16 @@ Function SpaceWorldCreate()
 	CameraRange sp_ocam, 1, 150000
 	CameraClsMode sp_ocam, False, True
 	EntityOrder sp_ocam, 15
-	; Each far layer hangs from two pivots: the frame's pitch and yaw, undone (the world turns the other way than the ship's frame).
-	sp_gala = CreatePivot(JourneyScene)
-	PositionEntity sp_gala, 0, 0, SP_GAL_Z
+	; Each far layer hangs from two pivots at the origin: the frame's pitch and yaw, undone (the world turns the other way than the
+	; ship's frame). They are not under JourneyScene: each is shown only for its own RenderWorld (JourneyPass).
+	sp_gala = CreatePivot()
 	sp_gal = CreatePivot(sp_gala)
-	sp_sysa = CreatePivot(JourneyScene)
-	PositionEntity sp_sysa, 0, SP_SYS_Y, 0
+	sp_sysa = CreatePivot()
 	sp_sys = CreatePivot(sp_sysa)
-	sp_orba = CreatePivot(JourneyScene)
-	PositionEntity sp_orba, SP_ORB_X, 0, 0
+	sp_orba = CreatePivot()
 	sp_orb = CreatePivot(sp_orba)
-	sp_light = CreateLight(1, JourneyScene)
+	; The sun lights every layer, so it is not under any of them.
+	sp_light = CreateLight(1)
 	AmbientLight 30, 30, 40
 
 	JourneyLoading "Simulating the galaxy...", 0.1
@@ -251,13 +247,13 @@ Function SpaceWorldCreate()
 	Delete Each GameNote
 	GameLevelUp = 0
 
-	; Post-processing: bloom and god rays from the sun, a little depth of field. The far layers and the cube map camera draw with the
-	; local one and are switched off with it for the post cameras.
+	; Post-processing: bloom and god rays from the sun, a little depth of field. The far layers draw first, each alone; the cube map
+	; camera draws with the local one and is switched off with it for the post cameras.
 	JourneySunLight = sp_light
 	JourneyPostCreate sp_cam, 0.7, 0.6, 0.3
-	JourneyPostLayer sp_gcam
-	JourneyPostLayer sp_scam
-	JourneyPostLayer sp_ocam
+	JourneyPass sp_gcam, sp_gala
+	JourneyPass sp_scam, sp_sysa
+	JourneyPass sp_ocam, sp_orba
 	JourneyPostLayer sp_cubecam
 	JourneyPostLayer sp_warmcam
 End Function
