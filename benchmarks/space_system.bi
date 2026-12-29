@@ -113,7 +113,7 @@ End Function
 
 Function SystemCreate()
 	sy_bodies = 0 : sy_swaps = 0 : sy_solved = 0
-	size = 256 * Sqr(JourneyDetail * SY_GPU)
+	size = JourneyPow2(Int(256 * Sqr(JourneyDetail * SY_GPU)))
 	If size < 64 Then size = 64
 	; The sun, with two glows around it.
 	sy_sun = CreateSphere(32, sp_sys)
