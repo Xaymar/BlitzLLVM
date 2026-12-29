@@ -18,17 +18,17 @@
 //
 // The files in the corpus folder are grouped by the first folder below it (maps/, saves/, snapshots/, ...), see make_corpus.py.
 
-// The bank codecs of the runtime, built into this program (with the stand-ins of stub/ for what they need from the runtime).
-#include <cinttypes>
-#include <core/banks_compress.cpp>
-// The libraries that it is compared with.
+// The codecs of CompressBank (code/compression), built into this program.
+#include <blitzcompression.hpp>
 #include <brotli/decode.h>
 #include <brotli/encode.h>
+#include <cinttypes>
 #include <libdeflate.h>
 #include <lz4.h>
 #include <lz4hc.h>
 #include <lzma.h>
 #include <snappy.h>
+#include <zlib-ng.h>
 #include <zstd.h>
 #if CODECBENCH_ISAL
 	#include <igzip_lib.h>
@@ -44,32 +44,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-// What core/banks_compress.cpp needs from the runtime. None of them are reached: the bank functions are linked but not called.
-void bb_runtime_error(const char* message) {
-	fprintf(stderr, "runtime error: %s\n", message);
-	exit(1);
-}
-
-void* bb_malloc(size_t size) {
-	return malloc(size);
-}
-
-void bb_free(void* ptr) {
-	free(ptr);
-}
-
-int32_t bb_create_bank(int32_t) {
-	abort();
-}
-
-uint8_t* bb_bank_data(int32_t, int32_t*) {
-	abort();
-}
-
-void bb_free_bank(int32_t) {
-	abort();
-}
 
 namespace codecbench::bench {
 	struct codec {
@@ -96,7 +70,7 @@ namespace codecbench::bench {
 		}
 
 		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
-			return zlib_decompress(zlib_ng(""), src, length, dst, size); // The function that DecompressBank uses.
+			return bc_decompress(BC_FORMAT_ZLIB, src, length, dst, size) != 0; // The function that DecompressBank uses.
 		}
 	};
 

@@ -62,9 +62,9 @@ endif()
 #   BLITZ_SYSTEM_IMAGE_CODECS  libavif (with dav1d), libjxl, libtiff and libwebp, which a bundled SDL3_image loads when the program opens such a file
 #   BLITZ_SYSTEM_AUDIO_CODECS  opusfile (with libopus and libogg), which a bundled SDL3_mixer loads when the program plays such a file
 #   BLITZ_SYSTEM_FFMPEG        FFmpeg, which the runtime loads when the program opens a movie. Only when it is LGPL and has the decoders.
-#   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), which the runtime loads for format 0 of CompressBank
-#   BLITZ_SYSTEM_ZSTD          zstd, which the runtime loads for format 2 of CompressBank
-#   BLITZ_SYSTEM_LZ4           liblz4, which the runtime loads for format 1 of CompressBank
+#   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), which is linked into blitzcompression for format 0 of CompressBank
+#   BLITZ_SYSTEM_ZSTD          zstd, which is linked into blitzcompression for format 2 of CompressBank
+#   BLITZ_SYSTEM_LZ4           liblz4, which is linked into blitzcompression for format 1 of CompressBank
 #
 # The libraries that programs link to are named in runtime/system-libraries.txt, which blitzcc passes to the linker. The packages that
 # provide them are registered for the dependencies of the packages (BLITZ_DEB_DEPENDS and BLITZ_DEB_RECOMMENDS, see the end of CMakeLists.txt).
@@ -218,8 +218,8 @@ else()
 	set(_SHARED_STRIP "")
 endif()
 
-# The codecs of SDL_image (libavif, dav1d, libjxl, brotli, highway, libtiff and libwebp) and of SDL_mixer (libopus, opusfile and libogg), zlib-ng
-# zstd and liblz4 are shared libraries: they are shipped with the runtime and copied next to the programs that load images or sounds. On Windows they are DLLs in
+# The codecs of SDL_image (libavif, dav1d, libjxl, brotli, highway, libtiff and libwebp) and of SDL_mixer (libopus, opusfile and libogg)
+# are shared libraries: they are shipped with the runtime and copied next to the programs that load images or sounds. On Windows they are DLLs in
 # bin/ (their import libraries in lib/ are not needed, as the SDL libraries load them by name), elsewhere they are in lib/ with their
 # version in the file name.
 # SDL_image opens them by name (libavif-16.dll, libavif.so.16, libavif.16.dylib), which is what the link libavif.so and libavif.dylib point at.
@@ -1002,44 +1002,36 @@ elseif(NOT EXISTS "${_OPUS_HEADERS}/opus_multistream.h")
 	file(COPY ${_OPUS_HEADER_FILES} DESTINATION "${_OPUS_HEADERS}")
 endif()
 
-# zlib-ng compresses and decompresses the zlib streams of CompressBank and DecompressBank. Its own API (zng_ names) is used and not
-# the zlib compatible one, so that it can never be mixed up with a zlib that another library brings along. It is a shared library that the
-# runtime loads when a program first compresses or decompresses a zlib bank (see core/banks_compress.cpp), and blitzcc copies it next to the
-# programs that use those commands: it gains nothing from being linked into them, and an update of it doesn't change every program. It
-# picks its SIMD code when it is loaded, so programs run on every x86-64 and ARM64 CPU and use what the CPU has.
+# zlib-ng (format 0), liblz4 (format 1) and zstd (format 2) are the codecs of CompressBank and DecompressBank. They are static libraries that
+# are linked into blitzcompression (code/compression), the module that the runtime loads when a program first compresses or decompresses.
+set(_STATIC_ARGS -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_VISIBILITY_PRESET=hidden -DBUILD_TESTING=OFF)
+
+# zlib-ng: its own API (zng_ names) is used and not the zlib compatible one, so that it can never be mixed up with a zlib that another
+# library brings along. It picks its SIMD code when it is loaded, so programs run on every x86-64 and ARM64 CPU and use what the CPU has.
 blitz_system_library(_SYSTEM_ZLIB_NG ZLIB_NG "zlib-ng >= ${BLITZ_ZLIB_NG_MINIMUM_VERSION}")
 if(_SYSTEM_ZLIB_NG)
 	message(STATUS "Using the system's zlib-ng")
-	blitz_register_system_library(LOADED zlib-ng z-ng _IGNORED)
-	set(_ZLIB_NG_LIBRARIES "")
+	blitz_register_system_library(LINKED zlib-ng z-ng _IGNORED)
 else()
 	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/CMakeLists.txt")
 		message(FATAL_ERROR "The submodule 'third_party/zlib-ng' is missing, run 'git submodule update --init' first.")
 	endif()
-	# The gz file functions stay in: the version script of the shared library names them, and lld refuses to link it without them.
 	blitz_dependency(ZLIB_NG zlib-ng
-		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=ON -DZLIB_COMPAT=OFF -DZLIB_ENABLE_TESTS=OFF -DBUILD_TESTING=OFF
-			-DWITH_GTEST=OFF -DWITH_GZFILEOP=ON -DWITH_NATIVE_INSTRUCTIONS=OFF -DWITH_RUNTIME_CPU_DETECTION=ON ${_SHARED_STRIP}
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} ${_STATIC_ARGS} -DZLIB_COMPAT=OFF -DZLIB_ENABLE_TESTS=OFF -DWITH_GTEST=OFF -DWITH_GZFILEOP=OFF
+			-DWITH_NATIVE_INSTRUCTIONS=OFF -DWITH_RUNTIME_CPU_DETECTION=ON
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# libzlib-ng2.dll, libz-ng.so.2 and libz-ng.2.dylib, the names that core/banks_compress.cpp opens.
-	blitz_stage_shared_libraries("${ZLIB_NG_INSTALL_PATH}" _ZLIB_NG_LIBRARIES)
-	if(NOT _ZLIB_NG_LIBRARIES)
-		message(FATAL_ERROR "zlib-ng did not install its shared library in '${ZLIB_NG_INSTALL_PATH}'.")
-	endif()
 	# zlib-ng does not install its license, which has to be shipped with programs that include it.
 	file(MAKE_DIRECTORY "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
 	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/LICENSE.md" DESTINATION "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
 endif()
 
-# zstd compresses and decompresses format 2 of CompressBank and DecompressBank. Like zlib-ng a shared library that the runtime loads when
-# it is needed and blitzcc copies next to the programs that use it, without its programs, the legacy formats and threads; its decoder picks
-# BMI2 code when it is loaded.
+# zstd, without its programs, the legacy formats and threads; its decoder picks BMI2 code when it is loaded.
 blitz_system_library(_SYSTEM_ZSTD ZSTD "libzstd >= ${BLITZ_ZSTD_MINIMUM_VERSION}")
 if(_SYSTEM_ZSTD AND BLITZ_SYSTEM_ZSTD STREQUAL "AUTO")
 	# A zstd that was built from source may install its pkg-config file with only the static library (the GitHub Linux runners have one in
-	# /usr/lib): the runtime loads the shared one, so AUTO takes the bundled copy then.
+	# /usr/lib): the shared one of the system is wanted, so AUTO takes the bundled copy then.
 	execute_process(COMMAND "${PKG_CONFIG_EXECUTABLE}" --variable=libdir libzstd OUTPUT_VARIABLE _ZSTD_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
 	if(NOT EXISTS "${_ZSTD_LIBDIR}/libzstd.so")
 		message(STATUS "No shared system ZSTD ('${_ZSTD_LIBDIR}/libzstd.so' is missing), building the bundled copy")
@@ -1048,52 +1040,36 @@ if(_SYSTEM_ZSTD AND BLITZ_SYSTEM_ZSTD STREQUAL "AUTO")
 endif()
 if(_SYSTEM_ZSTD)
 	message(STATUS "Using the system's zstd")
-	blitz_register_system_library(LOADED libzstd zstd _IGNORED)
-	set(_ZSTD_LIBRARIES "")
+	blitz_register_system_library(LINKED libzstd zstd _IGNORED)
 else()
 	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/zstd/build/cmake/CMakeLists.txt")
 		message(FATAL_ERROR "The submodule 'third_party/zstd' is missing, run 'git submodule update --init' first.")
 	endif()
 	blitz_dependency(ZSTD zstd/build/cmake
-		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=ON -DZSTD_BUILD_SHARED=ON -DZSTD_BUILD_STATIC=OFF -DZSTD_BUILD_PROGRAMS=OFF
-			-DZSTD_BUILD_TESTS=OFF -DZSTD_BUILD_CONTRIB=OFF -DZSTD_LEGACY_SUPPORT=OFF -DZSTD_MULTITHREAD_SUPPORT=OFF -DBUILD_TESTING=OFF
-			${_SHARED_STRIP}
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} ${_STATIC_ARGS} -DZSTD_BUILD_SHARED=OFF -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_PROGRAMS=OFF
+			-DZSTD_BUILD_TESTS=OFF -DZSTD_BUILD_CONTRIB=OFF -DZSTD_LEGACY_SUPPORT=OFF -DZSTD_MULTITHREAD_SUPPORT=OFF
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# libzstd.dll, libzstd.so.1 and libzstd.1.dylib, the names that core/banks_compress.cpp opens.
-	blitz_stage_shared_libraries("${ZSTD_INSTALL_PATH}" _ZSTD_LIBRARIES)
-	if(NOT _ZSTD_LIBRARIES)
-		message(FATAL_ERROR "zstd did not install its shared library in '${ZSTD_INSTALL_PATH}'.")
-	endif()
 	# zstd does not install its license (BSD; it is also offered under GPLv2, which is not the one used), which has to be shipped with programs.
 	file(MAKE_DIRECTORY "${ZSTD_INSTALL_PATH}/share/licenses/zstd")
 	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zstd/LICENSE" DESTINATION "${ZSTD_INSTALL_PATH}/share/licenses/zstd")
 endif()
 
-# liblz4 compresses and decompresses format 1 of CompressBank and DecompressBank (LZ4 blocks, at LZ4's own levels: fast with acceleration, and
-# LZ4HC). Like zstd a shared library that the runtime loads when it is needed and blitzcc copies next to the programs that use it, without
-# its program and without threads.
+# liblz4 (LZ4 blocks, at LZ4's own levels: fast with acceleration, and LZ4HC), without its program.
 blitz_system_library(_SYSTEM_LZ4 LZ4 "liblz4 >= ${BLITZ_LZ4_MINIMUM_VERSION}")
 if(_SYSTEM_LZ4)
 	message(STATUS "Using the system's liblz4")
-	blitz_register_system_library(LOADED liblz4 lz4 _IGNORED)
-	set(_LZ4_LIBRARIES "")
+	blitz_register_system_library(LINKED liblz4 lz4 _IGNORED)
 else()
 	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/lz4/build/cmake/CMakeLists.txt")
 		message(FATAL_ERROR "The submodule 'third_party/lz4' is missing, run 'git submodule update --init' first.")
 	endif()
 	blitz_dependency(LZ4 lz4/build/cmake
-		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DLZ4_BUILD_CLI=OFF -DLZ4_BUILD_LEGACY_LZ4C=OFF
-			-DLZ4_SHARED_MULTITHREAD=OFF -DBUILD_TESTING=OFF ${_SHARED_STRIP}
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} ${_STATIC_ARGS} -DBUILD_STATIC_LIBS=ON -DLZ4_BUILD_CLI=OFF -DLZ4_BUILD_LEGACY_LZ4C=OFF
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# liblz4.dll, liblz4.so.1 and liblz4.1.dylib, the names that core/banks_compress.cpp opens.
-	blitz_stage_shared_libraries("${LZ4_INSTALL_PATH}" _LZ4_LIBRARIES)
-	if(NOT _LZ4_LIBRARIES)
-		message(FATAL_ERROR "liblz4 did not install its shared library in '${LZ4_INSTALL_PATH}'.")
-	endif()
 	# The library is BSD (lib/LICENSE; the GPL of the repository is for its programs, which are not built), and its license has to be shipped.
 	file(MAKE_DIRECTORY "${LZ4_INSTALL_PATH}/share/licenses/lz4")
 	file(COPY "${PROJECT_SOURCE_DIR}/third_party/lz4/lib/LICENSE" DESTINATION "${LZ4_INSTALL_PATH}/share/licenses/lz4")
@@ -1283,24 +1259,37 @@ if(_MOLTENVK_FILES)
 	list(APPEND BLITZRT_LICENSES "${_MOLTENVK_DIR}/share/licenses")
 	list(APPEND BLITZRT_REQUIRED_LICENSES MoltenVK/LICENSE)
 endif()
-if(NOT _SYSTEM_ZLIB_NG)
-	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZLIB_NG_INSTALL_PATH}/include")
-	list(APPEND BLITZRT_LIBRARIES ${_ZLIB_NG_LIBRARIES})
-	list(APPEND BLITZRT_LICENSES "${ZLIB_NG_INSTALL_PATH}/share/licenses")
-	list(APPEND BLITZRT_REQUIRED_LICENSES zlib-ng/LICENSE.md)
-endif()
-if(NOT _SYSTEM_ZSTD)
-	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZSTD_INSTALL_PATH}/include")
-	list(APPEND BLITZRT_LIBRARIES ${_ZSTD_LIBRARIES})
-	list(APPEND BLITZRT_LICENSES "${ZSTD_INSTALL_PATH}/share/licenses")
-	list(APPEND BLITZRT_REQUIRED_LICENSES zstd/LICENSE)
-endif()
-if(NOT _SYSTEM_LZ4)
-	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${LZ4_INSTALL_PATH}/include")
-	list(APPEND BLITZRT_LIBRARIES ${_LZ4_LIBRARIES})
-	list(APPEND BLITZRT_LICENSES "${LZ4_INSTALL_PATH}/share/licenses")
-	list(APPEND BLITZRT_REQUIRED_LICENSES lz4/LICENSE)
-endif()
+# What blitzcompression links: the static libraries that were built, or the system's shared ones.
+set(BLITZCOMPRESSION_INCLUDE_DIRECTORIES "")
+set(BLITZCOMPRESSION_LIBRARIES "")
+foreach(_CODEC IN ITEMS "ZLIB_NG|zlib-ng|z-ng|zlib-ng/LICENSE.md" "ZSTD|libzstd|zstd|zstd/LICENSE" "LZ4|liblz4|lz4|lz4/LICENSE")
+	string(REPLACE "|" ";" _FIELDS "${_CODEC}")
+	list(GET _FIELDS 0 _NAME)
+	list(GET _FIELDS 1 _MODULE)
+	list(GET _FIELDS 2 _LIBRARY)
+	list(GET _FIELDS 3 _LICENSE)
+	if(_SYSTEM_${_NAME})
+		execute_process(COMMAND "${PKG_CONFIG_EXECUTABLE}" --variable=libdir "${_MODULE}" OUTPUT_VARIABLE _LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+		list(APPEND BLITZCOMPRESSION_LIBRARIES "${_LIBDIR}/lib${_LIBRARY}.so")
+		continue()
+	endif()
+	# Each of these installs the one static library that was asked for, under a name that differs between platforms.
+	file(GLOB _FOUND "${${_NAME}_INSTALL_PATH}/lib/*.a" "${${_NAME}_INSTALL_PATH}/lib/*.lib")
+	list(LENGTH _FOUND _COUNT)
+	if(NOT _COUNT EQUAL 1)
+		message(FATAL_ERROR "A dependency was not built: expected one static library in '${${_NAME}_INSTALL_PATH}/lib', found '${_FOUND}'.")
+	endif()
+	list(APPEND BLITZCOMPRESSION_INCLUDE_DIRECTORIES "${${_NAME}_INSTALL_PATH}/include")
+	list(APPEND BLITZCOMPRESSION_LIBRARIES ${_FOUND})
+	list(APPEND BLITZRT_LICENSES "${${_NAME}_INSTALL_PATH}/share/licenses")
+	list(APPEND BLITZRT_REQUIRED_LICENSES ${_LICENSE})
+endforeach()
+# The headers of the system's copies are found with the other system includes.
+get_property(_SYSTEM_INCLUDES GLOBAL PROPERTY BLITZ_SYSTEM_INCLUDES)
+list(APPEND BLITZCOMPRESSION_INCLUDE_DIRECTORIES ${_SYSTEM_INCLUDES})
+list(REMOVE_ITEM BLITZCOMPRESSION_INCLUDE_DIRECTORIES /usr/include "")
+set(BLITZCOMPRESSION_INCLUDE_DIRECTORIES "${BLITZCOMPRESSION_INCLUDE_DIRECTORIES}" PARENT_SCOPE)
+set(BLITZCOMPRESSION_LIBRARIES "${BLITZCOMPRESSION_LIBRARIES}" PARENT_SCOPE)
 foreach(_LIBRARY IN LISTS BLITZRT_LIBRARIES)
 	if(NOT EXISTS "${_LIBRARY}")
 		message(FATAL_ERROR "A dependency was not built: '${_LIBRARY}' is missing.")
@@ -1328,10 +1317,6 @@ if(_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE)
 endif()
 if(_SYSTEM_AUDIO_CODECS OR _SYSTEM_SDL3_MIXER)
 	list(APPEND _SYSTEM_LIBRARIES "#system audio-codecs")
-endif()
-# brotli comes with the image codecs.
-if(_SYSTEM_ZLIB_NG AND _SYSTEM_ZSTD AND _SYSTEM_LZ4 AND (_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE))
-	list(APPEND _SYSTEM_LIBRARIES "#system compression")
 endif()
 string(REPLACE ";" "\n" _SYSTEM_LIBRARIES_TEXT "${_SYSTEM_LIBRARIES}")
 file(WRITE "${_SYSTEM_LIBRARIES_FILE}.tmp" "${_SYSTEM_LIBRARIES_TEXT}\n")

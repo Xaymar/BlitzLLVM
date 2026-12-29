@@ -81,7 +81,9 @@ set(BLITZRT_IMPORTED_FILES "$<TARGET_FILE:blitzphysics>" "$<TARGET_FILE:blitzsha
 if(WIN32)
 	list(APPEND BLITZRT_IMPORTED_FILES "$<TARGET_LINKER_FILE:blitzphysics>" "$<TARGET_LINKER_FILE:blitzshaders>")
 endif()
-install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES}
+# The modules of BlitzLLVM itself, which programs load when they need them.
+set(BLITZRT_MODULE_FILES "$<TARGET_FILE:blitzcompression>")
+install(FILES "$<TARGET_FILE:blitzrt>" "$<TARGET_FILE:blitzrt_compatibility>" ${BLITZRT_IMPORTED_FILES} ${BLITZRT_MODULE_FILES} ${BLITZRT_LIBRARIES}
 	DESTINATION "runtime${BLITZRT_ARCH_DIR}" COMPONENT build_runtime EXCLUDE_FROM_ALL)
 blitzrt_install_inline(runtime/inline COMPONENT build_runtime EXCLUDE_FROM_ALL)
 # A package for Windows brings the MinGW headers and libraries that programs need (packaging/install.cmake), the build tree doesn't, so only
@@ -99,7 +101,7 @@ if(MINGW)
 	endif()
 endif()
 blitz_build_install(${PROJECT_NAME}_runtime COMPONENT build_runtime PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS blitzrt blitzrt_compatibility blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
+	DEPENDS blitzrt blitzrt_compatibility blitzphysics blitzshaders blitzcompression ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
 	COMMENT "Installing the runtime next to blitzcc")
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}_runtime)
 
@@ -135,7 +137,7 @@ set(BLITZCC_TEST "${BLITZCC_TEST_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>")
 # Installed there as the component build_test_compiler (cmake/build_install.cmake). blitzcc is installed as a program, not as a target, so
 # that it stays the file that was linked (an installed target gets the RPATH of an installation).
 install(PROGRAMS "$<TARGET_FILE:${PROJECT_NAME}>" DESTINATION test COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
-install(FILES ${BLITZRT_IMPORTED_FILES} ${BLITZRT_LIBRARIES}
+install(FILES ${BLITZRT_IMPORTED_FILES} ${BLITZRT_MODULE_FILES} ${BLITZRT_LIBRARIES}
 	DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 install(FILES "$<TARGET_FILE:blitzrt_test>" DESTINATION "test/runtime${BLITZRT_ARCH_DIR}" RENAME "$<TARGET_FILE_NAME:blitzrt>"
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
@@ -143,7 +145,7 @@ install(FILES "$<TARGET_FILE:blitzrt_compatibility_test>" DESTINATION "test/runt
 	COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitzrt_install_inline(test/runtime/inline COMPONENT build_test_compiler EXCLUDE_FROM_ALL)
 blitz_build_install(${PROJECT_NAME}_test_compiler COMPONENT build_test_compiler PREFIX "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-	DEPENDS ${PROJECT_NAME} blitzrt_test blitzrt_compatibility_test blitzphysics blitzshaders ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
+	DEPENDS ${PROJECT_NAME} blitzrt_test blitzrt_compatibility_test blitzphysics blitzshaders blitzcompression ${BLITZRT_LIBRARIES} ${BLITZRT_INLINE_FILES} ${_CLANG_FILE}
 	COMMENT "Installing blitzcc and the runtime of the tests to test/")
 set(_TEST_COMPILER_STAMP "${${PROJECT_NAME}_test_compiler_STAMP}")
 if(BLITZRT_LTO_DIRECTORY)

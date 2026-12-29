@@ -2166,6 +2166,36 @@ elseif(CASE STREQUAL "shader_compiler")
 		message(FATAL_ERROR "The program without a window got '${_FOUND}' copied next to it.")
 	endif()
 
+elseif(CASE STREQUAL "compression_library")
+	# The compression library blitzcompression (the codecs of CompressBank) is a module: programs that compress or decompress banks get it
+	# copied next to them and load it from there, and no other program gets it.
+	file(WRITE "${WORK}/banks.bb" "b = CreateBank(1000)\nFor f = 0 To 2\np = CompressBank(b, 0, -1, 1, f)\nIf BankSize(DecompressBank(p, 0, -1, f)) = 1000 Then Print \"format \" + f\nNext\nEnd\n")
+	file(MAKE_DIRECTORY "${WORK}/banks" "${WORK}/text")
+	set(_EXE "${WORK}/banks/banks${CMAKE_EXECUTABLE_SUFFIX}")
+	blitzcc("${WORK}/banks.bb" -o "${_EXE}")
+	expect_ok()
+	blitzcc("${PROGRAM}" -o "${WORK}/text/program${CMAKE_EXECUTABLE_SUFFIX}")
+	expect_ok()
+	file(GLOB _FOUND "${WORK}/banks/*blitzcompression*")
+	if(NOT _FOUND)
+		message(FATAL_ERROR "The program that compresses did not get blitzcompression copied next to it.")
+	endif()
+	file(GLOB _OTHER "${WORK}/text/*blitzcompression*")
+	if(_OTHER)
+		message(FATAL_ERROR "A program without CompressBank got '${_OTHER}' copied next to it.")
+	endif()
+	execute_process(COMMAND "${_EXE}" WORKING_DIRECTORY "${TESTS}" RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR)
+	expect_ok()
+	expect_contains("format 0")
+	expect_contains("format 1")
+	expect_contains("format 2")
+	# Without it, the commands are a runtime error that names it.
+	file(REMOVE ${_FOUND})
+	execute_process(COMMAND "${_EXE}" WORKING_DIRECTORY "${TESTS}" RESULT_VARIABLE RC OUTPUT_VARIABLE OUT ERROR_VARIABLE ERR)
+	if(RC EQUAL 0 OR NOT "${OUT}${ERR}" MATCHES "blitzcompression")
+		message(FATAL_ERROR "The program without blitzcompression did not stop with an error naming it: ${OUT}${ERR}")
+	endif()
+
 elseif(CASE STREQUAL "physics_library")
 	# The physics library blitzphysics (Jolt behind a C interface) is a shared library that programs which pick, collide or simulate import.
 	# They get it copied next to them, and a program that only draws in 3D, frees entities or opens a window neither imports nor gets it.

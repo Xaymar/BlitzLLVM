@@ -335,6 +335,7 @@ blitzrt_include_directories(PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/source"
 	"${PROJECT_SOURCE_DIR}/code/physics/include"
 	"${PROJECT_SOURCE_DIR}/code/shaders/include"
+	"${PROJECT_SOURCE_DIR}/code/compression/include"
 )
 blitzrt_include_directories(SYSTEM PRIVATE
 	${BLITZRT_INCLUDE_DIRECTORIES}
