@@ -251,6 +251,29 @@ For i = 0 To 3
 	Check "The color of " + out(i), ReadPixel(5, 7, ImageBuffer(copy)) And $FFFFFF, $C86400
 	FreeImage copy
 Next
+; A BMP has 32 bits only for alpha. Without it the file is the one of the originals: 54 bytes of headers, then 24 bits for each pixel
+; with rows padded to 4 bytes.
+Check "A BMP with alpha has 32 bits", FileSize(out(2)), 14 + 124 + 16 * 16 * 4
+Local opaque:Int32 = CreateImage(5, 3)
+SetBuffer ImageBuffer(opaque)
+Color 200, 100, 50
+Rect 0, 0, 5, 3, 1
+Color 1, 2, 3
+Plot 4, 2
+SetBuffer BackBuffer()
+Check "SaveImage without alpha", SaveImage(opaque, unique + "opaque.bmp"), 1
+Check "A BMP without alpha has 24 bits", FileSize(unique + "opaque.bmp"), 14 + 40 + 16 * 3
+Local bmp:Int32 = ReadFile(unique + "opaque.bmp")
+SeekFile bmp, 54
+Check "The last row is first, blue before green before red", ReadByte(bmp) + ReadByte(bmp) * 256 + ReadByte(bmp) * 65536, $C86432
+SeekFile bmp, 54 + 12
+Check "The last pixel of the last row", ReadByte(bmp) + ReadByte(bmp) * 256 + ReadByte(bmp) * 65536, $010203
+Check "The padding of the row", ReadByte(bmp), 0
+CloseFile bmp
+copy = LoadImage(unique + "opaque.bmp")
+Check "The 24 bit BMP loads", ReadPixel(4, 2, ImageBuffer(copy)), $FF010203
+FreeImage copy
+FreeImage opaque
 SaveImage src, unique + "alpha.jxl", 0, "lossless=1"
 copy = LoadImage(unique + "alpha.jxl")
 CheckTrue "Load the JPEG XL with alpha", copy <> 0

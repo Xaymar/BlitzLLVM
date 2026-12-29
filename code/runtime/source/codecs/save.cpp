@@ -361,9 +361,11 @@ namespace blitzllvm::runtime::gfx {
 
 		// Writes a BMP straight into the file: its size is known before, so the picture is never collected in memory. SDL's encoder writes
 		// row by row into memory that grows with every row, and where growing it means copying it (Windows) that took over 300 ms.
-		static bool write_bmp(const uint8_t* rgba, int32_t w, int32_t h, const char* path) {
-			const uint32_t row = static_cast<uint32_t>(w) * 4;
-			const uint32_t offset = 14 + 124; // The file header and a BITMAPV5HEADER, which has a place for the alpha mask.
+		static bool write_bmp(const uint8_t* rgba, int32_t w, int32_t h, bool alpha, const char* path) {
+			// Without alpha it is the file of the originals: 24 bits and a BITMAPINFOHEADER. Rows are padded to 4 bytes. With alpha it has a
+			// BITMAPV5HEADER, which has a place for the alpha mask.
+			const uint32_t row = alpha ? static_cast<uint32_t>(w) * 4 : ((static_cast<uint32_t>(w) * 3 + 3) & ~3u);
+			const uint32_t offset = 14 + (alpha ? 124 : 40);
 			const uint64_t size = offset + static_cast<uint64_t>(row) * static_cast<uint64_t>(h);
 			if (size > UINT32_MAX) {
 				return false; // The sizes in the header have 32 bits.
@@ -376,16 +378,18 @@ namespace blitzllvm::runtime::gfx {
 			put32le(header, static_cast<uint32_t>(w));
 			put32le(header, static_cast<uint32_t>(h));
 			put16le(header, 1); // Planes.
-			put16le(header, 32);
-			put32le(header, 3); // BI_BITFIELDS: the masks below say where the colors are.
-			put32le(header, row * static_cast<uint32_t>(h));
-			header.resize(54); // No resolution and no palette.
-			for (uint32_t mask : {0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u}) {
-				put32le(header, mask);
+			put16le(header, alpha ? 32 : 24);
+			if (alpha) {
+				put32le(header, 3); // BI_BITFIELDS: the masks below say where the colors are.
+				put32le(header, row * static_cast<uint32_t>(h));
+				header.resize(54); // No resolution and no palette.
+				for (uint32_t mask : {0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u}) {
+					put32le(header, mask);
+				}
+				put32le(header, 0x73524742); // LCS_sRGB.
+				header.resize(14 + 108);
+				put32le(header, 2); // LCS_GM_GRAPHICS.
 			}
-			put32le(header, 0x73524742); // LCS_sRGB.
-			header.resize(14 + 108);
-			put32le(header, 2); // LCS_GM_GRAPHICS.
 			header.resize(offset);
 
 			bb_mapped_write file;
@@ -395,12 +399,21 @@ namespace blitzllvm::runtime::gfx {
 			memcpy(file.data, header.data(), header.size());
 			uint8_t* out = file.data + offset;
 			for (int32_t y = h - 1; y >= 0; y--) { // The last row is the first in the file.
-				const uint8_t* in = rgba + static_cast<size_t>(y) * row;
-				for (uint32_t x = 0; x < row; x += 4) {
-					out[x] = in[x + 2];
-					out[x + 1] = in[x + 1];
-					out[x + 2] = in[x];
-					out[x + 3] = in[x + 3];
+				const uint8_t* in = rgba + static_cast<size_t>(y) * static_cast<size_t>(w) * 4;
+				if (alpha) {
+					for (int32_t x = 0; x < w; x++) {
+						out[x * 4] = in[x * 4 + 2];
+						out[x * 4 + 1] = in[x * 4 + 1];
+						out[x * 4 + 2] = in[x * 4];
+						out[x * 4 + 3] = in[x * 4 + 3];
+					}
+				} else {
+					for (int32_t x = 0; x < w; x++) {
+						out[x * 3] = in[x * 4 + 2];
+						out[x * 3 + 1] = in[x * 4 + 1];
+						out[x * 3 + 2] = in[x * 4];
+					}
+					memset(out + w * 3, 0, row - static_cast<uint32_t>(w) * 3);
 				}
 				out += row;
 			}
@@ -613,15 +626,15 @@ namespace blitzllvm::runtime::gfx {
 			error = "there is nothing to save";
 			return false;
 		}
+		size_t count = static_cast<size_t>(width) * static_cast<size_t>(height);
+		bool alpha = !save::all_opaque(rgba, count);
 		if (format == save_format::bmp) {
-			if (!save::write_bmp(rgba, width, height, native_path.c_str())) {
+			if (!save::write_bmp(rgba, width, height, alpha, native_path.c_str())) {
 				error = "the file could not be written";
 				return false;
 			}
 			return true;
 		}
-		size_t count = static_cast<size_t>(width) * static_cast<size_t>(height);
-		bool alpha = !save::all_opaque(rgba, count);
 		bool meta = settings.metadata;
 		std::vector<uint8_t> exif = meta ? make_exif(title) : std::vector<uint8_t>();
 		std::vector<uint8_t> out;
