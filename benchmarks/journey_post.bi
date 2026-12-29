@@ -87,7 +87,9 @@ Function JpPostCameras(mode)
 	CameraProjMode jp_camb, mode
 	CameraProjMode jp_camc, mode
 	If JourneyPostSide Then CameraProjMode JourneyPostSide, mode
-	If UiCamera Then CameraProjMode UiCamera, mode
+	If UiCamera Then
+		If mode Then ShowEntity UiCamera Else HideEntity UiCamera
+	EndIf
 End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
@@ -183,7 +185,6 @@ Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 		MeshCullBox jp_raymesh, -100, -100, -100, 200, 200, 200
 	EndIf
 	; The UI's camera draws with the post cameras, after the frame (jp_camc), so that the HUD is neither blurred nor glows.
-	If UiCamera Then CameraProjMode UiCamera, 0
 End Function
 
 ; The god rays: the copies around where the sun is on the screen, fainter the farther they reach and the farther the sun is from
@@ -224,13 +225,13 @@ End Function
 
 Function JourneyRenderScene()
 	jp_tris = 0 : jp_draws = 0
+	If UiCamera Then HideEntity UiCamera
 	If jp_npass > 0 Then
 		; Each far layer alone: the scene, the other layers and every other camera hidden or off.
 		CameraProjMode jp_cam, 0
 		For i = 0 To jp_layers - 1
 			CameraProjMode JpLayer(i), 0
 		Next
-		If UiCamera Then CameraProjMode UiCamera, 0
 		If JourneyScene Then HideEntity JourneyScene
 		For i = 0 To jp_npass - 1
 			HideEntity JpPassRoot(i)
@@ -251,14 +252,34 @@ Function JourneyRenderScene()
 		For i = 0 To jp_layers - 1
 			CameraProjMode JpLayer(i), JpLayerMode(i)
 		Next
-		If UiCamera And jp_on = False Then CameraProjMode UiCamera, 1
 	EndIf
 	; The scene, with the far layers still hidden; they are shown again afterwards, for the game code (EntityInView and the like).
 	RenderWorld
 	jp_tris = jp_tris + TrisRendered() : jp_draws = jp_draws + BenchDraws()
+	If UiCamera <> 0 And jp_on = False Then JourneyRenderUi()
 	For i = 0 To jp_npass - 1
 		ShowEntity JpPassRoot(i)
 	Next
+End Function
+
+; The UI alone, in a RenderWorld of its own over the frame: at the origin, the UI's mesh would be in the view of the world's cameras
+; too, so it is hidden (with its camera) for every other RenderWorld.
+Function JourneyRenderUi()
+	CameraProjMode jp_cam, 0
+	For i = 0 To jp_layers - 1
+		CameraProjMode JpLayer(i), 0
+	Next
+	If JourneyScene Then HideEntity JourneyScene
+	ShowEntity UiCamera
+	RenderWorld
+	jp_tris = jp_tris + TrisRendered() : jp_draws = jp_draws + BenchDraws()
+	HideEntity UiCamera
+	If JourneyScene Then ShowEntity JourneyScene
+	CameraProjMode jp_cam, 1
+	For i = 0 To jp_layers - 1
+		CameraProjMode JpLayer(i), JpLayerMode(i)
+	Next
+	jp_passes = jp_passes + 1
 End Function
 
 Function JourneyPostRender()
