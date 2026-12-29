@@ -313,7 +313,7 @@ Function SpLayers(galx#, galy#, galz#)
 	PositionEntity sp_ocam, TFormedX(), TFormedY(), TFormedZ()
 	; The system camera's near plane as far out as Arden allows, as Blitz3D programs keep the depth buffer's range small: half the way
 	; to its surface, between 1 km and 100 km.
-	near# = (EntityDistance(sp_scam, SyPiv(SY_ARDEN)) / SP_SYSS - SP_ARDENR / 100.0) * 0.5
+	near# = (SyDistance(sp_scam, SY_ARDEN) / SP_SYSS - SP_ARDENR / 100.0) * 0.5
 	If near < 0.01 Then near = 0.01
 	If near > 1 Then near = 1
 	CameraRange sp_scam, near * SP_SYSS, 40000 * SP_SYSS
