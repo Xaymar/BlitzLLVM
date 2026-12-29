@@ -556,15 +556,19 @@ Function SegmentUpdate(segment, frame, u#)
 		sp_air = a
 		fogfar = 30000 + SpQY * 3
 		If fogfar > 190000 Then fogfar = 190000
-		If a > 0 Then SpSky a, fogfar * 0.12, fogfar Else SpSky 0, 0, 0 : fogfar = 0
+		; The local camera reaches no farther than the sky distance (SP_SKYDIST), so that it never sees the other layers' areas: its fog
+		; ends there, the orbit layer draws the planet beyond it.
+		skyfar# = fogfar
+		If skyfar > SP_SKYDIST - 2000 Then skyfar = SP_SKYDIST - 2000
+		If a > 0 Then SpSky a, skyfar * 0.12, skyfar Else SpSky 0, 0, 0 : fogfar = 0
 		; Through the clouds: the fog closes in, white.
 		cl# = 1 - Abs(SpQY - 7630) / 900.0
 		If cl > 0 And a > 0 Then
 			CameraFogColor sp_cam, sp_skyr + (235 - sp_skyr) * cl, sp_skyg + (232 - sp_skyg) * cl, sp_skyb + (235 - sp_skyb) * cl
-			CameraFogRange sp_cam, fogfar * 0.12 * (1 - cl), fogfar + (700 - fogfar) * cl
+			CameraFogRange sp_cam, skyfar * 0.12 * (1 - cl), skyfar + (700 - skyfar) * cl
 		EndIf
 		far# = 30000 + SpQY * 3
-		If far > 190000 Then far = 190000
+		If far > SP_SKYDIST - 2000 Then far = SP_SKYDIST - 2000
 		CameraRange sp_cam, 1, far + 2000
 		AmbientLight 30 + 60 * a, 30 + 55 * a, 40 + 60 * a
 		terrain_on = SpQY < 160000

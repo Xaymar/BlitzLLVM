@@ -20,6 +20,7 @@ Function SpHidden(part$)
 	Return Instr(SpHideList, "," + part + ",") > 0
 End Function
 
+Const SP_SKYDIST# = 60000.0          ; how far the local camera reaches at most (m)
 Const SP_KM# = 100000.0              ; metres per unit of the system layer
 Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
