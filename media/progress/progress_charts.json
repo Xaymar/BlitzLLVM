@@ -43,6 +43,19 @@
       ]
     },
     {
+      "output": "forest-6600m.svg",
+      "title": "Forest, 640x360",
+      "machine": "shibela",
+      "benchmark": "forest_full",
+      "metric": "ms_avg",
+      "baselines": [
+        {
+          "file": "r00-original-dxwrapper.json",
+          "label": "Blitz3D (DxWrapper)"
+        }
+      ]
+    },
+    {
       "output": "rpg-6600m.svg",
       "title": "RPG journey score, 1920x1080",
       "machine": "shibela",

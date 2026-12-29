@@ -42,6 +42,7 @@ Versions before 1.0 (2026.11.5.23019) are left out, because they have random ren
 * `progress/spacebattle-vega.svg`: `benchmarks/spacebattle.bb` (no physics), 640x360.
 * `progress/forest-vega.svg`: `benchmarks/forest.bb`, 640x360. The native original is too slow to finish the 3000 frames, so its
   bar is the average of the first 600 frames and is cut off.
+* `progress/forest-6600m.svg`: the same benchmark on the other GPU. The native original is missing, because it can only use the Vega.
 * `progress/rpg-6600m.svg`, `progress/space-6600m.svg`, `progress/tornado-6600m.svg`, `progress/tornado-vega.svg`: the score of the
   journeys, 1920x1080.
 
