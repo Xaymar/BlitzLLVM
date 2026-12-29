@@ -296,6 +296,12 @@ Function SpLayers(galx#, galy#, galz#)
 		TFormPoint (SpSX - SyKX) * 100.0, (SpSY - SyKY) * 100.0, (SpSZ - SyKZ) * 100.0, sp_orb, 0
 	EndIf
 	PositionEntity sp_ocam, TFormedX(), TFormedY(), TFormedZ()
+	; The system camera's near plane as far out as Arden allows, as Blitz3D programs keep the depth buffer's range small: half the way
+	; to its surface, between 1 km and 100 km.
+	near# = (EntityDistance(sp_scam, SyPiv(SY_ARDEN)) - SP_ARDENR / 100.0) * 0.5
+	If near < 0.01 Then near = 0.01
+	If near > 1 Then near = 1
+	CameraRange sp_scam, near, 40000
 	; The sun shines from the sun towards the ship.
 	If SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ > 0.0001 Then
 		TFormVector SpSX, SpSY, SpSZ, sp_sys, 0
