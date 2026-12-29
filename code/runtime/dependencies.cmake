@@ -62,7 +62,7 @@ endif()
 #   BLITZ_SYSTEM_IMAGE_CODECS  libavif (with dav1d), libjxl, libtiff and libwebp, which a bundled SDL3_image loads when the program opens such a file
 #   BLITZ_SYSTEM_AUDIO_CODECS  opusfile (with libopus and libogg), which a bundled SDL3_mixer loads when the program plays such a file
 #   BLITZ_SYSTEM_FFMPEG        FFmpeg, which the runtime loads when the program opens a movie. Only when it is LGPL and has the decoders.
-#   BLITZ_SYSTEM_ZLIB_NG       zlib-ng (its own API, not the zlib compatible one), which the runtime loads for format 0 of CompressBank
+#   BLITZ_SYSTEM_LIBDEFLATE    libdeflate, which the runtime loads for format 0 of CompressBank
 #   BLITZ_SYSTEM_ZSTD          zstd, which the runtime loads for format 2 of CompressBank
 #   BLITZ_SYSTEM_LZ4           liblz4, which the runtime loads for format 1 of CompressBank
 #
@@ -73,10 +73,10 @@ find_package(PkgConfig QUIET)
 set(BLITZ_SDL3_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3 that the runtime builds with and works on")
 set(BLITZ_SDL3_IMAGE_MINIMUM_VERSION 3.4.0 CACHE STRING "The oldest SDL3_image that the runtime builds with and works on")
 set(BLITZ_SDL3_MIXER_MINIMUM_VERSION 3.2.0 CACHE STRING "The oldest SDL3_mixer that the runtime builds with and works on")
-set(BLITZ_ZLIB_NG_MINIMUM_VERSION 2.1.0 CACHE STRING "The oldest zlib-ng that the runtime builds with and works on")
+set(BLITZ_LIBDEFLATE_MINIMUM_VERSION 1.10 CACHE STRING "The oldest libdeflate that the runtime builds with and works on")
 set(BLITZ_ZSTD_MINIMUM_VERSION 1.5.0 CACHE STRING "The oldest zstd that the runtime builds with and works on")
 set(BLITZ_LZ4_MINIMUM_VERSION 1.10.0 CACHE STRING "The oldest liblz4 that the runtime builds with and works on")
-foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG ZLIB_NG ZSTD LZ4)
+foreach(_OPTION IN ITEMS SDL3 SDL3_IMAGE SDL3_MIXER IMAGE_CODECS AUDIO_CODECS FFMPEG LIBDEFLATE ZSTD LZ4)
 	set(BLITZ_SYSTEM_${_OPTION} AUTO CACHE STRING "Use the system's ${_OPTION} instead of building it (AUTO, ON or OFF)")
 	set_property(CACHE BLITZ_SYSTEM_${_OPTION} PROPERTY STRINGS AUTO ON OFF)
 endforeach()
@@ -218,7 +218,7 @@ else()
 	set(_SHARED_STRIP "")
 endif()
 
-# The codecs of SDL_image (libavif, dav1d, libjxl, brotli, highway, libtiff and libwebp) and of SDL_mixer (libopus, opusfile and libogg), zlib-ng
+# The codecs of SDL_image (libavif, dav1d, libjxl, brotli, highway, libtiff and libwebp) and of SDL_mixer (libopus, opusfile and libogg), libdeflate
 # zstd and liblz4 are shared libraries: they are shipped with the runtime and copied next to the programs that load images or sounds. On Windows they are DLLs in
 # bin/ (their import libraries in lib/ are not needed, as the SDL libraries load them by name), elsewhere they are in lib/ with their
 # version in the file name.
@@ -455,7 +455,7 @@ endif()
 # How many compiler processes the dependencies may use at once in total: the build of FFmpeg and the build of the other dependencies run at the
 # same time (see blitz_start_ffmpeg), and share them. Every build tool is limited to its share, so the machine is not given more than it has.
 cmake_host_system_information(RESULT _CORES QUERY NUMBER_OF_LOGICAL_CORES)
-set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, zlib-ng, zstd, liblz4, FFmpeg) uses at once, in total")
+set(BLITZLLVM_DEPENDENCY_JOBS "${_CORES}" CACHE STRING "How many compiler processes the build of the dependencies (SDL3, SDL_image, SDL_mixer, libdeflate, zstd, liblz4, FFmpeg) uses at once, in total")
 if(NOT BLITZLLVM_DEPENDENCY_JOBS MATCHES "^[1-9][0-9]*$")
 	message(FATAL_ERROR "BLITZLLVM_DEPENDENCY_JOBS has to be a number of at least 1, not '${BLITZLLVM_DEPENDENCY_JOBS}'.")
 endif()
@@ -1002,38 +1002,45 @@ elseif(NOT EXISTS "${_OPUS_HEADERS}/opus_multistream.h")
 	file(COPY ${_OPUS_HEADER_FILES} DESTINATION "${_OPUS_HEADERS}")
 endif()
 
-# zlib-ng compresses and decompresses the zlib streams of CompressBank and DecompressBank. Its own API (zng_ names) is used and not
-# the zlib compatible one, so that it can never be mixed up with a zlib that another library brings along. It is a shared library that the
-# runtime loads when a program first compresses or decompresses a zlib bank (see core/banks_compress.cpp), and blitzcc copies it next to the
-# programs that use those commands: it gains nothing from being linked into them, and an update of it doesn't change every program. It
-# picks its SIMD code when it is loaded, so programs run on every x86-64 and ARM64 CPU and use what the CPU has.
-blitz_system_library(_SYSTEM_ZLIB_NG ZLIB_NG "zlib-ng >= ${BLITZ_ZLIB_NG_MINIMUM_VERSION}")
-if(_SYSTEM_ZLIB_NG)
-	message(STATUS "Using the system's zlib-ng")
-	blitz_register_system_library(LOADED zlib-ng z-ng _IGNORED)
-	set(_ZLIB_NG_LIBRARIES "")
-else()
-	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/CMakeLists.txt")
-		message(FATAL_ERROR "The submodule 'third_party/zlib-ng' is missing, run 'git submodule update --init' first.")
+# libdeflate compresses and decompresses the zlib streams of CompressBank and DecompressBank: whole buffers, which is all that they do, and
+# faster at that than a zlib. It is a shared library that the runtime loads when a program first compresses or decompresses a zlib bank (see
+# core/banks_compress.cpp), and blitzcc copies it next to the programs that use those commands: it gains nothing from being linked into them,
+# and an update of it doesn't change every program. It picks its SIMD code at run time, so programs run on every x86-64 and ARM64 CPU and use
+# what the CPU has.
+blitz_system_library(_SYSTEM_LIBDEFLATE LIBDEFLATE "libdeflate >= ${BLITZ_LIBDEFLATE_MINIMUM_VERSION}")
+if(_SYSTEM_LIBDEFLATE AND BLITZ_SYSTEM_LIBDEFLATE STREQUAL "AUTO")
+	# Like zstd below: a libdeflate that was built from source may come with only the static library.
+	execute_process(COMMAND "${PKG_CONFIG_EXECUTABLE}" --variable=libdir libdeflate OUTPUT_VARIABLE _LIBDEFLATE_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+	if(NOT EXISTS "${_LIBDEFLATE_LIBDIR}/libdeflate.so")
+		message(STATUS "No shared system LIBDEFLATE ('${_LIBDEFLATE_LIBDIR}/libdeflate.so' is missing), building the bundled copy")
+		set(_SYSTEM_LIBDEFLATE OFF)
 	endif()
-	# The gz file functions stay in: the version script of the shared library names them, and lld refuses to link it without them.
-	blitz_dependency(ZLIB_NG zlib-ng
-		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DBUILD_SHARED_LIBS=ON -DZLIB_COMPAT=OFF -DZLIB_ENABLE_TESTS=OFF -DBUILD_TESTING=OFF
-			-DWITH_GTEST=OFF -DWITH_GZFILEOP=ON -DWITH_NATIVE_INSTRUCTIONS=OFF -DWITH_RUNTIME_CPU_DETECTION=ON ${_SHARED_STRIP}
+endif()
+if(_SYSTEM_LIBDEFLATE)
+	message(STATUS "Using the system's libdeflate")
+	blitz_register_system_library(LOADED libdeflate deflate _IGNORED)
+	set(_LIBDEFLATE_LIBRARIES "")
+else()
+	if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/libdeflate/CMakeLists.txt")
+		message(FATAL_ERROR "The submodule 'third_party/libdeflate' is missing, run 'git submodule update --init' first.")
+	endif()
+	blitz_dependency(LIBDEFLATE libdeflate
+		CONFIGURE_ARGS ${_DEPENDENCY_ARGS} -DLIBDEFLATE_BUILD_SHARED_LIB=ON -DLIBDEFLATE_BUILD_STATIC_LIB=OFF -DLIBDEFLATE_BUILD_GZIP=OFF
+			-DLIBDEFLATE_GZIP_SUPPORT=OFF -DLIBDEFLATE_INSTALL=ON ${_SHARED_STRIP}
 		BUILD_ARGS --config Release
 		INSTALL_ARGS --config Release
 	)
-	# libzlib-ng2.dll, libz-ng.so.2 and libz-ng.2.dylib, the names that core/banks_compress.cpp opens.
-	blitz_stage_shared_libraries("${ZLIB_NG_INSTALL_PATH}" _ZLIB_NG_LIBRARIES)
-	if(NOT _ZLIB_NG_LIBRARIES)
-		message(FATAL_ERROR "zlib-ng did not install its shared library in '${ZLIB_NG_INSTALL_PATH}'.")
+	# libdeflate.dll, libdeflate.so.0 and libdeflate.0.dylib, the names that core/banks_compress.cpp opens.
+	blitz_stage_shared_libraries("${LIBDEFLATE_INSTALL_PATH}" _LIBDEFLATE_LIBRARIES)
+	if(NOT _LIBDEFLATE_LIBRARIES)
+		message(FATAL_ERROR "libdeflate did not install its shared library in '${LIBDEFLATE_INSTALL_PATH}'.")
 	endif()
-	# zlib-ng does not install its license, which has to be shipped with programs that include it.
-	file(MAKE_DIRECTORY "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
-	file(COPY "${PROJECT_SOURCE_DIR}/third_party/zlib-ng/LICENSE.md" DESTINATION "${ZLIB_NG_INSTALL_PATH}/share/licenses/zlib-ng")
+	# libdeflate does not install its license (MIT), which has to be shipped with programs that include it.
+	file(MAKE_DIRECTORY "${LIBDEFLATE_INSTALL_PATH}/share/licenses/libdeflate")
+	file(COPY "${PROJECT_SOURCE_DIR}/third_party/libdeflate/COPYING" DESTINATION "${LIBDEFLATE_INSTALL_PATH}/share/licenses/libdeflate")
 endif()
 
-# zstd compresses and decompresses format 2 of CompressBank and DecompressBank. Like zlib-ng a shared library that the runtime loads when
+# zstd compresses and decompresses format 2 of CompressBank and DecompressBank. Like libdeflate a shared library that the runtime loads when
 # it is needed and blitzcc copies next to the programs that use it, without its programs, the legacy formats and threads; its decoder picks
 # BMI2 code when it is loaded.
 blitz_system_library(_SYSTEM_ZSTD ZSTD "libzstd >= ${BLITZ_ZSTD_MINIMUM_VERSION}")
@@ -1283,11 +1290,11 @@ if(_MOLTENVK_FILES)
 	list(APPEND BLITZRT_LICENSES "${_MOLTENVK_DIR}/share/licenses")
 	list(APPEND BLITZRT_REQUIRED_LICENSES MoltenVK/LICENSE)
 endif()
-if(NOT _SYSTEM_ZLIB_NG)
-	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZLIB_NG_INSTALL_PATH}/include")
-	list(APPEND BLITZRT_LIBRARIES ${_ZLIB_NG_LIBRARIES})
-	list(APPEND BLITZRT_LICENSES "${ZLIB_NG_INSTALL_PATH}/share/licenses")
-	list(APPEND BLITZRT_REQUIRED_LICENSES zlib-ng/LICENSE.md)
+if(NOT _SYSTEM_LIBDEFLATE)
+	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${LIBDEFLATE_INSTALL_PATH}/include")
+	list(APPEND BLITZRT_LIBRARIES ${_LIBDEFLATE_LIBRARIES})
+	list(APPEND BLITZRT_LICENSES "${LIBDEFLATE_INSTALL_PATH}/share/licenses")
+	list(APPEND BLITZRT_REQUIRED_LICENSES libdeflate/COPYING)
 endif()
 if(NOT _SYSTEM_ZSTD)
 	list(APPEND BLITZRT_INCLUDE_DIRECTORIES "${ZSTD_INSTALL_PATH}/include")
@@ -1330,7 +1337,7 @@ if(_SYSTEM_AUDIO_CODECS OR _SYSTEM_SDL3_MIXER)
 	list(APPEND _SYSTEM_LIBRARIES "#system audio-codecs")
 endif()
 # brotli comes with the image codecs.
-if(_SYSTEM_ZLIB_NG AND _SYSTEM_ZSTD AND _SYSTEM_LZ4 AND (_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE))
+if(_SYSTEM_LIBDEFLATE AND _SYSTEM_ZSTD AND _SYSTEM_LZ4 AND (_SYSTEM_IMAGE_CODECS OR _SYSTEM_SDL3_IMAGE))
 	list(APPEND _SYSTEM_LIBRARIES "#system compression")
 endif()
 string(REPLACE ";" "\n" _SYSTEM_LIBRARIES_TEXT "${_SYSTEM_LIBRARIES}")
