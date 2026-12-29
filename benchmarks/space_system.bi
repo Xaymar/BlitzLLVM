@@ -136,6 +136,9 @@ Function SystemCreate()
 		EntityBlend g, 3
 		If k = 0 Then EntityColor g, 255, 220, 160 Else EntityColor g, 160, 100, 60
 		EntityFX g, 1
+		; Drawn first and without the depth buffer, so that the sun and the planets go over it: the glow is centred in the sun, and at
+		; this distance the depth buffer cannot tell the sphere's front from the sprite (they flickered in the original Blitz3D).
+		EntityOrder g, 2 - k
 	Next
 	SyBody "Ember", -1, 2500, 0.12, 4, 30, 10, 40, 30000, 20, SyPlanetTexture(0, size, size / 2, 1)
 	SyBody "Vela", -1, 5200, 0.03, 2, 80, 40, 200, 60000, 40, SyPlanetTexture(1, size, size / 2, 2)
