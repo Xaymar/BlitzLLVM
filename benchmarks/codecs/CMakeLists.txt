@@ -8,7 +8,7 @@
 #   cmake --build build-codecs
 #
 # The libraries are fetched at the tags below. To use copies that are already on disk, pass -DFETCHCONTENT_SOURCE_DIR_<NAME>=<path>
-# (ZSTD, BROTLI, LZ4, LIBDEFLATE, ISAL, XZ, SNAPPY). zlib-ng comes from this repository. ISA-L needs NASM; without
+# (ZLIBNG, ZSTD, BROTLI, LZ4, LIBDEFLATE, ISAL, XZ, SNAPPY). ISA-L needs NASM; without
 # it, pass -DCODECBENCH_ISAL=OFF.
 cmake_minimum_required(VERSION 3.28)
 project(codecbench C CXX ASM)
@@ -28,17 +28,14 @@ option(CODECBENCH_ISAL "Build Intel ISA-L (igzip), which needs NASM" ON)
 set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 include(FetchContent)
 
-# zlib-ng, exactly as the runtime builds it (code/runtime/dependencies.cmake).
+# zlib-ng, the codec that format 0 used before libdeflate.
 set(ZLIB_COMPAT OFF CACHE BOOL "" FORCE)
 set(ZLIB_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(WITH_GTEST OFF CACHE BOOL "" FORCE)
 set(WITH_GZFILEOP OFF CACHE BOOL "" FORCE)
 set(WITH_NATIVE_INSTRUCTIONS OFF CACHE BOOL "" FORCE)
 set(WITH_RUNTIME_CPU_DETECTION ON CACHE BOOL "" FORCE)
-if(NOT EXISTS "${_ROOT}/third_party/zlib-ng/CMakeLists.txt")
-	message(FATAL_ERROR "The submodule 'third_party/zlib-ng' is missing, run 'git submodule update --init third_party/zlib-ng' first.")
-endif()
-add_subdirectory("${_ROOT}/third_party/zlib-ng" zlib-ng EXCLUDE_FROM_ALL)
+FetchContent_Declare(zlibng GIT_REPOSITORY https://github.com/zlib-ng/zlib-ng GIT_TAG 2.3.3 GIT_SHALLOW TRUE EXCLUDE_FROM_ALL)
 
 set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
 set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
@@ -74,7 +71,7 @@ set(SNAPPY_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
 set(SNAPPY_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(snappy GIT_REPOSITORY https://github.com/google/snappy GIT_TAG 1.3.1 GIT_SHALLOW TRUE EXCLUDE_FROM_ALL)
 
-set(_FETCH zstd brotli lz4 libdeflate xz snappy)
+set(_FETCH zlibng zstd brotli lz4 libdeflate xz snappy)
 if(CODECBENCH_ISAL)
 	enable_language(ASM_NASM)
 	set(ISAL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -94,9 +91,9 @@ target_include_directories(codecbench_lz4 PUBLIC "${lz4_SOURCE_DIR}/lib")
 configure_file("${_ROOT}/code/runtime/source/core/banks_compress.cpp" "${CMAKE_CURRENT_BINARY_DIR}/banks/core/banks_compress.cpp" COPYONLY)
 add_executable(codecbench codecbench.cpp)
 # liblzma keeps its headers private; LZMA_API_STATIC because it is linked statically.
-target_include_directories(codecbench PRIVATE stub "${CMAKE_CURRENT_BINARY_DIR}/banks" "${_ROOT}/code/runtime/include" "${zstd_SOURCE_DIR}/lib" "${xz_SOURCE_DIR}/src/liblzma/api")
+target_include_directories(codecbench PRIVATE stub "${CMAKE_CURRENT_BINARY_DIR}/banks" "${_ROOT}/code/runtime/include" "${zstd_SOURCE_DIR}/lib" "${libdeflate_SOURCE_DIR}" "${xz_SOURCE_DIR}/src/liblzma/api")
 target_compile_definitions(codecbench PRIVATE LZMA_API_STATIC)
-# core/banks_compress.cpp calls zlib-ng and zstd directly instead of loading their shared libraries like the runtime does.
+# core/banks_compress.cpp calls libdeflate and zstd directly instead of loading their shared libraries like the runtime does.
 target_compile_definitions(codecbench PRIVATE BB_COMPRESS_LINKED)
 target_link_libraries(codecbench PRIVATE zlib-ng libzstd_static brotlienc brotlidec codecbench_lz4 libdeflate_static liblzma snappy)
 if(CODECBENCH_ISAL)

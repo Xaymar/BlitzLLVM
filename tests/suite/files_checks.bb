@@ -627,6 +627,17 @@ Function RoundTrip:Void(name:String, bank:Int32, format:Int32)
 		FreeBank packed
 	Next
 End Function
+Function RoundTripZlib:Void(name:String, bank:Int32, level:Int32)
+	Local packed:Int32 = CompressBank(bank, 0, -1, level, 0)
+	Local unpacked:Int32 = DecompressBank(packed, 0, -1, 0)
+	CheckTrue name + " zlib level " + level + " unpacked", unpacked <> 0
+	If unpacked <> 0 Then
+		CheckTrue name + " zlib level " + level + " same bytes", SameBank(bank, unpacked)
+		FreeBank unpacked
+	End If
+	FreeBank packed
+End Function
+
 Function RoundTripZstd:Void(name:String, bank:Int32, level:Int32)
 	Local packed:Int32 = CompressBank(bank, 0, -1, level, 2)
 	Local unpacked:Int32 = DecompressBank(packed, 0, -1, 2)
@@ -698,6 +709,14 @@ Function Test_compress:Void()
 		RoundTrip "noise format " + format, noise, format
 		RoundTrip "pattern format " + format, pattern, format
 		RoundTrip "tiny format " + format, tiny, format
+	Next
+
+	; libdeflate, which makes format 0, goes further than 9.
+	Local zlib_level:Int32
+	For zlib_level = 10 To 12
+		RoundTripZlib "text", text, zlib_level
+		RoundTripZlib "noise", noise, zlib_level
+		RoundTripZlib "pattern", pattern, zlib_level
 	Next
 
 	; zstd takes its own levels as they are, also the fast negative ones and the slow ones up to 22.

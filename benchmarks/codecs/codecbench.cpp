@@ -29,6 +29,7 @@
 #include <lz4hc.h>
 #include <lzma.h>
 #include <snappy.h>
+#include <zlib-ng.h>
 #include <zstd.h>
 #if CODECBENCH_ISAL
 	#include <igzip_lib.h>
@@ -84,7 +85,7 @@ namespace codecbench::bench {
 	};
 
 	////////////////////////////////////////////////////////////////////////////
-	// zlib-ng: what format 0 of CompressBank does today.
+	// zlib-ng: what format 0 of CompressBank did before libdeflate.
 	struct zlibng : codec {
 		size_t bound(size_t size) override {
 			return zng_compressBound(size);
@@ -96,7 +97,9 @@ namespace codecbench::bench {
 		}
 
 		bool decompress(const uint8_t* src, size_t length, uint8_t* dst, size_t size) override {
-			return zlib_decompress(zlib_ng(""), src, length, dst, size); // The function that DecompressBank uses.
+			size_t made = size;
+			size_t used = length;
+			return (zng_uncompress2(dst, &made, src, &used) == Z_OK) && (made == size) && (used == length);
 		}
 	};
 

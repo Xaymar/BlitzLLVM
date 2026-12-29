@@ -68,10 +68,6 @@
 [submodule "third_party/cgltf"]
 	path = third_party/cgltf
 	url = https://github.com/jkuhlmann/cgltf
-[submodule "third_party/zlib-ng"]
-	path = third_party/zlib-ng
-	url = https://github.com/zlib-ng/zlib-ng
-	shallow = true
 [submodule "third_party/glslang"]
 	path = third_party/glslang
 	url = https://github.com/KhronosGroup/glslang
@@ -95,3 +91,6 @@
 	path = third_party/ufbx
 	url = https://github.com/ufbx/ufbx
 	shallow = true
+[submodule "third_party/libdeflate"]
+	path = third_party/libdeflate
+	url = https://github.com/ebiggers/libdeflate

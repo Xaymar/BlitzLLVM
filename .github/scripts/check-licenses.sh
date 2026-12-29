@@ -30,7 +30,7 @@ required=(
 	ufbx/LICENSE
 	VulkanMemoryAllocator/LICENSE.txt
 	volk/LICENSE.md
-	zlib-ng/LICENSE.md
+	libdeflate/COPYING
 	zstd/LICENSE
 	lz4/LICENSE
 	SMAA/LICENSE
