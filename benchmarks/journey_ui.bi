@@ -9,6 +9,7 @@ Const UI_AREAY# = 300000.0, UI_AREAZ# = 0.0, UI_DIST# = 1000.0
 Const UI_ICON = 64               ; icons: 8 per row from y 256 on, 32 of them
 
 Global UiMesh, UiSurf, UiAtlas, UiCamera
+Dim UiCellPixel(UI_CELL * UI_CELL - 1)
 Global UiW, UiH, UiFontH
 Global UiFontScale# = 1
 Global UiQuads, UiGlyphs, UiQuadsFrame, UiGlyphsFrame
@@ -70,23 +71,34 @@ End Function
 ; Makes the atlas: the letters of the current font, the icons and a white block, then the alpha: letters get their brightness as alpha
 ; (white letters, tinted by the vertex colours), icons are solid where something was drawn.
 Function UiMakeAtlas()
-	; In BlitzLLVM 2.1 ReadPixel does not see what is drawn on a texture after the first Text of the program on a texture, nor after a Cls
-	; of it: a Text on a scratch texture first, and no Cls (a new texture is black).
-	scratch = CreateTexture(32, 32)
-	SetBuffer TextureBuffer(scratch)
-	Text 0, 0, "x"
-	SetBuffer BackBuffer()
-	FreeTexture scratch
 	UiAtlas = CreateTexture(UI_ATLAS, UI_ATLAS, 1 + 2)
 	buffer = TextureBuffer(UiAtlas)
-	SetBuffer buffer
-	Color 255, 255, 255
 	UiFontH = FontHeight()
+	; The letters are drawn on the back buffer, one at a time, and copied into the atlas, as Blitz3D programs do it: the original
+	; Blitz3D's Text onto a texture drew no letters on Windows 11 (the shapes it drew).
+	SetBuffer BackBuffer()
 	For c = 32 To 127
 		i = c - 32
-		Text (i Mod 16) * UI_CELL + 2, (i / 16) * UI_CELL + 2, Chr$(c)
+		Color 0, 0, 0 : Rect 0, 0, UI_CELL, UI_CELL, True
+		Color 255, 255, 255 : Text 2, 2, Chr$(c)
 		UiGlyphW(c) = StringWidth(Chr$(c))
+		LockBuffer BackBuffer()
+		For y = 0 To UI_CELL - 1
+			For x = 0 To UI_CELL - 1
+				UiCellPixel(y * UI_CELL + x) = ReadPixelFast(x, y) And $FFFFFF
+			Next
+		Next
+		UnlockBuffer BackBuffer()
+		ox = (i Mod 16) * UI_CELL : oy = (i / 16) * UI_CELL
+		LockBuffer buffer
+		For y = 0 To UI_CELL - 1
+			For x = 0 To UI_CELL - 1
+				WritePixelFast ox + x, oy + y, $FF000000 Or UiCellPixel(y * UI_CELL + x), buffer
+			Next
+		Next
+		UnlockBuffer buffer
 	Next
+	SetBuffer buffer
 	For i = 0 To 31
 		UiDrawIcon i
 	Next
