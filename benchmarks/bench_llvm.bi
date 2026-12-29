@@ -36,6 +36,17 @@ Function BenchBuffers%()
 	Return Stats3D(1003)
 End Function
 
+; Screenshots are encoded on other threads: a lossless WebP of the whole window takes a second or more, which stopped the program.
+AsyncSaving True
+
+; Waits until at most this many screenshots are still being encoded: 0 before frames that are timed, as the threads take time from
+; them, more to keep the pictures that wait from filling the memory.
+Function BenchWaitForSaves%(most%)
+	While SavesPending() > most
+		Delay 1
+	Wend
+End Function
+
 ; Shows the frame without waiting for the display (Flip 0), as in the original, so that the time of a frame is the program's and not
 ; the refresh rate of the display.
 Function BenchFlip%()
