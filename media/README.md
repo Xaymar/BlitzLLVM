@@ -46,7 +46,7 @@ Versions before 1.0 (2026.11.5.23019) are left out, because they have random ren
   journeys, 1920x1080.
 
 The ± next to a number is the standard deviation over the separate benchmark runs of that version, not over the frames. In the forest
-chart the two bars of the original have none: they come from a single run and from a number that is not in the results.
+chart the bar of the native original has none, because its number is not in the results.
 
 `progress/progress_charts.py` makes them from the results on the `performance-history` branch, with the charts listed in
 `progress/progress_charts.json`; run it again after a release has its results. A tag without a real change (at least 3 %, and
