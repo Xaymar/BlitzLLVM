@@ -452,7 +452,7 @@ Const TE_CLOUDLAYERS = 8, TE_CLOUDBASE = 2
 Dim TeCloudLayer(TE_CLOUDLAYERS - 1)
 
 Function TeCloudCreate()
-	size = Int(512 * Sqr(JourneyDetail * TE_GPU))
+	size = JourneyPow2(Int(512 * Sqr(JourneyDetail * TE_GPU)))
 	If size < 128 Then size = 128
 	For k = 0 To TE_CLOUDLAYERS - 1
 		tex = CreateTexture(size, size, 1 + 2 + 16 + 32)

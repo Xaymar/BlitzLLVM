@@ -59,6 +59,17 @@ Function JourneyClamp(v)
 	Return v
 End Function
 
+; The nearest power of two to n. The original Blitz3D makes every texture a power of two in size and leaves the pixels it adds
+; empty, so a texture made at another size only fills part of itself: the sizes made from the detail are rounded with this.
+Function JourneyPow2(n)
+	p = 1
+	While p * 2 <= n
+		p = p * 2
+	Wend
+	If n - p > p * 2 - n Then p = p * 2
+	Return p
+End Function
+
 Function JourneyRGB(r, g, b)
 	Return $FF000000 Or (JourneyClamp(r) Shl 16) Or (JourneyClamp(g) Shl 8) Or JourneyClamp(b)
 End Function
