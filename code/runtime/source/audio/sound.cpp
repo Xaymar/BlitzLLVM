@@ -477,7 +477,7 @@ static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path) 
 	return audio;
 }
 
-static int32_t bb_load(const char* path, int32_t is_3d, int32_t loop) {
+static int32_t bb_load(const char* path, int32_t is_3d, int32_t convert) {
 	if (!path) {
 		return 0;
 	}
@@ -488,7 +488,6 @@ static int32_t bb_load(const char* path, int32_t is_3d, int32_t loop) {
 	sound.used = 1;
 	sound.volume = 1.0f;
 	sound.is_3d = is_3d;
-	sound.loop = loop;
 
 	if (bb_audio_ready()) {
 		sound.audio = bb_load_audio_mapped(path, real);
@@ -502,12 +501,13 @@ static int32_t bb_load(const char* path, int32_t is_3d, int32_t loop) {
 		SDL_AudioSpec spec;
 		if (MIX_GetAudioFormat(sound.audio, &spec)) {
 			sound.frequency = spec.freq;
-			if (spec.freq != audio::mixer_rate) {
-				MIX_Audio* converted = bb_converted_audio(real, &spec, loop);
+			// Compatibility mode converts music as well, as the linear interpolation is how it has to sound.
+			if ((convert || BB_COMPATIBILITY) && (spec.freq != audio::mixer_rate)) {
+				MIX_Audio* converted = bb_converted_audio(real, &spec, 0);
 				if (converted) {
 					MIX_DestroyAudio(sound.audio);
 					sound.audio = converted;
-					if (!loop && !BB_COMPATIBILITY) {
+					if (!BB_COMPATIBILITY) {
 						sound.loop_path = SDL_strdup(real);
 					}
 				}
@@ -547,11 +547,11 @@ int32_t bb_live_sounds(void) {
 }
 
 int32_t bb_load_sound(const char* path) {
-	return bb_load(path, 0, 0);
+	return bb_load(path, 0, 1);
 }
 
 int32_t bb_load_3d_sound(const char* path) {
-	return bb_load(path, 1, 0);
+	return bb_load(path, 1, 1);
 }
 
 void bb_free_sound(int32_t handle) {
@@ -750,9 +750,13 @@ void bb_pause_channel(int32_t handle);
 // Music is a sound that is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can
 // be loaded from, MIDI is not supported.
 int32_t bb_play_music(const char* path, int32_t flags) {
-	int32_t sound = bb_load(path, 0, flags & 1);
+	// Music is meant to be streamed, so it is not converted when it is loaded: it is resampled while it plays.
+	int32_t sound = bb_load(path, 0, 0);
 	if (!sound) {
 		return 0;
+	}
+	if (flags & 1) {
+		bb_loop_sound(sound);
 	}
 	bb_audio.sounds[sound].bus = bb_audio.music_bus;
 	int32_t channel = bb_play(sound, 0, "PlayMusic");
