@@ -41,6 +41,13 @@ frequency, smoothness, length = analyze(samples)
 check("PlayMusic flags 1: looped for %.2f s, pitch %.1f Hz is %.1f Hz" % (length, frequency, expected), length > 1.0 and "playing 1" in log and abs(frequency - expected) < expected * 0.01)
 check("PlayMusic flags 1: loop is gapless (jump %.1fx)" % smoothness, smoothness < 4.0)
 
+# Music is streamed from its file, whose rate ChannelPitch has to take from there.
+with open("play.bb", "w") as source:
+	source.write('c = PlayMusic("tone.wav", 1)\nChannelPitch c, 44100\nDelay 1500\n')
+samples, log = render()
+frequency, smoothness, length = analyze(samples)
+check("ChannelPitch of music: %.1f Hz is %.1f Hz" % (frequency, expected * 2), abs(frequency - expected * 2) < expected * 0.02)
+
 # SoundPitch and ChannelPitch are the frequency in Hz that the file is played at.
 tone("tone.wav", 22050, 1, 16)
 for what, setup, after, expected in (
