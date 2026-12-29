@@ -213,10 +213,18 @@ static inline float bb_sin_cos(float v, uint32_t cosine) {
 }
 
 // Blitz trigonometry works in degrees.
+// Sin and Cos are always inlined into the program (with the runtime that is built together with it): the optimizer finds them too big for a
+// loop with several of them and calls them there, and then a Sin and a Cos of the same angle do not share their work any more.
+#if defined(__GNUC__)
+__attribute__((always_inline))
+#endif
 float bb_sin(float v) {
 	return bb_sin_cos(v, 0);
 }
 
+#if defined(__GNUC__)
+__attribute__((always_inline))
+#endif
 float bb_cos(float v) {
 	return bb_sin_cos(v, 1);
 }
