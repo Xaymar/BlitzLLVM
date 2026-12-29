@@ -387,13 +387,13 @@ namespace blitzllvm::runtime {
 	}
 
 	void pose_pending_vertices(surface& surf) {
-		if (surf.blend_pending) {
+		if (surf.pending & surface::PENDING_BLEND) {
 			blend_apply(surf); // The shapes go into what is posed. For a skin this leaves its pose pending.
 		}
-		if (!surf.pose_pending) {
+		if (!(surf.pending & surface::PENDING_POSE)) {
 			return;
 		}
-		surf.pose_pending = false;
+		surf.pending &= ~surface::PENDING_POSE;
 		if (surf.skin) {
 			pose_skin_vertices(surf);
 		} else if (surf.pose_md2) {
@@ -818,7 +818,7 @@ namespace blitzllvm::runtime::anim {
 					surf->dirty = true;
 					surf->track_pose(sk->pose_version, n.handle);
 					if (skin_draw_box(*sk, surf->pose_box.data())) {
-						surf->pose_pending = true;
+						surf->pending |= surface::PENDING_POSE;
 					} else {
 						pose_pending_vertices(*surf);
 					}

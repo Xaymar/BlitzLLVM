@@ -470,12 +470,16 @@ namespace blitzllvm::runtime {
 		uint32_t dirty = true;
 		void* gpu = nullptr;
 		bool cull_cached = false; // A cull_record was made from the box of the vertices, so it is not valid any more when they change.
-		// The surface was posed (by the bones of a skin, or the frames of an .md2 model) since its vertices were last worked out on the CPU: they are when something reads them
-		// (realize_pose), as the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
-		bool pose_pending = false;
-		// The weights of the blend shapes of the surface changed since they were last mixed into its vertices (see scene/blend_shapes.hpp): they are
-		// when something reads them (realize_pose) or draws them (blend_flush).
-		bool blend_pending = false;
+		// What the vertices on the CPU still miss, as bits. They are made up to date when something reads them (realize_pose). One field and not a
+		// bool for each: need_surface tests it on every surface command, which is one load then, and a single value is the only kind that the
+		// optimizer can know to be 0 for the next command on the same surface (clang 18 drops some of those tests, clang 23 keeps them).
+		// PENDING_POSE: the surface was posed (by the bones of a skin, or the frames of an .md2 model) since the vertices were last worked out, as
+		// the GPU draws its own pose. pose_box holds every vertex of that pose (see mesh_draw_bounds).
+		// PENDING_BLEND: the weights of the blend shapes changed since they were last mixed into the vertices (see scene/blend_shapes.hpp). Drawing
+		// mixes them as well (blend_flush).
+		static constexpr uint16_t PENDING_POSE = 1;
+		static constexpr uint16_t PENDING_BLEND = 2;
+		uint16_t pending = 0;
 
 		// Triangles with very long edges are cut to the view before they reach the GPU (see clip_surface in scene/render/clipping.cpp), as the
 		// software clipping of Direct3D 7 does. These are for that: whether the surface has such triangles (for the geometry_version
@@ -494,7 +498,7 @@ namespace blitzllvm::runtime {
 		uint32_t clip_key_version = 0;
 		std::array<float, 40> clip_key = {};
 
-		// For a pose that is not worked out on the CPU yet (pose_pending): a box around all of its vertices (it may be bigger), and the
+		// For a pose that is not worked out on the CPU yet (PENDING_POSE): a box around all of its vertices (it may be bigger), and the
 		// .md2 model that posed it, if it is one.
 		std::array<float32_vector3_t, 2> pose_box = {};
 		md2_state* pose_md2 = nullptr;
@@ -1191,7 +1195,7 @@ namespace blitzllvm::runtime {
 	 * a change of the vertices (vertex_version stays): it is the pose that apply_pose already counted.
 	 */
 	inline void surface::realize_pose() const {
-		if (this->pose_pending | this->blend_pending) [[unlikely]] {
+		if (this->pending) [[unlikely]] {
 			pose_pending_vertices(const_cast<surface&>((*this)));
 		}
 	}
@@ -1294,7 +1298,7 @@ namespace blitzllvm::runtime {
 	void md2_animate(int32_t handle, float elapsed);
 	/** Writes the pose that an .md2 model shows into its surface (see realize_pose). */
 	void md2_pose_vertices(surface& s, md2_state& m);
-	/** Whether a triangle of the pose that the .md2 model of a surface shows (pose_pending) may have an edge longer than the square root of
+	/** Whether a triangle of the pose that the .md2 model of a surface shows (PENDING_POSE) may have an edge longer than the square root of
 	 *  limit, from the longest edges of its two poses. False means none has. */
 	bool md2_pose_may_have_long_edges(surface const & s, float limit);
 	void destroy_skin(skin_data* s);

@@ -39,7 +39,7 @@ namespace blitzllvm::runtime {
 		buffer<float> normals; // The same.
 		buffer<float> uvs; // For every vertex: u, v.
 		buffer<uint32_t> indices;
-		// For a pose that is not worked out on the CPU yet (surface::pose_pending): for every frame, the box around its positions (lowest x,
+		// For a pose that is not worked out on the CPU yet (surface::PENDING_POSE): for every frame, the box around its positions (lowest x,
 		// y, z, then highest) and the square of its longest edge of a triangle, made the first time the model is shown.
 		buffer<float> frame_boxes;
 		buffer<float> frame_edges;
@@ -309,9 +309,9 @@ namespace blitzllvm::runtime {
 				surf.pose_box[1][k] = hi + pad;
 			}
 			surf.pose_md2 = &s;
-			surf.pose_pending = true;
+			surf.pending |= surface::PENDING_POSE;
 		} else {
-			surf.pose_pending = false;
+			surf.pending &= ~surface::PENDING_POSE;
 			md2_pose_vertices(surf, s);
 		}
 	}

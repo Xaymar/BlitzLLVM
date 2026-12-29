@@ -124,7 +124,7 @@ namespace blitzllvm::runtime {
 		if (!s.blend) {
 			return;
 		}
-		s.blend_pending = true;
+		s.pending |= surface::PENDING_BLEND;
 		if (!s.blend->queued) {
 			s.blend->queued = true;
 			shape_blending::blend_queue.push(&s);
@@ -187,7 +187,7 @@ namespace blitzllvm::runtime {
 	}
 
 	void blend_apply(surface& s) {
-		s.blend_pending = false;
+		s.pending &= ~surface::PENDING_BLEND;
 		if (!s.blend || s.blend->shapes->vertex.empty()) {
 			return;
 		}
@@ -199,7 +199,7 @@ namespace blitzllvm::runtime {
 			if (sk->palette.size) {
 				s.dirty = true;
 				s.track_pose(sk->pose_version, 0);
-				s.pose_pending = true;
+				s.pending |= surface::PENDING_POSE;
 				if (!anim::skin_draw_box(*sk, s.pose_box.data())) {
 					s.realize_pose();
 				}
@@ -234,7 +234,7 @@ namespace blitzllvm::runtime {
 		for (uint32_t i = 0; i < shape_blending::blend_queue.size; i++) {
 			surface* s = shape_blending::blend_queue[i];
 			s->blend->queued = false;
-			if (s->blend_pending) {
+			if (s->pending & surface::PENDING_BLEND) {
 				blend_apply(*s);
 			}
 		}
@@ -267,7 +267,7 @@ namespace blitzllvm::runtime {
 		}
 		delete s.blend;
 		s.blend = nullptr;
-		s.blend_pending = false;
+		s.pending &= ~surface::PENDING_BLEND;
 	}
 } // namespace blitzllvm::runtime
 
