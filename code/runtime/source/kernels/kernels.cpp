@@ -129,6 +129,134 @@ static inline int32_t find_middle_is(const char* text, const char* find, size_t 
 }
 #endif
 
+// A find of one byte (Instr(s, ",")) has paths of its own, which compare each byte once and look at four vectors per test. A text
+// that is shorter than one vector is walked byte by byte. The end of a longer one is one vector that ends with the text and overlaps
+// bytes that held nothing, so no load reaches past the text.
+static inline size_t find_byte_short(const char* text, size_t length, char byte) {
+	for (size_t i = 0; i < length; i++) {
+		if (text[i] == byte) {
+			return i;
+		}
+	}
+	return BB_KERNEL_NOT_FOUND;
+}
+
+#ifdef BB_KERNEL_X86
+BB_INLINE uint32_t find_byte_at_16(const char* at, __m128i byte) {
+	return static_cast<uint32_t>(_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(at)), byte)));
+}
+
+BB_INLINE size_t find_byte_sse2(const char* text, size_t length, char byte) {
+	if (length < 16) {
+		return find_byte_short(text, length, byte);
+	}
+	const __m128i all = _mm_set1_epi8(byte);
+	size_t i = 0;
+	for (; i + 64 <= length; i += 64) {
+		const __m128i* p = reinterpret_cast<const __m128i*>(text + i);
+		__m128i a = _mm_cmpeq_epi8(_mm_loadu_si128(p), all);
+		__m128i b = _mm_cmpeq_epi8(_mm_loadu_si128(p + 1), all);
+		__m128i c = _mm_cmpeq_epi8(_mm_loadu_si128(p + 2), all);
+		__m128i d = _mm_cmpeq_epi8(_mm_loadu_si128(p + 3), all);
+		if (_mm_movemask_epi8(_mm_or_si128(_mm_or_si128(a, b), _mm_or_si128(c, d)))) {
+			uint64_t mask = static_cast<uint32_t>(_mm_movemask_epi8(a)) | (static_cast<uint64_t>(_mm_movemask_epi8(b)) << 16) | (static_cast<uint64_t>(_mm_movemask_epi8(c)) << 32) | (static_cast<uint64_t>(_mm_movemask_epi8(d)) << 48);
+			return i + static_cast<size_t>(__builtin_ctzll(mask));
+		}
+	}
+	for (; i + 16 <= length; i += 16) {
+		uint32_t mask = find_byte_at_16(text + i, all);
+		if (mask) {
+			return i + static_cast<size_t>(__builtin_ctz(mask));
+		}
+	}
+	if (i < length) {
+		uint32_t mask = find_byte_at_16(text + length - 16, all);
+		if (mask) {
+			return length - 16 + static_cast<size_t>(__builtin_ctz(mask));
+		}
+	}
+	return BB_KERNEL_NOT_FOUND;
+}
+
+BB_TARGET("avx2")
+
+static size_t find_byte_avx2(const char* text, size_t length, char byte) {
+	if (length < 32) {
+		return find_byte_sse2(text, length, byte);
+	}
+	const __m256i all = _mm256_set1_epi8(byte);
+	size_t i = 0;
+	for (; i + 128 <= length; i += 128) {
+		const __m256i* p = reinterpret_cast<const __m256i*>(text + i);
+		__m256i a = _mm256_cmpeq_epi8(_mm256_loadu_si256(p), all);
+		__m256i b = _mm256_cmpeq_epi8(_mm256_loadu_si256(p + 1), all);
+		__m256i c = _mm256_cmpeq_epi8(_mm256_loadu_si256(p + 2), all);
+		__m256i d = _mm256_cmpeq_epi8(_mm256_loadu_si256(p + 3), all);
+		__m256i any = _mm256_or_si256(_mm256_or_si256(a, b), _mm256_or_si256(c, d));
+		if (!_mm256_testz_si256(any, any)) {
+			uint64_t low = static_cast<uint32_t>(_mm256_movemask_epi8(a)) | (static_cast<uint64_t>(static_cast<uint32_t>(_mm256_movemask_epi8(b))) << 32);
+			if (low) {
+				return i + static_cast<size_t>(__builtin_ctzll(low));
+			}
+			uint64_t high = static_cast<uint32_t>(_mm256_movemask_epi8(c)) | (static_cast<uint64_t>(static_cast<uint32_t>(_mm256_movemask_epi8(d))) << 32);
+			return i + 64 + static_cast<size_t>(__builtin_ctzll(high));
+		}
+	}
+	for (; i + 32 <= length; i += 32) {
+		uint32_t mask = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + i)), all)));
+		if (mask) {
+			return i + static_cast<size_t>(__builtin_ctz(mask));
+		}
+	}
+	if (i < length) {
+		uint32_t mask = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(text + length - 32)), all)));
+		if (mask) {
+			return length - 32 + static_cast<size_t>(__builtin_ctz(mask));
+		}
+	}
+	return BB_KERNEL_NOT_FOUND;
+}
+#endif
+
+#ifdef BB_KERNEL_ARM
+// Four bits for each byte of a comparison: the bytes narrowed to their middle.
+static inline uint64_t find_byte_mask(uint8x16_t equal) {
+	return vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(equal), 4)), 0);
+}
+
+static size_t find_byte_neon(const char* text, size_t length, char byte) {
+	if (length < 16) {
+		return find_byte_short(text, length, byte);
+	}
+	const uint8_t* t = reinterpret_cast<const uint8_t*>(text);
+	const uint8x16_t all = vdupq_n_u8(static_cast<uint8_t>(byte));
+	size_t i = 0;
+	for (; i + 64 <= length; i += 64) {
+		uint8x16x4_t v = vld1q_u8_x4(t + i);
+		uint8x16_t a = vceqq_u8(v.val[0], all);
+		uint8x16_t b = vceqq_u8(v.val[1], all);
+		uint8x16_t c = vceqq_u8(v.val[2], all);
+		uint8x16_t d = vceqq_u8(v.val[3], all);
+		if (find_byte_mask(vorrq_u8(vorrq_u8(a, b), vorrq_u8(c, d)))) {
+			break; // In these 64 bytes: the loop below finds it.
+		}
+	}
+	for (; i + 16 <= length; i += 16) {
+		uint64_t mask = find_byte_mask(vceqq_u8(vld1q_u8(t + i), all));
+		if (mask) {
+			return i + static_cast<size_t>(__builtin_ctzll(mask)) / 4;
+		}
+	}
+	if (i < length) {
+		uint64_t mask = find_byte_mask(vceqq_u8(vld1q_u8(t + length - 16), all));
+		if (mask) {
+			return length - 16 + static_cast<size_t>(__builtin_ctzll(mask)) / 4;
+		}
+	}
+	return BB_KERNEL_NOT_FOUND;
+}
+#endif
+
 #ifdef BB_KERNEL_X86
 // Only SSE2, which every x86-64 CPU has. It is the version of the lowest tier above the scalar one, SSSE3, which only adds to SSE2.
 static size_t find_sse2_from(const char* text, size_t length, const char* find, size_t find_length, size_t start) {
@@ -155,12 +283,18 @@ static size_t find_sse2_from(const char* text, size_t length, const char* find, 
 }
 
 static size_t find_sse2(const char* text, size_t length, const char* find, size_t find_length) {
+	if (find_length == 1) {
+		return find_byte_sse2(text, length, find[0]);
+	}
 	return find_sse2_from(text, length, find, find_length, 0);
 }
 
 BB_TARGET("avx2")
 
 static size_t find_avx2(const char* text, size_t length, const char* find, size_t find_length) {
+	if (find_length == 1) {
+		return find_byte_avx2(text, length, find[0]);
+	}
 	if ((find_length == 0) || (find_length > length)) {
 		return find_scalar(text, length, find, find_length);
 	}
@@ -186,6 +320,9 @@ static size_t find_avx2(const char* text, size_t length, const char* find, size_
 
 #ifdef BB_KERNEL_ARM
 static size_t find_neon(const char* text, size_t length, const char* find, size_t find_length) {
+	if (find_length == 1) {
+		return find_byte_neon(text, length, find[0]);
+	}
 	if ((find_length == 0) || (find_length > length)) {
 		return find_scalar(text, length, find, find_length);
 	}

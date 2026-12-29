@@ -154,6 +154,36 @@ static void test_ascii_case(int32_t tier) {
 	}
 }
 
+// One byte in long text: in a heap block that ends with the text, so that a read past it is caught, at every offset from an aligned
+// address, with the byte at the first, the last and other places, twice and not at all.
+static void test_find_byte(int32_t tier) {
+	for (size_t length = 0; length <= 600; length += (length < 200) ? 1 : 37) {
+		for (size_t offset = 0; offset < 8; offset++) {
+			char* block = static_cast<char*>(malloc(offset + length + 1));
+			char* exact = block + offset + 1;
+			memset(block, 'a', offset + length + 1);
+			const auto places = std::to_array<size_t>({0, 1, length / 2, (length > 1) ? length - 2 : 0, length ? length - 1 : 0, length});
+			for (size_t p = 0; p < places.size(); p++) {
+				size_t place = places[p];
+				if (place < length) {
+					exact[place] = '#';
+					exact[length - 1] = '#';
+				}
+				size_t expected = (place < length) ? place : BB_KERNEL_NOT_FOUND;
+				size_t actual = bb_kernel_find_with(tier, exact, length, "#", 1);
+				if (actual != expected) {
+					fprintf(stderr, "find byte tier %d length %zu offset %zu: %zu instead of %zu\n", tier, length, offset, actual, expected);
+					failures++;
+					free(block);
+					return;
+				}
+				memset(exact, 'a', length);
+			}
+			free(block);
+		}
+	}
+}
+
 int main(void) {
 	uint32_t tiers = bb_kernel_tiers();
 	std::array<char, 256> description;
@@ -168,6 +198,7 @@ int main(void) {
 			test_swap_rb(tier);
 			test_find(tier);
 			test_ascii_case(tier);
+			test_find_byte(tier);
 		}
 	}
 	return failures ? 1 : 0;
