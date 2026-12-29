@@ -327,7 +327,7 @@ Function OrbitUpdate(fogfar#)
 	If fogfar > 0 Then
 		CameraFogMode sp_ocam, 1
 		CameraFogColor sp_ocam, sp_skyr, sp_skyg, sp_skyb
-		CameraFogRange sp_ocam, fogfar * 0.12 / 1000.0, fogfar / 1000.0
+		CameraFogRange sp_ocam, fogfar * 0.12 / 1000.0 * SP_ORBS, fogfar / 1000.0 * SP_ORBS
 	Else
 		CameraFogMode sp_ocam, 0
 	EndIf

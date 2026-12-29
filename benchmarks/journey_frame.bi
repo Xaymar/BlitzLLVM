@@ -154,7 +154,7 @@ Function JourneyRunSegment$(segment)
 			total = total + elapsed
 			updates = updates + updated
 			JourneyUpd(frame - warmup) = updated : JourneyRw(frame - warmup) = 0 : JourneyGpu(frame - warmup) = -1
-			JourneyTris(frame - warmup) = JourneyTrisRendered() : JourneyDraws(frame - warmup) = JourneyDrawsRendered()
+			JourneyTris(frame - warmup) = JourneyTrisRendered() : JourneyDraws(frame - warmup) = BenchDraws()
 			tris = tris + JourneyTris(frame - warmup)
 			draws = draws + JourneyDraws(frame - warmup)
 			If BenchProfiling() Then

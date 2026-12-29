@@ -1,14 +1,17 @@
 ; The world of the space journey (space.bb): one world for the whole journey, made once, that streams what is near in and out as the
-; journey goes on. Three layers are drawn on top of each other, as Blitz3D programs do it: all of them at the origin, each in a
-; RenderWorld of its own with the others hidden (JourneyPass), by its own camera that turns with the player's:
+; journey goes on. Layers are drawn on top of each other in one RenderWorld, each by its own camera that turns with the player's. As
+; Blitz3D games do it (and the 3D skybox of the Source engine), every far layer is a view of the world at another scale: a scaled-down
+; copy in an area of its own, far enough from the others that no camera reaches into another's area:
 ;
 ;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; drawn first, clears the frame
 ;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, drawn
 ;            second over the galaxy (clears only the depth)
 ;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, drawn third, while the ship is near it
-;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last; the HUD has its own camera
+;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last, around the origin (sectors,
+;            SpSector), reaching no farther than the sky distance SP_SKYDIST; the HUD has its own camera in its own area
 ;
-; The far layers turn with the frame of
+; The far layers' units above are their own; in the world each is scaled down by SP_GALS, SP_SYSS, SP_ORBS (its camera's range
+; with it), so that the areas can be near the origin, where floats are precise. The far layers turn with the frame of
 ; the journey (SpSetFrame): the local layer flies along its own axes, and the frame turns the universe so that where the ship flies
 ; there is where it goes. Over Arden the frame is the planet's own (the local layer is the ground below, its y the height over the
 ; north pole). In the atmosphere the sky turns opaque and the far layers are switched off. A cube map camera renders one face of
@@ -21,6 +24,12 @@ Function SpHidden(part$)
 End Function
 
 Const SP_SKYDIST# = 60000.0          ; how far the local camera reaches at most (m)
+; The far layers' areas and scales: each camera reaches at most (from its area's middle) galaxy 4 km, system 7 km, orbit 45 km
+; (while it is on: up to 300,000 km from Arden), the local camera 110 km (50 km of sectors and the sky distance), the UI's 1.1 km.
+Const SP_GALS# = 0.1, SP_SYSS# = 0.1, SP_ORBS# = 0.1
+Const SP_GALAX# = 0.0, SP_GALAY# = 150000.0, SP_GALAZ# = 0.0
+Const SP_SYSAX# = 150000.0, SP_SYSAY# = 150000.0, SP_SYSAZ# = 0.0
+Const SP_ORBAX# = -150000.0, SP_ORBAY# = 150000.0, SP_ORBAZ# = 0.0
 Const SP_KM# = 100000.0              ; metres per unit of the system layer
 Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
@@ -195,27 +204,32 @@ Function SpaceWorldCreate()
 	JourneyListener sp_cam
 	UiAttach sp_cam
 	sp_gcam = CreateCamera()
-	CameraRange sp_gcam, 1, 30000
+	CameraRange sp_gcam, 1 * SP_GALS, 30000 * SP_GALS
 	CameraClsColor sp_gcam, 0, 0, 0
 	EntityOrder sp_gcam, 30
 	sp_scam = CreateCamera()
-	CameraRange sp_scam, 0.01, 40000
+	CameraRange sp_scam, 0.01 * SP_SYSS, 40000 * SP_SYSS
 	CameraClsMode sp_scam, False, True
 	EntityOrder sp_scam, 20
 	sp_ocam = CreateCamera()
-	CameraRange sp_ocam, 1, 150000
+	CameraRange sp_ocam, 1 * SP_ORBS, 150000 * SP_ORBS
 	CameraClsMode sp_ocam, False, True
 	EntityOrder sp_ocam, 15
-	; Each far layer hangs from two pivots at the origin: the frame's pitch and yaw, undone (the world turns the other way than the
-	; ship's frame). They are not under JourneyScene: each is shown only for its own RenderWorld (JourneyPass).
-	sp_gala = CreatePivot()
+	; Each far layer hangs from two pivots in its area, scaled down: the frame's pitch and yaw, undone (the world turns the other way
+	; than the ship's frame). They hang from JourneyFree, which the sectors do not move.
+	sp_gala = CreatePivot(JourneyFree)
+	PositionEntity sp_gala, SP_GALAX, SP_GALAY, SP_GALAZ
+	ScaleEntity sp_gala, SP_GALS, SP_GALS, SP_GALS
 	sp_gal = CreatePivot(sp_gala)
-	sp_sysa = CreatePivot()
+	sp_sysa = CreatePivot(JourneyFree)
+	PositionEntity sp_sysa, SP_SYSAX, SP_SYSAY, SP_SYSAZ
+	ScaleEntity sp_sysa, SP_SYSS, SP_SYSS, SP_SYSS
 	sp_sys = CreatePivot(sp_sysa)
-	sp_orba = CreatePivot()
+	sp_orba = CreatePivot(JourneyFree)
+	PositionEntity sp_orba, SP_ORBAX, SP_ORBAY, SP_ORBAZ
+	ScaleEntity sp_orba, SP_ORBS, SP_ORBS, SP_ORBS
 	sp_orb = CreatePivot(sp_orba)
-	; The sun lights every layer, so it is not under any of them.
-	sp_light = CreateLight(1)
+	sp_light = CreateLight(1, JourneyFree)
 	AmbientLight 30, 30, 40
 
 	JourneyLoading "Simulating the galaxy...", 0.1
@@ -248,13 +262,13 @@ Function SpaceWorldCreate()
 	Delete Each GameNote
 	GameLevelUp = 0
 
-	; Post-processing: bloom and god rays from the sun, a little depth of field. The far layers draw first, each alone; the cube map
-	; camera draws with the local one and is switched off with it for the post cameras.
+	; Post-processing: bloom and god rays from the sun, a little depth of field. The far layers and the cube map camera draw with the
+	; local one and are switched off with it for the post cameras.
 	JourneySunLight = sp_light
 	JourneyPostCreate sp_cam, 0.7, 0.6, 0.3
-	JourneyPass sp_gcam, sp_gala
-	JourneyPass sp_scam, sp_sysa
-	JourneyPass sp_ocam, sp_orba
+	JourneyPostLayer sp_gcam
+	JourneyPostLayer sp_scam
+	JourneyPostLayer sp_ocam
 	JourneyPostLayer sp_cubecam
 	JourneyPostLayer sp_warmcam
 End Function
@@ -299,10 +313,10 @@ Function SpLayers(galx#, galy#, galz#)
 	PositionEntity sp_ocam, TFormedX(), TFormedY(), TFormedZ()
 	; The system camera's near plane as far out as Arden allows, as Blitz3D programs keep the depth buffer's range small: half the way
 	; to its surface, between 1 km and 100 km.
-	near# = (EntityDistance(sp_scam, SyPiv(SY_ARDEN)) - SP_ARDENR / 100.0) * 0.5
+	near# = (EntityDistance(sp_scam, SyPiv(SY_ARDEN)) / SP_SYSS - SP_ARDENR / 100.0) * 0.5
 	If near < 0.01 Then near = 0.01
 	If near > 1 Then near = 1
-	CameraRange sp_scam, near, 40000
+	CameraRange sp_scam, near * SP_SYSS, 40000 * SP_SYSS
 	; The sun shines from the sun towards the ship.
 	If SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ > 0.0001 Then
 		TFormVector SpSX, SpSY, SpSZ, sp_sys, 0
