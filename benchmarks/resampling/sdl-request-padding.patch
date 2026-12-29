@@ -1,0 +1,13 @@
+Trial change to SDL (src/audio/SDL_audiocvt.c, SDL_GetAudioStreamDataAdjustGain), only used to confirm the cause of the silence
+that gaps.py finds. A get callback is not asked for the frames the resampler holds back as padding, so the first read comes up short.
+
+diff --git a/src/audio/SDL_audiocvt.c b/src/audio/SDL_audiocvt.c
+--- a/src/audio/SDL_audiocvt.c
++++ b/src/audio/SDL_audiocvt.c
+@@ -1388,2 +1388,6 @@
+             additional_request = SDL_GetResamplerInputFrames(additional_request, resample_rate, resample_offset);
++            if (additional_request > 0) {
++                additional_request += SDL_GetResamplerPaddingFrames(resample_rate);
++                total_request = SDL_max(total_request, additional_request);
++            }
+         }
