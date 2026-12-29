@@ -27,7 +27,7 @@
 ;   BENCH_AUDIO     1 (the default) plays the sounds, 0 leaves them out
 ;   BENCH_SHOTS     when set, a picture of every segment is saved as <this><segment>.webp (lossless) after its timed frames
 ;   BENCH_SHOT_EVERY  with BENCH_SHOTS, also a picture every this many frames (<this><segment>_<frame>.webp), to look at a script;
-;                     the saving is part of the frame times, so it is not for measuring
+;                     reading the picture is part of the frame times, so it is not for measuring
 ;   and the ones of every benchmark (frames and warmup per segment, seed, window, depth, GPU, files), see bench_begin.bi.
 ;
 ; The RESULT line has, for every segment that ran, its values with its name in front (see JourneyRunSegment$), and for the whole
@@ -131,6 +131,9 @@ Function JourneyRunSegment$(segment)
 	If fresh Then JourneyLoading "Loading " + SegmentName$(segment) + "...", 1
 	create_ms# = (BenchMicros() - created) / 1000.0
 	JourneyLoadTotal = JourneyLoadTotal + create_ms
+	; The picture of the segment before is done before this one is timed, behind the loading screen. Segments that follow on without one
+	; go on at once, so with BENCH_SHOTS the encoding of a picture can slow down the first frames of the next segment.
+	If follows = False Then BenchWaitForSaves 0
 
 	; The GPU times of bench_begin.bi count from the first frame of this segment.
 	BenchGpuSeen = 0 : BenchGpuLag = -1 : BenchGpuFrames = 0
@@ -145,7 +148,10 @@ Function JourneyRunSegment$(segment)
 		updated# = BenchMicros() - start
 		SegmentRender segment
 		If JourneyShotEvery > 0 Then
-			If frame Mod JourneyShotEvery = 0 Then SaveBuffer BackBuffer(), JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".webp", "lossless=1"
+			If frame Mod JourneyShotEvery = 0 Then
+				BenchWaitForSaves 16
+				SaveBuffer BackBuffer(), JourneyShots$ + name$ + "_" + Right$("0000" + frame, 5) + ".webp", "lossless=1"
+			EndIf
 		EndIf
 		BenchFlip()
 		elapsed# = BenchMicros() - start

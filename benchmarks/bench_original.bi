@@ -36,3 +36,7 @@ End Function
 Function BenchFlip%()
 	Flip 0
 End Function
+
+; The original has saved a picture when SaveBuffer returns.
+Function BenchWaitForSaves%(most%)
+End Function

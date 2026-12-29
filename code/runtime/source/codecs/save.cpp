@@ -698,7 +698,7 @@ namespace blitzllvm::runtime::gfx {
 		static bool async_setting = false;
 
 		struct save_job : load_job {
-			std::vector<uint8_t> pixels;
+			std::unique_ptr<uint8_t, void (*)(void*)> pixels{nullptr, bb_free};
 			int32_t width = 0;
 			int32_t height = 0;
 			std::string path; // Of this system (bb_native_path).
@@ -709,11 +709,11 @@ namespace blitzllvm::runtime::gfx {
 
 			void run() override {
 				std::string error;
-				ok = save_picture_file(pixels.data(), width, height, path, format, settings, title, error);
+				ok = save_picture_file(pixels.get(), width, height, path, format, settings, title, error);
 				if (!ok) {
 					warn_once("Can't save '" + name + "': " + error + ".");
 				}
-				std::vector<uint8_t>().swap(pixels);
+				pixels.reset();
 			}
 		};
 
@@ -793,7 +793,7 @@ namespace blitzllvm::runtime::gfx {
 			}
 		}
 		save::save_job* job = new save::save_job();
-		job->pixels.assign(pixels.get(), pixels.get() + static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+		job->pixels = std::move(pixels);
 		job->width = width;
 		job->height = height;
 		job->path = path;
