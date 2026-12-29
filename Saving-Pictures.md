@@ -9,7 +9,7 @@ The original [SaveBuffer](SaveBuffer) and [SaveImage](SaveImage) only wrote BMP 
 
 | Ending | Format | Settings that count | Metadata |
 | --- | --- | --- | --- |
-| `.bmp`, or any other ending | BMP, 32 bit with alpha | none | none |
+| `.bmp`, or any other ending | BMP, 24 bit like the original's, or 32 bit with an alpha channel if a pixel is see-through | none | none |
 | `.png` | PNG, with an alpha channel only if a pixel is see-through | `compression` | Exif (`eXIf` chunk) and a `Software` text |
 | `.jpg`, `.jpeg` | JPEG, baseline or progressive (no alpha) | `quality`, `subsampling`, `progressive` | Exif (`APP1` segment) |
 | `.webp` | WebP, lossy or lossless | `quality`, `lossless` | Exif (`EXIF` chunk) |
