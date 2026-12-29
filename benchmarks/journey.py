@@ -25,7 +25,7 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
         parser.add_argument("--hide", default="", help="leave parts out, separated by commas, to find what a hitch is: %s" % ", ".join(parts))
     parser.add_argument("--as-original", action="store_true", help="BlitzLLVM only: run what the original Blitz3D runs (its stand-ins, the .b3d models, "
                         "no post-processing; space without audio), to compare the two evenly")
-    parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless), such as --shots /tmp/shot-")
+    parser.add_argument("--shots", help="save a picture of every segment as <SHOTS><segment>.webp (lossless; .bmp on the original and with --as-original), such as --shots /tmp/shot-")
     args = runner.parse()
     if args.quick:
         args.scale = min(args.scale, 0.1)
@@ -63,7 +63,8 @@ def run(name, doc, segments, counts, frames=1000, warmup=60, parts=()):
         env["BENCH_SHOTS"] = os.path.abspath(args.shots) + (os.sep if args.shots.endswith(("/", os.sep)) else "")
         # The program writes the pictures but makes no folders: the folder of the prefix is made here.
         os.makedirs(os.path.dirname(env["BENCH_SHOTS"]) or ".", exist_ok=True)
-        print("pictures   %s<segment>.webp" % env["BENCH_SHOTS"])
+        # journey_original.bi saves .bmp, the only format the original Blitz3D writes.
+        print("pictures   %s<segment>.%s" % (env["BENCH_SHOTS"], "bmp" if not runner.llvm or args.as_original else "webp"))
     if args.shots and args.shot_every:
         env["BENCH_SHOT_EVERY"] = args.shot_every
     files = sorted(glob.glob(os.path.join(HERE, "journey_*.bi")) + glob.glob(os.path.join(HERE, name + "_*.bi")))
