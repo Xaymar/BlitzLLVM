@@ -311,6 +311,10 @@ static int32_t ascii_case_avx2(char* dst, const char* src, size_t count, int32_t
 
 #ifdef BB_KERNEL_ARM
 static int32_t ascii_case_neon(char* dst, const char* src, size_t count, int32_t upper) {
+	// From here on the scalar loop as the compiler vectorizes it (64 bytes per round) is faster than 16 bytes per round by hand.
+	if (count >= 512) {
+		return ascii_case_scalar(dst, src, count, upper);
+	}
 	const uint8x16_t from = vdupq_n_u8(upper ? 'a' : 'A');
 	const uint8x16_t span = vdupq_n_u8(26);
 	const uint8x16_t step = vdupq_n_u8(upper ? static_cast<uint8_t>(-32) : 32);
