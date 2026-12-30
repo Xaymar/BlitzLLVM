@@ -69,7 +69,6 @@ Function JpPostCameras(mode)
 	CameraProjMode jp_camb, mode
 	CameraProjMode jp_camc, mode
 	If JourneyPostSide Then CameraProjMode JourneyPostSide, mode
-	If UiCamera Then CameraProjMode UiCamera, mode
 End Function
 
 Function JourneyPostCreate(cam, bloom#, rays#, dof#)
@@ -166,6 +165,10 @@ Function JourneyPostCreate(cam, bloom#, rays#, dof#)
 	EndIf
 	; The UI's camera draws with the post cameras, after the frame (jp_camc), so that the HUD is neither blurred nor glows.
 	If UiCamera Then CameraProjMode UiCamera, 0
+	; TEST: the UI drawn by the last post camera again, to see what its own camera costs.
+	EntityParent UiMesh, jp_camc, False
+	PositionEntity UiMesh, 0, 0, 1
+	ScaleEntity UiMesh, 2.0 / UiW, 2.0 / UiW, 1
 End Function
 
 ; The god rays: the copies around where the sun is on the screen, fainter the farther they reach and the farther the sun is from
