@@ -1,12 +1,15 @@
 ; The city on Arden up close: streets between the blocks (asphalt with lane markings, sidewalks with curbs, street lights), and the
 ; towers near the camera rebuilt as real facades: every window modelled (piers, a sill, reveals, glass lit or dark) and rooms behind
 ; some of them (floor, walls, ceiling, a lamp, a desk). A facade is put together from a few window modules (AddMesh of a moved copy),
-; a few hundred windows a frame, and replaces the flat textured walls of the tower (moved into a point while it stands).
+; a few hundred windows a frame, and replaces the flat textured wall of its side of the tower (moved into a point while it stands).
 
-Const CT_CLOSE# = 320.0              ; towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
+Const CT_CLOSE# = 320.0              ; sides of towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
+Const CT_KEEP# = 1.15                ; and keep them until they are this many times as far away
+Const CT_FRONT# = 25.0               ; a side gets its facade when the camera is this far from coming round to it
 Const CT_FLOOR# = 4.0                ; floor height
 Const CT_WIN# = 3.0                  ; width of a window module
 Const CT_BUILD = 900                 ; windows added to facades per frame at most (about)
+Const CT_SIDES = 12                  ; sides of a tower at most
 Const CT_ROAD# = 5.0                 ; half the width of the asphalt
 Const CT_WALK# = 3.0                 ; width of a sidewalk
 
@@ -17,7 +20,10 @@ Dim CtWinTpl(4), CtTmp(4), CtTX#(4), CtTY#(4), CtTZ#(4)                      ; 0
 Type CtTower
 	Field chunk, x#, z#, a#, sides, tiers
 	Field ty#[3], th#[3], tw#[3], td#[3], ts[3], tv[3]
-	Field close, done, side, row, seed       ; done: tiers built, side and row (floor): how far the next one is
+	Field seed
+	; The facade of side q of tier k is number k * CT_SIDES + q: its pivot, whether it is complete, or the floor it is at; its mesh (a
+	; child of the pivot) and the surface of the walls in it.
+	Field close[47], done[47], row[47], part[47], wall[47]
 End Type
 
 ; The asphalt: dark, grainy, a dashed line down the middle and solid lines along the edges (u across, v along: 1 per 16 m).
@@ -236,27 +242,32 @@ Function CtCorners(n, x#, z#, w#, d#, a#, k)
 	CtAX = x + Cos(a0) * fx : CtAZ = z + Sin(a0) * fz : CtBX = x + Cos(a1) * fx : CtBZ = z + Sin(a1) * fz
 End Function
 
-; The flat walls of tier k: gone (moved into one point) while the facade stands, back where CtPrism put them when it goes.
-Function CtTierWalls(t.CtTower, k, shown)
-	s = t\ts[k] : v = t\tv[k]
+; The flat wall of side q of tier k: gone (moved into one point) while the facade stands, back where CtPrism put it when it goes.
+Function CtTierWall(t.CtTower, k, q, shown)
+	s = t\ts[k] : v = t\tv[k] + q * 4
 	y# = t\ty[k] : h# = t\th[k]
-	For q = 0 To t\sides - 1
-		If shown Then
-			CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
-			VertexCoords s, v, CtAX, y + h, CtAZ : VertexCoords s, v + 1, CtBX, y + h, CtBZ
-			VertexCoords s, v + 2, CtBX, y, CtBZ : VertexCoords s, v + 3, CtAX, y, CtAZ
-		Else
-			For e = 0 To 3
-				VertexCoords s, v + e, t\x, y, t\z
-			Next
-		EndIf
-		v = v + 4
-	Next
+	If shown Then
+		CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+		VertexCoords s, v, CtAX, y + h, CtAZ : VertexCoords s, v + 1, CtBX, y + h, CtBZ
+		VertexCoords s, v + 2, CtBX, y, CtBZ : VertexCoords s, v + 3, CtAX, y, CtAZ
+	Else
+		For e = 0 To 3
+			VertexCoords s, v + e, t\x, y, t\z
+		Next
+	EndIf
 End Function
 
-; Side q of tier k of tower t as a facade into its close mesh, a grid of window modules floor by floor: from floor f0 on, until the
-; floors of this side are done or about win windows are added. Returns the next floor (-1: the side is done).
+; Facade n of tower t gets its mesh.
+Function CtFacadePart(t.CtTower, n)
+	If t\part[n] <> 0 Then Return
+	t\part[n] = CreateMesh(t\close[n])
+	t\wall[n] = CreateSurface(t\part[n], ct_wallbrush)
+End Function
+
+; Side q of tier k of tower t as a facade into the meshes of its close pivot, a grid of window modules floor by floor: from floor f0
+; on, until the floors of this side are done or about win windows are added. Returns the next floor (-1: the side is done).
 Function CtFacadeSide(t.CtTower, k, q, f0, win)
+	n = k * CT_SIDES + q
 	y0# = t\ty[k] : h# = t\th[k]
 	floors = Int(h / CT_FLOOR)
 	CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
@@ -267,8 +278,8 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 	If f0 = 0 And h - floors * CT_FLOOR > 0.05 Then
 		; What is left above the last floor: a plain band of wall.
 		top# = y0 + floors * CT_FLOOR
-		s = CreateSurface(t\close, ct_wallbrush)
-		CtQuad s, CtAX, y0 + h, CtAZ, CtBX, y0 + h, CtBZ, CtBX, top, CtBZ, CtAX, top, CtAZ, 96, 100, 112
+		CtFacadePart t, n
+		CtQuad t\wall[n], CtAX, y0 + h, CtAZ, CtBX, y0 + h, CtBZ, CtBX, top, CtBZ, CtAX, top, CtAZ, 96, 100, 112
 	EndIf
 	ux# = dx / ln : uz# = dz / ln
 	cw# = ln / cols
@@ -284,6 +295,7 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 	f = f0
 	added = 0
 	While f < floors And added < win
+		CtFacadePart t, n
 		fy# = y0 + f * CT_FLOOR
 		For c = 0 To cols - 1
 			; Lit windows in patches (whole floors of offices, flats here and there), some open onto their rooms, more low down.
@@ -298,7 +310,7 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 			px# = CtAX + ux * cw * c : py# = fy : pz# = CtAZ + uz * cw * c
 			PositionMesh CtTmp(kind), px - CtTX(kind), py - CtTY(kind), pz - CtTZ(kind)
 			CtTX(kind) = px : CtTY(kind) = py : CtTZ(kind) = pz
-			AddMesh CtTmp(kind), t\close
+			AddMesh CtTmp(kind), t\part[n]
 			ct_windows = ct_windows + 1
 		Next
 		added = added + cols
@@ -311,56 +323,59 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 	Return f
 End Function
 
-; One frame: facades for the towers near the camera (about CT_BUILD windows a frame), away again when it is far.
-Function CityDetailUpdate(cx#, cz#)
+; One frame: facades for the sides of towers that are near the camera and turned to it (about CT_BUILD windows a frame), away again
+; when they are far or turned away. A side that is turned away can't be seen, and the top of a tall tower is far away from the street.
+Function CityDetailUpdate(cx#, cy#, cz#)
 	budget = CT_BUILD
 	ct_closenow = 0
 	For t.CtTower = Each CtTower
 		dx# = t\x - cx : dz# = t\z - cz
-		d# = Sqr(dx * dx + dz * dz)
-		If t\close = 0 Then
-			If d < ct_closed And budget > 0 Then
-				t\close = CreateMesh(t\chunk)
-				HideEntity t\close
-				t\done = 0 : t\side = 0 : t\row = 0
-			EndIf
-		EndIf
-		If t\close <> 0 Then
-			If d > ct_closed * 1.4 Then
-				CtTowerPlain t
-			Else
-				While t\done < t\tiers And budget > 0
-					had = ct_windows
-					t\row = CtFacadeSide(t, t\done, t\side, t\row, budget)
-					budget = budget - (ct_windows - had) - 20
-					If t\row < 0 Then
-						t\row = 0 : t\side = t\side + 1
-						If t\side >= t\sides Then t\side = 0 : t\done = t\done + 1
+		For k = 0 To t\tiers - 1
+			dy# = 0
+			If t\ty[k] > cy Then dy = t\ty[k] - cy
+			If t\ty[k] + t\th[k] < cy Then dy = cy - t\ty[k] - t\th[k]
+			d# = Sqr(dx * dx + dy * dy + dz * dz)
+			For q = 0 To t\sides - 1
+				n = k * CT_SIDES + q
+				If d < ct_closed Or t\close[n] <> 0 Then
+					; How far in front of the side the camera is.
+					CtCorners t\sides, t\x, t\z, t\tw[k], t\td[k], t\a, q
+					ex# = CtBX - CtAX : ez# = CtBZ - CtAZ
+					front# = (ez * (cx - CtAX) - ex * (cz - CtAZ)) / Sqr(ex * ex + ez * ez)
+					If t\close[n] = 0 Then
+						If front > -CT_FRONT And budget > 0 Then
+							t\close[n] = CreatePivot(t\chunk)
+							HideEntity t\close[n]
+						EndIf
+					ElseIf d > ct_closed * CT_KEEP Or front < -CT_FRONT * 2 Then
+						CtFacadeFree t, k, q
 					EndIf
-					If t\done = t\tiers Then
-						For k = 0 To t\tiers - 1
-							CtTierWalls t, k, False
-						Next
-						ShowEntity t\close
-						ct_closebuilt = ct_closebuilt + 1
-					EndIf
-				Wend
-			EndIf
-			If t\done = t\tiers Then ct_closenow = ct_closenow + 1
-		EndIf
+				EndIf
+				If t\close[n] <> 0 Then
+					While t\done[n] = False And budget > 0
+						had = ct_windows
+						t\row[n] = CtFacadeSide(t, k, q, t\row[n], budget)
+						budget = budget - (ct_windows - had) - 20
+						If t\row[n] < 0 Then
+							t\done[n] = True
+							CtTierWall t, k, q, False
+							ShowEntity t\close[n]
+							ct_closebuilt = ct_closebuilt + 1
+						EndIf
+					Wend
+					If t\done[n] Then ct_closenow = ct_closenow + 1
+				EndIf
+			Next
+		Next
 	Next
 End Function
 
-; Back to the flat walls: the facade freed.
-Function CtTowerPlain(t.CtTower)
-	If t\close = 0 Then Return
-	If t\done = t\tiers Then
-		For k = 0 To t\tiers - 1
-			CtTierWalls t, k, True
-		Next
-	EndIf
-	FreeEntity t\close
-	t\close = 0 : t\done = 0 : t\side = 0 : t\row = 0
+; Side q of tier k back to its flat wall: the facade freed.
+Function CtFacadeFree(t.CtTower, k, q)
+	n = k * CT_SIDES + q
+	If t\done[n] Then CtTierWall t, k, q, True
+	FreeEntity t\close[n]
+	t\close[n] = 0 : t\done[n] = False : t\row[n] = 0 : t\part[n] = 0 : t\wall[n] = 0
 	ct_closefreed = ct_closefreed + 1
 End Function
 
