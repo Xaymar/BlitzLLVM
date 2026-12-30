@@ -27,7 +27,7 @@ int32_t bb_is_debug(void) {
 static int32_t failures = 0;
 
 static void test_swap_rb(int32_t tier) {
-	enum { MAX = 70 };
+	enum { MAX = 200 };
 
 	static std::array<uint8_t, MAX * 4 + 64> source;
 	static std::array<uint8_t, MAX * 4 + 64> expected;
@@ -154,6 +154,40 @@ static void test_ascii_case(int32_t tier) {
 	}
 }
 
+// Upper and Lower of long text, which some tiers hand to another loop (from 512 bytes on NEON), in place and from another buffer.
+static void test_ascii_case_long(int32_t tier) {
+	static const auto lengths = std::to_array<size_t>({511, 512, 513, 575, 576, 1000, 4096});
+	static std::array<char, 4096 + 64> source;
+	static std::array<char, 4096 + 64> expected;
+	static std::array<char, 4096 + 64> actual;
+	for (int32_t round = 0; round < 8; round++) {
+		for (size_t i = 0; i < source.size(); i++) {
+			source[i] = static_cast<char>((round & 1) ? (i * 7 + static_cast<size_t>(round) * 64) : (32 + (i * 13 + static_cast<size_t>(round)) % 95));
+		}
+		for (int32_t upper = 0; upper <= 1; upper++) {
+			for (size_t l = 0; l < lengths.size(); l++) {
+				size_t offset = static_cast<size_t>(round);
+				int32_t ascii = 1;
+				expected = source;
+				for (size_t c = offset; c < offset + lengths[l]; c++) {
+					uint8_t b = static_cast<uint8_t>(source[c]);
+					expected[c] = static_cast<char>(upper ? toupper(b) : tolower(b));
+					ascii &= !(b & 0x80);
+				}
+				for (int32_t in_place = 0; in_place <= 1; in_place++) {
+					actual = source;
+					int32_t answer = bb_kernel_ascii_case_with(tier, actual.data() + offset, (in_place ? actual : source).data() + offset, lengths[l], upper);
+					if ((actual != expected) || (answer != ascii)) {
+						fprintf(stderr, "ascii_case tier %d upper %d length %zu in place %d differs\n", tier, upper, lengths[l], in_place);
+						failures++;
+						return;
+					}
+				}
+			}
+		}
+	}
+}
+
 int main(void) {
 	uint32_t tiers = bb_kernel_tiers();
 	std::array<char, 256> description;
@@ -168,6 +202,7 @@ int main(void) {
 			test_swap_rb(tier);
 			test_find(tier);
 			test_ascii_case(tier);
+			test_ascii_case_long(tier);
 		}
 	}
 	return failures ? 1 : 0;
