@@ -23,6 +23,7 @@ Function SpHidden(part$)
 	Return Instr(SpHideList, "," + part + ",") > 0
 End Function
 
+Const SP_DEPTH# = 16384.0             ; the far plane of a camera over its near plane (SpRange)
 Const SP_SKYDIST# = 60000.0          ; how far the local camera reaches at most (m)
 ; The far layers' areas and scales: each camera reaches at most (from its area's middle) galaxy 4 km, system 7 km, orbit 45 km
 ; (while it is on: up to 300,000 km from Arden), the local camera 110 km (50 km of sectors and the sky distance), the UI's 1.1 km.
@@ -198,21 +199,21 @@ Function SpaceWorldCreate()
 	SpSeg = 0
 	; The local camera: the one the post-processing and the HUD belong to.
 	sp_cam = CreateCamera()
-	CameraRange sp_cam, 0.5, 30000
+	SpRange sp_cam, 30000
 	CameraClsMode sp_cam, False, True
 	EntityOrder sp_cam, 10
 	JourneyListener sp_cam
 	UiAttach sp_cam
 	sp_gcam = CreateCamera()
-	CameraRange sp_gcam, 1 * SP_GALS, 30000 * SP_GALS
+	SpRange sp_gcam, 30000 * SP_GALS
 	CameraClsColor sp_gcam, 0, 0, 0
 	EntityOrder sp_gcam, 30
 	sp_scam = CreateCamera()
-	CameraRange sp_scam, 0.01 * SP_SYSS, 40000 * SP_SYSS
+	SpRange sp_scam, 40000 * SP_SYSS
 	CameraClsMode sp_scam, False, True
 	EntityOrder sp_scam, 20
 	sp_ocam = CreateCamera()
-	CameraRange sp_ocam, 1 * SP_ORBS, 150000 * SP_ORBS
+	SpRange sp_ocam, 150000 * SP_ORBS
 	CameraClsMode sp_ocam, False, True
 	EntityOrder sp_ocam, 15
 	; Each far layer hangs from two pivots in its area, scaled down: the frame's pitch and yaw, undone (the world turns the other way
@@ -311,17 +312,17 @@ Function SpLayers(galx#, galy#, galz#)
 		TFormPoint (SpSX - SyKX) * 100.0, (SpSY - SyKY) * 100.0, (SpSZ - SyKZ) * 100.0, sp_orb, 0
 	EndIf
 	PositionEntity sp_ocam, TFormedX(), TFormedY(), TFormedZ()
-	; The system camera's near plane as far out as Arden allows, as Blitz3D programs keep the depth buffer's range small: half the way
-	; to its surface, between 1 km and 100 km.
-	near# = (SyDistance(sp_scam, SY_ARDEN) / SP_SYSS - SP_ARDENR / 100.0) * 0.5
-	If near < 0.01 Then near = 0.01
-	If near > 1 Then near = 1
-	CameraRange sp_scam, near * SP_SYSS, 40000 * SP_SYSS
 	; The sun shines from the sun towards the ship.
 	If SpSX * SpSX + SpSY * SpSY + SpSZ * SpSZ > 0.0001 Then
 		TFormVector SpSX, SpSY, SpSZ, sp_sys, 0
 		AlignToVector sp_light, TFormedX(), TFormedY(), TFormedZ(), 3
 	EndIf
+End Function
+
+; Sets how far cam sees, with the near plane as far out as the depth buffer of an older card needs it (SP_DEPTH). What is farther away
+; belongs to a layer of a smaller scale, what is nearer than a layer's near plane to a layer of a bigger one.
+Function SpRange(cam, far#)
+	CameraRange cam, far / SP_DEPTH, far
 End Function
 
 ; The sky: the colour the frame is cleared to and the fog, from space (black, a = 0) to the sky of the planet (a = 1). Past 0.97 the

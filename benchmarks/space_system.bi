@@ -111,12 +111,6 @@ Function SyBody(name$, parent, a#, e#, incl#, node#, arg#, m0#, period#, radius#
 	Return i
 End Function
 
-; The distance from ent to body i, in units of the world. The original Blitz3D needs a Dim before any use of the array in the source,
-; so the layers (space_world.bi, before this file) ask through this.
-Function SyDistance#(ent, i)
-	Return EntityDistance(ent, SyPiv(i))
-End Function
-
 Function SystemCreate()
 	sy_bodies = 0 : sy_swaps = 0 : sy_solved = 0
 	size = JourneyPow2(Int(256 * Sqr(JourneyDetail * SY_GPU)))
@@ -170,6 +164,8 @@ Function SystemCreate()
 	EntityAlpha sy_atmo, 0.25
 	EntityBlend sy_atmo, 3
 	EntityFX sy_atmo, 1
+	; Hidden like the levels of detail of the bodies: SystemUpdate shows them when Arden shows.
+	HideEntity sy_clouds : HideEntity sy_atmo
 	sy_rings = CreateMesh(SyPiv(SY_TAUROS))
 	rs = CreateSurface(sy_rings)
 	For k = 0 To 96
