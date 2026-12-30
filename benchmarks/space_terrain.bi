@@ -530,7 +530,9 @@ Function TerrainUpdate(on)
 	te_shown = 0
 	TeWalk te_root, cx, cy, cz
 	TeTreeLod cx, cy, cz
-	If SpHidden("sea") Then HideEntity te_water Else ShowEntity te_water
+	; The sea is one plane out to the local camera's far plane, where it ends in a straight edge. While the orbit layer still draws
+	; the planet (sp_sky), that edge would cut across the planet's ground, so the sea shows once the orbit layer is off.
+	If SpHidden("sea") Or sp_sky Then HideEntity te_water Else ShowEntity te_water
 	PositionEntity te_water, cx, -2.5, cz
 	If cy < 6000 And SpHidden("sea") = False Then
 		ShowEntity te_wave
