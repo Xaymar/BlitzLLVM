@@ -435,9 +435,17 @@ Function GaNebDim(k#)
 	Next
 End Function
 
+; The meshes of the galaxy freed, when it is not seen any more.
+Function GalaxyDrop()
+	If ga_mesh = 0 Then Return
+	FreeEntity ga_mesh : FreeEntity ga_nebmesh : FreeEntity ga_sky
+	ga_mesh = 0 : ga_nebmesh = 0 : ga_sky = 0
+End Function
+
 ; One frame of the galaxy. map: the whole simulation, every quad (segment 1); otherwise the sky (a slice), nothing when the sky of
 ; the planet hides it.
 Function GalaxyUpdate(map)
+	If ga_mesh = 0 Then Return
 	PositionEntity ga_sky, GaCamX, GaCamY, GaCamZ
 	If map Then
 		; Time runs fast while the whole galaxy is in view and slows down to nearly nothing as the camera closes in on a star (the
