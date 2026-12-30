@@ -349,7 +349,8 @@ Function TeBuild(n.TeNode)
 			x# = n\x0 + BenchRnd(0, n\size) : z# = n\z0 + BenchRnd(0, n\size)
 			If BenchRnd(0, 1) < TeForest(x, z) Then
 				h# = TeHeight(x, z)
-				If h > 8 And h < 1400 Then
+				dx# = x - TE_CITYX : dz# = z - TE_CITYZ
+				If h > 8 And h < 1400 And dx * dx + dz * dz > TE_CITYR * TE_CITYR * 1.4 Then
 					ht# = BenchRnd(16, 26)
 					If SpHidden("far-forest") = False Then
 						; Nobody can tell a cross from a single, wider quad on the two coarsest levels, and it has half the vertices.
