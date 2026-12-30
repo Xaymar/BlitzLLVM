@@ -25,13 +25,18 @@ executable, and a known name can get a frame rate cap or another present path th
 Auto HDR on for `dungeon.exe` on a 180 Hz HDR display, and `dungeon.exe` and `bigmesh.exe` were then held to the refresh rate with
 BlitzLLVM and with the original Blitz3D. New runners must use `benchutil.program_path` too.
 
+The program is built into a temporary folder. `--bin-dir <folder>` builds it into that folder instead, still under a random name, and removes
+it afterwards. Files that have to be next to the program can wait there, such as DxWrapper's `ddraw.dll`, `dxwrapper.dll` and `dxwrapper.ini`
+for the original Blitz3D.
+
 == How a benchmark is built
 
 Every benchmark has the same frame: the parts that all benchmarks share are in a few files, and the benchmark itself is only its setup
 and what it does every frame.
 
 * `benchutil.py` is the shared part of the runners. `benchutil.Runner` has the options every benchmark has (`--blitzcc`, `--frames`,
-  `--warmup`, `--seed`, `--size`, `--depth`, `--gpu`, `--quick`, `--debug`, `--profile`, `--label`, `--shot`, `--no-save`, `--json`), tells
+  `--warmup`, `--seed`, `--size`, `--depth`, `--gpu`, `--quick`, `--debug`, `--profile`, `--label`, `--shot`, `--no-save`,
+  `--bin-dir`, `--json`), tells
   BlitzLLVM from the original Blitz3D by `blitzcc -v` (and then leaves out `-O3` and `--profile`, sets `BLITZPATH`, checks the window
   size), builds the program under a random name, runs it (under `xvfb-run` without a display), reads its RESULT line and prints and
   saves it. A runner adds its own options and lines.
