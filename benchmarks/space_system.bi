@@ -170,6 +170,8 @@ Function SystemCreate()
 	EntityAlpha sy_atmo, 0.25
 	EntityBlend sy_atmo, 3
 	EntityFX sy_atmo, 1
+	; Hidden like the levels of detail of the bodies: SystemUpdate shows them when Arden shows.
+	HideEntity sy_clouds : HideEntity sy_atmo
 	sy_rings = CreateMesh(SyPiv(SY_TAUROS))
 	rs = CreateSurface(sy_rings)
 	For k = 0 To 96
