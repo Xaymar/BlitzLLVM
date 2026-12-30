@@ -398,9 +398,13 @@ Function ShipCreate()
 	sp_cubetex = CreateTexture(128, 128, 1 + 128 + 256 + 4096)
 	TextureBlend sp_cubetex, 3
 	SetCubeMode sp_cubetex, 1
-	EntityTexture sp_hull, sp_cubetex, 0, 1
+	; The reflection is added to the light of the hull first and the panels multiply both after it. The other way round, a bright sky
+	; would be added to the finished panels at full strength and wash them out.
+	EntityTexture sp_hull, sp_cubetex, 0, 0
+	EntityTexture sp_hull, panel, 0, 1
 	sp_cubecam = CreateCamera()
-	CameraRange sp_cubecam, 1, 8000
+	; Starts past the hull (12 m long), so that the ship does not reflect its own wings.
+	CameraRange sp_cubecam, 7, 8000
 	CameraViewport sp_cubecam, 0, 0, 128, 128
 	CameraClsColor sp_cubecam, 0, 0, 0
 	EntityOrder sp_cubecam, 40
