@@ -195,9 +195,10 @@ Function TeNew.TeNode(x0#, z0#, size#, level)
 	Return n
 End Function
 
-; A crossed pair of quads (a clump of grass, a card of a tree) at x, y, z: w wide, h tall, turned by a, coloured r, g, b.
-Function TeCross(surf, x#, y#, z#, w#, h#, a#, r, g, b)
-	For q = 0 To 1
+; A crossed pair of quads (a clump of grass, a card of a tree) at x, y, z: w wide, h tall, turned by a, coloured r, g, b; planes 1: one
+; quad.
+Function TeCross(surf, x#, y#, z#, w#, h#, a#, r, g, b, planes = 2)
+	For q = 0 To planes - 1
 		dx# = Cos(a + q * 90) * w / 2 : dz# = Sin(a + q * 90) * w / 2
 		v = AddVertex(surf, x - dx, y + h, z - dz, 0, 0)
 		AddVertex surf, x + dx, y + h, z + dz, 1, 0
@@ -351,7 +352,9 @@ Function TeBuild(n.TeNode)
 				If h > 8 And h < 1400 Then
 					ht# = BenchRnd(16, 26)
 					If SpHidden("far-forest") = False Then
-						TeCross fs, x, h - 1, z, ht * 0.6, ht, BenchRnd(0, 180), 70, 115, 60
+						; Nobody can tell a cross from a single, wider quad on the two coarsest levels, and it has half the vertices.
+						If n\level < TE_LEVELS - 2 Then planes = 1 : wide# = 0.85 Else planes = 2 : wide# = 0.6
+						TeCross fs, x, h - 1, z, ht * wide, ht, BenchRnd(0, 180), 70, 115, 60, planes
 						te_cards = te_cards + 1
 					EndIf
 				EndIf
