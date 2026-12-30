@@ -7,6 +7,7 @@ Const CT_CLOSE# = 320.0              ; sides of towers within this many metres o
 Const CT_KEEP# = 1.15                ; and keep them until they are this many times as far away
 Const CT_FRONT# = 25.0               ; a side gets its facade when the camera is this far from coming round to it
 Const CT_FLOOR# = 4.0                ; floor height
+Const CT_SILL# = 0.9, CT_HEAD# = 3.4 ; a window from here to here above its floor
 Const CT_WIN# = 3.0                  ; width of a window module
 Const CT_BUILD = 900                 ; windows added to facades per frame at most (about)
 Const CT_SIDES = 12                  ; sides of a tower at most
@@ -60,10 +61,8 @@ End Function
 Function CtWindowModule(kind)
 	m = CreateMesh(JourneyScene)
 	w = CreateSurface(m, ct_wallbrush)
-	gx0# = 0.5 : gx1# = CT_WIN : gy0# = 0.9 : gy1# = 3.4 : gz# = -0.25
-	; Spandrel, head, pier; the reveals (sides and top of the opening) and the sill.
-	CtQuad w, 0, gy0, 0, CT_WIN, gy0, 0, CT_WIN, 0, 0, 0, 0, 0, 96, 100, 112
-	CtQuad w, 0, CT_FLOOR, 0, CT_WIN, CT_FLOOR, 0, CT_WIN, gy1, 0, 0, gy1, 0, 96, 100, 112
+	gx0# = 0.5 : gx1# = CT_WIN : gy0# = CT_SILL : gy1# = CT_HEAD : gz# = -0.25
+	; The pier (the wall over and under the windows is one band for the whole side, CtFacadeSide); the reveals (sides and top of the opening) and the sill.
 	CtQuad w, 0, gy1, 0, gx0, gy1, 0, gx0, gy0, 0, 0, gy0, 0, 104, 108, 120
 	CtQuad w, gx0, gy1, gz, gx0, gy1, 0, gx0, gy0, 0, gx0, gy0, gz, 62, 66, 74
 	CtQuad w, gx1, gy1, 0, gx1, gy1, gz, gx1, gy0, gz, gx1, gy0, 0, 62, 66, 74
@@ -299,6 +298,11 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 	While f < floors And added < win
 		CtFacadePart t, n
 		fy# = y0 + f * CT_FLOOR
+		; The wall from the windows of the floor below up to these ones, and over the topmost.
+		low# = fy
+		If f > 0 Then low = fy - CT_FLOOR + CT_HEAD
+		CtQuad t\wall[n], CtAX, fy + CT_SILL, CtAZ, CtBX, fy + CT_SILL, CtBZ, CtBX, low, CtBZ, CtAX, low, CtAZ, 96, 100, 112
+		If f = floors - 1 Then CtQuad t\wall[n], CtAX, fy + CT_FLOOR, CtAZ, CtBX, fy + CT_FLOOR, CtBZ, CtBX, fy + CT_HEAD, CtBZ, CtAX, fy + CT_HEAD, CtAZ, 96, 100, 112
 		For c = 0 To cols - 1
 			; Lit windows in patches (whole floors of offices, flats here and there), some open onto their rooms, more low down.
 			on# = JourneyNoise(c * 0.45 + t\seed * 0.37 + q * 3.1, (fy / CT_FLOOR) * 0.8 + 3) * 0.75 + JourneyNoise(c * 3.1 + q, fy * 0.57 + t\seed) * 0.25
