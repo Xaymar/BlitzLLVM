@@ -21,8 +21,9 @@ End Type
 
 Type FieldRock
 	Field chunk.FieldChunk
-	Field near, far, lod
+	Field kind, ent, lod               ; which FiModel, the copy of it that is drawn and its level of detail (-1: none yet)
 	Field x#, y#, z#, radius#, spin#
+	Field pitch#, yaw#, high0#, high1# ; how the copy starts out: its turn, and its height in full and in coarse detail
 End Type
 
 Function FieldCreate()
@@ -69,22 +70,37 @@ Function FieldMake(cx, cy, cz)
 		; Few big rocks, many small ones.
 		r\radius = 6 + BenchRnd(0, 1) ^ 3 * 70
 		k = JourneyRndInt(0, 2)
-		r\near = CopyEntity(FiModel(k, 0), c\root)
-		r\far = CopyEntity(FiModel(k, 1), c\root)
-		size# = r\radius * 2
-		ScaleEntity r\near, size, size * BenchRnd(0.6, 1), size
-		ScaleEntity r\far, size, size * BenchRnd(0.6, 1), size
-		PositionEntity r\near, r\x, r\y, r\z : PositionEntity r\far, r\x, r\y, r\z
-		RotateEntity r\near, BenchRnd(0, 360), BenchRnd(0, 360), 0
-		RotateEntity r\far, EntityPitch(r\near), EntityYaw(r\near), 0
-		EntityRadius r\near, r\radius
-		EntityPickMode r\near, 1
+		r\kind = k
+		r\high0 = r\radius * 2 * BenchRnd(0.6, 1)
+		r\high1 = r\radius * 2 * BenchRnd(0.6, 1)
+		r\yaw = BenchRnd(0, 360)
+		r\pitch = BenchRnd(0, 360)
 		r\spin = BenchRnd(-0.3, 0.3)
 		r\lod = -1
 		fi_rocks = fi_rocks + 1
 	Next
 	BenchState = saved
 	fi_made = fi_made + 1
+End Function
+
+; Rock r is drawn at level lod (0 full, 1 coarse): a copy of that model takes the place of the one before, which is freed. Only the
+; full one can be hit by the laser.
+Function FieldLod(r.FieldRock, lod)
+	pitch# = r\pitch : yaw# = r\yaw : roll# = 0
+	If r\ent <> 0 Then
+		pitch = EntityPitch(r\ent) : yaw = EntityYaw(r\ent) : roll = EntityRoll(r\ent)
+		FreeEntity r\ent
+	EndIf
+	r\ent = CopyEntity(FiModel(r\kind, lod), r\chunk\root)
+	r\lod = lod
+	high# = r\high0
+	If lod Then high = r\high1
+	ScaleEntity r\ent, r\radius * 2, high, r\radius * 2
+	PositionEntity r\ent, r\x, r\y, r\z
+	RotateEntity r\ent, pitch, yaw, roll
+	If lod = 0 Then EntityRadius r\ent, r\radius : EntityPickMode r\ent, 1
+	ShowEntity r\ent
+	fi_swaps = fi_swaps + 1
 End Function
 
 Function FieldDrop(c.FieldChunk)
@@ -133,12 +149,8 @@ Function FieldUpdate(on)
 	For r.FieldRock = Each FieldRock
 		dx# = r\x - sx : dy# = r\y - sy : dz# = r\z - sz
 		lod = (dx * dx + dy * dy + dz * dz) > FI_NEAR * FI_NEAR
-		If lod <> r\lod Then
-			If lod Then HideEntity r\near : ShowEntity r\far Else ShowEntity r\near : HideEntity r\far
-			r\lod = lod
-			fi_swaps = fi_swaps + 1
-		EndIf
-		If lod Then TurnEntity r\far, r\spin * FI_CPU, r\spin * 0.5, 0 Else TurnEntity r\near, r\spin * FI_CPU, r\spin * 0.5, 0
+		If lod <> r\lod Then FieldLod r, lod
+		TurnEntity r\ent, r\spin * FI_CPU, r\spin * 0.5, 0
 		fi_live = fi_live + 1
 	Next
 	JourneyPsUpdate fi_dust, sp_cam
