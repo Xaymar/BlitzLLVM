@@ -10,6 +10,7 @@ Const CT_FLOOR# = 4.0                ; floor height
 Const CT_WIN# = 3.0                  ; width of a window module
 Const CT_BUILD = 900                 ; windows added to facades per frame at most (about)
 Const CT_SIDES = 12                  ; sides of a tower at most
+Const CT_PART = 1500                 ; windows in one mesh of a facade (about): a surface of Blitz3D holds 65535 vertices at most
 Const CT_ROAD# = 5.0                 ; half the width of the asphalt
 Const CT_WALK# = 3.0                 ; width of a sidewalk
 
@@ -21,9 +22,9 @@ Type CtTower
 	Field chunk, x#, z#, a#, sides, tiers
 	Field ty#[3], th#[3], tw#[3], td#[3], ts[3], tv[3]
 	Field seed
-	; The facade of side q of tier k is number k * CT_SIDES + q: its pivot, whether it is complete, or the floor it is at; its mesh (a
-	; child of the pivot) and the surface of the walls in it.
-	Field close[47], done[47], row[47], part[47], wall[47]
+	; The facade of side q of tier k is number k * CT_SIDES + q: its pivot, whether it is complete, or the floor it is at; the mesh being
+	; filled (a child of the pivot), its surface of the walls, its windows.
+	Field close[47], done[47], row[47], part[47], wall[47], wins[47]
 End Type
 
 ; The asphalt: dark, grainy, a dashed line down the middle and solid lines along the edges (u across, v along: 1 per 16 m).
@@ -257,11 +258,12 @@ Function CtTierWall(t.CtTower, k, q, shown)
 	EndIf
 End Function
 
-; Facade n of tower t gets its mesh.
+; Facade n of tower t gets a mesh to put windows into: the first one, or the next one when the last is full.
 Function CtFacadePart(t.CtTower, n)
-	If t\part[n] <> 0 Then Return
+	If t\part[n] <> 0 And t\wins[n] < CT_PART Then Return
 	t\part[n] = CreateMesh(t\close[n])
 	t\wall[n] = CreateSurface(t\part[n], ct_wallbrush)
+	t\wins[n] = 0
 End Function
 
 ; Side q of tier k of tower t as a facade into the meshes of its close pivot, a grid of window modules floor by floor: from floor f0
@@ -314,6 +316,7 @@ Function CtFacadeSide(t.CtTower, k, q, f0, win)
 			ct_windows = ct_windows + 1
 		Next
 		added = added + cols
+		t\wins[n] = t\wins[n] + cols
 		f = f + 1
 	Wend
 	For v = 0 To 4
@@ -375,7 +378,7 @@ Function CtFacadeFree(t.CtTower, k, q)
 	n = k * CT_SIDES + q
 	If t\done[n] Then CtTierWall t, k, q, True
 	FreeEntity t\close[n]
-	t\close[n] = 0 : t\done[n] = False : t\row[n] = 0 : t\part[n] = 0 : t\wall[n] = 0
+	t\close[n] = 0 : t\done[n] = False : t\row[n] = 0 : t\part[n] = 0 : t\wall[n] = 0 : t\wins[n] = 0
 	ct_closefreed = ct_closefreed + 1
 End Function
 
