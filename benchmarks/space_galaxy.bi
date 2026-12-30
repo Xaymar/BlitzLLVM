@@ -140,6 +140,7 @@ Function GalaxyCreate()
 	EntityFX ga_nebmesh, 1 + 2 + 8 + 16 + 32
 	EntityBlend ga_nebmesh, 3
 	MeshCullBox ga_nebmesh, -100000, -100000, -100000, 200000, 200000, 200000
+	HideEntity ga_nebmesh ; TEST: what the clouds cost
 
 	; The star of the journey: on the edge of an arm, and the stars on the map (names made of syllables).
 	GaSunX = Cos(200) * GA_SUNR : GaSunZ = Sin(200) * GA_SUNR : GaSunY = 0
