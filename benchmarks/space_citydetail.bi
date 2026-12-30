@@ -3,7 +3,7 @@
 ; some of them (floor, walls, ceiling, a lamp, a desk). A facade is put together from a few window modules (AddMesh of a moved copy),
 ; a few hundred windows a frame, and replaces the flat textured wall of its side of the tower (moved into a point while it stands).
 
-Const CT_CLOSE# = 320.0              ; sides of towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
+Const CT_CLOSE# = 160.0              ; sides of towers within this many metres of the camera get their facades (times sqrt(detail * CT_GPU))
 Const CT_KEEP# = 1.15                ; and keep them until they are this many times as far away
 Const CT_FRONT# = 25.0               ; a side gets its facade when the camera is this far from coming round to it
 Const CT_FLOOR# = 4.0                ; floor height

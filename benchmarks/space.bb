@@ -580,6 +580,8 @@ Function SegmentUpdate(segment, frame, u#)
 		AmbientLight 30, 30, 40
 		terrain_on = False
 	EndIf
+	; From the flyover on the ship stays under the sky, and the ground and the city need the memory.
+	If segment >= 6 And sp_sky = False Then GalaxyDrop : SystemDrop
 	OrbitUpdate fogfar
 	If segment = 4 Then
 		; The station near the end of the cruise; its ring turns, its traffic circles it.

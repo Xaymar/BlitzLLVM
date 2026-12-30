@@ -238,6 +238,13 @@ Function SyWhere(i, t#)
 	If SyParent(i) >= 0 Then SyPlace SyParent(i) : SyPlace i
 End Function
 
+; The belt freed, when it is not seen any more (the planets are few vertices).
+Function SystemDrop()
+	If sy_beltmesh = 0 Then Return
+	FreeEntity sy_beltmesh
+	sy_beltmesh = 0
+End Function
+
 ; One frame of the system: every body and every rock of the belt on its orbit, the levels of detail of the planets by their size on
 ; the screen, the belt's quads turned to the system camera. Nothing when the sky of the planet hides it.
 Function SystemUpdate()
@@ -246,7 +253,7 @@ Function SystemUpdate()
 		SyPlace i
 		PositionEntity SyPiv(i), SyX(i), SyY(i), SyZ(i)
 	Next
-	If sp_sky = False Then Return
+	If sp_sky = False Or sy_beltmesh = 0 Then Return
 	w# = GraphicsWidth() / 2
 	For i = 0 To sy_bodies - 1
 		dx# = SyX(i) - SpSX : dy# = SyY(i) - SpSY : dz# = SyZ(i) - SpSZ
