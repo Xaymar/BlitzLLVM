@@ -22,7 +22,8 @@ Dim BaBeamBX#(BA_BEAMS - 1), BaBeamBY#(BA_BEAMS - 1), BaBeamBZ#(BA_BEAMS - 1), B
 Dim BaCapital(1)
 
 Type BaShip
-	Field ent, far, kind, team, hp, lod
+	Field ent, model, kind, team, hp   ; ent flies, collides and is picked; model is the copy of the ship drawn on it
+	Field lod                         ; the level of detail that is drawn
 	Field target.BaShip
 	Field speed#, turn#, cool, slot
 End Type
@@ -76,6 +77,18 @@ Function BaSpawnPlace(s.BaShip)
 	s\target = Null
 End Function
 
+; Ship s is drawn at level lod (0 full, 1 coarse): a copy of that model takes the place of the one before, which is freed.
+Function BaLod(s.BaShip, lod)
+	If s\model <> 0 Then FreeEntity s\model : s\model = 0
+	s\lod = lod
+	If s\kind = SP_CAPITAL Then
+		EntityAlpha s\ent, 1 - lod
+		If lod = 0 Then Return
+	EndIf
+	s\model = CopyEntity(BaModel(s\kind, s\team, lod), s\ent)
+	ShowEntity s\model
+End Function
+
 ; A ship jumps in: its models, its place, a flash.
 Function BaJumpIn(slot)
 	s.BaShip = New BaShip
@@ -87,11 +100,14 @@ Function BaJumpIn(slot)
 	Else
 		s\kind = SP_FIGHTER : s\team = slot And 1
 	EndIf
-	s\ent = CopyEntity(BaModel(s\kind, s\team, 0), JourneyScene)
-	s\far = CopyEntity(BaModel(s\kind, s\team, 1), s\ent)
-	ShowEntity s\ent
-	HideEntity s\far
-	s\lod = 0
+	; A capital ship is hit on its polygons, so its full model always stays; the others are hit as spheres, which needs no mesh.
+	If s\kind = SP_CAPITAL Then
+		s\ent = CopyEntity(BaModel(s\kind, s\team, 0), JourneyScene)
+		ShowEntity s\ent
+	Else
+		s\ent = CreatePivot(JourneyScene)
+	EndIf
+	BaLod s, 1
 	NameEntity s\ent, Handle(s)
 	Select s\kind
 		Case SP_FIGHTER
@@ -259,12 +275,7 @@ Function BattleUpdate(on, frame)
 		dx# = EntityX(s\ent) - cx : dy# = EntityY(s\ent) - cy : dz# = EntityZ(s\ent) - cz
 		lod = (dx * dx + dy * dy + dz * dz) > near2 * (1 + 20 * (s\kind = SP_CAPITAL))
 		If lod <> s\lod Then
-			If lod Then
-				EntityAlpha s\ent, 0 : ShowEntity s\far : EntityAlpha s\far, 1
-			Else
-				EntityAlpha s\ent, 1 : HideEntity s\far
-			EndIf
-			s\lod = lod
+			BaLod s, lod
 			ba_lodswaps = ba_lodswaps + 1
 		EndIf
 		i = i + 1

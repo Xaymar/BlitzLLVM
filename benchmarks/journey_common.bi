@@ -200,10 +200,18 @@ End Function
 ; makes it first (JourneySceneCreate, SegmentCreate does), ClearWorld frees it. Hiding it hides the scene, as games do it for
 ; cameras that should not see the world (post-processing, render targets).
 Global JourneyScene
+; Sectors, as Blitz3D games keep what is far from the origin precise with float positions: the scene's own coordinates can be far
+; out, but JourneyOrigin moves the scene so that the point JourneyOrX, JourneyOrY, JourneyOrZ of it is at 0, 0, 0, and everything
+; near the player is near the origin. JourneyFree is a pivot of the scene that stays at the origin: what is placed in coordinates of
+; the world (the particles) hangs from it.
+Global JourneyFree, JourneyOrX#, JourneyOrY#, JourneyOrZ#
 
 Function JourneySceneCreate()
 	JourneyScene = CreatePivot()
+	JourneyFree = CreatePivot(JourneyScene)
+	JourneyOrX = 0 : JourneyOrY = 0 : JourneyOrZ = 0
 End Function
+
 
 Function JourneyCamera(r, g, b, far#)
 	cam = CreateCamera()
@@ -472,7 +480,7 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	ps\life = life : ps\size = size : ps\grow = grow : ps\gravity = gravity
 	ps\r = r : ps\g = g : ps\b = b
 	ps\alpha = 1
-	ps\mesh = CreateMesh(JourneyScene)
+	ps\mesh = CreateMesh(JourneyFree)
 	ps\surf = CreateSurface(ps\mesh)
 	For i = 0 To cap - 1
 		v = AddVertex(ps\surf, 0, 0, 0, 0, 0)
@@ -489,6 +497,26 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	; The quads move every frame: the bounds of the mesh would be stale, so the mesh is never culled.
 	MeshCullBox ps\mesh, -100000, -100000, -100000, 200000, 200000, 200000
 	Return ps
+End Function
+
+; Moves the scene so that its point x, y, z is at the origin. What is kept in coordinates of the world moves with it: the particles
+; here; the caller moves its cameras and the rest of its own (by the returned shift, JourneyShiftX/Y/Z).
+Global JourneyShiftX#, JourneyShiftY#, JourneyShiftZ#
+Function JourneyOrigin(x#, y#, z#)
+	dx# = JourneyOrX - x : dy# = JourneyOrY - y : dz# = JourneyOrZ - z
+	JourneyShiftX = dx : JourneyShiftY = dy : JourneyShiftZ = dz
+	If dx = 0 And dy = 0 And dz = 0 Then Return False
+	JourneyOrX = x : JourneyOrY = y : JourneyOrZ = z
+	PositionEntity JourneyScene, -x, -y, -z
+	PositionEntity JourneyFree, x, y, z
+	For i = 0 To JourneyPsUsed - 1
+		JourneyPx(i) = JourneyPx(i) + dx : JourneyPy(i) = JourneyPy(i) + dy : JourneyPz(i) = JourneyPz(i) + dz
+	Next
+	For ps.JourneyPs = Each JourneyPs
+		ps\cx = ps\cx + dx : ps\cy = ps\cy + dy : ps\cz = ps\cz + dz
+		PositionEntity ps\mesh, ps\cx, ps\cy, ps\cz
+	Next
+	Return True
 End Function
 
 ; Starts count particles at x, y, z, going up at speed with spread to the sides.

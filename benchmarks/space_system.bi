@@ -122,12 +122,17 @@ Function SystemCreate()
 	EntityFX sy_sun, 1
 	glow = JourneyTexture(TEX_PARTICLE, 64)
 	For k = 0 To 1
+		; A sprite turned to the camera takes the camera's turn and scale in place of its parents' (in the original Blitz3D too): its
+		; size is in the world's units, so it is scaled with the layer (SP_SYSS) here.
 		g = CreateSprite(sp_sys)
-		ScaleSprite g, 700 + k * 900, 700 + k * 900
+		ScaleSprite g, (700 + k * 900) * SP_SYSS, (700 + k * 900) * SP_SYSS
 		EntityTexture g, glow
 		EntityBlend g, 3
 		If k = 0 Then EntityColor g, 255, 220, 160 Else EntityColor g, 160, 100, 60
 		EntityFX g, 1
+		; Drawn first and without the depth buffer, so that the sun and the planets go over it: the glow is centred in the sun, and at
+		; this distance the depth buffer cannot tell the sphere's front from the sprite (they flickered in the original Blitz3D).
+		EntityOrder g, 2 - k
 	Next
 	SyBody "Ember", -1, 2500, 0.12, 4, 30, 10, 40, 30000, 20, SyPlanetTexture(0, size, size / 2, 1)
 	SyBody "Vela", -1, 5200, 0.03, 2, 80, 40, 200, 60000, 40, SyPlanetTexture(1, size, size / 2, 2)
@@ -159,6 +164,8 @@ Function SystemCreate()
 	EntityAlpha sy_atmo, 0.25
 	EntityBlend sy_atmo, 3
 	EntityFX sy_atmo, 1
+	; Hidden like the levels of detail of the bodies: SystemUpdate shows them when Arden shows.
+	HideEntity sy_clouds : HideEntity sy_atmo
 	sy_rings = CreateMesh(SyPiv(SY_TAUROS))
 	rs = CreateSurface(sy_rings)
 	For k = 0 To 96
@@ -231,6 +238,13 @@ Function SyWhere(i, t#)
 	If SyParent(i) >= 0 Then SyPlace SyParent(i) : SyPlace i
 End Function
 
+; The belt freed, when it is not seen any more (the planets are few vertices).
+Function SystemDrop()
+	If sy_beltmesh = 0 Then Return
+	FreeEntity sy_beltmesh
+	sy_beltmesh = 0
+End Function
+
 ; One frame of the system: every body and every rock of the belt on its orbit, the levels of detail of the planets by their size on
 ; the screen, the belt's quads turned to the system camera. Nothing when the sky of the planet hides it.
 Function SystemUpdate()
@@ -239,7 +253,7 @@ Function SystemUpdate()
 		SyPlace i
 		PositionEntity SyPiv(i), SyX(i), SyY(i), SyZ(i)
 	Next
-	If sp_sky = False Then Return
+	If sp_sky = False Or sy_beltmesh = 0 Then Return
 	w# = GraphicsWidth() / 2
 	For i = 0 To sy_bodies - 1
 		dx# = SyX(i) - SpSX : dy# = SyY(i) - SpSY : dz# = SyZ(i) - SpSZ
@@ -267,9 +281,9 @@ Function SystemUpdate()
 	Next
 	; The belt: the rocks near the ship are bigger on the screen than far ones, as they would be.
 	TFormVector 1, 0, 0, sp_scam, sp_sys
-	rx# = TFormedX() : ry# = TFormedY() : rz# = TFormedZ()
+	rx# = TFormedX() * SP_SYSS : ry# = TFormedY() * SP_SYSS : rz# = TFormedZ() * SP_SYSS
 	TFormVector 0, 1, 0, sp_scam, sp_sys
-	ux# = TFormedX() : uy# = TFormedY() : uz# = TFormedZ()
+	ux# = TFormedX() * SP_SYSS : uy# = TFormedY() * SP_SYSS : uz# = TFormedZ() * SP_SYSS
 	For i = 0 To sy_belt - 1
 		SyKepler SyBA(i), SyBE(i), SyBI(i), SyBNode(i), 0, SyBM0(i) + SyBN(i) * sy_time
 		x# = SyKX : y# = SyKY : z# = SyKZ

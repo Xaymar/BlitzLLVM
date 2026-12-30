@@ -5,6 +5,7 @@
 
 Const UI_ATLAS = 512
 Const UI_CELL = 32               ; letters: 16 per row from character 32 on, rows 0 to 5
+Const UI_AREAY# = 300000.0, UI_AREAZ# = 0.0, UI_DIST# = 1000.0
 Const UI_ICON = 64               ; icons: 8 per row from y 256 on, 32 of them
 
 Global UiMesh, UiSurf, UiAtlas, UiCamera
@@ -113,19 +114,26 @@ Function UiMakeAtlas()
 	SetBuffer BackBuffer()
 End Function
 
-; Puts the UI in front of cam: one pixel of the window is one unit of the mesh, at distance 1 with the scale 2 / width, which with the
-; standard zoom (1) of the camera fills the window exactly.
+; Makes the UI's own camera, as Blitz3D programs do it: in an area of the world of its own (UI_AREAY, UI_AREAZ) that no other camera
+; reaches, drawn after the world's cameras (lowest EntityOrder) and clearing only the depth, so the HUD goes over the frame; its range
+; reaches only the UI mesh. The mesh is in front of it, at distance UI_DIST with the scale 2 * UI_DIST / width: one pixel of the window
+; is one unit of the mesh, and the standard zoom (1) fills the window exactly. A pixel is 2 * UI_DIST / width units big, far above what
+; a float resolves out there. cam is the segment's camera; the UI does not move with it.
 Function UiAttach(cam)
 	UiW = GraphicsWidth() : UiH = GraphicsHeight()
 	; The letters of the default font are small: they are drawn bigger on bigger windows.
 	UiFontScale = UiH / 480.0
 	If UiFontScale < 1 Then UiFontScale = 1
-	UiCamera = cam
+	UiCamera = CreateCamera()
+	PositionEntity UiCamera, 0, UI_AREAY, UI_AREAZ
+	CameraClsMode UiCamera, False, True
+	CameraRange UiCamera, UI_DIST * 0.9, UI_DIST * 1.1
+	EntityOrder UiCamera, -100
 	UiMakeAtlas()
-	UiMesh = CreateMesh(cam)
+	UiMesh = CreateMesh(UiCamera)
 	UiSurf = CreateSurface(UiMesh)
-	PositionEntity UiMesh, 0, 0, 1
-	ScaleEntity UiMesh, 2.0 / UiW, 2.0 / UiW, 1
+	PositionEntity UiMesh, 0, 0, UI_DIST
+	ScaleEntity UiMesh, 2.0 * UI_DIST / UiW, 2.0 * UI_DIST / UiW, 1
 	EntityTexture UiMesh, UiAtlas
 	EntityFX UiMesh, 1 + 2 + 8 + 16 + 32
 	EntityOrder UiMesh, -10
