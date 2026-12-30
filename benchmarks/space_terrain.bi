@@ -303,7 +303,8 @@ Function TeBuild(n.TeNode)
 						TurnEntity g, 0, yaw, 0
 						ScaleEntity g, sc, sc, sc
 					Next
-					ShowEntity e
+					; The copy of a hidden model is shown: the full one waits for the camera (TeTreeLod).
+					HideEntity f
 					If k < 3 Then TeCross cs, x, h - 1, z, 13 * sc, 22 * sc, yaw, 70, 115, 60
 					te_trees = te_trees + 1
 				EndIf
