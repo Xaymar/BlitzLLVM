@@ -13,7 +13,7 @@ Function SpWarmCreate()
 	sp_warmtex = CreateTexture(64, 64, 1 + 256 + 4096)
 	sp_warmcam = CreateCamera()
 	CameraViewport sp_warmcam, 0, 0, 64, 64
-	CameraRange sp_warmcam, 0.5, 20000
+	SpRange sp_warmcam, 20000
 	CameraClsColor sp_warmcam, 0, 0, 0
 	EntityOrder sp_warmcam, 45
 	SetCameraBuffer sp_warmcam, TextureBuffer(sp_warmtex)

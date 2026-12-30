@@ -569,13 +569,13 @@ Function SegmentUpdate(segment, frame, u#)
 		EndIf
 		far# = 30000 + SpQY * 3
 		If far > SP_SKYDIST - 2000 Then far = SP_SKYDIST - 2000
-		CameraRange sp_cam, 1, far + 2000
+		SpRange sp_cam, far + 2000
 		AmbientLight 30 + 60 * a, 30 + 55 * a, 40 + 60 * a
 		terrain_on = SpQY < 160000
 	Else
 		sp_air = 0
 		SpSky 0, 0, 0
-		CameraRange sp_cam, 0.5, 30000
+		SpRange sp_cam, 30000
 		AmbientLight 30, 30, 40
 		terrain_on = False
 	EndIf
