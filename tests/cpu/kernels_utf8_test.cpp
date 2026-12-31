@@ -163,6 +163,41 @@ static size_t put_character(uint8_t* out) {
 
 enum { MAX = 160 };
 
+// Every length to 300, and lengths around the rounds of long text, each in a heap block that ends with the text, so that a read past it
+// is caught: valid, cut, with one byte changed anywhere, and with a character that ends right at, before or after the end.
+static void test_long(int32_t tier) {
+	for (size_t length = 0; length <= 4300; length = (length < 300) ? length + 1 : length + 61) {
+		uint8_t* text = static_cast<uint8_t*>(malloc(length ? length : 1));
+		for (int32_t round = 0; round < 40; round++) {
+			size_t at = 0;
+			while (at < length) {
+				std::array<uint8_t, 4> one;
+				size_t n = (round == 0) ? (one[0] = 'a', size_t(1)) : put_character(one.data());
+				if (n > length - at) {
+					one[0] = 'a';
+					n = 1;
+				}
+				memcpy(text + at, one.data(), n);
+				at += n;
+			}
+			check(tier, text, length, "long");
+			if (!length) {
+				continue;
+			}
+			size_t where = (round % 4 == 0) ? length - 1 - random32() % ((length < 40) ? length : 40) : random32() % length;
+			uint8_t old = text[where];
+			text[where] = static_cast<uint8_t>(random32());
+			check(tier, text, length, "long, changed");
+			text[where] = old;
+			uint8_t last = text[length - 1];
+			text[length - 1] = static_cast<uint8_t>(0xC2 + random32() % 0x33); // A lead byte as the last one.
+			check(tier, text, length, "long, cut");
+			text[length - 1] = last;
+		}
+		free(text);
+	}
+}
+
 static void test_tier(int32_t tier) {
 	std::array<uint8_t, MAX + 64> buffer;
 
@@ -249,6 +284,7 @@ int main(void) {
 		if (own && (tiers & (1u << tier))) {
 			printf("tier %s\n", bb_kernel_tier_name(tier));
 			test_tier(tier);
+			test_long(tier);
 		}
 	}
 	return failures ? 1 : 0;
