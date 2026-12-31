@@ -35,6 +35,9 @@
 #include "core/handles.hpp"
 #include "core/prefetch.hpp"
 #include "scene/turn.hpp"
+#include "scene/vertex3d.hpp"
+#include "scene/vertex3d_second.hpp"
+#include "scene/vertex3d_wide.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 	#include <xmmintrin.h>
 #endif
@@ -59,185 +62,12 @@ namespace blitzllvm::runtime {
 	using blitzllvm::types::float64_vector4_t;
 	using blitzllvm::types::int32_rect_t;
 
-	// Where vertex arrays start, on the CPU and the GPU: a cache line, which is also more than AVX (32), AVX-512 (64) and NEON (16) need. A vertex
-	// whose size divides this never crosses a cache line, which costs two loads and two stalls on x86-64 (see docs/Vertex-Format.md).
-	constexpr size_t vertex_alignment = 64;
-
 	struct animation;
 	struct skin_data;
 	struct vertex_weights;
 	struct md2_state;
 	struct anim_node;
 	struct blend_shape_state;
-
-	// Half precision floats (core/half.hpp), which is how vertex colors are kept and sent to the GPU.
-	constexpr uint16_t half_one = 0x3C00;
-
-	// Normals are kept in 32 bits, octahedral (Cigolle et al. 2014, "A Survey of Efficient Representations for Independent Unit Vectors"):
-	// the direction is put on an octahedron, which is unfolded into a square from -1 to 1, kept as two 16-bit signed numbers. The worst
-	// error is 0.0037 degrees with the encoding below. A first number of -32768, which the encoding never makes, is a normal of
-	// 0, 0, 0 (what AddVertex gives), which lights only by the ambient light as it did in Direct3D 7.
-	constexpr int16_t normal_none = -32768;
-
-	inline void normal_unfold(float ex, float ey, float* out) {
-		float z = 1.0f - fabsf(ex) - fabsf(ey);
-		float t = z < 0 ? -z : 0.0f;
-		out[0] = ex >= 0 ? ex - t : ex + t;
-		out[1] = ey >= 0 ? ey - t : ey + t;
-		out[2] = z;
-		float length = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
-		out[0] /= length;
-		out[1] /= length;
-		out[2] /= length;
-	}
-
-	inline void normal_decode(const int16_t* code, float* out) {
-		if (code[0] == normal_none) {
-			out[0] = out[1] = out[2] = 0;
-			return;
-		}
-		normal_unfold(code[0] * (1.0f / 32767.0f), code[1] * (1.0f / 32767.0f), out);
-	}
-
-	/** Rounds to the nearest whole number, ties to even, exactly like lrintf in the default rounding mode, for |v| below 2^22.
-	 *  Adding 1.5 * 2^23 leaves no bits below the point, so the FPU itself rounds. lrintf is no inline instruction with MinGW: the call
-	 *  into the UCRT saves and restores the floating point environment, which made it most of the time of skinned meshes. */
-	inline int32_t round_small(float v) {
-		return static_cast<int32_t>((v + 12582912.0f) - 12582912.0f);
-	}
-
-	inline void normal_encode(float x, float y, float z, int16_t* code) {
-		float l1 = fabsf(x) + fabsf(y) + fabsf(z);
-		if (!(l1 > 1e-30f) || !(l1 < 3.4e38f)) { // Zero, or not a number.
-			code[0] = normal_none;
-			code[1] = 0;
-			return;
-		}
-		float px = x / l1;
-		float py = y / l1;
-		if (z < 0) {
-			float fx = (1.0f - fabsf(py)) * (px >= 0 ? 1.0f : -1.0f);
-			float fy = (1.0f - fabsf(px)) * (py >= 0 ? 1.0f : -1.0f);
-			px = fx;
-			py = fy;
-		}
-		// Rounded to the nearest: worst error 0.0037 degrees. The precise encoder (the best of the four ways to round) would be 0.0025
-		// degrees, but only with a careful error measure, and it took four times as long, which large meshes notice when they are made.
-		code[0] = static_cast<int16_t>(round_small((px < -1 ? -1 : (px > 1 ? 1 : px)) * 32767.0f));
-		code[1] = static_cast<int16_t>(round_small((py < -1 ? -1 : (py > 1 ? 1 : py)) * 32767.0f));
-	}
-
-	// A vertex of a surface, as the CPU keeps it and the GPU reads it (the same bytes, so an upload is a copy). The normal and the color are
-	// only reached through the functions below (docs/Vertex-Format.md): the normal is octahedral (see normal_encode), the color 8 bits
-	// per channel like the D3DCOLOR of the original.
-	struct vertex3d {
-		float x;
-		float y;
-		float z;
-		std::array<int16_t, 2> stored_normal;
-		std::array<uint8_t, 4> stored_color; // Red, green, blue, alpha.
-		// The first set of texture coordinates. w is kept for 3D textures; nothing reads it yet.
-		float u;
-		float v;
-		float w;
-
-		void set_normal(float nx, float ny, float nz) {
-			normal_encode(nx, ny, nz, stored_normal.data());
-		}
-
-		void set_normal(const float* n) {
-			set_normal(n[0], n[1], n[2]);
-		}
-
-		void set_normal(float32_vector3_t n) {
-			set_normal(n.x, n.y, n.z);
-		}
-
-		void get_normal(float* out) const {
-			normal_decode(stored_normal.data(), out);
-		}
-
-		/** Red, green, blue and alpha from 0 to 1, rounded to the nearest of 256 steps. */
-		void set_color(float r, float g, float b, float a) {
-			const float32_vector4_t in = {r, g, b, a};
-			for (uint32_t k = 0; k < 4; k++) {
-				float value = in[k] < 0 ? 0 : (in[k] > 1 ? 1 : in[k]);
-				stored_color[k] = static_cast<uint8_t>(value * 255.0f + 0.5f);
-			}
-		}
-
-		/** Red, green, blue and alpha from 0 to 255, cut to whole numbers as the original's VertexColor does. */
-		void set_color_255(float r, float g, float b, float a) {
-			const float32_vector4_t in = {r, g, b, a};
-			for (uint32_t k = 0; k < 4; k++) {
-				float value = in[k] < 0 ? 0 : (in[k] > 255 ? 255 : in[k]);
-				stored_color[k] = static_cast<uint8_t>(value);
-			}
-		}
-
-		void set_white() {
-			stored_color[0] = stored_color[1] = stored_color[2] = stored_color[3] = 255;
-		}
-
-		void get_color(float* out) const {
-			for (uint32_t k = 0; k < 4; k++) {
-				out[k] = stored_color[k] * (1.0f / 255.0f);
-			}
-		}
-
-		/** One of red (0), green (1), blue (2) and alpha (3), from 0 to 1. */
-		float color(uint32_t channel) const {
-			return stored_color[channel] * (1.0f / 255.0f);
-		}
-
-		/** The same from 0 to 255. */
-		int32_t color_255(uint32_t channel) const {
-			return stored_color[channel];
-		}
-
-		/** A white vertex whose second set of texture coordinates is the first, which is what AddVertex makes. */
-		static vertex3d make(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
-			vertex3d made = {};
-			made.x = x;
-			made.y = y;
-			made.z = z;
-			made.set_normal(nx, ny, nz);
-			made.u = u;
-			made.v = v;
-			made.set_white();
-			return made;
-		}
-	};
-
-	static_assert(sizeof(vertex3d) == 32 && (vertex_alignment % sizeof(vertex3d)) == 0, "A vertex has to stay within a cache line (docs/Vertex-Format.md).");
-
-	// The second set of texture coordinates of a vertex, which only surfaces that have one keep (surface::second), in an array of its own
-	// next to the vertices. A surface without it uses the first set where the second is asked for, which is what AddVertex makes.
-	struct vertex3d_second {
-		float u;
-		float v;
-		float w;
-		float unused; // So that the size divides a cache line.
-	};
-
-	static_assert(sizeof(vertex3d_second) == 16 && (vertex_alignment % sizeof(vertex3d_second)) == 0, "The second set has to stay within a cache line.");
-	using second_array = buffer<vertex3d_second, vertex_alignment>;
-
-	/** A vertex of the buffer of wide lines (wide_shape in scene/render/surface_gpu.cpp, rhi::vertex_layout::scene3d_lines): one of the two
-	 * corners that a point of the lines is drawn with (BB_WIDE_LINES in shaders/vertex_3d.bbs). vertex.w says how it joins: 0 an end that no
-	 * other line shares (next is the other end), 1 and 3 the corners of the first and of the second line at a point that two lines share
-	 * (previous and next are their other ends; they meet in a miter, or a bevel at a sharp corner), 2 an end that more lines share (next
-	 * is the other end; each line goes on by half its width there). */
-	struct vertex3d_wide {
-		vertex3d vertex;
-		float32_vector3_t previous;
-		float32_vector3_t next;
-	};
-
-	static_assert(sizeof(vertex3d_wide) == 56, "Wide line vertices are read with a stride of 56 bytes.");
-
-	// The vertices of a surface, in an array that starts at vertex_alignment.
-	using vertex_array = buffer<vertex3d, vertex_alignment>;
 
 	// A custom blend (SetEntityBlend, SetBrushBlend) is kept in the blend of the entity or brush as one value with bit 30 set, and
 	// 4 bits each for the source and destination factor of the color (bits 0 and 4), the operation (bit 8) and the source and destination
