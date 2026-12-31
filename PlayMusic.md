@@ -24,7 +24,7 @@ PlayMusic:Int32 file:String, flags:Int32=0
 
 ## Description
 
-Loads a music file and plays it right away. The returned channel can be paused, resumed, stopped and changed with the Channel commands. Unlike a sound from [LoadSound](LoadSound) the file is read again each time the command is used, so a short pause is possible for large files. Music plays once and does not loop.
+Loads a music file and plays it right away. The returned channel can be paused, resumed, stopped and changed with the Channel commands. Unlike a sound from [LoadSound](LoadSound) the music is streamed: it is read from its file while it plays, so long tracks start at once. Music plays once and does not loop.
 
 ## Differences
 
