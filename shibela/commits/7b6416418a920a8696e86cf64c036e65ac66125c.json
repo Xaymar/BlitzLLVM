@@ -1,0 +1,990 @@
+{
+ "commit": "7b6416418a920a8696e86cf64c036e65ac66125c",
+ "commits": [
+  "7b6416418a920a8696e86cf64c036e65ac66125c",
+  "9c026376f870ccbe8eca2c72cb55f66030d12149",
+  "818857f63fac8c8bf2b6a2b1a3677eacaf7f402f",
+  "34c824b3ba341c149e40866d3aa441024a38d753",
+  "e23219ba64294c240b0ecd7929cb8033a67e8a7f"
+ ],
+ "subject": "Use the shared vector types in runtime/shaders",
+ "date": "2026-12-26",
+ "label": "2026.12.26.40198",
+ "rev": "e23219ba64294c240b0ecd7929cb8033a67e8a7f",
+ "compiler": "Compiler version:2026.12.26.40198-e23219b Runtime version:2026.12.26.40198-e23219b",
+ "wrapper": [],
+ "runs": 10,
+ "set": "real",
+ "machine": {
+  "cpu": "AMD Ryzen 7 5800H",
+  "threads": 16,
+  "ram": "16 GB DDR4-3200",
+  "os": "Windows 11 Pro 26H2 (10.0.26300)",
+  "gpu": "AMD Radeon RX 6600M (8 GB)",
+  "baseline_gpu": "AMD Radeon Graphics (Vega 8, integrated, drives the display)",
+  "vram": "8 GB",
+  "renderer": "Vulkan, AMD Software: Adrenalin Edition 25.10.45.29 (driver 32.0.21045.29003, native); from 2026.12.7.33887 on with driver 32.0.21045.35002. 2026.12.4.25447 measured again with that driver on the RX 6600M is about 6% faster in the forest and 6 to 11% faster in the space battles, and within 1% in the journeys, so that much of the change between these two versions is not BlitzLLVM; it may be the driver, or something else that changed on the laptop. The tornado from 2026.12.4.25447 on was measured again on 27 and 28 December 2026 with driver 32.0.21045.35002 for every version, and a warm laptop (4 runs). The forest from 2026.12.4.25447 on was measured again the same way on 29 December (7 runs). The RPG and space journeys have one such run besides the 3 older ones",
+  "baseline_gpu_short": "Vega iGPU",
+  "baselines": [
+   {
+    "file": "r00-original-dxwrapper.json",
+    "name": "Baseline: original Blitz3D 1.118 via DxWrapper 1.9.8700.25 (D3D9, AMD Radeon RX 6600M)"
+   },
+   {
+    "file": "r00-original.json",
+    "name": "Original Blitz3D 1.118, native (Windows D3D7 layer, AMD Radeon Vega 8)"
+   }
+  ],
+  "baseline_note": "Windows 10 and 11 run DirectX 1 to 8 through Microsoft's own built-in emulation layer on top of Direct3D 9, not through the GPU driver, and that layer's DirectDraw only sees the adapter that drives the display: on this laptop the Vega iGPU, so the original can not use the RX 6600M on its own. The native row is the original as it runs on this laptop today, through Windows' D3D7 layer on the Vega. The first baseline row runs the same program through DxWrapper 1.9.8700.25 (Dd7to9: its own Direct3D 7 to 9 layer, ddraw.dll next to the program), which can use the RX 6600M, the GPU of the BlitzLLVM rows. Both rows end on Direct3D 9, so they differ in the layer, not the API: on the Vega alone, DxWrapper drew the first 30 frames of the forest 18 times faster than Windows' layer (172 ms against 3123 ms per frame, the same picture). The DxWrapper row therefore flatters the original's engine, and the native row shows what it really does on this laptop. In the forest that cost grows with the triangle count (about 220 ns of single-thread CPU work per triangle in Windows' layer against about 10 ns in DxWrapper's; removing the bloom's back-buffer copies changed it by 0.1%), so the native row is slowest where most geometry is in view. The DxWrapper row on the RX 6600M was measured on 29 December 2026 with 10 runs and a warm laptop (all CPU threads busy until each run started). Versions before 1.0 (2026.11.5.23019) are left out, because they have random rendering errors and their numbers can not be compared.",
+  "title": "BlitzLLVM on the AMD Ryzen 7 5800H with the AMD Radeon RX 6600M",
+  "parts": [
+   {
+    "dir": "vega",
+    "title": "BlitzLLVM on the AMD Ryzen 7 5800H with the AMD Radeon Vega 8 (integrated)"
+   }
+  ]
+ },
+ "benchmarks": {
+  "spacebattle": {
+   "ms_avg": {
+    "value": 3.096389,
+    "stdev": 0.030655624261934276,
+    "runs": [
+     3.06478,
+     3.07007,
+     3.07223,
+     3.10552,
+     3.07803,
+     3.15354,
+     3.09387,
+     3.09633,
+     3.14488,
+     3.08464
+    ],
+    "min": 3.06478,
+    "max": 3.15354,
+    "n": 10
+   },
+   "ms_p95": {
+    "value": 4.1402,
+    "stdev": 0.07999694438608963,
+    "runs": [
+     4.095,
+     4.066,
+     4.076,
+     4.114,
+     4.108,
+     4.148,
+     4.129,
+     4.167,
+     4.348,
+     4.151
+    ],
+    "min": 4.066,
+    "max": 4.348,
+    "n": 10
+   },
+   "ai_ms": {
+    "value": 0.5108571,
+    "stdev": 0.004212410090039495,
+    "runs": [
+     0.509351,
+     0.507152,
+     0.508957,
+     0.515416,
+     0.50841,
+     0.519825,
+     0.508431,
+     0.511273,
+     0.513408,
+     0.506348
+    ],
+    "min": 0.506348,
+    "max": 0.519825,
+    "n": 10
+   },
+   "pick_ms": {
+    "value": 0.3353347,
+    "stdev": 0.009374249386839818,
+    "runs": [
+     0.329312,
+     0.327816,
+     0.327549,
+     0.338285,
+     0.323753,
+     0.345462,
+     0.347005,
+     0.332256,
+     0.350526,
+     0.331383
+    ],
+    "min": 0.323753,
+    "max": 0.350526,
+    "n": 10
+   },
+   "effects_ms": {
+    "value": 0.07765446000000001,
+    "stdev": 0.00046520946345586,
+    "runs": [
+     0.0773357,
+     0.077563,
+     0.0778443,
+     0.0783137,
+     0.0770893,
+     0.0784227,
+     0.0772013,
+     0.077797,
+     0.0777863,
+     0.0771913
+    ],
+    "min": 0.0770893,
+    "max": 0.0784227,
+    "n": 10
+   },
+   "collide_ms": {
+    "value": 1.641689,
+    "stdev": 0.010801063167834688,
+    "runs": [
+     1.62368,
+     1.63594,
+     1.63271,
+     1.64092,
+     1.64907,
+     1.65638,
+     1.63607,
+     1.64788,
+     1.65742,
+     1.63682
+    ],
+    "min": 1.62368,
+    "max": 1.65742,
+    "n": 10
+   },
+   "physics_ms": {
+    "value": 2.986666e-05,
+    "stdev": 2.3633018334525113e-06,
+    "runs": [
+     2.83333e-05,
+     3.03333e-05,
+     2.86667e-05,
+     2.7e-05,
+     2.83333e-05,
+     3.4e-05,
+     3.2e-05,
+     3.3e-05,
+     2.9e-05,
+     2.8e-05
+    ],
+    "min": 2.7e-05,
+    "max": 3.4e-05,
+    "n": 10
+   },
+   "render_ms": {
+    "value": 0.5308893,
+    "stdev": 0.010859283381819754,
+    "runs": [
+     0.525134,
+     0.521632,
+     0.525191,
+     0.53264,
+     0.519727,
+     0.553476,
+     0.525219,
+     0.527149,
+     0.545784,
+     0.532941
+    ],
+    "min": 0.519727,
+    "max": 0.553476,
+    "n": 10
+   },
+   "kills": {
+    "value": 511.0,
+    "stdev": 0.0,
+    "runs": [
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0
+    ],
+    "min": 511.0,
+    "max": 511.0,
+    "n": 10
+   },
+   "shots": {
+    "value": 12301.0,
+    "stdev": 0.0,
+    "runs": [
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0
+    ],
+    "min": 12301.0,
+    "max": 12301.0,
+    "n": 10
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "1",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "spacebattle_physics": {
+   "ms_avg": {
+    "value": 3.592105,
+    "stdev": 0.06096372386737683,
+    "runs": [
+     3.56017,
+     3.70138,
+     3.52266,
+     3.69237,
+     3.54472,
+     3.56379,
+     3.60879,
+     3.57533,
+     3.5487,
+     3.60314
+    ],
+    "min": 3.52266,
+    "max": 3.70138,
+    "n": 10
+   },
+   "ms_p95": {
+    "value": 4.6447,
+    "stdev": 0.08580734234318182,
+    "runs": [
+     4.616,
+     4.762,
+     4.567,
+     4.812,
+     4.621,
+     4.568,
+     4.688,
+     4.566,
+     4.59,
+     4.657
+    ],
+    "min": 4.566,
+    "max": 4.812,
+    "n": 10
+   },
+   "ai_ms": {
+    "value": 0.5587499,
+    "stdev": 0.005159446943875527,
+    "runs": [
+     0.5665,
+     0.56229,
+     0.552173,
+     0.559961,
+     0.554683,
+     0.56123,
+     0.564982,
+     0.55791,
+     0.551366,
+     0.556404
+    ],
+    "min": 0.551366,
+    "max": 0.5665,
+    "n": 10
+   },
+   "pick_ms": {
+    "value": 0.3814124,
+    "stdev": 0.022331243977888923,
+    "runs": [
+     0.368964,
+     0.438856,
+     0.363681,
+     0.399069,
+     0.370974,
+     0.378729,
+     0.375016,
+     0.370307,
+     0.370752,
+     0.377776
+    ],
+    "min": 0.363681,
+    "max": 0.438856,
+    "n": 10
+   },
+   "effects_ms": {
+    "value": 0.07541955,
+    "stdev": 0.0006562054069505327,
+    "runs": [
+     0.0749373,
+     0.074663,
+     0.074795,
+     0.0760123,
+     0.076298,
+     0.075301,
+     0.0750573,
+     0.075908,
+     0.0748703,
+     0.0763533
+    ],
+    "min": 0.074663,
+    "max": 0.0763533,
+    "n": 10
+   },
+   "collide_ms": {
+    "value": 1.656522,
+    "stdev": 0.016445213960974273,
+    "runs": [
+     1.64671,
+     1.6712,
+     1.63343,
+     1.68415,
+     1.64154,
+     1.63998,
+     1.66222,
+     1.6636,
+     1.65116,
+     1.67123
+    ],
+    "min": 1.63343,
+    "max": 1.68415,
+    "n": 10
+   },
+   "physics_ms": {
+    "value": 0.2637966,
+    "stdev": 0.011999923464570747,
+    "runs": [
+     0.253968,
+     0.287341,
+     0.254244,
+     0.281071,
+     0.257071,
+     0.256912,
+     0.267094,
+     0.258853,
+     0.253346,
+     0.268066
+    ],
+    "min": 0.253346,
+    "max": 0.287341,
+    "n": 10
+   },
+   "render_ms": {
+    "value": 0.656305,
+    "stdev": 0.01482080370440296,
+    "runs": [
+     0.649207,
+     0.667115,
+     0.644427,
+     0.692222,
+     0.644267,
+     0.651689,
+     0.664532,
+     0.648841,
+     0.647325,
+     0.653425
+    ],
+    "min": 0.644267,
+    "max": 0.692222,
+    "n": 10
+   },
+   "kills": {
+    "value": 511.0,
+    "stdev": 0.0,
+    "runs": [
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0,
+     511.0
+    ],
+    "min": 511.0,
+    "max": 511.0,
+    "n": 10
+   },
+   "shots": {
+    "value": 12301.0,
+    "stdev": 0.0,
+    "runs": [
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0,
+     12301.0
+    ],
+    "min": 12301.0,
+    "max": 12301.0,
+    "n": 10
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "1",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "forest_full": {
+   "ms_avg": {
+    "value": 22.82423,
+    "stdev": 0.1280729483970413,
+    "runs": [
+     22.7282,
+     22.9698,
+     22.8357,
+     22.7058,
+     22.7445,
+     23.0833,
+     22.6784,
+     22.8881,
+     22.7628,
+     22.8457
+    ],
+    "min": 22.6784,
+    "max": 23.0833,
+    "n": 10
+   },
+   "ms_p95": {
+    "value": 25.6452,
+    "stdev": 0.14267585640184557,
+    "runs": [
+     25.6,
+     25.832,
+     25.621,
+     25.568,
+     25.617,
+     25.89,
+     25.404,
+     25.672,
+     25.526,
+     25.722
+    ],
+    "min": 25.404,
+    "max": 25.89,
+    "n": 10
+   },
+   "update_ms": {
+    "value": 15.402809999999999,
+    "stdev": 0.10542120227396809,
+    "runs": [
+     15.3143,
+     15.5354,
+     15.4315,
+     15.2711,
+     15.306,
+     15.5684,
+     15.3112,
+     15.4176,
+     15.37,
+     15.5026
+    ],
+    "min": 15.2711,
+    "max": 15.5684,
+    "n": 10
+   },
+   "tris": {
+    "value": 10026088.0,
+    "stdev": 0.0,
+    "runs": [
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0,
+     10026088.0
+    ],
+    "min": 10026088.0,
+    "max": 10026088.0,
+    "n": 10
+   },
+   "draws": {
+    "value": 254.0,
+    "stdev": 0.0,
+    "runs": [
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0,
+     254.0
+    ],
+    "min": 254.0,
+    "max": 254.0,
+    "n": 10
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_W": "640",
+    "BENCH_H": "360",
+    "BENCH_GPU": "1",
+    "BENCH_DEPTH": "0"
+   }
+  },
+  "tornado": {
+   "score_ms": {
+    "value": 18.094730000000002,
+    "stdev": 0.13759817545625072,
+    "runs": [
+     18.036,
+     17.9805,
+     17.9123,
+     17.9169,
+     18.2097,
+     18.1909,
+     18.3453,
+     18.1047,
+     18.0959,
+     18.1551
+    ],
+    "min": 17.9123,
+    "max": 18.3453,
+    "n": 10
+   },
+   "load_ms": {
+    "value": 521.5564,
+    "stdev": 15.75237780428366,
+    "runs": [
+     509.855,
+     514.132,
+     513.919,
+     553.261,
+     540.55,
+     506.454,
+     512.746,
+     511.325,
+     535.448,
+     517.874
+    ],
+    "min": 506.454,
+    "max": 553.261,
+    "n": 10
+   },
+   "approach_ms_avg": {
+    "value": 12.5732,
+    "stdev": 0.11506913863702398,
+    "runs": [
+     12.4891,
+     12.4788,
+     12.4359,
+     12.4335,
+     12.7264,
+     12.7022,
+     12.7002,
+     12.5829,
+     12.529,
+     12.654
+    ],
+    "min": 12.4335,
+    "max": 12.7264,
+    "n": 10
+   },
+   "approach_ms_low1": {
+    "value": 18.79855,
+    "stdev": 0.2292286497994717,
+    "runs": [
+     18.8603,
+     18.5332,
+     18.6204,
+     18.4191,
+     18.9962,
+     18.882,
+     19.1528,
+     18.6868,
+     18.8441,
+     18.9906
+    ],
+    "min": 18.4191,
+    "max": 19.1528,
+    "n": 10
+   },
+   "impact_ms_avg": {
+    "value": 20.89409,
+    "stdev": 0.15613099521448826,
+    "runs": [
+     20.8392,
+     20.744,
+     20.8001,
+     20.6634,
+     20.9488,
+     21.065,
+     21.1684,
+     20.8638,
+     20.8201,
+     21.0281
+    ],
+    "min": 20.6634,
+    "max": 21.1684,
+    "n": 10
+   },
+   "impact_ms_low1": {
+    "value": 30.73983,
+    "stdev": 0.24110327455262795,
+    "runs": [
+     30.7823,
+     30.4964,
+     30.6196,
+     30.7505,
+     30.6779,
+     30.8775,
+     31.2107,
+     30.3829,
+     30.6154,
+     30.9851
+    ],
+    "min": 30.3829,
+    "max": 31.2107,
+    "n": 10
+   },
+   "peak_ms_avg": {
+    "value": 23.47081,
+    "stdev": 0.1426554391999594,
+    "runs": [
+     23.4061,
+     23.4111,
+     23.2816,
+     23.303,
+     23.516,
+     23.5713,
+     23.7817,
+     23.4512,
+     23.5183,
+     23.4678
+    ],
+    "min": 23.2816,
+    "max": 23.7817,
+    "n": 10
+   },
+   "peak_ms_low1": {
+    "value": 32.84708,
+    "stdev": 0.20834016948784026,
+    "runs": [
+     32.6391,
+     32.5989,
+     32.6436,
+     32.7695,
+     32.7141,
+     32.8803,
+     32.8866,
+     33.0806,
+     33.1764,
+     33.0817
+    ],
+    "min": 32.5989,
+    "max": 33.1764,
+    "n": 10
+   },
+   "aftermath_ms_avg": {
+    "value": 17.38689,
+    "stdev": 0.17634986343440465,
+    "runs": [
+     17.3709,
+     17.2473,
+     17.0945,
+     17.2127,
+     17.5381,
+     17.3619,
+     17.7157,
+     17.451,
+     17.479,
+     17.3978
+    ],
+    "min": 17.0945,
+    "max": 17.7157,
+    "n": 10
+   },
+   "aftermath_ms_low1": {
+    "value": 30.14849,
+    "stdev": 0.42428953020837645,
+    "runs": [
+     29.3726,
+     30.2937,
+     29.4378,
+     30.1589,
+     30.2791,
+     30.1837,
+     30.499,
+     30.392,
+     30.6874,
+     30.1807
+    ],
+    "min": 29.3726,
+    "max": 30.6874,
+    "n": 10
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_GPU": "1",
+    "BENCH_DEPTH": "0",
+    "segments": "approach,impact,peak,aftermath"
+   }
+  },
+  "rpg": {
+   "score_ms": {
+    "value": 25.79063,
+    "stdev": 0.08650554317498954,
+    "runs": [
+     25.7429,
+     25.8867,
+     25.8918,
+     25.8369,
+     25.8464,
+     25.7978,
+     25.8456,
+     25.6977,
+     25.7265,
+     25.634
+    ],
+    "min": 25.634,
+    "max": 25.8918,
+    "n": 10
+   },
+   "load_ms": {
+    "value": 4071.7599999999998,
+    "stdev": 44.79029880081921,
+    "runs": [
+     4042.27,
+     4096.16,
+     4136.51,
+     4067.87,
+     4034.84,
+     4132.61,
+     4058.01,
+     4002.66,
+     4039.07,
+     4107.6
+    ],
+    "min": 4002.66,
+    "max": 4136.51,
+    "n": 10
+   },
+   "hut_ms_avg": {
+    "value": 27.69123,
+    "stdev": 0.15118711034123705,
+    "runs": [
+     27.8083,
+     27.7553,
+     27.8241,
+     27.8823,
+     27.7375,
+     27.7021,
+     27.6098,
+     27.5307,
+     27.3765,
+     27.6857
+    ],
+    "min": 27.3765,
+    "max": 27.8823,
+    "n": 10
+   },
+   "hut_ms_low1": {
+    "value": 99.70011,
+    "stdev": 0.12765186554758054,
+    "runs": [
+     99.6672,
+     99.8689,
+     99.4924,
+     99.6895,
+     99.8519,
+     99.5868,
+     99.6491,
+     99.8319,
+     99.5887,
+     99.7747
+    ],
+    "min": 99.4924,
+    "max": 99.8689,
+    "n": 10
+   },
+   "forest_ms_avg": {
+    "value": 29.085789999999996,
+    "stdev": 0.3856506722410844,
+    "runs": [
+     28.9423,
+     29.501,
+     29.6105,
+     29.0041,
+     29.4096,
+     28.8413,
+     29.3964,
+     28.8328,
+     28.9564,
+     28.3635
+    ],
+    "min": 28.3635,
+    "max": 29.6105,
+    "n": 10
+   },
+   "forest_ms_low1": {
+    "value": 36.2111,
+    "stdev": 0.39482218501216304,
+    "runs": [
+     36.088,
+     36.507,
+     36.8714,
+     36.0411,
+     36.6321,
+     35.9933,
+     36.3691,
+     36.0014,
+     36.1278,
+     35.4798
+    ],
+    "min": 35.4798,
+    "max": 36.8714,
+    "n": 10
+   },
+   "city_ms_avg": {
+    "value": 26.84525,
+    "stdev": 0.05013566594750662,
+    "runs": [
+     26.7734,
+     26.8204,
+     26.8501,
+     26.9136,
+     26.8559,
+     26.879,
+     26.9015,
+     26.8336,
+     26.8647,
+     26.7603
+    ],
+    "min": 26.7603,
+    "max": 26.9136,
+    "n": 10
+   },
+   "city_ms_low1": {
+    "value": 61.03547,
+    "stdev": 0.09309329907857725,
+    "runs": [
+     61.1202,
+     61.1572,
+     61.0722,
+     60.9557,
+     61.1055,
+     60.9873,
+     61.0372,
+     60.8604,
+     60.9576,
+     61.1014
+    ],
+    "min": 60.8604,
+    "max": 61.1572,
+    "n": 10
+   },
+   "sewer_ms_avg": {
+    "value": 28.317239999999998,
+    "stdev": 0.07345400979902728,
+    "runs": [
+     28.233,
+     28.3424,
+     28.2965,
+     28.3319,
+     28.2811,
+     28.5043,
+     28.2944,
+     28.3234,
+     28.3044,
+     28.261
+    ],
+    "min": 28.233,
+    "max": 28.5043,
+    "n": 10
+   },
+   "sewer_ms_low1": {
+    "value": 58.18423,
+    "stdev": 0.18523135113809444,
+    "runs": [
+     58.5286,
+     58.2708,
+     57.9401,
+     58.1635,
+     58.2774,
+     58.1361,
+     58.1688,
+     58.0307,
+     58.3717,
+     57.9546
+    ],
+    "min": 57.9401,
+    "max": 58.5286,
+    "n": 10
+   },
+   "dungeon_ms_avg": {
+    "value": 18.637980000000002,
+    "stdev": 0.04390241198132209,
+    "runs": [
+     18.5831,
+     18.6764,
+     18.5894,
+     18.6708,
+     18.6168,
+     18.6666,
+     18.6679,
+     18.5755,
+     18.6959,
+     18.6374
+    ],
+    "min": 18.5755,
+    "max": 18.6959,
+    "n": 10
+   },
+   "dungeon_ms_low1": {
+    "value": 25.950830000000003,
+    "stdev": 0.0757695343349381,
+    "runs": [
+     25.8955,
+     25.9873,
+     25.8458,
+     26.0343,
+     25.9429,
+     26.0141,
+     25.946,
+     25.8476,
+     26.0688,
+     25.926
+    ],
+    "min": 25.8458,
+    "max": 26.0688,
+    "n": 10
+   },
+   "_timer": "microseconds",
+   "_settings": {
+    "BENCH_FRAMES": "3000",
+    "BENCH_GPU": "1",
+    "BENCH_DEPTH": "0",
+    "segments": "hut,forest,city,sewer,dungeon"
+   }
+  }
+ }
+}
