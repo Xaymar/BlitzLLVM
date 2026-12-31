@@ -16,7 +16,8 @@ The conversion does what BlitzLLVM's glTF loader (code_runtime/source/model_gltf
 - the animations follow each other (60 frames a second, the next starts one frame after the end of the one before); with more than
   one, <name>.seq lists the first and last frame of each, one line each, for ExtractAnimSeq.
 What the original cannot have is left out: normal maps, morph targets, the second set of weights. The keys of an animation are taken
-at every whole frame, as .b3d has only whole frames. Surfaces of more than 65535 vertices (the limit of the original) are split.
+at every whole frame, as .b3d has only whole frames. Surfaces of more than 65535 vertices or triangles are split: the
+original cannot have more vertices, and draws nothing of a surface with more triangles.
 
 The skeleton of a skinned mesh hangs below the mesh, which is the top node and has the animation, as .b3d wants it, and its joints are where the inverse bind matrices of the file
 put them; every joint has a key on every frame, so the animation decides where it is, as in BlitzLLVM.
@@ -33,6 +34,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 60
 MAX_VERTS = 65535
+MAX_TRIS = 65535
 
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 TYPES = {5120: ("b", 127.0), 5121: ("B", 255.0), 5122: ("h", 32767.0), 5123: ("H", 65535.0), 5125: ("I", None), 5126: ("f", None)}
@@ -335,21 +337,21 @@ class Converter:
                 "tris": tris, "material": p.get("material")}
 
     def mesh_parts(self, mesh_index):
-        """The primitives of a mesh, cut into parts of at most 65535 vertices each: (primitive, vertex map, triangles) lists."""
-        parts, current, used = [], [], 0
+        """The primitives of a mesh, cut into parts of at most 65535 vertices and triangles each: (primitive, vertex map, triangles) lists."""
+        parts, current, used, used_tris = [], [], 0, 0
         for p in self.j["meshes"][mesh_index]["primitives"]:
             prim = self.primitive(p)
             if prim is None or not len(prim["tris"]):
                 continue
-            # Triangles in order, a new part whenever the vertices would pass the limit.
+            # Triangles in order, a new part whenever the vertices or the triangles would pass the limit.
             remap, tris = {}, []
             for t in prim["tris"]:
                 new = sum(1 for v in t if v not in remap)
-                if used + len(remap) + new > MAX_VERTS:
+                if used + len(remap) + new > MAX_VERTS or used_tris + len(tris) + 1 > MAX_TRIS:
                     if tris:
                         current.append((prim, remap, tris))
                     parts.append(current)
-                    current, used, remap, tris = [], 0, {}, []
+                    current, used, used_tris, remap, tris = [], 0, 0, {}, []
                 for v in t:
                     if v not in remap:
                         remap[v] = len(remap)
@@ -357,6 +359,7 @@ class Converter:
             if tris:
                 current.append((prim, remap, tris))
                 used += len(remap)
+                used_tris += len(tris)
         if current:
             parts.append(current)
         return parts
@@ -456,7 +459,7 @@ class Converter:
         bones = {}
         parts = self.mesh_parts(self.nodes[mesh_node]["mesh"])
         if len(parts) != 1:
-            raise ValueError("a skinned mesh of more than 65535 vertices")
+            raise ValueError("a skinned mesh of more than 65535 vertices or triangles")
         mesh = self.mesh_chunk(parts[0], 0, bones)
         anims = self.animations()
         frames = anims[-1][1] if anims else 0
