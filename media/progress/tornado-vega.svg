@@ -24,7 +24,7 @@
 <path class="e" d="M186.0,48.9 H194.0 M190.0,48.9 V52.6 M186.0,52.6 H194.0" fill="none" stroke-width="1"/>
 <text class="t" x="190.0" y="45.9" font-size="8.5" text-anchor="middle">50.7<tspan class="m" font-size="7.5"> ±0.7</tspan></text>
 <text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(190.0,192) rotate(-90)">2026.12.7.33887</text>
-<path fill="url(#bar_l)" d="M234.0,196 V76.5 Q234.0,73.5 237.0,73.5 H271.0 Q274.0,73.5 274.0,76.5 V196 Z"><title>2026.12.11.25737: 42.7 ms ± 0.6 over 4 runs (no real change in 2026.12.14.27174, 2026.12.19.39799)</title></path>
+<path fill="url(#bar_l)" d="M234.0,196 V76.5 Q234.0,73.5 237.0,73.5 H271.0 Q274.0,73.5 274.0,76.5 V196 Z"><title>2026.12.11.25737: 42.7 ms ± 0.6 over 4 runs (no real change in 2026.12.14.27174, 2026.12.19.39799, 2026.12.26.40198)</title></path>
 <path class="e" d="M250.0,71.7 H258.0 M254.0,71.7 V75.2 M250.0,75.2 H258.0" fill="none" stroke-width="1"/>
 <text class="t" x="254.0" y="68.7" font-size="8.5" text-anchor="middle">42.7<tspan class="m" font-size="7.5"> ±0.6</tspan></text>
 <text class="w" font-size="9" letter-spacing="0.1em" text-anchor="start" dominant-baseline="central" transform="translate(254.0,192) rotate(-90)">2026.12.11.25737</text>
