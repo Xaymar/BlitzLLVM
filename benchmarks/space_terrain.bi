@@ -29,10 +29,17 @@ Global te_clouds, te_heat.JourneyPs, te_trees, te_cards, te_grass, te_scatter, t
 Dim TeH#(TE_GRID + 2, TE_GRID + 2)
 Dim TeTree(4, 1)
 
+; A tree, bush or rock of a finest chunk (kind: which TeTree), with a copy of its model only while the chunk is near enough.
+Type TeTreeAt
+	Field kind, x#, y#, z#, yaw#, scale#
+	Field ent, lod                    ; the copy (0: none) and its level of detail
+	Field nxt.TeTreeAt                ; the next one of the chunk
+End Type
+
 Type TeNode
 	Field x0#, z0#, size#, level
 	Field mesh, built, shown
-	Field nearp, farp, nearon         ; finest chunks: the trees in full and coarse detail (one shown per tree), whether any is in full
+	Field trees.TeTreeAt, nearon      ; finest chunks: the first of its trees, whether any is in full detail
 	Field cardm, carded               ; finest chunks: the trees as cards, whether those are drawn instead of the models
 	Field c0.TeNode, c1.TeNode, c2.TeNode, c3.TeNode
 	Field used
@@ -195,9 +202,10 @@ Function TeNew.TeNode(x0#, z0#, size#, level)
 	Return n
 End Function
 
-; A crossed pair of quads (a clump of grass, a card of a tree) at x, y, z: w wide, h tall, turned by a, coloured r, g, b.
-Function TeCross(surf, x#, y#, z#, w#, h#, a#, r, g, b)
-	For q = 0 To 1
+; A crossed pair of quads (a clump of grass, a card of a tree) at x, y, z: w wide, h tall, turned by a, coloured r, g, b; planes 1: one
+; quad.
+Function TeCross(surf, x#, y#, z#, w#, h#, a#, r, g, b, planes = 2)
+	For q = 0 To planes - 1
 		dx# = Cos(a + q * 90) * w / 2 : dz# = Sin(a + q * 90) * w / 2
 		v = AddVertex(surf, x - dx, y + h, z - dz, 0, 0)
 		AddVertex surf, x + dx, y + h, z + dz, 1, 0
@@ -234,8 +242,8 @@ Function TeBuild(n.TeNode)
 			TeColour h, 1 - ny / l
 			TeCityTint x, z
 			; Forests darker; brighter overall, as the detail textures multiply it down.
-			f# = 1 - TeForest(x, z) * 0.35
-			VertexColor s, v, JourneyClamp(TeR * 1.45 * f), JourneyClamp(TeG * 1.45 * f), JourneyClamp(TeB * 1.45 * f)
+			fo# = 1 - TeForest(x, z) * 0.35
+			VertexColor s, v, JourneyClamp(TeR * 1.45 * fo), JourneyClamp(TeG * 1.45 * fo), JourneyClamp(TeB * 1.45 * fo)
 		Next
 	Next
 	For j = 0 To TE_GRID - 1
@@ -270,11 +278,9 @@ Function TeBuild(n.TeNode)
 	saved = BenchState
 	BenchSeedRnd Int(n\x0 * 3.1 + n\z0 * 7.7) Xor (4242 + n\level)
 	If n\level = TE_LEVELS Then
-		; Trees in the forests, bushes and rocks in the meadows (modelled, from their own seed), on the finest chunks only. Every tree is
-		; there three ways: coarse (shown), full (only near the camera) and as a card in one mesh for the whole chunk, drawn instead of
-		; the models while the chunk is farther out (TeTreeLod): even coarse, thousands of modelled trees drew hundreds of millions of
-		; triangles a frame.
-		n\nearp = CreatePivot(n\mesh) : n\farp = CreatePivot(n\mesh) : n\nearon = False
+		; Trees in the forests, bushes and rocks in the meadows (modelled, from their own seed), on the finest chunks only. A tree is
+		; a card in one mesh for the whole chunk, until the chunk is near enough for a copy of its model, coarse or full (TeTreeLod):
+		; even coarse, thousands of modelled trees drew hundreds of millions of triangles a frame.
 		n\cardm = CreateMesh(n\mesh)
 		cs = CreateSurface(n\cardm)
 		For t = 1 To te_scatter
@@ -293,15 +299,9 @@ Function TeBuild(n.TeNode)
 				If k >= 3 And SpHidden("bushes") Then k = -1
 				If k >= 0 Then
 					yaw# = BenchRnd(0, 360) : sc# = BenchRnd(0.8, 1.25)
-					e = CopyEntity(TeTree(k, 1), n\farp)
-					f = CopyEntity(TeTree(k, 0), n\nearp)
-					For q = 0 To 1
-						If q = 0 Then g = e Else g = f
-						PositionEntity g, x, h - 0.5, z, True
-						TurnEntity g, 0, yaw, 0
-						ScaleEntity g, sc, sc, sc
-					Next
-					ShowEntity e
+					tr.TeTreeAt = New TeTreeAt
+					tr\kind = k : tr\x = x : tr\y = h - 0.5 : tr\z = z : tr\yaw = yaw : tr\scale = sc
+					tr\nxt = n\trees : n\trees = tr
 					If k < 3 Then TeCross cs, x, h - 1, z, 13 * sc, 22 * sc, yaw, 70, 115, 60
 					te_trees = te_trees + 1
 				EndIf
@@ -309,7 +309,7 @@ Function TeBuild(n.TeNode)
 		Next
 		EntityTexture n\cardm, te_cardtex
 		EntityFX n\cardm, 2 + 16
-		HideEntity n\cardm
+		n\carded = True
 	EndIf
 	If n\level = TE_LEVELS Then
 		; Grass, flowering where there is no forest.
@@ -347,10 +347,13 @@ Function TeBuild(n.TeNode)
 			x# = n\x0 + BenchRnd(0, n\size) : z# = n\z0 + BenchRnd(0, n\size)
 			If BenchRnd(0, 1) < TeForest(x, z) Then
 				h# = TeHeight(x, z)
-				If h > 8 And h < 1400 Then
+				dx# = x - TE_CITYX : dz# = z - TE_CITYZ
+				If h > 8 And h < 1400 And dx * dx + dz * dz > TE_CITYR * TE_CITYR * 1.4 Then
 					ht# = BenchRnd(16, 26)
 					If SpHidden("far-forest") = False Then
-						TeCross fs, x, h - 1, z, ht * 0.6, ht, BenchRnd(0, 180), 70, 115, 60
+						; Nobody can tell a cross from a single, wider quad on the two coarsest levels, and it has half the vertices.
+						If n\level < TE_LEVELS - 2 Then planes = 1 : wide# = 0.85 Else planes = 2 : wide# = 0.6
+						TeCross fs, x, h - 1, z, ht * wide, ht, BenchRnd(0, 180), 70, 115, 60, planes
 						te_cards = te_cards + 1
 					EndIf
 				EndIf
@@ -376,6 +379,10 @@ End Function
 
 Function TeFree(n.TeNode)
 	TeFreeBelow n
+	While n\trees <> Null
+		tr.TeTreeAt = n\trees : n\trees = tr\nxt
+		Delete tr
+	Wend
 	If n\built Then
 		te_tris = te_tris - CountTriangles(GetSurface(n\mesh, 1))
 		FreeEntity n\mesh
@@ -452,7 +459,7 @@ Const TE_CLOUDLAYERS = 8, TE_CLOUDBASE = 2
 Dim TeCloudLayer(TE_CLOUDLAYERS - 1)
 
 Function TeCloudCreate()
-	size = Int(512 * Sqr(JourneyDetail * TE_GPU))
+	size = JourneyPow2(Int(512 * Sqr(JourneyDetail * TE_GPU)))
 	If size < 128 Then size = 128
 	For k = 0 To TE_CLOUDLAYERS - 1
 		tex = CreateTexture(size, size, 1 + 2 + 16 + 32)
@@ -462,8 +469,8 @@ Function TeCloudCreate()
 		For y = 0 To size - 1
 			For x = 0 To size - 1
 				n# = JourneyFractal(x * 8.0 / size + 40, y * 8.0 / size + 70, 5)
-				m# = JourneyNoise(x * 40.0 / size + k * 5.3, y * 40.0 / size + k * 2.9)
-				t# = 0.5 + off * 0.03 + off * m * 0.05
+				mn# = JourneyNoise(x * 40.0 / size + k * 5.3, y * 40.0 / size + k * 2.9)
+				t# = 0.5 + off * 0.03 + off * mn * 0.05
 				a = JourneyClamp((n - t) * 1400)
 				WritePixelFast x, y, (a Shl 24) Or $FFFFFF, buffer
 			Next
@@ -523,12 +530,15 @@ Function TerrainUpdate(on)
 		Return
 	EndIf
 	If te_root = Null Then te_root = TeNew(-TE_HALF, -TE_HALF, TE_HALF * 2, 0)
-	cx# = EntityX(sp_cam, True) : cy# = EntityY(sp_cam, True) : cz# = EntityZ(sp_cam, True)
+	; The camera in the scene's coordinates (the scene may be moved to another sector, JourneyOrigin).
+	cx# = EntityX(sp_cam, True) + JourneyOrX : cy# = EntityY(sp_cam, True) + JourneyOrY : cz# = EntityZ(sp_cam, True) + JourneyOrZ
 	te_budget = 8 * JourneyScale * TE_CPU + 2
 	te_shown = 0
 	TeWalk te_root, cx, cy, cz
 	TeTreeLod cx, cy, cz
-	If SpHidden("sea") Then HideEntity te_water Else ShowEntity te_water
+	; The sea is one plane out to the local camera's far plane, where it ends in a straight edge. While the orbit layer still draws
+	; the planet (sp_sky), that edge would cut across the planet's ground, so the sea shows once the orbit layer is off.
+	If SpHidden("sea") Or sp_sky Then HideEntity te_water Else ShowEntity te_water
 	PositionEntity te_water, cx, -2.5, cz
 	If cy < 6000 And SpHidden("sea") = False Then
 		ShowEntity te_wave
@@ -542,13 +552,29 @@ Function TerrainUpdate(on)
 	te_clouds = TE_CLOUDLAYERS
 End Function
 
+; Tree tr of chunk n gets a copy of its model at level lod (0 full, 1 coarse), or none (-1): only the one that is drawn exists.
+Function TeTreeSet(n.TeNode, tr.TeTreeAt, lod)
+	If tr\ent <> 0 Then
+		If tr\lod = lod Then Return
+		FreeEntity tr\ent
+		tr\ent = 0
+	EndIf
+	If lod < 0 Then Return
+	tr\ent = CopyEntity(TeTree(tr\kind, lod), n\mesh)
+	tr\lod = lod
+	PositionEntity tr\ent, tr\x, tr\y, tr\z
+	RotateEntity tr\ent, 0, tr\yaw, 0
+	ScaleEntity tr\ent, tr\scale, tr\scale, tr\scale
+	ShowEntity tr\ent
+End Function
+
 ; The trees of the shown finest chunks: as cards beyond te_cardd of the camera, modelled nearer, in full detail within te_near (a
 ; full model has up to a hundred thousand triangles, a coarse one up to twelve thousand; thousands of them drew hundreds of millions of
 ; triangles a frame).
 Function TeTreeLod(cx#, cy#, cz#)
 	te_fulltrees = 0 : te_modelchunks = 0
 	For n.TeNode = Each TeNode
-		If n\nearp <> 0 And n\shown Then
+		If n\cardm <> 0 And n\shown Then
 			half# = n\size / 2
 			dx# = Abs(cx - (n\x0 + half)) - half : dz# = Abs(cz - (n\z0 + half)) - half
 			If dx < 0 Then dx = 0
@@ -558,29 +584,23 @@ Function TeTreeLod(cx#, cy#, cz#)
 			d2# = dx * dx + dz * dz + dy * dy
 			; Cards while far, the models while near.
 			carded = d2 > te_cardd * te_cardd
-			If carded <> n\carded Then
-				If carded Then ShowEntity n\cardm : HideEntity n\farp : HideEntity n\nearp Else HideEntity n\cardm : ShowEntity n\farp : ShowEntity n\nearp
-				n\carded = carded
+			near = carded = False And d2 < te_near * te_near
+			If near Or n\nearon Or carded <> n\carded Then
+				If carded Then ShowEntity n\cardm Else HideEntity n\cardm
+				tr.TeTreeAt = n\trees
+				While tr <> Null
+					lod = 1
+					If carded Then lod = -1
+					If near Then
+						ex# = tr\x - cx : ey# = tr\y - cy : ez# = tr\z - cz
+						If ex * ex + ey * ey + ez * ez < te_near * te_near Then lod = 0 : te_fulltrees = te_fulltrees + 1
+					EndIf
+					TeTreeSet n, tr, lod
+					tr = tr\nxt
+				Wend
+				n\carded = carded : n\nearon = near
 			EndIf
 			If carded = False Then te_modelchunks = te_modelchunks + 1
-			near = carded = False And d2 < te_near * te_near
-			If near Then
-				For i = 1 To CountChildren(n\farp)
-					f = GetChild(n\farp, i) : e = GetChild(n\nearp, i)
-					ex# = EntityX(f, True) - cx : ey# = EntityY(f, True) - cy : ez# = EntityZ(f, True) - cz
-					If ex * ex + ey * ey + ez * ez < te_near * te_near Then
-						ShowEntity e : HideEntity f : te_fulltrees = te_fulltrees + 1
-					Else
-						HideEntity e : ShowEntity f
-					EndIf
-				Next
-				n\nearon = True
-			ElseIf n\nearon Then
-				For i = 1 To CountChildren(n\farp)
-					HideEntity GetChild(n\nearp, i) : ShowEntity GetChild(n\farp, i)
-				Next
-				n\nearon = False
-			EndIf
 		EndIf
 	Next
 End Function
@@ -602,5 +622,6 @@ End Function
 
 Function TerrainFree()
 	Delete Each TeNode
+	Delete Each TeTreeAt
 	te_root = Null
 End Function

@@ -5,9 +5,11 @@
 
 Const UI_ATLAS = 512
 Const UI_CELL = 32               ; letters: 16 per row from character 32 on, rows 0 to 5
+Const UI_AREAY# = 300000.0, UI_AREAZ# = 0.0, UI_DIST# = 1000.0
 Const UI_ICON = 64               ; icons: 8 per row from y 256 on, 32 of them
 
 Global UiMesh, UiSurf, UiAtlas, UiCamera
+Dim UiCellPixel(UI_CELL * UI_CELL - 1)
 Global UiW, UiH, UiFontH
 Global UiFontScale# = 1
 Global UiQuads, UiGlyphs, UiQuadsFrame, UiGlyphsFrame
@@ -69,23 +71,34 @@ End Function
 ; Makes the atlas: the letters of the current font, the icons and a white block, then the alpha: letters get their brightness as alpha
 ; (white letters, tinted by the vertex colours), icons are solid where something was drawn.
 Function UiMakeAtlas()
-	; In BlitzLLVM 2.1 ReadPixel does not see what is drawn on a texture after the first Text of the program on a texture, nor after a Cls
-	; of it: a Text on a scratch texture first, and no Cls (a new texture is black).
-	scratch = CreateTexture(32, 32)
-	SetBuffer TextureBuffer(scratch)
-	Text 0, 0, "x"
-	SetBuffer BackBuffer()
-	FreeTexture scratch
 	UiAtlas = CreateTexture(UI_ATLAS, UI_ATLAS, 1 + 2)
 	buffer = TextureBuffer(UiAtlas)
-	SetBuffer buffer
-	Color 255, 255, 255
 	UiFontH = FontHeight()
+	; The letters are drawn on the back buffer, one at a time, and copied into the atlas, as Blitz3D programs do it: the original
+	; Blitz3D's Text onto a texture drew no letters on Windows 11 (the shapes it drew).
+	SetBuffer BackBuffer()
 	For c = 32 To 127
 		i = c - 32
-		Text (i Mod 16) * UI_CELL + 2, (i / 16) * UI_CELL + 2, Chr$(c)
+		Color 0, 0, 0 : Rect 0, 0, UI_CELL, UI_CELL, True
+		Color 255, 255, 255 : Text 2, 2, Chr$(c)
 		UiGlyphW(c) = StringWidth(Chr$(c))
+		LockBuffer BackBuffer()
+		For y = 0 To UI_CELL - 1
+			For x = 0 To UI_CELL - 1
+				UiCellPixel(y * UI_CELL + x) = ReadPixelFast(x, y) And $FFFFFF
+			Next
+		Next
+		UnlockBuffer BackBuffer()
+		ox = (i Mod 16) * UI_CELL : oy = (i / 16) * UI_CELL
+		LockBuffer buffer
+		For y = 0 To UI_CELL - 1
+			For x = 0 To UI_CELL - 1
+				WritePixelFast ox + x, oy + y, $FF000000 Or UiCellPixel(y * UI_CELL + x), buffer
+			Next
+		Next
+		UnlockBuffer buffer
 	Next
+	SetBuffer buffer
 	For i = 0 To 31
 		UiDrawIcon i
 	Next
@@ -113,19 +126,26 @@ Function UiMakeAtlas()
 	SetBuffer BackBuffer()
 End Function
 
-; Puts the UI in front of cam: one pixel of the window is one unit of the mesh, at distance 1 with the scale 2 / width, which with the
-; standard zoom (1) of the camera fills the window exactly.
+; Makes the UI's own camera, as Blitz3D programs do it: in an area of the world of its own (UI_AREAY, UI_AREAZ) that no other camera
+; reaches, drawn after the world's cameras (lowest EntityOrder) and clearing only the depth, so the HUD goes over the frame; its range
+; reaches only the UI mesh. The mesh is in front of it, at distance UI_DIST with the scale 2 * UI_DIST / width: one pixel of the window
+; is one unit of the mesh, and the standard zoom (1) fills the window exactly. A pixel is 2 * UI_DIST / width units big, far above what
+; a float resolves out there. cam is the segment's camera; the UI does not move with it.
 Function UiAttach(cam)
 	UiW = GraphicsWidth() : UiH = GraphicsHeight()
 	; The letters of the default font are small: they are drawn bigger on bigger windows.
 	UiFontScale = UiH / 480.0
 	If UiFontScale < 1 Then UiFontScale = 1
-	UiCamera = cam
+	UiCamera = CreateCamera()
+	PositionEntity UiCamera, 0, UI_AREAY, UI_AREAZ
+	CameraClsMode UiCamera, False, True
+	CameraRange UiCamera, UI_DIST * 0.9, UI_DIST * 1.1
+	EntityOrder UiCamera, -100
 	UiMakeAtlas()
-	UiMesh = CreateMesh(cam)
+	UiMesh = CreateMesh(UiCamera)
 	UiSurf = CreateSurface(UiMesh)
-	PositionEntity UiMesh, 0, 0, 1
-	ScaleEntity UiMesh, 2.0 / UiW, 2.0 / UiW, 1
+	PositionEntity UiMesh, 0, 0, UI_DIST
+	ScaleEntity UiMesh, 2.0 * UI_DIST / UiW, 2.0 * UI_DIST / UiW, 1
 	EntityTexture UiMesh, UiAtlas
 	EntityFX UiMesh, 1 + 2 + 8 + 16 + 32
 	EntityOrder UiMesh, -10

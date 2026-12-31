@@ -22,11 +22,15 @@ Const FO_CPU# = 2.0, FO_GPU# = 2.5
 Const FO_LOD# = 2.5
 Global fo_lod0#, fo_lod1#
 
+; A tree or a plant: the meshes of its levels of detail (0: not drawn at that level), and a copy of the one that is drawn, only while
+; its chunk is shown (ForestTreeLod).
 Type ForestTree
-	Field cx, cz
-	Field lod0, lod1, lod2, lod, small
-	Field x#, z#
+	Field cx, cz, root
+	Field mesh[2], ent, lod, small
+	Field x#, y#, z#, turn#, scale#
 End Type
+; Where the birds sing: the trees come and go, their sounds are heard to the end.
+Dim ForestPerch(7)
 
 Type ForestAnimal
 	Field ent, deer, anim
@@ -89,21 +93,31 @@ End Function
 Function ForestPlant(root, cx, cz, x#, z#, sp, far, s#, small)
 	If sp < 0 Then
 		; A scan: one level, shown when near.
-		ForestPlaced root, cx, cz, x, z, CopyEntity(ForestScan(-sp - 1), root), 0, 0, s
+		ForestPlaced root, cx, cz, x, z, ForestScan(-sp - 1), 0, 0, s
 		Return
 	EndIf
-	ForestPlaced root, cx, cz, x, z, CopyEntity(ForestSpecies(sp, 0), root), CopyEntity(ForestSpecies(sp, 1), root), far, s
+	ForestPlaced root, cx, cz, x, z, ForestSpecies(sp, 0), ForestSpecies(sp, 1), far, s
 End Function
 
 Function ForestPlaced(root, cx, cz, x#, z#, lod0, lod1, far, s#)
 	t.ForestTree = New ForestTree
-	t\cx = cx : t\cz = cz : t\x = x : t\z = z : t\lod = -1 : t\small = (far = 0)
-	y# = ForestGroundY(x, z) - 0.1
-	turn# = BenchRnd(0, 360)
-	t\lod0 = lod0 : t\lod1 = lod1 : t\lod2 = far
-	PositionEntity lod0, x, y, z : ScaleEntity lod0, s, s, s : TurnEntity lod0, 0, turn, 0 : HideEntity lod0
-	If lod1 Then PositionEntity lod1, x, y, z : ScaleEntity lod1, s, s, s : TurnEntity lod1, 0, turn, 0 : HideEntity lod1
-	If far Then PositionEntity far, x, y, z : ScaleEntity far, s, s, s : TurnEntity far, 0, turn, 0 : HideEntity far
+	t\cx = cx : t\cz = cz : t\root = root : t\lod = -1 : t\small = (far = 0)
+	t\x = x : t\y = ForestGroundY(x, z) - 0.1 : t\z = z
+	t\turn = BenchRnd(0, 360) : t\scale = s
+	t\mesh[0] = lod0 : t\mesh[1] = lod1 : t\mesh[2] = far
+End Function
+
+; Tree t is drawn at level lod (-1: not at all): a copy of that mesh takes the place of the one before, which is freed.
+Function ForestTreeLod(t.ForestTree, lod)
+	If t\ent <> 0 Then FreeEntity t\ent : t\ent = 0
+	t\lod = lod
+	If lod < 0 Then Return
+	If t\mesh[lod] = 0 Then Return
+	t\ent = CopyEntity(t\mesh[lod], t\root)
+	PositionEntity t\ent, t\x, t\y, t\z
+	ScaleEntity t\ent, t\scale, t\scale, t\scale
+	TurnEntity t\ent, 0, t\turn, 0
+	ShowEntity t\ent
 End Function
 
 
@@ -121,6 +135,9 @@ Function ForestCreate()
 	leaves = JourneyTexture(TEX_LEAVES, 256)
 	bark = JourneyTexture(TEX_BARK, 64)
 	t2 = ForestTreeTemplate(2, bark, leaves)
+	For i = 0 To 7
+		ForestPerch(i) = CreatePivot(JourneyScene)
+	Next
 	; The species of journey_flora.bi at two levels of detail; the far level of the trees is the crossed picture of t2.
 	fo_floratris = 0
 	For sp = 0 To FLORA_SPECIES - 1
@@ -204,7 +221,7 @@ Function ForestCreate()
 				If Abs(z - ForestPathZ(x)) > 9 And x < FO_LENGTH - 10 Then
 					sp = JourneyRndInt(0, 9)
 					If sp > 3 Then sp = sp Mod 3
-					ForestPlant root, cx, cz, x, z, sp, CopyEntity(t2, root), BenchRnd(0.7, 1.3), False
+					ForestPlant root, cx, cz, x, z, sp, t2, BenchRnd(0.7, 1.3), False
 					fo_trees = fo_trees + 1
 				EndIf
 			Next
@@ -337,16 +354,11 @@ Function ForestUpdate(frame, u#)
 				lod = 2
 			EndIf
 			If lod <> t\lod Then
-				If lod = 0 Then ShowEntity t\lod0 Else HideEntity t\lod0
-				If t\lod1 Then
-					If lod = 1 Then ShowEntity t\lod1 Else HideEntity t\lod1
-				EndIf
-				If t\lod2 Then
-					If lod = 2 Then ShowEntity t\lod2 Else HideEntity t\lod2
-				EndIf
-				t\lod = lod
+				ForestTreeLod t, lod
 				fo_swaps = fo_swaps + 1
 			EndIf
+		ElseIf t\lod >= 0 Then
+			ForestTreeLod t, -1
 		EndIf
 	Next
 
@@ -373,7 +385,12 @@ Function ForestUpdate(frame, u#)
 		For t.ForestTree = Each ForestTree
 			If t\lod = 1 Then
 				n = n + 1
-				If n = 1 + (frame / 30) Mod 7 Then JourneyEmitAir fo_bird, t\lod1 : Exit
+				If n = 1 + (frame / 30) Mod 7 Then
+					perch = ForestPerch((frame / 30) And 7)
+					PositionEntity perch, t\x, t\y, t\z
+					JourneyEmitAir fo_bird, perch
+					Exit
+				EndIf
 			EndIf
 		Next
 	EndIf

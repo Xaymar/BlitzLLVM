@@ -1,14 +1,17 @@
 ; The world of the space journey (space.bb): one world for the whole journey, made once, that streams what is near in and out as the
-; journey goes on. Three layers are drawn on top of each other in one RenderWorld, each by its own camera that turns with the player's:
+; journey goes on. Layers are drawn on top of each other in one RenderWorld, each by its own camera that turns with the player's. As
+; Blitz3D games do it (and the 3D skybox of the Source engine), every far layer is a view of the world at another scale: a scaled-down
+; copy in an area of its own, far enough from the others that no camera reaches into another's area:
 ;
-;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; far behind the rest (SP_GAL_Z), drawn
-;            first, clears the frame
-;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, far below
-;            the rest (SP_SYS_Y), drawn second over the galaxy (clears only the depth)
-;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, far to the side (SP_ORB_X), drawn third, while the ship is near it
-;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last
+;   galaxy   the stars of the galaxy, simulated (space_galaxy.bi), and the sky beyond it; drawn first, clears the frame
+;   system   the sun, the planets, their moons and the asteroid belt on their orbits (space_system.bi); 1 unit is 100 km, drawn
+;            second over the galaxy (clears only the depth)
+;   orbit    Arden up close (space_orbit.bi): 1 unit is 1 km, drawn third, while the ship is near it
+;   local    the ship, the battle, the station, the ground, the city: 1 unit is 1 m, drawn last, around the origin (sectors,
+;            SpSector), reaching no farther than the sky distance SP_SKYDIST; the HUD has its own camera in its own area
 ;
-; A camera only reaches as far as its own layer, so none of them draws what another layer has. The far layers turn with the frame of
+; The far layers' units above are their own; in the world each is scaled down by SP_GALS, SP_SYSS, SP_ORBS (its camera's range
+; with it), so that the areas can be near the origin, where floats are precise. The far layers turn with the frame of
 ; the journey (SpSetFrame): the local layer flies along its own axes, and the frame turns the universe so that where the ship flies
 ; there is where it goes. Over Arden the frame is the planet's own (the local layer is the ground below, its y the height over the
 ; north pole). In the atmosphere the sky turns opaque and the far layers are switched off. A cube map camera renders one face of
@@ -20,9 +23,14 @@ Function SpHidden(part$)
 	Return Instr(SpHideList, "," + part + ",") > 0
 End Function
 
-Const SP_SYS_Y# = -500000.0
-Const SP_GAL_Z# = -500000.0
-Const SP_ORB_X# = 600000.0
+Const SP_DEPTH# = 16384.0             ; the far plane of a camera over its near plane (SpRange)
+Const SP_SKYDIST# = 60000.0          ; how far the local camera reaches at most (m)
+; The far layers' areas and scales: each camera reaches at most (from its area's middle) galaxy 4 km, system 7 km, orbit 45 km
+; (while it is on: up to 300,000 km from Arden), the local camera 110 km (50 km of sectors and the sky distance), the UI's 1.1 km.
+Const SP_GALS# = 0.1, SP_SYSS# = 0.1, SP_ORBS# = 0.1
+Const SP_GALAX# = 0.0, SP_GALAY# = 150000.0, SP_GALAZ# = 0.0
+Const SP_SYSAX# = 150000.0, SP_SYSAY# = 150000.0, SP_SYSAZ# = 0.0
+Const SP_ORBAX# = -150000.0, SP_ORBAY# = 150000.0, SP_ORBAZ# = 0.0
 Const SP_KM# = 100000.0              ; metres per unit of the system layer
 Const SP_ARDENR# = 6400.0            ; the radius of Arden in km (64 units of the system layer)
 
@@ -191,34 +199,38 @@ Function SpaceWorldCreate()
 	SpSeg = 0
 	; The local camera: the one the post-processing and the HUD belong to.
 	sp_cam = CreateCamera()
-	CameraRange sp_cam, 0.5, 30000
+	SpRange sp_cam, 30000
 	CameraClsMode sp_cam, False, True
 	EntityOrder sp_cam, 10
 	JourneyListener sp_cam
 	UiAttach sp_cam
 	sp_gcam = CreateCamera()
-	CameraRange sp_gcam, 1, 30000
+	SpRange sp_gcam, 30000 * SP_GALS
 	CameraClsColor sp_gcam, 0, 0, 0
 	EntityOrder sp_gcam, 30
 	sp_scam = CreateCamera()
-	CameraRange sp_scam, 0.01, 40000
+	SpRange sp_scam, 40000 * SP_SYSS
 	CameraClsMode sp_scam, False, True
 	EntityOrder sp_scam, 20
 	sp_ocam = CreateCamera()
-	CameraRange sp_ocam, 1, 150000
+	SpRange sp_ocam, 150000 * SP_ORBS
 	CameraClsMode sp_ocam, False, True
 	EntityOrder sp_ocam, 15
-	; Each far layer hangs from two pivots: the frame's pitch and yaw, undone (the world turns the other way than the ship's frame).
-	sp_gala = CreatePivot(JourneyScene)
-	PositionEntity sp_gala, 0, 0, SP_GAL_Z
+	; Each far layer hangs from two pivots in its area, scaled down: the frame's pitch and yaw, undone (the world turns the other way
+	; than the ship's frame). They hang from JourneyFree, which the sectors do not move.
+	sp_gala = CreatePivot(JourneyFree)
+	PositionEntity sp_gala, SP_GALAX, SP_GALAY, SP_GALAZ
+	ScaleEntity sp_gala, SP_GALS, SP_GALS, SP_GALS
 	sp_gal = CreatePivot(sp_gala)
-	sp_sysa = CreatePivot(JourneyScene)
-	PositionEntity sp_sysa, 0, SP_SYS_Y, 0
+	sp_sysa = CreatePivot(JourneyFree)
+	PositionEntity sp_sysa, SP_SYSAX, SP_SYSAY, SP_SYSAZ
+	ScaleEntity sp_sysa, SP_SYSS, SP_SYSS, SP_SYSS
 	sp_sys = CreatePivot(sp_sysa)
-	sp_orba = CreatePivot(JourneyScene)
-	PositionEntity sp_orba, SP_ORB_X, 0, 0
+	sp_orba = CreatePivot(JourneyFree)
+	PositionEntity sp_orba, SP_ORBAX, SP_ORBAY, SP_ORBAZ
+	ScaleEntity sp_orba, SP_ORBS, SP_ORBS, SP_ORBS
 	sp_orb = CreatePivot(sp_orba)
-	sp_light = CreateLight(1, JourneyScene)
+	sp_light = CreateLight(1, JourneyFree)
 	AmbientLight 30, 30, 40
 
 	JourneyLoading "Simulating the galaxy...", 0.1
@@ -307,6 +319,12 @@ Function SpLayers(galx#, galy#, galz#)
 	EndIf
 End Function
 
+; Sets how far cam sees, with the near plane as far out as the depth buffer of an older card needs it (SP_DEPTH). What is farther away
+; belongs to a layer of a smaller scale, what is nearer than a layer's near plane to a layer of a bigger one.
+Function SpRange(cam, far#)
+	CameraRange cam, far / SP_DEPTH, far
+End Function
+
 ; The sky: the colour the frame is cleared to and the fog, from space (black, a = 0) to the sky of the planet (a = 1). Past 0.97 the
 ; far layers are hidden by it and switched off; the local camera clears the frame then.
 ; A layer camera on the whole screen (shown) or on one pixel (drawn ahead).
@@ -355,7 +373,7 @@ Function SpDome(a#)
 	If a <= 0.001 Then HideEntity sp_dome : Return
 	ShowEntity sp_dome
 	EntityAlpha sp_dome, a
-	PositionEntity sp_dome, EntityX(sp_cam, True), EntityY(sp_cam, True), EntityZ(sp_cam, True)
+	PositionEntity sp_dome, EntityX(sp_cam, True), EntityY(sp_cam, True), EntityZ(sp_cam, True), True
 	; The colours follow the sun now and then.
 	If Abs(SpFrame - sp_domeframe) < 30 Then Return
 	sp_domeframe = SpFrame
@@ -398,9 +416,13 @@ Function ShipCreate()
 	sp_cubetex = CreateTexture(128, 128, 1 + 128 + 256 + 4096)
 	TextureBlend sp_cubetex, 3
 	SetCubeMode sp_cubetex, 1
-	EntityTexture sp_hull, sp_cubetex, 0, 1
+	; The reflection is added to the light of the hull first and the panels multiply both after it. The other way round, a bright sky
+	; would be added to the finished panels at full strength and wash them out.
+	EntityTexture sp_hull, sp_cubetex, 0, 0
+	EntityTexture sp_hull, panel, 0, 1
 	sp_cubecam = CreateCamera()
-	CameraRange sp_cubecam, 1, 8000
+	; Starts past the hull (12 m long), so that the ship does not reflect its own wings.
+	CameraRange sp_cubecam, 7, 8000
 	CameraViewport sp_cubecam, 0, 0, 128, 128
 	CameraClsColor sp_cubecam, 0, 0, 0
 	EntityOrder sp_cubecam, 40
@@ -428,7 +450,7 @@ End Function
 
 ; Every frame after the script placed the ship: its speed, the flame, the reflection, the engine's sound.
 Function ShipUpdate(thrust#)
-	x# = EntityX(sp_ship, True) : y# = EntityY(sp_ship, True) : z# = EntityZ(sp_ship, True)
+	x# = EntityX(sp_ship) : y# = EntityY(sp_ship) : z# = EntityZ(sp_ship)
 	SpSpeed = Sqr((x - SpLastX) * (x - SpLastX) + (y - SpLastY) * (y - SpLastY) + (z - SpLastZ) * (z - SpLastZ))
 	SpLastX = x : SpLastY = y : SpLastZ = z
 	If thrust > 0 And sp_hullshown Then

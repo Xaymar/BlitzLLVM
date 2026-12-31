@@ -470,9 +470,18 @@ static size_t utf8_skip_neon(const char* text, size_t length, size_t count, size
 	size_t i = 0;
 	for (; i + 16 <= length; i += 16) {
 		uint8x16_t in = vld1q_u8(reinterpret_cast<const uint8_t*>(text) + i);
-		size_t c = vaddvq_u8(vandq_u8(vcgtq_s8(vreinterpretq_s8_u8(in), not_cont), vdupq_n_u8(1)));
+		uint8x16_t lead = vcgtq_s8(vreinterpretq_s8_u8(in), not_cont);
+		size_t c = vaddvq_u8(vandq_u8(lead, vdupq_n_u8(1)));
 		if (n + c > count) {
-			break; // In this block: the scalar version finds it.
+			// In this block. One bit per byte (of the four that narrowing leaves), and the next one after those to pass.
+			uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(lead), 4)), 0) & 0x8888888888888888ull;
+			for (size_t next = count - n; next; next--) {
+				mask &= mask - 1u;
+			}
+			if (passed) {
+				*passed = count;
+			}
+			return i + static_cast<size_t>(__builtin_ctzll(mask)) / 4;
 		}
 		n += c;
 	}

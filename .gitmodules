@@ -98,3 +98,7 @@
 	path = third_party/simdutf
 	url = https://github.com/simdutf/simdutf
 	shallow = true
+[submodule "third_party/r8brain"]
+	path = third_party/r8brain
+	url = https://github.com/avaneev/r8brain-free-src
+	shallow = true

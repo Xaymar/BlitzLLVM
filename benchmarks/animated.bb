@@ -219,6 +219,7 @@ Global columns% = Int(Ceil(Sqr(count)))
 Local tube%
 Local i%
 Local copy%
+Local speed#
 If kind = "skin" Or kind = "both" Then
 	WriteTube "bench_animated_tube.b3d"
 	tube = LoadAnimMesh("bench_animated_tube.b3d")
@@ -227,8 +228,9 @@ If kind = "skin" Or kind = "both" Then
 		copy = CopyEntity(tube)
 		PositionEntity copy, (i Mod columns) * 3 - columns * 1.5, 0, (i / columns) * 3
 		EntityColor copy, BenchRnd(100, 255), BenchRnd(100, 255), BenchRnd(100, 255)
-		Animate copy, 1, BenchRnd(0.5, 1.5)
-		SetAnimTime copy, BenchRnd(0, ANIM_FRAMES)
+		; Out of step with each other: each starts after a while of its own. SetAnimTime after Animate would stop it in the original.
+		speed# = BenchRnd(0.5, 1.5)
+		Animate copy, 1, speed, 0, BenchRnd(0, ANIM_FRAMES)
 	Next
 	FreeEntity tube
 EndIf

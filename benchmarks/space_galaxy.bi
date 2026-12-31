@@ -352,10 +352,11 @@ End Function
 ; and up of the camera) or each turned to it (sky).
 Function GaStars(i0, i1, dt#, cx#, cy#, cz#, size#, sky)
 	If sky = False Then
+		; Right and up of the camera in the galaxy's units (the layer is scaled by SP_GALS: back to length 1).
 		TFormVector 1, 0, 0, sp_gcam, sp_gal
-		rx# = TFormedX() : ry# = TFormedY() : rz# = TFormedZ()
+		rx# = TFormedX() * SP_GALS : ry# = TFormedY() * SP_GALS : rz# = TFormedZ() * SP_GALS
 		TFormVector 0, 1, 0, sp_gcam, sp_gal
-		ux# = TFormedX() : uy# = TFormedY() : uz# = TFormedZ()
+		ux# = TFormedX() * SP_GALS : uy# = TFormedY() * SP_GALS : uz# = TFormedZ() * SP_GALS
 	EndIf
 	satk# = 4000 * dt
 	For i = i0 To i1
@@ -394,9 +395,9 @@ End Function
 ; the updates), and the ones close to it shrink so that none covers the whole sky.
 Function GaNebulae(size#, sky, dt#)
 	TFormVector 1, 0, 0, sp_gcam, sp_gal
-	rx# = TFormedX() : ry# = TFormedY() : rz# = TFormedZ()
+	rx# = TFormedX() * SP_GALS : ry# = TFormedY() * SP_GALS : rz# = TFormedZ() * SP_GALS
 	TFormVector 0, 1, 0, sp_gcam, sp_gal
-	ux# = TFormedX() : uy# = TFormedY() : uz# = TFormedZ()
+	ux# = TFormedX() * SP_GALS : uy# = TFormedY() * SP_GALS : uz# = TFormedZ() * SP_GALS
 	For i = 0 To ga_nebs - 1
 		GaNebA(i) = GaNebA(i) + GaCircular(GaNebR(i)) / GaNebR(i) * 57.3 * 0.6 * dt
 		x# = Cos(GaNebA(i)) * GaNebR(i) : z# = Sin(GaNebA(i)) * GaNebR(i) : y# = GaNebY(i)
@@ -434,9 +435,17 @@ Function GaNebDim(k#)
 	Next
 End Function
 
+; The meshes of the galaxy freed, when it is not seen any more.
+Function GalaxyDrop()
+	If ga_mesh = 0 Then Return
+	FreeEntity ga_mesh : FreeEntity ga_nebmesh : FreeEntity ga_sky
+	ga_mesh = 0 : ga_nebmesh = 0 : ga_sky = 0
+End Function
+
 ; One frame of the galaxy. map: the whole simulation, every quad (segment 1); otherwise the sky (a slice), nothing when the sky of
 ; the planet hides it.
 Function GalaxyUpdate(map)
+	If ga_mesh = 0 Then Return
 	PositionEntity ga_sky, GaCamX, GaCamY, GaCamZ
 	If map Then
 		; Time runs fast while the whole galaxy is in view and slows down to nearly nothing as the camera closes in on a star (the

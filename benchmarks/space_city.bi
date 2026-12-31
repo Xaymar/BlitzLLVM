@@ -437,7 +437,7 @@ Function CityUpdate(on, frame)
 		If ct_padshown Then ct_padshown = False : HideEntity ct_pad
 		Return
 	EndIf
-	CityDetailUpdate cx, cz
+	CityDetailUpdate cx, EntityY(sp_cam, True), cz
 	If ct_padshown = False Then
 		ct_padshown = True
 		ShowEntity ct_pad

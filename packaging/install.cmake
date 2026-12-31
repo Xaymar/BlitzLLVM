@@ -86,7 +86,7 @@ if(MINGW)
 endif()
 # The licenses of BlitzLLVM and of every bundled dependency that ends up in the program (the ones of the system's libraries are
 # shipped by their packages): <licenses>/BlitzLLVM, SDL3, SDL3_image, SDL3_mixer
-# Vulkan-Headers, stb_truetype, cgltf, ufbx, VulkanMemoryAllocator and volk. SDL_image and SDL_mixer install their own license and those of the codecs they were built with (libwebp,
+# Vulkan-Headers, stb_truetype, cgltf, ufbx, r8brain, VulkanMemoryAllocator and volk. SDL_image and SDL_mixer install their own license and those of the codecs they were built with (libwebp,
 # libjxl, libavif, dav1d, ...), which are taken from their install directories. The others are taken from their sources.
 function(blitz_install_licenses DESTINATION)
 	set(_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
@@ -101,6 +101,7 @@ function(blitz_install_licenses DESTINATION)
 	install(FILES "${_ROOT}/third_party/simdutf/LICENSE-MIT" DESTINATION "${DESTINATION}/simdutf" ${ARGN})
 	install(FILES "${_ROOT}/third_party/cgltf/LICENSE" DESTINATION "${DESTINATION}/cgltf" ${ARGN})
 	install(FILES "${_ROOT}/third_party/ufbx/LICENSE" DESTINATION "${DESTINATION}/ufbx" ${ARGN})
+	install(FILES "${_ROOT}/third_party/r8brain/LICENSE" DESTINATION "${DESTINATION}/r8brain" ${ARGN})
 	install(FILES "${_ROOT}/third_party/JoltPhysics/LICENSE" DESTINATION "${DESTINATION}/JoltPhysics" ${ARGN})
 	# glslang, inside the shader compiler blitzshaders: its notice and the texts of the licenses it names (BSD, MIT, Apache 2.0, the GPL with the Bison exception).
 	install(FILES "${_ROOT}/third_party/glslang/LICENSE.txt" DESTINATION "${DESTINATION}/glslang" ${ARGN})
