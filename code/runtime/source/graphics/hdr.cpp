@@ -21,6 +21,7 @@
 #include <vector>
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/environment.hpp"
+#include "blitzllvm/runtime/core/half.hpp"
 #include "blitzllvm/types/owner_file.hpp"
 #include "graphics/internal.hpp"
 #include "system/names.hpp"

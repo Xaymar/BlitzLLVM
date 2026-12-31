@@ -222,7 +222,7 @@ namespace blitzllvm::runtime::gfx {
 		if (index < items.size) {
 			if (const char* ahead = reinterpret_cast<const char*>(blitzllvm::runtime::get_entity(items[index].handle))) {
 				for (size_t line = 0; line < 9; line++) {
-					blitzllvm::runtime::prefetch(ahead + line * 64);
+					BB_PREFETCH(ahead + line * 64);
 				}
 			}
 		}

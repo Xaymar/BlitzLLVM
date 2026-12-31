@@ -377,7 +377,7 @@ bool blitzllvm::runtime::grid_visit(const float32_vector4_t* planes, float32_vec
 	const uint32_t ahead = 8;
 	for (size_t i = 0; i < candidates.size(); i++) {
 		if (i + ahead < candidates.size() && entity_shown(static_cast<int32_t>(candidates[i + ahead]), scan)) {
-			prefetch(get_entity_raw(static_cast<int32_t>(candidates[i + ahead])));
+			BB_PREFETCH(get_entity_raw(static_cast<int32_t>(candidates[i + ahead])));
 		}
 		int32_t handle = static_cast<int32_t>(candidates[i]);
 		if (!entity_shown(handle, scan)) {
