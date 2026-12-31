@@ -126,6 +126,20 @@ Function Test_3ds:Void()
 	Check "Arm yaw at 5", EntityYaw(arm), 45, 0.1
 	Check "Arm z at 5", EntityZ(arm, True), 2, 0.001
 
+	; Showing a time stops an animation that plays, as in the original, and Animate starts from the first frame after it.
+	Animate model, 1, 2
+	UpdateWorld
+	Check "Playing", AnimTime(model), 2, 0.001
+	SetAnimTime model, 10
+	Check "SetAnimTime stops the animation", Animating(model), 0
+	UpdateWorld
+	Check "It stays at that time", AnimTime(model), 10, 0.001
+	Check "The arm stays too", EntityYaw(arm), 90, 0.01
+	Animate model, 1, 2
+	UpdateWorld
+	Check "Animate starts it again", AnimTime(model), 2, 0.001
+	SetAnimTime model, 5
+
 	; LoadMesh makes one mesh of it, as it is at the start.
 	Local flat:MeshEntity = LoadMesh("models/anim.3ds")
 	Check "One mesh has one surface for the brush that every node has", CountSurfaces(flat), 1
@@ -5803,7 +5817,6 @@ Function Test_world:Void()
 	; An animation moves on by its speed in frames with each UpdateWorld, whatever the time between them is, and by a
 	; part of that if UpdateWorld is given less than 1.
 	Animate man, 1, 2, 0
-	SetAnimTime man, 0, 0
 	Delay 100
 	UpdateWorld
 	Check "UpdateWorld moves on by the speed", AnimTime(man), 2, 0.01
