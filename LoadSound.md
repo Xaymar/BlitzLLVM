@@ -23,7 +23,7 @@ LoadSound:Int32 file:String
 
 ## Description
 
-Loads a sound file into memory and returns a handle that [PlaySound](PlaySound) uses. WAV, MP3, OGG and FLAC files can be loaded. Load sounds once at the start of the program and play them as often as needed.
+Loads a sound file into memory and returns a handle that [PlaySound](PlaySound) uses. WAV, MP3, OGG and FLAC files can be loaded. Load sounds once at the start of the program and play them as often as needed. BlitzLLVM starts the audio device with the program's first sound command, not when the program starts as Blitz3D and BlitzPlus do, so that command takes longer: on Windows about 0.3 s if nothing has played for a while. Load a sound at the start so that this does not happen in the middle of a game, also when you only use [PlayMusic](PlayMusic).
 
 The example writes a short beep as `beep.wav` first, so that it needs no other file. The other audio examples use this file.
 
