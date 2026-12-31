@@ -43,6 +43,20 @@
       ]
     },
     {
+      "output": "spacebattle-6600m.svg",
+      "title": "Space battle, 640x360",
+      "machine": "shibela",
+      "benchmark": "spacebattle",
+      "metric": "ms_avg",
+      "baselines": [
+        {
+          "file": "r00-original-dxwrapper.json",
+          "label": "Blitz3D (DxWrapper)"
+        }
+      ],
+      "label_step": 10
+    },
+    {
       "output": "forest-6600m.svg",
       "title": "Forest, 640x360",
       "machine": "shibela",
