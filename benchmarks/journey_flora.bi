@@ -22,13 +22,15 @@ Function FloraRnd#(low#, high#)
 	Return low + (high - low) * v / 16777216.0
 End Function
 
-; The surface to add n vertices to: a new one when the current one would pass 65000.
-Function FloraBark(n)
+; The surface to add n vertices and tris triangles to: a new one when the current one would pass 65000 vertices, or the triangles that
+; the original draws of a surface (JourneySurfaceMax). Bark has more triangles than vertices.
+Function FloraBark(n, tris)
 	If FloraBarkSurf = 0 Then FloraBarkSurf = CreateSurface(FloraMesh, FloraBarkBrush)
-	If CountVertices(FloraBarkSurf) + n > 65000 Then FloraBarkSurf = CreateSurface(FloraMesh, FloraBarkBrush)
+	If CountVertices(FloraBarkSurf) + n > 65000 Or CountTriangles(FloraBarkSurf) + tris > JourneySurfaceMax() Then FloraBarkSurf = CreateSurface(FloraMesh, FloraBarkBrush)
 	Return FloraBarkSurf
 End Function
 
+; The same for leaves, which have fewer triangles than vertices.
 Function FloraLeafs(n)
 	If FloraLeafSurf = 0 Then FloraLeafSurf = CreateSurface(FloraMesh, FloraLeafBrush)
 	If CountVertices(FloraLeafSurf) + n > 65000 Then FloraLeafSurf = CreateSurface(FloraMesh, FloraLeafBrush)
@@ -56,7 +58,7 @@ Function FloraTube(x0#, y0#, z0#, x1#, y1#, z1#, r0#, r1#, ao0#, ao1#, v0#)
 	dx = dx / l : dy = dy / l : dz = dz / l
 	FloraFrame dx, dy, dz
 	sides = FloraSides : rings = FloraRings
-	surf = FloraBark((sides + 1) * (rings + 1))
+	surf = FloraBark((sides + 1) * (rings + 1), 2 * sides * rings)
 	b = CountVertices(surf)
 	For j = 0 To rings
 		t# = Float(j) / rings
@@ -161,7 +163,7 @@ End Function
 
 ; A rock: a sphere of 6 x n x n squares, pushed in and out by value noise, darker where pushed in.
 Function FloraRock(n)
-	surf = FloraBark(6 * (n + 1) * (n + 1))
+	surf = FloraBark(6 * (n + 1) * (n + 1), 12 * n * n)
 	For face = 0 To 5
 		b = CountVertices(surf)
 		For j = 0 To n
