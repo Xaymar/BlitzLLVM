@@ -242,8 +242,8 @@ Function TeBuild(n.TeNode)
 			TeColour h, 1 - ny / l
 			TeCityTint x, z
 			; Forests darker; brighter overall, as the detail textures multiply it down.
-			f# = 1 - TeForest(x, z) * 0.35
-			VertexColor s, v, JourneyClamp(TeR * 1.45 * f), JourneyClamp(TeG * 1.45 * f), JourneyClamp(TeB * 1.45 * f)
+			fo# = 1 - TeForest(x, z) * 0.35
+			VertexColor s, v, JourneyClamp(TeR * 1.45 * fo), JourneyClamp(TeG * 1.45 * fo), JourneyClamp(TeB * 1.45 * fo)
 		Next
 	Next
 	For j = 0 To TE_GRID - 1
@@ -459,7 +459,7 @@ Const TE_CLOUDLAYERS = 8, TE_CLOUDBASE = 2
 Dim TeCloudLayer(TE_CLOUDLAYERS - 1)
 
 Function TeCloudCreate()
-	size = Int(512 * Sqr(JourneyDetail * TE_GPU))
+	size = JourneyPow2(Int(512 * Sqr(JourneyDetail * TE_GPU)))
 	If size < 128 Then size = 128
 	For k = 0 To TE_CLOUDLAYERS - 1
 		tex = CreateTexture(size, size, 1 + 2 + 16 + 32)
@@ -469,8 +469,8 @@ Function TeCloudCreate()
 		For y = 0 To size - 1
 			For x = 0 To size - 1
 				n# = JourneyFractal(x * 8.0 / size + 40, y * 8.0 / size + 70, 5)
-				m# = JourneyNoise(x * 40.0 / size + k * 5.3, y * 40.0 / size + k * 2.9)
-				t# = 0.5 + off * 0.03 + off * m * 0.05
+				mn# = JourneyNoise(x * 40.0 / size + k * 5.3, y * 40.0 / size + k * 2.9)
+				t# = 0.5 + off * 0.03 + off * mn * 0.05
 				a = JourneyClamp((n - t) * 1400)
 				WritePixelFast x, y, (a Shl 24) Or $FFFFFF, buffer
 			Next
