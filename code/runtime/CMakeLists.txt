@@ -170,6 +170,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/audio/effect.hpp"
 	"source/audio/scene_value.hpp"
 	"source/audio/scene.hpp"
+	"source/audio/device.cpp"
+	"source/audio/sounds.cpp"
 	"source/audio/channels.cpp"
 	"source/audio/spatial.cpp"
 	"source/audio/buses.cpp"
