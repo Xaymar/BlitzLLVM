@@ -187,11 +187,13 @@ End Function
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Real bricks: every wall of the map also gets a panel of single bricks in front of its flat face, in three levels of detail
 ; crossfaded by distance (EntityCrossFade), as the boards of the hut: carved bricks up close (chipped faces, rounded edges, about
-; 400 triangles each), plain boxes farther away, and nothing far away, where the flat wall with its normal map is enough. The flat
+; 400 triangles each), plain boxes farther away, and nothing far away, where the flat wall with its normal map is enough. Only the
+; copies that are drawn are there (DgPanelShow). The flat
 ; walls stay the ones the line picks hit.
 
 Type DungeonPanel
-	Field ax#, az#, bx#, bz#, lod[2], band
+	Field ax#, az#, bx#, bz#, y#, turn#
+	Field mesh[1], lod[2], shown       ; the meshes; their copies and a pivot to fade out with (0: none); which are there: 1, 2, 4
 End Type
 
 Const DG_PANELKINDS = 4                      ; panel variants (other bricks, other chips)
@@ -324,16 +326,33 @@ End Function
 Function DgPanelAt(m0, m1, ax#, az#, bx#, bz#, nx#, nz#, y#)
 	pn.DungeonPanel = New DungeonPanel
 	pn\ax = ax : pn\az = az : pn\bx = bx : pn\bz = bz
-	For l = 0 To 1
-		If l = 0 Then e = CopyEntity(m0, JourneyScene) Else e = CopyEntity(m1, JourneyScene)
-		PositionEntity e, (ax + bx) / 2, y, (az + bz) / 2
-		RotateEntity e, 0, ATan2(-nx, nz), 0
-		HideEntity e
-		pn\lod[l] = e
-	Next
-	pn\lod[2] = CreatePivot(JourneyScene)
-	pn\band = -1
+	pn\y = y : pn\turn = ATan2(-nx, nz)
+	pn\mesh[0] = m0 : pn\mesh[1] = m1
 	dg_panels = dg_panels + 1
+End Function
+
+; Panel pn is drawn with the parts in shown (1 the carved bricks, 2 the plain ones, 4 the empty pivot that these fade out with): makes
+; the ones that are missing, frees the others.
+Function DgPanelShow(pn.DungeonPanel, shown)
+	If pn\shown = shown Then Return
+	For l = 0 To 2
+		If shown And (1 Shl l) Then
+			If pn\lod[l] = 0 Then
+				If l = 2 Then e = CreatePivot(JourneyScene) Else e = CopyEntity(pn\mesh[l], JourneyScene)
+				PositionEntity e, (pn\ax + pn\bx) / 2, pn\y, (pn\az + pn\bz) / 2
+				RotateEntity e, 0, pn\turn, 0
+				ShowEntity e
+				pn\lod[l] = e
+			ElseIf l < 2 Then
+				; What was fading out or in is solid again (freeing the other one ended the crossfade).
+				EntityAlpha pn\lod[l], 1
+			EndIf
+		ElseIf pn\lod[l] <> 0 Then
+			FreeEntity pn\lod[l]
+			pn\lod[l] = 0
+		EndIf
+	Next
+	pn\shown = shown
 End Function
 
 ; The level of detail of every panel by the distance from the camera to its wall: up close carved and plain bricks crossfaded, then
@@ -346,28 +365,21 @@ Function DgPanelLods(px#, pz#)
 		If t > 1 Then t = 1
 		ex# = pn\ax + dx * t - px : ez# = pn\az + dz * t - pz
 		d# = Sqr(ex * ex + ez * ez)
-		If d < 5 Then
-			band = 0
-		ElseIf d < 18 Then
-			band = 1
-		Else
-			band = 2
-		EndIf
-		If band <> pn\band Then
-			Select band
-				Case 0 : ShowEntity pn\lod[0] : ShowEntity pn\lod[1]
-				Case 1 : HideEntity pn\lod[0] : ShowEntity pn\lod[1]
-				Default : HideEntity pn\lod[0] : HideEntity pn\lod[1]
-			End Select
-			pn\band = band
-		EndIf
-		If band = 0 Then
+		If d <= 4.2 Then
+			DgPanelShow pn, 1
+			dg_near = dg_near + 1
+		ElseIf d < 4.7 Then
+			DgPanelShow pn, 1 + 2
 			EntityCrossFade pn\lod[0], pn\lod[1], (d - 4.2) / 0.5
 			dg_fades = dg_fades + 1
-			If d < 4.2 Then dg_near = dg_near + 1
-		ElseIf band = 1 Then
+		ElseIf d <= 16.5 Then
+			DgPanelShow pn, 2
+		ElseIf d < 17.7 Then
+			DgPanelShow pn, 2 + 4
 			EntityCrossFade pn\lod[1], pn\lod[2], (d - 16.5) / 1.2
 			dg_fades = dg_fades + 1
+		Else
+			DgPanelShow pn, 0
 		EndIf
 	Next
 End Function
@@ -501,6 +513,10 @@ Function DungeonMeshes(brick, stone)
 				For cx = sx * 16 To sx * 16 + 15
 					n = cz * DG_W + cx
 					If DgMap(n) Then
+						; Room for the cell (floor and ceiling, its grime, four walls), or new surfaces (JourneySurfaceMax).
+						fs = JourneySurfaceRoom(flats, fs, 2 * (quads + 1) * (quads + 1), 4 * quads * quads)
+						gs = JourneySurfaceRoom(grime, gs, (quads + 1) * (quads + 1), 2 * quads * quads)
+						ws = JourneySurfaceRoom(walls, ws, 16, 8)
 						x0# = cx * DG_CELL : z0# = cz * DG_CELL : x1# = x0 + DG_CELL : z1# = z0 + DG_CELL
 						DungeonGround fs, gs, cx, cz, quads, False
 						DungeonGround fs, 0, cx, cz, quads, True

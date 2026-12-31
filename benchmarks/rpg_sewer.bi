@@ -171,39 +171,48 @@ End Function
 ; and sags a little (not at the walls, nor around a grating at local z = grate).
 Function SewerVault(p, l#, q#, grate#)
 	mesh = CreateMesh(p)
-	surf = CreateSurface(mesh)
 	rings = Int(l * q) : If rings < 2 Then rings = 2
 	segs = Int(24 * q) : If segs < 16 Then segs = 16
-	For r = 0 To rings
-		z# = r * l / rings
-		near# = (Abs(z - grate) - 1.2) / 1.5
-		If near < 0 Then near = 0
-		If near > 1 Then near = 1
-		dist# = 0
-		For s = 0 To segs
-			px# = se_wx : py# = se_wz
-			SewerProfile Float(s) / segs
-			x# = se_wx : y# = se_wz
-			If s > 0 Then dist = dist + Sqr((x - px) * (x - px) + (y - py) * (y - py))
-			If y > SE_WALLTOP + 0.05 Then
-				amount# = (y - SE_WALLTOP) / (SE_TOP - SE_WALLTOP)
-				If Abs(x) < 1.6 Then amount = amount * near
-				; None at the ends either, where the arch meets a chamber's or an end wall.
-				ends# = z : If l - z < ends Then ends = l - z
-				If ends < 1.5 Then amount = amount * ends / 1.5
-				sag# = amount * (0.04 * JourneyFractal(x * 0.9 + p, z * 1.1, 3) + 0.25 * JourneyFractal(x * 0.2 + 7, z * 0.08 + 3, 2))
-				y = y - sag
-			EndIf
-			AddVertex surf, x, y, z, z / SE_STONETILE, -dist / SE_STONETILE
+	; The rings in runs that fit into one surface each (JourneySurfaceMax); a run starts on the last ring of the run before it.
+	run = JourneySurfaceMax() / (segs + 1) - 1
+	If (JourneySurfaceMax() / (2 * segs)) < run Then run = JourneySurfaceMax() / (2 * segs)
+	If run > rings Then run = rings
+	r0 = 0
+	While r0 < rings
+		r1 = r0 + run : If r1 > rings Then r1 = rings
+		surf = CreateSurface(mesh)
+		For r = r0 To r1
+			z# = r * l / rings
+			near# = (Abs(z - grate) - 1.2) / 1.5
+			If near < 0 Then near = 0
+			If near > 1 Then near = 1
+			dist# = 0
+			For s = 0 To segs
+				px# = se_wx : py# = se_wz
+				SewerProfile Float(s) / segs
+				x# = se_wx : y# = se_wz
+				If s > 0 Then dist = dist + Sqr((x - px) * (x - px) + (y - py) * (y - py))
+				If y > SE_WALLTOP + 0.05 Then
+					amount# = (y - SE_WALLTOP) / (SE_TOP - SE_WALLTOP)
+					If Abs(x) < 1.6 Then amount = amount * near
+					; None at the ends either, where the arch meets a chamber's or an end wall.
+					ends# = z : If l - z < ends Then ends = l - z
+					If ends < 1.5 Then amount = amount * ends / 1.5
+					sag# = amount * (0.04 * JourneyFractal(x * 0.9 + p, z * 1.1, 3) + 0.25 * JourneyFractal(x * 0.2 + 7, z * 0.08 + 3, 2))
+					y = y - sag
+				EndIf
+				AddVertex surf, x, y, z, z / SE_STONETILE, -dist / SE_STONETILE
+			Next
 		Next
-	Next
-	For r = 0 To rings - 1
-		For s = 0 To segs - 1
-			v = r * (segs + 1) + s
-			AddTriangle surf, v, v + segs + 1, v + 1
-			AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
+		For r = 0 To r1 - r0 - 1
+			For s = 0 To segs - 1
+				v = r * (segs + 1) + s
+				AddTriangle surf, v, v + segs + 1, v + 1
+				AddTriangle surf, v + 1, v + segs + 1, v + segs + 2
+			Next
 		Next
-	Next
+		r0 = r1
+	Wend
 	se_ground = se_ground + rings * segs * 2
 	UpdateNormals mesh
 	JourneyMaterialApply mesh, TEX_STONE, 128, 1, 1
@@ -518,11 +527,13 @@ Function SewerCreate()
 	Next
 	JourneyLoading "Flooding the sewer...", 0.5
 
-	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices);
+	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices, and
+	; as many triangles as JourneySurfaceMax allows: the original draws nothing of a surface that has more);
 	; neighbouring strips share their edge row. The vertices are in the world (each row in its leg); rows of two legs are not joined.
 	se_nz = Int(2400 * JourneyScale * SE_CPU)
 	If se_nz < 64 Then se_nz = 64
 	rows = 65000 / (SE_NX + 1) - 1
+	If (JourneySurfaceMax() / (2 * SE_NX)) < rows Then rows = JourneySurfaceMax() / (2 * SE_NX)
 	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
 	se_dz = SE_LENGTH / se_nz
 	Dim SeH#(SE_NX, se_nz), SeOld#(SE_NX, se_nz), SeRowDX#(se_nz), SeRowDZ#(se_nz), SeRowLeg(se_nz)
@@ -576,8 +587,9 @@ Function SewerCreate()
 		w\z = BenchRnd(w\z0, w\z1)
 		w\x = BenchRnd(-2, 2)
 		w\speed = BenchRnd(0.03, 0.06) * (JourneyRndInt(0, 1) * 2 - 1)
-		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed))
-		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
+		; Out of step with the others: each starts its walk after a while of its own, at most one cycle (4 units). SetAnimTime after Animate
+		; would stop the walk in the original.
+		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed)), 0, BenchRnd(0, 4 / Abs(w\speed))
 		SewerWorld w\x, w\z
 		JourneyFace w\ent, se_wdx * Sgn(w\speed), se_wdz * Sgn(w\speed), 0
 	Next

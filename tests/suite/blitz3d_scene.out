@@ -1,4 +1,4 @@
-blitz3d_3ds: 86 checks passed.
+blitz3d_3ds: 91 checks passed.
 blitz3d_anim_keys: 63 checks passed.
 blitz3d_animated_list: 36 checks passed.
 blitz3d_animated_pictures: 58 checks passed.
@@ -47,4 +47,4 @@ blitz3d_skinning: 13 checks passed.
 blitz3d_terrain_ground: 12 checks passed.
 blitz3d_textures_names: 9 checks passed.
 blitz3d_world: 147 checks passed.
-blitz3d_scene: 3010 checks passed.
+blitz3d_scene: 3015 checks passed.

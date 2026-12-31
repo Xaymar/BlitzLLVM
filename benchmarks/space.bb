@@ -23,7 +23,8 @@
 ;
 ; Dust streaks past the ship in space and the engines leave trails (space_trails.bi). The HUD (tapes, cells, radar, corner
 ; brackets around enemies, cargo hold, galaxy map) is one mesh built every frame (journey_ui.bi, space_hud.bi).
-; BlitzLLVM only (glTF models from benchmarks/assets/journey): python3 benchmarks/space.py builds and runs it, see there.
+; Made for BlitzLLVM (glTF models from benchmarks/assets/journey); the original Blitz3D runs it with the stand-ins of
+; journey_original.bi. python3 benchmarks/space.py builds and runs it, see there.
 
 Include "bench_compiler.bi"
 Include "journey_compiler.bi"
@@ -128,6 +129,29 @@ Function SpFly(u#)
 	RotateEntity sp_ship, EntityPitch(sp_ship), yaw, sp_bank
 End Function
 
+; Sectors (JourneyOrigin): over Arden the local layer's coordinates reach thousands of km (the approach starts 3,800 km out), where
+; a float only resolves a quarter of a metre and the original Blitz3D's matrices shake the ship and the camera. As Blitz3D games do it,
+; the scene is moved so that the ship stays within SP_SECTOR of the origin, in steps of 1 km; within SP_NEAR of the pole (the ground,
+; the city) it stays where it is.
+Const SP_SECTOR# = 10000.0, SP_NEAR# = 50000.0
+Function SpSector()
+	x# = 0 : y# = 0 : z# = 0
+	If SpPole Then
+		sx# = EntityX(sp_ship) : sy# = EntityY(sp_ship) : sz# = EntityZ(sp_ship)
+		If sx * sx + sy * sy + sz * sz > SP_NEAR * SP_NEAR Then
+			x = JourneyOrX : y = JourneyOrY : z = JourneyOrZ
+			If Abs(sx - x) > SP_SECTOR Or Abs(sy - y) > SP_SECTOR Or Abs(sz - z) > SP_SECTOR Then
+				x = Floor(sx / 1000 + 0.5) * 1000 : y = Floor(sy / 1000 + 0.5) * 1000 : z = Floor(sz / 1000 + 0.5) * 1000
+			EndIf
+		EndIf
+	EndIf
+	If JourneyOrigin(x, y, z) Then
+		; The cameras are in the world, not in the scene: they move with it.
+		TranslateEntity sp_cam, JourneyShiftX, JourneyShiftY, JourneyShiftZ
+		TrailsShift JourneyShiftX, JourneyShiftY, JourneyShiftZ
+	EndIf
+End Function
+
 ; The places of the script in the system: out of the jump near Tauros, the belt on the way to Arden, the battle just past it (all on
 ; one line, the line the ship flies); the entry over Arden and where the cruise ends.
 Function SpPlan()
@@ -178,7 +202,7 @@ End Function
 ; The ship over Arden: from its place in the pole frame (the local layer), where it is in the system layer.
 Function SpOverArden()
 	SpPole = True
-	SpQX = EntityX(sp_ship, True) : SpQY = EntityY(sp_ship, True) : SpQZ = EntityZ(sp_ship, True)
+	SpQX = EntityX(sp_ship) : SpQY = EntityY(sp_ship) : SpQZ = EntityZ(sp_ship)
 	SyWhere SY_ARDEN, SpT
 	SpSX = SyKX + SpQX / SP_KM
 	SpSY = SyKY + (SP_ARDENR * 1000 + SpQY) / SP_KM
@@ -513,6 +537,7 @@ Function SegmentUpdate(segment, frame, u#)
 			Next
 	End Select
 	If segment = 7 And u < 0.88 Then ShipChase 30, 8, 0
+	SpSector()
 
 	; In the air: the sky, the fog, the height over the ground, the far layers switched off once the sky hides them.
 	; Over Arden: the air thickens from 100 km down (the sky, the fog over the ground of the local layer and the orbit layer alike), the
@@ -532,25 +557,31 @@ Function SegmentUpdate(segment, frame, u#)
 		sp_air = a
 		fogfar = 30000 + SpQY * 3
 		If fogfar > 190000 Then fogfar = 190000
-		If a > 0 Then SpSky a, fogfar * 0.12, fogfar Else SpSky 0, 0, 0 : fogfar = 0
+		; The local camera reaches no farther than the sky distance (SP_SKYDIST), so that it never sees the other layers' areas: its fog
+		; ends there, the orbit layer draws the planet beyond it.
+		skyfar# = fogfar
+		If skyfar > SP_SKYDIST - 2000 Then skyfar = SP_SKYDIST - 2000
+		If a > 0 Then SpSky a, skyfar * 0.12, skyfar Else SpSky 0, 0, 0 : fogfar = 0
 		; Through the clouds: the fog closes in, white.
 		cl# = 1 - Abs(SpQY - 7630) / 900.0
 		If cl > 0 And a > 0 Then
 			CameraFogColor sp_cam, sp_skyr + (235 - sp_skyr) * cl, sp_skyg + (232 - sp_skyg) * cl, sp_skyb + (235 - sp_skyb) * cl
-			CameraFogRange sp_cam, fogfar * 0.12 * (1 - cl), fogfar + (700 - fogfar) * cl
+			CameraFogRange sp_cam, skyfar * 0.12 * (1 - cl), skyfar + (700 - skyfar) * cl
 		EndIf
 		far# = 30000 + SpQY * 3
-		If far > 190000 Then far = 190000
-		CameraRange sp_cam, 1, far + 2000
+		If far > SP_SKYDIST - 2000 Then far = SP_SKYDIST - 2000
+		SpRange sp_cam, far + 2000
 		AmbientLight 30 + 60 * a, 30 + 55 * a, 40 + 60 * a
 		terrain_on = SpQY < 160000
 	Else
 		sp_air = 0
 		SpSky 0, 0, 0
-		CameraRange sp_cam, 0.5, 30000
+		SpRange sp_cam, 30000
 		AmbientLight 30, 30, 40
 		terrain_on = False
 	EndIf
+	; From the flyover on the ship stays under the sky, and the ground and the city need the memory.
+	If segment >= 6 And sp_sky = False Then GalaxyDrop : SystemDrop
 	OrbitUpdate fogfar
 	If segment = 4 Then
 		; The station near the end of the cruise; its ring turns, its traffic circles it.
@@ -597,8 +628,7 @@ Function SegmentUpdate(segment, frame, u#)
 	If segment = 3 Then SpBrackets UiH / 720.0
 End Function
 
-; Brackets around the ten nearest enemies in front of the ship.
-Dim SpNear.BaShip(9), SpNearD#(9)
+; Brackets around the ten nearest enemies in front of the ship (SpNear and SpNearD are in space_battle.bi).
 Function SpBrackets(k#)
 	If k < 0.5 Then k = 0.5
 	n = 0

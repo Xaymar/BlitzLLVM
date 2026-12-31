@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "audio/effects.hpp"
+#include "audio/resample.hpp"
 #include "blitzllvm.h"
 #include "blitzllvm/runtime/core/environment.hpp"
 #include "blitzllvm/runtime/core/memory.hpp"
@@ -33,6 +34,8 @@
 #include "core/handle_check.hpp"
 #include "core/mapped_file.hpp"
 #include "files/path.hpp"
+
+namespace audio = blitzllvm::runtime::audio;
 
 extern __attribute__((noreturn, cold)) void bb_runtime_error(const char* message);
 extern void* bb_malloc_or_fail(size_t size);
@@ -45,6 +48,7 @@ typedef struct bb_sound {
 	int32_t frequency; // Of the file, for pitch changes.
 	int32_t used;
 	int32_t loop;
+	char* loop_path; // The file, while the sound still has to be converted again if it is looped.
 	float volume;
 	float pan;
 	int32_t pitch; // In Hz, 0 for what the file has.
@@ -73,6 +77,7 @@ typedef struct bb_channel {
 	float gain3d; // What distance does to the volume of a sound that comes from an entity (1 for others).
 	float pan3d; // Where the entity is, from the listener's left (-1) to right (1).
 	int32_t frequency;
+	int32_t source_frequency; // Of the file it plays, for pitch changes.
 	float ratio; // What the sound itself is played at, the doppler shift comes on top.
 	bb_motion motion;
 	float shift; // The doppler shift that is being played, which follows the wanted one smoothly.
@@ -177,6 +182,8 @@ typedef struct bb_scene {
 // thread and nothing else may touch the device.
 typedef struct bb_audio_state {
 	MIX_Mixer* mixer;
+	SDL_AudioStream* output; // Takes what the mixer makes to the device, converting it to what the device plays.
+	SDL_AudioDeviceID device;
 	int32_t tried;
 	bb_sound* sounds;
 	uint32_t sound_count;
@@ -219,11 +226,11 @@ typedef struct bb_audio_state {
 
 #define BB_AUDIO_STATE_INIT \
 	{ \
-		NULL, 0, NULL, 1, 0, NULL, 1, 0, 0, {             1.0f,              1.0f, 0, 0}, \
-                 {             1.0f,              1.0f, 0, 0}, \
-                 {             1.0f,              1.0f, 0, 0}, \
-                 {             0.0f,              0.0f, 0, 0}, \
-                 {BB_SPEED_OF_SOUND, BB_SPEED_OF_SOUND, 0, 0} \
+		NULL, NULL, 0, 0, NULL, 1, 0, NULL, 1, 0, 0, {             1.0f,              1.0f, 0, 0}, \
+                   {             1.0f,              1.0f, 0, 0}, \
+                   {             1.0f,              1.0f, 0, 0}, \
+                   {             0.0f,              0.0f, 0, 0}, \
+                   {BB_SPEED_OF_SOUND, BB_SPEED_OF_SOUND, 0, 0} \
 }
 
 static thread_local bb_audio_state bb_audio = BB_AUDIO_STATE_INIT;
@@ -253,12 +260,68 @@ static void bb_audio_shutdown(void) {
 			MIX_DestroyAudio(bb_audio.sounds[i].audio);
 		}
 	}
+	SDL_DestroyAudioStream(bb_audio.output); // After this the mixer is no longer asked for sound.
+	bb_audio.output = NULL;
+	SDL_CloseAudioDevice(bb_audio.device);
+	bb_audio.device = 0;
 	if (bb_audio.mixer) {
 		MIX_DestroyMixer(bb_audio.mixer);
 		bb_audio.mixer = NULL;
 	}
 	MIX_Quit();
 	SDL_QuitSubSystem(SDL_INIT_AUDIO);
+}
+
+// Gives the device what it asks for, on its thread.
+static void SDLCALL bb_audio_feed(void* mixer, SDL_AudioStream* stream, int additional, int total) {
+	(void)total;
+	SDL_AudioSpec spec;
+	if (!MIX_GetMixerFormat(static_cast<MIX_Mixer*>(mixer), &spec) || (spec.channels <= 0)) {
+		return;
+	}
+	float buffer[4096];
+	int frame = spec.channels * static_cast<int>(sizeof(float));
+	int most = static_cast<int>(sizeof(buffer)) / frame * frame;
+	while (additional > 0) {
+		int bytes = (additional < most) ? additional : most;
+		if (MIX_Generate(static_cast<MIX_Mixer*>(mixer), buffer, bytes) < 0) {
+			return;
+		}
+		SDL_PutAudioStreamData(stream, buffer, bytes);
+		additional -= bytes;
+	}
+}
+
+// Opens the default device in the sample format and channels of the system, with a mixer that mixes at audio::mixer_rate whatever that is, also after the default device
+// changes (the mixer that MIX_CreateMixerDevice makes would follow the rate of the device). Returns whether there is something to play on.
+static int32_t bb_audio_open(void) {
+	// The device is asked for that rate as well: where the system takes it, nothing has to convert the mix.
+	SDL_AudioSpec wanted;
+	bool known = SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &wanted, NULL);
+	wanted.freq = audio::mixer_rate;
+	SDL_AudioDeviceID device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, known ? &wanted : NULL);
+	if (!device) {
+		return 0;
+	}
+	SDL_AudioSpec format;
+	if (SDL_GetAudioDeviceFormat(device, &format, NULL)) {
+		SDL_AudioSpec spec;
+		spec.format = SDL_AUDIO_F32;
+		spec.channels = format.channels;
+		spec.freq = audio::mixer_rate;
+		bb_audio.mixer = MIX_CreateMixer(&spec);
+		bb_audio.output = bb_audio.mixer ? SDL_CreateAudioStream(&spec, &format) : NULL;
+		if (bb_audio.output && SDL_SetAudioStreamGetCallback(bb_audio.output, bb_audio_feed, bb_audio.mixer) && SDL_BindAudioStream(device, bb_audio.output)) {
+			bb_audio.device = device;
+			return 1;
+		}
+	}
+	SDL_DestroyAudioStream(bb_audio.output);
+	bb_audio.output = NULL;
+	MIX_DestroyMixer(bb_audio.mixer);
+	bb_audio.mixer = NULL;
+	SDL_CloseAudioDevice(device);
+	return 0;
 }
 
 static int32_t bb_audio_ready(void) {
@@ -273,18 +336,17 @@ static int32_t bb_audio_ready(void) {
 	if (!SDL_InitSubSystem(SDL_INIT_AUDIO) || !MIX_Init()) {
 		return 0;
 	}
-	bb_audio.mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
+	int32_t opened = bb_audio_open();
 	bb_on_exit(bb_audio_shutdown);
-	return bb_audio.mixer != NULL;
+	return opened;
 }
 
-// The original plays sounds through FMOD, which brings them to the speakers' rate by linear interpolation. That adds a lot of high frequencies
-// (the mirror images of the sound above its own rate) and rolls off the top a little, which is what people remember. SDL_mixer resamples cleanly
-// instead, so sounds with a low rate seem muffled next to the original. Compatibility mode does the original's resampling here, once,
-// when the sound is loaded.
-static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file) {
-	SDL_AudioSpec device;
-	if (!MIX_GetMixerFormat(bb_audio.mixer, &device) || (device.freq <= 0) || (file->channels <= 0) || (file->freq <= 0)) {
+// Sounds are converted to the rate of the mixer when they are loaded, so that playing them at their own pitch resamples nothing. The original plays
+// sounds through FMOD, which brings them to the speakers' rate by linear interpolation. That adds a lot of high frequencies (the mirror images of
+// the sound above its own rate) and rolls off the top a little, which is what people remember, so compatibility mode converts that way. Otherwise
+// r8brain converts, which keeps the sound as it is.
+static MIX_Audio* bb_converted_audio(const char* path, const SDL_AudioSpec* file, int32_t loop) {
+	if ((file->channels <= 0) || (file->freq <= 0)) {
 		return NULL;
 	}
 	MIX_AudioDecoder* decoder = MIX_CreateAudioDecoder(path, 0);
@@ -314,30 +376,37 @@ static MIX_Audio* bb_classic_audio(const char* path, const SDL_AudioSpec* file) 
 
 	int32_t channels = file->channels;
 	size_t frames = used / (sizeof(float) * static_cast<size_t>(channels));
-	size_t out = static_cast<size_t>(static_cast<double>(frames) * device.freq / file->freq);
-	MIX_Audio* audio = NULL;
+	size_t out = audio::resampled_frames(frames, file->freq);
+	MIX_Audio* converted = NULL;
 	if (frames > 1 && out > 1) {
 		float* in = reinterpret_cast<float*>(data);
 		float* res = static_cast<float*>(bb_malloc_or_fail(out * static_cast<size_t>(channels) * sizeof(float)));
-		double step = static_cast<double>(file->freq) / device.freq;
-		for (size_t i = 0; i < out; i++) {
-			double at = static_cast<double>(i) * step;
-			size_t source = static_cast<size_t>(at);
-			size_t next_source = (source + 1 < frames) ? source + 1 : source;
-			float fraction = static_cast<float>(at - static_cast<double>(source));
-			for (size_t channel_index = 0; channel_index < static_cast<size_t>(channels); channel_index++) {
-				res[i * static_cast<size_t>(channels) + channel_index] = in[source * static_cast<size_t>(channels) + channel_index] * (1.0f - fraction) + in[next_source * static_cast<size_t>(channels) + channel_index] * fraction;
+		if (BB_COMPATIBILITY) {
+			double step = static_cast<double>(file->freq) / audio::mixer_rate;
+			for (size_t i = 0; i < out; i++) {
+				double at = static_cast<double>(i) * step;
+				size_t source = static_cast<size_t>(at);
+				if (source >= frames) {
+					source = frames - 1;
+				}
+				size_t next_source = (source + 1 < frames) ? source + 1 : source;
+				float fraction = static_cast<float>(at - static_cast<double>(source));
+				for (size_t channel_index = 0; channel_index < static_cast<size_t>(channels); channel_index++) {
+					res[i * static_cast<size_t>(channels) + channel_index] = in[source * static_cast<size_t>(channels) + channel_index] * (1.0f - fraction) + in[next_source * static_cast<size_t>(channels) + channel_index] * fraction;
+				}
 			}
+		} else {
+			audio::resample(in, frames, channels, file->freq, loop != 0, res);
 		}
 		SDL_AudioSpec result;
 		result.format = SDL_AUDIO_F32;
 		result.channels = channels;
-		result.freq = device.freq;
-		audio = MIX_LoadRawAudio(bb_audio.mixer, res, out * static_cast<size_t>(channels) * sizeof(float), &result);
+		result.freq = audio::mixer_rate;
+		converted = MIX_LoadRawAudio(bb_audio.mixer, res, out * static_cast<size_t>(channels) * sizeof(float), &result);
 		bb_free(res);
 	}
 	bb_free(data);
-	return audio;
+	return converted;
 }
 
 static float bb_clamp(float value, float lo, float hi) {
@@ -433,11 +502,14 @@ static int32_t bb_load(const char* path, int32_t is_3d) {
 		SDL_AudioSpec spec;
 		if (MIX_GetAudioFormat(sound.audio, &spec)) {
 			sound.frequency = spec.freq;
-			if (BB_COMPATIBILITY) {
-				MIX_Audio* classic = bb_classic_audio(real, &spec);
-				if (classic) {
+			if (spec.freq != audio::mixer_rate) {
+				MIX_Audio* converted = bb_converted_audio(real, &spec, 0);
+				if (converted) {
 					MIX_DestroyAudio(sound.audio);
-					sound.audio = classic;
+					sound.audio = converted;
+					if (!BB_COMPATIBILITY) {
+						sound.loop_path = SDL_strdup(real);
+					}
 				}
 			}
 		}
@@ -500,6 +572,7 @@ void bb_free_sound(int32_t handle) {
 	if (sound->audio) {
 		MIX_DestroyAudio(sound->audio);
 	}
+	SDL_free(sound->loop_path);
 	memset(sound, 0, sizeof(*sound));
 }
 
@@ -508,7 +581,25 @@ void bb_loop_sound(int32_t handle) {
 		bb_handle_zero("LoopSound", "sound");
 		return;
 	}
-	bb_sound_get(handle, "LoopSound")->loop = 1;
+	bb_sound* sound = bb_sound_get(handle, "LoopSound");
+	sound->loop = 1;
+	// A converted sound was made to start and end in silence, a looped one has to go from its end into its start.
+	if (sound->loop_path) {
+		SDL_AudioSpec file;
+		file.format = SDL_AUDIO_F32;
+		file.freq = sound->frequency;
+		SDL_AudioSpec converted;
+		if (MIX_GetAudioFormat(sound->audio, &converted)) {
+			file.channels = converted.channels;
+			MIX_Audio* looped = bb_converted_audio(sound->loop_path, &file, 1);
+			if (looped) {
+				MIX_DestroyAudio(sound->audio); // Channels that already play it keep it until they end.
+				sound->audio = looped;
+			}
+		}
+		SDL_free(sound->loop_path);
+		sound->loop_path = NULL;
+	}
 }
 
 void bb_sound_volume(int32_t handle, float volume) {
@@ -577,16 +668,9 @@ static void bb_bus_hook_master(void);
 static void bb_effect_forget(int32_t slot);
 static void bb_scenes_forget(int32_t kind, int32_t target);
 
-static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
-	if (handle == 0) {
-		bb_handle_zero(what, "sound");
-		return 0;
-	}
-	bb_sound* sound = bb_sound_get(handle, what);
-	if (!bb_audio.mixer || !sound->audio) {
-		return 0;
-	}
-
+// Starts a channel with the settings of a sound. It plays what the sound has loaded, or the given stream of a file, which the channel closes
+// when it goes. The handle is that of the sound, 0 for music.
+static int32_t bb_channel_start(const bb_sound* sound, int32_t handle, SDL_IOStream* stream, int32_t entity) {
 	// Reuse the slot of a channel that is over.
 	int32_t slot = 0;
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
@@ -609,6 +693,9 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 	memset(channel, 0, sizeof(*channel));
 	channel->track = MIX_CreateTrack(bb_audio.mixer);
 	if (!channel->track) {
+		if (stream) {
+			SDL_CloseIO(stream);
+		}
 		return 0;
 	}
 	channel->used = 1;
@@ -629,7 +716,18 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 		MIX_SetTrackGroup(channel->track, bb_bus_group(channel->bus));
 	}
 
-	MIX_SetTrackAudio(channel->track, sound->audio);
+	channel->source_frequency = sound->frequency;
+	if (stream) {
+		// Closes the stream when it fails, too.
+		if (!MIX_SetTrackIOStream(channel->track, stream, true)) {
+			bb_channel_release(slot);
+			return 0;
+		}
+		// The frames of a second are the rate of the file. MIX_GetTrackAudio gives nothing for a streamed track.
+		channel->source_frequency = static_cast<int32_t>(MIX_TrackMSToFrames(channel->track, 1000));
+	} else {
+		MIX_SetTrackAudio(channel->track, sound->audio);
+	}
 	if (sound->pitch > 0 && sound->frequency > 0) {
 		channel->ratio = static_cast<float>(sound->pitch) / static_cast<float>(sound->frequency);
 		MIX_SetTrackFrequencyRatio(channel->track, channel->ratio);
@@ -650,24 +748,46 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 	return slot;
 }
 
+static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
+	if (handle == 0) {
+		bb_handle_zero(what, "sound");
+		return 0;
+	}
+	bb_sound* sound = bb_sound_get(handle, what);
+	if (!bb_audio.mixer || !sound->audio) {
+		return 0;
+	}
+	return bb_channel_start(sound, handle, NULL, entity);
+}
+
 int32_t bb_play_sound(int32_t handle) {
 	return bb_play(handle, 0, "PlaySound");
 }
 
 void bb_pause_channel(int32_t handle);
 
-// Music is a sound that is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can
-// be loaded from, MIDI is not supported.
+// Music is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can be loaded from,
+// MIDI is not supported. It is streamed: the channel decodes the file while it plays, so a long track starts at once and takes no memory, and
+// it is resampled while it plays.
 int32_t bb_play_music(const char* path, int32_t flags) {
-	int32_t sound = bb_load(path, 0);
-	if (!sound) {
+	if (!path || !bb_audio_ready()) {
 		return 0;
 	}
-	if (flags & 1) {
-		bb_loop_sound(sound);
+	char* real = bb_path_utf8(path); // SDL takes UTF-8.
+	int32_t channel = 0;
+	SDL_IOStream* file = SDL_IOFromFile(real, "rb");
+	if (file) {
+		bb_sound music;
+		memset(&music, 0, sizeof(music));
+		music.volume = 1.0f;
+		music.loop = flags & 1;
+		music.bus = bb_audio.music_bus;
+		channel = bb_channel_start(&music, 0, file, 0);
+		if (!channel) {
+			bb_report_missing_audio_codec(real);
+		}
 	}
-	bb_audio.sounds[sound].bus = bb_audio.music_bus;
-	int32_t channel = bb_play(sound, 0, "PlayMusic");
+	bb_free(real);
 	if (channel && (flags & 2)) {
 		bb_pause_channel(channel);
 	}
@@ -742,9 +862,8 @@ void bb_channel_pitch(int32_t handle, int32_t hertz) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelPitch");
 	bb_movie_owns(channel, "ChannelPitch");
 	if (channel && (hertz > 0)) {
-		bb_sound* sound = &bb_audio.sounds[channel->sound];
-		if (sound->frequency > 0) {
-			channel->ratio = static_cast<float>(hertz) / static_cast<float>(sound->frequency);
+		if (channel->source_frequency > 0) {
+			channel->ratio = static_cast<float>(hertz) / static_cast<float>(channel->source_frequency);
 			MIX_SetTrackFrequencyRatio(channel->track, channel->ratio);
 		}
 	}

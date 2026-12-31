@@ -59,6 +59,17 @@ Function JourneyClamp(v)
 	Return v
 End Function
 
+; The nearest power of two to n. The original Blitz3D makes every texture a power of two in size and leaves the pixels it adds
+; empty, so a texture made at another size only fills part of itself: the sizes made from the detail are rounded with this.
+Function JourneyPow2(n)
+	p = 1
+	While p * 2 <= n
+		p = p * 2
+	Wend
+	If n - p > p * 2 - n Then p = p * 2
+	Return p
+End Function
+
 Function JourneyRGB(r, g, b)
 	Return $FF000000 Or (JourneyClamp(r) Shl 16) Or (JourneyClamp(g) Shl 8) Or JourneyClamp(b)
 End Function
@@ -177,7 +188,7 @@ Function JourneyMaterial(kind, size)
 		Next
 	Next
 	UnlockBuffer bn : UnlockBuffer ba
-	TextureBlend nm, 6
+	JourneyNormalBlend nm
 	JourneyMatTex(kind, 0) = nm
 	JourneyMatTex(kind, 1) = JourneyTexture(kind, size)
 	JourneyMatTex(kind, 2) = ao
@@ -200,10 +211,18 @@ End Function
 ; makes it first (JourneySceneCreate, SegmentCreate does), ClearWorld frees it. Hiding it hides the scene, as games do it for
 ; cameras that should not see the world (post-processing, render targets).
 Global JourneyScene
+; Sectors, as Blitz3D games keep what is far from the origin precise with float positions: the scene's own coordinates can be far
+; out, but JourneyOrigin moves the scene so that the point JourneyOrX, JourneyOrY, JourneyOrZ of it is at 0, 0, 0, and everything
+; near the player is near the origin. JourneyFree is a pivot of the scene that stays at the origin: what is placed in coordinates of
+; the world (the particles) hangs from it.
+Global JourneyFree, JourneyOrX#, JourneyOrY#, JourneyOrZ#
 
 Function JourneySceneCreate()
 	JourneyScene = CreatePivot()
+	JourneyFree = CreatePivot(JourneyScene)
+	JourneyOrX = 0 : JourneyOrY = 0 : JourneyOrZ = 0
 End Function
+
 
 Function JourneyCamera(r, g, b, far#)
 	cam = CreateCamera()
@@ -256,8 +275,10 @@ Function JourneyScan(name$, size#)
 End Function
 
 Function JourneyModel(name$, animated)
-	If animated Then m = LoadAnimMesh(JourneyAssets$ + name$) Else m = LoadMesh(JourneyAssets$ + name$)
-	If m = 0 Then RuntimeError "Could not load " + JourneyAssets$ + name$
+	file$ = JourneyAssets$ + JourneyModelFile$(name$)
+	If animated Then m = LoadAnimMesh(file$) Else m = LoadMesh(file$)
+	If m = 0 Then RuntimeError "Could not load " + file$
+	If animated Then JourneyModelSequences m, file$
 	HideEntity m
 	Return m
 End Function
@@ -441,6 +462,13 @@ Function JourneyFreeCommon()
 	Next
 End Function
 
+; surf, or a new surface of mesh when verts more vertices or tris more triangles would not fit into surf (JourneySurfaceMax).
+Function JourneySurfaceRoom(mesh, surf, verts, tris)
+	max = JourneySurfaceMax()
+	If CountVertices(surf) + verts > max Or CountTriangles(surf) + tris > max Then Return CreateSurface(mesh)
+	Return surf
+End Function
+
 ; ---------------------------------------------------------------------------------------------------------------------------------
 ; Particle systems that are one mesh each, the way games did it in Blitz3D: every particle is a quad of the one surface, and every frame
 ; the CPU moves the particles and writes the four corners of every quad, turned to the camera, with VertexCoords and fades it with
@@ -454,6 +482,7 @@ Global JourneyPsUsed = 0
 
 Type JourneyPs
 	Field mesh, surf
+	Field quads                        ; quads per surface (all in one unless JourneySurfaceMax says otherwise)
 	Field base, cap, nextfree
 	Field life, size#, grow#, gravity#
 	Field r, g, b
@@ -472,23 +501,47 @@ Function JourneyPsCreate.JourneyPs(cap, tex, blend, life, size#, grow#, gravity#
 	ps\life = life : ps\size = size : ps\grow = grow : ps\gravity = gravity
 	ps\r = r : ps\g = g : ps\b = b
 	ps\alpha = 1
-	ps\mesh = CreateMesh(JourneyScene)
-	ps\surf = CreateSurface(ps\mesh)
+	ps\mesh = CreateMesh(JourneyFree)
+	ps\quads = JourneySurfaceMax() / 4
+	If ps\quads > cap Then ps\quads = cap
+	If ps\quads < 1 Then ps\quads = 1
 	For i = 0 To cap - 1
-		v = AddVertex(ps\surf, 0, 0, 0, 0, 0)
-		AddVertex ps\surf, 0, 0, 0, 1, 0
-		AddVertex ps\surf, 0, 0, 0, 1, 1
-		AddVertex ps\surf, 0, 0, 0, 0, 1
-		AddTriangle ps\surf, v, v + 1, v + 2
-		AddTriangle ps\surf, v, v + 2, v + 3
+		If i Mod ps\quads = 0 Then surf = CreateSurface(ps\mesh)
+		v = AddVertex(surf, 0, 0, 0, 0, 0)
+		AddVertex surf, 0, 0, 0, 1, 0
+		AddVertex surf, 0, 0, 0, 1, 1
+		AddVertex surf, 0, 0, 0, 0, 1
+		AddTriangle surf, v, v + 1, v + 2
+		AddTriangle surf, v, v + 2, v + 3
 		JourneyPlife(ps\base + i) = 0
 	Next
+	ps\surf = GetSurface(ps\mesh, 1)
 	EntityTexture ps\mesh, tex
 	EntityFX ps\mesh, 1 + 2 + 16 + 32
 	EntityBlend ps\mesh, blend
 	; The quads move every frame: the bounds of the mesh would be stale, so the mesh is never culled.
 	MeshCullBox ps\mesh, -100000, -100000, -100000, 200000, 200000, 200000
 	Return ps
+End Function
+
+; Moves the scene so that its point x, y, z is at the origin. What is kept in coordinates of the world moves with it: the particles
+; here; the caller moves its cameras and the rest of its own (by the returned shift, JourneyShiftX/Y/Z).
+Global JourneyShiftX#, JourneyShiftY#, JourneyShiftZ#
+Function JourneyOrigin(x#, y#, z#)
+	dx# = JourneyOrX - x : dy# = JourneyOrY - y : dz# = JourneyOrZ - z
+	JourneyShiftX = dx : JourneyShiftY = dy : JourneyShiftZ = dz
+	If dx = 0 And dy = 0 And dz = 0 Then Return False
+	JourneyOrX = x : JourneyOrY = y : JourneyOrZ = z
+	PositionEntity JourneyScene, -x, -y, -z
+	PositionEntity JourneyFree, x, y, z
+	For i = 0 To JourneyPsUsed - 1
+		JourneyPx(i) = JourneyPx(i) + dx : JourneyPy(i) = JourneyPy(i) + dy : JourneyPz(i) = JourneyPz(i) + dz
+	Next
+	For ps.JourneyPs = Each JourneyPs
+		ps\cx = ps\cx + dx : ps\cy = ps\cy + dy : ps\cz = ps\cz + dz
+		PositionEntity ps\mesh, ps\cx, ps\cy, ps\cz
+	Next
+	Return True
 End Function
 
 ; Starts count particles at x, y, z, going up at speed with spread to the sides.
@@ -546,9 +599,11 @@ Function JourneyPsUpdate(ps.JourneyPs, cam)
 	ox# = ps\cx : oy# = ps\cy : oz# = ps\cz
 	sx# = 0 : sy# = 0 : sz# = 0
 	alive = 0
+	v = -4
 	For n = 0 To ps\cap - 1
 		i = ps\base + n
-		v = n * 4
+		v = v + 4
+		If v >= ps\quads * 4 Then surf = GetSurface(ps\mesh, n / ps\quads + 1) : v = 0
 		If JourneyPlife(i) > 0 Then
 			alive = alive + 1
 			JourneyPlife(i) = JourneyPlife(i) - 1

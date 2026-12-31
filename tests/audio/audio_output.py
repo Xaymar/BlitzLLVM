@@ -11,4 +11,4 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from audio_parts import run_parts  # noqa: E402
 
-run_parts("audio_output", ["pitch", "buses", "doppler", "falloff", "rendering", "movies"])
+run_parts("audio_output", ["pitch", "resampling", "buses", "doppler", "falloff", "rendering", "movies"])

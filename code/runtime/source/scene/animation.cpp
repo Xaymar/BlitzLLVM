@@ -1039,7 +1039,7 @@ float bb_anim_time(int32_t handle) {
 	return a.time - a.sequences[static_cast<uint32_t>(a.sequence)].first;
 }
 
-// Shows the model as it is at a time of a sequence, without playing it.
+// Shows the model as it is at a time of a sequence, without playing it: an animation that plays stops, as in the original.
 void bb_set_anim_time(int32_t handle, float time, int32_t sequence) {
 	implicit_rest_pose(handle, false, "SetAnimTime");
 	animation& a = need_animation(handle, "SetAnimTime");
@@ -1051,6 +1051,7 @@ void bb_set_anim_time(int32_t handle, float time, int32_t sequence) {
 	}
 	a.sequence = sequence;
 	a.time = a.sequences[static_cast<uint32_t>(sequence)].first + time;
+	a.mode = 0;
 	a.trans_length = 0; // Showing a time directly ends a change in progress.
 	apply_pose(a, a.time);
 }

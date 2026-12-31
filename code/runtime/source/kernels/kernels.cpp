@@ -83,6 +83,17 @@ static void swap_rb_neon(uint8_t* dst, const uint8_t* src, size_t count, int32_t
 	const uint8x16_t shuffle = vld1q_u8(table);
 	const uint32x4_t opaque = vdupq_n_u32(0xFF000000u);
 	size_t i = 0;
+	// 16 pixels per round, in four registers at once.
+	for (; i + 16 <= count; i += 16) {
+		uint8x16x4_t v = vld1q_u8_x4(src + i * 4);
+		for (int32_t k = 0; k < 4; k++) {
+			v.val[k] = vqtbl1q_u8(v.val[k], shuffle);
+			if (!keep_alpha) {
+				v.val[k] = vreinterpretq_u8_u32(vorrq_u32(vreinterpretq_u32_u8(v.val[k]), opaque));
+			}
+		}
+		vst1q_u8_x4(dst + i * 4, v);
+	}
 	for (; i + 4 <= count; i += 4) {
 		uint8x16_t v = vqtbl1q_u8(vld1q_u8(src + i * 4), shuffle);
 		if (!keep_alpha) {
@@ -437,6 +448,10 @@ static int32_t ascii_case_avx2(char* dst, const char* src, size_t count, int32_t
 
 #ifdef BB_KERNEL_ARM
 static int32_t ascii_case_neon(char* dst, const char* src, size_t count, int32_t upper) {
+	// From here on the scalar loop as the compiler vectorizes it (64 bytes per round) is faster than 16 bytes per round by hand.
+	if (count >= 512) {
+		return ascii_case_scalar(dst, src, count, upper);
+	}
 	const uint8x16_t from = vdupq_n_u8(upper ? 'a' : 'A');
 	const uint8x16_t span = vdupq_n_u8(26);
 	const uint8x16_t step = vdupq_n_u8(upper ? static_cast<uint8_t>(-32) : 32);

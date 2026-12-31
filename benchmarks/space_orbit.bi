@@ -258,6 +258,13 @@ End Function
 ; One frame of the orbit layer: the glow of the air placed for the camera; the fog of the local camera (fogfar in metres, 0 for none).
 Function OrbitUpdate(fogfar#)
 	If sp_orbok = False Then Return
+	If sp_sky = False Then
+		; Under the clouds the layer is off (SpSky): the finer patches are not needed any more.
+		OrShow or_root, True
+		OrFreeBelow or_root
+		or_shown = 1
+		Return
+	EndIf
 	TFormPoint EntityX(sp_ocam, True), EntityY(sp_ocam, True), EntityZ(sp_ocam, True), 0, sp_orb
 	cx# = TFormedX() : cy# = TFormedY() : cz# = TFormedZ()
 	or_budget = 2 * JourneyScale + 1
@@ -327,7 +334,7 @@ Function OrbitUpdate(fogfar#)
 	If fogfar > 0 Then
 		CameraFogMode sp_ocam, 1
 		CameraFogColor sp_ocam, sp_skyr, sp_skyg, sp_skyb
-		CameraFogRange sp_ocam, fogfar * 0.12 / 1000.0, fogfar / 1000.0
+		CameraFogRange sp_ocam, fogfar * 0.12 / 1000.0 * SP_ORBS, fogfar / 1000.0 * SP_ORBS
 	Else
 		CameraFogMode sp_ocam, 0
 	EndIf

@@ -39,6 +39,11 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/ufbx/ufbx.c")
 	message(FATAL_ERROR "The submodule 'third_party/ufbx' is missing, run 'git submodule update --init' first.")
 endif()
 
+# r8brain-free-src is headers only, included by audio/resample.cpp.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/r8brain/CDSPResampler.h")
+	message(FATAL_ERROR "The submodule 'third_party/r8brain' is missing, run 'git submodule update --init' first.")
+endif()
+
 # VulkanMemoryAllocator is a single header with its implementation in one source file of the runtime, so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include/vk_mem_alloc.h")
 	message(FATAL_ERROR "The submodule 'third_party/VulkanMemoryAllocator' is missing, run 'git submodule update --init' first.")
@@ -622,7 +627,23 @@ set(_SDL3_ARGS -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=O
 # the rest, and the linker can drop none of them. SDL only allows turning it off in SDL_dynapi.h itself (a definition on the command
 # line is an #error), so the patch below does that. The definition here makes ExternalContent build SDL again when this changes.
 list(APPEND _SDL3_ARGS -DBLITZLLVM_SDL_DYNAMIC_API=OFF)
+# An audio stream that resamples holds back some frames of its input, and SDL_GetAudioStreamData does not ask the get callback for them. So the
+# first read of a stream that is fed by one comes up short, which SDL_mixer mixes as silence in the sound, shortly after it starts. The patch
+# below asks for those frames too. It only changes SDL3 as built here: with the system's SDL3 the silence stays.
+list(APPEND _SDL3_ARGS -DBLITZLLVM_SDL_REQUEST_PADDING=ON)
 function(blitz_patch_sdl3 TEMP_PATH SOURCE_PATH BINARY_PATH INSTALL_PATH)
+	set(_FILE "${SOURCE_PATH}/src/audio/SDL_audiocvt.c")
+	file(READ "${_FILE}" _CONTENT)
+	if(NOT _CONTENT MATCHES "// BlitzLLVM: padding")
+		string(REGEX REPLACE "( +)(additional_request = SDL_GetResamplerInputFrames\\(additional_request, resample_rate, resample_offset\\);)(\r?\n)"
+			"\\1\\2\\3\\1if (additional_request > 0) { // BlitzLLVM: padding, see dependencies.cmake\\3\\1    additional_request += SDL_GetResamplerPaddingFrames(resample_rate);\\3\\1    total_request = SDL_max(total_request, additional_request);\\3\\1}\\3"
+			_CONTENT "${_CONTENT}")
+		if(NOT _CONTENT MATCHES "// BlitzLLVM: padding")
+			message(FATAL_ERROR "SDL changed: the input that a get callback is asked for is no longer computed where '${_FILE}' had it.")
+		endif()
+		file(WRITE "${_FILE}" "${_CONTENT}")
+	endif()
+
 	set(_FILE "${SOURCE_PATH}/src/dynapi/SDL_dynapi.h")
 	file(READ "${_FILE}" _CONTENT)
 	# The line ending is kept, as a checkout on Windows may have CRLF.

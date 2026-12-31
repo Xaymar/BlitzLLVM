@@ -13,6 +13,7 @@
 # and the NVIDIA driver treat dungeon.exe as a game, and it was held to the refresh rate while it had focus, with BlitzLLVM and the
 # original Blitz3D alike.
 import argparse
+import atexit
 import csv
 import datetime
 import json
@@ -42,6 +43,21 @@ SHARED_INCLUDES = ("bench_begin.bi", "bench_end.bi")
 def program_name():
     """A file name, without extension, that no program, game or driver profile has: a letter and 12 random hex digits."""
     return "b" + secrets.token_hex(6)
+
+
+def remove_files(files):
+    """Removes files that were built outside of a temporary folder. Windows can hold the file of a program for a while after it ended."""
+    for f in files:
+        for attempt in range(10):
+            try:
+                os.remove(f)
+                break
+            except FileNotFoundError:
+                break
+            except PermissionError:
+                time.sleep(0.5)
+        else:
+            print("Could not remove %s, it is still in use." % f)
 
 
 def program_path(directory, exe=None):
@@ -98,16 +114,17 @@ def copy_synced(source, target):
     sys.exit("Could not read back %s." % target)
 
 
-def copy_includes(directory, name, llvm, profile=False):
+def copy_includes(directory, name, llvm, profile=False, own_variant=None):
     """Copies the Blitz include files of benchmark name next to its source in directory: the shared ones, the one of the compiler as
-    bench_compiler.bi, the benchmark's own part for the compiler (<name>_llvm.bi or <name>_original.bi) as <name>_compiler.bi, and
-    bench_profile_on.bi (a BlitzLLVM build with --profile) or bench_profile_off.bi as bench_profile.bi."""
+    bench_compiler.bi, the benchmark's own part for the compiler (<name>_llvm.bi or <name>_original.bi, or <name>_<own_variant>.bi
+    when given) as <name>_compiler.bi, and bench_profile_on.bi (a BlitzLLVM build with --profile) or bench_profile_off.bi as
+    bench_profile.bi."""
     variant = "llvm" if llvm else "original"
     copy_synced(os.path.join(HERE, "bench_profile_%s.bi" % ("on" if llvm and profile else "off")), os.path.join(directory, "bench_profile.bi"))
     for f in SHARED_INCLUDES:
         copy_synced(os.path.join(HERE, f), os.path.join(directory, f))
     copy_synced(os.path.join(HERE, "bench_%s.bi" % variant), os.path.join(directory, "bench_compiler.bi"))
-    own = os.path.join(HERE, "%s_%s.bi" % (name, variant))
+    own = os.path.join(HERE, "%s_%s.bi" % (name, own_variant or variant))
     if os.path.isfile(own):
         copy_synced(own, os.path.join(directory, name + "_compiler.bi"))
 
@@ -148,6 +165,8 @@ class Runner:
         benchmark (loading_meshes uses the ones of loading)."""
         self.name = name
         self.own = own or name
+        # The benchmark's own include of another compiler (journey.py --as-original builds BlitzLLVM with journey_original.bi).
+        self.own_variant = None
         self.parser = argparse.ArgumentParser(description=doc.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=doc)
         p = self.parser
         p.add_argument("--blitzcc", help="the compiler: BlitzLLVM's blitzcc or the original Blitz3D's bin/blitzcc.exe")
@@ -163,6 +182,8 @@ class Runner:
         p.add_argument("--label", default="", help="name of this run in the result, such as the GPU")
         p.add_argument("--shot", help="save the last frame to this file")
         p.add_argument("--no-save", action="store_true", help="don't write benchmarks/results/")
+        p.add_argument("--bin-dir", help="build the program into this folder, still under a random name, and remove it again afterwards: for files that have to be "
+                       "next to it, such as DxWrapper's ddraw.dll for the original (default: a temporary folder; $BENCH_PROGRAM is not used then)")
         p.add_argument("--json", help="also write the result (the RESULT values and the frame times) to this file, for ab.py")
         self.quick_frames = quick_frames
         self.args = None
@@ -218,12 +239,18 @@ class Runner:
     def build(self, directory, files=()):
         """Builds the benchmark in directory under a random name and returns the path of the program. files are more files to copy
         next to the source."""
-        program = program_path(directory)
+        if self.args.bin_dir:
+            folder = os.path.abspath(self.args.bin_dir)
+            os.makedirs(folder, exist_ok=True)
+            before = set(os.listdir(folder))
+            program = os.path.join(folder, program_name() + (".exe" if platform.system() == "Windows" else ""))
+        else:
+            program = program_path(directory)
         # Compiled from a copy with the includes of this compiler next to it, whatever folder the original compiler resolves
         # includes from.
         source = os.path.join(directory, self.name + ".bb")
         copy_synced(os.path.join(HERE, self.name + ".bb"), source)
-        copy_includes(directory, self.own, self.llvm, self.args.profile)
+        copy_includes(directory, self.own, self.llvm, self.args.profile, self.own_variant)
         for f in files:
             shutil.copy(f, directory)
         # A build that fails with an include error (a file that is not visible yet right after it was written, seen with the
@@ -233,6 +260,9 @@ class Runner:
             if build.returncode == 0 or "include" not in (build.stdout + build.stderr).lower():
                 break
             time.sleep(1 + attempt)
+        if self.args.bin_dir:
+            # The program and the libraries that blitzcc put next to it, not what was in the folder already.
+            atexit.register(remove_files, [os.path.join(folder, f) for f in sorted(set(os.listdir(folder)) - before)])
         if build.returncode != 0:
             sys.exit("Building the benchmark failed (exit code %d):\n%s" % (build.returncode, (build.stdout + build.stderr)[-2000:]))
         return program
