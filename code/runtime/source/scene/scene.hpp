@@ -34,12 +34,20 @@
 #include "core/buffer.hpp"
 #include "core/handles.hpp"
 #include "core/prefetch.hpp"
+#include "scene/camera_data.hpp"
 #include "scene/custom_blend.hpp"
+#include "scene/entity_type.hpp"
+#include "scene/level_data.hpp"
+#include "scene/light_data.hpp"
 #include "scene/long_triangle.hpp"
+#include "scene/look_data.hpp"
 #include "scene/material.hpp"
+#include "scene/plane_data.hpp"
 #include "scene/render_state.hpp"
+#include "scene/sprite_data.hpp"
 #include "scene/stencil_setting.hpp"
 #include "scene/surface.hpp"
+#include "scene/terrain_data.hpp"
 #include "scene/touched.hpp"
 #include "scene/turn.hpp"
 #include "scene/vertex3d.hpp"
@@ -76,180 +84,7 @@ namespace blitzllvm::runtime {
 	struct anim_node;
 	struct blend_shape_state;
 
-	/** What an entity is. It never changes while the entity lives, except for the stand-in of LoadAnimMesh with AsyncLoading (set_entity_type). */
-	enum class entity_type : uint8_t {
-		INVALID = 0, // A free slot.
-		// Not drawn:
-		PIVOT = 1,
-		CAMERA = 2,
-		LIGHT = 3,
-		LISTENER = 4,
-		MIRROR = 5,
-		// Drawn, all with bit 3 set (see is_drawn):
-		MESH = 8, // Also the models of LoadMD2.
-		SPRITE = 9,
-		PLANE = 10,
-		TERRAIN = 11,
-		BSP = 12,
-	};
-
-	/** Whether entities of the type have surfaces and a look. The mesh commands take all of them, not only MESH. */
-	constexpr bool is_drawn(entity_type type) {
-		return (static_cast<uint8_t>(type) & 8) != 0;
-	}
-
-	/** Whether the type is one that was asked for. Asking for MESH means everything that is drawn: to a program sprites, planes, terrains
-		and levels are meshes too. */
-	constexpr bool is_type(entity_type type, entity_type wanted) {
-		return (wanted == entity_type::MESH) ? is_drawn(type) : (type == wanted);
-	}
-
-	/** Whether the entity is only a place in the scene: nothing of it is drawn, and it is neither a camera nor a light. */
-	constexpr bool is_place(entity_type type) {
-		return (type == entity_type::PIVOT) || (type == entity_type::LISTENER) || (type == entity_type::MIRROR);
-	}
-
-	// The bits of entity::drawn.skeleton: a mesh of CreateAnimMesh, a mesh whose rest pose was taken (CaptureRestPose), and a mesh whose
-	// bones were taken where they are by its first SetAnimKey, before its vertices are (see implicit_rest_pose).
-	constexpr uint8_t skeleton_mesh = 1;
-	constexpr uint8_t skeleton_rest = 2;
-	constexpr uint8_t skeleton_nodes = 4;
-
-	// The values of entity::drawn.sprite_mode, which are those of SpriteViewMode minus 1.
-	constexpr uint8_t sprite_facing = 0;
-	constexpr uint8_t sprite_fixed = 1;
-	constexpr uint8_t sprite_free = 2;
-	constexpr uint8_t sprite_upright = 3;
-
-	// The value of entity::drawn.blend for a blend of SetEntityBlend. The others are those of EntityBlend minus 1.
-	constexpr uint8_t blend_is_custom = 3;
-
-	// A heightmap that is drawn as a mesh. Heights go from 0 to 1.
-	struct terrain_data {
-		int32_t size = 0; // Cells along each side, there is one more row of heights.
-		float* heights = nullptr;
-		bool dirty = true;
-		bool smooth = true;
-	};
-
-	/** The types of CreateLight, with the numbers that programs use. */
-	enum class light_type : int8_t { DIRECTIONAL = 1, POINT = 2, SPOT = 3 };
-
-	/** The type of a light from the number of a program or a model: everything that is none is DIRECTIONAL. */
-	constexpr light_type light_type_of(int32_t type) {
-		return ((type < 1) || (type > 3)) ? light_type::DIRECTIONAL : static_cast<light_type>(type);
-	}
-
-	// What only a light has, kept out of entity like camera_data: a scene has a few lights and thousands of other entities.
-	struct light_data {
-		light_type type = light_type::DIRECTIONAL;
-		float32_vector3_t color = {1, 1, 1};
-		float range = 1000;
-		float32_vector2_t cone = {0, 90}; // Inner and outer angle of a spot light, in degrees.
-	};
-
-	// What only a level of LoadBSP has, kept out of entity like camera_data (made by the loader, freed with the entity).
-	struct level_data {
-		float32_vector3_t ambient = {0, 0, 0}; // BSPAmbientLight, which is added to the light of the level.
-		int32_t lights = 0; // How many light entities of the map became point lights.
-		float32_vector3_t tint = {1, 1, 1}; // BSPLightmapColor, which the whole level is multiplied with.
-	};
-
-	// What only a plane of CreatePlane has, kept out of entity like camera_data (made by CreatePlane, freed with the entity).
-	struct plane_data {
-		int32_t divisions = 1; // A plane is drawn as the part of the ground that a camera sees, with this many divisions.
-		surface* draw = nullptr; // Where that part is made for the renderer, as it depends on the camera.
-	};
-
 	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
-
-	// What only a camera has: kept out of entity, which every mesh, pivot and light walks through each frame, so that entity stays small
-	// (a scene has one or two cameras, and thousands of other entities).
-	struct camera_data {
-		float cam_near = 1;
-		float cam_far = 1000;
-		float cam_zoom = 1;
-		float32_vector4_t cam_color = {0, 0, 0, 1}; // CameraClsColor: red, green, blue and alpha between 0 and 1.
-		bool cam_clear_color = true;
-		bool cam_clear_depth = true;
-		// The small settings fill the holes before the ints and before the matrices, which are aligned to 16.
-		int8_t cam_dither = -1; // CameraDither: 0 off, 1 on, -1 what Dither is.
-		int8_t cam_antialias = -1; // CameraAntiAlias: 0 off, 1 SMAA, 2 SMAA T2x, -1 what AntiAlias is.
-		int32_rect_t cam_viewport = {0, 0, -1, -1}; // Width and height of -1 use the whole buffer.
-		int32_t cam_projection = 1; // 0 = disabled, 1 = perspective, 2 = orthographic
-		int32_t cam_cull_source = 0; // CameraCullingSource: the camera whose culling this one uses, 0 for its own.
-		int32_t cam_buffer = 0; // SetCameraBuffer: the buffer the camera always draws to, 0 for the one of SetBuffer.
-		int32_t cam_depth_buffer = 0; // SetCameraDepthBuffer: the buffer of a D32F texture, 0 for none. Without a buffer of SetCameraBuffer the camera
-		// draws only the depth, into it; with one, it is not used yet.
-		int32_t cam_view_of = 0; // SetCameraViewOf: the camera whose pass of RenderWorld this one always shares, 0 for none.
-		bool cam_custom_projection = false; // SetCameraProjectionMatrix: cam_projection_matrix replaces CameraRange, CameraZoom and CameraProjMode.
-		bool cam_custom_view = false; // SetCameraViewMatrix: cam_view_matrix replaces where the camera entity is.
-		bool cam_stencil = false; // SetCameraStencil: the depth buffer the camera draws with has stencil, and entities with SetEntityStencil use it.
-		bool cam_stencil_clear = true; // SetCameraStencilClear: whether the stencil is cleared when the camera starts drawing, and to what.
-		uint8_t cam_channels = 15; // SetCameraChannels: the colors that the camera draws and clears, bits 0 to 3 red, green, blue, alpha.
-		uint8_t cam_depth_test = 3; // SetCameraDepthTest: the comparison of the draws that set none, 0 never .. 7 always (3 less or equal, nearer or as near).
-		bool cam_depth_write = true; // SetCameraDepthWrite: whether the draws that set nothing write depth.
-		float cam_cls_depth = 1.0f; // SetCameraClsDepth: what the depth is cleared to, 0 at the near and 1 at the far plane.
-		float32_matrix4x4_t cam_projection_matrix = {}; // As the program gave it: Y up, depth 0 at the near and 1 at the far plane, column-major.
-		float32_matrix4x4_t cam_view_matrix = {}; // From the world to the camera, column-major, the last row 0 0 0 1.
-		std::array<float32_vector4_t, 6> cam_clip_planes = {}; // SetCameraClipPlane: a, b, c and d of each plane in the world; what has ax + by + cz + d < 0 is cut away.
-		int32_t cam_clip_enabled = 0; // SetCameraClipPlaneEnabled: one bit for each plane.
-		uint8_t cam_stencil_value = 0;
-		int32_t fog_mode = 0; // 0 = off, 1 = linear, 2 = linear by the distance to the camera
-		float fog_near = 1;
-		float fog_far = 1000;
-		float32_vector3_t fog_color = {0, 0, 0};
-	};
-
-	// What only a sprite has.
-	struct sprite_data {
-		float32_vector2_t scale = {1, 1};
-		float32_vector2_t handle = {0, 0}; // Where the sprite is held, in half the size of it.
-		float angle = 0;
-	};
-
-	// How an entity looks: what only the types that are drawn have (is_drawn).
-	struct look_data {
-		float32_vector4_t color = {1, 1, 1, 1}; // Red, green, blue and alpha.
-		int32_t texture = 0; // Handle, 0 for none.
-		std::array<int32_t, 7> layers = {}; // The textures on the layers after the first, which are drawn over it.
-		int32_t fx = 0; // 1 = fullbright, 2 = vertex colors, 4 = flat shading, 8 = no fog, 16 = two-sided, 32 = vertex alpha
-		int32_t custom_blend = 0; // The blend of SetEntityBlend (see custom_blend), if drawn.blend says that it has one.
-		uint32_t blend_color = 0xFFFFFFFFu; // SetEntityBlendColor, as red, green, blue and alpha bytes from the low bits.
-		uint32_t render = 0; // SetEntityDepthTest and the rest: a render_state_id, 0 for none.
-		float shininess = 0;
-		float depth_fade = 0; // SpriteDepthFade, EntityDepthFade: how far from what is behind it a blended entity fades out, 0 for not at all.
-		// Fades out between these distances to the camera, if far is not 0.
-		float fade_near = 0;
-		float fade_far = 0;
-
-		// What only one type of them has. Use terrain_of and the rest to ask an entity whose type is not known.
-		union {
-			sprite_data sprite; // SPRITE
-			terrain_data* terrain; // TERRAIN
-			plane_data* plane; // PLANE
-			level_data* level; // BSP
-			md2_state* md2; // MESH: null if it is not from an .md2 file, see models/md2.cpp
-		};
-
-		std::array<float32_vector3_t, 2> cull_box = {}; // The corner (x, y, z) and the size (width, height, depth)
-		// SetEntityStencil, SetEntityStencilBack: starts unset (stencil_unset in compare[0]), when the brush of the surface decides.
-		stencil_setting stencil = {
-			{7 | stencil_unset, 7},
-            {                0, 0},
-            {                0, 0},
-            {                0, 0},
-            0, 0xFF, 0xFF
-		};
-
-		explicit look_data(entity_type type) {
-			if (type == entity_type::SPRITE) {
-				sprite = sprite_data();
-			} else {
-				md2 = nullptr; // And with it the pointer of every other type.
-			}
-		}
-	};
 
 	struct entity {
 		// The members are in groups of whole cache lines, by what reads them together (see the static_asserts below). A few are kept away
