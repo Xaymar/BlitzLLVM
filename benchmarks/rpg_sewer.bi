@@ -587,8 +587,9 @@ Function SewerCreate()
 		w\z = BenchRnd(w\z0, w\z1)
 		w\x = BenchRnd(-2, 2)
 		w\speed = BenchRnd(0.03, 0.06) * (JourneyRndInt(0, 1) * 2 - 1)
-		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed))
-		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
+		; Out of step with the others: each starts its walk after a while of its own, at most one cycle (4 units). SetAnimTime after Animate
+		; would stop the walk in the original.
+		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed)), 0, BenchRnd(0, 4 / Abs(w\speed))
 		SewerWorld w\x, w\z
 		JourneyFace w\ent, se_wdx * Sgn(w\speed), se_wdz * Sgn(w\speed), 0
 	Next
