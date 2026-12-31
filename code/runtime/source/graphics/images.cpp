@@ -16,6 +16,7 @@
 #include <array>
 #include <string>
 #include "blitzllvm.h"
+#include "blitzllvm/runtime/core/half.hpp"
 #include "blitzllvm/runtime/core/memory.hpp"
 #include "codecs/save.hpp"
 #include "core/handle_check.hpp"

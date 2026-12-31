@@ -14,6 +14,7 @@
 #pragma once
 
 #include <array>
+#include "blitzllvm/runtime/core/half.hpp"
 #include "graphics/resources.hpp"
 
 namespace blitzllvm::runtime::gfx {
