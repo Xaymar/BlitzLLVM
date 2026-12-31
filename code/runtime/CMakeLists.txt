@@ -173,6 +173,8 @@ target_sources(blitzrt_objects PRIVATE
 	"source/audio/effects/limiter.cpp"
 	"source/audio/effects/distortion.cpp"
 	"source/audio/effects/lofi.cpp"
+	"source/audio/resample.hpp"
+	"source/audio/resample.cpp"
 	"source/files/streams.hpp"
 	"source/files/path.hpp"
 	"source/rhi/backend.cpp"
@@ -342,6 +344,7 @@ blitzrt_include_directories(SYSTEM PRIVATE
 	"${PROJECT_SOURCE_DIR}/third_party/utf8proc"
 	"${PROJECT_SOURCE_DIR}/third_party/cgltf"
 	"${PROJECT_SOURCE_DIR}/third_party/ufbx"
+	"${PROJECT_SOURCE_DIR}/third_party/r8brain"
 	"${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include"
 	"${PROJECT_SOURCE_DIR}/third_party/volk"
 )

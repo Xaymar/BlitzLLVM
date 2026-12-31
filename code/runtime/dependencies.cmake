@@ -39,6 +39,11 @@ if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/ufbx/ufbx.c")
 	message(FATAL_ERROR "The submodule 'third_party/ufbx' is missing, run 'git submodule update --init' first.")
 endif()
 
+# r8brain-free-src is headers only, included by audio/resample.cpp.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/r8brain/CDSPResampler.h")
+	message(FATAL_ERROR "The submodule 'third_party/r8brain' is missing, run 'git submodule update --init' first.")
+endif()
+
 # VulkanMemoryAllocator is a single header with its implementation in one source file of the runtime, so it is not built on its own either.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/VulkanMemoryAllocator/include/vk_mem_alloc.h")
 	message(FATAL_ERROR "The submodule 'third_party/VulkanMemoryAllocator' is missing, run 'git submodule update --init' first.")

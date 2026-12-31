@@ -19,7 +19,7 @@ fixtures = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(work, exist_ok=True)
 os.chdir(work)
 
-OUTPUT_RATE = 44100  # What the disk driver is fixed to.
+OUTPUT_RATE = 48000  # The rate that the runtime mixes at and asks the device for, which the disk driver takes.
 CYCLE = 50  # Samples of a period of the tone, so that the tone is a whole number of cycles and a loop has no seam.
 
 
@@ -126,7 +126,7 @@ def largest_step(samples):
 	return step
 
 
-def bursts(samples, window=441):
+def bursts(samples, window=OUTPUT_RATE // 100):
 	"""The loudest sample of every 10 ms, from the start of the sound."""
 	loud = [i for i, v in enumerate(samples) if abs(v) > 30]
 	if not loud:
