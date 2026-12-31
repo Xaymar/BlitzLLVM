@@ -123,4 +123,4 @@ blitzcc -Wno-implicit-lossy-real-to-int program.bb    # the default level, witho
 blitzcc -W4 -Werror=unused-function -c program.bb     # a notice that is an error
 ```
 
-[[Installation]] · [[Differences]]
+[[Using-blitzcc]] · [[Differences]]

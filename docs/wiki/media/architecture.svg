@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 802" width="1000" height="802" role="img" aria-label="The parts of BlitzLLVM">
+<style>
+text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+.title { font-size: 16px; font-weight: 600; }
+.item { font-size: 14px; text-anchor: middle; }
+.d0 { fill: #eef2f7; stroke: #8c98a8; }
+.d1 { fill: #d6e4f5; stroke: #6f93bd; }
+.d2 { fill: #bcd3ee; stroke: #6f93bd; }
+.leaf { fill: #ffffff; stroke: #a9b8ca; }
+@media (prefers-color-scheme: dark) {
+text { fill: #e6edf3; }
+.d0 { fill: #161b22; stroke: #57606a; }
+.d1 { fill: #1b2d45; stroke: #3f6694; }
+.d2 { fill: #254062; stroke: #4d7bb0; }
+.leaf { fill: #0d1117; stroke: #4b5868; }
+}
+</style>
+<rect class="d0" x="1" y="1" width="494" height="128" rx="8"/>
+<text class="title" x="13" y="22">Compiler</text>
+<rect class="leaf" x="13" y="31" width="150" height="38" rx="5"/>
+<text class="item" x="88" y="55">Lexer</text>
+<rect class="leaf" x="173" y="31" width="150" height="38" rx="5"/>
+<text class="item" x="248" y="55">Parser</text>
+<rect class="leaf" x="333" y="31" width="150" height="38" rx="5"/>
+<text class="item" x="408" y="55">Warnings</text>
+<rect class="leaf" x="13" y="79" width="230" height="38" rx="5"/>
+<text class="item" x="128" y="103">Code generation</text>
+<rect class="leaf" x="253" y="79" width="230" height="38" rx="5"/>
+<text class="item" x="368" y="103">Include files</text>
+<rect class="d0" x="505" y="1" width="494" height="128" rx="8"/>
+<text class="title" x="517" y="22">Tools</text>
+<rect class="leaf" x="517" y="31" width="230" height="38" rx="5"/>
+<text class="item" x="632" y="55">blitz-format</text>
+<rect class="leaf" x="757" y="31" width="230" height="38" rx="5"/>
+<text class="item" x="872" y="55">blitz-tidy</text>
+<rect class="leaf" x="517" y="79" width="230" height="38" rx="5"/>
+<text class="item" x="632" y="103">blitz-recompiler</text>
+<rect class="leaf" x="757" y="79" width="230" height="38" rx="5"/>
+<text class="item" x="872" y="103">blitz-lsp</text>
+<rect class="d0" x="1" y="139" width="998" height="662" rx="8"/><text class="title" x="13" y="160">Runtime, a part of every program</text>
+<rect class="d1" x="13" y="169" width="545" height="350" rx="8"/>
+<text class="title" x="25" y="190">Graphics</text>
+<rect class="leaf" x="25" y="199" width="129.2" height="52" rx="5"/>
+<text class="item" x="89.6" y="230">Window, 2D</text>
+<rect class="leaf" x="164.2" y="199" width="155.1" height="52" rx="5"/>
+<text class="item" x="241.75" y="230">Images, textures</text>
+<rect class="leaf" x="329.3" y="199" width="77.5" height="52" rx="5"/>
+<text class="item" x="368.05" y="230">Fonts</text>
+<rect class="leaf" x="416.8" y="199" width="129.2" height="52" rx="5"/>
+<text class="item" x="481.4" y="230">Picture files</text>
+<rect class="d2" x="25" y="261" width="521" height="142" rx="8"/>
+<text class="title" x="37" y="282">3D world</text>
+<rect class="leaf" x="37" y="291" width="116.8" height="45" rx="5"/>
+<text class="item" x="95.4" y="318.5">Entities</text>
+<rect class="leaf" x="163.8" y="291" width="116.8" height="45" rx="5"/>
+<text class="item" x="222.2" y="318.5">Meshes</text>
+<rect class="leaf" x="290.5" y="291" width="116.8" height="45" rx="5"/>
+<text class="item" x="348.9" y="318.5">Terrain</text>
+<rect class="leaf" x="417.2" y="291" width="116.8" height="45" rx="5"/>
+<text class="item" x="475.6" y="318.5">Sprites</text>
+<rect class="leaf" x="37" y="346" width="116.8" height="45" rx="5"/>
+<text class="item" x="95.4" y="373.5">Cameras</text>
+<rect class="leaf" x="163.8" y="346" width="116.8" height="45" rx="5"/>
+<text class="item" x="222.2" y="373.5">Lights</text>
+<rect class="leaf" x="290.5" y="346" width="116.8" height="45" rx="5"/>
+<text class="item" x="348.9" y="373.5">Animation</text>
+<rect class="leaf" x="417.2" y="346" width="116.8" height="45" rx="5"/>
+<text class="item" x="475.6" y="373.5">Model files</text>
+<rect class="d2" x="25" y="413" width="521" height="94" rx="8"/>
+<text class="title" x="37" y="434">Backends and shaders</text>
+<rect class="leaf" x="37" y="443" width="116.8" height="52" rx="5"/>
+<text class="item" x="95.4" y="474">Vulkan</text>
+<rect class="leaf" x="163.8" y="443" width="116.8" height="52" rx="5"/>
+<text class="item" x="222.2" y="474">Direct3D 11</text>
+<rect class="leaf" x="290.5" y="443" width="116.8" height="52" rx="5"/>
+<text class="item" x="348.9" y="474">OpenGL</text>
+<rect class="leaf" x="417.2" y="443" width="116.8" height="52" rx="5"/>
+<text class="item" x="475.6" y="474">Shaders</text>
+<rect class="d1" x="568" y="169" width="419" height="170" rx="8"/>
+<text class="title" x="580" y="190">Media</text>
+<rect class="d2" x="580" y="199" width="192.5" height="128" rx="8"/>
+<text class="title" x="592" y="220">Audio</text>
+<rect class="leaf" x="592" y="229" width="168.5" height="38" rx="5"/>
+<text class="item" x="676.25" y="253">Sounds, music</text>
+<rect class="leaf" x="592" y="277" width="168.5" height="38" rx="5"/>
+<text class="item" x="676.25" y="301">Buses, effects</text>
+<rect class="d2" x="782.5" y="199" width="192.5" height="128" rx="8"/>
+<text class="title" x="794.5" y="220">Movies</text>
+<rect class="leaf" x="794.5" y="229" width="168.5" height="38" rx="5"/>
+<text class="item" x="878.75" y="253">Decoding</text>
+<rect class="leaf" x="794.5" y="277" width="168.5" height="38" rx="5"/>
+<text class="item" x="878.75" y="301">Playback</text>
+<rect class="d1" x="568" y="349" width="419" height="80" rx="8"/>
+<text class="title" x="580" y="370">Input</text>
+<rect class="leaf" x="580" y="379" width="125" height="38" rx="5"/>
+<text class="item" x="642.5" y="403">Keyboard</text>
+<rect class="leaf" x="715" y="379" width="125" height="38" rx="5"/>
+<text class="item" x="777.5" y="403">Mouse</text>
+<rect class="leaf" x="850" y="379" width="125" height="38" rx="5"/>
+<text class="item" x="912.5" y="403">Joysticks</text>
+<rect class="d1" x="568" y="439" width="419" height="80" rx="8"/>
+<text class="title" x="580" y="460">Physics</text>
+<rect class="leaf" x="580" y="469" width="125" height="38" rx="5"/>
+<text class="item" x="642.5" y="493">Collisions</text>
+<rect class="leaf" x="715" y="469" width="125" height="38" rx="5"/>
+<text class="item" x="777.5" y="493">Picking</text>
+<rect class="leaf" x="850" y="469" width="125" height="38" rx="5"/>
+<text class="item" x="912.5" y="493">Rigid bodies</text>
+<rect class="d1" x="13" y="529" width="974" height="80" rx="8"/>
+<text class="title" x="25" y="550">GUI</text>
+<rect class="leaf" x="25" y="559" width="230" height="38" rx="5"/>
+<text class="item" x="140" y="583">Windows</text>
+<rect class="leaf" x="265" y="559" width="230" height="38" rx="5"/>
+<text class="item" x="380" y="583">Gadgets</text>
+<rect class="leaf" x="505" y="559" width="230" height="38" rx="5"/>
+<text class="item" x="620" y="583">Menus</text>
+<rect class="leaf" x="745" y="559" width="230" height="38" rx="5"/>
+<text class="item" x="860" y="583">Dialogs</text>
+<rect class="d1" x="13" y="619" width="974" height="80" rx="8"/>
+<text class="title" x="25" y="640">System</text>
+<rect class="leaf" x="25" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="100" y="673">Files and streams</text>
+<rect class="leaf" x="185" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="260" y="673">Network</text>
+<rect class="leaf" x="345" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="420" y="673">Processes</text>
+<rect class="leaf" x="505" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="580" y="673">Events and timers</text>
+<rect class="leaf" x="665" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="740" y="673">Clipboard</text>
+<rect class="leaf" x="825" y="649" width="150" height="38" rx="5"/>
+<text class="item" x="900" y="673">Userlibs</text>
+<rect class="d1" x="13" y="709" width="974" height="80" rx="8"/>
+<text class="title" x="25" y="730">Core</text>
+<rect class="leaf" x="25" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="100" y="763">Memory</text>
+<rect class="leaf" x="185" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="260" y="763">Objects</text>
+<rect class="leaf" x="345" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="420" y="763">Strings</text>
+<rect class="leaf" x="505" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="580" y="763">Banks</text>
+<rect class="leaf" x="665" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="740" y="763">Random numbers</text>
+<rect class="leaf" x="825" y="739" width="150" height="38" rx="5"/>
+<text class="item" x="900" y="763">Vector kernels</text>
+</svg>

@@ -117,4 +117,4 @@ unsafe = false
 
 The file is compiled where it is, so what it includes is found, and a copy of it is written next to it for a moment (`.blitz-tidy-*.bb`).
 
-[[Warnings]] · [[Installation]] · [[Differences]]
+[[Warnings]] · [[Using-blitzcc]] · [[Differences]]

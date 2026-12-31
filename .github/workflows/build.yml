@@ -16,7 +16,7 @@ name: Build
 #     (from the cache if it can), but only runs the tests of that part, and the ones that always run. The others are listed as
 #     skipped in the test comment. Skipped tests count as passed.
 #   - a change that no test depends on (documentation, the wiki, the other workflows) succeeds without building anything.
-# What belongs to which part is in tests/test_selection.json, and how it works is in docs/wiki/Building.md, Which tests run. A file without a rule
+# What belongs to which part is in tests/test_selection.json, and how it works is in docs/wiki/Testing.md, Which tests run. A file without a rule
 # runs everything. A push to root runs everything, so a rule that skips too much is found there.
 #
 # The builds: this workflow is the build of a pull request (it replaces the Pull Request workflow). Each test platform has a chain of its own:

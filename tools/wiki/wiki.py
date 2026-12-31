@@ -346,16 +346,25 @@ def category_page(dialect, category, cmds):
 
 # The groups of the sidebar, in order, and the hand written pages in each. A page that is in no group and is not a
 # command, a category or a difference is listed last, under "More", so that a new page never goes missing.
-GROUPS = [("Getting started", ["Installation", "Building"]),
+# The help has only the pages of tools/wiki/pages, so it skips the ones about the project (docs/wiki).
+PERFORMANCE_HISTORY = "Performance-History"  # The Wiki workflow adds this page after build, from the branch performance-history.
+GROUPS = [("Getting started", ["Installation", "Using-blitzcc", "Compatibility"]),
+          ("The project", ["Goals-and-Scope", "Roadmap", PERFORMANCE_HISTORY]),
+          ("Architecture", ["Architecture", "Architecture-Compiler", "Architecture-Graphics", "Architecture-Media", "Architecture-Input",
+                            "Architecture-Physics", "Architecture-System", "Architecture-GUI", "Architecture-Tools"]),
+          ("Work on it", ["Contributing", "Building", "Testing"]),
           ("Language", ["Language", "Types", "Vectors-and-Matrices", "Parameter-Modes", "Language-Quirks", "Modern-Mode", "Source-Encoding", "Include-Files", "Userlib-Declarations"]),
           ("Tools", ["Warnings", "blitz-format", "Blitz-Tidy", "Blitz-Recompiler", "Environment-Variables"])]
 
 
 def page_title(page):
     """The first heading of a built page, or its name."""
+    if page == PERFORMANCE_HISTORY:
+        return "Performance history"
     with open(os.path.join(OUT, page + ".md"), encoding="utf-8") as f:
         m = re.search(r"^# (.+)$", f.read(), re.M)
-    return m.group(1).strip() if m else page.replace("-", " ")
+    title = m.group(1).strip() if m else page.replace("-", " ")
+    return title.removeprefix("Architecture: ")  # The parts are listed under the heading Architecture.
 
 
 def generic_pages(cats):
@@ -404,7 +413,7 @@ def sidebar(cats):
     it."""
     out = ['<a href="Home">Home</a> · <a href="Command-Index">Command Index</a>', "", "<hr>", ""]
     for group, pages in GROUPS:
-        pages = [p for p in pages if os.path.exists(os.path.join(OUT, p + ".md"))]
+        pages = [p for p in pages if p == PERFORMANCE_HISTORY or os.path.exists(os.path.join(OUT, p + ".md"))]
         out.append("<b>%s</b>" % group)
         out.append("<ul>")
         out.extend('<li><a href="%s">%s</a></li>' % (p, page_title(p)) for p in pages)
@@ -571,7 +580,7 @@ def check(commands, blitzcc):
             # The table of parameters is made from the signature, so a description under another name never shows up.
             if c.params and n not in names:
                 errors.append("%s documents the parameter %s, which its signature does not have" % (c.name, n))
-    pages = {fn[:-3] for fn in os.listdir(OUT) if fn.endswith(".md")}
+    pages = {fn[:-3] for fn in os.listdir(OUT) if fn.endswith(".md")} | {PERFORMANCE_HISTORY}
     for fn in sorted(os.listdir(OUT)):
         if not fn.endswith(".md"):
             continue
