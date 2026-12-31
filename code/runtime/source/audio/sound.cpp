@@ -77,6 +77,7 @@ typedef struct bb_channel {
 	float gain3d; // What distance does to the volume of a sound that comes from an entity (1 for others).
 	float pan3d; // Where the entity is, from the listener's left (-1) to right (1).
 	int32_t frequency;
+	int32_t source_frequency; // Of the file it plays, for pitch changes.
 	float ratio; // What the sound itself is played at, the doppler shift comes on top.
 	bb_motion motion;
 	float shift; // The doppler shift that is being played, which follows the wanted one smoothly.
@@ -477,7 +478,7 @@ static MIX_Audio* bb_load_audio_mapped(const char* path, const char* utf8_path) 
 	return audio;
 }
 
-static int32_t bb_load(const char* path, int32_t is_3d, int32_t convert) {
+static int32_t bb_load(const char* path, int32_t is_3d) {
 	if (!path) {
 		return 0;
 	}
@@ -501,8 +502,7 @@ static int32_t bb_load(const char* path, int32_t is_3d, int32_t convert) {
 		SDL_AudioSpec spec;
 		if (MIX_GetAudioFormat(sound.audio, &spec)) {
 			sound.frequency = spec.freq;
-			// Compatibility mode converts music as well, as the linear interpolation is how it has to sound.
-			if ((convert || BB_COMPATIBILITY) && (spec.freq != audio::mixer_rate)) {
+			if (spec.freq != audio::mixer_rate) {
 				MIX_Audio* converted = bb_converted_audio(real, &spec, 0);
 				if (converted) {
 					MIX_DestroyAudio(sound.audio);
@@ -547,11 +547,11 @@ int32_t bb_live_sounds(void) {
 }
 
 int32_t bb_load_sound(const char* path) {
-	return bb_load(path, 0, 1);
+	return bb_load(path, 0);
 }
 
 int32_t bb_load_3d_sound(const char* path) {
-	return bb_load(path, 1, 1);
+	return bb_load(path, 1);
 }
 
 void bb_free_sound(int32_t handle) {
@@ -668,16 +668,9 @@ static void bb_bus_hook_master(void);
 static void bb_effect_forget(int32_t slot);
 static void bb_scenes_forget(int32_t kind, int32_t target);
 
-static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
-	if (handle == 0) {
-		bb_handle_zero(what, "sound");
-		return 0;
-	}
-	bb_sound* sound = bb_sound_get(handle, what);
-	if (!bb_audio.mixer || !sound->audio) {
-		return 0;
-	}
-
+// Starts a channel with the settings of a sound. It plays what the sound has loaded, or the given stream of a file, which the channel closes
+// when it goes. The handle is that of the sound, 0 for music.
+static int32_t bb_channel_start(const bb_sound* sound, int32_t handle, SDL_IOStream* stream, int32_t entity) {
 	// Reuse the slot of a channel that is over.
 	int32_t slot = 0;
 	for (uint32_t i = 1; i < bb_audio.channel_count; i++) {
@@ -700,6 +693,9 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 	memset(channel, 0, sizeof(*channel));
 	channel->track = MIX_CreateTrack(bb_audio.mixer);
 	if (!channel->track) {
+		if (stream) {
+			SDL_CloseIO(stream);
+		}
 		return 0;
 	}
 	channel->used = 1;
@@ -720,7 +716,18 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 		MIX_SetTrackGroup(channel->track, bb_bus_group(channel->bus));
 	}
 
-	MIX_SetTrackAudio(channel->track, sound->audio);
+	channel->source_frequency = sound->frequency;
+	if (stream) {
+		// Closes the stream when it fails, too.
+		if (!MIX_SetTrackIOStream(channel->track, stream, true)) {
+			bb_channel_release(slot);
+			return 0;
+		}
+		// The frames of a second are the rate of the file. MIX_GetTrackAudio gives nothing for a streamed track.
+		channel->source_frequency = static_cast<int32_t>(MIX_TrackMSToFrames(channel->track, 1000));
+	} else {
+		MIX_SetTrackAudio(channel->track, sound->audio);
+	}
 	if (sound->pitch > 0 && sound->frequency > 0) {
 		channel->ratio = static_cast<float>(sound->pitch) / static_cast<float>(sound->frequency);
 		MIX_SetTrackFrequencyRatio(channel->track, channel->ratio);
@@ -741,25 +748,46 @@ static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
 	return slot;
 }
 
+static int32_t bb_play(int32_t handle, int32_t entity, const char* what) {
+	if (handle == 0) {
+		bb_handle_zero(what, "sound");
+		return 0;
+	}
+	bb_sound* sound = bb_sound_get(handle, what);
+	if (!bb_audio.mixer || !sound->audio) {
+		return 0;
+	}
+	return bb_channel_start(sound, handle, NULL, entity);
+}
+
 int32_t bb_play_sound(int32_t handle) {
 	return bb_play(handle, 0, "PlaySound");
 }
 
 void bb_pause_channel(int32_t handle);
 
-// Music is a sound that is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can
-// be loaded from, MIDI is not supported.
+// Music is played once, or looped when bit 0 of the flags is set. Bit 1 starts it paused. It can be any file that sounds can be loaded from,
+// MIDI is not supported. It is streamed: the channel decodes the file while it plays, so a long track starts at once and takes no memory, and
+// it is resampled while it plays.
 int32_t bb_play_music(const char* path, int32_t flags) {
-	// Music is meant to be streamed, so it is not converted when it is loaded: it is resampled while it plays.
-	int32_t sound = bb_load(path, 0, 0);
-	if (!sound) {
+	if (!path || !bb_audio_ready()) {
 		return 0;
 	}
-	if (flags & 1) {
-		bb_loop_sound(sound);
+	char* real = bb_path_utf8(path); // SDL takes UTF-8.
+	int32_t channel = 0;
+	SDL_IOStream* file = SDL_IOFromFile(real, "rb");
+	if (file) {
+		bb_sound music;
+		memset(&music, 0, sizeof(music));
+		music.volume = 1.0f;
+		music.loop = flags & 1;
+		music.bus = bb_audio.music_bus;
+		channel = bb_channel_start(&music, 0, file, 0);
+		if (!channel) {
+			bb_report_missing_audio_codec(real);
+		}
 	}
-	bb_audio.sounds[sound].bus = bb_audio.music_bus;
-	int32_t channel = bb_play(sound, 0, "PlayMusic");
+	bb_free(real);
 	if (channel && (flags & 2)) {
 		bb_pause_channel(channel);
 	}
@@ -834,9 +862,8 @@ void bb_channel_pitch(int32_t handle, int32_t hertz) {
 	bb_channel* channel = bb_channel_get(handle, "ChannelPitch");
 	bb_movie_owns(channel, "ChannelPitch");
 	if (channel && (hertz > 0)) {
-		bb_sound* sound = &bb_audio.sounds[channel->sound];
-		if (sound->frequency > 0) {
-			channel->ratio = static_cast<float>(hertz) / static_cast<float>(sound->frequency);
+		if (channel->source_frequency > 0) {
+			channel->ratio = static_cast<float>(hertz) / static_cast<float>(channel->source_frequency);
 			MIX_SetTrackFrequencyRatio(channel->track, channel->ratio);
 		}
 	}
