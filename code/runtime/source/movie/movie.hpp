@@ -24,7 +24,7 @@
 #include "movie/opus_api.hpp"
 #include "movie/picture.hpp"
 
-// The sound of a movie plays on a channel of the mixer (audio/sound.cpp), so that it goes through the buses and can come from an entity.
+// The sound of a movie plays on a channel of the mixer (audio/movie_channels.cpp), so that it goes through the buses and can come from an entity.
 int32_t bb_movie_channel_open(SDL_AudioStream* stream);
 void bb_movie_channel_close(int32_t channel);
 void bb_movie_channel_run(int32_t channel, int32_t running);

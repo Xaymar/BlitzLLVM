@@ -100,7 +100,7 @@ static void disable_rounded_corners(SDL_Window* window) {
 }
 
 // Takes down what the window system of Graphics started (video, events and the joysticks), and nothing else: SDL_Quit would also take down the
-// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/sound.cpp). Its mixer would then be destroyed twice.
+// audio of SDL_mixer, which belongs to the program and is taken down by its own exit hook (audio/device.cpp). Its mixer would then be destroyed twice.
 static void quit_window_system() {
 	const SDL_InitFlags mask = SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD;
 	// Every start of a subsystem counts, so it is quit until it is gone, as SDL_Quit would have.

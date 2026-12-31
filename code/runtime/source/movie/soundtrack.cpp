@@ -11,7 +11,7 @@
 //
 
 // The sound of a movie: decoded by FFmpeg (or libopus for Opus) and fed to an audio stream, which plays on a channel of the
-// mixer (audio/sound.cpp) a bit ahead of the clock of the movie.
+// mixer (audio/movie_channels.cpp) a bit ahead of the clock of the movie.
 #include <array>
 #include <cstring>
 #include "movie/movie.hpp"
