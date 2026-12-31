@@ -35,13 +35,17 @@
 #include "core/handles.hpp"
 #include "core/prefetch.hpp"
 #include "scene/camera_data.hpp"
+#include "scene/cull_record.hpp"
 #include "scene/custom_blend.hpp"
+#include "scene/entity.hpp"
+#include "scene/entity_slots.hpp"
 #include "scene/entity_type.hpp"
 #include "scene/level_data.hpp"
 #include "scene/light_data.hpp"
 #include "scene/long_triangle.hpp"
 #include "scene/look_data.hpp"
 #include "scene/material.hpp"
+#include "scene/md2_pose.hpp"
 #include "scene/plane_data.hpp"
 #include "scene/render_state.hpp"
 #include "scene/sprite_data.hpp"
@@ -84,230 +88,6 @@ namespace blitzllvm::runtime {
 	struct anim_node;
 	struct blend_shape_state;
 
-	struct model_load; // A model that is still being parsed on a loader thread, see models/load.cpp.
-
-	struct entity {
-		// The members are in groups of whole cache lines, by what reads them together (see the static_asserts below). A few are kept away
-		// from their group on purpose, which says so.
-
-		// Cache line 1: what nearly every command reads.
-		int32_t parent = 0; // Handle, 0 for none.
-		// The children, which are numbered in the order they became children (not by their handle, like the original): a list through the
-		// children that goes from the first one to the last, so that nothing has to search every entity for them. All 0 for none.
-		// The first is here and not with the others below, as walks down the tree read it together with the flags.
-		int32_t first_child = 0;
-
-		// The type and the flags share 32 bits. Everything in them starts as 0, so a new entity only has to be given its type.
-		// Only the thread of the program may write them: two threads that set different flags of one entity would undo each other.
-		union {
-			uint32_t flags_and_type = 0;
-
-			struct {
-				// The first 2 bytes mean the same for every type.
-				entity_type type: 4; // INVALID is a free slot.
-				bool hidden: 1; // Changes only together with entity_links (see set_entity_hidden).
-				bool unresolved: 1; // The model of loading is not built yet; get_entity reads it every time.
-				// A node of an animated model (a bone) whose place apply_pose keeps in the animation instead of writing it here every frame:
-				// get_entity writes the last pose into it when something reads it (see pose_link_sync). In the byte of type and
-				// unresolved, so that get_entity asks about all of them with one load.
-				bool pose_linked: 1;
-				bool captured: 1; // CaptureWorld has kept where the entity was (the capt_ fields), which tweening reads.
-				uint8_t pick_mode: 2; // 0 = can not be picked, 1 = sphere, 2 = polygons, 3 = box
-				bool pick_ignored: 1; // EntityPickMode said that it does not obscure others.
-				bool has_box: 1; // EntityBox was called: see box.
-				bool old_valid: 1; // old_pos and old_matrix are of the last UpdateWorld.
-				uint8_t unused: 3;
-
-				// The other 2 bytes depend on the type: only read or write the ones of the type that the entity has. When the type changes
-				// they start at 0 again (set_entity_type, copy_entity).
-				union {
-					struct {
-						uint8_t overrides: 5; // What the program set on the entity: 1 EntityColor, 2 EntityAlpha, 4 EntityFX, 8 EntityShininess, 16 SetEntityBlendColor (PaintEntity all five), see entity_overrides.
-						uint8_t lighting: 2; // EntityLighting: 1 lights the vertices (like the original), 2 every pixel, 0 whatever DefaultEntityLighting says.
-						bool blend_set: 1; // EntityBlend was called: the original then looks at every texture for alpha, not just a lone one.
-						uint8_t blend: 2; // 0 = alpha, 1 = multiply, 2 = add, 3 = custom_blend. See entity::blend_mode.
-						uint8_t sprite_mode: 2; // Of a SPRITE: sprite_facing and the rest.
-						uint8_t skeleton: 3; // Of a MESH: skeleton_mesh, skeleton_rest and skeleton_nodes.
-						bool has_cull_box: 1; // MeshCullBox: see cull_box.
-					} drawn; // Of the types that are drawn (is_drawn).
-
-					struct {
-						bool is_bone: 1; // Made by CreateBone.
-					} pivot; // Of a PIVOT.
-				};
-			};
-		};
-
-		int32_t children = 0; // How many entities have this one as their parent.
-		// Rotation, position and scale each start at a multiple of 16 bytes. The numbers after position and scale are not theirs: only
-		// ever write 12 bytes there. rotation to scale are compared in one piece to see whether an entity moved (entity_state_size).
-		// How the entity is turned: a quaternion like the original's local_rot (always 1 long), in its convention (see
-		// turn_matrix in scene/transforms.cpp), from which the matrices are made without sines and cosines. EntityPitch, EntityYaw and
-		// EntityRoll read the angles back from it, like the original.
-		float32_quaternion_t rotation = float32_quaternion_t::identity();
-		float32_vector3_t position = {0, 0, 0};
-		int32_t order = 0; // Entities with a higher order are drawn first, and those with 0 are drawn normally.
-		float32_vector3_t scale = {1, 1, 1};
-		// The handle of the entity itself, so that a command that was given the entity (a typed handle of modern) has the number
-		// that the arrays beside the entities are indexed by without working it out of the address.
-		int32_t self = 0;
-
-		// Cache lines 2 to 4: its surfaces and what only its type has, which drawing reads for every mesh.
-		buffer<surface*> surfaces;
-		// The light channels, one bit each: lights light the entities that have a channel in common with them. This is
-		// the channel of an entity (EntityLightChannel), which for a light is the channels it shines into.
-		uint64_t light_channel = ~static_cast<uint64_t>(0);
-		// Of the ellipsoid that collides, and of the sphere that is picked. Here and not with the rest of the collisions, as picks read it for
-		// everything that moved, and it needs no line of its own beside what drawing reads anyway.
-		float32_vector2_t radius = {1, 1};
-
-		// What only some types have shares its place, so an entity is as big as the biggest of them and not as all of them together. Only
-		// read or write the member of the type that the entity has: start_type_data sets it up when the type is set.
-		union {
-			look_data look; // Everything that is drawn (is_drawn).
-			light_data light; // LIGHT
-			camera_data* cam; // CAMERA: made with it by start_type_data, freed with it. Outside of the entity, as it is much bigger than the rest.
-		};
-
-		// What only the top of an animated model or a model that is loading has. The pivots of a model can have an animation as well.
-		animation* anim = nullptr; // Of the top of an animated model, see scene/animation.cpp
-		model_load* loading = nullptr; // Set for a model from LoadMesh or LoadAnimMesh with AsyncLoading on, see resolve_model.
-		anim_node* pending_keys = nullptr; // The keys that SetAnimKey made, which become a sequence with AddAnimSeq.
-		// Its name and the rest of the tree.
-		char* name = nullptr; // A string of the program (see bb_slen), which can hold NUL, or nullptr. Set by name_entity.
-		int32_t last_child = 0;
-		int32_t prev_sibling = 0;
-		int32_t next_sibling = 0;
-		// This entity and those below it that can be picked (pick_mode not 0), so that what looks for changes after a move skips the trees
-		// that have none, such as the skeleton of an animated model (see pick_count_add).
-		uint32_t pick_count = 0;
-
-		// Where it was at CaptureWorld, to draw it between there and where it is now. Whether it was captured is a flag in the first line.
-		float32_vector4_t capt_color = {1, 1, 1, 1};
-		float32_quaternion_t capt_rot = float32_quaternion_t::identity();
-		float32_vector3_t capt_pos = {0, 0, 0};
-		float tween_alpha = -1; // How far between capt_* and where it is the entity is drawn, if it is not RenderWorld's tween (a body of the physics simulation), else -1.
-		float32_vector3_t capt_scl = {1, 1, 1};
-
-		// Collisions and picking, see collision/collision.cpp.
-		float32_matrix4x4_t old_matrix = {}; // Where it was, for what collides with it.
-		float32_vector3_t old_pos = {0, 0, 0}; // Where it was at the last UpdateWorld.
-		int32_t coll_type = 0; // 0 = does not collide
-		std::array<float32_vector3_t, 2> box = {}; // The corner (x, y, z) and the size (width, height, depth)
-
-		entity()
-			: cam(nullptr) {}
-
-		// Operations on the entity (docs/Source-Cleanup.md, rule 18), defined below.
-		int32_t blend_mode() const;
-		void set_blend(int32_t blend);
-		void start_type_data();
-		terrain_data* terrain_of() const;
-		plane_data* plane_of() const;
-		level_data* level_of() const;
-		md2_state* md2_of() const;
-		bool is_anim_mesh() const;
-		bool is_bone() const;
-		bool is_mirror() const;
-		void realize_poses() const;
-	};
-
-	/** The bytes from the rotation to the end of the scale of an entity. What was made of them (matrices, cull records, the snapshots of
-		collisions and picks) can be told to be still right by comparing them at once. order lies between them, so EntityOrder looks like
-		a move, which only works something out again. */
-	constexpr size_t entity_state_size = offsetof(entity, scale) + 3 * sizeof(float) - offsetof(entity, rotation);
-	using entity_state = std::array<uint32_t, entity_state_size / sizeof(uint32_t)>;
-
-	/** Copies the state of an entity out, to compare it later. */
-	inline void keep_state(entity_state& state, entity const & e) {
-		memcpy(state.data(), e.rotation.data(), entity_state_size);
-	}
-
-	/** The same without the order, for the snapshots of collisions and picks: they are compared with each other and not with an entity, so
-		they don't have to be one piece of it, and a pick compares one for everything that moved. */
-	using entity_place = std::array<float, 10>;
-
-	inline void keep_place(entity_place& place, entity const & e) {
-		memcpy(place.data(), e.rotation.data(), 7 * sizeof(float)); // And the position, which follows it.
-		memcpy(place.data() + 7, e.scale.data(), 3 * sizeof(float));
-	}
-
-	/** Whether the entity still has the state that was kept. */
-	inline bool same_state(entity_state const & state, entity const & e) {
-		return memcmp(state.data(), e.rotation.data(), entity_state_size) == 0;
-	}
-
-	static_assert((offsetof(entity, rotation) == 16) && (offsetof(entity, position) == 32) && (offsetof(entity, scale) == 48), "each starts at a multiple of 16 bytes");
-	static_assert(entity_state_size == 44, "only order lies between rotation, position and scale");
-	static_assert(offsetof(entity, self) + sizeof(int32_t) == 64, "a command given the entity reads its handle from the first cache line");
-	static_assert((offsetof(entity, surfaces) == 64) && (offsetof(entity, look) == 96), "the surfaces start the second cache line, with the look right after them");
-	static_assert(offsetof(entity, look) + offsetof(look_data, sprite) + offsetof(sprite_data, angle) == 192, "all that every drawn entity reads is on cache lines 2 and 3");
-	static_assert(offsetof(entity, children) == offsetof(entity, flags_and_type) + sizeof(uint32_t), "the type and the flags take 32 bits");
-
-	/** The blend of a drawn entity: 1 = alpha, 2 = multiply, 3 = add, or a custom blend (see custom_blend). */
-	inline int32_t entity::blend_mode() const {
-		return (this->drawn.blend == blend_is_custom) ? this->look.custom_blend : (this->drawn.blend + 1);
-	}
-
-	/** Gives a drawn entity a blend, in the numbers of entity::blend_mode. */
-	inline void entity::set_blend(int32_t blend) {
-		if (is_custom_blend(blend)) {
-			this->drawn.blend = blend_is_custom;
-			this->look.custom_blend = blend;
-		} else {
-			this->drawn.blend = static_cast<uint8_t>(blend - 1);
-		}
-	}
-
-	/** Gives an entity that has its type what only that type has, as it starts out. What it had before must have been let go of. */
-	inline void entity::start_type_data() {
-		if (is_drawn(this->type)) {
-			new (&this->look) look_data(this->type);
-		} else if (this->type == entity_type::LIGHT) {
-			new (&this->light) light_data();
-		} else {
-			this->cam = (this->type == entity_type::CAMERA) ? new camera_data() : nullptr;
-		}
-	}
-
-	/** What only one type has, for an entity that can be of any type: null if it is of another one. */
-	inline terrain_data* entity::terrain_of() const {
-		return (this->type == entity_type::TERRAIN) ? this->look.terrain : nullptr;
-	}
-
-	inline plane_data* entity::plane_of() const {
-		return (this->type == entity_type::PLANE) ? this->look.plane : nullptr;
-	}
-
-	inline level_data* entity::level_of() const {
-		return (this->type == entity_type::BSP) ? this->look.level : nullptr;
-	}
-
-	inline md2_state* entity::md2_of() const {
-		return (this->type == entity_type::MESH) ? this->look.md2 : nullptr;
-	}
-
-	/** Whether the entity is a mesh of CreateAnimMesh. */
-	inline bool entity::is_anim_mesh() const {
-		return (this->type == entity_type::MESH) && (this->drawn.skeleton & skeleton_mesh);
-	}
-
-	/** Whether the entity is a bone of CreateBone. */
-	inline bool entity::is_bone() const {
-		return (this->type == entity_type::PIVOT) && this->pivot.is_bone;
-	}
-
-	/** An entity became one of the class Mirror (CreateMirror, CopyEntity): it goes into the list of mirrors, so that drawing finds them
-		without looking through every pivot (every bone of an animated model is one). */
-	void mirror_added(int32_t handle);
-	/** Calls visit for every mirror that can be seen (neither it nor any of its parents is hidden), in the order of their handles. */
-	void for_each_visible_mirror(void (*visit)(int32_t, entity&, void*), void* user);
-
-	/** Whether an entity is of the class Mirror (CreateMirror). */
-	inline bool entity::is_mirror() const {
-		return this->type == entity_type::MIRROR;
-	}
-
 	/** EntityCrossFade: how many entities are linked (see crossfade_any). */
 	extern int32_t crossfade_links;
 
@@ -321,69 +101,6 @@ namespace blitzllvm::runtime {
 		pair, which keeps the pixels whose threshold is t or more, and -t for the second, which keeps the others. Returns false if the entity
 		is not drawn at all (the first at t 1 or more, the second at t 0 or less). */
 	bool crossfade_of(int32_t handle, float& value);
-
-	/** Highest entity handle in use. Handles start at 1. */
-	int32_t entity_count();
-	// Every entity lives in one range of addresses that is reserved when the first one is made, in a slot of entity_stride bytes:
-	// handle 1 in the first slot, handle 2 in the next and so on. The entity of a handle is found by its address alone, so a lookup
-	// reads no table of addresses (which missed the cache once per lookup in a large scene) and only touches the first line of the
-	// entity, which nearly every command reads anyway. A free slot keeps the entity it held, with the type INVALID.
-	// Behind the entity the slot has the header of the handle that modern programs hold (typed handles, core/handles.hpp): its address is
-	// the handle, and it counts the variables that hold it, so that a freed slot is not given to a new entity while one still does.
-	// Commands find the entity from it by a constant offset, and only read the header when a holder changes or the entity is freed,
-	// so the lines that commands read are the same as for a number. See entity_handle and entity_number.
-	constexpr size_t entity_header_offset = (sizeof(entity) + alignof(bb_handle_header) - 1) & ~(alignof(bb_handle_header) - 1);
-	// The stride is whole cache lines, so that the first line of every entity starts on one (see the layout of entity).
-	constexpr size_t entity_lines = (entity_header_offset + sizeof(bb_handle_header) + 63) / 64;
-	// It is never a power of two, but one line more: with 512 bytes the first lines of all entities share an eighth of the sets of the
-	// caches and push each other out, even when they would all fit. That made commands on many entities in a random order 27 to 79%
-	// slower than with 576 bytes (benchmarks of #1388 on a Ryzen 7 5800H).
-	constexpr size_t entity_stride = ((entity_lines & (entity_lines - 1)) == 0 ? entity_lines + 1 : entity_lines) * 64;
-	// An entity is never destroyed: freeing it only sets its type, and a new entity is made over it. So nothing may be left for a
-	// destructor to do (what an entity holds is let go of by hand, see destroy_entity).
-	static_assert(std::is_trivially_destructible_v<entity>, "entity slots are reused without destructors");
-
-	// Where the slots are and how many there are, together so that a lookup reads both from one line.
-	struct entity_slot_range {
-		char* base = nullptr; // The first slot, null until the first entity is made.
-		uint32_t count = 0; // The slots in use or free again: the highest handle there was.
-	};
-
-	extern entity_slot_range entity_slots;
-
-	/** The slot of handle index + 1, whether or not it holds an entity. index must be below entity_slots.count. */
-	inline entity* entity_slot(uint32_t index) {
-		return reinterpret_cast<entity*>(entity_slots.base + static_cast<size_t>(index) * entity_stride);
-	}
-
-	/** The header of the handle of the slot of handle index + 1, which a modern program holds (see entity_header_offset). */
-	inline bb_handle_header* entity_header(uint32_t index) {
-		return reinterpret_cast<bb_handle_header*>(entity_slots.base + static_cast<size_t>(index) * entity_stride + entity_header_offset);
-	}
-
-	/** The entity of a handle without finishing its model, for what only asks whether it is there. Null for none. */
-	inline entity* get_entity_raw(int32_t handle) {
-		const uint32_t index = static_cast<uint32_t>(handle) - 1; // 0 and negative handles wrap past every slot.
-		if (index >= entity_slots.count) {
-			return nullptr;
-		}
-		entity* e = entity_slot(index);
-		return (e->type != entity_type::INVALID) ? e : nullptr;
-	}
-
-	/** What get_entity does for an entity that is still loading or is a lazy node of an animation. */
-	entity* get_entity_finish(int32_t handle, entity* e);
-
-	/** The entity of a handle. An entity whose model is still being parsed is finished first, which waits for the parsing. */
-	inline entity* get_entity(int32_t handle) {
-		entity* e = get_entity_raw(handle);
-		if (e) {
-			if (e->unresolved || e->pose_linked) [[unlikely]] {
-				return get_entity_finish(handle, e);
-			}
-		}
-		return e;
-	}
 
 	/** Waits for the parsing of a model and builds it into the entity that stood in for it (models/load.cpp). */
 	void resolve_model(int32_t handle, entity& e);
@@ -412,34 +129,6 @@ namespace blitzllvm::runtime {
 	void link_child(int32_t handle);
 	/** Takes an entity out of the children of its parent (the entity keeps e.parent). */
 	void unlink_child(int32_t handle);
-
-	inline void entity::realize_poses() const {
-		for (uint32_t i = 0; i < this->surfaces.size; i++) {
-			this->surfaces[i]->realize_pose();
-		}
-	}
-
-	/**
-	 * What the renderer remembers about a mesh to tell that it is outside of the view without reading the entity beyond its first cache
-	 * line: the place, rotation and scale it was made for (they have to be the same bytes), and a sphere around the mesh in the world.
-	 * An epoch of 0 is a record that was not made, or has to be made again.
-	 */
-	struct cull_record {
-		entity_state state; // Rotation, position and scale of the entity.
-		uint32_t epoch;
-		float32_vector3_t center;
-		float radius;
-		uint32_t sprite; // 1 for a sprite, whose size also depends on how big the camera is.
-		// The lights that were picked for the entity with more than eight in the scene: they are the same as long as the sphere
-		// around the entity (in the world) and the lights stay as they are, so they are not picked again.
-		float32_vector3_t light_center;
-		float light_radius;
-		uint32_t light_hash; // Of the lights they were picked from, 0 if none were.
-		uint64_t light_channel; // The light channels of the entity that they were picked for.
-		std::array<float, 4> light_places;
-	};
-
-	cull_record& cull_record_of(int32_t handle);
 
 	/** The box around the vertices of the surfaces of an entity, in its own space. False if there are none. */
 	bool mesh_bounds(entity& e, float* lo, float* hi);
@@ -482,25 +171,6 @@ namespace blitzllvm::runtime {
 	float32_quaternion_t rotation_to_quaternion(float32_matrix3x3_t const & rotation);
 	md2_state* clone_md2(md2_state const & s);
 
-	/** What the surface of an .md2 model shows (what models/md2.cpp wrote into it last), for posing it on the GPU (graphics/pose.cpp). */
-	struct md2_pose {
-		const void* data = nullptr; // The frames of the file, which the copies of the model share.
-		// For every frame, for every vertex: x, y, z.
-		const float* positions = nullptr;
-		const float* normals = nullptr;
-		uint32_t frames = 0;
-		uint32_t vertices = 0;
-		bool from = false; // The first pose is the one a change of animation started from (from_positions), not frame_a.
-		const float* from_positions = nullptr;
-		const float* from_normals = nullptr;
-		uint32_t from_serial = 0;
-		uint32_t frame_a = 0;
-		uint32_t frame_b = 0;
-		float blend = 0;
-		uint32_t* pose_version = nullptr; // See track_pose.
-	};
-
-	bool md2_shown_pose(entity const & e, md2_pose& out);
 	/** Moves the animation of an .md2 model on by some frames. */
 	void md2_animate(int32_t handle, float elapsed);
 	/** Writes the pose that an .md2 model shows into its surface (see realize_pose). */
