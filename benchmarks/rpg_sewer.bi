@@ -527,11 +527,13 @@ Function SewerCreate()
 	Next
 	JourneyLoading "Flooding the sewer...", 0.5
 
-	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices);
+	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices, and
+	; as many triangles as JourneySurfaceMax allows: the original draws nothing of a surface that has more);
 	; neighbouring strips share their edge row. The vertices are in the world (each row in its leg); rows of two legs are not joined.
 	se_nz = Int(2400 * JourneyScale * SE_CPU)
 	If se_nz < 64 Then se_nz = 64
 	rows = 65000 / (SE_NX + 1) - 1
+	If (JourneySurfaceMax() / (2 * SE_NX)) < rows Then rows = JourneySurfaceMax() / (2 * SE_NX)
 	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
 	se_dz = SE_LENGTH / se_nz
 	Dim SeH#(SE_NX, se_nz), SeOld#(SE_NX, se_nz), SeRowDX#(se_nz), SeRowDZ#(se_nz), SeRowLeg(se_nz)
