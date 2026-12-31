@@ -1024,10 +1024,10 @@ void blitzllvm::runtime::for_each_visible(entity_type type, void (*visit)(int32_
 			shown[later & (prefetch_distance - 1)] = will;
 			if (will) {
 				const char* ahead = reinterpret_cast<const char*>(entity_slot(later));
-				blitzllvm::runtime::prefetch(ahead);
+				BB_PREFETCH(ahead);
 				if (type == entity_type::MESH) { // The other types are few, and are found by their first line.
 					for (size_t line : {static_cast<size_t>(1), static_cast<size_t>(2)}) {
-						blitzllvm::runtime::prefetch(ahead + line * 64);
+						BB_PREFETCH(ahead + line * 64);
 					}
 				}
 			}

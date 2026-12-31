@@ -14,18 +14,13 @@
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 	#include <xmmintrin.h>
 #endif
-#include <stddef.h>
-#include <stdint.h>
 
-namespace blitzllvm::runtime {
-	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
-	inline void prefetch(const void* address) {
+// Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. A macro, so that it is never a call:
+// a function, even inline, is left to the compiler to inline or not.
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
-		_mm_prefetch(static_cast<const char*>(address), _MM_HINT_T0);
+	#define BB_PREFETCH(address) _mm_prefetch(reinterpret_cast<const char*>(address), _MM_HINT_T0)
 #elif defined(__GNUC__) || defined(__clang__)
-		__builtin_prefetch(address);
+	#define BB_PREFETCH(address) __builtin_prefetch(address)
 #else
-		(void)address;
+	#define BB_PREFETCH(address) ((void)(address))
 #endif
-	}
-} // namespace blitzllvm::runtime
