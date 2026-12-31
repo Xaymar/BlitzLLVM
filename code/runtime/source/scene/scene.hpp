@@ -31,7 +31,9 @@
 #include "blitzllvm/types/float64_vector3.hpp"
 #include "blitzllvm/types/float64_vector4.hpp"
 #include "blitzllvm/types/int32_rect.hpp"
+#include "core/buffer.hpp"
 #include "core/handles.hpp"
+#include "core/prefetch.hpp"
 #include "scene/turn.hpp"
 #if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
 	#include <xmmintrin.h>
@@ -57,79 +59,9 @@ namespace blitzllvm::runtime {
 	using blitzllvm::types::float64_vector4_t;
 	using blitzllvm::types::int32_rect_t;
 
-	/** Asks for the cache line at an address to be loaded, which is a hint and changes nothing else. */
-	inline void prefetch(const void* address) {
-#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
-		_mm_prefetch(static_cast<const char*>(address), _MM_HINT_T0);
-#elif defined(__GNUC__) || defined(__clang__)
-		__builtin_prefetch(address);
-#else
-		(void)address;
-#endif
-	}
-
 	// Where vertex arrays start, on the CPU and the GPU: a cache line, which is also more than AVX (32), AVX-512 (64) and NEON (16) need. A vertex
 	// whose size divides this never crosses a cache line, which costs two loads and two stalls on x86-64 (see docs/Vertex-Format.md).
 	constexpr size_t vertex_alignment = 64;
-
-	// A growable array for plain data, which avoids needing the C++ standard library in programs. With an alignment above 16 (what the
-	// allocator gives anyway), the memory starts at a multiple of it; up to 64 it grows in place when it can, like any other buffer.
-	template<typename T, size_t Align = 0>
-	struct buffer {
-		T* data = nullptr;
-		uint32_t size = 0;
-		uint32_t cap = 0;
-
-		T& operator[](uint32_t index) {
-			return data[index];
-		}
-
-		T const & operator[](uint32_t index) const {
-			return data[index];
-		}
-
-		void reserve(uint32_t count) {
-			if (count > cap) {
-				// In 64 bits: the doubling and the size in bytes can be more than 32 bits, and a failed allocation is not a buffer to write to.
-				uint64_t grown = cap ? static_cast<uint64_t>(cap) * 2 : 16;
-				grown = grown > count ? grown : count;
-				grown = grown > UINT32_MAX ? static_cast<uint64_t>(UINT32_MAX) : grown;
-				uint64_t bytes = grown * sizeof(T);
-				void* made = nullptr;
-				if (bytes <= SIZE_MAX) {
-					if constexpr (Align > 16) {
-						made = bb_aligned_realloc(data, Align, static_cast<size_t>(bytes));
-					} else {
-						made = bb_realloc(data, static_cast<size_t>(bytes));
-					}
-				}
-				if (!made) {
-					bb_runtime_error("Out of memory.");
-				}
-				cap = static_cast<uint32_t>(grown);
-				data = static_cast<T*>(made);
-			}
-		}
-
-		void push(T const & value) {
-			reserve(size + 1);
-			data[size++] = value;
-		}
-
-		void clear() {
-			size = 0;
-		}
-
-		void release() {
-			if constexpr (Align > 16) {
-				bb_aligned_free(data);
-			} else {
-				bb_free(data);
-			}
-			data = nullptr;
-			size = cap = 0;
-		}
-	};
 
 	struct animation;
 	struct skin_data;
