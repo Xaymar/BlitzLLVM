@@ -527,11 +527,13 @@ Function SewerCreate()
 	Next
 	JourneyLoading "Flooding the sewer...", 0.5
 
-	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices);
+	; The water of the route: SE_NX x se_nz cells, one vertex each, in strips of rows that each fit into a surface (65536 vertices, and
+	; as many triangles as JourneySurfaceMax allows: the original draws nothing of a surface that has more);
 	; neighbouring strips share their edge row. The vertices are in the world (each row in its leg); rows of two legs are not joined.
 	se_nz = Int(2400 * JourneyScale * SE_CPU)
 	If se_nz < 64 Then se_nz = 64
 	rows = 65000 / (SE_NX + 1) - 1
+	If (JourneySurfaceMax() / (2 * SE_NX)) < rows Then rows = JourneySurfaceMax() / (2 * SE_NX)
 	If se_nz > rows * SE_MAXSTRIPS Then se_nz = rows * SE_MAXSTRIPS
 	se_dz = SE_LENGTH / se_nz
 	Dim SeH#(SE_NX, se_nz), SeOld#(SE_NX, se_nz), SeRowDX#(se_nz), SeRowDZ#(se_nz), SeRowLeg(se_nz)
@@ -585,8 +587,9 @@ Function SewerCreate()
 		w\z = BenchRnd(w\z0, w\z1)
 		w\x = BenchRnd(-2, 2)
 		w\speed = BenchRnd(0.03, 0.06) * (JourneyRndInt(0, 1) * 2 - 1)
-		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed))
-		SetAnimTime w\ent, BenchRnd(0, JourneyWalkFrames)
+		; Out of step with the others: each starts its walk after a while of its own, at most one cycle (4 units). SetAnimTime after Animate
+		; would stop the walk in the original.
+		Animate w\ent, 1, JourneyWalkSpeed(Abs(w\speed)), 0, BenchRnd(0, 4 / Abs(w\speed))
 		SewerWorld w\x, w\z
 		JourneyFace w\ent, se_wdx * Sgn(w\speed), se_wdz * Sgn(w\speed), 0
 	Next
