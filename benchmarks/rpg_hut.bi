@@ -4,7 +4,7 @@
 
 Global hut_camera
 Global hut_fireps.JourneyPs, hut_firelight, hut_lid, hut_door, hut_sword, hut_step
-Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_fades, hut_near
+Global hut_picks, hut_aims, hut_hits, hut_props, hut_boards, hut_fades, hut_swaps, hut_near
 Dim HutItem(7), HutItemKind(7), HutTaken(7)
 Const HUT_TEXTURES = 64, HUT_BOOKMAX = 511, HUT_CANDLEMAX = 255, HUT_CHIPMAX = 16383
 Global hut_haze.JourneyPs, hut_smoke.JourneyPs
@@ -20,11 +20,12 @@ Const HUT_VARIANTS = 4
 Dim HutProfileX#(64), HutProfileY#(64), HutProfileNX#(64), HutProfileNY#(64)
 Dim HutBoardMesh(HUT_VARIANTS - 1, 2)
 
-; A board in three levels of detail (one copy of each template), crossfaded by its distance to the camera: level 0 (about 10000
-; triangles, every groove of the grain) up to 2.5 units, level 1 (about 1000) up to 7, level 2 (268) beyond. Only the two levels of
-; the band it is in are shown and linked with EntityCrossFade, the third is hidden.
+; A board in three levels of detail, crossfaded by its distance to the camera: level 0 (about 10000 triangles, every groove of the
+; grain) up to 2 units, level 1 (about 1000) from 2.8 to 6, level 2 (268) beyond 7.5. Only what is drawn is there: one copy of a
+; template, and in between two, linked with EntityCrossFade (HutBoardShow).
 Type HutPlank
-	Field lod[2], band
+	Field lod[2], shown                ; the copies (0: none), and which are there: 1, 2 and 4 for the levels 0, 1 and 2
+	Field variant, tone
 	Field x0#, y0#, z0#, x1#, y1#, z1#
 End Type
 
@@ -114,35 +115,51 @@ Function HutBoardTemplate(variant, per, segs)
 	Return m
 End Function
 
-; A board of w x h x d centred at x, y, z, in a wood colour of its own: three copies (one per level of detail) turned so that the
-; length of the template runs along the longest side.
+; A board of w x h x d centred at x, y, z, in a wood colour of its own. HutBoardLods places the copies of its levels of detail.
 Function HutBoard(x#, y#, z#, w#, h#, d#, tex)
 	b.HutPlank = New HutPlank
 	b\x0 = x - w / 2 : b\y0 = y - h / 2 : b\z0 = z - d / 2
 	b\x1 = x + w / 2 : b\y1 = y + h / 2 : b\z1 = z + d / 2
-	variant = hut_boards Mod HUT_VARIANTS
-	tone = JourneyRndInt(-25, 25)
-	For l = 0 To 2
-		e = CopyEntity(HutBoardMesh(variant, l), JourneyScene)
-		If h >= w And h >= d Then
-			RotateEntity e, 90, 0, 0 : ScaleEntity e, w, d, h
-		ElseIf w >= d Then
-			RotateEntity e, 0, 90, 0 : ScaleEntity e, d, h, w
-		Else
-			ScaleEntity e, w, h, d
-		EndIf
-		PositionEntity e, x, y, z
-		JourneyMaterialApply e, TEX_BARK, 128, 0.5, 2
-		EntityColor e, 160 + tone, 115 + tone, 80 + tone
-		b\lod[l] = e
-	Next
-	b\band = -1
+	b\variant = hut_boards Mod HUT_VARIANTS
+	b\tone = JourneyRndInt(-25, 25)
 	hut_boards = hut_boards + 1
-	Return
 End Function
 
-; The level of detail of every board: the distance from the camera to the nearest point of the board picks the band (0 = levels 0
-; and 1, 1 = levels 1 and 2), and the crossfade within it.
+; Level l of board b: a copy of its template, turned so that the length of the template runs along the longest side.
+Function HutBoardCopy(b.HutPlank, l)
+	w# = b\x1 - b\x0 : h# = b\y1 - b\y0 : d# = b\z1 - b\z0
+	e = CopyEntity(HutBoardMesh(b\variant, l), JourneyScene)
+	If h >= w And h >= d Then
+		RotateEntity e, 90, 0, 0 : ScaleEntity e, w, d, h
+	ElseIf w >= d Then
+		RotateEntity e, 0, 90, 0 : ScaleEntity e, d, h, w
+	Else
+		ScaleEntity e, w, h, d
+	EndIf
+	PositionEntity e, (b\x0 + b\x1) / 2, (b\y0 + b\y1) / 2, (b\z0 + b\z1) / 2
+	EntityColor e, 160 + b\tone, 115 + b\tone, 80 + b\tone
+	ShowEntity e
+	b\lod[l] = e
+End Function
+
+; Board b is drawn with the levels in shown (1, 2 and 4 for the levels 0, 1 and 2): copies the ones that are missing, frees the others.
+Function HutBoardShow(b.HutPlank, shown)
+	If b\shown = shown Then Return
+	For l = 0 To 2
+		If shown And (1 Shl l) Then
+			; What was fading out or in is solid again (freeing the other one ended the crossfade).
+			If b\lod[l] = 0 Then HutBoardCopy b, l Else EntityAlpha b\lod[l], 1
+		ElseIf b\lod[l] <> 0 Then
+			FreeEntity b\lod[l]
+			b\lod[l] = 0
+		EndIf
+	Next
+	b\shown = shown
+	hut_swaps = hut_swaps + 1
+End Function
+
+; The level of detail of every board: the distance from the camera to the nearest point of the board picks the level, or the two
+; levels that it crossfades between.
 Function HutBoardLods()
 	cx# = EntityX(hut_camera, True) : cy# = EntityY(hut_camera, True) : cz# = EntityZ(hut_camera, True)
 	For b.HutPlank = Each HutPlank
@@ -154,22 +171,22 @@ Function HutBoardLods()
 		If cz < b\z0 Then dz = b\z0 - cz
 		If cz > b\z1 Then dz = cz - b\z1
 		d# = Sqr(dx * dx + dy * dy + dz * dz)
-		If d < 3 Then band = 0 Else band = 1
-		If band <> b\band Then
-			If band = 0 Then
-				ShowEntity b\lod[0] : ShowEntity b\lod[1] : HideEntity b\lod[2]
-			Else
-				HideEntity b\lod[0] : ShowEntity b\lod[1] : ShowEntity b\lod[2]
-			EndIf
-			b\band = band
-		EndIf
-		If band = 0 Then
+		If d <= 2 Then
+			HutBoardShow b, 1
+			hut_near = hut_near + 1
+		ElseIf d < 2.8 Then
+			HutBoardShow b, 1 + 2
 			EntityCrossFade b\lod[0], b\lod[1], (d - 2) / 0.8
-			If d < 2 Then hut_near = hut_near + 1
-		Else
+			hut_fades = hut_fades + 1
+		ElseIf d <= 6 Then
+			HutBoardShow b, 2
+		ElseIf d < 7.5 Then
+			HutBoardShow b, 2 + 4
 			EntityCrossFade b\lod[1], b\lod[2], (d - 6) / 1.5
+			hut_fades = hut_fades + 1
+		Else
+			HutBoardShow b, 4
 		EndIf
-		hut_fades = hut_fades + 1
 	Next
 End Function
 
@@ -394,8 +411,11 @@ Function HutCreate()
 		HutBoardMesh(v, 0) = HutBoardTemplate(v, 6, 104)
 		HutBoardMesh(v, 1) = HutBoardTemplate(v, 2, 30)
 		HutBoardMesh(v, 2) = HutBoardTemplate(v, 1, 16)
+		For l = 0 To 2
+			JourneyMaterialApply HutBoardMesh(v, l), TEX_BARK, 128, 0.5, 2
+		Next
 	Next
-	hut_boards = 0 : hut_fades = 0 : hut_near = 0
+	hut_boards = 0 : hut_fades = 0 : hut_swaps = 0 : hut_near = 0
 	For i = 0 To 99
 		x# = -4.95 + i * 0.1
 		cut# = BenchRnd(-2, 2)
@@ -644,7 +664,7 @@ Function HutUpdate(frame, u#)
 End Function
 
 Function HutResult$()
-	Return " props=" + hut_props + " clutter=" + hut_clutter + " candles=" + hut_candles + " bodies=" + hut_bodies + " chips=" + hut_chips + " respawns=" + hut_respawns + " fallen=" + HutFallen() + " boards=" + hut_boards + " fades=" + hut_fades + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
+	Return " props=" + hut_props + " clutter=" + hut_clutter + " candles=" + hut_candles + " bodies=" + hut_bodies + " chips=" + hut_chips + " respawns=" + hut_respawns + " fallen=" + HutFallen() + " boards=" + hut_boards + " fades=" + hut_fades + " swaps=" + hut_swaps + " near=" + hut_near + " aims=" + hut_aims + " picks=" + hut_picks + " taken=" + hut_hits + GameResult$()
 End Function
 
 ; How many of the books and bottles are on the floor (the physics is the same every run).
