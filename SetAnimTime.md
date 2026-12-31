@@ -23,7 +23,7 @@ SetAnimTime:Void entity:Int32, time:Float32, sequence:Int32=0
 
 ## Description
 
-Poses the entity at a point in time of a sequence without playing it. This is for animating by hand, for example to scrub through an animation with a slider or to show frame 10 of a pose. It also makes the given sequence the current one.
+Poses the entity at a point in time of a sequence without playing it. This is for animating by hand, for example to scrub through an animation with a slider or to show frame 10 of a pose. It also makes the given sequence the current one, and stops an animation that [Animate](Animate) plays. To start copies of a model out of step with each other, give Animate a transition of a random length instead.
 
 ## Examples
 
