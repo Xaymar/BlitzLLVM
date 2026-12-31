@@ -49,7 +49,7 @@ wave shaper, EQ, bass boost, DC removal, robotize, FFT), but that port never mad
 
 ### BlitzLLVM
 
-The runtime (`code/runtime/source/audio/sound.cpp`) does **not** use SoLoud. It plays through SDL3_mixer
+The runtime (`code/runtime/source/audio/`) does **not** use SoLoud. It plays through SDL3_mixer
 (`third_party/SDL_mixer`): one `MIX_Mixer` on the default device, one `MIX_Track` per channel, panning through
 `MIX_SetTrackStereo`, 3D volume, panning and doppler worked out by the runtime itself (`bb_channel_follow`, with the
 10 ms doppler smoothing of #558), and the falloff curves of `SetFalloff`/`SetChannelFalloff`. `bb_create_listener`

@@ -64,7 +64,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(len(selected), len(suite_names()) + 9)
 
     def test_audio_change_skips_graphics_and_3d(self):
-        selection, selected, skipped = run("code/runtime/source/audio/sound.cpp")
+        selection, selected, skipped = run("code/runtime/source/audio/sounds.cpp")
         self.assertEqual(selection["areas"], ["audio"])
         self.assertIn("audio-output", selected)
         self.assertIn("suite-run-audio", selected)
@@ -110,13 +110,13 @@ class Selection(unittest.TestCase):
         self.assertNotIn("suite-run-fail-bank_empty", selected)
 
     def test_areas_combine(self):
-        selection, selected, _ = run("code/runtime/source/audio/sound.cpp", "code/runtime/source/network/network.cpp")
+        selection, selected, _ = run("code/runtime/source/audio/sounds.cpp", "code/runtime/source/network/network.cpp")
         self.assertEqual(selection["areas"], ["audio", "network"])
         self.assertIn("suite-run-network", selected)
         self.assertIn("audio-output", selected)
 
     def test_a_shared_file_wins_over_small_ones(self):
-        self.assertEqual(run("code/runtime/source/audio/sound.cpp", "code/runtime/source/system/system.cpp")[0]["mode"], "all")
+        self.assertEqual(run("code/runtime/source/audio/sounds.cpp", "code/runtime/source/system/system.cpp")[0]["mode"], "all")
 
     def test_movie_tests_are_not_in_the_graphics_area(self):
         self.assertEqual(sel.area_of(CFG, "suite-run-graphics_movies_pixels"), "movies")
